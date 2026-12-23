@@ -78,7 +78,7 @@ const NOW = new Date('2026-12-16T14:00:00+04:00'); // a Wednesday afternoon: no 
       await signUp(p, { route: 'physical', goal: 'lose', finish: false });
       for (let i = 0; i < 12 && (await shown(p)) !== 'obRoute'; i++) { await p.click('#obBack'); await p.waitForTimeout(80); }
       check('back: one screen at a time to the route question', (await shown(p)) === 'obRoute', await shown(p));
-      await p.click('#obAreas [data-area=mental]'); await p.click('#obLifeSkip'); await p.click('#obWellNext'); await p.click('#obMindSkip'); await p.click('#obBloodsLater'); await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]'); /* 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan. */
+      await p.click('#obAreas [data-area=mental]'); await p.click('#obLifeSkip'); await p.click('#obWellNext'); await p.click('#obMindSkip'); /* 23 Dec 2026 (female brief, deliberate): the health step now comes before bloods */ await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]'); await p.click('#obBloodsLater'); /* 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan. */
       await p.click('#obDone'); await p.waitForTimeout(500);
       const s = await S(p), d = await draft(p);
       check('route changed to wellbeing: no programme from the old route', !s.program && d.accepted?.route === 'wellbeing' && !d.plan?.goal && s.profile.area === 'mental', JSON.stringify({ p: s.program, r: d.accepted?.route, plan: d.plan }));

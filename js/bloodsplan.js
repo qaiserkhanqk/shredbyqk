@@ -22,6 +22,8 @@ import { RULES, RULE, RETEST_WEEKS, HOLD_DAYS, NUDGE, dishFits, RULES_REVIEW, ru
 import * as BT from './bloods-tests.js';
 import { daysFor, usable, NOTE_PREFIX } from './weaklinks.js';
 import { effectsFor } from './bloods-context.js'; // the sample's own context can hold a change (23 Dec 2026, build 2)
+import { lifeStage } from './lifestage.js'; // the one life-stage answer (23 Dec 2026, female brief)
+import { healthFlagsOf } from './health-profile.js';
 import { syncHeld } from './bloods-guards.js'; // declared conditions hold a suggestion behind "ask first" (23 Dec 2026)
 
 const DAY = 864e5, WEEK = 7 * DAY;
@@ -439,26 +441,29 @@ export function applyCoachEdits(S, row, now = Date.now()) {
 }
 
 /* ---------- 6. Reminders: blood tests are part of coaching ---------- */
-/** What to ask the lab for, by sex. Everyone: the core panel; men add testosterone and SHBG; women add prolactin,
- *  with mid-luteal progesterone optional (timed about 7 days before the expected period). [J] */
-export const CORE_TESTS = Object.freeze(['full blood count (CBC)', 'ferritin', 'vitamin D', 'vitamin B12', 'HbA1c', 'lipid profile', 'liver and kidney tests', 'TSH']);
-export function whatToTest(sex) {
-  const male = sex === 'male', female = sex === 'female';
-  return {
-    core: [...CORE_TESTS],
-    add: male ? ['total testosterone', 'SHBG'] : female ? ['prolactin'] : [],
-    optional: female ? [{ name: 'progesterone (mid-luteal)', note: 'Time it about 7 days before your expected period.' }] : [],
-  };
+/** 23 Dec 2026 (female brief, Layer 2): there is no default panel and no list by sex any more. The old lists (a core
+ *  panel for everyone, testosterone and SHBG for men, prolactin and a timed progesterone for women) are withdrawn: a
+ *  test is shown only when her clinician asked for it or as a "worth discussing" point with a reason (js/bloods-tests.js).
+ *  The names stay exported, empty, so older callers read "nothing to ask for". */
+export const CORE_TESTS = Object.freeze([]);
+export function whatToTest() { return { core: [], add: [], optional: [] }; }
+/**
+ * What to bring up about blood tests, for this person (js/bloods-tests.js testList). Built from her own record only:
+ * tests she says her clinician requested, results already on file, and results outside her own lab's printed range.
+ * Life stage comes from lifeStage(S) alone (js/lifestage.js); an unclear "pregnant or breastfeeding" tick blocks like pregnancy.
+ */
+export function labListFor(S, _now = Date.now(), { cycleStatus = null, ...opts } = {}) {
+  const latest = new Map(); for (const e of logOf(S)) if (!latest.has(e.id) || latest.get(e.id).at < e.at) latest.set(e.id, e);
+  const have = {}, out = [];
+  for (const e of latest.values()) {
+    const t = BT.FROM_MARKER[e.id]; if (t) have[t] = Math.max(have[t] || 0, e.at);
+    if ((e.lo != null || e.hi != null) && B.whereIn(e.si, { lo: e.lo ?? null, hi: e.hi ?? null }) !== 'within') out.push(e.id);
+  }
+  const requested = BT.requestsOf(S).filter(r => !(have[r.id] > r.at)).map(r => r.id); // a later result answers the request
+  return BT.testList({ requested, have, outOfRange: out, stage: lifeStage(S, { cycleStatus }), cycle: { status: cycleStatus },
+    conditions: [...new Set([...healthFlagsOf(S), ...(S?.food?.supp?.flags || [])])], signals: { plantOnly: S?.profile?.diet === 'vegan' } }, opts);
 }
-const listText = sex => { const w = whatToTest(sex); return [...w.core, ...w.add].join(', '); };
-/** The personal lab list for this person (js/bloods-tests.js): repeat-due and out-of-range tests first. */
-export function labListFor(S, now = Date.now()) {
-  const w = S?.bloodPlan || {}, out = Object.entries(w.markers || {}).filter(([, m]) => ['borderline', 'out', 'urgent'].includes(m.band)).map(([, m]) => m.id).filter(Boolean);
-  return BT.testList({ sex: nudgeSex(S) === 'other' ? null : nudgeSex(S), age: +S?.profile?.age || null, goal: S?.profile?.goal,
-    conditions: S?.food?.supp?.flags || [], outOfRange: out, retestDue: retestsDue(S, now).flatMap(d => RULE[d.rule]?.markers || []) });
-}
-const labText = (S, now) => labListFor(S, now).main.map(x => x.label).join(', ');
-export const LAB_LIST = listText(null);
+export const LAB_LIST = '';
 /** Weekly wording, rotated, tied to what bloods would add for this person. */
 export const NUDGE_TEXT = Object.freeze({
   male: ['We can read your energy, recovery and hormones better.', 'Your training and food can be tuned to your own numbers, not averages.', 'Iron, vitamin D and testosterone all show up in how you recover.'],
@@ -498,14 +503,18 @@ export function nudgeDue(S, now = Date.now()) {
     const at = Math.max(start + NUDGE.firstAfterDays * DAY, ask.lastAt ? ask.lastAt + NUDGE.everyDays * DAY : 0, ask.until || 0);
     if (!shownToday && now < at) return null;
     const lines = NUDGE_TEXT[sex];
-    return { kind: 'first', id: `labs:first:${B.dayKey(shownToday ? ask.lastAt : now)}`, at, title: 'Get your blood work done',
-      text: `${lines[(shownToday ? n - 1 : n) % lines.length]} Ask the lab for: ${labText(S, now)}.` };
+    // 23 Dec 2026 (female brief, Layer 2): the reminder no longer lists tests to ask for (no default panel), says plainly
+    // that testing is optional, and is not shown at all while pregnant, after a birth, breastfeeding or unclear.
+    if (BT.blocked(lifeStage(S))) return null;
+    return { kind: 'first', id: `labs:first:${B.dayKey(shownToday ? ask.lastAt : now)}`, at, title: 'Have a blood report?',
+      text: `${lines[(shownToday ? n - 1 : n) % lines.length]} Blood tests are optional. Already got a report? Add it in Bloods.` };
   }
   const due = retestsDue(S, now); if (!due.length) return null;
   const at = Math.max(due[0].at, ask.lastAt ? ask.lastAt + NUDGE.everyDays * DAY : 0, ask.until || 0);
   if (!shownToday && now < at) return null;
-  return { kind: 'retest', id: `labs:retest:${B.dayKey(shownToday ? ask.lastAt : now)}`, at, due, title: 'Time to retest',
-    text: `Retest due: ${due.map(d => d.name).join(', ')}. A new result shows whether your plan changes are working. Ask the lab for: ${labText(S, now)}.` };
+  // 23 Dec 2026: not an instruction to retest on a date. A repeat is a point to raise with her clinician, who decides.
+  return { kind: 'retest', id: `labs:retest:${B.dayKey(shownToday ? ask.lastAt : now)}`, at, due, title: 'A repeat to discuss',
+    text: `Worth discussing with your clinician: a repeat of ${due.map(d => d.name).join(', ')}. A new result shows if it has moved. They decide if and when.` };
 }
 /** Retest dates still to come, soonest first: [{ rule, name, at }]. */
 export function retests(state) {

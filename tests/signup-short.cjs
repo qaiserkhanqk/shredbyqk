@@ -51,12 +51,13 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       await p.click('#obTrainNext'); seen.push(await shown(p));
       await p.click('#obFoodSkip'); seen.push(await shown(p));
       await p.click('#obMindSkip'); seen.push(await shown(p));
-      await p.click('#obBloodsLater'); seen.push(await shown(p));
+      // 23 Dec 2026 (female brief, deliberate): the health step now comes before bloods, so no blood-test screen shows before the health answers.
       check('the health question: None is one tap, then one tap on the safety check', /medical conditions or take regular medicines/.test(await p.textContent('#obHealth')));
       await health(p); seen.push(await shown(p));
+      await p.click('#obBloodsLater'); seen.push(await shown(p));
       // complete brief 13 Dec 2026 §2: order changed (welcome, about you and body before the route; usual week, food,
       // optional health and bloods are sign-up steps again, each skippable).
-      check('physical health: welcome, about you, body, route, week, goal, training, food, health, bloods, health question, plan', seen.join(' > ') === 'ob2 > obAbout > obBody > obRoute > obLife > obGoal > obTrain > obFood > obMind > obBloods > obHealth > ob3', seen.join(' > '));
+      check('physical health: welcome, about you, body, route, week, goal, training, food, health, health question, bloods, plan', seen.join(' > ') === 'ob2 > obAbout > obBody > obRoute > obLife > obGoal > obTrain > obFood > obMind > obHealth > obBloods > ob3', seen.join(' > '));
       // complete brief 13 Dec 2026 §2: weight is optional and a calorie target is never made up without it (was: "About N kcal").
       const plan = await p.textContent('#obPlan');
       check('the plan makes up no calorie number without a weight, and says how to get one', !/kcal/.test(plan) && /add your weight/i.test(plan), plan);
@@ -82,9 +83,9 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       await p.fill('#aboutName', 'Sana'); await about(p); seen.push(await shown(p)); await p.click('#obBodySkip'); seen.push(await shown(p));
       await p.click('#obAreas [data-area=rehab]'); seen.push(await shown(p)); await p.click('#obLifeSkip'); seen.push(await shown(p));
       await p.click('#obInjuries [data-obinjury]'); seen.push(await shown(p));
-      await p.click('#obMindSkip'); seen.push(await shown(p)); await p.click('#obBloodsLater'); seen.push(await shown(p)); await health(p); seen.push(await shown(p));
+      await p.click('#obMindSkip'); seen.push(await shown(p)); await health(p); seen.push(await shown(p)); await p.click('#obBloodsLater'); seen.push(await shown(p));
       // complete brief 13 Dec 2026 §2: new order; rehab still has no training (and no food) step.
-      check('rehab: welcome, about you, body, route, week, injury, health, bloods, plan (no training or food step)', seen.join(' > ') === 'ob2 > obAbout > obBody > obRoute > obLife > obInjury > obMind > obBloods > obHealth > ob3', seen.join(' > '));
+      check('rehab: welcome, about you, body, route, week, injury, health, health question, bloods, plan (no training or food step)', seen.join(' > ') === 'ob2 > obAbout > obBody > obRoute > obLife > obInjury > obMind > obHealth > obBloods > ob3', seen.join(' > '));
       await p.click('#obDone'); await p.waitForTimeout(1200);
       check('rehab lands on the rehab plan, name saved from About you', (await screenOn(p)) === 'rehab' && (await S(p)).profile.name === 'Sana', await screenOn(p));
       await c.close(); }
@@ -96,7 +97,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       check('athlete goes sport, position, then training (with level and season)', (await shown(p)) === 'obTrain' && await p.isVisible('#obLevelQ') && await p.isVisible('#obSeasonQ'), await shown(p));
       for (let i = 0; i < 4; i++) await p.click('#obBack');
       check('four Backs return to the route question', (await shown(p)) === 'obRoute', await shown(p));
-      await p.click('#obHybrid'); await p.click('#obLifeSkip'); await p.click('#obHybridNext'); await p.click('#obFoodSkip'); await p.click('#obMindSkip'); await p.click('#obBloodsLater'); await health(p);
+      await p.click('#obHybrid'); await p.click('#obLifeSkip'); await p.click('#obHybridNext'); await p.click('#obFoodSkip'); await p.click('#obMindSkip'); await health(p); await p.click('#obBloodsLater');
       await p.click('#obDone'); await p.waitForTimeout(500);
       const s = await S(p);
       check('hybrid after a change of mind: no sport left behind', s.profile.goal === 'hybrid' && !s.athlete, JSON.stringify([s.profile.goal, !!s.athlete]));

@@ -52,10 +52,13 @@ for (const id of ['diabetes', 'bp', 'cardiac', 'kidney', 'thyroid', 'pmos', 'ast
   ok('pregnant: the life-stage reader sees it', lifeStage(S).pregnant === true && lifeStage(S).holdsCut === true);
   ok('pregnant: doses are blocked for life stage', doseGate(contextOf(S))?.why === 'lifeStage');
   const ids = p => HI.chipsFor(p).map(c => c.id);
-  ok('chip shown to an adult woman', ids({ gender: 'woman', age: 30 }).includes('pregnant') && ids({ gender: 'other', age: 30 }).includes('pregnant'));
+  // 23 Dec 2026 (female brief, deliberate change): the single "Pregnant or breastfeeding" chip is no longer offered.
+  // Pregnancy, breastfeeding and recovery after birth are asked one by one on the "Cycle & life stage" card
+  // (js/lifestage-card.js). An answer stored by the old chip still holds the safeguards (the two checks above).
+  ok('the single pregnant-or-breastfeeding chip is no longer offered to anyone', !ids({ gender: 'woman', age: 30 }).includes('pregnant') && !ids({ gender: 'other', age: 30 }).includes('pregnant'));
   ok('chip not shown to a man', !ids({ gender: 'man', age: 30 }).includes('pregnant') && !ids({ gender: 'man', age: 30 }).includes('pmos'));
   ok('chip not shown under 18 or with no age', !ids({ gender: 'woman', age: 16 }).includes('pregnant') && !ids({ gender: 'woman' }).includes('pregnant'));
-  ok('every asked chip the brief lists is offered to an adult woman', ['diabetes', 'bp', 'cardiac', 'kidney', 'thyroid', 'pmos', 'asthma', 'anaemia', 'joint', 'pregnant', 'other'].every(x => ids({ gender: 'woman', age: 30 }).includes(x))); }
+  ok('every asked chip the brief lists is offered to an adult woman', ['diabetes', 'bp', 'cardiac', 'kidney', 'thyroid', 'pmos', 'asthma', 'anaemia', 'joint', 'other'].every(x => ids({ gender: 'woman', age: 30 }).includes(x))); }
 
 /* Medicines. */
 { const S = fresh(); HI.applyAnswer(S, { meds: '  metformin <b>500</b>  ' }, NOW);

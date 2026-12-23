@@ -13,7 +13,9 @@ const near = (a, b, t = 0.02) => Math.abs(a - b) <= Math.abs(b) * t + 1e-9;
 const lines = uae25(), r = readReport(lines, NOW);
 check('25-page report: more than 55 tests found', r.found.length > 55, String(r.found.length));
 check('page 24 (hormones) and page 25 (cortisol, zinc, CK) are read', ['testo', 'lh', 'fsh', 'prolactin', 'cortisol', 'zinc', 'ck'].every(id => by(r, id)), r.found.map(f => f.id).join(','));
-check('every panel asked for is present', ['hb', 'wbc', 'plt', 'ferritin', 'iron', 'tsat', 'vitd', 'b12', 'folate', 'tsh', 'ft4', 'ft3', 'chol', 'ldl', 'hdl', 'apob', 'hba1c', 'glucose', 'insulin', 'alt', 'ast', 'alp', 'ggt', 'bili', 'albumin', 'creat', 'egfr', 'urea', 'na', 'k', 'cl', 'crp', 'hscrp', 'testo', 'e2', 'shbg', 'cortisol', 'urate', 'mg', 'zinc', 'ck'].every(id => by(r, id)));
+// 23 Dec 2026 (female brief, Layer 2): the fixture prints "Insulin (Fasting)", so it is now read as the fasting-insulin marker `finsulin`.
+// `insulin` is kept for a row that does not say fasting; the fixture has none, and that is checked too.
+check('every panel asked for is present', ['hb', 'wbc', 'plt', 'ferritin', 'iron', 'tsat', 'vitd', 'b12', 'folate', 'tsh', 'ft4', 'ft3', 'chol', 'ldl', 'hdl', 'apob', 'hba1c', 'glucose', 'finsulin', 'alt', 'ast', 'alp', 'ggt', 'bili', 'albumin', 'creat', 'egfr', 'urea', 'na', 'k', 'cl', 'crp', 'hscrp', 'testo', 'e2', 'shbg', 'cortisol', 'urate', 'mg', 'zinc', 'ck'].every(id => by(r, id)) && !by(r, 'insulin') && !by(r, 'rinsulin'));
 check('nothing left as "couldn\'t read"', !r.unreadable.length, JSON.stringify(r.unreadable));
 check('neutrophils: the count (×10⁹/L), not the 58 %', by(r, 'neut')?.value === 3.94 && by(r, 'neut')?.unit === '×10⁹/L');
 check('platelets 10^3/µL read as ×10⁹/L (same number)', by(r, 'plt')?.value === 265 && by(r, 'plt')?.unit === '×10⁹/L');

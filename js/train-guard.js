@@ -11,6 +11,7 @@
 // that a doctor has cleared them.
 import { healthFlagsOf } from './health-profile.js';
 import { lifeStage } from './lifestage.js';
+import { impactReady, cardOf } from './lifestage-card.js'; // 23 Dec 2026 (female brief): the scoped return to running and impact after a birth, and her care team's limits
 import { doctorHold, feverOn, HOLD_TEXT } from './exercise-safety.js'; // 23 Dec 2026: maxTestAllowed (below)
 import { openWarning } from './rehab-flow.js';
 
@@ -105,8 +106,15 @@ export const GUARDS = Object.freeze([
     rule: 'Pregnant: no exercises lying flat on the back (week unknown, so applied throughout), no jumping, contact or fall-risk items, no Olympic lifts, no maximal tests, no sets under 8 reps, no added sets.',
     say: 'While you are pregnant the app leaves out moves lying on your back, jumping and moves where you could fall, and keeps lifts moderate.' },
   { id: 'postpartum.safer', tier: 'safer', evidence: 'J', source: SOURCES.acog,
-    rule: 'Recently gave birth: no jumping or maximal tests, no sets under 8 reps, no added sets, until she says her doctor or midwife has cleared her. [J].',
-    say: 'After a birth the app leaves out jumping and heavy sets until you tell it your doctor or midwife is happy.' },
+    // 23 Dec 2026 (female brief; docs/clinical-review/life-stage.md LS-PP-1 v2, LS-PP-2): tightened, never relaxed.
+    // Running is left out as well as jumping, and the general "a doctor has cleared me to exercise" record no longer
+    // lifts this. Running and impact come back only through the scoped approval and readiness check for THIS recovery
+    // (js/lifestage-card.js impactReady). Heavy sets, maximal tests and added sets stay out while she is recovering.
+    rule: 'Recovering after a birth: no jumping, running, sprinting or maximal tests, no sets under 8 reps, no added sets. A general exercise clearance does not lift it. Running and impact return only with her care team\'s approval for this recovery and a clear readiness check. [J].',
+    say: 'After a birth the app leaves out running, jumping and heavy sets. Running and impact come back when your doctor, midwife or physio has approved them and your readiness check is clear.' },
+  { id: 'stage.care-limit', tier: 'safer', evidence: 'J', source: SOURCES.acog,
+    rule: 'She says her doctor or midwife has limited her activity in pregnancy or after a birth (or she is not sure): no jumping, running, Olympic lifts or maximal tests, no sets under 8 reps, no added sets, and a line pointing back to her care team. [J].',
+    say: 'Your care team has limited your activity. Follow what they told you; the app suggests nothing hard.' },
   { id: 'osteoporosis.no-flexion', tier: 'safer', evidence: 'abstract', source: SOURCES.ros,
     rule: 'Osteoporosis or low bone density: no sit-ups, crunches, loaded twists or toe-touch stretches (high spinal flexion).',
     say: 'With low bone density the app leaves out sit-ups, crunches and deep forward bends.' },
@@ -157,6 +165,8 @@ export const RULE_REVIEW = Object.freeze(Object.fromEntries(GUARDS.map(g => [g.i
 export const ruleApproved = id => RULE_REVIEW[id]?.status === 'approved';
 const G = Object.fromEntries(GUARDS.map(g => [g.id, g]));
 
+export const UNCLEAR_SAY = 'Because "pregnant or breastfeeding" is ticked, the app leaves out moves lying on your back, jumping and moves where you could fall, and keeps lifts moderate.';
+export const READY_SAY = 'Running and impact are back, as you told the app your care team approved them. Heavy sets stay out while you recover. Stop and tell the app if anything hurts, leaks or feels heavy.';
 export const MIN_REPS = 8, MOD_REPS = '8-12'; // [J] rep floor for the moderate-load guards
 const SUPINE = /\b(bench press|floor press|chest press|chest fly|dumbbell fly|skull|pullover|glute bridge|hip thrust|dead bug|leg raise|flutter|lying)\b/i, NOT_SUPINE = /side-lying|incline|standing|seated|hanging|prone|machine/i;
 const FLEXION = /sit-?up|crunch|russian twist|v-?up|toe touch|jackknife|roll-?up|jefferson|rollover/i;
@@ -176,23 +186,31 @@ export function conditionGuards(S, opts = {}) {
   const diabetesMed = f.has('insulin') || f.has('sulfonylurea') || f.has('diabetesMeds') || (f.has('diabetes') && f.has('meds'));
   const bone = f.has('osteoporosis') || S?.rehab?.active?.cond === 'boneHealth';
   const tja = f.has('jointReplacement') || ['postTKR', 'postTHR'].includes(S?.rehab?.active?.cond);
-  const postpartum = !!ls.postpartum && !cleared, pregnant = !!ls.pregnant;
-  const on = { 'bp-heart.no-max': bpHeart && !cleared, 'diabetes.hypo-aware': diabetesMed, 'pregnancy.safer': pregnant, 'postpartum.safer': postpartum && !pregnant,
+  // 23 Dec 2026 (female brief): `cleared` (the general record) no longer lifts the after-birth rule. ready: the scoped
+  // approval plus a clear readiness check for this recovery. careLimit: her care team's own limit, from the card.
+  const postpartum = !!ls.postpartum, pregnant = !!ls.pregnant;
+  let ready = false, careLimit = false;
+  try { ready = postpartum && !pregnant && impactReady(S, opts.now ?? 0).ok; const cr = cardOf(S)?.consent?.plan ? cardOf(S).detail?.care?.restrictions : null; careLimit = cr === 'yes' || cr === 'unsure'; } catch { /* no card */ }
+  const on = { 'bp-heart.no-max': bpHeart && !cleared, 'diabetes.hypo-aware': diabetesMed, 'pregnancy.safer': pregnant, 'postpartum.safer': postpartum && !pregnant, 'stage.care-limit': careLimit,
     'osteoporosis.no-flexion': bone, 'asthma.aware': f.has('asthma'), 'joint-replacement.low-impact': tja, 'older.no-max': age >= 65, 'youth.no-adult-bands': age > 0 && age < 18 };
   const rel = { 'bp.aerobic-dose': f.has('bp') || f.has('bpMeds'), 'cardiac.resistance-dose': f.has('cardiac') || f.has('heart'), 'diabetes.carb-plan': diabetesMed, 'pregnancy.weekly-dose': pregnant,
     'osteoporosis.loading': bone, 'arthritis.dose': f.has('arthritis'), 'older.power-balance': age >= 65 };
   const active = GUARDS.filter(g => g.tier === 'safer' && on[g.id]).map(g => g.id), info = GUARDS.filter(g => g.tier === 'prescriptive' && rel[g.id]).map(g => g.id);
-  const moderate = on['bp-heart.no-max'] || pregnant || on['postpartum.safer'];
+  const moderate = on['bp-heart.no-max'] || pregnant || on['postpartum.safer'] || careLimit;
   const avoid = lib => Object.values(lib || {}).filter(x => {
     const n = x.name || '', k = x.kind || 'gym';
     if (pregnant && ((SUPINE.test(n) && !NOT_SUPINE.test(n)) || x.pattern === 'bench' || x.pattern === 'torsoCurl' || k === 'plyo' || k === 'olympic' || FALL.test(n) || /jump|burpee|sprint|fight|bag rounds/i.test(n))) return true;
-    if (on['postpartum.safer'] && (k === 'plyo' || /jump|burpee|sprint/i.test(n))) return true;
+    if (on['postpartum.safer'] && !ready && (k === 'plyo' || k === 'run' || /jump|burpee|sprint|jogging|running|skipping/i.test(n))) return true;
+    if (careLimit && (k === 'plyo' || k === 'run' || k === 'olympic' || /jump|burpee|sprint|jogging|running|skipping/i.test(n))) return true;
     if (bone && (x.pattern === 'torsoCurl' || FLEXION.test(n))) return true;
     if (tja && (k === 'plyo' || k === 'run' || /jump|burpee|sprint|jogging|running/i.test(n))) return true;
     return false;
   }).map(x => x.id);
+  // The older single tick "Pregnant or breastfeeding" keeps every safeguard but is never worded as a pregnancy.
+  const sayOf = id => (id === 'pregnancy.safer' && ls.unclear ? UNCLEAR_SAY : id === 'postpartum.safer' && ready ? READY_SAY : G[id].say);
   return { active, info, avoid, minReps: moderate ? MIN_REPS : 0, noMax: moderate || on['older.no-max'] || bone || tja, noAdd: moderate, noAdultBands: on['youth.no-adult-bands'],
-    notes: active.filter(id => id !== 'youth.no-adult-bands' && id !== 'older.no-max').map(id => G[id].say),
+    noImpact: pregnant || (on['postpartum.safer'] && !ready) || careLimit || tja, impactReady: ready, unclear: !!ls.unclear,
+    notes: active.filter(id => id !== 'youth.no-adult-bands' && id !== 'older.no-max').map(sayOf),
     infoNotes: info.map(id => (ruleApproved(id) ? G[id].rule : G[id].say)) };
 }
 /** Sets under the rep floor on loaded lifts become 8-12 (the builder then picks a weight for that range). */

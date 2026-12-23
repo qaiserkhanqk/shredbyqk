@@ -14,6 +14,7 @@
 // Answers are health data: kept on this phone inside S.longevity.drawContext, never uploaded.
 // Tests: tests/bloods-context.test.mjs.
 import * as B from './bloods.js';
+import { readFor } from './bloods-stage.js'; // 23 Dec 2026 (female brief): the life stage at collection can hold an idea too
 
 const J = text => Object.freeze({ basis: 'J', text });
 const P = (text, ref) => Object.freeze({ basis: 'P', text, ref });
@@ -33,7 +34,10 @@ const QID = QUESTIONS.map(q => q.id);
 const FX = {
   glucose: { q: 'fasted', gate: true,
     hold: a => (a === 'yes' ? null : a === 'no' ? 'This sample was not fasting, so it cannot be read as a fasting glucose. Repeat it after an 8-hour fast, or ask your doctor about HbA1c.' : 'You are not sure this sample was fasting. Repeat it after an 8-hour fast before changing anything.') },
-  insulin: { q: 'fasted', caution: a => (a === 'yes' ? null : 'Insulin is read on a fasting sample. This one may not have been.') },
+  // 23 Dec 2026 (female brief, Layer 2): three insulin states. `insulin` is a row that did not say fasting; only her own
+  // "yes" settles it. `rinsulin` was printed as not fasting: always a caution. `finsulin` was printed as fasting: none.
+  insulin: { q: 'fasted', always: true, caution: a => (a === 'yes' ? null : 'Insulin is read on a fasting sample. This one may not have been.') },
+  rinsulin: { q: 'fasted', always: true, caution: () => 'This insulin was not a fasting sample. It cannot be read as a fasting insulin.' },
   tg: { q: 'fasted', gate: true, caution: a => (a === 'no' ? 'Not a fasting sample. That is acceptable for fats, but triglycerides can read higher after a meal.' : null) },
   crp: { q: 'ill', gate: true,
     hold: a => (a === 'yes' ? 'You were unwell near this sample. CRP rises with any infection or injury. Repeat it when you are well before changing anything.' : null),
@@ -79,10 +83,12 @@ export function effectsFor(S, entry) {
   const key = keyOf(entry), ctx = contextOf(S, key), fx = MARKER_EFFECTS[entry?.id], out = { key, gate: false, hold: null, cautions: [] };
   if (fx) {
     const a = answerOf(ctx, fx.q);
-    if (a == null) out.gate = !!fx.gate;
+    if (a == null) { out.gate = !!fx.gate; if (fx.always) { const c = fx.caution?.(null); if (c) out.cautions.push(c); } } // `always`: the caution holds before any answer too
     else { out.hold = fx.hold?.(a) || null; const c = fx.caution?.(a); if (c) out.cautions.push(c); }
   }
   if (entry?.id === 'hba1c' && redCellFlag(S, key)) out.cautions.push(RED_CELL_NOTE);
+  // The life stage at collection (js/bloods-stage.js): a maternity-era or unknown-stage sample starts no plan change.
+  const st = readFor(S, entry); if (!st.drive) { out.hold ||= st.note; out.stage = st.rule; if (!out.cautions.includes(st.note)) out.cautions.push(st.note); }
   return out;
 }
 export const GATE_TEXT = 'Answer the four questions about this sample first.';

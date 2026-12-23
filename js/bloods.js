@@ -25,7 +25,13 @@ export const MARKERS = Object.freeze([
   { id: 'hba1c', group: 'Sugar', name: 'HbA1c', units: ['%', 'mmol/mol'], toSI: { 'mmol/mol': v => v / 10.929 + 2.15 }, typical: [4, 5.6], plausible: [3, 20] },
   { id: 'glucose', group: 'Sugar', name: 'Fasting glucose', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 18.016 }, typical: [3.9, 5.5], plausible: [1, 50], urgent: { below: 2.8, above: 22 } },
   { id: 'rglucose', group: 'Sugar', name: 'Glucose (fasting not stated)', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 18.016 }, typical: [3.9, 7.8], plausible: [1, 50], urgent: { below: 2.8, above: 22 } },
-  { id: 'insulin', group: 'Sugar', name: 'Insulin (fasting)', hormone: true, units: ['mIU/L', 'pmol/L'], same: { 'µIU/mL': 'mIU/L' }, toSI: { 'pmol/L': v => v / 6 }, typical: [2.6, 24.9], plausible: [0.2, 1000] },
+  // 23 Dec 2026 (female brief, Layer 2): three insulin states, never merged. A row printed just "Insulin" is NOT a fasting
+  // insulin. `insulin` is the older id, so every record saved before this date reads as "fasting not stated". The 2.6 to
+  // 24.9 typical range is a fasting reference [J], so it stays on the fasting marker only; the other two are read against
+  // the lab's own printed range or not at all, and neither can drive a fasting-insulin rule (insulinState below).
+  { id: 'insulin', group: 'Sugar', name: 'Insulin (fasting not stated)', hormone: true, units: ['mIU/L', 'pmol/L'], same: { 'µIU/mL': 'mIU/L' }, toSI: { 'pmol/L': v => v / 6 }, typical: null, plausible: [0.2, 1000] },
+  { id: 'finsulin', group: 'Sugar', name: 'Insulin (fasting)', hormone: true, units: ['mIU/L', 'pmol/L'], same: { 'µIU/mL': 'mIU/L' }, toSI: { 'pmol/L': v => v / 6 }, typical: [2.6, 24.9], plausible: [0.2, 1000] },
+  { id: 'rinsulin', group: 'Sugar', name: 'Insulin (not fasting)', hormone: true, units: ['mIU/L', 'pmol/L'], same: { 'µIU/mL': 'mIU/L' }, toSI: { 'pmol/L': v => v / 6 }, typical: null, plausible: [0.2, 1000] },
   // Lipids
   { id: 'chol', group: 'Lipids', name: 'Total cholesterol', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 38.67 }, typical: [null, 5.2], plausible: [1, 20] },
   { id: 'ldl', group: 'Lipids', name: 'LDL cholesterol', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 38.67 }, typical: [null, 3.4], plausible: [0.3, 15], review: { above: 4.9 } },
@@ -102,10 +108,20 @@ export const MARKERS = Object.freeze([
   { id: 'lh', group: 'Hormones', name: 'LH', units: ['IU/L'], same: { 'mIU/mL': 'IU/L' }, toSI: {}, typical: { male: [1.7, 8.6], female: null }, plausible: [0.05, 300], hormone: true, phase: true },
   { id: 'fsh', group: 'Hormones', name: 'FSH', units: ['IU/L'], same: { 'mIU/mL': 'IU/L' }, toSI: {}, typical: { male: [1.5, 12.4], female: null }, plausible: [0.05, 300], hormone: true, phase: true },
   { id: 'amh', group: 'Hormones', name: 'AMH', units: ['pmol/L', 'ng/mL'], toSI: { 'ng/mL': k(7.14) }, typical: null, plausible: [0.1, 300], hormone: true },
-  { id: 'prolactin', group: 'Hormones', name: 'Prolactin', units: ['mIU/L', 'ng/mL'], same: { 'µIU/mL': 'mIU/L', 'µg/L': 'ng/mL' }, toSI: { 'ng/mL': k(21.2) }, typical: { male: [86, 324], female: [102, 496] }, plausible: [1, 50000], hormone: true, when: 'Prolactin is affected by stress, sleep and exercise. Test in the morning, rested, at least a few hours after waking.' },
-  { id: 'cortisol', group: 'Hormones', name: 'Cortisol', units: ['nmol/L', 'µg/dL'], toSI: { 'µg/dL': k(27.59) }, typical: null, plausible: [5, 3000], hormone: true, timed: true, when: 'Cortisol changes through the day (highest in the morning) and with stress and sleep. Test at the same time each time, usually around 8 to 9 am, and compare with the lab\'s range for that time.' },
+  { id: 'prolactin', group: 'Hormones', name: 'Prolactin', units: ['mIU/L', 'ng/mL'], same: { 'µIU/mL': 'mIU/L', 'µg/L': 'ng/mL' }, toSI: { 'ng/mL': k(21.2) }, typical: { male: [86, 324], female: [102, 496] }, plausible: [1, 50000], hormone: true, when: 'Prolactin is affected by stress, sleep and exercise. One result on its own says little.' },
+  { id: 'cortisol', group: 'Hormones', name: 'Cortisol', units: ['nmol/L', 'µg/dL'], toSI: { 'µg/dL': k(27.59) }, typical: null, plausible: [5, 3000], hormone: true, timed: true, when: 'Cortisol changes through the day and with sleep. Compare it with the lab\'s range for the time of the sample. One value does not measure stress.' },
   { id: 'dheas', group: 'Hormones', name: 'DHEA-S', units: ['µmol/L', 'µg/dL'], toSI: { 'µg/dL': k(0.02714) }, typical: null, plausible: [0.05, 50], hormone: true },
 ]);
+/** The fasting state of an insulin result: 'fasting' | 'nonfasting' | 'unknown', and who said so. The report's own
+ *  label decides the marker; for a row that did not say, only the person's own answer about that sample (js/bloods-context.js,
+ *  "yes" or "no") can settle it. Nothing else does: not the time of day, not the value, not today's habits. */
+export const INSULIN_IDS = Object.freeze(['insulin', 'finsulin', 'rinsulin']);
+export function insulinState(entry, fastedAnswer = null) {
+  if (entry?.id === 'finsulin') return { state: 'fasting', by: 'report' };
+  if (entry?.id === 'rinsulin') return { state: 'nonfasting', by: 'report' };
+  if (entry?.id !== 'insulin') return null;
+  return fastedAnswer === 'yes' ? { state: 'fasting', by: 'you' } : fastedAnswer === 'no' ? { state: 'nonfasting', by: 'you' } : { state: 'unknown', by: null };
+}
 export const marker = id => MARKERS.find(m => m.id === id) || null;
 /** A unit as printed → the marker's own unit name ('ng/mL' for ferritin → 'µg/L'), or null if it isn't one of them. */
 export const unitFor = (m, unit) => (m.units.includes(unit) ? unit : m.same?.[unit] ?? null);

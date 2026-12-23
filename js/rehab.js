@@ -1757,6 +1757,9 @@ export const pathwayFor = (condId, { postOp } = {}) => (COND[condId]?.noSurgeryC
  * plan.vertebralFracture and plan.graft ('hamstring' | 'patellar' | 'quadriceps') are set by the start questions;
  * plan.nordicAllowed is set once the surgeon or physio allows Nordic curls.
  */
+export const RUN_IDS = Object.freeze(['runEasy', 'runSprints', 'hopDrill', 'heelDropImpact']);
+/** Is a running or impact step being held back for this plan? (for the one line the rehab screen shows) */
+export const runHeld = (cond, phaseIdx, plan = {}) => !!cond?.phases?.[phaseIdx]?.exercises?.some(([id]) => RUN_IDS.includes(id) && ((cond.id === 'pelvicGirdle' && !plan.runAllowed) || plan.noImpact));
 export function phaseExercises(cond, phaseIdx, plan = {}, { flare = false } = {}) {
   // Flare day (rheum.js flareOn): the phase's lighter version, when it has one.
   if (flare && cond.phases[phaseIdx].flare) return cond.phases[phaseIdx].flare.map(([id, d]) => [id, d]);
@@ -1768,6 +1771,11 @@ export function phaseExercises(cond, phaseIdx, plan = {}, { flare = false } = {}
   return cond.phases[phaseIdx].exercises
     .filter(([id]) => !(plan.vertebralFracture && id === 'heelDropImpact'))
     .filter(([id]) => !(plan.graft === 'hamstring' && id === 'nordic' && cond.id === 'acl' && !plan.nordicAllowed))
+    // 23 Dec 2026 (female brief, reproduced defect): the pelvic girdle programme (also used in pregnancy and after a
+    // birth) offered easy running in its last phase with only a caution. Running there now needs a specific approval:
+    // plan.runAllowed (her statement that her physio, doctor or midwife approved running, set on the rehab screen) and
+    // no life-stage hold on impact (plan.noImpact, passed in from js/train-guard.js). It only ever removes. [J]
+    .filter(([id]) => !(RUN_IDS.includes(id) && ((cond.id === 'pelvicGirdle' && !plan.runAllowed) || plan.noImpact)))
     .map(([id, d]) => (limit && bends.includes(id) ? [id, `${d} (bend the knee no further than ${limit}°)`] : [id, d]));
 }
 

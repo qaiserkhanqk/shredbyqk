@@ -8,6 +8,7 @@
 // it is never stored in the app and never sent anywhere. The checked rows (text) are kept as a draft so closing the app
 // loses nothing (js/bloodimport.js). Report text is untrusted: it is only ever shown escaped.
 import { tooBig } from './import-guard.js';
+import { looksGenetic, GENETIC_TEXT, GENETIC_NEXT } from './blood-upload-guard.js';
 import * as B from './bloods.js';
 import * as I from './bloodimport.js';
 import { pdfLines, pdfJpegs } from './pdftext.js';
@@ -34,6 +35,9 @@ export function initImport(ctx) { C = ctx; }
 export function active() { if (!draft && C) draft = I.savedDraft(C.S()); return !!draft || !!busy || pasteOpen; }
 export const currentDraft = () => { if (!draft && C) draft = I.savedDraft(C.S()); return draft; };
 /** Rows read from a report (any route) become the draft. */
+// 23 Dec 2026 (female brief, Layer 2): a DNA data file is refused in plain words on every way in. Nothing from it is
+// read into a draft or kept (js/blood-upload-guard.js).
+const dnaRefused = (lines, name = '') => { if (!looksGenetic(lines || [], { name }).genetic) return false; busy = `${GENETIC_TEXT} ${GENETIC_NEXT}`; C.rerender(); return true; };
 export function startFromLines(lines, { source = 'pdf', pages = 1, pageCount = pages, truncated = false, pageOf = null } = {}) {
   draft = I.draftFrom(lines, { now: Date.now(), source, pages, pageOf, sex: sex() }); meta = { pageCount, truncated }; editRow = null; problems = []; busy = '';
   keep();
@@ -216,6 +220,7 @@ async function readPhotos(files) {
   if (!imgs.length) { busy = ''; C.toast('That is not a photo.'); return C.rerender(); }
   let lines = []; const pageOf = [];
   for (let k = 0; k < imgs.length; k++) { const l = await detectLines(imgs[k]); if (l) for (const x of l) { lines.push(x); pageOf.push(k + 1); } }
+  if (dnaRefused(lines)) return;
   const had = currentDraft();
   if (lines.length && I.draftFrom(lines).collections.length) startFromLines(lines, { source: 'photo', pages: imgs.length, pageOf });
   else if (!had) startManual('photo');
@@ -226,6 +231,7 @@ async function readPhotos(files) {
 }
 async function readPdf(file) {
   { const big = tooBig(file, 'pdf'); if (big) { busy = big; return C.rerender(); } } // 23 Dec 2026: refused before it is read into memory (js/import-guard.js)
+  if (dnaRefused([], file.name)) return;
   busy = 'Reading the PDF…'; C.rerender();
   try {
     const buf = await file.arrayBuffer(), out = await pdfLines(buf);
@@ -238,6 +244,7 @@ async function readPdf(file) {
       // still checked against the picture). Where it has none, the pictures sit beside the typing form.
       const ocr = [], ocrPage = [];
       for (let k = 0; k < blobs.length; k++) { const l = await detectLines(blobs[k]); if (l) for (const x of l) { ocr.push(x); ocrPage.push(k + 1); } }
+      if (dnaRefused(ocr, file.name)) return;
       if (ocr.length && I.draftFrom(ocr).collections.length) startFromLines(ocr, { source: 'scan-pdf', pages: Math.max(out.pages || 1, 1), pageOf: ocrPage });
       else if (!had) startManual('scan-pdf'); else if (draft.source === 'manual') draft.source = 'scan-pdf';
       dropPics(); pics = blobs.map(b => URL.createObjectURL(b));
@@ -245,6 +252,7 @@ async function readPdf(file) {
       busy = jp.length ? '' : 'This PDF is a scanned picture, so it can\'t be read here. Take a photo of the report instead, or type the results below with the PDF open beside you.';
       C.rerender(); $('#lgReview')?.scrollIntoView({ block: 'start' }); return;
     }
+    if (dnaRefused(out.lines, file.name)) return;
     startFromLines(out.lines, { source: 'pdf', pages: out.pages || 1, pageOf: out.pageOf });
     partScan = out.textPages < out.pages;
   } catch { busy = 'Couldn\'t read that PDF. Type the results instead.'; }
@@ -279,6 +287,7 @@ export function onClick(e) {
   if (hit('[data-bipastego]')) {
     const text = ($('#biPasteText')?.value || '').slice(0, 200000), lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     if (!lines.length) { C.toast('Paste the text from your report first.'); return true; }
+    if (dnaRefused(lines)) return true;
     startFromLines(lines, { source: 'paste', pages: 1 }); pasteOpen = false; C.rerender(); $('#lgReview')?.scrollIntoView({ block: 'start' }); return true;
   }
   if (hit('[data-bimanual]')) { if (!currentDraft()) startManual('manual'); C.rerender(); $('#biAddFold')?.scrollIntoView({ block: 'start' }); return true; }

@@ -8,6 +8,7 @@ import { sandboxHealth } from './ownerpreview.js';
 import { nightSleepMin } from './health.js';
 import * as B from './bloods.js';
 import * as HM from './hormones.js';
+import * as ST from './bloods-stage.js'; // the life stage at sample collection, kept apart from today's (23 Dec 2026)
 import * as CS from './cycle/status.js';
 import * as EV from './cycle/evidence.js';
 
@@ -52,10 +53,22 @@ function labHTML(S) {
     const m = B.marker(id), xs = B.trend(log, id).slice(-6).reverse();
     return `<div class="stack hm-lab" data-hmlab="${id}" style="gap:2px"><b class="small">${esc(m.name)}</b>${xs.map(e => {
       const a = B.assess(e, S.profile?.sex), ctx = [e.cycleDay ? `cycle day ${e.cycleDay}` : '', e.phase ? B.PHASES.find(p => p.id === e.phase)?.label.toLowerCase() : '', e.time ? B.TIMES.find(t => t.id === e.time)?.label.toLowerCase() : ''].filter(Boolean).join(', ');
-      const where = a.level === 'within' ? 'in the lab\'s range' : a.level === 'none' ? 'no lab range saved' : `${a.where === 'below' ? 'below' : 'above'} the lab's range. Talk to your doctor about this result`;
+      const st = ST.readFor(S, e); // a maternity-era, unknown-stage or no-cycle-context sample is shown, not read against a range
+      const where = !st.interpret && a.level !== 'urgent' && a.level !== 'review' ? st.note : a.level === 'within' ? 'in the lab\'s range' : a.level === 'none' ? 'no lab range saved' : `${a.where === 'below' ? 'below' : 'above'} the lab's range. Talk to your doctor about this result`;
       return `<span class="small"><span class="data">${B.show(m, e.unit, e.si)} ${esc(e.unit)}</span> · ${fmt(B.dayKey(e.at))}${ctx ? ` (${esc(ctx)})` : ''} · ${esc(where)}</span>`;
     }).join('')}${m.when ? `<span class="muted small">${esc(m.when)}</span>` : ''}</div>`;
-  }).join('');
+  }).join('') + stageHTML(S, log.filter(e => ids.includes(e.id)));
+}
+/** One question per blood sample: her life stage WHEN IT WAS TAKEN (her answer, or "I don't know"; never guessed from
+ *  today). Asked only where it changes how a result is read (js/bloods-stage.js asks). */
+function stageHTML(S, entries) {
+  const keys = new Map(); for (const e of entries) if (ST.asks(S, e)) { const k = ST.keyOf(e); if (!keys.has(k) || keys.get(k) < e.at) keys.set(k, e.at); }
+  const rows = [...keys].sort((a, b) => b[1] - a[1]).slice(0, 4); if (!rows.length) return '';
+  return `<div class="stack" id="hmStage" style="gap:6px">${rows.map(([key, at]) => { const a = ST.stageAt(S, key);
+    return a ? `<span class="small" data-hmstagedone="${esc(key)}">Sample of ${fmt(B.dayKey(at))}: ${esc(ST.STAGE_LABELS[a].toLowerCase())}. <button type="button" class="linkbtn" data-hm="stageclear" data-key="${esc(key)}">Change</button></span>`
+      : `<div class="stack" role="group" aria-label="${esc(ST.STAGE_Q)} Sample of ${fmt(B.dayKey(at))}" data-hmstageq="${esc(key)}" style="gap:4px"><span class="small"><b>Sample of ${fmt(B.dayKey(at))}.</b> ${esc(ST.STAGE_Q)}</span>
+        <div class="row" style="gap:8px;flex-wrap:wrap">${ST.STAGE_ANSWERS.map(v => `<button type="button" class="mchip" data-hm="stage" data-key="${esc(key)}" data-stage="${v}">${esc(ST.STAGE_LABELS[v])}</button>`).join('')}</div></div>`; }).join('')}
+    <span class="muted small">${esc(ST.STAGE_WHY)}</span></div>`;
 }
 function stripsHTML(S) {
   const h = store(), t = today(), xs = HM.allStrips(h, cyc.lh).filter(x => HM.diffDays(x.date, t) <= 120).reverse(), mk = HM.marks(h, cyc.lh);
@@ -203,6 +216,7 @@ function onClick(e) {
   const b = e.target.closest('[data-hm]'); if (!b || !H) return;
   const S = H.S();
   if (b.dataset.hm === 'health') return readHealth();
+  if (b.dataset.hm === 'stage' || b.dataset.hm === 'stageclear') { const ch = b.dataset.hm === 'stage' ? ST.setStageAt(S, b.dataset.key, b.dataset.stage) : ST.clearStageAt(S, b.dataset.key); if (ch) { H.persist(); H.render?.(); } return render(); }
   if (b.dataset.hm === 'add') {
     const r = HM.addStrip(store(), { date: $('#hmDate').value, kind: $('#hmKind').value, result: $('#hmResult').value });
     if (!r.ok) { note = 'Pick a day and a result.'; return render(); }

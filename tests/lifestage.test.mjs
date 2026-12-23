@@ -49,7 +49,7 @@ import { readFileSync } from 'node:fs';
 const src = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 ok('food.js stamps back-logged meals with that day\'s fasting times', (src('js/food.js').match(/timeFor\(meal, \w+, Date\.now\(\), ramadan\(\), fastOn\(/g) || []).length === 2);
 ok('app.js gives food.js the prayer-time place', /initFood\(\{[^\n]*fast: d => lifestage\.fastHours/.test(src('js/app.js')));
-ok('cycle screen and skin routine report breastfeeding', /onLifeStage: x => \{ if \(lifestage\.setBreastfeeding\(S\.profile, 'cycle'/.test(src('js/app.js')) && /setBreastfeeding\(X\.S\.profile, 'skin'/.test(src('js/skinroutine-ui.js')) && /onLifeStage\(\{ breastfeeding: cycleSays/.test(src('js/cycle/ui.js')));
+ok('cycle screen and skin routine report breastfeeding', /onLifeStage: x => \{[\s\S]{0,700}lifestage\.setBreastfeeding\(S\.profile, 'cycle', x\.breastfeeding\)/.test(src('js/app.js')) /* 23 Dec 2026 (female brief): the callback now also carries her "use for my plan" answer, so the call moved a few lines down; it is still the same call */ && /setBreastfeeding\(X\.S\.profile, 'skin'/.test(src('js/skinroutine-ui.js')) && /onLifeStage\(\{ permission: null, breastfeeding: cycleSays/.test(src('js/cycle/ui.js')));
 ok('breastfeeding stays on this phone (not in the coach sync)', !/breastfeeding/.test(src('js/dash.js')));
 
 console.log(`lifestage: ${pass} passed, ${fail} failed`);

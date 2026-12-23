@@ -1460,6 +1460,8 @@ export const DEFICIT_HELD = Object.freeze({
   under18: 'Under 18 your body is still growing, so the app keeps you at maintenance and focuses on training and good food. If weight worries you, talk to a parent or your doctor.',
   underweight: 'Your weight is already below the healthy range for your height, so the app won\'t set a calorie cut. Please talk to your doctor before trying to lose weight.',
   pregnant: 'In pregnancy and while breastfeeding, the app doesn\'t set a calorie cut. Your doctor or midwife decides what you need.',
+  recovery: 'While you recover after a birth, the app doesn\'t set a calorie cut. Your doctor or midwife can say when one is right for you.',
+  stagePause: 'Your calorie cut was paused earlier. It stays paused until you choose to restart it.',
   break: 'Diet break: eating at maintenance until it ends.',
   // 23 Dec 2026: no period for 3 months while in a calorie cut (js/nutrition-targets.js fuelHeld; the Cycle helper's signal).
   fuel: NT.COND_HELD.fuel,
@@ -1473,6 +1475,11 @@ export function deficitHeld(p = {}, now = Date.now()) {
   // The same answer from any screen holds the cut (13 Dec 2026 review, skin-genetics.md P0): pregnancy or breastfeeding
   // said in the Skin routine or Cycle set-up (js/lifestage.js setLifeStage). Trying for a baby or a recent birth alone don't.
   if (Object.values(p.lifeStageFrom || {}).some(v => v?.pregnant === true || v?.breastfeeding === true)) return 'pregnant';
+  // 23 Dec 2026 (female brief; docs/clinical-review/life-stage.md LS-CUT-1, LS-CUT-2). Both only ever block [J]:
+  //  • recovering after birth, said by her on any screen: no calorie cut set by the app (no weight-loss countdown);
+  //  • a cut that a life stage paused does not restart by itself when the stage ends: she taps "Restart my cut".
+  if (Object.values(p.lifeStageFrom || {}).some(v => v?.postpartum === true)) return 'recovery';
+  if (p.stageCut?.paused === true) return 'stagePause';
   if (NT.fuelHeld() && p.sex === 'female') return 'fuel';
   if (+p.dietBreak?.until > now) return 'break';
   return null;
@@ -1553,7 +1560,7 @@ export function targets(p, o = {}) {
   // Safety floor: 90% of resting burn, and never under 1,500 (men) / 1,200 (women) kcal. Under-18s, pregnancy and
   // underweight never go under maintenance, whatever goal they picked: check-ins on "gain" or "maintain" could otherwise
   // walk them into a deficit 100 kcal at a time (found by tools/simulate-6mo.mjs, 2026-12-03).
-  const noCut = ['under18', 'underweight', 'pregnant', 'fuel'].includes(deficitHeld(p));
+  const noCut = ['under18', 'underweight', 'pregnant', 'recovery', 'stagePause', 'fuel'].includes(deficitHeld(p));
   // Energy-availability floor [J] (sim100 B2, 2026-12-10): a cut never plans less than 30 kcal per kg of fat-free mass
   // left after a training day, so eating the app's own target can't trip the brain's low-energy safety rule. Never
   // above maintenance: it only shrinks a deficit, it never adds food.

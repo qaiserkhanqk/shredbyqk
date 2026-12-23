@@ -58,14 +58,29 @@ async function signUp(p, o = {}) {
   if (o.short) { /* health extras and bloods are asked later */ }
   else if (o.cycle) { await tap(`#obCycleOffer [data-cyoffer=${o.cycle}]`); await tap('#obMindNext'); } // private Cycle offer (adult women only)
   else await tap('#obMindSkip');
-  if (!o.short) await tap('#obBloodsLater');
-  // The health question and the safety check (23 Dec 2026)
+  // 23 Dec 2026 (female brief, deliberate change of order): the health step now comes BEFORE the bloods step, and for
+  // an adult who chose Female it opens with the optional "Cycle & life stage" card. o.life: 'skip' (default) |
+  // 'none' | { picks: ['pregnant', ...], use: true | false } (the follow-up question, if one is asked, is skipped).
+  if (o.stopAt === 'health') return taps; // the caller answers the health step itself (tests/female-signup-ui.cjs)
+  await passLife(p, o.life, tap);
   await passHealth(p, o.health, tap);
+  if (!o.short) await tap('#obBloodsLater');
   // Stage 8 · Personalised plan
   if (o.finish === false) return taps;
   await tap(o.accept === 'later' ? '#obLater' : '#obDone');
   await p.waitForTimeout(300);
   return taps;
+}
+/** Answers the "Cycle & life stage" card when sign-up shows it (adult, Female); does nothing when it is not shown. */
+async function passLife(p, life = 'skip', tap = async sel => { await p.click(sel); await p.waitForTimeout(60); }) {
+  await p.waitForSelector('#obHealth:not([hidden]) :is(#hpNext, [data-lc=continue])', { timeout: 5000 });
+  if (!(await p.$('#obHealth [data-lc=continue]'))) return false;
+  if (life === 'skip') { await tap('#obHealth [data-lc=skip]'); return true; }
+  for (const id of life === 'none' ? ['none'] : life.picks || []) await tap(`#obHealth [data-lcp=${id}]`);
+  await tap('#obHealth [data-lc=continue]');
+  if (await p.$('#obHealth [data-lc=use]')) await tap(`#obHealth [data-lc=${life.use === false ? 'dont' : 'use'}]`);
+  if (await p.$('#obHealth [data-lc=fuSkip]')) await tap('#obHealth [data-lc=fuSkip]');
+  return true;
 }
 /** Answers the health step. tap: the caller's tap function (counts taps), or omitted. */
 async function passHealth(p, health = 'none', tap = async sel => { await p.click(sel); await p.waitForTimeout(60); }) {
@@ -78,4 +93,4 @@ async function passHealth(p, health = 'none', tap = async sel => { await p.click
   if ((health.safety || []).length) { for (const id of health.safety) await tap(`#obHealth [data-hps=${id}]`); await tap('#obHealth #hpNext'); }
   else await tap('#obHealth [data-hps=none]');
 }
-module.exports = { signUp, AREA, passHealth };
+module.exports = { signUp, AREA, passHealth, passLife };

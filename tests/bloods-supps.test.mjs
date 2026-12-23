@@ -8,49 +8,61 @@ let fails = 0, n = 0;
 const ok = (name, cond, detail = '') => { n++; if (!cond) fails++; console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}${!cond && detail ? '  — ' + JSON.stringify(detail).slice(0, 300) : ''}`); };
 const ids = l => l.main.map(x => x.id);
 
-/* ---------- Personal test list ---------- */
+/* ---------- What to bring up (was: "Personal test list") ---------- */
+// 23 Dec 2026 (female brief, Layer 2): js/bloods-tests.js no longer builds a list from sex, age or a goal. The checks
+// below replace the ones that asserted the old defaults (a nine-test core panel for everyone, testosterone and SHBG for
+// men, prolactin and an optional timed progesterone for women, fasting insulin for PMOS, Free T4 for a thyroid flag,
+// repeat-due tests first). Each old behaviour is asserted GONE, and the new one asserted in its place. The fuller suite
+// is tests/bloods2-tests.test.mjs.
 {
   const m = BT.testList({ sex: 'male', age: 30 }), f = BT.testList({ sex: 'female', age: 30, cycle: { status: 'natural' } });
-  ok('everyone: CBC, ferritin, vitamin D, B12, HbA1c, lipids, LFT, RFT, TSH', ['cbc', 'ferritin', 'vitd', 'b12', 'hba1c', 'lipid', 'lft', 'rft', 'tsh'].every(x => ids(m).includes(x) && ids(f).includes(x)));
-  ok('lab-form names with a plain name in brackets', m.main.map(x => x.label).join('|').includes('CBC (complete blood count)|Serum Ferritin (iron stores)|25-OH Vitamin D|Vitamin B12|HbA1c (3-month blood sugar)|Lipid Profile (cholesterol)|LFT (liver)|RFT / Creatinine (kidney)|TSH (thyroid)'), m.main.map(x => x.label));
-  ok('men add Total Testosterone and SHBG; not prolactin', ids(m).includes('testo') && ids(m).includes('shbg') && !ids(m).includes('prolactin'));
-  ok('women add Prolactin; progesterone is optional and timed', ids(f).includes('prolactin') && !ids(f).includes('testo') && f.timed?.id === 'progesterone');
-  ok('optional extras (fasting insulin, hs-CRP, omega-3 index) sit in their own group', f.optional.map(x => x.id).join() === 'insulin,hscrp,omega3');
+  ok('no default panel: sex and age alone give no test at all', ids(m).length === 0 && ids(f).length === 0 && m.discuss.length === 0 && f.discuss.length === 0 && m.nothing && f.nothing);
+  const req = BT.testList({ requested: ['cbc', 'ferritin', 'tsh'] });
+  ok('lab-form names with a plain name in brackets, for tests her clinician requested', req.main.map(x => x.label).join('|') === 'CBC (complete blood count)|Serum Ferritin (iron stores)|TSH (thyroid)', req.main.map(x => x.label));
+  ok('men: no default Total Testosterone or SHBG; no prolactin', !ids(m).includes('testo') && !ids(m).includes('shbg') && !ids(m).includes('prolactin'));
+  ok('women: no default Prolactin, and no timed progesterone offered', !ids(f).includes('prolactin') && !ids(f).includes('testo') && f.timed === null);
+  ok('no optional extras group (fasting insulin, hs-CRP, omega-3 index)', f.optional.length === 0 && BT.testList({ sex: 'male', age: 40, goal: 'lose' }).main.length === 0);
   const h = BT.testList({ sex: 'female', cycle: { status: 'hormonal' } }), pg = BT.testList({ sex: 'female', cycle: { status: 'pregnant' } });
   ok('cycle status: hormonal contraception → no progesterone timing (no ovulation to time)', !h.timed);
   ok('cycle status: pregnant → no progesterone and no testosterone', !pg.timed && !ids(pg).includes('testo'));
   const pm = BT.testList({ sex: 'female', cycle: { status: 'pmos' } });
-  ok('cycle status: PMOS adds testosterone, SHBG and fasting insulin', ['testo', 'shbg', 'insulin'].every(x => ids(pm).includes(x)));
+  ok('cycle status: PMOS no longer adds testosterone, SHBG or fasting insulin by itself', !['testo', 'shbg', 'insulin'].some(x => ids(pm).includes(x)) && pm.discuss.length === 0);
   const rep = BT.testList({ sex: 'male', outOfRange: ['ferritin'], retestDue: ['vitd'] });
-  ok('out-of-range and repeat-due tests come first', ids(rep)[0] === 'vitd' && ids(rep)[1] === 'ferritin' && rep.main[0].why === 'repeat', ids(rep));
+  ok('a result outside her lab\'s range is a point to discuss, with a reason and whether it could change anything; a fixed retest date adds nothing', ids(rep).length === 0 && rep.discuss.map(x => x.id).join() === 'ferritin' && /outside your lab/.test(rep.discuss[0].reason) && /clinician decides/.test(rep.discuss[0].change), rep);
   const thy = BT.testList({ sex: 'male', conditions: ['thyroid'] });
-  ok('declared thyroid condition adds Free T4', ids(thy).includes('ft4'));
+  ok('a declared thyroid condition adds nothing until that point is clinically reviewed', !ids(thy).includes('ft4') && thy.discuss.length === 0);
 }
-/* ---------- Progesterone date ---------- */
+/* ---------- Progesterone date (plain date arithmetic; no screen offers it any more) ---------- */
 {
   const starts = ['2026-10-01', '2026-10-29', '2026-11-26'];
   ok('28-day cycles: next period 24 Dec → progesterone 17 Dec', BT.progesteroneDate(starts, '2026-12-01') === '2026-12-17', BT.progesteroneDate(starts, '2026-12-01'));
   ok('…already past that date → the next cycle (14 Jan)', BT.progesteroneDate(starts, '2026-12-20') === '2027-01-14', BT.progesteroneDate(starts, '2026-12-20'));
   ok('one logged period → no date (not enough to time it)', BT.progesteroneDate(['2026-11-26'], '2026-12-01') === null);
   ok('very uneven cycles → no date', BT.progesteroneDate(['2026-08-01', '2026-08-23', '2026-09-30', '2026-10-22'], '2026-11-01') === null);
+  // 23 Dec 2026 (female brief, Layer 2): the list no longer carries a suggested cycle date (no cycle-day prescription).
   const f = BT.testList({ sex: 'female', cycle: { status: 'natural', starts, today: '2026-12-01' } });
-  ok('the list carries the suggested date', f.timed.date === '2026-12-17' && /2026-12-17/.test(f.timed.note));
+  ok('the list carries no suggested date, even with logged periods', f.timed === null && !/2026-12-17/.test(JSON.stringify(f)));
 }
-/* ---------- How to prepare ---------- */
+/* ---------- Timing lines (was: "How to prepare") ---------- */
+// 23 Dec 2026 (female brief, Layer 2): no universal fasting instruction, no "stop biotin", no "go in the morning", no
+// "no hard training", no "test after you recover". A timing line exists only for a test she says her clinician requested,
+// and each one is a question for the lab.
 {
-  const withLipid = BT.testList({ sex: 'male' }), noFast = { main: [{ id: 'cbc' }, { id: 'vitd' }], fasting: false };
-  const p1 = BT.prepChecklist(withLipid, {}), p2 = BT.prepChecklist(noFast, {});
-  ok('fasting line only when a fasting test is on the list', p1.some(x => x.id === 'fast' && /10–12 hours/.test(x.text)) && !p2.some(x => x.id === 'fast'));
-  ok('biotin line only when TSH is on the list', p1.some(x => x.id === 'biotin' && /2–3 days/.test(x.text)) && !p2.some(x => x.id === 'biotin'));
-  ok('…and it says to check with the doctor before stopping prescribed medicine', /check with your doctor before stopping any prescribed medicine/i.test(p1.find(x => x.id === 'biotin').text));
-  ok('morning, training, water and unwell lines always', ['morning', 'training', 'water', 'unwell'].every(id => p2.some(x => x.id === id)));
-  ok('testosterone on the list → "highest in the morning"', /highest in the morning/.test(p1.find(x => x.id === 'morning').text));
-  ok('women: cycle day line (automatic when tracking is on)', /automatically/.test(BT.prepChecklist(noFast, { female: true, cycleOn: true }).find(x => x.id === 'cycle').text) && !p2.some(x => x.id === 'cycle'));
+  const withLipid = BT.testList({ requested: ['lipid', 'tsh', 'testo'] }), none = BT.testList({ sex: 'male' });
+  const p1 = BT.prepChecklist(withLipid, {}), p2 = BT.prepChecklist(none, {}), all = p1.map(x => x.text).join(' ');
+  ok('nothing requested → no timing line at all', p2.length === 0);
+  ok('a requested lipid profile → "ask the lab if you need to fast", never a fasting instruction', p1.some(x => x.id === 'fast' && /Ask the lab if you need to fast/.test(x.text)) && !/10–12 hours|Fast for/.test(all));
+  ok('no "stop biotin" line; the medicines line says not to stop anything for a test', !p1.some(x => x.id === 'biotin') && !/Stop biotin/.test(all) && /Do not stop any/.test(p1.find(x => x.id === 'meds').text));
+  ok('no always-on morning, training, water or unwell lines', !['morning', 'training', 'water', 'unwell'].some(id => p1.some(x => x.id === id) || p2.some(x => x.id === id)));
+  ok('requested testosterone → "ask what time of day", not "highest in the morning"', p1.some(x => x.id === 'time' && /Ask what time of day/.test(x.text)) && !/highest in the morning|before 10 am/.test(all));
+  ok('a cycle line only for a requested cycle-timed test, as a question for her clinician', !p1.some(x => x.id === 'cycle') && /Ask your clinician which day/.test(BT.prepChecklist(BT.testList({ requested: ['progesterone'], cycle: { status: 'natural' } })).find(x => x.id === 'cycle').text));
 }
-/* ---------- "Tests to request" card ---------- */
+/* ---------- "Tests my clinician requested" card (was: "Tests to request") ---------- */
 {
-  const list = BT.testList({ sex: 'female', cycle: { status: 'natural' } }), html = BT.cardHTML(list, 'Ayesha Khan Malik'), txt = BT.cardText(list, 'Ayesha Khan Malik');
-  ok('card title "Tests to request" and a plain list', /Tests to request/.test(html) && /<ul/.test(html) && /CBC \(complete blood count\)/.test(html));
+  // 23 Dec 2026 (female brief, Layer 2): the card lists only tests she says her clinician requested, and there is no
+  // card when there are none.
+  const list = BT.testList({ requested: ['cbc', 'ferritin'] }), html = BT.cardHTML(list, 'Ayesha Khan Malik'), txt = BT.cardText(list, 'Ayesha Khan Malik');
+  ok('card title "Tests my clinician requested" and a plain list', /Tests my clinician requested/.test(html) && /<ul/.test(html) && /CBC \(complete blood count\)/.test(html) && BT.cardHTML(BT.testList({ sex: 'female' }), 'Ayesha') === '');
   ok('no Rx symbol, no prescription wording', !/℞|\bRx\b|prescri/i.test(html + txt));
   ok('only her first name: no surname, age or other details', /Ayesha/.test(html) && !/Khan|Malik/.test(html + txt));
   ok('says the lab or doctor can advise', /lab or your doctor can advise/.test(html) && /lab or your doctor can advise/.test(txt));
@@ -131,7 +143,10 @@ const top = c => { const xs = (c.supplement?.dose || '').replace(/,/g, '').match
 {
   const S = { profile: { sex: 'male' }, longevity: { signup: { at: Date.parse('2026-12-01') } } };
   const r = BP.nudgeDue(S, Date.parse('2026-12-08') + 3600e3);
-  ok('weekly reminder lists the exact tests by their lab names', /CBC \(complete blood count\).*Total Testosterone.*SHBG/.test(r?.text), r?.text);
+  // 23 Dec 2026 (female brief, Layer 2): the reminder no longer names a list of tests (no default panel, no testosterone
+  // and SHBG by sex). It says testing is optional. While pregnant or breastfeeding it is not shown at all.
+  ok('weekly reminder lists no tests: testing is optional', /Blood tests are optional/.test(r?.text) && !/CBC|Total Testosterone|SHBG|Ask the lab for/.test(r?.text), r?.text);
+  ok('…and it is not shown while pregnant, after a birth, breastfeeding or with the unclear older tick', [{ lifeStageFrom: { cycle: { pregnant: true } } }, { lifeStageFrom: { cycle: { postpartum: true } } }, { breastfeeding: true }, { healthFlags: ['pregnant'] }].every(x => BP.nudgeDue({ ...S, profile: { sex: 'female', ...x } }, Date.parse('2026-12-08') + 3600e3) === null));
 }
 console.log(fails ? `bloods-supps: ${fails} of ${n} FAILED` : `bloods-supps: all ${n} pass`);
 process.exit(fails ? 1 : 0);

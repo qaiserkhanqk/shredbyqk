@@ -71,7 +71,35 @@ export function lifeStage(S = {}, { cycleStatus = null, cycle = null } = {}) {
   if (cycleStatus === 'pregnant') yes('pregnant', 'cycle');
   if (cycleStatus === 'postpartum') { if (cycle?.breastfeeding) yes('breastfeeding', 'cycle'); if (!cycle || cycle.recentBirth || !cycle.breastfeeding) yes('postpartum', 'cycle'); }
   const any = STAGES.some(k => out[k]);
-  return { ...out, any, holdsCut: out.pregnant || out.breastfeeding, avoidProducts: out.pregnant || out.trying || out.breastfeeding, restrictSupps: any, from: [...from] };
+  // 23 Dec 2026 (female brief): the older single tick "Pregnant or breastfeeding" (the health question before the
+  // "Cycle & life stage" card, and the Food supplement screen) does not say which one. When that tick is the ONLY thing
+  // saying so, the status is unclear: every pregnancy safeguard stays on (pregnant stays true for the rules, as before),
+  // and screens use neutral words and offer the card to clear it up. They never call the person pregnant from it.
+  const tick = flags.some(f => f === 'pregnant') || (S.food?.supp?.flags || []).includes('pregnant');
+  const specific = Object.values(p.lifeStageFrom || {}).some(v => v?.pregnant === true || v?.breastfeeding === true) || p.pregnant === true || S.beauty?.pregnant === true || !!p.health?.pregnant || p.breastfeeding === true || !!sk?.pregnant || !!sk?.breastfeeding || cycleStatus === 'pregnant';
+  const unclear = tick && !specific;
+  return { ...out, any, unclear, holdsCut: out.pregnant || out.breastfeeding, avoidProducts: out.pregnant || out.trying || out.breastfeeding, restrictSupps: any, from: [...from] };
+}
+/* ---------- A calorie cut never restarts by itself (23 Dec 2026, female brief, acceptance test 4) ----------
+ * While pregnancy, breastfeeding or recovery after birth holds the cut, noteCutHold marks profile.stageCut.paused. When
+ * the stage later ends (a birth, weaning, a loss, a withdrawn permission), the mark stays, so js/nutrition.js
+ * deficitHeld keeps the person at maintenance until THEY tap "Restart my cut" (resumeCut). [J]: this only ever blocks. */
+export function noteCutHold(profile, ls, at = Date.now()) {
+  if (!profile || !(ls?.holdsCut || ls?.postpartum)) return false;
+  if (profile.stageCut?.paused) return false;
+  profile.stageCut = { paused: true, at }; return true;
+}
+export function resumeCut(profile, at = Date.now()) {
+  if (!profile?.stageCut?.paused) return false;
+  profile.stageCut = { paused: false, resumedAt: at }; return true;
+}
+/** Removes one source's answer altogether (a withdrawn permission, a deleted record). Returns true if it changed. */
+export function dropLifeStage(profile, source) {
+  if (!profile || !source) return false;
+  let ch = false;
+  if (profile.lifeStageFrom && source in profile.lifeStageFrom) { const { [source]: _, ...rest } = profile.lifeStageFrom; profile.lifeStageFrom = rest; ch = true; }
+  if (profile.breastfeedingFrom && source in profile.breastfeedingFrom) { const { [source]: _, ...rest } = profile.breastfeedingFrom; profile.breastfeedingFrom = rest; profile.breastfeeding = Object.values(rest).some(Boolean); ch = true; }
+  return ch;
 }
 /** Neutral words for why products are left out: never calls someone who is only trying "pregnant". */
 export function productReason(ls) {

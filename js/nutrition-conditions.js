@@ -151,7 +151,8 @@ export function guardsOf(S, opts = {}) {
     flags: f, active, lines: active.map(g => g.text),
     cutCap: f.has('hypoMeds') && !agreed ? HYPO_CUT_CAP : null,
     // A fasting plan (Ramadan plan shape, saving calories up for an event) is a medical decision with these.
-    noFastingPlan: (f.has('hypoMeds') && !agreed) || f.has('diabetes') || f.has('kidney') || f.has('pregnant') || f.has('breastfeeding'),
+    noFastingPlan: (f.has('hypoMeds') && !agreed) || f.has('diabetes') || f.has('kidney') || f.has('pregnant') || f.has('breastfeeding')
+      || Object.values(p.lifeStageFrom || {}).some(v => v?.postpartum === true), // 23 Dec 2026 (female brief, LS-FAST-1 [J]): recovering after a birth too; only ever blocks the app's own fasting plan
     noProteinBoost: f.has('kidney'), noCreatine: f.has('kidney'),
     noPotassiumPush: f.has('kidney') || f.has('bpMedsK'),
     noSaltDrinks: f.has('kidney') || f.has('bp') || f.has('cardiac') || f.has('heart'),

@@ -3557,3 +3557,13 @@ dialog.body-ask input { min-height: 48px; }
 .hr-lb { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
 .hr-lb .mchip, .hr-lb .ghost, .hr-lb input { min-height: 44px; }
 .bc-card .linkbtn, #bcDone .linkbtn, .br-actions .linkbtn, .hr-lb .linkbtn { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
+
+/* 23 Dec 2026 (female brief): the "Cycle & life stage" card (sign-up, Me) and Home's stage card. Existing chip, card
+   and button styles do the work; these only space the new blocks and keep long lines inside a 320 px screen. */
+.lc-block, .lc-consent, .lc-follow, .lc-run { gap: 10px; }
+.lc-block { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line, rgba(128,128,128,.25)); }
+.lc-chips .mchip { min-height: 44px; }
+.lc-consent ul { margin: 0; padding-left: 18px; }
+.lc-paused { margin: 0; padding-left: 18px; }
+#stageToday b, #stageToday p, .lc-block p { overflow-wrap: anywhere; }
+#lcUrgent { max-width: min(560px, 94vw); max-height: 88vh; overflow: auto; }

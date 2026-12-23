@@ -202,6 +202,8 @@ function measure(opts) {
       await record(p, 'sign-up', mode, '3 What are you here for', o); await cl('#obAreas [data-area=physical]');
       await record(p, 'sign-up', mode, '4 Goal, days and limits', o); await cl('#obGoals [data-goal]'); await cl('#obLimit [data-limit=none]'); await cl('#obTrainNext');
       // 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan.
+      // 23 Dec 2026 (female brief, deliberate): an adult woman is shown the optional Cycle & life stage card first. It is measured as its own screen, then skipped.
+      await record(p, 'sign-up', mode, '4b Cycle and life stage (optional)', o); await cl('#obHealth [data-lc=skip]');
       await record(p, 'sign-up', mode, '5 Health question', o); await cl('#obHealth [data-hpc=none]');
       await record(p, 'sign-up', mode, '6 Safety check', o); await cl('#obHealth [data-hps=none]');
       await record(p, 'sign-up', mode, '7 Your plan', o);

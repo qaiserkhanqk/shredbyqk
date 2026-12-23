@@ -7,10 +7,10 @@ import { tooBig } from './import-guard.js';
 import * as B from './bloods.js';
 import { readReport } from './bloodread.js';
 import { pdfLines } from './pdftext.js';
-import * as BT from './bloods-tests.js';
-import { labListFor } from './bloodsplan.js';
+import { looksGenetic, GENETIC_TEXT, GENETIC_NEXT } from './blood-upload-guard.js';
+import { coverage, coverageLine } from './bloods-coverage.js';
 
-// The default panel to type in at sign-up (the "What should I test?" list); hormones are added on the Bloods page.
+// The tests that can be typed in at sign-up (the common ones); hormones are added on the Bloods page. Not a list to ask for.
 export const SIGNUP_MARKERS = Object.freeze(['hb', 'ferritin', 'vitd', 'b12', 'hba1c', 'glucose', 'chol', 'ldl', 'hdl', 'tg', 'hscrp', 'tsh', 'alt', 'creat', 'egfr']);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = q => document.querySelector(q);
@@ -26,14 +26,13 @@ export function initBloodsSignup(x) {
 }
 const canScan = () => !!globalThis.Capacitor?.Plugins?.TextScan;
 
-/** No results yet: exactly which tests to get and how to prepare (js/bloods-tests.js). */
+/** 23 Dec 2026 (female brief, Layer 2): sign-up offers NO test list. This step can come before the health question,
+ *  so nothing here may depend on life stage, and nothing is suggested from sex, age or a goal. It says only that a blood
+ *  test is optional and where the "What should I bring?" checklist lives. */
 function testsHTML() {
-  const S = X?.S?.() || {}, list = labListFor(S), fem = S.profile?.sex === 'female', prep = BT.prepChecklist(list, { female: fem, cycleOn: false });
-  return `<details class="lg-add-fold" id="obbTests"><summary class="small">Which tests to get, and how to prepare</summary>
-    <p class="small" style="margin:6px 0 0">Ask the lab for: ${list.main.map(x => esc(x.label)).join(', ')}.</p>
-    ${list.timed ? `<p class="muted small" style="margin:4px 0 0">Optional: ${esc(list.timed.label)}. ${esc(list.timed.note)}</p>` : ''}
-    <ul class="small" style="margin:6px 0 0;padding-left:18px">${prep.map(x => `<li data-prep="${x.id}">${esc(x.text)}</li>`).join('')}</ul>
-    <p class="muted small" style="margin:4px 0 0">The full list and a card to show at the lab are on the Bloods page.</p></details>`;
+  return `<details class="lg-add-fold" id="obbTests"><summary class="small">Do I need a blood test?</summary>
+    <p class="small" style="margin:6px 0 0">No. You do not need a blood test to use the app.</p>
+    <p class="muted small" style="margin:4px 0 0">If your clinician has asked for tests, the Bloods page has a short "What should I bring?" checklist.</p></details>`;
 }
 export function render() {
   const t = $('#obBloodsTests'); if (t) t.innerHTML = open ? '' : testsHTML();
@@ -62,10 +61,15 @@ const setFound = (xs, msg = '') => {
   day ||= xs.find(x => x.date)?.date || '';
   render();
 };
-async function fromLines(lines) {
+async function fromLines(lines, { name = '', pages = 0, textPages = null } = {}) {
+  // 23 Dec 2026: a DNA data file is refused before anything is read. None of it is kept (js/blood-upload-guard.js).
+  if (looksGenetic(lines || [], { name }).genetic) { note = `${GENETIC_TEXT} ${GENETIC_NEXT}`; return render(); }
   const r = readReport(lines || []);
+  if (r.rejected === 'genetic') { note = `${GENETIC_TEXT} ${GENETIC_NEXT}`; return render(); }
   if (r.date?.date && !day) day = r.date.date;
-  setFound(r.found, r.found.length ? `Found ${r.found.length}. Check each one.` : 'Couldn\'t read any results. Try a sharper photo, or type them.');
+  // The coverage line uses real counts only: what can be checked, what needs help, pages that could not be read.
+  const cov = coverage({ ready: r.found.length, help: r.unreadable.length + (r.needUnit?.length || 0), pagesUnread: textPages == null ? 0 : Math.max(0, pages - textPages) });
+  setFound(r.found, cov.total || cov.pagesUnread ? `${coverageLine(cov)}.${r.unreadable.length ? ` Type these in: ${r.unreadable.slice(0, 6).join(', ')}.` : ''}` : 'Couldn\'t read any results. Try a sharper photo, or type them.');
 }
 async function onChange(e) {
   if (e.target.id === 'obbId') { $('#obbUnit').innerHTML = B.marker(e.target.value).units.map(u => `<option>${esc(u)}</option>`).join(''); return; }
@@ -73,12 +77,13 @@ async function onChange(e) {
   if (e.target.matches('[data-obbkeep]')) { const i = +e.target.dataset.obbkeep; e.target.checked ? keep.add(i) : keep.delete(i); render(); return; }
   if (e.target.id === 'obbPdf' && e.target.files?.[0]) {
     { const big = tooBig(e.target.files[0], 'pdf'); if (big) { note = big; return render(); } } // 23 Dec 2026 (js/import-guard.js)
+    if (looksGenetic([], { name: e.target.files[0].name }).genetic) { note = `${GENETIC_TEXT} ${GENETIC_NEXT}`; return render(); } // refused by its name, before it is opened
     note = 'Reading the PDF…'; render();
     try {
       const out = await pdfLines(await e.target.files[0].arrayBuffer());
       if (out.error === 'locked') { note = 'That PDF is password-protected. Type the results instead.'; return render(); }
       if (out.image || out.error) { note = 'This PDF is a scanned picture, so it can\'t be read here. Take a photo of the report instead, or type the results.'; return render(); }
-      await fromLines(out.lines);
+      await fromLines(out.lines, { name: e.target.files[0].name, pages: out.pages || 0, textPages: out.textPages ?? null });
     } catch { note = 'Couldn\'t read that PDF. Type the results instead.'; render(); }
   }
 }

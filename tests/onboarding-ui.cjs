@@ -24,13 +24,14 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
   // contraception question) → height and weight → route (General wellbeing, the old "mainly mind") → usual week →
   // wellbeing questions → optional health, where adult women are offered the private Cycle tools → bloods → plan.
   // finish(p, wait, atHealth): atHealth runs on the optional-health step (to check or answer the Cycle offer).
+  const { passLife } = require('./lib/signup.cjs');
   const toAbout = async p => { await p.click('#obMake'); await p.fill('#aboutName', 'Test'); await p.waitForTimeout(200); };
   const finish = async (p, wait = 400, atHealth) => {
     // 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan. Whatever the case above did not answer is answered here (man, 30).
     if (!(await p.$('#aboutYou [data-about=gender][aria-pressed=true]'))) await p.click('#aboutYou [data-about=gender][data-val=man]');
     if (!(await p.inputValue('#aboutYears'))) await p.fill('#aboutYears', '30');
     for (const sel of ['#aboutNext', '#obBodySkip', '#obAreas [data-area=mental]', '#obLifeSkip', '#obWellNext']) await p.click(sel);
-    if (atHealth) await atHealth(); await p.click('#obMindNext'); await p.click('#obBloodsLater'); await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]'); await p.click('#obDone'); await p.waitForTimeout(wait); };
+    if (atHealth) await atHealth(); await p.click('#obMindNext'); /* 23 Dec 2026 (female brief, deliberate): the health step now comes before bloods */ /* 23 Dec 2026 (female brief, deliberate): an adult woman is shown the optional Cycle & life stage card first; it is skipped here (its own tests: tests/female-signup-ui.cjs) */ await passLife(p); await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]'); await p.click('#obBloodsLater'); await p.click('#obDone'); await p.waitForTimeout(wait); };
   const offer = p => p.isVisible('#obCycleOffer').catch(() => false);
   const visible = (p, sel) => p.isVisible(sel).catch(() => false);
   // Flags live in shred_flags_v2 (js/cycle/flags.js); v1 is read only when v2 is absent, as the app does. Reading v1

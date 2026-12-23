@@ -334,13 +334,24 @@ function render() {
   // Breastfeeding ticked here holds the calorie cut in Food (js/lifestage.js): only that yes/no goes out, no cycle data.
   // stage: pregnant / breastfeeding / recent birth as separate answers (js/lifestage.js setLifeStage), so pregnancy said
   // here holds the cut and blocks products on every screen too (13 Dec 2026 review, recovery.md R2). Yes/no only.
-  if (onLifeStage && s.setup) try { onLifeStage({ breastfeeding: cycleSays(s.setup), stage: cycleStage(s.setup) }); } catch { /* the cycle screen still draws */ }
+  // 23 Dec 2026 (QK female brief; reproduced defect, docs/founder/2026-12-23-female/repro-before.txt): only the set-up
+  // chips were passed on, so "Start pregnancy mode" with a due date, or "Start postpartum mode" with a birth date,
+  // changed Cycle and nothing else. Now, WITH her plan permission (M.planPermission 'yes'), what goes out is the same
+  // yes/no whichever way she said it: a chip, a direct date or a situation tick. Still never a date or a log.
+  //   'yes' → chips and situations;  'no' → nothing, and what was passed on before is withdrawn;
+  //   'new' (never asked) → the set-up chips only, exactly as before this change, and the question is shown below.
+  const planPerm = M.planPermission(s);
+  if (onLifeStage) try {
+    if (planPerm === 'no') onLifeStage({ withdraw: true, permission: 'no' });
+    else if (planPerm === 'yes') { const a = new Set(s.setup?.affects || []), bf = a.has('breastfeeding'); onLifeStage({ permission: 'yes', breastfeeding: bf, stage: { pregnant: a.has('pregnant') || !!s.situation?.pregnant, breastfeeding: bf, postpartum: a.has('recentBaby') || (!!s.situation?.postpartum && !s.situation?.pregnant) } }); }
+    else if (s.setup) onLifeStage({ permission: null, breastfeeding: cycleSays(s.setup), stage: cycleStage(s.setup) });
+  } catch { /* the cycle screen still draws */ }
   const tempShift = f.temperatureResearch && est.lastStart ? retrospectiveShift(s, est.lastStart, addDays(today, 1)) : null;
   // One check-in a day (product owner, 2026-11-27): on a day she gets "Has your period started?" or her premenstrual
   // questions, Zara does not ask as well.
   const pmNow = f.premenstrualPatterns ? premenstrualNow(s, today, est) : null;
   const askedToday = !!pmNow || !!periodCheckIn(s, today);
-  root.innerHTML = [banner(), todayHTML(s, est, today, cst, f, np), f.companion ? zaraFirstHTML(s, today) : '', f.companion && !askedToday ? companionHTML(s, today, est, f) : '', f.premenstrualPatterns ? premenstrualHTML(s, today, pmNow) : '', impactSupportHTML(s, today), f.pregnancyMode ? pregnancyCardsHTML(s, today) : '', summaryMonths ? summaryHTML(s, today) : '', promptsHTML(s, est, today), dueHTML(s, est, today, nowMin), HMUI.statusCardHTML(cst, { starts: s.periods.map(p => p.start).filter(Boolean), today, setup: s.setup }), cst.paused && est.status !== 'paused' ? `<div class="card stack" id="cyEstimate"><span class="eyebrow">Next period · paused</span><p class="small" style="margin:0">${esc(cst.lines[0])}</p></div>` : np && ['none', 'stale'].includes(est.status) ? '' : cst.show.periodPrediction || cst.paused ? estimateHTML(s, est, today) : '', f.temperatureEstimate ? adjustHTML(s, today) : '', np ? '' : learningHTML(s, today), doctorHTML(s, today), f.midlifeMode && s.situation?.perimenopause ? midlifeHTML(s, today) : '', calendarHTML(s, today, (() => { const shown = cst.show.periodPrediction && !cst.paused ? est : null; return { ym: calMonth, pick: calPick, est: shown, ahead: f.planAhead && shown ? aheadWindows(shown) : [], lh: lhOn(s) }; })()), logHTML(s, today), f.comfortSuggestions ? comfortHTML(s, today) : '', f.patternInsights ? insightHTML(s, today) : '',
+  root.innerHTML = [banner(), planUseHTML(s, planPerm), todayHTML(s, est, today, cst, f, np), f.companion ? zaraFirstHTML(s, today) : '', f.companion && !askedToday ? companionHTML(s, today, est, f) : '', f.premenstrualPatterns ? premenstrualHTML(s, today, pmNow) : '', impactSupportHTML(s, today), f.pregnancyMode ? pregnancyCardsHTML(s, today) : '', summaryMonths ? summaryHTML(s, today) : '', promptsHTML(s, est, today), dueHTML(s, est, today, nowMin), HMUI.statusCardHTML(cst, { starts: s.periods.map(p => p.start).filter(Boolean), today, setup: s.setup }), cst.paused && est.status !== 'paused' ? `<div class="card stack" id="cyEstimate"><span class="eyebrow">Next period · paused</span><p class="small" style="margin:0">${esc(cst.lines[0])}</p></div>` : np && ['none', 'stale'].includes(est.status) ? '' : cst.show.periodPrediction || cst.paused ? estimateHTML(s, est, today) : '', f.temperatureEstimate ? adjustHTML(s, today) : '', np ? '' : learningHTML(s, today), doctorHTML(s, today), f.midlifeMode && s.situation?.perimenopause ? midlifeHTML(s, today) : '', calendarHTML(s, today, (() => { const shown = cst.show.periodPrediction && !cst.paused ? est : null; return { ym: calMonth, pick: calPick, est: shown, ahead: f.planAhead && shown ? aheadWindows(shown) : [], lh: lhOn(s) }; })()), logHTML(s, today), f.comfortSuggestions ? comfortHTML(s, today) : '', f.patternInsights ? insightHTML(s, today) : '',
     f.phaseEducation && cst.show.phaseCards && !HMUI.phasePaused() ? phaseHTML(s, today, tempShift, est) : '', glanceHTML(s, today, { months: glanceMonths, lead: insightBlockHTML((() => { try { return cycleInsight(s, today, { irregular: cst.status === 'irregular', premenstrual: !!f.premenstrualPatterns }); } catch { return null; } })()) }), historyHTML(s), HMUI.cycleCardHTML(lhOn(s) ? Object.fromEntries(Object.entries(s.days).filter(([, d]) => d.lh).map(([k, d]) => [k, d.lh])) : {}, cst), f.patternInsights ? patternsHTML(s, today, f) : '', remindersHTML(s, est, today, nowMin),
     wearableHTML(s, today, f, tempShift), `<details class="card" id="cyYourCycle"><summary><span class="eyebrow">Your cycle: contraception and situation</span></summary><div style="margin-top:10px">${setupHTML(s.setup || {}, { id: 'cySetup' })}${statedHTML(statedTiming(s))}</div></details>`, situationHTML(s, f), settingsHTML(s, f)].join('');
   for (const id of open) { const d = root.querySelector('#' + id); if (d) d.open = true; }
@@ -397,6 +408,7 @@ function consentHTML(f = {}) {
   <ul class="issues">
     <li><b>What we keep:</b> the period dates you log, spotting, and only the symptom categories you switch on, one by one.</li>
     <li><b>Where:</b> on this device only, encrypted. Nothing is uploaded, shared, sent by SMS or used for ads. Nothing is shared with a partner, coach or anyone else.</li>
+    <li><b>Your plan:</b> separate. If you say you are pregnant, recovering after a birth or breastfeeding, the app asks once whether your training and food plan should work around it. Only a yes or no would be used, on this phone. You can say no and keep tracking.</li>
     <li><b>What it is:</b> estimates from your own logged dates. Not medical advice, not clinically validated, not contraception, and it can't detect pregnancy or diagnose conditions.</li>
     <li><b>A watch can't detect bleeding.</b> Periods are only ever what you log or confirm.</li>
     <li><b>Your control:</b> edit or delete any entry, export everything, or delete it all at any time.</li>
@@ -711,6 +723,22 @@ function wearableHTML(s, today, f, tempShift) {
     <p class="muted small"><b>${esc(ds07.displayName)}:</b> ${esc(ds07.status)}</p><p class="muted small"><b>${esc(hume.displayName)}:</b> ${esc(hume.status)}</p></div>`;
 }
 
+// "Use this for my plan?" (23 Dec 2026). Shown at the top once she has said something the plan could work around
+// (pregnant, recovering after a birth, breastfeeding) and has not answered yet. Two plain buttons, neither chosen for
+// her. Afterwards the choice lives in Settings below, where she can change it.
+const planRelevant = s => !!(s.situation?.pregnant || s.situation?.postpartum || (s.setup?.affects || []).some(k => ['pregnant', 'breastfeeding', 'recentBaby'].includes(k)));
+function planUseHTML(s, perm) {
+  if (perm !== 'new' || !planRelevant(s)) return '';
+  return `<div class="card stack cy-ask" id="cyPlanUse" role="group" aria-label="Use this for my plan?"><b>Should your plan work around this?</b>
+    <p class="muted small">If yes, your training, food, supplement and test suggestions adapt. Only a yes or no for pregnancy, recovery after a birth and breastfeeding leaves Cycle. No dates, no logs, and your coach does not see it.</p>
+    <div class="btn-row"><button class="cta" type="button" data-act="planYes">Yes, adapt my plan</button><button class="ghost" type="button" data-act="planNo">No, keep it private</button></div></div>`;
+}
+function planSettingHTML(s) {
+  const perm = M.planPermission(s);
+  return `<div class="stack" id="cyPlanSetting"><b class="small">Use Cycle for my plan</b><p class="muted small">${perm === 'yes' ? 'On. Only a yes or no for pregnancy, recovery after a birth and breastfeeding goes to your plan. No dates or logs.' : 'Off. Nothing leaves Cycle. Your plan uses general checks only.'}</p>
+    ${perm === 'yes' ? '<button class="ghost" type="button" data-act="planNo">Stop using Cycle for my plan</button>' : '<button class="ghost" type="button" data-act="planYes">Use Cycle for my plan</button>'}</div>`;
+}
+
 function situationHTML(s, f = {}) {
   const pm = !!f.pregnancyMode, hide = k => pm && (k === 'pregnant' || k === 'postpartum'); // pregnancy mode replaces the two ticks
   const form = pm && !s.pregnancy && !s.situation.pregnant ? `<div class="stack" id="cyPregStart"><b class="small">Pregnancy mode</b>
@@ -728,6 +756,7 @@ function settingsHTML(s, f) {
   return `<details class="card" id="cySettings"><summary><span class="eyebrow">Settings, export &amp; delete</span></summary><div class="stack" style="margin-top:10px">
     <label class="field">How often may ${esc(companionName(s))} ask you questions?<select id="cyAskLevel">${ASK_LEVELS.map(l => `<option value="${l}" ${askLevel(s) === l ? 'selected' : ''}>${l === 'light' ? 'Light: only before my period and on its first day' : 'Normal'}</option>`).join('')}</select></label>
     <p class="muted small">At most one check-in a day. After a few "Not now" taps in a row, questions come less often until you answer again.</p>
+    ${planSettingHTML(s)}
     <b class="small">Symptom categories (each is optional)</b>
     ${catRows(s, Object.entries(M.CATEGORIES).filter(([, c]) => !c.group))}
     ${[['pregnancy', 'Pregnancy symptoms', s.situation?.pregnant], ['postpartum', 'After the birth', s.postpartum]].map(([g, title, active]) => { const cs = Object.entries(M.CATEGORIES).filter(([k, c]) => c.group === g && ((f.pregnancyMode && active) || M.categoryOn(s, k))); return cs.length ? `<b class="small">${title}</b>${catRows(s, cs)}` : ''; }).join('')}
@@ -886,6 +915,8 @@ async function onClick(e) {
     pauseAll: () => act((s, t) => { s.settings.remindersPausedUntil = s.settings.remindersPausedUntil && s.settings.remindersPausedUntil >= t ? null : addDays(t, 6); }),
     ackDue: () => act((s, t) => markDelivered(s, ds.id, t)),
     notifPerm: async () => { if (typeof Notification === 'undefined') return toast('Notifications aren\'t supported here.'); toast((await Notification.requestPermission()) === 'granted' ? 'Notifications allowed' : 'Notifications not allowed'); },
+    planYes: () => act(s => M.setPlanPermission(s, true), 'Your plan now works around this'),
+    planNo: () => act(s => M.setPlanPermission(s, false), 'Kept private. Nothing leaves Cycle'),
     researchYes: () => act(s => M.setResearchPermission(s, true), 'Research features allowed'),
     researchNo: () => act(s => M.setResearchPermission(s, false), 'Research features off. Your logs are kept'),
     lhOn: () => act(s => M.setScopeConsent(s, 'lhTests', true), 'Ovulation test logging on'),

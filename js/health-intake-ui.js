@@ -8,6 +8,7 @@
 import * as HI from './health-intake.js';
 import * as XS from './exercise-safety.js';
 import { conditionOf } from './health-profile.js';
+import * as LCU from './lifestage-card-ui.js'; // 23 Dec 2026 (female brief): the "Cycle & life stage" card
 
 let A = null; // { S(), persist(), toast(msg), changed(), today() }
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -74,17 +75,21 @@ function saveSafety() {
 let signupDone = null, view = 1;
 /** Draws the step. done(): called when the person leaves it (answered or skipped). */
 export function drawSignup(done) {
-  signupDone = done; view = 1; loadDraft(); paintSignup();
+  // 23 Dec 2026 (female brief): for an adult who chose Female, the optional "Cycle & life stage" card comes first
+  // (view 0), before the conditions question, the lab checklist, any calorie target and any workout.
+  signupDone = done; view = LCU.signupDue() ? 0 : 1; loadDraft(); paintSignup();
 }
 function paintSignup() {
   const box = $('obHealth'); if (!box) return;
+  if (view === 0) return LCU.drawSignup(box, () => { view = 1; loadDraft(); paintSignup(); box.closest('#welcome')?.scrollTo?.(0, 0); box.querySelector('h2')?.focus?.(); });
   box.innerHTML = view === 1
     ? `<h2 class="display h2">Do you have any medical conditions or take regular medicines?</h2>${condHTML()}
        <p class="note" style="margin:0">Stays on this phone.</p>
-       <button class="cta" type="button" id="hpNext">Next</button><button class="linkbtn" type="button" id="hpSkip">Skip for now</button>`
+       <button class="cta" type="button" id="hpNext">Next</button><button class="linkbtn" type="button" id="hpSkip">Skip for now</button>${LCU.manualLink(A.S())}`
     : `<h2 class="display h2">One safety check</h2><div class="about-q"><b>Is any of this true for you?</b>${safeHTML()}</div>
        <button class="cta" type="button" id="hpNext">Next</button><button class="linkbtn" type="button" id="hpSkip">Skip for now</button>`;
   box.onclick = e => {
+    if (e.target.closest('#hpLife')) { view = 0; return LCU.drawSignup(box, () => { view = 1; loadDraft(); paintSignup(); }); } // the discreet manual entry, for an adult the card is not offered to by itself
     const t = tap(e);
     // In sign-up a tap on "None" always means none, also when it was already chosen (coming Back, or signing up again
     // on the same phone): it never un-ticks itself and leaves the person stuck on the step.
@@ -109,7 +114,7 @@ export function renderCard() {
   const box = $('hpBody'); if (!box || !A) return;
   const S = A.S(), held = XS.doctorHold(S), open = box.dataset.edit === '1';
   if (!open) {
-    box.innerHTML = `<p class="muted small" style="margin:0" id="hpSummary">${esc(HI.summary(S))} ${esc(XS.summary(S, dayKey()))}</p>
+    box.innerHTML = `${LCU.blockHTML()}<p class="muted small" style="margin:0" id="hpSummary">${esc(HI.summary(S))} ${esc(XS.summary(S, dayKey()))}</p>
       ${held ? `<p class="note hp-hold" id="hpHold" role="status">${esc(XS.HOLD_TEXT)}</p><button type="button" class="ghost" id="hpClear">${esc(XS.CLEAR_LABEL)}</button>` : XS.cleared(S) ? `<button type="button" class="linkbtn" id="hpUnclear">${esc(XS.WITHDRAW_LABEL)}</button>` : XS.canRecordClearance(S) ? `<button type="button" class="ghost" id="hpClear">${esc(XS.CLEAR_LABEL)}</button>` : ''}
       <button type="button" class="ghost" id="hpEdit">Change my answers</button>
       <p class="muted small" style="margin:0">Stays on this phone. Not a diagnosis: the app only works more carefully around what you tell it.</p>`;
@@ -119,6 +124,7 @@ export function renderCard() {
       <button type="button" class="cta" id="hpSave">Save</button><button type="button" class="linkbtn" id="hpCancel">Cancel</button>`;
   }
   box.onclick = e => {
+    if (LCU.blockTap(e)) return renderCard();
     if (tap(e)) return renderCard();
     if (e.target.closest('#hpEdit')) { loadDraft(); box.dataset.edit = '1'; return renderCard(); }
     if (e.target.closest('#hpCancel')) { box.dataset.edit = ''; return renderCard(); }

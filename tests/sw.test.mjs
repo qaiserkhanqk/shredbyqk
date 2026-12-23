@@ -4,11 +4,18 @@ import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
 let fail = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); if (!ok) fail++; };
-const missing = readdirSync(new URL('../js', import.meta.url)).filter(f => f.endsWith('.js') && !sw.includes(`'js/${f}'`));
+// 23 Dec 2026 (female brief, deliberate): three files are kept OFF the phone on purpose. They are sandbox or
+// clinician-preview code that no app file may import (asserted in tests/genes-isolation.test.mjs and
+// tests/bloods2-preview.test.mjs). Each must stay out of sw.js, and nothing else may be added here without that proof.
+const NOT_SHIPPED = ['genes-contract.js', 'bloods-plan-preview.js', 'bloods-notes.js'];
+const missing = readdirSync(new URL('../js', import.meta.url)).filter(f => f.endsWith('.js') && !NOT_SHIPPED.includes(f) && !sw.includes(`'js/${f}'`));
 // 2026-11-28: the file must also be valid JavaScript. A merge on main left a line of files before "const SHELL = [", so
 // sw.js did not parse and the offline cache could not install; the text checks below still passed.
 check('sw.js is valid JavaScript (it parses)', (() => { try { new Function(sw); return true; } catch (e) { return false; } })(), 'SyntaxError');
 check('every js module is in the offline shell', !missing.length, missing.join(' '));
+{ const jsDir = new URL('../js/', import.meta.url), all = readdirSync(jsDir).filter(f => f.endsWith('.js') && !NOT_SHIPPED.includes(f));
+  const users = all.filter(f => NOT_SHIPPED.some(n => readFileSync(new URL(f, jsDir), 'utf8').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '').includes(n)));
+  check('the sandbox and preview files are not in the offline shell and no shipped file imports them', NOT_SHIPPED.every(f => !sw.includes(`'js/${f}'`)) && !users.length, users.join(' ')); }
 // 2026-12-06: a merge put the cache name 'shred-qk-v194' into the file list. cache.addAll fails on any missing URL, so the
 // offline cache would not install. Every listed entry must be a real file (or the site root).
 const shell = (sw.match(/const SHELL = \[([\s\S]*?)\];/) || [, ''])[1];
