@@ -30,3 +30,8 @@ export const CHAT = {
 export const MEDIA = {
   exerciseVideos: 'media/exercise',
 };
+
+// WHOOP, Oura and Garmin (js/wear-cloud.js, 23 Dec 2026). Empty in the repository on purpose: with no client id and no
+// server the card says "Not available yet". Client ids are public; a client SECRET never goes here (server only).
+// What QK must register for each: docs/wearables-cloud.md.
+export const WEAR = { server: '', redirectUri: '', whoop: { clientId: '' }, oura: { clientId: '' }, garmin: { clientId: '', authorizeUrl: '', scopes: [] } };

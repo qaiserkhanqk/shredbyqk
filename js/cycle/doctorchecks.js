@@ -148,7 +148,7 @@ export function overdueNextStep(s, today, est) {
     return { level: 'doctor', days: n, text: `It has been ${n} days since your last logged period. If there's a chance you could be pregnant, a home pregnancy test can tell you. If not, this is worth talking to a doctor about. This app can't tell whether you are pregnant.` };
   }
   if (!est.overdue && est.status !== 'stale') return null;
-  return { level: 'test', days: n, text: `Periods are sometimes late. If there's a chance you could be pregnant, a home pregnancy test can tell you. If your period still hasn't come by ${human(addDays(est.lastStart, T.NO_PERIOD_DAYS))} (3 months after your last one), talk to a doctor. This app can't tell whether you are pregnant.` };
+  return { level: 'test', days: n, text: `Periods do not always come on time. If there's a chance you could be pregnant, a home pregnancy test can tell you. If your period still hasn't come by ${human(addDays(est.lastStart, T.NO_PERIOD_DAYS))} (3 months after your last one), talk to a doctor. This app can't tell whether you are pregnant.` };
 }
 
 /** Plain lines for the doctor summary. */

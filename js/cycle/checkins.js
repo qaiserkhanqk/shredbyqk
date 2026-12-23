@@ -50,7 +50,7 @@ export function periodCheckIn(s, today) {
   return {
     version: CHECKINS_VERSION, kind: 'periodStart', title: 'Has your period started?',
     text: late ? 'Your period hasn\'t been logged yet and it is later than your usual range. Cycles vary for many reasons. If it has started, tell us the day it began.'
-      : 'You\'re in your usual range. If it has started, tell us the day it began, so your next estimate stays accurate.',
+      : 'You\'re in your usual range. If it has started, tell us the day it began, so your next estimate stays up to date.',
     options: [opt('today', 'Today', 0), opt('yesterday', 'Yesterday', 1), opt('twoDaysAgo', '2 days ago', 2), { id: 'pick', label: 'Another day' }].filter(Boolean),
     pick: { min: addDays(last, 1), max: today }, spotting: true, notYet: true, late,
   };

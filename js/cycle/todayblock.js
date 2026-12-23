@@ -11,7 +11,7 @@
 //
 // ctx = { est, today, human, openPeriod: {start}|null, startedToday, asking, pregnancy, paused, pausedLine }
 // Returns null (draw nothing) or { line, sub, button: {label, act}|null, otherDay, caveat }.
-export const CAVEAT = 'An estimate from your own dates. It can be early or late.';
+export const CAVEAT = 'An estimate from your own dates. It can come earlier or later.';
 
 export function todayBlock(ctx = {}) {
   const { est = {}, human = d => d } = ctx;

@@ -86,6 +86,8 @@ import { STRENGTH_TESTS, strengthFor, strengthSummary, DYNAMOMETER_GROUPS, saneQ
 import { ROM_TESTS, runRomTest, qualityJoints } from './rom.js';
 import { readiness, recommendToday, withBandSleep, sleepPrefill, sessionLoad, weekStats, loadSpike, dayKey } from './load.js';
 import { initHealthUI, bandToday, bandHTML, healthEmptyHTML, askWorkoutTypes, queueFoodSync } from './health-ui.js';
+import { initWearCloud } from './wear-cloud-ui.js'; // WHOOP, Oura, Garmin (23 Dec 2026)
+import { WEAR } from './cloud-config.js';
 import { readWorkout, saveWorkoutToHealth, nightSleepMin, canReadHealth, askHealth } from './health.js';
 import * as BURN from './burn.js';
 import * as HIST from './history.js';
@@ -6523,6 +6525,7 @@ S.readiness ||= []; S.loads ||= [];
 if (R1.migrateCheckins(S, dayKey) || 'checkinLog' in S) persist(); // one readiness store (js/readyone.js)
 if (mergeJumps(S)) persist(); // one jump list for jump readiness and the Combine (js/jumps.js)
 initHealthUI({ S, persist: () => persist(), toast: m => toast(m), onChange: () => { renderReady(); try { renderHero(); } catch (e) { console.warn('outside workouts redraw', e); } } });
+try { initWearCloud({ S, persist: () => persist(), toast: m => toast(m), cfg: WEAR, onChange: () => renderReady() }); } catch (e) { console.warn('wear cloud', e); }
 const todayCheck = () => S.readiness.find(c => dayKey(c.at) === dayKey(Date.now()));
 function renderReady() {
   const c = todayCheck(), hist = S.readiness.filter(x => x !== c);

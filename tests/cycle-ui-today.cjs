@@ -61,7 +61,8 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       await seed(p, [day(-98), day(-70), day(-42), day(-14)]); await reopen(p);
       const t = await block(p);
       check('mid-cycle: day and expected range in one line', /^Day 15\. Next period expected \d+ \w+( to \d+ \w+)?\.$/.test(t.line), t && t.line);
-      check('mid-cycle: one start button and the short caveat', t.btn === 'My period started today' && /An estimate from your own dates\. It can be early or late\./.test(t.text), JSON.stringify(t));
+      // 23 Dec 2026: deliberate wording change. "It can be early or late." became "It can come earlier or later." (no "late" about a period).
+      check('mid-cycle: one start button and the short caveat', t.btn === 'My period started today' && /An estimate from your own dates\. It can come earlier or later\./.test(t.text), JSON.stringify(t));
       check('wording: periods only', !/fertil|ovulat|safe day|conceiv|contracept/i.test(t.text), t.text);
       await p.click('[data-act=todayOtherDay]'); await p.waitForTimeout(700);
       check('"another day" brings the date field into view', await p.evaluate(() => { const r = document.querySelector('#cyDate').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));

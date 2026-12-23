@@ -59,7 +59,7 @@ const cycleLengths = starts => { const s = [...new Set(starts)].filter(isDate).s
  *   pregnancy started in pregnancy mode or a box ticked in the old list behaves the same.
  * @returns { status, label, show, lines, paused?, irregular? }
  */
-export function statusOf(setup, { starts = [], today, situation = {} } = {}) {
+export function statusOf(setup, { starts = [], today, situation = {}, since: sinceCtx = null } = {}) {
   const a = new Set(setup?.affects || []);
   const has = {
     pregnant: a.has('pregnant') || !!situation.pregnant,
@@ -75,17 +75,31 @@ export function statusOf(setup, { starts = [], today, situation = {} } = {}) {
   let paused = false;
   if (status === 'postpartum') {
     // Paused until her periods are back and 2 cycles are logged after the date she told us.
-    const since = (setup?.at || '').slice(0, 10), after = starts.filter(d => isDate(d) && (!since || d >= since)).sort();
+    // 23 Dec 2026 (cycle insight): `since` in ctx is the birth she entered in pregnancy or postpartum mode. Before this,
+    // a birth entered there (no "Your cycle" answer, so no setup.at) let periods from BEFORE the pregnancy count, and
+    // the card said "Your periods are back" on the day of the birth. Only periods after the later date count now.
+    const said = (setup?.at || '').slice(0, 10), birth = isDate(sinceCtx) ? sinceCtx : '';
+    const since = said > birth ? said : birth, after = starts.filter(d => isDate(d) && (!since || (birth && since === birth ? d > since : d >= since))).sort();
     if (after.length >= r.resumeAfterCycles + 1) { Object.assign(show, { periodPrediction: 'low' }); lines[0] = 'Your periods are back and 2 cycles are logged, so period estimates are shown again (low confidence for now).'; }
     else paused = true;
   }
   if (status === 'pregnant') paused = true;
+  // She said she has no periods, and none is logged in the last 90 days (the doctor checks' own NO_PERIOD_DAYS):
+  // say that plainly instead of "your cycles vary" (23 Dec 2026). Nothing else changes; an estimate still needs logs.
+  if (status === 'irregular' && setup?.regularity === 'none' && today && !starts.some(d => isDate(d) && d <= today && diffDays(d, today) < 90)) lines[0] = 'You said you have no periods right now. Nothing is estimated until one is logged.';
   if (status === 'thyroid' && today && looksIrregular(starts, today)) lines.push(r.irregularLine);
   // Breastfeeding and a recent birth share the postpartum status for the cycle features (periods paused), but they are
   // different answers everywhere else: a recent birth is not breastfeeding (13 Dec 2026 review, recovery.md R2). Food,
   // products and supplements read these through js/lifestage.js lifeStage().
   const breastfeeding = a.has('breastfeeding'), recentBirth = a.has('recentBaby') || (!!situation.postpartum && !breastfeeding);
   return { status, label: r.label, show, lines, paused, breastfeeding, recentBirth, pregnant: has.pregnant };
+}
+
+/** statusOf for a whole cycle state: her starts, her situations, and the birth date from pregnancy or postpartum
+ *  mode (so periods from before a pregnancy never count as "back"). Use this from screens. */
+export function statusFor(s, today) {
+  const births = [s?.postpartum?.birthDate, ...(s?.pregnancies || []).map(p => p.endDate)].filter(d => isDate(d) && (!today || d <= today)).sort();
+  return statusOf(s?.setup, { starts: (s?.periods || []).map(p => p.start).filter(Boolean), today, situation: s?.situation || {}, since: births.at(-1) || null });
 }
 
 /** Very irregular cycles from her log (no cause implied): a spread of 20+ days or a cycle over 45 days, in the last

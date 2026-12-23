@@ -56,7 +56,7 @@ export const PERSONAL = {
   'skin, scalp and hair': ['beauty', 'skin', 'skinCheck'],
   'family health': ['family', 'familyUnshare'],
   'menstrual cycle (the records themselves are in the encrypted Cycle store)': ['cycleFlag'],
-  'device imports and exports': ['health', 'healthSaved'],
+  'device imports and exports': ['health', 'healthSaved', 'wear'] /* wear: WHOOP, Oura, Garmin sign-in tokens and status, 23 Dec 2026 */,
   'faith practice': ['faith', 'worship', 'khatam', 'ramadanPins', 'reader'],
   'coach communications and assigned plans': ['coachProgram', 'assistSaid', 'aiChat', 'askLog'],
   'scores and board': ['board', 'won', 'scoreCorrections', 'reports'],

@@ -108,7 +108,7 @@ const NEVER = {
     'mindPlus'], // 22 Dec 2026 (five-star, Mind): a key added, nothing relaxed. Wind-down ticks and the welcome-back mark must never leave the phone.
   'family history': ['family', 'familyUnshare'],
   'skin, scalp and hair': ['beauty', 'skin', 'skinCheck'],
-  'body scans, vitals and Apple Health': ['scans', 'bioScan', 'vitals', 'healthBody', 'health', 'healthSaved', 'posture', 'pelvicTilt', 'senses'],
+  'body scans, vitals and Apple Health': ['scans', 'bioScan', 'vitals', 'healthBody', 'health', 'healthSaved', 'wear' /* 23 Dec 2026: a key added, nothing relaxed. Wearable cloud tokens never leave the phone. */, 'posture', 'pelvicTilt', 'senses'],
   'faith practice': ['faith', 'worship', 'khatam', 'ramadanPins', 'reader'],
   'gut and supplements': ['gut', 'gutGuide', 'suppCheck'],
   'the AI chat and questions asked': ['aiChat', 'askLog', 'assistSaid', 'trainAsk'],

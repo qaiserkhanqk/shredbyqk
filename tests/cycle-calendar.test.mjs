@@ -64,7 +64,8 @@ eq(dayDetail(s, '2026-12-10', T).lines, ['Pain: mild.', 'Marked: unwell.']);
 eq(dayDetail(s, '2026-11-24', T).lines[0], 'Period day.'); eq(dayDetail(s, '2026-12-08', T).lines[0], 'You logged no bleeding.');
 { const off = structuredClone(s); M.setCategory(off, 'pain', false); ok(!dayDetail(off, '2026-12-20', T).lines.some(l => /pain/i.test(l)), 'a category she switched off is not shown'); eq(monthGrid(off, '2026-12', T).weeks.flat().find(c => c.date === '2026-12-20').logged, 1); }
 d = dayDetail(s, '2027-01-17', T, { est, ahead });
-ok(d.future && !d.canLog && /estimated window/.test(d.lines[0]) && /15 Jan to 19 Jan/.test(d.lines[0]) && /early or late/.test(d.lines[0]), d.lines[0]);
+// 23 Dec 2026: deliberate wording change. "it can be early or late" became "it can come earlier or later" (no "late" about a period).
+ok(d.future && !d.canLog && /estimated window/.test(d.lines[0]) && /15 Jan to 19 Jan/.test(d.lines[0]) && /earlier or later/.test(d.lines[0]), d.lines[0]);
 eq(dayDetail(s, '2027-01-02', T, { est, ahead }).lines, ['Nothing is estimated for this day.']);
 ok(/rough window further ahead/.test(dayDetail(s, ahead[0].typical, T, { est, ahead }).lines[0]));
 ok(!dayDetail(s, '2026-12-20', T, { lh: true }).lines.some(l => /ovulation/i.test(l)), 'no test line when none was recorded');
