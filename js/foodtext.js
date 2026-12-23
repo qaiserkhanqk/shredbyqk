@@ -13,6 +13,7 @@
 //  - Numbers: ek, do, teen…, aadha, dedh, dhai, sawa (+¼), paune (−¼), "two and a half", "a couple".
 //  - Containers convert by weight: a plate of karahi ≈ 1½ katori, a pao of dahi ≈ 250 g.
 import { DISH, DISHES } from './nutrition.js';
+import { withSugar } from './foodsugar.js';
 import { searchPlaces, PLACES } from './menus.js';
 
 export const URDU = { // also read by js/foodvoicematch.js
@@ -319,7 +320,10 @@ function atPlace(it, ctx) {
 const FAT_SAID = /(\d+(?:\.\d+)?|half|aadha|aadhi|ek|aik|one|a|an|do|two|teen|three)?\s*(tea ?spoons?|tsp|table ?spoons?|tbsps?|chamm?ach|spoons?)\s+(?:of\s+)?(olive oil|desi ghee|cooking oil|oil|tel|ghee|butter|makk?han)\b(?:\s+(?:mein|me|main|men|ke saath|ke sath|with|in))?/gi;
 const SPOON_G = u => (/^t(ea|sp)/i.test(u) ? 4.5 : /^(table|tbsp)/i.test(u) ? 13.5 : 7);
 const FAT_TYPE = w => (/ghee/i.test(w) ? 'ghee' : /butter|makk?han/i.test(w) ? 'butter' : 'oil');
-export function parseMeal(text) {
+// Sugar said by the spoon with a drink ("2 cups chai, 1 chammach cheeni"): per cup or in total is asked, never
+// guessed, and the sugar said replaces the recipe's own once it is settled (js/foodsugar.js, 23 Dec 2026).
+export function parseMeal(text) { return withSugar(text, parseMealSaid); }
+function parseMealSaid(text) {
   // Typed or pasted in Hindi script ("मैंने एक प्लेट निहारी खाई", QK's phone 2026-11-30): read as Roman Urdu, like the mic.
   if (/[\u0900-\u097F]/.test(text || '')) text = hindiToRoman(text);
   // Everyday talk with no food in it ("remind me to drink water", "the weather is really hot") is not a meal (js/everyday.js).

@@ -328,6 +328,9 @@ async function send() {
           const said = x => { const amt = x.amount.replace(/\s*\(.*?\)/g, ''), nm = x.name.replace(/\s*\(.*?\)/g, '').split(/\s*[/·]\s*/)[0].trim(); return new RegExp(`\\b${nm.split(' ')[0].slice(0, 4)}`, 'i').test(amt) ? amt : `${amt} ${nm.toLowerCase()}`; };
           const list = pv.items.map(said).join(', ');
           const miss = pv.unknown.length ? (roman ? ` "${pv.unknown.join(', ')}" samajh nahi aaya.` : ` I didn't catch "${pv.unknown.join(', ')}".`) : '';
+          // An amount that could mean two things ("1 spoon of sugar" for two cups) is asked, never guessed (23 Dec 2026).
+          if (pv.ask?.length) nav = { reply: roman ? `Suna: ${list}. ${pv.ask[0]} "Fix it" daba kar bata dein; main andaza nahi lagaunga.` : `Here's what I heard: ${list}. ${pv.ask[0]} Tap Fix it and choose. I won't guess.`, act: { type: 'log', text: t } };
+          else
           nav = { reply: roman ? `Suna: ${list}. Taqreeban ${pv.kcal.toLocaleString('en-GB')} kcal.${miss} Add kar dun?` : `Here's what I heard: ${list}. About ${pv.kcal.toLocaleString('en-GB')} kcal.${miss} Shall I add it?`, act: { type: 'log', text: t } };
         }
       }

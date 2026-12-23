@@ -1137,10 +1137,14 @@ export function dishParts(d, opts = {}) {
   const fatG = Number.isFinite(opts.fatTotal) ? opts.fatTotal / Math.max(0.01, servings) : d.fat[style] * oilF * (d.kind === 'curry' ? 0.3 + 0.7 * gravyF : gravyF);
   const fat = [[Number.isFinite(opts.fatTotal) && opts.fatType ? opts.fatType : d.fat.type, fatG]];
   if (opts.topping && d.topping) fat.push([d.topping[0], d.topping[1]]);
+  // sugarTotal: the person said how much sugar went into a drink ("chai, 2 teaspoons sugar"): grams in everything they
+  // drank, replacing the recipe's own sugar (js/foodsugar.js, 23 Dec 2026). 0 is "no sugar".
+  let base = d.base.map(([ing, g]) => [ing, g * gravyF * servings]);
+  if (Number.isFinite(opts.sugarTotal) && d.kind === 'drink') base = [...base.filter(([ing]) => ing !== 'sugar'), ['sugar', Math.max(0, opts.sugarTotal)]];
   return {
     servings,
     meat: d.meat ? [[d.meat[0], d.meat[1] * meatF * servings]] : [],
-    base: d.base.map(([ing, g]) => [ing, g * gravyF * servings]),
+    base,
     fat: fat.map(([ing, g]) => [ing, g * servings]),
   };
 }
