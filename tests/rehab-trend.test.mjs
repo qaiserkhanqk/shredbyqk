@@ -6,7 +6,11 @@ import * as TR from '../js/rehab-trend.js';
 import { COND } from '../js/rehab.js';
 import { recordOutcome, OUTCOME_MEASURES } from '../js/outcomes.js';
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('ok   ' + m); };
-const at = s => new Date(s + '+04:00').getTime();
+// 23 Dec 2026 (Codex regression brief, Phase 11), deliberate fixture change: these modules date things by the phone's
+// own calendar day, so the fixtures are wall-clock times where the test runs (a date-time with no offset is local
+// time). They carried a fixed +04:00, which only meant "local" in Dubai, so the file failed in Karachi with the
+// product code unchanged. No assertion is weakened; the cross-midnight and travel checks below are added.
+const at = s => new Date(s).getTime();
 const plan = (extra = {}) => ({ cond: 'lbp', phase: 0, startedAt: at('2026-12-01T09:00:00'), checkins: [], psfs: [], notes: [], ...extra });
 const VERDICT = /\b(better than|worse than|improv\w*|deteriorat\w*|worsen\w*|good|bad|on track|well done|great|concern\w*|normal range|too high|too low|trend is)\b/i;
 const BANNED = /\b(accurate|validated|diagnos\w*|treat\w*|cure[sd]?|heal\w*|prevent\w*|unlock\w*|elevate\w*|revolutionise\w*|game-changer)\b/i;

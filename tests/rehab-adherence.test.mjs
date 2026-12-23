@@ -5,13 +5,23 @@ import assert from 'node:assert/strict';
 import * as A from '../js/rehab-adherence.js';
 import { pauseForFlag, applyClinician, checkinDays } from '../js/rehab.js';
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('ok   ' + m); };
-const at = s => new Date(s + '+04:00').getTime(), DAY = 864e5;
+// 23 Dec 2026 (Codex regression brief, Phase 11), deliberate fixture change: these modules date things by the phone's
+// own calendar day, so the fixtures are wall-clock times where the test runs (a date-time with no offset is local
+// time). They carried a fixed +04:00, which only meant "local" in Dubai, so the file failed in Karachi with the
+// product code unchanged. No assertion is weakened; the cross-midnight and travel checks below are added.
+const at = s => new Date(s).getTime(), DAY = 864e5;
 const NOW = at('2026-12-16T10:00:00'); // Wednesday; its week starts Monday 14 Dec
 const ck = (iso, during = 2, extra = {}) => ({ at: at(iso), during, after: during, nextMorning: null, ...extra });
 const plan = (extra = {}) => ({ cond: 'lbp', phase: 0, startedAt: at('2026-11-23T09:00:00'), checkins: [], notes: [], sessionsPerWeek: 3, ...extra }); // a Monday
 
 ok(A.adherence(null) === null && A.adherence({}) === null, 'no programme or no start time: null, no crash');
 ok(new Date(A.weekStart(NOW)).getDay() === 1 && new Date(A.weekStart(at('2026-12-20T23:30:00'))).getDate() === 14, 'weeks run Monday to Sunday (Sunday night belongs to the week before)');
+ok(new Date(A.weekStart(at('2026-12-21T00:10:00'))).getDate() === 21 && A.weekStart(at('2026-12-20T23:59:00')) !== A.weekStart(at('2026-12-21T00:01:00')), 'cross-midnight: ten past midnight on Monday starts the new week');
+{ // Travel: one instant, read on a phone in Dubai and on a phone in Karachi (an hour ahead). 23:30 on Sunday in Dubai
+  // is 00:30 on Monday in Karachi, so the week it falls in follows the phone's own calendar, in whichever zone this runs.
+  const instant = Date.parse('2026-12-20T23:30:00+04:00'), here = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(instant));
+  ok(new Date(A.weekStart(instant)).getDate() === (here === '2026-12-20' ? 14 : 21), `travel: the same instant is in the week of its local day here (${here})`);
+}
 
 // ---------- empty ----------
 { const a = A.adherence(plan(), { now: NOW }), w = A.adherenceWords(a);
