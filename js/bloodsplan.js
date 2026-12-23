@@ -567,7 +567,7 @@ export function getBloodsSignals(S, now = Date.now()) {
     // value and unit always belong together: the number as on the report, in its unit; si / siUnit is the stored number
     // (13 Dec 2026 review, clinical.md units: 12 ng/mL showed as 29.952 "ng/mL"). previous is shown in the same unit.
     const now_ = B.shown(last), prevValue = prev ? B.show(m, now_.unit, prev.si) : null;
-    return { id, name: m?.name || id, band, side, value: now_.value, unit: now_.unit, si: last.si, siUnit: m?.units[0] || null, date: B.dayKey(last.at), at: last.at,
+    return { id, name: m?.name || id, band, side, value: now_.value, q: last.q === '<' || last.q === '>' ? last.q : null /* a limit, not a plain number (23 Dec 2026) */, unit: now_.unit, si: last.si, siUnit: m?.units[0] || null, date: B.dayKey(last.at), at: last.at,
       trend: prev == null ? null : Math.abs(d) <= eps ? 'flat' : d > 0 ? 'up' : 'down', previous: prev ? { value: prevValue, si: prev.si, date: B.dayKey(prev.at) } : null, previousBand, previousSide,
       stale: now - last.at > STALE_DAYS * DAY, ...(conflict ? { conflict: true } : {}), hormone: !!m?.hormone, retestDue: due.has(id) || now - last.at > STALE_DAYS * DAY, ...(last.phase ? { phase: last.phase } : {}), ...(last.time ? { time: last.time } : {}) };
   }).sort((a, b) => b.at - a.at);

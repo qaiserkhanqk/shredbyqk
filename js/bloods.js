@@ -183,10 +183,29 @@ export const whereIn = (v, r) => (r.lo == null && r.hi == null ? null : r.lo != 
 export function assess(entry, sex) {
   if (!validEntry(entry)) return { level: 'none', where: null, rangeSource: 'none', invalid: true, text: 'This saved result can\'t be read: check its number and unit against your report and edit it.' };
   const m = marker(entry.id), r = rangeFor(entry, sex), v = entry.si;
-  return { ...assess_(m, r, v), rangeSource: r.source };
+  return { ...assess_(m, r, v, entry.q === '<' || entry.q === '>' ? entry.q : null), rangeSource: r.source };
 }
-function assess_(m, r, v) {
-  const where = whereIn(v, r) || 'within';
+/** Where a result printed as "<x" or ">x" can be placed for certain: 'below' | 'above' | 'within', or null when the
+ *  true value could sit on either side of an edge of the range (so nothing is claimed). Plain numbers: whereIn(). */
+export function whereQualified(v, r, q) {
+  const w = whereIn(v, r); if (!q || w == null) return w;
+  if (q === '<') return w === 'below' ? 'below' : w === 'within' && r.lo == null ? 'within' : null;
+  return w === 'above' ? 'above' : w === 'within' && r.hi == null ? 'within' : null;
+}
+// A qualified result ("<7.0", ">14.0") is not a plain number (23 Dec 2026, acceptance journey 14). Cautious reading only:
+// it is past an urgent or review line when every value it could be is past that line; otherwise it is placed only
+// where that is certain, and where it is not, the screen says it cannot be placed. It is never called "within" by guess.
+function assess_(m, r, v, q = null) {
+  const where = (q ? whereQualified(v, r, q) : whereIn(v, r)) || 'within';
+  if (q) {
+    const u = m.urgent, rv = m.review, printed = `"${q}${v}"`;
+    if (u && ((q === '<' && u.below != null && v <= u.below) || (q === '>' && u.above != null && v >= u.above)))
+      return { level: 'urgent', where, text: `This ${m.name} result is far outside the usual range. Contact a doctor or go to an emergency department today, and take the report with you. If you feel unwell, call an ambulance (998 in the UAE, 1122 in Pakistan).` };
+    if (rv && ((q === '>' && rv.above != null && v >= rv.above) || (q === '<' && rv.below != null && v <= rv.below) || (q === '>' && rv.aboveTimesHigh && r.hi != null && v >= rv.aboveTimesHigh * r.hi)))
+      return { level: 'review', where, text: `This ${m.name} result is well outside ${r.source === 'lab' ? 'your lab\'s range' : 'the typical adult range'}. Book a doctor's appointment soon to go through it.` };
+    if (r.source !== 'none' && whereQualified(v, r, q) == null)
+      return { level: 'none', where: null, qualified: true, text: `Your report prints this result as a limit (${q === '<' ? 'less than' : 'more than'} a number), so it cannot be placed against the range here. Ask your lab or doctor what it means for you.` };
+  }
   const rangeName = r.source === 'lab' ? 'your lab\'s range' : 'the typical adult range';
   if (m.urgent && ((m.urgent.below != null && v < m.urgent.below) || (m.urgent.above != null && v > m.urgent.above)))
     return { level: 'urgent', where, text: `This ${m.name} result is far outside the usual range. Contact a doctor or go to an emergency department today, and take the report with you. If you feel unwell, call an ambulance (998 in the UAE, 1122 in Pakistan).` };
@@ -341,7 +360,8 @@ export function changesSinceLast(log = [], sex) {
 export function latestBlood(log = [], id, sex) {
   const m = marker(id); if (!m) return null;
   const e = usableLog(log || []).filter(x => x.id === id).sort((a, b) => b.at - a.at)[0]; if (!e) return null;
-  return { id, name: m.name, value: e.si, unit: m.units[0], at: e.at, date: dayKey(e.at), lo: e.lo ?? null, hi: e.hi ?? null, where: whereIn(e.si, rangeFor(e, sex)) };
+  const q = e.q === '<' || e.q === '>' ? e.q : null; // a limit, not a plain number: carried so no feature reads "<0.5" as 0.5 (23 Dec 2026)
+  return { id, name: m.name, value: e.si, q, unit: m.units[0], at: e.at, date: dayKey(e.at), lo: e.lo ?? null, hi: e.hi ?? null, where: q ? whereQualified(e.si, rangeFor(e, sex), q) : whereIn(e.si, rangeFor(e, sex)) };
 }
 /** latestBlood straight from the app state S. */
 export const latestBloodFrom = (S, id) => latestBlood(S?.longevity?.bloods || [], id, S?.profile?.sex);
