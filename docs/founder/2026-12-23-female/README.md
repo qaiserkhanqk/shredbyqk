@@ -125,7 +125,7 @@ All with `NODE_PATH=/Users/qaiserkhan/shredbyqk-device/node_modules`. Unit tests
 | `node tests/female-acceptance.test.mjs` (the eleven acceptance tests) | 114 passed, 0 failed | 114 passed, 0 failed |
 | `node tests/stage-resolver.test.mjs` | 54 passed, 0 failed | 54 passed, 0 failed |
 | `node tests/lifestage-card.test.mjs` | 31 passed, 0 failed | 31 passed, 0 failed |
-| `node tests/female-signup-ui.cjs` (real sign-up screens) | SIGNUP_UI_DXB | SIGNUP_UI_KHI |
+| `node tests/female-signup-ui.cjs` (real sign-up screens) | 46 passed, 0 failed | 46 passed, 0 failed |
 | `node tests/bloods2-guard.test.mjs` | 28 pass | 28 pass |
 | `node tests/bloods2-insulin.test.mjs` | 45 pass | 45 pass |
 | `node tests/bloods2-tests.test.mjs` | 77 pass | 77 pass |
@@ -138,16 +138,39 @@ All with `NODE_PATH=/Users/qaiserkhan/shredbyqk-device/node_modules`. Unit tests
 
 ### Existing suites
 
-FULL_SUITE_RESULTS
+- **Unit chain** (`test:unit`, 648 commands, run one by one, Dubai): first pass 640 passed. Of the 8 that did not, 5 were my own runner mis-reading commands that carry a time zone or extra arguments; each passes when run as written. 3 were real and came from this work:
+  - `tests/sw.test.mjs`: three new files are kept off the phone on purpose. The test now names them and proves no shipped file imports them.
+  - `tests/train-guard.test.mjs`: it asserted that a general exercise clearance lifts the after-birth rule. That is the defect in the brief. The assertion now says the opposite (dated comment).
+  - `tests/sim100.test.mjs`: a new blood reminder sentence tripped the app's own wording guard. I reworded the sentence, not the guard.
+  - After the fixes each of the 8 passes. The whole chain was not run again end to end after that.
+- `node tests/syntax.test.mjs`: all 726 files parse (final run).
+- **Browser chain** (`test:e2e`, 180 commands, one at a time, Dubai): first pass 157 passed, 23 did not. Each of the 23 was then run alone:
+
+| Result | Count | Which |
+|---|---|---|
+| Passed on a plain rerun, nothing changed (30-second page-load timeouts on a busy machine) | 13 | `sport-depth`, `longevity-depth-ui`, `viewer-lifecycle`, `ux-nav`, `perf-lab`, `athlete-lab`, `voicetier-ui`, `train-flow`, `train-personal`, `train-guards-ui`, `combine-dropjump`, `perflab-history-ui`, `replay-gap` |
+| Older test tapped the old sign-up order or met the new card; test updated with a dated comment; passes | 6 | `onboarding-ui`, `signup-short`, `ease-ui`, `hybrid-ui`, `sport-levels`, `plan-acceptance` |
+| Fails the same way on the starting commit (older problem, not touched) | 2 | `cycle-ui-premenstrual` (5 of 7), `owner-restore` (1) |
+| **Still not passing, not settled** | 2 | `e2e`, `ease-audit` |
+
+- Also updated for the new order and passing when run alone: `signup-nine`, `a11y`, `rehab-journey`, `screens-flow`.
+- `signup-branches.cjs` passed in the first pass, then failed 2 checks when run alone, and fails the same 2 on the starting commit. It is unsteady and older than this work.
+- `e2e.cjs`: its sign-up part needed the new order and now gets through it. Three later runs each stopped at a different place (a page reload, then the pose scanner's message), with the machine's load between 27 and 90. I could not get one clean run, so I cannot say it passes.
+- `ease-audit.cjs`: updated to measure the new card as its own screen. Its one full run after that reported 43 of 632 checks failed, starting with a page reload timing out. Not settled for the same reason. The new card's own ease budget has not been judged.
+- `a11y.cjs` now runs the accessibility check on the new card too: all 35 pass.
+- No timeout was raised and no check was removed anywhere.
 
 ### Older tests I changed on purpose (each has a dated comment; no check was weakened)
 
 - `tests/lib/signup.cjs`: health step before bloods; passes the new card.
+- Twelve older screen tests that tap through sign-up by hand, for the new order and the card: `e2e`, `a11y`, `ease-ui`, `ease-audit`, `hybrid-ui`, `onboarding-ui`, `plan-acceptance`, `rehab-journey`, `screens-flow`, `signup-branches`, `signup-nine`, `signup-short`, `sport-levels`.
 - `tests/health-signup-ui.cjs`: new order; the card first for Female; the single chip is gone.
 - `tests/health-intake.test.mjs`: the single chip is no longer offered.
 - `tests/lifestage.test.mjs`: two source patterns follow the moved code.
 - `tests/lib/js-strings.mjs`: four new files added to the Urdu coverage check.
 - `tests/genes-isolation.test.mjs`: a test command in `package.json` is not an app file.
+- `tests/train-guard.test.mjs`: the after-birth clearance assertion, reversed (see above).
+- `tests/sw.test.mjs`: three named files exempt from the offline list, with a new check that nothing imports them.
 - Bloods: `bloods-supps`, `bloodsplan`, `hormones`, `labs` unit tests and `bloodsplan-ui.cjs`.
 
 ## 9. Screens
@@ -241,7 +264,8 @@ Your earlier decisions won where the brief said otherwise. Please confirm or cha
 - **Main Bloods upload** shows the plain DNA message now, but not the new "what we read" coverage line.
 - **No screen test** for the Hormones stage chips or the DNA message.
 - **Under-18 sign-up** in the new screen test stops earlier than the health step (a 30-second wait). The check that no card is shown still passes.
-- **The machine was very busy** (other chats). One older screen test timed out once on a page reload and passed on the next run with no change.
+- **The machine was very busy** (other chats; load average up to 135). `e2e.cjs` and `ease-audit.cjs` could not be settled. Section 8 has the detail.
+- **Older screen tests that fail on the starting commit too**: `cycle-ui-premenstrual`, `owner-restore`, and at times `signup-branches`. Not fixed here.
 - **`tests/master12-*`** audit files exit with "GAP" lines. Master 12 A gives "56 PASS, 25 GAP of 81", the same as before this work. They are not in the test chains.
 - `docs/clinical-review/genes.md` and `bloods.md`: running their older generator tools drops the new sections. Run `node tools/bloods-coverage.mjs` after the bloods one.
 

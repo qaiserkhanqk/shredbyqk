@@ -40,7 +40,7 @@ const MOCK_GEO = () => {
     // step, so the old "home shows the kit choices" check has no hybrid screen to run on; the body-goal and style rows
     // must still not appear.
     check('hybrid is asked its own week questions, without the body-goal or style rows', await p.isVisible('#obHybridQ') && await p.isVisible('#obRunGoal') && await p.isVisible('#obRunDays') && !(await p.isVisible('#obBodyQ')) && !(await p.isVisible('#obStyleQ')));
-    await tap('#obHybridNext'); await tap('#obFoodSkip'); await tap('#obMindSkip'); await tap('#obBloodsLater'); await tap('#obHealth [data-hpc=none]'); await tap('#obHealth [data-hps=none]'); await tap('#obDone');
+    await tap('#obHybridNext'); await tap('#obFoodSkip'); await tap('#obMindSkip'); /* 23 Dec 2026 (female brief, deliberate): the health step now comes before bloods */ await tap('#obHealth [data-hpc=none]'); await tap('#obHealth [data-hps=none]'); await tap('#obBloodsLater'); await tap('#obDone');
     await p.waitForTimeout(600);
     await p.evaluate(() => { window.__shred.S.profile.age = 30; });
 

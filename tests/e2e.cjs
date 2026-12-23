@@ -99,10 +99,13 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // complete brief 13 Dec 2026 §2: food (stage 6), optional health (stage 7) and bloods are sign-up steps again, each
   // skippable (was: the plan followed at once). Posture and the activity question are still not sign-up steps.
   const optional = [];
-  for (const [step, skip] of [['#obFood', '#obFoodSkip'], ['#obMind', '#obMindSkip'], ['#obBloods', '#obBloodsLater']]) { optional.push(await p.isVisible(step) && await p.isVisible(skip) && !(await p.isVisible('#obPosture')) && !(await p.isVisible('#obActivity'))); await p.click(skip); }
-  check('first run: food, optional health and bloods follow, each skippable; no posture or activity step', optional.every(Boolean), JSON.stringify(optional));
+  // 23 Dec 2026 (female brief, deliberate): the health step now comes before bloods, so no blood-test screen shows before the health answers.
+  const optStep = async (step, skip) => { optional.push(await p.isVisible(step) && await p.isVisible(skip) && !(await p.isVisible('#obPosture')) && !(await p.isVisible('#obActivity'))); await p.click(skip); };
+  for (const [step, skip] of [['#obFood', '#obFoodSkip'], ['#obMind', '#obMindSkip']]) { optional.push(await p.isVisible(step) && await p.isVisible(skip) && !(await p.isVisible('#obPosture')) && !(await p.isVisible('#obActivity'))); await p.click(skip); }
   check('first run: then the health question, with None one tap away and a skip', await p.isVisible('#obHealth') && await p.isVisible('#obHealth [data-hpc=none]') && await p.isVisible('#hpSkip'));
   await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]');
+  await optStep('#obBloods', '#obBloodsLater');
+  check('first run: food, optional health and bloods follow, each skippable; no posture or activity step', optional.length === 3 && optional.every(Boolean), JSON.stringify(optional));
   check('first run: then the plan review, the last step', await p.isVisible('#ob3') && /Last step/.test(await p.textContent('#obProgress')));
   // 2026-12-12: deleted "the picks show as chosen", "diet style and training-day shift saved", "asks sleep and stress"
   // and "poor sleep and high stress shape the Mind line": those steps left sign-up. Activity is answered on the Home

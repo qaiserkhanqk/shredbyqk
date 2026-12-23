@@ -60,7 +60,7 @@ fs.mkdirSync(OUT, { recursive: true });
       await tap(p, '#obMake'); await p.fill('#aboutName', 'Sara'); await tap(p, '#aboutYou [data-about=gender][data-val=woman]'); await p.fill('#aboutYears', '30'); await tap(p, '#aboutNext'); /* 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan. */ await tap(p, '#obBodySkip');
       await tap(p, '#obAreas [data-area=performance]'); await tap(p, '#obLifeSkip'); await tap(p, '#obSports [data-obsport=football]');
       const roles = await p.$$eval('#obRoles [data-obrole]', bs => bs.map(x => x.dataset.obrole)); await tap(p, `#obRoles [data-obrole="${roles.find(r => /mid/i.test(r)) || roles[0]}"]`);
-      for (const sel of ['#obTrainNext', '#obFoodSkip', '#obMindSkip', '#obBloodsLater', '#obHealth [data-hpc=none]', '#obHealth [data-hps=none]', '#obDone']) await tap(p, sel);
+      for (const sel of ['#obTrainNext', '#obFoodSkip', '#obMindSkip', /* 23 Dec 2026 (female brief, deliberate): the health step now comes before bloods */ '#obHealth [data-hpc=none]', '#obHealth [data-hps=none]', '#obBloodsLater', '#obDone']) await tap(p, sel);
       await p.waitForTimeout(1000);
       await go(p, 'today'); await shot(p, '10-home-athlete');
       await go(p, 'train'); await shot(p, '11-training-athlete');

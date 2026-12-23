@@ -1,6 +1,7 @@
 // The nine-stage sign-up (QK complete brief, 13 Dec 2026, section 2), driven with real taps and checked against
 // saved data. Run: node tests/signup-nine.cjs
 const { launch } = require('./browser.cjs');
+const { passLife } = require('./lib/signup.cjs');
 const { signUp } = require('./lib/signup.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
@@ -42,7 +43,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       check('stage 6 is food, with allergies kept separate', (await shown(p)) === 'obFood' && await p.isVisible('#obAllergy'));
       await p.click('#obAllergy [data-allergy=known]'); await p.click('#obAllergyItems [data-allergen=nuts]'); await p.click('#obFoodNext');
       check('stage 7 is optional health; Cycle offered privately to an adult woman', (await shown(p)) === 'obMind' && await p.isVisible('#obCycleOffer'));
-      await p.click('#obMindSkip'); await p.click('#obBloodsLater'); await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]');
+      await p.click('#obMindSkip'); /* 23 Dec 2026 (female brief, deliberate): health before bloods; an adult woman's optional Cycle & life stage card is skipped here (tested in tests/female-signup-ui.cjs) */ await passLife(p); await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]'); await p.click('#obBloodsLater');
       check('stage 8 asks "Does this fit your week?"', (await shown(p)) === 'ob3' && /Does this fit your week/.test(await p.textContent('#ob3')));
       let s = await S(p);
       check('nothing is activated before Use my plan', !s.program, JSON.stringify(s.program));
@@ -85,7 +86,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     { const { c, p } = await fresh();
       await p.click('#obMake'); await p.click('#aboutYou [data-about=gender][data-val=man]'); await p.fill('#aboutYears', '30'); await p.click('#aboutNext'); /* 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan. */ await p.click('#obBodySkip'); await p.click('#obAreas [data-area=hybrid]'); await p.click('#obLifeSkip');
       check('hybrid: its own week questions', (await shown(p)) === 'obHybridQ');
-      await p.click('#obHybridNext'); await p.click('#obFoodSkip'); await p.click('#obMindSkip'); await p.click('#obBloodsLater'); await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]');
+      await p.click('#obHybridNext'); await p.click('#obFoodSkip'); await p.click('#obMindSkip'); /* 23 Dec 2026 (female brief, deliberate): health before bloods; an adult woman's optional Cycle & life stage card is skipped here (tested in tests/female-signup-ui.cjs) */ await passLife(p); await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]'); await p.click('#obBloodsLater');
       const rows = await p.$$eval('#obWeek .ob-week-row b', xs => xs.map(x => x.textContent));
       check('hybrid preview (the Training solver): five active dates, two runs, no double', rows.filter(x => x !== 'Rest').length === 5 && rows.filter(x => /run/i.test(x)).length === 2 && !rows.some(x => /\+/.test(x)), rows.join(','));
       const dows = await p.$$eval('#obWeek .ob-week-row', xs => xs.map(x => x.textContent));
@@ -112,7 +113,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       await p.reload(); await p.waitForTimeout(500);
       check('after a restart: Continue where you left off', await p.isVisible('#obResume'));
       await p.click('#obResume'); check('…back on the goal question', (await shown(p)) === 'obGoal', await shown(p));
-      await p.click('#obGoals [data-goal=lose]'); await p.click('#obTrainNext'); await p.click('#obFoodSkip'); await p.click('#obMindSkip'); await p.click('#obBloodsLater'); await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]');
+      await p.click('#obGoals [data-goal=lose]'); await p.click('#obTrainNext'); await p.click('#obFoodSkip'); await p.click('#obMindSkip'); /* 23 Dec 2026 (female brief, deliberate): health before bloods; an adult woman's optional Cycle & life stage card is skipped here (tested in tests/female-signup-ui.cjs) */ await passLife(p); await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]'); await p.click('#obBloodsLater');
       await p.click('#obLater'); await p.waitForTimeout(300); const s = await S(p);
       check('Decide later: Home opens with no plan made up', !s.program && !!s.profile?.planDeferred && s.profile?.signedUp === true);
       await c.close(); }
