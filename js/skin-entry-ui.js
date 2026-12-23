@@ -150,7 +150,7 @@ function onClick(e) {
   }
   if (a === 'copy') {
     const s = V.build(items(), ui.picks, { images: ui.images, at: Date.now() }); if (!s.count) return;
-    try { navigator.clipboard?.writeText(s.text); } catch { /* the preview stays on screen to copy by hand */ }
+    try { navigator.clipboard?.writeText(s.text)?.catch(() => {}); } catch { /* the preview stays on screen to copy by hand */ } // 23 Dec 2026: a refused copy was an unhandled page error (found by tests/skin-entry-ui.cjs)
     ui.summary = V.markExported(s, Date.now());
     const x = st(); (x.exports ||= []).push(V.exportNote(ui.summary)); while (x.exports.length > 20) x.exports.shift();
     ctx.persist?.(); ctx.toast?.('Copied on this phone. Nothing was sent.'); return draw();

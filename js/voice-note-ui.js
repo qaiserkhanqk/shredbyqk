@@ -39,7 +39,9 @@ export function initVoiceNote(x) {
   globalThis.document?.addEventListener('click', e => { const g = e.target.closest?.('[data-go],[data-tab]'); if (g && note?.mic && (g.dataset.go || g.dataset.tab) !== 'talk') leaveVoiceNote(); }, true);
 }
 
+let depth = 0, wantFocus = false;
 async function act(ev) {
+  depth++;
   const r = V.step(note, typeof ev === 'string' ? { type: ev } : ev); note = r.note;
   for (const fx of r.effects) {
     if (fx === 'mic-on') await micOn();
@@ -49,8 +51,13 @@ async function act(ev) {
     else if (fx === 'persist') save();
     else if (fx === 'transmit') transmit(note);
   }
+  // 23 Dec 2026 (found by tests/voice-note-ui.cjs): a refused microphone answers from inside the 'mic-on' effect, so the
+  // inner step drew the text box and focused it, then this outer step drew again and the focus was lost. The wish to
+  // focus is now remembered until the outermost draw.
+  if (r.effects.includes('focus-text')) wantFocus = true;
   draw();
-  if (r.effects.includes('focus-text')) $('#vnText')?.focus();
+  if (wantFocus && $('#vnText')) { $('#vnText').focus(); }
+  if (--depth === 0) wantFocus = false;
 }
 
 async function micOn() {

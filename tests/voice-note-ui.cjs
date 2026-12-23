@@ -92,7 +92,9 @@ const FAKES = () => {
       await talk(p, 'listen', ambiguous);
       check(`${lang}: an ambiguous message still shows Help now and claims no person`, await p.isVisible('#talkSafety [data-go=help]') && !/therapist|counsellor is|we are monitoring|has been told/i.test(await txt(p, '#talkRoot')));
       await talk(p, 'listen', urgent);
-      check(`${lang}: an urgent message leads with safety`, /safety|Help now/i.test(await txt(p, '#talkRoot')) && await p.isVisible('[data-go=help]'));
+      // 23 Dec 2026: the bare selector matched Home's hidden Help button first, so this failed while Help now was on screen.
+      // It now looks inside Talk, which is the stricter and intended check.
+      check(`${lang}: an urgent message leads with safety`, /safety|Help now/i.test(await txt(p, '#talkRoot')) && await p.isVisible('#talkRoot [data-go=help]'));
     }
     /* truthful human contact status: nobody is connected, and the screen says so */
     await p.click('#talkModes [data-tmode=person]'); await wait(p, 200);

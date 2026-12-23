@@ -38,7 +38,7 @@ These print PASS for behaviour that is right and GAP for behaviour that is still
 | H. Distribution | 8 | 8 | Privacy page; CI set-up |
 | **Total** | **233** | **55** | |
 
-Before today's fixes the same files stood at 199 PASS, 89 GAP.
+When first counted today, before my fixes, the same files stood at 213 PASS, 75 GAP.
 
 ## Browser tests
 
@@ -48,13 +48,14 @@ All helpers share one browser, one test at a time. The queue was long all day.
 
 | Test | Result |
 |---|---|
-| `tests/decision-time.cjs` (the 45 → 20 minute journey) | **Run once in a real browser: 21 of 22 checks passed.** The one failure was real: asked for 20 minutes, the sheet printed "With 20 minutes: about 21 min". The wording was fixed (see below). The re-run after the fix was still queued when this was written |
-| `tests/skin-entry-ui.cjs` | Written. Queued, not run |
-| `tests/voice-note-ui.cjs` | Written. Queued, not run |
-| `tests/something-changed.cjs`, `tests/twin-ui.cjs` (existing; touched by today's hooks) | Queued, not run |
-| The other 160 existing browser tests | Not run in this round |
+| `tests/decision-time.cjs` (the 45 → 20 minute journey) | **Passes: 23 of 23.** The first run was 21 of 22 and found a real fault (below); fixed and re-run |
+| `tests/something-changed.cjs` (existing; touched by today's hook) | **Passes: 20 of 20** |
+| `tests/twin-ui.cjs` (existing; touched by today's hook) | **Passes: 32 of 32** |
+| `tests/skin-entry-ui.cjs` (new) | 42 of 43. The one failure was real: when the phone refuses "copy", the screen raised an error. Fixed. Re-run queued, result not in when this was written |
+| `tests/voice-note-ui.cjs` (new) | 29 of 34. One failure was real: with the microphone refused, the typing box lost focus. Fixed. Three were a fault in the test (it looked at a hidden Help button on another screen); corrected. One later step timed out on a button and was not diagnosed. Re-run queued, result not in when this was written |
+| The other 159 existing browser tests | Not run in this round |
 
-What the first browser run did confirm, on screen: one dated decision for today; "Choose my minutes" under "Time is short"; the preview with Use, Keep, Change minutes and Why; nothing changes before Use; two taps make one change; Home shows the shorter day with Undo; it survives a restart, once; Undo restores the full session; the weekly plan and programme are untouched throughout; "sirf 25 minute hain" opens a 25-minute preview; 5 minutes is refused with the 20-minute floor; 90 minutes says the session already fits; no page errors.
+What the 45 → 20 run confirmed, on screen: one dated decision for today; "Choose my minutes" under "Time is short"; the preview with Use, Keep, Change minutes and Why; nothing changes before Use; two taps make one change; Home shows the shorter day with Undo; it survives a restart, once; Undo restores the full session; the weekly plan and programme are untouched throughout; "sirf 25 minute hain" opens a 25-minute preview; 5 minutes is refused with the 20-minute floor; 90 minutes says the session already fits; no page errors.
 
 **The finding.** The trainer logic never goes below two main lifts at two sets with their warm-up sets. On a heavy barbell day that is about 21 minutes. The sheet now says: "Shortest version of today: about 21 min. That is 1 min over your 20." The button reads "Use the shortest version". Whether to allow a single lift is a coaching decision; the fitter was not changed.
 

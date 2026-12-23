@@ -20,11 +20,11 @@ Last updated at the end of the round, 23 December 2026.
 |---|---|---|
 | Build and branch check | done | this file |
 | One dated decision for today | built, unit tested | `tests/decision.test.mjs`, 13 checks, both zones |
-| "I only have 20 minutes" journey | built; run once in a browser, 21 of 22; one wording fault found and fixed; re-run queued | `test-results.md` |
+| "I only have 20 minutes" journey | built; passes in a browser, 23 of 23 (first run found one wording fault, fixed) | `test-results.md` |
 | Coach sees the shorter day | built, unit tested | `brainForSync` |
-| Private skin and hair entry, comparison guard, visit summary | built, unit tested; browser test not run | `evidence/skin-hair-trace.md` |
-| Voice notes, one assistant policy, journal bounds | built, unit tested; browser test not run; no phone check | `evidence/assistant-trace.md` |
-| Section 12 regression files A to H | 233 PASS, 55 GAP (was 199 and 89) | `evidence/section12-regressions.md`, `test-results.md` |
+| Private skin and hair entry, comparison guard, visit summary | built, unit tested; browser 42 of 43, one fault fixed, re-run queued | `evidence/skin-hair-trace.md` |
+| Voice notes, one assistant policy, journal bounds | built, unit tested; browser 29 of 34, faults fixed, one step undiagnosed, re-run queued; no phone check | `evidence/assistant-trace.md` |
+| Section 12 regression files A to H | 233 PASS, 55 GAP (was 213 and 75 when first counted) | `evidence/section12-regressions.md`, `test-results.md` |
 | Feature inventory | done | `feature-inventory.csv` (103 rows) |
 | Research, five areas | done | `research/` (115 products in `competitor-matrix.csv`) |
 | Twin architecture and input/output matrix | done | `twin-architecture.md` |
