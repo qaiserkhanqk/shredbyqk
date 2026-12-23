@@ -168,7 +168,7 @@ for (const [id, re, what] of [['testLive', /\$\('#testLive'\)\.onclick/, 'the ju
 }
 { const n = lineOf(/^initCombine\(\{/), text = n ? APP_LINES[n - 1] : '';
   const ui = read('js/combine/ui.js').split('\n'), u = lineOf(/H\.maxTest\?\.\(\)/, ui);
-  check('B9-combine', 'static: Athlete Combine is given maxTestAllowed and asks it before a recorded or manual test', /maxTest: \(\) => TG\.maxTestAllowed\(S\)/.test(text) && !!u, { host: `js/app.js:${n}`, caller: u && `js/combine/ui.js:${u}` }); }
+  check('B9-combine', 'static: Athlete Combine is given maxTestAllowed and asks it before a recorded or manual test', /maxTest: \(\) => (\{[^}]*?)?TG\.maxTestAllowed\(S[,)]/.test(text) && !!u /* 23 Dec 2026, deliberate: the joined build wraps the same call in a block that adds a condition-based refusal (stricter). The check still requires maxTestAllowed(S…) inside the maxTest handler. */, { host: `js/app.js:${n}`, caller: u && `js/combine/ui.js:${u}` }); }
 { const src = read('js/perflab-ui.js');
   check('B9-perflab', 'static: Performance Lab club test (film and send) imports or is handed a restriction guard', /train-guard|activity-gate|exercise-safety|maxTest|hold:/.test(src), { file: 'js/perflab-ui.js', guardImports: (src.match(/from '\.\/(train-guard|activity-gate|exercise-safety)\.js'/g) || []), init: `js/app.js:${lineOf(/initPerfLab\(\{/)}` }); }
 // Every production JavaScript file, for the two "is it called at all" proofs.

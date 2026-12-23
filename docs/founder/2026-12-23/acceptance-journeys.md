@@ -43,6 +43,13 @@ Written 23 Dec 2026 on branch `claude/twin-master-brief-4b298a`. Synthetic data 
 | `tests/master12-g-twin.test.mjs` | not listed | 28 PASS, 4 GAP of 32 |
 | `tests/master12-h-distribution.test.mjs` | not listed | 8 PASS, 8 GAP of 16 |
 
+### Round 3 (late on 23 Dec): the joined build
+
+- `claude/five-star` was merged into this branch (a plain merge; it already held round 2), so everything from here was run on the joined build with the new sign-up order.
+- Journey tests, both zones: unchanged from round 2.
+- Section 12 on the joined build, both zones: A 61 of 81, B 45 of 45, C 25 of 26, D 21 of 27, E 29 of 29, F 31 of 32, G 28 of 32, H 10 of 16. A, F and H rose through the integration session's work.
+- One static check in `tests/master12-b-restricted.test.mjs` (B9-combine) was updated with a dated comment: the joined build wraps the same guard call in a stricter block, and the check's pattern did not match the new shape.
+
 ## Master 12 counts from my first run
 
 | File | Final line |
@@ -109,7 +116,9 @@ Written 23 Dec 2026 on branch `claude/twin-master-brief-4b298a`. Synthetic data 
 - **Expected data writes** one `S.readiness` row for the day (replaced, never added), `est` removed on a real answer.
 - **Forbidden, now tested** two rows for one day, an estimate shown as her answer, a tab reading an older copy.
 - **Evidence** `tests/journey-02-checkin-correct.test.mjs`: 52 passed, 0 failed, same in Dubai and Karachi time.
-- **Result: passing at the model in both time zones. Not yet "covered and passing":** no browser run has read the five tabs after a correction.
+- **Browser (round 3)** `tests/journey-02-ui.cjs` (new): 25 passed, 0 failed on the joined build (five-star merged in, new sign-up order), run alone through the shared lock. Real taps: one tap, a part answer, all four questions, one correction, each of the five tabs opened, a restart. The first attempt stopped before any check because the check-in card now sits inside Home's "more" fold on the joined build; the test now opens the fold with a tap, as she would.
+- **Limit, stated** Home's score and Longevity's weekly count are read from the screen and the record. For Training, Nutrition and Mind the test proves each tab opens on the one corrected record and leaves it unchanged, and asks Mind's and the day plan's own readers in the page; it does not read a check-in figure off those three screens, because they do not print one.
+- **Result: covered and passing.**
 
 ## Journey 03. A 45 minute workout, only 20 minutes
 
@@ -213,7 +222,8 @@ Written 23 Dec 2026 on branch `claude/twin-master-brief-4b298a`. Synthetic data 
 - **Refusal or recovery path** a client who hides the faith card never sees it again on Home, and no faith line appears in food, training or Mind. A declared condition still withholds fasting advice and points to the doctor.
 - **Expected data writes** `S.faith.hide`, `S.prefs.secularCalm`, the day's check-in flag for not fasting. No reason is stored.
 - **Evidence** `tests/journey-05-fasting-faith.test.mjs`: 51 passed, 0 failed, same in Dubai and Karachi time.
-- **Result: passing at the model in both time zones. Not yet "covered and passing":** no browser run of the card and the check-in sheet.
+- **Browser (round 3)** `tests/journey-05-ui.cjs` (new): 19 passed, 0 failed on the joined build (five-star merged in, new sign-up order), run alone through the shared lock, first run. A man in Ramadan mode is offered "Not fasting today"; one tap sets it with nothing asked; the day plan reads "not fasting today"; a second tap takes it back. Hide removes the faith card through a restart; secular calm keeps it off; with no Ramadan mode the chip is not offered.
+- **Result: covered and passing.**
 
 ## Journey 06. Oil and sugar corrected by voice in a shared dinner
 
@@ -277,7 +287,9 @@ Written 23 Dec 2026 on branch `claude/twin-master-brief-4b298a`. Synthetic data 
 - **Success path** two clean sessions: two sessions, correct totals, praise only on judged clean reps.
 - **Refusal or recovery path** camera refused: a plain message and logging by hand. An occluded set: "10 reps completed. I could check 8.", counts only, no score, no load increase, no badge.
 - **Evidence** `tests/master12-e-movement.test.mjs`: 29 PASS, 0 GAP, same in Dubai and Karachi time (was 25 and 4). `tests/camrelease.test.mjs` 23 passed; `tests/onephone-solo.test.mjs` 17 passed; `tests/setsync.test.mjs` 34 passed.
-- **Result: passing at the model in both time zones. Not yet "covered and passing":** the camera-refused route to a typed set is proven only by browser files (`tests/onephone-dayone-ui.cjs`, `tests/camera-live.cjs`) that I did not run on this build.
+- **Browser (round 3)** `tests/journey-07-ui.cjs` (new): 15 passed, 0 failed on the joined build (five-star merged in, new sign-up order), run alone through the shared lock, first run. Camera refused: a plain "camera blocked" message, no summary, nothing saved; a set ticked by hand is saved as typed with no form score. Two camera sets (the app's demo clip through the real rep counter): two sets saved, each with its own count; "clean" plus "not judged" never exceeds the reps.
+- **Limit, stated** the occluded set ("10 reps completed. I could check 8.") is not staged in the browser: a fake camera cannot hide a knee. That wording rests on `tests/master12-e-movement.test.mjs` (29 of 29), which runs the same functions the Finish screen calls.
+- **Result: covered and passing**, with that one limit.
 
 ## Journey 08. A fast bowler edits match workload; a restricted athlete and maximal tests
 
@@ -559,7 +571,8 @@ Written 23 Dec 2026 on branch `claude/twin-master-brief-4b298a`. Synthetic data 
 - **Success path** a 16-year-old reaches Performance Lab with a parent's consent and nothing else that uses AI.
 - **Refusal or recovery path** direct link, chat, a restored backup and a tampered record: every adult-only function stays refused and nothing is sent to an AI server. An adult's own backup still restores on a new phone.
 - **Evidence** `tests/journey-17-minor-adult-gates.test.mjs`: 63 passed, 0 failed, same in Dubai and Karachi time.
-- **Result: passing at the model in both time zones. Not yet "covered and passing":** the hidden card is checked in the source, not in a browser.
+- **Browser (round 3)** `tests/journey-17-ui.cjs` (new): 18 passed, 0 failed on the joined build (five-star merged in, new sign-up order), run alone through the shared lock, first run. Adult: the card shows and her yes is recorded. Aged 16, and with no age: the card is hidden, a forced tick records nothing, and no AI or analysis server is asked. An adult's backup restored on the 16-year-old's phone through the real restore screen: the data arrives, she is still 16, the card stays hidden.
+- **Result: covered and passing.**
 
 ## Journey 18. Provider down, slow phone, low battery, no wearable
 
@@ -595,12 +608,12 @@ Written 23 Dec 2026 on branch `claude/twin-master-brief-4b298a`. Synthetic data 
 | Journey | Round 2 result | Journey test, both zones | What is still open, and on whom |
 |---|---|---|---|
 | 01 Guest keeps it once | partly covered | 36 of 37 | QK: may the account id stay in the first-action record; who owns a guest's entries |
-| 02 Readiness corrected | passing at the model | 52 of 52 | A browser run reading the five tabs after a correction |
+| 02 Readiness corrected | covered and passing | 52 of 52; browser 25 of 25 | Nothing |
 | 03 45 to 20 minutes | covered and passing | 19 of 19 | Nothing in code. A real coach edit by sync needs a server |
 | 04 One compatible choice | partly covered | 90 of 91 | QK: accept a 1.5 second wrong number after a restart, or allow one plain "held" flag to be saved |
-| 05 Fasting and faith | passing at the model | 51 of 51 | A browser run of the card and the check-in sheet |
+| 05 Fasting and faith | covered and passing | 51 of 51; browser 19 of 19 | Nothing |
 | 06 Oil and sugar by voice | covered and passing | 50 of 50 | Spoken weights (F02, F03) with the integration session; food-table licence with QK |
-| 07 Camera journeys | passing at the model | master12-e 29 of 29 | Browser files for the camera-refused route not run on this build |
+| 07 Camera journeys | covered and passing | master12-e 29 of 29; browser 15 of 15 | The occluded set is proven by unit test only (a fake camera cannot hide a joint) |
 | 08 Bowler and restricted athlete | blocked on a person | master12-b 45 of 45 | QK with the physio: what match workload records, what it changes, who confirms |
 | 09 Skin diary and PCOS name | covered and passing | as before | Nothing |
 | 10 Thyroid and photos | blocked on a person | 109 of 109 | QK's clinician: the "when to see someone" rules |
@@ -610,13 +623,13 @@ Written 23 Dec 2026 on branch `claude/twin-master-brief-4b298a`. Synthetic data 
 | 14 Lab reports | blocked on a person | 56 of 57 | QK's clinicians: urgent holds, and the two cautious readings. One gap sits with the integration session |
 | 15 Night shift and travel | covered and passing | 60 of 60 | Nothing in code. Time-zone stamping on a real phone is modelled, not measured |
 | 16 Return, goal, leave | blocked on a person | 74 of 74 | QK: billing on the server before a cancel can exist |
-| 17 Younger or unknown age | passing at the model | 63 of 63 | A browser check that the AI card is hidden |
+| 17 Younger or unknown age | covered and passing | 63 of 63; browser 18 of 18 | Nothing |
 | 18 Provider down | partly covered | 56 of 56 | QK: a short check on a real phone (slow phone, Low Power Mode) |
 
 ### Counts after round 2
 
-- covered and passing: **5** (03, 06, 09, 12, 15)
-- passing at the model in both time zones, screen not yet run in a browser: **4** (02, 05, 07, 17). Not counted as covered.
+- covered and passing: **9** (02, 03, 05, 06, 07, 09, 12, 15, 17). Four of these (02, 05, 07, 17) were added in round 3, after each got a browser test that passed on the joined build.
+- passing at the model only: **0**
 - blocked on a person: **6** (08, 10, 11, 13, 14, 16)
 - partly covered: **3** (01 and 04 each wait on one ruling from QK; 18 waits on a check on a real phone)
 
