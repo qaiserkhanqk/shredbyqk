@@ -586,6 +586,7 @@ const SHELL = [
   'data/quran/index.json',
   'data/quran/pages.json',
   'js/jumps.js',
+  'js/jump-avg.js',
   'js/programmes-ui.js',
   'js/hybrid.js',
   'js/hybrid-ui.js',

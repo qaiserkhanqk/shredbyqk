@@ -59,7 +59,8 @@ import { toPx, viewOf, Smoother, OneEuro, jointVisibility, VIS_MIN, bestSide, an
 import * as acc from './accuracy.js';
 import { MotionTracker, romSummary, torsoLen } from './motion.js';
 import { analyseGait } from './gait.js';
-import { analyseJumps, jumpReadiness } from './jump.js';
+import { analyseJumps } from './jump.js';
+import { testAverage, jumpDayReadiness, historyLine as jumpLine, basisLine as jumpBasis, WHY as JUMP_WHY, SOURCE as JUMP_SOURCE } from './jump-avg.js'; // build 2, 23 Dec 2026: the day's average, not the best
 import { analyseSingleLegSquat } from './kneetest.js';
 import { BarTracker, estimate1RM, velocityZone, speedLabel } from './vbt.js';
 import { practiceNote } from './measure-quality.js';
@@ -1021,7 +1022,7 @@ const rehabLightNow = () => { const r = S.rehab?.active, rk = r?.checkins?.slice
 // the rehab pain light and the band. Before this the session changer saw only the check-in and the rated sessions.
 const loadsNow = () => loadEntries(S);
 function readyArgs(c) {
-  const lastJump = (S.jumps || []).slice(-1)[0], jr = lastJump && dayKey(lastJump.at) === dayKey(Date.now()) ? jumpReadiness(lastJump.cm, (S.jumps || []).slice(0, -1).map(j => j.cm)) : null;
+  const jr = jumpDayReadiness(S.jumps, Date.now()); // today's average against earlier days' averages (js/jump-avg.js)
   return { check: c, history: (S.readiness || []).filter(x => x !== c), sessions: loadsNow(), jumpStatus: jr?.status, rehabLight: rehabLightNow(), band: bandToday(S) };
 }
 const rehabAdjustNow = () => { try { return TG.rehabAdjust(S, { light: rehabLightNow(), warning: !!openWarning(S) }); } catch (e) { console.warn('rehab adjust', e); return null; } };
@@ -3005,10 +3006,12 @@ function finishTest() {
     if (odd) return fail(odd); // a missed take-off or landing: re-test rather than save it (QK's 6.7 cm, 2026-12-10)
     q.notes = q.notes.filter(n => !/this test prefers/.test(n)); // the result card states the precision itself
     S.jumps ||= [];
-    const hist = S.jumps.map(j => j.cm), ready = jumpReadiness(r.best.heightCm, hist);
-    if (!demo) { addJump(S, { cm: r.best.heightCm, fps: r.fps, quality: q.score, source: 'test' }); mergeJumps(S); persist(); } // one jump list, the Combine's too (js/jumps.js)
+    // 23 Dec 2026: the record keeps the best (cm) and adds the average of this test's jumps (avgCm, n). Readiness reads the average.
+    const ta = testAverage(r.jumps) || { avgCm: r.best.heightCm, bestCm: r.best.heightCm, n: 1 };
+    if (!demo) { addJump(S, { cm: r.best.heightCm, avgCm: ta.avgCm, n: ta.n, fps: r.fps, quality: q.score, source: 'test' }); mergeJumps(S); persist(); }
+    const ready = jumpDayReadiness(S.jumps, Date.now(), demo ? ta : null); r.avg = ta; // one jump list, the Combine's too (js/jumps.js)
     box.innerHTML = qualityHTML(q) + jumpHTML(r, ready) + sigBlock('jump', { height: r.best.heightCm }, demo);
-    say(`Best jump ${Math.round(r.best.heightCm)} centimetres.${ready ? ready.status === 'ready' ? ' You\'re ready to train hard today.' : ` That's ${Math.abs(ready.pct)} percent below your usual, so keep today lighter.` : ''}`, { id: 'jump_done_' + Date.now(), priority: 'high' });
+    say(`${ta.n > 1 ? `Average of ${ta.n} jumps` : 'Your jump'}: ${Math.round(ta.avgCm)} centimetres.${ready ? ready.status === 'ready' ? ' You\'re ready to train hard today.' : ` That's ${Math.abs(ready.pct)} percent below your usual, so keep today lighter.` : ''}`, { id: 'jump_done_' + Date.now(), priority: 'high' });
   } else if (mode === 'land' || mode === 'bowl') {
     if (!r.ok) return fail(r.issues[0]);
     const key = mode === 'land' ? 'landings' : 'bowls';
@@ -3041,12 +3044,16 @@ function precisionLine(r) {
   return `${r.fps < 50 ? 'Lower precision. ' : ''}Filmed at ${r.fps} fps: each frame is ${p.frameMs} ms, so the flight time is known to about ±${p.frameMs} ms and the height to about ±${p.cm} cm.${r.fps < 100 ? ' The back camera at 60 fps, or slow-motion, is more precise.' : ''}`;
 }
 function jumpHTML(r, ready) {
-  return `<div class="card stack"><span class="eyebrow">Best jump · ${r.jumps.length} jump${r.jumps.length > 1 ? 's' : ''} · ${r.fps} fps</span>
-    <div class="big-result">${r.best.heightCm.toFixed(1)}<small>cm</small></div>
+  const ta = r.avg || testAverage(r.jumps) || { avgCm: r.best.heightCm, bestCm: r.best.heightCm, n: 1 };
+  return `<div class="card stack" id="jumpResult"><span class="eyebrow">${ta.n > 1 ? `Average of ${ta.n} jumps` : 'Your jump'} · ${r.fps} fps</span>
+    <div class="big-result" id="jumpAvg">${ta.avgCm.toFixed(1)}<small>cm</small></div>
+    ${ta.n > 1 ? `<span class="small" id="jumpBest">Best jump ${ta.bestCm.toFixed(1)} cm</span>` : '<span class="muted small" id="jumpOne">Do 3 jumps next time. The average of 3 is steadier than one jump.</span>'}
+    <details class="fold small" id="jumpWhy"><summary>Why the average?</summary><p class="muted small" style="margin:0">${esc(JUMP_WHY)} Your best jump is still kept as your record. Older results were saved as the best jump only, so they are shown apart. Source: ${esc(JUMP_SOURCE)}.</p></details>
     <span class="muted small">${esc(precisionLine(r))}</span>
     ${(r.notes || []).filter(n => !/^Filmed at/.test(n)).map(n => `<p class="muted small" style="margin:0">${esc(n)}</p>`).join('')}
     <div class="kv">${r.jumps.map((j, i) => `<span>Jump ${i + 1}</span><span>${j.heightCm.toFixed(1)} cm · ${j.flightMs} ms${j.flagged ? ' ⚠' : ''}</span>`).join('')}
-    ${ready ? `<span>Readiness vs your usual</span><span class="${ready.status === 'ready' ? 'ok' : 'hot'}">${ready.pct > 0 ? '+' : ''}${ready.pct}% · ${ready.status}</span>` : ''}</div>
+    ${ready ? `<span>Against your usual</span><span class="${ready.status === 'ready' ? 'ok' : 'hot'}">${ready.pct > 0 ? '+' : ''}${ready.pct}% · ${ready.status}</span>` : ''}</div>
+    ${ready ? `<span class="muted small" id="jumpBasis">${esc(jumpBasis(ready))}</span>` : ''}
     ${r.jumps.some(j => j.flagged) ? `<p class="muted small" style="margin:0">⚠ ${esc(r.jumps.find(j => j.flagged).flagged)}</p>` : ''}
     ${r.issues.length ? `<ul class="issues">${r.issues.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}</div>`;
 }
@@ -3080,7 +3087,7 @@ function renderTestHistory() {
   // QK Studio (20 Dec 2026, appendix `gait`): when comparing, each row also says walk or run, the camera view and the pace.
   const gaitCtx = g => isStudio() ? `${g.mode === 'run' ? 'Run' : 'Walk'} · ${g.view ? `${g.view} view` : 'view not recorded'} · ${g.kmh > 0 ? `${g.kmh} km/h` : 'pace not recorded'} · ` : '';
   const rows = testMode === 'gait' ? (S.gaits || []).map(g => [g.at, `${gaitCtx(g)}${Math.round(g.cadence)} steps/min${g.strideCm ? ` · stride ${g.strideCm} cm` : ''}`])
-    : testMode === 'jump' ? (S.jumps || []).map(j => [j.at, `${j.cm.toFixed(1)} cm`])
+    : testMode === 'jump' ? (S.jumps || []).map(j => [j.at, jumpLine(j)])
     : testMode === 'land' ? (S.landings || []).map(l => [l.at, `L ${l.L}° · R ${l.R}°`])
     : testMode === 'bowl' ? (S.bowls || []).map(b => [b.at, b.view === 'side' ? `Front leg ${b.frontLeg} · ${b.kneeFfc}°→${b.kneeRelease}°` : `Side-bend ${b.sideBend}°`])
     : (S.knees || []).map(k => [k.at, `L ${k.L ?? '–'}° · R ${k.R ?? '–'}°`]);
@@ -6526,8 +6533,7 @@ initHealthUI({ S, persist: () => persist(), toast: m => toast(m), onChange: () =
 const todayCheck = () => S.readiness.find(c => dayKey(c.at) === dayKey(Date.now()));
 function renderReady() {
   const c = todayCheck(), hist = S.readiness.filter(x => x !== c);
-  const lastJump = (S.jumps || []).slice(-1)[0], jumpHist = (S.jumps || []).slice(0, -1).map(j => j.cm);
-  const jr = lastJump && dayKey(lastJump.at) === dayKey(Date.now()) ? jumpReadiness(lastJump.cm, jumpHist) : null;
+  const jr = jumpDayReadiness(S.jumps, Date.now());
   const rk = S.rehab?.active?.checkins?.slice(-1)[0];
   const rl = rk ? painLight({ ...rk, usualMorning: S.rehab.active.usualMorning }, COND[S.rehab.active.cond]?.painLimit).light : null;
   const band = bandToday(S); // Apple Health / Health Connect (js/health.js)
@@ -6794,7 +6800,7 @@ function readyLevelNow() {
   if (!S.readiness) return null;
   const c = todayCheck(), band = bandToday(S);
   if (!c) return band.lighter ? 'adjust' : null;
-  const lastJump = (S.jumps || []).slice(-1)[0], jr = lastJump && dayKey(lastJump.at) === dayKey(Date.now()) ? jumpReadiness(lastJump.cm, (S.jumps || []).slice(0, -1).map(j => j.cm)) : null;
+  const jr = jumpDayReadiness(S.jumps, Date.now());
   const rk = S.rehab?.active?.checkins?.slice(-1)[0], rl = rk ? painLight({ ...rk, usualMorning: S.rehab.active.usualMorning }, COND[S.rehab.active.cond]?.painLimit).light : null;
   return appliedLevel(readyArgs(c)) ?? (band.lighter ? 'adjust' : null);
 }
@@ -7862,7 +7868,8 @@ ENTRY.init({
 // The website caches itself for offline use; the native app (native/README.md) ships its files inside, so it skips this.
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) REL.watchUpdates(); // 22 Dec 2026 (reliability.md): registers sw.js and applies a new build when it is safe
 loadBuildId().catch(() => {}); // the build ID for diagnostics and reports (js/build.js); never blocks start-up
-window.__shred = { S, CONFIG, tab: (id, how) => tab(id, how), nav: () => navStack.map(e => ({ ...e })), twin: () => twinUI, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), openSetup: k => openSetup(k), timerMins: k => sessionCap.withDose(LIB[k], (dayItems() || []).find(x => x[0] === k)).mins, progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile) };
+window.__shred = { S, CONFIG, tab: (id, how) => tab(id, how), nav: () => navStack.map(e => ({ ...e })), twin: () => twinUI, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), openSetup: k => openSetup(k), timerMins: k => sessionCap.withDose(LIB[k], (dayItems() || []).find(x => x[0] === k)).mins, progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile),
+  jumpCard: r => jumpHTML({ ...r, avg: testAverage(r.jumps) }, jumpDayReadiness(S.jumps, Date.now(), testAverage(r.jumps))) /* build 2: the jump result card, for tests/jump-avg-ui.cjs */ };
 // Demo devices only (qk_demo): feed one movement-check result with made-up skeleton frames, as a finished camera
 // check would, so the browser tests can reach the rehab 3D view without a camera. Same storeRom path as the camera.
 if (DEMO) window.__shred.romSample = (frames, value) => {

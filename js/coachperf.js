@@ -8,6 +8,7 @@
 // say why, with the numbers, and the detail view draws 6-week trends from it.
 // Alert wording describes patterns in the client's own numbers. It never names a cause or a condition.
 import { readiness, weekStats, loadSpike, dayKey } from './load.js';
+import { jumpDays } from './jump-avg.js';
 import { SPIKE, LOW, loadEntries } from './loadone.js';
 import { measured } from './readyone.js';
 import { profile as combineProfile, TESTS, QUALITIES } from './combine/combine.js';
@@ -69,7 +70,8 @@ export function perfSummary(S, now = Date.now()) {
     weeks.push({ w: start, load: ws.load, acwr: sp.ratio, r: inWeek.length ? Math.round(mean(inWeek.map(x => x.r))) : null, n: inWeek.length });
   }
   const sp = loadSpike(loads, now);
-  const jumps = (S.jumps || []).filter(j => isNum(j?.at) && isNum(j.cm) && j.cm > 0).sort((a, b) => a.at - b.at).slice(-12).map(j => ({ d: dayKey(j.at), cm: r1(j.cm) }));
+  // build 2, 23 Dec 2026: one row per test day. cm is the day's AVERAGE (m: 'a') where the test saved one, else the best of the day (m: 'b', the older method). js/jump-avg.js.
+  const jumps = jumpDays((S.jumps || []).filter(j => isNum(j?.at) && isNum(j.cm) && j.cm > 0)).slice(-12).map(d => ({ d: d.day, cm: r1(d.method === 'average' ? d.avgCm : d.bestCm), m: d.method === 'average' ? 'a' : 'b' }));
   let weekly = null;
   try { const ws = allWeights(S); const at = ws.length ? nextCheckinAt(ws, S.food?.adapt || {}, now) : null; if (isNum(at)) weekly = { due: dayKey(at) }; } catch { weekly = null; }
   const out = {
@@ -107,7 +109,7 @@ export function cleanPerf(p) {
     days: arr(p.days, 60).map(day).filter(Boolean),
     weeks: arr(p.weeks, 8).map(w => (w && date(w.w) ? { w: w.w, load: num(w.load, 0, 1e6), acwr: num(w.acwr, 0, 50), r: num(w.r, 0, 100), n: num(w.n, 0, 7) } : null)).filter(Boolean),
     load: p.load && typeof p.load === 'object' ? { week: num(p.load.week, 0, 1e6), chronic: num(p.load.chronic, 0, 1e6), acwr: num(p.load.acwr, 0, 50) } : null,
-    jumps: arr(p.jumps, 20).map(j => (j && date(j.d) && num(j.cm, 0, 150) ? { d: j.d, cm: j.cm } : null)).filter(Boolean),
+    jumps: arr(p.jumps, 20).map(j => (j && date(j.d) && num(j.cm, 0, 150) ? { d: j.d, cm: j.cm, m: j.m === 'a' ? 'a' : 'b' } : null)).filter(Boolean),
     combine: c && id(c.sport) ? { sport: c.sport, role: id(c.role), at: date(c.at), limiter: id(c.limiter), scores: arr(c.scores, 30).map(s => (s && id(s.t) ? { t: s.t, q: id(s.q), s: num(s.s, 0, 100), v: num(s.v, -1e5, 1e5) } : null)).filter(Boolean) } : null,
     weekly: p.weekly && date(p.weekly.due) ? { due: p.weekly.due } : null,
   };
@@ -133,13 +135,14 @@ export function alertsFor(perf, { now = Date.now() } = {}) {
   // 2. Load spike: this week's load against the average of the 3 weeks before.
   const L = perf.load;
   if (L?.acwr != null && L.acwr > R.acwr)
-    out.push({ kind: 'load', title: 'Training load jumped', why: `${(L.week ?? 0).toLocaleString('en-GB')} training points in the last 7 days against a usual ${(L.chronic ?? 0).toLocaleString('en-GB')} a week: ratio ${L.acwr.toFixed(2)} (alert above ${R.acwr}).` });
+    out.push({ kind: 'load', title: 'Training load jumped', why: `${(L.week ?? 0).toLocaleString('en-GB')} training points in the last 7 days against a usual ${(L.chronic ?? 0).toLocaleString('en-GB')} a week: ×${L.acwr.toFixed(2)} (alert above ×${R.acwr}). A change in load to talk through with them. It does not predict anything.` });
   // 3. Jump height: the latest jump against the average of the client's previous 3.
-  const J = [...perf.jumps].sort((a, b) => (a.d < b.d ? -1 : 1));
+  // Like with like: only days measured the same way as the latest one (average with average, best with best).
+  const Jall = [...perf.jumps].sort((a, b) => (a.d < b.d ? -1 : 1)), jm = Jall.at(-1)?.m || 'b', J = Jall.filter(j => (j.m || 'b') === jm), jw = jm === 'a' ? 'average jump' : 'best jump';
   if (J.length > R.jumpPrev && daysBetween(J.at(-1).d, today) <= R.jumpFreshDays) {
     const lastJ = J.at(-1), prev = J.slice(-1 - R.jumpPrev, -1), avg = mean(prev.map(j => j.cm)), drop = (avg - lastJ.cm) / avg * 100;
     if (drop >= R.jumpDropPct)
-      out.push({ kind: 'jump', title: 'Jump height down', why: `Latest jump ${lastJ.cm.toFixed(1)} cm (${nice(lastJ.d)}) against ${avg.toFixed(1)} cm, the average of their 3 before: ${Math.round(drop)}% lower (alert at ${R.jumpDropPct}%).` });
+      out.push({ kind: 'jump', title: 'Jump height down', why: `Latest ${jw} ${lastJ.cm.toFixed(1)} cm (${nice(lastJ.d)}) against ${avg.toFixed(1)} cm, the mean of their 3 test days before: ${Math.round(drop)}% lower (alert at ${R.jumpDropPct}%).` });
   }
   // 4. Missed check-ins: the morning check-in they usually do, and the weekly weigh-in.
   const allDays = perf.days.map(x => x.d).sort();

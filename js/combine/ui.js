@@ -8,6 +8,7 @@ import { SCREENS, ANALYSE, screensFor, topFixes } from './screens.js';
 import { bodyReport, bodyDraft, bodyKeyNumbers, bodyReportHTML, gymLab, crossCheck, CAPACITIES } from './bodyreport.js';
 import { analyseJumps } from '../jump.js';
 import { addJump, mergeJumps } from '../jumps.js';
+import { testAverage } from '../jump-avg.js';
 import { LAB_KINDS, kindById, importLab, manualLab, unitFor } from './plates.js';
 import { HOW_IT_WORKS, filmTips, jumpCheck, nextStep, applyOffer, removeExtra } from './flow.js';
 import { isStudio } from '../studio-shell.js';
@@ -476,12 +477,13 @@ export function slHopPair(prev, side, value, at = Date.now()) {
   return paired ? { ...res, paired } : { ...res, paired, needs: other };
 }
 
-function store(testId, res, meta = null) {
+function store(testId, res, meta = null, avg = null) {
   const c = C(), at = Date.now();
   c.results[testId] = testId === 'cmj' ? { ...res, at } : res;
   (c.history[testId] ||= []).push({ at, v: valueOf(testId, res), ...historyExtra(res, meta) });
   // A Combine jump is a jump: it goes in the one jump list too, so Home's jump readiness sees it (js/jumps.js).
-  if (testId === 'cmj') addJump(H.S, { at, cm: valueOf('cmj', res), source: 'combine' });
+  // build 2, 23 Dec 2026: the jump list tracks the average of the test's jumps too (js/jump-avg.js). The Combine's own score stays the best jump.
+  if (testId === 'cmj') addJump(H.S, { at, cm: valueOf('cmj', res), source: 'combine', ...(avg ? { avgCm: avg.avgCm, n: avg.n } : {}) });
   H.persist();
 }
 
@@ -495,7 +497,7 @@ function saveJump(test, v, side, r, forced = false, q = null) {
     if (paired) store('slHop', res); else { c.results.slHop = res; H.persist(); }
     line = `${side === 'L' ? 'Left' : 'Right'} leg: ${Math.round(v)} centimetres.${paired ? ` The gap between legs is ${valueOf('slHop', res)} percent.`
       : hadOther ? ` Your ${nm(needs)} leg was done on another day. Do your ${nm(needs)} leg today too, so the two can be compared.` : ` Now the ${nm(needs)} leg.`}`;
-  } else { store('cmj', { value: v }, { p: r?.precisionCm, fps: r?.fps }); line = `Best jump ${Math.round(v)} centimetres.`; }
+  } else { store('cmj', { value: v }, { p: r?.precisionCm, fps: r?.fps }, testAverage(r?.jumps)); line = `Best jump ${Math.round(v)} centimetres.`; }
   const head = `${v.toFixed(1)} cm · ${r.lowPrecision ? 'lower precision: ' : ''}about ±${r.precisionCm} cm at ${r.fps} fps (±${r.frameMs} ms a frame)`;
   return resultCard(test, head, line, r, q, forced ? ['Saved at your request, although it read lower than an adult jump usually does.'] : []);
 }
