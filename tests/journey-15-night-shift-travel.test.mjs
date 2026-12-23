@@ -131,7 +131,9 @@ await sync(ALL.map(s => (s === DAY20 ? { ...s, tzOffsetMin: KHI } : s)), now);
 { const d = rowOf(now, 20), by = DIN.sleepByWakeDay(S, { now });
   ok('5.3 MAIN SLEEP LIST: the sleep imported twice is one row for 20 Dec, 6 h 30, not 13 h', d.h === 6.5 && d.recordedH === 6.5 && rows(now).filter(r => r.day === D(20)).length === 1, d);
   ok('5.4 MAIN SLEEP LIST: every other figure is unchanged by the second import', digest(now) === once.digest, digest(now));
-  ok('5.5 the resolver counts 20 Dec once and says a copy was dropped', by.recorded.filter(x => x.day === D(20)).length === 1 && by.days.filter(x => x.day === D(20)).length === 1 && by.dropped.duplicate >= 1, { dropped: by.dropped, days: by.days.map(x => x.day) });
+  // 23 Dec 2026, deliberate change: the store itself now keeps the sleep once (GAP 5.7 closed in js/health.js mergeHealth), so
+  // the resolver has no copy left to drop. The check still requires one recorded row and one day for 20 Dec.
+  ok('5.5 the resolver counts 20 Dec once (the store holds the sleep once, so no copy reaches it)', by.recorded.filter(x => x.day === D(20)).length === 1 && by.days.filter(x => x.day === D(20)).length === 1, { dropped: by.dropped, days: by.days.map(x => x.day) });
   ok('5.6 the week in words is the same as before the second import', JSON.stringify(SC.weekSummary(S, { now }).lines) === once.week, SC.weekSummary(S, { now }).lines);
   const copies = Object.entries(S.health.data.nights).filter(([, n]) => n.start === DAY20.start && n.end === DAY20.end).map(([k]) => k);
   ok('GAP: 5.7 the sleep imported twice is stored once, not under two night labels', copies.length === 1, copies);

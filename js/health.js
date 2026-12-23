@@ -180,8 +180,14 @@ export function summariseHealth(samples) {
 export function mergeHealth(stored = {}, fresh, { today, params = PARAMS } = {}) {
   const cut = today ? addDays(today, -params.keepDays) : '';
   const keep = o => Object.fromEntries(Object.entries(o || {}).filter(([k]) => k >= cut));
+  // The same sleep read again under another night label (the phone's time zone changed between reads, 23 Dec 2026,
+  // acceptance journey 15): it stays where it was first stored, in the zone it was recorded in, and the re-read copy
+  // is not kept, so one sleep is never held twice or moved to a day that has not happened.
+  const same = (a, b) => a && b && a.start === b.start && a.end === b.end && (a.source || null) === (b.source || null);
+  const had = Object.entries(stored.nights || {});
+  const newer = Object.fromEntries(Object.entries(fresh.nights || {}).filter(([k, n]) => !had.some(([sk, sn]) => sk !== k && same(n, sn) && !(k in (stored.nights || {})))));
   return {
-    nights: keep({ ...stored.nights, ...fresh.nights }),
+    nights: keep({ ...stored.nights, ...newer }),
     daily: { resting_hr: keep({ ...stored.daily?.resting_hr, ...fresh.daily.resting_hr }) },
     nightly: Object.fromEntries(['hrv_sdnn', 'hrv_rmssd', 'breathing_rate', 'skin_temp'].map(t => [t, keep({ ...stored.nightly?.[t], ...fresh.nightly[t] })])),
   };
@@ -209,7 +215,10 @@ export function healthSignals(h, today, params = PARAMS) {
   const lastNight = addDays(today, -1);
   // Sleep: last night's main sleep plus split-sleep blocks (naps not added).
   const n = h.nights?.[lastNight];
-  if (n) { const m = nightSleepMin(n); res.sleep = { hours: +(m / 60).toFixed(1), source: n.sourceName }; res.lines.push(`Sleep last night: ${fmtH(m)} (from ${n.sourceName}).`); }
+  // A lone block under 90 minutes is a nap by this file's own rule (see summariseHealth), not a night: before a night
+  // shift it must not read as "Sleep last night" or prompt a lighter session (23 Dec 2026, acceptance journey 15).
+  if (n && nightSleepMin(n) < 90) res.lines.push(`A short sleep of ${fmtH(nightSleepMin(n))} is recorded (from ${n.sourceName}); no main sleep yet.`);
+  else if (n) { const m = nightSleepMin(n); res.sleep = { hours: +(m / 60).toFixed(1), source: n.sourceName }; res.lines.push(`Sleep last night: ${fmtH(m)} (from ${n.sourceName}).`); }
   // Resting heart rate: today's value, or yesterday's (watches often finish today's later in the day).
   const rs = h.daily?.resting_hr, rsrc = primarySource(rs);
   // A reading from another device than the one the normal was learned from is never compared with it (ledger 14,
