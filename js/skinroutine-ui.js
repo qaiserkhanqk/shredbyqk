@@ -11,6 +11,7 @@ import * as BP from './beauty/profile.js';
 import * as PT from './beauty/patterns.js';
 import { heldActives, isMedicine } from './skin-rules.js';
 import { healthFlagsOf } from './health-profile.js';
+import { tintedHTML } from './photo-guide.js'; // 23 Dec 2026: tinted sunscreen for dark marks, a cosmetic step (register entry skin.tinted)
 
 let X = null, bound = false;
 const $ = q => document.querySelector(q);
@@ -152,7 +153,8 @@ function renderPlan() {
     ${r.nights.retinoid || r.nights.acid ? `<div class="sr-week" id="srWeek" aria-label="Your evenings this week">${r.week.map((w, i) => `<span class="sr-night ${w.active || 'rest'}"><b>${DAYS[i]}</b><span>${w.active === 'retinoid' ? 'Retinoid' : w.active === 'acid' ? 'Acid' : 'Rest'}</span></span>`).join('')}</div>` : ''}
     ${r.ask.map(n => `<p class="small" style="margin:0" data-srask>${esc(n)}</p>`).join('')}
     ${[...r.left, ...r.notes].map(n => `<p class="small" style="margin:0">${esc(n)}</p>`).join('')}
-    <p class="muted small" style="margin:0">Add one new product at a time, a week or two apart. Products are suggested by ingredient, not brand.</p>`;
+    <p class="muted small" style="margin:0">Add one new product at a time, a week or two apart. Products are suggested by ingredient, not brand.</p>
+    ${tintedHTML((answers().concerns || []).includes('pigment') || (rs().adjust || []).some(x => x?.id === 'pigment'))}`;
 }
 function renderIngr() {
   const r = build();

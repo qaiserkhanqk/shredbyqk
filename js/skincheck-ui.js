@@ -17,6 +17,7 @@ import * as P from './scanprivacy.js';
 import { evidenceCard, sponsoredSlot, productsFor } from './beauty/evidence.js';
 import { provider } from './skinface.js';
 import { planHTML } from './longevity-plan.js';
+import { guideHTML, thenNow, thenNowHTML } from './photo-guide.js'; // 23 Dec 2026: the written photo guide and the then-and-now view
 
 let X = null, cam = null, scan = null, stopper = null;
 // pending: a good scan waiting for Save / Discard ({ outcome, canvas, at }); poor: { text } of a failed scan;
@@ -67,6 +68,7 @@ export async function renderSkinCheck() {
     <button class="cta" type="button" data-sc="front" id="scStart">Scan face</button>
     <p class="muted small" style="margin:0">Your camera opens next. Frames are checked on this phone and cleared when you leave. Nothing is kept unless you tap Save.</p>
     <div class="btn-row sc-links"><button type="button" class="linkbtn small" data-sc="back">Use the back camera</button><button type="button" class="linkbtn small" data-go="skinroutine">Routine</button><button type="button" class="linkbtn small" data-sc="history">History</button></div>
+    ${guideHTML('face', { open: !last })}
     ${minor ? '<p class="small plan-short" style="margin:0">You are under 18: the questions and routine tips are for you too. Check any product with a parent or carer before you buy or use it.</p>' : ''}`;
   $('#scCam').hidden = !scan;
   renderResult(); renderType(); renderRecs(); renderWorry(); renderIngr(); renderHistory();
@@ -236,11 +238,21 @@ function renderHistory() {
   const ss = K.sinceStart(xs);
   $('#scHistory').innerHTML = `<div class="card-head"><b>Your scans</b><span class="muted small">${xs.length} saved on this phone</span></div>
     ${rev.slice(0, 6).map(row).join('') + (rev.length > 6 ? `<details id="scAll"><summary class="linkbtn small">All ${rev.length} scans, back to your first</summary>${rev.slice(6).map(row).join('')}</details>` : '') || '<p class="muted small" style="margin:0">None yet.</p>'}
-    ${ss && ss.rows.length ? `<p class="muted small" style="margin:0" id="scSince">${day(ss.base.at)} to ${day(ss.cur.at)} (similar light): ${esc(ss.rows.map(r => `${r.label} ${r.word}`).join(', '))}.</p>` : ''}
+    ${thenNowHTML(thenNow(ss), ss && !ss.fairLight ? 'Your earlier scans were in different light, so there is no fair then-and-now yet. Use the same spot and time of day.' : '')}
     ${old ? `<p class="muted small" style="margin:0">${old} older check${old === 1 ? '' : 's'} taken in poor light ${old === 1 ? 'is' : 'are'} not shown or used.</p>` : ''}
     <details><summary class="linkbtn small">What a scan can and cannot see</summary><ul class="sk-list">${K.CAN_SEE.cant.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul></details>
     ${all.some(c => c.photo) ? '<button type="button" class="linkbtn" data-sc="delPhotos">Delete kept photos (keep the numbers)</button>' : ''}
     ${all.length ? '<button type="button" class="linkbtn del" data-sc="wipe">Delete all my skin scans</button>' : ''}`;
+  thenNowPhotos(thenNow(ss));
+}
+/** The two kept photos side by side, only when she kept both. Loaded from this phone; nothing is fetched. */
+async function thenNowPhotos(m) {
+  if (!m || !m.then.photo || !m.now.photo) return;
+  try { const [a, b] = await Promise.all([getPhoto(m.then.id), getPhoto(m.now.id)]), box = $('#pgPhotos'); if (!a || !b || !box) return;
+    const ua = URL.createObjectURL(a), ub = URL.createObjectURL(b);
+    box.innerHTML = `<img src="${ua}" alt="Your photo on ${esc(m.then.date)}"><img src="${ub}" alt="Your photo on ${esc(m.now.date)}">`; box.hidden = false;
+    for (const im of box.querySelectorAll('img')) im.onload = () => URL.revokeObjectURL(im.src);
+  } catch { /* the photos are optional: the numbers above still show */ }
 }
 
 /* ---------- Taking a scan ---------- */

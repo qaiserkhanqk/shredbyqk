@@ -10,6 +10,7 @@ import { SEE_WHO } from './beauty/focus.js';
 import { planHTML, resultHTML } from './longevity-plan.js';
 import * as P from './scanprivacy.js';
 import * as FS from './skinscan.js'; // raw-pixel repeated-frame test, shared with the face scan // camera session, auto-stop and clean-up shared with the face scan (QK final brief §5, 19 Dec 2026)
+import { guideHTML } from './photo-guide.js'; // 23 Dec 2026: light, distance and framing, before the camera opens
 
 let X = null, view = 'crown', picked = false, cam = null, shot = null, session = null, stopper = null, cmp = { a: null, b: null, mode: 'slide' }, urls = [];
 const $ = q => document.querySelector(q);
@@ -73,6 +74,7 @@ export async function renderScalp() {
     <details class="small"><summary class="linkbtn small">What to track and how to keep photos comparable</summary>
       <div class="chips-wrap" role="group" aria-label="What do you want to track">${Object.entries(SC.FOCUS).map(([id, f]) => `<button type="button" class="mchip${(s.setup.focus || 'both') === id ? ' on' : ''}" aria-pressed="${(s.setup.focus || 'both') === id}" data-spfocus="${id}">${esc(f.label)}</button>`).join('')}</div>
       <ul class="sk-list">${SC.SAME_EVERY_TIME.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul><p class="muted small" style="margin:4px 0 0">Source: ${esc(SC.SRC.imaging)}</p></details>
+    ${guideHTML('scalp', { open: !now.scan })}
     <p class="muted small" style="margin:0">Photos stay on this phone. They are not uploaded and not in the backup file.</p>`;
 
   $('#spViews').innerHTML = `<div class="card-head"><b>Choose a view</b></div><div class="sp-views" role="group" aria-label="Views">${SC.VIEWS.map(x => { const l = SC.latestOf(s.scans, x.id), d = pl.views.includes(x.id);

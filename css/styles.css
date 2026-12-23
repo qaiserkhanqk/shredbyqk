@@ -3473,3 +3473,15 @@ dialog.body-ask input { min-height: 48px; }
 .lg4-ask .ghost, .lg4-grip .ghost { min-height: 44px; justify-self: start; }
 .lg4-grip { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
 .lg4-grip select { min-height: 44px; max-width: 100%; }
+.pg-guide { display: grid; gap: 6px; }
+.pg-steps { margin: 4px 0; padding-left: 18px; display: grid; gap: 4px; }
+.pg-tn { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.pg-tn-head, .pg-tn-photos, .pg-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pg-tn-head span { display: grid; }
+.pg-tn-photos img { width: 100%; border-radius: 10px; aspect-ratio: 3 / 4; object-fit: cover; }
+.pg-tn-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pg-tn-rows li { display: grid; gap: 4px; }
+.pg-bar { display: block; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.pg-bar i { display: block; height: 100%; background: currentColor; opacity: .55; }
+.hr-lb { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
+.hr-lb .mchip, .hr-lb .ghost, .hr-lb input { min-height: 44px; }
