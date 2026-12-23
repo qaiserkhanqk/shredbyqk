@@ -97,7 +97,7 @@ re-open functions to signed-out visitors.
    (step 0.2), replace both. Check the key starts with `sb_publishable_`. A key starting `sb_secret_` or a
    "service_role" key must **never** go in this file. `node tests/secrets-scan.test.mjs` fails if one does.
 2. If the project address is not under `supabase.co`, or any new server address is added later (chat, food photo,
-   voice, error reports), add its address to the `connect-src` list in the `Content-Security-Policy` line near the top
+   voice, the 3D server in `js/server3d.js`, error reports), add its address to the `connect-src` list in the `Content-Security-Policy` line near the top
    of `index.html`. If you forget, the app silently cannot reach it. `node tests/csp.test.mjs` fails until it is added.
 3. Run `npm run test:unit`. It must pass before anything is put on the web.
 

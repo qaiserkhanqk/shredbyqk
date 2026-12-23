@@ -1,6 +1,9 @@
 // Server 3D analysis card in the 3D Lab, in a real browser: hidden while the feature flag is off; adults only;
 // consent before anything is sent; upload → polling → result with the engine name. The server is faked by routing.
 // Run: node tests/server3d-ui.cjs   (E2E_BROWSER=chromium|firefox|webkit)
+// 23 Dec 2026 (build 2, backend), deliberate: the pretend 3D server's address changed from srv.test to srv-test.modal.run.
+// index.html now has a Content-Security-Policy and the app may only send to hosts it lists; a made-up host outside the
+// list is refused by the browser before the test's stand-in can answer. Nothing else in this file changed.
 const { launch, finishSignUp } = require('./browser.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
@@ -16,7 +19,7 @@ const RESULT = { engine: { name: 'SAM 3D Body + OpenSim (server)' }, summary: { 
   await c.route(/supabase\.co/, r => r.fulfill({ status: 200, body: '' }));
   await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
   const calls = []; let polls = 0;
-  await c.route('https://srv.test/**', r => {
+  await c.route('https://srv-test.modal.run/**', r => {
     const req = r.request(), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS' };
     if (req.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
     calls.push({ method: req.method(), url: req.url(), size: (req.postDataBuffer() || Buffer.alloc(0)).length });
@@ -32,7 +35,7 @@ const RESULT = { engine: { name: 'SAM 3D Body + OpenSim (server)' }, summary: { 
     await p.evaluate(() => ['#rehabTools', '#athleteTools'].forEach(s => { const e = document.querySelector(s); if (e) e.hidden = false; }));
     await p.click('#train .train-tools [data-go=lab]'); await p.waitForTimeout(300);
   };
-  const flag = on => p.evaluate(async on => { const m = await import('/js/server3d.js'); m.SERVER3D_CONFIG.feature = on; m.SERVER3D_CONFIG.endpoint = on ? 'https://srv.test/body3d/jobs' : ''; m.SERVER3D_CONFIG.pollMs = 50; }, on);
+  const flag = on => p.evaluate(async on => { const m = await import('/js/server3d.js'); m.SERVER3D_CONFIG.feature = on; m.SERVER3D_CONFIG.endpoint = on ? 'https://srv-test.modal.run/body3d/jobs' : ''; m.SERVER3D_CONFIG.pollMs = 50; }, on);
   try {
     await p.goto('https://shred.local/'); await p.waitForTimeout(800);
     for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
@@ -64,7 +67,7 @@ const RESULT = { engine: { name: 'SAM 3D Body + OpenSim (server)' }, summary: { 
     const out = await p.textContent('#s3dOut');
     check('result shown with the engine name and "about" angles', /SAM 3D Body \+ OpenSim \(server\)/.test(out) && /about 98°/.test(out), out);
     const post = calls.find(x => x.method === 'POST');
-    check('upload went to the configured endpoint with the video and options', post && post.url.startsWith('https://srv.test/body3d/jobs?') && /preset=squat/.test(post.url) && post.size === 2048, JSON.stringify(calls));
+    check('upload went to the configured endpoint with the video and options', post && post.url.startsWith('https://srv-test.modal.run/body3d/jobs?') && /preset=squat/.test(post.url) && post.size === 2048, JSON.stringify(calls));
     check('polled, then the result was deleted from the server', calls.some(x => x.method === 'GET') && calls.some(x => x.method === 'DELETE'));
     check('history keeps the summary with the engine, no video', await p.evaluate(() => { const h = window.__s3dCtx.S.lab.at(-1); return h.engine === 'SAM 3D Body + OpenSim (server)' && h.rows[0].k === 'kneeL' && !('series' in h); }));
 

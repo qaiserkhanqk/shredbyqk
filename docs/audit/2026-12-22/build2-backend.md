@@ -162,6 +162,13 @@ Limits, stated plainly: tested in desktop Chromium only. The iPhone copy has the
 (`tools/build-native-web.mjs`; `--csp` keeps it) until someone tries it on a phone. `frame-ancestors` cannot be set
 from a page; it needs a header from the host, which GitHub Pages cannot send.
 
+**What the policy changed in the tests.** Two things, both deliberate and dated in the files. (1) Fifteen browser
+tests load the accessibility checker by adding a script to the page; the policy refuses that. `tests/browser.cjs` now
+runs a test's own tool through the debugger instead. The policy stays on in every browser test. (2) Three tests used
+a made-up address, `srv.test`, for the 3D server; the app may no longer send there, so they use
+`srv-test.modal.run`. The same will be true in real life: when the 3D server, a chat server, a food-photo server or a
+voice server gets a real address, it must be added to the policy (go-live step 2.2).
+
 **Free text and imports.** Blood report PDFs over 25 MB, pictures over 40 MB and backups over the cap are refused
 before reading (`js/import-guard.js`; limits are judgement [J]). Blood report text was already shown escaped only.
 Backups are parsed with `__proto__` dropped at every depth and restore only names on an allow-list. The four escaping
