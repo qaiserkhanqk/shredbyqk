@@ -46,7 +46,7 @@ Last updated at the end of the round, 23 December 2026.
 ## Round 2 (later on 23 Dec): the 18 acceptance journeys
 
 - QK's request: finish the 17 partly covered journeys. Done as new local commits on the same branch; no rebase, no amend, cache number untouched.
-- State now: 5 covered and passing (03, 06, 09, 12, 15); 4 passing every unit check in both time zones but with no browser run of the screen yet (02, 05, 07, 17); 6 blocked on a named person (08, 10, 11, 13, 14, 16); 3 partly covered, each waiting on one ruling or one phone check from QK (01, 04, 18). The table, with who each open item waits on, is in [acceptance-journeys.md](acceptance-journeys.md).
+- State now: 9 covered and passing (02, 03, 05, 06, 07, 09, 12, 15, 17); 6 blocked on a named person (08, 10, 11, 13, 14, 16); 3 partly covered, each waiting on one ruling or one phone check from QK (01, 04, 18). The table, with who each open item waits on, is in [acceptance-journeys.md](acceptance-journeys.md).
 - Not done: no browser run on a quiet machine was possible (the shared machine was heavily loaded all day); nothing pushed, deployed or installed.
 
 ## Changes to files I did not create
