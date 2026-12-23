@@ -16,7 +16,7 @@ Written 23 Dec 2026. All provider pages below were opened on 23 Dec 2026.
 | Provider | Sleep times and hours | Resting heart rate | HRV | Breathing rate | Skin temperature |
 |---|---|---|---|---|---|
 | WHOOP | Yes (totals, not stage-by-stage) | Yes | Yes (RMSSD) | Yes | Yes, in °C |
-| Oura | Yes (5-minute stages) | **No** (see below) | Yes (measure not named in the API page) | Yes | No (Oura gives only a change from baseline) |
+| Oura | Yes (5-minute stages) | **No** (see below) | **Not stored yet** (measure not named in the API page; switch off) | Yes | No (Oura gives only a change from baseline) |
 | Garmin | Yes | Yes | Only if Garmin's portal says it is RMSSD | Only if documented | No |
 
 Naps are never added to a night. A missing night stays missing.
@@ -125,7 +125,7 @@ Pages opened: `https://developer.whoop.com/docs/developing/oauth`, `https://deve
 
 **Two judgement calls, set as switches in `js/wear-cloud.js` (`OURA_RULES`)**
 
-- **HRV.** Oura's API page calls it "average heart rate variability during sleep" and does not name the measure. Oura's help centre is reported to say rMSSD, but that page would not open on 23 Dec; this is from a search summary, unverified. The switch is **on**, so Oura HRV is stored as RMSSD. A clinician or QK should confirm from Oura's own page, or turn it off.
+- **HRV.** Oura's API page calls it "average heart rate variability during sleep" and does not name the measure. Oura's help centre is reported to say rMSSD, but that page would not open on 23 Dec; this is from a search summary, unverified. The switch is **off**, so Oura HRV is not stored at all until someone confirms the measure from Oura's own page. Then set `OURA_RULES.hrvAsRmssd` to `true`.
 - **Resting heart rate.** Oura's API has no resting heart rate in beats a minute, only "lowest heart rate during sleep". The switch is **off**: Oura members get no resting heart rate from the cloud. Turning it on would show a lowest value under the name "resting".
 
 **Not verified**

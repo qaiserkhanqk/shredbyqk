@@ -118,7 +118,7 @@ function guideHTML(now) {
 export function renderMindLib() {
   const root = $('#mindLibRoot'); if (!root || !ctx) return;
   const S = ctx.S, now = Date.now();
-  if (run) { root.innerHTML = guideHTML(now); speak(now); return; }
+  if (run) { if (!run.done && !timer) timer = setInterval(tick, 500); root.innerHTML = guideHTML(now); speak(now); return; }
   for (const d of root.querySelectorAll('details')) if (d.id) d.open ? openFolds.add(d.id) : openFolds.delete(d.id);
   const pend = ask || LN.pending(S, now), t = P.today(S, now);
   if (t && !t.finished && !root.dataset.drawn) openFolds.add(`mlPath_${t.path.id}`); // her own programme is open on arrival
@@ -140,7 +140,8 @@ function speak(now) {
 }
 function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
 function tick() {
-  if (!run || !$('#mindlib')?.classList.contains('on')) return stopTimer(); // left the screen: the guide waits, nothing runs
+  if (!run) return stopTimer();
+  if (!$('#mindlib')?.classList.contains('on')) { run = L.guidePause(run, Date.now()); return stopTimer(); } // left the screen: the guide pauses with its seconds kept
   const now = Date.now(), before = run.i, wasDone = run.done;
   run = L.guideTick(run, now);
   if (run.done !== wasDone || run.i !== before) { if (run.done) finish(); return renderMindLib(); }

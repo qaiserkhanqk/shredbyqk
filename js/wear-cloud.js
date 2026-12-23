@@ -90,10 +90,11 @@ export const PROVIDER_IDS = Object.freeze(Object.keys(PROVIDERS));
 /** Oura fields whose meaning the API reference does not settle. Change only with a source.
  *  hrvAsRmssd         `average_hrv` is described only as "Average heart rate variability during sleep". Oura's help
  *                     centre names the measure rMSSD (seen in a search summary on 23 Dec 2026; the page itself did not
- *                     open). On, so Oura HRV lands in hrv_rmssd.
+ *                     open). OFF (23 Dec 2026, build lead): a measure nobody has read at source is not stored under the name
+ *                     RMSSD, where it would mix into her own baseline. Turn on only with Oura's own page as the source.
  *  lowestHrAsResting  the API has no resting heart rate in bpm, only `lowest_heart_rate` ("Lowest heart rate during
  *                     sleep"). Off: a lowest value is not shown under the name "resting heart rate" without a source. */
-export const OURA_RULES = Object.freeze({ hrvAsRmssd: true, lowestHrAsResting: false });
+export const OURA_RULES = Object.freeze({ hrvAsRmssd: false, lowestHrAsResting: false });
 
 /* ---------- Config ---------- */
 const clean = s => (typeof s === 'string' ? s.trim() : '');

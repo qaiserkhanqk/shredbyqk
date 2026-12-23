@@ -99,7 +99,7 @@ const KEY = 'shred_qk_v1';
   await seed(p, s => { delete s.moodLog; delete s.mindLib; });
   await lib(p);
   await p.click('#mlPath_sleep14 > summary'); await p.waitForTimeout(150);
-  check('the sleep reset lists 14 steps; the held step is not among them', (await p.$$('#mlPath_sleep14 .ml-steps li')).length === 14 && !/time in bed/i.test(await text(p, '#mlPath_sleep14')));
+  check('the sleep reset lists 14 steps; the held step is not among them', (await p.$$('#mlPath_sleep14 .ml-steps li')).length === 14 && !/time in bed|restrict/i.test(await text(p, '#mlPath_sleep14 .ml-steps')));
   check('it says no days are counted', /No days are counted\./.test(await text(p, '#mlPath_sleep14')));
   await p.click('#mlStart_sleep14'); await p.waitForTimeout(250);
   check('started: step 1 of 14, with a button to the Sleep screen', /Step 1 of 14 is ready when you are\./.test(await text(p, '#mlPathLine')) && await vis(p, '#mlStep [data-go=sleep]'));

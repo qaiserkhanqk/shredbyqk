@@ -5289,7 +5289,7 @@ $('#exportSession').onclick = () => { if (!recorder2.meta.kind) return toast('No
 // is kept, so a restore doesn't ask again.
 // 22 Dec 2026 (privacy build-out): the sign-in tokens are left out too. The file is meant to be kept and may be passed on;
 // with the tokens in it, anyone holding the file could act as the account. After a restore the person signs in again.
-const backupData = () => ({ ...S, cloud: S.cloud ? { ...S.cloud, session: undefined } : S.cloud, health: S.health ? { asked: S.health.asked || {}, granted: S.health.granted ?? null } : undefined, outside: undefined, burns: (S.burns || []).filter(b => b.how !== 'watch'), otherRecords: owner.exportOutside(localStorage) }); // otherRecords: personal records kept outside S (js/owner.js, 22 Dec 2026)
+const backupData = () => ({ ...S, cloud: S.cloud ? { ...S.cloud, session: undefined } : S.cloud, health: S.health ? { asked: S.health.asked || {}, granted: S.health.granted ?? null } : undefined, outside: undefined, wear: undefined /* WHOOP, Oura, Garmin sign-in tokens never go into a file (23 Dec 2026) */, burns: (S.burns || []).filter(b => b.how !== 'watch'), otherRecords: owner.exportOutside(localStorage) }); // otherRecords: personal records kept outside S (js/owner.js, 22 Dec 2026)
 $('#backupBtn').onclick = () => downloadJSON(`shred-backup-${new Date().toISOString().slice(0, 10)}.json`, backupData());
 // Privacy policy (Settings, the coach card and sign-up): privacy.html in an overlay, so nothing typed is lost.
 document.addEventListener('click', e => {

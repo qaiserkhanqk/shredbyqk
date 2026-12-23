@@ -180,7 +180,10 @@ const ouraRoute = (url, init) => { const u = new URL(url); if (u.origin !== 'htt
   ok('Oura night across a time zone, from Oura\'s total: 7 h, wake day 21 Dec where it was recorded', byDay['2026-12-21']?.h === 7 && S.health.data.nights['2026-12-20']?.tz === -600 && S.health.data.nights['2026-12-20'].start === Date.parse(OA.bedtime_start) && S.health.data.nights['2026-12-20'].end === Date.parse(OA.bedtime_end), S.health.data.nights);
   ok('stage night starts when sleep started (after the 15 awake minutes), ends at the last asleep stage', S.health.data.nights['2026-12-22'].start === Date.parse(OB.bedtime_start) + 15 * 60e3 && S.health.data.nights['2026-12-22'].end === Date.parse(OB.bedtime_end) && S.health.data.nights['2026-12-22'].asleepMin === 420);
   ok('late nap, rest, short period, deleted and zone-less records: skipped and counted; nothing for 22 Dec', r.stats.skipped.not_main_sleep === 3 && r.stats.skipped.deleted === 1 && r.stats.skipped.malformed === 1 && r.stats.used === 2 && !byDay['2026-12-22'] && Object.keys(S.health.data.nights).length === 2 && Object.values(S.health.data.nights).every(n => !n.napMin && !n.splitMin), r.stats);
-  ok('Oura HRV lands in nightly.hrv_rmssd; breathing rate on the night', S.health.data.nightly.hrv_rmssd['2026-12-22']?.value === 64 && S.health.data.nightly.hrv_rmssd['2026-12-20']?.value === 71 && S.health.data.nightly.hrv_rmssd['2026-12-22'].source === 'cloud.oura' && S.health.data.nightly.breathing_rate['2026-12-22']?.value === 14.3 && !Object.keys(S.health.data.nightly.hrv_sdnn).length, S.health.data.nightly);
+  // 23 Dec 2026, deliberate change: Oura's HRV measure was not read at source, so by default it is NOT stored as RMSSD
+  // (OURA_RULES.hrvAsRmssd is false). The switch itself is still tested below, both ways.
+  ok('Oura HRV is not stored by default (measure not confirmed at source); breathing rate on the night', !Object.keys(S.health.data.nightly.hrv_rmssd).length && S.health.data.nightly.breathing_rate['2026-12-22']?.value === 14.3 && !Object.keys(S.health.data.nightly.hrv_sdnn).length, S.health.data.nightly);
+  { const yes = W.mapOura({ sleeps: [OB] }, { hrvAsRmssd: true, lowestHrAsResting: false }); ok('with the switch on, Oura HRV maps to hrv_rmssd in ms', yes.samples.some(s => s.type === 'hrv_rmssd' && s.value === 64 && s.unit === 'ms')); }
   ok('Oura\'s lowest sleeping heart rate is NOT stored as resting heart rate (no source for that name)', !Object.keys(S.health.data.daily.resting_hr).length);
   ok('Oura gives temperature only as a deviation: nothing is stored as a temperature', !Object.keys(S.health.data.nightly.skin_temp).length);
   const d = await W.disconnect(S, 'oura', { fetch: mock(ouraRoute), cfg: CFG, now: NOW });
@@ -249,4 +252,12 @@ ok('consent: only what is read is promised (Oura: no resting heart rate; WHOOP: 
   ok('app text has no banned word', !BANNED.test(strip(core)) && !BANNED.test(strip(ui)), [strip(core).match(BANNED)?.[0], strip(ui).match(BANNED)?.[0]]);
   ok('the pipeline is the shared one: normaliseHealth → summariseHealth → mergeHealth, imported not copied', /import \{ normaliseHealth, summariseHealth, mergeHealth \} from '\.\/health\.js'/.test(core) && !/function (normaliseHealth|summariseHealth|mergeHealth)/.test(core)); }
 
+// 23 Dec 2026: "Disconnect and forget" for health data also drops wearable sign-ins from the phone, so nothing is read
+// again until she connects again herself. The backup file never holds them either.
+{ const { forgetHealth } = await import('../js/health-ui.js');
+  const S = { health: { data: { nights: { '2026-12-20': { asleepMin: 420, source: 'cloud.whoop' } }, daily: { resting_hr: {} }, nightly: {} } }, wear: { whoop: { token: { access: 'a', refresh: 'r', exp: 1 }, status: 'ok' } } };
+  forgetHealth(S);
+  ok('forgetting health data removes the nights and the wearable sign-in from the phone', !Object.keys(S.health.data.nights).length && !S.wear.whoop && S.health.off === true);
+  const fsm = await import('fs'); const app = fsm.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  ok('the backup file leaves the wearable sign-ins out', /const backupData = \(\) => \(\{[^\n]*wear: undefined/.test(app)); }
 console.log(fail ? `wear-cloud: ${fail} of ${pass + fail} FAILED` : `wear-cloud: all ${pass} pass`); process.exit(fail ? 1 : 0);
