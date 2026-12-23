@@ -53,6 +53,20 @@ export function protectCells(cells, k) {
 }
 
 /**
+ * 23 Dec 2026 (Codex regression follow-up): one measure of the report as words, for any screen, export or tool that
+ * prints it. A withheld, unfinished or unavailable figure has num and rate null, so a reader that prints the fields
+ * itself would show "null" or "NaN". Readers print this instead.
+ */
+export function measureText(m) {
+  if (!m || typeof m !== 'object') return 'not available';
+  const n = v => Number.isFinite(v);
+  if (m.status === 'final' && n(m.num) && n(m.den) && m.den > 0) return `${m.num} of ${m.den} (${n(m.rate) ? m.rate : Math.round(m.num / m.den * 1000) / 10}%)`;
+  if (m.status === 'suppressed') return n(m.den) ? `withheld to protect a small group (of ${m.den})` : 'withheld to protect a small group';
+  if (m.status === 'pending') return 'not finished yet';
+  return 'not available';
+}
+
+/**
  * members: [{ start: 'YYYY-MM-DD', startAt?: ms, firstActionAt?: ms|null, days: [day keys with a meaningful action],
  *             route, onboarded, droppedAt? }]
  * opts: { now, tz, minCohort (whole report), minCell (every group and cell; defaults to minCohort),
