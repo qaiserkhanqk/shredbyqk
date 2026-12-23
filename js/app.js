@@ -426,7 +426,7 @@ ErrorLog.install();
 initCalm({ S, persist: () => persist(), toast: m => toast(m) });
 try { initMindPlus({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), startCalm: o => { tab('calm'); startCalmNow(o); }, save: (n, t, ty) => saveFile(n, t, ty), refresh: () => { try { renderMood(); } catch {} } }); } catch (e) { console.warn('mind plus', e); }
 initVitals({ S, persist: () => persist(), toast: m => toast(m) });
-initMood({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), extras: () => ({ cycleOn: readFlags().cycleTracking, skip: cycleCareUI.answeredToday(), ramadanFemale: S.profile?.sex === 'female' && personal.ramadanOn(S.profile) }), onExtras: () => { try { dayBrainUI.refresh({ force: true }); } catch {} } });
+initMood({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), extras: () => ({ cycleOn: readFlags().cycleTracking, skip: cycleCareUI.answeredToday(), ramadanOn: personal.ramadanOn(S.profile) }), onExtras: () => { try { dayBrainUI.refresh({ force: true }); } catch {} } });
 initFitAge({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o) });
 try { initSleep({ S, persist: () => persist() }); } catch (e) { console.warn('sleep', e); }
 initBoard({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud, sync: () => syncNow() });
@@ -740,7 +740,7 @@ function renderPrayerLine() {
 function renderFaithCard() {
   const el = $('#faithCard'); if (!el) return;
   const F = (S.faith ||= {});
-  el.hidden = F.hide === true || S.prefs?.secularCalm === true; if (el.hidden) return; // no faith text when they asked for none (13 Dec 2026 review, mind.md M04)
+  el.hidden = !dailyName.cardShown(F, S.prefs); if (el.hidden) return; // no faith text when they asked for none (13 Dec 2026 review, mind.md M04)
   const { day, name, verse } = dailyName.pickForDay(), open = F.openDay === day;
   // 19 Dec 2026 (QK final brief §4): one compact row, first on Home; the help text and verse stay one tap away.
   el.innerHTML = `<button type="button" class="faith-head" data-faith="toggle" aria-expanded="${open}">
