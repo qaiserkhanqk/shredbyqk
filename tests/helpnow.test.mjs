@@ -10,8 +10,9 @@ check('no country chosen: UAE and Pakistan both shown', H.countriesFor({}).map(c
 check('chosen country wins', H.countriesFor({ help: { country: 'uk' } })[0].id === 'uk' && H.countriesFor({ help: { country: 'uk' } }).length === 1);
 // 23 Dec 2026, deliberate change: a mental-health line was added after the emergency numbers (js/safety.js has the page
 // and date it was read on). Was: ambulance and police only.
-check('numbers come from the one safety list', H.COUNTRIES.find(c => c.id === 'uae').lines.map(l => l[1]).join() === `${NUMBERS.uae.ambulance},${NUMBERS.uae.police},${NUMBERS.uae.mentalHealth}` && H.COUNTRIES.find(c => c.id === 'pakistan').lines.some(l => l[1] === '15'));
-check('emergency numbers stay first; the mental-health lines come after', ['uae', 'pakistan'].every(id => { const l = H.COUNTRIES.find(c => c.id === id).lines; return l[0][1] === NUMBERS[id].ambulance && l[1][1] === NUMBERS[id].police && l.length > 2; }) && H.tel(NUMBERS.pakistan.mentalHealth) === 'tel:+923168275336');
+// 23 Dec 2026: the UAE and Pakistan mental-health lines added on 22 Dec were removed on QK's instruction; emergency numbers only.
+check('numbers come from the one safety list', H.COUNTRIES.find(c => c.id === 'uae').lines.map(l => l[1]).join() === `${NUMBERS.uae.ambulance},${NUMBERS.uae.police}` && H.COUNTRIES.find(c => c.id === 'pakistan').lines.some(l => l[1] === '15'));
+check('UAE and Pakistan show emergency numbers only, and no helpline number is in the list', ['uae', 'pakistan'].every(id => { const l = H.COUNTRIES.find(c => c.id === id).lines; return l.length === 2 && l[0][1] === NUMBERS[id].ambulance && l[1][1] === NUMBERS[id].police; }) && !NUMBERS.uae.mentalHealth && !NUMBERS.pakistan.mentalHealth && !NUMBERS.pakistan.counselling);
 check('tel links are dialable', H.tel('116 123') === 'tel:116123');
 check('"I need help now" is first and can never be hidden', H.OPTIONS[0].id === 'help' && (() => { const S = {}; H.answer(S, 'help', 'off'); return H.options(S)[0].id === 'help'; })());
 check('seven ways in, no questionnaire', H.OPTIONS.length === 7 && H.OPTIONS.every(o => o.open));

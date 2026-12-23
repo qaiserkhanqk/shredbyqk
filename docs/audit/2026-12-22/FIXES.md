@@ -46,7 +46,7 @@ guard. One switch in Me turns learning off.
 | 2 | Under-13 age silently dropped | Sign-up stops with a kind message |
 | 3 | No exercise-safety question | Asked at sign-up and in Me; holds training until a doctor's clearance is recorded |
 | 4 | Care card needed 3 days on the lowest face | Old trigger kept; a wider one added (most of two weeks Low, or five in a row) |
-| 5 | Crisis line for the US only | Three UAE and Pakistan numbers added from pages opened on 22 Dec. **None has been phoned** |
+| 5 | Crisis line for the US only | Three UAE and Pakistan numbers were added, then removed on QK's instruction (section 8a) |
 | 6 | Skin routine suggested medicine ingredients | Removed; "a pharmacist or dermatologist can advise" instead |
 | 7 | No halal setting | Halal by default; switch in Food settings |
 | 8 | Sign-up injury answer dropped | Reaches the workout builder and the programme recommender |
@@ -132,6 +132,15 @@ and date switches a rule on.
 | `mind.md` | Therapist | Low-mood trigger numbers and card wording |
 | `journey.md` | Doctor, physio | 17 rows: health question, safety check, age and sex handling, learning limits |
 | `genes.md` | Clinical geneticist, lawyer | Wording; UAE and Pakistan law |
+
+## 8a. QK's answers, 23 December 2026
+
+- **Helplines:** "Don't add these helplines." The three UAE and Pakistan numbers are removed. Help now shows the
+  ambulance and police numbers for those countries, as before.
+- **Genes row as a button, and the private gene note:** launch it. Stays as built.
+- **"Likely ovulation window" line:** keep it. Stays, with its not-for-contraception line.
+- **Every declared condition withholds supplement doses:** keep, backed by current science and the doctors' review.
+- **Sign-off:** QK takes `docs/clinical-review/QK-Clinical-Sign-Off-Pack.pdf` to his clinicians.
 
 ## 8. Decisions only QK can make
 
