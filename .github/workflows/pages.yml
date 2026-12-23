@@ -14,6 +14,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   deploy:
+    needs: e2e
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -23,7 +24,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      # 23 Dec 2026 (release gate, master12 H10): "npm test" runs the unit tests and then the browser suites, and it
+      # fails when the browser is missing. So this job installs what the tests need before it runs them.
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
       - run: npm test
+      # The tests leave node_modules and rewritten screenshots behind. Publish the commit as it is, not those.
+      - run: git clean -fdx && git checkout -- .
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
@@ -33,12 +40,14 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v5
   e2e:
-    # Browser end-to-end test. Separate job so a flaky browser run never blocks a deploy.
+    # Browser tests. 23 Dec 2026 (release gate, master12 H06/H07/H09): installed from package-lock.json, so the browser
+    # driver is the version package.json names, and the deploy job above waits for this job to pass.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: npm install --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
