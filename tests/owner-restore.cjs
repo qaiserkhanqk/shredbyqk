@@ -61,8 +61,15 @@ function fakeSupabase(route) {
     await p.evaluate(() => { const i = document.getElementById('restoreFile'); i.closest('details')?.setAttribute('open', ''); });
     // 23 Dec 2026, deliberate change: restore now shows what the file holds and waits for "Restore" (js/backup-ui.js),
     // so the test presses it. Every check below is unchanged: the backup is written, survives the interrupted sync and the reload.
-    await p.setInputFiles('#restoreFile', file); fs.unlinkSync(file);
-    await p.waitForSelector('#bkDoRestore', { timeout: 8000 }); await p.click('#bkDoRestore');
+    // 24 Dec 2026, deliberate change: the file used to be deleted straight after it was chosen. Restore now reads it a moment
+    // later (the screen is loaded on demand), so the page found no file. First that case is checked on purpose: a file that has
+    // gone gives plain words, not the browser's own error. Then the real restore runs with the file still there.
+    const gone = file + '.gone'; fs.writeFileSync(gone, JSON.stringify(backup));
+    await p.setInputFiles('#restoreFile', gone); fs.unlinkSync(gone);
+    for (let i = 0; i < 80 && !(await p.evaluate(() => document.getElementById('bkMsg')?.textContent)); i++) await p.waitForTimeout(100);
+    check('a file that has gone gives plain words', await p.evaluate(() => document.getElementById('bkMsg')?.textContent) === 'That file could not be read.', await p.evaluate(() => document.getElementById('bkMsg')?.textContent));
+    await p.setInputFiles('#restoreFile', file);
+    await p.waitForSelector('#bkDoRestore', { timeout: 8000 }); fs.unlinkSync(file); await p.click('#bkDoRestore');
     await p.waitForTimeout(150);
     check('the backup is written to the phone', await p.evaluate(() => /FROM-BACKUP/.test(localStorage.getItem('shred_qk_v1') || '')));
     // The sync's answers arrive before the page reloads (it waits 800 ms).

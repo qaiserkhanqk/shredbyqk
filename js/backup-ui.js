@@ -56,7 +56,7 @@ export async function restore(file, ctx) {
   const box = $('#bkRestore'); box.hidden = true; box.innerHTML = ''; say($, '');
   let text;
   try { if (file.size > MAX_TEXT) throw Object.assign(new Error('That file is too large to be a Shred backup.'), { code: 'too-big' }); text = await file.text(); }
-  catch (e) { say($, e?.code ? e.message : 'That file could not be read.', true); return; }
+  catch (e) { say($, typeof e?.code === 'string' ? e.message : 'That file could not be read.', true); return; }
   let info;
   try { info = peek(text); } catch (e) { say($, e?.code ? e.message : 'That file is not a Shred backup.', true); ctx.toast?.('That file isn\'t a Shred backup.'); return; }
   const open = async password => {

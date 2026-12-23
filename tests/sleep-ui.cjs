@@ -18,7 +18,10 @@ const BANNED = /\b(accurate|accuracy|validated|diagnos(e|es|ed|ing)|treat(s|ed|i
   try {
     const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
-    const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
+    // 24 Dec 2026, deliberate change: the clock is set to 10:00 on today's date. From 18:00 Home puts the evening mood check first
+    // (js/homeplan.js homeOrder), so the morning check-in card, and the Sleep link in it, sit under "More for today" and this
+    // file failed on any evening run. No check is changed; the day and everything else stay real.
+    const p = await c.newPage(); { const d = new Date(); d.setHours(10, 0, 0, 0); await p.clock.install({ time: d }); } p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     p.on('request', r => { const u = r.url(); if (!u.startsWith('https://shred.local/') && !/fonts\.(googleapis|gstatic)\.com/.test(u) && !u.startsWith('data:') && !u.startsWith('blob:')) sent.push(`${r.method()} ${u}`); });
     const tap = async sel => { await p.click(sel); await p.waitForTimeout(150); };
     await p.goto('https://shred.local/'); await p.waitForTimeout(400);
