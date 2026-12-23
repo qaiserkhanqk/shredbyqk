@@ -196,7 +196,7 @@ Listed with what each needs in `docs/server/go-live.md`, "Decisions only you can
 - Unit, whole `test:unit` list: **611 of 611 files pass.** The first run after the merge had 2 failures: two older tests
   looked for the restore code in `js/app.js`, and it had moved to `js/backup-ui.js`. Both now check it where it lives
   (dated comments). The local-database tests (PGlite) are part of this list.
-- Browser, one at a time, 44 files, 42 pass: `backup-ui` 31, `csp` 39 (and 39 again on the stripped copy),
+- Browser, one at a time, 44 files: 41 pass, 1 has one failing check from before this work, 2 could not run. Passing: `backup-ui` 31, `csp` 39 (and 39 again on the stripped copy),
   `longevity-depth-ui` 45, `labs-ui` 20, `bloodsplan-ui` 65, `e2e` 378, `food.e2e` 265, `food-journeys-1218` 29,
   `reliability-sw` 22, `reliability-data` 41, `cloud-e2e`, `coach-loop` 19, `coach-msgs` 36, `coach-intel-milestone` 30,
   `home-journey-ui` 63, `journey-longevity-ui` 12, `onephone-report-pdf-ui`, `skincheck-ui`, `genes-ui`, `signup-short`,
