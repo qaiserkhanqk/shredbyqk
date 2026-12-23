@@ -8,7 +8,8 @@ rmSync(out, { recursive: true, force: true }); mkdirSync(out);
 // Every page the app links to must be here, or the link opens a blank "no such file" page in the store app.
 // img/: exercise pictures (RepDB, js/library-img.js), 2026-12-11.
 // data/: the Quran text (reader, memorising, Verse Order). It was missing, so those failed silently in the app (QK, 2026-11-30).
-const items = ['index.html', 'coach.html', 'manifest.webmanifest', 'css', 'js', 'vendor', 'models', 'audio', 'icons', 'img', 'data', 'print', 'media', 'fonts'];
+// privacy.html: the policy page the sign-up and Me links open (23 Dec 2026, audit item 12: it was missing, so the link failed in the app).
+const items = ['index.html', 'coach.html', 'privacy.html', 'manifest.webmanifest', 'css', 'js', 'vendor', 'models', 'audio', 'icons', 'img', 'data', 'print', 'media', 'fonts'];
 // fonts/: Inter for the QK Studio preview (css/studio.css, 20 Dec 2026), local so it works offline and in the app.
 // Retired files (QK Atlas, the skin cross-section; js/asset-registry.js RETIRED_PATHS) stay out of the app bundle (19 Dec 2026).
 const keep = src => !isRetiredPath(src.slice(root.length));

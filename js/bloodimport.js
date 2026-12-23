@@ -96,7 +96,7 @@ export function draftFrom(lines = [], { now = Date.now(), source = 'pdf', pages 
  */
 export function setAside(draft, profileName = '') {
   if (!(draft?.members?.length > 1)) return [];
-  const mine = n => sameName(n, profileName) || (draft.mine || []).some(m => samePerson(m, n));
+  const mine = n => sameName(n, profileName) || (draft.mine || []).some(m => m === n || (!/\(record /.test(m + n) && samePerson(m, n))); // two people told apart by record number: only the one she picked
   return draft.collections.map((c, ci) => ({ ci, member: c.member || '', rows: c.rows.length, pages: [...new Set(c.rows.map(r => r.page).filter(p => p != null))].sort((a, b) => a - b) })).filter(x => !mine(x.member));
 }
 /** She says a printed name is hers (her own tap; one name at a time). */

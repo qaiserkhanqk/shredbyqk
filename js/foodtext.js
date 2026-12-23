@@ -495,6 +495,16 @@ function parseMealPlain(text) {
       }
       // "ek mutthi chane" is a handful of roasted chana, not a katori of cholay.
       if (it.ref.id === 'cholay' && ['mutthi', 'muthi', 'mutthee', 'handful'].includes(unit) && DISH.roasted_chana) { items.push({ ref: { t: 'dish', id: 'roasted_chana' }, opts: { servings: amt }, name: DISH.roasted_chana.name, said: ph }); return; }
+      // 23 Dec 2026 (audit item 6, master12-f F02/F03): a weight the person said is kept as that weight. Before, it was
+      // rounded to quarter servings, so "45 g biryani" was saved as 87.5 g and "300 g" as 262.5 g. The estimator already
+      // takes grams (js/nutrition.js); a weight is never turned into servings here.
+      const WEIGHT = ['g', 'gm', 'gms', 'gram', 'grams', 'kg', 'kilo', 'kilos'];
+      if (unit && WEIGHT.includes(unit) && amt > 0 && d.cooked > 0) {
+        const grams = Math.round(amt * UNIT[unit] * 10) / 10;
+        if (grams / d.cooked > 20) { unknown.push(ph); return; }
+        const { servings: _s, ...rest } = it.opts || {};
+        items.push({ ...it, opts: { ...rest, grams }, said: ph }); return;
+      }
       // Nothing, or an amount no one eats in one sitting ("100 roti" is a typo): leave it for the person to check.
       // 23 Dec 2026 (master brief 12F): a weight or volume the person said ("40g biryani") that rounds to no serving
       // was dropped without a word. It now comes back as "didn't catch", so the person sets the amount; nothing is guessed.

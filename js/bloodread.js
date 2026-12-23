@@ -363,8 +363,15 @@ const NOT_ROW = /\b(tel|phone|fax|mobile|page\s+\d|mr\s*no|mrn|invoice|passport|
  * @returns {{ collections: [{ key, date, time, dateKind, dateLine, specimen, corrected, rows, needUnit, unreadable, conflicts }], other: [{ line, key }], patient: { name, line }|null, lines: number }}
  */
 // A patient-name label (strict: "Doctor Name:", "Test Name:", "Lab Name:" are not patients).
-const PATIENT_RE = /(?:^|[^A-Za-z])(?:patient(?:'s)?\s*name|name\s+of\s+(?:the\s+)?patient|patient)\s*[:\-]\s*([A-Za-z][A-Za-z .'-]{1,60})|^\s*name\s*[:\-]\s*([A-Za-z][A-Za-z .'-]{1,60})/i;
-const nameWords = n => String(n || '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(w => w.length > 1 && !/^(mr|mrs|ms|miss|dr|mst|master|md|bin|bint|binte|s\/o|d\/o|w\/o)$/.test(w));
+// 23 Dec 2026 (audit item 3, master12-a A09 to A11): the name may be printed in Urdu or Arabic script, with an English,
+// Urdu ("مریض کا نام", "نام") or Arabic ("اسم المريض") label. Before, only Latin letters were read, so a relative's page
+// with an Urdu-script name was not seen as another person and her result was saved to the member.
+const PATIENT_RE = /(?:^|[^A-Za-z])(?:patient(?:'s)?\s*name|name\s+of\s+(?:the\s+)?patient|patient)\s*[:\-]\s*(\p{L}[\p{L}\p{M} .'-]{1,60})|^\s*(?:name|مریض\s*کا\s*نام|نام\s*مریض|اسم\s*المريض|مریض|نام)\s*[:\-]\s*(\p{L}[\p{L}\p{M} .'-]{1,60})/iu;
+// A hospital record number ("MR No: 100234", "MRN 100234", "Patient ID: ..."). A sample or lab number is not one: it
+// changes with every sample. [J] judgement: the labels below are the ones seen on Pakistani and UAE reports.
+const RECORD_RE = /(?:^|[^A-Za-z])(?:mr\s*(?:no\.?|number|#)|mrn|medical\s+record\s*(?:no\.?|number|#)?|patient\s*id|uhid)\s*[:#\-]?\s*([A-Za-z0-9][A-Za-z0-9\/-]{2,19})/i;
+const recordIn = line => { const m = RECORD_RE.exec(line); return m && /\d/.test(m[1]) ? m[1].toUpperCase() : ''; };
+const nameWords = n => String(n || '').toLowerCase().replace(/[^\p{L}\p{M} ]/gu, ' ').split(/\s+/).filter(w => w.length > 1 && !/^(mr|mrs|ms|miss|dr|mst|master|md|bin|bint|binte|s\/o|d\/o|w\/o)$/.test(w));
 /** Two printed names are one person only when they hold the same words once titles are set aside ("Ms Test Member Alpha" /
  *  "TEST MEMBER ALPHA"). 23 Dec 2026 (master brief 12 A, tests/master12-a-labs.test.mjs A04 to A08): "every word of the
  *  shorter is in the longer" made "Ali Khan" and "Ali Ahmed Khan" one person, so a relative's result could be saved to the
@@ -387,7 +394,7 @@ export function readSections(lines = [], now = Date.now(), { pageOf = null, sex 
   const dates = datesIn(raw, now), heads = dates.filter(d => d.kind === 'collected');
   const fallback = heads.length ? null : findReportDate(raw, now);
   // The header in force on each line.
-  const ctxAt = [], groupsBy = [new Map()], members = [], nameAt = []; let ctx = null, specimen = '', corrected = false, patient = null, member = 0;
+  const ctxAt = [], groupsBy = [new Map()], members = [], nameAt = []; let lastName = -1, ctx = null, specimen = '', corrected = false, patient = null, member = 0;
   const firstHead = heads[0] || null;
   const timeOf = h => { const m = TIME_RE.exec(raw[h.li].slice(raw[h.li].indexOf(h.text) + h.text.length)); if (!m) return ''; let hh = +m[1]; const ap = (m[3] || '').toLowerCase(); if (ap === 'pm' && hh < 12) hh += 12; if (ap === 'am' && hh === 12) hh = 0; return hh < 24 && +m[2] < 60 ? `${String(hh).padStart(2, '0')}:${m[2]}` : ''; };
   for (let i = 0; i < raw.length; i++) {
@@ -397,11 +404,25 @@ export function readSections(lines = [], now = Date.now(), { pageOf = null, sex 
     if (!patient) { const pm = /\b(?:patient(?:'s)?\s*name|name\s+of\s+patient|patient|name)\s*[:\-]\s*([A-Za-z][A-Za-z .'-]{1,60})/i.exec(raw[i]); if (pm) patient = { name: pm[1].split(/\s{2,}|\b(?:age|sex|gender|mr\b|mrn|dob|ref|date)\b/i)[0].trim(), line: raw[i].slice(0, 160) }; }
     // Every patient name printed, in order (QK one-phone brief Edition 2, §4A step 6): a file may hold pages of two people.
     { const pm = PATIENT_RE.exec(raw[i]), nm = pm && (pm[1] || pm[2] || '').split(/\s{2,}|\b(?:age|sex|gender|mrn|dob|ref|date|id|no)\b/i)[0].trim();
-      if (nm && nameWords(nm).length) { let mi = members.findIndex(m => samePerson(m.name, nm)); if (mi < 0) { members.push({ name: nm, line: raw[i].slice(0, 160), pages: [] }); mi = members.length - 1; }
-        if (mi !== member) { member = mi; if (members.length > 1) { ctx = h ? ctx : null; specimen = sp ? specimen : ''; corrected = false; } } // another person: the first person's date does not carry over
-        nameAt[i] = mi; } }
+      // 23 Dec 2026 (audit item 3, master12-a A12, A13): the same name with two different record numbers is two people
+      // until she says which is hers. A page with no record number joins the person of that name.
+      const rec = recordIn(raw[i]), fits = (m, r) => !m.rec || !r || m.rec === r;
+      const turn = mi => { if (mi !== member) { member = mi; if (members.length > 1) { ctx = h ? ctx : null; specimen = sp ? specimen : ''; corrected = false; } } }; // another person: the first person's date does not carry over
+      if (nm && nameWords(nm).length) { let mi = members.findIndex(m => samePerson(m.name, nm) && fits(m, rec)); if (mi < 0) { members.push({ name: nm, rec, line: raw[i].slice(0, 160), pages: [] }); mi = members.length - 1; } else if (rec && !members[mi].rec) members[mi].rec = rec;
+        turn(mi); nameAt[i] = mi; lastName = i; }
+      // The record number on its own line, under the name.
+      else if (rec && members[member] && lastName >= 0 && i - lastName <= 6 && nameAt[lastName] === member) {
+        const cur = members[member];
+        if (!cur.rec) cur.rec = rec;
+        else if (cur.rec !== rec) { let mi = members.findIndex(m => samePerson(m.name, cur.name) && m.rec === rec); if (mi < 0) { members.push({ name: cur.name, rec, line: raw[lastName].slice(0, 160), pages: [] }); mi = members.length - 1; }
+          nameAt[lastName] = mi; for (let k = lastName; k < i; k++) if (ctxAt[k]) ctxAt[k].member = mi; turn(mi); }
+      } }
     ctxAt.push({ c: ctx, specimen, corrected, member });
   }
+  // Two people with one name: each is shown with her record number, so the two can be told apart and neither is taken as
+  // the member until she says which is hers.
+  for (const m of members) if (m.rec && members.some(o => o !== m && samePerson(o.name, m.name))) m.label = `${m.name} (record ${m.rec})`;
+  for (const m of members) if (m.label) m.name = m.label;
   // With page numbers, a page that prints exactly one name is that person's page from its first line (pages may arrive reversed).
   if (pageOf && members.length > 1) {
     const onPage = new Map(); nameAt.forEach((mi, i) => { const p = pageAt(i); if (p == null) return; (onPage.get(p) || onPage.set(p, new Set()).get(p)).add(mi); });

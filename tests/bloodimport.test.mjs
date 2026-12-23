@@ -178,5 +178,29 @@ const row = (d, id) => d.collections.flatMap(c => c.rows).find(r => r.id === id)
   check('draft is plain data (JSON round trip equal)', JSON.stringify(JSON.parse(JSON.stringify(d))) === JSON.stringify(d));
 }
 
+// 23 Dec 2026 (audit item 3): whose result is it, when the name is in Urdu script or two people share a name.
+{ const NOW = new Date('2026-12-23T10:00:00+04:00').getTime();
+  const pg = (head, rows) => [...head, 'Collection Date: 10/12/2026', ...rows], MINE = ['HbA1c 5.7 % (4.0 - 5.6)'], THEIRS = ['Potassium 7.2 mmol/L (3.5 - 5.1)'];
+  const run = (pages, { profile = 'Ali Khan', claim = null } = {}) => { const lines = pages.flat(), pageOf = pages.flatMap((p, i) => p.map(() => i + 1));
+    const d = I.draftFrom(lines, { now: NOW, source: 'pdf', pages: pages.length, pageOf }); for (const c of d.collections) for (const r of c.rows) if (I.rowCheck(r, c, NOW).ok) r.ok = true;
+    if (claim != null) I.claimMember(d, d.members[claim].name);
+    const S = { profile: { name: profile, sex: 'male' }, longevity: { bloods: [] } }, plan = I.applySave(S, d, { now: NOW }); return { d, plan, ids: S.longevity.bloods.map(e => e.id) }; };
+  let r = run([pg(['Patient Name: Ali Khan'], MINE), pg(['Patient Name: علی احمد خان'], THEIRS)]);
+  check('Urdu-script name on page 2 is another person: her potassium is not saved', r.d.members?.length === 2 && r.ids.join() === 'hba1c', r.ids);
+  r = run([pg(['مریض کا نام: علی احمد خان'], THEIRS), pg(['Patient Name: Ali Khan'], MINE)]);
+  check('Urdu label and Urdu name, pages reversed: still kept apart', r.d.members?.length === 2 && r.ids.join() === 'hba1c', r.ids);
+  r = run([pg(['مریض کا نام: علی احمد خان'], THEIRS)]);
+  check('one Urdu-script name the app cannot match to the profile: it asks before saving', r.plan.ok === false && !r.ids.length && r.d.patient?.name === 'علی احمد خان', [r.plan.problems, r.d.patient]);
+  r = run([pg(['Patient Name: Ali Khan  MR No: 100234'], MINE), pg(['Patient Name: Ali Khan  MR No: 100777'], THEIRS)]);
+  check('one name, two record numbers: two people, nothing saved until she says which', r.d.members?.length === 2 && !r.ids.length && r.plan.ok === false && /record 100234/.test(r.d.members[0].name) && /record 100777/.test(r.d.members[1].name), [r.ids, r.d.members?.map(m => m.name)]);
+  r = run([pg(['Patient Name: Ali Khan', 'MRN: 100234'], MINE), pg(['Patient Name: Ali Khan', 'MRN: 100777'], THEIRS)], { claim: 0 });
+  check('record number on its own line; she picks the first: only that page is saved', r.ids.join() === 'hba1c', r.ids);
+  r = run([pg(['Patient Name: Ali Khan', 'MRN: 100234'], MINE), pg(['Patient Name: Ali Khan', 'MRN: 100234'], ['Potassium 4.4 mmol/L (3.5 - 5.1)'])]);
+  check('control: one person, the same record number on both pages: one person, both pages saved', !(r.d.members?.length > 1) && r.ids.includes('hba1c') && r.ids.includes('k'), [r.ids, r.d.members]);
+  r = run([pg(['Patient Name: Ali Khan  MR No: 100234'], MINE), pg(['Patient Name: Ali Khan'], ['Potassium 4.4 mmol/L (3.5 - 5.1)'])]);
+  check('control: the record number printed on page 1 only: still one person', !(r.d.members?.length > 1) && r.ids.includes('k'), [r.ids, r.d.members]);
+  r = run([pg(['Patient Name: Mr Ali Khan', 'Sample No: 55501'], MINE), pg(['Patient Name: Ali Khan', 'Sample No: 55502'], ['Potassium 4.4 mmol/L (3.5 - 5.1)'])]);
+  check('control: a sample number is not a record number; "Mr" is a title, not a number', !(r.d.members?.length > 1) && r.ids.includes('k'), [r.ids, r.d.members]); }
+
 console.log(`bloodimport: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

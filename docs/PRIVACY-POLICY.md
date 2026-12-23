@@ -74,7 +74,7 @@ it:
   any patterns from your day tags).
 - **Steps:** your daily step count, which on iPhone comes from Apple Health (see "Apple Health" below), and the scores
   worked out from it.
-- **Wellbeing:** average hours of sleep you entered, how many rough or stressed mornings you had, joint-pain flags from
+- **Wellbeing:** average hours of sleep you entered, how many rough or stressed mornings you had, your full morning check-in ratings for recent days (sleep quality, tiredness, stress, soreness and hours slept, with the readiness score worked out from them), joint-pain flags from
   the end of a workout, injury areas from your profile, your Fitness Age result, your health, nutrition, recovery,
   activity and workout scores, whether you have marked yourself as travelling or fasting in Ramadan, a short summary
   of your last week, and the habits your coach set with your ticks for the last 14 days.
@@ -96,8 +96,7 @@ it:
   same coach see your nickname (or first name and initial) and points only.
 
 **Never sent to a coach:** camera video, photos, period and cycle data, heart rate, heart rate variability, breathing
-rate, temperature and sleep data read from Apple Health, and your individual check-in answers (only the counts and
-averages listed above are sent).
+rate, temperature and sleep data read from Apple Health.
 
 **Who can see it.** Your coach can see this information only for clients who joined with their invite code. Rules in
 the database stop anyone else, including other clients, from reading it. People who run the server for us may be able
