@@ -22,8 +22,8 @@ Last updated at the end of the round, 23 December 2026.
 | One dated decision for today | built, unit tested | `tests/decision.test.mjs`, 13 checks, both zones |
 | "I only have 20 minutes" journey | built; passes in a browser, 23 of 23 (first run found one wording fault, fixed) | `test-results.md` |
 | Coach sees the shorter day | built, unit tested | `brainForSync` |
-| Private skin and hair entry, comparison guard, visit summary | built, unit tested; browser 42 of 43, one fault fixed, re-run queued | `evidence/skin-hair-trace.md` |
-| Voice notes, one assistant policy, journal bounds | built, unit tested; browser 29 of 34, faults fixed, one step undiagnosed, re-run queued; no phone check | `evidence/assistant-trace.md` |
+| Private skin and hair entry, comparison guard, visit summary | built, unit tested; passes in a browser, 43 of 43 (first run found one fault, fixed) | `evidence/skin-hair-trace.md` |
+| Voice notes, one assistant policy, journal bounds | built, unit tested; browser 33 of 34; one step (return from chat to Talk) still times out, cause not confirmed; no phone check | `evidence/assistant-trace.md` |
 | Section 12 regression files A to H | 233 PASS, 55 GAP (was 213 and 75 when first counted) | `evidence/section12-regressions.md`, `test-results.md` |
 | Feature inventory | done | `feature-inventory.csv` (103 rows) |
 | Research, five areas | done | `research/` (115 products in `competitor-matrix.csv`) |

@@ -39,8 +39,8 @@ Effort: S is under a day, M is one to three days, L is more.
 | Item | What is missing |
 |---|---|
 | "I only have N minutes" sheet on Home, Training and "Something changed?" | Passes in a browser (23 of 23). Still missing: a phone check; offline reconnect and a real coach edit by sync have no test |
-| Skin and hair private entry, fair-comparison guard, visit summary, care guides | Browser 42 of 43; the one fault is fixed, re-run pending. Care-guide wording is empty until a clinician writes it |
-| Voice notes on Talk to QK; journal footer (export, delete, analysis off by default) | Browser 29 of 34; faults fixed, one step undiagnosed, re-run pending. Recording and recognition together on an iPhone not checked |
+| Skin and hair private entry, fair-comparison guard, visit summary, care guides | Passes in a browser (43 of 43). Still missing: a phone check. Care-guide wording is empty until a clinician writes it |
+| Voice notes on Talk to QK; journal footer (export, delete, analysis off by default) | Browser 33 of 34. One step still times out after returning from chat to Talk; cause not confirmed, and the journal checks after it did not run. Recording and recognition together on an iPhone not checked |
 | Today's planned line on the twin page | Existing twin browser test passes (32 of 32); the new line itself has no check of its own |
 | One safety and intent policy across chat, Talk and voice commands | Device check of the spoken path |
 
