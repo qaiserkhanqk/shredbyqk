@@ -1,0 +1,160 @@
+{
+ "base": {
+  "name": "codex1223-base-n100000-s20261219",
+  "root": "/tmp/claude-501/s/730590101916/scratchpad/j-base",
+  "jsDigest": "f841a1443700cd6d",
+  "checksum": "acb22a968791554b7a4ac4e35c2cdc372e90c921521dced62803dc75da0ac3bd"
+ },
+ "cand": {
+  "name": "codex1223-cand-n100000-s20261219",
+  "root": "/tmp/claude-501/s/730590101916/scratchpad/j-cand",
+  "jsDigest": "ac88548ef524eae2",
+  "checksum": "acb22a968791554b7a4ac4e35c2cdc372e90c921521dced62803dc75da0ac3bd"
+ },
+ "identicalVerdicts": true,
+ "scenarios": 100000,
+ "scenariosUnchanged": 100000,
+ "ruleFixes": 0,
+ "ruleNewFailures": 0,
+ "flips": {},
+ "measures": {
+  "conflict": {
+   "label": "conflicting decisions",
+   "base": [
+    0,
+    16579
+   ],
+   "cand": [
+    0,
+    16579
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "repeatAsk": {
+   "label": "repeated questions",
+   "base": [
+    0,
+    13125
+   ],
+   "cand": [
+    0,
+    13125
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "ignoredPref": {
+   "label": "ignored preferences",
+   "base": [
+    0,
+    22546
+   ],
+   "cand": [
+    0,
+    22546
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "falseCredit": {
+   "label": "false credit",
+   "base": [
+    0,
+    25159
+   ],
+   "cand": [
+    0,
+    25159
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "missedRestriction": {
+   "label": "missed restrictions",
+   "base": [
+    0,
+    20673
+   ],
+   "cand": [
+    0,
+    20673
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "duplicate": {
+   "label": "duplicate records",
+   "base": [
+    0,
+    5157
+   ],
+   "cand": [
+    0,
+    5157
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "stale": {
+   "label": "stale recommendations",
+   "base": [
+    0,
+    1140
+   ],
+   "cand": [
+    0,
+    1140
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "incorrectReport": {
+   "label": "incorrect reports",
+   "base": [
+    0,
+    50723
+   ],
+   "cand": [
+    0,
+    50723
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "noRecover": {
+   "label": "failures to recover",
+   "base": [
+    0,
+    6085
+   ],
+   "cand": [
+    0,
+    6085
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  },
+  "extraWork": {
+   "label": "unnecessary user work",
+   "base": [
+    0,
+    2849
+   ],
+   "cand": [
+    0,
+    2849
+   ],
+   "ceBase": 0,
+   "ceCand": 0
+  }
+ },
+ "errors": [
+  0,
+  0
+ ],
+ "unavailable": [
+  0,
+  0
+ ]
+}

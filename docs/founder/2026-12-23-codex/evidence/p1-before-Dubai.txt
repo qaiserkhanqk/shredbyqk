@@ -1,0 +1,44 @@
+codex P1 · weekly twin obeys the activity decision · Asia/Dubai
+PASS P1-01  audited case: the gate says no exercise and no step challenge during an approved pause
+FAIL P1-02  audited case: the weekly twin still appears (two signals) and names no session, workout or walk
+     observed: {"steps":["Keep your planned sessions, but make them shorter this week, with the same exercises.","Protect a regular bedtime for the next five nights.","On busy days, a 10-minute walk still counts."]}
+FAIL P1-03  audited case: permitted content stays (bedtime) and the pause is explained once, in the gate's own words
+     observed: {"steps":["Keep your planned sessions, but make them shorter this week, with the same exercises.","Protect a regular bedtime for the next five nights.","On busy days, a 10-minute walk still counts."]}
+FAIL P1-04  the suggestion carries the gate it was built under, so the screen can show why
+     observed: undefined
+FAIL P1-10-doctor  doctor: gate blocks exercise, and the weekly twin recommends none
+     observed: {"reason":null,"reasons":[],"steps":["Keep your planned sessions, but make them shorter this week, with the same exercises.","Protect a regular bedtime for the next five nights.","On busy days, a 10-minute walk still counts."]}
+FAIL P1-10-safety-stop  safety-stop: gate blocks exercise, and the weekly twin recommends none
+     observed: {"reason":"safety-stop","reasons":["safety-stop"],"steps":["Keep your planned sessions, but make them shorter this week, with the same exercises.","Protect a regular bedtime for the next five nights.","On busy days, a 10-minute walk still counts."]}
+FAIL P1-10-medical  medical: gate blocks exercise, and the weekly twin recommends none
+     observed: {"reason":"medical","reasons":["medical"],"steps":["Keep your planned sessions, but make them shorter this week, with the same exercises.","Protect a regular bedtime for the next five nights.","On busy days, a 10-minute walk still counts."]}
+FAIL P1-10-ill  ill: gate blocks exercise, and the weekly twin recommends none
+     observed: {"reason":"ill","reasons":["ill"],"steps":["Keep your planned sessions, but make them shorter this week, with the same exercises.","Protect a regular bedtime for the next five nights.","On busy days, a 10-minute walk still counts."]}
+FAIL P1-10-hold  hold: gate blocks exercise, and the weekly twin recommends none
+     observed: {"reason":"hold","reasons":["hold"],"steps":["Keep your planned sessions, but make them shorter this week, with the same exercises.","Protect a regular bedtime for the next five nights.","On busy days, a 10-minute walk still counts."]}
+FAIL P1-10-pause  pause: gate blocks exercise, and the weekly twin recommends none
+     observed: {"reason":"pause","reasons":["pause"],"steps":["Keep your planned sessions, but make them shorter this week, with the same exercises.","Protect a regular bedtime for the next five nights.","On busy days, a 10-minute walk still counts."]}
+FAIL P1-10-finished  finished: gate blocks exercise, and the weekly twin recommends none
+     observed: {"reason":"finished","reasons":["finished"],"steps":["Keep your planned sessions, but make them shorter this week, with the same exercises.","Protect a regular bedtime for the next five nights.","On busy days, a 10-minute walk still counts."]}
+FAIL P1-11-recover  recover: no session or walk line
+     observed: {"reason":"recover","steps":["Keep your planned sessions, but make them shorter this week, with the same exercises.","Protect a regular bedtime for the next five nights.","On busy days, a 10-minute walk still counts."]}
+FAIL P1-11-dayhold  dayhold: no session or walk line
+     observed: {"reason":"hold","steps":["Keep your planned sessions, but make them shorter this week, with the same exercises.","Protect a regular bedtime for the next five nights.","On busy days, a 10-minute walk still counts."]}
+FAIL P1-12  running rehab: the session line may stay, the walk line does not
+     observed: {"gate":["rehab"],"steps":["Keep your planned sessions, but make them shorter this week, with the same exercises.","Protect a regular bedtime for the next five nights.","On busy days, a 10-minute walk still counts."]}
+PASS P1-20  control: no restriction → the session and walk lines are both offered, as before
+PASS P1-21  control: the pure function without a gate is unchanged (callers must pass one; see P1-30)
+PASS P1-22  kept: pain logged this week still returns no joined-up suggestion at all
+FAIL P1-23  restricted: every remaining line is rest, a non-exercise action or the gate's explanation
+     observed: {"steps":["Keep your planned sessions, but make them shorter this week, with the same exercises.","Protect a regular bedtime for the next five nights.","On busy days, a 10-minute walk still counts."]}
+FAIL P1-30  js/app.js hands the review the one activity decision (gateNow), not a copy of its rules
+     observed: null
+FAIL P1-31  js/twin/twin-ui.js labOpts passes that decision on and no longer hardcodes unwell:false
+     observed: null
+FAIL P1-32  js/twin/lab.js gives the decision to coordinated()
+     observed: null
+FAIL P1-33  missing decision is never read as cleared: without a gate the screen drops exercise and walk lines
+     observed: null
+PASS P1-34  muscle map carries unwell through when the gate says ill
+
+codex P1: 5 PASS, 18 FAIL of 23 (Asia/Dubai)

@@ -6,6 +6,7 @@
 // web, shows the one that is due while the app is open. Privacy: the lock screen never shows the condition or any
 // symptom, only "Rehab" and what to do. A paused programme gets no reminders: it waits for a clinician.
 
+import { notifyLevel } from './signals.js';
 const DAY = 864e5;
 export const REMIND_ID_BASE = 8100, REMIND_MAX = 40; // notification ids 8100–8139 belong to rehab reminders
 export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -35,8 +36,10 @@ const sameDay = (a, b) => startOfDay(a) === startOfDay(b);
  *        'morning' (08:00 after a session day, and after any check-in still waiting for its morning answer),
  *        'weekly'  (when the weekly check-in falls due, at the chosen time).
  */
-export function rehabReminders(plan, { now = Date.now(), horizon = 14, morning = '08:00' } = {}) {
-  if (!plan || plan.paused || !plan.remind?.on) return [];
+// off (23 Dec 2026, Codex regression brief, Phase 6): the person's notification preference is "Off". Nothing is
+// listed, so the caller cancels what was pending and schedules nothing.
+export function rehabReminders(plan, { now = Date.now(), horizon = 14, morning = '08:00', off = false } = {}) {
+  if (off || !plan || plan.paused || !plan.remind?.on) return [];
   const v = validRemind(plan.remind); if (!v.ok) return [];
   const { days, time } = v.value, out = [];
   const checked = (plan.checkins || []).map(k => k.at);
@@ -69,10 +72,18 @@ export function rehabReminders(plan, { now = Date.now(), horizon = 14, morning =
 }
 
 /** For the web, while the app is open: the reminder due in the last 3 hours that hasn't been shown yet, or null. */
-export function reminderDue(plan, { now = Date.now(), shown = [] } = {}) {
+// 23 Dec 2026 (Codex regression brief, Phase 6): "Off" shows nothing, and a reminder that fell due earlier does not
+// first appear in quiet hours (23:00–08:00, the hours js/reminders.js keeps [J]). A time the person chose inside
+// those hours is theirs and still shows.
+const quiet = t => { const d = new Date(t), m = d.getHours() * 60 + d.getMinutes(); return m >= 23 * 60 || m < 8 * 60; };
+export function reminderDue(plan, { now = Date.now(), shown = [], off = false } = {}) {
+  if (off) return null;
   const list = rehabReminders(plan, { now: now - 3 * 3600e3, horizon: 1 });
-  return list.find(r => r.at <= now && !shown.includes(`${r.kind}:${r.at}`)) || null;
+  return list.find(r => r.at <= now && !shown.includes(`${r.kind}:${r.at}`) && (!quiet(now) || quiet(r.at))) || null;
 }
+/** The two decisions js/app.js asks, with the preference read in one place (js/signals.js notifyLevel). */
+export const rehabSchedule = (S, { now = Date.now() } = {}) => rehabReminders(S?.rehab?.active, { now, off: notifyLevel(S || {}) === 'off' });
+export const rehabAlertNow = (S, { now = Date.now() } = {}) => (S?.rehab?.active ? reminderDue(S.rehab.active, { now, shown: S.rehab.remindShown || [], off: notifyLevel(S) === 'off' }) : null);
 
 /** "Mon, Wed, Fri at 18:00" */
 export const remindWords = r => (r?.on ? `${r.days.map(d => WEEKDAYS[d]).join(', ')} at ${r.time}` : 'off');

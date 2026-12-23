@@ -77,8 +77,8 @@ import { PlateTracker, plateFromTaps, toGray } from './platetrack.js';
 import { testGate, selfChecksFor, recordSelfCheck, clinicianChecksFor, checksFor, phaseExercises, runHeld, pathwayFor, isQuota, safetyQuestions, safetyResult, ageGate, UNDER18_Q, UNDER18_CLEAR_Q, sessionStopQuestions, pauseForFlag, DISCHARGE_ITEMS, dischargeQuestions, dischargeResult, FLARE_ADVICE, ANTICOAG, recordReading, clinicianWords } from './rehab.js';
 import { flareOn } from './rheum.js';
 import { rangeTests, rangeProfile, adaptExercises, rangeLine, changeWords, rangeDiff, RANGE_RULES } from './rehab-range.js';
-import { savedAnswers, rememberAnswers, answersCheck, lastPlanFor, flagAck, flagBanner, ACK_WORDS, flagOpen, resolveFlag, carryFlag, recordWarning, openWarning, resolveWarning, SELF_CLEAR } from './rehab-flow.js';
-import { rehabReminders, reminderDue, defaultDays as remindDefaultDays, validRemind, remindWords, WEEKDAYS, REMIND_ID_BASE, REMIND_MAX } from './rehab-remind.js';
+import { savedAnswers, rememberAnswers, answersCheck, lastPlanFor, flagAck, flagBanner, ACK_WORDS, flagOpen, resolveFlag, carryFlag, recordWarning, openWarning, resolveWarning, SELF_CLEAR, selfClearOn, recheckWarnings, recheckMessage } from './rehab-flow.js';
+import { rehabSchedule, rehabAlertNow, defaultDays as remindDefaultDays, validRemind, remindWords, WEEKDAYS, REMIND_ID_BASE, REMIND_MAX } from './rehab-remind.js';
 import { decideLegacy, restoredLegacy } from './setsync.js'; // QK decision K (20 Dec 2026)
 import { decideShare, shareStatus, rehabRecord, recordCsv, exportName, endShare, endedCopies, removeEndedCopy } from './rehab-share.js';
 import { imagingOn, scanRulesOn } from './rehab-imaging.js'; // scan reports in rehab intake: flag OFF until QK approves (docs/medgemma2-recommendation.html)
@@ -130,7 +130,7 @@ import { TrackHUD } from './hud.js';
 import * as rewards from './rewards.js';
 import * as prog from './progression.js';
 import * as brief from './brief.js';
-import { icsFor, dueToday, upcomingTraining, missesInRow, noReminderTime, TRAIN_ID_BASE, TRAIN_MAX } from './reminders.js';
+import { icsFor, trainAlertNow, trainSchedule, trainMissCount, noReminderTime, TRAIN_ID_BASE, TRAIN_MAX } from './reminders.js';
 import * as EXP from './experiment.js';
 import { notifyLevel, setCyclePeriods } from './signals.js';
 import * as cycleCareUI from './cycle-care-ui.js'; // one card for a hard cycle day (23 Dec 2026)
@@ -177,7 +177,7 @@ import { bodyReviewOn, readProtoFlags, retireLegacyFlags } from './proto-flags.j
 function retryImport(p, clear) { return p.catch(e => { clear(); throw e; }); }
 let twinUI = null; // js/twin/twin-ui.js once loaded; null means nothing of the review exists on this page
 const twinMod = () => import('./twin/twin-ui.js').then(m => (twinUI = m));
-const twinHost = () => ({ S, persist: () => persist(), go: id => tab(id), toast: m => toast(m), lib: LIB, persona: OP.previewOn() ? OP.previewPersona()?.id || 'preview' : null,
+const twinHost = () => ({ S, gate: () => gateNow() /* 23 Dec 2026 Codex P1: the one activity decision, for the weekly twin */, persist: () => persist(), go: id => tab(id), toast: m => toast(m), lib: LIB, persona: OP.previewOn() ? OP.previewPersona()?.id || 'preview' : null,
   anatomyOn: () => moveFlag('anatomyViewer'), openAnat: ctx => openAnat(ctx),
   rehab: () => { const p = S.rehab?.active, c = p && COND[p.cond]; return c?.area && areaJointOf(c.area) ? { area: areaJointOf(c.area), side: p.injured === 'R' ? 'R' : 'L' } : null; } });
 let brainUI = null, brainLoaded = false;
@@ -208,7 +208,7 @@ import * as ACTS from './acts.js';
 import { winsHistoryHTML, handleWinsEvent } from './winstory-ui.js';
 import { applyRewards, freezeTarget } from './scoresync.js';
 import { saveLine, pending as pendingSaves } from './confirm.js';
-import { track as trackUse, homeVisit, milestone, setSharing, accountChanged as usageAccount, presenceGate, quickStart as usageQuickStart, returnGap } from './usage.js';
+import { track as trackUse, homeVisit, milestone, noteRoute, setSharing, accountChanged as usageAccount, presenceGate, quickStart as usageQuickStart, returnGap } from './usage.js';
 import * as DIN from './daily-inputs.js';
 import { mountFeedback } from './feedback-ui.js';
 import { initHabits } from './habits-ui.js';
@@ -349,6 +349,7 @@ import * as TM from './trainmode.js'; // the one programme Training shows (QK 20
 import { wireDeepKeySetting } from './deep-config.js';
 import { initBarrier, renderBarrier, nudgeBarrier, cancelBarrierPresentation } from './barrier-ui.js'; // "What got in the way?" after missed sessions (launch brief §09)
 import * as OPP from './opportunity.js';
+import { workingSetCounts } from './evidence.js'; // 23 Dec 2026 (Codex P5): the open workout's count uses the shared evidence contract
 import * as WEV from './workout-evidence.js'; // session outcome records (S.opportunities), 17 Dec 2026
 import * as BRK from './barrier.js';
 import { initChanged, openChanged } from './changed-ui.js'; // "Something changed?" on the Today card (17 Dec 2026) // plan revisions + dated one-off changes; confirmed misses only (QK master prompt rev 3, 17 Dec 2026)
@@ -3682,9 +3683,10 @@ $('#remindNotify').onclick = async () => {
 };
 // When the app is open on a training day and it's nearly time, show today's plan as a notification.
 async function checkReminder() {
-  if (!S.profile.remind || !('Notification' in window) || Notification.permission !== 'granted') return;
-  const trainedToday = S.sessions.some(x => new Date(x.at).toDateString() === new Date().toDateString());
-  if (!dueToday(S.plan, { trainedToday, notifiedOn: S.prog?.notifiedOn, skip: d => gateNow(d.getTime())?.exercise === false })) return;
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  // 23 Dec 2026 (Codex regression brief, Phase 6): one decision (js/reminders.js trainAlertNow) that also reads the
+  // notification preference; "Off" was obeyed when scheduling on iPhone but not here.
+  if (!trainAlertNow(S, { skip: gateSkip })) return;
   const rows = planToday().filter(r => r.rx);
   const body = rows.length ? rows.slice(0, 4).map(r => `${r.name}: ${r.line}`).join('\n') : `${todayName()}: ${todayItems().length} exercises. Your weights are set.`;
   const t = LNX.lockText({ title: `Time to train${S.profile.name ? ', ' + S.profile.name : ''}`, body }); // name and plan only by choice (decision H)
@@ -3699,13 +3701,13 @@ async function checkReminder() {
 // turns them back on.
 const nativeLN = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications) || null;
 const trainedDaySet = () => new Set([...S.sessions.filter(x => !x.demo), ...(S.checkins || [])].map(x => new Date(x.at).toDateString()));
-const trainMisses = () => missesInRow(S.plan, { trainedDays: trainedDaySet(), since: S.prog?.remindSince || Date.now(), leadMin: EXP.leadNow(S) });
+const gateSkip = d => gateNow(d.getTime())?.exercise === false; // the activity gate's answer for that day
+const trainMisses = () => trainMissCount(S, { leadMin: EXP.leadNow(S), skip: gateSkip }); // 23 Dec 2026 (Codex P6): a held day is not a miss
 let trainSig = null;
 async function syncTrainReminders(force = false) {
   const LN = nativeLN(); if (!LN) return;
   if (wiping) return;
-  const on = !!S.profile.remind && !!S.prog?.remindSince && notifyLevel(S) !== 'off';
-  const list = on ? upcomingTraining(S.plan, { trainedToday: trainedDaySet().has(new Date().toDateString()), misses: trainMisses(), leadMin: EXP.leadNow(S), skip: d => gateNow(d.getTime())?.exercise === false }) : [];
+  const list = trainSchedule(S, { leadMin: EXP.leadNow(S), skip: gateSkip }); // [] when reminders or notifications are off (23 Dec 2026, Codex P6: the same decision the tests call)
   const sig = JSON.stringify(list);
   if (!force && sig === trainSig) return;
   try {
@@ -5554,14 +5556,16 @@ function rangeQueue(c, side, stub) {
 function flagBannerHtml(ack, { onPlan = false } = {}) {
   const b = flagBanner(ack, fmtDate); if (!b) return '';
   const open = onPlan && flagOpen(ack), done = ack.resolved ? `Checked on ${fmtDate(ack.resolved.at)}${ack.resolved.by ? ` by ${ack.resolved.by} in clinician mode (the app can't verify who entered the name)` : ''}.` : '';
-  return `<div class="alert assess" id="flagBanner"><b>${esc(b.title)}</b><span class="small">${esc(b.text)}</span>${done ? `<span class="small">${esc(done)}</span>` : ''}${open ? `<span class="small">${esc(WARN_HOLD_LINE)}</span>${SELF_CLEAR.approved ? '<button class="ghost" type="button" id="flagRecheck">Answer the safety questions again</button>' : ''}` : ''}</div>`;
+  return `<div class="alert assess" id="flagBanner"><b>${esc(b.title)}</b><span class="small">${esc(b.text)}</span>${done ? `<span class="small">${esc(done)}</span>` : ''}${open ? `<span class="small">${esc(warnHoldLine())}</span>${selfClearOn({ review: OP.previewOn() }) ? '<button class="ghost" type="button" id="flagRecheck">Answer the safety questions again</button>' : ''}` : ''}</div>`;
 }
 // 20 Dec 2026 (QK decision G): until a clinician approves a self-clearance protocol (js/rehab-flow.js SELF_CLEAR), only a
 // physio or doctor can mark an urgent warning checked; answering the questions again on a later day does not clear it.
 // 21 Dec 2026: with the self-clear protocol on for review (SELF_CLEAR.approved), the line also says the second route.
-const WARN_HOLD_LINE = SELF_CLEAR.approved
+// 23 Dec 2026 (Codex regression brief, Phase 2): the second route is named, and its button offered, only where a
+// re-answer can really clear: a signed protocol, or the owner preview while it is on for review (js/rehab-flow.js selfClearOn).
+const warnHoldLine = () => (selfClearOn({ review: OP.previewOn() })
   ? 'Training and step challenges stay off until a physio or doctor has checked this and marked it in Clinician mode on this phone, or, on a later day, you answer the safety questions again with no warning sign.'
-  : 'Training and step challenges stay off until a physio or doctor has checked this and marked it in Clinician mode on this phone.';
+  : 'Training and step challenges stay off until a physio or doctor has checked this and marked it in Clinician mode on this phone.');
 // The person's own open warning (answered with "OK", or from a programme since ended): the same advice, the emergency
 // number when it is an emergency, and how it is cleared. Shown on the rehab screen whether or not a programme runs.
 function warningCardHtml() {
@@ -5570,7 +5574,7 @@ function warningCardHtml() {
   return `<div class="alert ${w.level === 'emergency' ? 'emergency' : 'urgent'}" id="warnCard"><b>${esc(w.level === 'emergency' ? 'You reported an urgent warning sign' : 'You reported a warning sign')}</b>
     <span class="small">On ${esc(fmtDate(w.at))} you said yes to: ${esc((w.hits || []).join(' '))}</span><span class="small">${esc(a.title)}. ${esc(a.text)}</span>
     ${w.level === 'emergency' && a.number ? `<span class="emergency-num">${a.number}</span><span class="small">${esc(a.numberNote || '')}</span>` : ''}
-    <span class="small">${esc(WARN_HOLD_LINE)}</span></div>`;
+    <span class="small">${esc(warnHoldLine())}</span></div>`;
 }
 
 // 1. Safety screen: every question must be answered.
@@ -5620,9 +5624,10 @@ function openSafety(c, opts = {}) {
     if (recordWarning(S.rehab, level, hit, { where: opts.recheck ? 'recheck' : 'start' })) { persist(); try { renderToday(); } catch {} }
     if (opts.recheck && S.rehab?.active) {
       if (level) return showStop(level, hit);
-      const r = resolveFlag(S.rehab.active, 'safety-recheck', { level });
+      // 23 Dec 2026 (Codex P2): both records, one result; the words come from the activity decision after the recheck.
+      const r = recheckWarnings(S, { level, review: OP.previewOn() });
       persist(); closeSheet(); renderRehab(); renderToday();
-      return toast(r.ok ? 'Thanks. No warning sign today, so training and step suggestions are back on.' : r.why === 'clinician-needed' ? 'Thanks. A physio or doctor still needs to check the warning sign before training and step challenges come back.' : r.why === 'same-day' ? 'Please answer these again on a later day. Until then, training and step challenges stay off.' : 'Nothing to update.');
+      return toast(recheckMessage(r, gateNow()));
     }
     if (level === 'emergency') return showStop(level, hit);
     if (level) return showFlagWarning(level, hit, go);
@@ -5820,7 +5825,7 @@ function showPlan(c, info, a, findings = [], baseline = [], adj = { gentle: fals
   $('#tfStart') && ($('#tfStart').onclick = () => { S.rehab.intake = { cond: c.id, info: { ...info, tested: true }, a, queue, idx: 0, results: [], startedAt: Date.now() }; persist(); openScreenRunner(); });
   $('#startPlan').onclick = () => {
     const now = Date.now(), cautious = untested || !!info.cautious;
-    const keptAck = carryFlag(S.rehab.active, info.flagAck || null, { now }); // 19 Dec 2026 (journey brief check 10)
+    const keptAck = carryFlag(S.rehab.active, info.flagAck || null, { now, review: OP.previewOn() }); // 19 Dec 2026 (journey brief check 10)
     S.rehab.active = { cond: c.id, startedAt: now, phase: 0, phaseStartedAt: now, injured: side, postOp: info.postOp, diagnosed: info.diagnosed,
       acts: a.acts.map(x => x.name), psfs: a.acts.length ? [{ at: now, score: psfsScore(a.acts.map(x => x.v)), ratings: a.acts.map(x => x.v) }] : [],
       usualMorning: a.usualMorning, checkins: [], tests: baseline.map(t => ({ ...t })), kneeTests: [], notes: [],
@@ -6062,7 +6067,7 @@ async function askNotifyPermission() {
 let remindSig = null;
 async function syncRehabReminders(force = false) {
   const LN = globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications; if (!LN) return;
-  const list = rehabReminders(plan()), sig = JSON.stringify(list.map(r => [r.id, r.at]));
+  const list = rehabSchedule(S), sig = JSON.stringify(list.map(r => [r.id, r.at])); // 23 Dec 2026 (Codex P6): [] when notifications are "Off", so the pending ones are cancelled below
   if (!force && sig === remindSig) return;
   try {
     await LN.cancel({ notifications: Array.from({ length: REMIND_MAX }, (_, i) => ({ id: REMIND_ID_BASE + i })) });
@@ -6075,8 +6080,8 @@ async function syncRehabReminders(force = false) {
 // Web: while the app is open, show the rehab reminder that has fallen due.
 async function checkRehabReminder() {
   if (globalThis.Capacitor?.isNativePlatform?.() || !('Notification' in window) || Notification.permission !== 'granted') return;
-  const p = S.rehab?.active, shown = S.rehab?.remindShown || [];
-  const r = p && reminderDue(p, { shown }); if (!r) return;
+  const shown = S.rehab?.remindShown || [];
+  const r = rehabAlertNow(S); if (!r) return; // 23 Dec 2026 (Codex P6): reads the notification preference and quiet hours
   try {
     const reg = await navigator.serviceWorker?.getRegistration?.();
     const t = LNX.lockText(r); reg ? reg.showNotification(t.title, { body: t.body, icon: 'icons/icon-192.png', tag: 'qk-rehab' }) : new Notification(t.title, { body: t.body, tag: 'qk-rehab' });
@@ -7340,8 +7345,8 @@ $('#obRoute').onclick = e => {
   // A changed mind (Back, then another focus): drop what belonged to the earlier choice.
   if (obArea !== 'performance') delete S.athlete; if (obArea !== 'rehab') delete S.profile.injuryArea; if (!obHybrid) delete S.hybridOffer; delete S.profile.goal; obGoalKey = null;
   // (No pose-model warm-up here: it blocks the main thread for seconds; the camera screens load it when they open.)
-  if (obHybrid) { S.profile.area = 'physical'; S.profile.focus = 'train'; obGoalKey = 'hybrid'; S.profile.goal = 'hybrid'; persist(); return toLifeOrQs(); }
-  S.profile.area = obArea; S.profile.focus = b.dataset.focus; persist();
+  if (obHybrid) { S.profile.area = 'physical'; S.profile.focus = 'train'; obGoalKey = 'hybrid'; S.profile.goal = 'hybrid'; noteRoute(S, 'physical'); persist(); return toLifeOrQs(); }
+  S.profile.area = obArea; S.profile.focus = b.dataset.focus; noteRoute(S, obArea); persist(); // 23 Dec 2026 (Codex P7): the route they arrived by, kept once
   if (obArea !== 'physical' && obArea !== 'performance') { obGoalKey = journey.goalFor(obArea); if (obGoalKey) S.profile.goal = obGoalKey; persist(); }
   toLifeOrQs();
 };
@@ -7950,7 +7955,7 @@ function adoptDraft(d) {
   obAth = r === 'sport' && P('sport') ? { sport: P('sport'), role: P('role'), level: P('level'), phase: P('season') } : null;
   if (r === 'hybrid' && P('split')) { const [g, rr] = String(P('split')).split(':').map(Number); obHyb = { ...obHybDefault(), active: P('activeDays') || g + rr, gym: g, run: rr, runDows: P('runDays') || [], doubles: !!P('doubles') }; }
   else if (r !== 'hybrid') obHyb = null;
-  if (r) { S.profile.area = SD.route(r).area; S.profile.focus = SD.route(r).focus; if (obGoalKey) S.profile.goal = obGoalKey; }
+  if (r) { S.profile.area = SD.route(r).area; S.profile.focus = SD.route(r).focus; noteRoute(S, S.profile.area); if (obGoalKey) S.profile.goal = obGoalKey; }
 }
 function resumeObDraft(d) { adoptDraft(d); (OB_DRAW[d.screen === 'obRole' ? 'obSport' : d.screen] || toAbout)(); }
 {
@@ -8015,7 +8020,7 @@ ENTRY.init({
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) REL.watchUpdates(); // 22 Dec 2026 (reliability.md): registers sw.js and applies a new build when it is safe
 // 23 Dec 2026 (build 2, backend): the "must update" switch (js/must-update.js, app-status.json). Off while minBuild is 0.
 loadBuildId().catch(() => null).then(() => import('./must-update.js')).then(m => m.watch({ build: () => buildId(), native: !!globalThis.Capacitor?.isNativePlatform?.() })).catch(() => {}); // also reads the build ID for diagnostics and reports (js/build.js); never blocks start-up
-window.__shred = { S, CONFIG, tab: (id, how) => tab(id, how), nav: () => navStack.map(e => ({ ...e })), twin: () => twinUI, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), openSetup: k => openSetup(k), timerMins: k => sessionCap.withDose(LIB[k], (dayItems() || []).find(x => x[0] === k)).mins, progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabReminders(plan()), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile),
+window.__shred = { S, CONFIG, tab: (id, how) => tab(id, how), nav: () => navStack.map(e => ({ ...e })), twin: () => twinUI, hybrid: () => hybridMod(), openOverview: () => openOverview(), openWorkLog: ids => openWorkLog(ids), dayItems: () => dayItemsRaw(), openSetup: k => openSetup(k), timerMins: k => sessionCap.withDose(LIB[k], (dayItems() || []).find(x => x[0] === k)).mins, progressionLines: () => progressionLines(), recoveryNow: () => recoveryNow(), rxFor: k => rxFor(k), openPastLog: (k, add) => openPastLog(k, add), openDischarge: () => openDischarge(), openOutcome: id => openOutcome(id), openReading: t => openReading(t), openRemind: () => openRemind(), rehabReminders: () => rehabSchedule(S), renderRehab: () => renderRehab(), showProgram: id => showProgram(id), openShare: () => openShare(), rehabRecord: () => rehabRecord(plan(), S.profile),
   jumpCard: r => jumpHTML({ ...r, avg: testAverage(r.jumps) }, jumpDayReadiness(S.jumps, Date.now(), testAverage(r.jumps))) /* build 2: the jump result card, for tests/jump-avg-ui.cjs */ };
 // Demo devices only (qk_demo): feed one movement-check result with made-up skeleton frames, as a finished camera
 // check would, so the browser tests can reach the rehab 3D view without a camera. Same storeRom path as the camera.
@@ -8640,14 +8645,21 @@ let wl = S.wl?.day === new Date().toDateString() && !S.wl.done ? S.wl : null, wl
 // question. One rule (js/workout-evidence.js allPlannedLogged) for this and the Finish button. Runs on every save, and
 // only does the sums when a set, the exercise list or the record changed. Today's open workout only: the planned sets
 // are today's plan.
-const wlCounts = w => Object.fromEntries((w.ids || []).map(k => [k, WL.todaySets(WL.forWorkout(S.sessions, w), k, Date.now(), WL.workoutSince(w)).filter(s => s.type !== 'W').length]));
+// 23 Dec 2026 (Codex regression brief, Phase 5): genuine working sets only (js/evidence.js workingSetCounts). Was every
+// non-demo, non-warm-up row, so an invalid, deleted or duplicated row could complete a workout.
+const wlCounts = w => { const now = Date.now(), since = WL.workoutSince(w, now); return workingSetCounts(WL.forWorkout(S.sessions, w, now).filter(s => s.at >= since), w.ids || [], now); };
 const wlPlanned = w => Object.fromEntries((w.ids || []).map(k => [k, plannedSets(k)]));
 let wlAutoSig = '';
 function wlAutoFinish() {
   const w = S.wl; if (!w?.identity || w.review || w.day !== todayKey() || !w.ids?.length) return;
-  const counts = wlCounts(w), sig = [w.identity.workoutId, JSON.stringify(counts), (S.opportunities || []).length, w.autoDone || 0].join('|');
+  // 23 Dec 2026 (Codex P5): the planned sets are part of the signature, so a plan lowered after the sets were logged
+  // is noticed. They are only worked out once every exercise has a working set (no workout can be complete before
+  // that) or an automatic finish may need taking back, so an ordinary save stays cheap.
+  const counts = wlCounts(w), near = !!w.autoDone || w.ids.every(k => counts[k] > 0), planned = near ? wlPlanned(w) : null;
+  const sig = WEV.autoSig(w, counts, planned, (S.opportunities || []).length);
   if (sig === wlAutoSig) return; wlAutoSig = sig;
-  const rec = WEV.autoOutcome(S, w, { counts, planned: wlPlanned(w) });
+  if (!planned) return;
+  const rec = WEV.autoOutcome(S, w, { counts, planned });
   if (rec?.status === 'completed' && !w.done) { try { toast('All planned sets logged. Workout saved as done.'); } catch {} }
 }
 function wlOpen() {

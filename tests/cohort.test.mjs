@@ -72,11 +72,17 @@ const atD = (k, h = 10) => at(k, h, '+04:00');
   ok('5b onboarding by route: a one-person route and its complement are not published', !!r && !Object.keys(r.onboarding.byRoute).length && r.onboarding.otherRoutes === 8 && r.onboarding.started === 8 && r.onboarding.completed === null && r.onboarding.dropOffOther === 8 && !JSON.stringify(r.onboarding).includes('ob4'), r?.onboarding);
   // 17 Dec 2026 (owner's brief §5B): these members have dates only, so the elapsed 24-hour measure is unavailable and the
   // same 5 of 8 is reported as "on day 0 or day 1". Was: r.activation24h.num === 5 && den === 8.
-  ok('5c dates only: activation "on day 0 or day 1", elapsed 24 h marked unavailable', !!r && r.activationDay01.num === 5 && r.activationDay01.den === 8 && r.activation24h.status === 'unavailable' && r.activation24h.num == null, { a: r?.activation24h, d: r?.activationDay01 });
-  ok('5d exact D1 / D7 / D30 (action on that exact day)', !!r && r.D1.num === 2 && r.D7.num === 2 && r.D30.num === 2, { D1: r?.D1, D7: r?.D7, D30: r?.D30 });
+  // 23 Dec 2026 (Codex regression brief, Phase 6), deliberate change: a measure's numerator is now a protected cell
+  // (1 to minCell−1 people, or that many left over, is withheld with its rate and the median). The arithmetic below
+  // is unchanged and is read from a report with the protection switched off on purpose (minCell: 1); the new check
+  // after it asserts that the default report withholds the same small figures.
+  const raw = C.cohortReport ? C.cohortReport(members, { now: at('2026-12-17'), minCohort: 5, minCell: 1 }) : null;
+  ok('5c dates only: activation "on day 0 or day 1", elapsed 24 h marked unavailable', !!raw && raw.activationDay01.num === 5 && raw.activationDay01.den === 8 && raw.activation24h.status === 'unavailable' && raw.activation24h.num == null && r.activation24h.status === 'unavailable', { a: raw?.activation24h, d: raw?.activationDay01 });
+  ok('5d exact D1 / D7 / D30 (action on that exact day)', !!raw && raw.D1.num === 2 && raw.D7.num === 2 && raw.D30.num === 2, { D1: raw?.D1, D7: raw?.D7, D30: raw?.D30 });
+  ok('5d2 protected report: 2 of 8, 3 of 8 and 5 of 8 (3 left over) are withheld with their rates', !!r && [r.D1, r.D7, r.D30, r.week2, r.month1, r.activationDay01].every(x => x.status === 'suppressed' && x.num == null && x.rate == null && x.den === 8) && r.medianDaysToFirst === 0, { D1: r?.D1, d01: r?.activationDay01, med: r?.medianDaysToFirst });
   ok('5e D90 is pending (immature cohort), never 0 or failed', !!r && r.D90.status === 'pending' && r.D90.num == null, r?.D90);
-  ok('5f week-two return (days 7-13) and rolling month (days 28-34) are separate', !!r && r.week2.num === 3 && r.month1.num === 3, { w2: r?.week2, m1: r?.month1 });
-  ok('5g median time to first action, in days', !!r && r.medianDaysToFirst === 0, r?.medianDaysToFirst);
+  ok('5f week-two return (days 7-13) and rolling month (days 28-34) are separate', !!raw && raw.week2.num === 3 && raw.month1.num === 3, { w2: raw?.week2, m1: raw?.month1 });
+  ok('5g median time to first action, in days', !!raw && raw.medianDaysToFirst === 0, raw?.medianDaysToFirst);
   const small = C.cohortReport ? C.cohortReport(members.slice(0, 3), { now: at('2026-12-17'), minCohort: 5 }) : null;
   ok('5h small cohorts are suppressed, not shown', !!small && small.suppressed === true && small.D7 == null, small);
   ok('5i no targets are mixed in with results', !!r && !JSON.stringify(r).includes('target'));
@@ -165,7 +171,10 @@ const atD = (k, h = 10) => at(k, h, '+04:00');
   ok('8e 47 h 58 min does not, though it is still "day 1 or 2" by the calendar', A(mem(47 * H + 58 * M)) === false);
   ok('8f no action is "not activated"; a missing start time is unknown, not a fail', A(mem(null)) === false && A({ start: '2026-12-01' }) === null);
   const ten = [10 * M, 23 * H + 59 * M, 24 * H, 24 * H + M, 47 * H + 58 * M, null, 2 * H, 3 * H, 30 * H, 5 * M].map(d => mem(d));
-  const r = C.cohortReport(ten, { now: s0 + 3 * 864e5, minCohort: 10 });
+  // 23 Dec 2026 (Codex regression brief, Phase 6), deliberate change: 6 of 10 leaves a remainder of 4, a small group
+  // at minCell 10, so the default report withholds it (8g2). The count itself is checked with the protection off.
+  const r = C.cohortReport(ten, { now: s0 + 3 * 864e5, minCohort: 10, minCell: 1 });
+  { const p = C.cohortReport(ten, { now: s0 + 3 * 864e5, minCohort: 10 }).activation24h; ok('8g2 protected report: 6 of 10 is withheld (4 people are left over)', p.status === 'suppressed' && p.num == null && p.rate == null && p.den === 10, p); }
   ok('8g cohort: elapsed activation from timestamps (6 of 10)', r.activation24h.status === 'final' && r.activation24h.num === 6 && r.activation24h.den === 10, r.activation24h);
   const early = C.cohortReport(ten, { now: s0 + 20 * H, minCohort: 10 });
   ok('8h incomplete follow-up (under 24 h for the cohort): pending, never a low rate', early.activation24h.status === 'pending' && early.activation24h.num == null, early.activation24h);
@@ -174,7 +183,7 @@ const atD = (k, h = 10) => at(k, h, '+04:00');
   const dst = m => A({ startAt: d0, firstActionAt: d0 + m });
   ok('8i DST: 24 h elapsed across the clock change counts, 24 h 01 min does not (by elapsed time, not wall clock)', dst(24 * H) === true && dst(24 * H + M) === false);
   const mixed = ten.slice(0, 9).concat([{ start: '2026-12-01', days: ['2026-12-01'], route: 'physical', onboarded: true }]);
-  const rm = C.cohortReport(mixed, { now: s0 + 3 * 864e5, minCohort: 10 });
+  const rm = C.cohortReport(mixed, { now: s0 + 3 * 864e5, minCohort: 10, minCell: 1 }); // 23 Dec 2026 (Codex P6): small-cell protection off, this check is about which measure is available
   ok('8j one member with dates only: elapsed activation unavailable, day 0 or 1 still reported', rm.activation24h.status === 'unavailable' && rm.activationDay01.status === 'final', { a: rm.activation24h, d: rm.activationDay01 });
   // 18 Dec 2026 (brief §5): the other clock change. Europe/London starts summer time on 29 Mar 2026, so 24 elapsed
   // hours from 23:55 GMT on the 28th end at 00:55 BST on the 30th (25 h by the wall clock).
@@ -195,7 +204,12 @@ const atD = (k, h = 10) => at(k, h, '+04:00');
   const now = at('2026-12-17');
   const before = C.cohortReport(old, { now, minCohort: 10 });
   const after = C.cohortReport(old.concat([M('2026-12-16', [0])]), { now, minCohort: 10 });
-  ok('9a a newcomer does not turn a finished cohort\'s D7 back into pending', before.D7.status === 'final' && after.D7.status === 'final' && after.D7.num === 4 && after.D7.den === 10 && after.D7.pendingCohorts === 1, after.D7);
+  // 23 Dec 2026 (Codex regression brief, Phase 6), deliberate change: 4 of 10 is a small cell at minCell 10, so the
+  // protected report says "suppressed" (never "pending") before and after the newcomer; the count is read with the
+  // protection off.
+  const beforeRaw = C.cohortReport(old, { now, minCohort: 10, minCell: 1 }), afterRaw = C.cohortReport(old.concat([M('2026-12-16', [0])]), { now, minCohort: 10, minCell: 1 });
+  ok('9a a newcomer does not turn a finished cohort\'s D7 back into pending', beforeRaw.D7.status === 'final' && afterRaw.D7.status === 'final' && afterRaw.D7.num === 4 && afterRaw.D7.den === 10 && afterRaw.D7.pendingCohorts === 1, afterRaw.D7);
+  ok('9a2 protected report: the finished cohort stays finished (suppressed, not pending) and its count is withheld', before.D7.status === 'suppressed' && after.D7.status === 'suppressed' && after.D7.num == null && after.D7.den === 10 && after.D7.pendingCohorts === 1, after.D7);
   ok('9b immature and mature windows are never pooled (the newcomer is not in the denominator)', after.D7.den === 10 && after.D7.cohorts.join() === '2026-11-02');
   ok('9c the newcomer\'s one-person cohort row is suppressed, the finished one is shown', after.cohorts.find(c => c.week === '2026-12-14')?.suppressed === true && after.cohorts.find(c => c.week === '2026-11-02')?.members === null, after.cohorts);
 }

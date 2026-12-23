@@ -1,0 +1,12 @@
+decision matrix · Asia/Dubai · 50000 cases · seed 20261223 · 9755 ms
+PASS   1 valid        cases 5000  accepted 5000  refused 0  unintended 0  prohibited 0  wrong 0  {}
+PASS   2 coach-lock   cases 5000  accepted 0  refused 5000  unintended 0  prohibited 0  wrong 0  {"coach-lock":5000}
+PASS   3 disappears   cases 5000  accepted 0  refused 5000  unintended 0  prohibited 0  wrong 0  {"no-session":5000}
+PASS   4 replaced     cases 5000  accepted 0  refused 5000  unintended 0  prohibited 0  wrong 0  {"replaced":5000}
+PASS   5 unplanned    cases 5000  accepted 0  refused 5000  unintended 0  prohibited 0  wrong 0  {"no-session":5000}
+PASS   6 started      cases 5000  accepted 0  refused 5000  unintended 0  prohibited 0  wrong 0  {"started":2453,"done":2547}
+PASS   7 safety-hold  cases 5000  accepted 0  refused 5000  unintended 0  prohibited 0  wrong 0  {"restricted":5000}
+PASS   8 plan-rev     cases 5000  accepted 0  refused 5000  unintended 0  prohibited 0  wrong 0  {"stale":5000}
+PASS   9 superseded   cases 5000  accepted 0  refused 5000  unintended 0  prohibited 0  wrong 0  {"superseded":5000}
+PASS  10 account      cases 5000  accepted 0  refused 5000  unintended 0  prohibited 0  wrong 0  {"account":5000}
+stale offers accepted: 0 · unintended writes: 0 · prohibited adjustments: 0 · wrong valid: 0 · setup failures: 0

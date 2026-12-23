@@ -96,10 +96,10 @@ export function flagOpen(ack) {
  * and a clean answer set: level must be null) or 'clinician' (needs a name). Returns { ok, why } and, when ok, records
  * ack.resolved and a log note. Never deletes the acknowledgement: the history stays on the programme and report.
  */
-export function resolveFlag(plan, how, { now = Date.now(), level = null, by = null } = {}) {
+export function resolveFlag(plan, how, { now = Date.now(), level = null, by = null, review = false, protocol = SELF_CLEAR } = {}) {
   const ack = plan?.flagAck;
   if (!flagOpen(ack)) return { ok: false, why: 'none' };
-  const r = resolveAck(ack, how, { now, level, by }); if (!r.ok) return r;
+  const r = resolveAck(ack, how, { now, level, by, review, protocol }); if (!r.ok) return r;
   (plan.notes ||= []).push({ at: now, kind: 'safety', text: how === 'clinician'
     ? `Warning sign from ${dayOf(ack.at)} marked checked by ${String(by).trim()} (clinician mode).`
     : `Safety questions answered again with no warning sign. The warning sign from ${dayOf(ack.at)} no longer holds back other activity.` });
@@ -112,12 +112,12 @@ export function resolveFlag(plan, how, { now = Date.now(), level = null, by = nu
  * ONLY under a clinician-approved self-clearance protocol (SELF_CLEAR, QK decision G, 20 Dec 2026); until then the
  * open warning is carried over unchanged. A new warning (newAck) always wins.
  */
-export function carryFlag(prev, newAck, { now = Date.now() } = {}) {
+export function carryFlag(prev, newAck, { now = Date.now(), review = false, protocol = SELF_CLEAR } = {}) {
   if (newAck) return newAck;
   const ack = prev?.flagAck;
   if (!flagOpen(ack)) return null;
-  if (dayOf(ack.at) === dayOf(now) || !SELF_CLEAR.approved) return ack;
-  return { ...ack, resolved: { at: now, how: 'safety-recheck' } };
+  if (dayOf(ack.at) === dayOf(now) || !selfClearOn({ review, protocol })) return ack; // 23 Dec 2026 (Codex P2): unsigned → carried open
+  return { ...ack, resolved: { at: now, how: 'safety-recheck', ...(reviewOnly({ review, protocol }) ? { review: true } : {}) } };
 }
 
 /* ---------- Urgent warnings that stay until checked (QK decision G, 20 Dec 2026) ----------
@@ -138,9 +138,26 @@ export function carryFlag(prev, newAck, { now = Date.now() } = {}) {
 // signed. Turn it off again with approved: false.
 export const SELF_CLEAR = Object.freeze({ approved: true, review: true, signed: false, by: null, date: '2026-12-21', protocol: 'docs/rehab/self-clear-protocol.md' });
 
-function resolveAck(ack, how, { now = Date.now(), level = null, by = null } = {}) {
+
+/* 23 Dec 2026 (Codex regression brief, Phase 2): the review switch is not client authorisation.
+ * Reproduced: with the protocol on for review and unsigned, a client's clean re-answer on a later day lifted an urgent
+ * warning, although docs/rehab/self-clear-protocol.md itself says "Sign below before the pilot or any real client uses
+ * rehab". Now a client's re-answer clears only when the protocol is SIGNED by a named clinician (signed:true and `by`).
+ * While it is only on for review (review:true, unsigned), the route works inside internal review alone: the caller
+ * passes review:true, which js/app.js sets from the owner preview (a sandbox of made-up people whose data is thrown
+ * away). A clearance made that way is marked review:true on the record. SELF_CLEAR itself is unchanged, and nothing
+ * here signs it: only QK and the physio do, by editing the line above. Cautious choice made while QK was away; to go
+ * back to the 21 Dec behaviour on every phone, sign the protocol (or make selfClearOn return protocol.approved). */
+export function selfClearOn({ review = false, protocol = SELF_CLEAR } = {}) {
+  if (!protocol?.approved) return false;
+  if (protocol.signed === true && String(protocol.by || '').trim()) return true;
+  return protocol.review === true && review === true;
+}
+const reviewOnly = ({ review = false, protocol = SELF_CLEAR } = {}) => selfClearOn({ review, protocol }) && !(protocol.signed === true && String(protocol.by || '').trim());
+
+function resolveAck(ack, how, { now = Date.now(), level = null, by = null, review = false, protocol = SELF_CLEAR } = {}) {
   if (how === 'safety-recheck') {
-    if (!SELF_CLEAR.approved) return { ok: false, why: 'clinician-needed' };
+    if (!selfClearOn({ review, protocol })) return { ok: false, why: 'clinician-needed' };
     if (level) return { ok: false, why: 'still-flagged' };
     if (dayOf(ack.at) === dayOf(now)) return { ok: false, why: 'same-day' };
   } else if (how === 'clinician') {
@@ -148,7 +165,7 @@ function resolveAck(ack, how, { now = Date.now(), level = null, by = null } = {}
   } else return { ok: false, why: 'route' };
   // 21 Dec 2026 (QK 4.7 brief B1-5): the name comes from clinician mode on this phone (a PIN the clinician set), not
   // from a register, so the record says it is unverified; the app never shows it as a verified clinician.
-  ack.resolved = { at: now, how, ...(by ? { by: String(by).trim() } : {}), ...(how === 'clinician' ? { verified: false } : {}) };
+  ack.resolved = { at: now, how, ...(by ? { by: String(by).trim() } : {}), ...(how === 'clinician' ? { verified: false } : {}), ...(how === 'safety-recheck' && reviewOnly({ review, protocol }) ? { review: true } : {}) };
   return { ok: true, why: how };
 }
 
@@ -189,4 +206,32 @@ export function resolveWarning(rehab, how, opts = {}) {
     ? `Warning sign from ${dayOf(w.at)} marked checked by ${String(opts.by).trim()} (clinician mode).`
     : `Safety questions answered again with no warning sign. The warning sign from ${dayOf(w.at)} no longer holds back other activity.` });
   return r;
+}
+
+/**
+ * 23 Dec 2026 (Codex regression brief, Phase 2): one re-answer, both records, one result.
+ * Reproduced: the recheck resolved the running programme's acknowledgement only and the app said training was back
+ * on, while the person's own warning record (rehab.warning) still held activity (js/activity-gate.js). Now the same
+ * clean answers are put to both records under the same rules, and `cleared` is true only when no warning is left
+ * open. Nothing is deleted: both records keep their dates and gain `resolved`.
+ * opts: { now, level, review, protocol }. Returns { ok (anything resolved), cleared, open, why, programme, person }.
+ */
+export function recheckWarnings(S, opts = {}) {
+  const none = { ok: false, why: 'none' }, p = S?.rehab?.active;
+  const programme = p ? resolveFlag(p, 'safety-recheck', opts) : none;
+  const person = S?.rehab ? resolveWarning(S.rehab, 'safety-recheck', opts) : none;
+  const open = !!openWarning(S), ok = programme.ok || person.ok;
+  const refused = [programme, person].find(r => !r.ok && r.why !== 'none');
+  return { ok, cleared: ok && !open, open, why: open ? (refused?.why || 'open') : ok ? 'safety-recheck' : 'none', programme, person };
+}
+/** The one short line after a re-answer. gate: js/activity-gate.js decision AFTER the recheck (null when unknown).
+ *  It never says activity is back unless the final decision says so. */
+export function recheckMessage(r, gate) {
+  if (r?.why === 'same-day') return 'Please answer these again on a later day. Until then, training and step challenges stay off.';
+  if (r?.why === 'clinician-needed') return 'Thanks. A physio or doctor still needs to check the warning sign before training and step challenges come back.';
+  if (r?.why === 'still-flagged') return 'A warning sign is still there, so training and step challenges stay off.';
+  if (!r?.ok) return 'Nothing to update.';
+  if (r.open || !gate) return 'Thanks. Your answers are saved. A warning sign on your rehab record still needs a physio or doctor to check it, so training and step challenges stay off.';
+  if (gate.exercise === false) return `Thanks. No warning sign today. ${gate.text}`;
+  return gate.steps === false ? 'Thanks. No warning sign today, so training suggestions are back on. Follow your rehab plan.' : 'Thanks. No warning sign today, so training and step suggestions are back on.';
 }

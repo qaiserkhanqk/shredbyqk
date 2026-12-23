@@ -69,10 +69,17 @@ export function proposeAwards(rows = [], members = {}, period, { places = MAX_PL
       for (let q = place + 1; q <= n; q++) slots.push({ place: q, state: 'waiting', why: `Depends on how the tie for place ${place} is settled.` });
       break;
     }
-    slots.push({ place, state: 'proposed', client_id: ok[i].client_id, score: ok[i].score });
+    slots.push({ place, state: 'proposed', client_id: ok[i].client_id, score: ok[i].score, exact: ok[i].exact }); // exact (23 Dec 2026, Codex P8): what decided the place
     i++;
   }
   return { slots, skipped };
+}
+
+/** The score to print beside a proposed place: the unrounded one when it differs from the whole points shown on the
+ *  board (70.2 beside a 70), so two places with the same whole number explain themselves. 23 Dec 2026 (Codex P8). */
+export function scoreText(slot = {}) {
+  const e = Number.isFinite(slot.exact) ? Math.round(slot.exact * 100) / 100 : null;
+  return String(e == null || Math.abs(e - slot.score) < 1e-9 ? slot.score : e);
 }
 
 // Published tie order. 1e-9: two unrounded scores that differ only by float noise are equal.

@@ -67,7 +67,11 @@ const rehabWith = (flagAck, extra = {}) => ({ rehab: { active: { cond: 'pfps', p
     // day, still a sign) still refuse; a later-day clean re-check now resolves it and keeps the history.
     ok('the self-clearance protocol is on for review and unsigned', RF.SELF_CLEAR?.approved === true && RF.SELF_CLEAR?.signed === false && RF.SELF_CLEAR?.by === null);
     const later = rehabWith(ack());
-    const r3 = RF.resolveFlag(later.rehab.active, 'safety-recheck', { now: tomorrow, level: null });
+    // 23 Dec 2026 (Codex regression brief, Phase 2), deliberate change: the unsigned review protocol no longer clears
+    // for a client; the checks below run inside internal review (review:true), and the client case is added first.
+    const client = rehabWith(ack()), r3c = RF.resolveFlag(client.rehab.active, 'safety-recheck', { now: tomorrow, level: null });
+    ok('unsigned protocol: a client\'s later-day clean re-check does not resolve it', !r3c.ok && r3c.why === 'clinician-needed' && activityGate(client, { now: tomorrow }).exercise === false, r3c);
+    const r3 = RF.resolveFlag(later.rehab.active, 'safety-recheck', { now: tomorrow, level: null, review: true });
     ok('later-day re-check with no warning sign resolves it under the review protocol', r3.ok && activityGate(later, { now: tomorrow }).exercise === true, r3);
     ok('the acknowledgement is kept, marked resolved by the re-check, with a note', later.rehab.active.flagAck?.resolved?.how === 'safety-recheck' && /answered again/.test(later.rehab.active.notes.at(-1).text));
     const cl = rehabWith(ack());
@@ -79,7 +83,8 @@ const rehabWith = (flagAck, extra = {}) => ({ rehab: { active: { cond: 'pfps', p
     // A replacement plan built from new answers (Update my answers / Review again).
     const prev = rehabWith(ack()).rehab.active;
     ok('replacing the plan the same day keeps the open warning', RF.carryFlag(prev, null, { now: now + 600e3 }) === prev.flagAck);
-    const carried = RF.carryFlag(prev, null, { now: tomorrow });
+    ok('unsigned protocol: for a client, replacing it on a later day carries the warning open', RF.flagOpen(RF.carryFlag(prev, null, { now: tomorrow }))); // 23 Dec 2026 (Codex P2)
+    const carried = RF.carryFlag(prev, null, { now: tomorrow, review: true });
     // 21 Dec 2026 (review protocol on): a replacement plan on a later day keeps the acknowledgement, resolved.
     ok('replacing it on a later day with clean answers keeps it, resolved by the re-check', carried?.at === prev.flagAck.at && !RF.flagOpen(carried) && carried.resolved?.how === 'safety-recheck');
     ok('a new warning on the new plan wins', RF.carryFlag(prev, ack('urgent', tomorrow), { now: tomorrow }).at === tomorrow);

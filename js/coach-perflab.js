@@ -206,8 +206,15 @@ async function openReplay(r, t = null) {
   box.innerHTML = '<p class="muted small" role="status">Loading the skeleton…</p>';
   try {
     const [K, U, A, RP] = await Promise.all([import('./skeleton3d.js'), import('./move-ui.js'), import('./anatomy-4d.js'), import('./replay-pose.js')]);
-    const skeleton = await K.loadSkeleton();
-    const frames = K.angleFrames(r.curves, r.deep.hidden || []);
+    // 23 Dec 2026 (Codex regression brief, Phase 10): the angle frames no longer wait for the skeleton asset. If the
+    // asset is missing, damaged or offline the same angles are listed as a table (hidden angles stay left out).
+    const { frames, skeleton, why } = await RP.prepareReplay({ makeFrames: () => K.angleFrames(r.curves, r.deep.hidden || []), loadSkeleton: () => K.loadSkeleton() });
+    if (!skeleton) {
+      U.ensureCss();
+      const tbl = U.anglesTable(frames, { dtype: 'angles' });
+      box.innerHTML = `<p class="muted small" role="status">The 3D skeleton could not be loaded${why === 'offline' ? ' (this computer is offline)' : ''}.` + (tbl ? ' The angles in this report are listed over time instead.</p>' + `<div class="mv-scroll" role="region" aria-label="Angles over time" tabindex="0">${tbl}</div><p class="muted small">${U.esc(confidenceLine(r))}</p>` : ' This report has no angles that can be listed.</p>');
+      return;
+    }
     const before = earlierReplay(t), dateOf = x => new Date(x.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
     // 17 Dec 2026 (brief §6): two trials are drawn together only when protocol, athlete, frame timing, camera set-up
     // and (for a squat) the phases match. Otherwise the comparison button is off and the reason is given.

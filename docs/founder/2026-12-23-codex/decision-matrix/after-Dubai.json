@@ -1,0 +1,136 @@
+{
+ "tool": "tools/decision-matrix/run.mjs",
+ "zone": "Asia/Dubai",
+ "seed": 20261223,
+ "perGroup": 5000,
+ "total": 50000,
+ "setupFailures": 0,
+ "ms": 9755,
+ "staleAccepted": 0,
+ "unintendedWrites": 0,
+ "prohibited": 0,
+ "wrong": 0,
+ "pass": true,
+ "groups": {
+  "valid": {
+   "cases": 5000,
+   "accepted": 5000,
+   "refused": 0,
+   "unintendedWrites": 0,
+   "prohibited": 0,
+   "wrong": 0,
+   "reasons": {},
+   "pass": true
+  },
+  "coach-lock": {
+   "cases": 5000,
+   "accepted": 0,
+   "refused": 5000,
+   "unintendedWrites": 0,
+   "prohibited": 0,
+   "wrong": 0,
+   "reasons": {
+    "coach-lock": 5000
+   },
+   "pass": true
+  },
+  "disappears": {
+   "cases": 5000,
+   "accepted": 0,
+   "refused": 5000,
+   "unintendedWrites": 0,
+   "prohibited": 0,
+   "wrong": 0,
+   "reasons": {
+    "no-session": 5000
+   },
+   "pass": true
+  },
+  "replaced": {
+   "cases": 5000,
+   "accepted": 0,
+   "refused": 5000,
+   "unintendedWrites": 0,
+   "prohibited": 0,
+   "wrong": 0,
+   "reasons": {
+    "replaced": 5000
+   },
+   "pass": true
+  },
+  "unplanned": {
+   "cases": 5000,
+   "accepted": 0,
+   "refused": 5000,
+   "unintendedWrites": 0,
+   "prohibited": 0,
+   "wrong": 0,
+   "reasons": {
+    "no-session": 5000
+   },
+   "pass": true
+  },
+  "started": {
+   "cases": 5000,
+   "accepted": 0,
+   "refused": 5000,
+   "unintendedWrites": 0,
+   "prohibited": 0,
+   "wrong": 0,
+   "reasons": {
+    "started": 2453,
+    "done": 2547
+   },
+   "pass": true
+  },
+  "safety-hold": {
+   "cases": 5000,
+   "accepted": 0,
+   "refused": 5000,
+   "unintendedWrites": 0,
+   "prohibited": 0,
+   "wrong": 0,
+   "reasons": {
+    "restricted": 5000
+   },
+   "pass": true
+  },
+  "plan-rev": {
+   "cases": 5000,
+   "accepted": 0,
+   "refused": 5000,
+   "unintendedWrites": 0,
+   "prohibited": 0,
+   "wrong": 0,
+   "reasons": {
+    "stale": 5000
+   },
+   "pass": true
+  },
+  "superseded": {
+   "cases": 5000,
+   "accepted": 0,
+   "refused": 5000,
+   "unintendedWrites": 0,
+   "prohibited": 0,
+   "wrong": 0,
+   "reasons": {
+    "superseded": 5000
+   },
+   "pass": true
+  },
+  "account": {
+   "cases": 5000,
+   "accepted": 0,
+   "refused": 5000,
+   "unintendedWrites": 0,
+   "prohibited": 0,
+   "wrong": 0,
+   "reasons": {
+    "account": 5000
+   },
+   "pass": true
+  }
+ },
+ "limits": "Synthetic, seeded cases against production functions. Not client data; no claim about real behaviour."
+}

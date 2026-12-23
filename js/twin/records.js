@@ -24,6 +24,7 @@ import { moodByDay, localDay } from '../daily-inputs.js';
 import { dailyRow } from './bridge.js';
 import { validDay, shift, groups as GROUPS } from './core.js';
 import { opportunityFacts } from '../workout-evidence.js';
+import { recordWhy, setKey } from '../evidence.js';
 
 // Library muscle names → the review's groups. 'Full body' maps to nothing (it says nothing about one group).
 export const GROUP_OF = Object.freeze({ Quads: 'Quads', Hamstrings: 'Hamstrings', Calves: 'Calves', Glutes: 'Glutes', Back: 'Back', Chest: 'Chest', Shoulders: 'Shoulders', Biceps: 'Arms', Triceps: 'Arms', Forearms: 'Arms', Core: 'Core' });
@@ -66,19 +67,33 @@ export function observationsFrom(S, { subject, day, now }) {
   return out;
 }
 
-const done = s => s && !s.demo && !s.deleted && !s.deletedAt && s.type !== 'W' && Number.isFinite(+s.at) && ((+s.reps > 0) || (+s.secs > 0) || (+s.mins > 0));
+/* 23 Dec 2026 (Codex regression brief, Phase 4): ONE evidence contract. Reproduced: a genuine workout 16 days ago plus
+ * a preview set today gave two training days and "back after 16 days" here, while js/firstaction.js (js/evidence.js)
+ * saw one genuine action. This file had its own test (not demo, not deleted, not a warm-up, some work), which let
+ * preview, aborted, invalid, draft, unconfirmed and future-dated sets through. It now asks js/evidence.js recordWhy,
+ * the same question Home, daily wins, goal records and the competition ask, so a set counts here exactly when it
+ * counts there. `now` is a real clock: the caller's, or the end of the review day when none is given (never Infinity). */
+const done = (s, now) => recordWhy('set', s, now) === null;
+const dayEnd = day => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d + 1).getTime() - 1; };
+// What the workout's own outcome record says (js/workout-evidence.js), in the twin's words. A partial session is real
+// work and is named partial; it is never shown as the whole planned session.
+const OUTCOME = { completed: 'completed', stopped: 'partial', interrupted: 'partial', partial: 'partial' };
 /**
  * Completed workouts: [{ subject, id, day, ok, sport, surface, shoe, minutes, effort, groups, feel }].
  * The base workout never depends on the optional context (S.workoutContext[id]); unknown stays 'unknown' or null.
  */
-export function sessionsFrom(S, { subject, day, lib = {}, now = Infinity }) {
-  const by = new Map();
+export function sessionsFrom(S, { subject, day, lib = {}, now }) {
+  if (!Number.isFinite(now)) now = validDay(day) ? dayEnd(day) : Date.now();
+  const by = new Map(), seen = new Set();
   // 23 Dec 2026 (master brief §12 G): a workout stopped for a warning sign is never a completed workout. Its sets stay
   // in the training log; the review just does not count it (js/evidence.js gives the same answer: 'safety-stop').
-  const stops = opportunityFacts(S?.opportunities, now).filter(x => x.status === 'safety-stop');
+  const facts = opportunityFacts(S?.opportunities, now), stops = facts.filter(x => x.status === 'safety-stop');
   const stoppedW = new Set(stops.map(x => x.workoutId).filter(Boolean)), stoppedO = new Set(stops.filter(x => !x.workoutId).map(x => x.id));
+  const outcomeW = new Map(facts.filter(x => x.workoutId).map(x => [String(x.workoutId), x.status])), outcomeO = new Map(facts.map(x => [x.id, x.status]));
   for (const s of S?.sessions || []) {
-    if (!done(s)) continue;
+    if (!done(s, now)) continue;
+    // A set that arrives twice (a sync replay, a second device) is one set, in the workout it was first filed under.
+    const key = setKey(s); if (seen.has(key)) continue; seen.add(key);
     if ((s.workoutId && stoppedW.has(String(s.workoutId))) || (s.opportunityId && stoppedO.has(s.opportunityId))) continue;
     const d = s.workoutDay && validDay(s.workoutDay) ? s.workoutDay : localDay(+s.at);
     if (!validDay(d) || (validDay(day) && d > day)) continue;
@@ -103,7 +118,8 @@ export function sessionsFrom(S, { subject, day, lib = {}, now = Infinity }) {
     const effort = Number.isInteger(ctx.effort) && ctx.effort >= 1 && ctx.effort <= 10 ? ctx.effort : null;
     const feel = pain ? 'pain' : ['clear', 'sore'].includes(ctx.feel) ? ctx.feel : 'unknown';
     const tok = v => (typeof v === 'string' && /^[a-zA-Z0-9._-]{1,64}$/.test(v) ? v : 'unknown');
-    return { subject, id: w.id.replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 64) || 'w', day: w.day, ok: true, sport, surface: tok(ctx.surface), shoe: tok(ctx.shoe), minutes, effort, groups, feel };
+    const op = w.sets.find(s => s.opportunityId)?.opportunityId, outcome = OUTCOME[outcomeW.get(w.id) ?? outcomeO.get(op)] || 'unknown';
+    return { subject, id: w.id.replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 64) || 'w', day: w.day, ok: true, outcome, sport, surface: tok(ctx.surface), shoe: tok(ctx.shoe), minutes, effort, groups, feel };
   }).sort((a, b) => a.day.localeCompare(b.day));
 }
 

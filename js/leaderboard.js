@@ -199,10 +199,14 @@ export function displayName(p = {}) {
 }
 
 /** Rank among rows [{ score, me }], ties share a rank (1, 2, 2, 4). */
+// 23 Dec 2026 (Codex regression brief, Phase 8): a row that carries its unrounded score (exact, from monthTotals) is
+// ordered and ranked by it, so 70.2 is ahead of 70.0 although both show 70. Rows without it (the weekly board) rank
+// by their points as before. Two values that differ only by float noise (under 1e-9) share a rank.
 export function ranked(rows = []) {
-  const s = [...rows].sort((a, b) => b.score - a.score);
+  const v = r => (Number.isFinite(r.exact) ? r.exact : r.score), same = (a, b) => Math.abs(v(a) - v(b)) < 1e-9;
+  const s = [...rows].sort((a, b) => (same(a, b) ? 0 : v(b) - v(a)));
   let rank = 0;
-  return s.map((r, i) => { if (i === 0 || s[i - 1].score !== r.score) rank = i + 1; return { ...r, rank }; });
+  return s.map((r, i) => { if (i === 0 || !same(s[i - 1], r)) rank = i + 1; return { ...r, rank }; });
 }
 
 /** The Mondays of a month (weeks that start in it), up to and including the week asOf ('YYYY-MM-DD'). */
@@ -232,10 +236,21 @@ export function monthOfWeek(t = Date.now()) {
 export function monthTotals(rows = [], month, { asOf } = {}) {
   const weeks = weeksOfMonth(month, asOf), sum = new Map(), first = new Map();
   for (const r of rows) { const w = String(r.week).slice(0, 10); if (!first.has(r.client_id) || w < first.get(r.client_id)) first.set(r.client_id, w); }
-  for (const r of rows) if (weeks.includes(String(r.week).slice(0, 10))) sum.set(r.client_id, (sum.get(r.client_id) || 0) + r.score);
+  // 23 Dec 2026 (Codex regression brief, Phase 8): one row per member and week. The same week sent twice (a retried
+  // sync) counts once, and a corrected score replaces the earlier one: the row with the later updated_at, or, with
+  // no timestamps, the later one in the list. They were added together.
+  const one = new Map();
+  for (const r of rows) {
+    const w = String(r.week).slice(0, 10); if (!weeks.includes(w)) continue;
+    const k = `${r.client_id}|${w}`, had = one.get(k), t = x => Date.parse(x?.updated_at) || 0;
+    if (!had || t(r) >= t(had)) one.set(k, r);
+  }
+  for (const r of one.values()) sum.set(r.client_id, (sum.get(r.client_id) || 0) + r.score);
   return ranked([...sum].map(([client_id, total]) => {
     const n = Math.max(1, weeks.filter(w => w >= first.get(client_id)).length);
-    return { client_id, score: Math.round(total / n), total };
+    // exact: the unrounded average. The points shown stay whole (score); awards and ranks read exact, which is the
+    // first published tie-break (js/awards.js). Rounding it away made 70.2 and 70.0 a tie.
+    return { client_id, score: Math.round(total / n), exact: total / n, total };
   }));
 }
 

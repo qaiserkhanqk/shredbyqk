@@ -71,7 +71,11 @@ export const MAP_WORDS = Object.freeze({
  */
 export const MIN_SIGNALS = 2;        // [J]
 export const LIMITS = Object.freeze({ sleepMin: -30, mood: -0.5, stepsPct: -15, effort: 1, sessions: -2 }); // [J] per week vs the week before
-export function coordinated(s) {
+// 23 Dec 2026 (Codex regression brief, Phase 1): opts.gate is the one activity decision for today
+// (js/activity-gate.js activityGate, passed in by js/twin/twin-ui.js; this file stays pure). When it says no exercise,
+// the session line is left out; when it says no step challenge, the walk line is left out. What is still allowed
+// stays (bedtime, the Mind check-in), and the gate's own sentence explains the rest once. Nothing new is prescribed.
+export function coordinated(s, { gate = null } = {}) {
   // Pain logged this week goes to the existing pain check with the coach first; no training suggestion competes with it.
   if (s.sessions.some(r => r.day >= shift(s.day, -6) && r.feel === 'pain')) return null;
   const sig = [], c = k => { try { return compare(s, k, 7); } catch { return null; } };
@@ -88,12 +92,13 @@ export function coordinated(s) {
   // line is left out; sessions are never imagined. (This file does not know the plan; js/twin/twin-ui.js could pass it.)
   const trained = s.sessions.some(r => r.day >= shift(s.day, -13));
   const steps = [
-    trained ? 'Keep your planned sessions, but make them shorter this week, with the same exercises.' : null,
+    trained && gate?.exercise !== false ? 'Keep your planned sessions, but make them shorter this week, with the same exercises.' : null,
     has('sleep') ? 'Protect a regular bedtime for the next five nights.' : null,
-    has('steps') || has('sessions') ? 'On busy days, a 10-minute walk still counts.' : null,
+    (has('steps') || has('sessions')) && gate?.exercise !== false && gate?.steps !== false ? 'On busy days, a 10-minute walk still counts.' : null,
     has('mood') ? 'If low mood carries on, Mind has a short check-in, and talking to someone you trust helps.' : null,
+    gate?.restricted && gate.text ? gate.text : null,
   ].filter(Boolean);
-  return { signals: sig, title: 'One plan for this week', steps,
+  return { signals: sig, title: 'One plan for this week', steps, ...(gate?.restricted ? { gate: { reason: gate.reason, exercise: gate.exercise, steps: gate.steps } } : {}),
     uncertainty: 'Based on your own records for two weeks. Short weeks vary a lot; this is a suggestion, not a finding. Your plan does not change unless you choose.' };
 }
 

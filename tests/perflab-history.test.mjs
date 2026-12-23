@@ -11,7 +11,11 @@ import { readFileSync } from 'node:fs';
 
 let fail = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail !== '' ? '  — ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)).slice(0, 400) : ''}`); if (!ok) fail++; };
-const D = P.DAY_MS, T0 = new Date('2026-10-01T10:00:00+04:00').getTime(), MIN = 60000;
+// 23 Dec 2026 (Codex regression brief, Phase 11), deliberate fixture change: these modules date things by the phone's
+// own calendar day, so the fixtures are wall-clock times where the test runs (a date-time with no offset is local
+// time). They carried a fixed +04:00, which only meant "local" in Dubai, so the file failed in Karachi with the
+// product code unchanged. No assertion is weakened; the cross-midnight and travel checks below are added.
+const D = P.DAY_MS, T0 = new Date('2026-10-01T10:00:00').getTime(), MIN = 60000;
 const base = (extra = {}) => ({ sport: 'football', role: 'cm', sex: 'm', age: 24, massKg: 75, ready: true, results: {}, history: {}, checks: {}, ...extra });
 
 /* ---------- series, test days, personal best ---------- */
@@ -21,7 +25,10 @@ const base = (extra = {}) => ({ sport: 'football', role: 'cm', sex: 'm', age: 24
   const s = P.seriesFor(c, 'cmj');
   check('series: sorted oldest first, duplicates and nonsense rows dropped', s.length === 3 && s[0].v === 36 && s[2].v === 39.4, s);
   check('series: an unknown test id gives nothing', P.seriesFor(c, 'nope').length === 0 && P.seriesFor(null, 'cmj').length === 0);
-  check('series: the day is the local calendar day', s[0].day === '2026-10-01' && P.dayKey(new Date('2026-10-01T23:30:00+04:00').getTime()) === '2026-10-01' && P.dayKey(new Date('2026-10-02T00:10:00+04:00').getTime()) === '2026-10-02');
+  check('series: the day is the local calendar day', s[0].day === '2026-10-01' && P.dayKey(new Date('2026-10-01T23:30:00').getTime()) === '2026-10-01' && P.dayKey(new Date('2026-10-02T00:10:00').getTime()) === '2026-10-02');
+  { // Travel (23 Dec 2026): one instant, 23:30 in Dubai and 00:30 the next day in Karachi. The day shown is the local day of the phone reading it.
+    const instant = Date.parse('2026-10-01T23:30:00+04:00'), here = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(instant));
+    check('series: travel, the same instant is dated by the local day of the phone reading it', P.dayKey(instant) === here && ['2026-10-01', '2026-10-02'].includes(here), { here, key: P.dayKey(instant) }); }
   const ss = P.sessions('cmj', s);
   check('test days: two readings on one day make one row, valued at the best of them', ss.length === 2 && ss[0].v === 37.2 && ss[0].n === 2 && ss[0].min === 36 && ss[0].max === 37.2, ss);
   check('personal best: the highest jump', P.personalBest('cmj', ss).v === 39.4);

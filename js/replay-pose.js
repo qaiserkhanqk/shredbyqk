@@ -142,3 +142,16 @@ export function compareCheck(a, b, { phasesOf = null } = {}) {
   }
   return { ok: !reasons.length, reasons };
 }
+
+/**
+ * The replay's two inputs, prepared independently (23 Dec 2026, Codex regression brief, Phase 10). The angle frames
+ * come from the report and need no download; the reference skeleton is an asset that can be missing, damaged, offline
+ * or unsupported. The frames are built first and are returned whatever happens to the asset, so the screen can list
+ * the same angles as numbers. Returns { frames, skeleton, why }: why is null, 'missing' or 'offline'. Never throws.
+ */
+export async function prepareReplay({ makeFrames, loadSkeleton } = {}) {
+  let frames = [];
+  try { const f = makeFrames?.(); if (Array.isArray(f)) frames = f; } catch { frames = []; }
+  try { const skeleton = await loadSkeleton?.(); return skeleton ? { frames, skeleton, why: null } : { frames, skeleton: null, why: 'missing' }; }
+  catch { return { frames, skeleton: null, why: globalThis.navigator?.onLine === false ? 'offline' : 'missing' }; }
+}

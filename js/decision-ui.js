@@ -36,10 +36,19 @@ export function current() {
 export function recheck() {
   if (!X) return null;
   const f = facts(); if (!f) return null;
-  const why = D.invalidate(X.S, { now: f.now, day: f.day, account: f.member, planRev: f.planRev, gate: f.gate, session: f.session });
-  if (why && open) { open = null; X.closeSheet(); X.toast(why === 'restricted' ? 'Training is off today, so the shorter session was not used.' : 'That offer is out of date. Open it again.'); X.refresh?.(); }
+  // 23 Dec 2026 (Codex regression brief, Phase 3): the coach lock and today's exercises are part of the check too.
+  const why = D.invalidate(X.S, { now: f.now, day: f.day, account: f.member, planRev: f.planRev, gate: f.gate, session: f.session, items: f.items || [], locked: !!f.brain?.locked });
+  if (why) { try { X.persist(); } catch { /* dropped in memory at least */ } }
+  if (why && open) { open = null; X.closeSheet(); X.toast(why === 'restricted' ? 'Training is off today, so the shorter session was not used.' : stale(why)); X.refresh?.(); }
   return why;
 }
+// One short line for an offer that can no longer be used (23 Dec 2026, Codex Phase 3). Nothing else is changed.
+const stale = why => ({
+  'coach-lock': 'Your coach has set today\'s session, so it was not changed.',
+  'no-session': 'Today\'s session is no longer planned, so nothing was changed.',
+  replaced: 'Today\'s session has changed, so that offer no longer fits. Nothing was changed.',
+  started: 'A workout is in progress; it was not changed.', done: 'Today\'s session is already done, so nothing was changed.',
+}[why] ?? 'That offer is out of date. Open it again.');
 
 const refusal = r => ({
   restricted: r.text || 'Training is off today.', 'no-session': 'There is no session planned today.', done: 'Today\'s session is already done. Nice work.',
@@ -81,7 +90,7 @@ export function openTimeToday(minutes) {
     if (!probe.ok && probe.reason !== 'fits') { X.toast(refusal(probe)); if (probe.reason === 'restricted') X.go?.('train'); return false; }
     open = { proposal: null }; draw(askHTML()); return true;
   }
-  const r = D.timeProposal(X.S, n, { now: f.now, day: f.day, account: f.member, planRev: f.planRev, gate: f.gate, session: f.session, locked: f.brain?.locked });
+  const r = D.timeProposal(X.S, n, { now: f.now, day: f.day, account: f.member, planRev: f.planRev, gate: f.gate, session: f.session, locked: f.brain?.locked, items: f.items || [] });
   if (!r.ok) {
     if (r.reason === 'too-short' || r.reason === 'fits') { open = { proposal: null }; draw(askHTML(refusal(r))); return true; }
     X.toast(refusal(r)); if (r.reason === 'restricted') X.go?.('train'); return false;
@@ -102,9 +111,9 @@ function onClick(e) {
   if (act === 'keep' && !p) { open = null; X.closeSheet(); return X.toast('Kept as planned.'); }
   if (!f || !p) return;
   if (b.disabled) return; b.disabled = true; // a second tap does nothing; applyTime would refuse it anyway
-  const r = D.applyTime(X.S, p, act === 'accept' ? 'accept' : 'keep', { now: Date.now(), day: f.day, account: f.member, planRev: f.planRev, gate: f.gate, session: f.session, items: f.items || [] });
+  const r = D.applyTime(X.S, p, act === 'accept' ? 'accept' : 'keep', { now: Date.now(), day: f.day, account: f.member, planRev: f.planRev, gate: f.gate, session: f.session, items: f.items || [], locked: !!f.brain?.locked });
   open = null; X.persist(); X.closeSheet(); X.refresh?.();
-  if (!r.ok) { X.toast(r.reason === 'restricted' ? 'Training is off today, so nothing was changed.' : r.reason === 'started' ? 'A workout is in progress; it was not changed.' : 'That offer is out of date. Open it again.'); if (r.reason === 'restricted') X.go?.('train'); return; }
+  if (!r.ok) { X.toast(r.reason === 'restricted' ? 'Training is off today, so nothing was changed.' : stale(r.reason)); if (r.reason === 'restricted') X.go?.('train'); return; }
   X.toast(act === 'accept' ? `Today: about ${p.to.minutes} minutes. Your usual plan stays as it is.` : 'Kept as planned.');
 }
 
