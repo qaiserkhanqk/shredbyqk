@@ -76,6 +76,7 @@ import { decideLegacy, restoredLegacy } from './setsync.js'; // QK decision K (2
 import { decideShare, shareStatus, rehabRecord, recordCsv, exportName, endShare, endedCopies, removeEndedCopy } from './rehab-share.js';
 import { imagingOn, scanRulesOn } from './rehab-imaging.js'; // scan reports in rehab intake: flag OFF until QK approves (docs/medgemma2-recommendation.html)
 import * as IMG from './rehab-imaging-ui.js';
+import * as PCHECK from './program-check.js'; // 23 Dec 2026 (build 2): the plan per muscle and against ACSM 2026
 import * as TRX from './train-rx.js'; import * as TRXUI from './train-rx-ui.js'; // 23 Dec 2026 (build 2): what a signed condition rule does
 import { progressGate, mayAdvance } from './rehab-progress.js'; // 23 Dec 2026 (build 2): js/rehab-guard.js wired in; acts only once the physio's record is filled
 import * as REHABNOW from './rehab-now-ui.js'; // 22 Dec 2026 (five-star, rehab): the hold leads, sessions by week, dated trend, why lines
@@ -4931,9 +4932,10 @@ function openHistory(month = histMonth, day = histDay) {
     : outHTML || '<p class="muted small" style="margin:0">No training logged this day.</p>';
   openSheet(`<div class="stack" style="gap:14px">
     <div><span class="eyebrow">This week · sets per muscle</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.4rem">History</h2>
-      <p class="muted small" style="margin:4px 0 0">A common guideline for building muscle is about ${HIST.RANGE.lo}–${HIST.RANGE.hi} hard sets a week per muscle. Warm-up sets don't count.</p>
+      <p class="muted small" style="margin:4px 0 0">For building muscle, ${HIST.RANGE.lo} or more hard sets a week per muscle is the line. Warm-up sets don't count.</p>
       <p class="rest-key small"><span><span class="rest r-hi">●</span> trained hard in the last day</span><span><span class="rest r-mid">●</span> in the last 2–3 days</span><span>no dot: rested</span></p></div>
     <div class="mbars">${bars}</div>
+    ${(() => { try { const ap = activeProgram(); return ap ? PCHECK.planHtml(ap, LIB, wk) : ''; } catch { return ''; } })()}
     <div class="cal-nav"><button type="button" class="linkbtn" data-histm="-1" aria-label="Previous month">‹</button><b>${esc(title)}</b><button type="button" class="linkbtn" data-histm="1" aria-label="Next month">›</button></div>
     <div class="cal">${cal}</div>
     <div id="histDayBox"><span class="eyebrow">${esc(new Date(histDay + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}</span>${dayHTML}</div></div>`);

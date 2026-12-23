@@ -1,4 +1,5 @@
 import { visibleTests } from './fitnessage.js';
+import { weekAdherence, adherenceWeeks } from './train-adherence.js';
 // Coach dashboard model: turns synced rows into one card per client. Pure functions, unit tested.
 // Status, in plain words a coach can act on (17 Dec 2026, QK master prompt rev 3, section C "Replace blunt inactivity
 // rules"; was inactive / slipping / on track). Silence is not a signal: a late watch sync, a phone left at home, a
@@ -54,6 +55,7 @@ export function clientCard(p, sets = [], opens = [], checks = [], { now = Date.n
   // Expected by now: the goal spread over the week (e.g. 4 days, Thursday → about 2).
   const dayOfWeek = Math.floor((now - wk) / D) + 1, expected = Math.floor(goal * dayOfWeek / 7);
   const form = score(thisWeek), formPrev = score(lastWeek);
+  const adh = weekAdherence(thisWeek, { now, weekStart: wk, goal }); // a one-set day is a short session, not a full one
   const lastSet = sets[sets.length - 1] || null;
   const lastDay = lastSet ? sets.filter(s => dayKey(s.at) === dayKey(lastSet.at)) : [];
   // Personal bests this week: estimated 1RM above anything before this week.
@@ -77,11 +79,11 @@ export function clientCard(p, sets = [], opens = [], checks = [], { now = Date.n
     missed: `Said they'd skip ${care?.missed} planned sessions in 2 weeks`,
     form: formDrop ? `Form down from ${formPrev}% to ${form}%` : 'A form review is waiting',
     'no recent data': `Nothing synced for ${daysAway} days. Could be the phone, travel or a break`,
-  }[status] || (daysTrained >= goal ? 'Weekly goal hit' : `${daysTrained} of ${goal} days this week`);
+  }[status] || (adh.hit ? 'Weekly goal hit' : adh.line); // 23 Dec 2026 (build 2): full sessions, with short ones named apart (js/train-adherence.js)
   return {
     id: p.id, name: p.name || 'Client', goal: p.goal, program: p.program, status, reason,
     lastSeen, lastOpened, daysAway, openedToday: lastOpened != null && dayKey(lastOpened) === dayKey(now),
-    daysTrained, weeklyGoal: goal, sets: thisWeek.length, volume: Math.round(thisWeek.reduce((a, s) => a + (s.kg || 0) * (s.reps || 0), 0)),
+    daysTrained, adh, adhWeeks: adherenceWeeks(sets, { now, weekStart: wk, weeks: 6 }), weeklyGoal: goal, sets: thisWeek.length, volume: Math.round(thisWeek.reduce((a, s) => a + (s.kg || 0) * (s.reps || 0), 0)),
     form, formPrev, prs, topFault: topFault && { id: topFault[0], n: topFault[1] },
     lastWorkout: lastSet ? { at: lastSet.at, exercises: [...new Set(lastDay.map(s => s.name || names[s.ex] || s.ex))] } : null,
     cleanReps: clean, medal: rewardProgress(clean).earned.at(-1) || null,

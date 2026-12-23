@@ -537,7 +537,7 @@ export const CONDITIONS = [
     ] },
   { id: 'cuff', name: 'Shoulder pain lifting the arm (rotator cuff)', area: 'Shoulder', flags: R.shoulder, painLimit: 4, tests: ['shoulderFlexion', 'shoulderAbduction', 'shoulderER', 'shoulderIR'],
     about: 'Pain at the top or side of the shoulder when lifting the arm, often from overload of the rotator cuff tendons. Progressive strengthening is the usual first approach. Most improvement takes about 12 weeks, and surgery is not usually considered before a full exercise trial.',
-    evidence: 'Exercise is first-line (JOSPT 2025 rotator cuff guideline, from summaries: progressive resistance dosed to pain tolerance; no routine early scans). In the CSAW trial (Lancet 2018), decompression surgery was no better than placebo surgery for this type of shoulder pain. Progress is judged on strength compared with the other arm, not on range alone.',
+    evidence: 'Exercise is first-line (JOSPT 2025 rotator cuff guideline, PMID 40165544, from summaries: progressive resistance dosed to pain tolerance; no routine early scans). In the CSAW trial (Lancet 2018), decompression surgery was no better than placebo surgery for this type of shoulder pain. Progress is judged on strength compared with the other arm, not on range alone.',
     education: [SHOULDER_RAISE_PAIN], stopIf: SHOULDER_RAISE_STOP,
     phases: [
       P('Settle and activate', 2, 'Load the tendons gently with holds.', [['isoER', '5×30 s'], ['isoAbd', '5×30 s'], ['pendulum', '1–2 min'], ['walk', 'daily']], [pain(4), psfs(5)]),
@@ -835,7 +835,7 @@ export const CONDITIONS = [
   // ---------- Ankle & foot ----------
   { id: 'achilles', name: 'Achilles tendinopathy', area: 'Ankle & foot', flags: R.ankle, painLimit: 5, tests: ['calfRaiseEndurance', 'ankleDorsiflexion'], weeklyMorning: true,
     about: 'Overload of the Achilles tendon: morning stiffness and pain when starting to run. Tendons need progressive load. Complete rest makes them weaker. This programme is for pain in the middle of the tendon, a few centimetres above the heel. If the pain is where the tendon meets the heel bone, use the heel-bone version.',
-    evidence: 'JOSPT midportion Achilles guideline (2018, revised 2024): progressive loading at least 3 times a week, as heavy as you can tolerate, including eccentric and heavy slow resistance. Pain-monitoring model (Silbernagel 2007): up to 5/10 is OK if it settles by the next morning, and morning stiffness should not rise week to week.',
+    evidence: 'JOSPT midportion Achilles guideline (2024 revision, PMID 39611662): progressive loading at least 3 times a week, as heavy as you can tolerate, including eccentric and heavy slow resistance. Pain-monitoring model (Silbernagel 2007): up to 5/10 is OK if it settles by the next morning, and morning stiffness should not rise week to week.',
     phases: [
       P('Isometric loading', 2, 'Keep active with load you can tolerate.', [['isoCalf', '5×45 s'], ['calfRaise', '3×15 two legs'], ['walk', 'daily']], [pain(5), psfs(5)]),
       P('Heavy slow strength', 6, 'Build tendon capacity.', [['heelDrop', '3×15 straight and bent knee'], ['singleCalf', '3×12 slow'], ['seatedCalf', '3×15 heavy'], ['legPress', '3×10']], [pain(4), sym('calfRaiseEndurance', 80, 'Calf raise reps 80%+ of the other leg')]),

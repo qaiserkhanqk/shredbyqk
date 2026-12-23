@@ -3,8 +3,9 @@
 //
 // Sets per muscle: each working set counts 1 for the exercise's first (main) muscle and 0.5 for the others, the usual
 // way of counting "fractional" sets. Warm-up sets (type 'W') and demo sets don't count. The weekly range shown,
-// about 10–20 hard sets per muscle, is the range most hypertrophy research works in (e.g. Schoenfeld et al. 2017,
-// J Sports Sci 35:1073–1082, more weekly sets → more growth, up to roughly 20).
+// about 10–20 hard sets per muscle: 10 or more a week per muscle group is the line for size in the 2026 ACSM position
+// stand (PMID 41843416, checked 23 Dec 2026); the upper mark of 20 is from Schoenfeld et al. 2017 (J Sports Sci
+// 35:1073–1082: more weekly sets, more growth, up to roughly 20) and is [J] as a ceiling.
 // Recovery: a muscle trained hard needs roughly 48–72 hours before it is trained hard again; more sets that day,
 // longer. This is a simple time rule for picking the most rested session, not a measurement.
 const DAY = 864e5;

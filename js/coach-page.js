@@ -1,6 +1,7 @@
 // Coach dashboard page (coach.html): who's training, who isn't, what each client did, and one-tap messages.
 // With no server configured (js/cloud-config.js) it shows sample clients so the coach can try it.
 import { CLOUD, cloudOn } from './cloud-config.js';
+import { dayLine, ADH_RULE } from './train-adherence.js'; // 23 Dec 2026 (build 2): full and short sessions apart
 import { studioChoice, applyStudio } from './studio-shell.js';
 // QK Studio look for the coach desk (20 Dec 2026): same gate as the app (?qkTheme=studio or the studioShell switch, off),
 // styles only (css/studio-coach.css, desktop layout); every coach function is unchanged.
@@ -105,7 +106,7 @@ function render() {
   const list = state.cards.filter(c => (state.filter === 'all' || GROUP[c.status] === state.filter || c.status === state.filter) && tagOk(c.id) && (!q || c.name.toLowerCase().includes(q)));
   $('#cdList').innerHTML = list.map(c => `<button type="button" role="listitem" class="cd-row ${c.id === state.sel ? 'sel' : ''}" data-client="${esc(c.id)}">
       <span class="cd-dot ${statusCls(c.status)}" aria-label="${c.status}"></span><b>${esc(c.name)}</b>
-      <span class="nums"><strong>${c.daysTrained}/${c.weeklyGoal}</strong> days<span>${c.form == null ? '–' : c.form + '%'} form</span></span>
+      <span class="nums"><strong title="Full sessions${c.adh?.short ? ' plus short ones' : ''} out of the weekly goal">${c.adh ? c.adh.chip : `${c.daysTrained}/${c.weeklyGoal}`}</strong> ${c.adh ? 'full' : 'days'}<span>${c.form == null ? '–' : c.form + '%'} form</span></span>
       <span class="why">${esc(c.reason)} · last update ${ago(c.lastSeen)}${healthOf(c.id) != null ? ` · <span class="sc-chip ${healthOf(c.id) >= 75 ? 'good' : healthOf(c.id) >= 50 ? 'mid' : 'low'}">Health ${healthOf(c.id)}</span>` : ''}${habitChip(c.id)}${perfRowChips(c.id)}</span>${careChips(c.care).length ? `<span class="cd-care">${careChips(c.care).map(x => `<i>${esc(x)}</i>`).join('')}</span>` : ''}</button>`).join('') || '<p class="empty">No clients match.</p>';
   renderWeek(state);
   renderDesk(); // who needs me today, tag filter, review marks, programmes to several clients (js/coach-desk.js)
@@ -160,7 +161,10 @@ function renderDetail() {
     <div class="cd-kv">
       <span>Last opened the app</span><span>${c.lastOpened == null ? 'not in the last 10 weeks' : ago(c.lastOpened)}</span>
       <span>Last data received</span><span>${ago(c.lastSeen)}</span>
-      <span>Training days this week</span><span>${c.daysTrained} of ${c.weeklyGoal}</span>
+      <span>Sessions this week</span><span id="cdAdh">${c.adh ? esc(c.adh.line) : `${c.daysTrained} of ${c.weeklyGoal} days`}</span>
+      ${c.adh?.days.length ? `<span>Each day</span><span id="cdAdhDays">${c.adh.days.map(d => esc(dayLine(d))).join(' · ')}</span>` : ''}
+      ${c.adhWeeks?.some(w => w.full || w.short) ? `<span>Last 6 weeks (full + short)</span><span id="cdAdhWeeks">${c.adhWeeks.map(w => `${w.full}${w.short ? '+' + w.short : ''}`).join(' · ')}</span>` : ''}
+      ${c.adh ? `<span></span><span><details class="small" id="cdAdhWhy"><summary>What counts as full?</summary>${esc(ADH_RULE)}</details></span>` : ''}
       <span>Sets this week</span><span>${c.sets}</span>
       <span>Volume this week</span><span>${c.volume.toLocaleString()} kg</span>
       <span>Form score this week (last week)</span><span>${c.form == null ? '–' : c.form + '%'}${c.formPrev == null ? '' : ` (${c.formPrev}%)`}</span>
