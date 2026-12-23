@@ -51,6 +51,11 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   check('…Undo puts him back', await q.evaluate(() => !!document.querySelector('#cdTriageList > [data-trrow=d2]')));
   await q.click('#cdTriageList [data-triage=d4]'); await q.waitForTimeout(400);
   check('tapping a row opens that client', /Bilal Raza/.test(await text('#cdDetail h2')), await text('#cdDetail h2'));
+  // 23 Dec 2026 (build 2, training): the week is counted in full sessions, with short ones apart, and the rule is one tap away.
+  { const adh = await text('#cdAdh'), det = (await text('#cdDetail')).replace(/\s+/g, ' ');
+    check('the client card counts full sessions, never a one-set day as a session', /full session/.test(adh) && !/\bdays\b/.test(adh), adh);
+    check('"What counts as full?" is a fold with the rule in plain words', await q.evaluate(() => { const d = document.querySelector('#cdAdhWhy'); return !!d && d.tagName === 'DETAILS' && !d.open && /6 working sets/.test(d.textContent) && /20 minutes/.test(d.textContent); }));
+    check('load is spoken of as a change in load, never as injury risk', !/injury risk|risk of injury|at risk/i.test(det), (det.match(/.{30}(injury risk|risk of injury|at risk).{30}/i) || [])[0]); }
 
   // ---- private notes and tags ----
   check('the notes block says who can see it', /Only you see these/.test(await text('#cdNotes')) && /never sent to Bilal/.test(await text('#cdNotes')), await text('#cdNotes'));
