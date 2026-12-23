@@ -160,7 +160,7 @@ export const BLOOD_REGIONS = Object.freeze([
   { id: 'heart', label: 'Heart and blood vessels', about: 'Cholesterol and blood fats. These are linked to heart and blood-vessel health; they do not measure how the heart works.', ids: ['chol', 'ldl', 'hdl', 'nonhdl', 'tg', 'apob'], short: 'Heart', x: 57, y: 24 },
   { id: 'liver', label: 'Liver tests', about: 'Enzymes and proteins often included in liver tests. A change can have several causes.', ids: ['alt', 'ast', 'alp', 'ggt', 'bili', 'albumin', 'tprot'], short: 'Liver', x: 46, y: 30 },
   { id: 'kidney', label: 'Kidney tests', about: 'Filtration estimates and waste products. Other tests and your history add context.', ids: ['creat', 'egfr', 'urea', 'bun', 'urate'], short: 'Kidneys', x: 60, y: 36 },
-  { id: 'sugar', label: 'Blood sugar', about: 'A view of blood sugar. HbA1c reflects recent months; it does not measure how the pancreas works.', ids: ['hba1c', 'glucose', 'rglucose', 'insulin'], short: 'Blood sugar', x: 55, y: 33 },
+  { id: 'sugar', label: 'Blood sugar', about: 'A view of blood sugar. HbA1c reflects recent months; it does not measure how the pancreas works.', ids: ['hba1c', 'glucose', 'rglucose', 'insulin', 'finsulin', 'rinsulin'], short: 'Blood sugar', x: 55, y: 33 },
   { id: 'blood', label: 'Blood count and iron', about: 'Counts of blood cells and iron stores.', ids: ['hb', 'wbc', 'rbc', 'hct', 'mcv', 'mch', 'mchc', 'rdw', 'plt', 'neut', 'lymph', 'lymphpct', 'ferritin', 'iron', 'tibc', 'tsat', 'transferrin'], short: 'Blood count', x: 24, y: 33 },
   { id: 'thyroid', label: 'Thyroid tests', about: 'Thyroid hormone tests.', ids: ['tsh', 'ft4', 'ft3'], short: 'Thyroid', x: 50, y: 14 },
 ]);

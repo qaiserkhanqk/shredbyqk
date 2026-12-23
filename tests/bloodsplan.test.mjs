@@ -156,9 +156,12 @@ ok('every required marker has a rule', ['ferritin', 'hb', 'vitd', 'b12', 'hba1c'
   ok('nothing for the first 6 days', !BP.nudgeDue(S, SIGN + 6 * DAY));
   const n1 = BP.nudgeDue(S, SIGN + 7 * DAY);
   ok('day 7: the first reminder, tied to what bloods unlock for a woman', n1?.kind === 'first' && /We can link your cycle, cramps, mood and energy to your results/.test(n1.text), n1);
-  ok('…and the sex-specific list (women add prolactin)', /CBC \(complete blood count\).*Serum Ferritin.*25-OH Vitamin D.*Vitamin B12.*HbA1c.*Lipid Profile.*LFT.*RFT.*TSH.*Prolactin/.test(n1.text));
+  // 23 Dec 2026 (female brief, Layer 2): the reminder no longer lists tests. There is no default panel and no list by sex
+  // (prolactin for women, testosterone and SHBG for men are withdrawn). It says testing is optional.
+  ok('…and no test list by sex: testing is optional (no panel, no prolactin)', /Blood tests are optional/.test(n1.text) && !/CBC|Ferritin|Prolactin|TSH|Ask the lab for/.test(n1.text), n1.text);
   const M1 = BP.nudgeDue(fresh('male'), SIGN + 7 * DAY);
-  ok('men: "We can read your energy, recovery and hormones better", plus testosterone and SHBG', /We can read your energy, recovery and hormones better/.test(M1.text) && /Total Testosterone, SHBG/.test(M1.text) && !/Prolactin/.test(M1.text));
+  // 23 Dec 2026 (female brief, Layer 2): same change for men: the wording line stays, the default testosterone and SHBG list is gone.
+  ok('men: "We can read your energy, recovery and hormones better", with no default testosterone or SHBG list', /We can read your energy, recovery and hormones better/.test(M1.text) && !/Total Testosterone|SHBG|Prolactin|Ask the lab for/.test(M1.text) && /Blood tests are optional/.test(M1.text));
   // Weekly cadence and the one-a-week cap
   BP.markAsked(S, 'first', SIGN + 7 * DAY);
   ok('one a week: nothing on days 8–13', [8, 10, 13].every(d => !BP.nudgeDue(S, SIGN + d * DAY)));
@@ -190,7 +193,9 @@ ok('every required marker has a rule', ['ferritin', 'hb', 'vitd', 'b12', 'hba1c'
   ok('results uploaded: no "get tested" reminder', !BP.nudgeDue(R, SIGN + 7 * DAY) && !BP.nudgeDue(R, SIGN + 30 * DAY));
   const due = R.bloodPlan.markers.hb.retestAt, statusAtDue = BP.bloodsStatus(R, due);
   const r1 = BP.nudgeDue(R, due);
-  ok('retest date reached: a weekly retest reminder naming the marker', r1?.kind === 'retest' && /Retest due: Haemoglobin/.test(r1.text), r1);
+  // 23 Dec 2026 (female brief, Layer 2): the reminder still names the marker, but it is a point to discuss, not an instruction to
+  // retest on a date: her clinician decides if and when. It lists no tests to ask for.
+  ok('retest date reached: a weekly reminder naming the marker, as a point to discuss', r1?.kind === 'retest' && /a repeat of Haemoglobin/.test(r1.text) && /clinician/.test(r1.text) && !/Retest due|Ask the lab for/.test(r1.text), r1);
   BP.markAsked(R, 'retest', due);
   ok('…one a week until it is uploaded', !BP.nudgeDue(R, due + 3 * DAY) && !!BP.nudgeDue(R, due + W));
   R.longevity.bloods.push(e('hb', 145, 0, { lo: 120, hi: 155, at: due + W + DAY })); BP.update(R, due + W + DAY);
@@ -200,8 +205,11 @@ ok('every required marker has a rule', ['ferritin', 'hb', 'vitd', 'b12', 'hba1c'
   ok('notification planned for day 7 at 10:00', plan.length === 1 && new Date(plan[0].at).getHours() === 10 && plan[0].at - SIGN >= 6 * DAY && plan[0].at - SIGN <= 8 * DAY, plan);
   // What to test
   const wm = BP.whatToTest('male'), ww = BP.whatToTest('female');
-  ok('what to test: everyone gets the core panel', ['full blood count (CBC)', 'ferritin', 'vitamin D', 'vitamin B12', 'HbA1c', 'lipid profile', 'liver and kidney tests', 'TSH'].every(t => wm.core.includes(t) && ww.core.includes(t)));
-  ok('…men add total testosterone and SHBG; women add prolactin, with mid-luteal progesterone optional and timed', wm.add.join() === 'total testosterone,SHBG' && ww.add.join() === 'prolactin' && /about 7 days before your expected period/.test(ww.optional[0].note));
+  // 23 Dec 2026 (female brief, Layer 2): there is no default core panel any more (reviewed with the sex-based lists).
+  ok('what to test: no default core panel for anyone', wm.core.length === 0 && ww.core.length === 0 && BP.CORE_TESTS.length === 0);
+  // 23 Dec 2026 (female brief, Layer 2): no testosterone or SHBG by default for men, no prolactin for women, and no timed
+  // progesterone ("about 7 days before your period") offered to every woman.
+  ok('…no test added by sex, and no timed progesterone offered', wm.add.length === 0 && ww.add.length === 0 && wm.optional.length === 0 && ww.optional.length === 0);
   // Coach status
   ok('coach status: private when switched off; never uploaded / retest due / up to date', BP.forSync({ ...fresh(), profile: { sex: 'female', shareBloods: false } }).status === 'private' && BP.forSync(fresh()).status === 'private' && BP.forSync({ ...fresh(), profile: { sex: 'female', shareBloods: true } }).status === 'never' && BP.bloodsStatus(R, due + W) === 'current' && statusAtDue === 'retest');
 }

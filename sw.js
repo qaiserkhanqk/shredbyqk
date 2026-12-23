@@ -2,7 +2,7 @@
 // 22 Dec 2026 (docs/roadmap/reliability.md): app code is served from the installed build; a new build is fetched
 // whole in the background and takes over when the page says it is safe (was network-first, which downloaded the app
 // again on every open and could mix old and new files). Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v324';
+const CACHE = 'shred-qk-v325';
 const SHELL = [
   'js/build.js', 'js/launch-flags.js', // one build ID and the launch switches (R2, 18 Dec 2026)
   'js/studio-shell.js', // QK Studio preview gate (20 Dec 2026). css/studio.css, fonts/inter and img/studio are not
@@ -264,6 +264,9 @@ const SHELL = [
   'js/bloods-report-plan.js',
   'js/bloods-report-plan-ui.js',
   'js/bloods-context.js',
+  'js/blood-upload-guard.js', // 23 Dec 2026 (female brief, Layer 2)
+  'js/bloods-stage.js',
+  'js/bloods-coverage.js',
   'js/doctor-summary.js',
   'js/bio-ask.js',
   'js/grip-norms.js',
@@ -526,6 +529,13 @@ const SHELL = [
   'js/bodybuild.js',
   'js/youth.js',
   'js/lifestage.js',
+  'js/lifestage-card.js', // 23 Dec 2026 (female brief): the "Cycle & life stage" card, the one resolver, the day card
+  'js/lifestage-card-ui.js',
+  'js/stage-resolver.js',
+  'js/stage-rules.js',
+  'js/stage-plan.js',
+  'js/stage-plan-version.js',
+  'js/stage-preview.js',
   'js/weekly.js',
   'js/phase.js',
   'js/knowledge.js',

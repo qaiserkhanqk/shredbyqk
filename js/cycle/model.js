@@ -147,6 +147,22 @@ export function setResearchPermission(s, yes, at = new Date().toISOString()) {
   stamp(s, yes ? 'research:on' : was ? 'research:withdrawn' : 'research:declined', at);
   return s;
 }
+/* ---------- Plan permission (23 Dec 2026, QK female brief) ----------
+   Tracking privately and letting the PLAN adapt are two different permissions. s.consent.plan is hers to give and to
+   withdraw: 'new' (never asked: nothing new leaves Cycle), 'yes' (a bare yes/no for pregnant, recovering after a birth
+   and breastfeeding goes to the plan; never a date, a log or a symptom), 'no' (nothing leaves, not even that). */
+export function setPlanPermission(s, yes, at = new Date().toISOString()) {
+  requireConsent(s);
+  const was = !!s.consent.plan;
+  s.consent.plan = yes ? at : null;
+  stamp(s, yes ? 'plan:on' : was ? 'plan:withdrawn' : 'plan:declined', at);
+  return s;
+}
+export function planPermission(s) {
+  if (s?.consent?.plan) return 'yes';
+  const last = (s?.consent?.log || []).filter(l => /^plan:/.test(l.change)).at(-1);
+  return !last ? 'new' : 'no';
+}
 export function setScopeConsent(s, scope, on, at = new Date().toISOString()) {
   requireConsent(s);
   if (!['wearable', 'reminders', 'lhTests'].includes(scope)) throw new CycleError('INVALID_INPUT');

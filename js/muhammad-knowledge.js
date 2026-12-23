@@ -306,8 +306,8 @@ export const FEATURES = [
     ] },
 
   /* ---------------- Bloods ---------------- */
-  { id: 'bloods', dept: 'bloods', title: 'Blood results', where: 'Longevity → Bloods: upload a photo or PDF, What should I test?, results and retest dates.',
-    what: 'Reads every page of a lab report and the sample date; nothing is saved until you confirm. Each result is compared with your lab\'s own range. Results outside the optimal band adjust food (food first), training and recovery, with a retest 8–12 weeks later. Weekly reminder until results are uploaded.',
+  { id: 'bloods', dept: 'bloods', title: 'Blood results', where: 'Longevity → Bloods: upload a photo or PDF, What should I bring?, results.',
+    what: 'Reads every page of a lab report and the sample date; nothing is saved until you confirm. Each result is compared with your lab\'s own range. Results outside the optimal band adjust food (food first), training and recovery. A blood test is optional.',
     wont: 'Not a diagnosis. Urgent results only say "please see your doctor soon". Thyroid, liver, kidney, testosterone and other hormones: doctor note only, no plan change. Hormones are tracked, never interpreted.',
     keys: ['bloods', 'blood test', 'lab report', 'blood results', 'ferritin', 'vitamin d level'],
     faqs: [
@@ -315,8 +315,8 @@ export const FEATURES = [
         en: 'Go to Longevity, then Bloods, and upload a photo or PDF of your lab report. The phone reads every page and the sample date, and nothing is saved until you confirm. Each result is compared with your lab\'s own range.',
         roman: 'Longevity mein Bloods par jayein aur lab report ki photo ya PDF upload karein. Phone har page aur sample ki date parhta hai, aur aap ke confirm karne tak kuch save nahi hota. Har result aap ki lab ki apni range se milaya jata hai.' },
       { id: 'blood.which', keys: ['which tests', 'what should i test', 'what tests', 'kaun se test', 'blood test list', 'which bloods', 'men need', 'bloods do men', 'women need'],
-        en: 'The usual list: CBC, Serum Ferritin, 25-OH Vitamin D, Vitamin B12, HbA1c, Lipid Profile, LFT, RFT and TSH. Men add total testosterone and SHBG; women add prolactin, with progesterone optional about 7 days before the expected period. Bloods → What should I test? makes a card to show the lab.',
-        roman: 'Aam list: CBC, Serum Ferritin, 25-OH Vitamin D, Vitamin B12, HbA1c, Lipid Profile, LFT, RFT aur TSH. Mard total testosterone aur SHBG add karein; khawateen prolactin, aur progesterone optional, period se taqreeban 7 din pehle. Bloods → What should I test? lab ko dikhane ka card banata hai.' },
+        en: 'There is no standard list. A blood test is optional. If your clinician asked for tests, add them under Bloods → What should I bring? and the app makes a card to show the lab. More tests are not better.',
+        roman: 'Koi muqarrar list nahi hai. Blood test ikhtiyari hai. Agar aap ke doctor ne test kahe hain to Bloods → What should I bring? mein add karein, app lab ko dikhane ka card bana deti hai. Zyada test behtar nahi hote.' },
       { id: 'blood.prep', keys: ['fasting for blood test', 'how to prepare', 'before blood test', 'khali pet', 'fast before test', 'biotin', 'morning test', 'test se pehle', 'pehle kya', 'prepare for bloods', 'before my blood test'],
         en: 'Fast 10–12 hours (water is fine) when lipids, glucose or insulin are on the list, go in the morning before 10, skip hard training for 24–48 hours, and drink water as normal. If you take biotin, ask your doctor about stopping it 2–3 days before a thyroid test. Ill? Test 1–2 weeks after recovering.',
         roman: 'Lipids, glucose ya insulin ho to 10–12 ghante khali pet (paani theek hai), subah 10 se pehle jayein, 24–48 ghante sakht training na karein, paani aam din ki tarah piyen. Biotin ka supplement chal raha ho to thyroid test se 2–3 din pehle band karne ka doctor se poochein. Bimari ho to theek hone ke 1–2 hafte baad test karein.' },

@@ -1,0 +1,9 @@
+A0 before any Cycle answer: {"lifeStageFrom":null,"pregnant":false,"postpartum":false,"breastfeeding":false,"guards":[],"noMax":false,"cutHeld":null}
+A1 Cycle shows the pregnancy card: true
+A2 after "Start pregnancy" with due date 23 May 2027 (no set-up chip): {"lifeStageFrom":null,"pregnant":false,"postpartum":false,"breastfeeding":false,"guards":[],"noMax":false,"cutHeld":null}
+A3 the same, after a reload: {"lifeStageFrom":null,"pregnant":false,"postpartum":false,"breastfeeding":false,"guards":[],"noMax":false,"cutHeld":null}
+B0 a direct "start postpartum" control exists in Cycle: true
+B1 after postpartum with birth date 10 Dec 2026 (no set-up chip): {"lifeStageFrom":null,"pregnant":false,"postpartum":false,"breastfeeding":false,"guards":[],"noMax":false,"cutHeld":null}
+C0 the "pregnant" set-up chip was found: true
+C1 after the "pregnant" set-up chip: {"lifeStageFrom":{"cycle":{"pregnant":true,"breastfeeding":false,"postpartum":false,"at":1798002028295}},"pregnant":true,"postpartum":false,"breastfeeding":false,"guards":["pregnancy.safer"],"noMax":true,"cutHeld":"pregnant"}
+D1 after ticking "Pregnant or breastfeeding" at sign-up: {"lifeStageFrom":null,"pregnant":true,"postpartum":false,"breastfeeding":false,"guards":["pregnancy.safer"],"noMax":true,"cutHeld":"pregnant"}

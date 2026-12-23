@@ -15,7 +15,7 @@ import * as B from './bloods.js';
 import * as BP from './bloodsplan.js';
 import { RULES, RULE, RULE_REVIEW, ruleApproved, RETEST_WEEKS, HOLD_DAYS } from './bloods-rules.js';
 import { healthFlagsOf, CONDITIONS } from './health-profile.js';
-import { LEVER_OF, guardsFor } from './bloods-guards.js';
+import { LEVER_OF, guardsFor, guardFlags } from './bloods-guards.js';
 import { effectsFor, pendingContext, GATE_TEXT, QUESTIONS as CONTEXT_QUESTIONS } from './bloods-context.js';
 
 export const LEVERS = Object.freeze([
@@ -91,7 +91,7 @@ const reviewOf = (id, table = RULE_REVIEW) => { const r = table[id] || {}; retur
  */
 export function reportPlan(S, now = Date.now(), { review: table = RULE_REVIEW } = {}) {
   if (!table || typeof table !== 'object' || !Object.isFrozen(table)) table = RULE_REVIEW; // only a frozen table from js/bloods-rules.js is read
-  const log = B.validLog(S?.longevity?.bloods || []), sex = sexOf(S), flags = healthFlagsOf(S), w = S?.bloodPlan || null;
+  const log = B.validLog(S?.longevity?.bloods || []), sex = sexOf(S), flags = guardFlags(S), w = S?.bloodPlan || null;
   const items = [], waiting = [];
   let reportAt = 0;
   for (const rule of RULES) {
@@ -130,8 +130,9 @@ export function reportPlan(S, now = Date.now(), { review: table = RULE_REVIEW } 
   }
   const rank = { urgent: 0, doctor: 1, plan: 2 };
   items.sort((a, b) => rank[a.kind] - rank[b.kind] || a.name.localeCompare(b.name));
-  const declared = CONDITIONS.filter(c => flags.has(c.id)).map(c => c.label);
-  const answered = flags.size > 0 || S?.food?.supp?.confirmedNone === true;
+  const said = healthFlagsOf(S); // what she declared herself: the life stage is shown by its own card, not listed here
+  const declared = CONDITIONS.filter(c => said.has(c.id)).map(c => c.label);
+  const answered = said.size > 0 || S?.food?.supp?.confirmedNone === true;
   return { items, waiting, hold: BP.holdActive(w, now), holdDays: HOLD_DAYS, reviewLine: REVIEW_LINE, allReviewed: items.length > 0 && items.filter(i => i.kind === 'plan').every(i => i.review.approved),
     context: pendingContext(S, now), contextQuestions: CONTEXT_QUESTIONS,
     declared, answered, reportAt: reportAt || null, reportDate: reportAt ? fmtDay(reportAt) : null, empty: !items.length && !waiting.length };

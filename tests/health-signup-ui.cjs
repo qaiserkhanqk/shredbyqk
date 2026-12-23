@@ -53,9 +53,13 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
       await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal]');
       await p.click('#obLimit [data-limit=yes]'); await p.click('#obLimitWhere [data-limwhere="Knee"]'); await p.click('#obTrainNext'); await p.waitForTimeout(200);
       check('short path: the health question comes before the plan', (await step(p)) === 'obHealth', await step(p));
+      // 23 Dec 2026 (female brief, deliberate change): for an adult who chose Female the health step now opens with the
+      // optional "Cycle & life stage" card. She skips it here; the card itself is tested in tests/female-signup-ui.cjs.
+      check('an adult who chose Female sees the Cycle & life stage card first', await p.isVisible('#obHealth [data-lc=skip]'));
+      await p.click('#obHealth [data-lc=skip]'); await p.waitForTimeout(150);
       check('the question is the brief\'s own words', /Do you have any medical conditions or take regular medicines\?/.test(await p.textContent('#obHealth h2')));
       const chips = await p.$$eval('#obHealth [data-hpc]', xs => xs.map(x => x.dataset.hpc));
-      check('chips: every condition in the brief, and None', ['diabetes', 'bp', 'cardiac', 'kidney', 'thyroid', 'pmos', 'asthma', 'anaemia', 'joint', 'pregnant', 'other', 'none'].every(x => chips.includes(x)), chips.join());
+      check('chips: every condition in the brief, and None', ['diabetes', 'bp', 'cardiac', 'kidney', 'thyroid', 'pmos', 'asthma', 'anaemia', 'joint', 'other', 'none'].every(x => chips.includes(x)) && !chips.includes('pregnant') /* 23 Dec 2026: the single "Pregnant or breastfeeding" chip moved to the card, where each is asked separately */, chips.join());
       const w1 = await words(p); check(`view 1 is 40 words or fewer (${w1})`, w1 <= 40, w1);
       check('view 1: one filled button', (await filled(p)) === 1, await filled(p));
       const sm1 = await small(p); check('view 1: every tap target is at least 44 px high', !sm1.length, sm1.join(' | '));
@@ -170,9 +174,13 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
       await p.evaluate(() => { window.__seen = []; new MutationObserver(() => { document.querySelectorAll('#welcome .ob:not([hidden])').forEach(e => { if (!window.__seen.includes(e.id)) window.__seen.push(e.id); }); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] }); });
       await signUp(p, { route: 'physical', gender: 'man', age: 52, finish: false, health: 'none' });
       const seen = await p.evaluate(() => window.__seen);
-      check('full path: bloods, then health, then the plan', seen.slice(-3).join() === 'obBloods,obHealth,ob3', seen.join());
+      // 23 Dec 2026 (female brief, deliberate change of order): the health answers now come BEFORE the bloods step, so no
+      // test is offered before the person has been asked. It was 'obBloods,obHealth,ob3'.
+      check('full path: health, then bloods, then the plan', seen.slice(-3).join() === 'obHealth,obBloods,ob3', seen.join());
       const s = await S(p);
       check('"None" then "None of these": two taps, recorded as an explicit none', s.food?.supp?.confirmedNone === true && s.profile.healthConfirmedNone === true && s.profile.exSafety?.answeredAt > 0 && !s.profile.exSafety.doctorNo);
+      await p.click('#obBack'); await p.waitForTimeout(150);
+      check('Back from the plan returns to the bloods step (new order)', (await step(p)) === 'obBloods', await step(p));
       await p.click('#obBack'); await p.waitForTimeout(150);
       const chips = await p.$$eval('#obHealth [data-hpc]', xs => xs.map(x => x.dataset.hpc));
       check('Back returns to the health step; a man sees no pregnancy or PCOS chip', (await step(p)) === 'obHealth' && !chips.includes('pregnant') && !chips.includes('pmos'), chips.join());

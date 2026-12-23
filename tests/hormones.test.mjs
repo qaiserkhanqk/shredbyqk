@@ -70,7 +70,9 @@ ok('the same value against a follicular-phase lab range is above it', B.assess(f
 const noRange = B.readResult({ id: 'e2', value: 300, unit: 'pmol/L' });
 ok('no lab range: never one range for all phases (no typical range for women)', B.rangeFor(noRange.entry, 'female').source === 'none' && B.assess(noRange.entry, 'female').level === 'none');
 ok('cortisol keeps the time of the test', B.readResult({ id: 'cortisol', value: 400, unit: 'nmol/L', time: 'morning' }).entry.time === 'morning');
-ok('cortisol and prolactin carry a note on when to test', /morning/.test(B.marker('cortisol').when) && /stress, sleep/.test(B.marker('prolactin').when));
+// 23 Dec 2026 (female brief, Layer 2): the notes no longer tell her WHEN to test (a timing line is shown only for a test her clinician
+// requested, js/bloods-tests.js). They now say what limits the reading, and that one cortisol value does not measure stress.
+ok('cortisol and prolactin carry a note on what limits the reading, with no timing instruction', /time of the sample/.test(B.marker('cortisol').when) && /does not measure stress/.test(B.marker('cortisol').when) && /stress, sleep/.test(B.marker('prolactin').when) && !/test (in|at|around)|8 to 9|usually around/i.test(B.marker('cortisol').when + B.marker('prolactin').when));
 ok('all the asked-for hormones are markers, total testosterone kept', ['progesterone', 'cortisol', 'prolactin', 'e2', 'lh', 'fsh', 'amh', 'shbg', 'dheas', 'ftesto', 'insulin', 'testo'].every(id => B.marker(id)?.hormone));
 const S = { profile: { sex: 'female' }, longevity: { bloods: [fol.entry, { ...B.readResult({ id: 'amh', value: 2, unit: 'pmol/L', labLow: 5, labHigh: 40 }).entry }, { ...B.readResult({ id: 'cortisol', value: 900, unit: 'nmol/L', labLow: 140, labHigh: 500, time: 'morning' }).entry }] } };
 ok('hormones out of range: no plan change', BP.update(S) === null && !Object.keys(S.bloodPlan?.changes || {}).length);

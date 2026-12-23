@@ -65,7 +65,8 @@ export function readable(t) {
 export const UR_MODULES = ['health-intake-ui', 'health-intake', 'health-profile', 'exercise-safety', 'food-prefs-ui', 'halal', 'cycle-food', 'cycle-care-ui', 'cycle-care',
   'bloods-report-plan-ui', 'bloods-report-plan', 'skin-summary', 'genes-ui', 'genes', 'train-guard', 'run-guard', 'learn-offer-ui', 'train-learn', 'food-learn', 'learn-guard', 'mind-return',
   'nutrition-conditions', 'nutrition-targets', // drawn inside Food settings and the food-care cards
-  'morning-flow', 'morning-flow-ui'];
+  'morning-flow', 'morning-flow-ui',
+  'lifestage-card', 'lifestage-card-ui', 'stage-plan', 'stage-resolver']; // 23 Dec 2026 (female brief): the "Cycle & life stage" card, Home's stage card and the reasons they show
 // Fields read by reviewers and the clinical sheets, never drawn for a member as a sentence of its own.
 const REVIEW_KEYS = { 'train-guard': ['rule', 'source', 'evidence', 'id', 'tier'], 'cycle-care': ['needs', 'source'], 'bloods-report-plan': ['range', 'preferred', 'urgent', 'retest', 'id'], genes: ['id'], 'nutrition-conditions': ['src', 'id'] };
 // A citation or a reviewer's note: it stays in English with its reference, inside the "Why and sources" folds.

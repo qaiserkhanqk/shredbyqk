@@ -39,7 +39,7 @@ const shortDay = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', 
 const PLAIN = {
   ferritin: ['Iron stores', 'ferritin'], iron: ['Iron in the blood', 'serum iron'], tsat: ['Iron saturation', 'TSAT'], hb: ['Haemoglobin', null],
   vitd: ['Vitamin D', null], b12: ['Vitamin B12', null], folate: ['Folate', null], hba1c: ['Average blood sugar', 'HbA1c'], glucose: ['Fasting blood sugar', 'glucose'],
-  insulin: ['Fasting insulin', null], chol: ['Total cholesterol', null], ldl: ['"Bad" cholesterol', 'LDL'], hdl: ['"Good" cholesterol', 'HDL'], tg: ['Blood fats', 'triglycerides'],
+  insulin: ['Insulin', 'fasting not stated'], finsulin: ['Fasting insulin', null], rinsulin: ['Insulin', 'not fasting'], chol: ['Total cholesterol', null], ldl: ['"Bad" cholesterol', 'LDL'], hdl: ['"Good" cholesterol', 'HDL'], tg: ['Blood fats', 'triglycerides'],
   hscrp: ['Inflammation', 'hs-CRP'], crp: ['Inflammation', 'CRP'], tsh: ['Thyroid', 'TSH'], alt: ['Liver', 'ALT'], ast: ['Liver', 'AST'], ggt: ['Liver', 'GGT'],
   creat: ['Kidney', 'creatinine'], egfr: ['Kidney filtering', 'eGFR'], omega3: ['Omega-3 level', 'omega-3 index'], testo: ['Testosterone', 'total'],
 };
@@ -59,11 +59,12 @@ export function statusOf(r, sex) {
   if (r.level === 'outside') return { word: r.where === 'below' ? 'Low' : 'High', need: true, urgent: false, rule: null };
   return { word: r.level === 'none' ? 'Needs lab range' : 'Good', need: false, rule: null };
 }
-/** What to ask the lab for: the default panel, then optional extras. */
+/** 23 Dec 2026 (female brief, Layer 2): there is no default panel and no list of extras to ask for. The keys stay for
+ *  older callers; the words now say what the Bloods page does. */
 export const TEST_HELP = Object.freeze({
-  panel: 'Full blood count (CBC), ferritin, vitamin D, vitamin B12, HbA1c, lipid profile (cholesterol), liver and kidney tests, and TSH.',
-  extras: 'Optional extras, only if you and your doctor want them: hormones (testosterone, free testosterone, SHBG, oestradiol, progesterone, LH, FSH, AMH, prolactin, cortisol, DHEA-S), fasting insulin, hs-CRP and the omega-3 index.',
-  timing: 'For women, hormone results depend on the day of your cycle, so note the day you were tested. Cortisol and prolactin change with time of day, stress and sleep: test in the morning, rested.',
+  panel: 'There is no standard list. A test is shown only if your clinician asked for it, or if one of your own results is worth raising.',
+  extras: 'More tests are not better. Ask only for results that could change a decision.',
+  timing: 'A hormone result depends on the sample: the time of day, the cycle day and your life stage. One result is never a diagnosis.',
 });
 
 /** Lab-report order. Names as people read them on a report. */
@@ -165,7 +166,7 @@ export function renderBloods() {
       ${latest.length ? `<p style="margin:0" id="bdHeadLine"><b>Your last results: ${shortDay(lastAt)}</b>${need.length ? ` · ${need.length} need${need.length === 1 ? 's' : ''} attention` : noRange ? ` · ${noRange} need${noRange === 1 ? 's' : ''} the lab range` : ' · all inside your lab\'s ranges'}</p>`
         : '<p style="margin:0" id="bdHeadLine"><b>No results yet</b></p><p class="muted small" style="margin:0">Blood tests are part of your coaching: your results let us fine-tune your plan.</p>'}
       <button type="button" class="cta bd-upload" data-bdup aria-expanded="${uploading || adding}">${adding ? 'Carry on with your report' : 'Add report'}</button>
-      <details class="lg-add-fold" id="bdWhat"${latest.length ? '' : ' open'}><summary>What should I test?</summary>
+      <details class="lg-add-fold" id="bdWhat"${latest.length ? '' : ' open'}><summary>What should I bring?</summary>
         ${whatHTML()}</details>
     </div>
     <div class="card stack" id="bdAdd" ${uploading || adding ? '' : 'hidden'}>
@@ -215,29 +216,21 @@ export function renderBloods() {
   IU.afterRender();
   renderHormones();
 }
-/* What to test, how to get ready, and the card to show at the lab (js/bloods-tests.js). */
-let cycleStarts = null; // filled once from cycle tracking (encrypted store), for the progesterone date
-function whatList() {
-  const S = X.S, list = BP.labListFor(S);
-  const fem = S.profile?.sex === 'female';
-  if (fem && list.timed && cycleStarts?.length) { const d = BT.progesteroneDate(cycleStarts); if (d) list.timed = { ...list.timed, date: d, note: `Suggested date: ${d}, about 7 days before your next expected period.` }; }
-  return list;
-}
+/* "What should I bring?" (js/bloods-tests.js): four groups built from her own record. Nothing is listed because of her
+   sex, age or goal. A test is "requested" only when she says her clinician asked for it. 23 Dec 2026, female brief. */
+const whatList = () => BP.labListFor(X.S);
 function whatHTML() {
-  const S = X.S, list = whatList(), fem = S.profile?.sex === 'female', cycleOn = !!cycleStarts;
-  const prep = BT.prepChecklist(list, { female: fem, cycleOn });
-  if (fem && cycleStarts === null) loadCycleStarts();
-  return `<p class="small" style="margin:6px 0 0"><b>Ask the lab for:</b></p>
-    <ul class="small" id="bdWhatCore" style="margin:2px 0 0;padding-left:18px">${list.main.map(x => `<li data-bdtest="${x.id}">${esc(x.label)}${x.why ? ' <span class="muted">(repeat)</span>' : ''}</li>`).join('')}</ul>
-    ${list.timed ? `<p class="small" style="margin:6px 0 0" data-bdoptional id="bdProg">Optional: ${esc(list.timed.label)}. ${esc(list.timed.note)}</p>` : ''}
-    <details class="lg-add-fold" id="bdOptional"><summary class="small">Optional extras</summary><ul class="small" style="margin:4px 0 0;padding-left:18px">${list.optional.map(x => `<li data-bdtest="${x.id}">${esc(x.label)}</li>`).join('')}</ul></details>
-    <p class="small" style="margin:8px 0 0"><b>How to prepare</b></p>
-    <ul class="small" id="bdPrep" style="margin:2px 0 0;padding-left:18px">${prep.map(x => `<li data-prep="${x.id}">${esc(x.text)}</li>`).join('')}</ul>
+  const S = X.S, list = whatList(), bring = BT.bringChecklist(list), asked = new Set(list.requested.map(x => x.id));
+  const opts = Object.keys(BT.TESTS).filter(id => !asked.has(id));
+  return `<p class="small" style="margin:6px 0 0" id="bdBringIntro">Optional. A blood test is your choice, and a partial report is fine.</p>
+    ${bring.groups.map(g => `<div class="stack" data-bdgroup="${g.id}" style="gap:2px;margin-top:8px"><b class="small">${esc(g.title)}</b>
+      <ul class="small"${g.id === 'requested' ? ' id="bdWhatCore"' : ''} style="margin:0;padding-left:18px">${g.items.map(x => `<li data-bdtest="${esc(x.id)}">${esc(x.text)}${x.note ? `<br><span class="muted">${esc(x.note)}</span>` : ''}${g.id === 'requested' ? ` <button type="button" class="linkbtn" data-bdreqdel="${esc(x.id)}" aria-label="Remove ${esc(x.text)}">Remove</button>` : ''}</li>`).join('')}</ul></div>`).join('')}
+    <div class="row" style="gap:8px;margin-top:8px;align-items:flex-end;flex-wrap:wrap"><label class="field" style="flex:1;min-width:180px">My clinician asked for<select id="bdReqId">${opts.map(id => `<option value="${id}">${esc(BT.label(id))}</option>`).join('')}</select></label>
+      <button type="button" class="ghost" data-bdreqadd>Add</button></div>
+    ${list.timing.length ? `<p class="small" style="margin:8px 0 0"><b>Before you go</b></p>
+    <ul class="small" id="bdPrep" style="margin:2px 0 0;padding-left:18px">${list.timing.map(x => `<li data-prep="${x.id}">${esc(x.text)}</li>`).join('')}</ul>` : ''}
+    <details class="more-list" id="bdBringNotes"><summary class="small">Good to know</summary><ul class="small" style="margin:4px 0 0;padding-left:18px">${bring.notes.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>
     ${BT.cardHTML(list, S.profile?.name)}`;
-}
-function loadCycleStarts() {
-  cycleStarts = [];
-  import('./cycle/ui.js').then(m => m.hormoneInputs?.()).then(inp => { if (inp?.starts?.length) { cycleStarts = inp.starts; const el = $('#bdWhat'); if (el) { const open = el.open; renderBloods(); $('#bdWhat').open = open; } } }).catch(() => {});
 }
 async function shareCard(how) {
   const list = whatList(), name = X.S.profile?.name, text = BT.cardText(list, name);
@@ -245,10 +238,10 @@ async function shareCard(how) {
     if (how === 'image') {
       const blob = await BT.cardPNG(list, name); if (!blob) return;
       const file = new File([blob], 'tests-to-request.png', { type: 'image/png' });
-      if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], title: 'Tests to request' });
+      if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], title: 'Tests my clinician requested' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'tests-to-request.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); return;
     }
-    if (navigator.share) return await navigator.share({ title: 'Tests to request', text });
+    if (navigator.share) return await navigator.share({ title: 'Tests my clinician requested', text });
     location.href = `https://wa.me/?text=${encodeURIComponent(BT.cardText(list, ""))}`; // no name in a link
   } catch { /* share closed */ }
 }
@@ -389,6 +382,9 @@ function openType(id) {
 }
 function onClick(e) {
   const card = e.target.closest('[data-bdcard]'); if (card) { shareCard(card.dataset.bdcard); return; }
+  { // "My clinician asked for": her own word adds or removes a requested test (js/bloods-tests.js). Nothing is assumed.
+    const add = e.target.closest('[data-bdreqadd]'), del = e.target.closest('[data-bdreqdel]');
+    if (add || del) { const ch = add ? BT.addRequest(X.S, $('#bdReqId')?.value) : BT.removeRequest(X.S, del.dataset.bdreqdel); if (ch) X.persist(); renderBloods(); const el = $('#bdWhat'); if (el) el.open = true; return; } }
   const st = store(), del = e.target.closest('[data-lgdel]');
   if (e.target.closest('[data-bdup]')) { uploading = !uploading || IU.active(); renderBloods(); if (uploading) $('#bdAdd')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
   const nd = e.target.closest('[data-bdneed]'); if (nd) { openNeed = openNeed === nd.dataset.bdneed ? null : nd.dataset.bdneed; return renderBloods(); }

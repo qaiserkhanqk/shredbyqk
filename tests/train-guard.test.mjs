@@ -76,7 +76,11 @@ check('pregnancy: side-lying, seated and standing work stays', ['sideLyingAbd', 
 check('pregnancy: no max test, moderate reps, no added sets', preg.noMax && preg.minReps === 8 && preg.noAdd);
 check('pregnancy via the health question chip', g({ healthFlags: ['pregnant'] }).active.includes('pregnancy.safer'));
 const pp = g({ lifeStageFrom: { cycle: { postpartum: true } } });
-check('postpartum: no jumping, no max, until she records clearance', pp.active.includes('postpartum.safer') && pp.avoid(LIB).includes('jumpSquat') && pp.noMax && !g({ lifeStageFrom: { cycle: { postpartum: true } }, exerciseCleared: true }).active.includes('postpartum.safer'));
+// 23 Dec 2026 (female brief, deliberate change, docs/clinical-review/life-stage.md LS-PP-1@2): the general "a doctor has
+// cleared me to exercise" no longer lifts the after-birth rule. Before, this line asserted that it did. Running and
+// impact now come back only with her approval statement for this recovery plus a clear readiness check (LS-PP-2,
+// tested in tests/female-acceptance.test.mjs test 3). The change only ever blocks more.
+check('postpartum: no jumping, no max, and a general exercise clearance does not lift it', pp.active.includes('postpartum.safer') && pp.avoid(LIB).includes('jumpSquat') && pp.noMax && g({ lifeStageFrom: { cycle: { postpartum: true } }, exerciseCleared: true }).active.includes('postpartum.safer') && g({ lifeStageFrom: { cycle: { postpartum: true } }, exerciseCleared: true }).noMax);
 const os = g({ healthFlags: ['osteoporosis'] }), oav = os.avoid(LIB);
 check('osteoporosis: sit-ups, crunches and twists are out; squats stay', ['crunch', 'situp', 'russianTwist'].filter(id => LIB[id]).every(id => oav.includes(id)) && !oav.includes('squat') && os.noMax);
 check('the bone-health rehab programme counts as the same', TG.conditionGuards({ profile: {}, rehab: { active: { cond: 'boneHealth' } } }).active.includes('osteoporosis.no-flexion'));

@@ -106,6 +106,9 @@
     <!-- Cycle on the front of Home (moved under the Today card, 15 Dec 2026: optional cards come after the score card and the one next action) for women who switched tracking on (QK, 13 Dec 2026: five tabs for everyone, Cycle
          here instead of a sixth tab). The line comes from the encrypted record via js/cycle/ui.js homeSummary(); nothing
          about her cycle is stored in the main app data. "Hide details" keeps only "Your cycle" on screen. -->
+    <!-- 23 Dec 2026 (female brief): today's one line for a pregnancy, recovery after birth, breastfeeding or another
+         life stage she chose to use in her plan. Filled by js/lifestage-card-ui.js renderHome(); hidden otherwise. -->
+    <div class="card stack" id="stageToday" hidden></div>
     <div class="card stack home-cycle" id="homeCycle" hidden>
       <button type="button" class="hc-open" data-go="cycle"><span class="eyebrow">Your cycle</span><b id="hcLine">Open Cycle</b><span class="muted small" id="hcSub" hidden></span></button>
       <button type="button" class="cta" id="hcAct" hidden></button>

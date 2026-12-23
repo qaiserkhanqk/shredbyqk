@@ -5,13 +5,21 @@
 // under that date, not the upload day. Nothing is saved until the person confirms. Pure; tests/bloodread.test.mjs and
 // tests/labs.test.mjs.
 import { MARKERS, readResult, unitFor } from './bloods.js';
+import { looksGenetic, geneticLine } from './blood-upload-guard.js'; // 23 Dec 2026: a DNA file is refused before anything is read
 
+const INSULIN_NOT = /antibod|resistance|homa|peptide|igf|like|tolerance|ratio/i;
+const INSULIN_FED = /\b(random|non\s*-?\s*fasting|not\s+fasting|post\s*-?\s*prandial|post\s*-?\s*meal|after\s+(food|meal|glucose)|pp|\d\s*-?\s*h(ou)?rs?)\b/i;
 // How each test is written on Pakistani, Gulf and UK/US reports. x: lines with these words are a different test.
 const NAMES = {
   hba1c: [/\b(hb\s*a1c|hba1c|a1c|glycated\s+ha?emoglobin|glycosylated\s+ha?emoglobin)\b/i],
   glucose: [/\b(fasting\s+(blood\s+|plasma\s+|serum\s+)?(glucose|sugar)|glucose[,\s(-]+fasting|f\.?b\.?s\.?|fbg|fpg)\b/i],
   rglucose: [/\b(glucose|blood\s+sugar|rbs|r\.b\.s)\b/i, /fasting|\bfbs\b|\bfbg\b|\bfpg\b|tolerance|post\s*-?\s*prandial|\bpp\b|\d\s*h(ou)?r|average|\bmean\b|estimated|\beag\b|\bmbg\b|a1c|load|challenge/i],
-  insulin: [/\binsulin\b/i, /antibod|resistance|homa|peptide|igf|like/i],
+  // 23 Dec 2026 (female brief, Layer 2): "Insulin" alone is NOT a fasting insulin. Three ids, by what the row itself
+  // prints: finsulin (the row says fasting), rinsulin (the row says random, non-fasting, post-prandial or timed after
+  // food), insulin (the row says neither: "fasting not stated"). A page heading or the time of day never decides it.
+  insulin: [/\binsulin\b/i, INSULIN_NOT],
+  finsulin: [/\bfasting\b[^\d]{0,24}\binsulin\b|\binsulin\b[^\d]{0,24}\bfasting\b/i, l => INSULIN_NOT.test(l) || INSULIN_FED.test(l)],
+  rinsulin: [/\binsulin\b/i, l => INSULIN_NOT.test(l) || !INSULIN_FED.test(l)],
   chol: [/\b(total\s+cholesterol|cholesterol[,\s(-]+total|s\.?\s*cholesterol|serum\s+cholesterol)\b|^[\s\d.)*-]*cholesterol\b/i, /\b(hdl|ldl|vldl|non[\s-]*hdl)\b/i],
   ldl: [/\b(ldl|low\s+density\s+lipoprotein)\b/i, /\bvldl\b(?!.*\bldl\b)|non[\s-]*hdl|particle|small\s+dense/i],
   hdl: [/\b(hdl|high\s+density\s+lipoprotein)\b/i, /non[\s-]*hdl/i],
@@ -176,6 +184,8 @@ export function rangePick(text, sex = null) {
   const k = all.findIndex((_, i) => NORMAL_BAND.test(labels[i]));
   return k >= 0 ? { lo: all[k].lo, hi: all[k].hi, at, flag: 'range-from-bands', band: labels[k].replace(/[^A-Za-z -]/g, ' ').trim().split(/\s+/).slice(-2).join(' ') } : { at, none: true, flag: 'range-bands' };
 }
+/** How each test may be printed (the patterns this reader matches), for the coverage table (tools/bloods-coverage.mjs). */
+export const namePatterns = id => { const [re, x] = NAMES[id] || []; return re ? { match: re.source, not: x ? (typeof x === 'function' ? 'see the note in js/bloodread.js' : x.source) : '' } : null; };
 const matchName = (id, line) => {
   const [re, x] = NAMES[id] || []; if (!re) return null;
   const m = line.match(re); if (!m) return null;
@@ -232,6 +242,7 @@ function rowsIn(raw, L, { now = Date.now(), resets = null, sex = null } = {}) {
       const nm = matchName(m.id, L[i]); if (!nm) continue;
       if (m.id === 'crp' && matchName('hscrp', L[i])) continue;
       if (m.id === 'rglucose' && matchName('glucose', L[i])) continue;
+      if (m.id === 'insulin' && (matchName('finsulin', L[i]) || matchName('rinsulin', L[i]))) continue; // the row itself says which
       const after = L[i].slice(nm.index + nm[0].length);
       // The rest of this line if it has a number; otherwise the wrapped line below (tables often wrap).
       const wrapped = !numbersIn(after).length, ctx = wrapped ? [after, L[i + 1] || ''].join('  ') : after;
@@ -339,6 +350,7 @@ const clean = x => String(x ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g
  *   conflicts: tests printed with two different values; they are left out of `found` (never first-one-wins).
  */
 export function readReport(lines = [], now = Date.now()) {
+  if (looksGenetic(lines).genetic) return { found: [], needUnit: [], unreadable: [], conflicts: [], date: null, rejected: 'genetic' }; // nothing is read or kept
   const raw = lines.map(clean).filter(Boolean).slice(0, 6000), L = raw.map(norm);
   const { hits, unreadable, needUnit } = rowsIn(raw, L, { now, resets: new Set(datesIn(raw, now).filter(d => d.kind === 'collected').map(d => d.li)) }), s = settle(hits);
   // This one-specimen reader has one date for the whole document, so it keeps only rows that need no pick and are not
@@ -352,6 +364,7 @@ export function readReport(lines = [], now = Date.now()) {
   return { found, needUnit: pickUnit, unreadable: [...new Set(names)].filter(n => !found.some(f => f.name === n)), conflicts: s.conflicts, date: findReportDate(raw, now) };
 }
 
+export const NOT_BLOOD = /\b(saliva|salivary|urine|urinary|stool|faec|fec|semen|hair|swab|sputum|csf|breath)/i;
 const TIME_RE = /\b(\d{1,2})[:.](\d{2})(?::\d{2})?\s*(am|pm)?\b/i;
 const NOT_ROW = /\b(tel|phone|fax|mobile|page\s+\d|mr\s*no|mrn|invoice|passport|cnic|emirates\s+id|address|p\.?o\.?\s*box|d\.?o\.?b|age)\b/i;
 /**
@@ -382,6 +395,8 @@ export const samePerson = (a, b) => {
  *   keeps its page, and a page that prints one patient name belongs to that person whatever order the pages arrive in.
  */
 export function readSections(lines = [], now = Date.now(), { pageOf = null, sex = null } = {}) {
+  const EMPTY = { collections: [], other: [], patient: null, members: [], lines: 0, rejected: 'genetic' };
+  if (looksGenetic(lines).genetic) return EMPTY; // a raw DNA file: no row, no line and no name is read or kept
   const kept = lines.map((l, i) => [clean(l), i]).filter(x => x[0]).slice(0, 6000);
   const raw = kept.map(x => x[0]), L = raw.map(norm), pageAt = i => (pageOf && pageOf[kept[i][1]] != null ? pageOf[kept[i][1]] : null);
   const dates = datesIn(raw, now), heads = dates.filter(d => d.kind === 'collected');
@@ -438,7 +453,7 @@ export function readSections(lines = [], now = Date.now(), { pageOf = null, sex 
   // Results given in words ("Negative", "No growth") are kept as text too. They are never scored or interpreted.
   const WORD_RESULT = /\b(?:negative|positive|non[- ]?reactive|reactive|not detected|detected|no growth|absent|present|trace|nil|normal|abnormal)\b/i;
   for (let i = 0; i < raw.length; i++) {
-    if (usedLines.has(i) || dateLines.has(i) || NOT_ROW.test(raw[i]) || !/[A-Za-z]{3,}/.test(raw[i]) || headingOf(raw[i], now)) continue;
+    if (usedLines.has(i) || dateLines.has(i) || geneticLine(raw[i]) || NOT_ROW.test(raw[i]) || !/[A-Za-z]{3,}/.test(raw[i]) || headingOf(raw[i], now)) continue;
     const tail = L[i].replace(/^[^\d<>]*/, ''), words = !numbersIn(L[i]).length;
     if (words ? !(WORD_RESULT.test(raw[i]) && raw[i].length <= 90 && /^[A-Za-z]/.test(raw[i]) && !/[.!?]\s*$/.test(raw[i])) : (!unitsIn(tail).length && !rangeIn(tail))) continue;
     other.push({ line: raw[i].slice(0, 160), key: groupsBy.some(m => m && m.size) ? groupFor(i).key : `${start.date}|${start.time}`, ...(multi ? { member: members[ctxAt[i].member]?.name || '' } : {}) });
@@ -450,6 +465,12 @@ export function readSections(lines = [], now = Date.now(), { pageOf = null, sex 
       ...(members.length ? { member: members[g.mi || 0]?.name || '' } : {}), ...(g.shortYear ? { shortYear: true } : {}), rows: s.rows, conflicts: s.conflicts,
       needUnit: nu, unreadable: [...new Set(g.unreadable)].filter(n => !s.rows.some(r => r.name === n) && !nu.some(x => x.name === n)) };
   }).filter(c => c.rows.length || c.needUnit.length || c.unreadable.length).sort((a, b) => (a.key < b.key ? -1 : 1));
+  // 23 Dec 2026 (female brief, Layer 2): blood, saliva, urine and other samples stay apart. A collection whose printed
+  // specimen is not blood is never read as blood results: its rows are kept as text ("not supported"), never scored.
+  for (const c of collections) if (NOT_BLOOD.test(c.specimen || '')) { for (const r of c.rows) other.push({ line: String(r.line || '').slice(0, 160), key: c.key, notBlood: true }); c.rows = []; c.conflicts = []; c.needUnit = []; c.unreadable = []; }
+  for (let i = collections.length - 1; i >= 0; i--) if (!collections[i].rows.length && !collections[i].needUnit.length && !collections[i].unreadable.length) collections.splice(i, 1);
+  // An interpreted genetic report with no blood test on it is refused whole (js/blood-upload-guard.js).
+  if (!collections.length && looksGenetic(lines, { knownTests: 0 }).genetic) return EMPTY;
   for (const c of collections) { const m = members.find(x => x.name === c.member); if (m) for (const r of c.rows) if (r.page != null && !m.pages.includes(r.page)) m.pages.push(r.page); }
   return { collections, other, patient, members: members.map(m => ({ name: m.name, line: m.line, pages: m.pages.sort((a, b) => a - b) })), lines: raw.length };
 }

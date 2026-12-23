@@ -4,6 +4,19 @@
 // Every guard is coaching judgement [J]; each is listed for clinical review in docs/clinical-review/bloods.md.
 // Declared conditions are read only through js/health-profile.js. Tested by tests/bloods-report-plan.test.mjs.
 import { healthFlagsOf } from './health-profile.js';
+import { lifeStage } from './lifestage.js';
+
+/**
+ * The declared flags the guards read, plus the life stage (23 Dec 2026, female brief, Layer 2). The "Cycle & life stage"
+ * card records pregnancy, the months after a birth and breastfeeding in its own place; without this the pregnancy guard
+ * only saw the older health tick. Pregnant, postpartum, breastfeeding or the unclear older tick all raise the same
+ * `pregnant` guard flag: it only ever HOLDS a suggestion. [J], sign-off: docs/clinical-review/bloods.md §11.
+ */
+export function guardFlags(S) {
+  const flags = new Set(healthFlagsOf(S)), ls = lifeStage(S || {});
+  if (ls.pregnant || ls.postpartum || ls.breastfeeding || ls.unclear) flags.add('pregnant');
+  return flags;
+}
 
 /** Which of the four levers an action belongs to (ids from js/bloods-rules.js). */
 export const LEVER_OF = Object.freeze({
@@ -49,7 +62,7 @@ export const holdFor = (flags, ruleId, actionId) => guardsFor(flags, ruleId, act
  */
 export function syncHeld(S, w, sampleHold = null) {
   if (!w?.changes) return false;
-  const flags = healthFlagsOf(S); let changed = false;
+  const flags = guardFlags(S); let changed = false;
   for (const c of Object.values(w.changes)) {
     if (c.area === 'nudge') continue;
     // 23 Dec 2026 (build 2): the sample's own context can hold a change too (not fasting, unwell, questions not answered).

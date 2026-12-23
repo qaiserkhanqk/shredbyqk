@@ -73,7 +73,7 @@ import { practiceNote } from './measure-quality.js';
 import { scaleFromPlate, scaleFromHeight, assessQuality, measuredFps, nearSideJoints, majorityView, timingPrecision } from './measure.js';
 import { probeInterval, seekFrame, stepPlan, resolveSlow } from './videostep.js';
 import { PlateTracker, plateFromTaps, toGray } from './platetrack.js';
-import { testGate, selfChecksFor, recordSelfCheck, clinicianChecksFor, checksFor, phaseExercises, pathwayFor, isQuota, safetyQuestions, safetyResult, ageGate, UNDER18_Q, UNDER18_CLEAR_Q, sessionStopQuestions, pauseForFlag, DISCHARGE_ITEMS, dischargeQuestions, dischargeResult, FLARE_ADVICE, ANTICOAG, recordReading, clinicianWords } from './rehab.js';
+import { testGate, selfChecksFor, recordSelfCheck, clinicianChecksFor, checksFor, phaseExercises, runHeld, pathwayFor, isQuota, safetyQuestions, safetyResult, ageGate, UNDER18_Q, UNDER18_CLEAR_Q, sessionStopQuestions, pauseForFlag, DISCHARGE_ITEMS, dischargeQuestions, dischargeResult, FLARE_ADVICE, ANTICOAG, recordReading, clinicianWords } from './rehab.js';
 import { flareOn } from './rheum.js';
 import { rangeTests, rangeProfile, adaptExercises, rangeLine, changeWords, rangeDiff, RANGE_RULES } from './rehab-range.js';
 import { savedAnswers, rememberAnswers, answersCheck, lastPlanFor, flagAck, flagBanner, ACK_WORDS, flagOpen, resolveFlag, carryFlag, recordWarning, openWarning, resolveWarning, SELF_CLEAR } from './rehab-flow.js';
@@ -274,13 +274,19 @@ import { LIGHTER as CYCLE_LIGHTER, lighterToday } from './cycle/energy.js';
 let cycleUI = null;
 let hybridUI = null; // hybrid athlete + run recording (js/hybrid-ui.js)
 const hybridMod = () => (hybridUI ||= retryImport(import('./hybrid-ui.js'), () => { hybridUI = null; }).then(m => { m.initHybrid({ S, persist: () => persist(), toast: t => toast(t), say: t => say(t), runGuard: () => runGuardCtx(), onChange: () => { try { renderHero(); } catch { /* not on screen */ } try { renderToday(); } catch { /* not on screen */ } } }); return m; }));
-const cycleMod = () => (cycleUI ||= retryImport(import('./cycle/ui.js'), () => { cycleUI = null; }).then(m => { m.initCycle({ root: $('#cycleRoot'), toast, onTracking: () => applyCycleFlag(), onLifeStage: x => { if (lifestage.setBreastfeeding(S.profile, 'cycle', x.breastfeeding) | (x.stage ? lifestage.setLifeStage(S.profile, 'cycle', x.stage) : false)) { persist(); try { dayBrainUI.refresh({ force: true }).catch(() => {}); } catch {} } } /* one life stage everywhere (13 Dec 2026 review, R2) */ }); return m; }));
+const cycleMod = () => (cycleUI ||= retryImport(import('./cycle/ui.js'), () => { cycleUI = null; }).then(m => { m.initCycle({ root: $('#cycleRoot'), toast, onTracking: () => applyCycleFlag(), onLifeStage: x => { // 23 Dec 2026 (female brief): x.permission is her Cycle "use for my plan" answer; x.withdraw removes everything Cycle passed on before
+    let ch = (S.profile.cyclePlan?.permission ?? null) !== (x.permission ?? null); if (ch) S.profile.cyclePlan = { permission: x.permission ?? null, at: Date.now() };
+    if (x.withdraw) ch = lifestage.dropLifeStage(S.profile, 'cycle') || ch;
+    else ch = !!(lifestage.setBreastfeeding(S.profile, 'cycle', x.breastfeeding) | (x.stage ? lifestage.setLifeStage(S.profile, 'cycle', x.stage) : false)) || ch;
+    if (ch) { stageChanged(); try { dayBrainUI.refresh({ force: true }).catch(() => {}); } catch {} } } /* one life stage everywhere (13 Dec 2026 review, R2) */ }); return m; }));
 import { readFlags, setFlag } from './cycle/flags.js';
 import { cycleOffered, cycleHomeCard, cycleEntry, cycleSwitchShown, cycleHidden } from './cycle/visibility.js'; // one Cycle visibility rule (journey brief check 19, 19 Dec 2026)
 import * as journey from './journey.js';
 import * as laterq from './laterq.js';
 // Audit fixes, 23 Dec 2026 (journey): the health question, the safety check, who the plan is for, exercise limits.
 import * as HIU from './health-intake-ui.js';
+import * as LCU from './lifestage-card-ui.js'; // 23 Dec 2026 (female brief): the "Cycle & life stage" card, Home's stage card and the urgent warning signs
+import * as SRES from './stage-resolver.js';
 import { lastTiltLine, signInEmail } from './signup-uses.js';
 import * as LGUARD from './learn-guard.js';
 import { lapseLine, DONE_LINE, returnOwner } from './return-rule.js';
@@ -641,6 +647,7 @@ function recentFacts() {
 function tab(id, how) {
   // An old, unknown or non-screen id (an element that is not a .screen) never leaves a blank page: Home instead (19 Dec 2026).
   id = HH.canonicalTab(id); if (!document.getElementById(id)?.classList.contains('screen')) { if (id) console.warn('not a screen:', id); id = 'today'; }
+  if (id === 'today') try { LCU.renderHome(); } catch { /* not started yet */ } // 23 Dec 2026 (female brief): the stage card is redrawn whenever Home opens, so it never shows a line from before the plan or the day changed
   // Leaving while the camera runs (a link, a notification or a stale route; the tabs are hidden in live view) ends the
   // session as End does, so the camera never keeps running behind another screen (19 Dec 2026, audit perf.md).
   if (live && !live.done && !$('#live').hidden) $('#endLive').click();
@@ -1039,8 +1046,28 @@ let condMemo = { key: '', g: null, avoid: [] };
 // nothing; with a signature it adds that rule's limits and weekly plan. pregWk: today's week from Cycle, in memory only.
 let pregWk = null;
 function refreshPregWeek() { if (!readFlags().cycleTracking) { pregWk = null; return; } cycleMod().then(m => m.pregnancyWeekToday?.()).then(x => { const w = x?.week ?? null; if (w !== pregWk) { pregWk = w; condMemo.key = ''; rawMemo.key = null; try { renderToday(); } catch {} } }).catch(() => {}); }
-const condNow = () => { const key = JSON.stringify([[...healthFlagsOf(S)], S.profile.age, S.profile.lifeStageFrom, S.profile.pregnant, S.beauty?.pregnant, S.rehab?.active?.cond, S.profile.exerciseCleared, S.trainRx, pregWk, dayKey(Date.now()), S.sessions?.length]); if (condMemo.key !== key) { const g0 = TG.conditionGuards(S), pr = TRX.prescriptions(S, { now: Date.now(), guards: g0, pregnancyWeek: pregWk }), g = TRX.guardsWith(g0, pr); condMemo = { key, g, avoid: TRX.avoidWith(g0.avoid(LIB), LIB, pr) }; } return condMemo.g; };
+const condNow = () => { const key = JSON.stringify([[...healthFlagsOf(S)], S.profile.age, S.profile.lifeStageFrom, S.profile.pregnant, S.beauty?.pregnant, S.rehab?.active?.cond, S.profile.exerciseCleared, S.trainRx, pregWk, dayKey(Date.now()), S.sessions?.length, S.profile.lifeCard?.at, S.profile.lifeCard?.runOk?.at, S.profile.lifeCard?.readiness, S.profile.lifeCard?.detail?.care, S.food?.supp?.flags]); if (condMemo.key !== key) { const g0 = TG.conditionGuards(S, { now: Date.now() }), pr = TRX.prescriptions(S, { now: Date.now(), guards: g0, pregnancyWeek: pregWk }), g = TRX.guardsWith(g0, pr); condMemo = { key, g, avoid: TRX.avoidWith(g0.avoid(LIB), LIB, pr) }; } return condMemo.g; };
 const condAvoid = () => (condNow(), condMemo.avoid);
+// 23 Dec 2026 (female brief): ONE thing every life-stage change runs, whichever screen it came from (the card, Cycle
+// with her plan permission, Skin, the health question). It marks a paused calorie cut, writes the decision record when
+// the restrictions changed, drops every cached plan and redraws, so a saved workout or target from before the change
+// is never shown or started as it was.
+document.addEventListener('click', e => { // rehab: her own statement that running was approved for her (never set by the app)
+  if (!e.target.closest?.('#rehabRunOk')) return; const p = S.rehab?.active; if (!p) return;
+  if (!confirm('Has your physio, doctor or midwife approved running for you?')) return;
+  p.runAllowed = { at: new Date().toISOString(), by: 'self' }; persist(); try { renderRehab(); } catch { /* not on screen */ }
+});
+document.addEventListener('click', e => { // Food: her own tap restarts a calorie cut that a life stage paused (never automatic)
+  if (!e.target.closest?.('#cutRestart')) return;
+  if (!confirm('Restart your calorie cut? Tap OK only if pregnancy, breastfeeding and recovery after birth no longer apply to you.')) return;
+  lifestage.resumeCut(S.profile); stageChanged(); toast('Your cut is back on.');
+});
+function stageChanged() {
+  try { lifestage.noteCutHold(S.profile, lifestage.lifeStage(S)); } catch { /* nothing declared */ }
+  try { SRES.record(S, Date.now()); } catch (e) { console.warn('stage record', e); }
+  persist(); condMemo.key = ''; try { rawMemo.key = null; } catch { /* not built yet */ }
+  try { renderToday(); } catch { /* not on screen */ } try { renderFood?.(); } catch { /* not on screen */ } try { LCU.renderHome(); } catch (e) { console.warn('stage card', e); }
+}
 const rehabLightNow = () => { const r = S.rehab?.active, rk = r?.checkins?.slice(-1)[0]; return rk ? painLight({ ...rk, usualMorning: r.usualMorning }, COND[r.cond]?.painLimit).light : null; };
 // ONE set of readiness inputs for the Home card, the session changer and Today's step (audit 02 fix 7, 23 Dec 2026):
 // the same check-in, the same load list (rated sessions, ticked runs and rehab sessions, js/loadone.js), today's jump,
@@ -4183,6 +4210,7 @@ $('#classStrip').onclick = e => { const b = e.target.closest('[data-class]'); if
 // At home: home programs and the home-friendly classes in one row.
 const HOME_EQ = { none: 'no equipment', dumbbells: 'dumbbells', bands: 'bands' };
 function renderHome() {
+  try { LCU.renderHome(); } catch (e) { console.warn('stage card', e); }
   const act = activeProgram();
   const progs = PROGRAMS.filter(p => p.home).map(p => `<button type="button" role="listitem" class="prog-card ${p.id === act?.id ? 'on' : ''}" data-prog="${p.id}"><span class="pgoal">Programme · ${HOME_EQ[p.home]}</span><b>${esc(p.name)}</b><p>${esc(p.tagline)}</p><span class="meta">${p.days} days/week · ${p.weeks} weeks · ${esc(p.level)}</span></button>`);
   const sess = classes.CLASSES.filter(c => c.home && classOk(c)).map(c => `<button type="button" role="listitem" class="prog-card class-card" data-class="${c.id}"><span class="pgoal">${classes.minutes(c)} min · ${c.equipment === 'dumbbells' ? 'dumbbells' : 'no equipment'}</span><b>${esc(c.name)}</b><p>${esc(c.tagline)}</p><span class="meta">${esc(classes.format(c))}${c.quiet ? ' · no jumping' : ''}</span></button>`);
@@ -5825,7 +5853,8 @@ function renderRehabDashboard() {
   // Set to the measured range (js/rehab-range.js): not measured yet = the cautious versions.
   // Scan tick-list holds (cautious only): fewer exercises, a phase ceiling, or a stop. Null unless scanRules is on.
   const scan = scanRulesOn() ? scanDecide(S.rehab.imaging || [], { phase: p.phase }) : null;
-  const prof = rangeProfile(c, p.tests, { injured: p.injured }), rng = adaptExercises(scanFilter(phaseExercises(c, p.phase, p, { flare: flareOn(S, p) }), scan), prof);
+  const prof = rangeProfile(c, p.tests, { injured: p.injured }), rng = adaptExercises(scanFilter(phaseExercises(c, p.phase, { ...p, noImpact: !!condNow().noImpact }, { flare: flareOn(S, p) }), scan), prof);
+  const runWaits = runHeld(c, p.phase, { ...p, noImpact: !!condNow().noImpact }); // 23 Dec 2026 (female brief): a running or impact step held back, with the one line that says why
   rng.list = scanFilter(rng.list, scan);
   const notMeasured = prof.filter(x => !x.measured && testGate(c, x.test, p).ok && !ROM_TESTS[x.test]?.sensorOnly);
   const firstTest = !p.rangeCautious && prof.length && prof.every(x => !x.measured) && notMeasured.length;
@@ -5834,6 +5863,7 @@ function renderRehabDashboard() {
   $('#rehabActive').innerHTML = `
     ${review ? `<div class="alert urgent"><b>Get your plan reviewed by a physio</b><span class="small">Your last 2 sessions were flare-ups. Ease off to the exercises that don't flare it, and ask a physiotherapist to review the plan before you progress. If anything new or worrying appears, repeat the safety check.</span><button class="ghost" type="button" id="reviewAgain">Repeat the safety check</button></div>` : ''}
     ${p.flagAck ? flagBannerHtml(p.flagAck, { onPlan: true }) : ''}${warningCardHtml()}
+    ${runWaits ? `<div class="card stack" id="rehabRunWait"><b>Running and impact wait</b><span class="muted small">${c.id === 'pelvicGirdle' && !p.runAllowed ? 'Running comes into this plan when your physio, doctor or midwife has approved it for you.' : 'They are left out while your plan is being careful. See Me, Health profile.'}</span>${c.id === 'pelvicGirdle' && !p.runAllowed ? '<button type="button" class="ghost" id="rehabRunOk">They have approved running</button>' : ''}</div>` : ''}
     ${firstTest ? `<div class="card stack" id="testFirstCard"><span class="eyebrow" style="color:var(--z1)">First: measure your range</span><b>Your exercises follow how far it moves</b>
       <span class="muted small">Until you measure, the list below uses cautious versions. ${notMeasured.length} short test${notMeasured.length === 1 ? '' : 's'}: ${esc(notMeasured.map(x => ROM_TESTS[x.test].name.toLowerCase()).join(', '))}.</span>
       <button class="cta" type="button" data-romtest="${notMeasured[0].test}" id="tfDash">Start the tests</button><button class="ghost" type="button" id="tfSkipDash">Skip and use a cautious plan</button></div>` : ''}
@@ -6469,7 +6499,7 @@ function storeRom(cfg, r, quality) {
     const c = COND[p.cond], before = RANGE_RULES[rec.test] && c ? rangeProfile(c, p.tests, { injured: p.injured }) : null;
     p.tests.push(rec);
     if (before) { // Re-testing updates the plan: say what came back or went out (js/rehab-range.js).
-      const d = rangeDiff(phaseExercises(c, p.phase, p), before, rangeProfile(c, p.tests, { injured: p.injured }));
+      const d = rangeDiff(phaseExercises(c, p.phase, { ...p, noImpact: !!condNow().noImpact }), before, rangeProfile(c, p.tests, { injured: p.injured }));
       rangeMsg = d.back.length ? `Back in your plan: ${d.back.join(', ')}.` : d.out.length ? `Swapped for your range: ${d.out.join(', ')} for now.` : '';
       if (rangeMsg) note(p, `Range update. ${rangeMsg}`);
     }
@@ -7100,7 +7130,7 @@ function tapGates(prompts) {
   if (v?.videoWidth && (c.width !== v.videoWidth || c.height !== v.videoHeight)) { c.width = v.videoWidth; c.height = v.videoHeight; }
   return new Promise(res => { live.gateWait = { prompts, res }; $('#viewport').classList.add('calibrating'); $('#status').textContent = prompts[0]; });
 }
-initCombine({ $, esc, S, persist, say, toast, lib: LIB, maxTest: () => { const m = TG.maxTestAllowed(S); return m.ok && condNow().noMax ? { ok: false, why: 'All-out tests are off for you for now. A doctor who knows you can say when they are fine.' } : m; }, isAthlete: () => isAthlete(), saveFile, // saveFile: 22 Dec 2026, the results CSV (js/perflab-history-ui.js)
+initCombine({ $, esc, S, persist, say, toast, lib: LIB, maxTest: () => { const m = TG.maxTestAllowed(S, { now: Date.now() }); if (m.ok && condNow().noMax) return { ok: false, why: 'All-out tests are off for you for now. A doctor who knows you can say when they are fine.' }; return m.ok ? LCU.generalCheck() /* 23 Dec 2026: nothing known about her is not clearance; one general question, at most once a day */ : m; }, isAthlete: () => isAthlete(), saveFile, // saveFile: 22 Dec 2026, the results CSV (js/perflab-history-ui.js)
   // The sport and position picked in the Performance lab is the training programme's too (QK, 2026-12-02: picked
   // defensive midfielder, the programme stayed cricket all-rounder from an earlier chat).
   setAthlete: (sport, role) => {
@@ -7202,7 +7232,9 @@ try { if (PERSON.markSexGiven(S.profile)) persist(); } catch (e) { console.warn(
 try { const ce = $('#clEmail'); if (ce && !ce.value) ce.value = signInEmail(S.profile); } catch {} // the email typed at sign-up fills the sign-in box; nothing is sent until they press the button
 try { initMeSections(); } catch (e) { console.warn('me sections', e); }
 try { initLearnOffer({ S: () => S, persist: () => persist(), toast: m => toast(m), held: () => { try { return !!gateNow()?.restricted; } catch { return true; } }, reminders: () => syncTrainReminders(true), changed: () => { try { renderToday(); } catch {} } }); } catch (e) { console.warn('learn offer', e); }
-try { HIU.initHealthIntake({ S: () => S, persist: () => persist(), toast: m => toast(m), goSettings: () => tab('progress'), changed: () => { try { rawMemo.key = null; renderToday(); renderHome(); } catch {} } }); } catch (e) { console.warn('health profile', e); }
+try { HIU.initHealthIntake({ S: () => S, persist: () => persist(), toast: m => toast(m), goSettings: () => tab('progress'), changed: () => { try { stageChanged(); renderHome(); } catch {} } }); } catch (e) { console.warn('health profile', e); }
+try { LCU.initLifeCard({ S: () => S, persist: () => persist(), toast: m => toast(m), changed: () => { stageChanged(); try { HIU.renderCard(); } catch {} }, session: () => { try { return decisionFacts().session; } catch (e) { console.warn('stage card: session', e?.message); return null; } }, checkedIn: () => { try { return !!decisionFacts().checkin; } catch { return false; } },
+  train: () => tab('train'), shorter: () => { try { DEC.openTimeToday(); } catch { tab('train'); } }, calm: () => tab('brain'), cycleOffer: () => { try { if (cycleEligible()) obCycleNext ||= 'explore'; } catch {} } }); LCU.renderHome(); } catch (e) { console.warn('life stage card', e); }
 applyCycleFlag(); mountOrbs(); bindPlan(); bindProfile(); bindPersonal(); renderTrain(); renderToday(); applyMute(); renderTestHistory();
 // Speed (2026-12-09): the restaurant lists (js/places-*.js) load on the first tap or key press, not at start-up.
 for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => loadPlaces().catch(() => {}), { once: true, capture: true });
@@ -7231,7 +7263,7 @@ if (new URLSearchParams(location.search).get('start') === 'today' && joined()) {
 // asked later, one question a day on Home (js/laterq.js). OB_ALL also lists the retired screens so they stay hidden.
 // The nine stages (QK complete brief, 13 Dec 2026, section 2): Welcome · About you · Primary goal · Lifestyle · Your plan
 // (route questions only) · Nutrition · Optional health · Personalised plan · Home. Screens map onto stages below.
-const OB_STEPS = ['ob2', 'obAbout', 'obBody', 'obRoute', 'obLife', 'obGoal', 'obSport', 'obRole', 'obInjury', 'obHybridQ', 'obWell', 'obTrain', 'obFood', 'obMind', 'obBloods', 'obHealth', 'ob3'];
+const OB_STEPS = ['ob2', 'obAbout', 'obBody', 'obRoute', 'obLife', 'obGoal', 'obSport', 'obRole', 'obInjury', 'obHybridQ', 'obWell', 'obTrain', 'obFood', 'obMind', 'obHealth', 'obBloods', 'ob3']; // 23 Dec 2026 (female brief): the health step, with the "Cycle & life stage" card, now comes BEFORE the bloods step, so no test is offered before she has been asked
 const OB_ALL = [...OB_STEPS, 'obPosture', 'obActivity'];
 const OB_STAGE = { obAbout: 'about', obBody: 'about', obRoute: 'goal', obLife: 'lifestyle', obGoal: 'plan', obSport: 'plan', obRole: 'plan', obInjury: 'plan', obHybridQ: 'plan', obWell: 'plan', obTrain: 'plan', obFood: 'food', obMind: 'health', obBloods: 'health', obHealth: 'health', ob3: 'review' };
 const obHist = []; let obCur = 'ob2';
@@ -7264,7 +7296,7 @@ const obStep = (n, back = false) => {
   $('#welcome').scrollTo?.(0, 0);
 };
 // Back: one screen at a time. The screens keep what was tapped; a new focus clears the answers that hung off the old one.
-$('#obBack').onclick = () => { const prev = obHist.pop(); if (prev === 'obHealth') HIU.drawSignup(() => toPlan()); /* back to the conditions view, answers shown */ if (prev) obStep(prev, true); };
+$('#obBack').onclick = () => { const prev = obHist.pop(); if (prev === 'obHealth') HIU.drawSignup(() => afterHealth()); /* back to the conditions view, answers shown */ if (prev) obStep(prev, true); };
 // Three main ways in (QK, 2026-12-02): physical health, professional athlete, injury rehab; mind is part of every plan
 // (the sleep and stress step and the Mind tab). "Mainly mind and sleep" stays as a last, quieter option.
 // Hybrid athlete sits on this first choice, next to physical health and the competitive athlete (QK, 2026-12-10).
@@ -7406,7 +7438,8 @@ $('#obHybridNext').onclick = () => {
   toFood();
 };
 // 23 Dec 2026: the health question and the safety check, one step on every path, just before the plan (js/health-intake-ui.js).
-const toHealth = () => { HIU.drawSignup(() => toPlan()); obStep('obHealth'); };
+const afterHealth = () => (shortPlan() ? toPlan() : obStep('obBloods')); // full path: bloods after the health answers (23 Dec 2026); short path: straight to the plan
+const toHealth = () => { HIU.drawSignup(() => afterHealth()); obStep('obHealth'); };
 const toFood = () => { if (shortPlan()) return toHealth(); drawObFood(); obStep('obFood'); }; // short path: food, health extras and bloods later
 let obSportId = null;
 function drawObSports() { $('#obSports').innerHTML = athletes.SPORTS.map(sp => `<button type="button" data-obsport="${sp.id}"><b>${sp.icon || ''} ${esc(sp.name)}</b></button>`).join(''); }
@@ -7627,11 +7660,11 @@ $('#obMindNext').onclick = () => {
     S.profile.startedAt ||= Date.now(); S.profile.sleepScore = obMind.sleep || undefined; S.profile.stressScore = obMind.stress || undefined;
     (S.mindLog ||= []).push({ at: Date.now(), sleep: obMind.sleep || null, stress: obMind.stress || null }); persist();
   }
-  obStep('obBloods');
+  toHealth();
 };
-$('#obMindSkip').onclick = () => obStep('obBloods');
+$('#obMindSkip').onclick = () => toHealth();
 // Optional bloods step (js/bloods-signup.js): saved results are in the first plan, and its card says what changed.
-initBloodsSignup({ S: () => S, persist: () => persist(), toast: t => toast(t), next: () => { try { bpUI.update(); } catch {} toHealth(); } });
+initBloodsSignup({ S: () => S, persist: () => persist(), toast: t => toast(t), next: () => { try { bpUI.update(); } catch {} toPlan(); } });
 // The plan: the program for their focus, food targets, and the mind line. Everyone gets all three.
 function toPlan() {
   // Defaults for what sign-up no longer asks; each is refined by a Home question later (js/laterq.js).

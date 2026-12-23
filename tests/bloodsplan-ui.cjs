@@ -5,6 +5,7 @@
 // mock PDF upload → card → plan; the hormones section with a home test strip; and the coach demo edit.
 // Saves a screenshot to docs/screenshots/bloods-simple.png. Run: node tests/bloodsplan-ui.cjs
 const { launch } = require('./browser.cjs');
+const { passLife, passHealth } = require('./lib/signup.cjs'); // 23 Dec 2026: the health step now comes before the bloods step
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
@@ -49,8 +50,12 @@ function reportPdf() {
     await p.goto('https://shred.local/'); await p.waitForTimeout(500);
     await p.click('#obMake'); await p.fill('#aboutName', 'Sara'); await p.click('#aboutYou [data-about=gender][data-val=man]'); await p.fill('#aboutYears', '30'); // 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan.
     for (const s of ['#aboutNext', '#obBodySkip', '#obAreas [data-area=physical]', '#obLifeSkip', '#obGoals [data-goal=muscle]', '#obTrainNext', '#obFoodSkip', '#obMindSkip']) { await p.click(s); await p.waitForTimeout(150); }
+    // 23 Dec 2026 (female brief, Layer 2): deliberate change of order in sign-up (js/app.js OB_STEPS). The health step,
+    // with the optional "Cycle & life stage" card for an adult woman, now comes BEFORE the bloods step, so nothing about
+    // blood tests is shown before the health answers. Same taps as before, health first (helpers: tests/lib/signup.cjs).
+    await passLife(p); await passHealth(p); await p.waitForTimeout(150);
     seen.bloods = await p.isVisible('#obBloods').catch(() => false); seen.later = await p.isVisible('#obBloodsLater').catch(() => false);
-    await p.click('#obBloodsLater'); await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]'); await p.click('#obDone');
+    await p.click('#obBloodsLater'); await p.click('#obDone');
     return seen;
   };
 
@@ -109,7 +114,10 @@ function reportPdf() {
       check('no results: no reminder before day 7, and the count starts at sign-up', !(await h.vis('#bpNudge')) && (await p.evaluate(() => Date.now())) - since < 60000, /* 17 Dec 2026: the page clock is fixed, so compare with it, not the real date */ JSON.stringify({ ask: st.bloodPlan?.ask || null, signup: st.longevity?.signup || null }));
       await h.setS(`S.profile.sex = 'female'; S.bloodPlan.ask.since = Date.now() - 7 * ${DAY} - 1000; if (S.longevity?.signup) S.longevity.signup.at = Date.now() - 7 * ${DAY} - 1000;`); await p.goto('https://shred.local/'); await p.waitForTimeout(1500);
       const nudge = await h.text('#bpNudge');
-      check('day 7: the reminder on Home, tied to what bloods unlock for her', /We can link your cycle, cramps, mood and energy to your results/.test(nudge) && /CBC/.test(nudge) && /TSH/.test(nudge) && /Prolactin/.test(nudge), nudge);
+      // 23 Dec 2026 (female brief, Layer 2): deliberate change. The old check asserted that the reminder told every woman to
+      // "Ask the lab for: CBC … TSH, Prolactin". The reminder no longer lists tests from sex alone: it says a blood test is
+      // optional and where to add a report she already has.
+      check('day 7: the reminder on Home, tied to what bloods add for her, with no list of tests to ask for', /We can link your cycle, cramps, mood and energy to your results/.test(nudge) && /Blood tests are optional/.test(nudge) && !/Ask the lab for|CBC|TSH|Prolactin/.test(nudge), nudge);
       check('…with Upload results, Remind me next month, Stop these reminders', await h.vis('#bpNudge [data-bp=upload]') && await h.vis('#bpNudge [data-bp=later]') && await h.vis('#bpNudge [data-bp=never]'));
       check('…counted once (one a week)', (await h.S()).bloodPlan.ask.n === 1);
       await h.tap('#bpNudge [data-bp=never]');
@@ -126,8 +134,15 @@ function reportPdf() {
       await signUp(p); await p.waitForTimeout(800);
       await h.setS(`S.profile.sex = 'female';`); await p.goto('https://shred.local/'); await p.waitForTimeout(800);
       await toBloods(p);
-      check('no results: "No results yet", Upload results and "What should I test?"', /No results yet/.test(await h.text('#bdHead')) && await h.vis('[data-bdup]') && /What should I test\?/.test(await h.text('#bdWhat')));
-      check('"What should I test?" lists her tests, Prolactin, timed Progesterone and an optional group', /Serum Ferritin \(iron stores\)/.test(await h.text('#bdWhat')) && /Prolactin/.test(await h.text('#bdWhat')) && /Optional extras/.test(await h.text('#bdWhat')) && /Progesterone/.test(await h.text('#bdWhat')), await h.text('#bdWhat'));
+      // 23 Dec 2026 (female brief, Layer 2): the fold is now "What should I bring?". There is no default list of tests any more.
+      check('no results: "No results yet", Upload results and "What should I bring?"', /No results yet/.test(await h.text('#bdHead')) && await h.vis('[data-bdup]') && /What should I bring\?/.test(await h.text('#bdWhat')) && !/What should I test\?/.test(await h.text('#bdWhat')));
+      // 23 Dec 2026 (female brief, Layer 2): deliberate change. The old check asserted Serum Ferritin, Prolactin, a timed
+      // Progesterone and "Optional extras" for every woman. Tests are no longer listed from sex alone, so the same page must now
+      // show none of them, and say a blood test is not needed.
+      check('"What should I bring?": no test is listed for her from sex alone (no Ferritin, Prolactin, Progesterone, no optional extras)', !/Serum Ferritin|Prolactin|Progesterone|Optional extras|Ask the lab for/.test((await h.text('#bdWhat')).replace(/My clinician asked for[\s\S]*?Add/, '')) && !(await p.$('#bdWhatCore')) && /No further information needed/.test(await h.text('#bdWhat')) && /do not need a blood test/.test(await h.text('#bdWhat')), await h.text('#bdWhat'));
+      await p.evaluate(() => { const d = document.getElementById('bdWhat'); if (d) d.open = true; });
+      check('she can say what her clinician asked for: the test is then listed under "Requested by my clinician", with timing questions and no cycle-day instruction', await (async () => { await p.selectOption('#bdReqId', 'progesterone'); await h.tap('[data-bdreqadd]'); await p.waitForTimeout(300); const t = await h.text('#bdWhat'); return /Requested by my clinician/.test(t) && /Progesterone/.test(await h.text('#bdWhatCore')) && /Ask your clinician which day of your cycle to test/.test(t) && !/7 days before|day 21/i.test(t) && await h.vis('#bdLabCard'); })(), await h.text('#bdWhat'));
+      check('Remove takes it off again, and the lab card goes with it', await (async () => { await h.tap('[data-bdreqdel="progesterone"]'); await p.waitForTimeout(300); const t = await h.text('#bdWhat'); return !/Requested by my clinician/.test(t) && !(await p.$('#bdLabCard')); })(), await h.text('#bdWhat'));
       check('no counts like "45 tests" up front', !/\b\d+ tests?\b/.test(await h.text('#bdHead')));
       await h.tap('[data-bdup]');
       await p.setInputFiles('#bdPdf', { name: 'report.pdf', mimeType: 'application/pdf', buffer: reportPdf() }); await p.waitForTimeout(800);
@@ -199,7 +214,7 @@ function reportPdf() {
       check('sign-up: no period, contraception or cycle question on About you', !(await h.vis('#obCycleSetup')) && !(await h.vis('#aboutPeriods')) && !/contracep|period/i.test(await h.text('#obAbout')));
       for (const sel of ['#aboutNext', '#obBodySkip', '#obAreas [data-area=mental]', '#obLifeSkip', '#obWellNext']) { await p.click(sel); await p.waitForTimeout(150); }
       check('sign-up: Cycle is offered privately on the optional health step', await h.vis('#obCycleOffer'));
-      await p.click('#obCycleOffer [data-cyoffer=explore]'); await p.click('#obMindNext'); await p.click('#obBloodsLater'); await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]'); /* 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan. */ await p.click('#obDone');
+      await p.click('#obCycleOffer [data-cyoffer=explore]'); await p.click('#obMindNext'); /* 23 Dec 2026 (female brief, Layer 2): health (and her life-stage card) before bloods, see signUp above */ await passLife(p); await passHealth(p); await p.waitForTimeout(150); await p.click('#obBloodsLater'); /* 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan. */ await p.click('#obDone');
       await p.waitForTimeout(1500);
       // "Explore Cycle" should open Cycle with its consent. If it doesn't (reported separately by onboarding-ui), turn
       // tracking on the way the app offers, in Me > Profile, so the Cycle checks below still run.
@@ -234,10 +249,17 @@ function reportPdf() {
       await p.goto('https://shred.local/'); await p.waitForTimeout(900);
       await toBloods(p); await p.evaluate(() => { const d = document.getElementById('bdWhat'); if (d) d.open = true; });
       const what = await h.text('#bdWhat');
-      check('what to test: lab names with plain names, men add Total Testosterone and SHBG', /CBC \(complete blood count\)/.test(what) && /Total Testosterone/.test(what) && /SHBG/.test(what), what);
-      check('how to prepare: fasting (a lipid profile is on the list) and the biotin note (TSH is on it)', /Fast for 10–12 hours/.test(what) && /biotin/i.test(what));
+      // 23 Dec 2026 (female brief, Layer 2): deliberate change. The old check asserted that every man is shown CBC, Total
+      // Testosterone and SHBG. Nothing is listed from sex or age now; he adds what his clinician asked for.
+      check('what to bring: nothing is listed for a man of 32 from sex or age (no Testosterone, no SHBG, no default panel)', !/Total Testosterone|SHBG|CBC \(complete blood count\)/.test(what.replace(/My clinician asked for[\s\S]*?Add/, '')) && /No further information needed/.test(what), what);
+      await p.selectOption('#bdReqId', 'lipid'); await h.tap('[data-bdreqadd]'); await p.waitForTimeout(300); await p.selectOption('#bdReqId', 'tsh'); await h.tap('[data-bdreqadd]'); await p.waitForTimeout(300);
+      const what2 = await h.text('#bdWhat');
+      // 23 Dec 2026 (female brief, Layer 2): deliberate change. The old check asserted "Fast for 10–12 hours" and a biotin
+      // "stop" note. There is no universal fasting instruction and no "stop your supplement" line now: each line is a question.
+      check('before you go: questions for the lab, no fasting hours and no "stop" instruction', /Ask the lab if you need to fast/.test(what2) && /Do not stop any for a test unless your clinician says so/.test(what2) && !/Fast for 10–12 hours|Stop biotin/i.test(what2), what2);
       const card = await h.text('#bdLabCard');
-      check('"Tests to request" card: first name only, no Rx, lab or doctor can advise', /Tests to request/.test(card) && /Bilal/.test(card) && !/Ahmed|℞|\bRx\b/.test(card) && /lab or your doctor can advise/.test(card), card);
+      // 23 Dec 2026 (female brief, Layer 2): the card is now titled "Tests my clinician requested" and lists only those.
+      check('"Tests my clinician requested" card: first name only, no Rx, lab or doctor can advise', /Tests my clinician requested/.test(card) && /Lipid Profile/.test(card) && /TSH/.test(card) && /Bilal/.test(card) && !/Ahmed|℞|\bRx\b/.test(card) && /lab or your doctor can advise/.test(card), card);
       // 23 Dec 2026 (audit fixes): sign-up's "None" now counts as the confirmation, so this person is put back to
       // "never answered" (as a member from before the health question is) to check the unconfirmed state.
       await h.setS(`S.longevity ||= {}; S.longevity.bloods = [{ id: 'vitd', si: 35, unit: 'nmol/L', at: Date.now() - 2 * ${DAY}, lo: 50, hi: 150 }]; S.profile.healthConfirmedNone = false; delete S.profile.healthAsk; if (S.food?.supp) S.food.supp.confirmedNone = false;`);

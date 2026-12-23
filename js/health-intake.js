@@ -38,7 +38,10 @@ const medsText = p => (typeof p?.meds === 'string' ? p.meds.trim() : Array.isArr
 export function chipsFor(profile = {}) {
   const man = profile.gender === 'man' || (!profile.gender && profile.sex === 'male' && profile.sexGiven === true);
   const adult = +profile.age >= 18 || (!(+profile.age > 0) && profile.ageBand === '18+');
-  return CONDITIONS.filter(c => c.ask && !(c.women && man) && !(c.adult && !adult));
+  // 23 Dec 2026 (female brief): the single chip "Pregnant or breastfeeding" is no longer offered. Adults answer the
+  // "Cycle & life stage" card instead (js/lifestage-card.js), which keeps pregnancy, breastfeeding and recovery apart.
+  // A tick made before still shows and still protects (js/health-intake-ui.js draws ticked ids that are not offered).
+  return CONDITIONS.filter(c => c.ask && c.id !== 'pregnant' && !(c.women && man) && !(c.adult && !adult));
 }
 
 /** The chips that read as ticked now, from every place a flag can live. An older lone "heart" tick shows as Heart condition. */
