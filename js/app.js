@@ -6952,7 +6952,7 @@ $$('[data-feel]').forEach(b => b.onclick = () => {
   say($('#readyTitle').textContent + '.', { id: 'ready_' + Date.now(), priority: 'high' });
 });
 $('#morningCheck').onclick = () => {
-  const c = todayCheck() || {};
+  const c0 = todayCheck() || {}, c = R1.isEstimate(c0) ? { sleepH: c0.sleepH } : c0; // a one-tap estimate: its numbers are not shown or kept as her slider answers (23 Dec 2026)
   // Hours slept: what they typed, else Apple Health's night (optimise pass 2026-12-10: a fixed 7.5 was saved as if typed
   // and overrode Health), else blank: left blank, Health still fills it in later (js/load.js withBandSleep).
   const hSleep = (() => { try { return bandToday(S)?.sleep?.hours; } catch { return null; } })(), sleepV = sleepPrefill(c.sleepH, hSleep);

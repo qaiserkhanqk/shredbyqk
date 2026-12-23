@@ -21,7 +21,9 @@ export function buildCheckin({ values = {}, answered = {}, sleepH = null, now = 
   return { entry, full, answered: have, missing, message };
 }
 /** Which sliders start as answered: those with a saved answer for today (never the display default). */
-export const answeredFrom = saved => Object.fromEntries(KEYS.map(k => [k, okAnswer(saved?.[k])]));
+// The four numbers behind a one-tap answer (Great / OK / Rough, js/readyone.js, est: true) are an estimate, not her
+// answers: after one tap no slider starts as answered, so an untouched slider is never saved as a number (23 Dec 2026, journey 02).
+export const answeredFrom = saved => Object.fromEntries(KEYS.map(k => [k, saved?.est === true && !saved?.detailed ? false : okAnswer(saved?.[k])]));
 
 /**
  * A check-in by itself never changes today's weights (QK one-phone brief §5, 22 Dec 2026: "a poor full check-in may

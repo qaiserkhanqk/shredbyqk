@@ -301,7 +301,9 @@ const finished = (S, d, i = 0) => { const id = `w${d}${i}`; S.sessions.push({ ex
   ok('a next choice is refused for an unmet goal', (() => { const S2 = base(), g2 = liftGoal(S2); return GR.setNext(S2, g2.id, 'keep', T(12)) === null; })());
   const r = M.afterGoal(S, 'keep', T(12), { goalId: g.id });
   ok('membership "Keep my routine" still replies, and the goal record keeps the choice with a follow-up date', /routine stays/i.test(r.reply) && S.goalRecords[0].next.choice === 'keep' && S.goalRecords[0].followUp > T(12));
-  ok('…the existing four choices are unchanged', M.GOAL_REACHED.options.map(o => o.id).join() === 'keep,new,less,finish');
+  // 23 Dec 2026, deliberate change (acceptance journey 16): "Take a break" is a fifth choice at a reached goal. The four
+  // earlier choices are still there, in the same order and words; nothing else was relaxed.
+  ok('…the existing four choices are unchanged', M.GOAL_REACHED.options.map(o => o.id).join() === 'keep,new,less,pause,finish');
   M.afterGoal(S, 'finish', T(13), { goalId: g.id });
   ok('"Finish" is a successful outcome with no follow-up nagging', S.goalRecords[0].next.choice === 'finish' && S.goalRecords[0].followUp === null && GR.goalStatus(S, g.id, { now: T(14) }).state === 'achieved');
   ok('Home\'s goal card offers the goal only until a next choice is made', GR.cardGoal(S, { now: T(14) }) === null);
