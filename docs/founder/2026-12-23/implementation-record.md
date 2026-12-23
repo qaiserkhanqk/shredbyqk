@@ -22,7 +22,7 @@ Effort: S is under a day, M is one to three days, L is more.
 |---|---|---|
 | A workout could start under a doctor's hold, an exertional warning, a fever or a rehab warning | Every start now asks the activity gate: Training, Record, camera set, jump test, next set | `master12-b-restricted` 42 of 45 (was 34) |
 | All-out tests ignored those same holds | Athlete Combine refuses under each | same file, B3 |
-| "Ali Khan" and "Ali Ahmed Khan" were read as one person on a lab report | Names must hold the same words, or she is asked | `master12-a-labs` A04–A08; `bloodimport` 69 of 69 |
+| "Ali Khan" and "Ali Ahmed Khan" were read as one person on a lab report | A name with a word added or changed is another person until she says which is hers. A name the page cut short is still the same person | `master12-a-labs` A04–A08; `bloodimport` 69 of 69 |
 | Calorie number swapped between two values on each tab visit when a period was long overdue | The hold no longer switches itself off; it is also worked out once at start-up | `master12-c-cycle` 24 of 26 (was 22) |
 | A card headed "research" ran before she was asked, after she declined and after she withdrew | Now needs her research permission like the others | C23, C24, C27 |
 | Chat could say "I've flagged this for QK" when nothing was sent | Wording is true when nobody is connected, in three language forms | D20; `assistant-policy` 175 of 175 |
@@ -54,6 +54,7 @@ Effort: S is under a day, M is one to three days, L is more.
 | Weights said by voice: 45 g saved as 87.5 g, 300 g as 262.5 g | Shown for confirmation before saving; the rounding itself is not fixed (F02, F03) |
 | Sugar in chai: one and three teaspoons give the same total | Not fixed (F08–F10). Needs a "per cup or in total?" question |
 | Old photos have no lens, phone or make-up field | The comparison guard lists these as unknown |
+| Ask for 20 minutes on a heavy barbell day and the shortest version is about 21 | The fitter keeps two main lifts at two sets with warm-ups and will not go lower. The sheet used to print "With 20 minutes: about 21 min". It now says "Shortest version of today: about 21 min. That is 1 min over your 20." Found by the browser test. Whether to allow one lift only is a coaching decision |
 
 ## Deferred
 

@@ -36,10 +36,15 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('asks how many minutes, nothing changed yet', /How many minutes/.test(await sheet()) && !(await state()).timeCap && JSON.stringify((await state()).plan) === plan0, await sheet());
   await p.click('#rsheetBody [data-dt="mins:20"]'); await p.waitForTimeout(300);
   const pv = await sheet();
-  check('preview: now against 20 minutes, today only, nothing changed yet', /20 minutes today/.test(pv) && /Now:\s*about \d+ min/.test(pv) && /With 20 minutes:/.test(pv) && /Today only/.test(pv) && !(await state()).timeCap, pv);
+  check('preview: now against 20 minutes, today only, nothing changed yet', /20 minutes today/.test(pv) && /Now:\s*about \d+ min/.test(pv) && /(With 20 minutes|Shortest version of today):/.test(pv) && /Today only/.test(pv) && !(await state()).timeCap, pv);
   check('preview offers Use, Keep, Change minutes and Why', await vis('#rsheetBody [data-dt=accept]') && await vis('#rsheetBody [data-dt=keep]') && await vis('#rsheetBody [data-dt=adjust]') && await vis('#rsheetBody [data-dt=why]'));
-  const shown = +(pv.match(/With 20 minutes:\s*about (\d+) min/) || [])[1];
-  check('the shorter version is no longer than 20 minutes', shown > 0 && shown <= 20, pv);
+  // 23 Dec 2026, deliberate change. The first run of this test found the sheet printing "With 20 minutes: about 21 min".
+  // The fitter's floor is two main lifts at two sets with warm-ups (js/warmup.js fitTo, a training rule not changed here),
+  // so this seeded heavy day cannot reach 20. The check is now: either the version fits the minutes asked, or the sheet
+  // says in words that it is the shortest version and by how many minutes it is over. It may never claim to fit when it does not.
+  const fitM = +(pv.match(/With 20 minutes:\s*about (\d+) min/) || [])[1], overM = pv.match(/Shortest version of today:\s*about (\d+) min[^.]*\. That is (\d+) min over your 20/);
+  check('the shorter version fits 20 minutes, or the sheet says it is the shortest and how far over', (fitM > 0 && fitM <= 20) || (overM && +overM[1] - 20 === +overM[2] && +overM[2] > 0), pv);
+  check('…and it never claims to fit when it does not', !(fitM > 20), pv);
   await p.click('#rsheetBody [data-dt=why]'); await p.waitForTimeout(150);
   check('Why explains in plain words, without internal logic', await vis('#dtWhy') && !/gate|rule id|hash/i.test(await p.innerText('#dtWhy')));
 

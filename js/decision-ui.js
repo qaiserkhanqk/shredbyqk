@@ -56,11 +56,18 @@ function askHTML(note = '') {
 function previewHTML(p, pv, whyOpen) {
   const list = pv?.items?.length ? `<p class="small" style="margin:0">${pv.items.map(i => `${esc(i.name)} ${i.sets}×`).join(', ')}</p>` : '';
   const cut = pv?.cut?.length ? `<p class="muted small" style="margin:0">Left out today: ${pv.cut.map(esc).join(', ')}.</p>` : '';
+  // 23 Dec 2026 (found by tests/decision-time.cjs): the fitter never goes below two main lifts at two sets with their
+  // warm-up sets (js/warmup.js fitTo), so a heavy day can come out a little over the minutes asked. The sheet used to
+  // print "With 20 minutes: about 21 min". It now says plainly that this is the shortest version and how far over it is.
+  const got = pv?.minutes || p.to.minutes, over = got > p.to.minutes;
+  const line = over
+    ? `<p class="small" style="margin:0" id="dtOver"><b>Shortest version of today:</b> about ${got} min${pv?.items?.length ? ` · ${pv.items.length} exercises` : ''}. That is ${got - p.to.minutes} min over your ${p.to.minutes}. It keeps the two main lifts and their warm-up sets.</p>`
+    : `<p class="small" style="margin:0"><b>With ${p.to.minutes} minutes:</b> about ${got} min${pv?.items?.length ? ` · ${pv.items.length} exercises` : ''}</p>`;
   return `<h2 class="display h2">${p.to.minutes} minutes today</h2>
     <p class="small" style="margin:0"><b>Now:</b> about ${p.from.minutes} min${pv?.fullCount ? ` · ${pv.fullCount} exercises` : ''}</p>
-    <p class="small" style="margin:0"><b>With ${p.to.minutes} minutes:</b> about ${pv?.minutes || p.to.minutes} min${pv?.items?.length ? ` · ${pv.items.length} exercises` : ''}</p>${list}${cut}
+    ${line}${list}${cut}
     <p class="muted small" style="margin:0">Today only. Your programme, your other days and your logged sets stay as they are. You can undo this.</p>
-    <div class="btn-row"><button type="button" class="cta" data-dt="accept">Use ${p.to.minutes} minutes</button><button type="button" class="ghost" data-dt="keep">Keep my plan</button></div>
+    <div class="btn-row"><button type="button" class="cta" data-dt="accept">${over ? 'Use the shortest version' : `Use ${p.to.minutes} minutes`}</button><button type="button" class="ghost" data-dt="keep">Keep my plan</button></div>
     <div class="btn-row"><button type="button" class="linkbtn" data-dt="adjust">Change minutes</button><button type="button" class="linkbtn" data-dt="why" aria-expanded="${whyOpen ? 'true' : 'false'}">Why?</button></div>
     ${whyOpen ? '<p class="small" id="dtWhy" style="margin:0">A short session you finish does more than a long one you skip. Main lifts stay because they carry most of the result; extras go first. A shorter day still counts as following your plan, and it is recorded as the shorter session it was.</p>' : ''}`;
 }

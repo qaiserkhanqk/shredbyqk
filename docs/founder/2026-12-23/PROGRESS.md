@@ -14,24 +14,32 @@ Nothing is pushed, deployed or installed. This file is updated as work lands.
 
 ## Ledger
 
+Last updated at the end of the round, 23 December 2026.
+
 | Item | State | Evidence |
 |---|---|---|
 | Build and branch check | done | this file |
-| One dated decision for today (`js/decision.js`) | built, unit tested | `tests/decision.test.mjs`, 13 checks, Dubai and Karachi |
-| "I only have 20 minutes" sheet (`js/decision-ui.js`), wired to Home, Training and "Something changed?" | built; browser test written, run pending | `tests/decision-time.cjs` |
-| Coach sees the shorter day | built, unit tested | `brainForSync` in `js/brain-today.js` |
-| Import loop found by `tests/barrier.test.mjs` | fixed | floor held as a number; a test keeps both equal |
-| Feature inventory, 84 groups plus extras | done by a helper, not yet reviewed line by line | `feature-inventory.csv`, `feature-inventory-notes.md` |
-| Research: nutrition | done | `research/nutrition.md`, `.csv` (19 rows) |
-| Research: skin, hair, women's health | done | `research/skin-hair-women.md`, `.csv` (27 rows) |
-| Research: blood reports, devices, platforms, faith | done | `research/labs-devices-platform.md`, `.csv` (31 rows) |
-| Research: mind, sleep, voice and costs | running | |
-| Research: movement, rehab, sport, training | running | |
-| Section 12 regression cases A to F | helpers running; each file reports PASS and GAP counts | `tests/master12-*.test.mjs` |
-| Private skin and hair entry | helper running | `js/skin-entry*.js` and others |
-| Assistant rules and voice notes | helper running | `js/assistant-policy.js` and others |
-| Merged competitor matrix | first merge made (77 rows so far) | `competitor-matrix.csv` |
-| Cost sheet, claim register, 18 journeys, 100,000-scenario study, screenshots, founder brief | not started | |
+| One dated decision for today | built, unit tested | `tests/decision.test.mjs`, 13 checks, both zones |
+| "I only have 20 minutes" journey | built; run once in a browser, 21 of 22; one wording fault found and fixed; re-run queued | `test-results.md` |
+| Coach sees the shorter day | built, unit tested | `brainForSync` |
+| Private skin and hair entry, comparison guard, visit summary | built, unit tested; browser test not run | `evidence/skin-hair-trace.md` |
+| Voice notes, one assistant policy, journal bounds | built, unit tested; browser test not run; no phone check | `evidence/assistant-trace.md` |
+| Section 12 regression files A to H | 233 PASS, 55 GAP (was 199 and 89) | `evidence/section12-regressions.md`, `test-results.md` |
+| Feature inventory | done | `feature-inventory.csv` (103 rows) |
+| Research, five areas | done | `research/` (115 products in `competitor-matrix.csv`) |
+| Twin architecture and input/output matrix | done | `twin-architecture.md` |
+| Cost sheet | done | `cost-sheet.md` |
+| Claim register | done, 117 claims | `claim-register.csv` |
+| 18 acceptance journeys | mapped: 1 fully covered, 17 partly | `acceptance-journeys.md` |
+| 100,000-scenario study | run; nothing regressed; does not exercise the new paths | `simulation-report.md` |
+| Pilot proposal | written; nobody invited | `pilot-proposal.md` |
+| Unit tests | Dubai 600 of 600; Karachi 595 of 600 (five Dubai-only tests) | `test-results.md` |
+| Implementation record | done | `implementation-record.md` |
+| Founder brief | done | `README.md` |
+| Screenshots | **not done**: shared browser never free | |
+| Start-up and small-phone measurement | **not done**: protocol only | `evidence/startup-protocol.md` |
+| Native package build, phone check | **not done** | |
+| Section 09 personalisation notes | **not done** as a separate document; covered in part by the twin matrix | |
 
 ## Changes to files I did not create
 

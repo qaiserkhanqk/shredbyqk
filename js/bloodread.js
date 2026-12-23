@@ -329,8 +329,15 @@ const nameWords = n => String(n || '').toLowerCase().replace(/[^a-z ]/g, ' ').sp
 /** Two printed names are one person only when they hold the same words once titles are set aside ("Ms Test Member Alpha" /
  *  "TEST MEMBER ALPHA"). 23 Dec 2026 (master brief 12 A, tests/master12-a-labs.test.mjs A04 to A08): "every word of the
  *  shorter is in the longer" made "Ali Khan" and "Ali Ahmed Khan" one person, so a relative's result could be saved to the
- *  member. A name with an extra word is now a different person until she says which name is hers. This only ever asks. */
-export const samePerson = (a, b) => { const x = [...new Set(nameWords(a))].sort(), y = [...new Set(nameWords(b))].sort(); return x.length > 0 && x.length === y.length && x.every((w, i) => w === y[i]); };
+ *  member. A name with a word added in the middle or changed is now a different person until she says which name is hers; a name
+ *  the page cut short (its leading words only) is still the same person. This only ever asks. */
+export const samePerson = (a, b) => {
+  const x = nameWords(a), y = nameWords(b), [sh, lo] = x.length <= y.length ? [x, y] : [y, x];
+  if (!sh.length) return false;
+  // The same words in the same order, or a name cut short by the page layout ("TEST" for "Test Member Alpha": the
+  // leading words only). A word missing from the middle ("Ali Khan" / "Ali Ahmed Khan") is another person.
+  return sh.every((w, i) => w === lo[i]);
+};
 /**
  * @param {{ pageOf?: number[] }} [opts] pageOf[i] = the page (1-based) that lines[i] came from, when known. Each row then
  *   keeps its page, and a page that prints one patient name belongs to that person whatever order the pages arrive in.
