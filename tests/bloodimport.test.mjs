@@ -202,5 +202,12 @@ const row = (d, id) => d.collections.flatMap(c => c.rows).find(r => r.id === id)
   r = run([pg(['Patient Name: Mr Ali Khan', 'Sample No: 55501'], MINE), pg(['Patient Name: Ali Khan', 'Sample No: 55502'], ['Potassium 4.4 mmol/L (3.5 - 5.1)'])]);
   check('control: a sample number is not a record number; "Mr" is a title, not a number', !(r.d.members?.length > 1) && r.ids.includes('k'), [r.ids, r.d.members]); }
 
+// 23 Dec 2026 (journey 14 check 2.8): unconfirmed rows on another person's page raise no notice once one page is hers.
+{ const NOW = new Date('2026-12-23T10:00:00+04:00').getTime(), mk = names => { const pages = names.map((n, i) => [`Patient Name: ${n}`, 'Collection Date: 10/12/2026', i ? 'Potassium 7.2 mmol/L (3.5 - 5.1)' : 'HbA1c 5.7 % (4.0 - 5.6)']); return I.draftFrom(pages.flat(), { now: NOW, source: 'pdf', pages: 2, pageOf: pages.flatMap((p, i) => p.map(() => i + 1)) }); };
+  let d = mk(['Ali Khan', 'Omar Sheikh']);
+  check('her page plus another person\'s: the other page\'s potassium is not pending for her', !I.pendingEntries(d, NOW, { profileName: 'Ali Khan' }).some(e => e.id === 'k') && I.pendingEntries(d, NOW, { profileName: 'Ali Khan' }).some(e => e.id === 'hba1c'));
+  check('neither name is hers yet: both pages stay pending, so an urgent value still asks to be checked', I.pendingEntries(d, NOW, { profileName: 'Sara Malik' }).some(e => e.id === 'k'));
+  check('control: with no profile name the old reading stands', I.pendingEntries(d, NOW).length === 2); }
+
 console.log(`bloodimport: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

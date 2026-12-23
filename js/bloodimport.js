@@ -132,9 +132,15 @@ export function rowCheck(row, col, now = Date.now()) {
 export function rowSerious(row, col, sex, now = Date.now()) { const r = rowCheck(row, col, now); return !!r.ok && B.assess(r.entry, sex).level === 'urgent'; }
 
 /** Draft rows not yet confirmed, as unconfirmed records for the safety check (js/bloods.js safetyAlerts → 'verify'). */
-export function pendingEntries(draft, now = Date.now()) {
+// 23 Dec 2026 (journey 14, check 2.8): a page set aside as another person's is not hers, so its rows raise no notice
+// on her screens while the draft is open. With no profile name given, every row is read as before.
+export function pendingEntries(draft, now = Date.now(), { profileName = null } = {}) {
+  // Only once one page is known to be hers: while she has not said which name is hers, every page may be, so every
+  // unconfirmed urgent value still asks to be checked (the cautious side).
+  let aside = profileName == null ? new Set() : new Set(setAside(draft, profileName).map(x => x.ci));
+  if (aside.size >= (draft?.collections || []).length) aside = new Set();
   const out = [];
-  for (const c of draft?.collections || []) for (const row of c.rows) { if (row.ok) continue; const r = rowCheck(row, c, now); if (r.ok) out.push({ ...r.entry, via: 'report', confirmed: false, draft: draft.id }); }
+  for (const [ci, c] of (draft?.collections || []).entries()) for (const row of c.rows) { if (aside.has(ci) || row.ok) continue; const r = rowCheck(row, c, now); if (r.ok) out.push({ ...r.entry, via: 'report', confirmed: false, draft: draft.id }); }
   return out;
 }
 

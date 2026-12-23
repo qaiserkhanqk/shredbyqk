@@ -16,7 +16,7 @@ const shown = e => { const s = B.shown(e); return `${e.q ? e.q + ' ' : ''}${s.va
 /** What the banner holds, as data (also used by tests). */
 export function alertModel(S, { now = Date.now() } = {}) {
   const log = S?.longevity?.bloods || [], sex = S?.profile?.sex, draft = savedDraft(S);
-  const alerts = B.safetyAlerts([...log, ...(draft ? pendingEntries(draft, now) : [])], sex);
+  const alerts = B.safetyAlerts([...log, ...(draft ? pendingEntries(draft, now, { profileName: S?.profile?.name || '' }) : [])], sex);
   return { urgent: alerts.filter(a => a.kind === 'urgent'), verify: alerts.filter(a => a.kind === 'verify'), conflicts: B.conflictsIn(log), draft: !!draft };
 }
 /**

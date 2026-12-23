@@ -88,7 +88,8 @@ ok('2.5 the refused Save wrote nothing and kept the draft', log().length === 0 &
 const m0 = BA.alertModel(S, { now });
 ok('2.6 her unconfirmed 6.9 potassium asks her to check it: a "verify" notice, not a confirmed urgent result', m0.urgent.length === 0 && m0.verify.some(a => a.entry.id === 'k' && a.entry.value === 6.9 && a.reason === 'unconfirmed'), m0.verify.map(a => [a.entry.id, a.entry.value, a.reason]));
 ok('2.7 the verify notice never uses the confirmed-result sentence', m0.verify.every(a => !/far outside the usual range/.test(a.text) && /not confirmed/.test(a.text)), m0.verify.map(a => a.text));
-ok('GAP: 2.8 no notice is raised on her screens from the other person\'s page (7.2 potassium, 118 sodium) while the draft is open',
+// 23 Dec 2026: closed (js/bloodimport.js pendingEntries skips a page set aside as another person's), so no longer marked GAP.
+ok('2.8 no notice is raised on her screens from the other person\'s page (7.2 potassium, 118 sodium) while the draft is open',
   !m0.verify.some(a => (a.entry.id === 'k' && a.entry.value === 7.2) || a.entry.id === 'na'), m0.verify.map(a => [a.entry.id, a.entry.value, a.reason]));
 
 /* ------------------------------------------------------------------------------------------------------------- *
