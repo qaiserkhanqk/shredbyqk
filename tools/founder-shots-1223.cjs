@@ -50,7 +50,7 @@ fs.mkdirSync(OUT, { recursive: true });
   await shot('11-talk-to-a-person-no-coach', async () => { await tab('talk'); await wait(300); await p.click('#talkModes [data-tmode=person]'); });
   await shot('12-body-review-twin-consent', async () => { await tab('progress'); await wait(500); await p.locator('[data-twin-entry]').scrollIntoViewIfNeeded(); await p.click('[data-twin-entry]'); });
   await p.reload(); await wait(900);
-  await shot('13-cycle-privacy', async () => { await p.click('.tabs [data-tab=today]'); await wait(200); await p.locator('#homeCycle .hc-open').scrollIntoViewIfNeeded(); await p.click('#homeCycle .hc-open'); await wait(700); });
+  await shot('13-cycle-privacy', async () => { await p.evaluate(async () => { (await import('/js/cycle/flags.js')).setFlag('cycleTracking', true); }); await tab('cycle'); await wait(900); await p.waitForSelector('#cyAgree'); });
   await edit(`S.profile.healthFlags = ['bp']; S.profile.limitation = { area: 'Knee', at: Date.now() };`);
   await shot('14-restricted-training', async () => { await p.click('.tabs [data-tab=train]'); });
 
