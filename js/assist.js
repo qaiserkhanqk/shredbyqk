@@ -135,13 +135,8 @@ export function answer(intent, c, L = 'en') {
     const line = due.length ? T(L, 'runToday', due.map(x => x.title).join(', ')) : did.length ? T(L, 'runDone', did.map(x => x.title).join(', ')) : T(L, 'runNone');
     return { reply: `${line}${r.week?.runs ? ` ${T(L, 'runWeek', r.week.runs, r.week.km)}` : ''}`, go: 'train', label: 'Train' };
   }
-  if (intent === 'longevity') {
-    const g = c.longevity;
-    if (!g) return { reply: T(L, 'lgNone'), go: 'longevity', label: 'Longevity' };
-    // Never a number here: a result can be withheld while something needs attention, and that rule lives on the Longevity screen.
-    if (g.held) return { reply: T(L, 'lgHeld'), go: 'longevity', label: 'Longevity' };
-    return { reply: [g.ready.length ? T(L, 'lgReady', g.ready.join(', ')) : '', g.missing.length ? T(L, 'lgMissing', g.missing.join(', ')) : ''].filter(Boolean).join(' ') || T(L, 'lgNone'), go: 'longevity', label: 'Longevity' };
-  }
+  // The Longevity results are private to their own screen (tests/lg-privacy.test.mjs): Muhammad never reads them, he points there.
+  if (intent === 'longevity') return { reply: T(L, 'lgPrivate'), go: 'longevity', label: 'Longevity' };
   if (intent === 'prayer') {
     const P = c.prayer;
     if (!P) return { reply: 'Prayer times are off. Turn them on in Me, then Profile: pick your city and I\'ll show the next prayer on Today. You can also add alerts to your calendar there.', go: 'progress', label: 'Me' };

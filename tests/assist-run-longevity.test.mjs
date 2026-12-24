@@ -17,13 +17,9 @@ check('no run today', /^No run is planned today\./.test(answer('run', { run: { .
 check('no running plan', /no running plan yet/.test(answer('run', { run: { plan: false } }).reply) && /no running plan yet/.test(answer('run', {}).reply));
 check('a hold is said first, no run is offered', !/Easy 5 km/.test(answer('run', { run, health: { today: { hold: true } } }).reply));
 
-const lg = { ready: ['Fitness Age'], missing: ['Biological Age', 'Metabolic Health'], held: false };
-const a = answer('longevity', { longevity: lg }).reply;
-check('Longevity: what is ready and what needs entries', a === 'Ready to view in Longevity: Fitness Age. Still needs entries: Biological Age, Metabolic Health.', a);
-check('Longevity: no number is ever said', !/\d/.test(a) && !/\d/.test(answer('longevity', { longevity: { ...lg, held: true } }).reply));
-check('Longevity: held results say so and name nothing', /needs attention first/.test(answer('longevity', { longevity: { ...lg, held: true } }).reply) && !/Fitness Age/.test(answer('longevity', { longevity: { ...lg, held: true } }).reply));
-check('Longevity: nothing yet', /need a few entries first/.test(answer('longevity', {}).reply));
-for (const L of LANGS) check(`both answers exist in ${L}`, answer('run', { run }, L).reply.length > 8 && answer('longevity', { longevity: lg }, L).reply.length > 8);
+const a = answer('longevity', {}).reply;
+check('Longevity: Muhammad points to the private screen and says no number', /kept private on their own screen/.test(a) && !/\d/.test(a) && answer('longevity', {}).go === 'longevity', a);
+for (const L of LANGS) check(`both answers exist in ${L}`, answer('run', { run }, L).reply.length > 8 && answer('longevity', {}, L).reply.length > 8);
 const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-check('the phone builds both facts for Muhammad', /run: \(\(\) => \{ try \{ if \(!S\.run\?\.plan\)/.test(app) && /longevity: \(\(\) => \{ try \{ const m = lgModel\(/.test(app));
+check('the phone builds the run facts for Muhammad, and does not read Longevity data for him', /run: \(\(\) => \{ try \{ if \(!S\.run\?\.plan\)/.test(app) && !/lgModel|lg-model/.test(app));
 console.log(fail ? `${fail} FAILED` : 'assist-run-longevity: all pass'); process.exit(fail ? 1 : 0);
