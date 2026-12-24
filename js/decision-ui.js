@@ -86,11 +86,11 @@ export function openTimeToday(minutes) {
   const f = facts(); if (!f) return false;
   const n = typeof minutes === 'string' ? D.parseMinutes(minutes) ?? +minutes : minutes;
   if (!(n > 0)) { // no number said: ask, unless nothing could be offered anyway
-    const probe = D.timeProposal({ decision: {} }, D.MIN_MINUTES, { now: f.now, day: f.day, account: f.member, planRev: f.planRev, gate: f.gate, session: f.session, locked: f.brain?.locked });
+    const probe = D.timeProposal({ decision: {} }, D.MIN_MINUTES, { now: f.now, day: f.day, account: f.member, planRev: f.planRev, gate: f.gate, session: f.session, locked: f.brain?.locked, also: f.also });
     if (!probe.ok && probe.reason !== 'fits') { X.toast(refusal(probe)); if (probe.reason === 'restricted') X.go?.('train'); return false; }
     open = { proposal: null }; draw(askHTML()); return true;
   }
-  const r = D.timeProposal(X.S, n, { now: f.now, day: f.day, account: f.member, planRev: f.planRev, gate: f.gate, session: f.session, locked: f.brain?.locked, items: f.items || [] });
+  const r = D.timeProposal(X.S, n, { now: f.now, day: f.day, account: f.member, planRev: f.planRev, gate: f.gate, session: f.session, locked: f.brain?.locked, items: f.items || [], also: f.also });
   if (!r.ok) {
     if (r.reason === 'too-short' || r.reason === 'fits') { open = { proposal: null }; draw(askHTML(refusal(r))); return true; }
     X.toast(refusal(r)); if (r.reason === 'restricted') X.go?.('train'); return false;

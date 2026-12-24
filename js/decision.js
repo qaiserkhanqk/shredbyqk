@@ -51,12 +51,19 @@ export function state(S) {
  *   gate (js/activity-gate.js result), brain ({ hold, locked, changes:[{setting,value,undone,private}] } or null),
  *   session ({ id, planned, minutes, fullMinutes, exercises, started, done } or null when no session is planned),
  *   step ({ act, label, why, go } the next action Home already chose, js/todaycard.js),
- *   checkin ({ at, level } or null), missing ([plain words for inputs that are unknown today]) }.
+ *   checkin ({ at, level } or null), missing ([plain words for inputs that are unknown today]),
+ *   also ([{ kind: 'run' | 'rehab', title, done }] what else is planned today besides the gym session; 24 Dec 2026:
+ *   before this the record knew the gym programme only, so a run day read as "No session planned today") }.
  * The same inputs always give the same id and revision; any changed input gives a new revision. Nothing is written
  * here: remember() stores the revision.
  */
+/** What else is planned today, cleaned: only a run or a rehab session, with a title. */
+const cleanAlso = xs => (Array.isArray(xs) ? xs : []).filter(a => a && (a.kind === 'run' || a.kind === 'rehab') && String(a.title || '').trim()).map(a => Object.freeze({ kind: a.kind, title: String(a.title).trim().slice(0, 80), done: !!a.done }));
+/** "a run (Easy 5 km) and rehab (Knee)": the planned, not yet done, other sessions in plain words. '' when none. */
+export const alsoText = d => { const xs = (d?.also || []).filter(a => !a.done).map(a => `${a.kind === 'run' ? 'a run' : 'rehab'} (${a.title})`); return xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0] || ''; };
 export function decide(S, facts = {}) {
   const { now, day, member = BRK.accountOf(S), planRev = '0', gate = null, brain = null, session = null, step = null, checkin = null, missing = [] } = facts;
+  const also = cleanAlso(facts.also);
   const k = isoDay(day);
   const restrictions = [...(gate?.reasons || [])].filter(r => r !== 'rehab');
   const exerciseOff = gate ? !gate.exercise : false;
@@ -64,7 +71,7 @@ export function decide(S, facts = {}) {
   const locked = !!brain?.locked;
   const inputs = { plan: String(planRev), gate: (gate?.reasons || []).join('+') || 'clear', checkin: checkin?.at || 0, level: checkin?.level || null,
     brain: (brain?.changes || []).filter(c => !c.undone).map(c => `${c.setting}=${c.value}`).sort().join(','), lock: locked,
-    session: session ? `${session.id}|${session.fullMinutes || session.minutes || 0}|${session.started ? 's' : ''}${session.done ? 'd' : ''}` : 'none', time: timeEx ? `${timeEx.mins}@${timeEx.at || 0}` : '' };
+    session: session ? `${session.id}|${session.fullMinutes || session.minutes || 0}|${session.started ? 's' : ''}${session.done ? 'd' : ''}` : 'none', time: timeEx ? `${timeEx.mins}@${timeEx.at || 0}` : '', ...(also.length ? { also: also.map(a => `${a.kind}:${a.title}:${a.done ? 'd' : ''}`).join('|') } : {}) };
   const hash = hashOf([member, k, inputs]);
   const prev = S?.decision?.days?.[k], revision = prev ? (prev.hash === hash ? prev.rev : prev.rev + 1) : 1;
 
@@ -97,7 +104,7 @@ export function decide(S, facts = {}) {
   ];
   return Object.freeze({ v: DECISION_VERSION, id: `d:${member}:${k}:${hash}`, member, day: k, revision, hash, basePlan: String(planRev), inputs: Object.freeze(inputs),
     restricted: exerciseOff, restrictions: Object.freeze(restrictions), permitted: Object.freeze(permitted), blocked: Object.freeze(blocked),
-    primary: Object.freeze(primary), alternative: alternative && Object.freeze(alternative), reason, limits: Object.freeze(limits),
+    primary: Object.freeze(primary), alternative: alternative && Object.freeze(alternative), reason, limits: Object.freeze(limits), also: Object.freeze(also),
     minutes: minutes && Object.freeze(minutes), locked, reviewAt: k ? `${OPP.keyAdd(k, 1)}T00:00` : null, evidence: Object.freeze(evidence), at: now });
 }
 /** Store the revision of today's decision (what "has anything changed?" is compared with). Returns true when new. */
@@ -146,7 +153,7 @@ export function parseMinutes(text) {
 export function timeProposal(S, minutes, ctx = {}) {
   const { now, day, account = BRK.accountOf(S), planRev = '0', gate = null, session = null, locked = false, items = null } = ctx, k = isoDay(day);
   if (gate && !gate.exercise) return { ok: false, reason: 'restricted', text: gate.text };
-  if (!session?.planned) return { ok: false, reason: 'no-session', text: 'There is no session planned today.' };
+  if (!session?.planned) { const o = alsoText({ also: cleanAlso(ctx.also) }); return o ? { ok: false, reason: 'no-session', other: true, text: `Today's plan is ${o}, not a gym session. Change its length on its own screen.` } : { ok: false, reason: 'no-session', text: 'There is no session planned today.' }; }
   if (session.done) return { ok: false, reason: 'done', text: 'Today\'s session is already done.' };
   if (session.started) return { ok: false, reason: 'started', text: 'A workout is in progress. Use "Short on time?" inside it.' };
   if (locked) return { ok: false, reason: 'coach-lock', text: 'Your coach set this session. Ask them to change it.' };
@@ -255,7 +262,8 @@ export function forHome(d) {
 /** Talk to Muhammad: the three questions a client can ask, answered from the record (never recomputed, never a model). */
 export function forTalk(d) {
   if (!d) return null;
-  const what = d.restricted ? 'Training is off today.' : d.primary.label || 'Open Training.';
+  const o = alsoText(d);
+  const what = d.restricted ? 'Training is off today.' : o && !d.minutes ? `Today's plan is ${o}.` : `${d.primary.label || 'Open Training.'}${o ? ` Also planned today: ${o}.` : ''}`;
   const change = d.restricted ? 'Not today. This stays until it is cleared. Your history and your plan are kept.'
     : d.permitted.includes('shorter-today') ? 'Yes. You can make it shorter, move it or rest today. Your programme and your logged sets stay.'
       : d.minutes?.changedBy ? 'You already made today shorter. You can undo that.' : d.locked ? 'Your coach set today\'s session. Ask them to change it.' : 'Your programme and your logged sets stay whatever you choose.';
@@ -264,7 +272,7 @@ export function forTalk(d) {
 /** The twin page: today's plan as one dated fact beside the records, with its limits. */
 export function forTwin(d) {
   if (!d) return null;
-  return { day: d.day, revision: d.revision, line: d.restricted ? 'Training is off today.' : d.minutes ? `Planned today: about ${d.minutes.today} min${d.minutes.changedBy ? ' (you made it shorter)' : ''}.` : 'No session planned today.', limits: [...d.limits] };
+  return { day: d.day, revision: d.revision, line: d.restricted ? 'Training is off today.' : d.minutes ? `Planned today: about ${d.minutes.today} min${d.minutes.changedBy ? ' (you made it shorter)' : ''}${alsoText(d) ? `, and ${alsoText(d)}` : ''}.` : alsoText(d) ? `Planned today: ${alsoText(d)}.` : 'No session planned today.', limits: [...d.limits] };
 }
 /**
  * What an authorised coach may see of today's decision: an allowlist. The day, that the client made the session

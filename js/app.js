@@ -6733,6 +6733,13 @@ function renderReceipt() {
 // Today's one decision (js/decision.js): the facts every screen's copy is built from. Nothing is decided here: the gate,
 // the day brain, the plan and Home's own next step are read as they already are (master brief 23 Dec 2026, section 06).
 let lastCard = null;
+// 24 Dec 2026 (integration review): what else is planned today besides the gym session, for the one decision.
+function alsoToday(now) {
+  const out = [], k = dayKey(now);
+  try { for (const r of (runMod.runningDays(S, now, now)[k] || [])) if (r.kind === 'run') out.push({ kind: 'run', title: r.title || 'Run', done: !!r.done }); } catch { /* no running plan */ }
+  try { const a = S.rehab?.active, c = a && COND[a.cond]; if (c) out.push({ kind: 'rehab', title: c.name, done: (a.checkins || []).some(x => dayKey(x.at) === k) }); } catch { /* no rehab plan */ }
+  return out;
+}
 function decisionFacts() {
   const now = Date.now(), d = S.program && programDay(), raw = d?.day ? dayItemsRaw() : null;
   const full = raw ? warm.dayMinutes(raw, warmCount(raw), LIB) : 0;
@@ -6741,6 +6748,7 @@ function decisionFacts() {
   const tc = todayCheck(), chAt = S.opps?.ex?.[dayKey(now)]?.at || 0;
   return { now, day: dayKey(now), member: BRK.accountOf(S), planRev: pcRev(), gate: gateNow(), brain, step: lastCard, checkin: tc ? { at: tc.at, level: tc.level || null } : null,
     session: raw ? { id: todaySessionId(d), planned: true, minutes: shown, fullMinutes: full, exercises: raw.length, started: obLiveWorkout(), done: !!d.doneToday } : null,
+    also: alsoToday(now),
     items: (raw || []).map(it => ({ id: it[0], sets: +it[1] || 1 })), loggedSince: chAt ? (S.sessions || []).filter(x => x.at > chAt && dayKey(x.at) === dayKey(now)).length : 0 };
 }
 function decisionPreview(m) {
