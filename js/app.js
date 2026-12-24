@@ -26,7 +26,7 @@ import { loadEntries } from './loadone.js'; // one load list and one spike rule
 import * as TG from './train-guard.js';
 import { progressionGuard } from './rehab-guard.js'; // 23 Dec 2026: asked at the moment a rehab programme would move on a phase
 import * as TLEARN from './train-learn.js'; // swaps she keeps and the session length she finishes (learning, small and reversible) // beginner, sore areas, rehab and condition guards for training (23 Dec 2026)
-import { healthFlagsOf } from './health-profile.js';
+import { healthFlagsOf, healthFlagMap } from './health-profile.js';
 import * as R1 from './readyone.js';
 import { initUrCards } from './ur-cards.js'; // Urdu for the cards added 22–23 Dec 2026; follows the language chosen on Nutrition or in Me
 import { plainError } from './ease-errors.js'; // no raw error text in a notice (23 Dec 2026)
@@ -9230,13 +9230,13 @@ function lifeReply(text) {
         return { reply: fp.minor ? fp.why : fp.ok ? `${fp.summary} I assumed a weigh-in ${rec === 24 ? 'the day before' : 'on the day'}; tell me if not. ${fp.warn[0] || ''} Open the plan for the day-by-day steps and what to avoid.`.replace(/\s+/g, ' ') : `${fp.why} ${fp.options.join(' Or: ')}`, go: 'train', label: 'Train' }; }
     }
     if (/\b(how much (water|should i drink)|electrolytes?|ors|salt tablets?|sports drinks?|namkeen pani|pani kitna)\b/.test(low)) {
-      const mins = +(low.match(/(\d{2,3})\s*min/) || [])[1] || (/(two|2) hours?/.test(low) ? 120 : 60), hot = /\b(hot|heat|garmi|summer|outdoor)\b/.test(low), e2 = hydr.electrolytes({ mins, hot, sweatLph: hydr.SPORT_SWEAT[sportNow] ?? null, ill: /\b(vomit|diarrh|loose motion|stomach bug|ulti)\b/.test(low), flags: S.profile.health || {} });
+      const mins = +(low.match(/(\d{2,3})\s*min/) || [])[1] || (/(two|2) hours?/.test(low) ? 120 : 60), hot = /\b(hot|heat|garmi|summer|outdoor)\b/.test(low), e2 = hydr.electrolytes({ mins, hot, sweatLph: hydr.SPORT_SWEAT[sportNow] ?? null, ill: /\b(vomit|diarrh|loose motion|stomach bug|ulti)\b/.test(low), flags: healthFlagMap(S) });
       const f2 = kgNow ? hydr.sessionFluid({ kg: kgNow, mins, hot }) : null;
       return { reply: `${waterPlan(S).text} ${f2 ? `Before training: ${f2.before.ml[0]}–${f2.before.ml[1]} ml in the 2–4 hours before. ` : ''}${e2.text}` };
     }
     const sit = sportNow || /\b(ramadan|ramzan|roza)\b/.test(low) ? scenes.situationIn(t) : null;
     if (sit && scenes.situationsFor(sportNow || 'football').some(x => x.id === sit)) {
-      const ad = scenes.advise({ sport: sportNow || 'football', situation: sit, kg: kgNow, age: S.profile.age, female: S.profile.sex === 'female', hot: /\b(hot|heat|garmi)\b/.test(low), flags: S.profile.health || {} });
+      const ad = scenes.advise({ sport: sportNow || 'football', situation: sit, kg: kgNow, age: S.profile.age, female: S.profile.sex === 'female', hot: /\b(hot|heat|garmi)\b/.test(low), flags: healthFlagMap(S) });
       if (ad) return { reply: `${ad.title}. ${ad.rows.slice(0, 4).map(r2 => `${r2.area}: ${r2.text}`).join(' ')}${ad.warnings[0] ? ' ' + ad.warnings[0] : ''}`, go: 'train', label: 'Train' };
     }
     const g = combat && fg?.fight && !fg.when ? null : goalText.parseGoal(t, { currentKg: +S.profile.weightKg || null });
@@ -9374,7 +9374,7 @@ function renderSituations() {
   sitState.sport ||= S.athlete?.sport || 'football';
   const sits = scenes.situationsFor(sitState.sport); if (!sits.some(x => x.id === sitState.situation)) sitState.situation = sits[0].id;
   const kg = +S.profile.weightKg || null, opt = (list, cur) => list.map(x => `<option value="${x.id}" ${x.id === cur ? 'selected' : ''}>${esc(x.name || x.label)}</option>`).join('');
-  const ad = scenes.advise({ sport: sitState.sport, situation: sitState.situation, kg, age: S.profile.age, female: S.profile.sex === 'female', hot: sitState.hot, mins: sitState.mins, flags: S.profile.health || {} });
+  const ad = scenes.advise({ sport: sitState.sport, situation: sitState.situation, kg, age: S.profile.age, female: S.profile.sex === 'female', hot: sitState.hot, mins: sitState.mins, flags: healthFlagMap(S) });
   let extra = '';
   if (sitState.situation === 'weightcut') {
     const f = S.fight || {}, days = f.weighIn ? Math.max(0, Math.round((f.weighIn - Date.now()) / 864e5)) : '';

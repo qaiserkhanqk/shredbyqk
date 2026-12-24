@@ -16,7 +16,7 @@ export const DAILY_DRINKS = Object.freeze({ female: [1.6, 2.0], male: [2.0, 3.0]
 
 /** Should this person take salts with this session, and how much? */
 export function electrolytes({ mins = 0, hot = false, sweatLph = null, salty = false, cramps = false, sessionsToday = 1, ill = false, flags = {} } = {}) {
-  if (flags.kidney || flags.heart || flags.bpMeds) return { need: false, blocked: true, text: 'With a kidney or heart condition, or blood-pressure medicine, do not add salt or potassium drinks without asking your doctor.' };
+  if (flags.kidney || flags.heart || flags.bp || flags.cardiac || flags.bpMeds) return { need: false, blocked: true, text: 'With a kidney or heart condition, or blood-pressure medicine, do not add salt or potassium drinks without asking your doctor.' };
   const why = [];
   if (ill) why.push('you are losing fluid from vomiting or diarrhoea');
   if (hot && mins > 60) why.push('it is hot and the session is over an hour');

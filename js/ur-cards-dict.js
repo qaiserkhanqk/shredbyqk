@@ -72,6 +72,8 @@ export const UR = Object.freeze({
   "Other": "دیگر",
   "Something else a doctor has told you about.": "کوئی اور بات جو ڈاکٹر نے آپ کو بتائی ہو۔",
   "Endometriosis": "اینڈومیٹریوسس",
+  "Digestive condition": "ہاضمے کی بیماری",
+  "A bowel, stomach or digestive condition a doctor has diagnosed (for example IBS, coeliac disease, Crohn's or colitis).": "آنتوں، معدے یا ہاضمے کی کوئی بیماری جو ڈاکٹر نے بتائی ہو (مثلاً آئی بی ایس، سیلیئک، کرونز یا کولائٹس)۔",
   "Endometriosis a doctor has diagnosed.": "اینڈومیٹریوسس جو ڈاکٹر نے بتایا ہو۔",
   "Osteoporosis or low bone density": "ہڈیوں کا بھربھرا پن یا کم کثافت",
   "Thin bones a doctor has told you about.": "کمزور ہڈیاں جو ڈاکٹر نے آپ کو بتائی ہوں۔",

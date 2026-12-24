@@ -16,6 +16,7 @@
 // The app never sets a carbohydrate or insulin amount: rule 'diabetes.carb-plan' shows the amounts the member's own
 // diabetes team gave her, which she types in. Pure: no DOM, no storage, no clock (pass `now`).
 import { conditionGuards, ruleApproved, GUARDS, MIN_REPS } from './train-guard.js';
+import { hasFlag } from './health-profile.js';
 
 const DAY = 864e5;
 export const RX_IDS = Object.freeze(GUARDS.filter(g => g.tier === 'prescriptive').map(g => g.id)); // the seven dose rules and 'pregnancy.by-week'
@@ -56,7 +57,7 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export function prescriptions(S, opts = {}) {
   const approved = opts.approved || ruleApproved, now = opts.now ?? 0, g = opts.guards || conditionGuards(S, opts);
   const applies = new Set(g.info || []), w = weekFacts(S, now), rx = S?.trainRx || {}, p = S?.profile || {};
-  const cleared = (p.healthFlags || []).includes('exerciseCleared') || p.exerciseCleared === true;
+  const cleared = hasFlag(S, 'exerciseCleared') || p.exerciseCleared === true; // 24 Dec 2026: through the shared reader
   const wk = Number.isFinite(+opts.pregnancyWeek) && opts.pregnancyWeek != null ? +opts.pregnancyWeek : null;
   const acting = [], waiting = [];
   const add = (id, o) => { if (!applies.has(id)) return; if (!approved(id)) { waiting.push(id); return; } acting.push({ id, builder: {}, progress: null, ...o }); };

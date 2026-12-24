@@ -9,6 +9,7 @@
 // says "linked with", never "intolerance". Warning signs skip all habit coaching and point to care.
 import { keyOf, addDays, eatenFood } from './evidence.js';
 import { refAllowed, rulesOf } from './dietplan.js';
+import { healthFlagsOf } from './health-profile.js';
 
 // QK, 18 Dec 2026: "switch on each and every feature of the app" (licences for Atlas, Oxford Scores and FRAX confirmed; held-back research and sponsored switches included).
 export const GUT_FLAGS = Object.freeze({ digestionView: true });
@@ -63,12 +64,15 @@ export function warningCheck(answers = {}) {
     advice: level === 'urgent' ? 'Please get medical help today. These signs need a doctor, not a habit change.' : level === 'soon' ? 'Please book to see a doctor in the next few days. Tracking can wait.' : null };
 }
 
+const MED_FLAG = /^(meds|insulin|sulfonylurea|betaBlockers)$|Meds$/; // any declared regular medicine
 /** Things that change what the app may suggest: a declared gut condition, a medicine, a restricted diet, a minor. */
 export function gutContext(S = {}) {
-  const conds = (S.profile?.conditions || []).map(c => String(c).toLowerCase());
+  // 24 Dec 2026 (integration review): conditions come from the shared health profile. The old lists (profile.conditions,
+  // profile.medicines) are still honoured, but nothing in the app writes them, so on their own a declaration never arrived.
+  const conds = (S.profile?.conditions || []).map(c => String(c).toLowerCase()), f = healthFlagsOf(S);
   return {
-    gutCondition: conds.some(c => /crohn|colitis|ibd|coeliac|celiac|ibs|diverticul|gastroparesis|pancreat|liver|gallbladder|stoma/.test(c)),
-    medicine: (S.joints?.meds?.length || 0) > 0 || (S.profile?.medicines?.length || 0) > 0,
+    gutCondition: f.has('gut') || f.has('liver') || conds.some(c => /crohn|colitis|ibd|coeliac|celiac|ibs|diverticul|gastroparesis|pancreat|liver|gallbladder|stoma/.test(c)),
+    medicine: (S.joints?.meds?.length || 0) > 0 || (S.profile?.medicines?.length || 0) > 0 || [...f].some(id => MED_FLAG.test(id)),
     restricted: !!(S.profile?.diet && S.profile.diet !== 'none'),
     minor: Number.isFinite(S.profile?.age) && S.profile.age < 18,
   };

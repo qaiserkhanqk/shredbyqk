@@ -1,4 +1,5 @@
 import { lifeStage as lifeStageOf } from './lifestage.js';
+import { healthFlagsOf } from './health-profile.js';
 import { splitList, readQuantity, settle } from './quantity.js'; // one tokenizer for every amount and ingredient list (17 Dec 2026)
 // Supplement guide: a short, personal list built from the client's goal, training, food log and what they tell the app.
 // Food first: every item says what in THEIR data led to it. Doses are the ones used in the research cited.
@@ -616,8 +617,9 @@ const normalOf = s => ['optimal', 'within'].includes(s.band);
 const HEALTH_FLAG = { pregnant: 'pregnant', thyroidMeds: 'thyroid', bpMeds: 'heart', betaBlockers: 'heart' };
 const CYCLE_FLAG = { pmos: 'pmos', thyroid: 'thyroid', pregnant: 'pregnant', postpartum: 'pregnant' };
 export function declaredFlags(S = {}, cycleStatus = null) {
-  const p = S.profile || {}, h = p.health || {}, out = [...(S.food?.supp?.flags || []), ...(p.healthFlags || [])];
-  for (const [k, v] of Object.entries(h)) { if (!v) continue; if (k !== 'pregnant') out.push('meds'); if (HEALTH_FLAG[k]) out.push(HEALTH_FLAG[k]); }
+  const p = S.profile || {}, h = p.health || {}, out = [...healthFlagsOf(S)].filter(id => !(id in h)); // 24 Dec 2026: the shared reader (also catches medicines written in the person's own words)
+  const said = healthFlagsOf(S);
+  for (const k of Object.keys(h)) { if (!said.has(k)) continue; /* a stored written "no" is not a yes (24 Dec 2026) */ if (k !== 'pregnant') out.push('meds'); if (HEALTH_FLAG[k]) out.push(HEALTH_FLAG[k]); }
   if (p.pregnant === true) out.push('pregnant');
   if (CYCLE_FLAG[cycleStatus]) out.push(CYCLE_FLAG[cycleStatus]);
   return cleanFlags(out);

@@ -31,6 +31,7 @@ export const CONDITIONS = Object.freeze([
   { id: 'liver', label: 'Liver', about: 'A liver condition a doctor has told you about.', ask: true },
   { id: 'pregnant', label: 'Pregnant or breastfeeding', about: 'Pregnant now, or breastfeeding.', ask: true, women: true, adult: true },
   { id: 'other', label: 'Other', about: 'Something else a doctor has told you about.', ask: true }, // NEW
+  { id: 'gut', label: 'Digestive condition', about: 'A bowel, stomach or digestive condition a doctor has diagnosed (for example IBS, coeliac disease, Crohn\'s or colitis).', ask: false, under: 'other' }, // 24 Dec 2026: Digestion read a list nothing wrote, so a declared gut condition never reached it
   { id: 'endometriosis', label: 'Endometriosis', about: 'Endometriosis a doctor has diagnosed.', ask: false, under: 'other', women: true }, // follow-up shown once Other is ticked, so the first sign-up view stays within its word limit (merge, 23 Dec 2026). NEW (mind and cycle helper, 23 Dec 2026): read by js/cycle-care.js only, to word a painful day; never changes a plan by itself
   // Training ids (23 Dec 2026, training helper; read by js/train-guard.js). Follow-up chips, not first-view chips:
   // `under` names the chip that brings each one up in the health question (sign-up and Me), so the first view of the
@@ -63,6 +64,8 @@ export function healthFlagsOf(S) {
   if (hasText(p.meds)) out.add('meds');
   return out;
 }
+/** The same flags as { id: true }, for rules written against an object (js/hydration.js electrolytes). */
+export const healthFlagMap = S => Object.fromEntries([...healthFlagsOf(S)].map(id => [id, true]));
 /** Has the person declared this flag anywhere? */
 export const hasFlag = (S, id) => healthFlagsOf(S).has(norm(id));
 /** The CONDITIONS entry for an id (or undefined). */
