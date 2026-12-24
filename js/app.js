@@ -27,6 +27,7 @@ import * as TG from './train-guard.js';
 import { progressionGuard } from './rehab-guard.js'; // 23 Dec 2026: asked at the moment a rehab programme would move on a phase
 import * as TLEARN from './train-learn.js'; // swaps she keeps and the session length she finishes (learning, small and reversible) // beginner, sore areas, rehab and condition guards for training (23 Dec 2026)
 import { healthFlagsOf, healthFlagMap } from './health-profile.js';
+import { lgModel } from './lg-model.js';
 import * as R1 from './readyone.js';
 import { initUrCards } from './ur-cards.js'; // Urdu for the cards added 22–23 Dec 2026; follows the language chosen on Nutrition or in Me
 import { plainError } from './ease-errors.js'; // no raw error text in a notice (23 Dec 2026)
@@ -3864,6 +3865,12 @@ function assistCtx() {
     food: chatFoodToday(),
     week: { done: new Set(real.filter(x => x.at >= wk.getTime()).map(x => dayKey(x.at))).size, goal: S.profile.weeklyGoal || days.length || 0 },
     daysSinceWeighIn: weights.length ? Math.floor((Date.now() - Math.max(...weights)) / 864e5) : null,
+    // 24 Dec 2026 (integration review): running and the four Longevity results, read on the phone. No number from Longevity
+    // leaves its screen: only which results are ready, which need entries, and whether something is being held.
+    run: (() => { try { if (!S.run?.plan) return { plan: false }; const k = dayKey(now.getTime()), wr = buildReport(S, wk.getTime(), { lib: LIB }).running;
+      return { plan: true, today: (runMod.runningDays(S, now.getTime(), now.getTime())[k] || []).filter(x => x.kind === 'run').map(x => ({ title: x.title || 'Run', done: !!x.done })), week: wr || { runs: 0, km: 0 } }; } catch { return null; } })(),
+    longevity: (() => { try { const m = lgModel(S, { now: now.getTime(), tz: S.profile?.tz || Intl.DateTimeFormat().resolvedOptions().timeZone }), names = { fit: 'Fitness Age', bio: 'Biological Age', met: 'Metabolic Health', rec: 'Recovery Health' }, on = Object.keys(names).filter(k => m[k] && m[k].status !== 'hidden');
+      return { ready: on.filter(k => m[k].status === 'ready').map(k => names[k]), missing: on.filter(k => m[k].status !== 'ready').map(k => names[k]), held: (m.alerts || []).length > 0 }; } catch { return null; } })(),
     // 23 Dec 2026 (audit §8): today's health picture, minimised (js/coach-context.js). Built and read on the phone.
     rehab: (() => { const rp = S.rehab?.active, c = rp && COND[rp.cond]; return c ? { name: c.name, due: false } : null; })(),
     health: (() => { try { const rp = S.rehab?.active, c = rp && COND[rp.cond], fh = cycleFoodHook(S, Date.now());

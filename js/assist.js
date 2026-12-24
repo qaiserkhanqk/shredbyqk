@@ -31,6 +31,9 @@ const WORKOUT_NL = /(ورک\s*آؤٹ|ورزش|وَرزش|वर्कआउट|�
 const FOOD_NL = /(کیا\s*کھاؤں|کیا\s*کھانا|کتنی\s*کیلوریز|کتنا\s*پروٹین|क्या\s*खाऊँ|क्या\s*खाऊं|क्या\s*खाना|कितनी\s*कैलोरी|कितना\s*प्रोटीन)/;
 const TODAY_NL = /(آج\s*کیا|آج\s*کا\s*پلان|आज\s*क्या|आज\s*का\s*प्लान)/;
 const CHECK_NL = /(کیسا\s*چل\s*رہا|کیا\s*غلط|कैसा\s*चल\s*रहा|क्या\s*गलत)/;
+// 24 Dec 2026 (integration review): Muhammad had no member data for running or the Longevity results.
+const RUN = /\b(my|today'?s|this week'?s|next) (run|runs|running|pace|paces)\b|\bhow (far|much|many km) (did|have) i run\b|\b(run|running) (today|plan|this week)\b|\bdo i (have a |)run today\b|\baaj (ki |ka |)(run|daur)\b/i;
+const LONGEVITY = /\b(fitness age|biological age|bio age|metabolic health|recovery health|longevity (results?|scores?))\b/i;
 /** The request a message makes, or null. */
 export function assistIntent(text) {
   const t = String(text || '').trim(); if (!t || t.length > 200) return null;
@@ -39,6 +42,8 @@ export function assistIntent(text) {
   if (SUPPS.test(t) && !/^\s*(add|log|i (had|ate|took))\b/i.test(t)) return 'supplements';
   if (has(LOG, t) && t.replace(LOG, '').trim().length > 1) return 'log-food';
   if (LOG_NL.test(t) && ATE_END.test(t) && t.replace(LOG_NL, '').replace(ATE_END, '').trim().length > 1) return 'log-food';
+  if (RUN.test(t)) return 'run';
+  if (LONGEVITY.test(t)) return 'longevity';
   if (WORKOUT_NL.test(t)) return 'workout';
   if (FOOD_NL.test(t)) return 'food';
   if (TODAY_NL.test(t)) return 'today';
@@ -121,6 +126,21 @@ export function answer(intent, c, L = 'en') {
     const list = w.items.slice(0, 8).map((x, i) => `${i + 1}. ${x}`).join('\n');
     const extra = h?.rehab ? `\n${T(L, 'rehabToday', h.rehab.name.toLowerCase())}` : h?.today?.lighter ? `\n${h.today.reason && L === 'en' ? h.today.reason : T(L, 'lighterToday')}` : '';
     return { reply: `${T(L, 'workoutHead', w.rest, w.name, w.minutes)}${extra}\n${list}\n${T(L, 'formCheck')}`, go: 'train', label: 'Train' };
+  }
+  if (intent === 'run') {
+    const r = c.run;
+    if (!r?.plan) return { reply: T(L, 'runNoPlan'), go: 'train', label: 'Train' };
+    if (c.health?.today?.hold) return { reply: T(L, 'holdToday'), go: 'today', label: 'Today' }; // a hold is said first, as for a workout
+    const due = (r.today || []).filter(x => !x.done), did = (r.today || []).filter(x => x.done);
+    const line = due.length ? T(L, 'runToday', due.map(x => x.title).join(', ')) : did.length ? T(L, 'runDone', did.map(x => x.title).join(', ')) : T(L, 'runNone');
+    return { reply: `${line}${r.week?.runs ? ` ${T(L, 'runWeek', r.week.runs, r.week.km)}` : ''}`, go: 'train', label: 'Train' };
+  }
+  if (intent === 'longevity') {
+    const g = c.longevity;
+    if (!g) return { reply: T(L, 'lgNone'), go: 'longevity', label: 'Longevity' };
+    // Never a number here: a result can be withheld while something needs attention, and that rule lives on the Longevity screen.
+    if (g.held) return { reply: T(L, 'lgHeld'), go: 'longevity', label: 'Longevity' };
+    return { reply: [g.ready.length ? T(L, 'lgReady', g.ready.join(', ')) : '', g.missing.length ? T(L, 'lgMissing', g.missing.join(', ')) : ''].filter(Boolean).join(' ') || T(L, 'lgNone'), go: 'longevity', label: 'Longevity' };
   }
   if (intent === 'prayer') {
     const P = c.prayer;
