@@ -8,8 +8,8 @@ import { NUMBERS } from './safety.js';
 /** When the numbers below were last checked against official sources (js/safety.js header). */
 export const CHECKED = '2026-12-06';
 export const COUNTRIES = Object.freeze([
-  // 23 Dec 2026: a mental-health line added under the emergency numbers for the UAE and Pakistan (js/safety.js has the
-  // page and date for each). Emergency numbers stay first. Not phoned yet: on QK's list before launch.
+  // 24 Dec 2026: emergency numbers only. The UAE and Pakistan mental-health lines added on 23 Dec were removed the same
+  // day on QK's decision (js/safety.js); the note that stood here still said they were added.
   { id: 'uae', label: 'UAE', lines: [['Ambulance', NUMBERS.uae.ambulance], ['Police', NUMBERS.uae.police]] },
   { id: 'pakistan', label: 'Pakistan', lines: [['Rescue (ambulance)', NUMBERS.pakistan.ambulance], ['Police', NUMBERS.pakistan.police]], note: '1122 covers all of Punjab but only parts of other provinces, so 15 is shown too.' },
   { id: 'uk', label: 'UK', lines: [['Emergency', NUMBERS.uk.emergency], ['Samaritans, any time', NUMBERS.uk.samaritans]] },

@@ -6,7 +6,7 @@
 //   1. ?qkTheme=studio on the URL (exactly one value): Studio for this page load only. Nothing is stored.
 //      ?qkTheme=classic, a repeated key or any other value: classic for this load, whatever the saved switch says.
 //      (?studio=1 is a different tool, the recording studio in js/app.js. It is not read here.)
-//   2. The owner/dev launch switch `studioShell` (js/launch-flags.js, per phone, default OFF, never synced).
+//   2. The owner/dev launch switch `studioShell` (js/launch-flags.js, per phone, ON by default since QK's 20 Dec 2026 decision, never synced).
 //
 // Navigation reuses the app's own router: the five buttons are the existing .tabs buttons (Mind's is hidden, a Coach
 // button is added that calls the same tab(id, 'tab')). Route ids, deep links, the back stack, lock checks and the
