@@ -56,6 +56,17 @@ function weeklyReport(S, ws, { lib = {} } = {}) {
     calm: (S.calm || []).filter(c => inW(c.at)).length,
     asked: (S.mind || []).filter(m => inW(m.at)).map(m => m.answer),
   };
+  // 24 Dec 2026 (integration review): the week's mood, runs and rehab were missing from the report. They are shown to the
+  // member only: snapshot() below, the copy the coach receives, does not carry them.
+  const dayOf = t => DIN.localDay(t), wkDays = new Set(Array.from({ length: 7 }, (_, i) => dayOf(ws + i * DAY + DAY / 2)));
+  const moods = DIN.moodByDay(S.moodLog, { now: end }).moods.filter(m => wkDays.has(m.day));
+  mind.moodDays = moods.length; mind.mood = moods.length >= 3 ? avg(moods.map(m => m.mood)) : null; // [J] under 3 days is not a week's mood
+  const runRows = [...(S.runs || []).filter(r => !r.internal && inW(r.at) && +r.distM > 0).map(r => ({ day: dayOf(r.at), km: r.distM / 1000 }))];
+  for (const r of (S.run?.log || [])) if (inW(r.at) && +r.km > 0 && !runRows.some(x => x.day === dayOf(r.at))) runRows.push({ day: dayOf(r.at), km: +r.km }); // a ticked plan run, unless that day was also recorded
+  const running = runRows.length ? { runs: runRows.length, km: Math.round(runRows.reduce((a, r) => a + r.km, 0) * 10) / 10 } : null;
+  const rc = S.rehab?.active?.checkins || [], painOf = from => avg(rc.filter(c => c.at >= from && c.at < from + 7 * DAY).map(c => +c.during).filter(Number.isFinite));
+  const rcW = rc.filter(c => inW(c.at)), pNow = painOf(ws), pBefore = painOf(ws - 7 * DAY);
+  const rehab = rcW.length ? { sessions: rcW.length, pain: pNow == null ? null : Math.round(pNow * 10) / 10, before: pBefore == null ? null : Math.round(pBefore * 10) / 10 } : null;
   const f = S.food?.log?.length ? foodReport({ log: S.food.log, water: S.food.water, steps: S.food.steps, weights: [...(S.food.weights || []), ...(S.scans || []).filter(x => x.weight).map(x => ({ at: x.at, kg: +x.weight }))], sessions: all, profile: S.profile || {}, now: end }) : null;
   const food = f ? { logged: f.logged, enough: f.enough, wins: f.wins || [], focus: f.focus?.[0]?.title || null, protein: f.avg?.protein, target: f.target } : null;
   const fa = liveFitAge(visibleTests(S,end), all, end);
@@ -71,6 +82,7 @@ function weeklyReport(S, ws, { lib = {} } = {}) {
   if (training.form >= 85) wins.push(`Form score ${training.form}%: clean, controlled reps.`);
   if (fitness && fitness.fitnessAge < fitness.age && !fitness.lapsed) wins.push(`Fitness Age ${fitness.fitnessAge}, younger than your ${fitness.age} years.`);
   if (mind.sleep != null && mind.sleep <= 3 && mind.checkDays >= 3) wins.push('You slept well most nights.');
+  if (running) wins.push(`${running.runs} run${running.runs > 1 ? 's' : ''}, ${running.km} km.`);
   if (mind.calm) wins.push(`${mind.calm} calm session${mind.calm > 1 ? 's' : ''} for your mind.`);
   // Walks, counted once from canonical walks (js/acts.js via js/winstory.js), in plan terms. 17 Dec 2026.
   const walksLine = (() => { try { const d = new Date(ws); return weekWalkLine(S, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, { now: end, uid: S.ownerUid || 'local' }); } catch { return null; } })();
@@ -89,7 +101,7 @@ function weeklyReport(S, ws, { lib = {} } = {}) {
   else if (sc.health?.weakest && sc[sc.health.weakest]?.fix) focus = sc[sc.health.weakest].fix;
   else focus = food?.focus || 'Keep doing exactly this. QK will add a little weight where you are ready.';
 
-  return { week: weekKey(ws), from: ws, to: end, training, health, mind, food, fitness, board, wins: wins.slice(0, 4), focus };
+  return { week: weekKey(ws), from: ws, to: end, training, health, mind, food, fitness, board, running, rehab, wins: wins.slice(0, 4), focus };
 }
 
 /** The compact snapshot kept forever (and sent to the coach). */

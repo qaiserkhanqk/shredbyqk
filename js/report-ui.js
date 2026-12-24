@@ -55,7 +55,10 @@ export function renderReport() {
         <div><b class="num">${M.checkDays}/7</b><span>mornings checked</span></div>
       </div>
       ${M.checkDays < 3 ? '<p class="muted small" style="margin:0">Answer "How do you feel?" on Today each morning and this section fills in.</p>' : ''}
+      ${M.moodDays ? `<p class="small" style="margin:0" id="rpMood">Mood logged on ${M.moodDays} day${M.moodDays === 1 ? '' : 's'}${M.mood != null ? `: mostly ${M.mood >= 3.5 ? 'good' : M.mood >= 2.5 ? 'in the middle' : 'low'}` : ''}. Only you see this.</p>` : ''}
     </div>
+    ${r.running ? `<div class="card stack" id="rpRun"><span class="eyebrow">Running</span><div class="done-stats"><div><b class="num">${r.running.runs}</b><span>run${r.running.runs === 1 ? '' : 's'}</span></div><div><b class="num">${r.running.km}</b><span>km</span></div></div></div>` : ''}
+    ${r.rehab ? `<div class="card stack" id="rpRehab"><span class="eyebrow">Rehab</span><p style="margin:0">${r.rehab.sessions} session${r.rehab.sessions === 1 ? '' : 's'} checked in.${r.rehab.pain != null ? ` Pain during exercises averaged ${r.rehab.pain} out of 10${r.rehab.before != null ? ` (${r.rehab.before} the week before)` : ''}.` : ''} Only you see this.</p></div>` : ''}
     ${r.food ? `<div class="card stack"><span class="eyebrow">Food</span><p style="margin:0">${r.food.enough ? esc(r.food.wins[0] || `${r.food.logged} days logged.`) : `${r.food.logged} full day${r.food.logged === 1 ? '' : 's'} logged. Log a few more and QK reads your week.`}</p>${r.food.protein && r.food.target ? `<p class="muted small" style="margin:0">Protein ${Math.round(r.food.protein)} g a day (target ${r.food.target.protein} g)</p>` : ''}</div>` : ''}
     <div class="card stack rp-focus"><span class="eyebrow">Next week, one thing</span><p style="margin:0"><b>${esc(r.focus)}</b></p></div>
     <div class="card stack"><span class="eyebrow">Leaderboard</span><p style="margin:0"><b>${r.board.score}</b> points that week. <button type="button" class="linkbtn" data-go="board">See the board</button></p></div>
