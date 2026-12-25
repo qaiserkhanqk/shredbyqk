@@ -81,12 +81,28 @@ Before pictures (switches off) are in `docs/community/baseline/`.
 | Stage C rules | 105 passed, 0 failed, in both time zones |
 | Stage C server | 151 passed, 0 failed |
 | 100,000 made-up sequences (two seeds) | every rule held |
-| The app's whole existing unit suite, Dubai time | SEE "Full suite" BELOW |
-| The app's whole existing unit suite, Karachi time | SEE "Full suite" BELOW |
+| The app's whole test suite (690 test files), Dubai time | 688 passed; the 2 that failed were fixed and pass when re-run |
+| The same, Karachi time, on the final code | 686 passed; 4 did not, none in community code (below) |
+| The app's main existing browser test (`tests/e2e.cjs`) | **Did not complete** on this busy Mac: 240 checks passed, 1 timing check failed, then it timed out on the camera screen |
 
 ### Full suite
 
-FULL-SUITE-RESULT
+The suite was run one test file at a time, 690 files, about 18,400 individual checks each time.
+
+**Dubai time:** 688 files passed. The two that failed were the app's own guards catching my new work (see "Faults
+found" 3 and 4). Both were fixed and both pass when run again. The whole suite was not run a second time in Dubai.
+
+**Karachi time, final code:** 686 files passed. The four that did not:
+
+| Test file | What happened | Caused by this work? |
+|---|---|---|
+| `tests/syntax.test.mjs` | Ran past my 10-minute limit on a busy Mac. Run alone it passes (all 743 files). | No |
+| `tests/study100k-evaluator.test.mjs`, `tests/study100k-ledger.test.mjs` | These two refuse to run outside Dubai time by design ("Run with TZ=Asia/Dubai"). They pass in Dubai. | No |
+| `tests/domaintrain-perf.test.mjs` | A speed test (food search, monthly report). Too slow three times in a row while other sessions were loading the Mac. It passed in the Dubai run with the same code. | Not in community code. **Not confirmed on a quiet machine.** |
+
+The app's main browser test (`tests/e2e.cjs`) did not finish: 240 checks passed, then a timing check on the
+tap-along pulse failed and the camera screen timed out. Neither is community code, and the Mac was heavily loaded,
+but I could not show a clean run. **Run it again on a quiet machine before merging.**
 
 ### Faults found and fixed along the way
 
