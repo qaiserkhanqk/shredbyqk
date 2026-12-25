@@ -90,6 +90,9 @@ let fails = 0, count = 0; const check = (n, ok, got) => { count++; console.log(`
     // ---- 4: hearing in noise ----
     let release; const gate = new Promise(r => { release = r; });
     await c.route('**/audio/din/noise.wav', async r => { await gate; r.fallback(); });
+    // 25 Dec 2026, deliberate change (Digital Twin brief, requirement 20): the practice needs an explicit No to the
+    // sudden-hearing question first (a blank is not a No). Was: Start was there with the question blank.
+    await p.evaluate(() => { window.__shred.S.senses = { answers: { suddenEar: false } }; });
     await go('hearing');
     const hasStart = await p.evaluate(() => !!document.querySelector('#hearing [data-hrnstart]'));
     check('hearing: the Start button is there (feature on)', hasStart);
