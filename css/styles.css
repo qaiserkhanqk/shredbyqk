@@ -3569,3 +3569,22 @@ dialog.body-ask input { min-height: 48px; }
 #lcUrgent { max-width: min(560px, 94vw); max-height: 88vh; overflow: auto; }
 
 .cy-alert.cy-urgent { border-width: 3px; font-size: 1rem; }
+
+/* ---------- From Instagram and My week of meals (QK brief 02, 25 Dec 2026; js/ig-ui.js) ---------- */
+.ig-card { gap: 10px; }
+.ig-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+.ig-what { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.ig-what > b { overflow-wrap: anywhere; }
+.ig-test { margin: 0; padding: 8px 10px; border-radius: var(--r-md); border: 1px dashed var(--warn); color: var(--text); background: transparent; }
+.ig-code { display: grid; gap: 4px; padding: 14px; border-radius: var(--r-md); background: var(--surface-2); text-align: center; }
+.ig-code b { font-size: 1.6rem; letter-spacing: .12em; direction: ltr; unicode-bidi: isolate; }
+.ig-steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; }
+.ig-share, .wk-meal { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.ig-share.off { opacity: .7; }
+.ig-acts, .ig-more { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ig-more .linkbtn { min-height: 44px; }
+.ig-leave summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--text-2); }
+.wk-day { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.wk-day.today .wk-head b { color: var(--accent); }
+.wk-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.ig-acts .chip, .wk-meal .chip { min-height: 44px; }

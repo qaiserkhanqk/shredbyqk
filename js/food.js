@@ -53,6 +53,11 @@ import { allWeights, checkinDue, nextCheckinAt, daysToCheckin, evaluate, applyCh
 import { estimateExpenditure, burnText } from './energy.js';
 import { makePlan, refuseFrom, familyOf, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS, WHERE, BUDGETS, LOCAL, localise, whereFromZone, splitFor, refAllowed } from './dietplan.js';
 import * as OUT from './eatout.js';
+import * as WEEK from './weekplan.js'; // QK brief 02 (25 Dec 2026): the week of meals and its one resolver (off by default)
+import * as IGUI from './ig-ui.js';
+import * as IGS from './ig-store.js';
+import { igFlag, IG_CONFIG } from './ig-flags.js';
+import { productOf } from './recipe-ref.js';
 import * as FT from './fueltiming.js';
 import { prefsFromText, refusedFoods, allergiesIn, kindsRefused, dietIn } from './dietvoice.js';
 import * as MEM from './foodmemory.js';
@@ -208,6 +213,7 @@ function stepsCard() {
 }
 export function initFood(c) {
   ctx = c; F(); applyShared();
+  try { initWeekAndShares(); } catch (e) { console.warn('week plan', e); }
   // No readLabel yet: the food-label reader returns a nutrition panel, not supplement ingredients, so photo reading stays off
   // until a supplement-label reader exists on the server. Typed or picked entries only.
   try { initSuppCheck({ S: ctx.S, persist: () => ctx.persist(), toast: m => ctx.toast?.(m), MICRO: N.MICRO, cycleStatus: () => cycleStatusNow }); } catch (e) { console.warn('supplement check', e); }
@@ -420,6 +426,7 @@ export function initFood(c) {
   $('#foodSheetBody').onclick = onSheetClick;
   $('#foodSheetBody').addEventListener('change', async e => {
     if (cur?.mode === 'plus') return PLUS.onChange(e);
+    if (cur?.mode === 'ig') return IGUI.onChange(e);
     if (e.target.id === 'plMenuFile' || e.target.id === 'mnMore') return onMenuPhoto(e);
     if (cur?.mode === 'menu') return onMenuChange(e);
     if (e.target.id !== 'fsMenuPhoto' || !cur?.menuKey) return;
@@ -595,6 +602,8 @@ function personalPlan(a, t, seed = 0) {
 }
 /** Swaps for one plan meal: other options of this plan and of other plans for the same answers, same macros. */
 function planSwaps(mi) {
+  const wk = weekPlanOn(dayKey(Date.now()));
+  if (wk) { const m = wk.meals?.[mi]; return m ? WEEK.swapsFor(ctx.S, F().week, dayKey(Date.now()), m.name, { pool: igFlag('fromInstagram') ? IGS.pool(ctx.S, IG_CONFIG.getUid?.() ?? null) : [], cond: condOpts() }) : []; }
   const plan = F().plan, m = plan?.meals?.[mi], cur = m?.options?.[0]; if (!cur) return [];
   const t = N.targets(ctx.S.profile), cands = [...m.options.slice(1)];
   const a = { ...withRestrictions(F().planAnswers || DEFAULT_ANSWERS), refuse: refuseFrom((F().dislikes || []).map(d => d.key)) }, mem = memory();
@@ -866,7 +875,7 @@ export function chatLogMeal(text) {
 }
 /** Today's food in numbers, plus the diet plan's next meal if there is a plan. */
 export function chatFoodToday() {
-  F(); const fig = FTG.dayFoodFigures(ctx.S, FP.dayKey(Date.now()), Date.now()), meal = nowMeal(), plan = F().plan; // same target as the Food screen (21 Dec 2026)
+  F(); const fig = FTG.dayFoodFigures(ctx.S, FP.dayKey(Date.now()), Date.now()), meal = nowMeal(), plan = weekPlanOn(FP.dayKey(Date.now())) || F().plan; // same target as the Food screen (21 Dec 2026); same plan too (brief 02)
   const pm = plan?.meals?.find(m => m.name === meal) || null, o = pm?.options?.[0];
   return {
     target: fig.target ? { kcal: fig.target.kcal, protein: fig.target.protein } : null, hidden: !fig.visible, // hidden: no calorie figure may be said
@@ -1119,6 +1128,7 @@ export function renderFood() {
   normEvents();
   applyPhotoGate();
   try { renderOutDay(); } catch (e) { console.warn('eat out', e); }
+  try { renderWeekAndShares(); } catch (e) { console.warn('week plan', e); }
   if (phaseTick({ profile: ctx.S.profile, adapt: adaptState(), weights: allWeights(ctx.S) }) === 'ended') { ctx.persist(); setTimeout(() => ctx.toast(`Diet break done. Back to ${fmt(N.targets(ctx.S.profile).kcal)} kcal a day: let's go.`), 300); }
   learnFromBreak();
   renderCal();
@@ -1269,7 +1279,7 @@ function plannedRow(mi, inline = false) {
    were logged, no buttons. A coming day: the plan's meals, nothing ticked. Full plan: the meals in the food log. */
 function renderPlanToday() {
   const box = $('#planToday'); if (!box) return;
-  const t = N.targets(ctx.S.profile), base = F().plan, logBtn = `<button type="button" class="linkbtn" data-logfood>+ ${tr('Log food')}</button>`;
+  const t = N.targets(ctx.S.profile), base = weekPlanOn(viewKey()) || F().plan, logBtn = `<button type="button" class="linkbtn" data-logfood>+ ${tr('Log food')}</button>`;
   const head = `<div class="card-head"><b>${tr('My diet plan')}</b>${logBtn}</div>`;
   if (!t) { box.innerHTML = `${head}<p class="muted small" style="margin:0">${tr('Set your targets above and the app builds your plan.')}</p>`; return; }
   if (t.proteinHeld && !base?.byCoach) { box.innerHTML = `${head}<p class="muted small" style="margin:0" id="planTodayHeld">${esc(PLAN_HELD)}</p>`; return; }
@@ -1340,6 +1350,14 @@ function onPlannedClick(e) {
   }
   if (sw) { const mi = +sw.dataset.planswap; if (swapOpen === mi) { swapOpen = null; } else { swapOpen = mi; swapCache = planSwaps(mi); } renderFood(); return true; }
   const [mi, k] = pk.dataset.planpick.split('|').map(Number), m = plan.meals[mi], from = m.options[0], to = swapCache[k];
+  if (to && weekPlanOn(dayKey(Date.now()))) {
+    // In an approved week a swap changes that one meal on that one date. It is a neutral signal: swapping a dish out
+    // once is not the same as refusing it (QK brief 02 section 7), so nothing is recorded against the dish.
+    const r = WEEK.placeOption(ctx.S, F().week, dayKey(Date.now()), m.name, to, { cond: condOpts() });
+    remember({ t: 'swap', meal: m.name, title: from.title }); swapOpen = null; registerShared(); ctx.persist(); renderFood();
+    ctx.toast(r.ok ? `Swapped to ${to.title} for today${to.close === false ? '' : ': about the same size'}` : 'That meal no longer fits your food rules.');
+    return true;
+  }
   if (to) { remember({ t: 'skip', meal: m.name, title: from.title }); m.options = [to, ...m.options.filter(o => o.title !== to.title)]; swapOpen = null; ctx.persist(); renderFood(); ctx.toast(`Swapped to ${to.title}: same calories and protein`); }
   return true;
 }
@@ -1554,7 +1572,7 @@ function menuOfficial(ref, opts, kcal) {
   const e = N.estimate(ref, { ...opts, servings: opts.servings || 1 }), k = kcal / e.kcal, r1 = v => Math.round(v * k * 10) / 10;
   return { kcal, protein: r1(e.protein), carbs: r1(e.carbs), fat: r1(e.fat), source: 'the menu (entered by you)', fromMenu: true, base: opts.servings || 1 };
 }
-function closeSheet() { scanStop?.(); $('#foodSheet').hidden = true; cur = null; PLUS.close(); }
+function closeSheet() { scanStop?.(); $('#foodSheet').hidden = true; cur = null; PLUS.close(); IGUI.close(); }
 
 const seg = (key, items, val) => `<div class="seg fseg" data-key="${key}" role="group">${items.map(i => `<button type="button" data-v="${i.id}" class="${i.id === val ? 'on' : ''}" aria-pressed="${i.id === val}">${esc(tr(i.label))}</button>`).join('')}</div>`;
 
@@ -1629,6 +1647,7 @@ function renderSheetResult() {
 
 function onSheetClick(e) {
   if (cur?.mode === 'plus') return PLUS.onClick(e);
+  if (cur?.mode === 'ig') return IGUI.onClick(e);
   if (cur?.mode === 'place') return onPlaceClick(e);
   if (cur?.mode === 'menu') return onMenuClick(e);
   if (e.target.closest('#fsStar') && cur?.mode === 'food') return toggleStar();
@@ -2539,7 +2558,7 @@ function renderPlanForm(box, a, first) {
     <button type="button" class="cta full" data-plan="make">${tr('Make my plan')}</button>`;
 }
 function onPlanClick(e) {
-  if (e.target.closest('[data-plan=grocery]')) return PLUS.open('grocery');
+  if (e.target.closest('[data-plan=grocery]')) return weekPlanOn(dayKey(Date.now())) ? IGUI.open('shop', { from: 'live' }) : PLUS.open('grocery'); // one list: the week's when a week is in use
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'planVoiceMic') return planListen();
   if (b.dataset.plan === 'supp') return $('#foodSupp')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -3013,7 +3032,60 @@ const eventsOn = day => (F().events || []).filter(e => e.day === day);
 // QK's phone (2026-12-05): a wedding day showed the plan in Today's food, the wedding card's own plan, and the diet plan
 // card. Now Today's food carries the day's plan (lighter meals, the event as a budget) and the wedding card is one line.
 const outToday = () => (viewDays === 0 ? outDayPlan() : null);
-const dayPlan = () => outToday()?.plan || F().plan;
+// 25 Dec 2026 (QK brief 02): with the week switch on and an approved week covering the date, that date's meals come
+// from the week (js/weekplan.js resolveDay, the one resolver). Switch off, or no week: exactly as before.
+const weekPlanOn = key => { if (!WEEK.weekOn()) return null; const r = WEEK.resolveDay(ctx.S, key, { enforce: true, cond: condOpts() }); if (r.removed?.length) ctx.persist(); return r.source === 'week' ? r.plan : null; };
+const viewKey = () => dayKey(viewT());
+const dayPlan = () => weekPlanOn(dayKey(Date.now())) || outToday()?.plan || F().plan;
+/** Products for shared recipes (in the list, in a preview, in the approved week), so "Ate it" logs them like any food. */
+function registerShared() {
+  try { for (const p of IGS.products(ctx.S, IG_CONFIG.getUid?.() ?? null)) N.registerProduct(p); } catch {}
+  for (const w of [F().week, F().weekDraft, F().weekPrev]) for (const k of w?.keys || []) for (const m of w.days?.[k]?.plan?.meals || []) for (const o of m.options || []) for (const it of o.items || []) if (it.rx) { try { N.registerProduct(productOf(it.rx)); } catch {} }
+}
+let igChecked = 0;
+function initWeekAndShares() {
+  IGUI.initIg({ S: ctx.S, F, esc, fmt, r0, tr, toast: m => ctx.toast(m), toastAct: ctx.toastAct ? (m, l, fn) => ctx.toastAct(m, l, fn) : null, persist: () => ctx.persist(), renderFood: () => renderFood(), closeSheet: () => closeSheet(),
+    openSheet: () => { cur = { mode: 'ig' }; $('#foodSheet').hidden = false; }, noCal: () => NOCAL.on(ctx.S), cond: () => condOpts(), registerShared,
+    // The app's own day builder, so taste, blood-result and condition ordering apply to every date of the week.
+    basePlan: (answers, T, seed) => personalPlan(answers, T, seed) });
+  if (F().week) { const w = WEEK.reloadWeek(F().week); if (w) F().week = w; else delete F().week; }   // rebuilt from trusted records after a reload
+  if (F().weekDraft) { const w = WEEK.reloadWeek(F().weekDraft); if (w) F().weekDraft = w; else delete F().weekDraft; }
+  registerShared();
+  const box = $('#foodIg'); if (box) box.onclick = e => IGUI.onCardClick(e);
+}
+/* Muhammad (js/assist.js, js/chatui.js): the same resolver and the same rules as the screen. null = switch off. */
+const chatPool = () => (igFlag('fromInstagram') ? IGS.pool(ctx.S, IG_CONFIG.getUid?.() ?? null) : []);
+const dayWordOf = key => { const t = dayKey(Date.now()); return key === t ? 'today' : key === WEEK.addDays(t, 1) ? 'tomorrow' : `on ${new Date(key + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long' })}`; };
+export function chatWeekSaves(text) {
+  if (!WEEK.weekOn()) return null;
+  const q = WEEK.whichMeal(text, Date.now()), meal = q.meal || nowMeal(), pool = chatPool();
+  const list = WEEK.savesFor(ctx.S, q.key, meal, { pool, cond: condOpts() }).map(o => ({ title: o.title, kcal: Math.round(o.total.kcal), protein: Math.round(o.total.protein), qkVersion: o.from?.k === 'B' }));
+  return { meal, key: q.key, dayWord: dayWordOf(q.key), total: pool.length, list };
+}
+export function chatWeekSwap(text) {
+  if (!WEEK.weekOn()) return null;
+  const q = WEEK.whichMeal(text, Date.now()); if (!q.meal) return { ok: false, why: 'no-meal' };
+  const r = WEEK.proposeSwap(ctx.S, q.key, q.meal, { pool: chatPool(), cond: condOpts() }), w = dayWordOf(q.key).replace(/^on /, '');
+  return { ...r, dayWord: w[0].toUpperCase() + w.slice(1) + (/day$/.test(w) && w !== 'today' ? "'s" : "'s") };
+}
+export function chatWeekSwapApply(act) {
+  if (!WEEK.weekOn() || !act) return false;
+  const r = WEEK.applySwap(ctx.S, act, { pool: chatPool(), cond: condOpts() });
+  if (r.ok) { remember({ t: 'swap', meal: act.meal, title: act.from }); registerShared(); ctx.persist(); renderFood(); }
+  return !!r.ok;
+}
+/** For the Twin (js/twin-adapters.js): the next planned meal today, when a week is in use. undefined otherwise. */
+export function weekMealNow() {
+  const k = dayKey(Date.now()); if (!WEEK.weekActive(ctx.S, k)) return undefined;
+  const s = WEEK.daySummary(ctx.S, k, { showKcal: false, cond: condOpts() }), m = s.meals.find(x => x.name === nowMeal() && x.title && !x.out);
+  return m ? { name: m.name, title: m.title, fromShare: m.fromShare, qkVersion: m.qkVersion } : undefined;
+}
+/** On each draw of Nutrition: the card, and (switch on, connected) a quiet check for new shares every five minutes. */
+function renderWeekAndShares() {
+  if (igFlag('fromInstagram') && IGS.igPeek(ctx.S)) { if (IGS.resolveAgain(ctx.S, WEEK.constraints(ctx.S, { cond: condOpts() }))) { registerShared(); ctx.persist(); } }   // a rule changed: every share is decided again
+  IGUI.renderCard();
+  if (igFlag('fromInstagram') && Date.now() - igChecked > 5 * 60e3) { igChecked = Date.now(); IGUI.refresh().then(r => { if (r?.ok && (r.added || r.changed || r.removed)) IGUI.renderCard(); }).catch(() => {}); }
+}
 const OUT_WORD = { wedding: 'Wedding', dawat: 'Dawat', buffet: 'Buffet', bbq: 'BBQ', meeting: 'Work meal', restaurant: 'Meal out' };
 /** Today's reshaped plan when a meal out is planned: lighter meals before it, a budget for it. Cached for the day. */
 function outDayPlan(day = OUT.dayKey(Date.now())) {

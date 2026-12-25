@@ -49,6 +49,9 @@ export function contributions(f = {}) {
   else if (f.sleep === null) add({ dept: 'sleep', id: 'last-night', kind: 'missing', status: 'unavailable', label: 'No sleep recorded for last night' });
   if (Number.isFinite(f.meals) && f.meals > 0) add({ dept: 'food', id: 'meals', kind: 'observation', rev: String(f.meals), value: f.meals, quality: 'reported', label: `${f.meals} meal${f.meals === 1 ? '' : 's'} logged today` });
   else if (f.meals === 0 || f.meals === null) add({ dept: 'food', id: 'meals', kind: 'missing', status: 'unavailable', label: 'Nothing logged yet today (a missing log is not a missed meal)' });
+  // QK brief 02 (25 Dec 2026): the next meal in the member's approved week. A plan, not something eaten; no food detail
+  // beyond the dish name, and nothing about where the recipe came from beyond "a recipe you sent".
+  if (f.plannedMeal?.title) add({ dept: 'food', id: 'planned-meal', kind: 'observation', rev: `${f.plannedMeal.name}|${f.plannedMeal.title}`, value: String(f.plannedMeal.title).slice(0, 60), quality: 'estimated', label: `${f.plannedMeal.name} in your week: ${String(f.plannedMeal.title).slice(0, 60)}${f.plannedMeal.fromShare ? ' (a recipe you sent)' : f.plannedMeal.qkVersion ? ' (QK version)' : ''}` });
   if (f.water?.ml > 0) add({ dept: 'hydration', id: 'water', kind: 'observation', at: f.water.at || now, rev: String(f.water.ml), value: f.water.ml, unit: 'ml', quality: 'reported', label: `${f.water.ml} ml of water logged today` });
   if (f.mood) add({ dept: 'mind', id: 'mood', kind: 'observation', at: f.mood.at || now, rev: String(f.mood.at || now), value: f.mood.score, quality: 'reported', label: 'You rated your mood today' });
   else if (f.mood === null) add({ dept: 'mind', id: 'mood', kind: 'missing', status: 'unavailable', label: 'No mood rating today' });

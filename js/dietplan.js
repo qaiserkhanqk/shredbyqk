@@ -12,6 +12,7 @@
 import * as N from './nutrition.js';
 import { productTags } from './barcode.js';
 import { nonHalal } from './halal.js'; // halal by default (23 Dec 2026): js/halal.js
+import { checkRecipeRef, recipeTotals, refId, productCode, RX, MAX_SERVINGS_EATEN } from './recipe-ref.js'; // 25 Dec 2026 (brief 02): measured recipes from a share
 
 // unit: 'g' (amount is grams), or a counted unit with `per` grams (ingredients) or 1 serving (dishes).
 // cook: add 1 tsp oil when the plan says to cook it plain. yield: cooked weight / raw weight.
@@ -604,15 +605,48 @@ export const LIKE_LABELS = {
   banana: 'Banana', apple: 'Apple', guava: 'Guava', dates: 'Dates', sweet: 'Something sweet (small)',
 };
 
+/* ---------- Measured recipes inside a plan (brief 02 section 5, 25 Dec 2026; js/recipe-ref.js) ----------
+ * A plan item may be a recipe that came from a share: { id: 'rx:<rid>@<ver>', amount: servings, rx: <reference> }.
+ * It is never trusted as written. The reference must check (known ingredients, finite weights, a serving count, an
+ * intact fingerprint) and its numbers and allergy tags are worked out again here from the food table. If it does not
+ * check, the WHOLE option is dropped: a recipe meal never survives as its side dishes alone, as an empty meal or as
+ * a meal with no calories. */
+export const isRecipeItem = it => typeof it?.id === 'string' && it.id.startsWith(RX);
+/** A recipe plan item rebuilt from its reference, or null when it does not check. */
+export function recipeItem(it) {
+  const r = it?.rx, amount = it?.amount;
+  if (!checkRecipeRef(r) || it.id !== refId(r) || typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0 || amount > MAX_SERVINGS_EATEN) return null;
+  const per = recipeTotals(r)?.perServing; if (!per || !(per.kcal > 0)) return null;
+  return { id: it.id, amount, rx: r, name: r.name, amountLabel: `${N.fmtN(amount)} serving${amount > 1 ? 's' : ''}`, ref: { t: 'bc', id: productCode(r) }, opts: { servings: amount },
+    tags: tagsOfIngredients(r.ings) || [], ...Object.fromEntries(KEYS.map(k => [k, per[k] * amount])) };
+}
+/** May this recipe be suggested under these rules ({ diet, avoid, noTags, showNonHalal })? Every ingredient is checked;
+ *  fails closed. This never means the recipe is allergy-safe or halal. */
+export function recipeAllowed(r, rules = {}) {
+  if (!checkRecipeRef(r)) return false;
+  if (rules.showNonHalal !== true && (nonHalal(r.name) || r.ings.some(([id]) => nonHalal(N.ING[id]?.[0], { t: 'ing', id })))) return false;
+  const keep = [...dietRule(rules.diet), ...(rules.avoid || []), ...(rules.noTags || [])];
+  const tags = tagsOfIngredients(r.ings); if (!tags) return false;
+  return !keep.some(t => tags.includes(t));
+}
+/** The solver's own error for a meal's totals against its target (the same weights solve() uses). */
+export const planError = (total, T) => err(total, T);
+
 /** After QK edits amounts or foods on the dashboard: recompute every food, option total and the day. */
 export function retotal(plan) {
   const p = structuredClone(plan);
-  for (const m of p.meals) for (const o of m.options) {
-    o.items = o.items.filter(it => FOODS[it.id] && it.amount > 0).map(it => {
-      const amount = +it.amount, u = perUnit(it.id);
-      return { ...it, amount, name: it.name || FOODS[it.id].name, amountLabel: describe({ id: it.id, amount }), ref: FOODS[it.id].ref, opts: optsFor(it.id, amount), ...Object.fromEntries(KEYS.map(k => [k, u[k] * amount])) };
-    });
-    o.total = Object.fromEntries(KEYS.map(k => [k, o.items.reduce((a, it) => a + it[k], 0)]));
+  for (const m of p.meals) {
+    for (const o of m.options) {
+      let broken = false;
+      o.items = o.items.filter(it => isRecipeItem(it) || (FOODS[it.id] && it.amount > 0)).map(it => {
+        if (isRecipeItem(it)) { const x = recipeItem(it); if (!x) broken = true; return x; }
+        const amount = +it.amount, u = perUnit(it.id);
+        return { ...it, amount, name: it.name || FOODS[it.id].name, amountLabel: describe({ id: it.id, amount }), ref: FOODS[it.id].ref, opts: optsFor(it.id, amount), ...Object.fromEntries(KEYS.map(k => [k, u[k] * amount])) };
+      });
+      if (broken) { o.items = []; o.dropped = true; continue; }
+      o.total = Object.fromEntries(KEYS.map(k => [k, o.items.reduce((a, it) => a + it[k], 0)]));
+    }
+    if (m.options.some(o => o.dropped)) m.options = m.options.filter(o => !o.dropped);
   }
   p.day = p.meals.reduce((s, m) => { const o = m.options[0]; if (o) for (const k of KEYS) s[k] += o.total[k]; return s; }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
   return p;
@@ -629,8 +663,9 @@ export function sanitizePlan(plan) {
     name: String(m?.name ?? '').slice(0, 40), share: num(m?.share),
     target: Object.fromEntries(KEYS.map(k => [k, num(m?.target?.[k])])),
     options: (Array.isArray(m?.options) ? m.options : []).slice(0, 3).map(o => ({ title: String(o?.title ?? '').slice(0, 60),
-      items: (Array.isArray(o?.items) ? o.items : []).filter(it => FOODS[it?.id] && Number.isFinite(it.amount) && it.amount > 0 && it.amount <= 2000).slice(0, 12)
-        .map(it => ({ id: it.id, amount: it.amount, name: (/^Extra: /.test(it.name || '') ? 'Extra: ' : '') + FOODS[it.id].name })) })),
+      items: (Array.isArray(o?.items) ? o.items : []).filter(it => isRecipeItem(it) || (FOODS[it?.id] && Number.isFinite(it.amount) && it.amount > 0 && it.amount <= 2000)).slice(0, 12)
+        // A recipe item keeps only its id, amount and reference; retotal() checks the reference and drops the option if it fails.
+        .map(it => (isRecipeItem(it) ? { id: it.id, amount: it.amount, rx: it.rx } : { id: it.id, amount: it.amount, name: (/^Extra: /.test(it.name || '') ? 'Extra: ' : '') + FOODS[it.id].name })) })),
   }));
   const t = plan.target || {};
   return { ...retotal({ meals }), target: Object.fromEntries(KEYS.map(k => [k, num(t[k])])), seed: num(plan.seed), at: num(plan.at), answers: plan.answers && typeof plan.answers === 'object' ? plan.answers : undefined };

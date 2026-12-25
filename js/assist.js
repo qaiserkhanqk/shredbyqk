@@ -34,11 +34,17 @@ const CHECK_NL = /(کیسا\s*چل\s*رہا|کیا\s*غلط|कैसा\s*च�
 // 24 Dec 2026 (integration review): Muhammad had no member data for running or the Longevity results.
 const RUN = /\b(my|today'?s|this week'?s|next) (run|runs|running|pace|paces)\b|\bhow (far|much|many km) (did|have) i run\b|\b(run|running) (today|plan|this week)\b|\bdo i (have a |)run today\b|\baaj (ki |ka |)(run|daur)\b/i;
 const LONGEVITY = /\b(fitness age|biological age|bio age|metabolic health|recovery health|longevity (results?|scores?))\b/i;
+// QK brief 02 (25 Dec 2026): two questions about the week of meals. Answered only when the week switch is on
+// (the app passes no context otherwise, and the message goes on to the usual replies).
+const SAVES = /\b(which|what|any) of my (saves?|saved|shares?|shared|recipes?)\b|\bmy (saved|shared) recipes?\b.*\b(breakfast|lunch|dinner|tonight|snack)\b/i;
+const WEEKSWAP = /\b(swap|change|replace)\b.*\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tonight|tomorrow)(?:'?s)?\b.*\b(breakfast|lunch|dinner|snack)\b|\b(swap|change|replace)\b.*\b(breakfast|lunch|dinner|snack)\b.*\b(on |for )?(monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tonight|tomorrow)\b/i;
 /** The request a message makes, or null. */
 export function assistIntent(text) {
   const t = String(text || '').trim(); if (!t || t.length > 200) return null;
   if (PRAYER.test(t)) return 'prayer';
   if (DIETPLAN.test(t)) return 'diet-plan';
+  if (SAVES.test(t)) return 'saves-meal';
+  if (WEEKSWAP.test(t)) return 'week-swap';
   if (SUPPS.test(t) && !/^\s*(add|log|i (had|ate|took))\b/i.test(t)) return 'supplements';
   if (has(LOG, t) && t.replace(LOG, '').trim().length > 1) return 'log-food';
   if (LOG_NL.test(t) && ATE_END.test(t) && t.replace(LOG_NL, '').replace(ATE_END, '').trim().length > 1) return 'log-food';
@@ -112,6 +118,21 @@ export function corrections(c, L = 'en') {
  */
 export function answer(intent, c, L = 'en') {
   const w = c.workout, f = c.food, q = x => `"${x}"`;
+  // The week of meals (QK brief 02). Reads go through the one resolver; the swap changes nothing until the tap.
+  // Calories are left out when they are hidden. English for now (other languages fall to the usual replies).
+  if (intent === 'saves-meal') {
+    const s = c.saves; if (!s) return { reply: '' };
+    const when = `${s.meal.toLowerCase()}${s.dayWord ? ` ${s.dayWord}` : ''}`;
+    if (!s.total) return { reply: 'No recipe you sent is ready to plan yet. Open Food to see what each one needs.', go: 'food', label: 'Food' };
+    if (!s.list.length) return { reply: `None of the recipes you sent fits ${when} within your targets and food rules.`, go: 'food', label: 'Food' };
+    const line = o => `${o.title}${o.qkVersion ? ' (QK version)' : ''}: ${f?.hidden ? '' : `${n(o.kcal)} kcal, `}${n(o.protein)} g protein`;
+    return { reply: `For ${when} you could have:\n${s.list.map((o, i) => `${i + 1}. ${line(o)}`).join('\n')}\nTo put one in, say "swap ${s.dayWord === 'tomorrow' ? 'tomorrow' : 'today'}'s ${s.meal.toLowerCase()}" or open Food.`, go: 'food', label: 'Food' };
+  }
+  if (intent === 'week-swap') {
+    const s = c.weekSwap; if (!s) return { reply: '' };
+    if (!s.ok) return { reply: { coach: 'Your coach set your plan, so I can\'t change it. Message QK if you want something different.', 'no-week': 'You don\'t have a week of meals in use on that day. Open Food and tap Plan my week.', 'no-meal': 'I can\'t see that meal in your week.', locked: 'You asked to keep that meal as it is. Open your week to change that.', 'no-swap': 'I have no other meal that fits there within your targets and food rules.' }[s.why] || 'I couldn\'t work out a swap.', go: 'food', label: 'Food' };
+    return { reply: `${s.dayWord} ${s.meal.toLowerCase()} is ${s.from}. I can swap it for ${s.to.title}${s.to.close === false ? ' (a different size)' : ' (about the same size)'}. Only that meal changes. Nothing changes until you tap Swap it.`, act: { type: 'week-swap', key: s.key, meal: s.meal, from: s.from, title: s.to.title } };
+  }
   if (intent === 'log-food') {
     const Lg = c.logged;
     if (!Lg || !Lg.logged.length) return { reply: T(L, 'notFound', Lg?.unknown?.length ? Lg.unknown.map(q).join(', ') : T(L, 'that')), go: 'food', label: 'Food' };

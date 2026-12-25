@@ -122,6 +122,7 @@ export function initChat(x) {
     if (ac || fx) {
       const r = rows.find(x => String(x.id) === (ac || fx).dataset[ac ? 'chatact' : 'chatfix']); if (!r?.act) return;
       if (r.act.type === 'start') { r.actDone = ac ? 'Starting…' : 'Opened to change'; if (!live()) store.set(DEMO_CHAT, rows.slice(-200)); render(); closeChat(); (ac ? X.startToday : X.changeSport)?.(); return; }
+      if (r.act.type === 'week-swap') { if (ac) { const ok = X.weekSwapApply?.(r.act); r.actDone = ok ? `✓ Swapped to ${r.act.title}` : 'It changed since I looked, so nothing was swapped. Open Food to see your week.'; } else { r.actDone = 'Opened Food'; closeChat(); X.go?.('food'); } if (!live()) store.set(DEMO_CHAT, rows.slice(-200)); return render(); }
       if (ac) { const got = X.logMeal(r.act.text); r.actDone = got?.logged?.length ? `✓ Added: ${got.kcal.toLocaleString('en-GB')} kcal` : 'Couldn\'t add that. Tap Fix it.'; }
       else { r.actDone = 'Opened in Food to fix'; closeChat(); X.go?.('food'); setTimeout(() => X.fixMeal?.(r.act.text), 50); }
       if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
@@ -167,7 +168,7 @@ export async function checkReplies() {
 function render() {
   const who = r => r.sender === 'coach' ? `<span class="chat-who qk">${esc(coachName())}</span>` : r.sender === 'assistant' ? `<span class="chat-who">${esc(botName())}</span>` : '';
   const body = $('#chatThread');
-  body.innerHTML = rows.length ? rows.map(r => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${r.sender === 'assistant' ? `<span class="muted small chat-auto">${esc(AP.AUTOMATED_LABEL)}</span>` : ''}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}${r.undo && !r.undone ? `<button type="button" class="chat-go ghost" data-chatundo="${esc(r.id)}">Undo</button>` : r.undone ? `<span class="muted small">${esc(r.undone)}</span>` : ''}${r.acts?.length && !r.actDone ? `<span class="chat-acts">${r.acts.map((x, i) => `<button type="button" class="chat-go${i ? ' ghost' : ''}" data-chatpa="${esc(r.id)}|${i}">${esc(x.label)}</button>`).join('')}</span>` : ''}${r.act && !r.actDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-chatact="${esc(r.id)}">${r.act.type === 'start' ? 'Start today\'s session' : 'Add to today'}</button><button type="button" class="chat-go ghost" data-chatfix="${esc(r.id)}">${r.act.type === 'start' ? 'Change' : 'Fix it'}</button></span>` : r.actDone ? `<span class="muted small">${esc(r.actDone)}</span>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
+  body.innerHTML = rows.length ? rows.map(r => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${r.sender === 'assistant' ? `<span class="muted small chat-auto">${esc(AP.AUTOMATED_LABEL)}</span>` : ''}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}${r.undo && !r.undone ? `<button type="button" class="chat-go ghost" data-chatundo="${esc(r.id)}">Undo</button>` : r.undone ? `<span class="muted small">${esc(r.undone)}</span>` : ''}${r.acts?.length && !r.actDone ? `<span class="chat-acts">${r.acts.map((x, i) => `<button type="button" class="chat-go${i ? ' ghost' : ''}" data-chatpa="${esc(r.id)}|${i}">${esc(x.label)}</button>`).join('')}</span>` : ''}${r.act && !r.actDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-chatact="${esc(r.id)}">${r.act.type === 'start' ? 'Start today\'s session' : r.act.type === 'week-swap' ? 'Swap it' : 'Add to today'}</button><button type="button" class="chat-go ghost" data-chatfix="${esc(r.id)}">${r.act.type === 'start' ? 'Change' : r.act.type === 'week-swap' ? 'Open Food' : 'Fix it'}</button></span>` : r.actDone ? `<span class="muted small">${esc(r.actDone)}</span>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
     : `<p class="muted small chat-empty">${esc(AP.chatEmpty({ live: live(), coachName: coachName() }))}</p>`;
   const last = rows[rows.length - 1], waiting = Date.now() < waitUntil && last?.sender === 'client';
   // No reply yet (the server is busy or down): the message is safe, and QK sees every chat.
@@ -339,10 +340,12 @@ async function send() {
       }
       if (intent === 'log-food' && !nav && !X.previewMeal && !(pm && (pm.rule || pm.negated))) c.logged = X.logMeal(mealText(text)), c.food = X.assistCtx().food;
       if (intent === 'diet-plan') c.dietPlan = X.makePlan?.(text);
+      if (intent === 'saves-meal') c.saves = X.weekSaves?.(text) || null;   // QK brief 02: null when the week switch is off
+      if (intent === 'week-swap') c.weekSwap = X.weekSwap?.(text) || null;
       if (intent === 'supplements') c.supplements = X.supplements?.();
       const L = replyLang(text), a = assistAnswer(intent, c, L);
       const sl = SLANG_KIND[intent] ? slang(SLANG_KIND[intent], { lang: L, text, style: X.S.prefs?.chatStyle || 'match', age: X.S.profile?.age, sex: X.S.profile?.sex }) : '';
-      if (a.reply && !nav) nav = { reply: sl ? `${sl} ${a.reply}` : a.reply, go: a.go, label: a.label };
+      if (a.reply && !nav) nav = { reply: sl ? `${sl} ${a.reply}` : a.reply, go: a.go, label: a.label, ...(a.act ? { act: a.act } : {}) };
     } catch (e) { console.warn('assist', e); }
   }
   nav ||= needsQK(text) ? null : navIntent(text, { cycleOn: !!readFlags().cycleTracking, lang: replyLang(text) });
