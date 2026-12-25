@@ -56,12 +56,12 @@ function leverHTML(S) {
     <details class="small"><summary class="linkbtn small">Where this comes from</summary><ul class="sk-list">${w.all.map(l => `<li class="small muted"><b>${esc(l.label)}</b>: ${esc(l.source)}</li>`).join('')}</ul><p class="muted small" style="margin:4px 0 0">${esc(L.LEVER_NOTE)}</p></details></div>`;
 }
 
-/** 25 Dec 2026 (Digital Twin brief): re-read the blood pressure safety record once at start. True when the neutral
- *  hold changed (js/exercise-safety.js urgent: a time and a level, never a reading). */
+/** 25 Dec 2026 (Digital Twin brief): re-read the blood pressure safety record once at start. True when it wrote
+ *  anything. The reading stays inside Longevity; this file only passes the call on (it reads no safety state itself). */
 export function syncUrgentAtStart(S, now = Date.now()) {
-  const b = JSON.stringify(S?.profile?.exSafety?.urgent?.bp || null);
+  const before = JSON.stringify(S);
   try { syncBpUrgent(S, { now, tz: S?.profile?.tz || Intl.DateTimeFormat().resolvedOptions().timeZone }); } catch (e) { console.warn('bp sync', e); }
-  return JSON.stringify(S?.profile?.exSafety?.urgent?.bp || null) !== b;
+  return JSON.stringify(S) !== before;
 }
 export function initLongevity(x) {
   X = x; initBloods(x); initFamily(x);
