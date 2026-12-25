@@ -1231,13 +1231,19 @@ export const registerProduct = p => { if (p?.code) PRODUCTS[p.code] = p; return 
 // become 0 and then add to the day as "no protein" (13 Dec 2026 review, food.md F4). `unknown` names those nutrients
 // so the log can show them as unknown.
 const PRODUCT_MACROS = ['protein', 'carbs', 'fat', 'fibre'];
+export const SALT_LABEL_FACTOR = 2.5; // g of salt declared per g of sodium: Regulation (EU) No 1169/2011, Annex I
 const per100Of = (v, key, m) => { const x = v?.[key]; return x == null || x === '' || !Number.isFinite(+x) ? null : +x * m; };
 export function estimateProduct(p, opts = {}) {
   const grams = opts.grams ?? (opts.servings ?? 1) * (p.servingG || 100), m = grams / 100, v = p.per100 || {};
   const k = per100Of(v, 'kcal', m) ?? 0;
   const [protein, carbs, fat, fibre] = PRODUCT_MACROS.map(key => per100Of(v, key, m));
   const unknown = PRODUCT_MACROS.filter(key => per100Of(v, key, m) === null);
-  return { kcal: k, protein, carbs, fat, fibre, grams, ...(unknown.length ? { unknown } : {}),
+  // 25 Dec 2026 (micronutrients): the label's salt, as sodium in mg, when the label gives it; else absent (never 0).
+  // Salt on a label is sodium × 2.5 by definition (Regulation (EU) No 1169/2011, Annex I, which Open Food Facts follows),
+  // so sodium mg = salt g × 1000 / 2.5. Kept on the log entry (js/food.js entryFrom) for the sodium line on the
+  // vitamins and minerals card (js/micros-main.js sodiumFloor, switch microsPackagedSodium).
+  const salt = per100Of(v, 'salt', m), sodiumMg = salt === null || salt < 0 ? null : salt * 1000 / SALT_LABEL_FACTOR;
+  return { kcal: k, protein, carbs, fat, fibre, grams, ...(unknown.length ? { unknown } : {}), ...(sodiumMg === null ? {} : { sodiumMg }),
     low: round10(k * 0.95), high: round10(k * 1.05), parts: { fat: fat == null ? null : fat * 9, meat: 0, rest: fat == null ? null : k - fat * 9 } };
 }
 

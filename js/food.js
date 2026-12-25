@@ -10,7 +10,9 @@ import * as NOCAL from './nocal.js';
 import * as N from './nutrition.js';
 import * as FTG from './food-target.js'; // one date-aware target for every reader (21 Dec 2026)
 import * as VB from './valuebar.js'; // shared value/target/bar component (16 Dec 2026)
-import { initSuppCheck, renderSuppCheck } from './suppcheck-ui.js'; // "Check what I take" (14 Dec 2026; js/suppcheck.js, evidence in docs/research/supplement-check-evidence-2026-12-14.md)
+import { initSuppCheck, renderSuppCheck, context as suppCheckContext } from './suppcheck-ui.js'; // "Check what I take" (14 Dec 2026; js/suppcheck.js, evidence in docs/research/supplement-check-evidence-2026-12-14.md)
+import * as SCK from './suppcheck.js'; // 25 Dec 2026: supplement totals for the vitamins and minerals card (js/micros-supp.js)
+import { launchFlag } from './launch-flags.js';
 import * as CP from './calpick.js';
 import { hindiToRoman } from './translit.js';
 import { voiceFoodText, voiceFoodInfo } from './voicefood.js';
@@ -62,6 +64,7 @@ import * as SUPP from './supplements.js';
 import { mirrorFromSupp, dropNoneIfDeclared } from './health-intake.js';
 import { openBodyAsk } from './health-intake-ui.js';
 import { sexOf } from './person.js';
+import { entryMicros } from './micros.js'; // 25 Dec 2026: for the supplement check's food figures (switch suppCheckFullFood, off)
 import { initMicros, renderMicros } from './micros-ui.js'; // vitamins and minerals card (22 Dec 2026; rules in js/micros.js)
 import { portionLine } from './micros.js';
 import { diaryCSV, diaryFileName, DIARY_NOTE } from './foodexport.js'; // the diary as a CSV file, made on the phone (22 Dec 2026)
@@ -210,7 +213,9 @@ export function initFood(c) {
   ctx = c; F(); applyShared();
   // No readLabel yet: the food-label reader returns a nutrition panel, not supplement ingredients, so photo reading stays off
   // until a supplement-label reader exists on the server. Typed or picked entries only.
-  try { initSuppCheck({ S: ctx.S, persist: () => ctx.persist(), toast: m => ctx.toast?.(m), MICRO: N.MICRO, cycleStatus: () => cycleStatusNow }); } catch (e) { console.warn('supplement check', e); }
+  try { initSuppCheck({ S: ctx.S, persist: () => ctx.persist(), toast: m => ctx.toast?.(m), MICRO: N.MICRO, cycleStatus: () => cycleStatusNow,
+    // 25 Dec 2026: the full recipe figures for "enough from food", only with switch suppCheckFullFood (off: waits for a clinician).
+    entryMicro: () => (launchFlag('suppCheckFullFood') ? e => entryMicros(e).n : null) }); } catch (e) { console.warn('supplement check', e); }
   try { initFoodPrefs({ S: ctx.S, persist: () => ctx.persist(), toast: m => ctx.toast?.(m), rerender: () => renderFood(), cycleStatus: () => cycleStatusNow, noCal: () => NOCAL.on(ctx.S), ideas: () => PROTEIN_IDEAS, allow: ref => refAllowed(ref, myRules()),
     rebuildPlan: () => { const t = N.targets(ctx.S.profile); if (F().plan && !F().plan.byCoach && t) F().plan = personalPlan(F().planAnswers || freshAnswers(), t, F().plan.seed || 0); ctx.persist(); } }); } catch (e) { console.warn('food settings', e); }
   NOCAL.watch($('#food'), () => NOCAL.on(ctx.S)); // calorie-free mode (js/nocal.js)
@@ -449,6 +454,15 @@ export function initFood(c) {
     outBudget: () => outToday()?.budget?.kcal || null, signals: () => readSignals(ctx.S), targets: () => N.targets(ctx.S.profile), fmt }); } catch (e) { console.warn('food build 2', e); }
   initMicros({ esc, log: () => F().log, incomplete: () => F().incomplete || {}, viewT, viewDays: () => viewDays, profile: () => ctx.S.profile, targetKcal: () => N.targets(ctx.S.profile)?.kcal ?? null,
     allow: id => refAllowed({ t: 'dish', id }, myRules()), dayLabel: () => (viewDays === 0 ? 'Today' : dayName(viewDays)),
+    // 25 Dec 2026 (five-star batch 4): the member's own confirmed supplements, added up by the supplement check's own
+    // reader. Switch microsSupplements (js/launch-flags.js), off by default: null, and the card reads food only.
+    suppTotals: () => { try { if (!launchFlag('microsSupplements')) return null; const items = SCK.list(ctx.S), mine = (F().supp?.mine || []).filter(m => !items.some(i => i.product === m.name));
+      return SCK.assess([...items, ...SCK.fromMine(mine)], suppCheckContext(ctx.S, { now: Date.now(), MICRO: N.MICRO, cycleStatus: cycleStatusNow })).totals; } catch { return null; } },
+    // 25 Dec 2026, second round (each behind its own switch, all off by default: js/launch-flags.js): the launch switches,
+    // the member's food rules for any food (diet, allergies, halal, condition rules), the condition guards, the language.
+    flag: name => launchFlag(name), allowRef: ref => refAllowed(ref, myRules()), guards: () => COND.guardsOf(ctx.S, condOpts()), lang: () => getLang(),
+    // A target the member's own doctor or dietitian gave her (js/micros-target.js, switch microsDoctorTargets, off). Kept in S.food.microTargets.
+    targets: () => F().microTargets || {}, setTarget: (key, v) => { const t = (F().microTargets ||= {}); if (v == null) delete t[key]; else t[key] = { v, at: Date.now() }; if (!Object.keys(t).length) delete F().microTargets; ctx.persist(); },
     setSearch: q => { const i = $('#foodSearch'); i.value = q; i.dispatchEvent(new Event('input')); i.scrollIntoView({ block: 'center' }); } });
   // Check-in weekday (MacroFactor lets clients pick it): stored with the check-ins, so the reminder and QK's dashboard follow it.
   const cd = $('#tCheckinDay');
@@ -1690,7 +1704,8 @@ function entryFrom(ref, opts, extra = {}) {
   if (extra.official) { const n = itemNutrition({ official: extra.official }), k = (opts.servings || 1) / (extra.official.base || 1); e = { kcal: n.kcal * k, protein: n.protein * k, carbs: n.carbs * k, fat: n.fat * k, low: n.low * k, high: n.high * k }; }
   const label = opts.menuBase ? `${N.fmtN((opts.servings || 1) / opts.menuBase)} ×` : ref.t === 'dish' ? N.serveLabel(hit.food, (opts.servings || 1)) + (opts.style && N.hasFatChoice(hit.food) && !extra.name ? ` · ${N.STYLES.find(s => s.id === opts.style).label.toLowerCase()}` : '')
     : ref.t === 'indb' ? `${N.fmtN(opts.servings || 1)} × ${hit.food[7] || 'serving'}` : ref.t === 'bc' && !opts.grams ? `${N.fmtN(opts.servings || 1)} × ${hit.food.servingLabel || hit.food.servingG + ' g'}` : `${r0(opts.grams)} g`;
-  return { ref, opts: { ...opts }, name: extra.name || hit.name, official: extra.official || undefined, label, kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat, fibre: e.fibre ?? null, unknown: e.unknown?.length ? e.unknown : undefined, low: e.low, high: e.high }; // missing barcode values stay unknown (13 Dec 2026 review)
+  return { ref, opts: { ...opts }, name: extra.name || hit.name, official: extra.official || undefined, label, kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat, fibre: e.fibre ?? null, unknown: e.unknown?.length ? e.unknown : undefined, low: e.low, high: e.high,
+    ...(Number.isFinite(e.sodiumMg) ? { sodiumMg: Math.round(e.sodiumMg) } : {}) }; // missing barcode values stay unknown (13 Dec 2026 review); 25 Dec 2026: a packaged food's label sodium is kept when the label gives it
 }
 function addEntry(ref, opts, source, extra = {}) {
   // The meal it belongs to and when: now, or the meal and day the client picked (logging later or for yesterday).

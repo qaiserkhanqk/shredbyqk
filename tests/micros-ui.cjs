@@ -36,6 +36,9 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
       put({ t: 'ing', id: 'dahi' }, { grams: 200 }, d, 'Dinner', 12);
     }
     if (mode === 'home') S.food.log.push({ id: 'tea', at: now - 3600e3, meal: 'Snack', source: 'fixture', ref: { t: 'indb', id: 'ASC001' }, opts: { servings: 1 }, name: 'Hot tea', label: '1 cup', kcal: 34, protein: 1, carbs: 5, fat: 1, low: 30, high: 40 });
+    // mode 'plain' (25 Dec 2026): today and three earlier days of white rice and chicken breast only. Every gram is read,
+    // and calcium, iron and folate run well under the reference amounts.
+    if (mode === 'plain') for (const d of [0, 1, 2, 3]) for (const [meal, h] of [['Breakfast', 8], ['Lunch', 13], ['Dinner', 20]]) { put({ t: 'ing', id: 'rice' }, { grams: 120 }, d, meal, h); put({ t: 'ing', id: 'chickenBreast' }, { grams: 150 }, d, meal, h); }
     if (mode === 'unread') {
       S.food.log.push({ id: 'u1', at: now - 3600e3, meal: 'Lunch', source: 'fixture', ref: { t: 'indb', id: 'ASC001' }, opts: { servings: 1 }, name: 'Databank thali', label: '1', kcal: 900, protein: 30, carbs: 100, fat: 30, low: 800, high: 1000 });
       S.food.log.push({ id: 'u2', at: now - 1800e3, meal: 'Snack', source: 'fixture', ref: { t: 'bc', id: 'none' }, opts: {}, name: 'Crisps', label: '1 pack', kcal: 300, protein: 3, carbs: 30, fat: 18, low: 290, high: 310 });
@@ -83,6 +86,8 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
     await p.click('#foodMicros [data-mic="fe"]'); await settle();
     const more = await text('#micMore');
     check('tap iron: where it came from today', /Most of it came from: .*(Roti|karahi).*\d mg/i.test(more.replace(/\s+/g, ' ')) && await p.evaluate(() => document.querySelector('[data-mic="fe"]').getAttribute('aria-expanded') === 'true'), more);
+    // 25 Dec 2026 (five-star batch 4): each nutrient says how much of the food it was read from.
+    check('tap iron: how much of the logged food had an iron figure', /Read from about \d+% of what you logged, by energy/.test(await text('#micMore [data-miccover="fe"]')), more);
     check('…and up to 5 dishes with the most iron, each with "Find it"', /Dishes with the most iron per serving/i.test(more) && (n => n >= 1 && n <= 5)((await p.$$('#micMore [data-micfind]')).length), more);
     await p.click('#foodMicros [data-mic="k"]'); await settle();
     check('potassium explains that its reference is an Adequate Intake', /Adequate Intake/.test(await text('#micMore')));
@@ -97,6 +102,10 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
     await p.click('#foodMicros [data-micscope="week"]'); await settle();
     check('7-day average: from the complete days, and it says how many', /Average of your 4 complete food days\./.test(await text('#micShare')) && (await rows()).length === 19, await text('#micShare'));
     check('7-day average: fibre and the sodium floor are averages too', /\d+ g of 25 g/.test(await text('#micFibre')) && /at least [\d,]+ mg/.test(await text('#micNa')), await text('#micNa'));
+    // 25 Dec 2026: the 7-day view names where a nutrient came from (it showed nothing before).
+    await p.click('#foodMicros [data-mic="fe"]'); await settle();
+    check('7-day average, tap iron: the foods it came from, per day', /Most of it came from: .*(Roti|karahi).*\d mg/i.test((await text('#micMore')).replace(/\s+/g, ' ')), await text('#micMore'));
+    await p.click('#foodMicros [data-mic="fe"]'); await settle();
     await p.evaluate(() => { const S = window.__shred.S, k = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; }; S.food.incomplete = { [k(Date.now() - 864e5)]: true, [k(Date.now() - 2 * 864e5)]: true }; });
     await p.click('#foodMicros [data-micscope="week"]'); await settle();
     check('two days marked "I didn\'t log everything": too few days, so no numbers', /needs 3 complete food days\. You have 2 so far/.test(await text('#micEmpty')) && (await rows()).length === 0, await text('#microsBody'));
@@ -137,6 +146,125 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
     await seed('home', { pregnant: true }); await openFood(); await p.click('#foodMicros > summary'); await settle(); await p.click('#micAll > summary'); await settle(); /* 23 Dec 2026: vitamin A is under "All vitamins and minerals" now */ await p.click('#foodMicros [data-mic="vitA"]'); await settle();
     check('pregnancy: the list of dishes leaves liver out and says why', /Liver dishes are left out of this list in pregnancy \(NHS advice on vitamin A\)/.test(await text('#micMore')) && !/kaleji|liver \(|takatak/i.test((await text('#micMore')).replace(/Liver dishes are left out[^.]*\./, '')), await text('#micMore'));
     check('pregnancy: iron is shown against 27 mg', /of 27 mg/.test((await rows()).find(r => r.key === 'fe').text));
+
+    // 7. Supplements beside the food figures (js/micros-supp.js, 25 Dec 2026). Switch microsSupplements: off by default.
+    await seed('home', { pregnant: false }); await openFood();
+    await p.evaluate(() => { window.__shred.S.suppCheck = { items: [{ id: 't1', product: 'Calcium tablet', reason: 'general', perDay: 2, ingredients: [{ name: 'Calcium', amount: 1200, unit: 'mg' }], src: 'typed', confirmed: true, at: Date.now() }] }; });
+    await p.click('#foodMicros > summary'); await settle(); await p.click('#foodMicros [data-mic="ca"]'); await settle();
+    check('switch off (as shipped): a saved supplement adds nothing to the card', !(await p.$('[data-micsupp]')) && !(await p.$('[data-micboth]')) && !/Calcium tablet/.test(await text('#foodMicros')));
+    await p.evaluate(() => localStorage.setItem('shred_launch_flags_v1', JSON.stringify({ microsSupplements: true })));
+    await p.click('#foodMicros [data-micscope="day"]'); await settle(); await p.click('#foodMicros [data-mic="ca"]'); await settle();
+    check('switch on: calcium names what the supplement adds, apart from the food figure', /Your supplements add about 2,400 mg a day \(Calcium tablet\)\. This is not in the food figure above\./.test(await text('[data-micsupp="ca"]')), await text('#micMore'));
+    check('switch on: food and supplement together pass the upper level, said once with both figures', /of calcium and your supplements add 2,400 mg: (about|at least) [\d,]+ mg together, above the upper level of 2,500 mg a day/.test(await text('[data-micboth="ca"]')) && /pharmacist or doctor/.test(await text('[data-micboth="ca"]')), await text('#foodMicros'));
+    { const rowText = await text('#foodMicros [data-mic="ca"]'); // the row's own button, not the opened detail under it
+      check('switch on: the calcium row itself is still food only', /Calcium/.test(rowText) && /of 1000\s*mg/.test(rowText.replace(/\u00a0/g, ' ')) && !/2,4\d\d|2,[5-9]\d\d|supplement/i.test(rowText), rowText); }
+    await p.evaluate(() => { localStorage.removeItem('shred_launch_flags_v1'); delete window.__shred.S.suppCheck; });
+
+    // 8. Second round, 25 Dec 2026. Four switches, all off as shipped: microsGapFoods, microsTrend, microsPackagedSodium, microsUrdu.
+    const flags = f => p.evaluate(f => { if (f) localStorage.setItem('shred_launch_flags_v1', JSON.stringify(f)); else localStorage.removeItem('shred_launch_flags_v1'); }, f);
+    const redraw = async (scope = 'day') => { await p.click(`#foodMicros [data-micscope="${scope}"]`); await settle(); };
+    await seed('plain', { pregnant: false }); await openFood(); await p.click('#foodMicros > summary'); await settle();
+    check('all four new switches off (as shipped): no foods block, no "Weeks" view, the card in English', !(await p.$('#micGap')) && !(await p.$('[data-micscope="trend"]')) && !(await p.$('#micWhyPack')) && !(await p.$('#micUrNote')) && (await p.$$('#foodMicros [data-micscope]')).length === 2 && /The main ones/i.test(await text('#micMain'))); // the eyebrow is drawn in capitals
+
+    // 8a. Foods for the nutrients the week runs under (js/micros-gap.js).
+    await flags({ microsGapFoods: true }); await redraw('day');
+    let gap = (await text('#micGap')).replace(/\s+/g, ' ');
+    check('foods switch on: the block names the week it is read from and what a food log cannot show', /Under the reference amount this week/i.test(gap) && /From the average of your 4 complete food days\./.test(gap) && /cannot show what your body absorbs or stores/.test(gap), gap);
+    check('…calcium is there with its average and reference amount', /Calcium: about [\d.]+ mg a day on average, of 1000 mg\./.test((await text('[data-micgap="ca"]')).replace(/\s+/g, ' ')), await text('[data-micgap="ca"]'));
+    check('…at most three nutrients, each with up to three everyday foods, a portion and "Find it"', (n => n >= 1 && n <= 3)((await p.$$('#micGap [data-micgap]')).length) && (n => n >= 1 && n <= 3)((await p.$$('[data-micgap="ca"] [data-micfind]')).length) && /(\d+ (g|ml)|1 (glass|katori|cup)|half a) · [\d.]+ mg/.test((await text('[data-micgap="ca"]')).replace(/\s+/g, ' ')), await text('[data-micgap="ca"]'));
+    check('…food first: no tablet or product is named, and none of the words we never use', !BAD.test(gap) && !/low in|lacking|short of|kcal/i.test(gap) && /Food comes first/.test(gap), gap.match(BAD));
+    check('…the rows above are unchanged: still 8 main rows and 19 in all', (await rows()).length === 19 && (await p.$$('#micMain .mic-item')).length === 8);
+    await redraw('week');
+    check('…the same block shows under the 7-day average', /Under the reference amount this week/i.test(await text('#micGap')) && /Average of your 4 complete food days\./.test(await text('#micShare')));
+    { const q2 = await p.evaluate(() => document.querySelector('#micGap [data-micfind]').dataset.micfind);
+      await p.click('#micGap [data-micfind]'); await settle(600);
+      check('…"Find it" puts the food in the search', await p.inputValue('#foodSearch') === q2 && q2.length > 1, q2);
+      await p.fill('#foodSearch', ''); await settle(); await p.click('#foodMicros > summary'); await settle(); }
+    // the member's own rules: a vegan with a nut allergy, then kidney disease
+    await p.evaluate(() => { const S = window.__shred.S; S.food.planAnswers = { ...(S.food.planAnswers || {}), diet: 'vegan', avoid: ['nuts'] }; });
+    await redraw('day');
+    { const names = await p.evaluate(() => [...document.querySelectorAll('#micGap .list b')].map(b => b.textContent));
+      check('vegan with a nut allergy: no dairy, egg, meat, fish or nut food is offered', names.length >= 1 && !names.some(nm => /dahi|milk|lassi|paneer|yoghurt|egg|anda|chicken|beef|mutton|fish|salmon|qeema|kebab|almond|peanut|raita|chai|kheer/i.test(nm)), names); }
+    await p.evaluate(() => { const S = window.__shred.S; S.food.planAnswers.diet = 'all'; S.food.planAnswers.avoid = []; S.profile.healthFlags = ['kidney']; });
+    await redraw('day');
+    check('kidney disease: no foods are offered, one line points to the kidney doctor or dietitian', (await p.$$('#micGap [data-micfind]')).length === 0 && /kidney doctor or dietitian sets what you eat/.test(await text('#micGap')), await text('#micGap'));
+    await p.evaluate(() => { window.__shred.S.profile.healthFlags = []; });
+
+    // 8b. Week by week (js/micros-trend.js).
+    await flags({ microsTrend: true }); await redraw('day');
+    check('weeks switch on: a third view, "Weeks", and the foods block is gone again', (await p.$$('#foodMicros [data-micscope]')).length === 3 && /Weeks/.test(await text('[data-micscope="trend"]')) && !(await p.$('#micGap')));
+    await redraw('trend');
+    check('…it says how many weeks have enough complete days, and what an empty week means', /^1 of the last 4 weeks have enough complete food days for a figure\. A week needs 3; a week with fewer is left empty, never shown as a small number\.$/.test((await text('#micShare')).trim()), await text('#micShare'));
+    { const t4 = await p.evaluate(() => [...document.querySelectorAll('#micTrend [data-mictrend]')].map(e => ({ key: e.dataset.mictrend, pts: [...e.querySelectorAll('[data-micpt]')].map(i => i.dataset.micpt), text: e.innerText.replace(/\s+/g, ' ') })));
+      check('…the eight main nutrients, four weeks each: three empty weeks and this week', t4.length === 8 && t4.map(r => r.key).join() === 'fe,ca,vitD,b12,fol,k,mg,zn' && t4.every(r => r.pts.join() === 'few,few,few,shown'), t4.map(r => r.pts.join('/')));
+      check('…each week is written out: "too few days" for the empty ones, a figure for this week', t4.every(r => /3 weeks ago: too few days · 2 weeks ago: too few days · 1 week ago: too few days · this week: (at least )?[\d.]+ (mg|µg)/.test(r.text)), t4[0].text);
+      check('…the bars read aloud as the same words', await p.evaluate(() => [...document.querySelectorAll('#micTrend .mic-bars')].every(b => b.getAttribute('role') === 'img' && /this week: /.test(b.getAttribute('aria-label')))));
+      check('…no row buttons here, and no verdict words', (await rows()).length === 0 && !/better|worse|improv|declin/i.test(await text('#microsBody')) && !BAD.test(await text('#microsBody')), (await text('#microsBody')).match(BAD)); }
+    await p.click('#foodMicros [data-micspan="12"]'); await settle();
+    check('…12 weeks: twelve bars a row and a short summary instead of twelve figures', await p.evaluate(() => [...document.querySelectorAll('#micTrend [data-mictrend]')].every(e => e.querySelectorAll('[data-micpt]').length === 12)) && /1 of 12 weeks have a figure\. Earliest: this week: .* Latest: this week: /.test((await text('[data-mictrend="fe"]')).replace(/\s+/g, ' ')), await text('[data-mictrend="fe"]'));
+    check('…nothing wider than the phone', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await p.click('#foodMicros [data-micspan="4"]'); await settle();
+    await flags(null); await p.click('#foodMicros > summary'); await settle(); await p.click('#foodMicros > summary'); await settle();
+    check('weeks switch off again while that view was open: the card falls back to the day view', (await p.$$('#foodMicros [data-micscope]')).length === 2 && !(await p.$('#micTrend')) && (await rows()).length === 19);
+
+    // 8c. Label sodium of a scanned packaged food (js/micros-main.js sodiumFloor).
+    await p.evaluate(() => { const S = window.__shred.S; S.food.log.push({ id: 'pk1', at: Date.now() - 1800e3, meal: 'Snack', source: 'barcode', ref: { t: 'bc', id: '5000000000017' }, opts: { servings: 1 }, name: 'Test crisps', label: '1 × 30 g', kcal: 156, protein: 1.8, carbs: 15.6, fat: 9.3, fibre: 1.2, low: 150, high: 160, sodiumMg: 180 }); });
+    await redraw('day');
+    const naOff = (await text('#micNa')).replace(/\s+/g, ' ');
+    check('packaged-sodium switch off (as shipped): the label figure is not counted', /at least [\d,]+ mg from the foods themselves/.test(naOff) && !/labels of packaged food/.test(naOff), naOff);
+    await flags({ microsPackagedSodium: true }); await redraw('day');
+    const naOn = (await text('#micNa')).replace(/\s+/g, ' ');
+    check('packaged-sodium switch on: 180 mg from the label is counted and named; cooking salt is still not counted', /at least [\d,]+ mg \(about [\d.]+ g of salt\): 180 mg from the labels of packaged food you logged, the rest from the foods themselves\. Salt added in cooking or at the table is not counted/.test(naOn), naOn);
+    check('…the total went up by the label figure', (m => m(naOn) - m(naOff) >= 170 && m(naOn) - m(naOff) <= 190)(t => +t.match(/at least ([\d,]+) mg/)[1].replace(/,/g, '')), [naOff.slice(0, 60), naOn.slice(0, 60)]);
+    await p.click('#micWhy > summary'); await settle();
+    check('…"Why?" explains the label rule', /salt divided by 2\.5/.test(await text('#micWhyPack')));
+    await p.click('#micWhy > summary'); await settle();
+    await flags(null);
+
+    // 8e. A target from the member's own doctor or dietitian (js/micros-target.js).
+    await seed('home', { pregnant: false }); await openFood(); await p.click('#foodMicros > summary'); await settle(); await p.click('#foodMicros [data-mic="fe"]'); await settle();
+    check('target switch off (as shipped): no field for a target', !(await p.$('[data-mictarget]')) && !(await p.$('#micTargetIn')));
+    await flags({ microsDoctorTargets: true }); await redraw('day'); await p.click('#foodMicros [data-mic="fe"]'); await settle();
+    check('target switch on: opening iron offers one labelled field, and says the app does not check the figure', await p.isVisible('#micTargetIn') && /Has your doctor or dietitian given you a different daily target\?/.test(await text('label[for="micTargetIn"]')) && /does not check or approve it/.test(await text('#micTargetNote')) && /mg a day/.test(await text('[data-mictarget="fe"]')));
+    await p.fill('#micTargetIn', '1800'); await p.click('[data-mictarget="fe"] button[type=submit]'); await settle();
+    check('…a likely typing slip (1800 mg) is refused with a reason, and nothing is saved', /1,800 mg is a long way from the general amount of 18 mg/.test(await text('#micTargetMsg')) && /of 18 mg/.test((await rows()).find(r => r.key === 'fe').text) && await p.evaluate(() => !window.__shred.S.food.microTargets));
+    await p.fill('#micTargetIn', '45'); await p.click('[data-mictarget="fe"] button[type=submit]'); await settle();
+    check('…a figure above the upper level (45 mg) is refused, with the level', /45 mg is above the upper level of 40 mg a day/.test(await text('#micTargetMsg')) && await p.evaluate(() => !window.__shred.S.food.microTargets));
+    await p.fill('#micTargetIn', '27'); await p.click('[data-mictarget="fe"] button[type=submit]'); await settle();
+    { const fe2 = (await rows()).find(r => r.key === 'fe');
+      check('…27 mg is taken: the row is measured against it and marked as her own target', /of 27 mg/.test(fe2.text.replace(/\u00a0/g, ' ')) && /your own target/.test(fe2.text) && await p.evaluate(() => window.__shred.S.food.microTargets?.fe?.v === 27), fe2.text);
+      check('…the line under the row names both figures', /Measured against the target you entered from your doctor or dietitian\. The general amount is 18 mg\./.test(await text('[data-micown="fe"]')) && await p.inputValue('#micTargetIn') === '27'); }
+    check('…the other rows keep the general amounts', /of 1000\s*mg/.test((await rows()).find(r => r.key === 'ca').text.replace(/\u00a0/g, ' ')) && !/your own target/.test((await rows()).find(r => r.key === 'ca').text));
+    check('…wording rules hold with the field open', !BAD.test(await text('#foodMicros')), (await text('#foodMicros')).match(BAD));
+    await flags(null); await redraw('day');
+    check('target switch off again: the saved target is ignored and iron is back against 18 mg', /of 18 mg/.test((await rows()).find(r => r.key === 'fe').text.replace(/\u00a0/g, ' ')) && !(await p.$('[data-micmine]')));
+    await flags({ microsDoctorTargets: true }); await redraw('day'); await p.click('#foodMicros [data-mic="fe"]'); await settle();
+    await p.click('[data-mictargetclear="fe"]'); await settle();
+    check('"Use the general amount" removes her target and leaves no empty record behind', /of 18 mg/.test((await rows()).find(r => r.key === 'fe').text.replace(/\u00a0/g, ' ')) && await p.evaluate(() => !('microTargets' in window.__shred.S.food)));
+    await flags(null);
+
+    // 8d. Urdu for the card (js/micros-ur.js). NOT read by a native reader: this checks that it is shown, not that it reads well.
+    await seed('home', { pregnant: false }); await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.food.lang = 'ur'; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
+    await openFood(); await p.click('#foodMicros > summary'); await settle();
+    check('Urdu chosen, Urdu switch off (as shipped): the card stays in English', /The main ones/i.test(await text('#micMain')) && /Reference amounts are for women 19–30\./.test(await text('#micBasis')) && !(await p.$('#micUrNote')), await text('#micBasis'));
+    await flags({ microsUrdu: true, microsGapFoods: true, microsTrend: true }); await redraw('day');
+    await p.click('#micAll > summary'); await settle(); await p.click('#micWhy > summary'); await settle();
+    { const body = await text('#microsBody'), title = await text('#foodMicros > summary');
+      check('Urdu switch on: the title, the rows and the basis line are in Urdu', /وٹامنز اور معدنیات/.test(title) && /اہم ترین/.test(await text('#micMain')) && /آئرن/.test(await text('[data-mickey="fe"]')) && /حوالہ جاتی مقداریں خواتین 19–30 کے لیے ہیں۔/.test(await text('#micBasis')), await text('#micBasis'));
+      check('…figures and units stay as they are, the reference amount first ("18 mg میں سے …")', /18\s*mg\s*میں سے\s*[\d.]+\s*mg/.test((await text('[data-mickey="fe"]')).replace(/\u00a0/g, ' ').replace(/\s+/g, ' ')), await text('[data-mickey="fe"]'));
+      check('…the card says, in Urdu, that the Urdu has not been checked by a native reader', /یہ اردو ترجمہ ابھی کسی اہلِ زبان نے چیک نہیں کیا۔/.test(await text('#micUrNote')));
+      // English words left: food names, sources and units stay; a sentence of three or more English words in a row does not.
+      const KEEPS = /USDA FoodData Central|Dietary Reference Intakes \(US National Academies; tables from the NIH Office of Dietary Supplements\)|Adequate Intake|Institute of Medicine|World Health Organization|NHS/g;
+      const leftover = await p.evaluate(keep => { const out = [], w = document.createTreeWalker(document.querySelector('#microsBody'), NodeFilter.SHOW_TEXT);
+        for (let n = w.nextNode(); n; n = w.nextNode()) { const el = n.parentElement; if (!el.getClientRects().length || el.closest('#micGap .list b, bdi')) continue; const t = n.nodeValue.replace(new RegExp(keep, 'g'), ' '); if (/([A-Za-z]{2,}[ ,]+){2}[A-Za-z]{2,}/.test(t) && !el.closest('#micShare, #micMore')) out.push(t.trim().slice(0, 80)); }
+        return out; }, KEEPS.source);
+      check('…no English sentence is left on the open card (food names, sources and units apart)', leftover.length === 0, leftover);
+      check('…the foods block is in Urdu too', /اس ہفتے حوالہ جاتی مقدار سے کم/.test(await text('#micGap')) || !(await p.$('#micGap')), await text('#micGap'));
+      check('…and nothing wider than the phone, no empty values', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1) && !/undefined|NaN|\bnull\b|\{\d*\}/.test(body), body.match(/undefined|NaN|\bnull\b|\{\d*\}/)); }
+    await redraw('trend');
+    check('…the "Weeks" view is in Urdu too', /یہ ہفتہ/.test(await text('#micTrend')) && /ہفتے/.test(await text('[data-micspan="4"]')), await text('#micTrend'));
+    await redraw('day');
+    await flags(null); await p.evaluate(() => { window.__shred.S.food.lang = 'en'; const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.food.lang = 'en'; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
 
     // Accessibility (axe), when available.
     await seed('home', { pregnant: false }); await openFood(); await p.click('#foodMicros > summary'); await settle(); await p.click('#foodMicros [data-mic="fe"]'); await settle();
