@@ -7,7 +7,7 @@ Written 25 Dec 2026 for QK. Plain words; the detail is in the files named.
 
 - Branch: `claude/brief-01-fast-cost-3848c3` (local only, not pushed).
 - Started from: `a5c873cb` (the Digital Twin merge, app version 333).
-- Head commit: see the last line of this report (five commits on top of the base).
+- Head commit: see the last line of this report (seven commits on top of the base).
 - The older branches the brief names (`claude/integrate` at `bc81e98`, `claude/studio` at `67ac1a2`) are history. The work was done on the current base above.
 
 ## 2. Where each thing stands
