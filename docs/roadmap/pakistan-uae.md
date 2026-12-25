@@ -4,7 +4,11 @@
 Dubai or Abu Dhabi finds the app made for them. No score is given: a department is "built out" when every gap code can
 close is closed and tested.
 
-**Status: STATUS_LINE**
+**Status: built out on branch `claude/5s-pkuae` (25 Dec 2026). Not merged, not pushed, not on a phone.**
+14 of the 16 gaps are built and tested (section 3). The two that are not, air quality (5) and more Urdu (13), need an
+outside data service and a native Urdu reader: they are under Needs QK. One new switch, `faithReminders`, ships off.
+Still open before anyone relies on it: the full unit and browser suites were not run (364 of 733 unit files
+and 8 of 237 browser tests were; section 3b).
 
 ## 1. What is already there (read from the code on 25 Dec)
 
@@ -44,7 +48,7 @@ its source or label.
 | 14 | On a Friday the midday prayer reads "Dhuhr (Jumu'ah)" on Home, in settings, in Muhammad's facts and in the calendar file | `js/prayer.js` `nameOn` | none (only seen with prayer times on) |
 | 15 | The Jafari method is in the method list | `js/prayer.js` `METHODS.jafari` | none (never chosen by the app) |
 | 16 | With the phone's data saver on, the background repair download waits a week instead of a day | `sw.js` `dataSaver` | none |
-| tests | Three test files the audit said were missing or thin: the day helper, a data check over all 2,254 places, and `js/food-ur.js` | `tests/local-day.test.mjs`, `tests/places-data.test.mjs`, `tests/food-ur.test.mjs` | |
+| tests | The test files the audit said were missing, and one for the day helper: a data check over all 2,254 places, `js/food-ur.js`, `js/bodycomp-ui.js` | `tests/local-day.test.mjs`, `tests/places-data.test.mjs`, `tests/food-ur.test.mjs`, `tests/bodycomp-ui.test.mjs` | |
 
 Notes a reader should know:
 
@@ -81,12 +85,61 @@ Notes a reader should know:
 
 ### 3b. Tested
 
-TESTED_BLOCK
+All on this branch on 25 Dec 2026, on a Mac that other sessions were loading heavily at the time.
+
+**New and extended tests (all pass, in both time zones):**
+
+| File | What it checks | Asia/Dubai | Asia/Karachi |
+|---|---|---|---|
+| `tests/pkuae-fit.test.mjs` | every gap above, one section each | 115 of 115 | 115 of 115 |
+| `tests/local-day.test.mjs` | the day helper and every screen moved to it, at 01:30 local | 41 of 41 | 41 of 41 |
+| `tests/places-data.test.mjs` | all 2,254 places: names, dishes, country, no doubles | 13 of 13 | 13 of 13 |
+| `tests/food-ur.test.mjs` | Nutrition's Urdu layer and the "aap" rule (a machine check, not a reading) | 13 of 13 | 13 of 13 |
+| `tests/bodycomp-ui.test.mjs` | what the Body composition screen writes, empty and with readings | 13 of 13 | 13 of 13 |
+| `tests/pkuae-ui.cjs` (browser) | the prayer line on a Friday, the Home set-up, the Urdu note, the waist form | 15 of 15 | not run |
+
+**Existing unit tests.** 363 files were run under each zone: every file whose name touches dates, days, streaks,
+weeks, prayer, Ramadan, reminders, running, food, menus, equipment, safety, storage or the offline file, plus every
+file that reads a module changed here. The other 369 unit files were not run.
+
+| | Asia/Dubai | Asia/Karachi |
+|---|---|---|
+| First pass, both zones at once | 345 pass, 16 fail (of 361: two new files were added after it began) | 350 pass, 13 fail (of 363) |
+| **Final, after the fixes and re-runs below** | **356 pass, 7 fail (of 363)** | **356 pass, 7 fail (of 363)** |
+
+The 7 that still fail in each zone are the same 7 files. None is a date or day failure, and none is in the
+`test:unit` list in `package.json` (they are audit files kept outside the suite):
+
+
+- **Fail the same way on the commit this work started from (e524687c), so not caused here (7 files, both zones):**
+  `journey-01-guest-once` (36 of 37), `journey-04-six-facts-one-choice` (89 of 91), `master12-a-labs` (67 of 77),
+  `master12-d-distress` (21 of 27), `master12-f-food` (31 of 32), `master12-h-distribution` (14 of 16),
+  `review-food-2` (52 of 53). The first six are audits that mark their own open gaps "GAP".
+- **Failed on the first pass because of this work, fixed at the cause, pass now (3 files):** `atlas-retired` (an
+  apostrophe in a comment inside the offline file list broke the list reader: the comment was reworded);
+  `genes-isolation` (the gene module must import one file only: the day rule is written out inside it instead);
+  `journey-16-return-leave` (it pins the exact reminder call in `js/app.js`, which gained one argument: the pinned
+  line was updated with a dated comment, not loosened).
+- **Speed checks that failed while the Mac was loaded, pass when run by themselves later (2 files):**
+  `domaintrain-mind` ("under 10 s": 19.7 to 31.1 s under a load average of 40 to 50; 2.9 s in Dubai and 3.1 s in
+  Karachi once it eased; 14 of 14) and `domaintrain-training` ("under 20 s": 31.4 to 73.8 s loaded; 9.1 s and 12.3 s
+  after; 52 of 52). Neither test was edited.
+- **Timed out at 10 minutes on the first pass, pass when run by themselves:** `syntax` (all files parse: 1,366 s in
+  Dubai), `build-web` (1,952 s and 1,489 s), `foodvoice` (236 s and 175 s), `urdu-address` (407 s and 262 s).
+  `syntax` also passes in Karachi (698 s).
+- Files that passed on the first pass were not run a second time unless a later edit touched what they read
+  (42 files were re-run in each zone).
+
+**Existing browser tests (Asia/Dubai, one at a time):** `helpnow-ui`, `ur-cards-ui`, `food-urdu-rtl` (11 of 11),
+`menus.e2e`, `train-personal`, `lg-four-ui` all pass. `signup-branches` fails 1 check of 21 ("fat loss: today's workout
+ends with 20 min easy cardio") and then stops; it fails the same way on e524687c, so it is not caused here (the test
+reads the workout list before the screen has drawn it). The other 229 or so browser tests were not run.
+
 
 ## 4. The audit's 16 gaps (as written on 25 Dec, before the build) and where each stands
 
 Done: 1, 2, 3, 4, 6, 7 (behind a switch, off), 8, 9, 10, 11, 12, 14, 15, 16. Not built: 5 (air quality) and 13 (more
-Urdu); both are in section 5 with the reason. The list below is the audit as it was written.
+Urdu); both are in sections 4a and 5 with the reason. The list below is the audit as it was written.
 
 1. **Prayer times and the forecast start in Dubai for everyone.** A Lahore member who turns prayer times on gets
    Dubai's city and method until they change it, and the forecast follows the same city. The member's own city is
@@ -120,7 +173,7 @@ Urdu); both are in section 5 with the reason. The list below is the audit as it 
 - `js/food-ur.js`: now `tests/food-ur.test.mjs` (a machine check, not a reading of the Urdu).
 - The places files: now `tests/places-data.test.mjs`. The 1,957 Pakistan places still carry no country field; the test
   shows the country can always be worked out from the city, so the data was left as it is.
-- `js/bodycomp-ui.js`: **still no unit test** (it is a screen; it needs a browser test, not written in this run).
+- `js/bodycomp-ui.js`: now `tests/bodycomp-ui.test.mjs` (what the screen writes, checked without a browser).
 
 ## 4a. Still missing
 
@@ -130,9 +183,10 @@ Urdu); both are in section 5 with the reason. The list below is the audit as it 
 - **Ramadan without prayer times.** A member in Ramadan mode with prayer times off gets no change to reminder times.
 - **Prayer cities outside Pakistan and the UAE.** 34 cities in the app's other lists (11 Gulf, 13 UK and Europe, 10
   North America) are not in the prayer list. "Use my location" covers them. Not in this department's scope.
-- **A unit or browser test for `js/bodycomp-ui.js`.**
-- **Browser tests for the new lines** (the Urdu note, the waist form's starting choice, the price word on a scanned
-  menu, the Home chip after sign-up): BROWSER_LINE
+- **A browser test for the price word** on a scanned menu and on the coach's menu list (unit tests only), and for
+  the reminder change (unit tests only; it needs a phone to see a real notification).
+- **Rehab, meal, habit and weekly-report reminders** are unchanged by `faithReminders`; only the training reminder
+  and the in-app "time to train" alert keep clear of prayer times.
 - **Nothing was tried on a phone.**
 
 ## 5. Needs QK
