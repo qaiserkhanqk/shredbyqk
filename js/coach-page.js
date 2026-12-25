@@ -296,3 +296,6 @@ initReword({ token: () => cloud?.session?.access_token || null, rerender: () => 
   try { await load(); } catch (err) { showLogin(err.status === 401 ? 'Please sign in again.' : err.message); }
 })();
 window.__coach = state;
+/* Community (Implementation Brief 03, 25 Dec 2026): one collapsed section, loaded only when a community switch is on
+ * for this browser (js/community/flags.js; all ship off). With the switches off nothing is fetched or drawn. */
+try { if (cloud && localStorage.getItem('shred_club_flags_v1')) import('./community/club-coach.js').then(m => m.initCoachClub({ cloud, toast })).catch(e => console.warn('community', e)); } catch { /* storage blocked */ }
