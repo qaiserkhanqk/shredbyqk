@@ -1125,7 +1125,7 @@ export function renderFood() {
   };
   const left = t ? t.kcal - d.kcal : null;
   // A day with cravings logged is never shown as "above target" (js/cycle-food.js; Tucker 2025, PMID 39008822).
-  const hook = today ? hookNow() : null, noOver = today && (CYF.noOverFlag(ctx.S, Date.now(), hook) || brainFood().eatEnough === true); // the brain's eat-enough day is not flagged either
+  const hook = today ? hookNow() : null, noOver = today && (CYF.noOverFlag(ctx.S, Date.now(), hook) || brainFood().eatEnough === true || brainFood().noCaloriePressure === true); // the brain's eat-enough day is not flagged either, nor a day with an open low-energy concern (25 Dec 2026, twin brief 14)
   // One calorie summary, then four macro bars in a 2 × 2 grid that becomes full-width rows when space runs out
   // (UX master brief 16 Dec 2026, P0 §4; js/valuebar.js). The old fifth "Calories" cell repeated the summary above.
   const cell = (label, v, goal, unit) => VB.valueBar({ label, value: v, target: goal, unit: unit.trim(), fmt });
