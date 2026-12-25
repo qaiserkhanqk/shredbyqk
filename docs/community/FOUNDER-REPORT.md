@@ -83,7 +83,7 @@ Before pictures (switches off) are in `docs/community/baseline/`.
 | 100,000 made-up sequences (two seeds) | every rule held |
 | The app's whole test suite (690 test files), Dubai time | 688 passed; the 2 that failed were fixed and pass when re-run |
 | The same, Karachi time, on the final code | 686 passed; 4 did not, none in community code (below) |
-| The app's main existing browser test (`tests/e2e.cjs`) | **Did not complete** on this busy Mac: 240 checks passed, 1 timing check failed, then it timed out on the camera screen |
+| The app's main existing browser test (`tests/e2e.cjs`) | **Did not complete** in three tries on this code, each stopping at a different place. It also did not complete on the untouched base code, stopping at the same camera screen (below) |
 
 ### Full suite
 
@@ -98,19 +98,31 @@ found" 3 and 4). Both were fixed and both pass when run again. The whole suite w
 |---|---|---|
 | `tests/syntax.test.mjs` | Ran past my 10-minute limit on a busy Mac. Run alone it passes (all 743 files). | No |
 | `tests/study100k-evaluator.test.mjs`, `tests/study100k-ledger.test.mjs` | These two refuse to run outside Dubai time by design ("Run with TZ=Asia/Dubai"). They pass in Dubai. | No |
-| `tests/domaintrain-perf.test.mjs` | A speed test (food search, monthly report). Too slow three times in a row while other sessions were loading the Mac. It passed in the Dubai run with the same code. | Not in community code. **Not confirmed on a quiet machine.** |
+| `tests/domaintrain-perf.test.mjs` | A speed test (food search, monthly report). Too slow three times in a row while other sessions were loading the Mac. Run again alone in Karachi time on 25 Dec: **11 passed, 0 failed.** Two timings were over their target and the test reports those as notes, not failures. | No |
 
-The app's main browser test (`tests/e2e.cjs`) did not finish: 240 checks passed, then a timing check on the
-tap-along pulse failed and the camera screen timed out. Neither is community code, and the Mac was heavily loaded,
-but I could not show a clean run. **Run it again on a quiet machine before merging.**
+### The app's main browser test (`tests/e2e.cjs`)
 
-### Faults found and fixed along the way
+It has not completed once. All runs were in Dubai time, in Chromium. The Mac was never quiet: other sessions
+kept starting work, and the load figure is shown for each run (a quiet Mac reads under about 4).
 
-1. Wrong join codes did not count towards the "ten tries an hour" limit. Fixed.
-2. Deleting an account left that person's join-attempt rows behind. Fixed.
-3. The app's own security test requires every table to carry an explicit rule. The new tables now carry an explicit
-   "nobody" rule (access is only through checked functions). No existing test was changed or weakened.
-4. The app's own saved-data test requires new saved keys to be registered. Done.
+| Code | Checks passed | Checks failed | Where it stopped | Load during the run |
+|---|---|---|---|---|
+| This branch, first run | 240 | 1 (tap-along pulse timing) | Camera screen, line 876, after a 30-second wait | 30 to 100 |
+| This branch, 25 Dec | 160 | 0 | A plain page reload, line 589, after a 30-second wait | 3 rising to 16 |
+| This branch, 25 Dec, again | 47 | 0 | A tap, line 192, after a 30-second wait | 9 rising to 25 |
+| **Untouched base code** (`bcd79a8c`), 25 Dec | 241 | 0 | Camera screen, line 876, after a 30-second wait | 22 to 26 |
+
+What this shows:
+
+- The base code, with none of my changes, stops at the same camera screen as my first run. So that stop is not
+  caused by this work.
+- The three runs on this branch stopped at three different places, and the two shorter ones passed that point in
+  another run. That is what a slow machine looks like, not a fault at one place in the app.
+- No run on either code reached the end. **So I still cannot show a clean run, on this code or on the base.**
+  The part of the test after the camera screen has not run at all.
+
+**Run it again on a quiet machine before merging.** If it still stops at line 876 on a quiet machine, that is a
+fault in the app or the test that was there before this work, and it needs its own look.
 
 ## Not verified. Please read this part.
 
