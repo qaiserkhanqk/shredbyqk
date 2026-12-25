@@ -80,6 +80,14 @@ export function lifeStage(S = {}, { cycleStatus = null, cycle = null } = {}) {
   const unclear = tick && !specific;
   return { ...out, any, unclear, holdsCut: out.pregnant || out.breastfeeding, avoidProducts: out.pregnant || out.trying || out.breastfeeding, restrictSupps: any, from: [...from] };
 }
+/* ---------- One answer for every reader (25 Dec 2026, Twin brief 05) ----------
+ * Several screens read profile.pregnant by itself, so a pregnancy said in Cycle (with her plan permission), in the Skin
+ * routine or on the life-stage card held the calorie cut but left Longevity's Fitness Age and Metabolic Health "ready",
+ * kept the waist card on and let the weekly review suggest more sessions. They now ask here. The unclear single tick
+ * ("pregnant or breastfeeding") counts as pregnant, as it does for every other safeguard. */
+export const pregnantNow = S => { try { return lifeStage(S || {}).pregnant === true; } catch { return S?.profile?.pregnant === true; } };
+/** Pregnant, breastfeeding or recovering after a birth, from any screen. */
+export const maternalNow = S => { try { const l = lifeStage(S || {}); return l.pregnant || l.breastfeeding || l.postpartum; } catch { return S?.profile?.pregnant === true || S?.profile?.breastfeeding === true; } };
 /* ---------- A calorie cut never restarts by itself (23 Dec 2026, female brief, acceptance test 4) ----------
  * While pregnancy, breastfeeding or recovery after birth holds the cut, noteCutHold marks profile.stageCut.paused. When
  * the stage later ends (a birth, weaning, a loss, a withdrawn permission), the mark stays, so js/nutrition.js

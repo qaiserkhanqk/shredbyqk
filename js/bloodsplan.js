@@ -24,6 +24,7 @@ import { daysFor, usable, NOTE_PREFIX } from './weaklinks.js';
 import { effectsFor } from './bloods-context.js'; // the sample's own context can hold a change (23 Dec 2026, build 2)
 import { lifeStage } from './lifestage.js'; // the one life-stage answer (23 Dec 2026, female brief)
 import { healthFlagsOf } from './health-profile.js';
+import { setUrgent, clearUrgent, urgentOpen } from './exercise-safety.js'; // 25 Dec 2026: the one neutral urgent-finding record the activity gate reads
 import { syncHeld } from './bloods-guards.js'; // declared conditions hold a suggestion behind "ask first" (23 Dec 2026)
 
 const DAY = 864e5, WEEK = 7 * DAY;
@@ -148,8 +149,64 @@ export function freshLatest(S, markerId, now = Date.now()) {
   return e && now - e.at <= STALE_DAYS * DAY ? e : null;
 }
 const sigOf = (e, stale) => JSON.stringify([e.id, e.at, e.si, e.unit || null, e.lo ?? null, e.hi ?? null, !!stale]);
+/* ---------- 25 Dec 2026 (Digital Twin brief 07.01): urgent results and the one activity gate ---------- */
+/** What the health profile adds to a result's reading: a declared diabetes or glucose-lowering medicine. */
+export const urgentContext = S => B.resultContext(S);
+/** The safety alerts for this member's saved results (js/bloods.js safetyAlerts), read with their health profile. */
+export const safetyAlertsFor = (S, now = Date.now(), extra = []) => B.safetyAlerts([...(Array.isArray(S?.longevity?.bloods) ? S.longevity.bloods : []), ...extra], sexOf(S), urgentContext(S), now);
+/** Urgent findings that are open now: the latest confirmed result of a marker is past an urgent line. Old results with a
+ *  newer one saved are history and are not in this list; unconfirmed and conflicting values are not in it either. */
+export const urgentFindings = (S, now = Date.now()) => safetyAlertsFor(S, now).filter(a => a.kind === 'urgent');
+const findingKey = a => `${a.entry.id}|${a.entry.at}|${a.entry.si}`;
+/**
+ * Re-derive the bloods department's urgent hold from the stored results and record it in the neutral place the
+ * activity gate reads (js/exercise-safety.js setUrgent 'bloods'). Safe to call at startup and after every change.
+ *   open:   a current urgent finding this department has not seen lifted  → setUrgent (exercise promotion closes)
+ *   closed: no such finding (a newer eligible result, a correction or a deletion) → clearUrgent
+ * A hold the member lifted by recording a doctor's clearance (clearByDoctor) is not re-opened for the same results;
+ * only a new urgent result opens it again. The gate's own record holds no value, marker or symptom; this department's
+ * note of which results it has already raised stays in S.bloodPlan.
+ * @returns {{ open: boolean, findings: number }}
+ */
+export function syncBloodsUrgent(S, now = Date.now()) {
+  if (!S || !Array.isArray(S?.longevity?.bloods)) return { open: urgentOpen(S || {}).includes('bloods'), findings: 0 }; // results not loaded: never a reason to lift or set a hold
+  const w = ensure(S), g = (w.urgentGate ||= { keys: {}, set: false }), had = urgentOpen(S).includes('bloods');
+  const cur = urgentFindings(S, now), keys = new Set(cur.map(findingKey));
+  if (g.set && !had) { for (const k of Object.keys(g.keys)) g.keys[k] = 'cleared'; g.set = false; } // lifted outside this module: a doctor's clearance
+  for (const k of Object.keys(g.keys)) if (!keys.has(k)) delete g.keys[k];
+  for (const k of keys) g.keys[k] ||= 'open';
+  const need = Object.values(g.keys).includes('open');
+  if (need) { setUrgent(S, 'bloods', { now }); g.set = true; }
+  else if (had) { clearUrgent(S, 'bloods', now); g.set = false; }
+  return { open: need, findings: cur.length };
+}
+/* ---------- 25 Dec 2026 (Digital Twin brief 07.04): a kidney result that needs a doctor's view first ---------- */
+// KDIGO 2024 CKD guideline, section 3.3.1 (protein intake in CKD G3 to G5, and no high protein intake in CKD at risk
+// of progression): G3 starts under an eGFR of 60 mL/min/1.73 m2. One result under 60 is NOT a diagnosis (CKD needs
+// time and a clinician), so the app says nothing about a condition. It only stops setting its own training-level
+// protein target and supplement doses until a doctor has seen the result. No lower target is put in its place.
+export const RENAL_REVIEW_EGFR = 60;
+/** The latest usable eGFR result when it is under the line, else null. Unconfirmed and conflicting values never count. */
+export function renalReviewOf(S) {
+  const xs = logOf(S).filter(e => e.id === 'egfr').sort((a, b) => a.at - b.at), e = xs[xs.length - 1] || null;
+  return e && e.si < RENAL_REVIEW_EGFR ? e : null;
+}
+/**
+ * Keep S.profile.renalReview in step with the saved results, so the food targets (js/nutrition.js targets, which sees
+ * only the profile) can withhold. It holds the sample time only, never the value. A newer eGFR at or above the line,
+ * a correction or a deletion removes it; a list that is not loaded changes nothing.
+ */
+export function syncRenalReview(S, now = Date.now()) {
+  if (!S || !Array.isArray(S?.longevity?.bloods)) return !!S?.profile?.renalReview;
+  const e = renalReviewOf(S), p = (S.profile ||= {});
+  if (e) { if (p.renalReview?.sampleAt !== e.at) p.renalReview = { sampleAt: e.at, since: now }; }
+  else if (p.renalReview) delete p.renalReview;
+  return !!e;
+}
 export function update(S, now = Date.now()) {
   const w = ensure(S), log = logOf(S), sex = sexOf(S);
+  syncBloodsUrgent(S, now);
+  syncRenalReview(S, now);
   const card = { id: `bp_${now}`, at: now, day: null, added: [], kept: [], removed: [], doctor: [], urgent: [] };
   retireLegacyFerritin(w);
   for (const rule of RULES) {
@@ -381,7 +438,8 @@ export function todayNotes(state, approved = ruleApproved) {
   return applied(state, approved).filter(c => c.area === 'recovery' && !seen.has(c.action) && seen.add(c.action)).map(changeText);
 }
 /** An urgent result in the last week, or one not yet marked as seen to: no training intensity increase. */
-export const holdActive = (state, now = Date.now()) => (state?.holdUntil || 0) > now || Object.keys(state?.urgentOpen || {}).length > 0;
+export const holdActive = (state, now = Date.now()) => (state?.holdUntil || 0) > now || Object.keys(state?.urgentOpen || {}).length > 0
+  || Object.values(state?.urgentGate?.keys || {}).includes('open'); // 25 Dec 2026: any open urgent result, including markers with no plan rule (potassium)
 /** "I've seen a doctor about this": the person resolves the urgent hold for one rule's result (or all). */
 export function resolveUrgent(S, ruleId = null, now = Date.now()) {
   const w = ensure(S), open = w.urgentOpen || {}, ids = ruleId ? [ruleId] : Object.keys(open);

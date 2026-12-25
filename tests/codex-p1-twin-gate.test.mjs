@@ -70,15 +70,19 @@ for (const [want, make] of Object.entries(CASES)) {
     check('P1-11-' + id, `${id}: no session or walk line`, gate.exercise === false && !!co && !co.steps.some(x => (EXERCISE.test(x) || STEPS.test(x)) && x !== gate.text), { reason: gate.reason, steps: co?.steps });
   }
   // Active rehab, not paused: training may be suggested, a step or walk challenge may not ([J], js/activity-gate.js).
-  const S = member({ rehab: { active: { cond: 'acl' } } }), gate = activityGate(S, { now: NOW }), co = coordinated(view(S), { gate });
+  // 25 Dec 2026 (Digital Twin brief, requirement 17, G07), deliberate change: "planned sessions" is only said when the
+  // caller states a plan exists, so these two checks now pass plan: true, and P1-20b covers a member with no plan.
+  const S = member({ rehab: { active: { cond: 'acl' } } }), gate = activityGate(S, { now: NOW }), co = coordinated(view(S), { gate, plan: true });
   check('P1-12', 'running rehab: the session line may stay, the walk line does not', gate.exercise === true && gate.steps === false && !!co && co.steps.some(x => /planned sessions/.test(x)) && !co.steps.some(x => /walk/i.test(x)), { gate: gate.reasons, steps: co?.steps });
 }
 
 /* ---------- controls: nothing is taken from a member who is free to train ---------- */
 {
-  const S = member(), gate = activityGate(S, { now: NOW }), co = coordinated(view(S), { gate });
+  const S = member(), gate = activityGate(S, { now: NOW }), co = coordinated(view(S), { gate, plan: true });
+  const np = coordinated(view(S), { gate, plan: false });
+  check('P1-20b', 'no plan: workouts logged, so shorter sessions are suggested without the words "planned sessions"', !!np && np.steps.some(x => /keep sessions shorter/.test(x)) && !np.steps.some(x => /planned sessions/.test(x)), { steps: np?.steps });
   check('P1-20', 'control: no restriction → the session and walk lines are both offered, as before', gate.restricted === false && !!co && co.steps.some(x => /planned sessions/.test(x)) && co.steps.some(x => /10-minute walk/.test(x)) && co.gate == null, { steps: co?.steps, gate: co?.gate });
-  const bare = coordinated(view(S));
+  const bare = coordinated(view(S), { plan: true });
   check('P1-21', 'control: the pure function without a gate is unchanged (callers must pass one; see P1-30)', JSON.stringify(bare?.steps) === JSON.stringify(co?.steps), { bare: bare?.steps });
   // Recent pain still goes to the pain check first.
   const P = member(); P.jointFlags = [{ area: 'knee', ex: 'squat', at: T(shift(DAY, -2), 18) }];
@@ -94,7 +98,7 @@ for (const [want, make] of Object.entries(CASES)) {
   const ui = src('js/twin/twin-ui.js'), lab = src('js/twin/lab.js'), app = src('js/app.js');
   check('P1-30', 'js/app.js hands the review the one activity decision (gateNow), not a copy of its rules', /twinHost = \(\) => \(\{[^\n]*gate: \(\) => gateNow\(\)/.test(app), null);
   check('P1-31', 'js/twin/twin-ui.js labOpts passes that decision on and no longer hardcodes unwell:false', /gate\b/.test(ui.slice(ui.indexOf('function labOpts'), ui.indexOf('const isLive'))) && !/unwell: false/.test(ui), null);
-  check('P1-32', 'js/twin/lab.js gives the decision to coordinated()', /coordinated\(s, \{ gate \}\)/.test(lab), null);
+  check('P1-32', 'js/twin/lab.js gives the decision to coordinated()', /coordinated\(s, \{ gate, plan \}\)/.test(lab), null);
   check('P1-33', 'missing decision is never read as cleared: without a gate the screen drops exercise and walk lines', /NO_GATE/.test(lab), null);
   // muscleMap's "unwell" note now follows a real ill day.
   const rows = muscleMap(view(member()), { unwell: true });

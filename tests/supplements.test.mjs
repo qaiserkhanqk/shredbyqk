@@ -33,7 +33,9 @@ check('heart condition → no caffeine', !ids(guide({ ...base, flags: ['heart'] 
 // 23 Dec 2026: magnesium for poor sleep is no longer suggested (see the note at the top). The check now holds the new rule.
 check('poor sleep → no magnesium on the guide (low-quality trials)', !guide({ ...base, trainDays: 2, sleepPoor: true }).items.some(i => i.id === 'magnesium'));
 check('vitamin D result of 90 nmol/L in the blood log → not suggested', !ids(guide({ ...base, vitD: 90 })).includes('vitd'));
-check('vitamin D result of 30 → 2,000 IU and "show your doctor"', /2,000 IU/.test(guide({ ...base, vitD: 30 }).items.find(i => i.id === 'vitd').dose) && /doctor/.test(guide({ ...base, vitD: 30 }).items.find(i => i.id === 'vitd').dose));
+// 25 Dec 2026 (Digital Twin brief 07.04): the dose line is now the one Bloods shows too (2,000 IU a day with a meal);
+// "show your result to your doctor" moved from the dose line to the caution under it, so it is still said.
+check('vitamin D result of 30 → 2,000 IU and "show your doctor"', (i => /2,000 IU/.test(i.dose) && !/4,000/.test(i.dose) && /Show your result to your doctor/.test(i.caution))(guide({ ...base, vitD: 30 }).items.find(i => i.id === 'vitd')));
 
 // What they tell the app
 const veg = guide({ ...base, flags: ['veg'] });

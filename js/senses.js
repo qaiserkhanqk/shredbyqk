@@ -9,6 +9,17 @@
 // and read as an emergency (we cannot tell which symptom was meant) [J, conservative]. Sudden hearing loss: "Get medical
 // help immediately." (NIDCD: sudden deafness is a medical emergency). Urgent advice never depends on any exercise score.
 // The care routes and numbers below need review by a UAE and a Pakistan clinician before launch [J].
+//
+// 25 Dec 2026 (Digital Twin brief, section 07, requirement 20):
+//   - An open urgent eye or ear answer is mirrored as an urgent finding for department 'senses' (syncSensesUrgent), so
+//     exercise and step promotion close through the one activity gate. Only the level and time are kept there.
+//   - A blank is never a No. urgency() now says which urgent questions are unanswered (`unanswered`, `known`), a Yes
+//     that was taken back to blank stays open until it is answered Yes or No (pendingUrgent), and the listening
+//     practice opens only after an explicit No to the sudden-hearing question (listeningGate).
+//   - isMinor(): under 18 by age band or by age; sensesPlan() callers use it so a child with an age but no band is
+//     not given the adult wording.
+// Sources: NHS sudden vision loss (sources.csv 32); NICE QS185 sudden hearing loss (sources.csv 33).
+import { setUrgent, clearUrgent } from './exercise-safety.js';
 
 export const AREAS = Object.freeze([
   { id: 'mouth', title: 'Mouth and teeth', qs: [
@@ -52,7 +63,66 @@ export const URGENT_IDS = Object.freeze(['suddenSight', 'suddenEye', 'eyeUrgent'
 export function urgency(a = {}) {
   const items = URGENT_IDS.filter(id => a?.[id] === true).map(id => URGENT[id])
     .sort((x, y) => (x.level === 'emergency' ? 0 : 1) - (y.level === 'emergency' ? 0 : 1));
-  return { level: items.length ? items[0].level : null, items };
+  // `level: null` means only "no urgent Yes was given". It is not an all-clear: `known` is true only when every
+  // current urgent question has an explicit Yes or No, and `unanswered` lists the ones that have neither.
+  const unanswered = ASKED_NOW.filter(id => typeof a?.[id] !== 'boolean');
+  return { level: items.length ? items[0].level : null, items, unanswered, known: unanswered.length === 0 };
+}
+/** The urgent questions the screen asks now (the legacy combined question is shown only while its saved Yes is there). */
+const ASKED_NOW = Object.freeze(['suddenSight', 'eyeUrgent', 'suddenEar']);
+/** Under 18, by age band or by a stated age. An unknown age is not treated as a child or as an adult here. */
+export const isMinor = profile => profile?.ageBand === 'under18' || (+profile?.age > 0 && +profile.age < 18);
+
+/* ---------- The exercise hold (js/exercise-safety.js urgent source 'senses') ---------- */
+/** Urgent answers that were Yes when last mirrored and have since been taken back to blank (not answered No).
+ *  A blank is not a No, so these stay open until the person answers. → [question ids] */
+export function pendingUrgent(S) {
+  const a = S?.senses?.answers || {};
+  return (S?.senses?.gate?.ids || []).filter(id => URGENT[id] && typeof a[id] !== 'boolean');
+}
+/** What is open now for other screens (Longevity home): the urgent Yes answers, or else the Yes answers taken back to
+ *  blank. Same shape as urgency(): { level, items }. */
+export function openUrgent(S) {
+  const u = urgency(S?.senses?.answers || {}); if (u.items.length) return u;
+  const items = pendingUrgent(S).map(id => URGENT[id]).sort((x, y) => (x.level === 'emergency' ? 0 : 1) - (y.level === 'emergency' ? 0 : 1));
+  return { ...u, level: items.length ? items[0].level : null, items };
+}
+export const PENDING_TEXT = 'You took back a Yes to an urgent question. A blank is not a No. Answer it Yes or No below. Until then the urgent advice still stands.';
+/**
+ * Keeps the urgent finding for 'senses' in step with the saved answers. Pure (no DOM, storage or clock: pass `now`).
+ *   - any urgent Yes, or a Yes taken back to blank → the finding is open (emergency if any of them is an emergency);
+ *   - every one of them answered No → the finding is cleared (the person's own explicit answer);
+ *   - it is raised again only for a new Yes or a step up to emergency, so the member's own record of a doctor's
+ *     clearance (clearByDoctor) is not undone at the next start-up.
+ * Only { at, level } is kept in the shared record. Returns 'set' | 'cleared' | null.
+ */
+export function syncSensesUrgent(S, now = Date.now()) {
+  if (!S) return null;
+  const a = S.senses?.answers || {}, yes = URGENT_IDS.filter(id => a[id] === true), open = [...new Set([...yes, ...pendingUrgent(S)])];
+  if (!open.length) { if (S.senses?.gate) delete S.senses.gate; return clearUrgent(S, 'senses', now) ? 'cleared' : null; }
+  const level = open.some(id => URGENT[id].level === 'emergency') ? 'emergency' : 'urgent';
+  const g = S.senses?.gate, cur = S.profile?.exSafety?.urgent?.senses;
+  const raise = !g || yes.some(id => !g.ids.includes(id)) || (g.level !== 'emergency' && level === 'emergency') || (cur && cur.level !== 'emergency' && level === 'emergency');
+  (S.senses ||= {}).gate = { ids: open, level, at: raise ? now : g.at };
+  if (!raise) return null;
+  setUrgent(S, 'senses', { now, level });
+  return 'set';
+}
+
+/* ---------- The listening practice gate ---------- */
+export const LISTEN_ASK = 'Before the listening practice, answer the question about a sudden drop in hearing. A blank is not a No.';
+/**
+ * May the listening practice be offered or run? It is practice with headphones and noise, not a hearing test.
+ * → { ok, why: null | 'off' | 'urgent' | 'pending' | 'ask' }. Open only when the switch is on, no urgent answer is
+ * open, and the sudden-hearing question has an explicit No.
+ */
+export function listeningGate(S, flagOn) {
+  if (!flagOn) return { ok: false, why: 'off' };
+  const a = S?.senses?.answers || {};
+  if (urgency(a).items.length) return { ok: false, why: 'urgent' };
+  if (pendingUrgent(S).length) return { ok: false, why: 'pending' };
+  if (a.suddenEar !== false) return { ok: false, why: 'ask' };
+  return { ok: true, why: null };
 }
 
 export const SRC = Object.freeze({

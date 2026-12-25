@@ -4,6 +4,7 @@ import { visibleTests } from './fitnessage.js';
 // The bloods screen is js/bloods-ui.js. The old "Your checks" card (push-ups, waist, pulse, grip...) is gone from here;
 // its saved results (S.longevity.tests) stay, and inputs() below still reads them for the Healthspan score maths.
 import * as L from './longevity.js';
+import { activityGate } from './activity-gate.js'; // the one activity decision (twin brief 10, 25 Dec 2026)
 import * as DIN from './daily-inputs.js';
 import * as PU from './picture-ui.js';
 import * as BIO from './biology.js';
@@ -11,6 +12,7 @@ import * as LH from './lghome.js'; // Your next step, What changed, Your health 
 import { initBloods, renderBloods } from './bloods-ui.js';
 import { initFamily, renderFamily } from './family-ui.js';
 import * as GG from './gutguide.js';
+import { syncBpUrgent } from './lg-model.js';
 import { lgOn, renderLgFour } from './lg-ui.js'; // QK Longevity preview: four results (21 Dec 2026, default off) // Gut health row (18 Dec 2026)
 
 let X = null;
@@ -42,14 +44,25 @@ export function sleepSpread(S, now = Date.now()) {
 }
 /** "What matters most for you" (js/longevity.js weakestLever): adapts to the lowest of the five levers with data. */
 function leverHTML(S) {
-  let w; try { const hold = (S.bloodPlan?.holdUntil || 0) > Date.now(); w = L.weakestLever(inputs(S), { hold }); } catch { return ''; }
+  // 25 Dec 2026 (twin brief 10): the lever asks the one activity gate. Before, only a blood-result hold counted, so a
+  // member told not to exercise (chest pain, fainting or breathlessness when active) was still shown "one session a
+  // week that leaves you breathing hard". A gate that cannot be read counts as closed.
+  let w, g; try { g = (() => { try { return activityGate(S, { now: Date.now() }); } catch { return { exercise: false, steps: false, text: '' }; } })();
+    const hold = (S.bloodPlan?.holdUntil || 0) > Date.now() || g.exercise === false; w = L.weakestLever(inputs(S), { hold, noSteps: g.steps === false }); } catch { return ''; }
   return `<div class="card stack" id="lgLever" data-lever="${w.lever ? w.lever.id : ''}"><span class="eyebrow">What matters most for you</span>
     ${w.lever ? `<b id="lgLeverName">${esc(w.lever.label)}${w.lever.value ? `: ${esc(w.lever.value)}` : ''}</b><p class="small" style="margin:0">${esc(w.lever.text)}</p>` : ''}
-    <p class="muted small" style="margin:0" id="lgLeverWhy">${esc(w.why)}</p>
+    <p class="muted small" style="margin:0" id="lgLeverWhy">${esc(w.why)}</p>${g.text && g.exercise === false ? `<p class="small" style="margin:0" id="lgLeverGate">${esc(g.text)}</p>` : ''}
     ${w.unknown.length ? `<p class="muted small" style="margin:0" id="lgLeverUnknown">Not measured yet: ${w.unknown.map(u => `${esc(u.label.toLowerCase())} (${esc(u.need.replace(/\.$/, '').toLowerCase())})`).join('; ')}.</p>` : ''}
     <details class="small"><summary class="linkbtn small">Where this comes from</summary><ul class="sk-list">${w.all.map(l => `<li class="small muted"><b>${esc(l.label)}</b>: ${esc(l.source)}</li>`).join('')}</ul><p class="muted small" style="margin:4px 0 0">${esc(L.LEVER_NOTE)}</p></details></div>`;
 }
 
+/** 25 Dec 2026 (Digital Twin brief): re-read the blood pressure safety record once at start. True when it wrote
+ *  anything. The reading stays inside Longevity; this file only passes the call on (it reads no safety state itself). */
+export function syncUrgentAtStart(S, now = Date.now()) {
+  const before = JSON.stringify(S);
+  try { syncBpUrgent(S, { now, tz: S?.profile?.tz || Intl.DateTimeFormat().resolvedOptions().timeZone }); } catch (e) { console.warn('bp sync', e); }
+  return JSON.stringify(S) !== before;
+}
 export function initLongevity(x) {
   X = x; initBloods(x); initFamily(x);
   // "Not now" on Your next step (15 Dec 2026): hides that step for a few days; a reading worth a look can't be put off.

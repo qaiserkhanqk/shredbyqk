@@ -80,7 +80,10 @@ const LEAK = /cycle|cramp|period|pregnan|iron-rich|Iron-rich|menstru/i;
 {
   const fs = await import('node:fs/promises');
   const app = await fs.readFile(new URL('../js/app.js', import.meta.url), 'utf8');
-  ok('emergency warning signs go to the hard stop', /if \(level === 'emergency'\) return showStop\(level, hit\);/.test(app));
+  // 25 Dec 2026 (Digital Twin brief, requirement 11): replaced with the safer assertion. Urgent signs (a hot, red,
+  // swollen joint) now go to the same hard stop as emergency ones, so the code no longer names 'emergency' alone.
+  const rf = await fs.readFile(new URL('../js/rehab-flow.js', import.meta.url), 'utf8');
+  ok('emergency and urgent warning signs go to the hard stop', /if \(REASK_LEVELS\.includes\(level\)\) return showStop\(level, hit\);/.test(app) && /REASK_LEVELS = [^;]*'emergency'[^;]*'urgent'|REASK_LEVELS = [^;]*'urgent'[^;]*'emergency'/.test(rf + app));
   const ex = await fs.readFile(new URL('../js/exercises.js', import.meta.url), 'utf8');
   ok('the form model never demotes a priority-1 fault', /faults\.filter\(f => f\.priority === 1\)/.test(ex));
 }

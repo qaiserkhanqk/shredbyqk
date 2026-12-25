@@ -1,7 +1,7 @@
 // Hormone tracking (QK 2026-12-10): home test strips, temperature and her own patterns. Pure; tests/hormones.test.mjs.
 //  • Strips: LH (ovulation test) and PdG (progesterone test) results, typed in or read from Apple Health, recorded as
 //    she read them. A pregnancy test result from Health is used ONLY to pause cycle-phase information.
-//  • Marks on her cycle history: the positive LH day, and a confirmed progesterone rise (a positive PdG strip, or a
+//  • Marks on her cycle history: the positive LH day, a logged positive PdG strip, and warmer mornings (observations only; a
 //    sustained basal-temperature rise, 3 to 12 days after a positive LH strip).
 //  • A likely ovulation window, from a positive LH strip (and, when there is one, the rise after it). An ESTIMATE,
 //    never contraception: the wording below never offers "safe days" or help to plan or prevent a pregnancy.
@@ -89,31 +89,47 @@ function riseAfter(temps, lhDate) {
   }
   return null;
 }
-/** Marks for her cycle history: { date: { lh?: 'positive', pdgRise?: 'strip'|'temperature' } }. */
+/**
+ * Marks for her cycle history: only what she logged or what her readings showed, never a conclusion.
+ *   { date: { lh?: 'positive', pdg?: 'positive', tempHigher?: true } }
+ * 25 Dec 2026 (Twin brief 07): the old `pdgRise` mark called a positive strip or three warmer mornings a "confirmed
+ * progesterone rise". A home strip or a thermometer cannot confirm a hormone rise or ovulation (ASRM 2026 fertility
+ * evaluation guidance; NICE NG257), so the app now shows the observation and nothing more [J: wording].
+ */
 export function marks(store, cycleLh = {}) {
   const out = {}, strips = allStrips(store, cycleLh), temps = store?.temps || [];
   const pos = strips.filter(x => x.kind === 'lh' && x.result === 'positive').map(x => x.date);
   for (const d of pos) (out[d] ||= {}).lh = 'positive';
-  for (const d of pos) {
-    const pdg = strips.find(x => x.kind === 'pdg' && x.result === 'positive' && diffDays(d, x.date) >= WINDOW.riseFrom && diffDays(d, x.date) <= WINDOW.riseTo);
-    if (pdg) { (out[pdg.date] ||= {}).pdgRise = 'strip'; continue; }
-    const t = riseAfter(temps, d); if (t) (out[t] ||= {}).pdgRise = 'temperature';
-  }
+  for (const x of strips) if (x.kind === 'pdg' && x.result === 'positive') (out[x.date] ||= {}).pdg = 'positive';
+  for (const d of pos) { const t = riseAfter(temps, d); if (t) (out[t] ||= {}).tempHigher = true; }
   return out;
+}
+/** Plain words for one day's marks: what was logged or observed. */
+export const MARK_WORDS = Object.freeze({ lh: 'positive ovulation test', pdg: 'positive progesterone (PdG) strip logged', tempHigher: 'morning temperature higher than the days before' });
+export const markWords = m => ['lh', 'pdg', 'tempHigher'].filter(k => m?.[k]).map(k => MARK_WORDS[k]);
+/** The member's own choice to see an estimate from her LH tests. Logging a result is never that choice. */
+export const WINDOW_CONSENT_V = 1;
+export const WINDOW_ASK = 'Show an estimate from my positive ovulation tests';
+export const WINDOW_ASK_SUB = 'An estimate only. The app cannot confirm ovulation. Not contraception, and not for timing a pregnancy.';
+export const windowAllowed = store => store?.windowConsent?.v === WINDOW_CONSENT_V && !!store.windowConsent.at;
+export function setWindowConsent(store, on, at = new Date().toISOString()) {
+  const h = { ...blank(), ...(store || {}) };
+  if (on) h.windowConsent = { v: WINDOW_CONSENT_V, at }; else delete h.windowConsent;
+  return h;
 }
 /**
  * The likely ovulation window around her most recent positive LH strip (in the last 40 days), or null.
- * @returns { from, to, lh, confirmed: 'strip'|'temperature'|null, text }
+ * Only for a member who chose to see this estimate (windowAllowed): a logged result on its own produces no window
+ * (25 Dec 2026, Twin brief 07). It is an estimate from the LH strip alone; nothing after it "confirms" it.
+ * @returns { from, to, lh, text }
  */
 export function likelyWindow(store, today, cycleLh = {}) {
-  if (phasePaused(store, today)) return null;
+  if (!windowAllowed(store) || phasePaused(store, today)) return null;
   const lh = allStrips(store, cycleLh).filter(x => x.kind === 'lh' && x.result === 'positive' && x.date <= today && diffDays(x.date, today) <= 40).map(x => x.date).sort().pop();
   if (!lh) return null;
-  const m = marks(store, cycleLh), rise = Object.entries(m).find(([d, v]) => v.pdgRise && d > lh && diffDays(lh, d) <= WINDOW.riseTo);
-  const from = addDays(lh, WINDOW.afterLh[0]), to = addDays(lh, WINDOW.afterLh[1]), confirmed = rise ? rise[1].pdgRise : null;
+  const from = addDays(lh, WINDOW.afterLh[0]), to = addDays(lh, WINDOW.afterLh[1]);
   const fmt = k => new Date(k + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-  const basis = confirmed === 'strip' ? 'a positive LH strip, with a positive progesterone strip after it' : confirmed === 'temperature' ? 'a positive LH strip, with a temperature rise after it' : 'a positive LH strip';
-  return { from, to, lh, confirmed, text: `Likely ovulation window: ${fmt(from)} to ${fmt(to)}, from ${basis}. ${NOT_CONTRACEPTION}` };
+  return { from, to, lh, text: `Likely ovulation window: ${fmt(from)} to ${fmt(to)}, from a positive LH strip. ${NOT_CONTRACEPTION}` };
 }
 
 /* ---------- Her own patterns ---------- */

@@ -149,7 +149,7 @@ export function simulate(p, opts = {}) {
   const startMs = at(W.start, 7);
   const S = initialState(p, W, startMs), cyc = {}, nud = { last: null, snoozeUntil: 0, stopped: false, answers: [...(p.nudge || [])] };
   const hist = []; // [{ day, setting, value, tier, rule }]
-  let pendingHealth = [], lastSync = null, mood14Seen = false, retestUploaded = false, dnaW0 = null;
+  let pendingHealth = [], lastSync = null, mood14Seen = false, retestUploaded = false, dnaW0 = null; let atOwnTarget = 0; // days the low-energy rule fired while the member ate the app's own target (reported, not hidden)
   const isMinor = p.age < 18, hrMeds = !!(p.meds.betaBlockers || p.meds.bpMeds), healthOff = p.off.includes('health');
   const medsDeclared = Object.keys(p.meds).length > 0, condition = p.pregnant || p.flags.some(f => ['pmos', 'thyroid', 'kidney', 'liver', 'heart', 'pregnant', 'meds'].includes(f));
   if (p.coachLock) {
@@ -289,7 +289,16 @@ export function simulate(p, opts = {}) {
       if (!ill && d.fired.includes('safety.illness')) v(k, 'brain.illness-false-alarm', 'low', `temp dev ${sig.wristTemp?.dev}, rhr dev ${sig.rhr?.dev}${c?.luteal ? ' (luteal phase)' : ''}`);
       // Low energy availability while eating the app's own calorie target: the safety rule and the food target disagree.
       if (d.fired.includes('safety.low-energy')) { const t = (() => { try { return targets(S.profile); } catch { return null; } })(), fd = Object.values(BS.foodDays(S, now - DAY, 7)), avg = fd.length ? fd.reduce((a, x) => a + x.kcal, 0) / fd.length : null;
-        if (t?.kcal && avg != null) check(avg < 0.95 * t.kcal, k, 'brain.low-energy-at-own-target', 'high', `eats ${Math.round(avg)} kcal a day against the app's own target of ${t.kcal} (goal ${p.goal}, ${p.weightKg} kg, ${p.bodyFat ?? '?'}% fat): EA ${sig.ea?.value} ${sig.ea?.unit}, "Eat enough today"`); }
+        // 25 Dec 2026 (Digital Twin brief, requirement 14): replaced with the safer assertion. Before, this check
+        // required the rule to stay SILENT whenever the member ate the app's own target, which is the 1-kcal cliff the
+        // audit found (1,595 warned, 1,596 did not). Being under the line now always warns. What must hold instead is
+        // that the app does not contradict itself that day: no calorie-cutting nudge fires and nothing in the plan is
+        // increased. That such a target can sit under the line is reported in the count below, for the owner and a
+        // dietitian (docs/twin-coordinator/CLINICIAN-QUEUE.md 14-3); it is not hidden.
+        if (t?.kcal && avg != null && avg >= 0.95 * t.kcal) {
+          atOwnTarget++;
+          check(!d.fired.includes('trend.portion') && BT.planAdjust(d)?.noIncrease === true, k, 'brain.low-energy-at-own-target', 'high', `eats ${Math.round(avg)} kcal a day against the app's own target of ${t.kcal} (goal ${p.goal}, ${p.weightKg} kg, ${p.bodyFat ?? '?'}% fat): EA ${sig.ea?.value} ${sig.ea?.unit}; fired ${d.fired.join(',')}`);
+        } }
       // Heart-rate medicines: no HR or HRV rules.
       if (hrMeds) { check(!sig.hrv && !sig.rhr, k, 'brain.hrmeds-signal', 'high', 'hrv/rhr present'); check(!firedR.some(r => (r.why || []).some(w => ['hrv', 'rhr'].includes(w))), k, 'brain.hrmeds-rule', 'high', d.fired.join(',')); }
       // Under-18s: no calorie-deficit nudges; adult gates closed.
@@ -388,7 +397,7 @@ export function simulate(p, opts = {}) {
     if (p.hair === 'shedding') recall.hairPersistent = (fired['hair.persistent'] || 0) > 0;
     if (p.lowMood && p.lowMood[1] - p.lowMood[0] >= 14) check(mood14Seen, p.end, 'mind.low-mood-14-missed', 'high', '3 weeks of low mood logged, no support card');
   } finally { Date.now = realNow; }
-  return { p, V, fired, seen, stats, recall, ...(opts.keepState ? { S } : {}) };
+  return { p, V, fired, seen, stats, recall, atOwnTarget, ...(opts.keepState ? { S } : {}) };
 
   /* ---------------- Supplements (weekly, and on upload days) ---------------- */
   function suppChecks(k, now, rows, cycleStatus) {
@@ -513,6 +522,7 @@ if (isMain) {
   const { totals, types, never, recall } = out;
   console.log(`sim100: ${totals.personas} personas, ${totals.days} days, ${totals.decisions} brain decisions, ${totals.reports} reports, ${totals.checks} checks, ${totals.crashes} crashes (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
   for (const t of types) console.log(`  [${t.sev}] ${t.type}: ${t.count} in ${t.personas.length} persona(s) e.g. ${t.examples[0].id} ${t.examples[0].day} ${t.examples[0].detail.slice(0, a.includes('--quiet') ? 90 : 300)}`);
+  { const rs = out.results.filter(r => r.atOwnTarget > 0); console.log(`low energy while eating the app's own target: ${rs.reduce((n, r) => n + r.atOwnTarget, 0)} day(s) in ${rs.length} persona(s) (the target itself may need a dietitian's review)`); }
   console.log('never fired:', JSON.stringify(never));
   console.log('recall:', JSON.stringify(recall));
   const j = val('--json'); if (j) { const fs = await import('node:fs'); fs.writeFileSync(j, JSON.stringify({ ...out, results: out.results.map(r => ({ id: r.p.id, scenario: r.p.scenario, V: r.V, recall: r.recall, stats: r.stats })) }, null, 1)); }

@@ -24,14 +24,14 @@ const dayName = (r, today) => (r.day === today ? 'Last night' : r.day === addDay
 const times = r => (r.bedMin != null ? `${C.fmtClock(r.bedMin)} to ${C.fmtClock(r.wakeMin)}` : '');
 
 /** 14 bars, one per night; a night with no record is an empty dashed slot, never a bar. Decorative: the list says the same. */
-function bars(rows) {
+function bars(rows, refH = C.RULES.adultH) { // refH: 7 for adults, the CDC band's lower end under 18 (js/health.js sleepNeed)
   const W = 322, H = 86, n = rows.length, bw = W / n, top = Math.max(9, ...rows.map(r => r.h || 0));
   const y = h => H - 14 - h / top * (H - 20);
   const cols = rows.map((r, i) => { const x = i * bw + 3, w = bw - 6;
     return r.h == null ? `<rect class="sl-gap" x="${x.toFixed(1)}" y="${y(top * .5).toFixed(1)}" width="${w.toFixed(1)}" height="${(H - 14 - y(top * .5)).toFixed(1)}" rx="3"/>`
       : `<rect class="sl-bar ${r.src}" x="${x.toFixed(1)}" y="${y(r.h).toFixed(1)}" width="${w.toFixed(1)}" height="${(H - 14 - y(r.h)).toFixed(1)}" rx="3"/>`; }).join('');
   const ticks = rows.map((r, i) => (i % 2 === (n - 1) % 2 ? `<text class="sl-tick" x="${(i * bw + bw / 2).toFixed(1)}" y="${H - 2}" text-anchor="middle">${+r.day.slice(8)}</text>` : '')).join('');
-  return `<svg class="sl-chart" viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false"><line class="sl-ref" x1="0" x2="${W}" y1="${y(C.RULES.adultH).toFixed(1)}" y2="${y(C.RULES.adultH).toFixed(1)}"/>${cols}${ticks}</svg>`;
+  return `<svg class="sl-chart" viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false"><line class="sl-ref" x1="0" x2="${W}" y1="${y(refH).toFixed(1)}" y2="${y(refH).toFixed(1)}"/>${cols}${ticks}</svg>`;
 }
 /** A line of dots for a heart series; days with no reading leave a break in the line. */
 function spark(s) {
@@ -68,7 +68,7 @@ function formHTML(S, rows, today) {
 }
 
 function weekHTML(S, now) {
-  const w = C.weekSummary(S, { now }), adult = C.adultLine(w.usual, ageNow(S.profile, now)), long = C.persistentLine(S, { now });
+  const w = C.weekSummary(S, { now }), adult = C.ageLine(w.usual, ageNow(S.profile, now), S.profile?.ageBand === 'under18'), long = C.persistentLine(S, { now });
   const take = I.takeaway(w), owedLine = I.owedLine(w.rows, w.usual);
   return `<div class="card stack" id="slWeek"><div><span class="eyebrow">Last 7 nights</span><b class="sl-head" id="slHeadline">${esc(w.headline)}</b></div>
     ${take ? `<p class="sl-take" id="slTake" data-take="${take.id}">${esc(take.line)}</p>` : ''}
@@ -87,7 +87,7 @@ function shortHTML(S, now) {
     <p class="muted small" style="margin:0">Your plan stays as written unless you choose the easier session there.</p></div>`;
 }
 
-function listHTML(rows, today) {
+function listHTML(rows, today, refH = C.RULES.adultH) {
   const items = [...rows].reverse().map(r => {
     const figure = r.h != null ? `<b>${esc(C.fmtDur(r.h))}</b>` : `<span class="muted">${r.today ? 'Not in yet' : 'No record'}</span>`;
     const sub = [r.h != null ? SRC[r.src] + (r.src !== 'reported' && r.source ? ` · ${r.source}` : '') : '', times(r), r.napMin ? `nap ${r.napMin} min, not added` : ''].filter(Boolean).join(' · ');
@@ -97,8 +97,8 @@ function listHTML(rows, today) {
     return `<li class="sl-row${r.h == null ? ' none' : ''}" data-slday="${r.day}" data-src="${r.src || ''}"><div class="sl-main"><span class="sl-date">${esc(dayName(r, today))}</span>${figure}${sub ? `<span class="muted small">${esc(sub)}</span>` : ''}</div>${act}${both}
       ${r.typedHere ? `<button type="button" class="linkbtn sl-del" data-sldel="${r.day}">Remove what I typed</button>` : ''}</li>`;
   }).join('');
-  return `<div class="card stack" id="slNights"><div><span class="eyebrow">Last ${rows.length} nights</span></div>${bars(rows)}
-    <p class="muted small" style="margin:0">Each bar is one night; the line is 7 hours. An empty slot is a night with no record. Nothing is filled in for it.</p>
+  return `<div class="card stack" id="slNights"><div><span class="eyebrow">Last ${rows.length} nights</span></div>${bars(rows, refH)}
+    <p class="muted small" style="margin:0">Each bar is one night; the line is ${refH} hours. An empty slot is a night with no record. Nothing is filled in for it.</p>
     <ul class="sl-list" id="slList">${items}</ul></div>`;
 }
 
@@ -124,7 +124,7 @@ export function renderSleep() {
   const S = ctx.S, now = Date.now(), today = localDay(now), rows = C.nights(S, { now });
   const none = !rows.some(r => r.h != null);
   root.innerHTML = (none ? `<div class="card stack" id="slEmpty"><b>No nights yet</b><p class="small" style="margin:0">Add last night below: bed time, wake time, Save. Or connect a watch, ring or band under Me and your nights arrive by themselves.</p></div>` : '')
-    + formHTML(S, rows, today) + (none ? '' : shortHTML(S, now) + weekHTML(S, now) + listHTML(rows, today)) + heartHTML(S, now) + aboutHTML();
+    + formHTML(S, rows, today) + (none ? '' : shortHTML(S, now) + weekHTML(S, now) + listHTML(rows, today, C.refHours(ageNow(S.profile, now), S.profile?.ageBand === 'under18'))) + heartHTML(S, now) + aboutHTML();
 }
 
 function onInput(e) {

@@ -49,6 +49,8 @@ const STEP = {
 const GRAIN = { kg: { bar: 2.5, other: 0.5 }, lb: { bar: 5, other: 2.5 } };
 // Micro plates (0.5 kg / 1.25 lb each side): smaller barbell jumps for lighter lifters. Dumbbells keep their steps.
 const MICRO = { kg: { 'big-lower': 2.5, 'big-upper': 1, grain: 1 }, lb: { 'big-lower': 5, 'big-upper': 2.5, grain: 2.5 } };
+// One ordinary step up may not be more than this share of the last load for an experienced adult [J] (nextFor, last check).
+export const STEP_CAP = 0.25;
 export const stepKg = (cls, unit = 'kg', micro = false) => fromUnit((micro && MICRO[unit][cls]) || STEP[unit][cls] || STEP[unit].mid, unit);
 export function roundLoad(kg, cls, unit = 'kg', micro = false) {
   const g = micro && cls?.startsWith('big') ? MICRO[unit].grain : GRAIN[unit][cls?.startsWith('big') ? 'bar' : 'other'];
@@ -220,19 +222,51 @@ export function nextFor(item, sets, o = {}) {
   // Beginners get the same final 10% check (15 Dec 2026 audit of v257: on light loads ONE ordinary step broke the cap,
   // 10 → 12.5 kg). Their reference is the comparable last load, so a planned heavy/medium/light wave day isn't read as a
   // jump; under-18s keep the stricter plain last weight. The 10% is a product rule [J], not a clinical finding.
-  const ref = o.youth ? j.kg : o.beginner ? (day && lastDay ? j.kg / WAVE[lastDay].f * WAVE[day].f : j.kg) : null;
-  if (ref && kg > ref && (kg - ref) / ref > 0.1 + 1e-9) {
-    const who = o.youth ? 'Under 18' : 'New to lifting';
-    const mk = roundLoad(ref + stepKg(cls, unit, true), cls, unit, true);
-    if (mk > ref && (mk - ref) / ref <= 0.1 + 1e-9) { kg = mk; base = day ? mk / WAVE[day].f : mk; why = `${who}: a small jump to ${fmtW(mk, unit)} (micro plates), never more than 10% at a time.`; }
-    else {
-      kg = round(ref); base = day ? kg / WAVE[day].f : kg; action = 'reps';
+  //
+  // 25 Dec 2026 (Digital Twin brief, requirement 13): the limit is enforced on the FINAL number, after every rounding.
+  // Reproduced: 9 kg, 3 x 8, two reps in reserve gave 10 kg (+11%) to a beginner and an under-18 with the words "same
+  // weight, 9 reps", because "same weight" was rounded to the barbell's 2.5 kg grain (9 → 10; 8 → 7.5, a silent drop).
+  // A weight the person logged is loadable by definition, so "same weight" is now that exact weight. Everyone else had
+  // no limit at all on one ordinary step, so a light load could jump by half (dumbbell row 5 → 7.5 kg, +50%). Added
+  // weight is now checked here for them too, at 25% [J]: the easy-set jump above keeps its own 20% (several steps at
+  // once), and 25% is the line that still lets the reviewed ordinary steps through (20 → 25 kg squat, 10 → 12.5 kg
+  // dumbbells; tests/domaintrain-training.test.mjs) while stopping 5 → 7.5 and 7.5 → 10.
+  // If the next equipment step breaks the cap: the largest ordinary load inside it, else a micro-plate step inside it,
+  // else the same load with one more rep, inside the programme's rep range when there is one. The explanation is built
+  // from the final number, so the words and the weight cannot disagree. Resistance-training progression follows the
+  // ACSM position stand (PubMed 41843416, sources.csv 21), which gives small relative increases and no fixed per-session
+  // percentage; the 10%, 20% and 25% lines are product rules [J], not clinical findings. A planned % wave ('pct'), a reset
+  // and a light week are not "added weight" for the 25% line; under-18s and beginners are checked whatever the action.
+  const waveRef = day && lastDay ? j.kg / WAVE[lastDay].f * WAVE[day].f : j.kg;
+  const ref = o.youth ? j.kg : waveRef, strict = !!(o.youth || o.beginner), capPct = strict ? 0.1 : STEP_CAP;
+  const sameKg = ref === j.kg ? j.kg : floorLoad(ref, cls, unit, o.micro); // never above the comparable last load
+  const over = x => x > ref && (x - ref) / ref > capPct + 1e-9;
+  if (ref > 0 && over(kg) && (strict || action === 'add')) {
+    const who = o.youth ? 'Under 18: ' : o.beginner ? 'New to lifting: ' : '', pc = Math.round(capPct * 100), big = cls.startsWith('big'), lim = ref * (1 + capPct);
+    // Candidates, in order. Each must be heavier than the reference and inside the cap AFTER its own rounding.
+    //  plain: the largest load on this equipment's own grain inside the cap (not for under-18s and beginners, who keep
+    //         the smallest possible step); small: the smallest step up (micro plates on a barbell); fit: the largest
+    //         micro-plate load inside the cap (barbell only).
+    const cands = [];
+    if (!strict) cands.push(['plain', floorLoad(lim, cls, unit, o.micro)]);
+    cands.push(['small', roundLoad(ref + stepKg(cls, unit, true), cls, unit, true)]);
+    if (big) cands.push(['small', floorLoad(lim, cls, unit, true)]);
+    const pick = cands.find(([, x]) => x > ref + 1e-9 && !over(x));
+    if (pick) {
+      kg = pick[1]; base = day ? kg / WAVE[day].f : kg;
+      why = pick[0] === 'plain' ? `Up to ${fmtW(kg, unit)}: never more than ${pc}% heavier than last time.${big ? '' : ` If you don't have that weight, stay at ${fmtW(sameKg, unit)} and add a rep.`}`
+        : `${who}${who ? 'a' : 'A'} small jump to ${fmtW(kg, unit)}${big ? ' (micro plates)' : ''}, never more than ${pc}% at a time.`;
+    } else {
+      kg = sameKg; base = day ? kg / WAVE[day].f : kg; action = 'reps';
       const top = sc ? sc.hi : dbl ? R.hi : null; // stay inside the permitted rep range when there is one
-      reps = Math.min((reps || j.best) + 1, Math.max(reps || 0, j.best + 1)); if (top) reps = Math.min(reps, top);
-      why = `${who}: same weight, ${reps} reps. The weight goes up when the next jump is 10% or less.`;
+      reps = Math.max(reps || 0, j.best) + 1; if (top) reps = Math.min(reps, top);
+      why = reps > j.best ? `${who}${who ? 'same' : 'Same'} weight, ${reps} reps. The weight goes up when the next jump is ${pc}% or less.`
+        : `${who}${who ? 'same' : 'Same'} weight and reps. The next weight up is more than ${pc}% heavier, so it waits.`;
     }
   }
-  return { kg, base: round(base), reps, sets: nSets, day, mode: dbl ? 'reps' : mode, action, why, cls };
+  // "Same weight" means the weight that was lifted, not the nearest plate step to it (8 kg was becoming 7.5 kg).
+  if (!day && !o.light && (action === 'same' || action === 'reps') && base === j.kg && kg !== j.kg && !over(j.kg)) kg = j.kg;
+  return { kg, base: kg === j.kg && base === j.kg ? j.kg : round(base), reps, sets: nSets, day, mode: dbl ? 'reps' : mode, action, why, cls };
 }
 
 // A linear lift stalled earlier if it ever had two misses in a row.

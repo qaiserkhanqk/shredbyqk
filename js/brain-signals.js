@@ -11,7 +11,7 @@
 // Pure apart from reading the adapters; tests/daybrain.test.mjs. Rules: js/brain-rules.js. Decision: js/brain-today.js.
 import { loadSpike, dayKey } from './load.js';
 import { spikeOf } from './loadone.js';
-import { addDays, nightSleepMin } from './health.js';
+import { addDays, nightSleepMin, clockMin, clockSpread } from './health.js';
 import { isSleepCorrection, sleepByWakeDay } from './daily-inputs.js'; // 20 Dec 2026: the one sleep correction rule (QK decision D)
 import { isEstimate, measured } from './readyone.js';
 import { targets, maintenance } from './nutrition.js';
@@ -246,6 +246,9 @@ function load(S, today, out, now) {
   const tl = brainSignal(S, { now }); if (tl.known) out.trainload = { key: 'trainload', area: 'load', label: 'Gym and running load this week', value: tl.ratio, level: tl.level, line: tl.line, offerOnly: true };
 }
 
+/** Energy availability (25 Dec 2026, twin brief requirement 14). The line is the published one; the two quality figures are [J]. */
+export const EA_LINE = 30; // kcal per kg of fat-free mass a day: Loucks 2011; IOC REDs consensus 2023 (PMID 37752011); Female Athlete Triad Coalition 2025 update (sources.csv 20)
+export const EA_QUALITY = Object.freeze({ minDays: 5, partial: 0.6 }); // [J] 5 of 7 days logged; a day under 60% of her own middle day looks half-logged
 /** Food per day for the last `days` days (only days with real logs): { key: { kcal, protein } }. */
 export function foodDays(S, now, days = 7) {
   const out = {}, since = now - days * DAY;
@@ -266,15 +269,42 @@ function nutrition(S, today, out, now) {
   const burnKcal = (S.burns || []).filter(b => b.at > now - 7 * DAY).reduce((a, b) => a + (+b.kcal || 0), 0);
   const exKcal = burnKcal || trainMin * 6; // 6 kcal a minute when no watch burn exists [J]
   const exDay = exKcal / 7, bf = +p.bodyFat;
-  // Eating the app's own calorie target is never "low" [J] (sim100 B2): targets() already keeps planned energy
-  // availability at 30 or more on training days. Low means eating under 95% of the target (or no target known).
+  // 25 Dec 2026 (twin brief, requirement 14). What changed, and why:
+  //  • The concern no longer depends on the calorie target. Before, "low" was switched off at 95% of the app's own
+  //    target [J], so 1,595 kcal was low and 1,596 kcal was not, at the same 25 kcal per kg of lean mass. The target is
+  //    built for one planned session at 4 kcal per kg (js/nutrition.js sessionKcal); a member who trains harder than
+  //    that can eat the target and still be under the line. atTarget is kept as a fact; it decides nothing.
+  //  • The line itself is unchanged: under 30 kcal per kg of fat-free mass a day (Loucks 2011; IOC REDs consensus 2023,
+  //    PMID 37752011; Female Athlete Triad Coalition consensus, 2025 update, sources.csv 20). Any line has an edge; this
+  //    one is the published one, and it is not moved by adherence.
+  //  • Data quality. A food log is not a measurement. The figure only changes the plan when the week is well logged:
+  //    EA_QUALITY.minDays of the 7 days logged, and no logged day under EA_QUALITY.partial of her own middle day (a day
+  //    that looks half-logged) [J]. Missing days are never counted as zero. When the figure is under the line but the
+  //    week is not well logged, the answer is "unsure": nothing is cut, nothing is added, and no calorie pressure is
+  //    shown until it is resolved (rules safety.energy-unsure and trend.portion in js/brain-rules.js).
+  //  • Age. Under 18 the adult figure is not shown and never frees a plan: it is used only as a floor that prompts
+  //    "eat enough" (growing bodies need more, not less). A paediatric rule is on the clinician list.
+  //  • This is a prompt to eat enough and to talk to a professional. It names no condition: a formula from a food log
+  //    cannot tell who has low energy availability, REDs or an eating problem, and the app never says so.
   const atTarget = !!(t?.kcal && kcal >= 0.95 * t.kcal);
+  const mid = (xs => { const a = [...xs].sort((x, y) => x - y), h = a.length >> 1; return a.length % 2 ? a[h] : (a[h - 1] + a[h]) / 2; })(days.map(d => d.kcal));
+  const partialDays = days.filter(d => d.kcal < EA_QUALITY.partial * mid).length, doubts = [];
+  if (days.length < EA_QUALITY.minDays) doubts.push(`only ${days.length} of the last 7 days have a food log`);
+  if (partialDays) doubts.push(`${partialDays} logged ${partialDays === 1 ? 'day looks' : 'days look'} incomplete`);
+  const minor = p.ageBand === 'under18' || (+p.age > 0 && +p.age < 18);
+  // Recovery signs this week sit beside the figure (they do not change it): what a clinician would also ask about.
+  const beside = [out.hrv?.steadyLow && 'HRV', out.rhr?.dev >= 5 && 'resting heart rate', out.ill && 'feeling ill', out.sleep?.value < 6 && 'short sleep'].filter(Boolean);
+  const facts = below => ({ atTarget, below, low: below && !doubts.length, unsure: below && doubts.length > 0, concern: below, quality: doubts.length ? 'limited' : 'good', doubts, daysLogged: days.length,
+    trainKcalDay: Math.round(exDay), trainingFrom: burnKcal ? 'watch' : 'estimate', recoverySigns: beside, minor });
   if (bf > 3 && bf < 60 && w > 30) {
-    const ffm = w * (1 - bf / 100), ea = Math.round((kcal - exDay) / ffm);
-    out.ea = { key: 'ea', area: 'nutrition', label: 'Energy available after training', value: ea, unit: 'kcal/kg FFM', at: today, source: 'your food and training log', say: `about ${ea} kcal per kg of lean mass left after training`, low: ea < 30 && !atTarget, atTarget };
+    const ffm = w * (1 - bf / 100), ea = Math.round((kcal - exDay) / ffm), f = facts(ea < EA_LINE);
+    out.ea = minor
+      ? { key: 'ea', area: 'nutrition', label: 'Food against training this week', value: null, unit: '', at: today, source: 'your food and training log', say: 'your food log looks low for the training you are doing', ...f }
+      : { key: 'ea', area: 'nutrition', label: 'Energy available after training', value: ea, unit: 'kcal/kg FFM', at: today, source: 'your food and training log', say: `about ${ea} kcal per kg of lean mass left after training${f.unsure ? ' (from an incomplete food log)' : ''}`, ...f };
   } else if (m?.bmr && trainMin > 0) {
-    const left = Math.round(kcal - exDay);
-    out.ea = { key: 'ea', area: 'nutrition', label: 'Food left after training', value: left, unit: 'kcal', baseline: { mean: Math.round(m.bmr), target: true }, at: today, source: 'your food and training log', say: `about ${left.toLocaleString('en-GB')} kcal a day left after training, under your resting burn of ${Math.round(m.bmr).toLocaleString('en-GB')}`, low: left < m.bmr && !atTarget, atTarget };
+    const left = Math.round(kcal - exDay), f = facts(left < m.bmr);
+    out.ea = { key: 'ea', area: 'nutrition', label: 'Food left after training', value: minor ? null : left, unit: minor ? '' : 'kcal', baseline: { mean: Math.round(m.bmr), target: true }, at: today, source: 'your food and training log',
+      say: minor ? 'your food log looks low for the training you are doing' : `about ${left.toLocaleString('en-GB')} kcal a day left after training, under your resting burn of ${Math.round(m.bmr).toLocaleString('en-GB')}${f.unsure ? ' (from an incomplete food log)' : ''}`, ...f };
   }
   // Weight trend: only the number; the rules decide if it is ever mentioned (weight goals only).
   const ws = (S.food?.weights || []).filter(x => x.at > now - 28 * DAY && x.kg > 0).sort((a, b) => a.at - b.at);
@@ -334,9 +364,11 @@ export function mindSessions(S, a, b) {
 }
 function habits(S, today, out) {
   // Wake-time consistency from Health's nights: spread (SD, minutes) of the wake time over the last 14 nights.
-  const ns = Object.entries(S.health?.data?.nights || {}).filter(([k]) => k >= addDays(today, -15) && k < today).map(([, n]) => n.end).filter(Number.isFinite);
+  // 25 Dec 2026 (twin brief 15): the circular spread from js/health.js clockSpread, the same one Sleep and the month
+  // report use. A straight-line SD read wake times either side of midnight as hours apart.
+  const ns = Object.entries(S.health?.data?.nights || {}).filter(([k]) => k >= addDays(today, -15) && k < today).map(([, n]) => n).filter(n => Number.isFinite(n?.end));
   if (ns.length >= 7) {
-    const mins = ns.map(t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); }), s = Math.round(sd(mins));
+    const mins = ns.map(n => clockMin(n.end, n.tz)), s = Math.round(clockSpread(mins).sd);
     out.wakeSpread = { key: 'wakeSpread', area: 'habits', label: 'Wake-time spread, 14 nights', value: s, unit: 'min', at: today, source: 'Apple Health', say: `wake time varying by about ${s} minutes` };
   }
 }
@@ -434,9 +466,9 @@ export function gather(S, opts = {}) {
   // Travel or shift work: last night's wake time more than 3 hours from the usual one.
   const nights = S.health?.data?.nights || {}, ln = nights[addDays(today, -1)];
   if (ln?.end) {
-    const mins = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
-    const prev = Object.entries(nights).filter(([k]) => k < addDays(today, -1) && k >= addDays(today, -15)).map(([, n]) => n.end).filter(Number.isFinite).map(mins).sort((a, b) => a - b);
-    if (prev.length >= 5) { const med = prev[prev.length >> 1], d = mins(ln.end) - med, shift = Math.min(Math.abs(d), 1440 - Math.abs(d)); if (shift > 180) out.wakeShift = { key: 'wakeShift', area: 'habits', label: 'Wake time vs your usual', value: Math.round(shift / 60 * 10) / 10, unit: 'h', at: today, source: ln.sourceName || 'Apple Health', say: `woke about ${Math.round(shift / 60)} hours off your usual time` }; }
+    const mins = n => clockMin(n.end, n.tz); // js/health.js: the same reading of a clock time as Sleep (25 Dec 2026)
+    const prev = Object.entries(nights).filter(([k]) => k < addDays(today, -1) && k >= addDays(today, -15)).map(([, n]) => n).filter(n => Number.isFinite(n?.end)).map(mins).sort((a, b) => a - b);
+    if (prev.length >= 5) { const med = prev[prev.length >> 1], d = mins(ln) - med, shift = Math.min(Math.abs(d), 1440 - Math.abs(d)); if (shift > 180) out.wakeShift = { key: 'wakeShift', area: 'habits', label: 'Wake time vs your usual', value: Math.round(shift / 60 * 10) / 10, unit: 'h', at: today, source: ln.sourceName || 'Apple Health', say: `woke about ${Math.round(shift / 60)} hours off your usual time` }; }
   }
   if (p.travel && now < p.travel.until && !out.wakeShift) out.travel = { key: 'travel', area: 'habits', label: 'Travelling', value: true, at: today, source: 'your profile', say: 'you are travelling' };
   // Rehab: an active programme's area (js/rehab.js) is protected from any added load.

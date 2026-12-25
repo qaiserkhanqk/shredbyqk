@@ -31,7 +31,9 @@ check('the fastest pace is 0.7% of body weight a week', N.PACES.find(p => p.id =
 /* ---------- protein and age ---------- */
 const old = { weightKg: 70, heightCm: 165, age: 70, sex: 'female', dietGoal: 'lose', job: 'desk', trainDays: 0 }, to = N.targets(old);
 check('65 and over: protein is never under 1.2 g/kg', to.protein >= Math.round(1.2 * 70), String(to.protein));
-check('…but with kidney disease it stays at 0.8 g/kg', N.targets({ ...old, healthFlags: ['kidney'] }).protein === Math.round(0.8 * 70));
+// 25 Dec 2026 (Digital Twin brief 07.04): this used to expect an automatic 0.8 g/kg. The right amount in kidney disease
+// depends on stage and treatment (dialysis needs more), so no number is set: the target is withheld and says who sets it.
+check('…but with kidney disease no protein target is set (withheld, not 0.8 g/kg and not 1.2)', (t => t.protein === null && t.proteinHeld === 'declared' && /kidney doctor or dietitian/.test(t.proteinHeldWhy) && t.kcal > 0)(N.targets({ ...old, healthFlags: ['kidney'] })));
 check('per-meal protein line from 65 only', /about 30 g/.test(T.proteinMealNote(old)) && T.proteinMealNote(M) === null);
 
 /* ---------- missed periods while in a cut ---------- */

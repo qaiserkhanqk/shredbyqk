@@ -48,7 +48,7 @@ export const RULES = Object.freeze({
     lines: ['Irregular cycles are expected now, so any period estimate is low confidence.', 'Symptom tracking carries on as usual.'] },
   pmos: { label: 'PMOS (previously called PCOS)',
     show: { periodPrediction: 'low', ovulationConfirm: true, symptoms: true, phaseCards: true },
-    lines: ['With PMOS (previously called PCOS), ovulation (LH) tests can show misleading or several positives, so the app does not estimate from them.', 'Ovulation is shown as confirmed only after a sustained temperature rise or a positive progesterone (PdG) test.', 'If you want certainty, ask your doctor about a mid-luteal progesterone blood test or ultrasound tracking.'] },
+    lines: ['With PMOS (previously called PCOS), ovulation (LH) tests can show misleading or several positives, so the app does not estimate from them.', 'The app does not confirm ovulation. It lists the temperature and progesterone (PdG) results you log.', 'If you want certainty, ask your doctor about a mid-luteal progesterone blood test or ultrasound tracking.'] },
   thyroid: { label: 'Thyroid condition',
     show: { periodPrediction: true, fertileWindow: true, lhWindow: true, ovulationConfirm: true, phaseCards: true, symptoms: true, tshTrend: true },
     irregularLine: 'Your cycles look irregular. Talk to your doctor; thyroid levels can affect cycles.',
@@ -70,4 +70,5 @@ export const IRREGULAR = Object.freeze({
   sessionKcalPerKg: 6,    // estimated training cost: 6 kcal per kg body weight per training day
   fatFreeShare: 0.75,     // fat-free mass ≈ 75% of body weight when no body fat is known
 });
+export const GAP_UNCONFIRMED_CARD = 'No period has been logged for 3 months. That may only mean one was not logged. If no period came, a doctor\'s check is worth it, and let\'s check you\'re eating enough for your training.';
 export const IRREGULAR_CARD = 'Your periods have been irregular for 3 months. Talk to a doctor, and let\'s check you\'re eating enough for your training.';

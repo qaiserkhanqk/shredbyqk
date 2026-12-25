@@ -39,7 +39,7 @@ export function targetOn(S = {}, key, now = Date.now()) {
   // 23 Dec 2026 (audit 03 finding 2): carbohydrate follows the training load and the day type, inside the same calories
   // (js/nutrition-targets.js; ACSM 2016, PMID 26891166). Diabetes: kept the same every day (ADA 2026 Rec 5.28).
   const flags = foodFlags(S), sessions = planned.length || +p.trainDays || 0;
-  const c = t.onBreak || t.held ? t : carbsForTraining(t, { weightKg: +p.weightKg, heightCm: +p.heightCm, waistCm: p.waistCm, waistAt: p.waistAt, healthFlags: p.healthFlags, pregnant: p.pregnant, sessions, minutes: +p.sessionMin || 60, trainDay: td.scheduled || td.completed, style: base.style, steady: flags.has('diabetes') });
+  const c = t.onBreak || t.held || t.proteinHeld ? t : carbsForTraining(t, { weightKg: +p.weightKg, heightCm: +p.heightCm, waistCm: p.waistCm, waistAt: p.waistAt, healthFlags: p.healthFlags, pregnant: p.pregnant, sessions, minutes: +p.sessionMin || 60, trainDay: td.scheduled || td.completed, style: base.style, steady: flags.has('diabetes') });
   return { ...c, scheduled: td.scheduled, completed: td.completed, estimated: key < today };
 }
 /**

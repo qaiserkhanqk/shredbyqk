@@ -2,6 +2,7 @@
 // portions, protein, fibre and water as usual; every calorie number on the Food screens is left out. Nothing about the
 // plan changes: targets still exist behind the scenes for the coach-set plan, they are just not shown. Off by default.
 // Pure text helper (tested in tests/nocal.test.mjs) plus a small DOM pass the Food screen runs after each render.
+import { stageTrack } from './nutrition-targets.js';
 const KCAL = /(?:\b(?:about|up to|likely|~)\s*)?[+−-]?\s*\d[\d,.]*(?:\s*[–-]\s*\d[\d,.]*)?\s*(?:<small>\s*)?kcal\b(?:\s*<\/small>)?/gi;
 /** Text without calorie numbers; tidies the punctuation left behind. */
 export function noKcal(text = '') {
@@ -10,7 +11,10 @@ export function noKcal(text = '') {
 // Two switches set this mode: Nutrition → Your targets → Calorie-free (prefs.noCalories) and the sign-up's "Hide
 // calories" (profile.noCalories). 18 Dec 2026 (overnight UX audit): the sign-up choice was ignored on the Food screen,
 // so a client who asked for no calorie numbers saw them all. The Food switch, once used, is the latest word.
-export const on = S => typeof S?.prefs?.noCalories === 'boolean' ? S.prefs.noCalories : S?.profile?.noCalories === true;
+// 25 Dec 2026 (Twin brief 05): in pregnancy, while breastfeeding and while recovering after a birth the mode is on
+// whatever the switches say, until a clinician has signed that stage's energy rule (js/nutrition-targets.js stageTrack).
+export const stageOnly = S => { try { return stageTrack({}, S?.profile || {}).trackOnly === true; } catch { return false; } };
+export const on = S => stageOnly(S) || (typeof S?.prefs?.noCalories === 'boolean' ? S.prefs.noCalories : S?.profile?.noCalories === true);
 /** Remove calorie numbers and calorie-only blocks from a rendered screen. Idempotent (safe to run after every render). */
 export function scrub(root) {
   if (!root) return;

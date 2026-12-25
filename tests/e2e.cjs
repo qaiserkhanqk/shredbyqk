@@ -368,7 +368,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // app's own clinician route records it (js/rehab-flow.js resolveWarning), because this section is about load logging.
   await go('train'); await ov(); await p.waitForTimeout(400);
   check('rehab: an open emergency sign holds the gym session and says why', !(await p.isVisible('#ovOther')) && /rehab is paused for a safety check/.test(await p.textContent('#toast')), await p.textContent('#toast'));
-  await p.evaluate(async () => { const F = await import('/js/rehab-flow.js'), S = window.__shred.S; if (S.rehab?.warning) F.resolveWarning(S.rehab, 'clinician', { by: 'test fixture' }); if (S.rehab?.active?.flagAck) F.resolveFlag(S.rehab.active, 'clinician', { by: 'test fixture' }); });
+  await p.evaluate(async () => { const F = await import('/js/rehab-flow.js'), S = window.__shred.S; if (S.rehab?.warning) F.resolveWarning(S.rehab, 'clinician', { by: 'test fixture' }); if (S.rehab?.active?.flagAck) F.resolveFlag(S.rehab.active, 'clinician', { by: 'test fixture' }); F.syncJointUrgent(S, Date.now()); /* 25 Dec 2026: the clinician route also lifts the neutral urgent record (requirement 11) */ });
   await go('train'); await ov(); await p.click('#ovOther summary'); await p.click('#rsheet [data-ovlog=rate]'); await p.fill('#mins', '60'); await p.click('#loadSave');
   await go('progress'); await p.waitForTimeout(300);
   check('load: weekly load shown in Progress', /300 points/.test(await p.textContent('#loadNow')) && !!(await p.$('#loadChart svg')));

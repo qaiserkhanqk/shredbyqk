@@ -33,7 +33,9 @@ check('targets: with insulin the cut is no more than 10% under the daily burn', 
 check('targets: doctor agreed → the usual cut returns', tOk.kcal === tFree.kcal && !tOk.condHeld);
 check('targets: a guard never lowers anyone\'s calories', tIns.kcal >= tFree.kcal && N.targets({ ...P, dietGoal: 'maintain', healthFlags: ['insulin'] }).kcal === N.targets({ ...P, dietGoal: 'maintain' }).kcal);
 check('kidney: no protein boost, no creatine, no potassium push, no salt drinks, fluid limit', (x => x.noProteinBoost && x.noCreatine && x.noPotassiumPush && x.noSaltDrinks && x.fluidLimit)(g(['kidney'])));
-check('kidney: protein target is 0.8 g/kg, whichever screen it was told on', N.targets({ ...P, health: { kidney: true } }).protein === Math.round(80 * 0.8) && N.targets({ ...P, healthFlags: ['kidney'] }).protein === 64);
+// 25 Dec 2026 (Digital Twin brief 07.04): this used to expect an automatic 0.8 g/kg (64 g). No number is set now:
+// the protein target is withheld on whichever screen the condition was told, and the calories stay.
+check('kidney: the protein target is withheld (no automatic 0.8 g/kg), whichever screen it was told on', [N.targets({ ...P, health: { kidney: true } }), N.targets({ ...P, healthFlags: ['kidney'] })].every(t => t.protein === null && t.carbs === null && t.proteinHeld === 'declared' && t.kcal > 0 && t.fat > 0));
 check('coeliac: gluten and ordinary oats are kept out', g(['coeliac']).avoid.includes('gluten') && g(['coeliac']).noTags.includes('oats'));
 check('gout: organ meats and shellfish are kept out; red meat is moved back', g(['gout']).noTags.includes('organ') && g(['gout']).noTags.includes('shellfish') && g(['gout']).later.includes('beef'));
 check('pregnancy: liver dishes are kept out', g(['pregnant']).noTags.includes('liver'));

@@ -48,21 +48,73 @@ export function sessionLoad(s) {
   return m > 0 && e > 0 && e <= 10 ? Math.round(m * e) : null;
 }
 
+/* ---------- Which records are the same session (25 Dec 2026, Digital Twin brief, requirement 13) ----------
+ * Reproduced: a 30-minute run at effort 5 in the morning and a 30-minute gym session at effort 8 eleven hours later
+ * counted as ONE session of 150 points (should be two, 390). The old rule called a rating and a run "the same session"
+ * when they fell on the same calendar day with about the same minutes, whatever the sport and however far apart; and it
+ * missed a run just before midnight rated just after it (two days, so counted twice).
+ * Identity is now decided by time and sport, never by the calendar day:
+ *   - a rating belongs to a run only when it is not marked as another sport (no kind, or a running kind), its minutes
+ *     are about the run's (5 minutes or 20%, the tolerance already used here), and it was saved during the run or
+ *     within ratingHours after or before it; one rating per run;
+ *   - two run records are copies of one run (phone and watch) when they carry the same id, or their times overlap by
+ *     copyOverlap of the shorter one: a person cannot be on two runs at once. The copy keeps the effort and distance
+ *     either record has;
+ *   - two ratings are one (a double tap, or a rating saved again to correct it) when they are for the same sport,
+ *     within resaveMin of each other, with about the same minutes; the later one is kept.
+ * Anything else is a separate session and is added. The windows are our judgement [J] (no published rule exists for
+ * matching a phone record to a watch record); ratingHours is the 3 hours js/loadone.js already uses for "the same
+ * session". Session load itself is unchanged: minutes × effort (Foster 2001, PMID 11708692). */
+export const SAME = Object.freeze({ ratingHours: 3, copyOverlap: 0.5, resaveMin: 5 });
+const MIN = 60e3, HOUR = 3600e3;
+const aboutSame = (a, b) => Math.abs(a - b) <= Math.max(5, 0.2 * Math.max(a, b));
+const sport = l => (/run/i.test(l.kind || '') ? 'run' : l.kind ? String(l.kind).toLowerCase() : '');
+/** Are two run records copies of one run? */
+export function sameRun(a, b) {
+  if (a.id != null && b.id != null && a.id === b.id) return true;
+  const over = Math.min(a.at + a.minutes * MIN, b.at + b.minutes * MIN) - Math.max(a.at, b.at);
+  return over >= SAME.copyOverlap * Math.min(a.minutes, b.minutes) * MIN;
+}
+/** Is this rating the rating of that run? */
+export function ratesRun(l, r) {
+  const k = sport(l); if (k && k !== 'run') return false; // marked as another sport: never the run
+  if (!aboutSame(r.minutes, +l.minutes || 0)) return false;
+  const gap = l.at < r.at ? r.at - l.at : Math.max(0, l.at - (r.at + r.minutes * MIN));
+  return gap <= SAME.ratingHours * HOUR;
+}
+
 /**
  * Every training session the app knows of, oldest first: [{ at, kind: 'gym'|'run'|'class', minutes, rpe, au }].
  * From S.loads (rated gym sessions and classes) and S.runs (recorded or imported runs; au is null with no effort).
- * A run and a rating on the same day with about the same minutes are one session (the run is kept).
+ * Records of the same session are counted once (rules above); a merged entry carries `copies` (how many records).
  */
 export function sessions(S, { now = Date.now() } = {}) {
-  const runs = (S?.runs || []).filter(r => r && !r.demo && r.at <= now && +r.movingSec > 0)
-    .map(r => ({ at: r.at, kind: 'run', minutes: Math.round(r.movingSec / 60), rpe: +r.rpe > 0 ? +r.rpe : null, km: r.distM > 0 ? r1(r.distM / 1000) : null }));
+  const runs = [];
+  for (const r of (S?.runs || []).filter(r => r && !r.demo && r.at <= now && +r.movingSec > 0).slice().sort((a, b) => a.at - b.at)) {
+    const x = { at: r.at, kind: 'run', minutes: Math.round(r.movingSec / 60), rpe: +r.rpe > 0 ? +r.rpe : null, km: r.distM > 0 ? r1(r.distM / 1000) : null, id: r.id ?? null };
+    const twin = runs.find(y => sameRun(y, x));
+    if (!twin) { runs.push(x); continue; }
+    twin.copies = (twin.copies || 1) + 1; if (twin.rpe == null) twin.rpe = x.rpe; if (twin.km == null) twin.km = x.km; if (twin.id == null) twin.id = x.id;
+  }
   const classAt = new Set((S?.classes || []).map(c => c.at));
-  const sameAsRun = l => runs.some(r => dayKey(r.at) === dayKey(l.at) && Math.abs(r.minutes - (+l.minutes || 0)) <= Math.max(5, 0.2 * r.minutes));
-  const rated = (S?.loads || []).filter(l => l && l.at <= now && !sameAsRun(l))
-    .map(l => ({ at: l.at, kind: l.kind || (classAt.has(l.at) ? 'class' : 'gym'), minutes: +l.minutes || 0, rpe: +l.rpe > 0 ? +l.rpe : null }));
-  // A run rated on the Ready screen instead of on the run itself: borrow that rating.
-  for (const r of runs) if (r.rpe == null) { const l = (S?.loads || []).find(x => x && dayKey(x.at) === dayKey(r.at) && Math.abs(r.minutes - (+x.minutes || 0)) <= Math.max(5, 0.2 * r.minutes)); if (l && +l.rpe > 0) r.rpe = +l.rpe; }
-  return [...rated, ...runs].map(s => ({ ...s, au: sessionLoad(s) })).sort((a, b) => a.at - b.at);
+  // Ratings, later copies replacing earlier ones of the same session.
+  const loads = [];
+  for (const l of (S?.loads || []).filter(l => l && l.at <= now).slice().sort((a, b) => a.at - b.at)) {
+    const k = loads.findIndex(y => (l.id != null && y.id === l.id) || (sport(y) === sport(l) && Math.abs(y.at - l.at) <= SAME.resaveMin * MIN && aboutSame(+y.minutes || 0, +l.minutes || 0)));
+    if (k < 0) loads.push({ ...l }); else loads[k] = { ...l, at: loads[k].at, copies: (loads[k].copies || 1) + 1 };
+  }
+  // Each run takes at most one rating: the nearest in time that qualifies. A run rated on the Ready screen instead of
+  // on the run itself borrows that rating's effort.
+  const used = new Set();
+  for (const r of runs) {
+    const gapOf = l => (l.at < r.at ? r.at - l.at : Math.max(0, l.at - (r.at + r.minutes * MIN)));
+    const mine = loads.map((l, i) => ({ l, i })).filter(({ l, i }) => !used.has(i) && ratesRun(l, r)).sort((a, b) => gapOf(a.l) - gapOf(b.l))[0];
+    if (!mine) continue;
+    used.add(mine.i); if (r.rpe == null && +mine.l.rpe > 0) r.rpe = +mine.l.rpe;
+  }
+  const rated = loads.filter((_, i) => !used.has(i))
+    .map(l => ({ at: l.at, kind: l.kind || (classAt.has(l.at) ? 'class' : 'gym'), minutes: +l.minutes || 0, rpe: +l.rpe > 0 ? +l.rpe : null, ...(l.copies ? { copies: l.copies } : {}) }));
+  return [...rated, ...runs.map(({ id, ...r }) => r)].map(s => ({ ...s, au: sessionLoad(s) })).sort((a, b) => a.at - b.at);
 }
 
 /** Daily load for the `days` days ending today: [{ key, au, n, unrated }], oldest first. A rest day is a real 0. */

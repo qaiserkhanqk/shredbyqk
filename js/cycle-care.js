@@ -116,8 +116,10 @@ export function bloodTestPrompt(days = {}, today) {
 }
 
 /* ---------- Missed periods with a calorie deficit or hard training ---------- */
+// 25 Dec 2026 (Twin brief 08): noPeriodDays reaches this file only after she has answered in Cycle that she had no
+// period in that time AND given the named permission to use it for her calorie target (js/cycle/ui.js careToday).
 export const FUEL = Object.freeze({ noPeriodDays: 90 }); // ACOG CO 651 (PMID 26595586); the same 90 days js/cycle/doctorchecks.js uses
-export const FUEL_TEXT = 'No period has been logged for 3 months, and you are training hard or eating under your needs. Please talk to a doctor. Until then, eating at your everyday level is the safer choice.';
+export const FUEL_TEXT = 'You said no period has come for 3 months, and you are training hard or eating under your needs. Please talk to a doctor. Until then, eating at your everyday level is the safer choice.';
 /**
  * @param o { noPeriodDays (from the Cycle log's own doctor check, which already leaves out pregnancy, after a birth,
  *            hormonal contraception and perimenopause), deficit: boolean, loadHigh: boolean, energyLow: boolean }
@@ -178,8 +180,11 @@ export function careCard({ energy = null, hard = null, blood = null, fuel = null
  * js/app.js sets this after reading today's Cycle entry; the Food screens may read it. It is never stored or synced.
  * Without Cycle tracking, the mood check-in's own cravings chip still feeds it (foodHook reads S.moodLog). */
 let snap = null;
+const fuelPaused = S => S?.profile?.fuelPause?.v === 1; // the same record as js/nutrition-targets.js fuelPaused (this file stays import-free)
 export function setSnapshot(x) { snap = x && typeof x === 'object' ? { day: x.day || null, kinds: [...(x.kinds || [])], fuel: x.fuel || null, blood: !!x.blood } : null; }
 export const clearSnapshot = () => { snap = null; };
+/** The fuel signal alone is withdrawn (her permission or answer changed); the rest of today's snapshot stays. */
+export const clearFuel = () => { if (snap) snap = { ...snap, fuel: null }; };
 const pad = n => String(n).padStart(2, '0');
 const localDay = t => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 /**
@@ -201,7 +206,9 @@ export function foodHook(S, now = Date.now()) {
   return {
     cravings, hardDay: kinds.size > 0, kinds: [...kinds], noRedFlag: cravings,
     line: cravings ? 'Appetite often rises before a period. Eating a bit more this week is normal.' : null,
-    holdDeficit: !!fromSnap?.fuel, holdReason: fromSnap?.fuel ? FUEL_TEXT : null, askBloodCount: !!fromSnap?.blood,
+    // Before today's Cycle read has finished (a cold start), the pause she authorised and the app recorded stands
+    // (js/nutrition-targets.js fuelPaused): the first number shown is the settled one, with no wait and no swap.
+    holdDeficit: fromSnap ? !!fromSnap.fuel : fuelPaused(S), holdReason: (fromSnap ? !!fromSnap.fuel : fuelPaused(S)) ? FUEL_TEXT : null, askBloodCount: !!fromSnap?.blood,
   };
 }
 

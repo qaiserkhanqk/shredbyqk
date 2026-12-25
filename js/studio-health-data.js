@@ -4,7 +4,7 @@
 // Tests: tests/studio-health.test.mjs.
 import { historyOf } from './health-record.js';
 import { checkinDays } from './rehab.js';
-import { marker, toSI, validEntry, rangeFor, whereIn, dayKey, usableLog, conflictsIn, safetyAlerts } from './bloods.js';
+import { marker, toSI, validEntry, rangeFor, whereIn, dayKey, usableLog, conflictsIn, safetyAlerts, resultContext } from './bloods.js';
 import { localDay, addDay, sleepDays } from './daily-inputs.js';
 
 const DAY = 864e5;
@@ -212,7 +212,7 @@ export function bloodRow(e, { now = Date.now(), sex } = {}) {
  * at most 3) plus Lungs, which says "Lung function not assessed" when there is no pulmonary test. With nothing saved:
  * no callouts at all, only the way to add a report.
  */
-export function bloodBody(bloods = [], { now = Date.now(), sex } = {}) {
+export function bloodBody(bloods = [], { now = Date.now(), sex, ctx = {} } = {}) {
   // 22 Dec 2026 (one-phone brief §3): rows from real results only; the safety alerts and unresolved tests come from
   // every saved result, so nothing else on the screen can bury them.
   const stored = Array.isArray(bloods) ? bloods : [];
@@ -227,7 +227,7 @@ export function bloodBody(bloods = [], { now = Date.now(), sex } = {}) {
   const lungsTested = (Array.isArray(bloods) ? bloods : []).some(e => PULMONARY.has(e?.id) && !e.deleted);
   const callouts = regions.filter(g => !g.list).slice(0, 3).map(g => ({ id: g.id, label: g.short, x: g.x, y: g.y, words: `${g.count} test${g.count === 1 ? '' : 's'} saved` }));
   if (good.length) callouts.push({ id: 'lungs', label: LUNGS.label, x: LUNGS.x, y: LUNGS.y, words: lungsTested ? 'Lung test saved' : 'Lung function not assessed', notAssessed: !lungsTested });
-  return { regions, callouts, unreadable: bad, total: good.length, lungsAssessed: lungsTested, alerts: safetyAlerts(stored, sex), unresolved: conflictsIn(stored) };
+  return { regions, callouts, unreadable: bad, total: good.length, lungsAssessed: lungsTested, alerts: safetyAlerts(stored, sex, ctx, now), unresolved: conflictsIn(stored) };
 }
 
 /** Records for one region on or before a report day (the time scrubber): the latest result of each test by then. */
@@ -284,7 +284,7 @@ const escS = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
  * object only, so nothing else can leak into the screen, its accessibility text, a preview or an export.
  */
 export function shareView(S, { now = Date.now() } = {}) {
-  const body = bloodBody(S?.longevity?.bloods || [], { now, sex: S?.profile?.sex }), v = vo2Sources(S);
+  const body = bloodBody(S?.longevity?.bloods || [], { now, sex: S?.profile?.sex, ctx: resultContext(S) }), v = vo2Sources(S);
   const fit = [v.watch && { source: 'Watch estimate', date: v.watch.at ? dayKey(v.watch.at) : null }, v.clinic && { source: 'Clinic test', date: v.clinic.at ? dayKey(v.clinic.at) : null }].filter(Boolean);
   return { regions: body.regions.map(sharedRegion), fitness: fit, chart: null, note: 'Share view hides every value, unit and range.' };
 }
@@ -303,7 +303,7 @@ export function shareHTML(S, opts = {}) {
 export function detailedShare(S, { now = Date.now(), explicit = false, recipient = '' } = {}) {
   if (explicit !== true) return { ok: false, why: 'needs-explicit-action' };
   const to = String(recipient || '').trim().slice(0, 80); if (!to) return { ok: false, why: 'needs-recipient' };
-  const body = bloodBody(S?.longevity?.bloods || [], { now, sex: S?.profile?.sex });
+  const body = bloodBody(S?.longevity?.bloods || [], { now, sex: S?.profile?.sex, ctx: resultContext(S) });
   const rows = body.regions.flatMap(r => regionAt(r, '9999-12-31')).map(r => ({ name: r.name, value: r.value, unit: r.unit, q: r.q, ref: r.ref, date: r.date, source: r.source }));
   return { ok: true, sent: false, preview: { recipient: to, rows, builtAt: now, note: 'Check this is the person you mean. Nothing has been sent.' } };
 }

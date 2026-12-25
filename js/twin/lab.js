@@ -23,7 +23,7 @@ const BODY = 'M60 8a12 12 0 1 1 0 24a12 12 0 1 1 0-24ZM44 36h32l14 16-6 56-8-2 4
  */
 // 23 Dec 2026 (Codex regression brief, Phase 1): a decision that did not arrive is never read as "cleared".
 const NO_GATE = Object.freeze({ restricted: false, reason: null, exercise: false, steps: false, text: '' });
-export function mountLab(root, s, { next, unwell = false, gate: gateIn = null, onRespond, knee = null, joint = null, have = [] } = {}) {
+export function mountLab(root, s, { next, unwell = false, gate: gateIn = null, plan = null, onRespond, knee = null, joint = null, have = [] } = {}) {
   const gate = gateIn || NO_GATE;
   const style = h('style'); style.textContent = labCss(':host') + `
   .lab{border-color:var(--lab-line)!important;background:var(--lab-surface)!important}
@@ -46,7 +46,7 @@ export function mountLab(root, s, { next, unwell = false, gate: gateIn = null, o
   sto.append(h('p', { text: st.next ? `Next check: ${st.next.name}, from ${fmt(st.next.due)}.` : 'Next check: add a waist measurement or a lab result to plan one.' }));
 
   // §18 One joined-up response.
-  const co = coordinated(s, { gate });
+  const co = coordinated(s, { gate, plan });
   if (co) {
     const sec = section('labWeek', 'This week, joined up', co.title), out = h('output', { 'aria-live': 'polite' });
     sec.append(h('p', { text: 'What your records show:' }), h('ul', {}, ...co.signals.map(x => h('li', { text: x.words }))),

@@ -1,5 +1,7 @@
 // Listening practice screen (Longevity → Eye and ear symptoms → Listening practice). Logic and sources: js/hearing.js.
-// Prototype flag listeningPractice, OFF for clients (19 Dec 2026, QK final brief §3). No microphone; no sound recorded.
+// Switch listeningPractice: ON by default since 20 Dec 2026 (QK: "Turn on everything"); a phone can switch it off.
+// It was off for clients from 19 to 20 Dec 2026 (QK final brief §3). Practice only, never a hearing test. No microphone;
+// no sound recorded.
 // Sound: Web Audio. Noise loops in both ears, in phase; the digits are played out of phase between the ears
 // (antiphasic, De Sousa 2020), so stereo headphones are needed. Files: audio/din/d0..d9.wav (no 7), audio/din/noise.wav.
 //
@@ -11,7 +13,7 @@
 // person sees no score (reviewed from ref/wellness-patch 28bc5749 hearing-ui.js; generation token and onended waits
 // ported, its dB result tiles and "first two sessions" average rejected).
 import * as HR from './hearing.js';
-import { urgency } from './senses.js';
+import { urgency, listeningGate, pendingUrgent, URGENT, PENDING_TEXT, LISTEN_ASK } from './senses.js';
 import { readProtoFlags } from './proto-flags.js';
 
 let X = null, run = null, typed = [], ctx = null, bufs = null, noiseNode = null, playing = false;
@@ -22,6 +24,10 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const st = () => { const s = (X.S.hearing ||= {}); s.runs ||= []; return s; };
 export const hearingOn = () => !!readProtoFlags().listeningPractice;
 const urgentNow = () => urgency(X?.S?.senses?.answers || {}).items;
+// 25 Dec 2026 (Digital Twin brief, requirement 20): one gate for every way in and every step of a run. Closed while an
+// urgent answer is open, while a Yes was taken back to blank, and until the sudden-hearing question has an explicit No.
+const gate = () => listeningGate(X?.S, hearingOn());
+const blocked = () => !gate().ok;
 const allReady = () => ready.phones && ready.volume && ready.quiet;
 const NOISE_GAIN = 0.2; // fixed noise level; the person sets the phone volume once with the sample [J]
 const BASE = new URL('../audio/din/', import.meta.url);
@@ -90,8 +96,8 @@ async function playTriplet(digits, snr) {
 
 /* ---------- Screen ---------- */
 export function renderHearing() {
-  const off = $('#hrnOff'), urg = urgentNow(), on = hearingOn();
-  if (!on || urg.length) {
+  const off = $('#hrnOff'), urg = urgentNow(), g = gate();
+  if (!g.ok) {
     stopAll();
     off.hidden = false; $('#hrnMain').hidden = true;
     if (urg.length) {
@@ -99,6 +105,10 @@ export function renderHearing() {
       off.innerHTML = urg.map(x => `<b class="se-urgent-head">${esc(x.head)}</b><p class="small" style="margin:0">${esc(x.body)}</p>`).join('')
         + '<button type="button" class="ghost" data-go="help">Emergency numbers</button>';
       off.focus?.({ preventScroll: true });
+    } else if (g.why === 'pending' || g.why === 'ask') {
+      off.setAttribute('role', 'status'); off.removeAttribute('tabindex');
+      off.innerHTML = (g.why === 'pending' ? `<b class="se-urgent-head">${esc(pendingUrgent(X.S).map(id => URGENT[id].head).join(' '))}</b><p class="small" style="margin:0">${esc(PENDING_TEXT)}</p>` : `<p class="small" style="margin:0">${esc(LISTEN_ASK)}</p>`)
+        + '<button type="button" class="ghost" data-go="senses">Eye and ear symptoms</button>';
     } else {
       off.removeAttribute('role');
       off.innerHTML = '<p class="small" style="margin:0">Listening practice is not available.</p><button type="button" class="ghost" data-go="senses">Eye and ear symptoms</button>';
@@ -141,14 +151,14 @@ async function next(token) {
   playing = false; renderRun();
 }
 async function start(sample) {
-  if (playing || run || !hearingOn() || urgentNow().length) return renderHearing();
+  if (playing || run || blocked()) return renderHearing();
   if (!sample && !allReady()) { X.toast('Tick the three checks first.'); return; }
   stopAll(); const token = gen; playing = true;
   for (const b of $('#hrnIntro').querySelectorAll('button')) b.disabled = true;
   try {
     await loadSound();
     if (gen !== token) return;
-    if (document.hidden || !hearingOn() || urgentNow().length || !$('#hearing')?.classList?.contains('on')) return interrupt('');
+    if (document.hidden || blocked() || !$('#hearing')?.classList?.contains('on')) return interrupt('');
     startNoise();
     if (sample) { await playTriplet([2, 5, 8], 6); if (gen === token) { stopAll(); renderHearing(); } return; }
     run = HR.newRun({ practice: !st().runs.length }); playing = false;
@@ -156,7 +166,7 @@ async function start(sample) {
   } catch { if (gen === token) interrupt('Couldn\'t play the sound on this phone. Nothing was saved.'); }
 }
 function finish(token) {
-  if (gen !== token || !HR.isComplete(run) || !hearingOn() || urgentNow().length || document.hidden) return interrupt();
+  if (gen !== token || !HR.isComplete(run) || blocked() || document.hidden) return interrupt();
   const s = st(), r = run;
   s.runs.push({ at: Date.now(), srt: r.srt, practice: r.practice, internal: true }); if (s.runs.length > 100) s.runs.shift();
   leaveHearing(); X.persist(); renderHearing(); $('#hrnResult').scrollIntoView?.({ block: 'start' });
@@ -169,7 +179,7 @@ function onClick(e) {
   if (t.closest('[data-hrnstart]')) return start(false);
   if (t.closest('[data-hrnstop]')) { leaveHearing(); return renderHearing(); }
   if (!run || playing) return;
-  if (ctx?.state !== 'running' || urgentNow().length || !hearingOn()) return interrupt();
+  if (ctx?.state !== 'running' || blocked()) return interrupt();
   if (t.closest('[data-hrndel]')) { typed.pop(); return renderRun(); }
   const k = t.closest('[data-hrnkey]'); if (!k || typed.length >= 3) return; // a fourth tap does nothing
   typed.push(+k.dataset.hrnkey);

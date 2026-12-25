@@ -59,6 +59,13 @@ export const ZONE_RULES = Object.freeze([
   { id: 'tzoneOil', concern: 'oil', label: 'shine on your T-zone (forehead and nose)', test: t => Math.max(t.forehead?.oil ?? 0, t.nose?.oil ?? 0) >= 50, area: 'T-zone' },
   { id: 'pigment', concern: 'pigment', label: 'pigmentation', test: t => Object.values(t).some(r => (r?.pigment ?? 0) >= 50), area: 'face' },
 ]);
+/** Was the figure a rule rests on read at all in this check's table? (a gap is unknown, never "not there") */
+const RULE_READ = Object.freeze({
+  redness: t => t.cheeks?.redness != null,
+  breakouts: t => Object.values(t).some(r => r?.breakoutCount != null),
+  tzoneOil: t => t.forehead?.oil != null || t.nose?.oil != null,
+  pigment: t => Object.values(t).some(r => r?.pigment != null),
+});
 export const usable = (checks = []) => checks.filter(c => c && c.zones && c.lightOk !== false).sort((a, b) => a.at - b.at);
 /** Findings in one check: { ruleId: areaText }. */
 export function findings(check) {
@@ -283,6 +290,9 @@ export function review(adjustment, checks = [], now = Date.now()) {
   if (now < adjustment.recheckAt) return { due: false, text: null };
   const after = usable(checks).filter(c => c.at >= adjustment.recheckAt - 3 * DAY);
   if (!after.length) return { due: true, text: 'It has been about 5 weeks: take a skin photo to see how this zone looks now.' };
+  // 25 Dec 2026 (Digital Twin brief, requirement 16): a zone the last photo could not read is unknown, not improved.
+  const t = Z.zoneTable(after[after.length - 1].zones), read = RULE_READ[adjustment.rule];
+  if (read && !read(t)) return { due: true, text: 'Your last photo could not read this zone, so nothing is said about it. Take another in even light.' };
   const still = !!findings(after[after.length - 1])[adjustment.rule];
   return { due: false, done: true, still, text: still ? 'Still showing after about 5 weeks. A pharmacist or dermatologist can suggest what to try next.' : 'Less of it showing than when this was added. Keep going.' };
 }

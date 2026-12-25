@@ -9,6 +9,7 @@ import * as LC from './lifestage-card.js';
 import * as SR from './stage-resolver.js';
 import * as SP from './stage-plan.js';
 import { PREGNANCY_WARNING_SIGNS, POSTPARTUM_WARNING_SIGNS } from './cycle/pregnancy.js';
+import { fromCard as maternalFromCard } from './maternal-urgent.js'; // "Something feels wrong" in pregnancy or after a birth closes exercise too (25 Dec 2026, Twin brief 06)
 
 let A = null; // { S(), persist(), toast(msg), changed(), session(): { planned }, checkedIn(): boolean, shorter(), train(), calm(), cycleOffer() }
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -193,7 +194,7 @@ export function renderHome() {
   el.onclick = e => {
     const S2 = A.S(), now = Date.now(), f = e.target.closest('[data-stfeel]')?.dataset.stfeel, o = e.target.closest('[data-stoffer]')?.dataset.stoffer, h = e.target.closest('[data-sthelped]')?.dataset.sthelped, st = e.target.closest('[data-st]')?.dataset.st;
     if (e.target.closest('[data-lc=urgent]') || st === 'urgent') return openUrgent();
-    if (f) { LC.setFeel(S2, f, dayKey(), now); saved(); renderHome(); if (f === 'wrong') openUrgent(); return; } // help first: no reassurance, no workout offer
+    if (f) { LC.setFeel(S2, f, dayKey(), now); maternalFromCard(S2, { feel: f, day: dayKey(), now }); saved(); renderHome(); if (f === 'wrong') openUrgent(); return; } // help first: no reassurance, no workout offer
     if (o) { LC.answerOffer(S2, 'lighterWeek', o, dayKey(), now); saved(); renderHome(); return A.toast(o === 'yes' ? 'Lighter week on. You can undo it here.' : 'Left as it is.'); }
     if (h) { LC.setHelped(S2, h, now); saved(); return renderHome(); }
     if (st === 'undoLighter') { LC.undoOffer(S2, 'lighterWeek', now); saved(); renderHome(); return A.toast('Back to your usual week.'); }

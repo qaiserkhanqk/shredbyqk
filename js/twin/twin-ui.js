@@ -178,17 +178,30 @@ function labOpts(host) {
   return {
     next: () => null, // the plan does not name muscle groups per day yet, so no next exposure is claimed
     unwell: !!gate?.reasons?.includes('ill'), gate,
+    // 25 Dec 2026 (requirement 17, G07): whether a training plan really exists, from the host; null when it cannot say.
+    plan: (() => { try { const p = host.plan?.(); return typeof p === 'boolean' ? p : null; } catch { return null; } })(),
     joint: readProtoFlags().kneeModel === true && r?.area ? { area: r.area, side: r.side } : null, // lab.js (lazy) picks the drawing
     onRespond: (choice, co) => {
       if (!isLive(host)) return;
       const t = host.S.twin || (host.S.twin = {});
-      t.responses = [...(t.responses || []).slice(-19), { at: Date.now(), choice, signals: co.signals.map(x => x.key) }];
+      // 25 Dec 2026 (requirement 17, G02b): one suggestion, one record. opId names this week's suggestion (its week
+      // and its signals). A second tap of the same choice is already recorded and does nothing more; a different
+      // choice replaces the earlier answer for the same suggestion instead of adding a row.
+      const opId = responseOpId(host, co), all = t.responses || [];
+      if (all.some(r => r.opId === opId && r.choice === choice)) return;
+      t.responses = [...all.filter(r => r.opId !== opId).slice(-19), { at: Date.now(), opId, choice, signals: co.signals.map(x => x.key) }];
       host.persist();
       if (choice === 'edit') { close(); host.go('train'); }
     },
   };
 }
 const isLive = host => !!live && live.key === keyOf(host);
+/** The operation key of this week's joined-up suggestion: member, the Monday of its week, and its signals. */
+export function responseOpId(host, co, now = Date.now()) {
+  const d = new Date(now), monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+  const wk = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
+  return `week:${keyOf(host)}:${wk}:${(co?.signals || []).map(x => x.key).sort().join('+')}`;
+}
 
 /* ---------- Optional workout details on the finish screen ---------- */
 /** Adds a small "Workout details (optional)" block under the finish screen. Never required; Skip leaves nothing. */

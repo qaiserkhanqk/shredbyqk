@@ -72,9 +72,11 @@ ok('the pill: says why in one line', st({ contraception: 'pill' }).lines[0] === 
   const temps = []; for (let i = 0; i < 10; i++) temps.push({ date: add('2026-11-08', i), kind: 'wrist', value: 34.6 });
   for (let i = 10; i < 16; i++) temps.push({ date: add('2026-11-08', i), kind: 'wrist', value: 34.95 });
   const rows = CS.ovulationByCycle({ starts, strips, temps, today: T });
-  ok('LH positives alone (twice): "not confirmed"', rows[0].confirmed === false && rows[0].lhOnly && /positive LH test alone does not confirm/.test(rows[0].text));
-  ok('a positive PdG strip confirms', rows[1].confirmed && rows[1].by === 'pdg');
-  ok('a sustained wrist-temperature rise confirms', rows[2].confirmed && rows[2].by === 'temperature');
+  // 25 Dec 2026 (Twin brief 07): the next two used to expect `confirmed === true` from one PdG strip or a temperature
+  // pattern. A home strip or thermometer cannot confirm ovulation; the safer outcome is asserted: never confirmed.
+  ok('LH positives alone (twice): nothing confirmed, and the line says an LH test alone shows nothing', rows[0].confirmed === false && rows[0].lhOnly && /positive LH test alone does not show that ovulation happened/.test(rows[0].text));
+  ok('a positive PdG strip is listed as logged and confirms nothing', rows[1].confirmed === false && rows[1].by === 'pdg' && /does not confirm ovulation/.test(rows[1].text));
+  ok('a sustained wrist-temperature rise is listed as logged and confirms nothing', rows[2].confirmed === false && rows[2].by === 'temperature' && /does not confirm ovulation/.test(rows[2].text));
 }
 
 /* ---------- Irregular-periods card: 3 months, high load; never otherwise ---------- */
@@ -87,9 +89,14 @@ ok('the pill: says why in one line', st({ contraception: 'pill' }).lines[0] === 
   ok('training load: 6 days a week is high, 2 is not', L.high && !Lo.high);
   const lastPeriod = ['2026-07-01', '2026-08-01', '2026-09-01'];
   const card = CS.irregularCard({ status: 'natural', starts: lastPeriod, today: T, load: L, energy: null });
-  ok('fires: no period for 3 months and a high training load', card?.text === IRREGULAR_CARD, card);
+  // 25 Dec 2026 (Twin brief 08): replaced. These two checks rewarded reading a gap in the log as missed periods and
+  // flagging the coach. A missing log never establishes a missed period: until she answers Cycle's own question the
+  // card says only what the log shows; with her answer it reads as before. Nothing flags the coach.
+  ok('a gap in the log alone, with a high training load: the card says only that nothing was logged', card?.gapOnly === true && /No period has been logged for 3 months\. That may only mean one was not logged\./.test(card.text) && card.text !== IRREGULAR_CARD, card);
+  const cardYes = CS.irregularCard({ status: 'natural', starts: lastPeriod, today: T, load: L, energy: null, gapConfirmed: true });
+  ok('fires as before once she has confirmed she had no period', cardYes?.text === IRREGULAR_CARD && cardYes.gapOnly === false, cardYes);
   ok('…the card text is exactly as agreed', IRREGULAR_CARD === 'Your periods have been irregular for 3 months. Talk to a doctor, and let\'s check you\'re eating enough for your training.');
-  ok('…and flags the coach', card.coachFlag === true);
+  ok('…and never flags the coach (replaced 25 Dec 2026, Twin brief 08: no permission names this flag)', card.coachFlag === false && cardYes.coachFlag === false);
   ok('not with a normal load and normal eating', CS.irregularCard({ status: 'natural', starts: lastPeriod, today: T, load: Lo, energy: { low: false } }) === null);
   ok('not at 2 months', CS.irregularCard({ status: 'natural', starts: ['2026-09-01', '2026-10-01'], today: '2026-12-05', load: L }) === null);
   ok('not with regular periods', CS.irregularCard({ status: 'natural', starts: regular, today: T, load: L }) === null);
