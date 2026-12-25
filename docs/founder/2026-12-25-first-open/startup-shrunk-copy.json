@@ -1,0 +1,199 @@
+{
+  "when": "2026-12-25T09:14:49.965Z",
+  "browser": "chromium 159.0.8154.6",
+  "conditions": "headless browser emulation, 390×844, CPU 4× slower, slow 4G (150 ms RTT, 1.6 Mb/s down), text files compressed with gzip as the live site sends them, HTTP/1.1 (the live site uses HTTP/2, which waits less between files)",
+  "root": "/private/tmp/claude-501/s/730590101916/scratchpad/site",
+  "budget": {
+    "firstActionMs": 2500,
+    "tapMs": 100,
+    "fps": 30
+  },
+  "runs": 5,
+  "load": {
+    "cores": 8,
+    "atStart": [
+      7.81,
+      11.15,
+      20.45
+    ],
+    "atEnd": [
+      16.02,
+      11.95,
+      17.87
+    ]
+  },
+  "coldStart": {
+    "studio": {
+      "firstActionMs": 20873,
+      "worstFirstActionMs": 21057,
+      "rawFirstActionMs": [
+        21057,
+        20787,
+        19757,
+        20877,
+        20873
+      ],
+      "interactiveMs": 20873,
+      "worstInteractiveMs": 21057,
+      "longTaskMs": 2031,
+      "screen": "today",
+      "studio": true,
+      "runs": [
+        {
+          "fua": 21057,
+          "interactive": 21057,
+          "longTaskMs": 2220,
+          "screen": "today",
+          "studio": true
+        },
+        {
+          "fua": 20787,
+          "interactive": 20787,
+          "longTaskMs": 1931,
+          "screen": "today",
+          "studio": true
+        },
+        {
+          "fua": 19757,
+          "interactive": 19757,
+          "longTaskMs": 976,
+          "screen": "today",
+          "studio": true
+        },
+        {
+          "fua": 20877,
+          "interactive": 20877,
+          "longTaskMs": 2031,
+          "screen": "today",
+          "studio": true
+        },
+        {
+          "fua": 20873,
+          "interactive": 20873,
+          "longTaskMs": 2139,
+          "screen": "today",
+          "studio": true
+        }
+      ]
+    },
+    "classic": {
+      "firstActionMs": 20719,
+      "worstFirstActionMs": 21379,
+      "rawFirstActionMs": [
+        21379,
+        20104,
+        20719,
+        20868,
+        20612
+      ],
+      "interactiveMs": 20719,
+      "worstInteractiveMs": 21379,
+      "longTaskMs": 1908,
+      "screen": "today",
+      "studio": false,
+      "runs": [
+        {
+          "fua": 21379,
+          "interactive": 21379,
+          "longTaskMs": 2440,
+          "screen": "today",
+          "studio": false
+        },
+        {
+          "fua": 20104,
+          "interactive": 20104,
+          "longTaskMs": 1225,
+          "screen": "today",
+          "studio": false
+        },
+        {
+          "fua": 20719,
+          "interactive": 20719,
+          "longTaskMs": 1908,
+          "screen": "today",
+          "studio": false
+        },
+        {
+          "fua": 20868,
+          "interactive": 20868,
+          "longTaskMs": 2148,
+          "screen": "today",
+          "studio": false
+        },
+        {
+          "fua": 20612,
+          "interactive": 20612,
+          "longTaskMs": 1550,
+          "screen": "today",
+          "studio": false
+        }
+      ]
+    }
+  },
+  "warmStart": {
+    "studio": [
+      {
+        "fua": 4306,
+        "sw": true
+      },
+      {
+        "fua": 4713,
+        "sw": true
+      },
+      {
+        "fua": 4816,
+        "sw": true
+      },
+      {
+        "fua": 5186,
+        "sw": true
+      },
+      {
+        "fua": 4631,
+        "sw": true
+      }
+    ],
+    "classic": [
+      {
+        "fua": 4844,
+        "sw": true
+      },
+      {
+        "fua": 4713,
+        "sw": true
+      },
+      {
+        "fua": 3934,
+        "sw": true
+      },
+      {
+        "fua": 4255,
+        "sw": true
+      },
+      {
+        "fua": 4487,
+        "sw": true
+      }
+    ],
+    "routes": [],
+    "studioMedian": 4713,
+    "classicMedian": 4487,
+    "studioWorst": 5186,
+    "classicWorst": 4844,
+    "rawStudio": [
+      4306,
+      4713,
+      4816,
+      5186,
+      4631
+    ],
+    "rawClassic": [
+      4844,
+      4713,
+      3934,
+      4255,
+      4487
+    ],
+    "servedByServiceWorker": true
+  }
+}

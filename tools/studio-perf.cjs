@@ -25,7 +25,7 @@
 //     visits (app shell held by the service worker), in both looks, with every raw value, the median and the worst;
 //   • the computer's load average is written into the result at the start and the end. A timing taken while the
 //     computer is busy is not a result: read `load` before the numbers.
-const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
+const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), zlib = require('zlib');
 const { chromium } = require('playwright');
 const { signUp } = require('../tests/lib/signup.cjs');
 const ROOT = process.env.SHRED_ROOT || path.resolve(__dirname, '..');
@@ -40,6 +40,7 @@ const HEAVY = /\/(models|media|vendor)\/|\.(glb|gltf|mp4|webm|task|wasm)$|\/img\
 const worst = xs => { const s = xs.filter(Number.isFinite); return s.length ? Math.max(...s) : null; };
 const loadNow = () => os.loadavg().map(x => +x.toFixed(2));
 const STARTUP_ONLY = process.env.ONLY === 'startup';
+const RAW = process.env.RAW === '1';
 // 23 Dec 2026: Studio is the default look since 21 Dec, so a bare address is no longer the classic app. Classic is asked
 // for by name; otherwise the "classic" rows would be a second set of Studio timings under the wrong label.
 const CLASSIC_Q = '?qkTheme=classic';
@@ -47,14 +48,24 @@ const med = xs => { const s = xs.filter(Number.isFinite).sort((a, b) => a - b); 
 
 /** A static server for one checkout; `swOverride` replaces sw.js when set (service-worker update check). */
 function serve(root) {
-  const st = { requested: [], swOverride: null };
+  const st = { requested: [], swOverride: null, gz: new Map() };
   const srv = http.createServer((req, res) => {
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (p === '/') p = '/index.html';
     st.requested.push(p);
     if (p === '/sw.js' && st.swOverride) { res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }); return res.end(st.swOverride); }
     const f = path.join(root, p);
     if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
-    res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' });
+    const type = TYPES[path.extname(f)] || 'application/octet-stream';
+    // 25 Dec 2026: the live site (GitHub Pages) sends text files compressed, and slow 4G is a limit on bytes sent. This
+    // server sent them uncompressed, so every start-up time taken before today counted about three times the real
+    // download. Text is now compressed as the live site does it (gzip), once per file and before any clock starts.
+    // RAW=1 gives the old behaviour for comparing with old records.
+    if (!RAW && /^(text\/|application\/(javascript|json|manifest\+json)|image\/svg)/.test(type) && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+      let z = st.gz.get(f); if (!z) { z = zlib.gzipSync(fs.readFileSync(f), { level: 6 }); st.gz.set(f, z); }
+      res.writeHead(200, { 'content-type': type, 'content-encoding': 'gzip', 'content-length': z.length, 'cache-control': 'no-store' });
+      return res.end(z);
+    }
+    res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' });
     fs.createReadStream(f).pipe(res);
   });
   return new Promise(r => srv.listen(0, 'localhost', () => r({ srv, st, origin: `http://localhost:${srv.address().port}` })));
@@ -133,7 +144,7 @@ async function rotationFps(b, origin, cpu, drag) {
 
 (async () => {
   const b = await chromium.launch();
-  const out = { when: new Date().toISOString(), browser: `chromium ${b.version()}`, conditions: 'headless browser emulation, 390×844, CPU 4× slower, slow 4G (150 ms RTT, 1.6 Mb/s down)', budget: BUDGET, runs: RUNS, load: { cores: os.cpus().length, atStart: loadNow() } };
+  const out = { when: new Date().toISOString(), browser: `chromium ${b.version()}`, conditions: `headless browser emulation, 390×844, CPU 4× slower, slow 4G (150 ms RTT, 1.6 Mb/s down), text files ${RAW ? 'sent uncompressed (RAW=1, as records before 25 Dec 2026)' : 'compressed with gzip as the live site sends them'}, HTTP/1.1 (the live site uses HTTP/2, which waits less between files)`, root: ROOT, budget: BUDGET, runs: RUNS, load: { cores: os.cpus().length, atStart: loadNow() } };
   const S = await serve(ROOT);
   try {
     if (process.env.ONLY === 'rotation') { out.rotation = await rotationFps(b, S.origin, 4, true); out.rotationDetail = [await rotationFps(b, S.origin, 1, true), await rotationFps(b, S.origin, 4, false), await rotationFps(b, S.origin, 1, false)]; throw Object.assign(new Error('only rotation'), { only: true }); }

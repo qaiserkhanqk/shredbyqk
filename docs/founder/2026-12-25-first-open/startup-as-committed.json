@@ -1,0 +1,199 @@
+{
+  "when": "2026-12-25T09:06:00.868Z",
+  "browser": "chromium 159.0.8154.6",
+  "conditions": "headless browser emulation, 390×844, CPU 4× slower, slow 4G (150 ms RTT, 1.6 Mb/s down), text files compressed with gzip as the live site sends them, HTTP/1.1 (the live site uses HTTP/2, which waits less between files)",
+  "root": "/Users/qaiserkhan/shredbyqk/.claude/worktrees/codex-regression-1eec1b",
+  "budget": {
+    "firstActionMs": 2500,
+    "tapMs": 100,
+    "fps": 30
+  },
+  "runs": 5,
+  "load": {
+    "cores": 8,
+    "atStart": [
+      7.45,
+      21.41,
+      30.17
+    ],
+    "atEnd": [
+      9.97,
+      14.29,
+      23.99
+    ]
+  },
+  "coldStart": {
+    "studio": {
+      "firstActionMs": 24319,
+      "worstFirstActionMs": 25780,
+      "rawFirstActionMs": [
+        23367,
+        22884,
+        25021,
+        24319,
+        25780
+      ],
+      "interactiveMs": 24319,
+      "worstInteractiveMs": 25780,
+      "longTaskMs": 2495,
+      "screen": "today",
+      "studio": true,
+      "runs": [
+        {
+          "fua": 23367,
+          "interactive": 23367,
+          "longTaskMs": 1626,
+          "screen": "today",
+          "studio": true
+        },
+        {
+          "fua": 22884,
+          "interactive": 22884,
+          "longTaskMs": 1088,
+          "screen": "today",
+          "studio": true
+        },
+        {
+          "fua": 25021,
+          "interactive": 25021,
+          "longTaskMs": 3008,
+          "screen": "today",
+          "studio": true
+        },
+        {
+          "fua": 24319,
+          "interactive": 24319,
+          "longTaskMs": 2495,
+          "screen": "today",
+          "studio": true
+        },
+        {
+          "fua": 25780,
+          "interactive": 25780,
+          "longTaskMs": 3794,
+          "screen": "today",
+          "studio": true
+        }
+      ]
+    },
+    "classic": {
+      "firstActionMs": 24279,
+      "worstFirstActionMs": 25510,
+      "rawFirstActionMs": [
+        22838,
+        24238,
+        24518,
+        24279,
+        25510
+      ],
+      "interactiveMs": 24279,
+      "worstInteractiveMs": 25510,
+      "longTaskMs": 2467,
+      "screen": "today",
+      "studio": false,
+      "runs": [
+        {
+          "fua": 22838,
+          "interactive": 22838,
+          "longTaskMs": 1173,
+          "screen": "today",
+          "studio": false
+        },
+        {
+          "fua": 24238,
+          "interactive": 24238,
+          "longTaskMs": 2439,
+          "screen": "today",
+          "studio": false
+        },
+        {
+          "fua": 24518,
+          "interactive": 24518,
+          "longTaskMs": 2737,
+          "screen": "today",
+          "studio": false
+        },
+        {
+          "fua": 24279,
+          "interactive": 24279,
+          "longTaskMs": 2467,
+          "screen": "today",
+          "studio": false
+        },
+        {
+          "fua": 25510,
+          "interactive": 25510,
+          "longTaskMs": 3309,
+          "screen": "today",
+          "studio": false
+        }
+      ]
+    }
+  },
+  "warmStart": {
+    "studio": [
+      {
+        "fua": 3460,
+        "sw": true
+      },
+      {
+        "fua": 3472,
+        "sw": true
+      },
+      {
+        "fua": 3199,
+        "sw": true
+      },
+      {
+        "fua": 3057,
+        "sw": true
+      },
+      {
+        "fua": 2625,
+        "sw": true
+      }
+    ],
+    "classic": [
+      {
+        "fua": 2742,
+        "sw": true
+      },
+      {
+        "fua": 3089,
+        "sw": true
+      },
+      {
+        "fua": 4330,
+        "sw": true
+      },
+      {
+        "fua": 4673,
+        "sw": true
+      },
+      {
+        "fua": 2309,
+        "sw": true
+      }
+    ],
+    "routes": [],
+    "studioMedian": 3199,
+    "classicMedian": 3089,
+    "studioWorst": 3472,
+    "classicWorst": 4673,
+    "rawStudio": [
+      3460,
+      3472,
+      3199,
+      3057,
+      2625
+    ],
+    "rawClassic": [
+      2742,
+      3089,
+      4330,
+      4673,
+      2309
+    ],
+    "servedByServiceWorker": true
+  }
+}
