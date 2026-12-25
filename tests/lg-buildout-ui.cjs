@@ -4,13 +4,16 @@
 //      file all work; the file is made on the phone and no request leaves the page for it.
 //   C. A member known to be under 18: the Bloods page shows the notice and their saved numbers, no adult reading and
 //      no way to add; an urgent result still shows its alert. No switch changes this.
-// Run: node tests/lg-buildout-ui.cjs
+// Run: node tests/lg-buildout-ui.cjs   (all three parts)
+//      LG_PART=C node tests/lg-buildout-ui.cjs   (one part on its own: A, B or C; useful on a busy machine, where a
+//      run of twenty page loads can lose one to the 30-second page-load limit. The checks are the same.)
 const { launch, finishSignUp } = require('./browser.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
 let fails = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + String(detail).slice(0, 500) : ''}`); if (!ok) fails++; };
+const PART = (process.env.LG_PART || 'ABC').toUpperCase();
 const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv: true };
 
 (async () => {
@@ -25,6 +28,8 @@ const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv
   // A closed fold only gives its heading to innerText, so the earlier lists are opened first (as a member would tap them).
   const fold = s => p.evaluate(s => { const d = document.querySelector(s); if (!d) return ''; d.open = true; return d.innerText || ''; }, s);
   const has = s => p.evaluate(s => !!document.querySelector(s), s);
+  // Home draws its cards a moment after the page loads (later on a busy machine), so a card is waited for, not slept for.
+  const appears = (s, ms = 20000) => p.waitForSelector(s, { state: 'attached', timeout: ms }).then(() => true, () => false);
   const vis = s => p.evaluate(s => { const e = document.querySelector(s); if (!e || e.closest('[hidden]')) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }, s);
   // Seed one synthetic person. Every value is invented for the test.
   const seed = (o = {}) => p.evaluate(o => {
@@ -54,6 +59,7 @@ const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv
     for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
     await p.waitForFunction(() => localStorage.getItem('shred_qk_v1'), null, { timeout: 20000 });
 
+    if (PART.includes('A')) {
     /* ---------- A. switches off: nothing new is shown ---------- */
     await seed({ flags: {}, fitage: false }); await toBloods();
     check('off: the Bloods page is drawn for an adult', await vis('#bdHead') && !(await has('#bdMinor')));
@@ -67,6 +73,8 @@ const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv
     const kept = await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); return [S.lg.fitHistory.length, S.lg.bpHistory.length, S.lg.metHistory.length]; });
     check('off: the saved rows are still kept on the phone', kept.join() === '1,1,1', kept);
 
+    }
+    if (PART.includes('B')) {
     /* ---------- B. switches on ---------- */
     await seed({ flags: ALL_ON, fitage: true });
     // Biological Age: what changed
@@ -116,6 +124,8 @@ const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv
     const moved = await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')), live = S.longevity.bloods.filter(e => !e.superseded && !e.deletedAt), day = e => e.drawDate; return { b: [...new Set(live.filter(e => e.draw === 'b').map(day))].join(), a: [...new Set(live.filter(e => e.draw === 'a').map(day))].join(), history: S.longevity.bloods.filter(e => e.superseded && e.draw === 'b').length }; });
     check('on: only that sample moved; the earlier date is kept as history', moved.b === '2026-12-08' && moved.a === '2026-06-02' && moved.history === 10, JSON.stringify(moved));
 
+    }
+    if (PART.includes('C')) {
     /* ---------- C. under 18 ---------- */
     await seed({ flags: ALL_ON, age: 16, urgent: true }); await toBloods();
     const minor = await text('#lgBloods');
@@ -127,8 +137,12 @@ const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv
     check('under 18: the training hold from the urgent result is said', await vis('#bdMinorHold') && /No increase in your training until a doctor has seen your result/.test(await text('#bdMinorHold')));
     check('under 18: the notice wording is clean', !BAD.test(await text('#bdMinor')));
     await home();
-    check('under 18: Home still shows the blood safety banner', await p.evaluate(() => !!document.querySelector('[data-ba=alerts] [data-ba=urgent]')));
-    check('under 18: Home still says "see your doctor" and "no increase in your training" while the result is open', await has('#bpMinorHold') && /Please see your doctor about your blood result/.test(await text('#bpMinorHold')) && /No increase in your training/.test(await text('#bpMinorHold')), await text('#bpHome'));
+    check('under 18: Home still shows the blood safety banner', await appears('[data-ba=alerts] [data-ba=urgent]'));
+    // Home keeps one secondary card on the first screen and folds the rest under "More for today" (js/ux-fold.js), the
+    // adult blood card included. A folded card has no innerText, so its words are read from textContent, and the test
+    // checks it is in Home's own blood slot (on the first screen or in that fold), not somewhere else.
+    const holdCard = await appears('#bpMinorHold') ? await p.evaluate(() => { const e = document.querySelector('#bpMinorHold'); return { words: e.textContent, slot: !!e.closest('#bpHome'), where: e.closest('#homeMore') ? 'More for today' : 'first screen' }; }) : null;
+    check('under 18: Home still says "see your doctor" and "no increase in your training" while the result is open', !!holdCard && holdCard.slot && /Please see your doctor about your blood result/.test(holdCard.words) && /No increase in your training/.test(holdCard.words), JSON.stringify(holdCard));
     // A result past a plan rule's own urgent line: the same "I've seen a doctor" step an adult has.
     await seed({ flags: ALL_ON, age: 16, lowHb: true }); await toBloods();
     check('under 18: a hold a doctor\'s visit can lift has its button', await vis('#bdMinorHold') && await has('#bdMinor [data-bp=resolve]'));
@@ -142,8 +156,9 @@ const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv
     await seed({ flags: {}, age: 18 }); await toBloods();
     check('18: the ordinary Bloods page', await vis('#bdHead') && !(await has('#bdMinor')));
 
+    }
     check('no page errors', errs.length === 0, errs.join(' | '));
   } catch (e) { check('run completed', false, e.stack || e.message); }
   await b.close();
-  console.log(fails ? `${fails} FAILED` : 'lg-buildout-ui: all pass'); process.exit(fails ? 1 : 0);
+  console.log(fails ? `${fails} FAILED` : `lg-buildout-ui: all pass${PART === 'ABC' ? '' : ` (part ${PART} only)`}`); process.exit(fails ? 1 : 0);
 })();

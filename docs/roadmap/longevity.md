@@ -101,7 +101,54 @@ code comment beside the number.
 
 Unit tests are software arithmetic and screen text. They do not show that any result is clinically right.
 
-__TESTS__
+**New unit tests (all registered in `test:unit` in `package.json`):**
+
+| File | Checks | Result | What it covers |
+|---|---|---|---|
+| `tests/bloods-age.test.mjs` | 28 | 28 pass, 0 fail | Item 5: who counts as under 18; the notice; safety unchanged; no adult plan idea; the wiring on each screen; no switch |
+| `tests/lg-history.test.mjs` | 38 | 38 pass, 0 fail | Items 2, 3 and 7: the dated rows, the saves on the two forms, "Earlier results", "What changed" against the equation, the Fitness Age offer |
+| `tests/bloods-csv.test.mjs` | 16 | 16 pass, 0 fail | Item 8: what is in the file and what is left out; CSV rules; no network; the switch |
+| `tests/bloods-datefix.test.mjs` | 9 | 9 pass, 0 fail | Item 4: only that sample moves; history kept; refusals; an urgent result stays urgent; the switch |
+| `tests/bloods-same.test.mjs` | 15 | 15 pass, 0 fail | Item 9: every reader gives the same word for a 3% and a 10% move; no second line left |
+| `tests/lg-wording.test.mjs` | 23 | 23 pass, 0 fail | Item 6, the wording faults and the labels in the table above |
+
+**Existing tests changed, each with a dated note and nothing removed:**
+`tests/privacy-payloads.test.mjs` (the new dated rows are seeded too, so the same check proves they never reach a
+payload; 52 pass). `tests/muhammad/questions.jsonl` and `tools/muhammad-gen-questions.mjs`: the expected answer to
+"is DNA here yet" changed from "coming soon" to the live Genes screen, in 88 rows. 86 of the 88 pass; the two misses
+spell it "gnes" and were routed to the app tour before this change as well.
+
+**Related unit tests on the final code: 166 files run, 165 pass, 1 fails.** That is every unit test whose name relates to
+bloods, longevity, lg, fitness age, vitals, bio, Muhammad, brain, twin, store and the launch switches, plus privacy,
+genes, supplements, family, decisions, Studio, the service-worker list, the Urdu address check and the syntax check
+(735 files parse). Among them: `lg-core` 133, `lg-privacy` 59, `launch-flags` 28, `bloodsplan` 90, `bloodreport` 46,
+`bloods-trend` 40, `daybrain` 135, `studio-health` 67, `tw-bloods-urgent` 28, `tw-bp` 21, `twin` 47, `store-recover` 30,
+`muhammad-5k`, `muhammad-crisis`, `muhammad-offline`, `urdu-address`, `sw`: all pass.
+
+The one failure is not from this branch: `tests/master12-f-food.test.mjs`, 31 pass and 1 "GAP" (F30: the repository
+carries no licence or written permission for the INDB recipes). It needs a document, not code.
+
+The whole unit suite (722 files in `test:unit`) was **not** run: the machine was at a load of 40 to 85 from other sessions' tests
+all evening, and the syntax check alone took 41 minutes.
+
+**Browser tests:**
+
+| File | Result | Note |
+|---|---|---|
+| `tests/lg-buildout-ui.cjs` (new, in `test:e2e`) | **41 pass, 0 fail** in one full run | Switches off: nothing new on any screen. Switches on: "What changed", the Fitness Age offer, the three earlier lists, the spreadsheet file (downloaded and read back; no request left the page), "Wrong sample date?" (a future date refused; only that sample moved). Under 18: the notice on the Bloods page and the Studio blood page, saved numbers, the urgent alert, the hold and "I've seen a doctor", Home, and the same with every switch off |
+| `tests/lg-four-ui.cjs` | 31 pass, 0 fail | The four results, unchanged |
+| `tests/bloodsplan-ui.cjs` | 68 pass, 0 fail | The blood plan on Home, the workout and the Bloods page, unchanged for adults |
+| `tests/studio-health-ui.cjs` | **did not run**: two attempts, both stopped at the first page load (30-second limit) with the machine at a load of about 42 | A load failure, not a failed check. The Studio blood page is covered for an adult and for an under-18 by two checks in `lg-buildout-ui.cjs`; the rest of that file should be re-run on a quiet machine |
+
+Three earlier attempts at `lg-buildout-ui.cjs` stopped at a page load for the same reason (load 43 to 50), after 36, 4 and
+26 checks had passed. Two real faults were found and fixed in the test itself on the way, not in the app: a closed fold
+and a card folded under "More for today" give no visible text, so those checks now open the fold or read the card's own
+text. No check was removed or loosened. The rest of the browser suite (about 185 files) was not run.
+
+**Not verified:** nothing was run on a phone. The CSV download was checked in desktop Chromium only; saving a file from
+the iPhone app shell was not tried (the existing PDF download uses the same step). The Urdu was checked mechanically
+("aap", no "tum"), not read by a native speaker. No clinician has seen any of this.
+
 
 ## 5. Still missing
 
@@ -117,6 +164,9 @@ __TESTS__
    the adult screen. Sign-up asks every member's age, so this should be rare; it is QK's call whether to gate it too.
 3. **Under 18, edges left as they were:** "Your picture" still lists "Blood tests" as something to add (tapping it opens
    the notice); Metabolic Health, Biological Age and Fitness Age already refuse under 18 or under 20 in their own code.
+   On Home, the "see your doctor, no increase in training" card can sit under "More for today" when another card has
+   the one slot on the first screen, exactly as the adult blood card can. The blood safety banner is not in that
+   folding list and stays on the first screen.
 4. **Per-test "about the same" lines.** One 5% line for every test is a judgement. A clinician's table per test is owed.
 5. **Unit tests for** `js/bloods-signup.js`, `js/bloodreport-ui.js`, `js/hormones-ui.js` and `js/bloodsplan-ui.js`
    (browser tests only). Not part of this round.
