@@ -83,6 +83,25 @@ export function nearestCity(lat, lng) {
   return best;
 }
 export const city = name => CITIES.find(c => c.name === name) || null;
+// 25 Dec 2026 (five-star roadmap batch 4: Pakistan and UAE fit). Where prayer times START for a new member, from what
+// she has already told the app: the country at sign-up (profile.shopsIn) and her city on Nutrition (S.food.city).
+// Before this every member started on Dubai with the Dubai method, so a member in Lahore who switched prayer times on
+// saw Dubai's times (about an hour and a half out) until she found the city list.
+//   - Her own city when it is in the list above (Nutrition's "Hyderabad" in Pakistan is "Hyderabad (Sindh)" here).
+//   - Otherwise the largest listed city of her country: Karachi for Pakistan, Dubai for the UAE. [J] A starting point
+//     only; the method and Asr rule are then right for the country, and the city list opens with the switch.
+//   - Any other country, or none saved: Dubai, as before (unchanged).
+// Nothing is switched on by this, and a member's saved choice is never changed.
+const COUNTRY_START = Object.freeze({ pk: 'Karachi', ae: 'Dubai' });
+const CITY_ALIAS = Object.freeze({ pk: { Hyderabad: 'Hyderabad (Sindh)' } });
+/** { city, method, asr, own } : own is true when the city is the member's own, false when it is the country's start. */
+export function defaultFor({ shopsIn = '', city: name = '' } = {}) {
+  const mine = city(CITY_ALIAS[shopsIn]?.[name] || name);
+  // Her city must be in her country: "Hyderabad" saved by a UAE member must not become Hyderabad, India.
+  const fits = mine && (!COUNTRY_START[shopsIn] || mine.method === city(COUNTRY_START[shopsIn]).method);
+  const c = (fits && mine) || city(COUNTRY_START[shopsIn]) || CITIES[0];
+  return { city: c.name, method: c.method, asr: c.asr, own: !!(fits && mine) };
+}
 export const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 export const NAMES = Object.freeze({ fajr: 'Fajr', sunrise: 'Sunrise', dhuhr: 'Dhuhr', asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha' });
 

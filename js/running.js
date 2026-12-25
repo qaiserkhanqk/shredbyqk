@@ -130,7 +130,7 @@ function first5k({ slower = false, jointLoad = false, bmi = null, drills = [], a
     return { n: n + 1, kind: 'build', sessions: [0, 1, 2].map(d => ({ type: 'runwalk', title: cont ? `${s} min run` : 'Run-walk', mins: Math.round((cont ? s : (s[0] + s[1]) * s[2]) + 10), runMin, band: 'easy', detail: `Walk briskly for 5 minutes first. ${text} Walk 5 minutes to finish.`, target: target('easy', { age }), warmup: warmup('easy', drills) })), runMin: runMin * 3,
       strength: strengthWeek('first5k', 'build', n + 1) };
   });
-  const notes = ['Three days a week, never two days in a row.', 'If the last session of a week felt harder than "I can talk", repeat that week. There is no prize for rushing.', 'Pain that changes how you run, or is still there the next day: stop and see a physio or doctor.'];
+  const notes = ['Three days a week, never two days in a row.', 'If the last session of a week felt harder than "I can talk", repeat that week. There is no prize for rushing.', 'Pain that changes how you run, or is still there the next day: stop and see a physio or doctor.', HEAT_NOTE]; // 25 Dec 2026: the beginner plan had no heat note, though every other run plan did
   if (jointLoad || bmi >= 30) notes.unshift('Week 1 keeps your running under 3 km in total. That start had fewer injuries in heavier new runners.');
   return { template: 'first5k', name: TEMPLATES.first5k.name, days: 3, weeks, notes, slower };
 }
@@ -225,7 +225,11 @@ export function plan(id, o = {}) {
 /** Share of the plan's running that is easy, by distance (a check on the 75–85% rule). Marathon pace inside a long run counts as not easy. */
 export function easyShare(pl) { let easy = 0, all = 0; for (const w of pl.weeks) for (const s of w.sessions) { if (!s.km) continue; all += s.km; if (s.band === 'easy') easy += s.km - (s.mpKm || 0); else easy += Math.min(s.km, s.km - (s.work ?? Math.max(0, s.km - 3.5))); } return all ? easy / all : 1; }
 
-export const HEAT_NOTE = 'UAE heat: from May to October run hard sessions before sunrise or on a treadmill. Above about 25 °C run by effort, not pace. Dizziness, confusion, being sick or no longer sweating: stop, get into shade, cool down and get help (in the UAE call 998 for an ambulance).'; // 23 Dec 2026: said 999, which is the police in the UAE; the app's own table (js/safety.js NUMBERS.uae) has 998 for an ambulance
+// 25 Dec 2026 (five-star batch 4, Pakistan and UAE fit): the note was written for the UAE only and gave a member in
+// Pakistan the UAE ambulance number. It now names both countries' numbers from the app's own table (js/safety.js NUMBERS:
+// uae 998, pakistan 1122), the same pair the cycle and help screens give. "About 25 °C" is [J]: a coaching rule of thumb
+// for switching from pace to effort, not a published threshold. "May to October" is the UAE's hot season [J].
+export const HEAT_NOTE = 'Heat: in the hot months (in the UAE, about May to October) run hard sessions before sunrise or on a treadmill. Above about 25 °C run by effort, not pace. Dizziness, confusion, being sick or no longer sweating: stop, get into shade, cool down and get help (ambulance: 998 in the UAE, 1122 in Pakistan).'; // 23 Dec 2026: said 999, which is the police in the UAE; the app's own table (js/safety.js NUMBERS.uae) has 998 for an ambulance
 /** Heat risk from WBGT (or air temperature when that is all there is), ACSM bands. */
 export function heatBand(wbgt) {
   if (!Number.isFinite(wbgt)) return null;

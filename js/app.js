@@ -8084,7 +8084,8 @@ function bindPersonal() {
   trav();
   const ram = () => { const on = personal.ramadanOn(p); $('#pRamadan').checked = on; $('#ramadanNote').textContent = on ? `Ramadan mode until ${new Date(p.ramadan.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}: sessions up to 45 minutes, one set fewer on the extras. Train after iftar if you can.` : 'Train after iftar if you can: in a 2023 study, strength gains were better fed than fasted.'; };
   // Prayer times: off unless they turn it on; a city from the list (no location needed); the usual method for it.
-  const PR = () => (S.prefs ||= {}).prayer ||= { on: false, city: 'Dubai', method: 'dubai', asr: 'standard', offset: 0 };
+  // 25 Dec 2026: the first settings follow her country and city (js/prayer.js defaultFor); they were Dubai for everyone.
+  const PR = () => (S.prefs ||= {}).prayer ||= (d => ({ on: false, city: d.city, method: d.method, asr: d.asr, offset: 0 }))(prayer.defaultFor({ shopsIn: S.profile?.shopsIn, city: S.food?.city }));
   const cityOpts = () => { $('#pPrayerCity').innerHTML = (PR().here ? '<option>My location</option>' : '') + prayer.CITIES.map(c => `<option>${esc(c.name)}</option>`).join(''); };
   cityOpts();
   $('#pPrayerMethod').innerHTML = Object.entries(prayer.METHODS).map(([k, m]) => `<option value="${k}">${esc(m.name)}</option>`).join('');

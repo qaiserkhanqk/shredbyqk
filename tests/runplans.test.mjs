@@ -51,7 +51,9 @@ check('quality sessions get a longer warm-up than easy runs', (() => { const w =
 check('strength twice a week in build weeks, once in easy/taper weeks, none in race week', mi.weeks[1].strength.perWeek === 2 && mi.weeks[3].strength.perWeek === 1 && mi.weeks.at(-1).strength.perWeek === 0);
 check('runner strength covers calf/soleus, foot, hip, hamstring and plyometrics', (() => { const ids = mi.weeks[5].strength.items.map(x => x.id); return ['calfStraight', 'calfBent', 'shortFoot', 'sideAbd', 'nordic', 'pogos'].every(i => ids.includes(i)); })());
 check('heart rate shown in beats when age is known', /bpm/.test(R.plan('k10', { vdot: 45, age: 40 }).weeks[1].sessions[0].target.hr));
-check('heat guidance kept in plan notes', [g, mi, R.plan('hyrox'), R.plan('sprint')].every(p => p.notes.some(n => /UAE heat/.test(n))));
+// 25 Dec 2026: the note no longer opens "UAE heat" (it gave a member in Pakistan the UAE ambulance number). It opens
+// "Heat:" and names both countries' numbers; the beginner plan carries it too (tests/pkuae-fit.test.mjs has the detail).
+check('heat guidance kept in plan notes', [g, mi, R.plan('hyrox'), R.plan('sprint'), R.plan('first5k')].every(p => p.notes.some(n => /^Heat:/.test(n) && /998 in the UAE, 1122 in Pakistan/.test(n))));
 
 // Hyrox-style
 const h = R.plan('hyrox', { days: 4, division: 'men', vdot: 45, weeklyKm: 20, longest30Km: 8 });
