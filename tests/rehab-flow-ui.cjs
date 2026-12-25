@@ -1,4 +1,4 @@
-// The rehab start flow in the real app (QK phone test, 2026-12-10, items 1–7): warning sign → acknowledge and continue,
+// The rehab start flow in the real app (QK phone test, 2026-12-10, items 1–7): warning sign → advice and stop (25 Dec 2026: no continue),
 // test first, plans set to the measured range, questions once, one Sources fold, the easy bike/walk screen folded,
 // and the hip tests for the pelvis.
 // Run: node tests/rehab-flow-ui.cjs
@@ -36,7 +36,11 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
 
     // Item 3: an emergency sign stops the flow (QK, 2026-12-12, ChatGPT review 02B): advice and number, no "continue".
     await tap('#areaChips [data-area="Lower back"]'); await tap('#condList [data-cond=lbp]');
-    await answer(id => id === '0'); await tap('#safetyGo');
+    // 25 Dec 2026 (Injury & Recovery brief 05 B2, QA-001, helper "safety"): this used to answer every row and tap Continue.
+    // An emergency "yes" now shows the emergency advice at the tap, with every other row still blank, so the test taps
+    // that one row only and checks the advice is there with no Continue pressed. Stricter than before, not looser.
+    await (await p.$('#flagList .flag-q[data-i="0"] [data-v="1"]')).click(); await p.waitForTimeout(200);
+    check('an emergency "yes" routes at once: the form is gone, the other rows were never answered', !(await p.$('#safetyGo')) && !(await p.$('#flagList')));
     const warn = await text('#rsheetBody');
     // 20 Dec 2026: the card gives the ambulance number for where the phone is (Pakistan: Rescue 1122; UAE: 998), so the
     // check expects the number for the zone the test runs in. Before, it accepted only 998/999 and failed in Pakistan time.
@@ -55,12 +59,30 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     // Clinician mode does it (js/rehab-flow.js resolveWarning), never by the member's own tap.
     await p.evaluate(async () => { const R = await import('/js/rehab-flow.js'), S = window.__shred.S; R.resolveWarning(S.rehab, 'clinician', { by: 'Test physio (synthetic)' }); R.syncJointUrgent(S, Date.now()); window.__shred.persist?.(); });
     check('once a clinician marks it checked, the hold is lifted', await p.evaluate(async () => { const G = await import('/js/activity-gate.js'), E = await import('/js/exercise-safety.js'), S = window.__shred.S; return { ex: G.activityGate(S).exercise, urgent: E.urgentOpen(S) }; }).then(r => r.urgent.length === 0), '');
-    // A non-emergency sign (pain down both legs: "soon") → advice, then an explicit, logged choice to continue.
+    // 25 Dec 2026 (Injury & Recovery brief 05 B3, QA-002, helper "safety"). This block used to answer "yes" to "pain down both legs",
+    // expect a "soon" sign with an "I understand, continue" button, press it, and go on to build a plan. That expectation
+    // rewarded the unsafe path. Pain down both legs is now an emergency sign: the advice shows at the tap, there is no
+    // continue, and it is kept on the record. The plan-building checks below then run for a member with no sign at all.
     await tap('#areaChips [data-area="Lower back"]'); await tap('#condList [data-cond=lbp]');
-    await answer(id => id === '3'); await tap('#safetyGo');
-    check('"soon" sign: continue is offered without a tick', await p.isVisible('#flagContinue') && !(await p.isDisabled('#flagContinue')));
-    await tap('#flagContinue');
-    check('continuing goes on to the pain questions (4 steps)', /Step 2 of 4/.test(await text('#rsheetBody')));
+    check('the both-legs question is still asked', /both legs at the same time/.test(await text('#flagList .flag-q[data-i="3"]')));
+    await (await p.$('#flagList .flag-q[data-i="3"] [data-v="1"]')).click(); await p.waitForTimeout(200);
+    const both = await text('#rsheetBody');
+    check('pain down both legs: emergency advice at once, with the local emergency number', /Get emergency help now/.test(both) && want.test(both) && /both legs/.test(both), both.slice(0, 160));
+    check('pain down both legs: no "continue", no tick box, no 2-week wait', !(await p.$('#flagContinue')) && !(await p.$('#flagTick')) && !(await p.$('#safetyGo')) && !/within 2 weeks/.test(both));
+    check('pain down both legs: kept on the record and exercise is closed', await p.evaluate(async () => { const G = await import('/js/activity-gate.js'), S = window.__shred.S; return S.rehab.warning?.level === 'emergency' && /both legs/.test(S.rehab.warning.hits[0]) && G.activityGate(S).exercise === false; }));
+    await tap('#stopOk');
+    await p.evaluate(async () => { const R = await import('/js/rehab-flow.js'), S = window.__shred.S; R.resolveWarning(S.rehab, 'clinician', { by: 'Test physio (synthetic)' }); R.syncJointUrgent(S, Date.now()); window.__shred.persist?.(); });
+    // A sign that is not an emergency (two inflammatory signs: "see a doctor within 2 weeks", asked even after a diagnosis)
+    // also ends the start now.
+    await tap('#areaChips [data-area="Lower back"]'); await tap('#condList [data-cond=lbp]');
+    const soonIdx = await p.$$eval('#flagList .flag-q', rows => rows.map((r, i) => (/stiff for more than 30 minutes|psoriasis/.test(r.textContent) ? r.dataset.i : null)).filter(Boolean));
+    await answer(id => soonIdx.includes(id)); await tap('#safetyGo');
+    check('two rows were found for the see-a-doctor sign', soonIdx.length === 2, soonIdx.join());
+    check('a "see a doctor within 2 weeks" sign: the advice, and no way on to the tests or a plan', await p.isVisible('#stopOk') && !(await p.$('#flagContinue')) && !/Step 2 of/.test(await text('#rsheetBody')), (await text('#rsheetBody')).slice(0, 140));
+    await tap('#stopOk');
+    await tap('#areaChips [data-area="Lower back"]'); await tap('#condList [data-cond=lbp]');
+    await answer(); await tap('#safetyGo');
+    check('no sign: on to the pain questions (4 steps)', /Step 2 of 4/.test(await text('#rsheetBody')));
 
     // Items 7 and 1: test first; skipping gives a cautious plan.
     await tap('#seePlan');
@@ -68,12 +90,13 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     check('the range tests come first, before the exercises', await p.isVisible('#testFirst') && /Forward bend/.test(await text('#testFirst')) && /Backward bend/.test(await text('#testFirst')) && await p.isVisible('#tfStart'));
     check('"Skip and use a cautious plan" is offered', /Skip and use a cautious plan/.test(await text('#startPlan')));
     check('the plan preview says it is cautious until measured', /No range measured yet/.test(pl) && /cautious version/.test(pl));
-    check('the warning-sign banner shows on the plan', await p.isVisible('#rsheetBody #flagBanner'));
+    check('no warning-sign banner on a plan started with no sign', !(await p.$('#rsheetBody #flagBanner'))); // 25 Dec 2026: was "the banner shows", from the removed continue path
     check('one "Sources" fold on the plan', (await p.$$('#rsheetBody #planSources')).length === 1 && !/sources behind/i.test(pl));
     await tap('#startPlan'); await p.waitForTimeout(300);
     const st = await p.evaluate(() => window.__shred.S.rehab.active);
-    check('acknowledgement logged with the time and the answer', st.flagAck?.level === 'soon' && st.flagAck.at > 0 && st.flagAck.hits.length === 1 && st.notes.some(n => /You chose to continue/.test(n.text)), JSON.stringify(st.flagAck));
-    check('a small warning banner stays on the programme', await p.isVisible('#rehabActive #flagBanner') && /see a doctor/.test(await text('#flagBanner')));
+    // 25 Dec 2026 (same change): these two checked the logged "You chose to continue" and its banner. Nothing is continued now.
+    check('no acknowledgement is recorded, because none was offered', !st.flagAck && !st.notes.some(n => /You chose to continue/.test(n.text)), JSON.stringify(st.flagAck));
+    check('the programme carries no warning banner', !(await p.$('#rehabActive #flagBanner')));
     check('cautious plan: the range line offers to measure now', /No range measured yet/.test(await text('#rangeLine')) && await p.isVisible('#rangeLine [data-romtest]'));
 
     // Item 1: full vs half lumbar range give different exercise lists.

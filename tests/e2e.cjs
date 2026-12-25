@@ -349,7 +349,11 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.evaluate(() => { document.querySelector('#rsheet').hidden = true; });
   await p.click('#endPlan'); await p.click('#endYes');
   await p.click('[data-area="Lower back"]'); await p.click('[data-cond=lbp]');
-  await answerAll(0); await p.click('#safetyGo');
+  // 25 Dec 2026 (Injury & Recovery brief 05 B2, QA-001, helper "safety"): this used to answer every row and press Continue.
+  // An emergency "yes" now shows the advice at the tap with the other rows blank, so only that row is answered and no
+  // Continue is pressed. The two checks below are unchanged.
+  await (await p.$('#flagList .flag-q[data-i="0"] [data-v="1"]')).click(); await p.waitForTimeout(200);
+  check('rehab: an emergency "yes" routes at once, with the rest of the form blank', !(await p.$('#safetyGo')));
   const alertText = await p.textContent('#rsheetBody');
   // 18 Dec 2026: the number follows the phone's region; this Mac is on Pakistan time, where the app rightly gives Rescue 1122.
   check('rehab: cauda equina red flag → emergency advice with the local number', /Get emergency help now/.test(alertText) && /998|999|911|1122/.test(alertText), alertText.slice(0, 300));

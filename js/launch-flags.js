@@ -30,6 +30,9 @@ export const LAUNCH_FLAGS = Object.freeze({
   scoringV2: true,
   shortPlan: true,   // 20 Dec 2026: QK "Turn on everything"
   studioShell: true, // 20 Dec 2026: QK "Turn on everything"
+  // 25 Dec 2026 (Injury & Recovery brief, helper "safety"). Both ship OFF, which is the safe side.
+  irAckContinue: false,        // true puts back "I understand, continue" after a see-a-doctor or get-assessed sign at the rehab start
+  irMinorApprovedPaths: false, // true limits ages 13 to 17 to js/ir-safety.js MINOR_APPROVED_PATHS (empty until a clinician signs a list)
 });
 export const LAUNCH_NAMES = Object.freeze([...Object.keys(LAUNCH_FLAGS), 'render3d']);
 

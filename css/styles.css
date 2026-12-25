@@ -366,6 +366,10 @@ details[open] > summary::after { content: "–"; }
 .yn button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; padding: 8px 12px; font-weight: 700; cursor: pointer; min-width: 52px; }
 .yn button.on.no { background: var(--good); color: var(--on-accent); border-color: var(--good); }
 .yn button.on.yes { background: var(--bad); color: var(--on-accent); border-color: var(--bad); }
+/* 25 Dec 2026 (Injury & Recovery, safety): Yes / No / Not sure rows, nothing chosen until tapped */
+.yn button.on.unsure { background: var(--warn); color: var(--on-accent); border-color: var(--warn); }
+.flag-q.ynu { grid-template-columns: 1fr; }
+.flag-q.ynu .yn button { flex: 1; min-height: 44px; }
 .alert { border-radius: var(--r-md); padding: 16px; border: 1px solid; display: flex; flex-direction: column; gap: 6px; }
 .alert.emergency { background: rgba(var(--bad-rgb),.14); border-color: var(--bad); }
 .alert.urgent { background: rgba(var(--warn-rgb),.12); border-color: var(--warn); }

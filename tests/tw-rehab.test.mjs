@@ -134,11 +134,20 @@ for (const frag of ['bladder', 'around your bottom']) {
   for (const f of ['startCond', 'showPlan', 'openScreenRunner']) ok(/if \(showStartHeld\(\)\) return;/.test(body(f)), `${f}() shows the hold instead of questions, tests or a plan`);
   ok(/RSTOP\.exerciseBlock\(S, \{[^\n]*gate: gateNow\(\)/.test(app), 'the guard asks js/rehab-stop.js with today\'s gate');
   ok(/catch \(e\) \{[^}]*nothing was started/.test(body('rehabStopGuard')), 'if the check itself fails, nothing starts');
-  ok(/if \(REASK_LEVELS\.includes\(level\)\) return showStop\(level, hit\);\s*\n\s*if \(level\) return showFlagWarning/.test(app), 'an urgent sign at the start stops the flow: no "I understand — continue" to tests and a plan');
+  // 25 Dec 2026 (Injury & Recovery brief 05 B2, helper "safety"): made stricter, not looser. The urgent stop is still asserted;
+  // the line after it used to hand every other sign to showFlagWarning ("I understand, continue"). It now stops too, unless
+  // the irAckContinue switch (off by default) is on.
+  ok(/if \(REASK_LEVELS\.includes\(level\)\) return showStop\(level, hit\);/.test(app) && /if \(level\) return launchFlag\('irAckContinue'\) \? showFlagWarning\(level, hit, go\) : showStop\(level, hit\);/.test(app), 'an urgent sign at the start stops the flow, and so does every other sign: no "I understand — continue" to tests and a plan');
   ok(/c\.cmd === 'start' && setupOpen\) \(!\$\('#startCam'\)\.hidden \? \$\('#startCam'\) : \$\('#startGuided'\)\)\.click\(\)/.test(app), 'the voice command "start" presses the same guarded buttons');
   ok(parseVoice('start')?.cmd === 'start', 'and "start" is still understood');
   ok(/function resumeWorkout\(\) \{[\s\S]{0,120}if \(holdGuard\(\)\) return;/.test(app) && /data-resume\]'\)\) return openScreenRunner\(\)/.test(app), 'resuming a workout or a movement check goes through a guarded start');
-  ok((app.match(/syncJointUrgent\(S, /g) || []).length >= 8, 'every place that records or resolves a warning keeps the one gate in step');
+  // 25 Dec 2026 (Injury & Recovery brief 04 B, helper "safety"): the stop, weekly and finish forms moved to
+  // js/ir-safety-forms.js. There, every warning path (on Done and at the tap, in all three forms) goes through one helper,
+  // stopNow(), which makes the syncJointUrgent call. So the old floor of 8 call sites in js/app.js is now: 6 left in
+  // js/app.js, plus the helper making the call, plus at least 6 uses of the helper (2 per form). Nothing was dropped.
+  { const forms = fs.readFileSync(new URL('../js/ir-safety-forms.js', import.meta.url), 'utf8');
+    ok(/const stopNow = [^\n]*\n\s*pauseForFlag\(p, level, hits, where\); recordWarning\(X\.S\.rehab, level, hits, \{ where \}\); syncJointUrgent\(X\.S, Date\.now\(\)\);/.test(forms) && (forms.match(/\b(stopNow|act|stop)\(/g) || []).length >= 8, 'the moved forms pause, record and sync through one helper, at the tap and on save'); }
+  ok((app.match(/syncJointUrgent\(S, /g) || []).length >= 6, 'every place that records or resolves a warning keeps the one gate in step');
   const ui = fs.readFileSync(new URL('../js/rehab-now-ui.js', import.meta.url), 'utf8');
   ok(/if \(!offered\) \{[\s\S]*removeAttribute\('data-train'\)[\s\S]*#rehabSession'\)\?\.remove\(\)/.test(ui) && /\[data-romtest\], \[data-strength\], #goKneeTest, #tfDash/.test(ui), 'the rehab screen removes the rows\' start, the Start card and the test buttons when nothing is offered');
   const prog = fs.readFileSync(new URL('../js/programmes-ui.js', import.meta.url), 'utf8');
