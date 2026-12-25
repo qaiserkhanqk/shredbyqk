@@ -91,6 +91,7 @@ import * as TAGS from './daytags.js';
 import * as NOTE from './weeknote.js';
 import * as UN from './urgent-note.js'; // urgent help for the weekly note and the food box (M1, 18 Dec 2026)
 import * as MR from './mealremind.js';
+import { activityGate } from './activity-gate.js'; // the one activity decision: no step advice while it sets no step challenge (twin brief 10, 25 Dec 2026)
 import { eatenFood } from './evidence.js'; // the food entries that count as eaten (19 Dec 2026)
 import { foodNotes } from './foodsync.js';
 import * as FX from './foodfix.js'; // a correction to a dish already logged (journey 06, 23 Dec 2026)
@@ -2204,10 +2205,12 @@ function addBigDay(dow) {
   ctx.toast(`${WK.DOW[dow]} is now a bigger-meal day. Change it under Your targets.`); renderFood();
 }
 /* ---------- Weekly report ---------- */
+/** True while the one activity gate sets no step challenge today; a gate that cannot be read counts as closed. */
+const stepsOff = () => { try { return activityGate(ctx.S, { now: Date.now() }).steps === false; } catch { return true; } };
 function report() {
   const S = ctx.S, f = F();
   const weights = [...f.weights, ...(S.scans || []).filter(s => s.weight).map(s => ({ at: s.at, kg: +s.weight }))];
-  return weekReport({ log: f.log, water: f.water, steps: f.steps, weights, sessions: S.sessions || [], profile: S.profile, rehab: !!ctx.rehab?.(), incomplete: f.incomplete || {}, noCalories: NOCAL.on(ctx.S) });
+  return weekReport({ log: f.log, water: f.water, steps: f.steps, weights, sessions: S.sessions || [], profile: S.profile, rehab: !!ctx.rehab?.(), noSteps: stepsOff(), incomplete: f.incomplete || {}, noCalories: NOCAL.on(ctx.S) });
 }
 function renderWeek() {
   const r = report(), el = $('#foodWeek');
@@ -2600,7 +2603,7 @@ function evaluateNow() {
   const p = ctx.S.profile;
   // Pre-period weigh-ins are tagged here, on the phone, each time (never stored on the weigh-in): js/signals.js cycleTag.
   const ws = trendWeights(allWeights(ctx.S), adaptState(), p).map(w => cycleTag(ctx.S, w.at) ? { ...w, cyc: true } : w);
-  return evaluate({ weights: ws, goal: N.effectiveGoal(p), target: N.targets(p), adapt: adaptState(), avgSteps: avgStepsNow(), rehab: !!ctx.rehab?.(), ramadan: ramadan(),
+  return evaluate({ weights: ws, goal: N.effectiveGoal(p), target: N.targets(p), adapt: adaptState(), avgSteps: avgStepsNow(), rehab: !!ctx.rehab?.(), noSteps: stepsOff(), ramadan: ramadan(),
     signals: readSignals(ctx.S), female: cycleLogicOn(ctx.S), goalKg: +p.goalPlan?.targetKg || null, burn: burnKcal(),
     // The food log goes in so the check-in can size its offer from the real burn (js/energy.js; 14 Dec 2026 5/5 work (food)).
     note: NOTE.currentNote(adaptState()), log: F().log, incomplete: F().incomplete || {}, energy: burnNow() });

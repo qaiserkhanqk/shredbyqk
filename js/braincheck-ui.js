@@ -4,6 +4,7 @@
 import * as B from './braincheck.js';
 import { planHTML, resultHTML, checkHTML } from './longevity-plan.js';
 import { crisisLine } from './safety.js';
+import { activityGate } from './activity-gate.js'; // the one activity decision (twin brief 10, 25 Dec 2026)
 
 let X = null, form = 'phq4', ans = [], task = null, timer = null;
 // 21 Dec 2026 (QK 4.7 brief, Batch 1 item 1): support is shown at answer time, not after saving, and stays shown for
@@ -113,7 +114,7 @@ function renderResultPlan() {
   ].filter(Boolean);
   $('#bcResultPlan').innerHTML = resultHTML(tiles, { id: 'bc', title: 'Your mind today', note: 'Mood bands are the published ones for these questions. Brain speed is compared only with your own earlier runs.' })
     + `<div class="card stack" id="bcNoScan"><b>What about a brain scan?</b><p class="small" style="margin:0">${esc(B.NO_SCAN)}</p><span class="eyebrow">Ask your clinic for</span><ul class="sk-list">${B.ASK_CLINIC.map(a => `<li class="small">${esc(a)}</li>`).join('')}</ul></div>`
-    + planHTML(B.brainPlan(last, { span: tSpan.status, symbol: tSym.status }, { minor: X.S.profile?.ageBand === 'under18', faith: false }), { id: 'bc', title: 'Your brain plan', lead: 'Built from your answers and runs.' });
+    + planHTML(B.brainPlan(last, { span: tSpan.status, symbol: tSym.status }, { minor: X.S.profile?.ageBand === 'under18', age: +X.S.profile?.age || null, faith: false, gate: (() => { try { return activityGate(X.S, { now: Date.now() }); } catch { return { exercise: false, text: '' }; /* unknown is not permission: no exercise card */ } })() }), { id: 'bc', title: 'Your brain plan', lead: 'Built from your answers and runs.' });
 }
 function onClick(e) {
   const t = e.target;
