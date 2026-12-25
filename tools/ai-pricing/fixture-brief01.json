@@ -1,0 +1,16 @@
+{
+  "id": "fixture-brief01",
+  "kind": "fixture",
+  "asOf": "2026-12-25",
+  "note": "FROZEN EXAMPLE PRICES from Implementation Brief 01, section 6. They exist so the arithmetic of the cost model can be regression-tested. They are NOT current prices, NOT a quote and NOT an invoice. Never edit this file to match a provider's price list: edit the planning sheet instead.",
+  "currency": "USD",
+  "fx": { "PKR": 276.1124, "source": "Implementation Brief 01, section 6 (example rate)", "asOf": "2026-12-25" },
+  "models": {
+    "routine": { "label": "example Haiku-class rate", "inputPerM": 0.10, "outputPerM": 0.50, "cacheWritePerM": 0.125, "cacheReadPerM": 0.01, "source": "Brief 01 section 6 example", "status": "fixture" },
+    "strong": { "label": "example Sonnet-class rate", "inputPerM": 2, "outputPerM": 10, "cacheWritePerM": null, "cacheReadPerM": null, "source": "Brief 01 section 6 example", "status": "fixture" }
+  },
+  "stt": { "label": "example transcription rate", "perBilledHour": 0.111, "minimumSecondsPerClip": 0, "source": "Brief 01 section 6 example", "status": "fixture" },
+  "tts": { "label": "example voice rate", "perMChars": 4, "freeCharsPerBillingAccount": 4000000, "source": "Brief 01 section 6 example", "status": "fixture" },
+  "search": { "perCall": 0, "source": "Brief 01 section 6: no paid searches", "status": "fixture" },
+  "routing": { "chatRoutine": "routine", "chatComplex": "strong", "report": "routine", "caption": "routine", "photo": "routine" }
+}
