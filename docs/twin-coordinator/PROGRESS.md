@@ -1,19 +1,51 @@
-# Digital Twin brief: running checklist
+# Digital Twin brief: progress
 
-Brief: `~/shredbyqk-briefs/digital-twin-prompt.md`. Kit: `~/shredbyqk-briefs/twin-kit/`. Branch `claude/twin-coordinator`, cut from `claude/five-star` at bcd79a8c (v332).
+Branch `claude/twin-coordinator`, cut from `claude/five-star` at `bcd79a8c` (v332). Cache is now v333. Not pushed. Not installed. Synthetic data only.
 
-## Baseline (25 Dec 2026)
-- Kit probes replayed on v332 in both time zones: every audited fault still reproduces (log kept outside the repo).
+Status words: **done** (built and its test passes), **partly** (built, a named part is open), **waiting** (depends on something named), **not started**.
 
-## Done
-- [x] Neutral urgent-finding record in `js/exercise-safety.js` (setUrgent / clearUrgent / urgentOpen); the activity gate closes exercise and steps on it. Test: `tests/urgent-sources.test.mjs`.
+## Containment and the shared decision
 
-## In progress (helper branches, merged back here)
-- [ ] `claude/tw-labs`: requirements 01 bloods, 02 blood pressure, 03 supplements, 04 kidney and vitamin D
-- [ ] `claude/tw-stage`: 05 life stages, 06 maternal warnings, 07 hormones, 08 consent and calories, 19 period estimates
-- [ ] `claude/tw-mind`: 09 mental health, 10 exercise and age, 14 energy availability, 15 sleep, HRV, cognition
-- [ ] `claude/tw-move`: 11 rehab, 12 camera, 13 loading, 16 skin, 20 eyes, ears, family
-- [ ] here: 17 twin regressions, 18 longevity and genetics checks, shared decision, tasks, Home, consistency test, 100,000 run
+| Item | Status | Evidence |
+|---|---|---|
+| Kit baseline on v332, both time zones | done | every audited fault reproduced before any change |
+| One urgent-finding record any department can raise | done | `tests/urgent-sources.test.mjs` |
+| Decision fails closed when the safety check is missing | done | `tests/decision-v2.test.mjs` |
+| Rehab start and step challenges are their own actions | done | `tests/decision-v2.test.mjs` |
+| Home no longer feeds the decision from the drawn page | done | `homeCandidate()`; `tests/home-first-screen.cjs` |
+| Contract A (department hand-ins), B (decision), C (tasks) | done | `tests/twin-coord.test.mjs`, `tests/twin-adapters.test.mjs` |
+| Dispatcher | done for opening a task's screen | `tests/twin-home.test.mjs` (double tap, unknown operation, another member, a restriction that arrived later); no state-changing operation is registered, on purpose: departments keep writing their own records |
+| Joined-up planning choice, per category, versioned, off by default | done | `tests/twin-consent.test.mjs` |
+| "Why today?" on Home | done | `tests/twin-home.test.mjs`, `tests/twin-home-ui.cjs` (both time zones) |
+| Urdu for all new wording | done | `tests/ur-coverage.test.mjs` |
+| Class start and voice-guided set ask the hard stops | done | `tests/twin-consistency.cjs` (a class starts on an ordinary day and does not with an urgent finding) |
+| Talk asks the decision before a plan change | done | `tests/twin-consistency.cjs` |
+| Leaderboard and reminders follow an urgent finding | done | `tests/tw-shared-surfaces.test.mjs` (they already read the same gate; now proved for all five sources) |
+| Rehab start paths ask `start-rehab` at the tap | waiting | after the movement repairs are merged |
+| Weekly twin suggestion reconciled with the daily decision | partly | it reads the gate and the plan; it does not read today's task list |
+| Cache invalidation on account switch, withdrawal, midnight | partly | withdrawal and midnight are in the decision's hash; account switch relies on the stored member id, with no separate test |
+| Seeded 100,000-scenario run, 15 rules, both time zones | done | `tools/twin-sim.mjs`, `sim-100k-Dubai.json`, `sim-100k-Karachi.json`; six planted faults were each caught |
+| Cross-screen consistency test | done | `tests/twin-consistency.cjs` (both time zones) |
 
-## Not started
-- [ ] Traceability table, rule register, clinician queue, founder report
+## The 20 repairs
+
+| # | Requirement | Owner | Status |
+|---|---|---|---|
+| 01 to 04 | Bloods, blood pressure, supplements, kidney and vitamin D | `claude/tw-labs` | in progress |
+| 05 to 08, 19 | Life stages, maternal warnings, hormones, consent and calories, period estimates | `claude/tw-stage` | in progress |
+| 09, 10, 14, 15 | Crisis routing, exercise and age, energy availability, sleep / HRV / cognition | `claude/tw-mind` | in progress |
+| 11, 12, 13, 16, 20 | Rehab hot joint, camera, loading, skin, eyes / ears / family | `claude/tw-move` | in progress |
+| 17 | Twin regressions (G02b, G07, G14) | this chat | done: `tests/tw-twin-regressions.test.mjs`, `tests/master12-g-twin.test.mjs` 32 pass, 0 gap |
+| 18 | Longevity and genetics preservation | this chat | done: `tests/tw-req18-preserve.test.mjs`. The brief's 0.30 to 0.10 DNA weighting is not in this build: DNA carries weight 0 in every score (`js/specialist.js`) |
+
+## Documents
+
+`DEVELOPER-MAP.md`, `RULE-REGISTER.md`, `VALIDATION-PLAN.md` are written. `REQUIREMENTS.md`, `CLINICIAN-QUEUE.md` and the founder report wait for the helper branches.
+
+## Verification still owed
+
+- Full unit suite in both time zones on this branch (first run in progress).
+- Full browser suite on this branch. One run of `tests/e2e.cjs` stopped on a 30-second page-load timeout while the machine load was above 150; it must be rerun on a quiet machine before it is called a pass or a fail.
+- Kit probes rerun after the helpers are merged.
+- Screenshots from a test build.
+- No clinician has reviewed anything here. No register is filled.
