@@ -278,6 +278,7 @@ const hybridMod = () => (hybridUI ||= retryImport(import('./hybrid-ui.js'), () =
 const cycleMod = () => (cycleUI ||= retryImport(import('./cycle/ui.js'), () => { cycleUI = null; }).then(m => { m.initCycle({ root: $('#cycleRoot'), toast, onTracking: () => applyCycleFlag(), onLifeStage: x => { // 23 Dec 2026 (female brief): x.permission is her Cycle "use for my plan" answer; x.withdraw removes everything Cycle passed on before
     let ch = (S.profile.cyclePlan?.permission ?? null) !== (x.permission ?? null); if (ch) S.profile.cyclePlan = { permission: x.permission ?? null, at: Date.now() };
     if (x.withdraw) ch = lifestage.dropLifeStage(S.profile, 'cycle') || ch;
+    if (x.withdraw || 'urgent' in x) ch = maternalFromCycle(S, { urgent: !x.withdraw && x.urgent === true, now: Date.now() }) || ch; // a bare yes/no, with her plan permission only (js/maternal-urgent.js)
     else ch = !!(lifestage.setBreastfeeding(S.profile, 'cycle', x.breastfeeding) | (x.stage ? lifestage.setLifeStage(S.profile, 'cycle', x.stage) : false)) || ch;
     if (ch) { stageChanged(); try { dayBrainUI.refresh({ force: true }).catch(() => {}); } catch {} } } /* one life stage everywhere (13 Dec 2026 review, R2) */ }); return m; }));
 import { readFlags, setFlag } from './cycle/flags.js';
@@ -286,6 +287,7 @@ import * as journey from './journey.js';
 import * as laterq from './laterq.js';
 // Audit fixes, 23 Dec 2026 (journey): the health question, the safety check, who the plan is for, exercise limits.
 import * as HIU from './health-intake-ui.js';
+import { fromCycle as maternalFromCycle } from './maternal-urgent.js';
 import * as LCU from './lifestage-card-ui.js'; // 23 Dec 2026 (female brief): the "Cycle & life stage" card, Home's stage card and the urgent warning signs
 import * as SRES from './stage-resolver.js';
 import { lastTiltLine, signInEmail } from './signup-uses.js';

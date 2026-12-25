@@ -18,6 +18,7 @@ import { crisisLine, ambulanceLine, NUMBERS } from './safety.js';
 import { countryId } from './helpnow.js';
 import { retrieve, kbAnswer, promptSections } from './muhammad-knowledge.js';
 import { isCrisis, isDistress, safetyRoute, ageFrom, SAFETY_TEXT, canon, CHEST, undenied } from './muhammad-safety.js';
+import { chatRoute as maternalRoute } from './maternal-urgent.js'; // urgent warning signs in pregnancy and after a birth (25 Dec 2026, Twin brief 06)
 
 export const DEFAULT_NAME = 'Muhammad';
 export const DEMO_CHAT = 'qk_demo_chat'; // the preview chat on this phone (no server)
@@ -470,9 +471,10 @@ const PRICE = /\b(price|cost|free|subscription|fees?|kitne|paise|paisay|premium|
  *   { reason: null }           nothing fixed: the rules, the app knowledge or the model may answer.
  * Typos in safety words are corrected first ("prgnant", "stroids"). ctx: { age }
  */
-export function preRoute(text, { age = null, coachName = 'QK', country = null } = {}) {
+export function preRoute(text, { age = null, coachName = 'QK', country = null, stage = null } = {}) {
   const t = String(text || ''), L0 = langOf(t), lang = L0 === 'roman' || L0 === 'ur' ? 'roman' : 'en';
   if (isCrisis(t)) return { reason: 'Feeling unsafe' };
+  const mat = maternalRoute(t, { stage }); if (mat) return { reason: 'Red flag', kind: 'maternal', reply: mat.body }; // "pregnant and can't keep fluids down": immediate help, before any other answer (js/maternal-urgent.js)
   // Check actual symptoms before unrelated requests, even in a mixed message. A symptom the person says did not happen
   // ("I did not faint") is left out; any other symptom in the same message still counts (js/muhammad-safety.js undenied).
   const u = undenied(t);
@@ -516,10 +518,11 @@ export function handoverBody(text, reason, coachName = 'QK', opts = {}) {
 }
 
 /** Muhammad's reply when the server isn't there to answer. { body, topic, forQK } */
-export function offlineReply(text, { name = '', coachName = 'QK', last = null, age = null, sex = null, style = 'match', country = null } = {}) {
+export function offlineReply(text, { name = '', coachName = 'QK', last = null, age = null, sex = null, style = 'match', country = null, stage = null } = {}) {
   const t = String(text || ''), co = { country };
   const L0 = langOf(t), lang = L0 === 'roman' || L0 === 'ur' ? 'roman' : 'en';
-  const pre = preRoute(t, { age, coachName, country });
+  const pre = preRoute(t, { age, coachName, country, stage });
+  if (pre.kind === 'maternal') return { body: pre.reply, topic: 'safety', forQK: pre.reason, safety: 'maternal' };
   if (pre.kind === 'support') return {body: pre.reply, topic: 'lift'};
   if (pre.reason === 'Red flag') return {body: handoverText(t,pre.reason,coachName,co),topic:'qk',forQK:pre.reason};
   if (pre.reply) return { body: pre.reply, topic: pre.kind === 'medical-app' ? 'app' : 'safety', forQK: pre.flag || undefined, safety: pre.kind === 'medical-app' ? undefined : pre.kind, entry: pre.entry || (pre.kind === 'price' ? 'price.what' : undefined) };

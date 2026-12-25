@@ -343,7 +343,7 @@ function render() {
   const planPerm = M.planPermission(s);
   if (onLifeStage) try {
     if (planPerm === 'no') onLifeStage({ withdraw: true, permission: 'no' });
-    else if (planPerm === 'yes') { const a = new Set(s.setup?.affects || []), bf = a.has('breastfeeding'); onLifeStage({ permission: 'yes', breastfeeding: bf, stage: { pregnant: a.has('pregnant') || !!s.situation?.pregnant, breastfeeding: bf, postpartum: a.has('recentBaby') || (!!s.situation?.postpartum && !s.situation?.pregnant) } }); }
+    else if (planPerm === 'yes') { const a = new Set(s.setup?.affects || []), bf = a.has('breastfeeding'); onLifeStage({ permission: 'yes', breastfeeding: bf, urgent: (() => { try { return PG.urgentFindingOpen(s, today); } catch { return false; } })(), stage: { pregnant: a.has('pregnant') || !!s.situation?.pregnant, breastfeeding: bf, postpartum: a.has('recentBaby') || (!!s.situation?.postpartum && !s.situation?.pregnant) } }); }
     else if (s.setup) onLifeStage({ permission: null, breastfeeding: cycleSays(s.setup), stage: cycleStage(s.setup) });
   } catch { /* the cycle screen still draws */ }
   const tempShift = f.temperatureResearch && est.lastStart ? retrospectiveShift(s, est.lastStart, addDays(today, 1)) : null;
@@ -535,7 +535,7 @@ function logHTML(s, today) {
     <div class="btn-row"><button class="ghost" type="button" data-act="logStart">Period started</button><button class="ghost" type="button" data-act="logEnd">Period ended</button><button class="ghost" type="button" data-act="logSpotting">Spotting</button></div>
     <div class="grid2" id="cyFlowRow"><label class="field">Flow, if you are on your period<select id="cyFlow"><option value="">Not logged</option>${Object.entries(M.FLOW).map(([v, l]) => `<option value="${v}" ${d.flow === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="field">${esc(M.IMPACT_QUESTIONS.flowImpact)}<select id="cyFlowImpact"><option value="">Not logged</option>${Object.entries(M.IMPACT).map(([v, l]) => `<option value="${v}" ${d.flowImpact === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
-    ${cats.length ? `<div class="grid2">${cats.map(([k, c]) => `<label class="field">${c.label}<select data-sym="${k}"><option value="">Not logged</option>${c.options.map(([v, l]) => `<option value="${v}" ${d[k] === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}${M.categoryOn(s, 'pain') ? `<label class="field">${esc(M.IMPACT_QUESTIONS.painImpact)}<select id="cyPainImpact"><option value="">Not logged</option>${Object.entries(M.IMPACT).map(([v, l]) => `<option value="${v}" ${d.painImpact === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}</div>` : '<p class="muted small">Symptom logging is off. You can switch categories on in settings below.</p>'}
+    ${cats.length ? `<div class="grid2">${cats.map(([k, c]) => `<label class="field">${c.label}<select data-sym="${k}"><option value="">Not logged</option>${c.options.map(([v, l]) => `<option value="${v}" ${d[k] === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}${M.categoryOn(s, 'pain') ? `<label class="field">${esc(M.IMPACT_QUESTIONS.painImpact)}<select id="cyPainImpact"><option value="">Not logged</option>${Object.entries(M.IMPACT).map(([v, l]) => `<option value="${v}" ${d.painImpact === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}${M.categoryOn(s, 'nausea') ? `<label class="field">${esc(PG.FLUIDS_QUESTION)}<select id="cyKeepFluids"><option value="">Not logged</option>${Object.entries(M.KEEP_FLUIDS).map(([v, l]) => `<option value="${v}" ${d.keepFluids === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}</div>` : '<p class="muted small">Symptom logging is off. You can switch categories on in settings below.</p>'}
     ${impactHTML(impactOn(s, today))}
     ${lhOn(s) ? `<label class="field">Ovulation test (LH), as you read it<select id="cyLh"><option value="">Not logged</option>${Object.entries(M.LH_RESULTS).map(([v, l]) => `<option value="${v}" ${d.lh === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
     <div class="btn-row"><label class="check"><input type="checkbox" id="cyUnwell" ${d.unwell ? 'checked' : ''}> Unwell</label><label class="check"><input type="checkbox" id="cyTravel" ${d.travel ? 'checked' : ''}> Travelling</label></div>
@@ -588,13 +588,18 @@ function companionHTML(s, today, est, f) {
 /* Pregnancy and postpartum modes (js/cycle/pregnancy.js, flag pregnancyMode). Prototype; wording awaiting clinician
    review. Warning signs are always one tap away; sources are shown. */
 const srcList = xs => `<details><summary class="linkbtn">Where this comes from</summary><ul class="issues small">${xs.map(x => `<li>${x.doi ? `<a href="https://doi.org/${esc(x.doi)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>` : `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>`}</li>`).join('')}</ul></details>`;
+/* An alert line (js/cycle/pregnancy.js). An urgent finding is drawn first and loudest; the fluids question is answered
+   with one tap, here, privately (25 Dec 2026, Twin brief 06). */
+const alertHTML = a => (a.ask === 'keepFluids'
+  ? `<div class="stack cy-alert" id="cyFluidsAsk" style="gap:6px"><b class="small">${esc(a.text)}</b><div class="btn-row"><button class="ghost" type="button" data-act="fluidsYes">Yes</button><button class="stop" type="button" data-act="fluidsNo">No</button></div></div>`
+  : `<p class="small cy-alert${a.finding ? ' cy-urgent' : ''}" role="alert"${a.finding ? ' data-urgent="1"' : ''}><b>${esc(a.text)}</b></p>`);
 const warnList = (id, intro, signs) => `<details id="${id}"><summary class="linkbtn"><b>Urgent warning signs</b></summary><div class="stack small" style="margin-top:6px"><p class="cy-alert"><b>${esc(intro)}</b></p><ul class="issues">${signs.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div></details>`;
 function pregnancyCardsHTML(s, today) {
   const out = [], p = PG.pregnancyToday(s, today), pp = PG.postpartumToday(s, today), day = s.days[today] || {};
   if (p) out.push(`<div class="card stack" id="cyPregnancy"><span class="eyebrow">Pregnancy · prototype · awaiting clinician review</span>
     <h2 class="display h2">${esc(p.weeksText)}</h2><p class="small">Trimester ${p.trimester} · due date ${esc(human(p.dueDate))} (${p.daysToDue >= 0 ? `${p.daysToDue} days to go` : `${-p.daysToDue} days ago`})</p>
     ${p.stageNote ? `<p class="small"><b>${esc(p.stageNote)}</b></p>` : ''}
-    ${PG.pregnancyAlerts(s, day).map(a => `<p class="small cy-alert" role="alert"><b>${esc(a.text)}</b></p>`).join('')}
+    ${PG.pregnancyAlerts(s, day).map(alertHTML).join('')}
     <p class="muted small">${esc(p.dueNote)}</p>
     ${warnList('cyPregWarn', p.warningIntro, p.warningSigns)}
     <div class="grid2"><label class="field">Birth date<input type="date" id="cyBirthDate" value="${today}" max="${today}"></label><button class="ghost" type="button" data-act="pregBirth">My baby was born</button></div>
@@ -605,7 +610,7 @@ function pregnancyCardsHTML(s, today) {
     ${srcList(p.sources)}</div>`);
   if (pp) out.push(`<div class="card stack" id="cyPostpartum"><span class="eyebrow">After the birth · prototype · awaiting clinician review</span>
     <h2 class="display h2">${esc(pp.weeksText)} since the birth</h2>
-    ${PG.postpartumAlerts(s, day).map(a => `<p class="small cy-alert" role="alert"><b>${esc(a.text)}</b></p>`).join('')}
+    ${PG.postpartumAlerts(s, day).map(alertHTML).join('')}
     ${[pp.bleedingNote, pp.moodNote, pp.checkNote, pp.periodsNote, pp.yearNote].filter(Boolean).map(t => `<p class="small">${esc(t)}</p>`).join('')}
     <p class="muted small">Switch on "Bleeding after birth" and "Pain where you are healing" in settings to log them.</p>
     ${warnList('cyPpWarn', pp.warningIntro, pp.warningSigns)}
@@ -674,7 +679,7 @@ function historyHTML(s) {
   const lastStart = s.periods.at(-1)?.start, t = localToday();
   const current = lastStart && (!cs.length || cs.at(-1).nextStart === lastStart) ? [{ start: lastStart, length: diffDays(lastStart, t) + 1, current: true }] : [];
   const syms = [...cs.slice(-4), ...current].reverse().map(c => {
-    const e = []; for (let i = 0; i < c.length; i++) { const day = s.days[addDays(c.start, i)]; if (!day) continue; const parts = Object.entries(day).filter(([k]) => k in M.CATEGORIES || k === 'bleeding' || M.EXTRA_FIELDS.includes(k) || (k === 'lh' && forPerson(flags(), s).lhTests)).map(([k, v]) => `${k === 'bleeding' ? v : k === 'flow' ? `flow ${M.FLOW[v].toLowerCase()}` : k === 'flowImpact' ? `bleeding got in the way: ${v}` : k === 'painImpact' ? `pain stopped usual things: ${v}` : k === 'lh' ? `LH test ${M.LH_RESULTS[v].toLowerCase()}` : M.CATEGORIES[k].label.toLowerCase() + ' ' + v}`); if (parts.length) e.push(`d${i + 1}: ${parts.join(', ')}`); }
+    const e = []; for (let i = 0; i < c.length; i++) { const day = s.days[addDays(c.start, i)]; if (!day) continue; const parts = Object.entries(day).filter(([k]) => k in M.CATEGORIES || k === 'bleeding' || M.EXTRA_FIELDS.includes(k) || (k === 'lh' && forPerson(flags(), s).lhTests)).map(([k, v]) => `${k === 'bleeding' ? v : k === 'flow' ? `flow ${M.FLOW[v].toLowerCase()}` : k === 'flowImpact' ? `bleeding got in the way: ${v}` : k === 'painImpact' ? `pain stopped usual things: ${v}` : k === 'keepFluids' ? `can keep drinks down: ${v}` : k === 'lh' ? `LH test ${M.LH_RESULTS[v].toLowerCase()}` : M.CATEGORIES[k].label.toLowerCase() + ' ' + v}`); if (parts.length) e.push(`d${i + 1}: ${parts.join(', ')}`); }
     return `<div class="row"><div><b>${human(c.start)}${c.current ? ' (current)' : ''}</b><div class="muted small">${e.length ? esc(e.join(' · ')) : 'No day logs in this cycle'}</div></div></div>`;
   }).join('');
   return `<details class="card" id="cyHistory"><summary><span class="eyebrow">Your history</span></summary><div class="stack" style="margin-top:10px">
@@ -915,6 +920,8 @@ async function onClick(e) {
     pauseAll: () => act((s, t) => { s.settings.remindersPausedUntil = s.settings.remindersPausedUntil && s.settings.remindersPausedUntil >= t ? null : addDays(t, 6); }),
     ackDue: () => act((s, t) => markDelivered(s, ds.id, t)),
     notifPerm: async () => { if (typeof Notification === 'undefined') return toast('Notifications aren\'t supported here.'); toast((await Notification.requestPermission()) === 'granted' ? 'Notifications allowed' : 'Notifications not allowed'); },
+    fluidsYes: () => act((s, t) => M.logDay(s, t, { keepFluids: 'yes' }, { today: t }), 'Saved'),
+    fluidsNo: () => act((s, t) => M.logDay(s, t, { keepFluids: 'no' }, { today: t }), 'Saved. Please get help now'),
     planYes: () => act(s => M.setPlanPermission(s, true), 'Your plan now works around this'),
     planNo: () => act(s => M.setPlanPermission(s, false), 'Kept private. Nothing leaves Cycle'),
     researchYes: () => act(s => M.setResearchPermission(s, true), 'Research features allowed'),
@@ -964,7 +971,7 @@ function daySnapshot() {
   for (const [id, k] of [['#cyAlcohol', 'alcohol'], ['#cyLateNight', 'lateNight'], ['#cyRoomTemp', 'hotOrColdRoom']]) { const el = root.querySelector(id); if (el) f[k] = el.checked; } // only when shown
   root.querySelectorAll('[data-sym]').forEach(x => { f[x.dataset.sym] = x.value || null; });
   const lh = root.querySelector('#cyLh'); if (lh) f.lh = lh.value || null;
-  for (const [id, k] of [['#cyFlow', 'flow'], ['#cyFlowImpact', 'flowImpact'], ['#cyPainImpact', 'painImpact']]) { const el = root.querySelector(id); if (el) f[k] = el.value || null; } // only when shown
+  for (const [id, k] of [['#cyFlow', 'flow'], ['#cyFlowImpact', 'flowImpact'], ['#cyPainImpact', 'painImpact'], ['#cyKeepFluids', 'keepFluids']]) { const el = root.querySelector(id); if (el) f[k] = el.value || null; } // only when shown
   if (root.querySelector('#cyImpactRow')) { const r = root.querySelector('input[name="cyImpact"]:checked'); f.impact = r && r.value !== '' ? Number(r.value) : null; } // kept out of logDay (impact.js)
   return f;
 }
@@ -974,7 +981,7 @@ function loadDayForm(date) {
   if (!date) return;
   const d = repo.read().days[date] || {};
   root.querySelectorAll('#cyLog [data-sym]').forEach(x => { x.value = d[x.dataset.sym] || ''; });
-  for (const [id, k] of [['#cyLh', 'lh'], ['#cyFlow', 'flow'], ['#cyFlowImpact', 'flowImpact'], ['#cyPainImpact', 'painImpact']]) { const el = root.querySelector(id); if (el) el.value = d[k] || ''; }
+  for (const [id, k] of [['#cyLh', 'lh'], ['#cyFlow', 'flow'], ['#cyFlowImpact', 'flowImpact'], ['#cyPainImpact', 'painImpact'], ['#cyKeepFluids', 'keepFluids']]) { const el = root.querySelector(id); if (el) el.value = d[k] || ''; }
   for (const [id, k] of [['#cyUnwell', 'unwell'], ['#cyTravel', 'travel'], ['#cyAlcohol', 'alcohol'], ['#cyLateNight', 'lateNight'], ['#cyRoomTemp', 'hotOrColdRoom']]) { const el = root.querySelector(id); if (el) el.checked = !!d[k]; }
   const iv = impactOn(repo.read(), date); root.querySelectorAll('input[name="cyImpact"]').forEach(x => { x.checked = x.value === String(iv ?? ''); });
 }
