@@ -75,6 +75,9 @@ export function makeApi(t) {
     venueReview: (id, action, source = null, days = null) => call('club_venue_review', { rep: id, action, src: source, days }),
     venueUpdates: () => call('club_venue_updates'),
     venueQueue: () => call('club_venue_queue'),
+    goalConsent: (gid, on = true) => call('club_goal_consent', { gid, is_on: !!on }),
+    exportStageC: () => call('club_c_export'),
+    deleteStageC: () => call('club_c_delete_mine'),
   };
 }
 

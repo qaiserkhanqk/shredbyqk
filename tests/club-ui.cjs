@@ -76,6 +76,8 @@ const FLAGS = JSON.stringify({ clubResponses: true, planTest: true, changeReview
     await p.goto('https://shred.local' + page); await p.waitForTimeout(700);
     return { c, p };
   }
+  const SHOTS = process.env.CLUB_SHOTS ? path.join(J.ROOT, 'docs/community/screens') : null; if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+  const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `${engine}-${name}.jpg`), type: 'jpeg', quality: 55 }).catch(() => {}); };   // CLUB_SHOTS=1: small pictures for the founder report
   const tap = async (p, sel, n) => { await p.click(sel); if (n) n.taps++; await p.waitForTimeout(450); };
   const sheet = p => p.evaluate(() => (document.querySelector('#clubSheet')?.innerText || '').replace(/\s+/g, ' ').trim());
   const mine = p => J.state(p);
@@ -90,7 +92,7 @@ const FLAGS = JSON.stringify({ clubResponses: true, planTest: true, changeReview
     if (flags) { await p.evaluate(f => localStorage.setItem('shred_club_flags_v1', f), flags); await p.reload({ waitUntil: 'domcontentloaded' }); await p.waitForTimeout(1500); }
     return { c, p, name, uid: P[name] };
   }
-  const openClub = async (m, n) => { await tap(m.p, '#meBtn', n); await m.p.waitForSelector('#clubCard', { timeout: 8000 }); await tap(m.p, '#clubCard [data-club=open]', n); await m.p.waitForFunction(() => !/Loading/.test(document.querySelector('#clubSheet')?.innerText || 'Loading'), null, { timeout: 8000 }).catch(() => {}); await m.p.waitForTimeout(300); };
+  const openClub = async (m, n) => { if (!n) await m.p.evaluate(() => { const r = document.querySelector('#rsheet'); if (r && !r.hidden) document.querySelector('#rsheetBack').click(); }); await tap(m.p, '#meBtn', n); await m.p.waitForSelector('#clubCard', { timeout: 8000 }); await tap(m.p, '#clubCard [data-club=open]', n); await m.p.waitForFunction(() => !/Loading/.test(document.querySelector('#clubSheet')?.innerText || 'Loading'), null, { timeout: 8000 }).catch(() => {}); await m.p.waitForTimeout(300); };
   const coachApi = (await import('../js/community/api.js')).makeApi({ rpc: (n, a) => rpc(P.coach, n, a) });
   const code = () => coachApi.invite(club);
   const rpcOf = (uid, name) => sent.filter(s => s.uid === uid && (!name || s.name === name));
@@ -119,6 +121,7 @@ const FLAGS = JSON.stringify({ clubResponses: true, planTest: true, changeReview
     await p.selectOption('#ccTpl', 'time-short'); await p.fill('#ccTitle', 'Late finish at work? Here is how to keep this week manageable.'); await p.fill('#ccBody', 'If time is short today, look at a shorter version of your own session before you skip it. Your programme stays as it is.');
     await p.click('#clubCoach [data-cc=examples]'); await p.waitForTimeout(300);
     const ex = await p.evaluate(() => document.querySelector('#ccExamples')?.innerText.replace(/\s+/g, ' ') || '');
+    await p.evaluate(() => document.querySelector('#clubCoach').scrollIntoView()); await shot(p, 'coach-preview');
     check('coach page: the preview shows the same response as five different outcomes, marked as made-up situations', /20 minutes instead of 45/.test(ex) && /shortest session is 20 minutes/.test(ex) && /stays a rest day/.test(ex) && /coach set/.test(ex) && /Training is off/.test(ex) && /made-up situations/.test(ex), ex);
     check('…and the words the coach typed survived the preview', (await p.inputValue('#ccTitle')).startsWith('Late finish') && (await p.inputValue('#ccBody')).length > 40);
     await p.click('#clubCoach [data-cc=save]'); await p.waitForTimeout(900);
@@ -143,14 +146,17 @@ const FLAGS = JSON.stringify({ clubResponses: true, planTest: true, changeReview
     const full = (await mine(p)).decision?.pending?.from?.minutes; await p.evaluate(() => document.querySelector('#rsheet [data-dt=keep]')?.click()); await p.waitForTimeout(400);
     check('the app\'s own shorter-session sheet gives a full length to compare with', full > 30, String(full));
     const n = { taps: 0 }; await openClub(sara, n);
+    await shot(p, 'member-not-in-club');
     check('Community opens from Me in two taps, before any workout', n.taps === 2 && /not in a club/.test(await sheet(p)), await sheet(p));
     await p.fill('#clubCode', await code()); await tap(p, '#clubSheet [data-club=join]'); await p.waitForTimeout(800);
     const s = await sheet(p);
+    await shot(p, 'sara-response');
     check('Sara joins with a code and sees ONE response, with its author, role and dates', /QK Morning Club/.test(s) && /QK coach response · QK, QK coach/i.test(s) && /Late finish at work/.test(s) && /Published .* until /.test(s) && (await p.$$('#clubSheet [data-response]')).length === 1, s);
     check('…the optional question is there, marked private', /This week's question · optional/i.test(s) && /private and never changes your plan/.test(s));
     const planBefore = JSON.stringify((await mine(p)).plan);
     const t = { taps: 0 }; await tap(p, '#clubSheet [data-club^="see:"]', t);
     const pv = await sheet(p);
+    await shot(p, 'sara-option-preview');
     check('"See my option" opens a private preview, never an edit: nothing is changed or reserved yet', /My option · private/i.test(pv) && /What changes/i.test(pv) && /What stays/i.test(pv) && /Keep my plan/.test(pv) && /Only you see this/.test(pv) && !(await mine(p)).timeCap && !rpcOf(P.sara, 'club_reserve').length, pv);
     check(`…it is her own: the same ${full}-minute session her own sheet shows`, new RegExp(`instead of ${full}\\.`).test(pv), pv);
     await tap(p, '#clubSheet [data-club=accept]', t); await p.waitForTimeout(900);
@@ -188,17 +194,19 @@ const FLAGS = JSON.stringify({ clubResponses: true, planTest: true, changeReview
     const p = ali.p; await openClub(ali); await p.fill('#clubCode', await code()); await tap(p, '#clubSheet [data-club=join]'); await p.waitForTimeout(700);
     await tap(p, '#clubSheet [data-club^="see:"]'); await tap(p, '#clubSheet [data-club="mins:10"]');
     const s = await sheet(p);
+    await shot(p, 'ali-move-or-rest');
     check('Ali, ten minutes: move or rest, read from the live 20-minute rule; no workout is invented and nothing can be accepted', /shortest session is 20 minutes/.test(s) && /Move it or rest today/.test(s) && /Keep my plan/.test(s) && !(await p.$('#clubSheet [data-club=accept]')), s);
     await tap(p, '#clubSheet [data-club=keep]');
     check('…"Keep my plan" reserves nothing and writes nothing', !rpcOf(P.ali, 'club_reserve').length && !(await mine(p)).timeCap && !(await mine(p)).club?.ops?.[rid] && /Kept as planned/.test(await p.textContent('#toast')));
     check('Ali never received anything about Sara', !JSON.stringify(await p.evaluate(() => window.__qkClub.state())).includes(P.sara) && !/sara/i.test(await sheet(p)));
   }
   {
-    const m = await member('hira', S => { S.plan = { ...(S.plan || {}), days: [1, 5] }; }); const p = m.p;
+    const m = await member('hira', S => { S.holdDays = ['2026-12-16']; }); const p = m.p;   // her own hold on training today
     await openClub(m); await p.fill('#clubCode', await code()); await tap(p, '#clubSheet [data-club=join]'); await p.waitForTimeout(700);
     await tap(p, '#clubSheet [data-club^="see:"]');
     const s = await sheet(p);
-    check('Hira, scheduled rest: her rest stays; there is nothing to accept', /stays a rest day|not a gym session/.test(s) && !(await p.$('#clubSheet [data-club=accept]')) && !(await mine(p)).timeCap, s);
+    await shot(p, 'hira-no-action');
+    check('Hira, training on hold today: a correct no-action answer; there is nothing to accept', /Training is off|nothing to change|stays a rest day|not a gym session/.test(s) && !(await p.$('#clubSheet [data-club=accept]')) && !(await mine(p)).timeCap, s);
     check('…she skipped the question and still got the response', !(await su(`select 1 from public.club_votes where user_id = $1`, [P.hira])).length);
     await m.c.close();
   }
@@ -207,6 +215,7 @@ const FLAGS = JSON.stringify({ clubResponses: true, planTest: true, changeReview
     await openClub(m); await p.fill('#clubCode', await code()); await tap(p, '#clubSheet [data-club=join]'); await p.waitForTimeout(700);
     await tap(p, '#clubSheet [data-club^="see:"]');
     const s = await sheet(p), locked = await p.evaluate(() => (window.__qkDecision()?.blocked || []).some(x => /coach/.test(x.reason || '')) || null);
+    await shot(p, 'bilal-coach-lock');
     check('Bilal, coach lock: only the private "Message my coach" route; nothing to accept', /Your coach set today's session/.test(s) && /Message my coach/.test(s) && !(await p.$('#clubSheet [data-club=accept]')), `${s} | decision says locked: ${locked}`);
     await tap(p, '#clubSheet [data-club="route:coach"]'); await p.waitForTimeout(500);
     check('…which opens the existing private coach messages, not the assistant', await p.evaluate(() => document.querySelector('#coachLink')?.open === true && document.querySelector('#progress')?.classList.contains('on')));
@@ -249,6 +258,7 @@ const FLAGS = JSON.stringify({ clubResponses: true, planTest: true, changeReview
     const before = await scores(), planBefore = JSON.stringify((await mine(p)).plan), progBefore = JSON.stringify((await mine(p)).program || null);
     await openClub(sara); await tap(p, '#clubSheet [data-club="go:challenge"]');
     let s = await sheet(p);
+    await shot(p, 'challenge-commitment');
     check('the challenge shows her own commitment, from her own plan, and what stays', /Your part is your own plan/.test(s) && /Every day counts the same/.test(s) && /What stays: .*leaderboard points, wins and awards/.test(s) && /Join privately/.test(s), s);
     await tap(p, '#clubSheet [data-club=chjoin]'); await p.waitForTimeout(700); s = await sheet(p);
     check('joined privately: 0 of 30, and today is not counted because the session is not finished', /0 of 30 days counted/.test(s) && /not finished yet/.test(s) && !(await p.$('#clubSheet [data-club^="claim:"]')), s);
@@ -291,6 +301,7 @@ const FLAGS = JSON.stringify({ clubResponses: true, planTest: true, changeReview
     await openClub(sara); await tap(p, '#clubSheet [data-club="go:group"]');
     check('his "no" is private: Sara still sees "sent"', /You asked: .* · sent/.test(await sheet(p)) && !/declin/i.test(await sheet(p)), await sheet(p));
     await p.fill('#clubWinName', 'Sara'); await tap(p, '#clubSheet [data-club=winpreview]');
+    await shot(p, 'group-share-preview');
     check('before sharing she sees the exact words and the exact audience', /Sara showed up today/.test(await sheet(p)) && /Shown to: the 2 people in "Morning two"/.test(await sheet(p)) && (await su(`select count(*)::int n from public.club_wins`))[0].n === 0);
     await tap(p, '#clubSheet [data-club^="winsend:"]'); await p.waitForTimeout(600);
     await openClub(ali); await tap(a, '#clubSheet [data-club="go:group"]'); await tap(a, '#clubSheet [data-club^="cheer:"]'); await p.waitForTimeout(500);
@@ -307,6 +318,7 @@ const FLAGS = JSON.stringify({ clubResponses: true, planTest: true, changeReview
     check('"Test this plan" is a quiet link inside the existing plan details', !!link && await p.evaluate(() => document.querySelector('#clubPlanTest').className === 'linkbtn'));
     const before = await snap(); await tap(p, '#clubPlanTest');
     const s = await sheet(p);
+    await shot(p, 'plan-test');
     check('it says what it could and could not check, with no chance or promise', /Would this plan have fitted\?/.test(s) && /What was checked/.test(s) && !/%|chance|likely|guarantee/i.test(s), s);
     await tap(p, '#clubSheet [data-pt=close]');
     check('opening and closing it changed nothing', await snap() === before);
