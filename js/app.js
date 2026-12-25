@@ -5908,7 +5908,7 @@ function openScreenRunner(msg = '') {
 // frozen, and checked again after the reading is worked out, before it is saved and when the app comes back. A check
 // that was cancelled, timed out, backgrounded or overtaken by a safety hold or another programme writes nothing.
 const romMember = () => (cloud?.signedIn ? cloud.uid : 'local');
-const romStop = () => { try { const p = S.rehab?.active; return !!RSTOP.exerciseBlock(S, { scan: p && scanRulesOn() ? scanDecide(S.rehab.imaging || [], { phase: p.phase }) : null, gate: gateNow() }); } catch { return true; } };
+const romStop = () => { try { const p = S.rehab?.active; return !!RSTOP.exerciseBlock(S, { scan: scanNow(p), gate: gateNow() }); } catch { return true; } };
 function romRequest(kind, romId, side, method) {
   const req = IRC.openRequest(S, { kind, romId, side, def: ROM_TESTS[romId], method, member: romMember(), device: navigator.userAgent, now: Date.now() });
   if (!req) { toast('This check could not be started. Choose the side and try again.'); return null; }
