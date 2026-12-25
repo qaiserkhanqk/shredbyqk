@@ -106,7 +106,9 @@ export const STORES = {
   // shred_qk_v1_unreadable (22 Dec 2026, js/store.js): the kept copy of saved data that could not be read at start.
   // It is that person's history, unparsed, so it keeps the phone with its owner (an unreadable value counts as held).
   // shred_drafts_v1 (22 Dec 2026, js/drafts.js): notes and messages typed but not yet saved.
-  personal: ['shred_qk_v1_unreadable', 'shred_drafts_v1', 'shred_signup_draft', 'shred_perflab_v1', 'pulseLogs', 'pulseLog', 'qk_trackcompare_log', 'shred_food_photo_v1', 'qk_demo_chat', 'shred_onboard_intent', 'shred_cycle_setup_pending', 'shred_energy_lighter', 'shred_cycle_offer_done', 'shred_rest_ok', 'shred_qk_v1_real'], // shred_cycle_offer_done, shred_rest_ok: a date each (js/cycle-care.js, js/reward-loop.js, 23 Dec 2026)
+  // shred_ig_local_user_v1 (25 Dec 2026, QK brief 02, js/app.js): the made-up account name the local test server signs
+  // in as. Read on localhost only. It names an account, so it is treated as personal and goes when the phone changes hands.
+  personal: ['shred_ig_local_user_v1', 'shred_qk_v1_unreadable', 'shred_drafts_v1', 'shred_signup_draft', 'shred_perflab_v1', 'pulseLogs', 'pulseLog', 'qk_trackcompare_log', 'shred_food_photo_v1', 'qk_demo_chat', 'shred_onboard_intent', 'shred_cycle_setup_pending', 'shred_energy_lighter', 'shred_cycle_offer_done', 'shred_rest_ok', 'shred_qk_v1_real'], // shred_cycle_offer_done, shred_rest_ok: a date each (js/cycle-care.js, js/reward-loop.js, 23 Dec 2026)
   // shred_genes (23 Dec 2026, js/genes.js): the member's own encrypted gene note and its key. Never in S, sync or backups.
   'personal-db': ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred_rehab_imaging', 'shred_genes', 'shred_voice_notes'], // shred_voice_notes: voice-note recordings (js/voice-note-ui.js, 23 Dec 2026)
   // The encrypted Cycle store (IndexedDB shred_cycle_keys, plus older 'shred_cycle_v1:' copies): presence is read by
@@ -121,6 +123,10 @@ export const STORES = {
     'shred_morning_flow_day',
     // QK Longevity preview switches only (js/lg-flags.js): on/off choices, no health data
     'shred_lg_flags_v1',
+    // 25 Dec 2026 (QK brief 02): test switches for the week of meals and "From Instagram" (js/weekplan.js,
+    // js/ig-flags.js), and the address of the local test server (js/app.js, read on localhost only). On/off choices and a
+    // localhost address; no health data. The shares themselves live in the member's record (S.food.ig), per account.
+    'shred_week_flags_v1', 'shred_ig_flags_v1', 'shred_ig_local_v1',
     // js/crash-guard.js (22 Dec 2026), sessionStorage only: "the error notice was shown this session" and a count of failed starts
     'shred_guard_shown', 'shred_guard_boot_fails',
     // food AI consent: kept per account inside the record (js/owner.js consentOf, 20 Dec 2026), so it is not one
