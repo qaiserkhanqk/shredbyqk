@@ -34,23 +34,45 @@ opened, until the app started and took it away. It is now taken off before the a
 
 ## What was measured
 
-Browser emulation of a phone: processor slowed four times, slow 4G. Not a phone result.
-The Mac was under heavy load from other chats (load 25 to 45 on 8 cores) for every figure below, so treat them as
-upper limits. A repeat on a quiet Mac is still owed.
+Browser emulation of a phone: processor slowed four times. Not a phone result.
+Measured 26 December on a quiet Mac (load 2 to 5 on 8 cores), five runs each. The range of the five runs is shown.
 
-| New person, slow 4G | Before | Now |
-|---|---|---|
-| Welcome buttons answer | about 21 to 24 s (when the app arrives) | 1.6 s and 2.1 s (two single runs) |
-| "Build my plan" to the first question | not possible before the app | 17 ms and 40 ms after the tap |
-| Whole app arrived | about 21 to 24 s | about 24 s (unchanged by this work) |
+**A new person's first open**
+
+| | Welcome buttons answer | Tap to first question | Whole app arrived |
+|---|---|---|---|
+| Before this work, slow 4G | 23.1 to 23.4 s (when the app arrives) | not possible | 23.1 to 23.4 s |
+| Files as committed, slow 4G | 1.24 to 1.32 s | 24 to 36 ms | 23.1 to 23.4 s |
+| Published copy, slow 4G | 1.07 to 1.12 s | 15 to 37 ms | 20.0 to 20.3 s |
+| Published copy, slow 4G, sent as the live site sends it (HTTP/2) | 1.02 to 1.07 s | 18 to 24 ms | 12.7 to 12.8 s |
+| Published copy, ordinary 4G | 0.73 to 0.82 s | 23 to 25 ms | 7.7 to 7.8 s |
+
+- The fourth row is the closest to what the live site will do on a poor connection.
+- The published copy (comments and spacing removed) saves about 3 seconds. That gain is now proven on a quiet Mac.
+- "Ordinary 4G" is a judgement of a typical connection (9 Mb/s), not a measured network.
+
+**A return visit** (files already on the phone): 2.2 to 2.8 s in every row. Not changed by this work.
 
 A sign-up begun before the app arrives ends with the same saved person, plan and screen as one begun after. The
 browser test compares them three ways (no early taps, early taps up to the age, early taps through the focus choice).
 
+## Tests on this version (26 December, quiet Mac)
+
+- Unit suite, one file at a time: Dubai 678 of 678, Karachi 676 of 678. The two Karachi failures are the study files
+  that refuse to run outside Dubai time by design. Seven timing checks failed under load and passed when rerun alone.
+- Syntax: all 730 files parse.
+- Browser tests: 17 of 20 pass, including the main journey test and the new first-open test (40 of 40).
+  The first-open test and the main journey test also pass on the published copy.
+- The three that do not pass are not caused by this work:
+  - `a11y` and one check in `entry-links` need a checking tool (axe-core) that is not installed on this Mac.
+  - `signup-branches` fails the same two checks on the code from before this work.
+  - `owner-restore` fails about half the time on the code from before this work too. The test deletes its backup file
+    before the browser has read it. With the file kept, it passed 4 of 4. Not fixed here.
+
 ## What cannot be done, and why
 
 **Nothing removes the first download on the website.** A phone that has never opened the app must fetch about 2 MB
-of it. Slow 4G carries about 0.2 MB a second, so that is 10 seconds at the very least. What can be done is to make
+of it. Slow 4G carries about 0.2 MB a second, so that is 10 seconds at the very least (measured: about 13). What can be done is to make
 sure the person is answering real questions during it, and that is what was built.
 
 Three ways to make the download itself shorter were measured and not taken:
@@ -76,7 +98,7 @@ Not measured on a phone.
 
 ## Not done or not verified
 
-- No measurement on a real phone, and none on a quiet Mac for the new figures.
+- No measurement on a real phone.
 - The release file has never run on GitHub. It now also opens the published copy and runs the first-open test.
 - The full sign-up (short path switched off): only the first question is served early; its "Next" is held.
 - A person who typed an age and is still in the box when the app arrives keeps the digits; this is tested. Speech,
