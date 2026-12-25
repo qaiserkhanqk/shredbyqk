@@ -40,9 +40,23 @@ const reopen = async (p, f) => {
     /* ---------- 1. Urgent warning sign, "I understand", programme starts ---------- */
     await tap('#condList [data-screen]');
     await answer(p, t => URGENT_Q.test(t)); await tap('#safetyGo');
-    check('urgent sign: the reviewed warning screen with "I understand"', await p.isVisible('#flagContinue'));
-    await tap('#flagContinue');
-    await tap('#skipCam'); await tap('#startPlan'); await p.waitForTimeout(400);
+    // 25 Dec 2026 (Digital Twin brief, requirement 11): this step used to tap "I understand — continue", skip the camera
+    // and start a programme on top of an urgent sign (a hot, red, swollen joint). That path is closed: an urgent sign now
+    // stops the start flow like an emergency one, with the advice and no way on to tests or a plan. The rest of this
+    // journey still needs a programme that carries an acknowledgement (people who started before this build have one),
+    // so that record is seeded below exactly as the old flow saved it.
+    check('urgent sign: the advice, and no way to continue to tests or a plan', !(await p.$('#flagContinue')) && await p.isVisible('#stopOk'));
+    await tap('#stopOk'); await p.waitForTimeout(200);
+    const g0 = await gate(p);
+    check('urgent sign at the start: kept, and exercise is held at once', g0.exercise === false && !!(await p.evaluate(() => window.__shred.S.rehab.warning)), JSON.stringify(g0));
+    await tap('#condList [data-screen]'); await p.waitForTimeout(200);
+    check('starting again while the warning is open shows the hold, not the questions or a plan', await p.isVisible('#startHeld') && !(await p.$('#flagList')) && !(await p.$('#startPlan')));
+    await tap('#stopOk');
+    await reopen(p, S => { const w = S.rehab.warning, now = Date.now();
+      S.rehab.active = { cond: 'pfp', startedAt: now, phase: 0, phaseStartedAt: now, injured: null, acts: [], psfs: [], usualMorning: 2, checkins: [], tests: [], kneeTests: [], notes: [], painLimit: 3, doseLevel: 'gentle', sessionsPerWeek: 3, lastReassessAt: now, flagAck: { at: w.at, level: w.level, hits: w.hits } }; });
+    await p.evaluate(() => window.__shred.tab('rehab')); await p.waitForTimeout(400);
+    const offered = await p.evaluate(() => ({ open: document.querySelectorAll('#rehabActive #rehabExList [data-train]').length, start: !!document.querySelector('#rehabActive #rsStart') }));
+    check('a programme carrying an open urgent warning: no exercise row opens and no Start', offered.open === 0 && !offered.start, JSON.stringify(offered));
     const ack = await p.evaluate(() => window.__shred.S.rehab.active?.flagAck);
     check('the acknowledgement is saved on the programme, unresolved', ack?.level === 'urgent' && !ack.resolved, JSON.stringify(ack));
     // 20 Dec 2026 (QK decision G): the banner no longer offers "Answer the safety questions again" as a way to clear it;
@@ -58,12 +72,14 @@ const reopen = async (p, f) => {
 
     /* ---------- 2. Every activity prompt reads the same restriction ---------- */
     let g = await gate(p);
-    check('one decision: no exercise and no steps, reason "warning"', g.exercise === false && g.steps === false && g.reason === 'warning', JSON.stringify(g));
+    // 25 Dec 2026: the same warning is also the neutral urgent finding 'joint' (js/exercise-safety.js), so the gate's
+    // first reason is the general 'doctor' line; 'warning' is still one of its reasons. Was: g.reason === 'warning'.
+    check('one decision: no exercise and no steps, the warning among the reasons', g.exercise === false && g.steps === false && g.reasons.includes('warning'), JSON.stringify(g));
     await p.evaluate(() => window.__shred.tab('today')); await p.waitForTimeout(500);
     const tc = await p.evaluate(() => `${document.querySelector('#tcEyebrow')?.textContent || ''} | ${document.querySelector('#tcLine')?.textContent || ''}`);
     check('Home: a strict rest day, no walk or workout suggested', /Rest today\.$/.test(tc) && !/walk|mobility|workout/i.test(tc), tc);
     const board = await p.evaluate(async () => { const L = await import('/js/leaderboard.js'); const r = L.weekScore(window.__shred.S); return { parts: r.suggestions.map(t => t.part), why: r.restriction?.reason }; });
-    check('leaderboard: no train or step challenge, and the reason is given', !board.parts.includes('train') && !board.parts.includes('steps') && board.why === 'warning', JSON.stringify(board));
+    check('leaderboard: no train or step challenge, and the reason is given', !board.parts.includes('train') && !board.parts.includes('steps') && ['doctor', 'warning'].includes(board.why), JSON.stringify(board));
     const rem = await p.evaluate(async () => { const R = await import('/js/reminders.js'), G = await import('/js/activity-gate.js'); const S = window.__shred.S;
       return R.upcomingTraining({ days: [0, 1, 2, 3, 4, 5, 6], time: '23:59' }, { skip: d => G.activityGate(S, { now: d.getTime() }).exercise === false }).length; });
     check('training reminders: none while it is open', rem === 0, rem);
@@ -71,7 +87,7 @@ const reopen = async (p, f) => {
     /* ---------- 3. Restart: the restriction survives a reload ---------- */
     await reopen(p);
     g = await gate(p);
-    check('after a reload: still held for the same reason', g.exercise === false && g.reason === 'warning', JSON.stringify(g));
+    check('after a reload: still held for the same reason', g.exercise === false && g.reasons.includes('warning'), JSON.stringify(g));
 
     /* ---------- 4-5. Later days (20 Dec 2026, QK decision G: replaces "a later day with no warning sign lifts it") ----------
      * Until a clinician approves a self-clearance protocol, nothing the person does on their own lifts an urgent warning:
@@ -79,11 +95,11 @@ const reopen = async (p, f) => {
     await reopen(p, S => { S.rehab.active.flagAck.at -= 2 * 864e5; S.rehab.warning.at -= 2 * 864e5; });
     await p.evaluate(() => window.__shred.tab('rehab')); await p.waitForTimeout(400);
     g = await gate(p);
-    check('two days later: still held, still for the warning', g.exercise === false && g.reason === 'warning', JSON.stringify(g));
+    check('two days later: still held, still for the warning', g.exercise === false && g.reasons.includes('warning'), JSON.stringify(g));
     check('two days later: still no re-answer button for a client (unsigned protocol, 23 Dec 2026 Codex P2)', !(await p.isVisible('#flagRecheck')));
     await tap('#endPlan'); await tap('#endYes'); await p.waitForTimeout(300);
     g = await gate(p);
-    check('after "End programme": still held (the warning is on the rehab record, not only the programme)', g.exercise === false && g.reason === 'warning', JSON.stringify(g));
+    check('after "End programme": still held (the warning is on the rehab record, not only the programme)', g.exercise === false && g.reasons.includes('warning'), JSON.stringify(g));
     check('rehab screen without a programme shows the warning and how it is cleared', /You reported a warning sign/.test(await p.textContent('#condList')) && /physio or doctor has checked this/.test(await p.textContent('#condList')));
     const after = await p.evaluate(() => window.__shred.S.rehab.history.at(-1));
     check('the ended programme keeps its acknowledgement history, unresolved', after.flagAck.level === 'urgent' && !after.flagAck.resolved);
@@ -95,10 +111,10 @@ const reopen = async (p, f) => {
     await answer(p, t => URGENT_Q.test(t)); await tap('#safetyGo');
     await tap('#stopOk'); await p.waitForTimeout(200);
     g = await gate(p);
-    check('urgent sign answered with "OK, I\'ll get checked first": kept, and training and steps are held', g.exercise === false && g.reason === 'warning', JSON.stringify(g));
+    check('urgent sign answered with "OK, I\'ll get checked first": kept, and training and steps are held', g.exercise === false && g.reasons.includes('warning'), JSON.stringify(g));
     await reopen(p);
     g = await gate(p);
-    check('…and still held after a reload', g.exercise === false && g.reason === 'warning');
+    check('…and still held after a reload', g.exercise === false && g.reasons.includes('warning'));
 
     /* ---------- 6. Urgent eye answer leads Longevity with no "Not now" ---------- */
     await reopen(p, S => { S.senses = { answers: { eyeUrgent: true }, answeredAt: Date.now() - 864e5 }; S.longevity = { ...(S.longevity || {}), deferred: { senses: Date.now() + 9 * 864e5 } }; });
