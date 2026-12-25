@@ -96,6 +96,7 @@ import * as TRX from './train-rx.js'; import * as TRXUI from './train-rx-ui.js';
 import { progressGate, mayAdvance } from './rehab-progress.js'; // 23 Dec 2026 (build 2): js/rehab-guard.js wired in; acts only once the physio's record is filled
 import * as RSTOP from './rehab-stop.js'; // 25 Dec 2026 (Digital Twin brief, requirement 11): the one rehab stop answer, asked again at every start
 import * as REHABNOW from './rehab-now-ui.js'; // 22 Dec 2026 (five-star, rehab): the hold leads, sessions by week, dated trend, why lines
+import * as IRD from './ir-daily-ui.js'; // 25 Dec 2026 (Injury & Recovery brief §01/§03, care helper): the one daily card and its sheets
 import * as SCAN from './rehab-scan-ui.js'; // tick-list rules: change the plan only with scanRules on (off until QK + physio sign docs/scan-rules-evidence.html)
 import { decide as scanDecide, filterExercises as scanFilter, phaseAllowed as scanPhaseOk } from './rehab-scan-rules.js';
 import { OUTCOME_MEASURES, measuresFor, recordOutcome, outcomeTrend, trendWords, LICENCE_NOTE } from './outcomes.js';
@@ -5934,7 +5935,7 @@ function renderRehabDashboard() {
   // Set to the measured range (js/rehab-range.js): not measured yet = the cautious versions.
   // Scan tick-list holds (cautious only): fewer exercises, a phase ceiling, or a stop. Null unless scanRules is on.
   const scan = scanRulesOn() ? scanDecide(S.rehab.imaging || [], { phase: p.phase }) : null;
-  const prof = rangeProfile(c, p.tests, { injured: p.injured }), rng = adaptExercises(scanFilter(phaseExercises(c, p.phase, { ...p, noImpact: !!condNow().noImpact }, { flare: flareOn(S, p) }), scan), prof);
+  const prof = rangeProfile(c, p.tests, { injured: p.injured }), rng = adaptExercises(IRD.permitList(scanFilter(phaseExercises(c, p.phase, { ...p, noImpact: !!condNow().noImpact }, { flare: flareOn(S, p) }), scan), p, c, launchFlag('irPermit')), prof);
   const runWaits = runHeld(c, p.phase, { ...p, noImpact: !!condNow().noImpact }); // 23 Dec 2026 (female brief): a running or impact step held back, with the one line that says why
   rng.list = scanFilter(rng.list, scan);
   const notMeasured = prof.filter(x => !x.measured && testGate(c, x.test, p).ok && !ROM_TESTS[x.test]?.sensorOnly);
@@ -6066,6 +6067,10 @@ function renderRehabDashboard() {
   // 22 Dec 2026 (five-star, rehab): js/rehab-now-ui.js puts the hold first, holds the exercise rows under a stop, and adds
   // sessions by week, the dated trend and the why lines. It reads this screen's own list and saves nothing.
   REHABNOW.mountRehabNow($('#rehabActive'), { S, scan, review, flagOpen: flagOpen(p.flagAck), list: rng.list, changes: rng.changes, flare: flareOn(S, p), save: saveFile, fileName: () => exportName(rehabRecord(p, S.profile), 'csv').replace(/\.csv$/, '') });
+  // 25 Dec 2026 (Injury & Recovery brief §01, care helper): the one daily card. js/ir-daily-ui.js re-heads the session
+  // card drawn above (same ids) or names the single next step; whether Start may show is asked of js/rehab-stop.js and
+  // today's decision again. Switch: irDailyCard (js/launch-flags.js). Off: this screen as it was.
+  if (launchFlag('irDailyCard')) { try { IRD.mountDaily($('#rehabActive'), { S, cond: c, list: rng.list, firstTest: !!firstTest, morningDue: !!pending, weeklyDue: due, doneToday: p.checkins.some(k => dayKey(k.at) === dayKey(Date.now())), week: rehabWeek(p), limit: limitOf(p), scan, gate: gateNow(), may: DEC.mayDo('start-rehab'), unmet: ev.items.filter(i => !i.advisory && !i.met).map(i => i.label), lang: S.food?.lang, multi: launchFlag('irEpisodes'), openSheet, closeSheet, persist, rerender: renderRehab, toast, safety: () => openSafety(c, { area: c.area, screen: !!c.general }), stop: openSessionStop }); } catch (e) { console.warn('daily card', e); } }
   syncRehabReminders();
 }
 
@@ -6247,12 +6252,15 @@ function openRating() {
 // One check-in per day: a second one updates today's record (the evaluator also keeps the worst of the day).
 function openCheckin() {
   const p = plan(), c = condOf(p), today = p.checkins.find(k => dayKey(k.at) === dayKey(Date.now()));
+  // 25 Dec 2026 (Injury & Recovery brief §01, care helper): no answer is selected for the member; they tap a number each. Off with irDailyCard: the sliders.
+  const irPick = launchFlag('irDailyCard');
   openSheet(`<div><span class="eyebrow">Session check-in</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">How did it feel?</h2>
     <p class="muted small" style="margin:6px 0 0">0 = no pain, 10 = worst imaginable. Your limit is ${limitOf(p)}/10.${today ? ' This updates today\'s check-in.' : ''}</p></div>
-    ${slider('pd', 'Highest pain during the exercises', today?.during ?? 2)}${slider('pa', 'Pain now, after the session', today?.after ?? 2)}
+    ${irPick ? IRD.pick('pd', 'Highest pain during the exercises') + IRD.pick('pa', 'Pain now, after the session') : slider('pd', 'Highest pain during the exercises', today?.during ?? 2) + slider('pa', 'Pain now, after the session', today?.after ?? 2)}
     <button class="cta" type="button" id="saveCheckin">Save</button>`);
-  bindSliders(['pd', 'pa']);
+  irPick ? IRD.bindPicks($('#rsheetBody'), ['pd', 'pa'], $('#saveCheckin')) : bindSliders(['pd', 'pa']);
   $('#saveCheckin').onclick = () => {
+    if (irPick && IRD.unpicked($('#rsheetBody'), ['pd', 'pa'])) return;
     const during = +$('#pd').value, after = +$('#pa').value;
     // Keep the worst of the day: an update can't erase a flare-up already reported today.
     const k = today ? Object.assign(today, { at: Date.now(), during: Math.max(today.during, during), after: Math.max(today.after ?? 0, after) }) : { at: Date.now(), during, after, nextMorning: null };
@@ -6266,9 +6274,11 @@ function openCheckin() {
 }
 function openMorning(k) {
   const p = plan();
-  openSheet(`<h2 class="display h2" id="rsheetTitle" style="font-size:1.3rem">This morning</h2>${slider('pm', 'Pain or stiffness right now', p.usualMorning ?? 2)}<button class="cta" type="button" id="saveMorning">Save</button>`);
-  bindSliders(['pm']);
+  const irPick = launchFlag('irDailyCard'); // 25 Dec 2026 (care helper): no preselected answer, as in openCheckin
+  openSheet(`<h2 class="display h2" id="rsheetTitle" style="font-size:1.3rem">This morning</h2>${irPick ? IRD.pick('pm', 'Pain or stiffness right now') : slider('pm', 'Pain or stiffness right now', p.usualMorning ?? 2)}<button class="cta" type="button" id="saveMorning">Save</button>`);
+  irPick ? IRD.bindPicks($('#rsheetBody'), ['pm'], $('#saveMorning')) : bindSliders(['pm']);
   $('#saveMorning').onclick = () => {
+    if (irPick && IRD.unpicked($('#rsheetBody'), ['pm'])) return;
     k.nextMorning = +$('#pm').value;
     const l = painLight({ ...k, usualMorning: p.usualMorning }, limitOf(p));
     if (l.light === 'red') note(p, `Worse the next morning (${k.nextMorning}/10 against a usual ${p.usualMorning}/10).`);

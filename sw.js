@@ -545,6 +545,13 @@ const SHELL = [
   'js/rehab-trend.js',
   'js/rehab-why.js',
   'js/rehab-now-ui.js',
+  'js/ir-text.js',
+  'js/ir-daily.js',
+  'js/ir-daily-ui.js',
+  'js/ir-care.js',
+  'js/ir-load.js',
+  'js/ir-episodes.js','js/ir-permit.js',
+  'js/ir-service.js','js/ir-catalogue.js','js/ir-routes-data.js', // cached only: no app file imports them (tests/ir-catalogue.test.mjs)
   'js/coach-rehab.js',
   'js/sportdepth.js',
   'js/restactivity.js',

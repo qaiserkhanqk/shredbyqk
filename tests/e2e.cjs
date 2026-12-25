@@ -252,10 +252,13 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('#startPlan');
   check('rehab: programme starts at phase 1 with exercises', /phase 1 of 3/i.test(await p.textContent('#rehabActive')) && (await p.$$('#rehabActive [data-train]')).length >= 4);
   check('rehab: gentle start takes a set off (wall sit 5×30 s → 4×30 s)', /4×30 s/.test(await p.textContent('#rehabActive')));
-  await p.click('#checkinRehab'); await p.click('#saveCheckin');
+  // 25 Dec 2026 (Injury & Recovery brief §01, care helper): the check-in no longer starts on a preselected number, so
+  // the test taps the two answers the old slider defaults gave (2 and 2) before Save. The expectations are unchanged.
+  const tapPain = async () => { await p.click('#rsheetBody [data-chips=pd] [data-v="2"]'); await p.click('#rsheetBody [data-chips=pa] [data-v="2"]'); };
+  await p.click('#checkinRehab'); await tapPain(); await p.click('#saveCheckin');
   check('rehab: check-in gives a traffic light', /On track|Hold the load|Ease off/.test(await p.textContent('#rehabActive')));
   check("rehab: second check-in the same day updates instead of adding", /Update today's check-in/.test(await p.textContent('#checkinRehab')));
-  await p.click('#checkinRehab'); await p.click('#saveCheckin');
+  await p.click('#checkinRehab'); await tapPain(); await p.click('#saveCheckin');
   check('rehab: two check-ins in one day count as one day', /1\/3 days checked in/.test(await p.textContent('#rehabActive')));
   check('rehab: programme log records the start', /Start:/.test(await p.textContent('#rehabActive')));
   check('rehab: a diagnosed condition is not held in phase 1', !/stays in phase 1/.test(await p.textContent('#rehabActive')));
@@ -318,7 +321,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('#rdDone'); await p.waitForTimeout(300);
 
   // Strength check and overall rating.
-  await p.click('#rehabActive [data-strength=slSitToStand]'); await p.fill('#stReps', '8'); await p.click('#stSave');
+  // 25 Dec 2026 (brief §03, care helper): a single-leg test now asks about clear space, support and steadiness first.
+  await p.click('#rehabActive [data-strength=slSitToStand]');
+  await p.click('#rsheetBody [data-chips=space] [data-v=yes]'); await p.click('#rsheetBody [data-chips=support] [data-v=yes]'); await p.click('#rsheetBody [data-chips=unsteady] [data-v=no]'); await p.click('#irSave');
+  await p.fill('#stReps', '8'); await p.click('#stSave');
   check('strength: single-leg sit-to-stand saved for the injured side', /L 8 · R – reps/.test(await p.textContent('#rehabActive')));
   await p.click('#rateOverall'); await p.evaluate(() => { const s = document.querySelector('#sane'); s.value = '60'; s.dispatchEvent(new Event('input')); }); await p.click('#rateSave');
   check('rating: overall rating shows 60% of normal', /60%/.test(await p.textContent('#rehabActive')));
