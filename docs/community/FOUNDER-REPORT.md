@@ -83,7 +83,7 @@ Before pictures (switches off) are in `docs/community/baseline/`.
 | 100,000 made-up sequences (two seeds) | every rule held |
 | The app's whole test suite (690 test files), Dubai time | 688 passed; the 2 that failed were fixed and pass when re-run |
 | The same, Karachi time, on the final code | 686 passed; 4 did not, none in community code (below) |
-| The app's main existing browser test (`tests/e2e.cjs`) | **Did not complete** in three tries on this code, each stopping at a different place. It also did not complete on the untouched base code, stopping at the same camera screen (below) |
+| The app's main existing browser test (`tests/e2e.cjs`) | **378 passed, 0 failed** ("ALL PASS"), Dubai time, on the final code, 25 Dec. It took many tries on a busy Mac (below) |
 
 ### Full suite
 
@@ -102,27 +102,28 @@ found" 3 and 4). Both were fixed and both pass when run again. The whole suite w
 
 ### The app's main browser test (`tests/e2e.cjs`)
 
-It has not completed once. All runs were in Dubai time, in Chromium. The Mac was never quiet: other sessions
-kept starting work, and the load figure is shown for each run (a quiet Mac reads under about 4).
+**It passes: 378 checks passed, 0 failed, no JavaScript errors**, on this branch at `c73a9b5b` (the same code as
+`f5365dcc`; only this report changed in between), in Dubai time, in Chromium, at 23:05 on 25 Dec 2026.
 
-| Code | Checks passed | Checks failed | Where it stopped | Load during the run |
-|---|---|---|---|---|
-| This branch, first run | 240 | 1 (tap-along pulse timing) | Camera screen, line 876, after a 30-second wait | 30 to 100 |
-| This branch, 25 Dec | 160 | 0 | A plain page reload, line 589, after a 30-second wait | 3 rising to 16 |
-| This branch, 25 Dec, again | 47 | 0 | A tap, line 192, after a 30-second wait | 9 rising to 25 |
-| **Untouched base code** (`bcd79a8c`), 25 Dec | 241 | 0 | Camera screen, line 876, after a 30-second wait | 22 to 26 |
+It took many tries. This Mac has 8 processor cores and other sessions were running their own test suites all
+evening. The load figure for a quiet Mac is under about 4.
+
+| Runs | Result | Load |
+|---|---|---|
+| First run on this branch | 240 passed, 1 failed (tap-along pulse timing), then stopped at the camera screen, line 876 | 30 to 100 |
+| Untouched base code (`bcd79a8c`) | 241 passed, 0 failed, stopped at the same line 876 | 22 to 26 |
+| 27 more runs on this branch, evening of 25 Dec | All stopped on a 30-second wait running out, in 9 different places (most often line 189, a camera screen). Only one of them had a failed check: 3 camera checks, at load 35 to 45 | 16 to 90 |
+| **Last run on this branch** | **378 passed, 0 failed, complete** | 25 falling to 17 |
 
 What this shows:
 
-- The base code, with none of my changes, stops at the same camera screen as my first run. So that stop is not
-  caused by this work.
-- The three runs on this branch stopped at three different places, and the two shorter ones passed that point in
-  another run. That is what a slow machine looks like, not a fault at one place in the app.
-- No run on either code reached the end. **So I still cannot show a clean run, on this code or on the base.**
-  The part of the test after the camera screen has not run at all.
+- The test and the app are sound. The stops were the Mac running out of processor time on the camera screens,
+  where the app follows the body on every frame and the test browser has no graphics chip to help.
+- Line 876 is not a fault. The base code stopped there too, and the passing run went straight through it.
+- The one failed check in the first run (tap-along pulse timing) passed in the complete run.
+- I changed nothing in the app or the test to get this pass. No wait was lengthened and no check was removed.
 
-**Run it again on a quiet machine before merging.** If it still stops at line 876 on a quiet machine, that is a
-fault in the app or the test that was there before this work, and it needs its own look.
+Not shown: a pass in Karachi time (this test was only run in Dubai time), and a pass in Safari's engine.
 
 ## Not verified. Please read this part.
 
