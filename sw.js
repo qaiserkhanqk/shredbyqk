@@ -174,7 +174,7 @@ const SHELL = [
   'js/fitnessage.js',
   'js/food-ur.js',
   'js/valuebar.js',
-  'js/healthhub.js', 'js/daily-inputs.js', 'js/local-day.js', // local-day: the member's own calendar day (25 Dec 2026)
+  'js/healthhub.js', 'js/daily-inputs.js', 'js/local-day.js', // local-day: the calendar day on the phone clock (25 Dec 2026)
   'js/comprules.js',
   'js/homeplan.js', 'js/homecontext.js', 'js/homestrip.js', 'js/homeview.js', 'js/receipt.js', // Home strip and wording (journey brief, 19 Dec 2026)
   'js/food.js', 'js/food-target.js', // one date-aware meal target for every reader (21 Dec 2026, QK 4.7 B1-4)
