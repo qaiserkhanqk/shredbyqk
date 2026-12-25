@@ -25,6 +25,7 @@ import { effectsFor } from './bloods-context.js'; // the sample's own context ca
 import { lifeStage } from './lifestage.js'; // the one life-stage answer (23 Dec 2026, female brief)
 import { healthFlagsOf } from './health-profile.js';
 import { setUrgent, clearUrgent, urgentOpen } from './exercise-safety.js'; // 25 Dec 2026: the one neutral urgent-finding record the activity gate reads
+import { bloodsMinor } from './bloods-age.js'; // under-18s: no plan idea from an adult rule (25 Dec 2026); urgent results and holds are untouched
 import { syncHeld } from './bloods-guards.js'; // declared conditions hold a suggestion behind "ask first" (23 Dec 2026)
 
 const DAY = 864e5, WEEK = 7 * DAY;
@@ -306,6 +307,7 @@ export function extraction(e) {
  */
 export function preview(S, { approved = ruleApproved } = {}) {
   if (typeof approved !== 'function') approved = ruleApproved;
+  if (bloodsMinor(S?.profile)) return null; // under 18: no plan preview from adult rules
   const w = S?.bloodPlan, waiting = pendingChanges(w); if (!waiting.length) return null;
   const log = logOf(S), sex = sexOf(S), items = new Map();
   for (const c of waiting) {
@@ -377,6 +379,7 @@ export const changeText = c => c.coachNote ? `${c.text}. Your coach: ${c.coachNo
  */
 export function foodBias(S, { diet, has = () => true, approved = ruleApproved } = {}) {
   const d = diet || S?.food?.planAnswers?.diet || S?.profile?.diet || 'all', out = { prefer: new Set(), less: new Set(), dishes: [], avoid: [], tips: [] };
+  if (bloodsMinor(S?.profile)) return out; // under 18: blood results do not re-order meals
   for (const c of applied(S?.bloodPlan, approved)) {
     if (c.area !== 'food') continue;
     const a = RULE[c.rule] && [...(RULE[c.rule][c.side]?.borderline || []), ...(RULE[c.rule][c.side]?.out || [])].find(x => x.id === c.action); if (!a) continue;
@@ -551,6 +554,7 @@ export function retestsDue(S, now = Date.now()) {
  */
 export function nudgeDue(S, now = Date.now()) {
   const w = S?.bloodPlan || blank(), ask = w.ask || {};
+  if (bloodsMinor(S?.profile)) return null; // under 18: no reminder to upload or repeat a blood test
   if (ask.stopped) return null;
   if (ask.until && now < ask.until) return null;
   if (ask.lastAt && now - ask.lastAt < NUDGE.everyDays * DAY && B.dayKey(ask.lastAt) !== B.dayKey(now)) return null;

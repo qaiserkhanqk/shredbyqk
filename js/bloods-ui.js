@@ -24,6 +24,10 @@ import * as RU from './bloodreport-ui.js';
 import * as BR from './bloodreport.js';
 import { chartSVG } from './bloodchart.js';
 import * as BT from './bloods-tests.js';
+import { launchFlag } from './launch-flags.js'; // Longevity roadmap switches (25 Dec 2026), all off by default
+import { noteHTML } from './bloods-notes.js';
+import { bloodsCSV, CSV_NOTE } from './bloods-csv.js'; // a spreadsheet file made on the phone (switch bloodCsv)
+import { bloodsMinor, minorPageHTML } from './bloods-age.js'; // under-18s: no adult reading of a result (25 Dec 2026)
 
 // The report being added lives in js/bloodimport-ui.js (nothing is pre-ticked: each value is confirmed). openHist: test whose history is open.
 let inAll = false; // a result opened from inside "All results" keeps that section open
@@ -156,6 +160,9 @@ function sinceHTML(S) {
   </div>`;
 }
 export function renderBloods() {
+  // Under 18 (js/bloods-age.js, 25 Dec 2026): the safety banner and any training hold stay; no adult range, band, plan
+  // idea, supplement card, trend or report is drawn, and nothing can be added. A safety gate: it sits behind no switch.
+  if (bloodsMinor(X.S.profile)) return renderMinor();
   const S = X.S, st = store(), sex = S.profile?.sex, latest = B.latestAll(st.bloods, sex, B.resultContext(S)), groups = groupSummary(latest), ch = B.changesSinceLast(st.bloods, sex);
   const adding = IU.active(), lastAt = latest.length ? Math.max(...latest.map(r => r.entry.at)) : null;
   const need = latestOrdered(latest).map(r => ({ r, s: statusOf(r, sex) })).filter(x => x.s.need);
@@ -206,6 +213,9 @@ export function renderBloods() {
     </div>
     <div class="stack bd-groups" id="bdGroups">${groups.map(groupHTML).join('')}<p class="muted small" id="bdNoMatch" style="margin:0" hidden>No test with that name.</p></div>
     </div></details>
+    ${launchFlag('bloodCsv') && latest.length ? `<div class="card stack" id="bdCsvCard"><b>Your results as a spreadsheet file</b>
+      <p class="small muted" style="margin:0" id="bdCsvNote">${esc(CSV_NOTE)}</p>
+      <button type="button" class="ghost" data-bdcsv id="bdCsv">Download the file (CSV)</button></div>` : ''}
     <label class="check small" id="bdShareWrap"><input type="checkbox" id="bdShareCoach" ${S.profile?.shareBloods === true ? 'checked' : ''}> Share my blood results with my coach</label>
     <p class="muted small" id="bdShareNote" style="margin:0">${S.profile?.shareBloods === true ? `On since ${S.profile.shareBloodsAt ? day(S.profile.shareBloodsAt) : 'you switched it on'}. Switch it off at any time and your coach stops seeing them.` : 'Off. Your coach sees no blood results unless you switch this on.'}</p>
     <p class="muted small bd-foot" style="margin:0">General guidance, not a diagnosis.</p>`;
@@ -215,6 +225,13 @@ export function renderBloods() {
   if (query) filter();
   IU.afterRender();
   renderHormones();
+}
+/** The Bloods page for a member known to be under 18. Reads the saved results for their name, value and date only. */
+function renderMinor() {
+  const S = X.S, st = store(), w = S.bloodPlan, host = $('#lgBloods'); if (!host) return;
+  uploading = false; openHist = null; editing = null; openNeed = null; sinceRef = null;
+  const rows = B.usableLog(st.bloods).filter(B.validEntry).sort((a, b) => b.at - a.at).map(e => { const v = B.shown(e); return { name: B.marker(e.id)?.name || e.id, value: `${e.q ? e.q + ' ' : ''}${v.value} ${v.unit}`.trim(), date: day(e.at) }; });
+  host.innerHTML = minorPageHTML({ alerts: alertsHTML(S, { where: 'bloods' }), rows, hold: BP.holdActive(w), canResolve: Object.keys(w?.urgentOpen || {}).length > 0 });
 }
 /* "What should I bring?" (js/bloods-tests.js): four groups built from her own record. Nothing is listed because of her
    sex, age or goal. A test is "requested" only when she says her clinician asked for it. 23 Dec 2026, female brief. */
@@ -276,6 +293,7 @@ function detailHTML(r, s, prev) {
   return `<p class="small" style="margin:0"><b>Why:</b> ${esc(why)}</p>${phase}
     ${s.urgent ? '<p class="small" style="margin:0"><b>Please see your doctor soon about this result.</b></p>' : doctor ? '<p class="small" style="margin:0">Talk to your doctor about this result. No change to your plan.</p>' : ''}
     ${r.marker.when ? `<p class="muted small" style="margin:0">${esc(r.marker.when)}</p>` : ''}
+    ${launchFlag('bloodNotes') ? noteHTML(r.entry.id) : ''}
     ${changes ? `<span class="small"><b>Changes to your plan</b></span>${changes}` : ''}
     <button type="button" class="linkbtn" data-lghist="${esc(r.entry.id)}">History</button>`;
 }
@@ -371,7 +389,7 @@ function histHTML(r, tr) {
       <span class="row" style="gap:10px"><button type="button" class="linkbtn" data-lgedit="${esc(key)}" aria-label="Correct the ${esc(m.name)} result of ${day(e.at)}">Edit</button><button type="button" class="linkbtn del" data-lgdel="${esc(key)}" aria-label="Remove the ${esc(m.name)} result of ${day(e.at)}">Remove</button></span></li>`;
   }).join('');
   const chart = tr.length > 1 ? chartSVG(store().bloods, m.id, X.S.profile?.sex, { unit: r.entry.unit }) : '';
-  return `<div class="lg-hist">${r.level === 'outside' ? `<p class="small" style="margin:0">${esc(r.text)}</p>` : ''}${chart ? `${chart}<span class="muted small">Shaded: ${tr.some(e => e.lo != null || e.hi != null) ? 'your lab\'s range' : 'the typical adult range'}.</span>` : ''}<ul class="lg-hist-list">${rows}</ul></div>`;
+  return `<div class="lg-hist">${r.level === 'outside' ? `<p class="small" style="margin:0">${esc(r.text)}</p>` : ''}${launchFlag('bloodNotes') ? noteHTML(m.id) : ''}${chart ? `${chart}<span class="muted small">Shaded: ${tr.some(e => e.lo != null || e.hi != null) ? 'your lab\'s range' : 'the typical adult range'}.</span>` : ''}<ul class="lg-hist-list">${rows}</ul></div>`;
 }
 
 function openType(id) {
@@ -381,10 +399,18 @@ function openType(id) {
   f.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => $('#lgbVal')?.focus(), 250);
 }
 function onClick(e) {
+  if (bloodsMinor(X.S.profile)) { if (e.target.closest('[data-bp="resolve"]')) setTimeout(renderBloods, 0); return; } // under 18: nothing on this page adds, edits or reads a result
   const card = e.target.closest('[data-bdcard]'); if (card) { shareCard(card.dataset.bdcard); return; }
   { // "My clinician asked for": her own word adds or removes a requested test (js/bloods-tests.js). Nothing is assumed.
     const add = e.target.closest('[data-bdreqadd]'), del = e.target.closest('[data-bdreqdel]');
     if (add || del) { const ch = add ? BT.addRequest(X.S, $('#bdReqId')?.value) : BT.removeRequest(X.S, del.dataset.bdreqdel); if (ch) X.persist(); renderBloods(); const el = $('#bdWhat'); if (el) el.open = true; return; } }
+  if (e.target.closest('[data-bdcsv]')) { // made here, saved by the phone; no request leaves the app
+    if (!launchFlag('bloodCsv')) return;
+    const f = bloodsCSV(X.S, { now: Date.now() }); if (!f) return X.toast('No confirmed results to put in a file yet.');
+    const url = URL.createObjectURL(new Blob([f.text], { type: f.mime })), a = document.createElement('a'); a.href = url; a.download = f.name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return X.toast(`${f.rows} result${f.rows === 1 ? '' : 's'} saved to this phone as ${f.name}. Nothing was sent.`);
+  }
   const st = store(), del = e.target.closest('[data-lgdel]');
   if (e.target.closest('[data-bdup]')) { uploading = !uploading || IU.active(); renderBloods(); if (uploading) $('#bdAdd')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
   const nd = e.target.closest('[data-bdneed]'); if (nd) { openNeed = openNeed === nd.dataset.bdneed ? null : nd.dataset.bdneed; return renderBloods(); }

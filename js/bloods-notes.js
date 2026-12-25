@@ -109,3 +109,23 @@ export function coverageRow(id) {
     urgent: urgentLine, action };
 }
 export const coverageRows = () => B.MARKERS.map(m => coverageRow(m.id));
+
+/* ---------- Shown to the member (five-star roadmap, Longevity gap 1, 25 Dec 2026; switch `bloodNotes`, off) ---------- */
+// The same two sentences as the coverage table: what the test measures, and why one result is not enough. They are
+// about the TEST, never about the member's value: no "low", "high", cause or condition, and no number. So nothing here
+// needs a threshold. The wording is [J] and still waits for clinical review (docs/clinical-review/bloods.md), which the
+// screen says in plain words.
+export const NOTE_HEAD = 'About this test';
+export const NOTE_CAVEAT = 'General information about the test, not a reading of your result. A clinician has not yet reviewed this wording.';
+/** The note for one marker id: { meaning, limits }, or null when there is none. */
+export function noteFor(id) { const n = NOTES[id]; return n && n.meaning ? { meaning: n.meaning, limits: n.limits || '' } : null; }
+const escN = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** The note as a small block for a result's detail ('' when there is no note). */
+export function noteHTML(id) {
+  const n = noteFor(id); if (!n) return '';
+  return `<div class="bd-note stack" data-bdnote="${escN(id)}" style="gap:2px"><span class="eyebrow">${escN(NOTE_HEAD)}</span>
+    <span class="small" data-bdnote-meaning>${escN(n.meaning)}</span>${n.limits ? `<span class="small" data-bdnote-limits>Keep in mind: ${escN(n.limits)}</span>` : ''}
+    <span class="muted small" data-bdnote-caveat>${escN(NOTE_CAVEAT)}</span></div>`;
+}
+/** One plain line for the report and its PDF: "What it measures: … Keep in mind: …" (null when there is no note). */
+export function noteLine(id) { const n = noteFor(id); return n ? `What it measures: ${n.meaning}${n.limits ? ` Keep in mind: ${n.limits}` : ''}` : null; }
