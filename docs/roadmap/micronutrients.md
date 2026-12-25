@@ -4,9 +4,11 @@
 list. No score is given: a department is "built out" when every gap code can close is closed and tested, and the rest
 is listed under **Needs QK**.
 
-**Status: built out, switched off.** Every gap that code can close without an outside account, a licensed data file or
-a clinician is built and tested (rounds 1 and 2, both 25 December). Seven switches are off and wait for QK (section 7).
-What is left needs a person or a file: section 6 and section 7.
+**Status: not yet "built out": two small look-ups remain.** Everything else that code can close without an outside
+account, a licensed data file or a clinician is built and tested (rounds 1 and 2, both 25 December), behind seven
+switches that are off and wait for QK (section 7). What remains for code: the USDA rows for cornflakes and whey powder
+(section 6, item 3). The USDA's free look-up allowance ran out on 25 December, tried three times, so they were not
+opened and nothing was written from memory. The rest of what is left needs a person or a file (sections 6 and 7).
 
 ## 1. What was already there (read from the code on 25 Dec)
 
@@ -196,7 +198,7 @@ then measured against her figure, the row is marked "your own target", and a lin
 | Peanut butter | Peanut butter, chunk style, with salt (174265) | an unsalted jar has far less sodium |
 | Tortilla chips | Tortilla chips, yellow, plain, salted (173143) | flavoured chips differ |
 | Chocolate syrup | Beverages, chocolate syrup (174117) | |
-| Frozen yogurt | Frozen yogurts, vanilla, soft-serve (168815) | |
+| Frozen yoghurt | Frozen yogurts, vanilla, soft-serve (168815) | |
 | Bone marrow | Caribou, bone marrow, raw (169800) | the only bone marrow row USDA holds; it lists iron and little else, so most rows stay "not in our data" |
 
 Round 1 guessed "about 15" could be added. Six could be matched to one USDA row. The rest cannot be, for these reasons:
@@ -219,11 +221,64 @@ It would say "enough from food" more often for vitamin B12, magnesium and zinc, 
 
 ## 5. Tested
 
-RESULTS_PLACEHOLDER
+All runs were on 25 December 2026, on a machine that was busy with other sessions' tests the whole time.
+
+**Round 2, new unit files** (all added to the unit chain in `package.json`):
+
+| File | Checks | Pass | Fail |
+|---|---|---|---|
+| `tests/micros-gap.test.mjs` | 34 | 34 | 0 |
+| `tests/micros-trend.test.mjs` | 19 | 19 | 0 |
+| `tests/micros-sodium.test.mjs` | 20 | 20 | 0 |
+| `tests/micros-ur.test.mjs` | 23 | 23 | 0 |
+| `tests/micros-target.test.mjs` | 22 | 22 | 0 |
+
+**Changed unit files:** `tests/micros.test.mjs` 88 of 88 (83 before, 5 new for the six ingredients);
+`tests/suppcheck.test.mjs` 622 of 622 (6 new for the switched-off wiring). `tests/micros-supp.test.mjs` (round 1) 32 of 32.
+
+**Screen test** `tests/micros-ui.cjs`: 88 of 88 (47 before, 41 new: every new switch off and on, the foods block for
+a vegan with a nut allergy and for kidney disease, the 4 and 12 week views, the label sodium, the doctor's target
+field, and the card in Urdu). The accessibility scan on the open card found nothing.
+
+**Related unit files re-run on the final code, 51 in all: 50 pass, 1 fails on its speed check only.**
+
+- Pass (checks): supplements 65, dept-supplements 39, tw-supplements-rx 17, nutrition 133, nutrition-build2 78,
+  nutrition-conditions 45, nutrition-patterns 51, nutrition-safety 20, nutrition-targets 43, journey-nutrition 79,
+  launch-flags 28, store-merge 40, store-recover 30, store-safety 32, sw 14, sw-update 33, barcode 12, dietplan 57,
+  fooddays 44, foodexport 23, foodsync 19, foodweek 46, food-5of5 57, food-care 42, food-search-5of5 33,
+  foodclaude 53, fooddepth 79, foodmemory 22, foodnotes 20, foodplus 54, foodquick 37, foodrank 42, foods2 37,
+  foodsearch-plain 74, foodtext 75, foodvision-edge 26, foodvoice 17, ur-coverage 55, wording-sweep 7,
+  no-bmi-wording 7, privacy-payloads 52, syntax (all 738 app files parse: see the note below), plus the eight files in
+  the tables above.
+- **Fails: `domaintrain-nutrition`, 12 pass, 1 fail.** The one failure is its own speed check, "runs in under 20 s":
+  it took 126 s in the batch and 38 s run by itself, with the machine's load between 28 and 60. Its 12 content checks
+  pass. The test was not edited. Round 1 saw the same.
+- `syntax`: `tests/syntax.test.mjs` checks the 738 app files one at a time and, on this machine today, had not
+  finished after 40 minutes. The same check (`node --check` on each of the 738 files) was run six at a time and
+  finished: all 738 parse. An earlier run of the test file itself, part-way through this work, did finish and passed.
+- `wording-sweep` failed once during the run and was fixed at the cause: a note I wrote said "yogurt" and the app's
+  rule is British spelling. The note now says "yoghurt"; the test passes 7 of 7.
+
+**Other screen tests:** `tests/food.e2e.cjs` 265 checks, all pass, on the second run. The first run stopped after 147
+passing checks when a page reload took over 30 seconds (machine load about 60); nothing had failed.
+`tests/food-urdu-rtl.cjs` 11 of 11.
+
+**Round 1, earlier the same day, for the record:** `micros-supp` 32 of 32, `micros-ui.cjs` 47 of 47, and 25 of 26
+related unit files (the one failure was the same `domaintrain-nutrition` speed check).
+
+**Not tested:**
+
+- Nothing was run on a phone.
+- The Urdu was not read by anyone who reads Urdu. The tests check that every line has Urdu and keeps its figures,
+  not that it reads well.
+- The full unit suite (about 690 files) and the other 140 or so screen tests were not run: only the files above.
+- Whether a doctor's target follows a member to a second phone.
+- The 4 and 12 week view with a real member's months of logging: the tests use made-up logs of a few weeks.
+- Open Food Facts was not called. The label sodium was tested with a made-up product in the shape that service returns.
 
 ## 6. Still missing
 
-Nothing on this list can be closed by code alone.
+Only item 3 can be closed by code alone (two look-ups on another day). The rest needs a person or a file.
 
 1. **Local foods with no figures** (paneer, khoya, rohu, gur, bajra and the others in 4.6): needs the Pakistan or
    Indian food composition table as a file.
