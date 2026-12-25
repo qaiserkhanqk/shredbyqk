@@ -20,6 +20,14 @@
 //                 destinations in QK's order (Training, Nutrition, Home, Longevity, Mind; 21 Dec 2026) on the same routes. On for everyone since 20 Dec 2026 (QK).
 //                 Off: the classic app, unchanged. ?qkTheme=studio / ?qkTheme=classic override it
 //                 for one page load (js/studio-shell.js).
+//   rehabReports  Injury & Recovery reports (Injury & Recovery brief 02, 25 Dec 2026): the private weekly rehab report,
+//                 the "Injury & Recovery" chapter of the monthly report, their print and private copy, and the one
+//                 opt-in Monday reminder (js/rehab-period.js, js/rehab-period-view.js, js/rehab-period-ui.js).
+//                 Read-only: they prescribe nothing. On. Off: the links and the chapter are not drawn and no report
+//                 is made; the weekly review and monthly card keep their corrected rehab counts.
+//   rehabLimitsToCoach  sends a consenting member's functional limits to their coach as fixed codes (js/sync.js
+//                 coachLimits). OFF: it is a new outward flow of health-adjacent data and waits for QK's decision.
+//                 Off: nothing about rehab is added to the coach's weekly record.
 //   render3d      3D anatomy rendering. Not a new switch: it is MOVEMENT_FLAGS.anatomyViewer in js/move-contract.js,
 //                 read here under a launch name so there is one list.
 import { MOVEMENT_FLAGS, moveFlag } from './move-contract.js';
@@ -30,6 +38,8 @@ export const LAUNCH_FLAGS = Object.freeze({
   scoringV2: true,
   shortPlan: true,   // 20 Dec 2026: QK "Turn on everything"
   studioShell: true, // 20 Dec 2026: QK "Turn on everything"
+  rehabReports: true,        // 25 Dec 2026: read-only reports of the member's own records
+  rehabLimitsToCoach: false, // 25 Dec 2026: new outward flow; stays off until QK decides
 });
 export const LAUNCH_NAMES = Object.freeze([...Object.keys(LAUNCH_FLAGS), 'render3d']);
 

@@ -95,6 +95,7 @@ import * as PCHECK from './program-check.js'; // 23 Dec 2026 (build 2): the plan
 import * as TRX from './train-rx.js'; import * as TRXUI from './train-rx-ui.js'; // 23 Dec 2026 (build 2): what a signed condition rule does
 import { progressGate, mayAdvance } from './rehab-progress.js'; // 23 Dec 2026 (build 2): js/rehab-guard.js wired in; acts only once the physio's record is filled
 import * as RSTOP from './rehab-stop.js'; // 25 Dec 2026 (Digital Twin brief, requirement 11): the one rehab stop answer, asked again at every start
+import * as RRUI from './rehab-period-ui.js'; // 25 Dec 2026 (Injury & Recovery brief 02): the private weekly rehab report and the monthly chapter
 import * as REHABNOW from './rehab-now-ui.js'; // 22 Dec 2026 (five-star, rehab): the hold leads, sessions by week, dated trend, why lines
 import * as SCAN from './rehab-scan-ui.js'; // tick-list rules: change the plan only with scanRules on (off until QK + physio sign docs/scan-rules-evidence.html)
 import { decide as scanDecide, filterExercises as scanFilter, phaseAllowed as scanPhaseOk } from './rehab-scan-rules.js';
@@ -514,9 +515,14 @@ function doneFacts() {
   // 23 Dec 2026 (audit §9): ill days, rest days the app set and a rest she chose never end the count; quiet for anyone the distressed() rule covers (js/reward-loop.js).
   return { streak: rewardLoop.onPlanDays(store.activeDays(S), S.plan?.days || [], rewardLoop.excusedDays(S, (() => { try { return JSON.parse(localStorage.getItem(rewardLoop.REST_OK_KEY) || '[]'); } catch { return []; } })())), quiet: (() => { try { return moodDistressed(S); } catch { return false; } })(), weekDone: program ? program.doneThisWeek : store.thisWeek(S), weekGoal: program ? program.perWeek : S.profile.weeklyGoal || 4, cleanBefore, cleanAfter, program, nextPlanned, walk };
 }
-initReport({ S, persist: () => persist(), lib: LIB, say: (t, o) => say(t, o) });
+initReport({ S, persist: () => persist(), lib: LIB, say: (t, o) => say(t, o), rehabCard: at => { try { return RRUI.weekCardHtml(S, { at }); } catch (e) { console.warn('rehab card', e); return ''; } } });
+// 25 Dec 2026 (Injury & Recovery brief 02): rehab reports. They only read. The one button that leads back to training
+// asks today's safety check first (rehabStopGuard: the stop rules, then DEC.mayDo), so a report opened days later cannot
+// start what a hold now forbids. Reports are private to this account (S.ownerUid) and are never synced.
+RRUI.mountRehabReports({ S: () => S, persist: () => persist(), openSheet: h => openSheet(h), closeSheet: () => closeSheet(), toast: m => toast(m), saveFile: (n, t, ty) => saveFile(n, t, ty),
+  member: () => S.ownerUid || 'local', mayOpenPlan: () => rehabStopGuard(), goRehab: () => tab('rehab'), reschedule: () => scheduleWeekNote() });
 $('#labDemo').onclick = async () => { await labMod(); const { demoVideos4 } = await import('./lab-demo.js'); if (!$('#labName').value) $('#labName').value = 'Demo athlete'; window.__qkLab.analyse(demoVideos4()); };
-setTimeout(() => { try { if (weeklyTick()) renderToday(); showWeekMoment(); scheduleWeekNote(); } catch (e) { console.warn('weekly report:', e); } }, 1200);
+setTimeout(() => { try { if (weeklyTick()) renderToday(); showWeekMoment(); scheduleWeekNote(); } catch (e) { console.warn('weekly report:', e); } try { const line = RRUI.readyLine(RRUI.tick()); if (line) toast(line); } catch (e) { console.warn('rehab reports:', e); } }, 1200);
 // The Monday moment (A-to-Z #4): the first open of a new week shows last week in 3 numbers, its main win and one
 // thing for this week, once, then the full report is a tap away. Only once a report for that week was saved.
 function showWeekMoment() {
@@ -543,6 +549,14 @@ async function scheduleWeekNote() {
   try {
     await LN.cancel({ notifications: [{ id: WEEK_NOTE_ID }] });
     // Only for someone who turned training reminders on and hasn't set notifications to off.
+    // 25 Dec 2026 (Injury & Recovery brief 02): someone in rehab with no training plan gets no "week in review" reminder.
+    // If they asked for one (their own tick-box on the weekly rehab report), this same id carries one generic line, so
+    // two can never be pending. It names no injury and no figure. None with notifications off or during a chosen pause.
+    if (!(S.plan?.days?.length && S.profile?.remind)) {
+      const rr = RRUI.reminder({ off: notifyLevel(S) === 'off' || motivate.optionalHeld(S) });
+      if (rr && (await LN.checkPermissions()).display === 'granted') await LN.schedule({ notifications: [{ id: WEEK_NOTE_ID, title: rr.title, body: rr.body, schedule: { at: new Date(rr.at) }, extra: { url: './?tab=rehab' } }] });
+      return;
+    }
     if (!(S.profile?.name || S.profile?.signedUp) || !S.plan?.days?.length || !S.profile.remind || notifyLevel(S) === 'off' || motivate.optionalHeld(S)) return; // none during a chosen pause (decision I)
     if ((await LN.checkPermissions()).display !== 'granted') return;
     await LN.schedule({ notifications: [{ id: WEEK_NOTE_ID, ...LNX.lockText({ title: 'Your week in review is ready', body: 'Three numbers from last week and one thing for this week.', kind: 'update' }), schedule: { at: new Date(nextMondayMorning()) }, extra: { url: './?tab=today' } }] });
@@ -1240,7 +1254,7 @@ function refreshWeighInPeriods() {
   cycleMod().then(m => m.periodStartsForHair()).then(st => setCyclePeriods(st)).catch(() => setCyclePeriods(null));
 }
 try { setTimeout(refreshWeighInPeriods, 4000); if (typeof BroadcastChannel !== 'undefined') new BroadcastChannel('shred-cycle').addEventListener('message', () => refreshWeighInPeriods()); } catch { /* older browsers: refreshed when Training draws */ }
-dayBrainUI.initBrainToday({ S: () => S, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), cycleOn: () => readFlags().cycleTracking, rehabArea: () => COND[S.rehab?.active?.cond]?.area || null, tempC: () => wxToday().tempC, weatherLine: od => wxToday(od).note + (S.prefs?.weather ? '' : ' Local forecast is off.'),
+dayBrainUI.initBrainToday({ rehabChapter: r => RRUI.chapterFor(r), S: () => S, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), cycleOn: () => readFlags().cycleTracking, rehabArea: () => COND[S.rehab?.active?.cond]?.area || null, tempC: () => wxToday().tempC, weatherLine: od => wxToday(od).note + (S.prefs?.weather ? '' : ' Local forecast is off.'),
   weatherOn: () => S.prefs?.weather === true,
   // On sends only the rough location of the city chosen for prayer times (Me > Profile) to the forecast service.
   toggleWeather: async () => { (S.prefs ||= {}).weather = !S.prefs.weather; if (!S.prefs.weather) delete S.weather; persist(); if (S.prefs.weather) { const r = await WX.refresh(S, REL.timedFetch(12000), Date.now(), prayerOpts()); persist(); toast(r.ok ? `Forecast on for ${S.prefs?.prayer?.city || 'your city'}. Its rough location (about 10 km) is sent to Open-Meteo; no name or health data.` : `Forecast on, but not available now: ${r.why}.`); } else toast('Forecast off. Tap Hot or Very hot when it is.'); }, onChange: () => { try { renderToday(); } catch {} } });
@@ -5547,6 +5561,7 @@ function renderRehab() {
     ${rehabArea === 'General' ? '<div id="walkStart"></div>' : ''}`;
   if (rehabArea === 'General') progMod().then(m => m.fillWalking($('#walkStart')));
   REHABNOW.mountPast($('#condList'), { S, open: openReport }); // 22 Dec 2026: an ended programme's record can still be opened, printed and exported
+  try { $('#condList')?.insertAdjacentHTML('beforeend', RRUI.progressLinkHtml(S)); } catch (e) { console.warn('rehab report link', e); } // 25 Dec 2026: the weekly report stays reachable after a programme ends
 }
 document.addEventListener('click', e => { if (e.target?.id !== 'endedRemove') return; const ended = endedCopies(S.rehab)[0]; if (ended && removeEndedCopy(S.rehab, ended, { owner: S.ownerUid || cloud?.uid || null })) { persist(); renderRehab(); toast('Their copy will be deleted at the next sync'); if (cloud?.signedIn) syncNow(); } });
 $('#areaChips').onclick = e => { const b = e.target.closest('[data-area]'); if (b) { rehabArea = b.dataset.area; renderRehab(); } };
@@ -5971,6 +5986,7 @@ function renderRehabDashboard() {
       <div class="file-facts"><span><small>Level</small>${esc(level)}</span><span><small>Pain limit</small>${limitOf(p)}/10</span><span><small>Sessions</small>${p.sessionsPerWeek || 3}/week</span><span><small>Next check-in</small>${due ? 'today' : fmtDate(nextReassess(p))}</span></div>
       <span class="muted small">${status}.${p.requireApproval ? ' Your clinician approves phase changes.' : ''}</span>
       <div class="btn-row"><button class="ghost" type="button" id="shareReport">Share report</button><button class="ghost" type="button" id="clinicianBtn">Clinician mode</button></div>
+      ${RRUI.progressLinkHtml(S)}
     </div>
     <div id="progCards"></div>
     <div class="card" id="rehabExList"><span class="eyebrow">Today's exercises</span>

@@ -30,6 +30,7 @@ import { brainForSync } from './brain-today.js';
 import { shareForSync, markShareSync } from './family.js'; // only an approved share (F1)
 import { pushSets, sessionRow, classSet, legacyCandidates } from './setsync.js'; // every set create, edit and delete (19 Dec 2026, Phase 2)
 import { lockDetailChosen } from './localnotify.js';
+import { launchFlag } from './launch-flags.js'; // 25 Dec 2026: rehabLimitsToCoach (off) gates the consented functional-limit codes
 export { sessionRow };
 
 export class Cloud {
@@ -285,7 +286,24 @@ export class Cloud {
 }
 
 /** The weekly snapshot for the coach: without stress and Sukoon (mind-tool) use, which stay on the phone (privacy check 12 Dec). */
-export const coachWeek = w => { if (!w) return w; const { stress, calm, ...rest } = w; return rest; };
+// 25 Dec 2026 (Injury & Recovery brief 02, privacy): a positive allowlist. Only the fields named here can leave the
+// phone, so a field added to a weekly record later (rehab, pain, an injury, an identifier, a private chapter) stays
+// private unless someone adds it here on purpose. Before this it was "everything except stress and calm".
+export const COACH_WEEK_KEYS = Object.freeze(['week', 'days', 'planned', 'kg', 'sets', 'prs', 'form', 'health', 'nutrition', 'recovery', 'fitnessAge', 'fitnessAgeAt', 'sleep', 'points']);
+export const coachWeek = w => { if (!w) return w; const out = {}; for (const k of COACH_WEEK_KEYS) if (k in w) out[k] = w[k]; return out; };
+/**
+ * Functional limits a member has agreed their coach may see, as fixed codes only: never a body part, a condition, a
+ * pain figure, a note, a date or a report. Nothing is returned unless the member's own share switch for this programme
+ * is on AND the launch switch rehabLimitsToCoach is on (it ships OFF: a new outward flow waits for QK's decision).
+ */
+export const COACH_LIMIT_CODES = Object.freeze(['exercise-on-hold']);
+export function coachLimits(S, { flag = false } = {}) {
+  const p = S?.rehab?.active;
+  if (!flag || !p || p.share?.on !== true) return [];
+  const out = [];
+  if (p.paused) out.push('exercise-on-hold');
+  return out.filter(c => COACH_LIMIT_CODES.includes(c));
+}
 /** Score parts for the server: the mind part (stress and Sukoon use) stays on the phone; the total still counts it. */
 export const coachParts = p => { if (!p) return p; const { mind, ...rest } = p; return rest; };
 
@@ -386,7 +404,7 @@ export async function pushAll(cloud, S, mark = {}) {
       S.cloud.sentScores = markSent(S.cloud.sentScores, plan.rows);
     }
     const reps = Object.values(S.reports || {}).sort((a, b) => (a.week < b.week ? -1 : 1));
-    if (reps.length) await cloud.updateMe({ week_report: coachWeek(reps[reps.length - 1]), lifetime_kg: Math.round(S.totals?.kg || 0) });
+    if (reps.length) { const limits = coachLimits(S, { flag: launchFlag('rehabLimitsToCoach') }); await cloud.updateMe({ week_report: { ...coachWeek(reps[reps.length - 1]), ...(limits.length ? { limits } : {}) }, lifetime_kg: Math.round(S.totals?.kg || 0) }); }
   } catch (e) { console.warn('leaderboard sync skipped:', e.message); }
   // Habits QK assigned and the last 14 days of ticks. Servers without the habits column just skip this.
   try { await cloud.updateMe({ habits: habitsForSync(S.habits) }); } catch (e) { console.warn('habits sync skipped:', e.message); }

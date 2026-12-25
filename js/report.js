@@ -12,6 +12,7 @@ import { liveFitAge } from './fitnessage.js';
 import { weekWalkLine } from './winstory.js';
 import { reportRecords } from './compevidence.js';
 import * as DIN from './daily-inputs.js';
+import { periodFigures } from './rehab-period.js';
 
 const DAY = 864e5;
 const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -30,7 +31,7 @@ export const lastWeekStart = (now = Date.now()) => weekStart(now) - 7 * DAY;
 export function buildReport(S, ws = lastWeekStart(), opts = {}) {
   return weeklyReport(reportRecords(S, opts.now), ws, opts);
 }
-function weeklyReport(S, ws, { lib = {} } = {}) {
+function weeklyReport(S, ws, { lib = {}, now = null } = {}) {
   const we = ws + 7 * DAY, end = we - 1, inW = t => t >= ws && t < we;
   const all = S.sessions || [];
   const sets = all.filter(s => inW(s.at)), before = all.filter(s => s.at < ws);
@@ -64,9 +65,13 @@ function weeklyReport(S, ws, { lib = {} } = {}) {
   const runRows = [...(S.runs || []).filter(r => !r.internal && inW(r.at) && +r.distM > 0).map(r => ({ day: dayOf(r.at), km: r.distM / 1000 }))];
   for (const r of (S.run?.log || [])) if (inW(r.at) && +r.km > 0 && !runRows.some(x => x.day === dayOf(r.at))) runRows.push({ day: dayOf(r.at), km: +r.km }); // a ticked plan run, unless that day was also recorded
   const running = runRows.length ? { runs: runRows.length, km: Math.round(runRows.reduce((a, r) => a + r.km, 0) * 10) / 10 } : null;
-  const rc = S.rehab?.active?.checkins || [], painOf = from => avg(rc.filter(c => c.at >= from && c.at < from + 7 * DAY).map(c => +c.during).filter(Number.isFinite));
-  const rcW = rc.filter(c => inW(c.at)), pNow = painOf(ws), pBefore = painOf(ws - 7 * DAY);
-  const rehab = rcW.length ? { sessions: rcW.length, pain: pNow == null ? null : Math.round(pNow * 10) / 10, before: pBefore == null ? null : Math.round(pBefore * 10) / 10 } : null;
+  // 25 Dec 2026 (Injury & Recovery brief 02): the rehab line reads the one rehab read model (js/rehab-period.js). Before,
+  // it counted check-ins as sessions, saw only the open programme and used 7 x 24 h. `at` is the middle of the week's
+  // first day, so the phone's zone and the reporting zone name the same Monday.
+  const rf = periodFigures(S, { cadence: 'week', at: ws + DAY / 2, asOf: now ?? Date.now() });
+  const rb = rf ? periodFigures(S, { cadence: 'week', at: ws - 7 * DAY + DAY / 2, asOf: now ?? Date.now() }) : null;
+  // pain and before: the mean of the recorded pain-during-exercise answers this week and the week before (null when none).
+  const rehab = rf && (rf.sessions || rf.checkins) ? { start: rf.start, sessions: rf.sessions, checkins: rf.checkins, pain: rf.pain?.mean ?? null, before: rb?.pain?.mean ?? null, range: rf.pain } : null;
   const f = S.food?.log?.length ? foodReport({ log: S.food.log, water: S.food.water, steps: S.food.steps, weights: [...(S.food.weights || []), ...(S.scans || []).filter(x => x.weight).map(x => ({ at: x.at, kg: +x.weight }))], sessions: all, profile: S.profile || {}, now: end }) : null;
   const food = f ? { logged: f.logged, enough: f.enough, wins: f.wins || [], focus: f.focus?.[0]?.title || null, protein: f.avg?.protein, target: f.target } : null;
   const fa = liveFitAge(visibleTests(S,end), all, end);

@@ -16,6 +16,7 @@ import { clockMin, clockSpread, hrvSeries, sleepNeed } from './health.js'; // th
 import { isDue as bioScanDue } from './bioscan.js';
 import { monthStory } from './winstory.js';
 import { reportRecords } from './compevidence.js';
+import { periodFigures } from './rehab-period.js';
 
 const DAY = 864e5;
 const pad = n => String(n).padStart(2, '0');
@@ -153,11 +154,14 @@ function hair(S, mk) {
   if (!photos && !c.length) return null;
   return { photo: photos ? 'yes' : 'no', comb: c.length ? Math.round(avg(c)) : null };
 }
-function rehabLab(S, mk) {
-  const ck = (S.rehab?.active?.checkins || []).filter(k => monthKey(k.at) === mk), lab = (S.lab || []).filter(l => monthKey(l.at || 0) === mk);
-  if (!ck.length && !lab.length) return null;
-  const pain = ck.map(k => Math.max(k.during ?? 0, k.after ?? 0));
-  return { sessions: ck.length || null, pain: pain.length ? r1(avg(pain)) : null, tests: lab.length || null };
+// 25 Dec 2026 (Injury & Recovery brief 02): the rehab figures come from the one rehab read model (js/rehab-period.js).
+// Before, a check-in counted as a session, an unanswered pain question counted as 0, and a programme that ended earlier
+// in the month was left out. Now: sessions and check-ins are separate, pain is the highest recorded during exercise (or
+// absent), and every programme active in the month counts. The full chapter is drawn apart and never enters this card.
+function rehabLab(S, mk, o = {}) {
+  const f = periodFigures(S, { cadence: 'month', start: `${mk}-01`, asOf: o.now ?? Date.now() }), lab = (S.lab || []).filter(l => monthKey(l.at || 0) === mk);
+  if (!f && !lab.length) return null;
+  return { sessions: f?.sessions || null, checkins: f?.checkins || null, pain: f?.pain ? f.pain.max : null, tests: lab.length || null };
 }
 
 // Biomechanics Scan (js/bioscan.js): the month's latest scan. Joint angles in degrees; weak spots = patterns found.
@@ -185,7 +189,7 @@ const FEATURES = [
   ['hair', 'Hair', (c, p) => [c.photo && { label: 'Hairline photo taken', value: c.photo, text: c.photo, arrow: '', change: '' }, metric('Comb count (weekly average)', c.comb, p?.comb, { unit: ' hairs', better: 'down' })]],
   ['biomech', 'Biomechanics', (c, _p, p = c.prev) => [metric('Weak spots found', c.found, p?.found, { better: 'down' }), metric('Ankle bend', c.ankle, p?.ankle, { unit: '°' }), metric('Overhead reach', c.reach, p?.reach, { unit: '°' }),
     metric('Squat depth (knee angle)', c.depth, p?.depth, { unit: '°', better: 'down' }), metric('Hip hinge', c.hinge, p?.hinge, { unit: '°', better: 'down' })]],
-  ['rehab', 'Rehab and Performance Lab', (c, p) => [metric('Rehab sessions', c.sessions, p?.sessions), metric('Average pain', c.pain, p?.pain, { unit: '/10', better: 'down', round: 1 }), metric('Lab tests', c.tests, p?.tests)]],
+  ['rehab', 'Rehab and Performance Lab', (c, p) => [metric('Rehab sessions', c.sessions, p?.sessions), metric('Rehab check-ins', c.checkins, p?.checkins, { better: null }), metric('Highest pain during exercise', c.pain, p?.pain, { unit: '/10', better: 'down', round: 1 }), metric('Lab tests', c.tests, p?.tests)]],
 ];
 const READ = { training, form, cardio, nutrition: (S, mk, o) => nutrition(S, mk, o.ctx), recovery, mind, habits, cycle: (S, mk, o) => cycleCard(S, mk, o.cycle), bloods: (S, mk, o) => bloodsCard(o.bloods, mk), skin, hair, biomech, rehab: rehabLab };
 FEATURES[0][2] = (c, p) => [
