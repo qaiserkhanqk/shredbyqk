@@ -179,7 +179,10 @@ export async function openReport() {
   // "Cycle tracking" unticked in the brain's sources: no cycle card in the report either (ChatGPT review 02A).
   report = BR.buildReport(s, { bloods: inputs.bloods, cycle: s.dayBrainPrefs?.off?.cycle ? null : inputs.cycle, ctx });
   BR.saveReport(s, report); host.persist();
-  host.openSheet(reportHTML(report));
+  // 25 Dec 2026 (Injury & Recovery brief 02): the private "Injury & Recovery" chapter, at full depth, below the report.
+  // It is attached after the compact copy is saved and never enters `features` or `lines` (the parts a coach can get).
+  let chapter = ''; try { chapter = host.rehabChapter?.(report) || ''; } catch (e) { console.warn('rehab chapter', e); }
+  host.openSheet(reportHTML(report) + chapter);
 }
 /** The share image, drawn from exactly the lines the preview shows (no network). Default: the social card
  *  (BR.shareCard, training only), never the private full report (UX & retention brief, monthly report P0). */

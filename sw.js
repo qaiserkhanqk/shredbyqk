@@ -545,6 +545,7 @@ const SHELL = [
   'js/rehab-trend.js',
   'js/rehab-why.js',
   'js/rehab-now-ui.js',
+  'js/rehab-period.js', 'js/rehab-period-view.js', 'js/rehab-period-ui.js', // 25 Dec 2026: Injury & Recovery reports
   'js/coach-rehab.js',
   'js/sportdepth.js',
   'js/restactivity.js',

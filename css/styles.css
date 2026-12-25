@@ -3569,3 +3569,28 @@ dialog.body-ask input { min-height: 48px; }
 #lcUrgent { max-width: min(560px, 94vw); max-height: 88vh; overflow: auto; }
 
 .cy-alert.cy-urgent { border-width: 3px; font-size: 1rem; }
+
+/* Injury & Recovery reports (25 Dec 2026, js/rehab-period-ui.js). One column, text first, reflows at any text size;
+   no fixed heights, so large text and Urdu wrap instead of clipping. */
+.rr { display: flex; flex-direction: column; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
+.rr h3 { margin: 6px 0 0; font-size: 1.1rem; }
+.rr h4 { margin: 8px 0 2px; font-size: .95rem; }
+.rr p { margin: 0; }
+.rr-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rr-tag { display: inline-block; border: 1px solid currentColor; border-radius: 999px; padding: 1px 8px; font-size: .75rem; opacity: .85; }
+.rr-made, .rr-sub, .rr-foot, .rr-src { font-size: .85rem; opacity: .8; }
+.rr-ep { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid rgba(127, 127, 127, .3); padding-top: 8px; }
+.rr-q p { margin: 2px 0; }
+.rr-tech > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; text-decoration: underline; }
+.rr-tech > summary:focus-visible, .rr .linkish:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.rr-dom { border-top: 1px dashed rgba(127, 127, 127, .3); padding: 4px 0; }
+.rr-row { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; }
+.rr-k { font-weight: 600; }
+.rr-src { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rr .linkish, .rr-link .linkish { min-height: 44px; text-align: start; }
+.rr-pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rr-pick select { max-width: 100%; min-height: 44px; }
+.rr-set { border: 1px solid rgba(127, 127, 127, .3); border-radius: 10px; display: flex; flex-direction: column; gap: 6px; padding: 8px; min-width: 0; }
+.rr-set label, .rr-note { min-height: 44px; align-items: center; }
+.rr-pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; border: 1px solid rgba(127, 127, 127, .3); border-radius: 10px; padding: 8px; font: inherit; font-size: .85rem; margin: 0; }
+@media print { body.printing-report #reportPrint .rr-tech > summary { display: none; } body.printing-report #reportPrint .rr { color: #000; } }
