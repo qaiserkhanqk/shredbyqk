@@ -39,4 +39,12 @@ t('no ancestry is inferred from where someone lives: the genes modules read no c
 });
 t('fitness age is worded as an estimate, not as a measured VO2', () => { const s = src('js/fitage-ui.js'); assert.match(s, /estimate/); assert.ok(!/measured VO2|your VO2 ?max is/i.test(s)); });
 t('"Why today?" lists the private departments as never used', () => { assert.match(src('js/twin-home.js'), /Cycle, blood results, Longevity, genes and skin are never used here/); });
+t('the day planner\'s DNA weighting (about 30% falling to about 10% by week 12) is labelled a judgement, is off unless chosen, and sits below every safety rule', () => {
+  const bs = src('js/brain-signals.js'), br = src('js/brain-rules.js');
+  assert.match(bs, /DNA's weight: about 30% at the start, falling to about 10% by week 12[^\n]*\[J\]/);
+  assert.match(bs, /if \(prefs\.dna && Object\.keys\(dna\)\.length\)/); // only when the member switched it on
+  const dnaRules = [...br.matchAll(/\{ id: 'dna\.[\w-]+', tier: (\d)/g)].map(m => +m[1]); assert.ok(dnaRules.length >= 2 && dnaRules.every(x => x === 6), String(dnaRules));
+  const safety = [...br.matchAll(/\{ id: 'safety\.[\w-]+', tier: (\d)/g)].map(m => +m[1]); assert.ok(safety.length > 0 && safety.every(x => x === 1), String(safety));
+  for (const m of br.matchAll(/\{ id: 'dna\.[^\n]*/g)) assert.ok(!/dose|mg\b|IU\b|prescri|guarantee|will improve/i.test(m[0].replace(/not a blood result[^']*/i, '')), m[0].slice(0, 120));
+});
 console.log(`tw-req18-preserve: all ${n} pass`);

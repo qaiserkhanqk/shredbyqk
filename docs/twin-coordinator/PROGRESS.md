@@ -36,7 +36,7 @@ Status words: **done** (built and its test passes), **partly** (built, a named p
 | 09, 10, 14, 15 | Crisis routing, exercise and age, energy availability, sleep / HRV / cognition | `claude/tw-mind` | in progress |
 | 11, 12, 13, 16, 20 | Rehab hot joint, camera, loading, skin, eyes / ears / family | `claude/tw-move` | in progress |
 | 17 | Twin regressions (G02b, G07, G14) | this chat | done: `tests/tw-twin-regressions.test.mjs`, `tests/master12-g-twin.test.mjs` 32 pass, 0 gap |
-| 18 | Longevity and genetics preservation | this chat | done: `tests/tw-req18-preserve.test.mjs`. The brief's 0.30 to 0.10 DNA weighting is not in this build: DNA carries weight 0 in every score (`js/specialist.js`) |
+| 18 | Longevity and genetics preservation | this chat | done: `tests/tw-req18-preserve.test.mjs`. DNA carries weight 0 in every score (`js/specialist.js`). The day planner's optional DNA weighting (about 30% falling to about 10% by week 12, `js/brain-signals.js`) is labelled a judgement, is off unless chosen, and sits in the lowest rule tier, below every safety rule |
 
 ## Documents
 
