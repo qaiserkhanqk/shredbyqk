@@ -24,6 +24,15 @@ export const STRIP_RESULTS = Object.freeze({ positive: 'Positive', negative: 'Ne
 // Worded so the file's own guard (contraceptionClaim) still passes: it says what the line is NOT for, both ways.
 export const NOT_CONTRACEPTION = 'An estimate from your own tests, not contraception. Not for timing a pregnancy either.';
 export const FERTILITY_LINE = 'Questions about fertility or pregnancy: talk to your doctor.';
+// The numbers below (labelled 25 Dec 2026, five-star roadmap): none has a source that was opened and recorded in this
+// repository, so all are [J] OUR JUDGEMENT until a clinician reviews them (docs/clinical-review).
+//   afterLh [0, 2]  the estimate runs from the day of the positive LH strip to two days after it. [J]
+//   bbtRise 0.2, bbtDays 3, and "the 6 readings before" (below): a temperature rise of at least 0.2 °C held for three
+//                   days over the six before. This follows the common charting convention often called "three over
+//                   six"; no paper for it was opened here, so it stays [J].
+//   riseFrom 3, riseTo 12  the days after the strip in which a rise is looked for. [J]
+// They shape an optional estimate the member has to switch on, worded as not contraception and not for timing a
+// pregnancy. They set no alert, no plan change and no reading of a blood result.
 export const WINDOW = Object.freeze({ afterLh: [0, 2], riseFrom: 3, riseTo: 12, bbtRise: 0.2, bbtDays: 3 });
 
 /* ---------- Apple Health → strips ---------- */
@@ -119,6 +128,7 @@ export function setWindowConsent(store, on, at = new Date().toISOString()) {
 }
 /**
  * The likely ovulation window around her most recent positive LH strip (in the last 40 days), or null.
+ * [J] 40 days: our judgement for how long one positive strip stays worth showing; no source.
  * Only for a member who chose to see this estimate (windowAllowed): a logged result on its own produces no window
  * (25 Dec 2026, Twin brief 07). It is an estimate from the LH strip alone; nothing after it "confirms" it.
  * @returns { from, to, lh, text }

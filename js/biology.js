@@ -7,6 +7,7 @@ import { visibleTests, liveFitAge, bandOf, bandShort, BANDS } from './fitnessage
 // opens a guide (js/genes.js). It is information only (info: true): never a value, never a check, never the next step.
 import { faceScores, similarLight } from './skincheck.js';
 import { latestAll } from './bloods.js';
+import { bloodsMinor } from './bloods-age.js'; // under-18s: the row counts saved tests, it reads none of them (25 Dec 2026)
 import { tile as familyTile } from './family.js';
 
 const DAY = 864e5;
@@ -81,6 +82,9 @@ function bloods(S) {
   // review, clinical.md missing range).
   const noLab = latest.filter(r => !['urgent', 'review', 'outside'].includes(r.level) && (r.level !== 'within' || r.rangeSource !== 'lab')).length;
   const at = latest.length ? Math.max(...latest.map(r => r.entry.at)) : null;
+  // Under 18: adult ranges are not applied, so the row never says "to look at" or "all within range". An urgent result
+  // is still raised by the safety banner above the rows (js/bloodalerts-ui.js), which does not depend on this row.
+  if (bloodsMinor(S.profile)) return { id: 'bloods', title: 'Blood results', go: 'bloods', at, value: latest.length ? `${latest.length}` : null, unit: latest.length ? (latest.length === 1 ? 'test' : 'tests') : '', sub: latest.length ? 'For your doctor to read' : null, look: 0, dir: null };
   return { id: 'bloods', title: 'Blood results', go: 'bloods', at,
     value: latest.length ? `${latest.length}` : null, unit: latest.length ? (latest.length === 1 ? 'test' : 'tests') : '',
     sub: latest.length ? (look ? `${look} to look at` : noLab ? `${noLab} need${noLab === 1 ? 's' : ''} the lab's range` : 'All within your lab\'s ranges') : null, look, dir: null };

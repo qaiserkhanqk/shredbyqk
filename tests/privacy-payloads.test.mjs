@@ -59,7 +59,12 @@ function member() {
     dna: { note: word('longevity'), file: word('longevity') }, specialist: [{ kind: 'dexa', note: word('longevity'), at: NOW - DAY }] };
   S.bloodPlan = { v: 1, markers: { vitd: { why: word('bloodPlan'), band: 'low', side: 'low', sampleAt: NOW - 20 * DAY, retestAt: NOW + 60 * DAY }, ferritin: { why: word('bloodPlan') + 'FERR', band: 'low', side: 'low', sampleAt: NOW - 20 * DAY } },
     changes: { a: { key: 'a', rule: 'vitd', area: 'food', text: word('bloodPlan'), why: word('bloodPlan'), since: NOW - 19 * DAY }, f: { key: 'f', rule: 'ferritin', area: 'food', text: word('bloodPlan') + 'FERR', why: 'x', since: NOW - 19 * DAY } }, holdUntil: NOW + 5 * DAY };
-  S.lg = { fit: { date: dayKey(NOW - DAY), activity: { note: word('lg') }, rhr: num('lg') }, metab: { waist: num('lg'), waistDate: dayKey(NOW - DAY), bp: { sys: 139, dia: 89, date: dayKey(NOW - DAY) }, treat: { bp: true, note: word('lg') } }, hidden: { [word('lg')]: true } };
+  S.lg = { fit: { date: dayKey(NOW - DAY), activity: { note: word('lg') }, rhr: num('lg') }, metab: { waist: num('lg'), waistDate: dayKey(NOW - DAY), bp: { sys: 139, dia: 89, date: dayKey(NOW - DAY) }, treat: { bp: true, note: word('lg') } }, hidden: { [word('lg')]: true },
+    // 2026-12-25 (five-star roadmap, Longevity gap 2): the dated rows a save now keeps. Added so the same check that
+    // guards the inputs also proves these rows never reach a payload. Nothing was removed from this test.
+    fitHistory: [{ date: dayKey(NOW - 40 * DAY), ecrf: num('lg'), band: word('lg'), age: 31, waistCm: num('lg'), rhr: num('lg'), version: 'v1' }],
+    bpHistory: [{ date: dayKey(NOW - 40 * DAY), dated: true, sys: 139, dia: 89, setting: word('lg') }],
+    metHistory: [{ date: dayKey(NOW - 40 * DAY), k: 2, n: 5, flagged: [word('lg')], version: 'v1' }] };
   S.hormones = { strips: [{ date: dayKey(NOW - DAY), kind: 'lh', value: num('hormones'), note: word('hormones') }, { date: dayKey(NOW - DAY), kind: 'bbt', value: 36.61, source: 'typed' }] };
   S.cycleFlag = { irregular: true, note: word('cycleFlag'), at: NOW - DAY };
   S.family = { members: [{ id: 'm1', relation: 'mother', conditions: [{ id: 'diabetes2', name: word('family'), onsetAge: 51 }], note: word('family') }], note: word('family') };

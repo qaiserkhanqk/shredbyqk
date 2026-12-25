@@ -20,6 +20,16 @@
 //                 destinations in QK's order (Training, Nutrition, Home, Longevity, Mind; 21 Dec 2026) on the same routes. On for everyone since 20 Dec 2026 (QK).
 //                 Off: the classic app, unchanged. ?qkTheme=studio / ?qkTheme=classic override it
 //                 for one page load (js/studio-shell.js).
+//   Longevity (five-star roadmap, 25 Dec 2026). Four switches, each OFF until QK says so. Off: the screen is exactly
+//   as it was before the switch existed. None of them is a safety gate (the under-18 gate on the blood screens,
+//   js/bloods-age.js, is always on and has no switch).
+//   lgEarlier      "Earlier results" on Fitness Age and Metabolic Health (fitness estimates, blood pressure readings
+//                  and the five-check counts the member saved before). The dated list is KEPT whether this is on or
+//                  off, so nothing is lost while it is off; the switch only shows it.
+//   bioChange      Biological Age: "What changed since your last estimate" (which of the nine results moved it).
+//   sampleDateFix  "Wrong sample date?" on a blood report: move every result of one sample to the right day
+//                  (js/bloods-stage.js correctCollectionDate).
+//   bloodCsv       "Download as a spreadsheet file" on the Bloods page: a CSV made on the phone, never uploaded.
 //   render3d      3D anatomy rendering. Not a new switch: it is MOVEMENT_FLAGS.anatomyViewer in js/move-contract.js,
 //                 read here under a launch name so there is one list.
 import { MOVEMENT_FLAGS, moveFlag } from './move-contract.js';
@@ -30,6 +40,10 @@ export const LAUNCH_FLAGS = Object.freeze({
   scoringV2: true,
   shortPlan: true,   // 20 Dec 2026: QK "Turn on everything"
   studioShell: true, // 20 Dec 2026: QK "Turn on everything"
+  lgEarlier: false,     // 25 Dec 2026, Longevity roadmap gap 2: off until QK switches it on
+  bioChange: false,     // gap 3
+  sampleDateFix: false, // gap 4
+  bloodCsv: false,      // gap 8
 });
 export const LAUNCH_NAMES = Object.freeze([...Object.keys(LAUNCH_FLAGS), 'render3d']);
 

@@ -140,6 +140,69 @@ export function bioHistory(cols, ageFor, ctx = {}) {
   return { current, newest: out[0] || null, points: ready.map(x => ({ date: x.col.date, value: x.r.value, version: x.r.version })).reverse(), historicalOnly: !current && ready.length > 0 };
 }
 
+/**
+ * What changed between two ready estimates (five-star roadmap, Longevity gap 3, 25 Dec 2026). It uses the same equation
+ * and coefficients as phenoAge above and adds NO number: for each of the nine results it takes that result's own term in
+ * the equation (coefficient × value; the natural log for CRP) at both samples and reports only the DIRECTION of the
+ * difference and the order of size. A term that rose pushed the estimate up; a term that fell pushed it down. This is
+ * exact for this equation because the estimate rises whenever the sum of the terms rises (the last step of phenoAge is
+ * a straight line with a positive slope, 1 / 0.09165). It says nothing about WHY a result moved or whether the move
+ * matters; that wording is fixed in js/lg-ui.js. [P] the equation; no threshold is used (an unchanged value is "same").
+ * @param prev, cur { inputs: bioInputs(), ageAtDraw, date, rounded, version } (earlier, later)
+ * @returns null when the two cannot be compared, else { from, to, estimate: { from, to }, up: [{ id, label }],
+ *   down: [...], same: [...], ageYears } with up and down ordered from the largest effect to the smallest
+ */
+export function bioChange(prev, cur) {
+  if (!prev || !cur || !prev.inputs || !cur.inputs || prev.version !== cur.version) return null;
+  if (!Number.isInteger(prev.ageAtDraw) || !Number.isInteger(cur.ageAtDraw) || !(prev.date < cur.date)) return null;
+  const c = BIO_COEF, term = x => ({ albumin: c.albumin * x.albumin, creat: c.creat * x.creat, glucose: c.glucose * x.glucose, crp: c.lncrp * Math.log(x.crp_mg_dL),
+    lymphpct: c.lymphpct * x.lymphpct, mcv: c.mcv * x.mcv, rdw: c.rdw * x.rdw, alp: c.alp * x.alp, wbc: c.wbc * x.wbc });
+  const a = term(prev.inputs), b = term(cur.inputs);
+  if (BIO_MARKERS.some(id => !fin(a[id]) || !fin(b[id]))) return null;
+  const rows = BIO_MARKERS.map(id => ({ id, label: BIO_LABEL[id], d: b[id] - a[id] })).sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
+  const pick = f => rows.filter(f).map(r => ({ id: r.id, label: r.label }));
+  return { from: prev.date, to: cur.date, estimate: { from: prev.rounded, to: cur.rounded }, up: pick(r => r.d > 1e-12), down: pick(r => r.d < -1e-12), same: pick(r => Math.abs(r.d) <= 1e-12),
+    ageYears: cur.ageAtDraw - prev.ageAtDraw };
+}
+
+/* ------------------------------------------------- Earlier results (kept on the phone) ------------------------------------------------- */
+// Five-star roadmap, Longevity gap 2 (25 Dec 2026). Fitness Age, blood pressure and the five metabolic checks each
+// kept only the last save. These helpers turn a save into one small dated row and keep a bounded list. Pure: the
+// screen (js/lg-ui.js) decides where the list lives. A row repeats what the member was already shown on the day; it
+// adds no new figure, compares nothing with anything, and never says "better" or "worse".
+export const LG_HISTORY_MAX = 60; // [J] a storage bound only (five years of monthly saves); not a clinical figure
+/** Add a dated row: one row per date (a second save on the same day replaces the first), oldest first, bounded. */
+export function keepDated(list, row, max = LG_HISTORY_MAX) {
+  const xs = Array.isArray(list) ? list.filter(r => r && typeof r.date === 'string') : [];
+  if (!row || !/^\d{4}-\d{2}-\d{2}$/.test(row.date || '')) return xs;
+  return [...xs.filter(r => r.date !== row.date), row].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).slice(-max);
+}
+/** True when the newest kept row already says the same thing, so saving an unchanged form again adds no line. */
+export function repeatsLast(list, row, keys) {
+  const last = Array.isArray(list) && list.length ? list[list.length - 1] : null;
+  return !!last && !!row && keys.every(k => JSON.stringify(last[k] ?? null) === JSON.stringify(row[k] ?? null));
+}
+/** A ready Fitness Age result as a history row, else null (an incomplete or withheld result is never kept as a result). */
+export function fitRow(result, input = {}) {
+  if (result?.status !== 'ready' || !fin(result.detail?.ecrf) || !result.sampleDate) return null;
+  return { date: result.sampleDate, ecrf: Math.round(result.detail.ecrf * 10) / 10, band: result.detail.band ? result.detail.band.label : null, age: result.detail.age,
+    waistCm: fin(input.waistCm) ? input.waistCm : null, rhr: fin(input.rhr) ? input.rhr : null, version: result.version };
+}
+/** A blood pressure reading as a history row, else null. Kept only when both numbers are there and bpSafety can read
+ *  them as mmHg (the same plausibility check as the safety reading; no second set of limits here). */
+export function bpRow(bp = {}, today = null) {
+  const b = bp || {};
+  if (!fin(b.sys) || !fin(b.dia) || bpSafety(b, {}).tier === 'unreadable') return null;
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : today; if (!date) return null;
+  return { date, dated: date === b.date, sys: b.sys, dia: b.dia, setting: b.setting === 'clinic' || b.setting === 'home-protocol' ? b.setting : null };
+}
+/** The five-check count as a history row, else null (nothing checked, hidden or not eligible: nothing is kept). */
+export function metRow(result, today) {
+  if (!result || !['partial', 'ready'].includes(result.status) || !result.detail?.criteria || !today) return null;
+  const cr = result.detail.criteria;
+  return { date: today, k: result.detail.k, n: result.detail.n, flagged: MET_CRITERIA.filter(x => cr[x]?.status === 'flagged'), version: result.version };
+}
+
 /* -------------------------------------------------------------- Fitness Age -------------------------------------------------------------- */
 // [P] HUNT non-exercise eCRF, Nauman et al. 2017 Mayo Clin Proc doi:10.1016/j.mayocp.2016.10.007 (equations; SEE 5.88 men,
 // 5.37 women, never turned into years). [P] Reference means: Loe et al. 2013 PLoS One doi:10.1371/journal.pone.0064319 Table 2.

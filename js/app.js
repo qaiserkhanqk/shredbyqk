@@ -250,6 +250,7 @@ import * as askUI from './trainask-ui.js'; // "Did you train today?" (learning o
 import * as cnUI from './connections-ui.js'; // how things connect: low ferritin first (js/connections.js)
 import * as bpUI from './bloodsplan-ui.js'; // blood results → plan changes (js/bloodsplan.js), same loop as the weak links
 import { initBloodsSignup } from './bloods-signup.js'; // optional bloods step at sign-up
+import { bloodsMinor } from './bloods-age.js'; // under-18s: no adult reading of a blood result (25 Dec 2026)
 import { initHormones, getCycleSignals as hormonesCycleSignals } from './hormones-ui.js'; // hormone results, home test strips and her own patterns (Bloods page)
 import * as runMod from './running.js';
 import * as lockMod from './lock.js';
@@ -1228,7 +1229,8 @@ bpUI.initBloodsPlan({ S: () => S, LIB, persist: () => persist(), cloud: () => { 
 cnUI.initConnections({ S: () => S, persist: () => persist(), go: id => tab(id), toast: t => toast(t), onChange: () => { try { renderToday(); } catch {} } });
 askUI.initTrainAsk({ S: () => S, persist: () => persist(), toast: t => toast(t), onChange: () => { try { renderToday(); } catch {} }, decision: () => dayBrainUI.decision() });
 // The daily brain reads blood results and the cycle through these (js/brain-signals.js); without them those rules never fire.
-setBrainProviders({ getBloodsSignals: () => bloodsForBrain(bloodsSignalsOf(S).filter(x=>x.id!=="ferritin" || x.band==="urgent"), S.profile?.sex), getCycleSignals: async () => cycleCareUI.withOffer(cycleForBrain(await hormonesCycleSignals())) });
+// Under 18 (js/bloods-age.js, 25 Dec 2026): only an urgent blood result reaches the day plan; no adult band does.
+setBrainProviders({ getBloodsSignals: () => bloodsForBrain(bloodsSignalsOf(S).filter(x=>(x.id!=="ferritin" || x.band==="urgent") && (!bloodsMinor(S.profile) || x.band==="urgent")), S.profile?.sex), getCycleSignals: async () => cycleCareUI.withOffer(cycleForBrain(await hormonesCycleSignals())) });
 // Cycle care (js/cycle-care-ui.js): Training's one card for a hard cycle day; reads today's entry from the encrypted store.
 cycleCareUI.initCycleCare({ S: () => S, cycle: () => cycleMod(), flags: () => readFlags(), dayKey: t => dayKey(t), changed: () => { persist(); try { renderToday(); } catch { /* not on screen */ } try { renderFood?.(); } catch { /* not on screen */ } },
   deficit: () => { try { const t = N.targets(S.profile), m = N.maintenance(S.profile); return !!(t && m && t.kcal < m.tdee - 100); } catch { return false; } } });
@@ -7589,7 +7591,7 @@ $('#obHybridNext').onclick = () => {
   toFood();
 };
 // 23 Dec 2026: the health question and the safety check, one step on every path, just before the plan (js/health-intake-ui.js).
-const afterHealth = () => (shortPlan() ? toPlan() : obStep('obBloods')); // full path: bloods after the health answers (23 Dec 2026); short path: straight to the plan
+const afterHealth = () => (shortPlan() || bloodsMinor(S.profile) ? toPlan() : obStep('obBloods')); // full path: bloods after the health answers (23 Dec 2026); short path: straight to the plan
 const toHealth = () => { HIU.drawSignup(() => afterHealth()); obStep('obHealth'); };
 const toFood = () => { if (shortPlan()) return toHealth(); drawObFood(); obStep('obFood'); }; // short path: food, health extras and bloods later
 let obSportId = null;

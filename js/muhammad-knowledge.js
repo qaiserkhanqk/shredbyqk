@@ -514,17 +514,20 @@ export const FEATURES = [
     ] },
 
   /* ---------------- DNA ---------------- */
-  { id: 'dna', dept: 'dna', title: 'DNA (coming soon)', where: 'Longevity → the Genes tile says "Coming soon".',
-    what: 'Not available yet. When it comes: trait tendencies only (power or endurance lean, caffeine clearance, lactose, vitamin D, omega-3, appetite, sun, hair thinning), always the lowest-weight source, only starting defaults and what to test first.',
-    wont: 'Never disease-risk genes; DNA alone never changes the plan; your measured results beat your DNA.',
+  // 25 Dec 2026 (five-star roadmap, Longevity gap 6): Genes launched on 23 Dec 2026 as a guide and a private note
+  // (js/genes.js). This entry said "DNA is coming soon" and promised trait reading, which contradicted the live screen.
+  // It now says only what js/genes.js does (its NEVER and SEE lines). The ids are unchanged so routing still works.
+  { id: 'dna', dept: 'dna', title: 'Genes (a guide and your own note)', where: 'Longevity → Genes.',
+    what: 'A plain guide to what a gene report can and cannot tell you, and what to ask before buying a test. Adults can keep a short private note about a result they already have from a clinic or lab. It is locked on the phone and the app does not read it.',
+    wont: 'The app does not order gene tests, read DNA files, explain variants or give risk scores. Nothing in Genes changes your plan.',
     keys: ['dna', 'genes', 'genetic', 'gene test', '23andme'],
     faqs: [
       { id: 'dna.status', keys: ['dna', 'dna test', 'genes', 'genetic test', 'genetics', 'gene', '23andme', 'upload dna', 'dna report', 'dna feature', 'genes wala', 'import'],
-        en: 'DNA is coming soon: the Genes tile in Longevity is a placeholder and the app holds no genetic data yet. When it arrives it will read trait tendencies only (like caffeine or vitamin D), never disease genes, and your measured results will always beat your DNA.',
-        roman: 'DNA jald aa raha hai: Longevity mein Genes tile abhi placeholder hai aur app mein koi genetic data nahi. Jab aayega to sirf traits ke rujhan parhega (jaise caffeine ya vitamin D), bimari wale genes kabhi nahi, aur aap ke naapay hue results hamesha DNA se zyada aham honge.' },
+        en: 'Genes is live in Longevity as a guide: what a gene report can and cannot tell you, and what to ask before you pay for a test. The app does not read DNA files, so a 23andMe file or any other raw DNA file cannot be uploaded. If you are 18 or over and already have a result from a clinic or lab, you can keep a short private note about it there. It stays locked on your phone, the app does not read it, and nothing in Genes changes your plan.',
+        roman: 'Genes ab Longevity mein aik guide ke taur par maujood hai: gene report kya bata sakti hai aur kya nahi, aur test khareedne se pehle kya poochna chahiye. App DNA files nahi parhti, is liye 23andMe ya koi bhi raw DNA file upload nahi ho sakti. Agar aap 18 saal ya us se zyada ke hain aur aap ke paas kisi clinic ya lab ka result pehle se hai, to aap wahan us ka chhota sa private note rakh sakte hain. Woh aap ke phone par locked rehta hai, app usay nahi parhti, aur Genes ki koi cheez aap ka plan nahi badalti.' },
       { id: 'dna.disease', keys: ['disease genes', 'brca', 'cancer gene', 'cancer risk', 'dna risk', 'alzheimer', 'apoe', 'will dna predict', 'dna se bimari', 'bimari ka pata', 'disease'],
-        en: 'The app will never read disease-risk genes. DNA will only set starting defaults, like which test to do first, and on its own it never changes your plan. For medical genetic testing, talk to your doctor.',
-        roman: 'App kabhi bimari ke risk wale genes nahi parhegi. DNA sirf shuruati defaults rakhega, jaise pehle kaun sa test, aur akela plan nahi badlega. Medical genetic testing ke liye doctor se baat karein.' },
+        en: 'The app does not read disease-risk genes, or any genes at all: it never reads a DNA file, explains a variant or gives a risk score, and nothing in Genes changes your plan. What a gene result means for you is for a genetic counsellor or your doctor. For medical genetic testing, talk to your doctor.',
+        roman: 'App bimari ke risk wale genes nahi parhti, balke koi bhi genes nahi parhti: yeh kabhi DNA file nahi parhti, variant nahi samjhati aur risk score nahi deti, aur Genes ki koi cheez aap ka plan nahi badalti. Aap ke liye gene result ka kya matlab hai, yeh genetic counsellor ya aap ke doctor batayenge. Medical genetic testing ke liye doctor se baat karein.' },
     ] },
 
   /* ---------------- Coach ---------------- */

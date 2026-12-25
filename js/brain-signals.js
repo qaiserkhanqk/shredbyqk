@@ -402,7 +402,10 @@ function cycle(out, C, today) {
   out.cycle = { key: 'cycle', area: 'cycle', label: 'Cycle', value: C.phase || null, unit: '', status: C.status || null, evidence: C.evidence ?? null, at: today, source: 'cycle tracking (private)', say: C.phase ? `cycle: ${String(C.phase).replace(/-/g, ' ')}` : 'cycle tracking', private: true };
 }
 
-/* ---------- DNA (feature flag `dna`, OFF by default; the gene feature itself is "Coming soon") ---------- */
+/* ---------- DNA (feature flag `dna`, OFF by default, and nothing supplies it) ---------- */
+// 25 Dec 2026 (Longevity gap 6): the Genes screen launched on 23 Dec as a guide and a private note (js/genes.js). It reads
+// no DNA and feeds nothing here: no provider is registered for getDnaSignals, so readDna() always returns {}. The code
+// below is dormant and stays off; switching it on would need a geneticist's review and a legal check first (js/genes.js).
 // Trait tendencies only. Disease-risk genes are never read: anything not on this list is dropped.
 export const DNA_TRAITS = Object.freeze(['powerEndurance', 'caffeine', 'lactose', 'vitaminD', 'omega3', 'appetite', 'sun', 'hairThinning']);
 /** getDnaSignals() → { trait: tendency }. Safe: {} when absent, when the flag is off, or for any non-trait key. */
@@ -444,7 +447,7 @@ export const SOURCES = Object.freeze({
   hair: { label: 'Hair', keys: ['shedding'] },
   bloods: { label: 'Blood results', keys: ['doctorFlag', 'bloodUrgent'], prefix: 'blood.' },
   cycle: { label: 'Cycle tracking', keys: ['cycle', 'cramps'] },
-  dna: { label: 'DNA (coming soon)', keys: [], prefix: 'dna.' },
+  dna: { label: 'Genes (not used: the app does not read DNA)', keys: [], prefix: 'dna.' },
 });
 /** S.dayBrainPrefs: { off: { source: true }, dna: false, outdoor: { day: 'outdoor'|'hot'|'very-hot' } }. */
 export const prefsOf = S => S?.dayBrainPrefs || {};

@@ -266,6 +266,7 @@ const SHELL = [
   'js/bloods-context.js',
   'js/blood-upload-guard.js', // 23 Dec 2026 (female brief, Layer 2)
   'js/bloods-stage.js',
+  'js/bloods-age.js', 'js/bloods-csv.js', // 25 Dec 2026 (five-star roadmap, Longevity): under-18 gate on the blood screens; spreadsheet file made on the phone
   'js/bloods-coverage.js',
   'js/doctor-summary.js',
   'js/bio-ask.js',
