@@ -12,12 +12,27 @@
 // What it never shows: a score, a body-part risk colour, a blood value, a cycle date or another member's anything.
 import * as D from './decision.js';
 import * as TWC from './twin-consent.js';
-import { DEPT_NAME } from './twin-coord.js';
+import { DEPT_NAME, makeDispatcher } from './twin-coord.js';
+
+// Opening a task goes through the dispatcher (js/twin-coord.js): only an operation registered here can run, its
+// argument is checked, a task from an older decision or another member is dropped, and the decision is asked again
+// before and after. Every operation here only opens the owning screen; the department itself records what was done.
+const opened = r => ({ validate: a => (a && typeof a.task === 'string' && a.task.length > 0) || 'task', run: () => r });
+let DISPATCH = null;
+const dispatcher = () => DISPATCH || (DISPATCH = makeDispatcher(Object.entries(ROUTES).reduce((reg, [op, r]) => { for (const dept of r.depts) (reg[dept] ||= {})[op] = opened(r); return reg; }, {}), { maxRetries: 0, timeoutMs: 2000 }));
+/** Open one task's own screen. Returns { ok, reason? }. Exported for tests. */
+export async function openTask(t, ctx) {
+  const r = ROUTES[t?.op]; if (!r) return { ok: false, reason: 'unknown-op' };
+  const cur = () => { const d = ctx.decision(); return d ? { subject: d.member, decisionRev: d.revision, permissionVersion: d.permission?.version ?? 0, permitted: a => ctx.mayDo(a).ok } : null; };
+  // A tap is not a state change, so the key carries the second: a double tap is one opening, a later tap opens again.
+  const res = await dispatcher().dispatch({ ...t, action: r.action, args: { task: t.id }, idem: `${t.idem}#${Math.floor((ctx.now?.() ?? Date.now()) / 1000)}` }, { current: cur });
+  return res.ok ? { ok: true, route: res.value, duplicate: !!res.duplicate } : res;
+}
 
 let X = null;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Where a task's own department opens. Only these routes exist; anything else has no button.
-export const ROUTES = Object.freeze({ 'open-training': { go: 'train', action: 'start-workout' }, 'open-run': { go: 'train', action: 'start-workout' }, 'open-rehab': { go: 'rehab', action: 'rehab' }, 'open-checkin': { see: '#readyCard', action: 'check-in' }, 'open-food': { go: 'food', action: 'log-food' } });
+export const ROUTES = Object.freeze({ 'open-training': { go: 'train', action: 'start-workout', depts: ['training'] }, 'open-run': { go: 'train', action: 'start-workout', depts: ['training', 'running'] }, 'open-rehab': { go: 'rehab', action: 'rehab', depts: ['rehab', 'training'] }, 'open-checkin': { see: '#readyCard', action: 'check-in', depts: ['checkin'] }, 'open-food': { go: 'food', action: 'log-food', depts: ['food'] } });
 const STATE_WORD = Object.freeze({ proposed: 'To do', 'awaiting-input': 'Waiting for you', accepted: 'Chosen', active: 'In progress', completed: 'Done', declined: 'Not today', deferred: 'Later', blocked: 'Held back today', cancelled: 'Cancelled', expired: 'Ended', superseded: 'Replaced' });
 const when = (at, now) => { if (!Number.isFinite(at)) return ''; const m = Math.round((now - at) / 60e3); return m < 2 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
 
@@ -86,7 +101,11 @@ function onClick(e) {
     const r = ROUTES[t.op]; if (!r) return;
     const may = X.mayDo(r.action); // asked again at the tap: a restriction that arrived since the sheet opened still stops it
     if (!may.ok) { X.toast(may.text || 'That is held back today. Open Home to see why.'); return draw(view()); }
-    X.closeSheet(); return r.go ? X.go(r.go) : X.see?.(r.see);
+    return void openTask(t, X).then(res => {
+      if (res.ok) { if (res.duplicate) return; X.closeSheet(); return res.route.go ? X.go(res.route.go) : X.see?.(res.route.see); }
+      if (res.reason === 'blocked') X.toast(X.mayDo(r.action).text || 'That is held back today. Open Home to see why.');
+      draw(view()); // stale, closed or refused: show today as it is now, change nothing
+    });
   }
   if (act === 'no' || act === 'back') {
     const r = D.answerTask(S, d, t.id, act === 'no' ? 'declined' : (t.op === 'open-checkin' ? 'awaiting-input' : 'proposed'), { now: Date.now() });

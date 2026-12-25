@@ -1,7 +1,7 @@
 // 25 Dec 2026 (Digital Twin brief, section 06): the "Why today?" sheet as text. It draws the decision and nothing else.
 import assert from 'node:assert/strict';
 import * as D from '../js/decision.js';
-import { whyHTML, ROUTES } from '../js/twin-home.js';
+import { whyHTML, ROUTES, openTask } from '../js/twin-home.js';
 import { activityGate } from '../js/activity-gate.js';
 import { setUrgent } from '../js/exercise-safety.js';
 import { contributions } from '../js/twin-adapters.js';
@@ -33,4 +33,18 @@ t('the consent editor lists only the allowed categories and says what stays priv
 t('member text is escaped', () => { const d = mk({}, { also: [{ kind: 'run', title: '<img src=x onerror=1>', done: false }] }); const h = html(d); assert.ok(!h.includes('<img')); assert.match(h, /&lt;img/); });
 t('every route names an action the decision knows', () => { for (const r of Object.values(ROUTES)) assert.ok(Object.prototype.hasOwnProperty.call(D.ACTIONS, r.action), r.action); });
 t('no decision: a plain line, never a guess', () => { assert.match(whyHTML(null), /could not be read/); });
+// Opening a task goes through the dispatcher.
+const ctxOf = (S, get, over = {}) => ({ decision: get, mayDo: a => D.can(get(), a), now: () => now, ...over });
+{
+  const S = {}; let d = mk(S); const task = d.tasks.find(x => x.dept === 'training');
+  const r1 = await openTask(task, ctxOf(S, () => d)); assert.equal(r1.ok, true); assert.equal(r1.route.go, 'train'); n++;
+  const r2 = await openTask(task, ctxOf(S, () => d)); assert.equal(r2.ok, true); assert.equal(r2.duplicate, true); n++; // a double tap is one opening
+  const r3 = await openTask(task, ctxOf(S, () => d, { now: () => now + 5000 })); assert.equal(r3.ok, true); assert.ok(!r3.duplicate); n++; // a later tap opens again
+  assert.equal((await openTask({ ...task, op: 'delete-everything' }, ctxOf(S, () => d))).reason, 'unknown-op'); n++;
+  assert.equal((await openTask({ ...task, op: 'open-food' }, ctxOf(S, () => d))).ok, false); n++; // an operation its department does not own
+  assert.equal((await openTask({ ...task, subject: 'u2' }, ctxOf(S, () => d))).reason, 'stale'); n++; // another member's task
+  // A restriction arrives after the sheet was drawn: the old task is not opened.
+  const S2 = {}; setUrgent(S2, 'bloods', { now }); const d2 = mk(S2);
+  const r4 = await openTask(task, ctxOf(S2, () => d2)); assert.equal(r4.ok, false); assert.ok(['stale', 'blocked'].includes(r4.reason), r4.reason); n++;
+}
 console.log(`twin-home: all ${n} pass`);
