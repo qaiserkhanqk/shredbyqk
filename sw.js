@@ -292,6 +292,7 @@ const SHELL = [
   'js/hear.js',
   'js/owner.js',
   'js/signup-draft.js',
+  'js/first-open.js', 'js/signup-about.js', // first open (25 Dec 2026): first taps on the Welcome screen, before the app arrives
   'js/plan-change.js',
   'js/anatomy-rig.js',
   'js/capture-timing.js',

@@ -269,6 +269,7 @@ const bodyscanMod = () => import('./bodyscan.js'); // photo body scan (and the p
 import { VOICE_CONFIG } from './voicecloud.js';
 import { postureRoutine, needsPhysio, streak as postureStreak } from './posturefix.js';
 import { personalise, GENDERS, AGES, PERIODS, NOT_NOW, NOTES as ABOUT_NOTES } from './onboarding.js';
+import { about, ageBandOf, renderAbout, bindAbout, aboutReady, drawRoutes } from './signup-about.js'; // 25 Dec 2026: shared with js/first-open.js
 import * as cycleSetup from './cycle/setup-ui.js'; // "Your cycle" questions at sign-up (women who track; all optional)
 import { LIGHTER as CYCLE_LIGHTER, lighterToday } from './cycle/energy.js';
 // Speed (2026-12-09): the cycle screen (js/cycle/ui.js and its modules) loads the first time it is needed.
@@ -7200,31 +7201,9 @@ $('#profileCycle').onchange = e => { setFlag('cycleTracking', e.target.checked);
    Asked once, on the welcome screen. A man never sees period tracking; a woman (or "Other or prefer not to say") aged
    13 or over is asked whether she would like to track her periods. Skipping changes nothing and asks again next time.
    The period answer only sets the switches; it is not kept in the profile. */
-const about = {};
-const chips = (q, set) => `<div class="chips-wrap" role="group">${Object.entries(set).map(([v, l]) => `<button type="button" class="mchip ${about[q] === v ? 'on' : ''}" data-about="${q}" data-val="${v}" aria-pressed="${about[q] === v}">${l}</button>`).join('')}</div>`;
-// Sign-up asks everyone's age (the calorie formula needs it); the period rules still work on "under 18 / 18 or over".
-const ageBandOf = a => (a >= 18 ? '18+' : a > 0 ? 'under18' : undefined);
-function renderAbout() {
-  about.age = ageBandOf(about.years);
-  const r = personalise({ gender: about.gender, age: about.age, periods: about.periods, notNow: about.notNow });
-  $('#aboutYou').innerHTML = `<div class="about-q"><b>Which best describes you?</b>${chips('gender', GENDERS)}</div>
-    <label class="field about-q" id="aboutAge"><b>How old are you?</b><input id="aboutYears" type="number" inputmode="numeric" min="13" max="99" placeholder="e.g. 30" value="${about.years || ''}"></label>
-    <p class="note" id="aboutNote" ${about.age === 'under18' ? '' : 'hidden'}>${esc(about.age === 'under18' ? (r.note || '') : '')}</p>
-    <p class="note">Stays on this phone. Change it any time.</p>`;
-  $('#aboutYears').onchange = e => { const v = Math.round(+e.target.value), ra = PERSON.readAge(e.target.value), er = $('#aboutErr'); about.years = v >= 13 && v <= 99 ? v : undefined; delete about.periods; delete about.notNow;
-    // The "answers needed" line is left alone here and cleared by Next: hiding it now moved the Next button up in the
-    // middle of a tap on it, and the tap was lost (found by tests/e2e.cjs, 23 Dec 2026). Only the under-13 line changes here.
-    if (er) { if (ra.under13) { er.hidden = false; er.textContent = PERSON.UNDER13_TEXT; } else if (er.textContent === PERSON.UNDER13_TEXT) er.hidden = true; } if (ra.under13) return; // under 13: say so, kindly; never carry on in silence (23 Dec 2026)
-    renderAbout(); };
-}
-$('#aboutYou').onclick = e => {
-  const c = e.target.closest('[data-cysetup]');
-  if (c) { about.cycle = cycleSetup.nextSetup(about.cycle || {}, c.dataset.cysetup, c.dataset.val); return renderAbout(); }
-  const b = e.target.closest('[data-about]'); if (!b) return;
-  const q = b.dataset.about; about[q] = b.dataset.val;
-  for (const k of ({ gender: ['periods', 'notNow'], periods: ['notNow'] })[q] || []) delete about[k]; // later answers depend on this one
-  renderAbout();
-};
+// 25 Dec 2026 (first open): the answers, the drawing of this step and its taps live in js/signup-about.js, so the
+// small start file (js/first-open.js) can show this step before the rest of the app has arrived. Same code, one copy.
+bindAbout({ onCycleSetup: (cur, k, v) => cycleSetup.nextSetup(cur, k, v) });
 /** Applies the answers when they tap Next. Returns where to go, or null if they skipped or left a question open. */
 function applyAbout() {
   const yrs = Math.round(+$('#aboutYears')?.value); if (yrs >= 13 && yrs <= 99) { about.years = yrs; if (S.profile.age !== yrs) S.profile.ageSetAt = Date.now(); S.profile.age = yrs; $('#pAge') && ($('#pAge').value = yrs); persist(); }
@@ -7267,7 +7246,7 @@ if (joined()) {
   // No pose-model warm-up here (QK 18 Dec 2026): building it makes a WebGL context on the main thread, which held the
   // whole app for 3-7 s on a Mac and froze QK's iPhone on the Skin page. The camera screens load it when they open.
   document.addEventListener('pointerdown', () => { try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch {} }, { once: true });
-}
+} else { try { globalThis.__firstOpen?.notJoined(); } catch {} } // 25 Dec 2026: js/first-open.js takes Welcome off early for a saved person; if this check disagrees, it goes back
 // Home-screen shortcut or a shared link: ?calm=now opens Sukoon.
 // 17 Dec 2026: both shortcuts are quick starts (the shared record in js/usage.js quickStart); opening one is not a session.
 if (new URLSearchParams(location.search).has('calm') || location.hash === '#calm') { $('#welcome').hidden = true; tab('calm'); startCalmNow(); try { usageQuickStart(S, 'quiet'); persist(); } catch {} }
@@ -7326,8 +7305,7 @@ $('#obBack').onclick = () => { const prev = obHist.pop(); if (prev === 'obHealth
 // obHybrid only drops the goal question from the step counter.
 const OB_HYBRID = '<button type="button" id="obHybrid" data-area="hybrid" data-focus="train"><b>Hybrid athlete</b><span>Run and lift</span></button>';
 // Stage 3: five routes (js/signup-draft.js ROUTES); data-area keeps the identifiers the rest of the app uses.
-const OB_ROUTE_AREA = { physical: 'physical', sport: 'performance', hybrid: 'hybrid', rehab: 'rehab', wellbeing: 'mental' };
-function drawObAreas() { $('#obAreas').innerHTML = SD.ROUTES.map(r => `<button type="button" data-area="${OB_ROUTE_AREA[r.id]}" data-route="${r.id}" data-focus="${r.focus}"${r.id === 'hybrid' ? ' id="obHybrid"' : ''}><b>${esc(r.label)}</b><span>${esc(r.sub)}</span></button>`).join(''); }
+function drawObAreas() { drawRoutes(); } // 25 Dec 2026: the drawing is in js/signup-about.js, shared with js/first-open.js
 function drawObAreasOld() { $('#obAreas').innerHTML = [...journey.AREAS.filter(a => a.id !== 'mental'), ...journey.AREAS.filter(a => a.id === 'mental')].map(a => `<button type="button" data-area="${a.id}" data-focus="${a.focus}"><b>${esc(a.label)}</b><span>${esc(a.sub)}</span></button>${a.id === 'performance' ? OB_HYBRID : ''}`).join(''); }
 const toAbout = () => { renderAbout(); if ($('#aboutName') && S.profile.name) $('#aboutName').value = S.profile.name; obStep('obAbout'); };
 const toRoute = () => { drawObAreas(); obStep('obRoute'); };
@@ -7563,9 +7541,7 @@ $('#obTrainNext').onclick = () => {
 $('#aboutNext').onclick = () => {
   // 23 Dec 2026 (audit finding 1): gender and age are needed before the plan ("Other or prefer not to say" is an answer).
   // Under 13 the sign-up stops here with a kind message; nothing typed on this step is saved.
-  const miss = PERSON.aboutMissing({ gender: about.gender || (S.profile.aboutDone ? S.profile.gender : null), age: $('#aboutYears')?.value || about.years || '' }), er = $('#aboutErr');
-  if (miss) { if (er) { er.hidden = false; er.textContent = miss === 'under13' ? PERSON.UNDER13_TEXT : PERSON.ABOUT_NEED[miss]; } (miss === 'gender' || miss === 'both' ? $('#aboutYou .mchip') : $('#aboutYears'))?.focus(); return; }
-  if (er) er.hidden = true;
+  if (!aboutReady(S.profile.aboutDone ? S.profile.gender : null)) return; // the check and its wording: js/signup-about.js (25 Dec 2026, shared with js/first-open.js)
   const nm = ($('#aboutName')?.value || '').trim(); if (nm) { S.profile.name = nm; if ($('#pName')) $('#pName').value = nm; persist(); }
   obRoute = applyAbout(); if (shortPlan()) return toRoute(); toBody(); // short path: body data is asked later (journey brief)
 };
@@ -9662,4 +9638,7 @@ function studioApi() {
 // after the first paint. It reads her own cycle records on the phone; when they are locked or absent nothing happens.
 setTimeout(() => { try { Promise.resolve(cycleCareUI.today()).then(c => { if (c) { try { renderToday(); } catch { /* Home redraws on its next visit */ } } }).catch(() => {}); } catch { /* no cycle module yet */ } }, 1500);
 // 22 Dec 2026 (reliability.md): the app's script ran to its end. js/crash-guard.js shows a notice when this never happens.
+// 25 Dec 2026 (first open): a new person may already have tapped a Welcome button, served by js/first-open.js while this
+// file was still arriving. Hand those taps to the app's own buttons now. Nothing happens for anyone else.
+try { globalThis.__firstOpen?.takeOver(); } catch (e) { console.warn('first open', e); }
 globalThis.__shredGuard?.booted();

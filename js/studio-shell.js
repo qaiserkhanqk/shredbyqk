@@ -86,14 +86,13 @@ function setLabel(btn, text) {
 }
 
 /**
- * Turn the Studio shell on for this document. Call once at start-up, only when studioChoice() is 'studio'.
- * go(id, how) is the app's tab(); nothing else is needed. Returns true when applied.
+ * The Studio look only: the root attribute and the stylesheets. 25 Dec 2026 (first open): js/first-open.js calls this
+ * before the app's own code has arrived, so the first screen is drawn in its final look and does not change under the
+ * person's finger when the app starts. Safe to call twice; applyStudio() calls it too and adds the rest.
  */
-export function applyStudio(doc = globalThis.document, { go } = {}) {
-  if (!doc?.documentElement || ON) return ON;
-  ON = true;
-  const root = doc.documentElement;
-  root.setAttribute('data-qk-theme', 'studio');
+export function studioLook(doc = globalThis.document) {
+  if (!doc?.documentElement) return false;
+  doc.documentElement.setAttribute('data-qk-theme', 'studio');
   // Stylesheet and the two Inter weights load only now. Images, anatomy bundles and video are never loaded here.
   if (!doc.getElementById('studioCss')) {
     const l = doc.createElement('link'); l.id = 'studioCss'; l.rel = 'stylesheet'; l.href = 'css/studio.css';
@@ -103,6 +102,17 @@ export function applyStudio(doc = globalThis.document, { go } = {}) {
     if (doc.querySelector(`link[data-st-page="${href}"]`)) continue;
     const p = doc.createElement('link'); p.rel = 'stylesheet'; p.href = href; p.setAttribute('data-st-page', href); doc.head.append(p);
   }
+  return true;
+}
+
+/**
+ * Turn the Studio shell on for this document. Call once at start-up, only when studioChoice() is 'studio'.
+ * go(id, how) is the app's tab(); nothing else is needed. Returns true when applied.
+ */
+export function applyStudio(doc = globalThis.document, { go } = {}) {
+  if (!doc?.documentElement || ON) return ON;
+  ON = true;
+  studioLook(doc);
   const nav = doc.querySelector('.tabs nav');
   if (nav) {
     nav.setAttribute('aria-label', 'Main');

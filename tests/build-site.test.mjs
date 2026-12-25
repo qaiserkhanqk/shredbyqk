@@ -17,6 +17,8 @@ const check = (name, ok, detail = '') => { if (ok) { pass++; console.log(`PASS $
   const yml = read('.github/workflows/pages.yml'), lines = yml.split('\n'), at = re => lines.findIndex(l => re.test(l));
   const test = at(/- run: npm test\b/), clean = at(/- run: git clean/), b1 = at(/build-site\.cjs --out _check/), smoke = at(/- run: node _check\/tests\/e2e\.cjs/), b2 = at(/build-site\.cjs --out _site/), upload = at(/upload-pages-artifact@/), deploy = at(/deploy-pages@/);
   check('release: tests, then the copy, then the browser check on the copy, then a fresh copy, then upload', [test, clean, b1, smoke, b2, upload, deploy].every(n => n >= 0) && test < clean && clean < b1 && b1 < smoke && smoke < b2 && b2 < upload && upload < deploy, JSON.stringify({ test, clean, b1, smoke, b2, upload, deploy }));
+  const first = at(/- run: node _check\/tests\/first-open-ui\.cjs/);
+  check('release: the first open of the copy is checked in a browser too, before the fresh copy is made (25 Dec 2026)', first > smoke && first < b2, JSON.stringify({ smoke, first, b2 }));
   check('release: the uploaded folder is the fresh copy (_site), not the one a test has opened', /upload-pages-artifact@[^\n]*\n\s+with:\n\s+path: _site\n/.test(yml));
   check('release: putting the committed files back keeps node_modules (the copy tool lives there)', /git clean -fdx -e node_modules && git checkout -- \./.test(yml));
   check('release: no step may fail quietly', !/continue-on-error:\s*true/.test(yml));
