@@ -93,7 +93,11 @@ section('Red flags', () => {
   check('back: saddle numbness or sexual change → emergency', level('lbp', /genitals or back passage.*sexual function/) === 'emergency');
   check('back: the first back question is an emergency one (the browser test answers yes to it)', COND.lbp.flags[0].level === 'emergency' && /bladder|bowel/.test(COND.lbp.flags[0].q));
   check('back: severe or worsening leg weakness → emergency', level('lbp', /Leg weakness that is severe/) === 'emergency');
-  check('back: pain down both legs alone → see a doctor within 2 weeks, not emergency', level('lbp', /both legs at the same time/) === 'soon' && /within 2 weeks/.test(R.flagAdvice('soon').title) && /emergency help/.test(R.flagAdvice('soon').text));
+  // 25 Dec 2026 (Injury & Recovery brief 05 B3, QA-002): the old line expected 'soon' (a doctor within 2 weeks, with a choice to
+  // carry on). The brief makes leg symptoms on both sides an emergency route, so the expectation is now the stricter one.
+  // The "soon" advice itself is unchanged and still checked.
+  check('back: pain down both legs alone → emergency (no 2-week wait)', level('lbp', /both legs at the same time/) === 'emergency');
+  check('the "soon" advice still says within 2 weeks and when to get emergency help', /within 2 weeks/.test(R.flagAdvice('soon').title) && /emergency help/.test(R.flagAdvice('soon').text));
   check('back: inflammatory pattern → assess', level('lbp', /before age 45/) === 'assess');
   check('back: infection risk → urgent', level('lbp', /weakened immune system/) === 'urgent');
   check('triage order: emergency > urgent > soon > assess', triage([{ yes: true, level: 'assess' }, { yes: true, level: 'soon' }]) === 'soon' && triage([{ yes: true, level: 'soon' }, { yes: true, level: 'urgent' }]) === 'urgent');

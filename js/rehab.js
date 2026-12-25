@@ -20,6 +20,7 @@
 
 import { recordOutcome, outcomeSummary, trendWords } from './outcomes.js';
 import { RHEUM_CONDITIONS, CLASS_LEVEL_DOSE } from './rheum.js';
+import { answerOf, countsAsYes, missingKeys, completionGate, unresolvedRed, applyOrders } from './ir-safety.js';
 import { strengthSummary, saneTrend, agreement, realChange, errorBand, gapVerdict, STRENGTH_TESTS, DYNAMOMETER_GROUPS, GROC, AGREEMENT_MIN_PAIRS } from './assess.js';
 import { captureQuality } from './ir-rom-adapter.js';
 
@@ -62,7 +63,10 @@ const R = {
     { q: 'New trouble passing urine, not feeling when your bladder is full, or new loss of bowel control?', level: 'emergency', why: 'This can be cauda equina syndrome, which needs emergency care.' },
     { q: 'New numbness or tingling around your bottom, genitals or back passage, or a new change in sexual function?', level: 'emergency', why: 'This can be cauda equina syndrome, which needs emergency care.' },
     { q: 'Leg weakness that is severe or getting worse, or a foot that slaps or drags?', level: 'emergency', why: 'Fast-changing weakness can mean pressure on the nerves.' },
-    { q: 'Pain down both legs at the same time?', level: 'soon', why: 'Pain in both legs should be checked by a doctor within 2 weeks. If any bladder, bowel or numbness change appears, get emergency help.' },
+    // 25 Dec 2026 (Injury & Recovery brief 05 B3, QA-002): was 'soon' (a doctor within 2 weeks, with a choice to carry on).
+    // Leg symptoms on both sides are a cauda equina warning sign in the NHS and NICE lists (NICE CKS Sciatica, red flags:
+    // bilateral sciatica; NHS back pain page: get emergency help), so it now gets the emergency advice and nothing is built.
+    { q: 'Pain down both legs at the same time?', level: 'emergency', why: 'Pain, numbness or weakness in both legs at once can mean the nerves at the base of the spine are being squeezed. This needs to be checked today.' },
     { q: 'Do you have osteoporosis or take long-term steroids, and did the pain start suddenly?', level: 'urgent', why: 'This can be a spinal fracture.' },
     { q: 'A weakened immune system, injected drugs, or a recent spinal injection or operation, together with new back pain?', level: 'urgent', why: 'This raises the chance of a spinal infection.' },
     AAA,
@@ -255,12 +259,14 @@ export const safetyQuestions = c => [...c.flags, ...GENERAL_FLAGS, ANTICOAG, ...
 
 /** Result of the safety check: the worst level, and the questions that caused it (to show on the stop screen). */
 export function safetyResult(qs, ans, opts = {}) {
-  const answers = qs.map((f, i) => ({ ...f, yes: !!ans[i] }));
+  // 25 Dec 2026 (brief 04 B): Yes / No / Not sure. "Not sure" counts as present; a blank is reported in `missing`, never
+  // read as "No" by the caller (js/ir-safety.js).
+  const answers = qs.map((f, i) => ({ ...f, yes: countsAsYes(ans[i]) }));
   const level = triage(answers, opts);
   const groupYes = {};
   answers.forEach(a => { if (a.yes && a.group) groupYes[a.group] = (groupYes[a.group] || 0) + 1; });
-  const hits = level ? qs.filter((f, i) => ans[i] && f.level === level && !skipWhenDiagnosed(f, opts) && !(f.group && groupYes[f.group] < (GROUP_NEEDS[f.group] || 1))) : [];
-  return { level, hits };
+  const hits = level ? qs.filter((f, i) => countsAsYes(ans[i]) && f.level === level && !skipWhenDiagnosed(f, opts) && !(f.group && groupYes[f.group] < (GROUP_NEEDS[f.group] || 1))) : [];
+  return { level, hits, missing: missingKeys(qs.map((_, i) => i), ans) };
 }
 
 // ---------------- Age gate, session stop, discharge (2026-12-06, comparison doc gap #4) ----------------
@@ -321,13 +327,36 @@ export const DISCHARGE_ITEMS = [
   { id: 'plan', q: 'Are you unsure what to do if it flares up again?', advice: 'Read the flare-up advice below and keep it: ease the load for 2–3 days, then build back up. Get checked if a warning sign appears.' },
 ];
 export const dischargeQuestions = c => [...c.flags.filter(f => !f.unchecked), ...GENERAL_FLAGS.filter(f => !f.unchecked), ANTICOAG];
-export function dischargeResult(c, plan, flagAns = {}, itemAns = {}, now = Date.now()) {
+/**
+ * 25 Dec 2026 (Injury & Recovery brief 04 B; kit probe G4, G5). Everything is checked again here, at the moment of
+ * finishing, and on a direct call: the last phase, a pause, open holds, every answer given, the last phase's own checks
+ * (pain days, measurements, clinician ticks), an activity rating on record, no review outstanding, and a clinician's
+ * approval where the programme is surgeon-led or approval was switched on. A blank is never read as "No".
+ * ctx.holds: holds the caller knows about that are not on the plan (an open warning sign, a scan stop): [{ id, title }].
+ * Statuses: 'stop' (a warning sign) | 'blocked' | 'incomplete' | 'notYet' | 'discharged'.
+ */
+export function dischargeResult(c, plan, flagAns = {}, itemAns = {}, now = Date.now(), ctx = {}) {
   const qs = dischargeQuestions(c);
   const { level, hits } = safetyResult(qs, flagAns, { diagnosed: true });
-  if (level) return { status: 'stop', level, hits };
-  const open = DISCHARGE_ITEMS.filter(i => itemAns[i.id]);
-  if (open.length) return { status: 'notYet', items: open };
+  let ev = null, review = false, known = !!(c && plan && Array.isArray(c.phases) && Number.isInteger(plan.phase));
+  if (known) {
+    try { const full = { checkins: [], tests: [], psfs: [], kneeTests: [], strength: [], selfChecks: [], ...plan };
+      ev = evaluatePhase(c, plan.phase, full, now); review = needsReview(c, full); } catch { ev = null; }
+  }
   const last = a => (a || []).slice(-1)[0];
+  const lastPhase = known && plan.phase === c.phases.length - 1;
+  const g = completionGate({
+    known, lastPhase, paused: !!plan?.paused, holds: ctx.holds || [],
+    redFlag: level ? { level, hits } : null,
+    missingFlags: missingKeys(qs.map((_, i) => i), flagAns), missingItems: missingKeys(DISCHARGE_ITEMS.map(i => i.id), itemAns),
+    openItems: DISCHARGE_ITEMS.filter(i => answerOf(itemAns[i.id]) === 'yes'), unsureItems: DISCHARGE_ITEMS.filter(i => answerOf(itemAns[i.id]) === 'unsure'),
+    evidenceMet: !!ev?.allMet, goalRated: Number.isFinite(last(plan?.psfs)?.score), needsReview: review,
+    authorityNeeded: known && (isSurgeonLed(c, plan) || !!plan.requireApproval || (!!c.clinicianFirst && !plan.confirmedBy)),
+    authorityGiven: !!plan?.finishApproval?.by && plan.finishApproval.phase === plan.phase,
+  });
+  if (g.status === 'stop') return { status: 'stop', level: g.level, hits: g.hits };
+  if (g.status === 'notYet') return { status: 'notYet', items: g.items, reasons: g.reasons };
+  if (g.status !== 'ok') return { status: g.status, reasons: g.reasons, missingFlags: g.missingFlags || [], missingItems: g.missingItems || [], unmet: ev ? ev.items.filter(i => !i.advisory && !i.met).map(i => i.label) : [] };
   const summary = { at: now, phase: plan.phase + 1, psfs: last(plan.psfs)?.score ?? null, sane: last(plan.sane)?.value ?? null, groc: last(plan.groc)?.value ?? null };
   return { status: 'discharged', summary };
 }
@@ -1478,6 +1507,11 @@ export function evaluatePhase(cond, phaseIdx, plan, now = Date.now()) {
     if (m.rising) out.push({ label: 'Morning pain or stiffness not rising week to week', met: false, detail: `this week ${m.thisWeek}/10, last week ${m.lastWeek}/10: hold the load until it settles` });
   }
   if (plan.paused) out.push({ label: 'Programme paused', met: false, detail: plan.paused.reason, paused: true });
+  // 25 Dec 2026 (brief 05 B8, QA-025): one flare-up response still open holds the phase, even when pain during the
+  // session and the next morning was low (pain AFTER the session was not looked at here before). It clears with one
+  // later session day that is not a flare-up and has its morning answer [J: js/ir-safety.js unresolvedRed].
+  { const lim = plan.painLimit ?? cond.painLimit, red = unresolvedRed((plan.checkins || []).filter(k => k && Number.isFinite(k.during) && k.at >= (plan.phaseStartedAt || 0)), k => painLight({ ...k, usualMorning: plan.usualMorning ?? null }, lim, { quota: isQuota(cond, plan) }).light);
+    if (red) out.push({ label: 'No flare-up response still open', met: false, red: true, detail: red.waiting === 'morning' ? 'answer the next-morning question for your last session' : 'repeat the safety check, then log one session that stays within your limit' }); }
   if (needsReview(cond, plan)) out.push({ label: 'Physio review after 2 flare-ups in a row', met: false, detail: 'ease off and get your plan reviewed', review: true });
   return { items: out, allMet: out.filter(i => !i.advisory).every(i => i.met) };
 }
@@ -1640,6 +1674,12 @@ export function applyClinician(p, a, who, now = Date.now()) {
     if (p.phase >= c().phases.length - 1) throw new Error('This is the last phase.');
     p.approval = { phase: p.phase, at: now, by: who.name };
     logBy(p, who, `approved moving on from phase ${p.phase + 1} (${c().phases[p.phase].name}) once its checks are met.`, now);
+  } else if (a.type === 'approveFinish') {
+    // 25 Dec 2026 (brief 04 B): a surgeon-led or approval-only programme is finished by the clinician, in person.
+    if (p.phase !== c().phases.length - 1) throw new Error('The programme is not in its last phase.');
+    if (p.paused) throw new Error('Restart the paused programme first.');
+    p.finishApproval = { phase: p.phase, at: now, by: who.name };
+    logBy(p, who, 'approved finishing the programme once its last checks are met.', now);
   } else if (a.type === 'signOff') {
     const k = clinicianCriteria(c()).find(x => x.id === a.id);
     if (!k) throw new Error('Pick a check to sign off.');
@@ -1777,13 +1817,16 @@ export const RUN_IDS = Object.freeze(['runEasy', 'runSprints', 'hopDrill', 'heel
 export const runHeld = (cond, phaseIdx, plan = {}) => !!cond?.phases?.[phaseIdx]?.exercises?.some(([id]) => RUN_IDS.includes(id) && ((cond.id === 'pelvicGirdle' && !plan.runAllowed) || plan.noImpact));
 export function phaseExercises(cond, phaseIdx, plan = {}, { flare = false } = {}) {
   // Flare day (rheum.js flareOn): the phase's lighter version, when it has one.
-  if (flare && cond.phases[phaseIdx].flare) return cond.phases[phaseIdx].flare.map(([id, d]) => [id, d]);
+  // 25 Dec 2026 (Injury & Recovery brief 05 B5): the surgeon's orders apply to every list this function returns, the
+  // flare-day and class lists included (they used to return before the orders were read).
+  const ord = l => applyOrders(l, plan).list;
+  if (flare && cond.phases[phaseIdx].flare) return ord(cond.phases[phaseIdx].flare.map(([id, d]) => [id, d]));
   // Class programmes: this session's circuit at the level the pain rule has reached.
   const cls = classState(cond, plan);
-  if (cls) return cls.current.circuit.map(id => [id, CLASS_LEVEL_DOSE[cls.level]]);
+  if (cls) return ord(cls.current.circuit.map(id => [id, CLASS_LEVEL_DOSE[cls.level]]));
   const limit = plan.restrictions?.fields?.flexionLimitDeg;
   const bends = ['heelSlide', 'legPress', 'gobletSquat', 'stepUp', 'sitToStand', 'bikeEasy', 'squat', 'lunge'];
-  return cond.phases[phaseIdx].exercises
+  const base = cond.phases[phaseIdx].exercises
     .filter(([id]) => !(plan.vertebralFracture && id === 'heelDropImpact'))
     .filter(([id]) => !(plan.graft === 'hamstring' && id === 'nordic' && cond.id === 'acl' && !plan.nordicAllowed))
     // 23 Dec 2026 (female brief, reproduced defect): the pelvic girdle programme (also used in pregnancy and after a
@@ -1791,7 +1834,11 @@ export function phaseExercises(cond, phaseIdx, plan = {}, { flare = false } = {}
     // plan.runAllowed (her statement that her physio, doctor or midwife approved running, set on the rehab screen) and
     // no life-stage hold on impact (plan.noImpact, passed in from js/train-guard.js). It only ever removes. [J]
     .filter(([id]) => !(RUN_IDS.includes(id) && ((cond.id === 'pelvicGirdle' && !plan.runAllowed) || plan.noImpact)))
-    .map(([id, d]) => (limit && bends.includes(id) ? [id, `${d} (bend the knee no further than ${limit}°)`] : [id, d]));
+    .map(([id, d]) => [id, d]);
+  // 25 Dec 2026 (brief 05 B5, QA-014, QA-015): the surgeon's orders only ever take exercises out. A dose whose own
+  // target goes past the knee-bend limit is removed, never kept with the limit glued on; "no weight through the leg"
+  // removes every leg-loading exercise from the list a plan already had as well as a new one (js/ir-safety.js).
+  return applyOrders(base, plan, { kneeBend: bends }).list;
 }
 
 /**

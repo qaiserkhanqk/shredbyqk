@@ -24,30 +24,42 @@ const answer = async (p, pick = () => 'no') => {
   for (let i = 0; ; i++) {
     const rows = await p.$$('#flagList .flag-q'); if (i >= rows.length) break;
     const id = await rows[i].getAttribute('data-i'), txt = await rows[i].textContent();
-    await (await rows[i].$(pick(id, txt) === 'yes' ? '.yes' : '.no')).click(); await p.waitForTimeout(40);
+    // 25 Dec 2026 (Injury & Recovery brief 05 B4): the age-group row has three choices, not Yes/No; it is answered by name below.
+    const btn = await rows[i].$(pick(id, txt) === 'yes' ? '.yes' : '.no'); if (!btn) continue;
+    await btn.click(); await p.waitForTimeout(40);
   }
 };
 (async () => {
   const b = await launch(), errs = [];
   try {
-    // Under-18 gate: the app has no age, so it asks; "yes" adds the clearance question; "no" to that stops.
+    // 25 Dec 2026 (Injury & Recovery brief 05 B4, QA-037, helper "safety"). This block used to expect "Are you under 18?" (yes/no)
+    // and one combined clearance question; an unknown age with "yes" was then passed on as the number 17. The app now asks
+    // the real age group (under 13 / 13 to 17 / 18 or over) and asks about the clinician's check and the guardian's
+    // agreement separately. The expectations below are the stricter ones; the old data-i=u18 row no longer exists.
     let { c, p, tap } = await signUp(b, errs);
-    await p.evaluate(() => { window.__shred.S.profile.age = null; });
+    await p.evaluate(() => { const pr = window.__shred.S.profile; pr.age = null; delete pr.ageBand; });
     await tap('#condList [data-screen]');
-    check('safety check asks "Are you under 18?" when the age is unknown', await p.$('#flagList [data-i=u18]') !== null);
-    check('the clearance question is not shown until "under 18" is yes', await p.$('#flagList [data-i=u18ok]') === null);
-    await answer(p, id => (id === 'u18' ? 'yes' : 'no'));
-    check('"under 18: yes" adds the clinician-and-guardian question', await p.$('#flagList [data-i=u18ok]') !== null);
-    await answer(p, id => (id === 'u18' ? 'yes' : 'no'));
+    check('safety check asks the age group when the age is unknown', (await p.$$('#ageBandRow [data-band]')).length === 3 && await p.$('#flagList [data-i=u18]') === null);
+    check('the clinician and guardian questions are not shown until "13 to 17" is chosen', await p.$('#flagList [data-i=u18ok]') === null && await p.$('#flagList [data-i=u18dr]') === null);
+    await tap('#ageBandRow [data-band="13-17"]');
+    check('"13 to 17" adds the clinician question and the guardian question, separately', await p.$('#flagList [data-i=u18dr]') !== null && await p.$('#flagList [data-i=u18ok]') !== null);
+    await answer(p, id => (id === 'u18dr' ? 'yes' : 'no'));
     await tap('#safetyGo');
-    check('under 18 without clearance: stopped with "Get assessed first"', /Get assessed first/.test(await p.textContent('#rsheetBody')) && /parent or guardian/.test(await p.textContent('#rsheetBody')));
+    check('13 to 17 without a guardian\'s agreement: stopped with "Get assessed first"', /Get assessed first/.test(await p.textContent('#rsheetBody')) && /parent or guardian/.test(await p.textContent('#rsheetBody')));
     await tap('#stopOk');
     await tap('#condList [data-screen]');
-    await answer(p, id => (['u18', 'u18ok'].includes(id) ? 'yes' : 'no'));
-    await answer(p, id => (['u18', 'u18ok'].includes(id) ? 'yes' : 'no'));
+    await tap('#ageBandRow [data-band="13-17"]');
+    await answer(p, id => (id === 'u18ok' ? 'yes' : 'no'));
     await tap('#safetyGo');
-    check('under 18 with clearance: goes on to the pain form', /Step 2 of 4/.test(await p.textContent('#rsheetBody')));
+    check('13 to 17 without a clinician\'s check: stopped as well', /Get assessed first/.test(await p.textContent('#rsheetBody')) && /physio or doctor should check/.test(await p.textContent('#rsheetBody')));
+    await tap('#stopOk');
+    await tap('#condList [data-screen]');
+    await tap('#ageBandRow [data-band="13-17"]');
+    await answer(p, id => (['u18dr', 'u18ok'].includes(id) ? 'yes' : 'no'));
+    await tap('#safetyGo');
+    check('13 to 17 with both: goes on to the pain form', /Step 2 of 4/.test(await p.textContent('#rsheetBody')));
     await tap('#skipCam'); await tap('#startPlan'); await p.waitForTimeout(300);
+    check('no age number was invented', await p.evaluate(() => { const s = window.__shred.S; return !s.profile.age && s.rehab.ageBand === '13-17' && s.profile.ageBand === 'under18'; }));
     const st = await p.evaluate(() => window.__shred.S.rehab.active);
     check('under-18 start is marked and logged as unverified', st?.minor === true && /not verified/.test(st.notes[0].text), JSON.stringify(st?.notes));
 
@@ -55,7 +67,10 @@ const answer = async (p, pick = () => 'no') => {
     check('dashboard has "Stop: something feels wrong"', await p.isVisible('#sessionStop'));
     await tap('#sessionStop');
     check('stop sheet lists the exercise stop signs first', /Chest pain or pressure/.test(await p.textContent('#stopList .flag-q:first-child')));
-    await p.click('#stopList .flag-q:first-child .yes'); await tap('#stopSave');
+    // 25 Dec 2026 (brief 05 B2): an emergency "yes" acts at the tap now, so there is no Done to press first.
+    check('stop sheet: nothing is chosen for the person', (await p.$$('#stopList .on')).length === 0);
+    await p.click('#stopList .flag-q:first-child .yes'); await p.waitForTimeout(200);
+    check('the emergency advice replaced the form at the tap', !(await p.$('#stopSave')));
     check('chest pain → "Get emergency help now"', /Get emergency help now/.test(await p.textContent('#rsheetBody')));
     await tap('#stopOk');
     const paused = await p.evaluate(() => window.__shred.S.rehab.active.paused);
@@ -77,14 +92,31 @@ const answer = async (p, pick = () => 'no') => {
     await tap('#skipCam'); await tap('#startPlan'); await p.waitForTimeout(300);
     await tap('#sessionStop'); await tap('#stopSave');
     const p2 = await p.evaluate(() => window.__shred.S.rehab.active);
-    check('stop with no warning sign: not paused, logged', !p2.paused && p2.notes.some(n => /stopped early/.test(n.text)));
+    // 25 Dec 2026 (brief 04 B): Done with every row blank used to log "No warning signs reported" (the rows came with "No"
+    // chosen). Nothing is chosen now, so the log says the questions were not answered. The stop itself is still logged.
+    check('stop with no answers: not paused, the stop is logged, and blanks are logged as not answered', !p2.paused && p2.notes.some(n => /Session stopped by the user/.test(n.text)) && p2.notes.some(n => /not answered/.test(n.text)) && !p2.notes.some(n => /No warning signs reported/.test(n.text)) && p2.stops?.length === 1 && p2.stops[0].answered === 0);
 
     // Discharge: a readiness "yes" keeps it open; all clear moves it to history with the summary.
+    // 25 Dec 2026 (Injury & Recovery brief 04 B; kit probe G4, G5, helper "safety"). This block used to open the finish form on a
+    // programme still in phase 1 with no session on record, press Finish with the rows left on their pre-chosen "No", and
+    // expect "Programme complete". That is the defect the brief names. The checks now are: in phase 1 nothing finishes; a
+    // blank form finishes nothing; and a real completion (last phase, three in-limit session days with morning answers,
+    // an activity rating, every answer given as "No") still works.
+    const ynu = async (list, pick = () => 'no') => { for (const r of await p.$$(`${list} .flag-q`)) await (await r.$(`.${pick(await r.getAttribute('data-i'))}`)).click(); };
     await p.evaluate(() => window.__shred.openDischarge()); await p.waitForTimeout(200);
-    await p.click('#disItems .flag-q[data-i="2"] .yes'); await tap('#disSave');
+    await ynu('#disFlags'); await ynu('#disItems'); await tap('#disSave');
+    check('discharge in phase 1, every answer "no": the programme stays open', await p.isVisible('#disBlocked') && await p.evaluate(() => !!window.__shred.S.rehab.active));
+    await tap('#disOk');
+    await p.evaluate(async () => { const R = await import('/js/rehab.js'), a = window.__shred.S.rehab.active, c = R.COND[a.cond], D = 864e5, now = Date.now();
+      a.phase = c.phases.length - 1; a.phaseStartedAt = now - 100 * D; a.startedAt = now - 200 * D;
+      a.checkins = [3, 2, 1].map(d => ({ at: now - d * D, during: 0, after: 0, nextMorning: 0 })); a.psfs = [{ at: now - D, score: 10, ratings: [10] }]; window.__shred.renderRehab(); });
+    await p.evaluate(() => window.__shred.openDischarge()); await p.waitForTimeout(200);
+    await tap('#disSave');
+    check('discharge: a blank form finishes nothing', /answer every question/i.test(await p.textContent('#disMsg')) && await p.evaluate(() => !!window.__shred.S.rehab.active));
+    await ynu('#disFlags'); await ynu('#disItems', id => (id === 'fear' ? 'yes' : 'no')); await tap('#disSave');
     check('discharge: fear of re-injury → "Not quite yet" with advice', await p.isVisible('#disNotYet') && /Confidence/.test(await p.textContent('#disNotYet')));
     await tap('#disOk');
-    await p.evaluate(() => window.__shred.openDischarge()); await p.waitForTimeout(200); await tap('#disSave');
+    await p.evaluate(() => window.__shred.openDischarge()); await p.waitForTimeout(200); await ynu('#disFlags'); await ynu('#disItems'); await tap('#disSave');
     check('discharge: all clear → "Programme complete" with flare-up advice', await p.isVisible('#disDone') && /flares up/.test(await p.textContent('#disDone')));
     const h = await p.evaluate(() => ({ a: window.__shred.S.rehab.active, h: window.__shred.S.rehab.history.slice(-1)[0] }));
     check('discharge moves the programme to history with a dated summary', !h.a && h.h?.discharge?.at > 0 && h.h.notes.some(n => /Discharged/.test(n.text)));

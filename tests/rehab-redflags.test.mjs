@@ -52,12 +52,23 @@ applyClinician(p, { type: 'resume', reason: 'Seen in clinic, chest pain cardiac 
 check('RF-9 restart is logged under the clinician\'s name', !p.paused && /Dr A/.test(p.notes.slice(-1)[0].text) && /ruled out/.test(p.notes.slice(-1)[0].text));
 
 // RF-10 discharge screen
-const c = COND.lbp, done = { ...p, phase: c.phases.length - 1, psfs: [{ score: 9 }], sane: [{ value: 95 }], groc: [{ value: 5 }] };
+// 25 Dec 2026 (Injury & Recovery brief 04 B; kit probe G4, G5), helper "safety". These three checks used to pass blank answers ({})
+// and a plan with no session on record, and expected "discharged". A blank is no longer read as "No", and finishing now
+// needs the last phase's own checks met, so the plan below has three in-limit session days with morning answers and the
+// answers are given explicitly. The blank-form and no-evidence cases are asserted as NOT discharged.
+const DAYMS = 864e5, T0 = 20 * DAYMS;
+const c = COND.lbp, done = { ...p, phase: c.phases.length - 1, phaseStartedAt: T0, psfs: [{ at: T0 + 24 * DAYMS, score: 9 }], sane: [{ value: 95 }], groc: [{ value: 5 }],
+  checkins: [22, 23, 24].map(d => ({ at: T0 + d * DAYMS, during: 1, after: 1, nextMorning: 1 })) };
+const allNo = qs => Object.fromEntries(qs.map((_, i) => [i, false])), itemsNo = Object.fromEntries(DISCHARGE_ITEMS.map(i => [i.id, false]));
 const dq = dischargeQuestions(c);
 const flagAns = Object.fromEntries(dq.map((f, i) => [i, /trouble passing urine/.test(f.q)]));
-check('RF-10 a red flag at discharge stops it', dischargeResult(c, done, flagAns, {}).status === 'stop');
-check('RF-10 an open readiness item keeps the programme open, with advice', (() => { const r = dischargeResult(c, done, {}, { fear: true }); return r.status === 'notYet' && r.items.length === 1 && r.items[0].advice; })());
-check('RF-10 all clear → discharged with the final outcome scores', (() => { const r = dischargeResult(c, done, {}, {}, 5000); return r.status === 'discharged' && r.summary.psfs === 9 && r.summary.sane === 95 && r.summary.at === 5000; })());
+const NOW = T0 + 25 * DAYMS; // past the last phase's minimum weeks
+check('RF-10 a red flag at discharge stops it', dischargeResult(c, done, flagAns, {}, NOW).status === 'stop');
+check('RF-10 a red flag stops it even with every other row blank', dischargeResult(c, done, { [dq.findIndex(f => /trouble passing urine/.test(f.q))]: true }, {}, NOW).status === 'stop');
+check('RF-10 an open readiness item keeps the programme open, with advice', (() => { const r = dischargeResult(c, done, allNo(dq), { ...itemsNo, fear: true }, NOW); return r.status === 'notYet' && r.items.length === 1 && r.items[0].advice; })());
+check('RF-10 all clear → discharged with the final outcome scores', (() => { const r = dischargeResult(c, done, allNo(dq), itemsNo, NOW); return r.status === 'discharged' && r.summary.psfs === 9 && r.summary.sane === 95 && r.summary.at === NOW; })());
+check('RF-10 a blank form is never a finish', dischargeResult(c, done, {}, {}, NOW).status === 'incomplete');
+check('RF-10 explicit "No" answers with no session on record are not a finish', dischargeResult(c, { ...done, checkins: [] }, allNo(dq), itemsNo, NOW).status === 'blocked');
 check('RF-10 four readiness items, each with advice', DISCHARGE_ITEMS.length === 4 && DISCHARGE_ITEMS.every(i => i.q.endsWith('?') && i.advice));
 
 // Wording rule while unregistered: no diagnose/treat/cure claims in the new text.

@@ -52,6 +52,9 @@ export const LAUNCH_FLAGS = Object.freeze({
   // 25 Dec 2026 (Injury & Recovery brief, section G; camera helper). OFF: reading the words of a report
   // (js/rehab-report-text.js). No reader is built in and no file leaves the phone; on, it still reads nothing.
   irReportText: false,
+  // 25 Dec 2026 (Injury & Recovery brief, helper "safety"). Both ship OFF, which is the safe side.
+  irAckContinue: false,        // true puts back "I understand, continue" after a see-a-doctor or get-assessed sign at the rehab start
+  irMinorApprovedPaths: false, // true limits ages 13 to 17 to js/ir-safety.js MINOR_APPROVED_PATHS (empty until a clinician signs a list)
 });
 export const LAUNCH_NAMES = Object.freeze([...Object.keys(LAUNCH_FLAGS), 'render3d']);
 

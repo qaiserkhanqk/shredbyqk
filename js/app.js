@@ -95,11 +95,13 @@ import { ANGLE_LINE } from './perflab-history.js'; // 23 Dec 2026 (build 2): sai
 import * as PCHECK from './program-check.js'; // 23 Dec 2026 (build 2): the plan per muscle and against ACSM 2026
 import * as TRX from './train-rx.js'; import * as TRXUI from './train-rx-ui.js'; // 23 Dec 2026 (build 2): what a signed condition rule does
 import { progressGate, mayAdvance } from './rehab-progress.js'; // 23 Dec 2026 (build 2): js/rehab-guard.js wired in; acts only once the physio's record is filled
+import * as IRS from './ir-safety.js'; // 25 Dec 2026 (Injury & Recovery brief, helper "safety"): the shared safety checks (finish, age band, orders, start-of-exercise)
+import * as IRF from './ir-safety-forms.js'; // the stop, weekly and finish forms: nothing pre-chosen, Yes / No / Not sure
 import * as RSTOP from './rehab-stop.js'; // 25 Dec 2026 (Digital Twin brief, requirement 11): the one rehab stop answer, asked again at every start
 import * as RRUI from './rehab-period-ui.js'; // 25 Dec 2026 (Injury & Recovery brief 02): the private weekly rehab report and the monthly chapter
 import * as REHABNOW from './rehab-now-ui.js'; // 22 Dec 2026 (five-star, rehab): the hold leads, sessions by week, dated trend, why lines
 import * as SCAN from './rehab-scan-ui.js'; // tick-list rules: change the plan only with scanRules on (off until QK + physio sign docs/scan-rules-evidence.html)
-import { decide as scanDecide, filterExercises as scanFilter, phaseAllowed as scanPhaseOk } from './rehab-scan-rules.js';
+import { decide as scanDecide, filterExercises as scanFilter, phaseAllowed as scanPhaseOk, signedOff as scanSigned } from './rehab-scan-rules.js';
 import { OUTCOME_MEASURES, measuresFor, recordOutcome, outcomeTrend, trendWords, LICENCE_NOTE } from './outcomes.js';
 import { CONDITIONS, COND, regionOf, AREAS, GENERAL_FLAGS, flagAdvice, triage, painLight, evaluatePhase, psfsScore, checkinDays, needsReview, consult, carePlan, dose,
   screenQueue, screenConditionFor, screenFindings, screenAdjust, affectedSide, screenCriteria, clinicianSetup, verifyPin, applyClinician, advanceBlock, canAdvance, reportData, reportText, REPORT_DISCLAIMER, grocLabel } from './rehab.js';
@@ -1723,7 +1725,7 @@ const isHoldId = id => !!exFor(id)?.hold;
 // read by the programme screen, the set-up line, the timer and the spoken cue. Reproduced: the programme row said
 // "Wall Sit 5×30 s at a pain-free depth" and the timer ran the library's 45 seconds with the cue "thighs parallel".
 function rehabRows(p = plan(), c = p && COND[p.cond]) {
-  const scan = scanRulesOn() ? scanDecide(S.rehab.imaging || [], { phase: p.phase }) : null;
+  const scan = scanNow(p); // the shared decision: unsigned rules and out-of-date reports never release a hold
   const prof = rangeProfile(c, p.tests, { injured: p.injured }), rng = adaptExercises(scanFilter(phaseExercises(c, p.phase, { ...p, noImpact: !!condNow().noImpact }, { flare: flareOn(S, p) }), scan), prof);
   const lim = IRC.limitRows(S, scanFilter(rng.list, scan)); rng.list = lim.rows; // a reported limit only ever takes rows away
   return { scan, prof, rng, lim, rx: IRC.prescriptions(S, rng.list, { cond: p.cond, phaseIndex: p.phase, doseText: d => dose(d, p.doseLevel), changes: rng.changes, lib: LIB }) };
@@ -1731,6 +1733,7 @@ function rehabRows(p = plan(), c = p && COND[p.cond]) {
 const rehabRx = k => { try { const p = plan(); return p && COND[p.cond] && !p.paused ? rehabRows(p).rx.find(x => x.id === k) || null : null; } catch (e) { console.warn('rehab rx', e); return null; } };
 const rxItem = k => IRC.asItem(LIB[k], rehabRx(k));
 function openSetup(k) {
+  if (rehabExerciseGuard(k)) return; // 25 Dec 2026 (brief 05 B1): an exercise the rehab plan has taken out does not open from any list, search or link
   // A reported limit ("no running", "no jumping"…) holds the matching exercise wherever it is opened from.
   try { if (IRC.exerciseHeld(S, k)) return toast(IRC.HELD_EXERCISE); } catch (e) { console.warn('limits', e); }
   exKey = k; const item = rxItem(k), ex = exFor(k);
@@ -1815,6 +1818,7 @@ let lastSource = null, lastSet = null;
 
 async function startLive({ mode, source, file, auto = false, opts = {} }) {
   if (holdGuard()) return; // 23 Dec 2026: Record, a camera set, a jump or all-out test and the next set all start here; none may start under a hold
+  if (mode === 'form' && rehabExerciseGuard(exKey)) return; // 25 Dec 2026 (Injury & Recovery brief 05 B1): asked again at the start, not only when the screen was drawn
   // iPhone app, fast movement: film with the native camera in its fastest mode (slow-motion, set by the app), then read
   // the real-speed file frame by frame like an upload. Cancel goes back; any other failure falls back to the web camera.
   if (source === 'camera' && fastMode(mode, auto) && nativeFast()) {
@@ -2721,6 +2725,7 @@ $('#restBtn').onclick = () => {
 function startGuided() {
   if (rehabStopGuard()) return; // 25 Dec 2026 (requirement 11): a voice-paced set is exercise too; it had no check of its own
   if (holdGuard()) return; // 25 Dec 2026: the voice-guided set starts here without the camera, so it needs the same check
+  if (rehabExerciseGuard(exKey)) return; // 25 Dec 2026 (Injury & Recovery brief 05 B1): this exercise, by name, against the plan as it is now
   try { if (IRC.exerciseHeld(S, exKey)) return void toast(IRC.HELD_EXERCISE); } catch (e) { console.warn('limits', e); }
   const item = rxItem(exKey), mode = coachOf(item), dose = sessionCap.withDose(item, (dayItems() || []).find(x => x[0] === exKey)); // today's minutes or rounds, as the intro line says; rxItem: the rehab row's own seconds and cue
   const target = mode === 'hold' ? item.hold || 10 : mode === 'timer' ? (dose.mins || 20) * 60 : mode === 'intervals' ? dose.rounds : mode === 'stopwatch' ? 0 : item.reps || 10;
@@ -5594,9 +5599,32 @@ function answersKey(c, opts) { return opts.screen ? `screen:${opts.area}` : c.id
 // open emergency or urgent warning sign, or an urgent finding (js/rehab-stop.js exerciseBlock). It says why. Asked at the
 // moment of the start, so a link, a voice command, a resumed check or a button drawn earlier get the same answer.
 // Logging, check-ins, Stop, the report and Clinician mode never ask this. If the check itself fails, nothing starts.
+// 25 Dec 2026 (Injury & Recovery brief 05 B6, QA-020, QA-021): the scan decision every screen and every start uses. While
+// the scan rules are unsigned, or a report went out of date with its hold never lifted, nothing is released by time or by
+// a phase: only a clinician marking the report read lifts it (js/ir-safety.js scanDecision). It only ever holds more.
+const scanNow = p => (p && scanRulesOn() ? IRS.scanDecision(S.rehab.imaging || [], { decide: scanDecide, signed: scanSigned(), now: Date.now(), phase: p.phase }) : null);
+// 25 Dec 2026 (brief 05 B1, QA-051): may THIS exercise start now? Asked when its set-up screen opens and again when the
+// set starts, so the Train list, search, a reminder, a link, a voice command, a button drawn earlier and a plan kept
+// offline all get today's answer. A rehab stop blocks the programme's own exercises here; an exercise the surgeon's
+// orders, the scan hold or the phase has taken out is blocked by name. With no programme running it changes nothing.
+function rehabExerciseGuard(k) {
+  let b = null;
+  try {
+    const p = S.rehab?.active, c = p && COND[p.cond];
+    if (!p) return false;
+    if (!c) b = RSTOP.exerciseBlock(S, { scan: null, gate: null });
+    else {
+      const scan = scanNow(p), cur = scanFilter(phaseExercises(c, p.phase, { ...p, noImpact: !!condNow().noImpact }, { flare: flareOn(S, p) }), scan);
+      const prog = IRS.programmeIds(c, p.phase, cur);
+      b = IRS.startBlock({ id: k, programme: prog, plan: p, scanBlock: scan?.block || null, stop: prog.all.includes(k) ? RSTOP.exerciseBlock(S, { scan, gate: gateNow() }) : null });
+    }
+  } catch (e) { console.warn('rehab exercise guard', e); b = { text: 'The safety check could not run, so nothing was started. Please try again.' }; }
+  if (!b) return false;
+  toast(b.text); return true;
+}
 function rehabStopGuard() {
   let b = null;
-  try { const p = S.rehab?.active; b = RSTOP.exerciseBlock(S, { scan: p && scanRulesOn() ? scanDecide(S.rehab.imaging || [], { phase: p.phase }) : null, gate: gateNow() }); }
+  try { const p = S.rehab?.active; b = RSTOP.exerciseBlock(S, { scan: scanNow(p), gate: gateNow() }); }
   catch (e) { console.warn('rehab stop', e); b = { text: 'The safety check could not run, so nothing was started. Please try again.' }; }
   if (!b) {
     // 25 Dec 2026 (Digital Twin brief, section 04): today's one decision is asked again at the tap, so an urgent finding
@@ -5669,8 +5697,12 @@ function warningCardHtml() {
 function openSafety(c, opts = {}) {
   const qs = safetyQuestions(c), total = opts.screen || rangeTests(c).length ? 4 : 3;
   const about = String(c.about || ''), first = about.split(/(?<=\.)\s/)[0], rest = about.slice(first.length).trim();
-  const knownAge = +S.profile?.age > 0 ? +S.profile.age : null; // rehab.js ageGate: asked only when the profile has no age
-  const u18okRow = `<div class="flag-q" data-i="u18ok"><span>${esc(UNDER18_CLEAR_Q.q)}</span><span class="yn"><button type="button" class="yes" data-v="1">Yes</button><button type="button" class="no" data-v="0">No</button></span></div>`;
+  // 25 Dec 2026 (brief 05 B4, QA-037): the real age band. Before, an unknown age with "under 18: yes" was passed on as
+  // the number 17, so a 12-year-old could get the 13-to-17 path. Now the band is asked (under 13 / 13 to 17 / 18 or over)
+  // and under 13 stays out. The clinician's check and the guardian's agreement are two separate answers.
+  const knownBand = IRS.ageBandOf(S.profile);
+  const ynRow = (i, q) => `<div class="flag-q" data-i="${i}"><span>${esc(q)}</span><span class="yn"><button type="button" class="yes" data-v="1">Yes</button><button type="button" class="no" data-v="0">No</button></span></div>`;
+  const minorRows = ynRow('u18dr', IRS.MINOR_CLINICIAN_Q) + ynRow('u18ok', IRS.MINOR_GUARDIAN_Q);
   const structural = ['acl', 'pcl', 'meniscus'].includes(c.id);
   openSheet(`<div><span class="eyebrow">Step 1 of ${total} · safety check</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(opts.screen ? `${opts.area} pain` : c.name)}</h2>
     ${opts.reask ? `<p class="small" style="margin:6px 0 0"><b>${esc(opts.reask)}</b></p>` : ''}
@@ -5678,25 +5710,41 @@ function openSafety(c, opts = {}) {
     <p class="muted small" style="margin:6px 0 0">These questions check for some warning signs that need a doctor, not exercise. They can't rule everything out.</p></div>
     <div id="flagList">${qs.map((f, i) => `<div class="flag-q" data-i="${i}"><span>${esc(f.q)}</span><span class="yn"><button type="button" class="yes" data-v="1">Yes</button><button type="button" class="no" data-v="0">No</button></span></div>`).join('')}
     ${opts.screen ? '' : `<div class="flag-q" data-i="dx"><span>Has a physio or doctor diagnosed this problem?</span><span class="yn"><button type="button" class="yes" data-v="1">Yes</button><button type="button" class="no" data-v="0">No</button></span></div>`}
-    ${knownAge == null ? `<div class="flag-q" data-i="u18"><span>${esc(UNDER18_Q.q)}</span><span class="yn"><button type="button" class="yes" data-v="1">Yes</button><button type="button" class="no" data-v="0">No</button></span></div>` : ''}
-    ${knownAge != null && knownAge < 18 ? u18okRow : ''}
+    ${knownBand == null ? `<div class="flag-q" data-i="ageBand" id="ageBandRow" style="grid-template-columns:1fr"><span>${esc(IRS.AGE_BAND_Q)}</span><span class="yn" role="group" aria-label="${esc(IRS.AGE_BAND_Q)}">${IRS.AGE_BANDS.map(([v, t]) => `<button type="button" data-band="${v}" aria-pressed="false">${esc(t)}</button>`).join('')}</span></div>` : ''}
+    ${knownBand === '13-17' ? minorRows : ''}
     ${c.postOp && !opts.screen ? `<div class="flag-q" data-i="op"><span>Have you had surgery for this?</span><span class="yn"><button type="button" class="yes" data-v="1">Yes</button><button type="button" class="no" data-v="0">No</button></span></div>` : ''}</div>
     <button class="cta" type="button" id="safetyGo">Continue</button><p class="note" id="safetyMsg"></p>`);
   const ans = {};
+  let band = knownBand;
+  // 25 Dec 2026 (brief 05 B2, QA-001): an emergency sign is acted on the moment it is answered, with the rest of the form
+  // blank (age, diagnosis and sign-in included). It is kept on the record exactly as the full check keeps it.
+  const routeAtOnce = r => { if (recordWarning(S.rehab, r.level, r.hits, { where: opts.recheck ? 'recheck' : 'start' })) { syncJointUrgent(S, Date.now()); persist(); try { renderRehab(); renderToday(); } catch {} } return showStop(r.level, r.hits); };
   $('#flagList').onclick = e => {
+    const bb = e.target.closest('[data-band]');
+    if (bb) { band = bb.dataset.band; bb.parentElement.querySelectorAll('[data-band]').forEach(x => { x.classList.toggle('on', x === bb); x.classList.toggle('no', x === bb); x.setAttribute('aria-pressed', x === bb); });
+      const have = $('#flagList [data-i=u18ok]');
+      if (band === '13-17' && !have) $('#ageBandRow').insertAdjacentHTML('afterend', minorRows);
+      if (band !== '13-17' && have) { $('#flagList [data-i=u18dr]')?.remove(); have.remove(); delete ans.u18ok; delete ans.u18dr; }
+      return; }
     const b = e.target.closest('[data-v]'); if (!b) return;
     const row = b.closest('.flag-q'); ans[row.dataset.i] = b.dataset.v === '1';
     row.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('on', x === b));
-    if (row.dataset.i === 'u18') { const ok = $('#flagList [data-i=u18ok]'); if (ans.u18 && !ok) row.insertAdjacentHTML('afterend', u18okRow); if (!ans.u18 && ok) { ok.remove(); delete ans.u18ok; } }
+    const now = /^\d+$/.test(row.dataset.i) ? IRS.routeNow(qs, ans, { diagnosed: ans.dx === true, levels: ['emergency'] }) : null;
+    if (now) routeAtOnce(now);
   };
   $('#safetyGo').onclick = () => {
-    const minor = knownAge != null ? knownAge < 18 : !!ans.u18;
-    const need = [...qs.map((_, i) => String(i)), ...(opts.screen ? [] : ['dx']), ...(c.postOp && !opts.screen ? ['op'] : []), ...(knownAge == null ? ['u18'] : []), ...(minor ? ['u18ok'] : [])];
-    if (need.some(k => ans[k] === undefined)) { $('#safetyMsg').textContent = 'Please answer every question.'; return; }
+    // An emergency or urgent sign already answered "yes" is acted on first, even with other rows still blank: a blank is
+    // never read as "no". (Whether a diagnosis covers a sign is only trusted once that question is answered yes.)
+    const early = IRS.routeNow(qs, ans, { diagnosed: ans.dx === true });
+    if (early) return routeAtOnce(early);
+    const minor = band === '13-17';
+    const need = [...qs.map((_, i) => String(i)), ...(opts.screen ? [] : ['dx']), ...(c.postOp && !opts.screen ? ['op'] : []), ...(minor ? ['u18dr', 'u18ok'] : [])];
+    if (need.some(k => ans[k] === undefined) || band == null) { $('#safetyMsg').textContent = band == null && !need.some(k => ans[k] === undefined) ? 'Please choose your age group.' : 'Please answer every question.'; return; }
     const { level, hits: hit } = safetyResult(qs, ans, { diagnosed: !!ans.dx }); // rehab.js: trauma flags count even after a self-reported diagnosis
     const go = ack => {
       if (showStartHeld()) return; // 25 Dec 2026 (requirement 11): clean answers today do not clear a warning still open
-      const gate = ageGate(knownAge ?? (minor ? 17 : null), { cleared: !!ans.u18ok });
+      const gate = IRS.ageBandGate(band, { clinician: ans.u18dr, guardian: ans.u18ok, condId: c.id, approvedOnly: launchFlag('irMinorApprovedPaths') });
+      if (knownBand == null && band) { S.rehab.ageBand = band; if (!S.profile.ageBand) S.profile.ageBand = band === '18+' ? '18+' : 'under18'; persist(); } // what the person said, kept; never a number
       if (!gate.ok) return showStop(gate.level, [{ q: gate.why }]);
       if (gate.minor) opts.minorNote = gate.note;
       if (!opts.screen && !ans.dx && structural) return showStop('assess', [{ q: 'This injury needs a confirmed diagnosis (often a scan) before rehab, because the right programme depends on what\'s damaged.' }]);
@@ -5722,7 +5770,10 @@ function openSafety(c, opts = {}) {
     // joint) stops the flow like an emergency one. Before, "I understand" led on to the tests and a plan, so the advice
     // "get this checked before you exercise" sat on top of an exercise offer. 'soon' and 'assess' keep the logged choice.
     if (REASK_LEVELS.includes(level)) return showStop(level, hit);
-    if (level) return showFlagWarning(level, hit, go);
+    // 25 Dec 2026 (brief 05 B2): "see a doctor within 2 weeks" and "get this assessed first" no longer offer
+    // "I understand, continue" to the tests and a plan: reading the advice is not an assessment. The old logged choice is
+    // kept behind the irAckContinue switch (js/launch-flags.js, default off) so it can be put back in one line.
+    if (level) return launchFlag('irAckContinue') ? showFlagWarning(level, hit, go) : showStop(level, hit);
     go(null);
   };
 }
@@ -6053,7 +6104,7 @@ function renderRehabDashboard() {
       <div class="stack" style="margin-top:12px">${p.paused ? '' : '<button class="stop" type="button" id="sessionStop">Stop: something feels wrong</button>'}<button class="cta" type="button" id="checkinRehab">${p.checkins.some(k => dayKey(k.at) === dayKey(Date.now())) ? 'Update today\'s check-in' : 'Check in after today\'s session'}</button></div>
       ${lightInfo ? `<p style="margin:12px 0 0"><span class="light ${lightInfo.light}">${lightInfo.light === 'green' ? 'On track' : lightInfo.light === 'amber' ? 'Hold the load' : 'Ease off'}</span><br><span class="muted small">${esc(lightInfo.advice)}</span></p>` : ''}
     </div>
-    ${SCAN.noticeHtml(scan, { phases: c.phases.length })}
+    ${SCAN.noticeHtml(scan, { phases: c.phases.length })}${scan?.review ? `<p class="muted small" id="scanReviewHold" style="margin:0">${esc(IRS.SCAN_REVIEW_TEXT[scan.reviewWhy] || '')}</p>` : ''}
     ${limNote ? `<div class="alert assess" id="limitHold"><b>${esc(limNote.title)}</b><span class="small">${esc(limNote.text)}</span><span class="small">${esc(limNote.tail)}</span>${lim.paused.length && !limNote.all ? `<span class="small muted">Paused today: ${esc(lim.paused.map(id => LIB[id]?.name || id).join(', '))}.</span>` : ''}</div>` : ''}
     ${p.paused ? `<div class="alert urgent" id="rehabPaused"><b>Programme paused</b><span class="small">${esc(p.paused.reason || 'A safety check stopped the programme.')} See your physio or doctor before doing more. They can restart it in Clinician mode.</span></div>` : ''}
     ${selfChecks.length ? `<div class="card" id="selfChecks"><span class="eyebrow">Quick checks for this phase</span>
@@ -6116,6 +6167,10 @@ function renderRehabDashboard() {
     // checks are met stays with evaluatePhase above. This only ever blocks.
     let rg = null; try { const w = openWarning(S); rg = progressionGuard({ redFlag: w?.level || null, restrictions: p.paused ? [{ id: 'paused', label: 'a safety pause' }] : [], where: { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, lang: navigator.language } }); } catch { rg = null; }
     if (rg && ['stop', 'safety', 'restriction'].includes(rg.route)) { toast(rg.message); return renderRehab(); }
+    // 25 Dec 2026 (brief 05 B1, B8): the phase's own checks and every hold are worked out again at the tap, so a button
+    // drawn before a flare-up, a pause or a new scan hold cannot move the programme on.
+    { let ok = false; try { const sc = scanNow(p), evNow = evaluatePhase(c, p.phase, p); ok = p.phase < c.phases.length - 1 && canAdvance(p, evNow) && scanPhaseOk(sc, p.phase + 1) && !RSTOP.rehabHolds(S, { scan: sc }).some(h => h.stop); } catch { ok = false; }
+      if (!ok) { toast('The checks for the next phase are not all met now, so the phase was not changed.'); return renderRehab(); } }
     p.phase++; p.phaseStartedAt = Date.now(); note(p, `Passed phase ${p.phase} checks. Moved to phase ${p.phase + 1}: ${c.phases[p.phase].name}.`); persist(); renderRehab(); say(`Great work. Phase ${p.phase + 1}: ${c.phases[p.phase].name}.`, { id: 'phase_' + Date.now(), priority: 'high' }); });
   $('#prevPhase') && ($('#prevPhase').onclick = () => { p.phase--; p.phaseStartedAt = Date.now(); note(p, `Stepped back to phase ${p.phase + 1}.`); persist(); renderRehab(); toast('Stepped back a phase. That\'s a normal part of rehab.'); });
   // 20 Dec 2026 (QK decision F): ending stops sharing this programme from now on; what was already shared stays with the
@@ -6301,20 +6356,7 @@ function openStrength(id) {
 }
 
 // One overall rating (SANE, % of normal) and, after the first week, how it compares with the start (GROC).
-function openRating() {
-  const p = plan(), c = condOf(p), lastS = (p.sane || []).slice(-1)[0]?.value ?? 50, week = Date.now() - p.startedAt > 6 * 864e5;
-  openSheet(`<div><span class="eyebrow">How it is overall</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Rate it today</h2></div>
-    <label class="field slider">${esc(saneQuestion(c.area))} <span class="val" id="saneV">${lastS}%</span><input type="range" min="0" max="100" step="5" value="${lastS}" id="sane"></label>
-    ${week ? `<label class="field">${esc(GROC_QUESTION)}<select id="groc">${GROC.map(([v, l]) => `<option value="${v}" ${v === 0 ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>` : ''}
-    <button class="cta" type="button" id="rateSave">Save</button>`);
-  $('#sane').oninput = () => { $('#saneV').textContent = $('#sane').value + '%'; };
-  $('#rateSave').onclick = () => {
-    const now = Date.now(), v = +$('#sane').value;
-    (p.sane ||= []).push({ at: now, value: v });
-    if ($('#groc')) (p.groc ||= []).push({ at: now, value: +$('#groc').value });
-    note(p, `Overall rating: ${v}% of normal${$('#groc') ? `; compared with the start: ${(GROC.find(([k]) => k === +$('#groc').value) || [, ''])[1].toLowerCase()}` : ''}.`);
-    persist(); closeSheet(); renderRehab();
-  };
+function openRating() { return IRF.openRating();
 }
 
 // One check-in per day: a second one updates today's record (the evaluator also keeps the worst of the day).
@@ -6352,72 +6394,15 @@ function openMorning(k) {
 
 // "Stop: something feels wrong" during a session (rehab.js SESSION_STOP). Any yes pauses the programme until a clinician
 // restarts it; all no just ends today's session with advice.
-const yesNoRows = qs => qs.map((f, i) => `<div class="flag-q" data-i="${i}"><span>${esc(f.q)}</span><span class="yn"><button type="button" class="yes" data-v="1">Yes</button><button type="button" class="no on" data-v="0">No</button></span></div>`).join('');
-const bindYesNo = (sel, yes) => { $(sel).onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; const row = b.closest('.flag-q'), i = row.dataset.i; b.dataset.v === '1' ? yes.add(i) : yes.delete(i); row.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('on', x === b)); }; };
-function openSessionStop() {
-  const p = plan(), c = condOf(p), qs = sessionStopQuestions(c), yes = new Set();
-  openSheet(`<div><span class="eyebrow">Stop the session</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Stop exercising now</h2>
-    <p class="muted small" style="margin:6px 0 0">Tap Yes for anything happening now.</p></div>
-    <div id="stopList">${yesNoRows(qs)}</div><button class="cta" type="button" id="stopSave">Done</button>`);
-  bindYesNo('#stopList', yes);
-  $('#stopSave').onclick = () => {
-    const answers = qs.map((f, i) => ({ ...f, yes: yes.has(String(i)) })), level = triage(answers);
-    if (level) { const hits = qs.filter((f, i) => yes.has(String(i)) && f.level === level); pauseForFlag(p, level, hits, 'Session stopped'); recordWarning(S.rehab, level, hits, { where: 'Session stopped' }); syncJointUrgent(S, Date.now()); persist(); renderRehab(); return showStop(level, hits); }
-    note(p, 'Session stopped early by the user. No warning signs reported.');
-    persist(); closeSheet(); renderRehab();
-    toast('Session stopped. Rest today, and check in so the app can lower the load.');
-  };
-}
+// 25 Dec 2026 (brief 04 B): the stop, weekly and finish forms live in js/ir-safety-forms.js. Nothing is chosen for the
+// person, the answers are Yes / No / Not sure, an emergency "yes" acts at once, and stopping is recorded on opening.
+function openSessionStop() { return IRF.openSessionStop(); }
 
 // Discharge screen (rehab.js dischargeResult): warning signs, then 4 readiness questions, before the programme is marked done.
-function openDischarge() {
-  const p = plan(), c = condOf(p), qs = dischargeQuestions(c), flagYes = new Set(), itemYes = new Set();
-  openSheet(`<div><span class="eyebrow">Finishing the programme</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Ready to finish?</h2>
-    <p class="muted small" style="margin:6px 0 0">Has any of this started?</p></div>
-    <div id="disFlags">${yesNoRows(qs)}</div>
-    <span class="eyebrow">About now</span><div id="disItems">${yesNoRows(DISCHARGE_ITEMS)}</div>
-    <button class="cta" type="button" id="disSave">Finish</button>`);
-  bindYesNo('#disFlags', flagYes); bindYesNo('#disItems', itemYes);
-  $('#disSave').onclick = () => {
-    const fa = Object.fromEntries([...flagYes].map(i => [i, true])), ia = Object.fromEntries([...itemYes].map(i => [DISCHARGE_ITEMS[i].id, true]));
-    const r = dischargeResult(c, p, fa, ia);
-    if (r.status === 'stop') { pauseForFlag(p, r.level, r.hits, 'Discharge check'); recordWarning(S.rehab, r.level, r.hits, { where: 'Discharge check' }); syncJointUrgent(S, Date.now()); persist(); renderRehab(); return showStop(r.level, r.hits); }
-    if (r.status === 'notYet') {
-      note(p, `Discharge check: not yet (${r.items.map(i => i.id).join(', ')}).`); persist();
-      return openSheet(`<div class="alert assess" id="disNotYet"><b>Not quite yet</b>${r.items.map(i => `<span class="small">• ${esc(i.advice)}</span>`).join('')}</div>
-        <p class="muted small" style="margin:0">${esc(FLARE_ADVICE)}</p><button class="ghost full" type="button" id="disOk">OK</button>`) || ($('#disOk').onclick = () => { closeSheet(); renderRehab(); });
-    }
-    const sm = r.summary;
-    note(p, `Discharged: all checks met, no warning signs.${sm.psfs != null ? ` Daily activities ${sm.psfs}/10.` : ''}${sm.sane != null ? ` Overall ${sm.sane}% of normal.` : ''}`);
-    S.rehab.history.push({ ...p, discharge: sm, endedAt: sm.at }); S.rehab.active = null;
-    try { milestone(S, 'goal_complete'); } catch {} // outcome: a programme finished (17 Dec 2026)
-    persist();
-    openSheet(`<div class="alert assess" id="disDone"><b>Programme complete</b><span class="small">Keep the strength work going 2× a week.</span><span class="small">${esc(FLARE_ADVICE)}</span></div><button class="ghost full" type="button" id="disOk">OK</button>`);
-    $('#disOk').onclick = () => { closeSheet(); renderRehab(); renderToday(); };
-  };
-}
+function openDischarge() { return IRF.openDischarge(); }
 
 // Weekly check-in: recheck the warning signs that can appear during rehab, then re-rate activities.
-function openReassess() {
-  const p = plan(), c = condOf(p), acts = p.acts.length ? p.acts : ['Your main activity'];
-  const flags = [...c.flags, ...GENERAL_FLAGS, ANTICOAG].filter(f => !f.unchecked);
-  openSheet(`<div><span class="eyebrow">Weekly check-in</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">How are things now?</h2>
-    <p class="muted small" style="margin:6px 0 0">Since your last check, has any of this started?</p></div>
-    <div id="flagList">${flags.map((f, i) => `<div class="flag-q" data-i="${i}"><span>${esc(f.q)}</span><span class="yn"><button type="button" class="yes" data-v="1">Yes</button><button type="button" class="no on" data-v="0">No</button></span></div>`).join('')}</div>
-    <span class="eyebrow">Rate your activities</span><p class="muted small" style="margin:0">0 = can't do it, 10 = as well as before.</p>
-    ${acts.map((a, i) => slider('rr' + i, esc(a), p.psfs.slice(-1)[0]?.ratings?.[i] ?? 5)).join('')}<button class="cta" type="button" id="saveRr">Save check-in</button>`);
-  const yes = new Set();
-  $('#flagList').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; const row = b.closest('.flag-q'), i = +row.dataset.i; b.dataset.v === '1' ? yes.add(i) : yes.delete(i); row.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('on', x === b)); };
-  bindSliders(acts.map((_, i) => 'rr' + i));
-  $('#saveRr').onclick = () => {
-    const level = triage(flags.map((f, i) => ({ yes: yes.has(i), level: f.level })));
-    p.lastReassessAt = Date.now();
-    if (level) { const hits = flags.filter((f, i) => yes.has(i) && f.level === level); pauseForFlag(p, level, hits, 'Weekly check-in'); recordWarning(S.rehab, level, hits, { where: 'Weekly check-in' }); syncJointUrgent(S, Date.now()); persist(); renderRehab(); return showStop(level, hits); }
-    const r = acts.map((_, i) => +$('#rr' + i).value); p.psfs.push({ at: Date.now(), score: psfsScore(r), ratings: r });
-    note(p, `Weekly check-in: no warning signs; daily activities ${psfsScore(r)}/10.`);
-    persist(); renderRehab(); openRating();
-  };
-}
+function openReassess() { return IRF.openReassess(); }
 
 // 6. Clinician mode: the physio's own PIN, on this phone, at a visit. Every change is logged under their name.
 function openClinician() {
@@ -6481,6 +6466,10 @@ function openClinicianPanel(rec, msg = '') {
     <div class="cl-block"><b class="small">Set the phase</b><select id="clPhase" aria-label="Phase">${c.phases.map((ph, i) => `<option value="${i}" ${i === p.phase ? 'selected' : ''}>Phase ${i + 1}: ${esc(ph.name)}</option>`).join('')}</select><input id="clReason" placeholder="Reason (required)" aria-label="Reason"><button class="ghost" type="button" id="clPh">Set phase</button></div>
     <div class="cl-block"><b class="small">Dose and pain limit</b>${choice('clDose', 'Dose', [['gentle', 'Gentle'], ['standard', 'Standard']], p.doseLevel || 'standard')}<label class="field">Pain limit during exercise (0–10)<input id="clLimit" type="number" min="0" max="10" value="${limitOf(p)}"></label><button class="ghost" type="button" id="clDoseSave">Save dose</button></div>
     <div class="cl-block">${choice('clAppr', 'Phase changes', [['0', 'Patient moves on when checks are met'], ['1', 'Need my approval']], p.requireApproval ? '1' : '0')}<button class="ghost" type="button" id="clApprSave">Save</button></div>
+    ${(() => { // 25 Dec 2026 (Injury & Recovery brief 04 B): a surgeon-led or approval-only programme is finished with the clinician's approval
+      const cc = condOf(p); if (!cc || p.phase !== cc.phases.length - 1 || p.paused) return '';
+      const done = p.finishApproval?.phase === p.phase;
+      return `<div class="cl-block" id="clFinishBlock"><span class="small">${done ? `Finishing approved by ${esc(p.finishApproval.by)}.` : 'Last phase: approve finishing, once its checks are met.'}</span>${done ? '' : '<button class="ghost" type="button" id="clFinish">Approve finishing</button>'}</div>`; })()}
     <div class="cl-block"><b class="small">Dynamometer reading (kg)</b><select id="clDynG" aria-label="Muscle group">${Object.entries(DYNAMOMETER_GROUPS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
       <div class="btn-row"><label class="field">Left<input id="clDynL" type="number" inputmode="decimal" min="0" step="0.1"></label><label class="field">Right<input id="clDynR" type="number" inputmode="decimal" min="0" step="0.1"></label></div><button class="ghost" type="button" id="clDynSave">Save reading</button></div>
     ${degTests.length ? `<div class="cl-block"><b class="small">Compare with your goniometer</b><span class="muted small">Measure the same movement straight after the app did, and enter your reading, to compare the two for this patient.</span>
@@ -6504,6 +6493,7 @@ function openClinicianPanel(rec, msg = '') {
   $('#clPh').onclick = () => act({ type: 'setPhase', phase: +$('#clPhase').value, reason: $('#clReason').value }, 'Phase set.');
   $('#clDoseSave').onclick = () => act({ type: 'dose', doseLevel: choiceOf('clDose'), painLimit: +$('#clLimit').value }, 'Dose saved.');
   $('#clApprSave').onclick = () => act({ type: 'requireApproval', on: choiceOf('clAppr') === '1' }, 'Saved.');
+  $('#clFinish') && ($('#clFinish').onclick = () => act({ type: 'approveFinish' }, 'Saved.'));
   $('#clFlag') && ($('#clFlag').onclick = () => { const by = `${rec.name}${rec.role ? ` (${rec.role})` : ''}`, r1 = resolveFlag(p, 'clinician', { by }), r2 = resolveWarning(S.rehab, 'clinician', { by }), r = { ok: r1.ok || r2.ok }; syncJointUrgent(S, Date.now()); persist(); renderRehab(); renderToday(); openClinicianPanel(rec, r.ok ? 'Warning sign marked checked.' : 'Nothing to update.'); });
   $('#clNoteSave').onclick = () => act({ type: 'note', text: $('#clNote').value }, 'Note added.');
   SCAN.bindClinicianBlock($('#rsheetBody'), { S, persist, who, note: t => note(p, t), done: m => { renderRehab(); openClinicianPanel(rec, m); }, fail: m => { $('#clMsg').textContent = m; } });
@@ -6955,6 +6945,9 @@ function decisionChangesToday() {
 setTimeout(() => { import('./longevity-ui.js').then(m => { if (m.syncUrgentAtStart?.(S, Date.now())) { persist(); try { renderToday(); } catch { /* Home not drawn yet */ } } }).catch(e => console.warn('bp sync', e)); }, 1200);
 TWH.initTwinHome({ S: () => S, persist: () => persist(), toast: m => toast(m), openSheet: h => openSheet(h), closeSheet: () => closeSheet(), go: id => tab(id), see: sel => { const el = $(sel); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.querySelector('button, input')?.focus({ preventScroll: true }); }, help: () => tab('help'),
   refresh: () => { rawMemo.key = null; try { renderToday(); } catch (e) { console.warn('refresh', e); } }, decision: () => DEC.current(), mayDo: a => DEC.mayDo(a), openTime: () => DEC.openTimeToday(), changes: () => decisionChangesToday() });
+IRF.initSafetyForms({ get S() { return S; }, $, esc, openSheet: h => openSheet(h), closeSheet: () => closeSheet(), plan: () => S.rehab.active, condOf: p => COND[p.cond], note: (p, t) => note(p, t), persist: () => persist(), renderRehab: () => renderRehab(), renderToday: () => renderToday(), toast: m => toast(m), showStop: (l, h) => showStop(l, h), milestone: (s, k) => milestone(s, k),
+  // every hold the finish check must know about that is not written on the plan itself
+  holds: () => { const p = S.rehab?.active; try { return RSTOP.rehabHolds(S, { scan: scanNow(p) }).filter(h => h.stop || h.id === 'restrictions').map(h => ({ id: h.id, title: h.title })).concat([RSTOP.exerciseBlock(S, { scan: scanNow(p), gate: gateNow() })].filter(b => b && !['paused', 'scan-stop', 'warning'].includes(b.id)).map(b => ({ id: b.id, title: b.title }))); } catch { return [{ id: 'unknown' }]; } } });
 DEC.initDecision({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), closeSheet: () => closeSheet(),
   refresh: () => { rawMemo.key = null; try { renderToday(); } catch (e) { console.warn('refresh', e); } }, facts: () => decisionFacts(), preview: m => decisionPreview(m) });
 /**

@@ -544,6 +544,8 @@ const SHELL = [
   'js/knowledge.js',
   'js/rehab-share.js',
   'js/rehab-stop.js',
+  'js/ir-safety.js',
+  'js/ir-safety-forms.js',
   'js/rehab-adherence.js',
   'js/rehab-trend.js',
   'js/rehab-why.js',
