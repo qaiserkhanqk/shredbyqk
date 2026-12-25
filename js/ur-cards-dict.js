@@ -4,6 +4,8 @@
 // tests/ur-coverage.test.mjs fails when one of those modules gains a member-facing string that is not here.
 // Translation written with the app, 23 Dec 2026; not yet read by a native-speaking reviewer (see docs/audit/2026-12-22/build2-ease.md).
 export const UR = Object.freeze({
+  "Not today. This stays until it is cleared. Your history and your plan are kept.": "آج نہیں۔ یہ اس وقت تک رہے گا جب تک اسے ہٹا نہ دیا جائے۔ آپ کی تاریخ اور آپ کا پلان محفوظ ہیں۔",
+  "Training is off today.": "آج ٹریننگ بند ہے۔",
   // 25 Dec 2026 (Digital Twin brief): "Why today?" (js/twin-home.js), joined-up planning (js/twin-consent.js) and the
   // decision's own lines (js/decision.js, js/twin-coord.js, js/twin-adapters.js).
   "To do": "کرنا ہے",
