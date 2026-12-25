@@ -57,7 +57,7 @@ const viaCycle = stage => { const S = woman(); LS.setLifeStage(S.profile, 'cycle
   ok('1 private-only Cycle: permission reads "no" and the withdrawal is logged', CM.planPermission(s) === 'no' && s.consent.log.at(-1).change === 'plan:withdrawn');
   const P = woman(); LS.setLifeStage(P.profile, 'cycle', { pregnant: true }, NOW); LS.dropLifeStage(P.profile, 'cycle');
   ok('1 private-only Cycle: after withdrawal no department holds anything', !TG.conditionGuards(P, { now: NOW }).active.length && !LS.lifeStage(P).any);
-  ok('1 Cycle export: ui passes a yes/no only, never a date', /onLifeStage\(\{ permission: 'yes', breastfeeding: bf, stage: \{ pregnant: [^}]*\} \}\)/.test(src('js/cycle/ui.js')) && !/onLifeStage\([^)]*(due|birth|lmp|date)\s*:/i.test(src('js/cycle/ui.js')));
+  ok('1 Cycle export: ui passes a yes/no only, never a date', /* 25 Dec 2026 (Twin brief 06): the call also carries one yes/no, "an urgent sign is open"; still no date */ /onLifeStage\(\{ permission: 'yes', breastfeeding: bf, urgent: \(\(\) => \{ try \{ return PG\.urgentFindingOpen\(s, today\); \} catch \{ return false; \} \}\)\(\), stage: \{ pregnant: [^}]*\} \}\)/.test(src('js/cycle/ui.js')) && !/onLifeStage\([^)]*(due|birth|lmp|date)\s*:/i.test(src('js/cycle/ui.js')));
   // skipped intake: nothing declared, nothing changed, and not read as cleared
   const K = woman(); LC.skipCard(K, NOW); const rk = SR.resolve(K, { now: NOW });
   ok('1 skipped: no plan change', !TG.conditionGuards(K, { now: NOW }).active.length && N.deficitHeld(K.profile) === null && !rk.rules.includes('LS-PREG-1'));

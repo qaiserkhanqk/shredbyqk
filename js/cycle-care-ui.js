@@ -3,15 +3,35 @@
 import * as CC from './cycle-care.js';
 import * as CS from './cycle/status.js';
 import { healthFlagsOf } from './health-profile.js';
-import { fuelHeld, setFuelHold } from './nutrition-targets.js';
+import { fuelHeld, setFuelHold, fuelPaused, recordFuelPause, restoreFuelHold } from './nutrition-targets.js';
 import { decideToday } from './brain-today.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let X = null, answered = { day: null, skip: [] };
 /** Scales the mood check-in need not ask again today, because she answered them in the Cycle log (memory only). */
 export const answeredToday = (now = Date.now()) => (answered.day === localDay(now) ? answered.skip : []);
-/** x: { S(): state, cycle(): Promise<js/cycle/ui.js>, flags(): cycle flags, deficit(): boolean, dayKey(t): 'YYYY-MM-DD' } */
-export function initCycleCare(x) { X = x; }
+/** x: { S(): state, cycle(): Promise<js/cycle/ui.js>, flags(): cycle flags, deficit(): boolean, dayKey(t): 'YYYY-MM-DD',
+ *       changed?(): save and redraw after the calorie pause was recorded or removed }
+ *  25 Dec 2026 (Twin brief 08): the pause she authorised is restored here, synchronously, before the first draw. */
+export function initCycleCare(x) { X = x; try { restoreFuelHold(X.S()); } catch { /* no state yet */ } }
+/** The pause follows the decision: memory and the stored record together. Calls changed() only on a real change. */
+function applyPause(S, on, now) {
+  const was = fuelHeld(); setFuelHold(on);
+  const stored = recordFuelPause(S, on, now);
+  if (stored || was !== on) { try { X.changed?.(); } catch { /* the screens redraw on their next visit */ } }
+  return stored || was !== on;
+}
+/**
+ * The Cycle screen says, on each draw, whether a confirmed gap may be used for her calorie target (one boolean).
+ * false: the pause is removed at once (permission withdrawn, answer changed, or a period logged).
+ * true:  today's read decides (it also needs a calorie cut or a high training load), unless the pause is already on.
+ */
+export function gapSaid(on, now = Date.now()) {
+  if (!X) return false;
+  if (on !== true) { CC.clearFuel(); return applyPause(X.S(), false, now); }
+  if (!fuelPaused(X.S())) Promise.resolve(today(now)).catch(() => {});
+  return false;
+}
 
 const pad = n => String(n).padStart(2, '0');
 function localDay(t) { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
@@ -28,9 +48,16 @@ const brainAsking = (S, now) => { try { return decideToday({ ...S, dayBrain: S.d
 export async function today(now = Date.now()) {
   if (!X) return null;
   const S = X.S(), f = X.flags?.() || {}, day = localDay(now);
-  if (!f.cycleTracking) { CC.clearSnapshot(); return null; }
+  if (!f.cycleTracking) { CC.clearSnapshot(); applyPause(S, false, now); return null; } // tracking off: nothing from Cycle steers food, and nothing is kept
   let c = null; try { c = await (await X.cycle()).careToday(); } catch { c = null; }
-  if (!c) { CC.clearSnapshot(); return null; }
+  if (!c) {
+    // Nothing came back. If that is because she has not agreed to Cycle (or withdrew), the pause goes with it. If the
+    // store simply could not be read just now, that is not a withdrawal: a recorded pause stands.
+    CC.clearSnapshot();
+    let access = 'unknown'; try { access = (await (await X.cycle()).careAccess?.()) || 'unknown'; } catch { access = 'unknown'; }
+    if (access === 'off') applyPause(S, false, now);
+    return null;
+  }
   answered = { day, skip: [c.day.pain ? 'cramps' : null, c.day.cravings ? 'cravings' : null, c.day.mood ? 'irritability' : null].filter(Boolean) };
   const m = (S.moodLog || []).find(e => e.day === day) || null;
   // One flow (§11): an answer she already gave this morning is not asked for again. Low energy on the mood check-in or
@@ -48,7 +75,9 @@ export async function today(now = Date.now()) {
   CC.setSnapshot({ day, kinds: hard?.kinds || [], fuel, blood: !!blood });
   // The calorie hold follows the snapshot at once, so Home shows the held number after the quiet boot read without
   // Food or Training being opened (master brief 12 C, C08). Memory only: no cycle hold is written to app state.
-  try { setFuelHold(CC.foodHook(S, now)?.holdDeficit === true); } catch { /* targets not ready */ }
+  // 25 Dec 2026 (Twin brief 08): c.gapUse is true only with her answer and her named permission; without both
+  // careToday sends no gap, fuel is null and any earlier pause is removed here.
+  try { applyPause(S, CC.foodHook(S, now)?.holdDeficit === true && c.gapUse === true, now); } catch { /* targets not ready */ }
   const offerAnswered = brainAnswered(S, day) || brainAsking(S, now) || c.done || CC.offerDoneToday(day);
   const card = CC.careCard({ energy: c.done ? null : c.energy, hard: c.done && !hard?.doctorNow ? null : hard, blood, fuel, doctorChecks: c.doctorChecks, brainAnswered: offerAnswered });
   // What helped (js/cycle/insight.js, 23 Dec 2026): she can mark an idea as tried and say later whether it helped. Ids

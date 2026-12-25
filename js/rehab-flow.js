@@ -5,6 +5,7 @@
 //    when it is an emergency), and can continue only after saying, in so many words, that they understand. That
 //    choice is logged with the time and shown as a small banner on the programme. [J, physio sign-off]
 // Pure: no DOM. js/app.js draws the screens.
+import { setUrgent, clearUrgent } from './exercise-safety.js';
 
 export const REASK_DAYS = 42; // 6 weeks [J]
 const DAY = 864e5;
@@ -234,4 +235,42 @@ export function recheckMessage(r, gate) {
   if (r.open || !gate) return 'Thanks. Your answers are saved. A warning sign on your rehab record still needs a physio or doctor to check it, so training and step challenges stay off.';
   if (gate.exercise === false) return `Thanks. No warning sign today. ${gate.text}`;
   return gate.steps === false ? 'Thanks. No warning sign today, so training suggestions are back on. Follow your rehab plan.' : 'Thanks. No warning sign today, so training and step suggestions are back on.';
+}
+
+/* ---------- One gate for an urgent rehab warning (25 Dec 2026, Digital Twin brief, requirement 11) ----------
+ * An open emergency or urgent warning sign (a hot, red, swollen joint; new bladder or bowel trouble with back pain; any
+ * other sign at those levels) is also recorded as the neutral urgent finding 'joint' in js/exercise-safety.js, so the
+ * one activity gate closes exercise and step promotion everywhere with its general line. Only the department's short
+ * name, the time and the level are kept there: never which sign.
+ * Re-derived from the stored records, so it is safe to call at startup and after every change:
+ *   - an open warning not yet mirrored → setUrgent once, and the warning record is marked (`gateAt`: the time of the newest report mirrored);
+ *   - no open warning → clearUrgent (the only rehab route to that is a physio or doctor marking it checked in
+ *     Clinician mode, or the signed self-clearance protocol; saying "I understand" or ending a programme never does).
+ * The mark means the member's own "a doctor has cleared me" record (clearByDoctor) lifts the general doctor hold once
+ * and is not undone by the next start-up; the rehab warning itself still stays open, and still keeps rehab exercises and
+ * training off (js/rehab-stop.js, js/activity-gate.js reason 'warning'), until a clinician marks it checked.
+ * Returns 'set' | 'cleared' | null. */
+export function syncJointUrgent(S, now = Date.now()) {
+  if (!S) return null;
+  const w = openWarning(S);
+  if (!w) return clearUrgent(S, 'joint', now) ? 'cleared' : null;
+  const open = [S.rehab?.active?.flagAck, S.rehab?.warning].filter(x => flagOpen(x));
+  const level = open.some(x => x.level === 'emergency') ? 'emergency' : w.level;
+  const last = Math.max(...open.flatMap(x => [x.at, ...(x.also || []).map(a => a.at)]).filter(Number.isFinite), 0); // newest report
+  const mark = Math.max(...open.map(x => (Number.isFinite(x.gateAt) ? x.gateAt : -1)));
+  const cur = S.profile?.exSafety?.urgent?.joint;
+  // Raise it when it has never been mirrored, when a newer report arrived since (even after the member's own doctor
+  // clearance: that covered the earlier report, not this one), or when a still-open finding must go up to emergency.
+  const raise = mark < 0 || last > mark || (cur && cur.level !== level && level === 'emergency');
+  for (const x of open) x.gateAt = Math.max(mark, last, 0); // both copies of one report carry the mark
+  if (!raise) return null;
+  setUrgent(S, 'joint', { now, level });
+  return 'set';
+}
+
+/** The sheet shown instead of the start questions, the tests or a plan while a warning is open. Words only. */
+export function startHeld(S, fmt = at => new Date(at).toLocaleDateString()) {
+  const w = openWarning(S); if (!w) return null;
+  return { level: w.level, title: w.level === 'emergency' ? 'You reported an urgent warning sign' : 'You reported a warning sign',
+    text: `On ${fmt(w.at)} you told us about a warning sign. Our advice: get this checked before you exercise. The app starts no tests, plan or exercises until a physio or doctor has checked it and marked it in Clinician mode on this phone.` };
 }

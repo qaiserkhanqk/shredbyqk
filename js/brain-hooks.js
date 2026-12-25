@@ -43,5 +43,9 @@ export function todayHooks(d) {
     out[o.screen][o.flag] = true;
     out.tips.push({ key, text: c.text, rule: c.rule });
   }
+  // 25 Dec 2026 (twin brief 14): while a low-energy concern is open (trusted figure, or a log too thin to say), Food
+  // shows no calorie pressure: no "over" mark and no portion tip. Read from the fired rules, so it also holds on an
+  // "unsure" day, which changes no setting.
+  out.food.noCaloriePressure = (d?.fired || []).some(id => id === 'safety.low-energy' || id === 'safety.energy-unsure');
   return out;
 }

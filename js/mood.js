@@ -72,16 +72,23 @@ export function lowStreak(log, now = Date.now()) {
 }
 
 /** No streak pressure on a hard day (ux audit 18 Dec 2026, QK's brief: "no streak pressure on distressed users"):
- *  true when the latest mood logged in the last three days was Low or Very low, or the latest brain-and-mood check in
- *  the last 14 days came out moderate or higher. Mind screens then leave out "days in a row" and "same time tomorrow".
+ *  true when the latest mood logged in the last three days was Low or Very low, or the latest check of any one
+ *  questionnaire in the last 14 days came out moderate or higher or had the self-harm item above 0. Mind screens then leave out "days in a row" and "same time tomorrow".
  *  Thresholds are a [J] judgement, not a clinical cut-off. */
 export function distressed(S, now = Date.now()) {
   const recent = new Set([0, 1, 2].map(i => back(now, i)));
   const last = (S?.moodLog || []).filter(e => recent.has(e.day) && okMood(e.mood)).sort((a, b) => (a.day < b.day ? 1 : -1))[0];
   if (last && last.mood <= 2) return true;
-  const chk = (S?.brainCheck?.mood || []).filter(e => Number.isFinite(+e.at) && now - e.at <= 14 * 864e5 && now >= e.at).at(-1);
-  if (chk && chk.form === 'phq9' && (chk.answers?.[8] ?? 0) > 0) return true; // self-harm item above 0 (21 Dec 2026)
-  return !!chk && ['moderate', 'moderately severe', 'severe'].includes(chk.band);
+  // 25 Dec 2026 (twin brief, requirement 09): each questionnaire is read by ITSELF. Before this date only the newest
+  // entry of any form was read, so a zero GAD-7 a minute after a PHQ-9 with the self-harm item above 0 brought streak
+  // pressure back. Now the newest entry PER FORM in the last 14 days counts: a positive self-harm item stays in force
+  // until a later PHQ-9 answers that item 0 (or 14 days pass), and a moderate-or-higher band on one form is not
+  // cleared by a different form. "Newest per form" and 14 days are [J] judgement, not clinical cut-offs.
+  const latest = new Map();
+  for (const e of S?.brainCheck?.mood || []) if (e && Number.isFinite(+e.at) && now - e.at <= 14 * 864e5 && now >= e.at && (!latest.has(e.form) || latest.get(e.form).at <= e.at)) latest.set(e.form, e);
+  const phq = latest.get('phq9');
+  if (phq && (phq.answers?.[8] ?? 0) > 0) return true; // self-harm item above 0 (21 Dec 2026)
+  return [...latest.values()].some(e => ['moderate', 'moderately severe', 'severe'].includes(e.band));
 }
 
 /* ---------- Sustained low mood: ONE definition for Mind and Home (23 Dec 2026 audit, fixes-mind-cycle.md §1) ----------

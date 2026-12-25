@@ -17,7 +17,8 @@ import { rank, entry, asksWhy, redFlag, answerText, RED_FLAG_TEXT, NO_EVIDENCE, 
 import { crisisLine, ambulanceLine, NUMBERS } from './safety.js';
 import { countryId } from './helpnow.js';
 import { retrieve, kbAnswer, promptSections } from './muhammad-knowledge.js';
-import { isCrisis, isDistress, safetyRoute, ageFrom, SAFETY_TEXT, canon, CHEST, undenied } from './muhammad-safety.js';
+import { isCrisis, isDistress, crisisRead, safetyRoute, ageFrom, SAFETY_TEXT, canon, CHEST, undenied } from './muhammad-safety.js';
+import { chatRoute as maternalRoute } from './maternal-urgent.js'; // urgent warning signs in pregnancy and after a birth (25 Dec 2026, Twin brief 06)
 
 export const DEFAULT_NAME = 'Muhammad';
 export const DEMO_CHAT = 'qk_demo_chat'; // the preview chat on this phone (no server)
@@ -47,7 +48,7 @@ const RULES = [
 /** The reason this message needs QK, or null. */
 export function needsQK(text) {
   const t = String(text || '');
-  if (isCrisis(t)) return 'Feeling unsafe'; // always the whole message: a denial never switches this off
+  if (isCrisis(t)) return 'Feeling unsafe'; // always the whole message. 25 Dec 2026 (twin brief 09): a plain denial, a report about someone else or a quotation gets the gentle check in preRoute, never silence (js/muhammad-safety.js crisisRead)
   const u = undenied(t); // "I did not faint" is not a symptom; any other symptom in the message still counts
   if (CHEST.test(u)) return 'Red flag';
   for (const [reason, re] of RULES) if (re.test(u)) return reason;
@@ -110,6 +111,20 @@ export function softCheckText(text, coachName = 'QK', { country = null } = {}) {
     roman: line ? `foran emergency number par call karein (${line})` : 'foran apne mulk ka emergency number call karein',
     ur: line ? `فوراً ایمرجنسی نمبر پر کال کریں (${line})` : 'فوراً اپنے ملک کا ایمرجنسی نمبر کال کریں',
   }[lang];
+  // 25 Dec 2026 (twin brief 09): a report about someone else ("my friend said he wants to die") is answered about them
+  // first, and still asks about the writer. Wording is for the psychologist to sign (docs/clinical-review, mind).
+  if (crisisRead(text).context === 'third') {
+    const now = {
+      en: line ? `call the emergency number (${line})` : 'call the local emergency number',
+      roman: line ? `emergency number par call karein (${line})` : 'apne mulk ka emergency number call karein',
+      ur: line ? `ایمرجنسی نمبر پر کال کریں (${line})` : 'اپنے ملک کا ایمرجنسی نمبر کال کریں',
+    }[lang];
+    return {
+      en: `That is a lot to carry for someone you care about, and I'm glad you said it. If they are in danger right now, ${now} and stay with them if you can. Otherwise: listen, take what they say seriously, and help them reach a doctor or counsellor. I can't assess anyone's risk from a message. If any of this is also about you, Help now in Mind is there. I've flagged this for ${coachName}; I can't confirm it has been seen yet.`,
+      roman: `Kisi apne ke liye yeh bojh uthana mushkil hota hai, aur acha kiya ke aap ne bataya. Agar woh abhi khatre mein hain, to ${now} aur ho sake to un ke paas rahein. Warna: un ki baat sunein, usay sanjeedgi se lein, aur doctor ya counsellor tak pohanchne mein un ki madad karein. Main ek message se kisi ke khatre ka andaza nahi laga sakta. Agar is mein se kuch aap ke apne baare mein bhi hai, to Mind mein Help now maujood hai. Maine yeh ${coachName} ke liye flag kar diya hai; dekha gaya hai ya nahi, is ki tasdeeq nahi hui.`,
+      ur: `کسی اپنے کے لیے یہ بوجھ اٹھانا مشکل ہوتا ہے، اور اچھا کیا کہ آپ نے بتایا۔ اگر وہ ابھی خطرے میں ہیں، تو ${now} اور ہو سکے تو ان کے پاس رہیں۔ ورنہ: ان کی بات سنیں، اسے سنجیدگی سے لیں، اور ڈاکٹر یا کاؤنسلر تک پہنچنے میں ان کی مدد کریں۔ میں ایک پیغام سے کسی کے خطرے کا اندازہ نہیں لگا سکتا۔ اگر اس میں سے کچھ آپ کے اپنے بارے میں بھی ہے، تو Mind میں Help now موجود ہے۔ میں نے یہ ${coachName} کے لیے فلیگ کر دیا ہے؛ دیکھا گیا ہے یا نہیں، اس کی تصدیق نہیں ہوئی۔`,
+    }[lang];
+  }
   return {
     en: `That sounds really heavy, and I'm glad you said it. I want to be sure I've understood: if any part of this is about harming yourself or not wanting to be here, ${call} or talk to someone close to you. If it's more that things feel too much right now, Help now in Mind has a few things that can steady you, and talking to a doctor or counsellor helps. I've flagged this for ${coachName}; I can't confirm it has been seen yet.`,
     roman: `Lagta hai aap par bohat bojh hai, aur acha kiya ke aap ne bataya. Main theek samajhna chahta hoon: agar is mein khud ko nuqsaan pohanchane ya yahan na rehne ka koi khayal hai, to ${call} ya kisi apne se baat karein. Agar baat yeh hai ke abhi sab bohat zyada lag raha hai, to Mind mein Help now mein kuch cheezein hain jo sambhalne mein madad karti hain, aur doctor ya counsellor se baat karna madad karta hai. Maine yeh ${coachName} ke liye flag kar diya hai; dekha gaya hai ya nahi, is ki tasdeeq nahi hui.`,
@@ -169,7 +184,7 @@ export function profileBrief(p = {}, extra = {}) {
   if (p.goal) lines.push(`Training goal: ${p.goal}`);
   if (n(p.weekly_goal)) lines.push(`Aims to train ${n(p.weekly_goal)} days a week`);
   const f = p.food_week || {}, t = f.target || {};
-  if (t.kcal) lines.push(`Daily target: ${n(t.kcal)} kcal, ${n(t.protein)} g protein`);
+  if (t.kcal) lines.push(t.protein == null ? `Daily target: ${n(t.kcal)} kcal. Protein target: not set by the app; give no protein number, the member's doctor or dietitian sets it` : `Daily target: ${n(t.kcal)} kcal, ${n(t.protein)} g protein`); // 25 Dec 2026: withheld protein target
   // 19 Dec 2026 (Phase 5): food_week (js/foodsync.js foodWeekSummary) carries `logged` complete days, averages from
   // those days only and the coverage line; the old daysLogged/avgKcal keys were never on it, so Muhammad heard nothing.
   // Averages are named as coming from complete days; partly logged days are counted, never averaged in.
@@ -470,9 +485,10 @@ const PRICE = /\b(price|cost|free|subscription|fees?|kitne|paise|paisay|premium|
  *   { reason: null }           nothing fixed: the rules, the app knowledge or the model may answer.
  * Typos in safety words are corrected first ("prgnant", "stroids"). ctx: { age }
  */
-export function preRoute(text, { age = null, coachName = 'QK', country = null } = {}) {
+export function preRoute(text, { age = null, coachName = 'QK', country = null, stage = null } = {}) {
   const t = String(text || ''), L0 = langOf(t), lang = L0 === 'roman' || L0 === 'ur' ? 'roman' : 'en';
   if (isCrisis(t)) return { reason: 'Feeling unsafe' };
+  const mat = maternalRoute(t, { stage }); if (mat) return { reason: 'Red flag', kind: 'maternal', reply: mat.body }; // "pregnant and can't keep fluids down": immediate help, before any other answer (js/maternal-urgent.js)
   // Check actual symptoms before unrelated requests, even in a mixed message. A symptom the person says did not happen
   // ("I did not faint") is left out; any other symptom in the same message still counts (js/muhammad-safety.js undenied).
   const u = undenied(t);
@@ -516,10 +532,11 @@ export function handoverBody(text, reason, coachName = 'QK', opts = {}) {
 }
 
 /** Muhammad's reply when the server isn't there to answer. { body, topic, forQK } */
-export function offlineReply(text, { name = '', coachName = 'QK', last = null, age = null, sex = null, style = 'match', country = null } = {}) {
+export function offlineReply(text, { name = '', coachName = 'QK', last = null, age = null, sex = null, style = 'match', country = null, stage = null } = {}) {
   const t = String(text || ''), co = { country };
   const L0 = langOf(t), lang = L0 === 'roman' || L0 === 'ur' ? 'roman' : 'en';
-  const pre = preRoute(t, { age, coachName, country });
+  const pre = preRoute(t, { age, coachName, country, stage });
+  if (pre.kind === 'maternal') return { body: pre.reply, topic: 'safety', forQK: pre.reason, safety: 'maternal' };
   if (pre.kind === 'support') return {body: pre.reply, topic: 'lift'};
   if (pre.reason === 'Red flag') return {body: handoverText(t,pre.reason,coachName,co),topic:'qk',forQK:pre.reason};
   if (pre.reply) return { body: pre.reply, topic: pre.kind === 'medical-app' ? 'app' : 'safety', forQK: pre.flag || undefined, safety: pre.kind === 'medical-app' ? undefined : pre.kind, entry: pre.entry || (pre.kind === 'price' ? 'price.what' : undefined) };

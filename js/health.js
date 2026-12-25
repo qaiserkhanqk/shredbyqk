@@ -205,6 +205,54 @@ export function primarySource(series) {
   const n = {}; for (const v of Object.values(series || {})) n[v.source] = (n[v.source] || 0) + 1;
   return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
+/* ---------- Clock times, one HRV series, sleep by age: shared (25 Dec 2026, twin brief requirements 10 and 15) ---------- */
+/** Minutes after local midnight of a timestamp, in the zone it was recorded in when known (tzMin east of UTC). */
+export const clockMin = (t, tzMin) => { if (Number.isFinite(tzMin)) { const d = new Date(t + tzMin * 60e3); return d.getUTCHours() * 60 + d.getUTCMinutes(); } const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
+/**
+ * THE clock-spread calculation. Clock times sit on a circle: 23:55 and 00:05 are ten minutes apart, not 1,430. The
+ * mean is the circular mean, and the spread is the sample standard deviation of each time's shortest way round to it.
+ * js/sleep-core.js (bed and wake regularity), js/brain-report.js (the month's wake-time spread) and
+ * js/brain-signals.js (the 14-night wake spread) all call this one function. Before 25 Dec 2026 the report and the
+ * signals used a straight-line SD and reported about 764 minutes for eight wake times within ten minutes of midnight.
+ * @returns {{ sd: number, mean: number, n: number } | null}  null under 2 values
+ */
+export function clockSpread(mins) {
+  const v = (mins || []).filter(Number.isFinite); if (v.length < 2) return null;
+  const add = a => a.reduce((x, y) => x + y, 0), k = 2 * Math.PI / 1440, m = Math.atan2(add(v.map(x => Math.sin(x * k))), add(v.map(x => Math.cos(x * k)))) / k;
+  const dev = v.map(x => { let d = (x - m) % 1440; if (d > 720) d -= 1440; if (d < -720) d += 1440; return d; });
+  return { sd: Math.sqrt(add(dev.map(d => d * d)) / (v.length - 1)), mean: ((m % 1440) + 1440) % 1440, n: v.length };
+}
+export const HRV_NAMES = Object.freeze({ hrv_sdnn: 'HRV (SDNN)', hrv_rmssd: 'HRV (RMSSD)' });
+/**
+ * ONE HRV series: one metric from one source, never a blend. SDNN and RMSSD are different measurements, and a pulse
+ * reading at the wrist or by camera is not interchangeable with one from a chest strap (pulse rate variability against
+ * ECG HRV: Sensors 2026, 26(16):5192, sources.csv 15). The metric with the most valid readings is used, then the source
+ * with the most readings of that metric. An empty or missing metric is skipped: before 25 Dec 2026 an empty SDNN object
+ * hid eight valid RMSSD nights in the month report. keep(dayKey) narrows the period.
+ * @returns {{ type, name, source, sourceName, rows: [day, value][], others: string[] } | null}
+ */
+export function hrvSeries(nightly, keep = () => true) {
+  const valid = t => Object.entries(nightly?.[t] || {}).filter(([k, v]) => keep(k) && v && Number.isFinite(+v.value) && +v.value > 0);
+  const best = ['hrv_sdnn', 'hrv_rmssd'].map(t => [t, valid(t)]).filter(([, e]) => e.length).sort((a, b) => b[1].length - a[1].length)[0];
+  if (!best) return null;
+  const [type, all] = best, source = primarySource(Object.fromEntries(all)), mine = all.filter(([, v]) => v.source === source).sort(([a], [b]) => a.localeCompare(b));
+  return { type, name: HRV_NAMES[type], source, sourceName: mine[0]?.[1]?.sourceName || null, rows: mine.map(([k, v]) => [k, +v.value]),
+    others: [...new Set(all.filter(([, v]) => v.source !== source).map(([, v]) => v.sourceName || 'another device'))] };
+}
+/**
+ * Recommended sleep by age, from the CDC table (Recommended sleep duration by age, 2024; sources.csv 14):
+ * 6 to 12 years 9 to 12 hours, 13 to 17 years 8 to 10 hours, 18 to 60 years 7 or more, 61 to 64 years 7 to 9,
+ * 65 and over 7 to 8. An under-18 whose exact age is unknown gets the teen band (8 to 10), the lowest minimum of the
+ * two child bands [J]. For adults the app keeps its one existing line, 7 or more (Watson 2015), and its existing
+ * "over 9.5 hours" mark [J]; the older-adult upper limits are not applied here.
+ * @returns {{ minH, maxH: number|null, text, teen: boolean, source }}
+ */
+export function sleepNeed(age, { minor = false } = {}) {
+  const a = Number.isFinite(+age) && age != null && age !== '' && +age > 0 ? +age : null, CDC = 'CDC, recommended sleep duration by age (2024)';
+  if (a != null && a < 13) return { minH: 9, maxH: 12, text: '9 to 12 hours', teen: true, source: CDC };
+  if ((a != null && a < 18) || (a == null && minor)) return { minH: 8, maxH: 10, text: '8 to 10 hours', teen: true, source: CDC };
+  return { minH: 7, maxH: null, text: '7 hours or more', teen: false, source: 'Watson and others 2015, American Academy of Sleep Medicine and Sleep Research Society (Sleep 38:843)' };
+}
 /** Entries of one source in [from, to] (keys inclusive), oldest first. */
 const inRange = (series, source, from, to) => Object.entries(series || {}).filter(([k, v]) => v.source === source && k >= from && k <= to).sort(([a], [b]) => a.localeCompare(b));
 

@@ -53,8 +53,11 @@ const ck = (daysAgo, during, extra = {}) => ({ at: T - daysAgo * DAY, during, af
 // ---------- open warning sign ----------
 { const p = plan('lbp', { flagAck: flagAck('urgent', [{ q: 'Fever?' }], T - DAY) }), S = state(p);
   const h = ST.rehabHolds(S);
-  ok(h.length === 1 && h[0].id === 'warning' && h[0].stop === false, 'an acknowledged urgent warning sign is an open hold');
-  ok(ST.sessionOffered(S) && !ST.startIsMain(S), 'open warning: the exercises stay available (the reviewed flow) but Start is not the main action');
+  // 25 Dec 2026 (Digital Twin brief, requirement 11): these two lines used to assert stop === false and
+  // sessionOffered(S) === true ("the exercises stay available, Start is only demoted"). That rewarded the audited fault:
+  // "get this checked before you exercise" sat above exercises the app still opened. Replaced by the safer assertion.
+  ok(h.length === 1 && h[0].id === 'warning' && h[0].stop === true, 'an acknowledged urgent warning sign is an open hold, and a stop');
+  ok(!ST.sessionOffered(S) && !ST.startIsMain(S), 'open warning: no exercise is offered and Start is not shown until a clinician has checked it');
   ok(/get this checked before you exercise/.test(h[0].text), 'open warning: the advice is the gate\'s own wording');
   ok(!/Fever/.test(JSON.stringify(h)), 'open warning: the hold line does not repeat which sign it was');
   ok(ST.warningOnPlan(S), 'the programme carries the warning');

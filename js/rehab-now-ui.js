@@ -63,7 +63,11 @@ export function mountRehabNow(root, ctx = {}) {
     root.querySelectorAll('#rehabExList [data-train], #rsStart').forEach(b => { b.removeAttribute('data-train'); b.disabled = true; b.setAttribute('aria-disabled', 'true'); b.classList.add('rh-held'); });
     root.querySelector('#rehabSession')?.remove();
     const ex = root.querySelector('#rehabExList');
-    if (ex && !ex.querySelector('#rhHeldNote')) ex.querySelector('.eyebrow')?.after(html('<p class="small" id="rhHeldNote" style="margin:6px 0 0"><b>On hold.</b> The exercises can\'t be started until a physio or doctor has checked you and restarted the programme.</p>'));
+    // 25 Dec 2026 (requirement 11): an open emergency or urgent warning sign is a stop too; the tests and classes on this
+    // screen are exercise as well, so their buttons go with the rows. Check-in, Stop, the report and Clinician mode stay.
+    root.querySelectorAll('[data-romtest], [data-strength], #goKneeTest, #tfDash').forEach(b => { b.disabled = true; b.setAttribute('aria-disabled', 'true'); b.classList.add('rh-held'); });
+    const heldWhy = top?.id === 'warning' ? 'The exercises and tests can\'t be started until a physio or doctor has checked the warning sign and marked it in Clinician mode.' : 'The exercises can\'t be started until a physio or doctor has checked you and restarted the programme.';
+    if (ex && !ex.querySelector('#rhHeldNote')) ex.querySelector('.eyebrow')?.after(html(`<p class="small" id="rhHeldNote" style="margin:6px 0 0"><b>On hold.</b> ${esc(heldWhy)}</p>`));
   } else if (!startIsMain(S, { scan: ctx.scan || null })) {
     const s = root.querySelector('#rsStart'); if (s) { s.classList.remove('cta'); s.classList.add('ghost'); s.dataset.demoted = top.id; } // the advice above is the main thing; Start stays available
   }

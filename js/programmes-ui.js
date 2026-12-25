@@ -83,13 +83,14 @@ export function fillWalking(box) {
   const $ = id => box.querySelector('#' + id);
   const redraw = () => fillWalking(box);
   $('walkStartBtn') && ($('walkStartBtn').onclick = async () => {
+    if (ctx.held?.()) return; // 25 Dec 2026 (Digital Twin brief, requirement 11): no walking plan starts under a rehab stop or an open urgent warning
     ctx.S.walking = startWalking(W()); ctx.persist();
     if (canReadHealth()) { await askHealth(['steps']); await syncWalking(); }
     redraw(); ctx.toast('Walking plan started: 5 brisk 10s this week.');
   });
   $('walkTimer') && ($('walkTimer').onclick = () => {
     const w = W(), now = Date.now();
-    if (!w.timerStart) { w.timerStart = now; ctx.persist(); return redraw(); }
+    if (!w.timerStart) { if (ctx.held?.()) return; w.timerStart = now; ctx.persist(); return redraw(); } // ending and logging a walk already under way is never held
     const r = timerWalk(w.timerStart, now), key = dayKeyOf(w.timerStart);
     w.timerStart = null;
     if (r.minutes) ((w.days[key] ||= {}).timer ||= []).push({ start: now - r.minutes * 60e3, minutes: r.minutes, bouts: r.bouts });

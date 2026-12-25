@@ -16,7 +16,11 @@ const lm = faceLandmarks(), run = opts => K.analyseFace(faceImage(opts), lm), sc
 const flat = run({}), noisy = run({ noise: 4 });
 check('flat skin: every sign near zero in every zone', Object.values(flat.zones).every(z => z.scores && Object.values(z.scores).every(v => v == null || v <= 5)), JSON.stringify(flat.zones.cheekL.scores));
 check('all seven zones found, eyes/brows/lips cut out (enough skin pixels each)', K.ZONES.every(z => flat.zones[z.id]?.pixels >= K.MIN_PIXELS));
-check('flat image → texture near zero; noisy skin → clearly higher', sc(flat, 'cheekL', 'texture') <= 2 && sc(noisy, 'cheekL', 'texture') >= 20, `${sc(flat, 'cheekL', 'texture')} ${sc(noisy, 'cheekL', 'texture')}`);
+// 25 Dec 2026, deliberate change (Digital Twin brief, requirement 16; cases in tests/tw-skin.test.mjs). This check used
+// to want camera noise (SD 4) to read as "clearly higher" texture (>= 20). Noise is not skin: a grainy picture's texture
+// is now not read at all (null, listed in `unread`). Real fine detail painted on a clean picture must still read higher.
+const lined = run({ paint: set => { for (let y = 120; y < 480; y += 8) for (let x = 100; x < 380; x++) set(x, y, [182, 132, 112]); } });
+check('flat image → texture near zero; a grainy picture → texture not read; real fine lines → clearly higher', sc(flat, 'cheekL', 'texture') <= 2 && sc(noisy, 'cheekL', 'texture') === null && noisy.zones.cheekL.unread.includes('texture') && sc(lined, 'cheekL', 'texture') >= 20, `${sc(flat, 'cheekL', 'texture')} ${sc(noisy, 'cheekL', 'texture')} ${sc(lined, 'cheekL', 'texture')}`);
 const red = run({ paint: set => disc(set, 170, 340, 20, [225, 120, 115]) });
 check('a red patch on the left cheek → higher redness there than on the right cheek', sc(red, 'cheekL', 'redness') >= 40 && sc(red, 'cheekR', 'redness') <= 5, `${sc(red, 'cheekL', 'redness')} ${sc(red, 'cheekR', 'redness')}`);
 check('the red patch also shows as uneven tone', sc(red, 'cheekL', 'tone') > sc(flat, 'cheekL', 'tone') + 20);

@@ -43,7 +43,7 @@ export function reportModel(S, key, { now = Date.now() } = {}) {
   const usable = B.usableLog(log).filter(B.validEntry), mine = usable.filter(e => keyOf(e) === col.key);
   const earlier = usable.filter(e => keyOf(e) !== col.key && e.at < col.at);
   const rows = mine.map(e => {
-    const m = B.marker(e.id), a = B.assess(e, sex), hasLab = e.lo != null || e.hi != null;
+    const m = B.marker(e.id), a = B.assess(e, sex, B.resultContext(S)), hasLab = e.lo != null || e.hi != null;
     const prev = earlier.filter(x => x.id === e.id).sort((x, y) => y.at - x.at)[0] || null;
     // Comparable: the earlier value is shown in THIS result's unit; a result with a "<" or ">" sign has no direction.
     const comparable = !!prev && !e.q && !prev.q;

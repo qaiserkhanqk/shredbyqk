@@ -135,7 +135,10 @@ function slsFrames({ leftMax = 15, rightMax = 4, reps = 4, fps = 60, noisePx = 0
   check('SLS: both legs, 4 reps each', r.legs.L?.reps === 4 && r.legs.R?.reps === 4, JSON.stringify(r.legs));
   check('SLS: left FPPA ≈ 15° (±1.5)', Math.abs(r.legs.L.meanFppa - 15) <= 1.5, r.legs.L.meanFppa);
   check('SLS: right FPPA ≈ 4° (±1.5)', Math.abs(r.legs.R.meanFppa - 4) <= 1.5, r.legs.R.meanFppa);
-  check('SLS: flags left valgus + asymmetry, not right', r.findings.some(f => /Left knee collapses/.test(f.title)) && !r.findings.some(f => /Right knee/.test(f.title)) && r.findings.some(f => /differ/.test(f.title)));
+  // 25 Dec 2026 (Digital Twin brief, requirement 12): the title was "Left knee collapses inward" and its reason named weak
+  // hip muscles. The finding now describes the movement only ("moves inward"), so the wording checked here changed; the
+  // flag itself (left over 10°, right not, sides differ) is the same assertion.
+  check('SLS: flags left valgus + asymmetry, not right', r.findings.some(f => /Left knee moves inward/.test(f.title)) && !r.findings.some(f => /Right knee/.test(f.title)) && r.findings.some(f => /differ/.test(f.title)));
   const n = analyseSingleLegSquat(slsFrames({ noisePx: 2 }));
   check('SLS with 2 px jitter: within ±2.5°', Math.abs(n.legs.L.meanFppa - 15) <= 2.5 && Math.abs(n.legs.R.meanFppa - 4) <= 2.5, `${n.legs.L.meanFppa} / ${n.legs.R.meanFppa}`);
   const good = analyseSingleLegSquat(slsFrames({ leftMax: 3, rightMax: 4 }));

@@ -24,7 +24,10 @@ const showOf = st => st?.show || { fertileWindow: true, lhWindow: true, ovulatio
 export function initHormones(host) {
   H = host;
   document.addEventListener('click', onClick);
-  document.addEventListener('change', e => { if (e.target.id !== 'hmBbtRemind' || !H) return; store().bbtRemind = e.target.checked; H.persist(); syncBbt(); });
+  document.addEventListener('change', e => {
+    if (!H) return;
+    if (e.target.matches?.('[data-hmwindow]')) { H.S().hormones = HM.setWindowConsent(store(), !!e.target.checked); H.persist(); render(); return void import('./cycle/ui.js').then(m => m.renderCycle?.()).catch(() => {}); }
+    if (e.target.id !== 'hmBbtRemind') return; store().bbtRemind = e.target.checked; H.persist(); syncBbt(); });
   syncBbt();
 }
 const store = () => (H.S().hormones ||= HM.blank());
@@ -72,8 +75,9 @@ function stageHTML(S, entries) {
 }
 function stripsHTML(S) {
   const h = store(), t = today(), xs = HM.allStrips(h, cyc.lh).filter(x => HM.diffDays(x.date, t) <= 120).reverse(), mk = HM.marks(h, cyc.lh);
-  const row = x => `<li class="hm-strip ${x.result}" data-hmstrip="${x.date}|${x.kind}"><span class="small">${fmt(x.date)} · ${esc(HM.STRIP_KINDS[x.kind])}: <b>${esc(HM.STRIP_RESULTS[x.result])}</b>${mk[x.date]?.pdgRise ? ' · rise confirmed' : ''}${x.source === 'health' ? ' <span class="muted">(Apple Health)</span>' : ''}</span>${x.source === 'typed' ? `<button type="button" class="linkbtn del" data-hm="del" data-date="${x.date}" data-kind="${x.kind}" aria-label="Remove ${esc(HM.STRIP_KINDS[x.kind])} of ${fmt(x.date)}">Remove</button>` : ''}</li>`;
-  const rises = Object.entries(mk).filter(([d, v]) => v.pdgRise === 'temperature' && !xs.some(x => x.date === d)).map(([d]) => `<li class="hm-strip rise"><span class="small">${fmt(d)} · Temperature rise confirmed</span></li>`);
+  const row = x => `<li class="hm-strip ${x.result}" data-hmstrip="${x.date}|${x.kind}"><span class="small">${fmt(x.date)} · ${esc(HM.STRIP_KINDS[x.kind])}: <b>${esc(HM.STRIP_RESULTS[x.result])}</b>${x.source === 'health' ? ' <span class="muted">(Apple Health)</span>' : ''}</span>${x.source === 'typed' ? `<button type="button" class="linkbtn del" data-hm="del" data-date="${x.date}" data-kind="${x.kind}" aria-label="Remove ${esc(HM.STRIP_KINDS[x.kind])} of ${fmt(x.date)}">Remove</button>` : ''}</li>`;
+  // 25 Dec 2026 (Twin brief 07): what her readings showed, in plain words. Never "rise confirmed".
+  const rises = Object.entries(mk).filter(([, v]) => v.tempHigher).map(([d]) => `<li class="hm-strip rise"><span class="small">${fmt(d)} · ${esc(HM.MARK_WORDS.tempHigher)}</span></li>`);
   return xs.length || rises.length ? `<ul class="hm-strips">${[...xs.map(row), ...rises].join('')}</ul>` : '<p class="muted small" style="margin:0" id="hmNoStrips">No test strips logged yet.</p>';
 }
 function patternsHTML(S) {
@@ -81,6 +85,8 @@ function patternsHTML(S) {
   return ps.length ? `<ul class="hm-patterns">${ps.slice(0, 4).map(p => `<li class="small" data-hmpattern="${esc(p.key)}">${esc(cyc.status?.show?.bleedPatterns ? p.text.replace(/your period/g, 'your bleed') : p.text)}</li>`).join('')}</ul><p class="muted small" style="margin:0">Your own patterns from your logs and Apple Health. They don't measure hormones.</p>`
     : `<p class="muted small" style="margin:0" id="hmNoPatterns">Your patterns appear after ${HM.PATTERN.MIN_CYCLES} logged cycles with sleep, heart or symptom data.</p>`;
 }
+/** Her own choice to see the estimate (js/hormones.js windowAllowed). Logging a strip never turns it on. */
+const windowAskHTML = () => `<label class="check small" data-hmwindowask><input type="checkbox" data-hmwindow ${HM.windowAllowed(store()) ? 'checked' : ''}> <span>${esc(HM.WINDOW_ASK)} <span class="muted">${esc(HM.WINDOW_ASK_SUB)}</span></span></label>`;
 /** The Hormones section on the Bloods page. */
 export function sectionHTML() {
   if (!H) return '';
@@ -89,8 +95,9 @@ export function sectionHTML() {
     <span class="eyebrow">Lab results</span>${labHTML(S)}
     ${fem ? `<span class="eyebrow">Home test strips</span>
     ${paused ? `<p class="small" style="margin:0" id="hmPaused">${cyc.status?.paused ? esc(cyc.status.lines[0]) : 'Cycle-phase information is paused after a positive pregnancy test.'}</p>` : w ? `<p class="small" style="margin:0" id="hmWindow">${esc(w.text)}</p>` : cyc.status && !sh.fertileWindow ? `<p class="small" style="margin:0" id="hmNoWindow">${esc(cyc.status.lines[0] || 'No ovulation window is shown.')}</p>` : ''}
+    ${!paused && !lhu && sh.fertileWindow && sh.lhWindow ? windowAskHTML() : ''}
     ${lhu ? `<p class="small" style="margin:0" id="hmLhUnreliable">${esc(EV.lhLine(irregularNow()))}</p>` : ''}
-    ${sh.ovulationConfirm && !paused ? `<span class="eyebrow">Ovulation evidence</span>${evidenceHTML(S)}` : ''}
+    ${sh.ovulationConfirm && !paused ? `<span class="eyebrow">What you logged, by cycle</span>${evidenceHTML(S)}` : ''}
     ${stripsHTML(S)}
     <div class="grid2"><label class="field">Day<input type="date" id="hmDate" max="${today()}" value="${today()}"></label>
       <label class="field">Test<select id="hmKind">${Object.entries(HM.STRIP_KINDS).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></label></div>
@@ -104,11 +111,12 @@ export function sectionHTML() {
 /** Marks for the cycle page (js/cycle/ui.js), inside its own history. */
 export function cycleCardHTML(lhDays = {}, st = null) {
   if (!H) return '';
-  const sh = showOf(st), h = store(), mk = HM.marks(h, lhDays), w = sh.fertileWindow && sh.lhWindow && !st?.paused && !h.lhUnreliable ? HM.likelyWindow(h, today(), lhDays) : null, ds = Object.keys(mk).sort().reverse().slice(0, 6);
+  // The window is an estimate for a member who chose to see it (HM.likelyWindow checks her choice); a logged result alone shows as a log line.
+  const sh = showOf(st), h = store(), mk = HM.marks(h, lhDays), canWindow = sh.fertileWindow && sh.lhWindow && !st?.paused && !h.lhUnreliable && !HM.phasePaused(h, today()), w = canWindow ? HM.likelyWindow(h, today(), lhDays) : null, ds = Object.keys(mk).sort().reverse().slice(0, 6);
   if (!ds.length && !w) return '';
   return `<div class="card stack" id="cyHormoneMarks"><span class="eyebrow">Test strips on your cycle</span>
-    ${ds.map(d => `<span class="small">${fmt(d)}: ${[mk[d].lh ? 'positive ovulation test' : '', mk[d].pdgRise ? `progesterone rise confirmed (${mk[d].pdgRise === 'strip' ? 'test strip' : 'temperature'})` : ''].filter(Boolean).join(', ')}</span>`).join('')}
-    ${w ? `<p class="small" style="margin:0">${esc(w.text)}</p>` : ''}<p class="muted small" style="margin:0">${esc(HM.FERTILITY_LINE)}</p></div>`;
+    ${ds.map(d => `<span class="small">${fmt(d)}: ${esc(HM.markWords(mk[d]).join(', '))}</span>`).join('')}
+    ${w ? `<p class="small" style="margin:0">${esc(w.text)}</p>` : ''}${canWindow && ds.some(d => mk[d].lh) ? windowAskHTML() : ''}<p class="muted small" style="margin:0">${esc(HM.FERTILITY_LINE)}</p></div>`;
 }
 /** LH looks unreliable for her (sticky once seen in any cycle): { start } or null. */
 function lhState(starts = cyc.starts) {
@@ -117,8 +125,10 @@ function lhState(starts = cyc.starts) {
   return h.lhUnreliable || null;
 }
 const irregularNow = (starts = cyc.starts) => cyc.status?.status === 'irregular' || CS.looksIrregular(starts, today());
-/** Progesterone blood tests from Bloods (with the lab's own range). */
-const progLabs = S => B.usableLog(S.longevity?.bloods || []).filter(e => e.id === 'progesterone').map(e => ({ date: B.dayKey(e.at), value: e.si, lo: e.lo, hi: e.hi }));
+/** Progesterone blood tests from Bloods: the date, and whether Bloods itself would read the sample (js/bloods-stage.js
+ *  readFor). When Bloods refuses, every reader here refuses too; the value and the lab's range are not passed on at all
+ *  (25 Dec 2026, Twin brief 07). */
+const progLabs = S => B.usableLog(S.longevity?.bloods || []).filter(e => e.id === 'progesterone').map(e => ({ date: B.dayKey(e.at), readable: (() => { try { return ST.readFor(S, e).interpret === true; } catch { return false; } })() }));
 /** The evidence ladder, per cycle (js/cycle/evidence.js). */
 function evidenceHTML(S, starts = cyc.starts, st = cyc.status) {
   const h = store(), rows = EV.evidenceByCycle({ starts, strips: HM.allStrips(h, cyc.lh), temps: h.temps || [], labs: progLabs(S), status: st?.status || 'natural', lhReliable: !lhState(starts), today: today() });
@@ -153,14 +163,16 @@ function loadAndEnergy(S, now = Date.now()) {
  * The cycle page's status card (js/cycle/ui.js): one line on what is shown and why, the PMOS cycle-by-cycle list,
  * the TSH trend, and the irregular-periods card (also flagged to the coach). ctx: { starts, today, setup }.
  */
-export function statusCardHTML(st, { starts = [], today: t = today(), setup = null } = {}) {
+export function statusCardHTML(st, { starts = [], today: t = today(), setup = null, gapConfirmed = false } = {}) {
   if (!H || !st) return '';
   const S = H.S();
   const { load, energy } = loadAndEnergy(S);
-  const card = CS.irregularCard({ status: st.status, starts, today: t, setupAt: setup?.at, regularity: setup?.regularity, load, energy });
-  const flag = S.cycleFlag?.irregular ? S.cycleFlag : null;
-  if (card && !flag) { S.cycleFlag = { irregular: true, at: new Date().toISOString() }; H.persist?.(); }
-  else if (!card && flag) { delete S.cycleFlag; H.persist?.(); }
+  const card = CS.irregularCard({ status: st.status, starts, today: t, setupAt: setup?.at, regularity: setup?.regularity, load, energy, gapConfirmed });
+  // 25 Dec 2026 (Twin brief 08): drawing this card used to write S.cycleFlag = { irregular: true } into the app's own
+  // saved state, for every member, whatever she had been asked (the flag was once sent to the coach; js/sync.js has
+  // sent null since 12 Dec). No permission she has given names it, so nothing is written any more. The card is shown
+  // here, privately, and a flag an older version saved is removed.
+  if (S.cycleFlag) { delete S.cycleFlag; H.persist?.(); }
   const lhu = lhState(starts);
   if (st.status === 'natural' && !card && !lhu) return '';
   return `<div class="card stack" id="cyStatus" data-status="${esc(st.status)}"><span class="eyebrow">${esc(st.label)}</span>
@@ -174,14 +186,16 @@ export function statusCardHTML(st, { starts = [], today: t = today(), setup = nu
 /**
  * getCycleSignals(): read-only, for other modules (the "brain" that combines bloods, cycle, sleep, HRV, mood and
  * training). Null when cycle tracking is off or she hasn't agreed to it. Never a hormone level, never a cause.
- * @returns { status, label, paused, phase: { status, label } | null, evidence: 'strong'|'medium'|'weak'|'none'|null,
+ * @returns { status, label, paused, phase: { status, label } | null, evidence: 'logged'|'none'|null (what she logged; never a confirmation),
  *   lhUnreliable: boolean, lastPeriod: date | null, starts: [date], nextStart: date | null (the cycle screen's own estimate) }
  */
 export async function getCycleSignals() {
   if (!H) return null;
   let inp = null; try { const m = await import('./cycle/ui.js'); inp = await m.hormoneInputs?.(); } catch { return null; }
   if (!inp?.status) return null;
-  const h = store(), st = inp.status, S = H.S();
+  // What other screens may read: the status from what she DECLARED (set-up answers and situation ticks), never an
+  // irregularity worked out from her logs (js/cycle/ui.js hormoneInputs; 25 Dec 2026, Twin brief 08).
+  const h = store(), st = inp.declared || inp.status, S = H.S();
   const ev = st.show.ovulationConfirm && !st.paused ? EV.evidenceByCycle({ starts: inp.starts, strips: HM.allStrips(h, inp.lh), temps: h.temps || [], labs: progLabs(S), status: st.status, lhReliable: !h.lhUnreliable, today: today() }).at(-1) : null;
   return { status: st.status, label: st.label, paused: !!st.paused, phase: inp.phase || null, evidence: ev ? ev.level : null,
     lhUnreliable: !!h.lhUnreliable, lastPeriod: inp.starts.at(-1) || null, starts: [...inp.starts], nextStart: inp.nextStart || null };

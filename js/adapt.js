@@ -165,7 +165,7 @@ function decide(o, energy) {
     return { id: 'kcal', label: `Eat ${fmt(Math.abs(x))} kcal ${x < 0 ? 'less' : 'more'} a day (about ${fmt(o.target.kcal + x)} kcal in total, based on your burn)`, delta: x, fromEnergy: true };
   }
   // No step increase past 15,000 a day, and none during rehab (the physio sets activity then).
-  const moreSteps = add => o.rehab || steps >= 15000 ? null : ({ id: 'steps', label: `Walk ${fmt(Math.min(15000, steps + add) - steps)} more steps a day (goal ${fmt(Math.min(15000, steps + add))})`, steps: Math.min(15000, steps + add) });
+  const moreSteps = add => o.rehab || o.noSteps /* the activity gate sets no step challenge (twin brief 10, 25 Dec 2026) */ || steps >= 15000 ? null : ({ id: 'steps', label: `Walk ${fmt(Math.min(15000, steps + add) - steps)} more steps a day (goal ${fmt(Math.min(15000, steps + add))})`, steps: Math.min(15000, steps + add) });
   const pick = (...xs) => xs.filter(Boolean);
   // The small signals (js/signals.js) come first: they explain a fortnight better than the scale alone.
   const sig = o.signals || {}, cyc = sig.cycle, well = sig.wellbeing, str = sig.strength, eng = sig.engagement;

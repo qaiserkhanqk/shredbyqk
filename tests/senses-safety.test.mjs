@@ -54,7 +54,13 @@ await ok('the same urgent state from a tap: focus, persisted at once (no Save ne
   assert.ok(el('#seUrgent').innerHTML.includes('Get medical help immediately.'));
   assert.ok(el('#seUrgent').focused >= 1); assert.ok(writes >= 1, 'answer saved without pressing Save');
   assert.equal(el('#seHearing').hidden, true);
-  answer('suddenEar'); // tap Yes again: answer cleared
+  // 25 Dec 2026, deliberate change (Digital Twin brief, requirement 20; tests/tw-senses.test.mjs). Was: tapping Yes
+  // again (answer blank) hid the urgent action. A blank is not a No, so the action stays, asks for an answer, and the
+  // practice stays withdrawn; an explicit No is what closes it.
+  answer('suddenEar'); // tap Yes again: answer blank
+  assert.equal(el('#seUrgent').hidden, false); assert.ok(el('#seUrgent').innerHTML.includes('Get medical help immediately.')); assert.ok(el('#seUrgent').innerHTML.includes('A blank is not a No'));
+  assert.equal(el('#seHearing').hidden, true);
+  answer('suddenEar', false); // an explicit No
   assert.equal(el('#seUrgent').hidden, true);
 });
 await ok('a fully answered eye area with an urgent Yes never says "Nothing stands out"', () => {
@@ -122,10 +128,16 @@ await ok('urgent answer: the practice screen shows the urgent action instead, ev
   }
 });
 await ok('switch on, no urgent answer: card says "Listening practice" and makes no hearing claim', () => {
+  // 25 Dec 2026, deliberate change (Digital Twin brief, requirement 20). Was: with every question blank the practice
+  // was open. A blank is not a No: the card now asks for the sudden-hearing answer and offers no way in; an explicit
+  // No opens it.
   reset(); UI.renderSenses(); HU.renderHearing();
   assert.equal(el('#seHearing').hidden, false); assert.match(el('#seHearing').innerHTML, /Listening practice/);
   assert.ok(!/Check your hearing in noise|track how well|hearing test|score/i.test(el('#seHearing').innerHTML)); assert.match(el('#seHearing').innerHTML, /cannot check your hearing/);
-  assert.equal(el('#hrnMain').hidden, false);
+  assert.ok(!/data-sehearing/.test(el('#seHearing').innerHTML)); assert.match(el('#seHearing').innerHTML, /A blank is not a No/);
+  assert.equal(el('#hrnMain').hidden, true); assert.ok(!/data-hrnstart/.test(el('#hrnOff').innerHTML));
+  S.senses.answers.suddenEar = false; UI.renderSenses(); HU.renderHearing();
+  assert.match(el('#seHearing').innerHTML, /data-sehearing/); assert.equal(el('#hrnMain').hidden, false);
 });
 
 console.log(`senses-safety: ${n} passed, ${fails} failed`);

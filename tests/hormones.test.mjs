@@ -44,9 +44,15 @@ h = HM.merge(h, [{ date: '2026-11-12', kind: 'lh', result: 'negative', source: '
 ok('…and a later Health read does not overwrite it', h.strips.find(x => x.date === '2026-11-12').source === 'typed');
 const mk = HM.marks(h);
 ok('calendar: positive LH days marked', mk['2026-11-14']?.lh === 'positive' && mk['2026-11-12']?.lh === 'positive');
-ok('calendar: progesterone rise confirmed by a PdG strip 7 days after the LH positive', mk['2026-11-21']?.pdgRise === 'strip');
+// 25 Dec 2026 (Twin brief 07): this used to expect `pdgRise === 'strip'` ("progesterone rise confirmed") and a window
+// "confirmed by the PdG strip". A home strip cannot confirm a hormone rise or ovulation, so the safer outcome is asserted:
+// the strip is a logged observation, nothing is called confirmed, and a logged LH result gives no window until she chooses it.
+ok('calendar: the positive PdG strip is shown as logged, never as a confirmed rise', mk['2026-11-21']?.pdg === 'positive' && !('pdgRise' in mk['2026-11-21']) && !/confirm/i.test(HM.markWords(mk['2026-11-21']).join(' ')));
+ok('logging alone gives no window: she has not chosen to see the estimate', HM.likelyWindow(h, '2026-11-25') === null && !HM.windowAllowed(h));
+h = HM.setWindowConsent(h, true, '2026-11-20T08:00:00Z');
 const w = HM.likelyWindow(h, '2026-11-25');
-ok('likely window: 14–16 Nov from the latest positive LH, confirmed by the PdG strip', w.from === '2026-11-14' && w.to === '2026-11-16' && w.confirmed === 'strip', w);
+ok('with her choice, the likely window is 14–16 Nov from the latest positive LH, and nothing is "confirmed"', w.from === '2026-11-14' && w.to === '2026-11-16' && !('confirmed' in w) && !/confirm|progesterone|temperature/i.test(w.text), w);
+ok('taking the choice back removes the window again', HM.likelyWindow(HM.setWindowConsent(h, false), '2026-11-25') === null);
 ok('…says it is an estimate and not contraception', /not contraception/.test(w.text));
 // 23 Dec 2026 (research R3): the standing line now also says the window is not for timing a pregnancy.
 ok('…and not for timing a pregnancy, every time the window is shown', /Not for timing a pregnancy either/.test(w.text) && /estimate/i.test(w.text));
@@ -56,9 +62,10 @@ const temps = [];
 for (let i = 0; i < 6; i++) temps.push({ date: HM.addDays('2026-09-04', i), kind: 'bbt', value: 36.3 });
 for (let i = 0; i < 4; i++) temps.push({ date: HM.addDays('2026-09-12', i), kind: 'bbt', value: 36.65 });
 const ht = HM.merge({ strips: [{ date: '2026-09-10', kind: 'lh', result: 'positive', source: 'typed' }] }, temps);
-ok('calendar: a sustained basal-temperature rise after a positive LH is marked', HM.marks(ht)['2026-09-12']?.pdgRise === 'temperature');
+// 25 Dec 2026 (Twin brief 07): was `pdgRise === 'temperature'`. Warmer mornings are an observation, not a progesterone rise.
+ok('calendar: warmer mornings after a positive LH are marked as an observation only', HM.marks(ht)['2026-09-12']?.tempHigher === true && !('pdgRise' in HM.marks(ht)['2026-09-12']) && !/progesterone|confirm/i.test(HM.MARK_WORDS.tempHigher));
 ok('no positive LH: no window (nothing guessed from dates)', HM.likelyWindow(HM.merge(HM.blank(), temps), '2026-09-20') === null);
-const preg = HM.merge(h, [{ date: '2026-11-28', kind: 'pregnancy', result: 'positive' }]);
+const preg = HM.merge(h, [{ date: '2026-11-28', kind: 'pregnancy', result: 'positive' }]); // h carries her window choice here, so the pause is what removes the window
 ok('a positive pregnancy test pauses the window and phase information', HM.phasePaused(preg, '2026-12-01') && HM.likelyWindow(preg, '2026-11-29') === null);
 
 /* ---------- Lab hormones: phase-dependent ranges, no plan change ---------- */
@@ -94,7 +101,7 @@ ok('every pattern text passes the guard', ps.every(p => !HM.levelClaim(p.text)))
 const src = ['../js/hormones.js', '../js/hormones-ui.js'].map(f => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
 ok('no function estimates a hormone level', !/export (async )?function (estimate|predict|guess)\w*(Level|Hormone)/i.test(src));
 ok('no-contraception guard catches the wrong wording', ['Safe days this week', 'Use this to avoid pregnancy', 'your fertile days', 'best day to conceive', 'plan your pregnancy'].every(HM.contraceptionClaim));
-const ui = [w.text, HM.NOT_CONTRACEPTION, HM.FERTILITY_LINE, ...ps.map(p => p.text), ...src.match(/'[^'\n]{12,}'|`[^`\n]{12,}`/g)];
+const ui = [w.text, HM.NOT_CONTRACEPTION, HM.FERTILITY_LINE, HM.WINDOW_ASK, HM.WINDOW_ASK_SUB, ...ps.map(p => p.text), ...src.match(/'[^'\n]{12,}'|`[^`\n]{12,}`/g)];
 ok('no screen text offers safe days or pregnancy planning or prevention', ui.every(t => !HM.contraceptionClaim(t)), ui.filter(HM.contraceptionClaim));
 ok('fertility questions: "talk to your doctor"', /talk to your doctor/.test(HM.FERTILITY_LINE));
 

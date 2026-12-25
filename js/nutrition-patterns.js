@@ -110,7 +110,7 @@ export function applyToTargets(t, S, opts = {}, approved = ruleApproved, now = o
   if (!t) return t;
   const pp = patternPlan(S, opts, approved, now); if (!(pp.extraKcal > 0)) return t;
   const cK = t.carbs * 4, fK = t.fat * 9, share = cK + fK > 0 ? cK / (cK + fK) : 0.6;
-  return { ...t, kcal: t.kcal + pp.extraKcal, carbs: Math.round(t.carbs + pp.extraKcal * share / 4), fat: Math.round(t.fat + pp.extraKcal * (1 - share) / 9), patternKcal: pp.extraKcal, patternWhy: pp.extraWhy };
+  return { ...t, kcal: t.kcal + pp.extraKcal, carbs: t.carbs == null ? null : Math.round(t.carbs + pp.extraKcal * share / 4), fat: Math.round(t.fat + pp.extraKcal * (1 - share) / 9), patternKcal: pp.extraKcal, patternWhy: pp.extraWhy };
 }
 /** The fibre aim in grams for a day of `kcal`, or null when no approved pattern sets one. */
 export const fibreAim = (pp, kcal) => (pp?.fibrePer1000 && kcal > 0 ? Math.round(kcal / 1000 * pp.fibrePer1000) : null);

@@ -72,7 +72,10 @@ const BANNED = /\b(accurate|accuracy|validated|diagnos(e|es|ed|ing)|treat(s|ed|i
 
     // ---------- an open warning sign ----------
     s = await set(async () => { const F = await import('/js/rehab-flow.js'), a = window.__shred.S.rehab.active; a.checkins = a.checkins.filter(k => k.during < 9); a.flagAck = F.flagAck('urgent', [{ q: 'Test sign' }], Date.now()); });
-    check('open warning sign: its banner leads, Start steps back, exercises stay (the reviewed flow)', s.hold === 'warning' && s.start && !s.start.cta && s.open === s.rows, JSON.stringify([s.hold, s.start]));
+    // 25 Dec 2026 (Digital Twin brief, requirement 11): this used to assert "Start steps back, exercises stay"
+    // (s.start present and s.open === s.rows). That was the audited fault: urgent advice above exercises that still
+    // opened. An open urgent warning is now a stop: no row opens, no Start, and the note says who clears it.
+    check('open warning sign: its banner leads, no exercise row opens and Start is not shown', s.hold === 'warning' && !s.start && !s.session && s.open === 0 && s.disabled === s.rows && s.heldNote, JSON.stringify([s.hold, s.start, s.open, s.rows]));
     const gateW = await p.evaluate(async () => (await import('/js/activity-gate.js')).activityGate(window.__shred.S).reason);
     check('open warning sign: Home and training are held by the same record', gateW === 'warning', gateW);
 

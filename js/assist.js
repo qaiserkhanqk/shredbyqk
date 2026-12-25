@@ -64,6 +64,7 @@ function foodLine(f, L = 'en') {
   if (!f?.target) return T(L, 'noTargets');
   const kl = f.target.kcal - f.eaten.kcal, pl = f.target.protein - f.eaten.protein;
   const left = kl >= 0 ? T(L, 'kcalLeft', n(kl)) : T(L, 'kcalOver', n(-kl));
+  if (f.target.protein == null) return `${left}${L === 'ur' ? '۔' : L === 'hi' ? '।' : '.'}`; // 25 Dec 2026: the protein target is withheld (kidney), so no protein figure is said
   return `${left}${T(L, 'and')}${pl > 0 ? T(L, 'proteinToGo', n(pl)) : T(L, 'proteinDone')}${L === 'ur' || L === 'hi' ? (L === 'ur' ? '۔' : '।') : '.'}`;
 }
 export const URGENT_LINE = `Before anything about food or training: your note for this week sounded like things are hard. If you're thinking about hurting yourself, please call now: ${crisisLine('en')}. Help now has the numbers where you are.`;
@@ -95,7 +96,7 @@ export function corrections(c, L = 'en') {
   }
   if (f?.target) {
     if (f.eaten.kcal > f.target.kcal * 1.1) out.push(T(L, 'cOver', n(f.eaten.kcal - f.target.kcal)));
-    if (hour >= 17 && f.eaten.count && f.eaten.protein < f.target.protein * 0.6) out.push(T(L, 'cProtein', n(f.eaten.protein), n(f.target.protein)));
+    if (hour >= 17 && f.eaten.count && f.target.protein != null && f.eaten.protein < f.target.protein * 0.6) out.push(T(L, 'cProtein', n(f.eaten.protein), n(f.target.protein)));
     if (hour >= 20 && !f.eaten.count) out.push(T(L, 'cNothing'));
   }
   if (c.daysSinceWeighIn != null && c.daysSinceWeighIn > 14) out.push(T(L, 'cWeigh', c.daysSinceWeighIn));
@@ -157,6 +158,7 @@ export function answer(intent, c, L = 'en') {
   }
   if (intent === 'diet-plan') {
     const D = c.dietPlan;
+    if (D?.held) return { reply: D.held, go: 'food', label: 'Food' }; // 25 Dec 2026: protein target withheld, no plan built (js/food.js PLAN_HELD)
     if (!D || D.noTargets) return { reply: T(L, 'noTargets'), go: 'food', label: 'Food' };
     const meals = D.meals.map(m => `${m.name}: ${m.first}`).join('\n');
     return { reply: `${T(L, 'planReady', n(D.kcal), n(D.protein))}${D.heard?.length ? `\n${T(L, 'planHeard')}: ${D.heard.join(' · ')}` : ''}\n${meals}\n${T(L, 'planMore')}`, go: 'food', label: 'Food' };
