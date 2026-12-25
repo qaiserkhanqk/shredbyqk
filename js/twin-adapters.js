@@ -9,6 +9,7 @@
 //   • Missing is said as missing ('unavailable'), never as zero.
 //
 // f: { now, day, member, session, also, checkin, brain, timeChosen, sleep: { hours, source, at } | null | undefined,
+//      exerciseOff: true when the activity gate has training off today (or did not answer),
 //      meals: number | null, water: { ml, at } | null, mood: { score, at } | null, coach: { locked } | null }
 // `undefined` for a department means "this caller did not look", and nothing is sent for it.
 const hrs = h => `${Math.round(h * 10) / 10} hours`;
@@ -32,7 +33,9 @@ export function contributions(f = {}) {
   }
   // Check-in: answered, or one short question, asked only while it can still shape a session that has not started.
   if (checkin) add({ dept: 'checkin', id: 'today', kind: 'observation', own: true, at: checkin.at, rev: String(checkin.at), value: checkin.level || 'answered', quality: 'reported', label: 'You answered today\'s check-in' });
-  else if (checkin === null && session?.planned && !session.started && !session.done)
+  // Not asked while training is off: the answer could not change anything today, and a routine question never
+  // stands in front of safety information.
+  else if (checkin === null && session?.planned && !session.started && !session.done && f.exerciseOff !== true)
     add({ dept: 'checkin', id: 'ask', kind: 'check', own: true, label: 'How do you feel today? One tap shapes today\'s session.', task: { op: 'open-checkin', args: {}, minutes: 1, need: 'follow-up', expect: 'your answer' } });
   else if (checkin === null) add({ dept: 'checkin', id: 'none', kind: 'missing', own: true, status: 'unavailable', label: 'No check-in today' });
   // What the day plan already changed for today (js/brain-today.js): said as a fact, private details left out.

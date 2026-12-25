@@ -68,7 +68,9 @@
           js/homeview.js words it). On a training or rest day the button is Home's Start button (#hwStart). -->
      <div class="card stack today-card" id="todayCard" hidden><span class="tc-done small" id="tcDone" role="status" hidden></span><span class="eyebrow" id="tcEyebrow"></span><b id="tcLine"></b><span class="small muted tc-why" id="tcWhy"></span><span class="small tc-time" id="tcTime" role="status" hidden></span>
        <button type="button" class="cta hw-start" id="hwStart" hidden>Start today's workout</button>
-       <button type="button" class="cta hw-start" id="tcBtn" hidden></button></div>
+       <button type="button" class="cta hw-start" id="tcBtn" hidden></button>
+       <!-- 25 Dec 2026 (Digital Twin brief §06): the Twin's account of today's one decision (js/twin-home.js). -->
+       <button type="button" class="linkbtn" id="tcWhyToday">Why today?</button></div>
        <button type="button" class="linkbtn" id="tcChange" hidden>Change today's session</button>
        <!-- This week (QK's laboratory brief §19, 18 Dec 2026; proto flag homeCalendar, now on), under today's action. -->
        <div class="tcal home-cal" id="homeCal" hidden></div>

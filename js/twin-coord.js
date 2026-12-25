@@ -145,7 +145,8 @@ export const MOVES = Object.freeze({
   active: ['completed', 'blocked', 'cancelled', 'expired', 'superseded'],
   deferred: ['proposed', 'awaiting-input', 'cancelled', 'expired', 'superseded'],
   blocked: ['proposed', 'awaiting-input', 'cancelled', 'expired', 'superseded'],
-  completed: [], declined: [], cancelled: [], expired: [], superseded: [],
+  // A member may put back something they declined the same day (a correction path). Nothing else re-opens.
+  completed: [], declined: ['proposed', 'awaiting-input'], cancelled: [], expired: [], superseded: [],
 });
 export const isOpen = t => !!t && !END.includes(t.state);
 

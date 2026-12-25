@@ -13,6 +13,7 @@ import * as REL from './reliability.js'; // 22 Dec 2026: save and load notices (
 import * as SD from './signup-draft.js';
 import * as TWA from './twin-adapters.js'; // 25 Dec 2026 (Digital Twin brief): what each department hands to today's decision
 import * as TWC from './twin-consent.js'; // the separate, optional choice for joined-up planning
+import * as TWH from './twin-home.js'; // "Why today?": the Twin's account of today's one decision
 import * as DEC from './decision-ui.js'; // 23 Dec 2026: one dated decision for today and the "I only have N minutes" sheet (js/decision.js)
 import * as PC from './plan-change.js'; // Keep / Adjust / Move / Rest, one generic today-only change (complete brief, section 9)
 import { RUN_GOALS } from './run-adapter.js';
@@ -6761,7 +6762,7 @@ function joinedFacts(now, d, raw, shown, full, brain, tc) {
     if (permission.cats.food) { try { meals = mealsLoggedToday(); } catch { meals = undefined; } }
     if (permission.cats.mind) { try { const m = DIN.moodByDay(S.moodLog, { now }).moods.find(x => x.day === k); mood = m ? { score: m.mood, at: m.at ?? now } : null; } catch { mood = undefined; } }
     const ex = S.opps?.ex?.[k];
-    return { permission, contributions: TWA.contributions({ now, member, session, also: alsoToday(now), checkin: tc ? { at: tc.at, level: tc.level || null } : null, brain, timeChosen: ex?.kind === 'time' ? ex.mins : null, sleep, meals, mood }) };
+    return { permission, contributions: TWA.contributions({ now, member, session, also: alsoToday(now), checkin: tc ? { at: tc.at, level: tc.level || null } : null, exerciseOff: (g => !g || !g.exercise)(gateNow()), brain, timeChosen: ex?.kind === 'time' ? ex.mins : null, sleep, meals, mood }) };
   } catch (e) { console.warn('joined facts', e); return { permission: { version: 0, on: false, cats: {} }, contributions: [] }; }
 }
 function decisionFacts() {
@@ -6782,6 +6783,15 @@ function decisionPreview(m) {
   return { minutes: Math.max(...sessionCap.sessionsOf(f.items).map(x => warm.dayMinutes(x, warmCount(x), LIB))), fullCount: raw.length,
     items: f.items.map(i => ({ name: LIB[i[0]]?.name || i[0], sets: +i[1] || 1 })), cut: base.filter(i => !keep.has(i[0])).map(i => LIB[i[0]]?.name || i[0]) };
 }
+// 25 Dec 2026: today's changes in plain words, from the one decision's own log (nothing is worked out again).
+function decisionChangesToday() {
+  const k = dayKey(Date.now());
+  return (S.decision?.log || []).filter(x => x.day === k).slice(-5).map(x => x.op === 'shorten'
+    ? (x.decision === 'accept' ? `You made today's session shorter: about ${x.to?.minutes} minutes.` : x.decision === 'undo' ? 'You went back to the full session.' : 'You kept the session as planned.')
+    : x.op === 'task' ? (x.decision === 'declined' ? 'You set one item aside for today.' : 'You put one item back.') : null).filter(Boolean);
+}
+TWH.initTwinHome({ S: () => S, persist: () => persist(), toast: m => toast(m), openSheet: h => openSheet(h), closeSheet: () => closeSheet(), go: id => tab(id), see: sel => { const el = $(sel); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.querySelector('button, input')?.focus({ preventScroll: true }); }, help: () => tab('help'),
+  refresh: () => { rawMemo.key = null; try { renderToday(); } catch (e) { console.warn('refresh', e); } }, decision: () => DEC.current(), mayDo: a => DEC.mayDo(a), openTime: () => DEC.openTimeToday(), changes: () => decisionChangesToday() });
 DEC.initDecision({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), closeSheet: () => closeSheet(),
   refresh: () => { rawMemo.key = null; try { renderToday(); } catch (e) { console.warn('refresh', e); } }, facts: () => decisionFacts(), preview: m => decisionPreview(m) });
 /**

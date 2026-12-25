@@ -162,6 +162,24 @@ export function can(d, action) {
   return b ? { ok: false, reason: b.reason, text: d.restricted ? d.reason : '' } : { ok: true };
 }
 
+/**
+ * The member answers a task: 'declined' (Not today), 'deferred' (Later) or back to open. Completion is never set
+ * here: only the owning department's own record completes a task (js/twin-coord.js transition, 'no-evidence').
+ * Checked against the task as it is now: another day's, another member's or an already closed task is refused.
+ * Returns { ok, state } or { ok: false, reason }.
+ */
+export function answerTask(S, d, taskId, to, { now } = {}) {
+  const t = d?.tasks?.find(x => x.id === taskId);
+  if (!t) return { ok: false, reason: 'unknown' };
+  if (t.subject !== d.member || t.day !== d.day) return { ok: false, reason: 'stale' };
+  if (!['declined', 'deferred', 'proposed', 'awaiting-input'].includes(to)) return { ok: false, reason: 'not-offered' };
+  const r = COORD.transition(t, to, { now, by: 'member' });
+  if (!r.ok) return r;
+  const st = state(S); (st.tasks ||= {})[t.id] = { state: to, at: now, by: 'member', evidence: null, idem: t.idem, dept: t.dept, reason: t.reason, day: t.day };
+  log(st, { id: `task:${t.id}:${now}`, at: now, day: t.day, op: 'task', from: { state: t.state }, to: { state: to }, decision: to });
+  return { ok: true, state: to };
+}
+
 /* ---------- "I only have N minutes today" ---------- */
 const UR_DIGITS = { '۰': 0, '۱': 1, '۲': 2, '۳': 3, '۴': 4, '۵': 5, '۶': 6, '۷': 7, '۸': 8, '۹': 9, '٠': 0, '١': 1, '٢': 2, '٣': 3, '٤': 4, '٥': 5, '٦': 6, '٧': 7, '٨': 8, '٩': 9 };
 const WORDS = { ten: 10, fifteen: 15, twenty: 20, 'twenty five': 25, thirty: 30, forty: 40, 'forty five': 45, das: 10, pandrah: 15, bees: 20, pachees: 25, tees: 30 };
