@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import * as PG from '../js/cycle/pregnancy.js';
 import * as M from '../js/cycle/model.js';
 import * as MU from '../js/maternal-urgent.js';
+import * as SUM from '../js/cycle/summary.js';
 import * as C from '../js/chatbot.js';
 import * as LC from '../js/lifestage-card.js';
 import { dayPlan } from '../js/stage-plan.js';
@@ -152,6 +153,19 @@ const onlyAmbulance = t => NUMBERS(t).every(x => x === '998' || x === '1122');
   ok('her later "Yes" in Cycle, or withdrawing the plan permission, lifts Cycle\'s part', MU.fromCycle(Cy, { urgent: false, now: NOW + 5 * DAY }) === true && urgentOpen(Cy).length === 0);
   const src = readFileSync(new URL('../js/cycle/ui.js', import.meta.url), 'utf8');
   ok('Cycle passes the yes/no on only in the "use for my plan" branch', /planPerm === 'yes'\) \{[^\n]*urgent: \(\(\) => \{ try \{ return PG\.urgentFindingOpen\(s, today\)/.test(src) && (src.match(/urgentFindingOpen/g) || []).length === 1);
+}
+
+/* ================= The summary she can print for a doctor ================= */
+{
+  const s = M.blankState('t'); M.giveConsent(s, at); M.setCategory(s, 'nausea', true, { at });
+  M.logDay(s, '2026-12-20', { nausea: 'moderate', keepFluids: 'yes' }, { today, at });
+  M.logDay(s, '2026-12-24', { nausea: 'severe', keepFluids: 'no' }, { today, at });
+  const x = SUM.clinicianSummary(s, { today, months: 3 }), txt = SUM.summaryText(x);
+  ok('summary: the fluids answers are their own line, with the day she said No', x.keepFluids.no === 1 && x.keepFluids.yes === 1 && /"Can you keep drinks down\?" No on 1 day \(2026-12-24\), yes on 1 day\./.test(txt), txt.slice(0, 900));
+  ok('summary: the line says it is urgent and gives the same immediate help', /urgent warning sign\. If it is happening now, do not wait for an appointment\. Call your maternity unit/.test(txt) && onlyAmbulance(txt.split('\n').find(l => /urgent warning sign/.test(l))));
+  const s2 = M.blankState('t'); M.giveConsent(s2, at); M.setCategory(s2, 'nausea', true, { at });
+  M.logDay(s2, '2026-12-24', { nausea: 'severe' }, { today, at });
+  ok('summary: nausea with no fluids answer adds no fluids line (a missing answer is not a No)', !/keep drinks down|fluids down/.test(SUM.summaryText(SUM.clinicianSummary(s2, { today, months: 3 }))));
 }
 
 /* ================= Offline, wording, sources ================= */
