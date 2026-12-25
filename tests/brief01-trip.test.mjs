@@ -208,7 +208,7 @@ const trip = () => TRIP.answerTrip(TRIP.parseTrip(SAID, { now: NOW }), 'tomorrow
   ok('Muhammad shows Accept, Review and Keep current', />Accept<\/button>/.test(ui) && />Review<\/button>/.test(ui) && />Keep current<\/button>/.test(ui));
   ok('the safety and distress checks still run before the trip is read', ui.indexOf("route.reason==='Feeling unsafe'") < ui.indexOf('tr = tripTurn(text)') && ui.indexOf('tr = tripTurn(text)') > 0);
   ok('Home shows the trip line with a cancel, and the day is applied on open and when the app is seen again', /id="tripLine"/.test(html) && /data-tripcancel/.test(app) && /visibilitychange', \(\) => \{ if \(!document\.hidden\) tripTick\(\); \}/.test(app) && /setTimeout\(tripTick/.test(app));
-  ok('gym reminders use the trip', /TRIP\.remindersQuiet\(S, OPP\.todayKey\(d\.getTime\(\)\)\)/.test(app));
+  ok('gym reminders use the trip', /\.filter\(r => !TRIP\.remindersQuiet\(S, OPP\.todayKey\(r\.at\)\)\)/.test(app));
   ok('the trip never writes the weekly plan (source check)', !/S\.plan\b[^;]*=[^=]/.test(readFileSync(new URL('../js/trip.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '')));
   ok('no model, no network in the three new modules', ['../js/trip.js', '../js/twin-proposals.js', '../js/twin-memory.js'].every(f => !/\bfetch\(|XMLHttpRequest|import\(/.test(readFileSync(new URL(f, import.meta.url), 'utf8'))));
   ok('the new files are in the offline copy', ["'js/trip.js'", "'js/twin-proposals.js'", "'js/twin-memory.js'"].every(f => sw.includes(f))); }

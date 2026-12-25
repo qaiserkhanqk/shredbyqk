@@ -96,7 +96,8 @@ ok('a reader who scrolled up is left where they are', !O.shouldStick({ scrollTop
 ok('their own new message always scrolls into view', O.shouldStick({ scrollTop: 200, clientHeight: 400, scrollHeight: 1340, justSent: true }));
 
 // --- the chat route: set on purpose, or the project's own server; never guessed onto a Supabase function
-{ const R = O.chatRoute;
+{ const R0 = O.chatRoute, R = o => R0({ ...o, adult: true });
+  ok('under 18 or age unknown: no route at all, whatever is configured', R0({ chatEndpoint: 'https://chat.example.test/chat' }).url === '' && R0({ chatEndpoint: 'https://chat.example.test/chat', adult: false }).mode === 'none');
   ok('CHAT.endpoint set: used', R({ chatEndpoint: 'https://chat.example.test/chat', photoEndpoint: 'https://proj.supabase.co/functions/v1/food-vision' }).url === 'https://chat.example.test/chat');
   ok('blank + the project\'s Node food server: its /chat', R({ photoEndpoint: 'https://food.example.test/food-vision' }).url === 'https://food.example.test/chat');
   const sb = R({ photoEndpoint: 'https://proj.supabase.co/functions/v1/food-vision' });

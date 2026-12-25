@@ -15,6 +15,8 @@
 //   delivered  the server has it (and, when an AI reply was asked for, that request has been made)
 //   review     the server has it and a person will answer (no AI: under 18, no consent, or the assistant handed it over)
 //   failed     the server did not take it: stays on screen with Retry; the same key is used again, so never a duplicate
+import { aiAllowed } from './aigate.js'; // the route helper refuses by itself for under-18s and unknown age
+
 export const STATES = Object.freeze(['queued', 'offline', 'sending', 'delivered', 'review', 'failed']);
 export const RETRY_AFTER_MS = Object.freeze([2000, 8000, 30000]); // [J] three automatic tries, then it waits for a tap or for the connection to return
 export const MATCH_WINDOW_MS = 3 * 60e3; // [J] a server row with the same words within three minutes is the same message (servers without the key column)
@@ -108,7 +110,8 @@ export function shouldStick({ scrollTop = 0, clientHeight = 0, scrollHeight = 0,
  * server is this project's own Node server (which has /chat). A Supabase function address has no /chat, so there the
  * answer comes from the recovery worker and the app says "within about a minute" instead of pretending to type.
  */
-export function chatRoute({ chatEndpoint = '', photoEndpoint = '' } = {}) {
+export function chatRoute({ chatEndpoint = '', photoEndpoint = '', adult = aiAllowed() } = {}) {
+  if (adult !== true) return { url: '', mode: 'none', why: 'under 18 or age unknown: nothing is sent to an AI server' };
   const set = String(chatEndpoint || '').trim();
   if (set) return /^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(set) ? { url: set, mode: 'direct', why: 'CHAT.endpoint is set' } : { url: '', mode: 'worker', why: 'CHAT.endpoint must be an https address' };
   const photo = String(photoEndpoint || '').trim();

@@ -34,7 +34,7 @@ const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } 
 const time = iso => { const d = new Date(iso), today = new Date().toDateString() === d.toDateString(); return today ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
 // The photo server's /chat only exists on the Node server, not on the Supabase food-vision function.
 // Where the assistant is asked for its answer: set on purpose, or the project's own food server (js/chat-outbox.js chatRoute).
-export const chatRouteNow = () => OUT.chatRoute({ chatEndpoint: CHAT.endpoint, photoEndpoint: PHOTO_CONFIG.endpoint });
+export const chatRouteNow = () => OUT.chatRoute({ chatEndpoint: CHAT.endpoint, photoEndpoint: PHOTO_CONFIG.endpoint, adult: aiAllowed() });
 const base = () => chatRouteNow().url;
 export const chatEndpoint = base;
 /** The assistant's name: the client's own choice, or Muhammad. */
@@ -277,7 +277,7 @@ function ask(row, pin) {
   const url = base(), token = pin.live() ? X.cloud.session?.access_token : null;
   if (!(url && token && aiAllowed())) { row.asked = 'none'; if (open) { render(); schedulePoll(true); } return; } // no direct route: the recovery worker answers
   asking++; if (open) render();
-  if (url && token && aiAllowed()) pin.fetch()(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}' })
+  if (url && token && aiAllowed() && aiChatOk()) pin.fetch()(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}' })
     .then(r => (r.ok ? r.json() : null)).then(j => {
       if (!pin.live() || !j) return;
       if (j.kind === 'handover') row.state = 'review';

@@ -3726,13 +3726,13 @@ async function checkReminder() {
 // turns them back on.
 const nativeLN = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications) || null;
 const trainedDaySet = () => new Set([...S.sessions.filter(x => !x.demo), ...(S.checkins || [])].map(x => new Date(x.at).toDateString()));
-const gateSkip = d => gateNow(d.getTime())?.exercise === false || TRIP.remindersQuiet(S, OPP.todayKey(d.getTime())); // the activity gate's answer for that day; a trip day the member accepted is quiet too, and is never a miss (25 Dec 2026)
+const gateSkip = d => gateNow(d.getTime())?.exercise === false; // the activity gate's answer for that day
 const trainMisses = () => trainMissCount(S, { leadMin: EXP.leadNow(S), skip: gateSkip }); // 23 Dec 2026 (Codex P6): a held day is not a miss
 let trainSig = null;
 async function syncTrainReminders(force = false) {
   const LN = nativeLN(); if (!LN) return;
   if (wiping) return;
-  const list = trainSchedule(S, { leadMin: EXP.leadNow(S), skip: gateSkip }); // [] when reminders or notifications are off (23 Dec 2026, Codex P6: the same decision the tests call)
+  const list = trainSchedule(S, { leadMin: EXP.leadNow(S), skip: gateSkip }).filter(r => !TRIP.remindersQuiet(S, OPP.todayKey(r.at))); // 25 Dec 2026: gym reminders are quiet on the days of a trip the member accepted (js/trip.js) // [] when reminders or notifications are off (23 Dec 2026, Codex P6: the same decision the tests call)
   const sig = JSON.stringify(list);
   if (!force && sig === trainSig) return;
   try {

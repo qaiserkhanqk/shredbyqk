@@ -7,7 +7,7 @@ Written 25 Dec 2026 for QK. Plain words; the detail is in the files named.
 
 - Branch: `claude/brief-01-fast-cost-3848c3` (local only, not pushed).
 - Started from: `a5c873cb` (the Digital Twin merge, app version 333).
-- Head commit: see the last line of this report.
+- Head commit: see the last line of this report (five commits on top of the base).
 - The older branches the brief names (`claude/integrate` at `bc81e98`, `claude/studio` at `67ac1a2`) are history. The work was done on the current base above.
 
 ## 2. Where each thing stands
@@ -135,7 +135,64 @@ What the trip does **not** do yet: it does not change food targets, does not sug
 
 ## 7. Tests
 
-RESULTS_PLACEHOLDER
+All figures are from this Mac on 25 Dec 2026, with the machine very busy. Synthetic members only.
+
+### The full unit list
+
+| Run | Tests | Pass | Fail |
+|---|---|---|---|
+| Old code (`a5c873cb`), Dubai time | 716 | 708 | 8 |
+| This branch, Dubai time | 727 | 716 | 11 |
+| This branch, Karachi time | 727 | 714 | 13 |
+
+The 11 new tests are the `brief01-*` ones. What failed on this branch, and why:
+
+| Test | Old code | This branch | What it is |
+|---|---|---|---|
+| `sim100`, `domaintrain-training`, `-nutrition`, `-skin`, `-mind`, `-perf` (6) | fail | fail | Speed limits ("under 20 s") missed because the Mac was busy. The checks inside pass |
+| `sync-timeout`, `build-web` | fail | pass | Same cause. They happened to pass the second time |
+| `study100k-evaluator`, `study100k-ledger` | n/a | fail in Karachi only | They print "Run with TZ=Asia/Dubai" and stop. By design, not from this work |
+| `platetrack` | pass | stopped at the 15-minute cap in the full run; **passes when run alone** (11 minutes here, 6.5 on the old code straight after) | Image-tracking sums that none of this work touches. Slow because of load |
+| `privacy-minor-gates`, `owner-inventory`, `journey-16-return-leave`, `journey-17-minor-adult-gates` (4) | pass | **failed, then fixed** | Real faults from my changes. See below |
+
+**The four real faults the full run caught, all fixed and re-run in both time zones:**
+
+1. A new chat helper file named the AI address without an age check of its own. It now refuses by itself for under-18s and unknown age.
+2. Four new kinds of saved data (unsent messages, the typed draft, trips, memory) were not on the list that "Delete all my data" and the account-change guard use. They are now listed as personal.
+3. I had reworded the line that keeps gym reminders off a held day. The original line is back; trip days are filtered separately.
+4. I had dropped the second half of an age-and-consent check on one request. It is back as written.
+
+No safety check was weakened, no test deleted, no limit raised. Tests whose expected values changed on purpose carry a dated comment saying why (all from the privacy work: the server now needs a recorded yes, and other members' messages are no longer in the prompt).
+
+After those fixes the four tests, the trip test and the chat tests were re-run in both zones and pass. **The whole list was not run a third time** after the fixes; the nine affected tests and the guard tests were.
+
+### The brief's named checks
+
+| Check | Old code | This branch (Dubai and Karachi, same result) |
+|---|---|---|
+| `muhammad-5k --full` | 4,778 of 5,000; safety 803 of 803; 1 check failed | 4,782 of 5,000; safety 803 of 803; all pass |
+| `run-heldout --set heldout2 --topics` (500 unseen cases) | 93.2%; safety 40 of 40 | 93.2%; safety 40 of 40 |
+| `learn`, `twin-lab`, `chat-assistant-harness`, `chat-private`, `chat-medicine-route`, `chatbot`, `foodvision-edge`, `foodplus`, `dietplan` | pass | pass (inside the unit list) |
+| 12 members, 0.1 s provider | 12 replies, slower | 12 different replies, no duplicates, faster (section 4) |
+| 1,000 members at once | n/a | 1,000 of 1,000 answered (section 4) |
+| 100,000 synthetic journeys (`journey100k-*`, `study100k-*`) | pass | pass in Dubai time, kept apart from the load test. These are made-up people; they say nothing about real members staying |
+
+### Browser tests
+
+| Test | Result |
+|---|---|
+| `tests/brief01-fast.cjs` (new: the trip through the real chat and Home) | 16 of 16 journey checks pass. A seventeenth check was my own mistake (it assumed the restaurant lists never load; they load by themselves when the phone is idle) and is now a recorded figure. Run once, Dubai time, before that edit |
+| `tests/cloud-e2e.cjs` (the app against a pretend server) | 32 of 34. Two checks I changed on purpose both pass. "Coach sees the client" fails on the old code too. "Coach inbox says it needs you" passed on the old code and failed here: the page is read one second after a reload that was taking about twelve; the very next step clicks that inbox row and passes. I believe it is timing but **have not proved it**. Run it alone on a quiet machine |
+| The other 186 browser tests | **Not run.** At this load each takes many minutes and most would time out. This is the largest gap in the testing |
+
+### Not checked at all
+
+- Anything on a real phone.
+- Voice.
+- The two database changes.
+- Any live AI provider.
+- Accessibility with a screen reader. The new buttons are ordinary buttons and the status lines announce themselves, but nobody listened to them.
+- Urdu on the trip card (English only).
 
 ## 8. What is still needed from you, or from a server
 
@@ -202,3 +259,6 @@ Switching on and switching back: `docs/brief-01/ROLLOUT.md`.
 - No emergency numbers, clinician approvals or consents were invented. No clinical review register was touched.
 
 [J] means my judgement, not a cited source. Change them freely.
+
+---
+Branch `claude/brief-01-fast-cost-3848c3`. The head commit is the one that contains this file: `git log -1 --format=%h -- docs/brief-01/OWNER-REPORT.md`.
