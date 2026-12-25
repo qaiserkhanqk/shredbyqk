@@ -62,7 +62,7 @@ export function readable(t) {
 
 /* ---------- Which strings need Urdu (tests/ur-coverage.test.mjs, 23 Dec 2026) ---------- */
 /** The modules whose member-facing text must have Urdu (js/ur-cards-dict.js). */
-export const UR_MODULES = ['health-intake-ui', 'health-intake', 'health-profile', 'exercise-safety', 'food-prefs-ui', 'halal', 'cycle-food', 'cycle-care-ui', 'cycle-care',
+export const UR_MODULES = ['twin-home', 'twin-consent', 'health-intake-ui', 'health-intake', 'health-profile', 'exercise-safety', 'food-prefs-ui', 'halal', 'cycle-food', 'cycle-care-ui', 'cycle-care',
   'bloods-report-plan-ui', 'bloods-report-plan', 'skin-summary', 'genes-ui', 'genes', 'train-guard', 'run-guard', 'learn-offer-ui', 'train-learn', 'food-learn', 'learn-guard', 'mind-return',
   'nutrition-conditions', 'nutrition-targets', // drawn inside Food settings and the food-care cards
   'morning-flow', 'morning-flow-ui',

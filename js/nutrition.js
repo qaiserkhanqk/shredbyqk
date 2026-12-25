@@ -1451,7 +1451,7 @@ export function maintenance(p) {
   // Recent dieting (MacroFactor asks this too; QK, 2026-12-02): after weeks of eating less, the body burns somewhat less
   // than the formula predicts (adaptive thermogenesis; Rosenbaum & Leibel 2010). A modest starting allowance only:
   // the check-ins correct it from their own weight trend.
-  const adapt = { recent: 0.95, long: 0.92 }[p.dieted] || 1;
+  const adapt = NT.maternalStage(p) ? 1 : ({ recent: 0.95, long: 0.92 }[p.dieted] || 1); // 25 Dec 2026 (Twin brief 05): never in pregnancy, breastfeeding or recovery after a birth
   if (fromSteps) return { bmr, tdee: (fromSteps + training) * adapt, adapt };
   const tdee = (job ? bmr * job.f + training
     : bmr * ({ low: 1.375, mid: 1.55, high: 1.725 }[p.activity] || 1.55)) * adapt;
@@ -1475,7 +1475,7 @@ export function deficitHeld(p = {}, now = Date.now()) {
   if (a && a < 18) return 'under18';
   if (underRange(p)) return 'underweight';
   // Breastfeeding shares the pregnancy reason and text: no cut (domaintrain, 10 Dec 2026; it was missed before).
-  if ((p.healthFlags || []).some(f => f === 'pregnant' || f === 'breastfeeding') || p.pregnant === true || p.breastfeeding === true) return 'pregnant';
+  if ((p.healthFlags || []).some(f => f === 'pregnant' || f === 'breastfeeding') || p.pregnant === true || p.breastfeeding === true || !!p.health?.pregnant) return 'pregnant'; // health?.pregnant: the health question's own answer, which js/lifestage.js already read (25 Dec 2026, Twin brief 05)
   // The same answer from any screen holds the cut (13 Dec 2026 review, skin-genetics.md P0): pregnancy or breastfeeding
   // said in the Skin routine or Cycle set-up (js/lifestage.js setLifeStage). Trying for a baby or a recent birth alone don't.
   if (Object.values(p.lifeStageFrom || {}).some(v => v?.pregnant === true || v?.breastfeeding === true)) return 'pregnant';
@@ -1587,13 +1587,17 @@ export function targets(p, o = {}) {
   // 1.8–2.0 g/kg sits inside ISSN's 1.4–2.0 (PMID 28642676). Over 65 it is never under 1.2 g/kg (PROT-AGE, PMID 23867520).
   const protein = Math.round(Math.max(kidney ? 0 : NT.proteinFloor(p, refW), Math.min(refW * (kidney ? 0.8 : dg === 'lose' || p.goal === 'recomp' ? 2.0 : 1.8), (brk && +p.dietBreak.cutKcal > 0 ? +p.dietBreak.cutKcal : kcal) * 0.35 / 4))); // recomposition: high protein at maintenance (Barakat 2020)
   // Diet style (balanced, more protein, lower carb, lower fat; chosen at sign-up or under Your targets). Kidney: no extra protein.
-  const sp = splitMacros(kcal, protein, p.dietStyle, { noBoost: kidney }), fat = sp.fat, carbs = sp.carbs;
-  const out = { kcal, protein: sp.protein, fat, carbs, style: dietStyle(p.dietStyle).id, bmr: Math.round(bmr), tdee: Math.round(tdee), adjust: +p.kcalAdjust || 0, floor: Math.round(floor / 10) * 10, eaFloor: Math.round(eaFloor / 10) * 10, ...(held ? { held, heldWhy: DEFICIT_HELD[held] } : {}), ...(brk ? { onBreak: true } : {}),
+  const sp = splitMacros(kcal, protein, p.dietStyle, { noBoost: kidney }), fat = sp.fat;
+  // 25 Dec 2026 (Digital Twin brief 07.04): kidney disease declared, or a kidney result that needs a doctor's view
+  // first: the protein target is WITHHELD (null), not replaced by a lower one, and so is the carbohydrate figure that
+  // would be worked out from it. Calories and fat stay. js/nutrition-targets.js renalHold has the rule and the source.
+  const renal = NT.renalHold(p), carbs = renal ? null : sp.carbs;
+  const out = { kcal, protein: renal ? null : sp.protein, fat, carbs, ...(renal ? { proteinHeld: renal.why, proteinHeldWhy: renal.text } : {}), style: dietStyle(p.dietStyle).id, bmr: Math.round(bmr), tdee: Math.round(tdee), adjust: +p.kcalAdjust || 0, floor: Math.round(floor / 10) * 10, eaFloor: Math.round(eaFloor / 10) * 10, ...(held ? { held, heldWhy: DEFICIT_HELD[held] } : {}), ...(brk ? { onBreak: true } : {}),
     ...(cond && !held && kcal <= Math.round(cond.kcal / 10) * 10 ? { condHeld: cond.why, condWhy: cond.text } : {}) };
   // 23 Dec 2026 (build 2): a condition pattern a dietitian has signed can add energy (later pregnancy, breastfeeding:
   // js/nutrition-patterns.js). With the register empty, as it is today, this returns `out` itself. `o.approved` is for
   // the test's reviewer stub only; no screen passes it.
-  return applyPatternTargets(out, { profile: p }, {}, o.approved);
+  return NT.stageTrack(applyPatternTargets(out, { profile: p }, {}, o.approved), p, o.approved); // 25 Dec 2026 (Twin brief 05): no prescriptive calorie figure while the stage's rule is unsigned
 }
 
 const dayKey = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };

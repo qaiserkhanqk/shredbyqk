@@ -12,6 +12,8 @@
 //   they are fun and get people to come back; the app never claims they protect the brain.
 // - What protects the brain most is the rest of the app: exercise, sleep, calm, health checks and other people.
 
+import { sleepNeed } from './health.js'; // sleep by age (CDC 2024, sources.csv 14)
+import { activityGate } from './activity-gate.js'; // the one activity decision (twin brief 10, 25 Dec 2026)
 import { sleepWindow } from './daily-inputs.js'; // one sleep figure per wake day (19 Dec 2026)
 
 const DAY = 864e5;
@@ -485,7 +487,18 @@ const PILLARS = {
 };
 export const PILLAR_NAMES = Object.fromEntries(Object.entries(PILLARS).map(([k, v]) => [k, v.name]));
 
-export function sleepPoints(h) { return h == null ? null : h >= 7 && h <= 9.5 ? 100 : h > 9.5 ? 80 : clamp(100 - (7 - h) * 40); }
+/**
+ * Sleep pillar points for an average night of h hours. 25 Dec 2026 (twin brief 10): the full-credit band follows age
+ * (js/health.js sleepNeed; CDC 2024, sources.csv 14). Before, 7 hours earned 100 at every age, so a 16-year-old was
+ * told a short night was a full one. Adults are unchanged (7 to 9.5 hours). Under 18 the band is the CDC one (8 to 10
+ * at 13 to 17, 9 to 12 under 13) with the same half hour above it [J]; the 40 points an hour slope is unchanged [J].
+ * `need`: a sleepNeed() result; left out = the adult band.
+ */
+export function sleepPoints(h, need = null) {
+  if (h == null) return null;
+  const lo = need?.minH ?? 7, hi = (need?.maxH ?? 9) + 0.5;
+  return h >= lo && h <= hi ? 100 : h > hi ? 80 : clamp(100 - (lo - h) * 40);
+}
 
 export function brainScore(S, now = Date.now()) {
   const B = S.brain || {};
@@ -495,12 +508,19 @@ export function brainScore(S, now = Date.now()) {
   // count, typed hours win on their own day, the two are never added. Before this only typed hours counted, so a
   // watch wearer saw "–" on Home. Two days in the last seven are still needed.
   const sleep = sleepWindow(S, { now }), sleepH = sleep.h;
+  const need = sleepNeed(+S.profile?.age || null, { minor: S.profile?.ageBand === 'under18' });
+  // Twin brief 10: while the one activity gate says no exercise today, the "what to do" line never says train. The
+  // pillar figures (what was done) are unchanged, as in js/scores.js allScores. A gate that cannot be read is treated
+  // as closed: unknown is not permission.
+  const gate = (() => { try { return activityGate(S, { now }); } catch { return { exercise: false, text: '' }; } })();
+  const fixOf = k => k === 'move' && gate.exercise === false ? gate.text || 'No training is suggested today.'
+    : k === 'sleep' && need.teen ? `Aim for ${need.text} with a fixed wake-up time.` : (S.prefs?.secularCalm && PILLARS[k].fixSecular) || PILLARS[k].fix;
   const calm = within(S.calm, now).length;
   const speed = within(B.drills, now).filter(d => d.kind === 'speed').length, games = within(B.games, now).filter(g => g.game !== 'speed').length;
   const learnDays = distinctDays([...within(B.reviews, now), ...Object.values(B.lessons || {}).filter(l => l.read).map(l => ({ at: l.read })).filter(x => x.at > now - 7 * DAY)]);
   const p = {
     move: clamp(100 * moveDays / 3),
-    sleep: sleepPoints(sleepH),
+    sleep: sleepPoints(sleepH, need),
     calm: clamp(100 * calm / 3),
     drill: clamp(100 * (speed + 0.5 * games) / 3),
     learn: clamp(100 * learnDays / 3),
@@ -510,7 +530,8 @@ export function brainScore(S, now = Date.now()) {
   const low = keys.slice().sort((a, b) => (p[a] - p[b]) || (PILLARS[b].w - PILLARS[a].w))[0];
   return {
     score, pillars: Object.fromEntries(Object.keys(p).map(k => [k, p[k] == null ? null : Math.round(p[k])])),
-    fix: score == null ? 'Do one Speed Flash session to get your Brain score.' : p[low] >= 100 ? 'Everything is on track this week. Keep it going.' : (S.prefs?.secularCalm && PILLARS[low].fixSecular) || PILLARS[low].fix,
+    fix: score == null ? 'Do one Speed Flash session to get your Brain score.' : p[low] >= 100 ? 'Everything is on track this week. Keep it going.' : fixOf(low),
+    sleepNeed: need.text, activityHeld: gate.exercise === false,
     detail: { moveDays, sleepH: sleepH == null ? null : Math.round(sleepH * 10) / 10, sleep, calm, speed, games, learnDays },
   };
 }

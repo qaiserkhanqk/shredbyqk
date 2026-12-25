@@ -5,7 +5,8 @@
 import { nextStep, RECHECK } from './lgnext.js';
 import { ago } from './biology.js';
 import { GUT_FLAGS } from './gut.js';
-import { urgency as sensesUrgency } from './senses.js';
+import { openUrgent } from './senses.js'; // 25 Dec 2026: also a Yes taken back to blank (a blank is not a No)
+const sensesUrgency = (_, S) => openUrgent(S);
 import { cycleRowShown } from './cycle/visibility.js';
 
 const DAY = 864e5;
@@ -31,7 +32,7 @@ const WHY = {
  * from the saved answers every time, so it survives a reload and goes away only when that answer is changed.
  */
 export function startHere(tiles = [], { now = Date.now(), deferred = {}, recheck = RECHECK, S = null } = {}) {
-  const u = S ? sensesUrgency(S.senses?.answers || {}) : { items: [] };
+  const u = S ? sensesUrgency(S.senses?.answers || {}, S) : { items: [] };
   // The existing urgent route, first and without deferral. The reviewed heading only: no symptom detail on this card.
   if (u.items.length) return { kind: 'look', id: 'senses', go: 'senses', line: u.items[0].head,
     why: 'From your saved answer in Mouth, eyes and ears. It stays first until you change that answer.', cta: 'Open', defer: false, urgent: u.level };
@@ -104,7 +105,7 @@ export function records(tiles = [], S = {}, { cycleTracking = false } = {}) {
     // A saved urgent eye or ear answer stays visible on the way in (QK final brief §3, 19 Dec 2026); never an all-clear.
     // 19 Dec 2026 (journey brief check 17): the row's date is when the answers were last given (sensesAnswered), not a
     // tile it never had, so a saved and flagged record is never also "Not checked yet".
-    ((r, u) => (u.items.length ? { ...r, sub: u.items[0].head, look: true } : r))({ ...row('senses', 'Mouth, eyes and ears', 'senses', by('senses')), ...sensesWhen(S.senses) }, sensesUrgency(S.senses?.answers || {})),
+    ((r, u) => (u.items.length ? { ...r, sub: u.items[0].head, look: true } : r))({ ...row('senses', 'Mouth, eyes and ears', 'senses', by('senses')), ...sensesWhen(S.senses) }, sensesUrgency(S.senses?.answers || {}, S)),
     ...(by('fitage') ? [row('fitage', 'Fitness age', 'fitage', by('fitage'))] : []),
     ...(by('body') ? [row('body', 'Body composition', 'bodycomp', by('body'))] : []),
   ];

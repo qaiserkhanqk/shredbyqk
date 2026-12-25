@@ -61,6 +61,12 @@ export const RULES = Object.freeze([
   // for every fired rule marked blocksIncrease, and js/personal.js combine() honours it.
   { id: 'safety.pregnancy', tier: 1, area: 'cycle', blocksIncrease: true, why: ['pregnant'], when: { s: 'pregnant' }, set: {} },
   { id: 'safety.low-energy', tier: 1, area: 'nutrition', blocksIncrease: true, why: ['ea', 'kcal'], when: { s: 'ea', f: 'low', op: '==', v: true }, set: { food: 'eat-enough', volume: 'less' } },
+  // 25 Dec 2026 (twin brief 14): the figure is under the line but the food log is thin or looks half-logged
+  // (js/brain-signals.js EA_QUALITY). The app cannot tell, so it changes nothing and says so. `set: {}` with
+  // blocksIncrease is a HOLD, as for pregnancy above: nothing is added while this is unresolved, and the calorie-cutting
+  // nudge (trend.portion) is switched off by applies() below. The card names no condition. Wording: clinician list.
+  { id: 'safety.energy-unsure', tier: 1, area: 'nutrition', blocksIncrease: true, why: ['ea'], when: { s: 'ea', f: 'unsure', op: '==', v: true }, set: {},
+    card: C('Your food and training logs suggest you may be eating little for the training you do, but some days look incomplete, so the app cannot tell. Nothing in your plan has been cut and no calorie target is being pushed. If tiredness, being ill more often or a change in your periods has been going on, a doctor or dietitian can check properly.', 'tip', { go: 'food' }) },
   { id: 'safety.extreme-heat', tier: 1, area: 'heat', blocksIncrease: true, why: ['heat'], when: { s: 'heat', op: '==', v: 'extreme' }, set: { intensity: 'lighter', session: 'indoor-or-early', recovery: 'fluids' } },
   /* ---- 1.5 Rehab ---- */
   { id: 'rehab.protect', tier: 1.5, area: 'rehab', blocksIncrease: true, why: ['rehab'], when: { s: 'rehab' }, set: {} },
@@ -177,6 +183,9 @@ export function test(c, sig, ctx = {}) {
 /** The rule's own preconditions about the person (natural cycle, enough evidence, weight goal). */
 export function applies(rule, ctx = {}, sig = {}) {
   if (rule.deficit && ctx.minor) return false; // under-18s: no calorie-cutting nudges, ever
+  // 25 Dec 2026 (twin brief 14): no calorie pressure while a low-energy concern is open, whether the figure is trusted
+  // (ea.low) or the log is too thin to say (ea.unsure). "Keep portions to your target" never shows beside it.
+  if (rule.deficit && sig.ea?.concern) return false;
   for (const n of rule.needs || []) {
     if (n === 'cycleEvidence') { const e = sig.cycle?.evidence; if (!(CYCLE_EVIDENCE_OK.includes(e) || (typeof e === 'number' && e >= 2))) return false; }
     else if (!ctx[n]) return false;

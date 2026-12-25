@@ -1,5 +1,6 @@
 import { lifeStage as lifeStageOf } from './lifestage.js';
 import { healthFlagsOf } from './health-profile.js';
+import { getBloodsSignals, renalReviewOf } from './bloodsplan.js'; // 25 Dec 2026: Food and Bloods read one result the same way
 import { splitList, readQuantity, settle } from './quantity.js'; // one tokenizer for every amount and ingredient list (17 Dec 2026)
 // Supplement guide: a short, personal list built from the client's goal, training, food log and what they tell the app.
 // Food first: every item says what in THEIR data led to it. Doses are the ones used in the research cited.
@@ -127,6 +128,11 @@ export function doseGate(c = {}, { lab = null } = {}) {
   if (!knownAdult(c)) return g('noAge', { action: ELIGIBILITY_ACTIONS.age,
     check: 'Saved. The app checks doses once your age is on file.',
     sentence: 'Your age is not on file, so the app shows no supplement doses yet.', dose: 'No dose shown yet.' }); // the reason is said once for the whole list (gateLine), not on every item
+  // 25 Dec 2026 (Digital Twin brief 07.04): a kidney result on file that needs a doctor's view first (latest eGFR under
+  // 60; KDIGO 2024 CKD guideline, section 3.3.1) withholds every dose, declared condition or not. Not a diagnosis.
+  if (c.renalReview) return g('labReview', {
+    check: 'A kidney result on file needs your doctor\'s view first, so the app does not judge this dose. Your doctor or pharmacist decides what is safe for you.',
+    sentence: 'A kidney result on file needs your doctor\'s view first, so the app shows no supplement doses. Your doctor or pharmacist decides what is safe for you.', dose: 'No dose shown: a kidney result needs your doctor\'s view first.' });
   if (f.has('meds')) return g('meds', {
     check: 'You take a regular medicine, so your pharmacist or doctor checks this dose with you. The app does not judge it.',
     sentence: 'You take a regular medicine, so your pharmacist or doctor sets any supplement dose.', dose: 'No dose shown: you take a regular medicine, so your pharmacist or doctor sets it.' });
@@ -210,15 +216,22 @@ export function guide(c = {}) {
   const add = (id, name, dose, when, why, evidence, caution = '') => items.push({ id, name, dose, when, why, evidence: EV[evidence], caution: (caution + meds).trim(), ...(askFirst ? { askFirst: true } : {}) });
 
   // Creatine: anyone doing strength or power training.
-  if (((c.trainDays || 0) >= 2 || ['muscle', 'recomp', 'strength', 'athlete', 'power'].includes(c.goal)) && !f.has('kidney')) add('creatine', 'Creatine monohydrate', '3–5 g a day', 'Any time, every day (also on rest days). No loading needed.',
+  if (((c.trainDays || 0) >= 2 || ['muscle', 'recomp', 'strength', 'athlete', 'power'].includes(c.goal)) && !f.has('kidney') && !c.renalReview) add('creatine', 'Creatine monohydrate', '3–5 g a day', 'Any time, every day (also on rest days). No loading needed.',
     `${c.trainDays ? `You train ${c.trainDays} days a week.` : 'You are training for muscle and strength.'} Creatine is the best-studied supplement for strength, power and muscle.`, 'strong', 'Drink enough water. It can add 1–2 kg of water weight in muscle.');
   // Vitamin D: most people in the Gulf and South Asia are low despite the sun; a known low level makes it the first item.
-  const lowD = c.vitD != null && c.vitD < 50;
+  // 25 Dec 2026 (Digital Twin brief 07.04): Food reads the result the way Bloods does. With the saved results in the
+  // context (c.labs, from contextOf), a dose line needs what the Bloods card needs: a result below the range the lab
+  // printed, not over a year old and not contradicted. A bare number (c.vitD with no c.labs) is the older path that
+  // tests and the knowledge answers use. A product already on the member's list means nothing is added (below).
+  const dSig = c.labs ? c.labs.vitd || null : undefined;
+  const lowD = dSig === undefined ? c.vitD != null && c.vitD < 50 : !!dSig && lowOf(dSig) && !dSig.stale && !dSig.conflict;
+  const dValue = dSig ? `${dSig.value} ${dSig.unit || ''}`.trim() : c.vitD != null ? `${Math.round(c.vitD)} nmol/L` : '';
+  const dHave = totals(c.mine || []).find(x => x.key === 'vitd');
   // 23 Dec 2026 (audit 03 finding 6): risk-based. Only for little sun or a low result on file; an untested adult with
   // ordinary sun is no longer offered it (Endocrine Society 2024, PMID 38828931). Little sun: the reference intake.
-  if (lowD || (f.has('lowSun') && (c.vitD == null || c.vitD < 75))) add('vitd', 'Vitamin D3', lowD ? '2,000 IU (50 µg) a day, and show your result to your doctor' : '600–800 IU (15–20 µg) a day', 'With a meal that has some fat.',
-    lowD ? `Your last vitamin D result was ${Math.round(c.vitD)} nmol/L, below the usual 50.` : 'You are mostly indoors or covered up, so your skin makes little vitamin D. This is the everyday reference amount.',
-    'moderate', 'Do not take more than 4,000 IU a day unless your doctor says so.');
+  if (lowD || (f.has('lowSun') && (c.vitD == null || c.vitD < 75))) add('vitd', 'Vitamin D3', lowD ? (dHave ? VITD_HAVE_DOSE : VITD_LOW_DOSE) : '600–800 IU (15–20 µg) a day', 'With a meal that has some fat.',
+    lowD ? (dSig ? `Your last vitamin D result was ${dValue}, below your lab's range.` : `Your last vitamin D result was ${dValue}, below the usual 50.`) : 'You are mostly indoors or covered up, so your skin makes little vitamin D. This is the everyday reference amount.',
+    'moderate', lowD ? 'Show your result to your doctor. Do not take more than 4,000 IU a day unless your doctor says so.' : 'Do not take more than 4,000 IU a day unless your doctor says so.');
   // Omega-3: only when the log shows little fish.
   if (((c.loggedDays || 0) < 5) || (c.fishDays || 0) < 2 || f.has('veg')) add('omega3', f.has('veg') ? 'Algae oil (EPA + DHA)' : 'Fish oil (EPA + DHA)', '500 mg to 1 g of EPA + DHA a day', 'With food.',
     f.has('veg') ? 'You don\'t eat fish. Algae oil gives the same omega-3 fats.' : (c.loggedDays || 0) < 5 ? 'Unless you eat oily fish twice a week. Two fish meals a week cover this without a supplement.' : `Your food log shows fish on ${c.fishDays || 0} of the last 14 days. Two fish meals a week would cover this without a supplement.`,
@@ -250,6 +263,10 @@ export function guide(c = {}) {
   }
   if (c.stressHigh && (f.has('thyroid') || f.has('liver'))) notes.push('Ashwagandha is left out because of your thyroid or liver condition.');
   if (f.has('kidney')) notes.push('With kidney disease, creatine and magnesium are left out. Ask your kidney doctor before any supplement.');
+  else if (c.renalReview) notes.push('Creatine is left out: a kidney result on file needs your doctor\'s view first.');
+  if (dSig && !lowD && dSig.band === 'none' && !dSig.conflict) notes.push('Your vitamin D result has no lab range the app can use, so it shows no vitamin D dose. Show the result to your doctor.');
+  // Allergy (25 Dec 2026, Digital Twin brief 07.03): the app does not know what is inside a product.
+  if ((c.allergies || []).length) notes.push(ALLERGY_LINE);
   if (f.has('veg') || c.sex === 'female') notes.push('Iron: only with a blood test. Ask your doctor for a ferritin test if you are often tired; the app does not suggest iron without one.');
   notes.push('Supplements add to a good diet; they do not replace it, and none of these treats a condition. Buy products that are third-party tested.');
   // QK's supplements rule (10 Dec 2026; scorecard sup-01, 16 Dec 2026): dosed suggestions only for people with no declared
@@ -549,7 +566,9 @@ const MEDX = {
    REQUIRED before release: compliance-checker review of this whole table (UAE health-claim rules).
    Food first, always: every card lists the food actions, then a supplement only as a second step ("If you'd rather
    top up faster"). Doses stay at or under the adult tolerable upper limit (UL); never megadoses.
-     vitamin D3  normal 1,000–2,000 IU/day · low up to 4,000 IU/day (UL 4,000 IU: NIH ODS; EFSA 2012, 100 µg)
+     vitamin D3  low 2,000 IU/day, the same line Food shows (25 Dec 2026: it was "up to 4,000 IU", the upper limit used
+                 as a dose). UL 4,000 IU: NIH ODS vitamin D fact sheet, intake and upper limits; EFSA 2012, 100 µg.
+                 An upper limit is never a suggested dose, and nothing is added on top of a product already taken.
      B12         normal: food is enough · low 500–1,000 µg/day by mouth (no UL set: NIH ODS, EFSA 2015; oral high
                  dose works like injections for most people: Butler 2006, Fam Pract)
      omega-3     normal 250–500 mg EPA+DHA/day or oily fish twice a week · low 1–2 g/day (EFSA 2012: up to 5 g/day no
@@ -567,12 +586,15 @@ const MEDX = {
    (contextOf().confirmedNone), is 18 or over, and is not pregnant, breastfeeding or trying; unanswered is never "none".
    A result with no lab range, or inside it, gets no card and no dose ("maintenance" doses are gone).
    Wording: supplements "support" or "help top up", never treat, cure or fix. No brands. */
+export const VITD_LOW_DOSE = '2,000 IU a day with a meal'; // one line for Food and Bloods (it was 2,000 in Food and "up to 4,000" in Bloods)
+export const VITD_HAVE_DOSE = 'Nothing added: you already take vitamin D. Show your result and your product to your doctor or pharmacist';
+export const ALLERGY_LINE = 'You told the app about a food allergy or a food you cannot have. Check the ingredients of any supplement with your pharmacist before you start it.';
 export const supplementsCommercialLink = null; // QK may add a partner shop later, always labelled "partner". Off.
 const W = 7 * 864e5;
 export const BLOOD_SUPPS = Object.freeze({
   vitd: { supp: 'vitd', name: 'Vitamin D3', ul: '4,000 IU a day', unit: 'IU', ulAmount: 4000,
     food: ['Oily fish (salmon, sardines, mackerel) twice a week', 'Eggs, with the yolk', 'Fortified milk or yoghurt', '10–20 minutes of midday sun on your arms when you can'],
-    normal: { dose: '1,000–2,000 IU a day with a meal', top: 2000 }, low: { dose: 'up to 4,000 IU a day with a meal', top: 4000 },
+    normal: { dose: '1,000–2,000 IU a day with a meal', top: 2000 }, low: { dose: VITD_LOW_DOSE, top: 2000, noAdd: true },
     src: 'NIH ODS vitamin D fact sheet; EFSA 2012 (UL 100 µg = 4,000 IU)' },
   b12: { supp: 'b12', name: 'Vitamin B12', ul: 'no upper limit set', unit: 'µg', ulAmount: null,
     food: ['Eggs, milk, yoghurt and paneer', 'Meat, chicken or fish', 'Fortified cereal or nutritional yeast if you eat little animal food'],
@@ -632,7 +654,37 @@ export function contextOf(S = {}, { cycleStatus = null } = {}) {
     confirmedNone: S.food?.supp?.confirmedNone === true || p.healthConfirmedNone === true,
     // Pregnancy, breastfeeding or trying, from any screen that asked.
     lifeStage: p.breastfeeding === true || p.pregnant === true || p.tryingToConceive === true || (preg && preg !== 'no') || lifeStageOf(S, { cycleStatus }).restrictSupps ? true : false, // any screen (13 Dec 2026 review, R2)
-    minor: p.ageBand === 'under18', adult: p.ageBand === '18+' }; // an "18+" band is a known adult for the gate (20 Dec 2026)
+    minor: p.ageBand === 'under18', adult: p.ageBand === '18+', // an "18+" band is a known adult for the gate (20 Dec 2026)
+    // 25 Dec 2026 (Digital Twin brief 07.03 and 07.04). prescribed: which supplements the member's own medicine words
+    // name (ids only, never the words). allergies: foods the member cannot have. renalReview: a kidney result on file
+    // that needs a doctor's view first. labs: the saved result Food and Bloods both read (absent when not loaded).
+    prescribed: prescribedIn(p.meds), allergies: [...new Set((S.food?.restrict?.avoid || []).filter(x => typeof x === 'string'))],
+    renalReview: !!p.renalReview || !!renalReviewOf(S),
+    ...(Array.isArray(S.longevity?.bloods) ? { labs: { vitd: getBloodsSignals(S).find(x => x.id === 'vitd') || null } } : {}) };
+}
+/** Which known supplements the member's own words for their medicines name, as ids: { folate: true }. */
+export function prescribedIn(meds) {
+  const text = (Array.isArray(meds) ? meds.join(', ') : typeof meds === 'string' ? meds : '').trim(), out = {};
+  if (text) for (const k of KNOWN) if (k.re.test(text)) out[k.id] = true;
+  return out;
+}
+/**
+ * Who reviews a supplement question for this member, and what the card says (25 Dec 2026, Digital Twin brief 07.03).
+ * Every branch of a blood-result card (low, back in range, high) asks this BEFORE any start, stop or dose wording.
+ * The app never tells anyone to stop a supplement: a prescribed one is the prescriber's decision.
+ * @returns null (no review route: an adult with nothing declared and every answer known) or { why, who, line }
+ */
+export function reviewRoute(c = {}, t = null) {
+  const gate = doseGate(c), f = new Set(cleanFlags(c.flags)), name = t ? t.name.toLowerCase() : 'this supplement';
+  const rx = !!(t && c.prescribed?.[t.supp]);
+  if (gate?.why === 'age') return { why: 'age', who: 'a parent and your doctor', line: 'Under 18: food first. Ask a parent and your doctor before any supplement.' };
+  const stage = c.lifeStage || f.has('pregnant') || c.cycleStatus === 'pregnant' || c.cycleStatus === 'postpartum';
+  if (stage) return { why: 'lifeStage', who: 'your doctor or midwife', line: `In pregnancy, while breastfeeding or when trying for a baby, your doctor or midwife decides what you take and how much. ${rx ? `Keep taking your ${name} as prescribed` : 'Keep taking anything they prescribed or advised'}, and show them this result. The app gives no start, stop or dose advice here.` };
+  if (rx) return { why: 'prescribed', who: 'the doctor who prescribed it, or your pharmacist', line: `You told the app you take ${name} as a medicine. Keep taking it as prescribed, and show this result to the doctor who prescribed it or to your pharmacist. The app gives no start, stop or dose advice here.` };
+  if (c.renalReview) return { why: 'labReview', who: 'your doctor or pharmacist', line: gate?.sentence || 'A kidney result on file needs your doctor\'s view first, so the app shows no supplement doses.' };
+  if (f.has('meds')) return { why: 'meds', who: 'your pharmacist or doctor', line: 'You take a regular medicine, so do not start, stop or change a supplement on your own. Show this result to your pharmacist or doctor.' };
+  if (gate?.why === 'condition') return { why: 'condition', who: 'your pharmacist or doctor', line: 'You told the app about a health condition, so do not start, stop or change a supplement on your own. Show this result to your pharmacist or doctor.' };
+  return null;
 }
 /** Why this person gets food-only advice, as words for "You told the app about [X]…", or null. */
 export function restrictedBy(c = {}) {
@@ -673,26 +725,36 @@ export function fromBloods(signals = [], c = {}) {
       line: `This result is over a year old. A new test shows where you are now; nothing changes until then.`, why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}`.replace(/\s+/g, ' ').trim() }); continue; }
     // "Back in range" only after a LOW result. Coming down from above the range is not a reason to step a dose down,
     // and the app never assumes the person was taking anything.
-    const prevLow = s.previousBand ? ['borderline', 'out', 'outside'].includes(s.previousBand) && (s.previousSide ? s.previousSide === 'low' : s.previous && s.previous.value < s.value) : false;
+    // 25 Dec 2026: a lab-range result says 'below', which never matched 'low', so this branch could not be reached from a real report.
+    const prevLow = s.previousBand ? ['borderline', 'out', 'outside'].includes(s.previousBand) && (s.previousSide ? ['low', 'below'].includes(s.previousSide) : s.previous && s.previous.value < s.value) : false;
     let kind = null, tier = null;
     if (lowOf(s)) { kind = 'topup'; tier = t.low; }
     else if (normalOf(s) && prevLow) { kind = 'stepdown'; tier = null; }
     // In range: no card and no "maintenance" dose (13 Dec 2026 review, clinical.md: D 100 inside 50–250 gave a dose).
-    else if (highOf(s)) { out.push({ id: `${id}:${s.date}`, marker: id, name: s.name, kind: 'food', food: [], supplement: null, doctor: false, line: `Your ${s.name.toLowerCase()} is above the range: don't add a ${t.name.toLowerCase()} supplement, and stop one if you take it. Retest to check.`, retestAt: at + 12 * W, why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}`.trim(), src: t.src }); continue; }
+    // Above the range (25 Dec 2026, Digital Twin brief 07.03): the review route first. The app never says "stop": a
+    // prescribed supplement is the prescriber's decision, and the card keeps the value and says who can review it.
+    else if (highOf(s)) { const route = reviewRoute(c, t);
+      out.push({ id: `${id}:${s.date}`, marker: id, name: s.name, kind: 'food', food: [], supplement: null, doctor: false, ...(route ? { restricted: true, gate: route.why, reviewBy: route.who } : {}),
+        line: route ? `Your ${s.name.toLowerCase()} is above the range. ${route.line}` : `Your ${s.name.toLowerCase()} is above the range. The app suggests no ${t.name.toLowerCase()} supplement for it. If you already take one, ask your pharmacist or doctor whether to carry on; do not change it on your own.`,
+        retestAt: at + 12 * W, why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}`.trim(), src: t.src }); continue; }
     else continue;
     const retestAt = at + (kind === 'topup' ? 10 : 26) * W; // top-up: retest in 8–12 weeks; maintenance: 6 months
     const card = { id: `${id}:${s.date}`, marker: id, name: s.name, kind, food: kind === 'stepdown' ? [] : t.food, supplement: null, doctor: false, line: null, retestAt, src: t.src,
       why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}${s.previous ? `, ${s.value > s.previous.value ? 'up' : s.value < s.previous.value ? 'down' : 'the same as'} ${s.value === s.previous.value ? '' : 'from '}${s.previous.value} on ${s.previous.date}` : ''}`.replace(/\s+/g, ' ').trim() };
-    if (kind === 'stepdown') { card.line = `Back inside your lab's range. If you started a ${t.name.toLowerCase()} supplement for this, ask your pharmacist or doctor whether to keep taking it.`; out.push(card); continue; }
+    if (kind === 'stepdown') { const route = reviewRoute(c, t);
+      card.line = route ? `Back inside your lab's range. ${route.line}` : `Back inside your lab's range. If you started a ${t.name.toLowerCase()} supplement for this, ask your pharmacist or doctor whether to keep taking it.`;
+      if (route) { card.restricted = true; card.gate = route.why; card.reviewBy = route.who; }
+      out.push(card); continue; }
     // The shared gate (20 Dec 2026, QK's final decision): no dose unless every eligibility answer is known and the result
     // itself is readable, current and not contradicted. The card keeps its food advice and says what is missing, once.
-    const gate = doseGate(c, { lab: s });
+    const route = reviewRoute(c, t), gate = doseGate(c, { lab: s }) || (route ? { why: route.why, sentence: route.line, action: null } : null);
     if (gate) {
       card.line = gate.why === 'age' ? 'Under 18: food first. Ask a parent and your doctor before any supplement.'
         : gate.why === 'noAge' ? 'Your age is not on file, so the app shows food only. A pharmacist can tell you whether a supplement suits you.'
         : gate.why === 'unconfirmed' ? 'The app shows food only until you confirm that no health condition and no regular medicine applies to you. A pharmacist can tell you whether a supplement suits you.'
+        : route && ['lifeStage', 'prescribed', 'labReview'].includes(route.why) ? route.line
         : restricted ? `You told the app about ${restricted}, so check supplements with your pharmacist or doctor.` : gate.sentence;
-      card.restricted = true; card.gate = gate.why; card.action = gate.action || null;
+      card.restricted = true; card.gate = gate.why; card.action = gate.action || null; if (route) card.reviewBy = route.who;
       if (gate.why === 'unconfirmed') card.needsConfirm = true;
       out.push(card); continue;
     }
@@ -705,14 +767,18 @@ export function fromBloods(signals = [], c = {}) {
       if (have?.unresolved?.length && t.ulAmount) {
         clash = `The app can't add up the ${t.name.toLowerCase()} you already take: the amount for ${unresolvedText(have.unresolved)} isn't known. Correct it in My supplements before adding more.`;
         dose = null;
+      } else if (have && have.amount > 0 && tier.noAdd) {
+        // Vitamin D (25 Dec 2026, Digital Twin brief 07.04): a product is already taken, so nothing is added to it.
+        clash = `You already take ${have.amount.toLocaleString('en')} ${t.unit} a day (${have.sources.join(' + ')}). The app adds nothing to it. Show your result and your product to your doctor or pharmacist.`;
+        dose = null;
       } else if (have && t.ulAmount && have.amount + tier.top > t.ulAmount) {
-        const room = Math.max(0, t.ulAmount - have.amount);
-        clash = `You already take ${have.amount.toLocaleString('en')} ${t.unit} a day (${have.sources.join(' + ')}). Adding ${tier.top.toLocaleString('en')} ${t.unit} would go over the upper limit of ${t.ul}.${room > 0 ? ` Keep the total under it: at most ${room.toLocaleString('en')} ${t.unit} more.` : ' Don\'t add more.'}`;
-        top = room;
-        dose = room > 0 ? `up to ${room.toLocaleString('en')} ${t.unit} a day${(tier.dose.match(/ a day( .*)$/) || [])[1] || ''}` : null;
+        // 25 Dec 2026: the room left under the upper limit is not a dose. No "up to N more" line.
+        clash = `You already take ${have.amount.toLocaleString('en')} ${t.unit} a day (${have.sources.join(' + ')}). Adding ${tier.top.toLocaleString('en')} ${t.unit} would go over the upper limit of ${t.ul}. Don't add more; ask your pharmacist or doctor.`;
+        dose = null;
       }
       card.supplement = dose ? { name: t.name, dose, top, ul: t.ul, lead: kind === 'stepdown' ? 'Everyday dose:' : 'If you\'d rather top up faster:' } : null;
       if (clash) card.clash = clash;
+      if (card.supplement && (c.allergies || []).length) card.allergy = ALLERGY_LINE;
     }
     out.push(card);
   }

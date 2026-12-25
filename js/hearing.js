@@ -1,5 +1,7 @@
 // Listening practice: a digits-in-noise (DIN) exercise for Longevity → Eye and ear symptoms (prototype flag
-// listeningPractice, OFF for clients since 19 Dec 2026). Pure logic only: the screen and the sound are in js/hearing-ui.js.
+// listeningPractice, ON by default since 20 Dec 2026, QK: "Turn on everything"; it was off for clients on 19 Dec).
+// Pure logic only: the screen and the sound are in js/hearing-ui.js. It is practice, never a clinical hearing test: a
+// hearing test is done by an audiologist or doctor (js/senses.js sensesPlan 'hearingTest'), and no run here counts as one.
 //
 // 19 Dec 2026 (QK final brief §3): no clinical meaning is given to any run. Removed: the 0 dB "far outside" cut-off,
 // the 2 dB "worse/better than your starting point" rule, the personal baseline and every "book a hearing test" that

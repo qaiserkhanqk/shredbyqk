@@ -37,7 +37,7 @@ export const CATEGORIES = {
   bladder: { group: 'midlife', label: 'Bladder changes', why: 'Needing to pass urine more urgently or more often, or discomfort when you do.', options: [['none', 'None'], ['mild', 'Mild'], ['moderate', 'Moderate'], ['severe', 'Severe']], notable: ['moderate', 'severe'], notableLabel: 'moderate or severe bladder changes' },
   // Pregnancy symptoms (group 'pregnancy': offered in settings only in pregnancy mode) and recovery after birth (group
   // 'postpartum'). Areas from docs/pregnancy-postpartum-evidence.md; wording our own, awaiting clinician review.
-  nausea: { group: 'pregnancy', label: 'Nausea or being sick', why: 'Feeling sick or being sick. If you can\'t keep food or drink down, call your midwife or doctor.', options: [['none', 'None'], ['mild', 'Mild'], ['moderate', 'Moderate'], ['severe', 'Severe']], notable: ['moderate', 'severe'], notableLabel: 'moderate or severe nausea' },
+  nausea: { group: 'pregnancy', label: 'Nausea or being sick', why: 'Feeling sick or being sick. If you cannot keep fluids down, get medical help now.', options: [['none', 'None'], ['mild', 'Mild'], ['moderate', 'Moderate'], ['severe', 'Severe']], notable: ['moderate', 'severe'], notableLabel: 'moderate or severe nausea' },
   heartburn: { group: 'pregnancy', label: 'Heartburn', why: 'A burning feeling in your chest or throat, often after eating.', options: [['none', 'None'], ['mild', 'Mild'], ['moderate', 'Moderate'], ['severe', 'Severe']], notable: ['moderate', 'severe'], notableLabel: 'moderate or severe heartburn' },
   swelling: { group: 'pregnancy', label: 'Swelling', why: 'Swollen feet, ankles or fingers. Sudden or severe swelling of your face or hands needs a call to your maternity unit now.', options: [['none', 'None'], ['mild', 'Mild'], ['moderate', 'Moderate'], ['severe', 'Severe']], notable: ['moderate', 'severe'], notableLabel: 'moderate or severe swelling' },
   backPain: { group: 'pregnancy', label: 'Back or pelvic pain', why: 'Aches in your back or around your pelvis.', options: [['none', 'None'], ['mild', 'Mild'], ['moderate', 'Moderate'], ['severe', 'Severe']], notable: ['moderate', 'severe'], notableLabel: 'moderate or severe back or pelvic pain' },
@@ -60,7 +60,10 @@ export const FLOW = { light: 'Light', medium: 'Medium', heavy: 'Heavy', very_hea
 export const IMPACT = { yes: 'Yes', no: 'No' };
 export const IMPACT_QUESTIONS = { flowImpact: 'Does your bleeding get in the way of your day?', painImpact: 'Did pain stop you doing your usual things?' };
 /** Day fields that are her own entries about bleeding or pain but are not symptom categories. */
-export const EXTRA_FIELDS = ['flow', 'flowImpact', 'painImpact'];
+export const EXTRA_FIELDS = ['flow', 'flowImpact', 'painImpact', 'keepFluids'];
+/** "Can you keep drinks down?" (25 Dec 2026, Twin brief 06): her own yes/no, asked when she logs nausea in pregnancy
+ *  (js/cycle/pregnancy.js). Belongs to the Nausea category: needs it on, and is deleted with it. */
+export const KEEP_FLUIDS = { yes: 'Yes', no: 'No' };
 /** Home ovulation-test (urinary LH) results, recorded exactly as the person read them. Research only, opt-in
  *  (consent scope 'lhTests'). Deliberately NOT a symptom category, so pattern, suggestion and forecast code never
  *  scan it, and nothing in the app interprets it: no fertile window, ovulation day or contraception advice. */
@@ -116,7 +119,7 @@ export function setCategory(s, cat, on, { purge = false, at = new Date().toISOSt
   if (!(cat in CATEGORIES)) throw new CycleError('INVALID_INPUT');
   if (on) s.consent.categories[cat] = at; else delete s.consent.categories[cat];
   stamp(s, `category:${cat}:${on ? 'on' : 'off'}${purge ? ':purged' : ''}`, at);
-  if (!on && purge) for (const d of Object.values(s.days)) { delete d[cat]; if (cat === 'pain') delete d.painImpact; } // the impact answer reveals pain
+  if (!on && purge) for (const d of Object.values(s.days)) { delete d[cat]; if (cat === 'pain') delete d.painImpact; if (cat === 'nausea') delete d.keepFluids; } // the impact answer reveals pain; the fluids answer reveals nausea
   if (!on) invalidateDerived(s, cat, purge);
   pruneDays(s);
   return s;
@@ -162,6 +165,47 @@ export function planPermission(s) {
   if (s?.consent?.plan) return 'yes';
   const last = (s?.consent?.log || []).filter(l => /^plan:/.test(l.change)).at(-1);
   return !last ? 'new' : 'no';
+}
+/* ---------- A long gap and her calorie target (25 Dec 2026, Twin brief 08) ----------
+   Two separate things, both hers:
+   1. Her private answer. A missing log never establishes a missed period, so Cycle asks: "Did you have a period in
+      that time?" Only her "No" (answer 'none') confirms the gap. The answer belongs to the gap it was given for (the
+      last logged start on that day): logging a period, or changing a date, makes it lapse. Kept in the encrypted
+      store; never leaves it.
+   2. A named, versioned permission to use that confirmed gap for ONE thing: pausing a calorie cut. The older "use
+      Cycle for my plan" permission (setPlanPermission) names pregnancy, recovery after a birth and breastfeeding only;
+      it does not cover this. With this permission one yes/no leaves Cycle ("a confirmed gap of 3 months or more"):
+      no date, no length, no log. Withdrawing it ends that at once (js/cycle-care-ui.js drops the pause). */
+export const GAP_USE_V = 1;
+export function setGapUse(s, yes, at = new Date().toISOString()) {
+  requireConsent(s);
+  const was = gapUse(s) === 'yes';
+  s.consent.gapUse = yes ? { v: GAP_USE_V, at } : null;
+  stamp(s, yes ? 'gapUse:on' : was ? 'gapUse:withdrawn' : 'gapUse:declined', at);
+  return s;
+}
+/** 'yes' | 'no' (declined or withdrawn) | 'new' (never asked). A permission of another version counts as never asked. */
+export function gapUse(s) {
+  if (s?.consent?.gapUse?.v === GAP_USE_V && s.consent.gapUse.at) return 'yes';
+  const last = (s?.consent?.log || []).filter(l => /^gapUse:/.test(l.change)).at(-1);
+  return !last || last.change === 'gapUse:on' ? 'new' : 'no';
+}
+const lastStartOn = (s, today) => (s?.periods || []).map(p => p.start).filter(d => d && d <= today).sort().at(-1) || null;
+/** Her answer to "Did you have a period in that time?": 'none' (no period), 'had' (she had one and will log it), or
+ *  null to clear it. */
+export function answerGap(s, answer, { today, at = new Date().toISOString() } = {}) {
+  requireConsent(s);
+  if (!isDate(today) || ![null, 'none', 'had'].includes(answer)) throw new CycleError('INVALID_INPUT');
+  const since = lastStartOn(s, today);
+  if (answer == null) { delete s.gapAnswer; return s; }
+  if (!since) throw new CycleError('NOT_FOUND');
+  s.gapAnswer = { since, answer, on: today, at };
+  return s;
+}
+/** Her answer for the gap that is open today, or null (never asked, or it was about an earlier gap). */
+export function gapAnswer(s, today) {
+  const a = s?.gapAnswer;
+  return a && a.since === lastStartOn(s, today) && a.on <= today ? a.answer : null;
 }
 export function setScopeConsent(s, scope, on, at = new Date().toISOString()) {
   requireConsent(s);
@@ -283,6 +327,7 @@ export function logDay(s, date, fields, { today: t, source, at = new Date().toIS
     else if (k === 'flow') { if (v != null && !(v in FLOW)) throw new CycleError('INVALID_INPUT'); }
     else if (k === 'flowImpact') { if (v != null && !(v in IMPACT)) throw new CycleError('INVALID_INPUT'); }
     else if (k === 'painImpact') { if (v != null && !categoryOn(s, 'pain')) throw new CycleError('CATEGORY_OFF'); if (v != null && !(v in IMPACT)) throw new CycleError('INVALID_INPUT'); }
+    else if (k === 'keepFluids') { if (v != null && !categoryOn(s, 'nausea')) throw new CycleError('CATEGORY_OFF'); if (v != null && !(v in KEEP_FLUIDS)) throw new CycleError('INVALID_INPUT'); }
     else if (NIGHT_DISRUPTORS.includes(k)) { if (v != null && typeof v !== 'boolean') throw new CycleError('INVALID_INPUT'); }
     else if (k in CATEGORIES) {
       if (!categoryOn(s, k)) throw new CycleError('CATEGORY_OFF');

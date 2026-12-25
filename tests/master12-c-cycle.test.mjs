@@ -48,24 +48,32 @@ const TODAY = (() => { const d = new Date(NOW); return `${d.getFullYear()}-${pad
 const AT = '2026-06-01T00:00:00.000Z';
 // Synthetic woman in a calorie cut whose numbers land on the historical pair: cut 1,550, everyday level 1,940.
 const profile = () => ({ sex: 'female', weightKg: 66, heightCm: 168, age: 28, activity: 'low', trainDays: 0, goal: 'lose' });
-function cycleState(lastStartDaysAgo) {
+// 25 Dec 2026 (Twin brief 08): a gap in the log is used for her calorie target only after she has answered in Cycle
+// that she had no period in that time AND given the named permission (js/cycle/model.js answerGap, setGapUse). The
+// hold checks below (C04 to C15) therefore run for a member who did both; C16 to C19 are the members who did not.
+function cycleState(lastStartDaysAgo, { confirm = true, use = true } = {}) {
   const s = M.blankState('synthetic-c'); M.giveConsent(s, AT);
   M.logPeriodStart(s, addDays(TODAY, -lastStartDaysAgo), { today: TODAY, at: AT });
+  if (confirm && lastStartDaysAgo >= 90) M.answerGap(s, 'none', { today: TODAY, at: AT });
+  if (use && lastStartDaysAgo >= 90) M.setGapUse(s, true, AT);
   return s;
 }
 /** One "phone": app state S, her cycle record, the cycle flags, and the three tab mirrors. */
-function phone({ daysAgo = 95, p = profile(), tracking = true } = {}) {
-  const ph = { S: { profile: p, food: { log: [] }, sessions: [], runs: [], moodLog: [], readiness: [] }, cycle: cycleState(daysAgo), flags: { ...readFlags({ getItem: () => null }), cycleTracking: tracking } };
+function phone({ daysAgo = 95, p = profile(), tracking = true, confirm = true, use = true } = {}) {
+  const ph = { S: { profile: p, food: { log: [] }, sessions: [], runs: [], moodLog: [], readiness: [] }, cycle: cycleState(daysAgo, { confirm, use }), flags: { ...readFlags({ getItem: () => null }), cycleTracking: tracking } };
   // MIRROR js/cycle/ui.js careToday() 155-172: what the encrypted Cycle store hands to cycle-care-ui.
   const careToday = async () => {
     const f = ph.flags, s = ph.cycle; if (!f.cycleTracking || !s || !M.hasConsent(s)) return null;
     const dc = (() => { try { return doctorChecks(s, TODAY); } catch { return null; } })();
     const lastStart = (s.periods || []).map(x => x.start).filter(x => x && x <= TODAY).sort().at(-1) || null;
-    const noPeriod = dc?.applicable && dc.checks.some(c => c.id === 'noPeriod') && lastStart ? diffDays(lastStart, TODAY) : null;
-    return { today: TODAY, day: {}, energy: null, done: false, situation: { pregnant: false, postpartum: false }, recent: {}, doctorChecks: (() => { try { return doctorCard(s, TODAY)?.checks.length || 0; } catch { return 0; } })(), noPeriodDays: noPeriod };
+    const gapOk = M.gapUse(s) === 'yes' && M.gapAnswer(s, TODAY) === 'none'; // MIRROR js/cycle/ui.js careToday (25 Dec 2026)
+    const noPeriod = gapOk && dc?.applicable && dc.checks.some(c => c.id === 'noPeriod') && lastStart ? diffDays(lastStart, TODAY) : null;
+    return { today: TODAY, gapUse: gapOk, day: {}, energy: null, done: false, situation: { pregnant: false, postpartum: false }, recent: {}, doctorChecks: (() => { try { return doctorCard(s, TODAY)?.checks.length || 0; } catch { return 0; } })(), noPeriodDays: noPeriod };
   };
   // MIRROR js/app.js 1164-1165: the wiring app.js gives initCycleCare(), including its deficit() closure.
-  ph.wire = () => CCUI.initCycleCare({ S: () => ph.S, cycle: async () => ({ careToday }), flags: () => ph.flags, dayKey: () => TODAY,
+  // MIRROR js/cycle/ui.js careAccess(): a definite 'off' (tracking off or no consent) against 'on'.
+  const careAccess = async () => (!ph.flags.cycleTracking || !ph.cycle || !M.hasConsent(ph.cycle) ? 'off' : 'on');
+  ph.wire = () => CCUI.initCycleCare({ S: () => ph.S, cycle: async () => ({ careToday, careAccess }), flags: () => ph.flags, dayKey: () => TODAY,
     deficit: () => { try { const t = N.targets(ph.S.profile), m = N.maintenance(ph.S.profile); return !!(t && m && t.kcal < m.tdee - 100); } catch { return false; } } });
   const remaining = () => { const t = N.targets(ph.S.profile); return t.kcal - (N.dayTotals(ph.S.food.log, NOW).kcal || 0); };
   // MIRROR js/app.js 9424 renderEnergyCard(): the Training tab reads the Cycle log through cycle-care-ui today().
@@ -76,8 +84,10 @@ function phone({ daysAgo = 95, p = profile(), tracking = true } = {}) {
   ph.home = () => remaining();
   return ph;
 }
-/** A cold start: everything the app keeps in memory only is gone (js/nutrition-targets.js fuelHold, js/cycle-care.js snap). */
-function restart() { NT.setFuelHold(false); CC.clearSnapshot(); }
+/** A cold start: everything the app keeps in memory only is gone (js/nutrition-targets.js fuelHold, js/cycle-care.js snap).
+ *  Pass the phone to also run what the app runs at start before anything is drawn: MIRROR js/app.js initCycleCare(),
+ *  which restores the pause she authorised from the saved record, synchronously (25 Dec 2026, Twin brief 08). */
+function restart(ph) { NT.setFuelHold(false); CC.clearSnapshot(); if (ph) ph.wire(); }
 const uniq = xs => [...new Set(xs)];
 
 /* ------------------------------------------------------ Part 1: remaining energy -------------------------------- */
@@ -127,13 +137,13 @@ const uniq = xs => [...new Set(xs)];
 // C08 restart: after a cold start, Food opened first (the usual first tab is Home or Food, not Training).
 {
   restart(); const ph = phone(); await ph.training(); const before = ph.food();
-  restart(); // cold start: memory-only hold and snapshot are gone; the record on disk is unchanged
-  const homeAfter = ph.home(), foodAfter = ph.food();
+  restart(ph); // cold start: memory-only hold and snapshot are gone; the saved record is unchanged; the app's start-up wiring runs
+  const homeAfter = ph.home(), foodAfter = ph.food(); // the first numbers drawn, synchronously: no Cycle read has run yet
   check('C08', 'Restart: Home and Food show the same number as before the restart without visiting Training', before === 1940 && homeAfter === before && foodAfter === before, { beforeRestart: before, homeAfterRestart: homeAfter, foodAfterRestart: foodAfter });
 }
 // C09 restart then Training: the hold comes back and stays.
 {
-  restart(); const ph = phone(); await ph.training(); ph.food(); restart(); const seen = [];
+  restart(); const ph = phone(); await ph.training(); ph.food(); restart(ph); const seen = [];
   for (let i = 0; i < 3; i++) { await ph.training(); seen.push(ph.food()); }
   check('C09', 'Restart then Training: the hold returns and stays', uniq(seen).length === 1 && seen[0] === 1940, { seen });
 }
@@ -167,14 +177,37 @@ const uniq = xs => [...new Set(xs)];
   check('C13', 'Consent loss (consent record withdrawn): one stable number and no hold from cycle facts', !M.hasConsent(ph.cycle) && uniq(seen).length === 1 && seen[0] === 1550, { hasConsent: M.hasConsent(ph.cycle), after: seen });
 }
 // C14 the hold never writes cycle facts into the synced profile.
+// 25 Dec 2026 (Twin brief 08): replaced. The old check required app state to be byte-for-byte unchanged, which is why
+// the number was lost at every restart (C08). With her named permission the app now records its own decision, "calorie
+// cut paused", and nothing else: no period date, no gap length, no log. Without the permission S is still unchanged (C16).
 {
-  restart(); const ph = phone(); const before = JSON.stringify(ph.S); await ph.training(); ph.food(); await ph.training(); ph.food();
-  check('C14', 'The hold lives in memory only: app state S is byte-for-byte unchanged', JSON.stringify(ph.S) === before, { changed: JSON.stringify(ph.S) !== before });
+  restart(); const ph = phone(); const before = structuredClone(ph.S); await ph.training(); ph.food(); await ph.training(); ph.food();
+  const { fuelPause, ...restProfile } = ph.S.profile, rest = JSON.stringify({ ...ph.S, profile: restProfile }) === JSON.stringify(before);
+  check('C14', 'With her permission the only thing saved is "calorie cut paused" { v, at }: no cycle fact, and nothing else changes', rest && !!fuelPause && Object.keys(fuelPause).sort().join() === 'at,v' && fuelPause.v === 1 && typeof fuelPause.at === 'number' && !/95|\d{4}-\d\d-\d\d|period|gap/i.test(JSON.stringify(fuelPause)), { fuelPause, rest });
 }
 // C15 a stale snapshot from yesterday does not hold today (the hook is keyed to the local day).
 {
   restart(); CC.setSnapshot({ day: addDays(TODAY, -1), kinds: [], fuel: { id: 'cycle.care.fuel' }, blood: false });
   check('C15', 'Control: a snapshot from another day is ignored by the Food hook', CC.foodHook({}, NOW).holdDeficit === false, CC.foodHook({}, NOW));
+}
+// C16 to C19 (25 Dec 2026, Twin brief 08): who has NOT been asked, said no, or only gave the older plan permission.
+for (const [id, title, make] of [
+  ['C16', 'never asked anything', () => phone({ confirm: false, use: false })],
+  ['C17', 'confirmed the gap privately but was not asked to use it', () => phone({ confirm: true, use: false })],
+  ['C18', 'gave the older "use Cycle for my plan" yes only', () => { const ph = phone({ confirm: true, use: false }); M.setPlanPermission(ph.cycle, true, AT); return ph; }],
+  ['C19', 'gave the named permission but never said she had no period (a missing log is not a missed period)', () => phone({ confirm: false, use: true })],
+]) {
+  restart(); const ph = make(); const before = JSON.stringify(ph.S), seen = [ph.home(), ph.food()], cards = [];
+  for (let i = 0; i < 3; i++) { const t = await ph.training(); cards.push(t.card?.fuel === true); seen.push(ph.food()); seen.push(ph.home()); }
+  restart(ph); seen.push(ph.home(), ph.food());
+  check(id, `95 days, ${title}: the chosen cut on every tab and after a restart, no doctor line from the gap, nothing saved`, uniq(seen).length === 1 && seen[0] === 1550 && !cards.some(Boolean) && JSON.stringify(ph.S) === before && CC.foodHook(ph.S, NOW).holdDeficit === false, { seen: uniq(seen), cards, saved: JSON.stringify(ph.S) !== before });
+}
+// C20 withdrawal: the pause and its saved record go at once, and do not come back after a restart.
+{
+  restart(); const ph = phone(); await ph.training(); const held = ph.food();
+  M.setGapUse(ph.cycle, false, AT); CCUI.gapSaid(false, NOW); // MIRROR js/cycle/ui.js render() → js/app.js onLifeStage: one boolean on each Cycle draw
+  const after = [ph.home(), ph.food()]; restart(ph); after.push(ph.home(), ph.food()); await ph.training(); after.push(ph.food(), ph.home());
+  check('C20', 'Withdrawing the named permission ends the pause at once: no saved record, the chosen cut before and after a restart', held === 1940 && uniq(after).length === 1 && after[0] === 1550 && ph.S.profile.fuelPause === undefined && NT.fuelHeld() === false, { held, after, fuelPause: ph.S.profile.fuelPause ?? null });
 }
 restart();
 

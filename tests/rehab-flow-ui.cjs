@@ -45,6 +45,16 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     check('emergency card keeps the advice and the local emergency number', /Get emergency help now/.test(warn) && want.test(warn), `${tzNow}: ${warn.slice(0, 120)}`);
     check('emergency: no way to continue to a plan', !(await p.$('#flagContinue')) && !(await p.$('#flagTick')));
     await tap('#stopOk');
+    // 25 Dec 2026 (Digital Twin brief, requirement 11): the open emergency sign now holds every new start. Choosing a
+    // condition again shows the held card, with no safety questions and no way on. Before, the flow simply started over.
+    await tap('#areaChips [data-area="Lower back"]'); await tap('#condList [data-cond=lbp]');
+    check('an open emergency sign holds a new start: held card, no questions', await p.isVisible('#startHeld') && !(await p.$('#safetyGo')) && !(await p.$('#flagContinue')), (await text('#rsheetBody')).slice(0, 160));
+    check('the held start closes activity in the one gate', await p.evaluate(async () => { const G = await import('/js/activity-gate.js'); return G.activityGate(window.__shred.S).exercise === false; }));
+    await tap('#stopOk');
+    // The rest of this file tests the flow for a member with no open sign, so the sign is marked checked the way
+    // Clinician mode does it (js/rehab-flow.js resolveWarning), never by the member's own tap.
+    await p.evaluate(async () => { const R = await import('/js/rehab-flow.js'), S = window.__shred.S; R.resolveWarning(S.rehab, 'clinician', { by: 'Test physio (synthetic)' }); R.syncJointUrgent(S, Date.now()); window.__shred.persist?.(); });
+    check('once a clinician marks it checked, the hold is lifted', await p.evaluate(async () => { const G = await import('/js/activity-gate.js'), E = await import('/js/exercise-safety.js'), S = window.__shred.S; return { ex: G.activityGate(S).exercise, urgent: E.urgentOpen(S) }; }).then(r => r.urgent.length === 0), '');
     // A non-emergency sign (pain down both legs: "soon") → advice, then an explicit, logged choice to continue.
     await tap('#areaChips [data-area="Lower back"]'); await tap('#condList [data-cond=lbp]');
     await answer(id => id === '3'); await tap('#safetyGo');

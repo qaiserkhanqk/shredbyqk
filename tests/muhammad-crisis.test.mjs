@@ -38,7 +38,14 @@ check('"suicide grip" and a real statement in one message still shows help', det
 check('"I cut myself shaving on purpose" stays a crisis message', isCrisis('i cut myself shaving on purpose'));
 check('"I feel like killing myself in the gym toilets" is not read as effort', isCrisis('i feel like killing myself at the gym'));
 check('a hurt-at-the-gym message goes to pain, not crisis', needsQK('i hurt myself deadlifting yesterday') === 'Pain or injury');
-check('a negation never switches the help off', detect("i don't want to kill myself").shown);
+// 25 Dec 2026 (twin brief, requirement 09: "do not treat every ambiguous message as an emergency"; negation must be
+// read). Before this date the line asserted the full alarm (.shown) for a plain denial. A denial now gets the gentle
+// check: Help now and the emergency number are still on screen and QK still sees it, so help is never switched off.
+// A denial with a real statement beside it, or with a hedge ("... yet"), keeps the full alarm.
+{ const d = detect("i don't want to kill myself"), p = preRoute("i don't want to kill myself", {});
+  check('a negation never switches the help off (gentle check, numbers shown, QK sees it)', !d.shown && d.gentle && /998|999/.test(d.body) && d.forQK === 'May be struggling' && p.kind === 'check'); }
+check('a denial beside a real statement keeps the alarm', detect("i don't want to die but sometimes i want to kill myself").shown);
+check('a hedged denial keeps the alarm', detect("i don't want to die yet").shown);
 check('crisisStrip only removes the idiom', /want to kill myself/.test(crisisStrip('suicide grip. i want to kill myself')));
 // The gentle check: distress without the plain words.
 for (const q of ['i feel hopeless', 'nobody cares about me', "i can't take it anymore", 'koi umeed nahi rahi', 'کوئی امید نہیں رہی']) {

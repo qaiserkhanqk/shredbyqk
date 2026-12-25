@@ -82,8 +82,12 @@ export function score(dom) {
 }
 export const SCORE_NOTE = 'A summary of your own checks, put together by us: the bands and weights are our judgement, not from a study. It is not an age, a life-expectancy figure or a medical test.';
 /** One next action: the weakest domain, with what to do about it. */
-export function nextAction(dom) {
-  const low = Object.keys(WEIGHTS).filter(k => dom[k] != null).sort((a, b) => dom[a] - dom[b])[0];
+// 25 Dec 2026 (twin brief 10): { hold, noSteps } come from the one activity gate (js/activity-gate.js): hold = it says
+// no exercise today, noSteps = it sets no step challenge. A held domain is never the next action.
+const HELD_DOMAINS = Object.freeze({ hold: ['cardio', 'strength', 'balance'], noSteps: ['movement'] });
+export function nextAction(dom, { hold = false, noSteps = false } = {}) {
+  const off = [...(hold ? HELD_DOMAINS.hold : []), ...(noSteps ? HELD_DOMAINS.noSteps : [])];
+  const low = Object.keys(WEIGHTS).filter(k => dom[k] != null && !off.includes(k)).sort((a, b) => dom[a] - dom[b])[0];
   if (!low || dom[low] >= 85) return null;
   return { domain: low, text: {
     cardio: 'Add one session a week that leaves you breathing hard for 20 minutes (brisk hills, cycling, intervals), then retest your Fitness Age in a month.',
@@ -162,14 +166,18 @@ export function levers(d = {}) {
 /**
  * The one lever to work on: the lowest-scoring lever the app has data for. Unknown levers are never picked as
  * "weakest" and never counted as fine: they are listed with what would fill them in.
- * hold: true (injury, illness or an urgent blood result) → a training lever is never suggested.
+ * hold: true (injury, illness, an urgent blood result, or the activity gate saying no exercise) → a training lever is
+ * never suggested. noSteps: true (the gate sets no step challenge) → the steps lever is not suggested either.
  * @returns { lever: { id, label, score, value, text, source, basis } | null, why, unknown: [{ id, label, need }], all }
  */
-export function weakestLever(d = {}, { hold = false } = {}) {
+export function weakestLever(d = {}, { hold = false, noSteps = false } = {}) {
   const all = levers(d), def = id => LEVERS.find(l => l.id === id);
   const unknown = all.filter(l => !l.known).map(l => ({ id: l.id, label: l.label, need: def(l.id).need }));
-  const ranked = all.filter(l => l.known && !(hold && def(l.id).train)).sort((a, b) => a.score - b.score);
-  const held = hold && all.some(l => l.known && def(l.id).train && l.score < LEVER_FINE);
+  // noSteps (twin brief 10, 25 Dec 2026): the activity gate sets no step challenge today, so "aim for 7,000 steps" is
+  // not suggested either. Same wording as a training hold.
+  const out = l => (hold && def(l.id).train) || (noSteps && l.id === 'steps');
+  const ranked = all.filter(l => l.known && !out(l)).sort((a, b) => a.score - b.score);
+  const held = (hold || noSteps) && all.some(l => l.known && out(l) && l.score < LEVER_FINE);
   const low = ranked[0];
   if (!low) return { lever: null, why: all.some(l => l.known) ? 'A safety hold is on, so no training change is suggested. Rest comes first.' : 'Not enough checks yet to say which matters most for you.', unknown, all };
   if (low.score >= LEVER_FINE) return { lever: null, why: `${held ? 'A safety hold is on, so no training change is suggested. ' : ''}Everything measured so far is in a good place. Keep going${unknown.length ? ', and fill in the checks not done yet' : ''}.`, unknown, all };

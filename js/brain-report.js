@@ -12,6 +12,7 @@ import { measured } from './readyone.js';
 import { sleepByWakeDay, pickSleepSource, moodByDay } from './daily-inputs.js';
 import { targets } from './nutrition.js';
 import { mindSessions } from './brain-signals.js';
+import { clockMin, clockSpread, hrvSeries, sleepNeed } from './health.js'; // the one clock-spread calculation, one HRV series, sleep by age (25 Dec 2026, twin brief 10 and 15)
 import { isDue as bioScanDue } from './bioscan.js';
 import { monthStory } from './winstory.js';
 import { reportRecords } from './compevidence.js';
@@ -100,11 +101,14 @@ function recovery(S, mk, o = {}) {
   // future readings dropped, one figure a day, and the input with more days in this month (a tie goes to recorded).
   const sl = sleepByWakeDay(S, { now: o.now ?? Date.now() }), inMonth = d => d.startsWith(mk), src = pickSleepSource(sl, inMonth);
   const hrs = src ? sl[src].filter(x => inMonth(x.day)).map(x => x.h) : [];
-  const wake = nights.map(n => n.end).filter(Number.isFinite).map(t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); });
-  const hrv = Object.entries(S.health?.data?.nightly?.hrv_sdnn || S.health?.data?.nightly?.hrv_rmssd || {}).filter(([k]) => k.startsWith(mk)).map(([, v]) => +v.value);
+  // 25 Dec 2026 (twin brief 15). Wake times are clock times: the spread is the circular one from js/health.js (a
+  // straight-line SD gave 764 minutes for eight wake times within ten minutes of midnight). HRV is ONE metric from ONE
+  // source for the month (hrvSeries): an empty SDNN object used to hide valid RMSSD nights, and nothing is ever blended.
+  const wake = nights.filter(n => Number.isFinite(n?.end)).map(n => clockMin(n.end, n.tz));
+  const hs = hrvSeries(S.health?.data?.nightly, inMonth), hrv = hs ? hs.rows.map(([, v]) => v) : [];
   const adjusted = Object.entries(S.dayBrain?.days || {}).filter(([k, d]) => k.startsWith(mk) && Object.keys(d.set || {}).length).length;
   if (hrs.length < 5 && hrv.length < 5) return null;
-  return { sleepH: hrs.length >= 5 ? r1(avg(hrs)) : null, wakeSpread: wake.length >= 7 ? Math.round(sd(wake)) : null, hrv: hrv.length >= 5 ? Math.round(avg(hrv)) : null, adjusted: adjusted || null };
+  return { sleepH: hrs.length >= 5 ? r1(avg(hrs)) : null, wakeSpread: wake.length >= 7 ? Math.round(clockSpread(wake).sd) : null, hrv: hrv.length >= 5 ? Math.round(avg(hrv)) : null, hrvType: hs?.type || null, hrvName: hs?.name || null, hrvSource: hs?.source ?? null, hrvSourceName: hs?.sourceName || null, adjusted: adjusted || null };
 }
 function mind(S, mk, o = {}) {
   const m = moodByDay(S.moodLog, { now: o.now ?? Date.now() }).moods.filter(e => e.day.startsWith(mk)), st = measured(S.readiness).filter(r => monthKey(r.at) === mk && r.stress > 0).map(r => r.stress);
@@ -172,7 +176,7 @@ const FEATURES = [
   ['cardio', 'Conditioning and cardio', (c, p) => [metric('Cardio minutes', c.minutes, p?.minutes), metric('Runs', c.runs, p?.runs), metric('Distance', c.km, p?.km, { unit: ' km', round: 1 }), metric('Resting heart rate', c.rhr, p?.rhr, { unit: ' bpm', better: 'down' })]],
   ['nutrition', 'Nutrition', (c, p) => [metric('Protein target hit', c.proteinHit, p?.proteinHit, { unit: '% of days' }), metric('Days logged', c.days, p?.days),
     metric('Average calories', c.kcal, p?.kcal, { unit: ' kcal', better: null, fmt: v => v.toLocaleString('en-GB') }), metric('Average protein', c.protein, p?.protein, { unit: ' g' }), metric('Weight change', c.weightChange, p?.weightChange, { unit: ' kg', better: null, round: 1 })]],
-  ['recovery', 'Recovery and sleep', (c, p) => [metric('Average sleep', c.sleepH, p?.sleepH, { unit: ' h', round: 1 }), metric('Wake-time spread', c.wakeSpread, p?.wakeSpread, { unit: ' min', better: 'down' }), metric('Average HRV', c.hrv, p?.hrv, { unit: ' ms' }), metric('Days the plan was adjusted', c.adjusted, p?.adjusted, { better: null })]],
+  ['recovery', 'Recovery and sleep', (c, p) => [metric('Average sleep', c.sleepH, p?.sleepH, { unit: ' h', round: 1 }), metric('Wake-time spread', c.wakeSpread, p?.wakeSpread, { unit: ' min', better: 'down' }), metric(`Average ${c.hrvName || 'HRV'}${c.hrvSourceName ? `, ${c.hrvSourceName}` : ''}`, c.hrv, p && p.hrvType === c.hrvType && p.hrvSource === c.hrvSource ? p.hrv : null, { unit: ' ms' }) /* last month is compared only when it is the same metric from the same source */, metric('Days the plan was adjusted', c.adjusted, p?.adjusted, { better: null })]],
   ['mind', 'Mind', (c, p) => [metric('Average mood', c.mood, p?.mood, { unit: '/5', round: 1 }), metric('Average stress', c.stress, p?.stress, { unit: '/7', better: 'down', round: 1 }), metric('Mind sessions', c.sessions, p?.sessions)]],
   ['habits', 'Habits', (c, p) => [metric('Coffee before 1 p.m.', c.caffeine, p?.caffeine, { unit: ' days' }), metric('Morning light', c.light, p?.light, { unit: ' days' }), metric('Wind-down', c.winddown, p?.winddown, { unit: ' days' }), metric('Habits ticked', c.kept, p?.kept)]],
   ['cycle', 'Cycle', (c, p) => [metric('Cycle length', c.length, p?.length, { unit: ' days', better: null }), c.ovulation && { label: 'Ovulation seen', value: c.ovulation, text: c.ovulation + (c.evidence ? ` (${c.evidence})` : ''), arrow: '', change: '' }, c.symptoms && { label: 'Most logged', value: c.symptoms, text: c.symptoms, arrow: '', change: '' }]],
@@ -223,7 +227,7 @@ export function buildReport(S, opts = {}) {
   // Work on next month: up to 2 levers, each with one action.
   const next = [], n = F.nutrition?.raw, tr = F.training?.raw, rc = F.recovery?.raw;
   if (n?.proteinHit != null && n.proteinHit < 70) next.push(`Protein hit on ${n.proteinHit}% of days → add a protein snack or shake on training days`);
-  if (rc?.sleepH != null && rc.sleepH < 7) next.push(`Sleep averaged ${rc.sleepH} h → aim for bed 30 minutes earlier on weeknights`);
+  if (rc?.sleepH != null && rc.sleepH < sleepNeed(p.age, { minor: ctx.minor }).minH) next.push( /* 7 for adults; 8 at 13 to 17, 9 under 13 (CDC, sources.csv 14) */ `Sleep averaged ${rc.sleepH} h → aim for bed 30 minutes earlier on weeknights`);
   if (tr?.planned && tr.sessions / tr.planned < 0.75) next.push(`${tr.sessions} of ${tr.planned} sessions → book your sessions into the calendar like meetings`);
   if (rc?.wakeSpread != null && rc.wakeSpread > 60) next.push(`Wake time varied by about ${rc.wakeSpread} minutes → keep the same wake time at weekends`);
   if (n && n.days < dim / 3 && !ctx.minor) next.push(`Food logged on ${n.days}${unitFor(n.days, ' days')} → log just breakfast and lunch on weekdays`);

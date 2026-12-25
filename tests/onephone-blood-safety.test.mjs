@@ -82,7 +82,9 @@ const ids = r => r.found.map(f => `${f.id}:${f.q || ''}${f.value}${f.unit}`);
 /* ---- 4. Isolated confirmed potassium 7.2: urgent everywhere, even with no age panel, hidden tiles or other gaps ---- */
 {
   const k = E('k', 7.2, 'mmol/L');
-  check('existing QK rule: 7.2 mmol/L is urgent (threshold unchanged, > 6.5)', B.assess(k, 'male').level === 'urgent' && B.marker('k').urgent.above === 6.5);
+  // 25 Dec 2026 (Digital Twin brief 07.01): the line was "above 6.5", so a result of exactly 6.5 mmol/L raised no alert.
+  // It is now "6.5 or more" (UK Kidney Association hyperkalaemia guideline: severe from 6.5). 7.2 is urgent as before.
+  check('potassium rule: 7.2 mmol/L is urgent, and the line is 6.5 or more', B.assess(k, 'male').level === 'urgent' && B.marker('k').urgent.atOrAbove === 6.5 && B.assess(E('k', 6.5, 'mmol/L'), 'male').level === 'urgent');
   const S = { profile: { sex: 'male' }, longevity: { bloods: [k] } };
   const m = lgModel(S, { now, tz: 'Asia/Dubai' });
   check('Longevity: urgent comes first with no age panel', m.next.id === 'urgent' && m.next.suppressReassurance === true, m.next);

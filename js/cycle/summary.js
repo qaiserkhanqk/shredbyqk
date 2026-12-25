@@ -10,6 +10,7 @@ import { pregnantSpans } from './checkins.js';
 import * as M from './model.js';
 import { isDate, diffDays } from './dates.js';
 import { doctorChecks, doctorChecksLines } from './doctorchecks.js';
+import { FLUIDS_QUESTION, HELP_NOW } from './pregnancy.js';
 
 export const SUMMARY_MONTHS = [3, 6, 12, 24];
 
@@ -42,6 +43,9 @@ export function clinicianSummary(s, { today, months = 12 } = {}) {
   const flow = { daysLogged: flowDays, counts: Object.entries(M.FLOW).map(([value, label]) => ({ value, label, days: count('flow', value) })).filter(x => x.days),
     inTheWay: { yes: count('flowImpact', 'yes'), no: count('flowImpact', 'no') } };
   const painImpact = M.categoryOn(s, 'pain') ? { yes: count('painImpact', 'yes'), no: count('painImpact', 'no') } : null;
+  // "Can you keep drinks down?" (25 Dec 2026, Twin brief 06): her own answers, with the days she said No, so the
+  // summary never files the one urgent sign under ordinary nausea counts.
+  const keepFluids = M.categoryOn(s, 'nausea') ? { yes: count('keepFluids', 'yes'), no: count('keepFluids', 'no'), noDates: days.filter(([, d]) => d.keepFluids === 'no').map(([d]) => d).sort() } : null;
   const dc = doctorChecks(s, today);
   const marked = k => [...(s.situationLog || [])].reverse().find(e => e.key === k && e.on)?.at?.slice(0, 10) || null;
   return {
@@ -50,7 +54,7 @@ export function clinicianSummary(s, { today, months = 12 } = {}) {
     cycleStats: used.length ? { count: used.length, shortest: Math.min(...used), longest: Math.max(...used) } : null,
     periodStats: closed.length ? { count: closed.length, shortest: Math.min(...closed), longest: Math.max(...closed) } : null,
     spottingDays: days.filter(([, d]) => d.bleeding === 'spotting').length,
-    flow, painImpact,
+    flow, painImpact, keepFluids,
     doctorChecks: { applicable: dc.applicable, why: dc.why, from: dc.lookback.from, to: dc.lookback.to, checks: dc.checks.map(c => ({ id: c.id, seen: c.seen })) },
     symptoms,
     situations: Object.keys(s.situation || {}).filter(k => s.situation[k] && M.SITUATIONS[k]).map(k => ({ key: k, label: M.SITUATIONS[k].label, marked: marked(k) })),
@@ -80,6 +84,8 @@ export function summaryText(x) {
     ...(x.flow.inTheWay.yes + x.flow.inTheWay.no ? [`"${M.IMPACT_QUESTIONS.flowImpact}" Yes on ${plural(x.flow.inTheWay.yes, 'day')}, no on ${plural(x.flow.inTheWay.no, 'day')}.`] : []),
     ...(x.painImpact && x.painImpact.yes + x.painImpact.no ? [`"${M.IMPACT_QUESTIONS.painImpact}" Yes on ${plural(x.painImpact.yes, 'day')}, no on ${plural(x.painImpact.no, 'day')}.`] : []),
   ];
+  if (x.keepFluids && x.keepFluids.yes + x.keepFluids.no) L.push(`"${FLUIDS_QUESTION}" No on ${plural(x.keepFluids.no, 'day')}${x.keepFluids.noDates.length ? ` (${x.keepFluids.noDates.join(', ')})` : ''}, yes on ${plural(x.keepFluids.yes, 'day')}.`,
+    ...(x.keepFluids.no ? [`  Not being able to keep fluids down is an urgent warning sign. If it is happening now, do not wait for an appointment. ${HELP_NOW}`] : []));
   L.push('', `Points worth raising, from the logs of ${x.doctorChecks.from} to ${x.doctorChecks.to} (figures set against published limits; not a diagnosis)`,
     ...(!x.doctorChecks.applicable ? [`  Not checked. ${x.doctorChecks.why || ''}`.trimEnd()] : x.doctorChecks.checks.length ? doctorChecksLines(x.doctorChecks) : ['  None of the checks were met in these logs. That does not rule anything out.']));
   if (x.symptoms.length) L.push('', 'Symptoms (only the categories switched on; counts are days with that entry)',

@@ -94,11 +94,14 @@ function jumpFrames({ heightM = 0.40, fps = 120, mPerPx = 0.002, noisePx = 0 }) 
   check('gait: result carries the label; 60 fps side-on → good', g60.ok && g60.quality?.level === 'good', JSON.stringify(g60.quality));
   check('gait: 20 fps → poor', !g20.ok || g20.quality?.level === 'poor', JSON.stringify(g20.quality || g20.reason));
 }
+// 25 Dec 2026 (Digital Twin brief, requirement 12): in this fixture the standing foot used to move down with the hip
+// (ankle = hip + 330 px at every depth), so the leg never bent: the hip sank through the floor. The squat counter now
+// needs the standing leg to shorten, so the foot stays planted at y 590. The assertion below is unchanged.
 function slsFrames({ fps = 60, max = 14 } = {}) {
   const frames = []; let t = 0; const W = 720;
   const leg = (px, side, depth, deg) => {
     const [h, k, a] = side === 'L' ? [23, 25, 27] : [24, 26, 28], hip = { x: side === 'L' ? W * 0.56 : W * 0.44, y: 260 + 80 * depth }, toMid = side === 'L' ? -1 : 1, half = deg / 2 * Math.PI / 180;
-    const knee = { x: hip.x + toMid * 170 * Math.tan(half), y: hip.y + 170 }, ank = { x: knee.x - toMid * 160 * Math.tan(half), y: knee.y + 160 };
+    const knee = { x: hip.x + toMid * 170 * Math.tan(half), y: (hip.y + 590) / 2 }, ank = { x: knee.x - toMid * 160 * Math.tan(half), y: 590 };
     px[h] = { ...hip, v: 0.95 }; px[k] = { ...knee, v: 0.95 }; px[a] = { ...ank, v: 0.95 };
   };
   for (const side of ['L', 'R']) for (let r = 0; r < 4; r++) for (let i = 0; i < fps * 2; i++, t += 1000 / fps) {

@@ -277,6 +277,80 @@ export function noiseExcess(mr, mg, mb) {
   return { L2: Math.max(0, now.L ** 2 - ref.L ** 2), a: Math.sqrt(Math.max(0, now.a ** 2 - ref.a ** 2)) };
 }
 
+/* ---------- Grain: is this picture steady enough to read fine detail? (25 Dec 2026, Digital Twin brief, requirement 16) ----------
+ * Auditor's replay: the same synthetic face with brightness noise of SD 0, 1.5, 3, 6, 10 and 14 (of 255) went from
+ * forehead texture 0 to 100 and from 0 to 252 "small dark dots", while the light check passed and the photos counted as
+ * "taken in similar light". Texture and the dot count are pixel-to-pixel differences, and so is camera grain (dim
+ * rooms, digital zoom, heavy compression): from one picture the two cannot be told apart, and three looks at the same
+ * grainy picture agree with each other, so the look-to-look check in js/skinscan.js does not catch it.
+ * grainOf() measures the picture's own grain where the scores are made (L* after the light normalisation, so it is in
+ * the scores' own units and a face that had to be brightened more is judged on the noise it really carries): the
+ * median size of a 3×3 second-difference (Immerkær 1996, "Fast noise variance estimation", Comput Vis Image Underst
+ * 64:300) over skin pixels. The median ignores sparse real detail (a pore, a line, a spot edge) and follows what is
+ * everywhere, which is grain.
+ *   GRAIN.fine  = the grain that by itself moves "visible texture" by 16 points, two of the 8-point steps the app
+ *                 already calls "about the same" (trend(), below) [J]. The figure follows from the texture formula
+ *                 (a 3×3 box leaves 0.752 of the noise SD in |L − mean|, and the formula allows 0.3 before scoring);
+ *                 the 16 is a judgement: the camera noise the scores were set on (NOISE_SD at the reference exposure,
+ *                 grain about 0.65) must stay readable with room to spare, and the auditor's SD 3 must not.
+ *                 Above it, texture and the small-dot count are NOT read for that zone (null, listed in `unread`):
+ *                 unknown, never zero and never "clear".
+ *   GRAIN.heavy = twice that [J]. Nothing is read from the zone, and a picture at this level is refused
+ *                 (js/skinscan.js aggregate: retake in better light), so nothing is saved, compared or acted on.
+ *   Below GRAIN.fine two pictures can still differ in grain. grainAllowance() gives the texture points that difference
+ *   explains; a change is only called once it is larger than the usual 8 points plus that allowance.
+ * These gate what is shown; they say nothing about skin. Photography conditions decide what a skin photo can show, on
+ * every skin tone (Grinnell et al., dermatology photography and diverse populations, PubMed 40238107, sources.csv 26). */
+const TEX_BAND = 16, TEX_GAIN = Math.sqrt(8 / 9) * Math.sqrt(2 / Math.PI); // mean |x − 3×3 mean| of white noise = 0.752 SD
+export const GRAIN = Object.freeze({ fine: +((0.3 + TEX_BAND / 100 * 2.2) / TEX_GAIN).toFixed(3), heavy: +(2 * (0.3 + TEX_BAND / 100 * 2.2) / TEX_GAIN).toFixed(3), signs: Object.freeze(['texture', 'pores']) });
+/** Texture points (0–100) that grain g explains by itself. */
+export const grainPoints = g => Math.max(0, (TEX_GAIN * g - 0.3) / 2.2 * 100);
+/** Grain SD (L* units) over the given pixels: median |3×3 second difference| / (6 × 0.6745). NaN when too few pixels. */
+export function grainOf(Lm, valid, w, h, px) {
+  const v = [];
+  for (const i of px) {
+    const x = i % w, y = (i - x) / w; if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) continue;
+    let ok = 1; for (let dy = -1; dy <= 1 && ok; dy++) for (let dx = -1; dx <= 1; dx++) if (!valid[i + dy * w + dx]) { ok = 0; break; }
+    if (!ok) continue;
+    v.push(Math.abs(Lm[i - w - 1] - 2 * Lm[i - w] + Lm[i - w + 1] - 2 * Lm[i - 1] + 4 * Lm[i] - 2 * Lm[i + 1] + Lm[i + w - 1] - 2 * Lm[i + w] + Lm[i + w + 1]));
+  }
+  return v.length >= 50 ? median(v) / (6 * 0.6745) : NaN;
+}
+export const grainLevel = g => (!Number.isFinite(g) ? 'unknown' : g > GRAIN.heavy ? 'heavy' : g > GRAIN.fine ? 'grainy' : 'ok');
+/** One picture's grain from its scored zones: the median zone (one shadowed zone does not decide it). A picture whose
+ *  zones carry no grain figure (saved before 25 Dec 2026) is 'unknown', which is never treated as 'ok' or as 'heavy'. */
+export function pictureGrain(zones) {
+  const gs = Object.values(zones || {}).filter(z => z?.scores).map(z => z.grain).filter(Number.isFinite);
+  const grain = gs.length ? +median(gs).toFixed(3) : null;
+  return { grain, level: grainLevel(grain ?? NaN) };
+}
+/** Signs that were not read in at least one zone of a check. A face-level figure for such a sign would be the largest of
+ *  fewer zones than last time, which is not the same measurement, so it is not given (faceScores, faceCounts). */
+export const unreadSigns = zones => [...new Set(Object.values(zones || {}).flatMap(z => z?.unread || []))];
+/**
+ * Extra points a texture change must clear before it is called a change, for two checks' zones: the points their grain
+ * difference explains. A check with no grain figure (saved before 25 Dec 2026) gets the largest allowance a readable
+ * picture can need, so an old photo is never the reason a change is announced.
+ */
+export function grainAllowance(zonesA, zonesB) {
+  const a = pictureGrain(zonesA).grain, b = pictureGrain(zonesB).grain;
+  if (a == null || b == null) return Math.ceil(grainPoints(GRAIN.fine));
+  return Math.ceil(Math.abs(grainPoints(a) - grainPoints(b)));
+}
+/** May this sign be compared between two checks? Fine-detail signs need a grain figure on both: a scan saved before
+ *  25 Dec 2026 was never checked for grain, so its texture and dot figures are kept as a record but not compared. */
+export const signComparable = (signId, zonesA, zonesB) => !GRAIN.signs.includes(signId) || (pictureGrain(zonesA).grain != null && pictureGrain(zonesB).grain != null);
+/** 'less visible' | 'more visible' | 'about the same' for one sign between two checks' zones (d = now − before). */
+export function changeWord(signId, d, zonesA, zonesB) {
+  const band = 8 + (signId === 'texture' ? grainAllowance(zonesA, zonesB) : 0);
+  return d <= -band ? 'less visible' : d >= band ? 'more visible' : 'about the same';
+}
+export const GRAIN_TEXT = Object.freeze({
+  retake: 'The picture is too grainy to read. Move to brighter, even light and try again.',
+  fine: 'Fine detail (visible texture and small dark dots) is not shown: this picture is too grainy to read it. Nothing is assumed about it. Retake in brighter, even light to see it.',
+  zone: 'Fine detail here could not be read: the picture was too grainy.',
+});
+
 /**
  * The pixel maths after the zones are known (steps 2–4 above). Exported so the skin-tone fairness check
  * (docs/skin-tone-fairness-2026-12-11.md) runs exactly this code on skin patches without face landmarks.
@@ -318,7 +392,13 @@ export function scoreZones(im, zoneOf, ids) {
       const red = new Uint8Array(w * h); for (const i of px) if (Am[i] > b8A.mean[i] + 6 && Am[i] > medA + 4) red[i] = 1;
       const n = components(red, px, w, h).filter(b => b.length >= 8 && b.length <= 200).length; counts.breakouts = n; sc.breakouts = clamp(n / 6 * 100);
     }
-    out[id] = { pixels: px.length, scores: sc, counts, medL: zL };
+    // Grain gate (requirement 16): fine-detail signs are not read from a grainy zone. Unknown, not zero.
+    // The grain a darker raw face is expected to carry (noiseExcess, already taken off texture and the dot thresholds
+    // above) is taken off here too, so the same camera is not judged grainier on darker skin.
+    const raw = grainOf(Lm, valid, w, h, px), grain = Number.isFinite(raw) ? Math.sqrt(Math.max(0, raw * raw - nx.L2)) : NaN, gl = grainLevel(grain), unread = [];
+    // Heavy grain (or grain that could not be measured): nothing from this zone is a reading. Grainy: fine detail is not.
+    if (gl !== 'ok') for (const sgn of Object.keys(sc)) if (gl !== 'grainy' || GRAIN.signs.includes(sgn)) { sc[sgn] = null; if (sgn in counts) counts[sgn] = null; unread.push(sgn); }
+    out[id] = { pixels: px.length, scores: sc, counts, medL: zL, grain: Number.isFinite(grain) ? +grain.toFixed(3) : null, ...(unread.length ? { unread } : {}), ...(gl !== 'ok' && gl !== 'grainy' ? { noRead: true } : {}) };
   });
   return out;
 }
@@ -348,22 +428,26 @@ export function analyseFace(img, lm) {
     if (out[ue]?.scores && out[ch]?.scores) out[ue].scores.underEye = clamp((out[ch].medL - out[ue].medL - 2) / 12 * 100);
     else if (out[ue]?.scores) out[ue].scores.underEye = null;
   }
-  for (const z of Object.values(out)) delete z.medL;
+  for (const z of Object.values(out)) { if (z.noRead && z.scores && 'underEye' in z.scores) { z.scores.underEye = null; z.unread.push('underEye'); } delete z.medL; delete z.noRead; }
   // Outlines back in the caller's picture pixels (for the overlay).
   const back = pg => pg.map(p => ({ x: p.x / scale, y: p.y / scale }));
-  return { zones: out, polygons: Object.fromEntries(ids.map(id => [id, back(zones[id])])), light: lightStats(img, lm), scale };
+  const pg = pictureGrain(out);
+  // A heavily grainy picture is refused as a whole: no zone of it gives a reading, whatever that zone's own figure.
+  if (pg.level === 'heavy') for (const z of Object.values(out)) if (z.scores) { for (const k of Object.keys(z.scores)) z.scores[k] = null; for (const k of Object.keys(z.counts || {})) z.counts[k] = null; z.unread = Object.keys(z.scores); }
+  return { zones: out, polygons: Object.fromEntries(ids.map(id => [id, back(zones[id])])), light: lightStats(img, lm), scale, grain: pg.grain, grainLevel: pg.level };
 }
 
 /* ---------- Summary and trend ---------- */
 /** Face-level score for each sign: the zone where it is most visible (a sign on one cheek is not averaged away). */
 export function faceScores(zones) {
   const o = {};
-  for (const s of SIGNS) { const v = Object.values(zones || {}).map(z => z.scores?.[s.id]).filter(x => x != null); o[s.id] = v.length ? Math.max(...v) : null; }
+  const un = unreadSigns(zones);
+  for (const s of SIGNS) { const v = Object.values(zones || {}).map(z => z.scores?.[s.id]).filter(x => x != null); o[s.id] = v.length && !un.includes(s.id) ? Math.max(...v) : null; }
   return o;
 }
 /** Total counted blobs over the face for counted signs (pores, breakouts). */
 export function faceCounts(zones) {
-  const o = {}; for (const s of SIGNS.filter(x => x.counted)) { const v = Object.values(zones || {}).map(z => z.counts?.[s.id]).filter(x => x != null); o[s.id] = v.length ? v.reduce((a, b) => a + b, 0) : null; }
+  const o = {}, un = unreadSigns(zones); for (const s of SIGNS.filter(x => x.counted)) { const v = Object.values(zones || {}).map(z => z.counts?.[s.id]).filter(x => x != null); o[s.id] = v.length && !un.includes(s.id) ? v.reduce((a, b) => a + b, 0) : null; }
   return o;
 }
 /** What a phone photo can and can't show (said in the report, every time). */
@@ -375,7 +459,7 @@ export const CAN_SEE = Object.freeze({
 /** The 2–3 most noticeable visible signs, with where they show most. */
 export function summary(zones) {
   const fs = faceScores(zones), top = SIGNS.filter(s => fs[s.id] != null && fs[s.id] >= 25).sort((a, b) => fs[b.id] - fs[a.id]).slice(0, 3);
-  if (!top.length) return [{ id: null, text: 'No visible sign stood out in this photo.' }];
+  if (!top.length) return [{ id: null, text: unreadSigns(zones).length ? GRAIN_TEXT.fine : 'No visible sign stood out in this photo.' }];
   return top.map(s => {
     const where = ZONES.filter(z => zones[z.id]?.scores?.[s.id] >= 25).sort((a, b) => zones[b.id].scores[s.id] - zones[a.id].scores[s.id]).slice(0, 2).map(z => z.label.replace(/ \(.*\)/, '').toLowerCase());
     const n = s.counted ? faceCounts(zones)[s.id] : null;
@@ -389,7 +473,7 @@ export function trend(checks) {
   const prev = [...xs.slice(0, -1)].reverse().find(c => similarLight(c.light, cur.light));
   if (!prev) return { prev: null, rows: [], note: xs.length > 1 ? 'Your earlier checks were taken in different light, so they can\'t be compared fairly. Use the same spot and time of day.' : null };
   const a = faceScores(prev.zones), b = faceScores(cur.zones);
-  const rows = SIGNS.filter(s => a[s.id] != null && b[s.id] != null).map(s => { const d = b[s.id] - a[s.id]; return { id: s.id, label: s.label, before: a[s.id], now: b[s.id], change: d, word: d <= -8 ? 'less visible' : d >= 8 ? 'more visible' : 'about the same' }; });
+  const rows = SIGNS.filter(s => a[s.id] != null && b[s.id] != null && signComparable(s.id, prev.zones, cur.zones)).map(s => { const d = b[s.id] - a[s.id]; return { id: s.id, label: s.label, before: a[s.id], now: b[s.id], change: d, word: changeWord(s.id, d, prev.zones, cur.zones) }; });
   return { prev, rows, note: 'Light, angle and camera move these numbers too. A change under 8 points is shown as "about the same".' };
 }
 
@@ -420,10 +504,10 @@ export function sinceStart(checks) {
   // The lines only join checks taken in light similar to today's (15 Dec 2026 audit: a line through photos in different
   // light draws a change the light made). Other checks stay as dated photos, not as points on the line.
   const same = xs.filter(c => c === cur || similarLight(c.light, cur.light));
-  const series = SIGNS.filter(s => !s.counted).map(s => ({ id: s.id, label: s.label, points: same.map(c => ({ at: c.at, v: faceScores(c.zones)[s.id] })).filter(p => p.v != null) })).filter(x => x.points.length >= 2);
+  const series = SIGNS.filter(s => !s.counted).map(s => ({ id: s.id, label: s.label, points: same.filter(c => signComparable(s.id, c.zones, cur.zones)).map(c => ({ at: c.at, v: faceScores(c.zones)[s.id] })).filter(p => p.v != null) })).filter(x => x.points.length >= 2);
   // No check in similar light: nothing is compared, so no "more" or "less visible" here either (13 Dec 2026 review,
   // skin-genetics.md P1 photography). The photos stay as dated references.
-  const rows = !fair ? [] : SIGNS.filter(s => !s.counted && a[s.id] != null && b[s.id] != null).map(s => { const d = b[s.id] - a[s.id]; return { id: s.id, label: s.label, start: a[s.id], now: b[s.id], change: d, word: d <= -8 ? 'less visible' : d >= 8 ? 'more visible' : 'about the same' }; });
+  const rows = !fair ? [] : SIGNS.filter(s => !s.counted && a[s.id] != null && b[s.id] != null && signComparable(s.id, base.zones, cur.zones)).map(s => { const d = b[s.id] - a[s.id]; return { id: s.id, label: s.label, start: a[s.id], now: b[s.id], change: d, word: changeWord(s.id, d, base.zones, cur.zones) }; });
   return { base, cur, days, count: xs.length, sameLight: same.length, fairLight: !!fair, rows, series,
     note: fair ? 'Compared with your first check in similar light. Light, angle and camera move these numbers too.' : 'Your earlier checks were taken in different light, so they are not compared. Retake in the same spot and time of day, or keep them as dated references.' };
 }

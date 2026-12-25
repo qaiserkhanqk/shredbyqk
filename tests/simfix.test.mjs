@@ -74,7 +74,9 @@ const at = (k, h = 8) => Date.parse(`${k}T${String(h).padStart(2, '0')}:00:00`);
     ['supplements settings', { profile: { age: 40 }, food: { supp: { flags: ['meds'] } } }],
   ]) {
     const c = SUPP.contextOf(S), [card] = SUPP.fromBloods([row], c);
-    ok(`B3: ${what} → food first, no dose`, card && !card.supplement && card.food.length && /pharmacist/.test(card.line), card);
+    // 25 Dec 2026 (Digital Twin brief 07.03): the line had to name the pharmacist. In pregnancy the reviewer is now the
+    // doctor or midwife (the prescriber decides), so either reviewer is accepted; still food first and still no dose.
+    ok(`B3: ${what} → food first, no dose`, card && !card.supplement && card.food.length && /pharmacist|doctor or midwife/.test(card.line) && !/\bstop (one|it|taking)/i.test(card.line), card);
   }
   const cyc = SUPP.fromBloods([row], SUPP.contextOf({ profile: { age: 30 } }, { cycleStatus: 'pmos' }))[0];
   ok('B3: cycle status PMOS → food first', !cyc.supplement && /PMOS/.test(cyc.line), cyc);
@@ -97,7 +99,9 @@ const at = (k, h = 8) => Date.parse(`${k}T${String(h).padStart(2, '0')}:00:00`);
   const full = SUPP.fromBloods([row], { age: 30, flags: [], confirmedNone: true, mine: [{ name: 'Folic acid', dose: '1000 mcg' }] })[0];
   ok('B4: 1,000 µg already → no extra dose, a clash', !full.supplement && /upper limit/.test(full.clash), full);
   const part = SUPP.fromBloods([row], { age: 30, flags: [], confirmedNone: true, mine: [{ name: 'Folic acid', dose: '800 mcg' }] })[0];
-  ok('B4: 800 µg already → at most 200 µg more', part.supplement?.top === 200 && /up to 200 µg a day/.test(part.supplement.dose) && /at most 200 µg more/.test(part.clash), part);
+  // 25 Dec 2026 (Digital Twin brief 07.04): this used to expect "up to 200 µg a day", the room left under the upper
+  // limit offered as a dose. An upper limit is not a dose: when the table dose would pass the limit nothing is added.
+  ok('B4: 800 µg already → nothing added, and the pharmacist or doctor is named', !part.supplement && /would go over the upper limit/.test(part.clash) && /Don\'t add more; ask your pharmacist or doctor/.test(part.clash) && !/at most|up to \d/.test(part.clash), part);
   ok('B4: the check flags one product over the limit', SUPP.check({ name: 'Folic acid', dose: '5 mg' }, { age: 30, flags: [] }).kind === 'above');
 }
 
@@ -106,9 +110,12 @@ const at = (k, h = 8) => Date.parse(`${k}T${String(h).padStart(2, '0')}:00:00`);
   const row = { id: 'vitd', name: 'Vitamin D', value: 38, unit: 'nmol/L', band: 'borderline', side: 'low', date: '2026-12-01' };
   // 13 Dec 2026 review (clinical.md medication): doses need the explicit "none" answer (confirmedNone).
   const c = SUPP.fromBloods([row], { age: 30, flags: [], confirmedNone: true, mine: [{ name: 'Vitamin D3', dose: '2000 IU' }] })[0];
-  ok('B8: dose says 2,000 IU, as the clash does', /up to 2,000 IU a day with a meal/.test(c.supplement.dose) && /at most 2,000 IU more/.test(c.clash), c);
+  // 25 Dec 2026 (Digital Twin brief 07.04): this used to expect "up to 2,000 IU" more on top of 2,000 IU already taken
+  // (a total at the upper limit). With vitamin D already taken the app now adds nothing; the one number left is the total.
+  ok('B8: vitamin D already taken → nothing added, one number (the total taken)', !c.supplement && /You already take 2,000 IU a day/.test(c.clash) && /adds nothing/.test(c.clash) && !/at most|up to/.test(c.clash), c);
   const free = SUPP.fromBloods([row], { age: 30, flags: [], confirmedNone: true, mine: [] })[0];
-  ok('B8: nothing taken → the table dose', free.supplement.dose === 'up to 4,000 IU a day with a meal' && !free.clash, free);
+  // 25 Dec 2026 (Digital Twin brief 07.04): the table dose was "up to 4,000 IU", the upper limit; it is 2,000 IU, as in Food.
+  ok('B8: nothing taken → the table dose (2,000 IU, the same line as Food)', free.supplement.dose === SUPP.VITD_LOW_DOSE && /^2,000 IU a day/.test(free.supplement.dose) && !free.clash, free);
 }
 
 /* ---- B5: bloods past their retest date are shown but change nothing ---- */
