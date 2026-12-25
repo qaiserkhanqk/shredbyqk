@@ -3537,7 +3537,7 @@ function holdGuard() {
   if (!again.ok && HARD_STOPS.includes(again.reason)) { toast(again.text || 'Training is off today. Open Home to see why.'); renderNext(); return true; }
   return false;
 }
-const HARD_STOPS = ['doctor', 'safety-stop', 'medical', 'warning', 'ill'];
+const HARD_STOPS = ['unchecked', 'doctor', 'safety-stop', 'medical', 'warning', 'ill']; // 25 Dec 2026: 'unchecked' = the safety check did not arrive (js/decision.js v2)
 function openOverview() {
   if (!planWaited && !dayBrainUI.decision?.()) { planWaited = true; return Promise.resolve(dayBrainUI.refresh?.()).catch(() => null).then(() => openOverview()); }
   // 23 Dec 2026: a check-in or safety fact changed since today's decision was made: decide again first, once (js/brain-today-ui.js stale).

@@ -23,14 +23,28 @@ import * as BRK from './barrier.js';
 import * as OPP from './opportunity.js';
 import * as LEDGER from './plan-ledger.js';
 import { isoDay, TTL_MS } from './plan-change.js';
+import * as COORD from './twin-coord.js';
 
-export const DECISION_VERSION = 1;
+export const DECISION_VERSION = 2;
+// 25 Dec 2026 (Digital Twin brief, section 04). Version 2:
+//   • A safety check that did not arrive is never read as permission: with no gate, every exercise, rehab-start, step
+//     and plan-change action is blocked with reason 'unchecked'. Help, logging, history and calm stay open.
+//   • Starting a rehab session ('start-rehab') and a step or walk challenge ('step-challenge') are their own actions.
+//     Opening the rehab page ('rehab') is still care and is never blocked.
+//   • The record carries the departments' contributions, the member's personalisation choice and the task list
+//     (js/twin-coord.js). They are part of the revision, so the same facts always give the same decision.
+export const UNCHECKED_TEXT = 'Today\'s safety check could not be read, so training is not offered yet. Help, logging and your history are open. Close and reopen the app; if this stays, tell your coach.';
+// [J] reasons that stop a rehab session from starting: the rehab screen's own pauses and warnings, and a doctor's hold
+// (which includes an urgent finding a department recorded, js/exercise-safety.js urgentOpen). A day off, a pause or an
+// ill day do not stop a rehab session here; the rehab screen keeps its own checks.
+export const REHAB_STOPS = Object.freeze(['unchecked', 'doctor', 'safety-stop', 'medical', 'warning']);
 export const MIN_MINUTES = 20; // [J] the same floor "Something changed?" uses (BARRIER.minMinutes in js/barrier.js; tests/decision.test.mjs keeps the two equal). A literal, because barrier.js reaches this file through brain-today.js, so reading BARRIER here at load time fails.
 const LOG_KEEP = 60, DAYS_KEEP = 35; // [J] about a month of daily records and two months of changes, on the phone
 
 /** Every action a screen, a link or a voice command may ask for. Exercise actions are the ones a restriction stops. */
 export const ACTIONS = Object.freeze({
   'start-workout': 'exercise', 'next-set': 'exercise', 'max-test': 'exercise', 'record-movement': 'exercise',
+  'start-rehab': 'rehab', 'step-challenge': 'steps',
   'shorter-today': 'plan', 'move-today': 'plan', 'rest-today': 'care',
   'log-set-done': 'record', 'log-food': 'record', 'check-in': 'record', 'review-history': 'record',
   'calm': 'care', 'rehab': 'care', 'help': 'care', 'talk': 'care',
@@ -65,26 +79,42 @@ export function decide(S, facts = {}) {
   const { now, day, member = BRK.accountOf(S), planRev = '0', gate = null, brain = null, session = null, step = null, checkin = null, missing = [] } = facts;
   const also = cleanAlso(facts.also);
   const k = isoDay(day);
-  const restrictions = [...(gate?.reasons || [])].filter(r => r !== 'rehab');
-  const exerciseOff = gate ? !gate.exercise : false;
+  // v2: what the departments handed in (js/twin-coord.js collect: validated, permission-checked, order-independent).
+  const permission = facts.permission && Number.isFinite(facts.permission.version) ? facts.permission : { version: 0, on: false, cats: {} };
+  const co = COORD.collect(facts.contributions || [], { subject: member, now, permission });
+  const unchecked = !gate; // no answer from js/activity-gate.js: never "cleared"
+  const restrictions = unchecked ? ['unchecked'] : [...(gate.reasons || [])].filter(r => r !== 'rehab');
+  const exerciseOff = unchecked ? true : !gate.exercise;
+  const offReason = unchecked ? 'unchecked' : gate.reason, offText = unchecked ? UNCHECKED_TEXT : gate.text;
+  const rehabStop = restrictions.find(r => REHAB_STOPS.includes(r)) || null, stepsOff = unchecked ? true : !gate.steps;
   const ex = k ? OPP.exceptionOn(S, k) : null, timeEx = ex?.kind === 'time' ? ex : null;
   const locked = !!brain?.locked;
-  const inputs = { plan: String(planRev), gate: (gate?.reasons || []).join('+') || 'clear', checkin: checkin?.at || 0, level: checkin?.level || null,
+  const inputs = { plan: String(planRev), gate: unchecked ? 'unchecked' : (gate.reasons || []).join('+') || 'clear', checkin: checkin?.at || 0, level: checkin?.level || null,
     brain: (brain?.changes || []).filter(c => !c.undone).map(c => `${c.setting}=${c.value}`).sort().join(','), lock: locked,
-    session: session ? `${session.id}|${session.fullMinutes || session.minutes || 0}|${session.started ? 's' : ''}${session.done ? 'd' : ''}` : 'none', time: timeEx ? `${timeEx.mins}@${timeEx.at || 0}` : '', ...(also.length ? { also: also.map(a => `${a.kind}:${a.title}:${a.done ? 'd' : ''}`).join('|') } : {}) };
+    session: session ? `${session.id}|${session.fullMinutes || session.minutes || 0}|${session.started ? 's' : ''}${session.done ? 'd' : ''}` : 'none', time: timeEx ? `${timeEx.mins}@${timeEx.at || 0}` : '', ...(also.length ? { also: also.map(a => `${a.kind}:${a.title}:${a.done ? 'd' : ''}`).join('|') } : {}),
+    ...(permission.version ? { perm: permission.version } : {}), ...(Object.keys(co.vector).length ? { src: co.vector } : {}) };
   const hash = hashOf([member, k, inputs]);
   const prev = S?.decision?.days?.[k], revision = prev ? (prev.hash === hash ? prev.rev : prev.rev + 1) : 1;
 
   const permitted = [], blocked = [];
   for (const [a, kind] of Object.entries(ACTIONS)) {
     let why = null;
-    if (kind === 'exercise' && exerciseOff) why = gate.reason;
+    if (kind === 'exercise' && exerciseOff) why = offReason;
+    else if (kind === 'rehab' && rehabStop) why = rehabStop;
+    else if (kind === 'steps' && stepsOff) why = offReason || 'rehab';
     else if (a === 'shorter-today' || a === 'move-today') {
-      if (exerciseOff) why = gate.reason; else if (!session?.planned) why = 'no-session'; else if (session.done) why = 'done';
+      if (exerciseOff) why = offReason; else if (!session?.planned) why = 'no-session'; else if (session.done) why = 'done';
       else if (locked) why = 'coach-lock'; else if (a === 'shorter-today' && session.started) why = 'started';
     } // a second workout in a day stays allowed: a finished session blocks nothing here
+    // A department's own restriction on one action (never widened to other actions, never a positive permission).
+    if (!why && co.accepted.some(c => c.kind === 'restriction' && c.action === a)) why = 'department';
     if (why) blocked.push({ action: a, reason: why }); else permitted.push(a);
   }
+  // Today's tasks: what the departments proposed or are waiting on, merged with what the member already answered.
+  const endOfDay = k ? (() => { const [y, m, dd] = k.split('-').map(Number); return new Date(y, m - 1, dd + 1).getTime(); })() : null;
+  const fresh = COORD.planTasks(co.accepted, { subject: member, day: k, decisionRev: revision, planRev, permissionVersion: permission.version, endOfDay });
+  const tk = COORD.reconcile(S?.decision?.tasks || {}, fresh, { now, day: k, blockedActions: blocked.map(b => b.action) });
+  const openTasks = tk.tasks.filter(COORD.isOpen).filter(t => t.state !== 'blocked' && t.state !== 'deferred');
 
   const minutes = session?.planned ? { planned: session.fullMinutes || session.minutes || null, today: timeEx ? timeEx.mins : (session.minutes || null), changedBy: timeEx ? 'you' : null } : null;
   // One next action. A restriction always decides it; otherwise Home's own step stands (never recomputed here).
@@ -93,7 +123,7 @@ export function decide(S, facts = {}) {
   const alternative = exerciseOff ? { act: 'calm', label: 'A calm minute' }
     : session?.planned && !session.done && !session.started && !locked && !timeEx ? { act: 'shorter-today', label: 'Short on time today?' }
       : timeEx ? { act: 'undo-shorter', label: 'Back to the full session' } : null;
-  const reason = exerciseOff ? (gate.text || 'Training is off today.') : timeEx ? `You chose about ${timeEx.mins} minutes for today.` : (step?.why || '');
+  const reason = exerciseOff ? (offText || 'Training is off today.') : timeEx ? `You chose about ${timeEx.mins} minutes for today.` : (step?.why || '');
   const limits = [...missing];
   if (!checkin) limits.push('No check-in today, so how you feel is unknown.');
   const evidence = [
@@ -105,13 +135,19 @@ export function decide(S, facts = {}) {
   return Object.freeze({ v: DECISION_VERSION, id: `d:${member}:${k}:${hash}`, member, day: k, revision, hash, basePlan: String(planRev), inputs: Object.freeze(inputs),
     restricted: exerciseOff, restrictions: Object.freeze(restrictions), permitted: Object.freeze(permitted), blocked: Object.freeze(blocked),
     primary: Object.freeze(primary), alternative: alternative && Object.freeze(alternative), reason, limits: Object.freeze(limits), also: Object.freeze(also),
+    policy: `decision-${DECISION_VERSION}+coord-${COORD.COORD_VERSION}`, permission: Object.freeze({ version: permission.version, on: !!permission.on }),
+    sources: co.vector, departments: co.byDept, refused: co.refused, tasks: Object.freeze(tk.tasks), taskStore: tk.store,
+    next: openTasks[0] || null, deferred: Object.freeze(tk.tasks.filter(t => t.state === 'deferred' || t.state === 'blocked')), expiresAt: endOfDay,
     minutes: minutes && Object.freeze(minutes), locked, reviewAt: k ? `${OPP.keyAdd(k, 1)}T00:00` : null, evidence: Object.freeze(evidence), at: now });
 }
 /** Store the revision of today's decision (what "has anything changed?" is compared with). Returns true when new. */
 export function remember(S, d) {
   if (!d?.day) return false;
   const st = state(S), prev = st.days[d.day];
-  if (prev?.hash === d.hash) return false;
+  // v2: today's task states (ids and states only; no private value is kept here). Yesterday's are pruned.
+  let tasksChanged = false;
+  if (d.taskStore) { const keep = Object.fromEntries(Object.entries(d.taskStore).filter(([, v]) => v.day === d.day)); if (JSON.stringify(keep) !== JSON.stringify(st.tasks || {})) { if (Object.keys(keep).length) st.tasks = keep; else delete st.tasks; tasksChanged = true; } }
+  if (prev?.hash === d.hash) return tasksChanged;
   st.days[d.day] = { hash: d.hash, rev: d.revision, id: d.id, at: d.at };
   const cut = OPP.keyAdd(d.day, -DAYS_KEEP);
   for (const k of Object.keys(st.days)) if (k < cut) delete st.days[k];
@@ -119,7 +155,9 @@ export function remember(S, d) {
 }
 /** The check an action runs again at the moment it happens. */
 export function can(d, action) {
-  if (!d || !(action in ACTIONS)) return { ok: false, reason: 'unknown' };
+  // 25 Dec 2026: an own-property check. `in` also answered yes for 'constructor' and 'toString', so a made-up action
+  // name could pass the allowlist (found by tests/decision-v2.test.mjs).
+  if (!d || typeof action !== 'string' || !Object.prototype.hasOwnProperty.call(ACTIONS, action)) return { ok: false, reason: 'unknown' };
   const b = d.blocked.find(x => x.action === action);
   return b ? { ok: false, reason: b.reason, text: d.restricted ? d.reason : '' } : { ok: true };
 }
@@ -152,7 +190,8 @@ export function parseMinutes(text) {
  */
 export function timeProposal(S, minutes, ctx = {}) {
   const { now, day, account = BRK.accountOf(S), planRev = '0', gate = null, session = null, locked = false, items = null } = ctx, k = isoDay(day);
-  if (gate && !gate.exercise) return { ok: false, reason: 'restricted', text: gate.text };
+  if (!gate) return { ok: false, reason: 'restricted', unchecked: true, text: UNCHECKED_TEXT }; // v2: no safety answer, no offer
+  if (!gate.exercise) return { ok: false, reason: 'restricted', text: gate.text };
   if (!session?.planned) { const o = alsoText({ also: cleanAlso(ctx.also) }); return o ? { ok: false, reason: 'no-session', other: true, text: `Today's plan is ${o}, not a gym session. Change its length on its own screen.` } : { ok: false, reason: 'no-session', text: 'There is no session planned today.' }; }
   if (session.done) return { ok: false, reason: 'done', text: 'Today\'s session is already done.' };
   if (session.started) return { ok: false, reason: 'started', text: 'A workout is in progress. Use "Short on time?" inside it.' };
@@ -190,7 +229,7 @@ export function invalidate(S, ctx = {}) {
   //   'coach-lock'  the coach set today's session after the preview (ctx.locked)
   const told = Object.prototype.hasOwnProperty.call(ctx, 'session');
   const swapped = () => !!session && ((p.sessionId && session.id !== p.sessionId) || (p.sig && (!p.sigItems || Array.isArray(ctx.items)) && sigOf(session, p.sigItems ? ctx.items : null) !== p.sig));
-  const why = gate && !gate.exercise ? 'restricted' : p.account !== account ? 'account' : String(planRev) !== p.baseRev ? 'stale'
+  const why = !gate || !gate.exercise ? 'restricted' : p.account !== account ? 'account' : String(planRev) !== p.baseRev ? 'stale'
     : now > p.expiresAt || (day && isoDay(day) !== p.day) ? 'expired'
       : told && !session?.planned ? 'no-session' : told && swapped() ? 'replaced'
         : session?.started ? 'started' : session?.done ? 'done' : ctx.locked ? 'coach-lock' : null;
@@ -214,7 +253,7 @@ export function applyTime(S, proposal, choice, ctx = {}) {
   if (st.pending?.id !== proposal.id) return { ok: false, reason: st.pending ? 'superseded' : 'closed' };
   if (!Object.prototype.hasOwnProperty.call(ctx, 'session')) return { ok: false, reason: 'no-session' }; // accepting needs today's session, stated
   const why = invalidate(S, ctx);
-  if (why) return { ok: false, reason: why, text: why === 'restricted' ? ctx.gate?.text || '' : '' };
+  if (why) return { ok: false, reason: why, text: why === 'restricted' ? (ctx.gate ? ctx.gate.text || '' : UNCHECKED_TEXT) : '' };
   if (choice === 'keep') { st.applied[proposal.id] = now; st.pending = null; log(st, { id: proposal.id, at: now, day: proposal.day, op: 'shorten', from: proposal.from, to: proposal.to, decision: 'keep' }); return { ok: true, change: null }; }
   if (choice !== 'accept') return { ok: false, reason: 'not-offered' };
   const line = `Today: about ${proposal.to.minutes} minutes. Main lifts stay; extras go first. Your usual plan stays as it is.`;
@@ -279,6 +318,28 @@ export function forTwin(d) {
  * shorter and the two lengths. Never why, never which restriction, never a private signal. (The lighter-session and
  * hold lines a coach already gets come from js/brain-today.js forSync, unchanged.)
  */
+/**
+ * The Twin's "Why today?" for the member's own private screen: the departments that contributed, with dates and
+ * honest states, the tasks by department, what is waiting, and what would change the answer. No score.
+ */
+export function forWhy(d) {
+  if (!d) return null;
+  const deps = Object.values(d.departments || {}).map(x => ({ dept: x.dept, name: x.name, line: x.line, facts: [...x.facts], missing: [...x.missing], waiting: [...x.waiting], offered: [...x.offered], updatedAt: x.updatedAt, states: [...x.states], withheld: x.withheld }));
+  const changes = [];
+  if (d.restricted) changes.push('When the restriction is cleared, training is offered again.');
+  if (!d.restricted && d.limits.length) changes.push('A check-in today would let the plan fit how you feel.');
+  if (d.minutes && !d.minutes.changedBy && d.permitted.includes('shorter-today')) changes.push('Telling the app how many minutes you have changes today\'s session only.');
+  return { day: d.day, revision: d.revision, restricted: d.restricted, reason: d.reason, next: d.primary, alternative: d.alternative, limits: [...d.limits],
+    departments: deps, tasks: d.tasks.map(t => ({ id: t.id, dept: t.dept, reason: t.reason, state: t.state, minutes: t.minutes })), changes, reviewAt: d.reviewAt, personalised: !!d.permission?.on };
+}
+/**
+ * For rewards, the leaderboard, challenges, notifications and any shared display: whether activity may be promoted
+ * today, and nothing else. Never a reason, a department or a private signal. No gate answer means "do not promote".
+ */
+export function forShared(d) {
+  if (!d) return { promote: false, steps: false };
+  return { promote: !d.restricted && d.permitted.includes('start-workout'), steps: d.permitted.includes('step-challenge') };
+}
 export function forCoach(S, day) {
   const k = isoDay(day), ex = k ? OPP.exceptionOn(S, k) : null;
   if (ex?.kind !== 'time') return null;

@@ -1,0 +1,53 @@
+// What each department hands to today's decision (Digital Twin brief, 25 Dec 2026, section 03, contract A). Pure:
+// no DOM, no storage, no clock. js/app.js gathers the plain facts (it already has them for Home); this file only puts
+// them into the one contract (js/twin-coord.js contribution). Nothing is worked out here and no rule lives here.
+//
+// A department that this build does not have, or that keeps its records to itself, sends nothing or says so:
+//   • Cycle, blood results, Longevity, genes, skin and supplements never send a value. They are private to their own
+//     screens (js/twin-consent.js NEVER_JOINED). If one of them needs activity held back, it does that through
+//     js/exercise-safety.js setUrgent and the one activity gate, with a line that names nothing.
+//   • Missing is said as missing ('unavailable'), never as zero.
+//
+// f: { now, day, member, session, also, checkin, brain, timeChosen, sleep: { hours, source, at } | null | undefined,
+//      meals: number | null, water: { ml, at } | null, mood: { score, at } | null, coach: { locked } | null }
+// `undefined` for a department means "this caller did not look", and nothing is sent for it.
+const hrs = h => `${Math.round(h * 10) / 10} hours`;
+
+export function contributions(f = {}) {
+  const { now, member: subject, session, also = [], checkin, brain } = f, out = [];
+  const add = c => out.push({ subject, rev: '1', at: now, purposes: ['today-plan', 'explain'], ...c });
+
+  // Training: its own basic facts. No cross-department permission is needed for Training to say what is planned.
+  if (session?.planned) {
+    add({ dept: 'training', id: `session:${session.id}`, kind: 'proposal', own: true, action: 'start-workout', rev: `${session.fullMinutes || session.minutes || 0}|${session.started ? 's' : ''}${session.done ? 'd' : ''}`,
+      label: session.done ? 'Today\'s gym session is done' : session.started ? 'A workout is in progress' : `Gym session planned, about ${session.minutes || session.fullMinutes || '?'} min`,
+      task: { op: 'open-training', args: {}, minutes: session.minutes || session.fullMinutes || null, need: 'timed', expect: 'a saved workout', done: session.done ? `session:${session.id}` : null } });
+  } else if (session !== undefined) add({ dept: 'training', id: 'no-session', kind: 'observation', own: true, status: 'not-applicable', label: 'No gym session planned today' });
+  for (const a of also) {
+    if (!a?.title) continue;
+    const dept = a.kind === 'run' ? 'running' : 'rehab';
+    add({ dept, id: `${a.kind}:${a.title}`, kind: 'proposal', own: true, action: a.kind === 'run' ? 'start-workout' : 'start-rehab', rev: a.done ? 'd' : 'p',
+      label: a.done ? `${a.kind === 'run' ? 'Run' : 'Rehab'} done: ${a.title}` : `${a.kind === 'run' ? 'Run' : 'Rehab'} planned: ${a.title}`,
+      task: { op: a.kind === 'run' ? 'open-run' : 'open-rehab', args: {}, need: 'timed', expect: a.kind === 'run' ? 'a saved run' : 'a saved rehab session', done: a.done ? `${a.kind}:${a.title}` : null } });
+  }
+  // Check-in: answered, or one short question, asked only while it can still shape a session that has not started.
+  if (checkin) add({ dept: 'checkin', id: 'today', kind: 'observation', own: true, at: checkin.at, rev: String(checkin.at), value: checkin.level || 'answered', quality: 'reported', label: 'You answered today\'s check-in' });
+  else if (checkin === null && session?.planned && !session.started && !session.done)
+    add({ dept: 'checkin', id: 'ask', kind: 'check', own: true, label: 'How do you feel today? One tap shapes today\'s session.', task: { op: 'open-checkin', args: {}, minutes: 1, need: 'follow-up', expect: 'your answer' } });
+  else if (checkin === null) add({ dept: 'checkin', id: 'none', kind: 'missing', own: true, status: 'unavailable', label: 'No check-in today' });
+  // What the day plan already changed for today (js/brain-today.js): said as a fact, private details left out.
+  const applied = (brain?.changes || []).filter(c => !c.undone && !c.private);
+  if (applied.length) add({ dept: 'checkin', id: 'adjusted', kind: 'observation', own: true, rev: applied.map(c => `${c.setting}=${c.value}`).sort().join(','), value: applied.length, label: 'Today\'s session was adjusted from your check-in or records' });
+  if (brain?.locked) add({ dept: 'coach', id: 'lock', kind: 'observation', own: true, value: true, label: 'Your coach set today\'s session' });
+  if (f.timeChosen) add({ dept: 'schedule', id: 'minutes', kind: 'observation', own: true, rev: String(f.timeChosen), value: f.timeChosen, unit: 'min', quality: 'reported', label: `You chose about ${f.timeChosen} minutes for today` });
+
+  // Joined-up facts: used only with the member's separate permission (js/twin-consent.js), refused otherwise.
+  if (f.sleep) add({ dept: 'sleep', id: 'last-night', kind: 'observation', at: f.sleep.at || now, rev: String(f.sleep.hours), value: f.sleep.hours, unit: 'h', method: f.sleep.source || null, quality: f.sleep.source === 'recorded' ? 'measured' : 'reported', label: `Last night: ${hrs(f.sleep.hours)} (${f.sleep.source === 'recorded' ? 'from your watch or phone' : 'as you entered it'})` });
+  else if (f.sleep === null) add({ dept: 'sleep', id: 'last-night', kind: 'missing', status: 'unavailable', label: 'No sleep recorded for last night' });
+  if (Number.isFinite(f.meals) && f.meals > 0) add({ dept: 'food', id: 'meals', kind: 'observation', rev: String(f.meals), value: f.meals, quality: 'reported', label: `${f.meals} meal${f.meals === 1 ? '' : 's'} logged today` });
+  else if (f.meals === 0 || f.meals === null) add({ dept: 'food', id: 'meals', kind: 'missing', status: 'unavailable', label: 'Nothing logged yet today (a missing log is not a missed meal)' });
+  if (f.water?.ml > 0) add({ dept: 'hydration', id: 'water', kind: 'observation', at: f.water.at || now, rev: String(f.water.ml), value: f.water.ml, unit: 'ml', quality: 'reported', label: `${f.water.ml} ml of water logged today` });
+  if (f.mood) add({ dept: 'mind', id: 'mood', kind: 'observation', at: f.mood.at || now, rev: String(f.mood.at || now), value: f.mood.score, quality: 'reported', label: 'You rated your mood today' });
+  else if (f.mood === null) add({ dept: 'mind', id: 'mood', kind: 'missing', status: 'unavailable', label: 'No mood rating today' });
+  return out;
+}
