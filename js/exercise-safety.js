@@ -37,7 +37,29 @@ export const safetyAnswered = S => !!safetyOf(S)?.answeredAt;
 /** The 'doctor' hold: an uncleared "yes" here, or a Longevity symptom flag set by any screen. */
 export function doctorHold(S) {
   const e = safetyOf(S);
-  return !!(e?.doctorNo || e?.exertional || S?.lg?.urgentSymptom || S?.lg?.exertionalSymptom);
+  return !!(e?.doctorNo || e?.exertional || S?.lg?.urgentSymptom || S?.lg?.exertionalSymptom || urgentOpen(S).length);
+}
+// 25 Dec 2026 (Digital Twin brief, section 04): one neutral place where a department records "an urgent finding is
+// open, so the app must not promote exercise". Only the department's short name, the time and the level are kept
+// here: never the value, the marker or the symptom, so the general hold line gives nothing private away. The
+// department that set it is the only one that clears it (its own rule), or the member's record of a doctor's
+// clearance (clearByDoctor). Only ever adds a restriction. [J] engineering rule, not a clinical threshold.
+export const URGENT_SOURCES = Object.freeze(['bloods', 'bp', 'maternal', 'joint', 'senses']);
+/** Departments with an urgent finding open, e.g. ['bloods']. */
+export const urgentOpen = S => Object.keys(safetyOf(S)?.urgent || {}).filter(k => URGENT_SOURCES.includes(k));
+/** Record (or refresh) an urgent finding for one department. Returns true when it is new. */
+export function setUrgent(S, source, { now, level = 'urgent' } = {}) {
+  if (!URGENT_SOURCES.includes(source)) return false;
+  const e = ((S.profile ||= {}).exSafety ||= {}), u = (e.urgent ||= {}), had = !!u[source];
+  if (!had) { u[source] = { at: now, level }; delete e.clearedAt; setFlag(S, false); log(e, now, `urgent finding open: ${source}`); }
+  else if (level === 'emergency') u[source].level = 'emergency';
+  return !had;
+}
+/** The department's own rule says the finding is resolved. Returns true when something was cleared. */
+export function clearUrgent(S, source, now) {
+  const e = safetyOf(S), u = e?.urgent; if (!u?.[source]) return false;
+  delete u[source]; if (!Object.keys(u).length) delete e.urgent; log(e, now, `urgent finding resolved: ${source}`);
+  return true;
 }
 /** A fever reported for this calendar day. */
 export const feverOn = (S, day) => !!day && safetyOf(S)?.feverDay === day;
@@ -78,9 +100,9 @@ export function skipSafety(S, now) { const e = ((S.profile ||= {}).exSafety ||= 
 
 /** The member records that a doctor has cleared them. The only way a 'doctor' hold from this check is lifted. */
 export function clearByDoctor(S, now, day) {
-  const e = safetyOf(S); if (!e || !(e.doctorNo || e.exertional)) return false;
-  log(e, now, `doctor clearance recorded by the member (${['doctorNo', 'exertional'].filter(k => e[k]).join(', ')})`);
-  e.doctorNo = false; e.exertional = false; e.clearedAt = now;
+  const e = safetyOf(S); if (!e || !(e.doctorNo || e.exertional || urgentOpen(S).length)) return false;
+  log(e, now, `doctor clearance recorded by the member (${[...['doctorNo', 'exertional'].filter(k => e[k]), ...urgentOpen(S)].join(', ')})`);
+  e.doctorNo = false; e.exertional = false; delete e.urgent; e.clearedAt = now;
   setFlag(S, true);
   syncLongevity(S, day);
   return true;
