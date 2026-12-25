@@ -166,6 +166,47 @@ export function planPermission(s) {
   const last = (s?.consent?.log || []).filter(l => /^plan:/.test(l.change)).at(-1);
   return !last ? 'new' : 'no';
 }
+/* ---------- A long gap and her calorie target (25 Dec 2026, Twin brief 08) ----------
+   Two separate things, both hers:
+   1. Her private answer. A missing log never establishes a missed period, so Cycle asks: "Did you have a period in
+      that time?" Only her "No" (answer 'none') confirms the gap. The answer belongs to the gap it was given for (the
+      last logged start on that day): logging a period, or changing a date, makes it lapse. Kept in the encrypted
+      store; never leaves it.
+   2. A named, versioned permission to use that confirmed gap for ONE thing: pausing a calorie cut. The older "use
+      Cycle for my plan" permission (setPlanPermission) names pregnancy, recovery after a birth and breastfeeding only;
+      it does not cover this. With this permission one yes/no leaves Cycle ("a confirmed gap of 3 months or more"):
+      no date, no length, no log. Withdrawing it ends that at once (js/cycle-care-ui.js drops the pause). */
+export const GAP_USE_V = 1;
+export function setGapUse(s, yes, at = new Date().toISOString()) {
+  requireConsent(s);
+  const was = gapUse(s) === 'yes';
+  s.consent.gapUse = yes ? { v: GAP_USE_V, at } : null;
+  stamp(s, yes ? 'gapUse:on' : was ? 'gapUse:withdrawn' : 'gapUse:declined', at);
+  return s;
+}
+/** 'yes' | 'no' (declined or withdrawn) | 'new' (never asked). A permission of another version counts as never asked. */
+export function gapUse(s) {
+  if (s?.consent?.gapUse?.v === GAP_USE_V && s.consent.gapUse.at) return 'yes';
+  const last = (s?.consent?.log || []).filter(l => /^gapUse:/.test(l.change)).at(-1);
+  return !last || last.change === 'gapUse:on' ? 'new' : 'no';
+}
+const lastStartOn = (s, today) => (s?.periods || []).map(p => p.start).filter(d => d && d <= today).sort().at(-1) || null;
+/** Her answer to "Did you have a period in that time?": 'none' (no period), 'had' (she had one and will log it), or
+ *  null to clear it. */
+export function answerGap(s, answer, { today, at = new Date().toISOString() } = {}) {
+  requireConsent(s);
+  if (!isDate(today) || ![null, 'none', 'had'].includes(answer)) throw new CycleError('INVALID_INPUT');
+  const since = lastStartOn(s, today);
+  if (answer == null) { delete s.gapAnswer; return s; }
+  if (!since) throw new CycleError('NOT_FOUND');
+  s.gapAnswer = { since, answer, on: today, at };
+  return s;
+}
+/** Her answer for the gap that is open today, or null (never asked, or it was about an earlier gap). */
+export function gapAnswer(s, today) {
+  const a = s?.gapAnswer;
+  return a && a.since === lastStartOn(s, today) && a.on <= today ? a.answer : null;
+}
 export function setScopeConsent(s, scope, on, at = new Date().toISOString()) {
   requireConsent(s);
   if (!['wearable', 'reminders', 'lhTests'].includes(scope)) throw new CycleError('INVALID_INPUT');

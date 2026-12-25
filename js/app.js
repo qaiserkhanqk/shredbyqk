@@ -275,7 +275,8 @@ import { LIGHTER as CYCLE_LIGHTER, lighterToday } from './cycle/energy.js';
 let cycleUI = null;
 let hybridUI = null; // hybrid athlete + run recording (js/hybrid-ui.js)
 const hybridMod = () => (hybridUI ||= retryImport(import('./hybrid-ui.js'), () => { hybridUI = null; }).then(m => { m.initHybrid({ S, persist: () => persist(), toast: t => toast(t), say: t => say(t), runGuard: () => runGuardCtx(), onChange: () => { try { renderHero(); } catch { /* not on screen */ } try { renderToday(); } catch { /* not on screen */ } } }); return m; }));
-const cycleMod = () => (cycleUI ||= retryImport(import('./cycle/ui.js'), () => { cycleUI = null; }).then(m => { m.initCycle({ root: $('#cycleRoot'), toast, onTracking: () => applyCycleFlag(), onLifeStage: x => { // 23 Dec 2026 (female brief): x.permission is her Cycle "use for my plan" answer; x.withdraw removes everything Cycle passed on before
+const cycleMod = () => (cycleUI ||= retryImport(import('./cycle/ui.js'), () => { cycleUI = null; }).then(m => { m.initCycle({ root: $('#cycleRoot'), toast, onTracking: () => { applyCycleFlag(); Promise.resolve(cycleCareUI.today()).catch(() => {}); }, onLifeStage: x => { if (x.gapOnly) return void cycleCareUI.gapSaid(x.gapUse === true); // 25 Dec 2026 (Twin 08): one boolean, her confirmed gap with her named permission
+    // 23 Dec 2026 (female brief): x.permission is her Cycle "use for my plan" answer; x.withdraw removes everything Cycle passed on before
     let ch = (S.profile.cyclePlan?.permission ?? null) !== (x.permission ?? null); if (ch) S.profile.cyclePlan = { permission: x.permission ?? null, at: Date.now() };
     if (x.withdraw) ch = lifestage.dropLifeStage(S.profile, 'cycle') || ch;
     if (x.withdraw || 'urgent' in x) ch = maternalFromCycle(S, { urgent: !x.withdraw && x.urgent === true, now: Date.now() }) || ch; // a bare yes/no, with her plan permission only (js/maternal-urgent.js)
@@ -1221,7 +1222,7 @@ askUI.initTrainAsk({ S: () => S, persist: () => persist(), toast: t => toast(t),
 // The daily brain reads blood results and the cycle through these (js/brain-signals.js); without them those rules never fire.
 setBrainProviders({ getBloodsSignals: () => bloodsForBrain(bloodsSignalsOf(S).filter(x=>x.id!=="ferritin" || x.band==="urgent"), S.profile?.sex), getCycleSignals: async () => cycleCareUI.withOffer(cycleForBrain(await hormonesCycleSignals())) });
 // Cycle care (js/cycle-care-ui.js): Training's one card for a hard cycle day; reads today's entry from the encrypted store.
-cycleCareUI.initCycleCare({ S: () => S, cycle: () => cycleMod(), flags: () => readFlags(), dayKey: t => dayKey(t),
+cycleCareUI.initCycleCare({ S: () => S, cycle: () => cycleMod(), flags: () => readFlags(), dayKey: t => dayKey(t), changed: () => { persist(); try { renderToday(); } catch { /* not on screen */ } try { renderFood?.(); } catch { /* not on screen */ } },
   deficit: () => { try { const t = N.targets(S.profile), m = N.maintenance(S.profile); return !!(t && m && t.kcal < m.tdee - 100); } catch { return false; } } });
 // One period record (23 Dec 2026): with Cycle tracking on, the weigh-in logic reads period starts from the Cycle log,
 // held in memory only (js/signals.js setCyclePeriods). Never copied into S.
@@ -9674,6 +9675,8 @@ function studioApi() {
 // 23 Dec 2026 (master brief 12 C, C08): the "no period for a while, so the calorie cut is held" decision was only worked
 // out when Training opened, so after a restart Home and Food showed the cut number until then. Work it out once, quietly,
 // after the first paint. It reads her own cycle records on the phone; when they are locked or absent nothing happens.
-setTimeout(() => { try { Promise.resolve(cycleCareUI.today()).then(c => { if (c) { try { renderToday(); } catch { /* Home redraws on its next visit */ } } }).catch(() => {}); } catch { /* no cycle module yet */ } }, 1500);
+// 25 Dec 2026 (Twin brief 08): no timer. The pause she authorised is restored synchronously in initCycleCare, so the
+// first number drawn is the settled one; this read only refreshes Training's card and confirms the record.
+try { Promise.resolve(cycleCareUI.today()).then(c => { if (c) { try { renderToday(); } catch { /* Home redraws on its next visit */ } } }).catch(() => {}); } catch { /* no cycle module yet */ }
 // 22 Dec 2026 (reliability.md): the app's script ran to its end. js/crash-guard.js shows a notice when this never happens.
 globalThis.__shredGuard?.booted();

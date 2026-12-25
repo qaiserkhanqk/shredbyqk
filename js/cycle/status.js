@@ -5,7 +5,7 @@
 //    reminders, doctor checks and midlife and premenstrual modes keep working from the same source.
 //  • PMOS (previously called PCOS; renamed 2026, same rules): LH-only positives ignored; the app lists what was logged and never confirms ovulation (25 Dec 2026).
 //  • The irregular-periods card: 3 months, with a high training load or low energy intake; never names a cause.
-import { ALIASES, CONTRACEPTION, HORMONAL, AFFECTS, REGULARITY, TO_SITUATION, ORDER, RULES, IRREGULAR, IRREGULAR_CARD } from './status-rules.js';
+import { ALIASES, CONTRACEPTION, HORMONAL, AFFECTS, REGULARITY, TO_SITUATION, ORDER, RULES, IRREGULAR, IRREGULAR_CARD, GAP_UNCONFIRMED_CARD } from './status-rules.js';
 
 const DAY = 864e5;
 const addDays = (k, n) => new Date(Date.parse(k + 'T12:00:00Z') + n * DAY).toISOString().slice(0, 10);
@@ -184,7 +184,7 @@ export function trainingLoad({ trainingDays = [], now = Date.now() } = {}) {
  * "irregular"/"no periods"), with 3 months of irregular or missing periods AND a high training load or low energy
  * availability. Never names a cause.
  */
-export function irregularCard({ status, starts = [], today, setupAt, regularity, load, energy }) {
+export function irregularCard({ status, starts = [], today, setupAt, regularity, load, energy, gapConfirmed = false }) {
   if (!['natural', 'irregular'].includes(status)) return null;
   const s = [...new Set(starts)].filter(d => isDate(d) && d <= today).sort();
   const last = s.at(-1), sinceSetup = setupAt ? diffDays(setupAt.slice(0, 10), today) : 0;
@@ -192,7 +192,10 @@ export function irregularCard({ status, starts = [], today, setupAt, regularity,
   const irregular = noPeriod || looksIrregular(s, today);
   if (!irregular) return null;
   if (!(load?.high || energy?.low)) return null;
-  return { text: IRREGULAR_CARD, why: [load?.high ? `about ${load.perWeek} training days a week` : null, energy?.low ? 'the food logged looks low for your training' : null].filter(Boolean), coachFlag: true };
+  // 25 Dec 2026 (Twin brief 08): a gap in the log alone is not a missed period. Until she has answered Cycle's own
+  // question, the card says only what the log shows. coachFlag is always false: nothing about this leaves Cycle.
+  const gapOnly = noPeriod && !!last && !looksIrregular(s, today) && !gapConfirmed;
+  return { text: gapOnly ? GAP_UNCONFIRMED_CARD : IRREGULAR_CARD, gapOnly, why: [load?.high ? `about ${load.perWeek} training days a week` : null, energy?.low ? 'the food logged looks low for your training' : null].filter(Boolean), coachFlag: false };
 }
 
 /* ---------- Wording guard ---------- */

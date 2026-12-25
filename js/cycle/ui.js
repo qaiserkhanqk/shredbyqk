@@ -153,6 +153,12 @@ export { lighterToday }; // moved to energy.js; kept here for older callers
    Training's one card for a hard day. Like the energy card, the app gets only what the card needs for TODAY, in
    memory: today's own entry, the last 5 weeks' flow and energy marks (for the blood-count prompt), whether the doctor
    card has anything open, and how long since a period when that check applies. Nothing is copied into the app store. */
+/** For js/cycle-care-ui.js when careToday() gave nothing: 'off' (tracking off, or she has not agreed or has withdrawn:
+ *  a definite no), 'on', or 'unknown' (the store could not be read just now, which is not a withdrawal). */
+export async function careAccess() {
+  if (!flags().cycleTracking) return 'off';
+  try { await ensureRepo(); if (!repo) return 'unknown'; return M.hasConsent(repo.read()) ? 'on' : 'off'; } catch { return 'unknown'; }
+}
 export async function careToday() {
   const f = flags(); if (!f.cycleTracking) return null;
   await ensureRepo(); if (!repo) return null;
@@ -164,8 +170,13 @@ export async function careToday() {
     const recent = Object.fromEntries(Object.entries(s.days || {}).filter(([k]) => k > from && k <= today).map(([k, v]) => [k, pick(v, ['flow', 'energy'])]));
     const dc = (() => { try { return doctorChecks(s, today); } catch { return null; } })();
     const lastStart = (s.periods || []).map(p => p.start).filter(x => x && x <= today).sort().at(-1) || null;
-    const noPeriod = dc?.applicable && dc.checks.some(c => c.id === 'noPeriod') && lastStart ? diffDays(lastStart, today) : null;
-    return { today, day: pick(d, ['flow', 'flowImpact', 'pain', 'painImpact', 'energy', 'mood', 'cravings', 'appetite']),
+    // 25 Dec 2026 (Twin brief 08): the gap leaves Cycle only when BOTH hold: she answered here, privately, that she had
+    // no period in that time (a missing log never establishes a missed one), and she gave the named permission to use
+    // it for her calorie target (M.setGapUse). The older "use Cycle for my plan" yes does not cover it. Before this
+    // the 95-day figure went out for every member whatever she had been asked.
+    const gapOk = M.gapUse(s) === 'yes' && M.gapAnswer(s, today) === 'none';
+    const noPeriod = gapOk && dc?.applicable && dc.checks.some(c => c.id === 'noPeriod') && lastStart ? diffDays(lastStart, today) : null;
+    return { today, gapUse: gapOk, day: pick(d, ['flow', 'flowImpact', 'pain', 'painImpact', 'energy', 'mood', 'cravings', 'appetite']),
       energy: f.energyTraining ? (() => { try { return energyToday(s, today); } catch { return null; } })() : null,
       done: !!s.energyDays?.done?.[today], situation: { pregnant: !!(s.situation?.pregnant || s.pregnancy), postpartum: !!(s.situation?.postpartum || s.postpartum) },
       recent, doctorChecks: (() => { try { return doctorCard(s, today)?.checks.length || 0; } catch { return 0; } })(), noPeriodDays: noPeriod,
@@ -271,12 +282,17 @@ export async function hormoneInputs() {
     const s = repo.read(); if (!M.hasConsent(s)) return null;
     const starts = (s.periods || []).map(p => p.start).filter(Boolean).sort(), status = CS.statusFor(s, localToday()); // statusFor: periods from before a birth never count as "back" (23 Dec 2026)
     const ph = (() => { try { const x = phaseInfo(s, localToday()); return { status: x.status, label: x.label }; } catch { return null; } })(); // the existing, cautious phase rules (js/cycle/phase.js)
-    if (['pregnant', 'postpartum'].some(k => s.situation?.[k])) return { starts: [], lh: {}, symptoms: {}, training: {}, status, setup: s.setup || null, phase: null };
+    // 25 Dec 2026 (Twin brief 08): `status` may say "irregular" from her LOGS (a long or uneven gap). That stays on the
+    // private screens. `declared` is the same rule fed only what she herself said at set-up or ticked as a situation:
+    // it is what other screens (food, supplements, the Bloods plan, the daily brain) may read. No permission she has
+    // given names a log-derived irregularity, so none carries it out.
+    const declared = (() => { try { return CS.statusOf(s.setup, { starts: [], today: localToday(), situation: s.situation || {} }); } catch { return null; } })();
+    if (['pregnant', 'postpartum'].some(k => s.situation?.[k])) return { starts: [], lh: {}, symptoms: {}, training: {}, status, declared, setup: s.setup || null, phase: null };
     const days = Object.entries(s.days || {}), on = (k, test) => Object.fromEntries(days.filter(([, d]) => d[k] != null && test(d[k])).map(([k2]) => [k2, true]));
     return { starts: (s.periods || []).map(p => p.start).filter(Boolean).sort(),
       lh: lhOn(s) ? Object.fromEntries(days.filter(([, d]) => d.lh).map(([k, d]) => [k, d.lh])) : {},
       symptoms: { pain: on('pain', v => ['moderate', 'severe'].includes(v)), mood: on('mood', v => ['low', 'anxious', 'irritable'].includes(v)), cravings: on('cravings', v => v === 'strong') },
-      training: Object.fromEntries(days.filter(([, d]) => d.training).map(([k, d]) => [k, { easier: 1, usual: 0, harder: -1 }[d.training] ?? 0])), status, setup: s.setup || null, phase: status.show.phaseCards ? ph : null,
+      training: Object.fromEntries(days.filter(([, d]) => d.training).map(([k, d]) => [k, { easier: 1, usual: 0, harder: -1 }[d.training] ?? 0])), status, declared, gapConfirmed: M.gapAnswer(s, localToday()) === 'none', setup: s.setup || null, phase: status.show.phaseCards ? ph : null,
       nextStart: (() => { try { const e = estimateNext(s, localToday()); return e.singleDate || e.rangeStart || null; } catch { return null; } })() }; // same estimate the cycle page shows
   } catch { return null; }
 }
@@ -341,6 +357,7 @@ function render() {
   //   'yes' → chips and situations;  'no' → nothing, and what was passed on before is withdrawn;
   //   'new' (never asked) → the set-up chips only, exactly as before this change, and the question is shown below.
   const planPerm = M.planPermission(s);
+  if (onLifeStage) try { onLifeStage({ gapOnly: true, gapUse: M.gapUse(s) === 'yes' && M.gapAnswer(s, today) === 'none' }); } catch { /* the cycle screen still draws */ }
   if (onLifeStage) try {
     if (planPerm === 'no') onLifeStage({ withdraw: true, permission: 'no' });
     else if (planPerm === 'yes') { const a = new Set(s.setup?.affects || []), bf = a.has('breastfeeding'); onLifeStage({ permission: 'yes', breastfeeding: bf, urgent: (() => { try { return PG.urgentFindingOpen(s, today); } catch { return false; } })(), stage: { pregnant: a.has('pregnant') || !!s.situation?.pregnant, breastfeeding: bf, postpartum: a.has('recentBaby') || (!!s.situation?.postpartum && !s.situation?.pregnant) } }); }
@@ -351,7 +368,7 @@ function render() {
   // questions, Zara does not ask as well.
   const pmNow = f.premenstrualPatterns ? premenstrualNow(s, today, est) : null;
   const askedToday = !!pmNow || !!periodCheckIn(s, today);
-  root.innerHTML = [banner(), planUseHTML(s, planPerm), todayHTML(s, est, today, cst, f, np), f.companion ? zaraFirstHTML(s, today) : '', f.companion && !askedToday ? companionHTML(s, today, est, f) : '', f.premenstrualPatterns ? premenstrualHTML(s, today, pmNow) : '', impactSupportHTML(s, today), f.pregnancyMode ? pregnancyCardsHTML(s, today) : '', summaryMonths ? summaryHTML(s, today) : '', promptsHTML(s, est, today), dueHTML(s, est, today, nowMin), HMUI.statusCardHTML(cst, { starts: s.periods.map(p => p.start).filter(Boolean), today, setup: s.setup }), cst.paused && est.status !== 'paused' ? `<div class="card stack" id="cyEstimate"><span class="eyebrow">Next period · paused</span><p class="small" style="margin:0">${esc(cst.lines[0])}</p></div>` : np && ['none', 'stale'].includes(est.status) ? '' : cst.show.periodPrediction || cst.paused ? estimateHTML(s, est, today) : '', f.temperatureEstimate ? adjustHTML(s, today) : '', np ? '' : learningHTML(s, today), doctorHTML(s, today), f.midlifeMode && s.situation?.perimenopause ? midlifeHTML(s, today) : '', calendarHTML(s, today, (() => { const shown = cst.show.periodPrediction && !cst.paused ? est : null; return { ym: calMonth, pick: calPick, est: shown, ahead: f.planAhead && shown ? aheadWindows(shown) : [], lh: lhOn(s) }; })()), logHTML(s, today), f.comfortSuggestions ? comfortHTML(s, today) : '', f.patternInsights ? insightHTML(s, today) : '',
+  root.innerHTML = [banner(), planUseHTML(s, planPerm), gapAskHTML(s, today), todayHTML(s, est, today, cst, f, np), f.companion ? zaraFirstHTML(s, today) : '', f.companion && !askedToday ? companionHTML(s, today, est, f) : '', f.premenstrualPatterns ? premenstrualHTML(s, today, pmNow) : '', impactSupportHTML(s, today), f.pregnancyMode ? pregnancyCardsHTML(s, today) : '', summaryMonths ? summaryHTML(s, today) : '', promptsHTML(s, est, today), dueHTML(s, est, today, nowMin), HMUI.statusCardHTML(cst, { starts: s.periods.map(p => p.start).filter(Boolean), today, setup: s.setup, gapConfirmed: M.gapAnswer(s, today) === 'none' }), cst.paused && est.status !== 'paused' ? `<div class="card stack" id="cyEstimate"><span class="eyebrow">Next period · paused</span><p class="small" style="margin:0">${esc(cst.lines[0])}</p></div>` : np && ['none', 'stale'].includes(est.status) ? '' : cst.show.periodPrediction || cst.paused ? estimateHTML(s, est, today) : '', f.temperatureEstimate ? adjustHTML(s, today) : '', np ? '' : learningHTML(s, today), doctorHTML(s, today), f.midlifeMode && s.situation?.perimenopause ? midlifeHTML(s, today) : '', calendarHTML(s, today, (() => { const shown = cst.show.periodPrediction && !cst.paused ? est : null; return { ym: calMonth, pick: calPick, est: shown, ahead: f.planAhead && shown ? aheadWindows(shown) : [], lh: lhOn(s) }; })()), logHTML(s, today), f.comfortSuggestions ? comfortHTML(s, today) : '', f.patternInsights ? insightHTML(s, today) : '',
     f.phaseEducation && cst.show.phaseCards && !HMUI.phasePaused() ? phaseHTML(s, today, tempShift, est) : '', glanceHTML(s, today, { months: glanceMonths, lead: insightBlockHTML((() => { try { return cycleInsight(s, today, { irregular: cst.status === 'irregular', premenstrual: !!f.premenstrualPatterns }); } catch { return null; } })()) }), historyHTML(s), HMUI.cycleCardHTML(lhOn(s) ? Object.fromEntries(Object.entries(s.days).filter(([, d]) => d.lh).map(([k, d]) => [k, d.lh])) : {}, cst), f.patternInsights ? patternsHTML(s, today, f) : '', remindersHTML(s, est, today, nowMin),
     wearableHTML(s, today, f, tempShift), `<details class="card" id="cyYourCycle"><summary><span class="eyebrow">Your cycle: contraception and situation</span></summary><div style="margin-top:10px">${setupHTML(s.setup || {}, { id: 'cySetup' })}${statedHTML(statedTiming(s))}</div></details>`, situationHTML(s, f), settingsHTML(s, f)].join('');
   for (const id of open) { const d = root.querySelector('#' + id); if (d) d.open = true; }
@@ -738,6 +755,27 @@ function planUseHTML(s, perm) {
     <p class="muted small">If yes, your training, food, supplement and test suggestions adapt. Only a yes or no for pregnancy, recovery after a birth and breastfeeding leaves Cycle. No dates, no logs, and your coach does not see it.</p>
     <div class="btn-row"><button class="cta" type="button" data-act="planYes">Yes, adapt my plan</button><button class="ghost" type="button" data-act="planNo">No, keep it private</button></div></div>`;
 }
+/* ---------- A long gap: ask, never assume (25 Dec 2026, Twin brief 08) ----------
+   Shown when the Cycle log's own check finds 90 days or more since the last logged start (js/cycle/doctorchecks.js,
+   which already leaves out pregnancy, after a birth, hormonal contraception and perimenopause). First her private
+   answer; then, only after her "No", the named permission. The doctor card below keeps its own line either way. */
+function gapOpen(s, today) { try { const dc = doctorChecks(s, today); return !!dc?.applicable && dc.checks.some(c => c.id === 'noPeriod'); } catch { return false; } }
+function gapAskHTML(s, today) {
+  if (!gapOpen(s, today)) return '';
+  const ans = M.gapAnswer(s, today), use = M.gapUse(s);
+  if (ans == null) return `<div class="card stack cy-ask" id="cyGapAsk" role="group" aria-label="Did you have a period?"><b>No period has been logged for 3 months or more. Did you have one in that time?</b>
+    <p class="muted small">A day without an entry only means nothing was logged. Your answer stays in Cycle.</p>
+    <div class="btn-row"><button class="ghost" type="button" data-act="gapHad">Yes, I had a period</button><button class="ghost" type="button" data-act="gapNone">No, I have not</button></div></div>`;
+  if (ans === 'had') return `<div class="card stack" id="cyGapAsk"><p class="small" style="margin:0">You said you had a period that is not logged yet. Add its first day in the Log card when you can. Nothing else changes.</p>
+    <button class="linkbtn" type="button" data-act="gapClear">Change my answer</button></div>`;
+  return `<div class="card stack cy-ask" id="cyGapAsk" role="group" aria-label="Use this for my calorie target?"><p class="small" style="margin:0">You said no period has come for 3 months or more. That is worth a doctor's check. Eating enough for your training matters too.</p>
+    ${use === 'new' ? `<b>Should your calorie target take this into account?</b>
+    <p class="muted small">If yes, a calorie cut is paused and your target moves to your everyday level until a period is logged or you change this. Only that yes or no leaves Cycle. No dates, no logs. Your coach sees your target, not the reason.</p>
+    <div class="btn-row"><button class="cta" type="button" data-act="gapUseYes">Yes, pause my calorie cut</button><button class="ghost" type="button" data-act="gapUseNo">No, keep it private</button></div>`
+    : `<p class="muted small" style="margin:0">${use === 'yes' ? 'Your calorie target takes this into account. Only a yes or no leaves Cycle.' : 'Kept private. Your calorie target does not use this.'}</p>
+    <div class="btn-row">${use === 'yes' ? '<button class="ghost" type="button" data-act="gapUseNo">Stop using this for my calorie target</button>' : '<button class="ghost" type="button" data-act="gapUseYes">Use this for my calorie target</button>'}</div>`}
+    <button class="linkbtn" type="button" data-act="gapClear">Change my answer</button></div>`;
+}
 function planSettingHTML(s) {
   const perm = M.planPermission(s);
   return `<div class="stack" id="cyPlanSetting"><b class="small">Use Cycle for my plan</b><p class="muted small">${perm === 'yes' ? 'On. Only a yes or no for pregnancy, recovery after a birth and breastfeeding goes to your plan. No dates or logs.' : 'Off. Nothing leaves Cycle. Your plan uses general checks only.'}</p>
@@ -922,6 +960,11 @@ async function onClick(e) {
     notifPerm: async () => { if (typeof Notification === 'undefined') return toast('Notifications aren\'t supported here.'); toast((await Notification.requestPermission()) === 'granted' ? 'Notifications allowed' : 'Notifications not allowed'); },
     fluidsYes: () => act((s, t) => M.logDay(s, t, { keepFluids: 'yes' }, { today: t }), 'Saved'),
     fluidsNo: () => act((s, t) => M.logDay(s, t, { keepFluids: 'no' }, { today: t }), 'Saved. Please get help now'),
+    gapHad: () => act((s, t) => M.answerGap(s, 'had', { today: t }), 'Saved. Log its first day when you can'),
+    gapNone: () => act((s, t) => M.answerGap(s, 'none', { today: t }), 'Saved. This stays in Cycle'),
+    gapClear: () => act((s, t) => M.answerGap(s, null, { today: t }), 'Answer cleared'),
+    gapUseYes: () => act(s => M.setGapUse(s, true), 'Your calorie cut is paused'),
+    gapUseNo: () => act(s => M.setGapUse(s, false), 'Kept private. Your calorie target does not use this'),
     planYes: () => act(s => M.setPlanPermission(s, true), 'Your plan now works around this'),
     planNo: () => act(s => M.setPlanPermission(s, false), 'Kept private. Nothing leaves Cycle'),
     researchYes: () => act(s => M.setResearchPermission(s, true), 'Research features allowed'),

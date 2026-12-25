@@ -163,14 +163,16 @@ function loadAndEnergy(S, now = Date.now()) {
  * The cycle page's status card (js/cycle/ui.js): one line on what is shown and why, the PMOS cycle-by-cycle list,
  * the TSH trend, and the irregular-periods card (also flagged to the coach). ctx: { starts, today, setup }.
  */
-export function statusCardHTML(st, { starts = [], today: t = today(), setup = null } = {}) {
+export function statusCardHTML(st, { starts = [], today: t = today(), setup = null, gapConfirmed = false } = {}) {
   if (!H || !st) return '';
   const S = H.S();
   const { load, energy } = loadAndEnergy(S);
-  const card = CS.irregularCard({ status: st.status, starts, today: t, setupAt: setup?.at, regularity: setup?.regularity, load, energy });
-  const flag = S.cycleFlag?.irregular ? S.cycleFlag : null;
-  if (card && !flag) { S.cycleFlag = { irregular: true, at: new Date().toISOString() }; H.persist?.(); }
-  else if (!card && flag) { delete S.cycleFlag; H.persist?.(); }
+  const card = CS.irregularCard({ status: st.status, starts, today: t, setupAt: setup?.at, regularity: setup?.regularity, load, energy, gapConfirmed });
+  // 25 Dec 2026 (Twin brief 08): drawing this card used to write S.cycleFlag = { irregular: true } into the app's own
+  // saved state, for every member, whatever she had been asked (the flag was once sent to the coach; js/sync.js has
+  // sent null since 12 Dec). No permission she has given names it, so nothing is written any more. The card is shown
+  // here, privately, and a flag an older version saved is removed.
+  if (S.cycleFlag) { delete S.cycleFlag; H.persist?.(); }
   const lhu = lhState(starts);
   if (st.status === 'natural' && !card && !lhu) return '';
   return `<div class="card stack" id="cyStatus" data-status="${esc(st.status)}"><span class="eyebrow">${esc(st.label)}</span>
@@ -191,7 +193,9 @@ export async function getCycleSignals() {
   if (!H) return null;
   let inp = null; try { const m = await import('./cycle/ui.js'); inp = await m.hormoneInputs?.(); } catch { return null; }
   if (!inp?.status) return null;
-  const h = store(), st = inp.status, S = H.S();
+  // What other screens may read: the status from what she DECLARED (set-up answers and situation ticks), never an
+  // irregularity worked out from her logs (js/cycle/ui.js hormoneInputs; 25 Dec 2026, Twin brief 08).
+  const h = store(), st = inp.declared || inp.status, S = H.S();
   const ev = st.show.ovulationConfirm && !st.paused ? EV.evidenceByCycle({ starts: inp.starts, strips: HM.allStrips(h, inp.lh), temps: h.temps || [], labs: progLabs(S), status: st.status, lhReliable: !h.lhUnreliable, today: today() }).at(-1) : null;
   return { status: st.status, label: st.label, paused: !!st.paused, phase: inp.phase || null, evidence: ev ? ev.level : null,
     lhUnreliable: !!h.lhUnreliable, lastPeriod: inp.starts.at(-1) || null, starts: [...inp.starts], nextStart: inp.nextStart || null };

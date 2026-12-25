@@ -49,7 +49,7 @@ export const defaultCut = tdee => Math.min(tdee * 0.2, DEFAULT_CUT_MAX_KCAL);
  */
 export const COND_HELD = Object.freeze({
   hypoMeds: 'You take a medicine that can cause low blood sugar, so the app keeps your calorie cut small. A bigger cut needs your doctor to agree it first, because your dose may need to change with it.',
-  fuel: 'No period has been logged for 3 months while your calories were below your everyday level, so the app has ended the calorie cut. Please talk to a doctor. Eating at your everyday level is the safer choice until then.',
+  fuel: 'You said no period has come for 3 months while your calories were below your everyday level, so the app has paused the calorie cut, as you asked. Please talk to a doctor. Eating at your everyday level is the safer choice until then.',
 });
 export function conditionFloor(p = {}, tdee) {
   if (!(tdee > 0)) return null;
@@ -66,6 +66,27 @@ export function conditionFloor(p = {}, tdee) {
 let fuelHold = false;
 export const setFuelHold = on => { fuelHold = on === true; };
 export const fuelHeld = () => fuelHold;
+/* 25 Dec 2026 (Twin brief 08). The flag above was worked out again after every start, from a Cycle read that finished
+ * after the first paint: the day's calories showed the cut (1,550 in the brief's case), then the everyday level
+ * (1,940) a moment later. It was also set for every member, whatever she had been asked.
+ * Now the pause exists only when she has (1) answered in Cycle that she had no period in that time and (2) given the
+ * named permission to use that for her calorie target (js/cycle/model.js setGapUse). With both, the app records the
+ * decision itself, "calorie cut paused", as { v, at }: no date of a period, no gap length, no log. It is read
+ * synchronously at start (restoreFuelHold), so the first number shown is the settled one; there is no timer. It is
+ * deleted the moment she withdraws the permission, changes her answer, logs a period or switches Cycle tracking off
+ * (js/cycle-care-ui.js), so no target worked out from her cycle outlives her permission. [J] versioned so a change to
+ * what the permission covers asks again. */
+export const FUEL_PAUSE_V = 1;
+export const fuelPaused = S => S?.profile?.fuelPause?.v === FUEL_PAUSE_V;
+/** Record or remove the pause. Returns true when the stored record changed. */
+export function recordFuelPause(S, on, now) {
+  const p = S?.profile; if (!p) return false;
+  if (on === true) { if (fuelPaused(S)) return false; p.fuelPause = { v: FUEL_PAUSE_V, at: now }; return true; }
+  if (p.fuelPause == null) return false;
+  delete p.fuelPause; return true;
+}
+/** At start, before anything is drawn: the in-memory flag follows the stored record. */
+export const restoreFuelHold = S => { fuelHold = fuelPaused(S); return fuelHold; };
 
 /* ---------- Protein ---------- */
 // The targets in js/nutrition.js: 1.8 g per kg (2.0 on a cut or recomposition), inside the ISSN range of 1.4–2.0 g/kg
