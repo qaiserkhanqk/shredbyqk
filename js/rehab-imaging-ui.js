@@ -5,6 +5,7 @@
 import { ACCEPT, SCAN_KINDS, NOTICE, newImagingItem, addImaging, removeImaging, imagingLine, setTicks } from './rehab-imaging.js';
 import { tickListHtml, bindTickList, readTicks } from './rehab-scan-ui.js';
 import { ROWS } from './rehab-scan-rules.js';
+import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 
 const DB = 'shred_rehab_imaging', STORE = 'files';
 const db = () => new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
@@ -23,7 +24,7 @@ export function foldHtml({ open = false, pre = 'im', extra = '' } = {}) {
     <p class="muted small" style="margin:0">Add the written report (a photo of the page or the PDF), not the scan pictures. It is saved as "needs clinician review" so your physio or doctor can read it with you.</p>
     <label class="field">Photo or PDF of the report<input type="file" id="${pre}File" accept="${ACCEPT}"></label>
     <div class="grid2"><label class="field">Type of scan<select id="${pre}Kind">${SCAN_KINDS.map(([v, l]) => `<option value="${v}">${escape(l)}</option>`).join('')}</select></label>
-      <label class="field">Date of the scan<input type="date" id="${pre}Date" max="${new Date().toISOString().slice(0, 10)}"></label></div>
+      <label class="field">Date of the scan<input type="date" id="${pre}Date" max="${localDay()}"></label></div>
     <label class="field">In your own words: what did the report or your doctor say to avoid or be careful with?<textarea id="${pre}Words" rows="3" maxlength="600" style="font:inherit" placeholder="e.g. No running for 6 weeks. Don't bend the knee past 90 degrees."></textarea></label>
     ${tickListHtml(pre)}
     <label class="field small" style="display:flex;flex-direction:row;gap:8px;align-items:flex-start"><input type="checkbox" id="${pre}Consent" style="width:auto;margin-top:3px"><span>Keep this report on this phone only. I can delete it at any time. It is not sent anywhere.</span></label>${extra}

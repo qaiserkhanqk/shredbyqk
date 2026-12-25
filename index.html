@@ -310,6 +310,7 @@
   <!-- FOOD -->
   <section class="screen" id="food">
     <div class="page-head food-head"><div><span class="eyebrow" data-t>Nutrition</span><h1 class="display h1" data-t>What did you eat?</h1></div><button type="button" class="lang-btn" id="foodLang" aria-label="Switch language">اردو</button></div>
+    <p class="muted small" id="foodLangNote" lang="en" dir="ltr" hidden></p>
     <div class="food-cal" id="foodCal" aria-label="Days"></div>
     <div class="card stack" id="foodToday"></div>
     <div class="card stack food-care" id="foodCare" hidden></div>
@@ -1235,6 +1236,7 @@
         <label class="check"><input type="checkbox" id="pVoiceCmd"> Hands-free voice commands during workouts</label>
         <p class="muted small" style="margin:0" id="voiceCmdNote">Say "next", "skip", "done", "heavier", "lighter" or "80 kilos" (Urdu too: agla, bas, bhari, halka). Uses your phone's speech recognition: on most Android phones Google turns the audio into text. Off unless you turn it on.</p>
         <label class="field">App language<select id="pAppLang"><option value="en">English</option><option value="ur">اردو Urdu (food, health and cycle cards)</option></select></label>
+        <p class="muted small" id="pAppLangNote" lang="en" dir="ltr" hidden></p><!-- Urdu not yet read by a native reader: said plainly while it is true (js/ur-cards.js urduReviewNote, 25 Dec 2026) -->
         <label class="field">Coaching voice language<select id="pLang"><option value="en">English</option><option value="ur">اردو Urdu (short cues)</option></select></label>
         <p class="muted small" style="margin:0" id="langNote" hidden></p>
         </div></details>

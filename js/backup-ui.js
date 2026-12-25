@@ -7,6 +7,7 @@
 //     history (js/owner.js: one phone, one owner).
 import { pack, peek, unpack, summary, passwordProblem, WARNING, MAX_TEXT } from './backup-file.js';
 import { dumpPhotos, restorePhotos, photoCount } from './backup-photos.js';
+import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = ms => { try { return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
@@ -17,7 +18,7 @@ function saveText(name, text, doc = document) {
   const a = doc.createElement('a'); a.href = url; a.download = name; doc.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
 }
-const fileName = (locked, now = new Date()) => `shred-backup-${now.toISOString().slice(0, 10)}${locked ? '-locked' : ''}.json`;
+const fileName = (locked, now = new Date()) => `shred-backup-${localDay(now)}${locked ? '-locked' : ''}.json`;
 
 let bound = false;
 /** Wires the lock box. Safe to call more than once. */
@@ -76,7 +77,7 @@ export async function restore(file, ctx) {
       <div class="btn-row"><button class="ghost" type="button" id="bkCancel">Cancel</button><button class="ghost" type="button" id="bkKeep">Save what is here first</button><button class="ghost danger" type="button" id="bkDoRestore">Restore</button></div>`;
     box.hidden = false;
     $('#bkCancel').onclick = () => { box.hidden = true; box.innerHTML = ''; };
-    $('#bkKeep').onclick = async () => { saveText(`shred-backup-${new Date().toISOString().slice(0, 10)}-before-restore.json`, await pack(ctx.backupData(), { meta: { build: ctx.build } })); };
+    $('#bkKeep').onclick = async () => { saveText(`shred-backup-${localDay()}-before-restore.json`, await pack(ctx.backupData(), { meta: { build: ctx.build } })); };
     $('#bkDoRestore').onclick = async () => {
       $('#bkDoRestore').disabled = true;
       if (!ctx.store.save(got.data.state, { replace: true })) { say($, 'Couldn\'t restore: this phone\'s storage may be full. Nothing was changed.', true); ctx.toast?.('Couldn\'t restore: this phone\'s storage may be full. Nothing was changed.'); $('#bkDoRestore').disabled = false; return; }

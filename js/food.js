@@ -15,7 +15,7 @@ import * as CP from './calpick.js';
 import { hindiToRoman } from './translit.js';
 import { voiceFoodText, voiceFoodInfo } from './voicefood.js';
 import { VOICE_CONFIG, cloudVoiceUsable, record as recordClip, transcribe } from './voicecloud.js';
-import { cityOptions } from './cities.js';
+import { cityOptions, priceText } from './cities.js'; // priceText: AED in the UAE, Rs in Pakistan (25 Dec 2026)
 import { recognise, PHOTO_CONFIG, needsShareCheck, readMenuKcal, readLabel, readFullMenu } from './foodphoto.js';
 import { mapMenu, rowKcal, submission, ownPlace, sharedPlace } from './menushare.js';
 import { searchPlaces, allPlaces, itemNutrition, suggestDish, setSharedPlaces, loadPlaces, onPlacesLoaded } from './menus.js';
@@ -1789,7 +1789,7 @@ function renderMenuReview() {
     <p class="muted small" style="margin:0">Untick anything wrong. Each item is matched to the closest dish so the calories stay realistic${printed ? '; <b>bold</b> calories were printed on the menu' : ''}.</p>
     <div class="list mn-list">${cur.rows.map((r, i) => `<div class="row mn-row">
       <input type="checkbox" data-mnon="${i}" ${r.on ? 'checked' : ''} aria-label="Include ${esc(r.name)}">
-      <div><b>${esc(r.name)}</b>${r.unsure && r.dish ? ' <span class="ftag">check</span>' : ''}${r.price ? ` <span class="muted small">Rs ${r.price.toLocaleString()}</span>` : ''}
+      <div><b>${esc(r.name)}</b>${r.unsure && r.dish ? ' <span class="ftag">check</span>' : ''}${r.price ? ` <span class="muted small">${esc(priceText(r.price, { city: cur.city, shopsIn: shopsIn() }))}</span>` : ''}
         <select class="mn-dish" data-mndish="${i}" aria-label="Closest dish for ${esc(r.name)}">${opts(r)}</select></div>
       <span class="r data kc">${r.dish || r.kcal ? (r.kcal ? `<b>${fmt(r.kcal)}</b>` : fmt(rowKcal(r))) : '–'}</span></div>`).join('')}</div>
     <label class="ghost full" id="mnMoreLab">+ Another page <input type="file" id="mnMore" accept="image/*" hidden></label>

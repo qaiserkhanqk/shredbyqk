@@ -40,6 +40,7 @@ Every default is the behaviour the app had before the switch existed. Turning on
 | `bioChange` | **off** | Longevity roadmap, 25 Dec 2026. Biological Age: "What changed since your last estimate": which of the nine results pushed the estimate up or down between two tests, from the same equation, with no new number. Off: not shown. | `js/lg-ui.js` (`bioChangeHTML`), `js/lg-core.js` (`bioChange`) |
 | `sampleDateFix` | **off** | Longevity roadmap, 25 Dec 2026. "Wrong sample date?" on an open blood report: moves every result of that one sample to the right day; the earlier date is kept as history. Off: no button (the per-result Edit on the Bloods page is unchanged). | `js/bloodreport-ui.js`, `js/bloods-stage.js` (`correctCollectionDate`) |
 | `bloodCsv` | **off** | Longevity roadmap, 25 Dec 2026. "Your results as a spreadsheet file" on the Bloods page: a CSV of confirmed results and the lab's own ranges, made on the phone and saved by the phone. Nothing is uploaded. Off: no card. | `js/bloods-ui.js`, `js/bloods-csv.js` |
+| `faithReminders` | **off** | 25 Dec 2026 (Pakistan and UAE fit). On: for a member who has switched prayer times on herself, a training reminder that would land on a prayer time (20 minutes), on Friday prayer (30 minutes before Dhuhr to 60 after) or, in Ramadan mode, on iftar (30 minutes before Maghrib to 45 after) goes out when that window ends. The session is not moved. All five lengths are [J]. Off: reminders go out at the times they always did. A member with prayer times off sees no change either way. | `js/reminders.js` (`faithWindows`, `faithShift`), read in `js/app.js` (`faithOn`) |
 | `render3d` | on | 3D anatomy rendering. Not a new switch: it is `MOVEMENT_FLAGS.anatomyViewer` in `js/move-contract.js`, listed here so there is one list. | `js/move-contract.js` |
 
 Related 3D switches that stay where they are: `PROTO_FLAGS.heartIllustration` (beating heart during pulse checks,
@@ -92,6 +93,8 @@ reads the switch (see above); check the leaderboard tests before relying on it.
 screen returns to what it was. Nothing a member saved is lost: the dated rows behind `lgEarlier` stay on the phone, a
 sample whose date was corrected stays corrected (the earlier date is in its history), and a file already downloaded is
 the member's own copy.
+**Roll back `faithReminders`:** it ships off. If it was turned on later, set `faithReminders: false` in
+`js/launch-flags.js`. Reminders already scheduled on a phone are replaced the next time the app is opened.
 
 **Roll back `render3d`:** `js/move-contract.js`, set `anatomyViewer: false` in `MOVEMENT_FLAGS`. The 3D buttons and
 replays disappear; the 2D screens and all numbers are unchanged.

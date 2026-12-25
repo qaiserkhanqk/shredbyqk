@@ -30,6 +30,9 @@
 //   sampleDateFix  "Wrong sample date?" on a blood report: move every result of one sample to the right day
 //                  (js/bloods-stage.js correctCollectionDate).
 //   bloodCsv       "Download as a spreadsheet file" on the Bloods page: a CSV made on the phone, never uploaded.
+//   faithReminders  Training reminders keep clear of prayer times, of Friday prayer and of iftar in Ramadan mode
+//                 (js/reminders.js faithWindows, 25 Dec 2026, Pakistan and UAE fit). Only ever for a member who has
+//                 switched prayer times on herself. Ships OFF: reminders go out at the times they always did.
 //   render3d      3D anatomy rendering. Not a new switch: it is MOVEMENT_FLAGS.anatomyViewer in js/move-contract.js,
 //                 read here under a launch name so there is one list.
 import { MOVEMENT_FLAGS, moveFlag } from './move-contract.js';
@@ -44,6 +47,7 @@ export const LAUNCH_FLAGS = Object.freeze({
   bioChange: false,     // gap 3
   sampleDateFix: false, // gap 4
   bloodCsv: false,      // gap 8
+  faithReminders: false, // 25 Dec 2026: new behaviour, off until QK switches it on (docs/launch/flags.md)
 });
 export const LAUNCH_NAMES = Object.freeze([...Object.keys(LAUNCH_FLAGS), 'render3d']);
 

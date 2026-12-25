@@ -17,6 +17,7 @@ import { readOutsideWorkouts, canReadHealth } from './health.js';
 import { cloudOn } from './cloud-config.js';
 import { LIB } from './library.js';
 import { runOffer, applyOffer, choiceToday, choose } from './run-offer.js'; // build 2, 23 Dec 2026: a changed day is offered, never applied in silence
+import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 
 let ctx = { S: {}, persist() {}, toast() {}, say() {}, go() {} };
 export function initHybrid(c) { ctx = { ...ctx, ...c }; injectCss(); }
@@ -348,7 +349,7 @@ function runHtml() {
 /* ---------- Progress: running PRs + strength PRs + body ---------- */
 const LIFTS = [['squat', 'Back squat'], ['benchPress', 'Bench press'], ['deadlift', 'Deadlift'], ['press', 'Overhead press'], ['pullUp', 'Pull-up']];
 function dailyLoads(days = 120) {
-  const out = {}; for (const l of S().loads || []) { const k = new Date(l.at).toISOString().slice(0, 10); out[k] = (out[k] || 0) + sessionLoad(l); } return out;
+  const out = {}; for (const l of S().loads || []) { const k = localDay(l.at); out[k] = (out[k] || 0) + sessionLoad(l); } return out;
 }
 function progressHtml() {
   const rs = RUNS(), best = {}; for (const e of T.EFFORTS) { const r = rs.filter(x => x.best?.[e.id] > 0).sort((a, b) => a.best[e.id] - b.best[e.id])[0]; if (r) best[e.id] = r; }

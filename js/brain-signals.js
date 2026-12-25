@@ -480,6 +480,11 @@ export function gather(S, opts = {}) {
   const ill = Object.entries(opts.history || {}).filter(([k, d]) => k < today && d.ill).map(([k]) => k).sort().pop();
   if (ill && !out.ill && !(out.wristTemp?.dev >= 0.5 && out.rhr?.dev >= 5)) { const n = Math.round((Date.parse(today) - Date.parse(ill)) / DAY); if (n >= 1 && n <= 2) out.illReturn = { key: 'illReturn', area: 'recovery', label: 'Back after feeling ill', value: n, unit: n === 1 ? 'day' : 'days', at: today, source: 'your last few days', say: `day ${n} back after feeling ill` }; }
   // Heat: a weather source (opts.tempC) or the person marking today's session outdoor / hot / very hot.
+  // The two lines, 32 °C ("hot") and 40 °C ("extreme"), are [J] (labelled 25 Dec 2026, Pakistan and UAE fit). They sit
+  // beside the US National Weather Service heat-index bands, "Extreme caution" from 90 °F (32 °C) and "Danger" from
+  // 103 °F (39 °C) (weather.gov/ama/heatindex, read 25 Dec 2026), rounded to whole degrees. The figure compared with them
+  // is the forecast's feels-like temperature (js/weather.js), which is not the same index, so they are a judgement
+  // and not that table. Neither number is shown as a rule; they pick the wording. Needs a clinician (pakistan-uae.md).
   const od = prefs.outdoor?.[today];
   if (od || Number.isFinite(opts.tempC)) { const t = opts.tempC; const lvl = od === 'very-hot' || t >= 40 ? 'extreme' : od === 'hot' || t >= 32 ? 'hot' : od ? 'outdoor' : null; if (lvl) out.heat = { key: 'heat', area: 'safety', label: 'Outdoor session', value: lvl, unit: '', at: today, source: Number.isFinite(t) ? 'weather' : 'you', say: lvl === 'extreme' ? `extreme heat outdoors${Number.isFinite(t) ? ` (${t}°C)` : ''}` : lvl === 'hot' ? 'a hot outdoor session' : 'an outdoor session' }; }
   const rd = ramadanNear(today), fasting = !!(p.ramadan && now < p.ramadan.until), notFasting = !!extrasOn(S, today)?.notFasting;

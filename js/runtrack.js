@@ -4,6 +4,7 @@
 // (tests/runtrack.test.mjs). Rules marked [J] are coaching judgements for QK (docs/hybrid.md).
 // A point: { t (ms), lat, lng, alt? (m), acc? (m), hr? (bpm) }. A saved run: { id, at, points, distM, movingSec, … }.
 
+import { localDay, localMonth, addDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 const R_EARTH = 6371008.8;
 const rad = d => d * Math.PI / 180;
 /** Distance in metres between two points (haversine). */
@@ -153,7 +154,7 @@ export function effortScore({ minutes, rpe = null, hrAvg = null, hrRest = null, 
 export function fitnessFreshness(daily, { days = 90, end = Date.now() } = {}) {
   const out = []; let ctl = 0, atl = 0; const kc = 1 - Math.exp(-1 / 42), ka = 1 - Math.exp(-1 / 7);
   for (let i = days - 1; i >= 0; i--) {
-    const day = new Date(end - i * 864e5).toISOString().slice(0, 10), load = daily[day] || 0;
+    const day = addDay(localDay(end), -i), load = daily[day] || 0;
     ctl += (load - ctl) * kc; atl += (load - atl) * ka;
     out.push({ day, load, fitness: Math.round(ctl * 10) / 10, fatigue: Math.round(atl * 10) / 10, form: Math.round((ctl - atl) * 10) / 10 });
   }
@@ -244,19 +245,19 @@ export function weeklyProgress(goal, runs, now = Date.now()) {
 /** Monthly challenges: one distance and one time challenge each month, badge when done. [J] targets */
 export function monthChallenges(runs, now = Date.now()) {
   const d = new Date(now), key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, month = d.toLocaleString('en-GB', { month: 'long' });
-  const mine = runs.filter(r => new Date(r.at).toISOString().slice(0, 7) === key);
+  const mine = runs.filter(r => localMonth(r.at) === key);
   const km = mine.reduce((a, r) => a + r.distM / 1000, 0), mins = mine.reduce((a, r) => a + r.movingSec / 60, 0);
   return [
     { id: `${key}-km`, month: key, name: `${month} 50 km`, kind: 'km', target: 50, have: Math.round(km * 10) / 10, done: km >= 50, badge: '🏅' },
     { id: `${key}-time`, month: key, name: `${month}: 10 hours on your feet`, kind: 'mins', target: 600, have: Math.round(mins), done: mins >= 600, badge: '⏱️' },
-    { id: `${key}-days`, month: key, name: `${month}: run on 12 days`, kind: 'days', target: 12, have: new Set(mine.map(r => new Date(r.at).toISOString().slice(0, 10))).size, done: new Set(mine.map(r => new Date(r.at).toISOString().slice(0, 10))).size >= 12, badge: '📅' },
+    { id: `${key}-days`, month: key, name: `${month}: run on 12 days`, kind: 'days', target: 12, have: new Set(mine.map(r => localDay(r.at))).size, done: new Set(mine.map(r => localDay(r.at))).size >= 12, badge: '📅' },
   ];
 }
 /** The year in one card. */
 export function yearInReview(runs, year = new Date().getFullYear()) {
   const yr = runs.filter(r => new Date(r.at).getFullYear() === year); if (!yr.length) return null;
   const km = yr.reduce((a, r) => a + r.distM / 1000, 0), byMonth = Array.from({ length: 12 }, (_, m) => yr.filter(r => new Date(r.at).getMonth() === m).reduce((a, r) => a + r.distM / 1000, 0));
-  const longest = yr.reduce((m, r) => (r.distM > m.distM ? r : m), yr[0]), days = new Set(yr.map(r => new Date(r.at).toISOString().slice(0, 10))).size;
+  const longest = yr.reduce((m, r) => (r.distM > m.distM ? r : m), yr[0]), days = new Set(yr.map(r => localDay(r.at))).size;
   const best = {}; for (const e of EFFORTS) { const t = yr.map(r => r.best?.[e.id]).filter(x => x > 0); if (t.length) best[e.id] = Math.min(...t); }
   return { year, runs: yr.length, km: Math.round(km), hours: Math.round(yr.reduce((a, r) => a + r.movingSec, 0) / 360) / 10, days, longestKm: Math.round(longest.distM / 100) / 10,
     topMonth: byMonth.indexOf(Math.max(...byMonth)), byMonth: byMonth.map(x => Math.round(x)), climbM: yr.reduce((a, r) => a + (r.elev?.gain || 0), 0), best };

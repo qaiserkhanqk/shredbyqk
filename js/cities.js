@@ -30,3 +30,18 @@ export function cityOptions(where, saved = '') {
   const body = list ? list.map(opt).join('') : Object.entries(CITIES_BY).map(([k, cs]) => `<optgroup label="${esc(GROUP[k])}">${cs.map(opt).join('')}</optgroup>`).join('');
   return `<option value=""${saved ? '' : ' selected'}>Not set</option>${keep}${body}`;
 }
+
+// 25 Dec 2026 (Pakistan and UAE fit): the money word beside a menu price. Every price read off a menu said "Rs",
+// in Dubai too. The app does not convert money: it shows the number printed on the menu, so only the word changes.
+//   - The menu's own city decides when it is one of the app's Pakistan or UAE cities (a Lahore menu is in rupees
+//     wherever the member lives).
+//   - Otherwise the member's country at sign-up (profile.shopsIn): Pakistan → Rs, UAE → AED.
+//   - Anywhere else, or nothing known: no money word, only the number. [J] A wrong currency is worse than none.
+const CURRENCY = Object.freeze({ pk: 'Rs', ae: 'AED' });
+const lower = s => String(s ?? '').trim().toLowerCase();
+/** 'pk' | 'ae' when the city is in that country's list, else '' (free text, so case and spaces are ignored). */
+export const countryOfCity = name => { const k = lower(name); return (k && ['pk', 'ae'].find(w => CITIES_BY[w].some(c => lower(c) === k || lower(c.replace(/\s*\(.*\)$/, '')) === k))) || ''; };
+/** 'Rs' | 'AED' | '' for a menu in `city`, seen by a member whose country is `shopsIn`. */
+export const currencyFor = ({ city = '', shopsIn = '' } = {}) => CURRENCY[countryOfCity(city)] || (countryOfCity(city) ? '' : CURRENCY[shopsIn] || '');
+/** "Rs 1,250" · "AED 45" · "1,250" (no currency known). Plain text: the caller escapes it. */
+export const priceText = (price, where = {}) => { const n = Number(price); if (!(n > 0)) return ''; const c = currencyFor(where), t = n.toLocaleString('en-GB'); return c ? `${c} ${t}` : t; };

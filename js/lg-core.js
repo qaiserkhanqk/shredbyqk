@@ -260,6 +260,14 @@ export function fitnessAge(a = {}, ctx = {}) {
 // [P] Harmonised criteria, Alberti et al. 2009 Circulation doi:10.1161/CIRCULATIONAHA.109.192644 Tables 1–2; waist
 // references IDF consensus. Each criterion is 'flagged', 'clear' or 'unknown' — classified in the ORIGINAL lab unit.
 export const MET_METHOD = 'harmonised-2009-five-checks', MET_VERSION = 'v1';
+// 25 Dec 2026 (Pakistan and UAE fit): which waist reference the form STARTS on. The list began at "Not sure" for
+// everyone, and with no reference the waist check stays unknown. For a member who chose Pakistan at sign-up
+// (profile.shopsIn 'pk') the form now starts on South Asian, the IDF reference for that population (WAIST_REF below),
+// and says so beside the list. [J] The country is a starting point for the form, not a statement about the member:
+// nothing is counted until she saves the form, and a saved answer (including "Not sure") is never replaced. The UAE
+// gets no starting choice: people living there come from many populations.
+/** 'south-asian' | '' : the reference the form opens on when none has been saved. saved: S.lg.metab (or undefined). */
+export const waistRefStart = (saved, profile = {}) => (saved && 'region' in saved ? '' : profile?.shopsIn === 'pk' ? 'south-asian' : '');
 export const WAIST_REF = Object.freeze({ 'south-asian': { male: 90, female: 80, source: 'IDF South Asian' }, 'middle-east': { male: 94, female: 80, source: 'IDF Eastern Mediterranean and Middle East (interim)' } });
 export const MET_CRITERIA = Object.freeze(['waist', 'tg', 'hdl', 'bp', 'glucose']);
 export const MET_LABEL = Object.freeze({ waist: 'Waist', tg: 'Triglycerides', hdl: 'HDL cholesterol', bp: 'Blood pressure', glucose: 'Fasting glucose' });
