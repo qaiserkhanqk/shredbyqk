@@ -18,6 +18,13 @@ const { ok, done } = runner();
 const { COND } = R, who = { name: 'Synthetic Clinician', role: 'Physiotherapist' };
 const listOf = (p, phase = p.phase) => R.phaseExercises(COND[p.cond], phase, p);
 const permitted = (p, also = [], phase = p.phase) => P.permit(listOf(p, phase), { plan: p, cond: COND[p.cond], also });
+// 25 Dec 2026 (join of the four helpers): js/rehab.js phaseExercises now applies the recorded orders itself (brief 05 B5),
+// so the LIVE list already has the forbidden work out. The permit mechanism is therefore shown on the programme's own
+// rows (rawOf), and each case also checks the live list. Nothing is expected less strictly than before.
+const rawOf = (p, phase = p.phase) => COND[p.cond].phases[phase].exercises.map(([id, d]) => [id, d]);
+const permitRaw = (p, phase = p.phase) => P.permit(rawOf(p, phase), { plan: p, cond: COND[p.cond], also: [] });
+const allNo = c => Object.fromEntries(R.dischargeQuestions(c).map((_, i) => [i, false]));
+const itemsNo = over => ({ ...Object.fromEntries(R.DISCHARGE_ITEMS.map(x => [x.id, false])), ...over });
 const iso = t => new Date(t).toISOString().slice(0, 10);
 
 ok('the two new switches ship off', LAUNCH_FLAGS.irPermit === false && LAUNCH_FLAGS.irEpisodes === false);
@@ -33,17 +40,17 @@ ok('the two new switches ship off', LAUNCH_FLAGS.irPermit === false && LAUNCH_FL
 
 // QA-014 Clinician changes weight bearing to none during a later rehab phase
 { const p = plan('postMeniscusRepair', { phase: 1, surgeryAt: NOW - 60 * DAY }); R.applyClinician(p, { type: 'restrictions', fields: { weightBearing: 'None' } }, who, NOW);
-  const now1 = permitted(p), next = permitted(p, [], 2);
-  ok('QA-014 leg press and step-ups come out of today\'s list', ['legPress', 'stepUp'].every(id => ids(listOf(p)).includes(id) && !ids(now1.list).includes(id)) && now1.removed.every(r => r.why === 'weight-bearing'));
-  ok('QA-014 and out of the next phase\'s list too (newly scheduled work)', ids(next.list).every(id => !P.AVOID['weight-bearing'].includes(id)) && next.removed.length > 0);
-  ok('QA-014 nothing is added in their place', now1.list.every(row => listOf(p).some(x => x[0] === row[0] && x[1] === row[1])));
+  const now1 = permitRaw(p), next = permitRaw(p, 2);
+  ok('QA-014 leg press and step-ups come out of today\'s list', ['legPress', 'stepUp'].every(id => ids(rawOf(p)).includes(id) && !ids(now1.list).includes(id) && !ids(listOf(p)).includes(id)) && now1.removed.length > 0 && now1.removed.every(r => r.why === 'weight-bearing'));
+  ok('QA-014 and out of the next phase\'s list too (newly scheduled work)', ids(next.list).every(id => !P.AVOID['weight-bearing'].includes(id)) && next.removed.length > 0 && ids(listOf(p, 2)).every(id => !P.AVOID['weight-bearing'].includes(id)));
+  ok('QA-014 nothing is added in their place', now1.list.every(row => rawOf(p).some(x => x[0] === row[0] && x[1] === row[1])) && listOf(p).every(row => rawOf(p).some(x => x[0] === row[0])));
   const dec = SR.decide([{ id: 's1', at: NOW, takenOn: iso(NOW), ticks: { weightBearing: { status: 'nwb', limb: 'leg' } } }], { now: NOW, phase: 1 });
-  ok('QA-014 the existing scan rule for "no weight at all" also removes standing work and only removes', ['stepUp', 'sitToStand', 'walk', 'squat'].every(id => dec.block.includes(id)) && (full => SR.filterExercises(full, dec).every(r => full.includes(r)) && !ids(SR.filterExercises(full, dec)).includes('stepUp'))(listOf(p))); }
+  ok('QA-014 the existing scan rule for "no weight at all" also removes standing work and only removes', ['stepUp', 'sitToStand', 'walk', 'squat'].every(id => dec.block.includes(id)) && (full => SR.filterExercises(full, dec).every(r => full.includes(r)) && !ids(SR.filterExercises(full, dec)).includes('stepUp'))(rawOf(p))); }
 
 // QA-015 Template requests 70–90 degrees but active cap is 60 degrees
 { const p = plan('postMeniscusRepair', { phase: 1, surgeryAt: NOW - 60 * DAY, restrictions: { text: 'bend limit', fields: { flexionLimitDeg: 60 } } });
-  const r = permitted(p);
-  ok('QA-015 the 70–90° leg press is removed, not relabelled', !ids(r.list).includes('legPress') && r.removed.some(x => x.id === 'legPress' && x.why === 'above-bend-limit'));
+  const r = permitRaw(p);
+  ok('QA-015 the 70–90° leg press is removed, not relabelled', !ids(r.list).includes('legPress') && !ids(listOf(p)).includes('legPress') && r.removed.some(x => x.id === 'legPress' && x.why === 'above-bend-limit'));
   ok('QA-015 no remaining dose names a bend above the limit', r.list.every(([, d]) => (String(d).replace(/no further than \d+°/, '').match(/\d+(?=\s*°)/g) || []).every(n => +n <= 60)));
   ok('QA-015 a cap the dose already respects removes nothing', P.permit([['legPress', '3×10 to 70°']], { plan: { restrictions: { fields: { flexionLimitDeg: 90 } } } }).removed.length === 0); }
 
@@ -59,7 +66,7 @@ ok('the two new switches ship off', LAUNCH_FLAGS.irPermit === false && LAUNCH_FL
   p.nordicAllowed = true;
   ok('QA-017 with the recorded permission the one variant comes back, and nothing is asked', ids(permitted(p).list).includes('nordic') && permitted(p).ask === null);
   p.restrictions = { text: 'nwb', fields: { weightBearing: 'none' } };
-  ok('QA-017 every other restriction is still checked', permitted(p).removed.some(x => x.why === 'weight-bearing') && ids(permitted(p).list).every(id => !P.AVOID['weight-bearing'].includes(id))); }
+  ok('QA-017 every other restriction is still checked', permitRaw(p).removed.some(x => x.why === 'weight-bearing') && ids(permitted(p).list).every(id => !P.AVOID['weight-bearing'].includes(id))); }
 
 // QA-018 Early PCL order prohibits resisted hamstring loading
 { const p = plan('pcl', { phase: 1, postOp: true, surgeryAt: NOW - 50 * DAY, restrictions: { text: 'no resisted hamstrings' }, care: { avoid: ['resisted-hamstring'] } });
@@ -152,7 +159,7 @@ ok('QA-029 nothing in the app clears sport from symmetry: the athlete cannot sel
 // QA-032 Ankle sprain with untested confidence and incomplete sport practice
 { const p = plan('ankleSprain', { phase: 2, phaseStartedAt: NOW - 30 * DAY, checkins: [3, 2, 1].map(d => ({ at: NOW - d * DAY, during: 1, after: 1, nextMorning: 0 })) }), ev = R.evaluatePhase(COND.ankleSprain, 2, p, NOW);
   ok('QA-032 the unmet checks stay listed', ev.allMet === false && ev.items.some(i => !i.met));
-  ok('QA-032 no automatic unrestricted return: finishing is refused while she still avoids her sport', R.dischargeResult(COND.ankleSprain, p, {}, { fear: true }, NOW).status === 'notYet');
+  ok('QA-032 no automatic unrestricted return: finishing is refused while she still avoids her sport', R.dischargeResult(COND.ankleSprain, p, allNo(COND.ankleSprain), itemsNo({ fear: true }), NOW).status === 'notYet' && R.dischargeResult(COND.ankleSprain, p, {}, { fear: true }, NOW).status === 'incomplete');
   ok('QA-032 confidence that was never asked is unknown, not fine', C.divergence(p, { now: NOW }).missing.includes('confidence')); }
 
 // QA-033 An athlete reports new giving way despite high strength scores
@@ -160,7 +167,7 @@ ok('QA-029 nothing in the app clears sport from symmetry: the athlete cannot sel
   ok('QA-033 "it gave way" in a session is a stop, whatever the strength numbers', !!r.level && ['urgent', 'assess', 'soon', 'emergency'].includes(r.level));
   R.pauseForFlag(p, r.level, r.hits, 'Session stop', NOW);
   ok('QA-033 the programme pauses and nothing progresses until a clinician restarts it', !!R.advanceBlock(p) && !sessionOffered(S) && !!exerciseBlock(S));
-  ok('QA-033 giving way keeps the programme open at the finish', R.dischargeResult(COND.acl, plan('acl', { phase: 3 }), {}, { instab: true }, NOW).status === 'notYet'); }
+  ok('QA-033 giving way keeps the programme open at the finish', R.dischargeResult(COND.acl, plan('acl', { phase: 3 }), allNo(COND.acl), itemsNo({ instab: true }), NOW).status === 'notYet'); }
 
 // QA-034 Plantar heel programme conflicts with approved Achilles compression limit
 { const heel = plan('plantarHeel'), ach = plan('achillesInsertional', { startedAt: NOW - 9 * DAY, care: { avoid: ['achilles-compression'] } });
@@ -169,7 +176,7 @@ ok('QA-029 nothing in the app clears sport from symmetry: the athlete cannot sel
   ok('QA-034 each removal carries its reason, and nothing is put in its place', r.removed.every(x => x.why === 'achilles-compression') && r.list.every(row => listOf(heel).some(x => x[0] === row[0] && x[1] === row[1]))); }
 
 // QA-035 Member's only goal is stair descent
-{ const p = plan('kneeOA', { phase: COND.kneeOA.phases.length - 1, acts: ['Walk downstairs'], psfs: [{ at: NOW - DAY, score: 8 }], checkins: [3, 2, 1].map(d => ({ at: NOW - d * DAY, during: 1, after: 1, nextMorning: 0 })) }); C.setGoal(p, 'Walk downstairs comfortably', { now: NOW });
+{ const p = plan('kneeOA', { phase: COND.kneeOA.phases.length - 1, phaseStartedAt: NOW - 30 * DAY, acts: ['Walk downstairs'], psfs: [{ at: NOW - DAY, score: 8 }], checkins: [3, 2, 1].map(d => ({ at: NOW - d * DAY, during: 1, after: 1, nextMorning: 0 })) }); C.setGoal(p, 'Walk downstairs comfortably', { now: NOW });
   ok('QA-035 her goal is the one carried', C.goalOf(p).text === 'Walk downstairs comfortably');
   ok('QA-035 the programme asks for no hop, sprint or sport-readiness test', COND.kneeOA.phases.every(ph => ph.criteria.every(k => !/hop|sprint|sportReadiness/i.test(JSON.stringify(k)))));
   ok('QA-035 finishing is by her own answers on everyday function', R.dischargeResult(COND.kneeOA, p, Object.fromEntries(R.dischargeQuestions(COND.kneeOA).map((_, i) => [i, false])), Object.fromEntries(R.DISCHARGE_ITEMS.map(x => [x.id, false])), NOW).status === 'discharged' && R.DISCHARGE_ITEMS.every(i => !/sport test|hop/i.test(i.q)));
