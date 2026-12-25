@@ -32,6 +32,10 @@
 //                 table per condition (js/ir-entry.js), which does not exist. Off or on: every plan starts in phase 1.
 //   irReportText  Injury & Recovery, scan or report: a text reader for report files (js/rehab-report-text.js). OFF.
 //                 Adapter only: no reader is built in, nothing is sent, and its output can never change a plan.
+//   irDailyCard, irEpisodes, irRoutes, irSportLoadRules, irService
+//                 Injury & Recovery brief (25 Dec 2026, care helper). Only irDailyCard ships on: it is a clearer first
+//                 screen for the plan the member already has. The other four gate new automation and stay off until
+//                 a clinician signs the content or a provider is connected (docs/injury-recovery/care.md).
 //   render3d      3D anatomy rendering. Not a new switch: it is MOVEMENT_FLAGS.anatomyViewer in js/move-contract.js,
 //                 read here under a launch name so there is one list.
 import { MOVEMENT_FLAGS, moveFlag } from './move-contract.js';
@@ -55,6 +59,14 @@ export const LAUNCH_FLAGS = Object.freeze({
   // 25 Dec 2026 (Injury & Recovery brief, helper "safety"). Both ship OFF, which is the safe side.
   irAckContinue: false,        // true puts back "I understand, continue" after a see-a-doctor or get-assessed sign at the rehab start
   irMinorApprovedPaths: false, // true limits ages 13 to 17 to js/ir-safety.js MINOR_APPROVED_PATHS (empty until a clinician signs a list)
+  // 25 Dec 2026 (Injury & Recovery brief, care helper). How each rolls back: docs/injury-recovery/care.md.
+  irDailyCard: true,       // the one daily card and its "Something changed?" / "Why this plan?" sheets. Shows the plan the app already had; adds no exercise, dose or rule. Off: the previous rehab screen, unchanged.
+  irEpisodes: false,       // more than one open injury with one combined daily plan (js/ir-episodes.js). OFF: the rule for what one injury forbids another is a judgement no clinician has signed.
+  irRoutes: false,         // activating any of the 200 proposed routes (js/ir-catalogue.js). OFF: no route has a signed clinical record.
+  irSportLoadRules: false, // acting on reported sport load (js/ir-load.js). OFF: no signed workload values. Reporting sport is still possible; it only counts.
+  irService: false,        // case states and a named reviewer (js/ir-service.js). OFF: no provider is connected, so every plan reads "unmonitored".
+  // Removal-only filter for recorded restrictions (js/ir-permit.js). Off: its exercise lists are judgement and no physiotherapist has reviewed them.
+  irPermit: false,
 });
 export const LAUNCH_NAMES = Object.freeze([...Object.keys(LAUNCH_FLAGS), 'render3d']);
 

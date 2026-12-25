@@ -2,7 +2,7 @@
 // 22 Dec 2026 (docs/roadmap/reliability.md): app code is served from the installed build; a new build is fetched
 // whole in the background and takes over when the page says it is safe (was network-first, which downloaded the app
 // again on every open and could mix old and new files). Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v333';
+const CACHE = 'shred-qk-v334';
 const SHELL = [
   'js/build.js', 'js/launch-flags.js', // one build ID and the launch switches (R2, 18 Dec 2026)
   'js/studio-shell.js', // QK Studio preview gate (20 Dec 2026). css/studio.css, fonts/inter and img/studio are not
@@ -551,6 +551,13 @@ const SHELL = [
   'js/rehab-why.js',
   'js/rehab-now-ui.js',
   'js/rehab-period.js', 'js/rehab-period-view.js', 'js/rehab-period-ui.js', // 25 Dec 2026: Injury & Recovery reports
+  'js/ir-text.js',
+  'js/ir-daily.js',
+  'js/ir-daily-ui.js',
+  'js/ir-care.js',
+  'js/ir-load.js',
+  'js/ir-episodes.js','js/ir-permit.js',
+  'js/ir-service.js','js/ir-catalogue.js','js/ir-routes-data.js', // cached only: no app file imports them (tests/ir-catalogue.test.mjs)
   'js/coach-rehab.js',
   'js/sportdepth.js',
   'js/restactivity.js',

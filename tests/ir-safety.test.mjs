@@ -170,7 +170,7 @@ check('age: the app no longer passes 17 for an unknown age', !/minor \? 17 : nul
   check('no banned words in the new app text', !/\b(accurate|validated|diagnose|treat|cure|unlock|elevate|revolutionise|game-changer)\b/i.test(text), (text.match(/\b(accurate|validated|diagnose|treat|cure|unlock|elevate|revolutionise|game-changer)\b/i) || [''])[0]);
   check('no em dash in the new app text', !/—/.test(text));
   const sw = src('sw.js');
-  check('both new files are in the offline list, and the cache name is unchanged', /'js\/ir-safety\.js'/.test(sw) && /'js\/ir-safety-forms\.js'/.test(sw) && /shred-qk-v333/.test(sw));
+  check('both new files are in the offline list, and the cache name is unchanged', /'js\/ir-safety\.js'/.test(sw) && /'js\/ir-safety-forms\.js'/.test(sw) && /shred-qk-v334/.test(sw));
   check('js/ir-safety.js is pure: no DOM, storage, network or clock', !/\b(document|window|localStorage|fetch|Date\.now)\b/.test(src('js/ir-safety.js').replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')));
   const app = src('js/app.js'), forms = src('js/ir-safety-forms.js');
   check('Clinician mode has the "Approve finishing" control, wired to approveFinish', /id="clFinish"/.test(app) && /\$\('#clFinish'\)\.onclick = \(\) => act\(\{ type: 'approveFinish' \}/.test(app));
@@ -179,3 +179,4 @@ check('age: the app no longer passes 17 for an unknown age', !/minor \? 17 : nul
 
 console.log(fail ? `ir-safety: ${fail} FAILED, ${pass} passed` : `ir-safety: all ${pass} pass`);
 process.exit(fail ? 1 : 0);
+// 25 Dec 2026 (join): the coordinator bumped the cache name once, to v334, when the four helpers were joined; the check above follows it.
