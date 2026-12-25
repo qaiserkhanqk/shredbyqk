@@ -64,7 +64,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('"Put it back" restores it', tk.every(t => t.state !== 'declined'), JSON.stringify(tk));
 
   // "Open" on the gym task goes through the dispatcher and lands on Train, once.
-  await home(); await p.click('#tcWhyToday'); await p.waitForTimeout(300);
+  await p.reload(); await p.waitForTimeout(900); await home(); await p.click('#tcWhyToday'); await p.waitForTimeout(300); // reload: the sheet from the step above is still open
   const openBtn = await p.evaluate(() => { const d = globalThis.__qkDecision(); const t = d.tasks.find(x => x.dept === 'training'); return t ? `#rsheetBody [data-tw="do:${t.id}"]` : null; });
   if (openBtn && await vis(openBtn)) { await p.dblclick(openBtn).catch(() => {}); await p.waitForTimeout(600); }
   check('"Open" on the gym task lands on Train (a double tap is one opening)', !!openBtn && await p.evaluate(() => [...document.querySelectorAll('.screen.on')].map(x => x.id).join()) === 'train', openBtn || 'no gym task button');
