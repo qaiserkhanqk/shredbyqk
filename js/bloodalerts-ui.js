@@ -6,8 +6,13 @@
 //   3. unresolved conflicts (two different values for one test in one sample) with the buttons that settle them.
 // It never depends on a score, a tile, age or a panel being present, and it prints no value unless the screen asks
 // for values (the Studio share view does not). No threshold is defined here.
+// 25 Dec 2026 (Digital Twin brief 07.01): only the LATEST confirmed result of a marker is an open urgent alert. An older
+// urgent result with a newer one saved is drawn as dated history (both dates, no emergency wording), never erased; it
+// is left off Home ('today'), where only what is open now belongs. The reading uses the member's health profile
+// (js/bloodsplan.js safetyAlertsFor: a declared diabetes changes what a low glucose result says).
 import * as B from './bloods.js';
 import { pendingEntries, savedDraft } from './bloodimport.js';
+import { safetyAlertsFor } from './bloodsplan.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -15,27 +20,29 @@ const shown = e => { const s = B.shown(e); return `${e.q ? e.q + ' ' : ''}${s.va
 
 /** What the banner holds, as data (also used by tests). */
 export function alertModel(S, { now = Date.now() } = {}) {
-  const log = S?.longevity?.bloods || [], sex = S?.profile?.sex, draft = savedDraft(S);
-  const alerts = B.safetyAlerts([...log, ...(draft ? pendingEntries(draft, now, { profileName: S?.profile?.name || '' }) : [])], sex);
-  return { urgent: alerts.filter(a => a.kind === 'urgent'), verify: alerts.filter(a => a.kind === 'verify'), conflicts: B.conflictsIn(log), draft: !!draft };
+  const log = S?.longevity?.bloods || [], draft = savedDraft(S);
+  const alerts = safetyAlertsFor(S, now, draft ? pendingEntries(draft, now, { profileName: S?.profile?.name || '' }) : []);
+  return { urgent: alerts.filter(a => a.kind === 'urgent'), verify: alerts.filter(a => a.kind === 'verify'), history: alerts.filter(a => a.kind === 'history'), conflicts: B.conflictsIn(log), draft: !!draft };
 }
 /**
  * The banner. where: the screen it is on ('bloods' hides the "Open blood results" button). values: false prints no
  * number, unit or date (share view). Returns '' when there is nothing to say.
  */
 export function alertsHTML(S, { now = Date.now(), where = '', values = true } = {}) {
-  const m = alertModel(S, { now }); if (!m.urgent.length && !m.verify.length && !m.conflicts.length) return '';
+  const m = alertModel(S, { now }), past = where === 'today' ? [] : m.history;
+  if (!m.urgent.length && !m.verify.length && !m.conflicts.length && !past.length) return '';
   const open = where === 'bloods' ? '' : '<button type="button" class="cta ba-open" data-bago="bloods">Open blood results</button>';
   const head = a => `${esc(a.marker.name)}${values ? ` ${esc(shown(a.entry))} · ${esc(day(a.entry.at))}` : ''}`;
   const urgent = m.urgent.map(a => `<div class="alert urgent ba-item" role="alert" data-ba="urgent" data-ba-id="${esc(a.entry.id)}"><b>${head(a)}</b><span class="small">${esc(a.text)}</span></div>`).join('');
   const verify = m.verify.map(a => `<div class="alert urgent ba-item" role="alert" data-ba="verify" data-ba-id="${esc(a.entry.id)}"><b>Check this result: ${head(a)}</b><span class="small">${esc(a.text)}</span></div>`).join('');
+  const history = past.map(a => `<div class="alert assess ba-item" data-ba="history" data-ba-id="${esc(a.entry.id)}"><b>Earlier result, kept as history: ${head(a)}</b><span class="small">${esc(a.text)}${values ? ` Newer result: ${esc(shown(a.newer))} · ${esc(day(a.newer.at))}.` : ''}</span></div>`).join('');
   const conflicts = m.conflicts.map(c => {
     const mk = B.marker(c.id), d = day(c.entries[0].at);
     return `<div class="alert assess ba-item" data-ba="conflict" data-ba-id="${esc(c.id)}"><b>Two different ${esc(mk.name)} values${values ? ` for ${esc(d)}` : ''}</b>
       <span class="small">Two different values are saved for the same sample, so neither is used in your trends, scores or plan. Choose the one printed on your report.</span>
       ${values ? `<span class="row ba-choices" style="gap:8px;flex-wrap:wrap">${c.entries.map((e, i) => `<button type="button" class="ghost" data-bakeep="${esc(c.key)}" data-bai="${i}">Keep ${esc(shown(e))}</button>`).join('')}<button type="button" class="linkbtn" data-batwo="${esc(c.key)}">Both are right: two separate blood draws</button></span>` : ''}</div>`;
   }).join('');
-  return `<div class="ba-alerts stack" data-ba="alerts" aria-label="Blood results that need your attention">${urgent}${verify}${conflicts}${open}</div>`;
+  return `<div class="ba-alerts stack" data-ba="alerts" aria-label="Blood results that need your attention">${urgent}${verify}${conflicts}${history}${open}</div>`;
 }
 /** Draw the banner into a host element (kept hidden when empty). */
 export function paintAlerts(host, S, opts) { if (!host) return; const h = alertsHTML(S, opts); host.innerHTML = h; host.hidden = !h; }

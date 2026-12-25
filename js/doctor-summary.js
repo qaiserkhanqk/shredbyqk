@@ -31,7 +31,7 @@ const RANK = { urgent: 0, review: 1, outside: 2 };
  */
 export function summaryModel(S, { now = Date.now(), conditions = false } = {}) {
   const all = S?.longevity?.bloods || [], log = B.usableLog(all).filter(B.validEntry), sex = S?.profile?.sex; if (!log.length) return null;
-  const latest = B.latestAll(log, sex), flagged = [], within = [], noRange = [];
+  const latest = B.latestAll(log, sex, B.resultContext(S)), flagged = [], within = [], noRange = [];
   for (const r of latest) {
     const e = r.entry, m = r.marker, hasLab = e.lo != null || e.hi != null;
     const before = log.filter(x => x.id === e.id && x.at < e.at && keyOf(x) !== keyOf(e)).sort((a, b) => b.at - a.at).slice(0, 2);

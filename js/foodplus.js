@@ -88,6 +88,8 @@ export function dayTargets(t, o = {}) {
   const big = bigDayKcal(trained, { dow, days: o.bigDays, extra: o.bigExtra, floor });
   const ev = eventDelta(o.events || [], k, { kcal: big, floor, today: o.today || dayKey(Date.now()) });
   const kcal = Math.max(floor, r10(big + ev.delta));
+  // 25 Dec 2026: the protein target is withheld (kidney: js/nutrition-targets.js renalHold), so no carbohydrate is worked out from it.
+  if (t.proteinHeld) return { ...t, kcal, fat: t.kcal > 0 ? Math.round(t.fat * kcal / t.kcal) : t.fat, carbs: null, day: { kcal, base: t.kcal, train: trained - t.kcal, big: big - trained, event: kcal - big, events: ev.events } };
   const m = splitMacros(kcal, t.protein, o.style || 'balanced', { noBoost: true }); // protein already styled in targets()
   return { ...t, kcal, fat: m.fat, carbs: m.carbs, day: { kcal, base: t.kcal, train: trained - t.kcal, big: big - trained, event: kcal - big, events: ev.events } };
 }

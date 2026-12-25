@@ -2,12 +2,42 @@
 // js/lg-core.js. Pure: give it S, now and the time zone. The screen (js/lg-ui.js), the tests and the 100,000-scenario
 // simulation (tools/lg-sim.mjs) all use this one function, so every place shows the same numbers.
 import * as L from './lg-core.js';
-import { marker, toSI, assess, validEntry, usableLog, conflictsIn, safetyAlerts } from './bloods.js';
+import { marker, toSI, assess, validEntry, usableLog, conflictsIn, safetyAlerts, resultContext } from './bloods.js';
 import { isEstimate } from './readyone.js';
 import { sleepRecent } from './daily-inputs.js';
 import { withDerived } from './bio-ask.js'; // 23 Dec 2026: lymphocyte % from the counts, hs-CRP standing in for CRP
 import { keyOf, bioAgeHold } from './bloods-context.js'; // 23 Dec 2026: a sample taken when unwell or after hard training gives no estimate
 import { gripCompare, gripChange } from './grip-norms.js';
+import { lifeStage } from './lifestage.js';
+import { setUrgent, clearUrgent, urgentOpen } from './exercise-safety.js';
+
+/* ---------- 25 Dec 2026 (Digital Twin brief 07.02): blood pressure safety, apart from the metabolic count ---------- */
+/** The safety reading of the saved blood pressure (js/lg-core.js bpSafety), with who the member is. */
+export function bpSafetyOf(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
+  const p = S?.profile || {}, st = lifeStage(S || {}), a = Number.isInteger(S?.lg?.age) ? S.lg.age : +p.age;
+  return L.bpSafety(S?.lg?.metab?.bp || {}, { today: L.localDate(now, tz), pregnant: !!st.pregnant || !!p.pregnant, postpartum: !!st.postpartum,
+    minor: p.ageBand === 'under18' || (a > 0 && a < 18) });
+}
+/**
+ * Re-derive the blood-pressure urgent hold from the saved reading and record it in the neutral place the activity gate
+ * reads (js/exercise-safety.js setUrgent 'bp'). Safe to call at startup and after every change; lgModel calls it too.
+ * Open: the saved reading is very high for an adult (bpSafety hold). Closed: a newer reading under the line, or no
+ * reading. A hold the member lifted by recording a doctor's clearance is not re-opened for the same reading. The gate
+ * record holds no numbers and no symptom; which reading was raised stays in the private Longevity store (S.lg.bpGate).
+ */
+export function syncBpUrgent(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
+  if (!S) return { open: false };
+  const s = bpSafetyOf(S, { now, tz }), bp = S.lg?.metab?.bp || {}, had = urgentOpen(S).includes('bp');
+  if (!s.hold && !had && !S.lg?.bpGate) return { open: false }; // nothing to record: no write at all
+  const g = ((S.lg ||= {}).bpGate ||= { key: null, state: null, set: false }), key = s.hold ? `${bp.date || ''}|${bp.sys ?? ''}|${bp.dia ?? ''}` : null;
+  if (g.set && !had) { g.state = 'cleared'; g.set = false; } // lifted outside this module: a doctor's clearance
+  if (key !== g.key) { g.key = key; g.state = key ? 'open' : null; }
+  const need = g.state === 'open';
+  if (need) { setUrgent(S, 'bp', { now }); g.set = true; }
+  else if (had) { clearUrgent(S, 'bp', now); g.set = false; }
+  if (!g.key && !g.set) delete S.lg.bpGate;
+  return { open: need };
+}
 
 const META = new Set([...L.BIO_MARKERS, 'tg', 'hdl', 'hscrp', 'lymph']);
 /** Age on a collection date: a confirmed age saved for that draw, else completed years from a confirmed date of birth. */
@@ -32,7 +62,12 @@ export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   // 22 Dec 2026 (one-phone brief §3): calculations read real results only (live, confirmed, not in an unresolved
   // conflict). Safety alerts and the list of unresolved tests come from EVERY saved result, whatever tile is hidden.
   const stored = S?.longevity?.bloods || [], all = usableLog(stored);
-  const alerts = safetyAlerts(stored, sex), unresolved = conflictsIn(stored);
+  const alerts = safetyAlerts(stored, sex, resultContext(S), now), unresolved = conflictsIn(stored);
+  // Blood pressure safety (25 Dec 2026): its own alert, and the one write this model makes, the neutral urgent record.
+  const bp = bpSafetyOf(S, { now, tz });
+  try { syncBpUrgent(S, { now, tz }); } catch { /* a frozen or partial state: the reading is still shown */ }
+  if (bp.tier === 'severe' || bp.tier === 'emergency') alerts.unshift({ kind: 'urgent', source: 'bp', reason: bp.tier, recent: bp.recent, text: bp.text });
+  else if (bp.tier === 'clinician' || bp.tier === 'unreadable') alerts.push({ kind: 'bp-note', source: 'bp', reason: bp.tier, text: bp.text });
   const log = all.filter(e => e && META.has(e.id) && !e.deleted);
   const cols = L.collections(log, tz);
   const ctxB = { markerOf: marker, toSI, hidden: !!hidden.bio, acuteIllness: !!lg.acuteIllness };
@@ -62,8 +97,8 @@ export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   const met = L.metabolicHealth(metIn, { hidden: !!hidden.metab });
   // Recovery Health: answers only; one-tap estimates excluded.
   const rec = L.recoveryHealth(S?.readiness || [], { today, tz, isEstimate, hidden: !!hidden.recov });
-  const urgentAlert = alerts.find(a => a.kind === 'urgent'), verifyAlert = alerts.find(a => a.kind === 'verify');
-  const safety = { urgent: !!lg.urgentSymptom || bio.status === 'urgent-hold' || !!urgentAlert, exertionalSymptom: !!lg.exertionalSymptom };
+  const urgentAlert = alerts.find(a => a.kind === 'urgent' && a.source !== 'bp'), verifyAlert = alerts.find(a => a.kind === 'verify');
+  const safety = { urgent: !!lg.urgentSymptom || bio.status === 'urgent-hold' || !!urgentAlert, exertionalSymptom: !!lg.exertionalSymptom, bp: bp.hold ? bp : null };
   let next = L.nextAction({ bio, fit, met, rec, safety });
   if (next.id !== 'urgent' && verifyAlert) next = { id: 'verify-result', label: 'Check this result against your report', why: verifyAlert.text, marker: verifyAlert.entry.id, suppressReassurance: true };
   else if (next.id !== 'urgent' && unresolved.length) next = { id: 'resolve-conflict', label: 'Choose the right value', why: `${marker(unresolved[0].id).name} has two different values for one sample.`, marker: unresolved[0].id };
@@ -73,5 +108,5 @@ export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   // Grip strength beside the PURE study ranges (js/grip-norms.js). A comparison to read: it feeds no result and no plan.
   const gl = Array.isArray(lg.grip) ? lg.grip : [], g = gl.at(-1) || {};
   const grip = { ...gripCompare({ kg: g.kg, region: g.region, sex, age: Number.isInteger(f.age) ? f.age : Number.isInteger(S?.profile?.age) ? S.profile.age : null }), region: g.region || null, date: g.date || null, change: gripChange(gl) };
-  return { bio, bioHistory, bioCol, cols, fit, met, metIn, rec, recVs, recSleep, next, today, alerts, unresolved, grip };
+  return { bio, bioHistory, bioCol, cols, fit, met, metIn, rec, recVs, recSleep, next, today, alerts, unresolved, grip, bp };
 }

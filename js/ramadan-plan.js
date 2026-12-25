@@ -31,7 +31,7 @@ export function ramadanDay(S = {}, o = {}) {
   const g = guardsOf(S, { cycleStatus: o.cycleStatus || null });
   if (g.noFastingPlan) return { doctorFirst: true, text: DOCTOR_FIRST };
   const t = o.t || null, from = mapPlan(o.plan), show = o.showKcal !== false;
-  const meal = (name, when, line) => ({ name, when, ...(t && show ? { kcal: r10(t.kcal * SHARES[name]) } : {}), ...(t ? { protein: r5(t.protein * SHARES[name]) } : {}), from: from[name], line });
+  const meal = (name, when, line) => ({ name, when, ...(t && show ? { kcal: r10(t.kcal * SHARES[name]) } : {}), ...(t && t.protein != null ? { protein: r5(t.protein * SHARES[name]) } : {}), from: from[name], line });
   const w = waterPlan(S, { trained: !!o.trainDay, ramadan: true, cycleStatus: o.cycleStatus || null });
   return {
     meals: [

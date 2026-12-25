@@ -198,6 +198,7 @@ function suppCardHTML(c, hidden, coached) {
     ${c.food.length ? `<p class="small" style="margin:2px 0 0" data-supp-food>Food first: ${esc(c.food.join('; '))}.</p>` : ''}
     ${c.supplement ? `<p class="small" style="margin:2px 0 0" data-supp-dose>${esc(c.supplement.lead)} ${esc(c.supplement.name)}, ${esc(c.supplement.dose)} (upper limit: ${esc(c.supplement.ul)}).</p>` : ''}
     ${c.clash ? `<p class="small over" style="margin:2px 0 0" data-supp-clash>${esc(c.clash)}</p>` : ''}
+    ${c.allergy ? `<p class="small" style="margin:2px 0 0" data-supp-allergy>${esc(c.allergy)}</p>` : ''}
     ${c.line ? `<p class="small" style="margin:2px 0 0" data-supp-line>${esc(c.line)}</p>` : ''}
     ${c.retestAt ? `<p class="muted small" style="margin:2px 0 0">Retest by ${shortDate(c.retestAt)}.</p>` : ''}
     <p class="muted small" style="margin:2px 0 0">Why: ${esc(c.why)}</p>

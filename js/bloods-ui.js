@@ -156,7 +156,7 @@ function sinceHTML(S) {
   </div>`;
 }
 export function renderBloods() {
-  const S = X.S, st = store(), sex = S.profile?.sex, latest = B.latestAll(st.bloods, sex), groups = groupSummary(latest), ch = B.changesSinceLast(st.bloods, sex);
+  const S = X.S, st = store(), sex = S.profile?.sex, latest = B.latestAll(st.bloods, sex, B.resultContext(S)), groups = groupSummary(latest), ch = B.changesSinceLast(st.bloods, sex);
   const adding = IU.active(), lastAt = latest.length ? Math.max(...latest.map(r => r.entry.at)) : null;
   const need = latestOrdered(latest).map(r => ({ r, s: statusOf(r, sex) })).filter(x => x.s.need);
   const noRange = latest.filter(r => statusOf(r, sex).word === 'Needs lab range').length; // never "all good" without ranges (13 Dec 2026 review)
@@ -423,7 +423,7 @@ function onClick(e) {
     const mg = B.mergeResults(st.bloods, [{ ...r.entry, via: 'typed' }]); st.bloods = mg.log; X.S.longevity.bloods = st.bloods; X.persist(); X.onSaved?.(); renderBloods();
     if (mg.same) X.toast('That result is already saved for that day.');
     else X.toast(`${B.marker(r.entry.id).name} saved`);
-    if (B.assess(r.entry, X.S.profile?.sex).level === 'urgent') X.toast('This result needs medical attention today. See the card.');
+    if (B.assess(r.entry, X.S.profile?.sex, B.resultContext(X.S)).level === 'urgent') X.toast('This result needs medical attention today. See the card.');
     return;
   }
   if (del) { // removed results are marked, not erased, so Undo works and nothing reads them (js/bloods.js isLive)

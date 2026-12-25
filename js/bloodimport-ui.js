@@ -65,7 +65,7 @@ export function sourcesHTML() {
 
 /* ---------- the check screen ---------- */
 function rowHTML({ c, ci, r }, i) {
-  const m = B.marker(r.id), chk = I.rowCheck(r, c), a = chk.ok ? B.assess(chk.entry, sex()) : null, serious = a?.level === 'urgent';
+  const m = B.marker(r.id), chk = I.rowCheck(r, c), a = chk.ok ? B.assess(chk.entry, sex(), B.resultContext(C.S())) : null, serious = a?.level === 'urgent';
   const notes = r.uncertain.filter(u => (u !== 'no-lab-range' || !r.manual) && u !== 'previous-column' && u !== 'pick-date').map(u => (u === 'pick-value' && r.twice ? I.UNCERTAIN_WORDS['printed-twice'] : I.UNCERTAIN_WORDS[u])).filter(Boolean);
   // The same result printed in a second unit (HbA1c in % and in mmol/mol): said once, beside the row that is kept.
   const also = r.also?.length ? `<span class="small muted" data-bialso>Your report also prints this as ${r.also.map(a => `<b>${esc(a.raw)} ${esc(a.unit)}</b>`).join(' and ')}. That is the same result in another unit, so it is listed once.</span>` : '';
@@ -323,7 +323,7 @@ export function onClick(e) {
     const S = C.S(), first = draft.collections.find(c => c.rows.some(r => r.ok)), at = first ? I.atOf(first) : NaN;
     const plan = I.applySave(S, draft, { now: Date.now() });
     if (!plan.ok) { problems = plan.problems; C.toast(plan.problems[0]); C.rerender(); $('#lgbProblems')?.scrollIntoView({ block: 'center' }); return true; }
-    const n = plan.added + plan.updated, urgent = plan.entries.some(x => B.assess(x, sex()).level === 'urgent');
+    const n = plan.added + plan.updated, urgent = plan.entries.some(x => B.assess(x, sex(), B.resultContext(C.S())).level === 'urgent');
     draft = null; close(false); C.onSaved?.(); C.persist(); C.rerender(true);
     C.toast(plan.conflicts ? `Saved. ${plan.conflicts} result${plan.conflicts === 1 ? '' : 's'} need you to choose the right value.` : n ? `${n} result${n === 1 ? '' : 's'} saved under ${plan.draws.length > 1 ? `${plan.draws.length} sample dates` : day(at)}.` : 'Already saved: nothing was added twice.');
     if (urgent) C.toast('One result needs medical attention today. See its card.');

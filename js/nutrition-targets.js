@@ -4,6 +4,7 @@
 // Every number has a source that was opened on 22–23 Dec 2026, or is marked [J] (coaching judgement).
 import { foodFlags, HYPO_CUT_CAP } from './nutrition-conditions.js';
 import { leanForFloor, referenceWeightKg } from './whtr.js';
+import { healthFlagsOf } from './health-profile.js';
 
 /* ---------- Fat-free mass without a body-fat figure ---------- */
 // Janmahasatian 2005 (Clin Pharmacokinet 44:1051–65, PMID 16176118): fat-free mass from weight, height and sex.
@@ -83,6 +84,23 @@ export function proteinMealNote(p = {}) {
   if (!(+p.age >= PROTEIN_OLDER.age) || !(w > 30)) return null;
   const g = Math.round(PROTEIN_OLDER.perMealGPerKg * Math.min(w, 100) / 5) * 5;
   return `After 65, muscle responds best to a good amount of protein at each meal: aim for about ${g} g at breakfast, lunch and dinner.`;
+}
+
+/* ---------- Kidney: the protein target is withheld (25 Dec 2026, Digital Twin brief 07.04) ---------- */
+// Two ways in, one outcome. (1) The member told the app about kidney disease. (2) The latest usable eGFR result on file
+// is under 60 (js/bloodsplan.js syncRenalReview writes profile.renalReview: the sample time only). KDIGO 2024 CKD
+// guideline, section 3.3.1: 0.8 g/kg a day in CKD G3 to G5 and no high protein intake in CKD at risk of progression,
+// but the right amount depends on stage and treatment (a person on dialysis needs more), so the app sets NO number:
+// not its training target, and not an automatic 0.8 g/kg either. It never says the member has a condition.
+// Release: a newer eGFR at or above 60 (lab route). There is no in-app release for a declared condition. [clinician queue]
+export const RENAL_HELD_WHY = Object.freeze({
+  declared: 'No protein target is shown: you told the app about kidney disease. The right amount depends on your stage and treatment, including dialysis, so your kidney doctor or dietitian sets it.',
+  lab: 'No protein target is shown: a kidney result on file needs your doctor\'s view first. The right amount depends on what your doctor finds, so the app does not set one. Show the result to your doctor.',
+});
+/** null, or { why: 'declared' | 'lab', text } when the protein target and the carbohydrate split are withheld. */
+export function renalHold(p = {}) {
+  const why = healthFlagsOf({ profile: p }).has('kidney') ? 'declared' : p.renalReview ? 'lab' : null;
+  return why ? { why, text: RENAL_HELD_WHY[why] } : null;
 }
 
 /* ---------- Carbohydrate follows training ---------- */

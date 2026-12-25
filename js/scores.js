@@ -43,7 +43,9 @@ export function nutritionScore(S, now = Date.now()) {
   if (!days.length) return out(null, 'Log your first meal today to see this. Your diet plan sets the target; the score comes from what you log as eaten.', 'Snap, say or search a meal on Nutrition.');
   const early = days.length < 3;
   const cal = mean(days.map(d => clamp(100 - Math.abs(d.kcal - t.kcal) / t.kcal * 200)));
-  const pro = clamp(mean(days.map(d => d.protein)) / t.protein * 100);
+  // 25 Dec 2026: with the protein target withheld (kidney: js/nutrition-targets.js renalHold) protein is left out of the
+  // score, not counted as met or missed; the other two parts keep their own proportion.
+  const noPro = t.protein == null, pro = noPro ? null : clamp(mean(days.map(d => d.protein)) / t.protein * 100);
   const rep = weekReport({ log, profile: p, now, weights: [], sessions: S.sessions || [], incomplete: inc });
   const veg = clamp((rep.avg?.vegFruit || 0) / 400 * 100), logged = days.length / 7 * 100;
   // 22 Dec 2026 (QK one-phone brief §2: "missing data must never become … a penalty"): days that were not logged no
@@ -51,9 +53,9 @@ export function nutritionScore(S, now = Date.now()) {
   // food itself deserved. The score is now the food on the days that WERE logged, with the same three weights in the same
   // proportion as before (0.35 : 0.30 : 0.20, scaled to add up to 1; no new weighting). How many days were logged is
   // shown beside it as coverage, and still appears as a tip.
-  const W = { calories: 0.35 / 0.85, protein: 0.30 / 0.85, vegFruit: 0.20 / 0.85 };
-  const parts = { calories: cal, protein: pro, vegFruit: veg };
-  const score = W.calories * cal + W.protein * pro + W.vegFruit * veg;
+  const W = noPro ? { calories: 0.35 / 0.55, vegFruit: 0.20 / 0.55 } : { calories: 0.35 / 0.85, protein: 0.30 / 0.85, vegFruit: 0.20 / 0.85 };
+  const parts = noPro ? { calories: cal, vegFruit: veg } : { calories: cal, protein: pro, vegFruit: veg };
+  const score = Object.keys(W).reduce((s, k) => s + W[k] * parts[k], 0);
   const FIX = {
     calories: `Stay close to ${t.kcal.toLocaleString()} kcal: your diet plan's amounts get you there.`,
     protein: `Add a protein to each meal (eggs, chicken, dahi, daal): your target is ${t.protein} g a day.`,
@@ -63,7 +65,7 @@ export function nutritionScore(S, now = Date.now()) {
   const lowest = Object.entries(parts).sort((a, b) => a[1] - b[1])[0];
   // The tip: the weakest food part; when the food is on target (75+) and days are missing, the tip is to log more days.
   const low = lowest[1] >= 75 && days.length < 7 ? 'logging' : lowest[0];
-  return out(score, `${early ? `Early score from ${days.length} day${days.length === 1 ? '' : 's'}; it settles after 3 logged days and updates as you log the rest of today. ` : ''}Each part is out of 100: calories ${r0(cal)}, protein ${r0(pro)}, veg and fruit ${r0(veg)}. From ${days.length} of the last 7 days logged; days not logged are left out, not counted against you.`, FIX[low], { parts, early, coverage: { logged: days.length, of: 7 }, logging: logged });
+  return out(score, `${early ? `Early score from ${days.length} day${days.length === 1 ? '' : 's'}; it settles after 3 logged days and updates as you log the rest of today. ` : ''}Each part is out of 100: calories ${r0(cal)}, ${noPro ? '' : `protein ${r0(pro)}, `}veg and fruit ${r0(veg)}. From ${days.length} of the last 7 days logged; days not logged are left out, not counted against you.`, FIX[low], { parts, early, coverage: { logged: days.length, of: 7 }, logging: logged });
 }
 
 /** Recovery: the one-tap morning card (sleep, tiredness, stress, soreness), last 7 days. Needs 3 mornings. */

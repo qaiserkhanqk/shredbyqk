@@ -295,9 +295,56 @@ export function recoveryVsUsual(list = [], { today, tz = 'Asia/Karachi', isEstim
   return { id: d >= 5 ? 'higher' : d <= -5 ? 'lower' : 'about', label: d >= 5 ? 'Better than your usual week' : d <= -5 ? 'Lower than your usual week' : 'About your usual week', usual: Math.round(usual), weeks: prev.length };
 }
 
+/* ------------------------------------------- blood pressure: immediate safety, apart from the count ------------------------------------------- */
+// 25 Dec 2026 (Digital Twin brief 07.02). The metabolic count above only asks "is this reading 130/85 or more?", so a
+// reading of 195/125 got the same routine next step as 132/86. This is a separate safety reading of the same numbers.
+//   Line:      systolic 180 or more, OR diastolic 120 or more, each on its own (NICE NG136, section 1.5: 180/120 mmHg
+//              or higher needs same-day assessment; American Heart Association: higher than 180 and/or higher than 120
+//              is a hypertensive crisis). The app uses "or more", the earlier of the two.
+//   Symptoms:  with chest pain, shortness of breath, back pain, numbness or weakness, a change in vision or difficulty
+//              speaking it is an emergency (AHA): call an ambulance. Without them: rest, measure again, and contact
+//              a doctor the same day if it is still that high.
+//   Who:       adults only. In pregnancy, after a birth and under 18 the limits are different, so the app reads no
+//              tier at all and gives the plain "contact your clinician" route. [clinician queue: rule for these groups]
+//   Time:      a reading with no date, or older than BP_RECENT_DAYS [J], is worded with its date and never as
+//              something happening now. Where it was measured does not switch the safety reading off.
+//   Units:     mmHg only. Numbers that cannot be a reading in mmHg (for example kPa) are not interpreted.
+export const BP_SEVERE = Object.freeze({ sys: 180, dia: 120 });
+const daysBetween = (a, b) => { const x = Date.parse(`${a}T12:00:00Z`), y = Date.parse(`${b}T12:00:00Z`); return Number.isFinite(x) && Number.isFinite(y) ? Math.round((y - x) / 864e5) : null; };
+export const BP_RECENT_DAYS = 7;
+export const BP_SYMPTOMS = 'chest pain, shortness of breath, back pain, numbness or weakness, a change in vision or trouble speaking';
+const AMBULANCE = 'call an ambulance (998 in the UAE, 1122 in Pakistan)';
+/**
+ * @param bp   { sys, dia, setting, date:'YYYY-MM-DD'|null, symptoms: true|false|null }
+ * @param who  { today:'YYYY-MM-DD', pregnant, postpartum, minor }
+ * @returns { tier: 'none'|'unreadable'|'clinician'|'severe'|'emergency', hold: boolean, recent, ask, text, by }
+ *   hold: exercise promotion closes (js/lg-model.js syncBpUrgent). ask: the symptom question has no answer yet.
+ */
+export function bpSafety(bp = {}, who = {}) {
+  const b = bp || {}, none = { tier: 'none', hold: false, recent: null, ask: false, text: null, by: null };
+  if (b.sys == null && b.dia == null) return none;
+  const sys = fin(b.sys) ? b.sys : null, dia = fin(b.dia) ? b.dia : null;
+  const okNum = (sys === null || (sys >= 50 && sys <= 300)) && (dia === null || (dia >= 20 && dia <= 200)) && (sys === null || dia === null || dia < sys) && (sys !== null || dia !== null);
+  if (!okNum) return { ...none, tier: 'unreadable', by: 'numbers', text: 'This blood pressure reading cannot be read. Enter the two numbers from the cuff in mmHg, the top one first.' };
+  if (who.pregnant || who.postpartum || who.minor) return { ...none, tier: 'clinician', by: who.minor ? 'under-18' : who.pregnant ? 'pregnancy' : 'postpartum',
+    text: `The app does not judge blood pressure ${who.minor ? 'under 18' : who.pregnant ? 'in pregnancy' : 'after a birth'}: the limits are different. Contact your ${who.minor ? 'doctor' : 'doctor or midwife'} about this reading. If you feel very unwell, ${AMBULANCE}.` };
+  const high = (sys !== null && sys >= BP_SEVERE.sys) || (dia !== null && dia >= BP_SEVERE.dia);
+  if (!high) return none;
+  const by = sys !== null && sys >= BP_SEVERE.sys && dia !== null && dia >= BP_SEVERE.dia ? 'both' : sys !== null && sys >= BP_SEVERE.sys ? 'systolic' : 'diastolic';
+  const age = b.date && who.today ? daysBetween(b.date, who.today) : null, recent = age !== null && age >= -1 && age <= BP_RECENT_DAYS; // -1: a date one day ahead is a time-zone edge, not the future
+  const cuff = b.setting === 'clinic' || b.setting === 'home-protocol' ? '' : ' Use an upper-arm cuff, seated, with your arm supported.';
+  if (!recent) return { tier: 'severe', hold: true, recent: false, ask: false, by,
+    text: `${b.date ? `This reading is from ${b.date}` : 'This reading has no date'}, and it is very high. The app cannot tell whether it is how you are now. Measure again today.${cuff} If it is still 180 or more on top, or 120 or more on the bottom, contact a doctor today. If you have ${BP_SYMPTOMS}, ${AMBULANCE}.` };
+  if (b.symptoms === true) return { tier: 'emergency', hold: true, recent: true, ask: false, by,
+    text: `Call an ambulance now (998 in the UAE, 1122 in Pakistan). A reading this high with ${BP_SYMPTOMS} is an emergency. Do not exercise, and do not wait to see if it settles.` };
+  return { tier: 'severe', hold: true, recent: true, ask: b.symptoms !== false, by,
+    text: `This reading is very high. Sit quietly for five minutes and measure again.${cuff} If it is still 180 or more on top, or 120 or more on the bottom, contact a doctor today. Do not exercise until a doctor has seen it. If you have ${BP_SYMPTOMS}, ${AMBULANCE}.` };
+}
+
 /* ---------------------------------------------------- decision: one next action ---------------------------------------------------- */
 /** One safe next action from the four results and the safety context. Safety first; then the first useful action. */
 export function nextAction({ bio, fit, met, rec, safety = {} } = {}) {
+  if (safety.bp) return { id: 'urgent', label: safety.bp.tier === 'emergency' ? 'Call an ambulance now' : 'See what to do about this reading', why: safety.bp.text, source: 'bp', suppressReassurance: true }; // 25 Dec 2026: a very high blood pressure reading is never the routine next step
   if (safety.urgent) return { id: 'urgent', label: 'See what to do now', why: 'An urgent result or symptom comes first.', suppressReassurance: true };
   if (safety.exertionalSymptom) return { id: 'urgent', label: 'Get checked before exercising', why: 'Chest discomfort or fainting with exercise needs urgent advice.', suppressReassurance: true };
   if (bio?.status === 'urgent-hold') return { id: 'urgent', label: 'See what to do about this result', why: 'A result needs attention first.', suppressReassurance: true };

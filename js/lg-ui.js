@@ -2,7 +2,7 @@
 // action, and a detail for each one tap away. Shown only with LG_FLAGS.overview (js/lg-flags.js); off, nothing here
 // runs. Numbers come from js/lg-model.js only. Private: nothing here is sent, synced, shared or logged.
 import * as L from './lg-core.js';
-import { lgModel } from './lg-model.js';
+import { lgModel, syncBpUrgent } from './lg-model.js';
 import { newestWaist } from './whtr.js'; // 24 Dec 2026: a waist already measured elsewhere is offered here, never the other way round
 import * as SP from './specialist.js';
 import { readLgFlags } from './lg-flags.js';
@@ -74,6 +74,13 @@ function tileHTML(key, t, prominent) {
     <span class="lg4-sub">${esc(t.sub)}</span><span class="lg4-line">${esc(t.line)}</span></button>`;
 }
 
+/** Blood pressure safety (js/lg-core.js bpSafety): its own alert, apart from the metabolic count (25 Dec 2026). */
+export function bpAlertHTML(m) {
+  const b = m?.bp; if (!b || b.tier === 'none') return '';
+  if (b.tier === 'clinician' || b.tier === 'unreadable') return `<div class="alert assess" id="lg4Bp" data-bp="${b.tier}"><b>Blood pressure</b><span class="small">${esc(b.text)}</span></div>`;
+  return `<div class="alert urgent" role="alert" id="lg4Bp" data-bp="${b.tier}"><b>${b.tier === 'emergency' ? 'Blood pressure: emergency' : 'Blood pressure: very high reading'}</b><span class="small">${esc(b.text)}</span>
+    ${b.ask ? `<span class="small"><b>Do you have any of these right now: ${esc(L.BP_SYMPTOMS)}?</b></span><span class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="cta" data-lg4bpsym="yes">Yes</button><button type="button" class="ghost" data-lg4bpsym="no">No</button></span>` : ''}</div>`;
+}
 export function overviewHTML(m, month = '') {
   const sup = !!m.next.suppressReassurance;
   const tb = tileBio(m), tf = tileFit(m), tm = tileMet(m), tr = tileRec(m);
@@ -82,6 +89,7 @@ export function overviewHTML(m, month = '') {
   const hiddenKeys = Object.entries({ bio: m.bio, fit: m.fit, met: m.met, rec: m.rec }).filter(([, r]) => r.status === 'hidden').map(([k]) => k);
   return `<section class="card lg4" id="lgFour" aria-labelledby="lgFourH">
     <span class="eyebrow" id="lgFourH">Your four results</span>
+    ${bpAlertHTML(m)}
     <div class="lg4-ages">${tileHTML('fit', tf, true)}${tileHTML('bio', bioT, true)}</div>
     <div class="lg4-pair">${tileHTML('met', tm, false)}${tileHTML('rec', tr, false)}</div>
     ${m.next.id !== 'none' ? `<div class="lg4-next" id="lgFourNext"><p class="small" style="margin:0">${esc(nextWhy(m))}</p><button type="button" class="ghost" ${SCREEN_OF[m.next.id] ? `data-go="${SCREEN_OF[m.next.id]}"` : `data-lg4act="${esc(m.next.id)}"`}>${esc(m.next.label)}</button></div>` : ''}
@@ -219,6 +227,7 @@ function metDetail(m, S) {
   const r = m.met, mm0 = S.lg?.metab || {}, wo = mm0.waistCm == null ? waistOffer(S) : null, mm = wo ? { ...mm0, waistCm: wo.cm, waistDate: wo.date } : mm0, t = mm.treat || {};
   const tq = (k, label) => `<label class="field">${label}<select id="lg4T_${k}"><option value=""${t[k] == null ? ' selected' : ''}>Not sure</option><option value="yes"${t[k] === true ? ' selected' : ''}>Yes</option><option value="no"${t[k] === false ? ' selected' : ''}>No</option></select></label>`;
   return `${back()}<h2 class="display h2">Metabolic Health</h2>
+    ${bpAlertHTML(m)}
     ${r.status === 'ineligible' ? `<p>${r.reason === 'pregnancy' ? 'The five checks are not used during pregnancy. Your results stay in Blood results.' : 'The five checks are for adults.'}</p>` : `<p><b>${esc(r.detail?.label || 'Add your results')}</b></p>${strip(m)}`}
     ${r.detail?.review ? '<p>Three or more checks are flagged. That is worth going through with a clinician.</p>' : ''}
     ${r.detail?.criteria?.bp?.by === 'treatment' ? '<p class="small">Treatment for blood pressure counts in this method, even when your reading is in range.</p>' : ''}
@@ -289,8 +298,10 @@ export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Da
       lg().metab = { region: host.querySelector('#lg4Region')?.value || null, waistCm: val('lg4MWaist'), waistDate: host.querySelector('#lg4MWaistD')?.value || null,
         bp: { sys: val('lg4Sys'), dia: val('lg4Dia'), setting: host.querySelector('#lg4BpSet')?.value || null, date: host.querySelector('#lg4BpD')?.value || null },
         treat: { tg: tv('tg'), hdl: tv('hdl'), bp: tv('bp'), glucose: tv('glucose') } };
+      try { syncBpUrgent(S, { now, tz: tz || S?.profile?.tz || deviceTz() }); } catch (e) { console.warn('bp urgent', e); } // a very high reading closes exercise promotion before the save
       save(); rerender(); return;
     }
+    if (t.dataset.lg4bpsym) { const bp = lg().metab?.bp; if (bp) bp.symptoms = t.dataset.lg4bpsym === 'yes'; try { syncBpUrgent(S, { now, tz: tz || S?.profile?.tz || deviceTz() }); } catch (e) { console.warn('bp urgent', e); } save(); rerender(); return; }
     if (t.dataset.lg4spec) { demoSpecialist.push({ kind: host.querySelector('#lg4SpKind').value, method: host.querySelector('#lg4SpMethod').value.trim(), value: host.querySelector('#lg4SpVal').value, unit: host.querySelector('#lg4SpUnit').value }); rerender(); host.querySelector('#lg4Spec')?.setAttribute('open', ''); return; }
   };
 }
