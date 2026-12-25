@@ -3,7 +3,7 @@
 //  • Her "Your cycle" answers (sign-up or cycle settings) → one status → what the cycle features show or hide.
 //  • The answers are stored in the encrypted cycle store (s.setup) and mirrored into the existing situations, so the
 //    reminders, doctor checks and midlife and premenstrual modes keep working from the same source.
-//  • PMOS (previously called PCOS; renamed 2026, same rules): ovulation only confirmed from a sustained temperature rise or a positive PdG strip; LH-only positives ignored.
+//  • PMOS (previously called PCOS; renamed 2026, same rules): LH-only positives ignored; the app lists what was logged and never confirms ovulation (25 Dec 2026).
 //  • The irregular-periods card: 3 months, with a high training load or low energy intake; never names a cause.
 import { ALIASES, CONTRACEPTION, HORMONAL, AFFECTS, REGULARITY, TO_SITUATION, ORDER, RULES, IRREGULAR, IRREGULAR_CARD } from './status-rules.js';
 
@@ -122,7 +122,7 @@ export function conditionFor(text = '') {
   return hit ? hit[0] : (/\b(pcos|pmos)\b/.test(t) ? 'pmos' : null);
 }
 
-/* ---------- Ovulation confirmation (PMOS and anyone else) ---------- */
+/* ---------- What was logged per cycle (PMOS and anyone else); never a confirmation ---------- */
 /** A sustained temperature rise in [from, to): 3 days in a row at least 0.2 °C above the mean of the 6 readings
  *  before. Basal temperature first; wrist temperature (Apple Watch, nightly) when there is no basal reading. */
 export function tempRiseIn(temps = [], from, to, { rise = 0.2, days = 3 } = {}) {
@@ -137,9 +137,10 @@ export function tempRiseIn(temps = [], from, to, { rise = 0.2, days = 3 } = {}) 
   return null;
 }
 /**
- * Per cycle: "ovulation confirmed" or "not confirmed". Only a sustained temperature rise or a positive PdG strip
- * confirms; a positive LH strip on its own never does (with PMOS it can be misleading).
- * @returns [{ start, end, confirmed: boolean, by: 'pdg'|'temperature'|null, lhOnly: boolean, text }]
+ * Per cycle: what was logged. 25 Dec 2026 (Twin brief 07): this used to answer "ovulation confirmed" from one positive
+ * PdG strip or a temperature pattern. A home strip or thermometer cannot confirm ovulation, so `confirmed` is always
+ * false now and the text says what was logged (ASRM 2026; NICE NG257). `by` still names the observation.
+ * @returns [{ start, end, confirmed: false, by: 'pdg'|'temperature'|null, lhOnly: boolean, text }]
  */
 export function ovulationByCycle({ starts = [], strips = [], temps = [], today }) {
   const s = [...new Set(starts)].filter(isDate).sort(), out = [];
@@ -149,10 +150,10 @@ export function ovulationByCycle({ starts = [], strips = [], temps = [], today }
     const pdg = strips.find(x => x.kind === 'pdg' && x.result === 'positive' && inC(x.date));
     const t = pdg ? null : tempRiseIn(temps, start, end);
     const lh = strips.some(x => x.kind === 'lh' && x.result === 'positive' && inC(x.date));
-    const confirmed = !!(pdg || t), by = pdg ? 'pdg' : t ? 'temperature' : null;
-    out.push({ start, end: s[i + 1] || null, confirmed, by, lhOnly: lh && !confirmed,
-      text: confirmed ? `Ovulation confirmed (${by === 'pdg' ? 'positive progesterone test' : 'sustained temperature rise'}).`
-        : `Not confirmed${lh ? ': a positive LH test alone does not confirm ovulation' : ''}.` });
+    const by = pdg ? 'pdg' : t ? 'temperature' : null;
+    out.push({ start, end: s[i + 1] || null, confirmed: false, by, lhOnly: lh && !by,
+      text: by ? `Logged: ${by === 'pdg' ? 'a positive progesterone strip' : 'a temperature rise that lasted three days'}. The app does not confirm ovulation.`
+        : `Nothing that the app can read${lh ? ': a positive LH test alone does not show that ovulation happened' : ''}.` });
   }
   return out.slice(-6);
 }

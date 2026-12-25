@@ -176,8 +176,13 @@ function reportPdf() {
       await h.tap('#bdHormonesFold summary');
       check('hormones section: lab results, strips and patterns in one view', /Lab results/i.test(await h.text("#bdHormonesFold")) && /Home test strips/i.test(await h.text("#bdHormonesFold")) && /Your patterns/i.test(await h.text("#bdHormonesFold")));
       await p.selectOption('#hmKind', 'lh'); await p.selectOption('#hmResult', 'positive'); await h.tap('[data-hm=add]'); await p.waitForTimeout(300);
+      // 25 Dec 2026 (Twin brief 07): this used to expect the window straight after logging. Logging a result is not a
+      // choice to see an estimate, so the window appears only after she ticks the box (not run by the helper: browser tests are off under load).
+      const hm0 = await h.text('#bdHormonesFold');
+      check('strip saved, and logging alone shows no window', /Positive/.test(hm0) && !/Likely ovulation window/.test(hm0), hm0.slice(0, 300));
+      await p.check('#bdHormonesFold [data-hmwindow]'); await p.waitForTimeout(300);
       const hm = await h.text('#bdHormonesFold');
-      check('strip saved and the likely window shown, as an estimate, not contraception', /Positive/.test(hm) && /Likely ovulation window/.test(hm) && /not contraception/.test(hm), hm.slice(0, 300));
+      check('with her choice the likely window is shown, as an estimate, not contraception', /Likely ovulation window/.test(hm) && /not contraception/.test(hm) && !/confirmed/i.test(hm), hm.slice(0, 300));
       check('fertility: "talk to your doctor", never safe days', /talk to your doctor/.test(hm) && !/safe day/i.test(hm));
       // Workout plan shows the bloods line
       await p.click('.tabs [data-tab=train]').catch(() => {}); await p.waitForTimeout(600);
@@ -234,7 +239,7 @@ function reportPdf() {
       check('no "safe days" and no diagnosis words', !/safe day|you have/i.test(card2));
       await h.setS(`S.profile.sex = 'female';`); await p.goto('https://shred.local/'); await p.waitForTimeout(800);
       await toBloods(p); await h.tap('#bdHormonesFold summary');
-      check('Bloods > Hormones: morning temperature entry and the honest no-evidence line', await h.vis('#hmTemp') && /can't confirm ovulation without a temperature or progesterone test/.test(await h.text('#bdHormonesFold')), await h.text('#bdHormonesFold'));
+      check('Bloods > Hormones: morning temperature entry and the honest no-evidence line', await h.vis('#hmTemp') && /The app does not confirm ovulation/.test(await h.text('#bdHormonesFold')) /* 25 Dec 2026 (Twin brief 07): new wording of the same honest line */, await h.text('#bdHormonesFold'));
       await p.fill('#hmTemp', '36.42'); await h.tap('[data-hm=temp]'); await p.waitForTimeout(300);
       check('one tap saves today\'s reading', (await h.S()).hormones.temps.some(t => t.kind === 'bbt' && t.value === 36.42));
       check('no page errors', !errs.length, errs.join(' | '));

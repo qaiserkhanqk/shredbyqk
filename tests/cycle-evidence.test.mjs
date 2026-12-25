@@ -43,13 +43,20 @@ const temps = (from, lowDays, highDays, { low = 36.3, high = 36.65, kind = 'bbt'
   const labs = [{ date: '2026-11-11', value: 35, lo: 16, hi: 60 }]; // cycle 5 (21 Oct → 18 Nov): 7 days before → strong
   const rows = EV.evidenceByCycle({ starts, strips, temps: ts, labs, status: 'natural', today: T });
   const lv = Object.fromEntries(rows.map(r => [r.start, r.level]));
-  ok('LH positive only → weak', lv['2026-07-01'] === 'weak' && /An LH test shows a surge, not that ovulation happened/.test(rows[0].text), rows[0]);
-  ok('PdG positive only → medium', lv['2026-07-29'] === 'medium');
-  ok('temperature rise only → medium', lv['2026-08-26'] === 'medium');
-  ok('temperature rise + PdG → strong', lv['2026-09-23'] === 'strong' && rows.find(r => r.start === '2026-09-23').by.join() === 'temperature,pdg');
-  ok('lab progesterone about 7 days before the period, in the lab\'s range → strong', lv['2026-10-21'] === 'strong' && rows.find(r => r.start === '2026-10-21').by[0] === 'lab');
-  ok('nothing but bleeds → none, with the honest line', lv['2026-11-18'] === 'none' && rows.at(-1).text === EV.NONE_TEXT && EV.NONE_TEXT === 'We can\'t confirm ovulation without a temperature or progesterone test.');
-  ok('…and the cheapest option is offered', /basal thermometer and 30 seconds each morning/.test(EV.CHEAPEST) && /PdG/.test(EV.CHEAPEST));
+  // 25 Dec 2026 (Twin brief 07): these seven used to expect weak / medium / strong and "Ovulation confirmed". The app no
+  // longer grades or confirms ovulation (a strip on any day plus a temperature pattern gave "strong" in 280 of 280
+  // synthetic cases; a lab value at the lab's low bound gave "strong" with no collection context). The safer outcome is
+  // asserted instead: each cycle lists what was logged, at one level, and says it confirms nothing.
+  const row = k => rows.find(r => r.start === k);
+  ok('LH positive only → logged, and the line says it confirms nothing', lv['2026-07-01'] === 'logged' && row('2026-07-01').by.join() === 'lh' && /does not confirm ovulation/.test(rows[0].text), rows[0]);
+  ok('PdG positive only → logged', lv['2026-07-29'] === 'logged' && row('2026-07-29').by.join() === 'pdg');
+  ok('temperature pattern only → logged', lv['2026-08-26'] === 'logged' && row('2026-08-26').by.join() === 'temperature');
+  ok('temperature pattern + PdG → still only logged, never strong', lv['2026-09-23'] === 'logged' && row('2026-09-23').by.join() === 'temperature,pdg');
+  ok('a lab progesterone value with a range but no "Bloods can read it" mark is not used at all', lv['2026-10-21'] === 'none' && !row('2026-10-21').by.includes('lab'));
+  ok('…and one Bloods can read is listed as a blood test on file, with no reading of its value', (() => { const r = EV.evidenceByCycle({ starts, strips, temps: ts, labs: [{ date: '2026-11-11', readable: true }], status: 'natural', today: T }).find(x => x.start === '2026-10-21'); return r.level === 'logged' && r.by.join() === 'lab' && /see Blood results/.test(r.text) && !/\d/.test(r.text); })());
+  ok('nothing but bleeds → none, with the honest line', lv['2026-11-18'] === 'none' && rows.at(-1).text === EV.NONE_TEXT && /does not confirm ovulation/.test(EV.NONE_TEXT));
+  ok('no row and no level name ever says confirmed, strong, medium or likely', rows.every(r => !/confirmed|strong|medium|likely/i.test(r.text + r.level)) && Object.keys(EV.LEVELS).join() === 'logged,none');
+  ok('…and the record-keeping option is offered without a promise', /basal thermometer/.test(EV.CHEAPEST) && /PdG/.test(EV.CHEAPEST) && !/confirm/i.test(EV.CHEAPEST));
   ok('a lab test 2 days before the period does not count', EV.evidenceByCycle({ starts: ['2026-10-21', '2026-11-18'], labs: [{ date: '2026-11-16', value: 35, lo: 16 }], today: T })[0].level === 'none');
   ok('a lab result below the lab\'s range does not count', EV.evidenceByCycle({ starts: ['2026-10-21', '2026-11-18'], labs: [{ date: '2026-11-11', value: 5, lo: 16 }], today: T })[0].level === 'none');
   ok('PMOS: an LH positive alone gives no evidence (not weak)', EV.evidenceByCycle({ starts, strips, temps: ts, status: 'pmos', today: T })[0].level === 'none');
