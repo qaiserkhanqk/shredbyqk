@@ -29,8 +29,8 @@ One daily plan that every part of the app agrees with, the Twin as the coordinat
 | Kit science checks | 13 OK, 1 "review". That one calls an internal function with the old inputs; the real screen is fixed and has its own test |
 | 100,000 made-up days, 15 safety and privacy rules, both time zones | every rule held. Six faults planted on purpose were each caught |
 | Full unit suite, Dubai time | 716 of 716 files pass |
-| Full unit suite, Karachi time | 713 of 716. Two only run in Dubai time by design. One speed check (monthly report, 108 ms against a 100 ms limit) fails when the Mac is busy; not yet rechecked on a quiet machine |
-| Full browser suite (188 files) | 182 passed first time. Five of the six failures came from the new rehab hold or a test set-up and pass after correction. The sixth is the main journey test: see "Not verified" |
+| Full unit suite, Karachi time | 713 of 716. Two only run in Dubai time by design. One speed check (monthly report) failed while the Mac was busy and passes when run alone on a quiet machine |
+| Full browser suite (188 files) | 182 passed first time. Five of the six failures came from the new rehab hold or a test set-up and pass after correction. The sixth, the main journey test, stopped twice while the Mac was overloaded and passed in full (378 checks) when run alone on a quiet machine |
 | Same day on every screen (ordinary day, urgent finding, cleared) | passes in both time zones |
 
 These are software tests on made-up data. They do not show that any rule is right for a real person, and they say nothing about retention.
@@ -57,7 +57,6 @@ These are software tests on made-up data. They do not show that any rule is righ
 
 ## Not verified
 
-- The main journey test (`tests/e2e.cjs`): 240 checks passed, then it stopped on an audio-timing check and a page timeout while the Mac load was above 50. Two other chats saw the same on their own branches today. A rerun on a quiet machine is in progress; until it is clean, treat this as open.
 - Nothing was run on a real iPhone. Screenshots are from a test build in a desktop browser at phone size.
 - The Urdu was written by me and has not been read by a native reader.
 - No clinician has reviewed anything. No register is filled.

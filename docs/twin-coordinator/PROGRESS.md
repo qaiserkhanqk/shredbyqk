@@ -44,7 +44,7 @@ All written: `FOUNDER-REPORT.md`, `REQUIREMENTS.md`, `CLINICIAN-QUEUE.md`, `RULE
 
 ## Verification
 
-- Full unit suite: Dubai 716 of 716; Karachi 713 of 716 (two Dubai-only by design; one speed check fails under load, not yet rechecked on a quiet machine).
-- Full browser suite: 182 of 188 first time; five corrected and passing on rerun; `tests/e2e.cjs` still needs one clean run on a quiet machine.
+- Full unit suite: Dubai 716 of 716; Karachi 713 of 716 (two Dubai-only by design; one speed check failed under load and passes when run alone on a quiet machine).
+- Full browser suite: 182 of 188 first time; five corrected and passing on rerun; `tests/e2e.cjs` passed in full (378 checks) when run alone on a quiet machine.
 - Kit probes after the merge: no audited fault reproduces, both time zones. Science checks: 13 OK, 1 review (explained in `REQUIREMENTS.md`).
 - No clinician has reviewed anything here. No register is filled.
