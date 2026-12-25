@@ -285,7 +285,7 @@ const FLAGS = JSON.stringify({ clubResponses: true, planTest: true, changeReview
     const p = sara.p; await openClub(sara); await tap(p, '#clubSheet [data-club="go:group"]');
     check('a private group is described as company, not coaching', /two to five adults/.test(await sheet(p)) && /No advice, no messages, no totals/.test(await sheet(p)));
     await p.fill('#clubGroupName', 'Morning two'); await tap(p, '#clubSheet [data-club=gcreate]'); await p.waitForTimeout(700);
-    await tap(p, '#clubSheet [data-club="go:group"]'); await tap(p, '#clubSheet [data-club^="invite:"]'); await p.waitForTimeout(600);
+    await tap(p, '#clubSheet [data-club^="invite:"]'); await p.waitForTimeout(600);   // the sheet stays on the new group
     const gcode = ((await sheet(p)).match(/Code: ([A-Z0-9]{10})/) || [])[1];
     check('she gets a one-person code to pass on herself; no link, no contact upload', !!gcode && !/https?:\/\//.test(await sheet(p)), await sheet(p));
     const a = ali.p; await openClub(ali); await tap(a, '#clubSheet [data-club="go:more"]');
@@ -313,7 +313,8 @@ const FLAGS = JSON.stringify({ clubResponses: true, planTest: true, changeReview
   /* ============ 8 · A2 "Test this plan" and A3 "How did this change work?" ============ */
   {
     const p = sara.p, snap = async () => { const S = await mine(p); delete S.decision?.days; return JSON.stringify({ plan: S.plan, cap: S.timeCap, pend: S.decision?.pending || null, club: S.club, barrier: S.barrier?.pending || null }); };
-    await tap(p, '.tabs [data-tab=train]'); await p.evaluate(() => { const d = document.querySelector('#planCard'); if (d) d.open = true; }); await p.waitForTimeout(300);
+    await p.click('#rsheetBack'); await p.waitForTimeout(300);   // she closes Community with its own Back
+    await tap(p, '#meBtn'); await p.evaluate(() => { const d = document.querySelector('#planCard'); if (d) { d.open = true; d.scrollIntoView(); } }); await p.waitForTimeout(300);
     const link = await p.$('#planCard #clubPlanTest');
     check('"Test this plan" is a quiet link inside the existing plan details', !!link && await p.evaluate(() => document.querySelector('#clubPlanTest').className === 'linkbtn'));
     const before = await snap(); await tap(p, '#clubPlanTest');
@@ -329,7 +330,7 @@ const FLAGS = JSON.stringify({ clubResponses: true, planTest: true, changeReview
     const rv = await p.evaluate(() => document.querySelector('#clubReview')?.innerText.replace(/\s+/g, ' ') || '');
     check('the weekly review holds ONE "How did this change work?" item, with its source named', (await p.$$('#clubReview')).length <= 1 && (!rv || (/How did this change work\?/i.test(rv) && /for that day only/.test(rv) && /QK coach response you chose to use/.test(rv))), rv || '(weekly review not drawn in this state)');
     if (rv) { await tap(p, '#clubReview [data-cr="ans:helped"]'); const S = await mine(p); check('her answer is kept on the phone; with "count me" off, the server stored nothing', Object.values(S.club.answers || {}).includes('helped') && !(await su(`select 1 from public.club_measures where user_id = $1`, [P.sara])).length && !(await p.$('#clubReview'))); }
-    check('no page errors on Training or Me', !p.errs.length, p.errs.join(' | '));
+    check('no page errors on Me', !p.errs.length, p.errs.join(' | '));
   }
 
   /* ============ 9 · layout, touch size, the switch off again, leaving ============ */

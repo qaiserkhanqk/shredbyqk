@@ -3,7 +3,7 @@
 //
 // Where it appears, and nowhere else:
 //   • one compact "Community" card inside Me, whether or not the leaderboard is shown, before the first workout too;
-//   • "Test this plan", a quiet link inside the existing plan details on Training (A2);
+//   • "Test this plan", a quiet link inside the existing plan details ("Training days") in Me (A2);
 //   • "How did this change work?", one item inside the existing weekly review (A3).
 // No tab, no pop-up, no card on Home, no notification, no question that is not asked for. Nothing is fetched until the
 // member opens Me or the Community sheet, so Home never waits for it.

@@ -124,6 +124,10 @@ create index if not exists club_venue_reports_reporter on public.club_venue_repo
 do $t$ declare t text; begin
   foreach t in array array['club_goals','club_goal_corrections','club_goal_consents','club_rewards','club_reward_events','club_venues','club_venue_picks','club_venue_reports'] loop
     execute format('alter table public.%I enable row level security', t);
+    -- An explicit "nobody" policy: the same effect as no policy at all, written down so a reader (and tests/hardening.pglite.mjs)
+    -- can see the table is closed on purpose. Every read and write goes through the functions below.
+    execute format('drop policy if exists club_closed on public.%I', t);
+    execute format('create policy club_closed on public.%I for all using (false) with check (false)', t);
     execute format('revoke all on public.%I from public', t);
     if exists (select 1 from pg_roles where rolname = 'anon') then execute format('revoke all on public.%I from anon', t); end if;
     if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('revoke all on public.%I from authenticated', t); end if;

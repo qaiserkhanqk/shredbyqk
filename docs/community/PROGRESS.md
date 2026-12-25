@@ -23,7 +23,10 @@ Branch `claude/community-brief-03-173141`, base `bcd79a8c` (build v332). Local c
 - `js/app.js`: one marked block near the end ("Community (Implementation Brief 03"). Loads `club-ui.js` only when the
   per-device key `shred_club_flags_v1` exists.
 - `js/coach-page.js`: one marked line at the end, same rule.
-- `js/owner.js`: `'club'` added to the personal keys list (so sign-out and account switch clear it).
+- `js/owner.js`: `'club'` added to the personal keys list (so sign-out and account switch clear it), and the switch
+  key `shred_club_flags_v1` listed as harmless device storage.
+- `js/store.js`: `club` added to the list of state keys made on first use (the existing guard
+  `tests/store-recover.test.mjs` requires it).
 - `sw.js`: community files added to the file list; cache name v333.
 - `package.json`: new tests added to `test:unit` and `test:e2e`.
 

@@ -195,6 +195,10 @@ create table if not exists public.club_reports (
 do $t$ declare t text; begin
   foreach t in array array['club_switches','clubs','club_adults','club_roles','club_members','club_invites','club_attempts','club_polls','club_votes','club_releases','club_responses','club_ops','club_measures','club_joins','club_claims','club_starts','club_wins','club_cheers','club_blocks','club_reports'] loop
     execute format('alter table public.%I enable row level security', t);
+    -- An explicit "nobody" policy: the same effect as no policy at all, written down so a reader (and tests/hardening.pglite.mjs)
+    -- can see the table is closed on purpose. Every read and write goes through the functions below.
+    execute format('drop policy if exists club_closed on public.%I', t);
+    execute format('create policy club_closed on public.%I for all using (false) with check (false)', t);
     execute format('revoke all on public.%I from public', t);
     if exists (select 1 from pg_roles where rolname = 'anon') then execute format('revoke all on public.%I from anon', t); end if;
     if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('revoke all on public.%I from authenticated', t); end if;
