@@ -110,11 +110,13 @@ export function coverageRow(id) {
 }
 export const coverageRows = () => B.MARKERS.map(m => coverageRow(m.id));
 
-/* ---------- Shown to the member (five-star roadmap, Longevity gap 1, 25 Dec 2026; switch `bloodNotes`, off) ---------- */
-// The same two sentences as the coverage table: what the test measures, and why one result is not enough. They are
-// about the TEST, never about the member's value: no "low", "high", cause or condition, and no number. So nothing here
-// needs a threshold. The wording is [J] and still waits for clinical review (docs/clinical-review/bloods.md), which the
-// screen says in plain words.
+/* ---------- Ready for the member's screen, NOT wired in (five-star roadmap, Longevity gap 1, 25 Dec 2026) ---------- */
+// The roadmap asked for these notes beside each result and in the report. They are NOT shown, on purpose: this file is
+// kept off the phone (tests/sw.test.mjs NOT_SHIPPED, female brief, 23 Dec 2026) because the wording is [J] and still
+// waits for clinical review (docs/clinical-review/bloods.md). No shipped file may import it, and none does.
+// What is here is only the pure text shaping, so that wiring it in is a small, reviewable step once a named clinician
+// has reviewed the notes and QK says so: the steps are listed in docs/roadmap/longevity.md ("Still missing", item 1).
+// The two sentences are about the TEST, never about the member's value: no "low", "high", cause, condition or number.
 export const NOTE_HEAD = 'About this test';
 export const NOTE_CAVEAT = 'General information about the test, not a reading of your result. A clinician has not yet reviewed this wording.';
 /** The note for one marker id: { meaning, limits }, or null when there is none. */

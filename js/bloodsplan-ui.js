@@ -217,7 +217,7 @@ export function suppsHTML() {
   const hid = S.bloodPlan?.suppHidden || {}, coached = !!S.cloud?.coach;
   return `<div class="card stack" id="bpSupps"><b>Food and supplements from your results</b>
     <ul class="bp-list">${cards.map(c => suppCardHTML(c, !!hid[c.id], coached)).join('')}</ul>
-    <p class="muted small" style="margin:0">Supplements support a good diet; they help top up, they don't treat anything.${SUPP.supplementsCommercialLink ? '' : ''}</p></div>`;
+    <p class="muted small" style="margin:0">Supplements support a good diet. They top up what food leaves short; they are not a medicine.${SUPP.supplementsCommercialLink ? '' : ''}</p></div>`;
 }
 function loadCycle() {
   cycleStatus = null;

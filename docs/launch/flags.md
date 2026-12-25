@@ -36,6 +36,10 @@ Every default is the behaviour the app had before the switch existed. Turning on
 | `entryLinks` | on | Campaign link previews, the invitation after a workout, and acquisition events. A link still opens the app and its code is still removed from the address bar. The two starts on the first screen stay. | `js/entry-ui.js` |
 | `scoringV2` | on | The new leaderboard scoring rule. Hook only: `js/leaderboard.js` (changed separately, `SCORING.v2From`) must read `launchFlag('scoringV2')` and use the previous rule for every week when it is off. Until that line exists, this switch does nothing. | `js/leaderboard.js` (to wire) |
 | `studioShell` | **off** | QK Studio preview shell (20 Dec 2026, QK Wellness Lab brief §02.5/§03): Studio look and five destinations (Home, Train, Nutrition, My Health, Coach) on the same routes. Off: the classic app, unchanged; nothing Studio is loaded. `?qkTheme=studio` / `?qkTheme=classic` override it for one page load. Owner/dev preview only until QK approves. | `js/studio-shell.js`, `css/studio.css` |
+| `lgEarlier` | **off** | Longevity roadmap, 25 Dec 2026. "Earlier results" on Fitness Age and Metabolic Health: the fitness estimates, blood pressure readings and five-check counts the member saved before, newest first, with no comparison. The dated rows are **kept on the phone whether this is on or off** (so nothing is lost while it is off); the switch only shows them. Off: the two screens are exactly as before. | `js/lg-ui.js` (`earlierHTML`), rows from `js/lg-core.js` |
+| `bioChange` | **off** | Longevity roadmap, 25 Dec 2026. Biological Age: "What changed since your last estimate": which of the nine results pushed the estimate up or down between two tests, from the same equation, with no new number. Off: not shown. | `js/lg-ui.js` (`bioChangeHTML`), `js/lg-core.js` (`bioChange`) |
+| `sampleDateFix` | **off** | Longevity roadmap, 25 Dec 2026. "Wrong sample date?" on an open blood report: moves every result of that one sample to the right day; the earlier date is kept as history. Off: no button (the per-result Edit on the Bloods page is unchanged). | `js/bloodreport-ui.js`, `js/bloods-stage.js` (`correctCollectionDate`) |
+| `bloodCsv` | **off** | Longevity roadmap, 25 Dec 2026. "Your results as a spreadsheet file" on the Bloods page: a CSV of confirmed results and the lab's own ranges, made on the phone and saved by the phone. Nothing is uploaded. Off: no card. | `js/bloods-ui.js`, `js/bloods-csv.js` |
 | `render3d` | on | 3D anatomy rendering. Not a new switch: it is `MOVEMENT_FLAGS.anatomyViewer` in `js/move-contract.js`, listed here so there is one list. | `js/move-contract.js` |
 
 Related 3D switches that stay where they are: `PROTO_FLAGS.heartIllustration` (beating heart during pulse checks,
@@ -47,6 +51,15 @@ Laboratory switches (18 Dec 2026, now on, owner preview card can turn each off):
 map, joined-up week, story and brain regions inside Review my body; needs bodyReview; lab code fetched only when on),
 `kneeModel` (articulated knee drawing on knee rehab plans; needs physio review), `viewerLarge` (larger anatomy viewer
 with views, report view and full screen) and `homeCalendar` (this week under the date on Home). See `docs/twin/LAB-REPORT.md`.
+
+**Not a switch, on purpose:** the under-18 gate on the blood screens (`js/bloods-age.js`, 25 Dec 2026) is a safety gate.
+It is always on and cannot be turned off from here.
+
+**Switching a Longevity switch on (QK's decision):** set it to `true` in `LAUNCH_FLAGS` in `js/launch-flags.js`, run
+`node tests/launch-flags.test.mjs`, `node tests/lg-history.test.mjs`, `node tests/bloods-csv.test.mjs`,
+`node tests/bloods-datefix.test.mjs` and `node tests/lg-buildout-ui.cjs` (three of their checks assert "ships off" and
+must be updated with a dated note in the same change), then release as usual. To try one on a single phone first:
+`localStorage['shred_launch_flags_v1'] = '{"lgEarlier":true,"bioChange":true,"sampleDateFix":true,"bloodCsv":true}'`.
 
 ### Testing on one phone
 
@@ -74,6 +87,11 @@ reads the switch (see above); check the leaderboard tests before relying on it.
 
 **Roll back `studioShell`:** it ships off. If it was turned on by default later, set `studioShell: false` in
 `js/launch-flags.js`; a phone with a saved owner switch keeps its own value (clear `shred_launch_flags_v1`).
+
+**Roll back `lgEarlier`, `bioChange`, `sampleDateFix` or `bloodCsv`:** `js/launch-flags.js`, set it back to `false`. The
+screen returns to what it was. Nothing a member saved is lost: the dated rows behind `lgEarlier` stay on the phone, a
+sample whose date was corrected stays corrected (the earlier date is in its history), and a file already downloaded is
+the member's own copy.
 
 **Roll back `render3d`:** `js/move-contract.js`, set `anatomyViewer: false` in `MOVEMENT_FLAGS`. The 3D buttons and
 replays disappear; the 2D screens and all numbers are unchanged.

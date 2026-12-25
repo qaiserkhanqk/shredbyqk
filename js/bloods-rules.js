@@ -28,13 +28,13 @@
 // preview (js/bloodsplan.js preview) shows this on every suggestion. Change it only when a named clinician has signed
 // the rules off (docs/bloods-rules.md), never in code alone.
 export const RULES_REVIEW = Object.freeze({ status: 'not-reviewed', text: 'Not reviewed by a clinician yet: these are coaching suggestions, not medical advice.' });
-export const RETEST_WEEKS = 10;      // default retest, 8–12 weeks
-export const HOLD_DAYS = 7;          // urgent result: no intensity increase for this long
+export const RETEST_WEEKS = 10;      // [J] default retest, 8–12 weeks: our judgement for when a repeat is worth raising with a clinician (they decide). No source.
+export const HOLD_DAYS = 7;          // [J] urgent result: no intensity increase for at least this long (it stays until the member says a doctor has seen it). A cautious hold, not a clinical interval.
 // Reminders (QK 2026-12-10, replaces "3 at most" and the monthly prompt): blood tests are a core part of coaching.
 // No results: weekly from day 7 after sign-up. A retest date reached: weekly until a newer result is uploaded.
 // "Remind me next month" snoozes 4 weeks; "Stop these reminders" stops them (back on in Settings). One a week at most,
 // and never on a day a doctor-flag card is shown.
-export const NUDGE = Object.freeze({ firstAfterDays: 7, everyDays: 7, snoozeDays: 28, hour: 10 });
+export const NUDGE = Object.freeze({ firstAfterDays: 7, everyDays: 7, snoozeDays: 28, hour: 10 }); // [Q] QK's reminder rule of 10 Dec 2026 (above): weekly, a 4-week snooze, 10:00. Reminder timing only; no health threshold.
 
 const food = (id, text, x = {}) => ({ id, area: 'food', text, dishes: [], prefer: [], less: [], tips: [], ...x });
 const train = (id, kind, text, perWeek = 1) => ({ id, area: 'training', kind, text, perWeek });

@@ -25,7 +25,6 @@ import * as BR from './bloodreport.js';
 import { chartSVG } from './bloodchart.js';
 import * as BT from './bloods-tests.js';
 import { launchFlag } from './launch-flags.js'; // Longevity roadmap switches (25 Dec 2026), all off by default
-import { noteHTML } from './bloods-notes.js';
 import { bloodsCSV, CSV_NOTE } from './bloods-csv.js'; // a spreadsheet file made on the phone (switch bloodCsv)
 import { bloodsMinor, minorPageHTML } from './bloods-age.js'; // under-18s: no adult reading of a result (25 Dec 2026)
 
@@ -278,7 +277,7 @@ async function fillCycleDay() {
 }
 function needLine({ r, s }) {
   const st = store(), tr = B.trend(st.bloods, r.entry.id), prev = tr.length > 1 ? tr[tr.length - 2] : null, open = openNeed === r.entry.id;
-  const dir = prev ? (Math.abs(r.entry.si - prev.si) <= Math.abs(prev.si) * 0.02 ? 'same' : r.entry.si > prev.si ? 'up' : 'down') : null;
+  const dir = prev ? B.moveDir(prev.si, r.entry.si) : null; // the one "about the same" rule (js/bloods.js SAME_SHARE)
   return `<button type="button" class="bd-row bd-need ${s.urgent ? 'urgent' : 'outside'}" data-bdneed="${esc(r.entry.id)}" aria-expanded="${open}">
       <span class="small">${esc(plainName(r.entry.id))}</span>
       <span class="data small">${val(r.marker, r.entry.unit, r.entry.si, r.entry.q)} <b class="bd-word">${s.word}</b>${dir ? ` <span aria-label="${dir === 'same' ? 'about the same as last time' : dir === 'up' ? 'up since last time' : 'down since last time'}">${ARROW[dir]}</span>` : ''}</span></button>
@@ -293,7 +292,6 @@ function detailHTML(r, s, prev) {
   return `<p class="small" style="margin:0"><b>Why:</b> ${esc(why)}</p>${phase}
     ${s.urgent ? '<p class="small" style="margin:0"><b>Please see your doctor soon about this result.</b></p>' : doctor ? '<p class="small" style="margin:0">Talk to your doctor about this result. No change to your plan.</p>' : ''}
     ${r.marker.when ? `<p class="muted small" style="margin:0">${esc(r.marker.when)}</p>` : ''}
-    ${launchFlag('bloodNotes') ? noteHTML(r.entry.id) : ''}
     ${changes ? `<span class="small"><b>Changes to your plan</b></span>${changes}` : ''}
     <button type="button" class="linkbtn" data-lghist="${esc(r.entry.id)}">History</button>`;
 }
@@ -365,7 +363,7 @@ function changesHTML(ch) {
 /** One test: latest value, one line, and its history in a fold. Urgent and review lines stay in full (safety). */
 function bloodCard(r) {
   const st = store(), u = r.entry.unit, tr = B.trend(st.bloods, r.entry.id), prev = tr.length > 1 ? tr[tr.length - 2] : null, open = openHist === r.entry.id;
-  const dir = prev ? (Math.abs(r.entry.si - prev.si) <= Math.abs(prev.si) * 0.02 ? 'same' : r.entry.si > prev.si ? 'up' : 'down') : null;
+  const dir = prev ? B.moveDir(prev.si, r.entry.si) : null; // the one "about the same" rule (js/bloods.js SAME_SHARE)
   const line = r.level === 'urgent' || r.level === 'review' ? r.text : SHORT[r.level](r);
   return `<div class="lg-blood ${r.level}" data-lgcard="${esc(r.entry.id)}"><div class="lg-blood-top"><b>${esc(r.marker.name)}</b><span class="data">${val(r.marker, u, r.entry.si, r.entry.q)}${dir ? ` <span aria-label="${dir === 'same' ? 'about the same as last time' : dir === 'up' ? 'up since last time' : 'down since last time'}">${ARROW[dir]}</span>` : ''}</span></div>
     <span class="small">${esc(line)}</span>
@@ -389,7 +387,7 @@ function histHTML(r, tr) {
       <span class="row" style="gap:10px"><button type="button" class="linkbtn" data-lgedit="${esc(key)}" aria-label="Correct the ${esc(m.name)} result of ${day(e.at)}">Edit</button><button type="button" class="linkbtn del" data-lgdel="${esc(key)}" aria-label="Remove the ${esc(m.name)} result of ${day(e.at)}">Remove</button></span></li>`;
   }).join('');
   const chart = tr.length > 1 ? chartSVG(store().bloods, m.id, X.S.profile?.sex, { unit: r.entry.unit }) : '';
-  return `<div class="lg-hist">${r.level === 'outside' ? `<p class="small" style="margin:0">${esc(r.text)}</p>` : ''}${launchFlag('bloodNotes') ? noteHTML(m.id) : ''}${chart ? `${chart}<span class="muted small">Shaded: ${tr.some(e => e.lo != null || e.hi != null) ? 'your lab\'s range' : 'the typical adult range'}.</span>` : ''}<ul class="lg-hist-list">${rows}</ul></div>`;
+  return `<div class="lg-hist">${r.level === 'outside' ? `<p class="small" style="margin:0">${esc(r.text)}</p>` : ''}${chart ? `${chart}<span class="muted small">Shaded: ${tr.some(e => e.lo != null || e.hi != null) ? 'your lab\'s range' : 'the typical adult range'}.</span>` : ''}<ul class="lg-hist-list">${rows}</ul></div>`;
 }
 
 function openType(id) {

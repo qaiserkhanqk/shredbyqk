@@ -20,11 +20,9 @@
 //                 destinations in QK's order (Training, Nutrition, Home, Longevity, Mind; 21 Dec 2026) on the same routes. On for everyone since 20 Dec 2026 (QK).
 //                 Off: the classic app, unchanged. ?qkTheme=studio / ?qkTheme=classic override it
 //                 for one page load (js/studio-shell.js).
-//   Longevity (five-star roadmap, 25 Dec 2026). Five switches, each OFF until QK says so. Off: the screen is exactly
+//   Longevity (five-star roadmap, 25 Dec 2026). Four switches, each OFF until QK says so. Off: the screen is exactly
 //   as it was before the switch existed. None of them is a safety gate (the under-18 gate on the blood screens,
 //   js/bloods-age.js, is always on and has no switch).
-//   bloodNotes     a plain "what this test measures" note under each blood result and in the report
-//                  (js/bloods-notes.js; general wording waiting for clinical review, never a reading of the result).
 //   lgEarlier      "Earlier results" on Fitness Age and Metabolic Health (fitness estimates, blood pressure readings
 //                  and the five-check counts the member saved before). The dated list is KEPT whether this is on or
 //                  off, so nothing is lost while it is off; the switch only shows it.
@@ -42,8 +40,7 @@ export const LAUNCH_FLAGS = Object.freeze({
   scoringV2: true,
   shortPlan: true,   // 20 Dec 2026: QK "Turn on everything"
   studioShell: true, // 20 Dec 2026: QK "Turn on everything"
-  bloodNotes: false,    // 25 Dec 2026, Longevity roadmap gap 1: off until QK switches it on
-  lgEarlier: false,     // gap 2
+  lgEarlier: false,     // 25 Dec 2026, Longevity roadmap gap 2: off until QK switches it on
   bioChange: false,     // gap 3
   sampleDateFix: false, // gap 4
   bloodCsv: false,      // gap 8

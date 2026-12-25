@@ -10,7 +10,6 @@
 // better or worse. A test that is not on the report is not described at all, and the report says so. No score.
 // The monthly summary is a different thing (js/lg-ui.js) and is not part of this file. Tests: tests/bloodreport.test.mjs.
 import * as B from './bloods.js';
-import { noteLine, NOTE_CAVEAT } from './bloods-notes.js'; // Longevity roadmap gap 1 (25 Dec 2026): only when the caller asks (switch bloodNotes)
 import { bloodRecord } from './health-record.js';
 
 const txt = (s, n = 200) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
@@ -38,7 +37,7 @@ const SOURCE_WORDS = { report: 'A lab report you added and checked line by line'
  * The report for one collection. key: from collections(); omitted → the newest.
  * @returns null when there is no such collection, else { key, head, rows, groups, unresolved, questions, next, history, counts, notes }
  */
-export function reportModel(S, key, { now = Date.now(), notes = false } = {}) {
+export function reportModel(S, key, { now = Date.now() } = {}) {
   const log = S?.longevity?.bloods || [], sex = S?.profile?.sex, cols = collections(log), col = key ? cols.find(c => c.key === key) : cols[0];
   if (!col) return null;
   const usable = B.usableLog(log).filter(B.validEntry), mine = usable.filter(e => keyOf(e) === col.key);
@@ -48,13 +47,12 @@ export function reportModel(S, key, { now = Date.now(), notes = false } = {}) {
     const prev = earlier.filter(x => x.id === e.id).sort((x, y) => y.at - x.at)[0] || null;
     // Comparable: the earlier value is shown in THIS result's unit; a result with a "<" or ">" sign has no direction.
     const comparable = !!prev && !e.q && !prev.q;
-    const diff = comparable ? e.si - prev.si : null, dir = !comparable ? null : Math.abs(diff) <= Math.max(Math.abs(prev.si) * 0.02, 1e-9) ? 'same' : diff > 0 ? 'up' : 'down';
+    const diff = comparable ? e.si - prev.si : null, dir = !comparable ? null : B.moveDir(prev.si, e.si); // the one "about the same" rule (js/bloods.js SAME_SHARE)
     return { id: e.id, name: m.name, group: m.group, value: valText(m, e), unit: e.unit, q: e.q || '', si: e.si,
       labRange: rangeText(m, e), where: hasLab ? B.whereIn(e.si, { lo: e.lo ?? null, hi: e.hi ?? null }) || 'within' : null,
       level: a.level === 'urgent' || a.level === 'review' ? a.level : hasLab ? a.level : 'no-range', levelText: a.level === 'urgent' || a.level === 'review' ? a.text : '',
       previous: prev ? { value: valText(m, prev, e.unit), date: B.dayKey(prev.at), sign: !!(prev.q || e.q) } : null, direction: dir, change: comparable ? changeOf(m, e, prev, dir) : null,
-      source: e.via === 'report' ? 'Lab report' : 'Typed', printed: txt(e.src?.line || '', 160), corrected: !!e.corrects, at: e.at,
-      ...(notes && noteLine(e.id) ? { about: noteLine(e.id) } : {}) }; // what the test measures: about the test, never about this value
+      source: e.via === 'report' ? 'Lab report' : 'Typed', printed: txt(e.src?.line || '', 160), corrected: !!e.corrects, at: e.at };
   }).sort((a, b) => (rank(b.level) - rank(a.level)) || a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
   const conflicts = B.conflictsIn(log).filter(c => c.entries.some(e => keyOf(e) === col.key)).map(c => ({ kind: 'conflict', id: c.id, name: B.marker(c.id).name, values: c.entries.map(e => valText(B.marker(c.id), e)),
     text: `${B.marker(c.id).name}: two different values are saved (${c.entries.map(e => valText(B.marker(c.id), e)).join(' and ')}). Neither is used until you choose the one on your report.` }));
@@ -88,8 +86,7 @@ export function reportModel(S, key, { now = Date.now(), notes = false } = {}) {
     notes: [`This report covers ${rows.length} test${rows.length === 1 ? '' : 's'} from one blood sample. A test that is not listed was not on this report; nothing is said about it.`,
       'Ranges are the ones printed on your own lab report. A result with no printed range is not compared with anything.',
       'Up and down describe the number only. They do not say whether a change is good or bad.',
-      'Made on your phone from results you confirmed. General information, not a diagnosis. Private to you unless you choose to share it.',
-      ...(notes && rows.some(r => noteLine(r.id)) ? [`"What it measures": ${NOTE_CAVEAT}`] : [])] };
+      'Made on your phone from results you confirmed. General information, not a diagnosis. Private to you unless you choose to share it.'] };
 }
 /** The size of the change since the earlier result, in this result's own unit. The number only: no judgement.
  *  A percentage result (HbA1c 6.3 % → 5.7 %) changes by percentage points, not by per cent. */
@@ -182,7 +179,7 @@ export function reportHTML(m) {
   const row = r => `<li class="br-row br-${esc(r.level)}" data-br="${esc(r.id)}" aria-label="${esc(rowLine(r))}"><span class="br-top"><b>${esc(r.name)}</b><span class="data">${esc(r.value)}</span></span>
     <span class="small muted">${r.labRange ? `Lab range ${esc(r.labRange)} · ${esc(WHERE[r.where])}` : 'No lab range saved'}</span>
     <span class="small muted">${r.previous ? `Earlier ${esc(r.previous.value)} · ${esc(longDay(r.previous.date))}${r.direction ? ` · ${esc(DIR[r.direction])}` : ''}` : 'No earlier result'} · ${esc(r.source)}${r.corrected ? ' · corrected' : ''}</span>
-    ${r.levelText ? `<span class="small br-flag">${esc(r.levelText)}</span>` : ''}${r.about ? `<span class="small muted" data-br-about>${esc(r.about)}</span>` : ''}</li>`;
+    ${r.levelText ? `<span class="small br-flag">${esc(r.levelText)}</span>` : ''}</li>`;
   return `<article class="br" id="brReport" data-br-key="${esc(m.key)}">
     <header class="br-head"><span class="eyebrow">Blood report</span><h3 class="br-title">Sample taken ${esc(m.head.dateWords)}${m.head.time ? `, ${esc(m.head.time)}` : ''}</h3>
       <p class="small muted" style="margin:0">${esc(m.head.source)}${m.head.specimen ? ` · ${esc(m.head.specimen)}` : ''}</p></header>
@@ -248,8 +245,7 @@ export function reportPDF(m) {
     for (const r of g.rows) block([{ text: r.name, right: r.value, size: 10.5, bold: true },
       { text: r.labRange ? `Lab range ${r.labRange}: ${WHERE[r.where]}` : 'No lab range saved', size: 9, indent: 8, gray: !r.where || r.where === 'within' },
       { text: `${r.previous ? `Earlier ${r.previous.value} on ${longDay(r.previous.date)}${r.direction ? ' (' + DIR[r.direction] + ')' : ''}` : 'No earlier result'}. ${r.source}${r.corrected ? ', corrected' : ''}.`, size: 9, indent: 8, gray: true },
-      ...(r.levelText ? [{ text: r.levelText, size: 9, indent: 8, bold: true }] : []),
-      ...(r.about ? [{ text: r.about, size: 8.5, indent: 8, gray: true }] : [])], 5);
+      ...(r.levelText ? [{ text: r.levelText, size: 9, indent: 8, bold: true }] : [])], 5);
     y -= 3;
   }
   if (m.unresolved.length) { h2('Not settled yet'); for (const u of m.unresolved) block([{ text: '- ' + u.text, size: 9.5, indent: 4 }], 3); y -= 3; }

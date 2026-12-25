@@ -137,7 +137,9 @@ export function retireLegacyFerritin(w) {
   });
   return changed;
 }
-/** A result older than this never changes the plan or suggests a supplement: it is due for a retest instead. */
+/** A result older than this never changes the plan or suggests a supplement: it is due for a retest instead.
+ *  [J] one year is our judgement: a cautious cut that only ever STOPS a suggestion. Urgent results are exempt (they
+ *  keep their route however old). No source; a clinician should set it per test. */
 export const STALE_DAYS = 365;
 /**
  * The latest saved result for one marker under this file's rule, for any screen that reads a single value (Food's
@@ -636,7 +638,7 @@ export function getBloodsSignals(S, now = Date.now()) {
     // different side of the range is a conflict. Neither sets a supplement dose (js/supplements.js doseGate, lab).
     const sameDay = xs.filter(x => x !== last && B.dayKey(x.at) === B.dayKey(last.at)), conflict = held.has(last) || sameDay.some(x => { const [b2, s2] = bandOf(x); return b2 !== band || s2 !== side; });
     if (held.has(last)) { band = 'none'; side = null; } // two different values for one sample: neither is read as in or out of range
-    const d = prev ? last.si - prev.si : null, eps = Math.abs(prev?.si || 0) * 0.05;
+    const d = prev ? last.si - prev.si : null, eps = Math.abs(prev?.si || 0) * B.SAME_SHARE; // the one "about the same" rule (js/bloods.js)
     // value and unit always belong together: the number as on the report, in its unit; si / siUnit is the stored number
     // (13 Dec 2026 review, clinical.md units: 12 ng/mL showed as 29.952 "ng/mL"). previous is shown in the same unit.
     const now_ = B.shown(last), prevValue = prev ? B.show(m, now_.unit, prev.si) : null;
@@ -655,7 +657,7 @@ export function getBloodsSignals(S, now = Date.now()) {
 //    brain signal already used; it is not a per-marker reference change value. A clinician should set those.
 //  • female sex hormones taken in different cycle phases, and cortisol at different times of day, are not compared.
 //  • the app never extrapolates to a future value: with two or three points that would be a guess.
-export const TRAJ = Object.freeze({ steady: 0.05, historyMax: 60 });
+export const TRAJ = Object.freeze({ steady: B.SAME_SHARE, historyMax: 60 }); // steady: the one shared rule (js/bloods.js SAME_SHARE, 5% [J]); historyMax: [J] a storage bound
 export const TRAJ_WORD = Object.freeze({ improving: 'Improving', steady: 'Steady', worsening: 'Worsening', crossed: 'Changed side', 'no-range': 'Needs the lab\'s range', 'not-comparable': 'Not comparable' });
 const fmtDay = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const outside = (e, r) => (r.lo != null && e.si < r.lo ? (r.lo - e.si) / Math.abs(r.lo || 1) : r.hi != null && e.si > r.hi ? (e.si - r.hi) / Math.abs(r.hi || 1) : 0);

@@ -3,7 +3,7 @@
 // (lines kept as text). Sharing a detailed copy is its own explicit step: say who it is for, see exactly what the file
 // holds, then choose where it goes in the phone's own share sheet. Nothing is sent by the app, and never automatically.
 import * as R from './bloodreport.js';
-import { launchFlag } from './launch-flags.js'; // bloodNotes, sampleDateFix (Longevity roadmap, 25 Dec 2026; both off by default)
+import { launchFlag } from './launch-flags.js'; // sampleDateFix (Longevity roadmap, 25 Dec 2026; off by default)
 import { correctCollectionDate } from './bloods-stage.js';
 import * as DS from './doctor-summary.js'; // one page across all samples, to take to a doctor (build 2, 23 Dec 2026)
 
@@ -35,7 +35,7 @@ export function reportsHTML() {
       <label class="check small" style="min-height:44px"><input type="checkbox" id="dsCondOn"${sum.conditions ? ' checked' : ''}> Add the conditions and medicines I have noted</label>
       <div class="row br-actions" style="gap:10px;flex-wrap:wrap"><button type="button" class="cta" data-dspdf>Download the one-page PDF</button><button type="button" class="linkbtn" data-dsclose>Back to the list</button></div>
       <p class="small muted" style="margin:0">Made on this phone. The app sends it nowhere.</p></div>`; }
-  const m = openKey ? R.reportModel(S, openKey, { now: Date.now(), notes: launchFlag('bloodNotes') }) : null;
+  const m = openKey ? R.reportModel(S, openKey, { now: Date.now() }) : null;
   const otherDays = [...new Set(other.map(o => o.date || ''))].sort().reverse();
   return `<div class="card stack" id="brCard"><b>Your reports</b>
     ${m ? `${R.reportHTML(m)}
@@ -79,11 +79,11 @@ export function onClick(e) {
   const op = hit('[data-bropen]'); if (op) { openKey = op.dataset.bropen; share = null; dateErr = ''; C.rerender(); $('#brReport')?.scrollIntoView({ block: 'start' }); return true; }
   if (hit('[data-brclose]')) { openKey = null; share = null; dateErr = ''; C.rerender(); $('#brCard')?.scrollIntoView({ block: 'start' }); return true; }
   const pd = hit('[data-brpdf]');
-  if (pd) { const m = R.reportModel(S, pd.dataset.brpdf, { now: Date.now(), notes: launchFlag('bloodNotes') }); if (!m) return true; const { pdf, blob } = fileOf(m); download(blob, pdf.name); C.toast(`PDF saved to this phone (${pdf.pages} page${pdf.pages === 1 ? '' : 's'}). Nothing was sent.`); return true; }
+  if (pd) { const m = R.reportModel(S, pd.dataset.brpdf, { now: Date.now() }); if (!m) return true; const { pdf, blob } = fileOf(m); download(blob, pdf.name); C.toast(`PDF saved to this phone (${pdf.pages} page${pdf.pages === 1 ? '' : 's'}). Nothing was sent.`); return true; }
   const sh = hit('[data-brshare]'); if (sh) { share = { key: sh.dataset.brshare, who: '' }; C.rerender(); $('#brWho')?.focus(); return true; }
   if (hit('[data-brsharex]')) { share = null; C.rerender(); return true; }
   if (hit('[data-brsend]') && share) {
-    const m = R.reportModel(S, share.key, { now: Date.now(), notes: launchFlag('bloodNotes') }), plan = R.sharePlan(m, { explicit: true, recipient: share.who }); if (!plan.ok) return true;
+    const m = R.reportModel(S, share.key, { now: Date.now() }), plan = R.sharePlan(m, { explicit: true, recipient: share.who }); if (!plan.ok) return true;
     const { pdf, blob } = fileOf(m), file = typeof File === 'function' ? new File([blob], pdf.name, { type: 'application/pdf' }) : null;
     const done = how => { ((S.longevity ||= {}).shareLog ||= []).push({ ...R.shareLogEntry(m, plan), how }); S.longevity.shareLog = S.longevity.shareLog.slice(-50); share = null; C.persist(); C.rerender(); };
     if (file && navigator.canShare?.({ files: [file] }) && navigator.share) {
