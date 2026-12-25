@@ -3567,3 +3567,5 @@ dialog.body-ask input { min-height: 48px; }
 .lc-paused { margin: 0; padding-left: 18px; }
 #stageToday b, #stageToday p, .lc-block p { overflow-wrap: anywhere; }
 #lcUrgent { max-width: min(560px, 94vw); max-height: 88vh; overflow: auto; }
+
+.cy-alert.cy-urgent { border-width: 3px; font-size: 1rem; }

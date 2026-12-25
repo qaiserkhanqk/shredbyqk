@@ -3,27 +3,24 @@
 // The app uses the best evidence she has and says how sure it is. It never infers a cause, never estimates a hormone
 // level, and is not contraception.
 //
-//  Strong  a sustained temperature rise ("3 over 6") PLUS a positive PdG strip in the same cycle, or a lab
-//          progesterone blood test about 7 days before the next period, at or above the lab's own range.
-//  Medium  a sustained temperature rise alone, or a positive PdG strip alone.
-//  Weak    a positive LH strip only (natural cycles that are not PMOS, and only while LH looks reliable for her).
-//  None    bleeds and symptoms only: "We can't confirm ovulation without a temperature or progesterone test".
+//  25 Dec 2026 (Twin brief 07): the app no longer grades evidence or confirms ovulation. Per cycle it lists what she
+//  logged (a temperature pattern, a PdG strip, an LH strip, a blood test Bloods can read) and says it confirms nothing.
 //
 // Temperature: a watch (sleeping wrist temperature, Apple Health), or a basal thermometer logged by hand each morning
 // (typed in Shred, or a Bluetooth thermometer that writes to Apple Health). Readings she marked "maybe off" (late,
 // unwell, alcohol, poor sleep) are left out.
 // LH unreliable: in any one cycle, LH positives on 3 or more days that are not all in a row, or spread over more than
-// 5 days → LH is not used for her any more (window, confirmation or the weak level). No cause is ever named.
+// 5 days → LH is not used for her any more (the window or the per-cycle list). No cause is ever named.
 
 const DAY = 864e5;
 const addDays = (k, n) => new Date(Date.parse(k + 'T12:00:00Z') + n * DAY).toISOString().slice(0, 10);
 const diffDays = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / DAY);
 const isDate = k => /^\d{4}-\d{2}-\d{2}$/.test(k || '');
 
-export const LEVELS = Object.freeze({ strong: 'Strong', medium: 'Medium', weak: 'Weak', none: 'None' });
+export const LEVELS = Object.freeze({ logged: 'Logged', none: 'Nothing logged' });
 export const OFF_REASONS = Object.freeze({ late: 'Taken late', ill: 'Unwell', alcohol: 'Alcohol', sleep: 'Poor sleep' });
-export const NONE_TEXT = 'We can\'t confirm ovulation without a temperature or progesterone test.';
-export const CHEAPEST = 'The cheapest way: a basal thermometer and 30 seconds each morning before you get up, or progesterone (PdG) test strips.';
+export const NONE_TEXT = 'No temperature or test results logged for this cycle. The app does not confirm ovulation.';
+export const CHEAPEST = 'To keep a record you can show your doctor: a basal thermometer each morning before you get up, or progesterone (PdG) test strips.';
 export const LH_UNRELIABLE_TEXT = 'Your strips showed several positives this cycle. Strips can be less reliable for some women, so we\'re using temperature and progesterone instead.';
 export const RULE = Object.freeze({ over: 6, run: 3, lhPositiveDays: 3, lhSpreadDays: 5, labBeforePeriod: [5, 9] });
 
@@ -69,10 +66,20 @@ export function lhUnreliable({ starts = [], strips = [], today }) {
   return null;
 }
 
-/* ---------- The ladder ---------- */
+/* ---------- What was logged, per cycle ---------- */
 /**
- * Per cycle (most recent 6): { start, end, level, by: [...], text }.
- * @param ctx { starts, strips, temps, labs: [{ date, value, lo, hi }] progesterone blood tests, status: 'natural'|'pmos'|…,
+ * Per cycle (most recent 6): { start, end, level, by: [...], rise, text }.
+ *
+ * 25 Dec 2026 (Twin brief 07). This used to be a ladder that ended in "Ovulation confirmed, strong evidence". It could
+ * say that from a PdG strip logged on ANY day of the cycle plus a temperature pattern (280 of 280 synthetic cases,
+ * 130 of them with the strip BEFORE the rise), and from a progesterone blood result at the lab's own low bound with no
+ * collection context. The app does not confirm ovulation any more: automated confirmation is withheld until it has
+ * been independently checked for that purpose (ASRM 2026; NICE NG257). It lists what she logged and stops there.
+ *   level 'logged'  something relevant was logged in the cycle (by: 'temperature' | 'pdg' | 'lh' | 'lab')
+ *   level 'none'    nothing was
+ * A blood result is listed only when Bloods itself would read it (each lab carries `readable: true`, set by the caller
+ * from js/bloods-stage.js readFor). It is never compared with a range here, and never changes the level's meaning.
+ * @param ctx { starts, strips, temps, labs: [{ date, readable }] progesterone blood tests, status: 'natural'|'pmos'|…,
  *   lhReliable: boolean, today }
  */
 export function evidenceByCycle({ starts = [], strips = [], temps = [], labs = [], status = 'natural', lhReliable = true, today }) {
@@ -81,24 +88,20 @@ export function evidenceByCycle({ starts = [], strips = [], temps = [], labs = [
   for (let i = 0; i < s.length; i++) {
     const start = s[i], next = s[i + 1] || null, end = next || addDays(today, 1), inC = d => d >= start && d < end;
     const rise = threeOverSix(temps, start, end);
-    const pdg = strips.find(x => x.kind === 'pdg' && x.result === 'positive' && inC(x.date));
-    const lab = next ? labs.find(l => isDate(l.date) && inC(l.date) && diffDays(l.date, next) >= RULE.labBeforePeriod[0] && diffDays(l.date, next) <= RULE.labBeforePeriod[1] && l.lo != null && +l.value >= +l.lo) : null;
+    const pdg = strips.some(x => x.kind === 'pdg' && x.result === 'positive' && inC(x.date));
+    const lab = labs.some(l => l && l.readable === true && isDate(l.date) && inC(l.date));
     const lh = lhAllowed && strips.some(x => x.kind === 'lh' && x.result === 'positive' && inC(x.date));
-    let level = 'none', by = [];
-    if (lab) { level = 'strong'; by = ['lab']; }
-    else if (rise && pdg) { level = 'strong'; by = ['temperature', 'pdg']; }
-    else if (rise || pdg) { level = 'medium'; by = [rise ? 'temperature' : 'pdg']; }
-    else if (lh) { level = 'weak'; by = ['lh']; }
+    const by = [rise ? 'temperature' : '', pdg ? 'pdg' : '', lh ? 'lh' : '', lab ? 'lab' : ''].filter(Boolean);
+    const level = by.length ? 'logged' : 'none';
     out.push({ start, end: next, level, by, rise, text: textFor(level, by, rise) });
   }
   return out.slice(-6);
 }
-const BY = { lab: 'a progesterone blood test about a week before your period', temperature: 'a sustained temperature rise', pdg: 'a positive progesterone (PdG) test', lh: 'a positive LH test only' };
+export const WITHHELD = 'The app does not confirm ovulation from these.';
+const BY = { temperature: 'morning temperatures that went up and stayed up for three days', pdg: 'a positive progesterone (PdG) strip', lh: 'a positive LH test', lab: 'a progesterone blood test (see Blood results)' };
 function textFor(level, by, rise) {
   if (level === 'none') return NONE_TEXT;
-  const what = by.map(b => BY[b]).join(' and ');
-  return { strong: `Ovulation confirmed, strong evidence: ${what}.`, medium: `Ovulation likely, medium evidence: ${what}.`, weak: `Weak evidence: ${what}. An LH test shows a surge, not that ovulation happened.` }[level]
-    + (rise?.kind === 'wrist' && level !== 'weak' ? ' (Temperature from your watch.)' : '');
+  return `You logged ${by.map(b => BY[b]).join(', and ')}. ${WITHHELD}` + (rise?.kind === 'wrist' ? ' (Temperature from your watch.)' : '');
 }
 /** The one line about LH being unreliable for her, plus "Talk to your doctor." when her cycles are irregular too. */
 export const lhLine = irregular => (irregular ? `${LH_UNRELIABLE_TEXT} Talk to your doctor.` : LH_UNRELIABLE_TEXT);

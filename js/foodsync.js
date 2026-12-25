@@ -108,7 +108,9 @@ export function foodWeekSummary(S, now = Date.now()) {
       return ph;
     })(),
     kcal: r(rep.avg.kcal), protein: r(rep.avg.protein), vegFruit: r(rep.avg.vegFruit), water: rep.water.avg == null ? null : Math.round(rep.water.avg * 10) / 10, steps: rep.steps,
-    target: rep.target ? { kcal: rep.target.kcal, protein: rep.target.protein } : null,
+    // 25 Dec 2026 (Twin brief 05): in pregnancy, breastfeeding and recovery after a birth there is no calorie target to
+    // show while the stage's rule is unsigned (js/nutrition-targets.js stageTrack), so none goes to the coach or the chat either.
+    target: rep.target ? { kcal: targets(S.profile || {})?.trackOnly ? null : rep.target.kcal, protein: rep.target.protein } : null,
     weightPerWeek: rep.trend ? Math.round(rep.trend.perWeek * 100) / 100 : null, maintenance: rep.maintenance || null,
     wins: rep.wins, focus: rep.focus.map(x => x.title), outShare: Math.round((rep.avg.outShare || 0) * 100),
     signals: (() => { const g = readSignals(S, now); return { foodDays14: g.engagement.foodDays14, daysSinceFood: g.engagement.daysSinceFood, sleepH: g.wellbeing.sleepH, rough: g.wellbeing.rough, stressed: g.wellbeing.stressed, mornings: g.wellbeing.days, strength: g.strength.change }; })(),

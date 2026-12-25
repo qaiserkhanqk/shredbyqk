@@ -8,6 +8,7 @@
 import { RULE, TIER } from './brain-rules.js';
 import { sleepRecent } from './daily-inputs.js';
 import { underRange } from './whtr.js';
+import { pregnantNow } from './lifestage.js'; // pregnancy said on any screen (25 Dec 2026, Twin brief 05)
 
 const DAY = 864e5;
 export const MAX_WORDS = 110;
@@ -79,7 +80,7 @@ export function review(S = {}, o = {}) {
   // A safety hold always wins: no session, no loading, on every screen (13 Dec 2026 review, coach.md C4). o.hold lets the
   // caller pass today's live decision (js/brain-today.js decideToday().hold) as well as the stored day.
   const hold = !!o.hold || holdOn(S.dayBrain?.days?.[dk(now)]);
-  if (hold || (S.profile?.pregnant && !S.profile?.pregnancyCleared)) next = 'Nothing to add this week. Rest and recovery come first.';
+  if (hold || (pregnantNow(S) && !S.profile?.pregnancyCleared)) next = 'Nothing to add this week. Rest and recovery come first.';
   else if (planned && tw < planned) { const d = new Date(now + DAY); next = `Optional: one short session on ${WD[d.getDay()]}, even 10 minutes.`; }
   else if (gaps[0]?.startsWith('weight')) next = 'Optional: weigh in on two mornings this week, same time, after the toilet.';
   else if (gaps.some(g => g.startsWith('sleep'))) next = 'Optional: tap how you slept on three mornings.';

@@ -2,7 +2,7 @@
 // R3 research notes). js/nutrition.js targets() and js/food-target.js targetOn() call in here; the numbers and their
 // sources live in this one file. Pure: no DOM, storage or clock (the missed-period hold is a memory flag, see below).
 // Every number has a source that was opened on 22–23 Dec 2026, or is marked [J] (coaching judgement).
-import { foodFlags, HYPO_CUT_CAP } from './nutrition-conditions.js';
+import { foodFlags, HYPO_CUT_CAP, ruleApproved } from './nutrition-conditions.js';
 import { leanForFloor, referenceWeightKg } from './whtr.js';
 
 /* ---------- Fat-free mass without a body-fat figure ---------- */
@@ -49,7 +49,7 @@ export const defaultCut = tdee => Math.min(tdee * 0.2, DEFAULT_CUT_MAX_KCAL);
  */
 export const COND_HELD = Object.freeze({
   hypoMeds: 'You take a medicine that can cause low blood sugar, so the app keeps your calorie cut small. A bigger cut needs your doctor to agree it first, because your dose may need to change with it.',
-  fuel: 'No period has been logged for 3 months while your calories were below your everyday level, so the app has ended the calorie cut. Please talk to a doctor. Eating at your everyday level is the safer choice until then.',
+  fuel: 'You said no period has come for 3 months while your calories were below your everyday level, so the app has paused the calorie cut, as you asked. Please talk to a doctor. Eating at your everyday level is the safer choice until then.',
 });
 export function conditionFloor(p = {}, tdee) {
   if (!(tdee > 0)) return null;
@@ -66,6 +66,64 @@ export function conditionFloor(p = {}, tdee) {
 let fuelHold = false;
 export const setFuelHold = on => { fuelHold = on === true; };
 export const fuelHeld = () => fuelHold;
+/* 25 Dec 2026 (Twin brief 08). The flag above was worked out again after every start, from a Cycle read that finished
+ * after the first paint: the day's calories showed the cut (1,550 in the brief's case), then the everyday level
+ * (1,940) a moment later. It was also set for every member, whatever she had been asked.
+ * Now the pause exists only when she has (1) answered in Cycle that she had no period in that time and (2) given the
+ * named permission to use that for her calorie target (js/cycle/model.js setGapUse). With both, the app records the
+ * decision itself, "calorie cut paused", as { v, at }: no date of a period, no gap length, no log. It is read
+ * synchronously at start (restoreFuelHold), so the first number shown is the settled one; there is no timer. It is
+ * deleted the moment she withdraws the permission, changes her answer, logs a period or switches Cycle tracking off
+ * (js/cycle-care-ui.js), so no target worked out from her cycle outlives her permission. [J] versioned so a change to
+ * what the permission covers asks again. */
+export const FUEL_PAUSE_V = 1;
+export const fuelPaused = S => S?.profile?.fuelPause?.v === FUEL_PAUSE_V;
+/** Record or remove the pause. Returns true when the stored record changed. */
+export function recordFuelPause(S, on, now) {
+  const p = S?.profile; if (!p) return false;
+  if (on === true) { if (fuelPaused(S)) return false; p.fuelPause = { v: FUEL_PAUSE_V, at: now }; return true; }
+  if (p.fuelPause == null) return false;
+  delete p.fuelPause; return true;
+}
+/** At start, before anything is drawn: the in-memory flag follows the stored record. */
+export const restoreFuelHold = S => { fuelHold = fuelPaused(S); return fuelHold; };
+
+/* ---------- Pregnancy, breastfeeding and recovery after a birth (25 Dec 2026, Twin brief 05) ----------
+ * The same answers js/nutrition.js deficitHeld reads, from any screen (Profile, the health question, the life-stage
+ * card, the Skin routine, and Cycle with her plan permission: js/lifestage.js setLifeStage).
+ *   1. An old dieting allowance must not lower the target. "Dieted recently" takes 5 to 8% off the everyday estimate
+ *      (js/nutrition.js maintenance); for a pregnant member that turned 1,900 kcal into 1,750. In these stages it is
+ *      not applied. [J]: this only ever adds food.
+ *   2. One generic number does not fit every stage. The app showed the same maintenance figure at weeks 8, 20 and 34
+ *      (1,860 in the brief's case). The stage energy rules (pregnant.pattern, breastfeeding.pattern in
+ *      js/nutrition-conditions.js; NICE NG247) are not signed in the review register, and there is no rule at all for
+ *      recovery after a birth. Until one is signed, the targets are marked trackOnly: she logs meals, protein, fibre and
+ *      water as before and no calorie figure is shown (js/nocal.js). The numbers still exist behind the scenes so the
+ *      floors and the "no cut" hold keep working. When a clinician signs the rule, the figure and its extra energy show. */
+export const STAGE_TRACK = Object.freeze({
+  pregnant: 'While you are pregnant, the app tracks your meals without a calorie target. What you need changes through pregnancy. Your doctor or midwife sets it.',
+  breastfeeding: 'While you are breastfeeding, the app tracks your meals without a calorie target. Your doctor, midwife or dietitian can say what you need.',
+  recovery: 'While you recover after a birth, the app tracks your meals without a calorie target. Your doctor or midwife can say what you need.',
+  // The older single tick "pregnant or breastfeeding" does not say which: neutral words, the same safeguard.
+  unclear: 'While "pregnant or breastfeeding" is ticked, the app tracks your meals without a calorie target. Your doctor or midwife can say what you need.',
+});
+/** 'pregnant' | 'breastfeeding' | 'recovery' | 'unclear' | null, from the profile (every screen's answer lands there). */
+export function maternalStage(p = {}) {
+  const flags = p.healthFlags || [], from = Object.values(p.lifeStageFrom || {});
+  if (p.pregnant === true || !!p.health?.pregnant || from.some(v => v?.pregnant === true)) return 'pregnant';
+  if (flags.includes('pregnant') && !(p.breastfeeding === true || from.some(v => v?.breastfeeding === true))) return 'unclear';
+  if (p.breastfeeding === true || flags.includes('breastfeeding') || from.some(v => v?.breastfeeding === true)) return 'breastfeeding';
+  if (from.some(v => v?.postpartum === true)) return 'recovery';
+  return null;
+}
+const STAGE_RULE = Object.freeze({ pregnant: 'pregnant.pattern', breastfeeding: 'breastfeeding.pattern', recovery: null, unclear: null });
+/** The targets, marked trackOnly while the stage's energy rule is not approved. Returns `t` itself otherwise. */
+export function stageTrack(t, p = {}, approved = ruleApproved) {
+  const st = t ? maternalStage(p) : null; if (!st) return t;
+  const rule = STAGE_RULE[st];
+  if (rule && (approved || ruleApproved)(rule)) return t;
+  return { ...t, trackOnly: true, trackStage: st, trackWhy: STAGE_TRACK[st] };
+}
 
 /* ---------- Protein ---------- */
 // The targets in js/nutrition.js: 1.8 g per kg (2.0 on a cut or recomposition), inside the ISSN range of 1.4–2.0 g/kg

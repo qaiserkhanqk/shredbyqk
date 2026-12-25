@@ -278,10 +278,12 @@ import { LIGHTER as CYCLE_LIGHTER, lighterToday } from './cycle/energy.js';
 let cycleUI = null;
 let hybridUI = null; // hybrid athlete + run recording (js/hybrid-ui.js)
 const hybridMod = () => (hybridUI ||= retryImport(import('./hybrid-ui.js'), () => { hybridUI = null; }).then(m => { m.initHybrid({ S, persist: () => persist(), toast: t => toast(t), say: t => say(t), runGuard: () => runGuardCtx(), onChange: () => { try { renderHero(); } catch { /* not on screen */ } try { renderToday(); } catch { /* not on screen */ } } }); return m; }));
-const cycleMod = () => (cycleUI ||= retryImport(import('./cycle/ui.js'), () => { cycleUI = null; }).then(m => { m.initCycle({ root: $('#cycleRoot'), toast, onTracking: () => applyCycleFlag(), onLifeStage: x => { // 23 Dec 2026 (female brief): x.permission is her Cycle "use for my plan" answer; x.withdraw removes everything Cycle passed on before
+const cycleMod = () => (cycleUI ||= retryImport(import('./cycle/ui.js'), () => { cycleUI = null; }).then(m => { m.initCycle({ root: $('#cycleRoot'), toast, onTracking: () => { applyCycleFlag(); Promise.resolve(cycleCareUI.today()).catch(() => {}); }, onLifeStage: x => { if (x.gapOnly) return void cycleCareUI.gapSaid(x.gapUse === true); // Twin 08: one boolean
+    // 23 Dec 2026 (female brief): x.permission is her Cycle "use for my plan" answer; x.withdraw removes everything Cycle passed on before
     let ch = (S.profile.cyclePlan?.permission ?? null) !== (x.permission ?? null); if (ch) S.profile.cyclePlan = { permission: x.permission ?? null, at: Date.now() };
     if (x.withdraw) ch = lifestage.dropLifeStage(S.profile, 'cycle') || ch;
     else ch = !!(lifestage.setBreastfeeding(S.profile, 'cycle', x.breastfeeding) | (x.stage ? lifestage.setLifeStage(S.profile, 'cycle', x.stage) : false)) || ch;
+    if (x.withdraw || 'urgent' in x) ch = maternalFromCycle(S, { urgent: !x.withdraw && x.urgent === true, now: Date.now() }) || ch; // a bare yes/no, with her plan permission only (js/maternal-urgent.js)
     if (ch) { stageChanged(); try { dayBrainUI.refresh({ force: true }).catch(() => {}); } catch {} } } /* one life stage everywhere (13 Dec 2026 review, R2) */ }); return m; }));
 import { readFlags, setFlag } from './cycle/flags.js';
 import { cycleOffered, cycleHomeCard, cycleEntry, cycleSwitchShown, cycleHidden } from './cycle/visibility.js'; // one Cycle visibility rule (journey brief check 19, 19 Dec 2026)
@@ -289,6 +291,7 @@ import * as journey from './journey.js';
 import * as laterq from './laterq.js';
 // Audit fixes, 23 Dec 2026 (journey): the health question, the safety check, who the plan is for, exercise limits.
 import * as HIU from './health-intake-ui.js';
+import { fromCycle as maternalFromCycle } from './maternal-urgent.js';
 import * as LCU from './lifestage-card-ui.js'; // 23 Dec 2026 (female brief): the "Cycle & life stage" card, Home's stage card and the urgent warning signs
 import * as SRES from './stage-resolver.js';
 import { lastTiltLine, signInEmail } from './signup-uses.js';
@@ -1222,7 +1225,7 @@ askUI.initTrainAsk({ S: () => S, persist: () => persist(), toast: t => toast(t),
 // The daily brain reads blood results and the cycle through these (js/brain-signals.js); without them those rules never fire.
 setBrainProviders({ getBloodsSignals: () => bloodsForBrain(bloodsSignalsOf(S).filter(x=>x.id!=="ferritin" || x.band==="urgent"), S.profile?.sex), getCycleSignals: async () => cycleCareUI.withOffer(cycleForBrain(await hormonesCycleSignals())) });
 // Cycle care (js/cycle-care-ui.js): Training's one card for a hard cycle day; reads today's entry from the encrypted store.
-cycleCareUI.initCycleCare({ S: () => S, cycle: () => cycleMod(), flags: () => readFlags(), dayKey: t => dayKey(t),
+cycleCareUI.initCycleCare({ S: () => S, cycle: () => cycleMod(), flags: () => readFlags(), dayKey: t => dayKey(t), changed: () => { persist(); try { renderToday(); } catch { /* not on screen */ } try { renderFood?.(); } catch { /* not on screen */ } },
   deficit: () => { try { const t = N.targets(S.profile), m = N.maintenance(S.profile); return !!(t && m && t.kcal < m.tdee - 100); } catch { return false; } } });
 // One period record (23 Dec 2026): with Cycle tracking on, the weigh-in logic reads period starts from the Cycle log,
 // held in memory only (js/signals.js setCyclePeriods). Never copied into S.
@@ -9398,7 +9401,7 @@ function renderAlsoSettings() {
   drawWaistOffer();
 }
 // The waist tape step: always reachable from Me (by Height), and offered in words when a plan rule would use it (js/whtr.js, 23 Dec 2026).
-function drawWaistOffer() { const wo = $('#whtrOffer'), o = whtr.offerTape(S), no = +S.profile.age < 18 || S.profile.pregnant === true || (S.profile.healthFlags || []).includes('pregnant'); if (wo) { wo.hidden = no; wo.textContent = o ? o.text : whtr.whtrOf(S) != null ? 'Waist to height: update your waist' : 'Waist to height: measure your waist'; }
+function drawWaistOffer() { const wo = $('#whtrOffer'), o = whtr.offerTape(S), no = +S.profile.age < 18 || lifestage.pregnantNow(S); if (wo) { wo.hidden = no; wo.textContent = o ? o.text : whtr.whtrOf(S) != null ? 'Waist to height: update your waist' : 'Waist to height: measure your waist'; }
 }
 document.addEventListener('change', e => { if (e.target?.id !== 'pSeated') return; S.profile.seated = e.target.checked; persist(); toast(e.target.checked ? 'Seated only: classes now use chair versions of every move.' : 'Standing moves are back in classes.'); });
 document.addEventListener('change', e => { if (e.target?.id !== 'pLowImpact') return; S.profile.lowImpact = e.target.checked; persist(); try { renderToday(); } catch {} toast(e.target.checked ? 'Joint-friendly training is on.' : 'Joint-friendly training is off: jumps are back in your sessions.'); });
@@ -9733,6 +9736,8 @@ function studioApi() {
 // 23 Dec 2026 (master brief 12 C, C08): the "no period for a while, so the calorie cut is held" decision was only worked
 // out when Training opened, so after a restart Home and Food showed the cut number until then. Work it out once, quietly,
 // after the first paint. It reads her own cycle records on the phone; when they are locked or absent nothing happens.
-setTimeout(() => { try { Promise.resolve(cycleCareUI.today()).then(c => { if (c) { try { renderToday(); } catch { /* Home redraws on its next visit */ } } }).catch(() => {}); } catch { /* no cycle module yet */ } }, 1500);
+// 25 Dec 2026 (Twin brief 08): no timer. The pause she authorised is restored synchronously in initCycleCare, so the
+// first number drawn is the settled one; this read only refreshes Training's card and confirms the record.
+try { Promise.resolve(cycleCareUI.today()).then(c => { if (c) { try { renderToday(); } catch { /* Home redraws on its next visit */ } } }).catch(() => {}); } catch { /* no cycle module yet */ }
 // 22 Dec 2026 (reliability.md): the app's script ran to its end. js/crash-guard.js shows a notice when this never happens.
 globalThis.__shredGuard?.booted();

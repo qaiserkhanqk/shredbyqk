@@ -21,6 +21,7 @@ import { replyLang, slang, SLANG_KIND, rtlLines } from './assist-i18n.js';
 import { saysDislike } from './dietvoice.js';
 import { parseMeal } from './foodtext.js';
 import { readFlags } from './cycle/flags.js';
+import * as MU from './maternal-urgent.js'; // urgent warning signs in pregnancy and after a birth: the neutral exercise hold (25 Dec 2026)
 import * as AP from './assistant-policy.js'; // the one shared safety and intent policy, and the honest "nobody is connected" wording (23 Dec 2026)
 import { chatGuard } from './supplements.js'; // the shared dose gate on every assistant reply (20 Dec 2026)
 export { DEMO_CHAT };
@@ -226,13 +227,14 @@ async function send() {
   // A support reply must be visible even if the next network operation fails.
   // Help numbers follow the Help Now country (13 Dec 2026 review, mind.md M02).
   const country = helpCountryOf(X.S);
-  const route = preRoute(text, {age:X.S.profile?.age, country});
+  const stage = MU.stageOf(X.S), route = preRoute(text, {age:X.S.profile?.age, country, stage});
+  if (route.kind === 'maternal' && MU.fromChat(X.S, { now: Date.now() })) X.persist(); // only "an urgent finding is open": never her words or the sign
   // 23 Dec 2026: the one shared policy reads the words before anything else (js/assistant-policy.js). A message that
   // sounds distressed is now answered here, first: before this it could be answered by a food log, a setting change or
   // a "where is X" reply further down. The reply is the same fixed text as before (preRoute's soft check).
   const pol = AP.screen(text, { source: viaVoice ? 'voice-transcript' : 'typed' }); viaVoice = false;
   if (route.reason==='Feeling unsafe' || route.reason==='Red flag' || route.kind==='support' || (route.kind==='check' && pol.safety)) {
-    const answer = offlineReply(text,{age:X.S.profile?.age,coachName:coachName(),country});
+    const answer = offlineReply(text,{age:X.S.profile?.age,coachName:coachName(),country,stage});
     if (!live()) answer.body = AP.honestReply(answer.body, { coachName: coachName() }); // nobody is connected: never "flagged for QK"
     rows.push(mine, {id:'local-help-'+Date.now(),sender:'assistant',body:answer.body,created_at:new Date().toISOString()});
     waitUntil=0;render();

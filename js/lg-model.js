@@ -2,6 +2,7 @@
 // js/lg-core.js. Pure: give it S, now and the time zone. The screen (js/lg-ui.js), the tests and the 100,000-scenario
 // simulation (tools/lg-sim.mjs) all use this one function, so every place shows the same numbers.
 import * as L from './lg-core.js';
+import { pregnantNow } from './lifestage.js'; // one life-stage answer from every screen (25 Dec 2026, Twin brief 05)
 import { marker, toSI, assess, validEntry, usableLog, conflictsIn, safetyAlerts } from './bloods.js';
 import { isEstimate } from './readyone.js';
 import { sleepRecent } from './daily-inputs.js';
@@ -51,12 +52,12 @@ export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   const bioCol = bioAll[0]?.col || null;
   // Fitness Age: the person's own saved estimate inputs (S.lg.fit), never booked sessions or steps.
   const f = lg.fit || {};
-  const fit = L.fitnessAge({ sex, age: Number.isInteger(f.age) ? f.age : null, waistCm: f.waistCm, rhr: f.rhr, rhrProtocol: f.rhrProtocol, activity: f.activity, date: f.date, pregnant: !!S?.profile?.pregnant }, { hidden: !!hidden.fit });
+  const fit = L.fitnessAge({ sex, age: Number.isInteger(f.age) ? f.age : null, waistCm: f.waistCm, rhr: f.rhr, rhrProtocol: f.rhrProtocol, activity: f.activity, date: f.date, pregnant: pregnantNow(S) }, { hidden: !!hidden.fit });
   // Metabolic Health: fasting labs from the newest CONFIRMED collection, waist and BP within 30 days of it.
   const mcol = cols.find(c => c.confirmed && c.drawId) || null, mm = lg.metab || {};
   const lab = id => { const e = mcol?.entries?.[id]; return e && validEntry(e) && !e.q ? { value: e.value ?? e.si, unit: e.unit || marker(id).units[0], fasting: id === 'glucose' ? true : undefined } : null; };
   const near = d => (mcol ? within30(d, mcol.date) : !!d);
-  const metIn = { sex, age: Number.isInteger(lg.age) ? lg.age : Number.isInteger(S?.profile?.age) ? S.profile.age : null, pregnant: !!S?.profile?.pregnant, region: mm.region || null,
+  const metIn = { sex, age: Number.isInteger(lg.age) ? lg.age : Number.isInteger(S?.profile?.age) ? S.profile.age : null, pregnant: pregnantNow(S), region: mm.region || null,
     waistCm: mm.waistCm != null && near(mm.waistDate) ? mm.waistCm : null, tg: lab('tg'), hdl: lab('hdl'), glucose: lab('glucose'),
     bp: mm.bp && near(mm.bp.date) ? mm.bp : {}, treat: mm.treat || {} };
   const met = L.metabolicHealth(metIn, { hidden: !!hidden.metab });

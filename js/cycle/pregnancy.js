@@ -111,12 +111,50 @@ export function pregnancyToday(s, today) {
   };
 }
 
+/* ---------- Alerts from what she logged (25 Dec 2026, Twin brief 06) ----------
+ * Each alert: { level: 'urgent' | 'soon' | 'ask', finding: boolean, text, ask? }.
+ *   finding true   she logged an urgent warning sign herself: immediate help, and (with her plan permission only) the
+ *                  app's neutral exercise hold (js/maternal-urgent.js). Never set from a guess or a missing answer.
+ *   finding false  guidance or a question; nothing is held.
+ * Before this change "can't keep food or drink down" was a 'soon' line ("call ... today") shown for any severe nausea,
+ * so the one sign that needs help now read like ordinary sickness. Now ordinary nausea asks one private question,
+ * "Can you keep drinks down?"; her "No" is the urgent finding. Source: CDC Hear Her urgent maternal warning signs
+ * (severe nausea and throwing up, unable to keep fluids down; a headache that won't go away; swelling of face or
+ * hands; heavy bleeding after birth). Wording is ours and awaits clinician review [J]. The only numbers used are the
+ * ambulance numbers the app already shows (998 UAE, 1122 Pakistan). All of it is fixed text: it works offline.
+ */
+export const HELP_NOW = 'Call your maternity unit, midwife or doctor now. If you cannot reach them, go to an emergency department or call an ambulance (998 in the UAE, 1122 in Pakistan). Do not wait for your next appointment.';
+export const FLUIDS_QUESTION = 'Can you keep drinks down?';
+export const FLUIDS_URGENT = `You said you cannot keep drinks down. Get medical help now. ${HELP_NOW}`;
+export const FLUIDS_IF = `Feeling sick or being sick on its own is not on the urgent list. If you cannot keep fluids down, get medical help now. ${HELP_NOW}`;
+export const SEVERAL_URGENT = `You logged more than one urgent warning sign. Get medical help now. ${HELP_NOW}`;
+const HEADACHE_URGENT = `A severe headache in pregnancy or after a birth needs checking now. ${HELP_NOW}`;
+const several = out => (out.filter(a => a.finding).length > 1 ? [{ level: 'urgent', finding: true, several: true, text: SEVERAL_URGENT }, ...out] : out);
 /** Alerts for what she logged today in pregnancy. */
 export function pregnancyAlerts(s, values = {}) {
   const out = [];
-  if (values.swelling === 'severe') out.push({ level: 'urgent', text: 'Sudden or severe swelling of your face or hands needs checking now. Call your maternity unit, midwife or doctor.' });
-  if (values.nausea === 'severe') out.push({ level: 'soon', text: 'If you can\'t keep food or drink down, call your midwife or doctor today.' });
-  return out;
+  if (values.keepFluids === 'no') out.push({ level: 'urgent', finding: true, text: FLUIDS_URGENT });
+  if (values.swelling === 'severe') out.push({ level: 'urgent', finding: true, text: `Sudden or severe swelling of your face or hands needs checking now. ${HELP_NOW}` });
+  if (values.headache === 'severe') out.push({ level: 'urgent', finding: true, text: HEADACHE_URGENT });
+  if (values.keepFluids !== 'no' && ['moderate', 'severe'].includes(values.nausea)) {
+    if (values.keepFluids !== 'yes') out.push({ level: 'ask', finding: false, ask: 'keepFluids', text: FLUIDS_QUESTION });
+    out.push({ level: 'urgent', finding: false, text: FLUIDS_IF });
+  }
+  return several(out);
+}
+/** Fields whose latest answer decides whether an urgent finding is open (a day with no answer changes nothing). */
+const URGENT_FIELDS = ['keepFluids', 'swelling', 'headache', 'afterBirthBleeding'];
+/**
+ * Is an urgent finding open from her own logs? The most recent day (today or earlier, within 42 days [J]: the longest
+ * gap after which the entry is about an earlier episode) on which she answered one of the urgent fields decides. A day
+ * with no entry never closes it: only her own later answer does, or her record that a doctor has cleared her.
+ * @returns boolean
+ */
+export function urgentFindingOpen(s, today) {
+  const mode = s?.pregnancy ? 'pregnancy' : s?.postpartum ? 'postpartum' : null; if (!mode) return false;
+  const days = Object.keys(s.days || {}).filter(d => d <= today && d >= addDays(today, -42) && URGENT_FIELDS.some(k => s.days[d][k] != null)).sort();
+  const last = days.at(-1); if (!last) return false;
+  return (mode === 'pregnancy' ? pregnancyAlerts(s, s.days[last]) : postpartumAlerts(s, s.days[last])).some(a => a.finding);
 }
 
 /** The pregnancy ends. outcome: 'birth' (postpartum mode starts) or 'ended' (she is not asked why). */
@@ -170,12 +208,13 @@ export function postpartumToday(s, today) {
   };
 }
 
-/** Alerts for what she logged today after birth. */
+/** Alerts for what she logged today after birth. Same shape as pregnancyAlerts. */
 export function postpartumAlerts(s, values = {}) {
   const out = [];
-  if (values.afterBirthBleeding === 'heavy') out.push({ level: 'urgent', text: 'Heavy bleeding after birth can be serious. If you are soaking a pad in an hour or less, or passing large clots, call your maternity unit or emergency services now.' });
-  if (values.healingPain === 'severe') out.push({ level: 'soon', text: 'Severe or worsening pain where you are healing, especially with a fever or a bad smell, should be checked today. Call your midwife or doctor.' });
-  return out;
+  if (values.afterBirthBleeding === 'heavy') out.push({ level: 'urgent', finding: true, text: 'Heavy bleeding after birth can be serious. If you are soaking a pad in an hour or less, or passing large clots, call your maternity unit or emergency services now (998 for an ambulance in the UAE, 1122 in Pakistan).' });
+  if (values.headache === 'severe') out.push({ level: 'urgent', finding: true, text: HEADACHE_URGENT });
+  if (values.healingPain === 'severe') out.push({ level: 'soon', finding: false, text: 'Severe or worsening pain where you are healing, especially with a fever or a bad smell, should be checked today. Call your midwife or doctor.' });
+  return several(out);
 }
 
 /** She ends postpartum mode. The birth stays in her history, so estimates still use only later cycles. */
