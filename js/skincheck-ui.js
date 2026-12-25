@@ -123,7 +123,7 @@ function compareHTML(cur) {
   const fair = CMP.comparable(CMP.fromFace(prev), CMP.fromFace(cur)); // camera, phone, make-up and filters, where recorded
   if (!fair.ok) return CMP.blockedHTML(fair.reasons, { id: 'scCmpBlocked', retake: 'data-sc="front"', pick: 'data-sc="history"' });
   const a = K.faceScores(prev.zones), b = K.faceScores(cur.zones);
-  const rows = K.SIGNS.filter(s => !s.counted && a[s.id] != null && b[s.id] != null).map(s => { const d = b[s.id] - a[s.id]; return `${s.label} ${d <= -8 ? 'less visible' : d >= 8 ? 'more visible' : 'about the same'}`; });
+  const rows = K.SIGNS.filter(s => !s.counted && a[s.id] != null && b[s.id] != null && K.signComparable(s.id, prev.zones, cur.zones)).map(s => { const d = b[s.id] - a[s.id]; return `${s.label} ${K.changeWord(s.id, d, prev.zones, cur.zones)}`; });
   return `<p class="small" style="margin:0">Against ${day(prev.at)} (similar light): ${esc(rows.join(', ') || 'nothing to compare')}.</p><p class="muted small" style="margin:0">Light, angle and camera move these too; under 8 points counts as about the same.</p>`;
 }
 async function drawMap(item) {
@@ -321,6 +321,7 @@ async function tick() {
     if (lastLook && (SC.isRepeat(lastLook.sig, qF.sig) || now - lastLook.at < SC.FACE_SCAN.minGapMs)) { P.wipeVisuals({ canvases: [full] }); return; }
     const r = await provider().analyse(img, lmF);
     if (scan !== active || !cam.current(my)) { P.wipeVisuals({ canvases: [full] }); return; }
+    if (r.grainLevel === 'heavy') { P.wipeVisuals({ canvases: [full] }); return say(K.GRAIN_TEXT.retake); } // 25 Dec 2026: grain is not skin
     active.looks.push({ at: now, sig: qF.sig, light: r.light, zones: r.zones, polygons: r.polygons, canvas: full });
     progress(active.looks.length); say(active.looks.length < SC.FACE_SCAN.frames ? 'Good. Hold still.' : 'Checking…');
     if (active.looks.length >= SC.FACE_SCAN.frames) finish(active);

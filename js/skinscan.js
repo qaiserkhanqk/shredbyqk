@@ -12,7 +12,7 @@
 //
 // Every threshold below is an engineering setting chosen on synthetic images [J]. None has been checked against a
 // dermatologist or an instrument; they decide whether a scan is steady enough to show, not what the skin is like.
-import { poseCheck, lightStats, lightCheck, similarLight, faceFrame, ZONES, SIGNS } from './skincheck.js';
+import { poseCheck, lightStats, lightCheck, similarLight, faceFrame, ZONES, SIGNS, pictureGrain, unreadSigns, GRAIN_TEXT } from './skincheck.js';
 import { thumb, motion } from './scalp.js';
 
 export const FACE_SCAN = Object.freeze({
@@ -60,6 +60,7 @@ const REASON = Object.freeze({
   few: 'Not enough clear frames. Hold still and try again.',
   lightChanged: 'The light changed during the scan. Stay in one spot and try again.',
   unstable: 'Too little steady detail. Face a window, hold still and try again.',
+  grain: GRAIN_TEXT.retake, // 25 Dec 2026 (Digital Twin brief, requirement 16): camera grain reads as texture and dots
 });
 const reason = id => ({ id, text: REASON[id] });
 
@@ -132,21 +133,28 @@ export function aggregate(looks = []) {
   }
   if (kept.length < FACE_SCAN.frames) return { ok: false, reason: reason('few') };
   if (kept.some(f => seen(f.zones) < FACE_SCAN.zonesMin)) return { ok: false, reason: reason('covered') };
+  // Grain (js/skincheck.js GRAIN): three looks at the same grainy picture agree with each other, so the spread check
+  // below cannot catch it. One heavily grainy look refuses the scan: nothing to show, save, compare or act on.
+  if (kept.some(f => pictureGrain(f.zones).level === 'heavy')) return { ok: false, reason: reason('grain') };
   const mid = Math.floor(kept.length / 2), ref = kept[mid];
   if (kept.some(f => !similarLight(f.light, ref.light))) return { ok: false, reason: reason('lightChanged') };
   const zones = {}, withheld = [];
   for (const { id } of ZONES) {
     const rows = kept.map(f => f.zones?.[id]);
     if (rows.some(z => !z?.scores)) continue;
-    const scores = {}, counts = {};
+    const scores = {}, counts = {}, unread = [];
     for (const s of SIGNS) {
+      // Not read in any look (grain): withheld with its reason, and marked on the zone so no later step reads the gap
+      // as "nothing there".
+      if (rows.some(r => r.unread?.includes(s.id))) { withheld.push({ zone: id, sign: s.id, why: 'grain' }); unread.push(s.id); continue; }
       const vs = rows.map(r => r.scores[s.id]);
       if (vs.some(v => v == null)) continue;
       if (!vs.every(Number.isFinite) || Math.max(...vs) - Math.min(...vs) > FACE_SCAN.spreadMax) { withheld.push({ zone: id, sign: s.id }); continue; }
       scores[s.id] = Math.round(median(vs));
       if (s.counted) { const ns = rows.map(r => r.counts?.[s.id]); if (ns.every(Number.isFinite)) counts[s.id] = Math.round(median(ns)); }
     }
-    if (Object.keys(scores).length) zones[id] = { scores, counts };
+    const gs = rows.map(r => r.grain).filter(Number.isFinite);
+    if (Object.keys(scores).length) zones[id] = { scores, counts, ...(gs.length ? { grain: Math.max(...gs) } : {}), ...(unread.length ? { unread } : {}) };
   }
   if (Object.keys(zones).length < FACE_SCAN.zonesShownMin) return { ok: false, reason: reason('unstable') };
   return { ok: true, zones, withheld, light: ref.light, polygons: ref.polygons, frame: mid, count: kept.length };
@@ -159,7 +167,7 @@ export const canSave = o => !!o && o.ok === true && !!o.zones;
 export function toCheck(o, { id, at, provider = 'on-device', source = 'camera' }) {
   if (!canSave(o)) throw new Error('poor scan: nothing to save');
   return { id, at, source, provider, frames: o.count, light: o.light, lightOk: true, quality: 'ok',
-    zones: Object.fromEntries(Object.entries(o.zones).map(([k, z]) => [k, { scores: z.scores, counts: z.counts }])),
+    zones: Object.fromEntries(Object.entries(o.zones).map(([k, z]) => [k, { scores: z.scores, counts: z.counts, ...(Number.isFinite(z.grain) ? { grain: z.grain } : {}), ...(z.unread?.length ? { unread: [...z.unread] } : {}) }])),
     withheld: o.withheld.map(w => ({ ...w })) };
 }
 
@@ -210,6 +218,7 @@ export const SCAN_LIMIT = 'What a camera sees on the surface, in this light. It 
 export function zoneNote(id, z) {
   if (!z?.scores) return { observation: 'This area changed between frames or was covered, so nothing is shown for it.', limit: 'Only areas that stayed steady across the frames are shown.', next: 'Retake facing a window and hold still.' };
   const top = SIGNS.filter(s => z.scores[s.id] != null && z.scores[s.id] >= FACE_SCAN.showMin && (!s.counted || (z.counts?.[s.id] ?? 0) > 0)).sort((a, b) => z.scores[b.id] - z.scores[a.id])[0];
+  if (!top && z.unread?.length) return { observation: GRAIN_TEXT.zone, limit: SCAN_LIMIT, next: 'Retake in brighter, even light.' };
   if (!top) return { observation: `Nothing stood out on the ${where(id)} in this scan.`, limit: SCAN_LIMIT, next: 'Scan again in the same spot and light to compare.' };
   return { sign: top.id, observation: OBS[top.id](z, where(id)), limit: LIMITS[top.id], next: NEXT[top.id] };
 }
@@ -222,6 +231,7 @@ export function resultLines(zones) {
     if (!best[s.id] || v > best[s.id].v) best[s.id] = { v, id };
   }
   const top = SIGNS.filter(s => best[s.id]).sort((a, b) => best[b.id].v - best[a.id].v).slice(0, 3);
-  if (!top.length) return ['Nothing stood out in this scan.'];
-  return top.map(s => `${s.label}: most on the ${where(best[s.id].id)}.`);
+  const note = unreadSigns(zones).length ? [GRAIN_TEXT.fine] : [];
+  if (!top.length) return note.length ? note : ['Nothing stood out in this scan.'];
+  return [...top.map(s => `${s.label}: most on the ${where(best[s.id].id)}.`), ...note];
 }
