@@ -67,7 +67,7 @@ const OWN = ['shred_owner_preview', 'shred_owner_preview_on'];
     check('tapping the banner exits: banner gone, cycle hidden again', await p.isHidden('#opBanner') && await p.isHidden('#homeCycle'));
     const after = await snapshot();
     const diff = diffOf(restartStamp(before), restartStamp(after));
-    check('after turning it off every stored value (plan, targets, daily brain, flags) is as before, apart from the restart time stamp', diff.length === 0, diff.map(k => `${k}: ${String(before[k]).slice(0, 80)} → ${String(after[k]).slice(0, 80)}`).join(' | '));
+    check('after turning it off every stored value (plan, targets, daily brain, flags) is as before, apart from the restart time stamp', diff.length === 0, diff.map(k => { /* 25 Dec 2026: name the top-level stores that differ, so a failure says where to look */ let d = ''; try { const x = JSON.parse(before[k]), y = JSON.parse(after[k]); d = [...new Set([...Object.keys(x), ...Object.keys(y)])].filter(q => !['_rev', '_parent'].includes(q) && JSON.stringify(x[q]) !== JSON.stringify(y[q])).map(q => `${q}: ${JSON.stringify(x[q])?.slice(0, 160)} → ${JSON.stringify(y[q])?.slice(0, 160)}`).join(' ; '); } catch { d = `${String(before[k]).slice(0, 80)} → ${String(after[k]).slice(0, 80)}`; } return `${k}: ${d}`; }).join(' | '));
     await openDiag();
     check('the switch is still on until turned off', await p.isChecked('#opSwitch'));
     await p.click('#opSwitch'); await p.waitForTimeout(150);
