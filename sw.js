@@ -299,7 +299,7 @@ const SHELL = [
   'js/move-contract.js',
   'js/pair-session.js',
   'js/plan-ledger.js',
-  'js/decision.js', 'js/decision-ui.js', 'js/twin-coord.js', 'js/twin-consent.js', 'js/twin-adapters.js', 'js/twin-home.js', // 23 Dec 2026: one dated decision; the 45 → 20 minute sheet (master brief §06)
+  'js/decision.js', 'js/decision-ui.js', 'js/twin-coord.js', 'js/twin-consent.js', 'js/twin-adapters.js', 'js/twin-home.js', 'js/maternal-urgent.js', // 23 Dec 2026: one dated decision; the 45 → 20 minute sheet (master brief §06)
   'js/move-ui.js', 'js/skeleton3d.js', 'js/muscles3d.js', 'js/anatomy-4d.js', 'js/anatomy-viewer.js', 'js/anatomy-viewer-ui.js', 'js/gut.js', 'js/organs.js', 'js/organs3d.js', 'js/bowl.js', 'js/bowl-ui.js', 'js/gutguide.js', 'js/gutguide-ui.js', 'js/fooddepth.js', 'js/foodcam-ui.js', 'js/portion.js', 'js/replay-pose.js',
   'js/coach-move.js',
   'js/move-preview.js',

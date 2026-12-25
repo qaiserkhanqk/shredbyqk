@@ -70,5 +70,5 @@ export const IRREGULAR = Object.freeze({
   sessionKcalPerKg: 6,    // estimated training cost: 6 kcal per kg body weight per training day
   fatFreeShare: 0.75,     // fat-free mass ≈ 75% of body weight when no body fat is known
 });
-export const GAP_UNCONFIRMED_CARD = 'No period has been logged for 3 months. That may only mean one was not logged. If you have not had one, a doctor\'s check is worth it, and let\'s check you\'re eating enough for your training.';
+export const GAP_UNCONFIRMED_CARD = 'No period has been logged for 3 months. That may only mean one was not logged. If no period came, a doctor\'s check is worth it, and let\'s check you\'re eating enough for your training.';
 export const IRREGULAR_CARD = 'Your periods have been irregular for 3 months. Talk to a doctor, and let\'s check you\'re eating enough for your training.';

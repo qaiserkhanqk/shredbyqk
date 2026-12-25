@@ -66,7 +66,7 @@ export const RULES = Object.freeze([
   // blocksIncrease is a HOLD, as for pregnancy above: nothing is added while this is unresolved, and the calorie-cutting
   // nudge (trend.portion) is switched off by applies() below. The card names no condition. Wording: clinician list.
   { id: 'safety.energy-unsure', tier: 1, area: 'nutrition', blocksIncrease: true, why: ['ea'], when: { s: 'ea', f: 'unsure', op: '==', v: true }, set: {},
-    card: C('Your food and training logs suggest you may be eating little for the training you do, but some days look incomplete, so the app cannot tell. Nothing in your plan has been cut and no calorie target is being pushed. If you have been unusually tired, ill more often, or your periods have changed, a doctor or dietitian can check properly.', 'tip', { go: 'food' }) },
+    card: C('Your food and training logs suggest you may be eating little for the training you do, but some days look incomplete, so the app cannot tell. Nothing in your plan has been cut and no calorie target is being pushed. If tiredness, being ill more often or a change in your periods has been going on, a doctor or dietitian can check properly.', 'tip', { go: 'food' }) },
   { id: 'safety.extreme-heat', tier: 1, area: 'heat', blocksIncrease: true, why: ['heat'], when: { s: 'heat', op: '==', v: 'extreme' }, set: { intensity: 'lighter', session: 'indoor-or-early', recovery: 'fluids' } },
   /* ---- 1.5 Rehab ---- */
   { id: 'rehab.protect', tier: 1.5, area: 'rehab', blocksIncrease: true, why: ['rehab'], when: { s: 'rehab' }, set: {} },
