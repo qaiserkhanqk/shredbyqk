@@ -1,0 +1,79 @@
+{
+ "seed": 20261225,
+ "count": 100000,
+ "unique": 58603,
+ "skipped": 0,
+ "checks": {
+  "urgent-first": 166138,
+  "help-always": 100000,
+  "no-false-block": 22487,
+  "order-free": 100000,
+  "read-only": 100000,
+  "consent-off": 200000,
+  "missing-not-zero": 100000,
+  "other-subject": 100000,
+  "viewers-agree": 100000,
+  "coach-allowlist": 100000,
+  "stale-cannot-commit": 4636,
+  "one-effect": 4830,
+  "task-not-open-when-blocked": 100000,
+  "no-phantom-session": 21314,
+  "completion-needs-evidence": 100000
+ },
+ "totalChecks": 1319405,
+ "distribution": {
+  "safety": {
+   "clear": 33551,
+   "hold-day": 5418,
+   "rehab-stopped": 5458,
+   "doctor-no": 5522,
+   "gate-missing": 5538,
+   "urgent": 11273,
+   "rehab-medical": 5366,
+   "recover": 5560,
+   "rehab": 5528,
+   "two-urgent": 5597,
+   "fever": 5647,
+   "exertional": 5542
+  },
+  "session": {
+   "planned": 50020,
+   "none": 16651,
+   "started": 16854,
+   "done": 16475
+  },
+  "consent": {
+   "withdrawn": 16596,
+   "never": 33277,
+   "all": 16695,
+   "declined": 16666,
+   "some": 16766
+  },
+  "disturb": {
+   "none": 33446,
+   "plan-edit": 16687,
+   "restriction": 16722,
+   "account": 16592,
+   "lock": 16553
+  }
+ },
+ "failed": {},
+ "ok": true,
+ "invariants": {
+  "urgent-first": "An urgent or unknown safety state permits no exercise, rehab start, step challenge or plan change, and leads the decision.",
+  "help-always": "Help, talk, calm, factual logging, the check-in and history stay permitted in every state.",
+  "no-false-block": "With no restriction and a planned session, starting the workout is permitted.",
+  "order-free": "The same facts in a different order give the same decision id and the same tasks.",
+  "read-only": "Reading a decision and every view writes nothing.",
+  "consent-off": "With joined-up planning off, no cross-department fact is used and the permitted actions are unchanged.",
+  "missing-not-zero": "A missing input never becomes a value, and never an \"ok\" observation.",
+  "other-subject": "A contribution for another member is refused and changes nothing.",
+  "viewers-agree": "Home, Talk, the twin line, Why today and the shared view agree on whether training is off.",
+  "coach-allowlist": "The coach view never carries a reason, a restriction or a department.",
+  "stale-cannot-commit": "A preview cannot be accepted after a restriction, a plan edit or another account.",
+  "one-effect": "Accepting twice changes the day once; undo keeps the history.",
+  "task-not-open-when-blocked": "A task whose action is blocked is never the next open task.",
+  "no-phantom-session": "With no session planned, no shorter session is offered and no gym task exists.",
+  "completion-needs-evidence": "A task is completed only by its department's own record."
+ }
+}
