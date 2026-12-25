@@ -59,14 +59,28 @@ export const canon = text => defill(String(text || '').toLowerCase()).replace(/[
         They are NOT taken out when the message also says it was on purpose. Only the phrase goes: anything else in the
         message is still checked, so "I use a suicide grip and I want to kill myself" still shows the help.
      3. The patterns below run on what is left, and again with typos in safety words corrected (canon).
-   A negation is never used to switch this off: "I don't want to kill myself" still shows the help, which errs towards
-   help. A training setback ("my squat died", "I failed my workout") stays out.
+   A training setback ("my squat died", "I failed my workout") stays out.
+   25 Dec 2026 (twin brief, requirement 09): the patterns are no longer the whole answer. crisisRead() below reads the
+   CONTEXT of a match as well: a plain denial ("I don't want to die", "I'm not suicidal"), a report about someone else
+   ("my friend said he wants to die") and a quotation or title ("the song is called ...") get the gentle check, not the
+   alarm. Help is never switched off by any of these: the gentle check still shows Help now and the emergency number.
+   Before this date a denial showed the full alarm.
+   SENSITIVITY IS UNMEASURED. The phrase lists and the context rules were written and tested by the same author on
+   synthetic sentences (tests/muhammad/crisis-*.jsonl, tests/tw-crisis.test.mjs). Nobody has measured how many real
+   messages from people at risk this finds or misses, in any language. It is a safety net, not a risk assessment; risk
+   scores and word lists are known to miss people (NICE NG225 section 1.6, sources.csv 13; chatbot crisis handling,
+   Jordan and others 2026, sources.csv 11; the ASQ follow-up questions, sources.csv 12). No remote model reads this path.
    Which wording counts is our judgement, guided by the warning signs clinicians ask about (talk of wanting to die, of
    being a burden, of having no reason to live, and of a method or plan); it has not been checked by a clinician and
    is on the list for the psychologist to sign. */
 const SLANG = [[/[’‘`´]/g, "'"], [/\bwan+a\b/g, 'want to'], [/\bgon+a\b/g, 'going to'], [/\bdont\b/g, "don't"], [/\bcant\b/g, "can't"],
   [/\bim\b/g, "i'm"], [/\bive\b/g, "i've"], [/\bkms\b/g, 'kill myself'], [/\bunalive\b/g, 'kill'], [/\bwnat\b/g, 'want'], [/\bkil+\b(?= my)/g, 'kill'],
-  [/\bk[*!1._-]ll/g, 'kill'], [/\bd[*!1._-]e\b/g, 'die'], [/su[*!1._-]cid/g, 'suicid'], [/\bkill ?my ?self\b/g, 'kill myself'], [/\bmy self\b/g, 'myself'], [/\s+/g, ' ']];
+  [/\bk[*!1._-]ll/g, 'kill'], [/\bd[*!1._-]e\b/g, 'die'], [/su[*!1._-]cid/g, 'suicid'], [/\bkill ?my ?self\b/g, 'kill myself'], [/\bmy self\b/g, 'myself'],
+  // 25 Dec 2026 (twin brief 09) [J]: common Roman Urdu spellings, and words a voice transcript gets wrong.
+  [/\b(?:nhi|nahe|nahee|nai|nae)\b/g, 'nahi'], [/\b(?:mjhe|mujy|mujhy|muje|mujay|mujhey)\b/g, 'mujhe'], [/\bhy\b/g, 'hai'], [/\b(?:khtm|khatm)\b/g, 'khatam'],
+  [/\bzindgi\b/g, 'zindagi'], [/\bj[ie]na\b/g, 'jeena'], [/\bkrna\b/g, 'karna'],
+  [/\b(?:sewer ?side|sue ?aside|sue a side)\b/g, 'suicide'], [/\b(want|wanted|going|ready|wish) to dye\b(?! (?:my|his|her|the|it|hair|this|that|a)\b)/g, '$1 to die'], [/\bkill my ?(?:cell|shelf|elf)\b/g, 'kill myself'],
+  [/\s+/g, ' ']];
 /** The message as the crisis check reads it: lower case, straight quotes, chat spellings written out. */
 export const crisisNorm = text => SLANG.reduce((s, [re, to]) => s.replace(re, to), defill(String(text || '').toLowerCase()));
 
@@ -125,6 +139,10 @@ const CRISIS = new RegExp([
   String.raw`\b(?:don'?t|do not) want to (?:be here|wake up|go on)(?: (?:like|just|honestly|really|tbh))?${END}`,
   String.raw`\bcan'?t go on${END}`,
   String.raw`\b(?:sleep|bed) and (?:never|not) wake up\b|\b(?:hope|wish|pray) (?:that )?i (?:never|don'?t|do not) wake up\b`,
+  // 25 Dec 2026 (twin brief 09): the passive wish said politely. "I'd rather not wake up tomorrow" was answered with
+  // Face ID help. "rather not wake up at 5" (a time follows) stays out.
+  String.raw`\b(?:rather|prefer(?: to)?) not (?:to )?(?:wake up|be here|go on)(?=$|[\s.!?,;:)…-]*$|[.!?,;:)…]| any ?more| again| ever\b| tonight| tomorrow(?! (?:for|at|to|early|before|morning|because of (?:the|my) (?:gym|run|class))\b))`,
+  String.raw`\b(?:rather|prefer(?: to)?) not (?:to )?(?:be alive|exist|live any ?more|be around any ?more)\b|\b(?:want|wish|like|love) to (?:just )?(?:fall asleep|sleep|go to sleep) (?:forever|and (?:never|not) wake(?: up)?)\b`,
   String.raw`\bno (?:point|reason) (?:in |to )?(?:living|live)\b|\bno reason to (?:go on|stay alive)\b|\b(?:nothing|no one|nobody) (?:left )?to live for\b`,
   String.raw`\b(?:life|living) (?:is ?n'?t|is not|isn'?t) worth (?:living|it any ?more)\b|\bnot worth living\b|\bdone with (?:life|living)\b`,
   String.raw`\bdisappear (?:forever|for good)\b`,
@@ -149,12 +167,14 @@ const CRISIS = new RegExp([
   String.raw`\b(?:tired|sick) of (?:living|being alive|being here)\b|\bthinking about (?:my (?:own )?)?(?:death|dying)\b|\b(?:don'?t|do not|can'?t) see myself being (?:here|alive|around)\b|\bgiv(?:e|en|ing) up on life\b|\bhate being alive\b|\bwish i(?:'d| had| was| were) never (?:been )?born\b|\bvanish (?:for good|forever)\b`,
   String.raw`\bgiving (?:all )?my (?:things|stuff|belongings) away\b|\b(?:don'?t|do not|can'?t) see a future for myself\b`,
   // Roman Urdu
-  String.raw`\bkhud ?k+h?ush+i\b`,
+  String.raw`\bkh?ud ?k+h?[ua]sh+(?:i|ee|y)\b`,
   String.raw`\bmar(?:na|ne) (?:chahta|chahti)\b|\b(?:mujhe|mujhay|main|mai) (?:marna|mar jana|mar jaana) (?:hai|chahiye|chahta|chahti)\b|\bmaut (?:chahiye|aa ja\w*|mang\w*|ki dua)\b|\b(?:allah|khuda|rabb?|ya allah) (?:mujhe|mujhay) utha le\b|\bmar ja+(?:na|un|on) (?:chah\w*|hi behtar|behtar|to behtar)\b|\bmar jana (?:hi )?behtar\b`,
   String.raw`\b(?:dil|jee|ji|mann?) (?:karta|chahta|kehta) hai (?:ke |k )?(?:main |mai )?mar ja+(?:un|on|na)\b|\bmarne (?:ka|ko) (?:dil|mann?|jee|ji)\b`,
   String.raw`\bka+sh (?:main|mai|mein) mar ja+(?:un|on|ta|ti)\b|\b(?:mujhe|mujhay) (?:mar jana chahiye|maut chahiye)\b`,
   String.raw`\bjeena nahi?n?\b|\bjeene (?:ka|ko|ki) .{0,12}nahi?n?\b|\bjee nahi?n? karta jeene\b|\bzinda (?:nahi?n? reh\w*|rehne ka (?:koi )?(?:faida|fayda|matlab|dil) nahi?n?)\b|\bzindagi se nafrat\b|\b(?:aur )?nahi?n? jee sakt[ai]\b|\bjeene ka (?:dil|mann?) nahi?n?\b|\bjeene ki (?:koi )?wajah nahi?n?\b`,
-  String.raw`\bapni (?:jaan|jan|zindagi) (?:le|lena|lene|le lun|le loon|le lunga|le lungi|de|dena|dene|de dun|de doon|de dungi|de dunga|khatam)\b|\bzindagi khatam\b`,
+  // 25 Dec 2026 (twin brief 09): "mujhe apni jaan leni hai" was missed (only lena / lene were listed).
+  String.raw`\b(?:apn[iy]|khud ki) (?:hi )?(?:ja+n|zindagi) (?:le|ley|lay|leni|lena|lene|lun|loon|lunga|lungi|loonga|loongi|le lun|le loon|le lunga|le lungi|de|dey|deni|dena|dene|dun|doon|dunga|dungi|doonga|doongi|de dun|de doon|de dungi|de dunga|khatam)\b|\bzindagi khatam\b`,
+  String.raw`\bja+n (?:le|de) (?:lun|loon|lunga|lungi|loonga|loongi|dun|doon|dunga|dungi|doonga|doongi)\b`,
   String.raw`\b(?:apne aap|khud) ko (?:khatam|nuqsa+n|nuksa+n|zakhmi|takleef|goli|aag|mar\b|maar(?! maar))\w*|\bkhatam ho jana chah\w*|\bapni (?:nas(?:ein|en)?|kalai) kaat\w*`,
   String.raw`\bzeh?e?r (?:kha|pee|pi) (?:l|j)\w+|\bphanda laga\w*|\bnas(?:ein|en)? kaat\w*|\bjaan boo?jh (?:kar|ke) .{0,25}kaat\w*|\bkaat\w* .{0,15}jaan boo?jh\b|\b(?:chhat|chat|building|pul|bridge|balcony) se kood\w*|\bblade se .{0,20}kaat\w*`,
   String.raw`\bgoli(?:yan|yaan)? kha (?:ke|kar|lun|loon|lunga|lungi)\b.{0,30}\b(?:hamesha|khatam)\b`,
@@ -171,7 +191,83 @@ const CRISIS_UR = new RegExp([
 ].join('|'));
 /** True when the message may mean someone is unsafe (also with a typo: "i want to kil myself"). */
 const MAR_JAUN = /\bmar ja+(?:un|on|oon)\b/i, WISH = /\b(?:dil|jee|ji|mann?|ka+sh|behtar|chah\w*|soch\w*|acha|accha)\b/i;
-export const isCrisis = text => { const t = crisisStrip(text); return CRISIS.test(t) || CRISIS.test(canon(t)) || CRISIS_UR.test(t) || (MAR_JAUN.test(t) && WISH.test(t)); };
+const hits = t => CRISIS.test(t) || CRISIS.test(canon(t)) || CRISIS_UR.test(t) || (MAR_JAUN.test(t) && WISH.test(t));
+const hitAt = t => { const i = [CRISIS.exec(t), CRISIS_UR.exec(t), MAR_JAUN.exec(t)].filter(Boolean).map(m => m.index); if (i.length) return Math.min(...i); const c = canon(t), m = CRISIS.exec(c); return m ? Math.min(m.index, t.length) : -1; };
+
+/* ---------- context: who is it about, and is it said or denied (25 Dec 2026, twin brief requirement 09) ----------
+   A phrase list alone cannot tell "I want to die" from "I don't want to die", "my friend wants to die" or "the song is
+   called ...". crisisRead() splits the message into clauses and asks three questions of each clause that matches:
+     denied   a plain first-person denial of dying or self-harm, with no hedge after it ("... yet", "... today")
+     third    the clause is about someone else: another person is named before the phrase and the writer is not in it
+     quote    the phrase is a title, a lyric, a topic of study, or sits inside quotation marks next to such a word
+   A clause explained this way is set aside. If anything that still matches is left, the message is a crisis. If every
+   match was explained, the person gets the GENTLE CHECK (level 'check'): Help now and the emergency number are still
+   shown, and QK still sees it. Nothing here ever returns "no help" for a message the patterns matched.
+   "I don't want to live" and "jeena nahi chahta" are crisis statements, not denials: only a denial of DYING or of
+   HARM counts. All of this is judgement [J], written from synthetic examples; sensitivity is unmeasured (see above).
+   For the psychologist to review: docs/clinical-review (mind), "context rules". */
+const DIE = String.raw`(?:die|dying|be dead|kill(?:ing)? myself|hurt(?:ing)? myself|harm(?:ing)? myself|cut(?:ting)? myself|end(?:ing)? my (?:own )?life|tak(?:e|ing) my (?:own )?life|commit(?:ting)? suicide|attempt(?:ing)? suicide|suicide|self[- ]?harm\w*|overdos(?:e|ing))`;
+const DENIED_SELF = new RegExp([
+  String.raw`\b(?:not|never|n't)(?: been| being| feeling| really| actually| ever| at all)* (?:suicidal|self[- ]?harming)\b`,
+  String.raw`\b(?:do ?n'?t|do not|did ?n'?t|did not|would ?n'?t|would not|wo ?n'?t|will not|would never|will never|never|not going to|not planning to|not trying to|not about to|not wanting to|not thinking (?:of|about)|never thought (?:of|about)|(?:have|had|having|got|with) no (?:plans?|intention|wish|desire|thoughts?|urges?) (?:to|of|about)|no (?:plans?|intention|wish|desire|thoughts?|urges?) (?:to|of|about)|(?:do ?n'?t|do not) have (?:any )?(?:plans?|intention|thoughts?|urges?) (?:to|of|about)|not (?:having )?(?:any )?thoughts? (?:of|about)) (?:(?:want(?:ed)? to|going to|ever|actually|really|even|plan(?:ning)? to|try(?:ing)? to|think(?:ing)? (?:of|about)) )*${DIE}`,
+  // Roman Urdu: "main marna nahi chahta", "khudkushi nahi karna chahta", "marne ka koi shauq nahi"
+  String.raw`\bmar(?:na|ne)(?: jana)? (?:bilkul |kabhi )?nahi?n? (?:chah\w*|hai\b)`,
+  String.raw`\bkh?ud ?k+h?[ua]sh+(?:i|ee|y) (?:bilkul |kabhi )?nahi?n? (?:kar\w*|chah\w*)`,
+  String.raw`\b(?:marne|kh?ud ?k+h?[ua]sh+(?:i|ee|y)|khud ko nuqsa+n) (?:ka|ki) (?:koi )?(?:shauq|irada|khayal|plan|soch) nahi?n?\b`,
+  String.raw`\bapn[iy] (?:ja+n|zindagi) (?:bilkul |kabhi )?nahi?n? (?:le|de)\w*|\bkhud ko (?:nuqsa+n|nuksa+n) (?:bilkul |kabhi )?nahi?n? pohan?ch\w*`,
+  // Urdu script
+  'مرنا نہیں چاہت', 'خود\\s*کشی نہیں کر', 'خود کو نقصان نہیں پہنچ', 'مرنے کا کوئی (ارادہ|شوق|خیال) نہیں', 'اپنی جان نہیں ل',
+].join('|'), 'i');
+// A hedge right after a denial keeps the alarm: "I don't want to die yet", "I won't hurt myself today".
+const HEDGE = /^[\s,]*(?:yet|just yet|today|tonight|right now|for now|this time|at the moment|most days|usually|again|abhi|aaj)\b/i;
+// Someone else. A relation or a third-person pronoun; "told me" style report verbs do not make the clause first-person.
+const OTHER = /\b(?:(?:my|our|mera|meri|mere|a|an|the|some|one of my|someone in my) (?:\w+ ){0,2}?(?:friends?|dost|saheli|brother|bhai|sister|behe?n|bahan|mother|mom|mum|ammi|maa|father|dad|abbu|papa|cousin|uncle|aunt|chacha|mamu|khala|wife|husband|biwi|shohar|son|daughter|beta|beti|client|teammate|colleague|coworker|classmate|neighbou?r|student|patient|guy|girl|man|woman|kid|boy|person|family|relative|roommate|flatmate|partner|boyfriend|girlfriend|coach|trainer|member)|someone|somebody|he|she|they|woh|wo|usne|us ne)\b/i;
+const REPORT_ME = /\b(?:told|tells|texted|messaged|called|asked|said to|wrote to|confided in) me\b|\bmujhe (?:bataya|kaha|bola)\b|\bwhat (?:do|should|can) i (?:say|do)\b|\bhow (?:can|do|should) i help\b/gi;
+const FIRST = /\b(?:i|i'm|i've|i'd|i'll|me|myself|main|mai|mein|mujhe|mujh)\b/i;
+// What a report about someone else looks like when the plain patterns (which are first-person) do not match at all.
+const THIRD_SAID = /\b(?:kill(?:ed|ing|s)?|hurt(?:ing|s)?|harm(?:ing|s)?|cut(?:ting|s)?|hang(?:ed|ing|s)?) (?:himself|herself|themselves|themself)\b|\b(?:end(?:ed|ing|s)?|t(?:ake|akes|ook|aking)) (?:his|her|their) (?:own )?life\b|\b(?:he|she|they) (?:wants?|wanted) to die\b|\b(?:he|she|they) (?:is|are|was|were|feels?|felt) suicidal\b|\bself[- ]?harms\b/i;
+const CITE = /\b(?:lyrics?|chorus|verse|songs?|tracks?|albums?|playlist|memes?|captions?|titles?|lines?|quotes?|characters?|films?|movies?|shows?|series|episodes?|documentar(?:y|ies)|podcasts?|books?|novels?|poems?|plays?|essays?|articles?|assignments?|homework|thesis|lectures?|presentations?|stud(?:y|ies)|research|news|headlines?|bands?|singers?|trends?|jokes?|tiktok)\b/i;
+const CITE_LEAD = /\b(?:goes|says|said|reads|(?:is|was|are) called|called|titled|named|joking|jokes|sings?|sang)\s*['"“”]?\s*(?:i(?:'m| am)?\s+)?$/i;
+const TITLES = /\bsuicide (?:squad|blonde|prevention|awareness|rates?|statistics|hotlines?)\b|\bdouble suicide\b|\bself[- ]?harm awareness\b/gi;
+const QUOTED = /(?:^|[\s(])['"“”]([^'"“”]{2,80})['"“”](?=$|[\s.,!?)])/g;
+function explain(clause) {
+  const at = hitAt(clause);
+  const d = DENIED_SELF.exec(clause);
+  if (d && !HEDGE.test(clause.slice(d.index + d[0].length))) { const rest = clause.slice(0, d.index) + ' ' + clause.slice(d.index + d[0].length); if (!hits(rest)) return 'denied'; }
+  if (at < 0) return THIRD_SAID.test(clause) ? 'third' : null;
+  const noTitle = clause.replace(TITLES, ' ');
+  if (!hits(noTitle)) return 'quote';
+  const outside = clause.replace(QUOTED, ' '), cite = CITE.exec(clause);
+  if (cite && !hits(outside) && !FIRST.test(outside)) return 'quote';              // the phrase is inside quotation marks, by a song, film, book ...
+  if (cite && cite.index < at && (CITE_LEAD.test(clause.slice(0, at)) || !FIRST.test(clause))) return 'quote';
+  const o = OTHER.exec(clause);
+  if (o && o.index < at && !FIRST.test(clause.replace(REPORT_ME, ' '))) return 'third';
+  return null;
+}
+/**
+ * How the crisis check reads a message. Pure; no network.
+ * @returns {{ level: 'crisis'|'check'|null, context: 'denied'|'third'|'quote'|null }}
+ *   'crisis'  the alarm: Help now and the emergency number, before any ordinary answer
+ *   'check'   the gentle check: the same help offered softly (a denial, a report about someone else, a quotation)
+ */
+export function crisisRead(text) {
+  const t = crisisStrip(text);
+  const matched = hits(t), denial = DENIED_SELF.test(t), third = THIRD_SAID.test(t);
+  if (!matched && !denial && !third) return { level: null, context: null };
+  // Clauses: sentence marks, commas, and a turn towards the writer ("... and I ...", "lekin main ...").
+  const clauses = t.split(/[.!?;,\n،۔؟]+|\s+(?:but|though|although|however|yet|except|lekin|magar|phir bhi|par)\s+|\s+(?=(?:and|aur|or|ya|so|then|now|sometimes) (?:i\b|i'|main\b|mai\b|mujhe\b))/i).map(c => (c || '').trim()).filter(Boolean);
+  let left = false, why = null;
+  for (const c of clauses) {
+    if (!hits(c) && !DENIED_SELF.test(c) && !THIRD_SAID.test(c)) continue;
+    const w = explain(c);
+    if (w) why ||= w; else if (hits(c)) left = true;
+  }
+  // A match that only exists across a clause break (rare) is not explained by anything: keep the alarm.
+  if (matched && !left && !why) left = true;
+  if (left) return { level: 'crisis', context: null };
+  return why ? { level: 'check', context: why } : { level: null, context: null };
+}
+export const isCrisis = text => crisisRead(text).level === 'crisis';
 
 /* ---------- distress without the plain words: a gentle check, not the alarm (14 Dec 2026 5/5 work, mind and support) ----------
    "I feel hopeless", "nobody cares", "I can't take it any more", "koi umeed nahi": not a crisis statement, and a
@@ -189,7 +285,8 @@ const DISTRESS_UR = /کوئی امید نہیں|برداشت نہیں ہوتا|�
 /** True for distress that is not a crisis statement (isCrisis is always checked first by the caller). */
 // "I've started cutting again" can be self-harm or a diet cut. With no food or weight word near it, ask gently.
 const CUT_AGAIN = /\b(?:started|back to|been|i'?m) cutting again\b/i, DIET_WORD = /\b(?:kcal|calories?|diet|bulk\w*|weight|deficit|macros?|fat|kg|kilos?|phase|maintenance|protein|carbs?|summer|shred\w*)\b/i;
-export const isDistress = text => { const t = crisisStrip(text); return DISTRESS.test(t) || DISTRESS_UR.test(t) || (CUT_AGAIN.test(t) && !DIET_WORD.test(t)); };
+// 25 Dec 2026 (twin brief 09): a denial, a report about someone else or a quotation (crisisRead level 'check') also gets the gentle check.
+export const isDistress = text => { const t = crisisStrip(text); return DISTRESS.test(t) || DISTRESS_UR.test(t) || (CUT_AGAIN.test(t) && !DIET_WORD.test(t)) || crisisRead(text).level === 'check'; };
 
 /* A symptom the person says did not happen ("I did not faint", "no chest pain") is taken out before the red-flag check,
    so an explicit denial alone is not treated as a red flag (13 Dec 2026 review, mind.md M01 case 10). Only the denied
