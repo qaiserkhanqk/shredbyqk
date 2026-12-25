@@ -11,7 +11,7 @@
 // Pure apart from reading the adapters; tests/daybrain.test.mjs. Rules: js/brain-rules.js. Decision: js/brain-today.js.
 import { loadSpike, dayKey } from './load.js';
 import { spikeOf } from './loadone.js';
-import { addDays, nightSleepMin } from './health.js';
+import { addDays, nightSleepMin, clockMin, clockSpread } from './health.js';
 import { isSleepCorrection, sleepByWakeDay } from './daily-inputs.js'; // 20 Dec 2026: the one sleep correction rule (QK decision D)
 import { isEstimate, measured } from './readyone.js';
 import { targets, maintenance } from './nutrition.js';
@@ -334,9 +334,11 @@ export function mindSessions(S, a, b) {
 }
 function habits(S, today, out) {
   // Wake-time consistency from Health's nights: spread (SD, minutes) of the wake time over the last 14 nights.
-  const ns = Object.entries(S.health?.data?.nights || {}).filter(([k]) => k >= addDays(today, -15) && k < today).map(([, n]) => n.end).filter(Number.isFinite);
+  // 25 Dec 2026 (twin brief 15): the circular spread from js/health.js clockSpread, the same one Sleep and the month
+  // report use. A straight-line SD read wake times either side of midnight as hours apart.
+  const ns = Object.entries(S.health?.data?.nights || {}).filter(([k]) => k >= addDays(today, -15) && k < today).map(([, n]) => n).filter(n => Number.isFinite(n?.end));
   if (ns.length >= 7) {
-    const mins = ns.map(t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); }), s = Math.round(sd(mins));
+    const mins = ns.map(n => clockMin(n.end, n.tz)), s = Math.round(clockSpread(mins).sd);
     out.wakeSpread = { key: 'wakeSpread', area: 'habits', label: 'Wake-time spread, 14 nights', value: s, unit: 'min', at: today, source: 'Apple Health', say: `wake time varying by about ${s} minutes` };
   }
 }
@@ -434,9 +436,9 @@ export function gather(S, opts = {}) {
   // Travel or shift work: last night's wake time more than 3 hours from the usual one.
   const nights = S.health?.data?.nights || {}, ln = nights[addDays(today, -1)];
   if (ln?.end) {
-    const mins = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
-    const prev = Object.entries(nights).filter(([k]) => k < addDays(today, -1) && k >= addDays(today, -15)).map(([, n]) => n.end).filter(Number.isFinite).map(mins).sort((a, b) => a - b);
-    if (prev.length >= 5) { const med = prev[prev.length >> 1], d = mins(ln.end) - med, shift = Math.min(Math.abs(d), 1440 - Math.abs(d)); if (shift > 180) out.wakeShift = { key: 'wakeShift', area: 'habits', label: 'Wake time vs your usual', value: Math.round(shift / 60 * 10) / 10, unit: 'h', at: today, source: ln.sourceName || 'Apple Health', say: `woke about ${Math.round(shift / 60)} hours off your usual time` }; }
+    const mins = n => clockMin(n.end, n.tz); // js/health.js: the same reading of a clock time as Sleep (25 Dec 2026)
+    const prev = Object.entries(nights).filter(([k]) => k < addDays(today, -1) && k >= addDays(today, -15)).map(([, n]) => n).filter(n => Number.isFinite(n?.end)).map(mins).sort((a, b) => a - b);
+    if (prev.length >= 5) { const med = prev[prev.length >> 1], d = mins(ln) - med, shift = Math.min(Math.abs(d), 1440 - Math.abs(d)); if (shift > 180) out.wakeShift = { key: 'wakeShift', area: 'habits', label: 'Wake time vs your usual', value: Math.round(shift / 60 * 10) / 10, unit: 'h', at: today, source: ln.sourceName || 'Apple Health', say: `woke about ${Math.round(shift / 60)} hours off your usual time` }; }
   }
   if (p.travel && now < p.travel.until && !out.wakeShift) out.travel = { key: 'travel', area: 'habits', label: 'Travelling', value: true, at: today, source: 'your profile', say: 'you are travelling' };
   // Rehab: an active programme's area (js/rehab.js) is protected from any added load.
