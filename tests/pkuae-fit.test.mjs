@@ -201,7 +201,9 @@ check('the South Asian lines are the IDF ones, unchanged: 90 cm men, 80 cm women
   check('the repair download waits a week, not a day, with data saver on', /const HEAL_EVERY_MS = 24 \* 3600e3, HEAL_EVERY_SAVER_MS = 7 \* 24 \* 3600e3;/.test(sw) && /Date\.now\(\) - \(await lastHeal\(\)\) < \(dataSaver\(\) \? HEAL_EVERY_SAVER_MS : HEAL_EVERY_MS\)\) return;/.test(sw));
   check('a browser that does not offer the setting changes nothing', /const dataSaver = \(\) => \{ try \{ return self\.navigator\?\.connection\?\.saveData === true; \} catch \{ return false; \} \};/.test(sw));
   check('the week is labelled [J]', /\[J\] 7 days/.test(sw));
-  check('the version number was not touched here', /const CACHE = 'shred-qk-v333';/.test(sw)); }
+  // 2026-12-25: was v333 on the department branch. Batch 4 merged three branches that each add files to the offline
+  // list, so the integrator moved the number to v334 once, at merge. The check now pins that number.
+  check('the version number is the one set at the batch-4 merge', /const CACHE = 'shred-qk-v334';/.test(sw)); }
 
 /* ---------- gap 5: air quality is not built (it needs an outside data service) ---------- */
 { const js = ['js/weather.js', 'js/run-guard.js', 'js/brain-signals.js', 'js/outside.js'].map(src).join('\n'), doc = src('docs/roadmap/pakistan-uae.md');
