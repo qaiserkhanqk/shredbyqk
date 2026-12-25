@@ -14,7 +14,9 @@ const sure = answer([{ dish: 'daal_masoor', alternative: 'none', other_name: '',
 const unsure = answer([{ dish: 'naan', alternative: 'roghni_naan', other_name: '', servings: 2, meat_share: 'na', oil: 'na', confidence: 0.6 }]);
 const reply = obj => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(obj) }] } }], usageMetadata: { promptTokenCount: 100 } }), { status: 200 });
 
-function setup({ env = {}, gemini = () => reply(sure) } = {}) {
+// Deliberate change, 25 Dec 2026 (Brief 01 2B): the function now reads the caller's own profile row and needs a known
+// adult with a recorded yes to food AI. The synthetic client here is one; tests/brief01-ai-access.test.mjs covers the refusals.
+function setup({ env = {}, gemini = () => reply(sure), profile = { id: '11111111-2222-3333-4444-555555555555', age: 30, ai_food_ok: true } } = {}) {
   const calls = { auth: 0, gemini: [] };
   const vars = { SUPABASE_URL: 'https://proj.supabase.co', SUPABASE_PUBLISHABLE_KEYS: '{"default":"pk_test"}', GEMINI_API_KEY: 'TEST-KEY', ...env };
   const fetch = async (url, init = {}) => {
@@ -23,6 +25,7 @@ function setup({ env = {}, gemini = () => reply(sure) } = {}) {
       calls.auth++; calls.authHeaders = init.headers;
       return init.headers.authorization === 'Bearer good-token' ? new Response('{"id":"11111111-2222-3333-4444-555555555555"}') : new Response('{}', { status: 401 });
     }
+    if (url.startsWith('https://proj.supabase.co/rest/v1/profiles?')) { calls.profile = (calls.profile || 0) + 1; return new Response(JSON.stringify(profile ? [profile] : [])); }
     if (url.startsWith('https://generativelanguage.googleapis.com/')) { const body = JSON.parse(init.body); calls.gemini.push({ url, headers: init.headers, body }); return gemini(body, calls.gemini.length); }
     throw new Error('unexpected fetch ' + url);
   };

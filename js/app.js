@@ -3861,6 +3861,8 @@ VOICE_CONFIG.getToken = () => cloud?.session?.access_token || null; // same for 
 // tied to the account it started for (js/foodcloud.js, js/foodphoto.js): a second person on this phone never inherits it.
 FOODCLOUD_CONFIG.getUid = () => (cloud?.signedIn ? cloud.uid : null);
 FOODCLOUD_CONFIG.getCloud = () => cloud;
+// The food-AI yes/no goes onto the person's own profile row so the server can check it (25 Dec 2026, Brief 01 2B).
+FOODCLOUD_CONFIG.saveConsent = yes => (cloud?.signedIn && cloud.updateMe ? cloud.updateMe({ ai_food_ok: yes === true }) : Promise.reject(new Error('signed out')));
 // Lock-screen words (QK decision H, 20 Dec 2026): every notification is generic ("Shred") unless the person signed in
 // now chose detail (js/localnotify.js). A change re-schedules what is already waiting and tells the coach server.
 LNX.setLockDetail(() => LNX.lockDetailChosen(S, cloud?.signedIn ? cloud.uid : null));

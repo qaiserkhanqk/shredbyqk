@@ -55,6 +55,9 @@ import { catalogue as appCatalogue } from '../js/foodphoto.js';
 import { STATIC_PHOTO, PHOTO_CONTEXT, STATIC_TEXT, TEXT_CONTEXT, schema, thinkingConfig, imageOf, geminiRequest, geminiAnswer, photoInputs, menuPrompt, cleanMenu, checkAnswer, sureEnough } from '../supabase/functions/_shared/foodvision.js';
 export { toGeminiSchema, checkAnswer, sureEnough } from '../supabase/functions/_shared/foodvision.js';
 import { answer as chatAnswer, speak, voiceOn, voiceAllowed, rewordSummary } from './chat-assistant.mjs';
+import { makeGate, denyBody, denyStatus } from '../supabase/functions/_shared/ai-access.js';
+import { routeFor, routeTable, meter } from './ai-policy.mjs';
+import { makeJobs } from './photo-jobs.mjs';
 import { TASK as REWORD_TASK } from '../js/summary-reword.js';
 import { foodPrompt } from '../js/voicefood.js';
 import { makeClaudeFood, ClaudeFoodError, imageSize, CLAUDE_MODELS, costOf } from './food-claude.mjs';
@@ -75,7 +78,11 @@ const KEYS = { claude: process.env.ANTHROPIC_API_KEY, openai: process.env.OPENAI
 // "anthropic" is the old name of the Claude provider. Claude is used for photos only when FOOD_AI says so (or it's the
 // only key): adding an Anthropic key for the voice fallback must not move photos off the provider in use (Gemini).
 const ASKED = process.env.FOOD_AI === 'anthropic' ? 'claude' : process.env.FOOD_AI;
-const PROVIDER = ASKED === 'mock' ? 'mock' : ASKED === 'claude' || KEYS[ASKED] ? ASKED : ['gemini', 'openai', 'claude'].find(k => KEYS[k]) || null;
+// Which provider reads food is decided by the routing policy (tools/ai-policy.mjs), from FOOD_AI or the policy's
+// default. A key that happens to be set never picks the provider (25 Dec 2026, Brief 01 section 6; before this the
+// first key found was used). FOOD_AI=claude with no key here keeps working as before: the Claude SDK reads its own key.
+export const FOOD_ROUTE = routeFor('food-photo', process.env);
+const PROVIDER = ASKED === 'mock' ? 'mock' : ASKED === 'claude' ? 'claude' : FOOD_ROUTE.ok ? FOOD_ROUTE.provider : null;
 const MODEL = { claude: process.env.FOOD_AI_MODEL || process.env.ANTHROPIC_MODEL || CLAUDE_MODELS.sonnet, openai: process.env.OPENAI_MODEL || 'gpt-4o', gemini: process.env.GEMINI_MODEL || 'gemini-3.8-flash', mock: 'mock' }[PROVIDER];
 const FALLBACK = PROVIDER === 'gemini' ? (process.env.GEMINI_FALLBACK_MODEL ?? 'gemini-3.1-flash-lite') : '';
 // The first answer comes from a fast model with thinking off (measured 1.3–2.3 s per photo on Flash-Lite, Nov 2026);
@@ -306,6 +313,26 @@ export async function transcribeAudio(buf, mime, fetchFn = fetch, { provider = '
 }
 
 let served = 0, failed = 0, busy = 0, pending = 0;
+/* ---------- Who may be sent to an outside AI service (25 Dec 2026, Brief 01 2B) ---------- */
+// Before any photo, meal text, menu, label or voice clip leaves this server for a provider, the signed-in person's own
+// profile row is read with their own token and checked: known adult, and a recorded yes to food AI (ai_food_ok).
+// Nothing in the request body counts as proof. With FOOD_AI=mock nothing leaves the machine, so there is nothing to gate.
+// No sign-in check configured + a real provider: refused, unless AI_UNSIGNED=local-test-only is set on a developer's machine.
+const UNSIGNED_OK = process.env.AI_UNSIGNED === 'local-test-only';
+let ACCESS = makeGate({ fetch: (...a) => fetch(...a), url: AUTH_URL, apikey: AUTH_KEY });
+export function setAccessGate(g) { ACCESS = g; } // tests hand in a gate that reads fixture profiles
+export const photoJobs = makeJobs();
+const tokenOf = req => (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+/** true = go on. Otherwise the refusal has been sent and the caller returns. `outside`: does this request leave for a provider? */
+async function mayCall(req, res, who, feature, outside = PROVIDER !== 'mock') {
+  if (!outside) return true;
+  if (who === null) { if (UNSIGNED_OK) return true; meter.record({ feature, refused: 1 }); res.statusCode = 401; res.end('{"error":"sign in","fallback":"search"}'); return false; }
+  const d = await ACCESS.check(who, tokenOf(req), feature);
+  if (d.ok) return true;
+  meter.record({ feature, refused: 1 }); photoJobs.dropOwner(who);
+  res.statusCode = denyStatus(d); res.end(JSON.stringify(denyBody(d))); return false;
+}
+
 export const server = http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', ORIGIN);
   res.setHeader('Access-Control-Allow-Headers', 'content-type, authorization');
@@ -313,7 +340,7 @@ export const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && req.url.startsWith('/health')) {
     res.setHeader('content-type', 'application/json');
     const cost = claudeCost + (PROVIDER === 'claude' ? 0 : (usage.in * PRICE.in + usage.cached * PRICE.cached + usage.out * PRICE.out) / 1e6);
-    return res.end(JSON.stringify({ ok: !!PROVIDER, provider: PROVIDER, model: MODEL, voiceParse: VOICE_ON() ? VOICE_MODEL : null, fast: FAST || null, fallback: FALLBACK || null, ...queueState(), pending, served, failed, busy, usage, estCostUsd: Math.round(cost * 1e4) / 1e4, costPerPhotoUsd: served ? Math.round(cost / served * 1e5) / 1e5 : null }));
+    return res.end(JSON.stringify({ ok: !!PROVIDER, routes: routeTable(), observed: meter.snapshot(), photoJobsHeld: photoJobs.size, provider: PROVIDER, model: MODEL, voiceParse: VOICE_ON() ? VOICE_MODEL : null, fast: FAST || null, fallback: FALLBACK || null, ...queueState(), pending, served, failed, busy, usage, estCostUsd: Math.round(cost * 1e4) / 1e4, costPerPhotoUsd: served ? Math.round(cost / served * 1e5) / 1e5 : null }));
   }
   if (req.method === 'GET' && req.url.startsWith('/food-search')) {
     const q = new URL(req.url, 'http://x').searchParams.get('q') || '';
@@ -347,7 +374,9 @@ export const server = http.createServer(async (req, res) => {
       catch (e) { console.error('reword:', e.message); res.statusCode = e.message === 'bad request' ? 400 : 502; return res.end('{"error":"failed"}'); }
     }
     if (!allow('chat:' + who, Date.now(), 3)) /* key isn't a bare id, so the limit is 3 × 10 = 30 a minute */ { res.statusCode = 429; return res.end('{"error":"busy"}'); }
-    try { const r = await chatAnswer(who); return res.end(JSON.stringify({ ok: true, posted: !!r.posted })); }
+    // The checked reply goes straight back to its owner (25 Dec 2026, Brief 01 section 5), so the phone shows it at once
+    // instead of waiting for its next poll. Only text that already passed every check and was saved is returned.
+    try { const r = await chatAnswer(who); return res.end(JSON.stringify({ ok: true, posted: !!r.posted, kind: r.kind || null, ...(r.posted && typeof r.body === 'string' ? { body: r.body, id: r.id ?? null, at: r.at ?? null } : {}) })); }
     catch (e) { console.error('chat:', e.message); res.statusCode = 502; return res.end('{"error":"failed"}'); }
   }
   // Voice food log: { audio: data:audio/...;base64 } → { text }. OpenAI transcription with the app's own food words as
@@ -365,8 +394,9 @@ export const server = http.createServer(async (req, res) => {
       const q = JSON.parse(body || '{}');
       const m = typeof q.audio === 'string' && /^data:(audio\/[a-z0-9.+-]+)(?:;[^,]*)?;base64,(.+)$/i.exec(q.audio);
       if (!m) throw new Error('bad request');
-      // Gemini is for adults only (the app's rule, js/aigate.js): anyone else is never sent there.
-      if (provider === 'gemini' && q.adult !== true) { res.statusCode = 403; return res.end('{"error":"adults only"}'); }
+      // Adults who said yes to food AI only, checked from their own profile row. The request's "adult" field is ignored:
+      // a phone can send anything (25 Dec 2026, Brief 01 2B; before this the server trusted that field for Gemini).
+      if (!(await mayCall(req, res, who, 'voice-text', true))) return;
       return res.end(JSON.stringify({ text: await transcribeAudio(Buffer.from(m[2], 'base64'), m[1], fetch, { provider }) }));
     } catch (e) { console.error('voice-text:', e.message); res.statusCode = e.message === 'bad request' ? 400 : 502; return res.end(JSON.stringify({ error: e.message === 'bad request' ? 'bad request' : 'failed' })); }
   }
@@ -384,6 +414,7 @@ export const server = http.createServer(async (req, res) => {
     try {
       let q; try { q = JSON.parse(body || '{}'); } catch { throw new ClaudeFoodError('bad-image', 400, 'bad request'); }
       if (typeof q.text !== 'string' || !q.text.trim()) throw new ClaudeFoodError('bad-image', 400, 'bad request');
+      if (!(await mayCall(req, res, who, 'food-voice-parse', !voiceTestClient || PROVIDER !== 'mock'))) return;
       const out = await voiceParse(q.text.slice(0, 400), Array.isArray(q.shortlist) ? q.shortlist : []);
       return res.end(JSON.stringify(out));
     } catch (e) { const [code, j] = failure(e); res.statusCode = code; return res.end(JSON.stringify(j)); }
@@ -399,6 +430,7 @@ export const server = http.createServer(async (req, res) => {
     try {
       const q = JSON.parse(body || '{}');
       if (typeof q.image !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(q.image)) throw new Error('bad request');
+      if (!(await mayCall(req, res, who, 'food-menu'))) return;
       if (q.all) return res.end(JSON.stringify(await readFullMenu(q.image)));
       return res.end(JSON.stringify(await readMenu(q.image, typeof q.item === 'string' ? q.item.slice(0, 80) : '')));
     } catch (e) { console.error('menu:', e.message); res.statusCode = e.message === 'bad request' ? 400 : 502; return res.end(JSON.stringify({ error: e.message === 'bad request' ? 'bad request' : 'failed' })); }
@@ -413,6 +445,7 @@ export const server = http.createServer(async (req, res) => {
     try {
       const q = JSON.parse(body || '{}');
       if (typeof q.image !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(q.image)) throw new Error('bad request');
+      if (!(await mayCall(req, res, who, 'food-label'))) return;
       return res.end(JSON.stringify(await readLabel(q.image)));
     } catch (e) { console.error('label:', e.message); res.statusCode = e.message === 'bad request' ? 400 : 502; return res.end(JSON.stringify({ error: e.message === 'bad request' ? 'bad request' : 'failed' })); }
   }
@@ -434,13 +467,28 @@ async function handle(req, res) {
     let q; try { q = JSON.parse(body); } catch { throw new Error('bad request'); }
     if (!q || typeof q !== 'object') throw new Error('bad request');
     let samples;
-    if (req.url.startsWith('/food-text')) { if (typeof q.text !== 'string' || !q.text.trim()) throw new Error('bad request'); samples = await understand(q); }
+    if (req.url.startsWith('/food-text')) { if (typeof q.text !== 'string' || !q.text.trim()) throw new Error('bad request'); if (!(await mayCall(req, res, who, 'food-text'))) return; samples = await understand(q); }
     else {
+      // The second check of a photo this server already has: { job } instead of the photo again (tools/photo-jobs.mjs).
+      // The id works once, for the account that sent the photo, for two minutes. Gone or not theirs: 410, and the app
+      // sends the photo itself. Consent and age are checked again before the second call, not only before the first.
+      const owner = who || (UNSIGNED_OK || PROVIDER === 'mock' ? 'local:' + id : null);
+      if (typeof q.job === 'string' && q.image == null) {
+        if (!(await mayCall(req, res, who, 'food-photo'))) return;
+        const kept = photoJobs.take(owner, q.job);
+        if (!kept) { res.statusCode = 410; res.setHeader('content-type', 'application/json'); return res.end('{"error":"gone"}'); }
+        q = { ...kept.q, image: kept.image, samples: 'refine' };
+      }
       if (typeof q.image !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(q.image)) throw new Error('bad request');
       // The app sends 640 px; anything over MAX_SIDE isn't from the app and would only cost more tokens.
       const size = imageSize(Buffer.from(q.image.slice(q.image.indexOf(',') + 1, 200000), 'base64'));
       if (size && Math.max(size.w, size.h) > MAX_SIDE) throw new Error('bad request');
-      try { samples = await recognise(q); } finally { q.image = null; body = null; } // the photo is dropped here, never written anywhere
+      if (!(await mayCall(req, res, who, 'food-photo'))) return;
+      try {
+        samples = await recognise(q);
+        // Unsure quick read: keep the photo in memory for the second check so the phone need not upload it again.
+        if (samples && !Array.isArray(samples) && samples.refine && q.samples === 'fast') { const job = photoJobs.put(owner, { image: q.image, q: { hint: q.hint, plateCm: q.plateCm, usual: q.usual } }); if (job) samples = { ...samples, job }; }
+      } finally { q.image = null; body = null; } // the photo is dropped here, never written to disk
     }
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify(Array.isArray(samples) ? { samples } : samples)); served++;
@@ -453,7 +501,7 @@ async function handle(req, res) {
   }
 }
 if (import.meta.url === `file://${process.argv[1]}`)
-  server.listen(PORT, () => console.log(PROVIDER ? `Food vision on :${PORT} using ${PROVIDER} ${MODEL}${FALLBACK ? ` (fallback ${FALLBACK})` : ''}, ${CONCURRENCY} at a time` : 'Set GEMINI_API_KEY, ANTHROPIC_API_KEY or OPENAI_API_KEY (or FOOD_AI=mock) first.'));
+  server.listen(PORT, () => console.log(PROVIDER ? `Food vision on :${PORT} using ${PROVIDER} ${MODEL}${FALLBACK ? ` (fallback ${FALLBACK})` : ''}, ${CONCURRENCY} at a time` : `Food AI is off: ${FOOD_ROUTE.why || 'no provider'}. Set FOOD_AI (gemini, openai, claude or mock) and that provider's key.`));
 
 /* ---------- Who is asking, and how often ---------- */
 const seen = new Map(); // token hash → { id, until }

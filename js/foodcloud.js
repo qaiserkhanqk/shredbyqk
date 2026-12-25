@@ -36,6 +36,26 @@ export const FOODCLOUD_CONFIG = {
 // "unconfirmed" and the person is asked again; a "no" or switch-off stored before it is kept.
 const read = ls => { try { return JSON.parse(ls?.getItem(CLOUD_FOOD_KEY) || 'null'); } catch { return null; } };
 const write = (ls, v) => { try { ls?.setItem(CLOUD_FOOD_KEY, JSON.stringify(v)); } catch {} };
+// The yes/no is also saved to the person's own profile row (profiles.ai_food_ok), because the server now refuses food AI
+// without it (25 Dec 2026, Brief 01 2B). js/app.js supplies saveConsent. The first photo waits for that save (up to
+// CONSENT_SAVE_WAIT_MS) so it cannot arrive at the server before the yes does; a "no" is sent the same way and never waits.
+export const CONSENT_SAVE_WAIT_MS = 4000; // [J] long enough for a slow mobile connection, short enough not to feel stuck
+let saving = null, savedFor = null;
+export function syncCloudConsent(yes, uid) {
+  const f = FOODCLOUD_CONFIG.saveConsent, u = who(uid);
+  if (typeof f !== 'function' || !u) return Promise.resolve(false);
+  const job = Promise.resolve().then(() => f(yes === true, u)).then(() => { if (yes === true) savedFor = String(u); else if (savedFor === String(u)) savedFor = null; return true; }, () => false);
+  saving = job; job.then(() => { if (saving === job) saving = null; });
+  return job;
+}
+/** Resolves when the latest consent save has finished (or the wait ran out). An account that said yes before this
+ *  release is saved here the first time, so nobody is asked twice. */
+export function consentSaved(uid, { ls = globalThis.localStorage, waitMs = CONSENT_SAVE_WAIT_MS } = {}) {
+  const u = who(uid);
+  if (!saving && u && savedFor !== String(u) && cloudFoodState(ls, u).consented) syncCloudConsent(true, u);
+  if (!saving) return Promise.resolve(true);
+  return Promise.race([saving, new Promise(r => setTimeout(() => r(false), waitMs))]);
+}
 const who = uid => (uid === undefined ? FOODCLOUD_CONFIG.getUid?.() ?? null : uid);
 
 /** { consented, off, unconfirmed } for this account (default: whoever is signed in now). */
@@ -46,7 +66,7 @@ export function cloudFoodState(ls = globalThis.localStorage, uid) {
 /** The Food settings switch, for this account. Turning it on again doesn't skip the question if they never said yes. */
 export function setCloudFood(on, ls = globalThis.localStorage, uid) {
   const u = who(uid), rec = read(ls);
-  if (!on) return write(ls, consentSet(rec, u, false));
+  if (!on) { write(ls, consentSet(rec, u, false)); syncCloudConsent(false, u); return; }
   if (consentOf(rec, u) === 'yes') return;
   const next = consentSet(rec, u, false); next.by[u ? String(u) : 'none'] = { pending: Date.now() }; // on, still to be asked
   write(ls, next);
@@ -67,8 +87,8 @@ export function askCloudConsent({ ls = globalThis.localStorage, ask = globalThis
   if (!cloudFoodAllowed({ ls, adult, uid: u })) return false;
   if (cloudFoodState(ls, u).consented) return true;
   if (typeof ask !== 'function') return true;
-  if (!ask(`${CLOUD_FOOD_CONSENT} You can turn this off in Food settings. Allow it?`)) { write(ls, consentSet(read(ls), u, false)); return false; }
-  write(ls, consentSet(read(ls), u, true));
+  if (!ask(`${CLOUD_FOOD_CONSENT} You can turn this off in Food settings. Allow it?`)) { write(ls, consentSet(read(ls), u, false)); syncCloudConsent(false, u); return false; }
+  write(ls, consentSet(read(ls), u, true)); syncCloudConsent(true, u);
   return true;
 }
 /** May this request still go (or its answer still be used)? The same account is signed in and its yes still stands.

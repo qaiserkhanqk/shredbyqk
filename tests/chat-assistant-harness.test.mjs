@@ -7,7 +7,8 @@
 import { answer, forModel, consentRequired, aiConsented, replyGuard, PRIVATE_LINE } from '../tools/chat-assistant.mjs';
 let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); };
 const now = Date.parse('2026-12-14T10:00:00+04:00');
-const ADULT = { id: 'c1', coach_id: 'qk', name: 'Sara Ahmed', email: 'sara@example.com', phone: '+971500000000', age: 34, sex: 'female', goal: 'fat loss', weekly_goal: 4,
+// Deliberate change, 25 Dec 2026 (Brief 01 2B): the server now always needs a recorded yes to AI replies, so this synthetic adult carries ai_chat_ok.
+const ADULT = { id: 'c1', coach_id: 'qk', ai_chat_ok: true, name: 'Sara Ahmed', email: 'sara@example.com', phone: '+971500000000', age: 34, sex: 'female', goal: 'fat loss', weekly_goal: 4,
   food_week: { target: { kcal: 1800, protein: 120 }, daysLogged: 5 }, care: { pain: ['knee'], rough: 6 }, help: { country: 'uae' },
   cycle: { lastPeriod: '2026-12-01', length: 29, phase: 'luteal' }, cycle_log: [{ day: '2026-12-01', flow: 'heavy' }], mood: [{ day: '2026-12-13', score: 2, note: 'cried all evening' }], journal: 'secret diary text' };
 function rig(profile, bodies, { reply = '{"reply":"Protein har khane mein thora barha dein.","handover":false}' } = {}) {
@@ -53,13 +54,15 @@ for (const [label, p] of [['a 16-year-old', { ...ADULT, age: 16 }], ['no age on 
   check('forModel: mood, cycle, journal, email and phone are removed from the profile copy; the original is untouched', !('cycle' in f.profile) && !('mood' in f.profile) && !('journal' in f.profile) && !('email' in f.profile) && f.profile.care.rough === undefined && ADULT.care.rough === 6 && !!ADULT.cycle); }
 // 5. Consent to an outside AI (Apple guideline 5.1.2(i)).
 { delete process.env.CHAT_AI_CONSENT;
-  check('consent switch: off unless the server sets CHAT_AI_CONSENT=required (known gap: the app has no consent screen yet)', consentRequired() === false);
-  process.env.CHAT_AI_CONSENT = 'required';
-  const no = rig(ADULT, ['protein kaise barhaun?']), outNo = await no.run();
+  // Deliberate change, 25 Dec 2026 (Brief 01 2B): consent is no longer a server switch. It is always required, with or without the setting.
+  check('consent is always required: there is no switch to turn it off', consentRequired() === true);
+  process.env.CHAT_AI_CONSENT = 'off'; check('consent stays required whatever CHAT_AI_CONSENT says', consentRequired() === true); delete process.env.CHAT_AI_CONSENT;
+  const NOYES = { ...ADULT, ai_chat_ok: false };
+  const no = rig(NOYES, ['protein kaise barhaun?']), outNo = await no.run();
   check('consent required, none recorded: the model is not called and QK is told why', consentRequired() && no.prompts.length === 0 && outNo.kind === 'handover' && /not agreed to AI/.test(outNo.why), JSON.stringify(outNo));
-  const crisis = rig(ADULT, ['i want to kill myself']); await crisis.run();
+  const crisis = rig(NOYES, ['i want to kill myself']); await crisis.run();
   check('consent required, none recorded: crisis help is still given (it never needed the model)', crisis.prompts.length === 0 && /998|999/.test(crisis.posted[0]?.body || ''));
-  const other = rig(ADULT, ['मेरे घुटने में दर्द है']); await other.run();
+  const other = rig(NOYES, ['मेरे घुटने में दर्द है']); await other.run();
   check('consent required, none recorded: not even the translation call is made', other.prompts.length === 0 && other.posted.length === 1);
   const yes = rig({ ...ADULT, ai_chat_ok: true }, ['protein kaise barhaun?']), outYes = await yes.run();
   check('consent required and recorded: the model is called', yes.prompts.length === 1 && outYes.kind === 'reply');

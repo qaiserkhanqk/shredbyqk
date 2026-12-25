@@ -70,14 +70,14 @@ const { answer } = await import('../tools/chat-assistant.mjs');
 const now = Date.parse('2026-12-13T08:00:00Z');
 for (const age of [null, undefined, 16, 17]) for (const gemini of [true, false]) {
   let calls = 0; const t = 'What kind of workout should I do today?';
-  const db = { history: async () => [{ id: 1, sender: 'client', created_at: new Date(now - 10000).toISOString(), body: t }], profile: async () => ({ age, coach_id: 'z' }),
+  const db = { history: async () => [{ id: 1, sender: 'client', created_at: new Date(now - 10000).toISOString(), body: t }], profile: async () => ({ age, coach_id: 'z', ai_chat_ok: true /* 25 Dec 2026, Brief 01 2B: a recorded yes is now always needed */ }),
     coach: async () => ({ id: 'z' }), paused: async () => false, examples: async () => [], flag: async () => {}, post: async () => {} };
   const r = await answer('fixture', { db, gemini, now, searchOn: false, ai: async () => { calls++; return '{"reply":"stub","handover":false}'; } });
   check(`server: age ${age}, gemini ${gemini}: no AI call, handed to QK`, calls === 0 && r.kind === 'handover', { calls, r });
 }
 for (const gemini of [true, false]) {
   let calls = 0; const t = 'What kind of workout should I do today?';
-  const db = { history: async () => [{ id: 1, sender: 'client', created_at: new Date(now - 10000).toISOString(), body: t }], profile: async () => ({ age: 18, coach_id: 'z' }),
+  const db = { history: async () => [{ id: 1, sender: 'client', created_at: new Date(now - 10000).toISOString(), body: t }], profile: async () => ({ age: 18, coach_id: 'z', ai_chat_ok: true /* 25 Dec 2026, Brief 01 2B */ }),
     coach: async () => ({ id: 'z' }), paused: async () => false, examples: async () => [], flag: async () => {}, post: async () => {} };
   const r = await answer('fixture', { db, gemini, now, searchOn: false, ai: async () => { calls++; return '{"reply":"stub","handover":false}'; } });
   check(`server: adult, gemini ${gemini}: the model answers`, calls === 1 && r.kind === 'reply', { calls, r });

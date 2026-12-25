@@ -9,6 +9,7 @@
 // Every call needs a signed-in client's Supabase token (Authorization: Bearer ...), so only your clients can spend
 // your Gemini quota. Errors never pass Google's text (or the key) back to the phone.
 import CATALOGUE from '../_shared/catalogue.js';
+import { makeGate, denyBody, denyStatus } from '../_shared/ai-access.js';
 import { STATIC_PHOTO, PHOTO_CONTEXT, STATIC_TEXT, TEXT_CONTEXT, thinkingConfig, geminiRequest, geminiAnswer, photoInputs, isPhoto, imageOf, menuPrompt, cleanMenu, checkAnswer, sureEnough } from '../_shared/foodvision.js';
 
 const IDS = CATALOGUE.map(c => c.id);
@@ -44,6 +45,9 @@ export function makeHandler({ env, fetch = globalThis.fetch, now = () => Date.no
       return id;
     } catch { return null; }
   }
+  // Who may be sent to Gemini (25 Dec 2026, Brief 01 2B): a known adult with a recorded yes to food AI, read from the
+  // caller's own profile row with their own token. A signed-in session alone is no longer enough.
+  const gate = makeGate({ fetch, url: authUrl, apikey: publishable, now });
   // At most PER_MIN requests a minute per client on this worker (Gemini's own quota is the hard stop behind it).
   const hits = new Map();
   function allow(who) {
@@ -116,6 +120,9 @@ export function makeHandler({ env, fetch = globalThis.fetch, now = () => Date.no
     let q; try { q = JSON.parse(raw); } catch { return json(400, { error: 'bad request' }); }
     if (!q || typeof q !== 'object') return json(400, { error: 'bad request' });
     const route = new URL(req.url).pathname.replace(/\/+$/, '').split('/').pop();
+    const feature = route === 'text' ? 'food-text' : route === 'menu' ? 'food-menu' : 'food-photo';
+    const may = await gate.check(who, (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''), feature);
+    if (!may.ok) return json(denyStatus(may), denyBody(may));
     try {
       if (route === 'text') return json(200, await text(q));
       if (!isPhoto(q.image)) return json(400, { error: 'bad request' });

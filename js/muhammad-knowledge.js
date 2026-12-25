@@ -691,9 +691,17 @@ function featuresNamed(text) {
   for (const [id, ws] of FEAT_WORDS) if (q.some(x => [...ws].some(w => near(x, w)))) feat.add(id);
   return feat;
 }
+// 25 Dec 2026 (Brief 01 section 2C): a place says WHERE a question is about, never WHAT it asks. "What is the weahter
+// in dubai" used to be answered with the vitamin D FAQ, because "dubai" is a rare word in that FAQ's keys and was the only
+// word that matched. Rule [J]: when a FAQ's only evidence is place words and the message holds any other content word,
+// that FAQ is not offered (refuse to guess). A message that is only the place ("is this for pakistan?") still matches.
+const PLACE_WORDS = new Set(('dubai uae emirates sharjah ajman abudhabi abu dhabi alain fujairah gulf karachi lahore islamabad rawalpindi pindi peshawar ' +
+  'quetta multan faisalabad sialkot hyderabad pakistan pak pakistani saudi riyadh jeddah doha qatar kuwait oman muscat bahrain london uk').split(' ').map(w => stemW(w)));
+export const isPlaceWord = w => PLACE_WORDS.has(stemW(String(w || '').toLowerCase()));
 function scoreAll(text) {
   const t = ` ${norm(text)} `, q = [...new Set(words(text).map(stemW))];
   const feat = featuresNamed(text);
+  const place = q.map(x => PLACE_WORDS.has(x)), otherContent = place.some(p => !p);
   // Each query word against the whole vocabulary once: vocabulary word → its weight for this query word.
   const hits = q.map(x => {
     let m = QCACHE.get(x); if (m) return m;
@@ -702,16 +710,17 @@ function scoreAll(text) {
     if (QCACHE.size > 5000) QCACHE.clear(); QCACHE.set(x, m); return m;
   });
   return KB.map((e, i) => {
-    let s = 0;
+    let s = 0, topical = 0;
     for (let j = 0; j < q.length; j++) {
       const x = q[j], m = hits[j];
       let best = 0;
       if (m.size) for (const w of FAQ_WORDS[i]) { const v = m.get(w); if (v > best) best = v; }
       // A word only the answer uses ("recordings", "colours"): a weak hint.
       if (!best && x.length >= 4 && ANS_WORDS[i].has(x)) best = 0.45 * IDF(x);
-      s += best;
+      s += best; if (!place[j]) topical += best;
     }
-    for (const k of KEYS[i]) if (t.includes(` ${k} `)) s += 1.5 + k.split(' ').length;
+    for (const k of KEYS[i]) if (t.includes(` ${k} `)) { s += 1.5 + k.split(' ').length; topical += 1; }
+    if (s > 0 && !topical && otherContent) return 0; // only a place matched, and the message asks about something else
     if (s > 0 && feat.has(e.feature)) s += 1.5;
     return s;
   });

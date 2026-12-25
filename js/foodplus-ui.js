@@ -27,7 +27,7 @@ const body = () => document.getElementById('foodSheetBody');
 /** Opens one of the sheets: 'quick' | 'label' | 'recipes' | 'recipe' | 'nutrient' | 'grocery'. */
 export function open(kind, o = {}) {
   st = { kind, meal: o.meal || A.defaultMeal(), ...o };
-  if (kind === 'recipe') st.r ||= { name: '', servings: 4, items: [] };
+  if (kind === 'recipe') st.r ||= { name: '', servings: null, items: [] }; // 25 Dec 2026: the plate count is asked, never assumed
   if (kind === 'nutrient') st.n ||= 'iron';
   if (kind === 'grocery') st.days ||= 7;
   A.openPlus(); draw();
@@ -108,29 +108,45 @@ function recipes() {
     <p class="muted small" style="margin:4px 0 0">Add the ingredients and how many plates the pot makes, once. Then log one plate in a tap.</p></div>
     ${list.length ? `<div class="list">${list.map(p => `<div class="row"><div><b>${A.esc(p.name)}</b><div class="muted small">${A.fmt(p.per100.kcal)} kcal · P ${A.r0(p.per100.protein)} g a plate · makes ${p.servings}</div></div>
       <span class="row-btns"><button type="button" class="ghost" data-precipe-log="${p.code}">Log a plate</button><button type="button" class="linkbtn" data-precipe-edit="${p.code}">Edit</button></span></div>`).join('')}</div>` : '<p class="muted small" style="margin:0">No recipes yet. Ammi\'s pulao, your daal, the Sunday karahi: add the ones you eat most.</p>'}
+    ${drafts().length ? `<span class="eyebrow">Drafts: not finished, so not counted yet</span><div class="list">${drafts().map(d => `<div class="row"><div><b>${A.esc(d.name)}</b><div class="muted small">${A.esc(d.reason || 'Something is missing.')}</div></div><span class="row-btns"><button type="button" class="ghost" data-pdraft-edit="${d.code}">Finish</button><button type="button" class="linkbtn del" data-pdraft-del="${d.code}" aria-label="Delete draft ${A.esc(d.name)}">✕</button></span></div>`).join('')}</div>` : ''}
     <button type="button" class="cta" data-precipe-new>+ New recipe</button>`;
 }
+const drafts = () => (A.F().recipeDrafts ||= []);
+const hasOilItem = items => items.some(it => /\b(oil|ghee|butter|makhan)\b/i.test(`${it.ref?.id || ''} ${it.name || ''}`));
+const oilOf = r => hasOilItem(r.items) ? 'listed' : r.oil === 'none' ? 'none' : null; // no oil row and no "none used" answer: not known yet
+const gapsOf = r => P.recipeGaps({ items: r.items, servings: r.servings, oil: oilOf(r) || 'unknown' });
 function recipe() {
-  const r = st.r, tot = recipeTotals(r.items), n = Math.max(1, +r.servings || 1);
+  const r = st.r, tot = recipeTotals(r.items), n = P.isKnown(r.servings) && +r.servings >= 1 ? Math.round(+r.servings) : null, gaps = r.items.length ? gapsOf(r) : [];
   const hits = st.q ? N.search(st.q, 6) : [];
   return `<div><span class="eyebrow">${r.code ? 'Edit recipe' : 'New recipe'}</span><h2 class="display h2" style="margin-top:6px">${A.esc(r.name || 'My recipe')}</h2></div>
     <label class="field">Name<input id="prName" maxlength="60" placeholder="e.g. Ammi's chicken pulao" value="${A.esc(r.name)}"></label>
-    <label class="field">How many plates does the pot make?<input id="prServ" type="number" inputmode="numeric" min="1" max="40" value="${n}"></label>
+    <label class="field">How many plates does the pot make?<input id="prServ" type="number" inputmode="numeric" min="1" max="40" value="${n ?? ''}" placeholder="e.g. 4"></label>
     <span class="eyebrow">Ingredients for the whole pot</span>
-    ${r.items.length ? `<div class="list">${r.items.map((it, i) => `<div class="row recipe-item"><div><b>${A.esc(it.name)}</b><div class="muted small">${A.fmt(it.kcal)} kcal</div></div>
+    ${r.items.length ? `<div class="list">${r.items.map((it, i) => `<div class="row recipe-item"><div><b>${A.esc(it.name)}</b><div class="muted small">${P.isKnown(it.kcal) ? `${A.fmt(it.kcal)} kcal` : 'Food values not known: remove it or pick a close match'}</div></div>
       <span class="meal-step"><input type="number" inputmode="decimal" min="0" step="any" class="amt" data-pamt="${i}" value="${it.ref.t === 'ing' || (it.ref.t === 'bc' && it.opts.grams) ? it.opts.grams : it.opts.servings}" aria-label="Amount of ${A.esc(it.name)}"><span class="small muted">${it.ref.t === 'ing' || it.opts.grams ? 'g' : '×'}</span><button type="button" class="linkbtn del" data-pdel="${i}" aria-label="Remove ${A.esc(it.name)}">✕</button></span></div>`).join('')}</div>` : '<p class="muted small" style="margin:0">Search each ingredient: chicken 1 kg, rice 500 g, oil 4 tbsp (60 g)…</p>'}
     <label class="field"><span class="search-wrap"><input id="prSearch" type="search" placeholder="Add an ingredient: chicken, chawal, ghee…" autocomplete="off" value="${A.esc(st.q || '')}"></span></label>
     ${hits.length ? `<div class="list">${hits.map(h => `<button type="button" class="row food-hit" data-padd="${A.esc(JSON.stringify(h.ref))}"><div><b>${A.esc(h.name)}</b><div class="muted small">${h.ref.t === 'ing' ? 'Ingredient · grams' : 'Dish · portions'}</div></div><span class="r">+</span></button>`).join('')}</div>` : ''}
-    ${r.items.length ? `<div class="recipe-sum"><div><span class="eyebrow">Whole pot</span><b class="data">${A.fmt(tot.kcal)} kcal</b></div><div><span class="eyebrow">One plate (÷ ${n})</span><b class="data">${A.fmt(tot.kcal / n)} kcal · P ${A.r0(tot.protein / n)} g</b></div></div>` : ''}
-    <button type="button" class="cta" data-psave="recipe">${r.code ? 'Save changes' : 'Save recipe'}</button>
+    ${r.items.length && !hasOilItem(r.items) ? `<div class="fq"><span class="eyebrow">Oil or ghee in the pot?</span><div class="seg fseg" data-key="proil" role="group" aria-label="Oil or ghee in the pot"><button type="button" data-v="none" class="${r.oil === 'none' ? 'on' : ''}" aria-pressed="${r.oil === 'none'}">None used</button><button type="button" data-v="unknown" class="${r.oil !== 'none' ? 'on' : ''}" aria-pressed="${r.oil !== 'none'}">Used: I will add it above</button></div></div>` : ''}
+    ${r.items.length ? (gaps.length ? `<div class="recipe-sum"><div><span class="eyebrow">Not final yet</span><b class="small">${A.esc(gaps.map(g => g.text).join(' '))}</b><span class="muted small">It is kept as a draft and nothing is counted until this is filled in.</span></div></div>`
+      : `<div class="recipe-sum"><div><span class="eyebrow">Whole pot</span><b class="data">${A.fmt(tot.kcal)} kcal</b></div><div><span class="eyebrow">One plate (÷ ${n})</span><b class="data">${A.fmt(tot.kcal / n)} kcal · P ${A.r0(tot.protein / n)} g</b></div></div>`) : ''}
+    <button type="button" class="cta" data-psave="recipe">${gaps.length ? 'Save as a draft' : r.code ? 'Save changes' : 'Save recipe'}</button>
     ${r.code ? '<button type="button" class="ghost full" data-precipe-delete>Delete this recipe</button>' : ''}`;
 }
-function recipeTotals(items) { return items.reduce((s, e) => ({ kcal: s.kcal + e.kcal, protein: s.protein + e.protein, carbs: s.carbs + e.carbs, fat: s.fat + e.fat, fibre: s.fibre + (e.fibre || 0) }), { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0 }); }
-function ingItem(ref, opts) { const e = N.estimate(ref, opts), hit = N.lookup(ref); return { ref, opts, name: hit?.name || 'Ingredient', kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat, fibre: e.fibre || 0 }; }
+function recipeTotals(items) { return items.reduce((s, e) => ({ kcal: s.kcal + (+e.kcal || 0), protein: s.protein + (+e.protein || 0), carbs: s.carbs + (+e.carbs || 0), fat: s.fat + (+e.fat || 0), fibre: s.fibre + (+e.fibre || 0) }), { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0 }); } // display only, and only shown when recipeGaps() is empty
+// An ingredient the food list no longer knows keeps its row with its values marked not known (it used to be dropped
+// from an edited recipe without a word, which lowered the total).
+function ingItem(ref, opts, was = null) { const hit = N.lookup(ref); if (!hit) return { ref, opts, name: was?.name || 'Ingredient', kcal: null, protein: null, carbs: null, fat: null, fibre: null }; const e = N.estimate(ref, opts); return { ref, opts, name: hit.name || 'Ingredient', kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat, fibre: e.fibre ?? null }; }
 function saveRecipe(andLog = false) {
-  const r = st.r; r.name = document.getElementById('prName')?.value || r.name; r.servings = +(document.getElementById('prServ')?.value) || r.servings;
-  const p = P.recipeProduct({ name: r.name, servings: r.servings, items: r.items });
+  const r = st.r; keepRecipeInputs();
+  const p = P.recipeProduct({ name: r.name, servings: r.servings, items: r.items, oil: oilOf(r) || 'unknown' });
   if (p.error) return A.toast(p.error);
+  if (p.draft) { // kept with its reason; never logged, never searchable, never counted (25 Dec 2026, Brief 01 2D)
+    // A saved recipe being edited stays as it was (plates already logged and the saved numbers are untouched); the unfinished edit is a draft beside it.
+    const d = { ...p, code: r.draftCode || p.code, ...(r.code ? { of: r.code } : {}) };
+    A.F().recipeDrafts = [d, ...drafts().filter(x => x.code !== d.code)].slice(0, 30);
+    A.toast(`Saved as a draft. ${p.reason}`); st = { kind: 'recipes', meal: st.meal }; A.persist(); return draw();
+  }
+  if (r.draftCode) A.F().recipeDrafts = drafts().filter(x => x.code !== r.draftCode);
   if (r.code) { p.code = r.code; A.F().custom = custom().filter(x => x.code !== r.code); }
   keepCustom(p);
   // Plates already logged keep the numbers they were logged with; new plates use the new recipe.
@@ -185,11 +201,17 @@ export function onClick(e) {
   const sv = e.target.closest('[data-psave]');
   if (sv) { const k = sv.dataset.psave; return k === 'quick' ? saveQuick() : k === 'label' ? saveLabel(true) : k === 'labelOnly' ? saveLabel(false) : saveRecipe(); }
   if (e.target.closest('[data-plabel]')) return document.getElementById('plLabelPhoto')?.click();
-  if (e.target.closest('[data-precipe-new]')) { st = { kind: 'recipe', meal: st.meal, r: { name: '', servings: 4, items: [] } }; return draw(); }
+  if (e.target.closest('[data-precipe-new]')) { st = { kind: 'recipe', meal: st.meal, r: { name: '', servings: null, items: [] } }; return draw(); }
   const rl = e.target.closest('[data-precipe-log]');
   if (rl) { const p = custom().find(x => x.code === rl.dataset.precipeLog); if (p) { A.addEntry({ t: 'bc', id: p.code }, { servings: 1 }, 'recipe', { meal: st.meal }); A.toast(`A plate of ${p.name} added to ${st.meal.toLowerCase()}`); done(); } return; }
   const re = e.target.closest('[data-precipe-edit]');
-  if (re) { const p = custom().find(x => x.code === re.dataset.precipeEdit); if (p) { st = { kind: 'recipe', meal: st.meal, r: { code: p.code, name: p.name, servings: p.servings, items: (p.parts || []).filter(x => x.ref && N.lookup(x.ref)).map(x => ingItem(x.ref, x.opts)) } }; draw(); } return; }
+  if (re) { const p = custom().find(x => x.code === re.dataset.precipeEdit); if (p) { st = { kind: 'recipe', meal: st.meal, r: { code: p.code, name: p.name, servings: p.servings, oil: p.oil || null, items: (p.parts || []).filter(x => x.ref).map(x => ingItem(x.ref, x.opts, x)) } }; draw(); } return; }
+  const de = e.target.closest('[data-pdraft-edit]');
+  if (de) { const d = drafts().find(x => x.code === de.dataset.pdraftEdit); if (d) { st = { kind: 'recipe', meal: st.meal, r: { draftCode: d.code, ...(d.of ? { code: d.of } : {}), name: d.name, servings: d.servings, oil: d.oil === 'unknown' ? null : d.oil, items: (d.parts || []).filter(x => x.ref).map(x => ingItem(x.ref, x.opts, x)) } }; draw(); } return; }
+  const dd = e.target.closest('[data-pdraft-del]');
+  if (dd) { A.F().recipeDrafts = drafts().filter(x => x.code !== dd.dataset.pdraftDel); A.persist(); return draw(); }
+  const oilBtn = e.target.closest('[data-key="proil"] [data-v]');
+  if (oilBtn) { keepRecipeInputs(); st.r.oil = oilBtn.dataset.v === 'none' ? 'none' : 'unknown'; return draw(); }
   if (e.target.closest('[data-precipe-delete]') && (typeof confirm !== 'function' || confirm('Delete this recipe? Plates you already logged stay in your diary.'))) {
     // A recipe already in the diary stays stored (hidden) so those entries can still be opened; otherwise it goes.
     const code = st.r.code;
@@ -205,16 +227,17 @@ export function onClick(e) {
   if (e.target.closest('[data-pgshare]')) return shareGrocery();
 }
 function keepInputs() { if (st.kind === 'quick') Object.assign(st, { kcal: val('qkKcal'), p: val('qkP'), c: val('qkC'), f: val('qkF'), name: document.getElementById('qkName')?.value }); if (st.kind === 'label') st.v = readLabelForm(); }
-function keepRecipeInputs() { const r = st.r; r.name = document.getElementById('prName')?.value ?? r.name; r.servings = +(document.getElementById('prServ')?.value) || r.servings; }
+function keepRecipeInputs() { const r = st.r, el = document.getElementById('prServ'); r.name = document.getElementById('prName')?.value ?? r.name; if (el) r.servings = el.value === '' ? null : (+el.value >= 1 ? +el.value : null); } // an empty box is "not filled in", never the old number
 let qTimer = null;
 export function onInput(e) {
   if (!st) return;
   if (e.target.id === 'prSearch') { st.q = e.target.value; clearTimeout(qTimer); qTimer = setTimeout(() => { keepRecipeInputs(); const pos = e.target.selectionStart; draw(); const i = document.getElementById('prSearch'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }, 220); return; }
   const a = e.target.closest('[data-pamt]');
-  if (a) { const it = st.r.items[+a.dataset.pamt], v = Math.max(0, +a.value || 0); if (!v) return; const o = it.opts.grams != null || it.ref.t === 'ing' ? { ...it.opts, grams: v } : { ...it.opts, servings: v }; Object.assign(it, ingItem(it.ref, o)); keepRecipeInputs(); const s = body().querySelector('.recipe-sum'); if (s) { const tot = recipeTotals(st.r.items), n = Math.max(1, +st.r.servings || 1); s.innerHTML = `<div><span class="eyebrow">Whole pot</span><b class="data">${A.fmt(tot.kcal)} kcal</b></div><div><span class="eyebrow">One plate (÷ ${n})</span><b class="data">${A.fmt(tot.kcal / n)} kcal · P ${A.r0(tot.protein / n)} g</b></div>`; } }
+  if (a) { const it = st.r.items[+a.dataset.pamt], v = Math.max(0, +a.value || 0); if (!v) return; const o = it.opts.grams != null || it.ref.t === 'ing' ? { ...it.opts, grams: v } : { ...it.opts, servings: v }; Object.assign(it, ingItem(it.ref, o)); keepRecipeInputs(); const s = body().querySelector('.recipe-sum'), n = +st.r.servings >= 1 ? Math.round(+st.r.servings) : null; if (s && n && !gapsOf(st.r).length) { const tot = recipeTotals(st.r.items); s.innerHTML = `<div><span class="eyebrow">Whole pot</span><b class="data">${A.fmt(tot.kcal)} kcal</b></div><div><span class="eyebrow">One plate (÷ ${n})</span><b class="data">${A.fmt(tot.kcal / n)} kcal · P ${A.r0(tot.protein / n)} g</b></div>`; } }
 }
 export function onChange(e) {
   if (!st) return;
+  if (e.target.id === 'prServ' && st.kind === 'recipe') { keepRecipeInputs(); const pos = document.activeElement?.id; draw(); if (pos) document.getElementById(pos)?.focus(); return; }
   if (e.target.id === 'plLabelPhoto') { const f = e.target.files?.[0]; e.target.value = ''; if (f) snapLabel(f); }
   const g = e.target.closest('[data-pgot]'); if (g) { st.got[g.dataset.pgot] = g.checked; g.closest('.grocery-item')?.classList.toggle('got', g.checked); }
 }
