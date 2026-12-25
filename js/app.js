@@ -17,6 +17,7 @@ import * as TWH from './twin-home.js'; // "Why today?": the Twin's account of to
 import { syncSensesUrgent as twSyncSenses } from './senses.js'; // 25 Dec 2026 (Twin brief): urgent holds are re-read once at start
 import { syncMaternalUrgent as twSyncMaternal } from './maternal-urgent.js';
 import { syncJointUrgent as twSyncJoint } from './rehab-flow.js';
+import { syncBloodsUrgent as twSyncBloods, syncRenalReview as twSyncRenal } from './bloodsplan.js';
 import * as DEC from './decision-ui.js'; // 23 Dec 2026: one dated decision for today and the "I only have N minutes" sheet (js/decision.js)
 import * as PC from './plan-change.js'; // Keep / Adjust / Move / Rest, one generic today-only change (complete brief, section 9)
 import { RUN_GOALS } from './run-adapter.js';
@@ -6853,7 +6854,10 @@ function decisionChangesToday() {
 // 25 Dec 2026 (Digital Twin brief, section 07): every department that can hold an urgent finding re-reads its own
 // record once at start, so an answer saved before this update still closes activity. Each one only ever raises or
 // clears its own entry; a failure in one never stops the others or the app.
-{ let changed = false; for (const f of [twSyncJoint, twSyncSenses, twSyncMaternal]) { try { const b = JSON.stringify(S.profile?.exSafety?.urgent || null); f(S, Date.now()); if (JSON.stringify(S.profile?.exSafety?.urgent || null) !== b) changed = true; } catch (e) { console.warn('urgent sync', e); } } if (changed) persist(); }
+{ let changed = false; for (const f of [twSyncJoint, twSyncSenses, twSyncMaternal, twSyncBloods, twSyncRenal]) { try { const b = JSON.stringify([S.profile?.exSafety?.urgent || null, S.profile?.renalReview || null]); f(S, Date.now()); if (JSON.stringify([S.profile?.exSafety?.urgent || null, S.profile?.renalReview || null]) !== b) changed = true; } catch (e) { console.warn('urgent sync', e); } } if (changed) persist(); }
+// Blood pressure belongs to Longevity, which only its own modules may read (tests/lg-privacy.test.mjs), so its record is
+// re-read through the Longevity screen's module, just after start. Only the neutral hold (time and level) comes back.
+setTimeout(() => { import('./longevity-ui.js').then(m => { if (m.syncUrgentAtStart?.(S, Date.now())) { persist(); try { renderToday(); } catch { /* Home not drawn yet */ } } }).catch(e => console.warn('bp sync', e)); }, 1200);
 TWH.initTwinHome({ S: () => S, persist: () => persist(), toast: m => toast(m), openSheet: h => openSheet(h), closeSheet: () => closeSheet(), go: id => tab(id), see: sel => { const el = $(sel); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.querySelector('button, input')?.focus({ preventScroll: true }); }, help: () => tab('help'),
   refresh: () => { rawMemo.key = null; try { renderToday(); } catch (e) { console.warn('refresh', e); } }, decision: () => DEC.current(), mayDo: a => DEC.mayDo(a), openTime: () => DEC.openTimeToday(), changes: () => decisionChangesToday() });
 DEC.initDecision({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), closeSheet: () => closeSheet(),

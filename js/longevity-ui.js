@@ -12,6 +12,7 @@ import * as LH from './lghome.js'; // Your next step, What changed, Your health 
 import { initBloods, renderBloods } from './bloods-ui.js';
 import { initFamily, renderFamily } from './family-ui.js';
 import * as GG from './gutguide.js';
+import { syncBpUrgent } from './lg-model.js';
 import { lgOn, renderLgFour } from './lg-ui.js'; // QK Longevity preview: four results (21 Dec 2026, default off) // Gut health row (18 Dec 2026)
 
 let X = null;
@@ -55,6 +56,13 @@ function leverHTML(S) {
     <details class="small"><summary class="linkbtn small">Where this comes from</summary><ul class="sk-list">${w.all.map(l => `<li class="small muted"><b>${esc(l.label)}</b>: ${esc(l.source)}</li>`).join('')}</ul><p class="muted small" style="margin:4px 0 0">${esc(L.LEVER_NOTE)}</p></details></div>`;
 }
 
+/** 25 Dec 2026 (Digital Twin brief): re-read the blood pressure safety record once at start. True when the neutral
+ *  hold changed (js/exercise-safety.js urgent: a time and a level, never a reading). */
+export function syncUrgentAtStart(S, now = Date.now()) {
+  const b = JSON.stringify(S?.profile?.exSafety?.urgent?.bp || null);
+  try { syncBpUrgent(S, { now, tz: S?.profile?.tz || Intl.DateTimeFormat().resolvedOptions().timeZone }); } catch (e) { console.warn('bp sync', e); }
+  return JSON.stringify(S?.profile?.exSafety?.urgent?.bp || null) !== b;
+}
 export function initLongevity(x) {
   X = x; initBloods(x); initFamily(x);
   // "Not now" on Your next step (15 Dec 2026): hides that step for a few days; a reading worth a look can't be put off.
