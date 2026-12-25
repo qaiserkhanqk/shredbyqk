@@ -54,7 +54,10 @@ export const SIDES = Object.freeze([['maternal', "Mother's side"], ['paternal', 
 export const STATUS = Object.freeze({ unanswered: 'Not answered yet', skipped: 'Skipped for now', none: 'None that you know of', unknown: "You don't know your family history", private: 'You preferred not to say', reported: 'Saved on this phone' });
 
 const pick = (v, list) => (list.some(x => (Array.isArray(x) ? x[0] : x) === v) ? v : 'unknown');
-export const isAdult = S => +S?.profile?.age >= 18;
+// 25 Dec 2026 (Digital Twin brief, section 07, requirement 20): a stated age of 18 or more AND no under-18 age band.
+// A missing age is not an adult (missing is never consent), and a profile whose band says under 18 is treated as under
+// 18 even when the age field disagrees (the safer reading) [J].
+export const isAdult = S => +S?.profile?.age >= 18 && S?.profile?.ageBand !== 'under18';
 
 /** One row with only the fields this feature knows (13 Dec 2026 review, skin-genetics.md P1 family): a name, a note or any
  *  other field is never stored. null when the condition isn't on the list. */
@@ -301,6 +304,9 @@ export function forCoach(S) {
 /** For js/sync.js: undefined = leave the coach copy alone; null = clear it; an object = send it. */
 export function shareForSync(S) {
   if (S?.familyUnshare || S?.family?.share?.state === 'withdrawing') return null;
+  // 25 Dec 2026: a profile that is no longer an adult's (age corrected, or unknown) must not leave an earlier copy with
+  // the coach: clear it, never "leave it alone".
+  if (!isAdult(S) && S?.family?.share?.sent) return null;
   const c = forCoach(S); if (!c) return undefined;
   const last = S.family.share.sent;
   return last && JSON.stringify(last) === JSON.stringify(c) && S.family.share.state === 'delivered' ? undefined : c;
@@ -337,7 +343,7 @@ export function getFamilySignals(S, o = {}) {
 export function tile(S) {
   // No entry point for under-18s: saving is blocked, so no tile and no "start" prompt (13 Dec 2026 review).
   // Unknown age keeps the tile (the screen asks); only a known age under 18 hides it.
-  const age = S?.profile?.age; if (age != null && age !== '' && Number.isFinite(+age) && +age < 18) return null;
+  const age = S?.profile?.age; if (S?.profile?.ageBand === 'under18' || (age != null && age !== '' && Number.isFinite(+age) && +age < 18)) return null;
   const h = history(S), n = h.rows.length;
   if (h.status === 'reported') return { id: 'family', title: 'Family history', go: 'family', at: h.at, value: `${n}`, unit: n === 1 ? 'entry noted' : 'entries noted', sub: 'Private to you', dir: null };
   if (h.status === 'unanswered') return { id: 'family', title: 'Family history', go: 'family', at: null, value: null, unit: '', sub: null, dir: null };

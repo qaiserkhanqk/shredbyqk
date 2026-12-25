@@ -115,7 +115,10 @@ async function doRun(p) {
     await c.close(); }
 
   /* ---------- C. Practice guards (switch on) ---------- */
-  const { c, p, errs } = await context(b, { on: true });
+  // 25 Dec 2026, deliberate change (Digital Twin brief, requirement 20; tests/tw-senses.test.mjs): the practice opens
+  // only after an explicit No to the sudden-hearing question (a blank is not a No). These contexts now save that No
+  // first. Was: the card and the Start button were there with every question blank.
+  const { c, p, errs } = await context(b, { on: true, seed: `S => { S.senses = { answers: { suddenEar: false } }; }` });
   await go(p, 'senses'); await p.waitForSelector('#seHearing:not([hidden]) [data-sehearing]', { timeout: 15000 });
   check('C: card reads Listening practice and claims no hearing check', await p.evaluate(() => { const t = document.querySelector('#seHearing').innerText; return /Listening practice/.test(t) && /cannot check your hearing/.test(t) && !/Check your hearing in noise/.test(t); }));
   await p.click('[data-sehearing]'); await p.waitForSelector('#hearing.on #hrnIntro [data-hrnstart]', { timeout: 15000 });
@@ -148,7 +151,7 @@ async function doRun(p) {
   await p.evaluate(() => { window.__shred.S.senses = { answers: { suddenEar: true } }; });
   await p.click('#hrnRun [data-hrnkey="4"]'); await p.waitForTimeout(300);
   check('C new urgent answer mid-run: run stops, urgent action shown, nothing saved', await loops(p) === 0 && await runs(p) === 0 && await p.evaluate(() => document.querySelector('#hrnOff').innerText.includes('Get medical help immediately.') && document.querySelector('#hrnMain').hidden));
-  await p.evaluate(() => { window.__shred.S.senses = { answers: {} }; window.__shred.tab('senses'); window.__shred.tab('hearing'); }); await p.waitForTimeout(500);
+  await p.evaluate(() => { window.__shred.S.senses = { answers: { suddenEar: false } }; window.__shred.tab('senses'); window.__shred.tab('hearing'); }); await p.waitForTimeout(500); // 25 Dec 2026: an explicit No, not a blank
   await startRun(p); await keysReady(p);
   const four = await p.evaluate(() => { const k = n => document.querySelector(`#hrnRun [data-hrnkey="${n}"]`); for (const n of [1, 2, 3]) k(n).click(); const after3 = !!k(1)?.disabled; k(4)?.click(); k(5)?.click();
     return { after3, slots: [...document.querySelectorAll('#hrnTyped .hrn-slot')].map(s => s.textContent).join('') }; });
@@ -168,12 +171,12 @@ async function doRun(p) {
   await shot(p, 'after-08-practice-done-390.png');
   check('D: no page errors', !errs.length, errs.join(' | '));
   await c.close();
-  { const { c, p } = await context(b, { on: true, seed: `S => { S.hearing = { runs: [{ at: Date.now() - 864e5 * 9, srt: -9, practice: false }, { at: Date.now() - 864e5 * 2, srt: 1.5, practice: false }] }; }` });
+  { const { c, p } = await context(b, { on: true, seed: `S => { S.senses = { answers: { suddenEar: false } }; S.hearing = { runs: [{ at: Date.now() - 864e5 * 9, srt: -9, practice: false }, { at: Date.now() - 864e5 * 2, srt: 1.5, practice: false }] }; }` });
     await go(p, 'hearing');
     const t = await p.evaluate(() => document.querySelector('#hearing').innerText);
     check('D old results: stored scores from the 18 Dec build show no number, change or "book a hearing test"', !/dB|1\.5|-9|book|worse|better|starting point/i.test(t) && /Sessions finished: 2/.test(t), t.slice(0, 400));
     await c.close(); }
-  { const { c, p } = await context(b, { on: true, failDigit: true });
+  { const { c, p } = await context(b, { on: true, failDigit: true, seed: `S => { S.senses = { answers: { suddenEar: false } }; }` });
     await go(p, 'hearing'); await tick(p); await p.click('[data-hrnstart]'); await p.waitForTimeout(1500);
     check('C failed playback (a missing digit file): no run, nothing saved, no sound', await runs(p) === 0 && await loops(p) === 0 && await p.evaluate(() => document.querySelector('#hrnRun').hidden));
     await c.close(); }
