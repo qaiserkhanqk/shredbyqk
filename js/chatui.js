@@ -23,6 +23,7 @@ import { parseMeal } from './foodtext.js';
 import { readFlags } from './cycle/flags.js';
 import * as MU from './maternal-urgent.js'; // urgent warning signs in pregnancy and after a birth: the neutral exercise hold (25 Dec 2026)
 import * as AP from './assistant-policy.js'; // the one shared safety and intent policy, and the honest "nobody is connected" wording (23 Dec 2026)
+import * as TRIP from './trip.js'; // "I'm going to Dubai for three days": one combined preview, Accept / Review / Keep current (25 Dec 2026)
 import * as OUT from './chat-outbox.js'; // message states, merge by stable key, retry, the recovery poll (25 Dec 2026, Brief 01 section 5)
 import { chatGuard } from './supplements.js'; // the shared dose gate on every assistant reply (20 Dec 2026)
 export { DEMO_CHAT };
@@ -120,6 +121,7 @@ export function initChat(x) {
   $('#chatSpeak').onchange = e => { X.S.chatSpeak = e.target.checked; X.persist(); if (e.target.checked) { const last = [...rows].reverse().find(r => r.sender !== 'client'); if (last) play(last); } };
   $('#chatThread').onclick = e => {
     const g = e.target.closest('[data-chatgo]'); if (g) { closeChat(); X.go?.(g.dataset.chatgo); return; }
+    const tp = e.target.closest('[data-trip]'); if (tp) { const [what, id] = tp.dataset.trip.split('|'), r = rows.find(x => String(x.id) === id); if (!r?.trip) return; try { tripTap(r, what); } catch (err) { console.warn('trip', err); r.tripDone = 'That could not be applied, so nothing was changed.'; } if (!live()) store.set(DEMO_CHAT, rows.slice(-200)); return render(); }
     const rt = e.target.closest('[data-chatretry]'); if (rt) { const r = rows.find(x => x.key === rt.dataset.chatretry); if (r && r.state === 'failed') { r.hold = false; r.tries = 0; r.state = 'queued'; render(); pump(); } return; }
     const un = e.target.closest('[data-chatundo]');
     if (un) { const r = rows.find(x => String(x.id) === un.dataset.chatundo); if (!r?.undo) return; const ok = X.unheard?.(r.undo); r.undone = ok ? 'Undone: back as it was.' : 'Could not undo just now.'; if (ok) delete r.undo; if (!live()) store.set(DEMO_CHAT, rows.slice(-200)); return render(); }
@@ -180,7 +182,7 @@ function render() {
   // The small line under a message of theirs: what is known about it right now, and Retry when it did not go.
   const stateOf = (r, i) => { if (r.sender !== 'client' || !r.key) return ''; const line = OUT.stateLine(r, { coachName: coachName(), botName: botName(), replied: rows.slice(i + 1).some(x => x.sender !== 'client') });
     return line ? `<span class="muted small chat-state" data-state="${esc(r.state)}" role="status">${esc(line)}${r.state === 'failed' ? ` <button type="button" class="linkbtn" data-chatretry="${esc(r.key)}">Try again</button>` : ''}</span>` : ''; };
-  body.innerHTML = rows.length ? rows.map((r, i) => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${stateOf(r, i)}${r.sender === 'assistant' ? `<span class="muted small chat-auto">${esc(AP.AUTOMATED_LABEL)}</span>` : ''}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}${r.undo && !r.undone ? `<button type="button" class="chat-go ghost" data-chatundo="${esc(r.id)}">Undo</button>` : r.undone ? `<span class="muted small">${esc(r.undone)}</span>` : ''}${r.acts?.length && !r.actDone ? `<span class="chat-acts">${r.acts.map((x, i) => `<button type="button" class="chat-go${i ? ' ghost' : ''}" data-chatpa="${esc(r.id)}|${i}">${esc(x.label)}</button>`).join('')}</span>` : ''}${r.act && !r.actDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-chatact="${esc(r.id)}">${r.act.type === 'start' ? 'Start today\'s session' : 'Add to today'}</button><button type="button" class="chat-go ghost" data-chatfix="${esc(r.id)}">${r.act.type === 'start' ? 'Change' : 'Fix it'}</button></span>` : r.actDone ? `<span class="muted small">${esc(r.actDone)}</span>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
+  body.innerHTML = rows.length ? rows.map((r, i) => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${stateOf(r, i)}${r.sender === 'assistant' ? `<span class="muted small chat-auto">${esc(AP.AUTOMATED_LABEL)}</span>` : ''}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}${r.undo && !r.undone ? `<button type="button" class="chat-go ghost" data-chatundo="${esc(r.id)}">Undo</button>` : r.undone ? `<span class="muted small">${esc(r.undone)}</span>` : ''}${r.acts?.length && !r.actDone ? `<span class="chat-acts">${r.acts.map((x, i) => `<button type="button" class="chat-go${i ? ' ghost' : ''}" data-chatpa="${esc(r.id)}|${i}">${esc(x.label)}</button>`).join('')}</span>` : ''}${r.trip && !r.tripDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-trip="accept|${esc(r.id)}">Accept</button>${r.tripReviewed ? '' : `<button type="button" class="chat-go ghost" data-trip="review|${esc(r.id)}">Review</button>`}<button type="button" class="chat-go ghost" data-trip="keep|${esc(r.id)}">Keep current</button></span>` : r.trip ? `<span class="muted small" role="status">${esc(r.tripDone)}</span>${r.tripId ? `<button type="button" class="chat-go ghost" data-trip="cancel|${esc(r.id)}">Cancel trip plan</button>` : ''}` : ''}${r.act && !r.actDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-chatact="${esc(r.id)}">${r.act.type === 'start' ? 'Start today\'s session' : 'Add to today'}</button><button type="button" class="chat-go ghost" data-chatfix="${esc(r.id)}">${r.act.type === 'start' ? 'Change' : 'Fix it'}</button></span>` : r.actDone ? `<span class="muted small">${esc(r.actDone)}</span>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
     : `<p class="muted small chat-empty">${esc(AP.chatEmpty({ live: live(), coachName: coachName() }))}</p>`;
   // "is typing" only while a reply is really being written: a request to the assistant is in flight, or (signed out)
   // the preview's own reply is on its way. It is never shown just because time has not run out (25 Dec 2026).
@@ -334,6 +336,9 @@ async function send() {
   }
   // Remember what they mention (a sore hip, a match on Saturday, a bad night) so QK can check on it later (js/care.js).
   try { X.hear?.(text); } catch {}
+  // A short trip: one combined preview for those dates only. Nothing is written until Accept (js/trip.js).
+  { let tr = null; try { tr = tripTurn(text); } catch (e) { console.warn('trip', e); }
+    if (tr) { rows.push(mine, tr); if (!live()) store.set(DEMO_CHAT, rows.slice(-200)); justSent = true; return render(); } }
   // "I don't like daal" / "fish nahi khata": remembered (food memory), and the plan stops suggesting it.
   if (!needsQK(text) && X.dislike && saysDislike(text)) {
     const added = X.dislike(text);
@@ -441,6 +446,31 @@ async function send() {
   Object.assign(mine, { id: o.id, key: o.key, state: o.state, tries: 0 });
   rows.push(mine); justSent = true; keepUnsent(); render();
   pump();
+}
+
+/* ---------- A short trip (js/trip.js) ---------- */
+let tripWait = null; // a trip still waiting on its one question
+function tripTurn(text) {
+  if (!X.trip || needsQK(text)) return null;
+  const now = Date.now(), t = tripWait ? TRIP.answerTrip(tripWait, text, { now }) : TRIP.parseTrip(text, { now });
+  if (!t.isTrip) return null;
+  const mk = (body, extra = {}) => ({ id: 'trip' + now, sender: 'assistant', body, created_at: new Date().toISOString(), ...extra });
+  if (t.tooLong) { tripWait = null; return mk('That is longer than a short trip, so I will not change your plan for it by myself. Use "Change my plan" in Training, or ask your coach, and it can be set up properly for the time you are away.'); }
+  if (t.ask) { if (tripWait && tripWait.asked === t.ask) { tripWait = null; return null; } tripWait = { ...t, asked: t.ask }; return mk(t.ask); } // one short question; if the next message does not answer it, it is treated as a new message
+  tripWait = null;
+  const p = TRIP.plan(X.S, t, { now, ...X.trip.ctx() }); if (!p) return null;
+  return mk(TRIP.previewText(p), { trip: p, tripAsk: t });
+}
+function tripTap(row, what) {
+  const now = Date.now(), ctx = X.trip.ctx();
+  if (what === 'review') { row.body = TRIP.previewText(row.trip, { full: true }); row.tripReviewed = true; return; }
+  if (what === 'keep') { TRIP.keepCurrent(X.S, row.trip, now); X.persist(); row.tripDone = 'Nothing changed. Your plan is as it was.'; return; }
+  if (what === 'cancel') { const r = X.trip.cancel(row.tripId); row.tripDone = r.ok ? r.line : 'That trip plan is no longer on.'; row.tripId = null; return; }
+  const online = navigator.onLine !== false, rebuild = () => TRIP.plan(X.S, row.tripAsk, { now, ...ctx });
+  const r = TRIP.accept(X.S, row.trip, { now, gate: ctx.gate, online, rebuild });
+  if (r.ok) { row.tripId = r.trip.id; row.tripDone = `Done: on for ${r.trip.title}. Your usual plan comes back by itself afterwards.${online ? '' : ' Saved on this phone; no connection was needed.'}`; X.trip.changed(); return; }
+  if (r.fresh) { row.trip = r.fresh; row.tripReviewed = false; row.body = `${r.reason === 'hold' ? 'Something changed since I showed you this, so here it is again.' : r.reason === 'expired' ? 'That preview was from a while ago. Here is today\'s.' : 'Your plan changed since I showed you this. Here is the new preview.'}\n${TRIP.previewText(r.fresh)}`; return; }
+  row.tripDone = 'That could not be applied, so nothing was changed.';
 }
 
 /* ---------- AI replies: ask once (Apple 5.1.2(i), 14 Dec 2026) ---------- */

@@ -363,6 +363,7 @@ import * as OPP from './opportunity.js';
 import { workingSetCounts } from './evidence.js'; // 23 Dec 2026 (Codex P5): the open workout's count uses the shared evidence contract
 import * as WEV from './workout-evidence.js'; // session outcome records (S.opportunities), 17 Dec 2026
 import * as BRK from './barrier.js';
+import * as TRIP from './trip.js'; // a short trip as one dated change: accept, review or keep current (25 Dec 2026, Brief 01 section 4)
 import { initChanged, openChanged } from './changed-ui.js'; // "Something changed?" on the Today card (17 Dec 2026) // plan revisions + dated one-off changes; confirmed misses only (QK master prompt rev 3, 17 Dec 2026)
 import { initMindView } from './mindview.js'; // Mind: Mental Health / Brain Optimisation, last choice remembered on this phone (launch brief §06)
 import * as HH from './healthhub.js'; // Health tab: Mind and Longevity in one place (UX & retention master brief, 16 Dec 2026)
@@ -3725,7 +3726,7 @@ async function checkReminder() {
 // turns them back on.
 const nativeLN = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications) || null;
 const trainedDaySet = () => new Set([...S.sessions.filter(x => !x.demo), ...(S.checkins || [])].map(x => new Date(x.at).toDateString()));
-const gateSkip = d => gateNow(d.getTime())?.exercise === false; // the activity gate's answer for that day
+const gateSkip = d => gateNow(d.getTime())?.exercise === false || TRIP.remindersQuiet(S, OPP.todayKey(d.getTime())); // the activity gate's answer for that day; a trip day the member accepted is quiet too, and is never a miss (25 Dec 2026)
 const trainMisses = () => trainMissCount(S, { leadMin: EXP.leadNow(S), skip: gateSkip }); // 23 Dec 2026 (Codex P6): a held day is not a miss
 let trainSig = null;
 async function syncTrainReminders(force = false) {
@@ -3962,7 +3963,7 @@ function chatHeard(text) {
   return r;
 }
 function chatUnheard(u) { const ok = HEAR.revert(S, u); if (ok) { persist(); try { renderLaterQ(); askUI.render(); renderFood?.(); renderCalm?.(); } catch {} } return ok; }
-initChat({ heard: chatHeard, unheard: chatUnheard, hear: t => { try { if (care.hear(S, t, Date.now(), { areaOf: careAreaOf }).length) persist(); } catch (e) { console.warn('care hear', e); } }, sport: paSport, triage: paTriage, paDo, startToday: paStart, changeSport: paChange, lifeReply: t => lifeReply(t), cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, previewMeal: chatPreviewMeal, fixMeal: chatFixMeal, removeFood: chatRemoveFood, makePlan: chatMakePlan, dislike: chatDislike, supplements: chatSupplements, suppGate }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
+initChat({ heard: chatHeard, unheard: chatUnheard, hear: t => { try { if (care.hear(S, t, Date.now(), { areaOf: careAreaOf }).length) persist(); } catch (e) { console.warn('care hear', e); } }, sport: paSport, triage: paTriage, paDo, startToday: paStart, changeSport: paChange, lifeReply: t => lifeReply(t), cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, previewMeal: chatPreviewMeal, fixMeal: chatFixMeal, removeFood: chatRemoveFood, makePlan: chatMakePlan, dislike: chatDislike, supplements: chatSupplements, suppGate, trip: { ctx: tripCtx, changed: () => { persist(); tripTick(); try { syncTrainReminders(true); } catch {} }, cancel: tripCancel } }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
 // Menus QK approved or restaurants verified (everyone gets them, coach or not), and QK's answer on menus this client sent.
 // At most every 6 hours unless a sent menu is still waiting or a sync asks for it.
 async function menusNow(force = false) {
@@ -6869,6 +6870,38 @@ function decisionChangesToday() {
 // Blood pressure belongs to Longevity, which only its own modules may read (tests/lg-privacy.test.mjs), so its record is
 // re-read through the Longevity screen's module, just after start. Only the neutral hold (time and level) comes back.
 setTimeout(() => { import('./longevity-ui.js').then(m => { if (m.syncUrgentAtStart?.(S, Date.now())) { persist(); try { renderToday(); } catch { /* Home not drawn yet */ } } }).catch(e => console.warn('bp sync', e)); }, 1200);
+// A trip the member accepted (js/trip.js). Each time the app is opened or seen again: close trips whose dates have
+// passed, and apply TODAY's part through the one today-only writer, only if today's session is not done, the coach
+// has not set today and nothing says stop. Nothing runs while the phone is closed: a missed day is simply picked up
+// on the next open, and a day that has gone is left as it was.
+function tripCtx() {
+  const key = OPP.todayKey(); let done = false, may = { ok: true };
+  try { done = obLiveWorkout() || !!OPP.range(S, key, key)[0]?.done; } catch { /* no record yet */ }
+  try { may = DEC.mayDo('shorter-today'); } catch { /* no decision yet */ }
+  return { gate: gateNow(), mayChange: may, done, homeUtcHours: -new Date().getTimezoneOffset() / 60 };
+}
+function renderTripLine() {
+  const el = $('#tripLine'); if (!el) return;
+  let h = null; try { h = TRIP.homeLine(S); } catch { h = null; }
+  el.hidden = !h; el.innerHTML = h ? `${esc(h.text)} <button type="button" class="linkbtn" data-tripcancel="${esc(h.id)}">Cancel trip plan</button>` : '';
+}
+function tripTick() {
+  try {
+    const was = JSON.stringify(S.trips || null), f = TRIP.finish(S), a = TRIP.applyDay(S, { now: Date.now(), ...tripCtx() });
+    if (JSON.stringify(S.trips || null) !== was || a.applied) persist();
+    if (f.line) toast(f.line); else if (a.applied) toast(a.line);
+    if (a.applied || f.ended.length) { try { renderHome(); renderTrain(); syncTrainReminders(true); } catch (e) { console.warn('redraw after trip', e); } }
+  } catch (e) { console.warn('trip', e); }
+  renderTripLine();
+}
+function tripCancel(id) {
+  const r = TRIP.cancel(S, id, { done: tripCtx().done }); if (!r.ok) return r;
+  persist(); toast(r.line); try { renderHome(); renderTrain(); syncTrainReminders(true); } catch (e) { console.warn('redraw after trip', e); }
+  renderTripLine(); return r;
+}
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-tripcancel]'); if (b && b.closest('#tripLine')) tripCancel(b.dataset.tripcancel); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tripTick(); });
+setTimeout(tripTick, 1500); setInterval(tripTick, 15 * 60e3); // day rollover while the app stays open
 TWH.initTwinHome({ S: () => S, persist: () => persist(), toast: m => toast(m), openSheet: h => openSheet(h), closeSheet: () => closeSheet(), go: id => tab(id), see: sel => { const el = $(sel); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.querySelector('button, input')?.focus({ preventScroll: true }); }, help: () => tab('help'),
   refresh: () => { rawMemo.key = null; try { renderToday(); } catch (e) { console.warn('refresh', e); } }, decision: () => DEC.current(), mayDo: a => DEC.mayDo(a), openTime: () => DEC.openTimeToday(), changes: () => decisionChangesToday() });
 DEC.initDecision({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), closeSheet: () => closeSheet(),
