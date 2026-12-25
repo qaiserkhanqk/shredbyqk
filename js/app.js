@@ -68,7 +68,7 @@ import { MotionTracker, romSummary, torsoLen } from './motion.js';
 import { analyseGait } from './gait.js';
 import { analyseJumps } from './jump.js';
 import { testAverage, jumpDayReadiness, historyLine as jumpLine, basisLine as jumpBasis, WHY as JUMP_WHY, SOURCE as JUMP_SOURCE } from './jump-avg.js'; // build 2, 23 Dec 2026: the day's average, not the best
-import { analyseSingleLegSquat } from './kneetest.js';
+import { analyseSingleLegSquat, kneeSay } from './kneetest.js';
 import { BarTracker, estimate1RM, velocityZone, speedLabel } from './vbt.js';
 import { practiceNote } from './measure-quality.js';
 import { scaleFromPlate, scaleFromHeight, assessQuality, measuredFps, nearSideJoints, majorityView, timingPrecision } from './measure.js';
@@ -3089,8 +3089,9 @@ function finishTest() {
     S.knees ||= [];
     if (!demo) { const kt = { at: Date.now(), L: r.legs.L?.meanFppa ?? null, R: r.legs.R?.meanFppa ?? null, quality: q.score }; S.knees.push(kt); if (S.rehab?.active && regionOf(COND[S.rehab.active.cond]).leg) (S.rehab.active.kneeTests ||= []).push(kt); persist(); } // 21 Dec 2026: only a leg plan keeps it (B1-5)
     box.innerHTML = qHTML + slsHTML(r);
-    const issues = r.findings.filter(f => !f.ok);
-    say(issues.length ? `Knee test done. ${issues[0].title}. I've added the fixes below.` : 'Knee test done. Good knee control on both legs.', { id: 'sls_done_' + Date.now(), priority: 'high' });
+    // 25 Dec 2026 (Digital Twin brief, requirement 12): the spoken line comes from js/kneetest.js. It used to say "Good
+    // knee control on both legs" whenever nothing was flagged, even with one leg recorded.
+    say(kneeSay(r), { id: 'sls_done_' + Date.now(), priority: 'high' });
   }
   tab('gait'); renderTestHistory(); box.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
