@@ -4,8 +4,7 @@
 `docs/founder/2026-12-23/competitor-matrix.csv` and `docs/audit/2026-12-22/build2-longevity.md` (public information).
 No score is given: a department is "built out" when every gap code can close is closed and tested.
 
-**Status: eight of the nine gaps are built and tested (25 Dec 2026, branch `claude/5s-longevity`, not merged, not
-pushed). Not built: item 1, showing the marker notes. Re-reading the code showed it needs a clinician first: the notes
+**Status: eight of the nine gaps are built, tested and merged into `claude/five-star` (25 Dec 2026, cache v334). Marker notes wait for a clinician. Not pushed, not on a phone.** Not built: item 1, showing the marker notes. Re-reading the code showed it needs a clinician first: the notes
 file is held off the phone on purpose by a test. Details in sections 3 to 6. Four new switches, all off.**
 
 ## 1. What is already there (read from the code on 25 Dec)

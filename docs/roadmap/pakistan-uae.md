@@ -4,7 +4,7 @@
 Dubai or Abu Dhabi finds the app made for them. No score is given: a department is "built out" when every gap code can
 close is closed and tested.
 
-**Status: built out on branch `claude/5s-pkuae` (25 Dec 2026). Not merged, not pushed, not on a phone.**
+**Status: built out and merged into `claude/five-star` (25 Dec 2026, cache v334). Air quality and more Urdu need QK. Not pushed, not on a phone.**
 14 of the 16 gaps are built and tested (section 3). The two that are not, air quality (5) and more Urdu (13), need an
 outside data service and a native Urdu reader: they are under Needs QK. One new switch, `faithReminders`, ships off.
 Still open before anyone relies on it: the full unit and browser suites were not run (364 of 733 unit files

@@ -4,7 +4,7 @@
 list. No score is given: a department is "built out" when every gap code can close is closed and tested, and the rest
 is listed under **Needs QK**.
 
-**Status: not yet "built out": two small look-ups remain.** Everything else that code can close without an outside
+**Status: merged into `claude/five-star` (25 Dec 2026, cache v334); not yet "built out": two small look-ups remain (cornflakes, whey).** Everything else that code can close without an outside
 account, a licensed data file or a clinician is built and tested (rounds 1 and 2, both 25 December), behind seven
 switches that are off and wait for QK (section 7). What remains for code: the USDA rows for cornflakes and whey powder
 (section 6, item 3). The USDA's free look-up allowance ran out on 25 December, tried three times, so they were not
