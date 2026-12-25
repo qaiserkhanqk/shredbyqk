@@ -97,7 +97,7 @@ function draw(html) {
   X.openSheet(`<div id="clubSheet" class="stack">${html ?? render()}</div>`);
   const body = document.getElementById('rsheetBody'); if (body) body.onclick = click;
 }
-const back = (label = 'Back') => `<button type="button" class="linkbtn" data-club="go:home">‹ ${label}</button>`;
+const back = (label = 'Community') => `<button type="button" class="linkbtn" data-club="go:home">‹ ${label}</button>`;
 function render() {
   const err = view.err ? `<p class="err small" role="alert">${esc(view.err)}</p>` : ''; view.err = '';
   if (!uid()) return `<h2 class="display h2">Community</h2><p class="muted small">${esc(SAY.signin)}</p><button type="button" class="ghost" data-club="personal">Short on time? Use my own option</button>`;
