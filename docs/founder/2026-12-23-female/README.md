@@ -151,12 +151,13 @@ All with `NODE_PATH=/Users/qaiserkhan/shredbyqk-device/node_modules`. Unit tests
 | Passed on a plain rerun, nothing changed (30-second page-load timeouts on a busy machine) | 13 | `sport-depth`, `longevity-depth-ui`, `viewer-lifecycle`, `ux-nav`, `perf-lab`, `athlete-lab`, `voicetier-ui`, `train-flow`, `train-personal`, `train-guards-ui`, `combine-dropjump`, `perflab-history-ui`, `replay-gap` |
 | Older test tapped the old sign-up order or met the new card; test updated with a dated comment; passes | 6 | `onboarding-ui`, `signup-short`, `ease-ui`, `hybrid-ui`, `sport-levels`, `plan-acceptance` |
 | Fails the same way on the starting commit (older problem, not touched) | 2 | `cycle-ui-premenstrual` (5 of 7), `owner-restore` (1) |
-| **Still not passing, not settled** | 2 | `e2e`, `ease-audit` |
+| Settled on 25 Dec: both pass (detail below) | 2 | `e2e` (378 of 378), `ease-audit` (647 of 647) |
 
 - Also updated for the new order and passing when run alone: `signup-nine`, `a11y`, `rehab-journey`, `screens-flow`.
 - `signup-branches.cjs` passed in the first pass, then failed 2 checks when run alone, and fails the same 2 on the starting commit. It is unsteady and older than this work.
-- `e2e.cjs`: its sign-up part needed the new order and now gets through it. Three later runs each stopped at a different place (a page reload, then the pose scanner's message), with the machine's load between 27 and 90. A fourth run got further (to a workout-logging step, line 540 of 600 or so) and stopped on another 30-second wait. Four runs, four different places, none in sign-up. I could not get one clean run, so I cannot say it passes. It needs one run on a quiet machine: `node tests/e2e.cjs`.
-- `ease-audit.cjs`: updated to measure the new card as its own screen. Its one full run after that reported 43 of 632 checks failed, starting with a page reload timing out. A second run stopped at a page reload before measuring anything. Not settled for the same reason; rerun on a quiet machine: `node tests/ease-audit.cjs`. The new card's own ease budget has not been judged.
+- `e2e.cjs` (settled 25 Dec): its sign-up part needed the new order and now gets through it. On 23 Dec four runs each stopped on a 30-second wait at a different place, none in sign-up, with the machine's load between 27 and 135. On 25 Dec three more runs under load 27 to 180 did the same (lines 189, 540 and a page reload). The starting commit, run under the same load, also stopped on a 30-second wait (line 873 after 241 checks), so the test is unsteady on a busy machine before this work too. When the load fell to about 10, it ran to the end on this branch: **378 of 378 pass**. Nothing in the test was changed on 25 Dec.
+- `ease-audit.cjs` (settled 25 Dec): this one had a real miss of mine. The new card is measured as its own sign-up screen, which makes 8 sign-up views, and the bookkeeping check that counts them still expected 7. The starting commit passes all 644 even under load, which is what showed it. The count is now 8, with a dated comment. Run again on this branch: **647 of 647 pass**. The earlier attempts that stopped at a page reload were the busy machine.
+- The new card passes the ease checks at all three sizes (390 wide, 320 wide, 390 with large text): no small target, overflow, cut-off text, unnamed control, overlap or contrast failure.
 - `a11y.cjs` now runs the accessibility check on the new card too: all 35 pass.
 - No timeout was raised and no check was removed anywhere.
 
@@ -264,7 +265,7 @@ Your earlier decisions won where the brief said otherwise. Please confirm or cha
 - **Main Bloods upload** shows the plain DNA message now, but not the new "what we read" coverage line.
 - **No screen test** for the Hormones stage chips or the DNA message.
 - **Under-18 sign-up** in the new screen test stops earlier than the health step (a 30-second wait). The check that no card is shown still passes.
-- **The machine was very busy** (other chats; load average up to 135). `e2e.cjs` and `ease-audit.cjs` could not be settled. Section 8 has the detail.
+- **The machine was very busy** (other chats; load average up to 180). `e2e.cjs` and `ease-audit.cjs` could not be settled on 23 Dec; both were settled on 25 Dec and pass. Section 8 has the detail. `e2e.cjs` remains unsteady on a busy machine, on the starting commit as well.
 - **Older screen tests that fail on the starting commit too**: `cycle-ui-premenstrual`, `owner-restore`, and at times `signup-branches`. Not fixed here.
 - **`tests/master12-*`** audit files exit with "GAP" lines. Master 12 A gives "56 PASS, 25 GAP of 81", the same as before this work. They are not in the test chains.
 - `docs/clinical-review/genes.md` and `bloods.md`: running their older generator tools drops the new sections. Run `node tools/bloods-coverage.mjs` after the bloods one.
