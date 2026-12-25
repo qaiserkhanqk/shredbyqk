@@ -23,6 +23,20 @@
 //   microsSupplements  The member's own supplements beside the food figures on the "Vitamins and minerals" card, and one
 //                 line when food and supplements together pass an upper level (js/micros-supp.js, five-star roadmap
 //                 batch 4, 25 Dec 2026). OFF by default: QK decides. Off: the card reads food only, as before.
+//   microsGapFoods  Everyday foods for the nutrients the member's 7-day average runs under, with her diet, allergy and
+//                 condition rules applied (js/micros-gap.js, 25 Dec 2026). OFF by default: QK decides. Off: no such block.
+//   microsTrend   The last 4 or 12 weeks of the eight main vitamins and minerals, week by week (js/micros-trend.js,
+//                 25 Dec 2026). OFF by default. Off: the card has "Today" and "7-day average" only, as before.
+//   microsPackagedSodium  A scanned packaged food's own label sodium counts in the card's sodium line
+//                 (js/micros-main.js sodiumFloor, 25 Dec 2026). OFF by default. Off: the line is as before.
+//   microsUrdu    The card's own lines in Urdu when the member reads the app in Urdu (js/micros-ur.js, 25 Dec 2026).
+//                 OFF by default: the Urdu has NOT been read by a native reader. Off: the card stays in English.
+//   microsDoctorTargets  A field on each nutrient for the daily target the member's own doctor or dietitian gave her; that
+//                 row is then measured against it (js/micros-target.js, 25 Dec 2026). OFF by default: QK decides.
+//                 Off: no field, and a saved target is ignored.
+//   suppCheckFullFood  "Check what I take" reads its "enough from food" from every recipe ingredient with a figure
+//                 (js/micros.js) instead of 10 plain foods (js/suppcheck.js foodIntake, 25 Dec 2026). It would change
+//                 supplement verdicts, so it is OFF and must stay off until a clinician has agreed it.
 //   render3d      3D anatomy rendering. Not a new switch: it is MOVEMENT_FLAGS.anatomyViewer in js/move-contract.js,
 //                 read here under a launch name so there is one list.
 import { MOVEMENT_FLAGS, moveFlag } from './move-contract.js';
@@ -34,6 +48,12 @@ export const LAUNCH_FLAGS = Object.freeze({
   shortPlan: true,   // 20 Dec 2026: QK "Turn on everything"
   studioShell: true, // 20 Dec 2026: QK "Turn on everything"
   microsSupplements: false, // 25 Dec 2026: new, waits for QK (docs/roadmap/micronutrients.md)
+  microsGapFoods: false, // 25 Dec 2026: new, waits for QK
+  microsTrend: false, // 25 Dec 2026: new, waits for QK
+  microsPackagedSodium: false, // 25 Dec 2026: new, waits for QK
+  microsUrdu: false, // 25 Dec 2026: new, waits for QK and a native Urdu reader
+  microsDoctorTargets: false, // 25 Dec 2026: new, waits for QK
+  suppCheckFullFood: false, // 25 Dec 2026: new; changes supplement verdicts, so it waits for a clinician
 });
 export const LAUNCH_NAMES = Object.freeze([...Object.keys(LAUNCH_FLAGS), 'render3d']);
 

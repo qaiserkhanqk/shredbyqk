@@ -333,14 +333,20 @@ const median = a => { const s = [...a].sort((x, y) => x - y), n = s.length; retu
  *   A food with no vitamin or mineral figures adds nothing, so the totals can only be too LOW: the app may fail to
  *   say "enough from food", but it cannot say it wrongly because of a gap in the table.
  */
-export function foodIntake(log = [], { now = Date.now(), MICRO = {}, weightKg = null, fishDays = null } = {}) {
+// entryMicro (25 Dec 2026, switch suppCheckFullFood, OFF by default and waiting for a clinician): a function that gives
+// one log entry's vitamins and minerals from ALL its recipe ingredients ({ key: amount }, js/micros.js entryMicros), in
+// place of the 10-row table. It reads far more of the food, so "enough from food" would be said more often; that is a
+// change to supplement verdicts, which is why it ships off. The rule above still holds with it: an ingredient with no
+// figure adds nothing, so the total can only be too low.
+export function foodIntake(log = [], { now = Date.now(), MICRO = {}, weightKg = null, fishDays = null, entryMicro = null } = {}) {
   const by = new Map();
   for (const e of log || []) {
     if (!(e?.at <= now) || now - e.at > FOOD.days * 864e5) continue;
     const d = new Date(e.at).toDateString(), day = by.get(d) || { n: 0, protein: 0, micro: {} };
     day.n++; day.protein += +e.protein || 0;
     const m = e.ref && MICRO[`${e.ref.t}:${e.ref.id}`], g = +e.opts?.grams;
-    if (m && g > 0) for (const [k, v] of Object.entries(m)) if (v != null) day.micro[k] = (day.micro[k] || 0) + v * g / 100;
+    if (typeof entryMicro === 'function') { let x = null; try { x = entryMicro(e); } catch { x = null; } for (const [k, v] of Object.entries(x || {})) if (Number.isFinite(v) && v > 0) day.micro[k] = (day.micro[k] || 0) + v; }
+    else if (m && g > 0) for (const [k, v] of Object.entries(m)) if (v != null) day.micro[k] = (day.micro[k] || 0) + v * g / 100;
     by.set(d, day);
   }
   const days = [...by.values()].filter(d => d.n >= FOOD.minEntries);

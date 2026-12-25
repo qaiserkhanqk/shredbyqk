@@ -234,10 +234,10 @@ const round = v => (v >= 100 ? Math.round(v) : v >= 10 ? Math.round(v * 10) / 10
 export function rows(res, reference) {
   const out = NUTRIENTS.map(nu => {
     const x = res?.n?.[nu.key], ref = reference?.ref?.[nu.key] ?? null, kind = REF_KIND[nu.key] || 'RDA';
-    if (!x || !x.shown) return { ...nu, state: 'gap', amount: null, ref, pct: null, kind, sharePct: x ? Math.round((x.share || 0) * 100) : 0, text: 'not in our data' };
+    if (!x || !x.shown) return { ...nu, state: 'gap', amount: null, ref, pct: null, kind, sharePct: x ? Math.round((x.share || 0) * 100) : 0, text: 'not in our data', ...(reference?.own?.[nu.key] ? { own: true } : {}) };
     const amount = round(x.amount), pct = ref ? Math.round(x.amount / ref * 100) : null;
     // sharePct (25 Dec 2026): how much of the logged food had a figure for THIS nutrient, for the row's detail.
-    return { ...nu, state: 'shown', amount, ref, pct, kind, partial: x.share < PARTIAL_UNDER, sharePct: Math.round(x.share * 100),
+    return { ...nu, state: 'shown', amount, ref, pct, kind, partial: x.share < PARTIAL_UNDER, sharePct: Math.round(x.share * 100), ...(reference?.own?.[nu.key] ? { own: true } : {}), // own: her doctor's target (js/micros-target.js)
       text: `${amount} ${nu.unit}${ref ? ` of ${ref} ${nu.unit}` : ''}${nu.raw ? ', before cooking' : x.share < PARTIAL_UNDER ? ', at least' : ''}` };
   });
   return out;

@@ -81,6 +81,16 @@ eq(one('Vitamin B12', 10, 'µg', {}, { ...ADULT, food: { days: 2, micro: {}, pro
   eq(few.proteinPerKg, null, 'under 5 logged days: protein unknown'); eq(few.fishDays, null, 'under 5 logged days: fish unknown'); eq(Object.keys(few.micro).length, 0, 'under 5 logged days: no vitamins or minerals');
   eq(SC.foodIntake(log.map(e => ({ ...e, at: now - 30 * 864e5 })), { now, MICRO }).days, 0, 'entries older than 14 days are ignored');
   eq(SC.foodIntake(log.filter((e, i) => i % 3 === 0), { now, MICRO }).days, 0, 'a day with one entry does not count as logged');
+  // 25 Dec 2026 (micronutrients, second round): the full recipe figures, behind switch suppCheckFullFood (off, waits for a clinician).
+  const hook = e => (e.ref.t === 'dish' ? { b12: 1, zn: 2, mg: null, fe: NaN } : e.ref.id === 'egg' ? { b12: 2.2 } : { b12: 3.2 });
+  const full = SC.foodIntake(log, { now, MICRO, weightKg: 75, fishDays: 6, entryMicro: hook });
+  ok(Math.abs(full.micro.b12 - 6.4) < 1e-9 && full.micro.zn === 2, 'with the hook, a dish adds its own figures (2.2 + 3.2 + 1)');
+  ok(!('mg' in full.micro) && !('fe' in full.micro), 'with the hook, an unknown figure adds nothing and is not zero-filled');
+  eq(JSON.stringify(SC.foodIntake(log, { now, MICRO, weightKg: 75, fishDays: 6, entryMicro: null })), JSON.stringify(f), 'without the hook the result is exactly as before');
+  ok(Math.abs(SC.foodIntake(log, { now, MICRO, entryMicro: () => { throw new Error('x'); } }).days - 6) < 1e-9, 'a hook that fails adds nothing and breaks nothing');
+  const { LAUNCH_FLAGS } = await import('../js/launch-flags.js'), { readFileSync } = await import('node:fs');
+  eq(LAUNCH_FLAGS.suppCheckFullFood, false, 'the switch for the full food figures ships OFF');
+  ok(/entryMicro: \(\) => \(launchFlag\('suppCheckFullFood'\) \? e => entryMicros\(e\)\.n : null\)/.test(readFileSync(new URL('../js/food.js', import.meta.url), 'utf8')), 'the Food tab passes the hook only when the switch is on');
 }
 
 // ---- over, and stacking across products ----

@@ -428,6 +428,10 @@ const SHELL = [
   // 23 Dec 2026, build 2 (nutrition)
   'js/micros-main.js',
   'js/micros-supp.js',
+  'js/micros-gap.js',
+  'js/micros-trend.js',
+  'js/micros-target.js',
+  'js/micros-ur.js',
   'js/plan-micros.js',
   'js/adapt-reason.js',
   'js/food-tips.js',
