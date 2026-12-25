@@ -725,7 +725,8 @@ export function fromBloods(signals = [], c = {}) {
       line: `This result is over a year old. A new test shows where you are now; nothing changes until then.`, why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}`.replace(/\s+/g, ' ').trim() }); continue; }
     // "Back in range" only after a LOW result. Coming down from above the range is not a reason to step a dose down,
     // and the app never assumes the person was taking anything.
-    const prevLow = s.previousBand ? ['borderline', 'out', 'outside'].includes(s.previousBand) && (s.previousSide ? s.previousSide === 'low' : s.previous && s.previous.value < s.value) : false;
+    // 25 Dec 2026: a lab-range result says 'below', which never matched 'low', so this branch could not be reached from a real report.
+    const prevLow = s.previousBand ? ['borderline', 'out', 'outside'].includes(s.previousBand) && (s.previousSide ? ['low', 'below'].includes(s.previousSide) : s.previous && s.previous.value < s.value) : false;
     let kind = null, tier = null;
     if (lowOf(s)) { kind = 'topup'; tier = t.low; }
     else if (normalOf(s) && prevLow) { kind = 'stepdown'; tier = null; }

@@ -324,7 +324,8 @@ export function bpSafety(bp = {}, who = {}) {
   const b = bp || {}, none = { tier: 'none', hold: false, recent: null, ask: false, text: null, by: null };
   if (b.sys == null && b.dia == null) return none;
   const sys = fin(b.sys) ? b.sys : null, dia = fin(b.dia) ? b.dia : null;
-  const okNum = (sys === null || (sys >= 50 && sys <= 300)) && (dia === null || (dia >= 20 && dia <= 200)) && (sys === null || dia === null || dia < sys) && (sys !== null || dia !== null);
+  const typed = (b.sys != null && sys === null) || (b.dia != null && dia === null); // something was entered that is not a number
+  const okNum = !typed && (sys === null || (sys >= 50 && sys <= 300)) && (dia === null || (dia >= 20 && dia <= 200)) && (sys === null || dia === null || dia < sys) && (sys !== null || dia !== null);
   if (!okNum) return { ...none, tier: 'unreadable', by: 'numbers', text: 'This blood pressure reading cannot be read. Enter the two numbers from the cuff in mmHg, the top one first.' };
   if (who.pregnant || who.postpartum || who.minor) return { ...none, tier: 'clinician', by: who.minor ? 'under-18' : who.pregnant ? 'pregnancy' : 'postpartum',
     text: `The app does not judge blood pressure ${who.minor ? 'under 18' : who.pregnant ? 'in pregnancy' : 'after a birth'}: the limits are different. Contact your ${who.minor ? 'doctor' : 'doctor or midwife'} about this reading. If you feel very unwell, ${AMBULANCE}.` };
