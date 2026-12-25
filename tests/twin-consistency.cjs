@@ -67,7 +67,9 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('ordinary day: Talk\'s "Open today\'s session" opens the change sheet (so the urgent check below is a real one)', a.talkPlanChip && /Open today/.test(a.talkSendLabel || '') && (a.afterTalk.sheetOpen || a.afterTalk.screen !== 'talk'), JSON.stringify([a.talkSendLabel, a.afterTalk]));
 
   // An urgent finding from a private department. Only its short name and the time are stored.
-  await edit(S => { const e = ((S.profile ||= {}).exSafety ||= {}); (e.urgent ||= {}).bp = { at: Date.now(), level: 'urgent' }; });
+  // A real reading sits behind it (25 Dec 2026): each department re-reads its own record at start and clears a hold
+  // that has nothing behind it, so the fixture carries the reading Longevity would have saved.
+  await edit(S => { const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; (((S.lg ||= {}).metab ||= {}).bp = { sys: 195, dia: 125, setting: 'home', date: day }); const e = ((S.profile ||= {}).exSafety ||= {}); (e.urgent ||= {}).bp = { at: Date.now(), level: 'urgent' }; });
   await p.reload(); await p.waitForTimeout(900);
   const u = await surfaces('urgent finding');
   if (process.env.TW_DEBUG) console.log(JSON.stringify(u, null, 1));
@@ -83,8 +85,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('urgent: the coach view carries no reason', u.lines?.coach === null || Object.keys(u.lines.coach).every(k => ['day', 'change', 'minutes', 'planned', 'by'].includes(k)), JSON.stringify(u.lines?.coach));
 
   // Cleared by the department: everything opens again, and the decision is a new one.
-  await edit(S => { delete S.profile.exSafety.urgent.bp; });
-  await p.reload(); await p.waitForTimeout(900);
+  await edit(S => { S.lg.metab.bp = { ...S.lg.metab.bp, sys: 118, dia: 76 }; }); // a new ordinary reading: Longevity itself lifts the hold at start
+  await p.reload(); await p.waitForTimeout(2600); // the blood pressure record is re-read 1.2 s after start
   const c2 = await dec();
   check('cleared: training is offered again and it is a different decision', c2 && !c2.restricted && c2.start && c2.id !== u.decision.id, JSON.stringify(c2));
   check('no page errors', errs.length === 0, errs.join(' | '));

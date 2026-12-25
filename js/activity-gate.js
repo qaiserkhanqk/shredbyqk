@@ -85,14 +85,19 @@ export function activityGate(S = {}, { now = Date.now(), tz, readiness = null, h
   // programme that was then ended (js/rehab-flow.js openWarning). Only a clinician clears it.
   if (!rp && openWarning(S)) found.add('warning');
   if (hold) found.add('hold');
-  if (doctorHold(S)) found.add('doctor');
   if (feverOn(S, day)) found.add('ill');
   if (pauseOn(S, day)?.kind === 'finished') found.add('finished');
   if (rehabOn(S, day, { now, tz }) === 'safety-stop' || (sessionIndex(S, day, day, { now, tz })[day] || []).some(x => x.outcome === 'safety-stop')) found.add('safety-stop');
+  // 25 Dec 2026 (Digital Twin brief, requirement 11): a rehab warning also raises the neutral urgent record ('joint'),
+  // so the hold survives the rehab plan ending. While rehab's own reason is still open it leads, because it is the more
+  // exact one and names how it is cleared (a physio or doctor, in Clinician mode). Activity is closed either way.
+  const rehabOwn = found.has('safety-stop') || found.has('medical') || found.has('warning');
+  if (doctorHold(S)) found.add('doctor');
+  const jointOnly = rehabOwn && found.has('doctor') && !doctorHold(S, { except: ['joint'] }); // both stay listed; rehab's own leads
   if (restChosen(S, day)) found.add('rest');
   if (readiness === 'recover') found.add('recover');
   if (S.rehab?.active && !rp) found.add('rehab');
-  const reasons = ORDER.filter(r => found.has(r)), reason = reasons[0] || null;
+  const listed = ORDER.filter(r => found.has(r)), reasons = jointOnly ? [...listed.filter(r => r !== 'doctor'), 'doctor'] : listed, reason = reasons[0] || null;
   const blocksExercise = reasons.some(r => r !== 'rehab');
   return Object.freeze({
     v: GATE_VERSION, day, restricted: !!reason, reason, reasons: Object.freeze(reasons),

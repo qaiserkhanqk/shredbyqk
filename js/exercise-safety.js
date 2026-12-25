@@ -35,9 +35,9 @@ export const safetyOf = S => S?.profile?.exSafety || null;
 /** Has the check been answered at all (a skip is not an answer)? */
 export const safetyAnswered = S => !!safetyOf(S)?.answeredAt;
 /** The 'doctor' hold: an uncleared "yes" here, or a Longevity symptom flag set by any screen. */
-export function doctorHold(S) {
+export function doctorHold(S, { except = [] } = {}) {
   const e = safetyOf(S);
-  return !!(e?.doctorNo || e?.exertional || S?.lg?.urgentSymptom || S?.lg?.exertionalSymptom || urgentOpen(S).length);
+  return !!(e?.doctorNo || e?.exertional || S?.lg?.urgentSymptom || S?.lg?.exertionalSymptom || urgentOpen(S).filter(x => !except.includes(x)).length);
 }
 // 25 Dec 2026 (Digital Twin brief, section 04): one neutral place where a department records "an urgent finding is
 // open, so the app must not promote exercise". Only the department's short name, the time and the level are kept
