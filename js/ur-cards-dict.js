@@ -810,6 +810,11 @@ export const UR = Object.freeze({
   "There is no standard list. A test is shown only if your clinician asked for it, or if one of your own results is worth raising.": "کوئی مقررہ فہرست نہیں ہے۔ ٹیسٹ صرف تب دکھایا جاتا ہے جب آپ کے معالج نے کہا ہو، یا آپ کا اپنا کوئی نتیجہ بات کرنے کے قابل ہو۔",
   "More tests are not better. Ask only for results that could change a decision.": "زیادہ ٹیسٹ بہتر نہیں ہوتے۔ صرف وہ نتائج مانگیں جو کوئی فیصلہ بدل سکتے ہوں۔",
   "A hormone result depends on the sample: the time of day, the cycle day and your life stage. One result is never a diagnosis.": "ہارمون کا نتیجہ نمونے پر منحصر ہوتا ہے: دن کا وقت، ماہواری کا دن اور آپ کی حالت۔ ایک نتیجہ کبھی تشخیص نہیں ہوتا۔",
+  // Twin brief, 25 Dec 2026 (life stages: tracking without a calorie target while the stage's rule is unsigned)
+  "While you are pregnant, the app tracks your meals without a calorie target. What you need changes through pregnancy. Your doctor or midwife sets it.": "حمل کے دوران ایپ آپ کے کھانے کا ریکارڈ رکھتی ہے، مگر کیلوریز کا کوئی ہدف نہیں دیتی۔ حمل کے ساتھ آپ کی ضرورت بدلتی رہتی ہے۔ یہ آپ کی ڈاکٹر یا مڈوائف طے کرتی ہیں۔",
+  "While you are breastfeeding, the app tracks your meals without a calorie target. Your doctor, midwife or dietitian can say what you need.": "جب تک آپ بچے کو دودھ پلا رہی ہیں، ایپ آپ کے کھانے کا ریکارڈ رکھتی ہے، مگر کیلوریز کا کوئی ہدف نہیں دیتی۔ آپ کی ضرورت آپ کی ڈاکٹر، مڈوائف یا ماہرِ غذائیت بتا سکتی ہیں۔",
+  "While you recover after a birth, the app tracks your meals without a calorie target. Your doctor or midwife can say what you need.": "پیدائش کے بعد صحت یابی کے دوران ایپ آپ کے کھانے کا ریکارڈ رکھتی ہے، مگر کیلوریز کا کوئی ہدف نہیں دیتی۔ آپ کی ضرورت آپ کی ڈاکٹر یا مڈوائف بتا سکتی ہیں۔",
+  "While \"pregnant or breastfeeding\" is ticked, the app tracks your meals without a calorie target. Your doctor or midwife can say what you need.": "جب تک \"حاملہ یا دودھ پلانے والی\" پر نشان لگا ہے، ایپ آپ کے کھانے کا ریکارڈ رکھتی ہے، مگر کیلوریز کا کوئی ہدف نہیں دیتی۔ آپ کی ضرورت آپ کی ڈاکٹر یا مڈوائف بتا سکتی ہیں۔",
 });
 /** Text in those modules that a member never reads as a sentence: audit-log lines, reviewer notes, error codes. */
 export const INTERNAL = Object.freeze([

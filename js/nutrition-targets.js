@@ -2,7 +2,7 @@
 // R3 research notes). js/nutrition.js targets() and js/food-target.js targetOn() call in here; the numbers and their
 // sources live in this one file. Pure: no DOM, storage or clock (the missed-period hold is a memory flag, see below).
 // Every number has a source that was opened on 22–23 Dec 2026, or is marked [J] (coaching judgement).
-import { foodFlags, HYPO_CUT_CAP } from './nutrition-conditions.js';
+import { foodFlags, HYPO_CUT_CAP, ruleApproved } from './nutrition-conditions.js';
 import { leanForFloor, referenceWeightKg } from './whtr.js';
 
 /* ---------- Fat-free mass without a body-fat figure ---------- */
@@ -87,6 +87,43 @@ export function recordFuelPause(S, on, now) {
 }
 /** At start, before anything is drawn: the in-memory flag follows the stored record. */
 export const restoreFuelHold = S => { fuelHold = fuelPaused(S); return fuelHold; };
+
+/* ---------- Pregnancy, breastfeeding and recovery after a birth (25 Dec 2026, Twin brief 05) ----------
+ * The same answers js/nutrition.js deficitHeld reads, from any screen (Profile, the health question, the life-stage
+ * card, the Skin routine, and Cycle with her plan permission: js/lifestage.js setLifeStage).
+ *   1. An old dieting allowance must not lower the target. "Dieted recently" takes 5 to 8% off the everyday estimate
+ *      (js/nutrition.js maintenance); for a pregnant member that turned 1,900 kcal into 1,750. In these stages it is
+ *      not applied. [J]: this only ever adds food.
+ *   2. One generic number does not fit every stage. The app showed the same maintenance figure at weeks 8, 20 and 34
+ *      (1,860 in the brief's case). The stage energy rules (pregnant.pattern, breastfeeding.pattern in
+ *      js/nutrition-conditions.js; NICE NG247) are not signed in the review register, and there is no rule at all for
+ *      recovery after a birth. Until one is signed, the targets are marked trackOnly: she logs meals, protein, fibre and
+ *      water as before and no calorie figure is shown (js/nocal.js). The numbers still exist behind the scenes so the
+ *      floors and the "no cut" hold keep working. When a clinician signs the rule, the figure and its extra energy show. */
+export const STAGE_TRACK = Object.freeze({
+  pregnant: 'While you are pregnant, the app tracks your meals without a calorie target. What you need changes through pregnancy. Your doctor or midwife sets it.',
+  breastfeeding: 'While you are breastfeeding, the app tracks your meals without a calorie target. Your doctor, midwife or dietitian can say what you need.',
+  recovery: 'While you recover after a birth, the app tracks your meals without a calorie target. Your doctor or midwife can say what you need.',
+  // The older single tick "pregnant or breastfeeding" does not say which: neutral words, the same safeguard.
+  unclear: 'While "pregnant or breastfeeding" is ticked, the app tracks your meals without a calorie target. Your doctor or midwife can say what you need.',
+});
+/** 'pregnant' | 'breastfeeding' | 'recovery' | 'unclear' | null, from the profile (every screen's answer lands there). */
+export function maternalStage(p = {}) {
+  const flags = p.healthFlags || [], from = Object.values(p.lifeStageFrom || {});
+  if (p.pregnant === true || !!p.health?.pregnant || from.some(v => v?.pregnant === true)) return 'pregnant';
+  if (flags.includes('pregnant') && !(p.breastfeeding === true || from.some(v => v?.breastfeeding === true))) return 'unclear';
+  if (p.breastfeeding === true || flags.includes('breastfeeding') || from.some(v => v?.breastfeeding === true)) return 'breastfeeding';
+  if (from.some(v => v?.postpartum === true)) return 'recovery';
+  return null;
+}
+const STAGE_RULE = Object.freeze({ pregnant: 'pregnant.pattern', breastfeeding: 'breastfeeding.pattern', recovery: null, unclear: null });
+/** The targets, marked trackOnly while the stage's energy rule is not approved. Returns `t` itself otherwise. */
+export function stageTrack(t, p = {}, approved = ruleApproved) {
+  const st = t ? maternalStage(p) : null; if (!st) return t;
+  const rule = STAGE_RULE[st];
+  if (rule && (approved || ruleApproved)(rule)) return t;
+  return { ...t, trackOnly: true, trackStage: st, trackWhy: STAGE_TRACK[st] };
+}
 
 /* ---------- Protein ---------- */
 // The targets in js/nutrition.js: 1.8 g per kg (2.0 on a cut or recomposition), inside the ISSN range of 1.4–2.0 g/kg

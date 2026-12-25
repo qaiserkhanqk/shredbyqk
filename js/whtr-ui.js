@@ -3,6 +3,7 @@
 // Body composition) and is offered from Me and the running plan when a plan rule would use it. The reading is saved
 // with the other Longevity checks (S.longevity.tests, id 'waist', in cm) and stays on the phone.
 import * as W from './whtr.js';
+import { pregnantNow } from './lifestage.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const unitOf = S => ((S.prefs?.tapeUnit || 'cm') === 'in' ? 'in' : 'cm');
@@ -12,7 +13,7 @@ export const inUnit = (line, u) => (u === 'in' ? String(line).replace(/(\d+(?:\.
 /** The card. '' under 18 (adult classes only) and in pregnancy (a waist says nothing about body shape then). */
 export function cardHtml(S, now = Date.now()) {
   const p = S.profile || {};
-  if (+p.age < 18 || p.pregnant === true || (p.healthFlags || []).includes('pregnant')) return '';
+  if (+p.age < 18 || pregnantNow(S)) return ''; // pregnancy said on any screen (js/lifestage.js; 25 Dec 2026, Twin brief 05)
   const res = W.memberResult(S, now), last = W.newestWaist(S, now), u = unitOf(S), noHeight = !(+p.heightCm > 100);
   const shown = last ? (u === 'in' ? Math.round(last.cm / 2.54 * 10) / 10 : last.cm) : null;
   const head = res ? res.title : last && !last.fresh ? 'Time to measure again' : last ? 'Waist saved' : 'Not measured yet';

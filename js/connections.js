@@ -7,6 +7,7 @@
 // never a diagnosis, never a risk score. Reports and summaries stay on this phone: not in the coach copy, analytics or AI.
 // Every entry is reviewer: 'pending' until a clinician signs it off (docs/review/implementation-ledger.md).
 import * as B from './bloods.js';
+import { maternalNow } from './lifestage.js';
 import { band, ensure } from './bloodsplan.js';
 import { RULE } from './bloods-rules.js';
 
@@ -62,7 +63,7 @@ const show = e => { const x = B.shown(e); return `${x.value} ${x.unit}`; };
  * { flagged, entry, range, links:[{id,text}], excluded:[{id,why}], uncertain:[...], invitation, choices, todayCard, timeline }
  */
 const notForThisPerson = S => S?.profile?.ageBand === 'under18' || (+S?.profile?.age > 0 && +S.profile.age < 18)
-  || (S?.profile?.healthFlags || []).some(f => /pregnan|breastfeed/i.test(f)) || S?.profile?.pregnant === true || S?.beauty?.pregnant === true || S?.profile?.breastfeeding === true;
+  || (S?.profile?.healthFlags || []).some(f => /pregnan|breastfeed/i.test(f)) || S?.profile?.pregnant === true || S?.beauty?.pregnant === true || S?.profile?.breastfeeding === true || maternalNow(S); // any screen (25 Dec 2026, Twin brief 05)
 export function ferritin(S, now = Date.now()) {
   const e = latest(S, 'ferritin'); if (!e || !B.marker('ferritin')) return null;
   // Adults only, and not in pregnancy or while breastfeeding (the register's population; js/bloods.js: typical ranges
