@@ -21,7 +21,7 @@ Status words: **done** (built and its test passes), **partly** (built, a named p
 | Class start and voice-guided set ask the hard stops | done | `tests/twin-consistency.cjs` (a class starts on an ordinary day and does not with an urgent finding) |
 | Talk asks the decision before a plan change | done | `tests/twin-consistency.cjs` |
 | Leaderboard and reminders follow an urgent finding | done | `tests/tw-shared-surfaces.test.mjs` (they already read the same gate; now proved for all five sources) |
-| Rehab start paths ask `start-rehab` at the tap | waiting | after the movement repairs are merged |
+| Rehab start paths ask `start-rehab` at the tap | done | `rehabStopGuard()` in `js/app.js`; `tests/rehab-flow-ui.cjs` |
 | Weekly twin suggestion reconciled with the daily decision | partly | it reads the gate and the plan; it does not read today's task list |
 | Cache invalidation on account switch, withdrawal, midnight | partly | withdrawal and midnight are in the decision's hash; account switch relies on the stored member id, with no separate test |
 | Seeded 100,000-scenario run, 15 rules, both time zones | done | `tools/twin-sim.mjs`, `sim-100k-Dubai.json`, `sim-100k-Karachi.json`; six planted faults were each caught |
@@ -31,21 +31,20 @@ Status words: **done** (built and its test passes), **partly** (built, a named p
 
 | # | Requirement | Owner | Status |
 |---|---|---|---|
-| 01 to 04 | Bloods, blood pressure, supplements, kidney and vitamin D | `claude/tw-labs` | in progress |
-| 05 to 08, 19 | Life stages, maternal warnings, hormones, consent and calories, period estimates | `claude/tw-stage` | in progress |
-| 09, 10, 14, 15 | Crisis routing, exercise and age, energy availability, sleep / HRV / cognition | `claude/tw-mind` | in progress |
-| 11, 12, 13, 16, 20 | Rehab hot joint, camera, loading, skin, eyes / ears / family | `claude/tw-move` | in progress |
+| 01 to 04 | Bloods, blood pressure, supplements, kidney and vitamin D | `claude/tw-labs` | merged; see `REQUIREMENTS.md` |
+| 05 to 08, 19 | Life stages, maternal warnings, hormones, consent and calories, period estimates | `claude/tw-stage` | merged; see `REQUIREMENTS.md` |
+| 09, 10, 14, 15 | Crisis routing, exercise and age, energy availability, sleep / HRV / cognition | `claude/tw-mind` | merged; see `REQUIREMENTS.md` |
+| 11, 12, 13, 16, 20 | Rehab hot joint, camera, loading, skin, eyes / ears / family | `claude/tw-move` | merged; see `REQUIREMENTS.md` |
 | 17 | Twin regressions (G02b, G07, G14) | this chat | done: `tests/tw-twin-regressions.test.mjs`, `tests/master12-g-twin.test.mjs` 32 pass, 0 gap |
 | 18 | Longevity and genetics preservation | this chat | done: `tests/tw-req18-preserve.test.mjs`. DNA carries weight 0 in every score (`js/specialist.js`). The day planner's optional DNA weighting (about 30% falling to about 10% by week 12, `js/brain-signals.js`) is labelled a judgement, is off unless chosen, and sits in the lowest rule tier, below every safety rule |
 
 ## Documents
 
-`DEVELOPER-MAP.md`, `RULE-REGISTER.md`, `VALIDATION-PLAN.md` are written. `REQUIREMENTS.md`, `CLINICIAN-QUEUE.md` and the founder report wait for the helper branches.
+All written: `FOUNDER-REPORT.md`, `REQUIREMENTS.md`, `CLINICIAN-QUEUE.md`, `RULE-REGISTER.md`, `DEVELOPER-MAP.md`, `VALIDATION-PLAN.md`.
 
-## Verification still owed
+## Verification
 
-- Full unit suite in both time zones on this branch (first run in progress).
-- Full browser suite on this branch. One run of `tests/e2e.cjs` stopped on a 30-second page-load timeout while the machine load was above 150; it must be rerun on a quiet machine before it is called a pass or a fail.
-- Kit probes rerun after the helpers are merged.
-- Screenshots from a test build.
+- Full unit suite: Dubai 716 of 716; Karachi 713 of 716 (two Dubai-only by design; one speed check fails under load, not yet rechecked on a quiet machine).
+- Full browser suite: 182 of 188 first time; five corrected and passing on rerun; `tests/e2e.cjs` still needs one clean run on a quiet machine.
+- Kit probes after the merge: no audited fault reproduces, both time zones. Science checks: 13 OK, 1 review (explained in `REQUIREMENTS.md`).
 - No clinician has reviewed anything here. No register is filled.
