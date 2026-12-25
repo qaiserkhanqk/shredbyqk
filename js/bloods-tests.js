@@ -14,6 +14,7 @@
 // The card is not a prescription: no Rx symbol, no doctor-style header, and nothing about her except her first name.
 // Pure apart from cardPNG (canvas). Tests: tests/bloods2-tests.test.mjs, tests/bloods-supps.test.mjs.
 import { ruleApproved } from './bloods-rules.js';
+import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 
 export const TESTS = Object.freeze({
   cbc: { lab: 'CBC', plain: 'complete blood count' },
@@ -88,7 +89,7 @@ const DAY = 864e5;
  * The suggested progesterone date: about 7 days before the next expected period, from her logged starts.
  * @returns 'YYYY-MM-DD' or null (fewer than 2 starts, or cycles too uneven to time it)
  */
-export function progesteroneDate(starts = [], today = new Date().toISOString().slice(0, 10)) {
+export function progesteroneDate(starts = [], today = localDay()) {
   const xs = [...new Set(starts)].sort().map(d => Date.parse(d + 'T00:00:00Z')).filter(Number.isFinite);
   if (xs.length < 2) return null;
   const gaps = xs.slice(1).map((x, i) => (x - xs[i]) / DAY).filter(g => g >= 21 && g <= 45).slice(-6);

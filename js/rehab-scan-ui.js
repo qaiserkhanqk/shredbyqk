@@ -5,6 +5,7 @@
 
 import { ROWS, ROW, decide, signedOff } from './rehab-scan-rules.js';
 import { markReviewed, setTicks, imagingLine } from './rehab-imaging.js';
+import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ASK_LABEL = { bone: 'Which bone?', site: 'Where?', status: 'What did they say?', limb: 'Arm or leg?', grade: 'How bad?', where: 'Where?', which: 'Which one?', op: 'Which operation?', opDate: 'Date of the operation', kind: 'Which kind?', locking: 'Can the knee straighten?', limb2: '', cord: 'Does the report mention the spinal cord?', weeks: 'For how many weeks?' };
@@ -14,7 +15,7 @@ export function tickListHtml(pre = 'im', ticks = {}) {
   const detail = (r, k, spec) => {
     const id = `${pre}T_${r.id}_${k}`, v = ticks[r.id]?.[k] ?? '';
     const label = k === 'limb' && r.id === 'disc' ? 'Pain down an arm or leg?' : ASK_LABEL[k] || k;
-    if (spec === 'date') return `<label class="field small">${esc(label)}<input type="date" id="${id}" value="${esc(v)}" max="${new Date().toISOString().slice(0, 10)}"></label>`;
+    if (spec === 'date') return `<label class="field small">${esc(label)}<input type="date" id="${id}" value="${esc(v)}" max="${localDay()}"></label>`;
     if (spec === 'number') return `<label class="field small">${esc(label)}<input type="number" id="${id}" min="1" max="52" inputmode="numeric" value="${esc(v)}"></label>`;
     return `<label class="field small">${esc(label)}<select id="${id}"><option value="">Choose…</option>${spec.map(([o, l]) => `<option value="${o}"${o === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
   };

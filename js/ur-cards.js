@@ -14,6 +14,17 @@
 // The language is the one already chosen on Nutrition or in Me (S.food.lang); the app tells this layer on 'qk:lang'.
 import { UR, ROOTS } from './ur-cards-dict.js';
 
+// 25 Dec 2026 (five-star batch 4, Pakistan and UAE fit): the Urdu is not presented as checked while it is not.
+// Every Urdu line in the app (js/ur-cards-dict.js, js/food-ur.js, js/coach-ur.js, js/assist-i18n.js) was written by
+// the build helper, an AI. No native Urdu reader has read it yet: the sign-off sheet
+// (docs/clinical-review/urdu-wording.md) is empty. While `checked` is false, a member who chooses Urdu sees the note
+// below, in English so that it cannot itself be a mistranslation. Set `checked` only when a named reader has signed the
+// sheet, and fill in who and when; tests/pkuae-fit.test.mjs fails if it is set with no name and date.
+export const URDU_REVIEW = Object.freeze({ checked: false, by: null, on: null });
+export const URDU_REVIEW_NOTE = 'The Urdu in this app has not yet been read by a native Urdu reader. If a line is unclear, switch back to English.';
+/** The line to show beside the language choice: the note while Urdu is chosen and unchecked, else ''. */
+export const urduReviewNote = (lang, review = URDU_REVIEW) => (lang === 'ur' && !review.checked ? URDU_REVIEW_NOTE : '');
+
 const ROOT_SEL = ROOTS.join(', ');
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim();

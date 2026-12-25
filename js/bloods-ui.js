@@ -24,6 +24,7 @@ import * as RU from './bloodreport-ui.js';
 import * as BR from './bloodreport.js';
 import { chartSVG } from './bloodchart.js';
 import * as BT from './bloods-tests.js';
+import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 
 // The report being added lives in js/bloodimport-ui.js (nothing is pre-ticked: each value is confirmed). openHist: test whose history is open.
 let inAll = false; // a result opened from inside "All results" keeps that section open
@@ -211,7 +212,7 @@ export function renderBloods() {
     <p class="muted small bd-foot" style="margin:0">General guidance, not a diagnosis.</p>`;
   const sel = $('#lgbId'), units = () => { $('#lgbUnit').innerHTML = B.marker(sel.value).units.map(u => `<option>${esc(u)}</option>`).join(''); extras(); };
   sel.onchange = units; units();
-  $('#lgbDate').value = new Date().toISOString().slice(0, 10);
+  $('#lgbDate').value = localDay();
   if (query) filter();
   IU.afterRender();
   renderHormones();

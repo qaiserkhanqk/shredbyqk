@@ -21,6 +21,7 @@
 import { recordOutcome, outcomeSummary, trendWords } from './outcomes.js';
 import { RHEUM_CONDITIONS, CLASS_LEVEL_DOSE } from './rheum.js';
 import { strengthSummary, saneTrend, agreement, realChange, errorBand, gapVerdict, STRENGTH_TESTS, DYNAMOMETER_GROUPS, GROC, AGREEMENT_MIN_PAIRS } from './assess.js';
+import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 
 // ---------------- Safety screening ----------------
 // level: 'emergency' (ambulance / emergency department now), 'urgent' (see a doctor today), 'soon' (see a doctor within
@@ -1853,7 +1854,7 @@ export function reportData(p, profile = {}, now = Date.now()) {
   };
 }
 
-const d8 = at => new Date(at).toISOString().slice(0, 10);
+const d8 = at => localDay(at); // report dates are the member's own day (25 Dec 2026)
 export const REPORT_DISCLAIMER = 'Made by the Shred app from the patient\'s own entries, phone-camera and phone-sensor estimates, and any readings typed in clinician mode. It is not a diagnosis. App angles are estimates, not clinical measurements, and the app\'s accuracy has not yet been tested in a study. Names and readings entered in clinician mode are not verified by the app.';
 const METHOD_WORD = { camera: 'camera', sensor: 'phone on limb', clinician: 'clinician goniometer', entered: 'entered by the patient' };
 export const grocLabel = v => (GROC.find(([k]) => k === v) || [, ''])[1];

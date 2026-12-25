@@ -28,6 +28,11 @@ export const METHODS = Object.freeze({
   france: { name: 'France (UOIF)', fajr: 12, isha: 12 },
   russia: { name: 'Russia', fajr: 16, isha: 15 },
   isna: { name: 'North America (ISNA)', fajr: 15, isha: 15 },
+  // 25 Dec 2026 (Pakistan and UAE fit). Jafari (Shia Ithna-Ashari): Fajr 16°, Isha 14°, and Maghrib when the sun is 4°
+  // below the horizon (the redness in the east has passed overhead) instead of at sunset. Source: PrayTimes.org,
+  // "Prayer Times Calculation", the row "Leva Research Institute, Qum" and its note on Maghrib (read 25 Dec 2026).
+  // Never chosen by the app: it is one more choice in the method list for the member who wants it.
+  jafari: { name: 'Jafari (Leva Institute, Qum)', fajr: 16, isha: 14, maghribAngle: 4 },
 });
 /** The usual method and Asr rule for a place on Earth (changeable in settings). Small countries are checked first. */
 export function methodFor(lat, lng) {
@@ -51,12 +56,33 @@ export function methodFor(lat, lng) {
 export const CITIES = Object.freeze([
   // UAE and the Gulf
   ['Dubai', 25.2048, 55.2708], ['Abu Dhabi', 24.4539, 54.3773], ['Sharjah', 25.3463, 55.4209], ['Ajman', 25.4052, 55.5136], ['Al Ain', 24.2075, 55.7447],
-  ['Ras Al Khaimah', 25.8007, 55.9762], ['Fujairah', 25.1288, 56.3265], ['Riyadh', 24.7136, 46.6753], ['Jeddah', 21.4858, 39.1925], ['Makkah', 21.3891, 39.8579],
+  ['Ras Al Khaimah', 25.8007, 55.9762], ['Fujairah', 25.1288, 56.3265],
+  // 25 Dec 2026: the rest of the app's UAE list (js/cities.js CITIES_BY.ae). Same source and date as the Pakistan
+  // cities below. 'Dibba' uses the article "Dibba Al-Fujairah" [J: the UAE's larger Dibba]; 'Ruwais' uses the article
+  // Wikipedia now files it under, "Al Dhannah".
+  ['Umm Al Quwain', 25.5533, 55.5475], ['Khor Fakkan', 25.3333, 56.35], ['Kalba', 25.0742, 56.3553], ['Dibba', 25.5836, 56.2556], ['Madinat Zayed', 23.6522, 53.6536], ['Ruwais', 24.1033, 52.5836],
+  ['Riyadh', 24.7136, 46.6753], ['Jeddah', 21.4858, 39.1925], ['Makkah', 21.3891, 39.8579],
   ['Madinah', 24.5247, 39.5692], ['Dammam', 26.4207, 50.0888], ['Doha', 25.2854, 51.531], ['Kuwait City', 29.3759, 47.9774], ['Manama', 26.2285, 50.586], ['Muscat', 23.588, 58.3829],
   // Pakistan, India, Bangladesh, Afghanistan
   ['Karachi', 24.8607, 67.0011], ['Lahore', 31.5204, 74.3587], ['Islamabad', 33.6844, 73.0479], ['Rawalpindi', 33.5651, 73.0169], ['Peshawar', 34.0151, 71.5249],
   ['Faisalabad', 31.4504, 73.135], ['Multan', 30.1575, 71.5249], ['Quetta', 30.1798, 66.975], ['Hyderabad (Sindh)', 25.396, 68.3578], ['Sialkot', 32.4945, 74.5229],
-  ['Gujranwala', 32.1877, 74.1945], ['Delhi', 28.6139, 77.209], ['Mumbai', 19.076, 72.8777], ['Hyderabad (India)', 17.385, 78.4867], ['Lucknow', 26.8467, 80.9462],
+  ['Gujranwala', 32.1877, 74.1945],
+  // 25 Dec 2026 (Pakistan and UAE fit): the rest of the app's own Pakistan city list (js/cities.js CITIES_BY.pk), so a
+  // member finds her own city here. Coordinates: the English Wikipedia article for each city (its "coordinates" field,
+  // read through the Wikipedia API on 25 Dec 2026), to 4 decimal places. A place a few kilometres off moves a prayer
+  // time by seconds, not minutes. Named as the app names them: 'Wah Cantt' is the article "Wah Cantonment",
+  // 'Mingora (Swat)' is "Mingora", 'Mirpur (AJK)' is "Mirpur, Azad Kashmir".
+  ['Bahawalpur', 29.3956, 71.6836], ['Sargodha', 32.0836, 72.6711], ['Sukkur', 27.7061, 68.8483], ['Larkana', 27.5583, 68.2111], ['Sheikhupura', 31.7111, 73.9878],
+  ['Rahim Yar Khan', 28.42, 70.3], ['Jhang', 31.2694, 72.3161], ['Dera Ghazi Khan', 30.0331, 70.64], ['Gujrat', 32.5739, 74.0789], ['Sahiwal', 30.6611, 73.1083],
+  ['Wah Cantt', 33.7714, 72.7518], ['Mardan', 34.2012, 72.0258], ['Kasur', 31.1167, 74.45], ['Okara', 30.8092, 73.4536], ['Mingora (Swat)', 34.7717, 72.36],
+  ['Nawabshah', 26.2442, 68.41], ['Chiniot', 31.7194, 72.9842], ['Kotri', 25.374, 68.3013], ['Kamoke', 31.9736, 74.2228], ['Hafizabad', 32.0714, 73.6878],
+  ['Sadiqabad', 28.3, 70.1167], ['Mirpur Khas', 25.525, 69.0158], ['Burewala', 30.1592, 72.6817], ['Kohat', 33.59, 71.4397], ['Khanewal', 30.3, 71.9333],
+  ['Dera Ismail Khan', 31.8314, 70.9019], ['Abbottabad', 34.1558, 73.2194], ['Mansehra', 34.3339, 73.2014], ['Jhelum', 32.9425, 73.7256], ['Chakwal', 32.9303, 72.8556],
+  ['Attock', 33.7667, 72.3667], ['Mandi Bahauddin', 32.5797, 73.4814], ['Muzaffargarh', 30.0742, 71.1906], ['Vehari', 30.0419, 72.3528], ['Bannu', 32.9864, 70.6044],
+  ['Nowshera', 34.0153, 71.9747], ['Swabi', 34.1202, 72.4702], ['Charsadda', 34.15, 71.7333], ['Taxila', 33.7458, 72.7875], ['Murree', 33.9042, 73.3903],
+  ['Muzaffarabad', 34.3583, 73.4722], ['Mirpur (AJK)', 33.15, 73.7333], ['Gilgit', 35.9208, 74.3083], ['Skardu', 35.2903, 75.6444], ['Turbat', 26.0042, 63.0606],
+  ['Gwadar', 25.1264, 62.3225], ['Khuzdar', 27.8, 66.6167],
+  ['Delhi', 28.6139, 77.209], ['Mumbai', 19.076, 72.8777], ['Hyderabad (India)', 17.385, 78.4867], ['Lucknow', 26.8467, 80.9462],
   ['Bengaluru', 12.9716, 77.5946], ['Kolkata', 22.5726, 88.3639], ['Srinagar', 34.0837, 74.7973], ['Dhaka', 23.8103, 90.4125], ['Chittagong', 22.3569, 91.7832], ['Kabul', 34.5553, 69.2075], ['Colombo', 6.9271, 79.8612],
   // Middle East and North Africa
   ['Cairo', 30.0444, 31.2357], ['Alexandria', 31.2001, 29.9187], ['Amman', 31.9454, 35.9284], ['Jerusalem', 31.7683, 35.2137], ['Beirut', 33.8938, 35.5018], ['Damascus', 33.5138, 36.2765],
@@ -104,6 +130,12 @@ export function defaultFor({ shopsIn = '', city: name = '' } = {}) {
 }
 export const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 export const NAMES = Object.freeze({ fajr: 'Fajr', sunrise: 'Sunrise', dhuhr: 'Dhuhr', asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha' });
+// 25 Dec 2026 (Pakistan and UAE fit): on a Friday the midday prayer is named for what it is that day. The time is the
+// same Dhuhr time worked out above; a mosque sets its own time for the sermon and the prayer, and the settings already
+// say local mosques can differ. Only the name changes, and only for a member who has switched prayer times on.
+export const JUMUAH = "Dhuhr (Jumu'ah)";
+/** The name of a prayer on a given day: Dhuhr reads "Dhuhr (Jumu'ah)" on a Friday (the phone's own day). */
+export const nameOn = (key, date) => (key === 'dhuhr' && new Date(date).getDay() === 5 ? JUMUAH : NAMES[key]);
 
 /** Sun declination (degrees) and equation of time (hours) for a Julian date. */
 function sun(jd) {
@@ -132,15 +164,16 @@ export function prayerTimes(date, { lat, lng, method = 'mwl', asr = 'standard', 
   let t = { fajr: 5, sunrise: 6, dhuhr: 12, asr: 13, maghrib: 18, isha: 18 };
   for (let i = 0; i < 2; i++) t = {                                    // second pass uses the first pass's times
     fajr: noon(t.fajr) - hourAngle(M.fajr, t.fajr), sunrise: noon(t.sunrise) - hourAngle(0.833, t.sunrise), dhuhr: noon(t.dhuhr),
-    asr: noon(t.asr) + asrAngle(asr === 'hanafi' ? 2 : 1, t.asr), maghrib: noon(t.maghrib) + hourAngle(0.833, t.maghrib),
+    asr: noon(t.asr) + asrAngle(asr === 'hanafi' ? 2 : 1, t.asr), maghrib: noon(t.maghrib) + hourAngle(M.maghribAngle || 0.833, t.maghrib),
     isha: M.ishaMin ? 0 : noon(t.isha) + hourAngle(M.isha, t.isha),
   };
   // High latitudes in summer: the sun never gets that far below the horizon. Then Fajr and Isha use the "angle-based"
   // rule: a share of the night (angle ÷ 60) before sunrise and after sunset.
   const reached = (angle, h) => { const D = at(h).decl; return Math.abs((-sin(angle) - sin(lat) * sin(D)) / (cos(lat) * cos(D))) <= 1; };
-  const night = 24 - (t.maghrib - t.sunrise);
+  const sunset = M.maghribAngle ? noon(t.maghrib) + hourAngle(0.833, t.maghrib) : t.maghrib; // Jafari Maghrib is after sunset; the night is still sunset to sunrise
+  const night = 24 - (sunset - t.sunrise);
   if (!reached(M.fajr, t.fajr) || t.sunrise - t.fajr > night * M.fajr / 60 + 0.01 && Math.abs(lat) > 48) t.fajr = t.sunrise - night * M.fajr / 60;
-  if (!M.ishaMin && (!reached(M.isha, t.isha) || t.isha - t.maghrib > night * M.isha / 60 + 0.01 && Math.abs(lat) > 48)) t.isha = t.maghrib + night * M.isha / 60;
+  if (!M.ishaMin && (!reached(M.isha, t.isha) || t.isha - sunset > night * M.isha / 60 + 0.01 && Math.abs(lat) > 48)) t.isha = sunset + night * M.isha / 60;
   const shift = zone - lng / 15, hours = {};
   for (const k of Object.keys(t)) hours[k] = t[k] + shift + ((M.adjust?.[k] || 0) + offset) / 60;
   if (M.ishaMin) hours.isha = hours.maghrib + (ramadan ? 120 : M.ishaMin) / 60;
@@ -151,7 +184,7 @@ export function prayerTimes(date, { lat, lng, method = 'mwl', asr = 'standard', 
 /** The next prayer from `now` (tomorrow's Fajr after Isha): { key, name, at, inMin }. */
 export function nextPrayer(now, o) {
   const t = prayerTimes(now, o);
-  for (const k of PRAYERS) if (t[k] > now) return { key: k, name: NAMES[k], at: t[k], inMin: Math.round((t[k] - now) / 60000) };
+  for (const k of PRAYERS) if (t[k] > now) return { key: k, name: nameOn(k, t[k]), at: t[k], inMin: Math.round((t[k] - now) / 60000) };
   const tm = new Date(now); tm.setDate(tm.getDate() + 1); const f = prayerTimes(tm, o).fajr;
   return { key: 'fajr', name: NAMES.fajr, at: f, inMin: Math.round((f - now) / 60000) };
 }
@@ -174,7 +207,7 @@ export function prayerIcs(from, { days = 30, which = PRAYERS, place = '', now = 
     `SUMMARY:${title}`, ...(place ? [`LOCATION:${place.replace(/([,;\\])/g, '\\$1')}`] : []), 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${alarm}`, `TRIGGER:${lead ? `-PT${lead}M` : 'PT0M'}`, 'END:VALARM', 'END:VEVENT');
   for (let i = 0; i < days; i++) {
     const day = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i), t = prayerTimes(day, o), key = stamp(day).slice(0, 8);
-    for (const k of which) ev(`prayer-${k}-${key}`, t[k], o.ramadan && k === 'maghrib' ? 'Iftar · Maghrib' : NAMES[k], o.ramadan && k === 'maghrib' ? 'Time for iftar. Maghrib.' : `Time for ${NAMES[k]}.`);
+    for (const k of which) ev(`prayer-${k}-${key}`, t[k], o.ramadan && k === 'maghrib' ? 'Iftar · Maghrib' : nameOn(k, t[k]), o.ramadan && k === 'maghrib' ? 'Time for iftar. Maghrib.' : `Time for ${nameOn(k, t[k])}.`);
     if (o.ramadan) ev(`suhoor-${key}`, t.fajr, 'Suhoor ends (Fajr)', 'Suhoor ends in 30 minutes. Drink water now.', 30);
   }
   L.push('END:VCALENDAR');

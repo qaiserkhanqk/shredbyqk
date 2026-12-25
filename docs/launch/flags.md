@@ -36,6 +36,7 @@ Every default is the behaviour the app had before the switch existed. Turning on
 | `entryLinks` | on | Campaign link previews, the invitation after a workout, and acquisition events. A link still opens the app and its code is still removed from the address bar. The two starts on the first screen stay. | `js/entry-ui.js` |
 | `scoringV2` | on | The new leaderboard scoring rule. Hook only: `js/leaderboard.js` (changed separately, `SCORING.v2From`) must read `launchFlag('scoringV2')` and use the previous rule for every week when it is off. Until that line exists, this switch does nothing. | `js/leaderboard.js` (to wire) |
 | `studioShell` | **off** | QK Studio preview shell (20 Dec 2026, QK Wellness Lab brief §02.5/§03): Studio look and five destinations (Home, Train, Nutrition, My Health, Coach) on the same routes. Off: the classic app, unchanged; nothing Studio is loaded. `?qkTheme=studio` / `?qkTheme=classic` override it for one page load. Owner/dev preview only until QK approves. | `js/studio-shell.js`, `css/studio.css` |
+| `faithReminders` | **off** | 25 Dec 2026 (Pakistan and UAE fit). On: for a member who has switched prayer times on herself, a training reminder that would land on a prayer time (20 minutes), on Friday prayer (30 minutes before Dhuhr to 60 after) or, in Ramadan mode, on iftar (30 minutes before Maghrib to 45 after) goes out when that window ends. The session is not moved. All five lengths are [J]. Off: reminders go out at the times they always did. A member with prayer times off sees no change either way. | `js/reminders.js` (`faithWindows`, `faithShift`), read in `js/app.js` (`faithOn`) |
 | `render3d` | on | 3D anatomy rendering. Not a new switch: it is `MOVEMENT_FLAGS.anatomyViewer` in `js/move-contract.js`, listed here so there is one list. | `js/move-contract.js` |
 
 Related 3D switches that stay where they are: `PROTO_FLAGS.heartIllustration` (beating heart during pulse checks,
@@ -74,6 +75,9 @@ reads the switch (see above); check the leaderboard tests before relying on it.
 
 **Roll back `studioShell`:** it ships off. If it was turned on by default later, set `studioShell: false` in
 `js/launch-flags.js`; a phone with a saved owner switch keeps its own value (clear `shred_launch_flags_v1`).
+
+**Roll back `faithReminders`:** it ships off. If it was turned on later, set `faithReminders: false` in
+`js/launch-flags.js`. Reminders already scheduled on a phone are replaced the next time the app is opened.
 
 **Roll back `render3d`:** `js/move-contract.js`, set `anatomyViewer: false` in `MOVEMENT_FLAGS`. The 3D buttons and
 replays disappear; the 2D screens and all numbers are unchanged.

@@ -14,6 +14,7 @@
 // or genetic counsellor, and a legal check for the UAE and Pakistan (js/specialist.js SAFEGUARDS stay false).
 // Wording for review: docs/clinical-review/genes.md. Tested by tests/genes.test.mjs.
 import { isRawGenetic, WEIGHT_IN_SCORES } from './specialist.js';
+import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 
 export const WEIGHT = WEIGHT_IN_SCORES; // 0: a gene note changes no score, plan or suggestion
 export const CONSENT_VERSION = 1;
@@ -97,7 +98,7 @@ export function validateNote({ lab = '', date = '', test = '', text = '' } = {},
   const note = { lab: clean(lab, LIMITS.lab), date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '', test: clean(test, LIMITS.test), text: clean(text, LIMITS.text) };
   if (!note.lab) return { ok: false, error: 'Add the name of the clinic or lab.' };
   if (!note.text && !note.test) return { ok: false, error: 'Add what was tested, or what you were told.' };
-  if (note.date && note.date > today.toISOString().slice(0, 10)) return { ok: false, error: 'The date is in the future.' };
+  if (note.date && note.date > localDay(today)) return { ok: false, error: 'The date is in the future.' };
   if (looksRaw(`${note.test}\n${note.text}`)) return { ok: false, error: 'This looks like raw genetic data. The app does not keep raw data. Write in your own words what the clinic told you.' };
   return { ok: true, note };
 }
