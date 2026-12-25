@@ -14,6 +14,9 @@ import * as SD from './signup-draft.js';
 import * as TWA from './twin-adapters.js'; // 25 Dec 2026 (Digital Twin brief): what each department hands to today's decision
 import * as TWC from './twin-consent.js'; // the separate, optional choice for joined-up planning
 import * as TWH from './twin-home.js'; // "Why today?": the Twin's account of today's one decision
+import { syncSensesUrgent as twSyncSenses } from './senses.js'; // 25 Dec 2026 (Twin brief): urgent holds are re-read once at start
+import { syncMaternalUrgent as twSyncMaternal } from './maternal-urgent.js';
+import { syncJointUrgent as twSyncJoint } from './rehab-flow.js';
 import * as DEC from './decision-ui.js'; // 23 Dec 2026: one dated decision for today and the "I only have N minutes" sheet (js/decision.js)
 import * as PC from './plan-change.js'; // Keep / Adjust / Move / Rest, one generic today-only change (complete brief, section 9)
 import { RUN_GOALS } from './run-adapter.js';
@@ -5564,7 +5567,13 @@ function rehabStopGuard() {
   let b = null;
   try { const p = S.rehab?.active; b = RSTOP.exerciseBlock(S, { scan: p && scanRulesOn() ? scanDecide(S.rehab.imaging || [], { phase: p.phase }) : null, gate: gateNow() }); }
   catch (e) { console.warn('rehab stop', e); b = { text: 'The safety check could not run, so nothing was started. Please try again.' }; }
-  if (!b) return false;
+  if (!b) {
+    // 25 Dec 2026 (Digital Twin brief, section 04): today's one decision is asked again at the tap, so an urgent finding
+    // from any other department (or a safety check that did not arrive) stops a rehab start as well.
+    const may = DEC.mayDo('start-rehab');
+    if (!may.ok && ['unchecked', 'doctor', 'safety-stop', 'medical', 'warning'].includes(may.reason)) { toast(may.text || 'Exercise is off for now. Open Home to see why.'); return true; }
+    return false;
+  }
   toast(b.text); return true;
 }
 // While a warning sign is open the start flow shows the advice and how it is cleared, and builds nothing.
@@ -6841,6 +6850,10 @@ function decisionChangesToday() {
     ? (x.decision === 'accept' ? `You made today's session shorter: about ${x.to?.minutes} minutes.` : x.decision === 'undo' ? 'You went back to the full session.' : 'You kept the session as planned.')
     : x.op === 'task' ? (x.decision === 'declined' ? 'You set one item aside for today.' : 'You put one item back.') : null).filter(Boolean);
 }
+// 25 Dec 2026 (Digital Twin brief, section 07): every department that can hold an urgent finding re-reads its own
+// record once at start, so an answer saved before this update still closes activity. Each one only ever raises or
+// clears its own entry; a failure in one never stops the others or the app.
+{ let changed = false; for (const f of [twSyncJoint, twSyncSenses, twSyncMaternal]) { try { const b = JSON.stringify(S.profile?.exSafety?.urgent || null); f(S, Date.now()); if (JSON.stringify(S.profile?.exSafety?.urgent || null) !== b) changed = true; } catch (e) { console.warn('urgent sync', e); } } if (changed) persist(); }
 TWH.initTwinHome({ S: () => S, persist: () => persist(), toast: m => toast(m), openSheet: h => openSheet(h), closeSheet: () => closeSheet(), go: id => tab(id), see: sel => { const el = $(sel); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.querySelector('button, input')?.focus({ preventScroll: true }); }, help: () => tab('help'),
   refresh: () => { rawMemo.key = null; try { renderToday(); } catch (e) { console.warn('refresh', e); } }, decision: () => DEC.current(), mayDo: a => DEC.mayDo(a), openTime: () => DEC.openTimeToday(), changes: () => decisionChangesToday() });
 DEC.initDecision({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), closeSheet: () => closeSheet(),
