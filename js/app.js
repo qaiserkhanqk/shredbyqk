@@ -2683,6 +2683,7 @@ $('#restBtn').onclick = () => {
 // Used where a phone camera can't judge the movement. QK paces a controlled tempo
 // (3 s lowering, 1 s pause, 1 s lifting) or times a hold — no form score is invented.
 function startGuided() {
+  if (holdGuard()) return; // 25 Dec 2026: the voice-guided set starts here without the camera, so it needs the same check
   const item = LIB[exKey], mode = coachOf(item), dose = sessionCap.withDose(item, (dayItems() || []).find(x => x[0] === exKey)); // today's minutes or rounds, as the intro line says
   const target = mode === 'hold' ? item.hold || 10 : mode === 'timer' ? (dose.mins || 20) * 60 : mode === 'intervals' ? dose.rounds : mode === 'stopwatch' ? 0 : item.reps || 10;
   $('#setup').hidden = true; dropSetPose(); $('#summary').hidden = true; $('#live').hidden = false;
@@ -3540,6 +3541,16 @@ function holdGuard() {
   if (!again.ok && HARD_STOPS.includes(again.reason)) { toast(again.text || 'Training is off today. Open Home to see why.'); renderNext(); return true; }
   return false;
 }
+/**
+ * 25 Dec 2026 (Digital Twin brief, section 04, "check again at the point of execution"): the hard stops alone, asked of
+ * today's one decision at the tap. For starts that a plain rest day leaves open (a stretch or mobility class) but a
+ * doctor's hold, an urgent finding, a rehab warning, an ill day or a missing safety check must still stop.
+ */
+function hardStopGuard(action = 'start-workout') {
+  const may = DEC.mayDo(action);
+  if (!may.ok && HARD_STOPS.includes(may.reason)) { toast(may.text || 'Training is off today. Open Home to see why.'); return true; }
+  return false;
+}
 const HARD_STOPS = ['unchecked', 'doctor', 'safety-stop', 'medical', 'warning', 'ill']; // 25 Dec 2026: 'unchecked' = the safety check did not arrive (js/decision.js v2)
 function openOverview() {
   if (!planWaited && !dayBrainUI.decision?.()) { planWaited = true; return Promise.resolve(dayBrainUI.refresh?.()).catch(() => null).then(() => openOverview()); }
@@ -4241,6 +4252,7 @@ $('#rsheetBody').addEventListener('click', e => { const b = e.target.closest('[d
 
 let cls = null;
 function startClass(id, { quiet = false, then = null } = {}) {
+  if (hardStopGuard()) return; // 25 Dec 2026: a class is movement; it was the one start no hold reached
   const c = typeof id === 'string' ? classes.byId(id) || routineById(id) : id, { segs, total } = classes.timeline(c, { quiet: quiet || c.quiet || !!sorePounding(), pain: painNow(), seated: !!S.profile.seated && !!classes.byId(c.id) });
   cls = { c, segs, total, i: -1, left: 0, done: 0, paused: false, score: 0, t0: Date.now(), last: Date.now(), timer: null, then };
   $('#classPlayer').hidden = false; keepAwake(true);
