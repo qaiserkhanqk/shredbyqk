@@ -48,7 +48,10 @@ export function takeaway(week) {
   if (week.n < need) return { id: 'few', line: `${need - week.n} more ${need - week.n === 1 ? 'night' : 'nights'} and this week has something to say.` };
   const o = owed(week.rows, week.usual), reg = week.reg;
   if (o.status === 'ready' && o.owedH >= RULES.owedMinH) return { id: 'owed', line: `You are about ${C.fmtDur(o.owedH)} short of your own usual this week. An earlier night or two brings it back.` };
-  if (reg?.status === 'ready' && (reg.label === 'Uneven' || reg.label === 'Very uneven')) return { id: 'uneven', line: 'Your bed time moved around this week. One steady wake time is the simplest place to start.' };
+  // 25 Dec 2026 (twin brief 15): reg.label is now the less steady of bed and wake time, so the line says which moved.
+  const uneven = l => l === 'Uneven' || l === 'Very uneven';
+  if (reg?.status === 'ready' && uneven(reg.bedLabel ?? reg.label)) return { id: 'uneven', line: 'Your bed time moved around this week. One steady wake time is the simplest place to start.' };
+  if (reg?.status === 'ready' && uneven(reg.wakeLabel)) return { id: 'uneven', line: 'Your wake time moved around this week. One steady wake time is the simplest place to start.' };
   if (o.status === 'learning') return { id: 'learning', line: 'Keep adding nights. Soon this week can be set against your own usual.' };
   if (reg?.status === 'ready') return { id: 'steady', line: 'A steady week, close to your own usual.' };
   return { id: 'usual', line: 'About your own usual this week.' };

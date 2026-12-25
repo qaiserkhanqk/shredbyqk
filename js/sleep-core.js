@@ -14,7 +14,8 @@
 //
 // THRESHOLDS. Each is a published figure or marked [J] (builder's judgement, for QK to confirm).
 import * as DIN from './daily-inputs.js';
-import { nightSleepMin, primarySource } from './health.js';
+import { nightSleepMin, primarySource, clockMin, clockSpread, hrvSeries, sleepNeed } from './health.js';
+export { clockSpread }; // the one clock-spread calculation lives in js/health.js (25 Dec 2026, twin brief 15)
 
 export const RULES = Object.freeze({
   listDays: 14,          // [J] nights shown, and how far back a night can be typed: older nights are hard to remember
@@ -56,7 +57,7 @@ export const fmtDay = (day, opts = { weekday: 'short', day: 'numeric', month: 's
 /** Hours from bed to wake across midnight; null when the two are the same minute. */
 export const spanHours = (bedMin, wakeMin) => { const d = ((wakeMin - bedMin) % 1440 + 1440) % 1440; return d ? d / 60 : null; };
 /** Minutes after local midnight of a timestamp, in the zone it was recorded in when known (tzMin east of UTC). */
-const clockOf = (t, tzMin) => { if (fin(tzMin)) { const d = new Date(t + tzMin * 60e3); return d.getUTCHours() * 60 + d.getUTCMinutes(); } const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
+const clockOf = clockMin; // js/health.js: one reading of a clock time for the whole app
 
 /* ---------- Typing a night ---------- */
 /**
@@ -153,25 +154,24 @@ export function nights(S, { now = Date.now(), days = RULES.listDays, to = DIN.lo
 }
 
 /* ---------- Regularity ---------- */
-/** Spread (sample standard deviation, minutes) of clock times that may sit either side of midnight. null under 2 values. */
-export function clockSpread(mins) {
-  const v = mins.filter(fin); if (v.length < 2) return null;
-  const k = 2 * Math.PI / 1440, mean = Math.atan2(sum(v.map(m => Math.sin(m * k))), sum(v.map(m => Math.cos(m * k)))) / k;
-  const dev = v.map(m => { let d = (m - mean) % 1440; if (d > 720) d -= 1440; if (d < -720) d += 1440; return d; });
-  return { sd: Math.sqrt(sum(dev.map(d => d * d)) / (v.length - 1)), mean: ((mean % 1440) + 1440) % 1440, n: v.length };
-}
+// clockSpread (sample standard deviation, minutes, of clock times either side of midnight) is js/health.js clockSpread.
 export const spreadLabel = sd => (!fin(sd) ? null : sd <= RULES.spread[0] ? 'Very steady' : sd <= RULES.spread[1] ? 'Steady' : sd <= RULES.spread[2] ? 'Uneven' : 'Very uneven');
 const round5 = m => Math.max(5, Math.round(m / 5) * 5);
 
 /**
  * Bed and wake regularity over rows (use the last 7). Needs RULES.weekMinNights nights with times.
- * Returns { status: 'ready'|'few'|'none', n, need, bedSd, wakeSd, bedMean, wakeMean, label }.
+ * Returns { status: 'ready'|'few'|'none', n, need, bedSd, wakeSd, bedMean, wakeMean, bedLabel, wakeLabel, label }.
+ * 25 Dec 2026 (twin brief 15): `label` used to be the bed-time label alone, so a week with one fixed bed time and wake
+ * times anywhere between 03:00 and 08:00 read "Very steady". It is now the LESS steady of the two; bedLabel and
+ * wakeLabel say which. The cut-points were published for when sleep starts (Huang 2020); using the same ones for the
+ * wake time is this app's judgement [J]. Regular bed AND wake times are what sleep-regularity guidance asks for
+ * (Sleep regularity as an important component of sleep hygiene, 2025; sources.csv 38).
  */
 export function regularity(rows) {
   const t = rows.filter(r => r.h != null && r.bedMin != null && r.wakeMin != null), need = RULES.weekMinNights;
   if (t.length < need) return { status: t.length ? 'few' : 'none', n: t.length, need };
   const bed = clockSpread(t.map(r => r.bedMin)), wake = clockSpread(t.map(r => r.wakeMin));
-  return { status: 'ready', n: t.length, need, bedSd: bed.sd, wakeSd: wake.sd, bedMean: bed.mean, wakeMean: wake.mean, label: spreadLabel(bed.sd) };
+  return { status: 'ready', n: t.length, need, bedSd: bed.sd, wakeSd: wake.sd, bedMean: bed.mean, wakeMean: wake.mean, bedLabel: spreadLabel(bed.sd), wakeLabel: spreadLabel(wake.sd), label: spreadLabel(Math.max(bed.sd, wake.sd)) };
 }
 
 /* ---------- Your usual, and this week against it ---------- */
@@ -214,7 +214,7 @@ export function weekSummary(S, { now = Date.now() } = {}) {
   if (vs.status === 'ready') lines.push(vs.id === 'about' ? `About your usual night (${fmtDur(usual.h)}, from the 4 weeks before).`
     : `${fmtDur(vs.totalH)} ${vs.id === 'less' ? 'less' : 'more'} sleep than your usual across those ${plural(vs.n, 'night')} (your usual night is ${fmtDur(usual.h)}, from the 4 weeks before).`);
   else if (vs.status === 'learning') lines.push(`Learning your usual night: ${vs.have} of ${vs.need} nights from the 4 weeks before this one.`);
-  if (reg.status === 'ready') lines.push(`Bed time around ${fmtClock(reg.bedMean)}, give or take ${round5(reg.bedSd)} min; wake time around ${fmtClock(reg.wakeMean)}, give or take ${round5(reg.wakeSd)} min (${plural(reg.n, 'night')} with times). ${reg.label}.`);
+  if (reg.status === 'ready') lines.push(`Bed time around ${fmtClock(reg.bedMean)}, give or take ${round5(reg.bedSd)} min; wake time around ${fmtClock(reg.wakeMean)}, give or take ${round5(reg.wakeSd)} min (${plural(reg.n, 'night')} with times). ${reg.bedLabel === reg.wakeLabel ? `${reg.label}.` : `Bed time: ${reg.bedLabel}. Wake time: ${reg.wakeLabel}.`}`);
   else lines.push(reg.status === 'few' ? `Bed and wake regularity needs ${reg.need} nights with times; there ${reg.n === 1 ? 'is' : 'are'} ${reg.n}.` : 'No bed or wake times yet. A watch or ring records them; or type them with the night.');
   if (missing.length) lines.push(`No record: ${missing.map(d => fmtDay(d)).join(', ')}. A night with no record is left out, never guessed.`);
   const src = [counts.recorded ? `${plural(counts.recorded, 'night')} from your device` : '', counts.corrected ? `${counts.corrected} corrected by you` : '', counts.typed ? `${counts.typed} typed` : ''].filter(Boolean);
@@ -227,6 +227,19 @@ export function adultLine(usual, age) {
   if (usual?.status !== 'ready' || usual.h >= RULES.adultH || (fin(+age) && age != null && age !== '' && +age < RULES.adultAge)) return null;
   return `Your usual night is ${fmtDur(usual.h)}. Adults are advised to sleep ${RULES.adultH} hours or more a night.`;
 }
+/**
+ * The reference line for the person's age (25 Dec 2026, twin brief requirement 10). Adults: adultLine above, unchanged.
+ * Under 18: the CDC band for their age (js/health.js sleepNeed; sources.csv 14), so a 16-year-old whose usual night is
+ * 7 hours is told 8 to 10, and is never measured against the adult 7. Only when the usual night is known and under it.
+ */
+export function ageLine(usual, age, minor = false) {
+  const need = sleepNeed(age, { minor });
+  if (!need.teen) return adultLine(usual, age);
+  if (usual?.status !== 'ready' || usual.h >= need.minH) return null;
+  return `Your usual night is ${fmtDur(usual.h)}. At your age, ${need.text} a night is advised.`;
+}
+/** The hours the chart's reference line sits at: 7 for adults, the lower end of the CDC band under 18. */
+export const refHours = (age, minor = false) => sleepNeed(age, { minor }).minH;
 /**
  * Short sleep that has gone on: each of the last RULES.shortWeeks 7-day blocks has 4+ nights and averages under
  * RULES.shortH. Returns a single line that suggests a doctor, or null. It names no condition and works nothing out
@@ -242,7 +255,6 @@ export function persistentLine(S, { now = Date.now() } = {}) {
 }
 
 /* ---------- Heart readings by day ---------- */
-const HRV_NAME = { hrv_sdnn: 'HRV (SDNN)', hrv_rmssd: 'HRV (RMSSD)' };
 function series(map, now, { unit, name, digits = 0 }) {
   const src = primarySource(map); if (!src) return null;
   const today = DIN.localDay(now), all = Object.entries(map).filter(([k, v]) => DAY_RE.test(k) && k <= today && fin(+v?.value));
@@ -261,8 +273,8 @@ function series(map, now, { unit, name, digits = 0 }) {
  */
 export function heartTrend(S, { now = Date.now() } = {}) {
   const h = S?.health?.data || {}, rhr = series(h.daily?.resting_hr || {}, now, { unit: 'bpm', name: 'Resting heart rate' });
-  const ht = ['hrv_sdnn', 'hrv_rmssd'].map(t => [t, h.nightly?.[t] || {}]).filter(([, s]) => Object.keys(s).length).sort((a, b) => Object.keys(b[1]).length - Object.keys(a[1]).length)[0];
-  const hrv = ht ? series(ht[1], now, { unit: 'ms', name: HRV_NAME[ht[0]] }) : null; if (hrv) hrv.type = ht[0];
+  // One metric from one source (js/health.js hrvSeries): the metric with the most valid readings; an empty one is skipped.
+  const pick = hrvSeries(h.nightly), hrv = pick ? series(h.nightly[pick.type], now, { unit: 'ms', name: pick.name }) : null; if (hrv) hrv.type = pick.type;
   const cam = {};
   for (const v of S?.vitals || []) { if (v?.kind !== 'hrv' || !fin(+v.rmssd) || !fin(+v.at) || v.at > now + DIN.FUTURE_SLACK_MS) continue; const day = DIN.localDay(v.at); if (!cam[day] || v.at > cam[day].at) cam[day] = { value: +v.rmssd, at: v.at, source: 'camera', sourceName: 'this phone\'s camera' }; }
   const camera = series(cam, now, { unit: 'ms', name: 'Morning HRV by camera (RMSSD)' });

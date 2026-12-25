@@ -128,6 +128,7 @@ export const ASK_CLINIC = Object.freeze([
 ]);
 
 /* ---------- The brain plan (js/longevity-plan.js) ---------- */
+import { sleepNeed } from './health.js'; // the one sleep-by-age table (CDC 2024, sources.csv 14)
 export const SRC = Object.freeze({
   northey: 'Northey 2018, meta-analysis: exercise improved thinking in adults over 50, best with aerobic plus strength, 45–60 minutes a session (Br J Sports Med 52:154, doi:10.1136/bjsports-2016-096587)',
   lancet: 'Livingston 2024, Lancet Commission: 14 changeable risks for dementia, including hearing loss, high blood pressure, inactivity, social isolation, depression and high LDL cholesterol (doi:10.1016/S0140-6736(24)01296-0)',
@@ -136,6 +137,14 @@ export const SRC = Object.freeze({
   behav: 'Ekers 2014, meta-analysis: planning small enjoyable and meaningful activities helped low mood (PLoS One 9:e100100, doi:10.1371/journal.pone.0100100)',
   social: 'Holt-Lunstad 2010, meta-analysis: stronger social ties went with longer life (PLoS Med 7:e1000316, doi:10.1371/journal.pmed.1000316)',
   learn: 'Park 2014, trial: learning a demanding new skill (photography, quilting) for 3 months improved memory in older adults (Psychol Sci 25:103, doi:10.1177/0956797613499592)',
+  // 25 Dec 2026 (twin brief 10): guidance for under-18s is never justified with a trial in older adults.
+  sleepAge: 'CDC, recommended sleep duration by age (2024): 6 to 12 years 9 to 12 hours, 13 to 17 years 8 to 10 hours (cdc.gov/sleep)',
+  // The same WHO 2020 guideline the Heart plan cites (js/heartplan.js). It is not in the twin brief's source list, so
+  // its use on this card is on the clinician list. [J] for the wording.
+  whoYoung: 'WHO 2020 physical activity guidelines: ages 5 to 17, an average of 60 minutes a day of moderate to vigorous activity (Bull 2020, doi:10.1136/bjsports-2020-102955)',
+  // A plan card needs a source to be shown (js/longevity-plan.js ok). The hold card's words are the gate's own.
+  screen: 'American College of Sports Medicine guidance on preparticipation screening: symptoms and medical clearance before exercise (pmc.ncbi.nlm.nih.gov/articles/PMC6411298; sources.csv 42)',
+  holdRule: 'Our own rule: while a rest day, an ill day, a pause or a safety hold is on, the app suggests no exercise.',
   nice: 'NICE NG222, depression in adults: talking therapies and guided self-help are first steps; see a GP if low mood lasts 2 weeks or more (nice.org.uk)',
 });
 const bc = (id, title, body, level, src, why) => ({ id, title, body, level, sources: [].concat(src).map(text => ({ text })), why: [].concat(why || []) });
@@ -143,7 +152,11 @@ const bc = (id, title, body, level, src, why) => ({ id, title, body, level, sour
  * The brain plan. last: { phq4?, phq9?, gad7? } latest results ({ band, flag }); speed: { symbol, span } speedTrend
  * statuses; opts: { minor, faith } (faith: the person turned on faith features). Returns { care, food, habits, moves, doctor }.
  */
-export function brainPlan(last = {}, speed = {}, { minor = false, faith = false } = {}) {
+export function brainPlan(last = {}, speed = {}, { minor = false, faith = false, age = null, gate = null } = {}) {
+  // 25 Dec 2026 (twin brief 10). age: the profile age (sleep band). gate: today's js/activity-gate.js activityGate()
+  // result. While it says no exercise, the exercise card is replaced by the gate's own words for every age: this file
+  // asks the one gate and writes no rule of its own. Called without a gate, it shows no exercise card at all.
+  const young = minor || (+age > 0 && +age < 18), need = sleepNeed(age, { minor: young }), held = !gate || gate.exercise !== true; // no gate answer is not permission: the exercise card needs a gate that says yes
   const harm = entryNeedsSupport(last.phq9);
   const low = harm || [last.phq4, last.phq9, last.gad7].some(r => r?.flag), some = [last.phq4, last.phq9, last.gad7].some(r => r && r.band !== 'none');
   const slower = speed.symbol === 'down' || speed.span === 'down';
@@ -152,10 +165,12 @@ export function brainPlan(last = {}, speed = {}, { minor = false, faith = false 
   if (low || some) care.push(bc('activities', 'Plan one good thing a day', 'Each day, plan one small thing you enjoy or that matters to you, and do it even if you do not feel like it.', 'strong', SRC.behav, 'Doing comes before feeling better, not after.'));
   care.push(bc('learnNew', 'Learn something new and hard', 'A language, an instrument, Quran memorisation, a craft: something that stretches you, a few hours a week.', 'limited', SRC.learn, 'New, demanding skills kept memory sharper in a 3-month trial.'));
   food.push(bc('heartFood', 'What is good for your heart is good for your brain', 'Vegetables, beans and daal, fish, nuts, olive oil; less salt, sugar and processed meat. The Heart plan has the details.', 'guidance', SRC.lancet, 'High blood pressure and high LDL cholesterol are changeable risks for later memory problems.'));
-  habits.push(bc('sleepB', 'Sleep 7 hours or more', 'Same bedtime and wake time; no phone in bed.', 'guidance', SRC.sleep, slower ? 'Your brain-speed runs were slower than your own normal; short sleep is the commonest reason.' : 'Sleep affects mood and how quick your thinking is the next day.'));
+  habits.push(bc('sleepB', `Sleep ${need.text}`, need.teen ? 'At your age the advice is more sleep than for adults. Same bedtime and wake time; no phone in bed.' : 'Same bedtime and wake time; no phone in bed.', 'guidance', need.teen ? SRC.sleepAge : SRC.sleep, slower ? 'Your brain-speed runs were slower than your own normal; short sleep is the commonest reason.' : 'Sleep affects mood and how quick your thinking is the next day.'));
   habits.push(bc('hearing', 'Protect your hearing', 'Keep headphones under about 60% volume, wear ear protection in loud places, and have a hearing test if conversations get hard to follow.', 'moderate', SRC.lancet, 'Hearing loss is one of the largest changeable risks for later memory problems.'));
   habits.push(bc('people', 'Time with people', 'Regular time with family and friends, a class, a mosque or a team.', 'moderate', [SRC.social, SRC.lancet], 'Social contact protects mood and long-term brain health.'));
-  moves.push(bc('exerciseB', minor ? 'An hour of activity a day' : 'Exercise most days: cardio and strength', minor ? 'Sport, play or brisk walking every day.' : '45 to 60 minutes, mixing brisk cardio and strength, most days of the week.', 'strong', SRC.northey, 'Exercise improved thinking speed and memory in trials.'));
+  if (held) { if (gate?.text) moves.push(bc('activityHold', 'Activity is on hold', gate.text, 'guidance', gate.reason === 'doctor' ? SRC.screen : SRC.holdRule, 'The app suggests no exercise while this is open.')); }
+  else if (young) moves.push(bc('exerciseB', 'An hour of activity a day', 'Sport, play or brisk walking every day.', 'guidance', SRC.whoYoung, 'This is general health guidance for ages 5 to 17. The app does not measure what it does for your thinking.'));
+  else moves.push(bc('exerciseB', 'Exercise most days: cardio and strength', '45 to 60 minutes, mixing brisk cardio and strength, most days of the week.', 'strong', SRC.northey, 'Exercise improved thinking speed and memory in trials.'));
   moves.push(bc('breathB', faith ? 'Slow breathing or dhikr, 5 minutes' : 'Slow breathing, 5 minutes', 'Breathe in for 4 seconds and out for 6. The Peace page has a timer.', 'moderate', SRC.breath, 'Slow breathing lowers how stressed people feel.'));
   doctor.push('Any thoughts of harming yourself: open Help now in Mind, or call your emergency number (998 in the UAE, 1122 in Pakistan).');
   if (harm) doctor.push('You answered that you have had thoughts of hurting yourself: please talk to a doctor or counsellor soon, and use Help now if you might act on them.');

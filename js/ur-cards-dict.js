@@ -921,6 +921,22 @@ export const UR = Object.freeze({
   "While you are breastfeeding, the app tracks your meals without a calorie target. Your doctor, midwife or dietitian can say what you need.": "جب تک آپ بچے کو دودھ پلا رہی ہیں، ایپ آپ کے کھانے کا ریکارڈ رکھتی ہے، مگر کیلوریز کا کوئی ہدف نہیں دیتی۔ آپ کی ضرورت آپ کی ڈاکٹر، مڈوائف یا ماہرِ غذائیت بتا سکتی ہیں۔",
   "While you recover after a birth, the app tracks your meals without a calorie target. Your doctor or midwife can say what you need.": "پیدائش کے بعد صحت یابی کے دوران ایپ آپ کے کھانے کا ریکارڈ رکھتی ہے، مگر کیلوریز کا کوئی ہدف نہیں دیتی۔ آپ کی ضرورت آپ کی ڈاکٹر یا مڈوائف بتا سکتی ہیں۔",
   "While \"pregnant or breastfeeding\" is ticked, the app tracks your meals without a calorie target. Your doctor or midwife can say what you need.": "جب تک \"حاملہ یا دودھ پلانے والی\" پر نشان لگا ہے، ایپ آپ کے کھانے کا ریکارڈ رکھتی ہے، مگر کیلوریز کا کوئی ہدف نہیں دیتی۔ آپ کی ضرورت آپ کی ڈاکٹر یا مڈوائف بتا سکتی ہیں۔",
+  // Twin brief 25 Dec 2026, requirements 09, 10, 14 and 15 (mind, sleep, energy, exercise and age). One block.
+  "Your wake time moved around this week. One steady wake time is the simplest place to start.": "اس ہفتے آپ کے جاگنے کا وقت بدلتا رہا۔ جاگنے کا ایک مقررہ وقت رکھنا سب سے آسان پہلا قدم ہے۔",
+  "Your usual night is {}. At your age, {} a night is advised.": "آپ کی عام رات {0} کی ہوتی ہے۔ آپ کی عمر میں ہر رات {1} نیند کا مشورہ دیا جاتا ہے۔",
+  "Bed time: {}. Wake time: {}.": "سونے کا وقت: {0}۔ جاگنے کا وقت: {1}۔",
+  "Each bar is one night; the line is {} hours. An empty slot is a night with no record. Nothing is filled in for it.": "ہر پٹی ایک رات ہے؛ لکیر {0} گھنٹے پر ہے۔ خالی جگہ وہ رات ہے جس کا کوئی ریکارڈ نہیں۔ اس کے لیے کچھ بھی فرض نہیں کیا گیا۔",
+  "Your food and training logs suggest you may be eating little for the training you do, but some days look incomplete, so the app cannot tell. Nothing in your plan has been cut and no calorie target is being pushed. If you have been unusually tired, ill more often, or your periods have changed, a doctor or dietitian can check properly.": "آپ کے کھانے اور ٹریننگ کے ریکارڈ سے لگتا ہے کہ شاید آپ اپنی ٹریننگ کے حساب سے کم کھا رہے ہیں، لیکن کچھ دن نامکمل لگتے ہیں، اس لیے ایپ یقین سے نہیں کہہ سکتی۔ آپ کے پلان میں سے کچھ کم نہیں کیا گیا اور کیلوریز کا کوئی ہدف آپ پر نہیں ڈالا جا رہا۔ اگر آپ غیر معمولی تھکن محسوس کر رہے ہیں، بار بار بیمار ہو رہے ہیں، یا آپ کی ماہواری میں تبدیلی آئی ہے تو ڈاکٹر یا ماہرِ غذائیت ٹھیک طرح سے دیکھ سکتے ہیں۔",
+  "Food against training this week": "اس ہفتے ٹریننگ کے مقابلے میں خوراک",
+  "your food log looks low for the training you are doing": "آپ کی ٹریننگ کے حساب سے آپ کے کھانے کا ریکارڈ کم لگتا ہے",
+  "Activity is on hold": "ورزش فی الحال روک دی گئی ہے",
+  "The app suggests no exercise while this is open.": "جب تک یہ معاملہ حل نہیں ہوتا، ایپ آپ کو کوئی ورزش تجویز نہیں کرے گی۔",
+  "No training is suggested today.": "آج آپ کے لیے کوئی ٹریننگ تجویز نہیں کی گئی۔",
+  "Sleep 8 to 10 hours": "8 سے 10 گھنٹے سوئیں",
+  "Sleep 9 to 12 hours": "9 سے 12 گھنٹے سوئیں",
+  "At your age the advice is more sleep than for adults. Same bedtime and wake time; no phone in bed.": "آپ کی عمر میں بڑوں سے زیادہ نیند کا مشورہ دیا جاتا ہے۔ سونے اور جاگنے کا وقت ایک ہی رکھیں؛ بستر میں فون استعمال نہ کریں۔",
+  "Aim for {} with a fixed wake-up time.": "جاگنے کا ایک مقررہ وقت رکھیں اور {0} نیند کی کوشش کریں۔",
+  "This is general health guidance for ages 5 to 17. The app does not measure what it does for your thinking.": "یہ 5 سے 17 سال کی عمر کے لیے صحت کی عام رہنمائی ہے۔ ایپ یہ نہیں ناپتی کہ اس کا آپ کی سوچ پر کیا اثر ہوتا ہے۔",
 });
 /** Text in those modules that a member never reads as a sentence: audit-log lines, reviewer notes, error codes. */
 export const INTERNAL = Object.freeze([

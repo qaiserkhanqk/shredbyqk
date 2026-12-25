@@ -2,6 +2,7 @@
 // summary on the profile. Sent through the same Supabase sync and privacy rules as training: a client
 // sees only their own rows, a coach only their clients'. Photos are never sent.
 import { dayKey, weekReport } from './weekly.js';
+import { activityGate } from './activity-gate.js'; // no step advice while the gate sets no step challenge (twin brief 10, 25 Dec 2026)
 import { readSignals } from './signals.js';
 import { phaseOf, intervalOf, weekPattern, breakKcal } from './phase.js';
 import { targets } from './nutrition.js';
@@ -95,7 +96,7 @@ function emptyWeek(S, now) {
 export function foodWeekSummary(S, now = Date.now()) {
   const f = S.food; if (!f?.log?.length) return f ? emptyWeek(S, now) : null;
   const weights = [...(f.weights || []), ...(S.scans || []).filter(s => s.weight).map(s => ({ at: s.at, kg: +s.weight }))];
-  const rep = weekReport({ log: f.log, water: f.water, steps: f.steps, weights, sessions: S.sessions || [], profile: S.profile || {}, rehab: !!S.rehab?.active, now, incomplete: f.incomplete || {} }); // same days as the member sees (review 12 Dec 2026)
+  const rep = weekReport({ log: f.log, water: f.water, steps: f.steps, weights, sessions: S.sessions || [], profile: S.profile || {}, rehab: !!S.rehab?.active, noSteps: (() => { try { return activityGate(S, { now }).steps === false; } catch { return true; } })(), now, incomplete: f.incomplete || {} }); // same days as the member sees (review 12 Dec 2026)
   return {
     at: new Date(now).toISOString(), logged: rep.logged, enough: rep.enough,
     // Phase 5 (19 Dec 2026): which days the averages rest on (js/fooddays.js), for the coach and Muhammad.
