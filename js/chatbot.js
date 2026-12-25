@@ -184,7 +184,7 @@ export function profileBrief(p = {}, extra = {}) {
   if (p.goal) lines.push(`Training goal: ${p.goal}`);
   if (n(p.weekly_goal)) lines.push(`Aims to train ${n(p.weekly_goal)} days a week`);
   const f = p.food_week || {}, t = f.target || {};
-  if (t.kcal) lines.push(`Daily target: ${n(t.kcal)} kcal, ${n(t.protein)} g protein`);
+  if (t.kcal) lines.push(t.protein == null ? `Daily target: ${n(t.kcal)} kcal. Protein target: not set by the app; give no protein number, the member's doctor or dietitian sets it` : `Daily target: ${n(t.kcal)} kcal, ${n(t.protein)} g protein`); // 25 Dec 2026: withheld protein target
   // 19 Dec 2026 (Phase 5): food_week (js/foodsync.js foodWeekSummary) carries `logged` complete days, averages from
   // those days only and the coverage line; the old daysLogged/avgKcal keys were never on it, so Muhammad heard nothing.
   // Averages are named as coming from complete days; partly logged days are counted, never averaged in.

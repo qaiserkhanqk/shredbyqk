@@ -7905,7 +7905,7 @@ function drawObPlan(p) {
     : 'Choose a programme on the Training tab when you\'re ready.';
   const why = [S.profile.trainingAge && `${SD.EXPERIENCE.find(x => x[0] === S.profile.trainingAge)?.[1]} level`, S.profile.workType && `${SD.WORK.find(x => x[0] === S.profile.workType)?.[1].toLowerCase()} work`, p && S.profile.trainPlace && S.profile.trainPlace !== 'gym' ? 'home kit' : p && 'full gym', obAth && `${obAth.sport}${obAth.level ? ', ' + obAth.level : ''}`].filter(Boolean).join(' · ');
   const food = S.profile.noCalories ? 'No calorie numbers, as you asked. Meal ideas follow how you like to eat.'
-    : t ? `${t.kcal.toLocaleString()} kcal, ${t.protein} g protein daily (estimate).`
+    : t ? `${t.kcal.toLocaleString()} kcal${t.protein != null ? `, ${t.protein} g protein` : ''} daily (estimate).` // no protein figure while the target is withheld (js/nutrition-targets.js renalHold)
     : 'No calorie target yet: add your weight in Nutrition.';
   const first = doctorHold(S) ? 'First: see a doctor. Training starts when you record that a doctor has cleared you.'
     : lim ? `First: the safety check for your ${esc(lim.toLowerCase())}, in Rehab.`

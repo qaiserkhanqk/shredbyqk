@@ -98,7 +98,7 @@ export function weekReport(o) {
     fishDays: stats.filter(s => s.fish > 0).length, legumeDays: stats.filter(s => s.legumes > 0).length,
     meatDays: stats.filter(s => s.redMeat + s.poultry + s.fish > 0).length, eggDays: stats.filter(s => s.egg > 0).length,
     fried: stats.reduce((a, s) => a + s.fried, 0), sweet: stats.reduce((a, s) => a + s.sweet, 0),
-    proteinDays: t ? stats.filter(s => s.protein >= t.protein * 0.9).length : 0,
+    proteinDays: t && t.protein != null ? stats.filter(s => s.protein >= t.protein * 0.9).length : 0, // 25 Dec 2026: no count against a withheld protein target
     fruitDays: stats.filter(s => s.fruit >= 80).length,
   };
   const trend = weightTrend(o.weights || [], now);
@@ -114,7 +114,7 @@ export function weekReport(o) {
   /* ---------- Wins (the report always opens with these) ---------- */
   const W = report.wins;
   if (n >= 5) W.push(`You logged ${n} of 7 days. That's what makes these numbers worth trusting.`);
-  if (t && A.protein >= t.protein * 0.9) W.push(`Protein averaged ${fmt(A.protein)} g a day: right on target for building and keeping muscle.`);
+  if (t && t.protein != null && A.protein >= t.protein * 0.9) W.push(`Protein averaged ${fmt(A.protein)} g a day: right on target for building and keeping muscle.`);
   else if (t && week.proteinDays >= 3) W.push(`You hit your protein on ${week.proteinDays} days.`);
   if (trainDays.size >= 3) W.push(`${trainDays.size} training days this week. Your food is fuelling real work.`);
   if (A.vegFruit >= 400) W.push(`About ${fmt(A.vegFruit)} g of veg and fruit a day: the WHO's 400 g, done.`);
@@ -130,7 +130,7 @@ export function weekReport(o) {
   /* ---------- Focus: what to ADD next week (top two) ---------- */
   const F = [];
   const female = p.sex === 'female';
-  if (t && A.protein < t.protein * 0.8) F.push({ id: 'protein', score: o.rehab ? 10 : 9, title: 'Add a protein to each meal',
+  if (t && t.protein != null && A.protein < t.protein * 0.8) F.push({ id: 'protein', score: o.rehab ? 10 : 9, title: 'Add a protein to each meal',
     why: `You averaged ${fmt(A.protein)} g a day; your target is ${t.protein} g. Protein is what turns training into muscle${o.rehab ? ' and what your body repairs with while you heal' : ''}.`,
     tip: 'Easy adds: 2 eggs at breakfast, a katori of dahi with lunch, an extra piece of chicken or a seekh kebab at dinner, or chana chaat as a snack.' });
   if (A.vegFruit < 300) F.push({ id: 'veg', score: 8, title: 'Add colour: salad or fruit with two meals',

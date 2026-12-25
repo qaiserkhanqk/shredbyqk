@@ -19,12 +19,22 @@
 // same number (ng/mL = µg/L). strict: only read from a report when the unit is printed (e.g. "Neutrophils 60 %" is a
 // percentage, not the count). typical null for women: it changes through the cycle, so only the lab's range is used.
 // group: the panel the test belongs to on a report (full blood count, liver, kidney, ...).
+import { healthFlagsOf } from './health-profile.js';
 const k = f => v => v * f;
+// 25 Dec 2026 (Digital Twin brief 07.01). Low glucose lines, in mmol/L. ADA Standards of Care 2027, section 6, table 6.5
+// (doi 10.2337/dc27-S006): level 2 is under 54 mg/dL (3.0 mmol/L), level 1 is under 70 mg/dL (3.9 mmol/L). The mg/dL
+// figure is the anchor, so 54 mg/dL and 3.0 mmol/L both sit on the safe side of the line and 53 mg/dL and 2.9 do not.
+// Level 2 applies to everyone [J for people without diabetes: the ADA table is written for diabetes]; level 1 only to
+// a member who has told the app about diabetes or a glucose-lowering medicine (assess ctx.diabetes).
+export const LOW_GLUCOSE_2 = 54 / 18.016, LOW_GLUCOSE_1 = 70 / 18.016;
+// Potassium (same brief): 6.5 mmol/L or more is the severe band that needs urgent hospital assessment, and 6.0 to 6.4
+// is the moderate band (UK Kidney Association adult hyperkalaemia guideline, sections 4.1 to 4.2, July 2026). The line
+// is "at or above" 6.5, so a result of exactly 6.5 is urgent. A value under it is never called safe.
 export const MARKERS = Object.freeze([
   // Sugar
   { id: 'hba1c', group: 'Sugar', name: 'HbA1c', units: ['%', 'mmol/mol'], toSI: { 'mmol/mol': v => v / 10.929 + 2.15 }, typical: [4, 5.6], plausible: [3, 20] },
-  { id: 'glucose', group: 'Sugar', name: 'Fasting glucose', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 18.016 }, typical: [3.9, 5.5], plausible: [1, 50], urgent: { below: 2.8, above: 22 } },
-  { id: 'rglucose', group: 'Sugar', name: 'Glucose (fasting not stated)', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 18.016 }, typical: [3.9, 7.8], plausible: [1, 50], urgent: { below: 2.8, above: 22 } },
+  { id: 'glucose', group: 'Sugar', name: 'Fasting glucose', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 18.016 }, typical: [3.9, 5.5], plausible: [1, 50], urgent: { below: LOW_GLUCOSE_2, above: 22 }, lowGlucose: true },
+  { id: 'rglucose', group: 'Sugar', name: 'Glucose (fasting not stated)', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': v => v / 18.016 }, typical: [3.9, 7.8], plausible: [1, 50], urgent: { below: LOW_GLUCOSE_2, above: 22 }, lowGlucose: true },
   // 23 Dec 2026 (female brief, Layer 2): three insulin states, never merged. A row printed just "Insulin" is NOT a fasting
   // insulin. `insulin` is the older id, so every record saved before this date reads as "fasting not stated". The 2.6 to
   // 24.9 typical range is a fasting reference [J], so it stays on the fasting marker only; the other two are read against
@@ -87,7 +97,7 @@ export const MARKERS = Object.freeze([
   { id: 'urate', group: 'Kidney', name: 'Uric acid', units: ['µmol/L', 'mg/dL'], toSI: { 'mg/dL': k(59.48) }, typical: { male: [200, 430], female: [140, 360] }, plausible: [30, 1500] },
   // Salts (electrolytes) and bone
   { id: 'na', group: 'Salts and minerals', name: 'Sodium', units: ['mmol/L'], same: { 'mEq/L': 'mmol/L' }, toSI: {}, typical: [135, 145], plausible: [90, 200], urgent: { below: 120, above: 160 } },
-  { id: 'k', group: 'Salts and minerals', name: 'Potassium', units: ['mmol/L'], same: { 'mEq/L': 'mmol/L' }, toSI: {}, typical: [3.5, 5.1], plausible: [1, 10], urgent: { below: 2.5, above: 6.5 } },
+  { id: 'k', group: 'Salts and minerals', name: 'Potassium', units: ['mmol/L'], same: { 'mEq/L': 'mmol/L' }, toSI: {}, typical: [3.5, 5.1], plausible: [1, 10], urgent: { below: 2.5, atOrAbove: 6.5 }, review: { above: 6.0 }, highK: true },
   { id: 'cl', group: 'Salts and minerals', name: 'Chloride', units: ['mmol/L'], same: { 'mEq/L': 'mmol/L' }, toSI: {}, typical: [98, 107], plausible: [60, 150] },
   { id: 'bicarb', group: 'Salts and minerals', name: 'Bicarbonate', units: ['mmol/L'], same: { 'mEq/L': 'mmol/L' }, toSI: {}, typical: [22, 29], plausible: [2, 60] },
   { id: 'ca', group: 'Salts and minerals', name: 'Calcium (total)', units: ['mmol/L', 'mg/dL'], toSI: { 'mg/dL': k(0.2495) }, typical: [2.15, 2.6], plausible: [0.5, 5], urgent: { below: 1.6, above: 3.5 } },
@@ -196,10 +206,10 @@ export const whereIn = (v, r) => (r.lo == null && r.hi == null ? null : r.lo != 
  * What to say about one result. level: 'urgent' | 'review' | 'outside' | 'within' | 'none'.
  * Never a diagnosis: where it sits against the range, and who to talk to.
  */
-export function assess(entry, sex) {
+export function assess(entry, sex, ctx = {}) {
   if (!validEntry(entry)) return { level: 'none', where: null, rangeSource: 'none', invalid: true, text: 'This saved result can\'t be read: check its number and unit against your report and edit it.' };
   const m = marker(entry.id), r = rangeFor(entry, sex), v = entry.si;
-  return { ...assess_(m, r, v, entry.q === '<' || entry.q === '>' ? entry.q : null), rangeSource: r.source };
+  return { ...assess_(m, r, v, entry.q === '<' || entry.q === '>' ? entry.q : null, ctx || {}), rangeSource: r.source };
 }
 /** Where a result printed as "<x" or ">x" can be placed for certain: 'below' | 'above' | 'within', or null when the
  *  true value could sit on either side of an edge of the range (so nothing is claimed). Plain numbers: whereIn(). */
@@ -211,25 +221,41 @@ export function whereQualified(v, r, q) {
 // A qualified result ("<7.0", ">14.0") is not a plain number (23 Dec 2026, acceptance journey 14). Cautious reading only:
 // it is past an urgent or review line when every value it could be is past that line; otherwise it is placed only
 // where that is certain, and where it is not, the screen says it cannot be placed. It is never called "within" by guess.
-function assess_(m, r, v, q = null) {
+const AMBULANCE = 'call an ambulance (998 in the UAE, 1122 in Pakistan)';
+// Low glucose under 54 mg/dL (3.0 mmol/L). The app cannot tell from a report whether this is happening now, so the
+// text says so and points to the member's own low-blood-sugar plan; it gives no dose of its own. [clinician queue]
+export const LOW_GLUCOSE_2_TEXT = `This glucose result is very low (under 54 mg/dL, 3.0 mmol/L). The app cannot tell from a report whether this is how you are now. If you feel shaky, sweaty, confused or very sleepy now, have something sugary if you can swallow safely, and ${AMBULANCE} if you cannot swallow, pass out or do not get better. Tell a doctor about this result today.`;
+export const LOW_GLUCOSE_1_TEXT = `This glucose result is low (under 70 mg/dL, 3.9 mmol/L). With diabetes or a medicine that lowers blood sugar, tell your doctor or diabetes team about it. If you feel shaky, sweaty, confused or very sleepy now, have something sugary the way they showed you, and ${AMBULANCE} if you do not get better.`;
+export const HIGH_K_REVIEW_TEXT = `This potassium result is high. Contact a doctor today and ask whether it needs repeating; do not wait for a routine appointment. If you have chest pain, a racing or uneven heartbeat, muscle weakness or feel faint, ${AMBULANCE}.`;
+export const HIGH_K_OUTSIDE_TEXT = `Talk to your doctor about this result soon; the app cannot say a potassium result above the range is fine. If you have chest pain, a racing or uneven heartbeat, muscle weakness or feel faint, ${AMBULANCE}.`;
+const urgentText = (m, side) => (m.lowGlucose && side === 'low' ? LOW_GLUCOSE_2_TEXT
+  : `This ${m.name} result is far outside the usual range. Contact a doctor or go to an emergency department today, and take the report with you. If you feel unwell, ${AMBULANCE}.`);
+function assess_(m, r, v, q = null, ctx = {}) {
   const where = (q ? whereQualified(v, r, q) : whereIn(v, r)) || 'within';
   if (q) {
     const u = m.urgent, rv = m.review, printed = `"${q}${v}"`;
-    if (u && ((q === '<' && u.below != null && v <= u.below) || (q === '>' && u.above != null && v >= u.above)))
-      return { level: 'urgent', where, text: `This ${m.name} result is far outside the usual range. Contact a doctor or go to an emergency department today, and take the report with you. If you feel unwell, call an ambulance (998 in the UAE, 1122 in Pakistan).` };
+    if (u && ((q === '<' && u.below != null && v <= u.below) || (q === '>' && u.above != null && v >= u.above) || (q === '>' && u.atOrAbove != null && v >= u.atOrAbove)))
+      return { level: 'urgent', where, text: urgentText(m, q === '<' ? 'low' : 'high') };
     if (rv && ((q === '>' && rv.above != null && v >= rv.above) || (q === '<' && rv.below != null && v <= rv.below) || (q === '>' && rv.aboveTimesHigh && r.hi != null && v >= rv.aboveTimesHigh * r.hi)))
       return { level: 'review', where, text: `This ${m.name} result is well outside ${r.source === 'lab' ? 'your lab\'s range' : 'the typical adult range'}. Book a doctor's appointment soon to go through it.` };
     if (r.source !== 'none' && whereQualified(v, r, q) == null)
       return { level: 'none', where: null, qualified: true, text: `Your report prints this result as a limit (${q === '<' ? 'less than' : 'more than'} a number), so it cannot be placed against the range here. Ask your lab or doctor what it means for you.` };
   }
   const rangeName = r.source === 'lab' ? 'your lab\'s range' : 'the typical adult range';
-  if (m.urgent && ((m.urgent.below != null && v < m.urgent.below) || (m.urgent.above != null && v > m.urgent.above)))
-    return { level: 'urgent', where, text: `This ${m.name} result is far outside the usual range. Contact a doctor or go to an emergency department today, and take the report with you. If you feel unwell, call an ambulance (998 in the UAE, 1122 in Pakistan).` };
+  const u = m.urgent;
+  if (u && ((u.below != null && v < u.below) || (u.above != null && v > u.above) || (u.atOrAbove != null && v >= u.atOrAbove)))
+    return { level: 'urgent', where, text: urgentText(m, u.below != null && v < u.below ? 'low' : 'high') };
+  // Declared diabetes or a glucose-lowering medicine: under 70 mg/dL (3.9 mmol/L) always gets low-glucose guidance,
+  // whatever range the lab printed (ADA level 1; see LOW_GLUCOSE_1 above).
+  if (m.lowGlucose && ctx.diabetes && !q && v < LOW_GLUCOSE_1) return { level: 'review', where, text: LOW_GLUCOSE_1_TEXT };
+  // Potassium 6.0 to 6.4 mmol/L: the moderate band. Same-day contact, with the symptoms that need an ambulance.
+  if (m.highK && !q && v >= m.review.above) return { level: 'review', where, text: HIGH_K_REVIEW_TEXT };
   const rv = m.review;
   if (rv && ((rv.above != null && v >= rv.above) || (rv.below != null && v < rv.below) || (rv.aboveTimesHigh && r.hi != null && v > rv.aboveTimesHigh * r.hi)))
     return { level: 'review', where, text: `This ${m.name} result is well outside ${rangeName}. Book a doctor's appointment soon to go through it.` };
   if (r.source === 'none') return { level: 'none', where: null, text: 'No range saved for this result. Compare it with the range printed on your report.' };
   if (where !== 'within' && m.hormone) return { level: 'outside', where, text: `${where === 'above' ? 'Above' : 'Below'} ${rangeName}. Talk to your doctor about this result.` };
+  if (m.highK && where === 'above') return { level: 'outside', where, text: `Above ${rangeName}. ${HIGH_K_OUTSIDE_TEXT}` };
   if (where !== 'within') return { level: 'outside', where, text: `${where === 'above' ? 'Above' : 'Below'} ${rangeName}. Talk to your doctor about results outside the range; one result on its own rarely tells the whole story.` };
   return { level: 'within', where, text: `Within ${rangeName}.` };
 }
@@ -239,10 +265,10 @@ export function trend(log = [], id) {
   return xs.map((e, i) => ({ ...e, change: i ? e.si - xs[i - 1].si : null }));
 }
 /** The most recent result of each marker, most urgent first. */
-export function latestAll(log = [], sex) {
+export function latestAll(log = [], sex, ctx = {}) {
   const by = new Map(); for (const e of usableLog(log)) if (!by.has(e.id) || by.get(e.id).at < e.at) by.set(e.id, e);
   const rank = { urgent: 0, review: 1, outside: 2, within: 3, none: 3 };
-  return [...by.values()].filter(e => marker(e.id)).map(e => ({ entry: e, marker: marker(e.id), ...assess(e, sex) })).sort((a, b) => rank[a.level] - rank[b.level] || b.entry.at - a.entry.at);
+  return [...by.values()].filter(e => marker(e.id)).map(e => ({ entry: e, marker: marker(e.id), ...assess(e, sex, ctx) })).sort((a, b) => rank[a.level] - rank[b.level] || b.entry.at - a.entry.at);
 }
 
 /** The calendar day of a time, on this phone: '2026-11-12'. Results are grouped by the day the sample was taken. */
@@ -285,20 +311,47 @@ export function usableLog(log = []) {
   return xs.filter(e => isLive(e) && isConfirmed(e) && !held.has(e));
 }
 /**
- * Safety alerts, the same on every screen. kind 'urgent': a confirmed result past an existing urgent line (the text is
- * assess()'s own). kind 'verify': a value that WOULD be urgent but is unconfirmed or one side of a conflict; it asks
- * the person to check it against the report and is never worded as a confirmed result. No threshold is defined here.
+ * Safety alerts, the same on every screen. No threshold is defined here: the level is assess()'s own.
+ * kind 'urgent': the LATEST confirmed result for a marker is past an urgent line. `recent` says whether the sample is
+ *   within URGENT_RECENT_DAYS; an older one with nothing newer is still open, but it is worded with its date and never
+ *   as something happening today (the app never infers a current event from a report date alone).
+ * kind 'verify': a value that WOULD be urgent but is unconfirmed or one side of a conflict; it asks the person to check
+ *   it against the report and is never worded as a confirmed result.
+ * kind 'history' (25 Dec 2026, Digital Twin brief 07.01): an older confirmed result past an urgent line, with a newer
+ *   usable result for the same marker saved after it. It is kept and shown with both dates, never as a fresh emergency
+ *   and never erased. `newer` is that later result and `newerLevel` its level.
+ * ctx: { diabetes } from the health profile (see assess).
  */
-export function safetyAlerts(log = [], sex) {
+/** What the member's health profile adds to the reading of a result: a declared diabetes or glucose-lowering medicine. */
+const DIABETES_FLAGS = ['diabetes', 'diabetesT1', 'diabetesT2', 'insulin', 'sulfonylurea', 'diabetesMeds', 'hypoMeds'];
+export function resultContext(S) { const f = healthFlagsOf(S || {}); return { diabetes: DIABETES_FLAGS.some(x => f.has(x)) }; }
+export const URGENT_RECENT_DAYS = 14; // [J] engineering line for the wording only; it changes no threshold and lifts no hold
+const dateWord = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+export function safetyAlerts(log = [], sex, ctx = {}, now = Date.now()) {
   const xs = (Array.isArray(log) ? log : []).filter(e => isLive(e) && validEntry(e)), held = new Set(conflictsIn(xs).flatMap(c => c.entries)), out = [];
+  const latest = new Map(); // the newest confirmed, unconflicted result of each marker
+  for (const e of xs) if (isConfirmed(e) && !held.has(e) && (!latest.has(e.id) || latest.get(e.id).at < e.at)) latest.set(e.id, e);
   for (const e of xs) {
-    const a = assess(e, sex); if (a.level !== 'urgent') continue;
+    const a = assess(e, sex, ctx); if (a.level !== 'urgent') continue;
     const m = marker(e.id);
-    if (isConfirmed(e) && !held.has(e)) out.push({ kind: 'urgent', reason: 'confirmed', entry: e, marker: m, text: a.text });
-    else out.push({ kind: 'verify', reason: held.has(e) ? 'conflict' : 'unconfirmed', entry: e, marker: m,
-      text: `Check this ${m.name} value against your report now. ${held.has(e) ? 'Two different values are saved for the same sample' : 'It was read from a report and you have not confirmed it yet'}. If the report shows this number, contact a doctor today.` });
+    if (!isConfirmed(e) || held.has(e)) {
+      out.push({ kind: 'verify', reason: held.has(e) ? 'conflict' : 'unconfirmed', entry: e, marker: m,
+        text: `Check this ${m.name} value against your report now. ${held.has(e) ? 'Two different values are saved for the same sample' : 'It was read from a report and you have not confirmed it yet'}. If the report shows this number, contact a doctor today.` });
+      continue;
+    }
+    const last = latest.get(e.id);
+    if (last && last !== e && last.at > e.at) {
+      const lv = assess(last, sex, ctx).level;
+      out.push({ kind: 'history', reason: 'newer-result', entry: e, marker: m, newer: last, newerLevel: lv,
+        text: `An earlier ${m.name} result, from ${dateWord(e.at)}, was far outside the usual range. A newer result from ${dateWord(last.at)} is saved, so this one is kept as history, not as today's result. Keep both reports for your doctor.` });
+      continue;
+    }
+    const recent = now - e.at <= URGENT_RECENT_DAYS * 864e5;
+    out.push({ kind: 'urgent', reason: 'confirmed', recent, entry: e, marker: m, text: recent ? a.text
+      : `This ${m.name} result is from ${dateWord(e.at)} and no newer one is saved. It was far outside the usual range. If a doctor has not gone through it with you, contact one today and take the report. If you feel unwell now, ${AMBULANCE}.` });
   }
-  return out.sort((a, b) => (a.kind === 'urgent' ? 0 : 1) - (b.kind === 'urgent' ? 0 : 1) || b.entry.at - a.entry.at);
+  const rank = { urgent: 0, verify: 1, history: 2 };
+  return out.sort((a, b) => rank[a.kind] - rank[b.kind] || b.entry.at - a.entry.at);
 }
 /** Settle a conflict by keeping one value. The others stay in the log as superseded history, out of every view. */
 export function resolveConflict(log = [], conflict, keepValue, now = Date.now()) {

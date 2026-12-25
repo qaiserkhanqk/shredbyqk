@@ -1587,8 +1587,12 @@ export function targets(p, o = {}) {
   // 1.8–2.0 g/kg sits inside ISSN's 1.4–2.0 (PMID 28642676). Over 65 it is never under 1.2 g/kg (PROT-AGE, PMID 23867520).
   const protein = Math.round(Math.max(kidney ? 0 : NT.proteinFloor(p, refW), Math.min(refW * (kidney ? 0.8 : dg === 'lose' || p.goal === 'recomp' ? 2.0 : 1.8), (brk && +p.dietBreak.cutKcal > 0 ? +p.dietBreak.cutKcal : kcal) * 0.35 / 4))); // recomposition: high protein at maintenance (Barakat 2020)
   // Diet style (balanced, more protein, lower carb, lower fat; chosen at sign-up or under Your targets). Kidney: no extra protein.
-  const sp = splitMacros(kcal, protein, p.dietStyle, { noBoost: kidney }), fat = sp.fat, carbs = sp.carbs;
-  const out = { kcal, protein: sp.protein, fat, carbs, style: dietStyle(p.dietStyle).id, bmr: Math.round(bmr), tdee: Math.round(tdee), adjust: +p.kcalAdjust || 0, floor: Math.round(floor / 10) * 10, eaFloor: Math.round(eaFloor / 10) * 10, ...(held ? { held, heldWhy: DEFICIT_HELD[held] } : {}), ...(brk ? { onBreak: true } : {}),
+  const sp = splitMacros(kcal, protein, p.dietStyle, { noBoost: kidney }), fat = sp.fat;
+  // 25 Dec 2026 (Digital Twin brief 07.04): kidney disease declared, or a kidney result that needs a doctor's view
+  // first: the protein target is WITHHELD (null), not replaced by a lower one, and so is the carbohydrate figure that
+  // would be worked out from it. Calories and fat stay. js/nutrition-targets.js renalHold has the rule and the source.
+  const renal = NT.renalHold(p), carbs = renal ? null : sp.carbs;
+  const out = { kcal, protein: renal ? null : sp.protein, fat, carbs, ...(renal ? { proteinHeld: renal.why, proteinHeldWhy: renal.text } : {}), style: dietStyle(p.dietStyle).id, bmr: Math.round(bmr), tdee: Math.round(tdee), adjust: +p.kcalAdjust || 0, floor: Math.round(floor / 10) * 10, eaFloor: Math.round(eaFloor / 10) * 10, ...(held ? { held, heldWhy: DEFICIT_HELD[held] } : {}), ...(brk ? { onBreak: true } : {}),
     ...(cond && !held && kcal <= Math.round(cond.kcal / 10) * 10 ? { condHeld: cond.why, condWhy: cond.text } : {}) };
   // 23 Dec 2026 (build 2): a condition pattern a dietitian has signed can add energy (later pregnancy, breastfeeding:
   // js/nutrition-patterns.js). With the register empty, as it is today, this returns `out` itself. `o.approved` is for

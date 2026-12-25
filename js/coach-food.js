@@ -15,7 +15,7 @@ export function foodHTML(f) {
       <span>Days logged</span><span>${nf(f.daysLogged)} of 7</span>
       ${f.coverage ? `<span>Coverage</span><span class="cd-cover">${esc(f.coverage)}</span>` : ''}
       <span>Calories a day</span><span>${kv(f.avgKcal)}${t && f.avgKcal != null ? ` / ${nf(t.kcal)} target${pct(f.avgKcal, t.kcal)}` : ''}</span>
-      <span>Protein a day</span><span>${kv(f.avgProtein, ' g')}${t && f.avgProtein != null ? ` / ${nf(t.protein)} g${pct(f.avgProtein, t.protein)}` : ''}</span>
+      <span>Protein a day</span><span>${kv(f.avgProtein, ' g')}${t && t.protein != null && f.avgProtein != null ? ` / ${nf(t.protein)} g${pct(f.avgProtein, t.protein)}` : ''}</span>
       ${dayList(f.days)}
       <span>Weight trend</span><span>${f.weightPerWeek == null ? '–' : `${f.weightPerWeek > 0 ? '+' : ''}${f.weightPerWeek} kg / week`}</span>
       ${f.maintenance ? `<span>Real maintenance (logs + scale)</span><span>${nf(f.maintenance)} kcal</span>` : ''}

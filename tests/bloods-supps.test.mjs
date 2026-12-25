@@ -78,7 +78,9 @@ const top = c => { const xs = (c.supplement?.dose || '').replace(/,/g, '').match
   const low = SUPP.fromBloods([sig('vitd', 'out', 'low'), sig('b12', 'borderline', 'low'), sig('omega3', 'borderline', 'low'), sig('mg', 'outside', 'below')], adult);
   ok('low result → a higher top-up dose for D, B12, omega-3 and magnesium', low.every(c => c.kind === 'topup' && c.supplement), low.map(c => c.kind));
   ok('…never above the adult upper limit', low.every(c => !UL[c.marker] || top(c) <= UL[c.marker]), low.map(c => [c.marker, top(c)]));
-  ok('…vitamin D tops out at 4,000 IU, no megadose', top(low[0]) === 4000 && !/50,000|weekly/i.test(JSON.stringify(low)));
+  // 25 Dec 2026 (Digital Twin brief 07.04): this used to expect 4,000 IU, the adult UPPER LIMIT, as the suggested dose,
+  // while Food said 2,000 IU for the same result. An upper limit is not a dose: both screens now say 2,000 IU.
+  ok('…vitamin D for a low result is 2,000 IU, under the upper limit of 4,000, no megadose', top(low[0]) === 2000 && /2,000 IU/.test(low[0].supplement.dose) && !/4,000/.test(low[0].supplement.dose) && low[0].supplement.dose === SUPP.VITD_LOW_DOSE && !/50,000|weekly/i.test(JSON.stringify(low)));
   ok('…each with a retest date 8–12 weeks out', low.every(c => c.retestAt - Date.parse('2026-12-01') >= 8 * 7 * 864e5 && c.retestAt - Date.parse('2026-12-01') <= 12 * 7 * 864e5));
   // 13 Dec 2026 review (clinical.md missing range and medication): an in-range result gives no card and no
   // "maintenance" dose (D 100 inside 50–250 returned a dose object); back in range after a low gives no dose either.
@@ -113,7 +115,9 @@ const top = c => { const xs = (c.supplement?.dose || '').replace(/,/g, '').match
 {
   const mine = [{ name: 'Vitamin D3', dose: '2000 IU' }, { name: 'Multivitamin', contains: 'vitamin D3 1000 IU' }];
   const c = SUPP.fromBloods([sig('vitd', 'out', 'low')], { age: 30, flags: [], mine, confirmedNone: true })[0];
-  ok('own stack + the app\'s suggestion would pass the upper limit → flagged, with the room left', /would go over the upper limit/.test(c.clash) && /at most 1,000 IU more/.test(c.clash), c.clash);
+  // 25 Dec 2026 (Digital Twin brief 07.04): this used to expect "at most 1,000 IU more", the room left under the upper
+  // limit offered as a dose. With vitamin D already taken the app now adds nothing and points to the doctor or pharmacist.
+  ok('own stack: vitamin D is already taken → nothing is added, the total is said, and the doctor or pharmacist is named', /You already take 3,000 IU a day/.test(c.clash) && /adds nothing/.test(c.clash) && /doctor or pharmacist/.test(c.clash) && !/at most|up to/.test(c.clash) && !c.supplement, c.clash);
   const cl = SUPP.clashes([{ name: 'Vitamin D3', dose: '4000 IU' }, { name: 'Multivitamin', contains: 'vitamin D3 2000 IU' }]);
   ok('clash checker: duplicate vitamin D over the upper limit', cl.some(x => x.id === 'vitd' && x.level === 'warn' && /4,000 IU/.test(x.text)));
   const ic = SUPP.clashes([{ name: 'Iron', dose: '65 mg', time: 'morning' }, { name: 'Calcium', dose: '500 mg', time: 'morning' }]);
