@@ -148,6 +148,19 @@ const lgInput = () => ({ lg: { fit: { age: 30, waistCm: 79, rhr: 64, rhrProtocol
   ok('under 18 and pregnant: both holds apply (no cut, no dieting allowance, no figure)', tkp.trackOnly === true && N.maintenance(kp).adapt === 1 && NOCAL.on({ profile: kp }) === true);
 }
 
+/* ================= What leaves the screen: coach summary and chat context ================= */
+{
+  const { foodWeekSummary } = await import('../js/foodsync.js');
+  const log = Array.from({ length: 5 }, (_, i) => ({ at: NOW - i * DAY, name: 'Daal and rice', kcal: 600, protein: 25, carbs: 80, fat: 15 }));
+  const plain = foodWeekSummary({ profile: base(), food: { log } }, NOW);
+  ok('control: not pregnant → the weekly summary carries the calorie target', plain?.target?.kcal > 0, plain?.target);
+  for (const [src, say] of Object.entries(SOURCES)) {
+    const S = { profile: base(), food: { log } }; say(S.profile);
+    const w = foodWeekSummary(S, NOW);
+    ok(`pregnant (${src}): the weekly summary for the coach and the chat carries no calorie target; protein stays`, w?.target && w.target.kcal === null && w.target.protein > 0, w?.target);
+  }
+}
+
 /* ================= Wording ================= */
 {
   const all = Object.values(NT.STAGE_TRACK).join(' ');
