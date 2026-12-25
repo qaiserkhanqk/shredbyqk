@@ -57,6 +57,7 @@ const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv
     /* ---------- A. switches off: nothing new is shown ---------- */
     await seed({ flags: {}, fitage: false }); await toBloods();
     check('off: the Bloods page is drawn for an adult', await vis('#bdHead') && !(await has('#bdMinor')));
+    check('off: the Studio blood page above it shows the adult its saved results', await has('[data-st="all-results"]') && !(await has('[data-st="bloods-minor"]')));
     check('off: no spreadsheet card', !(await has('#bdCsvCard')) && !(await has('[data-bdcsv]')));
     await p.evaluate(() => document.querySelector('#brTimeline [data-bropen]').click()); await p.waitForTimeout(400);
     check('off: an open report has no "Wrong sample date?"', await has('#brReport') && !(await has('#brDateFix')));
@@ -120,12 +121,14 @@ const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv
     const minor = await text('#lgBloods');
     check('under 18: the Bloods page shows the notice', await vis('#bdMinor') && /Blood results here are for adults/.test(minor) && /parent or guardian/.test(minor), minor.slice(0, 200));
     check('under 18: no adult reading and no way to add or export', !(await has('#bdHead')) && !(await has('[data-bdup]')) && !(await has('#bdAdd')) && !(await has('#bpPlan')) && !(await has('#bpSupps')) && !(await has('#bdNeed')) && !(await has('#brCard')) && !(await has('#bdTrends')) && !(await has('#bdCsvCard')) && !(await has('#bdHormones')));
+    check('under 18: the Studio blood page shows one line and no body map, range reading or share view', await vis('[data-st="bloods-minor"]') && !(await has('[data-st="body"]')) && !(await has('[data-st="all-results"]')) && !(await has('[data-st="share"]')) && !(await has('[data-stfocus="#lgBloods"]')), await text('[data-st="bloods-minor"]'));
     check('under 18: the urgent result still shows its alert, and the notice says it applies', await vis('#bdAlerts [data-ba=urgent]') && /Potassium/.test(await text('#bdAlerts')) && await vis('#bdMinorUrgent'), (await text('#bdAlerts')).slice(0, 160));
     check('under 18: saved numbers are listed with no reading of them', await vis('#bdMinorList') && /6\.9 mmol\/L/.test(await text('#bdMinorList')) && !/\b(low|high|good|above|below|within)\b/i.test(await text('#bdMinorSaved')), (await text('#bdMinorSaved')).slice(0, 200));
     check('under 18: the training hold from the urgent result is said', await vis('#bdMinorHold') && /No increase in your training until a doctor has seen your result/.test(await text('#bdMinorHold')));
     check('under 18: the notice wording is clean', !BAD.test(await text('#bdMinor')));
     await home();
     check('under 18: Home still shows the blood safety banner', await p.evaluate(() => !!document.querySelector('[data-ba=alerts] [data-ba=urgent]')));
+    check('under 18: Home still says "see your doctor" and "no increase in your training" while the result is open', await has('#bpMinorHold') && /Please see your doctor about your blood result/.test(await text('#bpMinorHold')) && /No increase in your training/.test(await text('#bpMinorHold')), await text('#bpHome'));
     // A result past a plan rule's own urgent line: the same "I've seen a doctor" step an adult has.
     await seed({ flags: ALL_ON, age: 16, lowHb: true }); await toBloods();
     check('under 18: a hold a doctor\'s visit can lift has its button', await vis('#bdMinorHold') && await has('#bdMinor [data-bp=resolve]'));
@@ -133,7 +136,7 @@ const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv
     const after = await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); return { resolved: !!S.bloodPlan?.resolved?.hb, open: Object.keys(S.bloodPlan?.urgentOpen || {}).length }; });
     check('under 18: "I\'ve seen a doctor" is recorded, the button goes, and the page stays the under-18 page', after.resolved && after.open === 0 && !(await has('#bdMinor [data-bp=resolve]')) && await vis('#bdMinor'), JSON.stringify(after));
     await home();
-    check('under 18: Home shows no blood plan card or upload reminder', !(await vis('#bpHome')) || !(await text('#bpHome')).trim(), await text('#bpHome'));
+    check('under 18: Home shows no blood plan card, plan preview or upload reminder', !(await has('#bpHome [data-bpcard]')) && !(await has('#bpHome #bpPreview')) && !(await has('#bpNudge')), await text('#bpHome'));
     await seed({ flags: {}, age: 16 }); await toBloods();
     check('under 18 with every switch off: the same notice (the gate has no switch)', await vis('#bdMinor') && !(await has('#bdHead')));
     await seed({ flags: {}, age: 18 }); await toBloods();

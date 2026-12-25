@@ -25,6 +25,7 @@ export function bloodsMinor(profile, now = Date.now()) {
 
 export const MINOR_TITLE = 'Blood results here are for adults';
 export const MINOR_TEXT = 'The ranges and plan ideas in this part of the app are written for people aged 18 and over. Under 18, many results are read against different ranges, so the app does not read yours. Please go through your report with your doctor, with a parent or guardian.';
+export const MINOR_SHORT = 'Blood results here are for adults (18 and over), so the app does not read yours. Your saved numbers are listed below for you to show your doctor.';
 export const MINOR_KEPT = 'Your saved numbers are still here and stay on this phone. Nothing has been deleted.';
 export const MINOR_URGENT = 'If a result above is marked as needing attention, that message still applies to you: follow it today.';
 export const MINOR_HOLD = 'No increase in your training until a doctor has seen your result.';

@@ -55,4 +55,10 @@ Nothing here is a diagnosis, a validated clinical measure for this population, o
 
 ## 5. Privacy
 
-Inputs live in `S.lg` on the phone. The four results are computed on screen and never stored. `tests/lg-privacy.test.mjs` fails if sync, leaderboard, share, AI or coach code reads them, or if a switch ships on.
+Inputs live in `S.lg` on the phone. The four results are computed on screen from them.
+**Since 25 Dec 2026 (five-star roadmap, Longevity gap 2)** a saved Fitness Age estimate, a saved blood pressure reading and
+a saved five-check count are also kept as small dated rows in the same place (`S.lg.fitHistory`, `S.lg.bpHistory`,
+`S.lg.metHistory`; at most 60 each [J]), because the form used to overwrite them and they cannot be worked out again
+later. They sit inside the same boundary as the inputs: nothing new leaves the phone. Each result row carries the method
+version; a row from an earlier version is shown as "worked out with an earlier method". Biological Age history is still
+recomputed from the blood results and not stored. "What changed" (`bioChange`) is computed on screen and not stored. `tests/lg-privacy.test.mjs` fails if sync, leaderboard, share, AI or coach code reads them, or if a switch ships on.

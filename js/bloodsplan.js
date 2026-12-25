@@ -472,6 +472,11 @@ export function forSync(S) {
   // the person switches it on themselves (S.profile.shareBloods === true, with shareBloodsAt). No choice yet = off.
   // This replaces the 13 Dec default of on-unless-switched-off.
   if (S?.profile?.shareBloods !== true) return { status: 'private', results: [], changes: [], hold: null };
+  // Under 18 (js/bloods-age.js, 25 Dec 2026): no band, reason or plan idea from an adult rule goes to a coach. The one
+  // thing kept, for a member who had switched sharing on, is the training hold itself (a date, no marker or value), so
+  // a coach does not add load while an urgent result is open. The Bloods page no longer offers the sharing switch to an
+  // under-18, so this is also what stops an old "on" from sending adult readings.
+  if (bloodsMinor(S?.profile)) return { status: 'private', results: [], changes: [], hold: holdActive(S?.bloodPlan) ? S.bloodPlan.holdUntil : null };
   // Coach linking alone does not authorise disclosing a private marker.
   const publicLog=logOf(S).filter(e=>e.id!=='ferritin');
   if(!publicLog.length && !holdActive(S?.bloodPlan))return {status:'never',results:[],changes:[],hold:null};

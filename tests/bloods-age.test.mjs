@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as B from '../js/bloods.js';
 import * as BP from '../js/bloodsplan.js';
-import { bloodsMinor, minorPageHTML, minorRows, MINOR_TEXT, MINOR_TITLE, MINOR_KEPT, MINOR_URGENT, MINOR_HOLD } from '../js/bloods-age.js';
+import { bloodsMinor, minorPageHTML, minorRows, MINOR_TEXT, MINOR_TITLE, MINOR_KEPT, MINOR_URGENT, MINOR_HOLD, MINOR_SHORT } from '../js/bloods-age.js';
 import { alertsHTML, alertModel } from '../js/bloodalerts-ui.js';
 import { activityGate } from '../js/activity-gate.js';
 import { urgentOpen } from '../js/exercise-safety.js';
@@ -109,6 +109,15 @@ t('blood results never re-order an under-18\'s meals, even with a change already
   assert.ok(ba.prefer.size + ba.dishes.length + ba.tips.length > 0, 'adult control');
   assert.equal(bk.prefer.size + bk.less.size + bk.dishes.length + bk.avoid.length + bk.tips.length, 0);
 });
+t('nothing read from an adult rule goes to a coach for an under-18, even with sharing left on; the training hold still does', () => {
+  const a = make({ ...adult, shareBloods: true }, [...lowFerritin(), lab('hb', 8.5, 'g/dL', 12, 15.5)]), k = make({ ...teen, shareBloods: true }, [...lowFerritin(), lab('hb', 8.5, 'g/dL', 12, 15.5)]);
+  BP.update(a, now); BP.update(k, now);
+  const sa = BP.forSync(a), sk = BP.forSync(k);
+  assert.ok(sa.results.length > 0 && sa.changes.length > 0 && sa.hold, 'adult control: the coach copy holds results, changes and the hold');
+  assert.deepEqual(sk.results, []); assert.deepEqual(sk.changes, []); assert.equal(sk.status, 'private'); assert.equal(sk.hold, sa.hold);
+  assert.ok(!/ferritin|vitamin|ldl|haemoglobin|\d+\.\d/i.test(JSON.stringify({ ...sk, hold: 0 })), 'no marker name or value');
+  assert.equal(BP.forSync(make(teen, lowFerritin())).hold, null, 'sharing off: nothing at all');
+});
 t('no "upload your results" or "repeat this test" reminder for an under-18', () => {
   const start = now - 30 * D;
   const a = make(adult), k = make(teen);
@@ -137,12 +146,24 @@ t('Home, the workout note, the plan card, supplements and the reminder all ask t
     const body = s.slice(s.indexOf(fn), s.indexOf(fn) + 900); assert.ok(/minor\(\)/.test(body), fn);
   }
 });
+t('Home keeps the "see your doctor, no increase in training" message for an under-18 while a hold is open', () => {
+  const s = code('bloodsplan-ui.js'), h = s.slice(s.indexOf('function homeHTML()'), s.indexOf('function trainHTML()'));
+  assert.match(h, /if \(minor\(\)\) return BP\.holdActive\(H\.S\(\)\.bloodPlan\) \?/); assert.match(h, /Please see your doctor about your blood result/); assert.match(h, /MINOR_HOLD/);
+});
 t('the urgent hold is NOT gated: adjust() and holding() are the same for everyone', () => {
   const s = code('bloodsplan-ui.js');
   for (const fn of ['export const adjust', 'export const holding']) { const line = s.slice(s.indexOf(fn)).split('\n')[0]; assert.ok(!/minor/.test(line), line); }
   const u = code('bloodsplan.js'), sync = u.slice(u.indexOf('export function syncBloodsUrgent'), u.indexOf('export const RENAL_REVIEW_EGFR'));
   assert.ok(!/bloodsMinor/.test(sync));
   assert.ok(!/bloodsMinor/.test(code('bloodalerts-ui.js')), 'the safety banner never asks the age');
+});
+t('the Studio blood page asks the same question first: no body map, no range reading, no share view for an under-18', () => {
+  const s = code('studio-health.js'), body = s.slice(s.indexOf('function bloodsPage(box, ctx) {'));
+  assert.ok(body.indexOf('bloodsMinor(ctx.S.profile)') > 0 && body.indexOf('bloodsMinor(ctx.S.profile)') < body.indexOf('D.bloodBody('));
+  const gate = body.slice(body.indexOf('bloodsMinor(ctx.S.profile)'), body.indexOf('D.bloodBody('));
+  assert.match(gate, /alertsHTML\(ctx\.S, \{ now: ctx\.now, where: 'studio', values: true \}\)/, 'the safety banner stays, with its values');
+  assert.ok(!/data-stfocus|data-st="share"|st-body/.test(gate)); assert.ok(!BANNED.test(MINOR_SHORT)); assert.match(MINOR_SHORT, /18 and over/);
+  assert.match(s, /bl\.total \|\| bloodsMinor\(S\.profile\) \? 'Open blood results' : 'Add blood results'/, 'My Health never invites an under-18 to add results');
 });
 t('sign-up skips the optional blood step for an under-18, and the day plan gets only an urgent result', () => {
   const s = code('app.js');

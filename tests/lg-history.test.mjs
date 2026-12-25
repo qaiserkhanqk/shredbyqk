@@ -135,6 +135,11 @@ t('earlierHTML: text is escaped and uses none of the words the app must not use'
   const h = earlierHTML('fit', [{ date: '2026-12-20', ecrf: 33, band: '<img src=x>', waistCm: 80, rhr: 60 }]); assert.ok(!h.includes('<img'));
   for (const k of ['fit', 'bp', 'met']) assert.ok(!BANNED.test(text(earlierHTML(k, [{ date: '2026-12-20', ecrf: 1, band: 'b', sys: 1, dia: 1, k: 1, n: 1, flagged: [] }], L.MET_LABEL))));
 });
+t('a row kept under an earlier version of the method is marked, so it is not read as comparable', () => {
+  const rows = [{ date: '2026-10-01', ecrf: 31, band: 'b', version: 'v0' }, { date: '2026-12-01', ecrf: 32, band: 'b', version: L.FIT_VERSION }], h = text(earlierHTML('fit', rows));
+  assert.equal((h.match(/worked out with an earlier method/g) || []).length, 1); assert.ok(h.indexOf('1 Oct 2026') < h.indexOf('worked out with an earlier method'));
+  assert.ok(!/earlier method/.test(text(earlierHTML('bp', [{ date: '2026-10-01', dated: true, sys: 120, dia: 80, version: 'v0' }]))), 'a reading is a measurement: no method to mark');
+});
 t('the lists are shown only with the lgEarlier switch, which ships off; they are kept either way', () => {
   assert.equal(LAUNCH_FLAGS.lgEarlier, false);
   const S = person(); saveFit(S, FIT, NOW - 40 * D); saveFit(S, { ...FIT, lg4FWaist: 78 }, NOW);

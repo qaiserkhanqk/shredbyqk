@@ -10,7 +10,7 @@ import * as BP from './bloodsplan.js';
 import * as OWN from './owner.js';
 import * as SUPP from './supplements.js';
 import { reportPlanHTML, onContextClick } from './bloods-report-plan-ui.js'; // "Your plan from this report" (23 Dec 2026)
-import { bloodsMinor } from './bloods-age.js'; // under-18s: holds stay, adult plan ideas do not show or apply (25 Dec 2026)
+import { bloodsMinor, MINOR_HOLD } from './bloods-age.js'; // under-18s: holds stay, adult plan ideas do not show or apply (25 Dec 2026)
 import { openAssistant } from './chatui.js'; // one support entry: Talk to Muhammad (journey brief §2 step 10; #chatFab is retired, 20 Dec 2026)
 
 const DEMO_KEY = 'qk_coach_bloodplan', LOCAL_ID = 'this-phone';
@@ -157,7 +157,10 @@ function nudgeHTML(n) {
     <div class="btn-row"><button class="ghost" type="button" data-bp="never">Stop these reminders</button><button class="ghost" type="button" data-bp="later">Remind me next month</button><button class="cta" type="button" data-bp="upload">Upload results</button></div></div>`;
 }
 function homeHTML() {
-  if (minor()) return ''; // under 18: no plan card and no "upload results" reminder; the safety banner on Home is separate (js/bloodalerts-ui.js)
+  // Under 18: no plan card and no "upload results" reminder. What stays is the message an urgent result gives an adult
+  // on Home: see your doctor, and no increase in training. The safety banner on Home is separate (js/bloodalerts-ui.js).
+  if (minor()) return BP.holdActive(H.S().bloodPlan) ? `<div class="card stack" id="bpMinorHold" style="gap:6px"><span class="eyebrow">Blood results</span><b>Please see your doctor about your blood result</b>
+    <p class="small" style="margin:0">${esc(MINOR_HOLD)}</p><div class="btn-row"><button class="ghost" type="button" data-bp="upload">Open blood results</button></div></div>` : '';
   const S = H.S(), w = S.bloodPlan, card = w && BP.openCard(w);
   if (card) return cardHTML(w, card);
   const n = BP.nudgeDue(S); if (!n) return '';

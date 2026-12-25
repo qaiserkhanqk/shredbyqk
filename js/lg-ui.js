@@ -242,13 +242,16 @@ const fitNote = (o, used) => (o && used ? `<p class="small muted" data-lgfitfrom
 const fitUse = o => `<p class="small" data-lgfitnewer>You measured again on ${esc(fmtDate(o.date))} on the Fitness estimate screen. <button type="button" class="linkbtn" data-lg4fituse="1" data-age="${o.age ?? ''}" data-waist="${o.waistCm ?? ''}" data-rhr="${o.rhr ?? ''}">Use those measurements here</button> Nothing is saved until you save.</p>`;
 /** "Earlier results" (switch lgEarlier). Each line repeats what was saved on that day; newest first; no comparison. */
 const SETTING_WORD = { clinic: 'clinic', 'home-protocol': 'home cuff' };
-export function earlierHTML(kind, rows = [], labels = {}) {
+export function earlierHTML(kind, rows = [], labels = {}, version = kind === 'fit' ? L.FIT_VERSION : kind === 'met' ? L.MET_VERSION : null) {
   const xs = (Array.isArray(rows) ? rows : []).filter(r => r && r.date).slice().reverse(); if (!xs.length) return '';
   const line = r => kind === 'fit' ? `${r.band ? esc(r.band) : 'No age group shown'} · estimated fitness ${esc(r.ecrf)} mL/kg/min${r.waistCm != null ? ` · waist ${esc(r.waistCm)} cm` : ''}${r.rhr != null ? ` · resting pulse ${esc(r.rhr)}` : ''}`
     : kind === 'bp' ? `${esc(r.sys)}/${esc(r.dia)} mmHg${r.setting ? ` · ${SETTING_WORD[r.setting]}` : ''}${r.dated ? '' : ' · saved that day, no date given for the reading'}`
     : `${r.n} of 5 checked · ${r.k} flagged${r.flagged?.length ? ` (${r.flagged.map(k => esc(labels[k] || k)).join(', ')})` : ''}`;
   const title = kind === 'fit' ? 'Earlier results' : kind === 'bp' ? 'Earlier blood pressure readings' : 'Earlier results of the five checks';
-  return `<details class="fold" id="lg4Earlier_${kind}"><summary>${title} (${xs.length})</summary><ul class="small lg4-hist">${xs.map(r => `<li data-lg4earlier="${esc(r.date)}">${esc(fmtDate(r.date))}: ${line(r)}</li>`).join('')}</ul>
+  // A row kept under an earlier version of the method is still the member's record, and is marked so it is not read
+  // as comparable with today's.
+  const old = r => (version && r.version && r.version !== version ? ' · worked out with an earlier method' : '');
+  return `<details class="fold" id="lg4Earlier_${kind}"><summary>${title} (${xs.length})</summary><ul class="small lg4-hist">${xs.map(r => `<li data-lg4earlier="${esc(r.date)}">${esc(fmtDate(r.date))}: ${line(r)}${old(r)}</li>`).join('')}</ul>
     <p class="small muted" style="margin:0">Your own saved results, kept on this phone. The list compares nothing and is not a trend.</p></details>`;
 }
 const waistNote = o => (o ? `<p class="small muted" data-lgwaistfrom>Waist filled in from your measurement on ${esc(fmtDate(o.date))}. Change it if it is wrong; nothing is saved until you save.</p>` : '');
