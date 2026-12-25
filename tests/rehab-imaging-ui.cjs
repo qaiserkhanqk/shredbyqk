@@ -31,17 +31,19 @@ async function run(b, { flag, fill }) {
   await tap('#safetyGo');
   const out = { foldShown: !!(await p.$('#imFold')) };
   if (fill) {
-    await tap('#imFold summary');
-    await p.setInputFiles('#imFile', { name: 'mri-report.pdf', mimeType: 'application/pdf', buffer: PDF });
-    await p.selectOption('#imKind', 'mri'); await p.fill('#imDate', '2026-11-30');
-    await p.fill('#imWords', 'No running for six weeks. No heavy lifting from the floor.');
-    await tap('#seePlan'); out.noConsentMsg = await text('#assessMsg');
+    // 25 Dec 2026 (Injury & Recovery brief, section G): the fold now hosts "Add a scan or report" (js/rehab-report-intake.js).
+    // Was: #imFile, #imKind, #imDate, a compulsory #imWords text box and #imConsent, saved by "See my plan". Now: choose
+    // a file, answer one question, tick to keep the file, Continue. No typing. The same things are still checked below.
+    await tap('#imFold > summary');
+    await p.setInputFiles('#imIntake [data-input=folder]', { name: 'mri-report.pdf', mimeType: 'application/pdf', buffer: PDF });
+    await tap('#imIntake input[value=no]');
+    await tap('#ri-next'); out.noConsentMsg = await text('#ri-notice');
     if (process.env.SHOTS) await (await p.$('#imFold')).screenshot({ path: path.join(process.env.SHOTS, 'imaging-fold.png') });
-    await p.check('#imConsent');
+    await p.check('#ri-consent'); await tap('#ri-next'); await p.waitForTimeout(400);
   }
   await tap('#seePlan'); await tap('#startPlan'); await p.waitForTimeout(400);
   out.ex = await p.$$eval('#rehabActive [data-train] b', bs => bs.map(x => x.textContent));
-  out.st = await p.evaluate(() => ({ imaging: window.__shred.S.rehab.imaging || null, planKeys: Object.keys(window.__shred.S.rehab.active || {}) }));
+  out.st = await p.evaluate(() => ({ imaging: window.__shred.S.rehab.imaging || null, limits: (window.__shred.S.rehab.limits || []).length, planKeys: Object.keys(window.__shred.S.rehab.active || {}) }));
   out.card = (await p.$('#imagingCard')) ? await text('#imagingCard') : null;
   if (fill) {
     if (process.env.SHOTS) { await p.$eval('#imagingCard', e => e.scrollIntoView()); await (await p.$('#imagingCard')).screenshot({ path: path.join(process.env.SHOTS, 'imaging-card.png') }); }
@@ -61,13 +63,16 @@ async function run(b, { flag, fill }) {
     check('flag off: no scan-report card on the programme', off.card === null);
     const on = await run(b, { flag: true, fill: true });
     check('flag on: the fold shows in step 2', on.foldShown);
-    check('consent is asked before saving', /Tick the box/.test(on.noConsentMsg || ''), on.noConsentMsg);
+    check('consent is asked before saving', /keep this file or remove it/.test(on.noConsentMsg || ''), on.noConsentMsg); // wording changed 25 Dec 2026
     const it = on.st.imaging?.[0];
-    check('report saved as needs clinician review, with their words', it?.status === 'needs-review' && /No running for six weeks/.test(it.restrictions) && it.kind === 'mri' && it.affectsPlan === false, JSON.stringify(it));
+    // 25 Dec 2026: was "with their words" (typed text, kind 'mri'). No typing is asked now: the answer is kept instead.
+    check('report saved as needs clinician review, with their answer', it?.status === 'needs-review' && it.answer === 'no' && it.restrictions === '' && it.delivery === 'phone' && it.affectsPlan === false, JSON.stringify(it));
     check('the PDF is kept on the phone', on.fileKept === true);
     check('the programme is the same as without a report', JSON.stringify(on.ex) === JSON.stringify(off.ex) && on.ex.length > 0, `${on.ex} | ${off.ex}`);
     check('the plan itself holds nothing from the report', !on.st.planKeys.some(k => /imag/i.test(k)));
-    check('programme card says it needs clinician review and quotes them', /Needs clinician review/.test(on.card || '') && /You wrote: "No running/.test(on.card || ''));
+    // 25 Dec 2026: was "and quotes them" (the typed words). The card now says where the file is, truthfully.
+    check('programme card says it needs clinician review and where the file is', /Needs clinician review/.test(on.card || '') && /On this phone only\. No one has received this\./.test(on.card || ''), on.card);
+    check('answering "No" adds no limit', (on.st.limits || 0) === 0);
     check('card says the app does not read scans', /does not read scans/.test(on.card || ''));
     check('delete removes it', on.afterDelete === 0);
     check('nothing about the report sent over the network', on.net.length === 0, on.net.join());

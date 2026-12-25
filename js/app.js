@@ -90,6 +90,7 @@ import { decideLegacy, restoredLegacy } from './setsync.js'; // QK decision K (2
 import { decideShare, shareStatus, rehabRecord, recordCsv, exportName, endShare, endedCopies, removeEndedCopy } from './rehab-share.js';
 import { imagingOn, scanRulesOn } from './rehab-imaging.js'; // scan reports in rehab intake: flag OFF until QK approves (docs/medgemma2-recommendation.html)
 import * as IMG from './rehab-imaging-ui.js';
+import * as IRC from './ir-camera-ui.js'; // 25 Dec 2026 (Injury & Recovery brief, 05 and G): capture request, one prescription, reported limits
 import { ANGLE_LINE } from './perflab-history.js'; // 23 Dec 2026 (build 2): said wherever a joint angle is shown
 import * as PCHECK from './program-check.js'; // 23 Dec 2026 (build 2): the plan per muscle and against ACSM 2026
 import * as TRX from './train-rx.js'; import * as TRXUI from './train-rx-ui.js'; // 23 Dec 2026 (build 2): what a signed condition rule does
@@ -1704,8 +1705,21 @@ let exKey = 'hipThrust';
 const DEMO = (() => { try { return /[?&]demo\b/.test(location.search) || localStorage.getItem('qk_demo') === '1'; } catch { return false; } })();
 const curEx = () => exFor(exKey);
 const isHoldId = id => !!exFor(id)?.hold;
+// 25 Dec 2026 (Injury & Recovery brief, section 05 step 8): ONE resolved rehab list (range, scan and limit rules applied),
+// read by the programme screen, the set-up line, the timer and the spoken cue. Reproduced: the programme row said
+// "Wall Sit 5×30 s at a pain-free depth" and the timer ran the library's 45 seconds with the cue "thighs parallel".
+function rehabRows(p = plan(), c = p && COND[p.cond]) {
+  const scan = scanRulesOn() ? scanDecide(S.rehab.imaging || [], { phase: p.phase }) : null;
+  const prof = rangeProfile(c, p.tests, { injured: p.injured }), rng = adaptExercises(scanFilter(phaseExercises(c, p.phase, { ...p, noImpact: !!condNow().noImpact }, { flare: flareOn(S, p) }), scan), prof);
+  const lim = IRC.limitRows(S, scanFilter(rng.list, scan)); rng.list = lim.rows; // a reported limit only ever takes rows away
+  return { scan, prof, rng, lim, rx: IRC.prescriptions(S, rng.list, { cond: p.cond, phaseIndex: p.phase, doseText: d => dose(d, p.doseLevel), changes: rng.changes, lib: LIB }) };
+}
+const rehabRx = k => { try { const p = plan(); return p && COND[p.cond] && !p.paused ? rehabRows(p).rx.find(x => x.id === k) || null : null; } catch (e) { console.warn('rehab rx', e); return null; } };
+const rxItem = k => IRC.asItem(LIB[k], rehabRx(k));
 function openSetup(k) {
-  exKey = k; const item = LIB[k], ex = exFor(k);
+  // A reported limit ("no running", "no jumping"…) holds the matching exercise wherever it is opened from.
+  try { if (IRC.exerciseHeld(S, k)) return toast(IRC.HELD_EXERCISE); } catch (e) { console.warn('limits', e); }
+  exKey = k; const item = rxItem(k), ex = exFor(k);
   $('#setupEyebrow').textContent = `${item.name} · set ${setsToday(k) + 1}`;
   if (ex) {
     $('#setupTitle').textContent = 'Set up your phone';
@@ -2693,7 +2707,8 @@ $('#restBtn').onclick = () => {
 function startGuided() {
   if (rehabStopGuard()) return; // 25 Dec 2026 (requirement 11): a voice-paced set is exercise too; it had no check of its own
   if (holdGuard()) return; // 25 Dec 2026: the voice-guided set starts here without the camera, so it needs the same check
-  const item = LIB[exKey], mode = coachOf(item), dose = sessionCap.withDose(item, (dayItems() || []).find(x => x[0] === exKey)); // today's minutes or rounds, as the intro line says
+  try { if (IRC.exerciseHeld(S, exKey)) return void toast(IRC.HELD_EXERCISE); } catch (e) { console.warn('limits', e); }
+  const item = rxItem(exKey), mode = coachOf(item), dose = sessionCap.withDose(item, (dayItems() || []).find(x => x[0] === exKey)); // today's minutes or rounds, as the intro line says; rxItem: the rehab row's own seconds and cue
   const target = mode === 'hold' ? item.hold || 10 : mode === 'timer' ? (dose.mins || 20) * 60 : mode === 'intervals' ? dose.rounds : mode === 'stopwatch' ? 0 : item.reps || 10;
   $('#setup').hidden = true; dropSetPose(); $('#summary').hidden = true; $('#live').hidden = false;
   live = { mode: 'guided', coach: mode, source: 'voice', done: false, reps: 0, secs: 0, timers: [], target };
@@ -5726,6 +5741,12 @@ function showFlagWarning(level, hits, onGo) {
   $('#flagContinue').onclick = () => { if (em && !$('#flagTick')?.checked) return; onGo(flagAck(level, hits)); };
 }
 
+// Urgent help, shown in place (so a form or an upload in progress is not lost). The wording and the number are the
+// reviewed ones (js/rehab.js flagAdvice / emergencyInfo); nothing here decides anything.
+function urgentHelpHtml() {
+  const a = flagAdvice('emergency');
+  return `<div class="alert emergency" id="riUrgent"><b>${esc(a.title)}</b><span class="small">${esc(a.text)}</span>${a.number ? `<span class="emergency-num">${a.number}</span><span class="small">${esc(a.numberNote || '')}</span>` : ''}<span class="small">You don't need to finish this step first.</span></div>`;
+}
 // 2. About your pain: decides how hard to start.
 function openAssessment(c, info) {
   const limb = !['Lower back', 'Neck'].includes(info.area), total = info.screen || rangeTests(c).length ? 4 : 3, hints = ACT_HINTS[info.area] || [];
@@ -5753,7 +5774,8 @@ function openAssessment(c, info) {
     <button class="cta" type="button" id="seePlan">${info.screen ? 'Next: movement check' : rangeTests(c).length ? 'Next: measure, then your plan' : 'See my plan'}</button>
     ${info.screen ? '<button class="ghost full" type="button" id="skipCam">Start without the camera for now</button><p class="muted small" style="margin:0">You start gently, and you can do the movement check later from your programme.</p>' : ''}<p class="note" id="assessMsg"></p>`);
   bindChoices($('#rsheetBody'));
-  if (imagingOn()) IMG.bindTickList($('#rsheetBody'), 'im');
+  // 25 Dec 2026 (Injury & Recovery brief, section G): "Add a scan or report" saves by itself, on its own Continue.
+  if (imagingOn()) IMG.bindFold($('#rsheetBody'), { S, persist, toast, area: info.area, condId: c.id, side: () => (limb ? choiceOf('sideSel') || null : null), member: romMember, urgentHtml: urgentHelpHtml });
   bindSliders(['aRest', 'aWorst', 'aDays', 'um']);
   [0, 1, 2].forEach(i => $('#actr' + i).oninput = e => $('#actv' + i).textContent = e.target.value);
   $('#actHints') && ($('#actHints').onclick = e => {
@@ -5769,8 +5791,7 @@ function openAssessment(c, info) {
     const acts = [0, 1, 2].map(i => ({ name: $('#act' + i).value.trim(), v: +$('#actr' + i).value })).filter(a => a.name);
     const a = { answers, acts, side: limb ? choiceOf('sideSel') || null : null, dateAt: dateVal ? new Date(dateVal + 'T12:00').getTime() : null, usualMorning: +$('#um').value };
     const im = imagingOn() ? IMG.readFold($('#rsheetBody'), { area: info.area, condId: c.id }) : { none: true }; // kept for the clinician; the plan ignores it
-    if (im.error) { $('#assessMsg').textContent = im.error; return; }
-    if (im.item) IMG.store(S, persist, im);
+    if (im.error) { $('#assessMsg').textContent = im.error; $('#imFold') && ($('#imFold').open = true); return; } // an answer left unsaved is never dropped silently
     if (info.key) { rememberAnswers(S.rehab, info.key, { cond2: c.id, info: { ...info, saved: undefined }, a }); persist(); }
     return a;
   };
@@ -5799,10 +5820,13 @@ function openScreenRunner(msg = '') {
     <label class="ghost">Upload a video instead<input type="file" id="scrFile" accept="video/*" hidden></label>
     <span class="eyebrow">Can't do this one?</span>
     <div class="btn-row"><button class="ghost" type="button" id="scrPain">Too painful</button><button class="ghost" type="button" id="scrCant">Can't get into position</button></div>
-    <p class="muted small" style="margin:0">Camera angles are estimates, not clinical measurements.</p>`);
+    <button class="linkbtn" type="button" id="scrTech" style="align-self:flex-start;min-height:44px">No camera or no space: skip this one</button>
+    <p class="muted small" style="margin:0">Camera angles are estimates, not clinical measurements. A skipped check stays unknown, so that part of your plan stays cautious.</p>`);
   const go = (source, file) => {
+    if (IRC.testHeld(S, step.test, { kind: 'intake' })) return toast(IRC.HELD_TEST); // a reported limit holds the matching check
+    const req = romRequest('intake', step.test, step.side, source === 'file' ? 'file' : 'camera'); if (!req) return;
     closeSheet();
-    TEST.rom = { secs: d.secs, label: d.name, minFps: 20, view: d.view, viewOf: d.viewOf || null, intro: () => d.how, romId: step.test, side: step.side, intake: true };
+    TEST.rom = { secs: d.secs, label: d.name, minFps: 20, view: d.view, viewOf: d.viewOf || null, intro: () => d.how, romId: step.test, side: step.side, intake: true, req };
     startLive(source === 'file' ? { mode: 'rom', source: 'file', file } : { mode: 'rom', source: 'camera' });
   };
   $('#scrGo').onclick = () => go('camera');
@@ -5812,7 +5836,33 @@ function openScreenRunner(msg = '') {
   const skip = reason => { ik.results.push({ at: Date.now(), test: step.test, side: step.side, skipped: true, reason }); ik.idx++; persist(); openScreenRunner(); };
   $('#scrPain').onclick = () => skip('pain');
   $('#scrCant').onclick = () => skip('cant');
+  $('#scrTech').onclick = () => skip('tech'); // 25 Dec 2026: a camera or space problem is its own event, not pain and not "unable"
 }
+// 25 Dec 2026 (Injury & Recovery brief, section 05): the capture request (js/ir-capture-request.js). Opened at the tap,
+// frozen, and checked again after the reading is worked out, before it is saved and when the app comes back. A check
+// that was cancelled, timed out, backgrounded or overtaken by a safety hold or another programme writes nothing.
+const romMember = () => (cloud?.signedIn ? cloud.uid : 'local');
+const romStop = () => { try { const p = S.rehab?.active; return !!RSTOP.exerciseBlock(S, { scan: p && scanRulesOn() ? scanDecide(S.rehab.imaging || [], { phase: p.phase }) : null, gate: gateNow() }); } catch { return true; } };
+function romRequest(kind, romId, side, method) {
+  const req = IRC.openRequest(S, { kind, romId, side, def: ROM_TESTS[romId], method, member: romMember(), device: navigator.userAgent, now: Date.now() });
+  if (!req) { toast('This check could not be started. Choose the side and try again.'); return null; }
+  const c = IRC.checkRequest(S, req, 'launch', { member: romMember(), stop: romStop(), now: Date.now() });
+  if (!c.ok) { toast(c.words); return null; }
+  return req;
+}
+/** Is this run's request still in force? Says why and writes nothing when it is not. */
+function romStill(cfg, stage) {
+  const c = IRC.checkRequest(S, cfg?.req, stage, { member: romMember(), stop: romStop(), now: Date.now() });
+  if (c.ok) return true;
+  console.warn('capture closed', c.why, stage); tab('rehab'); toast(c.words);
+  if (cfg?.intake && S.rehab.intake && !['safety', 'member', 'episode', 'condition'].includes(c.why)) openScreenRunner(c.words); else renderRehab();
+  return false;
+}
+document.addEventListener('visibilitychange', () => {
+  IRC.noteHidden(document.hidden, Date.now());
+  // Back from the background in the middle of a camera check: the two halves are not one take. End it; nothing is saved.
+  if (!document.hidden && live && live.mode === 'rom' && live.source === 'camera' && !live.done) { const cfg = TEST.rom; stopLive(); $('#live').hidden = true; keepAwake(false); if (live.frames) live.frames.length = 0; live = null; romStill(cfg, 'resume'); }
+});
 
 function finishScreen() {
   const ik = S.rehab.intake, done = ik.results.filter(x => !x.skipped), findings = screenFindings(ik.results);
@@ -5856,6 +5906,8 @@ function showPlan(c, info, a, findings = [], baseline = [], adj = { gentle: fals
   const total = info.screen || rangeTests(c).length ? 4 : 3;
   const prof = rangeProfile(c, baseline, { injured: side, skipped: findings.filter(f => f.skipped).map(f => f.test) });
   const rng = adaptExercises(phaseExercises(c, 0, {}), prof), secs = queue.reduce((n, q) => n + ROM_TESTS[q.test].secs, 0);
+  // 25 Dec 2026: a check skipped for the camera or the room is already listed as "not measured" above; one line explains it.
+  const techSkips = info.screen ? findings.filter(f => f.skipped && f.reason === 'tech').length : 0, shownFindings = techSkips ? findings.filter(f => !(f.skipped && f.reason === 'tech')) : findings;
   openSheet(`<div><span class="eyebrow">${untested ? `Step 3 of ${total} · measure, then your plan` : `Step ${total} of ${total} · your plan`}</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(c.name)}</h2>
     <p class="muted small" style="margin:6px 0 0">Made by the app from your answers${measured ? ' and measurements' : ''} and the sources below. It isn't a diagnosis, and no clinician has checked it.</p></div>
     ${info.saved ? `<p class="small" style="margin:0">Using your answers from ${fmtDate(info.saved)}. <button type="button" class="linkbtn" id="updAnswers">Update my answers</button></p>` : ''}
@@ -5864,8 +5916,10 @@ function showPlan(c, info, a, findings = [], baseline = [], adj = { gentle: fals
       <p class="small" style="margin:0">Your exercises are chosen from how far it moves, so nothing goes past your range. ${queue.length} short test${queue.length === 1 ? '' : 's'}, about ${secs} seconds of recording. Only move as far as is comfortable.</p>
       <ul class="small" style="margin:0;padding-left:18px">${queue.map(q => `<li>${esc(ROM_TESTS[q.test].name)}${q.side ? ` (${sideWord(q.side)})` : ''}</li>`).join('')}</ul>
       <button class="cta" type="button" id="tfStart">Start the tests</button></div>` : ''}
-    ${measured ? `<div class="careplan"><span class="eyebrow">What the camera measured</span>
-      ${findings.length ? `<ul class="findings">${findings.map(f => `<li class="small">${f.criterion && info.screen ? '<span class="pill cam">Goal</span> ' : ''}${esc(f.text)}</li>`).join('')}</ul>` : '<p class="small" style="margin:0">Nothing was measured. You can retest from your programme.</p>'}
+    ${measured ? `<div class="careplan" id="moveToday"><span class="eyebrow">How you're moving today</span>
+      ${info.screen && S.rehab.intake?.results?.length ? `<ul class="small" style="margin:0;padding-left:18px" id="moveTodayList">${IRC.movingToday(S.rehab.intake.results, ROM_TESTS, sideWord).map(x => `<li${x.measured ? '' : ' class="muted"'}>${esc(x.text)}</li>`).join('')}</ul>` : ''}
+      ${techSkips ? '<p class="small muted" style="margin:0" id="moveUnknown">What was not measured stays unknown, so that part of your plan stays cautious. You can measure it later from your programme.</p>' : ''}
+      ${shownFindings.length ? `<ul class="findings">${shownFindings.map(f => `<li class="small">${f.criterion && info.screen ? '<span class="pill cam">Goal</span> ' : ''}${esc(f.text)}</li>`).join('')}</ul>` : techSkips ? '' : '<p class="small" style="margin:0">Nothing was measured. You can retest from your programme.</p>'}
       ${baseline.length && !goals.length ? '<p class="small" style="margin:0">Movement looked even between sides and within typical ranges, so the programme focuses on pain and strength.</p>' : ''}
       ${goals.length && info.screen ? `<p class="small muted" style="margin:0">Each goal must be reached before the last phase. You'll retest with the camera as you go.</p>` : ''}</div>` : ''}
     ${adj.physioAdvised ? '<div class="alert urgent"><b>See a physio before going further</b><span class="small">Get a physio to check it before you go further. You can do the phase 1 exercises gently meanwhile, as long as they don\'t increase your pain. The programme stays in phase 1 until a physio has seen you. Your report shows them what you recorded.</span></div>' : ''}
@@ -5881,6 +5935,9 @@ function showPlan(c, info, a, findings = [], baseline = [], adj = { gentle: fals
     </div>
     ${prof.length ? `<div class="careplan" id="rangeBox"><span class="eyebrow">Set to your range</span><p class="small" style="margin:0"><b>${esc(rangeLine(prof))}</b></p>
       ${rng.changes.length ? `<ul class="small" style="margin:0;padding-left:18px" id="rangeChanges">${rng.changes.map(x => `<li>${esc(changeWords(x))}</li>`).join('')}</ul>` : '<p class="small muted" style="margin:0">All phase 1 exercises fit your range.</p>'}</div>` : ''}
+    <div class="careplan" id="planStartsAt"><span class="eyebrow">Where your plan starts</span>
+      <p class="small" style="margin:0"><b>Phase 1 of ${c.phases.length}: ${esc(ph.name)}.</b> ${esc(ph.goal || '')}</p>
+      <details class="fold" id="whyPlan"><summary class="small">Why this plan?</summary><ul class="small muted" style="margin:6px 0 0;padding-left:18px">${IRC.planStart(c.id).why.map(w => `<li>${esc(w)}</li>`).join('')}</ul></details></div>
     <span class="eyebrow">Phase 1 · ${esc(ph.name)}${untested ? ' · cautious version' : ''}</span>
     <div class="list">${rng.list.map(([id, d]) => `<div class="row"><b class="small">${esc(LIB[id].name)}</b><span class="muted small">${esc(dose(d, cp.doseLevel))}</span></div>`).join('')}</div>
     <details id="planSources"><summary class="small">Sources</summary><p class="muted small">${esc(c.evidence)}</p></details>
@@ -5933,10 +5990,9 @@ function renderRehabDashboard() {
   const level = p.consult ? LEVEL_NAME[p.consult.irritability] : (p.doseLevel === 'gentle' ? 'Gentle start' : 'Standard start');
   // Set to the measured range (js/rehab-range.js): not measured yet = the cautious versions.
   // Scan tick-list holds (cautious only): fewer exercises, a phase ceiling, or a stop. Null unless scanRules is on.
-  const scan = scanRulesOn() ? scanDecide(S.rehab.imaging || [], { phase: p.phase }) : null;
-  const prof = rangeProfile(c, p.tests, { injured: p.injured }), rng = adaptExercises(scanFilter(phaseExercises(c, p.phase, { ...p, noImpact: !!condNow().noImpact }, { flare: flareOn(S, p) }), scan), prof);
+  if (IRC.carryScanHolds(S, Date.now())) persist(); // 25 Dec 2026: the draft tick-list's holds become the person's own limits, once (js/rehab-limits.js)
+  const { scan, prof, rng, lim } = rehabRows(p, c), limNote = IRC.limitsNotice(S, IRC.episodeNow(S, 'plan'), fmtDate); // one resolved list (25 Dec 2026)
   const runWaits = runHeld(c, p.phase, { ...p, noImpact: !!condNow().noImpact }); // 23 Dec 2026 (female brief): a running or impact step held back, with the one line that says why
-  rng.list = scanFilter(rng.list, scan);
   const notMeasured = prof.filter(x => !x.measured && testGate(c, x.test, p).ok && !ROM_TESTS[x.test]?.sensorOnly);
   const firstTest = !p.rangeCautious && prof.length && prof.every(x => !x.measured) && notMeasured.length;
   const CARDIO = ['walk', 'bikeEasy', 'runEasy', 'runSprints'];
@@ -5982,6 +6038,7 @@ function renderRehabDashboard() {
       ${lightInfo ? `<p style="margin:12px 0 0"><span class="light ${lightInfo.light}">${lightInfo.light === 'green' ? 'On track' : lightInfo.light === 'amber' ? 'Hold the load' : 'Ease off'}</span><br><span class="muted small">${esc(lightInfo.advice)}</span></p>` : ''}
     </div>
     ${SCAN.noticeHtml(scan, { phases: c.phases.length })}
+    ${limNote ? `<div class="alert assess" id="limitHold"><b>${esc(limNote.title)}</b><span class="small">${esc(limNote.text)}</span><span class="small">${esc(limNote.tail)}</span>${lim.paused.length && !limNote.all ? `<span class="small muted">Paused today: ${esc(lim.paused.map(id => LIB[id]?.name || id).join(', '))}.</span>` : ''}</div>` : ''}
     ${p.paused ? `<div class="alert urgent" id="rehabPaused"><b>Programme paused</b><span class="small">${esc(p.paused.reason || 'A safety check stopped the programme.')} See your physio or doctor before doing more. They can restart it in Clinician mode.</span></div>` : ''}
     ${selfChecks.length ? `<div class="card" id="selfChecks"><span class="eyebrow">Quick checks for this phase</span>
       ${selfChecks.map(k => `<div class="self-check"><span class="small">${esc(k.label)}${k.last ? ` <span class="muted">· you said ${k.last.yes ? 'yes' : 'no'} on ${fmtDate(k.last.at)}</span>` : ''}</span><span class="yn"><button type="button" class="yes ${k.last?.yes === true ? 'on' : ''}" data-selfcheck="${esc(k.id)}" data-v="1">Yes</button><button type="button" class="no ${k.last?.yes === false ? 'on' : ''}" data-selfcheck="${esc(k.id)}" data-v="0">No</button></span></div>`).join('')}
@@ -5991,7 +6048,7 @@ function renderRehabDashboard() {
       <div style="margin-top:8px">${ev.items.map(i => `<div class="crit ${i.met ? 'met' : ''}"><span class="tick">${i.met ? '✓' : ''}</span><span>${esc(i.label)}<small>${esc(i.detail || '')}</small>${!i.met && i.test && ROM_TESTS[i.test]?.unit.startsWith('°') && i.test !== 'landingFPPA' ? `<span class="btn-row" style="margin-top:6px">${testGate(c, i.test, p).ok ? `<button type="button" class="ghost" data-romtest="${i.test}">Measure</button>` : ''}<button type="button" class="ghost" data-enter="${i.test}">Enter a reading</button></span>` : ''}</span></div>`).join('')}</div>
       ${block && p.phase < c.phases.length - 1 ? `<p class="muted small" style="margin:10px 0 0">${esc(block)}</p>` : ''}
       ${pgate.acting && pgate.hold && canAdvance(p, ev) && p.phase < c.phases.length - 1 ? `<p class="small" id="rhGuardHold" data-route="${esc(pgate.route || '')}" style="margin:10px 0 0">${esc(pgate.message)}</p>` : ''}
-      ${mayAdvance(canAdvance(p, ev), pgate) && scanPhaseOk(scan, p.phase + 1) && p.phase < c.phases.length - 1 ? `<button class="cta" type="button" id="nextPhase" style="margin-top:10px">Move to phase ${p.phase + 2}</button>` : ''}
+      ${mayAdvance(canAdvance(p, ev), pgate) && scanPhaseOk(scan, p.phase + 1) && !limNote && p.phase < c.phases.length - 1 ? `<button class="cta" type="button" id="nextPhase" style="margin-top:10px">Move to phase ${p.phase + 2}</button>` : ''}
       ${ev.allMet && p.phase === c.phases.length - 1 ? `<div class="alert assess" style="margin-top:10px"><b>All checks met</b><span class="small">One last check before you finish: a few questions to make sure it's safe to stop the programme.</span><button class="cta" type="button" id="dischargeBtn">Finish the programme</button></div>` : ''}
     </div>
     <details class="card fold rehab-more" id="rehabMore"${moreOpen ? ' open' : ''}><summary>Tests and scores</summary>
@@ -6024,7 +6081,7 @@ function renderRehabDashboard() {
     <div class="btn-row">${p.phase > 0 ? '<button class="ghost" type="button" id="prevPhase">Step back a phase</button>' : ''}<button class="ghost" type="button" id="endPlan">End programme</button></div>
     <p class="muted small" style="margin:0">Shred supports rehab exercise. It doesn't diagnose or treat, and no clinician reviews your answers unless one uses clinician mode with you. If symptoms get worse, or a warning sign appears, stop and get checked.</p>`;
   if (c.classSessions || c.flareVersion || c.walkingPlan) progMod().then(m => m.fillProgrammeCards(c, p));
-  if (imagingOn()) IMG.mountImagingCard($('#imagingCard'), { S, persist, toast, fmtDate, area: c.area, condId: c.id, rerender: renderRehab });
+  if (imagingOn()) IMG.mountImagingCard($('#imagingCard'), { S, persist, toast, fmtDate, area: c.area, condId: c.id, side: p.injured, member: romMember, urgentHtml: urgentHelpHtml, rerender: renderRehab });
   $('#checkinRehab').onclick = openCheckin;
   $('#sessionStop') && ($('#sessionStop').onclick = openSessionStop);
   $('#dischargeBtn') && ($('#dischargeBtn').onclick = openDischarge);
@@ -6503,11 +6560,15 @@ function startRomTest(id, { camera = false } = {}) {
   if (rehabStopGuard()) return; // 25 Dec 2026 (requirement 11)
   { const rp = S.rehab?.active, g = rp && COND[rp.cond] ? testGate(COND[rp.cond], id, rp) : { ok: true }; if (!g.ok) return toast(g.why); }
   const d = ROM_TESTS[id], p = plan(), sensor = !!SENSOR_TESTS[id] && !camera;
-  const askSide = !d.bothSides && !d.midline && (d.chooseSide || !!p?.injured);
+  if (IRC.testHeld(S, id)) return toast(IRC.HELD_TEST); // 25 Dec 2026: a reported limit holds the matching check, however good the range
+  // 25 Dec 2026 (Injury & Recovery brief): every one-sided test states its side, so the side the camera sees can be
+  // checked against it. Was: asked only with an injured side or for some tests; the rest took whichever side was seen.
+  const askSide = !d.bothSides && !d.midline;
   let side = p?.injured || 'L';
   const go = (source, file) => {
+    const req = romRequest(p ? 'plan' : 'free', id, askSide ? side : null, source === 'file' ? 'file' : 'camera'); if (!req) return;
     closeSheet();
-    TEST.rom = { secs: d.secs, label: d.name, minFps: 20, view: d.view, viewOf: d.viewOf || null, intro: () => d.how, romId: id, side: askSide ? side : null };
+    TEST.rom = { secs: d.secs, label: d.name, minFps: 20, view: d.view, viewOf: d.viewOf || null, intro: () => d.how, romId: id, side: askSide ? side : null, req };
     startLive(source === 'file' ? { mode: 'rom', source: 'file', file } : { mode: 'rom', source: 'camera' });
   };
   openSheet(`<div><span class="eyebrow">Measurement</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(d.name)}</h2></div>
@@ -6528,13 +6589,21 @@ function startRomTest(id, { camera = false } = {}) {
 
 async function finishRom(frames, q, pose = null) {
   const cfg = TEST.rom, d = ROM_TESTS[cfg.romId], p = plan();
+  if (!romStill(cfg, 'inference')) { frames.length = 0; return; } // cancelled, timed out, backgrounded, or the programme changed: nothing is read
   const mPerPx = scaleFromHeight(frames.slice(0, 20), (S.profile.heightCm || 0) / 100);
   const r = await runRomTest(cfg.romId, frames, { mPerPx, side: cfg.side });
+  frames.length = 0; // the frames are not needed after the reading: nothing of the recording is kept
+  if (!romStill(cfg, 'save')) return; // the app moved on while the reading was worked out: it is not written anywhere
   tab('rehab');
-  const bad = q.score < 40 || !r.ok;
+  // 25 Dec 2026 (Injury & Recovery brief, section 05): ONE capture check (js/rehab.js cameraCaptureOK). Was:
+  // `q.score < 40 || !r.ok`, which took a number from a recording whose own check had failed (q.ok false at 50/100)
+  // or whose tracking grade was fair or poor. Anything short of a good recording is "record it again": it is not
+  // stored, and it is never pain, "unable" or a low reading.
+  const bad = !IRC.cameraCaptureOK({ romId: cfg.romId, side: cfg.side }, d, q, r);
   // The check's skeleton for the 3D view (anatomyViewer, off): memory only, keyed by test and side, never saved.
   if (!bad && pose) keepRomPose(cfg.romId, cfg.side || r.side || null, pose, d.view);
-  const msg = bad ? (q.score < 40 ? 'Recording quality was too low: ' + (q.issues[0] || 'check the camera view.') : r.issues[0]) : '';
+  const msg = bad ? IRC.retryWords({ romId: cfg.romId, side: cfg.side }, d, q, r) : '';
+  if (bad) IRC.cancelCapture(cfg.req?.attemptId, 'retry'); // this take is over; a new one gets its own request
   // During the movement check, results go into the check, and the next test follows.
   if (cfg.intake && S.rehab.intake) {
     if (bad) { say('The camera couldn\'t measure that one.', { id: 'rom_fail_' + Date.now(), priority: 'high' }); return openScreenRunner(`The camera couldn't measure that: ${msg} If the camera was the problem, start it again. If the movement itself was too hard, say so below: that's useful too.`); }
@@ -6571,8 +6640,14 @@ async function finishRom(frames, q, pose = null) {
 // Save one measurement, from the camera or the phone sensor, into the movement check or the programme.
 function storeRom(cfg, r, quality) {
   const d = ROM_TESTS[cfg.romId], p = plan();
+  // 25 Dec 2026 (Injury & Recovery brief): no request, or one that is no longer in force, writes nothing. The check runs
+  // here too because the phone-on-limb path and a late callback both end in this function.
+  if (!romStill(cfg, 'save')) return;
+  IRC.endCapture(cfg.req.attemptId); // one request, one record: a replay of the same callback is refused
   // level: the camera's good / fair / poor label; only a good one may add correctives (js/measure-quality.js, 14 Dec 2026).
+  // view, protocol, device and take: so a later reading is only compared with one taken the same way.
   const rec = { at: Date.now(), test: cfg.romId, side: cfg.side || r.side || null, value: r.value, L: r.L, R: r.R, quality, ...(r.quality?.level ? { level: r.quality.level } : {}), method: r.method || 'camera',
+    view: cfg.req.view, protocol: cfg.req.protocol, model: cfg.req.model, take: cfg.req.attemptId, ...(cfg.req.method === 'file' ? { source: 'file' } : {}),
     ...(r.trials?.length ? { trials: r.trials } : {}), ...(r.spread != null ? { spread: r.spread } : {}), ...(r.pastStraightNote ? { pastStraight: r.pastStraight } : {}) };
   const unsure = [r.issues?.[0], practiceNote(r.quality)].filter(Boolean).join(' ');
   if (cfg.intake && S.rehab.intake) {
@@ -6590,6 +6665,8 @@ function storeRom(cfg, r, quality) {
     if (before) { // Re-testing updates the plan: say what came back or went out (js/rehab-range.js).
       const d = rangeDiff(phaseExercises(c, p.phase, { ...p, noImpact: !!condNow().noImpact }), before, rangeProfile(c, p.tests, { injured: p.injured }));
       rangeMsg = d.back.length ? `Back in your plan: ${d.back.join(', ')}.` : d.out.length ? `Swapped for your range: ${d.out.join(', ')} for now.` : '';
+      // A reading close to the line does not bring fuller versions back (js/ir-range-hold.js): say so, plainly.
+      if (!rangeMsg) { const held = rangeProfile(c, p.tests, { injured: p.injured }).find(x => x.test === rec.test)?.held; if (held && held !== true) rangeMsg = IRC.heldLine([held], RANGE_RULES[rec.test].name); }
       if (rangeMsg) note(p, `Range update. ${rangeMsg}`);
     }
     const ch = prev && rec.value != null && d.unit.startsWith('°') ? realChange(rec.test, prev, rec) : null;
@@ -6624,6 +6701,8 @@ function romDoneSheet(cfg, r, unsure = '', rangeMsg = '') {
 // single camera for knee angles, so it's offered first; the app makes no accuracy claim until its own study is run.
 function openSensorRunner({ id, side = null, intake = false }) {
   if (rehabStopGuard()) return; // 25 Dec 2026 (requirement 11)
+  if (IRC.testHeld(S, id, { kind: intake ? 'intake' : null })) return toast(IRC.HELD_TEST);
+  const sensorReq = romRequest(intake ? 'intake' : plan() ? 'plan' : 'free', id, side, 'sensor'); if (!sensorReq) return;
   const t = SENSOR_TESTS[id], d = ROM_TESTS[id], n = t.steps.length;
   let tries = [], cur = [], tryIdx = 0, stepIdx = 0, samples = [], stop = null, armed = true, stepAt = 0, gotSample = false;
   const where = t.where === 'leg' ? 'leg' : 'arm';
@@ -6645,7 +6724,7 @@ function openSensorRunner({ id, side = null, intake = false }) {
     const r = sensorResult(id, tries);
     if (!r.ok) { $('#snStatus').textContent = r.issues[0]; return; }
     closeSheet();
-    storeRom({ romId: id, side, intake }, { ...r, side }, 100);
+    storeRom({ romId: id, side, intake, req: sensorReq }, { ...r, side }, 100);
   };
   const onSample = smp => {
     if (!$('#snLive')) return end(); // sheet closed
@@ -8156,7 +8235,8 @@ window.__shred = { S, CONFIG, tab: (id, how) => tab(id, how), nav: () => navStac
 if (DEMO) window.__shred.romSample = (frames, value) => {
   const ik = S.rehab.intake, step = ik?.queue[ik.idx]; if (!step) return false;
   if (moveFlag('anatomyViewer') && frames?.length >= 2) keepRomPose(step.test, step.side, frames, ROM_TESTS[step.test].view);
-  storeRom({ romId: step.test, side: step.side, intake: true }, { ok: true, value, side: step.side }, 100); return true;
+  const req = romRequest('intake', step.test, step.side, 'file'); if (!req) return false; // the same request path as a real check
+  storeRom({ romId: step.test, side: step.side, intake: true, req }, { ok: true, value, side: step.side }, 100); return true;
 };
 
 

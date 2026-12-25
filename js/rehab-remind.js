@@ -7,6 +7,8 @@
 // symptom, only "Rehab" and what to do. A paused programme gets no reminders: it waits for a clinician.
 
 import { notifyLevel } from './signals.js';
+import { COND } from './rehab.js';
+import { sessionPaused } from './rehab-limits.js';
 const DAY = 864e5;
 export const REMIND_ID_BASE = 8100, REMIND_MAX = 40; // notification ids 8100–8139 belong to rehab reminders
 export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -82,8 +84,11 @@ export function reminderDue(plan, { now = Date.now(), shown = [], off = false } 
   return list.find(r => r.at <= now && !shown.includes(`${r.kind}:${r.at}`) && (!quiet(now) || quiet(r.at))) || null;
 }
 /** The two decisions js/app.js asks, with the preference read in one place (js/signals.js notifyLevel). */
-export const rehabSchedule = (S, { now = Date.now() } = {}) => rehabReminders(S?.rehab?.active, { now, off: notifyLevel(S || {}) === 'off' });
-export const rehabAlertNow = (S, { now = Date.now() } = {}) => (S?.rehab?.active ? reminderDue(S.rehab.active, { now, shown: S.rehab.remindShown || [], off: notifyLevel(S) === 'off' }) : null);
+// 25 Dec 2026 (Injury & Recovery brief, section G): when a limit the person reported pauses the whole session
+// (js/rehab-limits.js), there is nothing to remind them to do. It counts as "off", like a paused programme.
+const limitOff = S => { try { const p = S?.rehab?.active; return !!p && sessionPaused(S, COND[p.cond]?.area, p.injured); } catch { return false; } };
+export const rehabSchedule = (S, { now = Date.now() } = {}) => rehabReminders(S?.rehab?.active, { now, off: notifyLevel(S || {}) === 'off' || limitOff(S) });
+export const rehabAlertNow = (S, { now = Date.now() } = {}) => (S?.rehab?.active ? reminderDue(S.rehab.active, { now, shown: S.rehab.remindShown || [], off: notifyLevel(S) === 'off' || limitOff(S) }) : null);
 
 /** "Mon, Wed, Fri at 18:00" */
 export const remindWords = r => (r?.on ? `${r.days.map(d => WEEKDAYS[d]).join(', ')} at ${r.time}` : 'off');

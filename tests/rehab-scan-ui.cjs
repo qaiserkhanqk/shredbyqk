@@ -1,6 +1,10 @@
-// Scan-report tick-list in the real rehab flow (js/rehab-scan-*.js): ticks saved but ignored with scanRules off; with
-// it on, holds remove exercises or stop the start (never add), with a draft notice; clinician "mark as read" logs and
-// leaves the phase alone.
+// Scan-report tick-list in the real rehab flow (js/rehab-scan-*.js).
+// 25 Dec 2026 (Injury & Recovery brief, section G), deliberate rewrite. Before: the person ticked a 13-row list in the
+// intake form, and in "review mode" the unsigned rules removed exercises. Now: the list is not shown to the person;
+// unsigned rules steer nothing (a saved switch cannot turn them on); and what a report's saved ticks were holding back
+// is carried over, once, as the person's own limit with no end date. Nothing is released by the change. The rule logic
+// itself is still covered by tests/rehab-scan-rules.test.mjs. Kept: never adds an exercise; clinician mode lists the
+// report and the ticks; "mark as read" is logged, never affects the plan, and (stricter than before) lifts nothing.
 // Run: node tests/rehab-scan-ui.cjs
 const { launch } = require('./browser.cjs');
 const { signUp } = require('./lib/signup.cjs');
@@ -27,21 +31,19 @@ async function run(b, { rules, tick, clin }) {
   for (const row of await p.$$('#flagList .flag-q')) await (await row.$((await row.getAttribute('data-i')) === 'dx' ? '[data-v="1"]' : '[data-v="0"]')).click();
   await tap('#safetyGo');
   const out = {};
-  if (tick) {
-    await tap('#imFold summary');
-    out.moreHidden = await p.$eval(`#imTicks [data-tickmore="${tick}"]`, e => e.hidden).catch(() => 'none');
-    await p.check(`#imT_${tick}`); await p.waitForTimeout(100);
-    out.moreShown = await p.$eval(`#imTicks [data-tickmore="${tick}"]`, e => !e.hidden).catch(() => 'none');
-    await p.fill('#imWords', 'Doctor said to be careful and follow the report.');
-    await p.check('#imConsent');
-    if (process.env.SHOTS) await (await p.$('#imFold')).screenshot({ path: path.join(process.env.SHOTS, `scan-ticks-${tick}.png`) });
-  }
+  await tap('#imFold > summary');
+  out.tickList = !!(await p.$('#imTicks')) || (await p.$$('[id^=imT_]')).length > 0;
+  out.rulesOn = await p.evaluate(async () => (await import('/js/rehab-imaging.js')).scanRulesOn());
   await tap('#seePlan'); await tap('#startPlan'); await p.waitForTimeout(400);
+  // A report saved before today, with ticks (as the old form stored them). Made-up data.
+  if (tick) { await p.evaluate(tk => { const S = window.__shred.S; (S.rehab.imaging ||= []).push({ id: 'imold1', at: Date.now() - 864e5, kind: 'mri', takenOn: '2026-12-10', area: 'Lower back', condId: 'lbp', restrictions: 'Doctor said to be careful and follow the report.', file: null, consent: { at: Date.now() - 864e5, where: 'phone' }, status: 'needs-review', review: null, affectsPlan: false, ticks: { [tk]: {} } }); window.__shred.tab('rehab'); }, tick); await p.waitForTimeout(400); }
   out.ex = await p.$$eval('#rehabActive [data-train]', bs => bs.map(x => x.dataset.train));
   out.ticks = await p.evaluate(() => (window.__shred.S.rehab.imaging || [])[0]?.ticks || null);
-  out.hold = await p.$eval('#scanHold', e => e.textContent).catch(() => null);
-  out.stop = await p.$eval('#scanStop', e => e.textContent).catch(() => null);
-  if (process.env.SHOTS && (out.hold || out.stop)) await (await p.$(out.stop ? '#scanStop' : '#scanHold')).screenshot({ path: path.join(process.env.SHOTS, `scan-notice-${tick}.png`) });
+  out.limits = await p.evaluate(() => window.__shred.S.rehab.limits || []);
+  out.hold = await p.$eval('#limitHold', e => e.textContent).catch(() => null);
+  out.draft = await p.$eval('#scanHold', e => e.textContent).catch(() => null) || await p.$eval('#scanStop', e => e.textContent).catch(() => null);
+  out.next = !!(await p.$('#nextPhase'));
+  if (process.env.SHOTS && out.hold) await (await p.$('#limitHold')).screenshot({ path: path.join(process.env.SHOTS, `scan-notice-${tick}.png`) });
   if (clin) {
     await tap('#clinicianBtn');
     await p.fill('#cName', 'Sara Ahmed'); await p.fill('#cPin', '4829'); await p.fill('#cPin2', '4829'); await tap('#cSave');
@@ -51,6 +53,7 @@ async function run(b, { rules, tick, clin }) {
     await p.check(`#clScanClear_${id}`); await tap(`[data-clscan="${id}"]`); await p.waitForTimeout(200);
     out.reviewed = await p.evaluate(() => window.__shred.S.rehab.imaging[0]);
     out.plan = await p.evaluate(() => JSON.stringify(window.__shred.S.rehab));
+    out.limitsAfter = await p.evaluate(() => (window.__shred.S.rehab.limits || []).filter(h => !h.supersededBy).length);
   }
   out.errs = errs;
   await c.close(); return out;
@@ -60,27 +63,20 @@ async function run(b, { rules, tick, clin }) {
   const b = await launch();
   try {
     const base = await run(b, {});
-    const off = await run(b, { rules: false, tick: 'weightBearing' });
-    check('tick-list: questions hidden until ticked, shown after', off.moreHidden === true && off.moreShown === true, `${off.moreHidden} ${off.moreShown}`);
-    check('rules off: ticks are saved with the report', !!off.ticks && 'weightBearing' in off.ticks, JSON.stringify(off.ticks));
-    check('rules off: programme unchanged by ticks', JSON.stringify(off.ex) === JSON.stringify(base.ex) && base.ex.length > 0, `${off.ex} | ${base.ex}`);
-    check('rules off: no scan notice', !off.hold && !off.stop);
-    // 20 Dec 2026 (kit patch 01, QK Studio brief §07.4 and §13 "Rehab: old toggles true with unsigned rules yield zero
-    // plan changes"): SIGNOFF in js/rehab-scan-rules.js is empty, so a saved scanRules:true is ignored. Was: with the
-    // switch on, holds removed exercises and showed a draft notice. That rule logic itself stays covered by
-    // tests/rehab-scan-rules.test.mjs (R.decide / R.filterExercises); this browser check now asserts the stricter gate.
-    // 21 Dec 2026, QK: scan rules ON FOR REVIEW before signing (SCAN_REVIEW). Ticks now make the plan more cautious, and
-    // the screen says the rules are a draft, not signed off.
+    check('the tick-list is not shown to the person', base.tickList === false);
+    check('unsigned rules are off, whatever switch was saved', base.rulesOn === false && (await run(b, { rules: true })).rulesOn === false);
     const on = await run(b, { rules: true, tick: 'weightBearing' });
-    check('review mode: ticks make the programme more cautious, never add an exercise', on.ex.every(x => base.ex.includes(x)) && (on.ex.length < base.ex.length || !!on.hold), `${on.ex} | ${base.ex}`);
-    check('review mode: a hold notice is shown', !!on.hold || !!on.stop, `${on.hold} | ${on.stop}`);
-    check('review mode: ticks still saved for the clinician', !!on.ticks && 'weightBearing' in on.ticks, JSON.stringify(on.ticks));
+    check('saved ticks stay with the report for the clinician', !!on.ticks && 'weightBearing' in on.ticks, JSON.stringify(on.ticks));
+    check('what the draft rules held back is kept as a limit with no end date (nothing released)', on.limits.length === 1 && on.limits[0].source === 'scan-ticks' && on.limits[0].until === null && on.limits[0].blockIds.length > 0, JSON.stringify(on.limits));
+    check('the programme is more cautious, and never gains an exercise', on.ex.every(x => base.ex.includes(x)) && on.ex.length < base.ex.length, `${on.ex} | ${base.ex}`);
+    check('the hold is shown as the person\'s limit, not as an unsigned rule', !!on.hold && !on.draft && !on.next, `${on.hold} | ${on.draft}`);
     const stop = await run(b, { rules: true, tick: 'other', clin: true });
-    check('review mode, "something else": send to a physio or doctor first', !!stop.stop, `${stop.stop}`);
+    check('"something else": everything for this injury is on hold until a clinician checks', /On hold until a clinician checks/.test(stop.hold || '') && stop.ex.length === 0, `${stop.hold} | ${stop.ex}`);
     check('clinician mode lists the report and what was ticked', /Scan reports/.test(stop.clBlock || '') && /Ticked: Something else/.test(stop.clBlock || ''), stop.clBlock);
-    check('mark as read: named, holds lifted, never affects the plan', stop.reviewed?.status === 'reviewed' && stop.reviewed.review?.name === 'Sara Ahmed' && stop.reviewed.review.clears === true && stop.reviewed.affectsPlan === false, JSON.stringify(stop.reviewed?.review));
+    check('mark as read: named, logged on the report, never affects the plan', stop.reviewed?.status === 'reviewed' && stop.reviewed.review?.name === 'Sara Ahmed' && stop.reviewed.affectsPlan === false, JSON.stringify(stop.reviewed));
     check('mark as read is written to the programme log', /marked a scan report as read/.test(stop.plan || ''));
-    check('no page errors', ![base, off, on, stop].some(x => x.errs.length), [base, off, on, stop].flatMap(x => x.errs).join(' | '));
+    check('a "mark as read" tick does not lift the limit', stop.limitsAfter === 1, String(stop.limitsAfter));
+    check('no page errors', ![base, on, stop].some(x => x.errs.length), [base, on, stop].flatMap(x => x.errs).join(' | '));
   } finally { await b.close(); }
   console.log(fails ? `\n${fails} failed` : '\nall passed');
   process.exit(fails ? 1 : 0);

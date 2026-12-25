@@ -19,7 +19,9 @@ export const IMAGING_FLAGS = Object.freeze({
   // The tick-list rules (js/rehab-scan-rules.js) apply to the programme only with this on AND the form signed by QK and
   // the physio (SIGNOFF there). With it off, ticks are still saved and shown to the clinician, but change nothing.
   // 21 Dec 2026, QK: on for review before signing (SCAN_REVIEW in js/rehab-scan-rules.js).
-  scanRules: { default: true, label: 'Scan tick-list rules change the programme (cautious direction only)', note: 'on for review (21 Dec 2026); QK and the physio still to sign docs/scan-rules-evidence.html' },
+  // 25 Dec 2026 (Injury & Recovery brief, section G): default OFF again while the form is unsigned (was true, 21 Dec).
+  // Restrictions the draft rules were applying are kept as the person's own limits (js/rehab-limits.js), not dropped.
+  scanRules: { default: false, label: 'Scan tick-list rules change the programme (cautious direction only)', note: 'off until QK and the physio sign docs/scan-rules-evidence.html (25 Dec 2026); earlier holds are kept as limits' },
 });
 const FLAG_KEY = 'shred_imaging_flags_v1';
 export function readImagingFlags(storage = globalThis.localStorage) {
@@ -35,7 +37,7 @@ export function setImagingFlag(name, on, storage = globalThis.localStorage) {
 export const imagingOn = (storage = globalThis.localStorage) => readImagingFlags(storage).imagingReport;
 // Old installations can still have both switches saved as true. They cannot supply clinical approval.
 export function scanRulesOn(storage) {
-  if (!signedOff() && !SCAN_REVIEW.on) return false; // review mode: QK, 21 Dec 2026
+  if (!signedOff() && !SCAN_REVIEW.on) return false; // review mode is off since 25 Dec 2026 (js/rehab-scan-rules.js SCAN_REVIEW)
   const f = readImagingFlags(storage);
   return f.imagingReport && f.scanRules;
 }
@@ -56,7 +58,13 @@ export function checkFile(f) {
   return { ok: true };
 }
 
-// The person's own words about what to avoid. Required: it is what the physio checks against the report.
+/** Today's date on this phone as YYYY-MM-DD (the phone's own time zone), for comparing calendar days. */
+export const localDay = t => { const d = new Date(t), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
+export const DOC_KINDS = Object.freeze(['report', 'image', 'letter', 'unknown']);
+/** Where a file is. Each state needs a real acknowledgement; this build can only reach 'phone'. Never shown as more. */
+export const DELIVERY = Object.freeze({ none: 'none', phone: 'phone', pending: 'pending', received: 'received', assigned: 'assigned', reviewed: 'reviewed', planUpdated: 'plan-updated' });
+export const DELIVERY_WORDS = Object.freeze({ none: 'No file added', phone: 'On this phone only. No one has received this.', pending: 'Transfer pending', received: 'Received', assigned: 'Assigned', reviewed: 'Reviewed', 'plan-updated': 'Plan updated' });
+// The person's own words about what to avoid. Optional since 25 Dec 2026 (the plain chips carry the answer).
 export const RESTRICTIONS_MIN = 10;
 export const RESTRICTIONS_MAX = 600;
 
@@ -65,23 +73,31 @@ export const RESTRICTIONS_MAX = 600;
  * Required: their own words about what to avoid, and agreement to keep it on the phone. File optional (some people
  * only have what the doctor told them).
  */
-export function newImagingItem({ kind = 'other', takenOn = '', restrictions = '', area = null, condId = null, consent = false, file = null } = {}, now = Date.now()) {
+export function newImagingItem({ kind = 'other', takenOn = '', restrictions = '', area = null, condId = null, consent = false, file = null, answer = null, docKind = 'unknown', side = null, episode = null } = {}, now = Date.now()) {
   const words = String(restrictions || '').trim().replace(/\s+/g, ' ');
-  if (words.length < RESTRICTIONS_MIN) return { error: 'In your own words, write what the report or your doctor said to avoid or be careful with. If nothing, write "Nothing to avoid".' };
+  // 25 Dec 2026 (Injury & Recovery brief, section G). Was: 10 to 600 typed characters were required even with a file,
+  // and consent was asked even with no file to keep. Now: typed words are optional (a file, an answer or words, at least
+  // one of them); the 600 limit stays; the tick to keep a file is asked only when there is a file.
+  if (!file && !words && !answer) return { error: 'Add a file, or tell us what your doctor or physio said. Or skip this step.' };
   if (words.length > RESTRICTIONS_MAX) return { error: `Keep it under ${RESTRICTIONS_MAX} characters: just the things to avoid.` };
-  if (!consent) return { error: 'Tick the box to keep this report on your phone.' };
+  if (file && !consent) return { error: 'Tick the box to keep this file on your phone.' };
   const fc = checkFile(file); if (!fc.ok) return { error: fc.why };
   const date = /^\d{4}-\d{2}-\d{2}$/.test(takenOn) ? takenOn : null;
-  if (date && new Date(date + 'T12:00').getTime() > now) return { error: 'The scan date is in the future.' };
+  // Was: `new Date(date + 'T12:00') > now`, which refused a scan dated TODAY when added before noon. A date is a
+  // calendar day: compare it with today's date on this phone (Dubai, Karachi or anywhere), never with a clock time.
+  if (date && date > localDay(now)) return { error: 'The scan date is in the future.' };
   const kinds = SCAN_KINDS.map(k => k[0]);
   return { item: {
     id: 'im' + now.toString(36) + Math.random().toString(36).slice(2, 6),
     at: now, kind: kinds.includes(kind) ? kind : 'other', takenOn: date, area, condId,
     restrictions: words, // the person's words, shown as theirs: never rewritten or summarised by the app
     file: file ? { name: String(file.name || 'report').slice(0, 80), type: String(file.type).toLowerCase(), size: file.size } : null,
+    // What the person said they were adding (never checked by the app), their answer to "asked to avoid anything?",
+    // and where the file is. delivery is 'phone' and nothing else in this build: no one has received it.
+    docKind: DOC_KINDS.includes(docKind) ? docKind : 'unknown', answer: ['yes', 'no', 'unsure'].includes(answer) ? answer : null, side, episode, delivery: file ? DELIVERY.phone : DELIVERY.none,
     status: STATUS.needsReview, review: null,
     affectsPlan: false, // fixed: an imaging item never changes the programme by itself
-    consent: { at: now, where: 'phone' },
+    consent: file ? { at: now, where: 'phone' } : null,
   } };
 }
 
@@ -114,10 +130,11 @@ const kindName = k => (SCAN_KINDS.find(x => x[0] === k) || SCAN_KINDS[4])[1];
 export function imagingLine(item, fmt = t => new Date(t).toLocaleDateString()) {
   const when = item.takenOn ? `taken ${fmt(new Date(item.takenOn + 'T12:00').getTime())}` : 'date not given';
   return {
-    title: `${kindName(item.kind)} report · ${when}`,
+    title: item.docKind ? `${{ report: 'Written report', image: 'Scan picture', letter: 'Care instructions', unknown: 'Scan or report' }[item.docKind] || 'Scan or report'} · added ${fmt(item.at)}` : `${kindName(item.kind)} report · ${when}`,
     status: item.status === STATUS.reviewed && item.review ? `Read by ${item.review.name} (${item.review.role}) on ${fmt(item.review.at)}` : 'Needs clinician review',
-    words: `You wrote: "${item.restrictions}"`,
+    words: item.restrictions ? `You wrote: "${item.restrictions}"` : item.answer ? `Asked to avoid anything? You said: ${{ yes: 'yes', no: 'no', unsure: 'not sure' }[item.answer]}` : '',
     file: item.file ? `${item.file.type === 'application/pdf' ? 'PDF' : 'Photo'} kept on this phone` : 'No file added',
+    delivery: item.file ? DELIVERY_WORDS.phone : '',
   };
 }
 
@@ -127,4 +144,6 @@ export const imagingForRecord = list => (Array.isArray(list) ? list : []).map(x 
   review: x.review ? { at: x.review.at, name: x.review.name, role: x.review.role } : null, hasFile: !!x.file,
 }));
 
-export const NOTICE = 'Shred does not read scans or reports. Your physio or doctor reads them. Adding a report does not change your programme.';
+// 25 Dec 2026: the last sentence said "Adding a report does not change your programme". Still true of the file; the
+// limits the person tells us about do pause matching activities, so the sentence now says both.
+export const NOTICE = 'Shred does not read scans or reports. Your physio or doctor reads them. A file by itself does not change your programme. Limits you tell us about pause the matching activities.';

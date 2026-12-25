@@ -617,7 +617,7 @@ export function rehabResultsData({ results = [], findings = [], names = {}, now 
   const sideW = s => (s === 'L' ? 'left' : s === 'R' ? 'right' : '');
   const checks = results.map(r => {
     const name = names[r.test] || r.test, side = sideW(r.side);
-    if (r.skipped) return { name, side, status: 'not-checked', reason: r.reason === 'pain' ? 'Too painful to do today.' : 'You couldn’t get into position.', retry: `${r.test}|${r.side || ''}` };
+    if (r.skipped) return { name, side, status: 'not-checked', reason: r.reason === 'pain' ? 'Too painful to do today.' : r.reason === 'tech' /* 25 Dec 2026: its own event */ ? 'Not measured: no camera or no space today.' : 'You couldn’t get into position.', retry: `${r.test}|${r.side || ''}` };
     const f = findings.find(x => x.test === r.test && !x.skipped && (x.side ? x.side === r.side : true));
     const key = `${r.test}|${r.side || ''}`;
     return { name, side, status: 'checked', words: f?.text || 'Recorded. This is your starting point.', ...(has3d.includes(key) ? { view3d: key } : {}) };

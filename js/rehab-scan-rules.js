@@ -17,7 +17,12 @@ export const SIGNOFF = Object.freeze({ qk: null, physio: null, at: null });
 export const signedOff = () => !!(SIGNOFF.qk && SIGNOFF.physio && SIGNOFF.at);
 /** 21 Dec 2026, QK: "switch on each and every feature… so I can test it" — the rules run FOR REVIEW before the form is
  *  signed. They only ever make a programme more cautious. The screen keeps saying they are a draft, not signed off. */
-export const SCAN_REVIEW = Object.freeze({ on: true, since: '2026-12-21' });
+// 25 Dec 2026 (Injury & Recovery brief, section G, baseline finding "the two switches default on and the sign-off was
+// empty"): review mode is OFF again. Unsigned rules cannot steer a live programme, not even in the cautious direction,
+// because they also decide when a hold ENDS (time floors, a "mark as read" tick). What they were holding back on that
+// day is not released: js/rehab-limits.js migrateScanHolds copies it into the person's own limits, with no end date.
+// Was: on: true (QK, 21 Dec 2026, "so I can test it"). The rules and the review form are unchanged and still tested.
+export const SCAN_REVIEW = Object.freeze({ on: false, since: '2026-12-21', off: '2026-12-25' });
 
 const WEEK = 7 * 864e5, DAY = 864e5;
 // A report over 6 months old counts as no report [J].
@@ -43,7 +48,8 @@ export const groupIds = names => [...new Set(names.flatMap(n => GROUPS[n] || [])
 // Each row: id, label (client words), ask (details), rule(detail, ctx) → parts. ctx = { scanAt, now }.
 // A part: { stop: { level, why } } | { cap: phaseIndex, until, why } | { block: [groups], until, why } | { refer: [signs] }
 //         | { note } — plus src (sources) and j (judgement) for the review form.
-// until: a time, 'cleared' (until a clinician marks the report read and lifts it), or 'phase2' (until phase 3 is reached).
+// until: a time, 'cleared' (until a clinician marks the report read and lifts it), 'phase2' (until phase 3 is reached),
+// or 'order' (no end date: until a verified order replaces it; 25 Dec 2026).
 const until = (at, weeks) => at + weeks * WEEK;
 export const COMMON_REFER = ['Calf pain, swelling or warmth, chest pain or breathlessness: get help now.', 'Fever, or redness and heat around the area or a scar.', 'New numbness, pins and needles, or weakness.', 'Pain at night or at rest that is getting worse.', 'A new injury or fall.'];
 
@@ -130,9 +136,12 @@ export const ROWS = Object.freeze([
         { block: ['jumping'], until: 'phase2', why: 'Impact exercise only in phase 3.', j: true },
         { refer: ['A hot, swollen joint, or several swollen joints.', 'The joint locks, or it gets worse quickly.', 'Morning stiffness lasting over 30 minutes.'], src: ['NICE NG226', 'NICE NG100'] }]) },
   { id: 'noRunning', label: 'My doctor said no running or sport for a set time', ask: { weeks: 'number' },
-    rule: (d, c) => { const w = Math.max(1, Math.min(52, +d.weeks || 6)); return [
-      { block: ['running', 'jumping', 'pivoting'], until: until(c.scanAt, w), why: `No running or sport for ${w} weeks, as your doctor said. The app never shortens this.`, src: ['doctor\'s instruction'] },
-      { cap: 1, until: until(c.scanAt, w), why: 'Phase 3 waits until the time is up.', src: ['doctor\'s instruction'] }]; } },
+    // 25 Dec 2026 (Injury & Recovery brief, section G): a blank or unreadable number of weeks used to become 6 weeks
+    // (`+d.weeks || 6`), an end date the doctor never gave. Now an unknown time is a hold with NO end date ('order':
+    // it stays until a verified order replaces it; nothing in the app lifts it). A stated time is kept, 1 to 52 weeks.
+    rule: (d, c) => { const n = Number(d.weeks), known = d.weeks !== '' && d.weeks != null && Number.isFinite(n), w = known ? Math.max(1, Math.min(52, n)) : null, end = known ? until(c.scanAt, w) : 'order'; return [
+      { block: ['running', 'jumping', 'pivoting'], until: end, why: known ? `No running or sport for ${w} weeks, as your doctor said. The app never shortens this.` : 'No running or sport, as your doctor said. No end date was given, so this stays until a doctor or physio confirms.', src: ['doctor\'s instruction'] },
+      { cap: 1, until: end, why: known ? 'Phase 3 waits until the time is up.' : 'Phase 3 waits until a doctor or physio confirms.', src: ['doctor\'s instruction'] }]; } },
   { id: 'other', label: 'Something else, or I don\'t understand my report',
     rule: () => [{ stop: { level: 'assess', why: 'Ask a doctor or physio to explain your report first. Then add it again with what they said.' }, j: true }] },
 ]);
@@ -157,7 +166,7 @@ export function decide(items, { now = Date.now(), phase = 0 } = {}) {
     if (isStale(it, now)) { out.stale.push(it.id); continue; }
     const scanAt = it.takenOn ? new Date(it.takenOn + 'T12:00').getTime() : it.at; // no scan date = from when it was added
     const cleared = !!it.review?.clears;
-    const live = u => (u === 'cleared' ? !cleared : u === 'phase2' ? phase < 2 : typeof u === 'number' ? now < u : false);
+    const live = u => (u === 'order' ? true : u === 'cleared' ? !cleared : u === 'phase2' ? phase < 2 : typeof u === 'number' ? now < u : false); // 'order': no end date
     for (const [id, det] of Object.entries(it.ticks)) {
       const row = ROW[id]; if (!row) continue;
       any = true; out.rows.push(id);
