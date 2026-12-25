@@ -58,6 +58,8 @@ export function supabase(url = E.SUPABASE_URL, key = E.SUPABASE_SERVICE_ROLE_KEY
       const took = await call(`/rest/v1/chat_claims?message_id=eq.${encodeURIComponent(key)}&done_at=is.null&expires_at=lt.${encodeURIComponent(now.toISOString())}`, { method: 'PATCH', body: JSON.stringify({ owner, expires_at: until }), headers: { Prefer: 'return=representation' } });
       return !!took?.length;
     },
+    // Hand a lease back at once (the conversation lease): expired now, so the next server can take it over.
+    claimRelease: (key, owner) => call(`/rest/v1/chat_claims?message_id=eq.${encodeURIComponent(key)}&owner=eq.${encodeURIComponent(owner)}&done_at=is.null`, { method: 'PATCH', body: JSON.stringify({ expires_at: new Date(0).toISOString() }), headers: { Prefer: 'return=minimal' } }),
     claimDone: key => call(`/rest/v1/chat_claims?message_id=eq.${encodeURIComponent(key)}`, { method: 'PATCH', body: JSON.stringify({ done_at: new Date().toISOString() }), headers: { Prefer: 'return=minimal' } }),
     post: row => call('/rest/v1/chats', { method: 'POST', body: JSON.stringify(row), headers: { Prefer: 'return=minimal' } }),
     flag: (ids, reason) => call(`/rest/v1/chats?id=in.(${ids.join(',')})`, { method: 'PATCH', body: JSON.stringify({ flagged: reason }), headers: { Prefer: 'return=minimal' } }),
@@ -303,10 +305,44 @@ async function claimFor(db, key, owner, ttlMs) {
 const OWNER = `${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
 /** Reject after ms, and tell the caller's AbortSignal users to stop. */
 const within = (p, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(Object.assign(new Error('deadline'), { name: 'TimeoutError', deadline: true })), ms); Promise.resolve(p).then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); });
-export async function answer(clientId, { db = supabase(), ai = think, now = Date.now(), searchOn = canSearch(), gemini = usesGemini(), deadlineMs = CHAT_DEADLINE, clock = () => Date.now() } = {}) {
+// 25 Dec 2026 (Brief 01 section 5, found by tests/brief01-chat-load.test.mjs): the claim on a MESSAGE did not stop two
+// servers thinking about the same CONVERSATION when the person wrote again mid-answer (a new message id, so a new
+// claim). Both paid for a model call and one was thrown away. Now one server holds a short lease on the conversation
+// while it answers; if the person writes again meanwhile it waits for them to stop, then answers everything together.
+export const SETTLE_MS = Math.max(0, +E.CHAT_SETTLE_MS || 800);        // [J] quiet time after the newest message before a re-answer; only used when the conversation moved on mid-answer, never on a first answer
+export const SETTLE_CAP_MS = Math.max(SETTLE_MS, +E.CHAT_SETTLE_CAP_MS || 4000); // [J] longest wait for someone who keeps typing
+export const MOVED_RETRIES = 2;                                        // [J] re-answers in one call before the recovery worker takes over
+async function settle(db, clientId, clock) {
+  const t0 = clock();
+  for (;;) {
+    const h = await db.history(clientId).catch(() => []), last = h[h.length - 1], age = last ? clock() - Date.parse(last.created_at) : Infinity;
+    if (!(age < SETTLE_MS) || clock() - t0 >= SETTLE_CAP_MS) return;
+    await new Promise(r => setTimeout(r, Math.max(20, Math.min(SETTLE_MS - age + 20, 500))));
+  }
+}
+export async function answer(clientId, opts = {}) {
+  const { db = supabase(), deadlineMs = CHAT_DEADLINE, clock = () => Date.now() } = opts;
   if (!/^[\w-]{1,64}$/.test(String(clientId))) return { posted: false, why: 'bad id' }; // goes into a query: letters, digits, - and _ only
   if (busy.has(clientId)) return { posted: false, why: 'already answering' };
   busy.add(clientId);
+  // The lease outlives the slowest answer (a searched one, re-answered) and is handed back the moment this call ends.
+  // A database without claimRelease keeps the lease on this instance only, so a finished call can never block the next.
+  const lease = `conv:${clientId}`, shared = typeof db.claim === 'function' && typeof db.claimRelease === 'function';
+  let held = false;
+  try {
+    held = shared ? await claimFor(db, lease, OWNER, (MOVED_RETRIES + 1) * (Math.max(deadlineMs, SEARCH_TIMEOUT + 2e3) + SETTLE_CAP_MS) + 15e3) : claimsOf(db).claim(lease, OWNER, 10 * 60e3);
+    if (!held) return { posted: false, why: 'claimed elsewhere' };
+    for (let tries = 0; ; tries++) {
+      const r = await answerOnce(clientId, { ...opts, db });
+      if (r.why !== 'conversation moved on' || tries >= MOVED_RETRIES) return r;
+      await settle(db, clientId, clock);
+    }
+  } finally {
+    busy.delete(clientId);
+    if (held) { claimsOf(db).release(lease); if (shared) db.claimRelease(lease, OWNER).catch(() => {}); }
+  }
+}
+async function answerOnce(clientId, { db, ai = think, now = Date.now(), searchOn = canSearch(), gemini = usesGemini(), deadlineMs = CHAT_DEADLINE, clock = () => Date.now() } = {}) {
   const t0 = clock(), localClaims = claimsOf(db); let claimKey = null, finished = false;
   try {
     // The three reads do not depend on each other: asked together (25 Dec 2026; they ran one after another).
@@ -382,7 +418,6 @@ export async function answer(clientId, { db = supabase(), ai = think, now = Date
     return { posted: true, kind: pre.reply ? 'safety' : 'reply', body: reply };
   } catch (e) { if (claimKey) { localClaims.release(claimKey); claimKey = null; } throw e; } // a failed try frees the message for the recovery worker
   finally {
-    busy.delete(clientId);
     if (claimKey && finished) { localClaims.done(claimKey); if (typeof db.claimDone === 'function') db.claimDone(claimKey).catch(() => {}); }
   }
 }

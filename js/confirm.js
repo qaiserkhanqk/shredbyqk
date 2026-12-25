@@ -38,6 +38,23 @@ export function pending() {
   };
 }
 
+/**
+ * The "last synced" line a connected member can always see (25 Dec 2026, Brief 01 section 3). Before this the time of
+ * the last sync was kept (S.cloud.lastSyncAt) but never shown, so "is my coach seeing this?" had no answer on screen.
+ * Never says "synced" for something the server has not confirmed. Not connected → null (nothing leaves this phone).
+ * @returns {{state:'offline'|'waiting'|'synced'|'never', line:string}|null}
+ */
+export function syncStatus(S, { now = Date.now(), online = true, waiting = 0 } = {}) {
+  if (!connected(S)) return null;
+  const at = Number.isFinite(S?.cloud?.lastSyncAt) && S.cloud.lastSyncAt <= now ? S.cloud.lastSyncAt : null;
+  const m = at == null ? null : Math.floor((now - at) / 60e3);
+  const when = at == null ? '' : m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : m < 2880 ? 'yesterday' : `${Math.floor(m / 1440)} days ago`;
+  const last = at == null ? 'Not synced yet.' : `Last synced ${when}.`;
+  if (!online) return { state: 'offline', line: `No connection. Changes are saved on this phone and sync when you are back online. ${last}` };
+  if (waiting > 0) return { state: 'waiting', line: `${waiting === 1 ? '1 change is' : `${waiting} changes are`} waiting to sync. ${last}` };
+  return at == null ? { state: 'never', line: last } : { state: 'synced', line: last };
+}
+
 /** The line for a support or physio request in a given state (js/dash.js supportState). Unknown → null. */
 export function requestLine(state, { online = true } = {}) {
   void online;

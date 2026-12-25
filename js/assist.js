@@ -55,6 +55,24 @@ export function assistIntent(text) {
   if (has(CHECK, t)) return 'check';
   return null;
 }
+// Does this message need the restaurant lists (js/menus.js loadPlaces, about 1.1 MB in some 30 files) before it can
+// be read? (25 Dec 2026, Brief 01 section 3: before this every message waited for them, so "how many sets today?" on
+// a cold start sat behind the menu files.) Pure; the chat decides what to do with the answer:
+//   'wait'  a meal, a food plan or eating out: read with the full lists
+//   'no'    training, sleep, pain, mood, prayer, anything recognised as not food: never waits
+//   'short' a bare phrase of a few words that nothing recognised: it may be a dish or a restaurant name, so the chat
+//           waits a moment (PLACES_SHORT_WAIT_MS at most), then goes on with or without the lists
+const FOOD_WORDS = /\b(eat|eats|ate|eating|eaten|had|food|meal|meals|snack|breakfast|lunch|dinner|brunch|supper|nashta|naashta|khana|khaana|khaya|khayi|khai|khaye|khaunga|khaungi|khaun|kha (liya|li|lia|raha|rahi)|piya|pi (liya|li)|drink|drank|restaurant|resturant|cafe|hotel|dhaba|menu|order|ordered|takeaway|delivery|buffet|dawat|shaadi|iftar|iftari|sehri|suhoor|kcal|calorie|calories|protein|carbs|recipe|dish|plate|katori|roti|naan|chawal|rice|biryani|karahi|daal|dal|salan|burger|pizza|shawarma|chai|eating out|khane|khanay)\b|کھانا|کھایا|ناشتہ|ریستوران|ہوٹل|खाना|खाया|नाश्ता/i;
+const NOT_FOOD = /\b(workout|work out|gym|train|training|exercise|sets?|reps?|squat|bench|deadlift|press|pull ?ups?|push ?ups?|plank|run|running|walk|steps|cardio|stretch|warm ?up|rest day|sleep|slept|neend|tired|thaka|pain|dard|hurt|injur|sore|knee|back|shoulder|ghutna|kamar|mood|stress|anxious|sad|udaas|period|cycle|weight|wazan|progress|streak|namaz|prayer|roza|fast|schedule|time|remind|why|kyun|how many|kitne|weather|mausam)\b|ورزش|نیند|درد|नींद|दर्द|कसरत/i;
+export const PLACES_SHORT_WAIT_MS = 1500; // [J] long enough for the lists on an ordinary connection, short enough that a stray short message never feels stuck
+export function placesNeed(text, intent = assistIntent(text)) {
+  const t = String(text || '').trim(); if (!t) return 'no';
+  if (intent === 'log-food' || intent === 'diet-plan') return 'wait';
+  if (intent && intent !== 'food') return 'no';
+  if (FOOD_WORDS.test(t)) return 'wait';
+  if (intent === 'food' || NOT_FOOD.test(t)) return 'no'; // "how much have I eaten?" reads today's log, not a menu
+  return t.split(/\s+/).length <= 6 ? 'short' : 'no';
+}
 /** The meal words after "add / I ate / maine". */
 export const mealText = text => String(text || '').trim().replace(LOG, '').replace(LOG_NL, '').replace(ATE_END, '').replace(/^\s*(a|an|some|the)\s+/i, '').replace(/\s+(today|for (breakfast|lunch|dinner))\s*$/i, '').trim();
 

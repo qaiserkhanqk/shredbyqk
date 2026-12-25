@@ -215,7 +215,7 @@ import { homeSummary } from './homecard.js';
 import * as ACTS from './acts.js';
 import { winsHistoryHTML, handleWinsEvent } from './winstory-ui.js';
 import { applyRewards, freezeTarget } from './scoresync.js';
-import { saveLine, pending as pendingSaves } from './confirm.js';
+import { saveLine, pending as pendingSaves, syncStatus } from './confirm.js';
 import { track as trackUse, homeVisit, milestone, noteRoute, setSharing, accountChanged as usageAccount, presenceGate, quickStart as usageQuickStart, returnGap } from './usage.js';
 import * as DIN from './daily-inputs.js';
 import { mountFeedback } from './feedback-ui.js';
@@ -3976,6 +3976,12 @@ async function menusNow(force = false) {
 }
 const helpRefresh = () => { try { if ($('#help')?.classList.contains('on')) renderHelp(); } catch (e) { console.warn('help', e); } };
 const savesWaiting = pendingSaves(); // saves the server has not confirmed yet (js/confirm.js)
+// The visible "last synced" line under the coach connection (25 Dec 2026, Brief 01 section 3; js/confirm.js syncStatus).
+function renderSyncLine() {
+  const el = $('#syncLine'); if (!el) return;
+  const st = cloud?.signedIn ? syncStatus(S, { online: navigator.onLine !== false, waiting: savesWaiting.size }) : null;
+  el.hidden = !st; el.textContent = st ? st.line : ''; if (st) el.dataset.state = st.state;
+}
 // Every request below goes through a client pinned to the account and session signed in when the sync began
 // (js/owner.js pin, 19 Dec 2026): after a sign-out, an account change or "Delete all my data", nothing more is sent
 // and no answer is applied. The ownership is checked before the sync and again once the check's own await is over.
@@ -3997,6 +4003,7 @@ async function syncPinned(cloud, pinned) {
     if (S.cloud.setConflictsNew) { S.cloud.setConflictsNew = 0; toast('A set was also changed on another phone. The newer version was kept.'); }
     S.cloud.lastSyncAt = Date.now(); // a completed push (js/usage.js reportState: data reaching us, not activity)
     { const line = savesWaiting.synced(S.cloud.lastSyncAt); if (line && !wasPending) toast(line); } // a support notice wins
+    renderSyncLine();
     if (wasPending && supportDelivered(S) === 'delivered') { toast(SUPPORT_TOAST.sent); helpRefresh(); } // confirmed by the server, not assumed
     // "Your coach has seen it": only when the server's ack (set by the coach, profiles.support_ack_at) covers this
     // request, never assumed (13 Dec 2026 review, coach.md C1 / mind.md M06). Older servers without the column skip it.
@@ -4116,6 +4123,7 @@ function renderCoachLink() {
   const shares = 'Connecting shares your training, food totals and dish names, steps, profile (name, age, sex, goals), pain and injury flags, average sleep, readiness, training load, jump and test scores and a weekly summary with your coach. A low-mood streak count is shared only if you turn it on in Mind, and your coach sees that you asked for support only if you tap "Let QK know". Your coach reads your chats, and an AI assistant answers them. Videos and photos are not sent.';
   $('#clStatus').textContent = coach ? `Connected to ${coach} ✓ Your data syncs automatically. ${shares}`
     : signed ? `Signed in. Now enter your coach's invite code. ${shares}` : ownerRefused ? owner.OTHER_TEXT : `Connect to your coach so they can see your training and cheer you on. ${shares}`;
+  renderSyncLine();
   renderLegacySets();
 }
 // QK decision K (20 Dec 2026): sets on the coach's record that this phone no longer has, written by an older app
@@ -4201,6 +4209,7 @@ if (cloud) {
   else menusNow();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
   addEventListener('online', syncNow); setInterval(syncNow, 5 * 60e3);
+  addEventListener('online', renderSyncLine); addEventListener('offline', renderSyncLine); setInterval(renderSyncLine, 60e3); // the line ages by itself
 }
 
 /* ---------- Warm up, stretch & recover ---------- */
@@ -7389,8 +7398,13 @@ try { HIU.initHealthIntake({ S: () => S, persist: () => persist(), toast: m => t
 try { LCU.initLifeCard({ S: () => S, persist: () => persist(), toast: m => toast(m), changed: () => { stageChanged(); try { HIU.renderCard(); } catch {} }, session: () => { try { return decisionFacts().session; } catch (e) { console.warn('stage card: session', e?.message); return null; } }, checkedIn: () => { try { return !!decisionFacts().checkin; } catch { return false; } },
   train: () => tab('train'), shorter: () => { try { DEC.openTimeToday(); } catch { tab('train'); } }, calm: () => tab('brain'), cycleOffer: () => { try { if (cycleEligible()) obCycleNext ||= 'explore'; } catch {} } }); LCU.renderHome(); } catch (e) { console.warn('life stage card', e); }
 applyCycleFlag(); mountOrbs(); bindPlan(); bindProfile(); bindPersonal(); renderTrain(); renderToday(); applyMute(); renderTestHistory();
-// Speed (2026-12-09): the restaurant lists (js/places-*.js) load on the first tap or key press, not at start-up.
-for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => loadPlaces().catch(() => {}), { once: true, capture: true });
+// Speed (2026-12-09, changed 25 Dec 2026, Brief 01 section 3): the restaurant lists (js/places-*.js, about 30 files)
+// are not part of start-up, and no longer start on the first tap either (that put some 30 downloads in the middle of
+// the person's first touch). They load when the phone is idle after start-up, and at once when food is the subject:
+// opening Food (js/food.js renderFood) or a food message to Muhammad (js/chatui.js). On "data saver" they wait for that.
+{ const lists = () => loadPlaces().catch(() => {});
+  const saver = !!navigator.connection?.saveData;
+  if (!saver) { if (typeof requestIdleCallback === 'function') requestIdleCallback(lists, { timeout: 6000 }); else setTimeout(lists, 2500); } } // [J] 6 s ceiling: the lists are in before most people reach Food
 const joined = () => !!(S.profile?.name || S.profile?.signedUp); // the short sign-up makes the name optional (2026-12-12)
 if (joined()) {
   // Returning client: straight to Today. The first tap anywhere wakes the voice (phones need a tap before sound).
@@ -9292,7 +9306,7 @@ $('#wlFinish').onclick = () => {
   // 19 Dec 2026 (follow-up Phase 7): a short, true confirmation (js/confirm.js). "Updated everywhere." follows only once
   // the server has the workout (syncNow). Any later notice on this screen replaces it.
   toast(saveLine(S, { online: navigator.onLine !== false }));
-  if (cloud?.signedIn && S.cloud?.coach) { savesWaiting.add(Date.now()); syncNow(); }
+  if (cloud?.signedIn && S.cloud?.coach) { savesWaiting.add(Date.now()); renderSyncLine(); syncNow(); }
   if (flow) { flow.items = flow.items.filter(k => setsToday(k) > 0); nextInFlow(false, true); } else { tab('train'); renderToday(); }
 };
 

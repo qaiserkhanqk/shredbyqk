@@ -171,7 +171,14 @@ export class Cloud {
     catch (e) { if (!/status/i.test(e.message || '')) throw e; return this.req(`/rest/v1/rewards?client_id=eq.${this.uid}&select=month,place,prize,given_at&order=month.desc`); }
   }
   /* ---- chat with QK (Muhammad, QK's AI assistant, answers straight away; QK reads everything) ---- */
-  chat(limit = 60) { return this.req(`/rest/v1/chats?client_id=eq.${this.uid}&order=created_at.desc&limit=${limit}&select=id,sender,body,created_at,read_at`).then(r => (r || []).reverse()); }
+  // client_key (supabase/migrations/20261223_hardening.sql): the phone's own key for a message it sent, so the row on
+  // screen and the saved row are matched exactly (25 Dec 2026). A server without the column answers 400: asked without it from then on.
+  async chat(limit = 60) {
+    const q = cols => this.req(`/rest/v1/chats?client_id=eq.${this.uid}&order=created_at.desc&limit=${limit}&select=${cols}`).then(r => (r || []).reverse());
+    if (this.noChatKey) return q('id,sender,body,created_at,read_at');
+    try { return await q('id,sender,body,created_at,read_at,client_key'); }
+    catch (e) { if (!/client_key|400/.test(String(e?.message || '') + (e?.status || ''))) throw e; this.noChatKey = true; return q('id,sender,body,created_at,read_at'); }
+  }
   sendChat(body, coachId, key) { return this.chatRow({ client_id: this.uid, coach_id: coachId, sender: 'client', body: String(body).slice(0, 2000) }, key); }
   chatRead(ids) { return ids.length ? this.req(`/rest/v1/chats?id=in.(${ids.join(',')})`, { method: 'PATCH', body: { read_at: new Date().toISOString() }, headers: { Prefer: 'return=minimal' } }) : Promise.resolve(); }
   // Read receipt: only after the member pressed "Mark as read" (js/coachinbox.js), never on fetch (19 Dec 2026, Phase 4).
