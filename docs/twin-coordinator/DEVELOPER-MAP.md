@@ -43,21 +43,25 @@ Writers kept on purpose: `js/barrier.js` `applyToday / undoToday` and `js/plan-l
 |---|---|---|---|---|---|---|---|
 | Training | `programDay()`, `dayItemsRaw()`, `obLiveWorkout()` | Session planned / in progress / done, minutes | Own | `start-workout`, `next-set`, `shorter-today`, `move-today` | Gate | `tests/twin-adapters.test.mjs`, `tests/decision-v2.test.mjs` | "No gym session planned today" |
 | Running | `runMod.runningDays()` via `alsoToday()` | Run planned / done | Own | `start-workout` | Gate | `tests/decision-also.test.mjs` | Nothing sent |
-| Rehab | `S.rehab.active`, `COND` via `alsoToday()` | Rehab planned / done | Own | `start-rehab`, `rehab` | Gate reasons `safety-stop`, `medical`, `warning`; `setUrgent('joint')` | `tests/decision-v2.test.mjs`; requirement 11 | Nothing sent |
+| Rehab | `S.rehab.active`, `COND` via `alsoToday()` | Rehab planned / done | Own | `start-rehab`, `rehab` | Gate reasons `safety-stop`, `medical`, `warning`; `js/rehab-flow.js` `syncJointUrgent` → `setUrgent('joint')`; `rehabStopGuard()` asks `start-rehab` at the tap | `tests/decision-v2.test.mjs`, `tests/tw-rehab.test.mjs` | Nothing sent |
 | Check-in | `todayCheck()`, `dayBrainUI.current()` | Answered, or one question while it can still shape the session; day-plan changes as a fact | Own | `check-in` | Day-plan hold reaches the gate as `hold` | `tests/twin-adapters.test.mjs` | "No check-in today" |
 | Coach | `brain.locked` | "Your coach set today's session" | Own | none (a lock blocks `shorter-today`, `move-today`) | A lock never forces activity | `tests/decision.test.mjs` | Nothing sent |
 | Your time | `S.opps.ex[day]` | Minutes chosen today | Own | `shorter-today` | n/a | `tests/decision-time.cjs` | Nothing sent |
 | Sleep | `DIN.sleepByWakeDay()` | Last night, source and quality, or "no sleep recorded" | Joined-up (`sleep`) | none | none | `tests/twin-adapters.test.mjs`, `tests/twin-home-ui.cjs` | Not read at all without permission |
 | Food and water | `mealsLoggedToday()` | Meals logged, or "nothing logged (not a missed meal)" | Joined-up (`food`) | `log-food` | none | same | Not read without permission |
 | Mind | `DIN.moodByDay()` | "You rated your mood today" (never the rating in a shared view) | Joined-up (`mind`) | `calm`, `talk`, `help` | Crisis routing is its own path (requirement 09) | same | Not read without permission |
-| Blood results | none read by the Twin | nothing | Private | none | `setUrgent('bloods')` | requirement 01 | Absent |
-| Blood pressure / Longevity | none read by the Twin (privacy guard `tests/lg-privacy.test.mjs`) | nothing | Private | none | `setUrgent('bp')`; Longevity symptom flags via `doctorHold()` | requirement 02 | Absent |
-| Cycle, pregnancy | none read by the Twin | nothing | Private | none | `setUrgent('maternal')` | requirements 05 to 08 | Absent |
+| Blood results | none read by the Twin | nothing | Private | none | `js/bloodsplan.js` `syncBloodsUrgent` → `setUrgent('bloods')`; kidney review `syncRenalReview` | `tests/tw-bloods-urgent.test.mjs`, `tests/tw-kidney-vitd.test.mjs` | Absent |
+| Blood pressure / Longevity | none read by the Twin (privacy guard `tests/lg-privacy.test.mjs`) | nothing | Private | none | `js/lg-model.js` `syncBpUrgent` → `setUrgent('bp')` (re-read at start through `js/longevity-ui.js`); Longevity symptom flags via `doctorHold()` | `tests/tw-bp.test.mjs` | Absent |
+| Cycle, pregnancy | none read by the Twin | nothing | Private | none | `js/maternal-urgent.js` `syncMaternalUrgent` → `setUrgent('maternal')` | `tests/tw-maternal.test.mjs`, `tests/tw-lifestage.test.mjs` | Absent |
 | Genes, skin and hair, supplements | none read by the Twin | nothing | Private | none | none | requirements 16, 18 | Absent |
-| Eyes and ears | none read by the Twin | nothing | Private | none | `setUrgent('senses')` | requirement 20 | Absent |
+| Eyes and ears | none read by the Twin | nothing | Private | none | `js/senses.js` `syncSensesUrgent` → `setUrgent('senses')` | `tests/tw-senses.test.mjs` | Absent |
 | Rewards, leaderboard, challenges, notifications | read `forShared()` or `activityGate()` | consume only | n/a | none: they never decide readiness | "promote: false" when anything is unknown | `tests/decision-v2.test.mjs`, `tests/activity-gate.test.mjs` | Do not promote |
 | Watch | not present in this build (no watch target in `ios/`) | n/a | n/a | n/a | n/a | n/a | Recorded as absent |
 | Community, fasting schedules, environment | not wired to the Twin in this build | n/a | n/a | n/a | n/a | n/a | Recorded as absent |
+
+## Start-up
+
+Each department that can hold an urgent finding re-reads its own record once when the app opens (`js/app.js`, just before `TWH.initTwinHome`): joint, eyes and ears, maternal, bloods, kidney review, and blood pressure (through Longevity's own module, 1.2 seconds after start, because only Longevity's modules may read Longevity data). One failing does not stop the others.
 
 ## Privacy boundaries kept
 
