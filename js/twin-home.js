@@ -54,7 +54,7 @@ export function whyHTML(w, { now = Date.now(), permission = null, asked = false,
        <div class="btn-row"><button type="button" class="cta" data-tw="consent-save">Save my choice</button><button type="button" class="ghost" data-tw="consent-off">Use none</button></div>`
     : `<p class="small" style="margin:0">${permission?.on ? `Joined-up planning is on: ${esc(TWC.CATEGORIES.filter(c => permission.cats[c.id]).map(c => c.label).join(', '))}.` : asked ? 'Joined-up planning is off. Your plan, logging and help work as before.' : 'Your Twin can join things up when it plans your day, if you allow it.'}</p>
        <div class="btn-row"><button type="button" class="linkbtn" data-tw="consent-edit">${permission?.on ? 'Change or turn off' : 'Choose what it may use'}</button></div>`;
-  return `<h2 class="display h2">Why today?</h2>
+  return `<div id="twWhy" class="stack"><h2 class="display h2">Why today?</h2>
     <p style="margin:0"><b id="twHead">${esc(head)}</b></p>
     <p class="small" style="margin:0" id="twReason">${esc(w.reason || 'It is the next step in your plan.')}</p>
     ${w.limits.length ? `<p class="muted small" style="margin:0" id="twLimits">What is not known: ${w.limits.map(esc).join(' ')}</p>` : ''}
@@ -64,7 +64,7 @@ export function whyHTML(w, { now = Date.now(), permission = null, asked = false,
     ${deps ? `<details><summary class="small"><b>What each part of the app said</b></summary><ul class="small" style="margin:8px 0 0;padding-left:18px;display:grid;gap:8px">${deps}</ul></details>` : ''}
     ${w.changes.length ? `<details><summary class="small"><b>What would change this</b></summary><ul class="small" style="margin:8px 0 0;padding-left:18px">${w.changes.map(c => `<li>${esc(c)}</li>`).join('')}</ul></details>` : ''}
     <h3 class="eyebrow" style="margin:0">Joined-up planning</h3>${consent}
-    <p class="muted small" style="margin:0">This is your plan for today, not a medical assessment.</p>`;
+    <p class="muted small" style="margin:0">This is your plan for today, not a medical assessment.</p></div>`;
 }
 
 export function initTwinHome(ctx) {

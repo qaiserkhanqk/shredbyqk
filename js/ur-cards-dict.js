@@ -4,6 +4,15 @@
 // tests/ur-coverage.test.mjs fails when one of those modules gains a member-facing string that is not here.
 // Translation written with the app, 23 Dec 2026; not yet read by a native-speaking reviewer (see docs/audit/2026-12-22/build2-ease.md).
 export const UR = Object.freeze({
+  "No check-in today, so how you feel is unknown.": "آج کوئی چیک اِن نہیں، اس لیے معلوم نہیں کہ آپ کیسا محسوس کر رہے ہیں۔",
+  "· just now": "· ابھی ابھی",
+  "· {} min ago": "· {} منٹ پہلے",
+  "· {} h ago": "· {} گھنٹے پہلے",
+  "Check-in": "چیک اِن",
+  "Running": "دوڑ",
+  "Coach": "کوچ",
+  "Safety": "حفاظت",
+  "It is on your plan for today.": "یہ آج آپ کے پلان میں ہے۔",
   "Not today. This stays until it is cleared. Your history and your plan are kept.": "آج نہیں۔ یہ اس وقت تک رہے گا جب تک اسے ہٹا نہ دیا جائے۔ آپ کی تاریخ اور آپ کا پلان محفوظ ہیں۔",
   "Training is off today.": "آج ٹریننگ بند ہے۔",
   // 25 Dec 2026 (Digital Twin brief): "Why today?" (js/twin-home.js), joined-up planning (js/twin-consent.js) and the
@@ -934,4 +943,4 @@ export const INTERNAL = Object.freeze([
   "running and impact", // js/lifestage-card.js: the stored scope of the member's own report, never shown
 ]);
 /** The cards this layer owns on screen: translated in full and set right-to-left. */
-export const ROOTS = Object.freeze(['#obHealth', '#hpCard', '#bodyAsk', '#foodPrefs', '#foodCare', '#planCond', '#cycleFood', '#brpPlan', '#genes', '#learnOffer', '#mindBack', '#energyCard', '#morningRest', '#morningMore', '#toast', '#obHealthLink', '#stageToday', '#lcUrgent']);
+export const ROOTS = Object.freeze(['#obHealth', '#hpCard', '#bodyAsk', '#foodPrefs', '#foodCare', '#planCond', '#cycleFood', '#brpPlan', '#genes', '#learnOffer', '#mindBack', '#energyCard', '#morningRest', '#morningMore', '#toast', '#obHealthLink', '#stageToday', '#lcUrgent', '#twWhy']);
