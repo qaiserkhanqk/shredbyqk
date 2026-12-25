@@ -11,6 +11,8 @@ import { makeRetry } from './sync-retry.js';
 import { initDrafts } from './drafts.js';
 import * as REL from './reliability.js'; // 22 Dec 2026: save and load notices (docs/roadmap/reliability.md)
 import * as SD from './signup-draft.js';
+import * as TWA from './twin-adapters.js'; // 25 Dec 2026 (Digital Twin brief): what each department hands to today's decision
+import * as TWC from './twin-consent.js'; // the separate, optional choice for joined-up planning
 import * as DEC from './decision-ui.js'; // 23 Dec 2026: one dated decision for today and the "I only have N minutes" sheet (js/decision.js)
 import * as PC from './plan-change.js'; // Keep / Adjust / Move / Rest, one generic today-only change (complete brief, section 9)
 import { RUN_GOALS } from './run-adapter.js';
@@ -6736,7 +6738,7 @@ function renderReceipt() {
 }
 // Today's one decision (js/decision.js): the facts every screen's copy is built from. Nothing is decided here: the gate,
 // the day brain, the plan and Home's own next step are read as they already are (master brief 23 Dec 2026, section 06).
-let lastCard = null;
+// lastCard removed 25 Dec 2026: Home's drawn card is no longer an input of the decision (see homeCandidate).
 // 24 Dec 2026 (integration review): what else is planned today besides the gym session, for the one decision.
 function alsoToday(now) {
   const out = [], k = dayKey(now);
@@ -6744,15 +6746,33 @@ function alsoToday(now) {
   try { const a = S.rehab?.active, c = a && COND[a.cond]; if (c) out.push({ kind: 'rehab', title: c.name, done: (a.checkins || []).some(x => dayKey(x.at) === k) }); } catch { /* no rehab plan */ }
   return out;
 }
+/**
+ * The departments' contributions and the member's joined-up planning choice, for the decision (25 Dec 2026). Reads
+ * only what Home already reads; sleep, food and mood are handed over but the decision refuses them unless the member
+ * allowed that category (js/twin-consent.js, js/twin-coord.js collect). Cycle, blood results, Longevity, genes and
+ * skin are never read here.
+ */
+function joinedFacts(now, d, raw, shown, full, brain, tc) {
+  try {
+    const k = dayKey(now), member = BRK.accountOf(S), permission = TWC.permission(S);
+    const session = raw ? { id: todaySessionId(d), planned: true, minutes: shown, fullMinutes: full, started: obLiveWorkout(), done: !!d.doneToday } : null;
+    let sleep, meals, mood;
+    if (permission.cats.sleep) { try { const sl = DIN.sleepByWakeDay(S, { now }), rec = sl.recorded.find(x => x.day === k), rep = sl.reported.find(x => x.day === k); sleep = rec ? { hours: rec.h, source: 'recorded' } : rep ? { hours: rep.h, source: 'reported' } : null; } catch { sleep = undefined; } }
+    if (permission.cats.food) { try { meals = mealsLoggedToday(); } catch { meals = undefined; } }
+    if (permission.cats.mind) { try { const m = DIN.moodByDay(S.moodLog, { now }).moods.find(x => x.day === k); mood = m ? { score: m.mood, at: m.at ?? now } : null; } catch { mood = undefined; } }
+    const ex = S.opps?.ex?.[k];
+    return { permission, contributions: TWA.contributions({ now, member, session, also: alsoToday(now), checkin: tc ? { at: tc.at, level: tc.level || null } : null, brain, timeChosen: ex?.kind === 'time' ? ex.mins : null, sleep, meals, mood }) };
+  } catch (e) { console.warn('joined facts', e); return { permission: { version: 0, on: false, cats: {} }, contributions: [] }; }
+}
 function decisionFacts() {
   const now = Date.now(), d = S.program && programDay(), raw = d?.day ? dayItemsRaw() : null;
   const full = raw ? warm.dayMinutes(raw, warmCount(raw), LIB) : 0;
   let shown = full; try { const it = raw && dayItems(); if (it?.length) shown = Math.max(...sessionCap.sessionsOf(it).map(x => warm.dayMinutes(x, warmCount(x), LIB))); } catch { /* the full length stands */ }
   let brain = null; try { const b = dayBrainUI.current?.(); brain = b ? { hold: !!b.hold, locked: !!b.locked, changes: b.changes || [] } : null; } catch { /* no brain yet */ }
   const tc = todayCheck(), chAt = S.opps?.ex?.[dayKey(now)]?.at || 0;
-  return { now, day: dayKey(now), member: BRK.accountOf(S), planRev: pcRev(), gate: gateNow(), brain, step: lastCard, checkin: tc ? { at: tc.at, level: tc.level || null } : null,
+  return { now, day: dayKey(now), member: BRK.accountOf(S), planRev: pcRev(), gate: gateNow(), brain, step: (() => { try { return homeCandidate()?.card || null; } catch { return null; } })(), checkin: tc ? { at: tc.at, level: tc.level || null } : null,
     session: raw ? { id: todaySessionId(d), planned: true, minutes: shown, fullMinutes: full, exercises: raw.length, started: obLiveWorkout(), done: !!d.doneToday } : null,
-    also: alsoToday(now),
+    also: alsoToday(now), ...joinedFacts(now, d, raw, shown, full, brain, tc),
     items: (raw || []).map(it => ({ id: it[0], sets: +it[1] || 1 })), loggedSince: chAt ? (S.sessions || []).filter(x => x.at > chAt && dayKey(x.at) === dayKey(now)).length : 0 };
 }
 function decisionPreview(m) {
@@ -6764,27 +6784,40 @@ function decisionPreview(m) {
 }
 DEC.initDecision({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), closeSheet: () => closeSheet(),
   refresh: () => { rawMemo.key = null; try { renderToday(); } catch (e) { console.warn('refresh', e); } }, facts: () => decisionFacts(), preview: m => decisionPreview(m) });
-function renderTodayCard0() {
-  const box = $('#todayCard'); if (!box || !lastStep) return;
+/**
+ * Home's next step as one candidate, worked out from facts before anything is drawn (25 Dec 2026). `step` defaults to
+ * a fresh read of the day; Home passes the step it is drawing so the card and the decision are the same answer.
+ * Reads no screen and writes nothing: the weigh-in is asked of js/food.js weighInToday, not of the page.
+ */
+function homeCandidate(step) {
+  if (!step) { try { step = homeCtxOf(readyLevelNow()).step; } catch (e) { console.warn('home candidate', e); return null; } }
+  if (!step) return null;
   const f = (() => { try { return foodLeftToday(); } catch { return null; } })();
   const tdk = dayKey(Date.now()), trainedToday = S.sessions.some(x => !x.demo && dayKey(x.at) === tdk) || (S.checkins || []).some(x => dayKey(x.at) === tdk);
   // What counted and what remains (brief, onboarding): only for an accepted weekly plan, never a quick-start session.
   const accepted = !!S.profile?.planAcceptedAt && !S.program?.temp && +S.profile?.weeklyGoal > 0;
   const nextPlanned = () => { const d = S.plan?.days || [], wd = new Date().getDay(); for (let i = 1; i <= 7; i++) { const k = (wd + i) % 7; if (d.includes(k)) return i === 1 ? 'Tomorrow' : new Date(Date.now() + i * 864e5).toLocaleDateString('en-GB', { weekday: 'long' }); } return null; };
   const week = accepted ? { done: store.thisWeek(S), goal: +S.profile.weeklyGoal, next: nextPlanned() } : null;
-  const c = todayCard.pick({ week, step: lastStep, trainedToday, hour: new Date().getHours(), feelAnswered: !!todayCheck(), weighDue: !!$('#homeWeigh #hwKg'), mealsToday: f?.count || (() => { try { return mealsLoggedToday(); } catch { return 0; } })(),
-    name: lastStep.kind === 'workout' ? todayName() : '', minutes: lastStep.kind === 'workout' ? (it => (it ? warm.dayMinutes(it, warmCount(it)) : 0))(dayItems()) : 0 });
+  let weighDue = false; try { weighDue = !!weighInToday()?.due; } catch { weighDue = false; }
+  const c = todayCard.pick({ week, step, trainedToday, hour: new Date().getHours(), feelAnswered: !!todayCheck(), weighDue, mealsToday: f?.count || (() => { try { return mealsLoggedToday(); } catch { return 0; } })(),
+    name: step.kind === 'workout' ? todayName() : '', minutes: step.kind === 'workout' ? (it => (it ? warm.dayMinutes(it, warmCount(it)) : 0))(dayItems()) : 0 });
+  // 19 Dec 2026 (client-journey brief, Home fixtures): js/homeview.js words the decision from facts the client can check
+  // (sets logged today, an accepted rest day and the plan's next training day); the decision itself is unchanged.
+  const pd = S.program && programDay(), pcId = pd && todaySessionId(pd), restCh = pcId && S.planChange?.changes?.[pcId]?.after?.rest;
+  const v = HV.todayView(c, step.kind, { inProgress: step.kind === 'continue' ? wlOpen() : null,
+    rest: restCh ? { accepted: true, next: HV.nextPlannedDay(S.plan?.days, new Date().getDay(), d => new Date(Date.now() + ((d - new Date().getDay() + 7) % 7) * 864e5).toLocaleDateString('en-GB', { weekday: 'long' })) } : null });
+  return { step, c, v, pcId, card: { act: c.act, label: v.line, why: c.why || '', go: todayCard.GO?.[c.act] || null } };
+}
+function renderTodayCard0() {
+  const box = $('#todayCard'); if (!box || !lastStep) return;
+  const cand = homeCandidate(lastStep); if (!cand) return;
+  const { c, v, pcId } = cand;
   // One primary card (UX & retention brief P0 §2): the quick-start card leads for quick-start members, unless a hold,
   // a workout in progress or rehab says what to do now (js/homeplan.js).
   const qk = $('#qkToday'), lead = homeLead();
   if (lead === 'qkToday') { box.hidden = true; $('#tcChange') && ($('#tcChange').hidden = true); return; }
   if (qk) qk.hidden = true;
-  // 19 Dec 2026 (client-journey brief, Home fixtures): js/homeview.js words the decision from facts the client can check
-  // (sets logged today, an accepted rest day and the plan's next training day); the decision itself is unchanged.
-  const pd = S.program && programDay(), pcId = pd && todaySessionId(pd), restCh = pcId && S.planChange?.changes?.[pcId]?.after?.rest;
-  const v = HV.todayView(c, lastStep.kind, { inProgress: lastStep.kind === 'continue' ? wlOpen() : null,
-    rest: restCh ? { accepted: true, next: HV.nextPlannedDay(S.plan?.days, new Date().getDay(), d => new Date(Date.now() + ((d - new Date().getDay() + 7) % 7) * 864e5).toLocaleDateString('en-GB', { weekday: 'long' })) } : null });
-  lastCard = { act: c.act, label: v.line, why: c.why || '', go: todayCard.GO?.[c.act] || null }; try { DEC.recheck(); DEC.paintHome(); } catch (e) { console.warn('decision', e); } // the one decision's copy of Home's next step
+  try { DEC.recheck(); DEC.paintHome(); } catch (e) { console.warn('decision', e); } // Home no longer hands its card to the decision: both read homeCandidate
   try { const g = gateNow(); document.getElementById('today').dataset.restricted = g?.restricted || lastStep.kind === 'hold' ? '1' : ''; } catch { /* no gate yet */ }
   box.hidden = false; $('#tcEyebrow').textContent = c.eyebrow; $('#tcLine').textContent = v.line;
   // the reason comes with the decision (js/todaycard.js pick: action, label, reason, destination together; journey
@@ -6915,10 +6948,18 @@ function stepNow(level) {
 }
 /** Home's one current context: hold, rehab, a session in progress, readiness, goals, minutes, time zone and plan. */
 let homeCtx = null;
+// 25 Dec 2026 (Digital Twin brief, section 04, "eliminate the circular Home flow"): homeCtxOf works the context out
+// from facts and writes nothing; buildHomeCtx keeps Home's copy. The decision asks homeCtxOf (via homeCandidate), so it
+// no longer depends on which screen was drawn last.
 function buildHomeCtx(level, ns = stepNow(level)) {
+  homeCtx = homeCtxOf(level, ns);
+  lastStep = homeCtx.step;
+  return homeCtx;
+}
+function homeCtxOf(level, ns = stepNow(level)) {
   const tdk = dayKey(Date.now()), it = (() => { try { return dayItems(); } catch { return null; } })();
   let tz; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* device day */ }
-  homeCtx = HCX.homeContext({
+  return HCX.homeContext({
     now: Date.now(), tz, step: ns.step, hold: ns.step.kind === 'hold' ? ns.step.sub || true : null, gate: gateNow(Date.now(), ns.level ?? null),
     rehab: S.rehab?.active ? { name: COND[S.rehab.active.cond]?.name } : null, inProgress: !!wlOpen(), readiness: ns.level ?? null,
     goals: [S.profile?.goal, ...(S.profile?.goals || [])].filter(x => typeof x === 'string'),
@@ -6926,8 +6967,6 @@ function buildHomeCtx(level, ns = stepNow(level)) {
     plan: { days: S.plan?.days || [], accepted: !!S.profile?.planAcceptedAt },
     trainedToday: S.sessions.some(x => !x.demo && dayKey(x.at) === tdk) || (S.checkins || []).some(x => dayKey(x.at) === tdk),
   });
-  lastStep = homeCtx.step;
-  return homeCtx;
 }
 /** The readiness level renderReady uses (check-in, jump, rehab light, Health band), without drawing the card. */
 function readyLevelNow() {
