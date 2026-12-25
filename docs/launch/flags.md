@@ -37,6 +37,8 @@ Every default is the behaviour the app had before the switch existed. Turning on
 | `scoringV2` | on | The new leaderboard scoring rule. Hook only: `js/leaderboard.js` (changed separately, `SCORING.v2From`) must read `launchFlag('scoringV2')` and use the previous rule for every week when it is off. Until that line exists, this switch does nothing. | `js/leaderboard.js` (to wire) |
 | `studioShell` | **off** | QK Studio preview shell (20 Dec 2026, QK Wellness Lab brief §02.5/§03): Studio look and five destinations (Home, Train, Nutrition, My Health, Coach) on the same routes. Off: the classic app, unchanged; nothing Studio is loaded. `?qkTheme=studio` / `?qkTheme=classic` override it for one page load. Owner/dev preview only until QK approves. | `js/studio-shell.js`, `css/studio.css` |
 | `render3d` | on | 3D anatomy rendering. Not a new switch: it is `MOVEMENT_FLAGS.anatomyViewer` in `js/move-contract.js`, listed here so there is one list. | `js/move-contract.js` |
+| `irLaterEntryPreview` | **off** | Nothing while off. On, the plan screen may *show* (never commit) a later-phase start, and only for a condition with a signed entry table in `js/ir-entry.js`. No table exists, so on or off every plan starts in phase 1. Needs clinician sign-off before it is switched on. | `js/ir-entry.js`, `js/ir-camera-ui.js` |
+| `irReportText` | **off** | Nothing while off. Adapter for a text reader of report files. No reader is built in, nothing is sent, and its output can never change a plan. | `js/rehab-report-text.js` |
 
 Related 3D switches that stay where they are: `PROTO_FLAGS.heartIllustration` (beating heart during pulse checks,
 `js/proto-flags.js`), the organ, digestion and bowl views (`js/gut.js`, `js/bowl.js`, off).

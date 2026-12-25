@@ -28,6 +28,10 @@
 //   rehabLimitsToCoach  sends a consenting member's functional limits to their coach as fixed codes (js/sync.js
 //                 coachLimits). OFF: it is a new outward flow of health-adjacent data and waits for QK's decision.
 //                 Off: nothing about rehab is added to the coach's weekly record.
+//   irLaterEntryPreview  Injury & Recovery, camera: show (never commit) a later-phase start. OFF. Needs a signed entry
+//                 table per condition (js/ir-entry.js), which does not exist. Off or on: every plan starts in phase 1.
+//   irReportText  Injury & Recovery, scan or report: a text reader for report files (js/rehab-report-text.js). OFF.
+//                 Adapter only: no reader is built in, nothing is sent, and its output can never change a plan.
 //   render3d      3D anatomy rendering. Not a new switch: it is MOVEMENT_FLAGS.anatomyViewer in js/move-contract.js,
 //                 read here under a launch name so there is one list.
 import { MOVEMENT_FLAGS, moveFlag } from './move-contract.js';
@@ -40,6 +44,14 @@ export const LAUNCH_FLAGS = Object.freeze({
   studioShell: true, // 20 Dec 2026: QK "Turn on everything"
   rehabReports: true,        // 25 Dec 2026: read-only reports of the member's own records
   rehabLimitsToCoach: false, // 25 Dec 2026: new outward flow; stays off until QK decides
+  // 25 Dec 2026 (Injury & Recovery brief, section 05; camera helper). OFF: new therapeutic automation stays off until a
+  // clinician signs. On, it only lets the plan screen SHOW a later-phase proposal (never commit one), and only for a
+  // condition with a signed entry table in js/ir-entry.js ENTRY_TABLES. That table is empty, so on or off every plan
+  // starts in phase 1.
+  irLaterEntryPreview: false,
+  // 25 Dec 2026 (Injury & Recovery brief, section G; camera helper). OFF: reading the words of a report
+  // (js/rehab-report-text.js). No reader is built in and no file leaves the phone; on, it still reads nothing.
+  irReportText: false,
 });
 export const LAUNCH_NAMES = Object.freeze([...Object.keys(LAUNCH_FLAGS), 'render3d']);
 

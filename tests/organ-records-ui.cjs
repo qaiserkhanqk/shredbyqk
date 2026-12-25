@@ -31,7 +31,9 @@ const path = require('node:path');
         return [imagingOn(), scanRulesOn(), cb.checked, cb.disabled];
       });
       // 21 Dec 2026, QK: scan rules on for review (unsigned): saved switch on → rules on, checkbox ticked and usable.
-      assert.deepEqual(gate, [true, true, true, false]);
+      // 25 Dec 2026 (Injury & Recovery brief, section G): review mode is off again while the form is unsigned, so a saved
+      // switch cannot turn the rules on and the checkbox is disabled. Was [true, true, true, false] (21 Dec review mode).
+      assert.deepEqual(gate, [true, false, false, true]);
       await page.evaluate(async () => {
         const { openAnatomy } = await import('/js/anatomy-viewer-ui.js');
         const { readResult } = await import('/js/bloods.js');

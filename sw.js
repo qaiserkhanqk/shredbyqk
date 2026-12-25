@@ -54,6 +54,9 @@ const SHELL = [
   'js/rehab-imaging-ui.js',
   'js/rehab-scan-rules.js',
   'js/rehab-scan-ui.js',
+  // 25 Dec 2026 (Injury & Recovery brief, camera helper): the movement check, one prescription, reported limits, scan or report.
+  'js/ir-camera-entry.js', 'js/ir-rom-adapter.js', 'js/ir-resolve-today.js', 'js/ir-capture-request.js', 'js/ir-range-hold.js', 'js/ir-prescription.js', 'js/ir-entry.js', 'js/ir-camera-ui.js',
+  'js/rehab-limits.js', 'js/rehab-report-policy.js', 'js/rehab-report-intake.js', 'js/rehab-report-file.js', 'js/rehab-report-text.js',
   'js/summary-reword.js',
   'js/coach-habits.js',
   'js/coachperf.js',

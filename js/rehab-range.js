@@ -8,6 +8,7 @@
 // Every threshold below is a working rule marked [J] in docs/rehab-range-rules.md, waiting for physio sign-off.
 // Wording rules: measured angles are "about"; nothing here diagnoses or treats.
 import { LIB } from './library.js';
+import { steadyReadings, LEVELS } from './ir-range-hold.js';
 
 /**
  * Per measurement: below limitedBelow → 'limited'; below partialBelow → 'partial'; otherwise 'full'.
@@ -97,8 +98,12 @@ function latest(tests, id, side) {
  * was set to "full"). The other side is used only for the left/right percentage. With no injured side, the lower side;
  * for a midline test, the value. Returns { test, value, lsi, level, measured } or null when the condition doesn't use the test.
  */
-export function rangeLevel(id, tests = [], injured = null) {
+export function rangeLevel(id, tests0 = [], injured = null) {
   const r = RANGE_RULES[id]; if (!r) return null;
+  // 25 Dec 2026 (Injury & Recovery brief, section 05; js/ir-range-hold.js): a fair or poor camera recording is not a
+  // result, and a retest eases a level only when it clears the threshold by more than the working error margin.
+  // Reproduced: 89° (good) then 90° (fair) brought a loaded squat back. Both rules can only keep the plan more cautious.
+  const steady = steadyReadings(tests0, id, r), tests = steady.tests;
   const L = latest(tests, id, 'L'), R = latest(tests, id, 'R'), mid = latest(tests, id, null);
   const sided = tests.some(t => t.test === id && (t.side === 'L' || t.side === 'R' || t.L != null || t.R != null));
   let value = sided ? null : mid, side = null;
@@ -114,6 +119,8 @@ export function rangeLevel(id, tests = [], injured = null) {
   let level = 'full';
   if ((r.partialBelow != null && value < r.partialBelow) || (r.lsiPartial != null && lsi != null && lsi < r.lsiPartial)) level = 'partial';
   if ((r.limitedBelow != null && value < r.limitedBelow) || (r.lsiLimited != null && lsi != null && lsi < r.lsiLimited)) level = 'limited';
+  const cap = steady.cap[side || 'mid'];
+  if (cap != null && ORDER[level] > cap) return { test: id, value: Math.round(value), side, lsi, level: LEVELS[cap], measured: true, held: steady.held.filter(h => h.why === 'within-margin' && (h.side || null) === (side || null)).slice(-1)[0] || true };
   return { test: id, value: Math.round(value), side, lsi, level, measured: true };
 }
 

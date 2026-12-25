@@ -18,16 +18,22 @@ const dec = (ticks, o = {}) => R.decide([item(ticks, o)], { now: NOW, phase: o.p
 // 21 Dec 2026, QK: "switch on each and every feature… so I can test it". Scan rules run ON FOR REVIEW before the form is
 // signed (SCAN_REVIEW). They only make a programme more cautious. The signature itself is still never supplied by data.
 const st = mem();
-check('scan rules are on for review by default, and the form is still unsigned', IM.IMAGING_FLAGS.scanRules.default === true && R.SCAN_REVIEW.on === true && R.signedOff() === false && IM.scanRulesOn(st));
+// 25 Dec 2026 (Injury & Recovery brief, section G, baseline finding "the two switches default on and the sign-off was
+// empty"): review mode is off again and the switch ships off. Was: default === true, SCAN_REVIEW.on === true and
+// scanRulesOn(st) true. Unsigned rules do not steer a programme; what they held back is kept as limits
+// (tests/rehab-limits.test.mjs: nothing is released by this change).
+check('scan rules are OFF while the form is unsigned (default off, review mode off)', IM.IMAGING_FLAGS.scanRules.default === false && R.SCAN_REVIEW.on === false && R.signedOff() === false && IM.scanRulesOn(st) === false);
 IM.setImagingFlag('scanRules', true, st); IM.setImagingFlag('imagingReport', false, st);
 check('scanRules alone does nothing without the scan-report flag', IM.scanRulesOn(st) === false);
 IM.setImagingFlag('imagingReport', true, st);
 check('an owner can still switch the rules off on a phone', IM.scanRulesOn({ getItem: () => JSON.stringify({ imagingReport: true, scanRules: false }) }) === false);
 check('local data cannot supply the signature', (() => { IM.scanRulesOn({ getItem: () => JSON.stringify({ imagingReport: true, scanRules: true, qk: true, physio: true, at: NOW }) }); return R.signedOff() === false; })());
-check('unreadable storage falls back to the shipped default (on for review)', IM.scanRulesOn({ getItem: () => { throw Error(); } }) === true);
+check('unreadable storage falls back to the shipped default (off; 25 Dec 2026, was on for review)', IM.scanRulesOn({ getItem: () => { throw Error(); } }) === false);
+check('a saved switch cannot turn unsigned rules on', IM.scanRulesOn({ getItem: () => JSON.stringify({ imagingReport: true, scanRules: true }) }) === false);
 const hold = item({ fractureHealing: { bone: 'central' } });
-const gated = IM.scanRulesOn(st) ? R.decide([hold], { now: NOW }) : null;
-check('in review mode a central fracture stops the start and sends the person to a doctor (more cautious, never less)', !!gated?.stop && !R.phaseAllowed(gated, 0) && R.filterExercises([['walk', 'x']], gated).length === 0);
+// 25 Dec 2026: the rule itself is unchanged and still checked directly (it no longer runs through the switch).
+const gated = R.decide([hold], { now: NOW });
+check('the draft rule: a central fracture stops the start and sends the person to a doctor (more cautious, never less)', IM.scanRulesOn(st) === false && !!gated?.stop && !R.phaseAllowed(gated, 0) && R.filterExercises([['walk', 'x']], gated).length === 0);
 check('reports and their ticks remain available for review', IM.imagingOn(st) && hold.ticks.fractureHealing.bone === 'central');
 check('form is not signed off yet', R.signedOff() === false && R.SIGNOFF.qk === null && R.SIGNOFF.physio === null);
 
@@ -78,6 +84,10 @@ check('meniscus repair: no hopping before week 21', dec({ surgery: { op: 'menisc
 check('no-running instruction is never shortened', dec({ noRunning: { weeks: 8 } }, { daysAgo: 50 }).block.includes('runEasy'));
 check('no-running instruction ends on time', !dec({ noRunning: { weeks: 4 } }, { daysAgo: 35 }).block.includes('runEasy'));
 check('weeks out of range are clamped (no 0-week lock)', dec({ noRunning: { weeks: 0 } }).block.includes('runEasy'));
+// 25 Dec 2026 (Injury & Recovery brief, section G): a blank number of weeks used to become 6 weeks. Now it has no end.
+check('no-running with no time given never ends by itself (was: 6 weeks made up)', dec({ noRunning: {} }, { daysAgo: 60 }).block.includes('runEasy') && dec({ noRunning: { weeks: '' } }, { daysAgo: 170 }).block.includes('runEasy') && dec({ noRunning: { weeks: 'soon' } }, { daysAgo: 100 }).cap === 1);
+check('and a clinician "mark as read" tick does not end it either', dec({ noRunning: {} }, { daysAgo: 60, review: { clears: true } }).block.includes('runEasy'));
+check('the words do not name a number of weeks that was never given', !/\d+ weeks/.test(dec({ noRunning: {} }).blockWhy.join(' ')));
 
 // Clinician clearance lifts only the "until cleared" holds
 const healing = { fractureHealing: { bone: 'leg' } };

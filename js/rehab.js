@@ -21,6 +21,7 @@
 import { recordOutcome, outcomeSummary, trendWords } from './outcomes.js';
 import { RHEUM_CONDITIONS, CLASS_LEVEL_DOSE } from './rheum.js';
 import { strengthSummary, saneTrend, agreement, realChange, errorBand, gapVerdict, STRENGTH_TESTS, DYNAMOMETER_GROUPS, GROC, AGREEMENT_MIN_PAIRS } from './assess.js';
+import { captureQuality } from './ir-rom-adapter.js';
 
 // ---------------- Safety screening ----------------
 // level: 'emergency' (ambulance / emergency department now), 'urgent' (see a doctor today), 'soon' (see a doctor within
@@ -1101,6 +1102,16 @@ const SCREENS = {
   // No reliable camera check yet for these areas: the person picks a programme or sees a physio first.
   'Upper back': [], 'Wrist & hand': [], Pelvis: [], General: [],
 };
+/**
+ * ONE answer to "is this camera recording a result?" (Injury & Recovery brief, section 05, 25 Dec 2026).
+ * Reproduced: finishRom in js/app.js took a number when the recording check had failed (q.ok false at 50/100) because
+ * it only refused scores under 40. Now: the recording check must pass, both grades must be good, the side seen must
+ * be the side stated (one-sided tests), and a two-sided test needs both sides from the same take. False means "record
+ * it again": never pain, never "unable", never a low reading. A true zero (a fully straight knee) is a result.
+ * run: { romId, side }. def: the ROM_TESTS entry. q: assessQuality output. r: runRomTest output.
+ */
+export const cameraCaptureOK = (run, def, q, r) => captureQuality({ definition: def, limb: run?.side || null, result: r, recording: q }).state === 'estimate';
+export const cameraCaptureWhy = (run, def, q, r) => captureQuality({ definition: def, limb: run?.side || null, result: r, recording: q }).reason;
 export const screenQueue = area => (SCREENS[area] || []).map(([test, side]) => ({ test, side: side || null }));
 export const screenConditionFor = area => ({ Knee: 'kneeCheck', Shoulder: 'shoulderCheck', 'Lower back': 'lbp', 'Upper back': 'thoracic', Neck: 'neck', 'Ankle & foot': 'ankleCheck', Hip: 'hipCheck' })[area] || null;
 
@@ -1136,7 +1147,8 @@ export function screenFindings(results) {
   for (const r of results.filter(x => x.skipped)) {
     const name = (TEST_NAMES[r.test] || [r.test])[0], where = r.side ? ` (${SIDE[r.side]})` : '';
     out.push({ test: r.test, side: r.side || null, skipped: true, reason: r.reason || 'cant', criterion: null,
-      text: r.reason === 'pain' ? `${name}${where}: too painful to do. Worth showing a physio.` : `${name}${where}: couldn't get into position or do the movement. You'll retry it as you improve.` });
+      // 25 Dec 2026 (Injury & Recovery brief): a camera or space problem is its own event. It is not pain and not "unable".
+      text: r.reason === 'pain' ? `${name}${where}: too painful to do. Worth showing a physio.` : r.reason === 'tech' ? `${name}${where}: not measured (camera or space). It stays unknown, so that part of your plan stays cautious.` : `${name}${where}: couldn't get into position or do the movement. You'll retry it as you improve.` });
   }
   for (const [test, v] of Object.entries(by)) {
     const k = META[test]; if (!k) continue;
@@ -1172,11 +1184,14 @@ export function screenFindings(results) {
  * tests not done → advise a physio assessment (the programme can still start gently in phase 1).
  */
 export function screenAdjust(results) {
-  const skipped = results.filter(r => r.skipped), pain = skipped.filter(r => r.reason === 'pain');
+  // 25 Dec 2026 (Injury & Recovery brief): a technical skip (reason 'tech': camera or space) keeps the start gentle
+  // because that movement is unknown, but it is never counted as a movement the person could not do.
+  const all = results.filter(r => r.skipped), tech = all.filter(r => r.reason === 'tech'), skipped = all.filter(r => r.reason !== 'tech'), pain = skipped.filter(r => r.reason === 'pain');
   const reasons = [];
   if (pain.length) reasons.push(`${pain.length} movement${pain.length > 1 ? 's were' : ' was'} too painful to do.`);
   if (skipped.length - pain.length) reasons.push(`${skipped.length - pain.length} movement${skipped.length - pain.length > 1 ? 's' : ''} couldn't be done.`);
-  return { gentle: skipped.length > 0, physioAdvised: pain.length >= 1 || skipped.length >= 2, reasons };
+  if (tech.length) reasons.push(`${tech.length} movement${tech.length > 1 ? 's were' : ' was'} not measured, so ${tech.length > 1 ? 'they stay' : 'it stays'} unknown.`);
+  return { gentle: all.length > 0, physioAdvised: pain.length >= 1 || skipped.length >= 2, reasons };
 }
 
 /** The side the deficits are on, when they all point to one side. */
