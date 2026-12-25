@@ -93,6 +93,8 @@ const lifeStage = (p = {}) => {
   // healthFlags says 'pregnant'; the profile and the cycle/skin screens say pregnant / breastfeeding (js/nutrition.js deficitHeld).
   return { pregnant: has('pregnant'), breastfeeding: has('breastfeeding') };
 };
+/** Pregnant / breastfeeding as this file reads them (for js/micros-supp.js, 25 Dec 2026). Women only, like referenceFor. */
+export const lifeStageOf = (p = {}) => (p.sex === 'female' ? lifeStage(p) : { pregnant: false, breastfeeding: false });
 /**
  * Reference amounts for a profile: { ref: { key: amount }, basis: 'women 19–30', note }.
  * ref is null, with `why`, under 14 and for a pregnant or breastfeeding client under 19 (their figures differ and the
@@ -207,11 +209,22 @@ export function weekMicros(log = [], { now = Date.now(), incomplete = {}, target
     n[k] = { amount: days.reduce((a, d) => a + d.n[k].amount, 0) / days.length, share, shown: share >= MIN_SHARE };
   }
   for (const d of days) for (const x of d.missing) miss.set(x.name, (miss.get(x.name) || 0) + x.kcal);
-  return { days: days.length, enough: true, n, share: kcal > 0 ? days.reduce((a, d) => a + d.share * d.kcal, 0) / kcal : 0,
+  // 25 Dec 2026: where each nutrient came from over those days (the day view had this; the 7-day view showed nothing).
+  // Amounts are per day, on the same average as the row, so the names and the row add up the same way.
+  const top = {};
+  for (const k of SHOWN) {
+    const by = new Map();
+    for (const d of days) for (const x of d.top[k] || []) by.set(x.name, (by.get(x.name) || 0) + x.amount);
+    top[k] = [...by].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, amount]) => ({ name, amount: amount / days.length }));
+  }
+  return { days: days.length, enough: true, n, top, share: kcal > 0 ? days.reduce((a, d) => a + d.share * d.kcal, 0) / kcal : 0,
     missing: [...miss].map(([name, kc]) => ({ name, kcal: kc / days.length })).sort((a, b) => b.kcal - a.kcal) };
 }
 
 /* ---------- rows for the screen ---------- */
+// [J] A shown nutrient says "at least" when the ingredients with a figure for it are under 90% of the logged calories:
+// between 60% (MIN_SHARE) and 90% the sum is real but clearly short of the whole day. Judgement, 22 Dec 2026; named 25 Dec.
+export const PARTIAL_UNDER = 0.9;
 const round = v => (v >= 100 ? Math.round(v) : v >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100);
 /**
  * One row per nutrient for a day or week result: { key, label, unit, group, state, amount, ref, pct, raw, kind, text }.
@@ -221,10 +234,11 @@ const round = v => (v >= 100 ? Math.round(v) : v >= 10 ? Math.round(v * 10) / 10
 export function rows(res, reference) {
   const out = NUTRIENTS.map(nu => {
     const x = res?.n?.[nu.key], ref = reference?.ref?.[nu.key] ?? null, kind = REF_KIND[nu.key] || 'RDA';
-    if (!x || !x.shown) return { ...nu, state: 'gap', amount: null, ref, pct: null, kind, text: 'not in our data' };
+    if (!x || !x.shown) return { ...nu, state: 'gap', amount: null, ref, pct: null, kind, sharePct: x ? Math.round((x.share || 0) * 100) : 0, text: 'not in our data' };
     const amount = round(x.amount), pct = ref ? Math.round(x.amount / ref * 100) : null;
-    return { ...nu, state: 'shown', amount, ref, pct, kind, partial: x.share < 0.9,
-      text: `${amount} ${nu.unit}${ref ? ` of ${ref} ${nu.unit}` : ''}${nu.raw ? ', before cooking' : x.share < 0.9 ? ', at least' : ''}` };
+    // sharePct (25 Dec 2026): how much of the logged food had a figure for THIS nutrient, for the row's detail.
+    return { ...nu, state: 'shown', amount, ref, pct, kind, partial: x.share < PARTIAL_UNDER, sharePct: Math.round(x.share * 100),
+      text: `${amount} ${nu.unit}${ref ? ` of ${ref} ${nu.unit}` : ''}${nu.raw ? ', before cooking' : x.share < PARTIAL_UNDER ? ', at least' : ''}` };
   });
   return out;
 }
@@ -274,6 +288,7 @@ export function portionLine(e) {
   const parts = NUTRIENTS.filter(nu => SHEET_KEYS.includes(nu.key) && (m.kn[nu.key] || 0) / m.kcal >= MIN_SHARE)
     .map(nu => `${lower(nu.label)} ${round(m.n[nu.key] || 0)} ${nu.unit}`);
   if (!parts.length) return '';
+  // [J] an unread ingredient is named only when it is 3% or more of the food's calories (a pinch of masala is not worth a line)
   const gaps = m.missing.filter(x => x.kcal >= m.kcal * 0.03).slice(0, 3).map(x => x.name.toLowerCase());
   return `${e.ref?.t === 'ing' ? 'In this amount, raw' : 'From the recipe\'s raw ingredients'}: ${parts.join(', ')}.${gaps.length ? ` Not in our data: ${gaps.join(', ')}.` : ''}`;
 }

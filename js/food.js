@@ -10,7 +10,9 @@ import * as NOCAL from './nocal.js';
 import * as N from './nutrition.js';
 import * as FTG from './food-target.js'; // one date-aware target for every reader (21 Dec 2026)
 import * as VB from './valuebar.js'; // shared value/target/bar component (16 Dec 2026)
-import { initSuppCheck, renderSuppCheck } from './suppcheck-ui.js'; // "Check what I take" (14 Dec 2026; js/suppcheck.js, evidence in docs/research/supplement-check-evidence-2026-12-14.md)
+import { initSuppCheck, renderSuppCheck, context as suppCheckContext } from './suppcheck-ui.js'; // "Check what I take" (14 Dec 2026; js/suppcheck.js, evidence in docs/research/supplement-check-evidence-2026-12-14.md)
+import * as SCK from './suppcheck.js'; // 25 Dec 2026: supplement totals for the vitamins and minerals card (js/micros-supp.js)
+import { launchFlag } from './launch-flags.js';
 import * as CP from './calpick.js';
 import { hindiToRoman } from './translit.js';
 import { voiceFoodText, voiceFoodInfo } from './voicefood.js';
@@ -448,6 +450,10 @@ export function initFood(c) {
     outBudget: () => outToday()?.budget?.kcal || null, signals: () => readSignals(ctx.S), targets: () => N.targets(ctx.S.profile), fmt }); } catch (e) { console.warn('food build 2', e); }
   initMicros({ esc, log: () => F().log, incomplete: () => F().incomplete || {}, viewT, viewDays: () => viewDays, profile: () => ctx.S.profile, targetKcal: () => N.targets(ctx.S.profile)?.kcal ?? null,
     allow: id => refAllowed({ t: 'dish', id }, myRules()), dayLabel: () => (viewDays === 0 ? 'Today' : dayName(viewDays)),
+    // 25 Dec 2026 (five-star batch 4): the member's own confirmed supplements, added up by the supplement check's own
+    // reader. Switch microsSupplements (js/launch-flags.js), off by default: null, and the card reads food only.
+    suppTotals: () => { try { if (!launchFlag('microsSupplements')) return null; const items = SCK.list(ctx.S), mine = (F().supp?.mine || []).filter(m => !items.some(i => i.product === m.name));
+      return SCK.assess([...items, ...SCK.fromMine(mine)], suppCheckContext(ctx.S, { now: Date.now(), MICRO: N.MICRO, cycleStatus: cycleStatusNow })).totals; } catch { return null; } },
     setSearch: q => { const i = $('#foodSearch'); i.value = q; i.dispatchEvent(new Event('input')); i.scrollIntoView({ block: 'center' }); } });
   // Check-in weekday (MacroFactor lets clients pick it): stored with the check-ins, so the reminder and QK's dashboard follow it.
   const cd = $('#tCheckinDay');

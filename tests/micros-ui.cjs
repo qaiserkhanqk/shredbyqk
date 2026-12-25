@@ -83,6 +83,8 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
     await p.click('#foodMicros [data-mic="fe"]'); await settle();
     const more = await text('#micMore');
     check('tap iron: where it came from today', /Most of it came from: .*(Roti|karahi).*\d mg/i.test(more.replace(/\s+/g, ' ')) && await p.evaluate(() => document.querySelector('[data-mic="fe"]').getAttribute('aria-expanded') === 'true'), more);
+    // 25 Dec 2026 (five-star batch 4): each nutrient says how much of the food it was read from.
+    check('tap iron: how much of the logged food had an iron figure', /Read from about \d+% of what you logged, by energy/.test(await text('#micMore [data-miccover="fe"]')), more);
     check('…and up to 5 dishes with the most iron, each with "Find it"', /Dishes with the most iron per serving/i.test(more) && (n => n >= 1 && n <= 5)((await p.$$('#micMore [data-micfind]')).length), more);
     await p.click('#foodMicros [data-mic="k"]'); await settle();
     check('potassium explains that its reference is an Adequate Intake', /Adequate Intake/.test(await text('#micMore')));
@@ -97,6 +99,10 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
     await p.click('#foodMicros [data-micscope="week"]'); await settle();
     check('7-day average: from the complete days, and it says how many', /Average of your 4 complete food days\./.test(await text('#micShare')) && (await rows()).length === 19, await text('#micShare'));
     check('7-day average: fibre and the sodium floor are averages too', /\d+ g of 25 g/.test(await text('#micFibre')) && /at least [\d,]+ mg/.test(await text('#micNa')), await text('#micNa'));
+    // 25 Dec 2026: the 7-day view names where a nutrient came from (it showed nothing before).
+    await p.click('#foodMicros [data-mic="fe"]'); await settle();
+    check('7-day average, tap iron: the foods it came from, per day', /Most of it came from: .*(Roti|karahi).*\d mg/i.test((await text('#micMore')).replace(/\s+/g, ' ')), await text('#micMore'));
+    await p.click('#foodMicros [data-mic="fe"]'); await settle();
     await p.evaluate(() => { const S = window.__shred.S, k = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; }; S.food.incomplete = { [k(Date.now() - 864e5)]: true, [k(Date.now() - 2 * 864e5)]: true }; });
     await p.click('#foodMicros [data-micscope="week"]'); await settle();
     check('two days marked "I didn\'t log everything": too few days, so no numbers', /needs 3 complete food days\. You have 2 so far/.test(await text('#micEmpty')) && (await rows()).length === 0, await text('#microsBody'));
@@ -137,6 +143,19 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
     await seed('home', { pregnant: true }); await openFood(); await p.click('#foodMicros > summary'); await settle(); await p.click('#micAll > summary'); await settle(); /* 23 Dec 2026: vitamin A is under "All vitamins and minerals" now */ await p.click('#foodMicros [data-mic="vitA"]'); await settle();
     check('pregnancy: the list of dishes leaves liver out and says why', /Liver dishes are left out of this list in pregnancy \(NHS advice on vitamin A\)/.test(await text('#micMore')) && !/kaleji|liver \(|takatak/i.test((await text('#micMore')).replace(/Liver dishes are left out[^.]*\./, '')), await text('#micMore'));
     check('pregnancy: iron is shown against 27 mg', /of 27 mg/.test((await rows()).find(r => r.key === 'fe').text));
+
+    // 7. Supplements beside the food figures (js/micros-supp.js, 25 Dec 2026). Switch microsSupplements: off by default.
+    await seed('home', { pregnant: false }); await openFood();
+    await p.evaluate(() => { window.__shred.S.suppCheck = { items: [{ id: 't1', product: 'Calcium tablet', reason: 'general', perDay: 2, ingredients: [{ name: 'Calcium', amount: 1200, unit: 'mg' }], src: 'typed', confirmed: true, at: Date.now() }] }; });
+    await p.click('#foodMicros > summary'); await settle(); await p.click('#foodMicros [data-mic="ca"]'); await settle();
+    check('switch off (as shipped): a saved supplement adds nothing to the card', !(await p.$('[data-micsupp]')) && !(await p.$('[data-micboth]')) && !/Calcium tablet/.test(await text('#foodMicros')));
+    await p.evaluate(() => localStorage.setItem('shred_launch_flags_v1', JSON.stringify({ microsSupplements: true })));
+    await p.click('#foodMicros [data-micscope="day"]'); await settle(); await p.click('#foodMicros [data-mic="ca"]'); await settle();
+    check('switch on: calcium names what the supplement adds, apart from the food figure', /Your supplements add about 2,400 mg a day \(Calcium tablet\)\. This is not in the food figure above\./.test(await text('[data-micsupp="ca"]')), await text('#micMore'));
+    check('switch on: food and supplement together pass the upper level, said once with both figures', /of calcium and your supplements add 2,400 mg: (about|at least) [\d,]+ mg together, above the upper level of 2,500 mg a day/.test(await text('[data-micboth="ca"]')) && /pharmacist or doctor/.test(await text('[data-micboth="ca"]')), await text('#foodMicros'));
+    { const rowText = await text('#foodMicros [data-mic="ca"]'); // the row's own button, not the opened detail under it
+      check('switch on: the calcium row itself is still food only', /Calcium/.test(rowText) && /of 1000\s*mg/.test(rowText.replace(/\u00a0/g, ' ')) && !/2,4\d\d|2,[5-9]\d\d|supplement/i.test(rowText), rowText); }
+    await p.evaluate(() => { localStorage.removeItem('shred_launch_flags_v1'); delete window.__shred.S.suppCheck; });
 
     // Accessibility (axe), when available.
     await seed('home', { pregnant: false }); await openFood(); await p.click('#foodMicros > summary'); await settle(); await p.click('#foodMicros [data-mic="fe"]'); await settle();

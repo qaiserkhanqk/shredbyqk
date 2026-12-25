@@ -20,6 +20,9 @@
 //                 destinations in QK's order (Training, Nutrition, Home, Longevity, Mind; 21 Dec 2026) on the same routes. On for everyone since 20 Dec 2026 (QK).
 //                 Off: the classic app, unchanged. ?qkTheme=studio / ?qkTheme=classic override it
 //                 for one page load (js/studio-shell.js).
+//   microsSupplements  The member's own supplements beside the food figures on the "Vitamins and minerals" card, and one
+//                 line when food and supplements together pass an upper level (js/micros-supp.js, five-star roadmap
+//                 batch 4, 25 Dec 2026). OFF by default: QK decides. Off: the card reads food only, as before.
 //   render3d      3D anatomy rendering. Not a new switch: it is MOVEMENT_FLAGS.anatomyViewer in js/move-contract.js,
 //                 read here under a launch name so there is one list.
 import { MOVEMENT_FLAGS, moveFlag } from './move-contract.js';
@@ -30,6 +33,7 @@ export const LAUNCH_FLAGS = Object.freeze({
   scoringV2: true,
   shortPlan: true,   // 20 Dec 2026: QK "Turn on everything"
   studioShell: true, // 20 Dec 2026: QK "Turn on everything"
+  microsSupplements: false, // 25 Dec 2026: new, waits for QK (docs/roadmap/micronutrients.md)
 });
 export const LAUNCH_NAMES = Object.freeze([...Object.keys(LAUNCH_FLAGS), 'render3d']);
 
