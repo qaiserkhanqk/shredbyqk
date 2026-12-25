@@ -838,6 +838,7 @@ export const UR = Object.freeze({
   "Do you have any of these right now: chest pain, shortness of breath, back pain, numbness or weakness, a change in vision or trouble speaking?": "کیا آپ کو اس وقت ان میں سے کچھ ہے: سینے میں درد، سانس پھولنا، کمر میں درد، سُن ہونا یا کمزوری، نظر میں تبدیلی یا بولنے میں دشواری؟",
   "See what to do about this reading": "دیکھیں اس ریڈنگ کے بارے میں کیا کرنا ہے",
   "Call an ambulance now": "ابھی ایمبولینس بلائیں",
+  "A very high blood pressure reading comes first.": "بلڈ پریشر کی بہت زیادہ ریڈنگ سب سے پہلے آتی ہے۔",
 });
 /** Text in those modules that a member never reads as a sentence: audit-log lines, reviewer notes, error codes. */
 export const INTERNAL = Object.freeze([

@@ -345,7 +345,7 @@ export function bpSafety(bp = {}, who = {}) {
 /* ---------------------------------------------------- decision: one next action ---------------------------------------------------- */
 /** One safe next action from the four results and the safety context. Safety first; then the first useful action. */
 export function nextAction({ bio, fit, met, rec, safety = {} } = {}) {
-  if (safety.bp) return { id: 'urgent', label: safety.bp.tier === 'emergency' ? 'Call an ambulance now' : 'See what to do about this reading', why: safety.bp.text, source: 'bp', suppressReassurance: true }; // 25 Dec 2026: a very high blood pressure reading is never the routine next step
+  if (safety.bp) return { id: 'urgent', label: safety.bp.tier === 'emergency' ? 'Call an ambulance now' : 'See what to do about this reading', why: 'A very high blood pressure reading comes first.', source: 'bp', suppressReassurance: true }; // 25 Dec 2026: a very high blood pressure reading is never the routine next step
   if (safety.urgent) return { id: 'urgent', label: 'See what to do now', why: 'An urgent result or symptom comes first.', suppressReassurance: true };
   if (safety.exertionalSymptom) return { id: 'urgent', label: 'Get checked before exercising', why: 'Chest discomfort or fainting with exercise needs urgent advice.', suppressReassurance: true };
   if (bio?.status === 'urgent-hold') return { id: 'urgent', label: 'See what to do about this result', why: 'A result needs attention first.', suppressReassurance: true };

@@ -89,7 +89,8 @@ t('the boundary through the whole path: 179/119 open, 180/119 and 179/120 closed
   assert.equal(run(input(179, 119)).exercise, true); assert.equal(run(input(180, 119)).exercise, false); assert.equal(run(input(179, 120)).exercise, false);
 });
 t('a severe reading does not wait for a blood report: it is first even when nothing else is on file', () => {
-  const c = run(input(195, 125)); assert.equal(c.m.next.source, 'bp'); assert.equal(c.m.next.why, c.m.bp.text);
+  const c = run(input(195, 125)); assert.equal(c.m.next.source, 'bp'); assert.equal(c.m.next.why, 'A very high blood pressure reading comes first.');
+  const html = overviewHTML(c.m); assert.match(html, /data-lg4act="bp"/); assert.ok(!/id="lgFourNext"[^]*?data-go="bloods"/.test(html), 'the button opens the blood pressure screen, not Blood results');
 });
 t('answering "yes" to the symptom question raises it to the emergency wording and level', () => {
   const S = input(195, 125, { symptoms: true }), c = run(S);
