@@ -177,7 +177,7 @@ import { bodyReviewOn, readProtoFlags, retireLegacyFlags } from './proto-flags.j
 function retryImport(p, clear) { return p.catch(e => { clear(); throw e; }); }
 let twinUI = null; // js/twin/twin-ui.js once loaded; null means nothing of the review exists on this page
 const twinMod = () => import('./twin/twin-ui.js').then(m => (twinUI = m));
-const twinHost = () => ({ S, gate: () => gateNow() /* 23 Dec 2026 Codex P1: the one activity decision, for the weekly twin */, persist: () => persist(), go: id => tab(id), toast: m => toast(m), lib: LIB, persona: OP.previewOn() ? OP.previewPersona()?.id || 'preview' : null,
+const twinHost = () => ({ S, plan: () => !!S.program /* 25 Dec 2026, G07: a real plan, not logged workouts */, gate: () => gateNow() /* 23 Dec 2026 Codex P1: the one activity decision, for the weekly twin */, persist: () => persist(), go: id => tab(id), toast: m => toast(m), lib: LIB, persona: OP.previewOn() ? OP.previewPersona()?.id || 'preview' : null,
   anatomyOn: () => moveFlag('anatomyViewer'), openAnat: ctx => openAnat(ctx),
   rehab: () => { const p = S.rehab?.active, c = p && COND[p.cond]; return c?.area && areaJointOf(c.area) ? { area: areaJointOf(c.area), side: p.injured === 'R' ? 'R' : 'L' } : null; } });
 let brainUI = null, brainLoaded = false;

@@ -4,12 +4,17 @@
 // Shred changes: .js; render options carry the host's navigation callbacks (anatomy, coaching, goal choices); a render
 // error disposes instead of leaving a half-drawn view.
 import { connect, dailyRow } from './bridge.js';
-import { validDay, shift } from './core.js';
+import { validDay, shift, HISTORY_DAYS } from './core.js';
 
 export function sleepRows(subject, day, nights, pickSleepSource, method) {
   if (!method || !validDay(day)) return [];
-  const inside = d => validDay(d) && d <= day && d >= shift(day, -54);
-  const selected = pickSleepSource(nights, inside);
+  // 25 Dec 2026 (Digital Twin brief, requirement 17, G14 and G14b): the source in use is still chosen from the last
+  // 55 days, but that one source's nights now reach back the full history the review keeps (HISTORY_DAYS, 730), so
+  // the 90-day and 365-day comparisons can run. Nothing is filled in: a missing night stays missing, the other
+  // source's nights are never mixed in, and js/twin/core.js still withholds a comparison that lacks enough nights.
+  const recent = d => validDay(d) && d <= day && d >= shift(day, -54);
+  const inside = d => validDay(d) && d <= day && d >= shift(day, 1 - HISTORY_DAYS);
+  const selected = pickSleepSource(nights, recent);
   if (!['reported', 'recorded'].includes(selected)) return [];
   return nights[selected].filter(x => inside(x.day) && Number.isFinite(x.h) && x.h > 0 && x.h <= 16)
     .flatMap(x => {

@@ -818,6 +818,8 @@ export const INTERNAL = Object.freeze([
   "yes: {}", // js/exercise-safety.js
   "yes: fever", // js/exercise-safety.js
   "fever un-ticked", // js/exercise-safety.js
+  "urgent finding open: {}", // js/exercise-safety.js (internal log line, 25 Dec 2026)
+  "urgent finding resolved: {}", // js/exercise-safety.js
   "doctor clearance recorded by the member ({})", // js/exercise-safety.js
   "doctor clearance recorded by the member (no hold on)", // js/exercise-safety.js
   "doctor clearance removed by the member", // js/exercise-safety.js

@@ -75,7 +75,7 @@ export const LIMITS = Object.freeze({ sleepMin: -30, mood: -0.5, stepsPct: -15, 
 // (js/activity-gate.js activityGate, passed in by js/twin/twin-ui.js; this file stays pure). When it says no exercise,
 // the session line is left out; when it says no step challenge, the walk line is left out. What is still allowed
 // stays (bedtime, the Mind check-in), and the gate's own sentence explains the rest once. Nothing new is prescribed.
-export function coordinated(s, { gate = null } = {}) {
+export function coordinated(s, { gate = null, plan = null } = {}) {
   // Pain logged this week goes to the existing pain check with the coach first; no training suggestion competes with it.
   if (s.sessions.some(r => r.day >= shift(s.day, -6) && r.feel === 'pain')) return null;
   const sig = [], c = k => { try { return compare(s, k, 7); } catch { return null; } };
@@ -92,7 +92,9 @@ export function coordinated(s, { gate = null } = {}) {
   // line is left out; sessions are never imagined. (This file does not know the plan; js/twin/twin-ui.js could pass it.)
   const trained = s.sessions.some(r => r.day >= shift(s.day, -13));
   const steps = [
-    trained && gate?.exercise !== false ? 'Keep your planned sessions, but make them shorter this week, with the same exercises.' : null,
+    // 25 Dec 2026 (requirement 17, G07): `plan` is whether a training plan really exists (true / false; null = the
+    // caller did not say). Logged workouts are not a plan, so "planned sessions" is only said when one exists.
+    trained && gate?.exercise !== false ? (plan === true ? 'Keep your planned sessions, but make them shorter this week, with the same exercises.' : 'If you train this week, keep sessions shorter, with the same exercises.') : null,
     has('sleep') ? 'Protect a regular bedtime for the next five nights.' : null,
     (has('steps') || has('sessions')) && gate?.exercise !== false && gate?.steps !== false ? 'On busy days, a 10-minute walk still counts.' : null,
     has('mood') ? 'If low mood carries on, Mind has a short check-in, and talking to someone you trust helps.' : null,
