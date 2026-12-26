@@ -342,7 +342,7 @@ import * as backnav from './backnav.js'; // Back returns to the same scroll posi
 let skinUI = null;
 const skinMod = () => (skinUI ||= retryImport(import('./skin-ui.js'), () => { skinUI = null; }).then(m => { m.initSkin(skinOpts()); return m; }));
 let skinCheckUI = null, skinCheckLoaded = null;
-const skinCheckMod = () => (skinCheckUI ||= retryImport(import('./skincheck-ui.js'), () => { skinCheckUI = null; }).then(m => { m.initSkinCheck({ S, N, persist: () => persist(), toast: m => toast(m), cycleTags: keys => cycleMod().then(c => c.cycleTagsFor(keys)) }); return (skinCheckLoaded = m); }));
+const skinCheckMod = () => (skinCheckUI ||= retryImport(import('./skincheck-ui.js'), () => { skinCheckUI = null; }).then(m => { m.initSkinCheck({ S, N, gate: () => gateNow(), persist: () => persist(), toast: m => toast(m), cycleTags: keys => cycleMod().then(c => c.cycleTagsFor(keys)) }); return (skinCheckLoaded = m); }));
 let jointsUI = null; // joints, flares and medicines on the Rehab page (js/joints-ui.js), loaded the first time Rehab opens
 const jointsMod = () => (jointsUI ||= retryImport(import('./joints-ui.js'), () => { jointsUI = null; }).then(m => { m.initJoints({ S, persist: () => persist(), toast: m => toast(m), go: id => tab(id), cloud: () => cloud, syncNow: () => syncNow() }); return m; }));
 let hairUI = null;
@@ -1880,7 +1880,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
   $('#tempoRing').hidden = true;
   if (auto) exKey = null;
   const ex = mode === 'form' && !auto ? curEx() : null;
-  const rx = mode === 'form' && !auto ? curRx : null;
+  const rx = mode === 'form' && !auto ? rxNow(exKey) : null;
   live = { rx, mode, source, opts, gates: [], timeScale: 1, frames: [], t0: null, lost: 0, wrong: 0, setupFrames: 0, demo: null, done: false, steps: 0, mPerPx: null, standFrames: [], times: [],
     auto, det: auto ? new ExerciseDetector() : null, buf: [], sets: [], lastRepT: 0 };
   const me = live; // End, a route change or a new session can replace or finish it while something below is awaited
@@ -1889,7 +1889,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
   // The frame clock starts again for every recording. Before, a camera session left it at a large performance.now()
   // value, so every frame of the next uploaded video looked "old" and was skipped ("Recording is too short").
   lastTs = -1;
-  bar.reset(); recorder2.start({ kind: mode, exercise: mode === 'form' && !auto ? exKey : undefined, gaitMode: mode === 'gait' ? gaitMode : undefined, source, loadKg: mode === 'form' ? parseFloat($('#loadKg').value) || null : undefined });
+  bar.reset(); recorder2.start({ kind: mode, exercise: mode === 'form' && !auto ? exKey : undefined, gaitMode: mode === 'gait' ? gaitMode : undefined, source, loadKg: mode === 'form' ? loadNow(exKey) : undefined });
   engine = null; fb = null; smooth.reset(); motion.reset(); fx.reset(); hud.reset(); pro.reset(); comp = null; recorder = null; $('#trackChip').innerHTML = '<i></i>Finding you…'; $('#trackChip').classList.remove('on'); $('#faultBanner').hidden = true;
   $('#formMeters').hidden = mode !== 'form'; $('#gaitMeters').hidden = mode === 'form';
   $('#repBig').hidden = mode !== 'form'; $('#trackChip').hidden = mode !== 'form'; $('#cueHint').hidden = mode !== 'form';
@@ -2534,7 +2534,7 @@ function endSet() {
   const weighted = WEIGHTED.includes(LIB[exKey]?.equipment), last = lastLoad(S.sessions, exKey);
   $('#repFix').hidden = !reps || !!hold;
   $('#kgWrap').hidden = !reps || !weighted;
-  const preKg = parseFloat($('#loadKg').value) ? prog.fromUnit(parseFloat($('#loadKg').value), unit()) : live?.rx?.kg || last?.kg;
+  const typed = loadNow(exKey), preKg = typed ? prog.fromUnit(typed, unit()) : live?.rx?.kg || last?.kg;
   $('#setKg').value = preKg ? +prog.toUnit(preKg, unit()).toFixed(2) : '';
   $('#sNext').hidden = true;
   $('#sLast').textContent = last ? `Last time: ${prog.fmtW(last.kg, unit())} × ${last.reps}` : '';
@@ -2736,11 +2736,25 @@ function fixReps(d) {
   lastSet.reps = Math.max(1, lastSet.reps + d); lastSet.good = Math.min(lastSet.good, lastSet.reps); lastSet.edited = true; lastSet.editedAt = Date.now(); // when, for two-phone edits (js/setsync.js)
   if (wasRight && wasRight.at === lastSet.at) { wasRight.verdict = 'count'; wasRight.reps = lastSet.reps; if (!wasRight.demo) acc.saveLabel(S, acc.makeLabel(wasRight)); }
   $('#sReps').textContent = lastSet.reps; $('#sCompare').textContent = 'Count corrected. This set is left out of your form score.';
-  persist();
+  // 26 Dec 2026 (audit M17): the camera's clean count, score, medal and range notes were for its own count, so they go.
+  $('#sClean').textContent = 'count corrected by you'; $('#sReward').hidden = true; $('#romNote').textContent = 'These bars are the reps the camera saw, before you corrected the count.';
+  const ring = $('#scoreRing'), txt = ring.querySelector('text'), arc = ring.querySelectorAll('circle')[1];
+  if (txt) txt.textContent = '–';
+  if (arc) arc.setAttribute('stroke-dashoffset', arc.getAttribute('stroke-dasharray'));
+  ring.setAttribute('aria-label', 'Form score hidden: you corrected the count');
+  persist(); setCorrected();
+}
+// 26 Dec 2026 (audit M18): reps or weight changed after the set: the next target is worked out again from the corrected set.
+// A weight picked for the next set belonged to the old numbers, so it is dropped; her answer about spare reps is kept.
+function setCorrected() {
+  if (lastSet.nextLoad) { lastSet.nextLoad = undefined; persist(); }
+  if (lastSet.kg > 0) setLoad(lastSet.ex, lastSet.kg);
+  curRxFor = null; // the next set asks for its target again
+  showNext({ corrected: true });
 }
 $('#repMinus').onclick = () => fixReps(-1);
 $('#repPlus').onclick = () => fixReps(1);
-$('#setKg').onchange = e => { if (!lastSet) return; const v = parseFloat(e.target.value); lastSet.kg = v > 0 ? prog.fromUnit(v, unit()) : undefined; lastSet.editedAt = Date.now(); persist(); showNext(); };
+$('#setKg').onchange = e => { if (!lastSet) return; const v = parseFloat(e.target.value); lastSet.kg = v > 0 ? prog.fromUnit(v, unit()) : undefined; lastSet.editedAt = Date.now(); persist(); setCorrected(); };
 
 let restLeft = 120, restTotal = 120, restTimer = null;
 function drawRest() { $('#restClock').textContent = `${Math.floor(restLeft / 60)}:${String(restLeft % 60).padStart(2, '0')}`; $('#restArc').style.strokeDashoffset = 201 * (1 - restLeft / restTotal); }
@@ -3414,9 +3428,16 @@ function holdRx(k, r) {
   return last && r.kg > last.kg ? { ...r, kg: last.kg, action: 'same', why: 'No increase this week: please see your doctor about your blood result first.' } : r;
 }
 const rxLine = r => `${r.sets} × ${r.reps} at ${prog.fmtW(r.kg, unit())}${r.day ? ` · ${r.day} day` : ''}`;
-let curRx = null;
+let curRx = null, curRxFor = null;
+// 26 Dec 2026 (audit M16): there is one weight field for every lift, so it carries the lift it was filled in for. Hip thrust at
+// 80 kg, then a first bench press: the bench used to be shown, and saved, at 80 kg. A new lift now starts empty.
+let loadFor = null;
+function setLoad(k, kg) { loadFor = k; $('#loadKg').value = kg > 0 ? +prog.toUnit(kg, unit()).toFixed(2) : ''; }
+const loadNow = k => (k && loadFor === k ? parseFloat($('#loadKg').value) || null : null); // in her unit; null = nothing entered for this lift
+const rxNow = k => (curRxFor === k ? curRx : k ? rxFor(k) : null); // the target shown for this lift, or worked out when its set-up was not opened
 function showRx(k) {
-  const item = LIB[k], cls = prog.liftClass(item); curRx = null;
+  const item = LIB[k], cls = prog.liftClass(item); curRx = null; curRxFor = k;
+  if (loadFor !== k) setLoad(k, null);
   $('#rxEditWrap').hidden = true;
   $('#swapBtn').hidden = !inPlan(k);
   if (!cls) {
@@ -3440,7 +3461,7 @@ function showRx(k) {
   const wu = r && !setsToday(k) ? warm.warmupSets(LIB[k], r.kg, unit()) : [];
   $('#rxWarm').hidden = !wu.length; $('#rxWarm').textContent = wu.length ? `Warm-up first: ${warm.warmupLine(wu, unit())}` : '';
   $('#rxEditLbl').textContent = `Weight (${unit()})`; $('#rxKg').value = r ? +prog.toUnit(r.kg, unit()).toFixed(2) : '';
-  $('#loadKg').value = r ? +prog.toUnit(r.kg, unit()).toFixed(2) : $('#loadKg').value;
+  if (r) setLoad(k, r.kg);
 }
 $('#rxEdit').onclick = () => { $('#rxEditWrap').hidden = !$('#rxEditWrap').hidden; if (!$('#rxEditWrap').hidden) $('#rxKg').focus(); };
 $('#rxSave').onclick = () => {
@@ -3449,12 +3470,13 @@ $('#rxSave').onclick = () => {
   persist(); showRx(exKey); toast('Saved. The app will build from this weight.');
 };
 // After a set: what QK will ask for next time, and why.
-function showNext() {
+function showNext({ corrected = false } = {}) {
   const item = LIB[exKey], box = $('#sNext');
   // First day on a weighted exercise: ask how many more reps were left, and set the next set from it.
   const firstDay = lastSet?.kg && prog.liftClass(item) && !S.sessions.some(s => s.ex === exKey && s.kg && new Date(s.at).toDateString() !== new Date().toDateString());
-  $('#rirBox').hidden = !firstDay || !!lastSet.demo || !!lastSet.rir || lastSet.rir === 0; // 20 Dec 2026: demo sets never calibrate (patch 03), so don't ask
-  $$('#rirSeg button').forEach(b => b.classList.remove('on')); $('#rirNote').textContent = 'You choose any change to your next weight.';
+  const answered = lastSet?.rir != null;
+  $('#rirBox').hidden = !firstDay || !!lastSet.demo || (answered && !corrected); // 20 Dec 2026: demo sets never calibrate (patch 03), so don't ask
+  $$('#rirSeg button').forEach(b => b.classList.toggle('on', answered && +b.dataset.rir === lastSet.rir)); $('#rirNote').textContent = answered && corrected ? 'You changed this set. Tap your answer again to pick your next weight.' : 'You choose any change to your next weight.';
   if (!lastSet?.kg || !prog.liftClass(item)) { box.hidden = true; return; }
   const r = prog.nextFor(item, S.sessions, { unit: unit(), scheme: programScheme(exKey), micro: !!S.profile.micro, youth: isYouth(S.profile), beginner: TG.isBeginner(S.profile) });
   if (!r) { box.hidden = true; return; }
@@ -3852,7 +3874,7 @@ setTimeout(() => offerBackup(), 1500); document.addEventListener('visibilitychan
 const MONTH = 28 * 864e5;
 const inPlan = k => !!activeProgram()?.plan.some(d => d.items.some(it => it[0] === k));
 // Reps done cleanly in the last 4 weeks (form quality for the volume decision).
-const cleanRate = () => { const from = Date.now() - MONTH, xs = S.sessions.filter(x => x.at >= from && !x.demo && !x.guided && !x.manual && x.reps); const r = xs.reduce((a, x) => a + x.reps, 0); return r ? xs.reduce((a, x) => a + Math.min(x.good || 0, x.reps), 0) / r : 1; };
+const cleanRate = () => { const from = Date.now() - MONTH, xs = S.sessions.filter(x => x.at >= from && !x.demo && !x.guided && !x.manual && !x.edited && x.reps); const r = xs.reduce((a, x) => a + x.reps, 0); return r ? xs.reduce((a, x) => a + Math.min(x.good || 0, x.reps), 0) / r : 1; };
 // Days a week. `how`: 'auto' (QK judged it), 'manual' (the lifter chose), 'undo'.
 function setDays(n, how, extra = {}) {
   const P = S.program, def = P && programById(P.id); if (!def || !freq.canAdapt(def)) return;
@@ -5339,7 +5361,7 @@ function renderProgress() {
     const board = document.querySelector('#progress [data-go=board]'); if (board) board.hidden = fresh;
     if ($('#rewardsCard')) $('#rewardsCard').hidden = fresh;
     if ($('#statsEmpty') && fresh) $('#statsEmpty').hidden = true; }
-  const sets = S.sessions.filter(s => s.reps && !s.guided && !s.manual && s.good != null).slice(-12);
+  const sets = S.sessions.filter(s => s.reps && !s.guided && !s.manual && !s.edited && s.good != null).slice(-12); // a corrected count has no form score (audit M17)
   const scores = sets.map(s => Math.round(s.good / s.reps * 100));
   $('#pfScore').textContent = scores.length ? scores[scores.length - 1] + '%' : '–';
   $('#pfDelta').textContent = scores.length >= 2 ? `${scores[scores.length - 1] - scores[0] >= 0 ? '+' : ''}${scores[scores.length - 1] - scores[0]} pts` : '';
@@ -5379,7 +5401,7 @@ function renderVBT(ex, reps) {
     $('#vbtNote').textContent = S.profile.heightCm ? 'Bar speed needs a 45 cm plate in view: tap Calibrate during your next set.' : 'Add your height in Profile, or tap Calibrate during the set and mark a 45 cm plate, to see bar speed.';
     return;
   }
-  const best = Math.max(...vr.map(r => r.mcv)), loss = bar.velocityLoss(), load = parseFloat($('#loadKg').value) || null;
+  const best = Math.max(...vr.map(r => r.mcv)), loss = bar.velocityLoss(), load = loadNow(exKey);
   const src = vr.every(r => r.source === 'plate') ? 'plate' : vr[0].source;
   $('#vbtLabel') && ($('#vbtLabel').textContent = speedLabel(src));
   $('#vbtBest').textContent = `${best.toFixed(2)} m/s`; $('#vbtZone').textContent = velocityZone(best);
@@ -8837,7 +8859,7 @@ $('#rirSeg').onclick = e => {
   $$('#rirSeg button').forEach(x => x.classList.toggle('on', x === b));
   askNextLoad(s, s.target ?? programScheme(exKey)?.lo ?? 8, kg => {
     if (lastSet !== s || exKey !== s.ex) return;
-    $('#loadKg').value = +prog.toUnit(kg, unit()).toFixed(2);
+    setLoad(exKey, kg);
     $('#rirNote').textContent = 'Next set: ' + prog.fmtW(kg, unit()) + '.';
     $('#sNext').hidden = true;
   });
@@ -8999,6 +9021,8 @@ function resumeWorkout() {
   const now = new Set((dayItems() || []).map(x => x[0])), ids = S.wl.ids.filter(k => now.has(k) || workToday(k) > 0);
   flow = { items: ids.length ? ids : S.wl.ids }; voiceListen(true); openWorkLog(flow.items);
 }
+// Form check from the workout list (audit M16): the weight in this lift's own next row, never the last lift's.
+function loadFromRow(k) { const v = parseFloat($(`#wlList .wl-row.wl-next[data-wlk="${k}"] [data-wlf="kg"]`)?.value); setLoad(k, v > 0 ? prog.fromUnit(v, unit()) : null); }
 function endWorkout() { if (!S.wl) return; wl = S.wl; flow ||= { items: S.wl.ids }; $('#wlFinish').onclick(); }
 const wlLoggable = k => {
   const it = LIB[k]; if (!it) return false;
@@ -9405,7 +9429,7 @@ $('#wlList').addEventListener('click', e => {
   const wuNo = t.closest('[data-wlwarmno]'); if (wuNo) { (wl.warm ||= {})[wuNo.dataset.wlwarmno] = -1; return renderWorkLog(); }
   const nt = t.closest('[data-wlnote]'); if (nt) { wl.noteEdit = nt.dataset.wlnote; renderWorkLog(); const i = $(`[data-wlnotein="${nt.dataset.wlnote}"]`); i?.focus(); return; }
   const add = t.closest('[data-wladd]'); if (add) { wl.extra[add.dataset.wladd] = (wl.extra[add.dataset.wladd] || 0) + 1; return renderWorkLog(); }
-  const cam = t.closest('[data-wlcam]'); if (cam) { exKey = cam.dataset.wlcam; camFromWork = true; return startLive({ mode: 'form', source: DEMO && window.__qkFormFeed ? 'demo' : 'camera' }); } // __qkFormFeed: scripted frames (browser tests, ?demo only)
+  const cam = t.closest('[data-wlcam]'); if (cam) { exKey = cam.dataset.wlcam; camFromWork = true; loadFromRow(exKey); return startLive({ mode: 'form', source: DEMO && window.__qkFormFeed ? 'demo' : 'camera' }); } // __qkFormFeed: scripted frames (browser tests, ?demo only)
   const wuB = t.closest('[data-wlwu]');
   if (wuB) {
     if (wuB.dataset.wlwu === 'skip') { wl.warmSkip = true; persist(); return renderWorkLog(); }
