@@ -126,15 +126,17 @@ They only make the app more cautious. No new threshold was set.
 2. A pregnancy, a birth or an under-18 age no longer lifts a blood pressure hold that is already on. It ends when the member records a doctor's clearance or deletes the reading. The app still sets no hold of its own for these groups: that waits for a clinician.
 3. No physical test starts until the sign-up safety check is answered. The page still offers the check, with a button that opens the questions.
 
+4. Added after these three: an "I have symptoms now" button on the very high reading alert. It shows after a "No", on an old or undated reading, and after a doctor's clearance. One tap shows the ambulance message and pauses exercise. The time of the tap is saved in the private Longevity record, so it counts as today even when the reading is old, and a later "Yes" ends a later clearance too. It is not shown in pregnancy, after a birth or under 18, where the alert already says to call an ambulance if very unwell.
+
 Also fixed: the earlier-counts list (`lgEarlier`, off) worked on the live record and could have changed a hold. It now works on a copy.
 
-Checked: 145 related unit files in both time zones, all passing except `master12-a-labs` (a list of known gaps) and `study100k-evaluator` in Karachi (it only runs in Dubai time). In the browser: `longevity-lead-ui` 51 passed, `longevity-fitage-ui` 30 passed, `lg-buildout-ui` all passed. The Urdu for the four new lines is a draft.
+Checked: 145 related unit files in both time zones, all passing except `master12-a-labs` (a list of known gaps) and `study100k-evaluator` in Karachi (it only runs in Dubai time). In the browser: `longevity-lead-ui` 56 passed, `longevity-fitage-ui` 30 passed, `lg-buildout-ui` all passed. The Urdu for the five new lines is a draft. After the button was added, 65 related unit files, `longevity-lead-ui` and `lg-buildout-ui` were run again; `longevity-fitage-ui` was not.
 
 Found, not fixed: after a member hides Fitness Age, the page can still offer it. This was there before.
 
 ### Launch audit v333, checked on this branch with made-up data
 
-- **T01, ambulance button opens the Metabolic form: still there.** Label at `js/lg-core.js:415`; `js/lg-lead.js:29` sends it to `bp`; `js/lg-ui.js:327` opens Metabolic Health (also the older button at `js/lg-ui.js:104`).
+- **T01, ambulance button does not call: fixed.** In an emergency the next step and the alert both show links that call, using the numbers the help screen already uses (`emergencyCalls` in `js/helpnow.js`). Only the older fallback button opened the Metabolic Health form; the main one moved to the alert. Neither called anyone. The numbers have not been test-called.
 - **T02, a waist edit drops the symptom answer: fixed.** The answer stays with its reading (`saveMetab` and `setBpSymptoms` in `js/lg-history.js`). After a waist edit the result is still an emergency.
 - **T11, an old clearance survives an emergency: fixed.** A "Yes" to the emergency symptoms closes exercise again (`syncBpUrgent` in `js/lg-model.js`). A clearance recorded after the "Yes" stands.
 

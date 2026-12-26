@@ -23,21 +23,22 @@ const host = (input = {}) => ({ querySelector: k => (k in input ? { value: input
 const tap = (h, dataset) => h.onclick({ target: { closest: k => (k === 'button' ? { dataset } : null) } });
 
 /* ---------- T01 ---------- */
-t('T01: with a Yes answer, "Call an ambulance now" opens Help now, not the metabolic form', () => {
+// 26 Dec 2026, deliberate and stronger: the emergency now shows links that ring, instead of a button to the help screen.
+t('T01: with a Yes answer the screen has a link that calls an ambulance, and nothing opens the metabolic form', () => {
   const S = person({ symptoms: true }), h = host(); LUI._resetView(); LUI.renderLgFour(h, { S, now, tz });
-  const b = h.innerHTML.match(/<button[^>]*>Call an ambulance now<\/button>/)?.[0]; assert.ok(b, 'the action is on the screen');
-  assert.match(b, /data-go="help"/); assert.ok(!/data-lg4act/.test(b));
+  assert.match(h.innerHTML, /<a class="cta help-call" href="tel:(998|1122)"/, 'the call is on the screen');
+  assert.ok(!/data-lg4act="bp"/.test(h.innerHTML)); assert.ok(!/<button[^>]*>Call an ambulance now/.test(h.innerHTML), 'no button that only looks like a call');
 });
 t('T01: the page\'s one leading action goes to Help now too', () => {
   const S = person({ symptoms: true }), m = LG.lgModel(S, { now, tz }), a = leadAction({ S, m, now });
-  assert.equal(a.cta, 'Call an ambulance now'); assert.equal(a.go, 'help'); assert.equal(a.act, undefined); assert.equal(a.defer, false);
+  assert.equal(a.cta, 'Call an ambulance now'); assert.equal(a.go, 'help'); assert.equal(a.call, true); assert.equal(a.act, undefined); assert.equal(a.defer, false);
 });
-t('T01: the emergency alert itself has the button, also inside Metabolic Health', () => {
-  const m = LG.lgModel(person({ symptoms: true }), { now, tz }); assert.match(LUI.bpAlertHTML(m), /data-go="help"/);
+t('T01: the emergency alert itself has the call links, also inside Metabolic Health', () => {
+  const S = person({ symptoms: true }), m = LG.lgModel(S, { now, tz }); assert.match(LUI.bpAlertHTML(m, S), /href="tel:(998|1122)"/);
 });
 t('T01 control: a very high reading without symptoms still opens the reading itself', () => {
   const S = person({ symptoms: false }), h = host(); LUI._resetView(); LUI.renderLgFour(h, { S, now, tz });
-  assert.match(h.innerHTML, /data-lg4act="bp">See what to do about this reading</); tap(h, { lg4act: 'bp' }); assert.match(h.innerHTML, /data-lg4view="met"/);
+  assert.match(h.innerHTML, /data-lg4act="bp">See what to do about this reading</); tap(h, { lg4act: 'bp' }); assert.match(h.innerHTML, /id="lg4Bp"/, 'the reading\'s own advice, not the form (26 Dec 2026)');
   LUI._resetView(); assert.equal(leadAction({ S, m: LG.lgModel(S, { now, tz }), now }).act, 'bp');
 });
 t('T01: Help now has the exact call target for her country, both when none is known, and words for an unlisted one', () => {

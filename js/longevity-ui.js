@@ -17,7 +17,7 @@ import { migrateAtStart, currentFit } from './lg-history.js';
 import { lgModel } from './lg-model.js';
 import { leadAction, withPrivateFit } from './lg-lead.js'; // 26 Dec 2026: one leading action for the whole page
 import { status as physStatus } from './lg-physical.js';
-import { lgOn, renderLgFour, openView, viewOpen } from './lg-ui.js'; // QK Longevity preview: four results (21 Dec 2026, default off) // Gut health row (18 Dec 2026)
+import { lgOn, renderLgFour, openView, viewOpen, callsHTML } from './lg-ui.js'; // QK Longevity preview: four results (21 Dec 2026, default off) // Gut health row (18 Dec 2026)
 
 let X = null;
 const $ = q => document.querySelector(q);
@@ -124,7 +124,7 @@ const leadOf = (S, m) => { const now = Date.now(), tz = S.profile?.tz || Intl.Da
 function nextHTML(ns) {
   if (!ns || (lgOn() && viewOpen() && ns.defer !== false)) return '';
   return `<div class="card stack" id="lgNext" data-kind="${ns.kind}"><span class="eyebrow">Your next step</span><b id="lgNextLine">${esc(ns.line)}</b>${ns.why ? `<p class="small muted" id="lgNextWhy" style="margin:0">${esc(ns.why)}</p>` : ''}
-      ${ns.cta ? `<div class="row lg-next-btns"><button type="button" class="cta" id="lgNextBtn" ${ns.act ? `data-lgact="${esc(ns.act)}"` : `data-go="${esc(ns.go)}"`}>${esc(ns.cta)}</button>${ns.defer ? `<button type="button" class="linkbtn" id="lgNextLater" data-lgdefer="${esc(ns.id)}">Not now</button>` : ''}</div>` : ''}</div>`;
+      ${ns.call ? `<b>${esc(ns.cta)}</b>${callsHTML(X.S)}` : ns.cta ? `<div class="row lg-next-btns"><button type="button" class="cta" id="lgNextBtn" ${ns.act ? `data-lgact="${esc(ns.act)}"` : `data-go="${esc(ns.go)}"`}>${esc(ns.cta)}</button>${ns.defer ? `<button type="button" class="linkbtn" id="lgNextLater" data-lgdefer="${esc(ns.id)}">Not now</button>` : ''}</div>` : ''}</div>`;
 }
 /** After a save inside the four results: only the card above them is drawn again, so nothing typed elsewhere is lost. */
 function redrawNext() { const S = X.S, html = nextHTML(leadOf(S)), el = $('#lgNext'), host = $('#lgFourHost'); if (el) { if (html) el.outerHTML = html; else el.remove(); } else if (html && host) host.insertAdjacentHTML('beforebegin', html); }

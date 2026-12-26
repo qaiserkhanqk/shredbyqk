@@ -194,6 +194,7 @@ export function deleteFit(S, id, { now = Date.now(), tz = tzOf(S) } = {}) {
 
 /* ------------------------------------------------- Metabolic answers and blood pressure ------------------------------------------------- */
 const bpVals = b => ({ sys: b?.sys ?? null, dia: b?.dia ?? null, setting: b?.setting || null, date: b?.date || null });
+const symOf = b => (b?.symptoms === undefined ? {} : { symptoms: b.symptoms, ...(b.symptomsAt ? { symptomsAt: b.symptomsAt } : {}) }); // the answer, and when "Yes" was tapped
 const hasBp = b => isObj(b) && (b.sys != null || b.dia != null);
 const bpKey = b => `bp-snap-${hash(bpVals(b))}`;
 const metVals = m => ({ region: m?.region || null, waistCm: m?.waistCm ?? null, waistDate: m?.waistDate || null, treat: isObj(m?.treat) ? { ...m.treat } : {} });
@@ -209,7 +210,7 @@ const bpDay = (r, tz) => r.date || (severe(r) ? L.localDate(r.savedAt, tz) : '')
 export function bpHistory(S, { now = Date.now(), tz = tzOf(S) } = {}) {
   const log = list(S?.lg?.bpLog).filter(r => r.id), b = S?.lg?.metab?.bp, today = L.localDate(now, tz);
   const known = hasBp(b) && log.find(r => r.id === bpKey(b) || (!r.deleted && sameBp(r, b)));
-  const rows = log.map(r => (r === known && r.symptoms === undefined && b.symptoms !== undefined ? { ...r, symptoms: b.symptoms } : r));
+  const rows = log.map(r => (r === known && r.symptoms === undefined && b.symptoms !== undefined ? { ...r, ...symOf(b) } : r));
   if (hasBp(b) && !known && !S.lg.metab.bpId) rows.push({ ...b, id: bpKey(b), savedAt: now, snapshot: true });
   // A date in the future is kept in view for safety: a typing slip must not hide a very high reading.
   return rows.filter(r => !r.deleted && (!r.date || r.date <= today || severe(r)))
@@ -224,7 +225,7 @@ export function metabHistory(S, { now = Date.now(), tz = tzOf(S) } = {}) {
 export function currentMetab(S, opts = {}) {
   const m = metabHistory(S, opts).at(-1), b = bpHistory(S, opts).at(-1);
   if (!m && !b) return S?.lg?.metab ? { ...S.lg.metab, bp: isObj(S.lg.metab.bp) && !hasBp(S.lg.metab.bp) ? S.lg.metab.bp : {} } : null;
-  return { ...metVals(m), bp: b ? { ...bpVals(b), ...(b.symptoms === undefined ? {} : { symptoms: b.symptoms }) } : {} };
+  return { ...metVals(m), bp: b ? { ...bpVals(b), ...symOf(b) } : {} };
 }
 function mirrorMetab(S, opts) {
   delete S.lg.metab;
@@ -256,7 +257,7 @@ export const regionAnswer = S => (S?.lg?.metab && 'region' in S.lg.metab ? S.lg.
 export function setBpSymptoms(S, yes, { now = Date.now(), tz = tzOf(S) } = {}) {
   migrate(S, { now, tz });
   const r = bpHistory(S, { now, tz }).at(-1), rec = r && list(S.lg.bpLog).find(x => x.id === r.id); if (!rec) return false;
-  rec.symptoms = !!yes; mirrorMetab(S, { now, tz }); return true;
+  rec.symptoms = !!yes; if (yes) rec.symptomsAt = now; else delete rec.symptomsAt; mirrorMetab(S, { now, tz }); return true;
 }
 /** Delete one reading of either kind. */
 export function deleteMetab(S, id, { now = Date.now(), tz = tzOf(S) } = {}) {
@@ -302,7 +303,7 @@ export function plan(S, { now = Date.now() } = {}) {
     out.fit = { id: snapFitKey(lg.fit), at: null, day: lg.fit.date, src: 'migrated', method: L.FIT_METHOD, v: L.FIT_VERSION, q: 'usual-week-past-year', units: 'cm,bpm', inputs: fitInputs(lg.fit), rev: 1, savedAt: now };
   const m = lg.metab;
   if (hasMet(m) && !m.metId && !has('metabLog', metKey(m)) && !list(lg.metabLog).some(r => !r.deleted && sameMet(r, m))) out.metab = { id: metKey(m), src: 'migrated', ...metVals(m), rev: 1, savedAt: now };
-  if (hasBp(m?.bp) && !m.bpId && !has('bpLog', bpKey(m.bp)) && !list(lg.bpLog).some(r => !r.deleted && sameBp(r, m.bp))) out.bp = { id: bpKey(m.bp), src: 'migrated', ...bpVals(m.bp), ...(m.bp.symptoms === undefined ? {} : { symptoms: m.bp.symptoms }), rev: 1, savedAt: now };
+  if (hasBp(m?.bp) && !m.bpId && !has('bpLog', bpKey(m.bp)) && !list(lg.bpLog).some(r => !r.deleted && sameBp(r, m.bp))) out.bp = { id: bpKey(m.bp), src: 'migrated', ...bpVals(m.bp), ...symOf(m.bp), rev: 1, savedAt: now };
   out.early = earlyRows(S, lg, out);
   return out;
 }

@@ -382,7 +382,7 @@ export const BP_RECENT_DAYS = 7;
 export const BP_SYMPTOMS = 'chest pain, shortness of breath, back pain, numbness or weakness, a change in vision or trouble speaking';
 const AMBULANCE = 'call an ambulance (998 in the UAE, 1122 in Pakistan)';
 /**
- * @param bp   { sys, dia, setting, date:'YYYY-MM-DD'|null, symptoms: true|false|null }
+ * @param bp   { sys, dia, setting, date:'YYYY-MM-DD'|null, symptoms: true|false|null, symptomsDay: the day "Yes" was tapped, if known }
  * @param who  { today:'YYYY-MM-DD', pregnant, postpartum, minor }
  * @returns { tier: 'none'|'unreadable'|'clinician'|'severe'|'emergency', hold: boolean, recent, ask, text, by }
  *   hold: exercise promotion closes (js/lg-model.js syncBpUrgent). ask: the symptom question has no answer yet.
@@ -401,7 +401,9 @@ export function bpSafety(bp = {}, who = {}) {
   const by = sys !== null && sys >= BP_SEVERE.sys && dia !== null && dia >= BP_SEVERE.dia ? 'both' : sys !== null && sys >= BP_SEVERE.sys ? 'systolic' : 'diastolic';
   const age = b.date && who.today ? daysBetween(b.date, who.today) : null, recent = age !== null && age >= -1 && age <= BP_RECENT_DAYS; // -1: a date one day ahead is a time-zone edge, not the future
   const cuff = b.setting === 'clinic' || b.setting === 'home-protocol' ? '' : ' Use an upper-arm cuff, seated, with your arm supported.';
-  if (!recent) return { tier: 'severe', hold: true, recent: false, ask: false, by,
+  // 26 Dec 2026: "I have symptoms now" is about today, however old the reading is. A "Yes" with no day of its own only counts with a recent reading.
+  const said = b.symptoms === true && b.symptomsDay && who.today ? daysBetween(b.symptomsDay, who.today) : null, saidNow = said !== null && said >= -1 && said <= BP_RECENT_DAYS;
+  if (!recent && !saidNow) return { tier: 'severe', hold: true, recent: false, ask: false, by,
     text: `${b.date ? `This reading is from ${b.date}` : 'This reading has no date'}, and it is very high. The app cannot tell whether it is how you are now. Measure again today.${cuff} If it is still 180 or more on top, or 120 or more on the bottom, contact a doctor today. If you have ${BP_SYMPTOMS}, ${AMBULANCE}.` };
   if (b.symptoms === true) return { tier: 'emergency', hold: true, recent: true, ask: false, by,
     text: `Call an ambulance now (998 in the UAE, 1122 in Pakistan). A reading this high with ${BP_SYMPTOMS} is an emergency. Do not exercise, and do not wait to see if it settles.` };

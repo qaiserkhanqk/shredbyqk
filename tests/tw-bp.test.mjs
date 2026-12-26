@@ -14,6 +14,7 @@ import { activityGate } from '../js/activity-gate.js';
 import { urgentOpen, clearByDoctor } from '../js/exercise-safety.js';
 import { setLifeStage } from '../js/lifestage.js';
 import * as H from '../js/lg-history.js';
+import { leadAction } from '../js/lg-lead.js';
 
 let n = 0; const t = (name, f) => { try { f(); n++; } catch (e) { console.error(`FAIL ${name}`); throw e; } };
 const now = Date.parse('2026-12-25T08:00:00Z'), tz = Intl.DateTimeFormat().resolvedOptions().timeZone, day = L.localDate(now, tz);
@@ -142,6 +143,33 @@ t('T11: a "Yes" to emergency symptoms after a clearance closes exercise again; a
 t('answering "No" never re-opens a cleared hold, and never lifts an open one', () => {
   const S = reads([195, 125, day, now]); run(S); clearByDoctor(S, now, day); H.setBpSymptoms(S, false, { now, tz }); assert.equal(run(S).exercise, true);
   const T = reads([195, 125, day, now]); run(T); H.setBpSymptoms(T, false, { now, tz }); assert.equal(run(T).exercise, false);
+});
+t('"I have symptoms now": there after a "No", on an old reading and after a clearance; never beside the question or an open emergency', () => {
+  const btn = m => /id="lg4BpNow"[^>]*>I have symptoms now</.test(bpAlertHTML(m)), at = (S, t) => lgModel(S, { now: t, tz }), held = S => urgentOpen(S).includes('bp');
+  let S = reads([195, 125, day, now]); assert.equal(btn(at(S, now)), false, 'the Yes / No question is showing'); assert.match(bpAlertHTML(at(S, now)), /data-lg4bpsym="no"/);
+  H.setBpSymptoms(S, false, { now, tz }); assert.equal(btn(at(S, now)), true); assert.equal((bpAlertHTML(at(S, now)).match(/data-lg4bpsym/g) || []).length, 1);
+  H.setBpSymptoms(S, true, { now: now + 1e6, tz }); let m = at(S, now + 1e6); assert.equal(m.bp.tier, 'emergency'); assert.equal(held(S), true); assert.equal(btn(m), false);
+  clearByDoctor(S, now + 2e6, day); m = at(S, now + 2e6); assert.equal(held(S), false); assert.equal(btn(m), true, 'new symptoms can be reported after the clearance');
+  H.setBpSymptoms(S, true, { now: now + 3e6, tz }); m = at(S, now + 3e6); assert.equal(held(S), true, 'a second "Yes" ends the second clearance too'); assert.equal(btn(m), false);
+  // An old and an undated reading: "now" is about today, so it is an emergency today, and no longer once that day is old.
+  for (const d of [back(60), null]) {
+    S = reads([195, 125, d, now - 60 * 864e5]); m = at(S, now); assert.equal(m.bp.tier, 'severe'); assert.equal(btn(m), true);
+    H.setBpSymptoms(S, true, { now, tz }); m = at(S, now); assert.equal(m.bp.tier, 'emergency'); assert.equal(m.next.label, 'Call an ambulance now'); assert.equal(held(S), true);
+    m = at(S, now + 9 * 864e5); assert.equal(m.bp.tier, 'severe'); assert.equal(held(S), true, 'the hold does not lapse with time');
+  }
+  for (const calm of [[118, 76], [150, 95]]) assert.equal(btn(at(reads([...calm, day, now]), now)), false);
+  S = reads([195, 125, day, now]); S.profile.pregnant = true; assert.equal(btn(at(S, now)), false, 'no adult alert, no adult button');
+  S = reads([195, 125, day, now]); at(S, now); H.setBpSymptoms(S, true, { now: now + 1e6, tz }); at(S, now + 1e6); assert.ok(!/symptom/i.test(JSON.stringify(S.profile)), 'nothing about symptoms leaves the private store');
+});
+t('T01: in an emergency the ambulance button calls; it never opens a form, and no crisis line stands in for an ambulance', () => {
+  const S = reads([195, 125, day, now]); H.setBpSymptoms(S, true, { now, tz }); const m = lgModel(S, { now, tz });
+  const tels = (h) => [...h.matchAll(/href="tel:(\d+)"/g)].map(x => x[1]), want = { undefined: ['998', '1122', '15'], UAE: ['998'], Lahore: ['1122', '15'], UK: ['999'], USA: ['911'], France: [] };
+  for (const [c, nums] of Object.entries(want)) { S.profile.country = c === 'undefined' ? undefined : c; assert.deepEqual(tels(bpAlertHTML(m, S)), nums, c); }
+  assert.match(bpAlertHTML(m, S), /Call your local emergency number now/, 'no number for that country: said, never guessed'); delete S.profile.country;
+  assert.deepEqual(tels(bpAlertHTML(m)), want.undefined, 'no profile at all: both, as on the help screen');
+  const l = leadAction({ S, m, now }); assert.equal(l.kind, 'urgent'); assert.equal(l.call, true); assert.equal(l.defer, false);
+  const h = overviewHTML(m, '', { S }); assert.ok(!/data-lg4act="bp"|id="lgFourNext"/.test(h)); assert.deepEqual(tels(h), want.undefined);
+  const T = reads([195, 125, day, now]), n = lgModel(T, { now, tz }); assert.deepEqual(tels(bpAlertHTML(n, T)), [], 'no symptoms: a doctor today, not an ambulance'); assert.equal(leadAction({ S: T, m: n, now }).call, false);
 });
 t('pregnancy, a birth or an under-18 age never lifts an open hold; a clearance or deleting the reading does', () => {
   const into = { pregnant: S => { S.profile.pregnant = true; }, stage: S => setLifeStage(S.profile, 'cycle', { pregnant: true }, now), postpartum: S => { S.profile.healthFlags = [...(S.profile.healthFlags || []), 'postpartum']; }, minor: S => { S.profile.age = 16; } };

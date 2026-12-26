@@ -56,6 +56,15 @@ export function countriesFor(S) {
   if (!id) return COUNTRIES.slice(0, 2);
   return [COUNTRIES.find(x => x.id === id) || LOCAL];
 }
+/** The numbers to call for a physical emergency, for this person's country: ambulance or the one national emergency
+ *  number, never a mental-health line. Where the ambulance number does not cover the whole country (Pakistan, the note
+ *  above) its police number is kept too. Same numbers and same country rule as the help screen; nothing is added here. */
+export function emergencyCalls(S) {
+  const shown = countriesFor(S);
+  return { calls: shown.flatMap(c => c.lines.filter(([w]) => /ambulance|^emergency$/i.test(w) || (c.note && /^police$/i.test(w)))
+    .map(([w, n]) => ({ country: c.id, label: `${/ambulance/i.test(w) ? 'Call an ambulance' : /police/i.test(w) ? 'Call the police' : 'Call emergency services'}, ${c.label}`, n, first: !/police/i.test(w) }))),
+    note: shown.map(c => c.note).filter(Boolean).join(' ') };
+}
 export const tel = n => `tel:${String(n).replace(/\s+/g, '')}`;
 
 /** A draft the person can edit and send themselves to someone they trust. The app never sends it. */
