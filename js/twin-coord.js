@@ -106,6 +106,10 @@ export function contribution(c, { subject, now } = {}) {
  * ('duplicate'). When neither can be shown to be newer (equal, or revisions with no order), every restriction among
  * them stays and nothing else does: a stop is never dropped because of a tie ('conflict').
  */
+// 26 Dec 2026 (Mind and Twin brief, item 1): "No action needed." only means a department sent no task, but beside a mood
+// rating it reads as a judgement on how someone is, on a day the care card may be up. Mind therefore says what was
+// recorded and nothing more, the same words for every rating. No "support is due" flag is ever passed in here.
+const NO_ALL_CLEAR = Object.freeze({ mind: 'Mood check-in recorded.' });
 const NUM = /^\d{1,15}$/;
 const sameWords = (a, b) => ['kind', 'rev', 'status', 'value', 'action', 'label'].every(k => a[k] === b[k]);
 /** -1, 0 or 1 when the two revisions have an order; null when they have none. */
@@ -148,7 +152,7 @@ export function collect(list, { subject, now, permission = null } = {}) {
         : mine.some(c => c.kind === 'restriction') ? 'Has a restriction open.'
           : mine.some(c => c.kind === 'check') ? 'Waiting for your answer.'
             : mine.some(c => c.kind === 'proposal') ? 'Has something for today.'
-              : mine.every(c => c.status !== 'ok' || c.kind === 'missing') ? 'No recent information.' : 'No action needed.',
+              : mine.every(c => c.status !== 'ok' || c.kind === 'missing') ? 'No recent information.' : NO_ALL_CLEAR[d] || 'No action needed.',
     });
   }
   return Object.freeze({ accepted: Object.freeze(accepted), refused: Object.freeze(refused), vector: Object.freeze(vector), byDept: Object.freeze(byDept) });
