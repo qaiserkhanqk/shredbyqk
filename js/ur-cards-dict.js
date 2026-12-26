@@ -486,6 +486,10 @@ export const UR = Object.freeze({
   "Your rehab is paused for a safety check. See your physio or doctor first.": "آپ کا ری ہیب حفاظتی جانچ کے لیے رکا ہوا ہے۔ پہلے اپنے فزیو یا ڈاکٹر سے ملیں۔",
   "All-out tests are off for you for now. A doctor who knows you can say when they are fine.": "پوری طاقت والے ٹیسٹ فی الحال آپ کے لیے بند ہیں۔ آپ کو جاننے والا ڈاکٹر بتا سکتا ہے کہ یہ کب ٹھیک ہیں۔",
   // js/run-guard.js
+  // 26 Dec 2026 (audit M01, M02): drafts, an Urdu speaker has not read them yet
+  "Today's safety check could not be read, so no run is offered yet. Logging and your history are open. Close and reopen the app.": "آج کی حفاظتی جانچ پڑھی نہیں جا سکی، اس لیے ابھی دوڑ پیش نہیں کی گئی۔ اندراج اور آپ کا ریکارڈ کھلے ہیں۔ ایپ بند کر کے دوبارہ کھولیں۔",
+  "Your care team has limited your activity, so the app leaves running out. Follow what they told you.": "آپ کی معالج ٹیم نے آپ کی سرگرمی محدود کی ہے، اس لیے ایپ دوڑ نکال دیتی ہے۔ جو انہوں نے آپ کو بتایا ہے اس پر عمل کریں۔",
+  "After a birth the app leaves running out. It comes back when your care team has approved it and your readiness check is clear.": "پیدائش کے بعد ایپ دوڑ نکال دیتی ہے۔ یہ تب واپس آتی ہے جب آپ کی معالج ٹیم اجازت دے اور آپ کی تیاری کی جانچ ٹھیک ہو۔",
   "ankle or foot": "ٹخنہ یا پاؤں",
   "a bike, a swim or a walk at the same easy effort": "اسی ہلکی محنت کے ساتھ سائیکل، تیراکی یا چہل قدمی",
   "No run today.": "آج دوڑ نہیں۔",

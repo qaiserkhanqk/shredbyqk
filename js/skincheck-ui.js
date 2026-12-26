@@ -18,7 +18,7 @@ import * as CMP from './skin-compare.js'; // 23 Dec 2026: one guard for every ph
 import { fallbackHTML } from './skin-entry.js'; // 23 Dec 2026: an unreadable scan never reassures; Log manually and Get help beside Retake
 import { evidenceCard, sponsoredSlot, productsFor } from './beauty/evidence.js';
 import { provider } from './skinface.js';
-import { planHTML } from './longevity-plan.js';
+import { planHTML, holdActivity } from './longevity-plan.js';
 import { guideHTML, thenNow, thenNowHTML } from './photo-guide.js'; // 23 Dec 2026: the written photo guide and the then-and-now view
 
 let X = null, cam = null, scan = null, stopper = null;
@@ -174,7 +174,7 @@ function renderRecs() {
     ${r.notes.map(n => `<p class="small" style="margin:0">${esc(n)}</p>`).join('')}
     ${sponsoredSlot(ctx.minor ? null : sponsored)}
     <p class="muted small" style="margin:0">Try one new product at a time.</p></div>
-    ${planHTML({ ...extra }, { id: 'scx', title: 'Food, habits and moves', lead: lc ? 'Picked for what your last saved scan showed.' : 'The basics. Save a scan to fit these to your skin.' }).replace('class="card lp-plan"', 'class="lp-plan lp-inner"')}
+    ${planHTML(holdActivity(extra, (() => { try { return X.gate?.() ?? null; } catch { return null; } })()), { id: 'scx', title: 'Food, habits and moves', lead: lc ? 'Picked for what your last saved scan showed.' : 'The basics. Save a scan to fit these to your skin.' }).replace('class="card lp-plan"', 'class="lp-plan lp-inner"')}
     <p class="small" style="margin:0" id="scAlways"><b>${esc(C.ALWAYS)}</b></p>`;
 }
 

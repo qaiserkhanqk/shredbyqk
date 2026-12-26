@@ -1,7 +1,7 @@
 // Gut screen (Longevity > Gut): Check (warning signs, then how you felt after meals) → Your result → Your plan.
 // Logic and rules in js/gut.js; shown only while GUT_FLAGS.digestionView is on (pending clinical review of wording).
 import * as G from './gut.js';
-import { planHTML, resultHTML, checkHTML } from './longevity-plan.js';
+import { planHTML, resultHTML, checkHTML, holdActivity, activityOK } from './longevity-plan.js';
 
 let X = null, draft = { comfort: null, bloating: null, stool: null };
 const $ = q => document.querySelector(q);
@@ -25,7 +25,8 @@ export function renderGut() {
       <span class="small"><b>Bloating</b></span>${chips('bloating', G.BLOATING)}
       <span class="small"><b>Toilet today</b></span><div class="chips-wrap">${Object.entries(G.STOOL).map(([k, l]) => `<button type="button" class="mchip${draft.stool === k ? ' on' : ''}" aria-pressed="${draft.stool === k}" data-gutset="stool" data-v="${k}">${esc(l)}</button>`).join('')}</div></div><button`)
     + `<details class="small" id="gutWarnBox"${warn.stop ? ' open' : ''}><summary class="linkbtn small">Any of these lately?</summary><div class="stack" style="gap:4px;margin-top:6px">${G.WARNING_SIGNS.map(w => `<label class="check"><input type="checkbox" data-gutwarn="${w.id}" ${warnAns[w.id] ? 'checked' : ''}> ${esc(w.q)}</label>`).join('')}</div></details>`;
-  const obs = G.observation(S, { tz: tz() }), pick = G.oneChange(S, obs, { warn, tz: tz() });
+  const obs = G.observation(S, { tz: tz() }), gate = (() => { try { return X.gate?.() ?? null; } catch { return null; } })(), pick0 = G.oneChange(S, obs, { warn, tz: tz() }),
+    pick = pick0?.change?.id === 'walk-after' && !activityOK(gate) ? { ...pick0, change: null } : pick0; // 26 Dec 2026 (audit A06): no walk is suggested without a yes from today's safety decision
   const tiles = obs.recorded ? [
     { id: 'days', label: 'Days noted, last 2 weeks', value: obs.recorded, unit: `of ${obs.days}` },
     { id: 'uncomf', label: 'Uncomfortable after meals', value: obs.counts.uncomfortable, unit: 'times' },
@@ -33,7 +34,7 @@ export function renderGut() {
   ] : [];
   $('#gutResultPlan').innerHTML = (warn.stop ? `<div class="card lp-doctor" role="alert" id="gutWarn"><b>${esc(warn.advice)}</b></div>` : '')
     + resultHTML(tiles, { id: 'gut', title: 'Your gut, last 2 weeks', note: obs.note || (obs.ready ? '' : `Notes on ${obs.recorded} of ${G.CLEARER_RECORD} days so far. There is no rush.`) })
-    + planHTML(G.gutPlan(S, obs, pick, { warn }), { id: 'gut', title: 'Your gut plan', lead: pick?.change ? 'Your one change leads; the rest are low-risk basics.' : 'Low-risk basics. A personal change appears once your notes show a pattern.' });
+    + planHTML(holdActivity(G.gutPlan(S, obs, pick, { warn }), gate), { id: 'gut', title: 'Your gut plan', lead: pick?.change ? 'Your one change leads; the rest are low-risk basics.' : 'Low-risk basics. A personal change appears once your notes show a pattern.' });
 }
 function onClick(e) {
   const s = e.target.closest('[data-gutset]');
