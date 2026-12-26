@@ -3662,8 +3662,8 @@ dialog.body-ask input { min-height: 48px; }
 [dir="rtl"] .ir-nums { direction: ltr; }
 /* ---------- From Instagram and My week of meals (QK brief 02, 25 Dec 2026; js/ig-ui.js) ---------- */
 .ig-card { gap: 10px; }
-.ig-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
-.ig-what { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.ig-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.ig-what { display: grid; gap: 2px; min-width: 0; flex: 1 1 12rem; }
 .ig-what > b { overflow-wrap: anywhere; }
 .ig-test { margin: 0; padding: 8px 10px; border-radius: var(--r-md); border: 1px dashed var(--warn); color: var(--text); background: transparent; }
 .ig-code { display: grid; gap: 4px; padding: 14px; border-radius: var(--r-md); background: var(--surface-2); text-align: center; }
@@ -3678,3 +3678,5 @@ dialog.body-ask input { min-height: 48px; }
 .wk-day.today .wk-head b { color: var(--accent); }
 .wk-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .ig-acts .chip, .wk-meal .chip { min-height: 44px; }
+/* 26 Dec 2026: beside text in this row the button takes its own width, not the whole row. */
+.ig-row:has(> .ig-what) > .cta { width: auto; flex: 0 1 auto; padding-inline: 20px; }

@@ -29,9 +29,9 @@ const KARAHI = 'Chicken karahi serves 4\n1 kg boneless chicken\n300 g tomatoes\n
     await p.goto(BASE + '/'); await p.waitForTimeout(500); await finishSignUp(p, { route: 'physical' }); await p.waitForTimeout(800);
     await setS(`Object.assign(S.profile ||= {}, { sex: 'male', age: 30, weightKg: 80, heightCm: 178, goal: 'cut' }); (S.food ||= {}).restrict = {};`);
 
-    /* Off by default: nothing new on the Food tab. */
+    /* 26 Dec 2026 (QK: every feature on for clients): the week plan ships on; "From Instagram" stays off, it needs the server and Meta. */
     await food();
-    check('with the switches off the Food tab has no "From Instagram" or week card', !(await vis('#foodIg')) && (await text('#foodIg')) === '');
+    check('as shipped, the Food tab has the week card and no "From Instagram"', /My week of meals/.test(await text('#foodIg')) && !/From Instagram/.test(await text('#foodIg')), await text('#foodIg'));
     const before = await S();
     check('…and nothing about shares or a week is stored', !before.food?.ig && !before.food?.week && !before.food?.weekDraft);
 
@@ -40,6 +40,9 @@ const KARAHI = 'Chicken karahi serves 4\n1 kg boneless chicken\n300 g tomatoes\n
     await food();
     const card = await text('#foodIg');
     check('the card appears, marked as local test data', await vis('#foodIg') && /Local test data/.test(card) && /not connected to Instagram/.test(card) && /From Instagram/.test(card) && /My week of meals/.test(card), card);
+    // 26 Dec 2026: in the Studio look the button took the whole row and the words beside it were one letter per line.
+    const wide = await p.evaluate(() => [...document.querySelectorAll('#foodIg .ig-what')].map(e => { const r = e.getBoundingClientRect(), k = e.closest('.ig-row').getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), inside: r.right <= k.right + 1 && [...e.parentElement.children].every(x => x.getBoundingClientRect().right <= k.right + 1) }; }));
+    check('the words on each row have room to be read', wide.length >= 2 && wide.every(x => x.w >= 150 && x.h < 130 && x.inside), JSON.stringify(wide));
     await p.evaluate(() => document.getElementById('foodIg').scrollIntoView({ block: 'center' })); await shot('01-food-tab-card');
 
     await tap('#foodIg [data-ig=home]');
