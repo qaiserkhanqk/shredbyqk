@@ -493,7 +493,7 @@ export function dayEvidence(S = {}, key, { now = Date.now(), tz, index } = {}) {
   const meals = logged.size;
   const noCal = !!S.profile?.noCalories || S.prefs?.noCalories === true || !t;
   const nutrition = { eligible: true, meals, pending: waiting.size, mode: noCal ? 'meals' : 'targets', incomplete: !!inc[new Date(noonOf(key)).toDateString()] || !!inc[key],
-    met: meals >= 2 && (noCal || (tot.protein >= 0.8 * t.protein && Math.abs(tot.kcal - t.kcal) <= 0.1 * t.kcal)) };
+    met: meals >= 2 && (noCal || (tot.protein >= 0.8 * t.protein && (t.trackOnly || Math.abs(tot.kcal - t.kcal) <= 0.1 * t.kcal))) }; // trackOnly: no calorie target to meet (N6, 26 Dec 2026; as js/leaderboard.js)
 
   // Morning check-in (one per day; the last answer of the day wins). Sleep is the night before, shown on the wake date.
   const checks = (S.readiness || []).map(r => checkAnswers(r, now)).filter(a => a && keyOf(a.at, tz) === key);

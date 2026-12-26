@@ -159,9 +159,11 @@ export function weekScore(S, ws = null, now = Date.now(), opts = {}) {
   // mark is stored by the phone's local day, the board by the competition day. 26 Dec 2026 (audit J16): the meals of the
   // marked day itself are left out first (js/compevidence.js markedMeal), whichever competition day they fall on; the
   // competition day with the same date stays out too, as before (the safe side).
+  // 26 Dec 2026 (N6): while calories are only tracked (t.trackOnly: pregnancy, breastfeeding, after a birth; the same test
+  // js/scores.js uses) the calorie part is left out. Same 20 points within reach; nothing that is sent says why.
   const inc = S.food?.incomplete || {};
   const t = targets(S.profile || {}), foodDays = [];
-  for (const [k, x] of ev.food) if (k <= today && !inc[k] && x.meals.size >= 2 && (!t || (x.protein >= 0.8 * t.protein && Math.abs(x.kcal - t.kcal) <= 0.1 * t.kcal))) foodDays.push(k);
+  for (const [k, x] of ev.food) if (k <= today && !inc[k] && x.meals.size >= 2 && (!t || (x.protein >= 0.8 * t.protein && (t.trackOnly || Math.abs(x.kcal - t.kcal) <= 0.1 * t.kcal)))) foodDays.push(k);
   parts.food = Math.round(MAX.food * Math.min(1, foodDays.length / FOOD_DAYS));
   // Steps: days at or over the one step goal, up to today (a day not yet lived never counts), valid readings only.
   const sg = stepGoal(S), goal = sg.goal, weKey = addDays(wsKey, 7);
