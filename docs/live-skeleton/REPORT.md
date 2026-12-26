@@ -29,14 +29,14 @@ deployed, cache version not changed. Now follows brief version 2.
 | Injury Rehab: sets and range checks | front or back | yes | no | On |
 | Performance Lab: walking, running, sprint | web camera | yes | no | On |
 | Performance Lab: jump, landing, single-leg squat, bowling, combine tests | web camera | yes | no | On |
-| Any timed Performance Lab test inside the iPhone app | the native slow-motion camera | built, needs iOS 17 | no | **Off** until tried on a phone |
+| Any timed Performance Lab test inside the iPhone app | the native slow-motion camera | yes, needs iOS 17 | no | On since 26 December, at QK's request, to try on their iPhone. **Not tried on a phone yet** |
 | Set summary | the set's own recording | no | yes, while the button is held | On |
 | Body scan | any | no | no | Not a live-layer screen |
 
-Important: inside the iPhone app, timed Performance Lab tests use the slow-motion camera. So there the skeleton will not
-show until the last switch (`native`) is turned on.
+Important: inside the iPhone app, timed Performance Lab tests use the slow-motion camera. That one has its own switch
+(`native`). If it misbehaves on the phone, turn that one off and the rest stays on.
 
-The first four switches shipped off. QK asked directly on 26 December for the skeleton to be there when the camera opens
+The first four switches started off. QK asked directly on 26 December for the skeleton to be there when the camera opens
 for workouts, rehab and the Performance Lab, so they were turned on in this branch.
 
 ## How to turn it off

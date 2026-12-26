@@ -34,7 +34,7 @@ async function open(o = {}) {
 
 /* ---- switches ---- */
 {
-  check('workouts, rehab, running and sport are on; the slow-motion camera is not', ['workout', 'rehab', 'running', 'sport'].every(k => LIVE_SKELETON_FLAGS[k] === true) && !LIVE_SKELETON_FLAGS.native && Object.keys(LIVE_SKELETON_FLAGS).join() === 'workout,rehab,running,sport,replay,native');
+  check('workouts, rehab, running, sport and the slow-motion camera are on (QK, 26 Dec 2026)', ['workout', 'rehab', 'running', 'sport'].every(k => LIVE_SKELETON_FLAGS[k] === true) && LIVE_SKELETON_FLAGS.native === true && Object.keys(LIVE_SKELETON_FLAGS).join() === 'workout,rehab,running,sport,replay,native');
   const s = store(); check('one path can be turned off by itself', liveSkeletonFlag('workout', s) && (setLiveSkeletonFlag('workout', false, s), !liveSkeletonFlag('workout', s)) && liveSkeletonFlag('rehab', s) && !liveSkeletonFlag('nope', s));
   s.m.shred_live_skeleton_v1 = 'broken{'; check('a broken saved switch means the shipped one', liveSkeletonFlag('workout', s) === LIVE_SKELETON_FLAGS.workout);
   check('camera sessions map to their path', livePath({ mode: 'form', source: 'camera' }) === 'workout' && livePath({ mode: 'form', source: 'camera', rehab: true }) === 'rehab' && livePath({ mode: 'rom', source: 'camera' }) === 'rehab' && livePath({ mode: 'gait', source: 'camera' }) === 'running' && livePath({ mode: 'sprint', source: 'camera' }) === 'running' && livePath({ mode: 'c_landSide', source: 'camera' }) === 'sport' && livePath({ mode: 'land', source: 'camera' }) === 'sport');

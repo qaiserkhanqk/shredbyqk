@@ -9,7 +9,7 @@ export const LIVE_SKELETON_FLAGS = Object.freeze({
   running: true,  // walking, running and sprint checks filmed with the ordinary camera
   sport: true, //    jumps, landings, bowling and the athlete tests filmed with the ordinary camera
   replay: true, //  hold to compare on the set summary (js/live-skeleton-replay.js)
-  native: false, //  the slow-motion camera in the iPhone app (LiveSkeletonOverlay.swift)
+  native: true, //  the slow-motion camera in the iPhone app (LiveSkeletonOverlay.swift). On: QK, 26 Dec 2026, to try on their iPhone
 });
 const KEY = 'shred_live_skeleton_v1';
 /** Per-phone override for testing (never synced). */
