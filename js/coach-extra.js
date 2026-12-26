@@ -5,7 +5,7 @@ import { AUDIENCES, AWAY, awayText, audienceOf, outreachHeld, BROADCAST_TEMPLATE
 import { monthTotals, displayName, boardRows } from './leaderboard.js';
 import { phaseOf, proposeAwards, scoreText, act as awardAct, awardKey, MIN_DAYS_JOINED, MIN_ACTIVE_WEEKS } from './awards.js';
 import { legacyMonthOf, startOf, compWeekKey, DEFAULT_TZ } from './periods.js';
-import { keyOf } from './evidence.js';
+import { keyOf, mondayOf } from './evidence.js';
 import { cleanProfile } from './clean.js';
 import { accuracy, needsTuning } from './accuracy.js';
 import { WRONG as RULE_NAMES } from './exercises.js';
@@ -181,10 +181,18 @@ export async function loadBoard() {
 // 19 Dec 2026 (follow-up Phase 8): the community week and board month (js/leaderboard.js boardRows), never this
 // computer's own clock, so the coach's weekly board, MVP and "top ten" group match what members see.
 const weekRows = () => boardRows(board.scores, 'week', { tz: board.tz });
+// Audit J17 (26 Dec 2026): as on the server (board_ranked), a member's month counts from the week they joined the board.
+const monthScores = () => (board.joins ? board.scores.filter(s => { const j = board.joins.get(s.client_id); return !j || String(s.week).slice(0, 10) >= mondayOf(j); }) : board.scores);
+/** The share of planned training done over the month's weeks with points, or null when any of them did not send it. */
+export function planShare(rows = []) {
+  let done = 0, of = 0;
+  for (const r of rows) { const d = r.parts?.planDone, o = r.parts?.planOf; if (!Number.isFinite(d) || !Number.isFinite(o) || d < 0 || o < 0) return null; done += Math.min(d, o); of += o; }
+  return of > 0 ? done / of : null;
+}
 function renderBoard() {
   document.querySelectorAll('[data-cbrange]').forEach(b => b.classList.toggle('on', b.dataset.cbrange === board.range));
   const P = new Map((X.state.raw?.profiles || []).map(p => [p.id, p]));
-  const rows = boardRows(board.scores, board.range === 'week' ? 'week' : 'month', { tz: board.tz });
+  const rows = board.range === 'week' ? weekRows() : boardRows(monthScores(), 'month', { tz: board.tz });
   // The shout-out goes to everyone, so it is worked out only from members who chose to be shown by name (audit J05).
   const shown = board.range === 'week' ? rows.map(r => ({ id: r.client_id, score: r.score, label: labelOf(P.get(r.client_id), board.members) })).filter(r => r.label) : [];
   const top = shown.filter(r => r.score === shown[0].score);
@@ -209,8 +217,10 @@ const stateOf = r => r.status || (r.given_at ? 'fulfilled' : 'confirmed'); // ro
 function renderAwards(P) {
   const el = $('#cbAwards'); if (!el) return;
   const now = Date.now(), t = awardTarget(now), phase = phaseOf(t, now), ym = t.id.slice(2);
-  const rows = monthTotals(board.scores, ym, { asOf: t.weeks.at(-1) });
-  const weeksOf = id => board.scores.filter(s => s.client_id === id && t.weeks.includes(String(s.week).slice(0, 10)) && s.score > 0).length;
+  const scores = monthScores(), counted = id => [...new Map(scores.filter(s => s.client_id === id && t.weeks.includes(String(s.week).slice(0, 10)) && s.score > 0).map(s => [String(s.week).slice(0, 10), s])).values()];
+  const weeksOf = id => counted(id).length, shareOf = id => planShare(counted(id));
+  // Audit J19: the two tie-break figures go with each row; a share the phones did not send stays unknown.
+  const rows = monthTotals(scores, ym, { asOf: t.weeks.at(-1) }).map(r => ({ ...r, weeks: weeksOf(r.client_id), planShare: shareOf(r.client_id) }));
   const first = id => board.scores.filter(s => s.client_id === id).map(s => String(s.week).slice(0, 10)).sort()[0] || null;
   // 18 Dec 2026: only an explicit yes counts as on the board (server consent, §1B). Demo mode's invented sample clients
   // carry no flag and stand for members of the sample board, so the panel can still be tried there.
@@ -225,7 +235,7 @@ function renderAwards(P) {
     const done = live.find(r => r.place === s.place);
     if (done) return `<div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name">${nm(done.client_id)}${done.prize ? ` · ${esc(done.prize)}` : ''}${done.terms_status === 'needs_clarification' ? ' · <span class="muted small">prize terms need confirming</span>' : ''}</span><span class="cb-won">${stateOf(done) === 'fulfilled' ? 'Given ✓' : 'Confirmed'}</span>${stateOf(done) === 'confirmed' ? `<button type="button" class="ghost small" data-award="${esc(done.client_id)}" data-place="${s.place}" data-do="fulfil">Mark given</button>` : ''}</div>`;
     if (s.state === 'proposed') return `<div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name">${nm(s.client_id)}</span><b>${esc(scoreText(s))}</b>${canConfirm ? `<button type="button" class="ghost small" data-award="${esc(s.client_id)}" data-place="${s.place}">Confirm ${medal(s.place)}</button>` : ''}</div>`;
-    if (s.state === 'tie') return `<div class="stack" style="gap:4px"><div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name">Tie on ${s.score}: ${s.candidates.map(nm).join(', ')}</span></div>${canConfirm ? s.candidates.map(id => `<button type="button" class="ghost small" data-award="${esc(id)}" data-place="${s.place}">Give ${medal(s.place)} to ${nm(id)}</button>`).join('') : ''}<p class="muted small" style="margin:0">Weeks with a score: ${s.candidates.map(id => `${nm(id)} ${weeksOf(id)}`).join(', ')}. The app cannot tell from here which of those weeks had a qualifying action, or how much of each plan was done, so it does not break the tie. Your published rules decide. The places below open once this one is settled.</p></div>`;
+    if (s.state === 'tie') return `<div class="stack" style="gap:4px"><div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name">Tie on ${s.score}: ${s.candidates.map(nm).join(', ')}</span></div>${canConfirm ? s.candidates.map(id => `<button type="button" class="ghost small" data-award="${esc(id)}" data-place="${s.place}">Give ${medal(s.place)} to ${nm(id)}</button>`).join('') : ''}<p class="muted small" style="margin:0">Weeks with points: ${s.candidates.map(id => `${nm(id)} ${weeksOf(id)}`).join(', ')}. Planned training done: ${s.candidates.map(id => `${nm(id)} ${shareOf(id) == null ? 'not known' : `${Math.round(shareOf(id) * 100)}%`}`).join(', ')}. ${s.unknown ? 'A figure is missing, so the app does not break the tie.' : 'They are level on all of these, so the app does not break the tie.'} Your published rules decide. The places below open once this one is settled.</p></div>`;
     return `<div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name muted">${esc(s.why || 'Waiting')}</span></div>`;
   };
   el.innerHTML = `<span class="eyebrow">Month-end awards</span><p style="margin:0"><b>${esc(t.label)}</b> · ${esc(phaseText)}</p>

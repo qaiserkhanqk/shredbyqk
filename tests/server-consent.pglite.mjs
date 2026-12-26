@@ -238,6 +238,9 @@ async function scenario(d, L) {
   // ---- Awards (settlement). October 2026 is over (with its grace). A joined in September (fixture row, owner).
   await d.exec(`update public.board_members set joined_at = '2026-09-20T08:00:00Z' where client_id = '${people.A}' and status = 'active'`);
   const award = (uid, client, place, k, month = '2026-10-01', action = 'confirm') => tryAs(d, uid, 'select * from public.award_set($1, $2::date, $3, $4, $5, $6)', [client, month, place, action, 'Free month', k]);
+  // 26 Dec 2026 (audit J18, 20261226_rank_exact.sql): a prize now also needs points in two of the month's weeks, as on
+  // the coach screen, so A is given two October weeks first. Changed on purpose; the refusals below are unchanged.
+  await d.query(`insert into public.scores (client_id, week, score) values ('${people.A}', '2026-10-05', 50), ('${people.A}', '2026-10-12', 50) on conflict do nothing`);
   ok(t('award: confirmed for a member on the board since before the month'), (await award(Q, people.A, 1, `${L}:LM2026-10:1`)).rows?.[0]?.status === 'confirmed');
   ok(t('award: a delayed retry returns the same award, no duplicate'), (await award(Q, people.A, 1, `${L}:LM2026-10:1`)).rows?.[0]?.status === 'confirmed'
     && (await d.query(`select count(*)::int n from public.rewards where client_id = '${people.A}' and month = '2026-10-01'`)).rows[0].n === 1);
