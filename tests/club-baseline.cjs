@@ -31,10 +31,13 @@ const look = (p, sel) => p.evaluate(([sel, vis]) => {
   // 26 Dec 2026, deliberate: the recording is older than the Digital Twin's "Why today?" button (js/twin-home.js, 25 Dec
   // 2026). That one element, by its id and exact words, is left out; anything else new on Home still fails. Not re-recorded.
   const why = root.querySelector('#tcWhyToday'); if (why && why.textContent.trim() === 'Why today?') why.style.display = 'none';
+  // 26 Dec 2026 (audit A07): the policy link says "(draft)" while the policy has blanks. Only that marked word is left out.
+  const drafts = [...root.querySelectorAll('[data-policy-draft]:not([hidden])')].filter(e => e.textContent.trim() === '(draft)'); drafts.forEach(e => { e.hidden = true; e.dataset.was = e.textContent; e.textContent = ''; });
   const words = root.innerText.replace(/\s+/g, ' ').trim();
   const cards = [...root.querySelectorAll('[id]')].filter(e => (e.classList.contains('card') || e.tagName === 'SECTION' || e.tagName === 'DETAILS') && isVis(e)).map(e => e.id);
   const buttons = [...root.querySelectorAll('button, a[href], [role=button], summary')].filter(isVis).map(b => (b.id ? '#' + b.id + ' ' : '') + (b.getAttribute('aria-label') || b.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40));
   if (why) why.style.display = '';
+  drafts.forEach(e => { e.textContent = e.dataset.was; delete e.dataset.was; e.hidden = false; });
   return { words, cards, buttons };
 }, [sel, J.vis]);
 

@@ -75,7 +75,7 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
       check('A10 the tile says it is expanded and keeps the focus after the update', d.exp === 'true' && d.focus === 'sleep', JSON.stringify(d));
       await p.click('#scoreCard [data-score=fitness]'); await wait(p, 250);
       const fa = await p.evaluate(() => document.querySelector('#hsTileDetail')?.innerText || '');
-      check('A11 Fitness Age is an estimate in years; one panel at a time', /estimate in years/.test(fa) && (await p.$$eval('#scoreCard [data-score][aria-expanded=true]', e => e.length)) === 1, fa); // 19 Dec 2026: tiles only; the open All scores link is expanded too
+      /* 26 Dec 2026, deliberate (Longevity, js/scoreview.js): Fitness Age is now the nearest age group, and says what it cannot measure */ check('A11 Fitness Age is an estimate, given as the nearest age group; one panel at a time', /nearest age group for your estimated/.test(fa) && /cannot measure cellular age/.test(fa) && (await p.$$eval('#scoreCard [data-score][aria-expanded=true]', e => e.length)) === 1, fa); // 19 Dec 2026: tiles only; the open All scores link is expanded too
       await shot(p, 'after-390-tile-open.png');
       await p.click('#scoreCard [data-score=fitness]'); await wait(p, 200);
       check('A12 no permanent help card on Home', !(await p.$('#today #qkHelp')) && !/Get help now/.test(await p.textContent('#today')));

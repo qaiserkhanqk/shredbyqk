@@ -89,6 +89,8 @@ const FLAGS = JSON.stringify({ clubResponses: true, planTest: true, changeReview
     if (seed) await J.seed(p, seed, FIXED);
     await p.click('#meBtn'); await p.click('#coachLink summary'); await p.fill('#clEmail', `${name}@test.invalid`); await p.click('#clSend'); await p.waitForTimeout(300);
     await p.fill('#clCode', '123456'); await p.click('#clVerify'); await p.waitForTimeout(600);
+    // 26 Dec 2026 (audit E09): the phone already held this member's entries from an earlier visit, so sign-in asks once.
+    if (await p.isVisible('#clAsk [data-ask=mine]').catch(() => false)) { await p.click('#clAsk [data-ask=mine]'); await p.waitForTimeout(600); }
     if (flags) { await p.evaluate(f => localStorage.setItem('shred_club_flags_v1', f), flags); await p.reload({ waitUntil: 'domcontentloaded' }); await p.waitForTimeout(1500); }
     return { c, p, name, uid: P[name] };
   }

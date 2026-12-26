@@ -35,5 +35,10 @@ try {
   /* this repository: the page, the document and the app's links agree */
   const md = readFileSync(ROOT + 'docs/PRIVACY-POLICY.md', 'utf8'), open = gaps.gapsIn(md.slice(md.indexOf('<!-- PUBLIC-START -->'), md.indexOf('<!-- PUBLIC-END -->')), { strict: true });
   ok('here, "draft" is shown exactly while the document has gaps', (open.length > 0) === /content="draft"/.test(readFileSync(ROOT + 'privacy.html', 'utf8')) && (open.length > 0) === /<span data-policy-draft>/.test(readFileSync(ROOT + 'index.html', 'utf8')));
+  // 26 Dec 2026: a rebuild once dropped two true statements that had only been typed into the page, and showed an editor's note.
+  const live = readFileSync(ROOT + 'privacy.html', 'utf8');
+  ok('the page still says Deep analysis uploads a video, and only after the agreement box', /Deep analysis in Performance Lab, which uploads a video only after you tick its agreement box/.test(live));
+  ok('the page still says how blood results are shared with a coach, and how to stop', /Share my blood results with my coach/.test(live) && /Ferritin is not sent/.test(live) && /switch it off at any time/.test(live));
+  ok('no editor note reaches the page', !/&lt;!--|compliance-checker/.test(live));
   console.log(`lf-privacy-policy: ${n} checks passed. Still to be filled in by the owner: ${open.length}${open.length ? ' (the launch check refuses until then)' : ''}`);
 } finally { rmSync(tmp, { recursive: true, force: true }); }

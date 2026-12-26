@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import policyGaps from './lib/policy-gaps.cjs'; // 26 Dec 2026 (launch audit A07)
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const md = fs.readFileSync(path.join(ROOT, 'docs/PRIVACY-POLICY.md'), 'utf8');
-const body = md.slice(md.indexOf('<!-- PUBLIC-START -->') + 21, md.indexOf('<!-- PUBLIC-END -->')).trim();
+const body = md.slice(md.indexOf('<!-- PUBLIC-START -->') + 21, md.indexOf('<!-- PUBLIC-END -->')).replace(/<!--[\s\S]*?-->[ \t]*\n?/g, '').trim(); // 26 Dec 2026: an editor's note inside the text never reaches the page
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 export function toHtml(text) {
