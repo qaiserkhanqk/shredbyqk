@@ -31,6 +31,7 @@ import { shareForSync, markShareSync } from './family.js'; // only an approved s
 import { pushSets, sessionRow, classSet, legacyCandidates } from './setsync.js'; // every set create, edit and delete (19 Dec 2026, Phase 2)
 import { lockDetailChosen } from './localnotify.js';
 import { launchFlag } from './launch-flags.js'; // 25 Dec 2026: rehabLimitsToCoach (off) gates the consented functional-limit codes
+import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 export { sessionRow };
 
 export class Cloud {
@@ -271,6 +272,9 @@ export class Cloud {
     try { for (const k of ['1', '2', '3']) await this.req('/rest/v1/rpc/prize_offer_set', { method: 'POST', body: { p_month: month, p_place: +k, p_description: prizes[k] || '' } }); }
     catch (e) { if (e.status !== 404) throw e; await this.setPrizes(prizes); }
   }
+  /** When each member's current place on this coach's board was accepted (supabase/migrations/20261218_board_consent.sql;
+   *  a coach may read their own community's rows). An older server has no such table: the caller treats that as unknown. */
+  boardMembers() { return this.req(`/rest/v1/board_members?coach_id=eq.${this.uid}&status=eq.active&select=client_id,joined_at`); }
   rewards(month) { return this.req(`/rest/v1/rewards?coach_id=eq.${this.uid}&month=eq.${month}&select=*`); }
   setReward(row) { return this.upsert('rewards', [{ coach_id: this.uid, ...row }], 'client_id,month'); }
   // Awards through the server's rules (supabase/migrations/20261215_awards.sql award_set). Absent on older servers.
@@ -364,7 +368,7 @@ export async function pushAll(cloud, S, mark = {}) {
   // The next check-in date (for reminders while the app is closed) and the full diet plan (for QK to edit).
   // Servers set up before these columns existed just skip them.
   const lastFood = Math.max(0, ...(S.food?.log || []).map(e => e.at));
-  const extra = { next_checkin: nextCheckin(S), diet_plan: S.food?.plan || null, notify: notifyLevel(S), scores: scoreSummary(allScores(S)), last_food: lastFood ? new Date(lastFood).toISOString().slice(0, 10) : null };
+  const extra = { next_checkin: nextCheckin(S), diet_plan: S.food?.plan || null, notify: notifyLevel(S), scores: scoreSummary(allScores(S)), last_food: lastFood ? localDay(lastFood) : null };
   try { await cloud.updateMe(extra); } catch (e) { console.warn('check-in/plan sync skipped:', e.message); }
   // Leaderboard: this week's and last week's score (last week settles on Monday), nickname, last training day.
   try {
@@ -372,7 +376,7 @@ export async function pushAll(cloud, S, mark = {}) {
     // Board privacy (brief §3): a member who has not joined is sent as hidden too, so an older server without the
     // board_opt_in column (supabase/migrations/20261215_board_privacy.sql) still never shows them by name.
     const joined = boardPrivacy(S).joined, asked = consentVersion(S.profile);
-    const me = { nickname: S.profile?.nickname || null, board_hidden: !!S.profile?.boardHidden || !joined, last_train: lastT ? new Date(lastT).toISOString().slice(0, 10) : null };
+    const me = { nickname: S.profile?.nickname || null, board_hidden: !!S.profile?.boardHidden || !joined, last_train: lastT ? localDay(lastT) : null };
     // Leaving (17 Dec 2026, brief §1B): the opt-out already holds on the phone; here the server is told, on every sync
     // until it accepts. Only an accepted board_opt_in = false confirms the removal, and only for the choice it was sent
     // under (a rejoin while this was in flight wins). An older server without the column cannot remove anyone.

@@ -17,8 +17,9 @@
 //  - Rep bests shown at 1, 3, 5, 8 and 10 reps: [J] the common strength and muscle-building rep counts.
 //  - The trend looks at the last 6 sessions: [J] about a month and a half of training a lift once a week.
 import { e1rm } from './bests.js';
+import { isVoid } from './evidence.js';
 
-const counts = s => s && !s.demo && !s.guided && s.type !== 'W' && s.reps > 0;
+const counts = s => s && !isVoid(s) && !s.guided && s.type !== 'W' && s.reps > 0;
 const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export const FLAT = 0.01, TREND_SESSIONS = 6, REP_TARGETS = Object.freeze([1, 3, 5, 8, 10]);
 

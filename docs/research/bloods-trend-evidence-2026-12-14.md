@@ -54,3 +54,20 @@ iron tablets or a dose (tested).
 - Per-marker reference change values in a form the app can use without a clinician choosing them. Needed to replace
   the 5% line.
 - Evidence that showing people the direction of their results changes outcomes.
+
+## 25 December 2026: one line for "about the same" everywhere
+
+Found in the Longevity audit: the arrows beside a result ("about the same") used 2% of the earlier value, while the
+"steady" rule above used 5%. A 3% move was "up" on one card and "steady" on the next. Both now read one constant,
+`SAME_SHARE` in `js/bloods.js` (5%), through `sameAs()` and `moveDir()`. Readers: `js/bloods.js` (changed since your
+last report), `js/bloods-ui.js` (the two arrows), `js/bloodreport.js`, `js/doctor-summary.js`, `js/bloodsplan.js`
+(direction across uploads and the day plan's blood signal). Test: `tests/bloods-same.test.mjs`.
+
+- **[R]** for the idea, unchanged: Fraser CG. Reference change values. Clin Chem Lab Med 2011;50(5):807-12. PMID 21958344.
+  [doi:10.1515/CCLM.2011.733](https://doi.org/10.1515/CCLM.2011.733). The PubMed record was opened again on 25 December
+  2026. Its abstract gives the method (a value per test from the lab's imprecision and the within-person variation); it
+  gives no single percentage for every test.
+- **[J]** for the number: 5% for every test is our judgement. 5% was kept over 2% because it claims a movement less
+  often. It decides only the words "up", "down", "about the same" and "steady"; it never decides a band, an alert or a
+  plan change. A per-test table from a clinician is still owed.
+

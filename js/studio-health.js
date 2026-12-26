@@ -9,6 +9,7 @@
 import { visibleTests, privateCheckOnly } from './fitnessage.js';
 import { bloodRecords } from './health-record.js';
 import { alertsHTML } from './bloodalerts-ui.js';
+import { bloodsMinor, MINOR_SHORT } from './bloods-age.js'; // under-18s: no body map or range reading (25 Dec 2026); the safety banner stays
 import * as D from './studio-health-data.js';
 import * as G from './studio-gaps-data.js';
 import { mountPlayer, kneeAdapter, heartAdapter, neuronAdapter } from './studio-4d.js';
@@ -251,6 +252,9 @@ function weekHTML(week, selDay) {
 /* ======================= Bloods (§09) ======================= */
 function bloodsPage(box, ctx) {
   clearPlayers(box);
+  // Under 18 (js/bloods-age.js): the safety banner with its values, one line, and nothing else. No body map, no "above
+  // or below the range", no share view, no way to add. The notice and the saved numbers are on the page below.
+  if (bloodsMinor(ctx.S.profile)) { box.innerHTML = `${alertsHTML(ctx.S, { now: ctx.now, where: 'studio', values: true })}<div class="st-card" data-st="bloods-minor"><p class="st-note">${esc(MINOR_SHORT)}</p></div>`; return wire(box, ctx); }
   const S = ctx.S, body = D.bloodBody(S.longevity?.bloods || [], { now: ctx.now, sex: S.profile?.sex });
   if (!body.total) {
     box.innerHTML = `${alertsHTML(S, { now: ctx.now, where: 'studio', values: false })}<div class="st-card st-empty" data-st="bloods-empty"><p class="st-note">No blood results saved yet. Add a lab report or type the results in; nothing is read until you confirm each one.</p>

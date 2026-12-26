@@ -114,7 +114,7 @@ function scan(S, { owner = null, role = 'guest', now = LATER, visitStart = 0 } =
   const again = scan(S, { owner: 'uid-A', role: 'member', now: NOW + 30 * MIN, visitStart: NOW - MIN });
   S.food.log.push(meal(NOW + 40 * MIN));
   const third = scan(S, { owner: 'uid-A', role: 'member', now: NOW + 45 * MIN, visitStart: NOW - MIN });
-  ok('4a guest-to-member in the same visit: the guest meal is not counted again, nor is a second meal', again === null && third === null && successes(S) === 1 && S.acq.done['uid-A'] && !S.acq.done.guest, S.acq.done);
+  ok('4a guest-to-member in the same visit: the guest meal is not counted again, nor is a second meal', again === null && third === null && successes(S) === 1 && S.acq.done[ACQ.ownerTag(S, 'uid-A')] && !S.acq.done.guest, S.acq.done);
   // Another account signs in later on the same phone: never credited, and no source moves to them.
   ACQ.consent(S, { channel: 'video', status: 'ok' }, true, { owner: 'uid-A', now: NOW + 46 * MIN });
   S.food.log.push(meal(NOW + 3 * HOUR));
@@ -148,7 +148,7 @@ function scan(S, { owner = null, role = 'guest', now = LATER, visitStart = 0 } =
   const O = {}; chooseRoute(O, 'strength', NOW); O.sessions = [set(NOW + 20 * MIN)];
   const off = scan(O, { now: NOW + 25 * MIN });
   const on = scan(O, { owner: 'uid-D', role: 'member', now: NOW + 2 * HOUR, visitStart: NOW - MIN });
-  ok('4i offline registration: one success, carried to the new account, not counted twice', !!off && on === null && successes(O) === 1 && !!O.acq.done['uid-D']);
+  ok('4i offline registration: one success, carried to the new account, not counted twice', !!off && on === null && successes(O) === 1 && !!O.acq.done[ACQ.ownerTag(O, 'uid-D')]); // 26 Dec 2026: the owner is kept as an opaque tag, never the account id
 }
 
 /* ---------- 5. Referral links: configuration, cooldown, declined codes, expiry, repeats ---------- */

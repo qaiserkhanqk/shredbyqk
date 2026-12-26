@@ -84,7 +84,9 @@ export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   const inCol = (c, col) => col && c.entries.some(e => (col.drawId ? e.draw === col.drawId || (!e.draw && L.localDate(e.at, tz) === col.date) : L.localDate(e.at, tz) === col.date));
   const heldBio = bioAll[0] && unresolved.find(c => L.BIO_MARKERS.includes(c.id) && inCol(c, bioAll[0].col));
   const bio = hidden.bio ? L.biologicalAge(null, ctxB) : heldBio ? L.resultOf(L.BIO_METHOD, L.BIO_VERSION, { status: 'conflict', reason: `duplicate:${heldBio.id}`, sampleDate: bioAll[0].col.date, units: 'years' }) : bioAll[0]?.r || L.biologicalAge(null, ctxB);
-  const bioHistory = hidden.bio ? [] : bioAll.filter(x => x.r.status === 'ready').map(x => ({ date: x.col.date, value: x.r.value, rounded: Math.round(x.r.value), ageAtDraw: x.r.detail.ageAtDraw, version: x.r.version })).reverse();
+  const bioHistory = hidden.bio ? [] : bioAll.filter(x => x.r.status === 'ready').map(x => ({ date: x.col.date, value: x.r.value, rounded: Math.round(x.r.value), ageAtDraw: x.r.detail.ageAtDraw, version: x.r.version, inputs: x.r.detail.inputs })).reverse();
+  // What changed since the estimate before (js/lg-core.js bioChange): only when the newest estimate is the current one.
+  const bioChange = bio.status === 'ready' && bioHistory.length >= 2 && bioHistory.at(-1).date === bio.sampleDate ? L.bioChange(bioHistory.at(-2), bioHistory.at(-1)) : null;
   const bioCol = bioAll[0]?.col || null;
   // Fitness Age: the person's own saved estimate inputs (S.lg.fit), never booked sessions or steps.
   // 26 Dec 2026: read from the one dated history (js/lg-history.js), so a check saved on either screen shows here.
@@ -110,5 +112,5 @@ export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   // Grip strength beside the PURE study ranges (js/grip-norms.js). A comparison to read: it feeds no result and no plan.
   const gl = Array.isArray(lg.grip) ? lg.grip : [], g = gl.at(-1) || {};
   const grip = { ...gripCompare({ kg: g.kg, region: g.region, sex, age: Number.isInteger(f.age) ? f.age : Number.isInteger(S?.profile?.age) ? S.profile.age : null }), region: g.region || null, date: g.date || null, change: gripChange(gl) };
-  return { bio, bioHistory, bioCol, cols, fit, fitNow, mm, met, metIn, rec, recVs, recSleep, next, today, alerts, unresolved, grip, bp };
+  return { bio, bioHistory, bioChange, bioCol, cols, fit, fitNow, mm, met, metIn, rec, recVs, recSleep, next, today, alerts, unresolved, grip, bp };
 }

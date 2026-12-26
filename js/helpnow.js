@@ -4,6 +4,7 @@
 // (docs/review/implementation-ledger.md); the numbers must be checked against official sources before every release.
 import { healthFlagsOf } from './health-profile.js';
 import { NUMBERS } from './safety.js';
+import { CITIES_BY } from './cities.js';
 
 /** When the numbers below were last checked against official sources (js/safety.js header). */
 export const CHECKED = '2026-12-06';
@@ -32,7 +33,15 @@ const ALIASES = {
   canada: ['canada', 'ca', 'can'], australia: ['australia', 'au', 'aus'], germany: ['germany', 'de', 'deu', 'deutschland'],
   india: ['india', 'in', 'ind', 'bharat'], singapore: ['singapore', 'sg', 'sgp'],
 };
-const ALIAS = new Map(Object.entries(ALIASES).flatMap(([id, l]) => l.map(a => [a, id])));
+// 25 Dec 2026 (Pakistan and UAE fit): the UAE had nine city names here and Pakistan had none, so a member who typed
+// "Lahore" got the neutral "call your local emergency number" line instead of 1122 and 15. Every city of the app's own
+// lists (js/cities.js) now leads to its country, with and without the bracketed part ("Mingora (Swat)" → "mingora",
+// "swat"). Left out on purpose: "hyderabad", which is also a city in India (a different number); it keeps the neutral
+// line, which is never wrong (bare "mirpur" likewise). No number is added or changed: these are names only.
+const AMBIGUOUS = new Set(['hyderabad', 'mirpur']); // bare "mirpur" is also a part of Dhaka; "Mirpur (AJK)" in full still counts
+const cityNames = list => list.flatMap(c => { const k = c.toLowerCase(), m = /^(.*?)\s*\((.*)\)$/.exec(k); return m ? [k, m[1], ...(m[2].length > 3 ? [m[2]] : [])] : [k]; }).filter(k => !AMBIGUOUS.has(k));
+const ALIAS = new Map([...cityNames(CITIES_BY.pk).map(a => [a, 'pakistan']), ...cityNames(CITIES_BY.ae).map(a => [a, 'uae']),
+  ...Object.entries(ALIASES).flatMap(([id, l]) => l.map(a => [a, id]))]);
 /** A typed country → one of the ids above, 'other' for any other place, or null when nothing was given. */
 export function countryId(v) {
   const k = String(v ?? '').toLowerCase().replace(/\./g, '').replace(/^the\s+/, '').replace(/\s+/g, ' ').trim();

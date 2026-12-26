@@ -1,6 +1,6 @@
 # Fitness Age, one next step and a short physical check
 
-26 December 2026 · branch `claude/longevity-fitness-age-d6e56a` · built on `364b1443` · not pushed, not live
+26 December 2026 · branch `claude/longevity-fitness-age-d6e56a` · built on `364b1443`, with `claude/integrate-1226` (cache v337) merged in afterwards · not pushed, not live
 
 Everything below was tested with made-up people in a browser on a Mac. Nothing here was tested on a real phone, with real members, or by a clinician.
 
@@ -39,6 +39,17 @@ The study counted how many days people were active, not only the total time. Tha
 A woman with the same numbers gets 34.6 (group 50–59) and 37.3 (group 40–49).
 
 An old "Yes" answer cannot tell us which of these weeks it meant. So the app keeps it as "Previous estimate saved" and asks one question to bring it up to date. It does not guess.
+
+## One history, not two
+
+Another piece of work on 25 December had started its own dated lists for Fitness Age, blood pressure and the five checks. Two histories could disagree, and a reading deleted from one could stay in the other. I joined them:
+
+- The Fitness Age and blood pressure rows are moved into the one history, once, with their dates. Nothing is counted twice.
+- Those rows did not keep the activity answer. The figure shown on the day fits only one of the two possible answers, so the app works out the result from that. If it fits neither, it stays an earlier estimate. No answer is made up in the record.
+- A deleted check or reading stays deleted, even if a backup from that build is restored, and even if the check was corrected first.
+- The five-check counts are now worked out from the one history. Counts already saved are still read. The list stays behind `lgEarlier`, off.
+- "What changed" for Biological Age (`bioChange`, off) and the South Asian starting point for waist in Pakistan are kept as they were built.
+- Fitness Age and blood pressure lists show without a switch, as in this brief. `lgEarlier` now shows only the five-check counts.
 
 ## What a member sees
 
@@ -83,6 +94,19 @@ Some older checks were changed on purpose, each with a dated note. They expected
 
 To run them: `node tests/longevity-lead-ui.cjs`, `node tests/longevity-fitage-ui.cjs`, `TZ=Asia/Dubai node tests/lg-history.test.mjs`, `TZ=Asia/Dubai node tests/lg-lead-month.test.mjs`, `TZ=Asia/Dubai node tools/lg-history-sim.mjs --n 20000 --seed 20261226`. The first two are now in the browser list in `package.json`.
 
+### After joining with `claude/integrate-1226`
+
+The table above is from before the join. The full unit chain and the browser tests have **not** been run on the joined code. At most two tests ran at a time, because the Mac was short of memory.
+
+| What ran on the joined code | Result |
+|---|---|
+| 67 unit files that touch the changed parts, Dubai and Karachi time | 66 pass in both. `master12-a-labs` lists known gaps and is not in the unit chain |
+| The simulation with phones from the 25 December build added, seed 20261231 | 20,000 people, 347,853 checks, 0 failed. 569 skipped. 256 edge cases, 4,594 checks, 0 failed |
+
+The joined code has a new rule about days, and it found a small fault in this work: between midnight and 4 am in Dubai, the "worth repeating after" date of a physical check was one day early. Fixed.
+
+`tests/lg-buildout-ui.cjs` was changed for the one history, with dated notes, and has not been run.
+
 ## Not checked
 
 - A real iPhone or Android phone, a real camera count, and VoiceOver or TalkBack. Labels, 44 px buttons and keyboard use were checked in the browser only.
@@ -94,7 +118,7 @@ To run them: `node tests/longevity-lead-ui.cjs`, `node tests/longevity-fitage-ui
 
 - `longevityHistory` off (`js/launch-flags.js`): saving and correcting stop. Saved results stay visible. The old sum that disagreed does not come back.
 - `guidedCheck` off: the physical check is hidden. Its records stay.
-- The upgrade only adds records. It leaves the older ones as they were, and running it twice changes nothing.
+- The upgrade adds records and leaves the older ones as they were, with one exception: the short rows of 25 December are moved, not copied (see "One history, not two"). Running it twice changes nothing.
 - Do not go back to the older app code. It would show the two different answers again and would not know about the new dated records. Use the switches.
 
 ## For a clinician to review

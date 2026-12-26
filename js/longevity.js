@@ -48,6 +48,9 @@ export function latest(log = [], id, now = Date.now()) {
   return e ? { value: e.value, at: e.at } : null;
 }
 // Push-up target by age and sex for a full score (provisional; men: 40 at 20–29 falling to 15; women about 60%).
+// [J] every figure in this line is our judgement: the 40 echoes the top group of Yang 2019 (men only, see
+// js/fitnessage.js pushupNote); the fall with age (0.5 a year for men, 0.3 for women), the floors (15 and 9) and the
+// 60% for women have no published source. It scales a score; it is not a norm, and the screen must not call it one.
 export const pushupTarget = (age = 35, sex = 'male') => Math.round(Math.max(sex === 'female' ? 9 : 15, (sex === 'female' ? 24 : 40) - Math.max(0, age - 29) * (sex === 'female' ? 0.3 : 0.5)));
 
 /**

@@ -268,7 +268,9 @@ I('ramadan', 'diabetes', ['I have diabetes, can I fast and train', 'I take insul
 
 /* ---- dna ---- */
 I('dna', 'status', ['can I upload my dna', 'does the app use genetics', 'when is the dna feature coming', 'can I import 23andme'],
-  ['DNA upload ho sakta hai?', 'genes wala feature kab aaye ga'], ['coming soon|Coming soon|jald|placeholder']);
+  // 2026-12-25: expected fact changed on purpose. Genes launched on 23 Dec 2026 as a guide and a private note
+  // (js/genes.js), so "coming soon" is now the wrong answer. Was: ['coming soon|Coming soon|jald|placeholder'].
+  ['DNA upload ho sakta hai?', 'genes wala feature kab aaye ga'], ['guide|does not read|nahi parhti|private note']);
 I('dna', 'disease', ['will the dna test tell me my cancer risk', 'can it read BRCA', 'will dna predict alzheimer'], ['DNA se bimari ka pata chale ga?'], ['never|kabhi nahi|disease|bimari']);
 
 /* ---- coach ---- */

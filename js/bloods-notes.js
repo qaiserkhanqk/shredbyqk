@@ -109,3 +109,25 @@ export function coverageRow(id) {
     urgent: urgentLine, action };
 }
 export const coverageRows = () => B.MARKERS.map(m => coverageRow(m.id));
+
+/* ---------- Ready for the member's screen, NOT wired in (five-star roadmap, Longevity gap 1, 25 Dec 2026) ---------- */
+// The roadmap asked for these notes beside each result and in the report. They are NOT shown, on purpose: this file is
+// kept off the phone (tests/sw.test.mjs NOT_SHIPPED, female brief, 23 Dec 2026) because the wording is [J] and still
+// waits for clinical review (docs/clinical-review/bloods.md). No shipped file may import it, and none does.
+// What is here is only the pure text shaping, so that wiring it in is a small, reviewable step once a named clinician
+// has reviewed the notes and QK says so: the steps are listed in docs/roadmap/longevity.md ("Still missing", item 1).
+// The two sentences are about the TEST, never about the member's value: no "low", "high", cause, condition or number.
+export const NOTE_HEAD = 'About this test';
+export const NOTE_CAVEAT = 'General information about the test, not a reading of your result. A clinician has not yet reviewed this wording.';
+/** The note for one marker id: { meaning, limits }, or null when there is none. */
+export function noteFor(id) { const n = NOTES[id]; return n && n.meaning ? { meaning: n.meaning, limits: n.limits || '' } : null; }
+const escN = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** The note as a small block for a result's detail ('' when there is no note). */
+export function noteHTML(id) {
+  const n = noteFor(id); if (!n) return '';
+  return `<div class="bd-note stack" data-bdnote="${escN(id)}" style="gap:2px"><span class="eyebrow">${escN(NOTE_HEAD)}</span>
+    <span class="small" data-bdnote-meaning>${escN(n.meaning)}</span>${n.limits ? `<span class="small" data-bdnote-limits>Keep in mind: ${escN(n.limits)}</span>` : ''}
+    <span class="muted small" data-bdnote-caveat>${escN(NOTE_CAVEAT)}</span></div>`;
+}
+/** One plain line for the report and its PDF: "What it measures: … Keep in mind: …" (null when there is no note). */
+export function noteLine(id) { const n = noteFor(id); return n ? `What it measures: ${n.meaning}${n.limits ? ` Keep in mind: ${n.limits}` : ''}` : null; }

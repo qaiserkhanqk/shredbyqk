@@ -51,6 +51,16 @@ function testCase(i, forced = null) {
   check('the upgrade run twice changes nothing', JSON.stringify(O) === once, info); check('the upgrade loses nothing', H.fitHistory(O, { now, tz }).length === want && JSON.stringify([O.fitage, O.lg?.fit]) === before, { ...info, want });
   const c = H.currentFit(O, { now, tz }); check('an old Yes is never today\'s result; a detailed one still is', snap ? near(c.result.value, v) : c.result.status === (want ? 'previous' : 'no-data'), { ...info, status: c.result.status });
   if (want) { const gone = pick(H.fitHistory(O, { now, tz })); H.deleteFit(O, gone.id, { now, tz }); const back = H.keepRemovals(O, old); H.migrate(back, { now, tz }); check('a deleted check stays deleted after an old backup', !H.fitHistory(back, { now, tz }).some(r => r.day === gone.day) && H.fitHistory(back, { now, tz }).length === want - 1, { ...info, gone: gone.day }); }
+  // A phone from the build of 25 Dec 2026: short rows beside the last answers.
+  const R = mk(), r1 = x => Math.round(x * 10) / 10, d0 = NOW - int(40, 200) * DAY, d1 = NOW - int(1, 30) * DAY, w0 = p.waistCm + 3, a0 = rnd() < 0.5, v0 = vo2({ ...p, waistCm: w0 }, a0), bp = d => ({ date: dayOf(d), dated: rnd() < 0.8, sys: int(95, 210), dia: int(50, 92), setting: pick(['clinic', 'home-protocol', null]) });
+  const { sex: _s, ...ans } = inputs; R.lg = { fit: { ...ans, date: dayOf(d1) }, fitHistory: [{ date: dayOf(d0), ecrf: r1(v0), band: 'x', age: p.age, waistCm: w0, rhr: p.rhr, version: 'v1' }, { date: dayOf(d1), ecrf: r1(v), band: 'x', age: p.age, waistCm: p.waistCm, rhr: p.rhr, version: 'v1' }], bpHistory: [bp(d0), bp(d1)] };
+  if (v0 > 10) {
+    const oldR = copy(R); H.migrate(R, { now, tz }); const onceR = JSON.stringify(R); H.migrate(R, { now, tz }); const hr = H.fitHistory(R, { now, tz }), br = H.bpHistory(R, { now, tz });
+    check('short rows: each check and reading is there once', hr.length === 2 && br.length === 2 && JSON.stringify(R) === onceR && !R.lg.fitHistory && !R.lg.bpHistory, { ...info, n: hr.length, b: br.length });
+    check('short rows: the older result is the one shown that day', hr[0]?.result.status === 'ready' && near(hr[0].result.value, v0), { ...info, status: hr[0]?.result.status, w0, a0 });
+    if (rnd() < 0.5) H.correctFit(R, hr[1].id, { ...inputs, rhr: p.rhr + 1 }, { now, tz }); for (const r of hr) H.deleteFit(R, r.id, { now, tz }); for (const r of br) H.deleteMetab(R, r.id, { now, tz });
+    const bk = H.keepRemovals(R, oldR); H.migrate(bk, { now, tz }); check('short rows: deleted stays deleted after that build\'s backup', !H.fitHistory(bk, { now, tz }).length && !H.bpHistory(bk, { now, tz }).length, info);
+  }
   // Hide from either side.
   H.setFitHidden(B, true); check('hidden on both', H.currentFit(B, { now, tz }).result.status === 'hidden' && lgModel(B, { now, tz }).fit.status === 'hidden', info);
 }

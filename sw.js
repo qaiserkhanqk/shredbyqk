@@ -2,7 +2,7 @@
 // 22 Dec 2026 (docs/roadmap/reliability.md): app code is served from the installed build; a new build is fetched
 // whole in the background and takes over when the page says it is safe (was network-first, which downloaded the app
 // again on every open and could mix old and new files). Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v336';
+const CACHE = 'shred-qk-v337';
 const SHELL = [
   'js/build.js', 'js/launch-flags.js', // one build ID and the launch switches (R2, 18 Dec 2026)
   'js/studio-shell.js', // QK Studio preview gate (20 Dec 2026). css/studio.css, fonts/inter and img/studio are not
@@ -181,7 +181,7 @@ const SHELL = [
   'js/fitnessage.js',
   'js/food-ur.js',
   'js/valuebar.js',
-  'js/healthhub.js', 'js/daily-inputs.js',
+  'js/healthhub.js', 'js/daily-inputs.js', 'js/local-day.js', // local-day: the calendar day on the phone clock (25 Dec 2026)
   'js/comprules.js',
   'js/homeplan.js', 'js/homecontext.js', 'js/homestrip.js', 'js/homeview.js', 'js/receipt.js', // Home strip and wording (journey brief, 19 Dec 2026)
   'js/food.js', 'js/food-target.js', // one date-aware meal target for every reader (21 Dec 2026, QK 4.7 B1-4)
@@ -275,6 +275,7 @@ const SHELL = [
   'js/bloods-context.js',
   'js/blood-upload-guard.js', // 23 Dec 2026 (female brief, Layer 2)
   'js/bloods-stage.js',
+  'js/bloods-age.js', 'js/bloods-csv.js', // 25 Dec 2026 (five-star roadmap, Longevity): under-18 gate on the blood screens; spreadsheet file made on the phone
   'js/bloods-coverage.js',
   'js/doctor-summary.js',
   'js/bio-ask.js',
@@ -444,6 +445,11 @@ const SHELL = [
   'js/micro-notes.js',
   // 23 Dec 2026, build 2 (nutrition)
   'js/micros-main.js',
+  'js/micros-supp.js',
+  'js/micros-gap.js',
+  'js/micros-trend.js',
+  'js/micros-target.js',
+  'js/micros-ur.js',
   'js/plan-micros.js',
   'js/adapt-reason.js',
   'js/food-tips.js',
@@ -739,6 +745,15 @@ const stale = async () => {
   }
   return false;
 };
+// 25 Dec 2026 (Pakistan and UAE fit): the phone's data-saver setting. The repair download below fetches the whole
+// build again (about 19 MB of files before compression) without the member asking. With data saver on it now waits a
+// week between repairs instead of a day. [J] 7 days: long enough to matter on a small data bundle, short enough that a
+// forgotten version number still heals. A NEW version (CACHE changed) is not held back by this: an app that is part old
+// and part new is a safety matter, and that download is the browser's own update, which this file does not time.
+// navigator.connection is not offered by every browser (Safari has none): there the setting cannot be read, and
+// nothing changes.
+const dataSaver = () => { try { return self.navigator?.connection?.saveData === true; } catch { return false; } };
+const HEAL_EVERY_MS = 24 * 3600e3, HEAL_EVERY_SAVER_MS = 7 * 24 * 3600e3;
 const lastHeal = async () => { try { const r = await (await caches.open(META)).match('healed-at'); return r ? +(await r.text()) || 0 : 0; } catch { return 0; } };
 // The re-fetched build waits in STAGED and replaces the installed one only when a page starts to load (adopt, below):
 // swapping files under a page that is half-way through loading would be the very mix this is here to prevent.
@@ -746,7 +761,7 @@ const heal = () => {
   if (healing || Date.now() - checkedAt < 10 * 60e3 || self.registration.waiting || self.registration.installing) return healing;
   checkedAt = Date.now();
   return (healing = (async () => {
-    if ((await caches.has(STAGED)) || !(await stale()) || Date.now() - (await lastHeal()) < 24 * 3600e3) return;
+    if ((await caches.has(STAGED)) || !(await stale()) || Date.now() - (await lastHeal()) < (dataSaver() ? HEAL_EVERY_SAVER_MS : HEAL_EVERY_MS)) return;
     const got = await fresh(); // every file, or nothing
     await (await caches.open(META)).put('healed-at', new Response(String(Date.now())));
     const st = await caches.open(STAGED);

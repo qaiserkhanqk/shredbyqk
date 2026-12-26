@@ -4,6 +4,7 @@
 // tests/posturefix.test.mjs.
 
 // Findings that need the most attention come first; the rest keep the order the scan gave them.
+import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 const PRIORITY = ['Forward head posture', 'Rounded shoulders', 'Upper back looks', 'Hips pushed forward', 'Lower back looks', 'Back looks flatter', 'Hip tilt', 'Uneven shoulders'];
 const rank = f => { const i = PRIORITY.findIndex(p => f.title.startsWith(p)); return i < 0 ? PRIORITY.length : i; };
 
@@ -25,7 +26,7 @@ export const needsPhysio = findings => findings.some(f => f.physio);
 /** Days in a row the fix was done, ending today or yesterday. `done` is a set of 'YYYY-MM-DD'. */
 export function streak(done = [], now = new Date()) {
   const has = new Set(done); let n = 0; const d = new Date(now);
-  if (!has.has(d.toISOString().slice(0, 10))) d.setDate(d.getDate() - 1);
-  while (has.has(d.toISOString().slice(0, 10))) { n++; d.setDate(d.getDate() - 1); }
+  if (!has.has(localDay(d))) d.setDate(d.getDate() - 1);
+  while (has.has(localDay(d))) { n++; d.setDate(d.getDate() - 1); }
   return n;
 }

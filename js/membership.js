@@ -12,6 +12,8 @@
 //    a preference or a request for help (the goal-reached flow below leaves it exactly as it was).
 import * as GR from './goalrecord.js';
 import * as OPP from './opportunity.js';
+import { activityGate } from './activity-gate.js';
+import { validSet, keyOf } from './evidence.js';
 
 export const UNAVAILABLE = 'Membership details aren\'t available in the app yet. Ask QK.';
 export const MISSING = 'Not shown in the app yet';
@@ -94,9 +96,10 @@ const dayList = ds => ds.map(d => WEEKDAY[d]).filter(Boolean).join(', ');
 export const NO_BILLING = 'This does not change, pause or cancel any membership or payment.';
 /** The last progress the app can vouch for: real sessions (not demo), the newest one's date, the count in 28 days. */
 export function lastVerified(S, now) {
-  const real = (S?.sessions || []).filter(x => x && !x.demo && x.at > 0 && x.at <= now);
+  // 26 Dec 2026: the shared rule. Deleted, warm-up, aborted and empty sets used to count as verified training days.
+  const real = (S?.sessions || []).filter(x => validSet(x, now));
   if (!real.length) return null;
-  const last = Math.max(...real.map(x => x.at)), days = new Set(real.filter(x => now - x.at < 28 * 864e5).map(x => new Date(x.at).toDateString())).size;
+  const last = Math.max(...real.map(x => x.at)), days = new Set(real.filter(x => now - x.at < 28 * 864e5).map(x => keyOf(x.at))).size;
   return { at: last, days28: days, text: `Last session logged ${day(last)}. ${days} training day${days === 1 ? '' : 's'} logged in the last 4 weeks.` };
 }
 /**
@@ -146,17 +149,45 @@ export function goalPreview(S, choice, now, { synced = false, goalOptions = [], 
   }
   return null;
 }
+/* 26 Dec 2026 (Codex brief 25 Dec, Phase 1, reproduced): with a rehab plan paused for an urgent sign, the summary still
+ * said "Keep training on Monday, Wednesday, Friday". What was achieved is history and stays; what to do next is asked of
+ * the one effective safety decision (js/activity-gate.js) each time the summary is made, shown or saved. Finishing the
+ * plan, a chosen rest or a "recover" answer is not a safety reason and changes nothing here. If the decision cannot be
+ * read, no training advice is given. Finishing never clears a restriction: nothing here writes to one. */
+const HELD_REASONS = new Set(['doctor', 'safety-stop', 'medical', 'warning', 'ill', 'hold']);
+const ILL_LINE = 'Training is on hold while you are unwell. Rest first, and start again when you feel better.';
+const HOLD_LINE = 'Training is on hold right now. See your physio or doctor, or ask your coach, before you train again.';
+const UNSURE_LINE = 'The app could not check your safety status, so it gives no training advice here. Open the app to check before you train.';
+const REHAB_LINE = 'You have a rehab plan running. Follow that first; it decides which exercises suit you now.';
+const STEADY = '• If a week goes off track, start again with one short session. Nothing needs making up.';
+const BACK_OPEN = 'Coming back: open Shred any time. Your history stays on this phone and Training starts from where you are.';
+const BACK_HELD = 'Coming back: open Shred any time. Your history stays on this phone, and any hold stays until it is cleared.';
+/** What the summary may say about training now: { held, next: [lines], back }. */
+export function guidanceNow(S, now) {
+  let why; try { why = activityGate(S, { now }).reasons; } catch { return { held: true, next: [`• ${UNSURE_LINE}`], back: BACK_HELD }; }
+  const hard = why.filter(r => HELD_REASONS.has(r));
+  if (hard.length) return { held: true, next: [`• ${hard.every(r => r === 'ill') ? ILL_LINE : HOLD_LINE}`], back: BACK_HELD };
+  if (why.includes('rehab')) return { held: true, next: [`• ${REHAB_LINE}`], back: BACK_HELD };
+  const days = [...(S?.plan?.days || [])].filter(d => Number.isInteger(d)).sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+  return { held: false, next: [days.length ? `• Keep training on ${dayList(days)}.` : '• Keep moving on the days that suit you.', STEADY], back: BACK_OPEN };
+}
+/** The saved summary as it may be read today: its history word for word, its next steps checked again. null if none. */
+export function savedSummary(S, now) {
+  const text = S?.goalNext?.summary; if (typeof text !== 'string' || !text) return null;
+  const lines = text.split('\n'), i = lines.indexOf('Next steps:'); if (i < 0) return text;
+  const g = guidanceNow(S, now), fresh = [...lines.slice(0, i + 1), ...g.next, g.back, NO_BILLING].join('\n');
+  return fresh === text ? text : `${fresh}\nNext steps checked again on ${day(now)}.`;
+}
 /** A keepable, private plan summary (plain text). Only facts from the phone; nothing is invented. */
 export function planSummary(S, now, { goalText = '' } = {}) {
-  const v = lastVerified(S, now), days = [...(S?.plan?.days || [])].filter(d => Number.isInteger(d)).sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+  const v = lastVerified(S, now), g = guidanceNow(S, now);
   const lines = [
     `Your plan to keep · ${day(now)}`,
     goalText ? `Goal reached: ${goalText}` : 'Goal reached.',
     v ? `Last verified progress: ${v.text}` : 'Last verified progress: no sessions logged in the app.',
     'Next steps:',
-    days.length ? `• Keep training on ${dayList(days)}.` : '• Keep moving on the days that suit you.',
-    '• If a week goes off track, start again with one short session. Nothing needs making up.',
-    'Coming back: open Shred any time. Your history stays on this phone and Training starts from where you are.',
+    ...g.next,
+    g.back,
     NO_BILLING,
   ];
   return { text: lines.join('\n'), lines, private: true };

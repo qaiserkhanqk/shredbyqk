@@ -6,12 +6,24 @@ import { simulateWalker } from './gait.js';
 
 export const DEMO_W = 720, DEMO_H = 600;
 
+// The times a demo lifter must be drawn at to get from `last` to `now` (ms). A slow or stalled screen used to skip whole
+// parts of a rep, so the same demo set counted 10 reps on a quiet computer and as few as 0 on a busy one (26 Dec 2026).
+// Now the missed frames are filled in at 30 a second, the rate of the saved fixture. STALL_MS caps one catch-up; the rest
+// follows on the next frame. Demo only: a real camera is never filled in.
+export const DEMO_STEP = 1000 / 30, STALL_MS = 3000;
+export function demoTimes(last, now) {
+  if (last == null || now - last <= DEMO_STEP * 1.5) return [now];
+  const end = Math.min(now, last + STALL_MS), n = Math.ceil((end - last) / DEMO_STEP - 1e-9);
+  return Array.from({ length: n }, (_, i) => last + (end - last) * (i + 1) / n);
+}
+
 // Hip-thrust set: feet too far for 3 reps, fixed after QK's cue, then fatigue slows the reps.
 const SCRIPT = [[225, .8], [224, .8], [223, .85], [188, .8], [188, .85], [189, .9], [188, 1.0], [188, 1.15], [189, 1.4], [188, 1.6]];
 const ECC = 1.5, PAUSE = .25, HOLD = .7, TOP = -.06, BOTTOM = .84;
 const ease = x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
 
 export class HipThrustDemo {
+  lifter = true; // a lifting set: missed frames are filled in (demoTimes)
   constructor() { this.t0 = null; this.rep = 0; this.footD = SCRIPT[0][0]; this.done = false; }
 
   frame(now) {
@@ -79,6 +91,7 @@ const SQ = { ecc: 1.4, pause: 0.2, con: 1.1, hold: 0.9 };
 const FLOOR = 540, rad = d => d * Math.PI / 180;
 
 export class SquatDemo {
+  lifter = true; // a lifting set: missed frames are filled in (demoTimes)
   constructor() { this.t0 = null; this.rep = 0; this.done = false; }
   frame(now) {
     if (this.t0 == null) { this.t0 = now; this.phaseStart = now + 600; }
@@ -201,6 +214,7 @@ const BP = { ecc: 1.5, pause: 0.25, con: 1.0, hold: 0.8 };
 const BENCH_Y = 380;
 
 export class BenchDemo {
+  lifter = true; // a lifting set: missed frames are filled in (demoTimes)
   constructor() { this.t0 = null; this.rep = 0; this.done = false; this.legs = 0; }
   frame(now) {
     if (this.t0 == null) { this.t0 = now; this.phaseStart = now + 600; }

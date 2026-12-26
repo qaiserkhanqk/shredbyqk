@@ -121,4 +121,43 @@ t('a very high reading holds after an older normal one is added, after an empty 
   H.saveMetab(S, bpForm(120, 78, '2026-12-26'), { now: DEC + 6e5, tz }); assert.equal(lgModel(S, { now: DEC + 7e5, tz }).bp.tier, 'none');
 });
 t('local midnight and month end: the day is the member\'s own', () => { const S = person(), a = at('2026-11-30', '23:59'); H.saveFit(S, inp(days(4, 40, 0, 0)), { now: a, tz }); H.saveFit(S, inp(days(5, 32, 0, 0)), { now: a + 12e4, tz }); assert.deepEqual(S.lg.fitLog.map(r => r.day), ['2026-11-30', '2026-12-01']); });
+/* ---------- the short rows of 25 December (batch 4) join the one history ---------- */
+const E = (o = {}) => person({ lg: { fitHistory: [{ date: '2026-10-01', ecrf: 47.2, band: 'Similar to the 40–49 group average', age: 43, waistCm: 87, rhr: 65, version: 'v1' }, { date: '2026-11-26', ecrf: 50.3, band: 'Similar to the 30–39 group average', age: 43, waistCm: 87, rhr: 65, version: 'v1' }],
+  bpHistory: [{ date: '2026-10-01', dated: true, sys: 128, dia: 84, setting: 'clinic' }, { date: '2026-11-02', dated: false, sys: 190, dia: 124, setting: null }], metHistory: [{ date: '2026-10-01', k: 1, n: 3, flagged: ['waist'], version: 'v1' }], ...o } });
+t('short rows: moved once, with their dates, and the short lists go', () => {
+  const S = E(); assert.equal(H.migrate(S, OPT).added, 4); assert.equal(S.lg.fitHistory, undefined); assert.equal(S.lg.bpHistory, undefined); assert.equal(S.lg.metHistory.length, 1);
+  const once = JSON.stringify(S); assert.equal(H.migrate(S, OPT).added, 0); assert.equal(JSON.stringify(S), once);
+  assert.deepEqual(H.fitHistory(S, OPT).map(r => [r.day, r.result.status, r.result.value.toFixed(3), r.result.detail.pa]), [['2026-10-01', 'ready', '47.214', 0], ['2026-11-26', 'ready', '50.316', 1]]);
+  assert.deepEqual(H.bpHistory(S, OPT).map(r => [r.date, r.sys]), [['2026-10-01', 128], [null, 190]]);
+  assert.ok(S.lg.fitLog.every(r => r.inputs.activity === null), 'no activity answer is made up in the record');
+});
+t('short rows: a figure that fits neither answer, or an older method, stays an earlier estimate', () => {
+  for (const o of [{ ecrf: 44 }, { version: 'v0' }]) { const S = E(); Object.assign(S.lg.fitHistory[1], o); H.migrate(S, OPT); assert.equal(H.fitHistory(S, OPT)[1].result.status, 'previous'); }
+});
+t('short rows: the same check kept twice by that build becomes one record', () => {
+  const S = E({ fit: snap('2026-11-26'), metab: { region: null, bp: { sys: 128, dia: 84, setting: 'clinic', date: '2026-10-01' }, treat: {} } });
+  S.lg.fitHistory[1].ecrf = Math.round(L.fitnessAge({ ...S.lg.fit, sex: 'male' }).value * 10) / 10; H.migrate(S, OPT);
+  assert.deepEqual(H.fitHistory(S, OPT).map(r => r.day), ['2026-10-01', '2026-11-26']); assert.equal(H.bpHistory(S, OPT).length, 2);
+});
+t('short rows: a deleted reading does not come back from a backup made by that build', () => {
+  const S = E({ fit: snap('2026-11-26'), metab: { region: null, bp: { sys: 128, dia: 84, setting: 'clinic', date: '2026-10-01' }, treat: {} } }); S.lg.fitHistory[1].ecrf = Math.round(L.fitnessAge({ ...S.lg.fit, sex: 'male' }).value * 10) / 10;
+  const old = JSON.parse(JSON.stringify(S)); H.migrate(S, OPT); for (const r of H.fitHistory(S, OPT)) H.deleteFit(S, r.id, OPT); for (const r of H.bpHistory(S, OPT)) H.deleteMetab(S, r.id, OPT);
+  const back = H.keepRemovals(S, old); H.migrate(back, OPT); assert.equal(H.fitHistory(back, OPT).length, 0); assert.equal(H.bpHistory(back, OPT).length, 0); assert.equal(back.lg.fitHistory, undefined);
+});
+t('short rows: corrected first, then deleted, it still does not come back from that backup', () => {
+  const S = E({ fit: snap('2026-11-26') }); S.lg.fitHistory[1].ecrf = Math.round(L.fitnessAge({ ...S.lg.fit, sex: 'male' }).value * 10) / 10; const old = JSON.parse(JSON.stringify(S)); H.migrate(S, OPT);
+  for (const r of H.fitHistory(S, OPT)) { H.correctFit(S, r.id, { ...r.inputs, activity: { pick: 'neither' }, waistCm: 91 }, OPT); H.deleteFit(S, r.id, OPT); }
+  const back = H.keepRemovals(S, old); H.migrate(back, OPT); assert.deepEqual(H.fitHistory(back, OPT).map(r => r.day), []);
+});
+t('short rows: a phone that cannot save keeps them as they were; a damaged row is left alone', () => {
+  const S = E(), was = JSON.stringify(S); assert.equal(H.migrateAtStart(S, () => false, { now: DEC }).ok, false); assert.equal(JSON.stringify(S), was);
+  const X = E(); X.lg.fitHistory.push({ date: 'soon', ecrf: 1 }); X.lg.bpHistory = 'junk'; H.migrate(X, OPT); assert.deepEqual(X.lg.fitHistory, [{ date: 'soon', ecrf: 1 }]); assert.equal(X.lg.bpHistory, 'junk'); H.migrate(X, OPT); assert.equal(X.lg.fitLog.length, 2);
+});
+t('short rows: a very high reading among them still counts for safety', () => { const S = E(); H.migrate(S, OPT); assert.equal(lgModel(S, OPT).bp.tier, 'severe'); });
+t('the five-check counts come from the logs, beside the older kept counts, and nothing new is stored', () => {
+  const S = E(), f = (d, sys, w) => ({ region: 'south-asian', waistCm: w, waistDate: d, bp: { sys, dia: 80, setting: 'clinic', date: d }, treat: { bp: false } });
+  H.saveMetab(S, f('2026-11-26', 124, 87), { now: NOV, tz }); H.saveMetab(S, f('2026-12-26', 138, 95), { now: DEC, tz }); const was = JSON.stringify(S);
+  const rows = H.metEarlier(S, (X, o) => lgModel(X, o).met, OPT); assert.deepEqual(rows.map(r => [r.date, r.flagged]), [['2026-10-01', ['waist']], ['2026-11-26', []], ['2026-12-26', ['waist', 'bp']]]); assert.equal(JSON.stringify(S), was);
+});
+
 console.log(`lg-history: ${n} passed (${tz})`);

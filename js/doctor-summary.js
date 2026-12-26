@@ -21,7 +21,7 @@ const txt = (s, n = 160) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' 
 const val = (m, e, unit = e.unit) => { const s = unit === e.unit ? B.shown(e) : { value: B.show(m, unit, e.si), unit }; return `${e.q ? e.q + ' ' : ''}${s.value} ${s.unit}`; };
 const range = (m, e) => (e.lo == null && e.hi == null ? null : `${e.lo != null ? B.show(m, e.unit, e.lo) : ''}${e.lo != null && e.hi != null ? ' to ' : e.hi != null ? 'up to ' : ' and above'}${e.hi != null ? B.show(m, e.unit, e.hi) : ''}`);
 const sameRange = (a, b) => (a.lo ?? null) === (b.lo ?? null) && (a.hi ?? null) === (b.hi ?? null);
-export const SAME = 0.02;
+export const SAME = B.SAME_SHARE; // 25 Dec 2026: the one "about the same" rule (js/bloods.js SAME_SHARE, [J]); was a second line of 0.02 here
 const WHERE = { above: 'above', below: 'below', within: 'inside' };
 const RANK = { urgent: 0, review: 1, outside: 2 };
 
@@ -39,7 +39,7 @@ export function summaryModel(S, { now = Date.now(), conditions = false } = {}) {
     const r = minor && r0.level === 'review' ? { ...r0, level: 'none', text: '' } : r0, e = r.entry, m = r.marker, hasLab = e.lo != null || e.hi != null;
     const before = log.filter(x => x.id === e.id && x.at < e.at && keyOf(x) !== keyOf(e)).sort((a, b) => b.at - a.at).slice(0, 2);
     const prev = before[0] || null, comparable = !!prev && !e.q && !prev.q;
-    const dir = !comparable ? null : Math.abs(e.si - prev.si) <= Math.max(Math.abs(prev.si) * SAME, 1e-9) ? 'about the same' : e.si > prev.si ? 'up' : 'down';
+    const dir = !comparable ? null : ({ same: 'about the same', up: 'up', down: 'down' })[B.moveDir(prev.si, e.si)];
     const row = { id: e.id, name: m.name, value: val(m, e), date: B.dayKey(e.at), labRange: hasLab ? `${range(m, e)} ${e.unit}` : null,
       where: hasLab ? B.whereIn(e.si, { lo: e.lo ?? null, hi: e.hi ?? null }) || 'within' : null, level: r.level, levelText: r.level === 'urgent' || r.level === 'review' ? r.text : '',
       earlier: before.map(x => ({ value: val(m, x, e.unit), date: B.dayKey(x.at) })), direction: dir,

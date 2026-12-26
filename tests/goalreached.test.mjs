@@ -7,7 +7,8 @@ import * as M from '../js/membership.js';
 let n = 0, f = 0; const ok = (m, c) => { n++; if (!c) { f++; console.log('FAIL', m); } else console.log('ok  ', m); };
 
 const NOW = new Date(2026, 11, 17, 10).getTime(), D = 864e5;
-const mk = () => ({ plan: { days: [1, 3, 5], minutes: 40 }, sessions: [{ at: NOW - 2 * D, ex: 'squat' }, { at: NOW - 4 * D, ex: 'row' }, { at: NOW - 40 * D, ex: 'row' }, { at: NOW - D, ex: 'x', demo: true }],
+// 26 Dec 2026: the sets now carry reps, as every saved set does; an empty set is no longer a verified training day.
+const mk = () => ({ plan: { days: [1, 3, 5], minutes: 40 }, sessions: [{ at: NOW - 2 * D, ex: 'squat', reps: 5 }, { at: NOW - 4 * D, ex: 'row', reps: 5 }, { at: NOW - 40 * D, ex: 'row', reps: 5 }, { at: NOW - D, ex: 'x', demo: true, reps: 5 }],
   membership: { source: 'fixture', name: 'Coaching', status: 'active', price: { amount: 100, currency: 'AED', interval: 'month' } } });
 ok('0 the goal preview exists', typeof M.goalPreview === 'function');
 const prev = (S, c, o) => (M.goalPreview ? M.goalPreview(S, c, NOW, o) : null);

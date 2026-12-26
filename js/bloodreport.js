@@ -47,7 +47,7 @@ export function reportModel(S, key, { now = Date.now() } = {}) {
     const prev = earlier.filter(x => x.id === e.id).sort((x, y) => y.at - x.at)[0] || null;
     // Comparable: the earlier value is shown in THIS result's unit; a result with a "<" or ">" sign has no direction.
     const comparable = !!prev && !e.q && !prev.q;
-    const diff = comparable ? e.si - prev.si : null, dir = !comparable ? null : Math.abs(diff) <= Math.max(Math.abs(prev.si) * 0.02, 1e-9) ? 'same' : diff > 0 ? 'up' : 'down';
+    const diff = comparable ? e.si - prev.si : null, dir = !comparable ? null : B.moveDir(prev.si, e.si); // the one "about the same" rule (js/bloods.js SAME_SHARE)
     return { id: e.id, name: m.name, group: m.group, value: valText(m, e), unit: e.unit, q: e.q || '', si: e.si,
       labRange: rangeText(m, e), where: hasLab ? B.whereIn(e.si, { lo: e.lo ?? null, hi: e.hi ?? null }) || 'within' : null,
       level: a.level === 'urgent' || a.level === 'review' ? a.level : hasLab ? a.level : 'no-range', levelText: a.level === 'urgent' || a.level === 'review' ? a.text : '',

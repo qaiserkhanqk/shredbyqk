@@ -42,6 +42,18 @@ Every default is the behaviour the app had before the switch existed. Turning on
 | `irRoutes` | **off** | Activating any of the 200 proposed routes. Off because none has a signed clinical record. | `js/ir-catalogue.js` |
 | `irSportLoadRules` | **off** | Acting on reported sport load. Off because there are no signed workload values. | `js/ir-load.js` |
 | `irService` | **off** | Case states and a named reviewer. Off because no provider is connected; every plan reads "unmonitored". | `js/ir-service.js` |
+| `lgEarlier` | **off** | "Earlier results of the five checks" on Metabolic Health, newest first, with no comparison. Worked out from the one dated history (26 Dec 2026). Fitness checks and blood pressure readings have their own lists on those screens and do not need this switch. Off: the list is not shown and nothing is lost. | `js/lg-ui.js` (`earlierHTML`), `js/lg-history.js` (`metEarlier`) |
+| `bioChange` | **off** | Longevity roadmap, 25 Dec 2026. Biological Age: "What changed since your last estimate": which of the nine results pushed the estimate up or down between two tests, from the same equation, with no new number. Off: not shown. | `js/lg-ui.js` (`bioChangeHTML`), `js/lg-core.js` (`bioChange`) |
+| `sampleDateFix` | **off** | Longevity roadmap, 25 Dec 2026. "Wrong sample date?" on an open blood report: moves every result of that one sample to the right day; the earlier date is kept as history. Off: no button (the per-result Edit on the Bloods page is unchanged). | `js/bloodreport-ui.js`, `js/bloods-stage.js` (`correctCollectionDate`) |
+| `bloodCsv` | **off** | Longevity roadmap, 25 Dec 2026. "Your results as a spreadsheet file" on the Bloods page: a CSV of confirmed results and the lab's own ranges, made on the phone and saved by the phone. Nothing is uploaded. Off: no card. | `js/bloods-ui.js`, `js/bloods-csv.js` |
+| `faithReminders` | **off** | 25 Dec 2026 (Pakistan and UAE fit). On: for a member who has switched prayer times on herself, a training reminder that would land on a prayer time (20 minutes), on Friday prayer (30 minutes before Dhuhr to 60 after) or, in Ramadan mode, on iftar (30 minutes before Maghrib to 45 after) goes out when that window ends. The session is not moved. All five lengths are [J]. Off: reminders go out at the times they always did. A member with prayer times off sees no change either way. | `js/reminders.js` (`faithWindows`, `faithShift`), read in `js/app.js` (`faithOn`) |
+| `microsSupplements` | **off** | New on 25 Dec 2026 (five-star roadmap, micronutrients): the member's own supplements shown beside the food figures on the "Vitamins and minerals" card, and one line when food and supplements together pass an upper level. Off: the card reads food only, as it always has. Waits for QK. | `js/micros-supp.js`, `js/food.js`, `js/micros-ui.js` |
+| `microsGapFoods` | **off** | New on 25 Dec 2026 (micronutrients, second round): on the "Vitamins and minerals" card, everyday foods for the main nutrients the member's 7-day average runs under (below 80% of the reference amount, judgement), with her diet, allergy, halal and condition rules applied. Food only: it never names a supplement. Off: no such block. Waits for QK. | `js/micros-gap.js`, `js/micros-ui.js`, `js/food.js` |
+| `microsTrend` | **off** | New on 25 Dec 2026: a "Weeks" view on the card, the last 4 or 12 weeks of the eight main nutrients, one bar a week. A week with fewer than 3 complete food days is left empty. Off: "Today" and "7-day average" only, as before. Waits for QK. | `js/micros-trend.js`, `js/micros-ui.js` |
+| `microsPackagedSodium` | **off** | New on 25 Dec 2026: a scanned packaged food's own label salt (as sodium, salt ÷ 2.5) counts in the card's sodium line. The figure is saved on the log entry from 25 Dec whether the switch is on or off; the switch only decides whether the card adds it. Off: the sodium line is as before. Waits for QK. | `js/micros-main.js`, `js/nutrition.js`, `js/food.js`, `js/micros-ui.js` |
+| `microsUrdu` | **off** | New on 25 Dec 2026: the card's own lines in Urdu when the member reads the app in Urdu. **The Urdu has not been read by a native reader.** Off: the card stays in English, as before. Waits for QK and the Urdu reader. | `js/micros-ur.js`, `js/micros-ui.js` |
+| `microsDoctorTargets` | **off** | New on 25 Dec 2026: opening a nutrient on the card offers a field for the daily target the member's own doctor or dietitian gave her. That row (and the foods block, if on) is then measured against her figure and says so. The app refuses a figure that is far from the general amount (ten times over or under) or above an adult upper level it holds, and asks her to check it. Off: no field, and a saved target is ignored. Waits for QK. | `js/micros-target.js`, `js/micros-ui.js`, `js/food.js` |
+| `suppCheckFullFood` | **off** | New on 25 Dec 2026: "Check what I take" would read its "You likely get enough from food" from every recipe ingredient with a figure, not only 10 plain foods. **This changes supplement verdicts (B12, magnesium, zinc), so it must stay off until a clinician has agreed it.** Off: the check is exactly as before. | `js/suppcheck.js`, `js/suppcheck-ui.js`, `js/food.js` |
 | `render3d` | on | 3D anatomy rendering. Not a new switch: it is `MOVEMENT_FLAGS.anatomyViewer` in `js/move-contract.js`, listed here so there is one list. | `js/move-contract.js` |
 | `irLaterEntryPreview` | **off** | Nothing while off. On, the plan screen may *show* (never commit) a later-phase start, and only for a condition with a signed entry table in `js/ir-entry.js`. No table exists, so on or off every plan starts in phase 1. Needs clinician sign-off before it is switched on. | `js/ir-entry.js`, `js/ir-camera-ui.js` |
 | `longevityHistory` | on | Saving, correcting and confirming Fitness Age checks (26 Dec 2026). Off: read-only. Saved results and dates stay visible on both screens; the older sum that disagreed never comes back. | `js/lg-ui.js`, `js/fitage-ui.js` |
@@ -58,6 +70,15 @@ Laboratory switches (18 Dec 2026, now on, owner preview card can turn each off):
 map, joined-up week, story and brain regions inside Review my body; needs bodyReview; lab code fetched only when on),
 `kneeModel` (articulated knee drawing on knee rehab plans; needs physio review), `viewerLarge` (larger anatomy viewer
 with views, report view and full screen) and `homeCalendar` (this week under the date on Home). See `docs/twin/LAB-REPORT.md`.
+
+**Not a switch, on purpose:** the under-18 gate on the blood screens (`js/bloods-age.js`, 25 Dec 2026) is a safety gate.
+It is always on and cannot be turned off from here.
+
+**Switching a Longevity switch on (QK's decision):** set it to `true` in `LAUNCH_FLAGS` in `js/launch-flags.js`, run
+`node tests/launch-flags.test.mjs`, `node tests/lg-history.test.mjs`, `node tests/bloods-csv.test.mjs`,
+`node tests/bloods-datefix.test.mjs` and `node tests/lg-buildout-ui.cjs` (three of their checks assert "ships off" and
+must be updated with a dated note in the same change), then release as usual. To try one on a single phone first:
+`localStorage['shred_launch_flags_v1'] = '{"lgEarlier":true,"bioChange":true,"sampleDateFix":true,"bloodCsv":true}'`.
 
 ### Testing on one phone
 
@@ -85,6 +106,13 @@ reads the switch (see above); check the leaderboard tests before relying on it.
 
 **Roll back `studioShell`:** it ships off. If it was turned on by default later, set `studioShell: false` in
 `js/launch-flags.js`; a phone with a saved owner switch keeps its own value (clear `shred_launch_flags_v1`).
+
+**Roll back `lgEarlier`, `bioChange`, `sampleDateFix` or `bloodCsv`:** `js/launch-flags.js`, set it back to `false`. The
+screen returns to what it was. Nothing a member saved is lost: the dated rows behind `lgEarlier` stay on the phone, a
+sample whose date was corrected stays corrected (the earlier date is in its history), and a file already downloaded is
+the member's own copy.
+**Roll back `faithReminders`:** it ships off. If it was turned on later, set `faithReminders: false` in
+`js/launch-flags.js`. Reminders already scheduled on a phone are replaced the next time the app is opened.
 
 **Roll back `render3d`:** `js/move-contract.js`, set `anatomyViewer: false` in `MOVEMENT_FLAGS`. The 3D buttons and
 replays disappear; the 2D screens and all numbers are unchanged.

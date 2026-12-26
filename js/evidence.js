@@ -14,7 +14,7 @@
 import { targets } from './nutrition.js';
 import { visibleTests } from './fitnessage.js';
 import { opportunityFacts } from './workout-evidence.js';
-import { daysOn } from './opportunity.js';
+import { daysOn, pauseOn } from './opportunity.js';
 
 export const EVIDENCE_VERSION = 1;
 const DAY = 864e5;
@@ -98,8 +98,10 @@ export function trainGoal(S = {}) {
 /** A logged set or session that may count: not demo/preview/guided/warm-up/aborted, has real work, valid time. */
 // Guided entries (a follow-along video, a timed hold, a run) are written only when finished (js/app.js, js/run-ui.js),
 // so they count as training even with 0 reps. Warm-up sets (type 'W') never count.
+// 26 Dec 2026 (Codex brief 25 Dec, Phase 3): a deleted, draft or unconfirmed set passed here although recordWhy refused
+// it, so a deleted squat still showed as a personal best. isVoid is the shared part of both.
 export function validSet(s, now = Date.now()) {
-  return !!s && !s.demo && !s.preview && !s.aborted && !s.invalid && s.type !== 'W' && ok(s.at, now)
+  return !!s && !isVoid(s) && s.type !== 'W' && ok(s.at, now)
     && (s.guided === true || (num(s.reps) || 0) > 0 || (num(s.secs) || 0) > 0 || (num(s.mins) || 0) > 0 || (num(s.km) || 0) > 0);
 }
 /** Any other logged record (class, run, calm session, "did you train?" answer, recovery action, food entry) that may
@@ -121,6 +123,9 @@ export function validRecord(x, now = Date.now()) { return recordWhy('record', x,
 const isDeleted = x => !!x.deleted || x.deletedAt != null || x.status === 'deleted';
 const isDraft = x => x.draft === true || x.status === 'draft';
 const isUnconfirmed = x => x.unconfirmed === true || x.confirmed === false || x.status === 'unconfirmed' || x.status === 'pending';
+/** Marked as not a real, finished, confirmed record, whatever its date: demo, preview, aborted, deleted, invalid, draft
+ *  or unconfirmed. For readers that compare stored sets (js/bests.js) and need no clock. */
+export const isVoid = x => !x || !!(x.demo || x.preview || x.aborted || isDeleted(x) || x.invalid || isDraft(x) || isUnconfirmed(x));
 // Legacy imports can hold numeric strings; blank strings, booleans and containers are not numbers.
 const scalar = v => (typeof v === 'number' || (typeof v === 'string' && v.trim())) ? num(v) : null;
 /** A meal's calories and protein when both are real, non-negative numbers; otherwise null (missing, never 0). */
@@ -275,7 +280,7 @@ export function scheduleOn(S = {}, key) {
  *  rehab programme paused after a warning sign. Nothing planned counts as missed on a hold day. */
 export function holdOn(S = {}, key, tz) {
   if ((S.holdDays || []).includes(key)) return 'hold';
-  const p = S.opps?.pause; if (p?.kind === 'pause' && key >= p.from && (!p.until || key <= p.until)) return 'pause';
+  if (pauseOn(S, key)?.kind === 'pause') return 'pause'; // 26 Dec 2026: earlier breaks count too (js/opportunity.js)
   if (S.dayBrain?.days?.[key]?.ill) return 'ill';
   const rp = S.rehab?.active?.paused; if (rp && ok(rp.at, Infinity) && key >= keyOf(rp.at, tz)) return 'medical';
   return null;

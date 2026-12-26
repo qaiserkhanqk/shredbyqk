@@ -59,7 +59,12 @@ function member() {
     dna: { note: word('longevity'), file: word('longevity') }, specialist: [{ kind: 'dexa', note: word('longevity'), at: NOW - DAY }] };
   S.bloodPlan = { v: 1, markers: { vitd: { why: word('bloodPlan'), band: 'low', side: 'low', sampleAt: NOW - 20 * DAY, retestAt: NOW + 60 * DAY }, ferritin: { why: word('bloodPlan') + 'FERR', band: 'low', side: 'low', sampleAt: NOW - 20 * DAY } },
     changes: { a: { key: 'a', rule: 'vitd', area: 'food', text: word('bloodPlan'), why: word('bloodPlan'), since: NOW - 19 * DAY }, f: { key: 'f', rule: 'ferritin', area: 'food', text: word('bloodPlan') + 'FERR', why: 'x', since: NOW - 19 * DAY } }, holdUntil: NOW + 5 * DAY };
-  S.lg = { fit: { date: dayKey(NOW - DAY), activity: { note: word('lg') }, rhr: num('lg') }, metab: { waist: num('lg'), waistDate: dayKey(NOW - DAY), bp: { sys: 139, dia: 89, date: dayKey(NOW - DAY) }, treat: { bp: true, note: word('lg') } }, hidden: { [word('lg')]: true } };
+  S.lg = { fit: { date: dayKey(NOW - DAY), activity: { note: word('lg') }, rhr: num('lg') }, metab: { waist: num('lg'), waistDate: dayKey(NOW - DAY), bp: { sys: 139, dia: 89, date: dayKey(NOW - DAY) }, treat: { bp: true, note: word('lg') } }, hidden: { [word('lg')]: true },
+    // 2026-12-25 (five-star roadmap, Longevity gap 2): the dated rows a save now keeps. Added so the same check that
+    // guards the inputs also proves these rows never reach a payload. Nothing was removed from this test.
+    fitHistory: [{ date: dayKey(NOW - 40 * DAY), ecrf: num('lg'), band: word('lg'), age: 31, waistCm: num('lg'), rhr: num('lg'), version: 'v1' }],
+    bpHistory: [{ date: dayKey(NOW - 40 * DAY), dated: true, sys: 139, dia: 89, setting: word('lg') }],
+    metHistory: [{ date: dayKey(NOW - 40 * DAY), k: 2, n: 5, flagged: [word('lg')], version: 'v1' }] };
   S.hormones = { strips: [{ date: dayKey(NOW - DAY), kind: 'lh', value: num('hormones'), note: word('hormones') }, { date: dayKey(NOW - DAY), kind: 'bbt', value: 36.61, source: 'typed' }] };
   S.cycleFlag = { irregular: true, note: word('cycleFlag'), at: NOW - DAY };
   S.family = { members: [{ id: 'm1', relation: 'mother', conditions: [{ id: 'diabetes2', name: word('family'), onsetAge: 51 }], note: word('family') }], note: word('family') };
@@ -140,8 +145,8 @@ for (const [label, keys] of Object.entries(NEVER)) {
   const hit = keys.filter(k => A.left.includes(k));
   ok(`never sent: ${label}`, !hit.length, hit.join(', '));
 }
-ok('ferritin never leaves (value 13.37, marker or name)', !/13\.37|FERR|ferritin/i.test(A.sent), (A.sent.match(/.{60}(13\.37|FERR|ferritin).{60}/i) || [])[0]);
-ok('no blood value leaves with the switch off', !/17\.71|(?<![\d.])6\.66(?!\d)|vitd|hba1c/i.test(A.sent), (A.sent.match(/.{60}(17\.71|(?<![\d.])6\.66(?!\d)|vitd|hba1c).{60}/i) || [])[0]);
+ok('ferritin never leaves (value 13.37, marker or name)', !/13\.37(?!\d)|FERR|ferritin/i.test(A.sent), (A.sent.match(/.{60}(13\.37(?!\d)|FERR|ferritin).{60}/i) || [])[0]);
+ok('no blood value leaves with the switch off', !/17\.71(?!\d)|(?<![\d.])6\.66(?!\d)|vitd|hba1c/i.test(A.sent), (A.sent.match(/.{60}(17\.71(?!\d)|(?<![\d.])6\.66(?!\d)|vitd|hba1c).{60}/i) || [])[0]);
 // "Trained without the camera" check-ins: the time only. The whole stored object used to be sent (data: c), so
 // anything a later version kept beside the time would have gone to the coach unnoticed (fixed 22 Dec 2026).
 const checkRows = A.srv.calls.filter(c => c.path === '/rest/v1/checkins').flatMap(c => JSON.parse(c.body));
@@ -152,7 +157,7 @@ ok('no mood note, face or energy value leaves', !A.sent.includes(word('moodLog')
 ok('the profile\'s medical and cycle notes are not sent', !A.sent.includes(word('profile')), (A.sent.match(/.{80}ZQprofileQZ.{40}/) || [])[0]);
 // 23 Dec 2026: waist to height (js/whtr.js). The waist reading and its copy on the profile stay on the phone.
 ok('the waist reading, and its copy on the profile, are not sent', !/97\.31|waistCm|waistAt|"waist"/.test(A.sent), (A.sent.match(/.{60}(97\.31|waistCm|waistAt|"waist").{40}/) || [])[0]);
-ok('nothing with a marker was written to the console', !logged.some(l => /ZQ\w+QZ|41000\d\d|13\.37|17\.71/.test(l)), logged.find(l => /ZQ\w+QZ|41000\d\d|13\.37|17\.71/.test(l)));
+ok('nothing with a marker was written to the console', !logged.some(l => /ZQ\w+QZ|41000\d\d|13\.37(?!\d)|17\.71(?!\d)/.test(l)), logged.find(l => /ZQ\w+QZ|41000\d\d|13\.37(?!\d)|17\.71(?!\d)/.test(l)));
 ok('console lines during a sync are short notes, never a whole record', logged.every(l => l.length < 300), logged.find(l => l.length >= 300));
 
 /* 3. The upload map: every key that left is listed above on purpose. */
@@ -169,11 +174,16 @@ ok('no unclassified key left the phone', !unclassified.length, unclassified.join
 // and the checks below run with the switch explicitly on.
 // 22 Dec 2026: the 6.66 pattern now ignores digits inside a longer number; it used to match the '26.663Z' of a timestamp
 // about once in 40 runs. A stand-alone 6.66 is still caught.
+// 26 Dec 2026: 17.71 and 13.37 get the same guard, for the same reason: a save at 06:22:17.713Z read as the vitamin D value.
+// Proved with the clock fixed at that instant. The two lines below show the value itself is still caught, however it is sent.
+{ const D = /17\.71(?!\d)/, F = /13\.37(?!\d)/;
+  ok('the value checks still catch a real value', ['{"value":17.71,', '"17.71"', '17.71 ng/mL', '17.71'].every(x => D.test(x)) && ['{"value":13.37}', '13.37 ng/mL'].every(x => F.test(x)));
+  ok('…and not a clock time', !D.test('2026-12-26T06:22:17.713Z') && !F.test('2026-12-26T06:22:13.379Z')); }
 const B0 = await run();
-ok('bloods switch never touched: nothing about bloods leaves', !B0.sent.includes(word('bloodPlan')) && !/13\.37|FERR|ferritin|17\.71/i.test(B0.sent) && B0.left.filter(k => !A.left.includes(k)).length === 0, B0.left.filter(k => !A.left.includes(k)).join(', '));
+ok('bloods switch never touched: nothing about bloods leaves', !B0.sent.includes(word('bloodPlan')) && !/13\.37(?!\d)|FERR|ferritin|17\.71(?!\d)/i.test(B0.sent) && B0.left.filter(k => !A.left.includes(k)).length === 0, B0.left.filter(k => !A.left.includes(k)).join(', '));
 const B = await run(S => { S.profile.shareBloods = true; S.profile.shareBloodsAt = NOW; });
-ok('bloods switch on: the blood plan goes, ferritin still does not', B.sent.includes(word('bloodPlan')) && !/13\.37|FERR|ferritin/i.test(B.sent), (B.sent.match(/.{60}(13\.37|FERR|ferritin).{60}/i) || [])[0]);
-ok('bloods switch on: raw values, the lab name, DNA and specialist notes still stay', !/17\.71|(?<![\d.])6\.66(?!\d)/.test(B.sent) && !B.sent.includes(word('longevity')));
+ok('bloods switch on: the blood plan goes, ferritin still does not', B.sent.includes(word('bloodPlan')) && !/13\.37(?!\d)|FERR|ferritin/i.test(B.sent), (B.sent.match(/.{60}(13\.37(?!\d)|FERR|ferritin).{60}/i) || [])[0]);
+ok('bloods switch on: raw values, the lab name, DNA and specialist notes still stay', !/17\.71(?!\d)|(?<![\d.])6\.66(?!\d)/.test(B.sent) && !B.sent.includes(word('longevity')));
 ok('bloods switch on opens nothing else', B.left.filter(k => !A.left.includes(k)).every(k => k === 'bloodPlan'), B.left.filter(k => !A.left.includes(k)).join(', '));
 
 const C = await run(S => { S.profile.shareBloods = false; S.profile.shareMoodLow = true; delete S.moodCare; });

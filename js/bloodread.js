@@ -549,6 +549,7 @@ export function findReportDate(lines = [], now = Date.now()) {
   return ds.slice().sort((a, b) => RANK[a.kind] - RANK[b.kind] || count(b) - count(a) || a.at - b.at)[0];
 }
 
-/** When to ask again: a month after the report (QK: "follow up after one month, ask if they've done their blood work"). */
+/** When to ask again: a month after the report (QK: "follow up after one month, ask if they've done their blood work").
+ *  [Q] 30 days is QK's rule, quoted above. Reminder timing only. */
 export const FOLLOW_UP_DAYS = 30;
 export const followUpDue = (lastAt, now = Date.now()) => !!lastAt && now - lastAt >= FOLLOW_UP_DAYS * 864e5;

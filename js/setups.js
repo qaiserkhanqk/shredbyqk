@@ -21,13 +21,24 @@ export const DEFAULTS = Object.freeze({ home: Object.freeze({ equip: ['dumbbells
 // "Just today" kit from "Something changed?" (QK master prompt rev 3, 17 Dec 2026): profile.setupToday = { key, day }
 // (day = Date#toDateString). It applies on that date only and never changes the setup chosen for every day.
 const todayOnly = (profile, now) => (profile.setupToday && profile.setupToday.day === new Date(now).toDateString() && SETUPS.some(s => s.key === profile.setupToday.key) ? profile.setupToday.key : null);
-export const setupKey = (profile = {}, now = Date.now()) => todayOnly(profile, now) || (SETUPS.some(s => s.key === profile.setup) ? profile.setup : 'gym');
+// 25 Dec 2026 (Pakistan and UAE fit): what the member said at sign-up reaches the set-ups. Sign-up asks "Gym or Home",
+// then at home "Nothing · Dumbbells · Bands" (profile.trainPlace: gym | none | dumbbells | bands). That answer chose
+// the programme but never reached this file: a member who said "Home, nothing" still started on the Gym set-up, and
+// her Home set-up assumed dumbbells and bands. Now, until she picks a set-up or edits the Home list herself:
+//   - the set-up in use is Home when she said she trains at home;
+//   - the Home list is exactly what she said: nothing (bodyweight only), dumbbells, or bands.
+// Anything she has chosen since (profile.setup, profile.setups.home) always wins; nothing saved is changed.
+const HOME_KIT = Object.freeze({ none: [], dumbbells: ['dumbbells'], bands: ['bands'] });
+/** The Home kit said at sign-up, or null when she said Gym or nothing yet. */
+export const signupHomeKit = (profile = {}) => (Object.hasOwn(HOME_KIT, profile.trainPlace) ? HOME_KIT[profile.trainPlace] : null);
+export const setupKey = (profile = {}, now = Date.now()) => todayOnly(profile, now) || (SETUPS.some(s => s.key === profile.setup) ? profile.setup : signupHomeKit(profile) ? 'home' : 'gym');
 export const setupLabel = key => SETUPS.find(s => s.key === key)?.label || 'Gym';
 
 /** One setup's settings: { equip: [keys], dbMax } (Gym reads the existing profile fields). */
 export function setupOf(profile = {}, key = setupKey(profile)) {
   if (key === 'gym') return { equip: profile.equip || [], dbMax: profile.maxKg?.dumbbells || null, full: !(profile.equip || []).length };
-  const c = profile.setups?.[key] || DEFAULTS[key] || { equip: [] };
+  const said = key === 'home' && !profile.setups?.home ? signupHomeKit(profile) : null; // sign-up's answer, until she edits the Home list
+  const c = profile.setups?.[key] || (said ? { equip: said, dbMax: null } : DEFAULTS[key]) || { equip: [] };
   return { equip: [...(c.equip || [])], dbMax: c.dbMax || null, full: false };
 }
 

@@ -11,6 +11,10 @@
 // still finds the newest reading (and its blood pressure hold) after a rollback. They are never the source once their
 // content is in a log. An older build that writes to them is picked up as a new record by its content.
 //
+// S.lg.fitHistory and S.lg.bpHistory are the short rows kept by the build of 25 Dec 2026 (one per day, rounded, no activity
+// answer). migrate() moves them into the logs once and drops the lists, so there is one history. S.lg.metHistory held
+// counts, not measurements: its rows are still read for days before the logs begin, and nothing is added to it.
+//
 // A deleted record keeps its id and date and loses its values, so an old backup or window cannot bring it back.
 import * as L from './lg-core.js';
 import * as FA from './fitnessage.js';
@@ -49,7 +53,7 @@ function sharedRec(t, tz) {
 }
 function privateRec(t) {
   if (!t.id || !isDay(t.day)) return null;
-  return { id: t.id, store: 'private', at: fin(t.at) ? t.at : null, day: t.day, saved: t.savedAt || t.at || 0, deleted: !!t.deleted, unusable: false, rev: t.rev || 1, trail: list(t.trail), raw: t, fitnessAge: null, vo2: null,
+  return { id: t.id, store: 'private', at: fin(t.at) ? t.at : null, day: t.day, saved: t.savedAt || t.at || 0, deleted: !!t.deleted, unusable: false, rev: t.rev || 1, trail: list(t.trail), raw: t, fitnessAge: null, vo2: fin(t.kept?.ecrf) ? t.kept.ecrf : null,
     inputs: t.deleted ? fitInputs({}) : fitInputs(t.inputs || {}) };
 }
 /** The old single snapshot, read as a record while it is not in the log yet. An undated one has no place in time. */
@@ -65,6 +69,13 @@ const byDate = (a, b) => (a.day || '').localeCompare(b.day || '') || (a.at ?? 0)
 export function evaluateFit(S, rec) {
   if (rec.store === 'shared' && !isObj(rec.raw.activity)) return L.resultOf(L.FIT_METHOD, L.FIT_VERSION, { status: 'previous', reason: 'activity-question-changed', sampleDate: rec.day, units: 'band', action: { id: 'confirm-activity', label: 'Confirm activity' } });
   const i = rec.inputs;
+  if (isObj(rec.raw.kept) && !isObj(i.activity)) {
+    // A short row: its result was shown on the day, its answer was not kept. The sum has only two outcomes for one body,
+    // about 3 apart, so the kept figure says which it was. If neither fits, it stays an earlier estimate.
+    const sex = i.sex || S?.profile?.sex, pa = L.FIT_EQ[sex] && rec.raw.v === L.FIT_VERSION ? [0, 1].filter(p => Math.abs(L.ecrf({ ...i, sex, pa: p }) - rec.raw.kept.ecrf) <= 0.0501) : [];
+    if (pa.length === 1) return L.fitnessAge({ ...i, sex, activity: { pick: pa[0] ? 'moderate' : 'neither' }, date: rec.day, pregnant: pregnantNow(S) });
+    return L.resultOf(L.FIT_METHOD, L.FIT_VERSION, { status: 'previous', reason: 'answer-not-kept', sampleDate: rec.day, units: 'band', action: { id: 'confirm-activity', label: 'Confirm activity' } });
+  }
   return L.fitnessAge({ ...i, sex: i.sex || S?.profile?.sex, date: rec.day, pregnant: pregnantNow(S) });
 }
 /** Every Fitness Age record the member may see, oldest first, each with its result. Deleted, future and broken ones are left out. */
@@ -141,7 +152,7 @@ export function correctFit(S, id, inputs, { now = Date.now(), tz = tzOf(S), fill
   const i = fitInputs(inputs);
   if (f.store === 'private') {
     const was = fitInputs(f.rec.inputs || {}); if (sameInputs(was, i)) return true;
-    f.rec.trail = [...list(f.rec.trail), { at: now, was }]; f.rec.inputs = i; mirrorFit(S);
+    keepAlias(S, f.rec); f.rec.trail = [...list(f.rec.trail), { at: now, was }]; f.rec.inputs = i; mirrorFit(S);
   } else {
     const { trail, ...was } = f.rec, next = fill(i); if (!next) return false;
     f.rec.trail = [...list(trail), { at: now, was }]; f.rec.id ||= `fa-${f.rec.at}`; Object.assign(f.rec, next, extra);
@@ -169,11 +180,14 @@ function noteDue(S, at) {
   const last = [...list(S.fitage).map(t => sharedRec(t, at.tz)), ...list(S.lg?.fitLog).map(privateRec)].filter(r => r && !r.deleted && r.day).sort(byDate).at(-1);
   if (last) (S.longevity.due ||= {}).fitage = (last.at ?? Date.parse(`${last.day}T12:00:00Z`)) + CONFIRM_DAYS * DAY; else if (S.longevity.due) delete S.longevity.due.fitage;
 }
-const TOMB = ['id', 'at', 'day', 'tz'];
+const TOMB = ['id', 'at', 'day', 'tz', 'alias']; // alias: the id its short row of 25 Dec would get, so an old backup's copy stays deleted too
+/** The id the 25 Dec short row of this check would get, kept from before any correction. */
+const keepAlias = (S, rec) => { if (rec.alias || rec.kept) return; const i = rec.inputs || {}; rec.alias = earlyFitId({ date: rec.day, ecrf: roundedFit(S, i), age: i.age, waistCm: i.waistCm, rhr: i.rhr }); };
 const bury = (rec, now) => { for (const k of Object.keys(rec)) if (!TOMB.includes(k)) delete rec[k]; rec.deleted = true; rec.deletedAt = now; };
 export function deleteFit(S, id, { now = Date.now(), tz = tzOf(S) } = {}) {
   migrate(S, { now, tz });
   const f = findFit(S, id); if (!f) return false;
+  if (f.store === 'private') keepAlias(S, f.rec);
   f.rec.id ||= id; bury(f.rec, now); if (f.store === 'private') mirrorFit(S); noteDue(S, { now, tz });
   return true;
 }
@@ -241,7 +255,35 @@ export function setBpSymptoms(S, yes, { now = Date.now(), tz = tzOf(S) } = {}) {
 export function deleteMetab(S, id, { now = Date.now(), tz = tzOf(S) } = {}) {
   migrate(S, { now, tz });
   const rec = [...list(S.lg.bpLog), ...list(S.lg.metabLog)].find(r => r.id === id); if (!rec) return false;
+  if (list(S.lg.bpLog).includes(rec)) rec.alias = earlyBpId({ ...bpVals(rec), date: rec.date || L.localDate(rec.savedAt, tz), dated: !!rec.date });
   bury(rec, now); mirrorMetab(S, { now, tz }); return true;
+}
+
+/* ------------------------------------------------ The short rows of 25 Dec 2026 ------------------------------------------------ */
+const earlyFitId = r => `fit-early-${hash([r.date, r.ecrf, r.age ?? null, r.waistCm ?? null, r.rhr ?? null])}`;
+const earlyBpId = r => `bp-early-${hash([r.date, !!r.dated, r.sys, r.dia, r.setting || null])}`;
+const noon = d => Date.parse(`${d}T12:00:00Z`);
+const goodFit = r => isDay(r.date) && fin(r.ecrf), goodBp = r => isDay(r.date) && fin(r.sys) && fin(r.dia);
+const roundedFit = (S, i) => { const r = L.fitnessAge({ ...i, sex: i.sex || S?.profile?.sex }); return fin(r.detail?.ecrf) ? Math.round(r.detail.ecrf * 10) / 10 : null; };
+function earlyRows(S, lg, p) {
+  const known = k => new Set(list(lg[k]).flatMap(r => [r.id, r.alias])), fk = known('fitLog'), bk = known('bpLog');
+  const fits = [...list(lg.fitLog).filter(r => !r.deleted), ...(p.fit ? [p.fit] : [])], bps = [...list(lg.bpLog).filter(r => !r.deleted), ...(p.bp ? [p.bp] : [])];
+  const sameFit = r => fits.some(x => x.day === r.date && x.inputs?.waistCm === (r.waistCm ?? null) && x.inputs?.rhr === (r.rhr ?? null) && (x.kept?.ecrf ?? roundedFit(S, x.inputs)) === r.ecrf);
+  const fit = list(lg.fitHistory).filter(goodFit).map(r => ({ r, id: earlyFitId(r) })).filter(({ r, id }) => !fk.has(id) && !sameFit(r))
+    .map(({ r, id }) => ({ id, at: null, day: r.date, src: 'earlier', method: L.FIT_METHOD, v: r.version || L.FIT_VERSION, units: 'cm,bpm', inputs: fitInputs({ age: r.age, waistCm: r.waistCm, rhr: r.rhr, rhrProtocol: 'seated-rest' }), kept: { ecrf: r.ecrf, band: r.band ?? null }, rev: 1, savedAt: noon(r.date) }));
+  const bp = list(lg.bpHistory).filter(goodBp).map(r => ({ v: bpVals({ ...r, date: r.dated ? r.date : null }), id: earlyBpId(r), day: r.date })).filter(({ v, id }) => !bk.has(id) && !bps.some(x => sameBp(x, v)))
+    .map(({ v, id, day }) => ({ id, src: 'earlier', ...v, rev: 1, savedAt: noon(day) }));
+  return { fit, bp, lists: [['fitHistory', goodFit], ['bpHistory', goodBp]].filter(([k]) => lg[k] !== undefined) };
+}
+/** The five-check count on each day something was saved, worked out again from the logs. model(S, { now, tz }): the metabolic result. */
+export function metEarlier(S, model, { now = Date.now(), tz = tzOf(S) } = {}) {
+  const lg = S?.lg || {}, logs = ['metabLog', 'bpLog'], rows = new Map(list(lg.metHistory).filter(r => isDay(r.date) && fin(r.k) && fin(r.n)).map(r => [r.date, r]));
+  const last = new Map(); for (const r of logs.flatMap(k => list(lg[k]))) if (!r.deleted && r.src !== 'earlier' && r.src !== 'migrated' && fin(r.savedAt) && r.savedAt <= now) { const d = L.localDate(r.savedAt, tz); last.set(d, Math.max(last.get(d) || 0, r.savedAt)); }
+  for (const [d, t] of last) {
+    const upTo = Object.fromEntries(logs.map(k => [k, list(lg[k]).filter(r => !fin(r.savedAt) || r.savedAt <= t)]));
+    const row = L.metRow(model({ ...S, lg: { ...lg, metab: undefined, ...upTo } }, { now: t, tz }), d); if (row) rows.set(d, row);
+  }
+  return [...rows.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /* ------------------------------------------------------------- Migration ------------------------------------------------------------- */
@@ -254,6 +296,7 @@ export function plan(S, { now = Date.now() } = {}) {
   const m = lg.metab;
   if (hasMet(m) && !m.metId && !has('metabLog', metKey(m)) && !list(lg.metabLog).some(r => !r.deleted && sameMet(r, m))) out.metab = { id: metKey(m), src: 'migrated', ...metVals(m), rev: 1, savedAt: now };
   if (hasBp(m?.bp) && !m.bpId && !has('bpLog', bpKey(m.bp)) && !list(lg.bpLog).some(r => !r.deleted && sameBp(r, m.bp))) out.bp = { id: bpKey(m.bp), src: 'migrated', ...bpVals(m.bp), ...(m.bp.symptoms === undefined ? {} : { symptoms: m.bp.symptoms }), rev: 1, savedAt: now };
+  out.early = earlyRows(S, lg, out);
   return out;
 }
 /**
@@ -265,12 +308,15 @@ export function migrate(S, { now = Date.now() } = {}) {
   if (!isObj(S.lg)) S.lg = {};
   const p = plan(S, { now }); let added = 0;
   for (const [k, log] of [['fit', 'fitLog'], ['metab', 'metabLog'], ['bp', 'bpLog']]) if (p[k]) { S.lg[log] = [...(Array.isArray(S.lg[log]) ? S.lg[log] : []), p[k]]; added++; }
+  for (const [k, log] of [['fit', 'fitLog'], ['bp', 'bpLog']]) if (p.early[k].length) { S.lg[log] = [...(Array.isArray(S.lg[log]) ? S.lg[log] : []), ...p.early[k]]; added += p.early[k].length; }
+  // The short lists go once their rows are in the logs. A row that cannot be read as a dated reading is left where it was.
+  for (const [k, good] of p.early.lists) { const rest = Array.isArray(S.lg[k]) ? S.lg[k].filter(r => !(isObj(r) && good(r))) : S.lg[k]; if (Array.isArray(rest) && !rest.length) delete S.lg[k]; else S.lg[k] = rest; }
   return { added };
 }
 /** At start: migrate, save, check what was stored, and put the lists back as they were if the phone could not save them. */
 export function migrateAtStart(S, save, { now = Date.now(), stored = null } = {}) {
   const hid = fitHidden(S), split = hid && !(S.prefs?.hideFitnessAge && S.lg?.hidden?.fit), p = plan(S, { now });
-  if (!p.fit && !p.metab && !p.bp && !split) return { added: 0, ok: true };
+  if (!p.fit && !p.metab && !p.bp && !split && !p.early.lists.some(([k, good]) => list(S.lg[k]).some(good))) return { added: 0, ok: true };
   const before = S.lg === undefined ? undefined : JSON.parse(JSON.stringify(S.lg)), prefs = S.prefs === undefined ? undefined : { ...S.prefs };
   const undo = () => { if (before === undefined) delete S.lg; else S.lg = before; if (prefs === undefined) delete S.prefs; else S.prefs = prefs; return { added: 0, ok: false }; };
   try {

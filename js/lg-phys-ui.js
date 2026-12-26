@@ -1,6 +1,7 @@
 // Draws the short guided physical check inside the private Longevity panel (26 Dec 2026, Longevity brief section 04).
 // Rules and records: js/lg-physical.js. One thing at a time: goal, the check and why, safety questions, set-up and timer,
 // result. The safety decision is asked again at every start and resume. Sound and camera are off unless asked for.
+import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day
 import * as P from './lg-physical.js';
 import { fmtDay } from './fit-ui-parts.js';
 
@@ -59,7 +60,7 @@ function doneHTML(S) {
   return `<p class="fq-res"><b id="pcResult">${esc(P.show(r))}</b></p>
     ${c?.prev ? `<p class="small" style="margin:0">${c.word === 'same' ? 'About the same as' : c.d === 0 ? 'The same as' : c.d > 0 ? 'Up from' : 'Down from'} ${esc(P.show(c.prev))} on ${esc(fmtDay(c.prev.day))}, with the same set-up.</p>` : c?.changed ? '<p class="small" style="margin:0">Your set-up was different last time, so the two are not compared.</p>' : ''}
     <p class="small" style="margin:0" id="pcAct">${esc(act)}</p>
-    ${r.status === 'done' ? `<p class="small" style="margin:0">Worth repeating after ${esc(fmtDay(new Date(r.at + P.RETEST_DAYS * 864e5).toISOString().slice(0, 10)))}, with the same set-up.</p>` : ''}
+    ${r.status === 'done' ? `<p class="small" style="margin:0">Worth repeating after ${esc(fmtDay(localDay(r.at + P.RETEST_DAYS * 864e5)))}, with the same set-up.</p>` : ''}
     ${g && g.id !== 'custom' && !U.daily ? `<fieldset class="lg4-fs fq" id="pcDaily"><legend class="small">Separately: how did this feel in daily life this week? (${esc(P.goalText(g))})</legend><div class="fq-btns">${[['easier', 'Easier'], ['same', 'About the same'], ['harder', 'Harder'], ['', 'Skip']].map(([k, l]) => `<button type="button" class="ghost" data-pcday="${k}">${l}</button>`).join('')}</div></fieldset>` : ''}
     <button type="button" class="cta" data-lg4back="1">Done</button>${listHTML(S)}
     <p class="small muted" style="margin:0">A version of a clinic test that you do yourself. It gives no grade and does not clear you for exercise.</p>`;

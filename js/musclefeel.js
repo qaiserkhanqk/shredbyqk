@@ -11,6 +11,7 @@
 // warm-ups left out). Then the lifter is offered a reset (10% lighter, build back up: the usual fix for a stalled
 // linear progression) or a swap to a similar exercise.
 import { e1rm } from './bests.js';
+import { isVoid } from './evidence.js';
 
 export const FEEL = Object.freeze([{ v: 1, label: 'Easy' }, { v: 0, label: 'Just right' }, { v: -1, label: 'Too much' }]);
 export const MAX_ADJ = 2;
@@ -58,7 +59,7 @@ export function applyAdjust(items, adj, lib) {
 export function sessionBests(sessions, ex) {
   const by = new Map();
   for (const s of sessions || []) {
-    if (s.ex !== ex || s.demo || s.guided || s.type === 'W' || !(s.kg > 0)) continue;
+    if (s.ex !== ex || isVoid(s) || s.guided || s.type === 'W' || !(s.kg > 0)) continue;
     const e = e1rm(s.kg, s.reps); if (!e) continue;
     const d = new Date(s.at).toDateString(), cur = by.get(d);
     if (!cur || e > cur.e1) by.set(d, { day: d, at: s.at, e1: e });

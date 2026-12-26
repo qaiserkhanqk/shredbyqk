@@ -116,7 +116,7 @@ function wordsOf(S, d, r) {
 }
 
 /* MIRROR js/cycle/ui.js careToday() lines 155 to 172: what the encrypted Cycle store hands to js/cycle-care-ui.js. */
-function trainingTab(S, cyc, flags = { ...readFlags({ getItem: () => null }), cycleTracking: true }) {
+function trainingTab(S, cyc, flags = { ...readFlags({ getItem: () => null }), cycleTracking: true }, { gapUse = false } = {}) {
   const careToday = async () => {
     if (!flags.cycleTracking || !cyc || !M.hasConsent(cyc)) return null;
     const d = cyc.days?.[TODAY] || {}, pickK = (o, ks) => Object.fromEntries(ks.filter(k => o[k] != null).map(k => [k, o[k]]));
@@ -128,7 +128,7 @@ function trainingTab(S, cyc, flags = { ...readFlags({ getItem: () => null }), cy
     return { today: TODAY, day: pickK(d, ['flow', 'flowImpact', 'pain', 'painImpact', 'energy', 'mood', 'cravings', 'appetite']),
       energy: flags.energyTraining ? (() => { try { return energyToday(cyc, TODAY); } catch { return null; } })() : null,
       done: !!cyc.energyDays?.done?.[TODAY], situation: { pregnant: false, postpartum: false }, recent,
-      doctorChecks: (() => { try { return doctorCard(cyc, TODAY)?.checks.length || 0; } catch { return 0; } })(), noPeriodDays: noPeriod };
+      doctorChecks: (() => { try { return doctorCard(cyc, TODAY)?.checks.length || 0; } catch { return 0; } })(), noPeriodDays: noPeriod, gapUse };
   };
   // MIRROR js/app.js lines 1164 to 1165: the wiring app.js hands to initCycleCare(), with its deficit() closure.
   CCUI.initCycleCare({ S: () => S, cycle: async () => ({ careToday }), flags: () => flags, dayKey: () => TODAY,
@@ -323,23 +323,37 @@ for (const [words, restrict] of Object.entries(RESTRICTIONS)) {
   const cyc = M.blankState('synthetic-c08'); M.giveConsent(cyc, AT); M.logPeriodStart(cyc, addDays(TODAY, -95), { today: TODAY, at: AT });
   const noon = new Date(2026, 11, 23, 12).getTime();
   const remaining = () => N.targets(S.profile).kcal - (N.dayTotals(S.food.log, noon).kcal || 0);
-  const training = async () => { await trainingTab(S, cyc); return remaining(); };          // js/app.js 9468
+  // 26 Dec 2026: the pause needs her answer and her named permission (js/cycle/ui.js careToday gapUse). This fixture
+  // gives both; tests/tw-consent-calories.test.mjs covers every case where one is missing.
+  const visit = () => trainingTab(S, cyc, undefined, { gapUse: true });
+  const training = async () => { await visit(); return remaining(); };          // js/app.js 9468
   const food = () => { const hook = CC.foodHook(S, NOW); NT.setFuelHold(hook?.holdDeficit === true); return remaining(); }; // MIRROR js/food.js 906 to 908 renderCare()
   const home = () => remaining();                                                           // Home reads the same targets and sets no hold
-  const boot = async () => { await trainingTab(S, cyc); };                                  // MIRROR js/app.js 9526: the quiet read 1.5 s after first paint (it then calls renderToday() only)
+  // 26 Dec 2026, deliberate change to the start-up COPY, not to what is expected: js/app.js no longer waits 1.5 s. It
+  // calls initCycleCare() with the saved state before its first renderToday(), and that puts back the pause she agreed
+  // to (js/nutrition-targets.js restoreFuelHold) at once. This runs that same call; the order in js/app.js is checked below.
+  const appStart = saved => CCUI.initCycleCare({ S: () => saved, cycle: async () => null, flags: () => ({}), dayKey: () => TODAY, deficit: () => false });
+  const boot = async () => { appStart(S); await visit(); };                    // then the quiet read that refreshes Training's card
 
   coldStart(); await training(); const before = food();
+  ok('C08 the agreed pause is on her record, which is what a restart reads', NT.fuelPaused(S) === true);
   ok('C08 fixture: before the restart Food shows the everyday level (the cut is held)', before === 1940 && N.targets(S.profile).held === 'fuel', { before, held: N.targets(S.profile).held ?? null });
 
   coldStart();                                                    // a restart: the memory-only hold and snapshot are gone
+  appStart(JSON.parse(JSON.stringify(S)));                          // the saved copy, read back as after a real restart
   const homeFirstPaint = home(), foodFirstPaint = food();
-  ok('GAP: C08 restart, first paint (before the 1.5 s boot read): Home and Food show the same number as before', homeFirstPaint === before && foodFirstPaint === before, { before, homeFirstPaint, foodFirstPaint });
+  ok('C08 restart, first paint: Home and Food show the same number as before', homeFirstPaint === before && foodFirstPaint === before, { before, homeFirstPaint, foodFirstPaint });
 
   coldStart(); await boot();                                      // restart, then the boot read added on 23 Dec (js/app.js 9526)
   const homeAfterBoot = home();
-  ok('GAP: C08 restart, after the boot read: Home shows the same number without opening Food or Training', homeAfterBoot === before, { before, homeAfterBoot, snapshotHasHold: CC.foodHook(S, NOW).holdDeficit, holdSetInNutrition: NT.fuelHeld() });
+  ok('C08 restart, after the boot read: Home shows the same number without opening Food or Training', homeAfterBoot === before, { before, homeAfterBoot, snapshotHasHold: CC.foodHook(S, NOW).holdDeficit, holdSetInNutrition: NT.fuelHeld() });
   const foodAfterBoot = food(), homeAfterFood = home();
   ok('C08 restart, after the boot read: Food opened first shows the same number without visiting Training', foodAfterBoot === before, { before, foodAfterBoot });
+  { const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), at = x => app.indexOf(x);
+    ok('C08 the real start-up order: state loaded, then the pause restored, then the first draw', at('let S = store.load();') > 0 && at('cycleCareUI.initCycleCare(') > at('let S = store.load();') && at('\n  renderToday(); bindPersonal();') > at('cycleCareUI.initCycleCare(')); }
+  { const off = JSON.parse(JSON.stringify(S)); NT.recordFuelPause(off, false, NOW); coldStart(); appStart(off); // permission withdrawn, or the pause cleared
+    ok('C08 restart with no agreed pause: no unsupported adjustment is kept', NT.fuelHeld() === false && N.targets(off.profile).kcal < before, { kcal: N.targets(off.profile).kcal, before });
+    NT.setFuelHold(true); appStart({}); ok('C08 restart on an empty record: nothing is held over from before', NT.fuelHeld() === false); }
   ok('C08 restart: once Food has been opened, Home agrees with it', homeAfterFood === foodAfterBoot, { homeAfterFood, foodAfterBoot });
   coldStart();
 }

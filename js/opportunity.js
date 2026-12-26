@@ -89,12 +89,32 @@ function prune(O, now) {
 /** kind 'pause' (with an until key) or 'finished' (goal reached, no more planned training). */
 export function setPause(S, { kind = 'pause', from, until = null, now = Date.now() } = {}) {
   if (!['pause', 'finished'].includes(kind)) return null;
-  opps(S).pause = { kind, from: from || todayKey(now), until: kind === 'pause' ? until : null, at: now };
-  return S.opps.pause;
+  const O = opps(S), start = from || todayKey(now);
+  keepPause(O, keyAdd(start, -1)); // the earlier one stays true for the days before this one starts
+  O.pause = { kind, from: start, until: kind === 'pause' ? until : null, at: now };
+  return O.pause;
 }
-export const clearPause = S => { if (S?.opps) S.opps.pause = null; };
+/* 26 Dec 2026 (Codex brief 25 Dec, Phase 5): one break was remembered. A second break replaced the first, and the days
+ * of the first turned from "held" into "unknown". Ended breaks and finishes now stay in opps.pauses with the last day
+ * they really covered, so an agreed rest never becomes a missed or unexplained session. */
+export const PAUSE_KEEP = 60; // [J] far more breaks than anyone takes; only stops endless growth
+function keepPause(O, lastDay) {
+  const p = O.pause; if (!p || !okKey(p.from)) return;
+  const until = p.until && p.until < lastDay ? p.until : lastDay;
+  if (until < p.from) return; // it never covered a day before the new one
+  O.pauses = [...(Array.isArray(O.pauses) ? O.pauses : []), { ...p, until }].slice(-PAUSE_KEEP);
+}
+/** End the current break or finish now. The days it already covered stay covered; today is open again. */
+export const clearPause = (S, now = Date.now()) => { if (!S?.opps) return; keepPause(S.opps, keyAdd(todayKey(now), -1)); S.opps.pause = null; };
+/** The break or finish in force on a day: the current one, else the latest earlier one that covered it. */
 export function pauseOn(S, key) {
-  const p = S?.opps?.pause; if (!p || key < p.from) return null;
+  const now = covers(S, S?.opps?.pause, key); if (now) return now;
+  const past = S?.opps?.pauses; if (!Array.isArray(past)) return null;
+  for (let i = past.length - 1; i >= 0; i--) { const p = covers(S, past[i], key); if (p) return p; }
+  return null;
+}
+function covers(S, p, key) {
+  if (!p || key < p.from) return null;
   // 19 Dec 2026 (follow-up Phase 7): a finish is the answer to the goal that was reached. A goal set (or changed) after
   // it is a newer explicit choice, so the old finish no longer voids planned days. Read, not cleared, so a finish
   // arriving late from another phone is judged the same way.

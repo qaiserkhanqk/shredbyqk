@@ -241,6 +241,12 @@ the full sign-up for tests that walk it. Dated comment in the file; no check in 
 other helpers are changing the same screens; run it once after the merge. The unit chain was not re-run under the
 other three zones after the fixes (section 6).
 
+**26 Dec 2026: `tests/signup-branches.cjs` fixed at its cause.** It failed on old code too. The workout list now waits
+for the day's decision before it opens (`openOverview` in `js/app.js` returns a promise until then). The test read the
+sheet and tapped Back in the same tick, so it read an empty sheet and the sheet then opened over the tab bar. The test
+now waits for the list. No app code changed. Result: all 28 checks pass. The three other tests that call
+`openOverview` already wait for it (`e2e.cjs`, `optimise-ui.cjs`).
+
 ## 8. What could not be verified here
 
 - **A real iPhone.** Everything ran in Chromium on a Mac. Safari's engine was not used for any of this work.

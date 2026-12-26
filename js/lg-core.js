@@ -142,6 +142,38 @@ export function bioHistory(cols, ageFor, ctx = {}) {
   return { current, newest: out[0] || null, points: ready.map(x => ({ date: x.col.date, value: x.r.value, version: x.r.version })).reverse(), historicalOnly: !current && ready.length > 0 };
 }
 
+/**
+ * What changed between two ready estimates (five-star roadmap, Longevity gap 3, 25 Dec 2026). It uses the same equation
+ * and coefficients as phenoAge above and adds NO number: for each of the nine results it takes that result's own term in
+ * the equation (coefficient × value; the natural log for CRP) at both samples and reports only the DIRECTION of the
+ * difference and the order of size. A term that rose pushed the estimate up; a term that fell pushed it down. This is
+ * exact for this equation because the estimate rises whenever the sum of the terms rises (the last step of phenoAge is
+ * a straight line with a positive slope, 1 / 0.09165). It says nothing about WHY a result moved or whether the move
+ * matters; that wording is fixed in js/lg-ui.js. [P] the equation; no threshold is used (an unchanged value is "same").
+ * @param prev, cur { inputs: bioInputs(), ageAtDraw, date, rounded, version } (earlier, later)
+ * @returns null when the two cannot be compared, else { from, to, estimate: { from, to }, up: [{ id, label }],
+ *   down: [...], same: [...], ageYears } with up and down ordered from the largest effect to the smallest
+ */
+export function bioChange(prev, cur) {
+  if (!prev || !cur || !prev.inputs || !cur.inputs || prev.version !== cur.version) return null;
+  if (!Number.isInteger(prev.ageAtDraw) || !Number.isInteger(cur.ageAtDraw) || !(prev.date < cur.date)) return null;
+  const c = BIO_COEF, term = x => ({ albumin: c.albumin * x.albumin, creat: c.creat * x.creat, glucose: c.glucose * x.glucose, crp: c.lncrp * Math.log(x.crp_mg_dL),
+    lymphpct: c.lymphpct * x.lymphpct, mcv: c.mcv * x.mcv, rdw: c.rdw * x.rdw, alp: c.alp * x.alp, wbc: c.wbc * x.wbc });
+  const a = term(prev.inputs), b = term(cur.inputs);
+  if (BIO_MARKERS.some(id => !fin(a[id]) || !fin(b[id]))) return null;
+  const rows = BIO_MARKERS.map(id => ({ id, label: BIO_LABEL[id], d: b[id] - a[id] })).sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
+  const pick = f => rows.filter(f).map(r => ({ id: r.id, label: r.label }));
+  return { from: prev.date, to: cur.date, estimate: { from: prev.rounded, to: cur.rounded }, up: pick(r => r.d > 1e-12), down: pick(r => r.d < -1e-12), same: pick(r => Math.abs(r.d) <= 1e-12),
+    ageYears: cur.ageAtDraw - prev.ageAtDraw };
+}
+
+/** The five-check count as a history row, else null (nothing checked, hidden or not eligible: nothing is kept). */
+export function metRow(result, today) {
+  if (!result || !['partial', 'ready'].includes(result.status) || !result.detail?.criteria || !today) return null;
+  const cr = result.detail.criteria;
+  return { date: today, k: result.detail.k, n: result.detail.n, flagged: MET_CRITERIA.filter(x => cr[x]?.status === 'flagged'), version: result.version };
+}
+
 /* -------------------------------------------------------------- Fitness Age -------------------------------------------------------------- */
 // [P] HUNT non-exercise eCRF, Nauman et al. 2017 Mayo Clin Proc doi:10.1016/j.mayocp.2016.10.007 (equations; SEE 5.88 men,
 // 5.37 women, never turned into years). [P] Reference means: Loe et al. 2013 PLoS One doi:10.1371/journal.pone.0064319 Table 2.
@@ -224,6 +256,14 @@ export function fitnessAge(a = {}, ctx = {}) {
 // [P] Harmonised criteria, Alberti et al. 2009 Circulation doi:10.1161/CIRCULATIONAHA.109.192644 Tables 1–2; waist
 // references IDF consensus. Each criterion is 'flagged', 'clear' or 'unknown' — classified in the ORIGINAL lab unit.
 export const MET_METHOD = 'harmonised-2009-five-checks', MET_VERSION = 'v1';
+// 25 Dec 2026 (Pakistan and UAE fit): which waist reference the form STARTS on. The list began at "Not sure" for
+// everyone, and with no reference the waist check stays unknown. For a member who chose Pakistan at sign-up
+// (profile.shopsIn 'pk') the form now starts on South Asian, the IDF reference for that population (WAIST_REF below),
+// and says so beside the list. [J] The country is a starting point for the form, not a statement about the member:
+// nothing is counted until she saves the form, and a saved answer (including "Not sure") is never replaced. The UAE
+// gets no starting choice: people living there come from many populations.
+/** 'south-asian' | '' : the reference the form opens on when none has been saved. saved: S.lg.metab (or undefined). */
+export const waistRefStart = (saved, profile = {}) => (saved && 'region' in saved ? '' : profile?.shopsIn === 'pk' ? 'south-asian' : '');
 export const WAIST_REF = Object.freeze({ 'south-asian': { male: 90, female: 80, source: 'IDF South Asian' }, 'middle-east': { male: 94, female: 80, source: 'IDF Eastern Mediterranean and Middle East (interim)' } });
 export const MET_CRITERIA = Object.freeze(['waist', 'tg', 'hdl', 'bp', 'glucose']);
 export const MET_LABEL = Object.freeze({ waist: 'Waist', tg: 'Triglycerides', hdl: 'HDL cholesterol', bp: 'Blood pressure', glucose: 'Fasting glucose' });

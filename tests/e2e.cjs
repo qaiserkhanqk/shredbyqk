@@ -13,7 +13,11 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
 const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws.setDate(ws.getDate() - ((ws.getDay() + 6) % 7)); const lw = new Date(ws.getTime() - 7 * 864e5);
   const k = lw.getFullYear() + '-' + String(lw.getMonth() + 1).padStart(2, '0') + '-' + String(lw.getDate()).padStart(2, '0'); S.memory = S.memory || {}; S.memory.done = S.memory.done || {}; S.memory.done['report:' + k] = Date.now(); })();`;
 (async () => {
-  const b = await launch({ chromiumArgs: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'], firefoxUserPrefs: { 'media.navigator.streams.fake': true, 'media.navigator.permission.disabled': true } });
+  // 26 Dec 2026: headless Chromium draws in software by default. There the pose model took 43 s for its first frame and
+  // up to 1.1 s for each one after, freezing the page so camera taps timed out. On a Mac use the graphics chip, as a phone
+  // does (2.7 s, then 0.02 s, same computer). No check or time limit changed. Other systems keep the default.
+  const GPU = process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu'] : [];
+  const b = await launch({ chromiumArgs: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...GPU], firefoxUserPrefs: { 'media.navigator.streams.fake': true, 'media.navigator.permission.disabled': true } });
   // Service workers are blocked: their script fetch bypasses request interception, which only exists in this test.
   // WebKit has no fake-camera switch: grant camera access the way a person taps "Allow" (Chromium and Firefox do this
   // through their fake-media options above). Without it the app correctly shows "Camera blocked".

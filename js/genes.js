@@ -14,6 +14,11 @@
 // or genetic counsellor, and a legal check for the UAE and Pakistan (js/specialist.js SAFEGUARDS stay false).
 // Wording for review: docs/clinical-review/genes.md. Tested by tests/genes.test.mjs.
 import { isRawGenetic, WEIGHT_IN_SCORES } from './specialist.js';
+// The phone's own calendar day, not the UTC day (25 Dec 2026, Pakistan and UAE fit): a note dated today and entered
+// between midnight and 04:00 (Dubai) or 05:00 (Karachi) was refused as "in the future". The same rule as the shared
+// day helper, written out here because this module is kept apart on purpose (tests/genes-isolation.test.mjs: its one
+// import is the specialist list).
+const localDay = t => { const d = new Date(t), p2 = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
 
 export const WEIGHT = WEIGHT_IN_SCORES; // 0: a gene note changes no score, plan or suggestion
 export const CONSENT_VERSION = 1;
@@ -97,7 +102,7 @@ export function validateNote({ lab = '', date = '', test = '', text = '' } = {},
   const note = { lab: clean(lab, LIMITS.lab), date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '', test: clean(test, LIMITS.test), text: clean(text, LIMITS.text) };
   if (!note.lab) return { ok: false, error: 'Add the name of the clinic or lab.' };
   if (!note.text && !note.test) return { ok: false, error: 'Add what was tested, or what you were told.' };
-  if (note.date && note.date > today.toISOString().slice(0, 10)) return { ok: false, error: 'The date is in the future.' };
+  if (note.date && note.date > localDay(today)) return { ok: false, error: 'The date is in the future.' };
   if (looksRaw(`${note.test}\n${note.text}`)) return { ok: false, error: 'This looks like raw genetic data. The app does not keep raw data. Write in your own words what the clinic told you.' };
   return { ok: true, note };
 }
