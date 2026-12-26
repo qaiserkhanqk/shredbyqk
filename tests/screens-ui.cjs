@@ -80,7 +80,8 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       // screen. Was: greyed out, "coming soon", not a button.
       check('Longevity: Genes row after Family history opens its guide; no "coming soon"', lg.genes && lg.genesBtn && lg.genesAfterFamily && !lg.soon, JSON.stringify(lg));
       await p.click('#lgNextBtn'); await p.waitForTimeout(700);
-      check('…and the button opens that check', (await screenOn(p)) !== 'longevity', await screenOn(p));
+      // 26 Dec 2026, deliberate change (Longevity brief): the first check opens on this same private screen, not on another one.
+      check('…and the button opens that check', (await screenOn(p)) === 'longevity' && await p.isVisible('#lgFour[data-lg4view=fit] #lg4FWaist'), await screenOn(p));
       await go(p, 'brain');
       const step = (await p.textContent('#brain')).replace(/\s+/g, ' ');
       check('Brain: a new user\'s first step is the 45-second game', /Colour Clash · 45 seconds/.test(step) && /Start Colour Clash/.test(step), step.slice(0, 200));

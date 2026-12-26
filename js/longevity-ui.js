@@ -13,8 +13,11 @@ import { initBloods, renderBloods } from './bloods-ui.js';
 import { initFamily, renderFamily } from './family-ui.js';
 import * as GG from './gutguide.js';
 import { syncBpUrgent } from './lg-model.js';
-import { migrateAtStart } from './lg-history.js';
-import { lgOn, renderLgFour } from './lg-ui.js'; // QK Longevity preview: four results (21 Dec 2026, default off) // Gut health row (18 Dec 2026)
+import { migrateAtStart, currentFit } from './lg-history.js';
+import { lgModel } from './lg-model.js';
+import { leadAction, withPrivateFit } from './lg-lead.js'; // 26 Dec 2026: one leading action for the whole page
+import { status as physStatus } from './lg-physical.js';
+import { lgOn, renderLgFour, openView, viewOpen } from './lg-ui.js'; // QK Longevity preview: four results (21 Dec 2026, default off) // Gut health row (18 Dec 2026)
 
 let X = null;
 const $ = q => document.querySelector(q);
@@ -50,11 +53,12 @@ function leverHTML(S) {
   // week that leaves you breathing hard". A gate that cannot be read counts as closed.
   let w, g; try { g = (() => { try { return activityGate(S, { now: Date.now() }); } catch { return { exercise: false, steps: false, text: '' }; } })();
     const hold = (S.bloodPlan?.holdUntil || 0) > Date.now() || g.exercise === false; w = L.weakestLever(inputs(S), { hold, noSteps: g.steps === false }); } catch { return ''; }
-  return `<div class="card stack" id="lgLever" data-lever="${w.lever ? w.lever.id : ''}"><span class="eyebrow">What matters most for you</span>
+  // 26 Dec 2026: folded, so the page asks for one thing at a time (Longevity brief, section 05). Same words inside.
+  return `<details class="card stack" id="lgLever" data-lever="${w.lever ? w.lever.id : ''}"><summary><b>What matters most over time</b></summary>
     ${w.lever ? `<b id="lgLeverName">${esc(w.lever.label)}${w.lever.value ? `: ${esc(w.lever.value)}` : ''}</b><p class="small" style="margin:0">${esc(w.lever.text)}</p>` : ''}
     <p class="muted small" style="margin:0" id="lgLeverWhy">${esc(w.why)}</p>${g.text && g.exercise === false ? `<p class="small" style="margin:0" id="lgLeverGate">${esc(g.text)}</p>` : ''}
     ${w.unknown.length ? `<p class="muted small" style="margin:0" id="lgLeverUnknown">Not measured yet: ${w.unknown.map(u => `${esc(u.label.toLowerCase())} (${esc(u.need.replace(/\.$/, '').toLowerCase())})`).join('; ')}.</p>` : ''}
-    <details class="small"><summary class="linkbtn small">Where this comes from</summary><ul class="sk-list">${w.all.map(l => `<li class="small muted"><b>${esc(l.label)}</b>: ${esc(l.source)}</li>`).join('')}</ul><p class="muted small" style="margin:4px 0 0">${esc(L.LEVER_NOTE)}</p></details></div>`;
+    <details class="small"><summary class="linkbtn small">Where this comes from</summary><ul class="sk-list">${w.all.map(l => `<li class="small muted"><b>${esc(l.label)}</b>: ${esc(l.source)}</li>`).join('')}</ul><p class="muted small" style="margin:4px 0 0">${esc(L.LEVER_NOTE)}</p></details></details>`;
 }
 
 /** 26 Dec 2026: see js/lg-history.js migrateAtStart. Repeatable; a phone that cannot save keeps what it had. */
@@ -70,6 +74,7 @@ export function initLongevity(x) {
   X = x; initBloods(x); initFamily(x);
   // "Not now" on Your next step (15 Dec 2026): hides that step for a few days; a reading worth a look can't be put off.
   document.getElementById('lgBio')?.addEventListener('click', e => {
+    const go = e.target.closest('[data-lgact]'); if (go) { openView(go.dataset.lgact); renderLongevity(); const h = document.querySelector('#lgFour h2, #lg4Bp'); h?.setAttribute('tabindex', '-1'); h?.focus({ preventScroll: true }); document.getElementById('lgFour')?.scrollIntoView({ block: 'start' }); return; }
     const b = e.target.closest('[data-lgdefer]'); if (!b) return;
     const lg = (X.S.longevity ||= {}); (lg.deferred ||= {})[b.dataset.lgdefer] = Date.now() + LH.DEFER_DAYS * 864e5;
     X.persist?.(); renderLongevity(); document.getElementById('lgNextBtn')?.focus({ preventScroll: true });
@@ -114,17 +119,29 @@ function gutCard(S, r) {
     ${w ? `<span class="muted small" id="lgGutPlants">${esc(plants)}</span>` : ''}</div>`;
 }
 
+const leadOf = (S, m) => { const now = Date.now(), tz = S.profile?.tz || Intl.DateTimeFormat().resolvedOptions().timeZone; return leadAction({ S, m: m || lgModel(S, { now, tz }), tiles: BIO.tiles(S), phys: physStatus(S, { now, tz }), now }); };
+/** "Your next step": the one filled button of the page. Not drawn while a check is open, unless it is urgent. */
+function nextHTML(ns) {
+  if (!ns || (lgOn() && viewOpen() && ns.defer !== false)) return '';
+  return `<div class="card stack" id="lgNext" data-kind="${ns.kind}"><span class="eyebrow">Your next step</span><b id="lgNextLine">${esc(ns.line)}</b>${ns.why ? `<p class="small muted" id="lgNextWhy" style="margin:0">${esc(ns.why)}</p>` : ''}
+      ${ns.cta ? `<div class="row lg-next-btns"><button type="button" class="cta" id="lgNextBtn" ${ns.act ? `data-lgact="${esc(ns.act)}"` : `data-go="${esc(ns.go)}"`}>${esc(ns.cta)}</button>${ns.defer ? `<button type="button" class="linkbtn" id="lgNextLater" data-lgdefer="${esc(ns.id)}">Not now</button>` : ''}</div>` : ''}</div>`;
+}
+/** After a save inside the four results: only the card above them is drawn again, so nothing typed elsewhere is lost. */
+function redrawNext() { const S = X.S, html = nextHTML(leadOf(S)), el = $('#lgNext'), host = $('#lgFourHost'); if (el) { if (html) el.outerHTML = html; else el.remove(); } else if (html && host) host.insertAdjacentHTML('beforebegin', html); }
+
 export function renderLongevity() {
   const S = X.S;
   // Launch brief §06 (15 Dec 2026): one next step, at most two changes, then the records as labelled rows (js/lghome.js),
   // replacing the grid of equal tiles. The Genes item stays after Family history (QK, 13 Dec 2026: "bring it back").
   // 23 Dec 2026: it opens the Genes guide instead of being a dead end; still information only, never a value or a step.
-  const tiles = BIO.tiles(S), ns = LH.startHere(tiles, { deferred: S.longevity?.deferred || {}, S }), ch = LH.whatChanged(tiles), rows = LH.records(tiles, S);
+  // 26 Dec 2026 (Longevity brief, section 05): with the four results on, one function picks the page's one leading action.
+  const four = lgOn(), now = Date.now(), tz = S.profile?.tz || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const tiles = four ? withPrivateFit(BIO.tiles(S), currentFit(S, { now, tz })) : BIO.tiles(S), ch = LH.whatChanged(tiles), rows = LH.records(tiles, S);
+  const ns = four ? leadOf(S) : LH.startHere(tiles, { deferred: S.longevity?.deferred || {}, S });
   const genes = tiles.find(t => t.id === 'genes'), fam = rows.findIndex(r => r.id === 'family');
   const list = rows.map(r => (r.id === 'gut' ? gutCard(S, r) : recordHTML(r)));
   if (genes) list.splice(fam >= 0 ? fam + 1 : list.length, 0, tileHTML(genes));
-  $('#lgBio').innerHTML = `<div id="lgAlerts">${alertsHTML(S, { where: 'longevity' })}</div>${ns ? `<div class="card stack" id="lgNext" data-kind="${ns.kind}"><span class="eyebrow">Your next step</span><b id="lgNextLine">${esc(ns.line)}</b>${ns.why ? `<p class="small muted" id="lgNextWhy" style="margin:0">${esc(ns.why)}</p>` : ''}
-      ${ns.cta ? `<div class="row lg-next-btns"><button type="button" class="cta" id="lgNextBtn" data-go="${ns.go}">${esc(ns.cta)}</button>${ns.defer ? `<button type="button" class="linkbtn" id="lgNextLater" data-lgdefer="${esc(ns.id)}">Not now</button>` : ''}</div>` : ''}</div>` : ''}
+  $('#lgBio').innerHTML = `<div id="lgAlerts">${alertsHTML(S, { where: 'longevity' })}</div>${nextHTML(ns)}
     <div class="card stack" id="lgChanged"><span class="eyebrow">What changed</span>
       ${ch.items.length ? ch.items.map(x => `<button type="button" class="lg-change" data-go="${x.go}" data-change="${x.id}"><span class="bio-top"><b>${esc(x.title)}: ${esc(x.word.toLowerCase())}</b>${BIO.ARROWS[x.dir] ? `<span class="bio-arrow" aria-hidden="true">${BIO.ARROWS[x.dir][0]}</span>` : ''}</span><span class="small">${esc([x.value, x.unit].filter(Boolean).join(' '))}</span><span class="muted small">${esc(x.period)} · latest ${esc(x.fresh.toLowerCase())} · ${esc(x.source)}</span></button>`).join('')
         : `<p class="muted small" style="margin:0" id="lgChangedMissing">${esc(ch.missing)}</p>`}</div>
@@ -134,10 +151,10 @@ export function renderLongevity() {
     <p class="muted small" style="margin:0">Patterns from your own readings. Not a diagnosis.</p>`;
   // QK Longevity preview (21 Dec 2026, LG_FLAGS.overview, default OFF): the four results, after the existing next step
   // (which carries any safety alert) and before the records. Off: nothing here runs and the screen is unchanged.
-  if (lgOn()) {
+  if (four) {
     const host = document.createElement('div'); host.id = 'lgFourHost';
-    const anchor = $('#lgNext'); if (anchor) anchor.after(host); else $('#lgBio').prepend(host);
-    renderLgFour(host, { S, save: () => X.persist?.(), now: Date.now(), tz: S.profile?.tz });
+    const anchor = $('#lgNext') || $('#lgAlerts'); anchor.after(host);
+    renderLgFour(host, { S, save: () => X.persist?.(), now: Date.now(), tz: S.profile?.tz, lead: m => leadOf(S, m), onDraw: redrawNext, camera: X.camera });
   }
   PU.renderPicture(S);
 }

@@ -340,7 +340,6 @@ function longevityPage(box, ctx) {
     ${row('vitals', 'Body check', vit ? `Last checked ${esc(ago(vit.at, now))}. Not live.` : 'Not checked yet', 'Phone camera')}
     ${row('fitage', 'Aerobic fitness', faText, 'Your test')}
     ${row('family', 'Family history', 'Open to see or change', 'You told us')}
-    <button type="button" class="st-cta" data-stgo="bloods">${bl.total ? 'Open blood results' : 'Add blood results'}</button>
     <p class="st-note">Dated records only. Each says where it came from; a missing one stays missing.</p></section>`;
   wire(box, ctx);
   // "My check-up" first: above the Studio links the shell adds after the heading.

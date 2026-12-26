@@ -24,11 +24,13 @@ export function completedYears(dob, onDate) {
   if (+b[2] < +a[2] || (+b[2] === +a[2] && +b[3] < +a[3])) y--;
   return y >= 0 ? y : null;
 }
+const DAY_FORMATS = new Map(); // one formatter per time zone: building one takes far longer than using it (26 Dec 2026)
+const dayFormat = tz => { let f = DAY_FORMATS.get(tz); if (!f) DAY_FORMATS.set(tz, f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' })); return f; };
 /** Local calendar date of an instant in a named time zone ('2026-12-21'). */
 export function localDate(at, tz = 'Asia/Karachi') {
   if (!fin(at)) return null;
   try {
-    const p = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(at));
+    const p = dayFormat(tz).formatToParts(new Date(at));
     const g = t => p.find(x => x.type === t)?.value; return `${g('year')}-${g('month')}-${g('day')}`;
   } catch { return null; }
 }

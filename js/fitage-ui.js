@@ -126,7 +126,7 @@ export function renderFitAge() {
   $('#faEditing').hidden = true; $('#faCancel').hidden = true; $('#faGo').textContent = 'Save my estimate'; say('');
   const from = (c.record || c.previous)?.inputs;
   if (!$('#faWaist').value) $('#faWaist').value = from?.waistCm || p.waistCm || '';
-  if (!rhrTyped) fillRhr(rhrPrefill(S, Date.now()));
+  if (!rhrTyped) { fillRhr(rhrPrefill(S, Date.now())); if (!$('#faRhr').value && from?.rhr) $('#faRhr').value = from.rhr; } // a pulse typed on the private screen is offered too
   $('#faNeed').hidden = !!(p.age && p.sex);
   $('#faPushWrap').hidden = p.sex === 'female';
   drawQuestion(from?.activity); // an answer to this same question is reused; an old Yes or No is not

@@ -31,9 +31,12 @@ const RANK = { urgent: 0, review: 1, outside: 2 };
  */
 export function summaryModel(S, { now = Date.now(), conditions = false } = {}) {
   const all = S?.longevity?.bloods || [], log = B.usableLog(all).filter(B.validEntry), sex = S?.profile?.sex; if (!log.length) return null;
+  // 26 Dec 2026 (Longevity brief, section 05): the app's "worth a doctor's look" lines use adult limits. Under 18 they are
+  // left out and the lab's own printed range decides. An urgent line stays: leaving help out would be the unsafe side.
+  const minor = S?.profile?.ageBand === 'under18' || (+S?.profile?.age > 0 && +S.profile.age < 18);
   const latest = B.latestAll(log, sex, B.resultContext(S)), flagged = [], within = [], noRange = [];
-  for (const r of latest) {
-    const e = r.entry, m = r.marker, hasLab = e.lo != null || e.hi != null;
+  for (const r0 of latest) {
+    const r = minor && r0.level === 'review' ? { ...r0, level: 'none', text: '' } : r0, e = r.entry, m = r.marker, hasLab = e.lo != null || e.hi != null;
     const before = log.filter(x => x.id === e.id && x.at < e.at && keyOf(x) !== keyOf(e)).sort((a, b) => b.at - a.at).slice(0, 2);
     const prev = before[0] || null, comparable = !!prev && !e.q && !prev.q;
     const dir = !comparable ? null : Math.abs(e.si - prev.si) <= Math.max(Math.abs(prev.si) * SAME, 1e-9) ? 'about the same' : e.si > prev.si ? 'up' : 'down';
@@ -56,7 +59,7 @@ export function summaryModel(S, { now = Date.now(), conditions = false } = {}) {
   if (!qs.length) qs.push('Is there anything in these results you would like me to repeat or follow up?');
   return { madeAt: now, madeOn: B.dayKey(now), member: txt(S?.profile?.name || '', 60), samples, flagged, within, noRange, open, conditions: declared, questions: qs.slice(0, 3),
     counts: { total: latest.length, flagged: flagged.length, within: within.length, noRange: noRange.length },
-    notes: ['Ranges are the ones printed on my own lab reports. Up and down describe the number only.',
+    notes: [...(minor ? ['For someone under 18. The app\'s own comments are written for adults, so only the lab\'s ranges are shown. A child\'s results are read by their own doctor.'] : []), 'Ranges are the ones printed on my own lab reports. Up and down describe the number only.',
       'Made on my phone from results I confirmed. General information, not a diagnosis.'] };
 }
 /** One flagged row as plain lines (the screen and the PDF use the same words). */

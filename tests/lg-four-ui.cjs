@@ -64,7 +64,9 @@ fs.mkdirSync(OUT, { recursive: true });
     check('1 empty: four results card shows', await vis('#lgFour'), t);
     check('1 empty: Biological Age says no blood results yet', /Biological Age[\s\S]*No blood results yet/i.test(t), t);
     check('1 empty: Fitness Age not estimated yet (never "1 of 5")', /Not estimated yet/.test(t) && !/1 of 5/.test(t), t);
-    check('1 empty: one next action', (await p.$$('#lgFourNext button')).length === 1, t); // 23 Dec 2026: the button is secondary (ghost), so the Longevity page keeps one filled button (tests/ease-audit.cjs); still exactly one next action
+    // 26 Dec 2026, deliberate change (Longevity brief, section 05): one leading action for the whole page, so the button that
+    // was inside the four results is now the page's own "Your next step". The check is stronger: one in the whole page.
+    check('1 empty: one next action on the whole page, and it is not a blood report', (await p.$$('#lgFourNext')).length === 0 && (await p.$$('#lgBio .cta')).length === 1 && !/blood report/i.test(await text('#lgNextBtn')), await text('#lgNext')); // 23 Dec 2026: the button is secondary (ghost), so the Longevity page keeps one filled button (tests/ease-audit.cjs); still exactly one next action
     check('1 empty: wording rules', !BAD.test(clean(t)), clean(t).match(BAD)?.[0]); await shot('1-empty-account');
 
     // 2. 8 of 9 markers.
@@ -90,14 +92,16 @@ fs.mkdirSync(OUT, { recursive: true });
 
     // 4. Conflicting signals: a reassuring age next to three flagged metabolic checks and a hard week.
     await seed('conflict'); await open(); t = await text('#lgFour');
-    check('4 conflict: metabolic review is the one next action', /3 of the five metabolic checks are flagged|of the five metabolic checks are flagged/.test(await text('#lgFourNext')), await text('#lgFourNext'));
+// 26 Dec 2026, deliberate change (Longevity brief, section 05): this person has a blood reading outside its lab range AND four
+    // flagged metabolic checks. The page used to give both as "next". One leads now: the reading. The flags stay on their tile.
+    check('4 conflict: one next action, the reading outside its range; the flags stay on the tile', /outside its range/.test(await text('#lgNext')) && (await p.$$('#lgFourNext')).length === 0 && /4 of 5\s*flagged/.test(t), (await text('#lgNext')) + t);
     check('4 conflict: recovery shows attention, age still shown with its label', /Recovery needs attention/.test(t) && /Blood-based estimate/.test(t), t);
     check('4 conflict: no percentage anywhere', !/%/.test(t.replace(/Lymphocytes \(%\)/g, '')), t); await shot('4-conflicting-signals');
 
     // 4b. Urgent: the same complete panel plus a high potassium in that draw → withheld, urgent first.
     await seed('urgent'); await open(); t = await text('#lgFour');
     check('urgent: Biological Age withheld', /Biological Age\s*—[\s\S]*Withheld/i.test(t) && !/\b46\b/.test(t), t);
-    check('urgent: the next action is the urgent one', /See what to do/.test(await text('#lgFourNext')), await text('#lgFourNext'));
+    check('urgent: the next action is the urgent one', /See what to do/.test(await text('#lgNext')), await text('#lgNext'));
 
     // 5. Hidden result, then restore.
     await seed('hidden'); await open(); t = await text('#lgFour');
@@ -117,7 +121,10 @@ fs.mkdirSync(OUT, { recursive: true });
 
     // 7. Monthly summary.
     await seed('month'); await open(); await p.click('#lgMonth summary'); await p.waitForTimeout(200); t = await text('#lgMonth');
-    check('7 month: four weeks listed, each with a number or a plain "not enough"', (t.match(/Week to/g) || []).length === 4, t);
+    // 26 Dec 2026, deliberate change (Longevity brief, section 06): two whole months with one figure per day replaced four
+    // overlapping weeks. It must show one next step and a date, and must say what is missing before it compares anything.
+    check('7 month: one next step, a date, and either a comparison or what is missing', /One next step\./.test(t) && /Look again:/.test(t) && /(averaged|Nothing can be compared yet|To keep an eye on)/.test(t) && !/Week to/.test(t), t);
+    await p.click('#lgMonthMore summary'); check('7 month: dates and counts are there on demand', /Full check-ins: \d+ this month, \d+ the month before|averaged \d+ of 100/.test(await text('#lgMonth')), await text('#lgMonth'));
     check('7 month: no ranking language', !/rank|top|beat|streak|lost/i.test(t.replace('does not rank you', '')), t); await shot('7-monthly-summary');
 
     check('no page errors', errs.length === 0, errs.join(' | '));

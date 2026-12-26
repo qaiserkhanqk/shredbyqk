@@ -3166,6 +3166,8 @@ html:not([data-chat-fab="on"]) #chatFab { display: none !important; }
 .fq-opt > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: .9rem; }
 .fq-wide { grid-column: 1 / -1; }
 .fq-res b { font-size: 1.3rem; }
+#lgFour .back { min-height: 44px; }
+.pc-clock { font: 700 2.6rem/1.1 var(--f-data, var(--f-body)); font-variant-numeric: tabular-nums; text-align: center; padding: 8px 0; }
 .fq-list { list-style: none; margin: 0; padding: 0; }
 .fq-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
 .fq-btns { display: flex; flex-wrap: wrap; gap: 8px; }

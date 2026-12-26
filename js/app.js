@@ -332,7 +332,7 @@ import * as HCX from './homecontext.js'; // Home's one current context, built be
 import * as prayer from './prayer.js';
 import * as season from './periodise.js';
 let longevityUI = null;
-const longevityMod = () => (longevityUI ||= retryImport(import('./longevity-ui.js'), () => { longevityUI = null; }).then(m => { m.initLongevity({ S, persist: () => persist(), toast: m => toast(m), sync: () => syncNow(), onSaved: () => { try { bpUI.update(); dayBrainUI.refresh({force:true}).catch(()=>{}); } catch {} } }); return m; }));
+const longevityMod = () => (longevityUI ||= retryImport(import('./longevity-ui.js'), () => { longevityUI = null; }).then(m => { m.initLongevity({ S, camera: privateChairCount, persist: () => persist(), toast: m => toast(m), sync: () => syncNow(), onSaved: () => { try { bpUI.update(); dayBrainUI.refresh({force:true}).catch(()=>{}); } catch {} } }); return m; }));
 import * as scen from './scenarios.js';
 import * as owner from './owner.js'; // two people on one phone (master brief, journey 10)
 import * as backnav from './backnav.js'; // Back returns to the same scroll position; edge swipe = Back (QK, 2026-12-10)
@@ -5943,6 +5943,7 @@ function romRequest(kind, romId, side, method) {
 function romStill(cfg, stage) {
   const c = IRC.checkRequest(S, cfg?.req, stage, { member: romMember(), stop: romStop(), now: Date.now() });
   if (c.ok) return true;
+  if (cfg?.done) { console.warn('capture closed', c.why, stage); tab('longevity'); toast(c.words); cfg.done({ ok: false }); return false; } // 26 Dec 2026: Longevity's private count goes back there, never to Rehab
   console.warn('capture closed', c.why, stage); tab('rehab'); toast(c.words);
   if (cfg?.intake && S.rehab.intake && !['safety', 'member', 'episode', 'condition'].includes(c.why)) openScreenRunner(c.words); else renderRehab();
   return false;
@@ -6594,7 +6595,10 @@ function openReport(rp = plan()) { // 22 Dec 2026 (five-star, rehab): also opens
 
 // 8. Camera measurement tests. For a one-sided injury, the person states which side is being tested,
 // because only the injured side's results can pass a phase check.
-function startRomTest(id, { camera = false } = {}) {
+/** 26 Dec 2026 (Longevity brief, section 04): the same chair counter for the private Longevity check. The count goes back
+ *  to that screen only: it is not written to a rehab programme, and no picture or recording is kept. */
+const privateChairCount = (id, done) => startRomTest(id, { camera: true, done });
+function startRomTest(id, { camera = false, done = null } = {}) {
   if (rehabStopGuard()) return; // 25 Dec 2026 (requirement 11)
   { const rp = S.rehab?.active, g = rp && COND[rp.cond] ? testGate(COND[rp.cond], id, rp) : { ok: true }; if (!g.ok) return toast(g.why); }
   const d = ROM_TESTS[id], p = plan(), sensor = !!SENSOR_TESTS[id] && !camera;
@@ -6606,7 +6610,7 @@ function startRomTest(id, { camera = false } = {}) {
   const go = (source, file) => {
     const req = romRequest(p ? 'plan' : 'free', id, askSide ? side : null, source === 'file' ? 'file' : 'camera'); if (!req) return;
     closeSheet();
-    TEST.rom = { secs: d.secs, label: d.name, minFps: 20, view: d.view, viewOf: d.viewOf || null, intro: () => d.how, romId: id, side: askSide ? side : null, req };
+    TEST.rom = { secs: d.secs, label: d.name, minFps: 20, view: d.view, viewOf: d.viewOf || null, intro: () => d.how, romId: id, side: askSide ? side : null, req, done };
     startLive(source === 'file' ? { mode: 'rom', source: 'file', file } : { mode: 'rom', source: 'camera' });
   };
   openSheet(`<div><span class="eyebrow">Measurement</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(d.name)}</h2></div>
@@ -6640,6 +6644,7 @@ async function finishRom(frames, q, pose = null) {
   const bad = !IRC.cameraCaptureOK({ romId: cfg.romId, side: cfg.side }, d, q, r);
   // The check's skeleton for the 3D view (anatomyViewer, off): memory only, keyed by test and side, never saved.
   if (!bad && pose) keepRomPose(cfg.romId, cfg.side || r.side || null, pose, d.view);
+  if (cfg.done) { if (!bad) IRC.endCapture(cfg.req.attemptId); else IRC.cancelCapture(cfg.req?.attemptId, 'retry'); tab('longevity'); return cfg.done(bad ? { ok: false } : { ok: true, value: r.value }); }
   const msg = bad ? IRC.retryWords({ romId: cfg.romId, side: cfg.side }, d, q, r) : '';
   if (bad) IRC.cancelCapture(cfg.req?.attemptId, 'retry'); // this take is over; a new one gets its own request
   // During the movement check, results go into the check, and the next test follows.
@@ -6975,7 +6980,8 @@ function decisionChangesToday() {
 // Blood pressure belongs to Longevity, which only its own modules may read (tests/lg-privacy.test.mjs), so its record is
 // re-read through the Longevity screen's module, just after start. Only the neutral hold (time and level) comes back.
 // 26 Dec 2026 (Longevity brief, section 03): the old single snapshots move into dated lists once, checked after saving.
-setTimeout(() => { import('./longevity-ui.js').then(m => { m.migrateLongevity?.(S, persist, () => store.load()); if (m.syncUrgentAtStart?.(S, Date.now())) { persist(); try { renderToday(); } catch { /* Home not drawn yet */ } } }).catch(e => console.warn('bp sync', e)); }, 1200);
+// The 1.2 second wait is gone: a very high saved reading now closes exercise suggestions as soon as the module has loaded.
+import('./longevity-ui.js').then(m => { m.migrateLongevity?.(S, persist, () => store.load()); if (m.syncUrgentAtStart?.(S, Date.now())) { persist(); try { renderToday(); } catch { /* Home not drawn yet */ } } }).catch(e => console.warn('bp sync', e));
 // A trip the member accepted (js/trip.js). Each time the app is opened or seen again: close trips whose dates have
 // passed, and apply TODAY's part through the one today-only writer, only if today's session is not done, the coach
 // has not set today and nothing says stop. Nothing runs while the phone is closed: a missed day is simply picked up

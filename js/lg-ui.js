@@ -6,6 +6,9 @@ import { lgModel, syncBpUrgent } from './lg-model.js';
 import * as H from './lg-history.js'; // 26 Dec 2026: one dated history per assessment
 import * as FQ from './fit-ui-parts.js';
 import { pregnantNow } from './lifestage.js';
+import * as PHYS from './lg-phys-ui.js'; // 26 Dec 2026: the short guided physical check
+import { physOn } from './lg-physical.js';
+import { monthReview, savePlan } from './lg-month.js';
 import { newestWaist } from './whtr.js'; // 24 Dec 2026: a waist already measured elsewhere is offered here, never the other way round
 import * as SP from './specialist.js';
 import { readLgFlags } from './lg-flags.js';
@@ -16,7 +19,7 @@ import { REGIONS, KG, GRIP_HOW, GRIP_LIMITS, GRIP_SOURCE, region } from './grip-
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtDate = iso => { if (!iso) return ''; const d = new Date(`${iso}T12:00:00Z`); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };
-const TITLE = { bio: 'Biological Age', fit: 'Fitness Age', met: 'Metabolic Health', rec: 'Recovery Health' };
+const TITLE = { phys: 'Your physical check', bio: 'Biological Age', fit: 'Fitness Age', met: 'Metabolic Health', rec: 'Recovery Health' };
 let view = 'overview', demoSpecialist = [], fitEdit = null, fitAsk = null; // fitEdit: the record being corrected
 // Actions that open an existing screen (the app's own [data-go] handler navigates); the rest open a detail here.
 const SCREEN_OF = { 'add-blood-report': 'bloods', 'add-marker': 'bloods', 'review-results': 'bloods', 'review-blood': 'bloods', urgent: 'bloods', 'check-in': 'today', 'plan-tonight': 'today' };
@@ -86,7 +89,7 @@ export function bpAlertHTML(m) {
   return `<div class="alert urgent" role="alert" id="lg4Bp" data-bp="${b.tier}"><b>${b.tier === 'emergency' ? 'Blood pressure: emergency' : 'Blood pressure: very high reading'}</b><span class="small">${esc(b.text)}</span>
     ${b.ask ? `<span class="small"><b>Do you have any of these right now: ${esc(L.BP_SYMPTOMS)}?</b></span><span class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="cta" data-lg4bpsym="yes">Yes</button><button type="button" class="ghost" data-lg4bpsym="no">No</button></span>` : ''}</div>`;
 }
-export function overviewHTML(m, month = '') {
+export function overviewHTML(m, month = '', { lead = null, phys = false } = {}) {
   const sup = !!m.next.suppressReassurance;
   const tb = tileBio(m), tf = tileFit(m), tm = tileMet(m), tr = tileRec(m);
   // An urgent pathway suppresses reassuring age messaging: the Biological Age tile then only says it is withheld.
@@ -97,8 +100,8 @@ export function overviewHTML(m, month = '') {
     ${bpAlertHTML(m)}
     <div class="lg4-ages">${tileHTML('fit', tf, true)}${tileHTML('bio', bioT, true)}</div>
     <div class="lg4-pair">${tileHTML('met', tm, false)}${tileHTML('rec', tr, false)}</div>
-    ${m.next.id !== 'none' ? `<div class="lg4-next" id="lgFourNext"><p class="small" style="margin:0">${esc(nextWhy(m))}</p><button type="button" class="ghost" ${m.next.source === 'bp' ? 'data-lg4act="bp"' : SCREEN_OF[m.next.id] ? `data-go="${SCREEN_OF[m.next.id]}"` : `data-lg4act="${esc(m.next.id)}"`}>${esc(m.next.label)}</button></div>` : ''}
-    ${month}${hiddenKeys.length ? `<details class="fold lg4-hidden"><summary class="small">Hidden results (${hiddenKeys.length})</summary>${hiddenKeys.map(k => `<button type="button" class="linkbtn" data-lg4show="${k}">Show ${TITLE[k]} again</button>`).join('')}</details>` : ''}
+    ${!lead && m.next.id !== 'none' ? `<div class="lg4-next" id="lgFourNext"><p class="small" style="margin:0">${esc(nextWhy(m))}</p><button type="button" class="ghost" ${m.next.source === 'bp' ? 'data-lg4act="bp"' : SCREEN_OF[m.next.id] ? `data-go="${SCREEN_OF[m.next.id]}"` : `data-lg4act="${esc(m.next.id)}"`}>${esc(m.next.label)}</button></div>` : ''}
+    ${phys ? '<button type="button" class="linkbtn" data-lg4="phys" id="lgPhysOpen">Your physical check</button>' : ''}${month}${hiddenKeys.length ? `<details class="fold lg4-hidden"><summary class="small">Hidden results (${hiddenKeys.length})</summary>${hiddenKeys.map(k => `<button type="button" class="linkbtn" data-lg4show="${k}">Show ${TITLE[k]} again</button>`).join('')}</details>` : ''}
     <p class="muted small" style="margin:0">Private to you. Estimates from your own records, not a diagnosis.</p></section>`;
 }
 function nextWhy(m) {
@@ -118,15 +121,18 @@ function nextWhy(m) {
 /* --------------------------------------------------------------- monthly summary --------------------------------------------------------------- */
 // Brief §9 monthly report rules: what was measured, what changed, what is missing. No ranking, no streaks, no blame;
 // a week without three full check-ins says so instead of showing a number. Recomputed from the same model, never stored.
-export function monthHTML(S, m, { now, tz }) {
-  const weeks = [0, 7, 14, 21].map(off => { const t = L.localDate(now - off * 864e5, tz); return { t, r: L.recoveryHealth(S.readiness || [], { today: t, tz, isEstimate: e => !!e?.est || e?.source === 'one-tap' }) }; });
-  const monthAgo = L.localDate(now - 30 * 864e5, tz), bioMonth = m.bioHistory.filter(p => p.date >= monthAgo);
-  const fitDate = m.fitNow?.record?.day, prevDate = m.fitNow?.previous?.day, metDate = m.mm?.bp?.date || m.mm?.waistDate;
+/** The private month (js/lg-month.js). 26 Dec 2026: was four overlapping weeks in a list, which could count a day twice. */
+export function monthHTML(S, m, { now, tz, lead = null }) {
+  const r = monthReview(S, { now, tz, m, lead }), when = x => (x.from?.length ? ` <span class="muted">${esc(x.from.map(fmtDate).join(' and '))}.</span>` : ''), src = x => (x.source ? ` <span class="muted">${esc(x.source)}.</span>` : '');
   return `<details class="fold" id="lgMonth"><summary>Your month</summary>
-    <ul class="small lg4-hist">${weeks.map(w => `<li>Week to ${esc(fmtDate(w.t))}: ${w.r.status === 'ready' ? `Recovery Health ${w.r.value} (${esc(w.r.detail.band.toLowerCase())})` : 'not enough full check-ins for a number'}</li>`).join('')}</ul>
-    <p class="small" style="margin:0">${bioMonth.length ? `Blood-based estimate this month: ${bioMonth.map(p => `${p.rounded} on ${esc(fmtDate(p.date))}`).join(', ')}.` : 'No new blood report this month.'}
-      ${m.fit.status === 'hidden' ? '' : fitDate ? ` Fitness Age estimated on ${esc(fmtDate(fitDate))}.` : prevDate ? ` Previous Fitness Age estimate saved on ${esc(fmtDate(prevDate))}.` : ' Fitness Age not estimated yet.'}${metDate ? ` Metabolic measurements dated ${esc(fmtDate(metDate))}.` : ''}</p>
-    <p class="small muted" style="margin:0">A summary of your own records. It does not rank you against anyone.</p></details>`;
+    ${r.win ? `<p class="small" id="lgMonthWin" style="margin:0"><b>What improved.</b> ${esc(r.win.text)}</p>` : ''}
+    ${r.watch ? `<p class="small" id="lgMonthWatch" style="margin:0"><b>To keep an eye on.</b> ${esc(r.watch.text)}</p>` : ''}
+    ${!r.win && !r.watch ? '<p class="small" id="lgMonthNone" style="margin:0">Nothing can be compared yet. Below is what you have measured.</p>' : ''}
+    <p class="small" id="lgMonthNext" style="margin:0"><b>${r.own ? 'Your next step.' : 'One next step.'}</b> ${esc(r.next)} <button type="button" class="linkbtn" data-lgmonth="edit">Change</button></p>
+    <div id="lgMonthEdit" hidden><label class="field">Your own next step this month<input id="lgMonthText" maxlength="120" value="${r.own ? esc(r.next) : ''}"></label><div class="btn-row"><button type="button" class="ghost" data-lgmonth="save">Save</button>${r.own ? '<button type="button" class="linkbtn" data-lgmonth="clear">Use the suggestion</button>' : ''}</div></div>
+    <p class="small" id="lgMonthDate" style="margin:0"><b>Look again:</b> ${esc(fmtDate(r.nextDate))}.</p>
+    ${r.facts.length || r.missing.length ? `<details class="fold" id="lgMonthMore"><summary class="small">Everything measured, with dates</summary><ul class="small lg4-hist">${r.facts.map(f => `<li>${esc(f.text)}${when(f)}${src(f)}</li>`).join('')}${r.missing.map(f => `<li>${esc(f.text)}</li>`).join('')}</ul></details>` : ''}
+    <p class="small muted" style="margin:0">Private to you. It does not rank you against anyone.</p></details>`;
 }
 
 /* ------------------------------------------------------------------ details ------------------------------------------------------------------ */
@@ -222,7 +228,9 @@ function fitDetail(m, S) {
     ${FQ.questionHTML('lg4F', i0.activity)}
     <p class="small" id="lg4FitErr" role="alert" style="margin:0"></p>
     <button type="button" class="cta" data-lg4fit="save">${rec ? 'Save the correction' : 'Save and estimate'}</button>${rec ? '<button type="button" class="linkbtn" data-fitkeep="1">Cancel</button>' : ''}`;
-  return `${back()}<h2 class="display h2">Fitness Age</h2><div id="lg4FitRes">${FQ.resultHTML(c)}</div>${form}
+  // With a result showing, the form folds away: the check ends there unless the member wants another.
+  const folded = form && m.fit.status === 'ready' && !rec && FQ.canSave() ? `<details class="fold" id="lg4FitAgain"><summary>Do a new check</summary>${form}</details>` : form;
+  return `${back()}<h2 class="display h2">Fitness Age</h2><div id="lg4FitRes">${FQ.resultHTML(c)}</div>${folded}
     ${FQ.checksHTML(c, { asking: fitAsk })}
     ${gripHTML(m)}
     ${FQ.methodHTML(S.profile?.sex)}${hideBtn('fit')}`;
@@ -266,19 +274,25 @@ function recDetail(m) {
 }
 
 /* -------------------------------------------------------------------- render -------------------------------------------------------------------- */
-export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Date.now(), tz } = {}) {
+/** Open one part from outside the panel (the page's one leading action, js/lg-lead.js). */
+export function openView(v) { view = ['bio', 'fit', 'met', 'rec', 'phys'].includes(v) ? v : 'overview'; if (view === 'phys') PHYS.reset(); }
+export const viewOpen = () => view !== 'overview';
+export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Date.now(), tz, lead = null, onDraw = () => {}, camera = null } = {}) {
   if (!host) return;
   const m = lgModel(S, { now, tz: tz || S?.profile?.tz || deviceTz() });
-  const html = view === 'bio' ? bioDetail(m, S) : view === 'fit' ? fitDetail(m, S) : view === 'met' ? metDetail(m, S) : view === 'rec' ? recDetail(m) : overviewHTML(m, monthHTML(S, m, { now, tz: tz || S?.profile?.tz || deviceTz() }));
+  if (m[view]?.status === 'hidden') { view = 'overview'; fitEdit = fitAsk = null; } // hidden from its own screen while open here: the panel closes
+  const html = view === 'bio' ? bioDetail(m, S) : view === 'fit' ? fitDetail(m, S) : view === 'met' ? metDetail(m, S) : view === 'rec' ? recDetail(m) : view === 'phys' ? `<div id="lgPhys" class="stack">${PHYS.html(S, { now: Date.now() })}</div>` : overviewHTML(m, monthHTML(S, m, { now, tz: tz || S?.profile?.tz || deviceTz(), lead: lead?.(m) }), { lead: lead?.(m), phys: physOn() });
   host.innerHTML = view === 'overview' ? html : `<section class="card lg4 lg4-detail" id="lgFour" data-lg4view="${view}">${html}</section>`;
-  const rerender = () => renderLgFour(host, { S, save, go, now, tz });
+  const rerender = () => { renderLgFour(host, { S, save, go, now: Date.now(), tz, lead, onDraw, camera }); onDraw(); };
   const lg = () => (S.lg ||= {}), at = { now: Date.now(), tz: tz || S?.profile?.tz || deviceTz() };
   const val = id => { const v = host.querySelector('#' + id)?.value; return v === '' || v == null ? null : +v; };
-  host.onchange = e => { if (e.target.name === 'lg4FPick') FQ.questionChanged(host, 'lg4F'); };
+  host.onchange = e => { if (e.target.name === 'lg4FPick') FQ.questionChanged(host, 'lg4F'); if (view === 'phys') PHYS.change(host, e); };
   host.onclick = e => {
     const t = e.target.closest('button'); if (!t) return;
-    if (t.dataset.lg4) { view = t.dataset.lg4; rerender(); host.querySelector('h2')?.setAttribute('tabindex', '-1'); host.querySelector('h2')?.focus(); return; }
-    if (t.dataset.lg4back) { fitEdit = fitAsk = null; const from = view; view = 'overview'; rerender(); host.querySelector(`[data-lg4="${from}"]`)?.focus(); return; }
+    if (view === 'phys' && PHYS.click(host, t, { S, save, rerender, camera })) return;
+    if (t.dataset.lgmonth) { if (t.dataset.lgmonth === 'edit') { host.querySelector('#lgMonthEdit').hidden = false; host.querySelector('#lgMonthText').focus(); return; } savePlan(S, t.dataset.lgmonth === 'clear' ? '' : host.querySelector('#lgMonthText').value, at); save(); rerender(); const d = host.querySelector('#lgMonth'); if (d) d.open = true; return; }
+    if (t.dataset.lg4) { view = t.dataset.lg4; if (view === 'phys') PHYS.reset(); rerender(); host.querySelector('h2')?.setAttribute('tabindex', '-1'); host.querySelector('h2')?.focus(); return; }
+    if (t.dataset.lg4back) { fitEdit = fitAsk = null; const from = view; if (from === 'phys') PHYS.reset(); view = 'overview'; rerender(); host.querySelector(`[data-lg4="${from}"]`)?.focus(); return; }
     if (t.dataset.lg4hide) { if (t.dataset.lg4hide === 'fit') H.setFitHidden(S, true); else (lg().hidden ||= {})[t.dataset.lg4hide] = true; save(); view = 'overview'; rerender(); return; }
     if (t.dataset.lg4show) { const k = t.dataset.lg4show, h = (lg().hidden ||= {}); if (k === 'fit') H.setFitHidden(S, false); delete h[k]; delete h[{ met: 'metab', rec: 'recov' }[k]]; save(); rerender(); return; }
     if (t.dataset.lg4act) { const id = t.dataset.lg4act; view = ['check-fitness', 'confirm-activity', 'resolve-fitness'].includes(id) ? 'fit' : id === 'confirm-age' ? 'bio' : ['add-input', 'add-results', 'clinician-review', 'bp'].includes(id) ? 'met' : 'overview'; rerender(); return; }

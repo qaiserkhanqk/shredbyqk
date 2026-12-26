@@ -55,7 +55,9 @@ if (OUT) fs.mkdirSync(OUT, { recursive: true });
     // Hidden on one, hidden on both. Unsupported.
     await screen(); await p.check('#faHide'); await longevity(); check('hidden on one screen is hidden on both', !(await p.$('#lgFour [data-lg4=fit]')) && /Hidden results \(1\)/i.test(await text('#lgFour')), await text('#lgFour'));
     await p.click('#lgFour .lg4-hidden summary'); await p.click('#lgFour [data-lg4show=fit]'); await screen(); check('shown again on one screen is shown again on both', !(await p.isChecked('#faHide')) && (await text('#faResult')).includes('30–39'));
-    await seed({ lifestage: { pregnant: true, stage: 'pregnant' }, cycle: { mode: 'pregnant' } }); await screen(); if (OUT) await shot('03-unsupported', '#fitage');
+    { const prof = (await store()).profile, fit = (await store()).fitage; await seed({ profile: { ...prof, sex: 'female', age: 30, pregnant: true }, fitage: fit }); await screen(); const u = await text('#fitage');
+      check('pregnancy: no form, no estimate, and it says why', /not used during pregnancy/.test(u) && !(await p.isVisible('#faGo')) && !/mL\/kg/.test(await text('#faResult')), u); await shot('03-unsupported', '#fitage'); await longevity(); check('pregnancy: the private screen agrees', !/30–39/.test(await text('#lgFour')), await text('#lgFour'));
+      await seed({ profile: { ...prof, sex: 'male', age: 43 } }); }
     for (const w of [320, 390, 430]) { await seed(); await p.setViewportSize({ width: w, height: 844 }); await screen(); await p.click('#faAct input[value=unsure]');
       const m = await p.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, small: [...document.querySelectorAll('#faForm button, #faAct label.fq-opt')].filter(e => e.offsetParent && e.getBoundingClientRect().height < 43.5).map(e => e.id || e.className) }));
       check(`${w} px: no sideways scroll, targets 44 px`, m.over <= 0 && !m.small.length, JSON.stringify(m)); if (w === 320) await shot('04-question-320', '#faForm'); }
