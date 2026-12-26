@@ -19,6 +19,7 @@ import { skeleton, rawLev } from './fuzzy.js';
 import { CHAINS, CHAIN_ITEMS } from './food-chains.js';
 import * as NT from './nutrition-targets.js'; // 23 Dec 2026: training, age and condition rules for targets()
 import { healthFlagsOf } from './health-profile.js';
+import { eatenEntries } from './fooddays.js'; // the one list of food eaten (no imports of its own)
 import { applyToTargets as applyPatternTargets } from './nutrition-patterns.js'; // extra energy from a signed condition pattern (none signed today)
 import { referenceWeightKg, underRange } from './whtr.js';
 
@@ -1219,7 +1220,9 @@ export function lookup(ref) {
 }
 export function estimate(ref, opts = {}) {
   if (ref.t === 'dish') return estimateDish(DISH[ref.id], opts);
-  if (ref.t === 'indb') return estimateIndb(INDB_BY[ref.id], opts);
+  // A recipe that is not in this build (tools/indb.json can leave them all out, audit E05): not known, never 0 and never an
+  // error. The meal keeps the figures saved with it.
+  if (ref.t === 'indb') return INDB_BY[ref.id] ? estimateIndb(INDB_BY[ref.id], opts) : { kcal: null, protein: null, carbs: null, fat: null, fibre: null, grams: opts.grams ?? null, low: null, high: null, parts: { fat: 0, meat: 0, rest: 0 }, missing: true };
   if (ref.t === 'bc') return PRODUCTS[ref.id] ? estimateProduct(PRODUCTS[ref.id], opts) : { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0, grams: 0, low: 0, high: 0, parts: { fat: 0, meat: 0, rest: 0 } };
   return estimateIng(ref.id, opts.grams ?? 100);
 }
@@ -1607,19 +1610,23 @@ export function targets(p, o = {}) {
 }
 
 const dayKey = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
-export function dayTotals(log, t = Date.now()) {
-  const k = dayKey(t), items = (log || []).filter(e => dayKey(e.at) === k);
+/** One day's food: { items, later, kcal, protein, carbs, fat, low, high, unknown, unknownProtein, kcalComplete }.
+ *  items: what was eaten (js/fooddays.js eatenEntries, the one list every total, habit, score and coach row reads;
+ *  26 Dec 2026, audit J11). later: entries put in for later the same day (Iftar logged before sunset): listed, not counted. */
+export function dayTotals(log, t = Date.now(), now = Date.now()) {
+  const k = dayKey(t), sameDay = (log || []).filter(e => e && dayKey(e.at) === k), items = eatenEntries(sameDay, now);
+  const later = sameDay.some(e => +e.at > now) ? eatenEntries(sameDay, Infinity).filter(e => +e.at > now) : [];
   // 20 Dec 2026 (QK decision C): an entry with no calorie data adds nothing and is counted in `unknown`; a number is
   // never invented for it (before, one such entry turned the whole day's total into NaN). A day with unknown > 0 is a
   // known-part total, never a full day (js/fooddays.js classifyDay marks it uncertain). Explicit 0 is a real 0.
-  const fin = v => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
-  const unknown = items.filter(e => !(typeof e.kcal === 'number' && Number.isFinite(e.kcal))).length;
+  const fin = v => (typeof v === 'number' && Number.isFinite(v) ? v : 0), missing = key => items.filter(e => !(typeof e[key] === 'number' && Number.isFinite(e[key]))).length;
+  const unknown = missing('kcal');
   const tot = items.reduce((s, e) => ({ kcal: s.kcal + fin(e.kcal), protein: s.protein + fin(e.protein), carbs: s.carbs + fin(e.carbs), fat: s.fat + fin(e.fat),
     v: s.v + (Number.isFinite(e.high - e.low) ? ((e.high - e.low) / 2) ** 2 : 0) }),
     { kcal: 0, protein: 0, carbs: 0, fat: 0, v: 0 });
   // Errors on separate dishes are independent, so they partly cancel: combine as √(Σ sd²), not by adding ranges.
   const sd = Math.sqrt(tot.v);
-  return { items, kcal: tot.kcal, protein: tot.protein, carbs: tot.carbs, fat: tot.fat, low: round10(Math.max(0, tot.kcal - sd)), high: round10(tot.kcal + sd), unknown, kcalComplete: unknown === 0 };
+  return { items, later, kcal: tot.kcal, protein: tot.protein, carbs: tot.carbs, fat: tot.fat, low: round10(Math.max(0, tot.kcal - sd)), high: round10(tot.kcal + sd), unknown, unknownProtein: missing('protein'), kcalComplete: unknown === 0 };
 }
 export function mealOf(t = Date.now()) {
   const h = new Date(t).getHours();

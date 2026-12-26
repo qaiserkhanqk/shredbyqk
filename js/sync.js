@@ -5,6 +5,7 @@
 // scores, app opens, and food totals with dish names (no photos). Never video.
 // The fetch function is injected, so this is unit tested without a network.
 
+import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import { boardPrivacy, clearStanding } from './boardstate.js';
 import { consentVersion, noteRemoval, boardChoice, serverPrivate } from './comprules.js';
 import { foodDayRows, foodWeekSummary, placeRows, markFoodSent } from './foodsync.js';
@@ -353,10 +354,13 @@ export async function pushAll(cloud, S, mark = {}) {
   catch (e) { console.warn('labels sync skipped:', e.message); }
   // Food: the last 8 days (re-sent, so edits catch up), places the client added, and the weekly summary.
   // If the server hasn't got the food tables yet (supabase/schema.sql not re-run), training still syncs.
-  let food = null;
+  // food: the week to send; null clears the coach's copy (every meal deleted); undefined says nothing (it could not be
+  // worked out, or this phone never sent one), so a fault is never mistaken for a deletion (26 Dec 2026, audit J13).
+  let food;
+  const hadWeek = S.food?.weekSent === uid || Object.keys(S.food?.sentDays || {}).some(k => k < localDay(Date.now() - 8 * 864e5));
   try {
     // First, so the week (with a check-in note or day-tag patterns, even with no food logged) still goes if a food table is missing.
-    food = foodWeekSummary(S);
+    const week = foodWeekSummary(S); food = week || (Array.isArray(S.food?.log) && hadWeek ? null : undefined);
     const days = foodDayRows(uid, S);
     // A server set up before food_days.incomplete existed refuses the column: send the days without it.
     try { await cloud.upsert('food_days', days, 'client_id,at'); }
@@ -367,7 +371,7 @@ export async function pushAll(cloud, S, mark = {}) {
   } catch (e) { console.warn('food sync skipped:', e.message); }
   // The next check-in date (for reminders while the app is closed) and the full diet plan (for QK to edit).
   // Servers set up before these columns existed just skip them.
-  const lastFood = Math.max(0, ...(S.food?.log || []).map(e => e.at));
+  const lastFood = Math.max(0, ...eatenEntries(S.food?.log).map(e => e.at));
   const extra = { next_checkin: nextCheckin(S), diet_plan: S.food?.plan || null, notify: notifyLevel(S), scores: scoreSummary(allScores(S)), last_food: lastFood ? localDay(lastFood) : null };
   try { await cloud.updateMe(extra); } catch (e) { console.warn('check-in/plan sync skipped:', e.message); }
   // Leaderboard: this week's and last week's score (last week settles on Monday), nickname, last training day.
@@ -490,12 +494,13 @@ export async function pushAll(cloud, S, mark = {}) {
   // Age goes on its own: if the age column isn't on the server yet, only this fails, not the whole profile sync.
   try { await cloud.updateMe({ age: syncAge(ageNow(S.profile)) }) /* counted forward from when it was entered (js/aigate.js) */; } catch (e) { console.warn('age sync skipped:', e.message); }
   await cloud.updateMe({
-    ...(food ? { food_week: food } : {}),
+    ...(food !== undefined ? { food_week: food } : {}),
     name: S.profile?.name || null, goal: S.profile?.goal || null, sex: S.profile?.sex || null, area: S.profile?.area || null, weekly_goal: S.profile?.weeklyGoal || null,
     plan: S.plan || null, program: S.program ? { id: S.program.id, name: (S.customPrograms || []).find(p => p.id === S.program.id)?.name, block: S.program.block || 1, start: S.program.start, blockStart: S.program.blockStart } : null,
     care: withShared(careSummary(S), S, Date.now()),
     last_seen: new Date().toISOString(),
   });
+  if (food !== undefined && S.food && cloud.uid === uid) { if (food) S.food.weekSent = uid; else delete S.food.weekSent; } // only once the server took it: a failed clear goes again
   return {
     sessions: Math.max(mark.sessions || 0, ...sets.filter(s => !String(s.ex).startsWith('class:')).map(s => s.at)),
     classes: Math.max(mark.classes || 0, ...classSets.map(s => s.at)),

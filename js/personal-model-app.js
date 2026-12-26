@@ -2,6 +2,7 @@
 // mood log, Apple Health / Health Connect nights and HRV, training log); stores nothing twice except a small daily
 // digest in S.pmodel on this phone. Never sent to the coach (the coach copy is an allowlist in js/brain-today.js
 // forSync), never to analytics, never to an AI service. Shadow mode: it does not change the plan.
+import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import * as PM from './personal-model.js';
 import { dayKey } from './load.js';
 import { measured } from './readyone.js';
@@ -149,7 +150,7 @@ export function rowsFrom(S, from, to, now=Infinity, events=opportunityFacts(S.op
   }
   if (!off.has('health') && !loading.health) for (const [k, v] of Object.entries(S.food?.steps || {})) { const r = row(k); if (r && v > 0) r.steps = +v; } // 0 = not allowed or not synced: unknown
   if (!off.has('food') && !loading.food && Array.isArray(S.food?.log)) {
-    const day = {}; for (const e of chronological(S.food.log, now)) if (e?.at > 0 && +e.protein > 0) { const k = dayKey(e.at); day[k] = (day[k] || 0) + +e.protein; }
+    const day = {}; for (const e of eatenEntries(S.food.log, now)) if (e.protein > 0) { const k = dayKey(e.at); day[k] = (day[k] || 0) + e.protein; }
     for (const [k, g] of Object.entries(day)) { const r = row(k); if (r) r.protein = Math.round(g); }
   }
   if (!off.has('training') && !loading.training) {

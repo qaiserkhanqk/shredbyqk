@@ -48,8 +48,8 @@ export function targetOn(S = {}, key, now = Date.now()) {
  */
 export function dayFoodFigures(S = {}, key, now = Date.now()) {
   const visible = !noCalOn(S), future = key > dayKey(now);
-  const d = future ? null : dayTotals(S.food?.log || [], keyNoon(key));
-  const eaten = { count: d ? d.items.length : 0, protein: d ? Math.round(d.protein) : 0 };
+  const d = future ? null : dayTotals(S.food?.log || [], keyNoon(key), now);
+  const eaten = { count: d ? d.items.length : 0, protein: d ? Math.round(d.protein) : 0, ...(d?.unknownProtein ? { unknownProtein: d.unknownProtein } : {}) }; // some items carry no protein figure: the number is the known part
   if (!visible) return { key, visible, eaten, target: null, left: null };
   const t = targetOn(S, key, now);
   Object.assign(eaten, d ? { kcal: Math.round(d.kcal), unknown: d.unknown || 0, complete: d.kcalComplete !== false } : { kcal: 0, unknown: 0, complete: true });

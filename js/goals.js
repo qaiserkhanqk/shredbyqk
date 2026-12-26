@@ -1,3 +1,4 @@
+import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import { painAreas } from './train-guard.js';
 import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 // More than one goal. A client has one MAIN goal (it picks the training programme and the food target, as before) and
@@ -35,7 +36,7 @@ function doneToday(id, S, now) {
   if (id === 'rehab') return on(S.rehab?.active?.sessions) || on(S.rehab?.active?.log);
   if (id === 'brain') return on(S.brain?.games) || on(S.brain?.drills);
   if (id === 'fitness') return on(S.classes) || on(S.run?.log) || on((S.sessions || []).filter(x => !x.demo));
-  if (id === 'lose') return (S.food?.log || []).filter(x => x.at && dayOf(x.at) === today).length >= 3;
+  if (id === 'lose') return eatenEntries(S.food?.log, now).filter(x => dayOf(x.at) === today).length >= 3;
   if (id === 'sport') { const c = S.combine || {}; return Object.values(c.history || {}).some(h => on(h)) || Object.values(c.results || {}).some(r => r && r.at && dayOf(r.at) === today) || (!!S.program?.id?.startsWith?.('ath-') && on(S.program.log)); }
   if (id === 'mobility') return (S.classes || []).some(x => x.at && dayOf(x.at) === today && /pilates|mobility|stretch|yoga/i.test(`${x.name} ${x.routine}`));
   return false;

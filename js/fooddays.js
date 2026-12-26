@@ -33,15 +33,52 @@ export const WHOLE_SHARE = 0.45, TWO_MEAL_SHARE = 0.25, STAND_IN_TARGET = 2000;
 
 const num = v => (typeof v === 'number' && Number.isFinite(v)) ? v : (typeof v === 'string' && v.trim() && Number.isFinite(+v)) ? +v : null;
 
-/** Does a logged entry count as eaten? Not deleted, a draft, unconfirmed, demo or preview: the same flags
- *  js/evidence.js recordWhy reads (parity is tested in tests/fooddays.test.mjs). Missing numbers still count as food
- *  logged; they make the day uncertain rather than adding a zero. */
+/** Does a logged entry count as eaten? Not deleted, a draft, unconfirmed, demo, preview, aborted or marked invalid, no
+ *  zero or negative portion and no negative calories or protein: the same rules js/evidence.js foodEntryKind reads (parity is tested in
+ *  tests/lf-food-entries.test.mjs). Missing numbers still count as food logged; they make the day uncertain rather than
+ *  adding a zero. */
 export function entryCounts(e) {
   if (!e || typeof e !== 'object') return false;
-  if (e.demo || e.preview || e.deleted || e.deletedAt != null || e.status === 'deleted') return false;
+  if (e.demo || e.preview || e.aborted || e.invalid || e.deleted || e.deletedAt != null || e.status === 'deleted') return false;
   if (e.draft === true || e.status === 'draft') return false;
   if (e.unconfirmed === true || e.confirmed === false || e.status === 'unconfirmed' || e.status === 'pending') return false;
-  return true;
+  if ([e.qty, e.servings, e.grams, e.opts?.servings, e.opts?.grams].some(v => v !== undefined && v !== null && !((num(v) ?? 0) > 0))) return false;
+  return !((num(e.kcal) ?? 0) < 0 || (num(e.protein) ?? 0) < 0);
+}
+const NUMS = ['kcal', 'protein', 'carbs', 'fat'], EARLIEST = Date.UTC(2020, 0, 1);
+/** What two copies of one meal share: its id, else its time, name and figures (as js/evidence.js mealSig). An entry with
+ *  neither an id nor a time can't be told apart from another, so it is never called a copy. */
+const sigOf = e => (typeof e.id === 'string' || typeof e.id === 'number') ? `id:${e.id}` : e.at == null ? null : `${e.at}|${e.name ?? ''}|${num(e.kcal)}|${num(e.protein)}`;
+/** The same entry with its figures as numbers: "1000" is 1000, a missing or unreadable one is null, never 0. An entry
+ *  that already holds numbers is returned as it is. */
+function tidy(e) {
+  let out = e;
+  for (const k of NUMS) { const n = num(e[k]); if (e[k] !== n && !(e[k] === undefined && n === null)) { if (out === e) out = { ...e }; out[k] = n; } }
+  return out;
+}
+/**
+ * THE list of food eaten (26 Dec 2026, audit J09, J11, J12): what the diary's totals, the habits, the scores, the averages
+ * and the coach's rows all read. Leaves out what entryCounts leaves out, anything dated in the future or without a real
+ * time, and a second copy of the same entry. The same meal eaten twice is two entries with their own ids: both count.
+ */
+export function eatenEntries(log = [], now = Date.now()) {
+  const seen = new Set(), out = [];
+  for (const e of Array.isArray(log) ? log : []) {
+    if (!entryCounts(e)) continue;
+    const at = typeof e.at === 'string' ? Date.parse(e.at) : e.at;
+    if (typeof at !== 'number' || !Number.isFinite(at) || at < EARLIEST || at > now) continue;
+    const sig = sigOf(e); if (sig != null) { if (seen.has(sig)) continue; seen.add(sig); }
+    out.push(tidy(e));
+  }
+  return out;
+}
+const keyOf = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/** The last `days` FINISHED days (today is not over, so it is left out), oldest first, each classified: [{ key, ...classifyDay }]. */
+export function finishedDays(log = [], { now = Date.now(), days = 7, incomplete = {}, target = null } = {}) {
+  const by = new Map(), d = new Date(now);
+  for (const e of eatenEntries(log, now)) { const k = keyOf(e.at); by.has(k) ? by.get(k).push(e) : by.set(k, [e]); }
+  return Array.from({ length: days }, (_, i) => keyOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() - (days - i), 12)))
+    .map(key => ({ key, ...classifyDay(by.get(key) || [], { marked: marked(incomplete, key), target }) }));
 }
 
 /** Does a day's food look like a whole day against the calorie target ([J] rule above)? */
@@ -55,12 +92,14 @@ export const marked = (incomplete, key) => !!(incomplete && incomplete[key]);
 
 /**
  * A day on the phone, from its log entries. entries: the S.food.log entries already grouped on that day.
- * Returns { status, kcal, protein, meals, entries (counted ones), removed, unknownNumbers, marked }.
- * kcal/protein are null when no counted entry carries a number (unknown, never zero).
+ * Returns { status, kcal, protein, proteinKnown, meals, entries (counted ones), removed, unknownNumbers, marked }.
+ * kcal/protein are null when no counted entry carries a number (unknown, never zero). proteinKnown: every counted entry
+ * has a protein figure; when it is false, protein is only the known part and must not feed an average.
  */
 export function classifyDay(entries = [], { marked: m = false, target = null } = {}) {
   const all = (entries || []).filter(e => e && typeof e === 'object');
-  const counted = all.filter(entryCounts), removed = all.length - counted.length;
+  const seen = new Set(), counts = all.filter(entryCounts), removed = all.length - counts.length;
+  const counted = counts.filter(e => { const s = sigOf(e); if (s == null) return true; if (seen.has(s)) return false; seen.add(s); return true; });
   const ks = counted.map(e => num(e.kcal)), ps = counted.map(e => num(e.protein));
   const unknownNumbers = ks.some(v => v == null);
   const kcal = ks.some(v => v != null) ? ks.reduce((a, v) => a + (v || 0), 0) : null;
@@ -71,7 +110,7 @@ export function classifyDay(entries = [], { marked: m = false, target = null } =
   else if (m) status = STATUS.PARTIAL;
   else if (unknownNumbers || !looksWhole(kcal, meals, target)) status = STATUS.UNCERTAIN;
   else status = STATUS.COMPLETE;
-  return { status, kcal, protein, meals, entries: counted, removed, unknownNumbers, marked: !!m };
+  return { status, kcal, protein, proteinKnown: counted.length > 0 && ps.every(v => v != null), meals, entries: counted, removed, unknownNumbers, marked: !!m };
 }
 
 /**
@@ -81,7 +120,7 @@ export function classifyDay(entries = [], { marked: m = false, target = null } =
  * complete only when it clearly looks whole, otherwise uncertain.
  */
 export function classifyRow(row, { target = null } = {}) {
-  if (!row || typeof row !== 'object') return { status: STATUS.UNAVAILABLE, kcal: null, protein: null, meals: 0, flagKnown: false, marked: false };
+  if (!row || typeof row !== 'object') return { status: STATUS.UNAVAILABLE, kcal: null, protein: null, proteinKnown: false, meals: 0, flagKnown: false, marked: false };
   const items = Array.isArray(row.items) ? row.items : [];
   const kcal = num(row.kcal), protein = num(row.protein), flagKnown = 'incomplete' in row && row.incomplete != null;
   const meals = new Set(items.map(i => i?.meal || 'Other')).size;
@@ -89,9 +128,10 @@ export function classifyRow(row, { target = null } = {}) {
   let status;
   if (!any) status = STATUS.NONE;
   else if (row.incomplete === true) status = STATUS.PARTIAL;
-  else if (kcal == null || !looksWhole(kcal, meals, target)) status = STATUS.UNCERTAIN;
+  // An item sent without its calories (null, never 0) makes the day's figure a part, as on the phone (audit J12).
+  else if (kcal == null || items.some(i => i && 'kcal' in i && i.kcal == null) || !looksWhole(kcal, meals, target)) status = STATUS.UNCERTAIN;
   else status = STATUS.COMPLETE;
-  return { status, kcal: any ? kcal : null, protein: any ? protein : null, meals, flagKnown, marked: row.incomplete === true };
+  return { status, kcal: any ? kcal : null, protein: any ? protein : null, proteinKnown: any && protein != null && !items.some(i => i?.noProtein === true), meals, flagKnown, marked: row.incomplete === true };
 }
 
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
@@ -106,7 +146,7 @@ export function summarize(days = []) {
   const n = s => days.filter(d => d.status === s).length;
   const counts = { complete: n('complete'), partial: n('partial'), uncertain: n('uncertain'), none: n('none'), deleted: n('deleted'), unavailable: n('unavailable') };
   const full = days.filter(d => d.status === STATUS.COMPLETE);
-  const avg = full.length ? { kcal: avgOf(full, d => d.kcal), protein: avgOf(full, d => d.protein) } : null;
+  const avg = full.length ? { kcal: avgOf(full, d => d.kcal), protein: avgOf(full, d => (d.proteinKnown === false ? null : d.protein)) } : null;
   const flagUnknown = days.some(d => d.flagKnown === false && d.status !== STATUS.UNAVAILABLE && d.status !== STATUS.NONE);
   return { counts, basis: full.length, avg, flagUnknown, withFood: counts.complete + counts.partial + counts.uncertain, line: coverageLine(counts, flagUnknown) };
 }

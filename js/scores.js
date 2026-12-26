@@ -8,6 +8,7 @@
 // Fitness age: one calculation for the whole app, in fitnessage.js (HUNT Study fitness model with every coefficient
 // as printed, compared with the HUNT 3 healthy averages by age; sources in SCIENCE.md "Fitness Age"). When the
 // client has done the Fitness Age test, the card shows that result (re-scored if they've stopped training).
+import { on as noCalOn } from './nocal.js';
 import * as N from './nutrition.js';
 import * as DIN from './daily-inputs.js';
 import { weekReport, dayKey } from './weekly.js';
@@ -38,14 +39,19 @@ export function nutritionScore(S, now = Date.now()) {
   const p = S.profile || {}, t = N.targets(p), log = S.food?.log || [];
   // Days marked "I didn't log everything" never count (same rule as the weekly report): a half-logged day is not a low day.
   const inc = S.food?.incomplete || {}, dk = dayKey;
-  const days = Array.from({ length: 7 }, (_, i) => now - i * DAY).filter(t => !inc[dk(t)]).map(t => N.dayTotals(log, t)).filter(d => d.items.length >= 1);
+  const days = Array.from({ length: 7 }, (_, i) => now - i * DAY).filter(t => !inc[dk(t)]).map(t => N.dayTotals(log, t, now)).filter(d => d.items.length >= 1);
   if (!t) return out(null, 'Add your weight, height and age to see this.', 'Finish your profile first.');
   if (!days.length) return out(null, 'Log your first meal today to see this. Your diet plan sets the target; the score comes from what you log as eaten.', 'Snap, say or search a meal on Nutrition.');
   const early = days.length < 3;
-  const cal = mean(days.map(d => clamp(100 - Math.abs(d.kcal - t.kcal) / t.kcal * 200)));
+  // 26 Dec 2026 (audit J06): while calories are only tracked (pregnancy, breastfeeding, recovery after a birth; js/nutrition.js
+  // trackOnly) there is no calorie target to score against or coach towards. Hiding calorie numbers by choice is different:
+  // the plan still stands, so it is still scored, without the number in the tip. A day with a food whose calories or
+  // protein are unknown is left out of that part (audit J12): the known part is not the day's figure.
+  const calDays = t.trackOnly ? [] : days.filter(d => !d.unknown), proDays = t.protein == null ? [] : days.filter(d => !d.unknownProtein);
+  const cal = calDays.length ? mean(calDays.map(d => clamp(100 - Math.abs(d.kcal - t.kcal) / t.kcal * 200))) : null;
   // 25 Dec 2026: with the protein target withheld (kidney: js/nutrition-targets.js renalHold) protein is left out of the
-  // score, not counted as met or missed; the other two parts keep their own proportion.
-  const noPro = t.protein == null, pro = noPro ? null : clamp(mean(days.map(d => d.protein)) / t.protein * 100);
+  // score, not counted as met or missed; the other parts keep their own proportion.
+  const pro = proDays.length ? clamp(mean(proDays.map(d => d.protein)) / t.protein * 100) : null;
   const rep = weekReport({ log, profile: p, now, weights: [], sessions: S.sessions || [], incomplete: inc });
   const veg = clamp((rep.avg?.vegFruit || 0) / 400 * 100), logged = days.length / 7 * 100;
   // 22 Dec 2026 (QK one-phone brief §2: "missing data must never become … a penalty"): days that were not logged no
@@ -53,11 +59,12 @@ export function nutritionScore(S, now = Date.now()) {
   // food itself deserved. The score is now the food on the days that WERE logged, with the same three weights in the same
   // proportion as before (0.35 : 0.30 : 0.20, scaled to add up to 1; no new weighting). How many days were logged is
   // shown beside it as coverage, and still appears as a tip.
-  const W = noPro ? { calories: 0.35 / 0.55, vegFruit: 0.20 / 0.55 } : { calories: 0.35 / 0.85, protein: 0.30 / 0.85, vegFruit: 0.20 / 0.85 };
-  const parts = noPro ? { calories: cal, vegFruit: veg } : { calories: cal, protein: pro, vegFruit: veg };
+  const parts = { ...(cal == null ? {} : { calories: cal }), ...(pro == null ? {} : { protein: pro }), vegFruit: veg };
+  const BASE = { calories: 0.35, protein: 0.30, vegFruit: 0.20 }, all = Object.keys(parts).reduce((a, k) => a + BASE[k], 0);
+  const W = Object.fromEntries(Object.keys(parts).map(k => [k, BASE[k] / all]));
   const score = Object.keys(W).reduce((s, k) => s + W[k] * parts[k], 0);
   const FIX = {
-    calories: `Stay close to ${t.kcal.toLocaleString()} kcal: your diet plan's amounts get you there.`,
+    calories: noCalOn(S) ? 'Keep to your diet plan\'s amounts.' : `Stay close to ${t.kcal.toLocaleString()} kcal: your diet plan's amounts get you there.`,
     protein: `Add a protein to each meal (eggs, chicken, dahi, daal): your target is ${t.protein} g a day.`,
     vegFruit: 'Add salad or a fruit to two meals a day (400 g of veg and fruit).',
     logging: 'Log every day this week: one photo per meal is enough.',
@@ -65,7 +72,7 @@ export function nutritionScore(S, now = Date.now()) {
   const lowest = Object.entries(parts).sort((a, b) => a[1] - b[1])[0];
   // The tip: the weakest food part; when the food is on target (75+) and days are missing, the tip is to log more days.
   const low = lowest[1] >= 75 && days.length < 7 ? 'logging' : lowest[0];
-  return out(score, `${early ? `Early score from ${days.length} day${days.length === 1 ? '' : 's'}; it settles after 3 logged days and updates as you log the rest of today. ` : ''}Each part is out of 100: calories ${r0(cal)}, ${noPro ? '' : `protein ${r0(pro)}, `}veg and fruit ${r0(veg)}. From ${days.length} of the last 7 days logged; days not logged are left out, not counted against you.`, FIX[low], { parts, early, coverage: { logged: days.length, of: 7 }, logging: logged });
+  return out(score, `${early ? `Early score from ${days.length} day${days.length === 1 ? '' : 's'}; it settles after 3 logged days and updates as you log the rest of today. ` : ''}Each part is out of 100: ${cal == null ? '' : `calories ${r0(cal)}, `}${pro == null ? '' : `protein ${r0(pro)}, `}veg and fruit ${r0(veg)}. From ${days.length} of the last 7 days logged; days not logged are left out, not counted against you.`, FIX[low], { parts, early, coverage: { logged: days.length, of: 7 }, logging: logged });
 }
 
 /** Recovery: the one-tap morning card (sleep, tiredness, stress, soreness), last 7 days. Needs 3 mornings. */

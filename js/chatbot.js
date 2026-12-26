@@ -190,7 +190,7 @@ export function profileBrief(p = {}, extra = {}) {
   // those days only and the coverage line; the old daysLogged/avgKcal keys were never on it, so Muhammad heard nothing.
   // Averages are named as coming from complete days; partly logged days are counted, never averaged in.
   const cov = f.coverage && typeof f.coverage === 'object' ? f.coverage : null;
-  if (cov && typeof cov.line === 'string') lines.push(`Food, last 7 days: ${cov.line.slice(0, 160)}${n(f.logged) > 0 && n(f.kcal) ? `. Complete-day average ${n(f.kcal)} kcal and ${n(f.protein)} g protein` : ''}`);
+  if (cov && typeof cov.line === 'string') lines.push(`Food, last 7 days: ${cov.line.slice(0, 160)}${n(f.logged) > 0 && n(f.kcal) ? `. Complete-day average ${n(f.kcal)} kcal${n(f.protein) == null ? '; protein not known' : ` and ${n(f.protein)} g protein`}` : ''}`);
   else if (f.daysLogged != null) lines.push(`Food logged ${n(f.daysLogged)} of the last 7 days${f.avgKcal ? `, averaging ${n(f.avgKcal)} kcal and ${n(f.avgProtein)} g protein` : ''}`);
   if (f.weightPerWeek != null) lines.push(`Weight trend: ${+f.weightPerWeek > 0 ? '+' : ''}${f.weightPerWeek} kg a week`);
   if (f.lastDay?.items?.length) lines.push(`Latest food day: ${f.lastDay.items.slice(0, 6).map(i => i.name).join(', ')}`);
