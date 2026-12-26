@@ -29,8 +29,11 @@ import { activityGate, daysLeft } from './activity-gate.js';
 const target = S => { const g = trainGoal(S); return Math.max(2, Math.min(6, g.perWeek || 4)); };
 /** The target a past week was scored against: frozen the first time that week was scored (S.weekTargets, written by
  *  js/sync.js), so a plan edit can never raise a week that has already happened (brief §5.3, 15 Dec 2026). */
-// Frozen targets are keyed by the community week since 16 Dec 2026; older phones saved the local key (same date in Dubai).
-export const targetFor = (S, ws) => +S.weekTargets?.[compWeekKey(ws)] || +S.weekTargets?.[weekKey(ws)] || target(S);
+// 26 Dec 2026 (audit J15): read under the very key it is frozen under, the member's community week. It was read with the
+// Dubai clock, so in Karachi (whose Monday starts on Sunday evening in Dubai) last week's target was used and then
+// frozen again. MID: the middle of the week, so a Monday 00:00 from any clock names the right week.
+const MID = 3.5 * DAY;
+export const targetFor = (S, ws) => +S.weekTargets?.[compWeekKeyFor(S, ws + MID)] || target(S);
 
 /* ---------- Versioned training rule (owner's brief §2A, 18 Dec 2026) ----------
  * v1 (current season, live): a training day is any day with a valid logged set or a finished class.
@@ -55,7 +58,7 @@ export const SCORING = {
     const own = local && MONDAY_KEY(S?.flags?.scoringV2From) ? S.flags.scoringV2From : null;
     const from = own || (MONDAY_KEY(SCORING.v2From) ? SCORING.v2From : null);
     if (!from || ws == null || !Number.isFinite(+ws)) return 'v1';
-    return compWeekKey(+ws) >= from ? 'v2' : 'v1';
+    return compWeekKeyFor(S, +ws + MID) >= from ? 'v2' : 'v1';
   },
 };
 /** Does a described session earn v2 training credit? (A day needs one; see trainV2.) */
@@ -121,7 +124,9 @@ function trainV2(S, ws, now, tgt, tz = DEFAULT_TZ, monKey = null, todayKey = nul
 export function weekScore(S, ws = null, now = Date.now(), opts = {}) {
   // 20 Dec 2026 (QK decision J): the member's community zone (Asia/Dubai or Asia/Karachi, js/periods.js), including
   // a change of zone, which starts at the end of a week. With no community zone set it is Asia/Dubai, as before.
-  ws ??= compWeekStartFor(S, now); // competition week on the community clock, brief competition integrity 5
+  // A given ws is read as "the week this Monday starts" and moved to that week's start on the community clock (audit J15,
+  // 26 Dec 2026): the weekly report passes the phone's own Monday, which could be the community's Sunday.
+  ws = ws == null ? compWeekStartFor(S, now) : opts.tz ? compWeekStart(ws + MID, opts.tz) : compWeekStartFor(S, ws + MID);
   const tz = opts.tz || zoneAt(S, ws), rule = opts.rule === 'v1' || opts.rule === 'v2' ? opts.rule : SCORING.ruleFor(S, ws);
   const dayOf = opts.tz ? (t => keyOf(t, tz)) : (t => compDayKey(S, t));
   const wsKey = dayOf(ws), sunKey = addDays(wsKey, 6), today = dayOf(now); // the day ws falls on, as before (a switch instant is the new Monday)
@@ -151,11 +156,14 @@ export function weekScore(S, ws = null, now = Date.now(), opts = {}) {
   // Food: days this week eaten to plan (2+ meals, and with a target: calories ±10%, protein 80%+). Days that have started.
   // 20 Dec 2026 (QK decision B): a day the person marked "I didn't log everything" is honest engagement (it still counts
   // as a meaningful day elsewhere), but it is not a full nutrition day and earns no leaderboard food credit. Keys: the
-  // mark is stored by the phone's local day, the board by the competition day; they agree except near midnight across
-  // zones, where a marked day stays out (the safe side). Before this the mark was ignored here (nutrition.md open item).
+  // mark is stored by the phone's local day, the board by the competition day. 26 Dec 2026 (audit J16): the meals of the
+  // marked day itself are left out first (js/compevidence.js markedMeal), whichever competition day they fall on; the
+  // competition day with the same date stays out too, as before (the safe side).
+  // 26 Dec 2026 (N6): while calories are only tracked (t.trackOnly: pregnancy, breastfeeding, after a birth; the same test
+  // js/scores.js uses) the calorie part is left out. Same 20 points within reach; nothing that is sent says why.
   const inc = S.food?.incomplete || {};
   const t = targets(S.profile || {}), foodDays = [];
-  for (const [k, x] of ev.food) if (k <= today && !inc[k] && x.meals.size >= 2 && (!t || (x.protein >= 0.8 * t.protein && Math.abs(x.kcal - t.kcal) <= 0.1 * t.kcal))) foodDays.push(k);
+  for (const [k, x] of ev.food) if (k <= today && !inc[k] && x.meals.size >= 2 && (!t || (x.protein >= 0.8 * t.protein && (t.trackOnly || Math.abs(x.kcal - t.kcal) <= 0.1 * t.kcal)))) foodDays.push(k);
   parts.food = Math.round(MAX.food * Math.min(1, foodDays.length / FOOD_DAYS));
   // Steps: days at or over the one step goal, up to today (a day not yet lived never counts), valid readings only.
   const sg = stepGoal(S), goal = sg.goal, weKey = addDays(wsKey, 7);

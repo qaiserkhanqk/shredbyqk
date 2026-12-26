@@ -32,6 +32,19 @@ export const COMP_EVIDENCE_VERSION = 3; // 1 = the 15 Dec 2026 filters; 2 = one 
  */
 export const compWhy = recordWhy;
 
+/**
+ * Was this meal eaten on a day the person marked "I didn't log everything"? (audit J16, 26 Dec 2026). The mark belongs to
+ * a day on the phone's own calendar (js/food.js), so it is matched to the meal before meals are grouped by community day.
+ * incompleteSpan holds when that day started and ended, so travelling later does not move it; marks made before
+ * 26 Dec 2026 have no span and are read on the phone's present clock.
+ */
+export function markedMeal(food) {
+  const inc = food?.incomplete || {}, days = Object.keys(inc).filter(k => inc[k]); if (!days.length) return () => false;
+  const spans = [], loose = new Set();
+  for (const k of days) { const x = food.incompleteSpan?.[k]; if (Array.isArray(x) && x[0] < x[1]) spans.push(x); else loose.add(k); }
+  return at => { const t = typeof at === 'string' ? Date.parse(at) : at; return spans.some(([a, b]) => t >= a && t < b) || (loose.size > 0 && loose.has(keyOf(t))); };
+}
+
 const setSig = s => s.setId || s.importId || `${s.ex}|${s.at}|${s.reps ?? ''}|${s.kg ?? ''}|${s.secs ?? ''}|${s.km ?? ''}`;
 
 /**
@@ -69,8 +82,9 @@ export function compRecords(S = {}, { from, to, now = Date.now(), tz = DEFAULT_T
     const k = day(a.at); if (!inRange(k)) continue;
     const p = checks.get(k); if (!p || a.at >= p.at) checks.set(k, a);
   }
-  const food = new Map();
+  const food = new Map(), partial = markedMeal(S.food);
   for (const e of meals) {
+    if (partial(e.at)) { drop('incomplete-day'); continue; }
     const f = food.get(e.day) || { meals: new Set(), kcal: 0, protein: 0 };
     const v = mealNumbers(e); f.meals.add(e.meal || e.at); f.kcal += v.kcal; f.protein += v.protein; food.set(e.day, f);
   }

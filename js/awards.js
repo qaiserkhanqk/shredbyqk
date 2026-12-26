@@ -56,7 +56,7 @@ export function eligibility(m = {}, period, { tz = DEFAULT_TZ } = {}) {
  * members: Map or object of client_id → member for eligibility(). One recipient per place, at most `places`.
  * Ties use the published order (brief §7): unrounded score (exact), then weeks with a qualifying action, then the
  * share of planned opportunities completed. Never name, sign-up time, device or extra exercise. A tie still left
- * after that is NOT broken by the app: the slot is marked tie with every tied candidate and the places below wait.
+ * after that, or one whose next figure is not known for everyone in it, is NOT broken by the app: the slot is marked tie with every tied candidate and the places below wait.
  * settled (26 Dec 2026, Codex brief 25 Dec, Phase 4A): the month's confirmed or fulfilled awards [{ place, client_id }].
  * Those places are fixed and those members take no second place; the open places are worked out from everyone else.
  * Before, settling a first-place tie left second and third waiting for good, because the old tie was still counted.
@@ -71,21 +71,23 @@ export function proposeAwards(rows = [], members = {}, period, { places = MAX_PL
   for (const r of rows) {
     if (!r || !Number.isFinite(+r.score) || won.has(r.client_id)) continue;
     const e = eligibility(get(r.client_id), period, { tz });
-    const base = { client_id: r.client_id, score: +r.score, exact: Number.isFinite(+r.exact) ? +r.exact : +r.score, weeks: +r.weeks || 0, planShare: Number.isFinite(+r.planShare) ? +r.planShare : 0 };
+    // Audit J19 (26 Dec 2026): a tie-break figure nobody sent is unknown (null), never 0: it must not cost anyone a place.
+    const num = v => (v != null && v !== '' && Number.isFinite(+v) ? +v : null);
+    const base = { client_id: r.client_id, score: +r.score, exact: num(r.exact) ?? +r.score, weeks: num(r.weeks), planShare: num(r.planShare) };
     (e.ok ? ok : skipped).push(e.ok ? base : { ...base, why: e.why });
   }
-  ok.sort(cmp);
+  const groups = order(ok);
   const slots = []; let i = 0;
   for (let place = 1; place <= n; place++) {
     if (fixed.has(place)) { slots.push({ place, state: 'settled', client_id: fixed.get(place) }); continue; }
-    if (i >= ok.length) continue;
-    const same = ok.filter(r => cmp(r, ok[i]) === 0);
+    if (i >= groups.length) continue;
+    const { same, unknown } = groups[i];
     if (same.length > 1) { // a tie on this place: the coach decides (rules: shared place or tie-break, QK's choice)
-      slots.push({ place, state: 'tie', score: ok[i].score, candidates: same.map(r => r.client_id) });
+      slots.push({ place, state: 'tie', score: same[0].score, candidates: same.map(r => r.client_id), unknown });
       for (let q = place + 1; q <= n; q++) slots.push(fixed.has(q) ? { place: q, state: 'settled', client_id: fixed.get(q) } : { place: q, state: 'waiting', why: `Depends on how the tie for place ${place} is settled.` });
       break;
     }
-    slots.push({ place, state: 'proposed', client_id: ok[i].client_id, score: ok[i].score, exact: ok[i].exact }); // exact (23 Dec 2026, Codex P8): what decided the place
+    slots.push({ place, state: 'proposed', client_id: same[0].client_id, score: same[0].score, exact: same[0].exact }); // exact (23 Dec 2026, Codex P8): what decided the place
     i++;
   }
   return { slots, skipped };
@@ -98,10 +100,14 @@ export function scoreText(slot = {}) {
   return String(e == null || Math.abs(e - slot.score) < 1e-9 ? slot.score : e);
 }
 
-// Published tie order. 1e-9: two unrounded scores that differ only by float noise are equal.
-function cmp(a, b) {
-  const d = (x, y) => Math.abs(x - y) < 1e-9 ? 0 : y - x;
-  return d(a.exact, b.exact) || d(a.weeks, b.weeks) || d(a.planShare, b.planShare);
+// Published tie order. 1e-9: two unrounded scores that differ only by float noise are equal. Returns the members in
+// order as groups { same, unknown }: more than one in a group is a tie. A step decides only when its figure is known for
+// everyone still level; otherwise they stay tied and unknown says which figure is missing ('weeks' or 'planShare').
+function order(rows) {
+  const split = (list, key) => { const out = []; for (const r of [...list].sort((a, b) => b[key] - a[key])) { const g = out.at(-1); if (g && Math.abs(g[0][key] - r[key]) < 1e-9) g.push(r); else out.push([r]); } return out; };
+  const step = (same, [key, ...rest]) => same.length < 2 || !key ? [{ same, unknown: null }]
+    : same.some(r => r[key] == null) ? [{ same, unknown: key }] : split(same, key).flatMap(g => step(g, rest));
+  return rows.length ? step(rows, ['exact', 'weeks', 'planShare']) : [];
 }
 
 /** Same request twice gives the same key, so a double tap or a retry never makes two awards. */

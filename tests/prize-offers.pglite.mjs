@@ -4,7 +4,7 @@
 // Run (PGlite is NOT a project dependency; install it in a scratch folder first):
 //   mkdir -p /tmp/pg && (cd /tmp/pg && npm init -y >/dev/null && npm i @electric-sql/pglite)
 //   PGLITE_DIR=/tmp/pg node tests/prize-offers.pglite.mjs
-// Without PGlite it prints SKIPPED and exits 0, so the normal unit suite stays green.
+// Without PGlite it prints NOT RUN, which is not a pass; with REQUIRE_PGLITE=1 it fails (tests/lib/need-pg.mjs).
 //
 // Part 1 reproduces the defect on the server before 20261219_prize_offers.sql: the coach changes this month's prize
 // list, then confirms an earlier month's winner, and the earlier award is stored with the NEW month's text.
@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { notRun } from './lib/need-pg.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let PGlite;
@@ -20,8 +21,7 @@ try {
   const req = createRequire(path.join(process.env.PGLITE_DIR || ROOT, 'package.json'));
   ({ PGlite } = await import(pathToFileURL(req.resolve('@electric-sql/pglite')).href));
 } catch {
-  console.log('prize-offers: SKIPPED (PGlite not installed; see the header of tests/prize-offers.pglite.mjs). Server enforcement is unverified in this run.');
-  process.exit(0);
+  notRun('prize-offers.pglite');
 }
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const MIG = fs.readdirSync(path.join(ROOT, 'supabase/migrations')).filter(f => f.endsWith('.sql')).sort().map(f => `supabase/migrations/${f}`);
@@ -67,6 +67,10 @@ async function seed(db) {
   for (const [k, id] of Object.entries({ A, B, C, X })) { await db.exec(`update public.profiles set nickname = '${k}' where id = '${id}'`); await as(db, id, `select public.join_coach('qktest01')`); }
   for (const id of [A, B, C]) await as(db, id, 'select public.board_consent($1, $2::timestamptz, $3, 1)', ['named', await tap(), `named#1@${id.slice(-2)}`]);
   await db.exec(`update public.board_members set joined_at = '${back(MONTH, 6)}T08:00:00Z' where status = 'active'`); // members long before
+  // 26 Dec 2026 (audit J18, 20261226_rank_exact.sql): a prize also needs points in two of the month's weeks, as on the
+  // coach screen, so the winners here have them. Changed on purpose; every prize check below is as it was.
+  await db.exec(`insert into public.scores (client_id, week, score) select c, date_trunc('week', m::date + d)::date, 50
+    from unnest(array['${A}', '${B}', '${C}']::uuid[]) c, unnest(array['${PAST}', '${PAST2}']) m, unnest(array[9, 16]) d on conflict do nothing`);
 }
 const award = (db, client, month, place, prize, key, action = 'confirm') => tryAs(db, Q, 'select * from public.award_set($1, $2::date, $3, $4, $5, $6)', [client, month, place, action, prize, key]);
 const reward = (db, client, month) => one(db, `select * from public.rewards where client_id = '${client}' and month = '${month}'`);

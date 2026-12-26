@@ -27,7 +27,8 @@ const dial = t => t.band === 'plain'
   ? `<span class="hs-plain" aria-hidden="true"><b class="num">${esc(t.text)}</b>${t.unit ? `<small>${esc(t.unit)}</small>` : ''}</span>`
   : ringSmall({ score: t.value, band: t.band });
 
-/** The compact strip, then the score grid under "All scores". meta = { caption, pending, standing: link label|null }. */
+/** The compact strip, then the score grid under "All scores". meta = { caption, pending, standing: link label|null,
+ *  cycle: null (no link) | 'on' | 'off' (kept out of sight while "Hide details on Home" is on) }. */
 export function renderScores(el, S, now = Date.now(), pre = null, meta = {}) {
   if (!el) return;
   let br = {}; try { br = brainScore(S, now) || {}; } catch (e) { console.warn('brain score', e); }
@@ -38,7 +39,7 @@ export function renderScores(el, S, now = Date.now(), pre = null, meta = {}) {
   const act = document.activeElement, focused = el.contains(act) ? act?.dataset?.score || act?.dataset?.strip && 's:' + act.dataset.strip || act?.id : null;
   const chip = t => `<button type="button" class="hs-chip ${t.band}" data-strip="${t.key}" aria-label="${esc(`${t.label}. Show where this comes from`)}" aria-controls="hsAll"><span class="hs-ring">${dial(t)}</span><span class="hs-name">${esc(t.name)}</span></button>`;
   el.innerHTML = `<div class="hs-strip" role="group" aria-label="Your measures">${st.items.length ? st.items.map(chip).join('') : `<p class="small hs-invite" style="margin:0">${esc(st.invite)}</p>`}</div>
-    <div class="hs-links"><button type="button" class="linkbtn small hs-allbtn" id="hsAllBtn" aria-expanded="${allOpen}" aria-controls="hsAll">${allOpen ? 'Hide all scores' : 'All scores'}</button>${meta.standing ? `<button type="button" class="linkbtn small hs-standbtn" id="hsStandBtn" aria-expanded="${standOpen}" aria-controls="homeStanding">${esc(meta.standing)}</button>` : ''}</div>
+    <div class="hs-links"><button type="button" class="linkbtn small hs-allbtn" id="hsAllBtn" aria-expanded="${allOpen}" aria-controls="hsAll">${allOpen ? 'Hide all scores' : 'All scores'}</button>${meta.standing ? `<button type="button" class="linkbtn small hs-standbtn" id="hsStandBtn" aria-expanded="${standOpen}" aria-controls="homeStanding">${esc(meta.standing)}</button>` : ''}${meta.cycle ? `<button type="button" class="linkbtn small" id="hsCycleBtn" data-go="cycle"${meta.cycle === 'on' ? '' : ' hidden'}>Cycle</button>` : ''}</div>
     <div class="hs-all" id="hsAll" ${allOpen ? '' : 'hidden'}>
     <div class="hs-head"><h2 class="eyebrow hs-title" id="hsTitle">Your scores</h2>${meta.caption ? `<span class="small muted hs-cap">${esc(meta.caption)}</span>` : ''}</div>
     <div class="hs-grid" role="group" aria-label="Your scores">${tiles.map(t => `<button type="button" class="hs-metric ${t.band}" data-score="${t.key}" aria-label="${esc(t.label)}" aria-expanded="${open === t.key}" aria-controls="hsTileDetail">
@@ -106,7 +107,7 @@ export function renderScoreCard(el, S, sum, opts = {}) {
   el.classList.remove('dna-card'); el.classList.add('home-score');
   const gridEl = opts.standEl || opts.winsEl ? el : child(el, 'hs-scores');
   const caption = r.state === 'score' ? `Last 7 days · ${r.coverage}` : r.title; // the first step lives in each tile's panel
-  part('grid', () => renderScores(gridEl, S, Date.now(), opts.scores || {}, { caption, pending: r.pending ? `${r.pending} new entr${r.pending === 1 ? 'y' : 'ies'} waiting for the phone's clock` : '', standing: part('link', () => standingLink(sum.standings)) || null }));
+  part('grid', () => renderScores(gridEl, S, Date.now(), opts.scores || {}, { caption, pending: r.pending ? `${r.pending} new entr${r.pending === 1 ? 'y' : 'ies'} waiting for the phone's clock` : '', standing: part('link', () => standingLink(sum.standings)) || null, cycle: opts.cycle || null }));
   part('standing', () => renderStanding(opts.standEl || child(el, 'hs-standing'), sum.standings, { onBoard: opts.onBoard }));
   const wl = opts.winsEl || child(el, 'hs-winbox');
   wl.hidden = false;

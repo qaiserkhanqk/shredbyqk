@@ -112,6 +112,12 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const r0 = v => Math.round(v), fmt = v => r0(v).toLocaleString('en');
 const m0 = v => v == null || Number.isNaN(v) ? "?" : r0(v); // a value the label did not give shows "?" (13 Dec 2026 review)
 const uid = () => Math.random().toString(36).slice(2, 10);
+/** When a day marked "I didn't log everything" started and ended on this phone's clock, so travel never moves it (audit J16). */
+export function markSpan(f, k, t) {
+  if (!f.incomplete?.[k]) { if (f.incompleteSpan) delete f.incompleteSpan[k]; return; }
+  const a = new Date(t); a.setHours(0, 0, 0, 0); const b = new Date(a); b.setDate(b.getDate() + 1);
+  (f.incompleteSpan ||= {})[k] = [a.getTime(), b.getTime()];
+}
 const dayKeyOf = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 
 let ctx; // { S, persist, toast, rehab: () => bool }
@@ -335,7 +341,7 @@ export function initFood(c) {
   $('#foodLog').onchange = e => {
     const sh = e.target.closest('[data-sharemeal]');
     if (sh) { shareMeal(sh.dataset.sharemeal, +sh.value); return; }
-    if (e.target.id === 'dayIncomplete') { const k = dayKeyOf(viewT()); (F().incomplete ||= {})[k] = e.target.checked; if (!e.target.checked) delete F().incomplete[k]; ctx.persist(); renderWeek(); ctx.toast(e.target.checked ? 'Got it: this day won\'t count in your averages' : 'This day counts again'); }
+    if (e.target.id === 'dayIncomplete') { const k = dayKeyOf(viewT()); (F().incomplete ||= {})[k] = e.target.checked; if (!e.target.checked) delete F().incomplete[k]; markSpan(F(), k, viewT()); ctx.persist(); renderWeek(); ctx.toast(e.target.checked ? 'Got it: this day won\'t count in your averages' : 'This day counts again'); }
   };
   $('#foodLog').onclick = e => {
     const am = e.target.closest('[data-addmeal]');

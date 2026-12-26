@@ -7,6 +7,7 @@ import { setKg, workoutSummary, equivalent, weekKey, rollup } from './volume.js'
 import { formCoverage } from './formscore.js';
 import { allScores, scoreSummary } from './scores.js';
 import { weekScore, weekStart } from './leaderboard.js';
+import { compWeekStartFor } from './periods.js';
 import { weekReport as foodReport } from './weekly.js';
 import { liveFitAge } from './fitnessage.js';
 import { weekWalkLine } from './winstory.js';
@@ -76,7 +77,9 @@ function weeklyReport(S, ws, { lib = {}, now = null } = {}) {
   const food = f ? { logged: f.logged, enough: f.enough, wins: f.wins || [], focus: f.focus?.[0]?.title || null, protein: f.avg?.protein, target: f.target } : null;
   const fa = liveFitAge(visibleTests(S,end), all, end);
   const fitness = fa ? { fitnessAge: fa.fitnessAge, at: fa.at, age: fa.age, lapsed: fa.lapsed, ...memberGroup(fa) } : sc.fitness?.age != null ? { fitnessAge: sc.fitness.age, age: sc.fitness.actualAge } : null;
-  const board = { score: weekScore(S, ws, end).score };
+  // Points for the community week with this Monday, up to its own last moment (audit J15, 26 Dec 2026): the phone's week can end hours earlier or later.
+  const cEnd = compWeekStartFor(S, ws + 10.5 * DAY) - 1;
+  const board = { score: weekScore(S, ws, Math.min(cEnd, Math.max(end, now ?? end))).score };
 
   /* ---------- Wins: always first, always true ---------- */
   const wins = [];

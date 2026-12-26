@@ -81,6 +81,22 @@ const clearPlayers = (box, sweep) => {
 };
 
 /* ======================= Rehab (§07) ======================= */
+// 26 Dec 2026 (audit U06): straight to today's Start when the plan below offers one as its main step. On a hold, a stop
+// or a question that comes first, it goes to the top of the plan instead, so the notice there is read before anything.
+export function rehabTarget(doc) {
+  const plan = doc.querySelector('#rehabActive'), start = plan?.querySelector('#rsStart');
+  const free = start && !start.disabled && !start.dataset.demoted && start.classList.contains('cta') && !plan.dataset.hold;
+  return { plan, start: free ? start : null };
+}
+function rehabJump(box, ctx) {
+  const { plan, start } = rehabTarget(ctx.doc); if (!plan) return;
+  plan.querySelector('[data-st=rehab-top]')?.remove();
+  const back = ctx.doc.createElement('button'); back.type = 'button'; back.className = 'linkbtn'; back.dataset.st = 'rehab-top'; back.style.minHeight = '44px'; back.textContent = 'Back to the top';
+  back.onclick = () => { ctx.doc.defaultView?.scrollTo(0, 0); box.querySelector('[data-st=rehab-jump]')?.focus({ preventScroll: true }); };
+  if (start) { (start.closest('.card') || start.parentElement).append(back); start.scrollIntoView({ block: 'center' }); start.focus({ preventScroll: true }); return; }
+  if (plan.firstElementChild) plan.firstElementChild.after(back); else plan.append(back); // the notice itself stays first
+  plan.scrollIntoView({ block: 'start' }); back.focus({ preventScroll: true });
+}
 function rehabPage(box, ctx, again) {
   clearPlayers(box);
   const p = ctx.S.rehab?.active, cond = p && COND[p.cond];
@@ -101,7 +117,7 @@ function rehabPage(box, ctx, again) {
   const mirror = p.injured === 'L' ? ' st-mirror' : '';
   const pins = leg && spots[0]?.x != null ? spots.map(s => `<button type="button" class="st-pin" style="left:${s.x}%;top:${s.y}%" data-spot="${s.id}" aria-label="Log a symptom: ${esc(s.label)}"><span></span></button>`).join('') : '';
   box.innerHTML = `
-  <button type="button" class="st-ghost st-jump" data-stfocus="#rehabActive">Go to today's rehab plan</button>
+  <button type="button" class="st-ghost st-jump" data-st="rehab-jump">Go to today's rehab plan</button>
   <div class="st-rehab-hero${leg ? '' : ' st-noimg'}" data-st="rehab-hero">
     ${leg ? `<div class="st-leg"><img class="st-hero-img${mirror}" src="${IMG.leg}" alt="" decoding="async"><span class="st-tag">Illustration, not your leg</span>${pins}</div>` : ''}
     <div class="st-hero-copy">
@@ -128,6 +144,7 @@ function rehabPage(box, ctx, again) {
   wire(box, ctx);
   const $ = s => box.querySelector(s);
   $('[data-st=log-symptom]').onclick = () => openForm({});
+  $('[data-st=rehab-jump]').onclick = () => rehabJump(box, ctx);
   box.querySelectorAll('[data-spot]').forEach(b => { b.onclick = () => openForm({ spot: b.dataset.spot }); });
   box.querySelectorAll('[data-fix]').forEach(b => { b.onclick = () => { const i = +b.dataset.fix, s = sy[i]; openForm({ ...s, fix: i }); }; });
   box.querySelectorAll('[data-retake]').forEach(b => { b.onclick = () => { ctx.tab('gait'); ctx.doc.querySelector('[data-test=sls]')?.click(); }; });

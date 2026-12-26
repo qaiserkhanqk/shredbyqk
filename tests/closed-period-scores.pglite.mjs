@@ -5,7 +5,7 @@
 // Run (PGlite is NOT a project dependency; install it in a scratch folder first):
 //   mkdir -p /tmp/pg && (cd /tmp/pg && npm init -y >/dev/null && npm i @electric-sql/pglite)
 //   PGLITE_DIR=/tmp/pg node tests/closed-period-scores.pglite.mjs
-// Without PGlite it prints SKIPPED and exits 0 (counted as skipped, not passed, in the report).
+// Without PGlite it prints NOT RUN, which is not a pass; with REQUIRE_PGLITE=1 it fails (tests/lib/need-pg.mjs).
 //
 // Part 1 reproduces the defect on the server before 20261219_closed_period_scores.sql: an older app (with the `i < 2`
 // shortcut) rewrote week 2026-11-23 from 80 to 0 after November's board closed. Part 2 applies the migration: the
@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { notRun } from './lib/need-pg.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let PGlite;
@@ -23,8 +24,7 @@ try {
   const req = createRequire(path.join(process.env.PGLITE_DIR || ROOT, 'package.json'));
   ({ PGlite } = await import(pathToFileURL(req.resolve('@electric-sql/pglite')).href));
 } catch {
-  console.log('closed-period-scores: SKIPPED (PGlite not installed; see the header of this file). Server enforcement is unverified in this run.');
-  process.exit(0);
+  notRun('closed-period-scores.pglite');
 }
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const THIS = 'supabase/migrations/20261219_closed_period_scores.sql', DOWN = 'supabase/migrations/rollback/20261219_closed_period_scores_down.sql';

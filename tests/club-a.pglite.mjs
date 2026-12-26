@@ -4,17 +4,18 @@
 // proven here is what the phone and the coach page actually send.
 //
 // Run:  PGLITE_DIR=/tmp/pg node tests/club-a.pglite.mjs     (how to install PGlite: tests/lib/club-pg.mjs)
-// Without PGlite it prints SKIPPED and exits 0: counted as NOT verified, never as passed.
+// Without PGlite it prints NOT RUN, which is not a pass; with REQUIRE_PGLITE=1 it fails (tests/lib/need-pg.mjs).
 //
 // Acceptance matrix rows covered (brief §12): 05 (one coach, two members, an outsider, a former member, a second
 // coach in another club; publish, read on another device, apply once, withdraw, re-read; who may not do what;
 // revoked roles, blocked people, replayed invitations, a consent change), 08 (challenge counting), 09 (small groups:
 // 0, 1, 9, 10 and more; complementary cells; a lost reply and a second phone).
+import { notRun } from './lib/need-pg.mjs';
 import { loadPg, freshDb, apply, as, tryAs, su, transport, people, switches, hostedClub, read, MIGRATIONS } from './lib/club-pg.mjs';
 import { makeApi, clubError } from '../js/community/api.js';
 
 const PGlite = await loadPg();
-if (!PGlite) { console.log('club-a.pglite: SKIPPED (PGlite not installed; see tests/lib/club-pg.mjs). The server path is NOT verified in this run.'); process.exit(0); }
+if (!PGlite) notRun('club-a.pglite');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => { if (cond) { pass++; console.log('ok  ', name); } else { fail++; console.log('FAIL', name, typeof extra === 'string' ? extra : JSON.stringify(extra)); } };
 const code = async p => { try { await p; return 'ok'; } catch (e) { return e.code || (e.offline ? 'offline' : e.message); } };

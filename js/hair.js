@@ -182,6 +182,7 @@ export const PULL_HOW = Object.freeze([
 export const PULL_NOTE = 'At home this is a rough guide only, not a test. If more than about 5 hairs come away each time, show your doctor; do not keep pulling to check.';
 /** Add or replace this week's comb count. counts: [{ at, n }]. Returns a new sorted array, or null for a bad number. */
 export function logCount(counts = [], n, at = Date.now()) {
+  if (typeof n === 'string' ? !n.trim() : typeof n !== 'number') return null; // an empty box is not a count of 0 (audit A02, 26 Dec 2026); a typed 0 is
   const v = Math.round(+n); if (!(v >= 0 && v <= 500)) return null;
   const wk = weekKey(at), xs = counts.filter(c => weekKey(c.at) !== wk);
   return [...xs, { at, n: v }].sort((a, b) => a.at - b.at).slice(-260);
@@ -222,6 +223,13 @@ export function lightCheck(now, first = null) {
   if (lightDiffers(mean, first)) return { ok: false, id: 'different', text: 'The light is different from your first photo, so they won\'t compare well. Use the same spot, time of day and parting.' };
   return { ok: true, id: null, text: first == null ? 'Good light. Use this same spot, time of day and parting next time.' : 'The light matches your first photo.' };
 }
+
+/** Copy text. True only when the phone says it did; a refusal or a phone with no clipboard is false (audit A03, 26 Dec 2026). */
+export async function copyText(text, clip = globalThis.navigator?.clipboard) { try { await clip.writeText(text); return true; } catch { return false; } }
+
+/** Which part of the hair a photo shows. Asked so two photos of the same place can be put side by side (audit A10). */
+export const PHOTO_VIEWS = Object.freeze([['parting', 'Parting'], ['hairline', 'Hairline'], ['crown', 'Crown']]);
+export const viewLabel = v => PHOTO_VIEWS.find(x => x[0] === v)?.[1] || 'View not recorded';
 
 /* ---------- Their own patterns (js/beauty/patterns.js) ---------- */
 /** Day of the cycle for a date, from logged period start dates (YYYY-MM-DD); null if none in the 40 days before. */

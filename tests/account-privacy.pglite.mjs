@@ -4,11 +4,12 @@
 //
 // Run (PGlite is NOT a project dependency; install it in a scratch folder first, as tests/server-consent.pglite.mjs says):
 //   PGLITE_DIR=/path/to/pg node tests/account-privacy.pglite.mjs
-// Without PGlite it prints SKIPPED and exits 0, so the normal unit suite stays green.
+// Without PGlite it prints NOT RUN, which is not a pass; with REQUIRE_PGLITE=1 it fails (tests/lib/need-pg.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { notRun } from './lib/need-pg.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let PGlite;
@@ -16,8 +17,7 @@ try {
   const req = createRequire(path.join(process.env.PGLITE_DIR || ROOT, 'package.json'));
   ({ PGlite } = await import(pathToFileURL(req.resolve('@electric-sql/pglite')).href));
 } catch {
-  console.log('account-privacy: SKIPPED (PGlite not installed; see the header of tests/server-consent.pglite.mjs). Server side unverified in this run.');
-  process.exit(0);
+  notRun('account-privacy.pglite');
 }
 
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');

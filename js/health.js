@@ -110,8 +110,14 @@ export function normaliseHealth(raw, { now = Date.now() } = {}) {
 
 /* ---------- Sleep ---------- */
 /** Group asleep pieces into sleeps, per source. Health Connect gives session IDs; Apple Health gives pieces, which
- *  are joined when less than PARAMS.sleepGapMin apart. Asleep minutes are a union (overlaps counted once). */
+ *  are joined when less than PARAMS.sleepGapMin apart. Asleep minutes are a union (overlaps counted once), less any awake time the same source recorded. */
 export function sleepSessions(samples, params = PARAMS) {
+  // Total time covered, overlaps once. Awake time the same source recorded inside a sleep is taken off it, so a second,
+  // coarser copy of the night never fills in the time the person was up (audit M09).
+  const merged = ps => { const out = []; for (const p of [...ps].sort((a, b) => a.start - b.start)) { const l = out.at(-1); if (l && p.start <= l[1]) l[1] = Math.max(l[1], p.end); else out.push([p.start, p.end]); } return out; };
+  const span = ps => merged(ps).reduce((a, [x, y]) => a + y - x, 0);
+  const awake = samples.filter(x => x.type === 'sleep' && x.stage === 'awake');
+  const awakeIn = s => { const up = merged(awake.filter(w => w.source === s.source && w.end > s.start && w.start < s.end)); return merged(s.pieces).reduce((a, [x, y]) => a + up.reduce((b, [u, v]) => b + Math.max(0, Math.min(y, v) - Math.max(x, u)), 0), 0); };
   const bySrc = new Map();
   for (const s of samples.filter(x => x.type === 'sleep' && ASLEEP.includes(x.stage))) { if (!bySrc.has(s.source)) bySrc.set(s.source, []); bySrc.get(s.source).push(s); }
   const out = [];
@@ -119,15 +125,16 @@ export function sleepSessions(samples, params = PARAMS) {
     ps.sort((a, b) => a.start - b.start);
     let cur = null;
     for (const p of ps) {
-      const join = cur && (p.sessionId != null && cur.sessionId != null ? p.sessionId === cur.sessionId : p.start - cur.end <= params.sleepGapMin * 60e3);
-      if (!join) { cur = { source, sourceName: p.sourceName, sessionId: p.sessionId, start: p.start, end: p.end, tzOffsetMin: p.tzOffsetMin, pieces: [] }; out.push(cur); }
+      // Audit M09 (26 Dec 2026): two sessions of one source that overlap are the same sleep recorded twice, not two sleeps.
+      const join = cur && (p.start < cur.end || (p.sessionId != null && cur.sessionId != null ? cur.ids.has(p.sessionId) : p.start - cur.end <= params.sleepGapMin * 60e3));
+      if (!join) { cur = { ids: new Set(), source, sourceName: p.sourceName, sessionId: p.sessionId, start: p.start, end: p.end, tzOffsetMin: p.tzOffsetMin, pieces: [] }; out.push(cur); }
+      if (p.sessionId != null) cur.ids.add(p.sessionId);
       cur.end = Math.max(cur.end, p.end); cur.pieces.push(p);
     }
   }
   for (const s of out) {
-    let total = 0, e = -Infinity;
-    for (const p of s.pieces) { const st = Math.max(p.start, e); if (p.end > st) total += p.end - st; e = Math.max(e, p.end); }
-    s.asleepMin = Math.round(total / 60e3); s.night = nightLabel(s.start, s.tzOffsetMin); delete s.pieces;
+    const total = span(s.pieces) - awakeIn(s);
+    s.asleepMin = Math.round(total / 60e3); s.night = nightLabel(s.start, s.tzOffsetMin); delete s.pieces; delete s.ids;
   }
   return out;
 }

@@ -94,14 +94,20 @@ export const isAdult = (profile = {}) => !(profile?.ageBand === 'under18' || (+p
 /** Does typed text look like raw genetic data (rs numbers, genotype tables, VCF lines)? Such text is refused. */
 export const looksRaw = text => isRawGenetic({ head: String(text || '') }) || (String(text || '').match(/\brs\d{3,}\b/gi) || []).length >= 3 || /\b[ACGT]{25,}\b/.test(String(text || ''));
 
+/** Is this YYYY-MM-DD a day that exists? The parts must come back unchanged: 2026-02-31 would come back as 3 March (audit A12). */
+export function realDate(d) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d); if (!m) return false;
+  const t = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return +m[1] >= 1000 && t.getUTCMonth() === +m[2] - 1 && t.getUTCDate() === +m[3];
+}
 /** Check and tidy a note. Returns { ok, note } or { ok: false, error }. Nothing is interpreted. */
 export function validateNote({ lab = '', date = '', test = '', text = '' } = {}, { adult = false, consent = false, today = new Date() } = {}) {
   if (!adult) return { ok: false, error: 'Gene notes are for adults only.' };
   if (!consent) return { ok: false, error: 'Tick all three boxes first.' };
   const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, n);
-  const note = { lab: clean(lab, LIMITS.lab), date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '', test: clean(test, LIMITS.test), text: clean(text, LIMITS.text) };
+  const note = { lab: clean(lab, LIMITS.lab), date: realDate(date) ? date : '', test: clean(test, LIMITS.test), text: clean(text, LIMITS.text) };
   if (!note.lab) return { ok: false, error: 'Add the name of the clinic or lab.' };
   if (!note.text && !note.test) return { ok: false, error: 'Add what was tested, or what you were told.' };
+  if (date && !note.date) return { ok: false, error: 'That date does not exist. Check the day and the month, or leave it empty.' };
   if (note.date && note.date > localDay(today)) return { ok: false, error: 'The date is in the future.' };
   if (looksRaw(`${note.test}\n${note.text}`)) return { ok: false, error: 'This looks like raw genetic data. The app does not keep raw data. Write in your own words what the clinic told you.' };
   return { ok: true, note };
@@ -146,7 +152,8 @@ export function geneStore({ backend, subtle = globalThis.crypto?.subtle, random 
       if (!subtle) return null;
       const rec = await backend.get('note'), k = await key(false); if (!rec || !k) return null;
       const plain = await subtle.decrypt({ name: 'AES-GCM', iv: unb64(rec.iv), additionalData: AAD }, k, unb64(rec.data));
-      return JSON.parse(dec.decode(plain));
+      const body = JSON.parse(dec.decode(plain)); // an entry saved before 26 Dec 2026 may hold a day that does not exist: shown without it
+      return body?.note?.date && !realDate(body.note.date) ? { ...body, note: { ...body.note, date: '' } } : body;
     },
     async save(note, { consent = false, now = Date.now() } = {}) {
       if (!subtle) throw Object.assign(new Error('no crypto'), { code: 'CRYPTO_UNAVAILABLE' });

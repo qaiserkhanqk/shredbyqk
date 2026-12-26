@@ -439,6 +439,7 @@ export const UR = Object.freeze({
   "Deleted. Nothing is kept.": "حذف ہو گیا۔ کچھ بھی نہیں رکھا گیا۔",
   "Could not delete. Try again.": "حذف نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
   // js/genes.js
+  "That date does not exist. Check the day and the month, or leave it empty.": "یہ تاریخ موجود نہیں۔ آپ دن اور مہینہ دیکھ لیں، یا اسے خالی چھوڑ دیں۔",
   "A clinical test, ordered by a doctor, can find some single-gene changes that matter for your care.": "ڈاکٹر کا لکھا ہوا کلینیکل ٹیسٹ ایک جین کی کچھ ایسی تبدیلیاں ڈھونڈ سکتا ہے جو آپ کی دیکھ بھال کے لیے اہم ہیں۔",
   "Some results help a doctor choose a medicine or a dose. Only your prescriber acts on that.": "کچھ نتائج ڈاکٹر کو دوا یا خوراک چننے میں مدد دیتے ہیں۔ اس پر عمل صرف آپ کا معالج کرتا ہے۔",
   "A result can be a reason to check close family. A genetic counsellor explains how.": "کوئی نتیجہ قریبی خاندان کی جانچ کی وجہ بن سکتا ہے۔ جینیاتی مشیر بتاتا ہے کہ یہ کیسے ہوتا ہے۔",
