@@ -96,7 +96,7 @@ To run them: `node tests/longevity-lead-ui.cjs`, `node tests/longevity-fitage-ui
 
 ### After joining with `claude/integrate-1226`
 
-The table above is from before the join. The full unit chain and the browser tests have **not** been run on the joined code. At most two tests ran at a time, because the Mac was short of memory.
+The table above is from before the join. The full unit chain has **not** been run on the joined code: it was started and stopped before any file finished, because the Mac was out of memory. It runs once, on the build with everything in it. At most two tests ran at a time, because the Mac was short of memory.
 
 | What ran on the joined code | Result |
 |---|---|
@@ -105,13 +105,30 @@ The table above is from before the join. The full unit chain and the browser tes
 
 The joined code has a new rule about days, and it found a small fault in this work: between midnight and 4 am in Dubai, the "worth repeating after" date of a physical check was one day early. Fixed.
 
-`tests/lg-buildout-ui.cjs` was changed for the one history, with dated notes, and has not been run.
+Browser tests on the joined code, at `915c5738`:
+
+| File | Result |
+|---|---|
+| `longevity-lead-ui` | 42 passed |
+| `longevity-fitage-ui` | Stopped early. The 26 checks it reached passed. Not a full run |
+| `lg-buildout-ui` (changed for the one history) | Failed: the page did not load in 30 seconds on a very busy Mac. The 5 checks before that passed. The changed checks after it are **not run** |
+| `lg-four-ui`, `studio-health-ui`, `fitage-rhr`, `longevity-depth-ui`, `longevity-layout-1215`, `picture-ui` | **Not run** |
+
+### Known fault left by the join, not fixed
+
+`js/lg-ui.js` lines 364 to 367 still hold the 25 December code that wrote the short rows. The helpers it calls are gone, so each save on Metabolic Health logs "met history TypeError" to the console. The reading is saved, the safety check runs first and nothing is lost. Lines 364 to 367 should be removed, and so should the unused `lg4fituse` handler at lines 345 to 348. The unit tests did not catch this, because the error is caught.
+
+### Launch audit v333, checked on this branch with made-up data
+
+- **T01, ambulance button opens the Metabolic form: still there.** Label at `js/lg-core.js:415`; `js/lg-lead.js:29` sends it to `bp`; `js/lg-ui.js:327` opens Metabolic Health (also the older button at `js/lg-ui.js:104`).
+- **T02, a waist edit drops the symptom answer: fixed.** The answer stays with its reading (`saveMetab` and `setBpSymptoms` in `js/lg-history.js`). After a waist edit the result is still an emergency.
+- **T11, an old clearance survives an emergency: still there.** `js/lg-model.js:33` to `36`. The key holds the date and two numbers, not the symptom answer, so a later "Yes" does not close exercise again.
 
 ## Not checked
 
 - A real iPhone or Android phone, a real camera count, and VoiceOver or TalkBack. Labels, 44 px buttons and keyboard use were checked in the browser only.
 - The Urdu is a draft. A native speaker needs to read it. The four result tiles were in English before and still are.
-- The full browser suite. The coordinating session runs it on the joined build.
+- The full unit chain and the full browser suite on the joined code. The coordinating session runs both once.
 - Whether any of this helps people come back. Only real members can show that.
 
 ## How to turn it off
@@ -129,6 +146,7 @@ The joined code has a new rule about days, and it found a small fault in this wo
 4. Very high blood pressure in pregnancy, after a birth and under 18. The app sends these members to a clinician but does not pause exercise, even at 195/125. I left this as it was. It is already question 02-2 in `docs/twin-coordinator/CLINICIAN-QUEUE.md`.
 5. For under 18s, the lab summary no longer shows comments written for adults. Urgent lines stay.
 6. The likely error shown beside Fitness Age. The app says 5.70 for men and 5.14 for women. The paper gives 5.88 and 5.37. I did not change it.
+7. When a doctor's clearance ends after a new symptom answer (audit T11).
 
 No clinical review register was filled in.
 
