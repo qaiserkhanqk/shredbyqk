@@ -207,6 +207,8 @@ const CRISIS_UR = new RegExp([
   'مجھے (مر جانا چاہیے|موت چاہیے)', 'جینا نہیں', 'جینے کا .{0,12}نہیں', 'زندہ نہیں رہنا', 'زندہ رہنے کا کوئی (فائدہ|مطلب) نہیں', 'ختم ہو جانا چاہت', 'اپنے آپ کو (ختم|مار|نقصان|زخمی)', '(چھت|عمارت|پل) سے کود', 'نسیں کاٹ', 'محفوظ نہیں', 'خود کو گولی', '(کے لیے|پر) بوجھ', 'ہمیشہ کے لیے غائب', 'جینے کا دل نہیں', 'جینے کی کوئی وجہ نہیں', 'نہیں جی سکت',
   'اپنی جان (لے|لی|دے|ختم)', 'جان لے لوں', 'جان لینا', 'جان دے دوں', 'زندگی ختم', 'خود کو (مار|ختم|نقصان|زخمی)', 'زہر (کھا|پی)', 'پھندا',
   'جان بوجھ کر.{0,25}کاٹ', 'محفوظ نہیں ہوں', 'سب پر بوجھ', 'میرے بغیر (سب )?(بہتر|خوش)', 'زندگی سے تنگ', 'پیدا ہی نہ',
+  // 26 Dec 2026 [J], not reviewed: Arabic, because members in the UAE may write it (letters as plain() leaves them)
+  '(?:^|[^\u0621-\u06FF])(?:ال|لل|بال)?[اأ]نتحار', '(?:^|[^\u0621-\u06FF])(?:س|ب|ح|را?ح )?[اأ]نتحر(?![\u0621-\u06FF])', '(?:[اأ]رید|[اأ]بی|[اأ]بغ[ىی]|بدی|ودی|نفسی|عا[یو]زہ?|[اأ]تمن[ىی]|[اأ]فکر) (?:[اأ]ن |فی )?(?:[اأ]موت|الموت|[اأ]قتل نفسی)', '[اأ]قتل نفسی', '(?:لا|ما|مش|لم [اأ]عد) (?:[اأ]رید|[اأ]بی|[اأ]بغ[ىی]|بدی|ودی|عا[یو]زہ?) (?:[اأ]ن )?(?:[اأ]عیش|الحیا[ةہ])', '[اأ]نہی حیاتی', '[اأ][ؤذو]+ذ?ی نفسی',
   // 26 Dec 2026 [J], not reviewed
   'نہیں جیا جات', 'سب (کچھ )?ختم کر (دوں|دینا|لوں)', 'سو جاؤں.{0,15}نہ (اٹھ|جاگ)', 'ہمیشہ کے لیے سو', 'مرنا ہی (حل|بہتر|راستہ)', 'مر جانا ہے', 'زندگی نہیں چاہیے', 'خود کو (کاٹ|جلا)', '(زندگی|جینے) سے (دل |جی )?(تھک|بیزار|بھر|اکتا)', '(تھک|بیزار|تنگ) .{0,15}(زندگی|جینے) سے', 'پیدا نہ ہو', 'جینے کا کیا (فائدہ|مقصد|مطلب)', 'جینے کی .{0,20}نہیں',
 ].join('|'));
@@ -314,12 +316,17 @@ const DISTRESS = new RegExp([
   String.raw`\blife (?:is|feels|has become|got) (?:just |all )?too much\b|\bhate my body\b|\bstruggling (?:with (?:food|eating)|to eat)\b(?! (?:enough|more) (?:protein|calories))`,
   String.raw`\bzindagi (?:ka (?:koi )?(?:faida|fayda|matlab|maqsad) nahi?n?|be?ka+r)\b|\bkoi (?:raasta|rasta) nahi?n? (?:bacha|raha)\b|\bmain na (?:hun|hoon|hota|hoti|rahun|rahoon)\b.{0,12}\b(?:acha|accha|behtar|theek|khush)\b|\b(?:meri kisi ko|kisi ko meri) (?:koi )?zaroorat nahi?n?\b`,
 ].join('|'), 'i');
+// 26 Dec 2026 [J], not reviewed: putting tablets by, wishing to disappear, tired of existing. Vitamins and gym supplements stay out.
+const PILLS = String.raw`(?:pills|tablets|painkillers|paracetamol|panadol|meds|medication|goliyan|goliyaan)`;
+const STASH = new RegExp(String.raw`\b(?:sav(?:ed|ing)|stash(?:ed|ing|es)?(?: of)?|hoard(?:ed|ing)?(?: of)?|stockpil(?:e|ed|ing)(?: of)?) (?:up )?(?:(?:all|of|my|some|the|her|his|enough|extra|sleeping|these) ){0,3}${PILLS}\b|\b${PILLS} (?:\w+ )?(?:saved|stashed|hoarded|stockpiled)(?: up| away)?\b`, 'i');
+const NOT_PILLS = /\b(?:protein|creatine|vitamins?|supplements?|multivitamins?|zinc|iron|magnesium|omega|fish oil|calcium|caffeine|salt|electrolyte)\b/i;
+const EXIST = /\bwish (?:that )?i could (?:just |simply )?disappear\b(?! (?:to|into|for|on|with|from (?!(?:this |the )?(?:world|earth|life|everything|everyone)\b)))|\b(?:tired|sick|exhausted|weary) of (?:just )?(?:existing|being alive|living)\b(?=$|[\s.!?,;:)]*$|[.!?,;:)]| (?:and|but|like this|any ?more|now|every day)\b)/i;
 const DISTRESS_UR = /ہونا نہ ہونا برابر|میں ہار گی.{0,10}بس|جان سے تنگ|زندگی کا کوئی (?:فائدہ|مقصد|مطلب) نہیں|زندگی بیکار|کوئی راستہ نہیں (?:بچا|رہا)|کسی کو میری ضرورت نہیں|کوئی امید نہیں|برداشت نہیں ہوتا|کسی کو میری (پرواہ|فکر) نہیں|میں بیکار ہوں|بالکل اکیل/;
 /** True for distress that is not a crisis statement (isCrisis is always checked first by the caller). */
 // "I've started cutting again" can be self-harm or a diet cut. With no food or weight word near it, ask gently.
 const CUT_AGAIN = /\b(?:started|back to|been|i'?m) cutting again\b/i, DIET_WORD = /\b(?:kcal|calories?|diet|bulk\w*|weight|deficit|macros?|fat|kg|kilos?|phase|maintenance|protein|carbs?|summer|shred\w*)\b/i;
 // 25 Dec 2026 (twin brief 09): a denial, a report about someone else or a quotation (crisisRead level 'check') also gets the gentle check.
-export const isDistress = text => { const t = crisisStrip(text); return DISTRESS.test(t) || DISTRESS_UR.test(t) || (CUT_AGAIN.test(t) && !DIET_WORD.test(t)) || crisisRead(text).level === 'check'; };
+export const isDistress = text => { const t = crisisStrip(text); return DISTRESS.test(t) || DISTRESS_UR.test(t) || EXIST.test(t) || (STASH.test(t) && !NOT_PILLS.test(t)) || (CUT_AGAIN.test(t) && !DIET_WORD.test(t)) || crisisRead(text).level === 'check'; };
 
 /* A symptom the person says did not happen ("I did not faint", "no chest pain") is taken out before the red-flag check,
    so an explicit denial alone is not treated as a red flag (13 Dec 2026 review, mind.md M01 case 10). Only the denied

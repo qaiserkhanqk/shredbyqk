@@ -267,6 +267,7 @@ import { banRuns } from './run-offer.js'; import { runBan, runStop } from './run
 import * as lockMod from './lock.js';
 import { lockAreaFor } from './scanprivacy.js'; // one list of locked screens, checked inside tab() (QK final brief §5, 19 Dec 2026)
 import * as heavier from './heavier.js';
+import { endBreak as endDietBreak } from './phase.js';
 import * as whtr from './whtr.js'; // waist to height: the one body-shape measure (23 Dec 2026)
 import * as goalsMod from './goals.js';
 import * as depth from './sportdepth.js';
@@ -9695,7 +9696,7 @@ function renderLifeCards() {
   if (losing) F2.dietSince ||= now; else F2.dietSince = null;
   if (heavier.onBreak(S.profile, now)) cards.push(`<div class="card stack" id="breakCard"><span class="eyebrow">Diet break</span><p style="margin:0">${esc(heavier.breakLine(S.profile, now))}</p><button type="button" class="ghost small" data-life="breakend" style="align-self:flex-start">End the break now</button></div>`);
   // The Food tab's diet break (js/phase.js) may already be running, or breaks may be switched off: then no offer here.
-  else { const bd = losing && S.profile.breakMode !== 'off' && !(+S.profile.dietBreak?.end > now) ? heavier.breakDue({ since: F2.dietSince, lastBreakEnd: F2.lastBreakEnd || 0, snoozedAt: F2.breakSnoozed || 0, now }) : null;
+  else { const bd = losing && S.profile.breakMode !== 'off' && !(+S.profile.dietBreak?.end > now) ? heavier.breakDue({ since: F2.dietSince, lastBreakEnd: Math.max(F2.lastBreakEnd || 0, F2.adapt?.lastBreakEnd || 0), snoozedAt: F2.breakSnoozed || 0, now }) : null;
     if (bd) cards.push(`<div class="card stack" id="breakOffer"><span class="eyebrow">${esc(bd.title)}</span><p style="margin:0">${esc(bd.text)}</p><div class="row" style="gap:8px"><button type="button" class="cta" data-life="breakyes">${esc(bd.yes)}</button><button type="button" class="ghost" data-life="breakno">${esc(bd.no)}</button></div></div>`); }
   const hlog = F2.hunger || [];
   if (losing && !heavier.onBreak(S.profile, now) && heavier.hungerDue(hlog, { goal: 'lose', now })) cards.push(`<div class="card stack" id="hungerCard"><span class="eyebrow">Weekly check</span><p style="margin:0">${esc(heavier.HUNGER.ask)}</p><div class="chips-wrap">${heavier.HUNGER.choices.map(c => `<button type="button" class="mchip" data-life="hunger" data-n="${c.level}">${esc(c.label)}</button>`).join('')}</div></div>`);
@@ -9737,7 +9738,7 @@ document.addEventListener('click', e => {
   if (act === 'hungerno') { F2.hungerOffer = 'no'; persist(); return renderToday(); }
   if (act === 'breakyes') { S.profile.dietBreak = { from: now, until: heavier.breakUntil(now) }; persist(); renderToday(); try { renderFood(); } catch {} return toast('Diet break started. Your food target is at maintenance for 2 weeks.'); }
   if (act === 'breakno') { F2.breakSnoozed = now; persist(); return renderToday(); }
-  if (act === 'breakend') { F2.lastBreakEnd = now; S.profile.dietBreak = null; persist(); renderToday(); try { renderFood(); } catch {} return toast('Break ended. Back to your plan.'); }
+  if (act === 'breakend') { F2.lastBreakEnd = now; endDietBreak({ profile: S.profile, adapt: (F2.adapt ||= {}), now }); S.profile.dietBreak = null; persist(); renderToday(); try { renderFood(); } catch {} return toast('Break ended. Back to your plan.'); }
   if (act === 'goaloff') { S.profile.goalPlan = null; persist(); renderToday(); try { renderFood(); } catch {} return toast('Goal removed. Your food is back to the usual plan.'); }
   if (act === 'wknone') { F2.weekendAsked = OUT.weekendAskDue(now) || F2.weekendAsked; persist(); renderToday(); return toast('No changes. Enjoy the weekend.'); }
   if (act === 'wk' || act === 'wktext') {
@@ -9960,7 +9961,7 @@ document.addEventListener('click', e => {
   e.preventDefault(); e.stopPropagation();
   lockMod.unlock().then(ok => { if (!ok) return toast('Locked. Use Face ID to open it.'); g.dataset.unlocked = '1'; g.click(); delete g.dataset.unlocked; });
 }, true);
-(() => { const b = S.profile?.dietBreak; if (b && b.until <= Date.now()) { (S.food ||= {}).lastBreakEnd = b.until; S.profile.dietBreak = null; persist(); } })();
+(() => { const b = S.profile?.dietBreak; if (b && b.until <= Date.now()) { (S.food ||= {}).lastBreakEnd = b.until; endDietBreak({ profile: S.profile, adapt: (S.food.adapt ||= {}), now: b.until }); S.profile.dietBreak = null; persist(); } })();
 
 /* ---------- Scenario viewer (QK only, js/scenarios.js) ---------- */
 // Five quick taps on "Your progress" turn the picker on or off. A loaded scenario shows a banner on every screen.

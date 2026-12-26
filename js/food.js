@@ -22,7 +22,7 @@ import { recognise, PHOTO_CONFIG, needsShareCheck, readMenuKcal, readLabel, read
 import { mapMenu, rowKcal, submission, ownPlace, sharedPlace } from './menushare.js';
 import { searchPlaces, allPlaces, itemNutrition, suggestDish, setSharedPlaces, loadPlaces, onPlacesLoaded } from './menus.js';
 import { weekReport, reportText, waterGoal, dayKey, fmtL, litres, WATER_UNIT_L, weightTrend } from './weekly.js';
-import { breakAdvice, breakCheckin, withBreak, startBreak, endBreak, tick as phaseTick, learn as phaseLearn, activeBreak, weeksCutting, trendWeights, BREAK_WHY, weekPattern, weekendShift, breakKcal } from './phase.js';
+import { breakAdvice, breakCheckin, withBreak, startBreak, endBreak, joinHomeBreak, tick as phaseTick, learn as phaseLearn, activeBreak, weeksCutting, trendWeights, BREAK_WHY, weekPattern, weekendShift, breakKcal } from './phase.js';
 import { parseMeal, looksLikeMeal, bestTranscript, removeRequest, splitMeal, collapseRepeats } from './foodtext.js';
 import { askText } from './foodphoto.js';
 import { aiAllowed, MINOR_PHOTO_NOTE } from './aigate.js';
@@ -1161,6 +1161,7 @@ export function renderFood() {
   applyPhotoGate();
   try { renderOutDay(); } catch (e) { console.warn('eat out', e); }
   try { renderWeekAndShares(); } catch (e) { console.warn('week plan', e); }
+  joinBreak();
   if (phaseTick({ profile: ctx.S.profile, adapt: adaptState(), weights: allWeights(ctx.S) }) === 'ended') { ctx.persist(); setTimeout(() => ctx.toast(`Diet break done. Back to ${fmt(N.targets(ctx.S.profile).kcal)} kcal a day: let's go.`), 300); }
   learnFromBreak();
   renderCal();
@@ -2697,6 +2698,13 @@ function currentDecision() {
   const p = ctx.S.profile;
   const onBreak = breakCheckin(p); if (onBreak) return onBreak;
   return withBreak(evaluateNow(), breakNow());
+}
+/** A break started from the Home card becomes the same record Food uses. Its calories stay the ones already shown. */
+export function joinBreak() {
+  const p = ctx.S.profile, b = p?.dietBreak; if (!b || b.start != null) return false;
+  const done = joinHomeBreak({ profile: p, adapt: adaptState(), kcal: N.targets(p)?.kcal ?? null, before: { ...breakBefore(), cutKcal: N.targets({ ...p, dietBreak: null })?.kcal ?? null } });
+  if (done) { decision = null; ctx.persist(); }
+  return done;
 }
 // The diet-break picture now: trend, signals, the real maintenance from the weekly report.
 const trendPctNow = () => { const t = weightTrend(trendWeights(allWeights(ctx.S), adaptState(), ctx.S.profile), Date.now(), 21); return t && t.spanDays >= 10 ? t.perWeek / t.latest * 100 : null; };

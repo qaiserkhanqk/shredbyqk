@@ -170,8 +170,20 @@ export function endBreak({ profile, adapt, now = Date.now() }) {
   const b = profile.dietBreak; if (!b) return null;
   const last = (adapt.breaks || [])[adapt.breaks.length - 1];
   if (last && !last.endedAt) { last.endedAt = now; last.early = now < b.end - DAY; }
-  profile.dietBreak = null; adapt.cutStart = now; adapt.breakSnoozeUntil = null;
+  profile.dietBreak = null; adapt.cutStart = now; adapt.breakSnoozeUntil = null; adapt.lastBreakEnd = now;
   return b;
+}
+
+/**
+ * A break started from the Home card was saved as { from, until } and nothing in Food knew it: the weekly check-in read the
+ * water weight as fat and offered less food mid-break (found 26 Dec 2026). Every break is now one record with both shapes.
+ * This also repairs a break already running on a phone. Returns true when it changed something.
+ */
+export function joinHomeBreak({ profile, adapt, kcal = null, before = {} }) {
+  const b = profile?.dietBreak; if (!b || b.start != null || !(+b.from > 0) || !(+b.until > +b.from)) return false;
+  Object.assign(b, { start: +b.from, end: +b.until, kcal: b.kcal ?? kcal, cutKcal: b.cutKcal ?? before.cutKcal ?? null });
+  if (!(adapt.breaks ||= []).some(x => x.start === b.start)) adapt.breaks.push({ start: b.start, end: b.end, weeksCut: before.weeksCut ?? null, before: { lossPct: before.lossPct ?? null, foodDays14: before.foodDays14 ?? null, strength: before.strength ?? null, poor: !!before.poor } });
+  return true;
 }
 
 /** Called on every render: ends a break whose time is up. Returns 'ended' when it just ended. */
