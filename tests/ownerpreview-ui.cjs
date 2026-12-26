@@ -6,7 +6,7 @@ const path = require('path'), fs = require('fs');
 const { launch, finishSignUp } = require('./browser.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
-let fails = 0; const check = (n, ok, got) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${ok ? '' : `  — ${String(got ?? '').slice(0, 300)}`}`); if (!ok) fails++; };
+let fails = 0; const check = (n, ok, got) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${ok ? '' : `  — ${String(got ?? "").slice(0, 3000)}`}`); if (!ok) fails++; };
 const OWN = ['shred_owner_preview', 'shred_owner_preview_on'];
 (async () => {
   const b = await launch(), c = await b.newContext({ viewport: { width: 400, height: 860 }, serviceWorkers: 'block' });
@@ -24,10 +24,14 @@ const OWN = ['shred_owner_preview', 'shred_owner_preview_on'];
   // The daily plan stamps the time it was worked out at every start; a plain restart changes that stamp too.
   // 17 Dec 2026: the local usage counters (S.measure, js/usage.js, added after this test) count the restart's Home view,
   // like the restart time stamp below. They are bookkeeping about the restart, not the plan or settings this test guards.
+  // 26 Dec 2026: name the exact fields that differ (a cut-off line used to hide them).
+  const leafDiff = (x, y, at) => (x && y && typeof x === 'object' && typeof y === 'object' ? [...new Set([...Object.keys(x), ...Object.keys(y)])].flatMap(k => leafDiff(x[k], y[k], `${at}.${k}`)) : JSON.stringify(x) === JSON.stringify(y) ? [] : [`${at}: ${JSON.stringify(x)?.slice(0, 80)} → ${JSON.stringify(y)?.slice(0, 80)}`]);
   const restartStamp = o => { try { const S = JSON.parse(o.shred_qk_v1); for (const d of Object.values(S.dayBrain?.days || {})) delete d.at; delete S.measure;
     // 20 Dec 2026: js/store.js now stamps every save with a revision id (_rev/_parent, for the two-tab merge). The restart
     // saves once, so those two bookkeeping fields change like the time stamp; every data field is still compared.
-    delete S._rev; delete S._parent; return { ...o, shred_qk_v1: JSON.stringify(S) }; } catch { return o; } };
+    delete S._rev; delete S._parent;
+    // 26 Dec 2026: food.remindSeen is the last time the app was open (js/food.js), set at every start like the stamp above.
+    if (S.food) delete S.food.remindSeen; return { ...o, shred_qk_v1: JSON.stringify(S) }; } catch { return o; } };
   const diffOf = (a, b) => Object.keys({ ...a, ...b }).filter(k => a[k] !== b[k]);
   const snapshot = () => p.evaluate(own => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!own.includes(k)) o[k] = localStorage.getItem(k); } return o; }, OWN);
   const settle = async () => { await p.waitForLoadState('load'); await p.waitForTimeout(1200); };
@@ -67,7 +71,7 @@ const OWN = ['shred_owner_preview', 'shred_owner_preview_on'];
     check('tapping the banner exits: banner gone, cycle hidden again', await p.isHidden('#opBanner') && await p.isHidden('#homeCycle'));
     const after = await snapshot();
     const diff = diffOf(restartStamp(before), restartStamp(after));
-    check('after turning it off every stored value (plan, targets, daily brain, flags) is as before, apart from the restart time stamp', diff.length === 0, diff.map(k => { /* 25 Dec 2026: name the top-level stores that differ, so a failure says where to look */ let d = ''; try { const x = JSON.parse(before[k]), y = JSON.parse(after[k]); d = [...new Set([...Object.keys(x), ...Object.keys(y)])].filter(q => !['_rev', '_parent'].includes(q) && JSON.stringify(x[q]) !== JSON.stringify(y[q])).map(q => `${q}: ${JSON.stringify(x[q])?.slice(0, 160)} → ${JSON.stringify(y[q])?.slice(0, 160)}`).join(' ; '); } catch { d = `${String(before[k]).slice(0, 80)} → ${String(after[k]).slice(0, 80)}`; } return `${k}: ${d}`; }).join(' | '));
+    check('after turning it off every stored value (plan, targets, daily brain, flags) is as before, apart from the restart time stamp', diff.length === 0, diff.map(k => { /* 25 Dec 2026: name the top-level stores that differ, so a failure says where to look */ let d = ''; try { const x = JSON.parse(before[k]), y = JSON.parse(after[k]); d = [...new Set([...Object.keys(x), ...Object.keys(y)])].filter(q => !['_rev', '_parent'].includes(q) && JSON.stringify(x[q]) !== JSON.stringify(y[q])).flatMap(q => leafDiff(x[q], y[q], q)).join(' ; '); } catch { d = `${String(before[k]).slice(0, 80)} → ${String(after[k]).slice(0, 80)}`; } return `${k}: ${d}`; }).join(' | '));
     await openDiag();
     check('the switch is still on until turned off', await p.isChecked('#opSwitch'));
     await p.click('#opSwitch'); await p.waitForTimeout(150);
