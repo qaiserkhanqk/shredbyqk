@@ -2887,7 +2887,7 @@ function renderWeight() {
 function phaseRingHTML() {
   const r = phaseRing({ profile: ctx.S.profile, adapt: adaptState(), weights: allWeights(ctx.S) }); if (!r) return '';
   const C = 2 * Math.PI * 20, words = r.week == null ? 'Done' : r.of ? `Week ${Math.min(r.week, 99)} of ${r.of}` : `Week ${r.week}`;
-  return `<div class="row" id="phaseRing" data-phase="${r.id}" style="justify-content:flex-start;gap:12px"><svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true" style="flex:none"><circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="5"/>${r.pct == null ? '' : `<circle cx="24" cy="24" r="20" fill="none" stroke="var(--accent, currentColor)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(C * r.pct).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 24 24)"/>`}</svg><span><b style="display:block">${esc(r.name)}</b><span class="muted small">${esc(words)}</span></span></div>`;
+  return `<div class="row" id="phaseRing" data-phase="${r.id}" style="justify-content:flex-start;gap:12px;flex-wrap:nowrap"><svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true" style="flex:none"><circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="5"/>${r.pct == null ? '' : `<circle cx="24" cy="24" r="20" fill="none" stroke="var(--accent, currentColor)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(C * r.pct).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 24 24)"/>`}</svg><span><b style="display:block">${esc(r.name)}</b><span class="muted small">${esc(words)}</span></span></div>`;
 }
 // The newest weigh-in came from a smart scale through Apple Health (js/healthsync.js): say so, and let them change it.
 let fixHk = null;

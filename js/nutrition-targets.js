@@ -204,7 +204,7 @@ export function carbsForTraining(t, o = {}) {
 /** One line saying what the carbohydrate figure follows, or '' when nothing was read. */
 export function carbLine(t) {
   const c = t?.carbPlan; if (!c) return '';
-  const day = c.steady ? 'Kept the same every day' : c.trainDay ? 'Training day: more carbohydrate, less fat' : 'Rest day: a little less carbohydrate, more fat';
-  return `${day}. About ${c.gPerKg} g of carbohydrate per kg, for ${c.label}${c.fits ? '' : ' (as much as your calories allow)'}. Same calories, same protein.`;
+  // 26 Dec 2026 (QK: extremely simple): a few words. The grams per kg stay in carbPlan for the coach.
+  return c.steady ? 'Carbs: the same every day.' : c.trainDay ? 'Training day: more carbs, less fat.' : 'Rest day: fewer carbs, more fat.';
 }
 

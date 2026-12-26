@@ -54,7 +54,8 @@ check('both days sit inside the 3–5 g/kg band', tr.carbPlan.gPerKg >= 3 && tr.
 const fatShare = x => x.fat * 9 / x.kcal;
 check('fat stays between 20% and 40% of calories', [tr, rs].every(x => fatShare(x) >= 0.195 && fatShare(x) <= 0.405));
 const low = T.carbsForTraining({ kcal: 1400, protein: 120, fat: 42, carbs: 135 }, { weightKg: 75, heightCm: 178, sessions: 6, minutes: 120, trainDay: true });
-check('when calories are tight, carbohydrate goes as high as they allow and says so', low.carbPlan.fits === false && fatShare(low) >= 0.195 && /as much as your calories allow/.test(T.carbLine(low)));
+// 26 Dec 2026, deliberate change (QK: extremely simple): the line on screen is a few words; carbPlan.fits still records the tight case.
+check('when calories are tight, carbohydrate goes as high as they allow', low.carbPlan.fits === false && fatShare(low) >= 0.195 && T.carbLine(low).length < 45);
 check('no training set, lower-carb style chosen, or switched off → nothing changes', T.carbsForTraining(base, { weightKg: 75, sessions: 0 }) === base && T.carbsForTraining(base, { weightKg: 75, sessions: 4, style: 'lowcarb' }) === base && T.carbsForTraining(base, { weightKg: 75, sessions: 4, off: true }) === base);
 const st1 = T.carbsForTraining(base, { weightKg: 75, heightCm: 178, sessions: 4, trainDay: true, steady: true }), st2 = T.carbsForTraining(base, { weightKg: 75, heightCm: 178, sessions: 4, trainDay: false, steady: true });
 check('diabetes: carbohydrate is the same on training and rest days', st1.carbs === st2.carbs && /same every day/.test(T.carbLine(st1)));
