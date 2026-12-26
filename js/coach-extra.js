@@ -6,6 +6,7 @@ import { monthTotals, displayName, boardRows } from './leaderboard.js';
 import { phaseOf, proposeAwards, scoreText, act as awardAct, awardKey, MIN_DAYS_JOINED, MIN_ACTIVE_WEEKS } from './awards.js';
 import { legacyMonthOf, startOf, compWeekKey, DEFAULT_TZ } from './periods.js';
 import { keyOf } from './evidence.js';
+import { cleanProfile } from './clean.js';
 import { accuracy, needsTuning } from './accuracy.js';
 import { WRONG as RULE_NAMES } from './exercises.js';
 
@@ -15,6 +16,7 @@ const D = 864e5;
 let X; // { state, cloud, toast }
 let board = { range: 'month', scores: [], rewards: [] };
 let unticked = new Set(); // clients the coach unticked from the current list
+let drafted = []; // [{ id, label }] members the MVP draft names; checked again just before sending (send)
 const medal = r => (r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : `#${r}`);
 
 export function initCoachExtra(x) {
@@ -32,9 +34,11 @@ export function initCoachExtra(x) {
     const t = e.target.closest('[data-bctpl]');
     if (t) { const tp = BROADCAST_TEMPLATES[+t.dataset.bctpl]; $('#bcTitle').value = tp.title; $('#bcBody').value = tp.body; preview(); }
     if (e.target.closest('#cbMvp')) {
-      const [n, sc] = $('#cbMvp').dataset.mvp.split('|');
-      $('#bcTitle').value = 'Weekly MVP 🏆'; $('#bcBody').value = `This week's MVP is ${n} with ${sc} points! Can you take it next week, {name}?`;
-      $('#bcAud').value = 'all'; $('#bcAud').dispatchEvent(new Event('change')); $('#cdBroadcast').scrollIntoView({ behavior: 'smooth' }); X.toast('MVP shout-out ready. Check it and press Send.');
+      const m = board.mvp; if (!m) return;
+      const names = m.who.map(w => w.label), n = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+      $('#bcTitle').value = 'Weekly MVP 🏆'; $('#bcBody').value = names.length > 3 ? `${names.length} people share this week's top score of ${m.score} points! Can you take it next week, {name}?` : names.length > 1 ? `This week's MVPs are ${n} with ${m.score} points each! Can you take it next week, {name}?` : `This week's MVP is ${n} with ${m.score} points! Can you take it next week, {name}?`;
+      drafted = names.length > 3 ? [] : m.who;
+      $('#bcAud').value = 'all'; $('#bcAud').dispatchEvent(new Event('change')); $('#cdBroadcast').scrollIntoView({ behavior: 'smooth' }); X.toast('MVP shout-out ready. It only names members who chose to be shown by name. Check it and press Send.');
     }
     const r = e.target.closest('[data-cbrange]');
     if (r) { board.range = r.dataset.cbrange; renderBoard(); }
@@ -84,6 +88,17 @@ async function send() {
   if (!t.length) return X.toast('Nobody in that group right now.');
   if (!confirm(`Send "${title || 'QK'}" to ${t.length} client${t.length === 1 ? '' : 's'}?`)) return;
   const names = new Map(t.map(c => [c.id, c.name]));
+  // Audit J05 (26 Dec 2026): someone named in the draft may have gone private, anonymous or changed their board name since.
+  const named = drafted.filter(w => `${title} ${body}`.includes(w.label));
+  if (named.length) {
+    const still = await stillShown(named).catch(() => null);
+    if (still === null) return X.toast('Not sent: we couldn\'t check that everyone named in it still wants to be shown. Try again in a moment.');
+    if (!still) {
+      $('#bcBody').value = ''; $('#bcTitle').value = ''; drafted = []; preview();
+      await loadBoard().catch(() => {});
+      return X.toast('Not sent: someone named in it no longer wants to be shown by that name. The message has been cleared.');
+    }
+  }
   try {
     if (!X.state.demo) await X.cloud.broadcast(t.map(c => c.id), title || 'QK', id => fill(body, names.get(id)));
     X.toast(X.state.demo ? `Demo: would send to ${t.length}.` : `Sent to ${t.length}. Their app shows it at its next sync; phones with notifications allowed get it within the hour.`);
@@ -92,6 +107,28 @@ async function send() {
 }
 
 /* ---------- Leaderboard and prizes ---------- */
+/**
+ * The name the whole community may see for this member, or null when they are private or anonymous (audit J05, 26 Dec
+ * 2026). p: profile; row: their board_members row; rows: whether the server sent that list (an older server has none, and
+ * the profile's own flags decide). Demo's invented clients carry no flag and stand for members of the sample board.
+ */
+export function publicLabel(p, { row = null, rows = false, demo = false } = {}) {
+  if (!p || p.role === 'coach' || p.board_hidden) return null;
+  if (!(p.board_opt_in === true || (demo && p.board_opt_in == null))) return null;
+  if (rows && (!row || row.display !== 'named')) return null;
+  return displayName(p);
+}
+const onBoard = list => (Array.isArray(list) ? new Map(list.map(j => [j.client_id, j])) : null);
+const labelOf = (p, members) => publicLabel(p, { row: members?.get(p?.id), rows: !!members, demo: X.state.demo });
+/** Read again from the server: does everyone named still choose to be shown, under the same name? */
+async function stillShown(who) {
+  let P = X.state.raw?.profiles || [], members = board.members;
+  if (!X.state.demo) {
+    [P, members] = await Promise.all([X.cloud.clients(), X.cloud.boardMembers ? X.cloud.boardMembers().then(onBoard, e => { if (e.status === 404) return null; throw e; }) : null]);
+    P = P.map(cleanProfile); X.state.raw.profiles = P; board.members = members; // the screen follows what the server says now
+  }
+  return who.every(w => labelOf((P || []).find(p => p.id === w.id), members) === w.label);
+}
 export async function loadAccuracy() {
   const { state } = X, ids = (state.raw?.profiles || []).map(p => p.id);
   let labels = [];
@@ -129,6 +166,7 @@ export async function loadBoard() {
     let joins;
     [board.scores, board.rewards, joins] = await Promise.all([X.cloud.scores(ids, from).catch(() => []), X.cloud.rewards(`${t.id.slice(2)}-01`).catch(() => []), X.cloud.boardMembers ? X.cloud.boardMembers().catch(() => null) : null]);
     board.joins = Array.isArray(joins) ? new Map(joins.filter(j => j?.joined_at).map(j => [j.client_id, keyOf(Date.parse(j.joined_at), board.tz || DEFAULT_TZ)])) : null;
+    board.members = onBoard(joins);
     // Prizes belong to a board month (supabase/migrations/20261219_prize_offers.sql). An older server has one list, read
     // as this month's only: never assumed for the month being awarded.
     const [now, then] = await Promise.all([X.cloud.prizeOffers(`${cur.id.slice(2)}-01`).catch(() => null), X.cloud.prizeOffers(`${t.id.slice(2)}-01`).catch(() => null)]);
@@ -147,8 +185,11 @@ function renderBoard() {
   document.querySelectorAll('[data-cbrange]').forEach(b => b.classList.toggle('on', b.dataset.cbrange === board.range));
   const P = new Map((X.state.raw?.profiles || []).map(p => [p.id, p]));
   const rows = boardRows(board.scores, board.range === 'week' ? 'week' : 'month', { tz: board.tz });
-  const mvp = board.range === 'week' && rows[0] ? P.get(rows[0].client_id) : null;
-  $('#cbMvp').hidden = !mvp; if (mvp) $('#cbMvp').dataset.mvp = `${displayName(mvp)}|${rows[0].score}`;
+  // The shout-out goes to everyone, so it is worked out only from members who chose to be shown by name (audit J05).
+  const shown = board.range === 'week' ? rows.map(r => ({ id: r.client_id, score: r.score, label: labelOf(P.get(r.client_id), board.members) })).filter(r => r.label) : [];
+  const top = shown.filter(r => r.score === shown[0].score);
+  board.mvp = top.length ? { score: top[0].score, who: top.map(({ id, label }) => ({ id, label })) } : null;
+  $('#cbMvp').hidden = !board.mvp;
   $('#cbList').innerHTML = rows.length ? rows.slice(0, 30).map(r => {
     const p = P.get(r.client_id) || {}, nick = displayName(p);
     const act = ''; // awards are confirmed in "Month-end awards" below, after the month and its grace period
