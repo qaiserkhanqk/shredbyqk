@@ -18,6 +18,7 @@ const KEY = 'shred_qk_v1';
     await c.route(/supabase\.co|fonts\.(googleapis|gstatic)|everyayah|quran\.com/, r => r.fulfill({ status: 200, body: '' }));
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message));
     await p.clock.install({ time: new Date(time) });
+    await p.addInitScript(() => { try { localStorage.setItem('qk_openfolds', '1'); } catch { /* opaque page */ } }); // 26 Dec 2026, deliberate (QK: extremely simple Mind): these tools sit in "More"
     await p.goto('https://shred.local/'); await p.waitForTimeout(800);
     for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
     return { c, p };

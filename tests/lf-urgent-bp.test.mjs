@@ -38,7 +38,8 @@ t('T01: the emergency alert itself has the call links, also inside Metabolic Hea
 });
 t('T01 control: a very high reading without symptoms still opens the reading itself', () => {
   const S = person({ symptoms: false }), h = host(); LUI._resetView(); LUI.renderLgFour(h, { S, now, tz });
-  assert.match(h.innerHTML, /data-lg4act="bp">See what to do about this reading</); tap(h, { lg4act: 'bp' }); assert.match(h.innerHTML, /id="lg4Bp"/, 'the reading\'s own advice, not the form (26 Dec 2026)');
+  // 26 Dec 2026, deliberate (QK: one next step on the page): the button is the page's own next step (js/longevity-ui.js), checked in the next line; the reading's advice shows straight away here.
+  assert.match(h.innerHTML, /id="lg4Bp"/, 'the reading\'s own advice, not the form (26 Dec 2026)'); { const lead = leadAction({ S, m: LG.lgModel(S, { now, tz }), now }); assert.equal(lead.cta, 'See what to do about this reading'); assert.equal(lead.defer, false); }
   LUI._resetView(); assert.equal(leadAction({ S, m: LG.lgModel(S, { now, tz }), now }).act, 'bp');
 });
 t('T01: Help now has the exact call target for her country, both when none is known, and words for an unlisted one', () => {

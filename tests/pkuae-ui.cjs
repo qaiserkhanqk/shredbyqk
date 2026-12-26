@@ -66,10 +66,10 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     if (await p.$('#lgAssess [data-lgact=met]')) {
       await p.click('#lgAssess [data-lgact=met]'); await p.waitForTimeout(500);
       check('Metabolic Health: the waist reference starts on South Asian', (await p.evaluate(() => document.getElementById('lg4Region')?.value)) === 'south-asian');
-      check('and says why, and that it counts only once saved', /because you chose Pakistan at sign-up/.test(await text('#lg4RegionNote')) && /counts once you save/.test(await text('#lg4RegionNote')));
+      check('one line of form, no extra explanation; the choice is there to change', !(await p.$('#lg4RegionNote')) && (await p.$$('#lg4Region option')).length > 1); // 26 Dec 2026, deliberate (QK: no extra wording)
       check('nothing is saved by opening the form', (await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).lg?.metab?.region)) == null);
-      await p.selectOption('#lg4Region', ''); await p.click('[data-lg4met]'); await p.waitForTimeout(500);
-      if (await p.$('#lgAssess [data-lgact=met]')) { await p.click('#lgAssess [data-lgact=met]'); await p.waitForTimeout(400); }
+      await p.evaluate(() => { document.querySelector('#lg4MetForm').open = true; }); await p.selectOption('#lg4Region', ''); await p.click('[data-lg4met]'); await p.waitForTimeout(500);
+      if (await p.isVisible('#lgAssess [data-lgact=met]')) { await p.click('#lgAssess [data-lgact=met]'); await p.waitForTimeout(400); }
       check('a saved "Not sure" is kept: the form does not go back to South Asian', (await p.evaluate(() => document.getElementById('lg4Region')?.value)) === '' && !(await p.$('#lg4RegionNote')), await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('shred_qk_v1')).lg?.metab || null)));
     } else check('Metabolic Health tile is on Longevity', false, 'no #lgAssess [data-lgact=met]');
 

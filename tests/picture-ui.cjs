@@ -20,13 +20,13 @@ const DAY = 864e5;
   const text = s => p.evaluate(q => document.querySelector(q)?.innerText || '', s);
   const longevity = async () => { await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(500); };
   // 26 Dec 2026, deliberate (QK: extremely simple Longevity). The list lives in Settings, Data sources; the page itself shows none of it.
-  const pic = async sel => { await p.evaluate(() => window.__shred.tab('progress')); await p.waitForTimeout(500); await p.evaluate(q => document.querySelector(q).click(), sel); };
+  const pic = async sel => { await p.evaluate(() => { window.__shred.tab('progress'); document.querySelector('#sourcesCard').open = true; }); await p.waitForTimeout(500); await p.evaluate(q => document.querySelector(q).click(), sel); };
   const bloods = async () => { await longevity(); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(500); };
 
   await p.evaluate(() => { const S = window.__shred.S; S.profile.sex = 'male'; S.readiness = []; S.food.weights = []; S.longevity = {}; S.fitage = []; });
   await longevity();
   check('Longevity itself carries no data-source list', !(await p.$('#longevity .pic-row')) && !(await p.$('#longevity #sourcesBody')));
-  await p.evaluate(() => window.__shred.tab('progress')); await p.waitForTimeout(500); const count0 = (await text('#sourcesSum')).replace(/^.*?(\d)/, '$1');
+  await p.evaluate(() => { window.__shred.tab('progress'); document.querySelector('#sourcesCard').open = true; }); await p.waitForTimeout(500); const count0 = (await text('#sourcesSum')).replace(/^.*?(\d)/, '$1');
   check('Your picture shows "N of M connected"', /^\d+\s+of\s+\d+$/.test(count0.trim()), count0);
   check('it says it measures completeness, not health', /how complete your picture is, not how healthy you are/.test(await text('#sourcesBody')));
   check('no health score out of 100 in the picture card', !/out of 100|\/100/.test(await text('#sourcesBody')));
@@ -44,7 +44,7 @@ const DAY = 864e5;
     S.longevity = { tests: [{ id: 'pushups', value: 25, at: n - D }], bloods: [
       { id: 'vitd', si: 40, unit: 'nmol/L', at: n - 120 * D }, { id: 'ferritin', si: 80, unit: 'µg/L', at: n - 120 * D },
       { id: 'vitd', si: 75, unit: 'nmol/L', at: n - 7 * D }, { id: 'ferritin', si: 81, unit: 'µg/L', at: n - 7 * D }] }; }, DAY);
-  await p.click('.tabs [data-tab=today]'); await p.evaluate(() => window.__shred.tab('progress')); await p.waitForTimeout(500);
+  await p.click('.tabs [data-tab=today]'); await p.evaluate(() => { window.__shred.tab('progress'); document.querySelector('#sourcesCard').open = true; }); await p.waitForTimeout(500);
   const [a0, t0] = count0.match(/\d+/g).map(Number), [a1, t1] = (await text('#sourcesSum')).match(/\d+/g).map(Number);
   check('connecting fitness age, bloods and weight raises the count by 3', a1 === a0 + 3 && t1 === t0, `${a0}/${t0} → ${a1}/${t1}`);
   check('weight 40 days old shows "Out of date" and its age', /Out of date\. Updated \d+ weeks ago/.test(await text('[data-picsrc=weight]')), await text('[data-picsrc=weight]'));

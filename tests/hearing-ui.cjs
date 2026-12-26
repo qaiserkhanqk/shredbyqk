@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK): the Longevity records are tiles (#lgAssess); an urgent answer keeps its words on the tile.
 // Browser test: Eye and ear symptoms (js/senses-ui.js) and Listening practice (js/hearing-ui.js), at 390 × 844.
 // QK final brief §3 (19 Dec 2026). (tests/hear-ui.cjs covers a different interaction.)
 //  A. Switch off (the client default): no practice card; a link to the practice route opens Eye and ear symptoms.
@@ -103,7 +104,7 @@ async function doRun(p) {
     check(`B ${id}: a direct link to the practice shows the urgent action, nothing to start`, hv.on === 'hearing' && hv.text.includes(words) && hv.role === 'alert' && hv.main && !hv.start, JSON.stringify(hv));
     if (id === 'suddenEar') await shot(p, 'after-05-practice-blocked-390.png');
     await go(p, 'longevity');
-    check(`B ${id}: Longevity's records row keeps the urgent words`, await p.evaluate(w => [...document.querySelectorAll('#longevity .bio-row')].some(r => r.innerText.includes(w)), words));
+    check(`B ${id}: Longevity's records row keeps the urgent words`, await p.evaluate(w => [...document.querySelectorAll('#lgAssess .lg-as')].some(r => r.innerText.includes(w)), words));
     check(`B ${id}: no page errors`, !errs.length, errs.join(' | '));
     await c.close();
   }

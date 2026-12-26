@@ -31,7 +31,7 @@ const HOME_KEEP = 2;
 // selector, or at the end of the screen).
 const FOLDS = [
   // 26 Dec 2026 (QK: extremely simple, laid out as the best food and mind apps do): today and logging first, the rest here.
-  { screen: 'food', label: 'More', q: ['#foodMicros', '#foodTags', '#food .plan-card', '#suppCheck', '#foodMore', '#foodPrefs', '#foodBowls', '#foodMemory', '#foodVoiceEn', '#foodCloudVoice', '#foodCloudAI'] },
+  { screen: 'food', label: 'More', q: ['#foodMicros', '#foodTags', '#food .plan-card', '#suppCheck', '#foodMore', '#foodBowls', '#foodMemory', '#foodVoiceEn', '#foodCloudVoice', '#foodCloudAI'] },
   { screen: 'brain', label: 'More', inside: '#mindMental', q: ['#moodCheckGo', '#mindRecent', '#mindPlus', '#mindToolsHost'] },
   { screen: 'skin', label: 'More for your skin', q: ['#skSun', '#skRate', '#skPhotos', '#skDoctor'] },
   { screen: 'hair', label: 'More for your hair', q: ['#hrFood', '#hrComb', '#hrPull', '#hrLinks', '#hrDoctor'] },

@@ -95,8 +95,9 @@ export function assessments(S, tiles, four) {
   if (four) { rows.push({ id: 'fit', label: 'Fitness', act: 'fit' }, { id: 'met', label: 'Metabolic health', act: 'met' }); if (physOn()) rows.push({ id: 'phys', label: 'Movement: a short physical check', act: 'phys' }); }
   return rows.filter(r => TILE[r.id]).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 }
-const assessHTML = r => { const [name, d] = TILE[r.id], sub = r.look ? 'Worth a look' : r.value || '';
-  return `<button type="button" class="lg-as${r.look ? ' look' : ''}" ${r.act ? `data-lgact="${r.act}"` : `data-go="${r.go}"`}${r.bio ? ` data-bio="${r.bio}"` : ` data-rec="${r.id}"`} aria-label="${esc([r.label, sub].filter(Boolean).join('. '))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg><b>${esc(name)}</b>${sub ? `<span class="small">${esc(sub)}</span>` : ''}</button>`; };
+const assessHTML = r => { // A saved urgent eye or ear answer keeps its own reviewed words on the tile (js/lghome.js), never just "Worth a look".
+  const [name, d] = TILE[r.id], hot = r.id === 'senses' && r.look && r.sub, sub = hot || (r.look ? 'Worth a look' : r.value || '');
+  return `<button type="button" class="lg-as${r.look ? ' look' : ''}${hot ? ' hot' : ''}" ${r.act ? `data-lgact="${r.act}"` : `data-go="${r.go}"`}${r.bio ? ` data-bio="${r.bio}"` : ` data-rec="${r.id}"`} aria-label="${esc([r.label, sub].filter(Boolean).join('. '))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg><b>${esc(name)}</b>${sub ? `<span class="small">${esc(sub)}</span>` : ''}</button>`; };
 
 const leadOf = (S, m) => { const now = Date.now(), tz = S.profile?.tz || Intl.DateTimeFormat().resolvedOptions().timeZone; return leadAction({ S, m: m || lgModel(S, { now, tz }), tiles: BIO.tiles(S), phys: physStatus(S, { now, tz }), now }); };
 /** The next step: one line and one button. A reason only when something needs attention. Nothing to do: no card. */

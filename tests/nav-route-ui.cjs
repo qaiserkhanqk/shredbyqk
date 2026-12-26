@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: extremely simple Mind): the weekly mood check sits in Mind's "More", so that is opened first.
 // 26 Dec 2026, deliberate (QK: "all scores on the home page, Longevity is the assessments, extremely simple"): the assessments are tiles at the top of Longevity (#lgAssess), so nothing has to be opened first.
 // UX audit 18–19 Dec 2026, "Fix these first" (docs/review/ux-audit-2026-12-18/ux-nav.md), in the real app:
 // nested Back names and targets, Brain check's origin and lit tab, Weekly mood check, Cycle exit by tap and swipe,
@@ -71,7 +72,7 @@ const SHOTS = process.env.SHOTS_DIR || null; // before/after screenshots for the
 
     /* ---- Row 2: Brain check from Mind (two buttons), Longevity, direct entry, reload and repeated switches ---- */
     await tabBar('brain'); await p.click('.mind-seg [data-mindview=mental]').catch(() => {}); await wait(200);
-    await p.click('#moodCheckGo'); await wait(900);
+    await p.evaluate(() => document.querySelector('#moodCheckGo')?.closest('details.fold-more')?.setAttribute('open', '')); await p.click('#moodCheckGo'); await wait(900);
     let l = await lit(), bi = await backInfo('braincheck');
     check('Mind › Weekly mood check: opens Brain check with Mind lit', await screen() === 'braincheck' && l.on.join() === 'brain' && l.cur.join() === 'brain', JSON.stringify(l));
     const qs = await p.evaluate(() => { const f = document.querySelector('#bcForm'); return f && !f.hidden ? f.querySelectorAll('.bc-q').length : 0; });
@@ -80,10 +81,10 @@ const SHOTS = process.env.SHOTS_DIR || null; // before/after screenshots for the
     await p.click('#braincheck > .back'); await wait(600);
     check('…back on Mind', await screen() === 'brain');
     // after a finished mood check the button still opens the four questions (the form had closed itself)
-    await p.click('#moodCheckGo'); await wait(800);
+    await p.evaluate(() => document.querySelector('#moodCheckGo')?.closest('details.fold-more')?.setAttribute('open', '')); await p.click('#moodCheckGo'); await wait(800);
     for (let i = 0; i < 4; i++) await p.click(`#bcForm [data-bcans="${i}"][data-v="0"]`);
     await p.click('#bcForm [data-bcsave]'); await wait(500);
-    await p.click('#braincheck > .back'); await wait(500); await p.click('#moodCheckGo'); await wait(800);
+    await p.click('#braincheck > .back'); await wait(500); await p.evaluate(() => document.querySelector('#moodCheckGo')?.closest('details.fold-more')?.setAttribute('open', '')); await p.click('#moodCheckGo'); await wait(800);
     check('a second Weekly mood check still opens the four questions, not a detour', await p.evaluate(() => { const f = document.querySelector('#bcForm'); return !!f && !f.hidden && f.querySelectorAll('.bc-q').length === 4; }));
     await p.click('#braincheck > .back'); await wait(500);
     await p.click('.mind-seg [data-mindview=brain]'); await wait(300); await p.click('#brainCheckGo'); await wait(800);

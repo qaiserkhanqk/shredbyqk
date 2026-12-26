@@ -40,16 +40,15 @@ const ENDS = el => {
 
     // The Studio summary at the top of the page repeats the water figure in a plain <dd> (js/studio-home.js food()); the
     // classic #waterNow lower down already had a left-to-right rule (css/styles.css .ur .data). Both are checked.
-    const WATER_DD = `[...document.querySelectorAll('#food .st-macros dt')].find(d => d.textContent.trim() === 'Water')?.nextElementSibling`;
-    for (const [where, sel] of [['top summary', WATER_DD], ['water card', `document.querySelector('#waterNow')`]]) {
+    // 26 Dec 2026, deliberate (QK: extremely simple Nutrition): Studio's own block, with its second water figure and plate caption, is gone; the page's one water figure is checked.
+    for (const [where, sel] of [['water card', `document.querySelector('#waterNow')`]]) {
       const w = await p.evaluate(`(() => { const el = ${sel}; return el ? { text: el.textContent.trim(), ...(${ENDS})(el) } : null; })()`);
       check(`Urdu: water figure in the ${where} reads "0 L / 2 L" left to right`, !!w && w.first === '0' && w.firstX < w.lastX, JSON.stringify(w));
     }
 
-    const pEnds = await p.evaluate(`(() => { const el = [...document.querySelectorAll('#food p')].find(e => /^Nothing logged yet today/.test(e.textContent.trim())); return el ? (${ENDS})(el) : null; })()`);
+    const pEnds = await p.evaluate(`(() => { const el = [...document.querySelectorAll('#food p')].find(e => e.offsetParent && /^[A-Z][^\u0600-\u06FF]*\.$/.test(e.textContent.trim()) && !e.children.length); return el ? (${ENDS})(el) : null; })()`);
     check('Urdu: an English sentence keeps its full stop at the end', !!pEnds && pEnds.last === '.' && pEnds.lastX > pEnds.prevX, JSON.stringify(pEnds));
-    const capEnds = await p.evaluate(`(() => { const el = document.querySelector('#food .st-plate figcaption'); return el ? (${ENDS})(el) : null; })()`);
-    check('Urdu: the plate caption keeps its full stop at the end', !!capEnds && capEnds.last === '.' && capEnds.lastX > capEnds.prevX, JSON.stringify(capEnds));
+
 
     const strip = await p.evaluate(() => { const s = document.querySelector('#food .fcal-strip'), now = s?.querySelector('.now'); if (!s || !now) return null;
       const a = s.getBoundingClientRect(), r = now.getBoundingClientRect(); return { visible: r.left >= a.left - 1 && r.right <= a.right + 1, cells: s.querySelectorAll('.fcal-d').length }; });

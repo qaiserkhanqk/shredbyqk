@@ -59,7 +59,7 @@ const IDS = { sleepQ: 'rdS', fatigue: 'rdF', stress: 'rdT', soreness: 'rdM' };
   await move('stress', 6); await save();
   t = await today();
   check('part answer: still one check-in for today, marked partial, holding only the one answer', t.length === 1 && t[0].partial === true && t[0].stress === 6 && t[0].sleepQ == null && t[0].fatigue == null && t[0].soreness == null, t);
-  check('part answer: the link asks for the rest', /Answer the rest/.test((await card()).link), await card());
+  check('part answer: the link asks for the rest', /Finish check-in/.test((await card()).link), await card());
   const r1 = await recLine();
   check('part answer: no weekly credit', !r1.have, r1);
 

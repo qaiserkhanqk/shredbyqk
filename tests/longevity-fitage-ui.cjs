@@ -35,7 +35,7 @@ if (OUT) fs.mkdirSync(OUT, { recursive: true });
       const S1 = await store(); check(`${name}: kept once, on the screen it was typed on`, S1.fitage.length === 1 && !(S1.lg?.fitLog || []).length);
       await seed(); await viaDetail('unsure', { exact });
       const d = await text('#lg4FitRes'); // 26 Dec 2026, deliberate (QK: extremely simple): the figure is on the saved record, not on the screen
-      check(`${name}, Longevity details: ${band} shown, ${v} saved`, d.includes(band) && !d.includes(v) && new RegExp(`"(?:raw|vo2|ecrf|value)":${v}`).test(JSON.stringify((await store()).lg.fitLog)), d + JSON.stringify((await store()).lg?.fitLog));
+      check(`${name}, Longevity details: ${band} shown, ${v} saved`, d.includes(band) && !d.includes(v) && (await p.evaluate(async () => { const { lgModel } = await import('./js/lg-model.js'); return lgModel(window.__shred.S, { tz: Intl.DateTimeFormat().resolvedOptions().timeZone }).fit.value; }))?.toFixed(1) === v, d + JSON.stringify((await store()).lg?.fitLog));
       await screen(); const f = await text('#faResult'); check(`${name}: the Fitness Age screen shows the same result`, f.includes(band) && !f.includes(v), f);
       const S2 = await store(); check(`${name}: a private check is not copied into the shared list`, S2.fitage.length === 0 && S2.lg.fitLog.length === 1);
     }

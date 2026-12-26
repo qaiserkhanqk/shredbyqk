@@ -109,7 +109,7 @@ export function homeRings(S, now = Date.now()) {
   const bio = sup && m.bio.status === 'ready' ? { big: '—', sub: 'Withheld', line: 'Something needs attention first.' } : tileBio(m);
   return [['fit', tileFit(m)], ['bio', bio], ['met', tileMet(m)], ['rec', tileRec(m)]].filter(([, t]) => t).map(([key, t]) => {
     const f = t.sub === 'Withheld' ? { mid: '!', fill: 0 } : face(key, t, m[key]);
-    return { key, name: TITLE[key].replace(' Health', ''), mid: f.mid, fill: f.fill ?? 0, parts: f.parts || null, label: `${TITLE[key]}: ${t.big}${t.unit ? ' ' + t.unit : ''}. ${t.sub}. ${t.line}` };
+    return { key, name: TITLE[key].replace(' Health', ''), mid: /^0\/|^\?$/.test(String(f.mid)) ? '+' : f.mid /* nothing measured yet: never a zero */, fill: f.fill ?? 0, parts: f.parts || null, label: `${TITLE[key]}: ${t.big}${t.unit ? ' ' + t.unit : ''}. ${t.sub}. ${t.line}` };
   });
 }
 /** Results the member has hidden, to bring back (at the end of All checks). */

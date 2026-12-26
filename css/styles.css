@@ -3724,12 +3724,12 @@ dialog.body-ask input { min-height: 48px; }
 details:has(> summary[data-srcs]), p[data-srcs] { display: none !important; } /* where a figure comes from stays in the code for reviewers, off members' screens (QK, 26 Dec 2026) */
 html .app .hs-metric { border: 0 !important; background: none !important; box-shadow: none !important; }
 #lgAlerts:empty, #lgFourHost:not(:has(.alert, .lg4-detail)), .st-health:empty, .st-block:empty { display: none !important; }
-#foodToday .food-sum.fs-grid:has(.fs-ring) { grid-template-columns: 72px minmax(0, 1fr) auto; column-gap: 14px; }
-.fs-ring { width: 72px; height: 72px; grid-row: 1 / span 3; align-self: center; } .fs-ring .hs-val { stroke: var(--accent); }
+#foodToday .food-sum.fs-grid:has(.fs-ring) { grid-template-columns: 48px minmax(0, 1fr) auto; column-gap: 12px; }
+.fs-ring { width: 48px; height: 48px; grid-row: 1 / span 3; align-self: center; } .fs-ring .hs-val { stroke: var(--accent); }
 .food-trend { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 10px; } .food-trend[hidden] { display: none; }
 .ft-tile { display: grid; gap: 4px; min-height: 76px; margin: 0; padding: 14px 16px; text-align: left; font: inherit; color: inherit; cursor: pointer; } .ft-tile .num { font-size: 1.25rem; }
 .tfig .lg-bar-track { margin-top: 4px; }
-#mindMental { display: flex; flex-direction: column; } #mindMental > #moodMind { order: -1; }
+#mindMental { display: flex; flex-direction: column; } #mindMental > #moodMind { order: -1; } #mindMental > #mindBack { order: -2; }
 #brain:has(#mindBrain[hidden]) > .st-health { display: none; }
 #brain > .scene-hero { min-height: 84px; }
 .rd-player { flex-wrap: wrap; } .rd-player .linkbtn { flex: none; white-space: nowrap; }
@@ -3739,3 +3739,8 @@ html .app .hs-metric { border: 0 !important; background: none !important; box-sh
 .screen :is(button, summary, label, .chip, .linkbtn) { overflow-wrap: break-word; }
 #mpWind .mp-step { display: flex; flex-wrap: wrap; justify-content: space-between; } #mpWind .mp-step > label { flex: 1 1 11rem; min-width: 0; }
 .rd-player { border-radius: 24px; }
+.screen .eyebrow { overflow-wrap: break-word; }
+.train-figs .tfig { flex-basis: 6.4rem; }
+#brain button { overflow-wrap: normal; }
+#foodToday .macro-line { grid-template-columns: 1fr 1fr; gap: 4px 16px; }
+.lg-as.hot { grid-column: 1 / -1; order: -1; } .lg-as.hot .small { color: inherit; font-size: .88rem; }

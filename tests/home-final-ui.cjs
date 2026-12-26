@@ -65,7 +65,7 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
       check('A4 the Arabic name is marked Arabic and right-to-left', await p.evaluate(() => { const a = document.querySelector('#faithCard .ar'); return a?.getAttribute('dir') === 'rtl' && a?.getAttribute('lang') === 'ar'; }));
       const tiles = await p.$$eval('#scoreCard [data-score]', els => els.map(e => ({ k: e.dataset.score, label: e.getAttribute('aria-label'), text: e.textContent.replace(/\s+/g, ' ').trim(), h: Math.round(e.getBoundingClientRect().height) })));
       check('A5 eight score rings, all on Home, nothing to open first', tiles.map(t => t.k).join() === 'fit,bio,met,rec,sleep,nutrition,workout,brain', tiles.map(t => t.k).join());
-      check('A6 a new member sees dashes, never 0, and each tile says "no data" to a screen reader', tiles.every(t => /[+?–]|0\/5/.test(t.text) && !/^0\b(?!\/5)/.test(t.text) && /no data yet|no estimate yet|not estimated yet|no blood results yet|0 of 5|check-in/i.test(t.label)), JSON.stringify(tiles.slice(0, 3)));
+      check('A6 a new member sees dashes, never 0, and each tile says "no data" to a screen reader', tiles.every(t => /[+?–]|0\/[35]/.test(t.text) && !/^0\b(?!\/[35])/.test(t.text) && /no data yet|no estimate yet|: —\. \S|0 of 3/i.test(t.label) && !/\b0\b(?! of [35])/.test(t.label)), JSON.stringify(tiles.slice(0, 3)));
       check('A7 Sleep is labelled as duration for screen readers', /Sleep duration/.test(tiles.find(t => t.k === 'sleep')?.label || ''));
       check('A8 every tile is at least 44 px tall', tiles.every(t => t.h >= 44), tiles.map(t => t.h).join());
       await p.focus('#scoreCard [data-score=sleep]'); await p.keyboard.press('Enter'); await wait(p, 400);

@@ -63,7 +63,8 @@ const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv
 
     if (PART.includes('A')) {
     /* ---------- A. switches off: nothing new is shown ---------- */
-    await seed({ flags: {}, fitage: false }); await toBloods();
+    // 26 Dec 2026: QK switched these four on for everyone, so "off" is now saved on this phone instead of being the default.
+    await seed({ flags: { lgEarlier: false, bioChange: false, sampleDateFix: false, bloodCsv: false }, fitage: false }); await toBloods();
     check('off: the Bloods page is drawn for an adult', await vis('#bdHead') && !(await has('#bdMinor')));
     check('off: the Studio blood page above it shows the adult its saved results', await has('[data-st="all-results"]') && !(await has('[data-st="bloods-minor"]')));
     check('off: no spreadsheet card', !(await has('#bdCsvCard')) && !(await has('[data-bdcsv]')));
@@ -100,6 +101,7 @@ const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv
     check('on: the missing answer completes the check of 22 Dec; both dates stay, newest first', /Your checks \(2\)/i.test(fitE) && fitE.indexOf('22 Dec 2026') >= 0 && fitE.indexOf('22 Dec 2026') < fitE.indexOf('1 Oct 2026'), fitE);
     // Metabolic Health: blood pressure and the five checks
     await detail('met');
+    await p.evaluate(() => { const d = document.querySelector('#lg4MetForm'); if (d) d.open = true; });
     await p.selectOption('#lg4Region', 'south-asian'); await p.fill('#lg4MWaist', '91'); await p.fill('#lg4MWaistD', '2026-12-20'); await p.fill('#lg4Sys', '136'); await p.fill('#lg4Dia', '86');
     await p.selectOption('#lg4BpSet', 'clinic'); await p.fill('#lg4BpD', '2026-12-20'); for (const k of ['tg', 'hdl', 'bp', 'glucose']) await p.selectOption('#lg4T_' + k, 'no');
     await p.click('[data-lg4met=save]'); await p.waitForTimeout(500);
