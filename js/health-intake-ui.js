@@ -129,8 +129,9 @@ export function renderCard() {
     if (e.target.closest('#hpEdit')) { loadDraft(); box.dataset.edit = '1'; return renderCard(); }
     if (e.target.closest('#hpCancel')) { box.dataset.edit = ''; return renderCard(); }
     if (e.target.closest('#hpSave')) {
-      saveCond(); const r = safetyTouched() ? saveSafety() : null;
+      const saidNone = draft.none && !draft.ids.size, st = saveCond(), r = safetyTouched() ? saveSafety() : null;
       A.persist(); box.dataset.edit = ''; renderCard(); A.changed?.();
+      if (saidNone && st === 'declared' && HI.detailsOn(A.S()).length) return A.toast(`"None" can't be saved while Food settings still has: ${HI.detailsOn(A.S()).join(', ')}. Remove it there first.`);
       return A.toast(r?.newHold ? 'Saved. Please see a doctor before training.' : 'Saved. Your plan works around this.');
     }
     if (e.target.closest('#hpClear')) {
