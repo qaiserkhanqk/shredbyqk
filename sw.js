@@ -730,7 +730,20 @@ self.addEventListener('message', e => { if (e.data === 'skipWaiting') self.skipW
 // Caches the person chose to keep (a surah downloaded for offline, js/surahplay.js) survive app updates.
 const EXTRA = CACHE + '-extra', STAGED = CACHE + '-staged', META = 'shred-sw-meta'; // files outside the build, loaded on first use; a re-fetched build waiting its turn; when the copy was last checked
 const KEEP = ['shred-quran-audio', EXTRA, STAGED, META];
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && !KEEP.includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+// 26 Dec 2026 (launch audit A09): an update removes only this app's own old builds (shred-qk-v…). Before this it removed
+// every other cache on the address, a meal photo shared a moment earlier included. That photo (qk-shared) is used once by
+// js/food.js; one nobody opened goes at the first update a day or more after an update first saw it. [J] one day.
+const OLD_BUILD = /^shred-qk-v\d/, SHARE_KEEP_MS = 24 * 3600e3;
+const oldShare = async () => {
+  try {
+    if (!(await caches.has('qk-shared'))) return;
+    const c = await caches.open('qk-shared'), r = await c.match('shared-meal'), seen = await c.match('seen'); if (!r) return;
+    const id = `${r.headers.get('x-taken')}|${(await r.clone().blob()).size}`, was = seen ? await seen.json() : null;
+    if (was?.id !== id) await c.put('seen', new Response(JSON.stringify({ id, at: Date.now() })));
+    else if (Date.now() - was.at >= SHARE_KEEP_MS) await caches.delete('qk-shared');
+  } catch { /* the photo stays; the update goes on */ }
+};
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => OLD_BUILD.test(k) && k !== CACHE && !KEEP.includes(k)).map(k => caches.delete(k)))).then(oldShare).then(() => self.clients.claim())));
 // A deploy that did not change CACHE: compare two files by their headers, at most once every ten minutes; a full
 // re-download at most once a day (a host whose headers change by themselves must not make the phone download the app
 // over and over).
