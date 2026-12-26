@@ -175,7 +175,7 @@ export function answerTask(S, d, taskId, to, { now } = {}) {
   if (!['declined', 'deferred', 'proposed', 'awaiting-input'].includes(to)) return { ok: false, reason: 'not-offered' };
   const r = COORD.transition(t, to, { now, by: 'member' });
   if (!r.ok) return r;
-  const st = state(S); (st.tasks ||= {})[t.id] = { state: to, at: now, by: 'member', evidence: null, idem: t.idem, dept: t.dept, reason: t.reason, day: t.day };
+  const st = state(S); const was = (st.tasks ||= {})[t.id]; st.tasks[t.id] = { state: to, at: now, by: 'member', evidence: null, idem: t.idem, dept: t.dept, reason: t.reason, day: t.day, ...(t.own ? { own: true } : {}), ...(was?.past ? { past: was.past } : {}) };
   log(st, { id: `task:${t.id}:${now}`, at: now, day: t.day, op: 'task', from: { state: t.state }, to: { state: to }, decision: to });
   return { ok: true, state: to };
 }

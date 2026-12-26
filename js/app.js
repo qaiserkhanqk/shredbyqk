@@ -7000,11 +7000,13 @@ function joinedFacts(now, d, raw, shown, full, brain, tc) {
     const k = dayKey(now), member = BRK.accountOf(S), permission = TWC.permission(S);
     const session = raw ? { id: todaySessionId(d), planned: true, minutes: shown, fullMinutes: full, started: obLiveWorkout(), done: !!d.doneToday } : null;
     let sleep, meals, mood, plannedMeal;
-    if (permission.cats.sleep) { try { const sl = DIN.sleepByWakeDay(S, { now }), rec = sl.recorded.find(x => x.day === k), rep = sl.reported.find(x => x.day === k); sleep = rec ? { hours: rec.h, source: 'recorded' } : rep ? { hours: rep.h, source: 'reported' } : null; } catch { sleep = undefined; } }
+    if (permission.cats.sleep) { try { const sl = DIN.sleepByWakeDay(S, { now }), n = sl.days.find(x => x.day === k); sleep = n?.h != null ? { hours: n.h, source: n.src === 'reported' && n.deviceCopy ? 'recorded' : n.src, at: n.at ?? null } : null; } catch { sleep = undefined; } }
     if (permission.cats.food) { try { meals = mealsLoggedToday(); } catch { meals = undefined; } try { plannedMeal = weekMealNow(); } catch { plannedMeal = undefined; } } // the week's next meal (brief 02): only with the member's food permission
     if (permission.cats.mind) { try { const m = DIN.moodByDay(S.moodLog, { now }).moods.find(x => x.day === k); mood = m ? { score: m.mood, at: m.at ?? now } : null; } catch { mood = undefined; } }
+    // 26 Dec 2026 (launch audit T19): water as it is stored (250 ml units). Never logged today is unknown, not zero.
+    const wu = permission.cats.food ? S.food?.water?.[k] : undefined, water = !permission.cats.food ? undefined : Number.isFinite(wu) && wu >= 0 ? { units: wu } : null;
     const ex = S.opps?.ex?.[k];
-    return { permission, contributions: TWA.contributions({ now, member, session, also: alsoToday(now), checkin: tc ? { at: tc.at, level: tc.level || null } : null, exerciseOff: (g => !g || !g.exercise)(gateNow()), brain, timeChosen: ex?.kind === 'time' ? ex.mins : null, sleep, meals, mood, plannedMeal }) };
+    return { permission, contributions: TWA.contributions({ now, member, session, also: alsoToday(now), checkin: tc ? { at: tc.at, level: tc.level || null } : null, exerciseOff: (g => !g || !g.exercise)(gateNow()), brain, timeChosen: ex?.kind === 'time' ? ex.mins : null, sleep, meals, water, mood, plannedMeal }) };
   } catch (e) { console.warn('joined facts', e); return { permission: { version: 0, on: false, cats: {} }, contributions: [] }; }
 }
 function decisionFacts() {

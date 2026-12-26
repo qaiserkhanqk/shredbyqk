@@ -202,6 +202,8 @@ export const STORES = {
     'shred_week_flags_v1', 'shred_ig_flags_v1', 'shred_ig_local_v1',
     // js/crash-guard.js (22 Dec 2026), sessionStorage only: "the error notice was shown this session" and a count of failed starts
     'shred_guard_shown', 'shred_guard_boot_fails',
+    // 26 Dec 2026 (js/twin-home.js): a joined-up planning choice taken back that could not be stored yet: category names, a time and the account it belongs to. Holds no health data and only ever turns things off
+    'shred_twin_off_v1',
     // food AI consent: kept per account inside the record (js/owner.js consentOf, 20 Dec 2026), so it is not one
     // person's history and a second account never inherits it
     'shred_food_cloud_v1', 'shred_ai_food_ok_v1',

@@ -8,10 +8,15 @@
 //     js/exercise-safety.js setUrgent and the one activity gate, with a line that names nothing.
 //   • Missing is said as missing ('unavailable'), never as zero.
 //
-// f: { now, day, member, session, also, checkin, brain, timeChosen, sleep: { hours, source, at } | null | undefined,
+// f: { now, day, member, session, also, checkin, brain, timeChosen, sleep: { hours, source: 'recorded' | 'reported' | 'corrected', at (ms, or null when unknown) } | null | undefined,
 //      exerciseOff: true when the activity gate has training off today (or did not answer),
-//      meals: number | null, water: { ml, at } | null, mood: { score, at } | null, coach: { locked } | null }
+//      meals: number | null, water: { units (250 ml each) or ml, at? } | null, mood: { score, at } | null, coach: { locked } | null }
 // `undefined` for a department means "this caller did not look", and nothing is sent for it.
+// 26 Dec 2026 (launch audit T10, T19): each figure keeps where it came from and when. A time nobody recorded is marked
+// atKnown: false, so no screen says "just now" about it.
+export const WATER_UNIT_ML = 250; // the same unit as js/weekly.js WATER_UNIT_L
+const SLEEP_SAID = { recorded: 'from your watch or phone', corrected: 'as you corrected it', reported: 'as you entered it' };
+const timed = (at, now) => (Number.isFinite(at) ? { at } : { at: now, atKnown: false });
 const hrs = h => `${Math.round(h * 10) / 10} hours`;
 
 export function contributions(f = {}) {
@@ -45,14 +50,17 @@ export function contributions(f = {}) {
   if (f.timeChosen) add({ dept: 'schedule', id: 'minutes', kind: 'observation', own: true, rev: String(f.timeChosen), value: f.timeChosen, unit: 'min', quality: 'reported', label: `You chose about ${f.timeChosen} minutes for today` });
 
   // Joined-up facts: used only with the member's separate permission (js/twin-consent.js), refused otherwise.
-  if (f.sleep) add({ dept: 'sleep', id: 'last-night', kind: 'observation', at: f.sleep.at || now, rev: String(f.sleep.hours), value: f.sleep.hours, unit: 'h', method: f.sleep.source || null, quality: f.sleep.source === 'recorded' ? 'measured' : 'reported', label: `Last night: ${hrs(f.sleep.hours)} (${f.sleep.source === 'recorded' ? 'from your watch or phone' : 'as you entered it'})` });
+  if (f.sleep) add({ dept: 'sleep', id: 'last-night', kind: 'observation', ...timed(f.sleep.at, now), rev: `${f.sleep.source || 'reported'}|${f.sleep.hours}|${f.sleep.at ?? ''}`, value: f.sleep.hours, unit: 'h', method: f.sleep.source || null, quality: f.sleep.source === 'recorded' ? 'measured' : 'reported', label: `Last night: ${hrs(f.sleep.hours)} (${SLEEP_SAID[f.sleep.source] || SLEEP_SAID.reported})` });
   else if (f.sleep === null) add({ dept: 'sleep', id: 'last-night', kind: 'missing', status: 'unavailable', label: 'No sleep recorded for last night' });
   if (Number.isFinite(f.meals) && f.meals > 0) add({ dept: 'food', id: 'meals', kind: 'observation', rev: String(f.meals), value: f.meals, quality: 'reported', label: `${f.meals} meal${f.meals === 1 ? '' : 's'} logged today` });
   else if (f.meals === 0 || f.meals === null) add({ dept: 'food', id: 'meals', kind: 'missing', status: 'unavailable', label: 'Nothing logged yet today (a missing log is not a missed meal)' });
   // QK brief 02 (25 Dec 2026): the next meal in the member's approved week. A plan, not something eaten; no food detail
   // beyond the dish name, and nothing about where the recipe came from beyond "a recipe you sent".
   if (f.plannedMeal?.title) add({ dept: 'food', id: 'planned-meal', kind: 'observation', rev: `${f.plannedMeal.name}|${f.plannedMeal.title}`, value: String(f.plannedMeal.title).slice(0, 60), quality: 'estimated', label: `${f.plannedMeal.name} in your week: ${String(f.plannedMeal.title).slice(0, 60)}${f.plannedMeal.fromShare ? ' (a recipe you sent)' : f.plannedMeal.qkVersion ? ' (QK version)' : ''}` });
-  if (f.water?.ml > 0) add({ dept: 'hydration', id: 'water', kind: 'observation', at: f.water.at || now, rev: String(f.water.ml), value: f.water.ml, unit: 'ml', quality: 'reported', label: `${f.water.ml} ml of water logged today` });
+  // Water: the amount she logged. A count put back to nothing is a real 0; no count at all is unknown, never 0.
+  const ml = f.water ? (Number.isFinite(f.water.ml) ? f.water.ml : Number.isFinite(f.water.units) ? Math.round(f.water.units * WATER_UNIT_ML) : null) : null;
+  if (ml != null && ml >= 0) add({ dept: 'hydration', id: 'water', kind: 'observation', ...timed(f.water.at, now), rev: `ml${ml}`, value: ml, unit: 'ml', quality: 'reported', label: ml ? `${ml} ml of water logged today` : 'Your water count is at 0 ml today' });
+  else if (f.water === null) add({ dept: 'hydration', id: 'water', kind: 'missing', status: 'unavailable', atKnown: false, label: 'No water logged today, so how much you drank is unknown' });
   if (f.mood) add({ dept: 'mind', id: 'mood', kind: 'observation', at: f.mood.at || now, rev: String(f.mood.at || now), value: f.mood.score, quality: 'reported', label: 'You rated your mood today' });
   else if (f.mood === null) add({ dept: 'mind', id: 'mood', kind: 'missing', status: 'unavailable', label: 'No mood rating today' });
   return out;

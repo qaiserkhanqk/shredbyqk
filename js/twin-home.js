@@ -12,6 +12,7 @@
 // What it never shows: a score, a body-part risk colour, a blood value, a cycle date or another member's anything.
 import * as D from './decision.js';
 import * as TWC from './twin-consent.js';
+import { accountOf } from './barrier.js';
 import { DEPT_NAME, makeDispatcher } from './twin-coord.js';
 
 // Opening a task goes through the dispatcher (js/twin-coord.js): only an operation registered here can run, its
@@ -36,7 +37,7 @@ export const ROUTES = Object.freeze({ 'open-training': { go: 'train', action: 's
 const STATE_WORD = Object.freeze({ proposed: 'To do', 'awaiting-input': 'Waiting for you', accepted: 'Chosen', active: 'In progress', completed: 'Done', declined: 'Not today', deferred: 'Later', blocked: 'Held back today', cancelled: 'Cancelled', expired: 'Ended', superseded: 'Replaced' });
 const when = (at, now) => { if (!Number.isFinite(at)) return ''; const m = Math.round((now - at) / 60e3); return m < 2 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
 
-export function whyHTML(w, { now = Date.now(), permission = null, asked = false, changes = [], editing = false } = {}) {
+export function whyHTML(w, { now = Date.now(), permission = null, asked = false, changes = [], editing = false, waiting = false } = {}) {
   if (!w) return '<h2 class="display h2">Why today?</h2><p class="small" style="margin:0">Today\'s plan could not be read. Close and reopen the app.</p>';
   const head = w.restricted ? 'Training is off today' : (w.next?.label || 'Today');
   const tasks = w.tasks.filter(t => !['superseded', 'cancelled'].includes(t.state));
@@ -52,7 +53,7 @@ export function whyHTML(w, { now = Date.now(), permission = null, asked = false,
     ? `<p class="small" style="margin:0">${esc(TWC.PLAN_CONSENT_TEXT)}</p><div class="stack" role="group" aria-label="What your Twin may use">${cats}</div>
        <p class="muted small" style="margin:0">Cycle, blood results, Longevity, genes and skin are never used here. They stay on their own screens.</p>
        <div class="btn-row"><button type="button" class="cta" data-tw="consent-save">Save my choice</button><button type="button" class="ghost" data-tw="consent-off">Use none</button></div>`
-    : `<p class="small" style="margin:0">${permission?.on ? `Joined-up planning is on: ${esc(TWC.CATEGORIES.filter(c => permission.cats[c.id]).map(c => c.label).join(', '))}.` : asked ? 'Joined-up planning is off. Your plan, logging and help work as before.' : 'Your Twin can join things up when it plans your day, if you allow it.'}</p>
+    : `<p class="small" style="margin:0">${permission?.on ? `Joined-up planning is on: ${esc(TWC.CATEGORIES.filter(c => permission.cats[c.id]).map(c => c.label).join(', '))}.` : waiting ? 'Joined-up planning is off now. This phone has not been able to store that yet, so the app keeps trying.' : asked ? 'Joined-up planning is off. Your plan, logging and help work as before.' : 'Your Twin can join things up when it plans your day, if you allow it.'}</p>
        <div class="btn-row"><button type="button" class="linkbtn" data-tw="consent-edit">${permission?.on ? 'Change or turn off' : 'Choose what it may use'}</button></div>`;
   return `<div id="twWhy" class="stack"><h2 class="display h2">Why today?</h2>
     <p style="margin:0"><b id="twHead">${esc(head)}</b></p>
@@ -68,14 +69,34 @@ export function whyHTML(w, { now = Date.now(), permission = null, asked = false,
 }
 
 export function initTwinHome(ctx) {
-  X = ctx; globalThis.__qkWhyToday = () => openWhy();
+  X = ctx; try { retryChoice(); globalThis.document?.addEventListener?.('visibilitychange', () => { if (!document.hidden) retryChoice(); }); } catch (e) { console.warn('twin choice', e); }
+  globalThis.__qkWhyToday = () => openWhy();
   try { const b = document.getElementById('tcWhyToday'); if (b) b.onclick = () => openWhy(); } catch { /* no document in tests */ }
 }
+// 26 Dec 2026 (launch audit T16): a withdrawal this phone could not store. Kept apart from the record because it is the
+// record that could not be written: which categories stay allowed, when, and for which account. No health data.
+const OFF_KEY = 'shred_twin_off_v1';
+const note = { read: () => { try { return JSON.parse(localStorage.getItem(OFF_KEY) || 'null'); } catch { return null; } }, write: x => { try { localStorage.setItem(OFF_KEY, JSON.stringify(x)); return true; } catch { return false; } }, clear: () => { try { localStorage.removeItem(OFF_KEY); } catch { /* no storage */ } } };
+const choiceCtx = () => ({ getS: () => X.S(), save: () => X.persist(), note, member: accountOf });
+let unstored = false; // a withdrawal in force that is not stored yet
+function retryChoice() {
+  if (!note.read()) return;
+  const r = TWC.retryOff(Date.now(), choiceCtx()); unstored = r === 'waiting';
+}
+// 26 Dec 2026 (launch audit T15): "I already did this" opens the place where the step on the screen is logged. Opening
+// a screen records nothing. Where each step of js/todaycard.js GO is logged:
+const LOG_AT = Object.freeze({
+  train: ['go', 'Log it in Train and your plan updates.'], rehab: ['go', 'Log it in Rehab and your plan updates.'], food: ['go', 'Log it in Nutrition and your plan updates.'],
+  readyCard: ['see', 'Answer it here and your plan updates.'], homeWeigh: ['see', 'Enter your weight here and your plan updates.'],
+  calm: ['go', 'Opened Calm. Nothing was logged by this tap.'], progress: ['go', 'This is your week as it is logged.'],
+});
+const stepKey = d => (d && !d.restricted && d.primary ? `${d.day}|${d.primary.act}|${d.primary.go || ''}|${d.primary.label || ''}` : '');
+let stepShown = '';
 const view = (editing = false) => {
-  const d = X.decision(), w = D.forWhy(d), S = X.S();
+  const d = X.decision(), w = D.forWhy(d), S = X.S(); stepShown = stepKey(d);
   // forWhy leaves the operation out of each task on purpose; the route is looked up from the decision itself.
   if (w && d) w.tasks = w.tasks.map(t => ({ ...t, op: d.tasks.find(x => x.id === t.id)?.op || null }));
-  return whyHTML(w, { now: Date.now(), permission: TWC.permission(S), asked: TWC.planAsked(S), changes: X.changes?.() || [], editing });
+  return whyHTML(w, { now: Date.now(), permission: TWC.permission(S), asked: TWC.planAsked(S), changes: X.changes?.() || [], editing, waiting: unstored });
 };
 export function openWhy() {
   if (!X) return false;
@@ -88,12 +109,20 @@ function onClick(e) {
   if (act === 'go') { X.closeSheet(); return X.go(arg); }
   if (act === 'help') { X.closeSheet(); return X.help?.(); }
   if (act === 'time') { X.closeSheet(); return X.openTime?.(); }
-  if (act === 'done') { X.closeSheet(); X.toast('Log it where it belongs and your plan updates: a workout in Train, a meal in Nutrition.'); return X.go('train'); }
+  if (act === 'done') {
+    const d = X.decision(), was = stepShown, key = stepKey(d);
+    if (!key) return draw(view());
+    if (key !== was) { draw(view()); return X.toast(`Your next step has changed${d.primary.label ? `: ${d.primary.label}` : '.'} Tap again if that is the one you did.`); }
+    const [how, say] = LOG_AT[d.primary.go] || LOG_AT.train; X.closeSheet(); X.toast(say);
+    return how === 'see' ? X.see?.(`#${d.primary.go}`) : X.go(LOG_AT[d.primary.go] ? d.primary.go : 'train');
+  }
   if (act === 'consent-edit') return draw(view(true));
   if (act === 'consent-save' || act === 'consent-off') {
     const picked = act === 'consent-off' ? [] : [...document.querySelectorAll('#rsheetBody [data-tw-cat]:checked')].map(x => x.dataset.twCat);
-    if (picked.length) TWC.grant(S, picked, Date.now()); else if (TWC.planConsent(S)) TWC.withdraw(S, Date.now()); else TWC.grant(S, [], Date.now());
-    X.persist(); X.refresh?.(); X.toast(picked.length ? 'Saved. Your Twin uses only what you chose.' : 'Joined-up planning is off. Nothing else changed.');
+    const r = TWC.choose(picked, Date.now(), choiceCtx()); unstored = !r.stored && r.off; X.refresh?.();
+    X.toast(r.stored ? (r.missing.length ? 'Your choice changed in another window. Check it below.' : picked.length ? 'Saved. Your Twin uses only what you chose.' : 'Joined-up planning is off. Nothing else changed.')
+      : r.off ? `What you took away is off now.${r.missing.length ? ' Nothing new was turned on.' : ''} This phone could not store the change, so the app keeps trying.${r.noted ? '' : ' Free some space, then check this choice when you next open the app.'}`
+        : picked.length ? 'Not turned on: this phone could not store your choice. Free some space and try again.' : 'Joined-up planning is off. This phone could not store that answer, so you may be asked again.');
     return draw(view());
   }
   const d = X.decision(), t = d?.tasks.find(x => x.id === arg); if (!t) return draw(view()); // the task is gone: draw today as it is now
