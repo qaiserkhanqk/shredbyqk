@@ -69,7 +69,7 @@ export function whyHTML(w, { now = Date.now(), permission = null, asked = false,
 }
 
 export function initTwinHome(ctx) {
-  X = ctx; try { retryChoice(); globalThis.document?.addEventListener?.('visibilitychange', () => { if (!document.hidden) retryChoice(); }); } catch (e) { console.warn('twin choice', e); }
+  X = ctx; try { retryChoice(); globalThis.document?.addEventListener?.('visibilitychange', () => { if (!document.hidden) retryChoice(); }); } catch (e) { console.warn(e); }
   globalThis.__qkWhyToday = () => openWhy();
   try { const b = document.getElementById('tcWhyToday'); if (b) b.onclick = () => openWhy(); } catch { /* no document in tests */ }
 }
@@ -112,7 +112,7 @@ function onClick(e) {
   if (act === 'done') {
     const d = X.decision(), was = stepShown, key = stepKey(d);
     if (!key) return draw(view());
-    if (key !== was) { draw(view()); return X.toast(`Your next step has changed${d.primary.label ? `: ${d.primary.label}` : '.'} Tap again if that is the one you did.`); }
+    if (key !== was) { draw(view()); return X.toast(['Your next step has changed.', d.primary.label, 'Tap again if that is the one you did.'].filter(Boolean).join(' ')); }
     const [how, say] = LOG_AT[d.primary.go] || LOG_AT.train; X.closeSheet(); X.toast(say);
     return how === 'see' ? X.see?.(`#${d.primary.go}`) : X.go(LOG_AT[d.primary.go] ? d.primary.go : 'train');
   }
@@ -121,7 +121,7 @@ function onClick(e) {
     const picked = act === 'consent-off' ? [] : [...document.querySelectorAll('#rsheetBody [data-tw-cat]:checked')].map(x => x.dataset.twCat);
     const r = TWC.choose(picked, Date.now(), choiceCtx()); unstored = !r.stored && r.off; X.refresh?.();
     X.toast(r.stored ? (r.missing.length ? 'Your choice changed in another window. Check it below.' : picked.length ? 'Saved. Your Twin uses only what you chose.' : 'Joined-up planning is off. Nothing else changed.')
-      : r.off ? `What you took away is off now.${r.missing.length ? ' Nothing new was turned on.' : ''} This phone could not store the change, so the app keeps trying.${r.noted ? '' : ' Free some space, then check this choice when you next open the app.'}`
+      : r.off ? ['What you took away is off now.', r.missing.length ? 'Nothing new was turned on.' : '', 'This phone could not store the change, so the app keeps trying.', r.noted ? '' : 'Free some space, then check this choice when you next open the app.'].filter(Boolean).join(' ')
         : picked.length ? 'Not turned on: this phone could not store your choice. Free some space and try again.' : 'Joined-up planning is off. This phone could not store that answer, so you may be asked again.');
     return draw(view());
   }

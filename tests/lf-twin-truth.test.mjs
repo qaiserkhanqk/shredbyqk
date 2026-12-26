@@ -55,7 +55,7 @@ const choose = (cats, off) => { picked = cats; TWH.openWhy(); tap('consent-edit'
 /* ---------- T15 ---------- */
 { let step = { act: 'food', label: 'Log a meal', go: 'food' }; const box = { S: {} }; start(box, { extra: () => ({ step }) });
   for (const [go, how] of [['food', 'go'], ['train', 'go'], ['rehab', 'go'], ['progress', 'go'], ['calm', 'go'], ['readyCard', 'see'], ['homeWeigh', 'see']]) { step = { act: go, label: go, go }; TWH.openWhy(); const was = JSON.stringify(box.S.decision.tasks); tap('done'); ok(`T15 ${go}: its own place`, how === 'go' ? route === go && !seen : seen === '#' + go && !route, { route, seen }); ok(`T15 ${go}: opening records nothing`, JSON.stringify(box.S.decision.tasks) === was); }
-  step = { act: 'food', label: 'Log a meal', go: 'food' }; TWH.openWhy(); step = { act: 'start', label: 'Upper body', go: 'train' }; tap('done'); ok('T15 the step changed: asks, opens nothing', !route && !seen && /changed: Upper body/.test(toast) && html.includes('Upper body'), toast);
+  step = { act: 'food', label: 'Log a meal', go: 'food' }; TWH.openWhy(); step = { act: 'start', label: 'Upper body', go: 'train' }; tap('done'); ok('T15 the step changed: asks, opens nothing', !route && !seen && /changed\. Upper body/.test(toast) && html.includes('Upper body'), toast);
   tap('done'); ok('T15 …and the second tap goes to the new step', route === 'train'); }
 
 /* ---------- T16 ---------- */

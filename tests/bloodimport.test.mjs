@@ -10,7 +10,10 @@ import { PK_REPORT, UAE_REPORT, TWO_VISITS } from './fixtures/synthetic-reports.
 let pass = 0, fail = 0;
 const check = (n, ok, info = '') => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === '' ? '' : JSON.stringify(info)); } };
 const now = new Date('2026-12-22T10:00:00+04:00').getTime();
-const tickAll = d => { d.memberOk = true; for (const c of d.collections) for (const r of c.rows) r.ok = true; return d; };
+// 26 Dec 2026 (launch audit E01), changed on purpose: a report with no readable name now needs her own "these are my
+// results" (ownerSaid) before it saves; these cases are her own reports, so they answer it. The refusal is tested in
+// tests/lf-bloods-owner.test.mjs.
+const tickAll = d => { d.memberOk = true; d.ownerSaid = true; for (const c of d.collections) for (const r of c.rows) r.ok = true; return d; };
 const state = (name = 'Test Patient Alpha') => ({ profile: { name, sex: 'm', age: 34 }, longevity: { bloods: [] } });
 const row = (d, id) => d.collections.flatMap(c => c.rows).find(r => r.id === id);
 
@@ -162,7 +165,7 @@ const row = (d, id) => d.collections.flatMap(c => c.rows).find(r => r.id === id)
   check('unconfirmed rows never reach trends', B.usableLog(pend).length === 0);
   const m = lgModel({ ...S, longevity: { ...S.longevity, bloods: pend } }, { now });
   check('model: verify step leads, nothing is scored from the draft', m.next?.id === 'verify-result' && m.safety?.urgent !== true, [m.next?.id, m.safety]);
-  row(d, 'k').ok = true; d.memberOk = true;
+  row(d, 'k').ok = true; d.memberOk = true; d.ownerSaid = true; // E01, as above
   const p = I.applySave(S, d, { now });
   check('once confirmed, 7.2 is an urgent alert', p.ok && B.safetyAlerts(S.longevity.bloods, 'm').some(a => a.kind === 'urgent' && a.entry.id === 'k'));
   const pr = I.progress(I.draftFrom(UAE_REPORT, { now }));
@@ -183,6 +186,7 @@ const row = (d, id) => d.collections.flatMap(c => c.rows).find(r => r.id === id)
   const pg = (head, rows) => [...head, 'Collection Date: 10/12/2026', ...rows], MINE = ['HbA1c 5.7 % (4.0 - 5.6)'], THEIRS = ['Potassium 7.2 mmol/L (3.5 - 5.1)'];
   const run = (pages, { profile = 'Ali Khan', claim = null } = {}) => { const lines = pages.flat(), pageOf = pages.flatMap((p, i) => p.map(() => i + 1));
     const d = I.draftFrom(lines, { now: NOW, source: 'pdf', pages: pages.length, pageOf }); for (const c of d.collections) for (const r of c.rows) if (I.rowCheck(r, c, NOW).ok) r.ok = true;
+    d.ownerSaid = true; // E01, as above: it answers only for a report with no readable name, never for a second person
     if (claim != null) I.claimMember(d, d.members[claim].name);
     const S = { profile: { name: profile, sex: 'male' }, longevity: { bloods: [] } }, plan = I.applySave(S, d, { now: NOW }); return { d, plan, ids: S.longevity.bloods.map(e => e.id) }; };
   let r = run([pg(['Patient Name: Ali Khan'], MINE), pg(['Patient Name: علی احمد خان'], THEIRS)]);

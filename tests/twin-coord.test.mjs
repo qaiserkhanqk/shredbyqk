@@ -71,13 +71,15 @@ await t('reconcile: declined stays declined; changed facts supersede; day rollov
   assert.ok(Object.values(next.store).every(s => ['declined', 'superseded', 'expired'].includes(s.state)));
   assert.ok(!JSON.stringify(next).match(/missed|failed|penalt/i));
 });
-await t('reconcile: a blocked action blocks its task and unblocking restores it; completion is never re-opened', () => {
+await t('reconcile: a blocked action blocks its task and unblocking restores it; completion stands only with its proof', () => {
   const fresh = planTasks(collect([prop()], { subject: sub, now, permission: perm }).accepted, { subject: sub, day, endOfDay: now + 10 * 3600e3 });
   let r = reconcile({}, fresh, { now, day, blockedActions: ['shorter-today'] }); assert.equal(r.tasks[0].state, 'blocked');
   r = reconcile(r.store, fresh, { now, day }); assert.equal(r.tasks[0].state, 'proposed');
   r.store[fresh[0].id] = { ...r.store[fresh[0].id], state: 'completed', evidence: 'workout:w1' };
   const again = planTasks(collect([prop({ rev: '2' })], { subject: sub, now, permission: perm }).accepted, { subject: sub, day, endOfDay: now + 10 * 3600e3 });
-  assert.equal(reconcile(r.store, again, { now, day }).tasks[0].state, 'completed');
+  // 26 Dec 2026 (launch audit T17), changed on purpose: this used to expect 'completed' with the proof gone. A corrected
+  // or removed workout must not stay "Done"; the earlier completion is kept as history instead.
+  const back = reconcile(r.store, again, { now, day }); assert.equal(back.tasks[0].state, 'proposed'); assert.equal(back.tasks[0].evidence, null); assert.equal(back.store[fresh[0].id].past[0].evidence, 'workout:w1');
 });
 // Dispatcher
 const mk = (o = {}) => ({ id: 'task:u1:d:training:x', dept: 'training', op: 'preview-shorter', args: { minutes: 20 }, subject: sub, decisionRev: 2, permissionVersion: 3, state: 'proposed', idem: 'k1', action: 'shorter-today', ...o });

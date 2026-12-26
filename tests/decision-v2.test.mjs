@@ -82,7 +82,7 @@ t('"Why today?" shows departments, dates, honest states and what would change th
 });
 t('remember keeps task ids and states only, and only for today', () => {
   const S = {}; const d = D.decide(S, facts(S, { contributions: [offer], permission: perm })); assert.equal(D.remember(S, d), true); assert.equal(D.remember(S, D.decide(S, facts(S, { contributions: [offer], permission: perm }))), false);
-  const row = Object.values(S.decision.tasks)[0]; assert.deepEqual(Object.keys(row).sort(), ['at', 'by', 'day', 'dept', 'evidence', 'idem', 'reason', 'state']);
+  const row = Object.values(S.decision.tasks)[0]; assert.deepEqual(Object.keys(row).sort(), row.own ? ['at', 'by', 'day', 'dept', 'evidence', 'idem', 'own', 'reason', 'state'] : ['at', 'by', 'day', 'dept', 'evidence', 'idem', 'reason', 'state']); // 26 Dec 2026 (launch audit T18), on purpose: `own: true` marks a department's own task (a yes/no, no private value)
   const tomorrow = new Date(2026, 11, 26, 9).getTime(), d2 = D.decide(S, { ...facts(S), now: tomorrow, day: '2026-12-26', gate: activityGate(S, { now: tomorrow }) }); D.remember(S, d2);
   assert.equal(S.decision.tasks, undefined);
 });

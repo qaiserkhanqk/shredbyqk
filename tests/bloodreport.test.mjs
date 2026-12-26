@@ -10,7 +10,10 @@ import { uae25 } from './fixtures/lab-reports.mjs';
 let pass = 0, fail = 0;
 const check = (n, ok, info = '') => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === '' ? '' : JSON.stringify(info).slice(0, 500)); } };
 const now = new Date('2026-12-22T10:00:00+04:00').getTime();
-const save = (S, lines, at = now) => { const d = I.draftFrom(lines, { now: at }); d.memberOk = true; for (const c of d.collections) for (const r of c.rows) r.ok = true; return I.applySave(S, d, { now: at }); };
+// 26 Dec 2026 (launch audit E01), changed on purpose: a report with no readable name now needs her own "these are my
+// results" (ownerSaid) before it saves; these cases are her own reports, so they answer it. The refusal is tested in
+// tests/lf-bloods-owner.test.mjs.
+const save = (S, lines, at = now) => { const d = I.draftFrom(lines, { now: at }); d.memberOk = true; d.ownerSaid = true; for (const c of d.collections) for (const r of c.rows) r.ok = true; return I.applySave(S, d, { now: at }); };
 const state = () => ({ profile: { name: 'Test Patient Alpha', sex: 'male' }, longevity: { bloods: [] } });
 const BANNED = /\b(accurate|validated|diagnose[sd]?|treat(s|ed|ment)?|cure[sd]?|unlock|elevate|revolutionise|game-changer|healthy|normal)\b/i;
 

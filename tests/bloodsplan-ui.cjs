@@ -149,6 +149,7 @@ function reportPdf() {
       const rev = await h.text('#lgReview');
       // 22 Dec 2026: the check screen now says "We read N results from your report" (was "Found N on 1 page"), after QK's first run on his iPhone.
       check('PDF read on the phone: results to confirm, date from the report', /We read 2 results/.test(rev) && (await p.inputValue('#lgbRDate')) === '2026-12-02', rev.slice(0, 200));
+      await p.check('#lgbOwner'); // 26 Dec 2026 (launch audit E01), changed on purpose: this report prints no name, so she says it is hers first
       await h.tap('[data-lgball]'); await h.tap('[data-lgbkeep]'); await p.waitForTimeout(600);
       check('header: "Your last results: 2 Dec · 2 need attention"', /Your last results: 2 Dec/.test(await h.text('#bdHeadLine')) && /2 need attention/.test(await h.text('#bdHeadLine')), await h.text('#bdHeadLine'));
       const need = await h.text('#bdNeed');
