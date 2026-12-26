@@ -29,12 +29,21 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm test
-      # The tests leave node_modules and rewritten screenshots behind. Publish the commit as it is, not those.
-      - run: git clean -fdx && git checkout -- .
+      # The tests leave rewritten screenshots behind. Put the committed files back (node_modules stays for the next step).
+      - run: git clean -fdx -e node_modules && git checkout -- .
+      # 25 Dec 2026 (first open): the site publishes a copy of the committed files with comments and spacing taken out of
+      # js/ and css/ (tools/build-site.cjs), a third less to download on a first open. The copy is made twice from the
+      # same commit: the first is opened in a browser by the main journey test, and only then is the second, untouched
+      # one uploaded. If the copy cannot be made, or the app does not work from it, nothing is published.
+      - run: node tools/build-site.cjs --out _check
+      - run: node _check/tests/e2e.cjs
+      # 25 Dec 2026: the first open of the published copy (Welcome answering before the app has arrived).
+      - run: node _check/tests/first-open-ui.cjs
+      - run: node tools/build-site.cjs --out _site
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: .
+          path: _site
       # GitHub sometimes can't see a just-uploaded artifact yet ("No artifacts named github-pages"); give it a moment.
       - run: sleep 20
       - id: deployment

@@ -25,7 +25,7 @@
 //     visits (app shell held by the service worker), in both looks, with every raw value, the median and the worst;
 //   • the computer's load average is written into the result at the start and the end. A timing taken while the
 //     computer is busy is not a result: read `load` before the numbers.
-const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
+const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), zlib = require('zlib');
 const { chromium } = require('playwright');
 const { signUp } = require('../tests/lib/signup.cjs');
 const ROOT = process.env.SHRED_ROOT || path.resolve(__dirname, '..');
@@ -33,13 +33,23 @@ const BASE_ROOT = process.env.BASE_ROOT || null;
 const RUNS = Number(process.env.RUNS) || 3;
 const OUT = process.argv[2] || null;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.woff': 'font/woff', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.mp4': 'video/mp4' };
-const SLOW4G = { offline: false, latency: 150, downloadThroughput: 1638400 / 8, uploadThroughput: 768000 / 8 };
+// 25 Dec 2026: NET=4g times the same opens on an ordinary 4G link, so a record can say what most people get as well
+// as the slow case. The 4G figures (9 Mb/s down, 1.5 Mb/s up, 60 ms) are a judgement [J], not a measured network.
+const NET = process.env.NET === '4g' ? '4g' : 'slow4g';
+// 25 Dec 2026: H2=1 serves the app the way the live site does: HTTPS and HTTP/2, one connection carrying every file
+// (tests/lib/slow-server.cjs, which holds the speed and the delay itself). Without it this tool's own server speaks
+// HTTP/1.1, six files at a time, and that waits far longer on an app made of hundreds of small files than the live
+// site does. Start-up only (ONLY=startup); the other sections still use the old server.
+const H2 = process.env.H2 === '1';
+const SLOW4G = NET === '4g' ? { offline: false, latency: 60, downloadThroughput: 9000000 / 8, uploadThroughput: 1500000 / 8 }
+  : { offline: false, latency: 150, downloadThroughput: 1638400 / 8, uploadThroughput: 768000 / 8 };
 const BUDGET = { firstActionMs: 2500, tapMs: 100, fps: 30 };
 const SCREENS = ['today', 'train', 'food', 'health', 'brain', 'reader', 'quran', 'report', 'board', 'hybrid', 'perflab', 'lab', 'skin', 'skinroutine', 'skincheck', 'braincheck', 'senses', 'hearing', 'gut', 'hair', 'scalp', 'longevity', 'bloods', 'help', 'talk', 'family', 'bodycomp', 'fitage', 'vitals', 'calm', 'cycle', 'gait', 'combine', 'scan', 'rehab', 'workout', 'progress'];
 const HEAVY = /\/(models|media|vendor)\/|\.(glb|gltf|mp4|webm|task|wasm)$|\/img\/studio\/.+\.(webp|jpe?g|png)$/i;
 const worst = xs => { const s = xs.filter(Number.isFinite); return s.length ? Math.max(...s) : null; };
 const loadNow = () => os.loadavg().map(x => +x.toFixed(2));
 const STARTUP_ONLY = process.env.ONLY === 'startup';
+const RAW = process.env.RAW === '1';
 // 23 Dec 2026: Studio is the default look since 21 Dec, so a bare address is no longer the classic app. Classic is asked
 // for by name; otherwise the "classic" rows would be a second set of Studio timings under the wrong label.
 const CLASSIC_Q = '?qkTheme=classic';
@@ -47,14 +57,24 @@ const med = xs => { const s = xs.filter(Number.isFinite).sort((a, b) => a - b); 
 
 /** A static server for one checkout; `swOverride` replaces sw.js when set (service-worker update check). */
 function serve(root) {
-  const st = { requested: [], swOverride: null };
+  const st = { requested: [], swOverride: null, gz: new Map() };
   const srv = http.createServer((req, res) => {
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (p === '/') p = '/index.html';
     st.requested.push(p);
     if (p === '/sw.js' && st.swOverride) { res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }); return res.end(st.swOverride); }
     const f = path.join(root, p);
     if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
-    res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' });
+    const type = TYPES[path.extname(f)] || 'application/octet-stream';
+    // 25 Dec 2026: the live site (GitHub Pages) sends text files compressed, and slow 4G is a limit on bytes sent. This
+    // server sent them uncompressed, so every start-up time taken before today counted about three times the real
+    // download. Text is now compressed as the live site does it (gzip), once per file and before any clock starts.
+    // RAW=1 gives the old behaviour for comparing with old records.
+    if (!RAW && /^(text\/|application\/(javascript|json|manifest\+json)|image\/svg)/.test(type) && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+      let z = st.gz.get(f); if (!z) { z = zlib.gzipSync(fs.readFileSync(f), { level: 6 }); st.gz.set(f, z); }
+      res.writeHead(200, { 'content-type': type, 'content-encoding': 'gzip', 'content-length': z.length, 'cache-control': 'no-store' });
+      return res.end(z);
+    }
+    res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' });
     fs.createReadStream(f).pipe(res);
   });
   return new Promise(r => srv.listen(0, 'localhost', () => r({ srv, st, origin: `http://localhost:${srv.address().port}` })));
@@ -77,7 +97,7 @@ const PROBE = () => {
 async function throttled(c, p, { cpu = 4, net = SLOW4G } = {}) {
   const cdp = await c.newCDPSession(p);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
-  await cdp.send('Network.enable'); if (net) await cdp.send('Network.emulateNetworkConditions', net);
+  await cdp.send('Network.enable'); if (net && !H2) await cdp.send('Network.emulateNetworkConditions', net); // H2: the server holds the speed
   return cdp;
 }
 async function phone(b, extra = {}) {
@@ -98,6 +118,32 @@ async function contextWith(b, store, extra) {
   const c = await phone(b, extra);
   await c.addInitScript(s => { try { if (!sessionStorage.getItem('__seeded')) { for (const [k, v] of Object.entries(JSON.parse(s))) localStorage.setItem(k, v); sessionStorage.setItem('__seeded', '1'); } } catch {} }, store);
   return c;
+}
+/**
+ * A new person's first open (25 Dec 2026): nothing saved on the phone and nothing cached. Three times, each from the
+ * moment the address is asked for: when the Welcome buttons first answer (the small start file js/first-open.js, or
+ * the app itself where that file is absent, as in older copies); how long "Build my plan" then takes to show the
+ * first question (a real tap, timed in the page); and when the whole app has arrived.
+ */
+async function newPersonOpen(b, origin, query) {
+  const c = await phone(b), p = await c.newPage(); await throttled(c, p);
+  await c.addInitScript(() => {
+    window.__np = { welcome: null, app: null };
+    const tick = () => { const n = window.__np;
+      if (n.app == null && window.__shred) n.app = performance.now();
+      if (n.welcome == null && (window.__firstOpen?.state().active || window.__shred) && document.querySelector('#welcome') && !document.querySelector('#welcome').hidden && document.querySelector('#obMake')?.getClientRects().length) n.welcome = performance.now();
+      if (n.app == null || n.welcome == null) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  });
+  await p.goto(origin + '/' + query, { waitUntil: 'commit', timeout: 90000 });
+  await p.waitForFunction(() => window.__np?.welcome != null, null, { timeout: 90000 });
+  const tap = await p.evaluate(() => new Promise(res => { const t0 = performance.now(), appThere = !!window.__shred; document.querySelector('#obMake').click();
+    const look = () => { const q = document.querySelector('#obAbout'); if (q && !q.hidden && document.querySelector('#aboutYou [data-about]')) return res({ ms: Math.round(performance.now() - t0), appThere }); if (performance.now() - t0 > 60000) return res({ ms: null, appThere }); requestAnimationFrame(look); };
+    look(); }));
+  await p.waitForFunction(() => window.__np?.app != null, null, { timeout: 90000 });
+  const r = await p.evaluate(() => ({ welcome: Math.round(window.__np.welcome), app: Math.round(window.__np.app), startFile: !!window.__firstOpen }));
+  await c.close();
+  return { welcomeWorksMs: r.welcome, tapToQuestionMs: tap.ms, questionBeforeApp: !tap.appThere, appReadyMs: r.app, startFile: r.startFile };
 }
 /** Cold open: first useful action and "interactive" (no long task for 500 ms after it). */
 async function coldOpen(b, origin, store, query, { cpu = 4, net = SLOW4G } = {}) {
@@ -132,9 +178,12 @@ async function rotationFps(b, origin, cpu, drag) {
 }
 
 (async () => {
-  const b = await chromium.launch();
-  const out = { when: new Date().toISOString(), browser: `chromium ${b.version()}`, conditions: 'headless browser emulation, 390×844, CPU 4× slower, slow 4G (150 ms RTT, 1.6 Mb/s down)', budget: BUDGET, runs: RUNS, load: { cores: os.cpus().length, atStart: loadNow() } };
-  const S = await serve(ROOT);
+  if (H2 && !STARTUP_ONLY) { console.error('H2=1 is for start-up timing: add ONLY=startup'); process.exit(1); }
+  const b = await chromium.launch(H2 ? { args: ['--ignore-certificate-errors'] } : {});
+  const out = { when: new Date().toISOString(), browser: `chromium ${b.version()}`, conditions: `headless browser emulation, 390×844, CPU 4× slower, ${NET === '4g' ? 'ordinary 4G (60 ms RTT, 9 Mb/s down; figures are a judgement)' : 'slow 4G (150 ms RTT, 1.6 Mb/s down)'}, text files ${RAW ? 'sent uncompressed (RAW=1, as records before 25 Dec 2026)' : 'compressed with gzip as the live site sends them'}, ${H2 ? 'HTTPS and HTTP/2 on one connection, as the live site (the server holds the speed and the delay)' : 'HTTP/1.1 (the live site uses HTTP/2, which waits less between files)'}`, root: ROOT, budget: BUDGET, runs: RUNS, load: { cores: os.cpus().length, atStart: loadNow() } };
+  let S;
+  if (H2) { const h = await require('../tests/lib/slow-server.cjs').start({ root: ROOT, latencyMs: SLOW4G.latency, kbps: SLOW4G.downloadThroughput * 8 / 1000 }); S = { srv: { close: () => h.close() }, st: { requested: [], swOverride: null }, origin: h.url.replace(/\/$/, '') }; }
+  else S = await serve(ROOT);
   try {
     if (process.env.ONLY === 'rotation') { out.rotation = await rotationFps(b, S.origin, 4, true); out.rotationDetail = [await rotationFps(b, S.origin, 1, true), await rotationFps(b, S.origin, 4, false), await rotationFps(b, S.origin, 1, false)]; throw Object.assign(new Error('only rotation'), { only: true }); }
     const store = await signedUp(b, S.origin);
@@ -143,6 +192,11 @@ async function rotationFps(b, origin, cpu, drag) {
     const cold = { studio: [], classic: [] };
     for (let i = 0; i < RUNS; i++) { cold.studio.push(await coldOpen(b, S.origin, store, '?qkTheme=studio')); cold.classic.push(await coldOpen(b, S.origin, store, CLASSIC_Q)); }
     out.coldStart = Object.fromEntries(Object.entries(cold).map(([k, xs]) => [k, { firstActionMs: med(xs.map(x => x.fua)), worstFirstActionMs: worst(xs.map(x => x.fua)), rawFirstActionMs: xs.map(x => x.fua), interactiveMs: med(xs.map(x => x.interactive)), worstInteractiveMs: worst(xs.map(x => x.interactive)), longTaskMs: med(xs.map(x => x.longTaskMs)), screen: xs[0]?.screen, studio: xs[0]?.studio, runs: xs }]));
+    /* 1b. A new person's first open: Welcome, with nothing saved and nothing cached. */
+    const np = []; for (let i = 0; i < RUNS; i++) np.push(await newPersonOpen(b, S.origin, '?qkTheme=studio'));
+    out.newPerson = { welcomeWorksMs: med(np.map(x => x.welcomeWorksMs)), worstWelcomeWorksMs: worst(np.map(x => x.welcomeWorksMs)), rawWelcomeWorksMs: np.map(x => x.welcomeWorksMs),
+      tapToQuestionMs: med(np.map(x => x.tapToQuestionMs)), worstTapToQuestionMs: worst(np.map(x => x.tapToQuestionMs)), rawTapToQuestionMs: np.map(x => x.tapToQuestionMs),
+      appReadyMs: med(np.map(x => x.appReadyMs)), worstAppReadyMs: worst(np.map(x => x.appReadyMs)), rawAppReadyMs: np.map(x => x.appReadyMs), questionBeforeApp: np.every(x => x.questionBeforeApp), startFile: np[0]?.startFile };
     if (!STARTUP_ONLY) {
     // Classic start-up without throttling, to compare with the earlier ~0.5 s figure (same machine, same method), and the
     // base build when BASE_ROOT is given.

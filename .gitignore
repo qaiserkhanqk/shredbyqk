@@ -32,3 +32,7 @@ supabase/.env
 
 # The stripped copy of the site for the web (node tools/build-web.mjs): rebuilt each time, never committed
 dist/
+
+# The published copy of the app (tools/build-site.cjs): made at release, never committed
+_site/
+_check/

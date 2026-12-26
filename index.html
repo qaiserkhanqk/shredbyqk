@@ -19,6 +19,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&family=Noto+Nastaliq+Urdu:wght@400;600&family=Amiri+Quran&family=Instrument+Serif&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
+  <!-- First open (25 Dec 2026): ask for the small start file and the files it imports straight away, ahead of the app. -->
+  <link rel="modulepreload" href="js/first-open.js">
+  <link rel="modulepreload" href="js/signup-about.js">
+  <link rel="modulepreload" href="js/onboarding.js">
+  <link rel="modulepreload" href="js/person.js">
+  <link rel="modulepreload" href="js/signup-draft.js">
+  <link rel="modulepreload" href="js/studio-shell.js">
+  <link rel="modulepreload" href="js/launch-flags.js">
+  <link rel="modulepreload" href="js/move-contract.js">
 <style>#ob2.qk-first #obAreas button > span{display:none} #ob2.qk-first #obFocusTitle{font-size:1.05rem;margin-top:14px}</style>
 </head>
 <body>
@@ -1857,6 +1866,9 @@
 <script src="js/compat-check.js"></script>
 <!-- Crash guard (22 Dec 2026, docs/roadmap/reliability.md): records uncaught errors on this phone and says so when the app cannot start. -->
 <script src="js/crash-guard.js"></script>
+<!-- First open (25 Dec 2026): a small file that runs before the app has arrived, so a new person's first taps on the
+     Welcome screen are answered at once. It must stay above js/app.js: module scripts run in this order. -->
+<script type="module" src="js/first-open.js"></script>
 <script type="module" src="js/app.js"></script>
 <div id="reportPrint" aria-hidden="true"></div>
 </body>
