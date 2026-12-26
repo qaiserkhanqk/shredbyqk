@@ -63,6 +63,7 @@ fs.mkdirSync(OUT, { recursive: true });
     // 26 Dec 2026, deliberate (QK: "all scores on the home page"): the four results are rings on Home now; Longevity lists the assessments.
     const all = async () => { await p.click('.tabs [data-tab=today]'); await p.waitForFunction(() => !document.querySelector('#scoreCard [data-lgring]') || document.querySelector('#scoreCard [data-lgring] .num')?.textContent, null, { timeout: 20000 }); const t = await p.evaluate(() => [...document.querySelectorAll('#scoreCard [data-lgring]')].map(e => `${e.innerText.replace(/\s+/g, ' ')}\n${e.getAttribute('aria-label')}`).join('\n')); await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); return t; };
     const ring = async k => { await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300); await p.click(`#scoreCard [data-lgring=${k}]`); await p.waitForTimeout(400); };
+    const words = async () => { await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300); const r = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#scoreCard [data-lgring]')].map(e => { const w = e.querySelector('.hs-word'), b = w?.getBoundingClientRect(), t = e.getBoundingClientRect(); return [e.dataset.lgring, { w: w?.innerText || '', said: e.getAttribute('aria-label'), inside: !w || (b.left >= t.left - 1 && b.right <= t.right + 1 && b.height < 30) }]; }))); await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); return r; };
     // 1. Empty account.
     await seed('empty'); await open();
     let t = await all();
@@ -74,13 +75,18 @@ fs.mkdirSync(OUT, { recursive: true });
     check('1 empty: one next action on the whole page, and it is not a blood report', (await p.$$('#lgFourNext')).length === 0 && (await p.$$('#lgBio .cta')).length === 1 && !/blood report/i.test(await text('#lgNextBtn')), await text('#lgNext')); // 23 Dec 2026: the button is secondary (ghost), so the Longevity page keeps one filled button (tests/ease-audit.cjs); still exactly one next action
     check('1 empty: wording rules', !BAD.test(clean(t)), clean(t).match(BAD)?.[0]); await shot('1-empty-account');
 
+    { const w = await words(); check('1 empty: no ring says Done', Object.values(w).every(x => !x.w && !/done/i.test(x.said)), JSON.stringify(w)); } // QK, 26 Dec 2026: a full ring means measured, not healthy
+
     // 2. 8 of 9 markers.
     await seed('eight'); await open(); t = await all();
     check('2 eight: shows 8 of 9 and names the missing marker', /8 of 9/.test(t) && /Lymphocytes \(%\)/.test(t), t);
     check('2 eight: no age value on the tile', !/\b\d{2}\s*years/.test(t), t); await shot('2-eight-of-nine');
+    { const w = await words(); check('2 eight: Biological Age says Part done, drawn and spoken', w.bio.w === 'Part done' && /Part done\.$/.test(w.bio.said) && w.bio.inside, JSON.stringify(w)); }
 
     // 3. Complete panel (fixture C through stored SI values: 45.83 → 46).
     await seed('complete'); await open(); t = await all();
+    { const w = await words(); check('3 complete: Fitness Age, Biological Age and Metabolic say Done, drawn and spoken; Recovery keeps its score', ['fit', 'bio', 'met'].every(k => w[k].w === 'Done' && /Done\.$/.test(w[k].said) && w[k].inside) && !w.rec.w, JSON.stringify(w));
+      const main = await text('#longevity'); await ring('bio'); check('3 complete: the illness and hard training line is in the Biological Age view only', /Illness or a hard training week can throw this off\./.test(await text('#lgFour')) && !/throw this off/.test(main), await text('#lgFour')); await shot('3b-bio-view'); await p.click('#lgFour [data-lg4back]'); await p.waitForTimeout(300); await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); }
     check('3 complete: Biological Age 46 with "Blood-based estimate"', /Biological Age:?\s*46\s*years[\s\S]*Blood-based estimate/i.test(t), t);
     check('3 complete: Fitness Age shows an age group, Recovery a score', /age group|Above|Below/.test(t) && /Recovery Health:?\s*\d{1,3}\s*\/100/i.test(t), t);
     check('3 complete: metabolic shows k of 5 flagged', /\d of 5\s*flagged/.test(t), t);
@@ -107,6 +113,7 @@ fs.mkdirSync(OUT, { recursive: true });
 
     // 4b. Urgent: the same complete panel plus a high potassium in that draw → withheld, urgent first.
     await seed('urgent'); await open(); t = await all();
+    { const w = await words(); check('urgent: a withheld Biological Age never says Done', !w.bio.w && !/done/i.test(w.bio.said), JSON.stringify(w.bio)); }
     check('urgent: Biological Age withheld', /Biological Age:?\s*—[\s\S]*Withheld/i.test(t) && !/\b46\b/.test(t), t);
     check('urgent: the next action is the urgent one', /See what to do/.test(await text('#lgNext')), await text('#lgNext'));
 

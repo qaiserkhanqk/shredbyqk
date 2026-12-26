@@ -416,7 +416,7 @@ let pickingWeek = false; // the number chips under "This week" are open (declare
 // Declared early: renderLifeCards runs at boot and reaches guideCard(), which reads GUIDE.
 /** Muhammad's first-day guide: three short steps on the Today screen, shown once to someone who has just signed up. */
 const GUIDE = [
-  { text: 'This is Home. Your scores, how you feel, and today\'s training in one line. Start here every day.', spot: '.tabs [data-tab="today"]' },
+  { text: 'This is Home. Your scores and how you feel. Start here every day.', spot: '.tabs [data-tab="today"]' },
   { text: 'Talk to Muhammad, at the top, reaches me, the app\'s assistant, and the way to your coach or a person. Type or talk: tell me what you ate, ask what to do, or ask where anything is.', spot: '#talkBtn' }, // 19 Dec 2026: the one support entry
   { text: 'Every tool sits in its own tab at the bottom: Training, Nutrition, Longevity and Mind. That\'s all you need to know for now.', spot: '.tabs' },
 ];
@@ -9902,7 +9902,7 @@ function guideCard() {
   // The spotlight only while Home is open, so two tabs never look selected at once (flow review 2026-12-06 #1).
   setTimeout(() => { $$('.guide-spot').forEach(x => x.classList.remove('guide-spot')); if ($('#today')?.classList.contains('on')) $(g.spot)?.classList.add('guide-spot'); }, 0);
   return `<div class="card stack guide-card" id="guideCard"><span class="eyebrow">${esc(S.prefs?.botName || 'Muhammad')} · ${i + 1} of ${GUIDE.length}</span><p style="margin:0">${esc(g.text)}</p>
-    <div class="row" style="gap:20px"><button type="button" class="ghost" data-guide="next">${i === GUIDE.length - 1 ? 'Got it' : 'Next'}</button>${i < GUIDE.length - 1 ? '<button type="button" class="linkbtn" data-guide="skip">Skip</button>' : ''}</div></div>`;
+    <div class="row" style="display:flex;align-items:center;gap:20px"><button type="button" class="ghost" data-guide="next">${i === GUIDE.length - 1 ? 'Got it' : 'Next'}</button>${i < GUIDE.length - 1 ? '<button type="button" class="linkbtn" data-guide="skip">Skip</button>' : ''}</div></div>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-guide]'); if (!b) return;

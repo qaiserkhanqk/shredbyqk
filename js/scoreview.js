@@ -26,7 +26,7 @@ const RINGS = { nutrition: ['Nutrition', 'data-tabgo="food"'], workout: ['Workou
 const R = 26, C = 2 * Math.PI * R;
 const ringHTML = r => `<button type="button" class="hs-metric" data-score="${r.key}" ${r.attr} aria-label="${esc(r.label)}"><span class="hs-ring"><svg viewBox="0 0 64 64" aria-hidden="true">${r.parts
   ? r.parts.map((p, i) => `<circle cx="32" cy="32" r="${R}" class="hs-part" data-s="${p}" stroke-dasharray="${(C / 5 - 6).toFixed(1)} ${(C * 4 / 5 + 6).toFixed(1)}" transform="rotate(${-90 + i * 72 + 6} 32 32)"/>`).join('')
-  : `<circle cx="32" cy="32" r="${R}" class="hs-trk"/>${r.fill > 0 ? `<circle cx="32" cy="32" r="${R}" class="hs-val" stroke-dasharray="${(C * Math.min(1, r.fill)).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 32 32)"/>` : ''}`}</svg><b class="num${String(r.mid).length > 3 ? ' long' : ''}">${esc(r.mid)}</b></span><span class="hs-name">${esc(r.name)}</span></button>`;
+  : `<circle cx="32" cy="32" r="${R}" class="hs-trk"/>${r.fill > 0 ? `<circle cx="32" cy="32" r="${R}" class="hs-val" stroke-dasharray="${(C * Math.min(1, r.fill)).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 32 32)"/>` : ''}`}</svg><b class="num${String(r.mid).length > 3 ? ' long' : ''}">${esc(r.mid)}</b></span><span class="hs-name">${esc(r.name)}${r.word ? `<span class="hs-word">${esc(r.word)}</span>` : ''}</span></button>`;
 /** meta = { pending, standing: link label|null, cycle: null (no link) | 'on' | 'off' (hidden while "Hide details on Home" is on) }. */
 export function renderScores(el, S, now = Date.now(), pre = null, meta = {}) {
   if (!el) return;

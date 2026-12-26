@@ -67,11 +67,12 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   // UX sweep #9-#11 (QK, 2026-12-05 "fix all"): before targets, the plan card is one line with the same button, the supplement
   // guide waits, nothing says "QK" for what the app does, and "What the app has learned" sits last on the page.
   { const r = await p.evaluate(() => { const plan = document.querySelector('#foodPlan'), card = plan.closest('.plan-card'), kids = [...document.querySelector('#food').children];
-      return { txt: plan.textContent, btn: !!plan.querySelector('[data-settargets]'), suppHidden: document.querySelector('#foodSupp').hidden, afterLog: kids.indexOf(card) > kids.indexOf(document.querySelector('#foodLog').closest('.card')),
-        memLast: kids.filter(k => !k.hidden && k.tagName !== 'INPUT').pop()?.id }; });
+      return { txt: plan.textContent, btn: !!plan.querySelector('[data-settargets]'), suppHidden: document.querySelector('#foodSupp').hidden, afterLog: !!(document.querySelector('#foodLog').compareDocumentPosition(card) & 4), // 26 Dec 2026, deliberate (QK: extremely simple Nutrition): the plan and what the app has learned sit in "More", so order is read from the page
+       
+        memLast: document.querySelector('#foodMore').compareDocumentPosition(document.querySelector('#foodMemory')) & 4 ? 'foodMemory' : 'foodMore' }; });
     check('no targets: the diet plan card says the app builds the plan, has a Set my targets button, and sits below Today\'s food', /the app builds your plan/.test(r.txt) && !/QK/.test(r.txt) && r.btn && r.afterLog, JSON.stringify(r));
     check('no targets: the supplement guide waits until targets exist', r.suppHidden, JSON.stringify(r));
-    check('"What the app has learned" is the last card on Nutrition, after the weight and targets fold', r.memLast === 'foodMemory', r.memLast); }
+    check('"What the app has learned" comes after the weight and targets fold', r.memLast === 'foodMemory', r.memLast); }
   await p.evaluate(() => { document.querySelector('#foodTargets').open = false; });
   await p.click('#foodToday [data-settargets]'); await p.waitForTimeout(300);
   // 23 Dec 2026, deliberate change (audit 2026-12-22, journey finding 3): with weight or age missing, "Set my targets"

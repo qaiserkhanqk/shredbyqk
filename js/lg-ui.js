@@ -109,7 +109,8 @@ export function homeRings(S, now = Date.now()) {
   const bio = sup && m.bio.status === 'ready' ? { big: '—', sub: 'Withheld', line: 'Something needs attention first.' } : tileBio(m);
   return [['fit', tileFit(m)], ['bio', bio], ['met', tileMet(m)], ['rec', tileRec(m)]].filter(([, t]) => t).map(([key, t]) => {
     const f = t.sub === 'Withheld' ? { mid: '!', fill: 0 } : face(key, t, m[key]);
-    return { key, name: TITLE[key].replace(' Health', ''), mid: /^0\/|^\?$/.test(String(f.mid)) ? '+' : f.mid /* nothing measured yet: never a zero */, fill: f.fill ?? 0, parts: f.parts || null, label: `${TITLE[key]}: ${t.big}${t.unit ? ' ' + t.unit : ''}. ${t.sub}. ${t.line}` };
+    const word = ringWord(key, m[key], f);
+    return { key, word, name: TITLE[key].replace(' Health', ''), mid: /^0\/|^\?$/.test(String(f.mid)) ? '+' : f.mid /* nothing measured yet: never a zero */, fill: f.fill ?? 0, parts: f.parts || null, label: `${TITLE[key]}: ${t.big}${t.unit ? ' ' + t.unit : ''}. ${t.sub}. ${t.line}${word ? ` ${word}.` : ''}` };
   });
 }
 /** Results the member has hidden, to bring back (at the end of All checks). */
@@ -157,6 +158,18 @@ function hideBtn(key) { return `<button type="button" class="linkbtn" data-lg4hi
 const deviceTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Karachi'; } catch { return 'Asia/Karachi'; } };
 // Biological Age limits, shown with every estimate (23 Dec 2026, audit 04 finding 7; wording from research R2).
 export const BIO_LIMITS = 'An estimate from your blood results, based on US research. Anaemia, an infection or a hard training week can throw it off.';
+// The short form, inside the Biological Age view only (QK, 26 Dec 2026). Not where an urgent result holds the estimate, where
+// the estimate is not offered, or where the sample is already set aside for this reason.
+export const BIO_CAVEAT = 'Illness or a hard training week can throw this off.';
+const bioCaveat = b => (['hidden', 'urgent-hold', 'ineligible'].includes(b.status) || b.reason === 'sample-context' ? '' : `<p class="muted small" id="lg4BioCaveat" style="margin:0">${BIO_CAVEAT}</p>`);
+/** How much of a result has been measured, in a word: these rings fill with what is measured, never with good health
+ *  (QK, 26 Dec 2026). Recovery is a score, so it has no word. Nothing measured, or withheld: no word. */
+export const RING_WORDS = Object.freeze({ done: 'Done', part: 'Part done' });
+export function ringWord(key, r, f) {
+  if (key === 'rec' || !r) return '';
+  const got = key === 'met' ? (f.parts ? (r.detail?.n || 0) / 5 : 0) : f.fill || 0;
+  return got >= 1 ? RING_WORDS.done : got > 0 ? RING_WORDS.part : '';
+}
 export const BIO_PANEL_NOTE = 'It needs CRP and lymphocyte %. Many local panels leave these out: ask your lab to add both to the same draw.';
 // What to ask the lab for, in the lab's own words, for whatever is missing (js/bio-ask.js).
 function askHTML(missing) {
@@ -189,7 +202,7 @@ function bioDetail(m, S) {
   const hist = m.bioHistory.length ? `<h3 class="lg-sub">Earlier estimates</h3><ul class="lg4-hist">${m.bioHistory.map(p => `<li>${esc(fmtDate(p.date))}: ${p.rounded} (age ${p.ageAtDraw})${b.status !== 'ready' || p.date !== b.sampleDate ? ' · historical' : ''}</li>`).join('')}</ul>` : '';
   const used = col ? `<ul class="small lg4-inputs">${L.BIO_MARKERS.map(id => { const e = col.entries[id]; return `<li>${esc(L.BIO_LABEL[id])}: ${e ? `${esc(e.value ?? e.si)} ${esc(e.unit || marker(id)?.units[0] || '')}` : 'missing'}</li>`; }).join('')}</ul>${Object.keys(col.derived || {}).map(k => `<p class="small muted" data-lg4derived="${k}">${esc(DERIVED_NOTE[k])}</p>`).join('')}` : '';
   const spec = readLgFlags().specialist ? specialistHTML() : '';
-  return `${back()}<h2 class="display h2">Biological Age</h2>${body}
+  return `${back()}<h2 class="display h2">Biological Age</h2>${body}${bioCaveat(b)}
     ${changed}${hist}${hideBtn('bio')}`;
 }
 /** "What changed since your last estimate" (js/lg-core.js bioChange; switch bioChange). Names and directions only: the

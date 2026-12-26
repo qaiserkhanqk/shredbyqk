@@ -3745,3 +3745,4 @@ html .app .hs-metric { border: 0 !important; background: none !important; box-sh
 #foodToday .macro-line { grid-template-columns: 1fr 1fr; gap: 4px 16px; }
 .lg-as.hot { grid-column: 1 / -1; order: -1; } .lg-as.hot .small { color: inherit; font-size: .88rem; }
 .vital-last .chip-note { white-space: normal; }
+.hs-word { display: block; margin-top: 2px; font-size: .74rem; color: var(--info); }

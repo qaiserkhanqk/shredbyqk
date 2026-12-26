@@ -1059,6 +1059,8 @@ export const UR = Object.freeze({
   "Low stress": "کم ذہنی دباؤ",
   "Low soreness": "کم درد",
   "Fitness Age": "فٹنس کی عمر",
+  "Part done": "کچھ ہو گیا",
+  "Illness or a hard training week can throw this off.": "بیماری یا سخت ٹریننگ کا ہفتہ اس اندازے کو غلط کر سکتا ہے۔",
   "Biological Age": "حیاتیاتی عمر",
   "Metabolic": "میٹابولک",
   "Recovery": "ریکوری",
