@@ -14,6 +14,7 @@ import { join, relative } from 'node:path';
 import { gzipSync, brotliCompressSync, constants as Z } from 'node:zlib';
 import { strip, stripCss } from './lib/strip-js.mjs';
 import { buildIdFrom } from '../js/build.js';
+import indb from './lib/indb-switch.cjs'; // tools/indb.json: the INDB recipes in or out
 
 const root = new URL('..', import.meta.url).pathname;
 const out = (process.argv[2] ? (process.argv[2].startsWith('/') ? process.argv[2] : join(process.cwd(), process.argv[2])) : join(root, 'dist')).replace(/\/?$/, '/');
@@ -22,6 +23,7 @@ if (out === root || root.startsWith(out)) { console.error('refusing to build ove
 const ITEMS = ['index.html', 'coach.html', 'privacy.html', 'manifest.webmanifest', 'sw.js', 'app-status.json', '_headers', 'css', 'js', 'vendor', 'models', 'audio', 'icons', 'img', 'data', 'print', 'media', 'fonts'];
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
 for (const it of ITEMS) if (existsSync(root + it)) cpSync(root + it, out + it, { recursive: true });
+if (!indb.applyIndb(out)) console.log('INDB recipes left out (tools/indb.json)');
 
 const files = []; const walk = d => { for (const f of readdirSync(d)) { const p = join(d, f); statSync(p).isDirectory() ? walk(p) : files.push(p); } };
 walk(out + 'js'); walk(out + 'css'); files.push(out + 'sw.js');

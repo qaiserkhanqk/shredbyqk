@@ -20,6 +20,7 @@
 // [J] marks a working judgement. Tolerances are the app's existing ones: a day is "short" under 90% of its calories or
 // 85% of its protein (js/dietplan.js shortOf), "over" above 110% (js/dietplan.js makePlan), and a swap must match
 // within 8% calories and 15% protein (js/foodmemory.js SWAP_TOL).
+import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import * as N from './nutrition.js';
 import { FOODS, DEFAULT_ANSWERS, makePlan, solve, planError, perUnit, allowed, rulesOf, refuseFrom, retotal, recipeAllowed, recipeItem, isRecipeItem, splitFor, familyOf } from './dietplan.js';
 import { targetOn } from './food-target.js';
@@ -120,7 +121,7 @@ export function rankPool(pool = [], { start, seed = 0, budget = 'normal', maxPre
 /* ---------- Building the draft ---------- */
 const dayTotal = plan => plan.meals.reduce((d, m) => { const o = m.options[0]; if (o) for (const k of KEYS) d[k] += o.total[k]; else if (m.out) for (const k of KEYS) d[k] += m.target[k]; return d; }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
 const fitOf = (day, T) => (day.kcal < T.kcal * 0.9 ? 'short-kcal' : day.protein < T.protein * 0.85 ? 'short-protein' : day.kcal > T.kcal * 1.1 ? 'over' : 'ok');
-const loggedMeals = (S, key) => new Set((S.food?.log || []).filter(e => dayKey(e.at) === key).map(e => e.meal));
+const loggedMeals = (S, key) => new Set(eatenEntries(S.food?.log, Infinity).filter(e => dayKey(e.at) === key).map(e => e.meal));
 const defaultBase = (answers, T, seed) => makePlan(answers, T, seed);
 
 /**

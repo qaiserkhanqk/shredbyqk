@@ -18,7 +18,7 @@
 //   [J] "None" clears the ticks this question manages and the medicine ticks under Home settings: it is the person's
 //       own explicit answer. Anything declared again later switches "None" off at once.
 //   [J] with a declared condition the app adds no extra training by itself (cautious(), read by js/learn-guard.js).
-import { CONDITIONS, healthFlagsOf } from './health-profile.js';
+import { CONDITIONS, FOOD_DETAILS, healthFlagsOf } from './health-profile.js';
 
 /** Ids the Food supplement screen stores too (js/supplements.js FLAGS). */
 export const SUPP_MIRROR = Object.freeze(['pmos', 'pregnant', 'kidney', 'thyroid', 'liver', 'heart', 'meds']);
@@ -29,6 +29,8 @@ const ASK_IDS = CONDITIONS.filter(c => c.ask || c.under).map(c => c.id);
 export const followUpsFor = ids => { const on = new Set(ids); return FOLLOW.filter(c => on.has(c.under)); };
 /** Every id this question manages (its chips, the umbrella id and the medicine flag). */
 export const MANAGED = Object.freeze([...ASK_IDS, 'heart', 'meds']);
+const DETAIL_IDS = Object.freeze(FOOD_DETAILS.map(d => d.id).filter(id => !MANAGED.includes(id))); // ticked under Food settings: kept by this question, and never "None"
+const DIABETES_TYPES = ['diabetesT1', 'diabetesT2'];
 export const MEDS_MAX = 200;
 const clean = t => String(t ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, MEDS_MAX);
 const medsText = p => (typeof p?.meds === 'string' ? p.meds.trim() : Array.isArray(p?.meds) ? p.meds.filter(Boolean).join(', ') : '');
@@ -56,7 +58,7 @@ export const medsOf = S => medsText(S?.profile);
 /** 'declared' | 'none' | 'skipped' | 'unasked'. Unanswered is never "none". */
 export function answerState(S) {
   const p = S?.profile || {}, f = healthFlagsOf(S);
-  if ([...f].some(id => MANAGED.includes(id)) || Object.values(p.health || {}).some(v => v === true || (typeof v === 'string' ? !/^(|no|false|none|0)$/i.test(v.trim()) : !!v))) return 'declared';
+  if ([...f].some(id => MANAGED.includes(id) || DETAIL_IDS.includes(id)) || Object.values(p.health || {}).some(v => v === true || (typeof v === 'string' ? !/^(|no|false|none|0)$/i.test(v.trim()) : !!v))) return 'declared';
   if (p.healthConfirmedNone === true || S?.food?.supp?.confirmedNone === true) return 'none';
   return p.healthAsk?.state === 'skipped' ? 'skipped' : 'unasked';
 }
@@ -79,7 +81,10 @@ export function applyAnswer(S, { ids = [], meds = '', none = false } = {}, now) 
   // lone tick made on the Food screen stays (this screen never weakens it without being told).
   if (text || (!sayNone && before.has('meds') && !hadText)) out.add('meds');
   if (sayNone) { out.clear(); p.health = {}; }
-  const keep = list => (list || []).map(x => (x === 'pcos' ? 'pmos' : x)).filter(x => !MANAGED.includes(x));
+  // Type 1 / Type 2 go when Diabetes itself is un-ticked here (a follow-up never outlives its parent). "None" removes no
+  // Food detail: it is refused below while one is ticked.
+  const drop = !sayNone && !picked.has('diabetes') ? DIABETES_TYPES : [];
+  const keep = list => (list || []).map(x => (x === 'pcos' ? 'pmos' : x)).filter(x => !MANAGED.includes(x) && !drop.includes(x));
   p.healthFlags = [...new Set([...keep(p.healthFlags), ...out])];
   supp.flags = [...new Set([...keep(supp.flags), ...[...out].filter(x => SUPP_MIRROR.includes(x))])];
   p.meds = sayNone ? '' : text;
@@ -99,7 +104,37 @@ export function skip(S, now) {
   return 'skipped';
 }
 
-/** Thin hook for the Food supplement screen (js/food.js): after a tick there, keep the profile's list in step.
+/**
+ * One tick on the Food supplement screen (26 Dec 2026, audit J08). Changes ONLY the tapped declaration, in both places it
+ * can live, and leaves every other one alone. Before, any tick there rebuilt the profile's list from the Food list, so a
+ * kidney condition kept only in the profile was lost when "Mostly indoors" was tapped. on: the state after the tap
+ * (default: the opposite of what the screen shows). Un-ticking also removes the finer ids that mean the same thing here
+ * (bp and cardiac under "Heart or blood pressure"); a medicine ticked or typed elsewhere stays, and the chip stays on.
+ */
+export function toggleSuppFlag(S, id, on = null) {
+  const p = (S.profile ||= {}), supp = ((S.food ||= {}).supp ||= { flags: [] }), key = id === 'pcos' ? 'pmos' : id;
+  const fix = list => [...new Set((list || []).map(x => (x === 'pcos' ? 'pmos' : x)))];
+  const next = on == null ? !healthFlagsOf(S).has(key) : !!on, health = SUPP_MIRROR.includes(key);
+  dropNoneIfDeclared(S);
+  const same = new Set([key, ...Object.keys(UMBRELLA).filter(k => UMBRELLA[k] === key)]);
+  const apply = list => (next ? [...new Set([...fix(list), key])] : fix(list).filter(x => !same.has(x)));
+  supp.flags = apply(supp.flags); if (health) p.healthFlags = apply(p.healthFlags);
+  dropNoneIfDeclared(S);
+  return healthFlagsOf(S).has(key);
+}
+/** "I have no health conditions and take no regular medicines", from any screen. Refused (false) while anything is
+ *  declared anywhere, whatever the screen was showing when it was tapped (26 Dec 2026, audit J03). */
+export function confirmNone(S, now) {
+  dropNoneIfDeclared(S);
+  if (!S?.profile || answerState(S) === 'declared') return false;
+  const supp = ((S.food ||= {}).supp ||= { flags: [] });
+  supp.confirmedNone = true; supp.confirmedNoneAt = now; S.profile.healthConfirmedNone = true;
+  return true;
+}
+/** The Food details still ticked, as labels (why "None" can't be saved yet). */
+export const detailsOn = S => { const f = healthFlagsOf(S); return FOOD_DETAILS.filter(d => DETAIL_IDS.includes(d.id) && f.has(d.id)).map(d => d.label); };
+
+/** The older whole-list mirror (kept for older callers and tests). The Food screen uses toggleSuppFlag above.
  *  Un-ticking "Heart or blood pressure" there also drops this question's two finer ids for it. */
 export function mirrorFromSupp(profileFlags = [], suppFlags = []) {
   const s = new Set(suppFlags.map(x => (x === 'pcos' ? 'pmos' : x)));
@@ -120,7 +155,7 @@ export function summary(S) {
   const st = answerState(S), label = id => CONDITIONS.find(c => c.id === id)?.label || id;
   if (st === 'unasked' || st === 'skipped') return 'Not answered yet.';
   if (st === 'none') return 'No conditions, no regular medicines.';
-  const names = picksOf(S).map(label), m = medsOf(S), parts = [];
+  const names = [...picksOf(S).map(label), ...detailsOn(S)], m = medsOf(S), parts = [];
   if (names.length) parts.push(names.join(', '));
   if (m) parts.push(`Medicines: ${m}`); else if (healthFlagsOf(S).has('meds') || Object.entries(S?.profile?.health || {}).some(([k, v]) => v && k !== 'pregnant')) parts.push('A regular medicine');
   return (parts.join('. ') || 'Something declared on another screen') + '.';

@@ -6,6 +6,7 @@
 import * as SC from './suppcheck.js';
 import * as SU from './supplements.js';
 import * as BL from './bloods.js';
+import { eatenEntries } from './fooddays.js';
 
 let X = null, open = false, pick = '';
 const $ = q => document.querySelector(q);
@@ -23,11 +24,12 @@ export function context(S = {}, { now = Date.now(), MICRO = {}, cycleStatus = nu
     vitDLow = !!d && d.where === 'below' && now - d.entry.at <= 365 * DAY;
   } catch { vitDLow = false; }
   const today = new Date(now).toDateString();
-  return { age: c.age, minor: c.minor, adult: p.ageBand === '18+', sex: p.sex || null, flags: c.flags, lifeStage: c.lifeStage, confirmedNone: c.confirmedNone,
+  // 26 Dec 2026 (audit J02): the whole shared context, not a hand-picked copy: the kidney review and the exclusions were left out.
+  return { ...c, sex: p.sex || null,
     trains: days.size >= 4, // [J] about one session a week over the last four weeks
     vitDLow,
     food: SC.foodIntake(log, { now, MICRO, weightKg: +p.weightKg || null, fishDays: SU.fishDays(log, now), entryMicro }),
-    foodCaffeine: SU.foodCaffeine(log.filter(e => new Date(e.at).toDateString() === today)) };
+    foodCaffeine: SU.foodCaffeine(eatenEntries(log, now).filter(e => new Date(e.at).toDateString() === today)) };
 }
 
 function rowHTML(r) {

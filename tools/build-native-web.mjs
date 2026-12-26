@@ -3,6 +3,7 @@
 import { cpSync, rmSync, mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { buildIdFrom } from '../js/build.js';
 import { isRetiredPath } from '../js/asset-registry.js';
+import indb from './lib/indb-switch.cjs'; // tools/indb.json: the INDB recipes in or out
 const root = new URL('..', import.meta.url).pathname, out = root + 'www/';
 rmSync(out, { recursive: true, force: true }); mkdirSync(out);
 // Every page the app links to must be here, or the link opens a blank "no such file" page in the store app.
@@ -14,6 +15,7 @@ const items = ['index.html', 'coach.html', 'privacy.html', 'manifest.webmanifest
 // Retired files (QK Atlas, the skin cross-section; js/asset-registry.js RETIRED_PATHS) stay out of the app bundle (19 Dec 2026).
 const keep = src => !isRetiredPath(src.slice(root.length));
 for (const it of items) if (existsSync(root + it)) cpSync(root + it, out + it, { recursive: true, filter: keep });
+if (!indb.applyIndb(out)) console.log('INDB recipes left out (tools/indb.json)');
 // 23 Dec 2026 (build 2, backend): index.html now carries a Content-Security-Policy. It has been tried in a desktop
 // browser only (tests/csp.cjs). Whether the phone's web view accepts the same line for the app's own address
 // (capacitor://localhost), the camera models and the native plug-ins is NOT known, and a wrong policy would leave a

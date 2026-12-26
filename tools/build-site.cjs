@@ -18,6 +18,7 @@
 //
 // Usage: node tools/build-site.cjs --out _site [--root <checkout>] [--files-from-disk] [--quiet]
 const fs = require('fs'), path = require('path'), cp = require('child_process');
+const { applyIndb, FILE: INDB_FILE } = require('./lib/indb-switch.cjs'); // tools/indb.json: the INDB recipes in or out
 
 /** Files this tool shrinks: the app's own code and styles. Everything else is copied byte for byte. */
 function shrinks(rel) {
@@ -74,6 +75,7 @@ function build({ root, out, fromDisk = false, esbuild }) {
     }
     fs.copyFileSync(from, to, fs.constants.COPYFILE_FICLONE);
   }
+  if (fs.existsSync(path.join(out, INDB_FILE))) sum.indb = applyIndb(out); // a folder without the app's own files has nothing to switch
   return sum;
 }
 

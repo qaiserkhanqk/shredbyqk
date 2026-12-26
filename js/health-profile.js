@@ -7,7 +7,8 @@
 //   S.profile.health        ticks under Home settings "Anything we should know?" ({ bpMeds: true, … }, js/brain-signals.js MEDS)
 //   S.profile.meds          the person's own words for their regular medicines (text, or a list)
 //   S.food.supp.flags       ticks on the Food supplement screen (js/supplements.js FLAGS)
-// healthFlagsOf is a pure union of those four and nothing else. It never decides what a flag means: each department
+// healthFlagsOf is a union of those four, plus the umbrella id a finer answer means (FOOD_DETAILS: Warfarin is a regular
+// medicine, Type 1 is diabetes). It never decides what a flag does: each department
 // keeps its own rule and reads the flag here. Health data stays on the phone (tests/privacy-payloads.test.mjs).
 //
 // "Not answered" is not "none": use answerState() from js/health-intake.js when a rule needs to know whether the person
@@ -55,13 +56,36 @@ const hasText = m => (typeof m === 'string' ? m.trim().length > 0 : Array.isArra
 // A yes is true or any text other than a written no: a stored 'no' or 'false' must never read as a declared condition.
 const yes = v => v === true || (typeof v === 'string' ? !/^(|no|false|none|0)$/i.test(v.trim()) : !!v);
 
-/** Every declared flag id, from all four places. @returns {Set<string>} */
+/**
+ * The finer answers from Food settings ("Health details for food"), stored in S.profile.healthFlags beside the ids above.
+ * implies: the umbrella id every older rule reads. 26 Dec 2026 (audit J03): Warfarin ticked there never read as a
+ * regular medicine, so supplement doses stayed on and "I take no regular medicines" was still offered.
+ */
+export const FOOD_DETAILS = Object.freeze([
+  { id: 'diabetesT1', label: 'Type 1 diabetes', group: 'condition', implies: ['diabetes'] },
+  { id: 'diabetesT2', label: 'Type 2 diabetes', group: 'condition', implies: ['diabetes'] },
+  { id: 'prediabetes', label: 'Prediabetes', group: 'condition' },
+  { id: 'cholesterol', label: 'High cholesterol', group: 'condition' },
+  { id: 'gout', label: 'Gout', group: 'condition' },
+  { id: 'coeliac', label: 'Coeliac disease (gluten)', group: 'condition' },
+  { id: 'ibs', label: 'IBS', group: 'condition' },
+  { id: 'breastfeeding', label: 'Breastfeeding', group: 'condition', women: true },
+  { id: 'insulin', label: 'Insulin', group: 'medicine', implies: ['meds'] },
+  { id: 'sulfonylurea', label: 'Gliclazide, glimepiride or a similar diabetes tablet', group: 'medicine', implies: ['meds'] },
+  { id: 'warfarin', label: 'Warfarin', group: 'medicine', implies: ['meds'] },
+  { id: 'levothyroxine', label: 'Levothyroxine (thyroid tablet)', group: 'medicine', implies: ['meds'] },
+  { id: 'bpMeds', label: 'Blood-pressure medicine', group: 'medicine', implies: ['meds'] },
+]);
+const IMPLIES = Object.freeze(Object.fromEntries(FOOD_DETAILS.filter(d => d.implies).map(d => [d.id, d.implies])));
+
+/** Every declared flag id, from all four places, with the umbrella id each finer answer means. @returns {Set<string>} */
 export function healthFlagsOf(S) {
   const p = S?.profile || {}, out = new Set();
   for (const f of p.healthFlags || []) if (f) out.add(norm(String(f)));
   for (const f of S?.food?.supp?.flags || []) if (f) out.add(norm(String(f)));
   for (const [k, v] of Object.entries(p.health || {})) if (yes(v)) out.add(norm(k));
   if (hasText(p.meds)) out.add('meds');
+  for (const id of [...out]) for (const u of IMPLIES[id] || []) out.add(u);
   return out;
 }
 /** The same flags as { id: true }, for rules written against an object (js/hydration.js electrolytes). */

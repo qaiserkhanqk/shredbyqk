@@ -6,6 +6,7 @@
 //  #bpBloods on the Bloods page: "Your plan changes from bloods", every change with Undo.
 // Also: the coach's edits (Supabase coach_bloodplan, or this device's demo dashboard), the training changes for today
 // (forToday, called from js/app.js dayItems), the urgent-result hold (adjust) and the bloods reminder notification.
+import { confirmNone } from './health-intake.js'; // one check before "no conditions, no medicines" is saved (audit J03)
 import * as BP from './bloodsplan.js';
 import * as OWN from './owner.js';
 import * as SUPP from './supplements.js';
@@ -24,7 +25,7 @@ export function initBloodsPlan(host) {
     if (H && onContextClick(e, { S: () => H.S(), after: t => { BP.update(H.S()); H.persist(); render(); H.onChange?.(); if (t) H.toast?.(t); } })) return; // the four sample questions (build 2)
     const sb = e.target.closest('[data-bpsupp]');
     // "I have no health conditions and take no regular medicines": the explicit answer a dose needs (13 Dec 2026 review).
-    if (sb && H && sb.dataset.bpsupp === 'confirmnone') { const S = H.S(); ((S.food ||= {}).supp ||= { flags: [] }).confirmedNone = true; S.food.supp.confirmedNoneAt = Date.now(); H.persist(); render(); return; }
+    if (sb && H && sb.dataset.bpsupp === 'confirmnone') { if (!confirmNone(H.S(), Date.now())) H.toast?.('You told the app about a condition or a medicine, so this can\'t be saved.'); H.persist(); render(); return; }
     if (sb && H) { const w = H.S().bloodPlan || (H.S().bloodPlan = BP.blank()); w.suppHidden ||= {}; if (sb.dataset.bpsupp === 'hide') w.suppHidden[sb.dataset.id] = Date.now(); else delete w.suppHidden[sb.dataset.id]; H.persist(); render(); return; }
     const cb = e.target.closest('[data-bpcoach]'); if (cb) { messageCoach(cb.dataset.bpcoach); return; }
     // The plan preview (18 Dec 2026, L1): accept the ticked lines (with any "fewer a week" choice), or decline them all.

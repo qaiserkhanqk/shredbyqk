@@ -16,6 +16,7 @@
 //     real effect (tests/daytags.test.mjs, 300 people × 9 tags × 90 days) about 4% of tags showed a chance pattern at
 //     t ≥ 3, against about 10% at 2.5 and 25% at 2. Invented data, not a real-world error rate.
 //   - the words are always "pattern" and "usually", never "cause", never medical.
+import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import { dayKey } from './weekly.js';
 
 const DAY = 864e5;
@@ -173,10 +174,10 @@ function progressLine(label, need, untaggedNeed, have) {
 export function kcalOverByDay(log = [], targetFor, incomplete = {}, now = Date.now(), days = WINDOW_DAYS) {
   if (typeof targetFor !== 'function') return {};
   const from = dayKey(now - days * DAY), today = dayKey(now), by = {};
-  for (const e of log) { const k = dayKey(e.at); if (k >= from && k < today) (by[k] ||= []).push(e); }
+  for (const e of eatenEntries(log, now)) { const k = dayKey(e.at); if (k >= from && k < today) (by[k] ||= []).push(e); }
   const out = {};
   for (const [k, items] of Object.entries(by)) {
-    const t = +targetFor(k) || 0; if (!t || incomplete[k]) continue;
+    const t = +targetFor(k) || 0; if (!t || incomplete[k] || items.some(e => e.kcal == null)) continue; // a food without calories: the day's total is unknown
     const kcal = items.reduce((a, e) => a + (+e.kcal || 0), 0), meals = new Set(items.map(e => e.meal)).size;
     if (kcal >= t * 0.45 || (meals >= 2 && kcal >= t * 0.25)) out[k] = kcal - t;
   }

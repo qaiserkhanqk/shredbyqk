@@ -1,0 +1,4 @@
+{
+  "include": true,
+  "why": "Indian Nutrient Databank recipes (js/foods-indb.js). No licence or written permission is recorded (docs/NUTRITION.md). Set include to false and rebuild to publish without them."
+}
