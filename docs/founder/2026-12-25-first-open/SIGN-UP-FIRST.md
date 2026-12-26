@@ -1,6 +1,7 @@
 # Opening the app: no dead screen for anyone
 
-25 December 2026. Branch `claude/codex-regression-1eec1b`. Nothing is pushed or published. Cache number unchanged.
+25 December 2026. Branch `claude/codex-regression-1eec1b`. Not merged to `main` or published. Cache number
+unchanged on this branch.
 
 QK asked for the app to open at once, with no waiting, even the first time. This note says what was built, what was
 measured, and what cannot be done by anyone.
@@ -69,7 +70,8 @@ browser test compares them three ways (no early taps, early taps up to the age, 
   - `signup-branches`: the test read the workout overview before it had opened. The app was right: a fat-loss workout
     does end with 20 minutes of easy cardio. Test fixed; 4 of 6 runs pass. The other two stopped before
     reaching this check: the page did not load in 30 seconds while the Mac was overloaded (load 73 and over 100).
-    A repeat on a quiet Mac is still owed.
+    It then passed on the joined build v338 (`880283f1`, which contains this work), run by the integration session on
+    26 December, Dubai time, at a load of about 5.
 
 ## What cannot be done, and why
 
