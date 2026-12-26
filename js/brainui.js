@@ -1176,9 +1176,10 @@ export function openJournal(start = 'free') { // start (22 Dec 2026, wind-down):
         // A journal entry that sounds unsafe brings help up on the spot (launch brief §07). Nothing is sent or shared.
         // 23 Dec 2026: the same check, through the one shared policy (js/assistant-policy.js): a private entry gets the note
         // check only, is never read for intent or suggestions, and the journal says the check runs (JOURNAL_CHECK_LINE).
-        const lvl = AP.screen(txt, { source: 'note', private: true, optIn: JB.analysisAllowed(ctx.S) }).safety?.level, flag = lvl === 'crisis' ? 'crisis' : lvl ? 'distress' : null;
-        if (flag) { const n = document.createElement('div'); n.className = 'card stack mood-care'; n.id = 'jrSupport'; n.setAttribute('role', flag === 'crisis' ? 'alert' : 'status');
+        const lvl = AP.screen(txt, { source: 'note', private: true, optIn: JB.analysisAllowed(ctx.S) }).safety?.level, flag = lvl === 'crisis' || lvl === 'urgent-body' ? lvl : lvl ? 'distress' : null;
+        if (flag) { const n = document.createElement('div'); n.className = 'card stack mood-care'; n.id = 'jrSupport'; n.setAttribute('role', flag === 'distress' ? 'status' : 'alert');
           n.innerHTML = flag === 'crisis' ? `<b>You don't have to go through this alone</b><p class="small" style="margin:0">If you're thinking about hurting yourself or ending your life, please call now: ${esc(crisisLine('en'))}.</p><div class="btn-row"><button type="button" class="cta" data-go="help">Help now</button></div>`
+            : flag === 'urgent-body' ? '<b>This may need a doctor now</b><p class="small" style="margin:0">Help now has the emergency numbers.</p><div class="btn-row"><button type="button" class="cta" data-go="help">Help now</button></div>'
             : '<b>That sounds hard</b><p class="small" style="margin:0">Support is here if you want it.</p><div class="btn-row"><button type="button" class="ghost" data-go="help">I need support</button></div>';
           body().prepend(n); n.scrollIntoView({ block: 'nearest' }); } } catch (err) { $('#jrErr').textContent = err.message; $('#jrErr').hidden = false; } }
     };

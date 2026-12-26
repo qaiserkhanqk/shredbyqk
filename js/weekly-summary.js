@@ -108,33 +108,38 @@ export function weeklySummary(x = {}, { now = Date.now() } = {}) {
   if (x.care?.pain?.length) add('sore', 'warn', `Marked sore: ${x.care.pain.join(', ')}.`, [['Sore areas', x.care.pain.join(', ')]]);
 
   // 4. Food: days logged, protein and calories against target.
-  const food = (x.food || []).map(f => ({ ...f, k: typeof f.at === 'string' ? f.at.slice(0, 10) : dayKey(f.at) })).filter(f => inWeek(f.k) && f.kcal > 0);
+  const food = (x.food || []).map(f => ({ ...f, k: typeof f.at === 'string' ? f.at.slice(0, 10) : dayKey(f.at) })).filter(f => inWeek(f.k) && (f.kcal > 0 || f.items?.length > 0)); // food logged without calorie figures is still food logged (audit J12)
   const logged = new Set(food.map(f => f.k)), notLogged = keys.filter(k => !logged.has(k));
   // Protein and calories compare only complete days, the same rule as the member's own report (js/weekly.js): not
   // marked "I didn't log everything" (row.incomplete) and enough logged to look like a whole day. With fewer than
   // MIN_COMPLETE_DAYS there is no under-target warning (13 Dec 2026 review, coach.md C2: "1 of 1 logged day, 5 g").
   // 19 Dec 2026 (Phase 5): the one shared rule, js/fooddays.js classifyRow (same thresholds). A day the client marked
   // is "Partly logged"; a small unmarked day (or one from a server that cannot store the mark) "May not be fully logged".
-  const statusOf = k => { const rows = food.filter(f => f.k === k); if (!rows.length) return 'none';
-    const row = { kcal: rows.reduce((a, f) => a + (+f.kcal || 0), 0), protein: rows.reduce((a, f) => a + (+f.protein || 0), 0), items: rows.flatMap(f => f.items || []),
+  const dayOf = k => { const rows = food.filter(f => f.k === k); if (!rows.length) return { status: 'none' };
+    const tot = key => (rows.some(f => f[key] != null) ? rows.reduce((a, f) => a + (+f[key] || 0), 0) : null); // unknown stays unknown (audit J12)
+    const row = { kcal: tot('kcal'), protein: tot('protein'), items: rows.flatMap(f => f.items || []),
       ...(rows.some(f => 'incomplete' in f) ? { incomplete: rows.some(f => f.incomplete === true) } : {}) };
-    return classifyRow(row, { target: x.target?.kcal || null }).status; };
+    return classifyRow(row, { target: x.target?.kcal || null }); };
+  const statusOf = k => dayOf(k).status, proteinKnown = k => dayOf(k).proteinKnown === true;
   const complete = k => statusOf(k) === 'complete';
   if (!logged.size) add('food', 'warn', 'No food logged this week.', [['Days with food logged', '0 of 7']]);
   else {
     if (notLogged.length) add('food', notLogged.length >= 3 ? 'warn' : 'info', `No food logged on ${plural(notLogged.length, 'day')}.`, [['Days logged', `${logged.size} of 7`], ['Not logged', notLogged.map(short).join(', ')]]);
     const days = keys.filter(k => logged.has(k) && complete(k)).map(k => ({ k, kcal: food.filter(f => f.k === k).reduce((a, f) => a + (+f.kcal || 0), 0), protein: food.filter(f => f.k === k).reduce((a, f) => a + (+f.protein || 0), 0) }));
     const partial = keys.filter(k => logged.has(k) && statusOf(k) === 'partial'), unsure = keys.filter(k => logged.has(k) && !complete(k) && statusOf(k) !== 'partial');
+    const pDays = days.filter(d => proteinKnown(d.k)); // days whose protein is fully known
     const tp = x.target?.protein, tk = x.target?.kcal;
     if (days.length < MIN_COMPLETE_DAYS) {
       add('food-partial', 'info', `${plural(days.length, 'complete day')} logged; protein and calories are compared from ${MIN_COMPLETE_DAYS}.`,
         [['Complete days', `${days.length} of ${MIN_COMPLETE_DAYS} needed`], ...(partial.length ? [['Partly logged', partial.map(short).join(', ')]] : []), ...(unsure.length ? [['May not be fully logged', unsure.map(short).join(', ')]] : [])]);
+    } else if (tp && pDays.length < MIN_COMPLETE_DAYS) {
+      add('protein', 'info', `Protein is known on ${pDays.length} of ${plural(days.length, 'logged day')}; it is compared from ${MIN_COMPLETE_DAYS}.`, [['Protein not known', days.filter(d => !pDays.includes(d)).map(d => short(d.k)).join(', ')]]);
     } else if (tp) {
-      const under = days.filter(d => d.protein < tp * 0.9);
-      add('protein', under.length === 0 ? 'good' : under.length / days.length > 0.5 ? 'warn' : 'info',
-        under.length ? `Protein under target on ${under.length} of ${plural(days.length, 'logged day')}.` : `Protein on target on all ${plural(days.length, 'logged day')}.`,
-        [['Target', `${Math.round(tp)} g (under = below ${Math.round(tp * 0.9)} g)`], ...days.map(d => [short(d.k), `${Math.round(d.protein)} g`])]);
-    } else if (days.length) add('protein', 'info', 'No protein target set yet.', [['Average protein', `${Math.round(days.reduce((a, d) => a + d.protein, 0) / days.length)} g a day`]]);
+      const under = pDays.filter(d => d.protein < tp * 0.9);
+      add('protein', under.length === 0 ? 'good' : under.length / pDays.length > 0.5 ? 'warn' : 'info',
+        under.length ? `Protein under target on ${under.length} of ${plural(pDays.length, 'logged day')}.` : `Protein on target on all ${plural(pDays.length, 'logged day')}.`,
+        [['Target', `${Math.round(tp)} g (under = below ${Math.round(tp * 0.9)} g)`], ...pDays.map(d => [short(d.k), `${Math.round(d.protein)} g`])]);
+    } else if (pDays.length) add('protein', 'info', 'No protein target set yet.', [['Average protein', `${Math.round(pDays.reduce((a, d) => a + d.protein, 0) / pDays.length)} g a day`]]);
     if (tk && days.length >= MIN_COMPLETE_DAYS) {
       const within = days.filter(d => Math.abs(d.kcal - tk) <= tk * 0.1);
       add('kcal', within.length / days.length >= 0.7 ? 'good' : 'info', `Calories within 10% of target on ${within.length} of ${plural(days.length, 'logged day')}.`,

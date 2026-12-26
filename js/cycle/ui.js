@@ -752,7 +752,7 @@ const planRelevant = s => !!(s.situation?.pregnant || s.situation?.postpartum ||
 function planUseHTML(s, perm) {
   if (perm !== 'new' || !planRelevant(s)) return '';
   return `<div class="card stack cy-ask" id="cyPlanUse" role="group" aria-label="Use this for my plan?"><b>Should your plan work around this?</b>
-    <p class="muted small">If yes, your training, food, supplement and test suggestions adapt. Only a yes or no for pregnancy, recovery after a birth and breastfeeding leaves Cycle. No dates, no logs, and your coach does not see it.</p>
+    <p class="muted small">If yes, your training, food, supplement and test suggestions adapt. Only a yes or no leaves Cycle: for pregnancy, recovery after a birth, breastfeeding, and whether an urgent warning sign is open, so exercise waits. No dates, no logs, and your coach does not see it.</p>
     <div class="btn-row"><button class="cta" type="button" data-act="planYes">Yes, adapt my plan</button><button class="ghost" type="button" data-act="planNo">No, keep it private</button></div></div>`;
 }
 /* ---------- A long gap: ask, never assume (25 Dec 2026, Twin brief 08) ----------
@@ -778,7 +778,7 @@ function gapAskHTML(s, today) {
 }
 function planSettingHTML(s) {
   const perm = M.planPermission(s);
-  return `<div class="stack" id="cyPlanSetting"><b class="small">Use Cycle for my plan</b><p class="muted small">${perm === 'yes' ? 'On. Only a yes or no for pregnancy, recovery after a birth and breastfeeding goes to your plan. No dates or logs.' : 'Off. Nothing leaves Cycle. Your plan uses general checks only.'}</p>
+  return `<div class="stack" id="cyPlanSetting"><b class="small">Use Cycle for my plan</b><p class="muted small">${perm === 'yes' ? 'On. Only a yes or no goes to your plan: for pregnancy, recovery after a birth, breastfeeding, and whether an urgent warning sign is open. No dates or logs.' : 'Off. Nothing leaves Cycle. Your plan uses general checks only.'}</p>
     ${perm === 'yes' ? '<button class="ghost" type="button" data-act="planNo">Stop using Cycle for my plan</button>' : '<button class="ghost" type="button" data-act="planYes">Use Cycle for my plan</button>'}</div>`;
 }
 

@@ -23,6 +23,7 @@ import { RHEUM_CONDITIONS, CLASS_LEVEL_DOSE } from './rheum.js';
 import { answerOf, countsAsYes, missingKeys, completionGate, unresolvedRed, applyOrders } from './ir-safety.js';
 import { strengthSummary, saneTrend, agreement, realChange, errorBand, gapVerdict, STRENGTH_TESTS, DYNAMOMETER_GROUPS, GROC, AGREEMENT_MIN_PAIRS } from './assess.js';
 import { captureQuality } from './ir-rom-adapter.js';
+import { GROUPS } from './rehab-scan-rules.js';
 import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 
 // ---------------- Safety screening ----------------
@@ -1326,6 +1327,8 @@ export const TEST_GATES = {
  */
 export function testGate(cond, testId, plan = {}, now = Date.now()) {
   if (!cond) return { ok: true };
+  // 26 Dec 2026 (audit M04): a hop or landing check is impact too, in every phase.
+  if (plan.noImpact && (HOPS.includes(testId) || testId === 'landingFPPA')) return { ok: false, why: 'Not for now: this check has a hop or a landing in it, and impact is left out of your plan.' };
   let g = TEST_GATES[cond.id]?.[testId];
   if (!g && cond.postOp && HOPS.includes(testId) && (plan.surgeryAt != null || cond.surgeonLed === 'always')) g = { minWeeks: 12 };
   const cap = testId === 'kneeFlexion' ? plan.restrictions?.fields?.flexionLimitDeg : undefined;
@@ -1814,13 +1817,22 @@ export const pathwayFor = (condId, { postOp } = {}) => (COND[condId]?.noSurgeryC
  * plan.nordicAllowed is set once the surgeon or physio allows Nordic curls.
  */
 export const RUN_IDS = Object.freeze(['runEasy', 'runSprints', 'hopDrill', 'heelDropImpact']);
+/**
+ * 26 Dec 2026 (audit M04): ONE impact list for a rehab plan, the app's own running and jumping groups
+ * (js/rehab-scan-rules.js, [J], waiting for a physiotherapist). The four ids above missed jumpSquat, sideHopDrill,
+ * figure8HopDrill, cuttingDrill, aSkip, burpee, plyoBallWall and kickProgression. It only ever removes.
+ */
+export const IMPACT_IDS = Object.freeze([...new Set([...RUN_IDS, ...GROUPS.running, ...GROUPS.jumping])]);
+export const isImpact = id => IMPACT_IDS.includes(id);
+/** The last step of every rehab list: under a "no impact" limit nothing with impact is left, whatever put it there. */
+export const withoutImpact = (list, noImpact) => (noImpact ? list.filter(([id]) => !isImpact(id)) : list);
 /** Is a running or impact step being held back for this plan? (for the one line the rehab screen shows) */
-export const runHeld = (cond, phaseIdx, plan = {}) => !!cond?.phases?.[phaseIdx]?.exercises?.some(([id]) => RUN_IDS.includes(id) && ((cond.id === 'pelvicGirdle' && !plan.runAllowed) || plan.noImpact));
+export const runHeld = (cond, phaseIdx, plan = {}) => !!cond?.phases?.[phaseIdx]?.exercises?.some(([id]) => (RUN_IDS.includes(id) && cond.id === 'pelvicGirdle' && !plan.runAllowed) || (plan.noImpact && isImpact(id)));
 export function phaseExercises(cond, phaseIdx, plan = {}, { flare = false } = {}) {
   // Flare day (rheum.js flareOn): the phase's lighter version, when it has one.
   // 25 Dec 2026 (Injury & Recovery brief 05 B5): the surgeon's orders apply to every list this function returns, the
   // flare-day and class lists included (they used to return before the orders were read).
-  const ord = l => applyOrders(l, plan).list;
+  const ord = l => withoutImpact(applyOrders(l, plan).list, plan.noImpact);
   if (flare && cond.phases[phaseIdx].flare) return ord(cond.phases[phaseIdx].flare.map(([id, d]) => [id, d]));
   // Class programmes: this session's circuit at the level the pain rule has reached.
   const cls = classState(cond, plan);
@@ -1834,12 +1846,12 @@ export function phaseExercises(cond, phaseIdx, plan = {}, { flare = false } = {}
     // birth) offered easy running in its last phase with only a caution. Running there now needs a specific approval:
     // plan.runAllowed (her statement that her physio, doctor or midwife approved running, set on the rehab screen) and
     // no life-stage hold on impact (plan.noImpact, passed in from js/train-guard.js). It only ever removes. [J]
-    .filter(([id]) => !(RUN_IDS.includes(id) && ((cond.id === 'pelvicGirdle' && !plan.runAllowed) || plan.noImpact)))
+    .filter(([id]) => !(RUN_IDS.includes(id) && cond.id === 'pelvicGirdle' && !plan.runAllowed))
     .map(([id, d]) => [id, d]);
   // 25 Dec 2026 (brief 05 B5, QA-014, QA-015): the surgeon's orders only ever take exercises out. A dose whose own
   // target goes past the knee-bend limit is removed, never kept with the limit glued on; "no weight through the leg"
   // removes every leg-loading exercise from the list a plan already had as well as a new one (js/ir-safety.js).
-  return applyOrders(base, plan, { kneeBend: bends }).list;
+  return withoutImpact(applyOrders(base, plan, { kneeBend: bends }).list, plan.noImpact);
 }
 
 /**

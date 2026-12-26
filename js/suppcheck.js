@@ -26,8 +26,9 @@
 //     not "5" and "000". An amount that can be read two ways ("1,5 mg") is "unclear": the app asks for a correction,
 //     never guesses, never counts it as 0, and says the check is not complete while it stays unclear.
 
+import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import { splitList, readQuantity, settle } from './quantity.js';
-import { doseGate } from './supplements.js';
+import { doseGate, conflictIn } from './supplements.js';
 
 /** Short source labels for the screen. Full titles and DOIs are in the evidence file. */
 export const SRC = Object.freeze({
@@ -340,8 +341,8 @@ const median = a => { const s = [...a].sort((x, y) => x - y), n = s.length; retu
 // figure adds nothing, so the total can only be too low.
 export function foodIntake(log = [], { now = Date.now(), MICRO = {}, weightKg = null, fishDays = null, entryMicro = null } = {}) {
   const by = new Map();
-  for (const e of log || []) {
-    if (!(e?.at <= now) || now - e.at > FOOD.days * 864e5) continue;
+  for (const e of eatenEntries(log, now)) {
+    if (now - e.at > FOOD.days * 864e5) continue;
     const d = new Date(e.at).toDateString(), day = by.get(d) || { n: 0, protein: 0, micro: {} };
     day.n++; day.protein += +e.protein || 0;
     const m = e.ref && MICRO[`${e.ref.t}:${e.ref.id}`], g = +e.opts?.grams;
@@ -423,6 +424,9 @@ export function assess(items = [], c = {}) {
   // 2. One verdict per ingredient.
   const row = (p, i) => {
     const k = match(i.name), out = (verdict, text, o = {}) => ({ name: i.name, key: k?.id || null, verdict, label: VERDICTS[verdict], text, notes: o.notes || [], sources: srcs(o.src), mark: o.mark || null, total: o.total ?? null, unit: k?.unit || null });
+    // A product made with something she told the app she can't have or doesn't eat never "fits" (26 Dec 2026, audit J04).
+    const has = all ? null : conflictIn(`${i.name || ''} ${p.product || ''}`, c);
+    if (has) return out('doctor', `You told the app you don't have ${has}, and this is usually made with it. Check the label with your pharmacist before you take it.`);
     if (!k) return out('unknown', "This ingredient is not in the app's evidence table, so the app won't guess. Ask a pharmacist.");
     const t = totalOf(k.id), notes = [], src = [];
     const overText = t?.over ? `Across your products you take ${t.gaps ? 'at least ' : ''}${fmt(t.amount, t.unit)} a day${t.sources.length > 1 ? ` (${t.sources.join(' + ')})` : ''}. The upper level is ${fmt(t.max, t.unit)} a day (${t.who}).` : '';

@@ -178,7 +178,9 @@ export function weekScore(S, ws = null, now = Date.now(), opts = {}) {
   if (gate.exercise && parts.train < MAX.train && opps > 0 && trainNeed > 0) tips.push({ part: 'train', text: `Train ${word(trainNeed)} this week`, pts: Math.round(MAX.train * Math.min(1, (trainDays + trainNeed) / opps)) - parts.train });
   if (!faFresh) tips.push({ part: 'fitness', text: fa ? 'Retest your Fitness Age (it is over a month old)' : 'Find your Fitness Age', pts: Math.round(MAX.fitness / 2) });
   const foodNeed = need(FOOD_DAYS - Math.min(FOOD_DAYS, foodDays.length), foodDays.includes(today));
-  if (parts.food < MAX.food && foodNeed > 0) tips.push({ part: 'food', text: `Eat to your plan (calories and protein) on ${word(foodNeed)}`, pts: Math.round(MAX.food * Math.min(1, (foodDays.length + foodNeed) / FOOD_DAYS)) - parts.food });
+  // 26 Dec 2026 (audit J06): no tip towards a target the app withholds. Calories only tracked (pregnancy and after a birth):
+  // no food tip. Protein withheld (kidney): the tip names calories only. The points themselves are unchanged here.
+  if (!t?.trackOnly && parts.food < MAX.food && foodNeed > 0) tips.push({ part: 'food', text: `Eat to your plan (${t?.proteinHeld ? 'calories' : 'calories and protein'}) on ${word(foodNeed)}`, pts: Math.round(MAX.food * Math.min(1, (foodDays.length + foodNeed) / FOOD_DAYS)) - parts.food });
   const stepNeed = need(STEP_DAYS - Math.min(STEP_DAYS, stepDays), stepKeys.has(today));
   if (gate.steps && sg.eligible && parts.steps < MAX.steps && stepNeed > 0) tips.push({ part: 'steps', text: `Reach ${goal.toLocaleString('en-GB')} steps on ${word(stepNeed)}`, pts: Math.round(MAX.steps * Math.min(1, (stepDays + stepNeed) / STEP_DAYS)) - parts.steps });
   const checkNeed = need(5 - Math.min(5, answered), ev.checks.get(today)?.answered.length > 0);

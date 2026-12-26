@@ -5,17 +5,18 @@
 //   - Cycle (opt-in, women only, private to the phone): the week before and the first days of a period hold
 //     1–2 kg of water, which looks like a stall. Check-ins don't cut during that window.
 // js/adapt.js uses these to choose a kinder, smarter next step; the coach dashboard shows a summary.
+import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import * as DIN from './daily-inputs.js'; // 20 Dec 2026: the one sleep resolver (QK decision D)
 const DAY = 864e5;
 const dk = t => { const x = new Date(t); return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`; };
 
 /** Days since the client last did anything the app can see (food, weigh-in, training, morning card). */
 export function engagement(S, now = Date.now()) {
-  const f = S.food || {};
-  const foodDays = new Set((f.log || []).filter(e => e.at > now - 14 * DAY).map(e => dk(e.at)));
-  const last = Math.max(0, ...(f.log || []).map(e => e.at), ...(f.weights || []).map(w => w.at), ...(S.sessions || []).filter(s => !s.demo).map(s => s.at),
+  const f = S.food || {}, eaten = eatenEntries(f.log, now);
+  const foodDays = new Set(eaten.filter(e => e.at > now - 14 * DAY).map(e => dk(e.at)));
+  const last = Math.max(0, ...eaten.map(e => e.at), ...(f.weights || []).map(w => w.at), ...(S.sessions || []).filter(s => !s.demo).map(s => s.at),
     ...(S.checkins || []).map(c => c.at), ...(S.readiness || []).map(r => r.at));
-  const lastFood = Math.max(0, ...(f.log || []).map(e => e.at));
+  const lastFood = Math.max(0, ...eaten.map(e => e.at));
   return {
     daysSinceAny: last ? Math.floor((now - last) / DAY) : null,
     daysSinceFood: lastFood ? Math.floor((now - lastFood) / DAY) : null,

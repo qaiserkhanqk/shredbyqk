@@ -5,6 +5,7 @@
 // list of wins. Ten years is about 120 summaries: tens of kilobytes. Raw sets older than 13 months are slimmed
 // (camera detail removed, weight and reps kept), so charts and totals still work.
 // Pure functions, tested in tests/learn.test.mjs and tests/brief-replay-1212.test.mjs.
+import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import { e1rm } from './progression.js';
 
 const DAY = 864e5;
@@ -44,7 +45,7 @@ export function monthSummary(S, mk) {
   const calm = (S.calm || []).filter(c => inM(c.at)), eased = calm.filter(c => c.before != null && c.after != null).map(c => c.before - c.after);
   const jumps = (S.jumps || []).filter(j => inM(j.at) && j.cm > 0).map(j => j.cm);
   const pains = (S.rehab?.active?.checkins || []).filter(k => inM(k.at)).map(k => Math.max(k.during ?? 0, k.after ?? 0));
-  const food = new Set((S.food?.log || []).filter(e => inM(e.at)).map(e => dk(e.at))).size;
+  const food = new Set(eatenEntries(S.food?.log).filter(e => inM(e.at)).map(e => dk(e.at))).size;
   return {
     m: mk, days, sets: sets.length, kg, form, lifts: top,
     w: ws.length ? r1(avg(ws.map(w => w.kg))) : null, wEnd: ws.length ? ws[ws.length - 1].kg : null,

@@ -218,11 +218,17 @@ function lastMeal(s) {
 /* ---------- Train (§06) ---------- */
 function train() {
   const el = block('train'); if (!el) return;
-  const s = S(), cells = weekCells(null), n = nextSet(s), u = A.unit();
+  const s = S(), cells = weekCells(null), card = trainCardNow(), n = card.kind === 'sets' ? nextSet(s) : null, u = A.unit(); // 26 Dec 2026 (audit U03): one decision for the whole card
   el.innerHTML = `${stripHtml(cells)}
-    ${n?.complete ? '<div class="st-card"><span class="st-eyebrow">Today</span><p class="st-primary-line">Every planned set is logged.</p></div>' : n ? setCard(n, u, 'train') : '<div class="st-card"><span class="st-eyebrow">Today</span><p class="st-primary-line">No sets planned for today.</p></div>'}`;
+    ${card.kind !== 'sets' ? (saidBelow(card) ? '' : restCard(card)) : n?.complete ? '<div class="st-card"><span class="st-eyebrow">Today</span><p class="st-primary-line">Every planned set is logged.</p></div>' : n ? setCard(n, u, 'train') : '<div class="st-card"><span class="st-eyebrow">Today</span><p class="st-primary-line">No sets planned for today.</p></div>'}`;
   el.onclick = e => {
     const d = e.target.closest('[data-st-day]'); if (d) return A.openTrainDay(d.dataset.stDay);
+    const go = e.target.closest('[data-st-trainact], [data-st-logset], [data-st-busy], [data-st-hurt]');
+    if (go && !go.matches('[data-st-hurt]')) { // asked again at the tap: a hold that arrived since the card was drawn redraws it and starts nothing
+      const now = trainCardNow();
+      if (!M.sameTrainCard(card, now)) { A.toast('Today has changed. Have a look at the card first.'); return train(); }
+    }
+    if (go?.dataset.stTrainact) return go.dataset.stTrainact === 'calm' ? A.calm() : A.startTraining();
     setClicks(e, n, 'train');
   };
   // 22 Dec 2026 (design pass 2): on a rehab day the "rehab first" card (classic #nextCard) is shown above the week strip and
@@ -240,6 +246,13 @@ function workout() {
   const cur = { ...n, id: k, name: A.LIB[k]?.name || k, set: +row.dataset.wln || n.set, kg: kg > 0 ? A.fromUnit(kg) : null, reps: reps > 0 ? reps : n.reps, live: true };
   el.innerHTML = setCard(cur, u, 'workout');
   el.onclick = e => setClicks(e, cur, 'workout', row);
+}
+const trainCardNow = () => M.trainCard(safe(() => A.trainFacts(), null) || {});
+// The classic card under the strip is drawn from the same step. When it already says rest or held, it is the one card.
+const saidBelow = c => { const nc = $('#nextCard'); return !!nc && !nc.hidden && nc.dataset.kind === { rest: 'restTrain', held: 'hold' }[c.kind]; };
+function restCard(c) {
+  return `<div class="st-card st-restcard" data-st-card="${c.kind}"><span class="st-eyebrow">${esc(c.eyebrow)}</span><h2 class="st-set-name">${esc(c.title)}</h2>${c.sub ? `<p class="st-note">${esc(c.sub)}</p>` : ''}
+    ${c.label ? `<button type="button" class="st-cta" style="width:100%;margin-top:12px" data-st-trainact="${c.act}">${esc(c.label)}</button>` : ''}${c.alt ? `<div class="st-btns"><button type="button" class="st-ghost" data-st-trainact="${c.alt.act}">${esc(c.alt.label)}</button></div>` : ''}</div>`;
 }
 function setCard(n, u, where) {
   const vid = safe(() => videoFor(n.id), null), w = kg => (kg == null ? '–' : esc(A.fmtW(kg)));

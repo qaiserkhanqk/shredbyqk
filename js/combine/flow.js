@@ -36,7 +36,8 @@ export const PLAUSIBLE_MIN_CM = { cmj: 12, slHop: 4 };
 export function jumpCheck(test, cm, { age = null } = {}) {
   const min = PLAUSIBLE_MIN_CM[test];
   if (!min || !(cm >= 0) || !(+age >= 16) || cm >= min) return null;
-  return `${cm.toFixed(1)} cm is much lower than an adult ${test === 'slHop' ? 'single-leg jump' : 'jump'} usually reads, so the camera probably missed the take-off or the landing. It hasn't been saved. Please re-test: feet in view the whole time, hands on hips, jump as high as you can.`;
+  const kind = test === 'slHop' ? 'single-leg jump' : 'jump';
+  return `${cm.toFixed(1)} cm is ${+age < 18 ? `a very low reading for a ${kind}` : `much lower than an adult ${kind} usually reads`}, so the camera probably missed the take-off or the landing. It hasn't been saved. Please re-test: feet in view the whole time, hands on hips, jump as high as you can.`;
 }
 
 const names = (ids, lib) => ids.map(id => lib?.[id]?.name || id);
@@ -52,9 +53,9 @@ const listOf = a => a.length <= 1 ? (a[0] || '') : `${a.slice(0, -1).join(', ')}
 export function nextStep(c, testId, lib = {}, applied = c?.focusApplied) {
   const t = TESTS[testId]; if (!t) return null;
   const q = t.quality, Q = QUALITIES[q], p = profile(c);
-  const row = p.qualities.find(x => x.test === testId), value = row?.value, score = row?.score ?? (value != null ? scoreTest(testId, value, c.sex) : null);
+  const row = p.qualities.find(x => x.test === testId), value = row?.value, score = p.youth ? null : row?.score ?? (value != null ? scoreTest(testId, value, c.sex) : null); // 26 Dec 2026 (audit M12): under 18 there is no adult score, here or anywhere
   const band = score == null ? null : bandName(score);
-  const meaning = p.youth ? `${Q.name}: compared with your own last test, not adult bands (under 16).`
+  const meaning = p.youth ? `${Q.name}: compared with your own last test, not adult bands (under 18).`
     : band ? `${Q.name}: ${band.toLowerCase()} against the provisional guide band for your position. ${Q.why}`
     : `${Q.name}: recorded. ${Q.why}`;
   const lim = p.limiter, limQ = lim?.quality;

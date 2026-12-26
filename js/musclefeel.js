@@ -40,7 +40,16 @@ export function setAdjust(list, since = 0) {
   return Object.fromEntries(Object.entries(sum).filter(([, v]) => v));
 }
 /** Today's items with the change applied to the first exercise for each muscle: [[id, sets, ...], ...]. */
-export function applyAdjust(items, adj, lib) {
+/** 26 Dec 2026 (audit M06): "no added sets" (a condition guard or an active rehab plan) keeps the cuts and drops the extras. */
+export const capAdjust = (adj, noAdd) => (noAdd ? Object.fromEntries(Object.entries(adj || {}).filter(([, v]) => v < 0)) : adj || {});
+/** The line after "how did that muscle feel?", true to what the plan will do. */
+export function feelLine(muscle, d, { noAdd = false } = {}) {
+  const m = muscle.toLowerCase();
+  if (d > 0 && noAdd) return `Noted. No sets are added while your plan is being careful, so ${m} stays as planned.`;
+  return d > 0 ? `Next ${m} sessions: +${d} set${d > 1 ? 's' : ''} on the first ${m} exercise.` : d < 0 ? `Next ${m} sessions: ${-d} set${d < -1 ? 's' : ''} fewer, for more recovery time.` : `${muscle}: staying with the plan.`;
+}
+export function applyAdjust(items, adj0, lib, { noAdd = false } = {}) {
+  const adj = capAdjust(adj0, noAdd);
   const seen = new Set();
   const changed = [];
   const out = items.map(it => {

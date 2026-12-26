@@ -36,6 +36,7 @@
 //   4. HONEST NAME. With food left out of the log the figure is lower than the real burn by about what is left out
 //      (20% left out → roughly 400 kcal). So it is described as "your burn as your log shows it". It is the right
 //      figure for setting a target in the same logged calories; it is not a measurement of metabolism.
+import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 const DAY = 864e5;
 export const KCAL_PER_KG = 7700; // approximation: energy in 1 kg of body fat tissue (see above)
 export const WINDOW_DAYS = 28, MIN_WINDOW_DAYS = 14, MIN_DAYS = 10, MIN_WEIGHINS = 3, MIN_SPAN_DAYS = 10;
@@ -77,9 +78,9 @@ const dayKeyOf = t => { const x = new Date(t); return `${x.getFullYear()}-${Stri
 /** Days with food logged and not marked incomplete, in [from, to): [{ key, at (noon), kcal }]. */
 export function completeDays(log = [], incomplete = {}, from, to) {
   const by = new Map();
-  for (const e of log || []) {
-    if (!e || !Number.isFinite(+e.at) || e.at < from || e.at >= to || !Number.isFinite(+e.kcal)) continue;
-    const k = dayKeyOf(e.at); by.set(k, (by.get(k) || 0) + +e.kcal);
+  for (const e of eatenEntries(log, to)) {
+    if (e.at < from || e.at >= to) continue;
+    const k = dayKeyOf(e.at); by.set(k, (by.get(k) || 0) + (e.kcal ?? NaN)); // a food without calories: the day's total is unknown, so it is not a complete day
   }
   return [...by.entries()].filter(([k, kcal]) => !(incomplete || {})[k] && kcal > 0)
     .map(([key, kcal]) => ({ key, at: Date.parse(key + 'T12:00'), kcal })).sort((a, b) => a.at - b.at);
@@ -188,7 +189,7 @@ export function estimateExpenditure({ log = [], incomplete = {}, weights = [], f
   let b0 = block({ log, incomplete, weights, end: today, upto: now, win, T });
   const base = { known: false, days: b0.days, weighIns: b0.weighIns };
   if (b0.reason) return { ...base, reason: b0.reason };
-  { const recent = log.filter(e => e && e.at >= now - 14 * DAY && e.at <= now && Number.isFinite(+e.kcal)), all = recent.reduce((a, e) => a + +e.kcal, 0);
+  { const recent = eatenEntries(log, now).filter(e => e.at >= now - 14 * DAY && e.kcal != null), all = recent.reduce((a, e) => a + +e.kcal, 0);
     const unsure = recent.filter(e => e.askPortion).reduce((a, e) => a + +e.kcal, 0);
     if (all > 0 && unsure / all >= UNSURE_SHARE) return { ...base, reason: 'unsure', unsureShare: Math.round(unsure / all * 100) / 100 }; }
   if (T.recent) { // the last fortnight must itself be logged well enough (back-test fix 3)

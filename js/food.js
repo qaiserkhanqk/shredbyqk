@@ -66,7 +66,8 @@ import * as MEM from './foodmemory.js';
 import * as BP from './bloodsplan.js';
 import { rankHits, usesFrom } from './foodrank.js';
 import * as SUPP from './supplements.js';
-import { mirrorFromSupp, dropNoneIfDeclared } from './health-intake.js';
+import { toggleSuppFlag, confirmNone } from './health-intake.js';
+import { finishedDays } from './fooddays.js'; // the one list of what was eaten, by finished day (audit J09, J11)
 import { openBodyAsk } from './health-intake-ui.js';
 import { sexOf, readAge, WHOLE_AGE_TEXT } from './person.js';
 import { entryMicros } from './micros.js'; // 25 Dec 2026: for the supplement check's food figures (switch suppCheckFullFood, off)
@@ -236,8 +237,8 @@ export function initFood(c) {
   $('#planNow') && ($('#planNow').onclick = onPlanNow); // My diet plan and My supplements (15 Dec 2026)
   $('#foodSupp') && ($('#foodSupp').onclick = e => { if (onMySupp(e)) return;
     // Unanswered is not "none" (13 Dec 2026 review): the guide's Take buttons wait for this explicit answer.
-    if (e.target.closest('[data-suppconfirm]')) { const sp = (F().supp ||= { flags: [] }); sp.confirmedNone = true; sp.confirmedNoneAt = Date.now(); ctx.persist(); renderSupp(); renderSuppToday(); return; }
-    const b = e.target.closest('[data-suppflag]'); if (!b) return; const fl = new Set((F().supp ||= { flags: [] }).flags); fl.has(b.dataset.suppflag) ? fl.delete(b.dataset.suppflag) : fl.add(b.dataset.suppflag); F().supp.flags = [...fl]; if (ctx.S.profile) { ctx.S.profile.healthFlags = mirrorFromSupp(ctx.S.profile.healthFlags, [...fl]); dropNoneIfDeclared(ctx.S); } ctx.persist(); /* 23 Dec 2026: keeps the health question's other ids (js/health-intake.js) */ renderSupp(); renderSuppToday(); });
+    if (e.target.closest('[data-suppconfirm]')) { if (!confirmNone(ctx.S, Date.now())) ctx.toast?.('You told the app about a condition or a medicine, so this can\'t be saved.'); ctx.persist(); renderSupp(); renderSuppToday(); return; }
+    const b = e.target.closest('[data-suppflag]'); if (!b) return; const id = b.dataset.suppflag, was = suppContext().flags.includes(id); toggleSuppFlag(ctx.S, id, !was); ctx.persist(); /* 26 Dec 2026 (audit J08): only this declaration changes, in both places it can live */ if (was && suppContext().flags.includes(id)) ctx.toast?.('This also comes from another answer you gave (your health profile, medicines or diet). Change it there.'); renderSupp(); renderSuppToday(); });
   $('#foodMemory') && ($('#foodMemory').onclick = e => {
     const ur = e.target.closest('[data-unrestrict]');
     if (ur) { const [k, x] = ur.dataset.unrestrict.split(':'), r = F().restrict || {}; if (k === 'd') delete r.diet; else { const key = k === 'a' ? 'avoid' : 'noTags'; r[key] = (r[key] || []).filter(y => y !== x); } if (F().plan && !F().plan.byCoach && N.targets(ctx.S.profile)) F().plan = personalPlan(F().planAnswers || freshAnswers(), N.targets(ctx.S.profile), F().plan.seed || 0); ctx.persist(); renderFood(); return; }
@@ -681,22 +682,23 @@ function renderMemory() {
 export const programDays = S => (S?.program && S?.plan?.days?.length) || 0;
 
 /* ---------- Supplement guide (js/supplements.js): from their goal, training, food log and what they tell the app ---------- */
+// 26 Dec 2026 (audit J02): starts from the ONE shared context (js/supplements.js contextOf: conditions, medicines, life
+// stage, kidney review, blood results with their ranges, products already taken, allergies, diet), the same one Bloods and
+// the supplement check read. Food only adds what its own log says. A hand-picked copy here lost five of those answers.
 function suppContext() {
   const S = ctx.S, p = S.profile || {}, now = Date.now(), t = N.targets(p);
   const days = [...new Set(F().log.filter(e => now - e.at <= 14 * 864e5).map(e => new Date(e.at).toDateString()))];
-  const last7 = [0, 1, 2, 3, 4, 5, 6].map(i => N.dayTotals(F().log, now - i * 864e5)).filter(d => d.items.length);
+  // Protein from COMPLETE, finished days only (audit J09): a day marked "I didn't log everything", a day too small to be
+  // whole, a day with a missing protein figure and today (not over yet) never read as low protein.
+  const full = finishedDays(F().log, { now, days: 7, incomplete: F().incomplete || {}, target: t?.kcal }).filter(d => d.status === 'complete' && d.proteinKnown);
   // Vitamin D through the bloods plan's freshness rule (19 Dec 2026, journey brief): a removed, unreadable or over-a-year-old
   // result never sets the dose line; a corrected one replaces the old. Food and Muhammad both read this context.
   const checks = [...(S.readiness || []), ...(S.checkinLog || [])].filter(c => now - c.at <= 4 * 864e5), vitD = BP.freshLatest(S, 'vitd', now);
-  const veg = ['veg', 'eggetarian'].includes(F().planAnswers?.diet);
-  return { age: +p.age || null, sex: p.sex, goal: p.goal, trainDays: S.plan?.days?.length || +p.trainDays || 0,
-    proteinAvg: last7.length >= 3 ? last7.reduce((a, d) => a + d.protein, 0) / last7.length : null, proteinTarget: t?.protein || null,
+  return { ...SUPP.contextOf(S, condOpts()), sex: p.sex, goal: p.goal, trainDays: S.plan?.days?.length || +p.trainDays || 0,
+    proteinAvg: full.length >= 3 ? full.reduce((a, d) => a + d.protein, 0) / full.length : null, proteinTarget: t?.protein || null,
     weightKg: +p.weightKg || null, stressHigh: (p.stressScore || 0) >= 7 || checks.filter(c => c.stress === 'high' || c.mood === 'stressed').length >= 2,
     fishDays: SUPP.fishDays(F().log, now), loggedDays: days.length, sleepPoor: checks.filter(c => c.sleep === 'bad').length >= 2 || (S.profile.sleepScore || 10) <= 4,
-    vitD: vitD ? vitD.si : null, flags: [...new Set([...SUPP.declaredFlags(S, cycleStatusNow), ...(veg ? ['veg'] : [])])], cycleStatus: cycleStatusNow,
-    confirmedNone: F().supp?.confirmedNone === true || p.healthConfirmedNone === true,
-    // The shared dose rule needs the age band and the life stage too (js/supplements.js doseGate, checks 14-15).
-    minor: SUPP.contextOf(S, condOpts()).minor, lifeStage: SUPP.contextOf(S, condOpts()).lifeStage, adult: SUPP.contextOf(S, condOpts()).adult };
+    vitD: vitD ? vitD.si : null };
 }
 /** The shared eligibility gate for this person (js/supplements.js doseGate), for the chat guard and Food's own lines. */
 export function suppGate() { try { return SUPP.doseGate(suppContext()); } catch { return { why: 'unknown', block: false, sentence: 'The app shows no supplement doses right now.', action: null }; } }
@@ -829,14 +831,19 @@ function onMySupp(e) {
   const take = e.target.closest('[data-supptake]');
   if (take) {
     if (viewDays < 0) return true;
+    // Checked again at the tap (audit J02): the card may have been drawn before a condition, a medicine, an allergy or a
+    // blood result was added. The amount saved is today's, never the one printed on an old button.
+    const g = SUPP.guide(suppContext()), it = (g.items || []).find(i => i.id === take.dataset.supptake);
     let m = S.mine.find(x => SUPP.match(x.name)?.id === take.dataset.supptake);
-    if (!m) { m = { id: uid(), name: take.dataset.suppname, dose: take.dataset.suppdose, time: '', at: Date.now(), guide: true }; S.mine.push(m); }
+    if (g.blocked || !it || it.askFirst || (it.noAdd && !m)) { ctx.toast?.(g.blocked || g.gateLine?.text || it?.dose || 'This is no longer on your guide.'); renderSupp(); renderSuppToday(); return true; }
+    if (!m) { m = { id: uid(), name: it.name, dose: it.dose, time: '', at: Date.now(), guide: true }; S.mine.push(m); }
     setSuppMark(m.id, suppMark(m.id)?.s === 'taken' ? null : 'taken');
     ctx.persist(); renderSupp(); renderSuppToday(); return true;
   }
   if (e.target.closest('#suppAddFold > summary')) { suppAddOpen = !$('#suppAddFold').open; return false; }
   if (e.target.closest('[data-suppsave]')) {
     const name = $('#suppName').value.trim().slice(0, 60), dose = $('#suppDose').value.trim().slice(0, 30), time = $('#suppTime').value;
+    if (noDoses(suppContext())) { renderSupp(); renderSuppToday(); return true; } // under 18 since the form was drawn
     if (!name) { ctx.toast('Type the supplement, or pick one from the list.'); return true; }
     const contains = ($('#suppContains')?.value || '').trim().slice(0, 160);
     S.mine.push({ id: uid(), name, dose, time, at: Date.now(), ...(contains ? { contains } : {}) }); suppAddOpen = false; ctx.persist(); renderSupp(); renderSuppToday(); return true;
@@ -851,7 +858,7 @@ function renderSupp() {
   const c = suppContext(), g = SUPP.guide(c), mine = new Set(F().supp?.flags || []), took = suppTook(), future = viewDays < 0;
   const onList = id => (F().supp?.mine || []).find(m => SUPP.match(m.name)?.id === id);
   const takeBtn = i => { const m = onList(i.id), on = !!m && took.has(m.id);
-    return future || noDoses(c) ? '' : `<button type="button" class="ghost supp-tick ${on ? 'on' : ''}" data-supptake="${esc(i.id)}" data-suppname="${esc(i.name)}" data-suppdose="${esc(i.dose)}" aria-pressed="${on}" aria-label="${esc(i.name)} taken ${esc(suppWhen())}">${on ? '✓ ' + tr('Taken') : tr('Take')}</button>`; };
+    return future || noDoses(c) || (i.noAdd && !m) ? '' : `<button type="button" class="ghost supp-tick ${on ? 'on' : ''}" data-supptake="${esc(i.id)}" data-suppname="${esc(i.name)}" data-suppdose="${esc(i.dose)}" aria-pressed="${on}" aria-label="${esc(i.name)} taken ${esc(suppWhen())}">${on ? '✓ ' + tr('Taken') : tr('Take')}</button>`; };
   // Folded until opened (QK, 2026-11-30: less on the Food page); stays open while they change their answers.
   // 20 Dec 2026: under the dose gate, its one sentence and one action come before the list, so they are read first.
   box.innerHTML = `<details id="suppDet"${suppOpen || document.body.classList.contains('unfold') ? ' open' : ''}><summary class="card-head fold-sum"><b>Your supplement guide</b><span class="muted small">food first</span></summary>
@@ -1226,7 +1233,7 @@ export function renderFood() {
   { const b = p.bigDays || []; if ($('#tBig1')) $('#tBig1').value = b[0] ?? ''; if ($('#tBig2')) $('#tBig2').value = b[1] ?? ''; }
   const base = N.targets(p); $('#tSummary').textContent = base ? `${fmt(base.kcal)} kcal · ${base.proteinHeld ? 'protein target not shown' : `${base.protein} g protein`}${base.style !== 'balanced' ? ` · ${FP.dietStyle(base.style).label.toLowerCase()}` : ''}` : 'Not set';
 
-  const L = d.items.slice().sort((a, b) => a.at - b.at);
+  const L = [...d.items, ...d.later].sort((a, b) => a.at - b.at); // later: put in ahead (Iftar before sunset). Listed and editable, not in the totals until then (js/nutrition.js dayTotals)
   // The day as fixed meals, always shown with their kcal and "+ Add" (MyFitnessPal's diary); a meal logged under
   // another name (Ramadan switched on later, an old entry) still shows after them.
   const logged = [...new Set(L.map(e => e.meal))], fixed = mealList(), meals = [...fixed, ...logged.filter(m => !fixed.includes(m))];
@@ -1238,7 +1245,7 @@ export function renderFood() {
   const plan = today ? dayPlan() : null;
   if (viewDays < 0) $('#foodLog').innerHTML = futureLog(t);
   else $('#foodLog').innerHTML = meals.map(m => {
-    const its = L.filter(e => e.meal === m), k = its.reduce((s, e) => s + e.kcal, 0);
+    const its = L.filter(e => e.meal === m), k = its.reduce((s, e) => s + (e.kcal || 0), 0);
     const head = `<div class="meal-head"><span class="eyebrow">${tr(m)}</span><span class="meal-head-r"><span class="data small">${fmt(k)} kcal</span><button type="button" class="linkbtn add-btn${addTarget === m ? ' on' : ''}" data-addmeal="${esc(m)}" aria-label="Add food to ${esc(m.toLowerCase())}">+ ${tr('Add')}</button></span></div>`;
     if (!its.length) {
       const mi = plan?.meals?.findIndex(x => x.name === m) ?? -1; if (mi < 0) return head;
@@ -1250,7 +1257,7 @@ export function renderFood() {
       <button type="button" class="linkbtn" data-savemeal="${esc(m)}">Save meal</button>${today ? '' : `<button type="button" class="linkbtn" data-copy="${esc(m)}">Copy to today</button>`}</div>`;
     const extras = m === lastMeal ? extrasFor(its, m, myRules()) : [];
     return head + tools + its.map(e => `
-      <div class="row"><button type="button" class="food-hit" data-edit="${e.id}" aria-label="Change ${esc(e.name)}"><div><b>${esc(e.name)}</b><div class="muted small">${e.source === 'photo' ? '<span class="ftag">Photo</span> ' : ''}${e.askPortion ? '<span class="ftag warn" data-unsure="1">Amount not checked</span> ' : ''}${esc(e.label)} · P ${m0(e.protein)} · C ${m0(e.carbs)} · F ${m0(e.fat)} g</div></div>
+      <div class="row"><button type="button" class="food-hit" data-edit="${e.id}" aria-label="Change ${esc(e.name)}"><div><b>${esc(e.name)}</b><div class="muted small">${e.source === 'photo' ? '<span class="ftag">Photo</span> ' : ''}${e.askPortion ? '<span class="ftag warn" data-unsure="1">Amount not checked</span> ' : ''}${e.at > Date.now() ? `<span class="ftag" data-later>From ${new Date(e.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}, not counted yet</span> ` : ''}${esc(e.label)} · P ${m0(e.protein)} · C ${m0(e.carbs)} · F ${m0(e.fat)} g</div></div>
         <span class="r data kc">${fmt(e.kcal)}</span></button>
         <button type="button" class="linkbtn del" data-del="${e.id}" aria-label="Remove ${esc(e.name)}">✕</button></div>`).join('')
       + (extras.length ? `<div class="extras"><span class="small muted">${tr('Anything else?')}</span><div class="chips-scroll">${extras.map(x => `<button type="button" class="mchip" data-extra="${x.id}|${esc(m)}">${esc(tr(x.label))}</button>`).join('')}</div></div>` : '');
@@ -1303,7 +1310,7 @@ function renderPlanToday() {
   if (!t) { box.innerHTML = `${head}<p class="muted small" style="margin:0">${tr('Set your targets above and the app builds your plan.')}</p>`; return; }
   if (t.proteinHeld && !base?.byCoach) { box.innerHTML = `${head}<p class="muted small" style="margin:0" id="planTodayHeld">${esc(PLAN_HELD)}</p>`; return; }
   if (!base) { box.innerHTML = `${head}<div class="row" style="gap:8px;align-items:center"><p class="muted small" style="margin:0;flex:1">${tr('No meal plan yet.')}</p><button type="button" class="ghost" data-plan="start">${tr('Make my diet plan')}</button></div>`; return; }
-  const today = viewDays === 0, plan = today ? dayPlan() : base, L = N.dayTotals(F().log, viewT()).items;
+  const today = viewDays === 0, plan = today ? dayPlan() : base, L = dayItems();
   const meals = (plan?.meals || []).map((m, mi) => ({ m, mi, o: m.options?.[0] })).filter(x => x.o || x.m.out);
   const status = ({ m }) => {
     if (viewDays < 0) return { k: 'plan', label: tr('Planned') };
@@ -1747,7 +1754,7 @@ function addEntry(ref, opts, source, extra = {}) {
 }
 function editEntry(id) {
   const it = byId(id); if (!it) return;
-  if (!N.lookup(it.ref)) return ctx.toast('This food came from an online search and isn\'t stored on your phone. Remove it and search again to change it.');
+  if (!N.lookup(it.ref)) return ctx.toast(it.ref?.t === 'indb' ? 'This recipe is no longer in the app\'s food list, so its amount can\'t be changed. Its saved figures still count.' : 'This food came from an online search and isn\'t stored on your phone. Remove it and search again to change it.');
   if (snap?.ids?.includes(id)) snap.touched = true; // their correction wins over QK's double-check
   const custom = it.name !== N.lookup(it.ref)?.name ? it.name : null; // a place item keeps its own name
   const weigh = it.source === 'photo' && it.ref.t === 'dish';
@@ -2997,7 +3004,7 @@ function welcomeBack() {
 
 /* ---------- Fewer taps: your usual meals, saved meals, copy, extras ---------- */
 const EXTRA_BY_ID = Object.fromEntries(EXTRAS.map(x => [x.id, x])), PROTEIN_BY_ID = Object.fromEntries(PROTEIN_IDEAS.map(x => [x.id, x]));
-const dayItems = () => N.dayTotals(F().log, viewT()).items;
+const dayItems = () => { const d = N.dayTotals(F().log, viewT()); return [...d.items, ...d.later]; }; // later: put in for later today, still hers to change or remove
 let removePending = null, addPending = null;
 // A correction being shown: { q, id (the entry, once known), answer (to "pot or share", "each or total") }. fixSkip:
 // the words she said are a new food after all.
@@ -3036,6 +3043,9 @@ const lastAtOf = meal => { const its = dayItems().filter(e => e.meal === meal); 
 function logItems(items, source, keepMeals = false) {
   const meal = nowMeal();
   for (const it of items) if (N.lookup(it.ref)) addEntry(it.ref, { ...it.opts }, source, { name: it.name !== N.lookup(it.ref)?.name ? it.name : null, official: it.official, meal: keepMeals ? it.meal : (viewDays ? it.meal || meal : meal) });
+  // A food this build doesn't hold (an online result, or a recipe left out: tools/indb.json, audit E05) is named, never dropped in silence.
+  const gone = items.filter(it => !N.lookup(it.ref)).map(it => it.name).filter(Boolean);
+  if (gone.length) queueMicrotask(() => ctx.toast(`Not added: ${gone.join(', ')}. ${gone.length > 1 ? 'They are' : 'It is'} not in the app's food list. Search to add ${gone.length > 1 ? 'them' : 'it'} again.`));
   ctx.persist();
 }
 /** The correction on the card, accepted: the one entry is rebuilt with its new options, in place. */
@@ -3292,7 +3302,7 @@ export function dayFigures(key, now = Date.now()) {
   const noCal = NOCAL.on(ctx.S); // prefs or the sign-up "Hide calories" choice (js/nocal.js on())
   let kcal = null;
   if (!noCal && N.targets(ctx.S.profile)) {
-    const eaten = back >= 0 ? Math.round(N.dayTotals(F().log, Date.parse(key + 'T12:00')).kcal) : null;
+    const eaten = back >= 0 ? Math.round(N.dayTotals(F().log, Date.parse(key + 'T12:00'), now).kcal) : null;
     // Today and planned days: the target for that date. Past days: unknown (no stored record of an old target, and
     // today's is never applied to an old day).
     const target = back <= 0 ? dayT(back)?.kcal ?? null : null;

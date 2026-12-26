@@ -8,6 +8,7 @@
 //     true = the client tapped it; 'steps' / 'food' = ticked by the app (Apple Health steps, food-log protein)
 //   synced to the coach:          { list, log (last 14 days) }  (numbers and labels only)
 
+import { eatenEntries } from './fooddays.js';
 
 export const MAX_HABITS = 8;
 export const dayKey = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
@@ -79,26 +80,36 @@ export function applyAssignment(store, assignment, now = Date.now()) {
   const list = a.habits.map(h => {
     const ch = old[h.id]?.changed, keep = ch && String(ch.to) === String(h.target);
     if (ch && !keep) stepOff[h.id] = dayKey(now);
-    return { ...h, since: old[h.id]?.since || dayKey(now), ...(keep ? { changed: ch } : {}) };
+    const prev = old[h.id], was = prev && String(prev.target) !== String(h.target) ? withWas(prev, now) : prev?.was; // what earlier days are read against (targetOn)
+    return { ...h, since: prev?.since || dayKey(now), ...(keep ? { changed: ch } : {}), ...(was?.length ? { was } : {}) };
   });
   return { ...cur, list, at: a.at, note: a.note, log: cur.log || {}, remind: cur.remind || { on: false, time: '20:00' }, ...(Object.keys(stepOff).length ? { stepOff } : {}) };
 }
 
 /** Protein grams logged per day from the food log (S.food.log): { 'YYYY-MM-DD': grams }. */
-export function proteinByDay(log) {
+export function proteinByDay(log, now = Date.now()) {
   const out = {};
-  for (const e of Array.isArray(log) ? log : []) { const g = +e?.protein; if (e?.at && g > 0) { const k = dayKey(e.at); out[k] = (out[k] || 0) + g; } }
+  // Only food that was really eaten (js/fooddays.js eatenEntries): a deleted, draft, future or repeated entry never ticks a habit (audit J11).
+  for (const e of eatenEntries(log, now)) if (e.protein > 0) { const k = dayKey(e.at); out[k] = (out[k] || 0) + e.protein; }
   return out;
 }
 
 /** The protein goal for a habit: the number QK set, else the client's own protein target from the app. */
 export const proteinGoal = (h, proteinTarget) => Number(h.target) || Number(proteinTarget) || null;
+/** The target a habit had on a day (26 Dec 2026, audit J14): a day before the target changed is read against the one it
+ *  had then. h.was: [{ until: first day of the next target, target }] (oldest first), kept on every change. */
+export function targetOn(h, day) {
+  const w = (h.was || []).find(x => x?.until && day < x.until); if (w) return w.target;
+  return h.changed?.at && day < h.changed.at && h.changed.from != null && !(h.was || []).length ? h.changed.from : h.target;
+}
+const withWas = (h, now) => [...(h.was || []), { until: dayKey(now), target: h.target ?? null }].slice(-6);
 
 /** Reached without a tap: steps from Apple Health at the target, or protein from the food log at the target.
- *  opts = { steps: { day: count }, protein: { day: grams }, proteinTarget: grams | null } (any part may be missing). */
-export function autoHit(h, day, { steps = {}, protein = {}, proteinTarget = null } = {}) {
-  if (h.kind === 'steps') return Number(steps?.[day]) >= Number(h.target);
-  if (h.kind === 'protein') { const g = proteinGoal(h, proteinTarget); return !!g && Number(protein?.[day]) >= g; }
+ *  opts = { steps: { day: count }, protein: { day: grams }, proteinTarget: grams | null, goals: { day: grams } } (any part
+ *  may be missing). goals: her own protein target as it was on earlier days (store.goals, written by autoTick). */
+export function autoHit(h, day, { steps = {}, protein = {}, proteinTarget = null, goals = null } = {}) {
+  if (h.kind === 'steps') return Number(steps?.[day]) >= Number(targetOn(h, day));
+  if (h.kind === 'protein') { const g = proteinGoal({ target: targetOn(h, day) }, goals?.[day] ?? proteinTarget); return !!g && Number(protein?.[day]) >= g; }
   return false;
 }
 
@@ -125,23 +136,39 @@ export function toggle(log = {}, day, id) {
  * Habits reached on their own today (steps from Apple Health, protein from the food log) get written into the log as
  * 'steps' / 'food', so the coach sees the tick. A 'food' tick is taken back if a deleted meal drops protein under the
  * target again; a tap (true) is never touched. Old callers pass a steps map as the second argument.
+ * 26 Dec 2026 (audit J14): the last RECONCILE_DAYS days are checked too, not only today, so a meal edited, added or
+ * deleted on an earlier day corrects the tick the app itself wrote (and the coach's copy), against the target that day
+ * had. No protein feed or no target at all is unknown and changes nothing.
  */
+export const RECONCILE_DAYS = 14; // the same 14 days forSync sends
 export function autoTick(store, opts = {}, now = Date.now()) {
   if (!store?.list?.length) return { store, ticked: [], unticked: [] };
-  const o = opts && (opts.steps || opts.protein || opts.proteinTarget != null) ? opts : { steps: opts || {} };
-  const day = dayKey(now), ticked = [], unticked = [];
-  let log = store.log || {};
-  const set = (id, v) => { const d = { ...(log[day] || {}) }; if (v) d[id] = v; else delete d[id]; log = { ...log, [day]: d }; if (!Object.keys(d).length) { log = { ...log }; delete log[day]; } };
-  for (const h of store.list) {
-    const cur = log[day]?.[h.id], hit = autoHit(h, day, o);
-    if (!cur && hit) { set(h.id, h.kind === 'protein' ? 'food' : 'steps'); ticked.push(h.id); }
-    else if (cur === 'food' && !hit) { set(h.id, null); unticked.push(h.id); }
-    // A same-day correction to the step count (a duplicate import removed, a watch re-sync) takes the app's tick back
-    // too, like a deleted meal does for protein (13 Dec 2026 review, mind.md M06). Only on a real lower reading: a
-    // missing feed is unknown and leaves the tick alone. A tap (true) is never touched.
-    else if (cur === 'steps' && !hit && reading(o.steps, day) != null) { set(h.id, null); unticked.push(h.id); }
+  const o = opts && (opts.steps || opts.protein || opts.proteinTarget != null) ? { ...opts } : { steps: opts || {} };
+  const today = dayKey(now), ticked = [], unticked = [], past = [];
+  let log = store.log || {}, goals = store.goals || {};
+  if (o.proteinTarget > 0 && goals[today] !== o.proteinTarget && store.list.some(h => h.kind === 'protein')) {
+    const from = daysBack(now, RECONCILE_DAYS); goals = { ...Object.fromEntries(Object.entries(goals).filter(([k]) => k >= from)), [today]: o.proteinTarget };
   }
-  return { store: ticked.length || unticked.length ? { ...store, log } : store, ticked, unticked };
+  o.goals = goals;
+  const set = (day, id, v) => { const d = { ...(log[day] || {}) }; if (v) d[id] = v; else delete d[id]; log = { ...log, [day]: d }; if (!Object.keys(d).length) { log = { ...log }; delete log[day]; } };
+  for (let i = RECONCILE_DAYS - 1; i >= 0; i--) {
+    const day = daysBack(now, i), isToday = day === today;
+    for (const h of store.list) {
+      if (h.since && day < h.since) continue;
+      const cur = log[day]?.[h.id], hit = autoHit(h, day, o);
+      const tick = () => { set(day, h.id, h.kind === 'protein' ? 'food' : 'steps'); isToday ? ticked.push(h.id) : past.push({ day, id: h.id, done: true }); };
+      const untick = () => { set(day, h.id, null); isToday ? unticked.push(h.id) : past.push({ day, id: h.id, done: false }); };
+      // Her own "not done" (false) is an answer, like a tap: only an empty day is filled in.
+      if (cur === undefined && hit) tick();
+      else if (cur === 'food' && !hit && opts?.protein && proteinGoal({ target: targetOn(h, day) }, goals[day] ?? o.proteinTarget)) untick();
+      // A same-day correction to the step count (a duplicate import removed, a watch re-sync) takes the app's tick back
+      // too, like a deleted meal does for protein (13 Dec 2026 review, mind.md M06). Only on a real lower reading: a
+      // missing feed is unknown and leaves the tick alone. A tap (true) is never touched.
+      else if (cur === 'steps' && !hit && reading(o.steps, day) != null) untick();
+    }
+  }
+  const newGoals = goals !== store.goals && Object.keys(goals).length > 0, changed = newGoals || ticked.length + unticked.length + past.length > 0;
+  return { store: changed ? { ...store, log, ...(newGoals ? { goals } : {}) } : store, ticked, unticked, past, changed };
 }
 
 /**
@@ -154,10 +181,10 @@ export function autoTick(store, opts = {}, now = Date.now()) {
  *   unknown   no reading (no data, no permission, the feed stopped) or a manual habit with no tick: silence is never a miss
  *   paused    a travel or illness pause
  */
-export function dayState(h, day, log = {}, { steps = {}, protein = {}, proteinTarget = null, pauses = [], now = Date.now(), lastImport = {} } = {}) {
+export function dayState(h, day, log = {}, { steps = {}, protein = {}, proteinTarget = null, goals = null, pauses = [], now = Date.now(), lastImport = {} } = {}) {
   if (h.since && day < h.since) return null;
   if (paused(pauses, day)) return 'paused';
-  const o = { steps, protein, proteinTarget };
+  const o = { steps, protein, proteinTarget, goals };
   if (isDone(h, day, log, o)) return 'complete';
   if (log[day]?.[h.id] === false) return 'missed';
   const measured = h.kind === 'steps' || h.kind === 'protein';
@@ -176,8 +203,8 @@ export function dayState(h, day, log = {}, { steps = {}, protein = {}, proteinTa
  * (observed) and the coverage, so a rate is never shown without how much of the week it rests on.
  * opts.lastImport = { steps: ms, protein: ms }: when each feed last brought in valid data (optional).
  */
-export function habitStats(list = [], log = {}, { now = Date.now(), days = 7, steps = {}, protein = {}, proteinTarget = null, pauses = [], lastImport = {} } = {}) {
-  const o = { steps, protein, proteinTarget };
+export function habitStats(list = [], log = {}, { now = Date.now(), days = 7, steps = {}, protein = {}, proteinTarget = null, goals = null, pauses = [], lastImport = {} } = {}) {
+  const o = { steps, protein, proteinTarget, goals };
   // Local calendar days, oldest first: seven distinct dates whatever the clock does (DST, 23:10 schedules).
   const keys = Array.from({ length: days }, (_, i) => daysBack(now, days - 1 - i));
   const off = k => paused(pauses, k);
@@ -273,19 +300,20 @@ export function stepTarget(h, dir, { proteinTarget = null, weightKg = null } = {
 /**
  * Suggestions for the client, at most one per habit: [{ id, dir: 'up'|'down', from, to, hit, known, label, text }].
  * opts as habitStats (steps, protein, proteinTarget, lastImport) plus weightKg; store.stepOff = { [id]: day } (a "not
- * now" keeps that habit quiet for 2 weeks); a habit changed (habit.changed.at) or assigned in the last 2 weeks waits.
+ * now" keeps that habit quiet for 2 weeks); holds: { [kind]: true } while a hold covers that kind (js/habits-ui.js holdsFor):
+ * no harder step is offered then, an easier one still is (26 Dec 2026, audit J07); a habit changed (habit.changed.at) or assigned in the last 2 weeks waits.
  */
-export function stepOffers(store, { now = Date.now(), steps = {}, protein = {}, proteinTarget = null, lastImport = {}, weightKg = null } = {}) {
+export function stepOffers(store, { now = Date.now(), steps = {}, protein = {}, proteinTarget = null, lastImport = {}, weightKg = null, holds = {}, goals = store?.goals || null } = {}) {
   const out = [], pauses = store?.pauses || [], log = store?.log || {};
   for (const h of store?.list || []) {
     if (h.adapt === false || !STEP_DEF[h.kind]) continue;
     if (daysSince(now, h.since) < ADAPT.days || daysSince(now, h.changed?.at) < ADAPT.days || daysSince(now, store?.stepOff?.[h.id]) < ADAPT.quiet) continue;
     // The 14 finished days before today (today isn't over, so it can't count as a miss).
     const keys = Array.from({ length: ADAPT.days }, (_, i) => daysBack(now, ADAPT.days - i)).filter(k => (!h.since || k >= h.since) && !paused(pauses, k));
-    const states = keys.map(k => dayState(h, k, log, { steps, protein, proteinTarget, pauses, now, lastImport }));
+    const states = keys.map(k => dayState(h, k, log, { steps, protein, proteinTarget, goals, pauses, now, lastImport }));
     const hit = states.filter(x => x === 'complete').length, known = states.filter(x => x === 'complete' || x === 'missed' || x === 'partial').length;
     if (known < ADAPT.minKnown) continue;
-    const share = hit / known, dir = share >= ADAPT.high ? 'up' : share < ADAPT.low ? 'down' : null; if (!dir) continue;
+    const share = hit / known, dir = share >= ADAPT.high ? 'up' : share < ADAPT.low ? 'down' : null; if (!dir || (dir === 'up' && holds[h.kind])) continue;
     const to = stepTarget(h, dir, { proteinTarget, weightKg }); if (to == null) continue;
     const from = h.kind === 'protein' ? proteinGoal(h, proteinTarget) : h.target, label = habitLabel({ ...h, target: to }), was = habitLabel(h);
     const text = dir === 'up'
@@ -296,8 +324,9 @@ export function stepOffers(store, { now = Date.now(), steps = {}, protein = {}, 
   return out;
 }
 /** The client tapped the suggestion: the habit's target changes, marked as their choice so the coach sees it. */
-export function acceptStep(store, offer, now = Date.now()) {
-  const list = (store?.list || []).map(h => (h.id === offer.id ? { ...h, target: offer.to, changed: { at: dayKey(now), from: offer.from ?? null, to: offer.to, dir: offer.dir, by: 'client' } } : h));
+export function acceptStep(store, offer, now = Date.now(), { holds = {} } = {}) {
+  if (offer.dir === 'up' && holds[offer.kind]) return store; // a hold that started after the offer was drawn
+  const list = (store?.list || []).map(h => (h.id === offer.id ? { ...h, was: withWas(h.target == null ? { ...h, target: offer.from ?? null } : h, now), target: offer.to, changed: { at: dayKey(now), from: offer.from ?? null, to: offer.to, dir: offer.dir, by: 'client' } } : h));
   return { ...store, list };
 }
 /** "Not now": no suggestion for this habit for 2 weeks. */

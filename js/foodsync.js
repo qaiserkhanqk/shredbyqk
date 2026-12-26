@@ -9,7 +9,7 @@ import { phaseOf, intervalOf, weekPattern, breakKcal } from './phase.js';
 import { targets } from './nutrition.js';
 import { patternsFromState } from './daytags.js';
 import { coachNote, currentNote } from './weeknote.js';
-import { entryCounts, classifyRow, summarize, LABEL, STATUS } from './fooddays.js';
+import { eatenEntries, classifyRow, summarize, LABEL, STATUS } from './fooddays.js';
 
 const r = v => Math.round(v || 0);
 /** [J] How far back a day edited offline is still re-sent: two months (older edits stay on the phone only). */
@@ -28,12 +28,14 @@ export function foodDayRows(uid, S, now = Date.now(), days = 8) {
   // review, coach.md C2: the server kept a 150 kcal item). Only a member who never had a food log sends nothing.
   const f = S.food; if (!f || (!Array.isArray(f.log) && !Object.keys(f.water || {}).length)) return [];
   const byKey = new Map();
-  for (const e of f.log || []) if (entryCounts(e)) { const k = dayKey(e.at); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(e); }
+  for (const e of eatenEntries(f.log, now)) { const k = dayKey(e.at); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(e); }
   const rowFor = k => {
     const items = byKey.get(k) || [], water = f.water?.[k] || 0, steps = f.steps?.[k] || null;
-    const sum = key => items.reduce((a, e) => a + (e[key] || 0), 0);
-    return { client_id: uid, at: k, kcal: r(sum('kcal')), protein: r(sum('protein')), carbs: r(sum('carbs')), fat: r(sum('fat')), water, steps,
-      items: items.map(e => ({ meal: e.meal, name: e.name, label: e.label, kcal: r(e.kcal), src: e.source })),
+    // A figure nobody knows is sent as null, never 0 (audit J12). With some items known, the total is the known part and
+    // the items say which are missing. An empty day still sends 0: that is what clears the coach's copy.
+    const sum = key => (!items.length ? 0 : items.some(e => e[key] != null) ? r(items.reduce((a, e) => a + (e[key] ?? 0), 0)) : null);
+    return { client_id: uid, at: k, kcal: sum('kcal'), protein: sum('protein'), carbs: sum('carbs'), fat: sum('fat'), water, steps,
+      items: items.map(e => ({ meal: e.meal, name: e.name, label: e.label, kcal: e.kcal == null ? null : r(e.kcal), src: e.source, ...(e.protein == null ? { noProtein: true } : {}) })),
       // "I didn't log everything this day" (js/food.js S.food.incomplete): the coach's summary never reads it as a low day.
       incomplete: !!f.incomplete?.[k] };
   };
@@ -109,7 +111,7 @@ export function foodWeekSummary(S, now = Date.now()) {
         if (w?.cancels) ph.weekends = { weekday: w.weekday, weekend: w.weekend, avg: w.avg, maintenance: w.maintenance }; }
       return ph;
     })(),
-    kcal: r(rep.avg.kcal), protein: r(rep.avg.protein), vegFruit: r(rep.avg.vegFruit), water: rep.water.avg == null ? null : Math.round(rep.water.avg * 10) / 10, steps: rep.steps,
+    kcal: r(rep.avg.kcal), protein: rep.logged && rep.avg.protein == null ? null : r(rep.avg.protein), vegFruit: r(rep.avg.vegFruit), water: rep.water.avg == null ? null : Math.round(rep.water.avg * 10) / 10, steps: rep.steps,
     // 25 Dec 2026 (Twin brief 05): in pregnancy, breastfeeding and recovery after a birth there is no calorie target to
     // show while the stage's rule is unsigned (js/nutrition-targets.js stageTrack), so none goes to the coach or the chat either.
     target: rep.target ? { kcal: targets(S.profile || {})?.trackOnly ? null : rep.target.kcal, protein: rep.target.protein } : null,

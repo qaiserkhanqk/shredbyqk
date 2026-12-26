@@ -16,7 +16,8 @@ import { allWeights } from './adapt.js';
 import { readOutsideWorkouts, canReadHealth } from './health.js';
 import { cloudOn } from './cloud-config.js';
 import { LIB } from './library.js';
-import { runOffer, applyOffer, choiceToday, choose } from './run-offer.js'; // build 2, 23 Dec 2026: a changed day is offered, never applied in silence
+import { runOffer, applyOffer, banRuns, choiceToday, choose } from './run-offer.js'; // build 2, 23 Dec 2026: a changed day is offered, never applied in silence
+import { runStop, runBan } from './run-guard.js'; // 26 Dec 2026 (audit M01): asked for the whole week and again at the Start tap
 import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 
 let ctx = { S: {}, persist() {}, toast() {}, say() {}, go() {} };
@@ -70,17 +71,26 @@ function hyPaceCard() {
   const o = paceOffer(S()); if (!o) return '';
   return `<div class="stack" id="hyPaceOffer"><b>${esc(o.title)}</b><p class="small" style="margin:0">${esc(o.text)}</p><div class="btn-row"><button type="button" class="ghost" id="hyPaceNo">Not now</button><button type="button" class="cta" id="hyPaceYes">Update</button></div></div>`;
 }
+/** What the safety decision says about running now. A hook that fails is "not known" (null), never "clear". */
+function guardNow() {
+  if (!ctx.runGuard) return { level: readinessLevel() }; // no app around it (tests, previews)
+  try { return ctx.runGuard() || { gate: null }; } catch (e) { console.warn('run guard', e); return { gate: null }; }
+}
+/** The week under a "no running" limit: no run on any day, and the week's own totals say so (audit M01). */
+function banWeek(w, guards) {
+  if (!runBan(guards)) return w;
+  const days = w.days.map(d => (d.items.some(s => s.kind === 'run') ? { ...d, items: banRuns(d.items, guards), why: [] } : d));
+  return { ...w, days, runKm: 0, hardDays: days.filter(d => d.items.some(s => s.hard)).length, noRun: true };
+}
 export function currentWeek() {
   const h = HY(); if (!h) return null;
   // The calendar solver lays out the week (weekly preferences in h.prefs, when set); the list, gymFor and todayGym all read this one week.
-  const w = weekFor(h), td = todayDow(), none = { w, note: '', offer: null, state: 'none', pairs: [] };
+  const g = guardNow(), planned = weekFor(h), w = banWeek(planned, g.guards), td = todayDow(), none = { w, note: '', offer: null, state: 'none', pairs: [] };
   // 23 Dec 2026 (build 2): the day used to change by itself from the check-in. QK's rule (22 Dec): a poor check-in OFFERS
   // an easier day. Now today changes at once only for a hold, a sore-area swap or a condition; anything else waits for
   // her tap, for today only (S.runOffer, js/run-offer.js). Heat, Ramadan and the rehab light are read here too.
-  let g = null; try { g = ctx.runGuard?.() || null; } catch { g = null; }
-  g ||= { level: readinessLevel() };
-  const items = w.days[td].items.map(s => (s.kind === 'run' ? { ...s, key: s.id } : s));
-  let o = null; try { o = runOffer(g, items); } catch { o = null; }
+  const items = planned.days[td].items.map(s => (s.kind === 'run' ? { ...s, key: s.id } : s));
+  const o = runOffer(g, items);
   if (!o) return none;
   const choice = choiceToday(S(), H.isoDate(Date.now()), o.reason), size = s => (s.km ? `${s.km} km` : '');
   if (o.reason === 'adjust' || o.reason === 'recover') { // the hybrid week can also MOVE a hard session to a later day (js/hybrid.js adjustDay)
@@ -177,7 +187,7 @@ function weekHtml() {
   if (!HY()) { const keep = S().hybrid; S().hybrid = draft(); const h = setupHtml().replace('Change your hybrid week', 'Build your hybrid week').replace('Update my week', 'Make my week'); S().hybrid = keep; return h; }
   const cw = currentWeek(), { w, note } = cw, td = todayDow();
   const tag = s => `${s.slot ? `<span class="hy-tag">${s.slot === 'am' ? 'Morning' : 'Evening'}</span>` : ''}${s.hard ? '<span class="hy-tag hard">Hard</span>' : ''}${s.kind === 'gym' && s.legs === 'heavy' ? '<span class="hy-tag">Heavy legs</span>' : ''}`;
-  return `<div class="card stack" id="hyWeekCard"><div class="row" style="justify-content:space-between"><span class="eyebrow">Week ${w.week}${w.deload ? ' · lighter week' : w.taper ? ' · taper' : ''} · ${esc(w.runGoal)}</span><button type="button" class="linkbtn" id="hyEdit">Change</button></div>
+  return `<div class="card stack" id="hyWeekCard"><div class="row" style="justify-content:space-between"><span class="eyebrow">Week ${w.week}${w.deload ? ' · lighter week' : w.taper ? ' · taper' : ''} · ${esc(w.noRun ? 'No running for now' : w.runGoal)}</span><button type="button" class="linkbtn" id="hyEdit">Change</button></div>
     ${note ? `<p class="small" id="hyReadyNote" style="margin:0"><b>${esc(note)}</b></p>` : ''}${offerHtml(cw)}
     ${(c => (c?.note ? `<p class="small" id="hyLogCheck" style="margin:0"><b>${esc(c.note)}</b></p>` : ''))(hyLogCheck(w))}
     ${(o => (o?.note ? `<p class="small" id="hyLoadNote" style="margin:0">${esc(o.note)} <span class="muted">${esc(o.caveat)}</span></p>` : ''))(hyLoadOffer(w))}
@@ -196,7 +206,7 @@ export function trainCardHtml() {
   if (!HY()) return `<button type="button" class="prog-line" id="hyTrainLine" aria-label="Your programme: Hybrid athlete. Build your week."><span><span class="eyebrow">Your programme · Hybrid athlete</span><b>Build your hybrid week</b><span class="muted small">Pick a running goal and gym or sport; the app puts both into one week</span></span><span class="chev" aria-hidden="true">›</span></button>`;
   const cw = currentWeek(), { w, note } = cw, td = todayDow(), today = w.days.find(d => d.dow === td);
   const list = d => d.items.length ? d.items.map(s => `${esc(s.title)}${s.hard ? ' (hard)' : ''}`).join(' + ') : '<span class="muted">Rest</span>';
-  return `<button type="button" class="prog-line" id="hyTrainLine" aria-label="Your programme: Hybrid athlete. Opens the hybrid week."><span><span class="eyebrow">Your programme · Hybrid athlete · week ${w.week}${w.deload ? ' · lighter week' : ''}</span><b>${esc(w.runGoal)}</b>
+  return `<button type="button" class="prog-line" id="hyTrainLine" aria-label="Your programme: Hybrid athlete. Opens the hybrid week."><span><span class="eyebrow">Your programme · Hybrid athlete · week ${w.week}${w.deload ? ' · lighter week' : ''}</span><b>${esc(w.noRun ? 'No running for now' : w.runGoal)}</b>
     <span class="muted small">About ${w.runKm} km running · ${w.hardDays} hard day${w.hardDays === 1 ? '' : 's'} this week · today: ${today?.items.length ? today.items.map(s => esc(s.title)).join(' + ') : 'rest'}</span></span><span class="chev" aria-hidden="true">›</span></button>
     ${note ? `<p class="small" style="margin:0"><b>${esc(note)}</b></p>` : ''}${offerHtml(cw)}
     ${startHtml(today)}
@@ -244,6 +254,10 @@ let rec = null; // { r, watch, native, startedAt, manualPause, resumeNext, last,
 const geo = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.Geolocation) || null;
 function recordHtml() {
   const minor = !Z.canShareLocation(S().profile) && +S().profile?.age > 0;
+  const stop = rec ? '' : runStop(guardNow()); // no Start under a hold or a "no running" limit; a run already done can still be logged
+  if (stop) return `<div class="card stack" id="hyRecHeld"><b>No run to start today</b><span class="small">${esc(stop)}</span>
+    ${canReadHealth() ? '<button type="button" class="ghost" id="hyHealthImport">Import runs from Apple Health</button>' : ''}
+    <button type="button" class="linkbtn" id="hyManual">Log a run you already did</button></div>`;
   if (!rec) return `<div class="card stack" id="hyRecIntro"><b>Record a run</b>
     <span class="small">Uses your phone's GPS while this screen is open: distance, time, pace, km splits read out by QK, and the route.</span>
     <span class="muted small">Your route is saved on this phone only. Nothing is shared unless you choose to share a run, and even then the map stays off unless you turn it on. ${minor ? 'Because you are under 18, your location is never shared.' : ''} Keep the screen on and the app open: recording pauses if you switch apps or lock the phone.</span>
@@ -459,12 +473,12 @@ document.addEventListener('click', async e => {
   if (hc && saveConflict) { const c = saveConflict.choices[+hc.dataset.hychoice]; if (!c) return; saveConflict = null; S().hybridDraft = c.draft; return trySave(c.draft); }
   if (id === 'hySave') return trySave(readSetupInto(draft()));
   if (id === 'hyEdit') { S().hybridDraft = structuredClone(h); return drawSetupWith(S().hybridDraft); }
-  if (id === 'hyRecStart') { S().runGearDefault = $('#hyRecGear')?.value || ''; return startRec(); }
+  if (id === 'hyRecStart') { const stop = runStop(guardNow()); if (stop) { ctx.toast(stop); return renderHybrid(); } S().runGearDefault = $('#hyRecGear')?.value || ''; return startRec(); }
   if (id === 'hyRecPause' && rec) { rec.manualPause = !rec.manualPause; if (!rec.manualPause) { rec.resumeNext = true; rec.seg++; } ctx.say(rec.manualPause ? 'Paused.' : 'Resumed.'); return renderHybrid(); }
   if (id === 'hyRecStop' && rec) { stopWatch(); const st = rec.state || { distM: 0, movingSec: 0 }; rec.done = { distM: st.distM, movingSec: st.movingSec }; ctx.say(`Run finished. ${km(st.distM)} kilometres.`); return renderHybrid(); }
   if (id === 'hyRecDiscard') { rec = null; return renderHybrid('record'); }
   if (id === 'hyRecSave' && rec) { const run = saveRun(rec.r.points, { title: $('#hyRunName').value, rpe: +$('#hyRpe').value, gearId: rec.gear }); rec = null; openRun = run.id; return renderHybrid('run'); }
-  if (id === 'hyManual') { const k = +prompt('Distance in km?', '5'); const m = String(prompt('Time (min:sec)?', '30:00') || '').match(/^(\d+)[:.](\d{1,2})$/); if (!(k > 0) || !m) return; const run = saveRun([], { title: 'Run', rpe: 5, source: 'manual', extra: { distM: Math.round(k * 1000), movingSec: +m[1] * 60 + +m[2], elapsedSec: +m[1] * 60 + +m[2] } }); openRun = run.id; return renderHybrid('run'); }
+  if (id === 'hyManual') { const k = +prompt('Distance in km?', '5'); const m = String(prompt('Time (min:sec)?', '30:00') || '').match(/^(\d+)[:.](\d{1,2})$/); if (!(k > 0) || !m || +m[2] > 59) return; const run = saveRun([], { title: 'Run', rpe: 5, source: 'manual', extra: { distM: Math.round(k * 1000), movingSec: +m[1] * 60 + +m[2], elapsedSec: +m[1] * 60 + +m[2] } }); openRun = run.id; return renderHybrid('run'); }
   if (id === 'hyHealthImport') { const ws = await readOutsideWorkouts(60); if (!ws) return ctx.toast('Apple Health did not allow reading workouts. Turn it on in Settings → Health.');
     let n = 0; for (const w of ws.filter(x => x.activity === 'running' && !x.mine)) { const rid = `hk${Math.round(w.start)}`; if (RUNS().some(r => r.id === rid)) continue; RUNS().push({ id: rid, at: w.start, title: `Run from ${w.sourceName || 'Apple Health'}`, source: 'health', distM: Math.round((w.km || 0) * 1000), movingSec: Math.round(w.mins * 60), elapsedSec: Math.round(w.mins * 60), private: true, photos: [] }); n++; }
     ctx.persist(); ctx.toast(n ? `${n} run${n === 1 ? '' : 's'} imported.` : 'No new runs in Apple Health.'); return renderHybrid('runs'); }

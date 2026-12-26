@@ -15,6 +15,7 @@ import { gzipSync, brotliCompressSync, constants as Z } from 'node:zlib';
 import { strip, stripCss } from './lib/strip-js.mjs';
 import { buildIdFrom } from '../js/build.js';
 import policy from './lib/policy-gaps.cjs';
+import indb from './lib/indb-switch.cjs'; // tools/indb.json: the INDB recipes in or out
 
 const root = new URL('..', import.meta.url).pathname;
 const preview = process.argv.includes('--preview'), to = process.argv.slice(2).find(a => !a.startsWith('--'));
@@ -27,6 +28,7 @@ if (unfinished.length) { console.error(policy.refusal(unfinished)); if (!preview
 const ITEMS = ['index.html', 'coach.html', 'privacy.html', 'manifest.webmanifest', 'sw.js', 'app-status.json', '_headers', 'css', 'js', 'vendor', 'models', 'audio', 'icons', 'img', 'data', 'print', 'media', 'fonts'];
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
 for (const it of ITEMS) if (existsSync(root + it)) cpSync(root + it, out + it, { recursive: true });
+if (!indb.applyIndb(out)) console.log('INDB recipes left out (tools/indb.json)');
 
 const files = []; const walk = d => { for (const f of readdirSync(d)) { const p = join(d, f); statSync(p).isDirectory() ? walk(p) : files.push(p); } };
 walk(out + 'js'); walk(out + 'css'); files.push(out + 'sw.js');

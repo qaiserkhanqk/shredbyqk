@@ -9,6 +9,7 @@
 // Bloods and cycle come through an adapter (getBloodsSignals / getCycleSignals, built on branch claude/fx-bloodsplan);
 // until those exist the adapter returns empty and those rules simply never fire.
 // Pure apart from reading the adapters; tests/daybrain.test.mjs. Rules: js/brain-rules.js. Decision: js/brain-today.js.
+import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import { loadSpike, dayKey } from './load.js';
 import { spikeOf } from './loadone.js';
 import { addDays, nightSleepMin, clockMin, clockSpread } from './health.js';
@@ -252,7 +253,7 @@ export const EA_QUALITY = Object.freeze({ minDays: 5, partial: 0.6 }); // [J] 5 
 /** Food per day for the last `days` days (only days with real logs): { key: { kcal, protein } }. */
 export function foodDays(S, now, days = 7) {
   const out = {}, since = now - days * DAY;
-  for (const e of S.food?.log || []) { if (!(e.at > since && e.at <= now)) continue; const k = dayKey(e.at); const d = (out[k] ||= { kcal: 0, protein: 0 }); d.kcal += +e.kcal || 0; d.protein += +e.protein || 0; }
+  for (const e of eatenEntries(S.food?.log, now)) { if (!(e.at > since)) continue; const k = dayKey(e.at); const d = (out[k] ||= { kcal: 0, protein: 0 }); d.kcal += +e.kcal || 0; d.protein += +e.protein || 0; }
   for (const k of Object.keys(out)) if (out[k].kcal < 300) delete out[k]; // a coffee is not a logged day
   return out;
 }

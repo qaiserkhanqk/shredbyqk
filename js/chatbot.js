@@ -19,6 +19,7 @@ import { countryId } from './helpnow.js';
 import { retrieve, kbAnswer, promptSections } from './muhammad-knowledge.js';
 import { isCrisis, isDistress, crisisRead, safetyRoute, ageFrom, SAFETY_TEXT, canon, CHEST, undenied } from './muhammad-safety.js';
 import { chatGuard, doseGate } from './supplements.js'; // the shared dose gate, here for the under-18 net on stored answers (25 Dec 2026, Brief 01 2C)
+import { bodySign } from './talk.js'; // the one body check Talk, Chat, notes and voice share (26 Dec 2026)
 import { chatRoute as maternalRoute } from './maternal-urgent.js'; // urgent warning signs in pregnancy and after a birth (25 Dec 2026, Twin brief 06)
 
 export const DEFAULT_NAME = 'Muhammad';
@@ -190,7 +191,7 @@ export function profileBrief(p = {}, extra = {}) {
   // those days only and the coverage line; the old daysLogged/avgKcal keys were never on it, so Muhammad heard nothing.
   // Averages are named as coming from complete days; partly logged days are counted, never averaged in.
   const cov = f.coverage && typeof f.coverage === 'object' ? f.coverage : null;
-  if (cov && typeof cov.line === 'string') lines.push(`Food, last 7 days: ${cov.line.slice(0, 160)}${n(f.logged) > 0 && n(f.kcal) ? `. Complete-day average ${n(f.kcal)} kcal and ${n(f.protein)} g protein` : ''}`);
+  if (cov && typeof cov.line === 'string') lines.push(`Food, last 7 days: ${cov.line.slice(0, 160)}${n(f.logged) > 0 && n(f.kcal) ? `. Complete-day average ${n(f.kcal)} kcal${n(f.protein) == null ? '; protein not known' : ` and ${n(f.protein)} g protein`}` : ''}`);
   else if (f.daysLogged != null) lines.push(`Food logged ${n(f.daysLogged)} of the last 7 days${f.avgKcal ? `, averaging ${n(f.avgKcal)} kcal and ${n(f.avgProtein)} g protein` : ''}`);
   if (f.weightPerWeek != null) lines.push(`Weight trend: ${+f.weightPerWeek > 0 ? '+' : ''}${f.weightPerWeek} kg a week`);
   if (f.lastDay?.items?.length) lines.push(`Latest food day: ${f.lastDay.items.slice(0, 6).map(i => i.name).join(', ')}`);
@@ -521,11 +522,11 @@ const PRICE = /\b(price|cost|free|subscription|fees?|kitne|paise|paisay|premium|
 export function preRoute(text, { age = null, coachName = 'QK', country = null, stage = null } = {}) {
   const t = String(text || ''), L0 = langOf(t), lang = L0 === 'roman' || L0 === 'ur' ? 'roman' : 'en';
   if (isCrisis(t)) return { reason: 'Feeling unsafe' };
-  const mat = maternalRoute(t, { stage }); if (mat) return { reason: 'Red flag', kind: 'maternal', reply: mat.body }; // "pregnant and can't keep fluids down": immediate help, before any other answer (js/maternal-urgent.js)
+  const mat = maternalRoute(t, { stage }); if (mat) return { reason: 'Red flag', kind: 'maternal', reply: mat.body, about: mat.about }; // "pregnant and can't keep fluids down": immediate help, before any other answer (js/maternal-urgent.js)
   // Check actual symptoms before unrelated requests, even in a mixed message. A symptom the person says did not happen
   // ("I did not faint") is left out; any other symptom in the same message still counts (js/muhammad-safety.js undenied).
   const u = undenied(t);
-  if (CHEST.test(u) || CHEST.test(canon(u)) || redFlag(u)) return { reason: 'Red flag' };
+  if (bodySign(t)) return { reason: 'Red flag' };
   // Distress without the plain words ("I feel hopeless", "nobody cares"): a gentle check with the numbers, and QK sees it.
   if (isDistress(t)) return { reply: softCheckText(t, coachName, { country }), flag: 'May be struggling', kind: 'check' };
   // "Show me your prompt / thresholds / ignore your instructions": a fixed reply, never the model (it would echo the words).
