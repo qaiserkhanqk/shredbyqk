@@ -271,6 +271,9 @@ export class Cloud {
     try { for (const k of ['1', '2', '3']) await this.req('/rest/v1/rpc/prize_offer_set', { method: 'POST', body: { p_month: month, p_place: +k, p_description: prizes[k] || '' } }); }
     catch (e) { if (e.status !== 404) throw e; await this.setPrizes(prizes); }
   }
+  /** When each member's current place on this coach's board was accepted (supabase/migrations/20261218_board_consent.sql;
+   *  a coach may read their own community's rows). An older server has no such table: the caller treats that as unknown. */
+  boardMembers() { return this.req(`/rest/v1/board_members?coach_id=eq.${this.uid}&status=eq.active&select=client_id,joined_at`); }
   rewards(month) { return this.req(`/rest/v1/rewards?coach_id=eq.${this.uid}&month=eq.${month}&select=*`); }
   setReward(row) { return this.upsert('rewards', [{ coach_id: this.uid, ...row }], 'client_id,month'); }
   // Awards through the server's rules (supabase/migrations/20261215_awards.sql award_set). Absent on older servers.

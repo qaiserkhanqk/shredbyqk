@@ -256,6 +256,9 @@ export function memberFacts(S = {}, { now = Date.now(), tz } = {}) {
   const m = S.membership && ['billing', 'fixture'].includes(S.membership.source) ? S.membership.status || null : null;
   const p = pauseOn(S, today), pause = p ? { kind: p.kind } : null; // a finish older than a newer goal no longer applies
   const goalAt = latestGoalAt(S), fresh = n => n && !(Number.isFinite(n.at) && n.at < goalAt) ? n.choice : null;
+  // 26 Dec 2026 (Codex brief 25 Dec, Phase 5): "Take a break" is an answer with an end date. Once no break covers today
+  // the answer is history: a member who trained after it still read "Paused by agreement" in the coach's report.
+  const current = c => (c === 'pause' && pause?.kind !== 'pause' ? null : c);
   let goalAchieved = !!S.profile?.goalReachedAt;
   try { goalAchieved = goalAchieved || goalStatuses(S, { now, tz }).some(g => g.state === 'achieved'); } catch { /* reporting never breaks */ }
   // 19 Dec 2026 (follow-up Phase 7): the latest answer to "what next?" counts only if no goal was set or changed after
@@ -271,7 +274,7 @@ export function memberFacts(S = {}, { now = Date.now(), tz } = {}) {
     newGoalDaysAgo: newGoal ? daysBetween(keyOf(newGoal, tz), today) : null,
     now, membership: m, serviceExitAt: Number.isFinite(S.serviceExit?.at) ? S.serviceExit.at : null, pause,
     programmeStopped: Number.isFinite(S.measure?.milestones?.exit) && !S.program && !(last && keyOf(S.measure.milestones.exit, tz) < last),
-    goalAchieved, goalChoice: recNext || fresh(S.goalNext) || null,
+    goalAchieved, goalChoice: current(recNext) || current(fresh(S.goalNext)) || null,
     lastActiveDays: last ? daysBetween(last, today) : null,
     returnedAfterDays: spell ? daysBetween(days[i - 1], spell) : null, returnedDaysAgo: spell ? daysBetween(spell, today) : null,
     // 23 Dec 2026 (Codex regression brief, Phase 7): the signed-in account is S.cloud.session.user.id (what

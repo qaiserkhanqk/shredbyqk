@@ -28,7 +28,8 @@ export function phaseOf(period, now = Date.now(), { published = true, tz = DEFAU
 }
 
 /**
- * May this member be proposed for a prize? m: { id, role, optedIn, joinedKey ('YYYY-MM-DD'), activeWeeks, flagged }.
+ * May this member be proposed for a prize? m: { id, role, optedIn, joinedKey ('YYYY-MM-DD'), activeWeeks, flagged,
+ * firstWeek (Monday of the first scored week, used only when no join date is recorded) }.
  * Returns { ok, why }. A coach never wins their own board.
  */
 export function eligibility(m = {}, period, { tz = DEFAULT_TZ } = {}) {
@@ -37,6 +38,14 @@ export function eligibility(m = {}, period, { tz = DEFAULT_TZ } = {}) {
   if (m.role === 'coach') return { ok: false, why: 'Coaches are not eligible.' };
   if (!m.optedIn) return { ok: false, why: 'Not on the board (private).' };
   if (m.flagged) return { ok: false, why: 'A score needs checking first.' };
+  // 26 Dec 2026 (Codex brief 25 Dec, Phase 4C): the first scored week was read as the join date, up to six days too
+  // early (a Sunday join gave the Monday before). Without a recorded date only what the week proves is used: clearly in
+  // time, clearly too late, or not known, which the coach is told.
+  if (!m.joinedKey && m.firstWeek) {
+    const cut = addDays(p.end, -MIN_DAYS_JOINED);
+    if (m.firstWeek <= cut && addDays(m.firstWeek, 6) > cut) return { ok: false, why: `Join date not recorded: it may be less than ${MIN_DAYS_JOINED} days before the month ended. Check it first.` };
+    m = { ...m, joinedKey: m.firstWeek };
+  }
   if (!m.joinedKey || m.joinedKey > addDays(p.end, -MIN_DAYS_JOINED)) return { ok: false, why: `Joined less than ${MIN_DAYS_JOINED} days before the month ended.` };
   if (!(m.activeWeeks >= MIN_ACTIVE_WEEKS)) return { ok: false, why: `Scored in fewer than ${MIN_ACTIVE_WEEKS} weeks this month.` };
   return { ok: true, why: '' };
@@ -48,25 +57,32 @@ export function eligibility(m = {}, period, { tz = DEFAULT_TZ } = {}) {
  * Ties use the published order (brief §7): unrounded score (exact), then weeks with a qualifying action, then the
  * share of planned opportunities completed. Never name, sign-up time, device or extra exercise. A tie still left
  * after that is NOT broken by the app: the slot is marked tie with every tied candidate and the places below wait.
- * Returns { slots, skipped }.
+ * settled (26 Dec 2026, Codex brief 25 Dec, Phase 4A): the month's confirmed or fulfilled awards [{ place, client_id }].
+ * Those places are fixed and those members take no second place; the open places are worked out from everyone else.
+ * Before, settling a first-place tie left second and third waiting for good, because the old tie was still counted.
+ * A withdrawn award is not in the list, so its place opens again.
+ * Returns { slots, skipped }; a fixed place is { place, state: 'settled', client_id }.
  */
-export function proposeAwards(rows = [], members = {}, period, { places = MAX_PLACES, tz = DEFAULT_TZ } = {}) {
+export function proposeAwards(rows = [], members = {}, period, { places = MAX_PLACES, tz = DEFAULT_TZ, settled = [] } = {}) {
   const get = id => (members instanceof Map ? members.get(id) : members[id]) || { id };
   const n = Math.max(1, Math.min(MAX_PLACES, places | 0));
   const skipped = [], ok = [];
+  const fixed = new Map(settled.filter(x => x?.client_id && x.place >= 1).map(x => [+x.place, x.client_id])), won = new Set(fixed.values());
   for (const r of rows) {
-    if (!r || !Number.isFinite(+r.score)) continue;
+    if (!r || !Number.isFinite(+r.score) || won.has(r.client_id)) continue;
     const e = eligibility(get(r.client_id), period, { tz });
     const base = { client_id: r.client_id, score: +r.score, exact: Number.isFinite(+r.exact) ? +r.exact : +r.score, weeks: +r.weeks || 0, planShare: Number.isFinite(+r.planShare) ? +r.planShare : 0 };
     (e.ok ? ok : skipped).push(e.ok ? base : { ...base, why: e.why });
   }
   ok.sort(cmp);
   const slots = []; let i = 0;
-  for (let place = 1; place <= n && i < ok.length; place++) {
+  for (let place = 1; place <= n; place++) {
+    if (fixed.has(place)) { slots.push({ place, state: 'settled', client_id: fixed.get(place) }); continue; }
+    if (i >= ok.length) continue;
     const same = ok.filter(r => cmp(r, ok[i]) === 0);
     if (same.length > 1) { // a tie on this place: the coach decides (rules: shared place or tie-break, QK's choice)
       slots.push({ place, state: 'tie', score: ok[i].score, candidates: same.map(r => r.client_id) });
-      for (let q = place + 1; q <= n; q++) slots.push({ place: q, state: 'waiting', why: `Depends on how the tie for place ${place} is settled.` });
+      for (let q = place + 1; q <= n; q++) slots.push(fixed.has(q) ? { place: q, state: 'settled', client_id: fixed.get(q) } : { place: q, state: 'waiting', why: `Depends on how the tie for place ${place} is settled.` });
       break;
     }
     slots.push({ place, state: 'proposed', client_id: ok[i].client_id, score: ok[i].score, exact: ok[i].exact }); // exact (23 Dec 2026, Codex P8): what decided the place

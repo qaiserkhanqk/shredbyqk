@@ -3,7 +3,10 @@
 // so undoing or editing a set can never leave a stale badge behind.
 // Counted: logged working sets. Not counted: warm-ups (type 'W'), demo and camera-guided practice sets.
 // The very first time an exercise is logged is not a "best" (there is nothing to beat).
-const counts = s => s && !s.demo && !s.guided && s.type !== 'W' && s.reps > 0;
+import { isVoid } from './evidence.js';
+// 26 Dec 2026: nor a deleted, aborted, draft, unconfirmed or invalid set, on either side of the comparison: deleting a
+// lift takes its best away, and a deleted old best no longer blocks a real new one.
+const counts = s => s && !isVoid(s) && !s.guided && s.type !== 'W' && s.reps > 0;
 /** Estimated 1-rep max (Epley), only from sets of 12 reps or fewer, where the estimate holds up reasonably. */
 export const e1rm = (kg, reps) => kg > 0 && reps > 0 && reps <= 12 ? kg * (1 + reps / 30) : 0;
 const EPS = 0.01;

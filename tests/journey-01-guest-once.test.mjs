@@ -96,8 +96,8 @@ const withFood = (srv, uid) => srv.rows('food_days', uid).filter(r => r.items.le
   ok('08 her own guest history does not block her own sign-up', OWN.hasData(S) === true && OWN.claim(S, A) === 'ok' && S.ownerUid === A, { owner: S.ownerUid, keys: OWN.personalKeys(S) });
   USE.accountChanged(S, A);
   const moved = scan(S, { owner: A, visitStart });
-  ok('09 the first action moves to the account and is not counted again', moved === null && successes(S) === 1 && !!S.acq.done[A] && !('guest' in S.acq.done) && Object.keys(S.acq.done).length === 1, S.acq.done);
-  ok('10 the funnel now belongs to that account only', S.acq.by === A && scan(S, { owner: A, visitStart }) === null && successes(S) === 1);
+  ok('09 the first action moves to the account and is not counted again', moved === null && successes(S) === 1 && !!S.acq.done[ACQ.ownerTag(S, A)] && !('guest' in S.acq.done) && Object.keys(S.acq.done).length === 1, S.acq.done);
+  ok('10 the funnel now belongs to that account only', S.acq.by === ACQ.ownerTag(S, A) && S.acq.by !== ACQ.ownerTag(S, B) && scan(S, { owner: A, visitStart }) === null && successes(S) === 1);
   ok('11 sign-up wrote no second meal row', S.food.log.length === 1 && S.food.log[0].id === MEAL_ID && mealActions(S).length === 1, S.food.log.map(e => e.id));
 
   // The first cloud sync.
@@ -122,9 +122,10 @@ const withFood = (srv, uid) => srv.rows('food_days', uid).filter(r => r.items.le
   const acqText = JSON.stringify(S.acq);
   ok('19 no email address anywhere inside S.acq', !/@/.test(acqText), acqText);
   ok('20 the counted events (S.acq.days, S.acq.once) carry no account id', !JSON.stringify([S.acq.days, S.acq.once]).includes(A), [S.acq.days, S.acq.once]);
-  // The journey forbids "any email or account id inside S.acq". js/acquisition.js keeps the raw account id in three
-  // places (the funnel's owner, the key of the done list, and a remembered source's owner). Left failing on purpose.
-  ok('GAP: no account id anywhere inside S.acq (the journey forbids it; S.acq.by and the S.acq.done key hold it)', !acqText.includes(A), { by: S.acq.by, done: S.acq.done });
+  // The journey forbids "any email or account id inside S.acq". This failed on purpose until 26 Dec 2026, when the owner
+  // became this phone's opaque tag (js/acquisition.js ownerTag). The expectation is unchanged; the checks above that
+  // read the owner now ask for the tag.
+  ok('no account id anywhere inside S.acq', !acqText.includes(A), { by: S.acq.by, done: S.acq.done });
 }
 
 /* ================= Recovery path: logged offline, registered once back online ================= */
@@ -138,7 +139,7 @@ const withFood = (srv, uid) => srv.rows('food_days', uid).filter(r => r.items.le
   // Back online two hours later, same visit: she registers.
   CLOCK = T0 + 2 * HOUR;
   ok('22 she registers: the phone becomes hers', OWN.claim(S, A) === 'ok' && S.ownerUid === A);
-  ok('23 still one success, carried to the account', scan(S, { owner: A, visitStart }) === null && successes(S) === 1 && !!S.acq.done[A] && !('guest' in S.acq.done), S.acq.done);
+  ok('23 still one success, carried to the account', scan(S, { owner: A, visitStart }) === null && successes(S) === 1 && !!S.acq.done[ACQ.ownerTag(S, A)] && !('guest' in S.acq.done), S.acq.done);
   // The first sync fails part-way (the connection drops again), then succeeds.
   const cloud = srv.cloudFor(A); cloud.offline = true;
   let threw = false; try { await pushAll(cloud, S); } catch { threw = true; }
@@ -161,7 +162,7 @@ const withFood = (srv, uid) => srv.rows('food_days', uid).filter(r => r.items.le
   ok('27 the guest has one success and a remembered source', successes(S) === 1 && !!S.acq.done.guest && S.acq.src?.channel === 'video');
   // Next day, a new app visit, and account B signs in.
   CLOCK = T0 + DAY + HOUR; const laterVisit = T0 + DAY;
-  ok('28 a later sign-in does not inherit the guest\'s first action', scan(S, { owner: B, visitStart: laterVisit }) === null && !S.acq.done[B] && !!S.acq.done.guest && S.acq.by === null, { by: S.acq.by, done: S.acq.done });
+  ok('28 a later sign-in does not inherit the guest\'s first action', scan(S, { owner: B, visitStart: laterVisit }) === null && !S.acq.done[ACQ.ownerTag(S, B)] && !!S.acq.done.guest && S.acq.by === null, { by: S.acq.by, done: S.acq.done });
   ok('29 …and no second success was counted', successes(S) === 1);
   ok('30 …and the guest\'s source is not given to that account (it is dropped)', ACQ.sourceFor(S, B, CLOCK, { visitStart: laterVisit }) === null && S.acq.src === null);
   ok('31 nothing in S.acq names account B', !JSON.stringify(S.acq).includes(B));
@@ -185,7 +186,7 @@ const withFood = (srv, uid) => srv.rows('food_days', uid).filter(r => r.items.le
   const r = OWN.claim(S, B);
   ok('32 the second account is refused while her history is on the phone', r === 'other' && OWN.check(S, B) === 'other' && S.ownerUid === A, r);
   ok('33 the refusal names nobody and says what to do', !OWN.OTHER_TEXT.includes(A) && /Sign in as that person/.test(OWN.OTHER_TEXT) && /Delete all my data/.test(OWN.OTHER_TEXT));
-  ok('34 the refused account is credited nothing', scan(S, { owner: B, visitStart: T0 + 3 * HOUR - MIN }) === null && successes(S) === 1 && !S.acq.done[B]);
+  ok('34 the refused account is credited nothing', scan(S, { owner: B, visitStart: T0 + 3 * HOUR - MIN }) === null && successes(S) === 1 && !S.acq.done[ACQ.ownerTag(S, B)]);
   // js/app.js signs the refused account out at once, so the sync has no account to send for.
   await pushAll(srv.cloudFor(null), S);
   ok('35 nothing is sent after the refusal, and nothing on the phone changed', srv.sends === sends && srv.rows('food_days', B).length === 0 && JSON.stringify({ food: S.food.log, acq: S.acq, owner: S.ownerUid }) === snap);

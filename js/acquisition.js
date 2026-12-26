@@ -33,7 +33,25 @@ export function roleOf({ signedIn = false, billing = null } = {}) {
   return signedIn ? 'member' : 'guest';
 }
 
-const box = S => (S.acq ||= { v: ACQ_VERSION, days: {}, src: null, seen: {}, done: {} });
+const box = S => { const a = (S.acq ||= { v: ACQ_VERSION, days: {}, src: null, seen: {}, done: {} }); hideIds(a); return a; };
+
+/* 26 Dec 2026 (Codex brief 25 Dec, Phase 7): the funnel's owner was kept as the raw account id (acq.by, the acq.done key
+ * and the remembered source). It is now an opaque tag: a hash of the id with a random salt that exists only on this
+ * phone, so the same account gives a different tag on another phone. It still answers the one question it is for: is
+ * this the same person as before? The salt is its own (acq.oid), because withdrawing the link consent throws the code
+ * salt away and must not make the owner look like somebody else. Older records are converted the first time they are read. */
+const TAG = /^o:/;
+function oid(a) { return (a.oid ||= randomSalt()); }
+const tag = (a, owner) => (owner ? (TAG.test(owner) ? owner : 'o:' + codeHash('owner:' + owner, oid(a))) : null);
+/** This phone's opaque tag for an account (null for a guest). */
+export const ownerTag = (S, owner) => tag(box(S), owner);
+function hideIds(a) {
+  if (a.by && !TAG.test(a.by)) a.by = tag(a, a.by);
+  if (a.src?.owner && !TAG.test(a.src.owner)) a.src.owner = tag(a, a.src.owner);
+  for (const k of Object.keys(a.done || {})) if (k !== 'guest' && !TAG.test(k)) { a.done[tag(a, k)] = a.done[k]; delete a.done[k]; }
+}
+/** Convert an older record now (called when the app opens). Returns true when something changed. */
+export function hideAccountIds(S) { if (!S?.acq) return false; const before = JSON.stringify(S.acq); hideIds(S.acq); return JSON.stringify(S.acq) !== before; }
 
 /** Record one permitted event. value: the route, 'yes'/'no' for consent, 'confirmed'/'unknown' for payment.
  *  channel: 'video' | 'partner' | 'invite' | null. Returns false for anything outside the list. */
@@ -57,10 +75,8 @@ function prune(a, now, tz) {
  * itself, so no raw referral code is stored on the phone, whether attribution was accepted or declined. The salt is
  * random per phone, so the same code gives a different hash on another phone. Expired records are pruned BEFORE the
  * repeat check (they were pruned after it, so a code seen more than 90 days ago still counted as a repeat). */
-function salt(a) {
-  if (!a.salt) { try { const u = new Uint32Array(2); globalThis.crypto.getRandomValues(u); a.salt = u[0].toString(36) + u[1].toString(36); } catch { a.salt = Math.random().toString(36).slice(2, 12); } }
-  return a.salt;
-}
+function randomSalt() { try { const u = new Uint32Array(2); globalThis.crypto.getRandomValues(u); return u[0].toString(36) + u[1].toString(36); } catch { return Math.random().toString(36).slice(2, 12); } }
+function salt(a) { return (a.salt ||= randomSalt()); }
 /** FNV-1a over salt + code, twice with different offsets: 2 x 32 bits, base 36. Only for spotting a repeat. */
 export function codeHash(code, s = '') {
   const str = `${s}|${String(code || '').trim().toLowerCase()}`;
@@ -75,7 +91,7 @@ function pruneSeen(a, now, tz) { const cut = dayIn(now - KEEP_DAYS * DAY, tz); f
 export function arrive(S, entry, { role = 'guest', owner = null, now = Date.now(), tz } = {}) {
   const a = box(S); a.seen ||= {};
   pruneSeen(a, now, tz); // expired and pre-v1.1 raw entries go first, so an old record never makes a new visit a repeat
-  if (!a.arrived) { a.arrived = now; a.by = owner || null; }
+  if (!a.arrived) { a.arrived = now; a.by = tag(a, owner); }
   const key = entry?.code ? 'h:' + codeHash(entry.code, salt(a)) : null;
   if (key && a.seen[key]) return 'repeat';
   if (key) a.seen[key] = dayIn(now, tz); // a salted hash, kept only to spot a repeat; never the code, never sent
@@ -88,7 +104,7 @@ export function arrive(S, entry, { role = 'guest', owner = null, now = Date.now(
 export function consent(S, entry, yes, { owner = null, role = 'guest', now = Date.now(), tz } = {}) {
   record(S, 'consent', { value: yes ? 'yes' : 'no', channel: entry?.channel || null, role, now, tz });
   const a = box(S);
-  a.src = yes && entry?.channel && entry.status === 'ok' ? { channel: entry.channel, at: now, owner: owner || null } : null;
+  a.src = yes && entry?.channel && entry.status === 'ok' ? { channel: entry.channel, at: now, owner: tag(a, owner) } : null;
 }
 
 /* 19 Dec 2026 (follow-up brief, Phase 6): one genuine route decision is one set of funnel events. Before this, the
@@ -131,6 +147,7 @@ export function withdraw(S) {
  *  (they signed up straight after arriving); a sign-in on a later visit may be someone else on a shared phone. */
 export function sourceFor(S, owner, now = Date.now(), { visitStart = 0 } = {}) {
   const a = S?.acq, s = a?.src; if (!s) return null;
+  hideIds(a); owner = tag(a, owner);
   if (now - s.at > SOURCE_DAYS * DAY) { a.src = null; return null; }
   if (s.owner && owner && s.owner !== owner) { a.src = null; return null; } // shared phone: never credit someone else
   if (s.owner && !owner) return null; // signed out: the source belongs to that account, not to whoever holds the phone
@@ -139,7 +156,7 @@ export function sourceFor(S, owner, now = Date.now(), { visitStart = 0 } = {}) {
 }
 
 /** The person picked one of the starts on the first screen (no link): the funnel starts here, for this owner. */
-export function begin(S, now = Date.now(), { owner = null } = {}) { const a = box(S); if (!a.arrived) { a.arrived = now; a.by = owner || null; } }
+export function begin(S, now = Date.now(), { owner = null } = {}) { const a = box(S); if (!a.arrived) { a.arrived = now; a.by = tag(a, owner); } }
 
 /**
  * First voluntary success after arriving, once per person. action: an eligible action from js/firstaction.js
@@ -157,6 +174,7 @@ export function success(S, action, { owner = null, role = 'guest', now = Date.no
   const a = box(S); a.done ||= {};
   if (!a.arrived || act.at < a.arrived) return false; // only people who came in through a start or a link, after it
   const key = `${act.kind}:${act.at}`;
+  owner = tag(a, owner);
   if (a.by && owner !== a.by) return false; // the funnel is another account's (shared phone), or they are signed out
   if (!a.by && owner) {
     // A guest's funnel. It becomes this account's only if they signed in during the visit they arrived in.

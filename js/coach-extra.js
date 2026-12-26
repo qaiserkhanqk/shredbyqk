@@ -4,7 +4,8 @@ import { hindiToRoman } from './translit.js';
 import { AUDIENCES, AWAY, awayText, audienceOf, outreachHeld, BROADCAST_TEMPLATES, BROADCAST_MAX, fill } from './dash.js';
 import { monthTotals, displayName, boardRows } from './leaderboard.js';
 import { phaseOf, proposeAwards, scoreText, act as awardAct, awardKey, MIN_DAYS_JOINED, MIN_ACTIVE_WEEKS } from './awards.js';
-import { legacyMonthOf, startOf, compWeekKey } from './periods.js';
+import { legacyMonthOf, startOf, compWeekKey, DEFAULT_TZ } from './periods.js';
+import { keyOf } from './evidence.js';
 import { accuracy, needsTuning } from './accuracy.js';
 import { WRONG as RULE_NAMES } from './exercises.js';
 
@@ -111,7 +112,11 @@ export async function loadAccuracy() {
 // Demo prizes, one list per board month (18 Dec 2026). The old single list counts as this month's only.
 const demoPrizes = id => JSON.parse(localStorage.getItem(`qk_demo_prizes:${id}`) || (id === legacyMonthOf(Date.now()).id ? localStorage.getItem('qk_demo_prizes') : null) || 'null');
 export async function loadBoard() {
-  const { state } = X, ids = (state.raw?.profiles || []).map(p => p.id), cur = legacyMonthOf(Date.now()), t = awardTarget();
+  // 26 Dec 2026 (Codex brief 25 Dec, Phase 4C): the community's zone is read first, so the board month, the month being
+  // awarded, its grace period and its prizes all come from one clock. Several paths used the default zone.
+  const { state } = X, me = state.demo ? null : await X.cloud.me().catch(() => null);
+  board.tz = me?.community_tz || undefined; // the community's zone (QK decision J, 20 Dec 2026); Asia/Dubai when unset
+  const ids = (state.raw?.profiles || []).map(p => p.id), cur = legacyMonthOf(Date.now(), board.tz), t = awardTarget();
   if (state.demo) {
     // Sample scores from each sample client's week, so the panel can be tried.
     // Six weeks of sample scores (sample data, never real): enough for last month's awards preview to be tried.
@@ -120,14 +125,14 @@ export async function loadBoard() {
     board.rewards = JSON.parse(localStorage.getItem('qk_demo_rewards') || '[]');
     board.prizes = demoPrizes(cur.id); board.targetPrizes = demoPrizes(t.id);
   } else {
-    const from = compWeekKey(Date.now() - 62 * D);
-    [board.scores, board.rewards] = await Promise.all([X.cloud.scores(ids, from).catch(() => []), X.cloud.rewards(`${t.id.slice(2)}-01`).catch(() => [])]);
+    const from = compWeekKey(Date.now() - 62 * D, board.tz);
+    let joins;
+    [board.scores, board.rewards, joins] = await Promise.all([X.cloud.scores(ids, from).catch(() => []), X.cloud.rewards(`${t.id.slice(2)}-01`).catch(() => []), X.cloud.boardMembers ? X.cloud.boardMembers().catch(() => null) : null]);
+    board.joins = Array.isArray(joins) ? new Map(joins.filter(j => j?.joined_at).map(j => [j.client_id, keyOf(Date.parse(j.joined_at), board.tz || DEFAULT_TZ)])) : null;
     // Prizes belong to a board month (supabase/migrations/20261219_prize_offers.sql). An older server has one list, read
     // as this month's only: never assumed for the month being awarded.
     const [now, then] = await Promise.all([X.cloud.prizeOffers(`${cur.id.slice(2)}-01`).catch(() => null), X.cloud.prizeOffers(`${t.id.slice(2)}-01`).catch(() => null)]);
-    const me = await X.cloud.me().catch(() => null);
     board.prizes = now ?? (me?.prizes || null);
-    board.tz = me?.community_tz || undefined; // the community's zone (QK decision J, 20 Dec 2026); Asia/Dubai when unset
     board.targetPrizes = then;
   }
   board.month = cur.id;
@@ -155,8 +160,8 @@ function renderBoard() {
 /* ---------- Month-end awards (brief §7): preview, then the coach confirms each place by hand ---------- */
 // The board month being decided: the current one only once it has closed; otherwise the one before it.
 function awardTarget(now = Date.now()) {
-  const cur = legacyMonthOf(now);
-  return phaseOf(cur, now) === 'open' ? legacyMonthOf(startOf(cur.start, cur.tz) - 12 * 3600e3) : cur;
+  const cur = legacyMonthOf(now, board.tz);
+  return phaseOf(cur, now) === 'open' ? legacyMonthOf(startOf(cur.start, cur.tz) - 12 * 3600e3, board.tz) : cur;
 }
 const LIVE = ['confirmed', 'fulfilled'];
 const stateOf = r => r.status || (r.given_at ? 'fulfilled' : 'confirmed'); // rows from before the awards migration
@@ -168,9 +173,10 @@ function renderAwards(P) {
   const first = id => board.scores.filter(s => s.client_id === id).map(s => String(s.week).slice(0, 10)).sort()[0] || null;
   // 18 Dec 2026: only an explicit yes counts as on the board (server consent, §1B). Demo mode's invented sample clients
   // carry no flag and stand for members of the sample board, so the panel can still be tried there.
-  const members = Object.fromEntries(rows.map(r => { const p = P.get(r.client_id) || {}; return [r.client_id, { role: p.role, optedIn: p.board_opt_in === true || (X.state.demo && p.board_opt_in == null), joinedKey: first(r.client_id), activeWeeks: weeksOf(r.client_id) }]; }));
-  const { slots, skipped } = proposeAwards(rows, members, t);
+  const members = Object.fromEntries(rows.map(r => { const p = P.get(r.client_id) || {}; return [r.client_id, { role: p.role, optedIn: p.board_opt_in === true || (X.state.demo && p.board_opt_in == null), joinedKey: board.joins?.get(r.client_id) || null, firstWeek: first(r.client_id), activeWeeks: weeksOf(r.client_id) }]; }));
   const live = board.rewards.filter(r => LIVE.includes(stateOf(r)));
+  const { slots, skipped } = proposeAwards(rows, members, t, { settled: live });
+  board.shownPeriod = t.id; // what the coach is looking at; award() refuses if the month has moved on since
   const nm = id => esc((P.get(id) || {}).name || 'Client');
   const phaseText = { open: 'still running', grace: 'closed · waiting 24 hours for late syncs', review: 'closed · ready for your review' }[phase] || phase;
   const canConfirm = phase === 'review';
@@ -178,7 +184,7 @@ function renderAwards(P) {
     const done = live.find(r => r.place === s.place);
     if (done) return `<div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name">${nm(done.client_id)}${done.prize ? ` · ${esc(done.prize)}` : ''}${done.terms_status === 'needs_clarification' ? ' · <span class="muted small">prize terms need confirming</span>' : ''}</span><span class="cb-won">${stateOf(done) === 'fulfilled' ? 'Given ✓' : 'Confirmed'}</span>${stateOf(done) === 'confirmed' ? `<button type="button" class="ghost small" data-award="${esc(done.client_id)}" data-place="${s.place}" data-do="fulfil">Mark given</button>` : ''}</div>`;
     if (s.state === 'proposed') return `<div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name">${nm(s.client_id)}</span><b>${esc(scoreText(s))}</b>${canConfirm ? `<button type="button" class="ghost small" data-award="${esc(s.client_id)}" data-place="${s.place}">Confirm ${medal(s.place)}</button>` : ''}</div>`;
-    if (s.state === 'tie') return `<div class="stack" style="gap:4px"><div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name">Tie on ${s.score}: ${s.candidates.map(nm).join(', ')}</span></div>${canConfirm ? s.candidates.map(id => `<button type="button" class="ghost small" data-award="${esc(id)}" data-place="${s.place}">Give ${medal(s.place)} to ${nm(id)}</button>`).join('') : ''}<p class="muted small" style="margin:0">Your published rules decide ties. The places below wait until this one is settled.</p></div>`;
+    if (s.state === 'tie') return `<div class="stack" style="gap:4px"><div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name">Tie on ${s.score}: ${s.candidates.map(nm).join(', ')}</span></div>${canConfirm ? s.candidates.map(id => `<button type="button" class="ghost small" data-award="${esc(id)}" data-place="${s.place}">Give ${medal(s.place)} to ${nm(id)}</button>`).join('') : ''}<p class="muted small" style="margin:0">Weeks with a score: ${s.candidates.map(id => `${nm(id)} ${weeksOf(id)}`).join(', ')}. The app cannot tell from here which of those weeks had a qualifying action, or how much of each plan was done, so it does not break the tie. Your published rules decide. The places below open once this one is settled.</p></div>`;
     return `<div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name muted">${esc(s.why || 'Waiting')}</span></div>`;
   };
   el.innerHTML = `<span class="eyebrow">Month-end awards</span><p style="margin:0"><b>${esc(t.label)}</b> · ${esc(phaseText)}</p>
@@ -190,7 +196,7 @@ function renderAwards(P) {
 async function savePrizes() {
   const prizes = Object.fromEntries(['1', '2', '3'].map(k => [k, $(`#cbPrize${k}`).value.trim().slice(0, 80)]).filter(([, v]) => v));
   try {
-    const id = board.month || legacyMonthOf(Date.now()).id;
+    const id = board.month || legacyMonthOf(Date.now(), board.tz).id;
     if (X.state.demo) localStorage.setItem(`qk_demo_prizes:${id}`, JSON.stringify(prizes)); else await X.cloud.setPrizeOffers(`${id.slice(2)}-01`, prizes);
     board.prizes = prizes; X.toast('Prizes saved for this month. Clients see them on their leaderboard; earlier months keep theirs.');
   } catch (e) { X.toast(`Not saved: ${e.message}`); }
@@ -199,6 +205,8 @@ async function award(clientId, place, action = 'confirm') {
   // 18 Dec 2026 (V300 audit, Phase 2): the prize is the one offered for THAT month (board.targetPrizes), never this
   // month's list. The server takes it from its own record and ignores what is sent; nothing is sent when unknown.
   const now = Date.now(), t = awardTarget(now), month = `${t.id.slice(2)}-01`, prize = board.targetPrizes?.[String(place)] || null;
+  // Checked again at the tap: a screen left open over a month's end must not confirm against another month.
+  if (board.shownPeriod && board.shownPeriod !== t.id) { X.toast('The month has changed since this screen opened. Nothing was saved. Check the new list.'); return loadBoard(); }
   const mine = board.rewards.find(r => r.client_id === clientId);
   const current = action === 'confirm' ? { state: 'review', place, client_id: clientId } : { state: mine ? stateOf(mine) : 'none', place, client_id: clientId };
   const others = board.rewards.filter(r => r.client_id !== clientId).map(r => ({ state: stateOf(r), place: r.place, client_id: r.client_id }));

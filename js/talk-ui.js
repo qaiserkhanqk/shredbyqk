@@ -333,10 +333,10 @@ export function initTalk(x) {
     if (t.dataset.goalnext) { goalPick = t.dataset.goalnext; return renderRemember(); } // preview first, nothing changes yet
     if (t.dataset.goalback != null) { goalPick = null; return renderRemember(); }
     if (t.dataset.goalok) {
-      const r = M.afterGoal(S, t.dataset.goalok, now, { goalText: goalCtx(S).goalText }); goalReply = r?.reply || null; goalSummary = t.dataset.goalok === 'finish' ? S.goalNext?.summary || null : null;
+      const r = M.afterGoal(S, t.dataset.goalok, now, { goalText: goalCtx(S).goalText }); goalReply = r?.reply || null; goalSummary = t.dataset.goalok === 'finish' ? M.savedSummary(S, now) : null;
       goalOpen = null; goalPick = null; X.persist(); renderRemember(); return renderMembership();
     }
-    if (t.id === 'goalSummarySave') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([S.goalNext?.summary || ''], { type: 'text/plain' })); a.download = `my-plan-${new Date(now).toISOString().slice(0, 10)}.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e3); return; }
+    if (t.id === 'goalSummarySave') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([M.savedSummary(S, now) || ''], { type: 'text/plain' })); a.download = `my-plan-${new Date(now).toISOString().slice(0, 10)}.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e3); return; }
     if (t.dataset.memadd) {
       const until = $('#memUntil')?.value ? new Date($('#memUntil').value + 'T23:59:59').getTime() : 0;
       const r = R.add(S, { type: $('#memType')?.value, wording: $('#memText')?.value, scope: t.dataset.memadd, until: until > now ? until : 0, via: 'settings', use: 'So QK can coach you the way you asked' }, now);

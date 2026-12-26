@@ -62,7 +62,8 @@ export function init(c) {
 function scan() {
   if (!linksOn()) return;
   try {
-    const S = ctx.S(); if (!S.acq?.arrived) return;
+    const S = ctx.S(); if (S.acq && ACQ.hideAccountIds(S)) ctx.persist();
+    if (!S.acq?.arrived) return;
     // 18 Dec 2026 (V300 audit, Phase 3): the one shared selector (js/firstaction.js), so an aborted set, an unfinished
     // break, a deleted record or demo data can never be an acquisition success, and the action is the same one the
     // lifecycle's first_action and the cohort report read.
@@ -172,7 +173,7 @@ export function showPreview(entry, { preview = false } = {}) {
           if (creditable) ACQ.consent(S, entry, ticked, { owner, role: r, now });
           ACQ.record(S, 'landing', { channel: entry.channel, role: r, now });
           if (newRoute) ACQ.record(S, 'route', { value: v.dest, channel: entry.channel, role: r, now });
-        } else if (creditable && ticked && !ACQ.sourceFor(S, owner, now, { visitStart })) S.acq.src = { channel: entry.channel, at: now, owner };
+        } else if (creditable && ticked && !ACQ.sourceFor(S, owner, now, { visitStart })) S.acq.src = { channel: entry.channel, at: now, owner: ACQ.ownerTag(S, owner) };
         ctx.persist();
       } catch (err) { console.warn('acq', err); }
     }
