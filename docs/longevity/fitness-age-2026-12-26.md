@@ -114,9 +114,9 @@ Browser tests on the joined code, at `915c5738`:
 | `lg-buildout-ui` (changed for the one history) | Failed: the page did not load in 30 seconds on a very busy Mac. The 5 checks before that passed. The changed checks after it are **not run** |
 | `lg-four-ui`, `studio-health-ui`, `fitage-rhr`, `longevity-depth-ui`, `longevity-layout-1215`, `picture-ui` | **Not run** |
 
-### Known fault left by the join, not fixed
+### Fault left by the join: fixed
 
-`js/lg-ui.js` lines 364 to 367 still hold the 25 December code that wrote the short rows. The helpers it calls are gone, so each save on Metabolic Health logs "met history TypeError" to the console. The reading is saved, the safety check runs first and nothing is lost. Lines 364 to 367 should be removed, and so should the unused `lg4fituse` handler at lines 345 to 348. The unit tests did not catch this, because the error is caught.
+The 25 December code that wrote the short rows was still in `js/lg-ui.js` and called helpers that were gone, so each save on Metabolic Health logged "met history TypeError". The reading was always saved. That code and the unused `lg4fituse` handler are now removed. A new check in `tests/lg-earlier.test.mjs` fails if a Longevity screen calls a helper that does not exist; it fails on the old code. The 14 Longevity unit files pass in Dubai and Karachi time. The browser tests have not been rerun since.
 
 ### Launch audit v333, checked on this branch with made-up data
 
@@ -139,6 +139,8 @@ Browser tests on the joined code, at `915c5738`:
 - Do not go back to the older app code. It would show the two different answers again and would not know about the new dated records. Use the switches.
 
 ## For a clinician to review
+
+An AI evidence review of all seven, with a recommendation for each, is in [clinician-review-2026-12-26.md](clinician-review-2026-12-26.md). A licensed clinician still decides.
 
 1. The four-metre walk done at home. It is off until this is agreed.
 2. The three safety questions before a physical test, and who is not offered one.
