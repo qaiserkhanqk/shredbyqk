@@ -14,7 +14,7 @@
 // One change at a time: the most protective one that applies. Every figure below is [J] coaching judgement, listed in
 // docs/clinical-review/training-rehab.md. None of it predicts injury. Pure: no DOM, storage or clock.
 // Tested in tests/run-offer.test.mjs.
-import { runAdjust, RUN_SWAP } from './run-guard.js';
+import { runAdjust, runBan, RUN_SWAP } from './run-guard.js';
 
 export const OFFER = Object.freeze({
   EASY_MIN: 25,        // "20 to 30 easy minutes": the middle [J]
@@ -33,6 +33,7 @@ const easyMins = km => (km ? Math.round(km * OFFER.MIN_PER_KM) : null);
 const WORDS = {
   hold: () => ({ head: 'No run today', accept: '', keep: '' }),
   swap: () => ({ head: 'Today\'s run is swapped', accept: '', keep: '' }),
+  'no-run': () => ({ head: 'No running for now', accept: '', keep: '' }),
   guard: () => ({ head: 'Today\'s run is kept easy', accept: '', keep: '' }),
   'rehab-red': () => ({ head: 'An easier run is offered', accept: 'Use the easier run', keep: 'Keep my plan' }),
   recover: () => ({ head: 'A recovery run is offered', accept: 'Use the recovery run', keep: 'Keep my plan' }),
@@ -50,6 +51,8 @@ export function changedSession(item, reason) {
       const m = Math.max(OFFER.SWAP_MIN[0], Math.min(OFFER.SWAP_MIN[1], easyMins(km) || 30));
       return { ...base, kind: 'cardio', title: `Easy bike, swim or walk, ${m} min`, detail: `${m} minutes of ${RUN_SWAP}. No running today.`, km: 0, mins: m };
     }
+    // 26 Dec 2026 (audit M01): after a birth or under a care team's limit no distance or minutes are set in its place.
+    case 'no-run': return { ...base, kind: 'rest', title: 'No run', detail: 'Running is left out for now. An easy walk is fine if your care team is happy with it.', km: 0, target: null, warmup: null };
     case 'guard': return { ...base, title: `Easy run${km ? `, ${r1(km)} km` : ''}`, detail: 'The same distance at an easy, talking pace. No all-out efforts for now.', km: km || 0 };
     case 'rehab-red':
     case 'recover': return { ...base, type: 'recovery', title: `Easy ${OFFER.EASY_MIN} minutes`, detail: `${OFFER.EASY_MIN} minutes at an easy, talking pace. Walking breaks are fine. Rest is fine too.`, km: 0, mins: OFFER.EASY_MIN };
@@ -77,6 +80,7 @@ export function runOffer(ctx = {}, items = []) {
   const pick = (reason, list, why, auto = false) => ({ reason, auto, hold: false, why, ...WORDS[reason](),
     pairs: list.map(x => ({ key: x.key ?? null, before: { title: x.title || 'Run', size: sizeLine(x) }, after: changedSession(x, reason) })),
     notes: g.lines.filter(l => l !== why).slice(0, 2) });
+  if (g.ban && g.ban !== 'joint') return pick('no-run', runs, g.lines[0], true);
   if (g.swap) return pick('swap', runs, g.lines[0], true);
   if (hard.length && ['pregnancy.safer', 'postpartum.safer', 'bp-heart.no-max'].some(id => A.includes(id))) return pick('guard', hard, 'Hard running is off for now, so today\'s run is easy.', true);
   if (ctx.rehabLight === 'red') return pick('rehab-red', runs, 'Your rehab pain went over its limit last time.');
@@ -106,4 +110,14 @@ export function applyOffer(items = [], offer = null, choice = null) {
   if (state === 'ask' || state === 'kept') return { items, state, offer };
   const by = new Map(offer.pairs.map(p => [p.key, p.after]));
   return { items: items.map(x => (x?.kind === 'run' && by.has(x.key ?? null) ? { ...x, ...by.get(x.key ?? null), planned: { title: x.title, km: x.km || 0 } } : x)), state, offer };
+}
+
+/**
+ * Any day's items (today, later this week, another week) under a "no running" limit: every run becomes what is left of
+ * it, everything else stays. With no limit the items come back untouched. Used by the run plan, the hybrid week, the
+ * calendar and today's decision, so no screen, link or restored plan still shows a run (26 Dec 2026, audit M01).
+ */
+export function banRuns(items = [], guards = null) {
+  const ban = runBan(guards); if (!ban) return items;
+  return items.map(x => (x?.kind === 'run' ? { ...x, ...changedSession({ ...x, key: x.key ?? x.id }, ban.id === 'joint' ? 'swap' : 'no-run'), target: null, warmup: null, gap: undefined, planned: { title: x.title, km: x.km || 0 } } : x));
 }

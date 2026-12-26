@@ -425,7 +425,11 @@ export function planFor(S) {
     level: R.plan.level, division: R.plan.division, sport: R.plan.sport, drills: add.drills, strengthAdd: add.strength });
 }
 /** Which plan week a date falls in (1-based, clamped to the plan). */
-export const weekNumber = (R, pl, now = Date.now()) => Math.min(pl.weeks.length, Math.max(1, Math.floor((now - R.plan.startedAt) / (7 * 864e5)) + 1));
+// 26 Dec 2026 (audit M08): counted in the phone's own calendar days, the same way the week is drawn. Counted in hours, a plan
+// started at 18:00 was still in last week until 18:00 on the day the new one began. A clock change does not move it.
+const dayNo = t => { const d = new Date(t); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+const planWeek = (R, at) => Math.floor((dayNo(at) - dayNo(R.plan.startedAt)) / 7) + 1; // not clamped: under 1 = before the plan
+export const weekNumber = (R, pl, now = Date.now()) => Math.min(pl.weeks.length, Math.max(1, planWeek(R, now)));
 /**
  * The running week laid out on days, for the weekly schedule (and the hybrid screens).
  * @param S          the app state (reads S.run, S.profile, S.plan.days = lifting weekdays)
@@ -435,7 +439,7 @@ export const weekNumber = (R, pl, now = Date.now()) => Math.min(pl.weeks.length,
 export function runningWeek(S, weekIndex, { now = Date.now() } = {}) {
   const R = S?.run, pl = planFor(S); if (!pl) return null;
   const n = Math.min(pl.weeks.length, Math.max(1, weekIndex || weekNumber(R, pl, now))), w = pl.weeks[n - 1];
-  const start = new Date(R.plan.startedAt + (n - 1) * 7 * 864e5); start.setHours(0, 0, 0, 0);
+  const start = new Date(R.plan.startedAt); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() + (n - 1) * 7);
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return { key: dkey(d), at: d.getTime(), weekday: d.getDay(), items: [] }; });
   const want = (R.plan.weekdays?.length === w.sessions.length ? R.plan.weekdays : RUN_DAYS[w.sessions.length] || RUN_DAYS[3]);
   // Sessions go on the chosen weekdays, laid out the same way every week (13 Dec 2026 review, training.md T07: with the
@@ -489,16 +493,16 @@ export const GAP_NOTE = `You also lift today. Keep this run and heavy leg work $
 /** The running items on one calendar day (a timestamp), or []. */
 export function runningDay(S, at, { now = Date.now() } = {}) {
   const R = S?.run; if (!R?.plan) return [];
-  const pl = planFor(S), wk = Math.floor((new Date(at).setHours(12) - new Date(R.plan.startedAt).setHours(0, 0, 0, 0)) / (7 * 864e5)) + 1;
+  const pl = planFor(S), wk = planWeek(R, at);
   if (wk < 1 || wk > pl.weeks.length) return [];
   return runningWeek(S, wk, { now }).days.find(d => d.key === dkey(at))?.items || [];
 }
 /** Running items for every day between two timestamps, as { 'YYYY-MM-DD': items } (one plan build for the whole range). */
 export function runningDays(S, fromAt, toAt) {
   const R = S?.run, out = {}; if (!R?.plan) return out;
-  const pl = planFor(S), start = new Date(R.plan.startedAt).setHours(0, 0, 0, 0), seen = new Set();
+  const pl = planFor(S), seen = new Set();
   for (let t = new Date(fromAt).setHours(12, 0, 0, 0); t <= toAt + 864e5; t += 864e5) {
-    const wk = Math.floor((t - start) / (7 * 864e5)) + 1; if (wk < 1 || wk > pl.weeks.length || seen.has(wk)) continue; seen.add(wk);
+    const wk = planWeek(R, t); if (wk < 1 || wk > pl.weeks.length || seen.has(wk)) continue; seen.add(wk);
     for (const d of runningWeek(S, wk).days) if (d.items.length) out[d.key] = d.items;
   }
   return out;

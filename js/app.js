@@ -259,6 +259,7 @@ import { initBloodsSignup } from './bloods-signup.js'; // optional bloods step a
 import { bloodsMinor } from './bloods-age.js'; // under-18s: no adult reading of a blood result (25 Dec 2026)
 import { initHormones, getCycleSignals as hormonesCycleSignals } from './hormones-ui.js'; // hormone results, home test strips and her own patterns (Bloods page)
 import * as runMod from './running.js';
+import { banRuns } from './run-offer.js'; import { runBan, runStop } from './run-guard.js'; // 26 Dec 2026 (audit M01)
 import * as lockMod from './lock.js';
 import { lockAreaFor } from './scanprivacy.js'; // one list of locked screens, checked inside tab() (QK final brief §5, 19 Dec 2026)
 import * as heavier from './heavier.js';
@@ -1124,9 +1125,13 @@ const avoidList = () => [...new Set([...avoidListOwn(), ...condAvoid()])];
 // Ramadan mode and heat signal as the gym session.
 function runGuardCtx() {
   const safe = f => { try { return f(); } catch { return null; } };
-  return { gate: safe(() => gateNow()), areas: painNow(), guards: condNow(), level: safe(() => { const c = (S.readiness || []).find(x => dayKey(x.at) === dayKey(Date.now())); return c ? recommendToday(readyArgs(c)).level : null; }),
+  return { gate: safe(() => gateNow()), areas: painNow(), guards: safe(() => condNow()), level: safe(() => { const c = (S.readiness || []).find(x => dayKey(x.at) === dayKey(Date.now())); return c ? recommendToday(readyArgs(c)).level : null; }),
     rehabLight: rehabLightNow(), ramadan: personal.ramadanOn(S.profile), heat: safe(() => dayBrainUI.decision?.()?.signals?.heat?.value) || null };
 }
+// 26 Dec 2026 (audit M01): the running plan's days for every screen outside the running sheet, with a "no running" limit
+// already applied. If the limit cannot be read, no run is shown as planned.
+const planRuns = (from, to) => { const all = runMod.runningDays(S, from, to); let g = null; try { g = condNow(); } catch (e) { console.warn('run days', e); }
+  return Object.fromEntries(Object.entries(all).map(([k, items]) => [k, g ? banRuns(items, g) : items.filter(x => x.kind !== 'run')])); };
 const avoidListOwn = () => { const p = activeProgram?.(); return personal.expandAvoid([...new Set([...(S.prefs?.avoid || []), ...personal.skipDrops(S.prefs?.skips)])], LIB, { runningPlan: !!p?.athlete || /run|hyrox/i.test(p?.id || '') || trainSec?.().kind === 'hybrid' }); };
 // Today's gym session from a hybrid week (set when Training draws the hybrid card): it replaces the gym programme's day.
 let hyGym = null, hyPick = null;
@@ -1138,17 +1143,19 @@ function coreDay(items, dayIndex) {
   let ls = null; try { ls = lifestage.lifeStage(S); } catch { /* not set up */ }
   return withCore(items, { dayIndex, pregnant: !!(ls?.pregnant || ls?.postpartum), lib: LIB });
 }
+// Last step of the day (audit M01): a swap picked by hand, or a change saved before the limit, cannot put a run back.
+const noRunItems = items => (runBan(condNow()) ? items.filter(it => !TG.isRunItem(LIB[it[0]])) : items);
 function dayItemsRaw() {
   if (hyGymOn()) {
-    const pd = personal.personalDay(personal.startItems(coreDay(hyGym.items, 0), LIB, S.profile, 1), LIB, { have: personal.equipNow(S.profile), pain: painNow(), avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile) });
+    const pd = personal.personalDay(personal.startItems(coreDay(hyGym.items, 0), LIB, S.profile, 1), LIB, { have: personal.equipNow(S.profile), pain: painNow(), avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile), must: condAvoid() });
     personalNote = { swaps: pd.swaps, rescue: null, vol: [] };
-    return TRX.addBalance(TG.moderateItems(youthItems(pd.items.map(it => fitItem(it, LIB)), LIB, S.profile), LIB, condNow()), LIB, condNow().rx);
+    return noRunItems(TRX.addBalance(TG.moderateItems(youthItems(pd.items.map(it => fitItem(it, LIB)), LIB, S.profile), LIB, condNow()), LIB, condNow().rx));
   }
   const d = programDay(); if (!d?.day) return null;
   const p = activeProgram(), key = JSON.stringify([p.id, p.days, S.profile.playsSport || null, d.index, d.doneToday, S.program.block, (S.program.log || []).length, S.program.restartAt, personal.equipNow(S.profile), painNow(), condNow().active, S.profile.age, TG.isBeginner(S.profile), heavier.lowImpactOn(S.profile), avoidList(), S.todaySwap, S.trainLearn?.swaps, S.rescueOff, S.rescueOn, S.plan?.days, todayKey(), S.program.plan ? 1 : 0, S.timeCap, S.program.daysSince, (S.muscleFeel || []).length, S.program.blockStart, lightWeek()]);
   if (rawMemo.key === key) { personalNote = rawMemo.note; return rawMemo.items; }
   let items = personal.startItems(coreDay(d.day.items, d.index || 0), LIB, S.profile, S.program.block || 1);
-  const pd = personal.personalDay(items, LIB, { have: personal.equipNow(S.profile), pain: painNow(), avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile) });
+  const pd = personal.personalDay(items, LIB, { have: personal.equipNow(S.profile), pain: painNow(), avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile), must: condAvoid() });
   items = pd.items;
   // How each muscle felt after recent workouts this month: ±1–2 sets on its first exercise (js/musclefeel.js).
   let vol = [];
@@ -1166,7 +1173,7 @@ function dayItemsRaw() {
   if (!d.doneToday && !d.swap && p.plan.length > 1) { // opt-in: applied only when S.rescueOn === todayKey()
     const b = personal.behind((S.program.log || []).slice(S.program.restartAt || 0), { perWeek: p.days, weekdays: S.plan?.days || [], since: S.program.daysSince || S.program.start });
     if (b) {
-      const ni = (d.index + 1) % p.plan.length, nextItems = personal.personalDay(p.plan[ni].items, LIB, { have: personal.equipNow(S.profile), pain: painNow(), avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile) }).items;
+      const ni = (d.index + 1) % p.plan.length, nextItems = personal.personalDay(p.plan[ni].items, LIB, { have: personal.equipNow(S.profile), pain: painNow(), avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile), must: condAvoid() }).items;
       const r = personal.rescue(items, nextItems, LIB, { maxMinutes: Math.max(80, capToday() || 0) });
       if (r.added.length && S.rescueOn === todayKey()) { items = r.items; rescue = { ...b, next: ni, nextName: p.plan[ni].name, added: r.added }; }
       else if (r.added.length) rescueOffer = { ...b, next: ni, nextName: p.plan[ni].name, added: r.added };
@@ -1174,7 +1181,7 @@ function dayItemsRaw() {
   }
   // Bodyweight and low-load exercises never keep a heavy range (a swap can put a glute bridge in a hip thrust's 6-rep
   // slot): they get bodyweight reps (js/reprange.js; QK, 2026-12-09).
-  items = TRX.addBalance(TG.moderateItems(youthItems(items.map(it => fitItem(it, LIB)), LIB, S.profile), LIB, condNow()), LIB, condNow().rx); // under 18; a condition guard's rep floor: no 1–5 rep loaded sets (js/youth.js)
+  items = noRunItems(TRX.addBalance(TG.moderateItems(youthItems(items.map(it => fitItem(it, LIB)), LIB, S.profile), LIB, condNow()), LIB, condNow().rx)); // under 18; a condition guard's rep floor: no 1–5 rep loaded sets (js/youth.js)
   personalNote = { swaps: [...pd.swaps, ...Object.entries(sw).map(([from, to]) => ({ from, to, why: 'busy' })), ...lr.used], rescue, rescueOffer, vol };
   rawMemo = { key, items, note: personalNote };
   return items;
@@ -1287,10 +1294,11 @@ const todayItems = () => { const items = dayItems(); return items ? items.map(it
 let hyDaysMemo = { key: null, days: null };
 function hybridToday() {
   if (!S.hybrid || trainSec?.().kind !== 'hybrid') return null;
-  const key = JSON.stringify([S.hybrid, HYB.rollStart(S.hybrid), HYB.weekNo(S.hybrid)]); // the rolling week from the start date (build 2, 23 Dec 2026)
+  let lim = null; try { lim = condNow(); } catch (e) { console.warn('hybrid limits', e); } const ban = !lim || !!runBan(lim); // audit M01: a "no running" limit (or one that cannot be read) takes the runs out here too
+  const key = JSON.stringify([S.hybrid, HYB.rollStart(S.hybrid), HYB.weekNo(S.hybrid), ban]); // the rolling week from the start date (build 2, 23 Dec 2026)
   if (hyDaysMemo.key !== key) {
     let w = null; try { w = HYB.hybridWeek({ run: S.hybrid.run, side: S.hybrid.side, priority: S.hybrid.priority, week: HYB.weekNo(S.hybrid), prefs: S.hybrid.prefs, weekStart: HYB.rollStart(S.hybrid, Date.now()), S }); } catch { w = null; }
-    hyDaysMemo = { key, days: w?.days || null };
+    hyDaysMemo = { key, days: w?.days ? (ban ? w.days.map(d => ({ ...d, items: d.items.filter(x => x.kind !== 'run') })) : w.days) : null };
   }
   const days = hyDaysMemo.days; if (!days) return null;
   const today = days.find(d => d.dow === HYB.toMon0(new Date().getDay())) || { items: [] };
@@ -1744,7 +1752,16 @@ function rehabRows(p = plan(), c = p && COND[p.cond]) {
 }
 const rehabRx = k => { try { const p = plan(); return p && COND[p.cond] && !p.paused ? rehabRows(p).rx.find(x => x.id === k) || null : null; } catch (e) { console.warn('rehab rx', e); return null; } };
 const rxItem = k => IRC.asItem(LIB[k], rehabRx(k));
+/** 26 Dec 2026 (audit M01): a run opened from the library, a link, an old list or by voice under a "no running" limit. True = stopped. */
+function runItemGuard(k) {
+  if (!TG.isRunItem(LIB[k])) return false;
+  let g = null; try { g = condNow(); } catch (e) { console.warn('run limit', e); }
+  const why = g ? runBan(g)?.line : 'Today\'s safety check could not be read, so nothing was started. Please try again.';
+  if (!why) return false;
+  toast(why); return true;
+}
 function openSetup(k) {
+  if (runItemGuard(k)) return;
   if (rehabExerciseGuard(k)) return; // 25 Dec 2026 (brief 05 B1): an exercise the rehab plan has taken out does not open from any list, search or link
   // A reported limit ("no running", "no jumping"…) holds the matching exercise wherever it is opened from.
   try { if (IRC.exerciseHeld(S, k)) return toast(IRC.HELD_EXERCISE); } catch (e) { console.warn('limits', e); }
@@ -1830,6 +1847,8 @@ let lastSource = null, lastSet = null;
 
 async function startLive({ mode, source, file, auto = false, opts = {} }) {
   if (holdGuard()) return; // 23 Dec 2026: Record, a camera set, a jump or all-out test and the next set all start here; none may start under a hold
+  // 26 Dec 2026 (audit M01): filming a run or a sprint asks for running, so a "no running" limit stops it here too, whichever link opened it.
+  if ((mode === 'sprint' || (mode === 'gait' && gaitMode === 'run')) && source === 'camera') { const stop = runStop(runGuardCtx()); if (stop) { toast(stop); return; } }
   if (mode === 'form' && rehabExerciseGuard(exKey)) return; // 25 Dec 2026 (Injury & Recovery brief 05 B1): asked again at the start, not only when the screen was drawn
   // iPhone app, fast movement: film with the native camera in its fastest mode (slow-motion, set by the app), then read
   // the real-speed file frame by frame like an upload. Cancel goes back; any other failure falls back to the web camera.
@@ -2741,6 +2760,7 @@ $('#restBtn').onclick = () => {
 function startGuided() {
   if (rehabStopGuard()) return; // 25 Dec 2026 (requirement 11): a voice-paced set is exercise too; it had no check of its own
   if (holdGuard()) return; // 25 Dec 2026: the voice-guided set starts here without the camera, so it needs the same check
+  if (runItemGuard(exKey)) return;
   if (rehabExerciseGuard(exKey)) return; // 25 Dec 2026 (Injury & Recovery brief 05 B1): this exercise, by name, against the plan as it is now
   try { if (IRC.exerciseHeld(S, exKey)) return void toast(IRC.HELD_EXERCISE); } catch (e) { console.warn('limits', e); }
   const item = rxItem(exKey), mode = coachOf(item), dose = sessionCap.withDose(item, (dayItems() || []).find(x => x[0] === exKey)); // today's minutes or rounds, as the intro line says; rxItem: the rehab row's own seconds and cue
@@ -3955,7 +3975,7 @@ function assistCtx() {
     // 24 Dec 2026 (integration review): running, read on the phone. The Longevity results are NOT read here: they are
     // private to their own screen (tests/lg-privacy.test.mjs), so Muhammad points there instead.
     run: (() => { try { if (!S.run?.plan) return { plan: false }; const k = dayKey(now.getTime()), wr = buildReport(S, wk.getTime(), { lib: LIB }).running;
-      return { plan: true, today: (runMod.runningDays(S, now.getTime(), now.getTime())[k] || []).filter(x => x.kind === 'run').map(x => ({ title: x.title || 'Run', done: !!x.done })), week: wr || { runs: 0, km: 0 } }; } catch { return null; } })(),
+      return { plan: true, today: (planRuns(now.getTime(), now.getTime())[k] || []).filter(x => x.kind === 'run').map(x => ({ title: x.title || 'Run', done: !!x.done })), week: wr || { runs: 0, km: 0 } }; } catch { return null; } })(),
     // 23 Dec 2026 (audit §8): today's health picture, minimised (js/coach-context.js). Built and read on the phone.
     rehab: (() => { const rp = S.rehab?.active, c = rp && COND[rp.cond]; return c ? { name: c.name, due: false } : null; })(),
     health: (() => { try { const rp = S.rehab?.active, c = rp && COND[rp.cond], fh = cycleFoodHook(S, Date.now());
@@ -4689,7 +4709,7 @@ function renderHomeCal() {
   if (!readProtoFlags().homeCalendar || (!p && !real.length && !S.run?.plan)) { box.hidden = true; box.innerHTML = ''; return; }
   const mon = -((new Date().getDay() + 6) % 7), week = trainStrip().filter(c => c.n >= mon && c.n <= mon + 6);
   if (week.length !== 7) { box.hidden = true; box.innerHTML = ''; return; }
-  let runs = {}; try { runs = runMod.runningDays(S, week[0].at, week[6].at); } catch (e) { console.warn('run days', e); }
+  let runs = {}; try { runs = planRuns(week[0].at, week[6].at); } catch (e) { console.warn('run days', e); }
   const word = { done: 'trained', missed: 'planned, not logged', rest: 'rest day', plan: 'planned' };
   box.hidden = false;
   box.innerHTML = `<div class="tcal-strip home-cal-strip" role="group" aria-label="This week: tap a day to open it in Train">${week.map(c => { const run = (runs[c.key] || []).find(x => x.kind === 'run');
@@ -4701,7 +4721,7 @@ function renderTrainCal() {
   const p = activeProgram(), real = (S.sessions || []).filter(s => !s.demo);
   if (!p && !real.length && !S.run?.plan) { box.hidden = true; box.innerHTML = ''; tcalCells = []; renderTrainFigs(); return; }
   tcalCells = trainStrip(); box.hidden = false;
-  let runs = {}; try { runs = tcalCells.length ? runMod.runningDays(S, tcalCells[0].at, tcalCells.at(-1).at) : {}; } catch (e) { console.warn('run days', e); } // planned runs sit alongside workouts
+  let runs = {}; try { runs = tcalCells.length ? planRuns(tcalCells[0].at, tcalCells.at(-1).at) : {}; } catch (e) { console.warn('run days', e); } // planned runs sit alongside workouts
   const word = { done: 'trained', missed: 'planned, not logged', rest: 'rest day', plan: 'planned' };
   const cells = tcalCells.map(c => {
     const out = c.n <= 0 && c.state !== 'done' ? OW.onDay(S.outside, c.key)[0] : null; // an outside workout (Apple Health) on a day with no session
@@ -4785,7 +4805,7 @@ function renderTrainDay() {
 }
 /** The running plan's sessions on a day, for the day panel (js/running.js runningDay). */
 function runDayHTML(key) {
-  let items = []; try { items = runMod.runningDay(S, new Date(key + 'T12:00').getTime()); } catch { return ''; }
+  let items = []; try { const at = new Date(key + 'T12:00').getTime(); items = planRuns(at, at)[key] || []; } catch { return ''; }
   if (!items.length) return '';
   return `<p class="eyebrow" style="margin:10px 0 0">Running plan</p><ul class="hist-out">${items.map(x => `<li>${esc(x.title)}${x.done ? ' ✓' : ''}</li>`).join('')}</ul><button type="button" class="linkbtn small" id="runOwnDay">Open my running plan</button>`;
 }
@@ -6943,7 +6963,7 @@ function renderReceipt() {
 // 24 Dec 2026 (integration review): what else is planned today besides the gym session, for the one decision.
 function alsoToday(now) {
   const out = [], k = dayKey(now);
-  try { for (const r of (runMod.runningDays(S, now, now)[k] || [])) if (r.kind === 'run') out.push({ kind: 'run', title: r.title || 'Run', done: !!r.done }); } catch { /* no running plan */ }
+  try { for (const r of (planRuns(now, now)[k] || [])) if (r.kind === 'run') out.push({ kind: 'run', title: r.title || 'Run', done: !!r.done }); } catch { /* no running plan */ }
   try { const a = S.rehab?.active, c = a && COND[a.cond]; if (c) out.push({ kind: 'rehab', title: c.name, done: (a.checkins || []).some(x => dayKey(x.at) === k) }); } catch { /* no rehab plan */ }
   return out;
 }
@@ -8428,7 +8448,7 @@ function renderPersonalNotes() {
   }
   if (r) box.innerHTML = `<b>No session logged on ${r.missedDays.map(d => WDAY_(d)).join(' and ')}. Nothing is lost.</b><p class="muted small">Today also has the main lifts from ${esc(r.nextName)}: ${r.added.map(id => esc(LIB[id]?.name || id)).join(', ')}. One set lighter each, so it still fits.</p><div class="btn-row"><button class="ghost" type="button" id="rescueOff">Just today's session</button></div>`;
   const travelling = S.profile.travel && Date.now() < S.profile.travel.until;
-  const sk = SU.setupKey(S.profile), sw = personalNote.swaps, why = { equipment: travelling ? 'your travel kit' : sk !== 'gym' ? `your ${SU.setupLabel(sk).toLowerCase()} setup` : 'your equipment', pain: 'easy on the sore spot', skipped: 'you skipped it twice', busy: 'machine taken', learned: 'you usually pick this' };
+  const sk = SU.setupKey(S.profile), sw = personalNote.swaps, why = { equipment: travelling ? 'your travel kit' : sk !== 'gym' ? `your ${SU.setupLabel(sk).toLowerCase()} setup` : 'your equipment', pain: 'easy on the sore spot', skipped: 'you skipped it twice', condition: 'your health answers', impact: 'lower impact', busy: 'machine taken', learned: 'you usually pick this' };
   // Sets changed by how each muscle felt: said in the same "fitted to you" box (js/musclefeel.js).
   const vol = personalNote.vol || [], volTxt = vol.map(v => `${LIB[v.id]?.name}: ${v.to} sets instead of ${v.from} (${v.to > v.from ? `you rated ${v.muscle.toLowerCase()} as easy` : `you rated ${v.muscle.toLowerCase()} as too much`})`);
   $('#swapBox').hidden = !sw.length && !vol.length;
