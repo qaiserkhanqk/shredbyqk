@@ -88,7 +88,10 @@ ok('without consent no source is remembered', S.acq.src === null && ACQ.summary(
 ACQ.consent(S, v, true, { owner: null, now: NOW });
 ok('with consent the channel only (not the code) is remembered', S.acq.src?.channel === 'video' && !JSON.stringify(S.acq.src).includes('squat'));
 ok('an expired or withheld code is never remembered', (() => { const T = {}; ACQ.consent(T, P('?go=try&c=qr-gym22'), true, { now: NOW }); const a = T.acq.src; ACQ.consent(T, s, true, { now: NOW }); return a === null && T.acq.src === null; })());
-ok('a guest signing up in the same visit keeps their own source', ACQ.sourceFor(S, 'uid-A', NOW + 60e3, { visitStart: NOW - 1 })?.owner === 'uid-A');
+// 26 Dec 2026: the owner is kept as this phone's opaque tag, never the account id (29e829dc), so the check reads the tag.
+{ const src = ACQ.sourceFor(S, 'uid-A', NOW + 60e3, { visitStart: NOW - 1 });
+  ok('a guest signing up in the same visit keeps their own source', src?.channel === 'video' && !!src.owner && src.owner === ACQ.ownerTag(S, 'uid-A') && src.owner !== ACQ.ownerTag(S, 'uid-B'), src);
+  ok('…and the account id itself is stored nowhere in the record', !JSON.stringify(S.acq).includes('uid-A')); }
 ok('another account on the same phone is never credited', ACQ.sourceFor(S, 'uid-B', NOW + 120e3) === null && S.acq.src === null);
 { const T = {}; ACQ.arrive(T, v, { now: NOW }); ACQ.consent(T, v, true, { now: NOW });
   ok('a guest source is not claimed by a sign-in on a later visit', ACQ.sourceFor(T, 'uid-C', NOW + 864e5, { visitStart: NOW + 864e5 - 1000 }) === null); }
