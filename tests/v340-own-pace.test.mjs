@@ -66,7 +66,7 @@ check('goal weight: dated plan, then the profile goal', goalWeightFor({ goalPlan
 check('goal weight: a loss target is never read as a gain target', goalWeightFor({ goalPlan: { targetKg: 74 }, goalKg: 74, goal: 'lose' }, 'gain') === null && goalWeightFor({ goalKg: 90, goal: 'gain' }, 'gain') === 90);
 { const p = lose(), o = { weights: series(-0.5), goal: 'lose', target: N.targets(p), now, goalKg: 82 }, adapt = { stepUp: { since: now - 200 * D, done: now - 150 * D } }, d = evaluate({ ...o, adapt });
   check('a second cut reaches its goal: the step-up is offered again', d.kind === 'goal-reached', d.kind);
-  if (d.choices[0].stepUp) applyChoice({ profile: p, adapt, decision: d, choiceId: 'stepup', now }); check('and starts fresh', adapt.stepUp.since === now && !adapt.stepUp.done, adapt.stepUp); }
+  if (d.choices.some(c => c.stepUp)) applyChoice({ profile: p, adapt, decision: d, choiceId: 'stepup', now }); check('and starts fresh', adapt.stepUp.since === now && !adapt.stepUp.done, adapt.stepUp); }
 check('no diet break is offered while calories are stepping up', breakAdvice({ profile: lose(), adapt: { cutStart: now - 40 * 7 * D, stepUp: { since: now - 7 * D } }, weights: series(-0.1), signals: {}, trendPct: -0.1, now }).due === false
   && breakAdvice({ profile: lose(), adapt: { cutStart: now - 40 * 7 * D }, weights: series(-0.1), signals: {}, trendPct: -0.1, now }).due === true);
 check('the phase says stepping up', phaseOf(lose(), { stepUp: { since: now } }, [], now).id === 'reverse' && phaseOf(lose(), { stepUp: { since: now, done: now } }, [], now).id === 'cut');

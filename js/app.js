@@ -241,7 +241,7 @@ import * as volume from './volume.js';
 import * as mind from './mind.js';
 import { vitalNotes } from './hr.js';
 import { nextStep } from './today.js';
-import { addPlanLike, applyShared, menuDecisions, initFood, renderFood, dayFigures, homeFoodLine, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatWeekSaves, chatWeekSwap, chatWeekSwapApply, weekMealNow, chatDislike, chatUsual, chatSupplements, suppGate, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, mealsLoggedToday, removeLogged, saveWeighIn, weighInToday, applyPhotoGate } from './food.js';
+import { homePhase, takePhase, addPlanLike, applyShared, menuDecisions, initFood, renderFood, dayFigures, homeFoodLine, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatWeekSaves, chatWeekSwap, chatWeekSwapApply, weekMealNow, chatDislike, chatUsual, chatSupplements, suppGate, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, mealsLoggedToday, removeLogged, saveWeighIn, weighInToday, applyPhotoGate } from './food.js';
 import * as goalText from './goaltext.js';
 import * as videoMod from './videos.js';
 import * as scenes from './sportscenes.js';
@@ -267,8 +267,9 @@ import { banRuns } from './run-offer.js'; import { runBan, runStop } from './run
 import * as lockMod from './lock.js';
 import { lockAreaFor } from './scanprivacy.js'; // one list of locked screens, checked inside tab() (QK final brief §5, 19 Dec 2026)
 import * as heavier from './heavier.js';
-import { endBreak as endDietBreak, steppingUp } from './phase.js';
+import { endBreak as endDietBreak } from './phase.js';
 import { clearOwnKcal } from './adapt.js';
+import { trainPhase } from './phase-now.js'; // what the diet phase means for training (26 Dec 2026)
 import { withoutHealth } from './hormones.js';
 import * as whtr from './whtr.js'; // waist to height: the one body-shape measure (23 Dec 2026)
 import * as goalsMod from './goals.js';
@@ -1223,7 +1224,7 @@ function todayAdjust(o = {}) {
   // 23 Dec 2026 (audit §6): one decision, one explanation. Every source still counts (lightest weight, fewest sets),
   // but the member reads one reason: the note of the source that set today's weight (js/one-reason.js).
   const brain = (() => { try { return dayBrainUI.planAdjust(); } catch { return null; } })();
-  const parts = [r && r.load < 1 ? r : null, lighterToday() ? CYCLE_LIGHTER : null, o.own ? null : personal.welcomeBack(S.sessions), personal.ramadanOn(S.profile) ? personal.RAMADAN : null, memory.sessionFeel(S.feels || []), (() => { try { return LGUARD.guard(learnMod.adjust(learnedNow()), S, { held: !!activityGate(S, { now: Date.now() })?.restricted }); } catch { return null; } })() /* never above a hold or a declared condition (js/learn-guard.js) */, brain, rehabAdjustNow(), TG.conditionAdjust(condNow())]; // same order as before, so the numbers and level are unchanged
+  const parts = [r && r.load < 1 ? r : null, lighterToday() ? CYCLE_LIGHTER : null, o.own ? null : personal.welcomeBack(S.sessions), personal.ramadanOn(S.profile) ? personal.RAMADAN : null, memory.sessionFeel(S.feels || []), (() => { try { return LGUARD.guard(learnMod.adjust(learnedNow()), S, { held: !!activityGate(S, { now: Date.now() })?.restricted, noAdd: !trainPhase(S).autoAdd }); } catch { return null; } })() /* never above a hold or a declared condition (js/learn-guard.js) */, brain, rehabAdjustNow(), TG.conditionAdjust(condNow())]; // same order as before, so the numbers and level are unchanged
   const all = personal.combine(...parts);
   // For the wording, her own check-in and choice come first, then the app's reading of the day, then the standing ramps.
   return bpUI.adjust(all ? { ...all, note: oneReason([parts[0], parts[1], brain, ...parts.slice(7), ...parts.slice(2, 6)]) } : null); // an urgent blood result: no added sets that week
@@ -3401,7 +3402,7 @@ function lightDecision() {
   if (lwMemo && lwMemo.key === key && sameDay(lwMemo.at, now) && now - lwMemo.at < 60e3) return lwMemo.d;
   const d = personal.lightWeekDecision({ sessions: S.sessions, checks: (S.readiness || []).filter(R1.isRough).map(c => ({ at: c.at, level: c.level || 'rest' })),
     profile: S.profile, prog: P, blockWeek: p && !p.athlete ? blockWeek() : 0, athlete: !!p?.athlete,
-    learned: (() => { try { return LGUARD.guard(learnMod.adjust(learnedNow()), S, { held: !!activityGate(S, { now: Date.now() })?.restricted }); } catch { return null; } })() /* never above a hold or a declared condition (js/learn-guard.js) */, now });
+    learned: (() => { try { return LGUARD.guard(learnMod.adjust(learnedNow()), S, { held: !!activityGate(S, { now: Date.now() })?.restricted, noAdd: !trainPhase(S).autoAdd }); } catch { return null; } })() /* never above a hold or a declared condition (js/learn-guard.js) */, now });
   if (d.start) { if (d.kind === 'block') P.lastDeload = now; else P.lightAt = now; persist(); }
   lwMemo = { key: [S.sessions.length, S.readiness?.length || 0, P.lightAt, P.lastDeload, P.lightOfferAt, (P.resets || []).length, p?.id, blockWeek()].join('|'), at: now, d };
   return d;
@@ -3932,7 +3933,7 @@ function rollMonth() {
   const P = S.program, def = P?.id && programById(P.id); if (!def) return;
   P.blockStart ||= P.start; P.block ||= 1;
   if (Date.now() - P.blockStart < MONTH) return;
-  const nb = refresh.nextBlock(def, { block: P.block, plan: P.plan || def.plan }, { lib: LIB, avoid: avoidList(), compliance: refresh.compliance(P, P.days || def.days), clean: cleanRate(), keep: personal.favourites(S.sessions) });
+  const nb = refresh.nextBlock(def, { block: P.block, plan: P.plan || def.plan }, { lib: LIB, avoid: avoidList(), compliance: refresh.compliance(P, P.days || def.days), clean: cleanRate(), keep: personal.favourites(S.sessions), noAdd: noAddNow() || !trainPhase(S).autoAdd });
   const weak = personal.weakPoints(S.sessions, LIB, { plan: nb.plan, have: personal.equipNow(S.profile), pain: painNow(), avoid: avoidList() });
   if (weak.length) nb.plan = personal.addWeak(nb.plan, weak);
   const recap = BESTS.blockRecap(S.sessions || [], P.blockStart, Date.now()); // start vs now on the main lifts (fix #13)
@@ -9698,8 +9699,8 @@ function renderLifeCards() {
   if (losing) F2.dietSince ||= now; else F2.dietSince = null;
   if (heavier.onBreak(S.profile, now)) cards.push(`<div class="card stack" id="breakCard"><span class="eyebrow">Diet break</span><p style="margin:0">${esc(heavier.breakLine(S.profile, now))}</p><button type="button" class="ghost small" data-life="breakend" style="align-self:flex-start">End the break now</button></div>`);
   // The Food tab's diet break (js/phase.js) may already be running, or breaks may be switched off: then no offer here.
-  else { const bd = losing && S.profile.breakMode !== 'off' && !steppingUp(F2.adapt) && !(+S.profile.dietBreak?.end > now) ? heavier.breakDue({ since: F2.dietSince, lastBreakEnd: Math.max(F2.lastBreakEnd || 0, F2.adapt?.lastBreakEnd || 0), snoozedAt: F2.breakSnoozed || 0, now }) : null;
-    if (bd) cards.push(`<div class="card stack" id="breakOffer"><span class="eyebrow">${esc(bd.title)}</span><p style="margin:0">${esc(bd.text)}</p><div class="row" style="gap:8px"><button type="button" class="cta" data-life="breakyes">${esc(bd.yes)}</button><button type="button" class="ghost" data-life="breakno">${esc(bd.no)}</button></div></div>`); }
+  // 26 Dec 2026: one decision about the next phase for Home, Food and the weekly check-in (js/diet-phase.js). Home had its own 12-week count.
+  else { const nx = homePhase(); if (nx) cards.push(`<div class="card stack" id="${nx.to === 'break' ? 'breakOffer' : 'phaseOffer'}" data-phase="${nx.to}"><b>${esc(nx.title)}</b><p style="margin:0">${esc(nx.line)}</p><button type="button" class="cta full" data-life="phaseyes">${esc(nx.yes)}</button><button type="button" class="ghost full" data-life="phaseno">${esc(nx.no)}</button></div>`); }
   const hlog = F2.hunger || [];
   if (losing && !heavier.onBreak(S.profile, now) && heavier.hungerDue(hlog, { goal: 'lose', now })) cards.push(`<div class="card stack" id="hungerCard"><span class="eyebrow">Weekly check</span><p style="margin:0">${esc(heavier.HUNGER.ask)}</p><div class="chips-wrap">${heavier.HUNGER.choices.map(c => `<button type="button" class="mchip" data-life="hunger" data-n="${c.level}">${esc(c.label)}</button>`).join('')}</div></div>`);
   else if (hlog.length && OUT.dayKey(hlog[hlog.length - 1].at) === OUT.dayKey(now)) { const adv = heavier.hungerAdvice(hlog, { eased: F2.hungerEased || 0 }); if (adv) cards.push(`<div class="card stack" id="hungerReply"><span class="eyebrow">Hunger</span><p style="margin:0">${esc(adv.text)}</p>${adv.kind === 'ease' && !F2.hungerOffer ? `<div class="row" style="gap:8px"><button type="button" class="cta" data-life="hungeryes" data-n="${adv.delta}">Add ${adv.delta} kcal</button><button type="button" class="ghost" data-life="hungerno">Keep it as it is</button></div>` : ''}</div>`); }
@@ -9738,8 +9739,7 @@ document.addEventListener('click', e => {
   if (act === 'hunger') { (F2.hunger ||= []).push({ at: now, level: +b.dataset.n }); F2.hunger = F2.hunger.slice(-60); F2.hungerOffer = null; persist(); return renderToday(); }
   if (act === 'hungeryes') { const d = Math.min(+b.dataset.n || 0, heavier.HUNGER_MAX - (F2.hungerEased || 0)); if (d > 0) { S.profile.kcalAdjust = (+S.profile.kcalAdjust || 0) + d; F2.hungerEased = (F2.hungerEased || 0) + d; } F2.hungerOffer = 'yes'; persist(); renderToday(); try { renderFood(); } catch {} return toast(`Added ${d} kcal a day.`); }
   if (act === 'hungerno') { F2.hungerOffer = 'no'; persist(); return renderToday(); }
-  if (act === 'breakyes') { S.profile.dietBreak = { from: now, until: heavier.breakUntil(now) }; persist(); renderToday(); try { renderFood(); } catch {} return toast('Diet break started. Your food target is at maintenance for 2 weeks.'); }
-  if (act === 'breakno') { F2.breakSnoozed = now; persist(); return renderToday(); }
+  if (act === 'phaseyes' || act === 'phaseno') { takePhase(act === 'phaseyes' ? 'yes' : 'no'); return renderToday(); }
   if (act === 'breakend') { F2.lastBreakEnd = now; endDietBreak({ profile: S.profile, adapt: (F2.adapt ||= {}), now }); S.profile.dietBreak = null; persist(); renderToday(); try { renderFood(); } catch {} return toast('Break ended. Back to your plan.'); }
   if (act === 'goaloff') { S.profile.goalPlan = null; persist(); renderToday(); try { renderFood(); } catch {} return toast('Goal removed. Your food is back to the usual plan.'); }
   if (act === 'wknone') { F2.weekendAsked = OUT.weekendAskDue(now) || F2.weekendAsked; persist(); renderToday(); return toast('No changes. Enjoy the weekend.'); }

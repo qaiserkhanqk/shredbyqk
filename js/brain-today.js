@@ -164,10 +164,12 @@ export function decideToday(S, opts = {}) {
   // boolean set by the app's cycle provider; no cycle data.
   // 23 Dec 2026 (journey 04): it also stands down when the check-in offer is today's choice, or she answered any choice today.
   const elsewhere = r => r.id === 'cycle.period-cramps' && (opts.cycle?.offerElsewhere === true || fired.some(x => x.id === 'recovery.checkin-offer') || Object.keys(chosen).some(k => k !== r.id));
+  // The diet-phase offer is the last in line: any other offer today, shown or answered, and it waits (one question a day).
+  const trimWaits = r => r.id === 'trend.phase-trim' && (opts.cycle?.offerElsewhere === true || fired.some(x => x.id !== r.id && x.card?.offer) || Object.keys(chosen).some(k => k !== r.id));
   // 23 Dec 2026 (acceptance journey 04): while a restriction has exercise off (doctor, exertional symptoms, fever, an
   // unchecked rehab warning), no card offers a session, easier or otherwise.
   const gateOff = (() => { try { return (opts.gate || activityGate(S, { now })).exercise === false; } catch { return false; } })();
-  const ruleCards = fired.filter(r => r.card && !(r.card.offer && (chosen[r.id] || hold || elsewhere(r) || gateOff))).map(r => ({ ...r.card, id: r.id, tier: r.tier, dna: r.area === 'dna' }));
+  const ruleCards = fired.filter(r => r.card && !(r.card.offer && (chosen[r.id] || hold || elsewhere(r) || trimWaits(r) || gateOff))).map(r => ({ ...r.card, id: r.id, tier: r.tier, dna: r.area === 'dna' }));
   for (const p of pats?.items || []) if (p.kind === 'skin') ruleCards.push({ kind: 'pattern', id: `pattern.${p.id}`, tier: TIER.low, text: `Pattern noticed: ${p.text.replace(/^./, c => c.toLowerCase())}` });
   ruleCards.sort((a, b) => a.tier - b.tier || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.dna - b.dna);
   for (const c of ruleCards) if (!cards.some(x => x.id === c.id) && !(hold && c.tier > TIER.recovery)) cards.push(c);
@@ -206,7 +208,7 @@ const SELF_SOURCES = new Set(['your check-in', 'your one-tap answer']);
 export const selfReported = (rule, sig) => (rule.why || []).length > 0 && (rule.why || []).every(k => sig[k] && SELF_SOURCES.has(sig[k].source));
 const WORKOUT_SETTINGS = new Set(['intensity', 'volume']);
 /** What "Review an easier option" applies, per offer card: today only, the same lighter session the energy card uses. */
-export const OFFER_EASIER = Object.freeze({ 'cycle.period-cramps': Object.freeze({ intensity: 'lighter', volume: 'less' }), 'recovery.body-stress-run': Object.freeze({ intensity: 'lighter' }) });
+export const OFFER_EASIER = Object.freeze({ 'trend.phase-trim': Object.freeze({ volume: 'less' }), 'cycle.period-cramps': Object.freeze({ intensity: 'lighter', volume: 'less' }), 'recovery.body-stress-run': Object.freeze({ intensity: 'lighter' }) });
 /**
  * Her answer to an offer card: 'keep' | 'easier' | 'skip'. Stored for TODAY only (local day key), so it expires at local
  * midnight. Nothing changes without this tap. Keep and Skip just dismiss the card for today.
@@ -216,6 +218,7 @@ export function chooseOffer(S, day, id, choice) {
   const st = state(S);
   for (const k of Object.keys(st.offers)) if (k < day) delete st.offers[k];
   (st.offers[day] ||= {})[id] = choice;
+  if (id === 'trend.phase-trim') { if (choice === 'keep') st.trimKept = day; else delete st.trimKept; }
   return true;
 }
 /** Undo an "easier" choice: today goes back to the written plan and the offer card shows again. */

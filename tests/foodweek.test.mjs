@@ -85,7 +85,9 @@ check('men: never tagged', !cycleTag({ ...S, profile: { sex: 'male' } }, now));
 const down = Array.from({ length: 22 }, (_, i) => ({ at: now - (21 - i) * D, kg: 72 - i * 0.06 }));
 const t1 = N.targets(prof);
 const reached = evaluate({ weights: down, goal: 'lose', target: t1, adapt: {}, now, goalKg: 71.5, burn: t1.kcal + 500 });
-check('goal reached → offers a step up of 150', reached.kind === 'goal-reached' && reached.choices[0].delta === STEP_UP_KCAL && reached.choices[0].stepUp, reached);
+// 26 Dec 2026, deliberate change: maintenance is offered first and the slow step-up second (PMC12381988 found no benefit from going slowly).
+check('goal reached → maintenance first, with a slow step up of 150 as the other choice', reached.kind === 'goal-reached' && reached.choices[0].maintenance && reached.choices[1].delta === STEP_UP_KCAL && reached.choices[1].stepUp, reached);
+{ const p2 = { ...prof, dietGoal: 'lose' }, a2 = {}; applyChoice({ profile: p2, adapt: a2, decision: reached, choiceId: 'maint', burn: 2300, now }); check('maintenance: the goal becomes "stay the same" at the calories they burn', p2.dietGoal === 'maintain' && !a2.stepUp && Math.abs(N.targets(p2).kcal - 2300) <= 30, [p2.dietGoal, N.targets(p2)?.kcal]); }
 check('not reached → normal check-in', evaluate({ weights: down, goal: 'lose', target: t1, adapt: {}, now, goalKg: 60 }).kind !== 'goal-reached');
 check('goalReached uses the 7-day average', goalReached(down, 71.0, now) && !goalReached(down, 70.8, now));
 const pr = { ...prof }, A = {};

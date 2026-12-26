@@ -23,6 +23,9 @@ import { mapMenu, rowKcal, submission, ownPlace, sharedPlace } from './menushare
 import { searchPlaces, allPlaces, itemNutrition, suggestDish, setSharedPlaces, loadPlaces, onPlacesLoaded } from './menus.js';
 import { weekReport, reportText, waterGoal, dayKey, fmtL, litres, WATER_UNIT_L, weightTrend } from './weekly.js';
 import { breakAdvice, breakCheckin, withBreak, startBreak, endBreak, joinHomeBreak, tick as phaseTick, learn as phaseLearn, activeBreak, weeksCutting, trendWeights, BREAK_WHY, weekPattern, weekendShift, breakKcal } from './phase.js';
+import { phaseNext, applyPhase, withPhase, phaseRing, note as notePhase } from './diet-phase.js'; // the one decision about the next phase (26 Dec 2026)
+import { tiredSigns } from './phase-train.js';
+import { whtrOf } from './whtr.js';
 import { parseMeal, looksLikeMeal, bestTranscript, removeRequest, splitMeal, collapseRepeats } from './foodtext.js';
 import { askText } from './foodphoto.js';
 import { aiAllowed, MINOR_PHOTO_NOTE } from './aigate.js';
@@ -378,6 +381,7 @@ export function initFood(c) {
     const bk = e.target.closest('[data-brk]');
     if (bk) {
       const a = bk.dataset.brk;
+      if (a === 'phaseyes' || a === 'phaseno') return takePhase(a === 'phaseyes' ? 'yes' : 'no');
       if (a === 'start') { const adv = breakNow(); return beginBreak(adv.weeks || 1, adv.kcal); }
       if (a === 'spread') {
         const adv = breakNow(), sh = adv.weekend?.shift || weekendShift(null), p = ctx.S.profile;
@@ -1174,6 +1178,7 @@ export function renderFood() {
   try { renderWeekAndShares(); } catch (e) { console.warn('week plan', e); }
   joinBreak();
   if (phaseTick({ profile: ctx.S.profile, adapt: adaptState(), weights: allWeights(ctx.S) }) === 'ended') { ctx.persist(); setTimeout(() => ctx.toast(`Diet break done. Back to ${fmt(N.targets(ctx.S.profile).kcal)} kcal a day: let's go.`), 300); }
+  syncPhase();
   learnFromBreak();
   renderCal();
   $('#tNoCal') && ($('#tNoCal').checked = NOCAL.on(ctx.S)); // the sign-up choice can arrive after start-up
@@ -2717,7 +2722,29 @@ const adaptState = () => (F().adapt ||= {});
 function currentDecision() {
   const p = ctx.S.profile;
   const onBreak = breakCheckin(p); if (onBreak) return onBreak;
-  return withBreak(evaluateNow(), breakNow());
+  const next = nextPhase(), d = evaluateNow();
+  return next && next.to !== 'break' ? withPhase(d, next) : withBreak(d, next ? breakNow() : null);
+}
+// The one next step for this person, or null (js/diet-phase.js). Home, the weekly check-in and the day card all ask here.
+function nextPhase() {
+  const S = ctx.S, p = S.profile, sg = readSignals(S), day = 864e5;
+  const days = new Set((S.sessions || []).filter(x => x.at > Date.now() - 28 * day).map(x => dayKey(x.at))).size;
+  return phaseNext({ profile: p, adapt: adaptState(), weights: allWeights(S), signals: sg, trendPct: trendPctNow(), breakAdv: breakNow(), target: N.targets(p), whtr: whtrOf(S),
+    goalKg: goalWeightFor(p), trainDays28: days, tired: tiredSigns(sg).length, rehab: !!ctx.rehab?.(), ramadan: ramadan() });
+}
+/** Home's card: the same step, unless a weekly check-in is due (it is asked there). Never throws. */
+export function homePhase() {
+  try { if (!ctx?.S?.profile || checkinDue(allWeights(ctx.S), adaptState()) && allWeights(ctx.S).length) return null; syncPhase(); return nextPhase(); } catch (e) { console.warn('phase', e); return null; }
+}
+const syncPhase = () => { if (notePhase({ profile: ctx.S.profile, adapt: adaptState(), weights: allWeights(ctx.S) })) ctx.persist(); };
+/** The member's tap, from any screen. choice: 'yes' | 'no'. */
+export function takePhase(choice) {
+  const p = ctx.S.profile, next = nextPhase(); if (!next) return renderFood();
+  const did = applyPhase({ profile: p, adapt: adaptState(), next, choice, weights: allWeights(ctx.S), goalKg: goalWeightFor(p), burn: burnKcal() });
+  if (did === 'break') return beginBreak(next.weeks, next.kcal);
+  decision = null;
+  if (did && F().plan && !F().plan.byCoach) F().plan = personalPlan(F().planAnswers || DEFAULT_ANSWERS, N.targets(p), F().plan.seed || 0);
+  ctx.persist(); ctx.toast(did ? `Done. About ${fmt(N.targets(p)?.kcal || 0)} kcal a day now.` : 'OK. Nothing changed.'); renderFood();
 }
 /** A break started from the Home card becomes the same record Food uses. Its calories stay the ones already shown. */
 export function joinBreak() {
@@ -2736,7 +2763,7 @@ function cutPattern() {
 }
 function breakNow() {
   return breakAdvice({ profile: ctx.S.profile, adapt: adaptState(), weights: allWeights(ctx.S), signals: readSignals(ctx.S), trendPct: trendPctNow(),
-    rehab: !!ctx.rehab?.(), ramadan: ramadan(), maintenance: report().maintenance || null, pattern: cutPattern() });
+    rehab: !!ctx.rehab?.(), ramadan: ramadan(), maintenance: report().maintenance || null, pattern: cutPattern(), hunger: F().hunger || [] });
 }
 function breakBefore() {
   const s = readSignals(ctx.S), t = N.targets(ctx.S.profile);
@@ -2819,6 +2846,7 @@ function weekInsightHTML({ fold = false } = {}) {
 }
 function renderWeight() {
   const box = $('#foodWeight'), ws = allWeights(ctx.S), A = adaptState(), last = ws[ws.length - 1];
+  { const fp = $('#foodPhase'); if (fp) { const h = phaseRingHTML(); fp.hidden = !h; fp.innerHTML = h; } }
   const trendNow = last ? FP.trendAt(ws, last.at) : null;
   const wMuted = (ctx.S.prefs?.mutedTopics || []).includes('weight'); // js/hear.js: the person asked for no weight check-ins
   const ser = weightSeries(ws, wRange), due = !wMuted && checkinDue(ws, A);
@@ -2845,6 +2873,12 @@ function renderWeight() {
     <p class="muted small" style="margin:0">${due ? '' : `Next check-in ${A.checkinDow != null ? `${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][A.checkinDow]}, ` : ''}in ${daysToCheckin(ws, A)} day${daysToCheckin(ws, A) === 1 ? '' : 's'} (<button type="button" class="linkbtn" id="wkDay">${A.checkinDow != null ? 'change day' : 'pick a day'}</button>). `}Step goal: <b>${fmt(stepGoal(A, avgStepsNow()))}</b> a day${t?.adjust ? ` · calories ${t.adjust > 0 ? '+' : '−'}${Math.abs(t.adjust)} from your check-ins` : ''}.
       <button type="button" class="linkbtn" id="wkCal">Add check-in reminders to my calendar</button></p>
     ${cycleHTML()}`;
+}
+// Which phase they are in, as a ring: how far through it, and the week. The app moves it on; there is nothing to set here.
+function phaseRingHTML() {
+  const r = phaseRing({ profile: ctx.S.profile, adapt: adaptState(), weights: allWeights(ctx.S) }); if (!r) return '';
+  const C = 2 * Math.PI * 20, words = r.week == null ? 'Done' : r.of ? `Week ${Math.min(r.week, 99)} of ${r.of}` : `Week ${r.week}`;
+  return `<div class="row" id="phaseRing" data-phase="${r.id}" style="justify-content:flex-start;gap:12px"><svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true" style="flex:none"><circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="5"/>${r.pct == null ? '' : `<circle cx="24" cy="24" r="20" fill="none" stroke="var(--accent, currentColor)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(C * r.pct).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 24 24)"/>`}</svg><span><b style="display:block">${esc(r.name)}</b><span class="muted small">${esc(words)}</span></span></div>`;
 }
 // The newest weigh-in came from a smart scale through Apple Health (js/healthsync.js): say so, and let them change it.
 let fixHk = null;
@@ -2915,6 +2949,11 @@ function onWeightClick(e) {
     ctx.toast(hit ? 'Meals marked "Amount not checked": tap one to set how much you ate.' : 'The meals to check are on earlier days: open a day with ‹ to see them.');
     return;
   }
+  if (c && decision?.kind === 'phase') { // the check-in counts as done, then the phase changes
+    const ws = allWeights(ctx.S), yes = c.dataset.choice === 'phase'; recordCheckin();
+    applyChoice({ profile: ctx.S.profile, adapt: adaptState(), decision: { ...decision, choices: [] }, choiceId: 'keep', weight: ws[ws.length - 1]?.kg, burn: burnKcal() });
+    return takePhase(yes ? 'yes' : 'no');
+  }
   if (c && decision && decision.kind === 'on-break') { decision = null; adaptState().lastAt = Date.now(); ctx.persist(); return renderFood(); }
   if (c && decision) {
     // A calorie cut is re-checked the moment it's accepted (15 Dec 2026 audit): a card left open while meal amounts
@@ -2927,8 +2966,9 @@ function onWeightClick(e) {
     if (why && periodSource() !== 'cycle-log' && !(F().periods || []).some(t => t > Date.now() - 10 * 864e5)) (F().periods ||= []).push(Date.now()); // with Cycle tracking on, the Cycle log is the one record
     const ws = allWeights(ctx.S), chosen = applyChoice({ profile: ctx.S.profile, adapt: adaptState(), decision, choiceId: c.dataset.choice, weight: ws[ws.length - 1]?.kg, burn: burnKcal() });
     decision = null; ctx.persist();
-    ctx.toast(chosen.delta ? `New target: ${fmt(N.targets(ctx.S.profile).kcal)} kcal a day` : chosen.steps ? `New step goal: ${fmt(chosen.steps)} a day` : 'Got it. Same plan for another week.');
-    if (F().plan && !F().plan.byCoach && chosen.delta) F().plan = personalPlan(F().planAnswers || DEFAULT_ANSWERS, N.targets(ctx.S.profile), F().plan.seed || 0);
+    syncPhase();
+    ctx.toast(chosen.maintenance || chosen.delta ? `New target: ${fmt(N.targets(ctx.S.profile).kcal)} kcal a day` : chosen.steps ? `New step goal: ${fmt(chosen.steps)} a day` : 'Got it. Same plan for another week.');
+    if (F().plan && !F().plan.byCoach && (chosen.delta || chosen.maintenance)) F().plan = personalPlan(F().planAnswers || DEFAULT_ANSWERS, N.targets(ctx.S.profile), F().plan.seed || 0);
     return renderFood();
   }
   if (e.target.closest('#wkDay')) { const t = $('#foodTargets'); t.open = true; $('#tCheckinDay').scrollIntoView({ block: 'center' }); $('#tCheckinDay').focus(); return; }
@@ -3278,11 +3318,12 @@ function breakCard() {
       <button type="button" class="ghost full" data-brk="slower">Slower is fine for now</button>
       <p class="small muted">To lose, the week needs to average under about ${fmt(cut)} kcal.</p></div>`;
   }
-  if (!adv.due) return '';
-  return `<div class="checkin"><span class="eyebrow">The app suggests</span><b>A ${adv.weeks}-week diet break</b>
-    <p class="small">${esc(adv.why[0].toUpperCase() + adv.why.slice(1))}. Eating at maintenance (about ${fmt(adv.kcal)} kcal) for ${adv.weeks === 1 ? 'a week' : 'two weeks'} resets hunger and energy; in studies breaks didn't cost muscle or slow fat loss. <button type="button" class="linkbtn" data-brk="why" aria-expanded="false">Why?</button></p>
-    <p class="small muted" data-brk-why hidden>${esc(BREAK_WHY)}</p>
-    <button type="button" class="cta full" data-brk="start">Start my diet break</button><button type="button" class="ghost full" data-brk="later">Not now</button></div>`;
+  const nx = nextPhase(); if (!nx) return '';
+  const brk = nx.to === 'break';
+  return `<div class="checkin" id="phaseCard" data-phase="${nx.to}"><b>${esc(nx.title)}</b>
+    <p class="small">${esc(nx.line)}${brk ? ` <button type="button" class="linkbtn" data-brk="why" aria-expanded="false">Why?</button></p>
+    <p class="small muted" data-brk-why hidden>${esc(BREAK_WHY)}` : ''}</p>
+    <button type="button" class="cta full" data-brk="${brk ? 'start' : 'phaseyes'}">${esc(nx.yes)}</button><button type="button" class="ghost full" data-brk="${brk ? 'later' : 'phaseno'}">${esc(nx.no)}</button></div>`;
 }
 // Remembered at every check-in, so QK can see logging dropping off next time.
 function recordCheckin() { const s = readSignals(ctx.S); if (s.engagement?.foodDays14 != null) adaptState().prevFoodDays14 = s.engagement.foodDays14; }

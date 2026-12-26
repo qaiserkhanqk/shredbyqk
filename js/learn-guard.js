@@ -23,8 +23,10 @@ export const learnOn = S => S?.prefs?.learnAdjust !== false;
 export const GUARD_NOTE = 'No extra set from the app today: it adds none by itself while a hold or a health condition is on your profile.';
 
 /** The learned adjustment that may be used today, or null. adj: what learn.adjust() returned. held: any gate hold. */
-export function guard(adj, S, { held = false } = {}) {
+export function guard(adj, S, { held = false, noAdd = false } = {}) {
   if (!adj) return null;
+  // 26 Dec 2026: in a cut, a diet break or the first weeks after one, the app adds no set by itself (js/phase-train.js).
+  if (noAdd && (adj.setDelta ?? 0) > 0 && !((adj.load ?? 1) < 1)) return null;
   const careful = !!held || cautious(S), push = (adj.setDelta ?? 0) > 0, ease = (adj.load ?? 1) < 1 || (adj.setDelta ?? 0) < 0;
   if (push && !ease) return careful || !learnOn(S) ? null : adj;
   if (ease) return learnOn(S) || careful ? adj : null;

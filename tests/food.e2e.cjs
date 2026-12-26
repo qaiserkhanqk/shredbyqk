@@ -809,7 +809,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     s.food.weights = [Date.now() - 864e5]. map(at => ({ at, kg: 80 })); localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
   await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(300);
   const ft = await p.textContent('#foodToday');
-  check('13 weeks of cutting: the app suggests a diet break', /The app suggests/.test(ft) && /diet break/.test(ft) && /13 weeks of cutting/.test(ft), ft.match(/The app suggests.{0,160}/)?.[0]);
+  check('13 weeks of cutting: the app suggests a diet break', /Take a diet break/.test(ft) && /13 weeks of cutting/.test(ft), ft.match(/Take a diet.{0,160}/)?.[0]); // 26 Dec 2026: shorter card, one phase decision (js/diet-phase.js)
   check('diet breaks setting is there (QK suggests by default)', (await p.$eval('#tBreaks', el => el.value)) === 'auto');
   const cutK = await p.evaluate(async () => (await import('/js/nutrition.js')).targets(JSON.parse(localStorage.getItem('shred_qk_v1')).profile).kcal);
   await p.click('#foodToday [data-brk="start"]'); await p.waitForTimeout(250);
@@ -829,7 +829,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     s.food.log = [...(s.food.log || []).filter(e => e.at >= end.getTime()), ...log]; localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
   await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(300);
   const wkT = await p.textContent('#foodToday');
-  check('weekends cancel the deficit: "Your weekends" card, not a break', /Your weekends/.test(wkT) && /Fri–Sun/.test(wkT) && !/The app suggests a diet break/.test(wkT), wkT.match(/Your weekends.{0,200}/)?.[0] || wkT.slice(0, 300));
+  check('weekends cancel the deficit: "Your weekends" card, not a break', /Your weekends/.test(wkT) && /Fri–Sun/.test(wkT) && !/Take a diet break/.test(wkT), wkT.match(/Your weekends.{0,200}/)?.[0] || wkT.slice(0, 300));
   await p.click('#foodToday [data-brk="spread"]'); await p.waitForTimeout(250);
   check('"Give my weekends more" sets Sat + Sun as bigger days and hides the card', await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).profile.bigDays.join() === '6,0') && !/Your weekends/.test(await p.textContent('#foodToday')));
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); s.profile.bigDays = []; s.food.log = s.food.log.filter(e => !String(e.id).startsWith('wk')); localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });

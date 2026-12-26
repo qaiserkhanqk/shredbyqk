@@ -135,6 +135,10 @@ export const RULES = Object.freeze([
   /* ---- 5 Weekly trend ---- */
   { id: 'trend.deload', tier: 5, area: 'training', why: ['stall', 'rpe'], when: { all: [{ s: 'stall', op: '>=', v: 2 }, { s: 'rpe', f: 'dev', op: '>=', v: 1 }] }, set: { volume: 'less' } },
   { id: 'trend.progress', tier: 5, area: 'training', why: ['adherence', 'hrv', 'sleep'], when: { all: [{ s: 'adherence', f: 'onTarget', op: '==', v: true }, { s: 'stall', op: '==', v: 0 }, { s: 'hrv', f: 'z', op: '>=', v: 0 }, { s: 'sleep', op: '>=', v: 7 }] }, set: { volume: 'more' } },
+  // 26 Dec 2026: falling lifts plus poor sleep or stress in a cut. Sets come off before weight does (js/phase-train.js).
+  // An offer only, for today; "Keep plan" rests it for a week (js/brain-today.js chooseOffer).
+  { id: 'trend.phase-trim', tier: 5, area: 'training', why: ['phaseTrim'], when: { s: 'phaseTrim' }, set: {},
+    card: C('You look tired from eating less. Do one set less on the extras today? Same weights.', 'tip', { offer: ['keep', 'easier'] }) },
   { id: 'trend.protein', tier: 5, area: 'nutrition', why: ['protein'], when: { s: 'protein', op: '<', v: 60 }, set: { food: 'protein' } },
   { id: 'trend.portion', tier: 5, area: 'nutrition', deficit: true, needs: ['weightGoal'], why: ['kcal'], when: { s: 'kcal', f: 'pct', op: '>', v: 15 }, set: { food: 'portion' } },
   /* ---- 6 Low priority: cards only ---- */
@@ -182,6 +186,7 @@ export function test(c, sig, ctx = {}) {
 }
 /** The rule's own preconditions about the person (natural cycle, enough evidence, weight goal). */
 export function applies(rule, ctx = {}, sig = {}) {
+  if (rule.set?.volume === 'more' && ctx.noAutoAdd) return false; // the diet phase holds the sets (js/phase-train.js, 26 Dec 2026)
   if (rule.deficit && ctx.minor) return false; // under-18s: no calorie-cutting nudges, ever
   // 25 Dec 2026 (twin brief 14): no calorie pressure while a low-energy concern is open, whether the figure is trusted
   // (ea.low) or the log is too thin to say (ea.unsure). "Keep portions to your target" never shows beside it.

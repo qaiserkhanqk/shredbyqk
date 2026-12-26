@@ -63,6 +63,7 @@ export function phaseOf(p = {}, A = {}, weights = [], now = Date.now()) {
   const g = N.dietGoal(p);
   if (g === 'lose' && steppingUp(A)) return { id: 'reverse', label: 'Stepping up' };
   if (g === 'lose') return { id: 'cut', label: 'Cutting', weeks: Math.floor(weeksCutting(A, weights, now)) };
+  if (g === 'maintain' && A.hold) return { id: 'maintain', label: 'Holding', weeks: Math.floor((now - A.hold.since) / WEEK), of: A.hold.weeks };
   return { id: g === 'gain' ? 'gain' : 'maintain', label: g === 'gain' ? 'Building' : 'Maintaining' };
 }
 
@@ -139,12 +140,16 @@ export function breakAdvice(o) {
   if (s.strength?.change != null && s.strength.change <= -5) tired.push('lifts dipping');
   if (pct != null && pct > -0.15 && (s.engagement?.foodDays14 ?? 0) >= 8) tired.push('weight stalled while logging well');
   if (s.engagement?.foodDays14 != null && A.prevFoodDays14 != null && s.engagement.foodDays14 <= A.prevFoodDays14 - 4) tired.push('logging dropping off');
+  // Two hungry answers in a row on the weekly question (js/heavier.js). Less hunger is the clearest thing breaks do (Peos 2021).
+  { const h = (o.hunger || []).filter(x => x.at > now - 21 * DAY).slice(-2); if (h.length === 2 && h.every(x => x.level >= 4)) tired.push('very hungry'); }
   const kcal = breakKcal(p, o.maintenance); if (!kcal) return no('no targets');
   const go = (why) => ({ due: true, why, signs: tired, weeks: length, interval: every, kcal, weeksCut: Math.floor(wk) });
   if (mode === 'planned') return wk >= every ? go(`${Math.floor(wk)} weeks of cutting (your plan: a break every ${every})`) : no(`planned in ${Math.ceil(every - wk)} weeks`);
   // QK suggests: signals after enough weeks, or a long unbroken cut even if it still feels fine.
   if (wk >= every - 2 && tired.length >= (wk >= every ? 1 : 2)) return go(`${Math.floor(wk)} weeks of cutting, and ${tired.join(', ')}`);
-  if (wk >= every + 4) return go(`${Math.floor(wk)} weeks of cutting without a break`);
+  if (tired.length >= 3) return go(`${Math.floor(wk)} weeks of cutting, and ${tired.join(', ')}`); // three signs at once do not wait for the interval [J]
+  // 26 Dec 2026: Home used its own 12-week line and this one used the interval plus 4. Now one line for both [J].
+  if (wk >= Math.max(every, Math.min(every + 4, 12))) return go(`${Math.floor(wk)} weeks of cutting without a break`);
   return no(tired.length ? `watching: ${tired.join(', ')}` : 'losing steadily, feeling fine');
 }
 
@@ -234,7 +239,7 @@ export function trendWeights(weights = [], A = {}, p = {}) {
 }
 /** Adds "Take a diet break" to a check-in when one is due (first choice), with the reason in plain words. */
 export function withBreak(decision, adv) {
-  if (!decision || !adv?.due || ['check', 'weigh', 'more', 'on-break', 'ramadan', 'cycle', 'gaining', 'goal-reached', 'stepup', 'stepup-hold', 'stepup-done'].includes(decision.kind)) return decision;
+  if (!decision || !adv?.due || ['check', 'weigh', 'more', 'on-break', 'ramadan', 'cycle', 'gaining', 'goal-reached', 'stepup', 'stepup-hold', 'stepup-done', 'phase'].includes(decision.kind)) return decision;
   const label = `Take a ${adv.weeks}-week diet break${adv.kcal ? ` (about ${adv.kcal.toLocaleString('en')} kcal a day)` : ''}`;
   return { ...decision, breakWhy: adv.why,
     message: `${decision.message} You've been cutting ${adv.weeksCut} weeks${adv.signs?.length ? ` and QK noticed ${andList(adv.signs)}` : ''}: a ${adv.weeks}-week break at maintenance is a good time to reset hunger and energy, then cut again.`,

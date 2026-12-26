@@ -69,5 +69,7 @@ export function breakDue({ since, lastBreakEnd = 0, snoozedAt = 0, onBreakUntil 
   return { weeks, title: `${weeks} weeks of dieting`, text: `You have been eating under your needs for ${weeks} weeks. Take ${BREAK_WEEKS} weeks at maintenance? You eat more, hold your weight, then carry on. A break does not undo your progress; it makes a long diet easier to keep.`, yes: `Start a ${BREAK_WEEKS}-week break`, no: 'Not now' };
 }
 export const breakUntil = (now = Date.now()) => now + BREAK_WEEKS * 7 * DAY;
-export const onBreak = (p, now = Date.now()) => +p?.dietBreak?.until > now;
-export const breakLine = (p, now = Date.now()) => (onBreak(p, now) ? `Diet break: eating at maintenance until ${new Date(p.dietBreak.until).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}. Your weight should hold steady.` : '');
+// Either record shape (js/phase.js startBreak writes end, older Home breaks wrote until).
+const breakEndOf = p => Math.max(+p?.dietBreak?.end || 0, +p?.dietBreak?.until || 0);
+export const onBreak = (p, now = Date.now()) => breakEndOf(p) > now;
+export const breakLine = (p, now = Date.now()) => (onBreak(p, now) ? `Diet break: eating at maintenance until ${new Date(breakEndOf(p)).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}. Your weight should hold steady.` : '');

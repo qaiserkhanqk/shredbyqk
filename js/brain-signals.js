@@ -20,6 +20,7 @@ import { e1rm } from './bests.js';
 import { RULES } from './bloods-rules.js';
 import { brainSignal } from './trainload.js';
 import { lifeStage } from './lifestage.js';
+import { trainPhase } from './phase-now.js'; // the diet phase, as training reads it (26 Dec 2026)
 import { sustainedLow, SUSTAINED } from './mood.js'; // the one sustained-low-mood rule (23 Dec 2026)
 
 const DAY = 864e5;
@@ -443,7 +444,7 @@ export const SOURCES = Object.freeze({
   health: { label: 'Apple Health / Health Connect (sleep, HRV, resting heart rate, temperature)', keys: ['hrv', 'rhr', 'wristTemp', 'wakeSpread', 'wakeShift'] },
   checkin: { label: 'Morning and mood check-ins', keys: ['soreness', 'fatigue', 'stress', 'sleepQ', 'wellness', 'mood', 'moodLow14', 'ill', 'irritability', 'cravings', 'cramps'] },
   food: { label: 'Food log and weigh-ins', keys: ['kcal', 'protein', 'ea', 'weightTrend'] },
-  training: { label: 'Training log and camera', keys: ['acwr', 'adherence', 'stall', 'rpe', 'weakLinks'] },
+  training: { label: 'Training log and camera', keys: ['acwr', 'adherence', 'stall', 'rpe', 'weakLinks', 'phaseTrim'] },
   skin: { label: 'Skin', keys: ['breakouts', 'skinRoutine'] },
   hair: { label: 'Hair', keys: ['shedding'] },
   bloods: { label: 'Blood results', keys: ['doctorFlag', 'bloodUrgent'], prefix: 'blood.' },
@@ -493,6 +494,9 @@ export function gather(S, opts = {}) {
   // DNA tendencies (only when the flag is on and the adapter gave any): the lowest-weight source of all.
   const dna = cleanDna(opts.dna);
   if (prefs.dna && Object.keys(dna).length) { const w = dnaWeight(prefs.dnaAt || S.dayBrain?.since, now); for (const [k, v] of Object.entries(dna)) out[`dna.${k}`] = { key: `dna.${k}`, area: 'dna', label: `DNA tendency: ${k}`, value: v, unit: '', weight: w, at: today, source: 'DNA (tendency only)', say: `a DNA tendency (${k}: ${v})` }; }
+  // The diet phase (js/phase-train.js): may the app add a set by itself, and is there a reason to offer one less?
+  const tp = trainPhase(S, now), rested = S.dayBrain?.trimKept;
+  if (tp.offerTrim && !(rested && rested < today && rested > addDays(today, -7))) out.phaseTrim = { key: 'phaseTrim', area: 'training', label: 'Eating less and tired', value: true, unit: '', at: today, source: 'your logs', say: 'you are eating less and look tired' };
   // Freshness: wearable data that hasn't synced for 2+ days is ignored; old blood results can't change the plan.
   const hd = [...Object.keys(nights), ...Object.keys(S.health?.data?.daily?.resting_hr || {})].sort().pop();
   if (hd && hd <= addDays(today, -WEARABLE_STALE_DAYS)) { for (const k of SOURCES.health.keys) delete out[k]; if (out.sleep && out.sleep.source !== 'your check-in') delete out.sleep; ignored.push({ source: 'health', why: `Apple Health last synced ${hd}: older than ${WEARABLE_STALE_DAYS} days, so it isn't used today` }); }
@@ -517,6 +521,7 @@ export function gather(S, opts = {}) {
     female: p.sex === 'female', minor: p.ageBand === 'under18' || (+p.age > 0 && +p.age < 18), goal: p.goal || null,
     cycleOn: !!C && !prefs.off?.cycle, natural: C?.status === 'natural' && !prefs.off?.cycle, pregnant: C?.status === 'pregnant' || p.pregnant === true || !!health.pregnant || (p.healthFlags || []).some(f => /pregnan/i.test(f)) || stagePregnant(S, C),
     weightGoal: /lose|recomp|gain|weight/i.test(p.goal || ''), hrMeds, meds: Object.keys(MEDS).filter(k => health[k]),
+    noAutoAdd: !tp.autoAdd,
     ramadanSuggest: rd && !fasting && !prefs.ramadanNo ? rd : null,
     // Shift work [J]: said so in the profile, or a wake time that varies by 3+ hours (SD) over 14 nights, which is a
     // rota rather than a habit (domaintrain, 2026-12-10). Turns off clock-time caffeine and fixed-wake advice.

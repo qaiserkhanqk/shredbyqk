@@ -56,10 +56,10 @@ const MAIN_SLOTS = 2, ROTATE = 2;
  * @param o { lib, avoid, compliance (0..1 of planned days done), clean (0..1 of reps clean) }
  * @returns { block, phase, plan, changes: [{ from, to, day }], volume: 'less'|'more'|'same', note }
  */
-export function nextBlock(def, cur, { lib, avoid = [], compliance = 1, clean = 1, keep = [] } = {}) {
+export function nextBlock(def, cur, { lib, avoid = [], compliance = 1, clean = 1, keep = [], noAdd = false } = {}) {
   const block = (cur?.block || 1) + 1, phase = phaseOf(block), prev = cur?.plan || def.plan;
   const keepMain = KEEP_MAIN.some(g => def.goal.startsWith(g));
-  const volume = compliance < 0.6 ? 'less' : compliance >= 0.9 && clean >= 0.8 ? 'more' : 'same';
+  const volume = compliance < 0.6 ? 'less' : compliance >= 0.9 && clean >= 0.8 && !noAdd ? 'more' : 'same'; // noAdd: a cut, a diet break, a condition or rehab holds the sets (26 Dec 2026)
   const changes = [];
   const plan = prev.map((day, di) => {
     const used = new Set(day.items.map(it => it[0]));

@@ -55,9 +55,9 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   check('two hungry weeks in a row: offered 100 kcal more', /Add 100 kcal a day\?/.test(await text('#hungerReply')) && await has('#hungerReply [data-life=hungeryes]'), await text('#hungerReply'));
   await p.click('#hungerReply [data-life=hungeryes]'); await p.waitForTimeout(300);
   check('…accepting adds exactly 100 kcal to the daily target', (await p.evaluate(() => +window.__shred.S.profile.kcalAdjust || 0)) === before + 100);
-  await set(() => { const S = window.__shred.S; S.food.dietSince = Date.now() - 90 * 864e5; });
-  check('after 12 weeks of dieting a 2-week break is offered', /12 weeks of dieting/i.test(await text('#breakOffer')), await text('#breakOffer'));
-  await p.click('#breakOffer [data-life=breakyes]'); await p.waitForTimeout(400);
+  await set(() => { const S = window.__shred.S; S.food.dietSince = Date.now() - 90 * 864e5; Object.assign((S.food.adapt ||= {}), { goalSeen: 'lose', dietFrom: Date.now() - 90 * 864e5, cutStart: Date.now() - 90 * 864e5 }); }); // 26 Dec 2026: one count of the weeks (js/diet-phase.js)
+  check('after 12 weeks of dieting a 2-week break is offered', /12 weeks of cutting/i.test(await text('#breakOffer')), await text('#breakOffer'));
+  await p.click('#breakOffer [data-life=phaseyes]'); await p.waitForTimeout(400);
   check('…starting it shows the break card and puts food at maintenance', /Diet break/.test(await text('#breakCard')) && await p.evaluate(async () => { const N = await import('./js/nutrition.js'); const t = N.targets(window.__shred.S.profile); return Math.abs(t.kcal - t.tdee - (+window.__shred.S.profile.kcalAdjust || 0)) <= 10; }));
   check('…and the hunger question rests during the break', !(await has('#hungerCard')));
 

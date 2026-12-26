@@ -20,6 +20,7 @@
 import { weightTrend, dayKey } from './weekly.js';
 import { estimateExpenditure, energyLine } from './energy.js';
 import * as N from './nutrition.js';
+import { toMaintenance } from './diet-phase.js';
 import { isUnusual, holdLine, currentNote } from './weeknote.js';
 
 const DAY = 864e5;
@@ -119,7 +120,7 @@ export const AIM_NEAR = 0.15, AIM_AHEAD = 0.25;
 /** The goal weight for this goal, or null. A target set for losing is never read as one for gaining. */
 export function goalWeightFor(p = {}, goal = N.effectiveGoal(p)) {
   if (goal === 'lose' && +p.goalPlan?.targetKg > 0) return +p.goalPlan.targetKg;
-  return ['lose', 'gain'].includes(goal) && p.goal === goal && +p.goalKg > 0 ? +p.goalKg : null;
+  return ['lose', 'gain'].includes(goal) && (p.goalKgFor || p.goal) === goal && +p.goalKg > 0 ? +p.goalKg : null;
 }
 function decide(o, energy) {
   const now = o.now ?? Date.now(), adapt = o.adapt || {}, goal = o.goal || 'maintain';
@@ -334,9 +335,11 @@ function stepUpDecision({ o, adapt, goal, pct, change, said, now }) {
   if (!s && goal === 'lose' && goalReached(o.weights || [], o.goalKg, now)) {
     if (!canStep) return { kind: 'goal-reached', change, title: 'You reached your goal weight',
       message: `${said}, and your average weight is at your goal. Your calories are already close to your estimated burn, so the app keeps them here as your new everyday amount.`, choices: [finish] };
+    // 26 Dec 2026: straight to maintenance is now first. The one controlled comparison of a slow reverse with maintenance
+    // found no benefit from going slowly (PMC12381988: 49 people, 15 weeks, p = 0.053, early report). Slowly stays a choice.
     return { kind: 'goal-reached', change, title: 'You reached your goal weight',
-      message: `${said}, and your average weight is at your goal. Instead of jumping straight to maintenance, the app can raise your calories in small weekly steps (about ${step} kcal a day each week) toward your estimated burn of about ${fmt(burn)} kcal, watching your trend as it goes.`,
-      choices: [{ id: 'stepup', label: `Start stepping up: ${step} kcal more a day`, delta: step, stepUp: true }, finish] };
+      message: `${said}. Well done. Now eat more and hold your weight. The scale may jump a little in the first week. That is water, not fat.`,
+      choices: [{ id: 'maint', label: `Eat about ${fmt(Math.round(burn / 10) * 10)} kcal a day`, maintenance: true }, { id: 'stepup', label: `Go up slowly, ${step} kcal each week`, delta: step, stepUp: true }] };
   }
   if (!s || s.done) return null;
   if (pct > 0.15) return { kind: 'stepup-hold', change, title: 'Holding here',
@@ -363,7 +366,7 @@ export function applyChoice({ profile, adapt, decision, choiceId, weight, burn =
   }
   if (c.steps) adapt.stepGoal = c.steps;
   if (c.ackGain) adapt.gainAck = now;
-  if (c.toMaintenance) { clearOwnKcal(profile); profile.dietGoal = 'maintain'; profile.goalPlan = null; delete profile.pace; profile.kcalAdjust = 0; delete adapt.gainAck; }
+  if (c.toMaintenance || c.maintenance) { toMaintenance(profile, burn, now); delete adapt.gainAck; }
   if (c.stepUp) adapt.stepUp = { ...(adapt.stepUp && !adapt.stepUp.done ? adapt.stepUp : { since: now }), last: now };
   if (c.finish) {
     // The calories they're on now become their everyday (maintenance) calories: switch the goal, keep the number.
