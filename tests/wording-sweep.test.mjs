@@ -35,6 +35,11 @@ const ALLOW = [
   { file: /^viewer\.js$/, re: /\bcolors?\b/, when: /#version 300 es|BodyParts3D/ },
   // Roman Urdu: "program" is how پروگرام is written in Roman Urdu.
   { file: /^assist-i18n\.js$/, re: /\bprogram\b/, when: /\b(chunein|nahi|mein)\b/ },
+  // 25 Dec 2026 (QK brief 02), deliberate: js/recipe-reader.js reads other people's Instagram captions, so its word list
+  // must recognise the American spellings they use ("greek yogurt", "food color"). These two entries are matching
+  // terms only and are never shown as app text; the app's own wording still says "yoghurt" and "colour". Limited to
+  // those two exact strings in that one file.
+  { file: /^recipe-reader\.js$/, re: /^(yogurt|color)$/, when: /^\s*(greek yogurt|food color)\s*$/ },
 ];
 const allowed = (file, word, text) => ALLOW.some(a => a.file.test(file) && a.re.test(word) && (!a.when || a.when.test(text)));
 

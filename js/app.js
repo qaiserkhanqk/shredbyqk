@@ -237,7 +237,7 @@ import * as volume from './volume.js';
 import * as mind from './mind.js';
 import { vitalNotes } from './hr.js';
 import { nextStep } from './today.js';
-import { addPlanLike, applyShared, menuDecisions, initFood, renderFood, dayFigures, homeFoodLine, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatDislike, chatUsual, chatSupplements, suppGate, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, mealsLoggedToday, removeLogged, saveWeighIn, weighInToday, applyPhotoGate } from './food.js';
+import { addPlanLike, applyShared, menuDecisions, initFood, renderFood, dayFigures, homeFoodLine, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatWeekSaves, chatWeekSwap, chatWeekSwapApply, weekMealNow, chatDislike, chatUsual, chatSupplements, suppGate, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, mealsLoggedToday, removeLogged, saveWeighIn, weighInToday, applyPhotoGate } from './food.js';
 import * as goalText from './goaltext.js';
 import * as videoMod from './videos.js';
 import * as scenes from './sportscenes.js';
@@ -278,6 +278,8 @@ import { initChat, checkReplies, renderCard as renderChatCard, openAssistant } f
 import { sanitizePlan } from './dietplan.js';
 import { PHOTO_CONFIG } from './foodphoto.js';
 import { FOODCLOUD_CONFIG } from './foodcloud.js';
+import { IG_CONFIG } from './ig-flags.js'; // QK brief 02 (25 Dec 2026): off by default
+import { onCoachPlan as weekOnCoachPlan } from './weekplan.js';
 const bodyscanMod = () => import('./bodyscan.js'); // photo body scan (and the pose model it needs) loads on first use
 import { VOICE_CONFIG } from './voicecloud.js';
 import { postureRoutine, needsPhysio, streak as postureStreak } from './posturefix.js';
@@ -3900,6 +3902,12 @@ FOODCLOUD_CONFIG.getUid = () => (cloud?.signedIn ? cloud.uid : null);
 FOODCLOUD_CONFIG.getCloud = () => cloud;
 // The food-AI yes/no goes onto the person's own profile row so the server can check it (25 Dec 2026, Brief 01 2B).
 FOODCLOUD_CONFIG.saveConsent = yes => (cloud?.signedIn && cloud.updateMe ? cloud.updateMe({ ai_food_ok: yes === true }) : Promise.reject(new Error('signed out')));
+// 25 Dec 2026 (QK brief 02): "From Instagram" asks its server as the signed-in account. No endpoint is set in this
+// build (js/ig-flags.js), so nothing is fetched. A local test endpoint may be set on a developer's own machine only.
+IG_CONFIG.getToken = () => cloud?.session?.access_token || null;
+IG_CONFIG.getUid = () => (cloud?.signedIn ? cloud.uid : null);
+IG_CONFIG.market = () => ({ pk: 'PK', ae: 'AE' })[S.profile?.shopsIn] || null;
+try { if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) { const e = localStorage.getItem('shred_ig_local_v1'); if (e && /^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(e)) { IG_CONFIG.endpoint = e; const who = localStorage.getItem('shred_ig_local_user_v1'); if (who && /^[\w-]{1,40}$/.test(who)) { IG_CONFIG.getToken = () => `dev-${who}`; IG_CONFIG.getUid = () => `local-${who}`; } } } } catch {}
 // Lock-screen words (QK decision H, 20 Dec 2026): every notification is generic ("Shred") unless the person signed in
 // now chose detail (js/localnotify.js). A change re-schedules what is already waiting and tells the coach server.
 LNX.setLockDetail(() => LNX.lockDetailChosen(S, cloud?.signedIn ? cloud.uid : null));
@@ -3999,7 +4007,7 @@ function chatHeard(text) {
   return r;
 }
 function chatUnheard(u) { const ok = HEAR.revert(S, u); if (ok) { persist(); try { renderLaterQ(); askUI.render(); renderFood?.(); renderCalm?.(); } catch {} } return ok; }
-initChat({ heard: chatHeard, unheard: chatUnheard, hear: t => { try { if (care.hear(S, t, Date.now(), { areaOf: careAreaOf }).length) persist(); } catch (e) { console.warn('care hear', e); } }, sport: paSport, triage: paTriage, paDo, startToday: paStart, changeSport: paChange, lifeReply: t => lifeReply(t), cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, previewMeal: chatPreviewMeal, fixMeal: chatFixMeal, removeFood: chatRemoveFood, makePlan: chatMakePlan, dislike: chatDislike, supplements: chatSupplements, suppGate, trip: { ctx: tripCtx, changed: () => { persist(); tripTick(); try { syncTrainReminders(true); } catch {} }, cancel: tripCancel } }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
+initChat({ heard: chatHeard, unheard: chatUnheard, hear: t => { try { if (care.hear(S, t, Date.now(), { areaOf: careAreaOf }).length) persist(); } catch (e) { console.warn('care hear', e); } }, sport: paSport, triage: paTriage, paDo, startToday: paStart, changeSport: paChange, lifeReply: t => lifeReply(t), cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, previewMeal: chatPreviewMeal, fixMeal: chatFixMeal, removeFood: chatRemoveFood, makePlan: chatMakePlan, weekSaves: chatWeekSaves, weekSwap: chatWeekSwap, weekSwapApply: chatWeekSwapApply, dislike: chatDislike, supplements: chatSupplements, suppGate, trip: { ctx: tripCtx, changed: () => { persist(); tripTick(); try { syncTrainReminders(true); } catch {} }, cancel: tripCancel } }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
 // Menus QK approved or restaurants verified (everyone gets them, coach or not), and QK's answer on menus this client sent.
 // At most every 6 hours unless a sent menu is still waiting or a sync asks for it.
 async function menusNow(force = false) {
@@ -4202,7 +4210,8 @@ function applyCoachPlan(plan, note, at) {
   if (!plan || !at || (S.food?.coachPlanAt && S.food.coachPlanAt >= at)) return false;
   const clean = sanitizePlan(plan); if (!clean) return false; // rebuilt from known foods only
   (S.food ||= { log: [], prefs: {}, style: 'home' }).plan = { ...clean, byCoach: true, note: String(note || '').slice(0, 300), editedAt: at };
-  S.food.coachPlanAt = at; persist(); renderFood(); return true;
+  S.food.coachPlanAt = at; weekOnCoachPlan(S, at); // a coach's plan retires a member-made week and drops a waiting preview (brief 02)
+  persist(); renderFood(); return true;
 }
 // Demo (no server yet): messages sent to "this phone" from the dashboard demo are read out here.
 function demoInbox() {
@@ -6926,12 +6935,12 @@ function joinedFacts(now, d, raw, shown, full, brain, tc) {
   try {
     const k = dayKey(now), member = BRK.accountOf(S), permission = TWC.permission(S);
     const session = raw ? { id: todaySessionId(d), planned: true, minutes: shown, fullMinutes: full, started: obLiveWorkout(), done: !!d.doneToday } : null;
-    let sleep, meals, mood;
+    let sleep, meals, mood, plannedMeal;
     if (permission.cats.sleep) { try { const sl = DIN.sleepByWakeDay(S, { now }), rec = sl.recorded.find(x => x.day === k), rep = sl.reported.find(x => x.day === k); sleep = rec ? { hours: rec.h, source: 'recorded' } : rep ? { hours: rep.h, source: 'reported' } : null; } catch { sleep = undefined; } }
-    if (permission.cats.food) { try { meals = mealsLoggedToday(); } catch { meals = undefined; } }
+    if (permission.cats.food) { try { meals = mealsLoggedToday(); } catch { meals = undefined; } try { plannedMeal = weekMealNow(); } catch { plannedMeal = undefined; } } // the week's next meal (brief 02): only with the member's food permission
     if (permission.cats.mind) { try { const m = DIN.moodByDay(S.moodLog, { now }).moods.find(x => x.day === k); mood = m ? { score: m.mood, at: m.at ?? now } : null; } catch { mood = undefined; } }
     const ex = S.opps?.ex?.[k];
-    return { permission, contributions: TWA.contributions({ now, member, session, also: alsoToday(now), checkin: tc ? { at: tc.at, level: tc.level || null } : null, exerciseOff: (g => !g || !g.exercise)(gateNow()), brain, timeChosen: ex?.kind === 'time' ? ex.mins : null, sleep, meals, mood }) };
+    return { permission, contributions: TWA.contributions({ now, member, session, also: alsoToday(now), checkin: tc ? { at: tc.at, level: tc.level || null } : null, exerciseOff: (g => !g || !g.exercise)(gateNow()), brain, timeChosen: ex?.kind === 'time' ? ex.mins : null, sleep, meals, mood, plannedMeal }) };
   } catch (e) { console.warn('joined facts', e); return { permission: { version: 0, on: false, cats: {} }, contributions: [] }; }
 }
 function decisionFacts() {

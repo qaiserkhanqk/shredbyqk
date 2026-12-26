@@ -311,6 +311,11 @@ export function groceryList(plan, days = 7) {
       else extra[it.name] = (extra[it.name] || 0) + (it.amount || 1) * days;
     }
   }
+  return groceryFromGrams(g, extra);
+}
+/** The aisle list from summed raw grams ({ ingredientId: grams }) and counted extras ({ name: n }). Amounts are added
+ *  before this rounds them for display (25 Dec 2026, brief 02: the week's list sums the actual meals, js/weekplan.js). */
+export function groceryFromGrams(g = {}, extra = {}) {
   const out = AISLE.map(([aisle]) => ({ aisle, items: [] }));
   const other = out[out.length - 1];
   for (const [ing, grams] of Object.entries(g)) {
@@ -322,6 +327,6 @@ export function groceryList(plan, days = 7) {
   for (const b of out) b.items.sort((a, c) => c.grams - a.grams);
   return out.filter(b => b.items.length);
 }
-export function groceryText(list, days = 7) {
-  return [`Shopping list · ${days} days of my Shred plan`, ...list.flatMap(b => ['', b.aisle.toUpperCase(), ...b.items.map(i => `• ${i.name}: ${i.text}`)])].join('\n');
+export function groceryText(list, days = 7, title = null) {
+  return [title || `Shopping list · ${days} days of my Shred plan`, ...list.flatMap(b => ['', b.aisle.toUpperCase(), ...b.items.map(i => `• ${i.name}: ${i.text}`)])].join('\n');
 }

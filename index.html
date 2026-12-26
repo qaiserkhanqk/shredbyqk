@@ -344,6 +344,9 @@
     <!-- 15 Dec 2026 (launch brief §05): the plan and supplements together, right under the day's progress. My diet plan:
          the next meal with Ate it and Swap, the other meals as short rows with their status. My supplements: the client's
          own saved items with Taken, Skip and Undo inline. No card between them; the guide sits behind "Manage supplements". -->
+    <!-- 25 Dec 2026 (QK brief 02): "From Instagram" and "My week of meals". Hidden unless switched on (js/ig-flags.js,
+         WEEK_FLAGS in js/weekplan.js); both are off by default. Drawn by js/ig-ui.js. -->
+    <div class="card stack ig-card" id="foodIg" hidden></div>
     <div class="card stack plan-now" id="planNow"><div class="stack" id="planToday"></div><div class="stack supp-today" id="suppToday" hidden></div></div>
     <!-- Food page order (QK, 2026-11-30): your numbers, add food, today (what you ate + what's left from your plan), what
          QK has learned, then your plan with the supplement guide inside it; weight and the weekly report below. -->

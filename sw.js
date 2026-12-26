@@ -191,6 +191,7 @@ const SHELL = [
   'js/foodcloud.js',
   'js/foodplus.js',
   'js/foodplus-ui.js',
+  'js/recipe-reader.js', 'js/recipe-ref.js', 'js/recipe-outcome.js', 'js/weekplan.js', 'js/ig-flags.js', 'js/ig-store.js', 'js/ig-ui.js', // QK brief 02 (25 Dec 2026)
   'js/foodweek.js',
   'js/foodquick.js',
   'js/foodrank.js',
