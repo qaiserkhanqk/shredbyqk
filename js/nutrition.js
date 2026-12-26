@@ -25,9 +25,9 @@ import { referenceWeightKg, underRange } from './whtr.js';
 
 // [kcal, protein, carbs, fat, fibre] per 100 g, raw unless noted.
 export const ING = {
-  atta: ['Whole wheat flour (atta)', 340, 13.2, 72, 2.5, 10.7],
+  atta: ['Whole wheat flour (atta)', 343, 10.3, 75.1, 1.9, 7.9], // 26 Dec 2026: protein and carbs from the Food Composition Table for Pakistan, fat and fibre from CoFID 11-895 (was USDA 340 / 13.2 / 72 / 2.5 / 10.7)
   maida: ['White flour (maida)', 364, 10.3, 76.3, 1.0, 2.7],
-  suji: ['Semolina (suji)', 360, 12.7, 72.8, 1.1, 3.9],
+  suji: ['Semolina (suji)', 358, 10.6, 77.9, 1.6, 2.9], // 26 Dec 2026: CoFID 11-903 semolina (was USDA 360 / 12.7 / 72.8 / 1.1 / 3.9)
   makki: ['Maize flour (makki atta)', 362, 8.1, 76.9, 3.6, 7.3],
   rice: ['Rice, white/basmati, raw', 365, 7.1, 80, 0.7, 1.3],
   besan: ['Gram flour (besan)', 387, 22.4, 57.8, 6.7, 10.8],
@@ -47,7 +47,7 @@ export const ING = {
   chickenMince: ['Chicken mince, raw', 143, 17.4, 0, 8.1, 0],
   fish: ['Fish, white (rohu, sole), raw', 100, 18, 0, 2.5, 0],
   egg: ['Egg, whole', 143, 12.6, 0.7, 9.5, 0],
-  paneer: ['Paneer', 265, 18.3, 1.2, 20.8, 0], // typical label and IFCT value; USDA has no plain paneer
+  paneer: ['Paneer', 337, 24.2, 2.5, 25.6, 0], // 26 Dec 2026: mean of CoFID 12-495 and the Food Composition Table for Pakistan
   dahi: ['Yogurt (dahi), whole milk', 61, 3.5, 4.7, 3.3, 0],
   milk: ['Milk, whole', 61, 3.2, 4.8, 3.3, 0],
   cream: ['Cream (malai)', 340, 2.8, 2.9, 36, 0],
@@ -88,7 +88,7 @@ export const ING = {
   pasta: ['Pasta / noodles, dry', 371, 13, 75, 1.5, 3.2],
   iceCream: ['Ice cream', 207, 3.5, 24, 11, 0.7],
   orange: ['Orange (malta / kinnow)', 47, 0.9, 11.8, 0.1, 2.4],
-  guava: ['Guava (amrood)', 68, 2.6, 14.3, 1, 5.4],
+  guava: ['Guava (amrood)', 58, 1, 15.3, 0.4, 5.6], // 26 Dec 2026: Food Composition Table for Pakistan and CoFID 14-118 (was USDA 68 / 2.6 / 14.3 / 1 / 5.4)
   // Gulf and Levantine kitchens (USDA SR Legacy unless noted)
   tahini: ['Tahini (sesame paste)', 595, 17, 21.2, 53.8, 9.3],
   favaCooked: ['Fava beans (foul), cooked', 110, 7.6, 19.7, 0.4, 5.4],
@@ -201,7 +201,7 @@ export const ING_META = Object.freeze({
   chocSandwichBiscuit: usda(172718, 'Cookies, chocolate sandwich, with creme filling, regular', M(21, 12.1, 47, 234, 388, 0.74, 1, 0, 0, 0, 61), 'US figures (flour there has added vitamins and minerals): check the label.'),
 });
 Object.assign(ING, {
-  watermelon: ['Watermelon (tarbooz)', 30, 0.6, 7.6, 0.2, 0.4],
+  watermelon: ['Watermelon (tarbooz)', 29, 0.5, 6.4, 0.2, 0.3], // 26 Dec 2026: mean of the Food Composition Table for Pakistan and CoFID (was USDA 30 / 0.6 / 7.6 / 0.2 / 0.4)
   darkChocolate: ['Dark chocolate (70–85% cocoa)', 598, 7.8, 45.9, 42.6, 10.9],
   oliveOil: ['Olive oil', 884, 0, 0, 100, 0],
   kitkat: ['Chocolate wafer bar (KitKat)', 518, 6.5, 64.6, 26, 1],
