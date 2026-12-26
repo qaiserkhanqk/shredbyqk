@@ -48,7 +48,7 @@ export function reportModel(S, key, { now = Date.now() } = {}) {
     // Comparable: the earlier value is shown in THIS result's unit; a result with a "<" or ">" sign has no direction.
     const comparable = !!prev && !e.q && !prev.q;
     const diff = comparable ? e.si - prev.si : null, dir = !comparable ? null : B.moveDir(prev.si, e.si); // the one "about the same" rule (js/bloods.js SAME_SHARE)
-    return { id: e.id, name: m.name, group: m.group, value: valText(m, e), unit: e.unit, q: e.q || '', si: e.si,
+    return { id: e.id, resultId: e.resultId || null, name: m.name, group: m.group, value: valText(m, e), unit: e.unit, q: e.q || '', si: e.si,
       labRange: rangeText(m, e), where: hasLab ? B.whereIn(e.si, { lo: e.lo ?? null, hi: e.hi ?? null }) || 'within' : null,
       level: a.level === 'urgent' || a.level === 'review' ? a.level : hasLab ? a.level : 'no-range', levelText: a.level === 'urgent' || a.level === 'review' ? a.text : '',
       previous: prev ? { value: valText(m, prev, e.unit), date: B.dayKey(prev.at), sign: !!(prev.q || e.q) } : null, direction: dir, change: comparable ? changeOf(m, e, prev, dir) : null,
@@ -100,7 +100,7 @@ function changeOf(m, e, prev, dir) {
  * Three answers at a glance: what changed since the last visit, where each number came from, and one next step.
  * Built only from confirmed, usable results (the same list the report, trends and body view read), so a correction or
  * a deletion changes this at once. A test with no earlier result is listed as such; nothing is compared with a guess. */
-const refOf = e => `${e.at}|${e.id}|${e.draw || ''}`;
+const refOf = e => e.resultId || `${e.at}|${e.id}|${e.draw || ''}`; // the row's own ID (audit T09)
 const shortDay = d => { const [y, m, dd] = String(d).split('-').map(Number); return `${dd} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} ${y}`; };
 /**
  * @returns null with no results, else { key, date, first, prevDates, changes: [{ id, name, now: { text, date, ref }, before: { text, date, ref },
@@ -113,7 +113,7 @@ export function sinceLast(S, { now = Date.now() } = {}) {
   const point = (mk, e, unit) => ({ text: valText(mk, e, unit), date: B.dayKey(e.at), ref: refOf(e) });
   const changes = [], noEarlier = [];
   for (const r of m.rows) {
-    const e = mine.find(x => x.id === r.id && x.at === r.at) || mine.find(x => x.id === r.id); if (!e) continue;
+    const e = mine.find(x => r.resultId && x.resultId === r.resultId) || mine.find(x => x.id === r.id && x.at === r.at) || mine.find(x => x.id === r.id); if (!e) continue;
     const mk = B.marker(e.id), prev = earlier.filter(x => x.id === e.id).sort((x, y) => y.at - x.at)[0] || null;
     if (!prev) { noEarlier.push({ id: r.id, name: r.name, now: point(mk, e) }); continue; }
     changes.push({ id: r.id, name: r.name, now: point(mk, e), before: point(mk, prev, e.unit), direction: r.direction, level: r.level,

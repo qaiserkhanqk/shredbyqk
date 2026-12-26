@@ -122,8 +122,7 @@ export function atOf(col) { const t = /^\d{2}:\d{2}$/.test(col.time || '') ? col
 /** One row checked against js/bloods.js (unit required, plausible value, sensible range). { ok, entry } or { ok: false, error }. */
 export function rowCheck(row, col, now = Date.now()) {
   const at = atOf(col); if (!Number.isFinite(at)) return { ok: false, error: 'Pick the day the blood was taken.' };
-  if (at > now + 864e5) return { ok: false, error: 'The sample date is in the future.' };
-  const r = B.readResult({ id: row.id, value: String(row.value).trim().replace(/^(\d+),(\d{1,2})$/, '$1.$2'), unit: row.unit, labLow: row.labLow, labHigh: row.labHigh, at });
+  const r = B.readResult({ id: row.id, value: String(row.value).trim().replace(/^(\d+),(\d{1,2})$/, '$1.$2'), unit: row.unit, labLow: row.labLow, labHigh: row.labHigh, at, now });
   if (!r.ok) return r;
   if (['<', '>', '<=', '>='].includes(row.q)) r.entry.q = row.q;
   return r;

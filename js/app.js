@@ -256,6 +256,7 @@ import * as askUI from './trainask-ui.js'; // "Did you train today?" (learning o
 import * as cnUI from './connections-ui.js'; // how things connect: low ferritin first (js/connections.js)
 import * as bpUI from './bloodsplan-ui.js'; // blood results → plan changes (js/bloodsplan.js), same loop as the weak links
 import { initBloodsSignup } from './bloods-signup.js'; // optional bloods step at sign-up
+import { ensureResultIds } from './bloods.js';
 import { bloodsMinor } from './bloods-age.js'; // under-18s: no adult reading of a blood result (25 Dec 2026)
 import { initHormones, getCycleSignals as hormonesCycleSignals } from './hormones-ui.js'; // hormone results, home test strips and her own patterns (Bloods page)
 import * as runMod from './running.js';
@@ -403,6 +404,7 @@ const $$ = s => [...document.querySelectorAll(s)];
 // 2026-12-03). The web version keeps pinch-zoom for people who need it.
 try { if (window.Capacitor?.isNativePlatform?.()) document.querySelector('meta[name=viewport]')?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'); } catch { /* no native bridge */ }
 let S = store.load();
+ensureResultIds(S.longevity?.bloods); // 26 Dec 2026 (audit T09): every saved blood result gets its lasting ID once; a restored file passes here too
 retireLegacyFlags(); // QK Atlas and the skin cross-section are retired (19 Dec 2026): old switches and the ?atlas=1 tab latch are cleared
 setAgeSource(() => S.profile); // js/aigate.js: AI-server features (Gemini) are for 18 and over
 let pickingWeek = false; // the number chips under "This week" are open (declared early: renderLifeCards runs at boot)

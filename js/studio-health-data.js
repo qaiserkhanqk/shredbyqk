@@ -199,7 +199,7 @@ export function bloodRow(e, { now = Date.now(), sex } = {}) {
   const where = r.source === 'lab' && !q ? whereIn(e.si, r) : null; // a "<5" or ">90" is never placed against a range
   const stale = now - e.at > STALE_DAYS * DAY;
   return {
-    ok: true, id: e.id, name: m.name, at: e.at, date: dayKey(e.at), value: fin(e.value) ? e.value : null, unit: e.unit || m.units[0], q,
+    ok: true, id: e.id, resultId: e.resultId || null, name: m.name, at: e.at, date: dayKey(e.at), value: fin(e.value) ? e.value : null, unit: e.unit || m.units[0], q,
     ref: ref || 'No reference range saved', refFromLab: !!ref, where, stale,
     confirmed: ['typed', 'report'].includes(e.via) && e.confirmed !== false ? 'Confirmed by you' : 'Not confirmed by you',
     clinician: e.clinicianReviewed === true ? 'Reviewed by a clinician' : 'Not reviewed by a clinician',

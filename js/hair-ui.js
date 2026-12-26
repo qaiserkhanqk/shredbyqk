@@ -67,9 +67,9 @@ const srcOf = k => FO.RED_FLAG_SOURCES.hair[k]?.source || '';
 /* ---------- Look-back: what her own log held 2 to 4 months before the shedding started (js/shed-lookback.js) ---------- */
 const lbOnset = s => LB.onsetOf(s.lookback?.month) || null;
 function lbSources(s) {
-  const src = sources(), S = X.S, firsts = [S.food?.log?.[0]?.at, S.readiness?.[0]?.at, s.counts[0]?.at, ...(S.longevity?.bloods || []).map(b => b.at)].filter(Number.isFinite);
+  const src = sources(), S = X.S, firsts = [S.food?.log?.[0]?.at, S.readiness?.[0]?.at, s.counts[0]?.at, ...B.usableLog(S.longevity?.bloods || []).map(b => b.at)].filter(Number.isFinite);
   const rows = B.usableLog(S.longevity?.bloods || []).filter(B.validEntry).map(e => { const m = B.marker(e.id), has = e.lo != null || e.hi != null; return { id: e.id, name: m.name, value: `${B.show(m, e.unit, e.si)} ${e.unit}`, date: e.at, where: has ? B.whereIn(e.si, { lo: e.lo ?? null, hi: e.hi ?? null }) || 'within' : null }; });
-  const ill = Object.entries(S.longevity?.drawContext || {}).filter(([, c]) => c?.ill === 'yes').map(([k]) => (S.longevity?.bloods || []).find(b => (b.draw ? `d:${b.draw}` : null) === k)?.at).filter(Number.isFinite);
+  const ill = Object.entries(S.longevity?.drawContext || {}).filter(([, c]) => c?.ill === 'yes').map(([k]) => B.usableLog(S.longevity?.bloods || []).find(b => (b.draw ? `d:${b.draw}` : null) === k)?.at).filter(Number.isFinite);
   return { logStart: firsts.length ? Math.min(...firsts) : NaN, weekKey: H.weekKey, foodWeeks: src.foodWeeks, wellWeeks: src.wellWeeks, stressWeeks: src.stressWeeks, bloods: rows, illSamples: ill, ticks: s.lookback?.ticks || [] };
 }
 function lookBackHTML(s) {

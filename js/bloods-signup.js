@@ -109,6 +109,7 @@ async function onClick(e) {
   }
   if (b.dataset.obb === 'save') {
     const at = day ? new Date(day + 'T12:00').getTime() : null; if (!at || !keep.size) return;
+    if (B.futureDay(at)) { note = B.FUTURE_DATE; return render(); } // 26 Dec 2026 (audit T08)
     const S = X.S(), lg = (S.longevity ||= {});
     const xs = found.filter((_, i) => keep.has(i)).map(f => ({ via: 'report', ...f.entry, at })); // via: typed or read from the report (18 Dec 2026, L1)
     const mg = B.mergeResults(lg.bloods || [], xs); lg.bloods = mg.log;

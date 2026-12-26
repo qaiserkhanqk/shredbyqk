@@ -3,7 +3,7 @@
 //
 // What is passed and what is read:
 //   • The button passes only a reference: { kind, id, account }. Never a value, a name or a note. `id` is the record's
-//     own key (a food entry id, a set's time and exercise, a blood result's test and date, a check-in day).
+//     own key (a food entry id, a set's time and exercise, a blood result's own ID, a check-in day).
 //   • The record itself is read here, from the person's own stored data, AFTER two checks:
 //       1. account: the reference must belong to the account signed in now (js/owner.js accountKey). A reference made
 //          on one account never opens another account's record on the same phone.
@@ -21,7 +21,7 @@ import { accountKey } from './owner.js';
 import { targets, dayTotals } from './nutrition.js'; // eslint-disable-line no-unused-vars
 import { dayFoodFigures } from './food-target.js';
 import { dayKey } from './foodplus.js';
-import { marker, validEntry, shown, assess, rangeFor } from './bloods.js';
+import { marker, validEntry, shown, assess, rangeFor, usableLog, byTime } from './bloods.js';
 import { rank, entry as kEntry, NO_EVIDENCE } from './knowledge.js';
 import { AUTOMATED } from './talk.js';
 
@@ -58,8 +58,9 @@ export function parseAsk(s) {
 function findMeal(S, id) { return (S?.food?.log || []).find(e => e && String(e.id) === id) || null; }
 // A set has no id of its own: its key is the time it was saved and the exercise ("<at>|<ex>").
 function findSet(S, id) { const [at, ex] = id.split('|'); return (S?.sessions || []).find(s => s && String(s.at) === at && (!ex || s.ex === ex)) || null; }
-// A blood result's key is its test and sample time ("<test>@<at>").
-function findResult(S, id) { const [mid, at] = id.split('@'); return (S?.longevity?.bloods || []).find(e => e && e.id === mid && String(e.at) === at) || null; }
+// A blood result's key is its own ID, or for an older link its test and sample time ("<test>@<at>"). Only a result in use
+// is answered about: one that was removed, replaced or dated after today is not (26 Dec 2026, audit T08 and T09).
+function findResult(S, id) { const xs = usableLog(S?.longevity?.bloods || []), [mid, at] = id.split('@'); return xs.find(e => e.resultId === id) || xs.filter(e => e.id === mid && String(e.at) === at).sort(byTime).at(-1) || null; }
 function findCheckin(S, id) { return (S?.moodLog || []).find(e => e && e.day === id) || null; }
 
 function research(text, ids = []) {

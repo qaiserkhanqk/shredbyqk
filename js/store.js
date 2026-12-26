@@ -206,7 +206,9 @@ const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 // Content comparison that ignores the order of keys (a merged object keeps this tab's key order; storage may not).
 const canon = v => JSON.stringify(v, (_, x) => (isObj(x) ? Object.fromEntries(Object.keys(x).sort().map(k => [k, x[k]])) : x));
 const same = (a, b) => a === b || canon(a) === canon(b);
-const keyOf = x => (isObj(x) && (typeof x.id === 'string' || typeof x.id === 'number') ? 'id:' + x.id : 'v:' + canon(x));
+// 26 Dec 2026 (audit T09): a blood result's `id` is its TEST, so two draws of one test were merged as if they were one
+// record. Its own resultId tells them apart.
+const keyOf = x => (isObj(x) && typeof x.resultId === 'string' && x.resultId ? 'result:' + x.resultId : isObj(x) && (typeof x.id === 'string' || typeof x.id === 'number') ? 'id:' + x.id : 'v:' + canon(x));
 
 /**
  * Three-way merge of plain JSON data. `base`: the version both sides started from; `mine`: this tab; `theirs`: storage.

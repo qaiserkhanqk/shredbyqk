@@ -38,7 +38,7 @@ export function ensure(S) {
   return w;
 }
 // Only saved results that can be read reach the plan, signals or supplements (13 Dec 2026 review, clinical.md validation).
-const logOf = S => B.validLog(S?.longevity?.bloods || []);
+const logOf = (S, now = Date.now()) => B.validLog(S?.longevity?.bloods || [], now);
 const sexOf = S => S?.profile?.sex || (S?.profile?.gender === 'man' ? 'male' : S?.profile?.gender === 'woman' ? 'female' : null);
 
 /* ---------- 1. Bands ---------- */
@@ -79,7 +79,7 @@ export function band(rule, entry, sex) {
 }
 /** The rule's latest result (of any of its markers), and the one before it. */
 export function latestFor(rule, log) {
-  const xs = (log || []).filter(e => rule.markers.includes(e.id)).sort((a, b) => a.at - b.at);
+  const xs = (log || []).filter(e => rule.markers.includes(e.id)).sort(B.byTime);
   const last = xs[xs.length - 1] || null, prev = last ? [...xs].reverse().find(e => e.id === last.id && B.dayKey(e.at) < B.dayKey(last.at)) || null : null;
   return { last, prev };
 }
@@ -148,7 +148,7 @@ export const STALE_DAYS = 365;
  * the latest by sample date, and nothing when it is over STALE_DAYS old. Returns the entry or null.
  */
 export function freshLatest(S, markerId, now = Date.now()) {
-  const xs = logOf(S).filter(e => e.id === markerId).sort((a, b) => a.at - b.at), e = xs[xs.length - 1] || null;
+  const xs = logOf(S, now).filter(e => e.id === markerId).sort(B.byTime), e = xs[xs.length - 1] || null;
   return e && now - e.at <= STALE_DAYS * DAY ? e : null;
 }
 const sigOf = (e, stale) => JSON.stringify([e.id, e.at, e.si, e.unit || null, e.lo ?? null, e.hi ?? null, !!stale]);
@@ -191,7 +191,7 @@ export function syncBloodsUrgent(S, now = Date.now()) {
 export const RENAL_REVIEW_EGFR = 60;
 /** The latest usable eGFR result when it is under the line, else null. Unconfirmed and conflicting values never count. */
 export function renalReviewOf(S) {
-  const xs = logOf(S).filter(e => e.id === 'egfr').sort((a, b) => a.at - b.at), e = xs[xs.length - 1] || null;
+  const xs = logOf(S).filter(e => e.id === 'egfr').sort(B.byTime), e = xs[xs.length - 1] || null;
   return e && e.si < RENAL_REVIEW_EGFR ? e : null;
 }
 /**
@@ -207,7 +207,7 @@ export function syncRenalReview(S, now = Date.now()) {
   return !!e;
 }
 export function update(S, now = Date.now()) {
-  const w = ensure(S), log = logOf(S), sex = sexOf(S);
+  const w = ensure(S), log = logOf(S, now), sex = sexOf(S);
   syncBloodsUrgent(S, now);
   syncRenalReview(S, now);
   const card = { id: `bp_${now}`, at: now, day: null, added: [], kept: [], removed: [], doctor: [], urgent: [] };
@@ -463,7 +463,7 @@ export function adjust(r, state, now = Date.now()) {
 /* ---------- 5. Coach ---------- */
 /** What the coach dashboard sees: the latest result per rule marker with its band, and the changes made. */
 /** For the coach: 'never' (no results uploaded), 'retest' (a retest date reached) or 'current'. */
-export const bloodsStatus = (S, now = Date.now()) => (!logOf(S).length ? 'never' : retestsDue(S, now).length ? 'retest' : 'current');
+export const bloodsStatus = (S, now = Date.now()) => (!logOf(S, now).length ? 'never' : retestsDue(S, now).length ? 'retest' : 'current');
 export function forSync(S) {
   // QK, 13 Dec 2026: "the blood test should be visible" to the coach. A linked coach sees blood results; the client is
   // told when connecting (index.html #clStep3, privacy.html) and can switch it off on the Bloods screen
@@ -521,7 +521,7 @@ export function whatToTest() { return { core: [], add: [], optional: [] }; }
  * Life stage comes from lifeStage(S) alone (js/lifestage.js); an unclear "pregnant or breastfeeding" tick blocks like pregnancy.
  */
 export function labListFor(S, _now = Date.now(), { cycleStatus = null, ...opts } = {}) {
-  const latest = new Map(); for (const e of logOf(S)) if (!latest.has(e.id) || latest.get(e.id).at < e.at) latest.set(e.id, e);
+  const latest = new Map(); for (const e of logOf(S, _now)) if (!latest.has(e.id) || B.byTime(latest.get(e.id), e) < 0) latest.set(e.id, e);
   const have = {}, out = [];
   for (const e of latest.values()) {
     const t = BT.FROM_MARKER[e.id]; if (t) have[t] = Math.max(have[t] || 0, e.at);
@@ -547,7 +547,7 @@ export function doctorFlagToday(S, now = Date.now()) {
 }
 /** Retests that are due (date reached, no newer result since): [{ rule, name, at }]. */
 export function retestsDue(S, now = Date.now()) {
-  const w = S?.bloodPlan, log = logOf(S);
+  const w = S?.bloodPlan, log = logOf(S, now);
   return Object.entries(w?.markers || {}).filter(([rule, m]) => m.retestAt && m.retestAt <= now && !log.some(e => RULE[rule]?.markers.includes(e.id) && e.at > m.sampleAt))
     .map(([rule, m]) => ({ rule, name: RULE[rule]?.name || rule, at: m.retestAt })).sort((a, b) => a.at - b.at);
 }
@@ -567,7 +567,7 @@ export function nudgeDue(S, now = Date.now()) {
   if (ask.lastAt && now - ask.lastAt < NUDGE.everyDays * DAY && B.dayKey(ask.lastAt) !== B.dayKey(now)) return null;
   if (doctorFlagToday(S, now)) return null;
   const sex = nudgeSex(S), n = ask.n || 0, shownToday = ask.lastAt && B.dayKey(ask.lastAt) === B.dayKey(now);
-  if (!logOf(S).length) {
+  if (!logOf(S, now).length) {
     const start = S?.longevity?.signup?.at || ask.since; if (!start) return null;
     const at = Math.max(start + NUDGE.firstAfterDays * DAY, ask.lastAt ? ask.lastAt + NUDGE.everyDays * DAY : 0, ask.until || 0);
     if (!shownToday && now < at) return null;
@@ -625,11 +625,11 @@ export function nudgePlan(S, now = Date.now()) {
 export function getBloodsSignals(S, now = Date.now()) {
   // 22 Dec 2026 (one-phone brief §3): logOf() leaves out both sides of an unresolved conflict, so no rule runs on them.
   // The signal still has to SAY there is a conflict (the retest card), so it reads the live confirmed log and marks it.
-  const log = (S?.longevity?.bloods || []).filter(e => B.isLive(e) && B.isConfirmed(e) && B.validEntry(e)), held = new Set(B.conflictsIn(log).flatMap(c => c.entries));
+  const log = (S?.longevity?.bloods || []).filter(e => B.isLive(e) && B.isConfirmed(e) && B.validEntry(e) && !B.isFuture(e, now)), held = new Set(B.conflictsIn(log).flatMap(c => c.entries));
   const sex = S?.profile?.sex, due = new Set(retestsDue(S, now).flatMap(d => RULE[d.rule]?.markers || []));
   const ids = [...new Set(log.map(e => e.id))];
   return ids.map(id => {
-    const all = log.filter(e => e.id === id).sort((a, b) => a.at - b.at), last = all.at(-1), xs = all.filter(e => e === last || !held.has(e)), prev = xs.length > 1 ? xs.at(-2) : null, m = B.marker(id);
+    const all = log.filter(e => e.id === id).sort(B.byTime), last = all.at(-1), xs = all.filter(e => e === last || !held.has(e)), prev = xs.length > 1 ? xs.at(-2) : null, m = B.marker(id);
     const rule = RULES.find(r => r.markers.includes(id) && (!r.men || sex === 'male'));
     let band = 'none', side = null;
     // With no lab range printed, a result is 'none' (needs its lab range) unless it is urgent or for a doctor soon; the
