@@ -16,7 +16,7 @@ try {
   ok('code on other pages is not mistaken for a field, a real one is', gaps.gapsIn('<a data-x="[ID]">x</a> [aria] [1]').length === 0 && gaps.gapsIn('<p>[COMPANY/LEGAL NAME]</p>').length === 1);
   /* a small copy of the site, run through the real tools */
   const site = join(tmp, 'site'); for (const d of ['tools/lib', 'docs', 'js']) mkdirSync(join(site, d), { recursive: true });
-  for (const f of ['tools/build-privacy.mjs', 'tools/check-publish.mjs', 'tools/lib/policy-gaps.cjs', 'tools/lib/strip-js.mjs', 'tools/build-web.mjs', 'tools/build-native-web.mjs', 'tools/build-site.cjs', 'index.html', 'coach.html', 'sw.js', 'js/build.js', 'js/asset-registry.js']) if (existsSync(ROOT + f)) cpSync(ROOT + f, join(site, f));
+  for (const f of ['tools/build-privacy.mjs', 'tools/check-publish.mjs', 'tools/lib/policy-gaps.cjs', 'tools/lib/strip-js.mjs', 'tools/lib/indb-switch.cjs', 'tools/indb.json', 'tools/build-web.mjs', 'tools/build-native-web.mjs', 'tools/build-site.cjs', 'index.html', 'coach.html', 'sw.js', 'js/build.js', 'js/asset-registry.js']) if (existsSync(ROOT + f)) cpSync(ROOT + f, join(site, f));
   const doc = t => { writeFileSync(join(site, 'docs/PRIVACY-POLICY.md'), `<!-- PUBLIC-START -->\n\n## What\n\n${t}\n\n<!-- PUBLIC-END -->\nInternal: [NOT PUBLIC]`); return run(site, 'tools/build-privacy.mjs'); }, page = f => readFileSync(join(site, f), 'utf8');
   let r = doc('Kept by [COMPANY/LEGAL NAME].');
   ok('building a draft names what is missing', r.status === 0 && /DRAFT/.test(r.stdout) && /COMPANY\/LEGAL NAME/.test(r.stdout) && !/NOT PUBLIC/.test(r.stdout), r.stderr);
