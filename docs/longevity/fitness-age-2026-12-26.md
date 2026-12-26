@@ -110,19 +110,33 @@ Browser tests on the joined code, at `915c5738`:
 | File | Result |
 |---|---|
 | `longevity-lead-ui` | 42 passed |
-| `longevity-fitage-ui` | Stopped early. The 26 checks it reached passed. Not a full run |
-| `lg-buildout-ui` (changed for the one history) | Failed: the page did not load in 30 seconds on a very busy Mac. The 5 checks before that passed. The changed checks after it are **not run** |
+| `longevity-fitage-ui` | Stopped early at first. Rerun in full after the three fixes: 30 passed |
+| `lg-buildout-ui` (changed for the one history) | Failed at first on a very busy Mac (page load over 30 seconds). Rerun in full after the three fixes: all passed |
 | `lg-four-ui`, `studio-health-ui`, `fitage-rhr`, `longevity-depth-ui`, `longevity-layout-1215`, `picture-ui` | **Not run** |
 
 ### Fault left by the join: fixed
 
-The 25 December code that wrote the short rows was still in `js/lg-ui.js` and called helpers that were gone, so each save on Metabolic Health logged "met history TypeError". The reading was always saved. That code and the unused `lg4fituse` handler are now removed. A new check in `tests/lg-earlier.test.mjs` fails if a Longevity screen calls a helper that does not exist; it fails on the old code. The 14 Longevity unit files pass in Dubai and Karachi time. The browser tests have not been rerun since.
+The 25 December code that wrote the short rows was still in `js/lg-ui.js` and called helpers that were gone, so each save on Metabolic Health logged "met history TypeError". The reading was always saved. That code and the unused `lg4fituse` handler are now removed. A new check in `tests/lg-earlier.test.mjs` fails if a Longevity screen calls a helper that does not exist; it fails on the old code. The 14 Longevity unit files pass in Dubai and Karachi time.
+
+### Three safety fixes (QK asked for them on 26 December)
+
+They only make the app more cautious. No new threshold was set.
+
+1. A "Yes" to emergency symptoms ends an earlier doctor's clearance. Someone who answered "Yes" and was cleared before this update may be asked to record the clearance once more, because the old record does not show which came first.
+2. A pregnancy, a birth or an under-18 age no longer lifts a blood pressure hold that is already on. It ends when the member records a doctor's clearance or deletes the reading. The app still sets no hold of its own for these groups: that waits for a clinician.
+3. No physical test starts until the sign-up safety check is answered. The page still offers the check, with a button that opens the questions.
+
+Also fixed: the earlier-counts list (`lgEarlier`, off) worked on the live record and could have changed a hold. It now works on a copy.
+
+Checked: 145 related unit files in both time zones, all passing except `master12-a-labs` (a list of known gaps) and `study100k-evaluator` in Karachi (it only runs in Dubai time). In the browser: `longevity-lead-ui` 51 passed, `longevity-fitage-ui` 30 passed, `lg-buildout-ui` all passed. The Urdu for the four new lines is a draft.
+
+Found, not fixed: after a member hides Fitness Age, the page can still offer it. This was there before.
 
 ### Launch audit v333, checked on this branch with made-up data
 
 - **T01, ambulance button opens the Metabolic form: still there.** Label at `js/lg-core.js:415`; `js/lg-lead.js:29` sends it to `bp`; `js/lg-ui.js:327` opens Metabolic Health (also the older button at `js/lg-ui.js:104`).
 - **T02, a waist edit drops the symptom answer: fixed.** The answer stays with its reading (`saveMetab` and `setBpSymptoms` in `js/lg-history.js`). After a waist edit the result is still an emergency.
-- **T11, an old clearance survives an emergency: still there.** `js/lg-model.js:33` to `36`. The key holds the date and two numbers, not the symptom answer, so a later "Yes" does not close exercise again.
+- **T11, an old clearance survives an emergency: fixed.** A "Yes" to the emergency symptoms closes exercise again (`syncBpUrgent` in `js/lg-model.js`). A clearance recorded after the "Yes" stands.
 
 ## Not checked
 
@@ -148,7 +162,7 @@ An AI evidence review of all seven, with a recommendation for each, is in [clini
 4. Very high blood pressure in pregnancy, after a birth and under 18. The app sends these members to a clinician but does not pause exercise, even at 195/125. I left this as it was. It is already question 02-2 in `docs/twin-coordinator/CLINICIAN-QUEUE.md`.
 5. For under 18s, the lab summary no longer shows comments written for adults. Urgent lines stay.
 6. The likely error shown beside Fitness Age. The app says 5.70 for men and 5.14 for women. The paper gives 5.88 and 5.37. I did not change it.
-7. When a doctor's clearance ends after a new symptom answer (audit T11).
+7. When a doctor's clearance ends. A new "Yes" now ends it; confirm that, and whether anything else should.
 
 No clinical review register was filled in.
 

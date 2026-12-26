@@ -13,6 +13,7 @@ import { overviewHTML, bpAlertHTML } from '../js/lg-ui.js';
 import { activityGate } from '../js/activity-gate.js';
 import { urgentOpen, clearByDoctor } from '../js/exercise-safety.js';
 import { setLifeStage } from '../js/lifestage.js';
+import * as H from '../js/lg-history.js';
 
 let n = 0; const t = (name, f) => { try { f(); n++; } catch (e) { console.error(`FAIL ${name}`); throw e; } };
 const now = Date.parse('2026-12-25T08:00:00Z'), tz = Intl.DateTimeFormat().resolvedOptions().timeZone, day = L.localDate(now, tz);
@@ -125,6 +126,40 @@ t('a doctor clearance is not re-opened by the same reading; a new severe reading
   const S = input(195, 125); assert.equal(run(S).exercise, false);
   assert.equal(clearByDoctor(S, now, day), true); assert.equal(run(S).exercise, true, 'same reading, still cleared'); assert.equal(syncBpUrgent(S, { now, tz }).open, false);
   S.lg.metab.bp = { sys: 201, dia: 118, setting: 'clinic', date: day }; assert.equal(run(S).exercise, false);
+});
+// 26 Dec 2026, two rules that only add caution (docs/longevity/clinician-review-2026-12-26.md, questions 4 and 7; audit T11).
+const reads = (...bp) => { const S = input(null, null); delete S.lg.metab; for (const [sys, dia, d, at] of bp) H.saveMetab(S, { bp: { sys, dia, setting: 'home', date: d } }, { now: at, tz }); return S; };
+t('T11: a "Yes" to emergency symptoms after a clearance closes exercise again; a clearance after the "Yes" stands', () => {
+  for (const first of [undefined, false]) {
+    const S = reads([195, 125, day, now]); assert.equal(run(S).exercise, false); if (first === false) { H.setBpSymptoms(S, false, { now, tz }); run(S); }
+    clearByDoctor(S, now, day); assert.equal(run(S).exercise, true); H.setBpSymptoms(S, true, { now: now + 6e4, tz });
+    const c = run(S); assert.equal(c.exercise, false); assert.equal(c.steps, false); assert.equal(c.m.bp.tier, 'emergency'); assert.equal(c.next, 'urgent');
+    for (let i = 0; i < 3; i++) assert.equal(run(S).exercise, false);
+    clearByDoctor(S, now + 12e4, day); for (let i = 0; i < 3; i++) assert.equal(run(S).exercise, true, 'not re-opened by a restart');
+    const later = now + 9 * 864e5; lgModel(S, { now: later, tz }); assert.equal(urgentOpen(S).includes('bp'), false, 'nor by the days passing');
+  }
+});
+t('answering "No" never re-opens a cleared hold, and never lifts an open one', () => {
+  const S = reads([195, 125, day, now]); run(S); clearByDoctor(S, now, day); H.setBpSymptoms(S, false, { now, tz }); assert.equal(run(S).exercise, true);
+  const T = reads([195, 125, day, now]); run(T); H.setBpSymptoms(T, false, { now, tz }); assert.equal(run(T).exercise, false);
+});
+t('pregnancy, a birth or an under-18 age never lifts an open hold; a clearance or deleting the reading does', () => {
+  const into = { pregnant: S => { S.profile.pregnant = true; }, stage: S => setLifeStage(S.profile, 'cycle', { pregnant: true }, now), postpartum: S => { S.profile.healthFlags = [...(S.profile.healthFlags || []), 'postpartum']; }, minor: S => { S.profile.age = 16; } };
+  for (const [name, f] of Object.entries(into)) {
+    const mk = () => { const S = reads([195, 125, day, now]); assert.equal(run(S).exercise, false); f(S); return S; };
+    let S = mk(), c = run(S); assert.equal(c.hold, true, name); assert.equal(c.exercise, false, name); assert.equal(c.m.bp.tier, 'clinician'); assert.equal(c.next, 'urgent'); assert.equal(c.m.next.source, 'bp');
+    assert.match(bpAlertHTML(c.m), /exercise stays paused until you record that a doctor has cleared you/); assert.ok(!/180|120 or more/.test(c.m.bp.text), 'no adult number is quoted');
+    H.saveMetab(S, { bp: { sys: 150, dia: 95, setting: 'home', date: day } }, { now: now + 6e4, tz }); assert.equal(run(S).hold, true, `${name}: the app has no line to call a lower reading safe`);
+    clearByDoctor(S, now + 12e4, day); for (let i = 0; i < 3; i++) assert.equal(run(S).hold, false, `${name}: cleared stays cleared`);
+    S = mk(); H.deleteMetab(S, H.bpHistory(S, { now, tz })[0].id, { now, tz }); assert.equal(run(S).hold, false, `${name}: a deleted reading holds nothing`); assert.equal(S.lg.bpGate, undefined);
+  }
+});
+t('a cleared hold survives a pregnancy and its end without coming back by itself', () => {
+  const S = reads([195, 125, day, now]); run(S); clearByDoctor(S, now, day); run(S); S.profile.pregnant = true; assert.equal(run(S).hold, false); S.profile.pregnant = false; assert.equal(run(S).hold, false);
+});
+t('the earlier-counts list reads old days on a copy: it never touches the live hold', () => {
+  const S = reads([118, 76, back(9), now - 9 * 864e5], [195, 125, day, now]); run(S); const before = JSON.stringify([S.profile, S.lg.bpGate]);
+  H.metEarlier(S, (X, o) => lgModel(X, o).met, { now, tz }); assert.equal(JSON.stringify([S.profile, S.lg.bpGate]), before); assert.equal(run(S).exercise, false);
 });
 t('syncBpUrgent alone (startup) re-derives the hold, is idempotent, and writes nothing when there is nothing to say', () => {
   const S = input(195, 125); assert.deepEqual(syncBpUrgent(S, { now, tz }), { open: true }); assert.deepEqual(syncBpUrgent(S, { now, tz }), { open: true }); assert.equal(activityGate(S, { now }).exercise, false);

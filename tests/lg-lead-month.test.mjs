@@ -4,10 +4,12 @@
 import assert from 'node:assert/strict';
 const mem = {}; globalThis.localStorage = { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
 const H = await import('../js/lg-history.js'), P = await import('../js/lg-physical.js'), M = await import('../js/lg-month.js');
+const PHYS = await import('../js/lg-phys-ui.js'), XS = await import('../js/exercise-safety.js');
 const { leadAction, withPrivateFit } = await import('../js/lg-lead.js'), { lgModel } = await import('../js/lg-model.js');
 const TZ = process.env.TZ || 'Asia/Dubai', at = d => Date.parse(`${d}T12:00:00${TZ === 'Asia/Karachi' ? '+05:00' : '+04:00'}`), NOW = at('2026-12-26');
 let n = 0; const test = (name, f) => { try { f(); n++; } catch (e) { console.log('FAIL ' + name); throw e; } };
-const person = (o = {}) => ({ profile: { sex: 'male', age: 43, ageBand: 'adult', tz: TZ }, fitage: [], readiness: [], sessions: [], longevity: {}, lg: {}, ...o });
+// 26 Dec 2026, deliberate change: a physical test now needs the sign-up safety check answered, so these people have answered it.
+const ANSWERED = { answeredAt: 1 }, person = (o = {}) => ({ profile: { sex: 'male', age: 43, ageBand: 'adult', tz: TZ, exSafety: { ...ANSWERED } }, fitage: [], readiness: [], sessions: [], longevity: {}, lg: {}, ...o });
 const tile = (id, o = {}) => ({ id, title: { fitage: 'Fitness age', heart: 'Heart', bloods: 'Blood results', skin: 'Skin' }[id], go: { heart: 'vitals' }[id] || id, value: null, at: null, ...o });
 const tiles = [tile('fitage'), tile('heart'), tile('skin'), tile('bloods')];
 const lead = (S, o = {}) => leadAction({ S, m: lgModel(S, { now: NOW, tz: TZ }), tiles, phys: P.status(S, { now: NOW, tz: TZ }), now: NOW, ...o });
@@ -35,6 +37,17 @@ test('who is not offered a physical test', () => {
   no({ rehab: { active: { cond: 'acl', paused: null } } }, 'rehab');
   assert.equal(P.mayStart(person({ rehab: { active: { cond: 'acl', paused: { where: 'Session stopped' } } } }), { now: NOW, tz: TZ }).why, 'safety-stop');
   assert.equal(P.mayStart(person({ profile: { sex: 'male', age: 43, exSafety: { exertional: true } } }), { now: NOW, tz: TZ }).why, 'doctor');
+});
+test('a skipped or never answered safety check starts no test, at any step; answering it opens the check', () => {
+  for (const exSafety of [undefined, { skippedAt: NOW }, { clearedAt: NOW }]) {
+    const S = person({ profile: { sex: 'male', age: 43, exSafety } }), r = P.mayStart(S, { now: NOW, tz: TZ }); assert.equal(r.ok, false); assert.equal(r.why, 'safety-check');
+    assert.equal(P.mayStart(S, { now: NOW, tz: TZ, answers: YES }).why, 'safety-check', 'the three quick answers do not stand in for it');
+    assert.equal(P.status(S, { now: NOW, tz: TZ }).state, 'goal', 'still offered, so the member can find it');
+    PHYS.reset(); const h = PHYS.html(S, { now: NOW }); assert.match(h, /data-pc="health"/); assert.ok(!/data-pc="(goal|safety|start|run)"/.test(h));
+    XS.answerSafety(S, [], NOW, '2026-12-26'); assert.equal(P.mayStart(S, { now: NOW, tz: TZ, answers: YES }).ok, true); assert.ok(!/data-pc="health"/.test(PHYS.html(S, { now: NOW })));
+    XS.answerSafety(S, ['exertional'], NOW, '2026-12-26'); assert.equal(P.mayStart(S, { now: NOW, tz: TZ, answers: YES }).why, 'doctor');
+  }
+  assert.equal(P.mayStart(person({ profile: { sex: 'female', age: 30, pregnant: true } }), { now: NOW, tz: TZ }).why, 'pregnancy', 'the plainer reason still comes first');
 });
 test('the three questions: a blank is not a No, a fall or feeling unsteady means not alone', () => {
   const S = person(), q = a => P.mayStart(S, { now: NOW, tz: TZ, answers: a });

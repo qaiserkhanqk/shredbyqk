@@ -1,6 +1,6 @@
 # Review sheet for a licensed clinician: Longevity, 26 December 2026
 
-**This is an AI evidence review. It is not a clinical sign-off, and nothing in the app was changed because of it.** The `clinical-reviewer` agent read the code and current guidelines and studies, and recommends an answer to each open question. A licensed clinician still decides. No clinical review register was filled in.
+**This is an AI evidence review. It is not a clinical sign-off, and no threshold or time limit was changed because of it.** Later the same day QK asked for three fixes that only add caution: a "Yes" to emergency symptoms ends a clearance (7), a pregnancy, birth or under-18 age no longer lifts a hold that is on (part of 4), and no physical test starts until the sign-up safety check is answered (part of 2). The `clinical-reviewer` agent read the code and current guidelines and studies, and recommends an answer to each open question. A licensed clinician still decides. No clinical review register was filled in.
 
 ## The decisions
 
@@ -18,7 +18,7 @@
 
 ## What was checked after the review
 
-Run on this branch with made-up data; each behaved as the reviewer said:
+Run on this branch with made-up data before those three fixes; each behaved as the reviewer said:
 
 - An adult held at 195/125 who then records a pregnancy loses the hold.
 - After a doctor's clearance, a "Yes" to emergency symptoms does not close exercise again (audit T11).

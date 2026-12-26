@@ -17,7 +17,7 @@ const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullY
 
 export function initHealthIntake(api) {
   A = api;
-  document.addEventListener('qk:health-profile', () => openCard());
+  document.addEventListener('qk:health-profile', e => openCard({ edit: !!e.detail?.edit }));
   try { if (XS.syncLongevity(A.S(), dayKey())) A.persist(); } catch (e) { console.warn('health profile', e); }
 }
 

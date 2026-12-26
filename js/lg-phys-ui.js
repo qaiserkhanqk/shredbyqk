@@ -76,7 +76,7 @@ export function html(S, { now = Date.now() } = {}) {
   if (!P.physOn()) return `${top}<p class="small">This check is not available.</p>`;
   if (U.step === 'result' && U.edit) return top + resultHTML();
   if (U.step === 'done') return top + doneHTML(S);
-  if (!ok.ok) { stopTimer(); return `${top}<div class="alert assess" id="pcHeld"><b>No physical test today</b><span class="small">${esc(ok.text)}</span></div>${listHTML(S)}`; }
+  if (!ok.ok) { stopTimer(); return `${top}<div class="alert assess" id="pcHeld"><b>${ok.why === 'safety-check' ? 'One step first' : 'No physical test today'}</b><span class="small">${esc(ok.text)}</span></div>${ok.why === 'safety-check' ? '<button type="button" class="cta" data-pc="health">Answer the safety check</button>' : ''}${listHTML(S)}`; }
   const p = P.peek(S);
   if (!U.step) { if (p.draft && P.TESTS[p.draft.test] && P.choices().includes(p.draft.test)) { U.test = p.draft.test; U.setup = { ...p.draft.setup }; U.step = 'safety'; } else if (p.goal || p.goalSkipped) { const last = P.history(S).filter(r => r.status === 'done').at(-1); U.test = last && P.choices().includes(last.test) ? last.test : P.testFor(p.goal?.id); U.setup = last?.test === U.test ? { ...last.setup, secs: undefined } : {}; U.step = 'pick'; } else U.step = 'goal'; }
   const body = U.step === 'goal' ? goalHTML(S) : U.step === 'pick' ? pickHTML(S) : U.step === 'safety' ? safetyHTML() : U.step === 'setup' ? setupHTML() : resultHTML();
@@ -105,7 +105,8 @@ export function click(host, t, { S, save, rerender, camera = null, now = Date.no
   if (d.pcdel) { U.ask = d.pcdel; rerender(); host.querySelector('[data-pcdel2]')?.focus(); return true; }
   if (d.pcdel2) { P.deleteTrial(S, d.pcdel2, now); U.ask = null; if (U.last === d.pcdel2) reset(); save(); rerender(); return true; }
   if (!d.pc) return false;
-  if (d.pc === 'keep') { U.ask = null; rerender(); }
+  if (d.pc === 'health') document.dispatchEvent(new CustomEvent('qk:health-profile', { detail: { edit: true } })); // Me, Health profile, with the questions open
+  else if (d.pc === 'keep') { U.ask = null; rerender(); }
   else if (d.pc === 'goal') { const g = picked(host, 'pcGoal'), x = host.querySelector('#pcCustom').value; if (!g) say('Choose one, or skip this.'); else if (g === 'custom' && !x.trim()) say('Write a few words, or choose another.'); else { P.setGoal(S, g, x, now); U.test = P.testFor(g); U.setup = {}; save(); go('pick'); } }
   else if (d.pc === 'skipgoal') { P.skipGoal(S, now); U.test = 'chair'; save(); go('pick'); }
   else if (d.pc === 'regoal') go('goal');
