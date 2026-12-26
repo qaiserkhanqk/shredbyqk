@@ -10,6 +10,7 @@
 import * as V from './voice-note.js';
 import * as OWN from './owner.js';
 import { screen, confidenceFrom } from './assistant-policy.js';
+import { stageOf } from './maternal-urgent.js';
 import { helpCardHTML } from './urgent-note.js';
 import { listen, stopListening, canListen } from './listen.js';
 import { hindiToRoman } from './translit.js';
@@ -81,7 +82,7 @@ function hear() {
         const words = [heardBefore, hindiToRoman(text)].filter(Boolean).join(' ');
         const conf = final ? confidenceFrom(text, alts) : null;
         // Safety first, on part-words too: help shows at once, and never waits for the end of the note.
-        const pol = screen(words, { source: 'voice-transcript', partial: !final, confidence: conf });
+        const pol = screen(words, { source: 'voice-transcript', partial: !final, confidence: conf, stage: stageOf(X?.S) });
         if (pol.safety) flag = pol.safety;
         act({ type: 'transcript', text: words, lowConfidence: pol.lowConfidence });
       },
@@ -189,7 +190,7 @@ export function renderVoiceNote() {
       if (id === 'delete') { act('delete').then(() => { X.toast('Deleted. The recording and the words are gone from this phone.'); note = V.create({ now: Date.now() }); draw(); }); return; }
       if (id === 'send' || id === 'send-again') {
         // The words are checked once more as they are sent: help first, and "check the words" if the phone was unsure.
-        const pol = screen(note.transcript, { source: note.transcriptFrom === 'speech' && !note.edited ? 'voice-transcript' : 'typed' });
+        const pol = screen(note.transcript, { source: note.transcriptFrom === 'speech' && !note.edited ? 'voice-transcript' : 'typed', stage: stageOf(X?.S) });
         if (pol.safety) flag = pol.safety;
         return act({ type: id, online: online(), permission: perm(), now: Date.now() });
       }

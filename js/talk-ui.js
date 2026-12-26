@@ -12,6 +12,7 @@ import { PHYSICAL_GOALS } from './journey.js';
 import { isStudio } from './studio-shell.js';
 import * as AQ from './askqk.js';
 import * as AP from './assistant-policy.js'; // the one shared safety and intent policy (23 Dec 2026)
+import * as MU from './maternal-urgent.js'; // which stage the app was told, and the neutral exercise hold (26 Dec 2026)
 import * as JB from './journal-bounds.js'; // one line per composer: what it is, who reads it, where it is kept
 import { renderVoiceNote } from './voice-note-ui.js'; // voice notes: private by default, an explicit Send
 
@@ -189,18 +190,19 @@ function sendTalk() {
   // 23 Dec 2026: the one shared policy reads the words first (js/assistant-policy.js). With no safety route, "I only have
   // 20 minutes" opens the time-today preview (or the existing hand-over), and "message my coach" opens Talk to a person.
   // Nothing is changed or sent by the words alone.
-  const pol = AP.screen(text, { source: 'typed' });
-  if (text && !pol.safety && !T.safetyCheck(text)) {
+  const stage = MU.stageOf(S), pol = AP.screen(text, { source: 'typed', stage });
+  if (text && !pol.safety && !T.safetyCheck(text, { stage })) {
     if (pol.intent === 'change-plan') { last = null; renderTalk(); return void AP.onChangePlan(pol.minutes, () => X.changePlan?.()); }
     if (pol.intent === 'help') return X.go('help');
     if (pol.intent === 'contact' && mode !== 'person') { mode = 'person'; last = null; return renderTalk(); }
   }
-  last = T.respond(mode, text, { asked: mode === 'decide' ? decideAsked : 0 });
+  last = T.respond(mode, text, { asked: mode === 'decide' ? decideAsked : 0, stage });
+  if (last.safety === 'maternal' && last.about === 'self' && MU.fromChat(S, { now })) X.persist?.(); // as in Chat: only "an urgent finding is open", never her words or the sign
   if (mode === 'decide' && !last.safety) decideAsked += last.questions.length;
   if (!last.safety && mode === 'plan') { last = null; renderTalk(); return X.changePlan?.(); }
   if (!last.safety && mode === 'person') return askPerson();
   renderTalk();
-  if (last.safety === 'crisis' || last.safety === 'urgent-body') X.toast?.('Your safety comes first: Help now has the numbers.');
+  if (['crisis', 'maternal', 'urgent-body'].includes(last.safety)) X.toast?.('Your safety comes first: Help now has the numbers.');
 }
 function askPerson() {
   const S = X.S, now = Date.now(), st = supportState(S.mindShare, now);

@@ -142,19 +142,39 @@ export function pregnancyAlerts(s, values = {}) {
   }
   return several(out);
 }
-/** Fields whose latest answer decides whether an urgent finding is open (a day with no answer changes nothing). */
-const URGENT_FIELDS = ['keepFluids', 'swelling', 'headache', 'afterBirthBleeding'];
 /**
- * Is an urgent finding open from her own logs? The most recent day (today or earlier, within 42 days [J]: the longest
- * gap after which the entry is about an earlier episode) on which she answered one of the urgent fields decides. A day
- * with no entry never closes it: only her own later answer does, or her record that a doctor has cleared her.
- * @returns boolean
+ * 26 Dec 2026 (launch audit T14). Before, the last day with ANY of these answers decided for all of them, so a mild
+ * headache next day released "I cannot keep drinks down". Now each question is its own warning. It opens with an urgent
+ * answer and ends only when she answers THAT question with the value below, corrects or deletes the entry, or records
+ * that a doctor has cleared her (js/maternal-urgent.js). A milder answer ("moderate" after "severe") does not end it.
+ * [J] WHEN A WARNING MAY END IS A CLINICIAN'S DECISION, not made yet; this keeps the cautious side.
+ */
+const URGENT_ENDS = Object.freeze({ keepFluids: 'yes', swelling: 'none', headache: 'none', afterBirthBleeding: 'none' });
+const URGENT_KEEP_DAYS = 42; // [J] the longest gap with no answer to that question after which it is about an earlier episode
+const isUrgentAnswer = (s, k, v) => [...pregnancyAlerts(s, { [k]: v }), ...postpartumAlerts(s, { [k]: v })].some(a => a.finding);
+// An opaque mark for one urgent entry: it lets the shared hold tell a NEW warning from one a doctor has already cleared,
+// without saying which question, what answer or what day. Mixed with this private store's own set-up time.
+const mark = t => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0).toString(36); };
+/**
+ * The urgent warnings open from her own logs, in pregnancy, after a birth, and for 42 days after either mode ends (a mode
+ * change does not answer the question). A day with no entry never closes one.
+ * @returns false | string[]  one opaque mark per urgent entry in an open warning
  */
 export function urgentFindingOpen(s, today) {
-  const mode = s?.pregnancy ? 'pregnancy' : s?.postpartum ? 'postpartum' : null; if (!mode) return false;
-  const days = Object.keys(s.days || {}).filter(d => d <= today && d >= addDays(today, -42) && URGENT_FIELDS.some(k => s.days[d][k] != null)).sort();
-  const last = days.at(-1); if (!last) return false;
-  return (mode === 'pregnancy' ? pregnancyAlerts(s, s.days[last]) : postpartumAlerts(s, s.days[last])).some(a => a.finding);
+  const since = addDays(today, -URGENT_KEEP_DAYS), lately = (s?.pregnancies || []).some(p => p.endDate && p.endDate >= since && p.endDate <= today);
+  if (!s?.pregnancy && !s?.postpartum && !lately) return false;
+  const days = Object.keys(s.days || {}).filter(d => d <= today).sort(), out = [];
+  for (const k of Object.keys(URGENT_ENDS)) {
+    let open = [], last = null;
+    for (const d of days) {
+      const v = s.days[d][k]; if (v == null) continue;
+      if (last && last < addDays(d, -URGENT_KEEP_DAYS)) open = [];
+      last = d;
+      if (isUrgentAnswer(s, k, v)) open.push(d); else if (v === URGENT_ENDS[k]) open = [];
+    }
+    if (open.length && last >= since) out.push(...open.map(d => mark(`${s.consent?.core || ''}|${k}|${d}`)));
+  }
+  return out.length ? out.sort() : false;
 }
 
 /** The pregnancy ends. outcome: 'birth' (postpartum mode starts) or 'ended' (she is not asked why). */

@@ -19,8 +19,9 @@ function question(q, a) {
   const opts = [true, false].map(v => `<button type="button" class="mchip${a[q.id] === v ? ' on' : ''}" aria-pressed="${a[q.id] === v}" data-seq="${q.id}" data-v="${+v}">${v ? 'Yes' : 'No'}</button>`).join('');
   return `<div class="bc-q" role="group" aria-labelledby="se-q-${q.id}"><span class="small" id="se-q-${q.id}">${esc(q.q)}</span><div class="chips-wrap">${opts}</div></div>`;
 }
-function urgentHTML(items) {
-  return items.map(x => `<div class="stack" style="gap:4px" data-seurgent="${x.id}"><b class="se-urgent-head">${esc(x.head)}</b><p class="small" style="margin:0">${esc(x.body)}</p></div>`).join('')
+// 26 Dec 2026 (audit T06): a Yes taken back to blank is listed with the Yes answers, the most urgent first, never hidden by them.
+function urgentHTML(items, pend = []) {
+  return items.map(x => pend.includes(x.id) ? `<div class="stack" style="gap:4px" data-sepending="${x.id}"><b class="se-urgent-head">${esc(x.head)}</b><p class="small" style="margin:0">${esc(SE.PENDING_TEXT)}</p></div>` : `<div class="stack" style="gap:4px" data-seurgent="${x.id}"><b class="se-urgent-head">${esc(x.head)}</b><p class="small" style="margin:0">${esc(x.body)}</p></div>`).join('')
     + '<button type="button" class="ghost" data-go="help">Emergency numbers</button>';
 }
 
@@ -30,8 +31,8 @@ export function renderSenses({ fromTap = false } = {}) {
   // 25 Dec 2026 (Digital Twin brief, requirement 20): a Yes taken back to blank is still open, and says so.
   const pend = SE.pendingUrgent(X.S), held = urg.items.length || pend.length;
   const u = $('#seUrgent');
-  if (u) { u.hidden = !held; u.innerHTML = urg.items.length ? urgentHTML(urg.items) : pend.length ? `<div class="stack" style="gap:4px" data-sepending><b class="se-urgent-head">${esc(pend.map(id => SE.URGENT[id].head).join(' '))}</b><p class="small" style="margin:0">${esc(SE.PENDING_TEXT)}</p></div><button type="button" class="ghost" data-go="help">Emergency numbers</button>` : ''; }
-  const now = SE.URGENT_IDS.filter(id => id !== 'suddenEye' || a.suddenEye === true).map(SE.qById);
+  if (u) { u.hidden = !held; u.innerHTML = held ? urgentHTML(SE.openUrgent(X.S).items, pend) : ''; }
+  const now = SE.URGENT_IDS.filter(id => id !== 'suddenEye' || a.suddenEye === true || pend.includes('suddenEye')).map(SE.qById);
   $('#seCheck').innerHTML = `<span class="eyebrow">Questions · 1 minute</span>
     <p class="small" style="margin:0">Questions, not a test: a phone cannot check your sight, hearing or teeth. Skipped questions stay blank.</p>
     <div class="stack" style="gap:6px"><span class="eyebrow">Right now</span>${now.map(q => question(q, a)).join('')}</div>

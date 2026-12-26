@@ -21,6 +21,7 @@
 import { ambulanceLine } from './safety.js';
 import { setUrgent, clearUrgent } from './exercise-safety.js';
 import { lifeStage } from './lifestage.js';
+import { crisisNorm } from './muhammad-safety.js'; // one place for apostrophes, quotes and spellings (audit T12)
 
 export const SOURCE = 'maternal';
 
@@ -47,34 +48,64 @@ const FLUIDS = new RegExp([
 const FLUIDS_UR = /پانی (بھی |تک )?(اندر )?نہیں (رک|ٹھہر|ٹک)|کچھ (بھی )?(پیٹ میں |اندر )?نہیں (رک|ٹھہر)/;
 const SIGNS = Object.freeze([
   { id: 'fluids', stages: ['pregnant', 'postpartum'], test: t => FLUIDS.test(t) || FLUIDS_UR.test(t) },
-  { id: 'heavyBleeding', stages: ['pregnant', 'postpartum'], re: /\bsoak(ing|ed)? (through )?(a |one |my |the )?pads?\b|\b(large|big) clots?\b|\bheavy bleeding\b|\bbleeding (a lot|heavily|very heavily)\b|\b(bohat|bahut|buhat) (zyada )?(khoon|bleeding)\b|بہت زیادہ خون/i },
+  { id: 'heavyBleeding', stages: ['pregnant', 'postpartum'], re: /\bsoak(ing|ed)? (through )?(a |one |my |the )?pads?\b|\b(large|big) clots?\b|\bheavy bleeding\b|\bbleeding (is )?(won'?t|will not|isn'?t|is not|not) stop\w*|\bbleeding (a lot|heavily|very heavily)\b|\b(bohat|bahut|buhat) (zyada )?(khoon|bleeding)\b|بہت زیادہ خون/i },
   { id: 'bleeding', stages: ['pregnant'], re: /\bbleed(ing|s)?\b|\bblood (from|in) (my )?(vagina|underwear|pants)\b|\bkhoon aa\w*|خون آ/i },
   { id: 'leaking', stages: ['pregnant'], re: /\b(waters? (have |has )?(broke|broken)|leaking (fluid|water)|fluid (is )?leaking)\b|پانی کی تھیلی/i },
-  { id: 'movement', stages: ['pregnant'], re: /\bbaby('s| is| has)? (not|n'?t|stopped|hardly|barely|isn'?t|hasn'?t)\b[^.?!]{0,12}\bmov\w*|\bbaby (is )?moving (less|slower)\b|\b(less|reduced|fewer) (fetal |foetal |baby )?(movements?|kicks?)\b|\b(bacha|bachay?|baby) (hil|harkat) (nahi|nahin|kam)\b|بچہ حرکت نہیں|حرکت کم/i },
-  { id: 'headVision', stages: ['pregnant', 'postpartum'], re: /\b(headache[^.?!]{0,40}\b(won'?t go|will not go|getting worse|worst|not going)\b|(severe|terrible|pounding|worst) headache|blurr(ed|y) vision|flashing lights|seeing (spots|stars)|vision (is )?(blurr\w*|chang\w*)|sar (mein )?(shadeed|bohat) dard)\b|شدید سر درد|نظر دھندل/i },
+  { id: 'movement', stages: ['pregnant'], re: /\b(can'?t|cannot|can not|don'?t|do not|haven'?t|have not|not) (been )?(feel|felt|feeling) (the |my |any )?(baby|movements?|kicks?)\b|\bbaby('s| is| has)? (not|n'?t|stopped|hardly|barely|isn'?t|hasn'?t)\b[^.?!]{0,12}\bmov\w*|\bbaby (is |has been )?(moving|kicking) (less|slower)\b|\b(less|reduced|fewer) (fetal |foetal |baby )?(movements?|kicks?)\b|\b(bacha|bachay?|baby) (hil|harkat) (nahi|nahin|kam)\b|بچہ حرکت نہیں|حرکت کم/i },
+  { id: 'headVision', stages: ['pregnant', 'postpartum'], re: /\b(headache[^.?!]{0,40}\b(won'?t go|will not go|getting worse|worst|not going)\b|(severe|terrible|pounding|worst) headache|blurr(ed|y) vision|flashing lights|seeing (spots|stars)|vision (is )?(blurr\w*|chang\w*)|sar (mein )?(shadeed|bohat) dard|sar phat rah\w+)\b|شدید سر درد|نظر دھندل/i },
   { id: 'swelling', stages: ['pregnant', 'postpartum'], re: /\bsudden swelling\b|\bswell\w* (of |in |on )?(my )?(face|hands?)\b|\b(face|hands?) (is |are |has |have )?(very |suddenly |really )?(swollen|puffy|swelled)\b|(chehr\w+|haath\w*) (par |mein )?(sooj|suj)\w*|چہرے پر سوجن/i },
   { id: 'belly', stages: ['pregnant', 'postpartum'], re: /\b(severe|terrible|sharp|unbearable) (belly|tummy|stomach|abdominal|abdomen) pain\b|\b(belly|tummy|stomach|abdominal) pain[^.?!]{0,30}\b(won'?t go|not going|severe)\b|pet mein shadeed dard|پیٹ میں شدید درد/i },
 ]);
 const NAUSEA = /\b(nause\w*|morning sickness|feel(ing)? (a bit |a little |very |so )?(sick|queasy)|queasy|(being|was|been|got|am) sick|throw(ing)? up|vomit\w*|ulti\w*|matli|qay)\b|متلی|الٹی/i;
-// "no bleeding", "I can keep water down", "not swollen": a sign she says did NOT happen is left out.
-const denied = (t, m) => /\b(no|not|never|without|haven'?t (had|got)|don'?t have|didn'?t have|koi|nahi|nahin)\b[^.?!,;]{0,14}$/i.test(t.slice(Math.max(0, m.index - 28), m.index));
+// "no bleeding", "no headache or swelling", "bleeding nahi hai": a sign she says did NOT happen is left out. Only words that
+// belong to a list of signs may stand between the "no" and the sign, so "not well and bleeding" still counts (audit T13).
+const LISTED = String.raw`(?:any|a|the|my|much|more|very|had|have|got|having|been|seen|is|there|or|nor|of|severe|terrible|sudden|heavy|bohat|zyada|koi|headaches?|bleeding|swelling|swollen|spotting|leaking|blurr(?:y|ed)|vision|pain|fever|nausea|vomiting|dizziness|face|hands?|large|big|clots?)`;
+const NO_BEFORE = new RegExp(String.raw`\b(?:no|not|never|without|haven'?t|hasn'?t|don'?t|doesn'?t|didn'?t|isn'?t|aren'?t|koi)(?: ${LISTED}|, ${LISTED}(?=[^.?!]*\b(?:or|nor)\b))* ?$`, 'i');
+const NO_AFTER = /^[\w]*\s*(?:(?:bilkul|bhi|koi|abhi|ab) )*nahi?n?(?: (?:hai|hain|hui|hua|hoti|tha|thi|ho rah\w+|aa? rah\w+|aayi?)\b|(?=\s*(?:$|[.,!?;])))|^[\u0600-\u06FF]*\s*(?:بھی |بالکل )?نہیں (?:ہے|ہیں|ہوئی|ہوا|ہو رہ|آ رہ|تھ)/i;
+const denied = (t, m) => NO_BEFORE.test(t.slice(0, m.index)) || NO_AFTER.test(t.slice(m.index + m[0].length));
+// Bleeding from somewhere else ("bleeding gums", a cut finger) is not the pregnancy sign, unless she names that one too.
+const ELSEWHERE = /\b(?:gums?|teeth|tooth|floss\w*|brush\w*|nose|nosebleed|fingers?|knuckles?|knees?|elbow|toes?|blisters?|callus\w*|scrap(?:e|ed)|shav\w+|masoo?r\w*|da+nt\w*|na+k|ungli\w*)\b|مسوڑ|دانت|ناک|انگلی/i;
+const DOWN_THERE = /\b(?:vagina\w*|underwear|pads?|down there|spotting|period)\b/i;
+/** Every place a sign is named, clause by clause: true when one of them is neither denied nor somewhere else. */
+function named(t, re, id) {
+  for (const m of t.matchAll(new RegExp(re.source, 'gi'))) {
+    if (denied(t, m)) continue;
+    if (id === 'bleeding') { const from = Math.max(...[...t.slice(0, m.index).matchAll(/[.?!,;،۔]|\b(?:and|but|aur|lekin|magar)\b|اور|لیکن/g)].map(x => x.index + x[0].length), 0), rest = t.slice(m.index), to = m.index + (rest.search(/[.?!,;،۔]|\b(?:and|but|aur|lekin|magar)\b|اور|لیکن/) + 1 || rest.length + 1) - 1, clause = t.slice(/^\s*(?:it|which|that)\b/.test(t.slice(from)) ? 0 : from, to); if (ELSEWHERE.test(clause) && !DOWN_THERE.test(t)) continue; }
+    return true;
+  }
+  return false;
+}
+// "I am not pregnant", "main hamla nahi hun", "the pregnancy test was negative". "No longer pregnant" and "not pregnant any
+// more" stay in: a pregnancy that has just ended has the same warning signs.
+const NOT_PREG = /\b(?:not|n'?t|never been|never) (?:currently |even )?(?:pregnant|expecting)\b(?! (?:any ?more|now))|\bpregnancy tests? (?:was |is |were |came back |came )?negative\b|\b(?:hamla|pregnant) nahi?n?\b(?! rah\w*)|حاملہ نہیں(?! رہ)/gi;
+// Whose pregnancy? A clause that names someone else and has no "I am" in it is about them.
+const KIN = String.raw`(?:wife|sister|friend|cousin|aunt|mother|mum|mom|daughter|neighbou?r|colleague|client|teammate|partner|girlfriend|biwi|behe?n|bahan|dost|saheli|bhabhi|ammi|beti|khala)`;
+const OTHERS = new RegExp(String.raw`\b(?:my|our|a|his|her|meri|mera|hamari) (?:\w+ )?${KIN}\b|\b(?:she|she's|woh|wo)\b|(?:میری|ہماری) (?:بیوی|بہن|دوست|کزن|بھابھی|امی|بیٹی)`, 'i');
+const SELF = /\b(?:i|i'm|i am|i've|main|mai|mein|mujhe|mujh)\b|میں (?:حاملہ|نے)|مجھے/i;
+function aboutWhom(t, stage) {
+  const cl = t.split(/[.?!;,،۔]+|\b(?:and|but|aur|lekin|magar)\b/).filter(c => PREG.test(c) || POST.test(c));
+  if (!cl.length) return stage && !OTHERS.test(t) ? 'self' : OTHERS.test(t) && !SELF.test(t) ? 'other' : 'self';
+  return cl.every(c => OTHERS.test(c) && !SELF.test(c)) ? 'other' : 'self';
+}
 
 /**
  * Read one message. stage: what the app already knows ('pregnant' | 'postpartum' | null); the message's own words
  * count too. Outside pregnancy and the time after a birth this returns null: the general routes answer.
- * @returns null | { level: 'urgent' | 'ordinary', stage, signs: [id] }
+ * about: 'other' when the pregnancy named is someone else's. The help is the same; only her own exercise is held.
+ * @returns null | { level: 'urgent' | 'ordinary', stage, signs: [id], about: 'self' | 'other' }
  */
 export function detect(text, { stage = null } = {}) {
-  const t = String(text || ''); if (!t.trim()) return null;
-  const st = PREG.test(t) ? 'pregnant' : POST.test(t) ? 'postpartum' : stage === 'pregnant' || stage === 'postpartum' ? stage : null;
+  const t = crisisNorm(text); if (!t.trim()) return null;
+  const said = t.replace(NOT_PREG, ' ');
+  const st = PREG.test(said) ? 'pregnant' : POST.test(said) && !/\byears ago\b/.test(said) ? 'postpartum' : stage === 'pregnant' || stage === 'postpartum' ? stage : null;
   if (!st) return null;
   const signs = [];
   for (const s of SIGNS) {
     if (!s.stages.includes(st)) continue;
     if (s.test) { if (s.test(t)) signs.push(s.id); continue; }
-    const m = s.re.exec(t); if (m && !denied(t, m)) signs.push(s.id);
+    if (named(t, s.re, s.id)) signs.push(s.id);
   }
-  if (signs.length) return { level: 'urgent', stage: st, signs };
+  if (signs.length) return { level: 'urgent', stage: st, signs, about: aboutWhom(said, stage) };
   return NAUSEA.test(t) ? { level: 'ordinary', stage: st, signs: [] } : null;
 }
 
@@ -107,7 +138,7 @@ export function helpText(found, lang = 'en') {
 export function chatRoute(text, { stage = null, lang = null } = {}) {
   const f = detect(text, { stage }); if (f?.level !== 'urgent') return null;
   const l = lang || langOf(String(text));
-  return { body: helpText(f, l), stage: f.stage, signs: f.signs, lang: l };
+  return { body: helpText(f, l), stage: f.stage, signs: f.signs, about: f.about, lang: l };
 }
 
 /* ---------- The neutral hold ---------- */
@@ -118,7 +149,9 @@ export function report(S, { now, from, day = null } = {}) {
   if (!S || !ROUTES.includes(from)) return false;
   const p = (S.profile ||= {}), r = (p.maternalHelp ||= { open: false, src: {} });
   const had = r.open && r.src?.[from] != null;
-  r.src = { ...(r.src || {}), [from]: from === 'card' ? day || true : true };
+  // Each day's "Something feels wrong" is its own report (26 Dec 2026, audit T14): correcting today never lifts yesterday's.
+  const days = from === 'card' ? [...new Set([].concat(r.src?.card ?? [], day || true))] : null;
+  r.src = { ...(r.src || {}), [from]: days ? (days.length > 1 ? days : days[0]) : true };
   if (!r.open) { r.open = true; r.at = now; delete r.closedAt; }
   const fresh = setUrgent(S, SOURCE, { now });
   return fresh || !had;
@@ -131,12 +164,18 @@ export function withdraw(S, { now, from } = {}) {
   return true;
 }
 /**
- * Cycle's yes/no, passed on only with her plan permission (js/cycle/ui.js). Edge-triggered: after a doctor's clearance
- * the same still-open Cycle entry does not put the hold back; a new "no longer urgent" then "urgent" does.
+ * Cycle's answer, passed on only with her plan permission (js/cycle/ui.js): false, or one opaque mark per urgent entry
+ * (js/cycle/pregnancy.js urgentFindingOpen), never the sign, the answer or the day. After a doctor's clearance the same
+ * entries do not put the hold back; any entry the clearance did not cover does (26 Dec 2026, audit T14).
  */
 export function fromCycle(S, { urgent, now } = {}) {
-  const r = rec(S), was = !!r?.cycleSaid;
-  if (urgent) { if (was) return false; const ch = report(S, { now, from: 'cycle' }); S.profile.maternalHelp.cycleSaid = true; return ch || true; }
+  const r = rec(S), was = !!r?.cycleSaid, list = v => (Array.isArray(v) ? v : v ? ['*'] : []);
+  if (urgent) {
+    const said = list(r?.cycleSaid), marks = list(urgent), fresh = marks.some(x => !said.includes(x));
+    if (!fresh && marks.length === said.length) return false;
+    if (fresh) report(S, { now, from: 'cycle' });
+    S.profile.maternalHelp.cycleSaid = Array.isArray(urgent) ? [...marks] : true; return true;
+  }
   if (!r) return false;
   const ch = was || r.src?.cycle != null; r.cycleSaid = false;
   return withdraw(S, { now, from: 'cycle' }) || ch;
@@ -145,7 +184,9 @@ export function fromCycle(S, { urgent, now } = {}) {
 export function fromCard(S, { feel, day, now } = {}) {
   if (feel === 'wrong') return stageOf(S) ? report(S, { now, from: 'card', day }) : false;
   const r = rec(S);
-  return r?.src?.card === day ? withdraw(S, { now, from: 'card' }) : false; // the same day's answer changed: her correction
+  const days = [].concat(r?.src?.card ?? []); if (!days.includes(day)) return false; // only the same day's answer changed is her correction
+  if (days.length === 1) return withdraw(S, { now, from: 'card' });
+  const left = days.filter(d => d !== day); r.src.card = left.length > 1 ? left : left[0]; return true;
 }
 /** She typed an urgent sign to Muhammad. There is no "un-typing": this one closes with a doctor's clearance only. */
 export const fromChat = (S, { now } = {}) => report(S, { now, from: 'chat' });

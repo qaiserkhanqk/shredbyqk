@@ -80,11 +80,11 @@ export function pendingUrgent(S) {
   const a = S?.senses?.answers || {};
   return (S?.senses?.gate?.ids || []).filter(id => URGENT[id] && typeof a[id] !== 'boolean');
 }
-/** What is open now for other screens (Longevity home): the urgent Yes answers, or else the Yes answers taken back to
- *  blank. Same shape as urgency(): { level, items }. */
+/** What is open now for other screens (Longevity home): the urgent Yes answers and the Yes answers taken back to
+ *  blank, emergency first (26 Dec 2026, audit T06: a Yes no longer hides a blank one). Same shape as urgency(): { level, items }. */
 export function openUrgent(S) {
-  const u = urgency(S?.senses?.answers || {}); if (u.items.length) return u;
-  const items = pendingUrgent(S).map(id => URGENT[id]).sort((x, y) => (x.level === 'emergency' ? 0 : 1) - (y.level === 'emergency' ? 0 : 1));
+  const u = urgency(S?.senses?.answers || {}), pend = pendingUrgent(S); if (!pend.length) return u;
+  const items = [...u.items, ...pend.map(id => URGENT[id])].sort((x, y) => (x.level === 'emergency' ? 0 : 1) - (y.level === 'emergency' ? 0 : 1));
   return { ...u, level: items.length ? items[0].level : null, items };
 }
 export const PENDING_TEXT = 'You took back a Yes to an urgent question. A blank is not a No. Answer it Yes or No below. Until then the urgent advice still stands.';
