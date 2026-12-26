@@ -67,8 +67,9 @@ browser test compares them three ways (no early taps, early taps up to the age, 
   - `a11y` and one check in `entry-links` need a checking tool (axe-core) that is not installed on this Mac.
   - `owner-restore`: the test deleted its backup file before the browser had read it. Test fixed; 6 of 6 runs pass.
   - `signup-branches`: the test read the workout overview before it had opened. The app was right: a fat-loss workout
-    does end with 20 minutes of easy cardio. Test fixed; 4 of 5 runs pass. The fifth stopped because the page did not
-    load in 30 seconds while other chats had the Mac at load 73.
+    does end with 20 minutes of easy cardio. Test fixed; 4 of 6 runs pass. The other two stopped before
+    reaching this check: the page did not load in 30 seconds while the Mac was overloaded (load 73 and over 100).
+    A repeat on a quiet Mac is still owed.
 
 ## What cannot be done, and why
 
