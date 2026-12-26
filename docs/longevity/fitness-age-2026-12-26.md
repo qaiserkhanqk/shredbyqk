@@ -136,7 +136,7 @@ Found, not fixed: after a member hides Fitness Age, the page can still offer it.
 
 ### Launch audit v333, checked on this branch with made-up data
 
-- **T01, ambulance button opens the Metabolic form: still there.** Label at `js/lg-core.js:415`; `js/lg-lead.js:29` sends it to `bp`; `js/lg-ui.js:327` opens Metabolic Health (also the older button at `js/lg-ui.js:104`).
+- **T01, ambulance button does not call: fixed.** In an emergency the next step and the alert both show links that call, using the numbers the help screen already uses (`emergencyCalls` in `js/helpnow.js`). Only the older fallback button opened the Metabolic Health form; the main one moved to the alert. Neither called anyone. The numbers have not been test-called.
 - **T02, a waist edit drops the symptom answer: fixed.** The answer stays with its reading (`saveMetab` and `setBpSymptoms` in `js/lg-history.js`). After a waist edit the result is still an emergency.
 - **T11, an old clearance survives an emergency: fixed.** A "Yes" to the emergency symptoms closes exercise again (`syncBpUrgent` in `js/lg-model.js`). A clearance recorded after the "Yes" stands.
 

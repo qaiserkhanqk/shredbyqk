@@ -10,6 +10,7 @@ import * as PHYS from './lg-phys-ui.js'; // 26 Dec 2026: the short guided physic
 import { physOn } from './lg-physical.js';
 import { monthReview, savePlan } from './lg-month.js';
 import { newestWaist } from './whtr.js'; // 24 Dec 2026: a waist already measured elsewhere is offered here, never the other way round
+import { emergencyCalls, tel } from './helpnow.js'; // 26 Dec 2026: the bundled emergency numbers, as links that call
 import * as SP from './specialist.js';
 import { readLgFlags } from './lg-flags.js';
 import { launchFlag } from './launch-flags.js'; // lgEarlier, bioChange (Longevity roadmap, 25 Dec 2026; both off by default)
@@ -83,14 +84,19 @@ function tileHTML(key, t, prominent) {
     <span class="lg4-sub">${esc(t.sub)}</span><span class="lg4-line">${esc(t.line)}</span></button>`;
 }
 
+/** 26 Dec 2026 (audit T01): "call an ambulance" has to call. One link per number, from the numbers the help screen uses. */
+export function callsHTML(S) {
+  const { calls, note } = emergencyCalls(S);
+  return `<div class="help-calls">${calls.map(c => `<a class="${c.first ? 'cta' : 'ghost'} help-call" href="${tel(c.n)}"><span>${esc(c.label)}</span> <span class="num">${esc(c.n)}</span></a>`).join('')}</div>${note ? `<span class="muted small">${esc(note)}</span>` : ''}`;
+}
 /** Blood pressure safety (js/lg-core.js bpSafety): its own alert, apart from the metabolic count (25 Dec 2026). */
-export function bpAlertHTML(m) {
+export function bpAlertHTML(m, S = null) {
   const b = m?.bp; if (!b || b.tier === 'none') return '';
   if (b.tier === 'clinician' || b.tier === 'unreadable') return `<div class="alert assess" id="lg4Bp" data-bp="${b.tier}"><b>Blood pressure</b>${b.held ? `<span class="small"><b>${esc(b.held)}</b></span>` : ''}<span class="small">${esc(b.text)}</span></div>`;
   return `<div class="alert urgent" role="alert" id="lg4Bp" data-bp="${b.tier}"><b>${b.tier === 'emergency' ? 'Blood pressure: emergency' : 'Blood pressure: very high reading'}</b><span class="small">${esc(b.text)}</span>
-    ${b.ask ? `<span class="small"><b>Do you have any of these right now: ${esc(L.BP_SYMPTOMS)}?</b></span><span class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="cta" data-lg4bpsym="yes">Yes</button><button type="button" class="ghost" data-lg4bpsym="no">No</button></span>` : b.tier === 'severe' || !b.paused ? '<button type="button" class="cta" data-lg4bpsym="yes" id="lg4BpNow">I have symptoms now</button>' : ''}</div>`; // 26 Dec 2026: symptoms can start after a "No", on an old reading, or after a clearance
+    ${b.tier === 'emergency' ? callsHTML(S) : ''}${b.ask ? `<span class="small"><b>Do you have any of these right now: ${esc(L.BP_SYMPTOMS)}?</b></span><span class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="cta" data-lg4bpsym="yes">Yes</button><button type="button" class="ghost" data-lg4bpsym="no">No</button></span>` : b.tier === 'severe' || !b.paused ? '<button type="button" class="cta" data-lg4bpsym="yes" id="lg4BpNow">I have symptoms now</button>' : ''}</div>`; // 26 Dec 2026: symptoms can start after a "No", on an old reading, or after a clearance
 }
-export function overviewHTML(m, month = '', { lead = null, phys = false } = {}) {
+export function overviewHTML(m, month = '', { lead = null, phys = false, S = null } = {}) {
   const sup = !!m.next.suppressReassurance;
   const tb = tileBio(m), tf = tileFit(m), tm = tileMet(m), tr = tileRec(m);
   // An urgent pathway suppresses reassuring age messaging: the Biological Age tile then only says it is withheld.
@@ -98,10 +104,10 @@ export function overviewHTML(m, month = '', { lead = null, phys = false } = {}) 
   const hiddenKeys = Object.entries({ bio: m.bio, fit: m.fit, met: m.met, rec: m.rec }).filter(([, r]) => r.status === 'hidden').map(([k]) => k);
   return `<section class="card lg4" id="lgFour" aria-labelledby="lgFourH">
     <span class="eyebrow" id="lgFourH">Your four results</span>
-    ${bpAlertHTML(m)}
+    ${bpAlertHTML(m, S)}
     <div class="lg4-ages">${tileHTML('fit', tf, true)}${tileHTML('bio', bioT, true)}</div>
     <div class="lg4-pair">${tileHTML('met', tm, false)}${tileHTML('rec', tr, false)}</div>
-    ${!lead && m.next.id !== 'none' ? `<div class="lg4-next" id="lgFourNext"><p class="small" style="margin:0">${esc(nextWhy(m))}</p><button type="button" class="ghost" ${m.next.source === 'bp' ? 'data-lg4act="bp"' : SCREEN_OF[m.next.id] ? `data-go="${SCREEN_OF[m.next.id]}"` : `data-lg4act="${esc(m.next.id)}"`}>${esc(m.next.label)}</button></div>` : ''}
+    ${!lead && m.next.id !== 'none' && !(m.next.source === 'bp' && m.bp?.tier === 'emergency') ? /* the call links are in the alert above */ `<div class="lg4-next" id="lgFourNext"><p class="small" style="margin:0">${esc(nextWhy(m))}</p><button type="button" class="ghost" ${m.next.source === 'bp' ? 'data-lg4act="bp"' : SCREEN_OF[m.next.id] ? `data-go="${SCREEN_OF[m.next.id]}"` : `data-lg4act="${esc(m.next.id)}"`}>${esc(m.next.label)}</button></div>` : ''}
     ${phys ? '<button type="button" class="linkbtn" data-lg4="phys" id="lgPhysOpen">Your physical check</button>' : ''}${month}${hiddenKeys.length ? `<details class="fold lg4-hidden"><summary class="small">Hidden results (${hiddenKeys.length})</summary>${hiddenKeys.map(k => `<button type="button" class="linkbtn" data-lg4show="${k}">Show ${TITLE[k]} again</button>`).join('')}</details>` : ''}
     <p class="muted small" style="margin:0">Private to you. Estimates from your own records, not a diagnosis.</p></section>`;
 }
@@ -272,7 +278,7 @@ function metDetail(m, S) {
   const r = m.met, mm0 = m.mm || {}, wo = mm0.waistCm == null ? waistOffer(S) : null, mm = wo ? { ...mm0, waistCm: wo.cm, waistDate: wo.date } : mm0, t = mm.treat || {}, refStart = L.waistRefStart(S.lg?.metab, S.profile);
   const tq = (k, label) => `<label class="field">${label}<select id="lg4T_${k}"><option value=""${t[k] == null ? ' selected' : ''}>Not sure</option><option value="yes"${t[k] === true ? ' selected' : ''}>Yes</option><option value="no"${t[k] === false ? ' selected' : ''}>No</option></select></label>`;
   return `${back()}<h2 class="display h2">Metabolic Health</h2>
-    ${bpAlertHTML(m)}
+    ${bpAlertHTML(m, S)}
     ${r.status === 'ineligible' ? `<p>${r.reason === 'pregnancy' ? 'The five checks are not used during pregnancy. Your results stay in Blood results.' : 'The five checks are for adults.'}</p>` : `<p><b>${esc(r.detail?.label || 'Add your results')}</b></p>${strip(m)}`}
     ${r.detail?.review ? '<p>Three or more checks are flagged. That is worth going through with a clinician.</p>' : ''}
     ${r.detail?.criteria?.bp?.by === 'treatment' ? '<p class="small">Taking medicine for blood pressure counts in this method, even when your reading is in range.</p>' : ''}
@@ -310,7 +316,7 @@ export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Da
   if (!host) return;
   const m = lgModel(S, { now, tz: tz || S?.profile?.tz || deviceTz() });
   if (m[view]?.status === 'hidden') { view = 'overview'; fitEdit = fitAsk = null; } // hidden from its own screen while open here: the panel closes
-  const html = view === 'bio' ? bioDetail(m, S) : view === 'fit' ? fitDetail(m, S) : view === 'met' ? metDetail(m, S) : view === 'rec' ? recDetail(m) : view === 'phys' ? `<div id="lgPhys" class="stack">${PHYS.html(S, { now: Date.now() })}</div>` : overviewHTML(m, monthHTML(S, m, { now, tz: tz || S?.profile?.tz || deviceTz(), lead: lead?.(m) }), { lead: lead?.(m), phys: physOn() });
+  const html = view === 'bio' ? bioDetail(m, S) : view === 'fit' ? fitDetail(m, S) : view === 'met' ? metDetail(m, S) : view === 'rec' ? recDetail(m) : view === 'phys' ? `<div id="lgPhys" class="stack">${PHYS.html(S, { now: Date.now() })}</div>` : overviewHTML(m, monthHTML(S, m, { now, tz: tz || S?.profile?.tz || deviceTz(), lead: lead?.(m) }), { lead: lead?.(m), phys: physOn(), S });
   host.innerHTML = view === 'overview' ? html : `<section class="card lg4 lg4-detail" id="lgFour" data-lg4view="${view}">${html}</section>`;
   const rerender = () => { renderLgFour(host, { S, save, go, now: Date.now(), tz, lead, onDraw, camera }); onDraw(); };
   const lg = () => (S.lg ||= {}), at = { now: Date.now(), tz: tz || S?.profile?.tz || deviceTz() };
@@ -324,7 +330,8 @@ export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Da
     if (t.dataset.lg4back) { fitEdit = fitAsk = null; const from = view; if (from === 'phys') PHYS.reset(); view = 'overview'; rerender(); host.querySelector(`[data-lg4="${from}"]`)?.focus(); return; }
     if (t.dataset.lg4hide) { if (t.dataset.lg4hide === 'fit') H.setFitHidden(S, true); else (lg().hidden ||= {})[t.dataset.lg4hide] = true; save(); view = 'overview'; rerender(); return; }
     if (t.dataset.lg4show) { const k = t.dataset.lg4show, h = (lg().hidden ||= {}); if (k === 'fit') H.setFitHidden(S, false); delete h[k]; delete h[{ met: 'metab', rec: 'recov' }[k]]; save(); rerender(); return; }
-    if (t.dataset.lg4act) { const id = t.dataset.lg4act; view = ['check-fitness', 'confirm-activity', 'resolve-fitness'].includes(id) ? 'fit' : id === 'confirm-age' ? 'bio' : ['add-input', 'add-results', 'clinician-review', 'bp'].includes(id) ? 'met' : 'overview'; rerender(); return; }
+    if (t.dataset.lg4act === 'bp') { view = 'overview'; rerender(); const a = host.querySelector('#lg4Bp'); a?.setAttribute('tabindex', '-1'); a?.focus(); return; } // the reading's own advice, never the form
+    if (t.dataset.lg4act) { const id = t.dataset.lg4act; view = ['check-fitness', 'confirm-activity', 'resolve-fitness'].includes(id) ? 'fit' : id === 'confirm-age' ? 'bio' : ['add-input', 'add-results', 'clinician-review'].includes(id) ? 'met' : 'overview'; rerender(); return; }
     if (t.dataset.lg4confirm) {
       const date = t.dataset.lg4confirm, age = val('lg4Age'); if (!Number.isInteger(age)) { host.querySelector('#lg4Age')?.focus(); return; }
       const draw = `draw-${date}-${Math.random().toString(36).slice(2, 8)}`;

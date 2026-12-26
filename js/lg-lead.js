@@ -21,12 +21,12 @@ const ORDER = ['20–29', '30–39', '40–49', '50–59', '60–69', '70+'];
 
 /**
  * m: lgModel(S). tiles: js/biology.js tiles. phys: js/lg-physical.js status(S) or null when that check is off.
- * Returns { kind, id, line, why, cta, defer, go? , act? }. go: a screen. act: a view inside the four results.
+ * Returns { kind, id, line, why, cta, defer, go? , act? }. go: a screen. act: a view inside the four results. call: an emergency, so the screen shows links that call instead of a button.
  */
 export function leadAction({ S = {}, m, tiles = [], phys = null, now = Date.now() }) {
   const deferred = S.longevity?.deferred || {}, put = id => (+deferred[id] || 0) > now, n = m?.next || {};
   const list = withPrivateFit(tiles, m?.fitNow), base = startHere(list, { now, deferred, S });
-  if (n.id === 'urgent') return { kind: 'urgent', id: 'urgent', line: n.why, why: '', cta: n.label, ...(n.source === 'bp' ? { act: 'bp' } : { go: 'bloods' }), defer: false };
+  if (n.id === 'urgent') return { kind: 'urgent', id: 'urgent', line: n.why, why: '', cta: n.label, ...(n.source === 'bp' ? { act: 'bp', call: m?.bp?.tier === 'emergency' } : { go: 'bloods' }), defer: false };
   if (base?.urgent) return base;
   if (n.id === 'verify-result' || n.id === 'resolve-conflict') return { kind: 'verify', id: n.id, line: n.why, why: 'Checking a doubtful result comes before anything new.', cta: n.label, go: 'bloods', defer: false };
   if (base?.kind === 'look') return base;
