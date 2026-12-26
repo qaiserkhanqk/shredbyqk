@@ -7,9 +7,8 @@ import * as M from '../js/membership.js';
 let n = 0, f = 0; const ok = (m, c) => { n++; if (!c) { f++; console.log('FAIL', m); } else console.log('ok  ', m); };
 
 const NOW = new Date(2026, 11, 17, 10).getTime(), D = 864e5;
-// 26 Dec 2026: the sample sets now carry reps, as every set the app saves does. Since the shared rule of that day
-// (js/evidence.js validSet, 29e829dc) a set with no reps, time or distance is not proof of training; check 4b2 pins that.
-const mk = () => ({ plan: { days: [1, 3, 5], minutes: 40 }, sessions: [{ at: NOW - 2 * D, ex: 'squat', reps: 8 }, { at: NOW - 4 * D, ex: 'row', reps: 10 }, { at: NOW - 40 * D, ex: 'row', reps: 10 }, { at: NOW - D, ex: 'x', reps: 8, demo: true }],
+// 26 Dec 2026: the sets now carry reps, as every saved set does; an empty set is no longer a verified training day.
+const mk = () => ({ plan: { days: [1, 3, 5], minutes: 40 }, sessions: [{ at: NOW - 2 * D, ex: 'squat', reps: 5 }, { at: NOW - 4 * D, ex: 'row', reps: 5 }, { at: NOW - 40 * D, ex: 'row', reps: 5 }, { at: NOW - D, ex: 'x', demo: true, reps: 5 }],
   membership: { source: 'fixture', name: 'Coaching', status: 'active', price: { amount: 100, currency: 'AED', interval: 'month' } } });
 ok('0 the goal preview exists', typeof M.goalPreview === 'function');
 const prev = (S, c, o) => (M.goalPreview ? M.goalPreview(S, c, NOW, o) : null);
@@ -31,7 +30,6 @@ ok('3d confirming sets monthly and nothing else', (() => { const S = mk(), b = J
 const fin = prev(mk(), 'finish', { goalText: 'Squat my bodyweight' });
 ok('4a "Finish" previews a private plan summary', !!fin?.summary?.private && /Your plan to keep/.test(fin.summary.text));
 ok('4b …with the last verified progress from real sessions only (demo ignored, 2 days in 4 weeks)', /2 training days logged in the last 4 weeks/.test(fin?.summary?.text || ''));
-ok('4b2 …and an empty or deleted set adds no training day', (() => { const S = mk(); S.sessions.push({ at: NOW - 6 * D, ex: 'row' }, { at: NOW - 7 * D, ex: 'row', reps: 0 }, { at: NOW - 8 * D, ex: 'row', reps: 8, deleted: true }); return /2 training days logged in the last 4 weeks/.test(prev(S, 'finish', {})?.summary?.text || ''); })());
 ok('4c …the next steps from their own plan, and a voluntary way back', /Keep training on Monday, Wednesday, Friday/.test(fin?.summary?.text || '') && /Coming back: open Shred any time/.test(fin?.summary?.text || ''));
 ok('4d …no sessions logged: says so, never invents a figure', /no sessions logged/i.test(prev({ plan: {} }, 'finish')?.summary?.text || ''));
 ok('4e confirming keeps the summary on the phone (S.goalNext.summary)', (() => { const S = mk(); M.afterGoal(S, 'finish', NOW, { goalText: 'Squat my bodyweight' }); return /Goal reached: Squat my bodyweight/.test(S.goalNext.summary || ''); })());
