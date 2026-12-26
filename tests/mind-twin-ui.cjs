@@ -70,6 +70,31 @@ PARTS.alert = async b => {
   await p.done();
 };
 
+// Item 3: Symbol Match and Sequence Memory on the real screen. The page clock is moved by hand, so nothing waits 60 seconds.
+PARTS.tasks = async b => {
+  const p = await phone(b), runs = async () => (await p.S()).brainCheck?.speed || [], toast = () => p.textContent('#toast');
+  const start = async k => { await p.evaluate(() => window.__shred.tab('braincheck')); await p.waitForSelector(`[data-bctask=${k}]`); await p.evaluate(x => document.querySelector(`[data-bctask=${x}]`).click(), k); await p.waitForTimeout(150); };
+  const right = () => p.evaluate(() => { const sy = document.querySelector('#bcSym').textContent, i = [...document.querySelectorAll('.bc-key b')].findIndex(x => x.textContent === sy); document.querySelector(`[data-bcsym="${i + 1}"]`).click(); });
+  const hide = v => p.evaluate(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+  await start('symbol'); await right(); await right();
+  // A busy phone: 92 seconds pass and the tap arrives before any timer has run.
+  await p.evaluate(() => { const real = performance.now.bind(performance); performance.now = () => real() + 92000; const sy = document.querySelector('#bcSym').textContent, i = [...document.querySelectorAll('.bc-key b')].findIndex(x => x.textContent === sy), btn = document.querySelector(`[data-bcsym="${i + 1}"]`); btn.click(); btn.click(); });
+  await p.waitForTimeout(300); let r = await runs();
+  check('Symbol Match: a tap at 92 s earns nothing, and the run is saved once with 2', r.length === 1 && r[0].symbol === 2 && r[0].wrong === 0 && r[0].v === 2 && r[0].day === '2026-12-23', JSON.stringify(r));
+  check('the result shows its errors and its date', /in 60 s, 0 wrong/.test(await p.textContent('#bcResultPlan')) && /Your latest results/.test(await p.textContent('#bcResultPlan')), (await p.textContent('#bcResultPlan')).slice(0, 300));
+  await start('symbol'); await p.clock.fastForward(61000); await p.waitForTimeout(400);
+  check('Symbol Match: nobody taps → nothing saved, and it says so', (await runs()).length === 1 && /nothing was saved/.test(await toast()) && !(await p.vis('#bcTask')), await toast());
+  await start('symbol'); await right(); await hide(true); await p.waitForTimeout(100); await hide(false);
+  check('Symbol Match: leaving the app stops the run and saves nothing', (await runs()).length === 1 && !(await p.vis('#bcTask')) && /stopped/.test(await toast()), await toast());
+  await start('span'); await p.waitForSelector('#bcSpanIn', { timeout: 20000 });
+  await p.click('[data-bcspan]'); await p.waitForTimeout(100);
+  check('Sequence Memory: an empty box is not a miss', await p.vis('#bcSpanIn') && /3 digits/.test(await p.textContent('#bcTask')) && /Type the digits first/.test(await toast()), await toast());
+  await hide(true); await hide(false);
+  check('Sequence Memory: leaving the app stops the run and saves nothing', (await runs()).length === 1 && !(await p.vis('#bcTask')));
+  check('no result names a cause', !/commonest reason/.test(await p.textContent('#bcResultPlan')));
+  await p.done();
+};
+
 (async () => {
   const b = await launch();
   for (const [k, f] of Object.entries(PARTS)) { if (process.env.PART && process.env.PART !== k) continue; console.log(`--- ${k}`); try { await f(b); } catch (e) { check(`${k} ran to the end`, false, e.message); } }
