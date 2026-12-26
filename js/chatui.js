@@ -11,18 +11,20 @@ const CHAT = CFG.CHAT || {}; // an older cloud-config.js without CHAT still work
 import { PHOTO_CONFIG } from './foodphoto.js';
 import { aiAllowed } from './aigate.js'; // Muhammad's AI and server voice run on Gemini by default: adults only
 import { getLang } from './food-ur.js';
-import { loadPlaces } from './menus.js';
+import { loadPlaces, placesLoaded } from './menus.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import { hindiToRoman } from './translit.js';
 import { preRoute, needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT, speechLang, splitSources, isKnowledge, offlineReply, knowledgeReply, motivateReply, helpCountryOf } from './chatbot.js';
 import { navIntent } from './journey.js';
-import { assistIntent, answer as assistAnswer, mealText, coachNotes } from './assist.js';
+import { assistIntent, answer as assistAnswer, mealText, coachNotes, placesNeed, PLACES_SHORT_WAIT_MS } from './assist.js';
 import { replyLang, slang, SLANG_KIND, rtlLines } from './assist-i18n.js';
 import { saysDislike } from './dietvoice.js';
 import { parseMeal } from './foodtext.js';
 import { readFlags } from './cycle/flags.js';
 import * as MU from './maternal-urgent.js'; // urgent warning signs in pregnancy and after a birth: the neutral exercise hold (25 Dec 2026)
 import * as AP from './assistant-policy.js'; // the one shared safety and intent policy, and the honest "nobody is connected" wording (23 Dec 2026)
+import * as TRIP from './trip.js'; // "I'm going to Dubai for three days": one combined preview, Accept / Review / Keep current (25 Dec 2026)
+import * as OUT from './chat-outbox.js'; // message states, merge by stable key, retry, the recovery poll (25 Dec 2026, Brief 01 section 5)
 import { chatGuard } from './supplements.js'; // the shared dose gate on every assistant reply (20 Dec 2026)
 export { DEMO_CHAT };
 
@@ -31,7 +33,9 @@ const $ = s => document.querySelector(s);
 const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const time = iso => { const d = new Date(iso), today = new Date().toDateString() === d.toDateString(); return today ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
 // The photo server's /chat only exists on the Node server, not on the Supabase food-vision function.
-const base = () => CHAT.endpoint || (PHOTO_CONFIG.endpoint && !PHOTO_CONFIG.endpoint.includes('/functions/v1/') ? PHOTO_CONFIG.endpoint.replace(/\/food-vision.*$|\/?$/, '/chat') : '');
+// Where the assistant is asked for its answer: set on purpose, or the project's own food server (js/chat-outbox.js chatRoute).
+export const chatRouteNow = () => OUT.chatRoute({ chatEndpoint: CHAT.endpoint, photoEndpoint: PHOTO_CONFIG.endpoint, adult: aiAllowed() });
+const base = () => chatRouteNow().url;
 export const chatEndpoint = base;
 /** The assistant's name: the client's own choice, or Muhammad. */
 const botName = () => (X?.S?.prefs?.botName || BOT_DEFAULT);
@@ -42,7 +46,6 @@ export const voiceEndpoint = () => CHAT.voiceEndpoint || (base() ? base().replac
 export const MIC_LANGS = [['ur-PK', 'Urdu · اردو'], ['en-IN', 'English'], ['ar-AE', 'Arabic · العربية']];
 
 let X, rows = [], open = false, pollT = null, waitUntil = 0, rec = null, spoken = new Set(), viaVoice = false;
-let sendKey = null; // { body, key } of a message whose send failed: the next try of the same words reuses the key
 /** x: { cloud (or null), S, persist, toast } */
 export function initChat(x) {
   setTimeout(() => { try { syncAiChatSwitch(); sendAiChat(); } catch {} }, 0);
@@ -105,6 +108,10 @@ export function initChat(x) {
     if (e.target.id === 'chatSheet' || e.target.closest('#chatClose')) closeChat();
   };
   $('#chatForm').onsubmit = e => { e.preventDefault(); send(); };
+  // A half-typed message survives closing the chat or the app (25 Dec 2026): kept in the person's own saved state
+  // on this phone, written a moment after they stop typing, cleared when it is sent.
+  let draftT = null;
+  $('#chatText').addEventListener('input', () => { clearTimeout(draftT); draftT = setTimeout(() => { const v = $('#chatText').value.slice(0, 2000); if ((X.S.chatDraft || '') === v) return; if (v) X.S.chatDraft = v; else delete X.S.chatDraft; X.persist(); }, 600); });
   $('#chatText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
   $('#chatMic').onclick = listen;
   $('#chatMicLang').innerHTML = MIC_LANGS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
@@ -114,6 +121,8 @@ export function initChat(x) {
   $('#chatSpeak').onchange = e => { X.S.chatSpeak = e.target.checked; X.persist(); if (e.target.checked) { const last = [...rows].reverse().find(r => r.sender !== 'client'); if (last) play(last); } };
   $('#chatThread').onclick = e => {
     const g = e.target.closest('[data-chatgo]'); if (g) { closeChat(); X.go?.(g.dataset.chatgo); return; }
+    const tp = e.target.closest('[data-trip]'); if (tp) { const [what, id] = tp.dataset.trip.split('|'), r = rows.find(x => String(x.id) === id); if (!r?.trip) return; try { tripTap(r, what); } catch (err) { console.warn('trip', err); r.tripDone = 'That could not be applied, so nothing was changed.'; } if (!live()) store.set(DEMO_CHAT, rows.slice(-200)); return render(); }
+    const rt = e.target.closest('[data-chatretry]'); if (rt) { const r = rows.find(x => x.key === rt.dataset.chatretry); if (r && r.state === 'failed') { r.hold = false; r.tries = 0; r.state = 'queued'; render(); pump(); } return; }
     const un = e.target.closest('[data-chatundo]');
     if (un) { const r = rows.find(x => String(x.id) === un.dataset.chatundo); if (!r?.undo) return; const ok = X.unheard?.(r.undo); r.undone = ok ? 'Undone: back as it was.' : 'Could not undo just now.'; if (ok) delete r.undo; if (!live()) store.set(DEMO_CHAT, rows.slice(-200)); return render(); }
     const pa = e.target.closest('[data-chatpa]');
@@ -151,8 +160,10 @@ async function load() {
   // The thread belongs to the account signed in when it was asked for: an answer after a sign-out or an account change
   // is dropped, never shown (js/owner.js pin, 19 Dec 2026). load() then ends quietly (callers already ignore errors).
   const pin = OWN.pin(X.cloud), got = await pin.cloud.chat().catch(e => { if (OWN.isStale(e)) return null; throw e; }); if (!got || !pin.live()) return;
-  rows = got;
-  const unread = rows.filter(r => r.sender !== 'client' && !r.read_at).map(r => r.id);
+  // Merged by stable key, never replaced: a message still being sent, one waiting for a connection and answers given
+  // on this phone stay on screen through every refresh (25 Dec 2026; before this `rows = got` dropped them).
+  rows = OUT.mergeRows(got, [...rows, ...OUT.fromKept(X.S.chatOutbox, { online: navigator.onLine !== false }).filter(k => !rows.some(r => r.key === k.key))]);
+  const unread = rows.filter(r => r.sender !== 'client' && !r.read_at && !r.pendingServer && /^\d+$|^[0-9a-f]{8}-/i.test(String(r.id))).map(r => r.id);
   if (open && unread.length) { X.cloud.chatRead(unread).catch(() => {}); rows.forEach(r => { if (unread.includes(r.id)) r.read_at = new Date().toISOString(); }); }
   X.S.chatUnread = open ? 0 : unread.length; X.persist(); renderCard();
 }
@@ -167,14 +178,20 @@ export async function checkReplies() {
 function render() {
   const who = r => r.sender === 'coach' ? `<span class="chat-who qk">${esc(coachName())}</span>` : r.sender === 'assistant' ? `<span class="chat-who">${esc(botName())}</span>` : '';
   const body = $('#chatThread');
-  body.innerHTML = rows.length ? rows.map(r => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${r.sender === 'assistant' ? `<span class="muted small chat-auto">${esc(AP.AUTOMATED_LABEL)}</span>` : ''}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}${r.undo && !r.undone ? `<button type="button" class="chat-go ghost" data-chatundo="${esc(r.id)}">Undo</button>` : r.undone ? `<span class="muted small">${esc(r.undone)}</span>` : ''}${r.acts?.length && !r.actDone ? `<span class="chat-acts">${r.acts.map((x, i) => `<button type="button" class="chat-go${i ? ' ghost' : ''}" data-chatpa="${esc(r.id)}|${i}">${esc(x.label)}</button>`).join('')}</span>` : ''}${r.act && !r.actDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-chatact="${esc(r.id)}">${r.act.type === 'start' ? 'Start today\'s session' : 'Add to today'}</button><button type="button" class="chat-go ghost" data-chatfix="${esc(r.id)}">${r.act.type === 'start' ? 'Change' : 'Fix it'}</button></span>` : r.actDone ? `<span class="muted small">${esc(r.actDone)}</span>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
+  const stick = OUT.shouldStick({ scrollTop: body.scrollTop, clientHeight: body.clientHeight, scrollHeight: body.scrollHeight, justSent }), keepTop = body.scrollTop; justSent = false;
+  // The small line under a message of theirs: what is known about it right now, and Retry when it did not go.
+  const stateOf = (r, i) => { if (r.sender !== 'client' || !r.key) return ''; const line = OUT.stateLine(r, { coachName: coachName(), botName: botName(), replied: rows.slice(i + 1).some(x => x.sender !== 'client') });
+    return line ? `<span class="muted small chat-state" data-state="${esc(r.state)}" role="status">${esc(line)}${r.state === 'failed' ? ` <button type="button" class="linkbtn" data-chatretry="${esc(r.key)}">Try again</button>` : ''}</span>` : ''; };
+  body.innerHTML = rows.length ? rows.map((r, i) => `<div class="chat-msg ${r.sender}" dir="auto">${who(r)}${msgHTML(r)}${stateOf(r, i)}${r.sender === 'assistant' ? `<span class="muted small chat-auto">${esc(AP.AUTOMATED_LABEL)}</span>` : ''}${r.go ? `<button type="button" class="chat-go" data-chatgo="${esc(r.go)}">Open ${esc(r.goLabel || '')}</button>` : ''}${r.undo && !r.undone ? `<button type="button" class="chat-go ghost" data-chatundo="${esc(r.id)}">Undo</button>` : r.undone ? `<span class="muted small">${esc(r.undone)}</span>` : ''}${r.acts?.length && !r.actDone ? `<span class="chat-acts">${r.acts.map((x, i) => `<button type="button" class="chat-go${i ? ' ghost' : ''}" data-chatpa="${esc(r.id)}|${i}">${esc(x.label)}</button>`).join('')}</span>` : ''}${r.trip && !r.tripDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-trip="accept|${esc(r.id)}">Accept</button>${r.tripReviewed ? '' : `<button type="button" class="chat-go ghost" data-trip="review|${esc(r.id)}">Review</button>`}<button type="button" class="chat-go ghost" data-trip="keep|${esc(r.id)}">Keep current</button></span>` : r.trip ? `<span class="muted small" role="status">${esc(r.tripDone)}</span>${r.tripId ? `<button type="button" class="chat-go ghost" data-trip="cancel|${esc(r.id)}">Cancel trip plan</button>` : ''}` : ''}${r.act && !r.actDone ? `<span class="chat-acts"><button type="button" class="chat-go" data-chatact="${esc(r.id)}">${r.act.type === 'start' ? 'Start today\'s session' : 'Add to today'}</button><button type="button" class="chat-go ghost" data-chatfix="${esc(r.id)}">${r.act.type === 'start' ? 'Change' : 'Fix it'}</button></span>` : r.actDone ? `<span class="muted small">${esc(r.actDone)}</span>` : ''}<time>${time(r.created_at)}</time>${r.sender !== 'client' ? `<button type="button" class="chat-play" data-play="${esc(r.id)}" aria-label="Play this message">▶ Play</button>` : ''}</div>`).join('')
     : `<p class="muted small chat-empty">${esc(AP.chatEmpty({ live: live(), coachName: coachName() }))}</p>`;
-  const last = rows[rows.length - 1], waiting = Date.now() < waitUntil && last?.sender === 'client';
+  // "is typing" only while a reply is really being written: a request to the assistant is in flight, or (signed out)
+  // the preview's own reply is on its way. It is never shown just because time has not run out (25 Dec 2026).
+  const last = rows[rows.length - 1], waiting = last?.sender === 'client' && (asking > 0 || (!live() && Date.now() < waitUntil));
   // No reply yet (the server is busy or down): the message is safe, and QK sees every chat.
-  const stale = !waiting && last?.sender === 'client' && Date.now() - Date.parse(last.created_at) > 45e3;
+  const stale = !waiting && last?.sender === 'client' && (!last.key || last.state === 'delivered') && Date.now() - Date.parse(last.created_at) > 45e3;
   $('#chatTyping').hidden = !waiting && !stale;
   $('#chatTyping').textContent = waiting ? `${botName()} is typing…` : `Sent to the coach's server. No reply yet.`;
-  body.scrollTop = body.scrollHeight;
+  body.scrollTop = stick ? body.scrollHeight : keepTop; // a reader who scrolled up stays where they are
   // Voice replies on: read out each new reply once.
   if (X.S.chatSpeak && open) { const fresh = rows.filter(r => r.sender !== 'client' && !spoken.has(r.id) && Date.now() - Date.parse(r.created_at) < 120e3); fresh.forEach(r => spoken.add(r.id)); if (fresh.length) play(fresh[fresh.length - 1]); }
 }
@@ -193,7 +210,7 @@ function postNotes() {
   if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
 }
 async function openChat() {
-  open = true; $('#chatSheet').hidden = false; $('#chatBotName').textContent = botName(); // the fab says "Chat with Muhammad": the sheet's title matches (UX sweep, 2026-12-05)
+  open = true; $('#chatSheet').hidden = false; if (X.S.chatDraft && !$('#chatText').value) $('#chatText').value = X.S.chatDraft; $('#chatBotName').textContent = botName(); // the fab says "Chat with Muhammad": the sheet's title matches (UX sweep, 2026-12-05)
   // 23 Dec 2026: who answers, who else can read it and where it is kept. With no coach connected it says so (it used to say "goes to QK").
   $('#chatNote').textContent = AP.chatNote({ live: live(), botName: botName(), coachName: coachName() });
   try { await load(); } catch (e) { X.toast(`Couldn't load the chat: ${e.message}`); }
@@ -203,9 +220,72 @@ async function openChat() {
   // rather than type (found on a real iPhone, 2026-11-30). On a computer the box is ready to type in.
   render(); if (!matchMedia('(pointer: coarse)').matches) $('#chatText').focus();
   fitToKeyboard();
-  clearInterval(pollT); pollT = setInterval(async () => { if (!open || !live()) return; const n = rows.length; try { await load(); } catch {} if (rows.length !== n || $('#chatTyping').hidden === false) render(); }, 3000);
+  justSent = true; render(); // opening shows the newest message
+  if (live()) { pump(); schedulePoll(true); }
 }
-function closeChat() { open = false; $('#chatSheet').hidden = true; clearInterval(pollT); stopListening(); stopAudio(); renderCard(); }
+// The recovery poll (25 Dec 2026, Brief 01 section 5). It replaces a fixed 3-second loop. The checked reply normally
+// comes straight back from the server (ask() below); this is the safety net for a coach's own reply, a dropped
+// connection or a reply written by the recovery worker. It backs off, stops while the chat is closed, hidden or
+// offline, and starts again when the chat is seen or the phone reconnects (js/chat-outbox.js nextPollDelay).
+let pollWait = 0, pollOwed = false, asking = 0, justSent = false;
+const sig = () => rows.map(r => `${r.id}:${r.state || ''}`).join('|');
+function schedulePoll(reset = false) {
+  clearTimeout(pollT); if (reset) pollWait = 0;
+  const owed = OUT.replyOwed(rows);
+  const d = OUT.nextPollDelay({ prev: pollWait, waitingReply: owed, wasWaiting: pollOwed, changed: reset, open, visible: document.visibilityState !== 'hidden', online: navigator.onLine !== false && live() });
+  pollOwed = owed; if (d == null) { pollWait = 0; return; } pollWait = d;
+  pollT = setTimeout(async () => { if (!open || !live()) return; const was = sig(); try { await load(); } catch {} const changed = sig() !== was; if (changed || $('#chatTyping').hidden === false) render(); schedulePoll(changed); }, d);
+}
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!open || !X || !live()) return; if (document.visibilityState === 'hidden') return clearTimeout(pollT); load().then(render).catch(() => {}); schedulePoll(true); });
+if (typeof addEventListener === 'function') {
+  addEventListener('online', () => { if (!X || !live()) return; OUT.markConnection(rows, true); for (const r of rows) if (r.state === 'failed') { r.hold = false; r.tries = 0; } if (open) render(); pump(); if (open) schedulePoll(true); });
+  addEventListener('offline', () => { if (!X) return; OUT.markConnection(rows, false); clearTimeout(pollT); if (open) render(); });
+}
+/** Unsent messages survive a restart: only their words, key and time, in the person's own saved state. */
+function keepUnsent() { const k = OUT.toKeep(rows); if (JSON.stringify(k) !== JSON.stringify(X.S.chatOutbox || [])) { if (k.length) X.S.chatOutbox = k; else delete X.S.chatOutbox; X.persist(); } }
+/** Send what is waiting, oldest first, one at a time, so a conversation keeps its order. Each try reuses the message's key. */
+async function pump() {
+  if (!X || !live()) return;
+  const online = navigator.onLine !== false; OUT.markConnection(rows, online);
+  const next = OUT.nextToSend(rows, { online }); if (!next) { keepUnsent(); if (open) render(); return; }
+  next.state = 'sending'; if (open) render();
+  // Tied to the account signed in now (js/owner.js, 19 Dec 2026): if it changes while the coach id is looked up, the
+  // message is not sent with the next person's sign-in, and the old coach id is not kept for them.
+  const pin = OWN.pin(X.cloud);
+  try {
+    // The yes or no to AI replies is asked and saved BEFORE the message goes, so the server never sees the message
+    // ahead of the answer (it would hand an adult who is about to say yes to the coach). Waits a few seconds at most.
+    if (aiAllowed()) { aiChatOk(); await Promise.race([sendAiChat(), new Promise(r => setTimeout(r, 4000))]); pin.guard(); }
+    const coachId = X.S.cloud.coachId || (await pin.cloud.me())?.coach_id || null; pin.guard();
+    if (X.S.cloud.coachId !== coachId) { X.S.cloud.coachId = coachId; X.persist(); }
+    await pin.cloud.sendChat(next.body, coachId, next.key);
+  } catch (e) {
+    if (OWN.isStale(e)) { rows = rows.filter(r => r !== next); return; } // another account now: nothing of this one is sent or kept on screen
+    const f = OUT.afterFailure(next); next.tries = (next.tries || 0) + 1; next.state = 'failed'; next.hold = true;
+    if (f.retryInMs) setTimeout(() => { if (next.state === 'failed') { next.hold = false; pump(); } }, f.retryInMs);
+    keepUnsent(); if (open) render(); return;
+  }
+  next.state = 'delivered'; keepUnsent(); if (open) render();
+  ask(next, pin);
+  pump();
+}
+/** Ask the assistant for its answer to a delivered message. The checked, saved reply comes back in the same request. */
+function ask(row, pin) {
+  // Under 18, age unknown or no yes to AI replies: the message has reached the coach, who answers himself. The app
+  // never asks the AI, and the server would refuse it anyway (tools/chat-assistant.mjs).
+  if (!aiAllowed() || !aiChatOk()) { row.state = 'review'; if (open) { render(); schedulePoll(true); } return; }
+  const url = base(), token = pin.live() ? X.cloud.session?.access_token : null;
+  if (!(url && token && aiAllowed())) { row.asked = 'none'; if (open) { render(); schedulePoll(true); } return; } // no direct route: the recovery worker answers
+  asking++; if (open) render();
+  if (url && token && aiAllowed() && aiChatOk()) pin.fetch()(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}' })
+    .then(r => (r.ok ? r.json() : null)).then(j => {
+      if (!pin.live() || !j) return;
+      if (j.kind === 'handover') row.state = 'review';
+      // Only text the server has already checked and saved is shown; it is replaced by the saved row on the next load.
+      if (j.posted && typeof j.body === 'string' && j.body.trim()) rows.push({ id: 'srv' + Date.now(), sender: 'assistant', body: j.body.slice(0, 4000), created_at: new Date().toISOString(), pendingServer: true });
+    }).catch(() => {}).finally(() => { asking = Math.max(0, asking - 1); if (!pin.live()) return; if (open) render(); load().then(() => { if (open) render(); }).catch(() => {}); if (open) schedulePoll(true); });
+}
+function closeChat() { open = false; $('#chatSheet').hidden = true; clearTimeout(pollT); stopListening(); stopAudio(); renderCard(); }
 // The chat always fits the part of the screen the keyboard leaves free: iPhone keeps the page's full height when the
 // keyboard opens and scrolls the page up, which pushed the chat's title under the clock and squashed the messages.
 function fitToKeyboard() {
@@ -222,7 +302,7 @@ function fitToKeyboard() {
 
 async function send() {
   const text = $('#chatText').value.trim(); if (!text) return;
-  $('#chatText').value = '';
+  $('#chatText').value = ''; if (X.S.chatDraft) { delete X.S.chatDraft; X.persist(); }
   const mine = { id: 'local' + Date.now(), sender: 'client', body: text.slice(0, 2000), created_at: new Date().toISOString() };
   // A support reply must be visible even if the next network operation fails.
   // Help numbers follow the Help Now country (13 Dec 2026 review, mind.md M02).
@@ -256,6 +336,9 @@ async function send() {
   }
   // Remember what they mention (a sore hip, a match on Saturday, a bad night) so QK can check on it later (js/care.js).
   try { X.hear?.(text); } catch {}
+  // A short trip: one combined preview for those dates only. Nothing is written until Accept (js/trip.js).
+  { let tr = null; try { tr = tripTurn(text); } catch (e) { console.warn('trip', e); }
+    if (tr) { rows.push(mine, tr); if (!live()) store.set(DEMO_CHAT, rows.slice(-200)); justSent = true; return render(); } }
   // "I don't like daal" / "fish nahi khata": remembered (food memory), and the plan stops suggesting it.
   if (!needsQK(text) && X.dislike && saysDislike(text)) {
     const added = X.dislike(text);
@@ -300,7 +383,13 @@ async function send() {
     if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
     return render();
   }
-  await loadPlaces().catch(() => {}); // the restaurant lists load after start-up (js/menus.js); a meal is read with them
+  // The restaurant lists (js/menus.js) are needed to read a meal or a place to eat, and for nothing else. A training,
+  // sleep or mood message never waits for them (25 Dec 2026, Brief 01 section 3); they go on loading in the background.
+  if (!placesLoaded()) {
+    const need = needsQK(text) ? 'no' : placesNeed(text), lists = loadPlaces().catch(() => {});
+    if (need === 'wait') await lists;
+    else if (need === 'short') await Promise.race([lists, new Promise(r => setTimeout(r, PLACES_SHORT_WAIT_MS))]);
+  }
   // Life changes said in plain words (js/app.js lifeReply): a weight goal with a date, a daily routine, plans to eat out.
   if (!needsQK(text) && X.lifeReply) { try { nav = X.lifeReply(text); } catch (e) { console.warn('life', e); } }
   // "Why?" / "what's the evidence?" about the app's own rules: answered here with the source, live or offline (js/knowledge.js).
@@ -351,24 +440,37 @@ async function send() {
     if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
     return render();
   }
-  rows.push(mine); waitUntil = Date.now() + 45e3; render();
-  if (!live()) return demoReply(text);
-  // Tied to the account signed in now (js/owner.js, 19 Dec 2026): if it changes while the coach id is looked up, the
-  // message is not sent with the next person's sign-in, and the old coach id is not kept for them.
-  const pin = OWN.pin(X.cloud);
-  try {
-    const coachId = X.S.cloud.coachId || (await pin.cloud.me())?.coach_id || null; pin.guard();
-    if (X.S.cloud.coachId !== coachId) { X.S.cloud.coachId = coachId; X.persist(); }
-    // 23 Dec 2026: the same words sent again after a failed try carry the same key, so the server keeps one copy
-    // even when the first try did arrive (a time-out does not say).
-    sendKey = sendKey && sendKey.body === mine.body ? sendKey : { body: mine.body, key: mine.id };
-    await pin.cloud.sendChat(mine.body, coachId, sendKey.key); sendKey = null;
-  } catch (e) { rows = rows.filter(r => r !== mine); waitUntil = 0; render(); if (OWN.isStale(e)) { sendKey = null; return; } $('#chatText').value = text; return X.toast(`Not sent: ${e.message}`); }
-  // Ask Muhammad to answer now (if the server isn't reachable, the safety-net job answers within a minute).
-  // Under 18 or age unknown: the message still goes to QK, but the app never asks the AI (Gemini terms); the server's
-  // safety-net job hands it to QK without the AI too (tools/chat-assistant.mjs).
-  const url = base(), token = pin.live() ? X.cloud.session?.access_token : null;
-  if (url && token && aiAllowed() && aiChatOk()) pin.fetch()(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}' }).then(() => load()).then(render).catch(() => {});
+  if (!live()) { rows.push(mine); waitUntil = Date.now() + 45e3; justSent = true; render(); return demoReply(text); }
+  // Shown at once with its state; sent by pump() in order; kept on this phone until the server has it.
+  const o = OUT.newLocal(text, { online: navigator.onLine !== false });
+  Object.assign(mine, { id: o.id, key: o.key, state: o.state, tries: 0 });
+  rows.push(mine); justSent = true; keepUnsent(); render();
+  pump();
+}
+
+/* ---------- A short trip (js/trip.js) ---------- */
+let tripWait = null; // a trip still waiting on its one question
+function tripTurn(text) {
+  if (!X.trip || needsQK(text)) return null;
+  const now = Date.now(), t = tripWait ? TRIP.answerTrip(tripWait, text, { now }) : TRIP.parseTrip(text, { now });
+  if (!t.isTrip) return null;
+  const mk = (body, extra = {}) => ({ id: 'trip' + now, sender: 'assistant', body, created_at: new Date().toISOString(), ...extra });
+  if (t.tooLong) { tripWait = null; return mk('That is longer than a short trip, so I will not change your plan for it by myself. Use "Change my plan" in Training, or ask your coach, and it can be set up properly for the time you are away.'); }
+  if (t.ask) { if (tripWait && tripWait.asked === t.ask) { tripWait = null; return null; } tripWait = { ...t, asked: t.ask }; return mk(t.ask); } // one short question; if the next message does not answer it, it is treated as a new message
+  tripWait = null;
+  const p = TRIP.plan(X.S, t, { now, ...X.trip.ctx() }); if (!p) return null;
+  return mk(TRIP.previewText(p), { trip: p, tripAsk: t });
+}
+function tripTap(row, what) {
+  const now = Date.now(), ctx = X.trip.ctx();
+  if (what === 'review') { row.body = TRIP.previewText(row.trip, { full: true }); row.tripReviewed = true; return; }
+  if (what === 'keep') { TRIP.keepCurrent(X.S, row.trip, now); X.persist(); row.tripDone = 'Nothing changed. Your plan is as it was.'; return; }
+  if (what === 'cancel') { const r = X.trip.cancel(row.tripId); row.tripDone = r.ok ? r.line : 'That trip plan is no longer on.'; row.tripId = null; return; }
+  const online = navigator.onLine !== false, rebuild = () => TRIP.plan(X.S, row.tripAsk, { now, ...ctx });
+  const r = TRIP.accept(X.S, row.trip, { now, gate: ctx.gate, online, rebuild });
+  if (r.ok) { row.tripId = r.trip.id; row.tripDone = `Done: on for ${r.trip.title}. Your usual plan comes back by itself afterwards.${online ? '' : ' Saved on this phone; no connection was needed.'}`; X.trip.changed(); return; }
+  if (r.fresh) { row.trip = r.fresh; row.tripReviewed = false; row.body = `${r.reason === 'hold' ? 'Something changed since I showed you this, so here it is again.' : r.reason === 'expired' ? 'That preview was from a while ago. Here is today\'s.' : 'Your plan changed since I showed you this. Here is the new preview.'}\n${TRIP.previewText(r.fresh)}`; return; }
+  row.tripDone = 'That could not be applied, so nothing was changed.';
 }
 
 /* ---------- AI replies: ask once (Apple 5.1.2(i), 14 Dec 2026) ---------- */

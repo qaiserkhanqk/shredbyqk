@@ -156,8 +156,14 @@ function fakeSupabase(route) {
   await c.click('#talkBtn'); await c.waitForTimeout(400); await c.click('#talkAssistant [data-talk-chat]'); /* Everyday questions (food, protein, today's workout) are answered on the phone now (js/chatui.js send); this one only QK can answer, so it goes to the server. */ await c.fill('#chatText', 'QK bhai, aap ka gym Dubai mein kis jagah hai?'); await c.click('#chatForm .cta'); await c.waitForTimeout(500);
   check('server: the message is stored for QK', DB.chats.length === 1 && DB.chats[0].sender === 'client' && DB.chats[0].coach_id === COACH);
   if (DB.profiles['client-0'] && DB.profiles['client-0'].age == null) DB.profiles['client-0'].age = 28; // the AI is adults only and needs a known age (13 Dec 2026 review, mind.md M03)
+  // 25 Dec 2026 (Brief 01 section 2, deliberate test change): the server now needs the member's own saved AI consent
+  // before any message goes to a model, so the fake profile carries it, as a real one does after she agrees in the app.
+  if (DB.profiles['client-0'] && DB.profiles['client-0'].ai_chat_ok !== true) DB.profiles['client-0'].ai_chat_ok = true;
   check('Muhammad answers', (await answer('client-0', { db, ai })).kind === 'reply');
-  check('Muhammad knew her profile and QK\'s own words', !!prompt && /Name: sara/i.test(prompt.system) && /Huge first session/.test(prompt.system), prompt ? prompt.system.slice(0, 300) : 'no prompt');
+  // 25 Dec 2026 (Brief 01 section 2, deliberate test change): this used to assert that QK's private messages to OTHER
+  // clients were pasted into the prompt as "QK's own words". That was the leak the brief asked to close, so the check is
+  // now the opposite: her own profile is there, and nobody else's coach message is.
+  check('Muhammad knew her profile, and no other client\'s coach message is in the prompt', !!prompt && /Name: sara/i.test(prompt.system) && !/Huge first session/.test(prompt.system), prompt ? prompt.system.slice(0, 300) : 'no prompt');
   await c.waitForTimeout(3500);
   check('client: the reply appears by itself, signed Muhammad', /Muhammad\s*Sara, 2 ande/.test(await c.textContent('#chatThread')), (await c.textContent('#chatThread')).slice(-120));
   await c.fill('#chatText', 'kamar mein dard hai'); await c.click('#chatForm .cta'); await c.waitForTimeout(500);

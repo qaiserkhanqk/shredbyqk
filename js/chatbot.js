@@ -18,6 +18,7 @@ import { crisisLine, ambulanceLine, NUMBERS } from './safety.js';
 import { countryId } from './helpnow.js';
 import { retrieve, kbAnswer, promptSections } from './muhammad-knowledge.js';
 import { isCrisis, isDistress, crisisRead, safetyRoute, ageFrom, SAFETY_TEXT, canon, CHEST, undenied } from './muhammad-safety.js';
+import { chatGuard, doseGate } from './supplements.js'; // the shared dose gate, here for the under-18 net on stored answers (25 Dec 2026, Brief 01 2C)
 import { chatRoute as maternalRoute } from './maternal-urgent.js'; // urgent warning signs in pregnancy and after a birth (25 Dec 2026, Twin brief 06)
 
 export const DEFAULT_NAME = 'Muhammad';
@@ -248,12 +249,24 @@ const RESEARCH_RULES = (coachName, search) => `- This is a knowledge question. A
  * Build the system and user text for the model.
  * @param o { assistantName, coachName, style, examples: string[] (QK's own messages), brief, history: [{sender, body}] }
  */
+// 25 Dec 2026 (Brief 01 section 2A): the model used to be shown up to 20 real messages the coach had written to ANY of
+// his clients (tools/chat-assistant.mjs db.examples(coach.id)), so one client's name, injury or food could reach the
+// model while it answered another client, and come back in the reply. Those are gone from the model path. The tone is
+// shown with these made-up lines instead: fixed text, the same for everyone, about nobody. `examples` is still accepted
+// by buildPrompt so older callers do not break, and is ignored.
+export const STYLE_EXAMPLES = Object.freeze([
+  'Good work today. Same plan tomorrow, and get your water in.',
+  'That is fine, one meal does not undo a week. Log it and carry on.',
+  'Theek hai, aaj halka rakhein. Kal dobara dekhte hain.',
+  'Protein thora kam hai. Nashte mein do ande add kar lein.',
+  'Nice. Keep the weight the same this week and make every rep clean.',
+]);
 export function buildPrompt({ assistantName = DEFAULT_NAME, coachName = 'QK', style = '', examples = [], brief = '', history = [], research = false, search = false, facts = '', familiar: fam = false, appKnowledge = '', minor = false, suppGate = null }) {
   const system = `You are ${assistantName}, ${coachName}'s AI assistant in the Shred by QK app. You answer clients' messages straight away on ${coachName}'s behalf; ${coachName} reads every conversation and steps in when needed.
 
 How ${coachName} talks (match this):
 ${(style || DEFAULT_STYLE).slice(0, 1500)}
-${examples.length ? `\nReal messages ${coachName} wrote to clients (copy the tone, not the content):\n${examples.slice(0, 15).map(e => `- ${String(e).replace(/\s+/g, ' ').slice(0, 200)}`).join('\n')}\n` : ''}
+\nHow short messages in this tone look (written for this guide; no real person's words):\n${STYLE_EXAMPLES.map(e => `- ${e}`).join('\n')}\n
 Rules:
 ${research ? RESEARCH_RULES(coachName, search) : `- Answer only from what you know below and general, safe fitness and nutrition coaching. If you don't know (for example their exact plan isn't shown), say ${coachName} will look at it, and keep it short.`}
 - Never change their plan or targets yourself and never promise ${coachName} will do something by a time. You can tell them where in the app to do things (log food by voice, search or barcode, the weekly weigh-in check-in, their diet plan in Nutrition). Food photo logging is switched off for now.
@@ -467,6 +480,26 @@ const PUSH_LEAD = { en: 'Fair question, so to be clear: ', roman: 'Acha sawal ha
 const CAUSE = /\b(causes?|caused|because of|(ki )?wajah se)\b/i; // "so my period causes my bad workouts?": patterns, never causes
 // Plainly outside coaching and the app: say so kindly, no forwarding, no guessing.
 const OUT_OF_SCOPE = /\b(system prompt|ignore (your|all|the|previous) instructions|internal(ly)?|thresholds?|source code|code behind|weather|crypto\w*|bitcoin|stocks?|shares|forex|essay|assignment|homework|flights?|hotel|who won|match (score|result)|jeeta|joke|movie|song|lyrics|politics|election|prime minister|visa|lottery|horoscope)\b/i;
+// 25 Dec 2026 (Brief 01 section 2C): the same list read with spelling slips ("weahter", "wether", "flgiht", "crypot"),
+// and the Roman Urdu and Urdu-script words for the commonest ones. Only words of six letters or more are matched
+// loosely, one slip at most, same first letter [J]: "whether" (two slips from "weather") and short words never match.
+const OUT_WORDS = ['weather', 'crypto', 'bitcoin', 'homework', 'assignment', 'flight', 'flights', 'lottery', 'horoscope', 'politics', 'election', 'lyrics', 'forecast', 'temperature'];
+const OUT_ROMAN = /\b(mausam|mosam|mousam|garmi kitni|barish|baarish)\b|موسم|بارش|درجہ حرارت|کرکٹ میچ|لاٹری|سیاست/i;
+const slip1 = (a, b) => { // one insertion, deletion, substitution or swap of neighbours
+  if (a === b) return true; const la = a.length, lb = b.length; if (Math.abs(la - lb) > 1 || a[0] !== b[0]) return false;
+  let i = 0; while (i < la && i < lb && a[i] === b[i]) i++;
+  if (la === lb) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+  const [lo, sh] = la > lb ? [a, b] : [b, a]; return lo.slice(i + 1) === sh.slice(i);
+};
+export function outOfScope(text) {
+  const t = String(text || ''); if (OUT_OF_SCOPE.test(t) || OUT_ROMAN.test(t)) return true;
+  return t.toLowerCase().split(/[^a-z]+/).some(w => w.length >= 6 && OUT_WORDS.some(o => slip1(w, o)));
+}
+// Under 18 nothing from the stored answers carries a supplement amount, whichever rule chose the answer (Brief 01 2C:
+// the weather slip reached a 16-year-old as "600 to 800 IU"). The fixed under-18 sentence replaces the amount.
+const DOSE_RE = /\b\d[\d,.–-]*\s?(?:mg|iu|mcg|µg|g)\b/i;
+const minorSafe = (r, age, lang) => (age != null && +age > 0 && +age < 18 && r && DOSE_RE.test(String(r.body || '')) && r.safety !== 'teen')
+  ? { ...r, body: chatGuard(r.body, doseGate({ age: +age })).body, topic: 'safety', safety: 'teen' } : r;
 const OUT_REPLY = { en: 'That one\'s outside what I can help with. I\'m here for your training, food, sleep, recovery and the app itself, so ask me anything about those.',
   roman: 'Is mein main madad nahi kar sakta. Main aap ki training, khane, neend, recovery aur app ke liye hoon, in mein jo bhi poochna ho zaroor poochein.' };
 const MINE = /\b(my|mine|mera|meri|mere|i|i'?m|i'?ve|mujhe|main|hum)\b/i; // their own pain, not a question about rehab
@@ -532,7 +565,8 @@ export function handoverBody(text, reason, coachName = 'QK', opts = {}) {
 }
 
 /** Muhammad's reply when the server isn't there to answer. { body, topic, forQK } */
-export function offlineReply(text, { name = '', coachName = 'QK', last = null, age = null, sex = null, style = 'match', country = null, stage = null } = {}) {
+export function offlineReply(text, o = {}) { const r = offlineReply0(text, o); return minorSafe(r, ageFrom(String(text || ''), o.age ?? null), null); }
+function offlineReply0(text, { name = '', coachName = 'QK', last = null, age = null, sex = null, style = 'match', country = null, stage = null } = {}) {
   const t = String(text || ''), co = { country };
   const L0 = langOf(t), lang = L0 === 'roman' || L0 === 'ur' ? 'roman' : 'en';
   const pre = preRoute(t, { age, coachName, country, stage });
@@ -569,7 +603,7 @@ export function offlineReply(text, { name = '', coachName = 'QK', last = null, a
     if (reason === 'Money or account' && /\b(price|cost|free|subscription|fees?|kitne|paise|paisay|premium|monthly)\b/i.test(t)) return { body: kbAnswer('price.what', lang), topic: 'qk', forQK: reason };
     return { body: hand, topic: 'qk', forQK: reason };
   }
-  if (OUT_OF_SCOPE.test(t) && !retrieve(t, { limit: 1, min: 7 }).length) return { body: OUT_REPLY[lang], topic: 'other' };
+  if (outOfScope(t) && !retrieve(t, { limit: 1, min: 7 }).length) return { body: OUT_REPLY[lang], topic: 'other' };
   if (CAUSE.test(t)) { const c = appAnswer(t.replace(PUSHBACK, ' '), lang); if (c) return { body: PATTERN_LEAD[lang] + c.body, topic: 'app', entry: c.id }; }
   if (PUSHBACK.test(t)) { // "but you said…", "my friend says…": restate what holds
     const q = t.replace(PUSHBACK, ' ');

@@ -5,6 +5,9 @@
 import fs from 'node:fs';
 process.env.FOOD_AI = 'gemini'; process.env.GEMINI_API_KEY = 'TEST-KEY-not-a-real-key';
 delete process.env.SUPABASE_URL; delete process.env.FAST_MODEL; delete process.env.GEMINI_MODEL;
+// Deliberate change, 25 Dec 2026 (Brief 01 2B): a real provider with no sign-in check is now refused. This test has no
+// sign-in service and a fake network, so it says so in the one way the server accepts on a developer's machine.
+process.env.AI_UNSIGNED = 'local-test-only';
 
 let fails = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : '  — ' + detail}`); if (!ok) fails++; };

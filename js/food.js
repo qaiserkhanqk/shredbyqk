@@ -89,6 +89,7 @@ import * as FP from './foodplus.js';
 import * as PLUS from './foodplus-ui.js';
 import * as TAGS from './daytags.js';
 import * as NOTE from './weeknote.js';
+import * as PR from './photo-refine.js'; // the photo double-check: what counts as a change, and what may be replaced (25 Dec 2026, Brief 01 2E)
 import * as UN from './urgent-note.js'; // urgent help for the weekly note and the food box (M1, 18 Dec 2026)
 import * as MR from './mealremind.js';
 import { activityGate } from './activity-gate.js'; // the one activity decision: no step advice while it sets no step challenge (twin brief 10, 25 Dec 2026)
@@ -1933,14 +1934,24 @@ async function runPhoto(file, hint = null, depth = null, depthWhy = null) {
   const dropRead = () => { if (activeRead?.id === readId) { activeRead = null; box.hidden = true; box.innerHTML = ''; } };
   box.hidden = false; box.innerHTML = `<div class="card stack snap-card"><b>Reading your photo…</b><p class="muted small" style="margin:0">Nothing is logged until you check it and tap Log meal.</p><div class="btn-row"><button type="button" class="ghost" id="snapStop">${tr('Cancel')}</button></div></div>`;
   try {
+    let snapRead = null, loggedAs = null; // loggedAs: the diary ids this read became, once "Log meal" was tapped
+    const kcalOfRead = rd => readKcal(rd);
     const r = await recognise(file, { hint, plateCm: +F().plateCm || null, usual: usualDishes(), account: who }, better => {
-      // QK's double-check came back. Swap it in only if it differs and they haven't touched the entries.
-      if (snap?.file !== file || snap.readId !== readId || snap.touched || snap.logging || account() !== who || sameRead(snapRead, better)) return;
-      const keep = snap.ids.filter(id => staged.some(x => x.id === id)); if (keep.length !== snap.ids.length) return; // some were logged
-      removeEntries(snap.ids, true); place(better); ctx.toast('The app double-checked your plate and updated it');
-    });
+      // The double-check came back (25 Dec 2026, Brief 01 2E; js/photo-refine.js). Everything that feeds a number is
+      // compared: dish, amount, oil, meat share, cooking setting and how sure the read is. An untouched draft is
+      // updated and says so. An edited draft or a logged meal is never overwritten: a material change is offered.
+      if (!snapRead || account() !== who) return;
+      const mine = snap?.file === file && snap.readId === readId, logged = !mine && refineLogged.get(readId);
+      if (!mine && !logged) return; // another photo is on screen and this one was never logged: nothing to say
+      const d = PR.refineDecision({ sameFile: true, sameReadId: true, sameAccount: true, touched: !!snap?.touched && mine, logging: mine && !!snap.logging, logged: !!logged,
+        allStaged: mine ? snap.ids.every(id => staged.some(x => x.id === id)) : true }, snapRead, better, kcalOfRead);
+      if (mine) { snap.refining = false; snap.checked = d.action === 'same' || d.action === 'replace'; }
+      if (d.action === 'replace') { removeEntries(snap.ids.filter(id => staged.some(x => x.id === id)), true); snapRead = better; place(better); snap.refining = false; snap.checked = true; snap.updated = PR.changeWords(d.changes); renderSnap(); ctx.toast(`The second check changed ${snap.updated}. The draft is updated.`); return; }
+      if (d.action === 'offer') return offerCorrection({ readId, better, d, ids: logged ? logged.ids : snap.ids.slice(), logged: !!logged, place, who });
+      if (mine) renderSnap();
+    }, () => { if (snap?.file === file && snap.readId === readId) { snap.refining = false; snap.checkFailed = true; renderSnap(); } }); // the second check did not finish: the draft stays provisional and says so
     if (!current()) return dropRead(); // cancelled, replaced by a newer photo, or another account: nothing from this read is shown
-    let snapRead = r;
+    snapRead = r;
     activeRead = null;
     if (snap?.file === file) removeEntries(snap.ids.filter(id => staged.some(x => x.id === id)), true); // re-reading the same photo with a note replaces the first try
     place(r);
@@ -2008,13 +2019,54 @@ async function runPhoto(file, hint = null, depth = null, depthWhy = null) {
     const base = Object.fromEntries(ids.map(id => { const e = byId(id); return [id, { servings: e.opts.servings, ...(e.opts.grams ? { grams: e.opts.grams } : {}) }]; }));
     snap = { file, hint, depth, depthWhy, vol, share, shareAt: null, base, calibrated, account: who, dataUrl: r.dataUrl, ids, quality: r.quality, unsure: r.agreement < 0.75 || (r.portionAgreed === false && r.samples > 1) || r.items.some(i => i.confidence < 0.6), unknown: r.items.filter(i => !i.dish).map(i => i.otherName).filter(Boolean) };
     if (!ids.length && !snap.unknown.length) snap.unknown = ['something the app could not name'];
-    snap.refining = !!r.refining; snap.readId = readId;
+    snap.refining = !!r.refining && !r.refined; snap.readId = readId; snap.checked = !r.refining || !!r.refined; if (r.provisional) snap.checkFailed = true;
     renderSnap();
     box.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
   }
 }
-// Same dishes and portions? Then the double-check changes nothing on screen.
-const sameRead = (a, b) => JSON.stringify((a?.items || []).map(i => [i.dish, i.servings]).sort()) === JSON.stringify((b?.items || []).map(i => [i.dish, i.servings]).sort());
+// Same read? Every field that feeds a portion or a number is compared (js/photo-refine.js), not only dish and servings.
+const sameRead = PR.sameRead;
+// A logged photo meal whose double-check is still out: readId → { ids, at }. Kept for 10 minutes, on this phone only.
+const refineLogged = new Map();
+/** What the app would log for this read, in kcal (the same options place() uses, without staging anything). */
+function readKcal(rd) {
+  try { const guess = rd.setting === 'restaurant' ? 'restaurant' : rd.setting === 'home' ? 'home' : null;
+    return (rd.items || []).filter(i => i.dish && N.DISH[i.dish]).reduce((a, i) => { const ref = { t: 'dish', id: i.dish }, pr = prefFor(ref), k = portionFactor(F().log, N.DISH[i.dish].kind);
+      return a + N.estimate(ref, { ...defaultOpts(ref), servings: Math.max(0.5, Math.round(i.servings * k * 2) / 2), meat: i.meat, oil: i.oil, style: pr.style || guess || F().style || 'home' }).kcal; }, 0);
+  } catch { return null; }
+}
+/**
+ * The second check differs by a material amount from a draft the person edited, or from a meal already in the diary.
+ * Nothing is changed for them: one optional card. "Use the new reading" replaces the draft, or adds the difference to
+ * the diary as its own undoable step; "Keep mine" closes it. Past days' totals are never rewritten: a logged meal is
+ * corrected only on its own entries, and only on the person's tap.
+ */
+let correction = null;
+function offerCorrection({ readId, better, d, ids, logged, place, who }) {
+  correction = { readId, better, ids, logged, place, who, was: d.was, now: d.now };
+  const box = $('#foodCorrectBox') || (() => { const b = document.createElement('div'); b.id = 'foodCorrectBox'; $('#foodPhotoBox')?.insertAdjacentElement('afterend', b); return b; })();
+  box.hidden = false;
+  box.innerHTML = `<div class="card stack snap-card" role="status"><b>The second check reads this plate differently</b>
+    <p class="muted small" style="margin:0">It changed ${esc(PR.changeWords(d.changes))}${Number.isFinite(d.was) && Number.isFinite(d.now) ? `: about ${fmt(d.now)} kcal instead of ${fmt(d.was)}` : ''}. ${logged ? 'Your logged meal is unchanged.' : 'Your edits are unchanged.'} Use it only if it looks right to you.</p>
+    <div class="btn-row"><button type="button" class="ghost" id="corrKeep">Keep mine</button><button type="button" class="cta" id="corrUse">Use the new reading</button></div></div>`;
+  box.onclick = e => { if (e.target.closest('#corrKeep')) { closeCorrection(); ctx.toast('Kept as it is'); } else if (e.target.closest('#corrUse')) useCorrection(); };
+}
+function closeCorrection() { correction = null; const b = $('#foodCorrectBox'); if (b) { b.hidden = true; b.innerHTML = ''; } }
+function useCorrection() {
+  const c = correction; if (!c) return; closeCorrection();
+  if (account() !== c.who) return; // another account: the offer is gone with it
+  if (!c.logged) { if (snap?.readId !== c.readId) return; removeEntries(snap.ids.filter(id => staged.some(x => x.id === id)), true); c.place(c.better); if (snap) { snap.checked = true; snap.refining = false; } renderSnap(); return ctx.toast('Draft replaced with the second reading'); }
+  // Logged already: the old entries are swapped for the new reading at the same time and meal, and Undo puts them back exactly.
+  const L = F().log, old = L.filter(e => c.ids.includes(e.id)); if (!old.length) return ctx.toast('That meal is no longer in your diary, so nothing was changed.');
+  const at = old[0].at, meal = old[0].meal, photo = old[0].photo, guess = c.better.setting === 'restaurant' ? 'restaurant' : c.better.setting === 'home' ? 'home' : null;
+  const fresh = (c.better.items || []).filter(i => i.dish && N.DISH[i.dish]).map(i => { const ref = { t: 'dish', id: i.dish }, pr = prefFor(ref);
+    return { id: uid(), at, meal, source: 'photo', ...entryFrom(ref, { ...defaultOpts(ref), servings: Math.max(0.5, Math.round(i.servings * 2) / 2), meat: i.meat, oil: i.oil, style: pr.style || guess || F().style || 'home' }, {}), ...(photo ? { photo } : {}), corrected: true }; });
+  for (let i = L.length - 1; i >= 0; i--) if (c.ids.includes(L[i].id)) L.splice(i, 1);
+  L.push(...fresh); ctx.persist(); renderFood();
+  const newIds = fresh.map(e => e.id);
+  const undo = () => { const M = F().log; for (let i = M.length - 1; i >= 0; i--) if (newIds.includes(M[i].id)) M.splice(i, 1); M.push(...old); ctx.persist(); renderFood(); ctx.toast('Back as you logged it'); };
+  if (ctx.toastAct) ctx.toastAct('Meal updated from the second reading', 'Undo', undo); else ctx.toast('Meal updated from the second reading');
+}
 /** The draft goes away with nothing saved (Cancel, another account). */
 function discardSnap(msg) {
   if (!snap) return;
@@ -2073,7 +2125,10 @@ function renderSnap() {
   const name = e => esc(e.name);
   box.innerHTML = `<div class="card stack snap-card">
     <div class="photo-head"><img src="${snap.dataUrl}" alt="Your meal"><div><span class="eyebrow">${snap.unsure ? 'Check your plate · the app is unsure' : 'Check your plate'}${day ? ` · ${esc(dayName(day))}` : ''}</span>${figure}
-      <span class="muted small" style="display:block">Nothing is saved yet. Check the amounts with − and +, tap a dish to fix it, or ✕ to take it off.</span><span class="muted small" id="snapLow" style="display:block">Photo estimates often come in low. If a portion looks small here, tap + to raise it.</span></div></div>
+      <span class="muted small" style="display:block">Nothing is saved yet. Check the amounts with − and +, tap a dish to fix it, or ✕ to take it off.</span><span class="muted small" id="snapLow" style="display:block">Photo estimates often come in low. If a portion looks small here, tap + to raise it.</span>${
+      snap.refining ? '<span class="muted small" id="snapCheck" role="status" style="display:block">A second check is running. You can log now; nothing changes unless you say so.</span>'
+      : snap.checkFailed ? `<span class="muted small" id="snapCheck" role="status" style="display:block">The second check did not finish, so this is a first estimate.${snap.touched ? '' : ' <button type="button" class="linkbtn" id="snapRecheck">Check again</button>'}</span>`
+      : snap.updated ? `<span class="muted small" id="snapCheck" role="status" style="display:block">Updated by the second check: ${esc(snap.updated)}.</span>` : ''}</div></div>
     <div class="list">${items.map(e => `<div class="row meal-item"><button type="button" class="food-hit" data-sedit="${e.id}"><div><b>${name(e)}</b><div class="muted small">${esc(e.label)}${N.hasFatChoice(N.DISH[e.ref.id]) && !e.opts.styleKnown ? ' (guess)' : ''}</div></div></button>
       <span class="meal-step">${e.opts?.servings != null ? `<button type="button" class="ql-step" data-sstep="${e.id}:-1" aria-label="Less ${name(e)}">−</button>` : ''}${noCal ? `<span class="r data">${fmt(e.protein || 0)} g</span>` : `<span class="r data kc">${fmt(e.kcal)}</span>`}${e.opts?.servings != null ? `<button type="button" class="ql-step" data-sstep="${e.id}:1" aria-label="More ${name(e)}">+</button>` : ''}</span>
       <button type="button" class="linkbtn del" data-sdel="${e.id}" aria-label="Remove ${name(e)}">✕</button></div>
@@ -2152,6 +2207,7 @@ function onSnapClick(e) {
     }
     ctx.persist(); return renderSnap();
   }
+  if (e.target.closest('#snapRecheck')) { const s = snap; if (s && !s.touched) runPhoto(s.file, s.hint || '', s.depth, s.depthWhy); return; } // tries only the check again (js/foodphoto.js); the draft is replaced, never logged
   if (e.target.closest('#snapUndo')) { discardSnap('Not logged'); return; }
   if (e.target.closest('#snapDone')) {
     if (!pendingSnap()) { snap = null; $('#foodPhotoBox').hidden = true; return; }
@@ -2167,6 +2223,8 @@ function onSnapClick(e) {
       renderSnap(); $('#foodPhotoBox .btn-row')?.insertAdjacentHTML('beforebegin', '<p class="warn-note small" role="alert">Couldn’t save on this phone. Your meal is still here: tap Log meal again.</p>');
       return;
     }
+    // The second check may still be out: remember which diary entries this read became, so a material change can be offered (never applied by itself).
+    if (snap.refining && snap.readId) { refineLogged.set(snap.readId, { ids: go.map(x => x.id), at: Date.now() }); for (const [k, v] of refineLogged) if (Date.now() - v.at > 10 * 60e3) refineLogged.delete(k); }
     snap = null; $('#foodPhotoBox').hidden = true; $('#foodPhotoBox').innerHTML = '';
     ghostTapGuard(e); // the card just vanished: a second tap of a double tap must not land on what slid under the finger
     renderFood();

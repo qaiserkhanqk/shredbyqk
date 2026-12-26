@@ -220,7 +220,7 @@ import { homeSummary } from './homecard.js';
 import * as ACTS from './acts.js';
 import { winsHistoryHTML, handleWinsEvent } from './winstory-ui.js';
 import { applyRewards, freezeTarget } from './scoresync.js';
-import { saveLine, pending as pendingSaves } from './confirm.js';
+import { saveLine, pending as pendingSaves, syncStatus } from './confirm.js';
 import { track as trackUse, homeVisit, milestone, noteRoute, setSharing, accountChanged as usageAccount, presenceGate, quickStart as usageQuickStart, returnGap } from './usage.js';
 import * as DIN from './daily-inputs.js';
 import { mountFeedback } from './feedback-ui.js';
@@ -369,6 +369,7 @@ import * as OPP from './opportunity.js';
 import { workingSetCounts } from './evidence.js'; // 23 Dec 2026 (Codex P5): the open workout's count uses the shared evidence contract
 import * as WEV from './workout-evidence.js'; // session outcome records (S.opportunities), 17 Dec 2026
 import * as BRK from './barrier.js';
+import * as TRIP from './trip.js'; // a short trip as one dated change: accept, review or keep current (25 Dec 2026, Brief 01 section 4)
 import { initChanged, openChanged } from './changed-ui.js'; // "Something changed?" on the Today card (17 Dec 2026) // plan revisions + dated one-off changes; confirmed misses only (QK master prompt rev 3, 17 Dec 2026)
 import { initMindView } from './mindview.js'; // Mind: Mental Health / Brain Optimisation, last choice remembered on this phone (launch brief §06)
 import * as HH from './healthhub.js'; // Health tab: Mind and Longevity in one place (UX & retention master brief, 16 Dec 2026)
@@ -3767,7 +3768,7 @@ let trainSig = null;
 async function syncTrainReminders(force = false) {
   const LN = nativeLN(); if (!LN) return;
   if (wiping) return;
-  const list = trainSchedule(S, { leadMin: EXP.leadNow(S), skip: gateSkip }); // [] when reminders or notifications are off (23 Dec 2026, Codex P6: the same decision the tests call)
+  const list = trainSchedule(S, { leadMin: EXP.leadNow(S), skip: gateSkip }).filter(r => !TRIP.remindersQuiet(S, OPP.todayKey(r.at))); // 25 Dec 2026: gym reminders are quiet on the days of a trip the member accepted (js/trip.js) // [] when reminders or notifications are off (23 Dec 2026, Codex P6: the same decision the tests call)
   const sig = JSON.stringify(list);
   if (!force && sig === trainSig) return;
   try {
@@ -3897,6 +3898,8 @@ VOICE_CONFIG.getToken = () => cloud?.session?.access_token || null; // same for 
 // tied to the account it started for (js/foodcloud.js, js/foodphoto.js): a second person on this phone never inherits it.
 FOODCLOUD_CONFIG.getUid = () => (cloud?.signedIn ? cloud.uid : null);
 FOODCLOUD_CONFIG.getCloud = () => cloud;
+// The food-AI yes/no goes onto the person's own profile row so the server can check it (25 Dec 2026, Brief 01 2B).
+FOODCLOUD_CONFIG.saveConsent = yes => (cloud?.signedIn && cloud.updateMe ? cloud.updateMe({ ai_food_ok: yes === true }) : Promise.reject(new Error('signed out')));
 // Lock-screen words (QK decision H, 20 Dec 2026): every notification is generic ("Shred") unless the person signed in
 // now chose detail (js/localnotify.js). A change re-schedules what is already waiting and tells the coach server.
 LNX.setLockDetail(() => LNX.lockDetailChosen(S, cloud?.signedIn ? cloud.uid : null));
@@ -3996,7 +3999,7 @@ function chatHeard(text) {
   return r;
 }
 function chatUnheard(u) { const ok = HEAR.revert(S, u); if (ok) { persist(); try { renderLaterQ(); askUI.render(); renderFood?.(); renderCalm?.(); } catch {} } return ok; }
-initChat({ heard: chatHeard, unheard: chatUnheard, hear: t => { try { if (care.hear(S, t, Date.now(), { areaOf: careAreaOf }).length) persist(); } catch (e) { console.warn('care hear', e); } }, sport: paSport, triage: paTriage, paDo, startToday: paStart, changeSport: paChange, lifeReply: t => lifeReply(t), cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, previewMeal: chatPreviewMeal, fixMeal: chatFixMeal, removeFood: chatRemoveFood, makePlan: chatMakePlan, dislike: chatDislike, supplements: chatSupplements, suppGate }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
+initChat({ heard: chatHeard, unheard: chatUnheard, hear: t => { try { if (care.hear(S, t, Date.now(), { areaOf: careAreaOf }).length) persist(); } catch (e) { console.warn('care hear', e); } }, sport: paSport, triage: paTriage, paDo, startToday: paStart, changeSport: paChange, lifeReply: t => lifeReply(t), cloud, S, persist, toast, go: id => { $('#welcome').hidden = true; tab(id); }, assistCtx, coachCtx, logMeal: chatLogMeal, previewMeal: chatPreviewMeal, fixMeal: chatFixMeal, removeFood: chatRemoveFood, makePlan: chatMakePlan, dislike: chatDislike, supplements: chatSupplements, suppGate, trip: { ctx: tripCtx, changed: () => { persist(); tripTick(); try { syncTrainReminders(true); } catch {} }, cancel: tripCancel } }); // Message QK (Muhammad, QK's AI assistant, replies straight away)
 // Menus QK approved or restaurants verified (everyone gets them, coach or not), and QK's answer on menus this client sent.
 // At most every 6 hours unless a sent menu is still waiting or a sync asks for it.
 async function menusNow(force = false) {
@@ -4010,6 +4013,12 @@ async function menusNow(force = false) {
 }
 const helpRefresh = () => { try { if ($('#help')?.classList.contains('on')) renderHelp(); } catch (e) { console.warn('help', e); } };
 const savesWaiting = pendingSaves(); // saves the server has not confirmed yet (js/confirm.js)
+// The visible "last synced" line under the coach connection (25 Dec 2026, Brief 01 section 3; js/confirm.js syncStatus).
+function renderSyncLine() {
+  const el = $('#syncLine'); if (!el) return;
+  const st = cloud?.signedIn ? syncStatus(S, { online: navigator.onLine !== false, waiting: savesWaiting.size }) : null;
+  el.hidden = !st; el.textContent = st ? st.line : ''; if (st) el.dataset.state = st.state;
+}
 // Every request below goes through a client pinned to the account and session signed in when the sync began
 // (js/owner.js pin, 19 Dec 2026): after a sign-out, an account change or "Delete all my data", nothing more is sent
 // and no answer is applied. The ownership is checked before the sync and again once the check's own await is over.
@@ -4031,6 +4040,7 @@ async function syncPinned(cloud, pinned) {
     if (S.cloud.setConflictsNew) { S.cloud.setConflictsNew = 0; toast('A set was also changed on another phone. The newer version was kept.'); }
     S.cloud.lastSyncAt = Date.now(); // a completed push (js/usage.js reportState: data reaching us, not activity)
     { const line = savesWaiting.synced(S.cloud.lastSyncAt); if (line && !wasPending) toast(line); } // a support notice wins
+    renderSyncLine();
     if (wasPending && supportDelivered(S) === 'delivered') { toast(SUPPORT_TOAST.sent); helpRefresh(); } // confirmed by the server, not assumed
     // "Your coach has seen it": only when the server's ack (set by the coach, profiles.support_ack_at) covers this
     // request, never assumed (13 Dec 2026 review, coach.md C1 / mind.md M06). Older servers without the column skip it.
@@ -4150,6 +4160,7 @@ function renderCoachLink() {
   const shares = 'Connecting shares your training, food totals and dish names, steps, profile (name, age, sex, goals), pain and injury flags, average sleep, readiness, training load, jump and test scores and a weekly summary with your coach. A low-mood streak count is shared only if you turn it on in Mind, and your coach sees that you asked for support only if you tap "Let QK know". Your coach reads your chats, and an AI assistant answers them. Videos and photos are not sent.';
   $('#clStatus').textContent = coach ? `Connected to ${coach} ✓ Your data syncs automatically. ${shares}`
     : signed ? `Signed in. Now enter your coach's invite code. ${shares}` : ownerRefused ? owner.OTHER_TEXT : `Connect to your coach so they can see your training and cheer you on. ${shares}`;
+  renderSyncLine();
   renderLegacySets();
 }
 // QK decision K (20 Dec 2026): sets on the coach's record that this phone no longer has, written by an older app
@@ -4235,6 +4246,7 @@ if (cloud) {
   else menusNow();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
   addEventListener('online', syncNow); setInterval(syncNow, 5 * 60e3);
+  addEventListener('online', renderSyncLine); addEventListener('offline', renderSyncLine); setInterval(renderSyncLine, 60e3); // the line ages by itself
 }
 
 /* ---------- Warm up, stretch & recover ---------- */
@@ -6954,6 +6966,38 @@ function decisionChangesToday() {
 // Blood pressure belongs to Longevity, which only its own modules may read (tests/lg-privacy.test.mjs), so its record is
 // re-read through the Longevity screen's module, just after start. Only the neutral hold (time and level) comes back.
 setTimeout(() => { import('./longevity-ui.js').then(m => { if (m.syncUrgentAtStart?.(S, Date.now())) { persist(); try { renderToday(); } catch { /* Home not drawn yet */ } } }).catch(e => console.warn('bp sync', e)); }, 1200);
+// A trip the member accepted (js/trip.js). Each time the app is opened or seen again: close trips whose dates have
+// passed, and apply TODAY's part through the one today-only writer, only if today's session is not done, the coach
+// has not set today and nothing says stop. Nothing runs while the phone is closed: a missed day is simply picked up
+// on the next open, and a day that has gone is left as it was.
+function tripCtx() {
+  const key = OPP.todayKey(); let done = false, may = { ok: true };
+  try { done = obLiveWorkout() || !!OPP.range(S, key, key)[0]?.done; } catch { /* no record yet */ }
+  try { may = DEC.mayDo('shorter-today'); } catch { /* no decision yet */ }
+  return { gate: gateNow(), mayChange: may, done, homeUtcHours: -new Date().getTimezoneOffset() / 60 };
+}
+function renderTripLine() {
+  const el = $('#tripLine'); if (!el) return;
+  let h = null; try { h = TRIP.homeLine(S); } catch { h = null; }
+  el.hidden = !h; el.innerHTML = h ? `${esc(h.text)} <button type="button" class="linkbtn" data-tripcancel="${esc(h.id)}">Cancel trip plan</button>` : '';
+}
+function tripTick() {
+  try {
+    const was = JSON.stringify(S.trips || null), f = TRIP.finish(S), a = TRIP.applyDay(S, { now: Date.now(), ...tripCtx() });
+    if (JSON.stringify(S.trips || null) !== was || a.applied) persist();
+    if (f.line) toast(f.line); else if (a.applied) toast(a.line);
+    if (a.applied || f.ended.length) { try { renderHome(); renderTrain(); syncTrainReminders(true); } catch (e) { console.warn('redraw after trip', e); } }
+  } catch (e) { console.warn('trip', e); }
+  renderTripLine();
+}
+function tripCancel(id) {
+  const r = TRIP.cancel(S, id, { done: tripCtx().done }); if (!r.ok) return r;
+  persist(); toast(r.line); try { renderHome(); renderTrain(); syncTrainReminders(true); } catch (e) { console.warn('redraw after trip', e); }
+  renderTripLine(); return r;
+}
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-tripcancel]'); if (b && b.closest('#tripLine')) tripCancel(b.dataset.tripcancel); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tripTick(); });
+setTimeout(tripTick, 1500); setInterval(tripTick, 15 * 60e3); // day rollover while the app stays open
 TWH.initTwinHome({ S: () => S, persist: () => persist(), toast: m => toast(m), openSheet: h => openSheet(h), closeSheet: () => closeSheet(), go: id => tab(id), see: sel => { const el = $(sel); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.querySelector('button, input')?.focus({ preventScroll: true }); }, help: () => tab('help'),
   refresh: () => { rawMemo.key = null; try { renderToday(); } catch (e) { console.warn('refresh', e); } }, decision: () => DEC.current(), mayDo: a => DEC.mayDo(a), openTime: () => DEC.openTimeToday(), changes: () => decisionChangesToday() });
 IRF.initSafetyForms({ get S() { return S; }, $, esc, openSheet: h => openSheet(h), closeSheet: () => closeSheet(), plan: () => S.rehab.active, condOf: p => COND[p.cond], note: (p, t) => note(p, t), persist: () => persist(), renderRehab: () => renderRehab(), renderToday: () => renderToday(), toast: m => toast(m), showStop: (l, h) => showStop(l, h), milestone: (s, k) => milestone(s, k),
@@ -7464,8 +7508,13 @@ try { HIU.initHealthIntake({ S: () => S, persist: () => persist(), toast: m => t
 try { LCU.initLifeCard({ S: () => S, persist: () => persist(), toast: m => toast(m), changed: () => { stageChanged(); try { HIU.renderCard(); } catch {} }, session: () => { try { return decisionFacts().session; } catch (e) { console.warn('stage card: session', e?.message); return null; } }, checkedIn: () => { try { return !!decisionFacts().checkin; } catch { return false; } },
   train: () => tab('train'), shorter: () => { try { DEC.openTimeToday(); } catch { tab('train'); } }, calm: () => tab('brain'), cycleOffer: () => { try { if (cycleEligible()) obCycleNext ||= 'explore'; } catch {} } }); LCU.renderHome(); } catch (e) { console.warn('life stage card', e); }
 applyCycleFlag(); mountOrbs(); bindPlan(); bindProfile(); bindPersonal(); renderTrain(); renderToday(); applyMute(); renderTestHistory();
-// Speed (2026-12-09): the restaurant lists (js/places-*.js) load on the first tap or key press, not at start-up.
-for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => loadPlaces().catch(() => {}), { once: true, capture: true });
+// Speed (2026-12-09, changed 25 Dec 2026, Brief 01 section 3): the restaurant lists (js/places-*.js, about 30 files)
+// are not part of start-up, and no longer start on the first tap either (that put some 30 downloads in the middle of
+// the person's first touch). They load when the phone is idle after start-up, and at once when food is the subject:
+// opening Food (js/food.js renderFood) or a food message to Muhammad (js/chatui.js). On "data saver" they wait for that.
+{ const lists = () => loadPlaces().catch(() => {});
+  const saver = !!navigator.connection?.saveData;
+  if (!saver) { if (typeof requestIdleCallback === 'function') requestIdleCallback(lists, { timeout: 6000 }); else setTimeout(lists, 2500); } } // [J] 6 s ceiling: the lists are in before most people reach Food
 const joined = () => !!(S.profile?.name || S.profile?.signedUp); // the short sign-up makes the name optional (2026-12-12)
 if (joined()) {
   // Returning client: straight to Today. The first tap anywhere wakes the voice (phones need a tap before sound).
@@ -9365,7 +9414,7 @@ $('#wlFinish').onclick = () => {
   // 19 Dec 2026 (follow-up Phase 7): a short, true confirmation (js/confirm.js). "Updated everywhere." follows only once
   // the server has the workout (syncNow). Any later notice on this screen replaces it.
   toast(saveLine(S, { online: navigator.onLine !== false }));
-  if (cloud?.signedIn && S.cloud?.coach) { savesWaiting.add(Date.now()); syncNow(); }
+  if (cloud?.signedIn && S.cloud?.coach) { savesWaiting.add(Date.now()); renderSyncLine(); syncNow(); }
   if (flow) { flow.items = flow.items.filter(k => setsToday(k) > 0); nextInFlow(false, true); } else { tab('train'); renderToday(); }
 };
 

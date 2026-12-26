@@ -67,7 +67,8 @@ check('adult: readLabel is not stopped by the gate', !(lbl instanceof Error && l
 /* ---- Server chat job (tools/chat-assistant.mjs): on Gemini, no model call for under-18s or unknown age ---- */
 const { answer } = await import('../tools/chat-assistant.mjs');
 const T = m => new Date(now - m * 60e3).toISOString();
-const base = { id: '00000000-0000-0000-0000-00000000000b', name: 'Ali', goal: 'muscle', coach_id: '00000000-0000-0000-0000-0000000000c1' };
+// Deliberate change, 25 Dec 2026 (Brief 01 2B): the server now always needs a recorded yes to AI replies, so this synthetic adult carries ai_chat_ok.
+const base = { id: '00000000-0000-0000-0000-00000000000b', name: 'Ali', goal: 'muscle', ai_chat_ok: true, coach_id: '00000000-0000-0000-0000-0000000000c1' };
 const db = profile => {
   const rows = [{ id: 1, sender: 'client', body: 'protein kaise barhaun?', created_at: T(1) }], posted = [], flagged = [];
   return { posted, flagged, history: async () => rows.slice(), profile: async () => profile, coach: async id => ({ id, name: 'QK', assistant: null }), paused: async () => false,

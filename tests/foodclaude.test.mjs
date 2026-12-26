@@ -1,6 +1,9 @@
 // Claude for food (tools/food-claude.mjs, the server's claude provider and /food-voice-parse, js/foodcloud.js), all with
 // a mocked Anthropic client: no key, no network, no cost.
 process.env.FOOD_AI = 'claude'; process.env.MOCK_MS = '1'; delete process.env.ANTHROPIC_API_KEY;
+// Deliberate change, 25 Dec 2026 (Brief 01 2B): a real provider with no sign-in check is now refused. This test uses a
+// fake Claude client and no sign-in service, so it declares the developer-machine setting the server accepts for that.
+process.env.AI_UNSIGNED = 'local-test-only';
 process.env.CLAUDE_DAILY_PER_USER = '1000';
 const FC = await import('../tools/food-claude.mjs');
 const S = await import('../tools/food-vision-server.mjs');

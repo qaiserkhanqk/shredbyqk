@@ -13,7 +13,7 @@
 //   - the user confirms who cooked it, the one thing a camera can't see, and the app remembers it per dish
 import { DISHES, DISH, estimateDish } from './nutrition.js';
 import { requireAdult } from './aigate.js'; // Gemini terms: adults only (owner, 9 Dec 2026)
-import { CLOUD_FOOD_CONSENT, cloudFoodState, askCloudConsent, stillAllowed, FOODCLOUD_CONFIG } from './foodcloud.js';
+import { CLOUD_FOOD_CONSENT, cloudFoodState, askCloudConsent, stillAllowed, consentSaved, FOODCLOUD_CONFIG } from './foodcloud.js';
 import { pin, isStale } from './owner.js';
 import { CLOUD } from './cloud-config.js';
 
@@ -112,10 +112,13 @@ export async function prepareImage(file, maxSide = PHOTO_CONFIG.maxSide) {
 }
 
 const CACHE_KEY = 'shred_food_photo_v1';
-export const CACHE_VERSION = 'p2-' + DISHES.length; // prompt/consensus version + catalogue size
+export const CACHE_VERSION = 'p3-' + DISHES.length; // p3 (25 Dec 2026): entries now say whether the second check finished, so older ones start fresh // prompt/consensus version + catalogue size
 const readCache = () => { try { return JSON.parse(localStorage.getItem(CACHE_KEY) || '{}'); } catch { return {}; } };
-function writeCache(hash, result) {
-  const c = readCache(); c[hash] = { at: Date.now(), result };
+// check: 'verified' (sure first time, or the second check came back), 'pending' (second check still out) or 'failed'
+// (it did not come back). Only 'verified' is ever served as a finished answer (25 Dec 2026, Brief 01 section 5: before
+// this a quick, unsure read was stored as final, so an interrupted check turned a provisional read into a "checked" one).
+function writeCache(hash, result, check = 'verified', samples = null) {
+  const c = readCache(); c[hash] = { at: Date.now(), result, check, ...(check === 'verified' || !samples ? {} : { samples }) };
   const keys = Object.keys(c).sort((a, b) => c[b].at - c[a].at).slice(0, 40); // keep the newest 40
   try { localStorage.setItem(CACHE_KEY, JSON.stringify(Object.fromEntries(keys.map(k => [k, c[k]])))); } catch {}
 }
@@ -163,10 +166,31 @@ async function postBusyAware(url, body, { wait = ms => new Promise(r => setTimeo
 }
 export { postBusyAware as _postBusyAware, isStale };
 
+export const cacheCheckOf = key => readCache()[key]?.check || null;
+/**
+ * The second check of an unsure read. Sends the server's short-lived job id when there is one (the photo is not
+ * uploaded again); if the server no longer has it (410) the photo is sent once. Never makes a food log: it only calls
+ * onRefined(better) or onFailed(). The cache entry becomes 'verified' only when the answer really arrived.
+ */
+function secondCheck({ key, firstSamples, dataUrl, hash, quality, ctx, p, job }, onRefined, onFailed) {
+  const full = { image: dataUrl, samples: 'refine', hint: ctx.hint || '', plateCm: ctx.plateCm || null, usual: ctx.usual || [] };
+  const mark = check => { const c = readCache()[key]; if (c && c.check !== 'verified') writeCache(key, c.result, check, c.samples || firstSamples); };
+  return (job ? postBusyAware(PHOTO_CONFIG.endpoint, { job, samples: 'refine' }, { p }).catch(e => { if (/server 4(04|10|00)/.test(e.message)) return postBusyAware(PHOTO_CONFIG.endpoint, full, { p }); throw e; }) : postBusyAware(PHOTO_CONFIG.endpoint, full, { p }))
+    .then(x => x.json()).then(b => {
+      p.guard(); // the double-check belongs to the account that sent the photo
+      if (!Array.isArray(b.samples) || !b.samples.length) throw new Error('empty');
+      const better = consensus([...firstSamples, ...b.samples]);
+      writeCache(key, better, 'verified');
+      onRefined?.({ ...better, refined: true, dataUrl, hash, quality });
+    }).catch(e => { if (!isStale(e)) mark('failed'); onFailed?.(e); });
+}
 /**
  * onRefined(result): called later, only if the fast answer was unsure and the double-check came back.
+ * onFailed(error): called later if that double-check did not come back; the draft stays provisional.
+ * Result flags: refining (a second check is running), provisional (unsure and not being checked right now),
+ * checked (nothing more to wait for).
  */
-export async function recognise(file, ctx = {}, onRefined = null) {
+export async function recognise(file, ctx = {}, onRefined = null, onFailed = null) {
   requireAdult(); // under 18 or age unknown: stop before anything is read or sent
   if (!PHOTO_CONFIG.endpoint) throw new Error('no-endpoint');
   const p = photoPin(); // whose read this is: checked after preparing, before sending, before a retry and on every answer
@@ -176,26 +200,24 @@ export async function recognise(file, ctx = {}, onRefined = null) {
   // keyed, so a changed plate size could return the old answer), plus a version so a new prompt or catalogue starts fresh.
   const key = [CACHE_VERSION, ctx.account || '', hash, ctx.hint || '', ctx.plateCm || '', [...(ctx.usual || [])].sort().join(',')].join('|');
   const hit = readCache()[key];
-  if (hit) return { ...hit.result, cached: true, dataUrl, hash, quality };
+  if (hit && (hit.check || 'verified') === 'verified') return { ...hit.result, cached: true, checked: true, dataUrl, hash, quality };
+  const online = !(globalThis.navigator && navigator.onLine === false);
+  if (hit) { // read before, but its second check never finished: show the same draft and try only the check again
+    if (online && Array.isArray(hit.samples) && hit.samples.length) { writeCache(key, hit.result, 'pending', hit.samples); secondCheck({ key, firstSamples: hit.samples, dataUrl, hash, quality, ctx, p, job: null }, onRefined, onFailed); return { ...hit.result, cached: true, refining: true, dataUrl, hash, quality }; }
+    return { ...hit.result, cached: true, refining: false, provisional: true, dataUrl, hash, quality };
+  }
   // No signal (the gym basement): say so at once instead of waiting for a timeout. The app offers search and voice,
   // which work on the phone with no server; a photo read before is answered from the cache above.
-  if (globalThis.navigator && navigator.onLine === false) throw new Error('offline');
+  if (!online) throw new Error('offline');
+  await consentSaved(p.account ?? null); // the yes reaches the account before the first photo does (js/foodcloud.js)
   const r = await postBusyAware(PHOTO_CONFIG.endpoint, { image: dataUrl, samples: PHOTO_CONFIG.samples, hint: ctx.hint || '', plateCm: ctx.plateCm || null, usual: ctx.usual || [] }, { p });
   const body = await r.json(), first = body.samples;
   p.guard(); // signed out or switched while the answer was read: nothing is cached or shown
-  const result = consensus(first);
-  writeCache(key, result);
-  if (body.refine && PHOTO_CONFIG.samples === 'fast') {
-    // The quiet second opinion: majority of the fast answer and two from the stronger model.
-    postBusyAware(PHOTO_CONFIG.endpoint, { image: dataUrl, samples: 'refine', hint: ctx.hint || '', plateCm: ctx.plateCm || null, usual: ctx.usual || [] }, { p })
-      .then(x => x.json()).then(b => {
-        p.guard(); // the double-check belongs to the account that sent the photo
-        const better = consensus([...first, ...(b.samples || [])]);
-        writeCache(key, better);
-        onRefined?.({ ...better, refined: true, dataUrl, hash, quality });
-      }).catch(() => {});
-  }
-  return { ...result, cached: false, refining: !!body.refine, dataUrl, hash, quality };
+  const result = consensus(first), wantsCheck = !!body.refine && PHOTO_CONFIG.samples === 'fast';
+  writeCache(key, result, wantsCheck ? 'pending' : 'verified', first);
+  // The quiet second opinion: majority of the fast answer and two from the stronger model.
+  if (wantsCheck) secondCheck({ key, firstSamples: first, dataUrl, hash, quality, ctx, p, job: typeof body.job === 'string' ? body.job : null }, onRefined, onFailed);
+  return { ...result, cached: false, refining: wantsCheck, checked: !wantsCheck, dataUrl, hash, quality };
 }
 
 /**

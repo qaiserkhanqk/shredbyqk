@@ -161,7 +161,7 @@ check('server gate from a profile row: unanswered and no age are closed', suppGa
 {
   const now = Date.parse('2026-12-14T10:00:00+04:00'), posted = [];
   const rows = [{ id: 1, sender: 'client', body: 'how much creatine should i take?', created_at: new Date(now - 20e3).toISOString() }];
-  const db = { history: async () => rows.slice(), profile: async () => ({ id: 'c1', coach_id: 'qk', age: 34, sex: 'male' }), coach: async id => ({ id, name: 'Coach', assistant: null }), paused: async () => false, examples: async () => [],
+  const db = { history: async () => rows.slice(), profile: async () => ({ id: 'c1', coach_id: 'qk', age: 34, sex: 'male', ai_chat_ok: true /* 25 Dec 2026, Brief 01 2B: a recorded yes is now always needed */ }), coach: async id => ({ id, name: 'Coach', assistant: null }), paused: async () => false, examples: async () => [],
     post: async r => { posted.push(r); rows.push({ id: rows.length + 100, ...r }); }, flag: async () => {} };
   const ai = async () => '{"reply":"Creatine monohydrate is well studied. Take 5 g a day with water. Train hard and eat enough protein.","handover":false}';
   const out = await serverAnswer('c1', { db, ai, now, searchOn: false, gemini: false });

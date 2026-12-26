@@ -1,0 +1,38 @@
+{
+  "id": "planning-2026-12-25",
+  "kind": "planning",
+  "asOf": "2026-12-25",
+  "note": "PLANNING price sheet. Prices were read from public pages or a dated reference on 25 Dec 2026; each row says where and how sure. Not a quote, not an invoice. No provider contract, region, data-handling term or model availability has been checked from here. Re-check every row before money is committed.",
+  "currency": "USD",
+  "fx": { "PKR": 277.0072, "source": "State Bank of Pakistan weighted average customer exchange rates, 21 October 2026, selling side (the latest found; no December 2026 figure was found)", "asOf": "2026-10-21" },
+  "models": {
+    "routine": { "label": "Claude Haiku 5.5 (claude-haiku-5-5), candidate", "inputPerM": 0.10, "outputPerM": 0.50, "cacheWritePerM": 0.125, "cacheReadPerM": 0.01,
+      "source": "Claude API reference table cached 2026-12-10 (https://platform.claude.com/docs/en/about-claude/pricing). Input and output as listed, for prompts up to 100K tokens. Cache write and read are DERIVED from the documented multipliers (about 1.25x and 0.1x of input), not read from a price row.", "status": "listed price; cache prices derived" },
+    "strong": { "label": "Claude Sonnet 5.6 (claude-sonnet-5-6), candidate", "inputPerM": 2, "outputPerM": 10, "cacheWritePerM": 2.5, "cacheReadPerM": 0.10,
+      "source": "Claude API reference table cached 2026-12-10. Cache read as listed; cache write derived (about 1.25x input).", "status": "listed price; cache write derived" },
+    "gemini-flash-lite": { "label": "Gemini 3.1 Flash-Lite (today's chat model)", "inputPerM": 0.25, "outputPerM": 1.50, "cacheWritePerM": null, "cacheReadPerM": null,
+      "source": "Web search of Google's pricing pages, 25 Dec 2026 (https://ai.google.dev/gemini-api/docs/pricing). Snapshots DISAGREED (0.25 and 0.45 input were both seen).", "status": "UNVERIFIED: conflicting public figures" },
+    "gemini-flash": { "label": "Gemini 3.8 Flash (today's meal-photo model), introductory price to 31 Dec 2026", "inputPerM": 0.75, "outputPerM": 3.75, "cacheWritePerM": null, "cacheReadPerM": null,
+      "source": "Web search of Google Cloud's pricing page, 25 Dec 2026 (https://cloud.google.com/vertex-ai/generative-ai/pricing): introductory 0.75 / 3.75 through 31 December 2026.", "status": "read from a search summary, not the page itself" },
+    "gemini-flash-2027": { "label": "Gemini 3.8 Flash, standard price from 1 Jan 2027", "inputPerM": 1.5, "outputPerM": 7.5, "cacheWritePerM": null, "cacheReadPerM": null,
+      "source": "Same page: standard 1.5 / 7.5 from 1 January 2027. One snapshot contradicted this.", "status": "UNVERIFIED: one conflicting snapshot" }
+  },
+  "stt": { "label": "Groq Whisper Large V3 (candidate)", "perBilledHour": 0.111, "minimumSecondsPerClip": 10,
+    "source": "https://groq.com/pricing and https://console.groq.com/docs/speech-to-text, web search 25 Dec 2026: 0.111 per hour transcribed, at least 10 seconds billed per request.", "status": "read from a search summary" },
+  "tts": { "label": "Google Cloud Text-to-Speech, Standard voices (candidate)", "perMChars": 4, "freeCharsPerBillingAccount": 4000000,
+    "source": "https://cloud.google.com/text-to-speech/pricing, web search 25 Dec 2026: about 4 per million characters after 4 million free a month for Standard voices. Better voices cost more (Neural2 about 16, Chirp 3 HD about 30 per million, 1 million free); figures for those were inconsistent between page versions.", "status": "Standard voice only; the app's selected voice is NOT this one" },
+  "search": { "perCall": 0, "source": "No paid search is switched on.", "status": "assumption" },
+  "routing": { "chatRoutine": "routine", "chatComplex": "strong", "report": "routine", "caption": "routine", "photo": "routine" },
+  "scenarios": {
+    "currentState": { "name": "CURRENT STATE: today's providers, features that exist today",
+      "why": "Token sizes are the BRIEF'S ASSUMPTIONS (3,000 in per chat, 16,000 in per photo request), not measured from today's requests: once the server has counted real usage (GET /health, observed), price that instead. Recipe captions do not exist yet (Brief 02), so zero. Chat speech uses the phone's own recogniser, so no billed transcription. Chat and reports run on Gemini Flash-Lite, photos on Gemini Flash, with no prompt caching. Reading aloud is priced at the Standard-voice rate as a stand-in: the app's selected voice is billed differently and is NOT priced here.",
+      "available": { "captions": false, "voiceIn": false },
+      "routing": { "chatRoutine": "gemini-flash-lite", "chatComplex": "gemini-flash-lite", "report": "gemini-flash-lite", "photo": "gemini-flash" },
+      "photoReuse": { "mode": "none", "share": 0 } },
+    "currentStateJan2027": { "name": "CURRENT STATE from 1 Jan 2027 (photo model at its standard price)",
+      "why": "Same as the current state, with the meal-photo model at the standard price that replaces the introductory one.",
+      "available": { "captions": false, "voiceIn": false },
+      "routing": { "chatRoutine": "gemini-flash-lite", "chatComplex": "gemini-flash-lite", "report": "gemini-flash-lite", "photo": "gemini-flash-2027" },
+      "photoReuse": { "mode": "none", "share": 0 } }
+  }
+}

@@ -161,14 +161,55 @@ export function labelProduct(v = {}) {
 }
 /**
  * My recipe: the whole pot, then how many plates it makes. items: log-style entries ({ name, kcal, protein, carbs, fat, fibre }).
- * Returns a product whose one serving is one plate.
+ * Returns a product whose one serving is one plate, or a DRAFT when something that decides the total is not known.
+ *
+ * 25 Dec 2026 (Brief 01 section 2D). Before this, an ingredient with no calories counted as 0, and a recipe with no
+ * plate count was treated as one plate. Now:
+ *  - a number that is really 0 (water: 0 kcal) is used; a value that is absent, blank or not a number is MISSING;
+ *  - missing calories, protein, carbs or fat on an ingredient, a missing ingredient amount, an unanswered oil question
+ *    and a missing plate count each keep the recipe as a draft with the reason, and no per-plate total is produced;
+ *  - one plate is only assumed when the caller says so explicitly (servings: 1 typed by the person, or singleServing: true);
+ *  - fibre is the one value allowed to be unknown: the recipe is still final and `unknown: ['fibre']` records that the
+ *    fibre figure covers only the ingredients that have one.
+ * oil: undefined = not asked (recipes saved before this date keep working), 'listed' = it is one of the ingredients,
+ *      'none' = the cook said none was used, 'unknown' = used but the amount is not known yet (draft).
  */
-export function recipeProduct({ name, items = [], servings = 1, parts = null } = {}) {
-  const n = Math.max(1, Math.min(40, Math.round(+servings || 1)));
+export const isKnown = v => v !== null && v !== undefined && v !== '' && typeof v !== 'boolean' && Number.isFinite(+v);
+const OIL_ITEM = /\b(oil|ghee|butter|makhan|banaspati|dalda|tel)\b/i;
+export const RECIPE_REASON_TEXT = Object.freeze({
+  yield: 'How many plates the pot makes is not filled in.',
+  amount: 'The amount of an ingredient is missing',
+  nutrient: 'The food values of an ingredient are not known',
+  oil: 'The oil or ghee in the pot is not filled in.',
+});
+/** What stops a recipe total from being final: [{ code: 'yield'|'amount'|'nutrient'|'oil', item?, text }]. Empty = complete. */
+export function recipeGaps({ items = [], servings, singleServing = false, oil } = {}) {
+  const gaps = [], nm = e => String(e?.name || 'an ingredient');
+  if (!(singleServing === true) && !(isKnown(servings) && +servings >= 1)) gaps.push({ code: 'yield', text: RECIPE_REASON_TEXT.yield });
+  items.forEach((e, i) => {
+    const isOil = e?.role === 'oil' || (e?.role == null && OIL_ITEM.test(String(e?.ref?.id || '') + ' ' + String(e?.name || '')));
+    const amountMissing = e?.amountKnown === false || (e?.ref && e.opts && !(isKnown(e.opts.grams) && +e.opts.grams > 0) && !(isKnown(e.opts.servings) && +e.opts.servings > 0));
+    const valuesMissing = ['kcal', 'protein', 'carbs', 'fat'].some(k => !isKnown(e?.[k]));
+    if (isOil && (amountMissing || valuesMissing)) gaps.push({ code: 'oil', item: i, text: `The amount of ${nm(e).toLowerCase()} is not filled in.` });
+    else if (amountMissing) gaps.push({ code: 'amount', item: i, text: `${RECIPE_REASON_TEXT.amount}: ${nm(e)}.` });
+    else if (valuesMissing) gaps.push({ code: 'nutrient', item: i, text: `${RECIPE_REASON_TEXT.nutrient}: ${nm(e)}.` });
+  });
+  if (oil === 'unknown' && !gaps.some(g => g.code === 'oil')) gaps.push({ code: 'oil', text: RECIPE_REASON_TEXT.oil });
+  return gaps;
+}
+export function recipeProduct({ name, items = [], servings, parts = null, singleServing = false, oil } = {}) {
   if (!items.length) return { error: 'Add at least one ingredient.' };
-  const tot = items.reduce((s, e) => ({ kcal: s.kcal + (+e.kcal || 0), protein: s.protein + (+e.protein || 0), carbs: s.carbs + (+e.carbs || 0), fat: s.fat + (+e.fat || 0), fibre: s.fibre + (+e.fibre || 0) }), { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0 });
-  return { code: id('r'), kind: 'recipe', name: String(name || '').trim().slice(0, 60) || 'My recipe', source: `your recipe (${n} plate${n > 1 ? 's' : ''})`,
-    per100: Object.fromEntries(Object.entries(tot).map(([k, v]) => [k, r1(v / n)])), servingG: 100, servingLabel: '1 plate', servings: n, parts: parts || items.map(e => ({ ref: e.ref, opts: e.opts, name: e.name, label: e.label })) };
+  const gaps = recipeGaps({ items, servings, singleServing, oil });
+  const n = singleServing === true && !isKnown(servings) ? 1 : isKnown(servings) && +servings >= 1 ? Math.max(1, Math.min(40, Math.round(+servings))) : null;
+  const title = String(name || '').trim().slice(0, 60) || 'My recipe';
+  const partsOut = parts || items.map(e => ({ ref: e.ref, opts: e.opts, name: e.name, label: e.label, ...(e.role ? { role: e.role } : {}) }));
+  if (gaps.length) return { draft: true, code: id('rd'), kind: 'recipe', name: title, servings: n, per100: null, total: null, reasons: gaps, reason: gaps[0].text,
+    oil: oil ?? null, ...(singleServing === true ? { singleServing: true } : {}), parts: partsOut, items: items.map(e => ({ ...e })) };
+  const tot = { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0 }; let fibreGap = false;
+  for (const e of items) { for (const k of ['kcal', 'protein', 'carbs', 'fat']) tot[k] += +e[k]; if (isKnown(e.fibre)) tot.fibre += +e.fibre; else fibreGap = true; }
+  return { code: id('r'), kind: 'recipe', name: title, source: `your recipe (${n} plate${n > 1 ? 's' : ''})`,
+    per100: Object.fromEntries(Object.entries(tot).map(([k, v]) => [k, r1(v / n)])), servingG: 100, servingLabel: '1 plate', servings: n, parts: partsOut,
+    ...(oil ? { oil } : {}), ...(singleServing === true ? { singleServing: true } : {}), ...(fibreGap ? { unknown: ['fibre'] } : {}) };
 }
 /** Your own foods that match a search (every word in the name). */
 export function findCustom(list = [], q = '') {

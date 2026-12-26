@@ -58,7 +58,8 @@ export const PERSONAL = {
   'menstrual cycle (the records themselves are in the encrypted Cycle store)': ['cycleFlag'],
   'device imports and exports': ['health', 'healthSaved', 'wear'] /* wear: WHOOP, Oura, Garmin sign-in tokens and status, 23 Dec 2026 */,
   'faith practice': ['faith', 'worship', 'khatam', 'ramadanPins', 'reader'],
-  'coach communications and assigned plans': ['coachProgram', 'assistSaid', 'aiChat', 'askLog'],
+  'coach communications and assigned plans': ['coachProgram', 'assistSaid', 'aiChat', 'askLog', 'chatOutbox', 'chatDraft'], // 25 Dec 2026: messages not yet sent and the half-typed one (js/chatui.js)
+  'travel plans and what the app remembers': ['trips', 'twinMemory'], // 25 Dec 2026: accepted trips (js/trip.js) and dated facts about the member (js/twin-memory.js)
   'scores and board': ['board', 'won', 'scoreCorrections', 'reports'],
 };
 

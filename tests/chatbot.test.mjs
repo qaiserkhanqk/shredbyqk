@@ -38,7 +38,8 @@ check('prompt: never says it is a person', /Never say or suggest you're a person
 
 /* ---- What Muhammad knows ---- */
 // age 30: the server never asks a model for under-18s or an unknown age, on any provider (13 Dec 2026 review, mind.md M03).
-const profile = { id: '00000000-0000-0000-0000-00000000000a', name: 'Sara Ahmed', age: 30, goal: 'lose', weekly_goal: 4, coach_id: '00000000-0000-0000-0000-0000000000c1',
+// Deliberate change, 25 Dec 2026 (Brief 01 2B): the server now always needs a recorded yes to AI replies, so this synthetic adult carries ai_chat_ok.
+const profile = { id: '00000000-0000-0000-0000-00000000000a', name: 'Sara Ahmed', age: 30, ai_chat_ok: true, goal: 'lose', weekly_goal: 4, coach_id: '00000000-0000-0000-0000-0000000000c1',
   food_week: { target: { kcal: 1650, protein: 120 }, daysLogged: 5, avgKcal: 1820, avgProtein: 84, weightPerWeek: -0.3, lastDay: { items: [{ name: 'Roti' }, { name: 'Daal' }] }, focus: ['More protein at breakfast'] },
   scores: { health: 68, nutrition: 55, recovery: 72 }, diet_plan: { meals: [{ name: 'Breakfast', options: [{ items: [{ name: 'Egg', amount: 2 }, { name: 'Roti', amount: 1 }] }] }] },
   care: { pain: ['knee'] }, program: { name: 'Shred Circuit', block: 2 } };
@@ -48,7 +49,8 @@ check('brief: target, logs, trend, plan, scores, health notes', ['1650 kcal', '1
 check('brief: junk in the profile is ignored', profileBrief({ food_week: 'x', scores: 7, care: null }) === '');
 const pr = buildPrompt({ coachName: 'QK', examples: ['Shabash Sara! 4 din gym, zabardast.'], brief, history: [{ sender: 'client', body: 'kya khaun aaj raat?' }] });
 check('prompt: knows the client', pr.system.includes('Name: Sara'));
-check('prompt: QK\'s own words as examples', pr.system.includes('Shabash Sara'));
+// Deliberate change, 25 Dec 2026 (Brief 01 2A): the coach's real messages to other clients no longer go into anyone's prompt. Only lines written for the guide do.
+check('prompt: no real message is used as an example; the written style lines are', !pr.system.includes('Shabash Sara') && /no real person's words/.test(pr.system));
 check('prompt: honest about being AI', /AI assistant/.test(pr.system) && /real person or a bot/.test(pr.system));
 check('prompt: conversation last', pr.user.endsWith("Write Muhammad's next message.") && pr.user.includes('Client: kya khaun aaj raat?'));
 

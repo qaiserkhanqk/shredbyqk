@@ -278,7 +278,7 @@ check('the reader makes no outside call and no app screen uses it yet', !/fetch\
 const sw = read('sw.js'), html = read('index.html');
 const shipped = ['js/ir-camera-entry.js', 'js/ir-rom-adapter.js', 'js/ir-resolve-today.js', 'js/ir-capture-request.js', 'js/ir-range-hold.js', 'js/ir-prescription.js', 'js/ir-entry.js', 'js/ir-camera-ui.js', 'js/rehab-limits.js', 'js/rehab-report-policy.js', 'js/rehab-report-intake.js', 'js/rehab-report-file.js', 'js/rehab-report-text.js'];
 for (const f of shipped) check(`${f} is in the offline list`, sw.includes(`'${f}'`));
-check('the cache name is unchanged', /shred-qk-v334/.test(sw));
+check('the cache name is unchanged', /shred-qk-v336/.test(sw));
 check('the test fixture is not shipped or imported by the app', !/ir-camera-synthetic|synthetic\.mjs/.test(sw + html) && fs.readdirSync(new URL('../js/', import.meta.url)).filter(f => f.endsWith('.js')).every(f => !/ir-camera-synthetic|synthetic\.mjs/.test(read('js/' + f))));
 
 console.log(`ir-camera-rules: ${passes} passed, ${fails} failed`);
