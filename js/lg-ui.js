@@ -6,6 +6,8 @@ import { lgModel, syncBpUrgent } from './lg-model.js';
 import { newestWaist } from './whtr.js'; // 24 Dec 2026: a waist already measured elsewhere is offered here, never the other way round
 import * as SP from './specialist.js';
 import { readLgFlags } from './lg-flags.js';
+import { launchFlag } from './launch-flags.js'; // lgEarlier, bioChange (Longevity roadmap, 25 Dec 2026; both off by default)
+import { visibleTests } from './fitnessage.js'; // the Fitness estimate screen's own saved measurements, offered here (never the other way round)
 import { marker } from './bloods.js';
 import { WHY_DIFFER } from './sleep-insight.js'; // 23 Dec 2026: one line on why Recovery and today's offer can differ
 import { labAsk, DERIVED_NOTE } from './bio-ask.js'; // 23 Dec 2026: what to ask the lab for
@@ -163,13 +165,31 @@ function bioDetail(m, S) {
       <p id="lg4BioMissing">Your report has no ${cov.missing.map(id => esc(L.BIO_LABEL[id])).join(', ')}.</p>${askHTML(cov.missing)}<button type="button" class="cta" data-go="bloods">Add ${esc(L.BIO_LABEL[cov.missing[0]])}</button>`;
   } else if (b.status === 'no-data') body = `<p>Biological Age uses 9 markers from one blood report. Everything else in Longevity works without it.</p>${askHTML(L.BIO_MARKERS)}<button type="button" class="ghost" data-go="bloods">Add blood report</button>`;
   else body = `<p>${esc(b.status === 'conflict' ? 'The same test has two different values for one draw. Open your results and keep the right one.' : b.status === 'ineligible' ? 'This estimate is offered for ages 20 to 84 at the sample date.' : 'One result needs checking against your report before an estimate can be shown.')}</p><button type="button" class="cta" data-go="bloods">Review results</button>`;
+  const changed = b.status === 'ready' && launchFlag('bioChange') ? bioChangeHTML(m.bioChange) : '';
   const hist = m.bioHistory.length ? `<h3 class="lg-sub">Earlier estimates</h3><ul class="lg4-hist">${m.bioHistory.map(p => `<li>${esc(fmtDate(p.date))}: ${p.rounded} (age ${p.ageAtDraw})${b.status !== 'ready' || p.date !== b.sampleDate ? ' · historical' : ''}</li>`).join('')}</ul>` : '';
   const used = col ? `<ul class="small lg4-inputs">${L.BIO_MARKERS.map(id => { const e = col.entries[id]; return `<li>${esc(L.BIO_LABEL[id])}: ${e ? `${esc(e.value ?? e.si)} ${esc(e.unit || marker(id)?.units[0] || '')}` : 'missing'}</li>`; }).join('')}</ul>${Object.keys(col.derived || {}).map(k => `<p class="small muted" data-lg4derived="${k}">${esc(DERIVED_NOTE[k])}</p>`).join('')}` : '';
   const spec = readLgFlags().specialist ? specialistHTML() : '';
   return `${back()}<h2 class="display h2">Biological Age</h2>${body}
     <details class="fold"><summary>How it works</summary><p class="small">It gives the age at which US adults in the study had a similar estimated risk. It is not your personal chance of anything, an organ age or a lifespan. It has not been checked in Pakistan or the UAE.</p>
       <p class="small muted">Method: clinical PhenoAge (Levine 2018, PMID 29676998; Liu 2018, PMID 30596641, corrected 2019; ${esc(L.BIO_METHOD)}-${esc(L.BIO_VERSION)}). No blood-based age has been shown to guide care for one person (PMIDs 37657418, 38355974).</p>${used}</details>
-    ${hist}${spec}${hideBtn('bio')}`;
+    ${changed}${hist}${spec}${hideBtn('bio')}`;
+}
+/** "What changed since your last estimate" (js/lg-core.js bioChange; switch bioChange). Names and directions only: the
+ *  two estimates are the ones already listed under "Earlier estimates"; no other number is shown. */
+export const BIO_CHANGE_NOTE = 'This shows which results moved the formula, not why a result changed. Two blood tests differ a little for ordinary reasons, so a small move is not a change in your body.';
+export function bioChangeHTML(ch) {
+  if (!ch) return '';
+  const names = xs => xs.map(x => esc(x.label)).join(', ');
+  const est = ch.estimate.from === ch.estimate.to ? `stayed at ${ch.estimate.to}` : `went from ${ch.estimate.from} to ${ch.estimate.to}`;
+  return `<section class="lg4-change" id="lg4BioChange"><h3 class="lg-sub">What changed since your last estimate</h3>
+    <p class="small" id="lg4BioChangeLine">Between ${esc(fmtDate(ch.from))} and ${esc(fmtDate(ch.to))} the estimate ${est}.</p>
+    <ul class="small lg4-hist">
+      ${ch.up.length ? `<li data-lg4ch="up"><b>Pushed it up</b> (biggest first): ${names(ch.up)}.</li>` : ''}
+      ${ch.down.length ? `<li data-lg4ch="down"><b>Pushed it down</b> (biggest first): ${names(ch.down)}.</li>` : ''}
+      ${ch.same.length ? `<li data-lg4ch="same"><b>No change</b>: ${names(ch.same)}.</li>` : ''}
+      ${ch.ageYears > 0 ? `<li data-lg4ch="age">You were ${ch.ageYears} year${ch.ageYears === 1 ? '' : 's'} older at the second sample. In this method each year of age adds to the estimate on its own.</li>` : ''}
+    </ul>
+    <p class="small muted" id="lg4BioChangeNote">${esc(BIO_CHANGE_NOTE)}</p></section>`;
 }
 function specialistHTML() {
   // 22 Dec 2026 (one-phone brief §7; rules in js/specialist.js): optional and private, real imports off while safeguards
@@ -207,38 +227,72 @@ export function waistOffer(S, now = Date.now(), maxDays = 30) {
   const d = new Date(w.at), date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   return { cm: w.cm, date };
 }
+/** Age, waist and resting pulse from the member's latest estimate on the Fitness estimate screen (S.fitage), offered as
+ *  the starting values here. One direction, like waistOffer: nothing typed on this private screen goes back, and
+ *  nothing is saved until she taps Save. [J] 30 days, the same window as waistOffer. Five-star roadmap gap 7. */
+export function fitOffer(S, now = Date.now(), maxDays = 30) {
+  let t = null; try { t = visibleTests(S, now).at(-1) || null; } catch { t = null; }
+  if (!t || now - t.at > maxDays * 864e5) return null;
+  const d = new Date(t.at), date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const num = (v, lo, hi) => (typeof v === 'number' && v >= lo && v <= hi ? v : null);
+  const out = { age: Number.isInteger(t.age) ? t.age : null, waistCm: num(+t.waist, 50, 200), rhr: num(+t.rhr, 30, 130), date }; // the ranges js/lg-core.js fitnessAge accepts
+  return out.age == null && out.waistCm == null && out.rhr == null ? null : out;
+}
+const fitNote = (o, used) => (o && used ? `<p class="small muted" data-lgfitfrom>Filled in from your Fitness estimate of ${esc(fmtDate(o.date))}. Change anything that is wrong; nothing is saved until you save.</p>` : '');
+const fitUse = o => `<p class="small" data-lgfitnewer>You measured again on ${esc(fmtDate(o.date))} on the Fitness estimate screen. <button type="button" class="linkbtn" data-lg4fituse="1" data-age="${o.age ?? ''}" data-waist="${o.waistCm ?? ''}" data-rhr="${o.rhr ?? ''}">Use those measurements here</button> Nothing is saved until you save.</p>`;
+/** "Earlier results" (switch lgEarlier). Each line repeats what was saved on that day; newest first; no comparison. */
+const SETTING_WORD = { clinic: 'clinic', 'home-protocol': 'home cuff' };
+export function earlierHTML(kind, rows = [], labels = {}, version = kind === 'fit' ? L.FIT_VERSION : kind === 'met' ? L.MET_VERSION : null) {
+  const xs = (Array.isArray(rows) ? rows : []).filter(r => r && r.date).slice().reverse(); if (!xs.length) return '';
+  const line = r => kind === 'fit' ? `${r.band ? esc(r.band) : 'No age group shown'} · estimated fitness ${esc(r.ecrf)} mL/kg/min${r.waistCm != null ? ` · waist ${esc(r.waistCm)} cm` : ''}${r.rhr != null ? ` · resting pulse ${esc(r.rhr)}` : ''}`
+    : kind === 'bp' ? `${esc(r.sys)}/${esc(r.dia)} mmHg${r.setting ? ` · ${SETTING_WORD[r.setting]}` : ''}${r.dated ? '' : ' · saved that day, no date given for the reading'}`
+    : `${r.n} of 5 checked · ${r.k} flagged${r.flagged?.length ? ` (${r.flagged.map(k => esc(labels[k] || k)).join(', ')})` : ''}`;
+  const title = kind === 'fit' ? 'Earlier results' : kind === 'bp' ? 'Earlier blood pressure readings' : 'Earlier results of the five checks';
+  // A row kept under an earlier version of the method is still the member's record, and is marked so it is not read
+  // as comparable with today's.
+  const old = r => (version && r.version && r.version !== version ? ' · worked out with an earlier method' : '');
+  return `<details class="fold" id="lg4Earlier_${kind}"><summary>${title} (${xs.length})</summary><ul class="small lg4-hist">${xs.map(r => `<li data-lg4earlier="${esc(r.date)}">${esc(fmtDate(r.date))}: ${line(r)}${old(r)}</li>`).join('')}</ul>
+    <p class="small muted" style="margin:0">Your own saved results, kept on this phone. The list compares nothing and is not a trend.</p></details>`;
+}
 const waistNote = o => (o ? `<p class="small muted" data-lgwaistfrom>Waist filled in from your measurement on ${esc(fmtDate(o.date))}. Change it if it is wrong; nothing is saved until you save.</p>` : '');
 function fitDetail(m, S) {
-  const f = m.fit, i0 = S.lg?.fit || {}, wo = i0.waistCm == null ? waistOffer(S) : null, i = wo ? { ...i0, waistCm: wo.cm } : i0, a = i.activity || {};
+  const f = m.fit, i0 = S.lg?.fit || {}, wo = i0.waistCm == null ? waistOffer(S) : null;
+  // One Fitness Age record (gap 7): an empty form starts from the Fitness estimate screen's latest measurements; a saved
+  // form that is older than them offers them with one tap. Either way nothing is stored until Save.
+  const fo = fitOffer(S), empty = i0.age == null && i0.waistCm == null && i0.rhr == null, pre = empty && fo ? fo : null;
+  const newer = !empty && fo && (!i0.date || fo.date > i0.date) && (fo.age !== i0.age || fo.waistCm !== i0.waistCm || fo.rhr !== i0.rhr) ? fo : null;
+  const i = { ...i0, ...(wo ? { waistCm: wo.cm } : {}), ...(pre ? { age: pre.age ?? i0.age, rhr: pre.rhr ?? i0.rhr, ...(wo ? {} : { waistCm: pre.waistCm ?? i0.waistCm }) } : {}) }, a = i.activity || {};
   const res = f.status === 'ready' ? `<p><b>${esc(f.detail.band ? f.detail.band.label : 'Age comparison not available')}</b></p>
       <p class="small muted">Estimated aerobic fitness ${f.detail.ecrf.toFixed(1)} mL/kg/min on ${esc(fmtDate(f.sampleDate))}, age ${f.detail.age}. ${f.detail.outsideOutcomeAges ? 'The study linking this estimate to health was in adults 30 to 74.' : ''}</p>` : '';
   const num = (id, label, v, extra = '') => `<label class="field">${label}<input id="${id}" type="number" inputmode="decimal" value="${v ?? ''}" ${extra}></label>`;
   return `${back()}<h2 class="display h2">Fitness Age</h2>${res}
     <p class="small">Five answers estimate your aerobic fitness and compare it with healthy adults' averages by age group. No hard exercise test needed.</p>
-    <div class="grid2">${num('lg4FAge', 'Your age today', i.age, 'min="20" max="110" step="1"')}${num('lg4FWaist', 'Waist (cm), tape at the navel', i.waistCm)}${num('lg4FRhr', 'Resting pulse, sitting 5 min', i.rhr)}</div>${waistNote(wo)}
+    <div class="grid2">${num('lg4FAge', 'Your age today', i.age, 'min="20" max="110" step="1"')}${num('lg4FWaist', 'Waist (cm), tape at the navel', i.waistCm)}${num('lg4FRhr', 'Resting pulse, sitting 5 min', i.rhr)}</div>${waistNote(wo)}${fitNote(pre, pre && (pre.age != null || pre.rhr != null || (!wo && pre.waistCm != null)))}${newer ? fitUse(newer) : ''}
     <fieldset class="lg4-fs"><legend class="small">In a usual week over the past year</legend><div class="grid2">
       ${num('lg4FMd', 'Days with 30+ min moderate activity', a.modDays, 'min="0" max="7"')}${num('lg4FMm', 'Minutes on those days', a.modMinPerDay)}
       ${num('lg4FVd', 'Days with 20+ min hard activity', a.vigDays, 'min="0" max="7"')}${num('lg4FVm', 'Minutes on those days', a.vigMinPerDay)}</div></fieldset>
     <button type="button" class="cta" data-lg4fit="save">Save and estimate</button>
+    ${launchFlag('lgEarlier') ? earlierHTML('fit', S.lg?.fitHistory) : ''}
     ${gripHTML(m)}
     <details class="fold"><summary>How it works</summary><p class="small">Your answers give an estimated fitness. It is compared with healthy Norwegian adults of your sex, and the nearest age group is shown. It is not a medical test and does not clear you for exercise.</p><p class="small muted">Equation: Nauman 2017, Mayo Clinic Proceedings (PMID 27866655), adults 30 to 74. Group averages: Loe 2013, PLoS One (PMID 23691196). Showing the nearest group is our own convention.</p></details>${hideBtn('fit')}`;
 }
 function metDetail(m, S) {
-  const r = m.met, mm0 = S.lg?.metab || {}, wo = mm0.waistCm == null ? waistOffer(S) : null, mm = wo ? { ...mm0, waistCm: wo.cm, waistDate: wo.date } : mm0, t = mm.treat || {};
+  const r = m.met, mm0 = S.lg?.metab || {}, wo = mm0.waistCm == null ? waistOffer(S) : null, mm = wo ? { ...mm0, waistCm: wo.cm, waistDate: wo.date } : mm0, t = mm.treat || {}, refStart = L.waistRefStart(S.lg?.metab, S.profile);
   const tq = (k, label) => `<label class="field">${label}<select id="lg4T_${k}"><option value=""${t[k] == null ? ' selected' : ''}>Not sure</option><option value="yes"${t[k] === true ? ' selected' : ''}>Yes</option><option value="no"${t[k] === false ? ' selected' : ''}>No</option></select></label>`;
   return `${back()}<h2 class="display h2">Metabolic Health</h2>
     ${bpAlertHTML(m)}
     ${r.status === 'ineligible' ? `<p>${r.reason === 'pregnancy' ? 'The five checks are not used during pregnancy. Your results stay in Blood results.' : 'The five checks are for adults.'}</p>` : `<p><b>${esc(r.detail?.label || 'Add your results')}</b></p>${strip(m)}`}
     ${r.detail?.review ? '<p>Three or more checks are flagged. That is worth going through with a clinician.</p>' : ''}
-    ${r.detail?.criteria?.bp?.by === 'treatment' ? '<p class="small">Treatment for blood pressure counts in this method, even when your reading is in range.</p>' : ''}
+    ${r.detail?.criteria?.bp?.by === 'treatment' ? '<p class="small">Taking medicine for blood pressure counts in this method, even when your reading is in range.</p>' : ''}
     <p class="small">Fasting triglycerides, HDL and glucose come from your newest confirmed blood draw. Waist and blood pressure should be within 30 days of it.</p>
-    <div class="grid2"><label class="field">Waist reference<select id="lg4Region"><option value="">Not sure</option><option value="south-asian"${mm.region === 'south-asian' ? ' selected' : ''}>South Asian</option><option value="middle-east"${mm.region === 'middle-east' ? ' selected' : ''}>Middle Eastern</option></select></label>
+    <div class="grid2"><label class="field">Waist reference<select id="lg4Region"><option value="">Not sure</option><option value="south-asian"${(mm.region || refStart) === 'south-asian' ? ' selected' : ''}>South Asian</option><option value="middle-east"${mm.region === 'middle-east' ? ' selected' : ''}>Middle Eastern</option></select>${refStart ? '<span class="muted small" id="lg4RegionNote">Started on South Asian because you chose Pakistan at sign-up. Change it if another fits you better. It counts once you save.</span>' : ''}</label>
       <label class="field">Waist (cm)<input id="lg4MWaist" type="number" inputmode="decimal" value="${mm.waistCm ?? ''}"></label><label class="field">Waist date<input id="lg4MWaistD" type="date" value="${mm.waistDate || ''}"></label>
       <label class="field">Blood pressure top<input id="lg4Sys" type="number" value="${mm.bp?.sys ?? ''}"></label><label class="field">Bottom<input id="lg4Dia" type="number" value="${mm.bp?.dia ?? ''}"></label>
       <label class="field">Where measured<select id="lg4BpSet"><option value="">Choose</option><option value="clinic"${mm.bp?.setting === 'clinic' ? ' selected' : ''}>Clinic or clinician</option><option value="home-protocol"${mm.bp?.setting === 'home-protocol' ? ' selected' : ''}>Home, upper-arm cuff, seated, averaged</option></select></label>
       <label class="field">BP date<input id="lg4BpD" type="date" value="${mm.bp?.date || ''}"></label></div>${waistNote(wo)}
     <fieldset class="lg4-fs"><legend class="small">Do you take medicine specifically for…</legend><div class="grid2">${tq('tg', 'High triglycerides')}${tq('hdl', 'Low HDL')}${tq('bp', 'High blood pressure')}${tq('glucose', 'High blood sugar')}</div></fieldset>
     <button type="button" class="cta" data-lg4met="save">Save</button>
+    ${launchFlag('lgEarlier') ? earlierHTML('bp', S.lg?.bpHistory) + earlierHTML('met', S.lg?.metHistory, L.MET_LABEL) : ''}
     <details class="fold"><summary>How it works</summary><p class="small">The five checks of the 2009 harmonised statement (Alberti et al.). Each is flagged, clear or not checked. A missing check is never counted as clear. It is a screen for a clinician to review, not a diagnosis or a percentage.</p></details>${hideBtn('met')}`;
 }
 function recDetail(m) {
@@ -282,7 +336,13 @@ export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Da
       const today = L.localDate(now, tz || deviceTz());
       lg().fit = { age: Number.isInteger(val('lg4FAge')) ? val('lg4FAge') : null, waistCm: val('lg4FWaist'), rhr: val('lg4FRhr'), rhrProtocol: 'seated-rest', date: today,
         activity: { modDays: val('lg4FMd'), modMinPerDay: val('lg4FMm'), vigDays: val('lg4FVd'), vigMinPerDay: val('lg4FVm') } };
+      // Gap 2 (25 Dec 2026): a ready estimate is also kept as one dated row, so the next save no longer erases it.
+      try { const row = L.fitRow(lgModel(S, { now, tz: tz || S?.profile?.tz || deviceTz() }).fit, lg().fit); if (row && !L.repeatsLast(lg().fitHistory, row, ['ecrf', 'band', 'age', 'waistCm', 'rhr'])) lg().fitHistory = L.keepDated(lg().fitHistory, row); } catch (e) { console.warn('fit history', e); }
       save(); rerender(); return;
+    }
+    if (t.dataset.lg4fituse) { // fills the boxes only; Save is still the member's own tap
+      for (const [id, k] of [['lg4FAge', 'age'], ['lg4FWaist', 'waist'], ['lg4FRhr', 'rhr']]) { const el = host.querySelector('#' + id); if (el && t.dataset[k] !== '') el.value = t.dataset[k]; }
+      t.closest('[data-lgfitnewer]')?.replaceChildren(document.createTextNode('Filled in. Check the numbers, then save.')); host.querySelector('#lg4FAge')?.focus(); return;
     }
     if (t.dataset.lg4grip) {
       const kg = val('lg4GripKg'), reg = host.querySelector('#lg4GripRegion')?.value || null, err = host.querySelector('#lg4GripErr');
@@ -299,6 +359,10 @@ export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Da
         bp: { sys: val('lg4Sys'), dia: val('lg4Dia'), setting: host.querySelector('#lg4BpSet')?.value || null, date: host.querySelector('#lg4BpD')?.value || null },
         treat: { tg: tv('tg'), hdl: tv('hdl'), bp: tv('bp'), glucose: tv('glucose') } };
       try { syncBpUrgent(S, { now, tz: tz || S?.profile?.tz || deviceTz() }); } catch (e) { console.warn('bp urgent', e); } // a very high reading closes exercise promotion before the save
+      // Gap 2 (25 Dec 2026): the reading and the five-check count are also kept as dated rows. After the safety sync, and
+      // never instead of it: the list is a record, it decides nothing.
+      try { const today = L.localDate(now, tz || S?.profile?.tz || deviceTz()), b = L.bpRow(lg().metab.bp, today); if (b && !(L.repeatsLast(lg().bpHistory, b, ['sys', 'dia', 'setting']) && !b.dated)) lg().bpHistory = L.keepDated(lg().bpHistory, b);
+        const mr = L.metRow(lgModel(S, { now, tz: tz || S?.profile?.tz || deviceTz() }).met, today); if (mr && !L.repeatsLast(lg().metHistory, mr, ['k', 'n', 'flagged'])) lg().metHistory = L.keepDated(lg().metHistory, mr); } catch (e) { console.warn('met history', e); }
       save(); rerender(); return;
     }
     if (t.dataset.lg4bpsym) { const bp = lg().metab?.bp; if (bp) bp.symptoms = t.dataset.lg4bpsym === 'yes'; try { syncBpUrgent(S, { now, tz: tz || S?.profile?.tz || deviceTz() }); } catch (e) { console.warn('bp urgent', e); } save(); rerender(); return; }

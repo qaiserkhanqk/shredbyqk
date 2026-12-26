@@ -395,6 +395,26 @@ export function mergeResults(log = [], incoming = [], { correct = false, now = D
 /** The days results were taken on, oldest first. */
 export const reportDays = (log = []) => [...new Set(usableLog(log).map(e => dayKey(e.at)))].sort();
 
+/* ---------- One rule for "about the same" (five-star roadmap, Longevity gap 9, 25 Dec 2026) ---------- */
+// Before this, the app had two lines for the same idea: an arrow beside a result said "about the same" within 2% of the
+// earlier value (this file, js/bloods-ui.js, js/bloodreport.js, js/doctor-summary.js), while "How your results are
+// moving" and the day plan's blood signal said "steady" within 5% (js/bloodsplan.js). A 3% move was "up" on one card
+// and "steady" on the next. Now every one of them reads SAME_SHARE through sameAs() / moveDir() below.
+//
+// What is published: two results from one person differ through ordinary biology and the lab's own measurement
+// error, and the size of a real change is a "reference change value" worked out PER TEST from both (Fraser CG.
+// Reference change values. Clin Chem Lab Med 2011;50(5):807-12, PMID 21958344, doi:10.1515/CCLM.2011.733; record
+// opened in PubMed on 25 Dec 2026). That paper gives the method, not one percentage for every test.
+// What is ours: SAME_SHARE = 5% of the earlier value, for every test, is [J] OUR JUDGEMENT. It is not a reference
+// change value (those run from a few per cent to tens of per cent by test) and a clinician should set them per test.
+// 5% was kept over 2% because it is the more cautious line: it claims a movement less often. It only decides the
+// words "up", "down", "about the same" and "steady". It never decides a band, an alert or a plan change.
+export const SAME_SHARE = 0.05;
+/** Are two stored values of one test "about the same"? (both in the stored SI unit) */
+export const sameAs = (prevSi, nowSi) => Math.abs(nowSi - prevSi) <= Math.max(Math.abs(prevSi) * SAME_SHARE, 1e-9);
+/** 'same' | 'up' | 'down' from the earlier value to the newer one. The number only: never "better" or "worse". */
+export const moveDir = (prevSi, nowSi) => (sameAs(prevSi, nowSi) ? 'same' : nowSi > prevSi ? 'up' : 'down');
+
 /**
  * "Changed since last report": every test on the most recent report day that also has an earlier result.
  * moved: it crossed the range (within → above, …). Tests that moved come first, then the biggest relative changes.
@@ -411,7 +431,7 @@ export function changesSinceLast(log = [], sex) {
     const m = marker(now.id), change = now.si - prev.si, pct = prev.si ? change / prev.si : 0;
     const before = whereIn(prev.si, rangeFor(prev, sex)), after = whereIn(now.si, rangeFor(now, sex));
     if (!from || dayKey(prev.at) > from) from = dayKey(prev.at);
-    items.push({ marker: m, prev, now, change, pct, dir: Math.abs(pct) < 0.02 ? 'same' : change > 0 ? 'up' : 'down', before, after, moved: !!(before && after && before !== after) });
+    items.push({ marker: m, prev, now, change, pct, dir: moveDir(prev.si, now.si), before, after, moved: !!(before && after && before !== after) });
   }
   if (!items.length) return null;
   items.sort((a, b) => (b.moved - a.moved) || Math.abs(b.pct) - Math.abs(a.pct));

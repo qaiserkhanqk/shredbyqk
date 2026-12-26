@@ -10,11 +10,13 @@ import * as BP from './bloodsplan.js';
 import * as OWN from './owner.js';
 import * as SUPP from './supplements.js';
 import { reportPlanHTML, onContextClick } from './bloods-report-plan-ui.js'; // "Your plan from this report" (23 Dec 2026)
+import { bloodsMinor, MINOR_HOLD } from './bloods-age.js'; // under-18s: holds stay, adult plan ideas do not show or apply (25 Dec 2026)
 import { openAssistant } from './chatui.js'; // one support entry: Talk to Muhammad (journey brief §2 step 10; #chatFab is retired, 20 Dec 2026)
 
 const DEMO_KEY = 'qk_coach_bloodplan', LOCAL_ID = 'this-phone';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let H = null; // { S(), LIB, persist(), cloud(), ctx(), onChange(), go(tab), toast(t) }
+const minor = () => !!H && bloodsMinor(H.S().profile);
 
 export function initBloodsPlan(host) {
   H = host;
@@ -81,7 +83,7 @@ export function update() {
 
 /** Today's session with the bloods training changes in (dayItems in js/app.js). */
 export function forToday(items) {
-  if (!H || !items || !H.S().bloodPlan) return items;
+  if (!H || !items || !H.S().bloodPlan || minor()) return items; // under 18: no plan change from a blood result (the urgent hold below still applies)
   return BP.forSession(items, H.S().bloodPlan, H.LIB, H.ctx?.() || {}).items;
 }
 /** The day's adjustment with the urgent-result hold (no added sets that week). */
@@ -155,6 +157,10 @@ function nudgeHTML(n) {
     <div class="btn-row"><button class="ghost" type="button" data-bp="never">Stop these reminders</button><button class="ghost" type="button" data-bp="later">Remind me next month</button><button class="cta" type="button" data-bp="upload">Upload results</button></div></div>`;
 }
 function homeHTML() {
+  // Under 18: no plan card and no "upload results" reminder. What stays is the message an urgent result gives an adult
+  // on Home: see your doctor, and no increase in training. The safety banner on Home is separate (js/bloodalerts-ui.js).
+  if (minor()) return BP.holdActive(H.S().bloodPlan) ? `<div class="card stack" id="bpMinorHold" style="gap:6px"><span class="eyebrow">Blood results</span><b>Please see your doctor about your blood result</b>
+    <p class="small" style="margin:0">${esc(MINOR_HOLD)}</p><div class="btn-row"><button class="ghost" type="button" data-bp="upload">Open blood results</button></div></div>` : '';
   const S = H.S(), w = S.bloodPlan, card = w && BP.openCard(w);
   if (card) return cardHTML(w, card);
   const n = BP.nudgeDue(S); if (!n) return '';
@@ -165,6 +171,7 @@ function trainHTML() {
   const S = H.S(), w = S.bloodPlan; if (!w) return '';
   const lines = [];
   if (BP.holdActive(w)) lines.push('No increase this week: please see your doctor about your blood result first.');
+  if (minor()) return lines.length ? `<div class="bp-train stack" style="gap:2px">${lines.map(l => `<p class="muted small" style="margin:0">${esc(l)}</p>`).join('')}</div>` : ''; // under 18: the hold line only
   const ch = BP.applied(w).filter(c => c.area === 'training');
   if (ch.length) lines.push(`From your bloods plan: ${[...new Set(ch.map(c => c.text.toLowerCase()))].join('; ')}.`);
   lines.push(...BP.todayNotes(w));
@@ -172,7 +179,7 @@ function trainHTML() {
 }
 /** "Your plan changes from bloods" on the Bloods page. */
 export function bloodsHTML() {
-  if (!H) return '';
+  if (!H || minor()) return '';
   const S = H.S(), w = S.bloodPlan, ch = w ? BP.active(w) : [], card = w && BP.openCard(w);
   const tips = BP.foodBias(S).tips;
   const pv = card ? '' : previewHTML(S); // the open card already carries the preview
@@ -207,13 +214,13 @@ function suppCardHTML(c, hidden, coached) {
     <div class="btn-row">${coached ? `<button type="button" class="ghost" data-bpcoach="${esc(c.name)}">Message your coach</button>` : ''}<button type="button" class="linkbtn" data-bpsupp="hide" data-id="${esc(c.id)}">Hide</button></div></li>`;
 }
 export function suppsHTML() {
-  if (!H) return '';
+  if (!H || minor()) return '';
   const S = H.S(), cards = suppCards(S); if (!cards.length) return '';
   if (cycleStatus === undefined) loadCycle();
   const hid = S.bloodPlan?.suppHidden || {}, coached = !!S.cloud?.coach;
   return `<div class="card stack" id="bpSupps"><b>Food and supplements from your results</b>
     <ul class="bp-list">${cards.map(c => suppCardHTML(c, !!hid[c.id], coached)).join('')}</ul>
-    <p class="muted small" style="margin:0">Supplements support a good diet; they help top up, they don't treat anything.${SUPP.supplementsCommercialLink ? '' : ''}</p></div>`;
+    <p class="muted small" style="margin:0">Supplements support a good diet. They top up what food leaves short; they are not a medicine.${SUPP.supplementsCommercialLink ? '' : ''}</p></div>`;
 }
 function loadCycle() {
   cycleStatus = null;
@@ -244,7 +251,7 @@ export async function syncReminder() {
   if (!H) return;
   try {
     LNX ||= await import('./localnotify.js');
-    const S = H.S(), items = H.notifyOff?.() ? [] : BP.nudgePlan(S);
+    const S = H.S(), items = H.notifyOff?.() || minor() ? [] : BP.nudgePlan(S); // under 18: no blood-test reminder
     await LNX.syncChannel('bloods', items);
     const shown = S.remindShown?.bloods || [], next = await LNX.showDue('bloods', items, shown);
     if (next !== shown) { (S.remindShown ||= {}).bloods = next; H.persist(); }

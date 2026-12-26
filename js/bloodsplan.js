@@ -25,6 +25,7 @@ import { effectsFor } from './bloods-context.js'; // the sample's own context ca
 import { lifeStage } from './lifestage.js'; // the one life-stage answer (23 Dec 2026, female brief)
 import { healthFlagsOf } from './health-profile.js';
 import { setUrgent, clearUrgent, urgentOpen } from './exercise-safety.js'; // 25 Dec 2026: the one neutral urgent-finding record the activity gate reads
+import { bloodsMinor } from './bloods-age.js'; // under-18s: no plan idea from an adult rule (25 Dec 2026); urgent results and holds are untouched
 import { syncHeld } from './bloods-guards.js'; // declared conditions hold a suggestion behind "ask first" (23 Dec 2026)
 
 const DAY = 864e5, WEEK = 7 * DAY;
@@ -136,7 +137,9 @@ export function retireLegacyFerritin(w) {
   });
   return changed;
 }
-/** A result older than this never changes the plan or suggests a supplement: it is due for a retest instead. */
+/** A result older than this never changes the plan or suggests a supplement: it is due for a retest instead.
+ *  [J] one year is our judgement: a cautious cut that only ever STOPS a suggestion. Urgent results are exempt (they
+ *  keep their route however old). No source; a clinician should set it per test. */
 export const STALE_DAYS = 365;
 /**
  * The latest saved result for one marker under this file's rule, for any screen that reads a single value (Food's
@@ -306,6 +309,7 @@ export function extraction(e) {
  */
 export function preview(S, { approved = ruleApproved } = {}) {
   if (typeof approved !== 'function') approved = ruleApproved;
+  if (bloodsMinor(S?.profile)) return null; // under 18: no plan preview from adult rules
   const w = S?.bloodPlan, waiting = pendingChanges(w); if (!waiting.length) return null;
   const log = logOf(S), sex = sexOf(S), items = new Map();
   for (const c of waiting) {
@@ -377,6 +381,7 @@ export const changeText = c => c.coachNote ? `${c.text}. Your coach: ${c.coachNo
  */
 export function foodBias(S, { diet, has = () => true, approved = ruleApproved } = {}) {
   const d = diet || S?.food?.planAnswers?.diet || S?.profile?.diet || 'all', out = { prefer: new Set(), less: new Set(), dishes: [], avoid: [], tips: [] };
+  if (bloodsMinor(S?.profile)) return out; // under 18: blood results do not re-order meals
   for (const c of applied(S?.bloodPlan, approved)) {
     if (c.area !== 'food') continue;
     const a = RULE[c.rule] && [...(RULE[c.rule][c.side]?.borderline || []), ...(RULE[c.rule][c.side]?.out || [])].find(x => x.id === c.action); if (!a) continue;
@@ -467,6 +472,11 @@ export function forSync(S) {
   // the person switches it on themselves (S.profile.shareBloods === true, with shareBloodsAt). No choice yet = off.
   // This replaces the 13 Dec default of on-unless-switched-off.
   if (S?.profile?.shareBloods !== true) return { status: 'private', results: [], changes: [], hold: null };
+  // Under 18 (js/bloods-age.js, 25 Dec 2026): no band, reason or plan idea from an adult rule goes to a coach. The one
+  // thing kept, for a member who had switched sharing on, is the training hold itself (a date, no marker or value), so
+  // a coach does not add load while an urgent result is open. The Bloods page no longer offers the sharing switch to an
+  // under-18, so this is also what stops an old "on" from sending adult readings.
+  if (bloodsMinor(S?.profile)) return { status: 'private', results: [], changes: [], hold: holdActive(S?.bloodPlan) ? S.bloodPlan.holdUntil : null };
   // Coach linking alone does not authorise disclosing a private marker.
   const publicLog=logOf(S).filter(e=>e.id!=='ferritin');
   if(!publicLog.length && !holdActive(S?.bloodPlan))return {status:'never',results:[],changes:[],hold:null};
@@ -551,6 +561,7 @@ export function retestsDue(S, now = Date.now()) {
  */
 export function nudgeDue(S, now = Date.now()) {
   const w = S?.bloodPlan || blank(), ask = w.ask || {};
+  if (bloodsMinor(S?.profile)) return null; // under 18: no reminder to upload or repeat a blood test
   if (ask.stopped) return null;
   if (ask.until && now < ask.until) return null;
   if (ask.lastAt && now - ask.lastAt < NUDGE.everyDays * DAY && B.dayKey(ask.lastAt) !== B.dayKey(now)) return null;
@@ -632,7 +643,7 @@ export function getBloodsSignals(S, now = Date.now()) {
     // different side of the range is a conflict. Neither sets a supplement dose (js/supplements.js doseGate, lab).
     const sameDay = xs.filter(x => x !== last && B.dayKey(x.at) === B.dayKey(last.at)), conflict = held.has(last) || sameDay.some(x => { const [b2, s2] = bandOf(x); return b2 !== band || s2 !== side; });
     if (held.has(last)) { band = 'none'; side = null; } // two different values for one sample: neither is read as in or out of range
-    const d = prev ? last.si - prev.si : null, eps = Math.abs(prev?.si || 0) * 0.05;
+    const d = prev ? last.si - prev.si : null, eps = Math.abs(prev?.si || 0) * B.SAME_SHARE; // the one "about the same" rule (js/bloods.js)
     // value and unit always belong together: the number as on the report, in its unit; si / siUnit is the stored number
     // (13 Dec 2026 review, clinical.md units: 12 ng/mL showed as 29.952 "ng/mL"). previous is shown in the same unit.
     const now_ = B.shown(last), prevValue = prev ? B.show(m, now_.unit, prev.si) : null;
@@ -651,7 +662,7 @@ export function getBloodsSignals(S, now = Date.now()) {
 //    brain signal already used; it is not a per-marker reference change value. A clinician should set those.
 //  • female sex hormones taken in different cycle phases, and cortisol at different times of day, are not compared.
 //  • the app never extrapolates to a future value: with two or three points that would be a guess.
-export const TRAJ = Object.freeze({ steady: 0.05, historyMax: 60 });
+export const TRAJ = Object.freeze({ steady: B.SAME_SHARE, historyMax: 60 }); // steady: the one shared rule (js/bloods.js SAME_SHARE, 5% [J]); historyMax: [J] a storage bound
 export const TRAJ_WORD = Object.freeze({ improving: 'Improving', steady: 'Steady', worsening: 'Worsening', crossed: 'Changed side', 'no-range': 'Needs the lab\'s range', 'not-comparable': 'Not comparable' });
 const fmtDay = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const outside = (e, r) => (r.lo != null && e.si < r.lo ? (r.lo - e.si) / Math.abs(r.lo || 1) : r.hi != null && e.si > r.hi ? (e.si - r.hi) / Math.abs(r.hi || 1) : 0);

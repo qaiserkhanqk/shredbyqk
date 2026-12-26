@@ -35,7 +35,7 @@ import { progressionGuard } from './rehab-guard.js'; // 23 Dec 2026: asked at th
 import * as TLEARN from './train-learn.js'; // swaps she keeps and the session length she finishes (learning, small and reversible) // beginner, sore areas, rehab and condition guards for training (23 Dec 2026)
 import { healthFlagsOf, healthFlagMap } from './health-profile.js';
 import * as R1 from './readyone.js';
-import { initUrCards } from './ur-cards.js'; // Urdu for the cards added 22–23 Dec 2026; follows the language chosen on Nutrition or in Me
+import { initUrCards, urduReviewNote } from './ur-cards.js'; // Urdu for the cards added 22–23 Dec 2026; follows the language chosen on Nutrition or in Me
 import { plainError } from './ease-errors.js'; // no raw error text in a notice (23 Dec 2026)
 import * as morningFlowUI from './morning-flow-ui.js'; // one morning flow: body, mood and period asked once (23 Dec 2026)
 import { addJump, mergeJumps } from './jumps.js';
@@ -143,7 +143,7 @@ import { TrackHUD } from './hud.js';
 import * as rewards from './rewards.js';
 import * as prog from './progression.js';
 import * as brief from './brief.js';
-import { icsFor, trainAlertNow, trainSchedule, trainMissCount, noReminderTime, TRAIN_ID_BASE, TRAIN_MAX } from './reminders.js';
+import { icsFor, trainAlertNow, trainSchedule, trainMissCount, noReminderTime, TRAIN_ID_BASE, TRAIN_MAX, faithWindows, faithShift } from './reminders.js';
 import * as EXP from './experiment.js';
 import { notifyLevel, setCyclePeriods } from './signals.js';
 import * as cycleCareUI from './cycle-care-ui.js'; // one card for a hard cycle day (23 Dec 2026)
@@ -203,6 +203,7 @@ import * as learnMod from './learn.js';
 import * as mindMod from './mind.js';
 import { GAMES as BRAIN_GAMES, LAB as BRAIN_LAB, speedProgram } from './brain.js';
 import * as LNX from './localnotify.js';
+import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026, Pakistan and UAE fit)
 import * as RA from './restactivity.js';
 let readerUI = null, readerLoaded = null;
 const readerMod = () => (readerUI ||= retryImport(brainMod().then(() => import('./reader.js')), () => { readerUI = null; }).then(m => { m.initReader({ S, persist: () => persist(), toast: m => toast(m) }); return (readerLoaded = m); }));
@@ -255,6 +256,7 @@ import * as askUI from './trainask-ui.js'; // "Did you train today?" (learning o
 import * as cnUI from './connections-ui.js'; // how things connect: low ferritin first (js/connections.js)
 import * as bpUI from './bloodsplan-ui.js'; // blood results → plan changes (js/bloodsplan.js), same loop as the weak links
 import { initBloodsSignup } from './bloods-signup.js'; // optional bloods step at sign-up
+import { bloodsMinor } from './bloods-age.js'; // under-18s: no adult reading of a blood result (25 Dec 2026)
 import { initHormones, getCycleSignals as hormonesCycleSignals } from './hormones-ui.js'; // hormone results, home test strips and her own patterns (Bloods page)
 import * as runMod from './running.js';
 import * as lockMod from './lock.js';
@@ -585,6 +587,10 @@ const NO_WEBGL = 'This browser can\'t run the pose analysis: it needs graphics a
 const noWebGL = e => e?.message === 'webgl_unavailable';
 try { initMindView(); } catch (e) { console.warn('mind view', e); }
 try { initUrCards({ lang: () => (S.food?.lang === 'ur' ? 'ur' : 'en') }); } catch (e) { console.warn('urdu cards', e); }
+// 25 Dec 2026 (Pakistan and UAE fit): while no native reader has checked the Urdu, a member who chooses it is told so,
+// beside both language switches (Me and Nutrition). js/ur-cards.js holds the status and the line.
+const paintUrduNote = () => { const t = urduReviewNote(S.food?.lang === 'ur' ? 'ur' : 'en'); for (const id of ['pAppLangNote', 'foodLangNote']) { const el = document.getElementById(id); if (el) { el.hidden = !t; el.textContent = t; } } };
+try { document.addEventListener('qk:lang', paintUrduNote); paintUrduNote(); } catch (e) { console.warn('urdu note', e); }
 initBarrier({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), refresh: () => { try { renderToday(); } catch (e) { console.warn('refresh', e); } }, todayChange: () => { const d = S.program && programDay(); if (d?.day) openTodayChange(d); else tab('train'); } });
 initChanged({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), closeSheet: () => closeSheet(), refresh: () => { rawMemo.key = null; try { renderToday(); } catch (e) { console.warn('refresh', e); } },
   todayChange: () => { const d = S.program && programDay(); if (d?.day) openTodayChange(d); else { tab('train'); setTimeout(() => $('#planTime')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); } },
@@ -1250,7 +1256,8 @@ bpUI.initBloodsPlan({ S: () => S, LIB, persist: () => persist(), cloud: () => { 
 cnUI.initConnections({ S: () => S, persist: () => persist(), go: id => tab(id), toast: t => toast(t), onChange: () => { try { renderToday(); } catch {} } });
 askUI.initTrainAsk({ S: () => S, persist: () => persist(), toast: t => toast(t), onChange: () => { try { renderToday(); } catch {} }, decision: () => dayBrainUI.decision() });
 // The daily brain reads blood results and the cycle through these (js/brain-signals.js); without them those rules never fire.
-setBrainProviders({ getBloodsSignals: () => bloodsForBrain(bloodsSignalsOf(S).filter(x=>x.id!=="ferritin" || x.band==="urgent"), S.profile?.sex), getCycleSignals: async () => cycleCareUI.withOffer(cycleForBrain(await hormonesCycleSignals())) });
+// Under 18 (js/bloods-age.js, 25 Dec 2026): only an urgent blood result reaches the day plan; no adult band does.
+setBrainProviders({ getBloodsSignals: () => bloodsForBrain(bloodsSignalsOf(S).filter(x=>(x.id!=="ferritin" || x.band==="urgent") && (!bloodsMinor(S.profile) || x.band==="urgent")), S.profile?.sex), getCycleSignals: async () => cycleCareUI.withOffer(cycleForBrain(await hormonesCycleSignals())) });
 // Cycle care (js/cycle-care-ui.js): Training's one card for a hard cycle day; reads today's entry from the encrypted store.
 cycleCareUI.initCycleCare({ S: () => S, cycle: () => cycleMod(), flags: () => readFlags(), dayKey: t => dayKey(t), changed: () => { persist(); try { renderToday(); } catch { /* not on screen */ } try { renderFood?.(); } catch { /* not on screen */ } },
   deficit: () => { try { const t = N.targets(S.profile), m = N.maintenance(S.profile); return !!(t && m && t.kcal < m.tdee - 100); } catch { return false; } } });
@@ -3749,7 +3756,7 @@ async function checkReminder() {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   // 23 Dec 2026 (Codex regression brief, Phase 6): one decision (js/reminders.js trainAlertNow) that also reads the
   // notification preference; "Off" was obeyed when scheduling on iPhone but not here.
-  if (!trainAlertNow(S, { skip: gateSkip })) return;
+  if (!trainAlertNow(S, { skip: gateSkip, hold: faithHold })) return;
   const rows = planToday().filter(r => r.rx);
   const body = rows.length ? rows.slice(0, 4).map(r => `${r.name}: ${r.line}`).join('\n') : `${todayName()}: ${todayItems().length} exercises. Your weights are set.`;
   const t = LNX.lockText({ title: `Time to train${S.profile.name ? ', ' + S.profile.name : ''}`, body }); // name and plan only by choice (decision H)
@@ -3765,12 +3772,18 @@ async function checkReminder() {
 const nativeLN = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications) || null;
 const trainedDaySet = () => new Set([...S.sessions.filter(x => !x.demo), ...(S.checkins || [])].map(x => new Date(x.at).toDateString()));
 const gateSkip = d => gateNow(d.getTime())?.exercise === false; // the activity gate's answer for that day
+// 25 Dec 2026 (Pakistan and UAE fit): training reminders keep clear of prayer times, Friday prayer and iftar
+// (js/reminders.js faithWindows). Only for a member who switched prayer times on herself, and only while the launch
+// switch faithReminders is on (it ships off). Off, or prayer times off: both answers are "no change".
+const faithOn = () => { try { return !!S.prefs?.prayer?.on && launchFlag('faithReminders'); } catch { return false; } };
+const faithMove = t => { try { return faithOn() ? faithShift(t, faithWindows(prayer.prayerTimes(new Date(t), prayerOpts()), { ramadan: personal.ramadanOn(S.profile, t) })) : { at: t, why: null }; } catch { return { at: t, why: null }; } };
+const faithShiftAt = t => faithMove(t).at, faithHold = t => faithMove(t).why != null;
 const trainMisses = () => trainMissCount(S, { leadMin: EXP.leadNow(S), skip: gateSkip }); // 23 Dec 2026 (Codex P6): a held day is not a miss
 let trainSig = null;
 async function syncTrainReminders(force = false) {
   const LN = nativeLN(); if (!LN) return;
   if (wiping) return;
-  const list = trainSchedule(S, { leadMin: EXP.leadNow(S), skip: gateSkip }).filter(r => !TRIP.remindersQuiet(S, OPP.todayKey(r.at))); // 25 Dec 2026: gym reminders are quiet on the days of a trip the member accepted (js/trip.js) // [] when reminders or notifications are off (23 Dec 2026, Codex P6: the same decision the tests call)
+  const list = trainSchedule(S, { leadMin: EXP.leadNow(S), skip: gateSkip, shift: faithShiftAt }).filter(r => !TRIP.remindersQuiet(S, OPP.todayKey(r.at))); // 25 Dec 2026: gym reminders are quiet on the days of a trip the member accepted (js/trip.js) // [] when reminders or notifications are off (23 Dec 2026, Codex P6: the same decision the tests call)
   const sig = JSON.stringify(list);
   if (!force && sig === trainSig) return;
   try {
@@ -3788,7 +3801,7 @@ function renderRemindNote() {
   const paused = S.profile.remind && S.prog?.remindSince && trainMisses() >= 2;
   if (S.profile.remind && S.prog?.remindSince && noReminderTime(S.plan)) { el.textContent = `Your training time (${S.plan?.time || ''}) is in quiet hours (23:00–08:00), so there's no reminder before it. Pick a time from 08:30 to get one.`; return; }
   el.textContent = paused ? 'Reminders paused after 2 training days in a row without a session. Change your days above, or tap "Remind me in the app" to turn them back on.'
-    : S.profile.remind && S.prog?.remindSince ? 'On: a reminder 30 minutes before each training day, even with the app closed. They pause after 2 missed days in a row.'
+    : S.profile.remind && S.prog?.remindSince ? 'On: a reminder 30 minutes before each training day, even with the app closed. They pause after 2 missed days in a row.' + (faithOn() ? ' With prayer times on, a reminder that would land on a prayer time, Friday prayer or iftar waits until after it.' : '')
     : 'Your calendar reminds you on training days, 30 minutes before. Or let the app send a reminder 30 minutes before each training day.';
 }
 setInterval(() => { checkReminder(); syncTrainReminders(); }, 5 * 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkReminder(); renderRemindNote(); } syncTrainReminders(); }); // also on hiding: the last change is scheduled before iOS suspends the app
@@ -3944,7 +3957,7 @@ function assistCtx() {
     health: (() => { try { const rp = S.rehab?.active, c = rp && COND[rp.cond], fh = cycleFoodHook(S, Date.now());
       return coachFacts(S, { adjust: todayAdjust(), brain: dayBrainUI.current?.() || null, rehab: c ? { name: c.name, phase: (rp.phase || 0) + 1, phases: c.phases?.length } : null, cycleHardDay: readFlags().cycleTracking ? !!fh.hardDay : null }); } catch { return null; } })(),
     mind: journey.MIND_LINE[area]?.replace(/^Mind( first)?: /, '') || null,
-    prayer: (i => i && { city: i.city, ramadan: i.ramadan, list: prayer.PRAYERS.map(k => ({ name: prayer.NAMES[k], time: prayer.fmtTime(i.times[k]) })),
+    prayer: (i => i && { city: i.city, ramadan: i.ramadan, list: prayer.PRAYERS.map(k => ({ name: prayer.nameOn(k, i.times[k]), time: prayer.fmtTime(i.times[k]) })),
       next: { name: i.next.name, time: prayer.fmtTime(i.next.at), in: prayer.fmtIn(i.next.inMin) }, suhoor: i.fast && prayer.fmtTime(i.fast.suhoorEnds), iftar: i.fast && prayer.fmtTime(i.fast.iftar) })(prayerInfo(now)),
   };
 }
@@ -5386,7 +5399,7 @@ $('#viewport').addEventListener('click', e => {
 /* ---------- Daily posture fix on Home (js/posturefix.js) ---------- */
 function renderPostureCard() {
   const el = $('#homePosture'); if (!el) return;
-  const P = S.posture, today = new Date().toISOString().slice(0, 10);
+  const P = S.posture, today = localDay(); // the phone's own day: was the UTC day, so a fix ticked before 04:00 (Dubai) or 05:00 (Karachi) went on yesterday (25 Dec 2026)
   // Posture lives on Training (QK, 2026-12-04): the "Check how you stand" tile starts it; this card is the daily fix after.
   $('#postureTile') && ($('#postureTile').querySelector('b').textContent = P ? 'Check how you stand again' : 'Check how you stand');
   if (!P) { el.hidden = true; return; }
@@ -5465,7 +5478,7 @@ const backupData = () => ({ ...S, cloud: S.cloud ? { ...S.cloud, session: undefi
 // The screen code loads on first use (js/backup-ui.js); the format and the checks are js/backup-file.js.
 const backupCtx = { $, state: () => S, backupData, store, owner, toast, get build() { return buildId(); }, lock: () => { wiping = true; owner.bump(); } };
 const backupUi = () => import('./backup-ui.js');
-$('#backupBtn').onclick = async () => { try { await (await backupUi()).save(backupCtx); } catch { downloadJSON(`shred-backup-${new Date().toISOString().slice(0, 10)}.json`, backupData()); } };
+$('#backupBtn').onclick = async () => { try { await (await backupUi()).save(backupCtx); } catch { downloadJSON(`shred-backup-${localDay()}.json`, backupData()); } };
 $('#backupCard').addEventListener('toggle', async () => { try { (await backupUi()).init(backupCtx); } catch {} });
 $('#bkLock').onchange = async () => { try { (await backupUi()).init(backupCtx); } catch {} }; // init replaces this handler with its own
 // Privacy policy (Settings, the coach card and sign-up): privacy.html in an overlay, so nothing typed is lost.
@@ -5845,7 +5858,7 @@ function openAssessment(c, info) {
     ${choice('aSettle', 'After an activity that hurts, the pain settles…', [['minutes', 'Within minutes'], ['hours', 'Within hours'], ['nextDay', 'Lasts to the next day']], 'hours')}
     ${choice('aNight', 'Does it wake you at night?', [['0', 'No'], ['1', 'Yes']], '0')}
     ${choice('aDur', 'How long have you had it?', [['acute', 'Under 6 weeks'], ['subacute', '6 weeks–3 months'], ['persistent', 'Over 3 months']], 'subacute')}
-    ${c.needsDate ? `<label class="field">Date of surgery (or injury, if no surgery)<input type="date" id="aDate" max="${new Date().toISOString().slice(0, 10)}"></label>` : ''}
+    ${c.needsDate ? `<label class="field">Date of surgery (or injury, if no surgery)<input type="date" id="aDate" max="${localDay()}"></label>` : ''}
     ${limb ? choice('sideSel', 'Which side hurts?', [['L', 'Left'], ['R', 'Right'], ['', 'Both / not sure']], '') : ''}
     <details class="fold"><summary class="small"><b>Sharpen your plan</b> <span class="muted">(optional, about 1 minute)</span></summary><div class="stack" style="margin-top:8px">
     ${choice('aGoal', 'What do you want to get back to?', [['daily', 'Everyday life'], ['gym', 'Gym training'], ['sport', 'My sport']], 'daily')}
@@ -6494,7 +6507,7 @@ function openClinicianPanel(rec, msg = '') {
       <p class="muted small" style="margin:6px 0 0">Phase ${p.phase + 1} of ${c.phases.length} · ${p.diagnosed ? (p.confirmedBy ? `confirmed by ${esc(p.confirmedBy)}` : 'patient reports a diagnosis') : 'not confirmed'}${p.injured ? ` · ${sideWord(p.injured)} side` : ''}. Changes are logged under your name.</p></div>
     ${msg ? `<p class="note" style="margin:0;color:var(--good)">${esc(msg)}</p>` : ''}
     <div class="cl-block"><b class="small">Confirm the diagnosis</b><select id="clCond" aria-label="Diagnosis">${c.general ? `<option value="" selected>Choose…</option>` : ''}${opts}</select><button class="ghost" type="button" id="clDx">Confirm and switch programme</button></div>
-    ${c.needsDate ? `<div class="cl-block"><b class="small">Surgery or injury date</b>${choice('clDateKind', 'Date of', [['surgery', 'Surgery'], ['injury', 'Injury']], p.surgeryAt != null || p.postOp ? 'surgery' : 'injury')}<input type="date" id="clDate" aria-label="Date" max="${new Date().toISOString().slice(0, 10)}"><button class="ghost" type="button" id="clDateSave">Save date</button></div>` : ''}
+    ${c.needsDate ? `<div class="cl-block"><b class="small">Surgery or injury date</b>${choice('clDateKind', 'Date of', [['surgery', 'Surgery'], ['injury', 'Injury']], p.surgeryAt != null || p.postOp ? 'surgery' : 'injury')}<input type="date" id="clDate" aria-label="Date" max="${localDay()}"><button class="ghost" type="button" id="clDateSave">Save date</button></div>` : ''}
     <div class="cl-block"><b class="small">Set the phase</b><select id="clPhase" aria-label="Phase">${c.phases.map((ph, i) => `<option value="${i}" ${i === p.phase ? 'selected' : ''}>Phase ${i + 1}: ${esc(ph.name)}</option>`).join('')}</select><input id="clReason" placeholder="Reason (required)" aria-label="Reason"><button class="ghost" type="button" id="clPh">Set phase</button></div>
     <div class="cl-block"><b class="small">Dose and pain limit</b>${choice('clDose', 'Dose', [['gentle', 'Gentle'], ['standard', 'Standard']], p.doseLevel || 'standard')}<label class="field">Pain limit during exercise (0–10)<input id="clLimit" type="number" min="0" max="10" value="${limitOf(p)}"></label><button class="ghost" type="button" id="clDoseSave">Save dose</button></div>
     <div class="cl-block">${choice('clAppr', 'Phase changes', [['0', 'Patient moves on when checks are met'], ['1', 'Need my approval']], p.requireApproval ? '1' : '0')}<button class="ghost" type="button" id="clApprSave">Save</button></div>
@@ -7723,7 +7736,7 @@ $('#obHybridNext').onclick = () => {
   toFood();
 };
 // 23 Dec 2026: the health question and the safety check, one step on every path, just before the plan (js/health-intake-ui.js).
-const afterHealth = () => (shortPlan() ? toPlan() : obStep('obBloods')); // full path: bloods after the health answers (23 Dec 2026); short path: straight to the plan
+const afterHealth = () => (shortPlan() || bloodsMinor(S.profile) ? toPlan() : obStep('obBloods')); // full path: bloods after the health answers (23 Dec 2026); short path: straight to the plan
 const toHealth = () => { HIU.drawSignup(() => afterHealth()); obStep('obHealth'); };
 const toFood = () => { if (shortPlan()) return toHealth(); drawObFood(); obStep('obFood'); }; // short path: food, health extras and bloods later
 let obSportId = null;
@@ -8334,14 +8347,15 @@ function bindPersonal() {
   trav();
   const ram = () => { const on = personal.ramadanOn(p); $('#pRamadan').checked = on; $('#ramadanNote').textContent = on ? `Ramadan mode until ${new Date(p.ramadan.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}: sessions up to 45 minutes, one set fewer on the extras. Train after iftar if you can.` : 'Train after iftar if you can: in a 2023 study, strength gains were better fed than fasted.'; };
   // Prayer times: off unless they turn it on; a city from the list (no location needed); the usual method for it.
-  const PR = () => (S.prefs ||= {}).prayer ||= { on: false, city: 'Dubai', method: 'dubai', asr: 'standard', offset: 0 };
+  // 25 Dec 2026: the first settings follow her country and city (js/prayer.js defaultFor); they were Dubai for everyone.
+  const PR = () => (S.prefs ||= {}).prayer ||= (d => ({ on: false, city: d.city, method: d.method, asr: d.asr, offset: 0 }))(prayer.defaultFor({ shopsIn: S.profile?.shopsIn, city: S.food?.city }));
   const cityOpts = () => { $('#pPrayerCity').innerHTML = (PR().here ? '<option>My location</option>' : '') + prayer.CITIES.map(c => `<option>${esc(c.name)}</option>`).join(''); };
   cityOpts();
   $('#pPrayerMethod').innerHTML = Object.entries(prayer.METHODS).map(([k, m]) => `<option value="${k}">${esc(m.name)}</option>`).join('');
   const drawPrayer = () => {
     const c = PR(); $('#pPrayerOn').checked = !!c.on; $('#prayerSet').hidden = !c.on;
     $('#pPrayerCity').value = c.city; $('#pPrayerMethod').value = c.method; $('#pPrayerAsr').value = c.asr; $('#pPrayerOffset').value = c.offset || '';
-    if (c.on) { const t = prayer.prayerTimes(new Date(), prayerOpts()); $('#prayerToday').textContent = `Today ${c.city === 'My location' ? `at your location${c.here?.near ? ` (near ${c.here.near})` : ''}` : `in ${c.city}`}, in this phone's time: ` + prayer.PRAYERS.map(k => `${prayer.NAMES[k]} ${prayer.fmtTime(t[k])}`).join(' · '); }
+    if (c.on) { const t = prayer.prayerTimes(new Date(), prayerOpts()); $('#prayerToday').textContent = `Today ${c.city === 'My location' ? `at your location${c.here?.near ? ` (near ${c.here.near})` : ''}` : `in ${c.city}`}, in this phone's time: ` + prayer.PRAYERS.map(k => `${prayer.nameOn(k, t[k])} ${prayer.fmtTime(t[k])}`).join(' · '); }
     renderPrayerLine();
   };
   $('#pPrayerOn').onchange = e => { PR().on = e.target.checked; persist(); drawPrayer(); };

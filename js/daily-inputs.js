@@ -18,14 +18,11 @@ import { nightSleepMin } from './health.js';
 
 export const SLEEP_H_MAX = 16;          // [J] one night over 16 h is read as an entry or sync error, not a night
 export const FUTURE_SLACK_MS = 5 * 60e3; // [J] the same 5-minute clock allowance js/health.js normaliseHealth uses
-const pad = n => String(n).padStart(2, '0');
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
-/** Local date key. tzMin: minutes east of UTC the reading was taken in; without it, this phone's own clock. */
-export const localDay = (t, tzMin) => {
-  if (Number.isFinite(tzMin)) return new Date(t + tzMin * 60e3).toISOString().slice(0, 10);
-  const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
-export const addDay = (k, n) => new Date(Date.parse(k + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+// Local date key (tzMin: minutes east of UTC the reading was taken in; without it, this phone's own clock) and day
+// arithmetic on keys. 25 Dec 2026: both moved to js/local-day.js so every screen shares one rule; same behaviour.
+import { localDay, addDay } from './local-day.js';
+export { localDay, addDay };
 
 /* ---------- THE sleep resolver (QK decision D, pre-launch brief, 20 Dec 2026) ----------
  * One rule for every reader (Home and the Brain score, Mind, Recovery and Training via js/brain-signals.js and
