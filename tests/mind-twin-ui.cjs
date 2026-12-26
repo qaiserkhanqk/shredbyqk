@@ -1,15 +1,16 @@
-// 26 Dec 2026 (Mind and Digital Twin brief): real-browser checks at phone size, shipped defaults, synthetic data only.
+// 26 Dec 2026 (Mind and Digital Twin brief): real-browser checks at phone size, synthetic data only.
+// The usual test fixture is used (full sign-up, classic look; tests/browser.cjs); the focus and shortcut parts turn the Studio look on.
 // Run one part: PART=support|shortcut|focus|tasks|alert node tests/mind-twin-ui.cjs (no PART: all of them).
 const { launch, finishSignUp } = require('./browser.cjs');
 const fs = require('fs'), path = require('path');
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = process.env.SHRED_ROOT || path.resolve(__dirname, '..'); // SHRED_ROOT: run against another copy, to see a check fail on the old code
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 let fails = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + String(detail).slice(0, 400) : ''}`); if (!ok) fails++; };
 const PARTS = {};
 
 /** A signed-up phone. at: the clock, ticking; paused: the test moves time by hand. */
-async function phone(b, { at = '2026-12-23T09:00:00+04:00' } = {}) {
+async function phone(b, { at = '2026-12-23T09:00:00+04:00', studio = false } = {}) {
   const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', timezoneId: 'Asia/Dubai' });
   await c.route('https://shred.local/**', r => { let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html'; const f = path.join(ROOT, u); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });
   await c.route(/supabase\.co|fonts\.(googleapis|gstatic)/, r => r.fulfill({ status: 200, body: '' }));
@@ -17,6 +18,7 @@ async function phone(b, { at = '2026-12-23T09:00:00+04:00' } = {}) {
   await p.clock.install({ time: new Date(at) });
   await p.goto('https://shred.local/'); await p.waitForTimeout(800);
   for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
+  if (studio) { await p.goto('https://shred.local/?qkTheme=studio'); await p.waitForTimeout(900); }
   p.errs = errs; p.vis = s => p.isVisible(s).catch(() => false);
   p.S = () => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')));
   p.edit = async fn => { await p.evaluate(`(() => { const k = 'shred_qk_v1', S = JSON.parse(localStorage.getItem(k)); (${fn})(S); localStorage.setItem(k, JSON.stringify(S)); })()`); await p.reload(); await p.waitForTimeout(900); };
@@ -92,6 +94,32 @@ PARTS.tasks = async b => {
   await hide(true); await hide(false);
   check('Sequence Memory: leaving the app stops the run and saves nothing', (await runs()).length === 1 && !(await p.vis('#bcTask')));
   check('no result names a cause', !/commonest reason/.test(await p.textContent('#bcResultPlan')));
+  await p.done();
+};
+
+// Item 4: the focus rating belongs to the day of the tap, to the member who is signed in, and a past day shows its own night.
+PARTS.focus = async b => {
+  const p = await phone(b, { at: '2026-12-23T23:20:00+04:00', studio: true }), focus = async () => Object.fromEntries(((await p.S()).brainCheck?.focus || []).map(x => [x.day, x.v]));
+  await p.edit(S => { S.brainCheck = { ...(S.brainCheck || {}), focus: [{ day: '2026-12-23', at: Date.now() - 36e5, v: 4 }] };
+    S.moodLog = [{ day: '2026-12-23', at: Date.now() - 36e5, mood: 4 }]; });
+  const open = async () => { await p.evaluate(() => window.__shred.tab('brain')); await p.waitForSelector('#brain [data-focus="7"]', { state: 'attached', timeout: 20000 }); };
+  const tap = v => p.evaluate(x => document.querySelector(`#brain [data-focus="${x}"]`).click(), v);
+  await p.clock.pauseAt(new Date('2026-12-23T23:59:20+04:00')); await p.clock.resume(); await open(); await p.clock.pauseAt(new Date('2026-12-23T23:59:57+04:00'));
+  // The page is still yesterday's: the tap comes at 00:00:03, before the page's own midnight timer has run.
+  await p.evaluate(() => { const real = Date.now.bind(Date); window.__realNow = Date.now; Date.now = () => real() + 6000; }); await tap(7);
+  let f = await focus();
+  check('opened 23:59:57, tapped 00:00:03: saved to the new day, yesterday kept', f['2026-12-24'] === 7 && f['2026-12-23'] === 4, JSON.stringify(f));
+  await p.evaluate(() => { Date.now = window.__realNow; });
+  await p.edit(S => { S.brainCheck.focus = S.brainCheck.focus.filter(x => x.day === '2026-12-23'); });
+  await open(); check('before midnight the page shows 4 for today', /You rated focus 4/.test(await p.textContent('#brain [data-st=focus]')), await p.textContent('#brain [data-st=focus]'));
+  await p.clock.runFor(5000); await p.waitForTimeout(300);
+  check('at midnight the open page moves to the new day by itself', /Not rated today/.test(await p.textContent('#brain [data-st=focus]')), await p.textContent('#brain [data-st=focus]'));
+  await p.clock.resume();
+  await p.evaluate(() => { window.__shred.S.ownerUid = 'synthetic-B'; }); await tap(9); f = await p.evaluate(() => window.__shred.S.brainCheck.focus.map(x => x.v));
+  check('another member signed in under an open page: the tap saves nothing', JSON.stringify(f) === '[4]', JSON.stringify(f));
+  await p.evaluate(() => { delete window.__shred.S.ownerUid; }); await p.evaluate(() => window.__shred.tab('today')); await open();
+  await p.evaluate(() => document.querySelector('#brain [data-st=view-week]').click()); await p.evaluate(() => document.querySelector('#brain [data-day="2026-12-22"]').click()); await p.waitForTimeout(150);
+  check('a past day with no night says so, and never borrows the latest one', /No sleep saved for that night/.test(await p.textContent('#brain [data-st=sleep]')), await p.textContent('#brain [data-st=sleep]'));
   await p.done();
 };
 

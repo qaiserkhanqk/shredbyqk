@@ -140,14 +140,15 @@ export function brainWeek(S, { now = Date.now(), end = localDay(now) } = {}) {
  * the source is one of three, never merged: recorded (device), reported (typed, no device night), corrected (the
  * person changed the device's figure, the device's figure kept beside it). Returns null when the week has no night.
  */
-export function sleepTile(week, { now = Date.now() } = {}) {
-  const d = [...(week || [])].reverse().find(x => x.sleepH != null); if (!d) return null;
+/* day: a chosen past day. Only the night that woke that day may stand beside that day's figures (26 Dec 2026). */
+export function sleepTile(week, { now = Date.now(), day = null } = {}) {
+  const d = [...(week || [])].reverse().find(x => x.sleepH != null && (!day || x.day === day)); if (!d) return null;
   const today = localDay(now), ago = Math.round((Date.parse(today + 'T00:00:00Z') - Date.parse(d.day + 'T00:00:00Z')) / 864e5);
   const src = d.sleepSrc === 'corrected' ? 'corrected' : d.sleepSrc === 'reported' ? 'reported' : 'recorded';
   const by = src === 'corrected' ? 'Corrected by you' : src === 'reported' ? 'You reported' : `Recorded by your device${d.sleepFrom ? ` (${d.sleepFrom})` : ''}`;
   const also = src === 'corrected' && d.sleepRecH != null ? `The device recorded ${hm(d.sleepRecH)}.`
     : src === 'recorded' && d.sleepRepH != null && Math.abs(d.sleepRepH - d.sleepH) >= 1 / 60 ? `You typed ${hm(d.sleepRepH)}; the device's figure is used.` : '';
-  return { day: d.day, h: d.sleepH, src, ago, latest: ago === 0, title: ago === 0 ? 'Last night' : 'Latest night saved', by, also };
+  return { day: d.day, h: d.sleepH, src, ago, latest: ago === 0, title: ago === 0 ? 'Last night' : day ? 'Sleep that night' : 'Latest night saved', by, also };
 }
 /** Hours and minutes for a sleep figure: 7.5 → "7 h 30 min". */
 export const hm = h => { if (!fin(h)) return null; const m = Math.round(h * 60); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`; };
