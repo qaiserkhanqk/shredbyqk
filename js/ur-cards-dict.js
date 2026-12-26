@@ -150,6 +150,8 @@ export const UR = Object.freeze({
   "Save": "محفوظ کریں",
   "Cancel": "منسوخ",
   "Saved. Please see a doctor before training.": "محفوظ ہو گیا۔ ٹریننگ سے پہلے براہِ کرم ڈاکٹر سے ملیں۔",
+  // 26 Dec 2026: draft, not read by a fluent speaker yet.
+  "\"None\" can't be saved while Food settings still has: {}. Remove it there first.": "جب تک کھانے کی سیٹنگز میں یہ درج ہے، \"کوئی نہیں\" محفوظ نہیں ہو سکتا: {}۔ پہلے اسے وہاں سے ہٹائیں۔",
   "Saved. Your plan works around this.": "محفوظ ہو گیا۔ آپ کا پلان اس کا خیال رکھے گا۔",
   "Recorded. Training is back on.": "درج ہو گیا۔ ٹریننگ دوبارہ کھل گئی ہے۔",
   "Recorded.": "درج ہو گیا۔",
