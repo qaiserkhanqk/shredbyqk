@@ -7,7 +7,7 @@ const H = await import('../js/lg-history.js'), P = await import('../js/lg-physic
 const { leadAction, withPrivateFit } = await import('../js/lg-lead.js'), { lgModel } = await import('../js/lg-model.js');
 const TZ = process.env.TZ || 'Asia/Dubai', at = d => Date.parse(`${d}T12:00:00${TZ === 'Asia/Karachi' ? '+05:00' : '+04:00'}`), NOW = at('2026-12-26');
 let n = 0; const test = (name, f) => { try { f(); n++; } catch (e) { console.log('FAIL ' + name); throw e; } };
-const person = (o = {}) => ({ profile: { sex: 'male', age: 43, ageBand: 'adult', tz: TZ }, fitage: [], readiness: [], sessions: [], longevity: {}, lg: {}, ...o });
+const person = (o = {}) => ({ profile: { sex: 'male', age: 43, ageBand: 'adult', tz: TZ, exSafety: { answeredAt: 1 } /* 26 Dec 2026: a physical test now waits for these questions */ }, fitage: [], readiness: [], sessions: [], longevity: {}, lg: {}, ...o });
 const tile = (id, o = {}) => ({ id, title: { fitage: 'Fitness age', heart: 'Heart', bloods: 'Blood results', skin: 'Skin' }[id], go: { heart: 'vitals' }[id] || id, value: null, at: null, ...o });
 const tiles = [tile('fitage'), tile('heart'), tile('skin'), tile('bloods')];
 const lead = (S, o = {}) => leadAction({ S, m: lgModel(S, { now: NOW, tz: TZ }), tiles, phys: P.status(S, { now: NOW, tz: TZ }), now: NOW, ...o });
@@ -19,7 +19,7 @@ test('a new member: one start, and it is not a blood report', () => { const l = 
 test('an old Yes: the same check carries on', () => { const l = lead(person({ fitage: [{ at: at('2026-12-20'), activityConfirmed: true, active: true, vo2: 50.3, fitnessAge: 33, age: 43, sex: 'male', waist: 87, rhr: 65 }] })); assert.equal(l.cta, 'Continue my check'); assert.match(l.line, /previous Fitness Age estimate is saved/); });
 test('"Not now" moves on to the next thing, never to a blood report', () => { const S = person({ longevity: { deferred: { fitage: NOW + 1e6, phys: NOW + 1e6 } } }); const l = lead(S); assert.equal(l.id, 'heart'); S.longevity.deferred.heart = NOW + 1e6; assert.equal(lead(S).cta, null); });
 test('a very high blood pressure reading leads, and cannot be put off', () => { const S = person({ longevity: { deferred: { fitage: NOW + 1e6, urgent: NOW + 1e6 } } }); H.saveMetab(S, { bp: { sys: 195, dia: 125, setting: 'home', date: '2026-12-26' } }, { now: NOW, tz: TZ }); const l = lead(S); assert.equal(l.kind, 'urgent'); assert.equal(l.defer, false); assert.equal(l.act, 'bp'); });
-test('hidden Fitness Age is never offered', () => { const S = person(); H.setFitHidden(S, true); assert.notEqual(lead(S).id, 'fitage'); });
+test('hidden Fitness Age is never offered', () => { const S = person(); H.setFitHidden(S, true); assert.notEqual(lead(S).id, 'fitage'); delete S.profile.exSafety; assert.notEqual(lead(S).id, 'fitage', 'also when no physical test may be offered (26 Dec 2026)'); });
 test('pregnancy and under 20: no Fitness Age start', () => { for (const S of [person({ profile: { sex: 'female', age: 30, pregnant: true, tz: TZ } }), person({ profile: { sex: 'male', age: 19, tz: TZ } })]) assert.notEqual(lead(S).cta, 'Start my longevity check'); });
 test('a check saved privately fills the member\'s own Fitness age row, and its next date is the only thing noted outside', () => {
   const S = person(); H.saveCheck(S, H.currentFit(S, { now: NOW, tz: TZ }), inp(), null, { now: NOW, tz: TZ });

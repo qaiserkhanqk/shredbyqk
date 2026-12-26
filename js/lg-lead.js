@@ -42,7 +42,9 @@ export function leadAction({ S = {}, m, tiles = [], phys = null, now = Date.now(
     if (phys.state === 'goal' || phys.state === 'due') return { kind: phys.state === 'due' ? 'due' : 'start', id: 'phys', line: phys.line, why: phys.why, cta: phys.cta, act: 'phys', defer: true };
   }
   // The rest of the existing order. A first-ever blood test is optional, so it never leads.
-  const rest = startHere(list.filter(t => t && (t.at || ['fitage', 'heart'].includes(t.id))), { now, deferred, S });
+  // 26 Dec 2026: a Fitness Age the member has hidden is not offered here either.
+  const hid = f.status === 'hidden' || m?.fitNow?.result?.status === 'hidden';
+  const rest = startHere(list.filter(t => t && !(hid && t.id === 'fitage') && (t.at || ['fitage', 'heart'].includes(t.id))), { now, deferred, S });
   if (rest && rest.id === 'fitage' && rest.kind !== 'none') return { ...rest, go: undefined, act: 'fit', cta: 'Do a new check', line: rest.line };
   return rest || { kind: 'none', id: null, line: "You're up to date.", why: '', cta: null, defer: false };
 }

@@ -1706,6 +1706,8 @@ export const UR = Object.freeze({
   "Have you fallen in the past year, or do you feel unsteady or unwell today?": "کیا پچھلے ایک سال میں آپ گرے ہیں، یا آج توازن یا طبیعت ٹھیک نہیں لگ رہی؟",
   "We could not check whether a physical test suits you today, so none is offered.": "ہم یہ نہیں دیکھ سکے کہ آج جسمانی ٹیسٹ آپ کے لیے مناسب ہے یا نہیں، اس لیے کوئی ٹیسٹ نہیں دیا گیا۔",
   "You have a rehab plan. Do any movement tests inside it, or ask your physio. Nothing here changes that plan.": "آپ کا بحالی کا پلان چل رہا ہے۔ حرکت کے ٹیسٹ اسی میں کریں یا اپنے فزیو سے پوچھیں۔ یہاں کچھ بھی اس پلان کو نہیں بدلتا۔",
+  // 26 Dec 2026: draft, not read by a fluent speaker yet.
+  "Answer the health questions first: Me, then Health profile. They ask about chest pain, dizziness and fainting.": "پہلے صحت کے سوالوں کے جواب دیں: Me، پھر Health profile۔ یہ سینے کے درد، چکر اور بے ہوشی کے بارے میں ہیں۔",
   "This check is for adults. Ask a parent and a physio or doctor about movement tests.": "یہ چیک بالغوں کے لیے ہے۔ حرکت کے ٹیسٹ کے بارے میں والدین اور فزیو یا ڈاکٹر سے پوچھیں۔",
   "Add your age under Me, Profile first.": "پہلے \"Me\" کے پروفائل میں اپنی عمر لکھیں۔",
   "This check is not offered during pregnancy. Your midwife or doctor can advise on movement tests.": "یہ چیک حمل کے دوران نہیں دیا جاتا۔ حرکت کے ٹیسٹ کے بارے میں آپ کی دائی یا ڈاکٹر مشورہ دے سکتے ہیں۔",

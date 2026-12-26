@@ -24,13 +24,17 @@ export function bpSafetyOf(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
  * Re-derive the blood-pressure urgent hold from the saved reading and record it in the neutral place the activity gate
  * reads (js/exercise-safety.js setUrgent 'bp'). Safe to call at startup and after every change; lgModel calls it too.
  * Open: the saved reading is very high for an adult (bpSafety hold). Closed: a newer reading under the line, or no
- * reading. A hold the member lifted by recording a doctor's clearance is not re-opened for the same reading, unless the
+ * reading; recording a pregnancy, a birth or a younger age does not close it. A hold the member lifted by recording a doctor's clearance is not re-opened for the same reading, unless the
  * symptom answer has since become Yes (26 Dec 2026, audit T11): a clearance covers the facts it was given for. The gate
  * record holds no numbers and no symptom; which reading was raised stays in the private Longevity store (S.lg.bpGate).
  */
 export function syncBpUrgent(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   if (!S) return { open: false };
-  const s = bpSafetyOf(S, { now, tz }), bp = currentMetab(S, { now, tz })?.bp || {}, had = urgentOpen(S).includes('bp');
+  let s = bpSafetyOf(S, { now, tz }); const bp = currentMetab(S, { now, tz })?.bp || {};
+  // 26 Dec 2026: in pregnancy, after a birth and under 18 the app does not judge a reading. "Not judged" is not "safe", so a
+  // hold raised (or cleared) before that stage was recorded is still followed on the adult line it was raised on.
+  if (s.tier === 'clinician' && S.lg?.bpGate?.key) { const a = L.bpSafety(bp, { today: L.localDate(now, tz) }); if (a.hold) s = a; }
+  const had = urgentOpen(S).includes('bp');
   if (!s.hold && !had && !S.lg?.bpGate) return { open: false }; // nothing to record: no write at all
   const g = ((S.lg ||= {}).bpGate ||= { key: null, state: null, set: false }), key = s.hold ? `${bp.date || ''}|${bp.sys ?? ''}|${bp.dia ?? ''}` : null;
   if (g.set && !had) { g.state = 'cleared'; g.set = false; } // lifted outside this module: a doctor's clearance
