@@ -28,9 +28,10 @@ check('landmark confidence kept as visibility only', conf.visibility.landmarkCon
 
 const fakeCal = E.envelope({ value: 90, uncertainty: { method: 'calibrated', sd: 3 } });
 check('"calibrated" without interval and coverage stays uncalibrated', fakeCal.uncertainty.method === 'uncalibrated');
-const realCal = E.envelope({ value: 90, validated: true, mdc: 6, uncertainty: { method: 'calibrated', interval: [85, 95], coverage: 0.95 } });
+// 26 Dec 2026 (audit M14): "validated" now has to name the evidence it rests on, so these two carry a made-up id.
+const realCal = E.envelope({ value: 90, validated: true, evidence: 'synthetic-study-1', mdc: 6, uncertainty: { method: 'calibrated', interval: [85, 95], coverage: 0.95 } });
 check('valid needs calibrated uncertainty + validation evidence', realCal.validity.state === 'valid' && realCal.use.progression && realCal.use.changeClaim);
-const noMdc = E.envelope({ value: 90, validated: true, uncertainty: { method: 'calibrated', interval: [85, 95], coverage: 0.95 } });
+const noMdc = E.envelope({ value: 90, validated: true, evidence: 'synthetic-study-1', uncertainty: { method: 'calibrated', interval: [85, 95], coverage: 0.95 } });
 check('no change claim without a detectable-change figure', noMdc.validity.state === 'valid' && !noMdc.use.changeClaim);
 
 check('all five states reachable', ['failed', 'unsupported', 'withheld'].every(s => E.envelope({ value: 1, [s === 'withheld' ? 'hidden' : s]: true }).validity.state === s)

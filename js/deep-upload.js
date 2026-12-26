@@ -28,7 +28,15 @@ export function modalTransport({ endpoint, key, fetchFn = globalThis.fetch }) {
     create: async ({ size, type, sha256 }) => check(await fetchFn(`${base}/uploads`, { method: 'POST', headers: h({ 'content-type': 'application/json' }), body: JSON.stringify({ size, type, sha256 }) })),
     status: async id => check(await fetchFn(`${base}/uploads/${encodeURIComponent(id)}`, { headers: h() })),
     put: async (id, offset, chunk) => check(await fetchFn(`${base}/uploads/${encodeURIComponent(id)}?offset=${offset}`, { method: 'PUT', headers: h({ 'content-type': 'application/octet-stream' }), body: chunk })),
-    remove: async id => { try { await fetchFn(`${base}/uploads/${encodeURIComponent(id)}`, { method: 'DELETE', headers: h() }); } catch {} },
+    // 26 Dec 2026 (launch audit M15): says whether the server confirmed it. Only its own receipt ({ deleted: true }) counts:
+    // no signal, an error, an unreadable reply or "unknown upload" (404: gone, or held under another key) does not.
+    remove: async id => {
+      try {
+        const r = await fetchFn(`${base}/uploads/${encodeURIComponent(id)}`, { method: 'DELETE', headers: h() });
+        if (!r.ok) return { deleted: false, status: r.status };
+        return { deleted: (await r.json())?.deleted === true, status: r.status };
+      } catch { return { deleted: false, status: null }; }
+    },
   };
 }
 

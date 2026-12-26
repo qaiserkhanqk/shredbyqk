@@ -4,7 +4,7 @@
 // Pure. Inclusion is js/bloods.js usableLog (live, confirmed by the person, not demo, not in an unresolved conflict):
 // the same rule the calculations, coaching signals and reports already use. Nothing here invents a field: what was not
 // recorded is null and described as not recorded.
-import { marker, shown, usableLog, isLive, isConfirmed, conflictsIn, validEntry } from './bloods.js';
+import { marker, shown, usableLog, isLive, isConfirmed, conflictsIn, validEntry, isFuture } from './bloods.js';
 
 const dayOf = at => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export const RECORD_FIELDS = Object.freeze(['source', 'date', 'method', 'units', 'quality', 'consent', 'verification', 'corrections']);
@@ -16,7 +16,7 @@ export function correctionsOf(e, log = []) {
   const out = [], seen = new Set(); let cur = e;
   const line = old => { const v = shown(old); return { value: v.value, unit: v.unit, q: old.q || '', date: dayOf(old.at), why: old.supersededWhy || 'corrected', changedAt: typeof old.superseded === 'number' ? old.superseded : null }; };
   while (cur && cur.corrects != null) {
-    const old = log.find(x => x && !seen.has(x) && x.superseded && x.id === cur.id && x.at === cur.corrects && x !== cur); if (!old) break;
+    const old = log.find(x => x && !seen.has(x) && x.superseded && x !== cur && (cur.correctsId ? x.resultId === cur.correctsId : x.id === cur.id && x.at === cur.corrects)); if (!old) break;
     seen.add(old); out.unshift(line(old)); cur = old;
   }
   // The value not chosen when two disagreed for one sample is history of the one that was kept.
@@ -52,7 +52,7 @@ export function bloodRecords(S) {
 /** What is saved but NOT in the record, with the reason: so a screen can say why something is missing instead of hiding it. */
 export function heldBack(S) {
   const log = S?.longevity?.bloods || [], inConflict = new Set(conflictsIn(log).flatMap(c => c.entries || []));
-  return log.filter(e => e && marker(e.id) && !e.superseded && !e.deletedAt && !e.deleted).map(e => (e.demo ? { e, why: 'demo' } : !isConfirmed(e) ? { e, why: 'unconfirmed' } : inConflict.has(e) ? { e, why: 'conflict' } : null)).filter(Boolean)
+  return log.filter(e => e && marker(e.id) && !e.superseded && !e.deletedAt && !e.deleted).map(e => (e.demo ? { e, why: 'demo' } : !isConfirmed(e) ? { e, why: 'unconfirmed' } : isFuture(e) ? { e, why: 'future' } : inConflict.has(e) ? { e, why: 'conflict' } : null)).filter(Boolean)
     .map(x => ({ id: x.e.id, name: marker(x.e.id).name, date: dayOf(x.e.at), why: x.why }));
 }
 /** History of one test from the shared record: dated values (oldest first) and the plain direction of the last change. */

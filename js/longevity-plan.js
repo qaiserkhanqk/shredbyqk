@@ -25,6 +25,21 @@ export function norm(c) {
   const sources = c.sources?.length ? c.sources : c.source ? [{ text: c.source }] : [];
   return { ...c, body: c.body ?? c.text ?? '', sources, why: [].concat(c.why || []).filter(Boolean) };
 }
+/**
+ * 26 Dec 2026 (audit A06): the plan pages ask today's one safety decision before they suggest activity. gate: the result of
+ * js/activity-gate.js activityGate(). No answer is not permission, as on the Brain plan. The cards named below go; the gate's
+ * own words take their place; massage, breathing, food, sleep and the doctor list stay. It only ever removes.
+ */
+export const ACTIVITY_CARDS = Object.freeze(['move', 'cardio', 'intervals', 'strengthH', 'walkAfter', 'activeWeek', 'easyDay', 'sweatRinse']);
+const HOLD_SRC = 'Our own rule: while a rest day, an ill day, a pause or a safety hold is on, the app suggests no exercise.';
+export const activityOK = gate => !!gate && gate.exercise === true;
+export function holdActivity(plan = {}, gate = null) {
+  if (activityOK(gate)) return plan;
+  const out = { ...plan }; let cut = 0;
+  for (const p of PARTS) out[p.id] = (plan[p.id] || []).filter(c => !(c && ACTIVITY_CARDS.includes(c.id) && ++cut));
+  if (cut && gate?.text) out.moves = [{ id: 'activityHold', title: 'Activity is on hold', body: gate.text, level: 'guidance', sources: [{ text: HOLD_SRC }], why: ['The app suggests no exercise while this is open.'] }, ...out.moves];
+  return out;
+}
 /** Is this a usable plan item: id, title, words, a known evidence level and at least one source. */
 export const ok = c => !!(c && c.id && c.title && (c.body || c.text) && LEVELS[c.level] && (c.sources?.length || c.source));
 

@@ -4,11 +4,12 @@
 import { dayKey, weekReport } from './weekly.js';
 import { activityGate } from './activity-gate.js'; // no step advice while the gate sets no step challenge (twin brief 10, 25 Dec 2026)
 import { readSignals } from './signals.js';
+import { typedReadiness } from './daily-inputs.js'; // 26 Dec 2026 (audit J01): no device sleep in the coach's copy
 import { phaseOf, intervalOf, weekPattern, breakKcal } from './phase.js';
 import { targets } from './nutrition.js';
 import { patternsFromState } from './daytags.js';
 import { coachNote, currentNote } from './weeknote.js';
-import { entryCounts, classifyRow, summarize, LABEL, STATUS } from './fooddays.js';
+import { eatenEntries, classifyRow, summarize, LABEL, STATUS } from './fooddays.js';
 
 const r = v => Math.round(v || 0);
 /** [J] How far back a day edited offline is still re-sent: two months (older edits stay on the phone only). */
@@ -27,12 +28,14 @@ export function foodDayRows(uid, S, now = Date.now(), days = 8) {
   // review, coach.md C2: the server kept a 150 kcal item). Only a member who never had a food log sends nothing.
   const f = S.food; if (!f || (!Array.isArray(f.log) && !Object.keys(f.water || {}).length)) return [];
   const byKey = new Map();
-  for (const e of f.log || []) if (entryCounts(e)) { const k = dayKey(e.at); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(e); }
+  for (const e of eatenEntries(f.log, now)) { const k = dayKey(e.at); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(e); }
   const rowFor = k => {
     const items = byKey.get(k) || [], water = f.water?.[k] || 0, steps = f.steps?.[k] || null;
-    const sum = key => items.reduce((a, e) => a + (e[key] || 0), 0);
-    return { client_id: uid, at: k, kcal: r(sum('kcal')), protein: r(sum('protein')), carbs: r(sum('carbs')), fat: r(sum('fat')), water, steps,
-      items: items.map(e => ({ meal: e.meal, name: e.name, label: e.label, kcal: r(e.kcal), src: e.source })),
+    // A figure nobody knows is sent as null, never 0 (audit J12). With some items known, the total is the known part and
+    // the items say which are missing. An empty day still sends 0: that is what clears the coach's copy.
+    const sum = key => (!items.length ? 0 : items.some(e => e[key] != null) ? r(items.reduce((a, e) => a + (e[key] ?? 0), 0)) : null);
+    return { client_id: uid, at: k, kcal: sum('kcal'), protein: sum('protein'), carbs: sum('carbs'), fat: sum('fat'), water, steps,
+      items: items.map(e => ({ meal: e.meal, name: e.name, label: e.label, kcal: e.kcal == null ? null : r(e.kcal), src: e.source, ...(e.protein == null ? { noProtein: true } : {}) })),
       // "I didn't log everything this day" (js/food.js S.food.incomplete): the coach's summary never reads it as a low day.
       incomplete: !!f.incomplete?.[k] };
   };
@@ -68,7 +71,7 @@ function checkinFor(S, now) {
 export const coachTag = id => !String(id || '').startsWith('c:') && id !== 'stress';
 // Day-tag patterns (js/daytags.js): the same plain lines the client sees, for the coach and Muhammad.
 function patternsFor(S, now) {
-  try { const t = targets(S.profile || {}); return patternsFromState(S, { targetFor: () => t?.kcal, now }).insights.filter(i => coachTag(i.tag)).slice(0, 4).map(i => ({ tag: i.tag, label: i.label, outcome: i.outcome, line: i.line })); } catch { return []; }
+  try { const t = targets(S.profile || {}); return patternsFromState({ ...S, readiness: typedReadiness(S, { now }) }, { targetFor: () => t?.kcal, now }).insights.filter(i => coachTag(i.tag)).slice(0, 4).map(i => ({ tag: i.tag, label: i.label, outcome: i.outcome, line: i.line })); } catch { return []; }
 }
 
 /**
@@ -108,13 +111,13 @@ export function foodWeekSummary(S, now = Date.now()) {
         if (w?.cancels) ph.weekends = { weekday: w.weekday, weekend: w.weekend, avg: w.avg, maintenance: w.maintenance }; }
       return ph;
     })(),
-    kcal: r(rep.avg.kcal), protein: r(rep.avg.protein), vegFruit: r(rep.avg.vegFruit), water: rep.water.avg == null ? null : Math.round(rep.water.avg * 10) / 10, steps: rep.steps,
+    kcal: r(rep.avg.kcal), protein: rep.logged && rep.avg.protein == null ? null : r(rep.avg.protein), vegFruit: r(rep.avg.vegFruit), water: rep.water.avg == null ? null : Math.round(rep.water.avg * 10) / 10, steps: rep.steps,
     // 25 Dec 2026 (Twin brief 05): in pregnancy, breastfeeding and recovery after a birth there is no calorie target to
     // show while the stage's rule is unsigned (js/nutrition-targets.js stageTrack), so none goes to the coach or the chat either.
     target: rep.target ? { kcal: targets(S.profile || {})?.trackOnly ? null : rep.target.kcal, protein: rep.target.protein } : null,
     weightPerWeek: rep.trend ? Math.round(rep.trend.perWeek * 100) / 100 : null, maintenance: rep.maintenance || null,
     wins: rep.wins, focus: rep.focus.map(x => x.title), outShare: Math.round((rep.avg.outShare || 0) * 100),
-    signals: (() => { const g = readSignals(S, now); return { foodDays14: g.engagement.foodDays14, daysSinceFood: g.engagement.daysSinceFood, sleepH: g.wellbeing.sleepH, rough: g.wellbeing.rough, stressed: g.wellbeing.stressed, mornings: g.wellbeing.days, strength: g.strength.change }; })(),
+    signals: (() => { const g = readSignals(S, now); return { foodDays14: g.engagement.foodDays14, daysSinceFood: g.engagement.daysSinceFood, sleepH: g.wellbeing.typedH, rough: g.wellbeing.rough, stressed: g.wellbeing.stressed, mornings: g.wellbeing.days, strength: g.strength.change }; })(),
     // Cycle-related check-ins stay on the phone (the app promises it): the coach sees a plain 'kept the plan'.
     checkin: checkinFor(S, now),
     patterns: patternsFor(S, now),
@@ -165,6 +168,7 @@ export function foodCard(week, rows = [], now = Date.now()) {
 const privateCycle = h => {
   const note = coachNote(h.note);
   // A check-in held only because of a "period week" note reads as a plain steady week to the coach.
-  const kind = h.kind === 'cycle' || (h.kind === 'unusual' && !note) ? 'steady' : h.kind;
+  // 26 Dec 2026 (audit J01): so does one that rests on the device's sleep record (h.deviceSleep, js/adapt.js).
+  const kind = h.kind === 'cycle' || (h.kind === 'unusual' && !note) || h.deviceSleep ? 'steady' : h.kind;
   return { at: h.at, day: h.day, kind, choice: h.choice === 'period' ? 'keep' : h.choice, delta: h.delta || 0, stepGoal: h.stepGoal ?? null, ...(note ? { note } : {}) };
 };

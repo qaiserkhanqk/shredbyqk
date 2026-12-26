@@ -114,7 +114,7 @@ mkdir -p /tmp/pg && (cd /tmp/pg && npm init -y >/dev/null && npm i @electric-sql
 PGLITE_DIR=/tmp/pg node tests/server-consent.pglite.mjs
 ```
 
-Without PGlite it prints `SKIPPED` and passes, so `npm run test:unit` stays green. PGlite is not a project dependency.
+Without PGlite it prints `NOT RUN`, which is not a pass. With `REQUIRE_PGLITE=1` (CI and full runs) it fails instead. PGlite is not a project dependency.
 
 ## Still unverified on a real Supabase project
 

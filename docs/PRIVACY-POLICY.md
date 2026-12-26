@@ -12,7 +12,8 @@ This policy explains what information [APP NAME] keeps, where it goes, and how y
 ## The short version
 
 - Most of what you put into the app is kept by the app on your phone and is not sent anywhere.
-- Camera video for form checks is analysed on your phone; it is not recorded or sent anywhere.
+- Camera video for form checks is analysed on your phone; it is not recorded or sent anywhere. The one exception is
+  Deep analysis in Performance Lab, which uploads a video only after you tick its agreement box.
 - Some information leaves your phone when you use a feature that needs it: connecting to a coach, chatting with your
   coach, food photo recognition, food and barcode search, or notifications. Each is described below. The app also
   loads its fonts from Google each time it opens (see "Fonts").
@@ -85,6 +86,9 @@ it:
 - **Mood:** nothing, unless you turn on "Share a low-mood streak with my coach" in Mind. If it is on, only a count of
   days in a row that you chose the lowest mood. Your mood faces, energy and notes stay on your phone. If you tap
   "Let QK know I asked for support", your coach sees that you asked, and nothing else.
+- **Blood results:** not shared unless you switch on "Share my blood results with my coach" on the Bloods screen. While
+  it is on, your coach sees the results you add (test name, value, the range printed on your report, the date) and your
+  blood plan. Ferritin is not sent. You can switch it off at any time; after that nothing from your blood results is sent.
 - **Assigned programme:** which programme your coach set for you and when you accepted it.
 - **Support request:** if, in a Mind check-in, you choose to let your coach know you are struggling, your coach sees
   that you asked for support. Nothing else from that check-in is sent.

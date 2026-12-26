@@ -45,7 +45,9 @@ export function permission(S) {
 export function grant(S, cats = [], now) {
   const t = (S.twin ||= {}), prev = t.plan || {}, on = {};
   for (const id of cats) if (IDS.includes(id)) on[id] = true;
+  const fewer = !prev.withdrawnAt && Object.keys(prev.cats || {}).some(id => prev.cats[id] === true && !on[id]);
   t.plan = { v: PLAN_CONSENT_VERSION, at: now, cats: on, rev: (+prev.rev || 0) + 1 };
+  if (fewer) clearDerived(S); // one category taken back is a withdrawal too
   return permission(S);
 }
 /** Take it back. Derived state made under it is cleared; the member's own records are untouched. */
@@ -55,13 +57,61 @@ export function withdraw(S, now) {
   clearDerived(S);
   return permission(S);
 }
-/** Remove what was worked out from joined-up inputs: today's tasks and any waiting preview. Never a diary entry. */
+/** Remove what was worked out from joined-up inputs: today's tasks and any waiting preview. Never a diary entry.
+ *  26 Dec 2026 (launch audit T18): an ordinary answer stays. "Not today" or "Later" on a department's own task used no
+ *  joined-up permission, so taking the permission back does not undo it. Only the answer is kept, not the words. */
+const OWN_DEPTS = ['training', 'running', 'rehab', 'checkin']; // stores written before `own` was kept: these departments only ever sent their own facts
 export function clearDerived(S) {
   const d = S?.decision; if (!d) return false;
   let changed = false;
-  if (d.tasks) { delete d.tasks; changed = true; }
+  if (d.tasks) {
+    const keep = Object.fromEntries(Object.entries(d.tasks).filter(([, t]) => ['declined', 'deferred'].includes(t?.state) && (t.own === true || (t.own === undefined && OWN_DEPTS.includes(t.dept))))
+      .map(([id, t]) => [id, { state: t.state, at: t.at ?? null, by: t.by ?? null, evidence: null, idem: t.idem, dept: t.dept, reason: '', day: t.day, own: true }]));
+    if (Object.keys(keep).length) d.tasks = keep; else delete d.tasks;
+    changed = true;
+  }
   if (d.pending && d.pending.joined === true) { d.pending = null; changed = true; }
   return changed;
 }
 /** Has the member been asked at all? (Declined and never-asked are different: declined is not asked again.) */
 export const planAsked = S => !!S?.twin?.plan;
+
+/* ---------- 26 Dec 2026 (launch audit T16): a choice counts once it is stored ----------
+ * Giving permission: active only after the phone has stored it. A failed save leaves the choice as it was.
+ * Taking it back: works at once, whatever the storage does. If it could not be stored, a small note (js/twin-home.js
+ * keeps it apart from the record) says what is still allowed, so a restart cannot bring the old permission back. */
+const active = S => { const c = planConsent(S); return c ? IDS.filter(id => c.cats?.[id] === true) : []; };
+/** Narrow to `ids` now. Never widens. */
+function narrow(S, ids, now) {
+  const keep = active(S).filter(id => ids.includes(id)); if (keep.length === active(S).length) return false;
+  if (keep.length) grant(S, keep, now); else withdraw(S, now); return true;
+}
+/**
+ * o: { getS(), save() (false or a throw = not stored), note: { read(), write(x), clear() }, member(S) }.
+ * Returns { stored, off (something was taken back), on (ids now active), missing (asked for, not active), noted }.
+ */
+export function choose(picked, now, { getS, save, note, member = () => 'local' }) {
+  const S = getS(), want = IDS.filter(id => picked.includes(id)), had = active(S), who = member(S), before = S.twin?.plan ? JSON.parse(JSON.stringify(S.twin.plan)) : null;
+  const store = () => { try { return save() !== false; } catch { return false; } };
+  const apply = s => { if (want.length) grant(s, want, now); else if (planConsent(s)) withdraw(s, now); else grant(s, [], now); };
+  apply(S); const mine = JSON.stringify(S.twin.plan);
+  let stored = store(), T = getS();
+  if (stored && active(T).some(id => !want.includes(id))) { narrow(T, want, now); stored = store(); T = getS(); } // another window's choice was merged in: hers, made now, stands
+  const off = had.some(id => !want.includes(id)), done = noted => { const on = active(getS()); return { stored, off, on, missing: want.filter(id => !on.includes(id)), noted }; };
+  if (stored) { note.clear(); return done(false); }
+  if (member(T) !== who || JSON.stringify(T.twin?.plan) !== mine) return done(false); // another account's or window's state is here now: left alone
+  const keep = had.filter(id => want.includes(id));
+  if (before) T.twin.plan = before; else delete T.twin.plan;
+  if (!off) return done(false);
+  narrow(T, keep, now);
+  return done(note.write({ at: now, member: who, cats: keep }) !== false);
+}
+/** At start, on return to the app, and after a failed save: put a withdrawal that was not stored back in force. */
+export function retryOff(now, { getS, save, note, member = () => 'local' }) {
+  const n = note.read(); if (!n || !Number.isFinite(n.at) || !Array.isArray(n.cats)) return null;
+  const S = getS(); if (n.member !== member(S)) return null;
+  if (planConsent(S) && S.twin.plan.at > n.at) { note.clear(); return 'newer'; } // she chose again since, and that was stored
+  narrow(S, n.cats, n.at);
+  try { if (save() === false) return 'waiting'; } catch { return 'waiting'; }
+  note.clear(); return 'stored';
+}

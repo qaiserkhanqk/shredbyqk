@@ -31,7 +31,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
     if (!(await p.$('#aboutYou [data-about=gender][aria-pressed=true]'))) await p.click('#aboutYou [data-about=gender][data-val=man]');
     if (!(await p.inputValue('#aboutYears'))) await p.fill('#aboutYears', '30');
     for (const sel of ['#aboutNext', '#obBodySkip', '#obAreas [data-area=mental]', '#obLifeSkip', '#obWellNext']) await p.click(sel);
-    if (atHealth) await atHealth(); await p.click('#obMindNext'); /* 23 Dec 2026 (female brief, deliberate): the health step now comes before bloods */ /* 23 Dec 2026 (female brief, deliberate): an adult woman is shown the optional Cycle & life stage card first; it is skipped here (its own tests: tests/female-signup-ui.cjs) */ await passLife(p); await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]'); await p.click('#obBloodsLater'); await p.click('#obDone'); await p.waitForTimeout(wait); };
+    if (atHealth) await atHealth(); await p.click('#obMindNext'); /* 23 Dec 2026 (female brief, deliberate): the health step now comes before bloods */ /* 23 Dec 2026 (female brief, deliberate): an adult woman is shown the optional Cycle & life stage card first; it is skipped here (its own tests: tests/female-signup-ui.cjs) */ await passLife(p); await p.click('#obHealth [data-hpc=none]'); await p.click('#obHealth [data-hps=none]'); if (p.isMinorCase) { await p.waitForSelector('#obDone', { state: 'visible' }); p.bloodsSeen = await p.isVisible('#obBloodsLater'); } else await p.click('#obBloodsLater'); /* 26 Dec 2026: an under-18 is not shown the blood step (js/bloods-age.js); the case below checks that */ await p.click('#obDone'); await p.waitForTimeout(wait); };
   const offer = p => p.isVisible('#obCycleOffer').catch(() => false);
   const visible = (p, sel) => p.isVisible(sel).catch(() => false);
   // Flags live in shred_flags_v2 (js/cycle/flags.js); v1 is read only when v2 is absent, as the app does. Reading v1
@@ -91,11 +91,12 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       const { c, p } = await fresh();
       await toAbout(p); await pick(p, 'gender', 'woman');
       check('age is a number box', await visible(p, '#aboutYears'));
-      await pick(p, 'age', 'under18');
+      await pick(p, 'age', 'under18'); p.isMinorCase = true;
       const note = await p.textContent('#aboutNote').catch(() => '');
       check('under 18: no period question, and a kind note (18 and over; a parent or guardian, school nurse or doctor can help)', !(await visible(p, '#aboutPeriods')) && /18/.test(note) && /parent|guardian/i.test(note), note);
       let offered = null; await finish(p, 400, async () => { offered = await offer(p); });
       check('under 18: no Cycle offer on the optional health step', offered === false);
+      check('under 18: the optional blood step is not shown, and sign-up still finishes', p.bloodsSeen === false);
       check('…and period tracking stays off', (await flags(p)).cycleTracking !== true && (await p.$eval('#homeCycle', e => e.hidden)));
       await p.click('#meBtn'); await p.waitForTimeout(300);
       if (!(await p.$eval('#profileCard', d => d.open))) await p.click('#profileCard summary');
@@ -144,7 +145,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
     { // Food photo recognition is for adults (Gemini terms; owner, 9 Dec 2026): a 16-year-old never sees Snap
       const { c, p } = await fresh();
       let sent = 0; p.on('request', r => { if (/\/food-(vision|menu|label|text)/.test(r.url())) sent++; });
-      await toAbout(p); await pick(p, 'gender', 'man'); await pick(p, 'age', 'under18'); await finish(p);
+      await toAbout(p); await pick(p, 'gender', 'man'); await pick(p, 'age', 'under18'); p.isMinorCase = true; await finish(p);
       await p.evaluate(async () => { (await import('/js/foodphoto.js')).PHOTO_CONFIG.endpoint = '/food-vision'; }); // as if the photo server were set up
       await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(200);
       check('16-year-old: no "Snap your meal" button on Nutrition', !(await visible(p, '#foodPhotoBtn')));

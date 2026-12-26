@@ -8,6 +8,7 @@
 import { pack, peek, unpack, summary, passwordProblem, WARNING, MAX_TEXT } from './backup-file.js';
 import { dumpPhotos, restorePhotos, photoCount } from './backup-photos.js';
 import { keepRemovals } from './lg-history.js'; // 26 Dec 2026: an old file never brings back a deleted or hidden Longevity result
+import { settleAge } from './person.js';
 import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -82,6 +83,7 @@ export async function restore(file, ctx) {
     $('#bkDoRestore').onclick = async () => {
       $('#bkDoRestore').disabled = true;
       try { keepRemovals(ctx.state(), got.data.state); } catch (e) { console.warn('restore: removals', e); }
+      settleAge(got.data.state.profile, { restored: true }); // 26 Dec 2026 (audit A01): an age with a decimal is not restored; the app asks for it
       if (!ctx.store.save(got.data.state, { replace: true })) { say($, 'Couldn\'t restore: this phone\'s storage may be full. Nothing was changed.', true); ctx.toast?.('Couldn\'t restore: this phone\'s storage may be full. Nothing was changed.'); $('#bkDoRestore').disabled = false; return; }
       // From here nothing may write the old in-memory data back over the backup (same lock as "Delete all my data").
       ctx.lock();

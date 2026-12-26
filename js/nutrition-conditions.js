@@ -13,7 +13,8 @@
 // full list. [J] marks coaching judgement. Nothing here names, confirms or manages a disease: it is food ordering,
 // exclusions and caution lines for what the member has told the app.
 // Pure: no DOM, storage or clock. Tested by tests/nutrition-conditions.test.mjs.
-import { healthFlagsOf } from './health-profile.js';
+import { healthFlagsOf, FOOD_DETAILS } from './health-profile.js';
+import { dropNoneIfDeclared } from './health-intake.js';
 
 /* ---------- The food-relevant conditions and medicines ---------- */
 // The sign-up health question (js/health-profile.js CONDITIONS) stores the broad ids: diabetes, bp, cardiac, heart,
@@ -22,21 +23,7 @@ import { healthFlagsOf } from './health-profile.js';
 // NEW ids (23 Dec 2026, nutrition): diabetesT1, diabetesT2, prediabetes, cholesterol, gout, coeliac, ibs, breastfeeding,
 // insulin, sulfonylurea, warfarin, levothyroxine, bpMedsK. They are listed here, not in js/health-profile.js, so the
 // journey helper's file merges cleanly; healthFlagsOf() returns them like any other flag.
-export const FOOD_DETAILS = Object.freeze([
-  { id: 'diabetesT1', label: 'Type 1 diabetes', group: 'condition', implies: ['diabetes'] },
-  { id: 'diabetesT2', label: 'Type 2 diabetes', group: 'condition', implies: ['diabetes'] },
-  { id: 'prediabetes', label: 'Prediabetes', group: 'condition' },
-  { id: 'cholesterol', label: 'High cholesterol', group: 'condition' },
-  { id: 'gout', label: 'Gout', group: 'condition' },
-  { id: 'coeliac', label: 'Coeliac disease (gluten)', group: 'condition' },
-  { id: 'ibs', label: 'IBS', group: 'condition' },
-  { id: 'breastfeeding', label: 'Breastfeeding', group: 'condition', women: true },
-  { id: 'insulin', label: 'Insulin', group: 'medicine', implies: ['meds'] },
-  { id: 'sulfonylurea', label: 'Gliclazide, glimepiride or a similar diabetes tablet', group: 'medicine', implies: ['meds'] },
-  { id: 'warfarin', label: 'Warfarin', group: 'medicine', implies: ['meds'] },
-  { id: 'levothyroxine', label: 'Levothyroxine (thyroid tablet)', group: 'medicine', implies: ['meds'] },
-  { id: 'bpMeds', label: 'Blood-pressure medicine', group: 'medicine', implies: ['meds'] },
-]);
+export { FOOD_DETAILS }; // the list lives with the shared reader since 26 Dec 2026 (js/health-profile.js, audit J03)
 export const FOOD_DETAIL_IDS = Object.freeze(FOOD_DETAILS.map(d => d.id));
 /** Plain names for the one line on the plan screen. */
 export const LABELS = Object.freeze({
@@ -290,6 +277,7 @@ export function detailChips(S) {
 /** Tick or untick one detail id. Stored in S.profile.healthFlags. Ticking any of them ends an earlier "None". */
 export function setDetail(S, id, on) {
   if (!FOOD_DETAIL_IDS.includes(id)) return false;
+  dropNoneIfDeclared(S); // an older "None" saved beside a medicine is not an answer: it must not come back when the last one goes
   const p = (S.profile ||= {}), set = new Set(p.healthFlags || []);
   if (on) { set.add(id); p.healthConfirmedNone = false; if (S.food?.supp) S.food.supp.confirmedNone = false; } else set.delete(id);
   p.healthFlags = [...set];

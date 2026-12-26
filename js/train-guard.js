@@ -171,6 +171,8 @@ export const MIN_REPS = 8, MOD_REPS = '8-12'; // [J] rep floor for the moderate-
 const SUPINE = /\b(bench press|floor press|chest press|chest fly|dumbbell fly|skull|pullover|glute bridge|hip thrust|dead bug|leg raise|flutter|lying)\b/i, NOT_SUPINE = /side-lying|incline|standing|seated|hanging|prone|machine/i;
 const FLEXION = /sit-?up|crunch|russian twist|v-?up|toe touch|jackknife|roll-?up|jefferson|rollover/i;
 const FALL = /box jump|depth jump|bench jump|pistol|skating|trail|bosu|handstand|muscle-?up/i;
+/** Does this library entry ask for running? 26 Dec 2026 (audit M01): the HYROX run and the sprint start slipped past the name test. */
+export const isRunItem = x => !!x && (x.kind === 'run' || ['hyroxRun', 'accelSprint'].includes(x.id) || /\bsprints?\b|jogging|\brun(ning)?\b/i.test(x.name || ''));
 const isLoaded = x => !!x && !x.rehab && (x.kind || 'gym') === 'gym' && !['Bodyweight', 'No equipment', 'Band'].includes(x.equipment);
 
 /**
@@ -200,6 +202,7 @@ export function conditionGuards(S, opts = {}) {
   const avoid = lib => Object.values(lib || {}).filter(x => {
     const n = x.name || '', k = x.kind || 'gym';
     if (pregnant && ((SUPINE.test(n) && !NOT_SUPINE.test(n)) || x.pattern === 'bench' || x.pattern === 'torsoCurl' || k === 'plyo' || k === 'olympic' || FALL.test(n) || /jump|burpee|sprint|fight|bag rounds/i.test(n))) return true;
+    if (((on['postpartum.safer'] && !ready) || careLimit || tja) && isRunItem(x)) return true;
     if (on['postpartum.safer'] && !ready && (k === 'plyo' || k === 'run' || /jump|burpee|sprint|jogging|running|skipping/i.test(n))) return true;
     if (careLimit && (k === 'plyo' || k === 'run' || k === 'olympic' || /jump|burpee|sprint|jogging|running|skipping/i.test(n))) return true;
     if (bone && (x.pattern === 'torsoCurl' || FLEXION.test(n))) return true;
@@ -209,7 +212,9 @@ export function conditionGuards(S, opts = {}) {
   // The older single tick "Pregnant or breastfeeding" keeps every safeguard but is never worded as a pregnancy.
   const sayOf = id => (id === 'pregnancy.safer' && ls.unclear ? UNCLEAR_SAY : id === 'postpartum.safer' && ready ? READY_SAY : G[id].say);
   return { active, info, avoid, minReps: moderate ? MIN_REPS : 0, noMax: moderate || on['older.no-max'] || bone || tja, noAdd: moderate, noAdultBands: on['youth.no-adult-bands'],
-    noImpact: pregnant || (on['postpartum.safer'] && !ready) || careLimit || tja, impactReady: ready, unclear: !!ls.unclear,
+    noImpact: pregnant || (on['postpartum.safer'] && !ready) || careLimit || tja,
+    noRun: (on['postpartum.safer'] && !ready) || careLimit || tja, // 26 Dec 2026 (audit M01): the same answer as js/stage-resolver.js noRun, plus a replaced joint. Pregnancy alone is not a running ban.
+    impactReady: ready, unclear: !!ls.unclear,
     notes: active.filter(id => id !== 'youth.no-adult-bands' && id !== 'older.no-max').map(sayOf),
     infoNotes: info.map(id => (ruleApproved(id) ? G[id].rule : G[id].say)) };
 }

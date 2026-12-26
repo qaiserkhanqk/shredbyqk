@@ -16,9 +16,11 @@ export const norm = s => String(s).toLowerCase().normalize('NFKD').replace(/[̀-
 // Memo for the ranking (domain training, 10 Dec 2026): a one-letter search ranks ~3,000 names, and normalising and
 // splitting each name every time took about 30 ms on a laptop (over 100 ms on a mid-range phone). Food names repeat
 // from search to search, so their parts are kept; the memo is cleared if it grows past MEMO_MAX (menus, barcodes).
+// 26 Dec 2026: one record per name, filled in as each part is needed, looked up by the name itself. Before, each part had
+// its own key made by joining strings, and making and hashing those keys cost more than the ranking.
 const MEMO_MAX = 20000, memo = new Map();
-const cached = (k, f) => { let v = memo.get(k); if (v === undefined) { if (memo.size > MEMO_MAX) memo.clear(); v = f(); memo.set(k, v); } return v; };
-const normC = s => cached('n\u0000' + s, () => norm(s));
+const partsOf = s => { let v = memo.get(s); if (v === undefined) { if (memo.size > MEMO_MAX) memo.clear(); v = {}; memo.set(s, v); } return v; };
+const normC = s => { const p = partsOf(s); return p.norm ??= norm(s); };
 
 // Words that describe how a plain food comes, not what it is: "Plain boiled rice" is rice, "Boiled egg" is egg.
 const PLAIN = new Set(['plain', 'boiled', 'steamed', 'cooked', 'raw', 'fresh', 'whole', 'ripe']);
@@ -26,7 +28,8 @@ const DRINK = /\b(juice|shake|milkshake|smoothie|tea|latte|coffee|cappuccino|fra
 const strip = words => { const w = words.filter(x => !PLAIN.has(x)); return w.length ? w : words; };
 
 /** The name's main part and its side names: "Apple (seb)" → main "apple", side ["seb"]; "Roti / chapati" → two mains. */
-function namesOf(name) { return cached('m\u0000' + name, () => namesOfRaw(name)); }
+function namesOf(name) { const p = partsOf(name); return p.names ??= namesOfRaw(name); }
+const isDrink = name => { const p = partsOf(name); return p.drink ??= DRINK.test(normC(name)); };
 // "a b/c" where only the first part has several words: "a b" or "a c" (22 Dec 2026). "Paneer shaslik/tikka" is paneer
 // shaslik or paneer tikka, "Kachnar bhaji / gosht" is kachnar bhaji or kachnar gosht. Before, the lone last word
 // counted as the food's whole name, so "tikka" and "gosht" opened with these as exact matches. All 51 such databank
@@ -49,24 +52,32 @@ function namesOfRaw(name) {
 
 // How one name reads against the query: tier 1–4 (0 = not in the name), and a within-tier nudge.
 function tierIn(v, q) {
+  if (!v.includes(q)) return null;
   if (v === q) return { tier: 1, sub: 0 };
   if (v.startsWith(q + ' ')) return { tier: 2, sub: 0 };
   if (v.startsWith(q)) return { tier: 2, sub: 0.5 }; // "milk" in "milkshake": a prefix, not the word
   if ((' ' + v + ' ').includes(' ' + q + ' ')) return { tier: 3, sub: 0 };
-  if (v.includes(q)) return { tier: 4, sub: 0 };
-  return null;
+  return { tier: 4, sub: 0 };
 }
 const better = (a, b) => !b || (a && (a.tier < b.tier || (a.tier === b.tier && a.sub < b.sub))) ? a : b;
+
+// What was typed, read once for a whole search instead of once per food (26 Dec 2026): its words, and the forms to look for.
+let READ = null;
+function readQuery(query) {
+  if (READ && READ.query === query) return READ;
+  const qw = norm(query).split(' ').filter(Boolean);
+  const forms = [...new Set([strip(qw).join(' '), qw.join(' ')])];
+  // "eggs", "dates": the singular too.
+  for (const f of [...forms]) if (f.length > 3 && f.endsWith('s') && !f.includes(' ')) forms.push(f.slice(0, -1));
+  return READ = { query, qw, forms };
+}
 
 /**
  * How well a name matches what was typed: { tier, sub, words }. tier 0 = the name doesn't contain it.
  * alias: other names for it (a dish's spellings and Urdu), matched like the bracketed side names.
  */
 export function matchTier(query, name, alias = '') {
-  const qw = norm(query).split(' ').filter(Boolean);
-  const forms = [...new Set([strip(qw).join(' '), qw.join(' ')])];
-  // "eggs", "dates": the singular too.
-  for (const f of [...forms]) if (f.length > 3 && f.endsWith('s') && !f.includes(' ')) forms.push(f.slice(0, -1));
+  const { qw, forms } = readQuery(query);
   const { main, side } = namesOf(name);
   const words = Math.min((main[0] || '').split(' ').length, 9);
   let best = null;
@@ -118,7 +129,7 @@ export function usesFrom(log = [], now = Date.now()) {
  * uses: from usesFrom(log). Equal scores keep their order.
  */
 export function rankHits(query, hits = [], uses = {}) {
-  const q = norm(query);
+  const drinkAsked = DRINK.test(norm(query));
   const scored = hits.map((h, i) => {
     let m = matchTier(query, h.name, h.alias);
     if (!m.tier) m = { tier: 4, sub: 2, words: m.words }; // found by the place's name or the recipe's ingredients
@@ -126,11 +137,11 @@ export function rankHits(query, hits = [], uses = {}) {
     // countries' versions go last in their tier.
     if (h.first) m = { tier: 1, sub: -1, words: 0 };
     if (h.later) m = { ...m, sub: m.sub + 3 };
-    const drink = cached('d\u0000' + h.name, () => DRINK.test(norm(h.name))) && !DRINK.test(q) ? 2 : 0;
+    const drink = !drinkAsked && isDrink(h.name) ? 2 : 0;
     const mine = h.kind === 'saved' ? 2 : uses[h.key] ? Math.min(3, 1.2 * Math.log2(1 + uses[h.key])) : 0;
-    return { ...h, tier: m.tier, rank: m.sub + m.words + drink + kindCost(h.kind, m.tier) - mine, i };
+    return { h, tier: m.tier, rank: m.sub + m.words + drink + kindCost(h.kind, m.tier) - mine, i };
   });
-  return scored.sort((a, b) => a.tier - b.tier || a.rank - b.rank || a.i - b.i).map(({ rank, i, ...h }) => h);
+  return scored.sort((a, b) => a.tier - b.tier || a.rank - b.rank || a.i - b.i).map(({ h: { rank, i, ...h }, tier }) => ({ ...h, tier })); // a list's own rank or i never leaves here
 }
 
 /* ---------- Loose search: Urdu script, other spellings, brand words (14 Dec 2026 5/5 work, food) ----------

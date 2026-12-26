@@ -15,6 +15,7 @@
 // So: QK suggests a break when a client has cut long enough AND their own signals say they're running down, or plans
 // them on a schedule if the client prefers; leaner clients get them sooner; and each break's outcome tunes the next.
 
+import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import * as N from './nutrition.js';
 
 const DAY = 864e5, WEEK = 7 * DAY;
@@ -74,7 +75,7 @@ export function weekPattern(log = [], maintenance, now = Date.now(), weeks = 4) 
   if (!(maintenance > 0)) return null;
   const end = new Date(now); end.setHours(0, 0, 0, 0);
   const day = {};
-  for (const e of log || []) { const t = new Date(e.at); if (t >= end) continue; const k = t.toDateString(); day[k] = (day[k] || 0) + (+e.kcal || 0); }
+  for (const e of eatenEntries(log, now)) { const t = new Date(e.at); if (t >= end) continue; const k = t.toDateString(); day[k] = (day[k] || 0) + (+e.kcal || 0); }
   const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null, line = 0.9 * maintenance;
   const out = [], allWd = [], allWe = [];
   for (let w = 0; w < weeks; w++) {

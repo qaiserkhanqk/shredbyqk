@@ -136,6 +136,23 @@ export function trainNext({ items = [], done = {}, plan = () => null, last = () 
     last: l?.kg > 0 ? { kg: l.kg, reps: l.reps ?? null, at: l.at ?? null } : null, kg, weighted: !!p.cls, held,
     why: held ? (typeof why === 'string' ? why : 'No increase today: you reported pain. Same as last time.') : kg == null && p.cls ? 'First time: start light and the app finds your working weight.' : '' };
 }
+/**
+ * 26 Dec 2026 (audit U03): Studio Training's card asks ONE decision for its title, details, label and action. It used to
+ * draw today's exercises whatever the day was, so a rest or held day showed a load, sets and "Start and log sets", and the
+ * button then opened the calm session. step: Training's own step (js/app.js stepNow, the Classic card's). may: today's
+ * decision for a start (js/decision-ui.js mayDo), hard: the reasons that stop a start. Not readable = held.
+ *   → { kind: 'sets' }                                        today's sets may be shown
+ *     { kind: 'rest'|'held', eyebrow, title, sub, label, act, alt }   no load, no sets; the label says what act opens
+ */
+export function trainCard({ step = null, may = null, hard = [] } = {}) {
+  if (!step || !may || (!may.ok && (may.reason === 'unknown' || may.reason === 'unchecked'))) return { kind: 'held', eyebrow: 'Safety check', title: 'Today\'s check could not be read', sub: 'No workout is offered until it can. Logging and your history are open. Close and reopen the app.', label: '', act: '', alt: null };
+  if (!may.ok && hard.includes(may.reason)) return { kind: 'held', eyebrow: 'Recovery day', title: 'Rest today', sub: may.text || step.sub || 'Training is off today.', label: 'Calm now', act: 'calm', alt: null };
+  if (step.kind === 'hold') return { kind: 'held', eyebrow: step.eyebrow || 'Recovery day', title: step.title || 'Rest today', sub: step.sub || '', label: 'Calm now', act: 'calm', alt: null };
+  if (step.kind === 'restTrain') return { kind: 'rest', eyebrow: step.eyebrow || 'Rest day', title: step.title || 'Rest is part of the plan', sub: step.sub || '', label: 'Train anyway', act: 'train', alt: { label: 'Calm now', act: 'calm' } };
+  return { kind: 'sets' };
+}
+/** The same card? Asked at the tap: a hold or a rest day that arrived after the card was drawn must not start the old one. */
+export const sameTrainCard = (a, b) => !!a && !!b && a.kind === b.kind && (a.act || '') === (b.act || '');
 /** Kilograms in the person's unit (kg or lb), rounded for display. */
 export function inUnit(kg, unit = 'kg') {
   if (kg == null || !Number.isFinite(+kg)) return null;

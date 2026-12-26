@@ -14,7 +14,7 @@ const NOW = Date.parse('2026-12-22T10:00:00+05:00');
 const state = () => ({ profile: { name: 'Test Member Alpha', sex: 'female', age: 41 }, longevity: { bloods: [] } });
 const rowsOf = d => d.collections.flatMap(c => c.rows.map(r => ({ ...r, date: c.date })));
 /** The member's part: confirm the report is hers and tick every row that can be ticked as drafted. */
-const tick = d => { d.memberOk = true; for (const c of d.collections) for (const r of c.rows) if (!r.uncertain.includes('pick-value')) r.ok = true; return d; };
+const tick = d => { d.memberOk = true; d.ownerSaid = true; /* 26 Dec 2026 (launch audit E01), on purpose: a report with no readable name needs her own answer first */ for (const c of d.collections) for (const r of c.rows) if (!r.uncertain.includes('pick-value')) r.ok = true; return d; };
 const importLines = (S, lines, at = NOW) => { const d = tick(I.draftFrom(lines, { now: at, source: 'pdf', pages: 1 })); return { d, plan: I.applySave(S, d, { now: at }) }; };
 const live = (S, id) => B.usableLog(S.longevity.bloods).filter(e => e.id === id).sort((a, b) => a.at - b.at).map(e => [B.dayKey(e.at), e.value, e.unit]);
 
@@ -44,7 +44,7 @@ for (const [label, lines, header] of [['previous first', A1, A1[1]], ['current f
 { // Genuinely ambiguous: two numbers side by side and no column headings.
   const lines = ['Collected 10 Dec 2026', 'HbA1c  6.3  5.7  %  4.0-5.6'], d = I.draftFrom(lines, { now: NOW }), r = d.collections[0].rows[0];
   ok('A ambiguous (no headings): nothing is drafted as the value; the member must pick', r?.value === '' && r.uncertain.includes('pick-value') && JSON.stringify(r.choices.map(c => c.value)) === '[6.3,5.7]', r && [r.value, r.uncertain, r.choices]);
-  const S = state(); d.memberOk = true; r.ok = true;
+  const S = state(); d.memberOk = true; d.ownerSaid = true; r.ok = true; // ownerSaid: E01, as in tick() above
   ok('A ambiguous: it cannot be saved until she picks', I.applySave(S, d, { now: NOW }).ok === false && S.longevity.bloods.length === 0);
   ok('A ambiguous: picking a printed value is one tap, not retyping', I.pickValue(d, r.rid, 1) === true && r.value === '5.7' && r.rawValue === '5.7' && !r.uncertain.includes('pick-value'));
   ok('A ambiguous: after the pick it saves as picked', I.applySave(S, d, { now: NOW }).ok === true && JSON.stringify(live(S, 'hba1c')) === JSON.stringify([['2026-12-10', 5.7, '%']]), live(S, 'hba1c'));

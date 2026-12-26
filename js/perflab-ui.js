@@ -10,7 +10,7 @@ import { LIB } from './library.js';
 import { perfCloud } from './perflab-cloud.js';
 import { moveFlag } from './move-contract.js';
 import { deepOffered } from './deep.js';
-import { deepCard, wireDeep, findingCardsHtml, trendHtml } from './deep-ui.js';
+import { deepCard, keptBlock, wireDeep, findingCardsHtml, trendHtml } from './deep-ui.js';
 import { isStudio } from './studio-shell.js';
 import * as OWN from './owner.js';
 
@@ -55,7 +55,7 @@ export async function renderPerfLab() {
   // The weak links the coach's programme covers: the app's own correctives for them stand down (js/weaklinks.js).
   const cov = P.coachCovers(view.reports);
   if (JSON.stringify(cov) !== JSON.stringify(ctx.S.perflabCovers || { kinds: [], until: 0 })) { ctx.S.perflabCovers = cov; ctx.persist?.(); }
-  if (!me) { root.innerHTML = joinCard(); wireJoin(st); return; }
+  if (!me) { const k = keptBlock(ctx.S.deep); root.innerHTML = joinCard() + (k && `<div class="card stack" id="dpKept">${k}</div>`); wireJoin(st); wireDeep({ ctx: { ...ctx, rerender: () => renderPerfLab() }, me, status }); return; }
   const gate = P.uploadGate(me);
   // Movement brief (athleteReceipt switch, off): "Your coach is reviewing your assessment." until approval, then a
   // plain-words receipt with the next check date. The screen code loads only when the switch is on.
@@ -71,7 +71,7 @@ export async function renderPerfLab() {
     ${mode === 'local' ? '<p class="muted small" style="margin:0"><b>Demo on this phone.</b> No club server yet: the coach review is on this device at <code>coach.html</code> (Performance Lab).</p>' : ''}
     ${receipt}
     <div class="card stack" id="pfRecord">${recordCard(gate, me)}</div>
-    ${gate.ok && deepOffered() ? deepCard(ctx.S.deep) : ''}
+    ${gate.ok && deepOffered() ? deepCard(ctx.S.deep) : keptBlock(ctx.S.deep) && `<div class="card stack" id="dpKept"><span class="eyebrow">Deep analysis · kept videos</span>${keptBlock(ctx.S.deep)}</div>`}
     <p class="muted small" id="pfStatus" role="status" ${sent ? '' : 'hidden'}>${sent ? (sentSample ? P.SAMPLE_LINE : sentLocal ? P.LOCAL_LINE : P.SENT_LINE + ' You’ll see their notes here once they’ve looked at it.') : ''}</p>
     ${view.waiting ? `<div class="card"><p class="small" style="margin:0" id="pfWaiting">${mode === 'cloud' ? `<b>${view.waiting} test${view.waiting > 1 ? 's' : ''} with your coach.</b> ${P.SENT_LINE}` : `<b>${view.waiting} test${view.waiting > 1 ? 's' : ''} saved.</b> ${P.LOCAL_LINE}`}</p></div>` : ''}
     <div class="stack" id="pfReports">${view.reports.length ? view.reports.map(reportCard).join('') : '<div class="card"><p class="muted small" style="margin:0">No notes from your coach yet.</p></div>'}</div>

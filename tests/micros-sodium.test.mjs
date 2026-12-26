@@ -15,7 +15,7 @@ const mem = (o = {}) => ({ getItem: k => o[k] ?? null, setItem: (k, v) => { o[k]
 const near = (a, b, tol = 0.5) => Math.abs(a - b) <= tol;
 const ing = (id, grams) => ({ ref: { t: 'ing', id }, opts: { grams }, name: N.ING[id][0], kcal: N.ING[id][1] * grams / 100 });
 
-check('the switch ships OFF, and an owner can turn it on for one phone', LAUNCH_FLAGS.microsPackagedSodium === false && launchFlag('microsPackagedSodium', mem()) === false && launchFlag('microsPackagedSodium', mem({ [LAUNCH_KEY]: '{"microsPackagedSodium":true}' })) === true);
+check('the switch ships ON for everyone, and one phone can still turn it off', LAUNCH_FLAGS.microsPackagedSodium === true && launchFlag('microsPackagedSodium', mem()) === true && launchFlag('microsPackagedSodium', mem({ [LAUNCH_KEY]: '{"microsPackagedSodium":false}' })) === false); // 26 Dec 2026, deliberate: QK turned this on for clients
 { const ui = readFileSync(new URL('../js/micros-ui.js', import.meta.url), 'utf8');
   check('the card counts label sodium only when the switch is on', /const pack = \{ packaged: flag\('microsPackagedSodium'\) \};/.test(ui) && /MM\.sodiumFloorDays\(dayLists, pack\) : MM\.sodiumFloor\(entries, pack\)/.test(ui)); }
 

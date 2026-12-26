@@ -28,7 +28,8 @@ const CONFIDENCE_WORDS = /confidence|keypoint|landmark|visibility|score/i;
 export function uncertainty(u = {}) {
   const basis = str(u.basis);
   if (basis && CONFIDENCE_WORDS.test(basis)) return { method: UNCALIBRATED, sd: null, interval: null, coverage: null, basis: null, note: 'Landmark confidence is a tracking score, not an error in degrees; no uncertainty is given.' };
-  const calibrated = u.method === 'calibrated' && fin(u.coverage) && Array.isArray(u.interval) && u.interval.every(fin);
+  // 26 Dec 2026 (audit M14): an empty or back-to-front interval, or a coverage that is not a share between 0 and 1, is not a calibration.
+  const iv = u.interval, calibrated = u.method === 'calibrated' && fin(u.coverage) && +u.coverage > 0 && +u.coverage < 1 && Array.isArray(iv) && iv.length === 2 && iv.every(fin) && +iv[0] < +iv[1];
   return {
     method: calibrated ? 'calibrated' : UNCALIBRATED,
     sd: num(u.sd),
@@ -39,14 +40,18 @@ export function uncertainty(u = {}) {
   };
 }
 
+/** "Validated" counts only with the study or record it rests on (audit M14): m.evidence = its id, or { id }. */
+const validatedBy = m => m.validated === true && !!str(typeof m.evidence === 'object' ? m.evidence?.id : m.evidence)?.trim();
+
 /** Use permissions follow from the state; nothing here can switch progression or change claims on early. */
 export function permissions(state, { mdc = null, validated = false } = {}) {
   const shown = state === 'valid' || state === 'estimated';
-  return { display: shown, rules: shown, trend: shown, progression: state === 'valid' && validated, changeClaim: state === 'valid' && validated && fin(mdc) };
+  const change = state === 'valid' && validated && fin(mdc) && +mdc > 0; // both need a real detectable change, as the header says
+  return { display: shown, rules: shown, trend: shown, progression: change, changeClaim: change };
 }
 
 /**
- * Decide the state. f: { value, failed, unsupported, hidden, timingWithheld, reason, uncertainty, validated }.
+ * Decide the state. f: { value, failed, unsupported, hidden, timingWithheld, reason, uncertainty, validated, evidence }.
  * Returns { state, reason }.
  */
 export function validity(f = {}) {
@@ -55,7 +60,7 @@ export function validity(f = {}) {
   if (f.timingWithheld) return { state: 'withheld', reason: f.reason || 'The frames could not support this timing.' };
   if (f.hidden) return { state: 'withheld', reason: f.reason || 'Expected error too large for this view.' };
   if (!fin(f.value)) return { state: 'withheld', reason: f.reason || 'No value was measured.' };
-  if (f.validated && f.uncertainty?.method === 'calibrated') return { state: 'valid', reason: null };
+  if (validatedBy(f) && f.uncertainty?.method === 'calibrated') return { state: 'valid', reason: null };
   return { state: 'estimated', reason: f.reason || null };
 }
 
@@ -77,7 +82,7 @@ export function envelope(m = {}) {
     estimate: { value: v.state === 'withheld' || v.state === 'unsupported' || v.state === 'failed' ? null : num(m.value), unit: str(m.unit) },
     uncertainty: unc,
     validity: v,
-    use: permissions(v.state, { mdc: m.mdc, validated: !!m.validated }),
+    use: permissions(v.state, { mdc: m.mdc, validated: validatedBy(m) }),
     review: { status: REVIEW.includes(m.review?.status) ? m.review.status : 'unreviewed', by: str(m.review?.by), at: num(m.review?.at) },
   };
 }
@@ -125,7 +130,7 @@ export function fromDeepResult(result, ctx = {}) {
   for (const r of result?.summary?.rows || []) {
     const x = rel[r.k] || {};
     metrics.push(envelope({ ...base, key: r.k, name: r.name || x.name, unit: 'deg', plane: x.plane, side: /L$/.test(r.k) ? 'L' : /R$/.test(r.k) ? 'R' : null,
-      value: r.at ?? r.max, hidden: hidden.has(r.k) || x.shown === false, reason: x.note,
+      value: r.at ?? r.max, hidden: hidden.has(r.k) || x.shown === false || r.measured === false, reason: x.note,
       uncertainty: { sd: r.sd ?? x.sd, basis: 'published-study prior (Deep server)' }, timing: { ...timing, quality: timing.quality === 'unknown' ? 'unknown' : timing.quality } }));
   }
   for (const k of hidden) {

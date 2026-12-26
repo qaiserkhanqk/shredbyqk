@@ -66,14 +66,16 @@ const thin = (arr, n) => { if (!Array.isArray(arr)) return []; const s = Math.ma
 /** Server result (server/body3d report) → the report stored for the coach. Numbers only, no video. */
 export function buildReport(result, { preset = 'squat', arm = 'R' } = {}) {
   const s = result?.summary || {}, ser = result?.series || {};
-  const curves = {};
-  if (Array.isArray(ser.t)) { curves.t = thin(ser.t, 120); for (const k of Object.keys(ser)) if (k !== 't') curves[k] = thin(ser[k], 120); }
+  const curves = {}, unmeasured = new Set((s.rows || []).filter(r => r.measured === false).map(r => r.k));
+  if (Array.isArray(ser.t)) { curves.t = thin(ser.t, 120); for (const k of Object.keys(ser)) if (k !== 't' && !unmeasured.has(k)) curves[k] = thin(ser[k], 120); }
   const out = {
     preset, presetName: PRESETS[preset] || PRESETS.other, arm, engine: result?.engine?.name || 'SAM 3D Body + OpenSim (server)', ...(result?.sample ? { sample: true } : {}),
     key: s.key ? { label: s.key.label, t: s.key.t ?? null } : null,
-    rows: (s.rows || []).map(r => ({ k: r.k, name: r.name, min: r.min, max: r.max, range: r.range, at: r.at ?? null })),
-    sides: (s.asym || []).map(x => ({ name: x.name, left: x.left, right: x.right, diff: x.diff, pct: x.pct })),
-    flags: [...(s.flags || [])], notes: [...(s.notes || [])], curves,
+    // 26 Dec 2026 (audit M13): a row the server marked as not measured keeps its mark and loses any number left in it, so no
+    // table, headline, comparison, curve, rule or drill can read it.
+    rows: (s.rows || []).map(r => (r.measured === false ? { k: r.k, name: r.name, min: null, max: null, range: null, at: null, measured: false } : { k: r.k, name: r.name, min: r.min, max: r.max, range: r.range, at: r.at ?? null })),
+    sides: (s.asym || []).filter(x => !(SIDE_KEYS[x.name] || []).some(k => unmeasured.has(k))).map(x => ({ name: x.name, left: x.left, right: x.right, diff: x.diff, pct: x.pct })),
+    flags: (s.flags || []).filter(f => !(/^Bowling elbow/.test(f) && unmeasured.has('elbow' + arm))), notes: [...(s.notes || [])], curves,
     info: result?.info ? { frames: result.info.frames, duration: result.info.duration, trackedFraction: result.info.trackedFraction } : null,
     ...deepPart(result?.deep),
   };

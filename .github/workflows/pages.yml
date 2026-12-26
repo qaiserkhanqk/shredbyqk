@@ -21,6 +21,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # 26 Dec 2026 (audit QA01): two frozen builds are taken from the history by tests/study100k-evaluator.test.mjs
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -28,7 +30,13 @@ jobs:
       # fails when the browser is missing. So this job installs what the tests need before it runs them.
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      # 26 Dec 2026 (audit N3, QA01): the database tests need PGlite (tests only, so not in package.json). The two switches
+      # make a test whose tool or frozen build is missing fail here instead of ending quietly.
+      - run: npm install --no-save @electric-sql/pglite@0.6.3
       - run: npm test
+        env:
+          REQUIRE_PGLITE: '1'
+          REQUIRE_STUDY_BUILDS: '1'
       # The tests leave rewritten screenshots behind. Put the committed files back (node_modules stays for the next step).
       - run: git clean -fdx -e node_modules && git checkout -- .
       # 25 Dec 2026 (first open): the site publishes a copy of the committed files with comments and spacing taken out of

@@ -32,7 +32,7 @@ t('earlier five-check counts: newest first, named, escaped, marked when from an 
   assert.match(h, /compares nothing and is not a trend/); assert.ok(!/\b(high|low|normal|raised|better|worse|improv|good|bad)\b/i.test(h)); assert.ok(!BANNED.test(h));
   assert.ok(!earlierHTML([{ date: '2026-12-20', k: 1, n: 1, flagged: ['<img src=x>'] }]).includes('<img')); for (const bad of [[], null, 'x', [null, {}]]) assert.equal(earlierHTML(bad), '');
 });
-t('the list ships off', () => assert.equal(LAUNCH_FLAGS.lgEarlier, false));
+t('the list ships on', () => assert.equal(LAUNCH_FLAGS.lgEarlier, true));
 
 const person = (o = {}) => ({ profile: { sex: 'female', age: 50, tz: TZ }, longevity: { bloods: [] }, readiness: [], ...o });
 
@@ -95,8 +95,8 @@ t('it is withheld with the estimate: an urgent result in the newest sample shows
   const S = person({ longevity: { bloods: [...draw9(X0, t1, 'a'), ...draw9({ ...X0, rdw: 14 }, t2, 'b'), { id: 'k', value: 7.2, si: 7.2, unit: 'mmol/L', at: t2, draw: 'b', drawConfirmed: true }] }, lg: { drawAge: { a: 50, b: 50 } } });
   const m = lgModel(S, { now: NOW, tz: TZ }); assert.equal(m.bio.status, 'urgent-hold'); assert.equal(m.bioChange, null);
 });
-t('shown only with the bioChange switch, which ships off', () => {
-  assert.equal(LAUNCH_FLAGS.bioChange, false);
+t('shown only with the bioChange switch, which ships on for everyone (26 Dec 2026, QK)', () => {
+  assert.equal(LAUNCH_FLAGS.bioChange, true);
   const src = readFileSync(new URL('../js/lg-ui.js', import.meta.url), 'utf8');
   assert.match(src, /const changed = b\.status === 'ready' && launchFlag\('bioChange'\) \? bioChangeHTML\(m\.bioChange\) : '';/);
 });

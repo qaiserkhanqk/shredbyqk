@@ -11,7 +11,9 @@ const list = S => [...healthFlagsOf(S)].sort().join();
 ok('nothing declared: an empty set', healthFlagsOf({}).size === 0 && healthFlagsOf(null).size === 0 && healthFlagsOf({ profile: {}, food: { supp: {} } }).size === 0);
 ok('profile.healthFlags is read', list({ profile: { healthFlags: ['diabetes', 'kidney'] } }) === 'diabetes,kidney');
 ok('food supplement ticks are read', list({ food: { supp: { flags: ['thyroid', 'veg'] } } }) === 'thyroid,veg');
-ok('Home "Anything we should know?" ticks are read (true ones only)', list({ profile: { health: { bpMeds: true, betaBlockers: false, pregnant: true } } }) === 'bpMeds,pregnant');
+// 26 Dec 2026 (launch audit J03): a blood pressure medicine is a regular medicine, so 'meds' is read with it; before, the
+// supplement doses stayed on beside it.
+ok('Home "Anything we should know?" ticks are read (true ones only)', list({ profile: { health: { bpMeds: true, betaBlockers: false, pregnant: true } } }) === 'bpMeds,meds,pregnant');
 ok('medicines text adds the meds flag', hasFlag({ profile: { meds: 'metformin' } }, 'meds') && !hasFlag({ profile: { meds: '   ' } }, 'meds') && hasFlag({ profile: { meds: ['', 'ramipril'] } }, 'meds'));
 ok('the union of all four, no duplicates', list({ profile: { healthFlags: ['heart', 'bp'], health: { thyroidMeds: true }, meds: 'x' }, food: { supp: { flags: ['heart', 'kidney'] } } }) === 'bp,heart,kidney,meds,thyroidMeds');
 ok('pcos is read as pmos (2026 rename)', hasFlag({ profile: { healthFlags: ['pcos'] } }, 'pmos') && hasFlag({ food: { supp: { flags: ['pmos'] } } }, 'pcos'));

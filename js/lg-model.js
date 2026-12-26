@@ -44,8 +44,9 @@ export function syncBpUrgent(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) 
   if (g.set && !had) { g.state = 'cleared'; g.set = false; } // lifted outside this module: a doctor's clearance
   if (key !== g.key) { g.key = key; g.state = key ? 'open' : null; delete g.yes; }
   if (yes > (+g.yes || 0)) { g.yes = yes; g.state = 'open'; } // the clearance did not cover these symptoms
+  else if (!yes) delete g.yes; // back to No (or unanswered): a later Yes is a new answer and holds again
   const need = g.state === 'open';
-  if (need) { setUrgent(S, 'bp', { now }); g.set = true; }
+  if (need) { setUrgent(S, 'bp', { now, level: s.tier === 'emergency' || (s.tier === 'clinician' && yes) ? 'emergency' : 'urgent' }); g.set = true; }
   else if (had) { clearUrgent(S, 'bp', now); g.set = false; }
   if (!g.key && !g.set) delete S.lg.bpGate;
   return { open: need };

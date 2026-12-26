@@ -50,19 +50,29 @@ const WORDS = {
 };
 export const words = () => ({ ...WORDS });
 
-/** Fetches the new build and reloads. Website only. Returns false when it could not. */
+/** Fetches the new build and reloads. Website only. Returns false when it could not.
+ *  26 Dec 2026 (launch audit A08): it reloads only when there is something new to load. A failed check with no new build
+ *  already on the phone, an install that fails, or one that does not finish in time leaves the page as it is and says
+ *  so; before this it reloaded into the same old build. One reload per tap, never a loop. */
+const reaches = (w, states, ms) => new Promise(res => {
+  if (states.includes(w.state)) return res(w.state);
+  const on = () => { if (!states.includes(w.state)) return; clearTimeout(t); w.removeEventListener?.('statechange', on); res(w.state); };
+  const t = setTimeout(() => { w.removeEventListener?.('statechange', on); res(null); }, ms);
+  w.addEventListener?.('statechange', on);
+});
 export async function updateNow({ nav = globalThis.navigator, win = globalThis, cachesApi = globalThis.caches, waitMs = 20000 } = {}) {
   try {
     const reg = await nav?.serviceWorker?.getRegistration?.();
     if (reg) {
-      await reg.update().catch(() => {});
-      const w = reg.waiting || reg.installing;
+      const before = reg.active; let checked = true;
+      try { await reg.update(); } catch { checked = false; }
+      let w = reg.waiting || reg.installing;
+      if (!w && !checked && reg.active === before) return false; // nothing new came and nothing new is here
       if (w) {
-        await new Promise(res => { const done = () => res(); const t = setTimeout(done, waitMs);
-          if (reg.waiting) { clearTimeout(t); return done(); }
-          w.addEventListener('statechange', () => { if (w.state === 'installed' || w.state === 'redundant') { clearTimeout(t); done(); } }); });
-        (reg.waiting || w).postMessage?.('skipWaiting'); // js/reliability.js reloads on controllerchange
-        await new Promise(res => setTimeout(res, 1500));
+        if (w !== reg.waiting) { const s = await reaches(w, ['installed', 'activating', 'activated', 'redundant'], waitMs); if (!s || s === 'redundant') return false; }
+        w = reg.waiting || w; w.postMessage?.('skipWaiting'); // js/reliability.js also reloads on controllerchange
+        // Taking over can be slow (another tab is open). Wait for it: reloading before it would load the old build again.
+        if (await reaches(w, ['activated', 'redundant'], waitMs) !== 'activated' && reg.active !== w) return false;
       }
     }
     win.location.reload();

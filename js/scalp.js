@@ -7,6 +7,7 @@
 // docs/research/scalp-scanner-evidence-2026-12-17.md. Pure (no DOM); tested by tests/scalp.test.mjs.
 import { photoLight, exposureIssue, lightDiffers } from './skin.js';
 import * as H from './hair.js';
+import { holdActivity } from './longevity-plan.js';
 import { lab } from './skincheck.js';
 const { DOCTOR_LINES } = H;
 
@@ -457,10 +458,10 @@ export const PLAN_SRC = Object.freeze({
 const pc = (id, title, text, level, source, why) => ({ id, title, text, level, source, why });
 /**
  * The plan for this scan. latest: the newest scan (with .skin and .ratings); profile: the Hair page answers
- * (S.beauty.hair.profile); opts: { region, minor, lowFood, hasDish }. Returns { care, food, habits, moves, doctor }.
+ * (S.beauty.hair.profile); opts: { region, minor, lowFood, hasDish, gate (today's activityGate result) }. Returns { care, food, habits, moves, doctor }.
  * Photo readings and the person's own ticks both feed it: a photo reading alone never adds a product.
  */
-export function scalpPlan(latest = null, profile = {}, { region = null, minor = false, lowFood = false, hasDish = () => true, flags = [] } = {}) {
+export function scalpPlan(latest = null, profile = {}, { region = null, minor = false, lowFood = false, hasDish = () => true, flags = [], gate = null } = {}) {
   const r = latest?.ratings || {}, sk = latest?.skin || {};
   // The person's own ticks shape the Hair-page profile the hair plan already understands.
   const p = { ...profile, concerns: [...new Set([].concat(profile.concerns || [], r.flakes ? ['flaking'] : [], r.tight ? ['dryness'] : []))] };
@@ -486,7 +487,7 @@ export function scalpPlan(latest = null, profile = {}, { region = null, minor = 
   if (losing) moves.push(pc('move', 'Move most days', 'A brisk 30-minute walk or your normal training most days helps sleep and stress, both linked with shedding.', 'guidance', PLAN_SRC.sleep, 'Our advice: exercise improves sleep and mood, which matter for shedding after stress.'));
   const doctor = [...new Set([...flags, ...H.redFlags(p)])].map(id => DOCTOR_LINES[id]).filter(Boolean);
   if (!minor && losing) doctor.push('You would like to talk about medicines for hair loss: only a doctor can say if they suit you.');
-  return { care, food, habits, moves, doctor };
+  return holdActivity({ care, food, habits, moves, doctor }, gate); // 26 Dec 2026 (audit A06): no walk or training card without a yes from today's safety decision
 }
 
 // What a photo can say about specks (QK final brief §5, 19 Dec 2026): what is visible and how to check it, never a cause.

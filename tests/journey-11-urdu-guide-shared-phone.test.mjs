@@ -171,6 +171,7 @@ ok('a phone that holds only A\'s encrypted cycle record still stays with A', O.c
 ok('a choice A made about sending data does not count for B', O.consentOf(O.consentSet(null, A, true, 1), B) === 'unconfirmed' && O.consentOf(O.consentSet(null, A, true, 1), A) === 'yes');
 // A deletes her data; B is connected and opens the same screen.
 const SB = { profile: { name: '', sex: 'female' }, ownerUid: null };
+await O.openVisit({}); // 26 Dec 2026 (audit E09): the emptied phone starts a new visit, and what B types in it is hers. Entries from an earlier visit are now asked about (tests/lf-privacy-guest.test.mjs)
 ok('after A\'s data is deleted, B can be connected', O.claim(SB, B) === 'ok' && SB.ownerUid === B);
 const before = { persist: calls.persist, toast: calls.toast.length };
 UI.initSkinEntry(ctxFor(SB, B)); UI.renderSkinEntry();

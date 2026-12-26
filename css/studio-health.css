@@ -22,7 +22,7 @@ html[data-qk-theme="studio"] .st-health .st-list { list-style: none; padding: 0;
 html[data-qk-theme="studio"] .st-health .st-list > li { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: space-between; align-items: center; padding-block: 6px; border-block-end: 1px solid var(--st-edge); min-width: 0; overflow-wrap: anywhere; }
 html[data-qk-theme="studio"] .st-health .st-result { display: grid !important; justify-content: stretch !important; }
 html[data-qk-theme="studio"] .st-health .st-warn { color: #ffd2a6; font: 500 14px/1.45 var(--st-font); }
-html[data-qk-theme="studio"] .st-health .st-tag { position: absolute; inset-block-start: 10px; inset-inline-end: 10px; font: 600 11.5px/1 var(--st-font); letter-spacing: .02em; color: var(--st-ivory-2); background: rgba(var(--st-ink-rgb), .72); border: 1px solid var(--st-edge); border-radius: 999px; padding: 6px 9px; z-index: 2; }
+html[data-qk-theme="studio"] .st-health .st-tag { position: absolute; inset-block-start: 10px; inset-inline-end: 10px; font: 600 12px/1.25 var(--st-font); max-width: calc(100% - 20px); white-space: normal; text-align: center; letter-spacing: .02em; color: var(--st-ivory-2); background: rgba(var(--st-ink-rgb), .72); border: 1px solid var(--st-edge); border-radius: 999px; padding: 6px 9px; z-index: 2; }
 html[data-qk-theme="studio"] .st-health .st-bar { height: 4px; border-radius: 4px; background: var(--st-edge-strong); max-width: 220px; overflow: hidden; }
 html[data-qk-theme="studio"] .st-health .st-bar > i { display: block; height: 100%; background: var(--st-accent); border-radius: inherit; }
 html[data-qk-theme="studio"] .st-health .st-tiles .st-card { align-content: start; }
@@ -44,7 +44,7 @@ html[data-qk-theme="studio"] .st-health .st-noimg .st-hero-copy { max-width: non
 html[data-qk-theme="studio"] .st-health .st-pin { position: absolute; z-index: 2; width: var(--st-tap); height: var(--st-tap); margin: calc(var(--st-tap) / -2) 0 0 calc(var(--st-tap) / -2); border-radius: 50%; border: 0; background: none; padding: 0; display: grid; place-items: center; color: var(--st-ivory); }
 html[data-qk-theme="studio"] .st-health .st-pin > span { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(var(--st-ivory-rgb), .9); background: radial-gradient(circle, var(--st-ivory) 0 4px, rgba(var(--st-ink-rgb), .45) 5px); box-shadow: 0 0 0 6px rgba(var(--st-ivory-rgb), .12); }
 html[data-qk-theme="studio"] .st-health .st-pin-label { pointer-events: none; }
-html[data-qk-theme="studio"] .st-health .st-pin-label > em { position: absolute; inset-block-start: 100%; white-space: nowrap; font: 500 11.5px/1 var(--st-font); font-style: normal; color: var(--st-ivory-2); background: rgba(var(--st-ink-rgb), .7); padding: 3px 6px; border-radius: 6px; }
+html[data-qk-theme="studio"] .st-health .st-pin-label > em { position: absolute; inset-block-start: 100%; white-space: nowrap; font: 500 12px/1 var(--st-font); font-style: normal; color: var(--st-ivory-2); background: rgba(var(--st-ink-rgb), .7); padding: 3px 6px; border-radius: 6px; }
 html[data-qk-theme="studio"] .st-health .st-focus { display: grid; justify-items: center; gap: 4px; text-align: center; }
 
 /* Blood body view: callouts are labelled buttons, never values. */
@@ -55,7 +55,7 @@ html[data-qk-theme="studio"] .st-health .st-leads circle { fill: var(--st-accent
 html[data-qk-theme="studio"] .st-health .st-callout { position: absolute; z-index: 2; display: grid; grid-template-columns: auto 1fr; gap: 0 6px; align-items: center; text-align: start; max-width: 34%; background: rgba(var(--st-ink-rgb), .82); border: 1px solid var(--st-edge-strong); border-radius: 14px; padding: 6px 10px; color: var(--st-ivory); font: 600 13px/1.2 var(--st-font); }
 html[data-qk-theme="studio"] .st-health .st-callout.st-L { left: 2%; }
 html[data-qk-theme="studio"] .st-health .st-callout.st-R { right: 2%; }
-html[data-qk-theme="studio"] .st-health .st-callout em { grid-column: 2; font: 400 11.5px/1.25 var(--st-font); color: var(--st-ivory-3); font-style: normal; }
+html[data-qk-theme="studio"] .st-health .st-callout em { grid-column: 2; font: 400 12px/1.25 var(--st-font); color: var(--st-ivory-3); font-style: normal; }
 html[data-qk-theme="studio"] .st-health .st-callout .st-dot { grid-row: span 2; width: 10px; height: 10px; border-radius: 50%; background: var(--st-accent); box-shadow: 0 0 0 4px rgba(var(--st-accent-rgb), .25); }
 html[data-qk-theme="studio"] .st-health .st-callout.st-muted .st-dot { background: none; border: 1.5px dashed var(--st-ivory-3); box-shadow: none; }
 html[data-qk-theme="studio"] .st-health .st-callout[aria-pressed="true"] { border-color: var(--st-accent); }

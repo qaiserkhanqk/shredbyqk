@@ -1,5 +1,6 @@
 import { lifeStage as lifeStageOf } from './lifestage.js';
-import { healthFlagsOf } from './health-profile.js';
+import { healthFlagsOf, CONDITIONS, FOOD_DETAILS } from './health-profile.js';
+import { answerState } from './health-intake.js'; // unanswered, "none" and "declared" told apart in one place (audit J03)
 import { getBloodsSignals, renalReviewOf } from './bloodsplan.js'; // 25 Dec 2026: Food and Bloods read one result the same way
 import { splitList, readQuantity, settle } from './quantity.js'; // one tokenizer for every amount and ingredient list (17 Dec 2026)
 // Supplement guide: a short, personal list built from the client's goal, training, food log and what they tell the app.
@@ -104,7 +105,13 @@ export function fishDays(log = [], now = Date.now()) {
 // 23 Dec 2026 (audit fixes): the health question's new ids (js/health-profile.js CONDITIONS) withhold doses too. The
 // owner's supplement policy is "dosed suggestions only with no declared condition or medicine", so every declared
 // condition counts, including "other" and a joint or back problem [J: stricter; a named dietitian may narrow it].
-export const CONDITION_FLAGS = Object.freeze(['kidney', 'liver', 'thyroid', 'heart', 'pmos', 'diabetes', 'bp', 'cardiac', 'asthma', 'anaemia', 'joint', 'other']);
+// 26 Dec 2026 (audit J03): read from the shared list, so a condition added there can't be missed here (gut conditions,
+// endometriosis, osteoporosis, arthritis, prediabetes, high cholesterol, gout, coeliac disease and IBS were).
+const NOT_CONDITION = ['pregnant', 'breastfeeding', 'meds', 'insulin', 'sulfonylurea', 'exerciseCleared'];
+export const CONDITION_FLAGS = Object.freeze([...new Set(['kidney', 'liver', 'thyroid', 'heart', 'pmos', 'diabetes', 'bp', 'cardiac', 'asthma', 'anaemia', 'joint', 'other',
+  ...CONDITIONS.map(c => c.id), ...FOOD_DETAILS.filter(d => d.group === 'condition').map(d => d.id)])].filter(id => !NOT_CONDITION.includes(id)));
+/** Every id that means "takes a regular medicine": the umbrella, the Food details and the Home settings ticks. */
+export const MEDICINE_FLAGS = Object.freeze(['meds', ...FOOD_DETAILS.filter(d => d.group === 'medicine').map(d => d.id), 'betaBlockers', 'thyroidMeds', 'diabetesMeds']);
 const LAB_OK = ['borderline', 'out', 'outside', 'optimal', 'within', 'preferred'];
 export const ELIGIBILITY_ACTIONS = Object.freeze({
   age: { id: 'age', label: 'Add your age', go: 'profile' },
@@ -119,7 +126,7 @@ export function doseGate(c = {}, { lab = null } = {}) {
     guide: 'The supplement guide is for adults. Under 18, food comes first: ask a parent or your doctor before taking any supplement.',
     check: 'Supplement checks are for adults. Under 18, ask a parent or your doctor before taking any supplement.',
     sentence: 'Under 18, food comes first: ask a parent and your doctor before any supplement.', dose: 'No dose: under 18, food comes first.' });
-  if (c.lifeStage || f.has('pregnant') || cyc === 'pregnant' || cyc === 'postpartum') return g('lifeStage', { block: true,
+  if (c.lifeStage || f.has('pregnant') || f.has('breastfeeding') || cyc === 'pregnant' || cyc === 'postpartum') return g('lifeStage', { block: true,
     guide: f.has('pregnant') && !c.lifeStage ? 'In pregnancy and while breastfeeding, your doctor or midwife decides what you take (folic acid and vitamin D are the usual ones). This guide stays off until then.'
       : 'In pregnancy, while breastfeeding or when trying for a baby, your doctor or midwife decides what you take (folic acid and vitamin D are the usual ones). This guide stays off until then.',
     check: 'In pregnancy, while breastfeeding or when trying for a baby, your doctor or midwife decides what you take and how much. The app does not check doses then.',
@@ -133,7 +140,7 @@ export function doseGate(c = {}, { lab = null } = {}) {
   if (c.renalReview) return g('labReview', {
     check: 'A kidney result on file needs your doctor\'s view first, so the app does not judge this dose. Your doctor or pharmacist decides what is safe for you.',
     sentence: 'A kidney result on file needs your doctor\'s view first, so the app shows no supplement doses. Your doctor or pharmacist decides what is safe for you.', dose: 'No dose shown: a kidney result needs your doctor\'s view first.' });
-  if (f.has('meds')) return g('meds', {
+  if (MEDICINE_FLAGS.some(x => f.has(x))) return g('meds', {
     check: 'You take a regular medicine, so your pharmacist or doctor checks this dose with you. The app does not judge it.',
     sentence: 'You take a regular medicine, so your pharmacist or doctor sets any supplement dose.', dose: 'No dose shown: you take a regular medicine, so your pharmacist or doctor sets it.' });
   const cond = CONDITION_FLAGS.filter(x => f.has(x) || cyc === x);
@@ -203,8 +210,38 @@ export function chatGuard(body, gate) {
 export const CAFFEINE_DOSE_MAX = 200, CAFFEINE_DAY_MAX = 400;
 // Magnesium from supplements: ONE ceiling, 250 mg a day (EFSA). The US level is 350 mg; the stricter one is used.
 export const MAGNESIUM_SUPP_MAX = 250;
+/* ---------- Foods she can't have or doesn't eat (26 Dec 2026, audit J04) ----------
+   c.exclude: { diet, avoid, noTags } from contextOf (the plan's answers plus everything told since). Only the food rules
+   were applied before; the guide still offered fish oil and whey to someone who excludes fish and dairy, and to a vegan. */
+const DIET_OUT = { eggetarian: ['meat', 'chicken', 'fish'], veg: ['meat', 'chicken', 'fish', 'egg'], vegan: ['meat', 'chicken', 'fish', 'egg', 'dairy'] };
+/** Every food tag kept out: allergies, kinds of food refused, and what the diet leaves out. */
+export function excludedTags(c = {}) {
+  const x = c.exclude || {}, d = x.diet || 'all';
+  return new Set([...(c.allergies || []), ...(x.avoid || []), ...(x.noTags || []), ...(['all', 'nobeef', 'whitemeat'].includes(d) ? [] : DIET_OUT[d] || DIET_OUT.vegan)]);
+}
+const proteinFoods = no => [['eggs', 'egg'], ['chicken', 'chicken'], ['fish', 'fish'], ['daal', null], ['yoghurt', 'dairy'], ['chickpeas', null]].filter(([, t]) => !t || !no.has(t)).filter(([n]) => n !== 'fish' || no.has('chicken') || no.has('egg')).slice(0, 4).map(([n]) => n).join(', ');
+/** The protein powder that fits, or null when none the app knows does. */
+function proteinName(c, f, no) {
+  const soy = !no.has('soy'), plant = soy ? 'pea or soy' : 'pea';
+  if (no.has('dairy')) return `Protein powder (${plant})`;
+  return f.has('veg') ? `Protein powder (${plant}, or whey if you take dairy)` : 'Whey protein';
+}
+// What a typical product of each kind can contain besides its active part [J]: capsules, carrier oils, lecithin, lanolin
+// (vitamin D3) and milk used in making ashwagandha extract. Only ever used to withhold. '*' = any allergy at all.
+const MAY = { vitd: ['fish', 'soy', 'peanut'], omega3: ['fish', 'shellfish', 'soy'], protein: ['*'], ashwagandha: ['dairy'] };
+const NOT_VEGAN = { vitd: 'D3 made from sheep\'s wool', ashwagandha: 'milk' };
+export const INGREDIENT_DOSE = 'No dose shown: check the ingredients with your pharmacist first.';
+const TAG_WORD = { dairy: 'dairy', gluten: 'gluten', nuts: 'nuts', peanut: 'peanut', egg: 'egg', fish: 'fish', shellfish: 'shellfish', sesame: 'sesame', soy: 'soy' };
+function unsureFor(id, c = {}) {
+  const cant = new Set([...(c.allergies || []), ...(c.exclude?.avoid || [])]), may = MAY[id];
+  if (may) { const hit = may.includes('*') ? [...cant] : may.filter(t => cant.has(t)); if (hit.length) return hit.map(t => TAG_WORD[t] || t).join(' or '); }
+  return c.exclude?.diet === 'vegan' && NOT_VEGAN[id] ? NOT_VEGAN[id] : null;
+}
+/** What in a product of this name she has said she can't have or doesn't eat, as a word, or null. Reads the name only. */
+const MADE_OF = [[/fish oil|cod liver|krill|salmon oil|marine collagen/i, 'fish'], [/whey|casein|colostrum/i, 'dairy'], [/\begg\b|albumen/i, 'egg'], [/\bsoya?\b/i, 'soy'], [/peanut/i, 'peanut'], [/almond|walnut|hazelnut|cashew/i, 'nuts'], [/krill|glucosamine|chitosan/i, 'shellfish'], [/sesame|tahini/i, 'sesame'], [/wheat|barley/i, 'gluten']];
+export function conflictIn(text = '', c = {}) { const no = excludedTags(c), hit = MADE_OF.find(([re, t]) => no.has(t) && re.test(String(text))); return hit ? TAG_WORD[hit[1]] : null; }
 export function guide(c = {}) {
-  const f = new Set(cleanFlags(c.flags)), items = [], notes = [];
+  const f = new Set(cleanFlags(c.flags)), no = excludedTags(c), items = [], notes = [];
   const gate = doseGate(c); if (gate?.block) return { blocked: gate.guide, gate: gate.why, items, notes };
   const meds = f.has('meds') ? ' You take regular medication: check with your doctor or pharmacist first.' : '';
   // Master brief (13 Dec 2026): with a declared medicine, or no age on file, nothing here counts as a go-ahead; every
@@ -227,19 +264,26 @@ export function guide(c = {}) {
   const lowD = dSig === undefined ? c.vitD != null && c.vitD < 50 : !!dSig && lowOf(dSig) && !dSig.stale && !dSig.conflict;
   const dValue = dSig ? `${dSig.value} ${dSig.unit || ''}`.trim() : c.vitD != null ? `${Math.round(c.vitD)} nmol/L` : '';
   const dHave = totals(c.mine || []).find(x => x.key === 'vitd');
+  // 26 Dec 2026 (audit J02): the "little sun" amount obeys the same two checks as the low-result amount. A result on file
+  // the app can't use (no lab range, over a year old, contradicted) gives no amount, and nothing is added on top of a
+  // vitamin D product already on her list.
+  const dLab = dSig ? doseGate({ age: 30, confirmedNone: true }, { lab: dSig }) : null;
   // 23 Dec 2026 (audit 03 finding 6): risk-based. Only for little sun or a low result on file; an untested adult with
   // ordinary sun is no longer offered it (Endocrine Society 2024, PMID 38828931). Little sun: the reference intake.
-  if (lowD || (f.has('lowSun') && (c.vitD == null || c.vitD < 75))) add('vitd', 'Vitamin D3', lowD ? (dHave ? VITD_HAVE_DOSE : VITD_LOW_DOSE) : '600–800 IU (15–20 µg) a day', 'With a meal that has some fat.',
+  if (lowD || (f.has('lowSun') && (c.vitD == null || c.vitD < 75))) add('vitd', 'Vitamin D3', dHave ? VITD_HAVE_DOSE : dLab ? 'No dose shown yet.' : lowD ? VITD_LOW_DOSE : '600–800 IU (15–20 µg) a day', 'With a meal that has some fat.',
     lowD ? (dSig ? `Your last vitamin D result was ${dValue}, below your lab's range.` : `Your last vitamin D result was ${dValue}, below the usual 50.`) : 'You are mostly indoors or covered up, so your skin makes little vitamin D. This is the everyday reference amount.',
-    'moderate', lowD ? 'Show your result to your doctor. Do not take more than 4,000 IU a day unless your doctor says so.' : 'Do not take more than 4,000 IU a day unless your doctor says so.');
+    'moderate', dHave || dLab ? `Show your result to your doctor or pharmacist.` : lowD ? 'Show your result to your doctor. Do not take more than 4,000 IU a day unless your doctor says so.' : 'Do not take more than 4,000 IU a day unless your doctor says so.');
+  { const d = items.find(i => i.id === 'vitd'); if (d && dHave) d.noAdd = true; else if (d && dLab) Object.assign(d, { askFirst: true, withheld: 'lab', why: dLab.sentence }); }
   // Omega-3: only when the log shows little fish.
-  if (((c.loggedDays || 0) < 5) || (c.fishDays || 0) < 2 || f.has('veg')) add('omega3', f.has('veg') ? 'Algae oil (EPA + DHA)' : 'Fish oil (EPA + DHA)', '500 mg to 1 g of EPA + DHA a day', 'With food.',
-    f.has('veg') ? 'You don\'t eat fish. Algae oil gives the same omega-3 fats.' : (c.loggedDays || 0) < 5 ? 'Unless you eat oily fish twice a week. Two fish meals a week cover this without a supplement.' : `Your food log shows fish on ${c.fishDays || 0} of the last 14 days. Two fish meals a week would cover this without a supplement.`,
+  const algae = f.has('veg') || no.has('fish');
+  if (((c.loggedDays || 0) < 5) || (c.fishDays || 0) < 2 || algae) add('omega3', algae ? 'Algae oil (EPA + DHA)' : 'Fish oil (EPA + DHA)', '500 mg to 1 g of EPA + DHA a day', 'With food.',
+    algae ? 'You don\'t eat fish. Algae oil gives the same omega-3 fats.' : (c.loggedDays || 0) < 5 ? 'Unless you eat oily fish twice a week. Two fish meals a week cover this without a supplement.' : `Your food log shows fish on ${c.fishDays || 0} of the last 14 days. Two fish meals a week would cover this without a supplement.`,
     'moderate', 'If you take blood-thinning medicine, ask your doctor first.');
-  // Protein powder: only when food is short.
-  if (c.proteinTarget && c.proteinAvg != null && c.proteinAvg < 0.8 * c.proteinTarget) add('protein', f.has('veg') ? 'Protein powder (pea or soy, or whey if you take dairy)' : 'Whey protein', `One 25–30 g serving a day (you are about ${Math.round(c.proteinTarget - c.proteinAvg)} g short)`, 'After training or with breakfast.',
-    `You average ${Math.round(c.proteinAvg)} g of protein against a target of ${Math.round(c.proteinTarget)} g. Food first: eggs, chicken, daal, yoghurt. A shake fills the gap.`, 'strong');
-  else if (c.proteinTarget && c.proteinAvg == null && ['muscle', 'recomp', 'lose', 'strength', 'athlete', 'power'].includes(c.goal)) add('protein', f.has('veg') ? 'Protein powder (pea or soy, or whey if you take dairy)' : 'Whey protein', 'One 25–30 g serving, on days food falls short', 'After training or with breakfast.',
+  // Protein powder: only when food is short. The type follows what she eats (26 Dec 2026, audit J04).
+  const powder = proteinName(c, f, no);
+  if (powder && c.proteinTarget && c.proteinAvg != null && c.proteinAvg < 0.8 * c.proteinTarget) add('protein', powder, `One 25–30 g serving a day (you are about ${Math.round(c.proteinTarget - c.proteinAvg)} g short)`, 'After training or with breakfast.',
+    `You average ${Math.round(c.proteinAvg)} g of protein against a target of ${Math.round(c.proteinTarget)} g. Food first: ${proteinFoods(no)}. A shake fills the gap.`, 'strong');
+  else if (powder && c.proteinTarget && c.proteinAvg == null && ['muscle', 'recomp', 'lose', 'strength', 'athlete', 'power'].includes(c.goal)) add('protein', powder, 'One 25–30 g serving, on days food falls short', 'After training or with breakfast.',
     `Your target is ${Math.round(c.proteinTarget)} g of protein a day. Food first; a shake helps on the days you can't reach it.`, 'strong');
   // Caffeine before training (tea or coffee counts).
   if ((c.trainDays || 0) >= 2 && !f.has('heart')) add('caffeine', 'Caffeine (coffee, tea or a tablet)', c.weightKg ? (mg => (mg >= CAFFEINE_DOSE_MAX ? `About ${CAFFEINE_DOSE_MAX} mg (the most at one time)` : `About ${mg} mg (3 mg per kg)`))(Math.round(c.weightKg * 3 / 10) * 10) : `3 mg per kg of body weight, and never more than ${CAFFEINE_DOSE_MAX} mg at one time`, '30–60 minutes before training. Not after mid-afternoon, so it doesn\'t spoil your sleep.',
@@ -273,6 +317,9 @@ export function guide(c = {}) {
   // medicine. With a regular medicine the guide names the item and why, but the dose is the pharmacist's or doctor's call,
   // matching fromBloods() ("declared medicine → food only, no dose").
   // 20 Dec 2026: every gate reason (not only a medicine) withholds the number, berberine included.
+  // An item whose usual products can contain something she told the app she can't have: the contents are unknown here, so
+  // no amount and no Take button until a pharmacist has read the label (26 Dec 2026, audit J04).
+  for (const i of items) { const hit = unsureFor(i.id, c); if (hit && !i.withheld) Object.assign(i, { askFirst: true, withheld: 'ingredients', dose: INGREDIENT_DOSE, caution: `${i.caution} Some of these products contain ${hit}.`.trim() }); }
   if (gate) { for (const i of items) { i.dose = gate.dose; i.withheld = gate.why; } return { items, notes, gate: gate.why, gateLine: gateLine(gate) }; }
   return { items, notes };
 }
@@ -354,6 +401,8 @@ export function check(s = {}, c = {}) {
   const gate = doseGate(c); // the shared rule (19 Dec 2026): age band and life stage count, not only an exact age or a flag
   if (gate?.why === 'age') return { kind: 'blocked', key: k?.id || null, onGuide, text: gate.check, caution: '' };
   if (gate?.block) return out('doctor', gate.check);
+  { const has = conflictIn(`${s.name || ''} ${s.contains || ''}`, c);
+    if (has) return out('doctor', `You told the app you don't have ${has}, and this is usually made with it. Check the label with your pharmacist before you take it.`); }
   if (!k) return out('unknown', 'The app doesn\'t have enough research to judge this one. Ask a pharmacist or your doctor, or ask QK.');
   if (k.ironRule) return out('doctor', 'Iron: only if your doctor advises it after a blood test. The app does not check iron doses.');
   if (k.askFirst) return out('doctor', 'Berberine acts like a medicine and can interact with medicines, including metformin. Take it only if your doctor agrees.', 'Never in pregnancy or while breastfeeding.');
@@ -647,18 +696,25 @@ export function declaredFlags(S = {}, cycleStatus = null) {
   return cleanFlags(out);
 }
 /** The context fromBloods() and the cards need, from the app state: one place, so every screen sees the same flags. */
+/** What she eats and can't have, from the plan's answers and everything told since (the same union js/dietplan.js rulesOf makes). */
+export function exclusionsOf(S = {}) {
+  const a = S.food?.planAnswers || {}, r = S.food?.restrict || {}, both = k => [...new Set([...(a[k] || []), ...(r[k] || [])].filter(x => typeof x === 'string'))];
+  return { diet: r.diet || a.diet || (S.profile?.diet === 'vegan' ? 'vegan' : 'all'), avoid: both('avoid'), noTags: both('noTags') };
+}
 export function contextOf(S = {}, { cycleStatus = null } = {}) {
-  const p = S.profile || {}, preg = S.beauty?.skin?.routine?.answers?.preg;
-  return { age: +p.age || null, flags: declaredFlags(S, cycleStatus), cycleStatus: cycleStatus || null, mine: S.food?.supp?.mine || [], coached: !!S.cloud?.coach,
+  const p = S.profile || {}, preg = S.beauty?.skin?.routine?.answers?.preg, exclude = exclusionsOf(S), flags = declaredFlags(S, cycleStatus);
+  if (!['all', 'nobeef', 'whitemeat'].includes(exclude.diet) && !flags.includes('veg')) flags.push('veg');
+  return { age: +p.age || null, flags, exclude, cycleStatus: cycleStatus || null, mine: S.food?.supp?.mine || [], coached: !!S.cloud?.coach,
     // Explicit "none of these" for conditions and medicines; nothing ticked is NOT the same (13 Dec 2026 review).
-    confirmedNone: S.food?.supp?.confirmedNone === true || p.healthConfirmedNone === true,
+    // 26 Dec 2026 (audit J03): an older saved "none" beside a declared medicine or condition is not an answer.
+    confirmedNone: answerState(S) === 'none',
     // Pregnancy, breastfeeding or trying, from any screen that asked.
     lifeStage: p.breastfeeding === true || p.pregnant === true || p.tryingToConceive === true || (preg && preg !== 'no') || lifeStageOf(S, { cycleStatus }).restrictSupps ? true : false, // any screen (13 Dec 2026 review, R2)
     minor: p.ageBand === 'under18', adult: p.ageBand === '18+', // an "18+" band is a known adult for the gate (20 Dec 2026)
     // 25 Dec 2026 (Digital Twin brief 07.03 and 07.04). prescribed: which supplements the member's own medicine words
     // name (ids only, never the words). allergies: foods the member cannot have. renalReview: a kidney result on file
     // that needs a doctor's view first. labs: the saved result Food and Bloods both read (absent when not loaded).
-    prescribed: prescribedIn(p.meds), allergies: [...new Set((S.food?.restrict?.avoid || []).filter(x => typeof x === 'string'))],
+    prescribed: prescribedIn(p.meds), allergies: exclude.avoid,
     renalReview: !!p.renalReview || !!renalReviewOf(S),
     ...(Array.isArray(S.longevity?.bloods) ? { labs: { vitd: getBloodsSignals(S).find(x => x.id === 'vitd') || null } } : {}) };
 }
@@ -695,6 +751,12 @@ export function restrictedBy(c = {}) {
   const cyc = { pmos: 'PMOS (previously called PCOS)', thyroid: 'a thyroid condition', pregnant: 'pregnancy', postpartum: 'breastfeeding or a recent birth' };
   const why = [...Object.keys(names).filter(k => f.has(k)).map(k => names[k]), ...(cyc[c.cycleStatus] ? [cyc[c.cycleStatus]] : [])];
   return why.length ? [...new Set(why)].join(' and ') : null;
+}
+/** A card's food lines without anything she can't have or doesn't eat. A line naming one such food is left out whole. */
+const FOOD_WORDS = { dairy: /milk|yoghurt|paneer/i, egg: /\begg/i, fish: /fish|salmon|sardine|mackerel|rohu/i, nuts: /walnut|almond|\bnuts\b/i, meat: /\bmeat\b/i, chicken: /chicken/i, gluten: /bread|cereal|whole grain/i };
+function foodsFor(list, c) {
+  const no = excludedTags(c), ok = list.filter(l => !Object.entries(FOOD_WORDS).some(([t, re]) => no.has(t) && re.test(l)));
+  return ok.length ? ok : ['Ask a dietitian which foods fit what you can and can\'t have.'];
 }
 /**
  * Supplement cards from blood results: food first, then (only for adults with nothing declared) a dose within the UL.
@@ -739,7 +801,7 @@ export function fromBloods(signals = [], c = {}) {
         retestAt: at + 12 * W, why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}`.trim(), src: t.src }); continue; }
     else continue;
     const retestAt = at + (kind === 'topup' ? 10 : 26) * W; // top-up: retest in 8–12 weeks; maintenance: 6 months
-    const card = { id: `${id}:${s.date}`, marker: id, name: s.name, kind, food: kind === 'stepdown' ? [] : t.food, supplement: null, doctor: false, line: null, retestAt, src: t.src,
+    const card = { id: `${id}:${s.date}`, marker: id, name: s.name, kind, food: kind === 'stepdown' ? [] : foodsFor(t.food, c), supplement: null, doctor: false, line: null, retestAt, src: t.src,
       why: `${s.name} ${s.value} ${s.unit || ''} on ${s.date}${s.previous ? `, ${s.value > s.previous.value ? 'up' : s.value < s.previous.value ? 'down' : 'the same as'} ${s.value === s.previous.value ? '' : 'from '}${s.previous.value} on ${s.previous.date}` : ''}`.replace(/\s+/g, ' ').trim() };
     if (kind === 'stepdown') { const route = reviewRoute(c, t);
       card.line = route ? `Back inside your lab's range. ${route.line}` : `Back inside your lab's range. If you started a ${t.name.toLowerCase()} supplement for this, ask your pharmacist or doctor whether to keep taking it.`;
@@ -779,6 +841,7 @@ export function fromBloods(signals = [], c = {}) {
       card.supplement = dose ? { name: t.name, dose, top, ul: t.ul, lead: kind === 'stepdown' ? 'Everyday dose:' : 'If you\'d rather top up faster:' } : null;
       if (clash) card.clash = clash;
       if (card.supplement && (c.allergies || []).length) card.allergy = ALLERGY_LINE;
+      const unsure = unsureFor(t.supp, c); if (card.supplement && unsure) { card.supplement = null; card.line = `Some of these products contain ${unsure}, which you told the app you don't have. ${INGREDIENT_DOSE}`; }
     }
     out.push(card);
   }

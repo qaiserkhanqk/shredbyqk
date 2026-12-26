@@ -1,7 +1,8 @@
 // Running sheet (lazy-loaded from js/app.js): paces, plan picker (incl. marathon levels, Hyrox-style, sprint), the week
 // laid out on days, gait add-ons ("Add to my plan"), the 4-week re-check, the drills library and the sprint form check.
 // Plan maths lives in js/running.js, drills in js/rundrills.js, gait → plan in js/gaitplan.js, sprint analysis in js/sprint.js.
-import { runOffer, applyOffer, choiceToday, choose } from './run-offer.js'; // build 2, 23 Dec 2026: a concrete changed run to accept or decline
+import { runOffer, applyOffer, banRuns, choiceToday, choose } from './run-offer.js'; // build 2, 23 Dec 2026: a concrete changed run to accept or decline
+import { runStop, runBan } from './run-guard.js'; // 26 Dec 2026 (audit M01, M02)
 import * as runMod from './running.js';
 import { jointLoadHigh } from './whtr.js';
 import { offerHtml as waistOffer } from './whtr-ui.js';
@@ -17,7 +18,7 @@ const $ = s => document.querySelector(s);
 const jointLoad = () => jointLoadHigh(A.S); // 23 Dec 2026: waist to height first, weight-for-height only as a fallback (js/whtr.js)
 const runLongest30 = () => Math.max(0, ...RUN().log.filter(x => Date.now() - x.at < 30 * 864e5).map(x => x.km));
 const runWeekly = () => Math.round(RUN().log.filter(x => Date.now() - x.at < 28 * 864e5).reduce((a, x) => a + x.km, 0) / 4 * 10) / 10;
-const parseClock = v => { const m = String(v || '').trim().match(/^(\d{1,3})[:.](\d{1,2})$/); return m ? +m[1] * 60 + +m[2] : null; };
+const parseClock = v => { const m = String(v || '').trim().match(/^(\d{1,3})[:.](\d{1,2})$/); return m && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; }; // 26 Dec 2026 (audit M03): 25:90 is a typing slip, not 26:30
 const lastRunGait = () => (A.S.gaits || []).filter(g => g.mode === 'run').at(-1) || null;
 let view = { week: null, pending: null };
 
@@ -32,26 +33,42 @@ function readForm() {
   const v = id => $(id)?.value;
   return { id: v('#runPlanId'), days: +v('#runPlanDays') || null, level: v('#runLevel'), division: v('#runDivision'), sport: v('#runSport'), longest: v('#runLongest'), weekly: v('#runWeekly') };
 }
+/** The sheet's first card while running is held: why, and the paces she already has (a record, not a target). */
+function heldHTML(stop, P) {
+  const R = RUN(), last = (R.log || []).slice(-3).reverse();
+  return `<div class="card stack" id="runHeld"><b>No run or running test today</b><p class="small" style="margin:0">${esc(stop)}</p>
+    ${P ? `<p class="muted small" style="margin:0">Your saved paces are kept (fitness number ${esc(R.test.vdot)}).</p>` : ''}
+    ${last.length ? `<p class="small" style="margin:0">Your last runs: ${last.map(x => `${esc(new Date(x.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))} ${esc(x.km)} km`).join(' · ')}</p>` : ''}</div>`;
+}
+/** Asked again at the tap: a hold that arrived after the sheet was drawn still stops a test, a new plan or filming. */
+const HELD_IDS = new Set(['runTestSave', 'runMasSave', 'runPaceYes', 'runPlanStart', 'runSkipFilm', 'runFilmFirst', 'runFilmAgain', 'runAddConfirm', 'runBuildPending', 'runDrills', 'sprintCheck', 'sprintRecord']);
+function heldTap(id) {
+  if (!HELD_IDS.has(id)) return false;
+  const stop = runStop(guardNow()); if (!stop) return false;
+  A.toast(stop); renderRun(); return true;
+}
 export function renderRun(form = null) {
   const S = A.S, R = RUN(), P = R.test ? runMod.paces(R.test.vdot) : null;
   const slow = runMod.slowerTrack({ injuredLastYear: !!R.injured, jointLoad: jointLoad(), age: +S.profile?.age || null, novice: !R.test && !R.log.length });
   const pred = R.test ? runMod.predict(R.test.distM, R.test.secs, { weeklyKm: runWeekly() || null }) : null;
   const TESTS = [[2000, '2 km as fast as you can'], [2400, '2.4 km as fast as you can'], [5000, 'A 5 km run or race'], [0, 'How far you get in 12 minutes']];
   const cond = A.isAthlete() && S.athlete?.sport ? runMod.conditioning(S.athlete.sport, S.athlete.phase || 'pre', { mas: R.mas || null }) : null;
+  const stop = runStop(guardNow()); // 26 Dec 2026 (audit M02): no test, pace button, new plan or filming while running is held; the plan and history stay
   A.openSheet(`<h2 class="display h2" id="rsheetTitle">Running</h2>
-    ${recheckHTML()}
+    ${stop ? heldHTML(stop, P) : `${recheckHTML()}
     ${paceCardHTML()}
     <div class="card stack"><b>${P ? 'Your paces' : 'Step 1: one test run'}</b>
       ${P ? `<div class="stack" style="gap:6px">${Object.values(P).map(b => `<div class="lf-row"><span><b>${esc(b.name)}</b><br><span class="muted small">${esc(b.feel)}</span></span><span class="data">${esc(b.text)}</span></div>`).join('')}</div>
         <p class="small" style="margin:0">From this, a 10 km is about ${pred.k10.text} and a half marathon about ${pred.half.text}. Marathon: ${esc(pred.marathon.text)}.</p><p class="muted small" style="margin:0">${esc(pred.marathon.note)} Paces follow a widely used coaching system; how each one should feel matters more than the number.</p>` : '<p class="muted small" style="margin:0">Warm up for 10 minutes, then run it all-out on a flat route. Your time sets every pace in your plan.</p>'}
       <div class="grid2"><label class="field">Test<select id="runTestKind">${TESTS.map(([d, l]) => `<option value="${d}" ${R.test?.kind === d ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label class="field" id="runTimeWrap">Time (min:sec)<input id="runTestTime" type="text" inputmode="numeric" placeholder="25:00" value="${R.test && R.test.kind ? runMod.fmtTime(R.test.secs) : ''}"></label><label class="field" id="runDistWrap" hidden>Distance (metres)<input id="runTestDist" type="number" inputmode="numeric" placeholder="2400"></label></div>
-      <button type="button" class="${P ? 'ghost' : 'cta'}" id="runTestSave">${P ? 'Update from a new test' : 'Set my paces'}</button></div>
-    ${R.plan ? planHTML() : view.pending ? gaitFirstHTML() : pickerHTML(form, slow)}
-    ${cond ? `<div class="card stack"><b>Conditioning for ${esc(A.sportName(S.athlete.sport) || 'your sport')}</b><p class="small" style="margin:0">${esc(cond.test)}</p>
+      <button type="button" class="${P ? 'ghost' : 'cta'}" id="runTestSave">${P ? 'Update from a new test' : 'Set my paces'}</button></div>`}
+    ${R.plan ? planHTML() : stop ? '' : view.pending ? gaitFirstHTML() : pickerHTML(form, slow)}
+    ${cond && !stop ? `<div class="card stack"><b>Conditioning for ${esc(A.sportName(S.athlete.sport) || 'your sport')}</b><p class="small" style="margin:0">${esc(cond.test)}</p>
       <div class="row" style="gap:8px"><label class="field" style="flex:1">2 km time (min:sec)<input id="runMasTime" type="text" inputmode="numeric" placeholder="8:30"></label><button type="button" class="ghost" id="runMasSave">Save</button></div>
       ${cond.sessions.map(s2 => `<div class="run-sess"><b>${esc(s2.name)}</b><span class="small">${esc(s2.dose)}</span><span class="muted small">${esc(s2.why)}</span></div>`).join('')}<p class="muted small" style="margin:0">${cond.perWeek} sessions a week. ${esc(cond.note)}</p></div>` : ''}
-    <div class="btn-row"><button type="button" class="ghost" id="runDrills">Drills and strength</button><button type="button" class="ghost" id="sprintCheck">Sprint form check</button></div>
-    <button type="button" class="ghost full" data-go="gait" id="runGaitGo">Film my running for a technique check</button>`);
+    ${stop ? '' : `<div class="btn-row"><button type="button" class="ghost" id="runDrills">Drills and strength</button><button type="button" class="ghost" id="sprintCheck">Sprint form check</button></div>
+    <button type="button" class="ghost full" data-go="gait" id="runGaitGo">Film my running for a technique check</button>`}`);
+  if (stop) return;
   const kind = $('#runTestKind'), sync = () => { const c = +kind.value === 0; $('#runDistWrap').hidden = !c; $('#runTimeWrap').hidden = c; }; kind.onchange = sync; sync();
 }
 
@@ -98,10 +115,12 @@ function gaitFirstHTML() {
 /* Today's run, read against the same things the gym plan reads (js/run-guard.js, 23 Dec 2026): a paused rehab
    programme, a sore leg, the check-in, Ramadan and the heat. One short card; nothing in the plan is rewritten. */
 const offerDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-/** Today's run after the change: { items, state, offer } (js/run-offer.js). Never throws: on any error the plan shows as written. */
+/** What the safety decision says now. A hook that is missing or fails is "not known" (null), never "clear". */
+const guardNow = () => { try { return A.runGuard?.() || { gate: null }; } catch (e) { console.warn('run guard', e); return { gate: null }; } };
+/** Today's run after the change: { items, state, offer } (js/run-offer.js). A check that cannot be read holds the run. */
 function todayOffer(S) {
   const items = (() => { try { return runMod.runningDay(S, Date.now()); } catch { return []; } })();
-  try { const o = A.runGuard ? runOffer(A.runGuard(), items) : null; return applyOffer(items, o, o ? choiceToday(S, offerDay(), o.reason) : null); } catch { return { items, state: 'none', offer: null }; }
+  const o = runOffer(guardNow(), items); return applyOffer(items, o, o ? choiceToday(S, offerDay(), o.reason) : null);
 }
 function todayGuardHTML(S, t = todayOffer(S)) {
   const o = t.offer; if (!o) return '';
@@ -115,11 +134,14 @@ function todayGuardHTML(S, t = todayOffer(S)) {
 function planHTML() {
   const S = A.S, R = RUN(), wk = runMod.runningWeek(S, view.week || undefined); if (!wk) return '';
   const cur = runMod.weekNumber(R, runMod.planFor(S)), add = R.addons || [];
+  const guards = guardNow().guards, banned = !!runBan(guards); // a "no running" limit covers every week shown, not only today
+  if (banned) { for (const d of wk.days) d.items = banRuns(d.items, guards).map(it => (it.changed ? { ...it, wasRun: true, ban: true } : it)); wk.km = 0; wk.check = wk.load = null; }
   // Today's run is drawn as it now stands: changed at once (a hold, a swap, a condition), or after her own "accept".
   const tOffer = todayOffer(S), tKey = offerDay(), changedBy = new Map(tOffer.items.filter(x => x.changed).map(x => [x.key, x]));
-  if (wk.week === cur && changedBy.size) for (const d of wk.days) if (d.key === tKey) d.items = d.items.map(it => (changedBy.has(it.key) ? { ...it, ...changedBy.get(it.key), target: null, warmup: null, done: it.done, wasRun: true } : it));
+  if (wk.week === cur && !banned && tOffer.offer?.hold) for (const d of wk.days) if (d.key === tKey) d.items = d.items.map(it => (it.kind === 'run' ? { ...it, detail: 'Not today. See the note above.', target: null, warmup: null, gap: '' } : it));
+  if (wk.week === cur && !banned && changedBy.size) for (const d of wk.days) if (d.key === tKey) d.items = d.items.map(it => (changedBy.has(it.key) ? { ...it, ...changedBy.get(it.key), target: null, warmup: null, done: it.done, wasRun: true } : it));
   const day = d => d.items.length ? `<div class="run-day"><span class="eyebrow">${WD[d.weekday]} ${new Date(d.at).getDate()}</span>${d.items.map(it => it.kind === 'run' || it.wasRun
-    ? `<div class="run-sess ${it.done ? 'done' : ''}"${it.changed ? ' data-changed="1"' : ''}><div class="row"><b>${esc(it.title)}${it.changed ? ' <span class="pill">today only</span>' : ''}</b><button type="button" class="${it.done ? 'linkbtn' : 'ghost'}" data-rundone="${it.key}" data-km="${it.km || ''}" aria-label="${it.done ? 'Mark not done' : 'Mark done'}: ${esc(it.title)}">${it.done ? 'Done ✓' : 'Done'}</button></div>
+    ? `<div class="run-sess ${it.done ? 'done' : ''}"${it.changed ? ' data-changed="1"' : ''}><div class="row"><b>${esc(it.title)}${it.changed && !it.ban ? ' <span class="pill">today only</span>' : ''}</b>${it.ban && it.kind === 'rest' && !it.done ? '' : `<button type="button" class="${it.done ? 'linkbtn' : 'ghost'}" data-rundone="${it.key}" data-km="${it.km || ''}" aria-label="${it.done ? 'Mark not done' : 'Mark done'}: ${esc(it.title)}">${it.done ? 'Done ✓' : 'Done'}</button>`}</div>
         <span class="small">${esc(it.detail)}</span>${it.gap && !it.changed ? `<span class="small" data-rungap="1">${esc(it.gap)}</span>` : ''}${it.target ? `<span class="muted small">Target: ${esc([it.target.pace, it.target.effort, it.target.hr].filter(Boolean).join(' · '))}</span>` : ''}
         ${it.warmup ? `<details><summary class="small">Warm-up (${it.warmup.mins} min)</summary><ol class="small lf-todo">${it.warmup.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol></details>` : ''}</div>`
     : `<div class="run-sess ${it.done ? 'done' : ''}"><div class="row"><b>${esc(it.title)}</b><button type="button" class="${it.done ? 'linkbtn' : 'ghost'}" data-rundone="${it.key}" data-km="0" aria-label="${it.done ? 'Mark not done' : 'Mark done'}: runner strength">${it.done ? 'Done ✓' : 'Done'}</button></div>
@@ -129,7 +151,7 @@ function planHTML() {
     <div class="row"><button type="button" class="linkbtn" data-runweek="${wk.week - 1}" ${wk.week <= 1 ? 'disabled' : ''} aria-label="Previous week">‹</button>
       <p class="muted small" style="margin:0">Week ${wk.week} of ${wk.of}${wk.week === cur ? ' (this week)' : ''}${wk.kind !== 'build' ? ` · ${wk.kind}` : ''}${wk.km ? ` · about ${wk.km} km` : ''}</p>
       <button type="button" class="linkbtn" data-runweek="${wk.week + 1}" ${wk.week >= wk.of ? 'disabled' : ''} aria-label="Next week">›</button></div>
-    ${wk.week === cur ? todayGuardHTML(S, tOffer) : ''}
+    ${wk.week === cur && (tOffer.offer || !banned) ? todayGuardHTML(S, tOffer) : banned ? `<p class="small" id="runBanned" style="margin:0"><b>No running for now.</b> ${esc(runBan(guards).line)}</p>` : ''}
     ${logCheckHTML(wk)}
     ${loadOfferHTML(wk)}
     <div class="stack" style="gap:8px">${wk.days.map(day).join('')}</div>
@@ -255,8 +277,19 @@ export function runDone(S, key, { km = 0, prescribedKm = 0, source = 'prescribed
 export function runUndo(S, key) {
   const R = S.run; const d = R?.done?.[key]; if (!d) return false;
   const eventId = typeof d === 'object' ? d.eventId : null, at = typeof d === 'object' ? d.at : +d;
-  const logs = (R.log || []).filter(x => x.key === key);
-  R.log = (R.log || []).filter(x => x.key !== key);
+  // 26 Dec 2026 (audit M07): only the row THIS completion made. The same slot key ("1-0") exists in every plan, so matching
+  // by key alone also removed runs from earlier plans. By event id; a linked run also by its own time. An entry from
+  // before event ids: the nearest row for the slot, and none when two are equally near (a run is never guessed away).
+  const rec = typeof d === 'object' && d.linked ? (S.sessions || []).find(s => s.runId === d.runId && s.runKey === key) : null;
+  const logs = (() => {
+    const own = (R.log || []).filter(x => x.key === key);
+    if (eventId) return own.filter(x => x.eventId === eventId).slice(-1);
+    if (rec) return own.filter(x => x.at === rec.at).slice(-1);
+    const old = own.filter(x => !x.eventId && x.at >= (+R.plan?.startedAt || 0)); if (!(at > 1e9)) return old.length === 1 ? old : [];
+    const gap = x => Math.abs(x.at - at), near = old.filter(x => gap(x) < 60e3).sort((a, b) => gap(a) - gap(b));
+    return near.length && (near.length === 1 || gap(near[0]) < gap(near[1])) ? [near[0]] : [];
+  })();
+  R.log = (R.log || []).filter(x => !logs.includes(x));
   // A linked GPS run stays (the person really ran it); only its link to the plan session goes.
   if (typeof d === 'object' && d.linked) { for (const s of S.sessions || []) if (s.runId === d.runId && s.runKey === key) { delete s.runKey; delete s.prescribedKm; delete s.planId; delete s.planStartedAt; } }
   else if (eventId) S.sessions = (S.sessions || []).filter(s => s.workoutId !== eventId);
@@ -289,6 +322,7 @@ function startPlan(p, addIds = []) {
 }
 function onClick(e) {
   const S = A.S, R = RUN(), t = e.target, id = t.id;
+  if (heldTap(id)) return;
   if (id === 'runTestSave') {
     const kind = +$('#runTestKind').value, secs = kind ? parseClock($('#runTestTime').value) : 720, distM = kind || +$('#runTestDist').value, v = secs && distM > 0 ? runMod.vdot(distM, secs) : null;
     if (!v || v < 15 || v > 90) return A.toast(kind ? 'Enter your time like 25:00.' : 'Enter how many metres you covered in 12 minutes.');

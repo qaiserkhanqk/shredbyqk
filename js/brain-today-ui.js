@@ -35,7 +35,7 @@ let host = null, last = null, lastAt = 0, busy = null, inputs = {}, lastSafety =
 const checkKey = s => { const d = dayKey(Date.now()); return (s?.readiness || []).filter(x => dayKey(x.at) === d).map(x => [x.at, x.feel, x.sleepH, x.sleepQ, x.fatigue, x.stress, x.soreness, x.mood]); };
 export function safetyKey(s) {
   const p = s?.profile || {}, b = s?.longevity?.bloods || [];
-  try { return JSON.stringify([p.pregnant, p.lifeStageFrom, p.breastfeeding, p.health, p.healthFlags, p.meds, s?.illness, s?.doctorNote, b.length, b[b.length - 1]?.at, !!s?.rehab?.active, s?.rehab?.restrictions, checkKey(s)]); } catch { return String(Math.random()); }
+  try { return JSON.stringify([p.pregnant, p.lifeStageFrom, p.breastfeeding, p.health, p.healthFlags, p.meds, s?.illness, s?.doctorNote, b.map(x => [x?.resultId, x?.at, x?.si, !!x?.deletedAt, !!x?.superseded, x?.confirmed !== false]), !!s?.rehab?.active, s?.rehab?.restrictions, checkKey(s)]); } catch { return String(Math.random()); }
 }
 const S = () => host.S();
 const fmtV = s => (typeof s.value === 'boolean' ? 'yes' : `${s.value}${s.unit && !/^of /.test(s.unit) ? (s.unit.startsWith('/') || s.unit === '%' || s.unit === '×' ? '' : ' ') + s.unit : s.unit ? ' ' + s.unit : ''}`);

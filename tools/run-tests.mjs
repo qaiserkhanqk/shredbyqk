@@ -22,6 +22,11 @@ function browserReady() {
   } catch { return false; }
 }
 
+// 26 Dec 2026 (audit N3): the database tests need PGlite (tests/lib/need-pg.mjs). Without it they end quietly, so they are
+// counted here as not run, never as passed. Set REQUIRE_PGLITE=1 (CI, full runs) to make them fail instead.
+const pgReady = () => { try { createRequire(path.join(process.env.PGLITE_DIR || ROOT, 'package.json')).resolve('@electric-sql/pglite'); return true; } catch { return false; } };
+const isPg = c => /\.pglite\.mjs\b/.test(c), pg = pgReady();
+
 const results = [];
 outer: for (const name of names) {
   const chain = pkg.scripts[name];
@@ -32,15 +37,15 @@ outer: for (const name of names) {
   for (const cmd of cmds) {
     if (browser && /\.cjs\b/.test(cmd)) { results.push({ name, cmd, code: null }); continue; }
     const t0 = Date.now(), r = spawnSync(cmd, { cwd: ROOT, env, shell: true, stdio: 'inherit' });
-    results.push({ name, cmd, code: r.status ?? 1, secs: (Date.now() - t0) / 1000 });
+    results.push({ name, cmd, code: r.status ?? 1, noPg: isPg(cmd) && !pg && r.status === 0, secs: (Date.now() - t0) / 1000 });
     if (r.status !== 0) { console.log(`--- FAILED: ${cmd}`); if (bail) break outer; }
   }
 }
 
 console.log('\n=== Summary ===');
 for (const name of names) {
-  const rs = results.filter(r => r.name === name), ok = rs.filter(r => r.code === 0).length, bad = rs.filter(r => r.code > 0), notRun = rs.filter(r => r.code == null);
-  console.log(`${name}: ${ok} passed, ${bad.length} failed${notRun.length ? `, ${notRun.length} not run (browser missing)` : ''}`);
+  const rs = results.filter(r => r.name === name), ok = rs.filter(r => r.code === 0 && !r.noPg).length, noPg = rs.filter(r => r.noPg), bad = rs.filter(r => r.code > 0), notRun = rs.filter(r => r.code == null);
+  console.log(`${name}: ${ok} passed, ${bad.length} failed${notRun.length ? `, ${notRun.length} not run (browser missing)` : ''}${noPg.length ? `, ${noPg.length} database tests NOT RUN (PGlite missing)` : ''}`);
   for (const r of bad) console.log(`  FAILED  ${r.cmd}`);
 }
 process.exit(results.some(r => r.code !== 0) ? 1 : 0);

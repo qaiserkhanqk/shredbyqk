@@ -73,6 +73,8 @@ const corrected = B.mergeResults(first.log, readReport(uae25(undefined, { ferrit
 check('explicit correction: the new value is the real one, the old one is kept as history', corrected.updated === 1 && B.usableLog(corrected.log).find(e => e.id === 'ferritin').si === 19 && corrected.log.some(e => e.id === 'ferritin' && e.superseded) && B.usableLog(corrected.log).length === first.log.length);
 
 // 5. Trend: a later report.
+// 26 Dec 2026 (audit T08): a sample dated after today is no longer used for anything, so the May 2027 report is read with the clock at June 2027.
+Date.now = () => new Date(2027, 5, 1).getTime();
 const r2 = readReport(uae25({ collected: '10/05/2027 08:00', received: '10/05/2027', reported: '11/05/2027' }, { ferritin: 42, vitd: 31, ldl: 118, hb: 14.2 }), new Date(2027, 5, 1).getTime());
 const second = save(first.log, r2, r2.date.date), ch = B.changesSinceLast(second.log, 'male');
 check('second report: dated 2027-05-10, all added', r2.date.date === '2027-05-10' && second.added === r2.found.length);

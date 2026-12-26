@@ -147,12 +147,13 @@ export const TIMES = Object.freeze([{ id: 'morning', label: 'Morning' }, { id: '
  * Read one typed result. Returns { ok: true, entry } or { ok: false, error } in plain words.
  * @param x { id, value, unit, labLow?, labHigh?, at? } labLow/labHigh: the range printed on their report, in the same unit
  */
-export function readResult({ id, value, unit, labLow, labHigh, at = Date.now(), phase, cycleDay, time, draw } = {}) {
+export function readResult({ id, value, unit, labLow, labHigh, now = Date.now(), at = now, phase, cycleDay, time, draw } = {}) {
   const m = marker(id); if (!m) return { ok: false, error: 'Pick a test from the list.' };
   // A unit is required: an omitted unit is never read as the default one (13 Dec 2026 review, clinical.md validation).
   if (unit == null || String(unit).trim() === '') return { ok: false, error: 'Pick the unit printed on your report.' };
   if (!unitFor(m, unit)) return {ok:false,error:'Confirm the unit printed on your report.'};
   if (!Number.isFinite(at) || at <= 0 || !Number.isFinite(new Date(at).getTime())) return {ok:false,error:'Check the sample date.'};
+  if (futureDay(at, now)) return { ok: false, error: FUTURE_DATE }; // 26 Dec 2026 (audit T08): every entry route reads through here
   if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(String(value).trim())) return {ok:false,error:'Enter one complete number. Check the decimal point.'};
   const u = unitFor(m, unit), v = Number(value);
   if (!(v >= 0) || !Number.isFinite(v)) return { ok: false, error: 'Type the number from your report.' };
@@ -167,6 +168,49 @@ export function readResult({ id, value, unit, labLow, labHigh, at = Date.now(), 
   return { ok: true, entry: { id, si, unit: u, value: v, at, ...(lo != null ? { lo } : {}), ...(hi != null ? { hi } : {}), ...extra, ...dr } };
 }
 const fin = x => typeof x === 'number' && Number.isFinite(x);
+/* ---------- 26 Dec 2026 (audit T08): a sample cannot be dated after today ----------
+ * Judged by this phone's own calendar day, so today's sample counts from the first minute of the day. A new result with
+ * a future date is refused. One that is already saved (an older version, a restored file) is kept, listed on the Blood
+ * results page to be corrected, and left out of every reading: it used to become the "latest" result and hide an urgent one. */
+export const FUTURE_DATE = 'The sample date is in the future. Pick the day the blood was taken.';
+export const futureDay = (at, now = Date.now()) => fin(at) && at > now && dayKey(at) > dayKey(now);
+export const isFuture = (e, now = Date.now()) => !!e && futureDay(e.at, now);
+/** Saved results that are held back only because of their date, for the page that asks for the right one. */
+export const futureRows = (log = [], now = Date.now()) => (Array.isArray(log) ? log : []).filter(e => isLive(e) && marker(e.id) && isFuture(e, now));
+
+/* ---------- 26 Dec 2026 (audit T09): every saved result has its own lasting ID ----------
+ * `id` is the TEST (ferritin); `resultId` is this one row. Edit, Remove and Undo act on resultId only: two draws of one
+ * test at the same time used to share a key, so removing one could remove the other. */
+let idSeq = 0;
+export const newResultId = () => `r-${Date.now().toString(36)}-${(++idSeq).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+const oldRowId = e => { let h = 5381; for (const c of `${e.id}|${e.at}|${e.value ?? e.si ?? ''}|${e.unit || ''}|${e.draw || ''}`) h = (h * 33 ^ c.charCodeAt(0)) >>> 0; return `o-${h.toString(36)}`; };
+/**
+ * Give an ID to every row that has none, and a new one to a row that repeats another's. Changes the rows in place and
+ * nothing else in them. The ID of an old row is made from its own content, so two windows (or a second run) give the
+ * same row the same ID; a row that already has one keeps it. The marker of a sample deleted for good holds no result, so
+ * it gets no ID. Returns how many rows were changed.
+ */
+export function ensureResultIds(log) {
+  if (!Array.isArray(log)) return 0;
+  const taken = new Set(), todo = []; let n = 0;
+  for (const e of log) { if (!e || typeof e !== 'object' || e.erased) continue; if (typeof e.resultId === 'string' && e.resultId && !taken.has(e.resultId)) taken.add(e.resultId); else todo.push(e); }
+  for (const e of todo) { const base = oldRowId(e); let id = base; for (let k = 2; taken.has(id); k++) id = `${base}-${k}`; e.resultId = id; taken.add(id); n++; }
+  return n;
+}
+/** The ID of a correction: the corrected row's own ID with a running number, so it is new but traceable to it. */
+const nextResultId = (log, old) => { const base = String(old?.resultId || oldRowId(old || {})).replace(/\.\d+$/, ''); let k = 2; while (log.some(x => x?.resultId === `${base}.${k}`)) k++; return `${base}.${k}`; };
+/** The one live row with this ID, or null. */
+export const liveResult = (log, resultId) => (Array.isArray(log) ? log : []).find(e => isLive(e) && !!resultId && e.resultId === resultId) || null;
+/** Remove one result: marked, not erased, so it can be put back. Returns the row, or null when the ID is not on file. */
+export function removeResult(log, resultId, now = Date.now()) { const e = liveResult(log, resultId); if (e) e.deletedAt = now; return e; }
+/** Put one removed result back. An erased one (its sample was deleted for good) cannot come back. */
+export function restoreResult(log, resultId) { const e = (Array.isArray(log) ? log : []).find(x => x && !!resultId && x.resultId === resultId && x.deletedAt && !x.erased) || null; if (e) delete e.deletedAt; return e; }
+/** The result she removed last today, so Undo is still there after the app is reopened. */
+export const lastRemovedToday = (log, now = Date.now()) => (Array.isArray(log) ? log : []).filter(e => e?.resultId && e.deletedAt && !e.erased && !e.superseded && marker(e.id) && dayKey(e.deletedAt) === dayKey(now)).sort((a, b) => b.deletedAt - a.deletedAt)[0] || null;
+/** Oldest first. Two draws at the very same time: the one further out of range counts as the newer, so the answer never
+ *  depends on the order they were typed in and the cautious reading leads. */
+const SEVERITY = { urgent: 3, review: 2, outside: 1 };
+export const byTime = (a, b) => a.at - b.at || (SEVERITY[assess(a).level] || 0) - (SEVERITY[assess(b).level] || 0) || String(a.resultId || '').localeCompare(String(b.resultId || ''));
 /**
  * A saved result the app can use: a known test, a unit that test uses, a plausible stored number, a real date and a
  * sensible range. Anything else is held back from the plan, supplements and summaries until it is edited (13 Dec 2026
@@ -184,7 +228,7 @@ export function validEntry(e) {
   return true;
 }
 // 22 Dec 2026: the plan, supplements and summaries read real results only (see usableLog below).
-export const validLog = (log = []) => usableLog(Array.isArray(log) ? log : []).filter(validEntry);
+export const validLog = (log = [], now = Date.now()) => usableLog(Array.isArray(log) ? log : [], now).filter(validEntry);
 /** The result as it should appear: the number and unit from the report, never the stored number with another unit. */
 export function shown(e) {
   const m = marker(e?.id), unit = e?.unit && m && (m.units.includes(e.unit)) ? e.unit : m?.units[0] || '';
@@ -261,12 +305,12 @@ function assess_(m, r, v, q = null, ctx = {}) {
 }
 /** Results for one marker, oldest first, with the change since the previous one. */
 export function trend(log = [], id) {
-  const xs = usableLog(log).filter(e => e.id === id).sort((a, b) => a.at - b.at);
+  const xs = usableLog(log).filter(e => e.id === id).sort(byTime);
   return xs.map((e, i) => ({ ...e, change: i ? e.si - xs[i - 1].si : null }));
 }
 /** The most recent result of each marker, most urgent first. */
 export function latestAll(log = [], sex, ctx = {}) {
-  const by = new Map(); for (const e of usableLog(log)) if (!by.has(e.id) || by.get(e.id).at < e.at) by.set(e.id, e);
+  const by = new Map(); for (const e of usableLog(log)) if (!by.has(e.id) || byTime(by.get(e.id), e) < 0) by.set(e.id, e);
   const rank = { urgent: 0, review: 1, outside: 2, within: 3, none: 3 };
   return [...by.values()].filter(e => marker(e.id)).map(e => ({ entry: e, marker: marker(e.id), ...assess(e, sex, ctx) })).sort((a, b) => rank[a.level] - rank[b.level] || b.entry.at - a.entry.at);
 }
@@ -291,8 +335,8 @@ const differs = (a, b) => !sameValue(a.si, b.si) || (a.q || null) !== (b.q || nu
  * live, confirmed values that differ. The answer does not depend on the order the values were saved in.
  * @returns [{ id, key, entries: [...] smallest value first }]
  */
-export function conflictsIn(log = []) {
-  const live = (Array.isArray(log) ? log : []).filter(e => isLive(e) && isConfirmed(e) && marker(e.id) && fin(e.si) && fin(e.at)), out = [], used = new Set();
+export function conflictsIn(log = [], now = Date.now()) {
+  const live = (Array.isArray(log) ? log : []).filter(e => isLive(e) && isConfirmed(e) && !isFuture(e, now) && marker(e.id) && fin(e.si) && fin(e.at)), out = [], used = new Set();
   for (let i = 0; i < live.length; i++) {
     if (used.has(live[i])) continue;
     const grp = [live[i]];
@@ -305,10 +349,11 @@ export function conflictsIn(log = []) {
   }
   return out.sort((a, b) => a.key.localeCompare(b.key));
 }
-/** The results that trends, coaching, reports and calculations may use: live, confirmed and not in an unresolved conflict. */
-export function usableLog(log = []) {
-  const xs = Array.isArray(log) ? log : [], held = new Set(conflictsIn(xs).flatMap(c => c.entries));
-  return xs.filter(e => isLive(e) && isConfirmed(e) && !held.has(e));
+/** The results that trends, coaching, reports and calculations may use: live, confirmed, not dated after today and not
+ *  in an unresolved conflict. */
+export function usableLog(log = [], now = Date.now()) {
+  const xs = Array.isArray(log) ? log : [], held = new Set(conflictsIn(xs, now).flatMap(c => c.entries));
+  return xs.filter(e => isLive(e) && isConfirmed(e) && !isFuture(e, now) && !held.has(e));
 }
 /**
  * Safety alerts, the same on every screen. No threshold is defined here: the level is assess()'s own.
@@ -328,7 +373,7 @@ export function resultContext(S) { const f = healthFlagsOf(S || {}); return { di
 export const URGENT_RECENT_DAYS = 14; // [J] engineering line for the wording only; it changes no threshold and lifts no hold
 const dateWord = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 export function safetyAlerts(log = [], sex, ctx = {}, now = Date.now()) {
-  const xs = (Array.isArray(log) ? log : []).filter(e => isLive(e) && validEntry(e)), held = new Set(conflictsIn(xs).flatMap(c => c.entries)), out = [];
+  const xs = (Array.isArray(log) ? log : []).filter(e => isLive(e) && validEntry(e) && !isFuture(e, now)), held = new Set(conflictsIn(xs, now).flatMap(c => c.entries)), out = [];
   const latest = new Map(); // the newest confirmed, unconflicted result of each marker
   for (const e of xs) if (isConfirmed(e) && !held.has(e) && (!latest.has(e.id) || latest.get(e.id).at < e.at)) latest.set(e.id, e);
   for (const e of xs) {
@@ -366,7 +411,7 @@ export function splitConflict(log = [], conflict, now = Date.now()) {
 }
 /** A correction: the new value replaces the old one, which is kept as superseded history with the time of the change. */
 export function correctEntry(log = [], old, next, now = Date.now()) {
-  return log.map(e => (e === old ? { ...e, superseded: now, supersededWhy: 'corrected' } : e)).concat([{ ...next, corrects: old.at, edited: now }]);
+  return log.map(e => (e === old ? { ...e, superseded: now, supersededWhy: 'corrected' } : e)).concat([{ ...next, resultId: nextResultId(log, old), corrects: old.at, ...(old.resultId ? { correctsId: old.resultId } : {}), edited: now }]);
 }
 
 /**
@@ -386,14 +431,14 @@ export function mergeResults(log = [], incoming = [], { correct = false, now = D
     const twin = peers.find(x => sameResult(x, e));
     if (twin) { same++; continue; }
     const sameVal = peers.find(x => !differs(x, e));
-    if (sameVal) { out[out.indexOf(sameVal)] = { ...e }; updated++; continue; }
-    if (peers.length && correct) { for (const p of peers) out = correctEntry(out, p, null, now).slice(0, -1); out.push({ ...e, corrects: peers[0].at, edited: now }); updated++; continue; }
-    out.push(e); if (peers.length) conflicts++; else added++;
+    if (sameVal) { out[out.indexOf(sameVal)] = { ...e, resultId: sameVal.resultId || newResultId() }; updated++; continue; }
+    if (peers.length && correct) { for (const p of peers) out = correctEntry(out, p, null, now).slice(0, -1); out.push({ ...e, resultId: nextResultId(out, peers[0]), corrects: peers[0].at, ...(peers[0].resultId ? { correctsId: peers[0].resultId } : {}), edited: now }); updated++; continue; }
+    out.push(e.resultId && !out.some(x => x?.resultId === e.resultId) ? e : { ...e, resultId: newResultId() }); if (peers.length) conflicts++; else added++;
   }
   return { log: out, added, same, updated, conflicts };
 }
 /** The days results were taken on, oldest first. */
-export const reportDays = (log = []) => [...new Set(usableLog(log).map(e => dayKey(e.at)))].sort();
+export const reportDays = (log = [], now = Date.now()) => [...new Set(usableLog(log, now).map(e => dayKey(e.at)))].sort();
 
 /* ---------- One rule for "about the same" (five-star roadmap, Longevity gap 9, 25 Dec 2026) ---------- */
 // Before this, the app had two lines for the same idea: an arrow beside a result said "about the same" within 2% of the
@@ -420,9 +465,9 @@ export const moveDir = (prevSi, nowSi) => (sameAs(prevSi, nowSi) ? 'same' : nowS
  * moved: it crossed the range (within → above, …). Tests that moved come first, then the biggest relative changes.
  * @returns {{ from, to, items: { marker, prev, now, change, pct, dir: 'up'|'down'|'same', before, after, moved }[] } | null}
  */
-export function changesSinceLast(log = [], sex) {
-  log = usableLog(log);
-  const days = reportDays(log); if (days.length < 2) return null;
+export function changesSinceLast(log = [], sex, today = Date.now()) {
+  log = usableLog(log, today);
+  const days = reportDays(log, today); if (days.length < 2) return null;
   const to = days[days.length - 1], items = [];
   let from = null;
   for (const now of log.filter(e => dayKey(e.at) === to && marker(e.id))) {
@@ -448,7 +493,7 @@ export function changesSinceLast(log = [], sex) {
  */
 export function latestBlood(log = [], id, sex) {
   const m = marker(id); if (!m) return null;
-  const e = usableLog(log || []).filter(x => x.id === id).sort((a, b) => b.at - a.at)[0]; if (!e) return null;
+  const e = usableLog(log || []).filter(x => x.id === id).sort(byTime).at(-1); if (!e) return null;
   const q = e.q === '<' || e.q === '>' ? e.q : null; // a limit, not a plain number: carried so no feature reads "<0.5" as 0.5 (23 Dec 2026)
   return { id, name: m.name, value: e.si, q, unit: m.units[0], at: e.at, date: dayKey(e.at), lo: e.lo ?? null, hi: e.hi ?? null, where: q ? whereQualified(e.si, rangeFor(e, sex), q) : whereIn(e.si, rangeFor(e, sex)) };
 }

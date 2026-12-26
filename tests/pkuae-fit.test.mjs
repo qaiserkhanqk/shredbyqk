@@ -136,7 +136,7 @@ check('"Hyderabad" (also in India) and bare "Mirpur" (also in Dhaka) keep the ne
 /* ---------- gap 7: training reminders and prayer times, Friday prayer, iftar ---------- */
 { const c = P.city('Lahore'), o = { lat: c.lat, lng: c.lng, method: c.method, asr: c.asr };
   const sat = new Date(2026, 11, 26, 12), fri = new Date(2026, 11, 25, 12), tSat = P.prayerTimes(sat, o), tFri = P.prayerTimes(fri, o), M = 60e3;
-  check('the switch ships off', LAUNCH_FLAGS.faithReminders === false && launchFlag('faithReminders', { getItem: () => null }) === false);
+  check('the switch ships on', LAUNCH_FLAGS.faithReminders === true && launchFlag('faithReminders', { getItem: () => null }) === true);
   check('and is in the switch list for the owner (docs/launch/flags.md)', /`faithReminders` \| \*\*off\*\*/.test(src('docs/launch/flags.md')));
   check('no prayer times: no windows', R.faithWindows(null).length === 0 && R.faithWindows(undefined, { ramadan: true }).length === 0);
   const w = R.faithWindows(tSat);
@@ -204,7 +204,7 @@ check('the South Asian lines are the IDF ones, unchanged: 90 cm men, 80 cm women
   check('the week is labelled [J]', /\[J\] 7 days/.test(sw));
   // 2026-12-25: was v333 on the department branch. Batch 4 merged three branches that each add files to the offline
   // list, so the integrator moved the number to v334 once, at merge. The check now pins that number.
-  check('the version number is the one set at the batch-4 merge', /const CACHE = 'shred-qk-v337';/.test(sw)); } // 26 Dec 2026: v337, set when batch 4 joined the injury, female, community and brief work
+  check('the version number is the one set at the batch-4 merge', /const CACHE = 'shred-qk-v339';/.test(sw)); } // 26 Dec 2026: v337, set when batch 4 joined the injury, female, community and brief work
 
 /* ---------- gap 5: air quality is not built (it needs an outside data service) ---------- */
 { const js = ['js/weather.js', 'js/run-guard.js', 'js/brain-signals.js', 'js/outside.js'].map(src).join('\n'), doc = src('docs/roadmap/pakistan-uae.md');

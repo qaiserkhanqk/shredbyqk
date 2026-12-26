@@ -275,7 +275,7 @@ const S1 = () => state(knee({ checkins: [ck('2026-12-30T18:00', 2, 1, 1), ck('20
   ok('privacy: the saved weekly snapshot (the coach\'s copy) has no rehab in it', !('rehab' in snap) && !secret.some(k => JSON.stringify(snap).includes(k)));
   ok('privacy: the coach copy is a positive allowlist, so an unknown field cannot leave', Object.keys(sent).every(k => COACH_WEEK_KEYS.includes(k)) && !('rehab' in sent) && !('private' in sent) && !('pain' in sent) && !('episode' in sent) && !('limits' in sent) && !('stress' in sent) && !('calm' in sent) && sent.week === snap.week && sent.days === snap.days, Object.keys(sent));
   eq('privacy: the allowlist is exactly the weekly snapshot minus stress and calm', [...COACH_WEEK_KEYS].sort(), Object.keys(snap).filter(k => k !== 'stress' && k !== 'calm').sort());
-  ok('privacy: functional limits go to a coach only as fixed codes, only with the member\'s share on, and the switch ships off', LAUNCH_FLAGS.rehabLimitsToCoach === false && coachLimits(S, { flag: false }).length === 0 && coachLimits({ rehab: { active: { ...S.rehab.active, paused: { at: 1 }, share: { on: false } } } }, { flag: true }).length === 0
+  ok('privacy: functional limits go to a coach only as fixed codes, only with the member\'s share on, and the switch ships on', LAUNCH_FLAGS.rehabLimitsToCoach === true && coachLimits(S, { flag: false }).length === 0 && coachLimits({ rehab: { active: { ...S.rehab.active, paused: { at: 1 }, share: { on: false } } } }, { flag: true }).length === 0
     && JSON.stringify(coachLimits({ rehab: { active: { ...S.rehab.active, paused: { at: 1, reason: 'Left knee: sharp pain' }, share: { on: true } } } }, { flag: true })) === '["exercise-on-hold"]' && COACH_LIMIT_CODES.every(c => /^[a-z-]+$/.test(c)));
   const month = BR.buildReport(S, { now: at('2026-12-31T20:00'), month: '2026-12' });
   const chapter = RP.buildRehabPeriod(S, { cadence: 'month', zone: DXB, asOf: at('2026-12-31T20:00'), start: '2026-12' });
@@ -300,7 +300,7 @@ const S1 = () => state(knee({ checkins: [ck('2026-12-30T18:00', 2, 1, 1), ck('20
   ok('export: the member can leave an injury or the summary out, and the file name gives nothing away', !/Left knee/.test(RV.exportText(v, { episodes: [] })) && !/What changed/.test(RV.exportText(v, { summary: false })) && RV.exportName(v) === 'recovery-report-week-2026-12-28.txt' && !/knee|rehab|injur/i.test(RV.exportName(v)));
   const ui = src('js/rehab-period-ui.js');
   ok('export: saving needs the tick-box every time, shows a preview first, and nothing is emailed', /if \(!shown \|\| !\$\('#rrOk'\)\?\.checked\) return;/.test(ui) && /id="rrSave" data-rr="save" disabled/.test(ui) && /id="rrPreview"/.test(ui) && /id="rrExportPeriod"/.test(ui) && !/mailto:|navigator\.share|sendBeacon/.test(ui));
-  ok('switches: reports ship on (read-only) and can be turned off; the outward limit codes ship off', LAUNCH_FLAGS.rehabReports === true && LAUNCH_FLAGS.rehabLimitsToCoach === false && /if \(!host \|\| !on\(\)\) return none;/.test(ui) && /if \(!on\(\) \|\| !hasAny\(S\)\) return '';/.test(ui));
+  ok('switches: reports ship on (read-only) and can be turned off; the outward limit codes ship on (26 Dec 2026, QK)', LAUNCH_FLAGS.rehabReports === true && LAUNCH_FLAGS.rehabLimitsToCoach === true && /if \(!host \|\| !on\(\)\) return none;/.test(ui) && /if \(!on\(\) \|\| !hasAny\(S\)\) return '';/.test(ui));
 }
 
 console.log(`\n${fail ? fail + ' FAILED' : 'ALL PASS'} (${pass + fail})`); process.exit(fail ? 1 : 0);

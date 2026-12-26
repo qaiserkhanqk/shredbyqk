@@ -185,7 +185,7 @@ function decide(o, energy) {
   if (su) return su;
   const gr = gainReview({ o, adapt, goal, change, said, now });
   if (gr) return gr;
-  if (goal === 'lose' && flat && well?.poor) return { kind: 'rough-week', change, title: 'A tough week',
+  if (goal === 'lose' && flat && well?.poor) return { kind: 'rough-week', change, ...(well.poorTyped === false ? { deviceSleep: true } : {}), title: 'A tough week',
     message: `${said}. ${well.sleepH != null && well.sleepH < 6 ? `You slept about ${well.sleepH} hours a night` : 'Your mornings felt rough'} this week. Short sleep and stress can make you hold water and feel hungrier. That can hide progress on the scale for a week or so. Keep your food the same and protect your sleep; the app checks again next week.`,
     choices: pick({ id: 'keep', label: 'Keep everything as it is' }, moreSteps(1000)) };
   if (goal === 'lose' && !flat && str?.change != null && str.change <= -5) return { kind: 'strength-drop', change, title: 'Your lifts are dipping',
@@ -344,7 +344,7 @@ export function applyChoice({ profile, adapt, decision, choiceId, weight, burn =
   adapt.lastAt = now;
   // The log-and-trend burn (js/energy.js), when known, is kept beside the older "burn" so the coach and history can see it.
   const est = decision.energy?.known ? { tdeeEst: decision.energy.kcal, tdeeBand: decision.energy.band } : {};
-  (adapt.history ||= []).push({ at: now, day: dayKey(now), kind: decision.kind, choice: c.id, delta: c.delta || 0, stepGoal: adapt.stepGoal || null, kg: weight ?? null, ...(burn ? { burn } : {}), ...est, ...(c.stepUp ? { stepUp: true } : {}), ...(note ? { note } : {}) });
+  (adapt.history ||= []).push({ at: now, day: dayKey(now), kind: decision.kind, ...(decision.deviceSleep ? { deviceSleep: true } : {}), choice: c.id, delta: c.delta || 0, stepGoal: adapt.stepGoal || null, kg: weight ?? null, ...(burn ? { burn } : {}), ...est, ...(c.stepUp ? { stepUp: true } : {}), ...(note ? { note } : {}) });
   if (adapt.history.length > 200) adapt.history.splice(0, adapt.history.length - 200);
   return c;
 }

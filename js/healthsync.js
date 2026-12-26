@@ -40,14 +40,15 @@ export function normaliseWeights(raw, { now = Date.now() } = {}) {
 }
 
 /** Body fat (%) and lean mass (kg) from a smart scale through Apple Health, checked: not saved by this app, not from the
- *  future, body fat 3–70%, lean mass 15–200 kg. Apple gives body fat as a fraction (unit "fraction"). Oldest first. */
+ *  future, body fat 3–70%, lean mass 15–200 kg. Apple gives body fat as a fraction (unit "fraction"): only that
+ *  unit is multiplied by 100, a percentage is kept, and any other unit is refused, never guessed (audit M10). Oldest first. */
 export function normaliseBody(raw, { now = Date.now() } = {}) {
   const fat = new Map(), lean = new Map();
   for (const s of raw || []) {
     if (!s || s.mine || !Number.isFinite(s.start) || s.start > now + 5 * 60e3) continue;
     const v = Number(s.value), source = s.source?.name || 'Apple Health';
     if (!Number.isFinite(v)) continue;
-    if (s.type === 'body_fat_pct') { const pct = s.unit === 'fraction' || v <= 1 ? v * 100 : v; if (pct >= 3 && pct <= 70) fat.set(s.start, { at: s.start, pct: r1(pct), source }); }
+    if (s.type === 'body_fat_pct') { const pct = s.unit === 'fraction' ? v * 100 : s.unit === '%' || s.unit === 'percent' ? v : NaN; if (pct >= 3 && pct <= 70) fat.set(s.start, { at: s.start, pct: r1(pct), source }); }
     else if (s.type === 'lean_mass' && s.unit === 'kg' && v >= 15 && v <= 200) lean.set(s.start, { at: s.start, kg: r1(v), source });
   }
   const by = m => [...m.values()].sort((a, b) => a.at - b.at);

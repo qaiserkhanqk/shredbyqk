@@ -99,7 +99,7 @@ export function saveNight(S, day, input, { now = Date.now() } = {}) {
   const corrected = rec != null && Math.abs(d.h - rec) >= RULES.fixStepH, past = history(prev);
   (S.sleepLog ||= { nights: {} }).nights ||= {};
   S.sleepLog.nights[day] = { at: now, sleepH: d.h, ...(d.bed ? { bed: d.bed, wake: d.wake } : {}),
-    ...(corrected ? { sleepFix: { from: Math.round(rec * 100) / 100, at: now } } : {}), ...(past.length ? { sleepFixes: past } : {}) };
+    ...(corrected ? { sleepFix: { from: Math.round(rec * 100) / 100, at: now } } : rec != null ? { sleepFrom: 'device' } : {}), ...(past.length ? { sleepFixes: past } : {}) };
   return { ok: true, corrected, h: d.h };
 }
 /**

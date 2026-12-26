@@ -107,7 +107,7 @@ const words2 = JSON.stringify(body) + JSON.stringify(D.BLOOD_REGIONS);
 ok(!/damage|failure|younger|score|grade|healthy/i.test(words2), 'never organ damage, scores or "younger"');
 // Wrong person: the phone's records belong to the first account; another account is refused (js/owner.js).
 const SS = { longevity: { bloods: [bl[0]] } };
-claim(SS, 'uid-a');
+claim(SS, 'uid-a', { mine: true }); // 26 Dec 2026 (launch audit E09): undated entries are asked about first; this is her yes
 ok(ownerCheck(SS, 'uid-b') === 'other' && ownerCheck(SS, 'uid-a') === 'ok', 'blood results on this phone are refused to another account');
 // Watch VO2max and a clinic test stay separate.
 const v = D.vo2Sources({ health: { data: { vo2: [{ v: 44, at: 2 }] } }, longevity: { tests: [{ id: 'vo2max', value: 39, at: 3 }] } });

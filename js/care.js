@@ -13,6 +13,7 @@
 // weight, numbness, a fall or a break said in chat, or rehab mornings at 7/10 or more.
 // Everything lives in S.care on the phone. The cloud sync sends a fixed list of fields and S.care is not one of them.
 // Pure; tests/care.test.mjs.
+import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import { followUpDue } from './bloodread.js';
 
 const DAY = 864e5;
@@ -136,9 +137,9 @@ function stepsRead(S, now) {
   return { usual, last3, yesterday: val(1), monthBest: month.length >= 14 ? Math.max(...month) : null };
 }
 function foodDays(S, now) {
-  const days = new Set((S.food?.log || []).map(e => dayKey(e.at)));
+  const eaten = eatenEntries(S.food?.log, now), days = new Set(eaten.map(e => dayKey(e.at)));
   const today = dayStart(now), has = i => days.has(dayKey(today - i * DAY));
-  return { has, last: Math.max(0, ...(S.food?.log || []).map(e => e.at)) };
+  return { has, last: Math.max(0, ...eaten.map(e => e.at)) };
 }
 
 /**

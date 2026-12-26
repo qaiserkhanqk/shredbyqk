@@ -11,7 +11,7 @@
 //   • A first or partial month says "Since you joined" with the dates.
 //   • The current month is a preview, marked as such.
 //   • Up to three wins, each from a different area; the same walks are never counted as a second achievement.
-import { dayEvidence, addDays, keyOf } from './evidence.js';
+import { dayEvidence, sessionIndex, addDays, keyOf } from './evidence.js';
 import { habitOf, walks, weeksOfMonth, times, inWords } from './acts.js';
 
 export const STORY_VERSION = 1;
@@ -77,7 +77,8 @@ const daysBetween = (a, b) => (b < a ? 0 : Math.round((Date.parse(b + 'T12:00:00
 export function dayFacts(S, mk, opts = {}) {
   const { now = Date.now(), tz } = opts, w = monthWindow(S, mk, opts), out = [];
   if (w.before) return out;
-  for (let k = w.from; k <= w.to; k = addDays(k, 1)) out.push(dayEvidence(S, k, { now, tz }));
+  const index = sessionIndex(S, w.from, w.to, { now, tz }); // once for the window, not once a day (26 Dec 2026)
+  for (let k = w.from; k <= w.to; k = addDays(k, 1)) out.push(dayEvidence(S, k, { now, tz, index }));
   return out;
 }
 

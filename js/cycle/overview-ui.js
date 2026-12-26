@@ -1,7 +1,7 @@
 // HTML for the three Cycle cards added 22 Dec 2026 (five-star roadmap, docs/roadmap/cycle.md): the month calendar
 // (calendar.js), "Your cycles at a glance" (glance.js) and restore from her own export file (restore.js).
 // String builders only: no storage, no listeners. js/cycle/ui.js draws them inside #cycleRoot and handles the taps
-// (data-act calPrev / calNext / calToday / calDay / calEdit, #cyGlanceMonths, #cyRestoreFile). Which month, which day
+// (data-act calPrev / calNext / calToday / calDay / calGo / calEdit, #cyGlanceMonths, #cyRestoreFile). Which month, which day
 // and which span she is looking at are view state held in ui.js variables: never stored, never sent.
 import { monthGrid, dayDetail, monthBounds, monthOf, WEEKDAYS, LEGEND, BLANK_NOTE, WINDOW_NOTE } from './calendar.js';
 import { cycleGlance, symptomHistory, GLANCE } from './glance.js';
@@ -11,6 +11,7 @@ import { human } from './dates.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+const monthEnd = ym => { const [y, m] = ym.split('-').map(Number); return `${ym}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`; };
 /** Month calendar. Marks never rely on colour alone: a period day is filled and its first day carries a bar, spotting
  *  is dotted, an estimated window is a dashed outline, and every day has a spoken label. */
 export function calendarHTML(s, today, { ym, pick = null, est = null, ahead = [], lh = false } = {}) {
@@ -23,6 +24,7 @@ export function calendarHTML(s, today, { ym, pick = null, est = null, ahead = []
     ${month !== monthOf(today) ? '<button class="linkbtn" type="button" data-act="calToday">Back to this month</button>' : ''}
     <div class="cy-cal" role="group" aria-label="${esc(g.label)}">${WEEKDAYS.map(w => `<span class="cy-cal-wd" aria-hidden="true">${w}</span>`).join('')}${g.weeks.flat().map(cell).join('')}</div>
     <div class="cy-cal-legend small muted">${key('cy-cal-period cy-cal-start', LEGEND.period)}${key('cy-cal-spot', LEGEND.spotting)}<span class="cy-cal-key"><i class="cy-cal-dot" aria-hidden="true"></i>${esc(LEGEND.logged)}</span>${g.hasWindow || est?.rangeStart ? key('cy-cal-win', LEGEND.window) : ''}${ahead.length ? key('cy-cal-ahead', LEGEND.ahead) : ''}</div>
+    <div class="cy-cal-jump"><label class="field">Pick a date<input type="date" id="cyCalDate" min="${b.min}-01" max="${monthEnd(b.max)}" value="${pick || ''}"></label><button class="ghost" type="button" data-act="calGo">Show this day</button></div>
     ${d ? `<div class="stack cy-cal-detail" id="cyCalDay" aria-live="polite"><b>${esc(d.title)}</b>${d.lines.map(l => `<p class="small" style="margin:0">${esc(l)}</p>`).join('')}${d.canLog ? `<button class="ghost" type="button" data-act="calEdit" data-date="${d.date}">Log or change this day</button>` : ''}</div>` : '<p class="muted small" style="margin:0">Tap a day to see what you logged.</p>'}
     ${ahead.length ? `<div class="stack" id="cyAhead"><b class="small">Further ahead (rough)</b>${ahead.map(w => `<p class="small" style="margin:0">${esc(w.text)}</p>`).join('')}<p class="muted small" style="margin:0">${esc(AHEAD_NOTE)}</p></div>` : ''}
     <p class="muted small" style="margin:0">${esc(BLANK_NOTE)}${est?.rangeStart || ahead.length ? ` ${esc(WINDOW_NOTE)}` : ''}</p></div>`;

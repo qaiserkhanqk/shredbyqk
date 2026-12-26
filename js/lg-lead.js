@@ -26,7 +26,7 @@ const ORDER = ['20–29', '30–39', '40–49', '50–59', '60–69', '70+'];
 export function leadAction({ S = {}, m, tiles = [], phys = null, now = Date.now() }) {
   const deferred = S.longevity?.deferred || {}, put = id => (+deferred[id] || 0) > now, n = m?.next || {};
   const list = withPrivateFit(tiles, m?.fitNow), base = startHere(list, { now, deferred, S });
-  if (n.id === 'urgent') return { kind: 'urgent', id: 'urgent', line: n.why, why: '', cta: n.label, ...(n.source === 'bp' ? { act: 'bp', call: m?.bp?.tier === 'emergency' } : { go: 'bloods' }), defer: false };
+  if (n.id === 'urgent') return { kind: 'urgent', id: 'urgent', line: n.why, why: '', cta: n.label, ...(n.go ? { go: n.go, call: true } : n.source === 'bp' ? { act: 'bp', call: false } : { go: 'bloods' }), defer: false }; // call: links that ring; go: the help screen, for a place that cannot show them
   if (base?.urgent) return base;
   if (n.id === 'verify-result' || n.id === 'resolve-conflict') return { kind: 'verify', id: n.id, line: n.why, why: 'Checking a doubtful result comes before anything new.', cta: n.label, go: 'bloods', defer: false };
   if (base?.kind === 'look') return base;
@@ -42,7 +42,9 @@ export function leadAction({ S = {}, m, tiles = [], phys = null, now = Date.now(
     if (phys.state === 'goal' || phys.state === 'due') return { kind: phys.state === 'due' ? 'due' : 'start', id: 'phys', line: phys.line, why: phys.why, cta: phys.cta, act: 'phys', defer: true };
   }
   // The rest of the existing order. A first-ever blood test is optional, so it never leads.
-  const rest = startHere(list.filter(t => t && (t.at || ['fitage', 'heart'].includes(t.id))), { now, deferred, S });
+  // 26 Dec 2026: a Fitness Age the member has hidden is not offered here either.
+  const hid = f.status === 'hidden' || m?.fitNow?.result?.status === 'hidden';
+  const rest = startHere(list.filter(t => t && !(hid && t.id === 'fitage') && (t.at || ['fitage', 'heart'].includes(t.id))), { now, deferred, S });
   if (rest && rest.id === 'fitage' && rest.kind !== 'none') return { ...rest, go: undefined, act: 'fit', cta: 'Do a new check', line: rest.line };
   return rest || { kind: 'none', id: null, line: "You're up to date.", why: '', cta: null, defer: false };
 }

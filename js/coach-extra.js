@@ -5,7 +5,8 @@ import { AUDIENCES, AWAY, awayText, audienceOf, outreachHeld, BROADCAST_TEMPLATE
 import { monthTotals, displayName, boardRows } from './leaderboard.js';
 import { phaseOf, proposeAwards, scoreText, act as awardAct, awardKey, MIN_DAYS_JOINED, MIN_ACTIVE_WEEKS } from './awards.js';
 import { legacyMonthOf, startOf, compWeekKey, DEFAULT_TZ } from './periods.js';
-import { keyOf } from './evidence.js';
+import { keyOf, mondayOf } from './evidence.js';
+import { cleanProfile } from './clean.js';
 import { accuracy, needsTuning } from './accuracy.js';
 import { WRONG as RULE_NAMES } from './exercises.js';
 
@@ -15,6 +16,7 @@ const D = 864e5;
 let X; // { state, cloud, toast }
 let board = { range: 'month', scores: [], rewards: [] };
 let unticked = new Set(); // clients the coach unticked from the current list
+let drafted = []; // [{ id, label }] members the MVP draft names; checked again just before sending (send)
 const medal = r => (r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : `#${r}`);
 
 export function initCoachExtra(x) {
@@ -32,9 +34,11 @@ export function initCoachExtra(x) {
     const t = e.target.closest('[data-bctpl]');
     if (t) { const tp = BROADCAST_TEMPLATES[+t.dataset.bctpl]; $('#bcTitle').value = tp.title; $('#bcBody').value = tp.body; preview(); }
     if (e.target.closest('#cbMvp')) {
-      const [n, sc] = $('#cbMvp').dataset.mvp.split('|');
-      $('#bcTitle').value = 'Weekly MVP 🏆'; $('#bcBody').value = `This week's MVP is ${n} with ${sc} points! Can you take it next week, {name}?`;
-      $('#bcAud').value = 'all'; $('#bcAud').dispatchEvent(new Event('change')); $('#cdBroadcast').scrollIntoView({ behavior: 'smooth' }); X.toast('MVP shout-out ready. Check it and press Send.');
+      const m = board.mvp; if (!m) return;
+      const names = m.who.map(w => w.label), n = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+      $('#bcTitle').value = 'Weekly MVP 🏆'; $('#bcBody').value = names.length > 3 ? `${names.length} people share this week's top score of ${m.score} points! Can you take it next week, {name}?` : names.length > 1 ? `This week's MVPs are ${n} with ${m.score} points each! Can you take it next week, {name}?` : `This week's MVP is ${n} with ${m.score} points! Can you take it next week, {name}?`;
+      drafted = names.length > 3 ? [] : m.who;
+      $('#bcAud').value = 'all'; $('#bcAud').dispatchEvent(new Event('change')); $('#cdBroadcast').scrollIntoView({ behavior: 'smooth' }); X.toast('MVP shout-out ready. It only names members who chose to be shown by name. Check it and press Send.');
     }
     const r = e.target.closest('[data-cbrange]');
     if (r) { board.range = r.dataset.cbrange; renderBoard(); }
@@ -84,6 +88,17 @@ async function send() {
   if (!t.length) return X.toast('Nobody in that group right now.');
   if (!confirm(`Send "${title || 'QK'}" to ${t.length} client${t.length === 1 ? '' : 's'}?`)) return;
   const names = new Map(t.map(c => [c.id, c.name]));
+  // Audit J05 (26 Dec 2026): someone named in the draft may have gone private, anonymous or changed their board name since.
+  const named = drafted.filter(w => `${title} ${body}`.includes(w.label));
+  if (named.length) {
+    const still = await stillShown(named).catch(() => null);
+    if (still === null) return X.toast('Not sent: we couldn\'t check that everyone named in it still wants to be shown. Try again in a moment.');
+    if (!still) {
+      $('#bcBody').value = ''; $('#bcTitle').value = ''; drafted = []; preview();
+      await loadBoard().catch(() => {});
+      return X.toast('Not sent: someone named in it no longer wants to be shown by that name. The message has been cleared.');
+    }
+  }
   try {
     if (!X.state.demo) await X.cloud.broadcast(t.map(c => c.id), title || 'QK', id => fill(body, names.get(id)));
     X.toast(X.state.demo ? `Demo: would send to ${t.length}.` : `Sent to ${t.length}. Their app shows it at its next sync; phones with notifications allowed get it within the hour.`);
@@ -92,6 +107,28 @@ async function send() {
 }
 
 /* ---------- Leaderboard and prizes ---------- */
+/**
+ * The name the whole community may see for this member, or null when they are private or anonymous (audit J05, 26 Dec
+ * 2026). p: profile; row: their board_members row; rows: whether the server sent that list (an older server has none, and
+ * the profile's own flags decide). Demo's invented clients carry no flag and stand for members of the sample board.
+ */
+export function publicLabel(p, { row = null, rows = false, demo = false } = {}) {
+  if (!p || p.role === 'coach' || p.board_hidden) return null;
+  if (!(p.board_opt_in === true || (demo && p.board_opt_in == null))) return null;
+  if (rows && (!row || row.display !== 'named')) return null;
+  return displayName(p);
+}
+const onBoard = list => (Array.isArray(list) ? new Map(list.map(j => [j.client_id, j])) : null);
+const labelOf = (p, members) => publicLabel(p, { row: members?.get(p?.id), rows: !!members, demo: X.state.demo });
+/** Read again from the server: does everyone named still choose to be shown, under the same name? */
+async function stillShown(who) {
+  let P = X.state.raw?.profiles || [], members = board.members;
+  if (!X.state.demo) {
+    [P, members] = await Promise.all([X.cloud.clients(), X.cloud.boardMembers ? X.cloud.boardMembers().then(onBoard, e => { if (e.status === 404) return null; throw e; }) : null]);
+    P = P.map(cleanProfile); X.state.raw.profiles = P; board.members = members; // the screen follows what the server says now
+  }
+  return who.every(w => labelOf((P || []).find(p => p.id === w.id), members) === w.label);
+}
 export async function loadAccuracy() {
   const { state } = X, ids = (state.raw?.profiles || []).map(p => p.id);
   let labels = [];
@@ -129,6 +166,7 @@ export async function loadBoard() {
     let joins;
     [board.scores, board.rewards, joins] = await Promise.all([X.cloud.scores(ids, from).catch(() => []), X.cloud.rewards(`${t.id.slice(2)}-01`).catch(() => []), X.cloud.boardMembers ? X.cloud.boardMembers().catch(() => null) : null]);
     board.joins = Array.isArray(joins) ? new Map(joins.filter(j => j?.joined_at).map(j => [j.client_id, keyOf(Date.parse(j.joined_at), board.tz || DEFAULT_TZ)])) : null;
+    board.members = onBoard(joins);
     // Prizes belong to a board month (supabase/migrations/20261219_prize_offers.sql). An older server has one list, read
     // as this month's only: never assumed for the month being awarded.
     const [now, then] = await Promise.all([X.cloud.prizeOffers(`${cur.id.slice(2)}-01`).catch(() => null), X.cloud.prizeOffers(`${t.id.slice(2)}-01`).catch(() => null)]);
@@ -143,12 +181,23 @@ export async function loadBoard() {
 // 19 Dec 2026 (follow-up Phase 8): the community week and board month (js/leaderboard.js boardRows), never this
 // computer's own clock, so the coach's weekly board, MVP and "top ten" group match what members see.
 const weekRows = () => boardRows(board.scores, 'week', { tz: board.tz });
+// Audit J17 (26 Dec 2026): as on the server (board_ranked), a member's month counts from the week they joined the board.
+const monthScores = () => (board.joins ? board.scores.filter(s => { const j = board.joins.get(s.client_id); return !j || String(s.week).slice(0, 10) >= mondayOf(j); }) : board.scores);
+/** The share of planned training done over the month's weeks with points, or null when any of them did not send it. */
+export function planShare(rows = []) {
+  let done = 0, of = 0;
+  for (const r of rows) { const d = r.parts?.planDone, o = r.parts?.planOf; if (!Number.isFinite(d) || !Number.isFinite(o) || d < 0 || o < 0) return null; done += Math.min(d, o); of += o; }
+  return of > 0 ? done / of : null;
+}
 function renderBoard() {
   document.querySelectorAll('[data-cbrange]').forEach(b => b.classList.toggle('on', b.dataset.cbrange === board.range));
   const P = new Map((X.state.raw?.profiles || []).map(p => [p.id, p]));
-  const rows = boardRows(board.scores, board.range === 'week' ? 'week' : 'month', { tz: board.tz });
-  const mvp = board.range === 'week' && rows[0] ? P.get(rows[0].client_id) : null;
-  $('#cbMvp').hidden = !mvp; if (mvp) $('#cbMvp').dataset.mvp = `${displayName(mvp)}|${rows[0].score}`;
+  const rows = board.range === 'week' ? weekRows() : boardRows(monthScores(), 'month', { tz: board.tz });
+  // The shout-out goes to everyone, so it is worked out only from members who chose to be shown by name (audit J05).
+  const shown = board.range === 'week' ? rows.map(r => ({ id: r.client_id, score: r.score, label: labelOf(P.get(r.client_id), board.members) })).filter(r => r.label) : [];
+  const top = shown.filter(r => r.score === shown[0].score);
+  board.mvp = top.length ? { score: top[0].score, who: top.map(({ id, label }) => ({ id, label })) } : null;
+  $('#cbMvp').hidden = !board.mvp;
   $('#cbList').innerHTML = rows.length ? rows.slice(0, 30).map(r => {
     const p = P.get(r.client_id) || {}, nick = displayName(p);
     const act = ''; // awards are confirmed in "Month-end awards" below, after the month and its grace period
@@ -168,8 +217,10 @@ const stateOf = r => r.status || (r.given_at ? 'fulfilled' : 'confirmed'); // ro
 function renderAwards(P) {
   const el = $('#cbAwards'); if (!el) return;
   const now = Date.now(), t = awardTarget(now), phase = phaseOf(t, now), ym = t.id.slice(2);
-  const rows = monthTotals(board.scores, ym, { asOf: t.weeks.at(-1) });
-  const weeksOf = id => board.scores.filter(s => s.client_id === id && t.weeks.includes(String(s.week).slice(0, 10)) && s.score > 0).length;
+  const scores = monthScores(), counted = id => [...new Map(scores.filter(s => s.client_id === id && t.weeks.includes(String(s.week).slice(0, 10)) && s.score > 0).map(s => [String(s.week).slice(0, 10), s])).values()];
+  const weeksOf = id => counted(id).length, shareOf = id => planShare(counted(id));
+  // Audit J19: the two tie-break figures go with each row; a share the phones did not send stays unknown.
+  const rows = monthTotals(scores, ym, { asOf: t.weeks.at(-1) }).map(r => ({ ...r, weeks: weeksOf(r.client_id), planShare: shareOf(r.client_id) }));
   const first = id => board.scores.filter(s => s.client_id === id).map(s => String(s.week).slice(0, 10)).sort()[0] || null;
   // 18 Dec 2026: only an explicit yes counts as on the board (server consent, §1B). Demo mode's invented sample clients
   // carry no flag and stand for members of the sample board, so the panel can still be tried there.
@@ -184,7 +235,7 @@ function renderAwards(P) {
     const done = live.find(r => r.place === s.place);
     if (done) return `<div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name">${nm(done.client_id)}${done.prize ? ` · ${esc(done.prize)}` : ''}${done.terms_status === 'needs_clarification' ? ' · <span class="muted small">prize terms need confirming</span>' : ''}</span><span class="cb-won">${stateOf(done) === 'fulfilled' ? 'Given ✓' : 'Confirmed'}</span>${stateOf(done) === 'confirmed' ? `<button type="button" class="ghost small" data-award="${esc(done.client_id)}" data-place="${s.place}" data-do="fulfil">Mark given</button>` : ''}</div>`;
     if (s.state === 'proposed') return `<div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name">${nm(s.client_id)}</span><b>${esc(scoreText(s))}</b>${canConfirm ? `<button type="button" class="ghost small" data-award="${esc(s.client_id)}" data-place="${s.place}">Confirm ${medal(s.place)}</button>` : ''}</div>`;
-    if (s.state === 'tie') return `<div class="stack" style="gap:4px"><div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name">Tie on ${s.score}: ${s.candidates.map(nm).join(', ')}</span></div>${canConfirm ? s.candidates.map(id => `<button type="button" class="ghost small" data-award="${esc(id)}" data-place="${s.place}">Give ${medal(s.place)} to ${nm(id)}</button>`).join('') : ''}<p class="muted small" style="margin:0">Weeks with a score: ${s.candidates.map(id => `${nm(id)} ${weeksOf(id)}`).join(', ')}. The app cannot tell from here which of those weeks had a qualifying action, or how much of each plan was done, so it does not break the tie. Your published rules decide. The places below open once this one is settled.</p></div>`;
+    if (s.state === 'tie') return `<div class="stack" style="gap:4px"><div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name">Tie on ${s.score}: ${s.candidates.map(nm).join(', ')}</span></div>${canConfirm ? s.candidates.map(id => `<button type="button" class="ghost small" data-award="${esc(id)}" data-place="${s.place}">Give ${medal(s.place)} to ${nm(id)}</button>`).join('') : ''}<p class="muted small" style="margin:0">Weeks with points: ${s.candidates.map(id => `${nm(id)} ${weeksOf(id)}`).join(', ')}. Planned training done: ${s.candidates.map(id => `${nm(id)} ${shareOf(id) == null ? 'not known' : `${Math.round(shareOf(id) * 100)}%`}`).join(', ')}. ${s.unknown ? 'A figure is missing, so the app does not break the tie.' : 'They are level on all of these, so the app does not break the tie.'} Your published rules decide. The places below open once this one is settled.</p></div>`;
     return `<div class="b-row"><span class="b-rank">${medal(s.place)}</span><span class="b-name muted">${esc(s.why || 'Waiting')}</span></div>`;
   };
   el.innerHTML = `<span class="eyebrow">Month-end awards</span><p style="margin:0"><b>${esc(t.label)}</b> · ${esc(phaseText)}</p>

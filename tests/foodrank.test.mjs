@@ -62,6 +62,9 @@ check('menu items you log count too (by place and item)', usesFrom([{ at: now, n
 // 4. Order is stable for equal scores (the engine's own order: desi models first).
 const dup = rankHits('x', [{ name: 'X', kind: 'dish', key: 'a' }, { name: 'X', kind: 'dish', key: 'b' }]);
 check('ties keep their order', dup.map(h => h.key).join() === 'a,b');
+// 26 Dec 2026: the ranking's own numbers never leave it, and the list passed in is not changed.
+const own = [{ name: 'Apple', kind: 'ing', key: 'a', rank: 2, i: 7 }], ranked = rankHits('apple', own)[0];
+check('a result carries its tier, not the ranking numbers', ranked.tier === 1 && !('rank' in ranked) && !('i' in ranked) && own[0].rank === 2 && !('tier' in own[0]));
 
 console.log(fails ? `\n${fails} failing` : '\nall food-rank checks pass');
 process.exit(fails ? 1 : 0);

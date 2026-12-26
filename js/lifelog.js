@@ -5,6 +5,7 @@
 // list of wins. Ten years is about 120 summaries: tens of kilobytes. Raw sets older than 13 months are slimmed
 // (camera detail removed, weight and reps kept), so charts and totals still work.
 // Pure functions, tested in tests/learn.test.mjs and tests/brief-replay-1212.test.mjs.
+import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import { e1rm } from './progression.js';
 
 const DAY = 864e5;
@@ -12,6 +13,12 @@ const real = s => s && !s.demo;
 const pad = n => String(n).padStart(2, '0');
 const dk = t => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 export const monthKey = t => dk(t).slice(0, 7);
+/** A test for "is this time in month mk?" (device time zone), the same answer as monthKey(t) === mk. A stored time is a
+ *  number, so it is compared with the month's first and last instant instead of being formatted (26 Dec 2026). */
+export function inMonthOf(mk) {
+  const [y, m] = String(mk).split('-').map(Number), a = new Date(y, m - 1, 1).getTime(), b = new Date(y, m, 1).getTime();
+  return t => (typeof t === 'number' ? t >= a && t < b : monthKey(t) === mk);
+}
 const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 const r1 = v => (v == null ? null : Math.round(v * 10) / 10);
 const weightsOf = S => [...(S.food?.weights || []), ...(S.scans || []).filter(s => +s.weight > 0).map(s => ({ at: s.at, kg: +s.weight }))].filter(w => w.kg > 0).sort((a, b) => a.at - b.at);
@@ -19,7 +26,7 @@ const life = S => (S.life ||= { months: {}, wins: [], start: null, firsts: {} })
 
 /** One month in a few numbers. Every field is null when there was nothing to measure. */
 export function monthSummary(S, mk) {
-  const inM = t => monthKey(t) === mk;
+  const inM = inMonthOf(mk);
   const sets = (S.sessions || []).filter(s => real(s) && inM(s.at));
   const days = new Set(sets.map(s => dk(s.at))).size;
   const kg = Math.round(sets.reduce((a, s) => a + (s.kg > 0 && s.reps > 0 ? s.kg * s.reps : 0), 0));
@@ -38,7 +45,7 @@ export function monthSummary(S, mk) {
   const calm = (S.calm || []).filter(c => inM(c.at)), eased = calm.filter(c => c.before != null && c.after != null).map(c => c.before - c.after);
   const jumps = (S.jumps || []).filter(j => inM(j.at) && j.cm > 0).map(j => j.cm);
   const pains = (S.rehab?.active?.checkins || []).filter(k => inM(k.at)).map(k => Math.max(k.during ?? 0, k.after ?? 0));
-  const food = new Set((S.food?.log || []).filter(e => inM(e.at)).map(e => dk(e.at))).size;
+  const food = new Set(eatenEntries(S.food?.log).filter(e => inM(e.at)).map(e => dk(e.at))).size;
   return {
     m: mk, days, sets: sets.length, kg, form, lifts: top,
     w: ws.length ? r1(avg(ws.map(w => w.kg))) : null, wEnd: ws.length ? ws[ws.length - 1].kg : null,

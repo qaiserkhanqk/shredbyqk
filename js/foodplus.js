@@ -6,6 +6,7 @@
 //  - Big-meal budget: a shaadi or dawat gets extra calories; the days before give a little each. Protein stays.
 //  - Burn: calories eaten minus what the weight trend says was stored (MacroFactor's "expenditure" idea).
 //  - Trend weight for any day, the logging streak, Quick Add, My recipes, label foods, nutrient foods, grocery list.
+import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import * as N from './nutrition.js';
 
 const DAY = 864e5;
@@ -102,8 +103,8 @@ export function dayTargets(t, o = {}) {
  */
 export function burnEstimate({ log = [], weights = [], incomplete = {}, target = 2000, now = Date.now(), days = 21, trend } = {}) {
   const keys = Array.from({ length: days }, (_, i) => dayKey(now - (days - i) * DAY)); // up to yesterday: today isn't finished
-  const by = {}; for (const e of log) { const k = dayKey(e.at); if (keys.includes(k)) (by[k] ||= []).push(e); }
-  const full = keys.filter(k => !incomplete[k] && by[k]).map(k => ({ kcal: by[k].reduce((a, e) => a + e.kcal, 0), meals: new Set(by[k].map(e => e.meal)).size }))
+  const by = {}; for (const e of eatenEntries(log, now)) { const k = dayKey(e.at); if (keys.includes(k)) (by[k] ||= []).push(e); }
+  const full = keys.filter(k => !incomplete[k] && by[k] && by[k].every(e => e.kcal != null)).map(k => ({ kcal: by[k].reduce((a, e) => a + e.kcal, 0), meals: new Set(by[k].map(e => e.meal)).size }))
     .filter(d => d.kcal >= target * 0.45 || (d.meals >= 2 && d.kcal >= target * 0.25));
   if (full.length < 7 || !trend || trend.spanDays < 10) return null;
   const intake = full.reduce((a, d) => a + d.kcal, 0) / full.length;

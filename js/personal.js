@@ -144,13 +144,15 @@ export function expandAvoid(avoid = [], lib, { runningPlan = false } = {}) {
   if (avoid.includes('running') && !runningPlan) out.push(...runIds(lib));
   return [...new Set(out)];
 }
-export function personalDay(items, lib, { have, pain = [], avoid = [], impact = [] } = {}) {
+export function personalDay(items, lib, { have, pain = [], avoid = [], impact = [], must = [] } = {}) {
+  // must: what a declared condition leaves out (26 Dec 2026, audit M01). Like a sore area it is swapped or dropped, never
+  // kept because nothing else fits: before this a run stayed in the day when no other exercise matched the kit.
   const swaps = [], used = new Set(items.map(it => it[0]));
   // impact: high-impact moves to swap out for clients whose joints carry more load (js/heavier.js); treated like a sore area.
-  const ok = id => canDo(lib, id, have) && !hurts(lib, id, pain) && !avoid.includes(id) && !impact.includes(id);
+  const ok = id => canDo(lib, id, have) && !hurts(lib, id, pain) && !avoid.includes(id) && !impact.includes(id) && !must.includes(id);
   const out = items.map(it => {
     if (ok(it[0])) return it;
-    const why = !canDo(lib, it[0], have) ? 'equipment' : hurts(lib, it[0], pain) ? 'pain' : impact.includes(it[0]) ? 'impact' : 'skipped';
+    const why = !canDo(lib, it[0], have) ? 'equipment' : hurts(lib, it[0], pain) ? 'pain' : impact.includes(it[0]) ? 'impact' : must.includes(it[0]) ? 'condition' : 'skipped';
     const exclude = [...used];
     // A sore area can name what it would rather use (PAIN[area].prefer, [J]): hip-led work for a sore knee, not
     // another knee-led move that happens to share a muscle (23 Dec 2026).

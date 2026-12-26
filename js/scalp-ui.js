@@ -16,6 +16,7 @@ import { guideHTML } from './photo-guide.js'; // 23 Dec 2026: light, distance an
 
 let X = null, view = 'crown', picked = false, cam = null, shot = null, session = null, stopper = null, cmp = { a: null, b: null, mode: 'slide' }, urls = [];
 const $ = q => document.querySelector(q);
+const gateNow = () => { try { return X.gate?.() ?? null; } catch { return null; } }; // today's safety decision; not readable = no activity card (audit A06)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const W = 600, Hh = 800, AW = 240, AH = 320; // saved picture (3:4) and the size every estimate is read at
@@ -268,7 +269,7 @@ function renderNow() {
   const ro = SC.readout(view, null, shot.skin, ratingsNow);
   const prof = beauty(X.S).hair.profile || {};
   const ticked = flagsTicked(), lines = SC.flagLines(ticked);
-  const plan = SC.scalpPlan({ ratings: ratingsNow, skin: shot.skin && !shot.skin.why ? shot.skin : null }, prof, { region: H.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.S.prefs?.prayer?.city }), minor: isMinor(X.S), hasDish: id => !!X.N?.DISH?.[id], flags: ticked });
+  const plan = SC.scalpPlan({ ratings: ratingsNow, skin: shot.skin && !shot.skin.why ? shot.skin : null }, prof, { region: H.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.S.prefs?.prayer?.city }), minor: isMinor(X.S), hasDish: id => !!X.N?.DISH?.[id], flags: ticked, gate: gateNow() });
   const first = SC.startWith(plan);
   el.innerHTML = `${lines.length ? `<div class="card lp-doctor" id="spDoctorNow" role="alert">${lines.map(l => `<p class="small" style="margin:0" data-spdoc="${l.id}"><b>${esc(l.text)}</b></p>`).join('')}</div>` : ''}<div class="sp-now" id="spReadout"><span class="eyebrow">What is visible in this photo</span>
       ${ro.lines.map(l => `<div class="sp-line" data-ro="${l.id}"><span class="small">${esc(l.label)}</span><b class="small">${esc(l.word)}</b></div>${l.note ? `<p class="small" style="margin:0" data-ronote="${l.id}">${esc(l.note)}</p>` : ''}`).join('')}
@@ -295,7 +296,7 @@ function renderPlan() {
   ].filter(Boolean);
   const prof = beauty(X.S).hair.profile || {};
   const recentFlags = s.scans.filter(x => Date.now() - x.at < 60 * 864e5).flatMap(x => x.flags || []);
-  const plan = SC.scalpPlan({ ...latest, skin: now.skin || null }, prof, { region: H.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.S.prefs?.prayer?.city }), minor: isMinor(X.S), hasDish: id => !!X.N?.DISH?.[id], flags: [...new Set(recentFlags)] });
+  const plan = SC.scalpPlan({ ...latest, skin: now.skin || null }, prof, { region: H.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.S.prefs?.prayer?.city }), minor: isMinor(X.S), hasDish: id => !!X.N?.DISH?.[id], flags: [...new Set(recentFlags)], gate: gateNow() });
   el.innerHTML = resultHTML(tiles, { id: 'sp', title: now.scan ? `Your scalp, ${day(now.scan.at)}` : 'Your scalp', note: 'What was visible in your newest crown or parting photo, compared only with an earlier photo of the same view.' })
     + planHTML(plan, { id: 'sp', title: 'Your scalp plan', lead: 'Built from what you ticked and your Hair page answers.' });
 }

@@ -5,7 +5,7 @@ import { readProtoFlags } from './proto-flags.js';
 import { createBeatFinder } from './heartbeat.js';
 import { mountHeart3D, heartSize } from './heart3d.js';
 import { heartState, heartTiles, heartPlan } from './heartplan.js';
-import { planHTML, resultHTML } from './longevity-plan.js';
+import { planHTML, resultHTML, holdActivity } from './longevity-plan.js';
 // The larger replay heart on the result screen (js/heart3d.js replay), stopped when the result closes.
 let replayHeart = null;
 import { fingerOn, fingerCheck, placementScore, FINGER_SPOT, fingerSpot, torchSaturated, ppgHeartRate, ppgHrv, ppgBest, signalQuality, rollingHrv, fitCorrection, applyCorrection, validationCsv, MIN_PAIRS, vsBaseline, pvtScore, nextDelay, PVT } from './hr.js';
@@ -52,6 +52,7 @@ function trendLine(kind, key, fmt) {
   const word = { low: kind === 'pvt' ? 'Slower than your normal' : 'Below your normal', high: kind === 'pvt' ? 'Faster than your normal' : 'Above your normal', normal: 'In your normal range', building: `${b.need} more until your normal range is set` }[b.status];
   return `<div class="vital-last"><span class="num">${fmt(last)}</span><span class="chip-note ${b.status}">${word}</span></div><span class="muted small">${fmtDay(last.at)} · ${list.length} reading${list.length > 1 ? 's' : ''}</span>`;
 }
+const gateNow = () => { try { return ctx.gate?.() ?? null; } catch { return null; } }; // audit A06: not readable = no activity card
 export function renderVitals() {
   $('#vHrLast').innerHTML = trendLine('hr', 'bpm', v => `${v.bpm} bpm`);
   const avg = rollingHrv(ctx.S.vitals);
@@ -61,7 +62,7 @@ export function renderVitals() {
   $('#vPvtLast').innerHTML = trendLine('pvt', 'speed', v => `${v.meanRT} ms`);
   const hs = heartState(ctx.S.vitals), el = $('#vResultPlan');
   if (el) el.innerHTML = resultHTML(heartTiles(hs), { id: 'v', title: 'Your heart today', note: 'Camera readings, compared with your own normal.' })
-    + planHTML(heartPlan(hs, { minor: ctx.S.profile?.ageBand === 'under18' }), { id: 'v', title: 'Your heart plan', lead: hs.rhrN ? 'Built from your readings.' : 'The basics for every heart. Measure your heart rate to fit it to you.' });
+    + planHTML(holdActivity(heartPlan(hs, { minor: ctx.S.profile?.ageBand === 'under18' }), gateNow()), { id: 'v', title: 'Your heart plan', lead: hs.rhrN ? 'Built from your readings.' : 'The basics for every heart. Measure your heart rate to fit it to you.' });
 }
 
 /* ---------- Camera measurement ---------- */

@@ -91,7 +91,7 @@ export function correctCollectionDate(S, key, day, now = Date.now()) {
   let out = log;
   for (const e of mine) {
     const t = new Date(e.at), hh = String(t.getHours()).padStart(2, '0'), mm = String(t.getMinutes()).padStart(2, '0'), at = new Date(`${day}T${hh}:${mm}`).getTime();
-    if (!Number.isFinite(at) || at > now + 864e5) return { ok: false, error: 'The sample date is in the future.', moved: 0 };
+    if (!Number.isFinite(at) || B.futureDay(at, now)) return { ok: false, error: B.FUTURE_DATE, moved: 0 };
     const { superseded, supersededWhy, ...rest } = e;
     out = B.correctEntry(out, e, { ...rest, at, ...(e.drawDate ? { drawDate: day } : {}) }, now);
   }

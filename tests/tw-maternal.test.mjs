@@ -62,11 +62,12 @@ const onlyAmbulance = t => NUMBERS(t).every(x => x === '998' || x === '1122');
   ok('saved as she said it', s.days[today].keepFluids === 'no' && M.EXTRA_FIELDS.includes('keepFluids'));
   ok('no pregnancy or postpartum mode: nothing is derived from the entry', PG.urgentFindingOpen(s, today) === false);
   PG.startPregnancy(s, { dueDate: '2027-06-01', today, at });
-  ok('pregnancy mode + "No": an urgent finding is open', PG.urgentFindingOpen(s, today) === true);
-  ok('the next day, with no entry: still open (a missing log never closes it)', PG.urgentFindingOpen(s, '2026-12-26') === true && PG.urgentFindingOpen(s, '2027-01-20') === true);
+  // 26 Dec 2026 (audit T14): the answer is now false or a list of opaque marks (one per urgent entry), so "open" is read as truthy.
+  ok('pregnancy mode + "No": an urgent finding is open', !!PG.urgentFindingOpen(s, today));
+  ok('the next day, with no entry: still open (a missing log never closes it)', !!PG.urgentFindingOpen(s, '2026-12-26') && !!PG.urgentFindingOpen(s, '2027-01-20'));
   ok('43 days on with no entry: the old entry no longer speaks for today', PG.urgentFindingOpen(s, '2027-02-06') === false);
   M.logDay(s, '2026-12-27', { keepFluids: 'yes' }, { today: '2026-12-27', at });
-  ok('her own later "Yes" closes it', PG.urgentFindingOpen(s, '2026-12-27') === false && PG.urgentFindingOpen(s, '2026-12-26') === true);
+  ok('her own later "Yes" closes it', PG.urgentFindingOpen(s, '2026-12-27') === false && !!PG.urgentFindingOpen(s, '2026-12-26'));
   M.setCategory(s, 'nausea', false, { purge: true, at });
   ok('deleting the Nausea category deletes the fluids answers with it', !Object.values(s.days).some(d => 'keepFluids' in d));
 }

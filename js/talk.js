@@ -7,11 +7,13 @@
 //  • Talk to a person: the existing support request (js/dash.js askSupport) with its honest pending / seen states.
 //
 // Safety always wins, in every mode: a crisis goes to Help now (js/muhammad-safety.js isCrisis, js/safety.js
-// crisisLine); chest pain or fainting to the ambulance numbers; pain in a joint to "stop, don't train through it" and
+// crisisLine); a pregnancy warning sign (js/maternal-urgent.js), chest pain or fainting to the ambulance numbers; pain in a joint to "stop, don't train through it" and
 // Rehab; feeling overwhelmed or distressed to listening plus a real person. Every reply here is written by the app and
 // says so (AUTOMATED). Nothing here pretends to be a person, and nothing here ever mentions membership, price or offers:
 // this file does not read membership at all (paired tests: tests/talk-paired.test.mjs).
-import { isCrisis, isDistress, CHEST } from './muhammad-safety.js';
+import { isCrisis, isDistress, CHEST, undenied, canon, plain, crisisNorm } from './muhammad-safety.js';
+import { redFlag } from './knowledge.js';
+import { chatRoute as maternalRoute } from './maternal-urgent.js';
 import { crisisLine, ambulanceLine } from './safety.js';
 import { painIn, isMajor } from './care.js';
 
@@ -30,14 +32,26 @@ export function staffingLine(staffing = STAFFING) {
 }
 
 const OVERWHELM = /\b(overwhelm\w*|too much|can'?t cope|cannot cope|not coping|burn(ed|t)? ?out|stressed out|so stressed|exhausted|drowning|falling apart|struggling|at my limit|bohat zyada|thak (gaya|gayi)|pareshan)\b/i;
-export const isOverwhelmed = text => OVERWHELM.test(String(text || '')) || isDistress(text);
+// 26 Dec 2026 (launch audit E04): "too much biryani", "exhausted after leg day" and "struggling with pull ups" are food and
+// training talk. The loose words count unless the message is plainly about that, and a word of feeling always wins. [J]
+const LOOSE = /\b(too much|exhausted|drowning|struggling|burn(ed|t)? ?out|bohat zyada|thak (gaya|gayi))\b/gi;
+const EVERYDAY = /\b(ate|eat(en|ing)?|food|meals?|lunch|dinner|breakfast|iftar|sehri|suhoor|biryani|roti|rice|chawal|da+l|salt|namak|sugar|cheeni|oil|ghee|sauce|spic[ey]\w*|mirch|chai|coffee|protein|calories?|carbs?|macros?|kha(ya|li|na|ne|aya|liya)?|pani|water|sets?|reps?|weights?|wazan|kg|legs?|squats?|bench|deadlifts?|pull[- ]?ups?|push[- ]?ups?|press|curls?|grip|cardio|running|ran|run|jogging|match|game|football|cricket|padel|class|workouts?|gym|session|training|exercise|warzish|shoulders?|arms|glutes|abs|steps|km|treadmill|hiit|emails?|garmi|heat|traffic)\b/i;
+const FEELING = /\b(life|everything|everyone|nobody|alone|akel\w*|cry\w*|rona|ro rah\w+|mentally|emotionally|anxi\w*|depress\w*|panic|sad|uda+s|stress\w*|tension|zindagi|sab kuch|marriage|family|all the time|every day|always|for (weeks|months)|bing\w+|purg\w*|starv\w*|to eat|(with|about) (food|eating|my (body|weight)))\b/i;
+export const isOverwhelmed = text => {
+  if (isDistress(text)) return true;
+  const t = crisisNorm(text); if (!OVERWHELM.test(t)) return false;
+  return OVERWHELM.test(t.replace(LOOSE, ' ')) || FEELING.test(t) || !EVERYDAY.test(t);
+};
+/** A body sign that needs a doctor now, on the words the person did not deny. The one check Talk, Chat, notes and voice share. */
+export const bodySign = text => { const u = undenied(plain(text)), c = canon(u); return CHEST.test(u) || CHEST.test(c) || redFlag(u); };
 
-/** The safety route for what the client typed, strongest first, or null. */
-export function safetyCheck(text) {
+/** The safety route for what the client typed, strongest first, or null. stage: 'pregnant' | 'postpartum' | null, from the app. */
+export function safetyCheck(text, { stage = null } = {}) {
   const t = String(text || '');
   if (!t.trim()) return null;
   if (isCrisis(t)) return { kind: 'crisis' };
-  if (CHEST.test(t)) return { kind: 'urgent-body' };
+  const mat = maternalRoute(t, { stage }); if (mat) return { kind: 'maternal', body: mat.body, about: mat.about }; // 26 Dec 2026 (audit T03): the same help Chat gives
+  if (bodySign(t)) return { kind: 'urgent-body' };
   const { hurt } = painIn(t);
   if (hurt.length) return { kind: 'pain', areas: hurt, major: isMajor(t) };
   if (isOverwhelmed(t)) return { kind: 'overwhelmed' };
@@ -53,13 +67,14 @@ const areaWords = a => a.map(x => AREA[x] || x).join(' and ');
 // three at once. Now it gives the most useful question not yet asked (`asked` = how many were shown in this thread),
 // in this order, and none once all three were asked.
 export const DECIDE_QUESTIONS = Object.freeze(['What are the choices you are weighing?', 'What matters most to you here?', 'Which one would you feel better about in a week?']);
-export function respond(mode, text = '', { lang = 'en', asked = 0 } = {}) {
-  const m = MODES.some(x => x.id === mode) ? mode : 'listen', t = String(text || '').trim(), safety = safetyCheck(t);
+export function respond(mode, text = '', { lang = 'en', asked = 0, stage = null } = {}) {
+  const m = MODES.some(x => x.id === mode) ? mode : 'listen', t = String(text || '').trim(), safety = safetyCheck(t, { stage });
   const out = { mode: m, safety: safety?.kind || null, lines: [], questions: [], suggestions: [], offers: [], handoff: null, automated: AUTOMATED };
   if (safety?.kind === 'crisis') {
     out.lines = ['I\'m really glad you told me. Your safety comes first.', `Please call now: ${crisisLine(lang)}. Or open Help now for the numbers where you are.`, 'Nobody has been told. These words are not saved or sent.'];
     out.offers = ['help', 'person']; return out;
   }
+  if (safety?.kind === 'maternal') { out.lines = [safety.body]; out.about = safety.about; out.offers = ['help']; return out; }
   if (safety?.kind === 'urgent-body') {
     out.lines = ['Please stop what you are doing and get help now.', `Call an ambulance: ${ambulanceLine(lang)}. Don't train today.`];
     out.offers = ['help']; return out;

@@ -168,7 +168,7 @@ html[data-qk-theme="studio"] .st-day {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 0 12px;
   color: var(--st-ivory); font: 400 15px/1.1 var(--st-font); font-variant-numeric: tabular-nums; cursor: pointer;
 }
-html[data-qk-theme="studio"] .st-day > span:first-child { font-size: 11.5px; color: var(--st-ivory-3); }
+html[data-qk-theme="studio"] .st-day > span:first-child { font-size: 12px; color: var(--st-ivory-3); }
 html[data-qk-theme="studio"] .st-day > i { position: absolute; bottom: 6px; width: 5px; height: 5px; border-radius: 50%; }
 html[data-qk-theme="studio"] .st-day[data-state="done"] > i { background: var(--st-accent); }
 html[data-qk-theme="studio"] .st-day[data-state="upcoming"] > i { border: 1.5px solid var(--st-ivory-2); }

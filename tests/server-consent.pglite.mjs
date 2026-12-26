@@ -5,7 +5,7 @@
 // Run (PGlite is NOT a project dependency; install it in a scratch folder first):
 //   mkdir -p /tmp/pg && (cd /tmp/pg && npm init -y >/dev/null && npm i @electric-sql/pglite)
 //   PGLITE_DIR=/tmp/pg node tests/server-consent.pglite.mjs
-// Without PGlite it prints SKIPPED and exits 0, so the normal unit suite stays green.
+// Without PGlite it prints NOT RUN, which is not a pass; with REQUIRE_PGLITE=1 it fails (tests/lib/need-pg.mjs).
 //
 // Part 1 reproduces the defects on the 15 Dec 2026 server (schema + migrations before 18 Dec): a score row put people
 // on the board, my_prizes() ignored the board, a coach change carried the board flag across communities, re-running
@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { notRun } from './lib/need-pg.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let PGlite;
@@ -24,8 +25,7 @@ try {
   const req = createRequire(path.join(process.env.PGLITE_DIR || ROOT, 'package.json'));
   ({ PGlite } = await import(pathToFileURL(req.resolve('@electric-sql/pglite')).href));
 } catch {
-  console.log('server-consent: SKIPPED (PGlite not installed; see the header of tests/server-consent.pglite.mjs). Server enforcement is unverified in this run.');
-  process.exit(0);
+  notRun('server-consent.pglite');
 }
 
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -238,6 +238,9 @@ async function scenario(d, L) {
   // ---- Awards (settlement). October 2026 is over (with its grace). A joined in September (fixture row, owner).
   await d.exec(`update public.board_members set joined_at = '2026-09-20T08:00:00Z' where client_id = '${people.A}' and status = 'active'`);
   const award = (uid, client, place, k, month = '2026-10-01', action = 'confirm') => tryAs(d, uid, 'select * from public.award_set($1, $2::date, $3, $4, $5, $6)', [client, month, place, action, 'Free month', k]);
+  // 26 Dec 2026 (audit J18, 20261226_rank_exact.sql): a prize now also needs points in two of the month's weeks, as on
+  // the coach screen, so A is given two October weeks first. Changed on purpose; the refusals below are unchanged.
+  await d.query(`insert into public.scores (client_id, week, score) values ('${people.A}', '2026-10-05', 50), ('${people.A}', '2026-10-12', 50) on conflict do nothing`);
   ok(t('award: confirmed for a member on the board since before the month'), (await award(Q, people.A, 1, `${L}:LM2026-10:1`)).rows?.[0]?.status === 'confirmed');
   ok(t('award: a delayed retry returns the same award, no duplicate'), (await award(Q, people.A, 1, `${L}:LM2026-10:1`)).rows?.[0]?.status === 'confirmed'
     && (await d.query(`select count(*)::int n from public.rewards where client_id = '${people.A}' and month = '2026-10-01'`)).rows[0].n === 1);

@@ -87,6 +87,8 @@ export function contribution(c, { subject, now } = {}) {
     method: isStr(c.method) ? clip(c.method, 60) : null, quality: ['measured', 'reported', 'estimated', 'unknown'].includes(c.quality) ? c.quality : 'unknown',
     expiresAt: Number.isFinite(c.expiresAt) ? c.expiresAt : null, purposes: Object.freeze(purposes),
     evidence: isStr(c.evidence) ? clip(c.evidence, 120) : null, rule: isStr(c.rule) ? clip(c.rule, 40) : null,
+    // own: the department's own basic fact (no joined-up permission was used). atKnown false: nobody recorded the time.
+    own: c.own === true, atKnown: c.atKnown !== false,
     action: isStr(c.action) ? clip(c.action, 40) : null, label: clip(c.label, 160), privateLabel: isStr(c.privateLabel) ? clip(c.privateLabel, 200) : null, task: t,
   }) };
 }
@@ -98,25 +100,43 @@ export function contribution(c, { subject, now } = {}) {
  *     planning is refused ('no-permission') unless it is that department's own basic fact for today's plan
  *     (c.own === true: Training saying a session is planned needs no cross-department permission).
  * The result does not depend on the order of `list`.
+ *
+ * 26 Dec 2026 (launch audit T21): two entries with the same department and id. Whole-number revisions are compared as
+ * numbers (10 is newer than 2) and the newer one stands ('superseded'). The same content twice is one entry
+ * ('duplicate'). When neither can be shown to be newer (equal, or revisions with no order), every restriction among
+ * them stays and nothing else does: a stop is never dropped because of a tie ('conflict').
  */
+const NUM = /^\d{1,15}$/;
+const sameWords = (a, b) => ['kind', 'rev', 'status', 'value', 'action', 'label'].every(k => a[k] === b[k]);
+/** -1, 0 or 1 when the two revisions have an order; null when they have none. */
+export const revOrder = (a, b) => (a === b ? 0 : NUM.test(a) && NUM.test(b) ? Math.sign(+a - +b) : null);
+function settle(group, refused) {
+  const drop = (c, why) => refused.push({ id: c.id, dept: c.dept, why }), kept = [];
+  for (const c of group) kept.some(k => sameWords(k, c)) ? drop(c, 'duplicate') : kept.push(c);
+  const live = kept.filter(c => !kept.some(o => revOrder(c.rev, o.rev) === -1)); for (const c of kept) if (!live.includes(c)) drop(c, 'superseded');
+  if (live.length < 2) return live;
+  const stops = live.filter(c => c.kind === 'restriction'), stay = stops.length ? stops : [[...live].sort((a, b) => b.at - a.at || hashOf(a).localeCompare(hashOf(b)))[0]];
+  for (const c of live) if (!stay.includes(c)) drop(c, 'conflict');
+  return stay;
+}
 export function collect(list, { subject, now, permission = null } = {}) {
-  const accepted = [], refused = [], seen = new Set();
-  const src = [...(Array.isArray(list) ? list : [])].sort((a, b) => String(a?.dept).localeCompare(String(b?.dept)) || String(a?.id).localeCompare(String(b?.id)) || String(a?.rev).localeCompare(String(b?.rev)));
+  const accepted = [], refused = [], groups = new Map();
+  const src = [...(Array.isArray(list) ? list : [])].sort((a, b) => String(a?.dept).localeCompare(String(b?.dept)) || String(a?.id).localeCompare(String(b?.id)) || String(a?.rev).localeCompare(String(b?.rev)) || hashOf(a ?? null).localeCompare(hashOf(b ?? null)));
   for (const raw of src) {
     const r = contribution(raw, { subject, now });
     if (!r.ok) { refused.push({ id: raw?.id ?? null, dept: raw?.dept ?? null, why: r.why }); continue; }
     const c = r.c, key = `${c.dept}|${c.id}`;
-    if (seen.has(key)) { refused.push({ id: c.id, dept: c.dept, why: 'duplicate' }); continue; }
     const allowed = c.kind === 'restriction' || raw.own === true || (permission?.on === true && permission.cats?.[c.dept] === true);
     if (!allowed) { refused.push({ id: c.id, dept: c.dept, why: 'no-permission' }); continue; }
-    seen.add(key); accepted.push(c);
+    groups.set(key, [...(groups.get(key) || []), c]);
   }
+  for (const g of groups.values()) accepted.push(...settle(g, refused));
   const vector = {}; for (const c of accepted) vector[c.dept] = hashOf([vector[c.dept] || '', c.id, c.rev, c.status, c.kind, c.action]);
   const byDept = {};
   for (const d of DEPARTMENTS) {
     const mine = accepted.filter(c => c.dept === d), held = refused.some(x => x.dept === d && x.why === 'no-permission');
     if (!mine.length && !held) continue;
-    const newest = mine.reduce((m, c) => Math.max(m, c.at), 0);
+    const newest = mine.reduce((m, c) => (c.atKnown ? Math.max(m, c.at) : m), 0);
     byDept[d] = Object.freeze({
       dept: d, name: DEPT_NAME[d], withheld: held && !mine.length, updatedAt: newest || null,
       restricted: mine.some(c => c.kind === 'restriction'), missing: mine.filter(c => c.kind === 'missing').map(c => c.label),
@@ -157,7 +177,7 @@ export function planTasks(accepted, { subject, day, decisionRev = 0, planRev = '
     if ((c.kind !== 'proposal' && c.kind !== 'check') || !c.task) continue;
     const id = `task:${subject}:${day}:${c.dept}:${c.id}`;
     out.push(Object.freeze({
-      id, dept: c.dept, subject, day, purpose: c.purposes[0], reason: c.label, need: c.task.need, minutes: c.task.minutes,
+      id, dept: c.dept, own: c.own === true, subject, day, purpose: c.purposes[0], reason: c.label, need: c.task.need, minutes: c.task.minutes,
       op: c.task.op, args: c.task.args, expect: c.task.expect, action: c.action || null,
       state: c.task.done ? 'completed' : c.kind === 'check' ? 'awaiting-input' : 'proposed', evidence: c.task.done || null,
       expiresAt: c.expiresAt ?? endOfDay, decisionRev, planRev: String(planRev), permissionVersion,
@@ -181,6 +201,9 @@ export function transition(t, to, { now, by = 'member', evidence = null } = {}) 
 /**
  * Merge today's fresh task list with what is stored (stored: { id: { state, at, by, evidence, idem } }).
  *   • A stored state is kept (a declined task stays declined; it does not come back the same day).
+ *   • 'completed' is asked again every time: it stands only while the owning department still supplies its proof. When
+ *     the proof is gone (a workout corrected or removed) the task is open again, and what was true before is kept in
+ *     `past` as history (26 Dec 2026, launch audit T17; before this the old proof kept it "Done").
  *   • A stored open task that is no longer proposed (its facts changed) becomes 'superseded'.
  *   • A task past its expiry, or from an earlier day, becomes 'expired'. Never a penalty, never a "missed" count.
  *   • A task whose action the decision now blocks becomes 'blocked'; it returns to its open state when unblocked.
@@ -189,13 +212,14 @@ export function transition(t, to, { now, by = 'member', evidence = null } = {}) 
 export function reconcile(stored = {}, fresh = [], { now, day, blockedActions = [] } = {}) {
   const tasks = [], store = {}, ids = new Set(fresh.map(t => t.id));
   for (const t of fresh) {
-    const s = stored[t.id]; let st = t.state === 'completed' ? 'completed' : s?.state && TASK_STATES.includes(s.state) ? s.state : t.state;
-    if (s?.idem && s.idem !== t.idem && END.includes(st) && st !== 'completed') st = t.state; // new facts re-open a closed offer, never a completed one
+    const s = stored[t.id]; let st = t.state === 'completed' ? 'completed' : s?.state && s.state !== 'completed' && TASK_STATES.includes(s.state) ? s.state : t.state;
+    const undone = s?.state === 'completed' && st !== 'completed', past = [...(Array.isArray(s?.past) ? s.past : []), ...(undone ? [{ state: 'completed', evidence: s.evidence ?? null, until: now }] : [])].slice(-5);
+    if (s?.idem && s.idem !== t.idem && END.includes(st) && st !== 'completed') st = t.state; // new facts re-open a closed offer
     if (!END.includes(st) && Number.isFinite(t.expiresAt) && now >= t.expiresAt) st = 'expired';
     else if (!END.includes(st) && t.action && blockedActions.includes(t.action)) st = 'blocked';
     else if (st === 'blocked') st = t.state;
-    const merged = Object.freeze({ ...t, state: st, at: s?.at ?? null, by: s?.by ?? null, evidence: st === 'completed' ? t.evidence ?? s?.evidence ?? null : null });
-    tasks.push(merged); store[t.id] = { state: st, at: merged.at, by: merged.by, evidence: merged.evidence, idem: t.idem, dept: t.dept, reason: t.reason, day };
+    const merged = Object.freeze({ ...t, state: st, at: s?.at ?? null, by: s?.by ?? null, evidence: st === 'completed' ? t.evidence ?? null : null });
+    tasks.push(merged); store[t.id] = { state: st, at: merged.at, by: merged.by, evidence: merged.evidence, idem: t.idem, dept: t.dept, reason: t.reason, day, ...(t.own ? { own: true } : {}), ...(past.length ? { past } : {}) };
   }
   for (const [id, s] of Object.entries(stored)) {
     if (ids.has(id)) continue;

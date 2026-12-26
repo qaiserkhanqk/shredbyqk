@@ -117,7 +117,7 @@ export function overviewHTML(m, { lead = null, S = null } = {}) {
   return `<section class="lg4" id="lgFour" aria-label="Your results">
     ${bpAlertHTML(m, S)}
     <div class="lg4-rings">${tileHTML('fit', tileFit(m), m.fit)}${tileHTML('bio', bioT, m.bio)}${tileHTML('met', tileMet(m), m.met)}${tileHTML('rec', tileRec(m), m.rec)}</div>
-    ${n ? `<div class="lg4-next" id="lgFourNext"><button type="button" class="ghost" ${nx.source === 'bp' ? 'data-lg4act="bp"' : SCREEN_OF[nx.id] ? `data-go="${SCREEN_OF[nx.id]}"` : `data-lg4act="${esc(nx.id)}"`}>${esc(nx.label)}</button></div>` : ''}</section>`;
+    ${n ? `<div class="lg4-next" id="lgFourNext"><button type="button" class="ghost" ${nx.go ? `data-go="${esc(nx.go)}"` : nx.source === 'bp' ? 'data-lg4act="bp"' : SCREEN_OF[nx.id] ? `data-go="${SCREEN_OF[nx.id]}"` : `data-lg4act="${esc(nx.id)}"`}>${esc(nx.label)}</button></div>` : ''}</section>`;
 }
 /** Results the member has hidden, to bring back (at the end of All checks). */
 export function hiddenHTML(S) {
@@ -280,7 +280,7 @@ function bpListHTML(S) {
   return `<details class="fold" id="lg4BpList"><summary>Your blood pressure readings (${xs.length})</summary><ul class="fq-list">${xs.map(r => `<li><span><b>${esc(r.sys ?? '?')}/${esc(r.dia ?? '?')}</b> mmHg<br><span class="small">${r.date ? esc(fmtDate(r.date)) : 'No date'}${SETTING_WORD[r.setting] ? ` · ${SETTING_WORD[r.setting]}` : ''}</span></span><button type="button" class="linkbtn" data-lg4bpdel="${esc(r.id)}" aria-label="Delete the reading ${esc(r.sys ?? '')} over ${esc(r.dia ?? '')}">Delete</button></li>`).join('')}</ul></details>`;
 }
 function metDetail(m, S) {
-  const r = m.met, mm0 = m.mm || {}, wo = mm0.waistCm == null ? waistOffer(S) : null, mm = wo ? { ...mm0, waistCm: wo.cm, waistDate: wo.date } : mm0, t = mm.treat || {}, refStart = L.waistRefStart(S.lg?.metab, S.profile);
+  const r = m.met, mm0 = m.mm || {}, wo = mm0.waistCm == null ? waistOffer(S) : null, mm = wo ? { ...mm0, waistCm: wo.cm, waistDate: wo.date } : mm0, t = mm.treat || {}, refStart = L.waistRefStart(H.regionAnswer(S), S.profile);
   const tq = (k, label) => `<label class="field">${label}<select id="lg4T_${k}"><option value=""${t[k] == null ? ' selected' : ''}>Not sure</option><option value="yes"${t[k] === true ? ' selected' : ''}>Yes</option><option value="no"${t[k] === false ? ' selected' : ''}>No</option></select></label>`;
   return `${back()}<h2 class="display h2">Metabolic Health</h2>
     ${bpAlertHTML(m, S)}

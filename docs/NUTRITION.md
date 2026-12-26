@@ -30,6 +30,10 @@ We use INDB as a **cross-check**. On 9 dishes the two share, our home-style mode
 
 **Licence:** the INDB GitHub repository has no licence file. The paper is open access. Before a commercial launch, email the authors (Jaacks lab, University of Edinburgh / Anuvaad Solutions) for written permission, or replace INDB with your own recipes. The dish models and USDA data don't depend on it.
 
+**INDB approval:** none recorded yet
+
+To record one, replace that line with: `approved by <who gave permission> on <YYYY-MM-DD>, kept at <where the written permission is>`. Until then, or until `tools/indb.json` says `"include": false`, `node tools/indb-launch-check.cjs` fails. With `include` false, every build (`tools/build-web.mjs`, `tools/build-native-web.mjs`, `tools/build-site.cjs`) publishes an empty recipe list: search shows the app's own dishes and plain ingredients, and a meal logged earlier keeps its saved figures.
+
 ## How a desi estimate is computed
 
 Each dish is a recipe for one standard serving:

@@ -27,7 +27,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       if (!sessionStorage.getItem('__seeded')) { sessionStorage.setItem('__seeded', '1'); sessionStorage.setItem('qk_atlas', '1');
         localStorage.setItem('shred_proto_flags_v1', JSON.stringify({ atlasV2: true, skinTissue3D: true, scalpScanner: true }));
         // An older build's cache still holds Atlas files (seeded before the new service worker installs).
-        caches.open('shred-v-old-atlas').then(old => Promise.all([old.put('/js/atlas-v2/host.js', new Response('export const x = 1;', { headers: { 'content-type': 'text/javascript' } })), old.put('/models/atlas-v2/body.bin', new Response(new Uint8Array(8)))])); }
+        caches.open('shred-qk-v1').then(old => Promise.all([old.put('/js/atlas-v2/host.js', new Response('export const x = 1;', { headers: { 'content-type': 'text/javascript' } })), old.put('/models/atlas-v2/body.bin', new Response(new Uint8Array(8)))])); }
     } catch {} });
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
 
@@ -52,7 +52,8 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     check('no Atlas, cutaway or cross-section button or link anywhere', words.length === 0, words.join(' | '));
     check('no skin cross-section boxes left in the page', await p.evaluate(() => !document.querySelector('#skTissue, #hrTissue, #atlasBox')));
     check('still zero retired-file requests after walking every screen', !served.some(x => RETIRED.test(x)), served.filter(x => RETIRED.test(x)).join(','));
-    check('the old cache was removed when the new service worker took over', await p.evaluate(async () => !(await caches.keys()).includes('shred-v-old-atlas')));
+    // 26 Dec 2026 (audit A09): an update removes only this app's own builds, named shred-qk-v… as every real one has been.
+    check('the old cache was removed when the new service worker took over', await p.evaluate(async () => !(await caches.keys()).includes('shred-qk-v1')));
     check('no page errors', !errs.length, errs.join(' | '));
   } finally { await b.close(); }
   console.log(fails ? `${fails} FAILED` : 'atlas-retired-ui: all pass');

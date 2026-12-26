@@ -1,7 +1,8 @@
 // Urgent help for free text the person writes (department finding M1, brief §1B "Urgent support and private notes",
 // 18 Dec 2026). One place, so every note box uses the SAME reviewed check and the SAME help card:
 //   • the check is js/muhammad-safety.js isCrisis / isDistress (Muhammad's chat, the mood note and the journal use it
-//     too). No new detector and no new trigger words here.
+//     too), then js/talk.js safetyCheck for a body sign or a pregnancy warning sign (26 Dec 2026, launch audit T03).
+//     No new detector and no new trigger words here.
 //   • the card is the mood note's card (js/moodui.js), word for word, with the line about where the note goes.
 // Where it runs (tests/urgent-notes.test.mjs traces each one): the mood note, the journal, worry time, the weekly
 // check-in note, the food box and photo note, and the workout note for QK. Chat and "Talk to Muhammad" have their own route
@@ -12,12 +13,13 @@
 // help (guardedSave). The words are never quoted back. This is a safety prompt, not a diagnosis or monitoring.
 import { isCrisis, isDistress } from './muhammad-safety.js';
 import { crisisLine } from './safety.js';
+import { safetyCheck } from './talk.js';
 
-/** 'crisis' | 'distress' | null for one piece of text. Same answer as js/moodui.js always gave. */
+/** 'crisis' | 'urgent-body' | 'distress' | null for one piece of text. */
 export const noteSafety = text => {
   const t = String(text ?? '');
   if (!t.trim()) return null;
-  return isCrisis(t) ? 'crisis' : isDistress(t) ? 'distress' : null;
+  return isCrisis(t) ? 'crisis' : ['maternal', 'urgent-body'].includes(safetyCheck(t)?.kind) ? 'urgent-body' : isDistress(t) ? 'distress' : null;
 };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -47,6 +49,11 @@ export function helpCardHTML(flag, { id = 'noteSupport', where = 'phone', text =
         <p class="muted small" style="margin:0">${esc(stays)}</p>
         <div class="btn-row"><button type="button" class="cta" data-go="help">Help now</button>${closeBtn}</div></div>`;
   }
+  // The voice note's card, word for word (js/voice-note-ui.js).
+  if (flag === 'urgent-body') return `<div class="card stack urgent-help" id="${esc(id)}" role="alert" data-urgent="body"><b>This may need a doctor now</b>
+        <p class="small" style="margin:0">Help now has the emergency numbers.</p>
+        <p class="muted small" style="margin:0">${esc(stays)}</p>
+        <div class="btn-row"><button type="button" class="cta" data-go="help">Help now</button>${closeBtn}</div></div>`;
   return `<div class="card stack urgent-help" id="${esc(id)}" role="status" data-urgent="distress"><b>That sounds hard</b>
         <p class="small" style="margin:0">Support is here if you want it, any time.</p>
         <p class="muted small" style="margin:0">${esc(stays)}</p>
@@ -91,6 +98,6 @@ export function urgentToday(S, now = Date.now()) {
   for (const w of S.worry?.items || []) if (sameDay(w?.at, now)) texts.push(w.text);
   for (const j of S.reflect?.notes || []) if (sameDay(j?.at, now)) texts.push(j.text);
   let best = fromSession(S.ownerUid, now);
-  for (const t of texts) { const f = noteSafety(t); if (f === 'crisis') return 'crisis'; if (f) best = best || f; }
+  for (const t of texts) { const f = noteSafety(t); if (f === 'crisis') return 'crisis'; if (f) best = best === 'urgent-body' ? best : f === 'urgent-body' ? f : best || f; }
   return best;
 }

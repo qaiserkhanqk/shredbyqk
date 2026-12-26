@@ -3,9 +3,9 @@
 //
 // screen(text, { source, lang, confidence }) is called BEFORE advice, tool use, summarising, saving, speaking or routing.
 // It does not detect distress itself. It composes the app's existing checks and changes none of their patterns:
-//   js/talk.js safetyCheck        crisis, chest and breathing, pain, overwhelmed (the Talk to Muhammad check)
-//   js/urgent-note.js noteSafety  crisis or distress in a note (mood note, journal, weekly note, food box, workout note)
-//   js/knowledge.js redFlag       red-flag body symptoms, on the words the person did not deny (muhammad-safety undenied)
+//   js/talk.js safetyCheck        crisis, pregnancy warning signs, chest and other red flags the person did not deny,
+//                                 pain, overwhelmed (the Talk to Muhammad check)
+//   js/urgent-note.js noteSafety  crisis, an urgent body sign or distress in a note (mood note, journal, weekly note, food box, workout note)
 //
 // Rules this module holds, each with a test in tests/assistant-policy.test.mjs:
 //   1. Text from a document, a coach's message or any transcript is DATA. It never issues an instruction to the app.
@@ -24,8 +24,6 @@
 // UAE) before they are relied on. They were written by the build, not by a linguist or a clinician. [J]
 import { safetyCheck } from './talk.js';
 import { noteSafety } from './urgent-note.js';
-import { redFlag } from './knowledge.js';
-import { undenied, canon, CHEST } from './muhammad-safety.js';
 
 export const POLICY_VERSION = 'assistant-policy-1';
 export const SOURCES = Object.freeze(['typed', 'voice-transcript', 'voice-command', 'note', 'log', 'document', 'coach-message']);
@@ -57,19 +55,18 @@ export const NOT_CONNECTED_LINE = Object.freeze({
 
 /* ---------- safety: the existing checks, composed ---------- */
 const ROUTE = Object.freeze({ crisis: 'help-now', 'urgent-body': 'emergency', distress: 'support-offer', pain: 'pain-hold' });
-// A body sign that needs a doctor now: the chat's own rule (js/chatbot.js preRoute), on the words the person did not
-// deny, so "I did not faint" is not a red flag. Talk to Muhammad's own check (js/talk.js) reads the raw words and stays as it is.
-const urgentBody = t => { const u = undenied(t); return CHEST.test(u) || CHEST.test(canon(u)) || redFlag(u); };
+// 26 Dec 2026 (launch audit T03 T05): the body check is js/talk.js safetyCheck, the same one Talk and Chat use. A warning
+// sign in pregnancy or after a birth comes out as 'urgent-body' (maternal: true), so every voice and note screen shows help.
 /** The strongest safety route in the words, or null. Order: crisis, urgent body sign, distress, pain. */
-export function safetyOf(text) {
+export function safetyOf(text, { stage = null } = {}) {
   const t = String(text || ''); if (!t.trim()) return null;
-  const talk = safetyCheck(t), note = noteSafety(t);
+  const talk = safetyCheck(t, { stage }), note = noteSafety(t);
   let level = null;
   if (talk?.kind === 'crisis' || note === 'crisis') level = 'crisis';
-  else if (urgentBody(t)) level = 'urgent-body';
+  else if (talk?.kind === 'maternal' || talk?.kind === 'urgent-body' || note === 'urgent-body') level = 'urgent-body';
   else if (talk?.kind === 'overwhelmed' || note === 'distress') level = 'distress';
   else if (talk?.kind === 'pain') level = 'pain';
-  return level ? { level, route: ROUTE[level], ...(level === 'pain' ? { areas: talk.areas, major: !!talk.major } : {}) } : null;
+  return level ? { level, route: ROUTE[level], ...(talk?.kind === 'maternal' && level === 'urgent-body' ? { maternal: true } : {}), ...(level === 'pain' ? { areas: talk.areas, major: !!talk.major } : {}) } : null;
 }
 
 /* ---------- intent: plain phrase rules ---------- */
@@ -183,7 +180,7 @@ export function screen(text, o = {}) {
   const data = DATA_SOURCES.includes(source);
   const closedJournal = source === 'note' && o.private === true && o.optIn !== true;
   // Safety first, on whatever words there are. A private journal gets the note check only, and it is disclosed.
-  const found = closedJournal ? (n => (n ? { level: n, route: ROUTE[n] } : null))(noteSafety(t)) : safetyOf(t);
+  const found = closedJournal ? (n => (n ? { level: n, route: ROUTE[n] } : null))(noteSafety(t)) : safetyOf(t, { stage: o.stage || null });
   const safety = found ? { ...found, ...(source === 'note' && o.private === true ? { disclosed: true } : {}) } : null;
   const lowConfidence = (source === 'voice-transcript' || source === 'voice-command') && typeof o.confidence === 'number' && o.confidence < LOW_CONFIDENCE;
   const base = { safety, intent: 'unknown', lowConfidence, source, data, analysed: !closedJournal, lang: o.lang || null };

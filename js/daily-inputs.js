@@ -46,6 +46,25 @@ export function sleepFixOf(r) {
 }
 /** Is this check-in's hours figure an explicit correction of the device's night? */
 export const isSleepCorrection = r => !!sleepFixOf(r);
+/* ---------- 26 Dec 2026 (launch audit J01): hours a coach may see ----------
+ * The privacy page promises that Apple Health sleep never leaves the phone. Only hours the person typed do. The morning
+ * check-in fills its box from the device, so a figure saved untouched is still the device's: new ones carry
+ * sleepFrom: 'device'; older ones are recognised by matching the recorded night (the box rounds to half an hour). A
+ * figure she changed (sleepFix) is hers. When it cannot be told apart, it stays on the phone. */
+const COPY_H = 0.25;
+/** Is this check-in's hours figure the device's own night, saved as it was filled in? recordedH: that wake day's record. */
+export const isDeviceCopy = (r, recordedH) => !!r && !sleepFixOf(r) && (r.sleepFrom === 'device' || r.choice === 'device' || (recordedH > 0 && Math.abs(+r.sleepH - recordedH) <= COPY_H));
+/** Hours the person typed over the last `days` wake days, and nothing a device recorded: [{ day, h }]. */
+export function typedSleep(S, { now = Date.now(), days = 7 } = {}) {
+  const to = localDay(now), from = addDay(to, -(days - 1));
+  return sleepByWakeDay(S, { now }).days.filter(d => d.reportedH != null && !d.deviceCopy && d.day >= from && d.day <= to).map(d => ({ day: d.day, h: d.reportedH }));
+}
+/** The check-ins with the hours left out where they are the device's (for anything built for a coach). */
+export function typedReadiness(S, { now = Date.now() } = {}) {
+  const rec = new Map(sleepByWakeDay(S, { now }).days.map(d => [d.day, d.recordedH]));
+  return (S?.readiness || []).map(r => (r?.sleepH != null && isDeviceCopy(r, rec.get(localDay(+r.at))) ? { ...r, sleepH: null } : r));
+}
+
 /**
  * Resolve one wake day from its two inputs. recorded: { h, at?, source? } or null; reported: a readiness entry
  * ({ at, sleepH, sleepFix? }) or null. Returns { h, src: 'recorded' | 'reported' | 'corrected' | null, recordedH,
@@ -56,7 +75,7 @@ export function resolveSleepDay(recorded, reported) {
   const th = reported && +reported.sleepH > 0 && +reported.sleepH <= SLEEP_H_MAX ? +reported.sleepH : null;
   const fix = th != null ? sleepFixOf(reported) : null;
   const fixes = th != null ? [...(Array.isArray(reported.sleepFixes) ? reported.sleepFixes : []), ...(fix ? [fix] : [])] : [];
-  const base = { recordedH: rh, reportedH: th, fixes, source: recorded?.source || null };
+  const base = { recordedH: rh, reportedH: th, fixes, source: recorded?.source || null, ...(th != null && isDeviceCopy(reported, rh) ? { deviceCopy: true } : {}) };
   if (rh != null && th != null && fix) return { ...base, h: th, src: 'corrected', at: fix.at ?? +reported.at };
   if (rh != null) return { ...base, h: rh, src: 'recorded', at: recorded.at ?? null };
   if (th != null) return { ...base, h: th, src: 'reported', at: +reported.at };

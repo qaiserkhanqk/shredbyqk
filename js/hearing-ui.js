@@ -13,7 +13,7 @@
 // person sees no score (reviewed from ref/wellness-patch 28bc5749 hearing-ui.js; generation token and onended waits
 // ported, its dB result tiles and "first two sessions" average rejected).
 import * as HR from './hearing.js';
-import { urgency, listeningGate, pendingUrgent, URGENT, PENDING_TEXT, LISTEN_ASK } from './senses.js';
+import { urgency, openUrgent, listeningGate, pendingUrgent, URGENT, PENDING_TEXT, LISTEN_ASK } from './senses.js';
 import { readProtoFlags } from './proto-flags.js';
 
 let X = null, run = null, typed = [], ctx = null, bufs = null, noiseNode = null, playing = false;
@@ -102,7 +102,7 @@ export function renderHearing() {
     off.hidden = false; $('#hrnMain').hidden = true;
     if (urg.length) {
       off.setAttribute('role', 'alert'); off.setAttribute('tabindex', '-1');
-      off.innerHTML = urg.map(x => `<b class="se-urgent-head">${esc(x.head)}</b><p class="small" style="margin:0">${esc(x.body)}</p>`).join('')
+      off.innerHTML = openUrgent(X.S).items.map(x => `<b class="se-urgent-head">${esc(x.head)}</b><p class="small" style="margin:0">${esc(x.body)}</p>`).join('')
         + '<button type="button" class="ghost" data-go="help">Emergency numbers</button>';
       off.focus?.({ preventScroll: true });
     } else if (g.why === 'pending' || g.why === 'ask') {

@@ -34,7 +34,7 @@ let inAll = false; // a result opened from inside "All results" keeps that secti
 let X = null, openHist = null, editing = null, progress = '', query = '', uploading = false, openNeed = null;
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const store = () => { const s = (X.S.longevity ||= {}); s.tests ||= []; s.bloods ||= []; return s; };
+const store = () => { const s = (X.S.longevity ||= {}); s.tests ||= []; s.bloods ||= []; B.ensureResultIds(s.bloods); return s; };
 const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const canScan = () => !!globalThis.Capacitor?.Plugins?.TextScan;
 const shortDay = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -169,6 +169,7 @@ export function renderBloods() {
   const noRange = latest.filter(r => statusOf(r, sex).word === 'Needs lab range').length; // never "all good" without ranges (13 Dec 2026 review)
   $('#lgBloods').innerHTML = `
     <div id="bdAlerts">${alertsHTML(S, { where: 'bloods' })}</div>
+    ${futureHTML()}
     <div class="card stack bd-head" id="bdHead">
       ${latest.length ? `<p style="margin:0" id="bdHeadLine"><b>Your last results: ${shortDay(lastAt)}</b>${need.length ? ` · ${need.length} need${need.length === 1 ? 's' : ''} attention` : noRange ? ` · ${noRange} need${noRange === 1 ? 's' : ''} the lab range` : ' · all inside your lab\'s ranges'}</p>`
         : '<p style="margin:0" id="bdHeadLine"><b>No results yet</b></p><p class="muted small" style="margin:0">Blood tests are part of your coaching: your results let us fine-tune your plan.</p>'}
@@ -184,7 +185,7 @@ export function renderBloods() {
       <div class="lg-add">
         <div class="grid2"><label class="field">Test<select id="lgbId">${GROUPS.map(([g, label]) => `<optgroup label="${esc(label)}">${B.MARKERS.filter(m => m.group === g).map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
           <label class="field">Unit<select id="lgbUnit"></select></label></div>
-        <div class="grid2"><label class="field">Result<input id="lgbVal" type="number" inputmode="decimal" step="any"></label><label class="field">Sample date<input id="lgbDate" type="date"></label></div>
+        <div class="grid2"><label class="field">Result<input id="lgbVal" type="number" inputmode="decimal" step="any"></label><label class="field">Sample date<input id="lgbDate" type="date" max="${localDay()}"></label></div>
         <div class="grid2" id="lgbPhaseRow" hidden><label class="field">Cycle day<input id="lgbCday" type="number" inputmode="numeric" min="1" max="60" placeholder="optional"></label>
           <label class="field">Cycle phase<select id="lgbPhase"><option value="">Not sure</option>${B.PHASES.map(p => `<option value="${p.id}">${esc(p.label)}</option>`).join('')}</select></label></div>
         <label class="field" id="lgbTimeRow" hidden>Time of the test<select id="lgbTime">${B.TIMES.map(t => `<option value="${t.id}">${esc(t.label)}</option>`).join('')}</select></label>
@@ -203,7 +204,7 @@ export function renderBloods() {
     <details class="card bd-all" id="bdAll"${openHist && (inAll || !need.some(x => x.r.entry.id === openHist)) ? ' open' : ''}><summary><b>All results and markers</b></summary>
     <div class="stack" style="gap:12px;margin-top:10px">
     <div class="stack" id="bdLatest"><b>Your results</b>
-      ${lastRemoved ? '<button type="button" class="linkbtn" data-bdundo id="bdUndo">Undo: put the removed result back</button>' : ''}
+      ${B.lastRemovedToday(store().bloods) ? '<button type="button" class="linkbtn" data-bdundo id="bdUndo">Undo: put the removed result back</button>' : ''}
       ${latest.length ? latestOrdered(latest).map(bloodCard).join('') : '<p class="muted small" style="margin:0" id="bdNone">No results yet. Tap Add report above.</p>'}
       ${ch ? changesHTML(ch) : ''}${retestHTML()}</div>
     <div class="stack">${loopHTML(S)}</div>
@@ -377,13 +378,23 @@ const SHORT = {
   within: r => r.rangeSource !== 'lab' ? `Needs the lab range · ${day(r.entry.at)}. Add the range from your report; the typical adult range is for information only.` : `Within the range · ${day(r.entry.at)}`,
   none: r => `No range saved · ${day(r.entry.at)}`,
 };
+const editRowHTML = (m, e) => `<li class="lg-hist-row editing"><div class="grid2"><label class="field">Result (${esc(e.unit)})<input id="lgeVal" type="number" inputmode="decimal" step="any" value="${esc(B.shown(e).value)}"></label>
+      <label class="field">Sample date<input id="lgeDate" type="date" value="${B.dayKey(e.at)}" max="${localDay()}"></label></div><p class="err small" id="lgeErr" role="alert" hidden></p>
+      <div class="row" style="gap:12px"><button type="button" class="cta" data-lgesave="${esc(e.resultId)}">Save</button><button type="button" class="linkbtn" data-lgecancel>Cancel</button></div></li>`;
+/** 26 Dec 2026 (audit T08): results already saved with a date after today. Kept, never used, and shown so the date can be put right. */
+function futureHTML() {
+  const rows = B.futureRows(store().bloods); if (!rows.length) return '';
+  return `<div class="alert assess stack" id="bdFuture"><b>${rows.length === 1 ? 'One result has' : `${rows.length} results have`} a date in the future</b>
+    <span class="small">The app keeps ${rows.length === 1 ? 'it but does not use it' : 'them but does not use them'} for anything until the sample date is right.</span>
+    <ul class="lg-hist-list">${rows.map(e => { const m = B.marker(e.id), s = B.shown(e); return editing === e.resultId ? editRowHTML(m, e)
+      : `<li class="lg-hist-row"><span><b>${esc(m.name)}</b> <span class="data">${e.q ? esc(e.q) + ' ' : ''}${esc(s.value)} ${esc(s.unit)}</span> <span class="muted small">${day(e.at)}</span></span>
+      <span class="row" style="gap:10px"><button type="button" class="linkbtn" data-lgedit="${esc(e.resultId)}" aria-label="Correct the ${esc(m.name)} result dated ${day(e.at)}">Edit</button><button type="button" class="linkbtn del" data-lgdel="${esc(e.resultId)}" aria-label="Remove the ${esc(m.name)} result dated ${day(e.at)}">Remove</button></span></li>`; }).join('')}</ul></div>`;
+}
 function histHTML(r, tr) {
   const m = r.marker;
   const rows = [...tr].reverse().map(e => {
-    const key = `${e.id}|${e.at}`;
-    if (editing === key) return `<li class="lg-hist-row editing"><div class="grid2"><label class="field">Result (${esc(e.unit)})<input id="lgeVal" type="number" inputmode="decimal" step="any" value="${B.show(m, e.unit, e.si)}"></label>
-      <label class="field">Sample date<input id="lgeDate" type="date" value="${B.dayKey(e.at)}"></label></div><p class="err small" id="lgeErr" role="alert" hidden></p>
-      <div class="row" style="gap:12px"><button type="button" class="cta" data-lgesave="${esc(key)}">Save</button><button type="button" class="linkbtn" data-lgecancel>Cancel</button></div></li>`;
+    const key = e.resultId; // this row's own lasting ID (26 Dec 2026, audit T09), never the test and time
+    if (editing === key) return editRowHTML(m, e);
     return `<li class="lg-hist-row"><span><span class="data">${val(m, e.unit, e.si, e.q)}</span> <span class="muted small">${day(e.at)}${e.lo != null || e.hi != null ? ` · lab range ${e.lo != null ? B.show(m, e.unit, e.lo) : ''}${e.lo != null && e.hi != null ? '–' : e.hi != null ? 'up to ' : ' and above'}${e.hi != null ? B.show(m, e.unit, e.hi) : ''}` : ''}</span></span>
       <span class="row" style="gap:10px"><button type="button" class="linkbtn" data-lgedit="${esc(key)}" aria-label="Correct the ${esc(m.name)} result of ${day(e.at)}">Edit</button><button type="button" class="linkbtn del" data-lgdel="${esc(key)}" aria-label="Remove the ${esc(m.name)} result of ${day(e.at)}">Remove</button></span></li>`;
   }).join('');
@@ -428,8 +439,8 @@ function onClick(e) {
   if (e.target.closest('[data-lgecancel]')) { editing = null; return renderBloods(); }
   const es = e.target.closest('[data-lgesave]');
   if (es) {
-    const [id, at0] = es.dataset.lgesave.split('|'), i = st.bloods.findIndex(b => B.isLive(b) && b.id === id && String(b.at) === at0); if (i < 0) return;
-    const old = st.bloods[i], at = $('#lgeDate').value ? new Date($('#lgeDate').value + 'T12:00').getTime() : old.at;
+    const old = B.liveResult(st.bloods, es.dataset.lgesave); if (!old) { editing = null; return renderBloods(); } // changed in another window: draw what is there now
+    const id = old.id, at = $('#lgeDate').value ? new Date($('#lgeDate').value + 'T12:00').getTime() : old.at;
     const r = B.readResult({ id, value: $('#lgeVal').value, unit: old.unit, at });
     $('#lgeErr').hidden = r.ok; $('#lgeErr').textContent = r.error || ''; if (!r.ok) return;
     // 22 Dec 2026 (one-phone brief §3): a correction never rewrites the record. The old value stays as history
@@ -452,12 +463,11 @@ function onClick(e) {
     return;
   }
   if (del) { // removed results are marked, not erased, so Undo works and nothing reads them (js/bloods.js isLive)
-    const [id, at] = del.dataset.lgdel.split('|'), hit = st.bloods.find(b => B.isLive(b) && b.id === id && String(b.at) === at); if (!hit) return;
-    hit.deletedAt = Date.now(); lastRemoved = hit; X.persist(); X.onSaved?.(); renderBloods(); X.toast(`${B.marker(id)?.name || 'Result'} removed. Undo is at the top of Your results.`); return;
+    const hit = B.removeResult(st.bloods, del.dataset.lgdel); if (!hit) return renderBloods();
+    const id = hit.id; X.persist(); X.onSaved?.(); renderBloods(); X.toast(`${B.marker(id)?.name || 'Result'} removed. Undo is at the top of Your results.`); return;
   }
-  if (e.target.closest('[data-bdundo]') && lastRemoved) { delete lastRemoved.deletedAt; lastRemoved = null; X.persist(); X.onSaved?.(); renderBloods(); return X.toast('Result put back.'); }
+  if (e.target.closest('[data-bdundo]')) { const last = B.lastRemovedToday(st.bloods); if (!last || !B.restoreResult(st.bloods, last.resultId)) return renderBloods(); X.persist(); X.onSaved?.(); renderBloods(); return X.toast('Result put back.'); }
 }
-let lastRemoved = null;
 // Sharing blood results with a coach: the choice, and when it was made, are recorded; switching off takes effect at once.
 function shareChange(box) {
   const p = (X.S.profile ||= {}); p.shareBloods = box.checked; p.shareBloodsAt = Date.now(); X.persist();

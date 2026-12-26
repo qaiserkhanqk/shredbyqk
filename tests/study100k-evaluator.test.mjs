@@ -3,9 +3,14 @@
 // previous evaluator (v1: tools/study100k/sim.mjs, frozen) must FAIL every check. Run with STUDY_EVAL=v1 to see the old
 // evaluator fail the same assertions (the suite then exits non-zero by design).
 //   NODE_PATH=/Users/qaiserkhan/shredbyqk-device/node_modules TZ=Asia/Dubai node tests/study100k-evaluator.test.mjs
-// The frozen builds are loaded by path; a missing build is skipped with a message (never a silent pass).
+// Which builds (audit QA01, 26 Dec 2026): "current" is always the checkout this file sits in, whatever its folder is
+// called. The two frozen builds are pinned by commit and taken out of this repository's own history, so a folder with a
+// familiar name can never stand in for them. A shallow clone has no history: those checks are then counted as NOT RUN,
+// not as passed, and with REQUIRE_STUDY_BUILDS=1 (CI, full runs) the test fails. STUDY_NO_HISTORY=1 leaves them out.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadApp } from '../tools/study100k/app.mjs';
@@ -15,17 +20,40 @@ import { simulate as simulate2 } from '../tools/study100k/sim2.mjs';
 import { affectedCounts, compact, paired } from '../tools/study100k/analyze.mjs';
 import { communityPass } from '../tools/study100k/community.mjs';
 
-if (process.env.TZ !== 'Asia/Dubai') { console.error('Run with TZ=Asia/Dubai'); process.exit(2); }
+// The study is in Dubai time. The unit list starts this file with no zone set, so it starts itself again with the right one.
+if (process.env.TZ !== 'Asia/Dubai') process.exit(spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { stdio: 'inherit', env: { ...process.env, TZ: 'Asia/Dubai' } }).status ?? 1);
 const here = path.dirname(fileURLToPath(import.meta.url));
-const WT = path.resolve(here, '..', '..');
-const BUILDS = { baseline: path.join(WT, 'baseline-0d95acb'), candidate: path.join(WT, 'candidate-911d01fe'), current: path.join(WT, 'fix-everything') };
+const ROOT = path.resolve(here, '..');
+const FROZEN = { baseline: '0d95acb04266b489d45f2b36ebca6f717134796d', candidate: '911d01fed5d8a95cf6f5fe83ac8a5707e79f1b3c' };
+const MUST = /^(1|true|yes)$/i.test(process.env.REQUIRE_STUDY_BUILDS || '');
+// What each build must be able to do for its checks to mean anything. The baseline is meant to lack the outcome record.
+const CAN = { current: { stamp: true, outcomeApi: true, sessionReader: true, weekScore: true }, candidate: { stamp: true, outcomeApi: true, sessionReader: true, weekScore: true }, baseline: { outcomeApi: false, sessionReader: false, weekScore: true } };
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'study-builds-'));
+process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
+/** The js/ folder of one pinned commit, unpacked from this repository's history, or null when it is not there. */
+function frozen(name, sha) {
+  if (process.env.STUDY_NO_HISTORY === '1') return null;
+  const tar = path.join(tmp, name + '.tar'), dir = path.join(tmp, name);
+  if (spawnSync('git', ['-C', ROOT, 'archive', '--format=tar', '-o', tar, sha, 'js'], { encoding: 'utf8' }).status !== 0) return null;
+  fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, 'package.json'), '{"type":"module"}');
+  return spawnSync('tar', ['-xf', tar, '-C', dir]).status === 0 ? dir : null;
+}
 const EV = process.env.STUDY_EVAL || 'v2';
 const apps = {};
-for (const [k, p] of Object.entries(BUILDS)) { if (fs.existsSync(path.join(p, 'js'))) apps[k] = await loadApp(p); else console.log(`skip ${k}: frozen build not found at ${p}`); }
+let pass = 0, fail = 0, notRun = 0;
+for (const [k, dir] of [['baseline', frozen('baseline', FROZEN.baseline)], ['candidate', frozen('candidate', FROZEN.candidate)], ['current', ROOT]]) {
+  if (!dir) { console.log(`frozen build ${k} (${FROZEN[k].slice(0, 8)}) is not in this copy's history`); continue; }
+  apps[k] = await loadApp(dir);
+  const has = E.capabilities(apps[k]), wrong = Object.entries(CAN[k]).filter(([c, v]) => has[c] !== v).map(([c]) => c);
+  if (wrong.length) { fail++; console.log(`FAIL build ${k} is not the build these checks are about: ${wrong.join(', ')}`); }
+}
 const quiet = console.warn; console.warn = () => {};
-let pass = 0, fail = 0;
-const ok = async (name, fn) => { try { await fn(); pass++; console.log('ok', name); } catch (e) { fail++; console.log('FAIL', name, '\n   ', String(e.message).split('\n')[0], (e.stack || '').split('\n').find(l => l.includes('study100k-evaluator.test')) || ''); } };
-const need = (...ks) => ks.every(k => apps[k]) || (console.log('skip: needs', ks.join(', ')), false);
+class NotRun extends Error {}
+const ok = async (name, fn) => { try { await fn(); pass++; console.log('ok', name); } catch (e) { if (e instanceof NotRun) { notRun++; console.log('NOT RUN', name, '—', e.message); return; } fail++; console.log('FAIL', name, '\n   ', String(e.message).split('\n')[0], (e.stack || '').split('\n').find(l => l.includes('study100k-evaluator.test')) || ''); } };
+/** A check that needs a build we do not have has not run. It is never counted as a pass. */
+const need = (...ks) => { const gone = ks.filter(k => !apps[k]); if (gone.length) throw new NotRun('needs ' + gone.join(', ')); };
+/** The builds a loop must visit. The current build is always one of them, so no loop can be empty. */
+const builds = (...ks) => { const xs = ks.filter(k => apps[k]); assert.ok(xs.includes('current'), 'the current build was not visited'); return xs; };
 
 const T0 = Date.parse('2027-01-05T07:30:00+04:00'); // a Tuesday morning in Dubai
 const DAY = 864e5;
@@ -67,8 +95,7 @@ console.log(`evaluator under test: ${EV}`);
 
 /* ---------- 1. real save and read-back ---------- */
 await ok('§9A.1 two sessions in the same morning are saved with the phone stamp and read back with date, link and outcome', () => {
-  if (!need('candidate')) return;
-  for (const b of ['candidate', 'current'].filter(k => apps[k])) {
+  for (const b of builds('candidate', 'current')) {
     const A = apps[b], S = blank();
     const w1 = I.write(S, A, { kind: 'strength', start: T0, sets: 3, planSets: 3, status: 'completed', key: 1 });
     const w2 = I.write(S, A, { kind: 'strength', start: T0 + 3600e3, sets: 1, planSets: 3, status: 'stopped', key: 2 });
@@ -86,7 +113,7 @@ await ok('§9A.1 two sessions in the same morning are saved with the phone stamp
   }
 });
 await ok('§9A.1 a rejected write fails the positive fixture (no silent success)', () => {
-  if (!need('candidate')) return;
+  need('candidate');
   if (EV === 'v1') throw new Error('the previous evaluator swallowed rejected writes in a try/catch and never checked the result');
   const A = apps.candidate, S = blank();
   const WL = { ...A.WL, workoutStamp: (o) => ({ ...A.WL.workoutStamp(o), workoutSlot: 0 }) }; // the old invalid slot
@@ -96,7 +123,7 @@ await ok('§9A.1 a rejected write fails the positive fixture (no silent success)
   assert.ok(r.read !== 'ok' || !r.match, 'a rejected write can never read back as a match');
 });
 await ok('§9A.1 an older build without the outcome API is recorded as unavailable, never as a success', () => {
-  if (!need('baseline')) return;
+  need('baseline');
   const A = apps.baseline, cap = E.capabilities(A);
   assert.equal(cap.outcomeApi, false); assert.equal(cap.sessionReader, false);
   const S = blank(), w = I.write(S, A, { kind: 'strength', start: T0, sets: 3, planSets: 3, status: 'completed', key: 1 });
@@ -107,8 +134,7 @@ await ok('§9A.1 an older build without the outcome API is recorded as unavailab
 /* ---------- 2. points measured directly with weekScore ---------- */
 // Independent expectations (published rule: 30 x min(1, training days / planned days), rounded; four-day plan).
 await ok('§9A.2 weekly training points come from the real weekScore, paired with and without the unfinished sessions', () => {
-  if (!need('candidate')) return;
-  for (const b of Object.keys(apps)) {
+  for (const b of builds('baseline', 'candidate', 'current')) {
     const A = apps[b], ws = A.LB.weekStart(T0), now = ws + 7 * DAY - 60e3;
     const fixture = (extra) => { const S = blank(); const disp = new Set(); extra(S, disp); return [S, disp]; };
     // (a) an isolated one-rep stop on Monday plus one completed day. Brief §2A: each day alone is worth 8 points
@@ -124,12 +150,12 @@ await ok('§9A.2 weekly training points come from the real weekScore, paired wit
   }
 });
 await ok('§9A.2 the v2 rule is detected only where the build exposes SCORING; older builds report v1 only', () => {
-  for (const [b, A] of Object.entries(apps)) { const c = E.capabilities(A); assert.deepEqual(c.rules, A.LB.SCORING ? ['v1', 'v2'] : ['v1'], b); const v2 = E.scoreWeek(A, blank(), A.LB.weekStart(T0), T0, 'v2'); if (A.LB.SCORING) assert.ok(v2 && Number.isFinite(v2.score), b); else assert.equal(v2, null, b); }
+  for (const b of builds('baseline', 'candidate', 'current')) { const A = apps[b], c = E.capabilities(A); assert.deepEqual(c.rules, A.LB.SCORING ? ['v1', 'v2'] : ['v1'], b); const v2 = E.scoreWeek(A, blank(), A.LB.weekStart(T0), T0, 'v2'); if (A.LB.SCORING) assert.ok(v2 && Number.isFinite(v2.score), b); else assert.equal(v2, null, b); }
 });
 
 /* ---------- 3. affected populations kept apart ---------- */
 await ok('§9A.3 incomplete activity, activity flags, point changes, rank changes and prize changes are counted separately', () => {
-  if (!need('candidate')) return;
+  need('candidate');
   if (EV === 'v1') throw new Error('the previous report had one number (flagged people) and used it for points, standings and prizes');
   // Hand-made people with known answers (unique people vs person-weeks vs events).
   const mk = (id, wk, inc, comp) => compact({ id, family: 'everyday', panel: 'ordinary', ver: '2.0.0', wk, incomplete: inc, comp, status: {}, funnel: { started: 1 } });
@@ -146,7 +172,7 @@ await ok('§9A.3 incomplete activity, activity flags, point changes, rank change
   assert.equal(c.competitors, 2); assert.equal(c.rankChangedPeople, 1); assert.equal(c.awardChangedPeople, 1); assert.equal(c.awardLostPeople, 1);
 });
 await ok('§9A.3 the community pass ranks through the real ranked() and proposeAwards(), per arm, without leakage', () => {
-  if (!need('candidate')) return;
+  need('candidate');
   if (EV === 'v1') throw new Error('the previous evaluator had no community: no rank or prize effect was measured');
   const A = apps.candidate;
   const rows = Array.from({ length: 3 }, (_, i) => ({ id: 'QK00000' + (i + 1), competition: 'opt-in' }));
@@ -164,7 +190,7 @@ await ok('§9A.3 the community pass ranks through the real ranked() and proposeA
 
 /* ---------- 4. recognition in both directions ---------- */
 await ok('§9A.4 recognition is judged both ways (missed wins and false praise) for strength, rehab, runs and hybrid days', () => {
-  if (!need('candidate', 'baseline')) return;
+  need('candidate', 'baseline');
   const run = (A, kind, outcome, extra) => { const S = blank(); const status = { completed: 'completed', adjusted: 'completed', stopped: 'stopped', partial: 'stopped', 'safety-stop': 'safety-stop', interrupted: null }[outcome];
     if (kind === 'hybrid') { E.writeSession(S, A, { kind: 'run', start: T0 - 3 * 3600e3, km: 5 }); E.writeSession(S, A, { kind: 'strength', start: T0, sets: 3, planSets: 3, status: 'completed', key: 9 }); return I.classify(A, S, T0 + 3 * 3600e3, { kind: 'run-hybrid', outcome: 'completed', strengthDone: true }, 'hybrid'); }
     if (EV === 'v1') { writeActivity(S, { kind, complete: status === 'completed', sets: outcome === 'completed' ? 3 : 1, reps: 8, km: 5 }, T0 + 2 * 3600e3, { stress: [] }, () => 0.9, 1, A); return I.classify(A, S, T0 + 3 * 3600e3, { kind, outcome }, extra); }
@@ -182,7 +208,7 @@ await ok('§9A.4 recognition is judged both ways (missed wins and false praise) 
   assert.equal(run(B, 'strength', 'stopped'), 'FP'); assert.equal(run(B, 'run', 'completed', 'hybrid'), 'FP');
 });
 await ok('§9A.4 a candidate completion shown only as "Activity logged" is a missed win, not a recognised one', () => {
-  if (!need('candidate')) return;
+  need('candidate');
   // With the old write path the candidate never got an outcome: its Home said "Activity logged" for a finished session.
   const A = apps.candidate, S = blank();
   writeActivity(S, { kind: 'strength', complete: true, sets: 3, reps: 8 }, T0 + 2 * 3600e3, { stress: [] }, () => 0.9, 1, A);
@@ -191,7 +217,7 @@ await ok('§9A.4 a candidate completion shown only as "Activity logged" is a mis
 
 /* ---------- 5. fixture re-audit (labelled positive / negative / unmeasurable) ---------- */
 await ok('§9A.5 labelled fixtures: supplement labels, optional wellbeing answer, activation boundary, weights, run blind spot, 95-of-6,000', () => {
-  if (!need('candidate', 'baseline')) return;
+  need('candidate', 'baseline');
   const A = apps.candidate;
   // Supplements. POSITIVE: grouped thousands read exactly. UNMEASURABLE: a dose with no unit must be asked, not guessed.
   const vd = (label) => A.SUPP.totals([{ name: 'Multi', dose: '1 tablet', contains: label }], 0).find(t => t.key === 'vitd');
@@ -224,7 +250,7 @@ await ok('§9A.5 labelled fixtures: supplement labels, optional wellbeing answer
 
 /* ---------- 6. department tracing ---------- */
 await ok('§9A.6 department decisions are traced through the real module; departments without a reference are marked', () => {
-  if (!need('candidate')) return;
+  need('candidate');
   if (EV === 'v1') throw new Error('the previous evaluator did not record which department decisions executed');
   const A = apps.candidate;
   const row = { id: 'QK900003', family: 'nutrition', panel: 'ordinary', country: 'AE', seed: 777, gender: 'woman', ageBand: '35-44', experience: 'beginner', minutes: 30, constraint: 'none', equipment: 'gym', familyLoad: 'none', shifts: 'day', travel: 'none', reminders: 'none', consent: 'full', competition: 'opt-in', goal: 'nutrition', device: 'iphone-watch', source: 'direct', confidence: 'high', price: 'mid', stress: [], script: null, goalSpec: { kind: 'behaviour', what: 'logged meal days a week', target: 2, deadline: 56, minEvidence: 4 } };
@@ -279,7 +305,7 @@ await ok('paired tables: identical arms give zero difference and an interval of 
 
 /* ---------- optimisations checked against a day-by-day reference ---------- */
 await ok('pruning old records and the fast Dubai day key change no output (day-by-day reference sample)', () => {
-  if (!need('candidate')) return;
+  need('candidate');
   for (let i = 0; i < 2000; i++) { const t = Date.UTC(2027, 0, 1) + i * 3.7 * 3600e3 + 17; assert.equal(E.dayKey(t), new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' })); }
   const base = { id: 'QK900010', family: 'strength', panel: 'ordinary', country: 'PK', gender: 'man', ageBand: '25-34', experience: 'beginner', minutes: 45, constraint: 'none', equipment: 'gym', familyLoad: 'none', shifts: 'day', travel: 'occasional', reminders: 'evening', consent: 'full', competition: 'opt-in', goal: 'strength', device: 'iphone-watch', source: 'friend', confidence: 'high', price: 'low', stress: [], script: null, goalSpec: { kind: 'outcome', what: 'squat estimated 1RM', baseline: 80, targetDelta: 10, deadline: 84, minEvidence: 4 } };
   let started = 0;
@@ -288,5 +314,6 @@ await ok('pruning old records and the fast Dubai day key change no output (day-b
 });
 
 console.warn = quiet;
-console.log(`${pass} passed, ${fail} failed (evaluator ${EV})`);
-if (fail) process.exit(1);
+console.log(`${pass} passed, ${fail} failed, ${notRun} NOT RUN (evaluator ${EV})`);
+if (notRun && MUST) console.log('FAIL: REQUIRE_STUDY_BUILDS is set, so every check must run (the clone needs its full history).');
+if (fail || (notRun && MUST)) process.exit(1);

@@ -27,7 +27,7 @@ const allNo = c => Object.fromEntries(R.dischargeQuestions(c).map((_, i) => [i, 
 const itemsNo = over => ({ ...Object.fromEntries(R.DISCHARGE_ITEMS.map(x => [x.id, false])), ...over });
 const iso = t => new Date(t).toISOString().slice(0, 10);
 
-ok('the two new switches ship off', LAUNCH_FLAGS.irPermit === false && LAUNCH_FLAGS.irEpisodes === false);
+ok('the removal-only filter ships on (26 Dec 2026, QK), the combined plan for two injuries stays off', LAUNCH_FLAGS.irPermit === true && LAUNCH_FLAGS.irEpisodes === false);
 
 // QA-013 ACL reconstruction with a root repair, one set of orders missing
 { const acl = plan('acl', { postOp: true, surgeryAt: NOW - 30 * DAY }); R.applyClinician(acl, { type: 'restrictions', text: 'Brace locked for walking, 6 weeks' }, who, NOW - 29 * DAY);

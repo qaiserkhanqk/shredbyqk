@@ -56,16 +56,19 @@ export function planUploads(S, { now = Date.now(), uid, sent = {}, tz } = {}) {
     // Same boundary server-side: supabase/migrations/20261219_closed_period_scores.sql.
     const inOpen = open.weeks.includes(wk) || (prevOpen && prev.weeks.includes(wk));
     const r = weekScore(S, ws, now, { rule: SCORING.ruleFor(S, ws, { local: false }) }), was = sent[wk];
-    if (was && was.score === r.score) continue;
+    // Audit J19 (26 Dec 2026): planned training days done and planned, the coach's second tie-break. Only under rule v1,
+    // where the plan is simply the week's target: under v2 it would show how many days were excused (a hold or a pause).
+    const share = r.rule === 'v1' ? { planDone: Math.min(r.trainDays, r.opportunities), planOf: r.opportunities } : null, plan = share && `${share.planDone}/${share.planOf}`;
+    if (was && was.score === r.score && (!plan || was.plan == null || was.plan === plan)) continue;
     if (!was && r.score <= 0) continue; // never had points: nothing to correct
-    if (!inOpen) { if (was) corrections.push({ week: wk, was: was.score, now: r.score }); continue; }
-    rows.push({ client_id: uid, week: wk, score: r.score, parts: r.parts, rules_version: RULES_VERSION_OF[r.rule] ?? RULES_VERSION, evidence_version: COMP_EVIDENCE_VERSION, rev: now, updated_at: new Date(now).toISOString() });
+    if (!inOpen) { if (was && was.score !== r.score) corrections.push({ week: wk, was: was.score, now: r.score }); continue; }
+    rows.push({ client_id: uid, week: wk, score: r.score, parts: { ...r.parts, ...share }, rules_version: RULES_VERSION_OF[r.rule] ?? RULES_VERSION, evidence_version: COMP_EVIDENCE_VERSION, rev: now, updated_at: new Date(now).toISOString() });
   }
   return { rows, corrections };
 }
 /** After the server accepted rows, remember what it holds (bounded). */
 export function markSent(sent = {}, rows = []) {
-  const out = { ...sent }; for (const r of rows) out[r.week] = { score: r.score, rev: r.rev };
+  const out = { ...sent }; for (const r of rows) out[r.week] = { score: r.score, rev: r.rev, ...(r.parts?.planOf != null ? { plan: `${r.parts.planDone}/${r.parts.planOf}` } : {}) };
   const keep = Object.keys(out).sort().slice(-20); return Object.fromEntries(keep.map(k => [k, out[k]]));
 }
 

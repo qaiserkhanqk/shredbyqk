@@ -17,6 +17,7 @@
  *
  * A failing check here is left failing on purpose. Do not bend a fixture to make it pass.
  */
+import indbSwitch from '../tools/lib/indb-switch.cjs';
 import { readFileSync, existsSync } from 'node:fs';
 import { parseMeal, collapseRepeats } from '../js/foodtext.js';
 import * as N from '../js/nutrition.js';
@@ -153,7 +154,10 @@ for (const [id, g] of [['F01', 40], ['F02', 45], ['F03', 300]]) {
   const noLicence = find('docs/NUTRITION.md', /no licence file/i), permission = find('docs/NUTRITION.md', /^\*\*Licence:\*\*/);
   const headerLicence = head.some(h => /licen[cs]e|CC[ -]BY|CC0|permission/i.test(h.text));
   const rootLicence = ['LICENSE', 'LICENSE.md', 'LICENCE', 'LICENCE.md', 'NOTICE', 'NOTICE.md', 'THIRD-PARTY-NOTICES.md'].filter(f => existsSync(new URL('../' + f, import.meta.url)));
-  check('F30', 'INDB recipes: the repository carries a licence or written permission that allows redistribution', (headerLicence || rootLicence.length > 0) && !noLicence,
+  // 26 Dec 2026 (launch audit E05): the same launch check as tools/indb-launch-check.cjs. It passes only when an approval is
+  // recorded in docs/NUTRITION.md or the build leaves the recipes out (tools/indb.json); a stray licence word no longer does.
+  const launch = indbSwitch.launchCheck();
+  check('F30', 'INDB recipes: the repository carries a licence or written permission that allows redistribution', launch.ok,
     { statementFound: noLicence, alsoSays: permission, headerHasLicence: headerLicence, rootLicenceFiles: rootLicence, distributedBy: find('sw.js', /foods-indb\.js/) });
   const off = find('js/barcode.js', /ODbL/), usda = find('docs/NUTRITION.md', /Public domain \(CC0\)/);
   check('F31', 'other bundled or fetched food data names its licence: Open Food Facts (ODbL) and USDA (CC0)', !!off && !!usda, { openFoodFacts: off, usda });

@@ -15,7 +15,7 @@ const check = (name, ok, detail = '') => { n++; console.log(`${ok ? 'ok  ' : 'FA
 const mem = (o = {}) => ({ getItem: k => o[k] ?? null, setItem: (k, v) => { o[k] = v; } });
 const woman = { age: 28, sex: 'female' }, ref = M.referenceFor(woman);
 
-check('the switch ships OFF, and an owner can turn it on for one phone', LAUNCH_FLAGS.microsDoctorTargets === false && launchFlag('microsDoctorTargets', mem()) === false && launchFlag('microsDoctorTargets', mem({ [LAUNCH_KEY]: '{"microsDoctorTargets":true}' })) === true);
+check('the switch ships ON for everyone, and one phone can still turn it off', LAUNCH_FLAGS.microsDoctorTargets === true && launchFlag('microsDoctorTargets', mem()) === true && launchFlag('microsDoctorTargets', mem({ [LAUNCH_KEY]: '{"microsDoctorTargets":false}' })) === false); // 26 Dec 2026, deliberate: QK turned this on for clients
 { const ui = readFileSync(new URL('../js/micros-ui.js', import.meta.url), 'utf8');
   check('the card offers the field, and uses a saved target, only when the switch is on', /if \(!flag\('microsDoctorTargets'\) \|\| !reference\?\.ref \|\| !A\.setTarget\) return '';/.test(ui) && /if \(flag\('microsDoctorTargets'\)\) \{ try \{ reference = MTG\.withTargets\(/.test(ui) && /e\.preventDefault\(\); if \(!flag\('microsDoctorTargets'\)\) return;/.test(ui)); }
 

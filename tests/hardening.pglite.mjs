@@ -5,11 +5,12 @@
 // its rollback. Synthetic accounts only.
 //
 // Run:  PGLITE_DIR=/path/to/pg node tests/hardening.pglite.mjs     (see the header of tests/server-consent.pglite.mjs)
-// Without PGlite it prints SKIPPED and exits 0, so the normal unit suite stays green.
+// Without PGlite it prints NOT RUN, which is not a pass; with REQUIRE_PGLITE=1 it fails (tests/lib/need-pg.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { notRun } from './lib/need-pg.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let PGlite;
@@ -17,8 +18,7 @@ try {
   const req = createRequire(path.join(process.env.PGLITE_DIR || ROOT, 'package.json'));
   ({ PGlite } = await import(pathToFileURL(req.resolve('@electric-sql/pglite')).href));
 } catch {
-  console.log('hardening: SKIPPED (PGlite not installed; see the header of tests/server-consent.pglite.mjs). Server side unverified in this run.');
-  process.exit(0);
+  notRun('hardening.pglite');
 }
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const MIG = fs.readdirSync(path.join(ROOT, 'supabase/migrations')).filter(f => f.endsWith('.sql')).sort().map(f => `supabase/migrations/${f}`);
@@ -85,7 +85,27 @@ const db = await fresh(MIG);
   ok('there are tables to check', tables.length >= 54, tables.length);
   ok('row-level security is on for every table', tables.every(t => t.rls), tables.filter(t => !t.rls).map(t => t.t));
   const noPolicy = tables.filter(t => !t.pol).map(t => t.t);
-  ok('only join_attempts has no policy (nothing but join_coach writes it)', noPolicy.join() === 'join_attempts', noPolicy);
+  // 26 Dec 2026 (audit N1): five server-only tables came after this check was written (20261225_chat_claims.sql and
+  // 20261225_ig_recipes.sql). They have row-level security on and no policy, on purpose. Before they were added to the
+  // list, each was given a row and tried as a member, as a coach and signed out: nothing comes back and nothing goes in.
+  const SERVER_ONLY = ['chat_claims', 'ig_deliveries', 'ig_hits', 'ig_jobs', 'ig_pairs', 'join_attempts'];
+  const SHARE = '00000000-0000-0000-0000-0000000000f1';
+  await db.exec(`insert into public.ig_shares (sid, owner, src_type, via, at, updated_at, fp, state) values ('${SHARE}', '${A}', 'ig_reel', 'dm', 1, 1, 'made-up', 'received')`);
+  const ROW = { chat_claims: `(message_id, owner, expires_at) values ('made-up@', 'x', now())`, ig_deliveries: `(key, at_ms) values ('made-up@', 1)`, ig_hits: `(bucket, at_ms) values ('made-up@', 1)`,
+    ig_jobs: `(owner, sid, ver, at) values ('${A}', '${SHARE}', 1, 1)`, ig_pairs: `(code_hash, uid, expires_at, at) values ('made-up@', '${A}', 1, 1)`, join_attempts: `(uid) values ('${A}')` };
+  const COL = { chat_claims: 'owner', ig_deliveries: 'key', ig_hits: 'bucket', ig_jobs: 'state', ig_pairs: 'code_hash', join_attempts: 'uid' };
+  for (const t of SERVER_ONLY) {
+    await db.exec(`insert into public.${t} ${ROW[t].replaceAll('made-up@', 'server')}`);
+    const all = async () => JSON.stringify(await rows(db, `select * from public.${t} order by 1`)), kept = await all(), got = [];
+    for (const [who, uid] of [['the member it is about', A], ['another member', B], ['a coach', C1], ['signed out', null]]) {
+      const read = await as(db, uid, `select * from public.${t}`).then(r => r.rows.length, () => 0); if (read) got.push(`${who} read ${read}`);
+      if (!(await tryAs(db, uid, `insert into public.${t} ${ROW[t].replaceAll('made-up@', 'app')}`))) got.push(`${who} wrote`);
+      await tryAs(db, uid, `update public.${t} set ${COL[t]} = ${COL[t]}`); await tryAs(db, uid, `delete from public.${t}`);
+    }
+    ok(`${t}: holds a row, and no app account can read, add, change or delete one`, kept.length > 5 && !got.length && (await all()) === kept, got);
+  }
+  await db.exec(`delete from public.join_attempts; delete from public.ig_jobs; delete from public.ig_pairs; delete from public.ig_shares`);
+  ok('only the server-only tables have no policy (nothing but the server and join_coach writes them)', noPolicy.join() === SERVER_ONLY.join(), noPolicy);
   ok('no views or materialised views (they would bypass row-level security)', !(await rows(db, `select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('v', 'm')`)).length);
 
   // Rows in every table that can take one without a parent, then read as signed out and as an unrelated member.
