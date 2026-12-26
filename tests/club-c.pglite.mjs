@@ -5,16 +5,17 @@
 // transport by its server name.
 //
 // Run:  PGLITE_DIR=/tmp/pg node tests/club-c.pglite.mjs     (how to install PGlite: tests/lib/club-pg.mjs)
-// Without PGlite it prints SKIPPED and exits 0: counted as NOT verified, never as passed.
+// Without PGlite it prints NOT RUN, which is not a pass; with REQUIRE_PGLITE=1 it fails (tests/lib/need-pg.mjs).
 //
 // Acceptance matrix rows covered (brief §12): 09 (small groups for a goal window: 0, 1, 9, 10 and more; a running
 // total that would give a withheld window away; a lost reply and a retry for the reward), 10 for stage C (a local
 // report expires, a collective goal is corrected, a reward release is retried: each ends in the right no-action).
+import { notRun } from './lib/need-pg.mjs';
 import { loadPg, freshDb, apply, as, tryAs, su, transport, people, switches, hostedClub, read, MIGRATIONS } from './lib/club-pg.mjs';
 import { makeApi, clubError } from '../js/community/api.js';
 
 const PGlite = await loadPg();
-if (!PGlite) { console.log('club-c.pglite: SKIPPED (PGlite not installed; see tests/lib/club-pg.mjs). The server path is NOT verified in this run.'); process.exit(0); }
+if (!PGlite) notRun('club-c.pglite');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => { if (cond) { pass++; console.log('ok  ', name); } else { fail++; console.log('FAIL', name, typeof extra === 'string' ? extra : JSON.stringify(extra)); } };
 const code = async p => { try { await p; return 'ok'; } catch (e) { return e.code || (e.offline ? 'offline' : e.message); } };
@@ -35,7 +36,10 @@ const join = async (db, coachApi, club, uid) => (await api(db, uid).join(await c
   const before = await tables(db), aFuncs = (await funcs(db, 'public')).filter(n => n.startsWith('club_')).sort().join(), xFuncs = (await funcs(db, 'clubx')).sort().join();
   const colsOfA = async () => JSON.stringify(await su(db, `select table_name t, column_name c, data_type d from information_schema.columns where table_schema = 'public' and table_name in ('club_releases', 'club_reports', 'club_claims', 'club_members', 'club_switches', 'clubs', 'profiles') order by 1, 2`));
   const colsBefore = await colsOfA();
-  ok('this migration sorts straight after Stage A', MIGRATIONS().indexOf(C) === MIGRATIONS().indexOf(A) + 1);
+  // 26 Dec 2026 (audit N2): 20261225_ig_recipes.sql now sorts between the two stages. What matters is the order and that
+  // nothing in between touches a community table, so that is what is checked; "straight after" was an accident of the list.
+  const order = MIGRATIONS(), between = order.slice(order.indexOf(A) + 1, order.indexOf(C));
+  ok('this migration sorts after Stage A, and no file in between touches the community tables', order.includes(A) && order.indexOf(C) > order.indexOf(A) && between.every(f => !/\bclub(s|x)?(_|\.|\b)/i.test(read(f).replace(/--.*$/gm, ''))), between);
   await apply(db, [C]); await apply(db, [C]);
   ok('the migration applies on top of Stage A, and a second run changes nothing', (await tables(db)) === before + C_TABLES.length);
   const have = await funcs(db, 'public');

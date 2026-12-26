@@ -4,7 +4,7 @@
 // Run (PGlite is NOT a project dependency; install it in a scratch folder first):
 //   mkdir -p /tmp/pg && (cd /tmp/pg && npm init -y >/dev/null && npm i @electric-sql/pglite)
 //   PGLITE_DIR=/tmp/pg node tests/prize-offers.pglite.mjs
-// Without PGlite it prints SKIPPED and exits 0, so the normal unit suite stays green.
+// Without PGlite it prints NOT RUN, which is not a pass; with REQUIRE_PGLITE=1 it fails (tests/lib/need-pg.mjs).
 //
 // Part 1 reproduces the defect on the server before 20261219_prize_offers.sql: the coach changes this month's prize
 // list, then confirms an earlier month's winner, and the earlier award is stored with the NEW month's text.
@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { notRun } from './lib/need-pg.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let PGlite;
@@ -20,8 +21,7 @@ try {
   const req = createRequire(path.join(process.env.PGLITE_DIR || ROOT, 'package.json'));
   ({ PGlite } = await import(pathToFileURL(req.resolve('@electric-sql/pglite')).href));
 } catch {
-  console.log('prize-offers: SKIPPED (PGlite not installed; see the header of tests/prize-offers.pglite.mjs). Server enforcement is unverified in this run.');
-  process.exit(0);
+  notRun('prize-offers.pglite');
 }
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const MIG = fs.readdirSync(path.join(ROOT, 'supabase/migrations')).filter(f => f.endsWith('.sql')).sort().map(f => `supabase/migrations/${f}`);

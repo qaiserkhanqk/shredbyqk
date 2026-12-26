@@ -5,7 +5,7 @@
 // Run (PGlite is NOT a project dependency; install it in a scratch folder first):
 //   mkdir -p /tmp/pg && (cd /tmp/pg && npm init -y >/dev/null && npm i @electric-sql/pglite)
 //   PGLITE_DIR=/tmp/pg node tests/prelaunch-integrity.pglite.mjs
-// Without PGlite it prints SKIPPED and exits 0 (counted as skipped, not passed).
+// Without PGlite it prints NOT RUN, which is not a pass; with REQUIRE_PGLITE=1 it fails (tests/lib/need-pg.mjs).
 //
 // Parts: 1 migration order, re-run, rollback and older servers · 2 coach "received" (F) · 3 message receipts ·
 // 4 tombstones, archive, restore, API deletes, account deletion (K) · 5 community time zone (J) · 6 sync scenarios
@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { notRun } from './lib/need-pg.mjs';
 import { pushSets, reconcile, pending, legacyCandidates, decideLegacy, restoredLegacy, sessionRow } from '../js/setsync.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -24,8 +25,7 @@ try {
   const req = createRequire(path.join(process.env.PGLITE_DIR || ROOT, 'package.json'));
   ({ PGlite } = await import(pathToFileURL(req.resolve('@electric-sql/pglite')).href));
 } catch {
-  console.log('prelaunch-integrity.pglite: SKIPPED (PGlite not installed; see the header of this file). Unverified in this run.');
-  process.exit(0);
+  notRun('prelaunch-integrity.pglite');
 }
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const MIG = fs.readdirSync(path.join(ROOT, 'supabase/migrations')).filter(f => f.endsWith('.sql')).sort().map(f => `supabase/migrations/${f}`);

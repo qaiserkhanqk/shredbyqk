@@ -5,7 +5,7 @@
 // Run (PGlite is NOT a project dependency; install it in a scratch folder first):
 //   mkdir -p /tmp/pg && (cd /tmp/pg && npm init -y >/dev/null && npm i @electric-sql/pglite)
 //   PGLITE_DIR=/tmp/pg node tests/server-consent.pglite.mjs
-// Without PGlite it prints SKIPPED and exits 0, so the normal unit suite stays green.
+// Without PGlite it prints NOT RUN, which is not a pass; with REQUIRE_PGLITE=1 it fails (tests/lib/need-pg.mjs).
 //
 // Part 1 reproduces the defects on the 15 Dec 2026 server (schema + migrations before 18 Dec): a score row put people
 // on the board, my_prizes() ignored the board, a coach change carried the board flag across communities, re-running
@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { notRun } from './lib/need-pg.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let PGlite;
@@ -24,8 +25,7 @@ try {
   const req = createRequire(path.join(process.env.PGLITE_DIR || ROOT, 'package.json'));
   ({ PGlite } = await import(pathToFileURL(req.resolve('@electric-sql/pglite')).href));
 } catch {
-  console.log('server-consent: SKIPPED (PGlite not installed; see the header of tests/server-consent.pglite.mjs). Server enforcement is unverified in this run.');
-  process.exit(0);
+  notRun('server-consent.pglite');
 }
 
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
