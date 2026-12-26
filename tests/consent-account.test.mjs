@@ -199,7 +199,10 @@ async function run({ before, during, answers }) {
   const food = readFileSync(new URL('../js/food.js', import.meta.url), 'utf8'), habits = readFileSync(new URL('../js/habits-ui.js', import.meta.url), 'utf8'), app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   ok('meal reminders follow the hold', /const mrOn = usual => .*!optionalHeld\(ctx\.S\)/.test(food));
   ok('weekly check-in reminder follows the hold', /mutedTopics \|\| \[\]\)\.includes\('weight'\) \|\| optionalHeld\(ctx\.S\)/.test(food));
-  ok('habits reminder follows the hold', /hb\.list\?\.length && !optionalHeld\(ctx\.S\)/.test(habits));
+  // 26 Dec 2026 (launch audit J10): one pause check (js/habits-ui.js reminderHeld) now serves the web prompt and the phone
+  // reminder, so the answer itself is checked here, not the line's text; the phone side is in tests/lf-habits-holds.test.mjs.
+  const { reminderHeld } = await import('../js/habits-ui.js');
+  ok('habits reminder follows the hold', reminderHeld({ membership: { status: 'paused' } }) === true && reminderHeld({}) === false && /reminderHeld\(ctx\.S\)/.test(habits));
   ok('week note and brain/combine/report reminders follow the hold', /notifyLevel\(S\) === 'off' \|\| motivate\.optionalHeld\(S\)\) return/.test(app) && /const off = notifyLevel\(S\) === 'off' \|\| motivate\.optionalHeld\(S\)/.test(app));
   // Coach server
   const prof = { id: 'c1', notify: 'normal', next_checkin: '2026-12-19', last_train: '2026-12-01', care: { paused: { kind: 'pause', until: '2026-12-30' } } };
