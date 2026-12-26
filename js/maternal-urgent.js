@@ -118,7 +118,9 @@ export function report(S, { now, from, day = null } = {}) {
   if (!S || !ROUTES.includes(from)) return false;
   const p = (S.profile ||= {}), r = (p.maternalHelp ||= { open: false, src: {} });
   const had = r.open && r.src?.[from] != null;
-  r.src = { ...(r.src || {}), [from]: from === 'card' ? day || true : true };
+  // Each day's "Something feels wrong" is its own report (26 Dec 2026, audit T14): correcting today never lifts yesterday's.
+  const days = from === 'card' ? [...new Set([].concat(r.src?.card ?? [], day || true))] : null;
+  r.src = { ...(r.src || {}), [from]: days ? (days.length > 1 ? days : days[0]) : true };
   if (!r.open) { r.open = true; r.at = now; delete r.closedAt; }
   const fresh = setUrgent(S, SOURCE, { now });
   return fresh || !had;
@@ -131,12 +133,18 @@ export function withdraw(S, { now, from } = {}) {
   return true;
 }
 /**
- * Cycle's yes/no, passed on only with her plan permission (js/cycle/ui.js). Edge-triggered: after a doctor's clearance
- * the same still-open Cycle entry does not put the hold back; a new "no longer urgent" then "urgent" does.
+ * Cycle's answer, passed on only with her plan permission (js/cycle/ui.js): false, or one opaque mark per urgent entry
+ * (js/cycle/pregnancy.js urgentFindingOpen), never the sign, the answer or the day. After a doctor's clearance the same
+ * entries do not put the hold back; any entry the clearance did not cover does (26 Dec 2026, audit T14).
  */
 export function fromCycle(S, { urgent, now } = {}) {
-  const r = rec(S), was = !!r?.cycleSaid;
-  if (urgent) { if (was) return false; const ch = report(S, { now, from: 'cycle' }); S.profile.maternalHelp.cycleSaid = true; return ch || true; }
+  const r = rec(S), was = !!r?.cycleSaid, list = v => (Array.isArray(v) ? v : v ? ['*'] : []);
+  if (urgent) {
+    const said = list(r?.cycleSaid), marks = list(urgent), fresh = marks.some(x => !said.includes(x));
+    if (!fresh && marks.length === said.length) return false;
+    if (fresh) report(S, { now, from: 'cycle' });
+    S.profile.maternalHelp.cycleSaid = Array.isArray(urgent) ? [...marks] : true; return true;
+  }
   if (!r) return false;
   const ch = was || r.src?.cycle != null; r.cycleSaid = false;
   return withdraw(S, { now, from: 'cycle' }) || ch;
@@ -145,7 +153,9 @@ export function fromCycle(S, { urgent, now } = {}) {
 export function fromCard(S, { feel, day, now } = {}) {
   if (feel === 'wrong') return stageOf(S) ? report(S, { now, from: 'card', day }) : false;
   const r = rec(S);
-  return r?.src?.card === day ? withdraw(S, { now, from: 'card' }) : false; // the same day's answer changed: her correction
+  const days = [].concat(r?.src?.card ?? []); if (!days.includes(day)) return false; // only the same day's answer changed is her correction
+  if (days.length === 1) return withdraw(S, { now, from: 'card' });
+  const left = days.filter(d => d !== day); r.src.card = left.length > 1 ? left : left[0]; return true;
 }
 /** She typed an urgent sign to Muhammad. There is no "un-typing": this one closes with a doctor's clearance only. */
 export const fromChat = (S, { now } = {}) => report(S, { now, from: 'chat' });
