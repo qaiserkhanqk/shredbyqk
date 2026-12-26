@@ -28,6 +28,8 @@ for (const [name, over] of Object.entries(BAD)) {
   check(`J11 ${name}: out of the diary, the coach's row and the protein habit alike`, total(log) === 1000 && coach(log).kcal === 1000 && prot(log) === 60, [total(log), coach(log).kcal, prot(log)]);
 }
 check('J11 the same meal eaten twice counts twice', total([base, { ...base, id: 'b' }]) === 2000 && coach([base, { ...base, id: 'b' }]).kcal === 2000 && prot([base, { ...base, id: 'b' }]) === 120);
+{ const { id, ...bare } = base, two = [bare, { ...bare }], nameless = two.map(({ name, ...e }) => e);
+  check('J11 no ids: an exact copy counts once, another meal at the same time or an unnamed second helping counts', total(two) === 1000 && total([bare, { ...bare, meal: 'Dinner' }]) === 2000 && total(nameless) === 2000, [total(two), total(nameless)]); }
 { // parity with js/evidence.js foodEntryKind over every combination of the fields both read
   const V = { deleted: [undefined, true], draft: [undefined, true], confirmed: [undefined, false], demo: [undefined, true], kcal: [500, '500', null, undefined, 0, -1, 'x'], protein: [20, '20', null, -2], servings: [undefined, 1, '1', 0, -1], at: [NOW - 1e3, NOW + 1e3, null, 'x'] };
   let n = 0, off = []; const go = (ks, e) => { if (!ks.length) { n++; const a = ['counted', 'calorie-free', 'no-calorie-data'].includes(foodEntryKind(e, { now: NOW })), b = eatenEntries([e], NOW).length === 1; if (a !== b) off.push(e); return; } for (const v of V[ks[0]]) go(ks.slice(1), v === undefined ? e : { ...e, [ks[0]]: v }); };

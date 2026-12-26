@@ -47,8 +47,9 @@ export function entryCounts(e) {
 }
 const NUMS = ['kcal', 'protein', 'carbs', 'fat'], EARLIEST = Date.UTC(2020, 0, 1);
 /** What two copies of one meal share: its id, else its time, name and figures (as js/evidence.js mealSig). An entry with
- *  neither an id nor a time can't be told apart from another, so it is never called a copy. */
-const sigOf = e => (typeof e.id === 'string' || typeof e.id === 'number') ? `id:${e.id}` : e.at == null ? null : `${e.at}|${e.name ?? ''}|${num(e.kcal)}|${num(e.protein)}`;
+ *  no id can only be called a copy when its time, meal, name and figures are all the same; without a time or a name it can't
+ *  be told apart from a second helping, so it counts. */
+const sigOf = e => (typeof e.id === 'string' || typeof e.id === 'number') ? `id:${e.id}` : e.at == null || !e.name ? null : `${e.at}|${e.meal ?? ''}|${e.name}|${num(e.kcal)}|${num(e.protein)}`;
 /** The same entry with its figures as numbers: "1000" is 1000, a missing or unreadable one is null, never 0. An entry
  *  that already holds numbers is returned as it is. */
 function tidy(e) {
