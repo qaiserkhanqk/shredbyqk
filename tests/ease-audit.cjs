@@ -1,5 +1,3 @@
-// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
-// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // Ease-of-use audit of the shipped app (QK five-star roadmap, batch 2 "Design and ease of use", 22 Dec 2026).
 // A real browser on the shipped look (Studio shell and the short sign-up, both ON by default), two phones
 // (390 × 844 and 320 × 568) and large text (root font size 130%), for a NEW account and an ACTIVE account
@@ -178,7 +176,7 @@ function measure(opts) {
     ['Me (progress and settings)', p => goTab(p, 'progress')],
     ['Help now', p => goTab(p, 'help')],
     ['Peace', p => goTab(p, 'calm')],
-    ['Talk to Muhammad', async p => { await goTab(p, 'today'); await tapIf(p, '#talkBtn'); await wait(p, 300); }],
+    ['Talk to QK', async p => { await goTab(p, 'today'); await tapIf(p, '#talkBtn'); await wait(p, 300); }],
   ];
   async function sweep(p, acct) {
     for (const [mode, vp, o] of [['390', { w: 390, h: 844, scale: 1 }, { axe: true }], ['320', { w: 320, h: 568, scale: 1 }, { light: true }], ['390 large text', { w: 390, h: 844, scale: 1.3 }, { light: true }]]) {
@@ -328,7 +326,7 @@ function measure(opts) {
 
   /* ---------- the regression checks: what this pass fixed must stay fixed ---------- */
   const scr = (acct, mode, label) => out.screens[acct]?.[mode]?.[label];
-  check('the audit ran: sign-up, the new account and the active account were measured', Object.keys(out.screens['sign-up']?.['390'] || {}).length === 8 /* 23 Dec 2026: was 5; the health question and the safety check are two more views. 24 Dec 2026: 8, the optional Cycle and life stage card (female brief, merged the same day) is measured as its own view */ && (!ONLY.includes('fresh') || Object.keys(out.screens.new?.['390'] || {}).length === SCREENS.length) && (!ONLY.includes('active') || Object.keys(out.screens.active?.['390'] || {}).length === SCREENS.length), JSON.stringify(out.errors));
+  check('the audit ran: sign-up, the new account and the active account were measured', Object.keys(out.screens['sign-up']?.['390'] || {}).length === 8 /* 23 Dec 2026: was 5; the health question and the safety check are two more views. 25 Dec 2026 (female brief, deliberate): 8, was 7; the optional Cycle & life stage card ('4b') is measured as its own view */ && (!ONLY.includes('fresh') || Object.keys(out.screens.new?.['390'] || {}).length === SCREENS.length) && (!ONLY.includes('active') || Object.keys(out.screens.active?.['390'] || {}).length === SCREENS.length), JSON.stringify(out.errors));
   check('no JavaScript errors during the audit', errs.length === 0, errs.slice(0, 4).join(' | '));
   require('./ease-audit-rules.cjs')({ check, scr, out, SCREENS: SCREENS.map(s => s[0]), ONLY });
   console.log(fails ? `${fails} FAILED of ${n}` : `ALL PASS (${n})`); process.exit(fails ? 1 : 0);

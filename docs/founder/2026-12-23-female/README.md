@@ -142,7 +142,7 @@ All with `NODE_PATH=/Users/qaiserkhan/shredbyqk-device/node_modules`. Unit tests
   - `tests/sw.test.mjs`: three new files are kept off the phone on purpose. The test now names them and proves no shipped file imports them.
   - `tests/train-guard.test.mjs`: it asserted that a general exercise clearance lifts the after-birth rule. That is the defect in the brief. The assertion now says the opposite (dated comment).
   - `tests/sim100.test.mjs`: a new blood reminder sentence tripped the app's own wording guard. I reworded the sentence, not the guard.
-  - After the fixes each of the 8 passes. The whole chain was not run again end to end after that.
+  - After the fixes each of the 8 passes. The whole chain was run again end to end on 25 Dec (see "Both chains again, end to end" below).
 - `node tests/syntax.test.mjs`: all 726 files parse (final run).
 - **Browser chain** (`test:e2e`, 180 commands, one at a time, Dubai): first pass 157 passed, 23 did not. Each of the 23 was then run alone:
 
@@ -151,14 +151,33 @@ All with `NODE_PATH=/Users/qaiserkhan/shredbyqk-device/node_modules`. Unit tests
 | Passed on a plain rerun, nothing changed (30-second page-load timeouts on a busy machine) | 13 | `sport-depth`, `longevity-depth-ui`, `viewer-lifecycle`, `ux-nav`, `perf-lab`, `athlete-lab`, `voicetier-ui`, `train-flow`, `train-personal`, `train-guards-ui`, `combine-dropjump`, `perflab-history-ui`, `replay-gap` |
 | Older test tapped the old sign-up order or met the new card; test updated with a dated comment; passes | 6 | `onboarding-ui`, `signup-short`, `ease-ui`, `hybrid-ui`, `sport-levels`, `plan-acceptance` |
 | Fails the same way on the starting commit (older problem, not touched) | 2 | `cycle-ui-premenstrual` (5 of 7), `owner-restore` (1) |
-| **Still not passing, not settled** | 2 | `e2e`, `ease-audit` |
+| Settled on 25 Dec: both pass (detail below) | 2 | `e2e` (378 of 378), `ease-audit` (647 of 647) |
 
 - Also updated for the new order and passing when run alone: `signup-nine`, `a11y`, `rehab-journey`, `screens-flow`.
 - `signup-branches.cjs` passed in the first pass, then failed 2 checks when run alone, and fails the same 2 on the starting commit. It is unsteady and older than this work.
-- `e2e.cjs`: its sign-up part needed the new order and now gets through it. Three later runs each stopped at a different place (a page reload, then the pose scanner's message), with the machine's load between 27 and 90. A fourth run got further (to a workout-logging step, line 540 of 600 or so) and stopped on another 30-second wait. Four runs, four different places, none in sign-up. I could not get one clean run, so I cannot say it passes. It needs one run on a quiet machine: `node tests/e2e.cjs`.
-- `ease-audit.cjs`: updated to measure the new card as its own screen. Its one full run after that reported 43 of 632 checks failed, starting with a page reload timing out. A second run stopped at a page reload before measuring anything. Not settled for the same reason; rerun on a quiet machine: `node tests/ease-audit.cjs`. The new card's own ease budget has not been judged.
+- `e2e.cjs` (settled 25 Dec): its sign-up part needed the new order and now gets through it. On 23 Dec four runs each stopped on a 30-second wait at a different place, none in sign-up, with the machine's load between 27 and 135. On 25 Dec three more runs under load 27 to 180 did the same (lines 189, 540 and a page reload). The starting commit, run under the same load, also stopped on a 30-second wait (line 873 after 241 checks), so the test is unsteady on a busy machine before this work too. When the load fell to about 10, it ran to the end on this branch: **378 of 378 pass**. Nothing in the test was changed on 25 Dec.
+- `ease-audit.cjs` (settled 25 Dec): this one had a real miss of mine. The new card is measured as its own sign-up screen, which makes 8 sign-up views, and the bookkeeping check that counts them still expected 7. The starting commit passes all 644 even under load, which is what showed it. The count is now 8, with a dated comment. Run again on this branch: **647 of 647 pass**. The earlier attempts that stopped at a page reload were the busy machine.
+- The new card passes the ease checks at all three sizes (390 wide, 320 wide, 390 with large text): no small target, overflow, cut-off text, unnamed control, overlap or contrast failure.
 - `a11y.cjs` now runs the accessibility check on the new card too: all 35 pass.
 - No timeout was raised and no check was removed anywhere.
+
+### Both chains again, end to end (25 Dec, head `6ac91948`)
+
+Each command was run exactly as `package.json` writes it, one at a time, carrying on after a failure. The machine was shared with other chats throughout (load 7 to 18).
+
+- **Unit chain** (`test:unit`, 648 commands): **647 pass, 1 does not.**
+  - `tests/domaintrain-perf.test.mjs` is a speed budget (the monthly report must take under 25 ms here). It took 33 ms. The starting commit, run three times beside this branch, missed the same budget every time (30, 36 and 67 ms), and the numbers swung threefold between runs. It measures how busy the machine is. Not caused by this work; not changed.
+- **Browser chain** (`test:e2e`, 180 commands): first pass **156 pass, 24 do not**, nearly all 30-second waits, and a different set from 23 Dec. Each of the 24 was then run alone:
+
+| Result | Count | Which |
+|---|---|---|
+| Pass when run alone, nothing changed | 22 | `e2e`, `morning-flow-ui`, `genes-ui`, `menus.e2e`, `cycle-ui-races`, `cycle-ui-companion`, `cycle-ui-adjust`, `cycle-ui-tap-during-redraw`, `food.e2e`, `ux-nav`, `rehab-share-ui`, `hair-ui`, `programmes-ui`, `picture-ui`, `fuse3d-ui`, `move-ui`, `perflab-replay-ui`, `anatomy-4d`, `ux-journeys-1218`, `whtr-ui`, and on a second run alone `cycle-ui-checkins-a531ff2` and `move-app` |
+| Fail the same way on the starting commit (older, not touched) | 2 | `cycle-ui-premenstrual` (5 of 7), `sleep-ui` (2 checks: the Home link to Sleep) |
+
+- So: **178 of 180 pass**, either in the chain or alone, and the 2 that do not fail identically before this work.
+- `sleep-ui` passed in the chain on 23 Dec and fails on 25 Dec on both this branch and the starting commit, which suggests it depends on the date. `owner-restore`, which failed on 23 Dec on both, passed in the chain on 25 Dec. Neither was changed.
+- Nothing was fixed in this round because nothing new was found. No timeout was raised and no check was removed.
+- Not done: the chains were not run in the Karachi time zone end to end, and I did not get a full browser chain to pass in a single uninterrupted pass on this shared machine.
 
 ### Older tests I changed on purpose (each has a dated comment; no check was weakened)
 
@@ -264,8 +283,8 @@ Your earlier decisions won where the brief said otherwise. Please confirm or cha
 - **Main Bloods upload** shows the plain DNA message now, but not the new "what we read" coverage line.
 - **No screen test** for the Hormones stage chips or the DNA message.
 - **Under-18 sign-up** in the new screen test stops earlier than the health step (a 30-second wait). The check that no card is shown still passes.
-- **The machine was very busy** (other chats; load average up to 135). `e2e.cjs` and `ease-audit.cjs` could not be settled. Section 8 has the detail.
-- **Older screen tests that fail on the starting commit too**: `cycle-ui-premenstrual`, `owner-restore`, and at times `signup-branches`. Not fixed here.
+- **The machine was very busy** (other chats; load average up to 180). `e2e.cjs` and `ease-audit.cjs` could not be settled on 23 Dec; both were settled on 25 Dec and pass. Section 8 has the detail. `e2e.cjs` remains unsteady on a busy machine, on the starting commit as well.
+- **Older tests that fail on the starting commit too**: `cycle-ui-premenstrual`, `sleep-ui` (from 25 Dec), `owner-restore` (on 23 Dec only), at times `signup-branches`, and the speed budget in `domaintrain-perf` on a busy machine. Not fixed here.
 - **`tests/master12-*`** audit files exit with "GAP" lines. Master 12 A gives "56 PASS, 25 GAP of 81", the same as before this work. They are not in the test chains.
 - `docs/clinical-review/genes.md` and `bloods.md`: running their older generator tools drops the new sections. Run `node tools/bloods-coverage.mjs` after the bloods one.
 
