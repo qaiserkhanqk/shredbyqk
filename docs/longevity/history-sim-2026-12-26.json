@@ -1,0 +1,112 @@
+{
+ "what": "Made-up people only. Five seeded blocks, run side by side.",
+ "blocks": [
+  {
+   "seed": 20261226,
+   "zone": "Asia/Dubai",
+   "cases": 20000,
+   "seconds": 145.9
+  },
+  {
+   "seed": 20261227,
+   "zone": "Asia/Karachi",
+   "cases": 20000,
+   "seconds": 146.1
+  },
+  {
+   "seed": 20261228,
+   "zone": "Asia/Dubai",
+   "cases": 20000,
+   "seconds": 147
+  },
+  {
+   "seed": 20261229,
+   "zone": "Asia/Karachi",
+   "cases": 20000,
+   "seconds": 146.9
+  },
+  {
+   "seed": 20261230,
+   "zone": "Asia/Dubai",
+   "cases": 20000,
+   "seconds": 147.1
+  }
+ ],
+ "random": {
+  "cases": 100000,
+  "checks": 1451587,
+  "failures": 0,
+  "skipped": {
+   "the made-up body gives under 10 mL/kg/min": 2838
+  },
+  "byCheck": {
+   "private screen: the published sum": {
+    "checked": 97162,
+    "failed": 0
+   },
+   "standalone screen: the published sum": {
+    "checked": 97162,
+    "failed": 0
+   },
+   "the tile after a standalone save: never \"no data\"": {
+    "checked": 97162,
+    "failed": 0
+   },
+   "the same age group on both screens": {
+    "checked": 97162,
+    "failed": 0
+   },
+   "a private check is not in the shared list": {
+    "checked": 97162,
+    "failed": 0
+   },
+   "the day is the member's own": {
+    "checked": 97162,
+    "failed": 0
+   },
+   "two dates both survive": {
+    "checked": 97162,
+    "failed": 0
+   },
+   "the newest date is current, whichever was typed last": {
+    "checked": 97162,
+    "failed": 0
+   },
+   "a double tap adds nothing": {
+    "checked": 97162,
+    "failed": 0
+   },
+   "a correction keeps its date": {
+    "checked": 97162,
+    "failed": 0
+   },
+   "the upgrade run twice changes nothing": {
+    "checked": 97162,
+    "failed": 0
+   },
+   "the upgrade loses nothing": {
+    "checked": 97162,
+    "failed": 0
+   },
+   "an old Yes is never today's result; a detailed one still is": {
+    "checked": 97162,
+    "failed": 0
+   },
+   "a deleted check stays deleted after an old backup": {
+    "checked": 91319,
+    "failed": 0
+   },
+   "hidden on both": {
+    "checked": 97162,
+    "failed": 0
+   }
+  }
+ },
+ "edge": {
+  "cases": 256,
+  "checks": 3829,
+  "failures": 0,
+  "skipped": {}
+ },
+ "edgeFailuresAllBlocks": 0
+}

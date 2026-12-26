@@ -56,3 +56,12 @@ Nothing here is a diagnosis, a validated clinical measure for this population, o
 ## 5. Privacy
 
 Inputs live in `S.lg` on the phone. The four results are computed on screen and never stored. `tests/lg-privacy.test.mjs` fails if sync, leaderboard, share, AI or coach code reads them, or if a switch ships on.
+
+## 6. Update, 26 December 2026
+
+- **Fitness Age** now has one sum and one activity question on both screens (`js/lg-core.js`, `js/fit-ui-parts.js`). The "legacy" row in section 4 no longer gives a different answer. Members see an age group, not a single age.
+- Each check, blood pressure reading and metabolic check is a dated record (`js/lg-history.js`). The single older copies are kept in step for older code.
+- The one next action is chosen in `js/lg-lead.js` for the whole page. Order: urgent, a doubtful result, a reading outside its range, metabolic review, Fitness Age, the physical check, the rest.
+- **Physical check** (`js/lg-physical.js`): 30-second chair rise and Timed Up and Go. No grade and no score. Repeat after 28 days **[J]**; fewer than 2 chair stands is "about the same" **[J]**. The four-metre walk is off.
+- **Month** (`js/lg-month.js`): two whole months, each with 12 or more full check-ins over 3 weeks **[Q]**, and the same ±5 line **[Q]**.
+- Nothing here adds points to any other score. Details: `docs/longevity/fitness-age-2026-12-26.md`.
