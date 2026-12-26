@@ -61,8 +61,12 @@ function fakeSupabase(route) {
     await p.evaluate(() => { const i = document.getElementById('restoreFile'); i.closest('details')?.setAttribute('open', ''); });
     // 23 Dec 2026, deliberate change: restore now shows what the file holds and waits for "Restore" (js/backup-ui.js),
     // so the test presses it. Every check below is unchanged: the backup is written, survives the interrupted sync and the reload.
-    await p.setInputFiles('#restoreFile', file); fs.unlinkSync(file);
-    await p.waitForSelector('#bkDoRestore', { timeout: 8000 }); await p.click('#bkDoRestore');
+    // 26 Dec 2026, deliberate change: the file is deleted once the app has read it, not straight after it is chosen.
+    // The browser reads a chosen file later, so the early delete made this test fail about half the time (2 of 4 runs
+    // on c0af3276). No check and no time limit is changed; the file is still deleted if the app never shows "Restore".
+    await p.setInputFiles('#restoreFile', file);
+    try { await p.waitForSelector('#bkDoRestore', { timeout: 8000 }); } finally { fs.unlinkSync(file); }
+    await p.click('#bkDoRestore');
     await p.waitForTimeout(150);
     check('the backup is written to the phone', await p.evaluate(() => /FROM-BACKUP/.test(localStorage.getItem('shred_qk_v1') || '')));
     // The sync's answers arrive before the page reloads (it waits 800 ms).
