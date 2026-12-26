@@ -246,9 +246,12 @@ export function saveMetab(S, form, { now = Date.now(), tz = tzOf(S) } = {}) {
     const p = bpHistory(S, opts).at(-1), said = p && p.symptoms !== undefined && p.sys === b.sys && p.dia === b.dia && (p.date || null) === (b.date || null) ? { symptoms: p.symptoms } : {};
     const id = newId('bp', now); (S.lg.bpLog ||= []).push({ id, tz, ...b, ...said, rev: 1, savedAt: now }); out.bp = id;
   }
+  S.lg.metabAsked = true; // 26 Dec 2026: the form was saved, so its "Not sure" is an answer even with no reading to keep
   mirrorMetab(S, opts);
   return out;
 }
+/** What L.waistRefStart needs: the saved waist reference, or that the form was saved with "Not sure". */
+export const regionAnswer = S => (S?.lg?.metab && 'region' in S.lg.metab ? S.lg.metab : S?.lg?.metabAsked ? { region: null } : S?.lg?.metab);
 /** The answer to "any of these symptoms right now?", kept with the reading it was asked about. */
 export function setBpSymptoms(S, yes, { now = Date.now(), tz = tzOf(S) } = {}) {
   migrate(S, { now, tz });

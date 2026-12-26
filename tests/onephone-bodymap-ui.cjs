@@ -85,21 +85,22 @@ const DAY = 864e5;
 
     /* The real owner switch for the four Longevity results */
     await go('longevity'); await wait(700);
-    check('owner switch off (as shipped): the four results are not on Longevity', !(await p.$('#lgFour')));
+    // 26 Dec 2026: QK switched the four results on for everyone on 22 Dec; this file was in no run list and still expected off.
+    check('as shipped (QK, 22 Dec 2026): the four results are on Longevity', await p.isVisible('#lgFour'));
     check('…and no switch is stored', await p.evaluate(() => localStorage.getItem('shred_lg_flags_v1')) === null);
     await p.click('#meBtn'); await wait(300); await p.evaluate(() => { const d = document.getElementById('diagCard'); d.open = true; d.scrollIntoView(); }); await p.waitForSelector('#diagTable [data-appver]');
     check('the owner controls are hidden from a member', await p.isHidden('#ownerPreviewCard'));
     for (let i = 0; i < 7; i++) await p.click('#diagTable [data-appver]'); await wait(300);
     if (!(await p.isVisible('#opLgFour').catch(() => false))) { await p.check('#opSwitch').catch(() => {}); await wait(400); }
     check('the owner reaches the switch (7 taps on the app version)', await p.isVisible('#opLgFour'), await text('#ownerPreviewCard'));
-    check('the switch itself is off until the owner turns it on', !(await p.isChecked('#opLgFour')));
-    await p.check('#opLgFour'); await wait(300);
-    check('turning it on is stored for this phone only (not in the member record)', await p.evaluate(() => JSON.parse(localStorage.getItem('shred_lg_flags_v1') || '{}').overview === true && !/lg_flags|"overview"/.test(localStorage.getItem('shred_qk_v1'))));
+    check('the switch shows them as on', await p.isChecked('#opLgFour'));
+    await p.uncheck('#opLgFour'); await wait(300);
+    check('turning it off is stored for this phone only (not in the member record)', await p.evaluate(() => JSON.parse(localStorage.getItem('shred_lg_flags_v1') || '{}').overview === false && !/lg_flags|"overview"/.test(localStorage.getItem('shred_qk_v1'))));
     await p.keyboard.press('Escape').catch(() => {}); await p.evaluate(() => document.querySelector('#sheet [data-close], #sheetClose')?.click()); await wait(200);
     await p.reload(); await wait(900); await go('longevity'); await wait(900);
-    check('owner switch on: the four results show on Longevity', await p.isVisible('#lgFour'), await text('#lgFourHost'));
-    await p.evaluate(() => { const f = JSON.parse(localStorage.getItem('shred_lg_flags_v1')); f.overview = false; localStorage.setItem('shred_lg_flags_v1', JSON.stringify(f)); }); await p.reload(); await wait(900); await go('longevity'); await wait(700);
-    check('switched off again: they are gone (reversible)', !(await p.$('#lgFour')));
+    check('switched off: they are gone', !(await p.$('#lgFour')));
+    await p.evaluate(() => { const f = JSON.parse(localStorage.getItem('shred_lg_flags_v1')); f.overview = true; localStorage.setItem('shred_lg_flags_v1', JSON.stringify(f)); }); await p.reload(); await wait(900); await go('longevity'); await wait(700);
+    check('switched on again: they are back (reversible)', await p.isVisible('#lgFour'));
     check('no page errors', !errs.length, errs.join(' | '));
     await c.close();
   } catch (e) { fails++; console.log('FAIL crashed:', e.message.split('\n').slice(0, 5).join(' / ')); }
