@@ -41,6 +41,8 @@ each; (6) write `docs/roadmap/<department>.md` with: built, tested, still missin
 
 ## Progress log (newest first)
 
+- 2026-12-26 09:50 · Run started by hand. Found work in progress and stopped without changing any code: another session (scratch folder `979807474656`) began a full unit run on this branch at 77c9c594 at 09:39 and `tests/signup-branches.cjs` in the `5s-reliability` working copy at 09:41, which are the same next steps this run would have taken. No git trace of it yet (last commit here 25 Dec 23:13); it only showed in the process list. Nothing tested, merged, pushed or installed by this run. Next: whichever run finishes that unit pass records it here and marks the batches; cornflakes and whey look-ups still open.
+
 - **2026-12-25 (evening, on QK's word "Do the missing work. I need everything done")**: batch 4 built and merged.
   The twin work had finished and merged at 18:47, so the roadmap branch was quiet. Three streams ran in their own
   working copies and were merged with `--no-ff`: `claude/5s-longevity`, `claude/5s-pkuae`, `claude/5s-micronutrients`.
