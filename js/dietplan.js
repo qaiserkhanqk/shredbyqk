@@ -55,6 +55,8 @@ function titleFor(name, kept) {
   const hasNut = kept.some(it => NUTTY.includes(it.id));
   if (name === 'Fruit and nuts' && !hasNut) return 'Fruit snack';
   if (name === 'Chai and nuts' && !hasNut) return kept.some(it => it.id === 'dates') ? 'Chai and dates' : 'Chai and a snack';
+  // 26 Dec 2026: peanut butter is an extra here; a client with a nut allergy was shown it in the title of a nut-free meal.
+  if (name === 'Bread, peanut butter and eggs' && !kept.some(it => it.id === 'peanutButter')) return 'Bread and eggs';
   return name;
 }
 

@@ -119,6 +119,13 @@ The guards pass in both zones: `secrets-scan`, `lg-privacy`, `privacy-payloads`,
 - `food.e2e` and `plan-acceptance` timed out loading a page the first time. Run alone they pass (265 and 66 checks).
 - `e2e.cjs` stops at a camera step. No check fails; a click times out. It does the same **on `a5c873cb`** (run twice there, twice here). The local notes already say this file fails on a loaded Mac. The 45 to 58 checks before that point pass. The checks after it did not run, here or on the base commit, so that part of the file is **not verified** for this branch.
 
+**Rerun and fix, 26 December 2026**
+
+- **Fixed:** a client with a nut allergy could see the meal title "Bread, peanut butter and eggs" on a nut-free meal. It now says "Bread and eggs". The fault was there before this brief. A new check in `tests/dietplan.test.mjs` covers every title that names nuts or peanut butter; it fails on `a5c873cb` and passes here in both zones.
+- **45 unit files that touch food and plans**, both zones: 41 pass. Four fail here and on `a5c873cb`, and are not in the unit list: `journey-01-guest-once`, `journey-04-six-facts-one-choice`, `master12-f-food`, `review-food-2`.
+- **Time-limit tests:** `domaintrain-skin`, `-mind` and `sim100` pass in both zones. `domaintrain-training` and `-nutrition` sit on their 20-second limit and pass or fail from run to run. `domaintrain-perf` passed once in five runs. Limits were not changed.
+- **Browser, on a heavily loaded Mac:** `food.e2e` and `plan-acceptance` timed out again. `e2e.cjs` had three failed checks not seen the day before: `demo set: 10 reps, 7 clean`, `summary: rep count can be corrected`, `setup: shows last time's weight`. **The cause is not known.** The comparison with `a5c873cb` was stopped before it gave a result; the joined build's browser run will check them.
+
 **Not run:** the other 170 browser files, Firefox and WebKit, the iPhone build, and anything that needs a database.
 
 ## Reader usage per 50 shares
@@ -188,7 +195,7 @@ Meta's pages do not say whether Instagram messaging for apps is open in either c
 
 ## Things found on the way (not fixed here)
 
-- A day-plan title can say "Bread, peanut butter and eggs" for a client with a nut allergy. The meal itself has no peanut butter in it; only the title is wrong. It is in the existing plan builder at `a5c873cb`, and the week shows the same title.
+- Fixed on 26 December: a day-plan title could say "Bread, peanut butter and eggs" for a client with a nut allergy, on a meal with no peanut butter in it. It now says "Bread and eggs".
 - Under heavy load the first unit test (`tests/syntax.test.mjs`) took over fifteen minutes. It passed.
 
 ## Overlap with Brief 01
