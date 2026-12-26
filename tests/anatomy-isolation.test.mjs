@@ -20,7 +20,7 @@ const importsOf = file => {
 };
 const closure = start => { const seen = new Set(), stack = [start]; while (stack.length) { const f = stack.pop(); if (seen.has(f)) continue; seen.add(f); stack.push(...importsOf(f)); } seen.delete(start); return seen; };
 
-const VISUAL = ['skeleton3d.js', 'anatomy-rig.js', 'move-ui.js', 'move-preview.js', 'muscles3d.js', 'anatomy-viewer.js', 'anatomy-viewer-ui.js', 'organs3d.js', 'replay-pose.js'] /* 18 Dec 2026 (merge): replay-pose.js from integrate and organs3d.js both visual. 17 Dec 2026: shared viewer added; organs3d.js (organ colours and loader, drawing only) added with the organ layer */.map(f => join(JS, f));
+const VISUAL = ['skeleton3d.js', 'anatomy-rig.js', 'move-ui.js', 'move-preview.js', 'muscles3d.js', 'anatomy-viewer.js', 'anatomy-viewer-ui.js', 'organs3d.js', 'replay-pose.js', 'live-skeleton.js', 'live-skeleton-gl.js', 'live-skeleton-ui.js' /* 26 Dec 2026: the live skeleton over the camera */] /* 18 Dec 2026 (merge): replay-pose.js from integrate and organs3d.js both visual. 17 Dec 2026: shared viewer added; organs3d.js (organ colours and loader, drawing only) added with the organ layer */.map(f => join(JS, f));
 // Measuring and deciding modules: the rep engine and form rules, scoring, the body scan, rehab rules and measurements,
 // progression and plan writers, Performance Lab rules.
 const MEASURE = readdirSync(JS).filter(f => /^(exercises|formscore|bodymap|progression|worklog|angles|pose|reprange|squatdepth|kneecave|rom|limb|rehab[\w-]*|perflab-rules|plan[\w-]*|move-contract|deep-pair|gait|sportdepth)\.js$/.test(f)).map(f => join(JS, f));
@@ -33,6 +33,15 @@ for (const f of MEASURE) {
 // checked above never to import drawing code), so it can only draw what it is given.
 const own = [...closure(join(JS, 'skeleton3d.js'))].filter(x => !VISUAL.includes(x) && x !== join(JS, 'move-contract.js'));
 check('skeleton3d.js imports only drawing code and the shared contract', !own.length, own.join(', '));
+
+// The live skeleton (26 Dec 2026) may use drawing code only, and only the camera screen may load it.
+for (const f of ['live-skeleton-native.js', 'live-skeleton.js', 'live-skeleton-gl.js', 'live-skeleton-ui.js', 'live-skeleton-flags.js']) {
+  const out = [...closure(join(JS, f))].filter(x => !VISUAL.includes(x) && x !== join(JS, 'move-contract.js'));
+  check(`${f} imports only drawing code and the shared contract`, !out.length, out.join(', '));
+}
+const users = readdirSync(JS).filter(f => f.endsWith('.js') && !/^live-skeleton/.test(f) && /live-skeleton(-gl|-ui)?\.js/.test(readFileSync(join(JS, f), 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/\/\/ .*$/gm, '')));
+check('only the camera screen loads the live skeleton', users.join() === 'app.js', users.join());
+check('and it is loaded when a set opens, never with the app', !/^import[^\n]*live-skeleton(-gl|-ui)?\.js/m.test(readFileSync(join(JS, 'app.js'), 'utf8')) && /import\('\.\/live-skeleton-ui\.js'\)/.test(readFileSync(join(JS, 'app.js'), 'utf8')));
 
 // Runtime: solving, measuring proportions and scaling never change the frames or the scan.
 const manifest = JSON.parse(readFileSync(join(ROOT, 'models/skeleton/manifest.json'), 'utf8'));

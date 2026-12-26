@@ -8,7 +8,7 @@
 //    high-frame-rate original at real speed, not the slowed-down edit, so no speed question is needed.
 // All on the phone; nothing is uploaded. Pure choice logic is mirrored in js/fastcam.js (bestFormat) and unit tested.
 // JS: FastCamera.capabilities() → { maxFps, width, height }
-//     FastCamera.record({ seconds, facing: 'environment'|'user', title }) → { webPath, path, fps, width, height }
+//     FastCamera.record({ seconds, facing: 'environment'|'user', title, liveSkeleton?, label? }) → { webPath, path, fps, width, height }
 //     FastCamera.pickVideo() → { webPath, path, fps, width, height, original }
 //     Each rejects "cancelled", "camera-denied" or with a short reason.
 import Capacitor
@@ -72,10 +72,12 @@ public class FastCameraPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControll
         let seconds = min(30, max(3, call.getDouble("seconds") ?? 10))
         let front = call.getString("facing") == "user"
         let title = call.getString("title") ?? ""
+        let live = call.getBool("liveSkeleton") ?? false, label = call.getString("label") ?? ""
         let go = {
             DispatchQueue.main.async {
                 let vc = FastRecordViewController()
                 vc.seconds = seconds; vc.position = front ? .front : .back; vc.titleText = title
+                vc.liveSkeleton = live; vc.liveLabel = label
                 vc.done = { url, fps, w, h, err in
                     vc.dismiss(animated: true)
                     if let u = url { call.resolve(self.result(u, fps: fps, w: w, h: h)) } else { call.reject(err ?? "cancelled") }
@@ -149,12 +151,14 @@ final class FastRecordViewController: UIViewController, AVCaptureFileOutputRecor
     var seconds: Double = 10
     var position: AVCaptureDevice.Position = .back
     var titleText = ""
+    var liveSkeleton = false, liveLabel = "" // the skeleton over the preview (LiveSkeletonOverlay.swift); the recording is the same either way
     var done: ((URL?, Double, Int, Int, String?) -> Void)?
 
     private let session = AVCaptureSession()
     private let output = AVCaptureMovieFileOutput()
     private let queue = DispatchQueue(label: "shred.fastcam")
     private var preview: AVCaptureVideoPreviewLayer?
+    private var overlayStop: (() -> Void)?, overlayView: UIView?
     private let info = UILabel(), big = UILabel(), startBtn = UIButton(type: .system), closeBtn = UIButton(type: .system)
     private var fps: Double = 0, dims = (0, 0)
     private var timer: Timer?
@@ -186,7 +190,25 @@ final class FastRecordViewController: UIViewController, AVCaptureFileOutputRecor
         queue.async { self.configure() }
     }
 
-    override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); preview?.frame = view.bounds }
+    override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); preview?.frame = view.bounds; placeOverlay() }
+    /// Exactly over the picture inside the preview (portrait, so the camera's width and height swap).
+    private func placeOverlay() {
+        guard let o = overlayView, dims.0 > 0, dims.1 > 0 else { return }
+        o.frame = AVMakeRect(aspectRatio: CGSize(width: dims.1, height: dims.0), insideRect: view.bounds)
+    }
+    @available(iOS 17.0, *)
+    private func addOverlay(_ dev: AVCaptureDevice) {
+        DispatchQueue.main.async {
+            let o = LiveSkeletonOverlay(front: self.position == .front, label: self.liveLabel)
+            self.queue.async {
+                guard !self.finished, !self.output.isRecording, o.attach(to: self.session, device: dev) else { return o.stop() }
+                DispatchQueue.main.async {
+                    guard !self.finished else { return o.stop() }
+                    self.view.insertSubview(o.view, at: 0); self.overlayView = o.view; self.overlayStop = { o.stop() }; self.placeOverlay()
+                }
+            }
+        }
+    }
 
     private func configure() {
         guard let dev = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position),
@@ -210,6 +232,7 @@ final class FastRecordViewController: UIViewController, AVCaptureFileOutputRecor
         }
         session.commitConfiguration()
         session.startRunning()
+        if liveSkeleton, #available(iOS 17.0, *) { addOverlay(dev) }
         DispatchQueue.main.async {
             let line = self.fps >= 100 ? "Slow-motion: \(Int(self.fps)) frames a second, set by the app." : "This camera films at \(Int(self.fps)) frames a second, its fastest."
             self.info.text = self.titleText.isEmpty ? line : "\(self.titleText)\n\(line)"
@@ -253,6 +276,7 @@ final class FastRecordViewController: UIViewController, AVCaptureFileOutputRecor
         let ok = error == nil || ((error as NSError?)?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool ?? false)
         if !ok { return finish(nil, "The recording couldn't be saved.") }
         let (realFps, w, h) = videoInfo(url)
+        if overlayStop != nil, #available(iOS 17.0, *) { LiveSkeletonOverlay.judge(asked: fps, got: realFps) }
         finish(url, realFps > 0 ? realFps : fps, w > 0 ? w : dims.1, h > 0 ? h : dims.0, nil)
     }
 
@@ -262,6 +286,7 @@ final class FastRecordViewController: UIViewController, AVCaptureFileOutputRecor
         DispatchQueue.main.async {
             guard !self.finished else { return }
             self.finished = true
+            self.overlayStop?(); self.overlayStop = nil; self.overlayView = nil
             self.done?(url, fps, w, h, err)
         }
     }

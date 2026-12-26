@@ -63,10 +63,10 @@ async function toFile(r, fetcher = fetch) {
   return new File([blob], `${REAL_SPEED_PREFIX}${Math.round(r.fps || 0)}fps.mov`, { type: blob.type || 'video/quicktime' });
 }
 
-/** Film with the native camera in its fastest mode. Resolves a File, or rejects ('cancelled', 'camera-denied', …). */
-export async function recordFast({ seconds = 10, facing = 'environment', title = '' } = {}) {
+/** Film with the native camera in its fastest mode. liveSkeleton draws bones over the preview only (js/live-skeleton-flags.js). Resolves a File, or rejects ('cancelled', 'camera-denied', …). */
+export async function recordFast({ seconds = 10, facing = 'environment', title = '', liveSkeleton = false, label = '' } = {}) {
   const p = nativeFast(); if (!p) throw new Error('unavailable');
-  return toFile(await p.record({ seconds, facing, title }));
+  return toFile(await p.record({ seconds, facing, title, ...(liveSkeleton ? { liveSkeleton: true, label } : {}) }));
 }
 
 /** Choose a video from Photos (the original file). original:false means the phone only gave the edited copy: the
