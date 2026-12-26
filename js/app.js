@@ -129,7 +129,7 @@ import { buildId, loadBuildId } from './build.js'; // one build ID from sw.js CA
 import { studioChoice, applyStudio, studioLit, markArea, isStudio, studioTitle } from './studio-shell.js'; // QK Studio preview shell (20 Dec 2026)
 import { launchState, launchFlag } from './launch-flags.js';
 import { LIBRARY, LIB, MUSCLES, KINDS, exFor } from './library.js';
-import { HipThrustDemo, SquatDemo, BenchDemo, WalkDemo, BodyMapDemo, BODYMAP_SECS, BODYMAP_DEMO_STEPS, DEMO_W, DEMO_H } from './demo.js';
+import { HipThrustDemo, SquatDemo, BenchDemo, WalkDemo, BodyMapDemo, BODYMAP_SECS, BODYMAP_DEMO_STEPS, DEMO_W, DEMO_H, demoTimes } from './demo.js';
 import { analyseBodyMap, personalFor, explainBodyMap, fitLines, bmParts, mergeBodyMap, BM_PARTS, TAPE, checkTape, withTape, cameraBody } from './bodymap.js';
 import { BodyMapCoach } from './bmcoach.js';
 import { BodyMapClock } from './bmclock.js';
@@ -2085,8 +2085,12 @@ function loop(now) {
   const video = $('#video'), canvas = $('#overlay'), ctx = canvas.getContext('2d');
   let px = null, t = now, read = false;
   if (live.demo) {
+    // A demo lifting set catches up on the frames a slow screen missed (js/demo.js demoTimes); the last one is drawn below.
+    const ts = live.mode === 'form' && live.demo.lifter ? demoTimes(live.demoAt, now) : [now];
+    t = live.demoAt = ts.at(-1);
+    for (const at of ts.slice(0, -1)) { live.times.push(at); formFrame(live.demo.frame(at), ctx, at); if (!live || live.done) return; }
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    px = live.demo.frame(now); live.demo.drawScene(ctx);
+    px = live.demo.frame(t); live.demo.drawScene(ctx);
   } else if (live.ar) {
     const f = live.ar.take();
     if (f) { arCanvas(canvas); ctx.clearRect(0, 0, canvas.width, canvas.height); px = AR.toLandmarks(f, canvas.width, canvas.height); t = f.t; read = true; live.seen = (live.seen || 0) + 1; live.camN = (live.camN || 0) + 1; arExtras(px, f, t); }
