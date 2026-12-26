@@ -268,6 +268,7 @@ import * as lockMod from './lock.js';
 import { lockAreaFor } from './scanprivacy.js'; // one list of locked screens, checked inside tab() (QK final brief §5, 19 Dec 2026)
 import * as heavier from './heavier.js';
 import { endBreak as endDietBreak } from './phase.js';
+import { withoutHealth } from './hormones.js';
 import * as whtr from './whtr.js'; // waist to height: the one body-shape measure (23 Dec 2026)
 import * as goalsMod from './goals.js';
 import * as depth from './sportdepth.js';
@@ -2529,7 +2530,7 @@ function endSet() {
   $('#romNote').textContent = roms.length ? (rs.partial ? `${rs.partial} rep${rs.partial > 1 ? 's were' : ' was'} short of your full range (under 85% of your best ${Math.round(rs.best)}°).` : `${tl?.notJudged ? 'Every rep I could measure hit full range' : 'Every rep hit full range'}. Best ${Math.round(rs.best)}°.${tl?.notJudged ? ` ${tl.notJudged} not judged.` : ''}`) : 'No reps yet.';
   const driftTxt = ['squat', 'rdl'].includes(ex.patternKey) ? `<span>Bar / hip path drift</span><span class="${drift > .25 ? 'hot' : 'ok'}">${Math.round(drift * 100)}% of torso</span>` : '';
   $('#sTable').innerHTML = `<span>Lowering time</span><span>${avg('ecc')} s</span><span>Lifting time</span><span>${avg('con')} s</span>
-    <span>Slowing down by the end</span><span class="${vl >= .3 ? 'hot' : ''}">${Math.round(vl * 100)}%</span>${moveFlag('videoRir') ? `<span>Reps left in the tank</span><span>${tempo.length >= 3 ? estimateRIR(vl) : '–'}</span>` : ''}${driftTxt}`;
+    <span>Slowing down by the end</span><span class="${vl >= .3 ? 'hot' : ''}">${Math.round(vl * 100)}%</span>${moveFlag('videoRir') ? `<span>Reps left in the tank (rough guess)</span><span>${tempo.length >= 3 ? estimateRIR(vl) : '–'}</span>` : ''}${driftTxt}`;
   try { renderLiftFix(ex, reps, tally, drift); } catch (e) { console.warn('lift fix', e); }
   renderVBT(ex, reps);
   renderSetReward({ reps, good, hold, demo: live?.source === 'demo' });
@@ -5579,7 +5580,7 @@ $('#exportSession').onclick = () => { if (!recorder2.meta.kind) return toast('No
 // is kept, so a restore doesn't ask again.
 // 22 Dec 2026 (privacy build-out): the sign-in tokens are left out too. The file is meant to be kept and may be passed on;
 // with the tokens in it, anyone holding the file could act as the account. After a restore the person signs in again.
-const backupData = () => ({ ...S, cloud: S.cloud ? { ...S.cloud, session: undefined } : S.cloud, health: S.health ? { asked: S.health.asked || {}, granted: S.health.granted ?? null } : undefined, outside: undefined, wear: undefined /* WHOOP, Oura, Garmin sign-in tokens never go into a file (23 Dec 2026) */, burns: (S.burns || []).filter(b => b.how !== 'watch'), otherRecords: owner.exportOutside(localStorage) }); // otherRecords: personal records kept outside S (js/owner.js, 22 Dec 2026)
+const backupData = () => ({ ...S, cloud: S.cloud ? { ...S.cloud, session: undefined } : S.cloud, health: S.health ? { asked: S.health.asked || {}, granted: S.health.granted ?? null } : undefined, outside: undefined, wear: undefined /* WHOOP, Oura, Garmin sign-in tokens never go into a file (23 Dec 2026) */, burns: (S.burns || []).filter(b => b.how !== 'watch'), hormones: S.hormones ? withoutHealth(S.hormones) : undefined, otherRecords: owner.exportOutside(localStorage) }); // otherRecords: personal records kept outside S (js/owner.js, 22 Dec 2026)
 // 23 Dec 2026 (build 2, backend): the file can be locked with a password, and a restore asks before it replaces anything.
 // The screen code loads on first use (js/backup-ui.js); the format and the checks are js/backup-file.js.
 const backupCtx = { $, state: () => S, backupData, store, owner, toast, get build() { return buildId(); }, lock: () => { wiping = true; owner.bump(); } };
@@ -6523,11 +6524,11 @@ function openCheckin() {
     // Keep the worst of the day: an update can't erase a flare-up already reported today.
     const k = today ? Object.assign(today, { at: Date.now(), during: Math.max(today.during, during), after: Math.max(today.after ?? 0, after) }) : { at: Date.now(), during, after, nextMorning: null };
     if (!today) p.checkins.push(k);
-    const l = painLight({ ...k, usualMorning: p.usualMorning }, limitOf(p));
+    const l = painLight({ ...k, usualMorning: p.usualMorning }, limitOf(p), { quota: isQuota(condOf(p), p) }); // the same rule as the main rehab screen
     if (l.light === 'red') note(p, `Flare-up: pain ${k.during}/10 during exercise.`);
     if (needsReview(c, p)) note(p, 'Second flare-up in a row: physio review advised, progression paused.');
     persist(); closeSheet(); renderRehab();
-    say(l.light === 'green' ? 'Good session. Pain stayed within your limit. The app will ask how it feels tomorrow morning.' : l.light === 'amber' ? 'A little over your limit. Keep the same load next time and see how it settles.' : 'That was too much today. Next session, ease off: fewer sets or a smaller range.', { id: 'ck_' + Date.now(), priority: 'high' });
+    say(isQuota(condOf(p), p) ? 'Saved. Keep to your planned amount. The app will ask how it feels tomorrow morning.' : l.light === 'green' ? 'Good session. Pain stayed within your limit. The app will ask how it feels tomorrow morning.' : l.light === 'amber' ? 'A little over your limit. Keep the same load next time and see how it settles.' : 'That was too much today. Next session, ease off: fewer sets or a smaller range.', { id: 'ck_' + Date.now(), priority: 'high' });
   };
 }
 function openMorning(k) {
@@ -6538,7 +6539,7 @@ function openMorning(k) {
   $('#saveMorning').onclick = () => {
     if (irPick && IRD.unpicked($('#rsheetBody'), ['pm'])) return;
     k.nextMorning = +$('#pm').value;
-    const l = painLight({ ...k, usualMorning: p.usualMorning }, limitOf(p));
+    const l = painLight({ ...k, usualMorning: p.usualMorning }, limitOf(p), { quota: isQuota(condOf(p), p) }); // the same rule as the main rehab screen
     if (l.light === 'red') note(p, `Worse the next morning (${k.nextMorning}/10 against a usual ${p.usualMorning}/10).`);
     persist(); closeSheet(); renderRehab();
     say(l.light === 'red' ? 'It\'s more irritated than usual this morning, so go lighter today.' : 'It settled well. Yesterday\'s load looks about right.', { id: 'mn_' + Date.now(), priority: 'high' });

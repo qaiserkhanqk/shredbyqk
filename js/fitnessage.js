@@ -146,9 +146,9 @@ export const retestDue = (tests = [], now = Date.now()) => tests.length > 0 && n
  *  on 25 Dec 2026, so treat the figure as cited, not re-checked. The study was of male firefighters. */
 export function pushupNote(n) {
   if (!(n >= 0)) return null;
-  if (n > 40) return { level: 'great', text: 'Over 40: men in this range had 96% fewer heart events over 10 years than those under 10.' };
-  if (n >= 11) return { level: 'ok', text: `${n}: every step towards 40 counts. Men doing over 40 had 96% fewer heart events than those under 10.` };
-  return { level: 'low', text: `${n}: a good one to build. Men doing 10 or fewer had the most heart events in the study.` };
+  if (n > 40) return { level: 'great', text: 'Over 40. In one study of male firefighters, this group had far fewer heart events over 10 years. It shows a link, not a promise.' };
+  if (n >= 11) return { level: 'ok', text: `${n}: every step towards 40 counts.` };
+  return { level: 'low', text: `${n}: a good one to build.` };
 }
 
 /** Sit-and-rise score, 0–10 (Brito et al. 2012, doi:10.1177/2047487312471759; the bands 8 to 10, 4 to 7.5 and under 4

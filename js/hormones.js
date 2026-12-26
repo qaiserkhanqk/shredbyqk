@@ -69,6 +69,9 @@ export function merge(store, rows) {
   h.temps = [...temps.values()].sort((a, b) => a.date.localeCompare(b.date));
   return h;
 }
+/** For the backup file (26 Dec 2026): what she typed only. Readings from Apple Health stay in Apple Health and are read again
+ *  after a restore. A positive pregnancy test is only ever read from Apple Health here, so it is left out too. */
+export const withoutHealth = (store = {}) => ({ ...store, strips: (store.strips || []).filter(x => x.source !== 'health'), temps: (store.temps || []).filter(x => x.source !== 'health'), pregnancy: null });
 /** Typed by her: { date, kind: 'lh'|'pdg', result }. */
 export function addStrip(store, { date, kind, result }) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !STRIP_KINDS[kind] || !STRIP_RESULTS[result]) return { ok: false, store };

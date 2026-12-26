@@ -414,7 +414,7 @@ function restoreInputs(saved) {
 }
 
 /* ---------- Sections ---------- */
-const banner = () => `<p class="cy-banner">Prototype. Estimates are not clinically validated. Use demo data, not real client data.</p>`;
+const banner = () => `<p class="cy-banner">These are estimates, not medical advice. Don't use them for contraception.</p>`;
 
 /* What she chose at sign-up when it was "Not right now" (js/onboarding.js): opens that mode after consent. */
 const onboardIntent = () => { try { return localStorage.getItem('shred_onboard_intent'); } catch { return null; } };

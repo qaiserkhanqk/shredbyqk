@@ -32,7 +32,8 @@ export const MOVEMENT_FLAGS = Object.freeze({
   sportPriority: true, // Performance Lab Develop / Maintain / Monitor / Deprioritize
   pairCapture: true, // two-phone assessment lifecycle, sync checks and approval workflow
   // The set summary's "Reps left in the tank" row guessed reps in reserve from how much the reps slowed. The brief
-  // treats velocity-loss thresholds as research-only until checked for each exercise, so the row is off (15 Dec 2026).
+  // treats velocity-loss thresholds as research-only until checked for each exercise, so the row was off (15 Dec 2026).
+  // 26 Dec 2026: on, because QK asked for every feature on; the row says "rough guess".
   videoRir: true,
   rehabResults: true, //  "What could we check? / next step / when again" page after a rehab movement check (ON 15 Dec 2026, QK)
   athleteReceipt: true, // the athlete's plain-words receipt in Performance Lab (status until approved, then lines)
