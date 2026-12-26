@@ -232,6 +232,9 @@ import * as walkMod from './walk-rewards.js';
 import { initReport, renderReport, weeklyTick } from './report-ui.js';
 import { buildReport, lastWeekStart, mondayMoment, nextMondayMorning } from './report.js';
 let labUI = null;
+// 26 Dec 2026 (launch audit M15): video deletions the server has not confirmed are asked for again.
+const finishDeletes = () => { if ((S.deep?.kept || []).some(k => k.del)) import('./deep-ui.js').then(m => m.retryDeletes({ S, persist: () => persist() })).catch(() => {}); };
+setTimeout(finishDeletes, 8000); window.addEventListener('online', finishDeletes);
 const perflabMod = () => import('./perflab-ui.js').then(m => { m.initPerfLab({ S, persist: () => persist(), toast: t => toast(t), cloud: () => cloud, maxTest: () => TG.maxTestAllowed(S) }); return m; });
 const labMod = () => (labUI ||= retryImport(import('./lab-ui.js'), () => { labUI = null; }).then(m => { m.initLab({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o), cloud: () => cloud }); return m; }));
 import * as volume from './volume.js';
