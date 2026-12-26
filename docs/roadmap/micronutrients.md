@@ -4,11 +4,11 @@
 list. No score is given: a department is "built out" when every gap code can close is closed and tested, and the rest
 is listed under **Needs QK**.
 
-**Status: merged into `claude/five-star` (25 Dec 2026, cache v334); not yet "built out": two small look-ups remain (cornflakes, whey).** Everything else that code can close without an outside
+**Status: built out (26 Dec 2026). Merged into `claude/five-star`.** Everything that code can close without an outside
 account, a licensed data file or a clinician is built and tested (rounds 1 and 2, both 25 December), behind seven
-switches that are off and wait for QK (section 7). What remains for code: the USDA rows for cornflakes and whey powder
-(section 6, item 3). The USDA's free look-up allowance ran out on 25 December, tried three times, so they were not
-opened and nothing was written from memory. The rest of what is left needs a person or a file (sections 6 and 7).
+switches that are off and wait for QK (section 7). The last two look-ups (cornflakes and whey powder) were done on
+26 December: no USDA row agrees with the app's own figures for either, so both stay "not in our data" and a test holds
+that (section 4.6). The rest of what is left needs a person or a file (sections 6 and 7).
 
 ## 1. What was already there (read from the code on 25 Dec)
 
@@ -207,8 +207,15 @@ Round 1 guessed "about 15" could be added. Six could be matched to one USDA row.
   sausage, fish (rohu or sole), mixed vegetables, masala. Adding one would mean averaging or picking for the member,
   which the build rule forbids. A dietitian can choose one row for each.
 - **Granola:** the only USDA row with matching figures is a granola bar, not loose granola. Left out.
-- **Cornflakes and whey powder:** not looked up. The USDA's free look-up allowance ran out for the day. Cornflakes
-  also has vitamins added in the US, so most of its rows would have to be left out anyway.
+- **Cornflakes and whey powder:** looked up on 26 Dec 2026 (USDA FoodData Central search, SR Legacy only). No row
+  passes the build rule (energy within 6%, protein and fat within 1.5 g of the app's own row), so neither has a row:
+  - Cornflakes (app: 357 kcal, 7.5 g protein, 0.4 g fat): the only cornflakes row is "Cereals ready-to-eat, RALSTON
+    Corn Flakes" (FDC 174648): 384 kcal, 5.9 g, 0.91 g. It also has iron and vitamins added (iron 19.4 mg per 100 g),
+    which a box sold in Pakistan or the UAE may not match.
+  - Whey powder (app: 400 kcal, 80 g, 6 g): "Beverages, Protein powder whey based" (FDC 173180): 352, 78.1, 1.56;
+    "Whey protein powder isolate" (FDC 173177): 359, 58.1, 1.16; "ABBOTT, EAS whey protein powder" (FDC 173167):
+    385, 66.7, 5.13. None agrees.
+  Held by `tests/micros.test.mjs`. A dietitian can choose a row, or the member's own tub or box label can be the source.
 - **From Indian or label sources, no USDA row:** paneer, khoya, bajra, tinda, gur, chana dal, soya chunks, qurut, date
   syrup, cane juice, halloumi, burrata, mascarpone, açaí, vermicelli. These need the Pakistan or Indian table as a file.
 
@@ -278,12 +285,12 @@ related unit files (the one failure was the same `domaintrain-nutrition` speed c
 
 ## 6. Still missing
 
-Only item 3 can be closed by code alone (two look-ups on another day). The rest needs a person or a file.
+Nothing here can be closed by code alone. Each item needs a person or a file.
 
 1. **Local foods with no figures** (paneer, khoya, rohu, gur, bajra and the others in 4.6): needs the Pakistan or
    Indian food composition table as a file.
 2. **Blended ingredients** (liver, kidney, cheese, berries, sausage, fish): a dietitian picks the USDA row for each.
-3. **Cornflakes and whey powder:** one look-up each on another day, then the dietitian's view on added vitamins.
+3. **Cornflakes and whey powder:** looked up on 26 Dec; no USDA row matches (4.6). A dietitian picks a row, or the label is used.
 4. **Vitamins and minerals of packaged food other than salt:** labels do not carry them, so there is no source.
 5. **A native reader for the Urdu** (4.4) before `microsUrdu` is switched on.
 6. **A clinician** before `suppCheckFullFood` is switched on (4.7).
