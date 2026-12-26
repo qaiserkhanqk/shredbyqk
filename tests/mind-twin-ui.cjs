@@ -123,6 +123,39 @@ PARTS.focus = async b => {
   await p.done();
 };
 
+// Item 5: "Review my body" → "Attention practice (in Mind)" lands on the practice card, ready to start, and changes no preference.
+PARTS.shortcut = async b => {
+  const p = await phone(b), KEY = 'shred-mind-view', view = () => p.evaluate(k => localStorage.getItem(k), KEY);
+  await p.edit(S => { S.food = S.food || {}; S.food.steps = {}; for (let i = 1; i <= 20; i++) { const d = new Date(Date.now() - i * 864e5); S.food.steps[`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`] = 5000 + i * 40; } }); // with no records at all the review has nothing to show
+  await p.evaluate(() => { window.__audioMade = 0; const A = window.AudioContext; window.AudioContext = function (...a) { window.__audioMade++; return new A(...a); }; });
+  const review = async () => { await p.evaluate(() => window.__shred.tab('progress')); await p.waitForSelector('[data-twin-entry]', { state: 'attached', timeout: 15000 }); await p.evaluate(() => document.querySelector('[data-twin-entry]').click()); await p.waitForTimeout(300); };
+  const go = async () => { await review(); if (await p.$('.twin-dialog [data-twin="yes"]')) await p.click('.twin-dialog [data-twin="yes"]');
+    await p.waitForFunction(() => document.querySelector('.twin-host')?.shadowRoot?.querySelector('#footLinks button'), null, { timeout: 15000 });
+    await p.evaluate(() => [...document.querySelector('.twin-host').shadowRoot.querySelectorAll('#footLinks button')].find(x => /Attention practice/.test(x.textContent)).click());
+    await p.waitForSelector('[data-twin-practice]', { state: 'attached', timeout: 15000 }); await p.waitForTimeout(1200); };
+  const landed = () => p.evaluate(() => { const s = document.querySelector('#twp-go'), r = s?.getBoundingClientRect(); return { shown: !!s?.checkVisibility?.() && r.height > 0, inView: !!r && r.top >= 0 && r.bottom <= innerHeight, focus: document.activeElement === s, cue: document.querySelector('#twp-cue')?.textContent, pressed: document.querySelector('.mind-seg [aria-pressed=true]')?.dataset.mindview }; });
+  const good = x => x.shown && x.inView && x.focus && x.cue === 'Ready for six cues' && x.pressed === 'brain';
+  await review(); check('consent not given: no practice shortcut is offered, only the question', !!(await p.$('.twin-dialog [data-twin="yes"]')) && !(await p.$('.twin-host')));
+  await p.click('.twin-dialog [data-twin="no"]');
+  check('the test starts as a first visit (no remembered view)', (await view()) === null, await view());
+  await go(); let x = await landed();
+  check('first visit: the card is on screen, Start has the focus, nothing started', good(x), JSON.stringify(x));
+  check('…no sound was made and no view was remembered', (await p.evaluate(() => window.__audioMade)) === 0 && (await view()) === null, await view());
+  await p.keyboard.press('Enter'); await p.waitForTimeout(150); check('Enter starts it', /Left|Right/.test(await p.textContent('#twp-cue')), await p.textContent('#twp-cue'));
+  await p.evaluate(() => window.__shred.tab('today')); await p.evaluate(() => window.__shred.tab('brain')); await p.waitForTimeout(900); x = await landed();
+  check('the next ordinary visit opens the usual view, with no jump to Start', x.pressed === 'mental' && !x.focus, JSON.stringify(x));
+  for (const v of ['mental', 'brain']) {
+    await p.evaluate(() => window.__shred.tab('brain')); await p.click(`.mind-seg [data-mindview=${v}]`); await go(); x = await landed();
+    check(`after ${v === 'mental' ? 'Mental Health' : 'Brain Optimisation'}: same landing, and that choice is still the remembered one`, good(x) && (await view()) === v, JSON.stringify([x, await view()]));
+  }
+  await p.context().setOffline(true); await p.click('.mind-seg [data-mindview=mental]'); await go(); x = await landed(); check('offline: same landing', good(x), JSON.stringify(x)); await p.context().setOffline(false);
+  const back = await p.evaluate(() => { const e = [...document.querySelectorAll('#brain .back, #brain [data-back]')].find(n => n.checkVisibility()); e?.click(); return !!e; }); if (!back) await p.goBack().catch(() => {});
+  await p.waitForTimeout(400); check('Back leaves Mind and the card with it', !(await p.$('[data-twin-practice]')) && !(await p.evaluate(() => document.querySelector('#brain').classList.contains('on'))), String(back));
+  await p.evaluate(() => { window.__shred.S.profile.ageBand = 'under18'; window.__shred.S.profile.age = 15; window.__shred.tab('today'); window.__shred.tab('progress'); }); await p.waitForTimeout(500);
+  check('under 18: the review and its shortcut are not offered', !(await p.$('[data-twin-entry]')));
+  await p.done();
+};
+
 (async () => {
   const b = await launch();
   for (const [k, f] of Object.entries(PARTS)) { if (process.env.PART && process.env.PART !== k) continue; console.log(`--- ${k}`); try { await f(b); } catch (e) { check(`${k} ran to the end`, false, e.message); } }
