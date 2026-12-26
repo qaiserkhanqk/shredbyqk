@@ -17,6 +17,8 @@ import { isDue as bioScanDue } from './bioscan.js';
 import { monthStory } from './winstory.js';
 import { reportRecords } from './compevidence.js';
 import { periodFigures } from './rehab-period.js';
+import { metric, unitFor, approvedFeature } from './report-share.js';
+export { unitFor };
 
 const DAY = 864e5;
 const pad = n => String(n).padStart(2, '0');
@@ -37,17 +39,6 @@ export function isReportDay(S, now = Date.now()) {
   return Math.round((now - since) / DAY) === 29 && !S.dayBrain?.reports?.[monthKey(now)];
 }
 
-/** A metric with its change vs last month. better: 'up' | 'down' | null (null = no good or bad direction). */
-/** ' weeks' after 1 (or -1) reads ' week': '+1 week', '1 day', '1 session'. Other units are left as they are. */
-const SINGULAR = { ' weeks': ' week', ' days': ' day', ' sessions': ' session', ' runs': ' run', ' nights': ' night', ' hairs': ' hair' };
-export const unitFor = (n, unit) => (Math.abs(+n) === 1 && SINGULAR[unit] ? SINGULAR[unit] : unit);
-function metric(label, v, p, { unit = '', better = 'up', fmt = x => x, round = 0 } = {}) {
-  if (v == null) return null;
-  const k = 10 ** round, delta = p == null ? null : Math.round((v - p) * k) / k;
-  const arrow = delta == null || delta === 0 ? '→' : delta > 0 ? '↑' : '↓';
-  const good = delta == null || !better || delta === 0 ? null : (delta > 0) === (better === 'up');
-  return { label, value: v, prev: p ?? null, delta, unit, arrow, good, text: `${fmt(v)}${unitFor(v, unit)}`, change: delta == null ? 'new' : `${delta > 0 ? '+' : ''}${fmt(delta)}${unitFor(delta, unit)}` };
-}
 const keepReal = ms => ms.filter(Boolean);
 /**
  * "Strongest month yet" only when it really is: more sessions completed than EVERY earlier month the app knows about
@@ -284,15 +275,14 @@ export function shareLines(r) {
  * summary line, the coach line, notes, weight or calories. The full report stays a separate private save (PDF). */
 export const SHAREABLE = Object.freeze(['training', 'form', 'cardio', 'nutrition', 'habits', 'biomech']);
 export const NEVER_SHARE = Object.freeze(['mind', 'recovery', 'cycle', 'bloods', 'rehab', 'skin', 'hair']); // health-sensitive: private only
-const PRIVATE_METRIC = /weight|kcal|calorie|body fat|waist/i;
 export function shareCard(r, { areas = ['training'] } = {}) {
   const pick = areas.filter(a => SHAREABLE.includes(a) && !NEVER_SHARE.includes(a));
   const lines = [`Shred · ${r.title}`], used = [];
   for (const f of r.features || []) {
     if (!pick.includes(f.id)) continue;
-    const ms = [f.headline, ...(f.metrics || [])].filter((m, i, a) => m && !PRIVATE_METRIC.test(`${m.label} ${m.text}`) && a.findIndex(x => x?.label === m.label) === i).slice(0, 2);
+    const card = approvedFeature(f, { social: true }), ms = card ? card.metrics.slice(0, 2) : []; // approved figures only, wording rebuilt (js/report-share.js)
     if (!ms.length) continue;
-    used.push(f.id); lines.push(f.title, ...ms.map(m => `• ${m.label}: ${m.text}`));
+    used.push(f.id); lines.push(card.title, ...ms.map(m => `• ${m.label}: ${m.text}`));
   }
   return { lines, areas: used, alt: lines.join('. ') };
 }

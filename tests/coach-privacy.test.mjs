@@ -23,9 +23,12 @@ check('brain: no stress score, no "stressful" note', !/stress|mood|stressful/i.t
 
 // 2. Monthly report lines.
 const rep = { month: '2026-11', title: 'November', features: [], lines: ['Sessions: 14, up from 10', 'Average stress: 2.8/7, down from 3.4', 'Morning routine days: 20', 'Evening routine days: 18', 'Average pain: 2/10', 'Sukoon sessions: 6', 'Protein days: 18'] };
+// 26 Dec 2026, deliberate change (Mind and Twin brief, item 6): this used to expect the two harmless sentences to be
+// copied. No saved sentence is copied any more; the coach's lines are made from approved figures (js/report-share.js).
 const lines = coachReport(rep).lines;
-check('report: training and food lines stay', lines.includes('Sessions: 14, up from 10') && lines.includes('Protein days: 18'), lines);
-check('report: stress, skin routine, rehab pain and Sukoon lines are dropped', lines.length === 2, lines);
+check('report: no saved sentence is copied, harmless or private', lines.length === 0, lines);
+const typed = coachReport({ ...rep, features: [{ id: 'training', title: 'Training', headline: { label: 'Sessions', value: 14, prev: 10, text: '14' }, metrics: [] }, { id: 'nutrition', title: 'Nutrition', headline: { label: 'Days logged', value: 18, prev: null, text: '18' }, metrics: [] }] }).lines;
+check('report: training and food still reach the coach, from their figures', JSON.stringify(typed) === JSON.stringify(['Sessions: 14, +4', 'Days logged: 18']), typed);
 
 // 3. Weekly snapshot.
 const w = coachWeek({ week: '2026-W49', days: 4, kg: 5200, stress: 3.1, calm: 5, sleep: 7.1 });

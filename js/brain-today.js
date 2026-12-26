@@ -22,6 +22,7 @@ import * as BL from './bodyload.js';
 import { forCoach } from './decision.js';
 import { todayKey } from './opportunity.js';
 import { activityGate } from './activity-gate.js';
+import { approvedFeature, approvedLines } from './report-share.js';
 
 const DAY = 864e5;
 export function state(S, now = Date.now()) {
@@ -303,11 +304,11 @@ export function forSync(S, d) {
  * habits and biomechanics. Never cycle, mood, Apple Health sleep or HRV, bloods, skin, hair or rehab (rehab has its own
  * opt-in share). Summary lines that mention any of those are dropped. The phone keeps the full private report. */
 export const COACH_REPORT_FEATURES = Object.freeze(['training', 'form', 'cardio', 'nutrition', 'habits', 'biomech']);
-const COACH_LINE_DENY = /sleep|wake|mood|mind|stress|calm|sukoon|worr|anxi|cycle|period|cramp|pregnan|skin|routine|breakout|hair|blood|marker|ferritin|hrv|heart|rehab|pain|family|weight change/i;
 export function coachReport(rep) {
-  if (!rep) return null;
-  const features = (rep.features || []).filter(f => COACH_REPORT_FEATURES.includes(f.id)).map(f => ({ id: f.id, title: f.title, headline: f.headline, metrics: f.metrics }));
-  return { month: rep.month, title: rep.title, lines: (rep.lines || []).filter(l => !COACH_LINE_DENY.test(l)), features };
+  if (!rep || !/^\d{4}-(0[1-9]|1[0-2])$/.test(rep.month || '')) return null;
+  // 26 Dec 2026: built from approved typed figures only (js/report-share.js). Saved sentences are never copied.
+  const features = (rep.features || []).filter(f => COACH_REPORT_FEATURES.includes(f?.id)).map(f => approvedFeature(f)).filter(Boolean);
+  return { month: rep.month, title: new Date(+rep.month.slice(0, 4), +rep.month.slice(5) - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), lines: approvedLines(features), features };
 }
 /** What goes to profiles.brain: today's saved decision (already coach-safe) and the coach copy of the latest report. */
 export function brainForSync(S, opts = {}) {

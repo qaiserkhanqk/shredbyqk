@@ -625,6 +625,7 @@ const SHELL = [
   'js/gut-ui.js',
   'js/braincheck.js',
   'js/alertness.js', // the two alertness checks, one engine (26 Dec 2026)
+  'js/report-share.js', // approved figures for the coach copy and the social card (26 Dec 2026)
   'js/braincheck-ui.js',
   'js/senses.js',
   'js/senses-ui.js',
