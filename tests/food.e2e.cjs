@@ -604,7 +604,12 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('favourites and recent show when adding', /Favourites/.test(await p.textContent('#foodAdd')) && /Recent/.test(await p.textContent('#foodAdd')));
   await p.click('#foodAdd [data-plus=recipes]'); await p.click('[data-precipe-new]');
   await p.fill('#prName', 'Ammi pulao'); await p.fill('#prServ', '4'); await p.fill('#prSearch', 'chicken'); await p.waitForTimeout(450);
-  await p.click('#foodSheetBody [data-padd]'); await p.click('[data-psave=recipe]'); await p.waitForTimeout(150);
+  await p.click('#foodSheetBody [data-padd]');
+  // 26 Dec 2026 (Brief 01 section 2D, deliberate test change): a recipe with no oil row now asks whether any was used,
+  // and is kept as a draft (not counted) until that is answered. This cook used none, so she says so, then saves.
+  check('a recipe with no oil row asks about oil, and would only be a draft until answered', /Oil or ghee in the pot\?/.test(await p.textContent('#foodSheetBody')) && /Save as a draft/.test(await p.textContent('[data-psave=recipe]')));
+  await p.click('#foodSheetBody [data-key="proil"] [data-v="none"]'); await p.waitForTimeout(100);
+  await p.click('[data-psave=recipe]'); await p.waitForTimeout(150);
   check('recipe saved with kcal a plate', /Ammi pulao/.test(await p.textContent('#foodSheetBody')) && /kcal · P \d+ g a plate · makes 4/.test(await p.textContent('#foodSheetBody')));
   await p.click('[data-precipe-log]'); await p.waitForTimeout(150);
   check('log a plate of your recipe', /Ammi pulao/.test(await p.textContent('#foodLog')));
