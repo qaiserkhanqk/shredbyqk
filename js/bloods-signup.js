@@ -14,7 +14,7 @@ import { coverage, coverageLine } from './bloods-coverage.js';
 export const SIGNUP_MARKERS = Object.freeze(['hb', 'ferritin', 'vitd', 'b12', 'hba1c', 'glucose', 'chol', 'ldl', 'hdl', 'tg', 'hscrp', 'tsh', 'alt', 'creat', 'egfr']);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = q => document.querySelector(q);
-let X = null, open = false, found = [], keep = new Set(), day = '', note = '';
+let X = null, open = false, found = [], keep = new Set(), day = '', note = '', mine = false;
 
 /** x: { S(), persist(), next(), toast(t) } */
 export function initBloodsSignup(x) {
@@ -24,6 +24,9 @@ export function initBloodsSignup(x) {
   root.addEventListener('change', onChange);
   render();
 }
+// 26 Dec 2026 (launch audit E01): results read from a report are saved only after she says the report is hers. Ticking the
+// values is a different check. Results she typed herself do not ask.
+const fromReport = () => found.some((f, i) => keep.has(i) && f.entry?.via !== 'typed');
 const canScan = () => !!globalThis.Capacitor?.Plugins?.TextScan;
 
 /** 23 Dec 2026 (female brief, Layer 2): sign-up offers NO test list. This step can come before the health question,
@@ -52,12 +55,13 @@ export function render() {
     ${found.length ? `<div class="stack" id="obbReview" style="gap:6px"><span class="eyebrow">Check each result</span>
       <p class="muted small" style="margin:0">Tick each one that matches your report. Nothing is saved until you tick it.</p>
       <label class="field">Sample date<input id="obbDate" type="date" value="${esc(day)}" max="${B.dayKey(Date.now())}"></label>
-      ${found.map((f, i) => `<label class="lg-found"><input type="checkbox" data-obbkeep="${i}" ${keep.has(i) ? 'checked' : ''} aria-label="${esc(f.name)} ${f.value} ${esc(f.unit)} matches my report"><span><b>${esc(f.name)}</b> <span class="data">${f.value} ${esc(f.unit)}</span></span></label>`).join('')}</div>` : ''}
-    <button type="button" class="cta" data-obb="save" ${n && day ? '' : 'disabled'}>${n ? `Save ${n} and continue` : 'Tick a result to save'}</button>
+      ${found.map((f, i) => `<label class="lg-found"><input type="checkbox" data-obbkeep="${i}" ${keep.has(i) ? 'checked' : ''} aria-label="${esc(f.name)} ${f.value} ${esc(f.unit)} matches my report"><span><b>${esc(f.name)}</b> <span class="data">${f.value} ${esc(f.unit)}</span></span></label>`).join('')}
+      ${fromReport() ? `<label class="check small"><input type="checkbox" id="obbMine" ${mine ? 'checked' : ''}> This report is mine: these are my own results</label>` : ''}</div>` : ''}
+    <button type="button" class="cta" data-obb="save" ${n && day && (mine || !fromReport()) ? '' : 'disabled'}>${n && !mine && fromReport() ? 'Say whose report this is' : n ? `Save ${n} and continue` : 'Tick a result to save'}</button>
   </div>`;
 }
 const setFound = (xs, msg = '') => {
-  found = [...found, ...xs]; note = msg;
+  found = [...found, ...xs]; note = msg; if (xs.length) mine = false; // another report: asked again
   day ||= xs.find(x => x.date)?.date || '';
   render();
 };
@@ -73,6 +77,7 @@ async function fromLines(lines, { name = '', pages = 0, textPages = null } = {})
 }
 async function onChange(e) {
   if (e.target.id === 'obbId') { $('#obbUnit').innerHTML = B.marker(e.target.value).units.map(u => `<option>${esc(u)}</option>`).join(''); return; }
+  if (e.target.id === 'obbMine') { mine = e.target.checked; render(); return; }
   if (e.target.id === 'obbDate') { day = e.target.value; render(); return; }
   if (e.target.matches('[data-obbkeep]')) { const i = +e.target.dataset.obbkeep; e.target.checked ? keep.add(i) : keep.delete(i); render(); return; }
   if (e.target.id === 'obbPdf' && e.target.files?.[0]) {
@@ -109,12 +114,13 @@ async function onClick(e) {
   }
   if (b.dataset.obb === 'save') {
     const at = day ? new Date(day + 'T12:00').getTime() : null; if (!at || !keep.size) return;
+    if (fromReport() && !mine) { note = 'Tick that this report is yours first.'; return render(); }
     if (B.futureDay(at)) { note = B.FUTURE_DATE; return render(); } // 26 Dec 2026 (audit T08)
     const S = X.S(), lg = (S.longevity ||= {});
     const xs = found.filter((_, i) => keep.has(i)).map(f => ({ via: 'report', ...f.entry, at })); // via: typed or read from the report (18 Dec 2026, L1)
     const mg = B.mergeResults(lg.bloods || [], xs); lg.bloods = mg.log;
     (lg.reports ||= []).push({ at, savedAt: Date.now(), n: xs.length, added: mg.added, signup: true }); lg.lastReportAt = Date.now();
     lg.signup = { at: Date.now(), choice: 'upload', n: xs.length };
-    open = false; found = []; keep = new Set(); note = ''; X.persist(); X.toast(`${xs.length} result${xs.length === 1 ? '' : 's'} saved.`); return X.next();
+    open = false; found = []; keep = new Set(); note = ''; mine = false; X.persist(); X.toast(`${xs.length} result${xs.length === 1 ? '' : 's'} saved.`); return X.next();
   }
 }

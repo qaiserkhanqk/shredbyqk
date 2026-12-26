@@ -115,6 +115,15 @@ export function addRow(draft, ci, { id, value = '', unit = '', q = '', labLow = 
   const row = { rid: 'm' + n, id, name: m.name, line: '', rawValue: '', value: String(value), unit: unit || '', q, labLow: String(labLow), labHigh: String(labHigh), uncertain: unit ? [] : ['no-unit'], ok: false, manual: true };
   c.rows.push(row); return row;
 }
+/**
+ * 26 Dec 2026 (launch audit E01): a report with no name printed on it (or none the app could read) says nothing about
+ * whose it is. She has to say it is hers (draft.ownerSaid, her own tick) before anything from it is saved. Ticking the
+ * values is a separate check and never counts as this answer. Results she types with no report open are her own entry.
+ */
+export function ownerNeeded(draft) {
+  if (!draft || draft.members?.length > 1 || draft.patient?.name || draft.ownerSaid === true) return false;
+  return draft.source !== 'manual' || (draft.collections || []).some(c => c.rows.some(r => !r.manual));
+}
 const validDay = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
 /** When a collection was taken, on this phone's clock: the printed time, else midday. */
 export function atOf(col) { const t = /^\d{2}:\d{2}$/.test(col.time || '') ? col.time : '12:00'; return validDay(col.date) ? new Date(`${col.date}T${t}`).getTime() : NaN; }
@@ -169,6 +178,7 @@ export function planSave(log = [], draft, { now = Date.now(), profileName = '' }
   const multi = draft.members?.length > 1, aside = setAside(draft, profileName), asideCi = new Set(aside.map(x => x.ci));
   // One name printed: she confirms it is hers. Several names: one tick cannot cover them all; she says which name is hers.
   if (!multi && draft.patient?.name && !draft.memberOk && !sameName(draft.patient.name, profileName)) problems.push('Confirm this report is yours.');
+  if (ownerNeeded(draft)) problems.push('Say whether this report is yours: no name could be read on it.');
   if (multi && aside.length === draft.collections.length) problems.push('This file has results for more than one person. Say which name is yours.');
   let out = log.slice(), added = 0, same = 0, updated = 0, conflicts = 0, ticked = 0;
   for (const c of draft.collections) {
