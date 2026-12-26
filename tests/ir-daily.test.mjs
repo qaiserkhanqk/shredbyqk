@@ -89,7 +89,7 @@ ok('one call, after the dashboard and the hold notice are drawn, behind the swit
 ok('the card is given today\'s decision and the activity gate, asked again at draw time', /may: DEC\.mayDo\('start-rehab'\)/.test(app) && /gate: gateNow\(\)/.test(app));
 ok('the UI builds no Start of its own: the only Start is the dashboard\'s #rsStart, shown in the ordinary state', !/id="irStart"/.test(ui) && /startBtn\.textContent = tr\('start'\)/.test(ui) && (ui.match(/tr\('start'\)/g) || []).length === 1);
 ok('irDailyCard ships on; the four automation switches ship off', LAUNCH_FLAGS.irDailyCard === true && ['irEpisodes', 'irRoutes', 'irSportLoadRules', 'irService'].every(k => LAUNCH_FLAGS[k] === false && launchFlag(k, { getItem: () => null }) === false));
-ok('the shipped files are in the offline list; the cache name line is untouched by this helper', ['ir-text', 'ir-daily', 'ir-daily-ui', 'ir-care', 'ir-load', 'ir-episodes'].every(f => sw.includes(`'js/${f}.js'`)) && /const CACHE = 'shred-qk-v337';/.test(sw));
+ok('the shipped files are in the offline list; the cache name line is untouched by this helper', ['ir-text', 'ir-daily', 'ir-daily-ui', 'ir-care', 'ir-load', 'ir-episodes'].every(f => sw.includes(`'js/${f}.js'`)) && /const CACHE = 'shred-qk-v338';/.test(sw));
 // tests/sw.test.mjs requires every file in js/ to be in the offline list, so the catalogue, route list and service model
 // are cached. They are never loaded: no file the app runs imports them (also held in tests/ir-catalogue.test.mjs).
 ok('kit fixtures and synthetic data are not shipped to phones', !/synthetic\.mjs|injury-kit|fixtures\//.test(sw));

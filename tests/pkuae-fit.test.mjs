@@ -203,7 +203,7 @@ check('the South Asian lines are the IDF ones, unchanged: 90 cm men, 80 cm women
   check('the week is labelled [J]', /\[J\] 7 days/.test(sw));
   // 2026-12-25: was v333 on the department branch. Batch 4 merged three branches that each add files to the offline
   // list, so the integrator moved the number to v334 once, at merge. The check now pins that number.
-  check('the version number is the one set at the batch-4 merge', /const CACHE = 'shred-qk-v337';/.test(sw)); } // 26 Dec 2026: v337, set when batch 4 joined the injury, female, community and brief work
+  check('the version number is the one set at the batch-4 merge', /const CACHE = 'shred-qk-v338';/.test(sw)); } // 26 Dec 2026: v337, set when batch 4 joined the injury, female, community and brief work
 
 /* ---------- gap 5: air quality is not built (it needs an outside data service) ---------- */
 { const js = ['js/weather.js', 'js/run-guard.js', 'js/brain-signals.js', 'js/outside.js'].map(src).join('\n'), doc = src('docs/roadmap/pakistan-uae.md');
