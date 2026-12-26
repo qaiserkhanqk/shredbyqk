@@ -324,7 +324,7 @@ export const coachParts = p => { if (!p) return p; const { mind, ...rest } = p; 
  */
 /** Age as the server stores it: a whole number 13 to 100, else null (anything else would break the column's check). */
 export function syncAge(age) {
-  const a = Math.round(+age);
+  const a = Math.floor(+age);
   return age != null && age !== '' && Number.isFinite(a) && a >= 13 && a <= 100 ? a : null;
 }
 export async function pushAll(cloud, S, mark = {}) {

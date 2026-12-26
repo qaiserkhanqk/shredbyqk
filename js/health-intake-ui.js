@@ -8,6 +8,7 @@
 import * as HI from './health-intake.js';
 import * as XS from './exercise-safety.js';
 import { conditionOf } from './health-profile.js';
+import { readAge, WHOLE_AGE_TEXT } from './person.js';
 import * as LCU from './lifestage-card-ui.js'; // 23 Dec 2026 (female brief): the "Cycle & life stage" card
 
 let A = null; // { S(), persist(), toast(msg), changed(), today() }
@@ -169,7 +170,7 @@ export function openBodyAsk(done) {
   $('bodyAskLater').onclick = close;
   $('bodyAskForm').onsubmit = e => {
     e.preventDefault(); const vals = {};
-    for (const [k, l, mn, mx] of need) { const v = +$('ba_' + k).value; if (!(v >= mn && v <= mx)) { const er = $('bodyAskErr'); er.hidden = false; er.textContent = k === 'age' && v > 0 && v < 13 ? 'The app is for ages 13 and over.' : `${l.replace(/ \(.*/, '')}: a number from ${mn} to ${mx}.`; $('ba_' + k).focus(); return; } vals[k] = k === 'age' ? Math.round(v) : v; }
+    for (const [k, l, mn, mx] of need) { const v = +$('ba_' + k).value, part = k === 'age' && readAge($('ba_' + k).value).decimal; if (part || !(v >= mn && v <= mx)) { const er = $('bodyAskErr'); er.hidden = false; er.textContent = part ? WHOLE_AGE_TEXT : k === 'age' && v > 0 && v < 13 ? 'The app is for ages 13 and over.' : `${l.replace(/ \(.*/, '')}: a number from ${mn} to ${mx}.`; $('ba_' + k).focus(); return; } vals[k] = v; }
     for (const [k, v] of Object.entries(vals)) {
       if (k === 'weightKg') p.weightKg = v;
       else if (k === 'age') { p.age = v; p.ageSetAt = Date.now(); p.ageBand = v >= 18 ? '18+' : 'under18'; }

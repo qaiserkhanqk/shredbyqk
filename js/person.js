@@ -15,21 +15,35 @@
 //   • age unknown means the stricter under-18 training limits apply (js/youth.js isYouth) [J: stricter of the two].
 export const MIN_AGE = 13, MAX_AGE = 99;
 export const UNDER13_TEXT = 'Shred is for ages 13 and over, so it can\'t build a plan for you yet. A parent, guardian or PE teacher can help you stay active. Nothing you entered has been kept.';
-export const ABOUT_NEED = { both: 'Two answers first: which describes you, and your age.', gender: 'One answer first: which best describes you?', age: 'One answer first: your age. It sets safe training limits.' };
+export const ABOUT_NEED = { both: 'Two answers first: which describes you, and your age.', gender: 'One answer first: which best describes you?', age: 'One answer first: your age. It sets safe training limits.', decimal: 'Use whole years: the age you have already turned.' };
 
-/** Reads a typed age. → { ok, years } | { under13: true } | { empty: true } | { bad: true } */
+export const WHOLE_AGE_TEXT = 'Use whole years: the age you have already turned.';
+/** Reads a typed age. → { ok, years } | { under13: true } | { empty: true } | { bad: true } | { bad: true, decimal: true }
+ *  26 Dec 2026 (launch audit A01): completed years only. It used to round, so 12.7 passed as 13 and 17.7 as an adult. */
 export function readAge(v) {
   if (v === '' || v == null) return { empty: true };
-  const n = Math.round(+v);
+  const n = Math.floor(+v);
+  if (+v > 0 && (typeof v === 'number' ? !Number.isInteger(v) : !/^\s*\d+\s*$/.test(String(v)))) return n < MIN_AGE ? { under13: true } : { bad: true, decimal: true };
   if (!Number.isFinite(n) || n <= 0) return { bad: true };
   if (n < MIN_AGE) return { under13: true };
   if (n > MAX_AGE) return { bad: true };
   return { ok: true, years: n };
 }
-/** What the About step still needs before Next: null, or 'both' | 'gender' | 'age' | 'under13'. */
+/** An age already stored with a decimal: rounded down to completed years, and the sign-up band with it. From a restored
+ *  file it is refused instead: the age is left out and the app asks (an unknown age gets the stricter under-18 limits).
+ *  Returns true when it changed the profile. */
+export function settleAge(p, { restored = false } = {}) {
+  if (!p || p.age == null || p.age === '' || Number.isInteger(+p.age)) return false;
+  const n = Math.floor(+p.age);
+  if (restored || !(n > 0)) { delete p.age; delete p.ageSetAt; delete p.ageBand; return true; }
+  p.age = n; if (p.ageBand) p.ageBand = n >= 18 ? '18+' : 'under18';
+  return true;
+}
+/** What the About step still needs before Next: null, or 'both' | 'gender' | 'age' | 'under13' | 'decimal'. */
 export function aboutMissing({ gender, age } = {}) {
   const a = readAge(age);
   if (a.under13) return 'under13';
+  if (a.decimal) return 'decimal';
   const g = !gender, y = !a.ok;
   return g && y ? 'both' : g ? 'gender' : y ? 'age' : null;
 }

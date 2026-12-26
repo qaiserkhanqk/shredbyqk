@@ -86,6 +86,9 @@ if (require.main === module) {
     console.error('esbuild is not installed here. It is a pinned devDependency (package.json): run  npm ci'); process.exit(1);
   }
   const out = arg('--out', null);
+  // 26 Dec 2026 (launch audit A07): no public page goes out with an unfilled field. --preview is for testing only.
+  const policy = require('./lib/policy-gaps.cjs'), unfinished = policy.siteGaps(path.resolve(arg('--root', path.resolve(__dirname, '..'))));
+  if (unfinished.length) { console.error(policy.refusal(unfinished)); if (!process.argv.includes('--preview')) process.exit(1); console.error('--preview: for testing on this computer only. Do not publish this folder.'); }
   if (!out) { console.error('Usage: node tools/build-site.cjs --out _site [--root <checkout>] [--files-from-disk]'); process.exit(1); }
   const sum = build({ root: arg('--root', path.resolve(__dirname, '..')), out, fromDisk: process.argv.includes('--files-from-disk'), esbuild });
   if (!process.argv.includes('--quiet')) {

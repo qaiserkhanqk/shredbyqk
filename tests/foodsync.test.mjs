@@ -39,7 +39,8 @@ check('deleting a day\'s food sends that day as empty', foodDayRows('u1', S2, NO
 check('sync puts the weekly summary on the profile', calls.filter(x => x.t === 'me').some(x => x.f.food_week?.logged === 7));
 check('sync sends the age so online Muhammad knows it', calls.some(x => x.t === 'me' && x.f.age === 28));
 check('age is sent on its own, so a missing column can\'t break the main profile sync', calls.filter(x => x.t === 'me' && 'age' in x.f).every(x => Object.keys(x.f).length === 1));
-check('syncAge: whole years 13–100, else null', syncAge(28) === 28 && syncAge('31') === 31 && syncAge(29.6) === 30 && syncAge(null) === null && syncAge('') === null && syncAge(12) === null && syncAge(130) === null && syncAge('abc') === null);
+// 26 Dec 2026 (launch audit A01, changed on purpose): completed years, so 29.6 is 29 (it was rounded up to 30).
+check('syncAge: whole years 13–100, else null', syncAge(28) === 28 && syncAge('31') === 31 && syncAge(29.6) === 29 && syncAge(12.7) === null && syncAge(null) === null && syncAge('') === null && syncAge(12) === null && syncAge(130) === null && syncAge('abc') === null);
 { const c2 = []; let failedOnce = false;
   const flaky = { uid: 'u1', upsert: async () => {}, updateMe: async f => { if ('age' in f) { failedOnce = true; throw new Error('column "age" does not exist'); } c2.push(f); } };
   await pushAll(flaky, S, {});

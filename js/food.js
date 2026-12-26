@@ -68,7 +68,7 @@ import { rankHits, usesFrom } from './foodrank.js';
 import * as SUPP from './supplements.js';
 import { mirrorFromSupp, dropNoneIfDeclared } from './health-intake.js';
 import { openBodyAsk } from './health-intake-ui.js';
-import { sexOf } from './person.js';
+import { sexOf, readAge, WHOLE_AGE_TEXT } from './person.js';
 import { entryMicros } from './micros.js'; // 25 Dec 2026: for the supplement check's food figures (switch suppCheckFullFood, off)
 import { initMicros, renderMicros } from './micros-ui.js'; // vitamins and minerals card (22 Dec 2026; rules in js/micros.js)
 import { portionLine } from './micros.js';
@@ -498,6 +498,10 @@ export function initFood(c) {
       if (key === 'dietGoal' && p.dietGoal !== el.value && +p.kcalAdjust) { p.kcalAdjust = 0; adaptState().lastAt = Date.now(); ctx.toast('New goal: the app reset your check-in changes'); }
       // A new cut starts its own clock for diet breaks; leaving the cut ends any break.
       if (key === 'dietGoal' && p.dietGoal !== el.value) { if (el.value === 'lose') adaptState().cutStart = Date.now(); if (p.dietBreak) endBreak({ profile: p, adapt: adaptState() }); }
+      if (key === 'age') { // 26 Dec 2026 (launch audit A01): completed years, 13 or over, as everywhere else
+        const a = readAge(el.value); if (!a.ok && !a.empty) { el.value = p.age ?? ''; return ctx.toast(a.under13 ? 'Shred is for ages 13 and over.' : a.decimal ? WHOLE_AGE_TEXT : 'Age: a number from 13 to 99.'); }
+        p.age = a.years; p.ageSetAt = a.ok ? Date.now() : undefined; if ($('#pAge')) $('#pAge').value = a.years || ''; ctx.persist(); return renderFood();
+      }
       p[key] = el.value;
       if (key === 'sex') { p.sexGiven = !!el.value; if (!el.value) { p.sex = 'male'; if (p.gender === 'woman' || p.gender === 'man') p.gender = 'other'; } } // chosen by the person (js/person.js)
       if (key === 'dietStyle') (p.asked ||= {}).diet = Date.now(); // answered here: Home never asks it again (js/laterq.js)

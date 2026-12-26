@@ -1,4 +1,4 @@
-// Makes the copy of the app that goes on the web (build 2, backend, 23 Dec 2026): node tools/build-web.mjs [out-folder]
+// Makes the copy of the app that goes on the web (build 2, backend, 23 Dec 2026): node tools/build-web.mjs [out-folder] [--preview]
 //
 // Why: on a weak signal the first open is limited by how much must be downloaded (docs/audit/2026-12-22/
 // build2-backend.md has the measurements). Nearly a third of the app's JavaScript, once compressed, is comments and
@@ -14,10 +14,15 @@ import { join, relative } from 'node:path';
 import { gzipSync, brotliCompressSync, constants as Z } from 'node:zlib';
 import { strip, stripCss } from './lib/strip-js.mjs';
 import { buildIdFrom } from '../js/build.js';
+import policy from './lib/policy-gaps.cjs';
 
 const root = new URL('..', import.meta.url).pathname;
-const out = (process.argv[2] ? (process.argv[2].startsWith('/') ? process.argv[2] : join(process.cwd(), process.argv[2])) : join(root, 'dist')).replace(/\/?$/, '/');
+const preview = process.argv.includes('--preview'), to = process.argv.slice(2).find(a => !a.startsWith('--'));
+const out = (to ? (to.startsWith('/') ? to : join(process.cwd(), to)) : join(root, 'dist')).replace(/\/?$/, '/');
 if (out === root || root.startsWith(out)) { console.error('refusing to build over the repository itself'); process.exit(1); }
+// 26 Dec 2026 (launch audit A07): no public page goes out with an unfilled field. --preview makes a copy for testing only.
+const unfinished = policy.siteGaps(root);
+if (unfinished.length) { console.error(policy.refusal(unfinished)); if (!preview) process.exit(1); console.error('--preview: made for testing on this computer only. Do not publish this folder.'); }
 // The whole site. sw.js lists what the phone keeps; every one of those must be among these (checked below).
 const ITEMS = ['index.html', 'coach.html', 'privacy.html', 'manifest.webmanifest', 'sw.js', 'app-status.json', '_headers', 'css', 'js', 'vendor', 'models', 'audio', 'icons', 'img', 'data', 'print', 'media', 'fonts'];
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
@@ -43,5 +48,5 @@ if (shell.length < 300) bad.push(`sw.js lists only ${shell.length} files: the li
 const missing = shell.filter(p => !existsSync(out + p)); if (missing.length) bad.push(`files the service worker keeps are missing from the build: ${missing.slice(0, 8).join(', ')}`);
 if (bad.length) { console.error('BUILD FAILED\n' + bad.join('\n')); rmSync(out, { recursive: true, force: true }); process.exit(1); }
 const kb = x => Math.round(x / 1024);
-writeFileSync(out + 'build.json', JSON.stringify({ build, stripped: true }) + '\n');
+writeFileSync(out + 'build.json', JSON.stringify({ build, stripped: true, ...(unfinished.length ? { publish: false } : {}) }) + '\n');
 console.log(`${relative(process.cwd(), out) || out} ready (${build}): ${n} files stripped; app code ${kb(tot.before.raw)} -> ${kb(tot.after.raw)} kB, gzip ${kb(tot.before.gz)} -> ${kb(tot.after.gz)} kB, brotli ${kb(tot.before.br)} -> ${kb(tot.after.br)} kB`);

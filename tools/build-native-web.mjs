@@ -3,7 +3,13 @@
 import { cpSync, rmSync, mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { buildIdFrom } from '../js/build.js';
 import { isRetiredPath } from '../js/asset-registry.js';
+import policy from './lib/policy-gaps.cjs';
 const root = new URL('..', import.meta.url).pathname, out = root + 'www/';
+// 26 Dec 2026 (launch audit A07): a build for the App Store, TestFlight or Google Play must use --store, which refuses
+// while a public page has an unfilled field. Without it this is the owner's own copy, for a phone plugged into this
+// computer: it is made, and the app itself calls the policy a draft.
+const unfinished = policy.siteGaps(root);
+if (unfinished.length) { console.error(policy.refusal(unfinished)); if (process.argv.includes('--store')) process.exit(1); console.error('Made for your own phone only. Do not send this build to a store.'); }
 rmSync(out, { recursive: true, force: true }); mkdirSync(out);
 // Every page the app links to must be here, or the link opens a blank "no such file" page in the store app.
 // img/: exercise pictures (RepDB, js/library-img.js), 2026-12-11.
@@ -28,5 +34,5 @@ if (!process.argv.includes('--csp')) {
 // Its cache name is still the one build ID (R2, 18 Dec 2026): written to www/build.json for diagnostics (js/build.js).
 const build = buildIdFrom(readFileSync(root + 'sw.js', 'utf8'));
 if (!build) { console.error('sw.js has no CACHE line: cannot stamp the build'); process.exit(1); }
-writeFileSync(out + 'build.json', JSON.stringify({ build }) + '\n');
+writeFileSync(out + 'build.json', JSON.stringify({ build, ...(unfinished.length ? { publish: false } : {}) }) + '\n');
 console.log(`www/ ready (${build}): ${items.filter(i => existsSync(root + i)).join(', ')}`);

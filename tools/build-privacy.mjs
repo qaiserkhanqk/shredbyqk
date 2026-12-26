@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import policyGaps from './lib/policy-gaps.cjs'; // 26 Dec 2026 (launch audit A07)
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const md = fs.readFileSync(path.join(ROOT, 'docs/PRIVACY-POLICY.md'), 'utf8');
 const body = md.slice(md.indexOf('<!-- PUBLIC-START -->') + 21, md.indexOf('<!-- PUBLIC-END -->')).trim();
@@ -25,6 +26,12 @@ export function toHtml(text) {
   flushPara(); flushList();
   return out.join('\n');
 }
+// While a field is unfilled the page says it is a draft, and so do the app's links to it. Both go by themselves once the
+// document has no [BRACKETS] left.
+export const gaps = policyGaps.gapsIn(body, { strict: true }), draft = gaps.length > 0;
+const DRAFT_NOTE = '<p class="note" id="policyDraft" role="note"><b>This is a draft, not the final policy.</b> Details shown in square brackets are not filled in yet.</p>\n';
+/** index.html with its "(draft)" words shown or hidden. */
+export const markLinks = (page, isDraft) => page.replace(/<span data-policy-draft( hidden)?>/g, isDraft ? '<span data-policy-draft>' : '<span data-policy-draft hidden>');
 const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -32,6 +39,7 @@ const html = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#060708">
   <title>Privacy policy</title>
+  <meta name="policy-state" content="${draft ? 'draft' : 'final'}">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <!-- Built by tools/build-privacy.mjs from docs/PRIVACY-POLICY.md. Edit the document, not this file.
        No web fonts or scripts from other sites: the page works offline (sw.js SHELL) and sends nothing anywhere. -->
@@ -49,7 +57,7 @@ const html = `<!doctype html>
   <a class="linkbtn back" href="./" id="privacyBack">‹ Back to the app</a>
   <span class="eyebrow">Privacy</span>
   <h1 class="display h1">Privacy policy</h1>
-${toHtml(body)}
+${draft ? DRAFT_NOTE : ''}${toHtml(body)}
 </div>
 <script>if (location.hash === '#in-app') document.documentElement.classList.add('in-app');</script>
 </body>
@@ -57,5 +65,6 @@ ${toHtml(body)}
 `;
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   fs.writeFileSync(path.join(ROOT, 'privacy.html'), html);
-  console.log('privacy.html written');
+  const index = path.join(ROOT, 'index.html'), was = fs.readFileSync(index, 'utf8'), now = markLinks(was, draft); if (now !== was) fs.writeFileSync(index, now);
+  console.log(draft ? `privacy.html written as a DRAFT. Not filled in yet:\n${gaps.map(g => `  - ${g}`).join('\n')}` : 'privacy.html written');
 }

@@ -407,6 +407,7 @@ const $$ = s => [...document.querySelectorAll(s)];
 // 2026-12-03). The web version keeps pinch-zoom for people who need it.
 try { if (window.Capacitor?.isNativePlatform?.()) document.querySelector('meta[name=viewport]')?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'); } catch { /* no native bridge */ }
 let S = store.load();
+PERSON.settleAge(S.profile); // 26 Dec 2026 (audit A01): an age saved with a decimal is rounded down to completed years
 ensureResultIds(S.longevity?.bloods); // 26 Dec 2026 (audit T09): every saved blood result gets its lasting ID once; a restored file passes here too
 retireLegacyFlags(); // QK Atlas and the skin cross-section are retired (19 Dec 2026): old switches and the ?atlas=1 tab latch are cleared
 setAgeSource(() => S.profile); // js/aigate.js: AI-server features (Gemini) are for 18 and over
@@ -4296,7 +4297,7 @@ if (cloud) {
   $('#clDelete').onclick = async () => {
     if (!confirm('Delete your coach account? This deletes your account and everything stored with it on the coach server: training, food, check-ins, chats, scores and shared rehab records. It cannot be undone. Data on this phone is not deleted.')) return;
     try { await cloud.deleteAccount(); dropPush(null); leaveCoachMsgs(); S.cloud = {}; S.serviceExit = { at: Date.now() }; /* the member's own explicit exit (js/usage.js reportState) */ persist(); renderCoachLink(); toast('Your coach account and its data on the server are deleted.'); }
-    catch (err) { toast(`Couldn't delete it just now (${err.message}). Try again, or email us from the privacy policy.`); }
+    catch (err) { toast(`Couldn't delete it just now (${err.message}). Try again${document.querySelector('[data-policy-draft]:not([hidden])') ? ' in a little while' : ', or email us from the privacy policy'}.`); }
   };
   if (cloud.signedIn && !S.cloud?.coach && !S.ownerUid) { cloud.signOut(); S.cloud = {}; persist(); } // 26 Dec 2026 (audit E09): the app stopped between the code and the ownership step, so she signs in again and is asked
   if (cloud.signedIn && S.cloud?.coach && !S.ownerUid) { S.ownerUid = cloud.uid; persist(); } // accounts from before this check own the data they made
@@ -7551,7 +7552,7 @@ $('#profileCycle').onchange = e => { setFlag('cycleTracking', e.target.checked);
 bindAbout({ onCycleSetup: (cur, k, v) => cycleSetup.nextSetup(cur, k, v) });
 /** Applies the answers when they tap Next. Returns where to go, or null if they skipped or left a question open. */
 function applyAbout() {
-  const yrs = Math.round(+$('#aboutYears')?.value); if (yrs >= 13 && yrs <= 99) { about.years = yrs; if (S.profile.age !== yrs) S.profile.ageSetAt = Date.now(); S.profile.age = yrs; $('#pAge') && ($('#pAge').value = yrs); persist(); }
+  const ya = PERSON.readAge($('#aboutYears')?.value), yrs = ya.years; if (ya.ok) { about.years = yrs; if (S.profile.age !== yrs) S.profile.ageSetAt = Date.now(); S.profile.age = yrs; $('#pAge') && ($('#pAge').value = yrs); persist(); }
   about.age = ageBandOf(about.years);
   if (S.profile.aboutDone || !about.gender) return null;
   // Complete brief (13 Dec 2026), stage 7: period, pregnancy and life-stage questions are asked only inside the private
@@ -8364,8 +8365,8 @@ function WDAY_(d) { return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d];
 function bindPersonal() {
   const p = S.profile, P = (S.prefs ||= {});
   $('#pAge').value = p.age || ''; $('#pExp').value = p.experience || '';
-  $('#pAge').onchange = e => { const v = +e.target.value, ra = PERSON.readAge(e.target.value); if (ra.under13) { e.target.value = p.age || ''; return toast('Shred is for ages 13 and over.'); } // 23 Dec 2026: was accepted from 12; the minimum is 13 everywhere (js/person.js)
-    p.age = v >= 13 && v <= 99 ? v : undefined; p.ageSetAt = p.age ? Date.now() : undefined; /* counted forward from here (js/aigate.js) */ persist(); renderToday(); renderPrograms(); applyPhotoGate(); };
+  $('#pAge').onchange = e => { const ra = PERSON.readAge(e.target.value); if (ra.decimal) { e.target.value = p.age || ''; return toast(PERSON.WHOLE_AGE_TEXT); } if (ra.under13) { e.target.value = p.age || ''; return toast('Shred is for ages 13 and over.'); } // 23 Dec 2026: was accepted from 12; the minimum is 13 everywhere (js/person.js)
+    p.age = ra.ok ? ra.years : undefined; p.ageSetAt = p.age ? Date.now() : undefined; /* counted forward from here (js/aigate.js) */ persist(); renderToday(); renderPrograms(); applyPhotoGate(); };
   $('#pExp').onchange = e => { p.experience = e.target.value || undefined; persist(); renderToday(); };
   const chips = () => {
     $('#eqChips').innerHTML = personal.EQUIP.map(e => `<button type="button" class="mchip ${(p.equip || []).includes(e.key) ? 'on' : ''}" data-eq="${e.key}" aria-pressed="${(p.equip || []).includes(e.key)}">${esc(e.label)}</button>`).join('');
