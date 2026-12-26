@@ -9925,6 +9925,18 @@ function studioApi() {
 // 25 Dec 2026 (Twin brief 08): no timer. The pause she authorised is restored synchronously in initCycleCare, so the
 // first number drawn is the settled one; this read only refreshes Training's card and confirms the record.
 try { Promise.resolve(cycleCareUI.today()).then(c => { if (c) { try { renderToday(); } catch { /* Home redraws on its next visit */ } } }).catch(() => {}); } catch { /* no cycle module yet */ }
+/* ── Community (Implementation Brief 03, 25 Dec 2026) ─────────────────────────────────────────────────────────────────
+ * The ONE hook in this file; everything else is in js/community/. All ten community switches ship off
+ * (js/community/flags.js), and a switch can only be on when its per-device key exists, so with the switches off this
+ * line reads one storage key and stops: no community file is fetched, nothing is drawn, nothing is asked.
+ * If a community switch ever ships ON by default, this test must change with it (tests/club-baseline.cjs will say so). */
+try {
+  if (localStorage.getItem('shred_club_flags_v1')) import('./community/club-ui.js').then(m => m.initClub({ get S() { return S; }, persist: () => persist(), toast: m => toast(m), go: id => tab(id), openSheet: h => openSheet(h), closeSheet: () => closeSheet(),
+    refresh: () => { rawMemo.key = null; try { renderToday(); } catch (e) { console.warn('refresh', e); } }, facts: () => decisionFacts(), cloud, openChanged: () => openChanged(), openTimeToday: n => DEC.openTimeToday(n), coach: () => openCoachInbox(),
+    todayChange: () => { const d = S.program && programDay(); if (d?.day) openTodayChange(d); else tab('train'); },
+    forward: () => { tab('train'); setTimeout(() => { try { renderBarrier(); $('#barrierCard')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch {} }, 60); } })).catch(e => console.warn('community', e));
+} catch { /* storage blocked: community stays off */ }
+
 // 22 Dec 2026 (reliability.md): the app's script ran to its end. js/crash-guard.js shows a notice when this never happens.
 // 25 Dec 2026 (first open): a new person may already have tapped a Welcome button, served by js/first-open.js while this
 // file was still arriving. Hand those taps to the app's own buttons now. Nothing happens for anyone else.
