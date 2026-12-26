@@ -10,11 +10,11 @@
 //   Usual walking speed: measured metres divided by seconds. OFF until a clinician reviews it (guidedWalk).
 import { activityGate } from './activity-gate.js';
 import { preTestCheck } from './ir-care.js';
-import { safetyAnswered } from './exercise-safety.js';
 import { lifeStage } from './lifestage.js';
 import { localDate } from './lg-core.js';
 import { deviceTz } from './lg-history.js';
 import { launchFlag } from './launch-flags.js';
+import { safetyAnswered } from './exercise-safety.js';
 
 const DAY = 864e5, isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 export const PHYS_V = 'phys-1';
@@ -66,8 +66,8 @@ export function mayStart(S, { now = Date.now(), tz = tzOf(S), answers = null } =
   let st; try { st = lifeStage(S); } catch { return no('unknown', 'We could not check whether a physical test suits you today, so none is offered.'); }
   if (st.pregnant || p.pregnant) return no('pregnancy', 'This check is not offered during pregnancy. Your midwife or doctor can advise on movement tests.');
   if (st.postpartum) return no('postpartum', 'This check is not offered after a recent birth. Your midwife, physio or doctor can advise when to start.');
-  // 26 Dec 2026: the chest-pain, dizziness and fainting questions can be skipped at sign-up. A test waits until they are answered.
-  if (!safetyAnswered(S)) return no('safety-unasked', 'Answer the health questions first: Me, then Health profile. They ask about chest pain, dizziness and fainting.');
+  // 26 Dec 2026: the sign-up safety check (chest pain, fainting, breathlessness) can be skipped. A skip is not an answer, so no test starts on it.
+  if (!safetyAnswered(S)) return no('safety-check', 'First answer one safety check about chest pain, fainting and what a doctor has told you. It is in your health profile and takes a few seconds.');
   if (!answers) return { ok: true, why: 'ask', text: '' };
   const r = preTestCheck(answers);
   if (r.ok) return { ok: true, why: null, text: '' };
@@ -139,7 +139,7 @@ export const show = r => (!r ? '' : r.status === 'stopped' ? 'Stopped early, no 
 /** What the page's one leading action needs to know. */
 export function status(S, { now = Date.now(), tz = tzOf(S) } = {}) {
   if (!physOn()) return null;
-  if (!mayStart(S, { now, tz }).ok) return { state: 'held' };
+  const may = mayStart(S, { now, tz }); if (!may.ok && may.why !== 'safety-check') return { state: 'held' }; // the check is still offered; its first screen then asks for the safety answers
   const p = peek(S), done = history(S).filter(r => r.status === 'done').at(-1), last = history(S).at(-1);
   if (p.draft && TESTS[p.draft.test] && now - p.draft.at < 7 * DAY) return { state: 'draft', title: TESTS[p.draft.test].title };
   if (!last && !p.goalSkipped) return { state: 'goal', line: p.goal ? `Next: a first check for "${goalText(p.goal).toLowerCase()}".` : 'What do you want to keep doing easily as you get older?', why: 'Choose one thing, and we suggest one short check for it.', cta: p.goal ? 'Continue my check' : 'Choose a goal' };

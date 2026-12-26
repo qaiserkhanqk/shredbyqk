@@ -72,10 +72,10 @@ t('the module is pure: no network, no storage, no DOM', () => {
   const s = readFileSync(new URL('../js/bloods-csv.js', import.meta.url), 'utf8').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|WebSocket|localStorage|document\.|navigator\./.test(s));
 });
-t('the button is behind the bloodCsv switch, which ships off, and the download is a local file (no request)', () => {
-  assert.equal(LAUNCH_FLAGS.bloodCsv, false);
+t('the button is behind the bloodCsv switch, which ships on for everyone (26 Dec 2026, QK), and the download is a local file (no request)', () => {
+  assert.equal(LAUNCH_FLAGS.bloodCsv, true);
   const mem = v => ({ getItem: k => (k === LAUNCH_KEY ? v : null), setItem() {} });
-  assert.equal(launchFlag('bloodCsv', mem(null)), false); assert.equal(launchFlag('bloodCsv', mem('{"bloodCsv":true}')), true);
+  assert.equal(launchFlag('bloodCsv', mem(null)), true); assert.equal(launchFlag('bloodCsv', mem('{"bloodCsv":false}')), false);
   const ui = readFileSync(new URL('../js/bloods-ui.js', import.meta.url), 'utf8');
   assert.match(ui, /launchFlag\('bloodCsv'\) && latest\.length \?/);
   const h = ui.slice(ui.indexOf("closest('[data-bdcsv]')"), ui.indexOf("closest('[data-bdcsv]')") + 700);

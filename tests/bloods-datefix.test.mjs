@@ -65,8 +65,8 @@ t('an urgent result stays urgent after its date is corrected (the alert reads th
   assert.equal(correctCollectionDate(S, keyOf(live(S)[0]), '2026-12-18', now).ok, true);
   BP.update(S, now); assert.equal(BP.urgentFindings(S, now).length, 1); assert.equal(BP.holdActive(S.bloodPlan, now), true);
 });
-t('the button is behind the sampleDateFix switch, which ships off; the handler checks the switch again', () => {
-  assert.equal(LAUNCH_FLAGS.sampleDateFix, false);
+t('the button is behind the sampleDateFix switch, which ships on for everyone (26 Dec 2026, QK); the handler checks the switch again', () => {
+  assert.equal(LAUNCH_FLAGS.sampleDateFix, true);
   const ui = readFileSync(new URL('../js/bloodreport-ui.js', import.meta.url), 'utf8');
   assert.match(ui, /launchFlag\('sampleDateFix'\) \? dateFixHTML\(m\) : ''/);
   const h = ui.slice(ui.indexOf("hit('[data-brdatego]')"), ui.indexOf("hit('[data-brdatego]')") + 900);

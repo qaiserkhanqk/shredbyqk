@@ -22,7 +22,7 @@ function day(log, daysAgo, eggs = 100) {
   return log;
 }
 
-check('the switch ships OFF, and an owner can turn it on for one phone', LAUNCH_FLAGS.microsTrend === false && launchFlag('microsTrend', mem()) === false && launchFlag('microsTrend', mem({ [LAUNCH_KEY]: '{"microsTrend":true}' })) === true);
+check('the switch ships ON for everyone, and one phone can still turn it off', LAUNCH_FLAGS.microsTrend === true && launchFlag('microsTrend', mem()) === true && launchFlag('microsTrend', mem({ [LAUNCH_KEY]: '{"microsTrend":false}' })) === false); // 26 Dec 2026, deliberate: QK turned this on for clients
 { const ui = readFileSync(new URL('../js/micros-ui.js', import.meta.url), 'utf8');
   check('the card offers "Weeks" only when the switch is on, and falls back to the day view when it is off', /\.\.\.\(flag\('microsTrend'\) \? \[\['trend', 'Weeks'\]\] : \[\]\)/.test(ui) && /if \(scope === 'trend' && !flag\('microsTrend'\)\) scope = 'day';/.test(ui)); }
 

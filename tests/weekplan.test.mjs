@@ -21,7 +21,7 @@ const titles = w => w.keys.map(k => w.days[k].plan.meals.map(m => m.options[0]?.
 const dayKcalFromItems = d => d.plan.meals.reduce((s, m) => s + (m.options[0]?.items.reduce((a, i) => a + i.kcal, 0) || 0), 0);
 
 /* ---------- Off by default ---------- */
-check('the week switch is off by default', W.WEEK_FLAGS.weekPlan === false && W.weekOn({ getItem: () => null }) === false);
+check('the week switch is on by default (26 Dec 2026, QK)', W.WEEK_FLAGS.weekPlan === true && W.weekOn({ getItem: () => null }) === true);
 check('a per-device override can turn it on for testing', W.weekOn({ getItem: () => '{"weekPlan":true}' }) === true);
 
 /* ---------- Seven real dates ---------- */

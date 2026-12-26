@@ -318,7 +318,7 @@ export function reloadWeek(w) {
 }
 
 /* ---------- The single resolver ---------- */
-export const WEEK_FLAGS = Object.freeze({ weekPlan: false }); // off: every reader gets the ordinary plan, as before
+export const WEEK_FLAGS = Object.freeze({ weekPlan: true }); // on for everyone, 26 Dec 2026 (QK). Off: every reader gets the ordinary plan
 export const WEEK_KEY = 'shred_week_flags_v1';
 export function weekOn(storage = globalThis.localStorage) { try { const v = JSON.parse(storage?.getItem(WEEK_KEY) || '{}')?.weekPlan; return typeof v === 'boolean' ? v : WEEK_FLAGS.weekPlan; } catch { return WEEK_FLAGS.weekPlan; } }
 /**

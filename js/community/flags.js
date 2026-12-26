@@ -15,10 +15,12 @@
 //   Stage C   clubGoals       C8  one collective goal and its reward status                       server: c8
 //             simplifyTracking C9 "Simplify tracking"                                             phone only
 //             localUpdates    C10 verified local updates                                          server: c10
+// 26 Dec 2026, QK: "turn on all features for clients as well". The five that never leave the phone ship ON. The five that need
+// the club server stay off until that server is live: on, they would only show "Community is switched off for now".
 export const CLUB_FLAGS = Object.freeze({
-  clubResponses: false, planTest: false, changeReview: false, clubChallenge: false,
-  lifeEvents: false, healthBudget: false, comebackClub: false,
-  clubGoals: false, simplifyTracking: false, localUpdates: false,
+  clubResponses: false, planTest: true, changeReview: true, clubChallenge: false,
+  lifeEvents: true, healthBudget: true, comebackClub: false,
+  clubGoals: false, simplifyTracking: true, localUpdates: false,
 });
 export const CLUB_FLAG_NAMES = Object.freeze(Object.keys(CLUB_FLAGS));
 export const STAGES = Object.freeze({ A: ['clubResponses', 'planTest', 'changeReview', 'clubChallenge'], B: ['lifeEvents', 'healthBudget', 'comebackClub'], C: ['clubGoals', 'simplifyTracking', 'localUpdates'] });

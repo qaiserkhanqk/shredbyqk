@@ -23,7 +23,7 @@ const src = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const urduScript = /[\u0600-\u06FF]/;
 
 /* ---------- the switch, and the honesty about review ---------- */
-check('the switch ships OFF, and an owner can turn it on for one phone', LAUNCH_FLAGS.microsUrdu === false && launchFlag('microsUrdu', mem()) === false && launchFlag('microsUrdu', mem({ [LAUNCH_KEY]: '{"microsUrdu":true}' })) === true);
+check('the switch ships ON for everyone, and one phone can still turn it off', LAUNCH_FLAGS.microsUrdu === true && launchFlag('microsUrdu', mem()) === true && launchFlag('microsUrdu', mem({ [LAUNCH_KEY]: '{"microsUrdu":false}' })) === false); // 26 Dec 2026, deliberate: QK turned this on for clients
 check('the file says, in code, that no native reader has checked it', U.MICROS_UR_REVIEWED === false && /NOT YET CHECKED BY A NATIVE READER/.test(src('js/micros-ur.js')));
 { const ui = src('js/micros-ui.js');
   check('the card uses Urdu only with the switch on AND the member reading in Urdu', /const urOn = \(\) => \{ try \{ return flag\('microsUrdu'\) && A\.lang\?\.\(\) === 'ur'; \} catch \{ return false; \} \};/.test(ui) && /const T = s => \(s && urOn\(\) \? urdu\(s\) : s\);/.test(ui));

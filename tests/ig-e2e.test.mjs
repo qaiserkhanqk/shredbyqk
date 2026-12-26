@@ -27,7 +27,7 @@ check('the reader on the phone and the reader on the server are byte for byte th
 /* ---------- With everything off, nothing is different ---------- */
 {
   const S = member(), before = JSON.stringify(S), none = { getItem: () => null };
-  check('all switches are off as shipped, and no server address is set', Object.values(IG_FLAGS).every(v => v === false) && W.WEEK_FLAGS.weekPlan === false && !IG_CONFIG.endpoint && !igFlag('fromInstagram', none) && !W.weekOn(none));
+  check('every Instagram switch is off as shipped and no server address is set; the week plan ships on (26 Dec 2026, QK)', Object.values(IG_FLAGS).every(v => v === false) && W.WEEK_FLAGS.weekPlan === true && !IG_CONFIG.endpoint && !igFlag('fromInstagram', none) && W.weekOn(none));
   const keys = W.weekKeys(MON);
   check('every date resolves to the member\'s ordinary plan, the same object as before', keys.every(k => { const r = W.resolveDay(S, k, { on: W.weekOn(none) }); return r.source === 'plan' && r.plan === S.food.plan; }));
   check('no shares, no list, no products, nothing to plan from', IG.pool(S, UID).length === 0 && IG.products(S, UID).length === 0 && IG.groups(S, UID).ready.length === 0 && IG.igPeek(S) === null);

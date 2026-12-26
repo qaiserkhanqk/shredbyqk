@@ -22,7 +22,7 @@ const week = (over = {}, days = 4) => ({ enough: true, days, n: Object.fromEntri
 const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis|game-changer|deficien|supplement|you are low|lacking|\bundefined\b|NaN/i;
 
 /* ---------- the switch ---------- */
-check('the switch ships OFF, and an owner can turn it on for one phone', LAUNCH_FLAGS.microsGapFoods === false && launchFlag('microsGapFoods', mem()) === false && launchFlag('microsGapFoods', mem({ [LAUNCH_KEY]: '{"microsGapFoods":true}' })) === true);
+check('the switch ships ON for everyone, and one phone can still turn it off', LAUNCH_FLAGS.microsGapFoods === true && launchFlag('microsGapFoods', mem()) === true && launchFlag('microsGapFoods', mem({ [LAUNCH_KEY]: '{"microsGapFoods":false}' })) === false); // 26 Dec 2026, deliberate: QK turned this on for clients
 { const ui = readFileSync(new URL('../js/micros-ui.js', import.meta.url), 'utf8');
   check('the card draws the block only when the switch is on', /function gapBlock\(week, reference, p\) \{\s*if \(!flag\('microsGapFoods'\)\) return '';/.test(ui) && /const gap = flag\('microsGapFoods'\) \? gapBlock\(/.test(ui)); }
 

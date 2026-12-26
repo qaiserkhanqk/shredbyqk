@@ -136,7 +136,7 @@ check('"Hyderabad" (also in India) and bare "Mirpur" (also in Dhaka) keep the ne
 /* ---------- gap 7: training reminders and prayer times, Friday prayer, iftar ---------- */
 { const c = P.city('Lahore'), o = { lat: c.lat, lng: c.lng, method: c.method, asr: c.asr };
   const sat = new Date(2026, 11, 26, 12), fri = new Date(2026, 11, 25, 12), tSat = P.prayerTimes(sat, o), tFri = P.prayerTimes(fri, o), M = 60e3;
-  check('the switch ships off', LAUNCH_FLAGS.faithReminders === false && launchFlag('faithReminders', { getItem: () => null }) === false);
+  check('the switch ships on', LAUNCH_FLAGS.faithReminders === true && launchFlag('faithReminders', { getItem: () => null }) === true);
   check('and is in the switch list for the owner (docs/launch/flags.md)', /`faithReminders` \| \*\*off\*\*/.test(src('docs/launch/flags.md')));
   check('no prayer times: no windows', R.faithWindows(null).length === 0 && R.faithWindows(undefined, { ramadan: true }).length === 0);
   const w = R.faithWindows(tSat);

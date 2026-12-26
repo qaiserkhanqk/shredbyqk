@@ -69,6 +69,13 @@
 //                 read here under a launch name so there is one list.
 import { MOVEMENT_FLAGS, moveFlag } from './move-contract.js';
 
+// 26 Dec 2026, QK: "turn on all features for clients as well. Nothing should be kept aside." Thirteen switches that only waited
+// for QK now ship ON for everyone (notes above and beside them that say OFF describe how each one first shipped):
+//   rehabLimitsToCoach, irPermit (it can only remove an exercise, never add one), lgEarlier, bioChange, sampleDateFix, bloodCsv,
+//   faithReminders, microsSupplements, microsGapFoods, microsTrend, microsPackagedSodium, microsUrdu (draft Urdu), microsDoctorTargets.
+// Still off: irAckContinue (it would let a member click past a see-a-doctor stop), irMinorApprovedPaths (its list is empty, so it
+// would close rehab to every teenager), irLaterEntryPreview, irReportText, irRoutes, irService (nothing behind them yet), and
+// irEpisodes, irSportLoadRules, guidedWalk, suppCheckFullFood (new health rules that need a named clinician).
 export const LAUNCH_FLAGS = Object.freeze({
   usageEvents: true,
   entryLinks: true,
@@ -76,7 +83,7 @@ export const LAUNCH_FLAGS = Object.freeze({
   shortPlan: true,   // 20 Dec 2026: QK "Turn on everything"
   studioShell: true, // 20 Dec 2026: QK "Turn on everything"
   rehabReports: true,        // 25 Dec 2026: read-only reports of the member's own records
-  rehabLimitsToCoach: false, // 25 Dec 2026: new outward flow; stays off until QK decides
+  rehabLimitsToCoach: true, // 25 Dec 2026: new outward flow; stays off until QK decides
   // 25 Dec 2026 (Injury & Recovery brief, section 05; camera helper). OFF: new therapeutic automation stays off until a
   // clinician signs. On, it only lets the plan screen SHOW a later-phase proposal (never commit one), and only for a
   // condition with a signed entry table in js/ir-entry.js ENTRY_TABLES. That table is empty, so on or off every plan
@@ -95,22 +102,22 @@ export const LAUNCH_FLAGS = Object.freeze({
   irSportLoadRules: false, // acting on reported sport load (js/ir-load.js). OFF: no signed workload values. Reporting sport is still possible; it only counts.
   irService: false,        // case states and a named reviewer (js/ir-service.js). OFF: no provider is connected, so every plan reads "unmonitored".
   // Removal-only filter for recorded restrictions (js/ir-permit.js). Off: its exercise lists are judgement and no physiotherapist has reviewed them.
-  irPermit: false,
+  irPermit: true,
   // 26 Dec 2026 (Longevity brief). Rollback notes: docs/longevity/fitness-age-2026-12-26.md.
   longevityHistory: true, // saving, correcting and confirming Fitness Age checks. Off: read-only. Every saved result stays visible and the older, conflicting sum never comes back.
   guidedCheck: true,      // the goal question and the short guided check on the private Longevity screen (js/lg-physical.js). Off: not drawn; its saved records stay.
   guidedWalk: false,      // the four-metre walk inside it. OFF until a clinician has reviewed the self-guided protocol.
-  lgEarlier: false,     // 25 Dec 2026, Longevity roadmap gap 2: off until QK switches it on
-  bioChange: false,     // gap 3
-  sampleDateFix: false, // gap 4
-  bloodCsv: false,      // gap 8
-  faithReminders: false, // 25 Dec 2026: new behaviour, off until QK switches it on (docs/launch/flags.md)
-  microsSupplements: false, // 25 Dec 2026: new, waits for QK (docs/roadmap/micronutrients.md)
-  microsGapFoods: false, // 25 Dec 2026: new, waits for QK
-  microsTrend: false, // 25 Dec 2026: new, waits for QK
-  microsPackagedSodium: false, // 25 Dec 2026: new, waits for QK
-  microsUrdu: false, // 25 Dec 2026: new, waits for QK and a native Urdu reader
-  microsDoctorTargets: false, // 25 Dec 2026: new, waits for QK
+  lgEarlier: true,     // 25 Dec 2026, Longevity roadmap gap 2: off until QK switches it on
+  bioChange: true,     // gap 3
+  sampleDateFix: true, // gap 4
+  bloodCsv: true,      // gap 8
+  faithReminders: true, // 25 Dec 2026: new behaviour, off until QK switches it on (docs/launch/flags.md)
+  microsSupplements: true, // 25 Dec 2026: new, waits for QK (docs/roadmap/micronutrients.md)
+  microsGapFoods: true, // 25 Dec 2026: new, waits for QK
+  microsTrend: true, // 25 Dec 2026: new, waits for QK
+  microsPackagedSodium: true, // 25 Dec 2026: new, waits for QK
+  microsUrdu: true, // 25 Dec 2026: new, waits for QK and a native Urdu reader
+  microsDoctorTargets: true, // 25 Dec 2026: new, waits for QK
   suppCheckFullFood: false, // 25 Dec 2026: new; changes supplement verdicts, so it waits for a clinician
 });
 export const LAUNCH_NAMES = Object.freeze([...Object.keys(LAUNCH_FLAGS), 'render3d']);

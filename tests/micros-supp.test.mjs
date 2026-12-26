@@ -18,7 +18,7 @@ const totals = items => SC.assess(items, adult).totals;
 const food = (key, amount, share = 1) => ({ kcal: 2000, n: { [key]: { amount, share, shown: share >= M.MIN_SHARE } } });
 
 /* ---------- the switch ---------- */
-check('the switch ships OFF, and an owner can turn it on for one phone', LAUNCH_FLAGS.microsSupplements === false && launchFlag('microsSupplements', mem()) === false && launchFlag('microsSupplements', mem({ [LAUNCH_KEY]: '{"microsSupplements":true}' })) === true);
+check('the switch ships ON for everyone, and one phone can still turn it off', LAUNCH_FLAGS.microsSupplements === true && launchFlag('microsSupplements', mem()) === true && launchFlag('microsSupplements', mem({ [LAUNCH_KEY]: '{"microsSupplements":false}' })) === false); // 26 Dec 2026, deliberate: QK turned this on for clients
 { const src = readFileSync(new URL('../js/food.js', import.meta.url), 'utf8');
   check('the Food tab passes supplement totals only when the switch is on', /suppTotals: \(\) => \{ try \{ if \(!launchFlag\('microsSupplements'\)\) return null;/.test(src)); }
 

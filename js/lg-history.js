@@ -288,7 +288,7 @@ export function metEarlier(S, model, { now = Date.now(), tz = tzOf(S) } = {}) {
   const last = new Map(); for (const r of logs.flatMap(k => list(lg[k]))) if (!r.deleted && r.src !== 'earlier' && r.src !== 'migrated' && fin(r.savedAt) && r.savedAt <= now) { const d = L.localDate(r.savedAt, tz); last.set(d, Math.max(last.get(d) || 0, r.savedAt)); }
   for (const [d, t] of last) {
     const upTo = Object.fromEntries(logs.map(k => [k, list(lg[k]).filter(r => !fin(r.savedAt) || r.savedAt <= t)]));
-    const row = L.metRow(model({ ...S, lg: { ...lg, metab: undefined, ...upTo } }, { now: t, tz }), d); if (row) rows.set(d, row);
+    const row = L.metRow(model({ ...S, profile: structuredClone(S.profile || {}), lg: { ...lg, metab: undefined, bpGate: undefined, ...upTo } }, { now: t, tz }), d); if (row) rows.set(d, row);
   }
   return [...rows.values()].sort((a, b) => a.date.localeCompare(b.date));
 }

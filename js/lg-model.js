@@ -11,7 +11,7 @@ import { keyOf, bioAgeHold } from './bloods-context.js'; // 23 Dec 2026: a sampl
 import { gripCompare, gripChange } from './grip-norms.js';
 import { lifeStage } from './lifestage.js';
 import { setUrgent, clearUrgent, urgentOpen } from './exercise-safety.js';
-import { currentFit, currentMetab } from './lg-history.js'; // 26 Dec 2026: one dated history per assessment
+import { currentFit, currentMetab, bpHistory } from './lg-history.js'; // 26 Dec 2026: one dated history per assessment
 
 /* ---------- 25 Dec 2026 (Digital Twin brief 07.02): blood pressure safety, apart from the metabolic count ---------- */
 /** The safety reading of the saved blood pressure (js/lg-core.js bpSafety), with who the member is. */
@@ -20,29 +20,32 @@ export function bpSafetyOf(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   return L.bpSafety(currentMetab(S, { now, tz })?.bp || {}, { today: L.localDate(now, tz), pregnant: !!st.pregnant || !!p.pregnant, postpartum: !!st.postpartum,
     minor: p.ageBand === 'under18' || (a > 0 && a < 18) });
 }
+const bpKeyOf = b => `${b.date || ''}|${b.sys ?? ''}|${b.dia ?? ''}`;
 /**
  * Re-derive the blood-pressure urgent hold from the saved reading and record it in the neutral place the activity gate
  * reads (js/exercise-safety.js setUrgent 'bp'). Safe to call at startup and after every change; lgModel calls it too.
  * Open: the saved reading is very high for an adult (bpSafety hold). Closed: a newer reading under the line, or no
- * reading; recording a pregnancy, a birth or a younger age does not close it. A hold the member lifted by recording a doctor's clearance is not re-opened for the same reading, unless the
- * symptom answer has since become Yes (26 Dec 2026, audit T11): a clearance covers the facts it was given for. The gate
+ * reading. A hold the member lifted by recording a doctor's clearance is not re-opened for the same reading. The gate
  * record holds no numbers and no symptom; which reading was raised stays in the private Longevity store (S.lg.bpGate).
+ * 26 Dec 2026, two rules that only ever add caution (docs/longevity/clinician-review-2026-12-26.md, questions 4 and 7):
+ *   - a "Yes" to the emergency symptoms opens the hold again: an earlier clearance was given before those symptoms;
+ *   - pregnancy, a birth or an under-18 age never lifts a hold that is already on. The app has no blood pressure line for
+ *     these groups, so it cannot call a reading safe: the hold stays while the reading that opened it is saved, until the
+ *     member records a doctor's clearance. No new line is set for them here (clinician queue 02-2).
  */
 export function syncBpUrgent(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   if (!S) return { open: false };
-  let s = bpSafetyOf(S, { now, tz }); const bp = currentMetab(S, { now, tz })?.bp || {};
-  // 26 Dec 2026: in pregnancy, after a birth and under 18 the app does not judge a reading. "Not judged" is not "safe", so a
-  // hold raised (or cleared) before that stage was recorded is still followed on the adult line it was raised on.
-  if (s.tier === 'clinician' && S.lg?.bpGate?.key) { const a = L.bpSafety(bp, { today: L.localDate(now, tz) }); if (a.hold) s = a; }
-  const had = urgentOpen(S).includes('bp');
+  const s = bpSafetyOf(S, { now, tz }), bp = currentMetab(S, { now, tz })?.bp || {}, had = urgentOpen(S).includes('bp');
   if (!s.hold && !had && !S.lg?.bpGate) return { open: false }; // nothing to record: no write at all
-  const g = ((S.lg ||= {}).bpGate ||= { key: null, state: null, set: false }), key = s.hold ? `${bp.date || ''}|${bp.sys ?? ''}|${bp.dia ?? ''}` : null;
+  const g = ((S.lg ||= {}).bpGate ||= { key: null, state: null, set: false }),
+    raised = s.tier === 'clinician' && g.key ? bpHistory(S, { now, tz }).findLast(r => bpKeyOf(r) === g.key) : null,
+    from = s.hold ? bp : raised, key = from ? bpKeyOf(from) : null, yes = from?.symptoms === true;
   if (g.set && !had) { g.state = 'cleared'; g.set = false; } // lifted outside this module: a doctor's clearance
-  const yes = !!key && bp.symptoms === true, worse = yes && g.yes !== true; // a Yes this record has not seen before
-  if (key !== g.key || worse) { g.key = key; g.state = key ? 'open' : null; }
-  if (key) g.yes = yes; else delete g.yes;
+  if (key !== g.key) { g.key = key; g.state = key ? 'open' : null; delete g.yes; }
+  if (yes && !g.yes) { g.yes = true; g.state = 'open'; } // the clearance did not cover these symptoms
+  else if (!yes) delete g.yes; // back to No (or unanswered): a later Yes is a new answer and holds again
   const need = g.state === 'open';
-  if (need) { setUrgent(S, 'bp', { now, level: s.tier === 'emergency' ? 'emergency' : 'urgent' }); g.set = true; }
+  if (need) { setUrgent(S, 'bp', { now, level: s.tier === 'emergency' || (s.tier === 'clinician' && yes) ? 'emergency' : 'urgent' }); g.set = true; }
   else if (had) { clearUrgent(S, 'bp', now); g.set = false; }
   if (!g.key && !g.set) delete S.lg.bpGate;
   return { open: need };
@@ -73,8 +76,9 @@ export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   const stored = S?.longevity?.bloods || [], all = usableLog(stored);
   const alerts = safetyAlerts(stored, sex, resultContext(S), now), unresolved = conflictsIn(stored);
   // Blood pressure safety (25 Dec 2026): its own alert, and the one write this model makes, the neutral urgent record.
-  const bp = bpSafetyOf(S, { now, tz });
-  try { syncBpUrgent(S, { now, tz }); } catch { /* a frozen or partial state: the reading is still shown */ }
+  let bp = bpSafetyOf(S, { now, tz }), bpHeld = false;
+  try { bpHeld = syncBpUrgent(S, { now, tz }).open; } catch { /* a frozen or partial state: the reading is still shown */ }
+  if (bpHeld && bp.tier === 'clinician') bp = { ...bp, hold: true, held: 'A very high reading was saved earlier, so exercise stays paused until you record that a doctor has cleared you.' };
   if (bp.tier === 'severe' || bp.tier === 'emergency') alerts.unshift({ kind: 'urgent', source: 'bp', reason: bp.tier, recent: bp.recent, text: bp.text });
   else if (bp.tier === 'clinician' || bp.tier === 'unreadable') alerts.push({ kind: 'bp-note', source: 'bp', reason: bp.tier, text: bp.text });
   const log = all.filter(e => e && META.has(e.id) && !e.deleted);

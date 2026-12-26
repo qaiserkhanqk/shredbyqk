@@ -16,12 +16,13 @@ const held = S => urgentOpen(S).includes('bp');
 { const S = adult(); read(S, 195, 125); assert.ok(held(S), 'held as an adult');
   S.profile.pregnant = true; syncBpUrgent(S, { now: now + 6e4, tz }); assert.ok(held(S), 'recording a pregnancy does not lift the hold'); assert.equal(activityGate(S, { now: now + 6e4, tz }).exercise, false);
   read(S, 200, 126, now + 12e4); assert.ok(held(S), 'another very high reading keeps it');
-  read(S, 118, 76, now + 18e4); assert.ok(!held(S), 'control: a reading under the line ends it, as before'); }
+  read(S, 118, 76, now + 18e4); assert.ok(held(S), 'in pregnancy a lower reading does not end it either (Longevity chat, 26 Dec: the app does not judge readings there)');
+  clearUrgent(S, 'bp', now + 24e4); syncBpUrgent(S, { now: now + 25e4, tz }); assert.ok(!held(S), 'a doctor\'s clearance does'); }
 { const S = adult(); read(S, 195, 125); clearUrgent(S, 'bp', now + 1e4); syncBpUrgent(S, { now: now + 2e4, tz }); assert.ok(!held(S), 'cleared by a doctor');
   S.profile.pregnant = true; syncBpUrgent(S, { now: now + 6e4, tz }); assert.ok(!held(S), 'a doctor\'s clearance of the same reading still counts');
   delete S.profile.pregnant; syncBpUrgent(S, { now: now + 9e4, tz }); assert.ok(!held(S), '…and after the stage changes back'); }
 { const S = adult(); S.profile.pregnant = true; read(S, 195, 125); assert.ok(!held(S), 'unchanged and waiting for a clinician: a first reading in pregnancy shows the note, not a hold'); }
-{ const ok = { steady: true }, S = adult(); assert.ok(safetyAnswered(S)); assert.notEqual(P.mayStart(S, { now, tz }).why, 'safety-unasked', 'control: answered');
-  S.profile.exSafety = { skippedAt: now }; const r = P.mayStart(S, { now, tz }); assert.equal(r.ok, false); assert.equal(r.why, 'safety-unasked'); assert.match(r.text, /Health profile/);
+{ const ok = { steady: true }, S = adult(); assert.ok(safetyAnswered(S)); assert.notEqual(P.mayStart(S, { now, tz }).why, 'safety-check', 'control: answered');
+  S.profile.exSafety = { skippedAt: now }; const r = P.mayStart(S, { now, tz }); assert.equal(r.ok, false); assert.equal(r.why, 'safety-check'); assert.match(r.text, /health profile/);
   delete S.profile.exSafety; assert.equal(P.mayStart(S, { now, tz }).ok, false, 'never asked is not permission'); }
 console.log('lf-longevity-gaps: all pass');

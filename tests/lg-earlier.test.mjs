@@ -32,7 +32,7 @@ t('earlier five-check counts: newest first, named, escaped, marked when from an 
   assert.match(h, /compares nothing and is not a trend/); assert.ok(!/\b(high|low|normal|raised|better|worse|improv|good|bad)\b/i.test(h)); assert.ok(!BANNED.test(h));
   assert.ok(!earlierHTML([{ date: '2026-12-20', k: 1, n: 1, flagged: ['<img src=x>'] }]).includes('<img')); for (const bad of [[], null, 'x', [null, {}]]) assert.equal(earlierHTML(bad), '');
 });
-t('the list ships off', () => assert.equal(LAUNCH_FLAGS.lgEarlier, false));
+t('the list ships on', () => assert.equal(LAUNCH_FLAGS.lgEarlier, true));
 
 const person = (o = {}) => ({ profile: { sex: 'female', age: 50, tz: TZ }, longevity: { bloods: [] }, readiness: [], ...o });
 
@@ -95,10 +95,24 @@ t('it is withheld with the estimate: an urgent result in the newest sample shows
   const S = person({ longevity: { bloods: [...draw9(X0, t1, 'a'), ...draw9({ ...X0, rdw: 14 }, t2, 'b'), { id: 'k', value: 7.2, si: 7.2, unit: 'mmol/L', at: t2, draw: 'b', drawConfirmed: true }] }, lg: { drawAge: { a: 50, b: 50 } } });
   const m = lgModel(S, { now: NOW, tz: TZ }); assert.equal(m.bio.status, 'urgent-hold'); assert.equal(m.bioChange, null);
 });
-t('shown only with the bioChange switch, which ships off', () => {
-  assert.equal(LAUNCH_FLAGS.bioChange, false);
+t('shown only with the bioChange switch, which ships on for everyone (26 Dec 2026, QK)', () => {
+  assert.equal(LAUNCH_FLAGS.bioChange, true);
   const src = readFileSync(new URL('../js/lg-ui.js', import.meta.url), 'utf8');
   assert.match(src, /const changed = b\.status === 'ready' && launchFlag\('bioChange'\) \? bioChangeHTML\(m\.bioChange\) : '';/);
+});
+
+// 26 Dec 2026: after two branches were joined, the save on Metabolic Health still called helpers that had been removed. The
+// error was caught, so nothing failed. Every name the Longevity screens take from another module must exist there.
+const modules = {};
+for (const f of ['lg-ui.js', 'lg-phys-ui.js', 'lg-history.js', 'lg-model.js', 'lg-month.js', 'fit-ui-parts.js']) {
+  const src = readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8');
+  modules[f] = { src, uses: await Promise.all([...src.matchAll(/^import \* as (\w+) from '\.\/([\w-]+\.js)'/gm)].map(async m => [m[1], m[2], await import(`../js/${m[2]}`)])) };
+}
+t('every helper the Longevity screens call from another module exists', () => {
+  const missing = []; let seen = 0;
+  for (const [f, { src, uses }] of Object.entries(modules)) for (const [ns, file, mod] of uses)
+    for (const m of src.matchAll(new RegExp(`(?<![\\w$.])${ns}\\.([A-Za-z_$][\\w$]*)`, 'g'))) { seen++; if (!(m[1] in mod)) missing.push(`${f}: ${ns}.${m[1]} is not in ${file}`); }
+  assert.ok(seen > 50, `only ${seen} calls found`); assert.deepEqual([...new Set(missing)], []);
 });
 
 console.log(`lg-earlier: ${n} passed, ${fail} failed`); if (fail) process.exit(1);

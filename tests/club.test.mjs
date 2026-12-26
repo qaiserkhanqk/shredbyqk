@@ -40,11 +40,14 @@ const offline = () => clubError(new TypeError('Failed to fetch'));
 /* ============ switches ============ */
 {
   const mem = (o = {}) => ({ getItem: k => o[k] ?? null, setItem: (k, v) => { o[k] = v; } });
-  ok('all ten switches ship off', F.CLUB_FLAG_NAMES.length === 10 && F.CLUB_FLAG_NAMES.every(n => F.CLUB_FLAGS[n] === false) && !F.anyClub(mem()) && !F.anyNetwork(mem()));
+  // 26 Dec 2026, deliberate: QK turned the features on for clients. The five that stay on the phone ship on; the five that need the
+  // club server ship off until it is live, so nothing is fetched.
+  const NET = Object.keys(F.SERVER_SWITCH), LOCAL = F.CLUB_FLAG_NAMES.filter(n => !NET.includes(n));
+  ok('the five phone-only switches ship on, the five that need the server ship off, and nothing touches the network', NET.length === 5 && LOCAL.length === 5 && LOCAL.every(n => F.CLUB_FLAGS[n] === true) && NET.every(n => F.CLUB_FLAGS[n] === false) && F.anyClub(mem()) && !F.anyNetwork(mem()));
   ok('every switch belongs to exactly one stage', [...F.STAGES.A, ...F.STAGES.B, ...F.STAGES.C].sort().join() === [...F.CLUB_FLAG_NAMES].sort().join());
-  const m = mem(); F.setClubFlag('planTest', true, m);
+  const m = mem(); for (const n of LOCAL) F.setClubFlag(n, false, m); ok('every one can be turned off again', !F.anyClub(m)); F.setClubFlag('planTest', true, m);
   ok('one switch on leaves the other nine off, and a phone-only switch never touches the network', F.clubFlag('planTest', m) && F.CLUB_FLAG_NAMES.filter(n => F.clubFlag(n, m)).length === 1 && F.anyClub(m) && !F.anyNetwork(m));
-  ok('a broken saved value falls back to off', !F.anyClub(mem({ [F.CLUB_KEY]: '{oops' })) && !F.clubFlag('clubResponses', mem({ [F.CLUB_KEY]: '{"clubResponses":"yes"}' })));
+  ok('a broken saved value falls back to what ships, and never opens the network', !F.anyNetwork(mem({ [F.CLUB_KEY]: '{oops' })) && !F.clubFlag('clubResponses', mem({ [F.CLUB_KEY]: '{"clubResponses":"yes"}' })));
   ok('an unknown switch is off and cannot be set', F.clubFlag('everything', m) === false && (() => { try { F.setClubFlag('everything', true, m); return false; } catch { return true; } })());
   const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   ok('no community module is loaded up front: the app only ever imports it on demand', !/<script[^>]+community\//.test(index) && !/^import[^\n]+community\/(?!flags\.js)/m.test(app));
