@@ -3721,7 +3721,7 @@ dialog.body-ask input { min-height: 48px; }
 :is(.row, .ig-row, .card-head, .list .row):has(> :is(div, span, p, b, label)) > .cta { width: auto; flex: 0 1 auto; padding-inline: 20px; }
 .row:has(> .cta) { flex-wrap: wrap; }
 .row:has(> .cta) > :is(div, span, p, b):not([class*="num"]) { flex: 1 1 10rem; }
-details:has(> summary[data-srcs]), p[data-srcs] { display: none !important; } /* where a figure comes from stays in the code for reviewers, off members' screens (QK, 26 Dec 2026) */
+details:has(> summary[data-srcs]), p[data-srcs], span[data-srcs] { display: none !important; } /* where a figure comes from stays in the code for reviewers, off members' screens (QK, 26 Dec 2026) */
 html .app .hs-metric { border: 0 !important; background: none !important; box-shadow: none !important; }
 #lgAlerts:empty, #lgFourHost:not(:has(.alert, .lg4-detail)), .st-health:empty, .st-block:empty { display: none !important; }
 #foodToday .food-sum.fs-grid:has(.fs-ring) { grid-template-columns: 48px minmax(0, 1fr) auto; column-gap: 12px; }
@@ -3744,3 +3744,4 @@ html .app .hs-metric { border: 0 !important; background: none !important; box-sh
 #brain button { overflow-wrap: normal; }
 #foodToday .macro-line { grid-template-columns: 1fr 1fr; gap: 4px 16px; }
 .lg-as.hot { grid-column: 1 / -1; order: -1; } .lg-as.hot .small { color: inherit; font-size: .88rem; }
+.vital-last .chip-note { white-space: normal; }

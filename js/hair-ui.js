@@ -88,7 +88,7 @@ function lookBackHTML(s) {
       <div class="btn-row"><button type="button" class="ghost" data-hrlbcopy>Copy for my doctor</button><button type="button" class="linkbtn small" data-hrlbclear>Clear</button></div>
       <label class="field" id="hrLbManual" hidden>Select this text and copy it<textarea id="hrLbText" rows="6" readonly></textarea></label>
       ${r.notCovered.length ? `<details class="fold"><summary>What your log does not cover</summary><ul class="sk-list">${r.notCovered.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul></details>` : ''}` : ''}
-    <details class="fold"><summary>Why?</summary><p class="small">${esc(LB.INTRO)}</p><p class="muted small">${esc(LB.SOURCE)} The 2 to 4 month window is the app's own choice of days.</p></details></section>`;
+    <details class="fold"><summary>Why?</summary><p class="small">${esc(LB.INTRO)}</p><p class="muted small" data-srcs>${esc(LB.SOURCE)} The 2 to 4 month window is the app's own choice of days.</p></details></section>`;
 }
 /** Today's focus (js/beauty/focus.js): what today's own logs change. Unknown inputs make no card. */
 function focusHTML(s, kid) {
@@ -102,7 +102,7 @@ function focusHTML(s, kid) {
   return `<div class="stack" id="hrFocus" style="gap:6px"><div class="card-head"><b>Today's focus</b><span class="muted small">from your own logs</span></div>
     ${f.cards.length ? f.cards.map(c => { const [line, rest] = split(c.text); // same shape as the plan cards (QK 10 Dec 2026): one short line, the rest under "More", no evidence-level label
       return `<div class="hr-card" data-focus="${c.id}"><b>${esc(c.title)}</b><span class="small">${esc(line)}</span>
-      <details class="small"><summary class="linkbtn small">More</summary>${rest ? `<p style="margin:4px 0">${esc(rest)}</p>` : ''}<p class="muted" style="margin:4px 0">Why: it comes from your own logs today.${c.basis === 'J' ? ' When to show it is our judgement, not a study.' : ''}</p><p class="muted" style="margin:0">Source: ${esc(c.source || 'our judgement')}</p></details></div>`; }).join('')
+      <details class="small"><summary class="linkbtn small">More</summary>${rest ? `<p style="margin:4px 0">${esc(rest)}</p>` : ''}<p class="muted" style="margin:4px 0">Why: it comes from your own logs today.${c.basis === 'J' ? '<span data-srcs> When to show it is our judgement, not a study.</span>' : ''}</p><p class="muted" data-srcs style="margin:0">Source: ${esc(c.source || 'our judgement')}</p></details></div>`; }).join('')
       : '<p class="muted small" style="margin:0" id="hrFocusNone">Nothing in today\'s logs changes your plan.</p>'}
     ${f.unknown.length ? `<p class="muted small" style="margin:0" id="hrFocusUnknown">Not known today: ${esc(f.unknown.join('; '))}.</p>` : ''}
     <details class="small"><summary data-srcs class="linkbtn small">What studies did not find</summary><ul class="sk-list">${f.honest.map(x => `<li class="small muted">${esc(x)}</li>`).join('')}</ul></details></div>`;

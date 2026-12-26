@@ -3222,7 +3222,7 @@ function jumpHTML(r, ready) {
   return `<div class="card stack" id="jumpResult"><span class="eyebrow">${ta.n > 1 ? `Average of ${ta.n} jumps` : 'Your jump'} · ${r.fps} fps</span>
     <div class="big-result" id="jumpAvg">${ta.avgCm.toFixed(1)}<small>cm</small></div>
     ${ta.n > 1 ? `<span class="small" id="jumpBest">Best jump ${ta.bestCm.toFixed(1)} cm</span>` : '<span class="muted small" id="jumpOne">Do 3 jumps next time. The average of 3 is steadier than one jump.</span>'}
-    <details class="fold small" id="jumpWhy"><summary>Why the average?</summary><p class="muted small" style="margin:0">${esc(JUMP_WHY)} Your best jump is still kept as your record. Older results were saved as the best jump only, so they are shown apart. Source: ${esc(JUMP_SOURCE)}.</p></details>
+    <details class="fold small" id="jumpWhy"><summary>Why the average?</summary><p class="muted small" style="margin:0">${esc(JUMP_WHY)} Your best jump is still kept as your record. Older results were saved as the best jump only, so they are shown apart. <span data-srcs>Source: ${esc(JUMP_SOURCE)}.</span></p></details>
     <span class="muted small">${esc(precisionLine(r))}</span>
     ${(r.notes || []).filter(n => !/^Filmed at/.test(n)).map(n => `<p class="muted small" style="margin:0">${esc(n)}</p>`).join('')}
     <div class="kv">${r.jumps.map((j, i) => `<span>Jump ${i + 1}</span><span>${j.heightCm.toFixed(1)} cm · ${j.flightMs} ms${j.flagged ? ' ⚠' : ''}</span>`).join('')}
@@ -4540,11 +4540,11 @@ function sportDepthHTML(p) {
   const dots = n => `<span class="need" aria-label="${['Not needed', 'Some', 'A lot', 'Key'][n]}">${'●'.repeat(n)}${'○'.repeat(3 - n)}</span>`;
   const rtp = p.athlete.phase === 'rtp' && pr.rtp.length;
   return `<details class="fold sport-depth" id="sportDepth"${rtp ? ' open' : ''}><summary><b>Your sport in detail</b> <span class="muted small">movement, fitness, tests</span></summary><div class="stack" style="gap:8px;margin-top:10px">
-    ${rtp ? `<div id="rtpLadder"><span class="eyebrow">Return to play, step by step</span><ol class="small" style="margin:6px 0 0;padding-left:20px">${pr.rtp.map(x => `<li>${esc(x)}</li>`).join('')}</ol><p class="muted small" style="margin:4px 0 0">Move on only when the last step felt fine the next day; pain or swelling means going back a step and asking your physio. Source: ${esc(pr.rtpSrc)}.</p></div>` : ''}
+    ${rtp ? `<div id="rtpLadder"><span class="eyebrow">Return to play, step by step</span><ol class="small" style="margin:6px 0 0;padding-left:20px">${pr.rtp.map(x => `<li>${esc(x)}</li>`).join('')}</ol><p class="muted small" style="margin:4px 0 0">Move on only when the last step felt fine the next day; pain or swelling means going back a step and asking your physio. <span data-srcs>Source: ${esc(pr.rtpSrc)}.</span></p></div>` : ''}
     <span class="eyebrow">How you move</span>
     ${pr.directions.map(x => `<p class="small" style="margin:0" data-dir="${x.id}"><b>${esc(x.name)}</b> ${dots(x.need)} <span class="muted">${esc(x.sub)}</span></p>`).join('')}
     ${pr.segments.length ? `<span class="eyebrow">What to build</span>${pr.segments.map(x => `<p class="small" style="margin:0" data-seg="${x.id}"><b>${esc(x.name)}.</b> ${esc(x.text)}</p>`).join('')}` : ''}
-    ${pr.tests.length ? `<span class="eyebrow">Tests and what good looks like</span>${pr.tests.map(x => `<div class="small depth-test" data-tref="${x.id}"><b>${esc(x.name)}</b> <span class="muted">(${esc(x.unit)})</span><br>${esc(x.ref)}<br><span class="muted">How: ${esc(x.how)} Source: ${esc(x.src)}.</span></div>`).join('')}
+    ${pr.tests.length ? `<span class="eyebrow">Tests and what good looks like</span>${pr.tests.map(x => `<div class="small depth-test" data-tref="${x.id}"><b>${esc(x.name)}</b> <span class="muted">(${esc(x.unit)})</span><br>${esc(x.ref)}<br><span class="muted">How: ${esc(x.how)} <span data-srcs>Source: ${esc(x.src)}.</span></span></div>`).join('')}
       <p class="muted small" style="margin:0">Published values come from timing gates, jump mats and force plates. The app's camera tests aren't checked against those yet, so your own trend counts most.</p>` : ''}
   </div></details>`;
 }
@@ -9902,7 +9902,7 @@ function guideCard() {
   // The spotlight only while Home is open, so two tabs never look selected at once (flow review 2026-12-06 #1).
   setTimeout(() => { $$('.guide-spot').forEach(x => x.classList.remove('guide-spot')); if ($('#today')?.classList.contains('on')) $(g.spot)?.classList.add('guide-spot'); }, 0);
   return `<div class="card stack guide-card" id="guideCard"><span class="eyebrow">${esc(S.prefs?.botName || 'Muhammad')} · ${i + 1} of ${GUIDE.length}</span><p style="margin:0">${esc(g.text)}</p>
-    <div class="row" style="gap:8px"><button type="button" class="ghost" data-guide="next">${i === GUIDE.length - 1 ? 'Got it' : 'Next'}</button>${i < GUIDE.length - 1 ? '<button type="button" class="linkbtn" data-guide="skip">Skip</button>' : ''}</div></div>`;
+    <div class="row" style="gap:20px"><button type="button" class="ghost" data-guide="next">${i === GUIDE.length - 1 ? 'Got it' : 'Next'}</button>${i < GUIDE.length - 1 ? '<button type="button" class="linkbtn" data-guide="skip">Skip</button>' : ''}</div></div>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-guide]'); if (!b) return;

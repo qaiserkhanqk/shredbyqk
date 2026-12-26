@@ -1671,7 +1671,7 @@ function renderSheetResult() {
       const line = cur.official ? '' : portionLine({ ref, opts, kcal: e.kcal, name: hit.name });
       return line ? `<p class="muted small" style="margin:0" id="fsMicro">${esc(line)}</p>` : ref.t === 'ing' ? `<p class="muted small" style="margin:0" id="fsMicro">${esc(N.microsFor(ref, e.grams).text)}</p>` : '';
     })()}
-    ${N.sourceOf(ref) ? `<p class="muted small" style="margin:0" id="fsSource">Source: ${esc(N.sourceOf(ref).src)} Not yet checked by a dietitian.</p>` : ''}
+    ${N.sourceOf(ref) ? `<p class="muted small" style="margin:0" id="fsSource"><span data-srcs>Source: ${esc(N.sourceOf(ref).src)}</span> Not yet checked by a dietitian.</p>` : ''}
     ${e.fried ? '<p class="warn-note small">This recipe counts all the frying oil as eaten, so it reads too high. For samosas, pakoray and puris use the QK estimate instead.</p>' : ''}`;
 }
 
