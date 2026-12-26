@@ -342,10 +342,6 @@ export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Da
       const bad = FQ.problem(i, { pregnant: pregnantNow(S) }); if (bad) { host.querySelector('#lg4FitErr').textContent = bad; return; }
       H.saveCheck(S, c, i, rec, at); fitEdit = null; save(); rerender(); return;
     }
-    if (t.dataset.lg4fituse) { // fills the boxes only; Save is still the member's own tap
-      for (const [id, k] of [['lg4FAge', 'age'], ['lg4FWaist', 'waist'], ['lg4FRhr', 'rhr']]) { const el = host.querySelector('#' + id); if (el && t.dataset[k] !== '') el.value = t.dataset[k]; }
-      t.closest('[data-lgfitnewer]')?.replaceChildren(document.createTextNode('Filled in. Check the numbers, then save.')); host.querySelector('#lg4FAge')?.focus(); return;
-    }
     if (t.dataset.lg4grip) {
       const kg = val('lg4GripKg'), reg = host.querySelector('#lg4GripRegion')?.value || null, err = host.querySelector('#lg4GripErr');
       if (kg == null || !(kg >= KG.min && kg <= KG.max)) { if (err) err.textContent = `Enter a grip between ${KG.min} and ${KG.max} kg.`; host.querySelector('#lg4GripKg')?.focus(); return; }
@@ -361,10 +357,6 @@ export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Da
         bp: { sys: val('lg4Sys'), dia: val('lg4Dia'), setting: host.querySelector('#lg4BpSet')?.value || null, date: host.querySelector('#lg4BpD')?.value || null },
         treat: { tg: tv('tg'), hdl: tv('hdl'), bp: tv('bp'), glucose: tv('glucose') } }, at);
       try { syncBpUrgent(S, { now, tz: tz || S?.profile?.tz || deviceTz() }); } catch (e) { console.warn('bp urgent', e); } // a very high reading closes exercise promotion before the save
-      // Gap 2 (25 Dec 2026): the reading and the five-check count are also kept as dated rows. After the safety sync, and
-      // never instead of it: the list is a record, it decides nothing.
-      try { const today = L.localDate(now, tz || S?.profile?.tz || deviceTz()), b = L.bpRow(lg().metab.bp, today); if (b && !(L.repeatsLast(lg().bpHistory, b, ['sys', 'dia', 'setting']) && !b.dated)) lg().bpHistory = L.keepDated(lg().bpHistory, b);
-        const mr = L.metRow(lgModel(S, { now, tz: tz || S?.profile?.tz || deviceTz() }).met, today); if (mr && !L.repeatsLast(lg().metHistory, mr, ['k', 'n', 'flagged'])) lg().metHistory = L.keepDated(lg().metHistory, mr); } catch (e) { console.warn('met history', e); }
       save(); rerender(); return;
     }
     if (t.dataset.lg4bpdel) { H.deleteMetab(S, t.dataset.lg4bpdel, at); try { syncBpUrgent(S, at); } catch (e) { console.warn('bp urgent', e); } save(); rerender(); return; }

@@ -101,4 +101,18 @@ t('shown only with the bioChange switch, which ships off', () => {
   assert.match(src, /const changed = b\.status === 'ready' && launchFlag\('bioChange'\) \? bioChangeHTML\(m\.bioChange\) : '';/);
 });
 
+// 26 Dec 2026: after two branches were joined, the save on Metabolic Health still called helpers that had been removed. The
+// error was caught, so nothing failed. Every name the Longevity screens take from another module must exist there.
+const modules = {};
+for (const f of ['lg-ui.js', 'lg-phys-ui.js', 'lg-history.js', 'lg-model.js', 'lg-month.js', 'fit-ui-parts.js']) {
+  const src = readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8');
+  modules[f] = { src, uses: await Promise.all([...src.matchAll(/^import \* as (\w+) from '\.\/([\w-]+\.js)'/gm)].map(async m => [m[1], m[2], await import(`../js/${m[2]}`)])) };
+}
+t('every helper the Longevity screens call from another module exists', () => {
+  const missing = []; let seen = 0;
+  for (const [f, { src, uses }] of Object.entries(modules)) for (const [ns, file, mod] of uses)
+    for (const m of src.matchAll(new RegExp(`(?<![\\w$.])${ns}\\.([A-Za-z_$][\\w$]*)`, 'g'))) { seen++; if (!(m[1] in mod)) missing.push(`${f}: ${ns}.${m[1]} is not in ${file}`); }
+  assert.ok(seen > 50, `only ${seen} calls found`); assert.deepEqual([...new Set(missing)], []);
+});
+
 console.log(`lg-earlier: ${n} passed, ${fail} failed`); if (fail) process.exit(1);
