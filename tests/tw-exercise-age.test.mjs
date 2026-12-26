@@ -121,8 +121,11 @@ for (const age of [24, 16]) {
   ok(/breathing hard/.test(LG.nextAction(dom).text), 'positive control: next action is cardio with no hold');
   eq(LG.nextAction(dom, { hold: true, noSteps: true }).domain, 'shape', 'under the hold it skips cardio, strength, balance and steps');
   const ui = src('longevity-ui.js');
-  ok(/activityGate\(S, \{ now: Date\.now\(\) \}\)/.test(ui) && /g\.exercise === false/.test(ui) && /noSteps: g\.steps === false/.test(ui), 'the Longevity screen asks the gate for both answers');
-  ok(/catch \{ return \{ exercise: false, steps: false/.test(ui), 'and an unreadable gate counts as closed');
+  // 26 Dec 2026, deliberate (QK: "steps should be in training"): Longevity shows no activity goal at all; the steps bar on Training asks the gate.
+  ok(!/stepGoal|weekBars/.test(ui), 'Longevity has no steps goal');
+  { const fig = src('app.js'), at = fig.indexOf('function renderTrainFigs()'), body = fig.slice(at, fig.indexOf('const fmtN', at));
+    ok(/const stepsOpen = f \? activityGate\(S, \{ now: Date\.now\(\) \}\)\.steps !== false/.test(body), 'the steps bar asks the gate');
+    ok(/if \(f && !stepsOpen\) f = \{ \.\.\.f, stepGoal: null \}/.test(body) && /f\.stepGoal && f\.back >= 0/.test(body), 'no steps goal and no bar while steps are closed'); }
 }
 
 /* ---------- 6. step targets, scores and the food check-in ---------- */

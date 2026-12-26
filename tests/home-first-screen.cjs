@@ -63,7 +63,7 @@ const SECONDARY = ['moodHome', 'chatCard', 'bpHome', 'readyCard', 'homeWeigh', '
         if (h >= 800) check(`${w}×${h} new member: the primary button is on the first screen`, s.btnBottom != null && s.btnBottom <= h - 56, `${s.btnText} bottom ${s.btnBottom}`); // 56: tab bar
         else check(`${w}×${h} new member: the primary card starts on the first screen (changed 19 Dec 2026)`, s.primTop != null && s.primTop <= h - 96, `${s.btnText} card top ${s.primTop}`);
         check(`${w}×${h} new member: the action says why`, s.whyShown && s.why.length > 5, s.why);
-        check(`${w}×${h} new member: score card shown, "Building your baseline", no 0 for unknown`, s.scoreShown && /Building your baseline/.test(s.score) && !/\b0\s*\/\s*100\b/.test(s.score), s.score);
+        check(`${w}×${h} new member: every score is on Home, "+" for unknown, never a 0`, s.scoreShown && ['Fitness Age', 'Biological Age', 'Metabolic', 'Recovery', 'Sleep', 'Nutrition', 'Workout', 'Brain'].every(x => s.score.includes(x)) && !/\b0\b/.test(s.score), s.score); // 26 Dec 2026, deliberate (QK: all scores on the home page)
         check(`${w}×${h} new member: at most one secondary update outside "More for today"`, s.sec.length <= 1, JSON.stringify(s.sec));
         await c.close();
       }

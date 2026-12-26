@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page", "Longevity is the assessments", "extremely simple"): Studio adds no block of its own to Nutrition or Longevity.
 // 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
 // and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // QK Studio gaps (20 Dec 2026, area gaps): the §13 journeys not yet run through the Studio layer, the knee-view leak,
@@ -275,18 +276,16 @@ async function q0seedRehab(p) {
 
     // Food: add, edit, delete stays covered in studio-home-ui; here add → edit through Studio Nutrition.
     await go(q, 'food');
-    await q.click('#st-food [data-st-log]'); await wait(q, 300);
-    await q.fill('#foodSearch', 'roti'); await wait(q, 300); await q.click('#foodResults [data-ref*=\'"roti"\']'); await wait(q, 300); await q.click('#fsSave'); await wait(q, 500);
-    const h1 = await txt(q, '#st-food .st-headline'), e1 = await q.evaluate(() => window.__shred.S.food.log.map(e => ({ id: e.id, kcal: e.kcal, n: e.opts?.servings })));
+        await q.fill('#foodSearch', 'roti'); await wait(q, 300); await q.click('#foodResults [data-ref*=\'"roti"\']'); await wait(q, 300); await q.click('#fsSave'); await wait(q, 500);
+    const h1 = await txt(q, '#foodToday .kbig'), e1 = await q.evaluate(() => window.__shred.S.food.log.map(e => ({ id: e.id, kcal: e.kcal, n: e.opts?.servings })));
     await q.click('#foodLog [data-edit]'); await wait(q, 300);
     await q.click('[data-step="0.5"]'); await wait(q, 150); await q.click('#fsSave'); await wait(q, 500);
     const e2 = await q.evaluate(() => window.__shred.S.food.log.map(e => ({ id: e.id, kcal: e.kcal, n: e.opts?.servings, name: e.name })));
     check('food edit: the same entry changed in place (one entry, same id, new amount)', e2.length === 1 && e2[0].id === e1[0].id && e2[0].kcal > e1[0].kcal, JSON.stringify([e1, e2]));
-    check('food edit: Studio Nutrition shows the edited value', (await txt(q, '#st-food .st-headline')) !== h1, h1);
+    check('food edit: Studio Nutrition shows the edited value', (await txt(q, '#foodToday .kbig')) !== h1, h1);
     // Offline entry → back online → the coach's copy holds it exactly once, also after another sync.
     await J.c.setOffline(true);
-    await q.click('#st-food [data-st-log]'); await wait(q, 300);
-    await q.fill('#foodSearch', 'egg'); await wait(q, 400); await q.click('#foodResults [data-ref]'); await wait(q, 300); await q.click('#fsSave'); await wait(q, 500);
+        await q.fill('#foodSearch', 'egg'); await wait(q, 400); await q.click('#foodResults [data-ref]'); await wait(q, 300); await q.click('#fsSave'); await wait(q, 500);
     const offName = await q.evaluate(() => window.__shred.S.food.log.at(-1)?.name);
     const sentOffline = cloud.log.filter(r => r.path === '/rest/v1/food_days').length;
     await J.c.setOffline(false); await sync(); await sync();
@@ -387,9 +386,7 @@ async function q0seedRehab(p) {
     const askOpen = async sel => { await q.click(sel); await wait(q, 600); return q.evaluate(() => ({ on: document.querySelector('.screen.on')?.id, kind: document.querySelector('#askQK')?.dataset.kind, status: document.querySelector('#askQK')?.dataset.status })); };
     const askBack = async () => { await q.evaluate(() => (document.querySelector('[data-askback]') || document.getElementById('askBack2'))?.click()); await wait(q, 700); };
     await go(q, 'food');
-    const mealBtn = await q.$('#st-food [data-askqk^="meal:"]');
-    check('Ask Muhammad: Nutrition offers it for the latest meal, by reference only', !!mealBtn && /^meal:[^ ]+$/.test(await mealBtn.getAttribute('data-askqk')), mealBtn ? await mealBtn.getAttribute('data-askqk') : 'none');
-    if (mealBtn) { const a = await askOpen('#st-food [data-askqk^="meal:"]'); check('Ask Muhammad (meal): the answer opens on Coach from the record', a.on === 'talk' && a.kind === 'meal' && a.status === 'ok', JSON.stringify(a)); await askBack(); check('Ask Muhammad (meal): back returns to Nutrition', await screen(q) === 'food', await screen(q)); }
+    // the per-meal Ask button left with the Studio block; Talk, at the top of every page, answers about any meal.
     await q.evaluate(DAY => { const S = window.__shred.S, now = Date.now(), d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       (S.longevity ||= {}).bloods = [{ id: 'ldl', si: 3.6, value: 3.6, unit: 'mmol/L', at: now - 20 * DAY, lo: null, hi: 3, via: 'report', confirmed: true, source: 'City Lab' }];
       S.moodLog = (S.moodLog || []).filter(m => m.day !== day).concat([{ day, at: now - 3600e3, mood: 4, energy: 2 }]); }, DAY);
@@ -400,6 +397,8 @@ async function q0seedRehab(p) {
     await go(q, 'brain', 700);
     const ckBtn = await q.$('#brain [data-askqk^="checkin:"]');
     check('Ask Muhammad: Mind offers it on today\'s check-in, by day only', !!ckBtn && /^checkin:\d{4}-\d{2}-\d{2}$/.test(await ckBtn.getAttribute('data-askqk')), ckBtn ? await ckBtn.getAttribute('data-askqk') : 'none');
+    // 26 Dec 2026, deliberate (QK: extremely simple Mind): it sits in the closed "Focus and energy" fold on the Brain side, so open that as a member does.
+    if (ckBtn) { await q.click('.mind-seg [data-mindview=brain]'); await wait(q, 400); if (!(await q.$eval('#brain .st-brain-more', d => d.open))) await q.click('#brain .st-brain-more > summary'); await wait(q, 300); }
     if (ckBtn) { const a = await askOpen('#brain [data-askqk^="checkin:"]'); check('Ask Muhammad (check-in): asks before reading a private record', a.kind === 'checkin' && a.status === 'needs-permission', JSON.stringify(a)); await askBack(); }
     // Workout: a set logged (rest timer running), a weight typed, then Ask Muhammad about last time and back.
     await q.evaluate(() => { const ids = (window.__shred.dayItems() || []).map(x => x[0]); window.__shred.openWorkLog(ids); }); await wait(q, 700);

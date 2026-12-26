@@ -83,7 +83,7 @@ export function openGutGuide({ doc = globalThis.document, S = {}, save = () => {
     <details class="gg-card gg-warn"><summary>When to see a doctor instead</summary>
       <p>If you have any of these, food changes can wait: please see a doctor.</p>
       <ul>${G.WARNING_SIGNS.map(w => `<li>${esc(w.q)}${w.level === 'urgent' ? ' <b>(today)</b>' : ''}</li>`).join('')}</ul></details>
-    <details class="gg-card"><summary>Where this comes from</summary>
+    <details class="gg-card"><summary data-srcs>Where this comes from</summary>
       <ul class="gg-src-list">${Object.values(G.SOURCES).map(s => `<li>${esc(s.says)} <span class="av-muted">${esc(s.cite)}${s.doi ? `, <a href="https://doi.org/${s.doi}" target="_blank" rel="noopener">doi:${esc(s.doi)}</a>` : ''}</span></li>`).join('')}</ul>
       <p class="av-muted">${esc(G.REVIEW_STATUS)}. Everyday food habits for the gut in general, not medical care.</p></details>`;
   }

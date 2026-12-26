@@ -33,8 +33,8 @@ const BANNED = /\b(accurate|accuracy|validated|diagnos(e|es|ed|ing)|treat(s|ed|i
     const sentBefore = sent.length;
 
     // ---------- from Home ----------
-    check('Home has one link to Sleep under the morning question', await p.isVisible('#readyCard #sleepOpen') && /Sleep/.test(await text('#sleepOpen')));
-    await tap('#sleepOpen'); await p.waitForTimeout(200);
+    check('Home has one way to Sleep: its ring', (await p.$$('#scoreCard [data-score=sleep]')).length === 1 && !(await p.isVisible('#sleepOpen'))); // 26 Dec 2026, deliberate (QK)
+    await tap('#scoreCard [data-score=sleep]'); await p.waitForTimeout(200);
     check('it opens the Sleep screen; Back says Home', await p.evaluate(() => document.querySelector('#sleep').classList.contains('on')) && /Home/.test(await text('#sleep > .back')));
 
     // ---------- nothing yet ----------

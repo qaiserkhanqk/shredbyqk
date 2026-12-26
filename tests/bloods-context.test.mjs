@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page", "Longevity is the assessments", "extremely simple"): studies stay in the page source for reviewers, in a fold members no longer see (css/styles.css data-srcs).
 // Four questions about a blood sample, asked before its results are read (build 2, item 7; 23 Dec 2026).
 // Run: node tests/bloods-context.test.mjs
 import * as C from '../js/bloods-context.js';
@@ -99,7 +100,7 @@ ok('no banned words', !/accurate|validated|diagnose|\btreat\b|cure|unlock|elevat
 { const S = S0([e('glucose', 7.5, { lo: 3.9, hi: 6.9 })]); let h = reportPlanHTML(S, NOW);
   ok('card: the questions card with 12 answer buttons, one filled button and a Skip link', /id="bcCard"/.test(h) && (h.match(/data-bca=/g) || []).length === 12 && (h.match(/class="cta"/g) || []).length === 1 && /data-bcskip/.test(h));
   ok('card: says the answers stay on this phone', /They stay on this phone/.test(h));
-  ok('card: the science sits behind a "Why?" fold', /<summary>Why\?<\/summary>/.test(h) && /PMID 17764474/.test(h) && /PMID 32118725/.test(h));
+  ok('card: the science sits behind a "Why?" fold', /<summary data-srcs>Why\?<\/summary>/.test(h) && /PMID 17764474/.test(h) && /PMID 32118725/.test(h));
   C.setContext(S, KEY, { fasted: 'yes', training: 'no', ill: 'no', biotin: 'no' }, NOW); h = reportPlanHTML(S, NOW);
   ok('answered: one line with a Change link replaces the questions', !/id="bcCard"/.test(h) && /id="bcDone"/.test(h) && /data-bcedit="d:r1"/.test(h));
   ok('report text is escaped', !/<script/.test(contextHTML(S0([e('glucose', 7.5, { lo: 3.9, hi: 6.9, draw: 'r1' })]), { context: [{ key: 'd:"><script>', date: '2026-12-17' }], items: [] })));

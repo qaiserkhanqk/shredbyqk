@@ -50,7 +50,7 @@ export function renderFoodPrefs() {
     </div>
     ${g.lines.length ? `<div class="stack-s" id="guardBox"><span class="eyebrow">What the app does because of this</span>${g.lines.map(l => `<p class="small" style="margin:0">${esc(l)}</p>`).join('')}</div>` : ''}
     ${pats.length ? `<details class="fold" id="patBox"><summary><b>General information for your conditions</b></summary><div class="stack-s" style="margin-top:8px">
-      ${pats.map(p => `<div class="stack-s"><b class="small">${esc(p.title)}</b><p class="small" style="margin:0">${esc(p.rule)}</p><p class="muted small" style="margin:0">${p.approved ? 'Reviewed by a dietitian for the app.' : esc(C.NOT_REVIEWED)} Source: ${esc(p.src.split(';')[0].split(',')[0])}.</p></div>`).join('')}</div></details>` : ''}
+      ${pats.map(p => `<div class="stack-s"><b class="small">${esc(p.title)}</b><p class="small" style="margin:0">${esc(p.rule)}</p><p class="muted small" style="margin:0">${p.approved ? 'Reviewed by a dietitian for the app.' : esc(C.NOT_REVIEWED)} <span data-srcs>Source: ${esc(p.src.split(';')[0].split(',')[0])}</span></p></div>`).join('')}</div></details>` : ''}
     ${stageAskHTML(S, pats)}
     <div class="stack-s" id="learnBox"><label class="check small"><input type="checkbox" id="learnOn"${L.isOn(S) ? ' checked' : ''}> <span><b>Let quick ideas follow what I log</b> <span class="muted">Small changes only, each with a reason and an Undo. Never past your food rules or health details.</span></span></label>
       ${notes.map(n => `<p class="small" style="margin:0">${esc(n.text)} <button type="button" class="linkbtn" data-learnundo="${esc(n.id)}">Undo</button></p>`).join('')}</div>

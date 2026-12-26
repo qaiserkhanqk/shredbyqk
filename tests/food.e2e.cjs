@@ -67,11 +67,12 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   // UX sweep #9-#11 (QK, 2026-12-05 "fix all"): before targets, the plan card is one line with the same button, the supplement
   // guide waits, nothing says "QK" for what the app does, and "What the app has learned" sits last on the page.
   { const r = await p.evaluate(() => { const plan = document.querySelector('#foodPlan'), card = plan.closest('.plan-card'), kids = [...document.querySelector('#food').children];
-      return { txt: plan.textContent, btn: !!plan.querySelector('[data-settargets]'), suppHidden: document.querySelector('#foodSupp').hidden, afterLog: kids.indexOf(card) > kids.indexOf(document.querySelector('#foodLog').closest('.card')),
-        memLast: kids.filter(k => !k.hidden && k.tagName !== 'INPUT').pop()?.id }; });
+      return { txt: plan.textContent, btn: !!plan.querySelector('[data-settargets]'), suppHidden: document.querySelector('#foodSupp').hidden, afterLog: !!(document.querySelector('#foodLog').compareDocumentPosition(card) & 4), // 26 Dec 2026, deliberate (QK: extremely simple Nutrition): the plan and what the app has learned sit in "More", so order is read from the page
+       
+        memLast: document.querySelector('#foodMore').compareDocumentPosition(document.querySelector('#foodMemory')) & 4 ? 'foodMemory' : 'foodMore' }; });
     check('no targets: the diet plan card says the app builds the plan, has a Set my targets button, and sits below Today\'s food', /the app builds your plan/.test(r.txt) && !/QK/.test(r.txt) && r.btn && r.afterLog, JSON.stringify(r));
     check('no targets: the supplement guide waits until targets exist', r.suppHidden, JSON.stringify(r));
-    check('"What the app has learned" is the last card on Nutrition, after the weight and targets fold', r.memLast === 'foodMemory', r.memLast); }
+    check('"What the app has learned" comes after the weight and targets fold', r.memLast === 'foodMemory', r.memLast); }
   await p.evaluate(() => { document.querySelector('#foodTargets').open = false; });
   await p.click('#foodToday [data-settargets]'); await p.waitForTimeout(300);
   // 23 Dec 2026, deliberate change (audit 2026-12-22, journey finding 3): with weight or age missing, "Set my targets"
@@ -280,10 +281,10 @@ const num = s => +String(s).replace(/[^\d]/g, '');
 
   // Steps
   check('steps are never typed in: no steps box to type into on the website', !(await p.isVisible('#stepsToday').catch(() => false)) && !(await p.$('#stepsBox input')));
-  check('…the website says steps come in by themselves in the app', /come in by themselves/.test(await p.textContent('#stepsBox').catch(() => '')));
+  check('steps are not on Nutrition: they sit in Training (QK, 26 Dec 2026)', !(await p.$('#food #stepsBox')));
   await p.evaluate(() => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { Steps: { dailySteps: async ({ days }) => ({ days: Array.from({ length: days }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (days - 1 - i)); return { date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, steps: 6500 + i }; }) }) } } }; });
   await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(400);
-  check('in the app: steps are read from Apple Health by themselves when the app comes to the front', await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('shred_qk_v1')).food.steps).length >= 14) && /From Apple Health/.test(await p.textContent('#stepsBox')), await p.textContent('#stepsBox'));
+  check('in the app: steps are read from Apple Health by themselves when the app comes to the front', await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('shred_qk_v1')).food.steps).length >= 14));
   await p.evaluate(() => { delete window.Capacitor; });
 
   // Urdu
@@ -734,13 +735,12 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   // 15 Dec 2026 (Home, daily wins and leaderboard brief §2): the card shows a summary; the scores are one tap away.
   if (await p.$('#scoreCard .hs-sum[aria-expanded=false]')) { await p.click('#scoreCard .hs-sum'); await p.waitForTimeout(200); }
   // 19 Dec 2026 (journey brief §2 step 4): Home shows a compact strip; the eight tiles are under "All scores", one tap away.
-  if (await p.$('#hsAllBtn[aria-expanded=false]')) { await p.click('#hsAllBtn'); await p.waitForTimeout(200); }
+  await p.waitForFunction(() => document.querySelector('#scoreCard [data-lgring] .num')?.textContent, null, { timeout: 20000 }).catch(() => {});
   const sc = await p.textContent('#scoreCard');
   // 19 Dec 2026 (final brief §4): one grid of eight tiles labelled Health, Nutrition, Activity, Workout, Sleep, Recovery,
   // Brain and Fitness age (no 'Health score' heading any more).
-  check('Today shows the score card (health, fitness age, four scores)', /Health/.test(sc) && /Fitness age/.test(sc) && /Nutrition/.test(sc) && /Workout/.test(sc), sc.slice(0, 160));
-  await p.click('#scoreCard [data-score=nutrition]');
-  check('tapping a score shows why and the next step', /Next step:|Fix first:/.test(await p.textContent('#scoreCard')));
+  check('Today shows every score as a ring', ['Fitness Age', 'Biological Age', 'Metabolic', 'Recovery', 'Sleep', 'Nutrition', 'Workout', 'Brain'].every(x => sc.includes(x)), sc.slice(0, 160)); // 26 Dec 2026, deliberate (QK)
+  await p.click('#scoreCard [data-score=nutrition]'); await p.waitForTimeout(300); check('tapping a score opens its page', await p.isVisible('#foodToday')); await p.click('.tabs [data-tab=today]');
   await p.$eval('#scoreCard', el => el.scrollIntoView()); await shot('8-scores');
   await p.click('.tabs [data-tab=food]');
   // Coach dashboard (sample mode): this phone's food shows on its card.

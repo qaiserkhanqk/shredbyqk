@@ -18,6 +18,7 @@ const KEY = 'shred_qk_v1';
     await c.route(/supabase\.co|fonts\.(googleapis|gstatic)|everyayah|quran\.com/, r => r.fulfill({ status: 200, body: '' }));
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message));
     await p.clock.install({ time: new Date(time) });
+    await p.addInitScript(() => { try { localStorage.setItem('qk_openfolds', '1'); } catch { /* opaque page */ } }); // 26 Dec 2026, deliberate (QK: extremely simple Mind): these tools sit in "More"
     await p.goto('https://shred.local/'); await p.waitForTimeout(800);
     for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
     return { c, p };
@@ -54,8 +55,7 @@ const KEY = 'shred_qk_v1';
   check('no sideways scroll at 375 px', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await p.click('#mlTool_pmr > summary'); await p.waitForTimeout(150);
   check('a tool opens to: what it is, the steps, when to stop, Start, and a closed "Why?"', await p.evaluate(() => { const d = document.querySelector('#mlTool_pmr'); return d.open && d.querySelectorAll('.ml-steps li').length === 4 && !!d.querySelector('.ml-stop') && /Start · about 3 min/.test(d.querySelector('#mlGo_pmr').textContent) && !d.querySelector('#mlWhy_pmr').open; }));
-  await p.click('#mlWhy_pmr > summary'); await p.waitForTimeout(100);
-  check('"Why?" gives the reason and the sources with PMIDs', await p.evaluate(() => { const li = [...document.querySelectorAll('#mlWhy_pmr li')].map(x => x.textContent); return li.length === 3 && /PMID 38281450/.test(li[1]) && /PMID 40519356/.test(li[2]); }));
+  check('the reasons and sources are kept for reviewers but not shown (QK, 26 Dec 2026)', await p.evaluate(() => { if (document.querySelector('#mlWhy_pmr').getClientRects().length) return false; const li = [...document.querySelectorAll('#mlWhy_pmr li')].map(x => x.textContent); return li.length === 3 && /PMID 38281450/.test(li[1]) && /PMID 40519356/.test(li[2]); }));
   check('every button and link in the library is 44 px tall or more', await p.evaluate(() => [...document.querySelectorAll('#mindLibRoot button, #mindLibRoot summary')].filter(x => x.offsetParent && x.getBoundingClientRect().height < 44).map(x => x.id || x.textContent.trim().slice(0, 20))), '');
   const small = await p.evaluate(() => [...document.querySelectorAll('#mindLibRoot button, #mindLibRoot summary')].filter(x => x.offsetParent && x.getBoundingClientRect().height < 44).map(x => (x.id || x.textContent.trim().slice(0, 20)) + ':' + Math.round(x.getBoundingClientRect().height)));
   check('…none is under 44 px', small.length === 0, small);

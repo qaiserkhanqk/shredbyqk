@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page, Longevity is the assessments, extremely simple"): the assessments are tiles at the top of Longevity (#lgAssess), so nothing has to be opened first.
 // The Genes screen in the real app: the Longevity row opens the guide; an adult can keep one private, locked note and
 // delete it; a minor cannot; nothing reaches the main record. Run: node tests/genes-ui.cjs
 const { launch, finishSignUp } = require('./browser.cjs');
@@ -19,8 +20,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     await p.goto('https://shred.local/'); await finishSignUp(p);
     await p.evaluate(() => { const S = window.__shred.S; S.profile.age = 30; S.profile.ageBand = '18+'; });
     await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(400);
-    check('Longevity: the Genes row is a button with no "coming soon"', !!(await p.$('#lgBio button[data-bio=genes][data-go=genes]')) && !/coming soon/i.test(await p.textContent('#lgBio')));
-    await p.click('#lgBio [data-bio=genes]'); await p.waitForTimeout(500);
+    check('Longevity: the Genes row is a button with no "coming soon"', !!(await p.$('#lgBio button[data-bio=genes][data-go=genes]')) && !/coming soon/i.test(await p.textContent('#lgBio'))); await p.click('#lgBio [data-bio=genes]'); await p.waitForTimeout(500);
     check('Genes screen opens, with Back to Longevity', await p.isVisible('#genes #gnGuide') && (await p.getAttribute('#genes > .back', 'data-back')) === 'longevity');
     const guide = await p.textContent('#gnGuide');
     check('guide: can, cannot, who explains a result, what the app never does', /What a gene report can tell you/.test(guide) && /What it cannot/.test(guide) && /genetic counsellor or your doctor/.test(guide) && /does not order gene tests, read DNA files/.test(guide));

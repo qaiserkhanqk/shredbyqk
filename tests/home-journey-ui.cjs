@@ -86,19 +86,17 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
       check('F1b it reads "10-minute strength session", or the honest won\'t-fit line with the walk instead', /^10-minute strength session/i.test(h.line) || (/won't fit 10 minutes/.test(h.line) && h.btns.some(t => /10-minute walk or stretch/.test(t))), h.line);
       check('F1c …with Start and Change', h.btns.some(t => /^Start/.test(t)) && h.btns.some(t => /^Change/.test(t)), h.btns.join(' | '));
       check('F1d no second duration prompt (the minute chips wait behind Change)', !(await p.$$eval('#qkToday [data-qk-min]', els => els.filter(e => e.getBoundingClientRect().height > 0).length)), h.btns.join(' | '));
-      check('F1e no empty score rings: a concrete invitation instead', h.invite && h.rings === 0 && h.strip.length === 0, JSON.stringify({ invite: h.invite, rings: h.rings, strip: h.strip }));
+      check('F1e all eight scores are on Home as small rings, from day one (QK, 26 Dec 2026)', h.rings === 8, JSON.stringify({ rings: h.rings }));
       check('F1f no rank enrolment on Home (My standing only on request)', !h.standing && !/Join|Not ranked|leaderboard/i.test(h.first), h.first);
       check('F1g the primary button is above the tab bar on a 375×667 phone', h.ctaBottom != null && h.ctaBottom <= h.tabsTop, JSON.stringify({ b: h.ctaBottom, t: h.tabsTop }));
-      check('F1h All scores is one tap away', h.allBtn && !h.grid, JSON.stringify(h));
+      check('F1h no All scores button: nothing to open', !h.allBtn && !h.grid, JSON.stringify(h));
       await shot(p, 'F1-strength-10min-375x667.png');
       // Change opens the minutes; picking one keeps a single card and offers Undo.
       const chg = await p.$('#qkToday [data-qk-change]');
       if (chg) { await chg.click(); await wait(p, 200); }
       check('F1i Change shows the minutes in place', (await p.$$eval('#qkToday [data-qk-min]', els => els.filter(e => e.getBoundingClientRect().height > 0).length)) >= 3);
       // All scores: the eight tiles and their explanations, one tap away; standings on request.
-      if (await p.$('#hsAllBtn')) { await p.click('#hsAllBtn'); await wait(p, 250); }
-      const g = await p.evaluate(() => ({ tiles: [...document.querySelectorAll('#hsAll [data-score]')].map(e => e.dataset.score).join(), exp: document.querySelector('#hsAllBtn')?.getAttribute('aria-expanded'), focus: document.activeElement?.id }));
-      check('F1j All scores opens the eight tiles in order, expanded state announced, focus kept', g.tiles === 'health,nutrition,activity,workout,sleep,recovery,brain,fitness' && g.exp === 'true' && g.focus === 'hsAllBtn', JSON.stringify(g));
+
       await shot(p, 'F1-all-scores-open-375x667.png');
       await p.evaluate(() => scrollTo(0, 0));
       if (await p.$('#qkToday [data-qk-min="20"]')) { await p.click('#qkToday [data-qk-min="20"]'); await wait(p, 500); }

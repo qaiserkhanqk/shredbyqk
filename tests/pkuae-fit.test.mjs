@@ -193,7 +193,8 @@ check('a saved answer is never replaced, "Not sure" included', waistRefStart({ r
 check('the UAE and everywhere else: no starting choice', waistRefStart(undefined, { shopsIn: 'ae' }) === '' && waistRefStart(undefined, {}) === '' && waistRefStart(undefined) === '');
 check('the South Asian lines are the IDF ones, unchanged: 90 cm men, 80 cm women', WAIST_REF['south-asian'].male === 90 && WAIST_REF['south-asian'].female === 80 && /IDF/.test(WAIST_REF['south-asian'].source));
 { const ui = src('js/lg-ui.js');
-  check('the form says why it started there, and that it counts only once saved', /Started on South Asian because you chose Pakistan at sign-up\. Change it if another fits you better\. It counts once you save\./.test(ui));
+  // 26 Dec 2026, deliberate (QK: extremely simple screens, no sources or lists of what is needed): the note is gone; the choice itself is still on the form and still changeable.
+  check('the waist reference is a visible choice she can change, without a note', /<select id="lg4Region">/.test(ui) && !/lg4RegionNote/.test(ui));
   check('the model still reads only what was saved (nothing is assumed for her)', /region: mm\.region \|\| null/.test(src('js/lg-model.js'))); }
 
 /* ---------- gap 16: the phone's data-saver setting ---------- */

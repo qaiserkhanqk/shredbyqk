@@ -76,7 +76,7 @@ export async function renderScalp() {
     <div class="btn-row sc-links"><button type="button" class="linkbtn small" data-sphair>Hair routine</button><button type="button" class="linkbtn small" data-sphist>History</button></div>
     <details class="small"><summary class="linkbtn small">What to track and how to keep photos comparable</summary>
       <div class="chips-wrap" role="group" aria-label="What do you want to track">${Object.entries(SC.FOCUS).map(([id, f]) => `<button type="button" class="mchip${(s.setup.focus || 'both') === id ? ' on' : ''}" aria-pressed="${(s.setup.focus || 'both') === id}" data-spfocus="${id}">${esc(f.label)}</button>`).join('')}</div>
-      <ul class="sk-list">${SC.SAME_EVERY_TIME.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul><p class="muted small" style="margin:4px 0 0">Source: ${esc(SC.SRC.imaging)}</p></details>
+      <ul class="sk-list">${SC.SAME_EVERY_TIME.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul></details>
     ${guideHTML('scalp', { open: !now.scan })}
     <p class="muted small" style="margin:0">Photos stay on this phone. They are not uploaded and not in the backup file.</p>`;
 

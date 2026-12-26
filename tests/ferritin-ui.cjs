@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page, Longevity is the assessments, extremely simple"): the assessments are tiles at the top of Longevity (#lgAssess), so nothing has to be opened first.
 // Browser test: low ferritin on screen (js/connections-ui.js). One client, both ways: first with nothing reported
 // (Today says "ask your doctor, nothing in your training changes"), then ticking what she noticed (the invitation,
 // the links, the summary, a lighter day only by choice), unticking (links and the lighter day go at once), and the

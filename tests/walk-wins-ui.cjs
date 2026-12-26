@@ -31,7 +31,8 @@ const T0 = Date.parse('2026-12-17T21:00:00+04:00'), at = iso => Date.parse(iso);
   const seed = f => p.evaluate(f).then(() => p.reload()).then(() => p.waitForTimeout(900)).then(() => finishSignUp(p)).then(() => p.waitForTimeout(500));
   const home = async () => { await p.evaluate(() => scrollTo(0, 0)); await p.click('.tabs [data-tab=today]').catch(() => {}); await p.waitForTimeout(500); };
   const card = () => p.evaluate(() => (document.querySelector('#homeWins')?.textContent || '').replace(/\s+/g, ' ').trim());
-  const openWins = async () => { if ((await p.getAttribute('#homeWins [data-hs=wins]', 'aria-expanded')) !== 'true') await p.click('#homeWins [data-hs=wins]'); await p.waitForTimeout(200); };
+  // 26 Dec 2026, deliberate (QK: extremely simple Home): the wins line sits in "More for today", so that is opened first.
+  const openWins = async () => { await p.evaluate(() => { for (let d = document.querySelector('#homeWins')?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true; }); await p.waitForTimeout(150); if ((await p.getAttribute('#homeWins [data-hs=wins]', 'aria-expanded')) !== 'true') await p.click('#homeWins [data-hs=wins]'); await p.waitForTimeout(200); };
 
   try {
     await p.goto('https://shred.local/'); await p.waitForTimeout(600); await finishSignUp(p); await p.waitForTimeout(600);

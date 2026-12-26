@@ -65,7 +65,7 @@ const KEY = 'shred_qk_v1';
     p.on('pageerror', e => errs.push(e.message));
     await p.goto('https://shred.local/'); await finishSignUp(p);
     const open = async () => {
-      await p.evaluate(() => window.__shred.tab('longevity')); await p.waitForSelector('#lgBio [data-go=fitage]', { timeout: 15000 });
+      await p.evaluate(() => window.__shred.tab('longevity')); await p.waitForSelector('#lgAssess, #lgFour h2', { timeout: 15000 });
       await p.evaluate(() => window.__shred.tab('fitage')); await p.waitForSelector('#faRhr', { state: 'visible', timeout: 15000 });
     };
     await open();

@@ -68,7 +68,7 @@ export function planHTML(plan, { id = 'lp', title = 'Your plan', lead = '', doct
     ${lead ? `<p class="small" style="margin:0">${esc(lead)}</p>` : ''}
     ${n ? parts : `<p class="muted small" style="margin:0">${esc(empty || 'Take a check first and your plan appears here.')}</p>`}
     ${doc}
-    <p class="muted small" style="margin:0">Tips for looking after yourself, with the evidence behind each one. Not a medical opinion; nothing here replaces your doctor.</p>
+    <p class="muted small" style="margin:0">Tips, not a medical opinion.</p>
   </div>`;
 }
 

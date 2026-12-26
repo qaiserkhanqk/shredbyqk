@@ -75,56 +75,24 @@ function stripHtml(cells) {
 /* ---------- Home (§04) ---------- */
 function home() {
   const el = block('today', '#faithCard'); if (!el) return;
-  const s = S(), t = today();
-  if (selFor !== t) { sel = null; selFor = t; } // a new day (or a time-zone change) starts on today
-  const cells = weekCells(sel || t), pick = cells.find(c => c.selected) || cells.find(c => c.today);
-  const now = new Date(), part = now.getHours() < 12 ? 'Morning' : now.getHours() < 18 ? 'Afternoon' : 'Evening';
+  const s = S(), now = new Date(), part = now.getHours() < 12 ? 'Morning' : now.getHours() < 18 ? 'Afternoon' : 'Evening';
   const prayer = $('#prayerLine'), prayerText = shown(prayer) ? prayer.textContent : '';
-  const act = primary(s), com = commitmentsNow(s), noCal = NOCAL.on(s);
-  const fig = safe(() => dayFigures(t), null), left = safe(() => foodLeftToday(), null);
-  const day = safe(() => dayTotals(s.food?.log || [], Date.now()), null), meals = day?.items?.length || 0;
-  const steps = M.stepsLine(fig?.steps ?? null, fig?.stepGoal), budget = M.budgetLine({ left: left?.left, target: left?.target, meals, eaten: day ? Math.round(day.kcal) : null, noCal });
-  const sleep = M.sleepLine(safe(() => DIN.sleepRecent(s, { days: 2 }).rows, []));
-  const fa = safe(() => M.fitAgeLine(liveFitAge(visibleTests(s, Date.now()), s.sessions || [], Date.now())), null);
+  const act = primary(s);
   const win = winNow(s);
-  const R = 26, C = 2 * Math.PI * R;
   el.innerHTML = `
     <header class="st-home-hero"><span class="st-eyebrow">${esc(now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}</span>
       <h1 class="st-title">${esc(part)}${s.profile?.name ? `, ${esc(s.profile.name)}` : ''}.</h1>${prayerText ? `<p class="st-sub">${esc(prayerText)}</p>` : ''}</header>
-    ${stripHtml(cells)}
-    ${pick && !pick.today ? dayView(pick) : ''}
     <div class="st-card st-primary" data-tier="${act.tier}">
       <span class="st-eyebrow">${esc(act.eyebrow)}</span><p class="st-primary-line">${esc(act.title)}</p>
       ${act.label ? `<button type="button" class="st-cta" data-st-act="${act.act}">${esc(act.label)}</button>` : ''}
       ${shown($('#tcChange')) || ($('#tcChange') && act.tier === 'next' && $('#tcChange').textContent) ? `<button type="button" class="st-ghost st-quiet" data-st-change>${esc($('#tcChange').textContent || 'Something changed?')}</button>` : ''}
     </div>
     ${win ? `<p class="st-win${win.celebrate ? ' st-win-new' : ''}" role="status"><span aria-hidden="true">${win.celebrate ? '✦' : '✓'}</span> ${esc(win.title)}</p>` : ''}
-    <div class="st-today-row">
-      <button type="button" class="st-ring" data-st-ring aria-expanded="${listOpen}" aria-controls="stChecklist" aria-label="Today's commitments: ${esc(com.text)}. Open the checklist.">
-        <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${R}" class="st-ring-bg"/><circle cx="32" cy="32" r="${R}" class="st-ring-fg" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - com.frac)).toFixed(1)}" transform="rotate(-90 32 32)"/></svg>
-        <span class="st-ring-n">${com.total ? `${com.done}/${com.total}` : '–'}</span></button>
-      <dl class="st-metrics">
-        <div><dt>Steps</dt><dd${steps.gap ? ' class="st-gap"' : ''}>${esc(steps.text)}</dd></div>
-        <div><dt>${noCal ? 'Meals' : 'Meal budget'}</dt><dd${budget.gap ? ' class="st-gap"' : ''}>${esc(budget.text)}</dd></div>
-        <div><dt>Last sleep</dt><dd${sleep.gap ? ' class="st-gap"' : ''}>${esc(sleep.text)}</dd></div>
-        ${fa ? `<div><dt>Fitness Age</dt><dd>${esc(fa.text)}</dd></div>` : ''}
-      </dl>
-    </div>
-    <div class="st-card st-checklist" id="stChecklist"${listOpen ? '' : ' hidden'}>
-      <span class="st-eyebrow">Today's commitments · ${esc(com.text)}</span>
-      ${com.items.length ? `<ul class="st-list">${com.items.map(x => `<li><button type="button" class="st-row" data-st-go="${x.go}"><span class="st-tick" aria-hidden="true">${x.done ? '✓' : '○'}</span><span>${esc(x.label)}</span><span class="sr">${x.done ? 'done' : 'not done yet'}</span></button></li>`).join('')}</ul>` : '<p class="st-note">Nothing agreed for today. Extras you do still count, and nothing unplanned counts against you.</p>'}
-      ${shown($('#homeReceipt [data-rc="undo"]')) ? '<button type="button" class="st-ghost" data-st-undo>Undo the last thing logged</button>' : ''}
-      <p class="st-note">Only what you planned for today is counted. Undo a logged set or meal from where you logged it, and this updates.</p>
-    </div>`;
+    ${shown($('#homeReceipt [data-rc="undo"]')) ? '<button type="button" class="st-ghost st-quiet" data-st-undo>Undo the last thing logged</button>' : ''}`;
   el.onclick = e => {
-    const d = e.target.closest('[data-st-day]'); if (d) { sel = d.dataset.stDay === t ? null : d.dataset.stDay; home(); el.querySelector(`[data-st-day="${d.dataset.stDay}"]`)?.focus(); return; }
-    if (e.target.closest('[data-st-today]')) { sel = null; home(); el.querySelector('[aria-current="date"]')?.focus(); return; }
-    if (e.target.closest('[data-st-train]')) { const k = sel; A.tab('train'); A.openTrainDay(k); return; }
     const a = e.target.closest('[data-st-act]'); if (a) return doAct(a.dataset.stAct);
     if (e.target.closest('[data-st-change]')) return $('#tcChange')?.click();
-    if (e.target.closest('[data-st-ring]')) { listOpen = !listOpen; home(); el.querySelector('[data-st-ring]')?.focus(); return; }
     if (e.target.closest('[data-st-undo]')) return $('#homeReceipt [data-rc="undo"]')?.click();
-    const g = e.target.closest('[data-st-go]'); if (g) A.tab(g.dataset.stGo);
   };
 }
 function dayView(c) {
@@ -174,53 +142,15 @@ function winNow(s) {
 }
 
 /* ---------- Nutrition (§05) ---------- */
-function food() {
-  const el = block('food'); if (!el) return;
-  const s = S(), noCal = NOCAL.on(s), tot = safe(() => dayTotals(s.food?.log || [], Date.now()), null), left = safe(() => foodLeftToday(), null);
-  const t0 = new Date().setHours(0, 0, 0, 0), askMeal = [...(s.food?.log || [])].filter(e => e?.id && e.at >= t0 && e.at < t0 + 864e5).sort((a, b) => b.at - a.at)[0] || null;
-  const head = M.foodHeadline({ totals: tot ? { ...tot, items: tot.items.length } : null, left: left?.left, target: left?.target, noCal });
-  const macros = noCal || !tot?.items?.length ? [] : M.macroRows(tot), water = $('#waterNow')?.textContent?.trim() || '';
-  const last = lastMeal(s), g = safe(() => suppGate(), null);
-  el.innerHTML = `
-    <figure class="st-plate">${last ? `<img src="${esc(last.src)}" alt="Your last confirmed meal: ${esc(last.name)}" width="96" height="96" loading="lazy">` : `<svg viewBox="0 0 96 96" role="img" aria-label="A plate (no meal photo to show)"><circle cx="48" cy="48" r="44" class="st-plate-rim"/><circle cx="48" cy="48" r="30" class="st-plate-in"/></svg>`}
-      <figcaption class="st-note">${last ? `Your last confirmed meal · ${esc(last.name)}` : 'No meal photo to show. Meal photos are read, then not kept.'}</figcaption></figure>
-    <div class="st-headline"><span class="st-value">${esc(Number(head.value).toLocaleString('en-GB'))}</span><span class="st-unit">${esc(head.unit)}</span></div>
-    ${macros.length ? `<dl class="st-macros">${macros.map(m => `<div><dt>${m.label}</dt><dd>${m.g == null ? '–' : m.g + ' g'}</dd></div>`).join('')}${water ? `<div><dt>Water</dt><dd>${esc(water)}</dd></div>` : ''}</dl>` : water ? `<dl class="st-macros"><div><dt>Water</dt><dd>${esc(water)}</dd></div></dl>` : ''}
-    <button type="button" class="st-cta" data-st-log aria-expanded="false" aria-controls="stLogSheet">Log a meal</button>
-    <div class="st-card st-logsheet" id="stLogSheet" hidden>
-      <span class="st-eyebrow">Recent and favourites first</span>
-      <div class="st-shortcuts" role="group" aria-label="Other ways to log">
-        <button type="button" class="st-chip" data-st-proxy="#foodPhotoBtn">Photo</button><button type="button" class="st-chip" data-st-proxy="#foodSearch">Search</button>
-        <button type="button" class="st-chip" data-st-proxy="#foodScan">Barcode</button><button type="button" class="st-chip" data-st-proxy="#foodVoice">Voice</button>
-        <button type="button" class="st-chip" data-st-proxy="#foodManual">By hand</button><button type="button" class="st-chip" data-st-proxy='[data-plus="recipes"]'>My recipes</button></div>
-      <p class="st-note">A photo is only an estimate: you check it before anything is saved.</p></div>
-    <p class="st-note st-supp">${esc(g?.sentence || '')} <button type="button" class="st-ghost st-quiet" data-st-supp>Supplements</button></p>
-    <p class="st-note">${tot?.items?.length ? `${tot.items.length} item${tot.items.length === 1 ? '' : 's'} in today's diary, below.` : 'Nothing logged yet today.'}${tot?.unknown ? ` ${tot.unknown} without calorie data (not counted).` : ''}</p>
-    ${askMeal ? `<button type="button" class="st-ghost st-quiet st-ask" data-askqk="meal:${esc(askMeal.id)}">Ask Muhammad about ${esc(askMeal.name)}</button>` : ''}`; // 20 Dec 2026 (area gaps): reference only (js/askqk.js)
-  el.onclick = e => {
-    if (e.target.closest('[data-st-log]')) { const sh = $('#stLogSheet'), b = e.target.closest('[data-st-log]'); sh.hidden = !sh.hidden; b.setAttribute('aria-expanded', String(!sh.hidden));
-      if (!sh.hidden) { openRecent(); } return; }
-    const p = e.target.closest('[data-st-proxy]'); if (p) { const t = document.querySelector(p.dataset.stProxy); if (!t) return; if (t.matches('input')) { t.scrollIntoView({ block: 'center' }); t.focus(); } else t.click(); return; }
-    if (e.target.closest('[data-st-supp]')) { $('#foodSupp')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); $('#foodSupp button, #foodSupp a')?.focus({ preventScroll: true }); }
-  };
-  // 22 Dec 2026 (design pass 2): the one-tap usual meals (classic #foodQuick, drawn by js/food.js) sit straight under this
-  // block, so the usual breakfast is two taps with no scrolling. The card itself is moved, not copied: same control, same rule.
-  const quick = $('#foodQuick'); if (quick && el.nextElementSibling !== quick) el.after(quick);
-}
-/** Recent and favourite foods: the classic add panel (js/food.js renderAdd) opens on focus of the search field. */
-function openRecent() { const q = $('#foodSearch'); if (!q) return; q.focus({ preventScroll: true }); q.dispatchEvent(new Event('focus')); $('#foodAdd')?.scrollIntoView({ block: 'nearest' }); }
-/** The last meal the person confirmed from their own photo, only where they keep photos on the phone. Never a stock image. */
-function lastMeal(s) {
-  const e = [...(s.food?.log || [])].reverse().find(x => x?.photo && !x.stage && x.photoUrl); // kept photos only
-  return e ? { src: e.photoUrl, name: e.name || 'meal' } : null;
-}
-
+// 26 Dec 2026 (QK: extremely simple): the page has one layout (day, log, food, trend), so Studio adds no block of its own.
+// 22 Dec 2026 (design pass 2): the one-tap usual meals still sit straight under the logging card.
+function food() { const bar = $('#foodAddBar'), quick = $('#foodQuick'); if (bar && quick && bar.nextElementSibling !== quick) bar.after(quick); }
 /* ---------- Train (§06) ---------- */
 function train() {
   const el = block('train'); if (!el) return;
   const s = S(), cells = weekCells(null), card = trainCardNow(), n = card.kind === 'sets' ? nextSet(s) : null, u = A.unit(); // 26 Dec 2026 (audit U03): one decision for the whole card
   el.innerHTML = `${stripHtml(cells)}
-    ${card.kind !== 'sets' ? (saidBelow(card) ? '' : restCard(card)) : n?.complete ? '<div class="st-card"><span class="st-eyebrow">Today</span><p class="st-primary-line">Every planned set is logged.</p></div>' : n ? setCard(n, u, 'train') : '<div class="st-card"><span class="st-eyebrow">Today</span><p class="st-primary-line">No sets planned for today.</p></div>'}`;
+    ${card.kind !== 'sets' ? (saidBelow(card) ? '' : restCard(card)) : n?.complete ? '<div class="st-card"><span class="st-eyebrow">Today</span><p class="st-primary-line">Every planned set is logged.</p></div>' : n ? setCard(n, u, 'train') : ''}`;
   el.onclick = e => {
     const d = e.target.closest('[data-st-day]'); if (d) return A.openTrainDay(d.dataset.stDay);
     const go = e.target.closest('[data-st-trainact], [data-st-logset], [data-st-busy], [data-st-hurt]');

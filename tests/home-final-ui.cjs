@@ -62,22 +62,15 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
       const pri = l.order.indexOf('todayCard') >= 0 ? l.order.indexOf('todayCard') : l.order.indexOf('qkToday');
       check('A2 then the date and ONE primary card, with the measures strip after it and no standing until asked', pri === 1 && l.order.indexOf('scoreCard') > pri && !l.order.includes('homeStanding') && await p.evaluate(() => { const d = document.querySelector('#dateLine'), c = document.querySelector('#faithCard'); return !!d?.textContent && d.getBoundingClientRect().top > c.getBoundingClientRect().top; }), l.order.join());
       check('A3 one primary card', ['todayCard', 'qkToday'].filter(id => l.order.includes(id)).length === 1, l.order.join());
-      await p.click('#hsAllBtn'); await wait(p, 250); // All scores: the eight tiles, one tap away
       check('A4 the Arabic name is marked Arabic and right-to-left', await p.evaluate(() => { const a = document.querySelector('#faithCard .ar'); return a?.getAttribute('dir') === 'rtl' && a?.getAttribute('lang') === 'ar'; }));
       const tiles = await p.$$eval('#scoreCard [data-score]', els => els.map(e => ({ k: e.dataset.score, label: e.getAttribute('aria-label'), text: e.textContent.replace(/\s+/g, ' ').trim(), h: Math.round(e.getBoundingClientRect().height) })));
-      check('A5 eight score tiles in the brief\'s order', tiles.map(t => t.k).join() === 'health,nutrition,activity,workout,sleep,recovery,brain,fitness', tiles.map(t => t.k).join());
-      check('A6 a new member sees dashes, never 0, and each tile says "no data" to a screen reader', tiles.every(t => /–/.test(t.text) && !/\b0\b/.test(t.text) && /no data yet|no estimate yet/.test(t.label)), JSON.stringify(tiles.slice(0, 3)));
+      check('A5 eight score rings, all on Home, nothing to open first', tiles.map(t => t.k).join() === 'fit,bio,met,rec,sleep,nutrition,workout,brain', tiles.map(t => t.k).join());
+      check('A6 a new member sees dashes, never 0, and each tile says "no data" to a screen reader', tiles.every(t => /[+?–]|0\/[35]/.test(t.text) && !/^0\b(?!\/[35])/.test(t.text) && /no data yet|no estimate yet|: —\. \S|0 of 3/i.test(t.label) && !/\b0\b(?! of [35])/.test(t.label)), JSON.stringify(tiles.slice(0, 3)));
       check('A7 Sleep is labelled as duration for screen readers', /Sleep duration/.test(tiles.find(t => t.k === 'sleep')?.label || ''));
       check('A8 every tile is at least 44 px tall', tiles.every(t => t.h >= 44), tiles.map(t => t.h).join());
-      await p.focus('#scoreCard [data-score=sleep]'); await p.keyboard.press('Enter'); await wait(p, 250);
-      const d = await p.evaluate(() => ({ text: document.querySelector('#hsTileDetail')?.innerText || '', hidden: document.querySelector('#hsTileDetail')?.hidden, exp: document.querySelector('#scoreCard [data-score=sleep]')?.getAttribute('aria-expanded'), focus: document.activeElement?.dataset?.score }));
-      check('A9 a tile opens one panel: source, time window, reason, action and correction', !d.hidden && /From:/.test(d.text) && /Time:/.test(d.text) && /Something wrong\?/.test(d.text) && /Answer “How do you feel today\?”/.test(d.text), d.text);
-      check('A10 the tile says it is expanded and keeps the focus after the update', d.exp === 'true' && d.focus === 'sleep', JSON.stringify(d));
-      await p.click('#scoreCard [data-score=fitness]'); await wait(p, 250);
-      const fa = await p.evaluate(() => document.querySelector('#hsTileDetail')?.innerText || '');
-      /* 26 Dec 2026, deliberate (Longevity, js/scoreview.js): Fitness Age is now the nearest age group, and says what it cannot measure */ check('A11 Fitness Age is an estimate, given as the nearest age group; one panel at a time', /nearest age group for your estimated/.test(fa) && /cannot measure cellular age/.test(fa) && (await p.$$eval('#scoreCard [data-score][aria-expanded=true]', e => e.length)) === 1, fa); // 19 Dec 2026: tiles only; the open All scores link is expanded too
-      await shot(p, 'after-390-tile-open.png');
-      await p.click('#scoreCard [data-score=fitness]'); await wait(p, 200);
+      await p.focus('#scoreCard [data-score=sleep]'); await p.keyboard.press('Enter'); await wait(p, 400);
+      check('A9 a ring opens its own page, no explanation panel', await p.evaluate(() => document.querySelector('.screen.on')?.id === 'sleep' && !document.querySelector('#hsTileDetail')));
+      await toHome(p);
       check('A12 no permanent help card on Home', !(await p.$('#today #qkHelp')) && !/Get help now/.test(await p.textContent('#today')));
       await p.evaluate(() => scrollTo(0, 0)); await shot(p, 'after-390x844.png');
       await p.click('.tabs [data-tab=brain]'); await wait(p, 500);

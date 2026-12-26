@@ -141,7 +141,7 @@ export function renderFamily() {
   const fmt = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const doctor = todo.length ? `<div class="card stack" id="famDoctor">
       <div class="card-head" style="margin:0"><div><span class="eyebrow">For your next appointment</span><h2 class="display h2">Worth mentioning to your doctor</h2></div></div>
-      <ul class="small" style="margin:0;padding-left:1.1em">${todo.map(x => `<li data-famtodo="${x.id}">${esc(x.text)}${x.check ? `<br><span class="muted"><b>The usual check:</b> ${esc(x.check)}.</span>` : ''}${x.age ? `<br><span class="muted"><b>When:</b> ${esc(x.age)}</span>` : ''}<details class="muted"><summary>Where this comes from</summary>${esc(x.source)}</details></li>`).join('')}</ul>
+      <ul class="small" style="margin:0;padding-left:1.1em">${todo.map(x => `<li data-famtodo="${x.id}">${esc(x.text)}${x.check ? `<br><span class="muted"><b>The usual check:</b> ${esc(x.check)}.</span>` : ''}${x.age ? `<br><span class="muted"><b>When:</b> ${esc(x.age)}</span>` : ''}<details class="muted"><summary data-srcs>Where this comes from</summary>${esc(x.source)}</details></li>`).join('')}</ul>
       <p class="muted small" style="margin:0">Family history alone is not a diagnosis, and this app does not give you a risk score. Ages are from American and European guidance; your own doctor and local guidance decide what is right for you.</p>
     </div>` : '';
   const ask = F.markersToAsk(S, { bloods });
@@ -154,7 +154,7 @@ export function renderFamily() {
   const tips = h.status === 'reported' ? `<div class="card stack" id="famTips">
       <div class="card-head" style="margin:0"><div><span class="eyebrow">Your choice</span><h2 class="display h2">Use this for my tips</h2></div></div>
       <label class="check"><input type="checkbox" data-famuse ${on ? 'checked' : ''}> Put the everyday habits that matter most for my family history first in my tips.</label>
-      ${on && em.length ? `<ul class="small" style="margin:0;padding-left:1.1em">${em.map(x => `<li data-famtip="${x.id}">${esc(x.text)} <span class="muted">Because you noted: ${esc(x.because.join(', ').toLowerCase())}.</span><details class="muted"><summary>Where this comes from</summary>${esc(x.source)}</details></li>`).join('')}</ul>` : ''}
+      ${on && em.length ? `<ul class="small" style="margin:0;padding-left:1.1em">${em.map(x => `<li data-famtip="${x.id}">${esc(x.text)} <span class="muted">Because you noted: ${esc(x.because.join(', ').toLowerCase())}.</span><details class="muted"><summary data-srcs>Where this comes from</summary>${esc(x.source)}</details></li>`).join('')}</ul>` : ''}
       <p class="muted small" style="margin:0">${esc(F.EMPHASIS_NOTE)}</p>
     </div>${shareHTML(S)}` : '';
   const forget = S.family ? '<p style="margin:0"><button type="button" class="linkbtn del" data-famforget>Delete my family history</button></p>' : '';

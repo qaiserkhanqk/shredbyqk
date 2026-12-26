@@ -131,7 +131,7 @@ export function renderHearing() {
   // internal review, but nothing reads it here).
   $('#hrnResult').innerHTML = !last || run ? '' : `<div class="card" id="hrnMeaning" role="status"><p class="small" style="margin:0">${esc(HR.meaning(last))}</p>
     <span class="muted small">Sessions finished: ${done.length} · last ${esc(new Date(last.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}</span></div>`;
-  $('#hrnSources').innerHTML = `<summary class="linkbtn small">Method and sources</summary>
+  $('#hrnSources').innerHTML = `<summary data-srcs class="linkbtn small">Method and sources</summary>
     <p class="small">These recordings have no norms, so a run cannot be compared with published results or with your own earlier runs in a way that means anything about hearing.</p>
     <ul class="sk-list">${Object.values(HR.SRC).map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul>`;
 }

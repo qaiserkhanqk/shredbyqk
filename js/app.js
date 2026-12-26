@@ -243,7 +243,7 @@ import * as volume from './volume.js';
 import * as mind from './mind.js';
 import { vitalNotes } from './hr.js';
 import { nextStep } from './today.js';
-import { homePhase, takePhase, addPlanLike, applyShared, menuDecisions, initFood, renderFood, dayFigures, homeFoodLine, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatWeekSaves, chatWeekSwap, chatWeekSwapApply, weekMealNow, chatDislike, chatUsual, chatSupplements, suppGate, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, mealsLoggedToday, removeLogged, saveWeighIn, weighInToday, applyPhotoGate } from './food.js';
+import { homePhase, takePhase, addPlanLike, applyShared, menuDecisions, initFood, renderFood, dayFigures, stepsNote, allowSteps, refreshSteps, homeFoodLine, chatLogMeal, chatRemoveFood, chatPreviewMeal, chatFixMeal, chatFoodToday, chatMakePlan, chatWeekSaves, chatWeekSwap, chatWeekSwapApply, weekMealNow, chatDislike, chatUsual, chatSupplements, suppGate, chatEatOut, foodEvents, nightPattern as foodNight, replanForRoutine, foodLeftToday, mealsLoggedToday, removeLogged, saveWeighIn, weighInToday, applyPhotoGate } from './food.js';
 import * as goalText from './goaltext.js';
 import * as videoMod from './videos.js';
 import * as scenes from './sportscenes.js';
@@ -345,7 +345,7 @@ import * as HCX from './homecontext.js'; // Home's one current context, built be
 import * as prayer from './prayer.js';
 import * as season from './periodise.js';
 let longevityUI = null;
-const longevityMod = () => (longevityUI ||= retryImport(import('./longevity-ui.js'), () => { longevityUI = null; }).then(m => { m.initLongevity({ S, camera: privateChairCount, persist: () => persist(), toast: m => toast(m), sync: () => syncNow(), onSaved: () => { try { bpUI.update(); dayBrainUI.refresh({force:true}).catch(()=>{}); } catch {} } }); return m; }));
+const longevityMod = () => (longevityUI ||= retryImport(import('./longevity-ui.js'), () => { longevityUI = null; }).then(m => { m.initLongevity({ S, go: id => tab(id), camera: privateChairCount, persist: () => persist(), toast: m => toast(m), sync: () => syncNow(), onSaved: () => { try { bpUI.update(); dayBrainUI.refresh({force:true}).catch(()=>{}); } catch {} } }); return m; }));
 import * as scen from './scenarios.js';
 import * as owner from './owner.js'; // two people on one phone (master brief, journey 10)
 import * as backnav from './backnav.js'; // Back returns to the same scroll position; edge swipe = Back (QK, 2026-12-10)
@@ -423,7 +423,7 @@ let pickingWeek = false; // the number chips under "This week" are open (declare
 // Declared early: renderLifeCards runs at boot and reaches guideCard(), which reads GUIDE.
 /** Muhammad's first-day guide: three short steps on the Today screen, shown once to someone who has just signed up. */
 const GUIDE = [
-  { text: 'This is Home. Your scores, how you feel, and today\'s training in one line. Start here every day.', spot: '.tabs [data-tab="today"]' },
+  { text: 'This is Home. Your scores and how you feel. Start here every day.', spot: '.tabs [data-tab="today"]' },
   { text: 'Talk to Muhammad, at the top, reaches me, the app\'s assistant, and the way to your coach or a person. Type or talk: tell me what you ate, ask what to do, or ask where anything is.', spot: '#talkBtn' }, // 19 Dec 2026: the one support entry
   { text: 'Every tool sits in its own tab at the bottom: Training, Nutrition, Longevity and Mind. That\'s all you need to know for now.', spot: '.tabs' },
 ];
@@ -1041,7 +1041,7 @@ document.addEventListener('click', e => {
   // 18 Dec 2026 (UX audit, Me → account control): open the card, bring it to the top, focus its heading.
   const mt = e.target.closest('[data-meto]'); if (mt && mt.id !== 'toMembership') { const d = document.querySelector(mt.dataset.meto);
     if (d) { revealMe(d); d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); d.querySelector('summary')?.focus({ preventScroll: true }); } }
-  const st = e.target.closest('[data-scrollto]'); if (st) document.querySelector(st.dataset.scrollto)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const st = e.target.closest('[data-scrollto]'); if (st) { const to = document.querySelector(st.dataset.scrollto); for (let d = to?.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) d.open = true; } if (st) document.querySelector(st.dataset.scrollto)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
 /* ---------- Today ---------- */
@@ -3266,7 +3266,7 @@ function jumpHTML(r, ready) {
   return `<div class="card stack" id="jumpResult"><span class="eyebrow">${ta.n > 1 ? `Average of ${ta.n} jumps` : 'Your jump'} · ${r.fps} fps</span>
     <div class="big-result" id="jumpAvg">${ta.avgCm.toFixed(1)}<small>cm</small></div>
     ${ta.n > 1 ? `<span class="small" id="jumpBest">Best jump ${ta.bestCm.toFixed(1)} cm</span>` : '<span class="muted small" id="jumpOne">Do 3 jumps next time. The average of 3 is steadier than one jump.</span>'}
-    <details class="fold small" id="jumpWhy"><summary>Why the average?</summary><p class="muted small" style="margin:0">${esc(JUMP_WHY)} Your best jump is still kept as your record. Older results were saved as the best jump only, so they are shown apart. Source: ${esc(JUMP_SOURCE)}.</p></details>
+    <details class="fold small" id="jumpWhy"><summary>Why the average?</summary><p class="muted small" style="margin:0">${esc(JUMP_WHY)} Your best jump is still kept as your record. Older results were saved as the best jump only, so they are shown apart. <span data-srcs>Source: ${esc(JUMP_SOURCE)}.</span></p></details>
     <span class="muted small">${esc(precisionLine(r))}</span>
     ${(r.notes || []).filter(n => !/^Filmed at/.test(n)).map(n => `<p class="muted small" style="margin:0">${esc(n)}</p>`).join('')}
     <div class="kv">${r.jumps.map((j, i) => `<span>Jump ${i + 1}</span><span>${j.heightCm.toFixed(1)} cm · ${j.flightMs} ms${j.flagged ? ' ⚠' : ''}</span>`).join('')}
@@ -4584,11 +4584,11 @@ function sportDepthHTML(p) {
   const dots = n => `<span class="need" aria-label="${['Not needed', 'Some', 'A lot', 'Key'][n]}">${'●'.repeat(n)}${'○'.repeat(3 - n)}</span>`;
   const rtp = p.athlete.phase === 'rtp' && pr.rtp.length;
   return `<details class="fold sport-depth" id="sportDepth"${rtp ? ' open' : ''}><summary><b>Your sport in detail</b> <span class="muted small">movement, fitness, tests</span></summary><div class="stack" style="gap:8px;margin-top:10px">
-    ${rtp ? `<div id="rtpLadder"><span class="eyebrow">Return to play, step by step</span><ol class="small" style="margin:6px 0 0;padding-left:20px">${pr.rtp.map(x => `<li>${esc(x)}</li>`).join('')}</ol><p class="muted small" style="margin:4px 0 0">Move on only when the last step felt fine the next day; pain or swelling means going back a step and asking your physio. Source: ${esc(pr.rtpSrc)}.</p></div>` : ''}
+    ${rtp ? `<div id="rtpLadder"><span class="eyebrow">Return to play, step by step</span><ol class="small" style="margin:6px 0 0;padding-left:20px">${pr.rtp.map(x => `<li>${esc(x)}</li>`).join('')}</ol><p class="muted small" style="margin:4px 0 0">Move on only when the last step felt fine the next day; pain or swelling means going back a step and asking your physio. <span data-srcs>Source: ${esc(pr.rtpSrc)}.</span></p></div>` : ''}
     <span class="eyebrow">How you move</span>
     ${pr.directions.map(x => `<p class="small" style="margin:0" data-dir="${x.id}"><b>${esc(x.name)}</b> ${dots(x.need)} <span class="muted">${esc(x.sub)}</span></p>`).join('')}
     ${pr.segments.length ? `<span class="eyebrow">What to build</span>${pr.segments.map(x => `<p class="small" style="margin:0" data-seg="${x.id}"><b>${esc(x.name)}.</b> ${esc(x.text)}</p>`).join('')}` : ''}
-    ${pr.tests.length ? `<span class="eyebrow">Tests and what good looks like</span>${pr.tests.map(x => `<div class="small depth-test" data-tref="${x.id}"><b>${esc(x.name)}</b> <span class="muted">(${esc(x.unit)})</span><br>${esc(x.ref)}<br><span class="muted">How: ${esc(x.how)} Source: ${esc(x.src)}.</span></div>`).join('')}
+    ${pr.tests.length ? `<span class="eyebrow">Tests and what good looks like</span>${pr.tests.map(x => `<div class="small depth-test" data-tref="${x.id}"><b>${esc(x.name)}</b> <span class="muted">(${esc(x.unit)})</span><br>${esc(x.ref)}<br><span class="muted">How: ${esc(x.how)} <span data-srcs>Source: ${esc(x.src)}.</span></span></div>`).join('')}
       <p class="muted small" style="margin:0">Published values come from timing gates, jump mats and force plates. The app's camera tests aren't checked against those yet, so your own trend counts most.</p>` : ''}
   </div></details>`;
 }
@@ -4889,8 +4889,12 @@ function renderTrainFigs() {
   const split = cell?.split ? HIST.splitShort(cell.split) || cell.split : '';
   const items = [];
   if (state) items.push(['Workout', `${split && cell.state !== 'rest' ? `${esc(split)} · ` : ''}${state}`, '']);
+  // No steps goal, bar or "left" while a safety hold closes steps (js/activity-gate.js): only what was walked.
+  const stepsOpen = f ? activityGate(S, { now: Date.now() }).steps !== false : true;
+  if (f && !stepsOpen) f = { ...f, stepGoal: null };
   if (f) {
-    if (f.back < 0) items.push(['Steps', `Goal ${fmtN(f.stepGoal)}`, '']);
+    if (!stepsOpen) { if (f.steps != null) items.push(['Steps', fmtN(f.steps), '']); }
+    else if (f.back < 0) items.push(['Steps', `Goal ${fmtN(f.stepGoal)}`, '']);
     else items.push(['Steps', f.steps == null ? 'No data' : `${fmtN(f.steps)} / ${fmtN(f.stepGoal)}`, f.steps != null && f.back === 0 ? (f.steps >= f.stepGoal ? 'Goal reached' : `${fmtN(f.stepGoal - f.steps)} left`) : '']);
     if (f.kcal) {
       const { eaten, target } = f.kcal;
@@ -4898,8 +4902,12 @@ function renderTrainFigs() {
       else items.push(['Calories', target ? `${fmtN(eaten)} / ${fmtN(target)} kcal` : `${fmtN(eaten)} kcal eaten`, target && f.back === 0 ? (eaten <= target ? `${fmtN(target - eaten)} left` : 'Above plan today') : '']);
     }
   }
+  // Where steps come from, and how to allow them: only when the phone has not shared any (it sat on Nutrition before).
+  const sb = $('#trainSteps'); if (sb) { const h = key === today ? stepsNote() : ''; sb.hidden = !h; sb.innerHTML = h; sb.onclick = e => { if (e.target.closest('#stepsAllow')) allowSteps().then(renderTrainFigs); if (e.target.closest('#stepsSync')) refreshSteps(true).then(renderTrainFigs); }; }
   box.hidden = !items.length;
-  box.innerHTML = items.map(([k, v, sub]) => `<div class="tfig"><span class="eyebrow">${k}</span><b class="num">${v}</b>${sub ? `<span class="muted small">${sub}</span>` : ''}</div>`).join('');
+  // Steps live here (QK, 26 Dec 2026): a bar against the goal, only when steps were read.
+  const stepBar = k => (k === 'Steps' && f?.steps != null && f.stepGoal && f.back >= 0 ? `<span class="lg-bar-track" aria-hidden="true"><i style="width:${Math.min(100, Math.round(f.steps / f.stepGoal * 100))}%"></i></span>` : '');
+  box.innerHTML = items.map(([k, v, sub]) => `<div class="tfig"><span class="eyebrow">${k}</span><b class="num">${v}</b>${stepBar(k)}${sub ? `<span class="muted small">${sub}</span>` : ''}</div>`).join('');
 }
 const fmtN = n => Math.round(+n || 0).toLocaleString('en-GB');
 /* ---------- A past day's panel under the calendar (QK, 2026-12-05: "When I tap on Friday… it should show me the workouts
@@ -6192,7 +6200,7 @@ function showPlan(c, info, a, findings = [], baseline = [], adj = { gentle: fals
       <details class="fold" id="whyPlan"><summary class="small">Why this plan?</summary><ul class="small muted" style="margin:6px 0 0;padding-left:18px">${IRC.planStart(c.id).why.map(w => `<li>${esc(w)}</li>`).join('')}</ul></details></div>
     <span class="eyebrow">Phase 1 · ${esc(ph.name)}${untested ? ' · cautious version' : ''}</span>
     <div class="list">${rng.list.map(([id, d]) => `<div class="row"><b class="small">${esc(LIB[id].name)}</b><span class="muted small">${esc(dose(d, cp.doseLevel))}</span></div>`).join('')}</div>
-    <details id="planSources"><summary class="small">Sources</summary><p class="muted small">${esc(c.evidence)}</p></details>
+    <details id="planSources"><summary data-srcs class="small">Sources</summary><p class="muted small">${esc(c.evidence)}</p></details>
     <button class="${untested ? 'ghost full' : 'cta'}" type="button" id="startPlan">${untested ? 'Skip and use a cautious plan' : 'Start programme'}</button>`);
   $('#updAnswers') && ($('#updAnswers').onclick = () => openSafety(COND[info.origCond] || c, { screen: !!info.screen, area: info.area }));
   $('#tfStart') && ($('#tfStart').onclick = () => { S.rehab.intake = { cond: c.id, info: { ...info, tested: true }, a, queue, idx: 0, results: [], startedAt: Date.now() }; persist(); openScreenRunner(); });
@@ -6331,7 +6339,7 @@ function renderRehabDashboard() {
     <details class="card"><summary>Programme log (${(p.notes || []).length})</summary><div class="notes">${[...(p.notes || [])].reverse().map(n => `<div class="note-row"><small>${fmtDate(n.at)}</small><span class="small">${esc(n.text)}</span></div>`).join('') || '<span class="muted small">Nothing logged yet.</span>'}</div></details>
     <details class="card"><summary>About ${esc(c.name.toLowerCase())}</summary><p class="small" style="margin:10px 0 0">${esc(c.about)}</p>
       <p class="muted small">Pain rule: up to ${limitOf(p)}/10 during exercise is OK if it settles by the next morning.</p></details>
-    <details class="card" id="rehabSources"><summary>Sources</summary><p class="muted small" style="margin:10px 0 0">${esc(c.evidence)}</p>${c.classSessions ? `<ul class="muted small" style="margin:6px 0 0;padding-left:18px">${[...new Set(c.classSessions.map(x => x.src).filter(Boolean))].map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</details>
+    <details class="card" id="rehabSources"><summary data-srcs>Sources</summary><p class="muted small" style="margin:10px 0 0">${esc(c.evidence)}</p>${c.classSessions ? `<ul class="muted small" style="margin:6px 0 0;padding-left:18px">${[...new Set(c.classSessions.map(x => x.src).filter(Boolean))].map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</details>
     <div class="btn-row">${p.phase > 0 ? '<button class="ghost" type="button" id="prevPhase">Step back a phase</button>' : ''}<button class="ghost" type="button" id="endPlan">End programme</button></div>
     <p class="muted small" style="margin:0">Shred supports rehab exercise. It doesn't diagnose or treat, and no clinician reviews your answers unless one uses clinician mode with you. If symptoms get worse, or a warning sign appears, stop and get checked.</p>`;
   if (c.classSessions || c.flareVersion || c.walkingPlan) progMod().then(m => m.fillProgrammeCards(c, p));
@@ -7008,7 +7016,7 @@ function renderReady() {
   $('#readyReasons').innerHTML = c ? [...rec.reasons, ...vn].map(r => '<li>' + esc(r) + '</li>').join('') : '';
   // 22 Dec 2026 (QK decision): only full answers count for the weekly Recovery, so the link says so. A one-tap answer
   // today keeps the invitation to answer all four; a full answer can be changed.
-  $('#morningCheck').textContent = c?.partial ? 'Answer the rest (all four count for your weekly Recovery)' : c && !R1.isEstimate(c) ? 'Change your answers' : 'Answer all four questions (counts for your weekly Recovery)';
+  $('#morningCheck').textContent = c?.partial ? 'Finish check-in' : c && !R1.isEstimate(c) ? 'Change your answers' : 'Full check-in';
   { const hb = $('#readyHrv'); if (hb) hb.hidden = !hrvDueThisMorning(S.vitals || []); }
   try { morningFlowUI.render(); } catch { /* drawn again once the flow is set up */ }
   // Without a check-in, Health alone can only say "go lighter" (never a recovery day).
@@ -9937,7 +9945,7 @@ function guideCard() {
   // The spotlight only while Home is open, so two tabs never look selected at once (flow review 2026-12-06 #1).
   setTimeout(() => { $$('.guide-spot').forEach(x => x.classList.remove('guide-spot')); if ($('#today')?.classList.contains('on')) $(g.spot)?.classList.add('guide-spot'); }, 0);
   return `<div class="card stack guide-card" id="guideCard"><span class="eyebrow">${esc(S.prefs?.botName || 'Muhammad')} · ${i + 1} of ${GUIDE.length}</span><p style="margin:0">${esc(g.text)}</p>
-    <div class="row" style="gap:8px"><button type="button" class="ghost" data-guide="next">${i === GUIDE.length - 1 ? 'Got it' : 'Next'}</button>${i < GUIDE.length - 1 ? '<button type="button" class="linkbtn" data-guide="skip">Skip</button>' : ''}</div></div>`;
+    <div class="row" style="display:flex;align-items:center;gap:20px"><button type="button" class="ghost" data-guide="next">${i === GUIDE.length - 1 ? 'Got it' : 'Next'}</button>${i < GUIDE.length - 1 ? '<button type="button" class="linkbtn" data-guide="skip">Skip</button>' : ''}</div></div>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-guide]'); if (!b) return;

@@ -153,7 +153,7 @@ check('empty paste → a hint, no flags', C.checkIngredients('').count === 0 && 
 
 /* ---- Evidence card and sponsored slot ---- */
 const card = EV.evidenceCard({ ...r1.routine[0] });
-check('evidence card: one short line, why and source in a "More" fold, no evidence-level label (QK 2026-12-10)', !/Strong evidence|Moderate evidence|Limited evidence/.test(card) && /<details[^>]*>\s*<summary[^>]*>More<\/summary>/.test(card) && /Why:/.test(card) && /Hughes/.test(card));
+check('evidence card: one short line, why in a "More" fold, no evidence-level label; the source stays on the record, off the card (QK 2026-12-10 and 26 Dec 2026)', !/Strong evidence|Moderate evidence|Limited evidence/.test(card) && /<details[^>]*>\s*<summary[^>]*>More<\/summary>/.test(card) && /Why:/.test(card) && !/Hughes/.test(card) && [...r1.routine, ...r1.ingredients].every(x => x.sources?.length)); // 26 Dec 2026, deliberate (QK: no references on member screens)
 const ranked = EV.rank([{ id: 'a', level: 'limited', weight: 9 }, { id: 'b', level: 'strong', weight: 1 }]);
 check('rank: evidence first, relevance second', ranked[0].id === 'b');
 check('sponsored slot is labelled and says it changes nothing; empty without a product', /Sponsored/.test(EV.sponsoredSlot({ brand: 'B', name: 'N' })) && /does not change the evidence/.test(EV.sponsoredSlot({ brand: 'B', name: 'N' })) && EV.sponsoredSlot(null) === '');

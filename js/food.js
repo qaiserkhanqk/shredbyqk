@@ -204,7 +204,7 @@ const byId = id => F().log.find(x => x.id === id) || staged.find(x => x.id === i
 
 /* ---------- Steps: read automatically, never typed (js/activity.js) ---------- */
 let stepsBusy = false;
-async function refreshSteps(force = false) {
+export async function refreshSteps(force = false) {
   const info = (F().stepsInfo ||= {});
   if (!canSyncSteps() || stepsBusy || (!force && !syncDue(info))) return;
   stepsBusy = true;
@@ -217,14 +217,13 @@ export function homeFoodLine() {
   let care = ''; try { care = CYF.homeLine(ctx.S, { hook: hookNow(), safe: NOCAL.on(ctx.S), rules: myRules() })?.text || ''; } catch { care = ''; } // a hard cycle day: one kind food line (js/cycle-food.js)
   return [steps ? `${fmt(steps)} steps today` : '', names.length ? `Today: ${names.join(', ')}` : '', care].filter(Boolean).join(' · ');
 }
-function stepsCard() {
-  const st = canSyncSteps() ? (F().stepsInfo?.status || 'ok') : 'web', today = F().steps[dayKey(Date.now())] || 0, at = F().stepsInfo?.at;
-  const help = st === 'ok' ? '' : stepsHelp(st);
-  return `<div class="water steps" id="stepsBox"><div><span class="eyebrow">${tr('Steps today')}</span><span class="muted small">${canSyncSteps() ? `${tr('From')} ${storeName()}${at && st === 'ok' ? ` · ${new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : ''}` : tr('In the Shred app')}</span></div>
-    ${canSyncSteps() ? `<div class="water-btns"><b class="num">${fmt(today)}</b><button type="button" class="ghost" id="stepsSync" aria-label="Read steps again">${tr('Update')}</button></div>` : ''}
-    ${help ? `<p class="muted small" id="stepsHelp" style="margin:4px 0 0">${esc(help)}</p>` : ''}
-    ${st === 'permission' && healthStore() === 'android' ? `<button type="button" class="cta" id="stepsAllow">${tr('Allow steps')}</button>` : ''}</div>`;
+/** Steps, drawn on Training (QK, 26 Dec 2026): nothing on the website or while steps arrive; otherwise how to allow them. */
+export function stepsNote() {
+  if (!ctx || !canSyncSteps()) return '';
+  const st = F().stepsInfo?.status || 'ok', help = st === 'ok' ? '' : stepsHelp(st);
+  return help ? `<div class="card stack" id="stepsBox"><p class="small" id="stepsHelp" style="margin:0">${esc(help)}</p><button type="button" class="ghost" id="${st === 'permission' && healthStore() === 'android' ? 'stepsAllow' : 'stepsSync'}">${tr(st === 'permission' && healthStore() === 'android' ? 'Allow steps' : 'Update')}</button></div>` : '';
 }
+export const allowSteps = () => askPermission().then(() => refreshSteps(true));
 export function initFood(c) {
   ctx = c; F(); applyShared();
   try { initWeekAndShares(); } catch (e) { console.warn('week plan', e); }
@@ -376,8 +375,6 @@ export function initFood(c) {
   // 23 Dec 2026 (audit finding 3): the first need for weight and height asks for just those, in one step.
   $('#food').addEventListener('click', e => { if (e.target.closest('[data-settargets]')) { let asked = false; try { asked = openBodyAsk(() => renderFood()); } catch (er) { console.warn('body ask', er); } if (!asked) openTargets(); } });
   $('#foodToday').onclick = e => {
-    if (e.target.closest('#stepsAllow')) { askPermission().then(() => refreshSteps(true)); return; }
-    if (e.target.closest('#stepsSync')) { refreshSteps(true); return; }
     const bk = e.target.closest('[data-brk]');
     if (bk) {
       const a = bk.dataset.brk;
@@ -1203,6 +1200,7 @@ export function renderFood() {
   const glasses = F().water[dayKey(Date.now())] || 0, wGoal = wPlan.units ?? 0;
   $('#foodToday').innerHTML = viewDays < 0 ? futureSum(t) : `
     <div class="food-sum fs-grid kc">
+      ${t && t.kcal ? `<svg class="fs-ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" class="hs-trk"/>${d.kcal > 0 ? `<circle cx="32" cy="32" r="27" class="hs-val" stroke-dasharray="${(169.6 * Math.min(1, d.kcal / t.kcal)).toFixed(1)} 169.6" transform="rotate(-90 32 32)"/>` : ''}</svg>` : ''}
       <div class="fs-eat"><span class="eyebrow">${today ? tr('Eaten today') : `Eaten · ${esc(dayName(viewDays))}`}</span><div class="kbig num"><bdi>${fmt(d.kcal)}</bdi><small> kcal</small></div></div>
       ${t && !(left < 0 && noOver) ? `<div class="left fs-left"><span class="eyebrow">${tr(left >= 0 ? 'Left' : 'Above')}</span><div class="num"><bdi>${fmt(Math.abs(left))}</bdi></div></div>` : ''}
       ${d.items.length ? `<p class="muted small fs-likely">${tr('Likely')} <span class="data">${fmt(d.low)}–${fmt(d.high)}</span> kcal</p>` : '<span class="fs-likely"></span>'}
@@ -1231,8 +1229,8 @@ export function renderFood() {
       <div class="water-btns"><button type="button" class="ghost" data-water="-1" aria-label="Remove 250 millilitres">−250 ml</button><button type="button" class="ghost plus" data-water="1" aria-label="Add 250 millilitres of water">+250 ml</button><button type="button" class="ghost plus" data-water="2" aria-label="Add 500 millilitres of water">+500 ml</button>
 </div></div>
 ` : ''}
-    ${today ? stepsCard() : ''}
 `.trim(); dly.hidden = !dly.innerHTML; } }
+  try { renderTrend(today); } catch (e) { console.warn('food trend', e); }
   renderMicros(); // the folded vitamins and minerals card follows the day being looked at (22 Dec 2026)
   try { renderCare(today, t); renderFoodPrefs(); } catch (e) { console.warn('food care', e); }
   try { B2.renderTips(); } catch (e) { console.warn('food tips', e); } // the day brain's food tips, one line each (js/food-tips.js)
@@ -1699,7 +1697,7 @@ function renderSheetResult() {
       const line = cur.official ? '' : portionLine({ ref, opts, kcal: e.kcal, name: hit.name });
       return line ? `<p class="muted small" style="margin:0" id="fsMicro">${esc(line)}</p>` : ref.t === 'ing' ? `<p class="muted small" style="margin:0" id="fsMicro">${esc(N.microsFor(ref, e.grams).text)}</p>` : '';
     })()}
-    ${N.sourceOf(ref) ? `<p class="muted small" style="margin:0" id="fsSource">Source: ${esc(N.sourceOf(ref).src)} Not yet checked by a dietitian.</p>` : ''}
+    ${N.sourceOf(ref) ? `<p class="muted small" style="margin:0" id="fsSource"><span data-srcs>Source: ${esc(N.sourceOf(ref).src)}</span> Not yet checked by a dietitian.</p>` : ''}
     ${e.fried ? '<p class="warn-note small">This recipe counts all the frying oil as eaten, so it reads too high. For samosas, pakoray and puris use the QK estimate instead.</p>' : ''}`;
 }
 
@@ -2814,6 +2812,17 @@ function burnHTML() {
   const x = burnText(b, ch);
   if (!x.known) return `<p class="muted small burn-unknown" style="margin:0">${esc(x.text)}</p>`;
   return `<p class="small burn" style="margin:0">Your estimated burn: <b class="data">${esc(x.head)}</b>${esc(x.change)} (${esc(x.range)}). <span class="muted">${esc(x.how)} ${esc(x.caveat || '')}</span></p>`;
+}
+/** Weight trend and estimated daily burn, side by side; a tap opens the full weight section. Unknown shows a dash, never a
+ *  guess. No weight tile when the person asked for no weight talk; no burn tile in calorie-free mode. */
+function renderTrend(today) {
+  const box = $('#foodTrend'); if (!box) return;
+  const ws = allWeights(ctx.S), last = ws[ws.length - 1], tr1 = last ? FP.trendAt(ws, last.at) : null, b = burnNow(), out = [];
+  if (!(ctx.S.prefs?.mutedTopics || []).includes('weight')) out.push(['Weight trend', tr1 != null ? `${tr1} kg` : last ? `${last.kg} kg` : '–']);
+  if (!NOCAL.on(ctx.S)) out.push(['Daily burn', b?.known ? `${fmt(b.kcal)} kcal` : '–']);
+  box.hidden = !today || !out.length;
+  box.innerHTML = out.map(([k, v]) => `<button type="button" class="card ft-tile" data-ftopen><span class="eyebrow">${tr(k)}</span><b class="num">${v}</b></button>`).join('');
+  box.onclick = e => { if (!e.target.closest('[data-ftopen]')) return; const m = $('#foodMore'); if (m) m.open = true; setTimeout(() => $('#foodWeight')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); };
 }
 // Your patterns and what your week was made of (js/foodweek.js): from the client's own logs, shown at the check-in
 // and folded into the weekly report. One fix at most each, worded as an option.

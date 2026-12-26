@@ -22,7 +22,7 @@ function itemHTML(i, open) {
     ${levers}
     <p class="small" style="margin:6px 0 0" data-brpretest>${esc(i.retest.text)}</p>
     ${n ? `<p class="muted small" style="margin:2px 0 0" data-brpreview>${esc(i.review.text)}</p>` : ''}
-    ${why || src ? `<details class="more-list"><summary>Why and sources</summary><ul class="bp-list">${why}${src}</ul></details>` : ''}
+    ${why || src ? `<details class="more-list"><summary data-srcs>Why and sources</summary><ul class="bp-list">${why}${src}</ul></details>` : ''}
   </details>`;
 }
 
@@ -41,7 +41,7 @@ export function contextHTML(S, P) {
       <div class="row bc-ans" style="gap:8px">${[['yes', 'Yes'], ['no', 'No'], ['unsure', 'Not sure']].map(([v, l]) => `<button type="button" class="mchip" data-bca="${v}" aria-pressed="false">${l}</button>`).join('')}</div></div>`).join('')}
     <p class="err small" id="bcErr" role="alert" hidden>Answer all four, or tap Skip.</p>
     <div class="row" style="gap:10px"><button type="button" class="cta" data-bcsave>Save answers</button><button type="button" class="linkbtn" data-bcskip>Skip</button></div>
-    <details class="more-list"><summary>Why?</summary><ul class="bp-list">${QUESTIONS.map(q => `<li class="small">${esc(q.why)} <span class="muted">${q.source.basis === 'J' ? 'Judgement: ' : 'Research: '}${esc(q.source.text)}</span></li>`).join('')}</ul></details></div>`;
+    <details class="more-list"><summary data-srcs>Why?</summary><ul class="bp-list">${QUESTIONS.map(q => `<li class="small">${esc(q.why)} <span class="muted">${q.source.basis === 'J' ? 'Judgement: ' : 'Research: '}${esc(q.source.text)}</span></li>`).join('')}</ul></details></div>`;
 }
 /** Clicks inside the questions card. host: { S(), after() }. Returns true when the click was handled. */
 export function onContextClick(e, host) {

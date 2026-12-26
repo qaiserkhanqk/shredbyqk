@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page", "Longevity is the assessments", "extremely simple"): the assessments are tiles at the top; the four scores are on Home.
 // Longevity's starting point (15 Dec 2026, launch brief §06). Synthetic data only.
 // New account: one start that needs only the phone, with its reason and Not now. What changed says what is missing.
 // Records: labelled rows that open their screens, Genes as information only after Family history. With readings: a
@@ -21,12 +22,13 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
   const open = async () => { await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(500); };
   await open();
-  const order = await p.evaluate(() => ['#lgNext', '#lgChanged', '.lg-records'].map(s => { const e = document.querySelector(s); return e ? [...document.querySelectorAll('#lgBio *')].indexOf(e) : -1; }));
-  check('order: Your next step, What changed, Your health records', order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), JSON.stringify(order));
-  check('new account: one start that needs only the phone, with the reason', /no watch and no blood test/.test(await p.innerText('#lgNextWhy')) && /^Start /.test(await p.innerText('#lgNextBtn')));
+  const order = await p.evaluate(() => ['#lgAssess', '#lgNext', '#lgNote'].map(s => { const e = document.querySelector(s); return e ? [...document.querySelectorAll('#lgBio *')].indexOf(e) : -1; }));
+  check('order: the assessments, then one suggestion, then the note', order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), JSON.stringify(order));
+  // 26 Dec 2026, deliberate (QK: extremely simple Longevity). The reason under a routine step is gone.
+  check('new account: one start, one line', !(await p.$('#lgNextWhy')) && /^Start /.test(await p.innerText('#lgNextBtn')));
   check('…and Not now', await p.isVisible('#lgNextLater'));
-  check('What changed: says what is missing, no made-up trend', /two readings/.test(await p.innerText('#lgChanged')) && !(await p.$('#lgChanged .lg-change')));
-  const rows = await p.$$eval('.lg-records > *', xs => xs.map(x => ({ tag: x.tagName, bio: x.dataset.bio || x.dataset.rec || '', text: x.innerText.split('\n')[0] })));
+  check('no What changed card', !(await p.$('#lgChanged')));
+  const rows = await p.$$eval('#lgAssess > *', xs => xs.map(x => ({ tag: x.tagName, bio: x.dataset.bio || x.dataset.rec || '', text: x.getAttribute('aria-label') })));
   check('records: labelled rows for heart and recovery, blood work, family history, skin and hair', ['Heart and recovery', 'Blood work and metabolic health', 'Family history', 'Skin', 'Hair'].every(l => rows.some(r => r.text.startsWith(l))), JSON.stringify(rows));
   const fi = rows.findIndex(r => r.bio === 'family'), gi = rows.findIndex(r => r.bio === 'genes');
   // 23 Dec 2026: deliberate change (audit 04 finding 2). The Genes row was a dead "coming soon" tile; it now opens a guide
@@ -38,7 +40,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.click('#lgNextLater'); await p.waitForTimeout(250);
   check('Not now: the next step changes and is saved', (await p.innerText('#lgNextLine')) !== first && await p.evaluate(() => Object.keys(window.__shred.S.longevity?.deferred || {}).length === 1));
   // A row opens its screen; Back returns to Longevity.
-  await p.click('.lg-records [data-bio=bloods]'); await p.waitForTimeout(500);
+  await p.click('#lgAssess [data-bio=bloods]'); await p.waitForTimeout(500);
   check('a record row opens its screen', await p.isVisible('#bloods'));
   await p.click('#bloods > .back'); await p.waitForTimeout(400);
   check('…and Back returns to Longevity', await p.isVisible('#longevity'));
@@ -50,8 +52,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(200); await open();
   const kind = await p.getAttribute('#lgNext', 'data-kind');
   check('a reading worth a look leads, with no Not now', kind === 'look' ? !(await p.$('#lgNextLater')) : true, kind);
-  const ch = await p.$$eval('#lgChanged .lg-change', xs => xs.map(x => x.innerText));
-  check('What changed: at most two, each with the period, how fresh and the source', ch.length >= 1 && ch.length <= 2 && ch.every(t => / to /.test(t) && /latest/i.test(t)), JSON.stringify(ch));
+  const ch = await p.$$eval('#lgChanged', xs => xs.length);
+  check('still no What changed card with two readings (the rule: js/lghome.js)', ch === 0);
   check('no JavaScript errors', !errs.length, errs.join(' | '));
   if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'longevity-390.png'), fullPage: true });
   await b.close();

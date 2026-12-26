@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: no references on member screens): each test's source is kept in the page for reviewers but not shown.
 // Sport depth in the app (2026-12-06): five season phases, movement drills, and "Your sport in detail" on an athlete
 // programme (movement needs for the position, what to build, tests with published values and sources, and the
 // return-to-play ladder). Run: node tests/sport-depth.cjs   (E2E_BROWSER=chromium|firefox|webkit)
@@ -44,7 +45,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   if (process.env.SHOTS) { await p.$eval('#rsheet .phase-seg', e => e.scrollIntoView()); await p.screenshot({ path: path.join(process.env.SHOTS, 'depth-1.png') }); await p.$eval('#sportDepth [data-tref=cmj]', e => e.scrollIntoView()); await p.screenshot({ path: path.join(process.env.SHOTS, 'depth-2.png') }); }
   check('…movement: linear, change of direction, lateral, vertical, with how much this position needs each', (await p.$$('#sportDepth [data-dir]')).length === 4 && /Change of direction ●●●/.test(await text('#sportDepth [data-dir=cod]')), await text('#sportDepth [data-dir=cod]'));
   check('…what to build: speed, power, endurance, strength, mobility, sport-specific conditioning', (await p.$$('#sportDepth [data-seg]')).length === 6);
-  check('…tests with published values and a source each', (await p.$$('#sportDepth [data-tref]')).length >= 8 && /Haugen/.test(await text('#sportDepth [data-tref=cmj]')) && /Bangsbo/.test(await text('#sportDepth [data-tref=yoyo]')));
+  check('…tests with published values and a source each', (await p.$$('#sportDepth [data-tref]')).length >= 8 && /Haugen/.test(await p.textContent('#sportDepth [data-tref=cmj]')) && /Bangsbo/.test(await p.textContent('#sportDepth [data-tref=yoyo]')) && !/Source:/.test(await p.innerText('#sportDepth')));
   check('…and an honest line that camera tests aren\'t checked against lab kit yet', /aren't checked against those yet/.test(await text('#sportDepth')));
   check('the phase switch shows all five phases and fits the screen', (await p.$$('#rsheet .phase-seg [data-athphase]')).length === 5 && await p.evaluate(() => { const r = document.querySelector('#rsheet .phase-seg').getBoundingClientRect(); return r.right <= innerWidth + 1; }));
   await tap('#rsheet [data-progstart]'); await p.waitForTimeout(400);
@@ -65,7 +66,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     await p.evaluate(i => window.__shred.showProgram(i), id); await p.waitForTimeout(300);
     if (!(await p.$eval('#sportDepth', e => e.open).catch(() => true))) await tap('#sportDepth summary');
     const t = await text('#sportDepth');
-    check(`${id}: four directions, six segments, five or more tests with sources, and the ladder`, new RegExp(who, 'i').test(await text('#rsheetTitle')) && (await p.$$('#sportDepth [data-dir]')).length === 4 && (await p.$$('#sportDepth [data-seg]')).length === 6 && (await p.$$('#sportDepth [data-tref]')).length >= 5 && t.includes(src) && (await p.$$('#rtpLadder li')).length >= 4, (await text('#rsheetTitle')) + ' | ' + t.slice(0, 200));
+    check(`${id}: four directions, six segments, five or more tests with sources, and the ladder`, new RegExp(who, 'i').test(await text('#rsheetTitle')) && (await p.$$('#sportDepth [data-dir]')).length === 4 && (await p.$$('#sportDepth [data-seg]')).length === 6 && (await p.$$('#sportDepth [data-tref]')).length >= 5 && (await p.textContent('#sportDepth')).includes(src) && !/Source:/.test(t) && (await p.$$('#rtpLadder li')).length >= 4, (await text('#rsheetTitle')) + ' | ' + t.slice(0, 200));
   }
   check('no page errors', !errs.length, errs.join(' | '));
   await b.close();

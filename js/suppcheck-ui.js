@@ -37,7 +37,7 @@ function rowHTML(r) {
     <b>${esc(r.name)}</b><span class="small sc-verdict tone-${TONE[r.verdict]}">${esc(r.label)}</span>
     <span class="small">${esc(r.text)}</span>
     ${r.notes.map(n => `<span class="muted small">${esc(n)}</span>`).join('')}
-    ${r.sources.length ? `<details class="small"><summary>Where this comes from</summary><ul class="muted small" style="margin:4px 0 0;padding-left:18px">${r.sources.map(s => `<li>${esc(s)}</li>`).join('')}</ul></details>` : ''}
+    ${r.sources.length ? `<details class="small"><summary data-srcs>Where this comes from</summary><ul class="muted small" style="margin:4px 0 0;padding-left:18px">${r.sources.map(s => `<li>${esc(s)}</li>`).join('')}</ul></details>` : ''}
   </div>`;
 }
 function productHTML(p, item) {

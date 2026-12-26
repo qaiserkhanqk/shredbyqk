@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page", "Longevity is the assessments", "extremely simple"): the link is two words, "Full check-in".
 // Acceptance journey 02 on the screen (23 Dec 2026): a quick readiness answer, corrected once, one update on all tabs.
 // Real taps on a synthetic local profile; nothing leaves the machine. Run: node tests/journey-02-ui.cjs
 //   success path  one tap, then all four questions, then one correction: one record for the day, the Home card and the
@@ -45,7 +46,7 @@ const IDS = { sleepQ: 'rdS', fatigue: 'rdF', stress: 'rdT', soreness: 'rdM' };
   await p.click('#readyCard [data-feel=ok]'); await p.waitForTimeout(700);
   let t = await today();
   check('one tap: one check-in for today, marked as an estimate, not a full answer', t.length === 1 && t[0].feel === 'ok' && !t[0].detailed, t);
-  check('one tap: the link still invites all four questions', /Answer all four questions/.test((await card()).link), await card());
+  check('one tap: the link still invites all four questions', /Full check-in/.test((await card()).link), await card());
   const r0 = await recLine();
   check('one tap: the weekly Recovery counts no full check-in yet', r0.have === 0 || r0.status !== 'ready' && !r0.have, r0);
 
@@ -58,7 +59,7 @@ const IDS = { sleepQ: 'rdS', fatigue: 'rdF', stress: 'rdT', soreness: 'rdM' };
   await move('stress', 6); await save();
   t = await today();
   check('part answer: still one check-in for today, marked partial, holding only the one answer', t.length === 1 && t[0].partial === true && t[0].stress === 6 && t[0].sleepQ == null && t[0].fatigue == null && t[0].soreness == null, t);
-  check('part answer: the link asks for the rest', /Answer the rest/.test((await card()).link), await card());
+  check('part answer: the link asks for the rest', /Finish check-in/.test((await card()).link), await card());
   const r1 = await recLine();
   check('part answer: no weekly credit', !r1.have, r1);
 

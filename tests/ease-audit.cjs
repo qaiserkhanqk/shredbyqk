@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page", "Longevity is the assessments", "extremely simple"): one home for the scores, no All scores or All checks to open.
 // Ease-of-use audit of the shipped app (QK five-star roadmap, batch 2 "Design and ease of use", 22 Dec 2026).
 // A real browser on the shipped look (Studio shell and the short sign-up, both ON by default), two phones
 // (390 × 844 and 320 × 568) and large text (root font size 130%), for a NEW account and an ACTIVE account
@@ -163,7 +164,6 @@ function measure(opts) {
     ['Nutrition', p => goTab(p, 'food')],
     ['Longevity', p => goTab(p, 'longevity')],
     ['Mind', p => goTab(p, 'brain')],
-    ['Home: all scores open', async p => { await goTab(p, 'today'); await tapIf(p, '#hsAllBtn'); }],
     ['Home: morning check-in sheet', async p => { await goTab(p, 'today'); await p.evaluate(() => document.querySelector('#morningCheck')?.click()); await wait(p, 300); }],
     ['Workout: start sheet', async p => { await goTab(p, 'train'); if (!(await tapIf(p, '#train [data-st-logset]'))) await tapIf(p, '#nextBtn'); await wait(p, 500); }],
     // Starting a workout changes what Home shows afterwards, so the saved state is put back once this screen is measured.
@@ -292,7 +292,7 @@ function measure(opts) {
       await job('set', 'Log a set in today\'s workout', [['Start today\'s workout', ['#today [data-st-act]', '#hwStart']], ['Start workout', ['#planStart'], true], ['Log set', ['#workout [data-st-logset]', '#workout [data-wltick]']]],
         (a, z) => JSON.stringify(z) !== JSON.stringify(a));
       await p.evaluate(([K, v]) => { const S = JSON.parse(v); if (S.rehab) S.rehab.active = null; localStorage.setItem(K, JSON.stringify(S)); }, [KEY, withRehab]); await reload(p, { w: 390, h: 844, scale: 1 });
-      await job('checkin4', 'Answer the morning check-in (all four questions)', [['Answer all four questions', ['#morningCheck']],
+      await job('checkin4', 'Answer the morning check-in (all four questions)', [['Full check-in', ['#morningCheck']],
         // 23 Dec 2026: since QK's 22 Dec decision (only full answers count for weekly Recovery) Save keeps nothing until a
         // slider is moved, so the job now moves all four, as a member does. One touch each.
         ['Move the four sliders', async () => { for (const id of ['rdS', 'rdF', 'rdT', 'rdM']) await p.locator('#' + id).evaluate(el => { el.value = String(Math.min(+el.max || 5, (+el.value || 3) + 1)); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }); return 4; }],

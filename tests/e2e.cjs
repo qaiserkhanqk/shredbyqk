@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page, Longevity is the assessments, extremely simple"): the assessments are tiles at the top of Longevity (#lgAssess), so nothing has to be opened first.
 // End-to-end test: runs the real app in Chromium (fake camera) and clicks through every flow.
 // Serves the files via request interception, so no web server is needed.
 // Run: node tests/e2e.cjs   (needs Playwright + Chromium; not run in CI)
@@ -54,7 +55,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
     // Every tool lives in its tab (2026-12-04): training tools in Training, longevity in Longevity, mind in Mind.
     // Rehab and the sport tools show only for rehab and athlete sign-ups (2026-12-04); this run's client is neither, so open them here.
     if (['gait', 'rehab', 'lab', 'combine', 'scan'].includes(id)) { await go('train'); await p.evaluate(() => ['#rehabTools', '#athleteTools'].forEach(s => { const e = document.querySelector(s); if (e) e.hidden = false; })); await tap(`#train .train-tools [data-go=${id}]`); }
-    else if (['vitals', 'fitage', 'skin', 'bloods'].includes(id)) { await go('longevity'); await p.waitForSelector(`#lgBio [data-go=${id}]`, { timeout: 5000 }); await tap(`#lgBio [data-go=${id}]`); }
+    else if (id === 'fitage') { await p.evaluate(() => window.__shred.tab('fitage')); } // 26 Dec 2026: a ring on Longevity; the older screen opens from Data sources
+    else if (['vitals', 'skin', 'bloods'].includes(id)) { await go('longevity'); await p.waitForSelector('#lgAssess', { timeout: 5000 }); await p.waitForSelector(`#lgBio [data-go=${id}]`, { timeout: 5000 }); await tap(`#lgBio [data-go=${id}]`); }
     else if (['calm', 'reader'].includes(id)) { await go('brain'); await tap(`#brain .mind-quick [data-go=${id}]`); }
     // 17 Dec 2026 (five tabs restored, QK): Mind and Longevity have their own bottom tabs again; Cycle opens from its Home card.
     else if (id === 'cycle') { await p.click('.tabs [data-tab=today]'); await p.evaluate(() => { const c = document.querySelector('#homeCycle'); if (c) c.hidden = false; }); await tap('#homeCycle .hc-open'); }
@@ -139,7 +141,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // Merge 2026-11-27: the bar also holds a Cycle tab, hidden unless she chose to track her periods, so this counts the
   // visible tabs and checks the Cycle tab stays hidden for this user.
   check('navigation: 5 tabs (Training, Nutrition, Home, Longevity, Mind), Home in the middle; Me is the avatar', (await p.$$eval('.tabs button:not([hidden])', bs => bs.map(b => b.textContent.trim()).join())) === 'Training,Nutrition,Home,Longevity,Mind' && await p.isVisible('#meBtn'));
-  check('today: scores lead, then how you feel, and one line about today\'s training (QK, 2026-12-04)', await p.evaluate(() => { const ids = [...document.querySelectorAll('#today > [id]')].map(e => e.id); return ids.indexOf('scoreCard') < ids.indexOf('readyCard') && ids.indexOf('readyCard') < ids.indexOf('homeWorkout'); }) && await p.isVisible('#homeWorkout') && /this week/.test(await p.textContent('#homeWorkout')));
+  // 26 Dec 2026, deliberate (QK: extremely simple Home): the training line waits in "More for today", so its place is read from the page.
+  check('today: scores lead, then how you feel, then the line about today\'s training under More for today', await p.evaluate(() => { const q = s => document.querySelector(s), before = (a, b) => !!(q(a).compareDocumentPosition(q(b)) & 4); return before('#scoreCard', '#readyCard') && before('#readyCard', '#homeWorkout') && !!q('#homeWorkout').closest('details'); }) && /this week/.test(await p.textContent('#homeWorkout')));
   check('today: shortcuts are Peace and Brain optimisation; no All tools page', /Peace/.test(await p.textContent('#today .quick [data-go=calm]')) && /Brain optimisation/.test(await p.textContent('#today [data-go=brain]')) && !(await p.$('#body')) && !(await p.$('#today #nextCard')));
   await p.click('#homeWorkout'); await p.waitForTimeout(200);
   check('training: today\'s workout card with one main button', await p.isVisible('#train #nextCard') && (await p.textContent('#nextCta')).length > 0, await p.textContent('#nextTitle'));

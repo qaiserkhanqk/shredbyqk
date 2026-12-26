@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page, Longevity is the assessments, extremely simple"): the assessments are tiles at the top of Longevity (#lgAssess), so nothing has to be opened first.
 // Bloods plan on screen. Sign-up's bloods step offers "I'll do it later" (complete brief 13 Dec 2026 §2); Home asks "Have recent blood
 // results?" as one of its daily questions and results go in on the Bloods page → the plan has the bloods changes and
 // the Home card says what changed (Why line, Undo); no results → the normal plan, and the reminder on day 7; "Don't

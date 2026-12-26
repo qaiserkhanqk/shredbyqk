@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page, Longevity is the assessments, extremely simple"): the assessments are tiles at the top of Longevity (#lgAssess), so nothing has to be opened first.
 // Accessibility audit of the cycle screens, sign-up and the main tabs with axe-core (WCAG 2.0/2.1 A and AA rules). Synthetic data only.
 // Needs axe-core:  npm install --no-save axe-core@4.10.2   (or set AXE_PATH to axe.min.js)
 // If axe-core is missing the run FAILS (exit 1) and says so; it never reports a skipped audit as passed.

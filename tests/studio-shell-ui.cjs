@@ -102,12 +102,12 @@ async function signIn(p, url) {
     check('studio: Mind screens light Mind', (await lit(B.p)).join() === 'brain', (await lit(B.p)).join());
     // Mind and urgent help from the five
     await B.p.click('.tabs [data-tab=longevity]'); await wait(B.p, 450);
-    check('studio: Longevity shortcuts (Blood results, Brain check, Help now)', await B.p.evaluate(() => [...document.querySelectorAll('#stHealthLinks [data-go]')].map(x => x.dataset.go).join() === 'bloods,braincheck,help'));
+    check('studio: Longevity adds no shortcut row; blood and brain are tiles', await B.p.evaluate(() => !document.getElementById('stHealthLinks') && ['bloods', 'braincheck'].every(x => document.querySelector(`#lgAssess [data-go=${x}]`)))); // 26 Dec 2026, deliberate (QK)
     await B.p.click('.tabs [data-tab=brain]'); await wait(B.p, 500);
     check('studio: Mind opens from its own tab', await screen(B.p) === 'brain', await screen(B.p));
     await B.p.click('#brain .help-btn'); await wait(B.p, 500);
     check('studio: urgent help one tap from Mind', await screen(B.p) === 'help');
-    await B.p.click('.tabs [data-tab=longevity]'); await wait(B.p, 400); await B.p.click('#stHealthLinks [data-go=help]'); await wait(B.p, 500);
+    await B.p.click('.tabs [data-tab=longevity]'); await wait(B.p, 400); await B.p.click('.tabs [data-tab=brain]'); await wait(B.p, 400); await B.p.click('#brain .help-btn'); await wait(B.p, 500);
     check('studio: urgent help one tap from Longevity', await screen(B.p) === 'help');
     await B.p.click('#talkBtn'); await wait(B.p, 600);
     check('studio: Talk to Muhammad at the top opens Coach', await screen(B.p) === 'talk', await screen(B.p));
@@ -143,7 +143,7 @@ async function signIn(p, url) {
     // Back leaves Studio consistent: the classic back stack is used
     await B.p.setViewportSize({ width: 390, height: 844 });
     await B.p.evaluate(() => window.__shred.tab('longevity', 'tab')); await wait(B.p, 300);
-    await B.p.click('#stHealthLinks [data-go=bloods]'); await wait(B.p, 500);
+    await B.p.click('#lgAssess [data-go=bloods]'); await wait(B.p, 500);
     const backName = await B.p.evaluate(() => document.querySelector('#bloods > .back')?.textContent.trim());
     const backTo = await B.p.evaluate(() => { const bb = document.querySelector('#bloods > .back'); bb?.click(); return !!bb; }); await wait(B.p, 500);
     check('studio: Back from Blood results says Longevity and returns there', backTo && /Longevity/.test(backName || '') && await screen(B.p) === 'longevity', `${backName} → ${await screen(B.p)}`);

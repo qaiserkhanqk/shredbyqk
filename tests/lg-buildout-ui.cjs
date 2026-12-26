@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page, Longevity is the assessments, extremely simple"): the assessments are tiles at the top of Longevity (#lgAssess), so nothing has to be opened first.
 // Longevity build-out on screen (five-star roadmap, 25 Dec 2026). Synthetic data only.
 //   A. Switches off (set by hand since 26 Dec 2026, when they began to ship on): none of the four new things is on any screen.
 //   B. Switches on (on this phone only): "Earlier results", "What changed", "Wrong sample date?" and the spreadsheet
@@ -53,7 +54,8 @@ const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv
   const home = async () => { await p.goto('https://shred.local/'); await p.waitForTimeout(1200); };
   const toLongevity = async () => { await home(); await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(800); };
   const toBloods = async () => { await toLongevity(); await p.evaluate(() => document.querySelector('#lgBio [data-go=bloods]').click()); await p.waitForTimeout(900); };
-  const detail = async k => { await toLongevity(); await p.evaluate(k => document.querySelector(`#lgFour [data-lg4="${k}"]`).click(), k); await p.waitForTimeout(400); };
+  const ring = async k => { await p.evaluate(() => window.__shred.tab('today')); await p.waitForSelector(`#scoreCard [data-lgring=${k}]`, { timeout: 30000 }); await p.waitForFunction(k => document.querySelector(`#scoreCard [data-lgring=${k}] .num`)?.textContent, k, { timeout: 30000 }); await p.click(`#scoreCard [data-lgring=${k}]`); await p.waitForSelector('#lgFour .lg4 h2, #lgFour h2', { timeout: 30000 }); };
+  const detail = async k => { await home(); await ring(k); await p.waitForTimeout(300); };
   const BAD = /\b(accurate|validated|diagnose|treat|cure|unlock|elevate|revolutionise|game-changer)\b|undefined|NaN/i;
   try {
     await home();
@@ -62,7 +64,8 @@ const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv
 
     if (PART.includes('A')) {
     /* ---------- A. switches off: nothing new is shown ---------- */
-    await seed({ flags: {}, fitage: false }); await toBloods();
+    // 26 Dec 2026: QK switched these four on for everyone, so "off" is now saved on this phone instead of being the default.
+    await seed({ flags: { lgEarlier: false, bioChange: false, sampleDateFix: false, bloodCsv: false }, fitage: false }); await toBloods();
     check('off: the Bloods page is drawn for an adult', await vis('#bdHead') && !(await has('#bdMinor')));
     check('off: the Studio blood page above it shows the adult its saved results', await has('[data-st="all-results"]') && !(await has('[data-st="bloods-minor"]')));
     check('off: no spreadsheet card', !(await has('#bdCsvCard')) && !(await has('[data-bdcsv]')));
@@ -99,6 +102,7 @@ const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv
     check('on: the missing answer completes the check of 22 Dec; both dates stay, newest first', /Your checks \(2\)/i.test(fitE) && fitE.indexOf('22 Dec 2026') >= 0 && fitE.indexOf('22 Dec 2026') < fitE.indexOf('1 Oct 2026'), fitE);
     // Metabolic Health: blood pressure and the five checks
     await detail('met');
+    await p.evaluate(() => { const d = document.querySelector('#lg4MetForm'); if (d) d.open = true; });
     await p.selectOption('#lg4Region', 'south-asian'); await p.fill('#lg4MWaist', '91'); await p.fill('#lg4MWaistD', '2026-12-20'); await p.fill('#lg4Sys', '136'); await p.fill('#lg4Dia', '86');
     await p.selectOption('#lg4BpSet', 'clinic'); await p.fill('#lg4BpD', '2026-12-20'); for (const k of ['tg', 'hdl', 'bp', 'glucose']) await p.selectOption('#lg4T_' + k, 'no');
     await p.click('[data-lg4met=save]'); await p.waitForTimeout(500);
