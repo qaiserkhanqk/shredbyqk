@@ -1807,6 +1807,9 @@ export const UR = Object.freeze({
   // Live skeleton on the camera screen (js/live-skeleton-ui.js, 26 Dec 2026). Draft Urdu: not read by a native reader yet.
   "Skeleton": "ڈھانچہ",
   "Bone names": "ہڈیوں کے نام",
+  "Focus": "خاص حصہ",
+  "Hold to see the bones": "ہڈیاں دیکھنے کے لیے دبائے رکھیں",
+  "Not clear enough to draw here.": "یہاں تصویر اتنی صاف نہیں کہ ہڈیاں بنائی جا سکیں۔",
   "Skull": "کھوپڑی",
   "Ribs": "پسلیاں",
   "Humerus": "بازو کی ہڈی",
@@ -1861,6 +1864,7 @@ export const INTERNAL = Object.freeze([
   "monthly rehab chapter", // js/rehab-period-ui.js: a console warning label
   "rehab report reminder", // js/rehab-period-ui.js: a console warning label
   "rehab export", // js/rehab-period-ui.js: a console warning label
+  "radial-gradient(circle {}px at {}px {}px, black 55%, transparent 100%)", "scaleX(-1)", "Enter", // js/live-skeleton-ui.js and -replay.js: styles and a key name
   "500 {}px system-ui, sans-serif", // js/live-skeleton-ui.js: a font setting for the canvas
   "rehab report action", // js/rehab-period-ui.js: a console warning label
   "Md", "Mm", "Vd", "Vm", // js/fit-ui-parts.js: endings of field ids, never shown

@@ -150,5 +150,16 @@ for (const [name, move, o] of [
   check('broken points never reach the drawing', fin);
   check('the reference skeleton lengths are read from the manifest', modelLengths(MJ).thigh > 0.4 && modelLengths(MJ).thigh < 0.5);
 }
+/* ---- brief v2: movement nobody planned. Side step, a stop halfway down, a short reversal, a turn, then out of the picture ---- */
+{
+  const ease = (a, b, k) => { const x = Math.min(1, Math.max(0, (k - a) / (b - a))); return x * x * (3 - 2 * x); };
+  const depth = k => 0.55 * Math.min(1, Math.max(0, (k - 2) / 0.45)) - 0.25 * ease(3.2, 3.5, k) + 0.3 * ease(3.6, 4, k) - 0.6 * ease(4.2, 4.8, k); // the stop at 2.45 s is sudden: full speed to nothing
+  const pose = k => { const d = depth(k); return body({ at: [0.45 * ease(1, 1.5, k) + 3.2 * Math.max(0, k - 6.5), null, 0], yaw: 30 + 80 * ease(5, 6, k), lean: 40 * d, hipL: 95 * d, hipR: 95 * d, kneeL: 115 * d, kneeR: 115 * d, shL: 75 * d, shR: 75 * d }); };
+  const r = play(pose, { secs: 8, cam: { noise: 2, worldNoise: 0.008 } }), err = (a, b) => { const e = []; r.frames.forEach((f, i) => { const k = i / 30; if (k < a || k >= b || !f?.segs) return; const q = film(pose(k), { ...CAM, noise: 0 }); for (const [s, j, id] of [['femurL', 'kneeL', 25], ['shankL', 'ankleL', 27], ['femurL', 'hipL', 23]]) if (f.segs[s]) { const p = apply(f.segs[s].mat, MJ[j]); e.push(Math.hypot(p[0] - q[id].x, -p[1] - q[id].y) / f.trunkPx); } }); return e; };
+  for (const [name, a, b, lim] of [['a side step', 1, 1.6, 0.12], ['a sudden stop halfway down', 2.45, 2.75, 0.1], ['a short reversal', 3.2, 4, 0.12], ['a turn', 5, 6, 0.12]]) { const e = err(a, b); check(`${name}: the bones stay on the leg`, e.length > 12 && p95(e) < lim, `${e.length} p95 ${p95(e)?.toFixed(3)}`); }
+  const still = err(2.65, 3.1); check('after the stop they rest where the body rests', med(still) < 0.03, med(still)?.toFixed(3));
+  const gone = r.frames.slice(-15); check('walking out of the picture leaves nothing behind', gone.every(f => !f || !Object.keys(f.segs || {}).length), JSON.stringify(gone.at(-1)?.hidden));
+}
+
 if (fails) { console.log(`live-skeleton: ${fails} of ${n} FAILED`); process.exit(1); }
 console.log(`live-skeleton: ${n} checks passed`);

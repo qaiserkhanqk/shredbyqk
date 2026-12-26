@@ -1,7 +1,7 @@
 // The live skeleton in the real app, in a browser (live skeleton brief, 26 Dec 2026). The camera is Chromium's fake one
 // and the points come from a made-up body (tests/fixtures/live-body.mjs), on a clock the test moves by hand, so the same
 // set can be done twice, with the layer on and off. It checks the wiring; it says nothing about real people or phones.
-// Run: node tests/live-skeleton-ui.cjs [set|trouble|places]   (no word: all three; LOOK=folder saves pictures)
+// Run: node tests/live-skeleton-ui.cjs [set|trouble|places|compare]   (no word: all four; LOOK=folder saves pictures)
 const { launch, finishSignUp } = require('./browser.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
@@ -121,9 +121,22 @@ const result = p => p.evaluate(() => { const S = Object.values(localStorage).map
     const made = await lab.evaluate(() => { const S = window.__shred.S; const now = Date.now(); S.rehab ||= {}; S.rehab.active = { cond: 'pfp', startedAt: now, phase: 0, phaseStartedAt: now, injured: 'R', postOp: false, diagnosed: true, acts: [], psfs: [], usualMorning: 2, checkins: [], tests: [], kneeTests: [], notes: [], strength: [], selfChecks: [], painLimit: 3, doseLevel: 'gentle', sessionsPerWeek: 3, lastReassessAt: now }; window.__shred.tab('rehab'); window.__shred.renderRehab(); return [...document.querySelectorAll('#rehabActive [data-romtest]')].map(x => x.dataset.romtest); });
     await bodyIn(lab, 'squat'); await lab.evaluate(() => document.querySelector('#rehabActive [data-romtest=kneeFlexion]')?.click()); await lab.waitForTimeout(400); await lab.evaluate(() => document.querySelector('#rsheetBody [data-side=go]')?.click());
     check('Injury Rehab (knee bend): the bones are on the person', await seenOn(lab), made); await shot(lab, 'rehab-knee');
+    const focus = await lab.evaluate(async () => { const b = document.querySelector('#liveLayerBtn'); for (let i = 0; i < 5 && b.textContent !== 'Focus'; i++) b.click(); await new Promise(r => setTimeout(r, 900)); return { btn: b.textContent, mask: document.querySelector('#liveAnatomy').style.maskImage, vis: document.querySelector('#liveAnatomy').style.visibility }; });
+    check('Focus: a soft round window on the knee being tested', focus.btn === 'Focus' && /radial-gradient/.test(focus.mask) && focus.vis === 'visible', focus); await shot(lab, 'rehab-focus');
     const rh = await lab.evaluate(() => ({ stop: !!document.querySelector('#endLive').getClientRects().length, label: document.querySelector('#liveAnatLabel')?.textContent })); check('with its End button and label', rh.stop && rh.label === 'Illustrative anatomy', rh);
     await lab.evaluate(() => document.querySelector('#endLive').click()); await lab.waitForTimeout(700); check('ending the measurement takes them away', await lab.evaluate(() => !document.querySelector('#liveAnatomy')));
-    check('no errors in rehab', lab.errs.length === 0, lab.errs); await L.c.close(); }
+    check('no errors in rehab', lab.errs.length === 0, lab.errs);
+    await L.c.close(); }
+    /* Hold to compare on the summary of a real-time set */
+    if (want('compare')) { const L = await page(b, {}), lab = L.p; const end0 = Date.now() + 20000;
+    await lab.evaluate(async () => { const F = await import('/tests/fixtures/live-body.mjs'); F.setSeed(3); window.__body = (t, w, h) => F.film(F.MOVES.squat(t / 1000, { yaw: 45 }), { w, h, f: 1.3, dist: 3.6, noise: 0.6 }); });
+    await openSquat(lab); if (await lab.isVisible('#loadKg')) await lab.fill('#loadKg', '60'); await lab.click('#startCam'); while (Date.now() < end0 && !(await lab.evaluate(() => document.querySelector('#liveAnatomy')?.style.visibility === 'visible'))) await lab.waitForTimeout(150); await lab.waitForTimeout(6000);
+    await lab.evaluate(() => document.querySelector('#endLive').click()); const until2 = Date.now() + 8000; while (Date.now() < until2 && !(await lab.$('#cmpHold'))) await lab.waitForTimeout(150);
+    const cmp = await lab.evaluate(async () => { const b = document.querySelector('#cmpHold'), v = document.querySelector('#playback'); if (!b) return null; await new Promise(r => { v.onseeked = r; v.currentTime = 4.5; setTimeout(r, 2500); }); const at = v.currentTime, vis = () => document.querySelector('.cmp-bones').style.visibility; b.scrollIntoView({ block: 'center' });
+      b.dispatchEvent(new PointerEvent('pointerdown')); for (let i = 0; i < 60 && vis() !== 'visible' && !document.querySelector('#cmpNote').textContent; i++) await new Promise(r => setTimeout(r, 100)); const c = document.querySelector('.cmp-bones').getBoundingClientRect(), q = v.getBoundingClientRect(); return { at, now: v.currentTime, paused: v.paused, vis: vis(), note: document.querySelector('#cmpNote').textContent, off: Math.abs(c.x - q.x) + Math.abs(c.y - q.y) + Math.abs(c.width - q.width) }; });
+    check('holding the button lays the bones over the same paused picture', cmp && cmp.vis === 'visible' && cmp.paused && cmp.now === cmp.at && cmp.off < 1.5, cmp); if (process.env.LOOK) { const e = await lab.$('#playback'); const bb = await e.boundingBox(); await lab.screenshot({ path: path.join(process.env.LOOK, 'compare-on.png'), clip: bb }); }
+    check('letting go shows the picture without them', await lab.evaluate(() => { document.querySelector('#cmpHold').dispatchEvent(new PointerEvent('pointerup')); return document.querySelector('.cmp-bones').style.visibility === 'hidden'; }));
+    await lab.evaluate(() => document.querySelector('#doneBtn').click()); check('leaving the summary removes it', await lab.evaluate(() => !document.querySelector('.cmp-bones') && !document.querySelector('#cmpHold'))); check('no errors in the comparison', lab.errs.length === 0, lab.errs); await L.c.close(); }
   } catch (e) { check('run completed', false, e.stack); }
   await b.close(); console.log(fails ? `${fails} FAILED of ${count}` : `ALL PASS (${count})`); process.exit(fails ? 1 : 0);
 })();

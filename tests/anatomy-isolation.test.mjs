@@ -35,13 +35,13 @@ const own = [...closure(join(JS, 'skeleton3d.js'))].filter(x => !VISUAL.includes
 check('skeleton3d.js imports only drawing code and the shared contract', !own.length, own.join(', '));
 
 // The live skeleton (26 Dec 2026) may use drawing code only, and only the camera screen may load it.
-for (const f of ['live-skeleton-native.js', 'live-skeleton.js', 'live-skeleton-gl.js', 'live-skeleton-ui.js', 'live-skeleton-flags.js']) {
+for (const f of ['live-skeleton-native.js', 'live-skeleton-replay.js', 'live-skeleton.js', 'live-skeleton-gl.js', 'live-skeleton-ui.js', 'live-skeleton-flags.js']) {
   const out = [...closure(join(JS, f))].filter(x => !VISUAL.includes(x) && x !== join(JS, 'move-contract.js'));
   check(`${f} imports only drawing code and the shared contract`, !out.length, out.join(', '));
 }
-const users = readdirSync(JS).filter(f => f.endsWith('.js') && !/^live-skeleton/.test(f) && /live-skeleton(-gl|-ui)?\.js/.test(readFileSync(join(JS, f), 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/\/\/ .*$/gm, '')));
+const users = readdirSync(JS).filter(f => f.endsWith('.js') && !/^live-skeleton/.test(f) && /live-skeleton(-gl|-ui|-replay)?\.js/.test(readFileSync(join(JS, f), 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/\/\/ .*$/gm, '')));
 check('only the camera screen loads the live skeleton', users.join() === 'app.js', users.join());
-check('and it is loaded when a set opens, never with the app', !/^import[^\n]*live-skeleton(-gl|-ui)?\.js/m.test(readFileSync(join(JS, 'app.js'), 'utf8')) && /import\('\.\/live-skeleton-ui\.js'\)/.test(readFileSync(join(JS, 'app.js'), 'utf8')));
+check('and it is loaded when a set opens, never with the app', !/^import[^\n]*live-skeleton(-gl|-ui|-replay)?\.js/m.test(readFileSync(join(JS, 'app.js'), 'utf8')) && /import\('\.\/live-skeleton-ui\.js'\)/.test(readFileSync(join(JS, 'app.js'), 'utf8')));
 
 // Runtime: solving, measuring proportions and scaling never change the frames or the scan.
 const manifest = JSON.parse(readFileSync(join(ROOT, 'models/skeleton/manifest.json'), 'utf8'));

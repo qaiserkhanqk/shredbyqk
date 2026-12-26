@@ -8,6 +8,7 @@ export const LIVE_SKELETON_FLAGS = Object.freeze({
   rehab: true, //    rehab camera checks, and camera sets while a rehab plan is active
   running: true,  // walking, running and sprint checks filmed with the ordinary camera
   sport: true, //    jumps, landings, bowling and the athlete tests filmed with the ordinary camera
+  replay: true, //  hold to compare on the set summary (js/live-skeleton-replay.js)
   native: false, //  the slow-motion camera in the iPhone app (LiveSkeletonOverlay.swift)
 });
 const KEY = 'shred_live_skeleton_v1';
@@ -37,19 +38,36 @@ export function livePath({ mode, source, rehab = false } = {}) {
   return null;
 }
 
-const SHOULDER = [11, 12, 13, 14, 15, 16], KNEE = [25, 26, 27, 28];
+const SHOULDER = [11, 12, 13, 14, 15, 16];
 /**
- * A rehab check shows the whole body, with the part being checked brighter: { emph, trace }. side 'L' or 'R' keeps the
+ * A rehab check shows the whole body, with the part being checked brighter: { emph, trace, spot }. side 'L' or 'R' keeps the
  * other limb out, so a right shoulder check never lights a left arm or a knee. (QK, 26 Dec 2026: people should see
  * themselves, their body; it first drew the checked part alone.) joints: the check's own landmark list (js/rom.js ROM_TESTS).
  */
 export function focusOf({ joints = [], side = null, midline = false } = {}) {
-  const sides = side === 'L' || side === 'R' ? [side] : ['L', 'R'], each = names => names.flatMap(n => sides.map(s => n + s));
-  if (!joints.length) return null;
-  if (joints.some(j => KNEE.includes(j))) return { emph: each(['femur', 'shank']), trace: midline ? null : each(['shank']) };
-  if (joints.some(j => [13, 14, 15, 16].includes(j))) return { emph: each(['humerus', 'forearm']), trace: each(['humerus']) };
-  if (joints.some(j => j === 23 || j === 24) || joints.some(j => SHOULDER.includes(j))) return { emph: ['lumbar', 'torso'], trace: null };
-  return { emph: each(['foot']), trace: null };
+  if (!joints.length) return null; const has = (...a) => joints.some(j => a.includes(j));
+  if (has(11, 12) && has(25, 26)) return region('hip', side, !midline);
+  if (has(25, 26, 27, 28)) return region(has(23, 24) ? 'knee' : 'ankle', side, !midline);
+  if (has(13, 14, 15, 16)) return region(has(15, 16) ? 'elbow' : 'shoulder', side, true);
+  return region(has(23, 24, ...SHOULDER) ? 'back' : 'ankle', side, false);
 }
+/* Each region: the bones lit, the joint the soft focus sits on (points of the reference skeleton, on the first of `on` that
+   is drawn), and what may show inside it. S stands for the side. */
+const REGIONS = {
+  hip: { emph: ['femurS', 'shankS'], trace: ['femurS'], at: ['hipS'], on: ['femurS', 'pelvis'], near: ['pelvis', 'lumbar', 'femurS'] },
+  knee: { emph: ['femurS', 'shankS'], trace: ['shankS'], at: ['kneeS'], on: ['femurS', 'shankS'], near: ['femurS', 'shankS', 'footS'] },
+  ankle: { emph: ['shankS', 'footS'], trace: ['shankS'], at: ['ankleS'], on: ['shankS', 'footS'], near: ['shankS', 'footS'] },
+  shoulder: { emph: ['humerusS', 'forearmS'], trace: ['humerusS'], at: ['shoulderS'], on: ['humerusS', 'torso'], near: ['neck', 'torso', 'humerusS', 'forearmS'] },
+  elbow: { emph: ['humerusS', 'forearmS'], trace: ['forearmS'], at: ['elbowS'], on: ['humerusS', 'forearmS'], near: ['humerusS', 'forearmS', 'handS'] },
+  back: { emph: ['lumbar', 'torso'], trace: null, at: ['L1', 'L5'], on: ['lumbar', 'pelvis'], near: ['pelvis', 'lumbar', 'torso'] },
+};
+function region(key, side, trace) {
+  const r = REGIONS[key], one = side === 'L' || side === 'R', sides = one ? [side] : ['L', 'R'], fill = a => [...new Set(a.flatMap(n => sides.map(s => n.replace(/S$/, s))))];
+  // The soft focus needs one place to sit: a limb with no chosen side has none.
+  return { emph: fill(r.emph), trace: trace && r.trace ? fill(r.trace) : null, spot: one || key === 'back' ? { at: fill(r.at), on: fill(r.on), near: fill(r.near) } : null };
+}
+const AREA = { Knee: 'knee', Hip: 'hip', Shoulder: 'shoulder', Elbow: 'elbow', 'Ankle & foot': 'ankle', Shin: 'ankle', Thigh: 'hip', 'Lower back': 'back', 'Upper back': 'back', Pelvis: 'back' };
+/** The same for a set done during a rehab plan: the plan's own area and injured side. */
+export const focusOfArea = (area, side) => (AREA[area] ? region(AREA[area], side, false) : null);
 /** The bones that work hardest in an exercise are drawn a little brighter. From the exercise's main joint only. */
 export const emphasisFor = primary => (primary === 'elbow' ? ['humerusL', 'humerusR', 'forearmL', 'forearmR'] : primary === 'shoulder' ? ['torso', 'humerusL', 'humerusR'] : primary === 'hip' ? ['pelvis', 'femurL', 'femurR'] : primary ? ['femurL', 'femurR', 'shankL', 'shankR'] : []);

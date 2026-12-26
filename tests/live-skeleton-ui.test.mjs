@@ -2,7 +2,7 @@
 // clears it, what happens when something breaks, and that nothing is left behind. Also the switches, and that counting,
 // form and rehab measurements are the same with the layer fed and not fed. Run: node tests/live-skeleton-ui.test.mjs
 import { readFileSync } from 'node:fs';
-import { LIVE_SKELETON_FLAGS, liveSkeletonFlag, setLiveSkeletonFlag, livePath, focusOf, emphasisFor } from '../js/live-skeleton-flags.js';
+import { LIVE_SKELETON_FLAGS, liveSkeletonFlag, setLiveSkeletonFlag, livePath, focusOf, focusOfArea, emphasisFor } from '../js/live-skeleton-flags.js';
 import { film, MOVES } from './fixtures/live-body.mjs';
 let n = 0, fails = 0;
 const check = (name, ok, extra = '') => { n++; if (!ok) { fails++; console.log('FAIL', name, extra); } };
@@ -23,7 +23,7 @@ function page() {
 const CAM = { w: 720, h: 1280 }, tick = () => new Promise(r => setTimeout(r, 0));
 async function open(o = {}) {
   const pg = page(), log = { load: 0, loadM: 0, draw: 0, clear: 0, destroy: 0, targets: null, emph: null }, clock = { t: 1000 }; let onLost = null;
-  const R = { lost: false, draw(f, q) { if (log.boom) throw new Error('gpu'); log.draw++; log.targets = q.targets; log.emph = q.emph; clock.t += log.cost || 1; return 1; }, clear() { log.clear++; }, destroy() { log.destroy++; }, addMuscles(g, names) { log.muscles = names; } };
+  const R = { lost: false, draw(f, q) { if (log.boom) throw new Error('gpu'); log.draw++; log.targets = q.targets; log.emph = q.emph; log.only = q.only; clock.t += log.cost || 1; return 1; }, clear() { log.clear++; }, destroy() { log.destroy++; }, addMuscles(g, names) { log.muscles = names; } };
   const L = createLiveLayer({ els: pg.els, path: 'workout', now: () => clock.t, make: (c, g, k) => { if (o.make) return o.make(); onLost = k.onLost; return R; },
     load: async () => { log.load++; if (o.loadFails) throw new Error('404'); return { glb: { segments: {} }, manifest }; }, loadM: async () => { log.loadM++; if (o.muscleFails) throw new Error('404'); return { segments: {} }; }, lod: 'low', ...o.opts });
   await tick(); await tick();
@@ -34,7 +34,7 @@ async function open(o = {}) {
 
 /* ---- switches ---- */
 {
-  check('workouts, rehab, running and sport are on; the slow-motion camera is not', ['workout', 'rehab', 'running', 'sport'].every(k => LIVE_SKELETON_FLAGS[k] === true) && !LIVE_SKELETON_FLAGS.native && Object.keys(LIVE_SKELETON_FLAGS).join() === 'workout,rehab,running,sport,native');
+  check('workouts, rehab, running and sport are on; the slow-motion camera is not', ['workout', 'rehab', 'running', 'sport'].every(k => LIVE_SKELETON_FLAGS[k] === true) && !LIVE_SKELETON_FLAGS.native && Object.keys(LIVE_SKELETON_FLAGS).join() === 'workout,rehab,running,sport,replay,native');
   const s = store(); check('one path can be turned off by itself', liveSkeletonFlag('workout', s) && (setLiveSkeletonFlag('workout', false, s), !liveSkeletonFlag('workout', s)) && liveSkeletonFlag('rehab', s) && !liveSkeletonFlag('nope', s));
   s.m.shred_live_skeleton_v1 = 'broken{'; check('a broken saved switch means the shipped one', liveSkeletonFlag('workout', s) === LIVE_SKELETON_FLAGS.workout);
   check('camera sessions map to their path', livePath({ mode: 'form', source: 'camera' }) === 'workout' && livePath({ mode: 'form', source: 'camera', rehab: true }) === 'rehab' && livePath({ mode: 'rom', source: 'camera' }) === 'rehab' && livePath({ mode: 'gait', source: 'camera' }) === 'running' && livePath({ mode: 'sprint', source: 'camera' }) === 'running' && livePath({ mode: 'c_landSide', source: 'camera' }) === 'sport' && livePath({ mode: 'land', source: 'camera' }) === 'sport');
@@ -59,7 +59,7 @@ async function open(o = {}) {
   c.L.exercise(['Biceps'], ['humerusL']); check('another exercise clears the picture at once and takes its own muscles', !c.L.active && c.chip().hidden); await tick(); await tick(); c.run(1, 2); check('…', c.L.active && c.log.targets.groups.main.join() === 'Biceps');
   c.L.exercise([], []); check('an exercise with no muscle list goes back to bones', c.L.layer === 'skeleton'); c.L.destroy(); localStorage.setItem(LAYER_KEY, 'skeleton');
   const m = await open({ muscleFails: true, opts: { muscles: ['Quads'] } }); m.btn().onclick(); m.btn().onclick(); await tick(); await tick(); m.run(0, 1); check('muscles that cannot load leave the bones', m.L.layer === 'skeleton' && m.L.active && !m.L.failed); m.L.destroy(); localStorage.setItem(LAYER_KEY, 'skeleton');
-  check('the choice goes round', nextLayer('skeleton', true) === 'names' && nextLayer('names', true) === 'muscles' && nextLayer('names', false) === 'off' && nextLayer('muscles', true) === 'off' && nextLayer('off', true) === 'skeleton');
+  check('the choice goes round', nextLayer('skeleton', true) === 'names' && nextLayer('names', true) === 'muscles' && nextLayer('names', false) === 'off' && nextLayer('muscles', true) === 'off' && nextLayer('off', true) === 'skeleton' && nextLayer('muscles', true, true) === 'focus' && nextLayer('names', false, true) === 'focus' && nextLayer('focus', true, true) === 'off');
 }
 /* ---- clearing ---- */
 {
@@ -98,6 +98,28 @@ for (const [id, mv, side] of [['shoulderAbduction', k => MOVES.raiseR(k), null],
   const off = await go(false), on = await go(true); check(`rehab check ${id}: the same result with the layer on and off`, off === on && off.length > 20 && !off.startsWith('"threw'), off.slice(0, 160));
 }
 console.warn = quiet;
+/* ---- brief v2: the soft focus, and hold to compare ---- */
+{
+  const at = (joints, side) => focusOf({ joints, side })?.spot; check('the focus sits on the chosen side\'s own joint', at([11, 13, 23], 'R').at.join() === 'shoulderR' && at([23, 25, 27], 'L').at.join() === 'kneeL' && at([11, 23, 25], 'R').at.join() === 'hipR' && at([25, 27], 'L').at.join() === 'ankleL' && !at([23, 25, 27], 'R').near.some(n => /L$/.test(n)));
+  check('no side chosen: no focus on a limb; the back needs none', at([23, 25, 27], null) === null && at([11, 23], null).at.join() === 'L1,L5' && focusOfArea('Knee', null).spot === null && focusOfArea('Shoulder', 'L').spot.at.join() === 'shoulderL' && focusOfArea('Neck', 'L') === null);
+  localStorage.setItem(LAYER_KEY, 'focus'); const w = await open(); check('a kept Focus choice means the whole body where there is no region', w.L.layer === 'skeleton'); w.L.destroy();
+  localStorage.setItem(LAYER_KEY, 'focus'); const o = await open({ opts: { path: 'rehab', focus: focusOf({ joints: [11, 13, 23], side: 'R' }) } }), mv = k => MOVES.raiseR(k), read = () => +/at ([\d.]+)px/.exec(o.canvas().style.maskImage || '')?.[1];
+  o.run(0, 1, mv); const x0 = read(); check('the window is round, soft, and shows the chosen side only', /radial-gradient/.test(o.canvas().style.maskImage) && o.log.only.includes('humerusR') && !o.log.only.includes('humerusL') && !o.log.only.includes('femurR'));
+  o.run(1, 2, k => ({ ...MOVES.raiseR(k) }), 30, { ...CAM, shift: 0 }); check('it stays on the shoulder while the arm goes up', Math.abs(read() - x0) < 25, `${x0} ${read()}`);
+  const d = o.log.draw; o.run(2, 2.5, mv, 30, { ...CAM, vis: { 12: 0.1, 14: 0.1, 16: 0.1 } }); check('a joint that is not seen has no window at all', o.log.draw - d < 3 && o.canvas().style.visibility === 'hidden', o.log.draw - d); o.L.destroy(); localStorage.setItem(LAYER_KEY, 'skeleton');
+
+  const { pushPose, newPoseBuffer } = await import('../js/move-contract.js'), { pointsAt, frameAt, createCompare } = await import('../js/live-skeleton-replay.js');
+  const buf = newPoseBuffer(); for (let t = 0; t < 3000; t += 33) pushPose(buf, film(MOVES.squat(t / 1000, { yaw: 45 }), CAM), 5000 + t); const T = 5000 + 1730, truth = film(MOVES.squat(1.73, { yaw: 45 }), CAM), f = frameAt(manifest, buf.frames, T, CAM);
+  const J = manifest.joints, knee = (m, p) => [m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], -(m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13])], K = f && knee(f.segs.femurL.mat, J.kneeL);
+  check('the bones match the paused picture, between two kept moments', f && Math.hypot(K[0] - truth[25].x, K[1] - truth[25].y) < f.trunkPx * 0.05, f && [K, truth[25]]);
+  check('of the face only the nose and ears are kept, enough for the skull', !!f.segs.head && buf.frames.every(q => q.px[0] && !q.px[1] && !q.px[9]));
+  check('nothing is drawn where nothing was kept', pointsAt(buf.frames, 99999) === null && frameAt(manifest, buf.frames, 4000, CAM) === null && pointsAt([buf.frames[0], { ...buf.frames[9] }], buf.frames[0].t + 200) === null);
+  const el = () => ({ getBoundingClientRect: () => ({ left: 0, top: 0 }), style: {}, on: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener(k, g) { this.on[k] = g; }, removeEventListener(k) { delete this.on[k]; }, remove() { this.gone = true; } }), cv = el(), vid = { ...el(), ownerDocument: { createElement: () => cv }, after() {}, pause() { this.paused = true; }, currentTime: 1.73, offsetWidth: 300, offsetHeight: 533, offsetLeft: 0, offsetTop: 0 }, b = el(), note = {}; let drew = 0, freed = 0;
+  const c = createCompare({ video: vid, button: b, note, frames: buf.frames, rec: { t0: 5000, w: CAM.w, h: CAM.h }, unclear: 'no', load: async () => ({ manifest, glb: {} }), make: () => ({ draw() { drew++; }, destroy() { freed++; } }) });
+  check('nothing shows until it is held', !c.shown && drew === 0); await b.on.pointerdown(); check('holding pauses the video and shows the bones on it', vid.paused && c.shown && drew === 1); b.on.pointerup(); check('letting go takes them away', !c.shown);
+  vid.currentTime = 90; await b.on.pointerdown(); check('an unclear moment says so and draws nothing', !c.shown && note.textContent === 'no'); c.destroy(); check('leaving the summary frees it', freed === 1 && cv.gone && !Object.keys(b.on).length);
+}
+
 if (fails) { console.log(`live-skeleton-ui: ${fails} of ${n} FAILED`); process.exit(1); }
 console.log(`live-skeleton-ui: ${n} checks passed`);
 process.exit(0);

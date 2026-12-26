@@ -2,7 +2,16 @@
 
 A see-through X-ray skeleton drawn over the person on the live camera, following them as they move. Look: the "X-Ray
 Mirror" reel QK sent on 26 December. Branch `claude/live-skeleton-be42b6`, based on `880283f1` (v338). Not pushed, not
-deployed, cache version not changed.
+deployed, cache version not changed. Now follows brief version 2.
+
+## Brief version 2: what was added
+
+- **Reference.** Hashem Al-Ghaili's X-Ray Mirror (revision `ffc9ead`) was read, not run, and nothing was copied from it: no code, models, face tracker or settings. The same ideas were already here: each bone spans two tracked joints, the drawing is pinned to where the tracker saw the body in the picture, light smoothing, and letting go quickly. Its MIT notice is not needed because no code is reused. Its BodyParts3D files (its README says CC BY-SA 2.1 Japan) are not in the app.
+- **QK's own bones.** `models/skeleton/manifest.json` records them as BodyParts3D 4.0 from the database's own site under CC BY 4.0, with the credit line and the simplification noted. This was checked against the project's records only. The licence page was not opened again today.
+- **Focus, optional, in Injury Rehab.** The same button offers Focus: a soft round window on the chosen joint and side. It follows the joint, fades near the edge of the picture, and goes when the joint is not seen. In a range check it uses the side picked there; in a set it uses the plan's area and injured side. With no side chosen it is not offered, except for the back. There is none for the neck, wrist or hand.
+- **Hold to compare, optional, on the set summary.** Holding a button pauses the set's own recording and lays the bones on that same picture. Letting go removes them. No new page. It needs the recording, so it is not offered when none was made. The recording has the plain lines drawn in it, so they show both ways.
+- **Unplanned movement.** A made-up body side-steps, stops dead halfway down a squat, reverses, turns and walks out. The bones stay within 12% of trunk length of the true leg joints (10% at the stop) in 19 of 20 frames, typically rest within 3% after the stop, and are gone after the exit. This is a calculation, not a person.
+- **QK's filming steps:** `QK-FILMING-STEPS.md`. No real-phone clip exists yet, so the brief's first acceptance test is **not met**.
 
 ## What a member sees
 
@@ -14,13 +23,14 @@ deployed, cache version not changed.
 
 ## Where it works
 
-| Place | Camera | Live | Uploaded video or replay | State |
+| Place | Camera | Live | Replay | State |
 |---|---|---|---|---|
 | Workout sets | front or back | yes | no | On |
 | Injury Rehab: sets and range checks | front or back | yes | no | On |
 | Performance Lab: walking, running, sprint | web camera | yes | no | On |
 | Performance Lab: jump, landing, single-leg squat, bowling, combine tests | web camera | yes | no | On |
 | Any timed Performance Lab test inside the iPhone app | the native slow-motion camera | built, needs iOS 17 | no | **Off** until tried on a phone |
+| Set summary | the set's own recording | no | yes, while the button is held | On |
 | Body scan | any | no | no | Not a live-layer screen |
 
 Important: inside the iPhone app, timed Performance Lab tests use the slow-motion camera. So there the skeleton will not
@@ -58,9 +68,9 @@ Memory was not measured.
 
 ## Tests
 
-- New: `live-skeleton` 57, `live-skeleton-ui` 54, `live-skeleton-native` 16 checks. Browser: `tests/live-skeleton-ui.cjs` (made-up body, fake camera).
+- New: `live-skeleton` 63, `live-skeleton-ui` 68, `live-skeleton-native` 16 checks. Browser: `tests/live-skeleton-ui.cjs` (made-up body, fake camera).
 - The brief's listed suites, Urdu coverage and `prolab` pass in Asia/Dubai and Asia/Karachi.
-- Browser: `live-skeleton-ui.cjs` 31 checks in three parts (set 13, trouble 9, places 9); `camera-live` 4, `camera-end-1219` 8 and `video-upload` 12, all passing with the skeleton on.
+- Browser: `live-skeleton-ui.cjs` 36 checks in four parts (set 13, trouble 9, places 10, compare 4); `camera-live` 4 and `camera-end-1219` 8, all passing with the skeleton on. `video-upload` 12 passed before the version 2 additions and was not run again.
 - The two Swift files type-check against the iOS 27.2 SDK with a stand-in for Capacitor. The full Xcode build was not run.
 - Not run: the full browser suite (left for the joined build) and anything on a phone.
 
@@ -73,15 +83,9 @@ Memory was not measured.
 - The slow-motion version has no skull, hands or feet: Apple's body reader does not give enough points for them.
 - "Compare my rep" was optional and is not built.
 
-## Phone check for QK (iPhone 12 or newer)
+## Phone check for QK
 
-1. Open a squat and tap Start. Stand side-on, whole body in view. The bones should sit on you.
-2. Do five squats. Check the rep count, and whether the bones keep up.
-3. Tap the button at the top right: Bone names, Muscles, off, back on.
-4. Walk out of the picture. The bones should go at once.
-5. Flip the camera, then tap End set.
-6. Repeat once in Injury Rehab with a knee-bend check.
-7. Note whether the phone gets hot or the picture stutters.
+See `QK-FILMING-STEPS.md`.
 
 ## Found on the way, not changed
 
@@ -89,5 +93,5 @@ On phones 360 and 320 wide, "End set" hangs partly off the right edge whenever "
 
 ## Changed files
 
-New: `js/live-skeleton*.js` (5), `native/ios/LiveSkeletonOverlay.swift` and its copy in `ios/App/App`, `tests/live-skeleton*` (4), `tests/fixtures/live-body.mjs`.
+New: `js/live-skeleton*.js` (6), `native/ios/LiveSkeletonOverlay.swift` and its copy in `ios/App/App`, `tests/live-skeleton*` (4), `tests/fixtures/live-body.mjs`.
 Edited: `js/app.js`, `js/prolab.js`, `js/fastcam.js`, `js/ur-cards-dict.js` (draft Urdu), `css/styles.css`, `sw.js` (file list only), `package.json` (test lists), `FastCameraPlugin.swift` (both copies), the Xcode project, `tests/anatomy-isolation.test.mjs`, `tests/lib/js-strings.mjs`.

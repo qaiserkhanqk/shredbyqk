@@ -372,7 +372,7 @@ import { col, rgba } from './theme.js';
 import { setAgeSource } from './aigate.js';
 import { formScore, repsLine, setTally, cleanLabel, SetPraise, shownSetScore, assessedLine, HIDDEN_FORM_LINE, formCoverage } from './formscore.js';
 import { moveFlag, newPoseBuffer, pushPose, trimLeadGap } from './move-contract.js';
-import { liveSkeletonFlag, livePath, emphasisFor, focusOf as skelFocus } from './live-skeleton-flags.js';
+import { liveSkeletonFlag, livePath, emphasisFor, focusOf as skelFocus, focusOfArea } from './live-skeleton-flags.js';
 import { setReview, calibration, resolveCalibration, readCalibration, choiceKey } from './set-coach.js';
 import * as TM from './trainmode.js'; // the one programme Training shows (QK 2026-12-11)
 import { wireDeepKeySetting } from './deep-config.js';
@@ -1837,7 +1837,7 @@ function skelOpen(me) {
     if (live !== me || me.done || skel) return;
     const form = me.mode === 'form' && exKey, cfg = me.mode === 'rom' ? TEST.rom : null, d = cfg && ROM_TESTS[cfg.romId];
     skel = m.createLiveLayer({ els: { media: $('#viewport .media'), overlay: $('#overlay'), viewport: $('#viewport') }, path,
-      muscles: form ? LIB[exKey]?.muscles : null, emph: form ? emphasisFor(curEx()?.primary) : [], focus: d ? skelFocus({ joints: d.joints, side: cfg.side, midline: !!d.midline }) : null,
+      muscles: form ? LIB[exKey]?.muscles : null, emph: form ? emphasisFor(curEx()?.primary) : [], focus: d ? skelFocus({ joints: d.joints, side: cfg.side, midline: !!d.midline }) : form && path === 'rehab' ? focusOfArea(COND[S.rehab.active.cond]?.area, S.rehab.active.injured) : null,
       reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, translate: S.food?.lang === 'ur' ? t => urLookup(t) : null });
   }).catch(e => console.warn('[live skeleton] not loaded', e?.message || e));
 }
@@ -2528,7 +2528,7 @@ function endSet() {
   const ends = roms.filter(r => r.judged).flatMap(r => [r.top, r.bottom]).filter(Number.isFinite);
   const inspect = ends.length >= 2 && ex.primary ? { joint: ex.primary, lo: Math.min(...ends), hi: Math.max(...ends) } : null;
   const poseFrames = trimLeadGap(live?.pose?.frames);
-  setPose = !hold && poseFrames.length >= 2 ? { frames: poseFrames, view: engine?.view === 'front' ? 'front' : 'side', inspect, muscles: LIB[exKey]?.muscles || null, movement: exKey, mirrored: $('#viewport').classList.contains('mirror'), reps: repRows } : null;
+  setPose = !hold && poseFrames.length >= 2 ? { frames: poseFrames, view: engine?.view === 'front' ? 'front' : 'side', inspect, muscles: LIB[exKey]?.muscles || null, movement: exKey, mirrored: $('#viewport').classList.contains('mirror'), reps: repRows, rec: wasRec && live?.recT0 && $('#overlay').width ? { t0: live.recT0, w: $('#overlay').width, h: $('#overlay').height } : null } : null;
   if (live) live.pose = null;
   try { setPoseViewer?.destroy(); } catch {} setPoseViewer = null;
   $('#sReplayBox').hidden = !setPose; $('#sReplayBtn').hidden = false; $('#sReplay').innerHTML = ''; $('#sReplay').hidden = true;
@@ -2594,7 +2594,7 @@ function endSet() {
   const pb = $('#playback'); pb.hidden = true;
   const marks = live?.marks || [], fm = $('#faultMarks'); fm.hidden = true;
   if (wasRec) setTimeout(() => {
-    if (!chunks.length) return; pb.src = URL.createObjectURL(new Blob(chunks, { type: chunks[0].type || 'video/webm' })); pb.hidden = false;
+    if (!chunks.length) return; pb.src = URL.createObjectURL(new Blob(chunks, { type: chunks[0].type || 'video/webm' })); pb.hidden = false; openCompare(pb);
     if (marks.length) {
       const mmss = x => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
       fm.innerHTML = `<span class="eyebrow">Watch it back · ${marks.filter(m => !m.ok).length} correction${marks.filter(m => !m.ok).length === 1 ? '' : 's'}</span>` +
@@ -2607,7 +2607,18 @@ function endSet() {
 }
 
 // The last set's skeleton frames for "Watch replay" (memory only; dropped with the set summary).
-let setPose = null, setPoseViewer = null;
+let setPose = null, setPoseViewer = null, setCompare = null;
+/** Hold a button to lay the bones over the paused recording (js/live-skeleton-replay.js). Loads nothing until held. */
+async function openCompare(pb) {
+  const P = setPose; if (!P?.rec || !liveSkeletonFlag('replay') || !P.frames.some(f => f.w)) return;
+  try {
+    const m = await import('./live-skeleton-replay.js'); if (setPose !== P || setCompare) return;
+    const tr = t => (S.food?.lang === 'ur' && urLookup(t)) || t, box = document.createElement('div'); box.id = 'cmpBox'; box.className = 'cmp-box';
+    box.innerHTML = `<button type="button" class="ghost" id="cmpHold" aria-pressed="false">${tr('Hold to see the bones')}</button><p class="muted small" id="cmpNote" role="status"></p>`; pb.after(box);
+    const c = m.createCompare({ video: pb, button: box.firstChild, note: box.lastChild, frames: P.frames, rec: P.rec, mirrored: P.mirrored, unclear: tr('Not clear enough to draw here.') });
+    setCompare = { destroy() { c.destroy(); box.remove(); } };
+  } catch (e) { console.warn('[live skeleton] compare', e?.message || e); }
+}
 /* Rehab camera checks in 3D (anatomyViewer, off; 15 Dec 2026): each check's skeleton points stay in memory for this
    movement check only, keyed "test|side", and are dropped when the plan opens or a new check starts. No video, and
    nothing written to storage. The view draws the angle the check measured (romInspect); it measures nothing. */
@@ -2628,6 +2639,7 @@ async function mountRomView(box, key, rec) {
   romViewers.push(ui.mountViewer(host, P.frames, { recordedView: P.view, skeleton, bodyScale, inspect: ui.romInspect(rec.test, { ...rec, units: rec.units || ROM_TESTS[rec.test]?.unit }, { frames: P.frames }), mirrored: P.mirrored, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }));
 }
 function dropSetPose() {
+  try { setCompare?.destroy(); } catch {} setCompare = null;
   setPose = null; try { setPoseViewer?.destroy(); } catch {} setPoseViewer = null;
   const b = document.getElementById('sReplayBox'); if (b) { b.hidden = true; document.getElementById('sReplay').innerHTML = ''; }
 }
