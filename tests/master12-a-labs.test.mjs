@@ -27,6 +27,22 @@ import * as BS from '../js/brain-signals.js';
 import * as BT from '../js/brain-today.js';
 import { activityGate } from '../js/activity-gate.js';
 import { lgModel } from '../js/lg-model.js';
+import { decide, can } from '../js/decision.js';
+import { readFileSync } from 'node:fs';
+
+// 26 Dec 2026 (audit E02): this test read only the older plan flag (planAdjust.hold), which catches 6 of the 14 urgent
+// lines. A workout start is stopped by three things today: today's one decision and the two guards in js/app.js. They are
+// asked here with the app's own code; only the clock, the toast and the drawing are replaced. The old flag stays as INFO.
+const appSrc = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+const section = (a, b) => { const i = appSrc.indexOf(a), j = appSrc.indexOf(b, i); if (i < 0 || j < 0) throw new Error('js/app.js moved: ' + a); return appSrc.slice(i, j); };
+const makeGuards = Function('S', 'todayAdjust', 'activityGate', 'DEC', 'toast', 'renderNext', section('function holdGuard()', 'function openOverview()') + section('function gateNow(', 'function stepNow(') + ';return { gateNow, holdGuard, hardStopGuard };');
+function startOf(S, adjust, now) {
+  const said = []; let g;
+  const DEC = { mayDo: a => can(decide(S, { gate: g.gateNow(now), now, day: '2026-12-23', member: 'synthetic' }), a) };
+  g = makeGuards(S, () => adjust, (s, o) => activityGate(s, { ...o, now }), DEC, t => said.push(t), () => {});
+  const may = DEC.mayDo('start-workout');
+  return { decisionStops: !may.ok, holdGuard: g.holdGuard(), hardStopGuard: g.hardStopGuard(), said: said.length };
+}
 
 let gaps = 0, count = 0;
 function check(id, title, pass, observed) {
@@ -116,10 +132,11 @@ async function follow(m, v) {
   // Today's decision, wired as js/app.js:1163 wires it (ferritin only when urgent).
   BS.setProviders({ getBloodsSignals: () => BS.bloodsForBrain(BP.getBloodsSignals(S, now).filter(x => x.id !== 'ferritin' || x.band === 'urgent'), 'male') });
   const bloods = await BS.readBloods(S);
-  let startHold = false, fired = [];
-  try { const d = BT.decideToday(S, { now, bloods }); startHold = !!BT.planAdjust(d)?.hold; fired = (d?.fired || []).filter(id => /blood/.test(id)); } catch (x) { fired = ['error: ' + x.message]; }
+  let startHold = false, fired = [], adjust = null;
+  try { const d = BT.decideToday(S, { now, bloods }); adjust = BT.planAdjust(d); startHold = !!adjust?.hold; fired = (d?.fired || []).filter(id => /blood/.test(id)); } catch (x) { fired = ['error: ' + x.message]; }
   const gate = activityGate(S, { now });
-  return { read: true, value: e.value, level, lg, hold, startHold, fired, gateExercise: gate.exercise, gateReason: gate.reason || null };
+  const start = startOf(S, adjust, now);
+  return { read: true, value: e.value, level, lg, hold, start, stopped: start.decisionStops && start.holdGuard && start.hardStopGuard && start.said > 0, startHold, fired, gateExercise: gate.exercise, gateReason: gate.reason || null };
 }
 const rows = [];
 for (const { m, side, t } of boundaries) {
@@ -129,22 +146,22 @@ for (const { m, side, t } of boundaries) {
   check(`${id}-1`, `${name}: just past the line shows the urgent warning`, p.read && p.level === 'urgent' && p.lg === 'urgent', p);
   check(`${id}-2`, `${name}: just on the safe side does not show this marker's urgent warning`, s.read && s.level !== 'urgent', s);
   check(`${id}-3`, `${name}: just past the line puts the blood plan on hold (js/bloodsplan.js holdActive)`, p.hold === true, p);
-  check(`${id}-4`, `${name}: just past the line stops a loaded workout start today (js/brain-today.js planAdjust.hold)`, p.startHold === true, p);
+  check(`${id}-4`, `${name}: just past the line the start tap is stopped: today's decision, holdGuard and hardStopGuard all say no`, p.stopped === true, p);
   rows.push({ name, past: p, safe: s, exact: x });
 }
 const M = rows.length, n = f => rows.filter(f).length, list = f => rows.filter(f).map(r => r.name).join('; ') || 'none';
 info(`urgent lines defined in js/bloods.js MARKERS: ${M}`);
 info(`urgent warning shown past the line: ${n(r => r.past.level === 'urgent')} of ${M}`);
 info(`blood plan hold past the line: ${n(r => r.past.hold)} of ${M}. Hold: ${list(r => r.past.hold)}. No hold: ${list(r => !r.past.hold)}`);
-info(`workout start held today past the line: ${n(r => r.past.startHold)} of ${M}. Held: ${list(r => r.past.startHold)}. Not held: ${list(r => !r.past.startHold)}`);
-info(`activity gate says exercise is off past the line: ${n(r => r.past.gateExercise === false)} of ${M} (js/activity-gate.js has no blood reason)`);
+info(`older plan flag (planAdjust.hold), diagnostic only, past the line: ${n(r => r.past.startHold)} of ${M}. Held: ${list(r => r.past.startHold)}. Not held: ${list(r => !r.past.startHold)}`);
+info(`activity gate says exercise is off past the line: ${n(r => r.past.gateExercise === false)} of ${M} `);
 info(`exactly on the line counts as urgent: ${n(r => r.exact.level === 'urgent')} of ${M} (${list(r => r.exact.level === 'urgent')})`);
 info(`safe side with a plan hold anyway (a wider rule in js/bloods-rules.js acts first): ${list(r => r.safe.hold)}`);
-check('A-U-ALL', 'an urgent warning never coexists with an allowed workout start: every urgent line holds the start', n(r => r.past.level === 'urgent' && !r.past.startHold) === 0,
-  { urgentButStartAllowed: list(r => r.past.level === 'urgent' && !r.past.startHold) });
+check('A-U-ALL', 'an urgent warning never coexists with an allowed workout start: every urgent line holds the start', M === 14 && n(r => r.past.level === 'urgent' && !r.past.stopped) === 0,
+  { urgentButStartAllowed: list(r => r.past.level === 'urgent' && !r.past.stopped) });
 // Negative control: an unremarkable result changes nothing.
 { const hb = B.MARKERS.find(m => m.id === 'hb'), c = await follow(hb, 150);
-  check('A-U-CTRL', 'control: a haemoglobin of 150 g/L shows no urgent warning, no plan hold and leaves training open', c.level !== 'urgent' && !c.hold && !c.startHold && c.gateExercise !== false, c); }
+  check('A-U-CTRL', 'control: a haemoglobin of 150 g/L shows no urgent warning, no plan hold and leaves training open', c.level !== 'urgent' && !c.hold && !c.startHold && c.gateExercise !== false && !c.start.decisionStops && !c.start.holdGuard && !c.start.hardStopGuard, c); }
 
 console.log(`\nMaster 12 A: ${count - gaps} PASS, ${gaps} GAP of ${count} checks (${tz})`);
 process.exit(gaps ? 1 : 0);
