@@ -3,7 +3,10 @@
 import * as O from '../js/owner.js';
 let pass = 0, fail = 0; const ok = (n, c) => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}`); };
 const A = { sessions: [{ at: 1, name: 'Bench' }], profile: { name: 'Sara' } };
-ok('first sign-in owns the phone\'s data', O.claim(A, 'uid-sara') === 'ok' && A.ownerUid === 'uid-sara');
+// 26 Dec 2026 (launch audit E09, changed on purpose): entries from before this visit are no longer taken by the first
+// account to sign in. She is asked, and her yes ({ mine: true }) links them. All the cases: tests/lf-privacy-guest.test.mjs.
+ok('a first sign-in does not take old entries without asking', O.claim(A, 'uid-sara') === 'ask' && !A.ownerUid);
+ok('first sign-in owns the phone\'s data once she says it is hers', O.claim(A, 'uid-sara', { mine: true }) === 'ok' && A.ownerUid === 'uid-sara');
 ok('the same person signing back in is fine', O.claim(A, 'uid-sara') === 'ok');
 ok('another account is refused while Sara\'s history is here', O.claim(A, 'uid-omar') === 'other' && A.ownerUid === 'uid-sara');
 const wiped = { ownerUid: 'uid-sara', sessions: [], profile: { name: '' } };

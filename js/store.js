@@ -2,7 +2,7 @@
 // every client's sessions, streaks and scans from a coach dashboard.
 import { recordWhy } from './evidence.js';
 const KEY = 'shred_qk_v1';
-const blank = () => ({ profile: { name: '', sex: 'male', heightCm: '', weeklyGoal: 4 }, sessions: [], scans: [], checkins: [], coachPhoto: null, plan: { days: [], time: '', place: '' } });
+export const blank = () => ({ profile: { name: '', sex: 'male', heightCm: '', weeklyGoal: 4 }, sessions: [], scans: [], checkins: [], coachPhoto: null, plan: { days: [], time: '', place: '' } });
 
 /* ---------- Two writers, one phone (pre-launch review, 20 Dec 2026: docs/review/prelaunch-2026-12-20/store-overwrite.md) ----
  * save() writes the whole app state from this tab's copy. It used to do that blindly, so a second tab of the PWA (or a

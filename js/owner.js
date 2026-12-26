@@ -82,9 +82,41 @@ export const personalKeys = S => (S && typeof S === 'object' ? Object.keys(S).fi
  *  `held`: names of other stores holding records (deviceHeld below). */
 export const hasData = (S, { vault = false, held = [] } = {}) => !!(vault || held?.length || personalKeys(S).length);
 
-/** 'ok' (same person, or nothing to protect) | 'other' (someone else's data is here). */
+/* ---------- 26 Dec 2026 (audit E09): entries made before anyone signed in ----------
+ * A guest can log food, training or health for days without an account. The first account to sign in used to take all of
+ * it, and with a coach connected it was sent under that account, whoever they were. Now a first sign-in takes the
+ * phone's entries by itself only when they were all made in this same visit (she looked round, then signed up). Anything
+ * from before this visit is asked about (js/app.js, clVerify): until she says the entries are hers nobody is signed in,
+ * so nothing can be sent. "No" puts them aside (setAside below), apart from her account.
+ * A visit starts when the app is opened, or comes back after VISIT_GAP_MS out of sight. [J] our line, not a finding. */
+export const VISIT_GAP_MS = 30 * 60e3;
+let VISIT = null, visitSeq = 0;
+/** The app was opened (or came back after a long gap). probe: () => Promise<{ held }>, what is kept outside S. */
+export async function openVisit(S, probe = null, now = Date.now()) {
+  const v = VISIT = { n: ++visitSeq, at: now, earlier: !S?.ownerUid && hasData(S) };
+  if (!v.earlier && !S?.ownerUid && probe) { try { if (hasData({}, await probe())) v.earlier = true; } catch { v.earlier = true; } }
+  return v.earlier;
+}
+export const _resetVisit = () => { VISIT = null; };
+// Without a visit on record (never in the app, which opens one at start): the oldest dated entry decides, and entries
+// with no date at all are asked about. [J]
+const UNDATED_VISIT_MS = 6 * 3600e3;
+const oldestAt = (v, d = 0) => { let m = Infinity; if (!v || typeof v !== 'object' || d > 6) return m;
+  for (const [k, x] of Object.entries(v)) { if (typeof x === 'number' && x > 1e12 && /^at$|At$|^(arrived|since)$/.test(k)) m = Math.min(m, x); else if (x && typeof x === 'object') m = Math.min(m, oldestAt(x, d + 1)); }
+  return m; };
+/** Are there entries here from before this visit that no account owns? */
+export function earlierEntries(S, { now = Date.now(), ...o } = {}) {
+  if (S?.ownerUid || !hasData(S, o)) return false;
+  if (VISIT) return VISIT.earlier;
+  const at = Math.min(...personalKeys(S).map(k => oldestAt(S[k])), Infinity);
+  return !Number.isFinite(at) || now - at > UNDATED_VISIT_MS;
+}
+
+/** 'ok' (same person, or nothing to protect) | 'other' (someone else's data is here) | 'ask' (entries from before this
+ *  visit that no account owns: she has to say whether they are hers; { mine: true } is that answer). Only 'ok' may sync. */
 export function check(S, uid, o = {}) {
-  if (!uid || !S?.ownerUid || S.ownerUid === uid) return 'ok';
+  if (!uid || S?.ownerUid === uid) return 'ok';
+  if (!S?.ownerUid) return !o.mine && earlierEntries(S, o) ? 'ask' : 'ok';
   return hasData(S, o) ? 'other' : 'ok';
 }
 
@@ -97,6 +129,43 @@ export function claim(S, uid, o = {}) {
 
 // Never names, describes or hints at whose data it is (19 Dec 2026 brief: "non-identifying explanation").
 export const OTHER_TEXT = 'This phone holds another person\'s training and health history, so your account was not connected here. Sign in as that person, or delete the data on this phone first (Settings › Delete all my data).';
+
+export const ASK_TEXT = Object.freeze({
+  title: 'Are the entries already on this phone yours?',
+  body: 'This phone holds entries from before today\'s visit, such as food, training or health. No account is linked to them, and someone else may have made them.',
+  yes: 'Yes, they are mine', no: 'No, keep them separate', later: 'Not now',
+  note: 'Yes: they join your account, and your coach sees what you share once you connect. No: they stay on this phone, apart from your account, and are never sent. You are not signed in until you choose.',
+  cannot: 'This phone also holds photos or private records from before that the app cannot keep separate from your account. Nothing was changed and you are not signed in. Use your own phone, or delete the data on this phone first (Settings › Delete all my data).',
+  full: 'There is no room on this phone to keep the earlier entries separate. Nothing was changed and you are not signed in.',
+});
+/* ---------- Entries set aside: "No, they are not mine" ---------- */
+const ASIDE = 'shred_qk_guest_v1';
+/** The stores the app cannot set aside (photos, the encrypted Cycle record, or a store it could not read). */
+export const cannotSetAside = (held = []) => (held || []).filter(k => !STORES.personal.includes(k));
+const asideList = ls => { try { const o = JSON.parse(ls.getItem(ASIDE) || 'null'); return Array.isArray(o?.list) ? o.list : []; } catch { return []; } };
+export const asideCount = (ls = globalThis.localStorage) => asideList(ls).length;
+/** Move everything of S, and the typed drafts kept beside it, into its own place on this phone and leave S empty but for
+ *  the sign-in session. Returns false, with nothing changed, when the phone would not store it. */
+export function setAside(S, { ls = globalThis.localStorage, held = [], now = Date.now() } = {}) {
+  if (!S || S.ownerUid || cannotSetAside(held).length) return false;
+  const { cloud, ...state } = S, outside = exportOutside(ls), before = (() => { try { return ls.getItem(ASIDE); } catch { return null; } })();
+  const text = JSON.stringify({ v: 1, list: [...asideList(ls), { at: now, state, outside }] });
+  try { ls.setItem(ASIDE, text); if (ls.getItem(ASIDE) !== text) throw new Error('not stored'); }
+  catch { try { before == null ? ls.removeItem(ASIDE) : ls.setItem(ASIDE, before); } catch {} return false; }
+  for (const k of Object.keys(outside || {})) { try { ls.removeItem(k); } catch {} }
+  for (const k of Object.keys(S)) delete S[k];
+  S.cloud = { session: cloud?.session || null };
+  VISIT = { n: ++visitSeq, at: now, earlier: false };
+  return true;
+}
+/** "They were mine after all": joined to the account now on the phone. merge: js/store.js merge3; base: its blank(). */
+export function bringBack(S, { merge, base, ls = globalThis.localStorage } = {}) {
+  const list = asideList(ls); if (!list.length || !S?.ownerUid || !merge) return null;
+  const keep = { ownerUid: S.ownerUid, cloud: S.cloud }; let out = { ...base, ...S, profile: { ...(base?.profile || {}), ...(S.profile || {}) } };
+  for (const x of list) { out = merge(base, out, { ...base, ...x.state }); for (const [k, v] of Object.entries(x.outside || {})) if (STORES.personal.includes(k) && typeof v === 'string' && ls.getItem(k) == null) ls.setItem(k, v); }
+  return { ...out, ...keep };
+}
+export const deleteAside = (ls = globalThis.localStorage) => { try { ls.removeItem(ASIDE); return ls.getItem(ASIDE) == null; } catch { return false; } };
 
 /* ---------- Records kept outside S ---------- */
 /** Every app storage name, classified. 'personal' localStorage keys count when they hold something; 'personal-db'
@@ -112,6 +181,9 @@ export const STORES = {
   personal: ['shred_ig_local_user_v1', 'shred_qk_v1_unreadable', 'shred_drafts_v1', 'shred_signup_draft', 'shred_perflab_v1', 'pulseLogs', 'pulseLog', 'qk_trackcompare_log', 'shred_food_photo_v1', 'qk_demo_chat', 'shred_onboard_intent', 'shred_cycle_setup_pending', 'shred_energy_lighter', 'shred_cycle_offer_done', 'shred_rest_ok', 'shred_qk_v1_real'], // shred_cycle_offer_done, shred_rest_ok: a date each (js/cycle-care.js, js/reward-loop.js, 23 Dec 2026)
   // shred_genes (23 Dec 2026, js/genes.js): the member's own encrypted gene note and its key. Never in S, sync or backups.
   'personal-db': ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred_rehab_imaging', 'shred_genes', 'shred_voice_notes'], // shred_voice_notes: voice-note recordings (js/voice-note-ui.js, 23 Dec 2026)
+  // Entries from before a sign-in that the account said are not theirs (setAside, 26 Dec 2026). Not this account's
+  // history: never in its record, sync, backup or exports. "Delete all my data" removes them with everything else.
+  'set aside': ['shred_qk_guest_v1'],
   // The encrypted Cycle store (IndexedDB shred_cycle_keys, plus older 'shred_cycle_v1:' copies): presence is read by
   // js/cycle/store.js hasCycleRecord, which fails closed.
   cycle: ['shred_cycle_keys', 'shred_cycle_v1:', 'shred_cycle_gen:'],

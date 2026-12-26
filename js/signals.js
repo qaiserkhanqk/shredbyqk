@@ -26,20 +26,22 @@ export function engagement(S, now = Date.now()) {
 /** The last 7 days of morning cards: average sleep, and how many rough days. */
 export function wellbeing(S, now = Date.now()) {
   const rs = (S.readiness || []).filter(r => r.at > now - 7 * DAY && r.at <= now);
-  if (!rs.length) return { days: 0, sleepH: null, rough: 0, stressed: 0, poor: false };
+  const typed = DIN.typedSleep(S, { now, days: 7 }).map(x => x.h), typedH = typed.length ? Math.round(typed.reduce((a, b) => a + b, 0) / typed.length * 10) / 10 : null; // 26 Dec 2026 (audit J01): the only hours that may leave the phone
+  if (!rs.length) return { days: 0, sleepH: null, typedH: null, rough: 0, stressed: 0, poor: false, poorTyped: false };
   const hrs = DIN.sleepRecent(S, { now, days: 7 }).rows.map(x => x.h); // 20 Dec 2026: one sleep resolver (QK decision D)
   const rough = rs.filter(r => r.feel === 'rough' || (r.sleepQ ?? 0) >= 6 || (r.fatigue ?? 0) >= 6).length;
   const stressed = rs.filter(r => (r.stress ?? 0) >= 5).length;
   const sleepH = hrs.length ? Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length * 10) / 10 : null;
-  return { days: rs.length, sleepH, rough, stressed, poor: rs.length >= 3 && (rough >= 3 || stressed >= 3 || (sleepH != null && sleepH < 6)) };
+  const poor = h => rs.length >= 3 && (rough >= 3 || stressed >= 3 || (h != null && h < 6));
+  return { days: rs.length, sleepH, typedH, rough, stressed, poor: poor(sleepH), poorTyped: poor(typedH) }; // sleepH and poor: for this phone only (they use the device's nights too)
 }
 
-/** Sleep baseline for the coach: average hours a night over the last 7 and the last 28 days (morning cards; one
- *  night per day, the latest card wins), with how many nights each average covers. null when nothing is logged. */
+/** Sleep baseline for the coach: average hours a night over the last 7 and the last 28 days (hours she typed only; one
+ *  night per day, the latest entry wins), with how many nights each average covers. null when nothing is logged. */
 export function sleepBaseline(S, now = Date.now()) {
-  // 20 Dec 2026 (QK decision D): one figure per wake day from the shared resolver (recorded preferred, explicit
-  // correction wins, never added); before, morning-card hours only. at: noon of the wake day, for the 7-day split.
-  const nights = DIN.sleepRecent(S, { now, days: 28 }).rows.map(x => ({ at: Date.parse(`${x.day}T12:00:00`), h: x.h })), avg = a => a.length ? Math.round(a.reduce((x, n) => x + n.h, 0) / a.length * 100) / 100 : null;
+  // 26 Dec 2026 (launch audit J01): typed hours only. From 20 Dec it used the shared resolver, which prefers the
+  // device's night, so Apple Health sleep reached the coach. at: noon of the wake day, for the 7-day split.
+  const nights = DIN.typedSleep(S, { now, days: 28 }).map(x => ({ at: Date.parse(`${x.day}T12:00:00`), h: x.h })), avg = a => a.length ? Math.round(a.reduce((x, n) => x + n.h, 0) / a.length * 100) / 100 : null;
   if (!nights.length) return null;
   const last7 = nights.filter(n => n.at > now - 7 * DAY);
   return { avg7: avg(last7), n7: last7.length, avg28: avg(nights), n28: nights.length };

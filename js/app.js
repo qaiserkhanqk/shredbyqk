@@ -4055,7 +4055,7 @@ function syncNow() {
   return syncPinned(p.cloud, p).catch(e => { if (!owner.isStale(e)) console.warn('sync', e); });
 }
 async function syncPinned(cloud, pinned) {
-  if (owner.check(S, cloud.uid, await ownerHeld()) === 'other' || !pinned.live()) return; // never send one person's history to another's account
+  if (owner.check(S, cloud.uid, await ownerHeld()) !== 'ok' || !pinned.live()) return; // never send one person's history to another's account
   if (syncing) return;
   syncing = true;
   try {
@@ -4188,7 +4188,7 @@ function renderCoachLink() {
   $('#clStatus').textContent = coach ? `Connected to ${coach} ✓ Your data syncs automatically. ${shares}`
     : signed ? `Signed in. Now enter your coach's invite code. ${shares}` : ownerRefused ? owner.OTHER_TEXT : `Connect to your coach so they can see your training and cheer you on. ${shares}`;
   renderSyncLine();
-  renderLegacySets();
+  renderLegacySets(); renderAside();
 }
 // QK decision K (20 Dec 2026): sets on the coach's record that this phone no longer has, written by an older app
 // version. Never removed without the member's answer; "Keep them" is the default and is remembered (js/setsync.js).
@@ -4241,13 +4241,48 @@ function demoInbox() {
   msgs.forEach((m, i) => setTimeout(() => { if (!muted) say(S.prefs?.coachMsgVoice === true ? `Message from your coach. ${m.body}` : 'New message from your coach.', { id: 'demomsg_' + m.id, priority: 'high' }); if (S.prefs?.coachMsgPop !== false) toast(`Coach: ${m.body}`); }, 1500 + i * 6000));
 }
 if (!cloud) { demoInbox(); document.addEventListener('visibilitychange', () => { if (!document.hidden) { demoInbox(); applyShared(); renderFood(); } }); }
+// 26 Dec 2026 (audit E09): entries from before this visit that no account owns. She is asked before the code is checked,
+// so nobody is signed in, and nothing can be sent, until she answers. Resolves to 'mine' | 'aside' | 'later'.
+function askEarlier(held) {
+  let box = $('#clAsk'); if (!box) { box = document.createElement('div'); box.id = 'clAsk'; box.className = 'alert assess stack'; box.setAttribute('role', 'group'); box.setAttribute('aria-labelledby', 'clAskH'); $('#clStep2').after(box); }
+  const T = owner.ASK_TEXT;
+  box.innerHTML = `<b id="clAskH" tabindex="-1">${esc(T.title)}</b><span class="small">${esc(T.body)}</span><span class="muted small">${esc(T.note)}</span><p class="err small" id="clAskErr" role="alert" hidden></p>
+    <button class="ghost" type="button" data-ask="mine">${esc(T.yes)}</button><button class="ghost" type="button" data-ask="aside">${esc(T.no)}</button><button class="linkbtn" type="button" data-ask="later">${esc(T.later)}</button>`;
+  box.hidden = false; $('#clStep2').hidden = true; $('#clAskH').focus();
+  return new Promise(done => { box.onclick = e => {
+    const a = e.target.closest('[data-ask]')?.dataset.ask; if (!a) return;
+    if (a === 'aside' && owner.cannotSetAside(held.held).length) { const x = $('#clAskErr'); x.textContent = T.cannot; x.hidden = false; return; }
+    box.hidden = true; box.innerHTML = ''; $('#clStep2').hidden = false; done(a);
+  }; });
+}
+// "No": the earlier entries go into their own place on this phone and the account starts empty. Everything on screen was
+// drawn from them, so the app starts again.
+function startSeparate(held) {
+  const uid = cloud.uid;
+  if (!owner.setAside(S, held)) { cloud.signOut(); S.cloud = {}; persist(); renderCoachLink(); return toast(owner.ASK_TEXT.full); }
+  owner.claim(S, uid); store.save(S); wiping = true; owner.bump(); location.reload();
+}
+function renderAside() {
+  let box = $('#clAside'); if (!cloud?.signedIn || !owner.asideCount()) { box?.remove(); return; }
+  if (!box) { box = document.createElement('div'); box.id = 'clAside'; box.className = 'alert stack'; $('#clStatus')?.after(box); }
+  box.innerHTML = `<span class="small">Entries made on this phone before you signed in are kept here, apart from your account. They are never sent. Settings › Delete all my data removes them too.</span>
+    <div class="btn-row"><button class="ghost" type="button" id="clAsideMine">They are mine: add them</button><button class="stop" type="button" id="clAsideDel">Delete them</button></div>`;
+  $('#clAsideMine').onclick = () => {
+    if (!confirm('Add these entries to your account? Only do this if you made them yourself. Your coach will see what you share.')) return;
+    const next = owner.bringBack(S, { merge: store.merge3, base: store.blank() }); if (!next || !store.save(next, { replace: true })) return toast('They could not be added just now. Nothing was changed.');
+    owner.deleteAside(); wiping = true; owner.bump(); location.reload();
+  };
+  $('#clAsideDel').onclick = () => { if (!confirm('Delete the entries made before you signed in? This cannot be undone.')) return; toast(owner.deleteAside() ? 'Those entries are deleted.' : 'They could not be deleted just now. Try again.'); renderAside(); };
+}
 if (cloud) {
   $('#clSend').onclick = async () => { const e = $('#clEmail').value.trim(); if (!e) return; try { await cloud.sendCode(e); $('#clStep2').hidden = false; toast('Code sent. Check your email.'); } catch (err) { toast(err.message); } };
   // What is on the phone is read before the code is checked, so the new account is accepted or refused in the same step
   // as its sign-in: no await in between, so nothing can run for it while the phone holds someone else's records.
-  $('#clVerify').onclick = async () => { try { const held = await ownerHeld(); cancelCoachMsgs(); await cloud.verify($('#clEmail').value, $('#clCode').value);
+  owner.openVisit(S, ownerHeld); // 26 Dec 2026 (audit E09): what was here before this visit began
+  { let away = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) away = Date.now(); else if (away && Date.now() - away >= owner.VISIT_GAP_MS) owner.openVisit(S, ownerHeld); }); }
+  $('#clVerify').onclick = async () => { try { const held = await ownerHeld(), earlier = owner.earlierEntries(S, held) ? await askEarlier(held) : 'mine'; if (earlier === 'later') return; cancelCoachMsgs(); await cloud.verify($('#clEmail').value, $('#clCode').value);
     if (S.coachInbox && S.coachInbox.uid !== cloud.uid) leaveCoachMsgs(); // another account's messages never carry over
-    twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); bcLoaded?.resetBrainCheckForAccount?.(); /* open mood answers belong to the last person (21 Dec 2026) */ resetBoard('account'); ownerRefused = false; if (owner.claim(S, cloud.uid, held) === 'other') { cloud.signOut(); dropPush(null); /* an address left by the phone's owner ends too (20 Dec 2026) */ S.cloud = {}; ownerRefused = true; leaveCoachMsgs(); toast(owner.OTHER_TEXT); } else if (globalThis.Notification?.permission === 'granted' && S.cloud?.coach) enablePush(owner.pin(cloud).cloud).catch(() => {}); /* a sign-out ended the address; this account's own comes back (20 Dec 2026) */ usageAccount(S, cloud.uid); cancelBarrierPresentation(); delete S.serviceExit; persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
+    twinUI?.onLeave(); skinCheckLoaded?.leaveSkinCheck?.(); scalpLoaded?.leaveScalp?.(); bcLoaded?.resetBrainCheckForAccount?.(); /* open mood answers belong to the last person (21 Dec 2026) */ resetBoard('account'); ownerRefused = false; if (earlier === 'aside') return startSeparate(held); if (owner.claim(S, cloud.uid, { ...held, mine: true }) !== 'ok') { cloud.signOut(); dropPush(null); /* an address left by the phone's owner ends too (20 Dec 2026) */ S.cloud = {}; ownerRefused = true; leaveCoachMsgs(); toast(owner.OTHER_TEXT); } else if (globalThis.Notification?.permission === 'granted' && S.cloud?.coach) enablePush(owner.pin(cloud).cloud).catch(() => {}); /* a sign-out ended the address; this account's own comes back (20 Dec 2026) */ usageAccount(S, cloud.uid); cancelBarrierPresentation(); delete S.serviceExit; persist(); renderCoachLink(); } catch (err) { toast(err.message); } };
   $('#clJoin').onclick = async () => {
     try { const pj = owner.pin(cloud), name = await pj.cloud.joinCoach($('#clInvite').value.trim()); if (!pj.live()) return; if (!name) throw new Error('No coach with that code'); if ((S.cloud ||= {}).coach !== name) resetBoard('coach'); S.cloud.coach = name; if (S.rehab?.active?.share?.on) decideShare(S.rehab, S.rehab.active, false, { owner: S.ownerUid || cloud.uid }); /* queued removal too, for servers whose join_coach predates the server-side delete (19 Dec 2026) */ persist(); renderCoachLink(); if (globalThis.Notification?.permission === 'granted') enablePush(pj.cloud).catch(() => {}); /* pinned: saved for this account only (19 Dec 2026) */ toast(`Connected to ${S.cloud.coach} ✓`); say(`You're connected to ${S.cloud.coach}. They'll see your training and cheer you on.`, { priority: 'high' }); await cloud.opened(); syncNow(); }
     catch (err) { toast(/No coach/.test(err.message) ? 'That invite code didn\'t match. Check it with your coach.' : /Too many/.test(err.message) ? 'Too many tries. Check the code with your coach and try again in an hour.' : err.message); }
@@ -4260,6 +4295,7 @@ if (cloud) {
     try { await cloud.deleteAccount(); dropPush(null); leaveCoachMsgs(); S.cloud = {}; S.serviceExit = { at: Date.now() }; /* the member's own explicit exit (js/usage.js reportState) */ persist(); renderCoachLink(); toast('Your coach account and its data on the server are deleted.'); }
     catch (err) { toast(`Couldn't delete it just now (${err.message}). Try again, or email us from the privacy policy.`); }
   };
+  if (cloud.signedIn && !S.cloud?.coach && !S.ownerUid) { cloud.signOut(); S.cloud = {}; persist(); } // 26 Dec 2026 (audit E09): the app stopped between the code and the ownership step, so she signs in again and is asked
   if (cloud.signedIn && S.cloud?.coach && !S.ownerUid) { S.ownerUid = cloud.uid; persist(); } // accounts from before this check own the data they made
   renderCoachLink();
   // Coach messages: the list, the two choices, and pop-ups that waited while the app was in the background.
@@ -7379,7 +7415,7 @@ $('#morningCheck').onclick = () => {
     const typedH = parseFloat($('#rdH').value) || null, prevSame = S.readiness.find(x => dayKey(x.at) === dayKey(Date.now()));
     const devH = hSleep > 0 && hSleep < 24 ? Math.round(hSleep * 2) / 2 : (prevSame?.sleepFix ? +prevSame.sleepFix.from : null); // the device's night, as prefilled
     const fix = typedH != null && devH != null && Math.abs(typedH - devH) >= 0.25 ? { sleepFix: { from: devH, at: Date.now() }, ...(prevSame?.sleepFix ? { sleepFixes: [...(prevSame.sleepFixes || []), prevSame.sleepFix] } : {}) } : {};
-    const built = buildCheckin({ values: Object.fromEntries(Object.entries(rdIds).map(([k, id]) => [k, +$('#' + id).value])), answered: rdAnswered, sleepH: typedH, now: Date.now(), extra: { ...fix, ...(prevFeel ? { feel: prevFeel } : {}) } });
+    const built = buildCheckin({ values: Object.fromEntries(Object.entries(rdIds).map(([k, id]) => [k, +$('#' + id).value])), answered: rdAnswered, sleepH: typedH, now: Date.now(), extra: { ...fix, ...(typedH != null && devH != null && !fix.sleepFix && hSleep > 0 ? { sleepFrom: 'device' } : {}), ...(prevFeel ? { feel: prevFeel } : {}) } });
     if (!built.entry) { toast(built.message); return; }
     const entry = built.entry;
     // A part-answered save never wipes a full answer already given today: the earlier answers stay for the questions left alone.

@@ -4,6 +4,7 @@
 import { dayKey, weekReport } from './weekly.js';
 import { activityGate } from './activity-gate.js'; // no step advice while the gate sets no step challenge (twin brief 10, 25 Dec 2026)
 import { readSignals } from './signals.js';
+import { typedReadiness } from './daily-inputs.js'; // 26 Dec 2026 (audit J01): no device sleep in the coach's copy
 import { phaseOf, intervalOf, weekPattern, breakKcal } from './phase.js';
 import { targets } from './nutrition.js';
 import { patternsFromState } from './daytags.js';
@@ -68,7 +69,7 @@ function checkinFor(S, now) {
 export const coachTag = id => !String(id || '').startsWith('c:') && id !== 'stress';
 // Day-tag patterns (js/daytags.js): the same plain lines the client sees, for the coach and Muhammad.
 function patternsFor(S, now) {
-  try { const t = targets(S.profile || {}); return patternsFromState(S, { targetFor: () => t?.kcal, now }).insights.filter(i => coachTag(i.tag)).slice(0, 4).map(i => ({ tag: i.tag, label: i.label, outcome: i.outcome, line: i.line })); } catch { return []; }
+  try { const t = targets(S.profile || {}); return patternsFromState({ ...S, readiness: typedReadiness(S, { now }) }, { targetFor: () => t?.kcal, now }).insights.filter(i => coachTag(i.tag)).slice(0, 4).map(i => ({ tag: i.tag, label: i.label, outcome: i.outcome, line: i.line })); } catch { return []; }
 }
 
 /**
@@ -114,7 +115,7 @@ export function foodWeekSummary(S, now = Date.now()) {
     target: rep.target ? { kcal: targets(S.profile || {})?.trackOnly ? null : rep.target.kcal, protein: rep.target.protein } : null,
     weightPerWeek: rep.trend ? Math.round(rep.trend.perWeek * 100) / 100 : null, maintenance: rep.maintenance || null,
     wins: rep.wins, focus: rep.focus.map(x => x.title), outShare: Math.round((rep.avg.outShare || 0) * 100),
-    signals: (() => { const g = readSignals(S, now); return { foodDays14: g.engagement.foodDays14, daysSinceFood: g.engagement.daysSinceFood, sleepH: g.wellbeing.sleepH, rough: g.wellbeing.rough, stressed: g.wellbeing.stressed, mornings: g.wellbeing.days, strength: g.strength.change }; })(),
+    signals: (() => { const g = readSignals(S, now); return { foodDays14: g.engagement.foodDays14, daysSinceFood: g.engagement.daysSinceFood, sleepH: g.wellbeing.typedH, rough: g.wellbeing.rough, stressed: g.wellbeing.stressed, mornings: g.wellbeing.days, strength: g.strength.change }; })(),
     // Cycle-related check-ins stay on the phone (the app promises it): the coach sees a plain 'kept the plan'.
     checkin: checkinFor(S, now),
     patterns: patternsFor(S, now),
@@ -165,6 +166,7 @@ export function foodCard(week, rows = [], now = Date.now()) {
 const privateCycle = h => {
   const note = coachNote(h.note);
   // A check-in held only because of a "period week" note reads as a plain steady week to the coach.
-  const kind = h.kind === 'cycle' || (h.kind === 'unusual' && !note) ? 'steady' : h.kind;
+  // 26 Dec 2026 (audit J01): so does one that rests on the device's sleep record (h.deviceSleep, js/adapt.js).
+  const kind = h.kind === 'cycle' || (h.kind === 'unusual' && !note) || h.deviceSleep ? 'steady' : h.kind;
   return { at: h.at, day: h.day, kind, choice: h.choice === 'period' ? 'keep' : h.choice, delta: h.delta || 0, stepGoal: h.stepGoal ?? null, ...(note ? { note } : {}) };
 };
