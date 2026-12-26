@@ -61,13 +61,14 @@ browser test compares them three ways (no early taps, early taps up to the age, 
 - Unit suite, one file at a time: Dubai 678 of 678, Karachi 676 of 678. The two Karachi failures are the study files
   that refuse to run outside Dubai time by design. Seven timing checks failed under load and passed when rerun alone.
 - Syntax: all 730 files parse.
-- Browser tests: 17 of 20 pass, including the main journey test and the new first-open test (40 of 40).
-  The first-open test and the main journey test also pass on the published copy.
-- The three that do not pass are not caused by this work:
+- Browser tests: 16 of 20 passed in the full run, including the main journey test and the new first-open test
+  (40 of 40). The first-open test and the main journey test also pass on the published copy.
+- The four that did not pass were not caused by this work:
   - `a11y` and one check in `entry-links` need a checking tool (axe-core) that is not installed on this Mac.
-  - `signup-branches` fails the same two checks on the code from before this work.
-  - `owner-restore` fails about half the time on the code from before this work too. The test deletes its backup file
-    before the browser has read it. With the file kept, it passed 4 of 4. Not fixed here.
+  - `owner-restore`: the test deleted its backup file before the browser had read it. Test fixed; 6 of 6 runs pass.
+  - `signup-branches`: the test read the workout overview before it had opened. The app was right: a fat-loss workout
+    does end with 20 minutes of easy cardio. Test fixed; 4 of 5 runs pass. The fifth stopped because the page did not
+    load in 30 seconds while other chats had the Mac at load 73.
 
 ## What cannot be done, and why
 
