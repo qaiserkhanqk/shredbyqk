@@ -55,10 +55,22 @@ export function fromScalp(s) {
   return { kind: 'scalp', id: s.id, at: s.at, view: s.view || null, light: s.light && Number.isFinite(s.light.mean) ? s.light.mean : null, quality: s.sharp != null ? 'ok' : null,
     lens: s.lens || null, device: s.device || null, flags: flagsOf({ harsh: s.light ? false : null, motion: s.sharp != null ? false : null, covering: s.covering, filter: s.filter, wet: s.wet }) };
 }
-/** A hair photo (js/hair-ui.js): { id, at, light }. No view was ever stored, so it stays unknown. */
+/** A hair photo (js/hair-ui.js): { id, at, light, view? }. The view is asked since 26 Dec 2026; older photos stay unknown. */
 export function fromHair(p) {
   if (!p) return null;
   return { kind: 'hair', id: p.id, at: p.at, view: p.view || null, light: Number.isFinite(p.light) ? p.light : null, quality: null, lens: p.lens || null, device: p.device || null, flags: flagsOf({ covering: p.covering, filter: p.filter, wet: p.wet }) };
+}
+
+/**
+ * Which two hair photos go side by side (audit A04 and A10, 26 Dec 2026). has(p) says whether the picture itself is on
+ * this phone: a photo that was never saved, was deleted or was lost can never be the baseline.
+ * → { saved, lost, last, first, guard }. first = the earliest picture there is, of the same view as the latest when one
+ *   exists. guard = comparable(first, last), or null with fewer than two pictures. lost = marked as saved, but gone.
+ */
+export function hairPair(photos = [], has = () => false) {
+  const all = (photos || []).filter(Boolean).slice().sort((a, b) => a.at - b.at), saved = all.filter(p => has(p)), last = saved.at(-1) || null;
+  const before = saved.slice(0, -1), first = (last?.view && before.find(p => p.view === last.view)) || before[0] || null;
+  return { saved, lost: all.filter(p => p.kept && !has(p)).length, last, first, guard: first ? comparable(fromHair(first), fromHair(last)) : null };
 }
 
 const sameLight = (kind, a, b) => (kind === 'face' ? similarLight(a, b) : !lightDiffers(a, b) && !lightDiffers(b, a));

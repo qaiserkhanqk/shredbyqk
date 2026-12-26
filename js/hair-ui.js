@@ -11,9 +11,10 @@ import * as FO from './beauty/focus.js';
 import { readProtoFlags } from './proto-flags.js';
 import { checkHTML } from './longevity-plan.js'; // scalp scanner prototype (js/scalp-ui.js), OFF by default // today's focus and the red-flag sources (14 Dec 2026 5/5 work (hair))
 import * as SC from './scalp.js'; // newest comparable scalp result for the Scan scalp card (19 Dec 2026)
+import * as CMP from './skin-compare.js'; // may these two photos be compared (audit A04, A10, 26 Dec 2026)
 import * as LB from './shed-lookback.js'; // 23 Dec 2026: what her own log held 2 to 4 months before the shedding started
 
-let X = null, editing = false, starts = null, sessionPhoto = '';
+let X = null, editing = false, starts = null, sessionPhoto = '', urls = [];
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -26,7 +27,8 @@ const split = t => { const m = String(t || '').match(/^.*?[.!?](\s|$)/); const a
 /* ---------- Photo storage (only when "keep photos" is on) ---------- */
 const db = () => new Promise((res, rej) => { const r = indexedDB.open('shred_hair', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 const put = async (id, blob) => { const d = await db(); await new Promise((res, rej) => { const t = d.transaction('photos', 'readwrite'); t.objectStore('photos').put(blob, id); t.oncomplete = res; t.onerror = () => rej(t.error); }); d.close(); };
-const get = async id => { const d = await db(); const v = await new Promise((res, rej) => { const r = d.transaction('photos').objectStore('photos').get(id); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); d.close(); return v; };
+/** Every picture that is really on this phone: Map(id → blob). Records say what was saved; only this says what is there. */
+const stored = async () => { const d = await db(); try { return await new Promise((res, rej) => { const m = new Map(), r = d.transaction('photos').objectStore('photos').openCursor(); r.onsuccess = () => { const c = r.result; if (!c) return res(m); if (c.value?.size > 0) m.set(c.key, c.value); c.continue(); }; r.onerror = () => rej(r.error); }); } finally { d.close(); } };
 const clearAll = async () => { const d = await db(); try { await new Promise((res, rej) => { const t = d.transaction('photos', 'readwrite'); t.objectStore('photos').clear(); t.oncomplete = res; t.onerror = () => rej(t.error); }); } finally { d.close(); } }; // rejects on failure (19 Dec 2026)
 async function shrink(file) {
   const img = await createImageBitmap(file), w = 480, h = Math.round(img.height / img.width * w), c = document.createElement('canvas');
@@ -84,6 +86,7 @@ function lookBackHTML(s) {
       <span class="small"><b>Did any of these happen then?</b></span><div class="chips-wrap" role="group" aria-label="Did any of these happen then">${LB.EVENTS.map(ev => { const onn = (s.lookback?.ticks || []).includes(ev.id); return `<button type="button" class="mchip${onn ? ' on' : ''}" aria-pressed="${onn}" data-hrlbtick="${ev.id}">${esc(ev.label)}</button>`; }).join('')}</div>
       <p class="small" style="margin:0">${esc(LB.NOT_A_CAUSE)}</p>
       <div class="btn-row"><button type="button" class="ghost" data-hrlbcopy>Copy for my doctor</button><button type="button" class="linkbtn small" data-hrlbclear>Clear</button></div>
+      <label class="field" id="hrLbManual" hidden>Select this text and copy it<textarea id="hrLbText" rows="6" readonly></textarea></label>
       ${r.notCovered.length ? `<details class="fold"><summary>What your log does not cover</summary><ul class="sk-list">${r.notCovered.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul></details>` : ''}` : ''}
     <details class="fold"><summary>Why?</summary><p class="small">${esc(LB.INTRO)}</p><p class="muted small">${esc(LB.SOURCE)} The 2 to 4 month window is the app's own choice of days.</p></details></section>`;
 }
@@ -164,17 +167,23 @@ export async function renderHair() {
     <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="ghost" data-hrpull="few">A few came away</button><button type="button" class="ghost" data-hrpull="many">More than 5 each time</button></div>
     ${lastPull ? `<p class="small" style="margin:0" id="hrPullLast">Last time (${day(lastPull.at)}): ${lastPull.r === 'many' ? 'more than 5 each time. Show your doctor.' : 'a few.'}</p>` : ''}</details>`;
 
-  const first = s.photos[0], last = s.photos[s.photos.length - 1];
-  const url = async ph => { try { const b = await get(ph.id); return b ? URL.createObjectURL(b) : ''; } catch { return ''; } };
-  const [u1, u2] = s.keepPhotos ? await Promise.all([first ? url(first) : '', last && last !== first ? url(last) : '']) : ['', ''];
+  let blobs = new Map(); if (s.keepPhotos) { try { blobs = await stored(); } catch {} }
+  const pr = CMP.hairPair(s.photos, p => blobs.has(p.id)), old = urls; urls = [];
+  const url = p => { const u = URL.createObjectURL(blobs.get(p.id)); urls.push(u); return u; }, cap = p => `${day(p.at)} · ${H.viewLabel(p.view)}`;
+  const fig = (p, name) => `<figure><img src="${url(p)}" alt="${name}, ${day(p.at)}"><figcaption class="muted small">${esc(cap(p))}</figcaption></figure>`;
   $('#hrPhoto').innerHTML = `<div class="card-head"><b>Parting and hairline photo</b><span class="muted small">optional</span></div>
     <p class="small" style="margin:0">Same spot, light and parting, once a month.</p>
     <label class="check"><input type="checkbox" data-hrkeep ${s.keepPhotos ? 'checked' : ''}> Keep my photos on this phone to compare side by side</label>
-    ${s.keepPhotos && first ? `<div class="sk-pair"><figure><img src="${u1}" alt="First photo, ${day(first.at)}"><figcaption class="muted small">${day(first.at)}</figcaption></figure>${u2 ? `<figure><img src="${u2}" alt="Latest photo, ${day(last.at)}"><figcaption class="muted small">${day(last.at)}</figcaption></figure>` : ''}</div>` : ''}
+    ${pr.last && !(pr.first && pr.guard.ok) ? `<div class="sk-pair">${fig(pr.last, pr.first ? 'Latest photo' : 'Your saved photo')}</div>` : ''}
+    ${pr.first && pr.guard.ok ? `<div class="sk-pair">${fig(pr.first, 'First photo')}${fig(pr.last, 'Latest photo')}</div><p class="small" style="margin:0" id="hrPairOk">Same view, similar light.${pr.guard.note ? ` ${esc(pr.guard.note)}` : ''}${pr.guard.unknown.length ? ` <span class="muted">Not recorded: ${esc(pr.guard.unknown.join(', '))}.</span>` : ''}</p>` : ''}
+    ${pr.first && !pr.guard.ok ? `<div id="hrPairNo" role="status"><p class="small" style="margin:0"><b>${esc(CMP.TITLE)}</b></p><ul class="sk-list">${pr.guard.reasons.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul></div>` : ''}
+    ${pr.saved.length > 1 ? `<details class="fold" id="hrGallery"><summary>All your saved photos (${pr.saved.length})</summary><div class="hr-gallery">${pr.saved.map(p => fig(p, 'Saved photo')).join('')}</div></details>` : ''}
+    ${pr.lost ? `<p class="small" style="margin:0" id="hrLost">${pr.lost === 1 ? 'One saved photo is' : `${pr.lost} saved photos are`} no longer on this phone.${pr.last ? ' The earliest one still here is used instead.' : ''}</p>` : ''}
     ${!s.keepPhotos && sessionPhoto ? `<figure><img src="${sessionPhoto}" alt="The photo you just took"><figcaption class="muted small">Not saved. Turn on "keep my photos" to compare over time.</figcaption></figure>` : ''}
     <p class="small" style="margin:0" id="hrLight">${esc(X.hairLight || (s.keepPhotos ? 'Photos stay on this phone and are not in the backup file.' : 'Off: only the date and the light reading are saved, not the photo.'))}</p>
+    <span class="small"><b>What will the photo show?</b></span><div class="chips-wrap" role="group" aria-label="What will the photo show">${H.PHOTO_VIEWS.map(([id, t]) => `<button type="button" class="mchip${s.photoView === id ? ' on' : ''}" aria-pressed="${s.photoView === id}" data-hrview="${id}">${t}</button>`).join('')}</div>
     <label class="cta sk-file">Take a photo<input type="file" id="hrFile" accept="image/*" capture="environment" hidden></label>
-`; // the scanner button lives on the Scan scalp card above (one way in, 19 Dec 2026)
+`; for (const u of old) URL.revokeObjectURL(u); // the scanner button lives on the Scan scalp card above (one way in, 19 Dec 2026)
 
   // Patterns: only after enough weeks, always with the number of weeks behind them.
   const pat = s.counts.length >= H.PATTERN_MIN_WEEKS ? H.patterns(s.counts, sources()) : {};
@@ -208,7 +217,7 @@ function onClick(e) {
   if (e.target.closest('[data-hredit]')) { editing = true; return renderHair(); }
   if (e.target.closest('[data-hrdone]')) { editing = false; renderHair(); return X.toast('Saved. Your plan is below.'); }
   if (e.target.closest('[data-hrcount]')) {
-    const next = H.logCount(s.counts, $('#hrCount').value); if (!next) return X.toast('Type the number of hairs, from 0 to 500.');
+    const next = H.logCount(s.counts, $('#hrCount').value); if (!next) { $('#hrCount').focus(); return X.toast('Type the number of hairs, from 0 to 500.'); }
     s.counts = next; X.persist(); renderHair(); return X.toast('Count saved for this week.');
   }
   const pl = e.target.closest('[data-hrpull]');
@@ -217,10 +226,20 @@ function onClick(e) {
   const lt = e.target.closest('[data-hrlbtick]');
   if (lt) { const lb = (s.lookback ||= {}), id = lt.dataset.hrlbtick, ticks = new Set(lb.ticks || []); if (!LB.EVENTS.some(x => x.id === id)) return; ticks.has(id) ? ticks.delete(id) : ticks.add(id); lb.ticks = [...ticks]; X.persist(); return renderHair(); }
   if (e.target.closest('[data-hrlbclear]')) { delete s.lookback; X.persist(); return renderHair(); }
-  if (e.target.closest('[data-hrlbcopy]')) { const on = lbOnset(s), r = on ? LB.lookBack(on, lbSources(s)) : null; try { navigator.clipboard?.writeText(LB.doctorText(r, on)); } catch {} return X.toast('Copied. Paste it into a note for your doctor.'); }
+  if (e.target.closest('[data-hrlbcopy]')) return copyForDoctor(s);
+  const vw = e.target.closest('[data-hrview]');
+  if (vw) { s.photoView = vw.dataset.hrview; X.persist(); return renderHair(); }
   const sc = e.target.closest('[data-hrscroll]'); if (sc) return $('#' + sc.dataset.hrscroll)?.scrollIntoView?.({ block: 'start' });
   if (e.target.closest('[data-scanscalp]')) globalThis.__qkScanIntent = { kind: 'scalp', at: Date.now() }; // Scalp opens the camera on arrival
   if (e.target.closest('[data-hrscalp]')) return X.go?.('scalp');
+}
+/** "Copied" is said only after the phone has copied it (audit A03, 26 Dec 2026). Otherwise the text is shown to select. */
+async function copyForDoctor(s) {
+  const on = lbOnset(s), text = LB.doctorText(on ? LB.lookBack(on, lbSources(s)) : null, on);
+  if (await H.copyText(text)) { $('#hrLbManual')?.setAttribute('hidden', ''); return X.toast('Copied. Paste it into a note for your doctor.'); }
+  const box = $('#hrLbManual'), t = $('#hrLbText'); if (!box || !t) return X.toast('It could not be copied on this phone.');
+  t.value = text; box.hidden = false; t.focus(); t.select();
+  X.toast('It could not be copied. Select the text and copy it yourself.');
 }
 async function onChange(e) {
   const s = st();
@@ -228,18 +247,21 @@ async function onChange(e) {
   if (e.target.matches('[data-hrkeep]')) {
     if (!e.target.checked && s.photos.some(p => p.kept) && typeof confirm === 'function' && !confirm('Delete your saved hair photos from this phone?')) { e.target.checked = true; return; }
     s.keepPhotos = e.target.checked;
-    if (!s.keepPhotos) { try { await clearAll(); } catch { s.keepPhotos = true; X.persist(); renderHair(); return X.toast('Your hair photos could not be deleted. Nothing was removed. Try again.'); } s.photos = s.photos.map(p => ({ id: p.id, at: p.at, light: p.light })); }
+    if (!s.keepPhotos) { try { await clearAll(); } catch { s.keepPhotos = true; X.persist(); renderHair(); return X.toast('Your hair photos could not be deleted. Nothing was removed. Try again.'); } s.photos = s.photos.map(p => ({ id: p.id, at: p.at, light: p.light, ...(p.view ? { view: p.view } : {}) })); }
     X.persist(); return renderHair();
   }
   if (e.target.matches('[data-hrcycle]')) { s.useCycle = e.target.checked; X.persist(); return renderHair(); }
   if (e.target.id === 'hrFile' && e.target.files?.[0]) {
     try {
-      const { blob, light, stats } = await shrink(e.target.files[0]), chk = H.lightCheck(stats, s.photos[0]?.light ?? null);
+      const { blob, light, stats } = await shrink(e.target.files[0]), view = s.photoView || null;
+      // Compared with the earliest photo of this view that is still on the phone; with saving off, with the first light reading.
+      let base = s.photos[0]; if (s.keepPhotos) { let on = new Map(); try { on = await stored(); } catch {} const xs = s.photos.filter(p => on.has(p.id)); base = xs.find(p => view && p.view === view) || xs[0]; }
+      const chk = H.lightCheck(stats, base?.light ?? null);
       X.hairLight = chk.text;
       if (chk.id === 'dark' || chk.id === 'bright') { renderHair(); return X.toast('Photo not saved: check the light and try again.'); }
       const id = `h${Date.now()}`;
-      if (s.keepPhotos) { await put(id, blob); s.photos.push({ id, at: Date.now(), light: Math.round(light), kept: true }); }
-      else { s.photos.push({ id, at: Date.now(), light: Math.round(light) }); sessionPhoto = URL.createObjectURL(blob); }
+      if (s.keepPhotos) { await put(id, blob); s.photos.push({ id, at: Date.now(), light: Math.round(light), ...(view ? { view } : {}), kept: true }); }
+      else { s.photos.push({ id, at: Date.now(), light: Math.round(light), ...(view ? { view } : {}) }); sessionPhoto = URL.createObjectURL(blob); }
       X.persist(); renderHair(); X.toast(s.keepPhotos ? 'Photo saved on this phone' : 'Light checked. The photo was not saved.');
     } catch { X.toast('Couldn\'t read that photo. Try again.'); }
   }
