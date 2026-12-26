@@ -12,6 +12,7 @@
 //   they are fun and get people to come back; the app never claims they protect the brain.
 // - What protects the brain most is the rest of the app: exercise, sleep, calm, health checks and other people.
 
+import * as AL from './alertness.js'; // the two alertness checks, one engine (26 Dec 2026)
 import { sleepNeed } from './health.js'; // sleep by age (CDC 2024, sources.csv 14)
 import { activityGate } from './activity-gate.js'; // the one activity decision (twin brief 10, 25 Dec 2026)
 import { sleepWindow } from './daily-inputs.js'; // one sleep figure per wake day (19 Dec 2026)
@@ -209,12 +210,12 @@ export const LAB = [
 // called faster or slower [J] (14 Dec 2026 5/5 work, mind and support; docs/research/mind-support-evidence-2026-12-14.md).
 export const PVT = { seconds: 180, shortSeconds: 120, waitMin: 2000, waitMax: 10000, lapseMs: 500, timeoutMs: 5000, changeMs: 25, noiseMin: 4, noiseK: 1.5, morning: [5, 11] };
 export const pvtWait = (rand = Math.random) => between(PVT.waitMin, PVT.waitMax, rand);
-/** trials: reaction ms per signal; null = false start; PVT.timeoutMs = no tap (counted as a lapse). */
+/** trials: one per cue (js/alertness.js outcome): a tap's time in ms, null = false start, { type: 'miss' } = no tap. A miss
+ *  is a lapse but never a time (26 Dec 2026). With no valid tap there is no median and no score: null, not 0. */
 export function pvtScore(trials) {
-  const ok = trials.filter(r => r != null && r >= HUMAN_MS), falseStarts = trials.length - ok.length;
-  const lapses = ok.filter(r => r > PVT.lapseMs).length, med = ok.length ? Math.round(median(ok)) : null;
-  return { n: ok.length, median: med, mean: ok.length ? Math.round(mean(ok)) : null, fastest: ok.length ? Math.min(...ok) : null, lapses, falseStarts,
-    score: med == null ? 0 : Math.max(0, Math.round(1000 - med) - 25 * (lapses + falseStarts)) };
+  const { taps: ok, n, attempted, missed, slow, lapses, falseStarts } = AL.tally(trials, AL.MIND), med = n ? Math.round(median(ok)) : null;
+  return { n, attempted, missed, slow, median: med, mean: ok.length ? Math.round(mean(ok)) : null, fastest: ok.length ? Math.min(...ok) : null, lapses, falseStarts,
+    score: med == null ? null : Math.max(0, Math.round(1000 - med) - 25 * (lapses + falseStarts)) };
 }
 /** Earlier testing days needed before "your usual" is shown (each a different local date inside the window). */
 export const PVT_BASE_DAYS = 2;
@@ -229,9 +230,9 @@ export const PVT_BASE_DAYS = 2;
  * it is called a change. Under 4 days the spread is unknown (null), never 0, and the fixed 25 ms is used.
  */
 export function pvtTrend(games = [], now = Date.now(), days = 14) {
-  const all = games.filter(g => g.game === 'pvt' && g.median != null && g.at <= now).sort((a, b) => a.at - b.at);
-  const byDay = new Map(); for (const g of all) if (g.at > now - days * DAY) byDay.set(dayKey(g.at), g);
-  const shown = [...byDay.values()], last = shown[shown.length - 1] || null;
+  // 26 Dec 2026: only valid results, and only the same check at the same length and version as the latest one.
+  const all = games.filter(g => g.game === 'pvt' && AL.isCheck(g) && g.at <= now && g.at > now - days * DAY).sort((a, b) => a.at - b.at), key = AL.checkKey(all.at(-1));
+  const shown = AL.perDay(all.filter(g => AL.checkKey(g) === key)), last = shown[shown.length - 1] || null;
   const before = shown.slice(0, -1).slice(-7).map(g => g.median);
   const usual = before.length >= PVT_BASE_DAYS ? Math.round(median(before)) : null, delta = last && usual != null ? last.median - usual : null;
   const noise = before.length >= PVT.noiseMin ? Math.round(1.4826 * median(before.map(v => Math.abs(v - median(before))))) : null;
@@ -242,7 +243,7 @@ export function pvtTrend(games = [], now = Date.now(), days = 14) {
 /** Suggest the check in the morning (5–11 am) if it hasn't been done today. */
 export function pvtDue(games = [], now = Date.now()) {
   const h = new Date(now).getHours();
-  return h >= PVT.morning[0] && h < PVT.morning[1] && !games.some(g => g.game === 'pvt' && dayKey(g.at) === dayKey(now));
+  return h >= PVT.morning[0] && h < PVT.morning[1] && !games.some(g => g.game === 'pvt' && AL.isCheck(g) && dayKey(g.at) === dayKey(now));
 }
 
 /** Go / no-go: after a random wait the light turns green (tap) or red (don't). A quarter of the lights are red. */
@@ -501,7 +502,7 @@ export function sleepPoints(h, need = null) {
 }
 
 export function brainScore(S, now = Date.now()) {
-  const B = S.brain || {};
+  const B = { ...(S.brain || {}), games: AL.realGames(S.brain?.games) }; // a session with nothing tapped is not a game played
   const ever = (B.drills || []).length + (B.games || []).length + Object.keys(B.lessons || {}).length + Object.keys(B.quran || {}).length;
   const moveDays = distinctDays([...within(S.sessions, now).filter(s => !s.demo), ...within(S.classes, now)]);
   // Sleep hours by wake day from js/daily-inputs.js sleepWindow (journey brief check 18, 19 Dec 2026): recorded nights
@@ -538,7 +539,7 @@ export function brainScore(S, now = Date.now()) {
 
 /** The one brain thing to do now, for the Brain screen and Today. */
 export function brainNext(S, quranSets = [], now = Date.now()) {
-  const B = S.brain || {}, today = dayKey(now);
+  const B = { ...(S.brain || {}), games: AL.realGames(S.brain?.games) }, today = dayKey(now);
   const doneToday = list => (list || []).some(x => dayKey(x.at) === today);
   const prog = speedProgram(B.drills, now), due = dueCards(B.quran, now).length;
   // A brand-new user's first go is the shortest game (QK, 2026-12-12; ux-benchmark brain 2.4 #2): a first result in

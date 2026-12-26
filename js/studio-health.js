@@ -358,7 +358,7 @@ function longevityPage(box, ctx) {
   const row = (go, name, val, src) => `<button type="button" class="st-row" data-stgo="${go}"><span><b>${name}</b><br><span class="st-note">${val}</span></span><span class="st-src">${src}</span></button>`;
   box.innerHTML = `${alertsHTML(S, { now, where: 'studio', values: false })}<section class="st-card st-checkup" data-st="checkup"><p class="st-eyebrow">My check-up</p>
     ${row('bloods', 'Blood results', lastBlood ? `Last report ${esc(fmtDay(lastBlood.date))} · ${bl.total} result${bl.total === 1 ? '' : 's'}` : 'None saved', 'Lab or clinic')}
-    ${row('vitals', 'Body check', vit ? `Last checked ${esc(ago(vit.at, now))}. Not live.` : 'Not checked yet', 'Phone camera')}
+    ${row('vitals', 'Body check', vit ? `Last checked ${esc(ago(vit.at, now))}. Not live.` : 'Not checked yet', vit?.kind === 'pvt' ? 'Screen taps' : 'Phone camera')}
     ${row('fitage', 'Aerobic fitness', faText, 'Your test')}
     ${row('family', 'Family history', 'Open to see or change', 'You told us')}
     <p class="st-note">Dated records only. Each says where it came from; a missing one stays missing.</p></section>`;

@@ -42,6 +42,34 @@ PARTS.support = async b => {
   await p.done();
 };
 
+// Item 2: both alertness checks on the real screens. Short runs (the tests' own seconds switch), real taps.
+PARTS.alert = async b => {
+  const p = await phone(b), games = async () => (await p.S()).brain?.games?.filter(g => g.game === 'pvt') || [];
+  await p.edit(S => { S.brain = { ...(S.brain || {}), games: [2, 1].map(d => ({ game: 'pvt', at: Date.now() - d * 864e5, median: 100, n: 9, lapses: 0, score: 800, secs: 3, protocol: 'mind-alertness.2' })) }; });
+  const hide = v => p.evaluate(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+  const open = async () => { await p.evaluate(() => { window.__shredLabMaxWait = 200; window.__shredPvtSeconds = 3; }); await p.click('.tabs [data-tab=brain]'); await p.waitForTimeout(500);
+    await p.evaluate(() => { document.querySelector('.mind-seg [data-mindview=brain]').click(); document.querySelector('[data-brain=pvt]').click(); }); await p.waitForSelector('[data-pv]'); await p.click('[data-pv="180"]'); };
+  await open(); await p.waitForFunction(() => document.querySelector('#pvEnd')?.textContent, null, { timeout: 60000 });
+  check('Mind: nobody taps → "No clean taps", nothing saved, and a quiet retry', /No clean taps/.test(await p.innerText('#pvEnd')) && (await games()).length === 2 && await p.vis('#pvAgain'), await p.innerText('#pvEnd'));
+  await p.click('#pvFin'); await open(); await p.waitForTimeout(300); await hide(true); await p.waitForTimeout(200); await hide(false);
+  check('Mind: leaving the app stops the check and saves nothing', /Check stopped/.test(await p.innerText('#pvEnd')) && (await games()).length === 2, await p.innerText('#pvEnd'));
+  await p.click('#pvFin'); await open();
+  for (let i = 0; i < 40 && !(await p.textContent('#pvEnd')); i++) { if (await p.evaluate(() => document.querySelector('#pvPad').classList.contains('sig'))) { await p.waitForTimeout(150); await p.click('#pvPad', { timeout: 1500 }).catch(() => {}); } await p.waitForTimeout(60); }
+  const txt = await p.innerText('#pvEnd'), rec = (await games()).at(-1);
+  check('Mind: a real run is saved with its version, length, day and counts', rec?.protocol === 'mind-alertness.2' && rec.secs === 3 && rec.day === '2026-12-23' && rec.tzMin === 240 && rec.n > 0 && rec.missed === 0, JSON.stringify(rec));
+  check('Mind: with two earlier days the spread is not claimed as known', /slower than your usual so far/.test(txt) && !/more than your normal day-to-day spread/.test(txt) && /Not enough days yet/.test(txt), txt.slice(0, 500));
+  await p.click('#pvFin');
+  const vit = async () => ((await p.S()).vitals || []).filter(v => v.kind === 'pvt');
+  await p.evaluate(() => { window.__shredPvtSeconds = 6; location.hash = ''; document.querySelector('#vPvt').click(); }); await p.click('#pvtStart'); await p.waitForTimeout(500); await hide(true); await p.waitForTimeout(150); await hide(false);
+  check('Body check: leaving the app stops the test and saves nothing', !(await p.vis('#pvt')) && (await vit()).length === 0);
+  await p.evaluate(() => document.querySelector('#vPvt').click()); await p.click('#pvtStart');
+  for (let i = 0; i < 400 && !(await p.vis('#pvtResult')); i++) { if (await p.evaluate(() => document.querySelector('#pvtArea').classList.contains('go'))) { await p.waitForTimeout(120); await p.click('#pvtArea', { timeout: 1500 }).catch(() => {}); } await p.waitForTimeout(50); }
+  const v = (await vit()).at(-1);
+  check('Body check: the touch test is saved as touch, with its own version', v?.source === 'touch' && v.protocol === 'vitals-alertness.2' && v.secs === 6 && v.missed === 0, JSON.stringify(v));
+  check('Body check: the result gives no cause', !/sleep/i.test(await p.innerText('#pvtSummary')), await p.innerText('#pvtSummary'));
+  await p.done();
+};
+
 (async () => {
   const b = await launch();
   for (const [k, f] of Object.entries(PARTS)) { if (process.env.PART && process.env.PART !== k) continue; console.log(`--- ${k}`); try { await f(b); } catch (e) { check(`${k} ran to the end`, false, e.message); } }

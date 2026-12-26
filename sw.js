@@ -624,6 +624,7 @@ const SHELL = [
   'js/heartplan.js',
   'js/gut-ui.js',
   'js/braincheck.js',
+  'js/alertness.js', // the two alertness checks, one engine (26 Dec 2026)
   'js/braincheck-ui.js',
   'js/senses.js',
   'js/senses-ui.js',
