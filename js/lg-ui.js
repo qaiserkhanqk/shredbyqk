@@ -88,7 +88,7 @@ export function bpAlertHTML(m) {
   const b = m?.bp; if (!b || b.tier === 'none') return '';
   if (b.tier === 'clinician' || b.tier === 'unreadable') return `<div class="alert assess" id="lg4Bp" data-bp="${b.tier}"><b>Blood pressure</b>${b.held ? `<span class="small"><b>${esc(b.held)}</b></span>` : ''}<span class="small">${esc(b.text)}</span></div>`;
   return `<div class="alert urgent" role="alert" id="lg4Bp" data-bp="${b.tier}"><b>${b.tier === 'emergency' ? 'Blood pressure: emergency' : 'Blood pressure: very high reading'}</b><span class="small">${esc(b.text)}</span>
-    ${b.ask ? `<span class="small"><b>Do you have any of these right now: ${esc(L.BP_SYMPTOMS)}?</b></span><span class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="cta" data-lg4bpsym="yes">Yes</button><button type="button" class="ghost" data-lg4bpsym="no">No</button></span>` : ''}</div>`;
+    ${b.ask ? `<span class="small"><b>Do you have any of these right now: ${esc(L.BP_SYMPTOMS)}?</b></span><span class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="cta" data-lg4bpsym="yes">Yes</button><button type="button" class="ghost" data-lg4bpsym="no">No</button></span>` : b.tier === 'severe' || !b.paused ? '<button type="button" class="cta" data-lg4bpsym="yes" id="lg4BpNow">I have symptoms now</button>' : ''}</div>`; // 26 Dec 2026: symptoms can start after a "No", on an old reading, or after a clearance
 }
 export function overviewHTML(m, month = '', { lead = null, phys = false } = {}) {
   const sup = !!m.next.suppressReassurance;

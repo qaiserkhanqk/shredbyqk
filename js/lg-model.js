@@ -17,7 +17,8 @@ import { currentFit, currentMetab, bpHistory } from './lg-history.js'; // 26 Dec
 /** The safety reading of the saved blood pressure (js/lg-core.js bpSafety), with who the member is. */
 export function bpSafetyOf(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   const p = S?.profile || {}, st = lifeStage(S || {}), a = Number.isInteger(S?.lg?.age) ? S.lg.age : +p.age;
-  return L.bpSafety(currentMetab(S, { now, tz })?.bp || {}, { today: L.localDate(now, tz), pregnant: !!st.pregnant || !!p.pregnant, postpartum: !!st.postpartum,
+  const b = currentMetab(S, { now, tz })?.bp || {};
+  return L.bpSafety(b.symptomsAt ? { ...b, symptomsDay: L.localDate(b.symptomsAt, tz) } : b, { today: L.localDate(now, tz), pregnant: !!st.pregnant || !!p.pregnant, postpartum: !!st.postpartum,
     minor: p.ageBand === 'under18' || (a > 0 && a < 18) });
 }
 const bpKeyOf = b => `${b.date || ''}|${b.sys ?? ''}|${b.dia ?? ''}`;
@@ -39,10 +40,10 @@ export function syncBpUrgent(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) 
   if (!s.hold && !had && !S.lg?.bpGate) return { open: false }; // nothing to record: no write at all
   const g = ((S.lg ||= {}).bpGate ||= { key: null, state: null, set: false }),
     raised = s.tier === 'clinician' && g.key ? bpHistory(S, { now, tz }).findLast(r => bpKeyOf(r) === g.key) : null,
-    from = s.hold ? bp : raised, key = from ? bpKeyOf(from) : null, yes = from?.symptoms === true;
+    from = s.hold ? bp : raised, key = from ? bpKeyOf(from) : null, yes = from?.symptoms === true ? from.symptomsAt || 1 : 0; // when "Yes" was tapped; 1 when an older answer has no time
   if (g.set && !had) { g.state = 'cleared'; g.set = false; } // lifted outside this module: a doctor's clearance
   if (key !== g.key) { g.key = key; g.state = key ? 'open' : null; delete g.yes; }
-  if (yes && !g.yes) { g.yes = true; g.state = 'open'; } // the clearance did not cover these symptoms
+  if (yes > (+g.yes || 0)) { g.yes = yes; g.state = 'open'; } // the clearance did not cover these symptoms
   const need = g.state === 'open';
   if (need) { setUrgent(S, 'bp', { now }); g.set = true; }
   else if (had) { clearUrgent(S, 'bp', now); g.set = false; }
@@ -77,6 +78,7 @@ export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   // Blood pressure safety (25 Dec 2026): its own alert, and the one write this model makes, the neutral urgent record.
   let bp = bpSafetyOf(S, { now, tz }), bpHeld = false;
   try { bpHeld = syncBpUrgent(S, { now, tz }).open; } catch { /* a frozen or partial state: the reading is still shown */ }
+  bp = { ...bp, paused: bpHeld };
   if (bpHeld && bp.tier === 'clinician') bp = { ...bp, hold: true, held: 'A very high reading was saved earlier, so exercise stays paused until you record that a doctor has cleared you.' };
   if (bp.tier === 'severe' || bp.tier === 'emergency') alerts.unshift({ kind: 'urgent', source: 'bp', reason: bp.tier, recent: bp.recent, text: bp.text });
   else if (bp.tier === 'clinician' || bp.tier === 'unreadable') alerts.push({ kind: 'bp-note', source: 'bp', reason: bp.tier, text: bp.text });
