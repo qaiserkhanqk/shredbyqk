@@ -12,6 +12,12 @@ const real = s => s && !s.demo;
 const pad = n => String(n).padStart(2, '0');
 const dk = t => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 export const monthKey = t => dk(t).slice(0, 7);
+/** A test for "is this time in month mk?" (device time zone), the same answer as monthKey(t) === mk. A stored time is a
+ *  number, so it is compared with the month's first and last instant instead of being formatted (26 Dec 2026). */
+export function inMonthOf(mk) {
+  const [y, m] = String(mk).split('-').map(Number), a = new Date(y, m - 1, 1).getTime(), b = new Date(y, m, 1).getTime();
+  return t => (typeof t === 'number' ? t >= a && t < b : monthKey(t) === mk);
+}
 const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 const r1 = v => (v == null ? null : Math.round(v * 10) / 10);
 const weightsOf = S => [...(S.food?.weights || []), ...(S.scans || []).filter(s => +s.weight > 0).map(s => ({ at: s.at, kg: +s.weight }))].filter(w => w.kg > 0).sort((a, b) => a.at - b.at);
@@ -19,7 +25,7 @@ const life = S => (S.life ||= { months: {}, wins: [], start: null, firsts: {} })
 
 /** One month in a few numbers. Every field is null when there was nothing to measure. */
 export function monthSummary(S, mk) {
-  const inM = t => monthKey(t) === mk;
+  const inM = inMonthOf(mk);
   const sets = (S.sessions || []).filter(s => real(s) && inM(s.at));
   const days = new Set(sets.map(s => dk(s.at))).size;
   const kg = Math.round(sets.reduce((a, s) => a + (s.kg > 0 && s.reps > 0 ? s.kg * s.reps : 0), 0));

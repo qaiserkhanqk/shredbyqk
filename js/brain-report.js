@@ -7,7 +7,7 @@
 //   Coach     can add one personal line before the report is sent (S.dayBrain.coach.reportLine[month]).
 // Reads the app's existing stores (sessions, loads, food, readiness, health, mood, calm, skin, hair, rehab, lab) and
 // js/lifelog.js monthSummary. Pure; tests/daybrain-report.test.mjs. Screen: js/brain-today-ui.js.
-import { monthSummary, monthKey } from './lifelog.js';
+import { monthSummary, monthKey, inMonthOf } from './lifelog.js';
 import { measured } from './readyone.js';
 import { sleepByWakeDay, pickSleepSource, moodByDay } from './daily-inputs.js';
 import { targets } from './nutrition.js';
@@ -55,26 +55,29 @@ const keepReal = ms => ms.filter(Boolean);
  */
 export function bestMonth(S, mk, tr = training(S, mk)) {
   if (!tr?.sessions) return false;
-  const earlier = new Map();
-  for (const s of S.sessions || []) { if (s.demo) continue; const m = monthKey(s.at); if (m < mk) earlier.set(m, null); }
-  for (const m of earlier.keys()) earlier.set(m, training(S, m)?.sessions || 0);
+  // 26 Dec 2026: a month's sessions are its distinct training days (monthSummary days), counted here in one pass. Each
+  // earlier month used to have its whole summary made only to read that one number.
+  const dates = new Map(), earlier = new Map();
+  for (const s of S.sessions || []) { if (s.demo) continue; const d = dk(s.at), m = d.slice(0, 7); if (m < mk) (dates.get(m) || dates.set(m, new Set()).get(m)).add(d); }
+  for (const [m, ds] of dates) earlier.set(m, ds.size);
   for (const [m, v] of Object.entries(S.life?.months || {})) if (m < mk) earlier.set(m, Math.max(earlier.get(m) || 0, v?.days || 0));
   return earlier.size > 0 && tr.sessions > Math.max(...earlier.values());
 }
 
 /* ---------- Per-feature numbers for one month (null when the feature wasn't used) ---------- */
 function training(S, mk) {
-  const L = monthSummary(S, mk); if (!L.days) return null;
+  const L = monthSummary(S, mk), inM = inMonthOf(mk); if (!L.days) return null;
   const weeks = daysIn(mk) / 7, goal = +S.profile?.weeklyGoal || S.plan?.days?.length || 0;
-  const rpes = (S.loads || []).filter(l => monthKey(l.at) === mk && l.rpe > 0).map(l => +l.rpe);
-  const days = [...new Set((S.sessions || []).filter(s => !s.demo && monthKey(s.at) === mk).map(s => dk(s.at)))].sort();
+  const rpes = (S.loads || []).filter(l => inM(l.at) && l.rpe > 0).map(l => +l.rpe);
+  const days = [...new Set((S.sessions || []).filter(s => !s.demo && inM(s.at)).map(s => dk(s.at)))].sort();
   let streak = 0, run = 0, prev = null; // longest run of weeks with at least one session
   for (const d of days) { const w = Math.floor(Date.parse(d) / (7 * DAY)); run = prev != null && w - prev === 1 ? run + 1 : prev === w ? run : 1; prev = w; streak = Math.max(streak, run); }
   return { sessions: L.days, planned: goal ? Math.round(goal * weeks) : null, kg: L.kg, lifts: L.lifts, rpe: rpes.length ? r1(avg(rpes)) : null, streakWeeks: streak };
 }
 function form(S, mk) {
-  const L = monthSummary(S, mk), checks = (S.sessions || []).filter(s => !s.demo && s.faults && monthKey(s.at) === mk);
+  const inM = inMonthOf(mk), checks = (S.sessions || []).filter(s => !s.demo && s.faults && inM(s.at));
   if (!checks.length) return null;
+  const L = monthSummary(S, mk);
   const found = checks.reduce((a, s) => a + (Array.isArray(s.faults) ? s.faults.length : Object.keys(s.faults || {}).length), 0);
   const wl = S.weakLinks || {}, fixed = (wl.history || wl.resolved || []).filter(h => monthKey(h.at || 0) === mk).length;
   const corr = Object.values(wl.done || {}).filter(t => monthKey(+t || 0) === mk).length;
@@ -88,7 +91,7 @@ function cardio(S, mk) {
   return { runs: runs.length || null, km: km ? r1(km) : null, minutes: cMins || null, rhr: rhr.length >= 7 ? Math.round(avg(rhr)) : null };
 }
 function nutrition(S, mk, ctx) {
-  const by = {}; for (const e of S.food?.log || []) if (monthKey(e.at) === mk) { const d = (by[dk(e.at)] ||= { kcal: 0, protein: 0 }); d.kcal += +e.kcal || 0; d.protein += +e.protein || 0; }
+  const by = {}, inM = inMonthOf(mk); for (const e of S.food?.log || []) if (inM(e.at)) { const d = (by[dk(e.at)] ||= { kcal: 0, protein: 0 }); d.kcal += +e.kcal || 0; d.protein += +e.protein || 0; }
   const days = Object.values(by).filter(d => d.kcal >= 300); if (!days.length) return null;
   const t = (() => { try { return targets(S.profile || {}); } catch { return null; } })();
   const hit = t?.protein ? Math.round(days.filter(d => d.protein >= 0.9 * t.protein).length / days.length * 100) : null;
