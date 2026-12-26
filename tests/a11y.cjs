@@ -94,7 +94,7 @@ const ALL = { cycleTracking: true, phaseEducation: true, patternInsights: true, 
       await p.evaluate(() => { const S = window.__shred.S, n = Date.now(); S.longevity = { bloods: [{ id: 'vitd', si: 40, unit: 'nmol/L', at: n - 9e8 }, { id: 'hba1c', si: 6.1, unit: '%', at: n - 9e8 }] }; });
       await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(600); await audit(p, 'Longevity tab');
       for (const [id, label] of [['bloods', 'Bloods'], ['skin', 'Skin'], ['hair', 'Hair']]) {
-        await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.click(`#lgBio [data-bio=${id}]`); await p.waitForTimeout(600); await audit(p, `${label} page`);
+        await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await p.click(`#lgBio [data-bio=${id}]`); await p.waitForTimeout(600); await audit(p, `${label} page`);
       }
       await c.close();
     }

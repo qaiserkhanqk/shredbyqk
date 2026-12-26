@@ -22,7 +22,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     await go('longevity'); await p.waitForTimeout(700);
     const tile = await p.$('#lgBio [data-bio="family"]');
     check('Longevity has a "Family history" tile', !!tile && /Family history/.test(await tile.textContent()));
-    await tile.click(); await p.waitForTimeout(600);
+    await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await tile.click(); await p.waitForTimeout(600);
     const screen = () => p.evaluate(() => document.getElementById('famRoot')?.textContent || '');
     let t = await screen();
     check('the tile opens the screen, which says it stays on the phone and does not change the plan', await p.evaluate(() => document.getElementById('family').classList.contains('on')) && /Stays on this phone, and in any backup file you download yourself/.test(t) && /does not change your training or food plan/.test(t), t.slice(0, 200));
@@ -63,7 +63,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     await p.click('[data-famsharewd]'); await p.waitForTimeout(300);
     check('"Stop sharing" turns it off', /Not shared/.test(await share()) && await p.evaluate(() => !window.__shred.S.family.shareCoach));
     await go('longevity'); await p.waitForTimeout(500);
-    check('the tile now shows "2 entries noted · Private to you"', /2\s*entries noted/.test(await p.$eval('#lgBio [data-bio="family"]', e => e.textContent)) && /Private to you/.test(await p.$eval('#lgBio [data-bio="family"]', e => e.textContent)));
+    check('the row now shows "2 entries noted"', /2\s*entries noted/.test(await p.$eval('#lgBio [data-bio="family"]', e => e.textContent)));
     await go('family'); await p.waitForTimeout(400);
     await p.click('[data-famdel="0"]'); await p.waitForTimeout(300);
     t = await screen();

@@ -30,7 +30,6 @@ const HOME_KEEP = 2;
 const FOLDS = [
   { screen: 'skin', label: 'More for your skin', q: ['#skSun', '#skRate', '#skPhotos', '#skDoctor'] },
   { screen: 'hair', label: 'More for your hair', q: ['#hrFood', '#hrComb', '#hrPull', '#hrLinks', '#hrDoctor'] },
-  { screen: 'longevity', label: 'Your picture', q: ['#longevity > h2.lg-sec:nth-of-type(2)', '#lgPicture'] },
   { screen: 'progress', label: 'More progress', before: '#settingsHead',
     q: ['#rewardsCard', '#photoCard', '#learnCard', '#lifeCard'] }, // the training stats stay in view
 ];

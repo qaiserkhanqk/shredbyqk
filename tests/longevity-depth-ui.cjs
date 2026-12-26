@@ -69,14 +69,14 @@ const BAD = /\b(accurate|validated|diagnose[sd]?|treat(s|ed)?|cure[sd]?|unlock|e
 
     /* ---------- 2. Longevity: Fitness Age leads, grip, and what to ask the lab for ---------- */
     await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(700);
-    const order = await p.$$eval('#lgFour .lg4-ages [data-lg4]', xs => xs.map(x => x.dataset.lg4).join());
-    check('longevity: Fitness Age is the first result', order === 'fit,bio', order);
+    const order = await p.$$eval('#lgFour [data-lg4]', xs => xs.map(x => x.dataset.lg4).join());
+    check('longevity: Fitness Age is the first result', order === 'fit,bio,met,rec', order);
     await p.click('#lgFour [data-lg4=bio]'); await p.waitForTimeout(400);
-    const ask = await text('#lg4BioAsk');
-    check('biological age: says what the report lacks and what to ask the lab for', await vis('#lg4BioAsk') && /Ask your lab for/i.test(ask) && /with differential/.test(ask) && /hs-CRP/.test(ask) && /one blood sample/.test(ask), ask);
+    // 26 Dec 2026, deliberate (QK: extremely simple Longevity). No list of what to ask the lab for.
+    check('biological age: one button to add results, no lab list', !(await p.$('#lg4BioAsk')) && await vis('#lgFour .cta[data-go=bloods]'), await text('#lgFour'));
     f = await fit('#lgFour'); check('biological age: fits 375 px, 44 px targets, one filled button at most', !f.wide && !f.over && !f.small.length && f.cta <= 1, JSON.stringify(f));
     await p.click('#lgFour [data-lg4back]'); await p.waitForTimeout(300); await p.click('#lgFour [data-lg4=fit]'); await p.waitForTimeout(400);
-    check('grip: the section is on the Fitness Age screen with the form open for a first result', await vis('#lg4Grip') && await vis('#lg4GripKg'));
+    await p.evaluate(() => { document.querySelector('#lg4Grip details').open = true; }); check('grip: the section is on the Fitness Age screen', await vis('#lg4Grip') && await vis('#lg4GripKg'));
     await p.click('[data-lg4grip]'); await p.waitForTimeout(200);
     check('grip: saving nothing is refused in plain words', /between 5 and 100 kg/.test(await text('#lg4GripErr')));
     await p.fill('#lg4GripKg', '25'); await p.selectOption('#lg4GripRegion', 'middle-east'); await p.click('[data-lg4grip]'); await p.waitForTimeout(400);

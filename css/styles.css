@@ -3131,8 +3131,28 @@ html:not([data-chat-fab="on"]) #chatFab { display: none !important; }
 /* QK Longevity preview: four results (21 Dec 2026, js/lg-ui.js; shown only with LG_FLAGS.overview). Completeness rings
    only, never a "good health" colour; flagged / clear / not checked carry a symbol and a word, not colour alone. */
 .lg4 { display: flex; flex-direction: column; gap: 12px; }
-.lg4-ages, .lg4-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.lg4-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 44px; text-align: left; padding: 14px; border-radius: 16px;
+.lg4-rings { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.lg4-face { position: relative; display: grid; place-items: center; width: min(116px, 100%); aspect-ratio: 1; }
+.lg4-dial { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lg4-dial circle { fill: none; stroke-width: 9; stroke-linecap: round; }
+.lg4-ring-part { stroke: var(--line); }
+.lg4-ring-part[data-s="clear"] { stroke: var(--info); }
+.lg4-ring-part[data-s="flagged"] { stroke: var(--warn); }
+.lg4-mid { position: relative; max-width: 78px; text-align: center; font: 700 1.6rem/1.05 var(--f-data, var(--f-body)); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.lg4-mid.long { font-size: 1.05rem; overflow-wrap: normal; }
+.lg-bar { display: grid; gap: 8px; width: 100%; min-height: 44px; padding: 4px 0; margin: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; }
+button.lg-bar { cursor: pointer; }
+.lg-bar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lg-bar-top { display: flex; justify-content: space-between; gap: 12px; }
+.lg-bar-track { display: block; height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
+.lg-bar-track i { display: block; height: 100%; border-radius: 5px; background: var(--info); }
+.lg4-bars { display: grid; gap: 10px; }
+#lgAll > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+#lgAll[open] > .lg-records { margin-top: 10px; }
+#lgAlerts:empty { display: none; }
+#lgFourHost:has(.lg4-detail) ~ :is(#lgBars, #lgAll) { display: none; } /* one thing at a time: an open result has the page */
+.lg-records .bio-row:not(:has(> .muted)) .bio-top { grid-row: 1 / span 2; }
+.lg4-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; min-height: 44px; text-align: center; padding: 16px 10px; border-radius: 16px;
   background: var(--surface-2); border: 1px solid var(--line); color: var(--text); cursor: pointer; font: inherit; }
 .lg4-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .lg4-h { font: 600 .72rem/1.2 var(--f-body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -3172,7 +3192,6 @@ html:not([data-chat-fab="on"]) #chatFab { display: none !important; }
 .fq-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
 .fq-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .fq-list button { min-height: 44px; min-width: 44px; }
-@media (max-width: 360px) { .lg4-ages, .lg4-pair { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .lg4-tile { transition: none; } }
 
 /* Cycle calendar and "at a glance" (js/cycle/overview-ui.js, 22 Dec 2026). Marks never rely on colour alone: a period

@@ -49,8 +49,7 @@ export function resultHTML(c) {
   if (r.status === 'ready') {
     const d = r.detail, rec = c.record;
     return `<p class="fq-res"><b data-fitband>${esc(bandText(d.band))}</b> <span class="small muted">${d.band ? 'age group · ' : ''}estimate, ${esc(fmtDay(rec?.day))}</span></p>
-      <p class="small" style="margin:0" data-fitline>${esc(d.band ? `${d.band.label}.` : 'Age comparison not available over 90.')} Estimated aerobic fitness ${r.value.toFixed(1)} mL/kg/min, at age ${d.age}.</p>
-      ${d.outsideOutcomeAges ? '<p class="small muted" style="margin:0">The study linking this estimate to health was in adults aged 30 to 74.</p>' : ''}`;
+      <p class="small" style="margin:0" data-fitline>${esc(d.band ? `${d.band.label}.` : 'Age comparison not available over 90.')}</p>`;
   }
   if (r.status === 'previous') return `<p class="fq-res"><b>Previous estimate saved</b> <span class="small muted">${esc(fmtDay(c.previous.day))}</span></p>
     <p class="small" style="margin:0">It used an older activity question, so it is kept but not shown as your result today. Answer the question below to update it.</p>`;
@@ -63,7 +62,7 @@ export function checksHTML(c, { asking = null, open = false, edit = canSave() } 
   if (!c.history.length) return '';
   return `<details class="fold" data-fitchecks${open || c.conflict || asking ? ' open' : ''}><summary>Your checks (${c.history.length})</summary><ul class="fq-list">${[...c.history].reverse().map(r => {
     const old = r.result.status === 'previous', b = r.result.detail?.band, day = fmtDay(r.day);
-    const what = r.result.status === 'ready' ? `${bandText(b)}${b ? ' age group' : ''}, ${r.result.value.toFixed(1)} mL/kg/min` : old ? 'Previous estimate, older activity question' : 'Not complete';
+    const what = r.result.status === 'ready' ? `${bandText(b)}${b ? ' age group' : ''}` : old ? 'Previous estimate, older activity question' : 'Not complete';
     return `<li data-fitrec="${esc(r.id)}"><span><b>${esc(day)}</b><br><span class="small">${esc(what)}${r.rev > 1 ? ' · corrected' : ''}</span></span><span class="fq-btns">${!edit ? '' : asking === r.id
       ? `<button type="button" class="ghost danger" data-fitdel2="${esc(r.id)}">Delete for good</button><button type="button" class="ghost" data-fitkeep="1">Keep</button>`
       : `<button type="button" class="linkbtn" data-fitedit="${esc(r.id)}" aria-label="Correct the check from ${esc(day)}">Correct</button><button type="button" class="linkbtn" data-fitdel="${esc(r.id)}" aria-label="Delete the check from ${esc(day)}">Delete</button>`}</span></li>`;

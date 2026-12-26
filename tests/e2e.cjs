@@ -54,7 +54,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
     // Every tool lives in its tab (2026-12-04): training tools in Training, longevity in Longevity, mind in Mind.
     // Rehab and the sport tools show only for rehab and athlete sign-ups (2026-12-04); this run's client is neither, so open them here.
     if (['gait', 'rehab', 'lab', 'combine', 'scan'].includes(id)) { await go('train'); await p.evaluate(() => ['#rehabTools', '#athleteTools'].forEach(s => { const e = document.querySelector(s); if (e) e.hidden = false; })); await tap(`#train .train-tools [data-go=${id}]`); }
-    else if (['vitals', 'fitage', 'skin', 'bloods'].includes(id)) { await go('longevity'); await p.waitForSelector(`#lgBio [data-go=${id}]`, { timeout: 5000 }); await tap(`#lgBio [data-go=${id}]`); }
+    else if (id === 'fitage') { await p.evaluate(() => window.__shred.tab('fitage')); } // 26 Dec 2026: a ring on Longevity; the older screen opens from Data sources
+    else if (['vitals', 'skin', 'bloods'].includes(id)) { await go('longevity'); await p.waitForSelector('#lgAll', { timeout: 5000 }); await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await p.waitForSelector(`#lgBio [data-go=${id}]`, { timeout: 5000 }); await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await tap(`#lgBio [data-go=${id}]`); }
     else if (['calm', 'reader'].includes(id)) { await go('brain'); await tap(`#brain .mind-quick [data-go=${id}]`); }
     // 17 Dec 2026 (five tabs restored, QK): Mind and Longevity have their own bottom tabs again; Cycle opens from its Home card.
     else if (id === 'cycle') { await p.click('.tabs [data-tab=today]'); await p.evaluate(() => { const c = document.querySelector('#homeCycle'); if (c) c.hidden = false; }); await tap('#homeCycle .hc-open'); }

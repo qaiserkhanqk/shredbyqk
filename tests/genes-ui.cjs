@@ -20,7 +20,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     await p.evaluate(() => { const S = window.__shred.S; S.profile.age = 30; S.profile.ageBand = '18+'; });
     await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(400);
     check('Longevity: the Genes row is a button with no "coming soon"', !!(await p.$('#lgBio button[data-bio=genes][data-go=genes]')) && !/coming soon/i.test(await p.textContent('#lgBio')));
-    await p.click('#lgBio [data-bio=genes]'); await p.waitForTimeout(500);
+    await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await p.click('#lgBio [data-bio=genes]'); await p.waitForTimeout(500);
     check('Genes screen opens, with Back to Longevity', await p.isVisible('#genes #gnGuide') && (await p.getAttribute('#genes > .back', 'data-back')) === 'longevity');
     const guide = await p.textContent('#gnGuide');
     check('guide: can, cannot, who explains a result, what the app never does', /What a gene report can tell you/.test(guide) && /What it cannot/.test(guide) && /genetic counsellor or your doctor/.test(guide) && /does not order gene tests, read DNA files/.test(guide));
@@ -46,7 +46,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     });
     check('the note is not in the main record or localStorage; the database holds ciphertext and a locked key', !where.inS && !where.inLs && where.cipher && where.keyLocked, JSON.stringify(where));
     // Survives leaving and coming back
-    await p.click('#genes > .back'); await p.waitForTimeout(300); await p.click('#lgBio [data-bio=genes]'); await p.waitForTimeout(400);
+    await p.click('#genes > .back'); await p.waitForTimeout(300); await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await p.click('#lgBio [data-bio=genes]'); await p.waitForTimeout(400);
     check('the note is still there after leaving the screen', /ZZMARK/.test(await p.textContent('#gnNote')));
     check('the Longevity row still shows no value', !(await p.$('#lgBio [data-bio=genes] .bio-val')));
     await p.click('#gnDelete'); await p.waitForTimeout(500);
@@ -54,7 +54,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     check('delete: the note and its key are gone, and the screen offers "Add my note" again', after === 0 && await p.isVisible('#gnAdd') && !/ZZMARK/.test(await p.textContent('#genes')));
     // Under 18: guide only
     await p.evaluate(() => { const S = window.__shred.S; S.profile.age = 16; S.profile.ageBand = 'under18'; });
-    await p.click('#genes > .back'); await p.waitForTimeout(300); await p.click('#lgBio [data-bio=genes]'); await p.waitForTimeout(400);
+    await p.click('#genes > .back'); await p.waitForTimeout(300); await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await p.click('#lgBio [data-bio=genes]'); await p.waitForTimeout(400);
     check('under 18: the guide shows, the note says adults only, nothing to add', await p.isVisible('#gnGuide') && /For adults only/.test(await p.textContent('#gnNote')) && !(await p.$('#gnAdd')));
     check('nothing typed here left the phone', !sent.some(x => /ZZMARK|City Hospital/.test(x)), sent.join(' | ').slice(0, 300));
     await p.screenshot({ path: path.join(ROOT, 'docs/screenshots/genes.png'), fullPage: true });

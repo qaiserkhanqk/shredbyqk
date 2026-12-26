@@ -18,19 +18,20 @@ const DAY = 864e5;
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await finishSignUp(p); await p.waitForTimeout(500);
   const text = s => p.evaluate(q => document.querySelector(q)?.innerText || '', s);
   const longevity = async () => { await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(500); };
-  const bloods = async () => { await longevity(); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(500); };
+  // 26 Dec 2026, deliberate (QK: extremely simple Longevity). The list lives in Settings, Data sources; the page itself shows none of it.
+  const pic = async sel => { await p.evaluate(() => window.__shred.tab('progress')); await p.waitForTimeout(500); await p.evaluate(q => document.querySelector(q).click(), sel); };
+  const bloods = async () => { await longevity(); await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(500); };
 
   await p.evaluate(() => { const S = window.__shred.S; S.profile.sex = 'male'; S.readiness = []; S.food.weights = []; S.longevity = {}; S.fitage = []; });
   await longevity();
-  const count0 = await text('#picCount');
-  check('Your picture shows "N of M connected"', /^\d+\s+of\s+\d+ connected$/.test(count0.trim()), count0);
-  check('it says it measures completeness, not health', /how complete your picture is, not how healthy you are/.test(await text('#lgPicture')));
-  check('no health score out of 100 in the picture card', !/out of 100|\/100/.test(await text('#lgPicture')));
-  check('one row per source, each with a status in words', await p.evaluate(() => [...document.querySelectorAll('#lgPicture .pic-row')].every(r => /Connected|Out of date|Not yet|iPhone/.test(r.innerText))));
+  check('Longevity itself carries no data-source list', !(await p.$('#longevity .pic-row')) && !(await p.$('#longevity #sourcesBody')));
+  await p.evaluate(() => window.__shred.tab('progress')); await p.waitForTimeout(500); const count0 = (await text('#sourcesSum')).replace(/^.*?(\d)/, '$1');
+  check('Your picture shows "N of M connected"', /^\d+\s+of\s+\d+$/.test(count0.trim()), count0);
+  check('it says it measures completeness, not health', /how complete your picture is, not how healthy you are/.test(await text('#sourcesBody')));
+  check('no health score out of 100 in the picture card', !/out of 100|\/100/.test(await text('#sourcesBody')));
+  check('one row per source, each with a status in words', await p.evaluate(() => [...document.querySelectorAll('#sourcesBody .pic-row')].every(r => /Connected|Out of date|Not yet|iPhone/.test(r.innerText))));
   check('"not yet" rows answer the cost inline', /Fitness age\s*Not yet\. Free\. About 3 minutes\./.test(await text('[data-picsrc=fitage]')), await text('[data-picsrc=fitage]'));
   check('website: Apple Health is shown as iPhone-app only', /Only in the Shred app on iPhone/.test(await text('[data-picsrc=health]')));
-  const secs = await p.evaluate(() => [...document.querySelectorAll('#longevity .lg-sec')].map(h => h.innerText.replace(/\s+/g, ' ').trim()));
-  check('two numbered sections (Know your biology, Your picture) with short full-stop headlines', secs.length === 2 && /Know your biology/.test(secs[0]) && secs.every((s, i) => s.includes(`0${i + 1}`) && /\.$/.test(s)), secs.join(' | '));
   await bloods(); await p.evaluate(() => { const d = document.getElementById('bdAll'); if (d) d.open = true; }); // the loop sits in "All results" (folded)
   check('bloods loop: at Upload with no reports', /Upload/.test(await text('#lgLoop li[aria-current=step]')));
   check('bloods loop steps are buttons you can tap', (await p.$$('#lgLoop li > button[data-bdloop]')).length === 4);
@@ -42,11 +43,11 @@ const DAY = 864e5;
     S.longevity = { tests: [{ id: 'pushups', value: 25, at: n - D }], bloods: [
       { id: 'vitd', si: 40, unit: 'nmol/L', at: n - 120 * D }, { id: 'ferritin', si: 80, unit: 'µg/L', at: n - 120 * D },
       { id: 'vitd', si: 75, unit: 'nmol/L', at: n - 7 * D }, { id: 'ferritin', si: 81, unit: 'µg/L', at: n - 7 * D }] }; }, DAY);
-  await p.click('.tabs [data-tab=today]'); await longevity();
-  const [a0, t0] = count0.match(/\d+/g).map(Number), [a1, t1] = (await text('#picCount')).match(/\d+/g).map(Number);
+  await p.click('.tabs [data-tab=today]'); await p.evaluate(() => window.__shred.tab('progress')); await p.waitForTimeout(500);
+  const [a0, t0] = count0.match(/\d+/g).map(Number), [a1, t1] = (await text('#sourcesSum')).match(/\d+/g).map(Number);
   check('connecting fitness age, bloods and weight raises the count by 3', a1 === a0 + 3 && t1 === t0, `${a0}/${t0} → ${a1}/${t1}`);
   check('weight 40 days old shows "Out of date" and its age', /Out of date\. Updated \d+ weeks ago/.test(await text('[data-picsrc=weight]')), await text('[data-picsrc=weight]'));
-  check('the picture card notes what is out of date', /1 is out of date/.test(await text('#lgPicture')));
+  check('exactly one row is out of date', await p.evaluate(() => document.querySelectorAll('#sourcesBody .pic-row.stale').length) === 1);
   await bloods(); await p.evaluate(() => { const d = document.getElementById('bdAll'); if (d) d.open = true; }); // the loop sits in "All results" (folded)
   check('bloods loop: two reports → at "See the change", earlier steps marked done', /See the change/.test(await text('#lgLoop li[aria-current=step]')) && (await p.$$('#lgLoop li.done')).length === 3);
   check('loop line says how many results moved', /1 result moved since your last report/.test(await text('#lgLoopLine')), await text('#lgLoopLine'));
@@ -88,14 +89,14 @@ const DAY = 864e5;
 
   // Rows go straight to where to connect.
   await longevity(); await p.evaluate(() => window.scrollTo(0, 0));
-  await p.click('[data-picsrc=skin]'); await p.waitForTimeout(500);
+  await pic('[data-picsrc=skin]'); await p.waitForTimeout(500);
   check('Skin check row opens the Skin check screen', await p.isVisible('#skincheck'));
-  await longevity(); await p.click('[data-picsrc=sleep]'); await p.waitForTimeout(900);
+  await pic('[data-picsrc=sleep]'); await p.waitForTimeout(900);
   check('Sleep row opens Home and the morning check-in', await p.isVisible('#today') && /Morning check-in/i.test(await p.evaluate(() => document.body.innerText)));
   await p.keyboard.press('Escape'); await p.evaluate(() => document.querySelector('.sheet-close, [data-close], #sheetClose')?.click()); await p.waitForTimeout(300);
-  await longevity(); await p.click('[data-picsrc=health]'); await p.waitForTimeout(900);
+  await pic('[data-picsrc=health]'); await p.waitForTimeout(900);
   check('Apple Health row opens Settings with the health card open', await p.evaluate(() => document.querySelector('#healthCard')?.open === true && document.querySelector('#progress').classList.contains('on')));
-  check('Settings → Data sources reuses the same list', /\d+ of \d+/.test(await text('#sourcesSum')) && (await p.$$('#sourcesBody .pic-row')).length === (await p.$$('#lgPicture .pic-row')).length);
+  check('Settings → Data sources reuses the same list', /\d+ of \d+/.test(await text('#sourcesSum')) && (await p.$$('#sourcesBody .pic-row')).length > 0);
 
   check('no page errors', !errs.length, errs.join(' | '));
   await b.close();

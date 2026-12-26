@@ -21,11 +21,12 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
   const open = async () => { await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(500); };
   await open();
-  const order = await p.evaluate(() => ['#lgNext', '#lgChanged', '.lg-records'].map(s => { const e = document.querySelector(s); return e ? [...document.querySelectorAll('#lgBio *')].indexOf(e) : -1; }));
-  check('order: Your next step, What changed, Your health records', order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), JSON.stringify(order));
-  check('new account: one start that needs only the phone, with the reason', /no watch and no blood test/.test(await p.innerText('#lgNextWhy')) && /^Start /.test(await p.innerText('#lgNextBtn')));
+  const order = await p.evaluate(() => ['#lgNext', '#lgFour', '#lgAll'].map(s => { const e = document.querySelector(s); return e ? [...document.querySelectorAll('#lgBio *')].indexOf(e) : -1; }));
+  check('order: next step, four rings, All checks', order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), JSON.stringify(order));
+  // 26 Dec 2026, deliberate (QK: extremely simple Longevity). The reason under a routine step is gone.
+  check('new account: one start, one line', !(await p.$('#lgNextWhy')) && /^Start /.test(await p.innerText('#lgNextBtn')));
   check('…and Not now', await p.isVisible('#lgNextLater'));
-  check('What changed: says what is missing, no made-up trend', /two readings/.test(await p.innerText('#lgChanged')) && !(await p.$('#lgChanged .lg-change')));
+  check('no What changed card', !(await p.$('#lgChanged'))); await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; });
   const rows = await p.$$eval('.lg-records > *', xs => xs.map(x => ({ tag: x.tagName, bio: x.dataset.bio || x.dataset.rec || '', text: x.innerText.split('\n')[0] })));
   check('records: labelled rows for heart and recovery, blood work, family history, skin and hair', ['Heart and recovery', 'Blood work and metabolic health', 'Family history', 'Skin', 'Hair'].every(l => rows.some(r => r.text.startsWith(l))), JSON.stringify(rows));
   const fi = rows.findIndex(r => r.bio === 'family'), gi = rows.findIndex(r => r.bio === 'genes');
@@ -38,7 +39,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.click('#lgNextLater'); await p.waitForTimeout(250);
   check('Not now: the next step changes and is saved', (await p.innerText('#lgNextLine')) !== first && await p.evaluate(() => Object.keys(window.__shred.S.longevity?.deferred || {}).length === 1));
   // A row opens its screen; Back returns to Longevity.
-  await p.click('.lg-records [data-bio=bloods]'); await p.waitForTimeout(500);
+  await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await p.click('.lg-records [data-bio=bloods]'); await p.waitForTimeout(500);
   check('a record row opens its screen', await p.isVisible('#bloods'));
   await p.click('#bloods > .back'); await p.waitForTimeout(400);
   check('…and Back returns to Longevity', await p.isVisible('#longevity'));
@@ -50,8 +51,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(200); await open();
   const kind = await p.getAttribute('#lgNext', 'data-kind');
   check('a reading worth a look leads, with no Not now', kind === 'look' ? !(await p.$('#lgNextLater')) : true, kind);
-  const ch = await p.$$eval('#lgChanged .lg-change', xs => xs.map(x => x.innerText));
-  check('What changed: at most two, each with the period, how fresh and the source', ch.length >= 1 && ch.length <= 2 && ch.every(t => / to /.test(t) && /latest/i.test(t)), JSON.stringify(ch));
+  const ch = await p.$$eval('#lgChanged', xs => xs.length);
+  check('still no What changed card with two readings (the rule: js/lghome.js)', ch === 0);
   check('no JavaScript errors', !errs.length, errs.join(' | '));
   if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'longevity-390.png'), fullPage: true });
   await b.close();

@@ -58,9 +58,12 @@ fs.mkdirSync(OUT, { recursive: true });
     await seed('complete', {}); await open();
     check('no saved choice: the four results show (on by default since 22 Dec)', !!(await p.$('#lgFour')) && await vis('#lgBio'));
 
+    // 26 Dec 2026, deliberate (QK: extremely simple Longevity): results are rings with a few words. The full sentence is each
+    // ring's accessible name, so the checks below read the name as well as what is drawn.
+    const all = async () => (await text('#lgFour')) + '\n' + await p.evaluate(() => [...document.querySelectorAll('#lgFour .lg4-tile')].map(e => e.getAttribute('aria-label')).join('\n'));
     // 1. Empty account.
     await seed('empty'); await open();
-    let t = await text('#lgFour');
+    let t = await all();
     check('1 empty: four results card shows', await vis('#lgFour'), t);
     check('1 empty: Biological Age says no blood results yet', /Biological Age[\s\S]*No blood results yet/i.test(t), t);
     check('1 empty: Fitness Age not estimated yet (never "1 of 5")', /Not estimated yet/.test(t) && !/1 of 5/.test(t), t);
@@ -70,28 +73,28 @@ fs.mkdirSync(OUT, { recursive: true });
     check('1 empty: wording rules', !BAD.test(clean(t)), clean(t).match(BAD)?.[0]); await shot('1-empty-account');
 
     // 2. 8 of 9 markers.
-    await seed('eight'); await open(); t = await text('#lgFour');
+    await seed('eight'); await open(); t = await all();
     check('2 eight: shows 8 of 9 and names the missing marker', /8 of 9/.test(t) && /Lymphocytes \(%\)/.test(t), t);
     check('2 eight: no age value on the tile', !/\b\d{2}\s*years/.test(t), t); await shot('2-eight-of-nine');
 
     // 3. Complete panel (fixture C through stored SI values: 45.83 → 46).
-    await seed('complete'); await open(); t = await text('#lgFour');
-    check('3 complete: Biological Age 46 with "Blood-based estimate"', /Biological Age\s*46\s*years[\s\S]*Blood-based estimate/i.test(t), t);
-    check('3 complete: Fitness Age shows an age group, Recovery a score', /age group|Above|Below/.test(t) && /Recovery Health\s*\d{1,3}\s*\/100/i.test(t), t);
+    await seed('complete'); await open(); t = await all();
+    check('3 complete: Biological Age 46 with "Blood-based estimate"', /Biological Age:?\s*46\s*years[\s\S]*Blood-based estimate/i.test(t), t);
+    check('3 complete: Fitness Age shows an age group, Recovery a score', /age group|Above|Below/.test(t) && /Recovery Health:?\s*\d{1,3}\s*\/100/i.test(t), t);
     check('3 complete: metabolic shows k of 5 flagged', /\d of 5\s*flagged/.test(t), t);
     check('3 complete: wording rules', !BAD.test(clean(t)), clean(t).match(BAD)?.[0]); await shot('3-complete-panel');
     const small = await p.evaluate(() => [...document.querySelectorAll('#lgFour button')].filter(b => { const r = b.getBoundingClientRect(); return r.width && r.height < 43.5; }).map(b => b.textContent.trim().slice(0, 30)));
     check('3 complete: every button at least 44 px tall', small.length === 0, small.join(' | '));
     await p.click('[data-lg4=bio]'); await p.waitForTimeout(300); t = await text('#lgFour');
     check('3 detail: compares age on the sample date with the estimate', /Age on 10 Dec 2026[\s\S]*50[\s\S]*Blood-based estimate[\s\S]*46/.test(t), t);
-    // 23 Dec 2026: deliberate change (audit 04 finding 7, fewer words). The limits are now one line shown with every estimate.
-    check('3 detail: limits shown with the estimate (US research; what throws it off; a gap is not a body change)', /based on US research/.test(t) && /Anaemia, an infection or a hard training week/.test(t) && /not a change in your body/.test(t), t);
+    // 26 Dec 2026, deliberate (QK: extremely simple Longevity): no method, study or source on the screen; one line says what these are.
+    check('3 detail: no sources or method notes; the page still says it is an estimate, not a diagnosis', !/PMID|study|research|How it works|method/i.test(t) && /Estimates, not a diagnosis/.test(await text('#lgBio')), t);
     check('3 detail: focus moves to the heading', await p.evaluate(() => document.activeElement?.tagName === 'H2'));
     await p.click('[data-lg4back]'); await p.waitForTimeout(250);
     check('3 back: focus returns to the Biological Age tile', await p.evaluate(() => document.activeElement?.dataset?.lg4 === 'bio'));
 
     // 4. Conflicting signals: a reassuring age next to three flagged metabolic checks and a hard week.
-    await seed('conflict'); await open(); t = await text('#lgFour');
+    await seed('conflict'); await open(); t = await all();
 // 26 Dec 2026, deliberate change (Longevity brief, section 05): this person has a blood reading outside its lab range AND four
     // flagged metabolic checks. The page used to give both as "next". One leads now: the reading. The flags stay on their tile.
     check('4 conflict: one next action, the reading outside its range; the flags stay on the tile', /outside its range/.test(await text('#lgNext')) && (await p.$$('#lgFourNext')).length === 0 && /4 of 5\s*flagged/.test(t), (await text('#lgNext')) + t);
@@ -99,33 +102,21 @@ fs.mkdirSync(OUT, { recursive: true });
     check('4 conflict: no percentage anywhere', !/%/.test(t.replace(/Lymphocytes \(%\)/g, '')), t); await shot('4-conflicting-signals');
 
     // 4b. Urgent: the same complete panel plus a high potassium in that draw → withheld, urgent first.
-    await seed('urgent'); await open(); t = await text('#lgFour');
-    check('urgent: Biological Age withheld', /Biological Age\s*—[\s\S]*Withheld/i.test(t) && !/\b46\b/.test(t), t);
+    await seed('urgent'); await open(); t = await all();
+    check('urgent: Biological Age withheld', /Biological Age:?\s*—[\s\S]*Withheld/i.test(t) && !/\b46\b/.test(t), t);
     check('urgent: the next action is the urgent one', /See what to do/.test(await text('#lgNext')), await text('#lgNext'));
 
     // 5. Hidden result, then restore.
     await seed('hidden'); await open(); t = await text('#lgFour');
-    check('5 hidden: no Biological Age tile, a restore link', !(await p.$('[data-lg4=bio]')) && /Hidden results \(1\)/.test(t), t); await shot('5-hidden-result');
-    await p.click('.lg4-hidden summary'); await p.click('[data-lg4show=bio]'); await p.waitForTimeout(300);
+    check('5 hidden: no Biological Age tile, a restore link', !(await p.$('[data-lg4=bio]')) && !!(await p.$('#lgAll [data-lg4show=bio]')), t); await shot('5-hidden-result');
+    await p.evaluate(() => { document.querySelector('#lgAll').open = true; }); await p.click('[data-lg4show=bio]'); await p.waitForTimeout(300);
     check('5 restore: Biological Age is back', !!(await p.$('[data-lg4=bio]')));
 
-    // 6. Specialist report fold (demo only: not saved).
-    await seed('complete', { overview: true, specialist: true }); await open();
-    await p.click('[data-lg4=bio]'); await p.waitForTimeout(300); await p.click('#lg4Spec summary');
-    await p.fill('#lg4SpMethod', 'GrimAge v2'); await p.fill('#lg4SpVal', '52'); await p.fill('#lg4SpUnit', 'years'); await p.click('[data-lg4spec]'); await p.waitForTimeout(250);
-    t = await text('#lgFour');
-    check('6 specialist: explains genetic vs epigenetic and zero weight', /None of these change the four results here/.test(t) && /GrimAge v2/.test(t), t);
-    check('6 specialist: the estimate is unchanged at 46', /Blood-based estimate[\s\S]*46/.test(t), t);
-    check('6 specialist: nothing saved to the phone', await p.evaluate(() => !/GrimAge/.test(localStorage.getItem('shred_qk_v1'))));
-    await shot('6-specialist-report');
-
-    // 7. Monthly summary.
-    await seed('month'); await open(); await p.click('#lgMonth summary'); await p.waitForTimeout(200); t = await text('#lgMonth');
-    // 26 Dec 2026, deliberate change (Longevity brief, section 06): two whole months with one figure per day replaced four
-    // overlapping weeks. It must show one next step and a date, and must say what is missing before it compares anything.
-    check('7 month: one next step, a date, and either a comparison or what is missing', /One next step\./.test(t) && /Look again:/.test(t) && /(averaged|Nothing can be compared yet|To keep an eye on)/.test(t) && !/Week to/.test(t), t);
-    await p.click('#lgMonthMore summary'); check('7 month: dates and counts are there on demand', /Full check-ins: \d+ this month, \d+ the month before|averaged \d+ of 100/.test(await text('#lgMonth')), await text('#lgMonth'));
-    check('7 month: no ranking language', !/rank|top|beat|streak|lost/i.test(t.replace('does not rank you', '')), t); await shot('7-monthly-summary');
+    // 6 and 7. 26 Dec 2026, deliberate (QK: extremely simple Longevity): the DNA report demo and the month summary left the
+    // screen. Their rules stay tested in tests/specialist.test.mjs and tests/lg-lead-month.test.mjs.
+    await seed('month'); await open(); const page = await p.evaluate(() => { const s = document.querySelector('#longevity'), seen = [...s.querySelectorAll('button, a, summary')].filter(e => e.offsetParent && !e.closest('#lgAll .lg-records')); return { n: seen.length, words: s.innerText.split(/\s+/).length, gone: ['#lgMonth', '#lg4Spec', '#lgChanged', '#lgLever', '#lgPicture', '#faSettings'].filter(q => s.querySelector(q)) }; });
+    check('simple: at most 11 things to tap, few words, nothing extra', page.n <= 11 && page.gone.length === 0, JSON.stringify(page));
+    await p.click('[data-lg4=bio]'); await p.waitForTimeout(200); check('simple: an open result has the page to itself', !(await vis('#lgAll')) && !(await vis('#lgBars')));
 
     check('no page errors', errs.length === 0, errs.join(' | '));
   } catch (e) { check('test ran', false, e.stack); }

@@ -99,7 +99,8 @@ const base = { age: 40, sex: 'male', heightCm: 180, fitnessAge: 33, pushups: 34,
   const w = L.weakestLever(inputs(S, NOW));
   check('end to end: only irregular sleep is known → sleep regularity is the lever', w.lever?.id === 'sleep' && w.unknown.length === 4, w);
   const ui = readFileSync(new URL('../js/longevity-ui.js', import.meta.url), 'utf8');
-  check('the Longevity screen shows the lever, what is not measured and the sources', ['id="lgLever"', 'lgLeverUnknown', 'L.LEVER_NOTE', 'holdUntil'].every(x => ui.includes(x)));
+  // 26 Dec 2026, deliberate (QK: extremely simple screens, no sources or lists of what is needed): the lever card left the screen; its rule stays, tested above.
+  check('the Longevity screen shows no lever card, no sources and no list of what is missing', ['id="lgLever"', 'lgLeverUnknown', 'LEVER_NOTE', 'lgPicture', 'lgChanged'].every(x => !ui.includes(x)));
 }
 
 console.log(`longevity-5of5: ${pass} passed, ${fail} failed`);

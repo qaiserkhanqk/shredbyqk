@@ -22,7 +22,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   const text = s => p.evaluate(q => document.querySelector(q)?.innerText || '', s);
   const on = id => p.evaluate(i => document.querySelector('#' + i)?.classList.contains('on'), id);
   const filled = () => p.evaluate(() => [...document.querySelectorAll('#skinhair .cta')].filter(x => x.offsetParent).length);
-  const open = async () => { await p.evaluate(() => document.querySelector('.tabs [data-tab=longevity]').click()); await p.waitForTimeout(300); await p.click('#lgSkinHair'); await p.waitForTimeout(500); };
+  const open = async () => { await p.evaluate(() => document.querySelector('.tabs [data-tab=longevity]').click()); await p.waitForTimeout(300); await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await p.click('#lgAll [data-go=skinhair]'); await p.waitForTimeout(500); };
   await p.evaluate(async () => { (await import('/js/cycle/flags.js')).setFlag('cycleTracking', true); }); // the Cycle switch is on (the offer to tell the diary needs it)
   await p.evaluate(() => { const S = window.__shred.S; S.profile.sex = 'female'; S.profile.age = 30; delete S.profile.ageBand; S.profile.healthFlags = ['pcos']; });
 

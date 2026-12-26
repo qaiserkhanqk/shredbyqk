@@ -66,12 +66,13 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     await seed(`S => { S.beauty = { ...(S.beauty || {}) }; S.beauty.hair = { ...(S.beauty.hair || {}), counts: [], scalp: { ...(S.beauty.hair?.scalp || {}), scans: [{ id: 'syn1', at: Date.now() - 2 * 864e5, view: 'crown', rv: 4, light: { mean: 120 }, measures: { share: 0.2 } }] } }; }`);
     await lgRows();
     const hairRow = await p.evaluate(() => document.querySelector('#lgBio [data-bio=hair]')?.innerText || '');
-    check('20 the Hair record is dated by the crown photo, with no value', /Crown photo/.test(hairRow) && !/Not checked yet/.test(hairRow) && !/hairs/.test(hairRow), hairRow);
+    // 26 Dec 2026, deliberate (QK: extremely simple Longevity). A row shows a name, and a value only when there is one.
+    check('20 the Hair record claims no value from a crown photo', /Hair/.test(hairRow) && !/Not checked yet/.test(hairRow) && !/hairs|\d/.test(hairRow), hairRow);
 
     /* 21 · one watch and one camera pulse */
     await seed(`S => { const d = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10); S.vitals = [{ kind: 'hr', at: Date.now() - 60000, bpm: 80, source: 'camera' }]; S.health = { ...(S.health || {}), data: { ...(S.health?.data || {}), daily: { resting_hr: { [d]: { value: 60 } } } } }; }`);
     await lgRows();
-    check('21 What changed shows no heart trend across methods', await p.evaluate(() => !document.querySelector('#lgChanged [data-change=heart]')), await text('#lgChanged'));
+    check('21 no heart trend across methods anywhere on the page', await p.evaluate(() => !document.querySelector('#lgBio [data-change], #lgBio .bio-arrow')));
 
     /* 11 · a Performance Lab sample */
     await p.click('.tabs [data-tab=train]'); await wait(300);

@@ -67,7 +67,7 @@ t('"treat" is gone from the supplements line on the Bloods page', () => {
   const s = src('js/bloodsplan-ui.js'); assert.ok(!/don't treat anything/.test(s)); assert.match(s, /They top up what food leaves short; they are not a medicine\./);
 });
 t('"Treatment" is gone from the Metabolic Health screen', () => {
-  const s = src('js/lg-ui.js'); assert.ok(!/Treatment for blood pressure/.test(s)); assert.match(s, /Taking medicine for blood pressure counts in this method/);
+  const s = src('js/lg-ui.js'); assert.ok(!/Treatment for blood pressure/.test(s)); assert.ok(!/How it works|PMID|study (group|linking)/i.test(s.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '').replace(/Choose a study group/, '')), 'no method notes or sources on the screen (QK, 26 Dec 2026)');
   const shown = s.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '').match(/'[^'\n]*'|`[^`]*`/g).join(' ').replace(/by === 'treatment'|treat: \{|mm\.treat|\bt\[k\]/g, '');
   assert.ok(!/\bTreatment\b/.test(shown), 'no member-facing "Treatment"');
 });

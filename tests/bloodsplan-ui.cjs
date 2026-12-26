@@ -42,7 +42,7 @@ function reportPdf() {
     setS: f => p.evaluate(([k, f]) => { const S = JSON.parse(localStorage.getItem(k)); new Function('S', f)(S); localStorage.setItem(k, JSON.stringify(S)); }, [K, f]),
     tap: async s => { await p.click(s); await p.waitForTimeout(200); },
   });
-  const toBloods = async p => { await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(500); };
+  const toBloods = async p => { await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(500); };
   // complete brief 13 Dec 2026 §2: Welcome → about you (name) → height and weight → route → usual week → goal →
   // training → food → optional health → bloods ("I'll do it later") → plan. Returns what the bloods step offered.
   const signUp = async p => {
