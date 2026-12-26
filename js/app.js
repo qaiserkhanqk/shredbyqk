@@ -1450,7 +1450,8 @@ function renderHomeScore() {
   const cheerKey = cheer ? `${dayKey(Date.now())}:${cheer.id}` : null;
   if (cheer) hsGates().cheer.offer(cheerKey, () => { S.winsSeen = rememberWins(S.winsSeen, [cheer.id], cheer.members || []); safe('count', () => trackUse(S, 'win_celebrated')); store.save(S); });
   else hsGates().cheer.drop(); // celebrations off, nothing new, or a new day: an unseen win is never marked later
-  renderScoreCard(el, S, sum, {
+  let hcShown = true; try { hcShown = localStorage.getItem('qk_cycle_home_discreet') !== '1'; } catch { /* storage blocked: as the card itself */ }
+  renderScoreCard(el, S, sum, { cycle: safe('cycle', () => cycleHomeCard(S, { tracking: !!readFlags().cycleTracking }), false) ? (hcShown ? 'on' : 'off') : null,
     standEl: $('#homeStanding'), winsEl: $('#homeWins'),
     scores, week, winsOpen: hsWinsOpen, cheer: cheer?.id, onWins: v => { hsWinsOpen = v; if (v) { safe('count', () => trackUse(S, 'wins_open')); setTimeout(askFb, 0); } }, // after the card re-renders
     onBoard: range => { setBoardRange(range); cameFrom = 'today'; tab('board'); },
@@ -6901,6 +6902,7 @@ const HC_HIDE = 'qk_cycle_home_discreet';
 async function drawHomeCycle() {
   const card = $('#homeCycle'); if (!card || card.hidden) return;
   let hide = false; try { hide = localStorage.getItem(HC_HIDE) === '1'; } catch { /* storage blocked: show details */ }
+  if ($('#hsCycleBtn')) $('#hsCycleBtn').hidden = hide; // the shortcut under the measures (audit U06) goes with the details
   $('#hcHide').textContent = hide ? 'Show details on Home' : 'Hide details on Home';
   const set = (line, sub, btn) => { $('#hcLine').textContent = line; $('#hcSub').textContent = sub || ''; $('#hcSub').hidden = !sub;
     $('#hcAct').hidden = !btn; if (btn) { $('#hcAct').textContent = btn.label; $('#hcAct').dataset.act = btn.act; } };

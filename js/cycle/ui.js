@@ -38,7 +38,7 @@ import { IMPACT_QUESTION, IMPACT_ANCHORS, logImpact, deleteImpact, impactOn, imp
 import { calendarHTML, glanceHTML, insightBlockHTML, restoreHTML, restoreConfirmText } from './overview-ui.js';
 import { cycleInsight, noPeriodState, quietToday } from './insight.js'; // her own history, and a quiet line when no period is expected (23 Dec 2026)
 import { aheadWindows } from './ahead.js';
-import { shiftMonth, monthOf } from './calendar.js';
+import { shiftMonth, monthOf, monthBounds } from './calendar.js';
 import { parseExport, applyRestore, restoreText, LIMITS as RESTORE_LIMITS } from './restore.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -398,7 +398,7 @@ function showCheckDateNote() {
 
 /* Unsaved form input survives redraws (defect found by the simultaneous-save browser test on this fix: a redraw
    triggered by another tab reset the date field to today, so the person's click saved today instead of their date). */
-const FORM = '#cyDate, #cyFlow, #cyFlowImpact, #cyPainImpact, #cyCheckDate, #cyZaraLast, #cyZaraBefore, #cyUnwell, #cyTravel, #cyAlcohol, #cyLateNight, #cyRoomTemp, #cyRemKind, #cyRemTime, #cyLh, #cySumMonths, [data-sym], input[name="cyImpact"]';
+const FORM = '#cyDate, #cyCalDate, #cyFlow, #cyFlowImpact, #cyPainImpact, #cyCheckDate, #cyZaraLast, #cyZaraBefore, #cyUnwell, #cyTravel, #cyAlcohol, #cyLateNight, #cyRoomTemp, #cyRemKind, #cyRemTime, #cyLh, #cySumMonths, [data-sym], input[name="cyImpact"]';
 const inputKey = el => el.id || (el.name === 'cyImpact' ? `impact:${el.value}` : `sym:${el.dataset.sym}`);
 function unsavedInputs() {
   const out = {};
@@ -541,6 +541,7 @@ function todayHTML(s, est, today, cst, f, np = null) {
     ${b.sub ? `<p class="small" style="margin:0">${esc(b.sub)}</p>` : ''}
     ${b.button ? `<button class="cta" type="button" id="cyTodayBtn" data-act="${b.button.act}">${esc(b.button.label)}</button>` : ''}
     ${b.otherDay ? `<button class="linkbtn" type="button" data-act="todayOtherDay">${esc(b.otherLabel)}</button>` : ''}
+    <button class="linkbtn" type="button" data-act="goLog">Log how today feels</button>
     ${b.caveat ? `<p class="muted small" style="margin:0">${esc(b.caveat)}</p>` : ''}</div>`;
 }
 
@@ -559,6 +560,7 @@ function logHTML(s, today) {
     ${s.consent.wearable ? `<div class="stack" id="cyNight"><b class="small">The night of this date (optional)</b><div class="btn-row"><label class="check"><input type="checkbox" id="cyAlcohol" ${d.alcohol ? 'checked' : ''}> Alcohol</label><label class="check"><input type="checkbox" id="cyLateNight" ${d.lateNight ? 'checked' : ''}> Late night</label><label class="check"><input type="checkbox" id="cyRoomTemp" ${d.hotOrColdRoom ? 'checked' : ''}> Very hot or cold room</label></div>
       <p class="muted small">These can change skin temperature, so the temperature research leaves those nights out. Nothing else uses them.</p></div>` : ''}
     <button class="cta" type="button" data-act="saveDay">Save this day</button>
+    <button class="linkbtn" type="button" data-act="goTop">Back to the top</button>
     <p class="muted small">Days you don't log stay blank. Blank never means "no bleeding" or "no symptoms".</p></div>`;
 }
 
@@ -986,6 +988,13 @@ async function onClick(e) {
     calNext: () => { calMonth = shiftMonth(calMonth || monthOf(now().today), 1); calPick = null; render(); },
     calToday: () => { calMonth = null; calPick = null; render(); },
     calDay: () => { calPick = calPick === ds.date ? null : ds.date; render(); root.querySelector('.cy-cal-pick')?.focus?.(); },
+    // 26 Dec 2026 (audit U04): the same day chosen from a full-size date field, for narrow phones where a week of cells is under 44 px each.
+    calGo: () => { const v = root.querySelector('#cyCalDate')?.value || '', b = monthBounds(repo.read(), now().today), m = v.slice(0, 7);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return toast('Choose a date first.');
+      if (m < b.min || m > b.max) return toast('That date is outside this calendar.');
+      calMonth = m; calPick = v; render(); const d = root.querySelector('#cyCalDay'); if (d) { d.tabIndex = -1; d.focus({ preventScroll: true }); d.scrollIntoView?.({ block: 'nearest' }); } },
+    // 26 Dec 2026 (audit U06): the way back from the log (goLog, above, goes to it). It only moves the page; nothing is saved.
+    goTop: () => { (root.closest('.screen') || root).scrollIntoView({ block: 'start' }); globalThis.scrollTo?.(0, 0); (root.querySelector('[data-act="goLog"]') || root.querySelector('button'))?.focus?.({ preventScroll: true }); },
     calEdit: () => { const el = root.querySelector('#cyDate'); if (!el || !ds.date || ds.date > now().today) return; el.value = ds.date; loadDayForm(ds.date); root.querySelector('#cyLog')?.scrollIntoView?.({ block: 'start' }); el.focus?.(); },
     deleteAll: async () => { if (!confirm('Delete all cycle data on this device? This can\'t be undone.')) return; const r = await repo.deleteAll(); summaryMonths = null; calMonth = calPick = null; toast(`Deleted. Not reachable: ${r.notReached.length} items (see settings).`); render(); },
   }[a];
