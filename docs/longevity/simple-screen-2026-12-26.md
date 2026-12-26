@@ -27,6 +27,15 @@ Only the arrangement of other apps was used as a guide. No artwork or wording wa
 - The "All scores" panel, the old overall Health score, the Studio week strip and measures row on Home, "My check-up" and the
   shortcut row on Longevity, the Studio blocks on Nutrition (including "Ask" about one meal: use Talk).
 
+## Two additions (QK, 26 December 2026)
+
+- **Done / Part done.** The Fitness Age, Biological Age and Metabolic rings fill with what is measured, not with good health, so
+  each says "Done" when full and "Part done" in between, on screen and to a screen reader. Nothing measured or withheld: no word.
+  Recovery is a score and has no word. (`ringWord` in `js/lg-ui.js`)
+- **"Illness or a hard training week can throw this off."** Inside the Biological Age view only. Left out where an urgent result
+  holds the estimate, where the estimate is not offered, or where the sample is already set aside for that reason.
+- Tests: `tests/lg-ring-words.test.mjs`, and new checks in `tests/lg-four-ui.cjs`.
+
 ## Squeezed text
 
 Cause: `overflow-wrap: anywhere` on every screen let a flex row shrink words to single letters, next to a full-width button.
@@ -35,5 +44,7 @@ the Quran audio player.
 
 ## Still open
 
-- Is "Estimates, not a diagnosis" enough now that the longer notes are gone? For a clinician.
+- Are "Estimates, not a diagnosis" and the one line in the Biological Age view enough, now that the longer notes are gone? For a clinician.
+- Home and the main Longevity page are not in the list of translated areas (`ROOTS`, `js/ur-cards-dict.js`), so the Urdu drafts for
+  tiles, rings and the new line are in the dictionary but do not show yet.
 - New Urdu tile names are a draft and need an Urdu speaker.
