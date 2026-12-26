@@ -6,7 +6,7 @@ import * as A from '../js/bio-ask.js';
 import * as L from '../js/lg-core.js';
 import { lgModel } from '../js/lg-model.js';
 import { setContext } from '../js/bloods-context.js';
-import { overviewHTML } from '../js/lg-ui.js';
+import { homeRings } from '../js/lg-ui.js';
 let fails = 0; const ok = (n, c, d = '') => { if (!c) fails++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${!c && d ? '  — ' + JSON.stringify(d) : ''}`); };
 const NOW = Date.parse('2026-12-21T09:00:00Z'), TZ = 'Asia/Dubai';
 
@@ -66,11 +66,11 @@ ok('complete panel: an estimate, as before', full.bio.status === 'ready' && Numb
   ok('sample after a hard training week: no estimate', lgModel(S2, { now: NOW, tz: TZ }).bio.reason === 'sample-context');
   const S3 = person(NINE); setContext(S3, 'd:g1', { fasted: 'yes', training: 'no', ill: 'no', biotin: 'no' }, NOW);
   ok('well and rested: the estimate shows', lgModel(S3, { now: NOW, tz: TZ }).bio.status === 'ready');
-  ok('the tile says why, without a number', /Not shown for this sample/.test(overviewHTML(m)) && !new RegExp(`>${Math.round(full.bio.value)}<`).test(overviewHTML(m).split('data-lg4="bio"')[1].split('</button>')[0]));
+  ok('the tile says why, without a number', (r => !!r && r.mid !== String(Math.round(full.bio.value)) && !r.label.includes(String(Math.round(full.bio.value))) && /Not shown for this sample/.test(r.label))(homeRings(S, NOW).find(r => r.key === 'bio')), homeRings(S, NOW)); // 26 Dec 2026, deliberate (QK: extremely simple): a ring on Home, the reason in its label
 }
 { const m = lgModel(person(NINE, { grip: [{ kg: 24, region: 'middle-east', date: '2026-11-01' }, { kg: 27, region: 'middle-east', date: '2026-12-20' }] }), { now: NOW, tz: TZ });
   ok('grip through the model: newest result, the right band, and the change', m.grip.status === 'ready' && m.grip.kg === 27 && m.grip.band.lo === 22 && m.grip.band.hi === 29 && /Up 3 kg/.test(m.grip.change.line));
   ok('grip changes none of the four results', ['bio', 'fit', 'met', 'rec'].every(k => JSON.stringify(m[k]) === JSON.stringify(full[k])));
-  ok('Fitness Age leads the overview', overviewHTML(m).indexOf('data-lg4="fit"') < overviewHTML(m).indexOf('data-lg4="bio"'));
+  ok('Fitness Age leads the rings on Home', homeRings(person(NINE), NOW).map(r => r.key).join() === 'fit,bio,met,rec'); // 26 Dec 2026, deliberate (QK: extremely simple): the four results are rings on Home
 }
 console.log(fails ? `\n${fails} FAILED` : '\nall passed'); process.exit(fails ? 1 : 0);

@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page, Longevity is the assessments, extremely simple"): the assessments are tiles at the top of Longevity (#lgAssess), so nothing has to be opened first.
 // Build 2, half B (23 Dec 2026), in the real app at 375 x 667: the questions about a blood sample, the one page for a
 // doctor and its PDF, "ask your lab for" and grip strength in Longevity, the photo guide and then-and-now in Skin, the
 // tinted sunscreen card, the hair-shedding look-back and the home-kit section in Genes. Every value is made up.
@@ -71,11 +72,11 @@ const BAD = /\b(accurate|validated|diagnose[sd]?|treat(s|ed)?|cure[sd]?|unlock|e
     await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(700);
     const order = await p.$$eval('#lgFour [data-lg4]', xs => xs.map(x => x.dataset.lg4).join());
     check('longevity: Fitness Age is the first result', order === 'fit,bio,met,rec', order);
-    await p.click('#lgFour [data-lg4=bio]'); await p.waitForTimeout(400);
+    await p.evaluate(() => window.__shred.tab('today')); await p.waitForTimeout(600); await p.click('#scoreCard [data-lgring=bio]'); await p.waitForTimeout(400);
     // 26 Dec 2026, deliberate (QK: extremely simple Longevity). No list of what to ask the lab for.
     check('biological age: one button to add results, no lab list', !(await p.$('#lg4BioAsk')) && await vis('#lgFour .cta[data-go=bloods]'), await text('#lgFour'));
     f = await fit('#lgFour'); check('biological age: fits 375 px, 44 px targets, one filled button at most', !f.wide && !f.over && !f.small.length && f.cta <= 1, JSON.stringify(f));
-    await p.click('#lgFour [data-lg4back]'); await p.waitForTimeout(300); await p.click('#lgFour [data-lg4=fit]'); await p.waitForTimeout(400);
+    await p.click('#lgFour [data-lg4back]'); await p.waitForTimeout(300); await p.click('#lgAssess [data-lgact=fit]'); await p.waitForTimeout(400);
     await p.evaluate(() => { document.querySelector('#lg4Grip details').open = true; }); check('grip: the section is on the Fitness Age screen', await vis('#lg4Grip') && await vis('#lg4GripKg'));
     await p.click('[data-lg4grip]'); await p.waitForTimeout(200);
     check('grip: saving nothing is refused in plain words', /between 5 and 100 kg/.test(await text('#lg4GripErr')));

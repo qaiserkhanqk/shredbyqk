@@ -284,8 +284,8 @@ async function scrubTo(p, sel, f) { await p.$eval(sel + ' [data-4d=scrub]', (r, 
     await B.c.setOffline(false);
     // My Health: "My check-up" first.
     await go(p, 'longevity', 'tab'); await wait(p, 500);
-    check('My Health: "My check-up" is first under the heading', await p.evaluate(() => document.querySelector('#longevity .page-head').nextElementSibling?.dataset.stHealth === 'longevity'));
-    check('My Health: sources distinguishable', /Lab or clinic/.test(await text(p, '[data-st=checkup]')) && /Phone camera/.test(await text(p, '[data-st=checkup]')) && /You told us/.test(await text(p, '[data-st=checkup]')));
+    // 26 Dec 2026, deliberate (QK: extremely simple): no check-up card; the page's own assessments are the page.
+    check('Longevity: the assessments are the page, Studio adds no card', await p.evaluate(() => !document.querySelector('[data-st=checkup]') && document.querySelectorAll('#lgAssess .lg-as').length >= 10));
     check('Studio: no page errors', !B.errs.length, B.errs.join(' | '));
     await B.c.close();
 

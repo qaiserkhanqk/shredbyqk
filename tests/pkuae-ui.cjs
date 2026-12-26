@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page, Longevity is the assessments, extremely simple"): the assessments are tiles at the top of Longevity (#lgAssess), so nothing has to be opened first.
 // Browser test: Pakistan and UAE fit (five-star batch 4, 25 Dec 2026). What a member in Pakistan sees on the real
 // screens after the second round: her own city and Friday's name on the prayer line, the Home set-up she named at
 // sign-up, the Urdu note beside both language switches, and the waist form's starting choice. Every value is invented
@@ -62,15 +63,15 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
 
     /* ---- Longevity: the waist reference starts on South Asian for Pakistan ---- */
     await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(900);
-    if (await p.$('[data-lg4=met]')) {
-      await p.click('[data-lg4=met]'); await p.waitForTimeout(500);
+    if (await p.$('#lgAssess [data-lgact=met]')) {
+      await p.click('#lgAssess [data-lgact=met]'); await p.waitForTimeout(500);
       check('Metabolic Health: the waist reference starts on South Asian', (await p.evaluate(() => document.getElementById('lg4Region')?.value)) === 'south-asian');
       check('and says why, and that it counts only once saved', /because you chose Pakistan at sign-up/.test(await text('#lg4RegionNote')) && /counts once you save/.test(await text('#lg4RegionNote')));
       check('nothing is saved by opening the form', (await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).lg?.metab?.region)) == null);
       await p.selectOption('#lg4Region', ''); await p.click('[data-lg4met]'); await p.waitForTimeout(500);
-      if (await p.$('[data-lg4=met]')) { await p.click('[data-lg4=met]'); await p.waitForTimeout(400); }
+      if (await p.$('#lgAssess [data-lgact=met]')) { await p.click('#lgAssess [data-lgact=met]'); await p.waitForTimeout(400); }
       check('a saved "Not sure" is kept: the form does not go back to South Asian', (await p.evaluate(() => document.getElementById('lg4Region')?.value)) === '' && !(await p.$('#lg4RegionNote')), await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('shred_qk_v1')).lg?.metab || null)));
-    } else check('Metabolic Health tile is on Longevity', false, 'no [data-lg4=met]');
+    } else check('Metabolic Health tile is on Longevity', false, 'no #lgAssess [data-lgact=met]');
 
     check('no page errors', errs.length === 0, errs.join(' | '));
   } catch (e) { check('the run finished', false, e.stack || e.message); }

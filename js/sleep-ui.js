@@ -113,7 +113,7 @@ function heartHTML(S, now) {
     <p class="muted small" style="margin:0">Worked out by your device or the camera, not measured by this app. Each line uses one source only. Compare them with your own earlier readings, not with another person's. What Today does with them is unchanged and explained on Home.</p></div>`;
 }
 
-const aboutHTML = () => `<details class="card" id="slAbout"><summary>Where these numbers come from</summary><div class="stack" style="margin-top:14px">
+const aboutHTML = () => `<details class="card" id="slAbout"><summary data-srcs>Where these numbers come from</summary><div class="stack" style="margin-top:14px">
   <p class="small" style="margin:0">One figure per night. A night your watch, ring or phone recorded is used as it is. Hours you type are used for a night with no recording, or in place of the recording when you correct it here or on the morning card. Recorded and typed hours are never added.</p>
   <p class="small" style="margin:0">A night you type here counts wherever the app shows your sleep hours, including the average on Home and the sleep line beside Recovery. It does not change the Recovery number.</p>
   <ul class="small sl-lines">${[...C.SOURCES, ...I.SOURCES].map(s => `<li>${esc(s)}</li>`).join('')}</ul>

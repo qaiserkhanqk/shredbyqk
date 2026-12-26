@@ -79,7 +79,7 @@ function pathHTML(S, id, now) {
   }
   return `<details class="card fold ml-path" id="mlPath_${id}">${head}<div class="stack" style="margin-top:10px">${body}
     <p class="muted small" style="margin:0">No days are counted. A rest day, a sick day or time away never sets you back.</p>
-    <details class="mp-fold" id="mlPathWhy_${id}"><summary>Why?</summary><ul class="small ml-why">${P.pathWhy(p).map(w => `<li>${esc(w)}</li>`).join('')}</ul></details></div></details>`;
+    <details class="mp-fold" id="mlPathWhy_${id}"><summary data-srcs>Why?</summary><ul class="small ml-why">${P.pathWhy(p).map(w => `<li>${esc(w)}</li>`).join('')}</ul></details></div></details>`;
 }
 
 function toolHTML(t) {
@@ -88,7 +88,7 @@ function toolHTML(t) {
       <ol class="small ml-steps">${(t.outline || t.steps.map(x => x.text)).map(x => `<li>${esc(x)}</li>`).join('')}</ol>
       ${t.stop ? `<p class="small ml-stop" style="margin:0">${esc(t.stop)}</p>` : ''}
       ${startBtn(t, 'ghost', `mlGo_${t.id}`)}
-      <details class="mp-fold" id="mlWhy_${t.id}"><summary>Why?</summary><ul class="small ml-why">${L.whyLines(t).map(w => `<li>${esc(w)}</li>`).join('')}</ul></details></div></details>`;
+      <details class="mp-fold" id="mlWhy_${t.id}"><summary data-srcs>Why?</summary><ul class="small ml-why">${L.whyLines(t).map(w => `<li>${esc(w)}</li>`).join('')}</ul></details></div></details>`;
 }
 
 function helpedListHTML(S) {

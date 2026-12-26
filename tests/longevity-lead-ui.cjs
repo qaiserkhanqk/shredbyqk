@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page, Longevity is the assessments, extremely simple"): the assessments are tiles at the top of Longevity (#lgAssess), so nothing has to be opened first.
 // The Longevity page as one journey, in the running app (26 Dec 2026, Longevity brief sections 04 to 07): one leading action
 // on the whole screen, "Not now" everywhere, the short guided check, who is not offered it, the private month, Urdu, large
 // text and 320 to 430 px. Made-up people only.
@@ -17,10 +18,10 @@ if (OUT) fs.mkdirSync(OUT, { recursive: true });
   const shot = async (name, sel) => { if (!OUT) return; const el = await p.$(sel); if (el) { await el.scrollIntoViewIfNeeded(); await el.screenshot({ path: path.join(OUT, name + '.png') }); } };
   const goto = () => p.goto('https://shred.local/', { waitUntil: 'domcontentloaded' });
   const seed = async (o = {}) => { await p.goto('https://shred.local/package.json'); await p.evaluate(o => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); Object.assign(S.profile, { sex: 'male', age: 43 }); (S.profile.exSafety ||= {}).answeredAt ||= 1; /* 26 Dec 2026, deliberate: a physical test needs the sign-up safety check answered; section 4b covers a skip */ delete S.profile.waistCm; delete S.lifestage; S.fitage = []; S.vitals = []; S.lg = {}; S.longevity = {}; (S.prefs ||= {}).hideFitnessAge = false; Object.assign(S, o); localStorage.setItem('shred_qk_v1', JSON.stringify(S)); }, o); await goto(); await p.waitForFunction(() => window.__shred?.tab, null, { timeout: 30000 }); };
-  const longevity = async () => { await p.evaluate(() => window.__shred.tab('longevity')); await p.waitForSelector('#lgFour', { timeout: 30000 }); };
-  const detail = async () => { await longevity(); if (await p.$('#lgFour [data-lg4back]')) await p.click('#lgFour [data-lg4back]'); await p.click('#lgFour [data-lg4=fit]'); await p.waitForSelector('#lgFour .lg4 h2', { timeout: 15000 }).catch(() => {}); };
+  const longevity = async () => { await p.evaluate(() => window.__shred.tab('longevity')); await p.waitForSelector('#lgAssess, #lgFour h2', { timeout: 30000 }); };
+  const detail = async () => { await longevity(); if (await p.$('#lgFour [data-lg4back]')) await p.click('#lgFour [data-lg4back]'); await p.click('#lgAssess [data-lgact=fit]'); await p.waitForSelector('#lgFour .lg4 h2', { timeout: 15000 }).catch(() => {}); };
   const screen = async () => { await p.evaluate(() => window.__shred.tab('fitage')); await p.waitForSelector('#fitage', { state: 'visible', timeout: 30000 }); };
-  const phys = async () => { await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await p.click('#lgAll [data-lgact=phys]'); await p.waitForTimeout(150); }; // 26 Dec 2026: the physical check is a row in All checks
+  const phys = async () => { await p.click('#lgAssess [data-lgact=phys]'); await p.waitForTimeout(150); }; // 26 Dec 2026: the physical check is a row in All checks
   const next = async () => ({ line: await text('#lgNextLine'), cta: await text('#lgNextBtn') });
   const YES = async () => { for (const [k, v] of [['space', 'yes'], ['support', 'yes'], ['unsteady', 'no']]) await p.click(`input[name=pcPre_${k}][value=${v}]`); };
   const later = { deferred: { fitage: Date.now() + 9e8 } }; // Fitness Age put off, so the guided check is next
@@ -36,7 +37,7 @@ if (OUT) fs.mkdirSync(OUT, { recursive: true });
     await p.fill('#lg4FWaist', '87'); await p.fill('#lg4FRhr', '65'); await p.click('#lg4FQ input[value=moderate]'); await p.click('[data-lg4fit]'); await p.waitForTimeout(250);
     check('saved: the group shows at once', (await text('#lg4FitRes')).includes('30–39')); console.log('INFO taps from the page to a saved result:', await p.evaluate(() => window.__taps), '(and 2 numbers typed)');
     x = await next(); check('saved: the page does not ask for the same check again', !/longevity check yet|Fitness age check yet/i.test(await text('#longevity')), JSON.stringify(x));
-    await longevity(); check('saved: the ring shows it, and it is not listed twice', /30–39/.test(await text('[data-lg4=fit]')) && !(await p.$('#lgAll [data-bio=fitage]'))); await shot('11-returning', '#lgBio');
+    await longevity(); check('saved: the ring shows it, and it is not listed twice', await p.evaluate(async () => { const m = await import('./js/longevity-ui.js'); return /30–39/.test(m.ringsForHome(window.__shred.S).find(r => r.key === 'fit').label); }) && (await p.$$('#lgAssess [data-lgact=fit], #lgAssess [data-bio=fitage]')).length === 1); await shot('11-returning', '#lgBio');
     // 2. Not now, once, for every routine place.
     await seed(); await longevity(); await p.click('#lgNextLater'); await p.waitForTimeout(200); x = await next(); check('Not now: something else, and never a blood report', x.cta !== 'Start my longevity check' && !/blood/i.test(x.cta), JSON.stringify(x));
     // 3. The guided check: goal, questions, set-up, result.

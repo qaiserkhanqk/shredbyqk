@@ -15,19 +15,24 @@ const unfold = () => { try { return localStorage.getItem('qk_unfold') === '1' ||
 // Home slots, most important first. Only these move; the greeting, workout line, Start button and quick tools stay.
 // Scores, then how you feel, lead Home (QK, 2026-12-04), so they are the 2 kept on a normal day.
 // 16 Dec 2026: one list, shared with the Home decision rules (js/homeplan.js).
-const HOME_PRIORITY = [...HOME_ORDER, 'guideSlot'];
+// 26 Dec 2026 (QK: extremely simple): the wins, body stress, food and training lines wait in the fold too.
+const HOME_LATE = ['homeWins', 'bodyLoadHome', 'homeWorkout', 'homePosture', 'bsHome', 'trainAsk', 'coachMsgHome'].filter(id => !HOME_ORDER.includes(id));
+const HOME_PRIORITY = [...HOME_ORDER, 'guideSlot', ...HOME_LATE];
 // Safety first: Muhammad's low-mood card is never folded and does not count towards the 2.
 // The daily name of Allah (#faithCard) is not in this list at all: it sits first on Home and is never folded (QK, 2026-12-11).
 // The first-day tour is never folded either: in the evening the mood check-in used to take its place and push it into
 // "More", so a new user never saw it (UX sweep #26; found 2026-12-12).
 // Cycle sits on the front of Home for women who track (QK, 13 Dec 2026: five tabs, Cycle on Home), so it never folds.
-const ALWAYS = el => (el.id === 'moodHome' && !!el.querySelector('#moodCareHome')) || el.id === 'guideSlot' || el.id === 'homeCycle';
+const ALWAYS = el => !!el.querySelector?.('.alert.urgent') || el.id === 'coachMsgHome' || (el.id === 'moodHome' && !!el.querySelector('#moodCareHome')) || el.id === 'guideSlot' || el.id === 'homeCycle';
 const HOME_KEEP = 2;
 // Brain card: the first card stays; any further daily-brain cards (habit, report…) go into the fold.
 
 // Each fold: a screen, its label, the blocks it holds (selectors, page order kept) and where it sits (before a
 // selector, or at the end of the screen).
 const FOLDS = [
+  // 26 Dec 2026 (QK: extremely simple, laid out as the best food and mind apps do): today and logging first, the rest here.
+  { screen: 'food', label: 'More', q: ['#foodMicros', '#foodTags', '#food .plan-card', '#suppCheck', '#foodMore', '#foodPrefs', '#foodBowls', '#foodMemory', '#foodVoiceEn', '#foodCloudVoice', '#foodCloudAI'] },
+  { screen: 'brain', label: 'More', inside: '#mindMental', q: ['#moodCheckGo', '#mindRecent', '#mindPlus', '#mindToolsHost'] },
   { screen: 'skin', label: 'More for your skin', q: ['#skSun', '#skRate', '#skPhotos', '#skDoctor'] },
   { screen: 'hair', label: 'More for your hair', q: ['#hrFood', '#hrComb', '#hrPull', '#hrLinks', '#hrDoctor'] },
   { screen: 'progress', label: 'More progress', before: '#settingsHead',
@@ -66,7 +71,7 @@ function arrangeHome() {
     }
     brainMore.hidden = !brainMore.childElementCount;
     let kept = 0, folded = brainMore.childElementCount;
-    for (const id of [...homeOrder(new Date().getHours()), 'guideSlot']) { // order fits the time of day (js/homeplan.js)
+    for (const id of [...homeOrder(new Date().getHours()), 'guideSlot', ...HOME_LATE]) { // order fits the time of day (js/homeplan.js)
       const el = document.getElementById(id); if (!el) continue;
       park(el);
       if (!shown(el)) { restore(el); continue; }
@@ -102,9 +107,11 @@ function initFolds() {
     const els = f.q.flatMap(q => [...document.querySelectorAll(q)]); if (!els.length) continue;
     const d = makeFold(`${f.screen}More`, f.label), body = d.querySelector('.fold-body');
     const at = f.before && sec.querySelector(f.before);
-    if (at) at.before(d); else sec.appendChild(d);
+    if (at) at.before(d); else (f.inside && sec.querySelector(f.inside) || sec).appendChild(d);
     els.forEach(e => body.appendChild(e));
   }
 }
 
-export function initUxFold() { try { initHome(); initFolds(); } catch (e) { console.warn('ux fold', e); } }
+// Something inside a closed fold was opened by a link or a button elsewhere: open the fold around it too.
+const openAround = el => { for (let d = el?.closest?.('details.fold-more'); d; d = d.parentElement?.closest('details.fold-more')) d.open = true; };
+export function initUxFold() { document.addEventListener('toggle', e => { if (e.target.open) openAround(e.target.parentElement); }, true); try { initHome(); initFolds(); } catch (e) { console.warn('ux fold', e); } }

@@ -67,7 +67,7 @@ async function focusHTML(uv, inputs = null, folded = false) {
         <details class="small"><summary class="linkbtn small">More</summary>${rest ? `<p style="margin:4px 0">${esc(rest)}</p>` : ''}<p class="muted" style="margin:4px 0">Why: it comes from your own logs today.${c.basis === 'J' ? ' When to show it is our judgement, not a study.' : ''}</p><p class="muted" style="margin:0">Source: ${esc(c.source || 'our judgement')}</p></details></div>`; }).join('')
         : '<p class="muted small" style="margin:0" id="skFocusNone">Nothing else in today\'s logs changes your routine.</p>'}
       ${f.unknown.length ? `<p class="muted small" style="margin:0" id="skFocusUnknown">Not known today: ${esc(f.unknown.join('; '))}.</p>` : ''}
-      <details class="small"><summary class="linkbtn small">What studies did not find</summary><ul class="sk-list">${f.honest.map(x => `<li class="small muted">${esc(x)}</li>`).join('')}</ul></details></div>${close}`;
+      <details class="small"><summary data-srcs class="linkbtn small">What studies did not find</summary><ul class="sk-list">${f.honest.map(x => `<li class="small muted">${esc(x)}</li>`).join('')}</ul></details></div>${close}`;
   } catch { return ''; }
 }
 
@@ -89,7 +89,7 @@ function summaryHTML(inputs) {
     <p class="small" style="margin:0" id="sksRecheck">${esc(m.recheck.text)}</p>
     ${m.learned.length ? `<span class="eyebrow">What your skin responded to</span><ul class="sk-list" id="sksLearned">${m.learned.map(x => `<li class="small" data-skslearn="${esc(x.result)}">${esc(x.text)} <button type="button" class="linkbtn small" data-srundo="${esc(x.id)}">Take it out</button></li>`).join('')}</ul>` : ''}
     <details id="sksDoctor"><summary class="linkbtn small">See a dermatologist if</summary><ul class="sk-list">${li([...m.doctor, ...m.doctorMore], esc)}</ul></details>
-    <details class="small"><summary class="linkbtn small">Why and sources</summary><ul class="sk-list">${[...m.may, ...m.try].map(x => `<li class="small muted">${esc(x.text.split(':')[0])}: ${x.basis === 'J' ? 'our judgement. ' : ''}${esc(x.source)}</li>`).join('')}</ul></details>
+    <details class="small"><summary data-srcs class="linkbtn small">Why and sources</summary><ul class="sk-list">${[...m.may, ...m.try].map(x => `<li class="small muted">${esc(x.text.split(':')[0])}: ${x.basis === 'J' ? 'our judgement. ' : ''}${esc(x.source)}</li>`).join('')}</ul></details>
     <p class="muted small" style="margin:0" id="sksFooter">${esc(m.footer)}</p>`;
 }
 
@@ -132,7 +132,7 @@ export async function renderSkin() {
     ${s.photos.length ? '<button type="button" class="linkbtn del" data-skdelall>Delete all my skin photos</button>' : ''}`;
 
   $('#skDoctor').innerHTML = `<details id="skDoctorFold"><summary><b>When to see a doctor</b></summary><ul class="sk-list">${K.SEE_A_DOCTOR.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul>
-      <p class="small" style="margin:4px 0">${esc(FO.SEE_WHO)}</p><details class="small"><summary class="linkbtn small">Where this comes from</summary><ul class="sk-list">${K.SEE_A_DOCTOR_KEYS.map(k => `<li class="small muted">${esc(FO.RED_FLAG_SOURCES.skin[k].source)}</li>`).join('')}</ul></details></details>
+      <p class="small" style="margin:4px 0">${esc(FO.SEE_WHO)}</p><details class="small"><summary data-srcs class="linkbtn small">Where this comes from</summary><ul class="sk-list">${K.SEE_A_DOCTOR_KEYS.map(k => `<li class="small muted">${esc(FO.RED_FLAG_SOURCES.skin[k].source)}</li>`).join('')}</ul></details></details>
     <p class="muted small" style="margin:0">Cosmetic guidance, not a diagnosis.</p>`;
 }
 

@@ -3159,7 +3159,7 @@ button.lg-bar { cursor: pointer; }
 #lgAll > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
 #lgAll[open] > .lg-records { margin-top: 10px; }
 #lgAlerts:empty { display: none; }
-#lgFourHost:has(.lg4-detail) ~ :is(#lgBars, #lgAll) { display: none; } /* one thing at a time: an open result has the page */
+#lgFourHost:has(.lg4-detail) ~ :is(#lgAssess, #lgNext, #lgHidden) { display: none; } /* one thing at a time: an open result has the page */
 .lg-records .bio-row:not(:has(> .muted)) .bio-top { grid-row: 1 / span 2; }
 .lg4-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; min-height: 44px; text-align: center; padding: 16px 10px; border-radius: 16px;
   background: var(--surface-2); border: 1px solid var(--line); color: var(--text); cursor: pointer; font: inherit; }
@@ -3681,8 +3681,8 @@ dialog.body-ask input { min-height: 48px; }
 [dir="rtl"] .ir-nums { direction: ltr; }
 /* ---------- From Instagram and My week of meals (QK brief 02, 25 Dec 2026; js/ig-ui.js) ---------- */
 .ig-card { gap: 10px; }
-.ig-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
-.ig-what { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.ig-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.ig-what { display: grid; gap: 2px; min-width: 0; flex: 1 1 12rem; }
 .ig-what > b { overflow-wrap: anywhere; }
 .ig-test { margin: 0; padding: 8px 10px; border-radius: var(--r-md); border: 1px dashed var(--warn); color: var(--text); background: transparent; }
 .ig-code { display: grid; gap: 4px; padding: 14px; border-radius: var(--r-md); background: var(--surface-2); text-align: center; }
@@ -3697,3 +3697,45 @@ dialog.body-ask input { min-height: 48px; }
 .wk-day.today .wk-head b { color: var(--accent); }
 .wk-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .ig-acts .chip, .wk-meal .chip { min-height: 44px; }
+
+/* 26 Dec 2026 (QK: extremely simple). Home: every score as a small ring. Longevity: the assessments as tiles. */
+.hs-grid { grid-template-columns: repeat(auto-fill, minmax(max(4.4rem, calc((100% - 24px) / 4)), 1fr)); gap: 12px 8px; }
+.hs-metric { border: 0; background: none; gap: 6px; padding: 2px 0; min-height: 88px; justify-content: flex-start; }
+.hs-metric .hs-ring { position: relative; width: 64px; height: 64px; display: grid; place-items: center; }
+.hs-metric .hs-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hs-metric .hs-ring .num { position: relative; font-size: 1.05rem; font-weight: 750; }
+.hs-metric .hs-ring .num.long { font-size: .74rem; letter-spacing: -.02em; }
+.hs-metric .hs-name { font-size: .74rem; hyphens: none; }
+.hs-trk, .hs-val, .hs-part { fill: none; stroke-width: 5; stroke: var(--line); }
+.hs-val { stroke: var(--info); stroke-linecap: round; }
+.hs-part[data-s="clear"] { stroke: var(--info); } .hs-part[data-s="flagged"] { stroke: var(--warn); }
+.lg-assess { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(5.6rem, calc((100% - 20px) / 3)), 1fr)); gap: 10px; }
+.lg-as { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 104px; min-width: 0; margin: 0; padding: 12px 6px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: inherit; font: inherit; text-align: center; cursor: pointer; }
+.lg-as svg { width: 28px; height: 28px; color: var(--info); flex: none; }
+.lg-as b { font-size: .88rem; line-height: 1.2; } .lg-as .small { font-size: .74rem; color: var(--text-2); }
+.lg-as.look { border-color: var(--warn); } .lg-as.look svg, .lg-as.look .small { color: var(--warn); }
+.lg-as:focus-visible, .hs-metric:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#today > .quick[hidden] { display: none; }
+/* 26 Dec 2026 (QK: "Plan my week is written vertically"): a full-width button beside text in a row crushed the text to one
+   letter a line. In any row the button takes its own width, the row wraps, and text never shrinks below a readable width. */
+:is(.row, .ig-row, .card-head, .list .row):has(> :is(div, span, p, b, label)) > .cta { width: auto; flex: 0 1 auto; padding-inline: 20px; }
+.row:has(> .cta) { flex-wrap: wrap; }
+.row:has(> .cta) > :is(div, span, p, b):not([class*="num"]) { flex: 1 1 10rem; }
+details:has(> summary[data-srcs]), p[data-srcs] { display: none !important; } /* where a figure comes from stays in the code for reviewers, off members' screens (QK, 26 Dec 2026) */
+html .app .hs-metric { border: 0 !important; background: none !important; box-shadow: none !important; }
+#lgAlerts:empty, #lgFourHost:not(:has(.alert, .lg4-detail)), .st-health:empty, .st-block:empty { display: none !important; }
+#foodToday .food-sum.fs-grid:has(.fs-ring) { grid-template-columns: 72px minmax(0, 1fr) auto; column-gap: 14px; }
+.fs-ring { width: 72px; height: 72px; grid-row: 1 / span 3; align-self: center; } .fs-ring .hs-val { stroke: var(--accent); }
+.food-trend { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 10px; } .food-trend[hidden] { display: none; }
+.ft-tile { display: grid; gap: 4px; min-height: 76px; margin: 0; padding: 14px 16px; text-align: left; font: inherit; color: inherit; cursor: pointer; } .ft-tile .num { font-size: 1.25rem; }
+.tfig .lg-bar-track { margin-top: 4px; }
+#mindMental { display: flex; flex-direction: column; } #mindMental > #moodMind { order: -1; }
+#brain:has(#mindBrain[hidden]) > .st-health { display: none; }
+#brain > .scene-hero { min-height: 84px; }
+.rd-player { flex-wrap: wrap; } .rd-player .linkbtn { flex: none; white-space: nowrap; }
+#food .plan-card:has(#foodPlan [data-settargets]) { display: none; } /* "Set my targets" is already at the top of the page */
+/* 26 Dec 2026 (QK: "the text is written vertically"): a word on a button, a tab or a label is never broken into letters, and a
+   step beside its button drops the button to the next line when there is no room. */
+.screen :is(button, summary, label, .chip, .linkbtn) { overflow-wrap: break-word; }
+#mpWind .mp-step { display: flex; flex-wrap: wrap; justify-content: space-between; } #mpWind .mp-step > label { flex: 1 1 11rem; min-width: 0; }
+.rd-player { border-radius: 24px; }

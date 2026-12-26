@@ -105,7 +105,7 @@ function focusHTML(s, kid) {
       <details class="small"><summary class="linkbtn small">More</summary>${rest ? `<p style="margin:4px 0">${esc(rest)}</p>` : ''}<p class="muted" style="margin:4px 0">Why: it comes from your own logs today.${c.basis === 'J' ? ' When to show it is our judgement, not a study.' : ''}</p><p class="muted" style="margin:0">Source: ${esc(c.source || 'our judgement')}</p></details></div>`; }).join('')
       : '<p class="muted small" style="margin:0" id="hrFocusNone">Nothing in today\'s logs changes your plan.</p>'}
     ${f.unknown.length ? `<p class="muted small" style="margin:0" id="hrFocusUnknown">Not known today: ${esc(f.unknown.join('; '))}.</p>` : ''}
-    <details class="small"><summary class="linkbtn small">What studies did not find</summary><ul class="sk-list">${f.honest.map(x => `<li class="small muted">${esc(x)}</li>`).join('')}</ul></details></div>`;
+    <details class="small"><summary data-srcs class="linkbtn small">What studies did not find</summary><ul class="sk-list">${f.honest.map(x => `<li class="small muted">${esc(x)}</li>`).join('')}</ul></details></div>`;
 }
 const FO_KEY = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
@@ -122,7 +122,7 @@ export async function renderHair() {
   $('#hrFlags').innerHTML = flags.length ? `<div class="card-head"><b>Please see a doctor about this</b></div>
     <ul class="sk-list">${flags.map(f => `<li class="small" data-flag="${f}">${esc(H.DOCTOR_LINES[f])}</li>`).join('')}</ul>
     <p class="small" style="margin:0" id="hrFlagWho">${esc(FO.SEE_WHO)}</p>
-    <details class="small"><summary class="linkbtn small">Where this comes from</summary><ul class="sk-list">${flags.map(f => `<li class="small muted">${esc(srcOf(f))}</li>`).join('')}</ul></details>
+    <details class="small"><summary data-srcs class="linkbtn small">Where this comes from</summary><ul class="sk-list">${flags.map(f => `<li class="small muted">${esc(srcOf(f))}</li>`).join('')}</ul></details>
     <p class="small" style="margin:0">${kid ? 'Tell a parent or carer, and see a doctor. ' : ''}A dermatologist is usually the right person; a GP can start with blood tests.</p>` : '';
 
   // Hair opens on "Scan scalp" (QK final brief §5, 19 Dec 2026): the newest comparable result, one button, and the
@@ -143,7 +143,7 @@ export async function renderHair() {
   const cards = todo.length > 4 ? [] : H.plan(prof, { region: reg, minor: kid, lowFood: !!foodLow() });
   $('#hrPlan').innerHTML = `${focusHTML(s, kid)}<div class="card-head"><b>Your hair care plan</b></div>
     ${cards.length ? cards.map(c => { const [line, rest] = split(c.text); return `<div class="hr-card" data-card="${c.id}"><b>${esc(c.title)}</b><span class="small">${esc(line)}</span>
-      <details class="small"><summary class="linkbtn small">More</summary>${rest ? `<p style="margin:4px 0">${esc(rest)}</p>` : ''}<p class="muted" style="margin:4px 0">Why: ${esc(c.why)}</p><p class="muted" style="margin:0">Source: ${esc(c.source)}</p></details></div>`; }).join('')
+      <details class="small"><summary class="linkbtn small">More</summary>${rest ? `<p style="margin:4px 0">${esc(rest)}</p>` : ''}<p class="muted" style="margin:4px 0">Why: ${esc(c.why)}</p></details></div>`; }).join('')
       : '<p class="muted small" style="margin:0" id="hrPlanNeed">Answer the questions above to see your plan.</p>'}
     ${cards.length && !kid ? '<p class="muted small" style="margin:0">Ingredients, not brands. No paid placements.</p>' : ''}`;
 
@@ -204,7 +204,7 @@ export async function renderHair() {
   // Under 18: tips only (compliance review): no self-checks, photos, patterns or blood results.
   for (const id of ['hrComb', 'hrPull', 'hrPhoto', 'hrLinks']) $('#' + id).hidden = kid;
   $('#hrDoctor').innerHTML = `<details id="hrDoctorFold"><summary><b>When to see a doctor</b></summary><ul class="sk-list">${['patches', 'sudden', 'scalpSore', 'brows', 'hairline', 'hormone', 'long'].map(k => `<li class="small">${esc(H.DOCTOR_LINES[k])}</li>`).join('')}<li class="small">Shedding with tiredness, feeling cold, weight change you did not plan, or after a new medicine.</li></ul>
-      <p class="small" style="margin:4px 0">${esc(FO.SEE_WHO)}</p><details class="small"><summary class="linkbtn small">Where this comes from</summary><ul class="sk-list">${['patches', 'sudden', 'scalpSore', 'brows', 'hairline', 'hormone', 'long'].map(k => `<li class="small muted">${esc(srcOf(k))}</li>`).join('')}</ul></details></details>
+      <p class="small" style="margin:4px 0">${esc(FO.SEE_WHO)}</p><details class="small"><summary data-srcs class="linkbtn small">Where this comes from</summary><ul class="sk-list">${['patches', 'sudden', 'scalpSore', 'brows', 'hairline', 'hormone', 'long'].map(k => `<li class="small muted">${esc(srcOf(k))}</li>`).join('')}</ul></details></details>
     <p class="muted small" style="margin:0">General guidance, not a diagnosis.</p>`;
 }
 

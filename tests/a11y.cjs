@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page, Longevity is the assessments, extremely simple"): the assessments are tiles at the top of Longevity (#lgAssess), so nothing has to be opened first.
 // Accessibility audit of the cycle screens, sign-up and the main tabs with axe-core (WCAG 2.0/2.1 A and AA rules). Synthetic data only.
 // Needs axe-core:  npm install --no-save axe-core@4.10.2   (or set AXE_PATH to axe.min.js)
 // If axe-core is missing the run FAILS (exit 1) and says so; it never reports a skipped audit as passed.
@@ -94,7 +95,7 @@ const ALL = { cycleTracking: true, phaseEducation: true, patternInsights: true, 
       await p.evaluate(() => { const S = window.__shred.S, n = Date.now(); S.longevity = { bloods: [{ id: 'vitd', si: 40, unit: 'nmol/L', at: n - 9e8 }, { id: 'hba1c', si: 6.1, unit: '%', at: n - 9e8 }] }; });
       await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(600); await audit(p, 'Longevity tab');
       for (const [id, label] of [['bloods', 'Bloods'], ['skin', 'Skin'], ['hair', 'Hair']]) {
-        await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await p.click(`#lgBio [data-bio=${id}]`); await p.waitForTimeout(600); await audit(p, `${label} page`);
+        await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.click(`#lgBio [data-bio=${id}]`); await p.waitForTimeout(600); await audit(p, `${label} page`);
       }
       await c.close();
     }

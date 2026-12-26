@@ -216,7 +216,8 @@ function brainPage(box, ctx, again) {
   const sel = ui.brainDay && week.find(d => d.day === ui.brainDay) ? week.find(d => d.day === ui.brainDay) : t;
   const lastSleep = D.sleepTile(week, { now: ctx.now });
   const mood = todayEntry(S.moodLog, ctx.now);
-  box.innerHTML = `
+  // 26 Dec 2026 (QK: extremely simple): one closed fold, on the Brain side of Mind only (css/studio-health.css).
+  box.innerHTML = `<details class="card st-brain-more"${ui.brainOpen ? ' open' : ''}><summary><b>Focus and energy</b></summary>
   <div class="st-brain-hero" data-st="brain-hero"><img class="st-hero-img" src="${IMG.brain}" alt="Side view illustration of a human brain. Not your brain and not a scan." decoding="async"><span class="st-tag">Illustration, not a scan</span>
     ${BRAIN_PINS.map(b => `<span class="st-pin st-pin-label" style="left:${b.x}%;top:${b.y}%"><span></span><em>${b.label}</em></span>`).join('')}</div>
   <div class="st-focus" data-st="focus">
@@ -235,7 +236,8 @@ function brainPage(box, ctx, again) {
   ${mood?.day ? `<button type="button" class="st-ghost st-quiet st-ask" data-askqk="checkin:${esc(mood.day)}">Ask Muhammad about today's check-in</button>` : ''}
   <button type="button" class="st-ghost" data-st="neuron" aria-expanded="false">How nerve cells signal</button>
   <div data-st="neuron-host" hidden></div>
-  <p class="st-help"><button type="button" class="st-cta st-urgent" data-stgo="help">Help now</button><span class="st-note">Phone numbers and steps, no AI needed.</span></p>`;
+  <p class="st-help"><button type="button" class="st-cta st-urgent" data-stgo="help">Help now</button><span class="st-note">Phone numbers and steps, no AI needed.</span></p></details>`;
+  box.querySelector('.st-brain-more').addEventListener('toggle', ev => { ui.brainOpen = ev.target.open; });
   wire(box, ctx);
   const $ = s => box.querySelector(s);
   $('[data-st=view-week]').onclick = () => { ui.brainWeek = !ui.brainWeek; again(); };
@@ -350,22 +352,8 @@ function vo2HTML(S) {
 }
 
 /* ======================= My Health (§09 "My check-up" first) ======================= */
-function longevityPage(box, ctx) {
-  const S = ctx.S, now = ctx.now, bl = D.bloodBody(S.longevity?.bloods || [], { now, sex: S.profile?.sex });
-  const lastBlood = bl.regions.flatMap(r => r.rows).sort((a, b) => b.at - a.at)[0];
-  const vit = [...(S.vitals || [])].filter(v => Number.isFinite(v?.at)).sort((a, b) => b.at - a.at)[0];
-  const fa = visibleTests(S, now).at(-1), faText = S.prefs?.hideFitnessAge ? 'Hidden' : fa ? `Last check ${esc(fmtAt(fa.at))}` : privateCheckOnly(S, now) ? 'Kept private in Longevity' : 'No check yet';
-  const row = (go, name, val, src) => `<button type="button" class="st-row" data-stgo="${go}"><span><b>${name}</b><br><span class="st-note">${val}</span></span><span class="st-src">${src}</span></button>`;
-  box.innerHTML = `${alertsHTML(S, { now, where: 'studio', values: false })}<section class="st-card st-checkup" data-st="checkup"><p class="st-eyebrow">My check-up</p>
-    ${row('bloods', 'Blood results', lastBlood ? `Last report ${esc(fmtDay(lastBlood.date))} · ${bl.total} result${bl.total === 1 ? '' : 's'}` : 'None saved', 'Lab or clinic')}
-    ${row('vitals', 'Body check', vit ? `Last checked ${esc(ago(vit.at, now))}. Not live.` : 'Not checked yet', 'Phone camera')}
-    ${row('fitage', 'Aerobic fitness', faText, 'Your test')}
-    ${row('family', 'Family history', 'Open to see or change', 'You told us')}
-    <p class="st-note">Dated records only. Each says where it came from; a missing one stays missing.</p></section>`;
-  wire(box, ctx);
-  // "My check-up" first: above the Studio links the shell adds after the heading.
-  const links = ctx.doc.getElementById('stHealthLinks'); if (links && box.previousElementSibling === links) links.before(box);
-}
+// 26 Dec 2026 (QK: extremely simple): the page itself lists the assessments and carries the alerts, so Studio adds nothing.
+function longevityPage(box) { box.innerHTML = ''; }
 
 /* ======================= The other screens: one summary card over the classic page ======================= */
 // 20 Dec 2026 (area gaps): thirteen of these screens now have a Studio card of their own (hero, one action, empty state,

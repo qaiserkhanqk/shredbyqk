@@ -36,7 +36,7 @@ const SAFETY = /pregnan|breastfeed|under 18|parent or carer|prescription/i;
 export function evidenceCard(rec) {
   const line = firstSentence(rec.body), rest = String(rec.body || '').slice(line.length).trim();
   const keep = (rec.cautions || []).filter(c => SAFETY.test(c)), fold = (rec.cautions || []).filter(c => !SAFETY.test(c));
-  const more = rest || rec.why?.length || fold.length || rec.sources?.length;
+  const more = rest || rec.why?.length || fold.length; // sources stay on the record for reviewers, off the card (QK, 26 Dec 2026)
   return `<article class="ev-card" data-rec="${esc(rec.id)}">
     <b>${esc(rec.title)}</b>
     ${line ? `<p class="small" style="margin:0">${esc(line)}</p>` : ''}
@@ -45,7 +45,7 @@ export function evidenceCard(rec) {
       ${rest ? `<p class="small" style="margin:0">${esc(rest)}</p>` : ''}
       ${rec.why?.length ? `<p class="muted small ev-why" style="margin:0">Why: ${rec.why.map(esc).join('; ')}.</p>` : ''}
       ${fold.map(c => `<p class="small ev-caution" style="margin:0">${esc(c)}</p>`).join('')}
-      ${rec.sources?.length ? `<ul class="sk-list">${rec.sources.map(x => `<li class="muted small">${esc(x.text)}</li>`).join('')}</ul>` : ''}</div></details>` : ''}
+      </div></details>` : ''}
   </article>`;
 }
 

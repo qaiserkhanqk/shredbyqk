@@ -89,7 +89,7 @@ function windHTML(S, now, open) {
         ${s.open === 'breathe' ? `<button type="button" class="ghost" data-mp="windopen:breathe" id="mpWindBreathe">${esc(s.openLabel)}</button>`
           : s.open === 'journal' ? `<button type="button" class="ghost" data-brain="journal" data-jprompt="tomorrow" id="mpWindList">${esc(s.openLabel)}</button>`
           : s.open === 'gratitude' ? `<button type="button" class="ghost" data-brain="gratitude" id="mpWindGood">${esc(s.openLabel)}</button>` : ''}</div>`).join('')}
-      <details class="mp-fold" id="mpWindWhy"><summary>Why?</summary><p class="muted small" style="margin:8px 0 0">${esc(c.about)}</p></details>
+      <details class="mp-fold" id="mpWindWhy"><summary data-srcs>Why?</summary><p class="muted small" style="margin:8px 0 0">${esc(c.about)}</p></details>
     </div></details>`; // 23 Dec 2026 (ease): the evidence line sits behind "Why?", so the five steps fit one screen
 }
 

@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page, Longevity is the assessments, extremely simple"): the assessments are tiles at the top of Longevity (#lgAssess), so nothing has to be opened first.
 // QK's iPhone test, 11 Dec 2026: Training shows only the programme the person picked; a hybrid week shows on Training;
 // picking another programme replaces the old one; Longevity → Body composition opens body composition (not the food
 // log); the fingertip HRV result explains RMSSD and no longer says the camera "reads HRV a little high".
@@ -117,8 +118,7 @@ function fakeNative() {
     // 4. Longevity → Body composition opens body composition.
     await seed(S => { S.food = S.food || {}; S.food.weights = [{ at: Date.now() - 20 * 864e5, kg: 82 }, { at: Date.now() - 864e5, kg: 80.6 }]; S.scans = [{ at: Date.now() - 2 * 864e5, bf: 19.8, weight: 80.8, waistCm: 86 }]; });
     await p.evaluate(() => document.querySelector('.tabs [data-tab=longevity]').click()); await p.waitForTimeout(700);
-    check('Longevity has the Body composition tile', await vis('#lgBio [data-bio=body]'));
-    await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await p.click('#lgBio [data-bio=body]'); await p.waitForTimeout(700);
+    check('Longevity has the Body composition tile', await vis('#lgBio [data-bio=body]')); await p.click('#lgBio [data-bio=body]'); await p.waitForTimeout(700);
     const on = await p.evaluate(() => document.querySelector('.screen.on')?.id), bc = (await p.textContent('#bodycomp').catch(() => '')) || '';
     check('tapping it opens the body composition screen, not the food log', on === 'bodycomp' && !(await vis('#food')), on);
     check('…showing weight, body fat, fat-free mass, waist and a trend', /80\.6/.test(bc) && /19\.8/.test(bc) && /Fat-free mass/.test(bc) && /64\.8/.test(bc) && /86/.test(bc) && /Down 1\.4 kg over 19 days/.test(bc), bc.replace(/\s+/g, ' ').slice(0, 300));

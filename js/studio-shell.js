@@ -72,13 +72,6 @@ let ON = false;
 export const isStudio = () => ON;
 
 
-/** Shortcuts on Longevity so blood results and urgent help are one tap away (Mind is its own tab again). */
-const HEALTH_SHORTCUTS = [
-  { go: 'bloods', label: 'Blood results' },
-  { go: 'braincheck', label: 'Brain check' },
-  { go: 'help', label: 'Help now' },
-];
-
 function setLabel(btn, text) {
   // The label is the button's last text node (the SVG icon comes first). Only that node changes.
   const t = [...btn.childNodes].reverse().find(n => n.nodeType === 3 && n.textContent.trim());
@@ -120,14 +113,6 @@ export function applyStudio(doc = globalThis.document, { go } = {}) {
     for (const id of STUDIO_HIDDEN) { const b = btn(id); if (b) { b.hidden = true; b.setAttribute('data-st-hidden', ''); } }
     for (const { tab, label } of STUDIO_TABS) { const b = btn(tab); if (!b) continue; setLabel(b, label); nav.append(b); } // DOM order = reading order
     for (const id of STUDIO_HIDDEN) { const b = btn(id); if (b) nav.append(b); }
-  }
-  const lg = doc.getElementById('longevity');
-  if (lg && !doc.getElementById('stHealthLinks')) {
-    const box = doc.createElement('nav');
-    box.id = 'stHealthLinks'; box.className = 'st-shortcuts'; box.setAttribute('aria-label', 'Longevity shortcuts');
-    box.innerHTML = HEALTH_SHORTCUTS.map(s => `<button type="button" class="st-chip" data-go="${s.go}">${s.label}</button>`).join('');
-    const head = lg.querySelector(':scope > .page-head');
-    if (head) head.after(box); else lg.prepend(box);
   }
   return true;
 }

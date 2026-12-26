@@ -121,12 +121,11 @@ for (const age of [24, 16]) {
   ok(/breathing hard/.test(LG.nextAction(dom).text), 'positive control: next action is cardio with no hold');
   eq(LG.nextAction(dom, { hold: true, noSteps: true }).domain, 'shape', 'under the hold it skips cardio, strength, balance and steps');
   const ui = src('longevity-ui.js');
-  // 26 Dec 2026, deliberate (QK: extremely simple screens): the lever card is gone. The only activity goal left on the page is the steps bar.
-  ok(/activityGate\(S, \{ now \}\)\.steps !== false/.test(ui), 'the steps bar asks the gate');
-  { const t = Date.now(), key = i => { const d = new Date(t - i * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-    const S = { profile: { sex: 'male', age: 43, exSafety: { answeredAt: 1 } }, food: { steps: Object.fromEntries([1, 2, 3, 4].map(i => [key(i), 4000])) }, sessions: [], readiness: [] }, { weekBars } = await import('../js/longevity-ui.js');
-    const b = weekBars(S, t); eq(b.map(x => x.id).join(), 'steps', 'only what was logged gets a bar'); eq(b[0].pct, 50, '4,000 of the usual 8,000');
-    S.profile.exSafety.exertional = true; S.profile.exSafety.doctorHold = { at: t }; const held = (await import('../js/activity-gate.js')).activityGate(S, { now: t }); eq(weekBars(S, t).length, held.steps === false ? 0 : 1, 'no steps goal while steps are closed'); }
+  // 26 Dec 2026, deliberate (QK: "steps should be in training"): Longevity shows no activity goal at all; the steps bar on Training asks the gate.
+  ok(!/stepGoal|weekBars/.test(ui), 'Longevity has no steps goal');
+  { const fig = src('app.js'), at = fig.indexOf('function renderTrainFigs()'), body = fig.slice(at, fig.indexOf('const fmtN', at));
+    ok(/const stepsOpen = f \? activityGate\(S, \{ now: Date\.now\(\) \}\)\.steps !== false/.test(body), 'the steps bar asks the gate');
+    ok(/if \(f && !stepsOpen\) f = \{ \.\.\.f, stepGoal: null \}/.test(body) && /f\.stepGoal && f\.back >= 0/.test(body), 'no steps goal and no bar while steps are closed'); }
 }
 
 /* ---------- 6. step targets, scores and the food check-in ---------- */

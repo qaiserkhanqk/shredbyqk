@@ -38,11 +38,10 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     check('18 Home Sleep tile shows 7.5 h from recorded nights', /7\.5/.test(tile), tile);
     // 20 Dec 2026: Home's eight tiles now sit one tap away under "All scores" (#hsAll, js/scoreview.js); open it first,
     // as tests/food.e2e.cjs does. The check on the tile and its panel is unchanged.
-    if (await p.$('#hsAllBtn[aria-expanded=false]')) { await p.click('#hsAllBtn'); await wait(200); }
-    await p.click('#scoreCard [data-score=sleep]'); await wait(250);
-    const det = await text('#hsTileDetail');
-    check('18 the panel names the device source and the coverage', /watch, ring or phone/.test(det) && /7 of the last 7 nights/.test(det) && !/Enter your hours on at least 2/.test(det), det);
-    check('18 the panel says how to correct a wrong night without adding', /replaces the device night/.test(det), det);
+    // 26 Dec 2026, deliberate (QK: extremely simple): a ring opens its page; no panel of sources. The name still gives the figure.
+    check('18 the ring names the hours for a screen reader', /7\.5/.test(await p.getAttribute('#scoreCard [data-score=sleep]', 'aria-label')));
+    await p.click('#scoreCard [data-score=sleep]'); await wait(400);
+    check('18 it opens the Sleep page, where a night can be corrected', await p.evaluate(() => document.querySelector('.screen.on')?.id) === 'sleep');
 
     /* 19 · Cycle visibility */
     const lgRows = async () => { await p.click('.tabs [data-tab=longevity]'); await wait(500); return p.evaluate(() => [...document.querySelectorAll('#lgBio [data-go]')].map(b => b.dataset.go)); };

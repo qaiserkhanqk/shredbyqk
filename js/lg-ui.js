@@ -87,16 +87,6 @@ function face(key, t, r) {
   if (r.status === 'no-data') return { mid: '+', sub: 'Add', fill: 0 };
   return { mid: '?', sub: 'Needs a check', fill: 0 };
 }
-function tileHTML(key, t, r) {
-  if (!t) return '';
-  const f = t.big === '—' && t.sub === 'Withheld' ? { mid: '!', sub: 'See your result', fill: 0 } : face(key, t, r), R = 52, C = 2 * Math.PI * R;
-  const arcs = f.parts ? f.parts.map((p, i) => `<circle cx="60" cy="60" r="${R}" class="lg4-ring-part" data-s="${p}" stroke-dasharray="${(C / 5 - 9).toFixed(1)} ${(C * 4 / 5 + 9).toFixed(1)}" transform="rotate(${-90 + i * 72 + 5} 60 60)"/>`).join('')
-    : `<circle cx="60" cy="60" r="${R}" class="lg4-ring-bg"/>${f.fill > 0 ? `<circle cx="60" cy="60" r="${R}" class="lg4-ring-fg" stroke-dasharray="${(C * f.fill).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 60 60)"/>` : ''}`;
-  const label = `${TITLE[key]}: ${t.big}${t.unit ? ' ' + t.unit : ''}. ${t.sub}. ${t.line}`;
-  return `<button type="button" class="lg4-tile" data-lg4="${key}" aria-label="${esc(label)}"><span class="lg4-face"><svg class="lg4-dial" viewBox="0 0 120 120" aria-hidden="true">${arcs}</svg><b class="lg4-mid${f.mid.length > 5 ? ' long' : ''}">${esc(f.mid)}</b></span>
-    <span class="lg4-h">${TITLE[key].replace(' Health', '')}</span><span class="lg4-sub">${esc(f.sub)}</span></button>`;
-}
-
 /** 26 Dec 2026 (audit T01): "call an ambulance" has to call. One link per number, from the numbers the help screen uses. */
 export function callsHTML(S) {
   const { calls, note } = emergencyCalls(S);
@@ -109,15 +99,18 @@ export function bpAlertHTML(m, S = null) {
   return `<div class="alert urgent" role="alert" id="lg4Bp" data-bp="${b.tier}"><b>${b.tier === 'emergency' ? 'Blood pressure: emergency' : 'Blood pressure: very high reading'}</b><span class="small">${esc(b.text)}</span>
     ${b.tier === 'emergency' ? callsHTML(S) : ''}${b.ask ? `<span class="small"><b>Do you have any of these right now: ${esc(L.BP_SYMPTOMS)}?</b></span><span class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="cta" data-lg4bpsym="yes">Yes</button><button type="button" class="ghost" data-lg4bpsym="no">No</button></span>` : b.tier === 'severe' || !b.paused ? '<button type="button" class="cta" data-lg4bpsym="yes" id="lg4BpNow">I have symptoms now</button>' : ''}</div>`; // 26 Dec 2026: symptoms can start after a "No", on an old reading, or after a clearance
 }
-export function overviewHTML(m, { lead = null, S = null } = {}) {
-  const sup = !!m.next.suppressReassurance, tb = tileBio(m);
-  // An urgent pathway suppresses reassuring age messaging: the Biological Age ring then only says to see the result.
-  const bioT = sup && m.bio.status === 'ready' ? { big: '—', sub: 'Withheld', line: 'Something needs attention first.' } : tb;
-  const nx = m.next, n = !lead && nx.id !== 'none' && !(nx.source === 'bp' && m.bp?.tier === 'emergency'); // an emergency has its call links in the alert
-  return `<section class="lg4" id="lgFour" aria-label="Your results">
-    ${bpAlertHTML(m, S)}
-    <div class="lg4-rings">${tileHTML('fit', tileFit(m), m.fit)}${tileHTML('bio', bioT, m.bio)}${tileHTML('met', tileMet(m), m.met)}${tileHTML('rec', tileRec(m), m.rec)}</div>
-    ${n ? `<div class="lg4-next" id="lgFourNext"><button type="button" class="ghost" ${nx.go ? `data-go="${esc(nx.go)}"` : nx.source === 'bp' ? 'data-lg4act="bp"' : SCREEN_OF[nx.id] ? `data-go="${SCREEN_OF[nx.id]}"` : `data-lg4act="${esc(nx.id)}"`}>${esc(nx.label)}</button></div>` : ''}</section>`;
+/** The page's own part while no result is open: only the blood pressure alert, when there is one. The four rings are on
+ *  Home with every other score (QK, 26 Dec 2026: "all scores on the home page, Longevity is the assessments"). */
+export function overviewHTML(m, { S = null } = {}) { return `<section class="lg4" id="lgFour" aria-label="Safety">${bpAlertHTML(m, S)}</section>`; }
+/** The four private results for Home's rings: drawn on this screen only, never copied into the shared scores. A hidden
+ *  result gives no ring. Something urgent: the Biological Age ring says to see the result, never an age. */
+export function homeRings(S, now = Date.now()) {
+  const m = lgModel(S, { now, tz: S?.profile?.tz || deviceTz() }), sup = !!m.next.suppressReassurance;
+  const bio = sup && m.bio.status === 'ready' ? { big: '—', sub: 'Withheld', line: 'Something needs attention first.' } : tileBio(m);
+  return [['fit', tileFit(m)], ['bio', bio], ['met', tileMet(m)], ['rec', tileRec(m)]].filter(([, t]) => t).map(([key, t]) => {
+    const f = t.sub === 'Withheld' ? { mid: '!', fill: 0 } : face(key, t, m[key]);
+    return { key, name: TITLE[key].replace(' Health', ''), mid: f.mid, fill: f.fill ?? 0, parts: f.parts || null, label: `${TITLE[key]}: ${t.big}${t.unit ? ' ' + t.unit : ''}. ${t.sub}. ${t.line}` };
+  });
 }
 /** Results the member has hidden, to bring back (at the end of All checks). */
 export function hiddenHTML(S) {
@@ -309,7 +302,8 @@ function recDetail(m) {
 
 /* -------------------------------------------------------------------- render -------------------------------------------------------------------- */
 /** Open one part from outside the panel (the page's one leading action, js/lg-lead.js). */
-export function openView(v) { view = ['bio', 'fit', 'met', 'rec', 'phys'].includes(v) ? v : 'overview'; if (view === 'phys') PHYS.reset(); }
+let homeward = false; // opened from a ring on Home: Back returns there
+export function openView(v, { home = false } = {}) { homeward = home; view = ['bio', 'fit', 'met', 'rec', 'phys'].includes(v) ? v : 'overview'; if (view === 'phys') PHYS.reset(); }
 export const viewOpen = () => view !== 'overview';
 export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Date.now(), tz, lead = null, onDraw = () => {}, camera = null } = {}) {
   if (!host) return;
@@ -326,7 +320,7 @@ export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Da
     if (view === 'phys' && PHYS.click(host, t, { S, save, rerender, camera })) return;
     if (t.dataset.lgmonth) { if (t.dataset.lgmonth === 'edit') { host.querySelector('#lgMonthEdit').hidden = false; host.querySelector('#lgMonthText').focus(); return; } savePlan(S, t.dataset.lgmonth === 'clear' ? '' : host.querySelector('#lgMonthText').value, at); save(); rerender(); const d = host.querySelector('#lgMonth'); if (d) d.open = true; return; }
     if (t.dataset.lg4) { view = t.dataset.lg4; if (view === 'phys') PHYS.reset(); rerender(); host.querySelector('h2')?.setAttribute('tabindex', '-1'); host.querySelector('h2')?.focus(); return; }
-    if (t.dataset.lg4back) { fitEdit = fitAsk = null; const from = view; if (from === 'phys') PHYS.reset(); view = 'overview'; rerender(); host.querySelector(`[data-lg4="${from}"]`)?.focus(); return; }
+    if (t.dataset.lg4back) { fitEdit = fitAsk = null; const from = view; if (from === 'phys') PHYS.reset(); view = 'overview'; if (homeward) { homeward = false; rerender(); go('today'); return; } rerender(); document.querySelector(`#lgBio [data-lgact="${from}"]`)?.focus(); return; }
     if (t.dataset.lg4hide) { if (t.dataset.lg4hide === 'fit') H.setFitHidden(S, true); else (lg().hidden ||= {})[t.dataset.lg4hide] = true; save(); view = 'overview'; rerender(); return; }
     if (t.dataset.lg4act === 'bp') { view = 'overview'; rerender(); const a = host.querySelector('#lg4Bp'); a?.setAttribute('tabindex', '-1'); a?.focus(); return; } // the reading's own advice, never the form
     if (t.dataset.lg4act) { const id = t.dataset.lg4act; view = ['check-fitness', 'confirm-activity', 'resolve-fitness'].includes(id) ? 'fit' : id === 'confirm-age' ? 'bio' : ['add-input', 'add-results', 'clinician-review'].includes(id) ? 'met' : 'overview'; rerender(); return; }

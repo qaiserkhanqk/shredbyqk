@@ -105,13 +105,13 @@
       <!-- A poor check-in offers an easier session; nothing changes until her tap (one-phone brief, 22 Dec 2026). -->
       <div id="readyOffer" class="stack" hidden><p class="small" id="readyOfferText" style="margin:0"></p><div class="btn-row"><button type="button" class="cta" id="readyEasier">Make today easier</button><button type="button" class="ghost" id="readyEasierUndo" hidden>Undo</button></div></div>
       <div id="readyBand" hidden></div>
-      <button type="button" class="linkbtn" id="morningCheck">Answer all four questions (counts for your weekly Recovery)</button>
+      <button type="button" class="linkbtn" id="morningCheck">Full check-in</button>
       <!-- One morning flow (js/morning-flow-ui.js, 23 Dec 2026): after the one tap above, what is still open today (mood; on a period day, flow and pain) is asked here, once. "Not now" leaves a one-line link. -->
       <div class="stack mf-sheet" id="morningRest" hidden></div>
       <button type="button" class="linkbtn" id="morningMore" hidden></button>
       <!-- Morning HRV one tap from Home (optimise pass 2026-12-10; it was 3 taps deep in Longevity). Mornings only. -->
       <button type="button" class="ghost" id="readyHrv" hidden>Measure HRV · 1 min</button>
-      <button type="button" class="linkbtn" id="sleepOpen" data-go="sleep">Sleep: add a night, see your week</button>
+      <button type="button" class="linkbtn" id="sleepOpen" data-go="sleep" hidden>Sleep: add a night, see your week</button>
     </div>
     <!-- Today's wins, what happens next, and how points work (js/scoreview.js renderScoreCard), under the priorities. -->
     <section class="card stack home-wins" id="homeWins" aria-label="Today's wins"></section>
@@ -170,7 +170,8 @@
     <div class="stack" id="bpHome" hidden></div>
     <div class="stack" id="cnHome" hidden></div>
     <div class="stack" id="lifeCards" style="gap:10px"></div>
-    <div class="quick" role="group" aria-label="Quick tools">
+    <!-- 26 Dec 2026 (QK: extremely simple): Peace and Brain have their own tab, so these two are not drawn; js/ux-fold.js uses the place. -->
+    <div class="quick" role="group" aria-label="Quick tools" hidden>
       <button type="button" class="quick-btn" data-go="calm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Peace</button>
       <button type="button" class="quick-btn" data-go="brain" data-mindview="brain" data-scrollto="#brainMain .next-brain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a2 2 0 0 0-3-1z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></svg>Brain optimisation</button>
     </div>
@@ -186,6 +187,7 @@
     <div class="tday" id="trainDay" hidden></div>
     <!-- 15 Dec 2026 (launch brief §04): the selected day's workout, steps and calories, compact, right under the week. -->
     <div class="train-figs" id="trainFigs" role="group" aria-label="This day at a glance"></div>
+    <div id="trainSteps" hidden></div>
     <!-- Today's workout sits inside the programme, under its line (QK, 2026-12-04: "today's workout should be visible in my program"). -->
     <div class="card next" id="nextCard">
       <span class="eyebrow" id="nextEyebrow"></span>
@@ -347,6 +349,8 @@
          own saved items with Taken, Skip and Undo inline. No card between them; the guide sits behind "Manage supplements". -->
     <!-- 25 Dec 2026 (QK brief 02): "From Instagram" and "My week of meals". Hidden unless switched on (js/ig-flags.js,
          WEEK_FLAGS in js/weekplan.js); both are off by default. Drawn by js/ig-ui.js. -->
+    <!-- 26 Dec 2026 (QK: "a layout as MacroFactor"): weight trend and estimated daily burn, side by side (js/food.js renderTrend). -->
+    <div class="food-trend" id="foodTrend" hidden></div>
     <div class="card stack ig-card" id="foodIg" hidden></div>
     <div class="card stack plan-now" id="planNow"><div class="stack" id="planToday"></div><div class="stack supp-today" id="suppToday" hidden></div></div>
     <!-- Food page order (QK, 2026-11-30): your numbers, add food, today (what you ate + what's left from your plan), what
@@ -596,6 +600,7 @@
     <div class="card stack" id="skRate"></div>
     <div class="card stack" id="skPhotos"></div>
     <div class="card stack" id="skDoctor"></div>
+    <button type="button" class="ghost full" data-go="skinhair">Notes</button>
   </section>
   <section class="screen" id="skinroutine">
     <button type="button" class="back" data-back="skin">‹ Skin</button>
@@ -681,6 +686,7 @@
     <div class="card stack" id="hrPhoto"></div>
     <div class="card stack" id="hrLinks"></div>
     <div class="card stack" id="hrDoctor"></div>
+    <button type="button" class="ghost full" data-go="skinhair">Notes</button>
   </section>
   <section class="screen" id="scalp">
     <button type="button" class="back" data-back="hair">‹ Hair</button>
@@ -782,7 +788,7 @@
       </div>
     </details>
     <div class="card" id="faMethod"></div>
-    <details class="card"><summary><b>Sources for the extra checks</b></summary>
+    <details class="card"><summary data-srcs><b>Sources for the extra checks</b></summary>
       <p class="small" style="margin:10px 0 0">Push-ups (Yang et al. 2019, JAMA Network Open), sit-and-rise (Brito et al. 2012, European Journal of Preventive Cardiology) and resting heart rate (Zhang et al. 2016, CMAJ).</p>
     </details>
   </section>

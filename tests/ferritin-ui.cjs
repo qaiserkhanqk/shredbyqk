@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page, Longevity is the assessments, extremely simple"): the assessments are tiles at the top of Longevity (#lgAssess), so nothing has to be opened first.
 // Browser test: low ferritin on screen (js/connections-ui.js). One client, both ways: first with nothing reported
 // (Today says "ask your doctor, nothing in your training changes"), then ticking what she noticed (the invitation,
 // the links, the summary, a lighter day only by choice), unticking (links and the lighter day go at once), and the
@@ -73,7 +74,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     // Lab value corrected.
     await setS(`S.longevity.bloods[0].si = 80;`); await p.goto('https://shred.local/'); await p.waitForTimeout(1500);
     check('lab value corrected to 80: the Today card is gone', !(await vis('#cnCard')));
-    await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await p.click('#lgBio [data-bio=bloods]').catch(() => {}); await p.waitForTimeout(600);
+    await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.click('#lgBio [data-bio=bloods]').catch(() => {}); await p.waitForTimeout(600);
     check('…and the Bloods panel is gone', !(await p.$('#cnPanel')));
     check('…her reports stay hers', !!(await S()).reported?.items?.shedding);
   } catch (e) { check('run completed', false, e.message); }

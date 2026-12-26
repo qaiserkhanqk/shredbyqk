@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page, Longevity is the assessments, extremely simple"): the assessments are tiles at the top of Longevity (#lgAssess), so nothing has to be opened first.
 // UX audit 18–19 Dec 2026, "Fix these first" (docs/review/ux-audit-2026-12-18/ux-nav.md), in the real app:
 // nested Back names and targets, Brain check's origin and lit tab, Weekly mood check, Cycle exit by tap and swipe,
 // one aria-current="page", the Training calendar's today vs picked day, Home week → Training day (incl. run only),
@@ -91,8 +92,7 @@ const SHOTS = process.env.SHOTS_DIR || null; // before/after screenshots for the
     await p.click('#braincheck > .back'); await wait(500);
     check('…back on Mind', await screen() === 'brain');
     for (let round = 1; round <= 2; round++) {
-      await tabBar('longevity'); await p.waitForSelector('#lgAll', { timeout: 5000 }); await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await p.waitForSelector('#lgBio [data-go=braincheck]', { timeout: 5000 });
-      await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await p.click('#lgBio [data-go=braincheck]'); await wait(800);
+      await tabBar('longevity'); await p.waitForSelector('#lgAssess', { timeout: 5000 }); await p.waitForSelector('#lgBio [data-go=braincheck]', { timeout: 5000 }); await p.click('#lgBio [data-go=braincheck]'); await wait(800);
       l = await lit(); bi = await backInfo('braincheck');
       check(`Longevity tile › Brain check (round ${round}): Longevity stays lit`, l.on.join() === 'longevity' && l.cur.join() === 'longevity', JSON.stringify(l));
       check(`…Back says "‹ Longevity", accessible name "Back to Longevity"`, bi.text === '‹ Longevity' && bi.name === 'Back to Longevity', JSON.stringify(bi));
@@ -105,10 +105,10 @@ const SHOTS = process.env.SHOTS_DIR || null; // before/after screenshots for the
     await go('braincheck', 'link');
     l = await lit(); bi = await backInfo('braincheck');
     check('direct entry (a link or notification): Mind lit, Back to Mind (the documented fallback)', l.on.join() === 'brain' && bi.to === 'brain', JSON.stringify([l, bi]));
-    await tabBar('longevity'); await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await p.click('#lgBio [data-go=braincheck]'); await wait(600);
+    await tabBar('longevity'); await p.click('#lgBio [data-go=braincheck]'); await wait(600);
     await p.reload(); await wait(1500);
     { const sc = await screen(), li = await lit(); check('reload while on Brain check: the app opens on Home with nothing stale', sc === 'today' && li.cur.join() === 'today' && (await p.evaluate(() => window.__shred.nav().length)) === 0, JSON.stringify([sc, li])); }
-    await tabBar('longevity'); await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await p.click('#lgBio [data-go=braincheck]'); await wait(700);
+    await tabBar('longevity'); await p.click('#lgBio [data-go=braincheck]'); await wait(700);
     check('…and Longevity › Brain check still returns to Longevity after the reload', (await backInfo('braincheck')).to === 'longevity');
 
     /* ---- Row 3: Cycle exit by tap and by swipe, from Home, Me and Longevity; decline; tracking off ---- */

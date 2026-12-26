@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page, Longevity is the assessments, extremely simple"): the assessments are tiles at the top of Longevity (#lgAssess), so nothing has to be opened first.
 // Longevity build-out on screen (five-star roadmap, 25 Dec 2026). Synthetic data only.
 //   A. Switches off (the shipped default): none of the four new things is on any screen.
 //   B. Switches on (on this phone only): "Earlier results", "What changed", "Wrong sample date?" and the spreadsheet
@@ -52,7 +53,8 @@ const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv
   const home = async () => { await p.goto('https://shred.local/'); await p.waitForTimeout(1200); };
   const toLongevity = async () => { await home(); await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(800); };
   const toBloods = async () => { await toLongevity(); await p.evaluate(() => document.querySelector('#lgBio [data-go=bloods]').click()); await p.waitForTimeout(900); };
-  const detail = async k => { await toLongevity(); await p.evaluate(k => document.querySelector(`#lgFour [data-lg4="${k}"]`).click(), k); await p.waitForTimeout(400); };
+  const ring = async k => { await p.evaluate(() => window.__shred.tab('today')); await p.waitForSelector(`#scoreCard [data-lgring=${k}]`, { timeout: 30000 }); await p.waitForFunction(k => document.querySelector(`#scoreCard [data-lgring=${k}] .num`)?.textContent, k, { timeout: 30000 }); await p.click(`#scoreCard [data-lgring=${k}]`); await p.waitForSelector('#lgFour .lg4 h2, #lgFour h2', { timeout: 30000 }); };
+  const detail = async k => { await home(); await ring(k); await p.waitForTimeout(300); };
   const BAD = /\b(accurate|validated|diagnose|treat|cure|unlock|elevate|revolutionise|game-changer)\b|undefined|NaN/i;
   try {
     await home();

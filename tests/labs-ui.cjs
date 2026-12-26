@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page, Longevity is the assessments, extremely simple"): the assessments are tiles at the top of Longevity (#lgAssess), so nothing has to be opened first.
 // Lab reports in the real app (Longevity → Blood tests): upload a 25-page report → confirm the sample date → save →
 // the same report again is not doubled → a second report → "changed since last report" and a trend chart → correct a
 // value. The phone's reader (native TextScan) is stood in for by a stub that returns the made-up report text in
@@ -32,7 +33,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     await signUp(p, { goal: 'muscle', name: 'Omar' }); await p.waitForTimeout(150);
     await p.evaluate(k => { const S = JSON.parse(localStorage.getItem(k)); S.profile.sex = 'male'; localStorage.setItem(k, JSON.stringify(S)); }, K);
     await p.goto('https://shred.local/'); await p.waitForTimeout(600);
-    const bloods = async () => { await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(300); };
+    const bloods = async () => { await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(300); };
     // The Bloods page keeps the upload choices behind "Upload results" (simplified page).
     const scanTap = async () => { if (!(await p.isVisible('[data-lgbscan]'))) await tap('[data-bdup]'); await tap('[data-lgbscan]'); };
     await bloods();

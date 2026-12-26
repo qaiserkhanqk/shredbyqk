@@ -13,57 +13,42 @@
 import { scoreTiles, standingView } from './homecard.js';
 import { MAX as WMAX } from './leaderboard.js';
 import { brainScore } from './brain.js';
-import { strip as stripOf } from './homestrip.js';
+import { sleepNeed } from './health.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let open = null; // the tile whose panel is open (one at a time)
-let allOpen = false, standOpen = false, lastStand = null; // All scores and My standing: closed until asked for
+let standOpen = false, lastStand = null; // My standing: closed until asked for
 
-const ringSmall = (r) => {
-  const C = 2 * Math.PI * 42, v = r.score ?? 0;
-  return `<svg viewBox="0 0 100 100" class="sc-ring hs-ring-svg ${r.band}" aria-hidden="true"><circle cx="50" cy="50" r="42" class="trk"/>${v > 0 ? `<circle cx="50" cy="50" r="42" class="val" stroke-dasharray="${(C * v / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ''}<text x="50" y="52" class="num">${r.score ?? '–'}</text></svg>`;
-};
-const dial = t => t.band === 'plain'
-  ? `<span class="hs-plain" aria-hidden="true"><b class="num">${esc(t.text)}</b>${t.unit ? `<small>${esc(t.unit)}</small>` : ''}</span>`
-  : ringSmall({ score: t.value, band: t.band });
-
-/** The compact strip, then the score grid under "All scores". meta = { caption, pending, standing: link label|null,
- *  cycle: null (no link) | 'on' | 'off' (kept out of sight while "Hide details on Home" is on) }. */
+/* Every score in one place, as small rings (QK, 26 Dec 2026: "all scores should be on the home page... so everyone knows
+   what their score is from home"). A tap opens the page it belongs to; no explanation panel. Steps are in Training. The
+   four Longevity results are private: js/longevity-ui.js gives them for drawing only and nothing here keeps them. */
+let lgMod = null, lgWait = false;
+const RINGS = { nutrition: ['Nutrition', 'data-tabgo="food"'], workout: ['Workout', 'data-tabgo="train"'], sleep: ['Sleep', 'data-go="sleep"'], brain: ['Brain', 'data-tabgo="brain"'], recovery: ['Recovery', 'data-scrollto="#readyCard"'], fitness: ['Fitness Age', 'data-go="fitage"'] };
+const R = 26, C = 2 * Math.PI * R;
+const ringHTML = r => `<button type="button" class="hs-metric" data-score="${r.key}" ${r.attr} aria-label="${esc(r.label)}"><span class="hs-ring"><svg viewBox="0 0 64 64" aria-hidden="true">${r.parts
+  ? r.parts.map((p, i) => `<circle cx="32" cy="32" r="${R}" class="hs-part" data-s="${p}" stroke-dasharray="${(C / 5 - 6).toFixed(1)} ${(C * 4 / 5 + 6).toFixed(1)}" transform="rotate(${-90 + i * 72 + 6} 32 32)"/>`).join('')
+  : `<circle cx="32" cy="32" r="${R}" class="hs-trk"/>${r.fill > 0 ? `<circle cx="32" cy="32" r="${R}" class="hs-val" stroke-dasharray="${(C * Math.min(1, r.fill)).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 32 32)"/>` : ''}`}</svg><b class="num${String(r.mid).length > 3 ? ' long' : ''}">${esc(r.mid)}</b></span><span class="hs-name">${esc(r.name)}</span></button>`;
+/** meta = { pending, standing: link label|null, cycle: null (no link) | 'on' | 'off' (hidden while "Hide details on Home" is on) }. */
 export function renderScores(el, S, now = Date.now(), pre = null, meta = {}) {
   if (!el) return;
   let br = {}; try { br = brainScore(S, now) || {}; } catch (e) { console.warn('brain score', e); }
-  const started = (S?.sessions || []).some(x => !x.demo) || !!(S?.food?.log || []).length || !!(S?.checkins || []).length || !!(S?.readiness || []).length;
-  const tiles = scoreTiles(pre || {}, br, S), st = stripOf(tiles, S?.profile || {}, { started });
-  if (open && !tiles.some(t => t.key === open)) open = null;
-  const cur = allOpen ? tiles.find(t => t.key === open) : null;
-  const act = document.activeElement, focused = el.contains(act) ? act?.dataset?.score || act?.dataset?.strip && 's:' + act.dataset.strip || act?.id : null;
-  const chip = t => `<button type="button" class="hs-chip ${t.band}" data-strip="${t.key}" aria-label="${esc(`${t.label}. Show where this comes from`)}" aria-controls="hsAll"><span class="hs-ring">${dial(t)}</span><span class="hs-name">${esc(t.name)}</span></button>`;
-  el.innerHTML = `<div class="hs-strip" role="group" aria-label="Your measures">${st.items.length ? st.items.map(chip).join('') : `<p class="small hs-invite" style="margin:0">${esc(st.invite)}</p>`}</div>
-    <div class="hs-links"><button type="button" class="linkbtn small hs-allbtn" id="hsAllBtn" aria-expanded="${allOpen}" aria-controls="hsAll">${allOpen ? 'Hide all scores' : 'All scores'}</button>${meta.standing ? `<button type="button" class="linkbtn small hs-standbtn" id="hsStandBtn" aria-expanded="${standOpen}" aria-controls="homeStanding">${esc(meta.standing)}</button>` : ''}${meta.cycle ? `<button type="button" class="linkbtn small" id="hsCycleBtn" data-go="cycle"${meta.cycle === 'on' ? '' : ' hidden'}>Cycle</button>` : ''}</div>
-    <div class="hs-all" id="hsAll" ${allOpen ? '' : 'hidden'}>
-    <div class="hs-head"><h2 class="eyebrow hs-title" id="hsTitle">Your scores</h2>${meta.caption ? `<span class="small muted hs-cap">${esc(meta.caption)}</span>` : ''}</div>
-    <div class="hs-grid" role="group" aria-label="Your scores">${tiles.map(t => `<button type="button" class="hs-metric ${t.band}" data-score="${t.key}" aria-label="${esc(t.label)}" aria-expanded="${open === t.key}" aria-controls="hsTileDetail">
-      <span class="hs-ring">${dial(t)}</span><span class="hs-name">${esc(t.name)}</span></button>`).join('')}</div>
-    ${meta.pending ? `<span class="small muted">${esc(meta.pending)}</span>` : ''}
-    <div class="sc-detail hs-tile-detail" id="hsTileDetail" ${cur ? '' : 'hidden'}>${cur ? `<b>${esc(cur.label)}</b>
-      <p class="small"><span class="muted">From:</span> ${esc(cur.source)}</p>
-      <p class="small"><span class="muted">Time:</span> ${esc(cur.window)}</p>
-      ${cur.reason ? `<p class="small">${esc(cur.reason)}</p>` : ''}
-      ${cur.action?.line ? `<p class="small"><b>Next step:</b> ${esc(cur.action.line)}</p>` : ''}
-      ${cur.action ? `<button type="button" class="ghost small hs-go" ${cur.action.attr}>${esc(cur.action.label)}</button>` : ''}
-      ${cur.fix ? `<p class="small muted">Something wrong? ${esc(cur.fix)}</p>` : ''}` : ''}</div></div>`;
-  const again = () => renderScores(el, S, now, pre, meta);
+  const by = new Map(scoreTiles(pre || {}, br, S).map(t => [t.key, t]));
+  const own = k => { const t = by.get(k); if (!t) return null; const [name, attr] = RINGS[k], v = t.value;
+    const fill = v == null ? 0 : k === 'sleep' ? v / sleepNeed(S.profile?.age, { minor: S.profile?.ageBand === 'under18' }).minH : k === 'fitness' ? 1 : v / 100;
+    return { key: k, name, attr, mid: v == null ? '+' : k === 'sleep' ? `${v}h` : t.text, fill, label: t.label }; };
+  let four = null; try { four = lgMod ? lgMod.ringsForHome(S) : undefined; } catch (e) { console.warn('longevity rings', e); four = null; }
+  const again = () => renderScores(el, S, Date.now(), pre, meta);
+  if (four === undefined && !lgWait) { lgWait = true; import('./longevity-ui.js').then(m => { lgMod = m; again(); }).catch(e => { console.warn('longevity rings', e); }).finally(() => { lgWait = false; }); }
+  const top = four === undefined ? [['fit', 'Fitness Age'], ['bio', 'Biological Age'], ['met', 'Metabolic'], ['rec', 'Recovery']].map(([key, name]) => ({ key, name, attr: `data-lgring="${key}"`, mid: '', fill: 0, label: name }))
+    : four ? four.map(r => ({ ...r, attr: `data-lgring="${r.key}"` })) : [own('fitness'), own('recovery')];
+  const list = [...top, own('sleep'), own('nutrition'), own('workout'), own('brain')].filter(Boolean);
+  const act = document.activeElement, focused = el.contains(act) ? act?.dataset?.score || act?.id : null;
+  el.innerHTML = `<div class="hs-grid" role="group" aria-label="Your scores">${list.map(ringHTML).join('')}</div>${meta.pending ? `<span class="small muted">${esc(meta.pending)}</span>` : ''}
+    ${meta.standing || meta.cycle === 'on' ? `<div class="hs-links">${meta.standing ? `<button type="button" class="linkbtn small hs-standbtn" id="hsStandBtn" aria-expanded="${standOpen}" aria-controls="homeStanding">${esc(meta.standing)}</button>` : ''}${meta.cycle ? `<button type="button" class="linkbtn small" id="hsCycleBtn" data-go="cycle"${meta.cycle === 'on' ? '' : ' hidden'}>Cycle</button>` : ''}</div>` : ''}`;
   el.onclick = e => {
-    if (e.target.closest('#hsAllBtn')) { allOpen = !allOpen; if (!allOpen) open = null; again(); return el.querySelector('#hsAllBtn')?.focus({ preventScroll: true }); }
     if (e.target.closest('#hsStandBtn')) { standOpen = !standOpen; again(); if (lastStand) renderStanding(lastStand.el, lastStand.st, lastStand.opts); return el.querySelector('#hsStandBtn')?.focus({ preventScroll: true }); }
-    const sp = e.target.closest('[data-strip]'); // a measure in the strip: open its explanation in All scores
-    if (sp && el.contains(sp)) { allOpen = true; open = sp.dataset.strip; again(); return el.querySelector(`#hsAll [data-score="${sp.dataset.strip}"]`)?.focus({ preventScroll: true }); }
-    const b = e.target.closest('[data-score]'); if (!b || !el.contains(b)) return;
-    open = open === b.dataset.score ? null : b.dataset.score;
-    again();
-    el.querySelector(`[data-score="${b.dataset.score}"]`)?.focus({ preventScroll: true }); // focus stays on the tile
+    const lg = e.target.closest('[data-lgring]'); if (lg) { lgMod?.openFromHome(lg.dataset.lgring); document.querySelector('.tabs [data-tab=longevity]')?.click(); setTimeout(() => { const h = document.querySelector('#lgFour h2'); h?.setAttribute('tabindex', '-1'); h?.focus({ preventScroll: true }); }, 60); }
   };
-  if (focused) (focused.startsWith?.('s:') ? el.querySelector(`[data-strip="${focused.slice(2)}"]`) : el.querySelector(`[data-score="${focused}"]`) || el.querySelector('#' + focused))?.focus({ preventScroll: true });
+  if (focused) (el.querySelector(`[data-score="${focused}"]`) || el.querySelector('#' + focused))?.focus({ preventScroll: true });
 }
 /** The compact My standing link: shown when competition is on; names the weekly rank only when it is current. */
 export function standingLink(st) {

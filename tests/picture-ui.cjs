@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page, Longevity is the assessments, extremely simple"): the assessments are tiles at the top of Longevity (#lgAssess), so nothing has to be opened first.
 // Browser test: Longevity "Your picture" (N of M connected), the connected list and where its rows go, the bloods loop
 // strip and marker pills, the numbered sections, and Settings → Data sources. Takes docs/screenshots/longevity-picture.png.
 // Run: NODE_PATH=<playwright> node tests/picture-ui.cjs
@@ -20,7 +21,7 @@ const DAY = 864e5;
   const longevity = async () => { await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(500); };
   // 26 Dec 2026, deliberate (QK: extremely simple Longevity). The list lives in Settings, Data sources; the page itself shows none of it.
   const pic = async sel => { await p.evaluate(() => window.__shred.tab('progress')); await p.waitForTimeout(500); await p.evaluate(q => document.querySelector(q).click(), sel); };
-  const bloods = async () => { await longevity(); await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(500); };
+  const bloods = async () => { await longevity(); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(500); };
 
   await p.evaluate(() => { const S = window.__shred.S; S.profile.sex = 'male'; S.readiness = []; S.food.weights = []; S.longevity = {}; S.fitage = []; });
   await longevity();

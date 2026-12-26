@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page, Longevity is the assessments, extremely simple"): the assessments are tiles at the top of Longevity (#lgAssess), so nothing has to be opened first.
 // Fitness Age on both screens, in the running app (26 Dec 2026, Longevity brief sections 01 to 03 and 07). Made-up person:
 // male, 43, waist 87 cm, pulse 65. Expected values were worked out by hand from the published sums, not read from the app:
 // Nauman 2017, men: 105.91 − 0.334×43 − 0.402×87 − 0.144×65 = 47.214, + 3.102 when active = 50.316.
@@ -17,9 +18,9 @@ if (OUT) fs.mkdirSync(OUT, { recursive: true });
   const shot = async (name, sel) => { if (!OUT) return; const el = await p.$(sel); if (el) { await el.scrollIntoViewIfNeeded(); await el.screenshot({ path: path.join(OUT, name + '.png') }); } };
   const goto = () => p.goto('https://shred.local/', { waitUntil: 'domcontentloaded' });
   const seed = async (o = {}) => { await p.goto('https://shred.local/package.json'); await p.evaluate(o => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); Object.assign(S.profile, { sex: 'male', age: 43 }); delete S.profile.waistCm; delete S.lifestage; S.fitage = []; S.vitals = []; S.lg = {}; S.longevity = {}; (S.prefs ||= {}).hideFitnessAge = false; Object.assign(S, o); localStorage.setItem('shred_qk_v1', JSON.stringify(S)); }, o); await goto(); await p.waitForFunction(() => window.__shred?.tab, null, { timeout: 30000 }); };
-  const ringName = () => p.evaluate(() => { const e = document.querySelector('#lgFour [data-lg4=fit]'); return e ? `${e.innerText} ${e.getAttribute('aria-label')}` : ''; }); // 26 Dec 2026: the ring shows a few words, its name says the rest
-  const longevity = async () => { await p.evaluate(() => window.__shred.tab('longevity')); await p.waitForSelector('#lgFour', { timeout: 30000 }); };
-  const detail = async () => { await longevity(); if (await p.$('#lgFour [data-lg4back]')) await p.click('#lgFour [data-lg4back]'); await p.click('#lgFour [data-lg4=fit]'); await p.waitForSelector('#lgFour .lg4 h2', { timeout: 15000 }).catch(() => {}); };
+  const ringName = async () => { await p.evaluate(() => window.__shred.tab('today')); await p.waitForFunction(() => !document.querySelector('#scoreCard [data-lgring]') || document.querySelector('#scoreCard [data-lgring] .num')?.textContent, null, { timeout: 30000 }); return p.evaluate(() => { const e = document.querySelector('#scoreCard [data-lgring=fit]'); return e ? `${e.innerText} ${e.getAttribute('aria-label')}` : ''; }); }; // 26 Dec 2026: the ring shows a few words, its name says the rest
+  const longevity = async () => { await p.evaluate(() => window.__shred.tab('longevity')); await p.waitForSelector('#lgAssess, #lgFour h2', { timeout: 30000 }); };
+  const detail = async () => { await longevity(); if (await p.$('#lgFour [data-lg4back]')) await p.click('#lgFour [data-lg4back]'); await p.click('#lgAssess [data-lgact=fit]'); await p.waitForSelector('#lgFour .lg4 h2', { timeout: 15000 }).catch(() => {}); };
   const screen = async () => { await p.evaluate(() => window.__shred.tab('fitage')); await p.waitForSelector('#fitage', { state: 'visible', timeout: 30000 }); };
   const viaScreen = async (pick, x = {}) => { await screen(); await p.fill('#faWaist', String(x.waist ?? 87)); await p.fill('#faRhr', String(x.rhr ?? 65)); await p.click(`#faAct input[value=${pick}]`); if (x.exact) for (const [k, v] of Object.entries(x.exact)) await p.fill('#fa' + k, String(v)); await p.click('#faGo'); await p.waitForTimeout(200); };
   const viaDetail = async (pick, x = {}) => { await detail(); await p.fill('#lg4FAge', '43'); await p.fill('#lg4FWaist', String(x.waist ?? 87)); await p.fill('#lg4FRhr', String(x.rhr ?? 65)); await p.click(`#lg4FQ input[value=${pick}]`); if (x.exact) for (const [k, v] of Object.entries(x.exact)) await p.fill('#lg4F' + k, String(v)); await p.click('[data-lg4fit]'); await p.waitForTimeout(200); };
@@ -33,8 +34,9 @@ if (OUT) fs.mkdirSync(OUT, { recursive: true });
       await longevity(); const t = await ringName(); check(`${name}: the Longevity tile shows the same group, not "Not estimated yet"`, t.includes(band) && !/Not estimated/.test(t), t);
       const S1 = await store(); check(`${name}: kept once, on the screen it was typed on`, S1.fitage.length === 1 && !(S1.lg?.fitLog || []).length);
       await seed(); await viaDetail('unsure', { exact });
-      const d = await text('#lg4FitRes'); check(`${name}, Longevity details: ${v}, ${band}`, d.includes(v) && d.includes(band), d);
-      await screen(); const f = await text('#faResult'); check(`${name}: the Fitness Age screen shows the same result`, f.includes(v) && f.includes(band), f);
+      const d = await text('#lg4FitRes'); // 26 Dec 2026, deliberate (QK: extremely simple): the figure is on the saved record, not on the screen
+      check(`${name}, Longevity details: ${band} shown, ${v} saved`, d.includes(band) && !d.includes(v) && new RegExp(`"(?:raw|vo2|ecrf|value)":${v}`).test(JSON.stringify((await store()).lg.fitLog)), d + JSON.stringify((await store()).lg?.fitLog));
+      await screen(); const f = await text('#faResult'); check(`${name}: the Fitness Age screen shows the same result`, f.includes(band) && !f.includes(v), f);
       const S2 = await store(); check(`${name}: a private check is not copied into the shared list`, S2.fitage.length === 0 && S2.lg.fitLog.length === 1);
     }
     check('no whole-year age, no years-younger wording, on either screen', !/As one number|about \d{2}\b|years younger/.test(await text('#fitage')));
@@ -44,7 +46,7 @@ if (OUT) fs.mkdirSync(OUT, { recursive: true });
     // Correct: the date stays, one record. Delete: a second tap, then gone on both screens.
     const before = (await store()).fitage[0]; if (!(await p.isVisible('[data-fitedit]'))) await p.click('[data-fitchecks] summary'); await p.click('#faHistory [data-fitedit]'); check('Correct says which date is being corrected', /Correcting your check from/.test(await text('#faEditing')));
     await p.click('#faAct input[value=neither]'); await p.click('#faGo'); await p.waitForTimeout(200); const after = (await store()).fitage;
-    check('a correction keeps the date and the record, and changes the result', after.length === 1 && after[0].id === before.id && after[0].at === before.at && (await text('#faResult')).includes('47.2'), JSON.stringify(after));
+    check('a correction keeps the date and the record, and changes the result', after.length === 1 && after[0].id === before.id && after[0].at === before.at && after[0].vo2 === 47.2 && (await text('#faResult')).includes('40–49'), JSON.stringify(after));
     if (!(await p.isVisible('[data-fitdel]'))) await p.click('[data-fitchecks] summary'); await p.click('#faHistory [data-fitdel]'); check('Delete asks once more', await p.isVisible('[data-fitdel2]')); await p.click('[data-fitdel2]'); await p.waitForTimeout(200);
     await longevity(); check('a deleted check is gone on Longevity too', /Not estimated yet/.test(await ringName()), await ringName());
     // An old Yes: kept, dated, not shown as today's result.
@@ -54,8 +56,8 @@ if (OUT) fs.mkdirSync(OUT, { recursive: true });
     await p.click('#lg4FQ input[value=moderate]'); await p.click('[data-lg4fit]'); await p.waitForTimeout(200); const S3 = await store();
     check('confirming adds the answer to the same dated record', S3.fitage.length === 1 && S3.fitage[0].at === at && (await text('#lg4FitRes')).includes('30–39'), JSON.stringify(S3.fitage));
     // Hidden on one, hidden on both. Unsupported.
-    await screen(); await p.check('#faHide'); await longevity(); check('hidden on one screen is hidden on both', !(await p.$('#lgFour [data-lg4=fit]')) && !!(await p.$('#lgAll [data-lg4show=fit]')), await text('#lgFour'));
-    await p.evaluate(() => { document.querySelector('#lgAll').open = true; }); await p.click('#lgAll [data-lg4show=fit]'); await screen(); check('shown again on one screen is shown again on both', !(await p.isChecked('#faHide')) && (await text('#faResult')).includes('30–39'));
+    await screen(); await p.check('#faHide'); await longevity(); check('hidden on one screen is hidden on both', !(await ringName()) && !!(await p.$('#lgHidden [data-lg4show=fit]')), await text('#lgFour'));
+    await longevity(); await p.click('#lgHidden [data-lg4show=fit]'); await screen(); check('shown again on one screen is shown again on both', !(await p.isChecked('#faHide')) && (await text('#faResult')).includes('30–39'));
     { const prof = (await store()).profile, fit = (await store()).fitage; await seed({ profile: { ...prof, sex: 'female', age: 30, pregnant: true }, fitage: fit }); await screen(); const u = await text('#fitage');
       check('pregnancy: no form, no estimate, and it says why', /not used during pregnancy/.test(u) && !(await p.isVisible('#faGo')) && !/mL\/kg/.test(await text('#faResult')), u); await shot('03-unsupported', '#fitage'); await longevity(); check('pregnancy: the private screen agrees', !/30–39/.test(await text('#lgFour')), await text('#lgFour'));
       await seed({ profile: { ...prof, sex: 'male', age: 43 } }); }

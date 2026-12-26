@@ -76,11 +76,11 @@ export const TRUSTED_DRAFT = "I'm having a really hard time right now. Can you c
  */
 export const OPTIONS = Object.freeze([
   { id: 'help', label: 'I need help now', open: 'help', urgent: true },
-  { id: 'quiet', label: 'Write it down, just for me', open: 'journal' },
-  { id: 'ground', label: 'Ground myself for a minute (no breathing exercise)', open: 'grounding' },
+  { id: 'quiet', label: 'Write it down', open: 'journal' },
+  { id: 'ground', label: 'Ground myself', open: 'grounding' },
   { id: 'worry', label: 'Sort out a worry', open: 'worry' },
-  { id: 'step', label: 'One small next step', open: 'step' },
-  { id: 'rest', label: 'Rest. Nothing to do', open: 'rest' },
+  { id: 'step', label: 'One small step', open: 'step' },
+  { id: 'rest', label: 'Rest', open: 'rest' },
   { id: 'person', label: 'Reach someone I trust', open: 'person' },
 ]);
 export const SMALL_STEPS = Object.freeze(['Drink a glass of water', 'Step outside or open a window for two minutes', 'Wash your face with cool water', 'Send one message to someone you like', 'Put on one song you know well', 'Stand up and stretch your arms']);

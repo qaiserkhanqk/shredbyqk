@@ -10,15 +10,12 @@ import * as BIO from './biology.js';
 import * as LH from './lghome.js'; // Your next step, What changed, Your health records (15 Dec 2026)
 import { initBloods, renderBloods } from './bloods-ui.js';
 import { initFamily, renderFamily } from './family-ui.js';
-import * as GG from './gutguide.js';
 import { syncBpUrgent } from './lg-model.js';
 import { migrateAtStart, currentFit } from './lg-history.js';
 import { lgModel } from './lg-model.js';
 import { leadAction, withPrivateFit } from './lg-lead.js'; // 26 Dec 2026: one leading action for the whole page
 import { status as physStatus, physOn } from './lg-physical.js';
-import { stepGoal } from './evidence.js'; // the one step goal
-import { sleepNeed } from './health.js'; // the one sleep-by-age line
-import { lgOn, renderLgFour, openView, viewOpen, callsHTML, hiddenHTML, showResult } from './lg-ui.js'; // QK Longevity preview: four results (21 Dec 2026, default off) // Gut health row (18 Dec 2026)
+import { lgOn, renderLgFour, openView, viewOpen, callsHTML, hiddenHTML, showResult, homeRings } from './lg-ui.js'; // QK Longevity preview: four results (21 Dec 2026, default off) // Gut health row (18 Dec 2026)
 
 let X = null;
 const $ = q => document.querySelector(q);
@@ -47,22 +44,6 @@ export function sleepSpread(S, now = Date.now()) {
   const m = h.reduce((a, b) => a + b, 0) / h.length;
   return { sleepSdMin: Math.round(Math.sqrt(h.reduce((a, b) => a + (b - m) ** 2, 0) / (h.length - 1)) * 60), sleepNights: h.length };
 }
-/** "This week": up to three bars from what is already logged, against the goals the app already uses (QK, 26 Dec 2026:
- *  rings and bars, nothing extra). Nothing logged: no bar, never a zero that was not measured. Steps follow the one
- *  activity decision: while it closes steps there is no step goal to aim for. */
-export function weekBars(S, now = Date.now()) {
-  const out = [], bar = (id, label, have, goal, text, go) => out.push({ id, label, pct: Math.max(0, Math.min(100, Math.round(have / goal * 100))), text, go });
-  let steps = false; try { steps = activityGate(S, { now }).steps !== false; } catch { /* cannot be read: closed */ }
-  const g = stepGoal(S), avg = inputs(S, now).steps; if (steps && g.eligible && avg != null) bar('steps', 'Steps', avg, g.goal, Math.round(avg).toLocaleString('en-GB'), 'progress');
-  const n = sleepNeed(S.profile?.age, { minor: S.profile?.ageBand === 'under18' }), sl = DIN.sleepRecent(S, { now, days: 7 }); if (sl.n >= 3) bar('sleep', 'Sleep', sl.avg, n.minH, `${(Math.round(sl.avg * 10) / 10)} h`, 'sleep');
-  if (GG.GUIDE_FLAGS.gutGuide) { const w = GG.week(S, { now }); if (w.count) bar('plants', 'Plants', w.count, w.goal, `${w.count} of ${w.goal}`, null); }
-  return out;
-}
-function barsHTML(S) {
-  const xs = weekBars(S); if (!xs.length) return '';
-  return `<div class="card stack" id="lgBars"><span class="eyebrow">This week</span>${xs.map(b => `<button type="button" class="lg-bar" data-lgbar="${b.id}" ${b.go ? `data-go="${b.go}"` : 'data-gut="open"'}><span class="lg-bar-top"><b>${esc(b.label)}</b><span class="num">${esc(b.text)}</span></span><span class="lg-bar-track" aria-hidden="true"><i style="width:${b.pct}%"></i></span></button>`).join('')}</div>`;
-}
-
 /** 26 Dec 2026: see js/lg-history.js migrateAtStart. Repeatable; a phone that cannot save keeps what it had. */
 export const migrateLongevity = (S, save, stored) => { const r = migrateAtStart(S, save, { now: Date.now(), stored }); if (!r.ok) console.warn('longevity history: not moved yet'); return r; };
 /** 25 Dec 2026 (Digital Twin brief): re-read the blood pressure safety record once at start. True when it wrote
@@ -84,20 +65,38 @@ export function initLongevity(x) {
   });
 }
 export { renderBloods, renderFamily };
+/** Home's rings (js/scoreview.js): null while the four results are switched off. A tap opens the result here. */
+export const ringsForHome = S => (lgOn() ? homeRings(S) : null);
+export const openFromHome = key => openView(key, { home: true });
 
-/** Every check in one closed list: a name, its last value when there is one, and "Worth a look" when something is. */
-const recordHTML = r => `<button type="button" class="card bio-row${r.bio ? ' bio-tile' : ''}" ${r.act ? `data-lgact="${r.act}"` : `data-go="${r.go}"`}${r.bio ? ` data-bio="${r.bio}"` : ` data-rec="${r.id}"`}>
-    <span class="bio-top"><b>${esc(r.label)}</b>${r.look ? '<span class="small bio-look">Worth a look</span>' : ''}</span>
-    ${r.value ? `<span class="muted small">${esc(r.value)}</span>` : ''}<span class="chev" aria-hidden="true">›</span></button>`;
-// The list stays as the member left it while the page is redrawn. qk_unfold: the browser tests' switch for folds (js/ux-fold.js).
-let allOpen = (() => { try { return localStorage.getItem('qk_unfold') === '1' || localStorage.getItem('qk_openfolds') === '1'; } catch { return false; } })();
-function allHTML(S, tiles, four) {
-  const genes = tiles.find(t => t.id === 'genes'), rows = LH.records(tiles, S).filter(r => !(four && r.id === 'fitage')); // Fitness Age is a ring above
-  const h = rows.findIndex(r => r.id === 'hair'); if (h >= 0) rows.splice(h + 1, 0, { id: 'skinhair', bio: null, label: 'Skin and hair notes', go: 'skinhair' });
-  if (genes) { const f = rows.findIndex(r => r.id === 'family'); rows.splice(f >= 0 ? f + 1 : rows.length, 0, { id: 'genes', bio: 'genes', label: genes.title, go: genes.go }); }
-  if (four && physOn()) rows.push({ id: 'phys', bio: null, label: 'Physical check', act: 'phys' });
-  return `<details class="card" id="lgAll"${allOpen ? ' open' : ''}><summary><b>All checks</b>${rows.some(r => r.look) ? '<span class="small bio-look">Worth a look</span>' : ''}</summary><div class="bio-grid lg-records">${rows.map(recordHTML).join('')}${four ? hiddenHTML(S) : ''}</div></details>`;
+/* The assessments, as a longevity clinic lists them (QK, 26 Dec 2026: "skin, hair, gut... listed on top, because that is what
+   makes longevity"). One tile each: a picture, a name, and the last value or "Worth a look" when there is one. */
+const TILE = { // record id (js/lghome.js) or our own → short name, picture
+  bloods: ['Blood', '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>'],
+  sleep: ['Heart', '<path d="M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/>'],
+  skin: ['Skin', '<circle cx="12" cy="12" r="8"/><path d="M9 10h.01M15 10h.01M9 15c2 1.5 4 1.5 6 0"/>'],
+  hair: ['Hair', '<path d="M6 20V11a6 6 0 0 1 12 0v9M10 20v-8M14 20v-8"/>'],
+  gut: ['Gut', '<path d="M9 3v4c0 3-4 3-4 7a6 6 0 0 0 12 0c0-3-3-3-3-6 0-2 4-2 4 1"/>'],
+  braincheck: ['Brain', '<path d="M12 5a3 3 0 0 0-6 1 3 3 0 0 0-1 6 3 3 0 0 0 3 6 3 3 0 0 0 4 0 3 3 0 0 0 4 0 3 3 0 0 0 3-6 3 3 0 0 0-1-6 3 3 0 0 0-6-1zM12 5v13"/>'],
+  fit: ['Fitness', '<path d="M3 12h4l3-7 4 14 3-7h4"/>'],
+  met: ['Metabolic', '<circle cx="12" cy="13" r="8"/><path d="M12 13l3-4M8 3h8"/>'],
+  phys: ['Movement', '<circle cx="13" cy="4" r="2"/><path d="M12 8l-3 5 4 2v6M12 8l4 3M9 13l-3 6"/>'],
+  body: ['Body', '<circle cx="12" cy="4" r="2"/><path d="M7 9h10M12 7v7M12 14l-3 7M12 14l3 7"/>'],
+  senses: ['Eyes, ears, mouth', '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/>'],
+  family: ['Family', '<circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-4 3-6 6-6s6 2 6 6M15 14c4 0 6 2 6 5"/>'],
+  genes: ['Genes', '<path d="M7 3c0 6 10 6 10 12v6M17 3c0 6-10 6-10 12v6M8 6h8M8 18h8"/>'],
+  cycle: ['Cycle', '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 8 8"/>'],
+};
+const ORDER = Object.keys(TILE);
+/** Every assessment, in the order above. The private four open here (act); the rest open their own screen (go). */
+export function assessments(S, tiles, four) {
+  const rows = LH.records(tiles, S).filter(r => !(four && r.id === 'fitage')).map(r => (r.id === 'fitage' ? { ...r, id: 'fit' } : r)), genes = tiles.find(t => t.id === 'genes');
+  if (genes) rows.push({ id: 'genes', bio: 'genes', label: genes.title, go: genes.go });
+  if (four) { rows.push({ id: 'fit', label: 'Fitness', act: 'fit' }, { id: 'met', label: 'Metabolic health', act: 'met' }); if (physOn()) rows.push({ id: 'phys', label: 'Movement: a short physical check', act: 'phys' }); }
+  return rows.filter(r => TILE[r.id]).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 }
+const assessHTML = r => { const [name, d] = TILE[r.id], sub = r.look ? 'Worth a look' : r.value || '';
+  return `<button type="button" class="lg-as${r.look ? ' look' : ''}" ${r.act ? `data-lgact="${r.act}"` : `data-go="${r.go}"`}${r.bio ? ` data-bio="${r.bio}"` : ` data-rec="${r.id}"`} aria-label="${esc([r.label, sub].filter(Boolean).join('. '))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg><b>${esc(name)}</b>${sub ? `<span class="small">${esc(sub)}</span>` : ''}</button>`; };
 
 const leadOf = (S, m) => { const now = Date.now(), tz = S.profile?.tz || Intl.DateTimeFormat().resolvedOptions().timeZone; return leadAction({ S, m: m || lgModel(S, { now, tz }), tiles: BIO.tiles(S), phys: physStatus(S, { now, tz }), now }); };
 /** The next step: one line and one button. A reason only when something needs attention. Nothing to do: no card. */
@@ -108,21 +107,20 @@ function nextHTML(ns) {
       ${ns.call ? `<b>${esc(ns.cta)}</b>${callsHTML(X.S)}` : `<div class="row lg-next-btns"><button type="button" class="cta" id="lgNextBtn" ${ns.act ? `data-lgact="${esc(ns.act)}"` : `data-go="${esc(ns.go)}"`}>${esc(ns.cta)}</button>${ns.defer ? `<button type="button" class="linkbtn" id="lgNextLater" data-lgdefer="${esc(ns.id)}">Not now</button>` : ''}</div>`}</div>`;
 }
 /** After a save inside the four results: only the card above them is drawn again, so nothing typed elsewhere is lost. */
-function redrawNext() { const S = X.S, html = nextHTML(leadOf(S)), el = $('#lgNext'), host = $('#lgFourHost'); if (el) { if (html) el.outerHTML = html; else el.remove(); } else if (html && host) host.insertAdjacentHTML('beforebegin', html); }
+function redrawNext() { const S = X.S, html = nextHTML(leadOf(S)), el = $('#lgNext'), host = $('#lgFourHost'); if (el) { if (html) el.outerHTML = html; else el.remove(); } else if (html && host) host.insertAdjacentHTML('afterend', html); }
 
-/** 26 Dec 2026 (QK: "extremely simple, rings and bars, no extra anything"): safety alerts when there are any, one next
- *  step, four rings, this week's bars, and every check behind one row. What came off the page and why:
- *  docs/longevity/simple-screen-2026-12-26.md. */
+/** 26 Dec 2026 (QK): safety alerts when there are any, then the assessments, then at most one suggestion. Scores are on
+ *  Home, steps in Training. What moved and why: docs/longevity/simple-screen-2026-12-26.md. */
 export function renderLongevity() {
   const S = X.S, four = lgOn(), now = Date.now(), tz = S.profile?.tz || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const tiles = four ? withPrivateFit(BIO.tiles(S), currentFit(S, { now, tz })) : BIO.tiles(S);
-  const ns = four ? leadOf(S) : LH.startHere(tiles, { deferred: S.longevity?.deferred || {}, S });
-  $('#lgBio').innerHTML = `<div id="lgAlerts">${alertsHTML(S, { where: 'longevity' })}</div>${nextHTML(ns)}${barsHTML(S)}${allHTML(S, tiles, four)}
-    <p class="muted small" id="lgNote" style="margin:0">Estimates, not a diagnosis.</p>`;
-  $('#lgAll').addEventListener('toggle', e => { allOpen = e.target.open; });
+  const ns = four ? leadOf(S) : LH.startHere(tiles, { deferred: S.longevity?.deferred || {}, S }), first = ns?.defer === false, next = nextHTML(ns);
+  const hid = four ? hiddenHTML(S) : '';
+  $('#lgBio').innerHTML = `<div id="lgAlerts">${alertsHTML(S, { where: 'longevity' })}</div>${first ? next : ''}<div id="lgAssess" class="lg-assess" role="group" aria-label="Assessments">${assessments(S, tiles, four).map(assessHTML).join('')}</div>${first ? '' : next}
+    ${hid ? `<div id="lgHidden">${hid}</div>` : ''}<p class="muted small" id="lgNote" style="margin:0">Estimates, not a diagnosis.</p>`;
   if (four) {
     const host = document.createElement('div'); host.id = 'lgFourHost';
-    const anchor = $('#lgNext') || $('#lgAlerts'); anchor.after(host);
-    renderLgFour(host, { S, save: () => X.persist?.(), now: Date.now(), tz: S.profile?.tz, lead: m => leadOf(S, m), onDraw: redrawNext, camera: X.camera });
+    $('#lgAlerts').after(host);
+    renderLgFour(host, { S, save: () => X.persist?.(), now: Date.now(), tz: S.profile?.tz, lead: m => leadOf(S, m), go: id => X.go?.(id), onDraw: redrawNext, camera: X.camera });
   }
 }

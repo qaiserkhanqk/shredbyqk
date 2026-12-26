@@ -1,3 +1,4 @@
+// 26 Dec 2026, deliberate (QK: "all scores on the home page, Longevity is the assessments, extremely simple"): the assessments are tiles at the top of Longevity (#lgAssess), so nothing has to be opened first.
 // Bloods plan on screen. Sign-up's bloods step offers "I'll do it later" (complete brief 13 Dec 2026 §2); Home asks "Have recent blood
 // results?" as one of its daily questions and results go in on the Bloods page → the plan has the bloods changes and
 // the Home card says what changed (Why line, Undo); no results → the normal plan, and the reminder on day 7; "Don't
@@ -42,7 +43,7 @@ function reportPdf() {
     setS: f => p.evaluate(([k, f]) => { const S = JSON.parse(localStorage.getItem(k)); new Function('S', f)(S); localStorage.setItem(k, JSON.stringify(S)); }, [K, f]),
     tap: async s => { await p.click(s); await p.waitForTimeout(200); },
   });
-  const toBloods = async p => { await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.evaluate(() => { const d = document.querySelector('#lgAll'); if (d) d.open = true; }); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(500); };
+  const toBloods = async p => { await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(500); };
   // complete brief 13 Dec 2026 §2: Welcome → about you (name) → height and weight → route → usual week → goal →
   // training → food → optional health → bloods ("I'll do it later") → plan. Returns what the bloods step offered.
   const signUp = async p => {

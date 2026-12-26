@@ -40,7 +40,7 @@ fs.mkdirSync(OUT, { recursive: true });
     localStorage.setItem('shred_qk_v1', JSON.stringify(S)); localStorage.setItem('shred_lg_flags_v1', JSON.stringify(flags));
   }, [kind, flags]);
   const open = async () => { await p.goto('https://shred.local/'); await p.waitForTimeout(900); await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(700); };
-  const shot = async name => { const el = await p.$('#lgFour'); if (el) { await el.scrollIntoViewIfNeeded(); await el.screenshot({ path: path.join(OUT, `${name}.png`) }); } };
+  const shot = async name => { const el = await p.$('#lgBio'); if (el) { await el.scrollIntoViewIfNeeded(); await el.screenshot({ path: path.join(OUT, `${name}.png`) }); } };
   // 21 Dec 2026: tile headings are uppercased by CSS and innerText follows it, so heading checks use /i.
   // The disclaimer "not a diagnosis" is required wording, not a claim: it is removed before the check (21 Dec 2026).
   const clean = t => t.replace(/not a diagnosis/gi, '');
@@ -60,11 +60,13 @@ fs.mkdirSync(OUT, { recursive: true });
 
     // 26 Dec 2026, deliberate (QK: extremely simple Longevity): results are rings with a few words. The full sentence is each
     // ring's accessible name, so the checks below read the name as well as what is drawn.
-    const all = async () => (await text('#lgFour')) + '\n' + await p.evaluate(() => [...document.querySelectorAll('#lgFour .lg4-tile')].map(e => e.getAttribute('aria-label')).join('\n'));
+    // 26 Dec 2026, deliberate (QK: "all scores on the home page"): the four results are rings on Home now; Longevity lists the assessments.
+    const all = async () => { await p.click('.tabs [data-tab=today]'); await p.waitForFunction(() => !document.querySelector('#scoreCard [data-lgring]') || document.querySelector('#scoreCard [data-lgring] .num')?.textContent, null, { timeout: 20000 }); const t = await p.evaluate(() => [...document.querySelectorAll('#scoreCard [data-lgring]')].map(e => `${e.innerText.replace(/\s+/g, ' ')}\n${e.getAttribute('aria-label')}`).join('\n')); await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); return t; };
+    const ring = async k => { await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300); await p.click(`#scoreCard [data-lgring=${k}]`); await p.waitForTimeout(400); };
     // 1. Empty account.
     await seed('empty'); await open();
     let t = await all();
-    check('1 empty: four results card shows', await vis('#lgFour'), t);
+    check('1 empty: the four rings are on Home, the assessments on Longevity', (t.match(/:/g) || []).length >= 4 && await vis('#lgAssess'), t);
     check('1 empty: Biological Age says no blood results yet', /Biological Age[\s\S]*No blood results yet/i.test(t), t);
     check('1 empty: Fitness Age not estimated yet (never "1 of 5")', /Not estimated yet/.test(t) && !/1 of 5/.test(t), t);
     // 26 Dec 2026, deliberate change (Longevity brief, section 05): one leading action for the whole page, so the button that
@@ -83,15 +85,17 @@ fs.mkdirSync(OUT, { recursive: true });
     check('3 complete: Fitness Age shows an age group, Recovery a score', /age group|Above|Below/.test(t) && /Recovery Health:?\s*\d{1,3}\s*\/100/i.test(t), t);
     check('3 complete: metabolic shows k of 5 flagged', /\d of 5\s*flagged/.test(t), t);
     check('3 complete: wording rules', !BAD.test(clean(t)), clean(t).match(BAD)?.[0]); await shot('3-complete-panel');
-    const small = await p.evaluate(() => [...document.querySelectorAll('#lgFour button')].filter(b => { const r = b.getBoundingClientRect(); return r.width && r.height < 43.5; }).map(b => b.textContent.trim().slice(0, 30)));
+    const small = await p.evaluate(() => [...document.querySelectorAll('#lgBio button')].filter(b => { const r = b.getBoundingClientRect(); return r.width && r.height < 43.5; }).map(b => b.textContent.trim().slice(0, 30)));
     check('3 complete: every button at least 44 px tall', small.length === 0, small.join(' | '));
-    await p.click('[data-lg4=bio]'); await p.waitForTimeout(300); t = await text('#lgFour');
+    await ring('bio'); t = await text('#lgFour');
     check('3 detail: compares age on the sample date with the estimate', /Age on 10 Dec 2026[\s\S]*50[\s\S]*Blood-based estimate[\s\S]*46/.test(t), t);
     // 26 Dec 2026, deliberate (QK: extremely simple Longevity): no method, study or source on the screen; one line says what these are.
     check('3 detail: no sources or method notes; the page still says it is an estimate, not a diagnosis', !/PMID|study|research|How it works|method/i.test(t) && /Estimates, not a diagnosis/.test(await text('#lgBio')), t);
     check('3 detail: focus moves to the heading', await p.evaluate(() => document.activeElement?.tagName === 'H2'));
     await p.click('[data-lg4back]'); await p.waitForTimeout(250);
-    check('3 back: focus returns to the Biological Age tile', await p.evaluate(() => document.activeElement?.dataset?.lg4 === 'bio'));
+    check('3 back: a result opened from Home goes back to Home', await p.evaluate(() => document.querySelector('.screen.on')?.id) === 'today');
+    await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.click('#lgAssess [data-lgact=fit]'); await p.waitForTimeout(300); await p.click('[data-lg4back]'); await p.waitForTimeout(250);
+    check('3 back: a result opened from a tile returns the focus to that tile', await p.evaluate(() => document.activeElement?.dataset?.lgact === 'fit' && document.querySelector('.screen.on')?.id === 'longevity'));
 
     // 4. Conflicting signals: a reassuring age next to three flagged metabolic checks and a hard week.
     await seed('conflict'); await open(); t = await all();
@@ -107,16 +111,17 @@ fs.mkdirSync(OUT, { recursive: true });
     check('urgent: the next action is the urgent one', /See what to do/.test(await text('#lgNext')), await text('#lgNext'));
 
     // 5. Hidden result, then restore.
-    await seed('hidden'); await open(); t = await text('#lgFour');
-    check('5 hidden: no Biological Age tile, a restore link', !(await p.$('[data-lg4=bio]')) && !!(await p.$('#lgAll [data-lg4show=bio]')), t); await shot('5-hidden-result');
-    await p.evaluate(() => { document.querySelector('#lgAll').open = true; }); await p.click('[data-lg4show=bio]'); await p.waitForTimeout(300);
-    check('5 restore: Biological Age is back', !!(await p.$('[data-lg4=bio]')));
+    await seed('hidden'); await open(); t = await all();
+    check('5 hidden: no Biological Age ring, a restore link', !(await p.$('#scoreCard [data-lgring=bio]')) && !!(await p.$('#lgHidden [data-lg4show=bio]')), t); await shot('5-hidden-result');
+    await p.click('[data-lg4show=bio]'); await p.waitForTimeout(300); await all();
+    check('5 restore: Biological Age is back', !!(await p.$('#scoreCard [data-lgring=bio]')));
 
     // 6 and 7. 26 Dec 2026, deliberate (QK: extremely simple Longevity): the DNA report demo and the month summary left the
     // screen. Their rules stay tested in tests/specialist.test.mjs and tests/lg-lead-month.test.mjs.
-    await seed('month'); await open(); const page = await p.evaluate(() => { const s = document.querySelector('#longevity'), seen = [...s.querySelectorAll('button, a, summary')].filter(e => e.offsetParent && !e.closest('#lgAll .lg-records')); return { n: seen.length, words: s.innerText.split(/\s+/).length, gone: ['#lgMonth', '#lg4Spec', '#lgChanged', '#lgLever', '#lgPicture', '#faSettings'].filter(q => s.querySelector(q)) }; });
+    await seed('month'); await open(); const page = await p.evaluate(() => { const s = document.querySelector('#longevity'), seen = [...s.querySelectorAll('button, a, summary')].filter(e => e.offsetParent && !e.closest('#lgAssess')); return { n: seen.length, words: s.innerText.split(/\s+/).length, gone: ['#lgMonth', '#lg4Spec', '#lgChanged', '#lgLever', '#lgPicture', '#faSettings'].filter(q => s.querySelector(q)) }; });
     check('simple: at most 11 things to tap, few words, nothing extra', page.n <= 11 && page.gone.length === 0, JSON.stringify(page));
-    await p.click('[data-lg4=bio]'); await p.waitForTimeout(200); check('simple: an open result has the page to itself', !(await vis('#lgAll')) && !(await vis('#lgBars')));
+    check('assessments: skin, hair, gut, blood and the rest are listed at the top, nothing to open first', await p.evaluate(() => { const t = document.querySelector('#lgAssess').innerText; return ['Blood', 'Heart', 'Skin', 'Hair', 'Gut', 'Brain'].every(x => t.includes(x)) && !document.querySelector('#lgAssess').closest('details'); }));
+    await ring('bio'); check('simple: an open result has the page to itself', !(await vis('#lgAssess')) && !(await vis('#lgNext')));
 
     check('no page errors', errs.length === 0, errs.join(' | '));
   } catch (e) { check('test ran', false, e.stack); }
