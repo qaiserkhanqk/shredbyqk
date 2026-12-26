@@ -88,6 +88,12 @@ const frame = (p, sel) => p.$eval(sel + ' .st4d-cv', c => c.toDataURL('image/png
 const elShot = async (p, sel) => 'data:image/png;base64,' + (await (await p.$(sel + ' .st4d-cv')).screenshot()).toString('base64');
 async function scrubTo(p, sel, f) { await p.$eval(sel + ' [data-4d=scrub]', (r, v) => { r.value = String(v); r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); }, Math.round(f * 1000)); await wait(p, 120); }
 
+// 26 Dec 2026, deliberate (QK: extremely simple Mind): ratings, week and the nerve cell sit in one closed "Focus and energy" fold on the Brain side. Opened here by the same two taps a member makes.
+const brainFold = async p => {
+  await p.click('.mind-seg [data-mindview=brain]'); await wait(p, 400);
+  if (!(await p.$eval('#brain .st-brain-more', d => d.open))) { await p.click('#brain .st-brain-more > summary'); await wait(p, 300); }
+};
+
 (async () => {
   const b = await launch({ chromiumArgs: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const stats = {};
@@ -202,6 +208,7 @@ async function scrubTo(p, sel, f) { await p.$eval(sel + ' [data-4d=scrub]', (r, 
     /* ---------- Brain ---------- */
     await go(p, 'brain', 'tab'); await p.waitForSelector('#brain > [data-st-health] [data-st=focus-said]', { timeout: 15000 }).catch(() => {});
     check('brain: "Not rated today" before a rating', /Not rated today/.test(await text(p, '[data-st=focus-said]')), await text(p, '[data-st=focus-said]'));
+    await brainFold(p);
     const heroBefore = await p.$eval('[data-st=brain-hero]', e => e.innerHTML);
     await p.click('[data-focus="8"]'); await wait(p, 200);
     check('brain: "You rated focus 8"', await text(p, '[data-st=focus-said]') === 'You rated focus 8', await text(p, '[data-st=focus-said]'));
@@ -225,7 +232,7 @@ async function scrubTo(p, sel, f) { await p.$eval(sel + ' [data-4d=scrub]', (r, 
     await p.click('#brain > [data-st-health] [data-stgo=help]'); await wait(p, 300);
     check('brain: Help now opens the help screen', await screen(p) === 'help', await screen(p));
     // Neuron: never driven by ratings.
-    await go(p, 'brain', 'tab'); await wait(p, 400); await p.click('[data-st=neuron]'); await wait(p, 900);
+    await go(p, 'brain', 'tab'); await wait(p, 400); await brainFold(p); await p.click('[data-st=neuron]'); await wait(p, 900);
     const N = '[data-st4d=neuron]';
     await scrubTo(p, N, 0.3); const n1 = await frame(p, N);
     await p.click('[data-focus="2"]').catch(() => {}); await wait(p, 300);

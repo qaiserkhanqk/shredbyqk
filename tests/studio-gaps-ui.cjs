@@ -397,6 +397,8 @@ async function q0seedRehab(p) {
     await go(q, 'brain', 700);
     const ckBtn = await q.$('#brain [data-askqk^="checkin:"]');
     check('Ask Muhammad: Mind offers it on today\'s check-in, by day only', !!ckBtn && /^checkin:\d{4}-\d{2}-\d{2}$/.test(await ckBtn.getAttribute('data-askqk')), ckBtn ? await ckBtn.getAttribute('data-askqk') : 'none');
+    // 26 Dec 2026, deliberate (QK: extremely simple Mind): it sits in the closed "Focus and energy" fold on the Brain side, so open that as a member does.
+    if (ckBtn) { await q.click('.mind-seg [data-mindview=brain]'); await wait(q, 400); if (!(await q.$eval('#brain .st-brain-more', d => d.open))) await q.click('#brain .st-brain-more > summary'); await wait(q, 300); }
     if (ckBtn) { const a = await askOpen('#brain [data-askqk^="checkin:"]'); check('Ask Muhammad (check-in): asks before reading a private record', a.kind === 'checkin' && a.status === 'needs-permission', JSON.stringify(a)); await askBack(); }
     // Workout: a set logged (rest timer running), a weight typed, then Ask Muhammad about last time and back.
     await q.evaluate(() => { const ids = (window.__shred.dayItems() || []).map(x => x[0]); window.__shred.openWorkLog(ids); }); await wait(q, 700);
