@@ -9,6 +9,7 @@
 //
 // host = { S, persist, go(tabId), toast, lib, persona (owner preview id or null), anatomyOn(), openAnat(ctx),
 //          rehab() → { area, side } | null }. Nothing here sends anything anywhere: openReview only opens an existing screen.
+import { applyView } from '../mindview.js';
 import { bodyReviewOn, twinLabOn, readProtoFlags } from '../proto-flags.js';
 import { sleepByWakeDay, pickSleepSource } from '../daily-inputs.js';
 import { summaryLines } from '../brain-report.js';
@@ -150,7 +151,7 @@ function render(host, body, controller) {
   const lastGroups = [...ctx.sessions].reverse().find(s => s.groups.length)?.groups || [];
   const opts = {
     coaching: coaching(host, ctx.sessions, ctx.day), anatomy: anatomyFor(host, ctx.sessions), replayWhy: MOVE_WHY,
-    onNav: id => { close(); host.go(id); },
+    onNav: id => { close(); if (id === 'brain') wanted = Date.now(); host.go(id); }, // 'brain' is only ever the practice shortcut
     onAnatomy: id => {
       if (id === 'rehab') { const r = host.rehab?.(); return r ? host.openAnat({ feature: 'rehab', joint: r.area, side: r.side }) : undefined; }
       if (id === 'muscles') return host.openAnat({ feature: 'gym', muscles: lastGroups.map(g => (g === 'Arms' ? 'Biceps' : g)) });
@@ -249,13 +250,26 @@ export function doneContext(host, workoutId) {
 }
 
 /* ---------- Mind ---------- */
-let practiceOff = null;
+let practiceOff = null, wanted = 0, shown = false;
+/** 26 Dec 2026 (Mind and Twin brief, item 5): the shortcut opens Brain Optimisation for this visit only. The view the
+ *  person last chose is not changed; brainLeave puts it back. Start gets the focus once and nothing starts by itself. */
+function showPractice(box) {
+  const due = Date.now() - wanted < 60000; wanted = 0; if (!due) return; // [J] a shortcut held up by the phone lock for over a minute is forgotten
+  applyView('brain'); shown = true;
+  const go = box.querySelector('#twp-go'), card = go?.closest('[data-twin-practice]'); if (!card) return;
+  const land = () => card.scrollIntoView({ block: 'center' });
+  go.focus({ preventScroll: true }); land();
+  // The cards above are still being drawn: keep the practice in place for a moment, unless the person moves first.
+  const ro = globalThis.ResizeObserver ? new ResizeObserver(() => (document.activeElement === go ? land() : stop())) : null, evs = ['pointerdown', 'wheel', 'touchstart', 'keydown'];
+  const stop = () => { ro?.disconnect(); clearTimeout(t); evs.forEach(e => removeEventListener(e, stop, true)); }, t = setTimeout(stop, 1500);
+  ro?.observe(box); evs.forEach(e => addEventListener(e, stop, { capture: true, passive: true }));
+}
 export function brainCard(host) {
   practiceOff?.(); practiceOff = null;
   // 23 Dec 2026 (ease): the attention practice sits in Brain Optimisation, with the other brain tasks. It used to hang
   // under both views and made Mental Health a screen longer.
   const box = document.getElementById('mindBrain') || document.getElementById('brain');
   if (!box || !bodyReviewOn(host.S)) return;
-  practiceOff = mountPractice(box);
+  practiceOff = mountPractice(box); showPractice(box);
 }
-export function brainLeave() { practiceOff?.(); practiceOff = null; }
+export function brainLeave() { practiceOff?.(); practiceOff = null; if (shown) { shown = false; applyView(); } }

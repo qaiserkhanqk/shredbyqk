@@ -3,7 +3,7 @@
 // A 7-day and 30-day chart, and, from 14 logged days, "patterns": mood on training days vs other days, and after
 // short vs normal sleep. These are patterns in the person's own log with the number of days behind them, never causes.
 // Three days in a row on the lowest face → a gentle card from Muhammad with the crisis numbers (js/safety.js).
-// Stored in S.moodLog = [{ day: 'YYYY-MM-DD', at, edited?, mood: 1–5, energy?: 1–3, note?: string }], one per day.
+// Stored in S.moodLog = [{ day: 'YYYY-MM-DD', at, edited?, moodAt?, mood: 1–5, energy?: 1–3, note?: string }], one per day.
 // It is part of S, so it is in the backup file and removed by "Delete all my data". The note never leaves the phone:
 // the coach link gets only forSync() (a count of low days in a row), through careSummary in js/dash.js.
 // Pure; tests/mood.test.mjs. Screen: js/moodui.js.
@@ -43,6 +43,8 @@ export function logMood(log, { mood, energy, note } = {}, now = Date.now()) {
   if (!okMood(m)) return list;
   const e = { day: k, at: prev?.at ?? now, mood: m };
   if (prev) e.edited = now;
+  // 26 Dec 2026: when the face itself was changed. `edited` also moves for a note or energy, which is nobody else's business.
+  const ch = prev && m !== prev.mood ? now : prev?.moodAt; if (Number.isFinite(ch)) e.moodAt = ch;
   const en = energy === undefined ? prev?.energy : energy;
   if (okEnergy(en)) e.energy = en;
   const nt = note === undefined ? prev?.note : cleanNote(note);

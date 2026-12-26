@@ -7107,7 +7107,7 @@ function joinedFacts(now, d, raw, shown, full, brain, tc) {
     let sleep, meals, mood, plannedMeal;
     if (permission.cats.sleep) { try { const sl = DIN.sleepByWakeDay(S, { now }), n = sl.days.find(x => x.day === k); sleep = n?.h != null ? { hours: n.h, source: n.src === 'reported' && n.deviceCopy ? 'recorded' : n.src, at: n.at ?? null } : null; } catch { sleep = undefined; } }
     if (permission.cats.food) { try { meals = mealsLoggedToday(); } catch { meals = undefined; } try { plannedMeal = weekMealNow(); } catch { plannedMeal = undefined; } } // the week's next meal (brief 02): only with the member's food permission
-    if (permission.cats.mind) { try { const m = DIN.moodByDay(S.moodLog, { now }).moods.find(x => x.day === k); mood = m ? { score: m.mood, at: m.at ?? now } : null; } catch { mood = undefined; } }
+    if (permission.cats.mind) { try { const m = DIN.moodByDay(S.moodLog, { now }).moods.find(x => x.day === k); mood = m ? { score: m.mood, at: m.at, changedAt: m.changedAt } : null; } catch { mood = undefined; } }
     // 26 Dec 2026 (launch audit T19): water as it is stored (250 ml units). Never logged today is unknown, not zero.
     const wu = permission.cats.food ? S.food?.water?.[k] : undefined, water = !permission.cats.food ? undefined : Number.isFinite(wu) && wu >= 0 ? { units: wu } : null;
     const ex = S.opps?.ex?.[k];
@@ -10057,7 +10057,7 @@ document.addEventListener('click', async e => {
    brief §04-§06; js/studio-home.js). Gate closed: nothing here runs and nothing is loaded. The Studio block calls these
    classic functions, so routing, consent, safety flows, undo and duplicate guards stay the classic ones. ---------- */
 function studioHealthRoute(id) {
-  const ctx = { S, persist: () => persist(), tab: (to, how) => tab(to, how), toast: m2 => toast(m2) };
+  const ctx = { S, live: () => BRK.accountOf(S), persist: () => persist(), tab: (to, how) => tab(to, how), toast: m2 => toast(m2) };
   if (stHealthMod) { try { stHealthMod.studioHealth(id, ctx); } catch (e) { console.warn('studio health', e); } return; }
   (stHealthLoad ||= import('./studio-health.js')).then(m => { stHealthMod = m; const on = $('.screen.on')?.id; if (on === id) m.studioHealth(id, ctx); }).catch(e => { stHealthLoad = null; console.warn('studio health', e); });
 }

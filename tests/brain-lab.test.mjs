@@ -31,11 +31,17 @@ const seeded = (seed = 1) => () => (seed = (seed * 16807) % 2147483647) / 214748
   check('pvt: waits are 2–10 s and vary', waits.every(w => w >= 2000 && w <= 10000) && Math.max(...waits) - Math.min(...waits) > 6000);
   check('pvt: same seed → same waits', JSON.stringify(Array.from({ length: 5 }, (r => () => B.pvtWait(r))(seeded(8)))) === JSON.stringify(Array.from({ length: 5 }, (r => () => B.pvtWait(r))(seeded(8)))));
   const s = B.pvtScore([250, 300, 280, 620, null, 60, 5000, 310]);
-  check('pvt: median of valid taps', s.median === 305, `${s.median}`);
+  // 26 Dec 2026 (Mind and Twin brief, item 2), changed on purpose: this used to expect n = 6 and median 305, because the
+  // 5000 (nobody tapped) was scored as a 5-second tap. A missed cue is now a miss: five valid taps, median 300, and it
+  // still counts as a lapse, so the two lapses stand. Slow taps and misses are also checked one by one.
+  check('pvt: median of valid taps', s.median === 300, `${s.median}`);
   check('pvt: lapses = slower than 500 ms, including no tap', s.lapses === 2);
-  check('pvt: false starts = early taps and sub-100 ms guesses', s.falseStarts === 2 && s.n === 6);
+  check('pvt: one genuinely slow tap and one missed cue', s.slow === 1 && s.missed === 1);
+  check('pvt: false starts = early taps and sub-100 ms guesses', s.falseStarts === 2 && s.n === 5);
   check('pvt: exactly 500 ms is not a lapse', B.pvtScore([500]).lapses === 0 && B.pvtScore([501]).lapses === 1);
-  check('pvt: only false starts → no median, score 0', B.pvtScore([null, null]).median == null && B.pvtScore([null]).score === 0);
+  // 26 Dec 2026, changed on purpose: the score was 0 here, which other screens read as a real (worst) score. No valid tap
+  // now means no score at all.
+  check('pvt: only false starts → no median and no score', B.pvtScore([null, null]).median == null && B.pvtScore([null]).score === null);
   check('pvt: lapses and false starts lower the score', B.pvtScore([300, 300, 300]).score > B.pvtScore([300, 300, 300, 700]).score && B.pvtScore([300, 300]).score > B.pvtScore([300, 300, null]).score);
   const g = (d, median, lapses = 0) => ({ game: 'pvt', at: NOW - d * DAY, median, lapses });
   check('pvt trend: first check is a baseline', B.pvtTrend([g(0, 300)], NOW).verdict === 'baseline' && B.pvtTrend([], NOW).last == null);

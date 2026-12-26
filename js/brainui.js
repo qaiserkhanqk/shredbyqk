@@ -2,6 +2,7 @@
 // the reaction and attention lab, mind tools (worry time, grounding), Quran memorisation with spaced review, Sukoon,
 // and 2-minute lessons. Logic lives in js/brain.js and js/mind.js.
 import * as B from './brain.js';
+import { MIND, stamp, realGame, realGames } from './alertness.js';
 import * as M from './mind.js';
 import * as RF from './reflect.js';
 import { distressed } from './mood.js';
@@ -123,7 +124,7 @@ export async function renderBrain() {
   const lastTrack = [...b.games].filter(g => g.game === 'track').sort((x, y) => y.at - x.at)[0];
   const gameBest = { lights: best.lights != null ? `Best ${b.games.filter(g => g.game === 'lights' && g.best).reduce((m, g) => Math.min(m, g.best), 9999)} ms` : 'New', batak: best.batak != null ? `Best ${best.batak} hits` : 'New', track: best.track != null ? `Level ${lastTrack.score} · best ${best.track}` : 'New', speed: lastSpeed ? `Level ${lastSpeed.level}` : 'New', grid: best.grid ? `Best ${best.grid}` : 'New', clash: best.clash != null ? `Best ${best.clash}` : 'New', order: best.order != null ? `Best ${best.order}` : 'New' };
   // Lab tiles: the last result of each task (these are not .game-card, they sit in their own list).
-  const lastOf = id => [...b.games].filter(g => g.game === id).sort((x, y) => y.at - x.at)[0];
+  const lastOf = id => [...b.games].filter(g => g.game === id && realGame(g)).sort((x, y) => y.at - x.at)[0];
   const labLast = { pvt: g => `Last: median ${g.median} ms, ${g.lapses} lapse${g.lapses === 1 ? '' : 's'}`, gonogo: g => `Last: ${g.meanRT ?? '–'} ms, ${g.commissions} red tap${g.commissions === 1 ? '' : 's'}`, choice: g => `Last: ${g.meanRT ?? '–'} ms, ${g.accuracy}% right`,
     edge: g => `Last: ${g.hits} hits, ${g.centrePct ?? '–'}% of stars`, timing: g => `Last: off by ${g.meanAbs} ms`, nback: g => `Last: ${g.n}-back, ${g.net} of 100` };
   const pvtNow = B.pvtDue(b.games, now);
@@ -133,7 +134,7 @@ export async function renderBrain() {
   const wasOpen = new Set([...el.querySelectorAll('details[open]'), ...(host ? host.querySelectorAll('details[open]') : [])].map(d => d.id)); // a redraw keeps open folds open
   // "Done for today" shows one result in context (launch brief §06): the latest thing finished today, nothing more.
   const todayKey = new Date(now).toDateString();
-  const doneToday = [...b.games, ...b.drills].filter(x => new Date(x.at).toDateString() === todayKey).sort((x, y) => y.at - x.at)[0];
+  const doneToday = [...realGames(b.games), ...b.drills].filter(x => new Date(x.at).toDateString() === todayKey).sort((x, y) => y.at - x.at)[0];
   const doneName = doneToday && (doneToday.kind === 'speed' ? 'Speed Flash' : (B.GAMES.find(g => g.id === doneToday.game) || B.LAB.find(g => g.id === doneToday.game))?.name);
   const doneLine = doneToday && doneName ? `Today: ${doneName}${labLast[doneToday.game] ? ` · ${labLast[doneToday.game](doneToday).replace(/^Last: /, '')}` : doneToday.kind === 'speed' && doneToday.level ? ` · level ${doneToday.level}` : ''}.` : '';
   // Mental Health part of Mind (launch brief §06): worry time, grounding, gratitude, journal, imagery.
@@ -500,7 +501,7 @@ const LAB_IC = {
 const capWait = ms => Math.min(ms, globalThis.__shredLabMaxWait || Infinity);
 const labTrials = n => globalThis.__shredLabTrials || n;
 const claim = id => `<p class="muted small" style="margin:0">${esc(B.LAB.find(g => g.id === id).claim)}</p>`;
-const saveGame = rec => { brain().games.push({ at: Date.now(), ...rec }); ctx.persist(); };
+const saveGame = rec => { brain().games.push({ at: Date.now(), ...rec }); return ctx.persist() !== false; };
 const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const againDone = (id, again, word = 'Again') => { $(`#${id}Again`).onclick = again; $(`#${id}Fin`).onclick = closeOverlay; };
 const endRow = (id, word = 'Again') => `<div class="btn-row"><button class="ghost" type="button" id="${id}Again">${word}</button><button class="cta" type="button" id="${id}Fin">Done</button></div>`;
@@ -520,7 +521,7 @@ function lastSleep() {
 
 /* Alertness check (PVT) */
 function startPvt() {
-  const ss = session(), before = B.pvtTrend(brain().games);
+  const ss = session(), before = B.pvtTrend(brain().games), owner = ctx.S.ownerUid || 'local';
   let trials = [], state = 'intro', sigAt = 0, endAt = 0, secs = B.PVT.seconds, waitT = null, outT = null;
   openOverlay('Alertness check', `
     <div class="stack" id="pvIntro">
@@ -544,7 +545,7 @@ function startPvt() {
       state = 'sig'; sigAt = performance.now(); paint(true);
       const tick = () => { if (!ss.alive || state !== 'sig') return; pad.textContent = String(Math.round(performance.now() - sigAt)); requestAnimationFrame(tick); };
       tick();
-      outT = ss.later(() => { if (state === 'sig') record(B.PVT.timeoutMs, 'No tap'); }, B.PVT.timeoutMs);
+      outT = ss.later(() => { if (state === 'sig') record({ type: 'miss' }, 'No tap'); }, B.PVT.timeoutMs);
     }, capWait(B.pvtWait()));
   }
   function record(rt, text) {
@@ -559,24 +560,36 @@ function startPvt() {
     secs = globalThis.__shredPvtSeconds || +btn.dataset.pv; endAt = performance.now() + secs * 1000;
     $('#pvIntro').hidden = true; pad.hidden = false; line.hidden = false; status(); arm(); clock();
   });
+  // Leaving the app or locking the phone ends the run (26 Dec 2026): nobody could have answered. Nothing is saved.
+  const left = () => {
+    if (!ss.alive || state === 'done') return document.removeEventListener('visibilitychange', left);
+    if (!document.hidden || state === 'intro') return;
+    document.removeEventListener('visibilitychange', left); ss.alive = false; ss.timers.forEach(clearTimeout); state = 'done'; pad.hidden = true; line.hidden = true; $('#bpClock').textContent = '';
+    $('#pvEnd').innerHTML = `<div class="stack"><h2 class="display h2" style="margin:0">Check stopped</h2><p style="margin:0">You left the app, so nothing was saved.</p>${endRow('pv', 'Try again')}</div>`;
+    againDone('pv', startPvt);
+  };
+  document.addEventListener('visibilitychange', left);
   function finish() {
-    state = 'done'; pad.hidden = true; line.hidden = true; $('#bpClock').textContent = '';
+    state = 'done'; pad.hidden = true; line.hidden = true; $('#bpClock').textContent = ''; document.removeEventListener('visibilitychange', left);
+    if ((ctx.S.ownerUid || 'local') !== owner) return closeOverlay(); // another account is signed in now: this run is not theirs
     const s = B.pvtScore(trials);
     if (s.median == null) {
       $('#pvEnd').innerHTML = `<div class="stack"><h2 class="display h2" style="margin:0">No clean taps</h2><p style="margin:0">Wait for the counter, then tap. Try again when you're ready.</p>${endRow('pv', 'Try again')}</div>`;
       return againDone('pv', startPvt);
     }
-    saveGame({ game: 'pvt', score: s.score, median: s.median, mean: s.mean, lapses: s.lapses, falseStarts: s.falseStarts, n: s.n, secs });
+    const at = Date.now();
+    if (!saveGame({ game: 'pvt', at, score: s.score, median: s.median, mean: s.mean, lapses: s.lapses, slow: s.slow, missed: s.missed, attempted: s.attempted, falseStarts: s.falseStarts, n: s.n, ...stamp(MIND, { secs, at }) })) ctx.toast('This result could not be saved on this phone.');
     const t = B.pvtTrend(brain().games), sleep = lastSleep();
     // A measurement for her own interest only (13 Dec 2026 review, mind.md M05): no sleep verdict, no training advice.
-    const verdict = t.verdict === 'baseline' ? `Building your baseline: checks on ${B.PVT_BASE_DAYS + 1} different days in the last two weeks are needed before a comparison (${t.days.length} so far). Extra checks on the same day don't add a day.`
-      : t.verdict === 'slower' ? `${t.delta} ms slower than your usual, which is more than your normal day-to-day spread. It doesn't change your training.`
-      : t.verdict === 'faster' ? `${-t.delta} ms faster than your usual, which is more than your normal day-to-day spread.` : `About your usual${t.delta ? ` (${Math.abs(t.delta)} ms ${t.delta > 0 ? 'slower' : 'faster'}, inside your normal day-to-day spread)` : ''}.`;
+    const known = t.noise != null ? ', which is more than your normal day-to-day spread' : ' so far'; // under 4 earlier days the spread is not known, so it is not claimed
+    const verdict = t.verdict === 'baseline' ? `Building your baseline: checks on ${B.PVT_BASE_DAYS + 1} different days in the last two weeks, at the same length, are needed before a comparison (${t.days.length} so far). Extra checks on the same day don't add a day.`
+      : t.verdict === 'slower' ? `${t.delta} ms slower than your usual${known}. It doesn't change your training.`
+      : t.verdict === 'faster' ? `${-t.delta} ms faster than your usual${known}.` : `About your usual${t.delta ? ` (${Math.abs(t.delta)} ms ${t.delta > 0 ? 'slower' : 'faster'}${t.noise != null ? ', inside your normal day-to-day spread' : ''})` : ''}.`;
     // The person's own test-to-test noise, shown so a small difference is not read as news (14 Dec 2026 5/5 work, mind and support).
     const noiseLine = t.verdict === 'baseline' ? '' : t.noise != null ? `Your checks usually move by about ±${Math.max(t.noise, 1)} ms from one day to the next. A difference under ${t.band} ms is treated as no change.`
       : `Not enough days yet to know your own day-to-day spread (4 earlier days are needed), so a difference under ${t.band} ms is treated as no change.`;
     $('#pvEnd').innerHTML = `<div class="stack"><span class="eyebrow">Today's alertness check</span><h2 class="display h2" style="margin:0">Median ${s.median} ms</h2>
-      <div class="kv"><span>Median reaction time</span><span class="num">${s.median} ms</span><span>Lapses (slower than 500 ms)</span><span class="num">${s.lapses}</span><span>False starts</span><span class="num">${s.falseStarts}</span><span>Taps counted</span><span class="num">${s.n}</span>${t.usual != null ? `<span>Your usual</span><span class="num">${t.usual} ms</span>` : ''}${sleep ? `<span>Sleep you logged</span><span class="num">${sleep} h</span>` : ''}</div>
+      <div class="kv"><span>Median reaction time</span><span class="num">${s.median} ms</span><span>Lapses (slower than 500 ms)</span><span class="num">${s.slow}</span><span>No tap</span><span class="num">${s.missed}</span><span>False starts</span><span class="num">${s.falseStarts}</span><span>Taps counted</span><span class="num">${s.n}</span>${t.usual != null ? `<span>Your usual</span><span class="num">${t.usual} ms</span>` : ''}${sleep ? `<span>Sleep you logged</span><span class="num">${sleep} h</span>` : ''}</div>
       <p style="margin:0">${esc(verdict)}</p>
       ${noiseLine ? `<p class="small" id="pvNoise" style="margin:0">${esc(noiseLine)}</p>` : ''}
       ${t.days.length > 1 ? `<div><span class="eyebrow">Your last checks</span><div class="lo-times" id="pvTrend" style="justify-content:flex-start;margin-top:6px">${t.days.slice(-7).map(d => `<span>${new Date(d.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}: ${d.median} ms${d.lapses ? `, ${d.lapses} lapse${d.lapses === 1 ? '' : 's'}` : ''}</span>`).join('')}</div></div>` : ''}

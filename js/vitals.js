@@ -1,5 +1,6 @@
 // Body check: heart rate and HRV from a fingertip on the phone camera, and a 3-minute alertness test.
 // Everything stays on the phone. Maths lives in hr.js (unit tested); this file is the camera, timing and screens.
+import { VITALS, stamp } from './alertness.js';
 import { col } from './theme.js';
 import { readProtoFlags } from './proto-flags.js';
 import { createBeatFinder } from './heartbeat.js';
@@ -8,7 +9,7 @@ import { heartState, heartTiles, heartPlan } from './heartplan.js';
 import { planHTML, resultHTML, holdActivity } from './longevity-plan.js';
 // The larger replay heart on the result screen (js/heart3d.js replay), stopped when the result closes.
 let replayHeart = null;
-import { fingerOn, fingerCheck, placementScore, FINGER_SPOT, fingerSpot, torchSaturated, ppgHeartRate, ppgHrv, ppgBest, signalQuality, rollingHrv, fitCorrection, applyCorrection, validationCsv, MIN_PAIRS, vsBaseline, pvtScore, nextDelay, PVT } from './hr.js';
+import { fingerOn, fingerCheck, placementScore, FINGER_SPOT, fingerSpot, torchSaturated, ppgHeartRate, ppgHrv, ppgBest, signalQuality, rollingHrv, fitCorrection, applyCorrection, validationCsv, MIN_PAIRS, vsBaseline, pvtScore, pvtCompare, nextDelay, PVT } from './hr.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -41,14 +42,15 @@ export function initVitals(c) {
   };
   $('#vPvt').onclick = () => runPvt();
 }
-const save = v => { ctx.S.vitals.push({ at: Date.now(), source: 'camera', ...v }); ctx.persist(); };
+const save = v => { ctx.S.vitals.push({ at: Date.now(), source: 'camera', ...v }); return ctx.persist() !== false; };
 
 /* ---------- Screen ---------- */
 const fmtDay = t => new Date(t).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 function trendLine(kind, key, fmt) {
-  const list = ctx.S.vitals.filter(v => v.kind === kind);
+  // 26 Dec 2026: alertness lines use valid results of the same check, length and version only, one a day (js/hr.js pvtCompare).
+  const cmp = kind === 'pvt' ? pvtCompare(ctx.S.vitals) : null, list = kind === 'pvt' ? cmp?.days || [] : ctx.S.vitals.filter(v => v.kind === kind);
   if (!list.length) return '<span class="muted small">No readings yet.</span>';
-  const last = list.at(-1), b = vsBaseline(last[key], list.slice(0, -1).map(v => ({ at: v.at, value: v[key] })), { now: last.at + 1 });
+  const last = list.at(-1), b = cmp?.baseline || vsBaseline(last[key], list.slice(0, -1).map(v => ({ at: v.at, value: v[key] })), { now: last.at + 1 });
   const word = { low: kind === 'pvt' ? 'Slower than your normal' : 'Below your normal', high: kind === 'pvt' ? 'Faster than your normal' : 'Above your normal', normal: 'In your normal range', building: `${b.need} more until your normal range is set` }[b.status];
   return `<div class="vital-last"><span class="num">${fmt(last)}</span><span class="chip-note ${b.status}">${word}</span></div><span class="muted small">${fmtDay(last.at)} · ${list.length} reading${list.length > 1 ? 's' : ''}</span>`;
 }
@@ -386,17 +388,19 @@ function renderValidation() {
 function runPvt() {
   const ov = $('#pvt'), area = $('#pvtArea'), num = $('#pvtNum');
   const seconds = globalThis.__shredPvtSeconds || PVT.seconds;
-  const trials = []; let shownAt = null, timer = 0, tick = 0, start = 0, running = false;
+  const trials = [], owner = ctx.S.ownerUid || 'local'; let shownAt = null, timer = 0, tick = 0, start = 0, running = false;
   $('#pvtIntro').hidden = false; $('#pvtResult').hidden = true; num.textContent = ''; area.classList.remove('live');
   ov.hidden = false;
-  const stop = () => { running = false; clearTimeout(timer); cancelAnimationFrame(tick); };
+  const stop = () => { running = false; clearTimeout(timer); cancelAnimationFrame(tick); document.removeEventListener('visibilitychange', left); };
+  // Leaving the app or locking the phone ends the run: time passed that nobody could have answered in. Nothing is saved.
+  const left = () => { if (!running || !document.hidden) return; stop(); area.classList.remove('live', 'go'); num.textContent = ''; ov.hidden = true; ctx.toast('The test stopped because you left the app. Nothing was saved. Try again when you are ready.'); };
   const schedule = () => { timer = setTimeout(show, nextDelay()); };
   const show = () => {
     if (!running) return;
     if (performance.now() - start >= seconds * 1000) return end();
     requestAnimationFrame(ts => { shownAt = ts; num.textContent = '0'; area.classList.add('go'); count(); });
   };
-  const count = () => { tick = requestAnimationFrame(ts => { if (shownAt == null) return; num.textContent = Math.round(ts - shownAt); if (ts - shownAt > 30000) { trials.push({ rt: 30000 }); reset(); } else count(); }); };
+  const count = () => { tick = requestAnimationFrame(ts => { if (shownAt == null) return; num.textContent = Math.round(ts - shownAt); if (ts - shownAt >= VITALS.timeoutMs) { trials.push({ type: 'miss' }); reset(); } else count(); }); };
   const reset = () => { shownAt = null; cancelAnimationFrame(tick); area.classList.remove('go'); setTimeout(() => { num.textContent = ''; }, 300); schedule(); };
   area.onpointerdown = e => {
     if (!running) return;
@@ -406,19 +410,20 @@ function runPvt() {
   };
   const end = () => {
     stop(); area.classList.remove('live', 'go'); num.textContent = '';
+    if ((ctx.S.ownerUid || 'local') !== owner) { ov.hidden = true; return; } // another account is signed in now: this run is not theirs
     const s = pvtScore(trials);
     if (!s.ok) { ctx.toast('No responses recorded. Try again when you can give it your full attention.'); ov.hidden = true; return; }
-    const prior = ctx.S.vitals.filter(v => v.kind === 'pvt').map(v => ({ at: v.at, value: v.speed }));
-    save({ kind: 'pvt', ...s, ok: undefined });
-    const b = vsBaseline(s.speed, prior);
+    const at = Date.now(), kept = save({ kind: 'pvt', source: 'touch', ...s, ok: undefined, ...stamp(VITALS, { secs: seconds, at }), at });
+    if (!kept) ctx.toast('This result could not be saved on this phone.');
+    const b = pvtCompare(ctx.S.vitals).baseline;
     $('#pvtResult').hidden = false;
     $('#pvtSummary').innerHTML = `<div class="kv"><span>Average reaction</span><span class="num">${s.meanRT} ms</span>
-      <span>Slow responses (355 ms or more)</span><span class="num">${s.lapses}</span><span>Early taps</span><span class="num">${s.falseStarts}</span></div>
-      <p class="muted small" style="margin:0">${b.status === 'building' ? `Do this test ${b.need} more time${b.need > 1 ? 's' : ''}, ideally each morning, and Shred will show how today compares with your normal.` : b.status === 'low' ? `${Math.abs(b.pct)}% slower than your normal. Often a sign of short or poor sleep.` : 'In line with your normal alertness, or better.'} Always use the same phone: screens add their own delay.</p>`;
+      <span>Slow taps (355 ms or more)</span><span class="num">${s.slow}</span><span>No tap</span><span class="num">${s.missed}</span><span>Early taps</span><span class="num">${s.falseStarts}</span></div>
+      <p class="muted small" style="margin:0">${b.status === 'building' ? `Do this test on ${b.need} more day${b.need > 1 ? 's' : ''}, ideally in the morning, and Shred will show how today compares with your normal.` : b.status === 'low' ? `${Math.abs(b.pct)}% slower than your normal.` : 'In line with your normal alertness, or better.'} Always use the same phone: screens add their own delay.</p>`;
     renderVitals();
   };
   $('#pvtStart').onclick = () => {
-    $('#pvtIntro').hidden = true; area.classList.add('live'); running = true; start = performance.now();
+    $('#pvtIntro').hidden = true; area.classList.add('live'); running = true; document.addEventListener('visibilitychange', left); start = performance.now();
     $('#pvtClock').textContent = ''; schedule();
     const clock = () => { if (!running) return; const left = Math.max(0, seconds - (performance.now() - start) / 1000); const tot = Math.ceil(left); $('#pvtClock').textContent = `${Math.floor(tot / 60)}:${String(tot % 60).padStart(2, '0')}`; if (left <= 0 && shownAt == null) return end(); setTimeout(clock, 250); };
     clock();

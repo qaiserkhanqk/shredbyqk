@@ -12,7 +12,7 @@
 //                                     by js/bloods.js toSI when typed; the number here is its % value)
 //   vo2est  S.fitage (js/fitnessage.js visibleTests)  the non-exercise estimate. Never shown as a lab VO₂ max.
 //   load    S.workouts[].minutes      the phone's own workout timer, one row per day (js/done-ui.js)
-// Not mapped (no reviewed source in Shred yet): energy, focus, knee, protein, vo2lab. Their rows are omitted.
+// Not mapped (no reviewed source in Shred yet): energy, choice accuracy (a task result, not the 0–10 focus rating), knee, protein, vo2lab. Their rows are omitted.
 //
 // Completed workouts come from S.sessions (one entry per set), grouped by the workout identity js/worklog.js
 // workoutStamp gives every set (older sets without one are grouped by their local day). Watch mirroring is already

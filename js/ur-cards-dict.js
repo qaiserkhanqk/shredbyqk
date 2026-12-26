@@ -100,6 +100,7 @@ export const UR = Object.freeze({
   "A check-in today would let the plan fit how you feel.": "آج کا چیک اِن پلان کو آپ کی کیفیت کے مطابق بنا دے گا۔",
   "Telling the app how many minutes you have changes today's session only.": "ایپ کو بتانا کہ آپ کے پاس کتنے منٹ ہیں، صرف آج کا سیشن بدلتا ہے۔",
   "No action needed.": "کچھ کرنے کی ضرورت نہیں۔",
+  "Mood check-in recorded.": "موڈ کا چیک اِن درج ہو گیا۔",
   "No recent information.": "کوئی تازہ معلومات نہیں۔",
   "Waiting for your answer.": "آپ کے جواب کا انتظار ہے۔",
   "Has something for today.": "آج کے لیے کچھ موجود ہے۔",

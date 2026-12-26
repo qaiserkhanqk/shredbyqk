@@ -210,12 +210,22 @@ function movementHTML(p, R) {
 
 /* ======================= Brain (§08) ======================= */
 const BRAIN_PINS = [{ id: 'front', label: 'Frontal lobe', x: 80, y: 36 }, { id: 'temporal', label: 'Temporal lobe', x: 60, y: 60 }, { id: 'cereb', label: 'Cerebellum', x: 24, y: 70 }];
+// The page is drawn for one day. At midnight, and when the app is opened again on another day, it is drawn afresh.
+let dayTimer = null, dayDraw = null;
+function watchDay(box, day, again) {
+  clearTimeout(dayTimer);
+  const next = new Date(); next.setHours(24, 0, 0, 250);
+  dayDraw = () => { if (!box.isConnected || current !== 'brain' || !box.parentElement?.classList.contains('on') || localDay(Date.now()) === day) return; ui.brainDay = null; again(); };
+  dayTimer = setTimeout(() => dayDraw?.(), next - Date.now());
+}
+globalThis.document?.addEventListener?.('visibilitychange', () => { if (!document.hidden) dayDraw?.(); });
 function brainPage(box, ctx, again) {
   clearPlayers(box);
   const S = ctx.S, today = localDay(ctx.now), week = D.brainWeek(S, { now: ctx.now }), t = week[6];
   const sel = ui.brainDay && week.find(d => d.day === ui.brainDay) ? week.find(d => d.day === ui.brainDay) : t;
-  const lastSleep = D.sleepTile(week, { now: ctx.now });
-  const mood = todayEntry(S.moodLog, ctx.now);
+  const past = sel.day !== today, lastSleep = D.sleepTile(week, { now: ctx.now, day: past ? sel.day : null });
+  watchDay(box, today, again);
+  const mood = todayEntry(S.moodLog, ctx.now), who = ctx.live?.();
   box.innerHTML = `
   <div class="st-brain-hero" data-st="brain-hero"><img class="st-hero-img" src="${IMG.brain}" alt="Side view illustration of a human brain. Not your brain and not a scan." decoding="async"><span class="st-tag">Illustration, not a scan</span>
     ${BRAIN_PINS.map(b => `<span class="st-pin st-pin-label" style="left:${b.x}%;top:${b.y}%"><span></span><em>${b.label}</em></span>`).join('')}</div>
@@ -228,7 +238,7 @@ function brainPage(box, ctx, again) {
   <div data-st="week" ${ui.brainWeek ? '' : 'hidden'}>${weekHTML(week, sel.day)}</div>
   ${sel.day === today ? `<div class="st-card" data-st="rate"><p class="st-eyebrow">Rate today's focus</p><div class="st-chips">${Array.from({ length: 11 }, (_, i) => `<button type="button" class="st-chip" data-focus="${i}" aria-pressed="${t.focus === i}">${i}</button>`).join('')}</div><p class="st-note">Your own rating. It never changes the drawing above and is never turned into a score.</p></div>` : ''}
   <div class="st-grid st-tiles">
-    <div class="st-card" data-st="sleep"><p class="st-eyebrow" data-st="sleep-title">${lastSleep ? lastSleep.title : 'Sleep'}</p>${lastSleep ? `<p class="st-value">${esc(D.hm(lastSleep.h))}</p><p class="st-note" data-st="sleep-src" data-src="${lastSleep.src}">${esc(lastSleep.by)} · woke ${esc(fmtDay(lastSleep.day))}${lastSleep.ago > 0 ? ` (${lastSleep.ago === 1 ? 'yesterday' : `${lastSleep.ago} days ago`})` : ''}</p>${lastSleep.also ? `<p class="st-note">${esc(lastSleep.also)}</p>` : ''}${lastSleep.ago > 0 ? '<p class="st-note">No night saved since then.</p>' : ''}` : '<p class="st-note">No sleep saved this week</p>'}</div>
+    <div class="st-card" data-st="sleep"><p class="st-eyebrow" data-st="sleep-title">${lastSleep ? lastSleep.title : 'Sleep'}</p>${lastSleep ? `<p class="st-value">${esc(D.hm(lastSleep.h))}</p><p class="st-note" data-st="sleep-src" data-src="${lastSleep.src}">${esc(lastSleep.by)} · woke ${esc(fmtDay(lastSleep.day))}${lastSleep.ago > 0 ? ` (${lastSleep.ago === 1 ? 'yesterday' : `${lastSleep.ago} days ago`})` : ''}</p>${lastSleep.also ? `<p class="st-note">${esc(lastSleep.also)}</p>` : ''}${lastSleep.ago > 0 && !past ? '<p class="st-note">No night saved since then.</p>' : ''}` : `<p class="st-note">${past ? 'No sleep saved for that night' : 'No sleep saved this week'}</p>`}</div>
     <div class="st-card" data-st="energy"><p class="st-eyebrow">Mental energy</p>${sel.energyWord ? `<p class="st-value">${esc(sel.energyWord)}</p><p class="st-note">You rated (Low, Steady or High)</p>` : '<p class="st-note">Not rated</p>'}</div>
   </div>
   <button type="button" class="st-row st-log" data-stfocus="#moodMind"><span><b>Daily check-in</b><br><span class="st-note">${mood ? 'Done today: change it below' : 'Mood and energy, under 15 seconds'}</span></span><span aria-hidden="true">↗</span></button>
@@ -241,7 +251,10 @@ function brainPage(box, ctx, again) {
   $('[data-st=view-week]').onclick = () => { ui.brainWeek = !ui.brainWeek; again(); };
   $('[data-st=back-today]') && ($('[data-st=back-today]').onclick = () => { ui.brainDay = null; again(); box.querySelector('[data-st=focus] button')?.focus(); });
   box.querySelectorAll('[data-day]').forEach(b => { b.onclick = () => { ui.brainDay = b.dataset.day; again(); }; });
-  box.querySelectorAll('[data-focus]').forEach(b => { b.onclick = () => { const bc = (S.brainCheck ||= {}); bc.focus = D.setFocus(bc.focus || [], +b.dataset.focus, ctx.now); ctx.persist(); again(); box.querySelector(`[data-focus="${b.dataset.focus}"]`)?.focus(); }; });
+  box.querySelectorAll('[data-focus]').forEach(b => { b.onclick = () => {
+    if (ctx.live && ctx.live() !== who) return; // another account is signed in now: this page is not theirs
+    const bc = (S.brainCheck ||= {}); bc.focus = D.setFocus(bc.focus || [], +b.dataset.focus, Date.now()); // the time of the tap, not of opening the page
+    if (ctx.persist() === false) ctx.toast?.('That could not be saved on this phone.'); again(); box.querySelector(`[data-focus="${b.dataset.focus}"]`)?.focus(); }; });
   $('[data-st=neuron]').onclick = e => {
     const host = $('[data-st=neuron-host]'), open = host.hidden; e.currentTarget.setAttribute('aria-expanded', String(open)); host.hidden = !open;
     if (!open) { const pl = players.find(x => x.element.dataset.st4d === 'neuron'); if (pl) { pl.dispose(); players.splice(players.indexOf(pl), 1); } return; }
@@ -358,7 +371,7 @@ function longevityPage(box, ctx) {
   const row = (go, name, val, src) => `<button type="button" class="st-row" data-stgo="${go}"><span><b>${name}</b><br><span class="st-note">${val}</span></span><span class="st-src">${src}</span></button>`;
   box.innerHTML = `${alertsHTML(S, { now, where: 'studio', values: false })}<section class="st-card st-checkup" data-st="checkup"><p class="st-eyebrow">My check-up</p>
     ${row('bloods', 'Blood results', lastBlood ? `Last report ${esc(fmtDay(lastBlood.date))} · ${bl.total} result${bl.total === 1 ? '' : 's'}` : 'None saved', 'Lab or clinic')}
-    ${row('vitals', 'Body check', vit ? `Last checked ${esc(ago(vit.at, now))}. Not live.` : 'Not checked yet', 'Phone camera')}
+    ${row('vitals', 'Body check', vit ? `Last checked ${esc(ago(vit.at, now))}. Not live.` : 'Not checked yet', vit?.kind === 'pvt' ? 'Screen taps' : 'Phone camera')}
     ${row('fitage', 'Aerobic fitness', faText, 'Your test')}
     ${row('family', 'Family history', 'Open to see or change', 'You told us')}
     <p class="st-note">Dated records only. Each says where it came from; a missing one stays missing.</p></section>`;

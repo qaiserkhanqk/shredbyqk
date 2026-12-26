@@ -1,6 +1,7 @@
 // Heart rate, HRV and alertness maths. Pure functions with no browser APIs, so every one is unit tested.
 // Accuracy notes and sources: SCIENCE.md §11.
 
+import * as AL from './alertness.js';
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
 const sd = a => { const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / Math.max(1, a.length - 1)); };
 export const median = a => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
@@ -241,15 +242,24 @@ export const PVT = { seconds: 180, isiMin: 2000, isiMax: 5000, lapseMs: 355, fal
 export const nextDelay = (rand = Math.random) => PVT.isiMin + rand() * (PVT.isiMax - PVT.isiMin);
 
 export function pvtScore(trials) {
-  const rts = trials.filter(t => t.rt != null && t.rt >= PVT.falseMs).map(t => t.rt);
-  const falseStarts = trials.filter(t => t.falseStart || (t.rt != null && t.rt < PVT.falseMs)).length;
-  if (!rts.length) return { ok: false, falseStarts };
+  // 26 Dec 2026: a cue nobody answered is a miss (js/alertness.js), counted as a lapse and never as a 30-second tap.
+  const { taps: rts, ok, attempted, missed, slow, lapses, falseStarts } = AL.tally(trials, AL.VITALS);
+  if (!ok) return { ok: false, falseStarts, attempted, missed };
   return {
-    ok: true, n: rts.length, falseStarts,
+    ok: true, n: rts.length, attempted, missed, slow, falseStarts,
     meanRT: Math.round(mean(rts)), medianRT: Math.round(median(rts)),
-    lapses: rts.filter(r => r >= PVT.lapseMs).length,
+    lapses,
     speed: Math.round(mean(rts.map(r => 1000 / r)) * 100) / 100, // responses per second: the most sensitive PVT measure
   };
+}
+
+/** The latest valid alertness result against earlier days of the same check, length and version (one a day).
+ *  { last, days, baseline: vsBaseline(...) } or null when there is none. */
+export function pvtCompare(vitals = [], now = Date.now()) {
+  const all = vitals.filter(v => v.kind === 'pvt' && v.at <= now && AL.isCheck(v)).sort((a, b) => a.at - b.at), last = all.at(-1);
+  if (!last) return null;
+  const days = AL.perDay(all.filter(v => AL.checkKey(v) === AL.checkKey(last)));
+  return { last, days, baseline: vsBaseline(last.speed, days.slice(0, -1).map(v => ({ at: v.at, value: v.speed })), { now: last.at + 1 }) };
 }
 
 /* ---------- What today's readings mean, in plain words ---------- */
@@ -265,9 +275,9 @@ export function vitalNotes(vitals = [], now = Date.now()) {
     else if (b.status === 'building') notes.push({ level: 'info', text: `HRV recorded. ${b.need} more morning reading${b.need > 1 ? 's' : ''} until it's compared with your normal.` });
     else notes.push({ level: 'go', text: b.status === 'high' ? 'HRV above your normal range.' : 'HRV in your normal range.' });
   }
-  const p = latest('pvt');
-  if (p) {
-    const b = vsBaseline(p.speed, hist('pvt', 'speed'), { now });
+  const p = pvtCompare(vitals, now);
+  if (p && sameDay(p.last.at, now)) {
+    const b = p.baseline;
     if (b.status === 'low') notes.push({ level: 'adjust', text: `Alertness check ${Math.abs(b.pct)}% slower than your usual. Phone checks vary from day to day.` /* no sleep or training advice from a reaction task (13 Dec 2026 review, mind.md M05) */ });
     else if (b.status === 'building') notes.push({ level: 'info', text: `Alertness recorded. ${b.need} more test${b.need > 1 ? 's' : ''} until it's compared with your normal.` });
     else notes.push({ level: 'go', text: 'Alertness in your normal range.' });

@@ -10,7 +10,7 @@
 //
 // f: { now, day, member, session, also, checkin, brain, timeChosen, sleep: { hours, source: 'recorded' | 'reported' | 'corrected', at (ms, or null when unknown) } | null | undefined,
 //      exerciseOff: true when the activity gate has training off today (or did not answer),
-//      meals: number | null, water: { units (250 ml each) or ml, at? } | null, mood: { score, at } | null, coach: { locked } | null }
+//      meals: number | null, water: { units (250 ml each) or ml, at? } | null, mood: { score, at (ms, or null when unknown), changedAt? } | null, coach: { locked } | null }
 // `undefined` for a department means "this caller did not look", and nothing is sent for it.
 // 26 Dec 2026 (launch audit T10, T19): each figure keeps where it came from and when. A time nobody recorded is marked
 // atKnown: false, so no screen says "just now" about it.
@@ -61,7 +61,10 @@ export function contributions(f = {}) {
   const ml = f.water ? (Number.isFinite(f.water.ml) ? f.water.ml : Number.isFinite(f.water.units) ? Math.round(f.water.units * WATER_UNIT_ML) : null) : null;
   if (ml != null && ml >= 0) add({ dept: 'hydration', id: 'water', kind: 'observation', ...timed(f.water.at, now), rev: `ml${ml}`, value: ml, unit: 'ml', quality: 'reported', label: ml ? `${ml} ml of water logged today` : 'Your water count is at 0 ml today' });
   else if (f.water === null) add({ dept: 'hydration', id: 'water', kind: 'missing', status: 'unavailable', atKnown: false, label: 'No water logged today, so how much you drank is unknown' });
-  if (f.mood) add({ dept: 'mind', id: 'mood', kind: 'observation', at: f.mood.at || now, rev: String(f.mood.at || now), value: f.mood.score, quality: 'reported', label: 'You rated your mood today' });
+  // 26 Dec 2026 (Mind and Twin brief, item 4): the time is when the rating shown was given (its change, if it was
+  // changed); the first time is kept beside it. No time saved stays unknown, with a revision that never moves by itself.
+  const moodAt = f.mood?.changedAt ?? f.mood?.at;
+  if (f.mood) add({ dept: 'mind', id: 'mood', kind: 'observation', ...timed(moodAt, now), ...(Number.isFinite(f.mood.changedAt) && Number.isFinite(f.mood.at) ? { sampleAt: f.mood.at } : {}), rev: Number.isFinite(moodAt) ? String(moodAt) : 'time-unknown', value: f.mood.score, quality: 'reported', label: 'You rated your mood today' });
   else if (f.mood === null) add({ dept: 'mind', id: 'mood', kind: 'missing', status: 'unavailable', label: 'No mood rating today' });
   return out;
 }

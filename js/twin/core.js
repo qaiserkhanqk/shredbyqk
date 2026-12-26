@@ -16,7 +16,8 @@
 //     comparable dated result and the latest one) and results() (lab result to result, no trend line).
 export const fields = Object.freeze({
   steps: ['Steps', 'steps', 0, 250000, 5], sleep: ['Sleep', 'min', 0, 1440, 5],
-  energy: ['Energy', '/ 5', 1, 5, 5], mood: ['Mood (your rating)', '/ 5', 1, 5, 5], focus: ['Choice accuracy', '%', 0, 100, 3],
+  energy: ['Energy', '/ 5', 1, 5, 5], mood: ['Mood (your rating)', '/ 5', 1, 5, 5], choiceAccuracy: ['Choice accuracy', '%', 0, 100, 3], // named apart from the 0–10 focus a person rates (S.brainCheck.focus); never converted (26 Dec 2026)
+ 
   knee: ['Knee bend', '°', 0, 180, 1], waist: ['Waist', 'cm', 20, 300, 1], protein: ['Protein', 'g', 0, 1000, 5],
   pulse: ['Resting pulse', 'bpm', 1, 300, 5], a1c: ['HbA1c', '%', 0.1, 30, 1],
   vo2est: ['VO₂ max (estimate)', 'mL/kg/min', 1, 120, 1], vo2lab: ['VO₂ max (lab test)', 'mL/kg/min', 1, 120, 1],

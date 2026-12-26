@@ -108,13 +108,36 @@ export function symbolTrial(rnd = Math.random) { const d = 1 + Math.floor(rnd() 
 /** Symbol-match result: correct answers in 60 s, minus nothing; wrong answers counted apart. */
 export const symbolScore = (answers = []) => ({ correct: answers.filter(a => a.ok).length, wrong: answers.filter(a => !a.ok).length });
 
-/** Trend of one task against the person's own runs after warm-up: { status: 'warmup'|'building'|'same'|'up'|'down', base, last }. */
+/* 26 Dec 2026 (Mind and Twin brief, item 3). The 60 seconds are read from the clock on every tap, not counted in timer
+ * callbacks: a phone delays those when it is busy, and a tap at 92 s used to earn credit. SYMBOL_V is the version stored
+ * with a run; runs timed the old way (no version) are kept and count as practice, but are not compared with new ones. */
+export const SYMBOL_MS = 60000, SYMBOL_V = 2;
+/** Start a run. t: a clock that only moves forward (performance.now()). */
+export const symbolRun = (t, rnd = Math.random) => ({ endAt: t + SYMBOL_MS, answers: [], trial: symbolTrial(rnd) });
+/** One tap. Returns false, and counts nothing, once the 60 seconds are up. */
+export function symbolTap(run, digit, t, rnd = Math.random) {
+  if (!(t < run.endAt)) return false;
+  run.answers.push({ ok: digit === run.trial.digit }); run.trial = symbolTrial(rnd); return true;
+}
+export const symbolLeft = (run, t) => Math.max(0, Math.ceil((run.endAt - t) / 1000));
+/** The finished run, or null when nothing was tapped: that is an unfinished run, not a score of 0. */
+export function symbolResult(run) { const s = symbolScore(run.answers), attempted = run.answers.length; return attempted ? { symbol: s.correct, wrong: s.wrong, attempted, v: SYMBOL_V } : null; }
+/** Sequence Memory: true or false for typed digits, null for an empty box (not an answer, so never a miss). */
+export function spanAnswer(text, seq) { const v = String(text ?? '').replace(/\D/g, ''); return v ? v === seq.join('') : null; }
+
+/** A saved run that is a real result for this task. An old Symbol Match run with no right and no wrong was never played. */
+const realRun = (r, key) => Number.isFinite(r?.[key]) && !r.interrupted && !(key === 'symbol' && r.symbol === 0 && r.wrong === 0);
+/** Trend of one task against the person's own runs after warm-up: { status: 'warmup'|'building'|'same'|'up'|'down', base, last }.
+ *  Practice is counted in runs; comparing is done in days (the latest run of each local day), same version only. */
 export function speedTrend(runs = [], key) {
-  const xs = runs.map(r => r[key]).filter(Number.isFinite);
-  if (xs.length <= WARMUP) return { status: 'warmup', left: WARMUP + 1 - xs.length, last: xs.at(-1) ?? null };
-  const after = xs.slice(WARMUP); if (after.length < 2) return { status: 'building', last: xs.at(-1), base: after[0] };
-  const base = after.slice(0, Math.min(3, after.length - 1)).reduce((s, v) => s + v, 0) / Math.min(3, after.length - 1), last = xs.at(-1);
-  const rel = base ? (last - base) / base : 0; // [J] within 10% of the person's own base: about the same
+  const all = runs.filter(r => realRun(r, key)), v = all.at(-1)?.v, mine = all.filter(r => r.v === v), skip = Math.max(0, WARMUP - (all.length - mine.length));
+  const last = mine.at(-1)?.[key] ?? null;
+  if (mine.length <= skip) return { status: 'warmup', left: skip + 1 - mine.length, last };
+  const days = new Map(); mine.slice(skip).forEach((r, i) => days.set(Number.isFinite(r.at) ? r.day || localDay(r.at) : `run${i}`, r[key]));
+  const after = [...days.values()]; if (after.length < 2) return { status: 'building', last, base: after[0] };
+  const m = Math.min(3, after.length - 1), base = after.slice(0, m).reduce((s, x) => s + x, 0) / m;
+  // [J] within 10% of the person's own base: about the same. A base of 0 has no percentage: anything above it is up.
+  const rel = base ? (last - base) / base : last > 0 ? 1 : 0;
   return { status: Math.abs(rel) <= 0.1 ? 'same' : rel > 0 ? 'up' : 'down', base: Math.round(base * 10) / 10, last };
 }
 
@@ -128,6 +151,7 @@ export const ASK_CLINIC = Object.freeze([
 ]);
 
 /* ---------- The brain plan (js/longevity-plan.js) ---------- */
+import { localDay } from './local-day.js';
 import { sleepNeed } from './health.js'; // the one sleep-by-age table (CDC 2024, sources.csv 14)
 export const SRC = Object.freeze({
   northey: 'Northey 2018, meta-analysis: exercise improved thinking in adults over 50, best with aerobic plus strength, 45–60 minutes a session (Br J Sports Med 52:154, doi:10.1136/bjsports-2016-096587)',
@@ -159,13 +183,12 @@ export function brainPlan(last = {}, speed = {}, { minor = false, faith = false,
   const young = minor || (+age > 0 && +age < 18), need = sleepNeed(age, { minor: young }), held = !gate || gate.exercise !== true; // no gate answer is not permission: the exercise card needs a gate that says yes
   const harm = entryNeedsSupport(last.phq9);
   const low = harm || [last.phq4, last.phq9, last.gad7].some(r => r?.flag), some = [last.phq4, last.phq9, last.gad7].some(r => r && r.band !== 'none');
-  const slower = speed.symbol === 'down' || speed.span === 'down';
   const care = [], food = [], habits = [], moves = [], doctor = [];
   if (low || some) care.push(bc('talk', 'Talk to someone', 'Tell someone you trust how you have been. A doctor, counsellor or psychologist can help, and talking therapies work for many people.', 'strong', SRC.nice, harm ? 'You answered that you have had thoughts of hurting yourself.' : low ? 'Your answers showed a lot of low mood or worry.' : 'Your answers showed some low mood or worry.'));
   if (low || some) care.push(bc('activities', 'Plan one good thing a day', 'Each day, plan one small thing you enjoy or that matters to you, and do it even if you do not feel like it.', 'strong', SRC.behav, 'Doing comes before feeling better, not after.'));
   care.push(bc('learnNew', 'Learn something new and hard', 'A language, an instrument, Quran memorisation, a craft: something that stretches you, a few hours a week.', 'limited', SRC.learn, 'New, demanding skills kept memory sharper in a 3-month trial.'));
   food.push(bc('heartFood', 'What is good for your heart is good for your brain', 'Vegetables, beans and daal, fish, nuts, olive oil; less salt, sugar and processed meat. The Heart plan has the details.', 'guidance', SRC.lancet, 'High blood pressure and high LDL cholesterol are changeable risks for later memory problems.'));
-  habits.push(bc('sleepB', `Sleep ${need.text}`, need.teen ? 'At your age the advice is more sleep than for adults. Same bedtime and wake time; no phone in bed.' : 'Same bedtime and wake time; no phone in bed.', 'guidance', need.teen ? SRC.sleepAge : SRC.sleep, slower ? 'Your brain-speed runs were slower than your own normal; short sleep is the commonest reason.' : 'Sleep affects mood and how quick your thinking is the next day.'));
+  habits.push(bc('sleepB', `Sleep ${need.text}`, need.teen ? 'At your age the advice is more sleep than for adults. Same bedtime and wake time; no phone in bed.' : 'Same bedtime and wake time; no phone in bed.', 'guidance', need.teen ? SRC.sleepAge : SRC.sleep, 'Sleep affects mood and how quick your thinking is the next day.')); // 26 Dec 2026: no cause is drawn from a brain-speed run
   habits.push(bc('hearing', 'Protect your hearing', 'Keep headphones under about 60% volume, wear ear protection in loud places, and have a hearing test if conversations get hard to follow.', 'moderate', SRC.lancet, 'Hearing loss is one of the largest changeable risks for later memory problems.'));
   habits.push(bc('people', 'Time with people', 'Regular time with family and friends, a class, a mosque or a team.', 'moderate', [SRC.social, SRC.lancet], 'Social contact protects mood and long-term brain health.'));
   if (held) { if (gate?.text) moves.push(bc('activityHold', 'Activity is on hold', gate.text, 'guidance', gate.reason === 'doctor' ? SRC.screen : SRC.holdRule, 'The app suggests no exercise while this is open.')); }

@@ -1,3 +1,4 @@
+import { realGames } from './alertness.js'; // a game with nothing tapped is not a tick (26 Dec 2026)
 import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import { painAreas } from './train-guard.js';
 import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
@@ -34,7 +35,7 @@ function doneToday(id, S, now) {
   const today = dayOf(now), on = list => (list || []).some(x => x && x.at && dayOf(x.at) === today);
   if (id === 'mind') return on((S.calm || []).filter(c => !c?.aborted)) || /* a stopped timer is not a tick (17 Dec 2026) */ (S.reflect?.gratitude || []).some(g => g.day === localDay(now) || (g.at && dayOf(g.at) === today));
   if (id === 'rehab') return on(S.rehab?.active?.sessions) || on(S.rehab?.active?.log);
-  if (id === 'brain') return on(S.brain?.games) || on(S.brain?.drills);
+  if (id === 'brain') return on(realGames(S.brain?.games)) || on(S.brain?.drills);
   if (id === 'fitness') return on(S.classes) || on(S.run?.log) || on((S.sessions || []).filter(x => !x.demo));
   if (id === 'lose') return eatenEntries(S.food?.log, now).filter(x => dayOf(x.at) === today).length >= 3;
   if (id === 'sport') { const c = S.combine || {}; return Object.values(c.history || {}).some(h => on(h)) || Object.values(c.results || {}).some(r => r && r.at && dayOf(r.at) === today) || (!!S.program?.id?.startsWith?.('ath-') && on(S.program.log)); }

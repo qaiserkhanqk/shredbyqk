@@ -113,8 +113,14 @@ const SEED = `(() => {
     await p.evaluate(() => { window.__audioMade = 0; const A = window.AudioContext; window.AudioContext = function (...a) { window.__audioMade++; return new A(...a); }; });
     await go('brain'); await p.waitForTimeout(300);
     check('Mind shows the six-cue practice once', (await p.$$('[data-twin-practice]')).length === 1);
-    // 23 Dec 2026 (ease): the practice card now sits in Mind's Brain Optimisation view, so the test opens that view first.
-    await p.click('.mind-seg [data-mindview=brain]'); await p.waitForTimeout(200);
+    // 26 Dec 2026 (Mind and Twin brief, item 5): the review's own shortcut is used, and the card must be visible with the
+    // focus on Start BEFORE any panel is changed by hand. The old test switched panels first and could not see the fault.
+    await go('progress'); await p.click('[data-twin-entry]'); await p.waitForTimeout(200);
+    if (await p.$('.twin-dialog [data-twin="yes"]')) await p.click('.twin-dialog [data-twin="yes"]');
+    await p.waitForSelector('.twin-host', { timeout: 3000 });
+    await p.evaluate(() => [...document.querySelector('.twin-host').shadowRoot.querySelectorAll('#footLinks button')].find(b => /Attention practice/.test(b.textContent)).click());
+    await p.waitForSelector('#twp-go', { state: 'visible', timeout: 5000 }).catch(() => {});
+    check('the Attention practice shortcut shows the card, with the focus on Start', await p.isVisible('#twp-go') && await p.evaluate(() => document.activeElement?.id === 'twp-go'));
     await p.click('#twp-go');
     for (let i = 0; i < 6; i++) { const cue = await p.textContent('#twp-cue'); await p.click(/Left/.test(cue) ? '#twp-Left' : '#twp-Right'); await p.waitForTimeout(650); }
     check('six arrow cues, all answered, round complete, written in words for screen readers', /Round complete/.test(await p.textContent('#twp-cue')) && /6 correct out of 6/.test(await p.textContent('#twp-result')));

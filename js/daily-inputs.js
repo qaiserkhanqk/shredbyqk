@@ -176,7 +176,8 @@ export function sleepWindow(S, { now = Date.now(), days = 7, min = 2 } = {}) {
 
 /**
  * Self-reported mood, one per day: whole numbers 1–5 only, no future days, the later check-in when a day has two.
- * Returns { moods: [{ day, mood, at }], dropped: { invalid, future, duplicate } }.
+ * at: when it was first given, null when nobody saved a time. changedAt: when the face was changed later, if it was.
+ * Returns { moods: [{ day, mood, at, changedAt? }], dropped: { invalid, future, duplicate } }.
  */
 export function moodByDay(log, { now = Date.now() } = {}) {
   const today = localDay(now), by = new Map(), dropped = { invalid: 0, future: 0, duplicate: 0 };
@@ -184,9 +185,10 @@ export function moodByDay(log, { now = Date.now() } = {}) {
     const mood = +e?.mood, at = Number.isFinite(+e?.at) ? +e.at : null, day = e?.day || (at != null ? localDay(at) : null);
     if (!Number.isInteger(mood) || mood < 1 || mood > 5 || !DAY_RE.test(day || '')) { dropped.invalid++; continue; }
     if (day > today || (at != null && at > now + FUTURE_SLACK_MS)) { dropped.future++; continue; }
-    const c = by.get(day);
-    if (c) { dropped.duplicate++; if ((at ?? 0) <= (c.at ?? 0)) continue; }
-    by.set(day, { day, mood, at });
+    const ch = Number.isFinite(e.moodAt) && e.moodAt > (at ?? 0) && e.moodAt <= now + FUTURE_SLACK_MS ? e.moodAt : null, when = x => x.changedAt ?? x.at ?? 0;
+    const row = { day, mood, at, ...(ch ? { changedAt: ch } : {}) }, c = by.get(day);
+    if (c) { dropped.duplicate++; if (when(row) <= when(c)) continue; }
+    by.set(day, row);
   }
   return { moods: [...by.values()].sort((a, b) => a.day.localeCompare(b.day)), dropped };
 }
