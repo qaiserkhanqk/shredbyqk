@@ -14,7 +14,7 @@ const DAY = 864e5;
 const TONE = { fits: 'good', food: 'info', little: 'info', over: 'warn', doctor: 'warn', advised: 'info', unknown: 'muted', unclear: 'warn', pending: 'muted' };
 
 /** Everything assess() needs, from the app state. Exported for tests. deps: { now, MICRO (js/nutrition.js), cycleStatus } */
-export function context(S = {}, { now = Date.now(), MICRO = {}, cycleStatus = null } = {}) {
+export function context(S = {}, { now = Date.now(), MICRO = {}, cycleStatus = null, entryMicro = null } = {}) { // entryMicro: js/suppcheck.js foodIntake (switch suppCheckFullFood, off)
   const c = SU.contextOf(S, { cycleStatus }), p = S.profile || {}, log = S.food?.log || [];
   const days = new Set((S.sessions || []).filter(x => !x.demo && x.at <= now && now - x.at <= 28 * DAY).map(x => new Date(x.at).toDateString()));
   let vitDLow = false;
@@ -26,7 +26,7 @@ export function context(S = {}, { now = Date.now(), MICRO = {}, cycleStatus = nu
   return { age: c.age, minor: c.minor, adult: p.ageBand === '18+', sex: p.sex || null, flags: c.flags, lifeStage: c.lifeStage, confirmedNone: c.confirmedNone,
     trains: days.size >= 4, // [J] about one session a week over the last four weeks
     vitDLow,
-    food: SC.foodIntake(log, { now, MICRO, weightKg: +p.weightKg || null, fishDays: SU.fishDays(log, now) }),
+    food: SC.foodIntake(log, { now, MICRO, weightKg: +p.weightKg || null, fishDays: SU.fishDays(log, now), entryMicro }),
     foodCaffeine: SU.foodCaffeine(log.filter(e => new Date(e.at).toDateString() === today)) };
 }
 
@@ -72,7 +72,7 @@ function formHTML() {
 
 export function renderSuppCheck() {
   const root = $('#suppCheck'); if (!root || !X) return;
-  const S = X.S, items = SC.list(S), res = SC.assess(items, context(S, { now: Date.now(), MICRO: X.MICRO || {}, cycleStatus: X.cycleStatus?.() || null }));
+  const S = X.S, items = SC.list(S), res = SC.assess(items, context(S, { now: Date.now(), MICRO: X.MICRO || {}, cycleStatus: X.cycleStatus?.() || null, entryMicro: X.entryMicro?.() || null }));
   const mine = (S.food?.supp?.mine || []).filter(m => !items.some(i => i.product === m.name));
   // 14 Dec 2026: a fold, closed until something is added or the form is open, so the Food tab stays short (ease-ui).
   const unfold = open || items.length > 0 || scOpen;

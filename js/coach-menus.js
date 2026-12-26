@@ -7,6 +7,8 @@ import { suggestDish, loadPlaces } from './menus.js';
 loadPlaces().catch(() => {}); // the coach page reads menus against the full restaurant lists
 import { cleanMenu, pendingList, parseSheet, placeKey, rowKcal } from './menushare.js';
 import { LOCAL_ID } from './dash.js';
+import { priceText } from './cities.js'; // the menu's own city decides the money word: Rs in Pakistan, AED in the UAE (25 Dec 2026)
+import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -56,7 +58,7 @@ function render() {
 const dishOpts = (name, cur) => { const ids = [...new Set([cur, ...suggestDish(name, 6).map(d => d.id)].filter(id => DISH[id]))]; return ids.map(id => `<option value="${id}" ${id === cur ? 'selected' : ''}>${esc(DISH[id].name)}</option>`).join(''); };
 function subHTML(m) {
   return `<div class="cm-items">${items(m).map((it, i) => `<div class="cm-item">
-      <span class="cm-name">${esc(it.name)}${it.price ? ` <span class="muted small">Rs ${(+it.price).toLocaleString()}</span>` : ''}</span>
+      <span class="cm-name">${esc(it.name)}${it.price ? ` <span class="muted small">${esc(priceText(it.price, { city: m.city }))}</span>` : ''}</span>
       <select data-cmdish="${i}" aria-label="Dish for ${esc(it.name)}">${dishOpts(it.name, it.dish)}</select>
       <input type="number" min="20" max="5000" inputmode="numeric" data-cmkcal="${i}" value="${esc(it.kcal || '')}" placeholder="${rowKcal({ ...it, kcal: null }) ?? ''}" aria-label="Calories for ${esc(it.name)} (empty = estimate)">
       <button type="button" class="cdp-x" data-cmdel="${i}" aria-label="Remove ${esc(it.name)}">✕</button></div>`).join('')}</div>
@@ -134,7 +136,7 @@ async function onSheetClick(e) {
   if (!source) return toast('Say what the restaurant sent and when, e.g. "Nutrition sheet emailed by the owner".');
   const menu = cleanMenu({ name, city, items: M.sheet.rows.filter(x => x.on && x.dish) }); if (!menu) return toast('Pick the closest dish for at least one item.');
   try {
-    await publish(menu, null, { by: 'restaurant', source: source.slice(0, 120), at: new Date().toISOString().slice(0, 10) });
+    await publish(menu, null, { by: 'restaurant', source: source.slice(0, 120), at: localDay() });
     M.sheet = null; $('#cmSheet').value = ''; renderSheet(); render();
     toast(`${menu.name} is published with "Verified by the restaurant" (${menu.items.length} items).`);
   } catch (err) { toast(`Couldn't publish: ${err.message}`); }

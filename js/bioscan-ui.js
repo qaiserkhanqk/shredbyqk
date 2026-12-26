@@ -4,6 +4,7 @@
 //  results    the Biomechanics section of the scan's result sheet: scan + training sets together, change since
 //             last month, and the 3D body (from the server analysis when it is switched on).
 import * as BS from './bioscan.js';
+import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const DAY = 864e5;
@@ -50,7 +51,7 @@ export function render() {
 export function afterSet() {
   if (!H) return;
   const S = H.S(), d = new Date(); d.setHours(0, 0, 0, 0);
-  const n = (S.sessions || []).filter(s => !s.demo && s.at >= +d).length, key = d.toISOString().slice(0, 10);
+  const n = (S.sessions || []).filter(s => !s.demo && s.at >= +d).length, key = localDay(d);
   if (!BS.shouldRemind(S, { sessionKey: key, setsThisSession: n })) return;
   BS.markReminded(S, key); H.persist();
   const el = document.querySelector('#bsRemind'); if (!el) return;

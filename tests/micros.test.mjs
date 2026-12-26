@@ -35,6 +35,17 @@ check('whole milk uses the row with no vitamins added', MICRO_ING.milk.fdc === 1
 check('an ingredient with no table row returns null, not zeros', M.ingMicro('spices') === null && M.ingMicro('fish') === null && M.ingMicro('nope') === null);
 check('the 10 older rows in js/nutrition.js still work (watermelon, FDC 167765)', M.ingMicro('watermelon')?.fdc === 167765 && M.ingMicro('watermelon').n.vitC === 8.1 && M.ingMicro('watermelon').n.p === null);
 { const c = M.coverage(); check('coverage counts held and missing ingredients', c.held === ids.length + 10 && c.of === Object.keys(ING).length && c.missing.includes('spices') && !c.missing.includes('atta'), c.held); }
+// 25 Dec 2026 (second round): six more rows, each read from its USDA SR Legacy row on that day. Only ingredients whose
+// own calories, protein and fat match one USDA row were added; a blend (liver, kidney, cheese, berries) has no single row.
+check('six rows added on 25 Dec: each names its USDA food', ['evapMilk', 'peanutButter', 'tortillaChips', 'chocSauce', 'frozenYogurt', 'boneMarrow'].every(id => MICRO_ING[id]) && MICRO_ING.evapMilk.fdc === 171276 && MICRO_ING.peanutButter.fdc === 174265 && MICRO_ING.tortillaChips.fdc === 173143 && MICRO_ING.chocSauce.fdc === 174117 && MICRO_ING.frozenYogurt.fdc === 168815 && MICRO_ING.boneMarrow.fdc === 169800);
+check('evaporated milk (FDC 171276): calcium 261 mg; the row has vitamin D added, so vitamin D is left out', v('evapMilk', 'ca') === 261 && v('evapMilk', 'vitD') === null && /vitamin D added/.test(M.ingMicro('evapMilk').note));
+check('peanut butter (FDC 174265): magnesium 160 mg, folate 92 µg, and the note about salt', v('peanutButter', 'mg') === 160 && v('peanutButter', 'fol') === 92 && /sodium/.test(M.ingMicro('peanutButter').note));
+check('bone marrow (FDC 169800, caribou): USDA lists iron and little else, so the rest is null, not 0', v('boneMarrow', 'fe') === 4.5 && v('boneMarrow', 'ca') === null && v('boneMarrow', 'b12') === null && /caribou/.test(M.ingMicro('boneMarrow').note));
+check('blends still have no row (liver is the mean of two USDA rows, so it has no single one)', ['liver', 'kidney', 'cheese', 'berries', 'paneer', 'bajra'].every(id => M.ingMicro(id) === null));
+// 26 Dec 2026 (five-star roadmap): cornflakes and whey powder were looked up in USDA SR Legacy. No row agrees with the
+// app's own calories, protein and fat (cornflakes: only RALSTON Corn Flakes, FDC 174648, 384 kcal, 5.9 g, 0.91 g against
+// 357, 7.5, 0.4; whey: FDC 173180, 173177 and 173167 against 400, 80, 6), so the build rule leaves both without a row.
+check('cornflakes and whey powder have no row (no USDA SR Legacy food agrees with the app\'s own figures)', ['cornflakes', 'whey'].every(id => M.ingMicro(id) === null && M.coverage().missing.includes(id)));
 // The generated file matches its pick list (nobody edited one without the other).
 { const pick = JSON.parse(readFileSync(new URL('../tools/microdata-pick.json', import.meta.url), 'utf8'));
   check('js/microdata.js matches tools/microdata-pick.json', Object.keys(pick).length === ids.length && ids.every(id => pick[id] && pick[id][0] === MICRO_ING[id].fdc && (pick[id][2] || []).every(k => v(id, k) === null))); }

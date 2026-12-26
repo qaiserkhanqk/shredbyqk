@@ -170,7 +170,7 @@ check('age: the app no longer passes 17 for an unknown age', !/minor \? 17 : nul
   check('no banned words in the new app text', !/\b(accurate|validated|diagnose|treat|cure|unlock|elevate|revolutionise|game-changer)\b/i.test(text), (text.match(/\b(accurate|validated|diagnose|treat|cure|unlock|elevate|revolutionise|game-changer)\b/i) || [''])[0]);
   check('no em dash in the new app text', !/—/.test(text));
   const sw = src('sw.js');
-  check('both new files are in the offline list, and the cache name is unchanged', /'js\/ir-safety\.js'/.test(sw) && /'js\/ir-safety-forms\.js'/.test(sw) && /shred-qk-v336/.test(sw));
+  check('both new files are in the offline list, and the cache name is unchanged', /'js\/ir-safety\.js'/.test(sw) && /'js\/ir-safety-forms\.js'/.test(sw) && /shred-qk-v337/.test(sw));
   check('js/ir-safety.js is pure: no DOM, storage, network or clock', !/\b(document|window|localStorage|fetch|Date\.now)\b/.test(src('js/ir-safety.js').replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')));
   const app = src('js/app.js'), forms = src('js/ir-safety-forms.js');
   check('Clinician mode has the "Approve finishing" control, wired to approveFinish', /id="clFinish"/.test(app) && /\$\('#clFinish'\)\.onclick = \(\) => act\(\{ type: 'approveFinish' \}/.test(app));

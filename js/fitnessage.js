@@ -118,17 +118,20 @@ export function levers(input) {
   if (!input.active) gain('active', 'Train or move briskly 150 minutes a week (3 sessions of 50 minutes counts)', { active: true });
   // WHO waist cut-offs for raised risk: 94 cm men, 80 cm women.
   if (input.waistCm > (male ? 94 : 80)) gain('waist', 'Bring your waist down 5 cm', { waistCm: input.waistCm - 5 });
-  if (input.rhr > 60) gain('rhr', 'Lower your resting heart rate by 5 beats (regular cardio does this)', { rhr: input.rhr - 5 });
+  if (input.rhr > 60) gain('rhr', 'Lower your resting heart rate by 5 beats (regular cardio often does this over months)', { rhr: input.rhr - 5 });
   return out.sort((a, b) => b.years - a.years);
 }
 
-/** Retest due? Monthly, so changes have time to show. */
+/** Retest due? Monthly, so changes have time to show. [Q] 30 days is QK's coaching choice for how often to re-estimate;
+ *  it is not from a study and decides nothing about health. */
 export const RETEST_DAYS = 30;
 export const retestDue = (tests = [], now = Date.now()) => tests.length > 0 && now - tests[tests.length - 1].at >= RETEST_DAYS * 864e5;
 
 /* ---------- Extra body markers: each compared with what the research found, not part of the number ---------- */
 
-/** Push-ups in one go (men, Yang et al. 2019, doi:10.1001/jamanetworkopen.2018.8341). */
+/** Push-ups in one go (men, Yang et al. 2019, doi:10.1001/jamanetworkopen.2018.8341). The groups (over 40, 11 to 40,
+ *  10 or fewer) and the 96% figure are the paper's as recorded in SCIENCE.md "Fitness Age"; that DOI was not re-opened
+ *  on 25 Dec 2026, so treat the figure as cited, not re-checked. The study was of male firefighters. */
 export function pushupNote(n) {
   if (!(n >= 0)) return null;
   if (n > 40) return { level: 'great', text: 'Over 40: men in this range had 96% fewer heart events over 10 years than those under 10.' };
@@ -136,7 +139,8 @@ export function pushupNote(n) {
   return { level: 'low', text: `${n}: a good one to build. Men doing 10 or fewer had the most heart events in the study.` };
 }
 
-/** Sit-and-rise score, 0–10 (Brito et al. 2012, doi:10.1177/2047487312471759). Start at 10, minus 1 per hand, knee,
+/** Sit-and-rise score, 0–10 (Brito et al. 2012, doi:10.1177/2047487312471759; the bands 8 to 10, 4 to 7.5 and under 4
+ *  and the 21% figure are the paper's as recorded in SCIENCE.md, not re-opened on 25 Dec 2026). Start at 10, minus 1 per hand, knee,
  *  forearm or leg-side used for support (down and up), minus 0.5 for a wobble. */
 export function sitRiseNote(score) {
   if (!(score >= 0 && score <= 10)) return null;
@@ -145,15 +149,24 @@ export function sitRiseNote(score) {
   return { level: 'low', text: `${score}/10: the group with the highest risk in the study. Squats, lunges and hip mobility work help most.` };
 }
 
-/** Resting heart rate note (Zhang et al. 2016, doi:10.1503/cmaj.150535: each 10 bpm higher ≈ 9% higher mortality). */
+/** Resting heart rate note.
+ *  [P] The figure: Zhang D, Shen X, Qi X. CMAJ 2016;188(3):E53-E63, PMID 26598376, doi:10.1503/cmaj.150535 (46 cohort
+ *      studies; record opened in PubMed on 25 Dec 2026): each 10 beats a minute HIGHER went with a relative risk of
+ *      1.09 for death from any cause. The paper reports the higher direction, so the text says it that way round.
+ *  [J] The two lines that choose the wording, under 60 and over 75 beats a minute, are OUR JUDGEMENT for tone only
+ *      (the paper's own groups were under 60, 60 to 80 and over 80). They are not clinical limits and flag nothing.
+ *  Wording (25 Dec 2026): a link across many people, never a promise for one person, and no "strong heart" claim:
+ *  a low resting rate has other causes too. */
 export function rhrNote(rhr) {
   if (!(rhr >= 30)) return null;
-  if (rhr < 60) return { level: 'great', text: `${rhr} bpm: a strong heart. Lower resting rates go with longer lives.` };
-  if (rhr <= 75) return { level: 'ok', text: `${rhr} bpm: normal. Each 10 beats lower was linked to about 9% lower mortality.` };
-  return { level: 'low', text: `${rhr} bpm: on the high side. Each 10 beats higher was linked to about 9% higher mortality. Cardio brings it down.` };
+  const LINK = 'Across many studies, each 10 beats higher was linked to about 9% higher mortality. That is a link across large groups, not a forecast for you.';
+  if (rhr < 60) return { level: 'great', text: `${rhr} bpm: a low resting rate. ${LINK}` };
+  if (rhr <= 75) return { level: 'ok', text: `${rhr} bpm: a common resting rate. ${LINK}` };
+  return { level: 'low', text: `${rhr} bpm: on the high side. ${LINK} Regular aerobic exercise is linked to a lower resting rate over months; if yours stays high at rest, mention it to your doctor.` };
 }
 
-/* A gap in logging can prompt a review. Only a confirmed reassessment changes the result. */
+/* A gap in logging can prompt a review. Only a confirmed reassessment changes the result.
+   [J] 14 days is our judgement for when to ask "has anything changed?"; it changes no number. */
 export const LAPSE_DAYS = 14;
 export function daysSinceTraining(sessions = [], now = Date.now()) {
   const real = sessions.filter(s => !s.demo && Number.isFinite(s.at) && s.at <= now).map(s => s.at);

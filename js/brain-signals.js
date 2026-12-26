@@ -402,7 +402,10 @@ function cycle(out, C, today) {
   out.cycle = { key: 'cycle', area: 'cycle', label: 'Cycle', value: C.phase || null, unit: '', status: C.status || null, evidence: C.evidence ?? null, at: today, source: 'cycle tracking (private)', say: C.phase ? `cycle: ${String(C.phase).replace(/-/g, ' ')}` : 'cycle tracking', private: true };
 }
 
-/* ---------- DNA (feature flag `dna`, OFF by default; the gene feature itself is "Coming soon") ---------- */
+/* ---------- DNA (feature flag `dna`, OFF by default, and nothing supplies it) ---------- */
+// 25 Dec 2026 (Longevity gap 6): the Genes screen launched on 23 Dec as a guide and a private note (js/genes.js). It reads
+// no DNA and feeds nothing here: no provider is registered for getDnaSignals, so readDna() always returns {}. The code
+// below is dormant and stays off; switching it on would need a geneticist's review and a legal check first (js/genes.js).
 // Trait tendencies only. Disease-risk genes are never read: anything not on this list is dropped.
 export const DNA_TRAITS = Object.freeze(['powerEndurance', 'caffeine', 'lactose', 'vitaminD', 'omega3', 'appetite', 'sun', 'hairThinning']);
 /** getDnaSignals() → { trait: tendency }. Safe: {} when absent, when the flag is off, or for any non-trait key. */
@@ -444,7 +447,7 @@ export const SOURCES = Object.freeze({
   hair: { label: 'Hair', keys: ['shedding'] },
   bloods: { label: 'Blood results', keys: ['doctorFlag', 'bloodUrgent'], prefix: 'blood.' },
   cycle: { label: 'Cycle tracking', keys: ['cycle', 'cramps'] },
-  dna: { label: 'DNA (coming soon)', keys: [], prefix: 'dna.' },
+  dna: { label: 'Genes (not used: the app does not read DNA)', keys: [], prefix: 'dna.' },
 });
 /** S.dayBrainPrefs: { off: { source: true }, dna: false, outdoor: { day: 'outdoor'|'hot'|'very-hot' } }. */
 export const prefsOf = S => S?.dayBrainPrefs || {};
@@ -477,6 +480,11 @@ export function gather(S, opts = {}) {
   const ill = Object.entries(opts.history || {}).filter(([k, d]) => k < today && d.ill).map(([k]) => k).sort().pop();
   if (ill && !out.ill && !(out.wristTemp?.dev >= 0.5 && out.rhr?.dev >= 5)) { const n = Math.round((Date.parse(today) - Date.parse(ill)) / DAY); if (n >= 1 && n <= 2) out.illReturn = { key: 'illReturn', area: 'recovery', label: 'Back after feeling ill', value: n, unit: n === 1 ? 'day' : 'days', at: today, source: 'your last few days', say: `day ${n} back after feeling ill` }; }
   // Heat: a weather source (opts.tempC) or the person marking today's session outdoor / hot / very hot.
+  // The two lines, 32 °C ("hot") and 40 °C ("extreme"), are [J] (labelled 25 Dec 2026, Pakistan and UAE fit). They sit
+  // beside the US National Weather Service heat-index bands, "Extreme caution" from 90 °F (32 °C) and "Danger" from
+  // 103 °F (39 °C) (weather.gov/ama/heatindex, read 25 Dec 2026), rounded to whole degrees. The figure compared with them
+  // is the forecast's feels-like temperature (js/weather.js), which is not the same index, so they are a judgement
+  // and not that table. Neither number is shown as a rule; they pick the wording. Needs a clinician (pakistan-uae.md).
   const od = prefs.outdoor?.[today];
   if (od || Number.isFinite(opts.tempC)) { const t = opts.tempC; const lvl = od === 'very-hot' || t >= 40 ? 'extreme' : od === 'hot' || t >= 32 ? 'hot' : od ? 'outdoor' : null; if (lvl) out.heat = { key: 'heat', area: 'safety', label: 'Outdoor session', value: lvl, unit: '', at: today, source: Number.isFinite(t) ? 'weather' : 'you', say: lvl === 'extreme' ? `extreme heat outdoors${Number.isFinite(t) ? ` (${t}°C)` : ''}` : lvl === 'hot' ? 'a hot outdoor session' : 'an outdoor session' }; }
   const rd = ramadanNear(today), fasting = !!(p.ramadan && now < p.ramadan.until), notFasting = !!extrasOn(S, today)?.notFasting;

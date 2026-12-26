@@ -355,7 +355,7 @@ function showResult(mode, r) {
   // 14 Dec 2026 5/5 work (measurement): say how much to trust this reading (good / fair / poor from hr.js hrvConfidence).
   const lvl = hrv && r.confidence?.level;
   // The body-pose practiceNote talks about filming the whole body, so the fingertip reading has its own wording.
-  if (lvl) $('#mWhat').textContent += ` Reading quality: ${lvl}.` + (lvl === 'good' ? '' : ` ${r.confidence.reasons.length ? r.confidence.reasons.join('; ').replace(/^./, c => c.toUpperCase()) + '. ' : ''}${lvl === 'poor' ? 'Use this as a rough guide only, not a number to track. Rest your hand on a table, keep your fingertip still over the lens and light, and try again.' : 'Treat this as a guide.'}`);
+  if (lvl) $('#mWhat').textContent += ` Reading quality: ${lvl}.` + (lvl === 'good' ? '' : ` ${r.confidence.reasons.length ? r.confidence.reasons.join('; ').replace(/^./, c => c.toUpperCase()) + '. ' : ''}${lvl === 'poor' ? 'Use this as a rough guide only, not a number to track. Rest your hand on a table, keep your fingertip still over the lens and light, and try again.' : 'Use this as a guide.'}`);
   const val = !!ctx.S.validation?.on && r.source !== 'taps';
   $('#mRef').hidden = !val; $('#mRefVal').value = '';
   $('#mRefLbl').textContent = hrv ? 'Chest strap HRV (RMSSD, ms) for the same minute' : 'Chest strap heart rate (bpm) right now';

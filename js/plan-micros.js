@@ -43,6 +43,8 @@ const level = (o, lead, m) => Math.abs(o.total.kcal - lead.total.kcal) <= LEVEL_
  */
 export function rankForMicros(plan, profile = {}) {
   if (!plan?.meals || !VEG.includes(plan.answers?.diet)) return plan;
+  // Under 14 referenceFor holds no table: the ordering then uses the adult women's RDAs (iron 18 mg, B12 2.4 µg; IOM
+  // DRI 2001 and 1998, the same figures as js/micros.js REF). They only order the options; nothing is shown from them.
   const ref = referenceFor(profile).ref || { fe: 18, b12: 2.4 };
   for (const m of plan.meals) {
     const os = m.options || []; if (os.length < 2) continue;

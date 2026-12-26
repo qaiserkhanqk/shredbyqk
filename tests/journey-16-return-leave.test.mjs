@@ -62,7 +62,10 @@ ok('00c no reminder is re-scheduled while the delete runs', /async function sync
     && REM.trainSchedule({ ...base(true), profile: { remind: true, notify: 'off' } }, { now }).length === 0
     && REM.trainSchedule({ ...base(true), prog: {} }, { now }).length === 0
     && all.some(x => when(x) === held) && withHold.length > 0 && !withHold.some(x => when(x) === held)
-    && /const list = trainSchedule\(S, \{ leadMin: EXP\.leadNow\(S\), skip: gateSkip \}\)/.test(APP)
+    // 2026-12-25 (Pakistan and UAE fit): the app's call gained one more argument, `shift: faithShiftAt` (a reminder
+    // waits out a prayer window when the member has prayer times on and the switch is on; js/reminders.js). The gate's
+    // answer is still passed exactly as before; the pinned line below is the new call, not a looser match.
+    && /const list = trainSchedule\(S, \{ leadMin: EXP\.leadNow\(S\), skip: gateSkip, shift: faithShiftAt \}\)/.test(APP)
     && APP.includes('const gateSkip = d => gateNow(d.getTime())?.exercise === false;'),
     { all: all.map(when), withHold: withHold.map(when) });
 }

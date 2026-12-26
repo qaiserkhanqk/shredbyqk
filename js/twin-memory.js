@@ -8,6 +8,7 @@
 // Lives in S.twinMemory on the phone only. Sensitive topics are only read back inside their own permitted scope
 // (js/twin-consent.js). Pure apart from writing S.twinMemory. Thresholds are judgement [J] unless a source is given.
 import { permission, NEVER_JOINED } from './twin-consent.js';
+import { localDay } from './local-day.js';
 
 export const MEMORY_VERSION = 1;
 export const TOPICS = Object.freeze(['routine', 'preference', 'nutrition', 'recovery', 'performance']);
@@ -48,7 +49,7 @@ export function observe(S, obs = {}, now = Date.now()) {
   if (obs.scope && NEVER_JOINED.includes(obs.scope)) return { ok: false, reason: 'this topic is never joined up', offer: false, fact: null };
   const M = store(S);
   if (M.forgotten[obs.key] && now - M.forgotten[obs.key] < INFERRED_DAYS * DAY) return { ok: true, offer: false, fact: null, why: 'the member asked to forget this' };
-  const cut = new Date(now - PATTERN_WINDOW_DAYS * DAY).toISOString().slice(0, 10);
+  const cut = localDay(now - PATTERN_WINDOW_DAYS * DAY); // the phone's own day, like obs.day (26 Dec 2026)
   const days = [...new Set([...(M.seen[obs.key] || []), obs.day])].filter(d => d >= cut).sort(); M.seen[obs.key] = days.slice(-PATTERN_WINDOW_DAYS);
   const stated = M.facts.find(f => f.key === obs.key && f.source === 'stated' && live(f, now));
   if (stated) return { ok: true, offer: false, fact: stated, why: 'the member already said' }; // what they said stands
