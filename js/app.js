@@ -267,7 +267,8 @@ import { banRuns } from './run-offer.js'; import { runBan, runStop } from './run
 import * as lockMod from './lock.js';
 import { lockAreaFor } from './scanprivacy.js'; // one list of locked screens, checked inside tab() (QK final brief §5, 19 Dec 2026)
 import * as heavier from './heavier.js';
-import { endBreak as endDietBreak } from './phase.js';
+import { endBreak as endDietBreak, steppingUp } from './phase.js';
+import { clearOwnKcal } from './adapt.js';
 import { withoutHealth } from './hormones.js';
 import * as whtr from './whtr.js'; // waist to height: the one body-shape measure (23 Dec 2026)
 import * as goalsMod from './goals.js';
@@ -9601,7 +9602,7 @@ const fmtDay = d => new Date(d + 'T12:00').toLocaleDateString(undefined, { weekd
 function goalInputs() { const t = N.targets(S.profile); return t && S.profile.weightKg ? { kg: +S.profile.weightKg, heightCm: +S.profile.heightCm, waistCm: S.profile.waistCm, waistAt: S.profile.waistAt, sex: S.profile.sex, tdee: t.tdee, floor: t.floor } : null; }
 function setGoalPlan(a, choice = null) {
   const p = goalW.planFor(a, choice); if (!p) return null;
-  S.profile.goalPlan = { ...p, setAt: Date.now(), by: Date.now() + p.days * 864e5 }; S.profile.dietGoal = 'lose'; S.pendingGoal = null; persist();
+  S.profile.goalPlan = { ...p, setAt: Date.now(), by: Date.now() + p.days * 864e5 }; S.profile.dietGoal = 'lose'; clearOwnKcal(S.profile); S.pendingGoal = null; persist();
   try { renderFood(); renderToday(); } catch {}
   return p;
 }
@@ -9697,7 +9698,7 @@ function renderLifeCards() {
   if (losing) F2.dietSince ||= now; else F2.dietSince = null;
   if (heavier.onBreak(S.profile, now)) cards.push(`<div class="card stack" id="breakCard"><span class="eyebrow">Diet break</span><p style="margin:0">${esc(heavier.breakLine(S.profile, now))}</p><button type="button" class="ghost small" data-life="breakend" style="align-self:flex-start">End the break now</button></div>`);
   // The Food tab's diet break (js/phase.js) may already be running, or breaks may be switched off: then no offer here.
-  else { const bd = losing && S.profile.breakMode !== 'off' && !(+S.profile.dietBreak?.end > now) ? heavier.breakDue({ since: F2.dietSince, lastBreakEnd: Math.max(F2.lastBreakEnd || 0, F2.adapt?.lastBreakEnd || 0), snoozedAt: F2.breakSnoozed || 0, now }) : null;
+  else { const bd = losing && S.profile.breakMode !== 'off' && !steppingUp(F2.adapt) && !(+S.profile.dietBreak?.end > now) ? heavier.breakDue({ since: F2.dietSince, lastBreakEnd: Math.max(F2.lastBreakEnd || 0, F2.adapt?.lastBreakEnd || 0), snoozedAt: F2.breakSnoozed || 0, now }) : null;
     if (bd) cards.push(`<div class="card stack" id="breakOffer"><span class="eyebrow">${esc(bd.title)}</span><p style="margin:0">${esc(bd.text)}</p><div class="row" style="gap:8px"><button type="button" class="cta" data-life="breakyes">${esc(bd.yes)}</button><button type="button" class="ghost" data-life="breakno">${esc(bd.no)}</button></div></div>`); }
   const hlog = F2.hunger || [];
   if (losing && !heavier.onBreak(S.profile, now) && heavier.hungerDue(hlog, { goal: 'lose', now })) cards.push(`<div class="card stack" id="hungerCard"><span class="eyebrow">Weekly check</span><p style="margin:0">${esc(heavier.HUNGER.ask)}</p><div class="chips-wrap">${heavier.HUNGER.choices.map(c => `<button type="button" class="mchip" data-life="hunger" data-n="${c.level}">${esc(c.label)}</button>`).join('')}</div></div>`);

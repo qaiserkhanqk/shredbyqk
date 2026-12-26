@@ -103,6 +103,24 @@ export function energyTarget(energy, target, goal) {
   else if (goal === 'gain') want = E + Math.min(0.15 * E, base > tdee ? base - tdee : 0.1 * tdee);
   return Math.max(+target.floor || 1200, Math.round(want / 10) * 10);
 }
+/**
+ * The weekly change this person chose, as a share of body weight (always positive), or null: a dated goal first, then the
+ * pace of loss or the rate of gain. The check-in reads the scale against it (26 Dec 2026); null = the general range.
+ */
+export function aimPct(p = {}, goal = N.effectiveGoal(p)) {
+  if (goal === 'lose') {
+    const g = p.goalPlan; if (g?.deficit > 0) return +g.perWeekKg > 0 && +p.weightKg > 0 ? +g.perWeekKg / +p.weightKg * 100 : null;
+    return N.PACES.find(x => x.id === p.pace)?.pct ?? null;
+  }
+  return goal === 'gain' ? N.GAIN_PACES.find(x => x.id === p.gainPace)?.pct ?? null : null;
+}
+/** [J] How far from the chosen rate still counts as on it (the trend's own "flat" line), and how far past it on a cut before the app says so. */
+export const AIM_NEAR = 0.15, AIM_AHEAD = 0.25;
+/** The goal weight for this goal, or null. A target set for losing is never read as one for gaining. */
+export function goalWeightFor(p = {}, goal = N.effectiveGoal(p)) {
+  if (goal === 'lose' && +p.goalPlan?.targetKg > 0) return +p.goalPlan.targetKg;
+  return ['lose', 'gain'].includes(goal) && p.goal === goal && +p.goalKg > 0 ? +p.goalKg : null;
+}
 function decide(o, energy) {
   const now = o.now ?? Date.now(), adapt = o.adapt || {}, goal = o.goal || 'maintain';
   // Weigh-ins on days the client marked before a period (w.cyc, js/signals.js cycleTag) can read high: the trend skips
@@ -210,10 +228,12 @@ function decide(o, energy) {
   if (goal === 'lose' && underT && pct < -1) return { kind: 'under-target', change, title: 'You\'re eating under your target',
     message: `${aboveMsg} That's why you're losing faster than planned. Eat up to your target: it protects your muscle, your training and your energy, and it is easier to keep going.`,
     choices: [{ id: 'keep', label: 'Keep my target and eat up to it' }] };
-  if (goal === 'gain' && underT && pct < 0.1) return { kind: 'under-target', change, title: 'You\'re eating under your target',
+  // The rate of gain they chose, never looser than the general 0.6% line.
+  const gAim = goal === 'gain' && +o.aimPct > 0 ? +o.aimPct : null, gLo = gAim ? gAim - AIM_NEAR : 0.1, gHi = gAim ? Math.min(0.6, gAim + AIM_NEAR) : 0.6;
+  if (goal === 'gain' && underT && pct < gLo) return { kind: 'under-target', change, title: 'You\'re eating under your target',
     message: `${aboveMsg} That's why the scale isn't climbing yet. Eating up to your target is the step; the target can stay.`,
     choices: [{ id: 'keep', label: 'Keep my target and eat up to it' }] };
-  if (goal === 'gain' && overT && pct > 0.6) return { kind: 'over-target', change, title: 'Gaining a bit fast',
+  if (goal === 'gain' && overT && pct > gHi) return { kind: 'over-target', change, title: 'Gaining a bit fast',
     message: `${aboveMsg} Coming back to your target keeps the gain lean; the target can stay.`,
     choices: [{ id: 'keep', label: 'Keep my target and aim for it' }] };
   // On plan and still stalled, with a known burn: the burn-based calorie step comes first (it is the measured answer).
@@ -230,16 +250,26 @@ function decide(o, energy) {
     if (pct < -1) return { kind: 'fast', change, title: 'You\'re losing quickly',
       message: `${said}, more than 1% of your weight a week. Going this fast can cost muscle and energy. A little more food keeps the progress and protects your training.`,
       choices: pick(lower(150), keep) };
+    // 26 Dec 2026: read against the pace they chose. Someone who picked a slow pace and is losing much faster was told it
+    // was within the app's pace and offered less food.
+    const aim = +o.aimPct > 0 ? +o.aimPct : null;
+    if (aim && -pct > aim + AIM_AHEAD) return { kind: 'ahead', change, title: 'Faster than you chose',
+      message: `${said}. That is faster than the pace you picked. You can eat a little more, or carry on if you feel good.`,
+      choices: pick(keep, lower(100)) };
+    if (aim) { const behind = -pct < aim - AIM_NEAR;
+      return { kind: 'progress', change, title: behind ? 'Moving, a little slowly' : 'On your pace',
+        message: behind ? `${said}. That is slower than the pace you picked. Take one small step, or keep going.` : `${said}. That is the pace you picked.`,
+        choices: behind ? pick(keep, moreSteps(1500), lower(-100)) : [keep] }; }
     return { kind: 'progress', change, title: 'Great progress',
       message: `${said}. That's within the pace the app aims for. As you get lighter, you burn a little less each day. You can take one small step now, or keep everything the same for another week.`,
       choices: pick(keep, moreSteps(1500), lower(-100)) };
   }
   if (goal === 'gain') {
-    if (pct < 0.1) return { kind: 'slow', change, title: 'Time for a little more food',
-      message: `${said}. To build muscle the scale needs to climb slowly, about 0.25–0.5% a week. A small extra snack does it.`,
+    if (pct < gLo) return { kind: 'slow', change, title: 'Time for a little more food',
+      message: `${said}. To build muscle the scale needs to climb slowly, about ${gAim ? `${gAim}%` : '0.25–0.5%'} a week. A small extra snack does it.`,
       choices: pick(lower(150), keep) };
-    if (pct > 0.6) return { kind: 'fast', change, title: 'Gaining a bit fast',
-      message: `${said}. Faster than about 0.5% a week is mostly fat, not muscle. A little less food keeps the gains lean.`,
+    if (pct > gHi) return { kind: 'fast', change, title: 'Gaining a bit fast',
+      message: gAim && pct <= 0.6 ? `${said}. That is faster than the rate you picked. A little less food brings it back.` : `${said}. Faster than about 0.5% a week is mostly fat, not muscle. A little less food keeps the gains lean.`,
       choices: pick(lower(-100), keep) };
     return { kind: 'progress', change, title: 'Right on track', message: `${said}: a lean, steady gain. Keep training hard and eating the same.`, choices: [keep] };
   }
@@ -295,7 +325,8 @@ function gainReview({ o, adapt, goal, change, said, now }) {
 }
 function stepUpDecision({ o, adapt, goal, pct, change, said, now }) {
   if (o.rehab) return null;
-  const s = adapt.stepUp, kcal = o.target?.kcal, burn = +o.burn || +o.target?.tdee || 0;
+  // A finished step-up belongs to the last cut: a new cut that reaches its goal is offered one again (26 Dec 2026).
+  const s = adapt.stepUp?.done && goal === 'lose' ? null : adapt.stepUp, kcal = o.target?.kcal, burn = +o.burn || +o.target?.tdee || 0;
   const roomTo = burn && kcal ? burn - kcal : 0, adj = +o.target?.adjust || 0;
   const step = Math.min(STEP_UP_KCAL, Math.max(0, Math.round(roomTo / 10) * 10));
   const canStep = step >= 50 && Math.abs(adj + step) <= 600;
@@ -317,6 +348,8 @@ function stepUpDecision({ o, adapt, goal, pct, change, said, now }) {
     choices: [{ id: 'stepup', label: `Add ${step} kcal a day`, delta: step, stepUp: true }, { id: 'keep', label: 'Stay at this amount for another week' }, finish] };
 }
 
+/** A new goal, pace or plan replaces the member's own calories (the newest choice wins). Own protein stays. Returns true when it did. */
+export function clearOwnKcal(profile) { if (!(+profile?.ownTargets?.kcal > 0)) return false; delete profile.ownTargets.kcal; if (!Object.keys(profile.ownTargets).length) delete profile.ownTargets; return true; }
 /** Apply the client's choice. Mutates profile (kcalAdjust) and adapt (stepGoal, lastAt, history). */
 export function applyChoice({ profile, adapt, decision, choiceId, weight, burn = null, now = Date.now() }) {
   const c = (decision.choices || []).find(x => x.id === choiceId) || { id: 'keep' };
@@ -330,8 +363,8 @@ export function applyChoice({ profile, adapt, decision, choiceId, weight, burn =
   }
   if (c.steps) adapt.stepGoal = c.steps;
   if (c.ackGain) adapt.gainAck = now;
-  if (c.toMaintenance) { profile.dietGoal = 'maintain'; profile.goalPlan = null; delete profile.pace; profile.kcalAdjust = 0; delete adapt.gainAck; }
-  if (c.stepUp) adapt.stepUp = { ...(adapt.stepUp || { since: now }), last: now };
+  if (c.toMaintenance) { clearOwnKcal(profile); profile.dietGoal = 'maintain'; profile.goalPlan = null; delete profile.pace; profile.kcalAdjust = 0; delete adapt.gainAck; }
+  if (c.stepUp) adapt.stepUp = { ...(adapt.stepUp && !adapt.stepUp.done ? adapt.stepUp : { since: now }), last: now };
   if (c.finish) {
     // The calories they're on now become their everyday (maintenance) calories: switch the goal, keep the number.
     const before = N.targets(profile), m = N.maintenance(profile);

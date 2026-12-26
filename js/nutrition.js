@@ -1519,13 +1519,15 @@ export function effectiveGoal(p = {}, now = Date.now()) {
 }
 /** Daily calories before check-in adjustments and the safety floor. js/adapt.js uses the same base. */
 export function baseKcal(p, tdee, now = Date.now()) {
+  const own = ownKcal(p, tdee, now); if (own != null) return own; // the member's own number (26 Dec 2026)
   const dg = effectiveGoal(p, now), goal = { lose: -0.2, maintain: 0, gain: 0.1 }[dg];
   // A dated weight goal (js/goalweight.js) sets its own daily deficit in place of the usual 20%; the floor still holds.
   const gp = dg === 'lose' && p.goalPlan?.deficit > 0 ? p.goalPlan : null;
   if (gp) return tdee - gp.deficit;
   const pd = dg === 'lose' ? paceDeficit(p, tdee) : null;
   // 23 Dec 2026: with no pace chosen, the usual 20% cut is never more than about 500 kcal a day (js/nutrition-targets.js).
-  return pd != null ? tdee - pd : dg === 'lose' ? tdee - NT.defaultCut(tdee) : tdee * (1 + goal);
+  const gs = dg === 'gain' ? gainSurplus(p, tdee, now) : null;
+  return pd != null ? tdee - pd : gs != null ? tdee + gs : dg === 'lose' ? tdee - NT.defaultCut(tdee) : tdee * (1 + goal);
 }
 /* ---------- Pace of loss (QK, 2026-12-05) ---------- */
 // The client picks how fast to lose, as a share of body weight a week. 7,700 kcal per kg of fat (the same rule the
@@ -1541,6 +1543,41 @@ export function paceDeficit(p = {}, tdee) {
   const pc = PACES.find(x => x.id === p.pace), w = +p.weightKg;
   if (!pc || !(w > 0) || !(tdee > 0)) return null;
   return Math.min(tdee * 0.3, w * pc.pct / 100 * 7700 / 7);
+}
+/* ---------- Rate of gain (26 Dec 2026) ---------- */
+// Inside the range the check-in already used (0.25 to 0.5% of body weight a week). No choice = the usual 10% more food.
+// The surplus uses the same 7,700 kcal per kg and never passes 15% over the burn, the check-in's own limit. Not read for
+// anyone whose calories the app holds (under 18, pregnancy and the rest of deficitHeld): they keep the usual amount.
+export const GAIN_PACES = Object.freeze([
+  { id: 'slow', label: 'Slow', pct: 0.25 },
+  { id: 'steady', label: 'Steady', pct: 0.5 },
+]);
+export const GAIN_MAX_SHARE = 0.15;
+export function gainSurplus(p = {}, tdee, now = Date.now()) {
+  const g = GAIN_PACES.find(x => x.id === p.gainPace), w = +p.weightKg;
+  if (!g || !(w > 0) || !(tdee > 0) || deficitHeld(p, now)) return null;
+  return Math.min(tdee * GAIN_MAX_SHARE, w * g.pct / 100 * 7700 / 7);
+}
+/* ---------- The member's own calories and protein (26 Dec 2026) ---------- */
+// p.ownTargets = { kcal?, protein? }. Clamped, never trusted: calories stay within 30% of the burn either way (30% under
+// is the app's own limit on a cut; 30% over is [J]) and never under the floor in targets(). Protein stays at 1.4 to 2.2 g
+// per kg: the low end of ISSN's range (PMID 28642676) and the top of the 95% interval in Morton 2018 (PMID 28698222).
+// Not used at all where the app withholds or holds a target. Changes agreed at a check-in are added on top.
+export const OWN = Object.freeze({ kcalShare: 0.3, proteinMin: 1.4, proteinMax: 2.2 });
+/** Why the member's own numbers are not used, or null: the same holds targets() already applies, whatever the goal is. */
+export function ownHeld(p = {}, tdee = 1, now = Date.now()) {
+  if (healthFlagsOf({ profile: p }).has('kidney') || NT.renalHold(p)) return 'kidney';
+  const d = deficitHeld(p, now); if (d) return d;
+  if (NT.maternalStage(p)) return 'pregnant';
+  return NT.conditionFloor(p, tdee) ? 'condition' : null;
+}
+export function ownKcal(p = {}, tdee, now = Date.now()) {
+  const k = +p.ownTargets?.kcal; if (!(k > 0) || !(tdee > 0) || ownHeld(p, tdee, now)) return null;
+  return Math.min(tdee * (1 + OWN.kcalShare), Math.max(tdee * (1 - OWN.kcalShare), k));
+}
+export function ownProtein(p = {}, refW, now = Date.now()) {
+  const g = +p.ownTargets?.protein; if (!(g > 0) || !(refW > 0) || ownHeld(p, 1, now)) return null;
+  return Math.round(Math.min(refW * OWN.proteinMax, Math.max(refW * OWN.proteinMin, NT.proteinFloor(p, refW), g)));
 }
 /* ---------- Diet style (js/foodplus.js re-exports these) ---------- */
 // Fat between 20% and 40% of calories keeps essential fats and fat-soluble vitamins covered (Dietary Guidelines /
@@ -1596,12 +1633,14 @@ export function targets(p, o = {}) {
   // 1.8–2.0 g/kg sits inside ISSN's 1.4–2.0 (PMID 28642676). Over 65 it is never under 1.2 g/kg (PROT-AGE, PMID 23867520).
   const protein = Math.round(Math.max(kidney ? 0 : NT.proteinFloor(p, refW), Math.min(refW * (kidney ? 0.8 : dg === 'lose' || p.goal === 'recomp' ? 2.0 : 1.8), (brk && +p.dietBreak.cutKcal > 0 ? +p.dietBreak.cutKcal : kcal) * 0.35 / 4))); // recomposition: high protein at maintenance (Barakat 2020)
   // Diet style (balanced, more protein, lower carb, lower fat; chosen at sign-up or under Your targets). Kidney: no extra protein.
-  const sp = splitMacros(kcal, protein, p.dietStyle, { noBoost: kidney }), fat = sp.fat;
+  const mine = ownProtein(p, refW), wantsOwn = +p.ownTargets?.kcal > 0 || +p.ownTargets?.protein > 0, heldOwn = wantsOwn ? ownHeld(p, tdee) : null;
+  const sp = splitMacros(kcal, mine ?? protein, p.dietStyle, { noBoost: kidney || mine != null }), fat = sp.fat;
   // 25 Dec 2026 (Digital Twin brief 07.04): kidney disease declared, or a kidney result that needs a doctor's view
   // first: the protein target is WITHHELD (null), not replaced by a lower one, and so is the carbohydrate figure that
   // would be worked out from it. Calories and fat stay. js/nutrition-targets.js renalHold has the rule and the source.
   const renal = NT.renalHold(p), carbs = renal ? null : sp.carbs;
   const out = { kcal, protein: renal ? null : sp.protein, fat, carbs, ...(renal ? { proteinHeld: renal.why, proteinHeldWhy: renal.text } : {}), style: dietStyle(p.dietStyle).id, bmr: Math.round(bmr), tdee: Math.round(tdee), adjust: +p.kcalAdjust || 0, floor: Math.round(floor / 10) * 10, eaFloor: Math.round(eaFloor / 10) * 10, ...(held ? { held, heldWhy: DEFICIT_HELD[held] } : {}), ...(brk ? { onBreak: true } : {}),
+    ...(heldOwn ? { ownHeld: heldOwn } : wantsOwn ? { own: { kcal: ownKcal(p, tdee) != null, protein: mine != null } } : {}),
     ...(cond && !held && kcal <= Math.round(cond.kcal / 10) * 10 ? { condHeld: cond.why, condWhy: cond.text } : {}) };
   // 23 Dec 2026 (build 2): a condition pattern a dietitian has signed can add energy (later pregnancy, breastfeeding:
   // js/nutrition-patterns.js). With the register empty, as it is today, this returns `out` itself. `o.approved` is for

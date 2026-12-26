@@ -52,6 +52,17 @@ Written 23 Dec 2026 (audit fixes, nutrition). For a registered dietitian or doct
 | `pregnant.food` | No calorie cut (already the rule). Liver dishes never suggested or planned. | NHS "Foods to avoid in pregnancy" |
 | Water goal | Kidney or heart condition, blood-pressure medicine or a doctor's fluid limit: no water goal at all. Pregnancy +300 ml, breastfeeding +700 ml. | EFSA 2010 (doi 10.2903/j.efsa.2010.1459) |
 
+**Added 26 Dec 2026: chosen pace, rate of gain, own numbers (live, not yet reviewed)**
+
+| Rule id | Effect | Source |
+|---|---|---|
+| `aim.ahead` | On a chosen pace of loss, a two to three week trend more than 0.25 points faster (for example over 0.5% a week when 0.25% was picked) is named, and eating less is not offered. Over 1% a week still leads to "eat more". | 0.25 is [J] |
+| `aim.near` | Within 0.15 points of the chosen rate counts as on it, for loss and gain. Eating less is offered on a chosen pace only when loss is slower than that. | 0.15 is [J], the app's existing "flat" line |
+| `gain.rate` | A member may pick 0.25% or 0.5% of body weight a week. Extra food at 7,700 kcal per kg, never more than 15% over the burn. No choice: 10%, as before. | the range and the 15% limit were already in the app; 7,700 for gained weight is [J] |
+| `own.kcal` | A member may set their own calories: within 30% of the estimated burn either way and never under the safety floor. | 30% under: the app's existing limit on a cut; 30% over is [J] |
+| `own.protein` | A member may set their own protein: 1.4 to 2.2 g per kg, also at most 40% of calories. | ISSN 2017 (PMID 28642676), low end; Morton 2018 (PMID 28698222), top of the 95% interval |
+| `own.held` | Own numbers are not used under 18, underweight, in pregnancy, breastfeeding or recovery after a birth, with kidney disease, with a medicine that can cause low blood sugar, or while a cut is paused. | existing holds |
+
 ## Part B. Patterns (built, waiting for a named review; not acting)
 
 | Rule id | Title | What it would tell the member | What it would change in the plan once approved | Source | Reviewed by (name, registration) | Date |

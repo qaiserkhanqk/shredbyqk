@@ -51,7 +51,7 @@ import * as LNX from './localnotify.js';
 import * as WK from './foodweek.js';
 import { healthWeighIn } from './healthsync.js';
 import { saveTypedWeight } from './health-ui.js';
-import { allWeights, checkinDue, nextCheckinAt, daysToCheckin, evaluate, applyChoice, weighInIcs, weightSeries, RANGES, stepGoal } from './adapt.js';
+import { allWeights, checkinDue, nextCheckinAt, daysToCheckin, evaluate, applyChoice, weighInIcs, weightSeries, RANGES, stepGoal, aimPct, goalWeightFor, clearOwnKcal } from './adapt.js';
 import { estimateExpenditure, burnText } from './energy.js';
 import { makePlan, refuseFrom, familyOf, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS, WHERE, BUDGETS, LOCAL, localise, whereFromZone, splitFor, refAllowed } from './dietplan.js';
 import * as OUT from './eatout.js';
@@ -484,7 +484,18 @@ export function initFood(c) {
   if (cd) { cd.value = adaptState().checkinDow ?? ''; cd.onchange = () => { const A = adaptState(); if (cd.value === '') delete A.checkinDow; else A.checkinDow = +cd.value; decision = null; ctx.persist(); renderFood(); checkinNotice(); ctx.toast(cd.value === '' ? 'Check-ins come 7 days after the last one' : `Check-ins on ${cd.selectedOptions[0].textContent}s`); }; }
   const p = ctx.S.profile;
   // Pace of loss and bigger-meal days (QK, 2026-12-05). Both keep every safety rule in N.targets / FP.dayTargets.
-  const pc = $('#tPace'); if (pc) { pc.value = p.pace || ''; pc.onchange = () => { if (pc.value) p.pace = pc.value; else delete p.pace; decision = null; ctx.persist(); renderFood(); ctx.toast(pc.value ? `Pace: ${pc.selectedOptions[0].textContent.split(':')[0].toLowerCase()}` : 'Pace: the usual'); }; }
+  const pc = $('#tPace'); if (pc) { pc.value = p.pace || ''; pc.onchange = () => { if (pc.value) p.pace = pc.value; else delete p.pace; if (N.dietGoal(p) === 'lose') clearOwnKcal(p); decision = null; ctx.persist(); renderFood(); ctx.toast(pc.value ? `Pace: ${pc.selectedOptions[0].textContent.split(':')[0].toLowerCase()}` : 'Pace: the usual'); }; }
+  // Rate of gain, and the member's own calories and protein (26 Dec 2026). Limits and holds live in N.targets.
+  const gpc = $('#tGainPace'); if (gpc) { gpc.value = p.gainPace || ''; gpc.onchange = () => { if (gpc.value) p.gainPace = gpc.value; else delete p.gainPace; if (N.dietGoal(p) === 'gain') clearOwnKcal(p); decision = null; ctx.persist(); renderFood(); ctx.toast(gpc.value ? `Rate of gain: ${gpc.selectedOptions[0].textContent.split(':')[0].toLowerCase()}` : 'Rate of gain: the usual'); }; }
+  for (const [id, key, unit] of [['#tOwnKcal', 'kcal', 'kcal'], ['#tOwnProtein', 'protein', 'g protein']]) { const el = $(id); if (!el) continue;
+    el.onchange = () => {
+      const v = Math.round(+el.value), own = { ...(p.ownTargets || {}) };
+      if (v > 0) own[key] = v; else delete own[key];
+      if (Object.keys(own).length) p.ownTargets = own; else delete p.ownTargets;
+      if (key === 'kcal') p.kcalAdjust = 0; // a new number starts clean of earlier check-in changes
+      const got = N.targets(p)?.[key]; decision = null; ctx.persist(); renderFood();
+      ctx.toast(!(v > 0) ? 'Back to the app\'s number' : got == null ? 'Saved' : Math.abs(got - v) > 5 ? `Set to ${fmt(got)} ${unit}: as close as the app can safely go` : `Set to ${fmt(got)} ${unit}`);
+    }; }
   const bigSync = () => { const b = p.bigDays || []; if ($('#tBig1')) $('#tBig1').value = b[0] ?? ''; if ($('#tBig2')) $('#tBig2').value = b[1] ?? ''; if ($('#tBigExtra')) $('#tBigExtra').value = String(p.bigExtra || 300); };
   const bigSave = () => { const ds = [$('#tBig1').value, $('#tBig2').value].filter(v => v !== '').map(Number); p.bigDays = [...new Set(ds)]; if (!p.bigDays.length) delete p.bigDays; p.bigExtra = +$('#tBigExtra').value || 300; ctx.persist(); bigSync(); renderFood(); };
   for (const id of ['#tBig1', '#tBig2', '#tBigExtra']) if ($(id)) $(id).onchange = bigSave;
@@ -504,7 +515,7 @@ export function initFood(c) {
       // A new goal starts fresh: check-in calorie changes were for the old goal.
       if (key === 'dietGoal' && p.dietGoal !== el.value && +p.kcalAdjust) { p.kcalAdjust = 0; adaptState().lastAt = Date.now(); ctx.toast('New goal: the app reset your check-in changes'); }
       // A new cut starts its own clock for diet breaks; leaving the cut ends any break.
-      if (key === 'dietGoal' && p.dietGoal !== el.value) { if (el.value === 'lose') adaptState().cutStart = Date.now(); if (p.dietBreak) endBreak({ profile: p, adapt: adaptState() }); }
+      if (key === 'dietGoal' && p.dietGoal !== el.value) { clearOwnKcal(p); delete adaptState().stepUp; if (el.value === 'lose') adaptState().cutStart = Date.now(); if (p.dietBreak) endBreak({ profile: p, adapt: adaptState() }); }
       if (key === 'age') { // 26 Dec 2026 (launch audit A01): completed years, 13 or over, as everywhere else
         const a = readAge(el.value); if (!a.ok && !a.empty) { el.value = p.age ?? ''; return ctx.toast(a.under13 ? 'Shred is for ages 13 and over.' : a.decimal ? WHOLE_AGE_TEXT : 'Age: a number from 13 to 99.'); }
         p.age = a.years; p.ageSetAt = a.ok ? Date.now() : undefined; if ($('#pAge')) $('#pAge').value = a.years || ''; ctx.persist(); return renderFood();
@@ -1235,6 +1246,15 @@ export function renderFood() {
   if ($('#tSex')) $('#tSex').value = sexOf(p) || (p.sexGiven === false ? '' : p.sex || 'male');
   if ($('#tTrainShift')) $('#tTrainShift').value = p.trainShift || '';
   if ($('#tPace')) $('#tPace').value = p.pace || '';
+  if ($('#tGainPace')) $('#tGainPace').value = p.gainPace || '';
+  if ($('#tOwn')) { // own numbers: shown as they count now; closed, with one line, where the app holds the targets
+    const ot = N.targets(p), hold = ot ? N.ownHeld(p, ot.tdee) : null;
+    for (const [id, key] of [['#tOwnKcal', 'kcal'], ['#tOwnProtein', 'protein']]) { const el = $(id); el.disabled = !!hold;
+      if (document.activeElement !== el) el.value = !hold && +p.ownTargets?.[key] > 0 && ot ? ot[key] ?? '' : '';
+      el.placeholder = !hold && ot?.[key] != null ? String(ot[key]) : ''; }
+    $('#tOwnNote').hidden = !hold; $('#tOwnNote').textContent = hold === 'break' ? 'Paused during your diet break.' : hold ? 'The app sets these for you.' : '';
+    $('#tOwnKcalF').hidden = NOCAL.on(ctx.S); // calorie-free mode shows no calorie field
+  }
   if ($('#tGoal')) $('#tGoal').value = N.dietGoal(p);
   if ($('#tCheckinDay')) $('#tCheckinDay').value = adaptState().checkinDow ?? '';
   { const b = p.bigDays || []; if ($('#tBig1')) $('#tBig1').value = b[0] ?? ''; if ($('#tBig2')) $('#tBig2').value = b[1] ?? ''; }
@@ -2735,7 +2755,7 @@ function evaluateNow() {
   // Pre-period weigh-ins are tagged here, on the phone, each time (never stored on the weigh-in): js/signals.js cycleTag.
   const ws = trendWeights(allWeights(ctx.S), adaptState(), p).map(w => cycleTag(ctx.S, w.at) ? { ...w, cyc: true } : w);
   return evaluate({ weights: ws, goal: N.effectiveGoal(p), target: N.targets(p), adapt: adaptState(), avgSteps: avgStepsNow(), rehab: !!ctx.rehab?.(), noSteps: stepsOff(), ramadan: ramadan(),
-    signals: readSignals(ctx.S), female: cycleLogicOn(ctx.S), goalKg: +p.goalPlan?.targetKg || null, burn: burnKcal(),
+    signals: readSignals(ctx.S), female: cycleLogicOn(ctx.S), goalKg: goalWeightFor(p), aimPct: aimPct(p), burn: burnKcal(),
     // The food log goes in so the check-in can size its offer from the real burn (js/energy.js; 14 Dec 2026 5/5 work (food)).
     note: NOTE.currentNote(adaptState()), log: F().log, incomplete: F().incomplete || {}, energy: burnNow() });
 }

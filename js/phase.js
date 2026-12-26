@@ -54,11 +54,14 @@ export function cutStartOf(A = {}, weights = [], now = Date.now()) {
 /** Weeks cutting since the block began (breaks start a new block, so this never counts them). */
 export const weeksCutting = (A, weights, now = Date.now()) => Math.max(0, (now - cutStartOf(A, weights, now)) / WEEK);
 
+/** Calories are being stepped up after a cut (js/adapt.js stepUp). */
+export const steppingUp = (A = {}) => !!A?.stepUp && !A.stepUp.done;
 /** The phase in one word for the client and the coach. */
 export function phaseOf(p = {}, A = {}, weights = [], now = Date.now()) {
   const b = activeBreak(p, now);
   if (b) return { id: 'break', label: 'Diet break', day: Math.floor((now - b.start) / DAY) + 1, days: Math.round((b.end - b.start) / DAY), kcal: b.kcal };
   const g = N.dietGoal(p);
+  if (g === 'lose' && steppingUp(A)) return { id: 'reverse', label: 'Stepping up' };
   if (g === 'lose') return { id: 'cut', label: 'Cutting', weeks: Math.floor(weeksCutting(A, weights, now)) };
   return { id: g === 'gain' ? 'gain' : 'maintain', label: g === 'gain' ? 'Building' : 'Maintaining' };
 }
@@ -115,6 +118,7 @@ export function breakAdvice(o) {
   if (mode === 'off') return no('off');
   if (N.effectiveGoal(p, now) !== 'lose') return no('not cutting'); // includes a held cut (under 18, pregnant, underweight)
   if (o.rehab) return no('rehab'); // the physio sets food and training while healing
+  if (steppingUp(A)) return no('stepping up'); // already eating more each week
   if (activeBreak(p, now)) return no('on a break');
   if (o.ramadan) return no('ramadan');
   if (A.breakSnoozeUntil && now < A.breakSnoozeUntil) return no('snoozed');
