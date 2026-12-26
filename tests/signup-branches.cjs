@@ -116,7 +116,10 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     { const { c, p } = await fresh(); await toRoute(p);
       await pick(p, 'physical'); await p.click('#obGoals [data-goal=lose]'); await finish(p);
       await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(200); /* today's exercises are in the workout overview (Start on Training, 2026-12-04) */
-      const todayTxt = await p.evaluate(() => { window.__shred.openOverview(); const t = document.querySelector('#rsheetBody')?.textContent || ''; document.querySelector('#rsheetBack').click(); return t; });
+      // 26 Dec 2026 (five-star roadmap, reliability): the workout list now waits for the day's decision before it opens
+      // (js/app.js openOverview returns a promise until that has loaded). This test read the sheet and tapped Back in the
+      // same tick, so it read an empty sheet, and the sheet then opened over the tab bar. It now waits for the list.
+      const todayTxt = await p.evaluate(async () => { await window.__shred.openOverview(); const t = document.querySelector('#rsheetBody')?.textContent || ''; document.querySelector('#rsheetBack').click(); return t; });
       check('fat loss: today\'s workout ends with 20 min easy cardio', /Easy Cardio · 20 min/.test(todayTxt), todayTxt.slice(0, 300));
       const tabs = await p.$$eval('.tabs button:not([hidden])', bs => bs.map(b => b.textContent.trim()));
       // 17 Dec 2026: back to QK's five tabs (Home in the middle) after the four-tab change was undone.
