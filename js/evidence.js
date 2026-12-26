@@ -434,14 +434,16 @@ export const calmFinished = (c, now = Date.now()) => recordWhy('calm', c, now) =
 /**
  * Everything that counts on one calendar day. key: 'YYYY-MM-DD' (device time zone unless opts.tz).
  * Returns per-domain facts; never invents a value. Each domain: { eligible, met, units, source, why }.
+ * index: a sessionIndex already made for a range that holds this day, with the same now and tz (a caller reading many
+ * days makes it once; 26 Dec 2026). Left out, it is made here for the one day. The facts are the same either way.
  */
-export function dayEvidence(S = {}, key, { now = Date.now(), tz } = {}) {
+export function dayEvidence(S = {}, key, { now = Date.now(), tz, index } = {}) {
   const inDay = t => ok(t, now) && keyOf(typeof t === 'string' ? Date.parse(t) : t, tz) === key;
   const tg = trainGoal(S), sched = scheduleOn(S, key), hold = holdOn(S, key, tz);
   // Planned against the plan in force THAT day (17 Dec 2026: was today's plan, so a mid-month change rewrote the past).
   const planned = sched.days ? sched.days.includes(weekday(key)) : null;
   // Sessions by their intended date (owner's brief §2): kind, outcome, devices, duplicates once.
-  const sessions = sessionIndex(S, key, key, { now, tz })[key] || [];
+  const sessions = (index || sessionIndex(S, key, key, { now, tz }))[key] || [];
   // Training: distinct valid camera/manual sets, classes and runs today, and a "Did you train?" yes (self-report).
   // 18 Dec 2026 (V300 audit, Phase 2 A): a deleted set, or a set whose workout was deleted through its outcome record,
   // never makes a training day (sessionIndex drops them).
