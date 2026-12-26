@@ -101,8 +101,40 @@ check('preRoute still routes the crisis first, whatever the country', preRoute(C
 check('handoverText without a country: unchanged default', handoverText(CRISIS, 'Feeling unsafe') === handoverText(CRISIS, 'Feeling unsafe', 'QK', {}));
 check('crisisLineFor: verified country, default, local', /999/.test(crisisLineFor('en', 'uk')) && /1122/.test(crisisLineFor('en')) && crisisLineFor('en', 'Germany') === null);
 check('helpCountryOf: Help Now choice wins over the profile', helpCountryOf({ help: { country: 'uk' }, profile: { country: 'Pakistan' } }) === 'uk' && helpCountryOf({ profile: { country: 'Dubai' } }) === 'uae' && helpCountryOf({}) === null);
+// 26 Dec 2026 (launch audit E06): this was a match on the text of js/chatui.js, which failed when a third value (the life
+// stage) was passed and would have passed whatever the chat really answered. Now the real chat is used: a message is sent
+// and the reply on the screen is read.
 const chat = readFileSync(new URL('../js/chatui.js', import.meta.url), 'utf8');
-check('chatui passes the Help Now country to preRoute and offlineReply', /preRoute\(text, \{age:X\.S\.profile\?\.age, country\}\)/.test(chat) && (chat.match(/country: helpCountryOf\(X\.S\)|coachName:coachName\(\),country\}/g) || []).length >= 2);
+{
+  const C = await import('../js/chatui.js'), { DEMO_CHAT } = await import('../js/chatbot.js');
+  const nodes = {}, mem = new Map(), st = globalThis.setTimeout, later = [], had = Object.fromEntries(['document', 'localStorage'].map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  const stub = (k, value) => Object.defineProperty(globalThis, k, { configurable: true, writable: true, value });
+  stub('localStorage', { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: k => mem.delete(k) });
+  stub('document', { querySelector: k => (k === '#chatFab' ? null : (nodes[k] ||= { addEventListener() {}, classList: { toggle() {}, add() {}, remove() {} } })) });
+  const S = { profile: { age: 32 }, help: {} };
+  // One message through the real form. later: what the preview puts off by a moment, run at once here.
+  const say = async (text, { help = null, profile = {} } = {}) => {
+    S.help = { country: help }; S.profile = { age: 32, ...profile }; mem.delete(DEMO_CHAT); later.length = 0;
+    globalThis.setTimeout = f => { later.push(f); return 0; };
+    try { nodes['#chatText'].value = text; await nodes['#chatForm'].onsubmit({ preventDefault() {} }); for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r)); for (const f of later.splice(0)) try { f(); } catch { /* another screen's timer */ } }
+    finally { globalThis.setTimeout = st; }
+    const m = JSON.parse(mem.get(DEMO_CHAT) || '[]').at(-1); return m?.sender === 'assistant' ? m.body : '';
+  };
+  globalThis.setTimeout = () => 0; try { C.initChat({ S, cloud: null, persist() {}, toast() {} }); } finally { globalThis.setTimeout = st; }
+  const nums = t => (t.match(/\b\d{3,}\b/g) || []).join(' '), same = (got, t, o) => nums(got) !== '' && nums(got) === nums(offlineReply(t, { age: 32, ...o }).body);
+  const uk = await say(CRISIS, { help: 'uk', profile: { country: 'Pakistan' } }), pk = await say(CRISIS, { profile: { country: 'Pakistan' } }), none = await say(CRISIS), red = await say(RED, { help: 'uk', profile: { country: 'Pakistan' } });
+  check('chat: the Help Now country she chose wins over her profile', same(uk, CRISIS, { country: 'uk' }) && /999/.test(uk) && !/1122/.test(uk), uk);
+  check('chat: with none chosen, the profile\'s country is used', same(pk, CRISIS, { country: helpCountryOf({ profile: { country: 'Pakistan' } }) }) && /1122/.test(pk) && !/999/.test(pk), pk);
+  check('chat: no country known: the default numbers', same(none, CRISIS, {}), none);
+  check('chat: a red flag follows the same country', same(red, RED, { country: 'uk' }) && !/1122/.test(red), red);
+  const FL = 'I cannot keep fluids down', preg = await say(FL, { help: 'uk', profile: { sex: 'female', pregnant: true, healthFlags: ['pregnant'] } }), not = await say(FL, { help: 'uk' });
+  check('chat: the life stage reaches the reply too (cannot keep fluids down while pregnant)', preg === offlineReply(FL, { age: 32, country: 'uk', stage: 'pregnant' }).body && preg !== not, [preg, not]);
+  // The preview's ordinary answer (no server): it is put off by a moment, so read it after its timer has run.
+  const q = 'How much protein do I need?', prev = await say(q, { help: 'uk' }); check('chat: an ordinary question in the preview is still answered', prev.length > 20, prev);
+  // Deliberate failure: the same checks must refuse a reply for another country.
+  check('deliberate failure caught: a Pakistan reply does not pass as the UK one', !same(pk, CRISIS, { country: 'uk' }) && !same('', CRISIS, { country: 'uk' }));
+  for (const [k, d] of Object.entries(had)) d ? Object.defineProperty(globalThis, k, d) : delete globalThis[k];
+}
 
 /* ---- chat: a food rule or a food not eaten is not "couldn't find that food" ---- */
 check('chatui answers a food rule or a negated meal itself', /pm\.rule \|\| pm\.negated/.test(chat) && /Nothing logged\./.test(chat) && /Noted, kept out of your plan/.test(chat));
