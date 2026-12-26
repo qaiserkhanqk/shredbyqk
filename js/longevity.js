@@ -158,7 +158,7 @@ export function levers(d = {}) {
   const dom = domains(d), have = x => x != null && Number.isFinite(+x);
   const sleep = have(d.sleepSdMin) && (d.sleepNights ?? SLEEP_SD.minNights) >= SLEEP_SD.minNights ? Math.round(clamp((SLEEP_SD.poor - d.sleepSdMin) / (SLEEP_SD.poor - SLEEP_SD.good) * 100)) : null;
   const score = { fitness: dom.cardio, strength: dom.strength, sleep, steps: dom.movement, waist: dom.shape };
-  const value = { fitness: have(d.fitnessAge) ? `fitness age ${Math.round(d.fitnessAge)}` : null, strength: [have(d.pushups) ? `${d.pushups} push-ups` : null, have(d.strengthPerWeek) ? `${Math.round(d.strengthPerWeek * 10) / 10} sessions a week` : null].filter(Boolean).join(', ') || null,
+  const value = { fitness: have(d.fitnessAge) ? (d.fitnessGroup ? `fitness age group ${d.fitnessGroup}` : 'from your last fitness estimate') : null, strength: [have(d.pushups) ? `${d.pushups} push-ups` : null, have(d.strengthPerWeek) ? `${Math.round(d.strengthPerWeek * 10) / 10} sessions a week` : null].filter(Boolean).join(', ') || null,
     sleep: sleep == null ? null : `sleep varies by about ${Math.round(d.sleepSdMin)} minutes a night`, steps: have(d.steps) ? `${Math.round(d.steps / 100) * 100} steps a day` : null, waist: dom.whtr != null ? `waist ÷ height ${dom.whtr}` : null };
   return LEVERS.map(l => ({ id: l.id, label: l.label, score: score[l.id] ?? null, known: score[l.id] != null, value: value[l.id], source: l.source, basis: l.basis, scoring: l.scoring,
     ...(l.id === 'strength' && have(d.grip) ? { note: `Grip ${d.grip} kg is recorded but not scored: the app has no age-and-sex grip table.` } : {}) }));

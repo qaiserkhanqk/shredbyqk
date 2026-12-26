@@ -7,6 +7,7 @@
 //     history (js/owner.js: one phone, one owner).
 import { pack, peek, unpack, summary, passwordProblem, WARNING, MAX_TEXT } from './backup-file.js';
 import { dumpPhotos, restorePhotos, photoCount } from './backup-photos.js';
+import { keepRemovals } from './lg-history.js'; // 26 Dec 2026: an old file never brings back a deleted or hidden Longevity result
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = ms => { try { return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
@@ -79,6 +80,7 @@ export async function restore(file, ctx) {
     $('#bkKeep').onclick = async () => { saveText(`shred-backup-${new Date().toISOString().slice(0, 10)}-before-restore.json`, await pack(ctx.backupData(), { meta: { build: ctx.build } })); };
     $('#bkDoRestore').onclick = async () => {
       $('#bkDoRestore').disabled = true;
+      try { keepRemovals(ctx.state(), got.data.state); } catch (e) { console.warn('restore: removals', e); }
       if (!ctx.store.save(got.data.state, { replace: true })) { say($, 'Couldn\'t restore: this phone\'s storage may be full. Nothing was changed.', true); ctx.toast?.('Couldn\'t restore: this phone\'s storage may be full. Nothing was changed.'); $('#bkDoRestore').disabled = false; return; }
       // From here nothing may write the old in-memory data back over the backup (same lock as "Delete all my data").
       ctx.lock();

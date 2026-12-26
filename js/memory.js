@@ -100,11 +100,15 @@ export function followUps(S, { now = Date.now(), lib = {}, program = null, areaO
   }
   // 11. Fitness Age: retest monthly; first test offered after two weeks of training.
   const FA = visibleTests(S,now);
-  if (FA.length && now - FA[FA.length - 1].at >= 30 * DAY) {
+  // 26 Dec 2026 (Longevity brief, section 05): one answer to "Not now" for every entry point, and no reminder while a check
+  // made on the private Longevity screen is still recent (only its next date is read, never its result).
+  const lgWait = (+S.longevity?.deferred?.fitage || 0) > now || (+S.longevity?.due?.fitage || 0) > now;
+  if (lgWait) { /* nothing to ask today */ }
+  else if (FA.length && now - FA[FA.length - 1].at >= 30 * DAY) {
     const l = FA[FA.length - 1];
-    add({ id: `fitage:${l.at}`, kind: 'fitage', title: 'Time to retest your Fitness Age', text: `Your last estimate was ${l.fitnessAge}. Review your inputs when you are ready.`,
+    add({ id: `fitage:${l.at}`, kind: 'fitage', title: 'Time to retest your Fitness Age', text: 'It is about a month since your last check. Look at it again when you are ready.',
       say: 'You can update your fitness estimate when you are ready.', actions: [{ label: 'Retest now', act: 'fitage' }, { label: 'Later', act: 'ok' }] });
-  } else if (!S.prefs?.hideFitnessAge && !FA.length && real.length && now - first >= 14 * DAY && p.age) {
+  } else if (!S.prefs?.hideFitnessAge && !FA.length && S.longevity?.due?.fitage == null && real.length && now - first >= 14 * DAY && p.age) {
     add({ id: 'fitage:first', kind: 'fitage', title: 'Want to know your Fitness Age?', text: 'An estimate of aerobic fitness based on the HUNT study. You need your waist size and a resting heart rate.',
       say: 'Want to find out your fitness age? It takes two minutes.', actions: [{ label: 'Find out', act: 'fitage' }, { label: 'Not now', act: 'ok' }] });
   }

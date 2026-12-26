@@ -4,7 +4,7 @@
 // ONE METHOD (23 Dec 2026, audit 04 finding 8): this file holds the only copy of the equation and the reference means.
 // js/lg-core.js (the four results) imports them from here. What a member is shown is the nearest AGE GROUP
 // (nearestBand below), on the Longevity row, the Fitness estimate screen and the four results alike. The whole-year
-// figure (ageForVo2) is kept for the weekly report and the board, and is labelled "as one number" where it shows.
+// figure (ageForVo2) is kept in the record for the board and the coach copy. Since 26 Dec 2026 no member screen shows it.
 // 1. Estimated fitness (eCRF, mL/kg/min): the HUNT Study non-exercise model (Nauman et al. 2017, Mayo Clinic
 //    Proceedings 92(2):218-227, PMID 27866655, doi:10.1016/j.mayocp.2016.10.007; adults 30 to 74). The equations as printed in
 //    doi:10.3389/fnbeh.2019.00053, doi:10.1161/JAHA.118.010293 and doi:10.1038/s41598-025-29410-7:
@@ -13,7 +13,8 @@
 //    PA = 1 when you meet the activity guideline (150 min moderate or 75 min vigorous a week), else 0.
 // 2. Fitness Age: the age at which healthy Norwegians of your sex average that VO2max
 //    (HUNT 3 fitness study. 14 Dec 2026 citation check: the DOI below is Loe H et al. 2013, PLoS One 8(5):e64319, PMID 23691196,
-//    3,816 adults, not Aspenes 2011. The coefficients are not in the abstract: a full-text check is still owed.
+//    3,816 adults, not Aspenes 2011. All 12 means checked against Table 2 of the full text on 26 Dec 2026; the published
+//    correction, PMC3820805, moves a PDF heading and no value.
 //    doi:10.1371/journal.pone.0064319, Table 2).
 // Estimated fitness predicts mortality: each 1 MET (3.5 mL/kg/min) higher ≈ 15% lower all-cause death risk in men
 // (Nes et al. 2014, doi:10.1249/MSS.0000000000000219).
@@ -45,11 +46,22 @@ export function nearestBand(v, sex) {
  *  the year is a straight-line reading of the same table, so the nearest group mid-age is the nearest group mean). */
 export function bandOf(test) {
   if (!test) return null;
+  // 26 Dec 2026: the group comes from the unrounded estimate when it was kept; rounding for display never moves a group.
+  if (Number.isFinite(test.raw) && (test.sex === 'male' || test.sex === 'female')) return nearestBand(test.raw, test.sex);
   if (Number.isFinite(+test.vo2) && (test.sex === 'male' || test.sex === 'female')) return nearestBand(+test.vo2, test.sex);
   const y = +test.fitnessAge; if (!Number.isFinite(y)) return null;
   const i = Math.max(0, Math.min(BANDS.length - 1, Math.round((y - 25) / 10)));
   return { kind: 'band', bands: [BANDS[i]], label: `Similar to the ${BANDS[i]} group average` };
 }
+/** For any member screen outside Longevity (26 Dec 2026): the group in words, whether it is an older estimate made with the
+ *  earlier Yes/No activity question, and whether a confirmed one sits in a younger group than the member's own age. */
+export function memberGroup(t) {
+  const b = bandOf(t); if (!b) return null;
+  const previous = !(t.activity && typeof t.activity === 'object'), top = { '20–29': 29, '30–39': 39, '40–49': 49, '50–59': 59, '60–69': 69 }[b.bands.at(-1)] ?? 200;
+  return { group: b.kind === 'above-highest' ? 'above 20–29' : b.kind === 'below-lowest' ? 'below 70+' : b.bands.join(' / '), previous, younger: !previous && Number.isFinite(+t.age) && top < +t.age };
+}
+/** A check is saved on the private Longevity screen only: a date to look again and nothing else (js/lg-history.js). */
+export const privateCheckOnly = (S, now = Date.now()) => S?.longevity?.due?.fitage != null && !visibleTests(S, now).length;
 /** Short text for a row: "40–49", or "30–39 / 40–49" on a tie. */
 export const bandShort = b => (b ? b.bands.join(' / ') : null);
 const sexOf = s => (s === 'female' ? 'female' : 'male');

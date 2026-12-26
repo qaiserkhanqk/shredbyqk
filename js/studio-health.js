@@ -6,6 +6,7 @@
 // Honesty rules kept here: every number comes from a saved record, or the slot says it is empty; nothing is graded,
 // combined or turned into a "younger" age; illustrations are labelled; a clinician's value is never mixed with an
 // estimate; nothing on these panels can move a rehab phase or change a plan. Pure readers: js/studio-health-data.js.
+import { visibleTests, privateCheckOnly } from './fitnessage.js';
 import { bloodRecords } from './health-record.js';
 import { alertsHTML } from './bloodalerts-ui.js';
 import * as D from './studio-health-data.js';
@@ -332,12 +333,12 @@ function longevityPage(box, ctx) {
   const S = ctx.S, now = ctx.now, bl = D.bloodBody(S.longevity?.bloods || [], { now, sex: S.profile?.sex });
   const lastBlood = bl.regions.flatMap(r => r.rows).sort((a, b) => b.at - a.at)[0];
   const vit = [...(S.vitals || [])].filter(v => Number.isFinite(v?.at)).sort((a, b) => b.at - a.at)[0];
-  const fa = [...(S.fitage || [])].filter(v => Number.isFinite(v?.at)).sort((a, b) => b.at - a.at)[0];
+  const fa = visibleTests(S, now).at(-1), faText = S.prefs?.hideFitnessAge ? 'Hidden' : fa ? `Last check ${esc(fmtAt(fa.at))}` : privateCheckOnly(S, now) ? 'Kept private in Longevity' : 'No check yet';
   const row = (go, name, val, src) => `<button type="button" class="st-row" data-stgo="${go}"><span><b>${name}</b><br><span class="st-note">${val}</span></span><span class="st-src">${src}</span></button>`;
   box.innerHTML = `${alertsHTML(S, { now, where: 'studio', values: false })}<section class="st-card st-checkup" data-st="checkup"><p class="st-eyebrow">My check-up</p>
     ${row('bloods', 'Blood results', lastBlood ? `Last report ${esc(fmtDay(lastBlood.date))} · ${bl.total} result${bl.total === 1 ? '' : 's'}` : 'None saved', 'Lab or clinic')}
     ${row('vitals', 'Body check', vit ? `Last checked ${esc(ago(vit.at, now))}. Not live.` : 'Not checked yet', 'Phone camera')}
-    ${row('fitage', 'Aerobic fitness', fa ? `Last test ${esc(fmtAt(fa.at))}` : 'No test yet', 'Your test')}
+    ${row('fitage', 'Aerobic fitness', faText, 'Your test')}
     ${row('family', 'Family history', 'Open to see or change', 'You told us')}
     <button type="button" class="st-cta" data-stgo="bloods">${bl.total ? 'Open blood results' : 'Add blood results'}</button>
     <p class="st-note">Dated records only. Each says where it came from; a missing one stays missing.</p></section>`;

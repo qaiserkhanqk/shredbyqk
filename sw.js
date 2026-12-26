@@ -392,6 +392,8 @@ const SHELL = [
   'js/longevity-ui.js',
   'js/lg-core.js',
   'js/lg-model.js',
+  'js/lg-history.js',
+  'js/fit-ui-parts.js',
   'js/lg-ui.js',
   'js/lg-flags.js',
   'js/bloods-ui.js',

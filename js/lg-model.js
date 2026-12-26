@@ -11,12 +11,13 @@ import { keyOf, bioAgeHold } from './bloods-context.js'; // 23 Dec 2026: a sampl
 import { gripCompare, gripChange } from './grip-norms.js';
 import { lifeStage } from './lifestage.js';
 import { setUrgent, clearUrgent, urgentOpen } from './exercise-safety.js';
+import { currentFit, currentMetab } from './lg-history.js'; // 26 Dec 2026: one dated history per assessment
 
 /* ---------- 25 Dec 2026 (Digital Twin brief 07.02): blood pressure safety, apart from the metabolic count ---------- */
 /** The safety reading of the saved blood pressure (js/lg-core.js bpSafety), with who the member is. */
 export function bpSafetyOf(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   const p = S?.profile || {}, st = lifeStage(S || {}), a = Number.isInteger(S?.lg?.age) ? S.lg.age : +p.age;
-  return L.bpSafety(S?.lg?.metab?.bp || {}, { today: L.localDate(now, tz), pregnant: !!st.pregnant || !!p.pregnant, postpartum: !!st.postpartum,
+  return L.bpSafety(currentMetab(S, { now, tz })?.bp || {}, { today: L.localDate(now, tz), pregnant: !!st.pregnant || !!p.pregnant, postpartum: !!st.postpartum,
     minor: p.ageBand === 'under18' || (a > 0 && a < 18) });
 }
 /**
@@ -28,7 +29,7 @@ export function bpSafetyOf(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
  */
 export function syncBpUrgent(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   if (!S) return { open: false };
-  const s = bpSafetyOf(S, { now, tz }), bp = S.lg?.metab?.bp || {}, had = urgentOpen(S).includes('bp');
+  const s = bpSafetyOf(S, { now, tz }), bp = currentMetab(S, { now, tz })?.bp || {}, had = urgentOpen(S).includes('bp');
   if (!s.hold && !had && !S.lg?.bpGate) return { open: false }; // nothing to record: no write at all
   const g = ((S.lg ||= {}).bpGate ||= { key: null, state: null, set: false }), key = s.hold ? `${bp.date || ''}|${bp.sys ?? ''}|${bp.dia ?? ''}` : null;
   if (g.set && !had) { g.state = 'cleared'; g.set = false; } // lifted outside this module: a doctor's clearance
@@ -86,18 +87,18 @@ export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   const bioHistory = hidden.bio ? [] : bioAll.filter(x => x.r.status === 'ready').map(x => ({ date: x.col.date, value: x.r.value, rounded: Math.round(x.r.value), ageAtDraw: x.r.detail.ageAtDraw, version: x.r.version })).reverse();
   const bioCol = bioAll[0]?.col || null;
   // Fitness Age: the person's own saved estimate inputs (S.lg.fit), never booked sessions or steps.
-  const f = lg.fit || {};
-  const fit = L.fitnessAge({ sex, age: Number.isInteger(f.age) ? f.age : null, waistCm: f.waistCm, rhr: f.rhr, rhrProtocol: f.rhrProtocol, activity: f.activity, date: f.date, pregnant: pregnantNow(S) }, { hidden: !!hidden.fit });
+  // 26 Dec 2026: read from the one dated history (js/lg-history.js), so a check saved on either screen shows here.
+  const fitNow = currentFit(S, { now, tz }), fit = fitNow.result, f = fitNow.record?.inputs || {};
   // Metabolic Health: fasting labs from the newest CONFIRMED collection, waist and BP within 30 days of it.
-  const mcol = cols.find(c => c.confirmed && c.drawId) || null, mm = lg.metab || {};
+  const mcol = cols.find(c => c.confirmed && c.drawId) || null, mm = currentMetab(S, { now, tz }) || {};
   const lab = id => { const e = mcol?.entries?.[id]; return e && validEntry(e) && !e.q ? { value: e.value ?? e.si, unit: e.unit || marker(id).units[0], fasting: id === 'glucose' ? true : undefined } : null; };
   const near = d => (mcol ? within30(d, mcol.date) : !!d);
   const metIn = { sex, age: Number.isInteger(lg.age) ? lg.age : Number.isInteger(S?.profile?.age) ? S.profile.age : null, pregnant: pregnantNow(S), region: mm.region || null,
     waistCm: mm.waistCm != null && near(mm.waistDate) ? mm.waistCm : null, tg: lab('tg'), hdl: lab('hdl'), glucose: lab('glucose'),
     bp: mm.bp && near(mm.bp.date) ? mm.bp : {}, treat: mm.treat || {} };
-  const met = L.metabolicHealth(metIn, { hidden: !!hidden.metab });
+  const met = L.metabolicHealth(metIn, { hidden: !!(hidden.met || hidden.metab) });
   // Recovery Health: answers only; one-tap estimates excluded.
-  const rec = L.recoveryHealth(S?.readiness || [], { today, tz, isEstimate, hidden: !!hidden.recov });
+  const rec = L.recoveryHealth(S?.readiness || [], { today, tz, isEstimate, hidden: !!(hidden.rec || hidden.recov) });
   const urgentAlert = alerts.find(a => a.kind === 'urgent' && a.source !== 'bp'), verifyAlert = alerts.find(a => a.kind === 'verify');
   const safety = { urgent: !!lg.urgentSymptom || bio.status === 'urgent-hold' || !!urgentAlert, exertionalSymptom: !!lg.exertionalSymptom, bp: bp.hold ? bp : null };
   let next = L.nextAction({ bio, fit, met, rec, safety });
@@ -109,5 +110,5 @@ export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   // Grip strength beside the PURE study ranges (js/grip-norms.js). A comparison to read: it feeds no result and no plan.
   const gl = Array.isArray(lg.grip) ? lg.grip : [], g = gl.at(-1) || {};
   const grip = { ...gripCompare({ kg: g.kg, region: g.region, sex, age: Number.isInteger(f.age) ? f.age : Number.isInteger(S?.profile?.age) ? S.profile.age : null }), region: g.region || null, date: g.date || null, change: gripChange(gl) };
-  return { bio, bioHistory, bioCol, cols, fit, met, metIn, rec, recVs, recSleep, next, today, alerts, unresolved, grip, bp };
+  return { bio, bioHistory, bioCol, cols, fit, fitNow, mm, met, metIn, rec, recVs, recSleep, next, today, alerts, unresolved, grip, bp };
 }

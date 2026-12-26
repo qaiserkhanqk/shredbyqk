@@ -3159,6 +3159,17 @@ html:not([data-chat-fab="on"]) #chatFab { display: none !important; }
 .lg4-cmp .lg4-line { height: 2px; background: var(--line); }
 .lg4-fs { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 0; }
 .lg4-hist, .lg4-inputs { margin: 4px 0; padding-left: 18px; }
+/* The Fitness Age question and list of checks (js/fit-ui-parts.js, 26 Dec 2026) */
+.fq { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fq-opt { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 8px 4px; cursor: pointer; }
+.fq-opt input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); }
+.fq-opt > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: .9rem; }
+.fq-wide { grid-column: 1 / -1; }
+.fq-res b { font-size: 1.3rem; }
+.fq-list { list-style: none; margin: 0; padding: 0; }
+.fq-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+.fq-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.fq-list button { min-height: 44px; min-width: 44px; }
 @media (max-width: 360px) { .lg4-ages, .lg4-pair { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .lg4-tile { transition: none; } }
 

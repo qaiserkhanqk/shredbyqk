@@ -6974,7 +6974,8 @@ function decisionChangesToday() {
 { let changed = false; for (const f of [twSyncJoint, twSyncSenses, twSyncMaternal, twSyncBloods, twSyncRenal]) { try { const b = JSON.stringify([S.profile?.exSafety?.urgent || null, S.profile?.renalReview || null]); f(S, Date.now()); if (JSON.stringify([S.profile?.exSafety?.urgent || null, S.profile?.renalReview || null]) !== b) changed = true; } catch (e) { console.warn('urgent sync', e); } } if (changed) persist(); }
 // Blood pressure belongs to Longevity, which only its own modules may read (tests/lg-privacy.test.mjs), so its record is
 // re-read through the Longevity screen's module, just after start. Only the neutral hold (time and level) comes back.
-setTimeout(() => { import('./longevity-ui.js').then(m => { if (m.syncUrgentAtStart?.(S, Date.now())) { persist(); try { renderToday(); } catch { /* Home not drawn yet */ } } }).catch(e => console.warn('bp sync', e)); }, 1200);
+// 26 Dec 2026 (Longevity brief, section 03): the old single snapshots move into dated lists once, checked after saving.
+setTimeout(() => { import('./longevity-ui.js').then(m => { m.migrateLongevity?.(S, persist, () => store.load()); if (m.syncUrgentAtStart?.(S, Date.now())) { persist(); try { renderToday(); } catch { /* Home not drawn yet */ } } }).catch(e => console.warn('bp sync', e)); }, 1200);
 // A trip the member accepted (js/trip.js). Each time the app is opened or seen again: close trips whose dates have
 // passed, and apply TODAY's part through the one today-only writer, only if today's session is not done, the coach
 // has not set today and nothing says stop. Nothing runs while the phone is closed: a missed day is simply picked up

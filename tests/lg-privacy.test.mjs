@@ -8,14 +8,20 @@ const files = readdirSync('js').filter(f => f.endsWith('.js'));
 // 23 Dec 2026, deliberate addition (audit fixes, cross map fix 1): js/exercise-safety.js sets and reads the three
 // Longevity SAFETY flags only (urgent symptom, exertional symptom, acute illness), so one pre-exercise check holds
 // training everywhere. It reads no result or input, and nothing it writes is uploaded (tests/privacy-payloads.test.mjs).
-const ALLOWED = new Set(['lg-core.js', 'lg-model.js', 'lg-ui.js', 'lg-flags.js', 'longevity-ui.js', 'ownerpreview.js', 'exercise-safety.js']);
+// 26 Dec 2026, deliberate addition (Longevity brief, section 03): js/lg-history.js holds the dated lists inside S.lg. The
+// check is stricter than before: importing that module now counts as reading Longevity data too. New readers: the member's
+// own Fitness Age screen (js/fitage-ui.js) and the restore step (js/backup-ui.js), which only carries deletions over.
+const ALLOWED = new Set(['lg-history.js', 'fitage-ui.js', 'backup-ui.js', 'lg-core.js', 'lg-model.js', 'lg-ui.js', 'lg-flags.js', 'longevity-ui.js', 'ownerpreview.js', 'exercise-safety.js']);
 for (const f of files) {
   const src = readFileSync('js/' + f, 'utf8');
   // 22 Dec 2026: js/lg-core.js is pure formulas (no stored data), so any file may import it (the weekly Recovery score
   // in js/scores.js does). Reading the stored inputs (S.lg) or the model/screen modules stays restricted.
-  const uses = /from '\.\/lg-(model|ui|flags)\.js'|\bS\.lg\b|\bX\.S\.lg\b|\.lg\?\./.test(src);
+  const uses = /from '\.\/lg-(model|ui|flags|history)\.js'|\bS\.lg\b|\bX\.S\.lg\b|\.lg\?\./.test(src);
   if (uses) check(`${f} may use Longevity data`, ALLOWED.has(f), f);
 }
+{ const S = { profile: { sex: 'male', age: 43 }, fitage: [] }, H = await import('../js/lg-history.js'); H.saveFit(S, { age: 43, waistCm: 87, rhr: 65, rhrProtocol: 'seated-rest', activity: { pick: 'neither' } });
+  check('a private check never enters the list that shared readers use', S.fitage.length === 0 && (await import('../js/fitnessage.js')).visibleTests(S).length === 0);
+  check('no shared reader imports the private history', !['report.js', 'report-ui.js', 'scores.js', 'mind.js', 'memory.js', 'picture.js', 'biology.js', 'dash.js', 'sync.js', 'chatbot.js'].some(f => files.includes(f) && /lg-history/.test(readFileSync('js/' + f, 'utf8')))); }
 const outward = ['sync.js', 'leaderboard.js', 'boardstate.js', 'share.js', 'rehab-share.js', 'scoresync.js', 'healthsync.js'].filter(f => files.includes(f));
 { const xs = readFileSync('js/exercise-safety.js', 'utf8').replace(/\/\/.*$/gm, ''), read = [...xs.matchAll(/\blg\??\.(\w+)|\bL\.(\w+)/g)].map(m => m[1] || m[2]);
   check('exercise-safety.js touches only the three safety flags', read.every(k => ['urgentSymptom', 'exertionalSymptom', 'acuteIllness'].includes(k)), read.join()); }

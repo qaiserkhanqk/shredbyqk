@@ -91,9 +91,11 @@ check('mind: two poor days in the last four → ask', poorDays(rough, NOW) === 2
 check('mind: one poor night → don\'t ask', !mindDue({ readiness: [{ at: NOW - DAY, sleepQ: 7 }] }, NOW));
 check('mind: asked 3 days ago → don\'t ask again yet', !mindDue({ ...rough, mind: [{ at: NOW - 3 * DAY, answer: 'good' }] }, NOW));
 check('mind: "slept badly" in the training check counts', poorDays({ checkinLog: [{ at: NOW - DAY, sleep: 'bad' }, { at: NOW - 2 * DAY, sleep: 'bad' }] }, NOW) === 2);
-const trained = { sessions: [1, 3, 5, 8, 10].map(d => ({ at: NOW - d * DAY })), vitals: [{ at: NOW - 2 * DAY, bpm: 61 }, { at: NOW - 20 * DAY, bpm: 60 }], fitage: [{ at: NOW - 9 * DAY, fitnessAge: 33, age: 40 }] };
+const trained = { sessions: [1, 3, 5, 8, 10].map(d => ({ at: NOW - d * DAY })), vitals: [{ at: NOW - 2 * DAY, bpm: 61 }, { at: NOW - 20 * DAY, bpm: 60 }], fitage: [{ at: NOW - 9 * DAY, fitnessAge: 33, age: 43, sex: 'male', raw: 50.316, activity: { pick: 'moderate' } }] };
 const news = goodNews(trained, NOW);
-check('mind: reassurance comes from their own numbers', /5 days/.test(news[0]) && news.some(n => /61/.test(n)) && news.some(n => /33/.test(n)), news.join(' | '));
+check('mind: reassurance comes from their own numbers', /5 days/.test(news[0]) && news.some(n => /61/.test(n)) && news.some(n => /30–39 age group/.test(n)), news.join(' | '));
+// 26 Dec 2026, deliberate change (Longevity brief): the age group, and only from a confirmed activity answer. Was: "Your Fitness Age is 33".
+check('mind: an older Yes/No estimate is not used as good news, and no whole-year age is said', !goodNews({ ...trained, fitage: [{ at: NOW - 9 * DAY, fitnessAge: 33, age: 43 }] }, NOW).some(n => /fitness estimate|Fitness Age/i.test(n)) && !news.some(n => /\b33\b/.test(n)));
 check('mind: nothing logged → still a kind, true message', goodNews({}, NOW).length === 1);
 check('mind: "a bit low" lightens today', reply('low', trained, NOW).light === true);
 const s = reply('struggling', trained, NOW);

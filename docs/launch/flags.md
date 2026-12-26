@@ -44,6 +44,9 @@ Every default is the behaviour the app had before the switch existed. Turning on
 | `irService` | **off** | Case states and a named reviewer. Off because no provider is connected; every plan reads "unmonitored". | `js/ir-service.js` |
 | `render3d` | on | 3D anatomy rendering. Not a new switch: it is `MOVEMENT_FLAGS.anatomyViewer` in `js/move-contract.js`, listed here so there is one list. | `js/move-contract.js` |
 | `irLaterEntryPreview` | **off** | Nothing while off. On, the plan screen may *show* (never commit) a later-phase start, and only for a condition with a signed entry table in `js/ir-entry.js`. No table exists, so on or off every plan starts in phase 1. Needs clinician sign-off before it is switched on. | `js/ir-entry.js`, `js/ir-camera-ui.js` |
+| `longevityHistory` | on | Saving, correcting and confirming Fitness Age checks (26 Dec 2026). Off: read-only. Saved results and dates stay visible on both screens; the older sum that disagreed never comes back. | `js/lg-ui.js`, `js/fitage-ui.js` |
+| `guidedCheck` | on | The goal question and the short guided physical check on the private Longevity screen. Off: not drawn; saved records stay. | `js/lg-physical.js` |
+| `guidedWalk` | **off** | The four-metre walk inside the guided check. Off until a clinician has reviewed the self-guided protocol. | `js/lg-physical.js` |
 | `irReportText` | **off** | Nothing while off. Adapter for a text reader of report files. No reader is built in, nothing is sent, and its output can never change a plan. | `js/rehab-report-text.js` |
 
 Related 3D switches that stay where they are: `PROTO_FLAGS.heartIllustration` (beating heart during pulse checks,

@@ -65,7 +65,10 @@ const sl = M.sleepLine([{ day: '2026-12-22', h: 6.5, src: 'reported' }, { day: '
 ok(sl.day === '2026-12-23' && sl.text === '7 h 15 min · from your watch or phone', sl.text);
 ok(M.sleepLine({ avg: 7, n: 1, rows: [{ day: '2026-12-23', h: 7, src: 'reported' }] }).value === '7 h 00 min', 'the resolver object form is read too');
 ok(M.fitAgeLine(null) === null && M.fitAgeLine({ fitnessAge: null }) === null, 'no estimate: Fitness Age hidden');
-ok(M.fitAgeLine({ fitnessAge: 33.6 }).text === 'Fitness Age estimate 34', 'estimate labelled');
+// 26 Dec 2026, deliberate change (Longevity brief, sections 02 and 05): the age group, never a whole-year age, and an
+// estimate made with the older Yes/No question says so. Before: 'Fitness Age estimate 34'.
+ok(M.fitAgeLine({ fitnessAge: 33.6 }).text === 'Previous Fitness Age estimate: 30–39 group', M.fitAgeLine({ fitnessAge: 33.6 }).text);
+ok(M.fitAgeLine({ fitnessAge: 33, raw: 50.316, sex: 'male', age: 43, activity: { pick: 'moderate' } }).text === 'Fitness Age estimate: 30–39 group', 'a confirmed estimate is labelled');
 
 /* ---------- One genuine small win, celebrated once ---------- */
 const wins = [{ id: 'u:k:train', title: 'Trained today' }];

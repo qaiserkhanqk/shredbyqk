@@ -3,6 +3,7 @@
 // statuses from js/opportunity.js, sessions, the food log, the sleep resolver, Fitness Age); nothing is invented, and a
 // missing record stays a visible gap, never a zero. Tested by tests/studio-home.test.mjs.
 
+import { memberGroup } from './fitnessage.js'; // 26 Dec 2026: the age group, never a whole-year age
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const WD_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const keyAt = k => new Date(k + 'T12:00');
@@ -106,9 +107,8 @@ export function sleepLine(rows = []) {
 }
 /** Fitness Age only when an estimate exists (js/fitnessage.js liveFitAge on visible, valid tests). */
 export function fitAgeLine(res) {
-  const a = res?.fitnessAge;
-  if (!(Number.isFinite(+a) && +a > 0)) return null;
-  return { value: Math.round(+a), text: `Fitness Age estimate ${Math.round(+a)}${res.needsUpdate ? ' · a new test is due' : ''}`, estimate: true };
+  const g = res ? memberGroup(res) : null; if (!g || !(Number.isFinite(+res.fitnessAge) && +res.fitnessAge > 0)) return null;
+  return { value: g.group, text: `${g.previous ? 'Previous Fitness Age estimate' : 'Fitness Age estimate'}: ${g.group} group${res.needsUpdate ? ' · a new check is due' : ''}`, estimate: true};
 }
 /**
  * One genuine small win: the first of today's recorded wins (js/wins.js dayWins). celebrate is true only for a win not

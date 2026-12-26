@@ -13,6 +13,7 @@ import { initBloods, renderBloods } from './bloods-ui.js';
 import { initFamily, renderFamily } from './family-ui.js';
 import * as GG from './gutguide.js';
 import { syncBpUrgent } from './lg-model.js';
+import { migrateAtStart } from './lg-history.js';
 import { lgOn, renderLgFour } from './lg-ui.js'; // QK Longevity preview: four results (21 Dec 2026, default off) // Gut health row (18 Dec 2026)
 
 let X = null;
@@ -56,6 +57,8 @@ function leverHTML(S) {
     <details class="small"><summary class="linkbtn small">Where this comes from</summary><ul class="sk-list">${w.all.map(l => `<li class="small muted"><b>${esc(l.label)}</b>: ${esc(l.source)}</li>`).join('')}</ul><p class="muted small" style="margin:4px 0 0">${esc(L.LEVER_NOTE)}</p></details></div>`;
 }
 
+/** 26 Dec 2026: see js/lg-history.js migrateAtStart. Repeatable; a phone that cannot save keeps what it had. */
+export const migrateLongevity = (S, save, stored) => { const r = migrateAtStart(S, save, { now: Date.now(), stored }); if (!r.ok) console.warn('longevity history: not moved yet'); return r; };
 /** 25 Dec 2026 (Digital Twin brief): re-read the blood pressure safety record once at start. True when it wrote
  *  anything. The reading stays inside Longevity; this file only passes the call on (it reads no safety state itself). */
 export function syncUrgentAtStart(S, now = Date.now()) {

@@ -152,17 +152,42 @@ export const FIT_REF = Object.freeze({ male: Object.freeze(FA_REF.male.map(([, m
 export const FIT_AGE_MIN = 20, FIT_AGE_MAX = 90; // Loe 2013 reference ages; outcome cohort 30–74 is a separate limitation.
 /** PA from the past year's usual activity [P Nauman]: moderate ≥30 min/day on ≥5 days (≥150 min/week) or vigorous ≥20
  *  min/day on ≥3 days (≥75 min/week). Answers: { modDays, modMinPerDay, vigDays, vigMinPerDay } or { unknown: true }. */
-export function paFrom(a) {
-  if (!a || a.unknown) return null;
-  const n = k => (fin(a[k]) && a[k] >= 0 ? a[k] : null);
-  const md = n('modDays'), mm = n('modMinPerDay'), vd = n('vigDays'), vm = n('vigMinPerDay');
-  if (md === null && vd === null) return null;
-  const mod = md !== null && mm !== null && md >= 5 && mm >= 30 && md * mm >= 150;
-  const vig = vd !== null && vm !== null && vd >= 3 && vm >= 20 && vd * vm >= 75;
-  if (mod || vig) return 1;
-  // Confirmed below both needs both answers (an unanswered half could have met the guideline).
-  return md !== null && mm !== null && vd !== null && vm !== null ? 0 : null;
+/* 26 Dec 2026 (Longevity brief, section 02): one activity question for every screen that estimates Fitness Age.
+ * The study asked about usual exercise over the past year, and its yes/no needs a FREQUENCY as well as a total, so 4 × 40
+ * and 5 × 32 minutes (both 160) are answered differently. A short choice is kept as that choice: no day count or
+ * duration is ever made up from it. This is the study's sorting rule, not advice to add a day. */
+export const FIT_Q = 'hunt-usual-year-v1', FIT_WINDOW = 'usual-year';
+export const FIT_CHOICES = Object.freeze([
+  { id: 'moderate', label: 'Moderate activity, 5 or more days a week', sub: 'At least 30 minutes on each of those days, 150 minutes a week or more. For example brisk walking.' },
+  { id: 'vigorous', label: 'Hard activity, 3 or more days a week', sub: 'At least 20 minutes on each of those days, 75 minutes a week or more. For example running.' },
+  { id: 'neither', label: 'Neither of these', sub: 'You are active less often, or for less time.' },
+  { id: 'unsure', label: 'Not sure', sub: 'Work it out from your usual days and minutes.' },
+]);
+/** One activity type: { met: true | false | null } or { bad } for a value that cannot be true. */
+function route(days, mins, minDays, minMins, total) {
+  const d = days ?? null, m = mins ?? null;
+  if (d === null && m === null) return { met: null };
+  if (d !== null && !(Number.isInteger(d) && d >= 0 && d <= 7)) return { bad: 'days' };
+  if (m !== null && !(fin(m) && m >= 0 && m <= 1440)) return { bad: 'minutes' };
+  if (d === 0) return m > 0 ? { bad: 'inconsistent' } : { met: false }; // no such days: confirmed none, minutes may stay blank
+  if (d > 0 && m === 0) return { bad: 'inconsistent' };
+  if (d === null || m === null) return { met: null };
+  return { met: d >= minDays && m >= minMins && d * m >= total };
 }
+/** The activity answer as { pa: 1 | 0 | null, why }. Blank is unknown, never zero. */
+export function activityAnswer(a) {
+  if (!a || typeof a !== 'object' || a.unknown) return { pa: null, why: 'blank' };
+  if (a.window != null && a.window !== FIT_WINDOW) return { pa: null, why: 'window' };
+  const mod = route(a.modDays, a.modMinPerDay, 5, 30, 150), vig = route(a.vigDays, a.vigMinPerDay, 3, 20, 75);
+  if (mod.bad || vig.bad) return { pa: null, why: mod.bad || vig.bad };
+  const exact = mod.met || vig.met ? 1 : mod.met === false && vig.met === false ? 0 : null;
+  if (a.pick == null || a.pick === 'unsure') return { pa: exact, why: exact === null ? (a.pick ? 'unsure' : 'blank') : null };
+  if (!['moderate', 'vigorous', 'neither'].includes(a.pick)) return { pa: null, why: 'blank' };
+  const said = a.pick === 'neither' ? 0 : 1;
+  const clash = a.pick === 'moderate' ? mod.met === false : a.pick === 'vigorous' ? vig.met === false : exact === 1;
+  return clash ? { pa: null, why: 'inconsistent' } : { pa: said, why: null };
+}
+export const paFrom = a => activityAnswer(a).pa;
 export const ecrf = ({ sex, age, waistCm, rhr, pa }) => { const e = FIT_EQ[sex]; return e.c - e.age * age - e.waist * waistCm - e.rhr * rhr + e.pa * pa; };
 /** Nearest reference band (js/fitnessage.js nearestBand). */
 export const nearestBand = faNearestBand;

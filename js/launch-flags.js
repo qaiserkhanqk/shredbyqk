@@ -67,6 +67,10 @@ export const LAUNCH_FLAGS = Object.freeze({
   irService: false,        // case states and a named reviewer (js/ir-service.js). OFF: no provider is connected, so every plan reads "unmonitored".
   // Removal-only filter for recorded restrictions (js/ir-permit.js). Off: its exercise lists are judgement and no physiotherapist has reviewed them.
   irPermit: false,
+  // 26 Dec 2026 (Longevity brief). Rollback notes: docs/longevity/fitness-age-2026-12-26.md.
+  longevityHistory: true, // saving, correcting and confirming Fitness Age checks. Off: read-only. Every saved result stays visible and the older, conflicting sum never comes back.
+  guidedCheck: true,      // the goal question and the short guided check on the private Longevity screen (js/lg-physical.js). Off: not drawn; its saved records stay.
+  guidedWalk: false,      // the four-metre walk inside it. OFF until a clinician has reviewed the self-guided protocol.
 });
 export const LAUNCH_NAMES = Object.freeze([...Object.keys(LAUNCH_FLAGS), 'render3d']);
 
