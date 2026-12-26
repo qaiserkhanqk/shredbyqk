@@ -57,6 +57,29 @@ Measured 26 December on a quiet Mac (load 2 to 5 on 8 cores), five runs each. Th
 A sign-up begun before the app arrives ends with the same saved person, plan and screen as one begun after. The
 browser test compares them three ways (no early taps, early taps up to the age, early taps through the focus choice).
 
+## On QK's iPhone (26 December, iPhone 12 Pro Max, version v338)
+
+Raw numbers: `iphone-2026-12-26.json`.
+
+**A new person on the website, Safari, home Wi-Fi. Ten opens, nothing saved from the one before.**
+
+| | Middle of ten | Range |
+|---|---|---|
+| Welcome buttons answer | 0.6 s | 0.2 to 3.2 s |
+| Tap to first question | 0.06 s | 0.04 to 0.10 s |
+| Whole app arrived | 7.2 s | 5.1 to 14.7 s |
+
+- The app was ready about when its last file arrived. The wait is mostly the download, not the phone.
+- The files came from QK's Mac, which was busy (load 16 to 27), over plain HTTP. The live site sends files in a faster
+  way (HTTP/2) but from further away. So these are real phone times, not the live site's times. Mobile data was not timed.
+
+**The installed app, closed and opened again as a returning person.** Five launches, four recorded.
+
+- The page was loaded 0.24 to 0.45 s after launch. The app's code was running and nearly started at 0.9 to 1.5 s.
+- "Ready to tap" itself was not timed. The nearest log line comes about two thirds of the way through the app's main file.
+- The time from the finger's tap to the launch notice is not included.
+- A new person's first open of the installed app was not timed: that would mean wiping QK's own data.
+
 ## Tests on this version (26 December, quiet Mac)
 
 - Unit suite, one file at a time: Dubai 678 of 678, Karachi 676 of 678. The two Karachi failures are the study files
@@ -92,7 +115,7 @@ One gain is QK's to take: a web host that sends files with Brotli compression wo
 
 **The iPhone app has no first download.** Its files are on the phone. These changes still help it: the Welcome
 screen no longer shows for a returning person, and the first taps are served before the app has started.
-Not measured on a phone.
+See the iPhone section for launch times.
 
 ## Already in place before this work
 
@@ -102,7 +125,7 @@ Not measured on a phone.
 
 ## Not done or not verified
 
-- No measurement on a real phone.
+- On a real phone: no timing on mobile data, from the live site, or of a new person's first open of the installed app.
 - The release file has never run on GitHub. It now also opens the published copy and runs the first-open test.
 - The full sign-up (short path switched off): only the first question is served early; its "Next" is held.
 - A person who typed an age and is still in the box when the app arrives keeps the digits; this is tested. Speech,

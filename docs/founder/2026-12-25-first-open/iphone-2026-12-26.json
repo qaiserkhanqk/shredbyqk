@@ -1,0 +1,154 @@
+{
+ "date": "2026-12-26",
+ "phone": "iPhone 12 Pro Max, iOS 27.2.1",
+ "build": "v338",
+ "units": "ms",
+ "safariFirstOpen": {
+  "how": "published copy of 880283f1 served by the Mac over home Wi-Fi, HTTP/1.1, new address each run",
+  "runs": [
+   {
+    "run": 1,
+    "welcome": 1404,
+    "app": 7667,
+    "tap": 78,
+    "fcp": 1235,
+    "kB": 2683,
+    "load": 16.3,
+    "hidden": false
+   },
+   {
+    "run": 2,
+    "welcome": 202,
+    "app": 5629,
+    "tap": 54,
+    "fcp": 159,
+    "kB": 2697,
+    "load": 17.8,
+    "hidden": false
+   },
+   {
+    "run": 3,
+    "welcome": 638,
+    "app": 7414,
+    "tap": 89,
+    "fcp": 590,
+    "kB": 2562,
+    "load": 17.5,
+    "hidden": false
+   },
+   {
+    "run": 4,
+    "welcome": 1570,
+    "app": 11044,
+    "tap": 62,
+    "fcp": 1531,
+    "kB": 2701,
+    "load": 18.6,
+    "hidden": false
+   },
+   {
+    "run": 5,
+    "welcome": 255,
+    "app": 5103,
+    "tap": 59,
+    "fcp": 220,
+    "kB": 2682,
+    "load": 19.4,
+    "hidden": false
+   },
+   {
+    "run": 1,
+    "welcome": 3236,
+    "app": 14694,
+    "tap": 104,
+    "fcp": 3166,
+    "lastJsSent": 15590,
+    "kB": 2678,
+    "load": 20.8,
+    "hidden": false
+   },
+   {
+    "run": 2,
+    "welcome": 1009,
+    "app": 11476,
+    "tap": 44,
+    "fcp": 959,
+    "lastJsSent": 11978,
+    "kB": 2666,
+    "load": 22.2,
+    "hidden": false
+   },
+   {
+    "run": 3,
+    "welcome": 236,
+    "app": 5307,
+    "tap": 48,
+    "fcp": 193,
+    "lastJsSent": 5451,
+    "kB": 2701,
+    "load": 23.4,
+    "hidden": false
+   },
+   {
+    "run": 4,
+    "welcome": 284,
+    "app": 6058,
+    "tap": 80,
+    "fcp": 227,
+    "lastJsSent": 6167,
+    "kB": 2701,
+    "load": 25.7,
+    "hidden": false
+   },
+   {
+    "run": 5,
+    "welcome": 486,
+    "app": 6943,
+    "tap": 46,
+    "fcp": 436,
+    "lastJsSent": 7132,
+    "kB": 2678,
+    "load": 26.6,
+    "hidden": false
+   }
+  ]
+ },
+ "installedAppLaunch": {
+  "how": "devicectl launch after closing the app; times from the launch notice; empty row = log did not attach",
+  "runs": [
+   {
+    "launched": 0,
+    "loading": 219,
+    "webview": 449,
+    "firstNative": 1415,
+    "listener": 1506,
+    "perm": 1680
+   },
+   {
+    "launched": 0,
+    "loading": 154,
+    "webview": 344,
+    "firstNative": 1093,
+    "listener": 1094,
+    "perm": 1333
+   },
+   {},
+   {
+    "launched": 0,
+    "loading": 113,
+    "webview": 252,
+    "firstNative": 945,
+    "listener": 974,
+    "perm": 1114
+   },
+   {
+    "launched": 0,
+    "loading": 49,
+    "webview": 236,
+    "firstNative": 891,
+    "listener": 938,
+    "perm": 1063
+   }
+  ]
+ }
+}
