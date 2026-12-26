@@ -179,7 +179,7 @@ export const ING = {
   pumpkin: ['Pumpkin (kaddu, halwa kaddu)', 26, 1, 6.5, 0.1, 0.5], // SR 11422 pumpkin, raw
   sweetPotato: ['Sweet potato (shakarkandi)', 86, 1.6, 20.1, 0.1, 3], // SR 11507 sweet potato, raw
   radish: ['Radish (mooli)', 16, 0.7, 3.4, 0.1, 1.6], // SR 11429 radishes, raw
-  pineNuts: ['Pine nuts (chilgoza, chalghoza)', 673, 13.7, 13.1, 68.4, 3.7], // SR 12147 pine nuts, dried
+  pineNuts: ['Pine nuts, Mediterranean type', 673, 13.7, 13.1, 68.4, 3.7], // SR 12147 pine nuts, dried
 };
 // ---- Foods added 14 Dec 2026 (5/5 work, food) ----
 // Every item added from now on carries its source (ING_META[id].src) and the mark "needs dietitian check" until a
@@ -189,7 +189,7 @@ export const ING = {
 const usda = (fdc, name, micro, note = '') => ({ src: `USDA FoodData Central (SR Legacy), FDC ID ${fdc}: "${name}". Retrieved 14 Dec 2026.${note ? ' ' + note : ''}`, fdc, check: 'needs dietitian check', micro });
 const M = (ca, fe, mg, k, na, zn, vitA, vitC, vitD, b12, fol) => ({ ca, fe, mg, k, na, zn, vitA, vitC, vitD, b12, fol });
 export const ING_META = Object.freeze({
-  watermelon: usda(167765, 'Watermelon, raw', M(7, 0.24, 10, 112, 1, 0.1, 28, 8.1, 0, 0, 3)),
+  watermelon: usda(167765, 'Watermelon, raw', M(7, 0.24, 10, 112, 1, 0.1, 28, 8.1, 0, 0, 3), 'Vitamins and minerals from this row; since 26 Dec 2026 calories, protein, carbs, fat and fibre are the mean of the Food Composition Table for Pakistan and CoFID.'),
   darkChocolate: usda(170273, 'Chocolate, dark, 70-85% cacao solids', M(73, 11.9, 228, 715, 20, 3.31, 2, null, null, 0.28, null)),
   oliveOil: usda(171413, 'Oil, olive, salad or cooking', M(1, 0.56, 0, 1, 2, 0, 0, 0, 0, 0, 0)),
   kitkat: usda(167992, 'Candies, KIT KAT Wafer Bar', M(125, 1, 37, 231, 54, 0.09, 24, 0, 0, 0.56, 14), 'US product: the bar sold in the UAE or Pakistan may differ, check the label.'),
@@ -212,6 +212,78 @@ Object.assign(ING, {
   coconutChocBar: ['Coconut chocolate bar (Bounty type)', 493, 4.6, 58.9, 26.6, 3.7],
   chocSandwichBiscuit: ['Chocolate sandwich biscuit (Oreo type)', 464, 5.2, 71, 19.1, 2.9],
 });
+// ---- Pakistani foods, 26 Dec 2026 (provincial food research) ----
+// Figures per 100 g from the table named on each line; carbohydrate includes fibre, as above. A fibre of 0 where the note
+// says the table has none is a gap, not a measurement. No vitamins and minerals were taken: they read "not known".
+// Food Composition Table for Pakistan: https://www.slideshare.net/slideshow/food-compositiin-table-of-pakistan-pdf/267248098
+// CoFID: https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid
+// Pakistan J. Sci. Ind. Res.: https://pjsir.org/multidisciplinary-archive/Volume%2035%201992/Issue%2012/Article%2010%20Vol%2035%20Issue%2012%201992.pdf
+// Apricot kernels were researched and left out on purpose: bitter ones release cyanide.
+const PK26 = {
+  apricotFresh: [['Apricot, fresh (khubani)', 53, 0.8, 12.5, 0.3, 1.7], 'Food Composition Table for Pakistan; McCance and Widdowson CoFID (UK). Pakistan table for protein, fat and carbohydrate; fibre from CoFID.'],
+  peach: [['Peach (aaru)', 47, 0.7, 11.4, 0.2, 1.5], 'Food Composition Table for Pakistan; McCance and Widdowson CoFID (UK). Pakistan table for protein, fat and carbohydrate; fibre from CoFID.'],
+  plum: [['Plum (aloo bukhara, fresh)', 57, 0.7, 13.4, 0.3, 1.3], 'Food Composition Table for Pakistan; McCance and Widdowson CoFID (UK). Pakistan table for protein, fat and carbohydrate; fibre from CoFID.'],
+  cherry: [['Cherries', 71, 1.2, 16.5, 0.4, 1.9], 'McCance and Widdowson CoFID (UK). UK table; no Pakistani figure found.'],
+  grapes: [['Grapes (angoor)', 64, 0.5, 15.5, 0.3, 1.3], 'Food Composition Table for Pakistan; McCance and Widdowson CoFID (UK). Pakistan table for protein, fat and carbohydrate; fibre from CoFID. Mean of green and blue grapes.'],
+  pomegranate: [['Pomegranate (anar)', 66, 1, 16.4, 0.4, 3.4], 'Food Composition Table for Pakistan; McCance and Widdowson CoFID (UK). Pakistan table for protein, fat and carbohydrate; fibre from CoFID.'],
+  pear: [['Pear (nashpati)', 52, 0.6, 13.4, 0.2, 2.7], 'Food Composition Table for Pakistan; McCance and Widdowson CoFID (UK). Pakistan table for protein, fat and carbohydrate; fibre from CoFID.'],
+  loquat: [['Loquat (lokat)', 46, 0.5, 10.8, 0.2, 0.5], 'Food Composition Table for Pakistan. Fibre is the Pakistan table crude fibre, which reads low.'],
+  lychee: [['Lychee', 65, 0.9, 15.3, 0.2, 0.7], 'Food Composition Table for Pakistan; McCance and Widdowson CoFID (UK). Pakistan table for protein, fat and carbohydrate; fibre from CoFID.'],
+  jamun: [['Jamun (java plum)', 59, 1, 13.3, 0.2, 0], 'Food Composition Table for Pakistan; McCance and Widdowson CoFID (UK). The Pakistan table prints 82 kcal, which its own protein, fat and carbohydrate do not support; CoFID gives 55. No fibre figure in the table; 0 is a gap, not a measurement.'],
+  mulberry: [['Mulberry (shahtoot)', 74, 1.4, 15.4, 1, 0.9], 'Food Composition Table for Pakistan. Fibre is the Pakistan table crude fibre, which reads low.'],
+  persimmon: [['Persimmon (japani phal, amlok)', 71, 0.8, 17, 0.3, 1.6], 'Food Composition Table for Pakistan; McCance and Widdowson CoFID (UK). Pakistan table for protein, fat and carbohydrate; fibre from CoFID.'],
+  pineapple: [['Pineapple (ananas)', 46, 0.7, 11, 0.2, 1.2], 'Food Composition Table for Pakistan; McCance and Widdowson CoFID (UK). Pakistan table for protein, fat and carbohydrate; fibre from CoFID.'],
+  papaya: [['Papaya (papeeta)', 46, 0.4, 11.2, 0.3, 1.8], 'Food Composition Table for Pakistan; McCance and Widdowson CoFID (UK). Pakistan table for protein, fat and carbohydrate; fibre from CoFID.'],
+  phalsa: [['Phalsa / falsa berries', 80, 1.6, 17.9, 0.5, 1.2], 'Food Composition Table for Pakistan. Fibre is the Pakistan table crude fibre, which reads low.'],
+  strawberry: [['Strawberries', 35, 0.7, 7.8, 0.4, 1.4], 'Food Composition Table for Pakistan. Kept separate from the mixed "berries" row.'],
+  ber: [['Ber (jujube, desi)', 97, 1.6, 22.4, 0.4, 1.1], 'Food Composition Table for Pakistan. Fibre is the Pakistan table crude fibre, which reads low. The larger sova ber is lighter at 67 kcal.'],
+  sweetLime: [['Sweet lime (mitha)', 39, 0.6, 8, 0.6, 0.5], 'Food Composition Table for Pakistan. Weak: check. The table prints 29 kcal but its own figures add up to 39. One of them is a misprint and we cannot tell which.'],
+  grapefruit: [['Grapefruit (chakotra)', 38, 0.9, 8.2, 0.5, 1.3], 'McCance and Widdowson CoFID (UK).'],
+  muskmelon: [['Muskmelon (kharbooza)', 24, 0.7, 5.4, 0.2, 1.3], 'Food Composition Table for Pakistan; McCance and Widdowson CoFID (UK). Pakistan table for protein, fat and carbohydrate; fibre from CoFID.'],
+  yellowMelon: [['Yellow melon (sarda, garma)', 31, 0.5, 7.5, 0.1, 0.7], 'McCance and Widdowson CoFID (UK). UK yellow melon standing in for sarda and garma.'],
+  figFresh: [['Fig, fresh (anjeer)', 74, 1.2, 17.3, 0.3, 1.5], 'Food Composition Table for Pakistan; McCance and Widdowson CoFID (UK). Pakistan table for protein, fat and carbohydrate; fibre from CoFID.'],
+  datesFresh: [['Dates, fresh (doka, dang)', 130, 1.2, 31.6, 0.4, 2.3], 'Food Composition Table for Pakistan.'],
+  chikoo: [['Chikoo (sapodilla)', 73, 0.6, 15.5, 0.9, 0], 'McCance and Widdowson CoFID (UK). No fibre figure in the table; 0 is a gap, not a measurement.'],
+  custardApple: [['Custard apple (sharifa)', 74, 1.6, 16.1, 0.3, 0], 'McCance and Widdowson CoFID (UK). No fibre figure in the table; 0 is a gap, not a measurement.'],
+  blackberry: [['Blackberry (toot, wild)', 56, 1.1, 13, 0.5, 2.5], 'Food Composition Table for Pakistan.'],
+  figDried: [['Fig, dried (anjeer)', 255, 3.6, 60.4, 1.6, 7.5], 'McCance and Widdowson CoFID (UK).'],
+  raisins: [['Raisins (kishmish)', 323, 3.1, 77.1, 0.8, 2.7], 'Food Composition Table for Pakistan; McCance and Widdowson CoFID (UK). Pakistan table for protein, fat and carbohydrate; fibre from CoFID.'],
+  chuhara: [['Dried dates (chuhara)', 310, 2.9, 77.3, 0.5, 7.5], 'Food Composition Table for Pakistan; McCance and Widdowson CoFID (UK). Pakistan table for protein, fat and carbohydrate; fibre from CoFID.'],
+  prunes: [['Prunes, dried (sukha aloo bukhara)', 182, 2.8, 44.9, 0.5, 6.5], 'McCance and Widdowson CoFID (UK).'],
+  mulberryDried: [['Mulberries, dried (sukha toot)', 341, 6.4, 70.6, 4.6, 4.1], 'Food Composition Table for Pakistan. Weak: check. Worked out by taking water off the fresh fruit (17.8 g solids in 100 g brought up to about 82 g). No analysis of the dried fruit found.'],
+  almond: [['Almonds (badam)', 580, 21.2, 17.8, 49.9, 12.5], 'McCance and Widdowson CoFID (UK); Food Composition Table for Pakistan.'],
+  walnut: [['Walnuts (akhrot)', 686, 17.5, 13.2, 63.4, 3.5], 'Food Composition Table for Pakistan; McCance and Widdowson CoFID (UK). Pakistan table for protein, fat and carbohydrate; fibre from CoFID.'],
+  pistachio: [['Pistachios (pista)', 618, 17.9, 15.6, 55.4, 7.4], 'McCance and Widdowson CoFID (UK); Food Composition Table for Pakistan.'],
+  cashew: [['Cashews (kaju)', 583, 17.7, 21.3, 48.2, 3.2], 'McCance and Widdowson CoFID (UK); Food Composition Table for Pakistan.'],
+  chilgoza: [['Chilgoza, roasted', 566, 17.3, 35.2, 40, 1.9], 'Food Composition Table for Pakistan; McCance and Widdowson CoFID (UK). Pakistan table for protein, fat and carbohydrate; fibre from CoFID. Leaner and starchier than the Mediterranean pine nut already in the app.'],
+  pumpkinSeeds: [['Pumpkin seeds (kaddu ke beej)', 579, 24.4, 20.5, 45.6, 5.3], 'McCance and Widdowson CoFID (UK).'],
+  sunflowerSeeds: [['Sunflower seeds, toasted', 614, 20.5, 25.5, 49.2, 6.2], 'McCance and Widdowson CoFID (UK).'],
+  melonSeeds: [['Melon seeds (magaz, char maghz)', 583, 28.5, 9.9, 47.7, 0], 'McCance and Widdowson CoFID (UK). No fibre figure in the table; 0 is a gap, not a measurement.'],
+  tori: [['Ridge gourd (tori)', 20, 1, 4, 0.2, 0.7], 'Food Composition Table for Pakistan. Fibre is the Pakistan table crude fibre, which reads low.'],
+  methi: [['Fenugreek leaves (methi)', 39, 4.6, 4.8, 0.2, 0], 'McCance and Widdowson CoFID (UK). No fibre figure in the table; 0 is a gap, not a measurement.'],
+  kulfa: [['Purslane (kulfa)', 22, 1.7, 3.4, 0.3, 0.7], 'Food Composition Table for Pakistan. Fibre is the Pakistan table crude fibre, which reads low.'],
+  mongray: [['Radish pods (mongray)', 27, 2, 4.6, 0.2, 0.6], 'Food Composition Table for Pakistan. Fibre is the Pakistan table crude fibre, which reads low.'],
+  haak: [['Collard greens (haak)', 40, 3, 6.5, 1, 3.4], 'McCance and Widdowson CoFID (UK). UK spring greens, the same leaf type.'],
+  lobia: [['Black-eyed beans (lobia), dry', 322, 23.5, 57.4, 1.6, 8.2], 'McCance and Widdowson CoFID (UK). Starch put back to plain weight from CoFID glucose equivalents.'],
+  lobiaBoiled: [['Black-eyed beans, boiled', 121, 8.8, 21.6, 0.7, 3.5], 'McCance and Widdowson CoFID (UK); Food Composition Table for Pakistan.'],
+  chanaBoiled: [['Chickpeas, boiled', 148, 8.4, 27.2, 3, 10.6], 'McCance and Widdowson CoFID (UK).'],
+  jowarRoti: [['Sorghum roti (jowar), cooked', 272, 5.3, 56.8, 3.4, 3.4], 'Food Composition Table for Pakistan.'],
+  buffaloMilk: [['Buffalo milk', 106, 4.5, 4.4, 7.8, 0], 'Food Composition Table for Pakistan.'],
+  goatMilk: [['Goat milk', 63, 3.1, 4.4, 3.7, 0], 'McCance and Widdowson CoFID (UK); Food Composition Table for Pakistan.'],
+  balai: [['Malai / balai (clotted cream)', 368, 2.3, 2.2, 38.9, 0], 'Food Composition Table for Pakistan.'],
+  duckEgg: [['Duck egg', 163, 14.3, 0, 11.8, 0], 'McCance and Widdowson CoFID (UK); Food Composition Table for Pakistan.'],
+  seviyanMilk: [['Milk seviyan, ready to eat', 124, 3.8, 20.2, 3.1, 0], 'McCance and Widdowson CoFID (UK). Laboratory analysis of 6 samples (CoFID).'],
+  rabbit: [['Rabbit, raw', 137, 21.9, 0, 5.5, 0], 'McCance and Widdowson CoFID (UK).'],
+  mangoChutney: [['Mango chutney, sweet', 197, 0.7, 48.3, 0.1, 0], 'McCance and Widdowson CoFID (UK). No fibre figure in the table; 0 is a gap, not a measurement.'],
+  mangoAchar: [['Mango pickle in oil (achar)', 180, 1.8, 9.4, 15, 0], 'McCance and Widdowson CoFID (UK). No fibre figure in the table; 0 is a gap, not a measurement.'],
+  limeAchar: [['Lime pickle in oil', 180, 1.9, 8.3, 15.5, 0], 'McCance and Widdowson CoFID (UK). No fibre figure in the table; 0 is a gap, not a measurement.'],
+  carrotJuice: [['Carrot juice', 27, 0.5, 6.3, 0.1, 0.6], 'McCance and Widdowson CoFID (UK).'],
+  mungiDabra: [['Mungi dabra (moong and nut sweet)', 506, 7.49, 67.5, 23.33, 1.75], 'Pakistan J. Sci. Ind. Res. 35 (12), 1992. Laboratory figures on the dry basis. Moisture was not in the part we read, so real pieces sit a little lower.'],
+  besanDabra: [['Besan dabra (gram-flour and nut sweet)', 516, 9.89, 68.02, 22.91, 0.84], 'Pakistan J. Sci. Ind. Res. 35 (12), 1992. Laboratory figures on the dry basis.'],
+  alsiPinni: [['Alsi ki pinni (linseed)', 499, 4.74, 68.9, 23.48, 3.53], 'Pakistan J. Sci. Ind. Res. 35 (12), 1992. Weak: check. The paper prints 442 kcal, but its own protein, fat and carbohydrate add up to 498; protein also looks low for the almonds in the recipe.'],
+  cornBoiled: [['Corn cob, boiled', 100, 3.4, 18.5, 1.9, 2.6], 'laboratory samples, doi 10.3389/ijph.2022.1604558; McCance and Widdowson CoFID (UK). Street corn sampled in Central Asia; fibre from CoFID (non-starch figure).'],
+};
+for (const [id, [row]] of Object.entries(PK26)) { if (ING[id]) throw new Error('ingredient twice: ' + id); ING[id] = row; }
 /** Vitamins and minerals by food key ("ing:watermelon"). A food not in here: not known. */
 export const MICRO = Object.freeze(Object.fromEntries(Object.entries(ING_META).map(([id, m]) => [`ing:${id}`, m.micro])));
 const MICRO_LABEL = [['ca', 'calcium', 'mg'], ['k', 'potassium', 'mg'], ['mg', 'magnesium', 'mg'], ['na', 'sodium', 'mg'], ['zn', 'zinc', 'mg'], ['vitA', 'vitamin A', 'µg'], ['vitC', 'vitamin C', 'mg'], ['vitD', 'vitamin D', 'µg'], ['b12', 'vitamin B12', 'µg'], ['fol', 'folate', 'µg']];
@@ -231,13 +303,14 @@ export function microsFor(ref, grams = 100) {
     text: `In ${Math.round(grams)} g: ${known.map(([l, v, u]) => `${l} ${v} ${u}`).join(', ')}.${unknown.length ? ` Not known: ${unknown.join(', ')}.` : ''}` };
 }
 /** Where a food's figures come from, and whether a dietitian has checked it: for the sheet and for audits. */
-export const sourceOf = ref => (ref?.t === 'ing' && ING_META[ref.id] ? { src: ING_META[ref.id].src, check: ING_META[ref.id].check } : null);
+export const sourceOf = ref => (ref?.t === 'ing' && ING_META[ref.id] ? { src: ING_META[ref.id].src, check: ING_META[ref.id].check }
+  : ref?.t === 'ing' && Object.hasOwn(PK26, ref.id) ? { src: PK26[ref.id][1], check: 'needs dietitian check' } : null);
 // Household measures for plain ingredients, so nobody needs a scale (14 Dec 2026). Convention, not measurement:
 // a tablespoon is 15 ml and a teaspoon 5 ml; oil and ghee weigh about 0.9 g per ml (13.5 g and 4.5 g, the figures
 // js/foodtext.js already uses); milk, lassi and juice about 1 g per ml; a handful (mutthi) of nuts about 30 g.
-const LIQUID = new Set(['milk', 'milkLow', 'dahi', 'greekYogurt', 'coconutMilk', 'evapMilk', 'caneJuice', 'cream']);
+const LIQUID = new Set(['milk', 'milkLow', 'dahi', 'greekYogurt', 'coconutMilk', 'evapMilk', 'caneJuice', 'cream', 'buffaloMilk', 'goatMilk', 'carrotJuice']);
 const FATTY = new Set(['oil', 'ghee', 'butter', 'oliveOil']);
-const HANDFUL = new Set(['nuts', 'peanuts', 'pineNuts', 'dates', 'apricotDried', 'granola', 'cornflakes', 'crisps', 'tortillaChips']);
+const HANDFUL = new Set(['almond', 'walnut', 'pistachio', 'cashew', 'chilgoza', 'pumpkinSeeds', 'sunflowerSeeds', 'melonSeeds', 'raisins', 'mulberryDried', 'nuts', 'peanuts', 'pineNuts', 'dates', 'apricotDried', 'granola', 'cornflakes', 'crisps', 'tortillaChips']);
 export function ingUnits(id) {
   if (FATTY.has(id)) return [{ id: 'tsp', label: 'chai ka chammach (teaspoon)', g: 4.5 }, { id: 'tbsp', label: 'chammach (tablespoon)', g: 13.5 }];
   if (LIQUID.has(id)) return [{ id: 'tbsp', label: 'chammach (tablespoon)', g: 15 }, { id: 'katori', label: 'katori', g: 150 }, { id: 'cup', label: 'cup', g: 240 }, { id: 'glass', label: 'glass', g: 250 }];
@@ -1176,18 +1249,22 @@ export function estimateDish(d, opts = {}) {
 const round10 = v => Math.round(v / 10) * 10;
 
 // Food groups for the weekly report. Potatoes count as starch, not veg (WHO 5-a-day rule).
+// 26 Dec 2026: orange and guava were missing from fruit. Corn on the cob stays a grain, as makki was. Achar is in no group:
+// a teaspoon of oily, salty pickle is not a helping of vegetables.
 export const GROUP = {
-  veg: ['onion', 'tomato', 'spinach', 'sarson', 'peas', 'okra', 'cauliflower', 'carrot', 'capsicum', 'cucumber', 'mixedVeg', 'mushroom', 'turnip', 'lauki', 'tinda', 'karela', 'lotusStem', 'pumpkin', 'radish'],
-  fruit: ['banana', 'apple', 'mango', 'dates', 'berries', 'apricotDried', 'watermelon'],
-  dairy: ['dahi', 'milk', 'paneer', 'khoya'],
-  legumes: ['masoor', 'moong', 'chanaDal', 'mash', 'kabuli', 'rajma', 'besan', 'toor'],
-  fish: ['fish', 'salmon', 'squid', 'crab'], redMeat: ['mutton', 'beef', 'beefMince', 'beefSteak', 'lamb'], poultry: ['chicken', 'chickenBreast', 'chickenMince'], egg: ['egg'],
-  wholeGrain: ['atta', 'dalia', 'oats', 'makki', 'bajra', 'barley', 'buckwheat'], refined: ['maida', 'rice', 'suji', 'vermicelli', 'bread'],
-  sugar: ['sugar', 'gur'], nuts: ['nuts'], fat: ['oil', 'ghee', 'butter', 'cream', 'oliveOil'],
+  veg: ['onion', 'tomato', 'spinach', 'sarson', 'peas', 'okra', 'cauliflower', 'carrot', 'capsicum', 'cucumber', 'mixedVeg', 'mushroom', 'turnip', 'lauki', 'tinda', 'karela', 'lotusStem', 'pumpkin', 'radish',
+    'tori', 'methi', 'kulfa', 'mongray', 'haak', 'carrotJuice'],
+  fruit: ['banana', 'apple', 'mango', 'dates', 'berries', 'apricotDried', 'watermelon', 'orange', 'guava',
+    'apricotFresh', 'peach', 'plum', 'cherry', 'grapes', 'pomegranate', 'pear', 'loquat', 'lychee', 'jamun', 'mulberry', 'persimmon', 'pineapple', 'papaya', 'phalsa', 'strawberry', 'ber', 'sweetLime', 'grapefruit', 'muskmelon', 'yellowMelon', 'figFresh', 'datesFresh', 'chikoo', 'custardApple', 'blackberry', 'figDried', 'raisins', 'chuhara', 'prunes', 'mulberryDried'],
+  dairy: ['dahi', 'milk', 'paneer', 'khoya', 'buffaloMilk', 'goatMilk'],
+  legumes: ['masoor', 'moong', 'chanaDal', 'mash', 'kabuli', 'rajma', 'besan', 'toor', 'lobia', 'lobiaBoiled', 'chanaBoiled'],
+  fish: ['fish', 'salmon', 'squid', 'crab'], redMeat: ['mutton', 'beef', 'beefMince', 'beefSteak', 'lamb'], poultry: ['chicken', 'chickenBreast', 'chickenMince', 'rabbit'], egg: ['egg', 'duckEgg'],
+  wholeGrain: ['atta', 'dalia', 'oats', 'makki', 'bajra', 'barley', 'buckwheat', 'jowarRoti', 'cornBoiled'], refined: ['maida', 'rice', 'suji', 'vermicelli', 'bread', 'seviyanMilk'],
+  sugar: ['sugar', 'gur', 'mangoChutney', 'mungiDabra', 'besanDabra', 'alsiPinni'], nuts: ['nuts', 'almond', 'walnut', 'pistachio', 'cashew', 'chilgoza', 'pumpkinSeeds', 'sunflowerSeeds', 'melonSeeds'], fat: ['oil', 'ghee', 'butter', 'cream', 'oliveOil', 'balai'],
 };
 export const GROUP_OF = Object.fromEntries(Object.entries(GROUP).flatMap(([g, ids]) => ids.map(id => [id, g])));
 // Dairy as milk-equivalent grams (by calcium): paneer and khoya are concentrated milk.
-export const MILK_EQ = { dahi: 1, milk: 1, paneer: 3, khoya: 4 };
+export const MILK_EQ = { dahi: 1, milk: 1, paneer: 3, khoya: 4, buffaloMilk: 1, goatMilk: 1 }; // buffalo and goat milk counted as cow's milk, gram for gram
 
 /** Raw ingredients behind a logged food, [[ingredient, grams]], or null for INDB recipes (no breakdown). */
 export function ingredientsOf(ref, opts = {}) {
