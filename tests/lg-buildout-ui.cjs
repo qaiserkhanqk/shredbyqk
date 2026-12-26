@@ -1,5 +1,5 @@
 // Longevity build-out on screen (five-star roadmap, 25 Dec 2026). Synthetic data only.
-//   A. Switches off (the shipped default): none of the four new things is on any screen.
+//   A. Switches off (set by hand since 26 Dec 2026, when they began to ship on): none of the four new things is on any screen.
 //   B. Switches on (on this phone only): "Earlier results", "What changed", "Wrong sample date?" and the spreadsheet
 //      file all work; the file is made on the phone and no request leaves the page for it.
 //   C. A member known to be under 18: the Bloods page shows the notice and their saved numbers, no adult reading and
@@ -14,6 +14,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 let fails = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + String(detail).slice(0, 500) : ''}`); if (!ok) fails++; };
 const PART = (process.env.LG_PART || 'ABC').toUpperCase();
+const ALL_OFF = { lgEarlier: false, bioChange: false, sampleDateFix: false, bloodCsv: false };
 const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv: true };
 
 (async () => {
@@ -32,7 +33,7 @@ const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv
   const appears = (s, ms = 20000) => p.waitForSelector(s, { state: 'attached', timeout: ms }).then(() => true, () => false);
   const vis = s => p.evaluate(s => { const e = document.querySelector(s); if (!e || e.closest('[hidden]')) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }, s);
   // Seed one synthetic person. Every value is invented for the test.
-  const seed = (o = {}) => p.evaluate(o => {
+  const seed = (o = {}) => p.evaluate(o => { // 26 Dec 2026: the four now ship on (QK: all features for clients), so "off" is set by hand
     const S = JSON.parse(localStorage.getItem('shred_qk_v1'));
     const at = d => new Date(`${d}T09:30:00`).getTime(), X = { albumin: [43, 'g/L'], creat: [88.4, 'µmol/L'], glucose: [5, 'mmol/L'], crp: [2, 'mg/L'], lymphpct: [30, '%'], mcv: [90, 'fL'], rdw: [13, '%'], alp: [70, 'U/L'], wbc: [6, '×10⁹/L'] };
     const panel = (d, draw, over = {}) => Object.entries(X).map(([id, [v, u]]) => ({ id, value: over[id] ?? v, si: over[id] ?? v, unit: u, at: at(d), draw, drawDate: d, drawConfirmed: true, confirmed: true, via: 'report' }));
@@ -47,8 +48,8 @@ const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv
     if (o.fitage) S.fitage = [{ at: Date.now() - 3 * 864e5, fitnessAge: 44, vo2: 34.1, age: 50, sex: 'female', waist: 84, rhr: 64, active: true, activityConfirmed: true }];
     S.bloodPlan = undefined; S.readiness = [];
     localStorage.setItem('shred_qk_v1', JSON.stringify(S));
-    localStorage.setItem('shred_launch_flags_v1', JSON.stringify(o.flags || {})); localStorage.setItem('shred_lg_flags_v1', JSON.stringify({ overview: true }));
-  }, o);
+    localStorage.setItem('shred_launch_flags_v1', JSON.stringify({ ...o.allOff, ...(o.flags || {}) })); localStorage.setItem('shred_lg_flags_v1', JSON.stringify({ overview: true }));
+  }, { ...o, allOff: ALL_OFF });
   const home = async () => { await p.goto('https://shred.local/'); await p.waitForTimeout(1200); };
   const toLongevity = async () => { await home(); await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(800); };
   const toBloods = async () => { await toLongevity(); await p.evaluate(() => document.querySelector('#lgBio [data-go=bloods]').click()); await p.waitForTimeout(900); };

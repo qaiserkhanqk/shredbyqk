@@ -9,6 +9,8 @@ const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm' };
 let fails = 0, passes = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail !== '' ? '  — ' + String(typeof detail === 'string' ? detail : JSON.stringify(detail)).slice(0, 500) : ''}`); ok ? passes++ : fails++; };
+// 26 Dec 2026: these six ship on for everyone now (QK), so each "switch off" check sets them off by hand.
+const OFF = { microsSupplements: false, microsGapFoods: false, microsTrend: false, microsPackagedSodium: false, microsUrdu: false, microsDoctorTargets: false };
 const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis|game-changer|deficien|supplement(?!s\))|burn it|undefined|NaN|\bnull\b/i;
 
 (async () => {
@@ -17,6 +19,7 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
   await c.route('https://shred.local/**', r => { let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html'; const f = path.join(ROOT, u); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });
   const outside = []; // nothing about a user may leave the phone for this card
   await c.route(/supabase\.co|fonts\.(googleapis|gstatic)|openfoodfacts|openai|anthropic|usda|nal\.usda/, r => { if (/usda/.test(r.request().url())) outside.push(r.request().url()); r.fulfill({ status: 404, body: '' }); });
+  await c.addInitScript(f => { try { const k = 'shred_launch_flags_v1', now = JSON.parse(localStorage.getItem(k) || '{}'); if (!('microsSupplements' in now)) localStorage.setItem(k, JSON.stringify({ ...now, ...f })); } catch {} }, OFF);
   const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
   const text = s => p.evaluate(s => document.querySelector(s)?.innerText || '', s);
   const settle = (ms = 300) => p.waitForTimeout(ms);
@@ -152,16 +155,16 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
     await p.evaluate(() => { window.__shred.S.suppCheck = { items: [{ id: 't1', product: 'Calcium tablet', reason: 'general', perDay: 2, ingredients: [{ name: 'Calcium', amount: 1200, unit: 'mg' }], src: 'typed', confirmed: true, at: Date.now() }] }; });
     await p.click('#foodMicros > summary'); await settle(); await p.click('#foodMicros [data-mic="ca"]'); await settle();
     check('switch off (as shipped): a saved supplement adds nothing to the card', !(await p.$('[data-micsupp]')) && !(await p.$('[data-micboth]')) && !/Calcium tablet/.test(await text('#foodMicros')));
-    await p.evaluate(() => localStorage.setItem('shred_launch_flags_v1', JSON.stringify({ microsSupplements: true })));
+    await p.evaluate(f => localStorage.setItem('shred_launch_flags_v1', JSON.stringify(f)), { ...OFF, microsSupplements: true });
     await p.click('#foodMicros [data-micscope="day"]'); await settle(); await p.click('#foodMicros [data-mic="ca"]'); await settle();
     check('switch on: calcium names what the supplement adds, apart from the food figure', /Your supplements add about 2,400 mg a day \(Calcium tablet\)\. This is not in the food figure above\./.test(await text('[data-micsupp="ca"]')), await text('#micMore'));
     check('switch on: food and supplement together pass the upper level, said once with both figures', /of calcium and your supplements add 2,400 mg: (about|at least) [\d,]+ mg together, above the upper level of 2,500 mg a day/.test(await text('[data-micboth="ca"]')) && /pharmacist or doctor/.test(await text('[data-micboth="ca"]')), await text('#foodMicros'));
     { const rowText = await text('#foodMicros [data-mic="ca"]'); // the row's own button, not the opened detail under it
       check('switch on: the calcium row itself is still food only', /Calcium/.test(rowText) && /of 1000\s*mg/.test(rowText.replace(/\u00a0/g, ' ')) && !/2,4\d\d|2,[5-9]\d\d|supplement/i.test(rowText), rowText); }
-    await p.evaluate(() => { localStorage.removeItem('shred_launch_flags_v1'); delete window.__shred.S.suppCheck; });
+    await p.evaluate(f => { localStorage.setItem('shred_launch_flags_v1', JSON.stringify(f)); delete window.__shred.S.suppCheck; }, OFF);
 
     // 8. Second round, 25 Dec 2026. Four switches, all off as shipped: microsGapFoods, microsTrend, microsPackagedSodium, microsUrdu.
-    const flags = f => p.evaluate(f => { if (f) localStorage.setItem('shred_launch_flags_v1', JSON.stringify(f)); else localStorage.removeItem('shred_launch_flags_v1'); }, f);
+    const flags = f => p.evaluate(f => localStorage.setItem('shred_launch_flags_v1', JSON.stringify(f)), { ...OFF, ...(f || {}) });
     const redraw = async (scope = 'day') => { await p.click(`#foodMicros [data-micscope="${scope}"]`); await settle(); };
     await seed('plain', { pregnant: false }); await openFood(); await p.click('#foodMicros > summary'); await settle();
     check('all four new switches off (as shipped): no foods block, no "Weeks" view, the card in English', !(await p.$('#micGap')) && !(await p.$('[data-micscope="trend"]')) && !(await p.$('#micWhyPack')) && !(await p.$('#micUrNote')) && (await p.$$('#foodMicros [data-micscope]')).length === 2 && /The main ones/i.test(await text('#micMain'))); // the eyebrow is drawn in capitals

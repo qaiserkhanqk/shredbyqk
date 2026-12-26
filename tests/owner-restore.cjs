@@ -65,7 +65,10 @@ function fakeSupabase(route) {
     // later (the screen is loaded on demand), so the page found no file. First that case is checked on purpose: a file that has
     // gone gives plain words, not the browser's own error. Then the real restore runs with the file still there.
     const gone = file + '.gone'; fs.writeFileSync(gone, JSON.stringify(backup));
-    await p.setInputFiles('#restoreFile', gone); fs.unlinkSync(gone);
+    // 26 Dec 2026: on some runs the page read the file before it was deleted, so nothing had gone. The page's own read now
+    // waits until the file is deleted; the read and its error are still the browser's own.
+    await p.evaluate(() => { const real = File.prototype.text; window.__goneNow = new Promise(r => { window.__fileGone = r; }); File.prototype.text = async function () { await window.__goneNow; File.prototype.text = real; return real.call(this); }; });
+    await p.setInputFiles('#restoreFile', gone); fs.unlinkSync(gone); await p.evaluate(() => window.__fileGone());
     for (let i = 0; i < 80 && !(await p.evaluate(() => document.getElementById('bkMsg')?.textContent)); i++) await p.waitForTimeout(100);
     check('a file that has gone gives plain words', await p.evaluate(() => document.getElementById('bkMsg')?.textContent) === 'That file could not be read.', await p.evaluate(() => document.getElementById('bkMsg')?.textContent));
     await p.setInputFiles('#restoreFile', file);
