@@ -1,4 +1,4 @@
-import { visibleTests } from './fitnessage.js';
+import { visibleTests, memberGroup } from './fitnessage.js';
 // The weekly report every client gets on Monday: physical, mental and food health in one place, plus the weight
 // they lifted. Opens with wins, compares with their plan (never "beat last week"), ends with one focus.
 // Each week is saved as a small snapshot in S.reports (a few hundred bytes), so months of history cost nothing.
@@ -75,7 +75,7 @@ function weeklyReport(S, ws, { lib = {}, now = null } = {}) {
   const f = S.food?.log?.length ? foodReport({ log: S.food.log, water: S.food.water, steps: S.food.steps, weights: [...(S.food.weights || []), ...(S.scans || []).filter(x => x.weight).map(x => ({ at: x.at, kg: +x.weight }))], sessions: all, profile: S.profile || {}, now: end }) : null;
   const food = f ? { logged: f.logged, enough: f.enough, wins: f.wins || [], focus: f.focus?.[0]?.title || null, protein: f.avg?.protein, target: f.target } : null;
   const fa = liveFitAge(visibleTests(S,end), all, end);
-  const fitness = fa ? { fitnessAge: fa.fitnessAge, at: fa.at, age: fa.age, lapsed: fa.lapsed } : sc.fitness?.age != null ? { fitnessAge: sc.fitness.age, age: sc.fitness.actualAge } : null;
+  const fitness = fa ? { fitnessAge: fa.fitnessAge, at: fa.at, age: fa.age, lapsed: fa.lapsed, ...memberGroup(fa) } : sc.fitness?.age != null ? { fitnessAge: sc.fitness.age, age: sc.fitness.actualAge } : null;
   const board = { score: weekScore(S, ws, end).score };
 
   /* ---------- Wins: always first, always true ---------- */
@@ -85,7 +85,8 @@ function weeklyReport(S, ws, { lib = {}, now = null } = {}) {
   if (training.prs.length) wins.push(`${training.prs.length} new personal best${training.prs.length > 1 ? 's' : ''}: ${training.prs.slice(0, 2).map(p => p.name).join(' and ')}.`);
   if (kg >= 500) wins.push(`${fmtKg(kg)} lifted${training.equivalent ? `, about ${training.equivalent.text}` : ''}.`);
   if (training.form >= 85) wins.push(`Form score ${training.form}%: clean, controlled reps.`);
-  if (fitness && fitness.fitnessAge < fitness.age && !fitness.lapsed) wins.push(`Fitness Age ${fitness.fitnessAge}, younger than your ${fitness.age} years.`);
+  // 26 Dec 2026 (Longevity brief): the age group, and only from a confirmed activity answer. Was a whole-year age.
+  if (fitness?.younger && !fitness.lapsed) wins.push(`Fitness Age estimate: similar to the ${fitness.group} group, at age ${fitness.age}.`);
   if (mind.sleep != null && mind.sleep <= 3 && mind.checkDays >= 3) wins.push('You slept well most nights.');
   if (running) wins.push(`${running.runs} run${running.runs > 1 ? 's' : ''}, ${running.km} km.`);
   if (mind.calm) wins.push(`${mind.calm} calm session${mind.calm > 1 ? 's' : ''} for your mind.`);

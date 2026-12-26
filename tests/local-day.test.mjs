@@ -95,6 +95,8 @@ for (const f of ['rehab-imaging-ui.js', 'rehab-report-intake.js']) check(`${f}: 
 /* ---------- nothing member-facing still reads "now" as a UTC day ---------- */
 { // What may still use a UTC key, and why. Everything else in js/ must not build a day key from the clock in UTC.
   const ALLOWED = {
+  // 26 Dec 2026 (Longevity brief): both read once and are sums on a day key, never on the clock.
+  'lg-history.js': 'checks that a saved day key is a real date', 'lg-month.js': 'the Monday of the week a day key falls in',
     'assess.js': 'clinician CSV export of saved pairs', 'calibrate.js': 'food-photo calibration CSV (owner tool)', 'squad.js': 'coach squad CSV', 'coach-squad.js': 'coach squad CSV file name',
     'coach-page.js': 'coach query window (14 days back)', 'coach-perflab.js': 'retest date stored and read at 09:00 UTC, consistently', 'dash.js': 'coach demo data',
     'rehab-share.js': 'clinician report file name', 'reliability.js': 'unreadable-copy file name', 'talk-ui.js': 'export file names', 'vitals.js': 'CSV file name',

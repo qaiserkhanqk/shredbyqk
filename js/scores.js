@@ -156,7 +156,7 @@ export function fitnessAge({ age, sex, waist, rhr, perWeek = 0, minutes = 50 }) 
 /** Do not let the rolling score replace a dated assessment, even after 60 days. */
 function tested(S, now) {
   const live = FA.liveFitAge(FA.visibleTests(S,now), S.sessions || [], now);
-  return live ? { age: live.fitnessAge, vo2: live.vo2, actualAge: live.age, diff: live.fitnessAge - live.age, tested: true, at: live.at, needsUpdate: live.needsUpdate } : null;
+  return live ? { age: live.fitnessAge, vo2: live.vo2, actualAge: live.age, diff: live.fitnessAge - live.age, tested: true, ...FA.memberGroup(live), at: live.at, needsUpdate: live.needsUpdate } : null;
 }
 
 /** Everything for the Today card and the coach. */

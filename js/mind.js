@@ -1,4 +1,4 @@
-import { visibleTests } from './fitnessage.js';
+import { visibleTests, memberGroup } from './fitnessage.js';
 // Mind check: when sleep or stress has been poor for a few days, QK asks how they're doing, and answers with
 // reassurance built from their own numbers. Pure, unit tested. Research: SCIENCE.md "Mind check".
 import { crisisLine } from './safety.js';
@@ -37,7 +37,8 @@ export function goodNews(S, now = Date.now()) {
     if (r <= b + 3) out.push(`Your resting heart rate is ${Math.round(r)}, right where it usually is. Your body is coping fine.`);
   }
   const fa = visibleTests(S,now).at(-1);
-  if (fa && fa.fitnessAge < fa.age) out.push(`Your Fitness Age is ${fa.fitnessAge}, younger than you are. A rough patch doesn't change that.`);
+  const fg = fa ? memberGroup(fa) : null;
+  if (fg?.younger) out.push(`Your last fitness estimate was similar to the ${fg.group} age group. A rough patch doesn't change that.`);
   const calm = (S.calm || []).filter(c => now - c.at < 30 * DAY).length;
   if (calm) out.push(`You've done ${calm} calm session${calm > 1 ? 's' : ''} this month. You already know how to bring your stress down.`);
   if (!out.length) out.push('A few bad nights happen to everyone. Sleep and mood bounce back, especially with a routine like the one you are building.');

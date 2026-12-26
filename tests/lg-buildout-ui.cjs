@@ -67,11 +67,13 @@ const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv
     check('off: no spreadsheet card', !(await has('#bdCsvCard')) && !(await has('[data-bdcsv]')));
     await p.evaluate(() => document.querySelector('#brTimeline [data-bropen]').click()); await p.waitForTimeout(400);
     check('off: an open report has no "Wrong sample date?"', await has('#brReport') && !(await has('#brDateFix')));
-    await detail('fit'); check('off: Fitness Age has no "Earlier results"', await has('#lg4FAge') && !(await has('#lg4Earlier_fit')));
-    await detail('met'); check('off: Metabolic Health has no earlier lists', await has('#lg4Sys') && !(await has('#lg4Earlier_bp')) && !(await has('#lg4Earlier_met')));
+    // 26 Dec 2026, deliberate change (Longevity brief): one dated history replaced the separate rows. Fitness checks and readings
+    // are listed on their screens without a switch; lgEarlier now shows only the five-check counts.
+    await detail('fit'); check('off: Fitness Age lists its dated check', /Your checks \(1\)/i.test(await fold('[data-fitchecks]')) && !(await has('#lg4Earlier_fit')));
+    await detail('met'); check('off: the reading is listed, the five-check counts are not', /128\/84 mmHg/.test(await fold('#lg4BpList')) && !(await has('#lg4Earlier_met')));
     await detail('bio'); check('off: Biological Age has no "What changed"', /Biological Age/i.test(await text('#lgFour')) && !(await has('#lg4BioChange')));
-    const kept = await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); return [S.lg.fitHistory.length, S.lg.bpHistory.length, S.lg.metHistory.length]; });
-    check('off: the saved rows are still kept on the phone', kept.join() === '1,1,1', kept);
+    const kept = await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); return [S.lg.fitLog.length, S.lg.bpLog.length, S.lg.metHistory.length, S.lg.fitHistory === undefined && S.lg.bpHistory === undefined]; });
+    check('off: the saved rows are kept once, in the one history', kept.join() === '1,1,1,true', kept);
 
     }
     if (PART.includes('B')) {
@@ -86,20 +88,21 @@ const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv
     // Fitness Age: the form starts from the Fitness estimate screen, then a save adds a second row
     await detail('fit');
     const pre = await p.evaluate(() => ['lg4FAge', 'lg4FWaist', 'lg4FRhr'].map(id => document.getElementById(id).value));
-    check('on: the empty Fitness Age form starts from the Fitness estimate screen (50, 84, 64)', pre.join() === '50,84,64' && /Filled in from your Fitness estimate of 22 Dec 2026/.test(await text('#lgFour')), pre);
+    check('on: the empty Fitness Age form starts from the Fitness estimate screen (50, 84, 64)', pre.join() === '50,84,64' && /Filled in from 22 Dec 2026/.test(await text('#lgFour')), pre);
     check('on: nothing was saved by opening the form', await p.evaluate(() => !JSON.parse(localStorage.getItem('shred_qk_v1')).lg.fit));
-    check('on: one earlier Fitness Age result is listed before the save', /Earlier results \(1\)/i.test(await text('#lg4Earlier_fit')));
+    check('on: both earlier checks are listed before the save', /Your checks \(2\)/i.test(await fold('[data-fitchecks]')));
+    await p.click('#lg4FQ input[value=unsure]');
     for (const [id, v] of [['lg4FMd', 5], ['lg4FMm', 35], ['lg4FVd', 1], ['lg4FVm', 20]]) await p.fill('#' + id, String(v));
     await p.click('[data-lg4fit=save]'); await p.waitForTimeout(500);
-    const fitE = await fold('#lg4Earlier_fit');
-    check('on: after Save there are two rows, newest first, and the list says it is not a trend', /Earlier results \(2\)/i.test(fitE) && fitE.indexOf('25 Dec 2026') >= 0 && fitE.indexOf('25 Dec 2026') < fitE.indexOf('1 Oct 2026') && /not a trend/.test(fitE), fitE);
+    const fitE = await fold('[data-fitchecks]');
+    check('on: the missing answer completes the check of 22 Dec; both dates stay, newest first', /Your checks \(2\)/i.test(fitE) && fitE.indexOf('22 Dec 2026') >= 0 && fitE.indexOf('22 Dec 2026') < fitE.indexOf('1 Oct 2026'), fitE);
     // Metabolic Health: blood pressure and the five checks
     await detail('met');
     await p.selectOption('#lg4Region', 'south-asian'); await p.fill('#lg4MWaist', '91'); await p.fill('#lg4MWaistD', '2026-12-20'); await p.fill('#lg4Sys', '136'); await p.fill('#lg4Dia', '86');
     await p.selectOption('#lg4BpSet', 'clinic'); await p.fill('#lg4BpD', '2026-12-20'); for (const k of ['tg', 'hdl', 'bp', 'glucose']) await p.selectOption('#lg4T_' + k, 'no');
     await p.click('[data-lg4met=save]'); await p.waitForTimeout(500);
-    const bpE = await fold('#lg4Earlier_bp'), metE = await fold('#lg4Earlier_met');
-    check('on: both blood pressure readings are listed with their dates', /\(2\)/.test(bpE) && /136\/86 mmHg · clinic/.test(bpE) && /128\/84 mmHg · clinic/.test(bpE), bpE);
+    const bpE = await fold('#lg4BpList'), metE = await fold('#lg4Earlier_met');
+    check('on: both blood pressure readings are listed with their dates', /\(2\)/.test(bpE) && /136\/86 mmHg/.test(bpE) && /128\/84 mmHg/.test(bpE) && /20 Dec 2026 · clinic/.test(bpE) && /1 Oct 2026 · clinic/.test(bpE), bpE);
     check('on: the five-check counts are listed, with what was flagged', /\(2\)/.test(metE) && /flagged \(Waist, Blood pressure\)/.test(metE), metE);
     check('on: the earlier lists carry no judgement words', !/\b(high|normal|better|worse|improv)\b/i.test(bpE) && !BAD.test(bpE + metE + fitE));
     // Bloods: spreadsheet file

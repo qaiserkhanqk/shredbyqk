@@ -39,9 +39,8 @@
 //   Longevity (five-star roadmap, 25 Dec 2026). Four switches, each OFF until QK says so. Off: the screen is exactly
 //   as it was before the switch existed. None of them is a safety gate (the under-18 gate on the blood screens,
 //   js/bloods-age.js, is always on and has no switch).
-//   lgEarlier      "Earlier results" on Fitness Age and Metabolic Health (fitness estimates, blood pressure readings
-//                  and the five-check counts the member saved before). The dated list is KEPT whether this is on or
-//                  off, so nothing is lost while it is off; the switch only shows it.
+//   lgEarlier      "Earlier results of the five checks" on Metabolic Health, worked out from the one dated history
+//                  (js/lg-history.js, 26 Dec 2026). The switch only shows the list; nothing is lost while it is off.
 //   bioChange      Biological Age: "What changed since your last estimate" (which of the nine results moved it).
 //   sampleDateFix  "Wrong sample date?" on a blood report: move every result of one sample to the right day
 //                  (js/bloods-stage.js correctCollectionDate).
@@ -97,6 +96,10 @@ export const LAUNCH_FLAGS = Object.freeze({
   irService: false,        // case states and a named reviewer (js/ir-service.js). OFF: no provider is connected, so every plan reads "unmonitored".
   // Removal-only filter for recorded restrictions (js/ir-permit.js). Off: its exercise lists are judgement and no physiotherapist has reviewed them.
   irPermit: false,
+  // 26 Dec 2026 (Longevity brief). Rollback notes: docs/longevity/fitness-age-2026-12-26.md.
+  longevityHistory: true, // saving, correcting and confirming Fitness Age checks. Off: read-only. Every saved result stays visible and the older, conflicting sum never comes back.
+  guidedCheck: true,      // the goal question and the short guided check on the private Longevity screen (js/lg-physical.js). Off: not drawn; its saved records stay.
+  guidedWalk: false,      // the four-metre walk inside it. OFF until a clinician has reviewed the self-guided protocol.
   lgEarlier: false,     // 25 Dec 2026, Longevity roadmap gap 2: off until QK switches it on
   bioChange: false,     // gap 3
   sampleDateFix: false, // gap 4

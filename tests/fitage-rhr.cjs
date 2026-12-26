@@ -2,6 +2,8 @@
 // Each scenario runs in its own browser context with its own fixture, and checks: the box, the saved heart rate and its
 // source, and the Fitness Age, after calculating and again after a reload.
 // Synthetic profile: male, 40, waist 100 cm, not active. 72 bpm → Fitness Age 57, 77 → 59, 68 → 55, 70 → 56.
+// 26 Dec 2026, deliberate change (Longevity brief, section 02): the screen shows the age group and the estimate, never a
+// whole-year age. All four figures are in the 50–59 group; the stored figure is still checked exactly.
 // The rule (SCIENCE.md "Fitness Age" step 1): the lowest camera reading in the last 30 days, or a fresh one.
 // Run: node tests/fitage-rhr.cjs   (optional: FA_SCENARIO=<name> runs one; FA_REPEAT=<n> repeats the whole set)
 const { launch, fixClock, finishSignUp } = require('./browser.cjs');
@@ -71,7 +73,8 @@ const KEY = 'shred_qk_v1';
     check(`${sc.name}: fixture present`, stored === S0.vitals.map(v => v.bpm + ':' + v.source).join(','), stored);
     check(`${sc.name}: box starts at ${sc.box || '(empty)'}`, (await p.inputValue('#faRhr')) === sc.box, await p.inputValue('#faRhr'));
     if (!sc.box) { // nothing to calculate with yet: no estimate is saved
-      await p.fill('#faWaist', '100'); await p.click('[data-faact=no]'); await p.click('#faGo'); await p.waitForTimeout(150);
+      await p.fill('#faWaist', '100'); await p.click('#faAct input[value=neither]'); // 26 Dec 2026, deliberate: the shared activity question replaced Yes / Not yet
+      await p.click('#faGo'); await p.waitForTimeout(150);
       check(`${sc.name}: empty box → nothing saved`, await p.evaluate(k => (JSON.parse(localStorage.getItem(k)).fitage || []).length === 0, KEY));
     }
     if (sc.late && !sc.type) {
@@ -87,15 +90,16 @@ const KEY = 'shred_qk_v1';
         check(`${sc.name}: a late render keeps what the client typed`, (await p.inputValue('#faRhr')) === sc.type, await p.inputValue('#faRhr'));
       }
     }
-    await p.fill('#faWaist', '100'); await p.click('[data-faact=no]'); await p.click('#faGo'); await p.waitForTimeout(200);
+    await p.fill('#faWaist', '100'); await p.click('#faAct input[value=neither]'); // 26 Dec 2026, deliberate: the shared activity question replaced Yes / Not yet
+      await p.click('#faGo'); await p.waitForTimeout(200);
     const want = String(sc.type || sc.lateBox || sc.box);
     const saved = await p.evaluate(k => (JSON.parse(localStorage.getItem(k)).fitage || []).at(-1) || null, KEY);
-    const shown = (await p.textContent('#faYears') /* 23 Dec 2026: the whole-year figure moved here; the headline is now the age group (one method) */.catch(() => '')).trim();
-    check(`${sc.name}: saved ${want} bpm (${sc.src}), Fitness Age ${sc.fa}, shown ${sc.fa}`, saved && String(saved.rhr) === want && saved.rhrSource === sc.src && saved.fitnessAge === sc.fa && shown === String(sc.fa), JSON.stringify(saved && { rhr: saved.rhr, rhrSource: saved.rhrSource, fitnessAge: saved.fitnessAge }) + ' shown ' + shown);
+    const shown = (await p.textContent('#faResult [data-fitband]').catch(() => '')).trim();
+    check(`${sc.name}: saved ${want} bpm (${sc.src}), Fitness Age ${sc.fa}, shown 50–59`, saved && String(saved.rhr) === want && saved.rhrSource === sc.src && saved.fitnessAge === sc.fa && shown === '50–59', JSON.stringify(saved && { rhr: saved.rhr, rhrSource: saved.rhrSource, fitnessAge: saved.fitnessAge }) + ' shown ' + shown);
     check(`${sc.name}: no tap reading was stored as camera`, await p.evaluate(([k, n]) => JSON.parse(localStorage.getItem(k)).vitals.filter(v => v.source === 'camera').length === n, [KEY, S0.vitals.filter(v => v.source === 'camera').length + (sc.late?.source === 'camera' ? 1 : 0)]));
     await p.reload(); await finishSignUp(p); await open();
-    const box2 = await p.inputValue('#faRhr'), shown2 = (await p.textContent('#faYears').catch(() => '')).trim();
-    check(`${sc.name}: after reload the box shows ${sc.reloadBox || want} and the estimate ${sc.fa}`, box2 === (sc.reloadBox || want) && shown2 === String(sc.fa), `box ${box2}, shown ${shown2}`);
+    const box2 = await p.inputValue('#faRhr'), shown2 = (await p.textContent('#faResult [data-fitband]').catch(() => '')).trim();
+    check(`${sc.name}: after reload the box shows ${sc.reloadBox || want} and the 50–59 group`, box2 === (sc.reloadBox || want) && shown2 === '50–59', `box ${box2}, shown ${shown2}`);
     check(`${sc.name}: no page errors`, !errs.length, errs.join(' | '));
     await ctx.close();
   };
@@ -117,7 +121,8 @@ const KEY = 'shred_qk_v1';
     const last = await p.evaluate(k => JSON.parse(localStorage.getItem(k)).vitals.at(-1) || null, KEY);
     check('measure button, tap-along: saved as a tap reading, not camera', last && last.source === 'taps' && Math.round(last.bpm) === tapBpm, JSON.stringify(last));
     check('measure button, tap-along: the fresh reading fills the box', (await p.inputValue('#faRhr')) === String(tapBpm), await p.inputValue('#faRhr'));
-    await p.fill('#faWaist', '100'); await p.click('[data-faact=no]'); await p.click('#faGo'); await p.waitForTimeout(200);
+    await p.fill('#faWaist', '100'); await p.click('#faAct input[value=neither]'); // 26 Dec 2026, deliberate: the shared activity question replaced Yes / Not yet
+      await p.click('#faGo'); await p.waitForTimeout(200);
     const saved = await p.evaluate(k => (JSON.parse(localStorage.getItem(k)).fitage || []).at(-1) || null, KEY);
     check('measure button, tap-along: the estimate records the tap source', saved && saved.rhr === tapBpm && saved.rhrSource === 'taps', JSON.stringify(saved && { rhr: saved.rhr, rhrSource: saved.rhrSource }));
     await ctx.close();

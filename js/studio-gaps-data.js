@@ -15,7 +15,7 @@
 //   • fitage: with no valid test, or the estimate hidden, no estimate is shown.
 //   • bodycomp: measurements grouped by method; never a value from a standard photo.
 //   • gut: a shared date never proves a cause.
-import { visibleTests, liveFitAge } from './fitnessage.js';
+import { visibleTests, liveFitAge, privateCheckOnly } from './fitnessage.js';
 import { lightDiffers } from './skin.js';
 import { AREAS as SENSE_AREAS } from './senses.js';
 import { tiles as bioTiles } from './biology.js';
@@ -49,13 +49,13 @@ const CARDS = {
       note: 'Missing or irregular periods are shown as unknown, never guessed. No ovulation, fertility or pregnancy statements.' };
   },
   fitage(S, now) {
-    const hidden = !!S.prefs?.hideFitnessAge, live = hidden ? null : liveFitAge(visibleTests(S, now), S.sessions || [], now);
+    const hidden = !!S.prefs?.hideFitnessAge, live = hidden ? null : liveFitAge(visibleTests(S, now), S.sessions || [], now), kept = !hidden && !live && privateCheckOnly(S, now); // 26 Dec 2026: a check made on Longevity
     const src = { camera: 'camera reading', taps: 'tapped pulse', manual: 'typed in', wearable: 'a wearable', health: 'Apple Health', unknown: 'source not saved' };
-    return { eyebrow: 'Aerobic fitness', title: hidden ? 'Estimate hidden' : live ? `Estimate from ${fmtDate(live.at)}` : 'No estimate yet',
+    return { eyebrow: 'Aerobic fitness', title: hidden ? 'Estimate hidden' : live ? `Estimate from ${fmtDate(live.at)}` : kept ? 'Your check is below' : 'No estimate yet',
       lines: hidden ? ['You chose to hide it. Nothing is calculated or shown until you switch it back on below.']
         : live ? [`Resting heart rate: ${src[live.rhrSource] || src.unknown}.`, live.needsUpdate ? 'Older than the recheck time: worth answering again.' : ''].filter(Boolean)
-        : ['Answer a few questions (waist, resting heart rate, activity) to see an estimate. With too little information none is shown.'],
-      empty: !live, act: hidden ? null : { label: live ? 'Update my answers' : 'Answer the questions', sel: '#faWaist' },
+        : kept ? ['It was made on the private Longevity screen, so it is not repeated here.'] : ['Answer a few questions (waist, resting heart rate, activity) to see an estimate. With too little information none is shown.'],
+      empty: !live, act: hidden ? null : { label: live || kept ? 'Update my answers' : 'Answer the questions', sel: '#faWaist' },
       note: 'An estimate compared with age-group averages. It cannot measure biological age.' };
   },
   vitals(S, now) {

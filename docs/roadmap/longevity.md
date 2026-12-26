@@ -33,7 +33,7 @@ file is held off the phone on purpose by a test. Details in sections 3 to 6. Fou
 | A blood-based age | has | has | has |
 | What moved the age between two tests | not verified | has | built, switch `bioChange` (off) |
 | A reviewed plan from the results | has | has | partly: built, waiting for a clinician |
-| History for fitness, blood pressure and metabolic results | not verified | partly | built: every save is kept; shown with switch `lgEarlier` (off) |
+| History for fitness, blood pressure and metabolic results | not verified | partly | built: every save is kept and shown with its date (one history, `js/lg-history.js`, 26 Dec 2026); the five-check counts need switch `lgEarlier` (off) |
 | Download of your own results | not verified | not verified | PDF, and a spreadsheet file with switch `bloodCsv` (off) |
 | Ordering a blood test | has | has | missing: needs a lab partner |
 
@@ -45,7 +45,7 @@ The audit's nine items, in its order. "Switch" means a default-off switch in `js
 | # | Item | Result | Switch | Where |
 |---|---|---|---|---|
 | 1 | Show the marker notes | **Not built.** See section 5 | none | `js/bloods-notes.js` (helpers only, not on the phone) |
-| 2 | Keep history for Fitness Age, blood pressure and Metabolic Health | Built. Every save is kept as one dated row. "Earlier results" lists them, newest first, with no comparison | `lgEarlier` (the list). Keeping the rows has no switch, so nothing is lost while it is off | `js/lg-core.js` (`keepDated`, `fitRow`, `bpRow`, `metRow`), `js/lg-ui.js` |
+| 2 | Keep history for Fitness Age, blood pressure and Metabolic Health | Built. On 26 Dec 2026 the short rows were joined into one dated history with correct and delete | `lgEarlier` (the five-check counts only) | `js/lg-history.js`, `js/lg-core.js` (`metRow`), `js/lg-ui.js` |
 | 3 | Biological Age: what changed | Built. Names which of the nine results pushed the estimate up or down between two tests, biggest first, and says if the member was older. No new number | `bioChange` | `js/lg-core.js` (`bioChange`), `js/lg-model.js`, `js/lg-ui.js` |
 | 4 | Correct a sample date | Built. "Wrong sample date?" on an open report moves that one sample; the earlier date is kept as history; a future date is refused | `sampleDateFix` | `js/bloodreport-ui.js` |
 | 5 | Under-18s on the blood screens | Built **first**. A member known to be under 18 sees a notice and their saved numbers (name, value, date only), on the Bloods page and the Studio blood page. No adult range, band, plan idea, supplement card, trend, report, body map, reminder or way to add; sign-up skips the optional blood step; meals are not re-ordered from a result; nothing read from a result goes to a coach. Unchanged for them: the urgent alert, the urgent record that closes exercise, any training hold (Home and the workout still say "see your doctor, no increase"), and the "I've seen a doctor" step | **none: a safety gate, always on** | `js/bloods-age.js`, `js/bloods-ui.js`, `js/bloodsplan-ui.js`, `js/bloodsplan.js`, `js/studio-health.js`, `js/biology.js`, `js/app.js` |
@@ -92,7 +92,6 @@ code comment beside the number.
 | `FOLLOW_UP_DAYS` 30 (`js/bloodread.js`) | [Q] | QK: "follow up after one month" |
 | `WINDOW` in `js/hormones.js`: 0 to 2 days after a positive strip, a 0.2 °C rise for 3 days over the 6 before, days 3 to 12; and the 40-day look-back | [J] | No source was opened and recorded for any of them. They shape an optional estimate the member switches on |
 | `pushupTarget` (`js/longevity.js`): 40 falling to 15 for men, about 60% for women | [J] | Scales a score. Not a norm |
-| `LG_HISTORY_MAX` 60 (`js/lg-core.js`) | [J] | A storage bound only |
 | 30 days in `fitOffer` (`js/lg-ui.js`) | [J] | The same window as the waist offer |
 | 18 on the blood screens (`js/bloods-age.js`) | [J] | The app's adult line (owner decision, 9 Dec 2026). Not a clinical cut-off |
 

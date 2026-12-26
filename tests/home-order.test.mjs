@@ -41,11 +41,12 @@ ok('3d every tile has a source, a time window, an action and a correction route'
 ok('3e every tile has one reason or a next step', none.every(t => t.reason || t.action?.line || t.key === 'health' || t.key === 'nutrition' || t.key === 'activity' || t.key === 'workout' || t.key === 'recovery') );
 const zero = scoreTiles({ activity: { score: 0, band: { id: 'low' }, why: '0 steps recorded today.' } }, {}, {});
 ok('3f an observed 0 shows as 0', zero.find(t => t.key === 'activity').text === '0' && /0 out of 100/.test(zero.find(t => t.key === 'activity').label));
-const full = scoreTiles({ health: { score: 70, weakest: 'recovery' }, fitness: { age: 34, tested: true, diff: -4, at: Date.UTC(2026, 11, 1) } }, { score: 58, detail: { sleepH: 6.8 } }, {});
+const full = scoreTiles({ health: { score: 70, weakest: 'recovery' }, fitness: { age: 34, group: '30–39', tested: true, diff: -4, at: Date.UTC(2026, 11, 1) } }, { score: 58, detail: { sleepH: 6.8 } }, {});
 const sl = full.find(t => t.key === 'sleep'), br = full.find(t => t.key === 'brain'), fa = full.find(t => t.key === 'fitness');
 ok('3g Sleep shows hours and is labelled as duration', sl.text === '6.8' && sl.unit === 'h' && /Sleep duration/.test(sl.label) && /Duration only/.test(sl.source));
 ok('3h Brain is labelled a habit measure, not a test', /habits/i.test(br.label) && /habit measure/.test(br.source) && /does not test/.test(br.source));
-ok('3i Fitness Age is an estimate in years', fa.unit === 'yrs' && /estimate 34 years/.test(fa.label) && /estimate in years/.test(fa.source));
+// 26 Dec 2026, deliberate change (Longevity brief, sections 02 and 05): the nearest age group, never a whole-year age.
+ok('3i Fitness Age is an age group, never a whole-year age', fa.text === '30–39' && fa.unit === 'group' && /estimate, similar to the 30–39 age group/.test(fa.label) && !/\b34\b/.test(JSON.stringify({ ...fa, value: 0 })));
 ok('3j Health\'s action goes to its weakest area', full[0].action.attr === 'data-scrollto="#readyCard"');
 ok('3k hiding Fitness Age removes its tile', scoreTiles({ fitness: { hidden: true } }, {}, {}).every(t => t.key !== 'fitness'));
 ok('3l no tile claims accuracy, diagnosis or treatment', !/accurate|validated|diagnos|treat|cure|unlock|elevate/i.test(JSON.stringify(full) + JSON.stringify(none)));

@@ -99,12 +99,13 @@ t('js/hormones.js: the ovulation-estimate numbers and the 40-day look-back', () 
 });
 t('js/longevity.js: the push-up target', () => { near('js/longevity.js', 'export const pushupTarget', /\[J\] every figure in this line is our judgement/); });
 t('the new code labels its own numbers', () => {
-  near('js/lg-core.js', 'export const LG_HISTORY_MAX = 60;', /\[J\] a storage bound only/, 100); near('js/bloods.js', 'export const SAME_SHARE = 0.05;', /\[J\] OUR JUDGEMENT/, 1600);
-  near('js/lg-ui.js', 'export function fitOffer(', /\[J\] 30 days, the same window as waistOffer/); near('js/bloods-age.js', 'export function bloodsMinor(', /\[J\] 18 is the app's adult line/, 1600);
+  // 26 Dec 2026: LG_HISTORY_MAX went with the separate dated rows; js/lg-history.js keeps one history and drops none.
+  near('js/lg-history.js', 'export const DUPLICATE_MS', /\[J\] the same answers again within two minutes/); near('js/bloods.js', 'export const SAME_SHARE = 0.05;', /\[J\] OUR JUDGEMENT/, 1600);
+  near('js/bloods-age.js', 'export function bloodsMinor(', /\[J\] 18 is the app's adult line/, 1600);
 });
 t('the roadmap report lists the same labels', () => {
   const d = src('docs/roadmap/longevity.md');
-  for (const k of ['SAME_SHARE', 'RETEST_WEEKS', 'HOLD_DAYS', 'NUDGE', 'STALE_DAYS', 'FOLLOW_UP_DAYS', 'RETEST_DAYS', 'LAPSE_DAYS', 'WINDOW', 'pushupTarget', 'LG_HISTORY_MAX', 'PMID 26598376', 'PMID 21958344']) assert.ok(d.includes(k), k);
+  for (const k of ['SAME_SHARE', 'RETEST_WEEKS', 'HOLD_DAYS', 'NUDGE', 'STALE_DAYS', 'FOLLOW_UP_DAYS', 'RETEST_DAYS', 'LAPSE_DAYS', 'WINDOW', 'pushupTarget', 'PMID 26598376', 'PMID 21958344']) assert.ok(d.includes(k), k);
 });
 
 console.log(`lg-wording: ${n} passed, ${fail} failed`); if (fail) process.exit(1);

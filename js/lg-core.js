@@ -24,11 +24,13 @@ export function completedYears(dob, onDate) {
   if (+b[2] < +a[2] || (+b[2] === +a[2] && +b[3] < +a[3])) y--;
   return y >= 0 ? y : null;
 }
+const DAY_FORMATS = new Map(); // one formatter per time zone: building one takes far longer than using it (26 Dec 2026)
+const dayFormat = tz => { let f = DAY_FORMATS.get(tz); if (!f) DAY_FORMATS.set(tz, f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' })); return f; };
 /** Local calendar date of an instant in a named time zone ('2026-12-21'). */
 export function localDate(at, tz = 'Asia/Karachi') {
   if (!fin(at)) return null;
   try {
-    const p = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(at));
+    const p = dayFormat(tz).formatToParts(new Date(at));
     const g = t => p.find(x => x.type === t)?.value; return `${g('year')}-${g('month')}-${g('day')}`;
   } catch { return null; }
 }
@@ -165,37 +167,6 @@ export function bioChange(prev, cur) {
     ageYears: cur.ageAtDraw - prev.ageAtDraw };
 }
 
-/* ------------------------------------------------- Earlier results (kept on the phone) ------------------------------------------------- */
-// Five-star roadmap, Longevity gap 2 (25 Dec 2026). Fitness Age, blood pressure and the five metabolic checks each
-// kept only the last save. These helpers turn a save into one small dated row and keep a bounded list. Pure: the
-// screen (js/lg-ui.js) decides where the list lives. A row repeats what the member was already shown on the day; it
-// adds no new figure, compares nothing with anything, and never says "better" or "worse".
-export const LG_HISTORY_MAX = 60; // [J] a storage bound only (five years of monthly saves); not a clinical figure
-/** Add a dated row: one row per date (a second save on the same day replaces the first), oldest first, bounded. */
-export function keepDated(list, row, max = LG_HISTORY_MAX) {
-  const xs = Array.isArray(list) ? list.filter(r => r && typeof r.date === 'string') : [];
-  if (!row || !/^\d{4}-\d{2}-\d{2}$/.test(row.date || '')) return xs;
-  return [...xs.filter(r => r.date !== row.date), row].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).slice(-max);
-}
-/** True when the newest kept row already says the same thing, so saving an unchanged form again adds no line. */
-export function repeatsLast(list, row, keys) {
-  const last = Array.isArray(list) && list.length ? list[list.length - 1] : null;
-  return !!last && !!row && keys.every(k => JSON.stringify(last[k] ?? null) === JSON.stringify(row[k] ?? null));
-}
-/** A ready Fitness Age result as a history row, else null (an incomplete or withheld result is never kept as a result). */
-export function fitRow(result, input = {}) {
-  if (result?.status !== 'ready' || !fin(result.detail?.ecrf) || !result.sampleDate) return null;
-  return { date: result.sampleDate, ecrf: Math.round(result.detail.ecrf * 10) / 10, band: result.detail.band ? result.detail.band.label : null, age: result.detail.age,
-    waistCm: fin(input.waistCm) ? input.waistCm : null, rhr: fin(input.rhr) ? input.rhr : null, version: result.version };
-}
-/** A blood pressure reading as a history row, else null. Kept only when both numbers are there and bpSafety can read
- *  them as mmHg (the same plausibility check as the safety reading; no second set of limits here). */
-export function bpRow(bp = {}, today = null) {
-  const b = bp || {};
-  if (!fin(b.sys) || !fin(b.dia) || bpSafety(b, {}).tier === 'unreadable') return null;
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : today; if (!date) return null;
-  return { date, dated: date === b.date, sys: b.sys, dia: b.dia, setting: b.setting === 'clinic' || b.setting === 'home-protocol' ? b.setting : null };
-}
 /** The five-check count as a history row, else null (nothing checked, hidden or not eligible: nothing is kept). */
 export function metRow(result, today) {
   if (!result || !['partial', 'ready'].includes(result.status) || !result.detail?.criteria || !today) return null;
@@ -215,17 +186,42 @@ export const FIT_REF = Object.freeze({ male: Object.freeze(FA_REF.male.map(([, m
 export const FIT_AGE_MIN = 20, FIT_AGE_MAX = 90; // Loe 2013 reference ages; outcome cohort 30–74 is a separate limitation.
 /** PA from the past year's usual activity [P Nauman]: moderate ≥30 min/day on ≥5 days (≥150 min/week) or vigorous ≥20
  *  min/day on ≥3 days (≥75 min/week). Answers: { modDays, modMinPerDay, vigDays, vigMinPerDay } or { unknown: true }. */
-export function paFrom(a) {
-  if (!a || a.unknown) return null;
-  const n = k => (fin(a[k]) && a[k] >= 0 ? a[k] : null);
-  const md = n('modDays'), mm = n('modMinPerDay'), vd = n('vigDays'), vm = n('vigMinPerDay');
-  if (md === null && vd === null) return null;
-  const mod = md !== null && mm !== null && md >= 5 && mm >= 30 && md * mm >= 150;
-  const vig = vd !== null && vm !== null && vd >= 3 && vm >= 20 && vd * vm >= 75;
-  if (mod || vig) return 1;
-  // Confirmed below both needs both answers (an unanswered half could have met the guideline).
-  return md !== null && mm !== null && vd !== null && vm !== null ? 0 : null;
+/* 26 Dec 2026 (Longevity brief, section 02): one activity question for every screen that estimates Fitness Age.
+ * The study asked about usual exercise over the past year, and its yes/no needs a FREQUENCY as well as a total, so 4 × 40
+ * and 5 × 32 minutes (both 160) are answered differently. A short choice is kept as that choice: no day count or
+ * duration is ever made up from it. This is the study's sorting rule, not advice to add a day. */
+export const FIT_Q = 'hunt-usual-year-v1', FIT_WINDOW = 'usual-year';
+export const FIT_CHOICES = Object.freeze([
+  { id: 'moderate', label: 'Moderate activity, 5 or more days a week', sub: 'At least 30 minutes on each of those days, 150 minutes a week or more. For example brisk walking.' },
+  { id: 'vigorous', label: 'Hard activity, 3 or more days a week', sub: 'At least 20 minutes on each of those days, 75 minutes a week or more. For example running.' },
+  { id: 'neither', label: 'Neither of these', sub: 'You are active less often, or for less time.' },
+  { id: 'unsure', label: 'Not sure', sub: 'Work it out from your usual days and minutes.' },
+]);
+/** One activity type: { met: true | false | null } or { bad } for a value that cannot be true. */
+function route(days, mins, minDays, minMins, total) {
+  const d = days ?? null, m = mins ?? null;
+  if (d === null && m === null) return { met: null };
+  if (d !== null && !(Number.isInteger(d) && d >= 0 && d <= 7)) return { bad: 'days' };
+  if (m !== null && !(fin(m) && m >= 0 && m <= 1440)) return { bad: 'minutes' };
+  if (d === 0) return m > 0 ? { bad: 'inconsistent' } : { met: false }; // no such days: confirmed none, minutes may stay blank
+  if (d > 0 && m === 0) return { bad: 'inconsistent' };
+  if (d === null || m === null) return { met: null };
+  return { met: d >= minDays && m >= minMins && d * m >= total };
 }
+/** The activity answer as { pa: 1 | 0 | null, why }. Blank is unknown, never zero. */
+export function activityAnswer(a) {
+  if (!a || typeof a !== 'object' || a.unknown) return { pa: null, why: 'blank' };
+  if (a.window != null && a.window !== FIT_WINDOW) return { pa: null, why: 'window' };
+  const mod = route(a.modDays, a.modMinPerDay, 5, 30, 150), vig = route(a.vigDays, a.vigMinPerDay, 3, 20, 75);
+  if (mod.bad || vig.bad) return { pa: null, why: mod.bad || vig.bad };
+  const exact = mod.met || vig.met ? 1 : mod.met === false && vig.met === false ? 0 : null;
+  if (a.pick == null || a.pick === 'unsure') return { pa: exact, why: exact === null ? (a.pick ? 'unsure' : 'blank') : null };
+  if (!['moderate', 'vigorous', 'neither'].includes(a.pick)) return { pa: null, why: 'blank' };
+  const said = a.pick === 'neither' ? 0 : 1;
+  const clash = a.pick === 'moderate' ? mod.met === false : a.pick === 'vigorous' ? vig.met === false : exact === 1;
+  return clash ? { pa: null, why: 'inconsistent' } : { pa: said, why: null };
+}
+export const paFrom = a => activityAnswer(a).pa;
 export const ecrf = ({ sex, age, waistCm, rhr, pa }) => { const e = FIT_EQ[sex]; return e.c - e.age * age - e.waist * waistCm - e.rhr * rhr + e.pa * pa; };
 /** Nearest reference band (js/fitnessage.js nearestBand). */
 export const nearestBand = faNearestBand;

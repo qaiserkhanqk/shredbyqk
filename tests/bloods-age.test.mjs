@@ -163,7 +163,10 @@ t('the Studio blood page asks the same question first: no body map, no range rea
   const gate = body.slice(body.indexOf('bloodsMinor(ctx.S.profile)'), body.indexOf('D.bloodBody('));
   assert.match(gate, /alertsHTML\(ctx\.S, \{ now: ctx\.now, where: 'studio', values: true \}\)/, 'the safety banner stays, with its values');
   assert.ok(!/data-stfocus|data-st="share"|st-body/.test(gate)); assert.ok(!BANNED.test(MINOR_SHORT)); assert.match(MINOR_SHORT, /18 and over/);
-  assert.match(s, /bl\.total \|\| bloodsMinor\(S\.profile\) \? 'Open blood results' : 'Add blood results'/, 'My Health never invites an under-18 to add results');
+  // 26 Dec 2026, deliberate change (Longevity brief): the button is gone for everyone, so nobody of any age is invited there; the row still opens the results.
+  const health = s.slice(s.indexOf('function longevityPage(box, ctx) {')); assert.ok(s.includes('function longevityPage(box, ctx) {'));
+  assert.ok(!/Add blood results/.test(health), 'My Health never invites an under-18 to add results'); assert.match(health, /row\('bloods', 'Blood results'/);
+  assert.ok(body.indexOf('bloodsMinor(ctx.S.profile)') < body.indexOf('Add blood results'), 'on the blood page the button comes after the under-18 gate');
 });
 t('sign-up skips the optional blood step for an under-18, and the day plan gets only an urgent result', () => {
   const s = code('app.js');

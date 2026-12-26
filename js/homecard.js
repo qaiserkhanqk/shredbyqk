@@ -151,11 +151,11 @@ export function scoreTiles(scores = {}, brain = {}, S = {}) {
   const fa = scores.fitness || {};
   if (!fa.hidden) {
     const age = finite(fa.age), date = fa.at ? new Date(fa.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-    tiles.push({ key: 'fitness', name: 'Fitness age', value: age, text: age == null ? '–' : String(age), unit: age == null ? '' : 'yrs',
-      label: `Fitness age, ${age == null ? 'no estimate yet' : `estimate ${age} years`}`, band: 'plain',
-      source: 'An estimate in years from your last confirmed Fitness Age test (waist, resting heart rate and activity). It cannot measure cellular age.',
-      window: fa.tested && date ? `Test on ${date}` : 'From your last confirmed test',
-      reason: age == null ? 'Confirm your measurements on the Fitness Age page to get an estimate.' : `${fa.diff <= -3 ? `${-fa.diff} years below` : fa.diff >= 3 ? `${fa.diff} years above` : 'About'} your actual age.${fa.needsUpdate ? ' It is due for an update.' : ''}`,
+    tiles.push({ key: 'fitness', name: 'Fitness age', value: age, text: age == null ? '–' : fa.group || '–', unit: fa.group ? 'group' : '', // 26 Dec 2026 (Longevity brief): the age group, never a whole-year age
+      label: `Fitness age, ${age == null ? 'no estimate yet' : `${fa.previous ? 'previous estimate' : 'estimate'}, similar to the ${fa.group || 'unknown'} age group`}`, band: 'plain',
+      source: 'The nearest age group for your estimated aerobic fitness, from your last Fitness Age check (waist, resting pulse and usual activity). It cannot measure cellular age.',
+      window: fa.tested && date ? `Check on ${date}` : 'From your last check',
+      reason: age == null ? 'Confirm your measurements on the Fitness Age page to get an estimate.' : fa.previous ? 'This estimate used an older activity question. Confirm your activity to update it.' : `Similar to healthy adults in the ${fa.group} group.${fa.needsUpdate ? ' It is due for an update.' : ''}`,
       action: { ...ROUTE.fitness, line: '' }, fix: ROUTE.fitness.fix });
   }
   return tiles;

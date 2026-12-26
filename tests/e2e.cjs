@@ -1198,13 +1198,14 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await setS(`S.profile.age = 40; S.profile.sex = 'male'; S.vitals = [...(S.vitals || []), { at: Date.now() - 864e5, kind: 'hr', bpm: 72, source: 'camera' }];`);
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('fitage'); await p.waitForTimeout(200);
   check('fitness age: resting heart rate filled from the camera reading', (await p.inputValue('#faRhr')) === '72', await p.inputValue('#faRhr'));
-  await p.fill('#faWaist', '100'); await tap('[data-faact=no]'); await tap('#faGo'); await p.waitForTimeout(200);
+  await p.fill('#faWaist', '100'); await tap('#faAct input[value=neither]'); await tap('#faGo'); await p.waitForTimeout(200);
   const faTxt = await p.textContent('#faResult');
   // 23 Dec 2026: deliberate change (audit 04 finding 8, one Fitness Age method). The headline is the nearest age group; the whole-year figure follows as "as one number".
-  check('fitness age: an age group first, the single number second, no years-younger comparison', /Fitness age group/.test(faTxt) && /group average|groups/.test(faTxt) && /As one number: about \d{2}/.test(faTxt) && !/(older|younger) than your age/.test(faTxt), faTxt.slice(0, 200));
+  // 26 Dec 2026: deliberate change (Longevity brief, section 02): the whole-year figure is gone from the screen.
+  check('fitness age: the age group and the estimate, no whole-year age, no years-younger comparison', /50–59/.test(faTxt) && /mL\/kg\/min/.test(faTxt) && !/As one number/.test(faTxt) && !/(older|younger) than your age/.test(faTxt), faTxt.slice(0, 200));
   // 20 Dec 2026 (pre-launch brief §3): the box, the sum and the saved estimate agree (male, 40, waist 100, not active, 72 → 57).
-  { const t = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).fitage.at(-1)), shown = (await p.textContent('#faYears')).trim(), band = (await p.textContent('#faBand')).trim(); // 23 Dec 2026: the year moved to #faYears; the headline is the group
-    check('fitness age: saved with 72 bpm from the camera, estimate 57, shown as group 50–59 and "about 57"', t.rhr === 72 && t.rhrSource === 'camera' && t.fitnessAge === 57 && shown === '57' && band === '50–59', JSON.stringify({ rhr: t.rhr, rhrSource: t.rhrSource, fitnessAge: t.fitnessAge, shown })); }
+  { const t = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).fitage.at(-1)), band = (await p.textContent('#faResult [data-fitband]')).trim(); // 26 Dec 2026: the group only; 57 is still what is stored
+    check('fitness age: saved with 72 bpm from the camera, estimate 57, shown as group 50–59', t.rhr === 72 && t.rhrSource === 'camera' && t.fitnessAge === 57 && band === '50–59', JSON.stringify({ rhr: t.rhr, rhrSource: t.rhrSource, fitnessAge: t.fitnessAge, band })); }
   check('fitness age: no medical disclaimer on the screen', !/not a medical|medical test|not medically|diagnos/i.test(await p.textContent('#fitage')));
   // Mind check: two rough mornings → QK asks; "Struggling" → support and a person to talk to.
   await setS(`S.readiness = [{ at: Date.now() - 864e5, feel: 'rough', sleepQ: 6, fatigue: 6, stress: 5, soreness: 6 }, { at: Date.now() - 2 * 864e5, feel: 'rough', sleepQ: 6, fatigue: 6, stress: 5, soreness: 6 }]; S.memory = { done: {} }; S.profile.pain = []; S.mind = []; S.care = { ...(S.care || {}), slot: null }; S.cloud = { ...(S.cloud || {}), coach: S.cloud?.coach || 'test-coach' };`); // a new day: today's one check-in is free. Joined to a coach, so "Let QK know" can reach QK

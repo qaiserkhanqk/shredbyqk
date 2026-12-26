@@ -45,7 +45,7 @@ export function renderReport() {
     </div>
     <div class="card stack"><span class="eyebrow">Your health</span>
       <div class="rp-grid">${tile('Health', H.health)}${tile('Recovery', H.recovery)}${tile('Nutrition', H.nutrition)}${tile('Workouts', H.workout)}${tile('Activity', H.activity)}
-        ${r.fitness ? `<div class="rp-tile ${r.fitness.fitnessAge <= r.fitness.age ? 'good' : 'mid'}"><span class="sc-name">Fitness Age</span><b class="num">${r.fitness.fitnessAge}</b><span class="small muted">you're ${r.fitness.age}</span></div>` : ''}</div>
+        ${r.fitness?.group ? `<div class="rp-tile ${r.fitness.younger ? 'good' : 'mid'}"><span class="sc-name">Fitness Age</span><b class="num">${esc(r.fitness.group)}</b><span class="small muted">${r.fitness.previous ? 'previous estimate' : 'age group, estimate'}</span></div>` : ''}</div>
     </div>
     <div class="card stack"><span class="eyebrow">Sleep & mind</span>
       <div class="done-stats">
