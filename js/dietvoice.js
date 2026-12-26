@@ -44,7 +44,7 @@ const ALLERGEN = {
   dairy: /\b(?:dairy|milk|lactose|doodh|dudh|cheese|paneer|dahi|yog(?:h)?urt|whey|casein)\b|دودھ|ڈیری|दूध/,
   gluten: /\b(?:gluten|wheat|wat|weet|atta|gandum|maida)\b|گندم|आटा|गेहूं/,
   peanut: /\b(?:peanuts?|groundnuts?|moong ?phali|mung ?phali|mungfali|moongfali)\b|مونگ ?پھلی/,
-  nuts: /\b(?:nuts?|tree ?nuts?|almonds?|badam|cashews?|kaju|walnuts?|akhrot|pistachios?|pista|hazelnuts?|pine ?nuts?|chilgoza)\b|بادام|کاجو|اخروٹ|پستہ|میوہ/,
+  nuts: /\b(?:nuts?|tree ?nuts?|almonds?|bada?am|cashews?|kaju|kajoo|walnuts?|akhroo?t|pistachios?|pista|hazelnuts?|pine ?nuts?|chilgh?oza|shinay)\b|بادام|کاجو|اخروٹ|پستہ|میوہ|چلغوزہ/,
   egg: /\b(?:eggs?|anda|anday|ande|anday|andey)\b|انڈ[ےا]/,
   fish: /\b(?:fish|machli|machhli|seafood)\b|مچھلی/,
   shellfish: /\b(?:shellfish|shell ?fish|prawns?|shrimps?|jhinga|crabs?|lobsters?|squid|seafood)\b|جھینگ/,
