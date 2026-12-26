@@ -35,7 +35,7 @@ import { progressionGuard } from './rehab-guard.js'; // 23 Dec 2026: asked at th
 import * as TLEARN from './train-learn.js'; // swaps she keeps and the session length she finishes (learning, small and reversible) // beginner, sore areas, rehab and condition guards for training (23 Dec 2026)
 import { healthFlagsOf, healthFlagMap } from './health-profile.js';
 import * as R1 from './readyone.js';
-import { initUrCards, urduReviewNote } from './ur-cards.js'; // Urdu for the cards added 22–23 Dec 2026; follows the language chosen on Nutrition or in Me
+import { initUrCards, urduReviewNote, lookup as urLookup } from './ur-cards.js'; // Urdu for the cards added 22–23 Dec 2026; follows the language chosen on Nutrition or in Me
 import { plainError } from './ease-errors.js'; // no raw error text in a notice (23 Dec 2026)
 import * as morningFlowUI from './morning-flow-ui.js'; // one morning flow: body, mood and period asked once (23 Dec 2026)
 import { addJump, mergeJumps } from './jumps.js';
@@ -66,7 +66,9 @@ let poseWarm = false;
 const warmPose = () => { if (poseWarm) return; poseWarm = true;
   (globalThis.requestIdleCallback || (f => setTimeout(f, 300)))(() => poseMod().then(m => m.getVideoLandmarker(m.liveModelName())).catch(() => { poseWarm = false; })); };
 const getVideoLandmarker = (...a) => poseMod().then(m => m.getVideoLandmarker(...a));
-const drawPose = (...a) => POSE.drawPose(...a); // only called from camera frames, after startLive has loaded it
+// Only called from camera frames, after startLive has loaded it. While the live skeleton is on the person the plain lines
+// would say the same thing twice, so they are kept back; a saved recording still gets them (drawComposite).
+const drawPose = (...a) => { if (skel?.active) { skelLines = a; return; } POSE.drawPose(...a); };
 const liveModelName = () => POSE ? POSE.liveModelName() : (poseMod().then(() => { try { renderDiag(); } catch {} }), '…');
 import * as AR from './arlive.js'; // ARKit live 3D tracking, picked per screen by js/tracker-table.js
 import { toPx, viewOf, Smoother, OneEuro, jointVisibility, VIS_MIN, bestSide, angle } from './angles.js';
@@ -374,6 +376,7 @@ import { col, rgba } from './theme.js';
 import { setAgeSource } from './aigate.js';
 import { formScore, repsLine, setTally, cleanLabel, SetPraise, shownSetScore, assessedLine, HIDDEN_FORM_LINE, formCoverage } from './formscore.js';
 import { moveFlag, newPoseBuffer, pushPose, trimLeadGap } from './move-contract.js';
+import { liveSkeletonFlag, livePath, emphasisFor, focusOf as skelFocus, focusOfArea } from './live-skeleton-flags.js';
 import { setReview, calibration, resolveCalibration, readCalibration, choiceKey } from './set-coach.js';
 import * as TM from './trainmode.js'; // the one programme Training shows (QK 2026-12-11)
 import { wireDeepKeySetting } from './deep-config.js';
@@ -1829,6 +1832,21 @@ $('#videoFile').onchange = e => { const f = e.target.files[0]; e.target.value = 
 
 /* ---------- Live session (form check + gait capture) ---------- */
 let live = null, fb = null, engine = null, stream = null, recorder = null, chunks = [], facing = 'user', raf = 0;
+// Live skeleton over the person (js/live-skeleton-ui.js, 26 Dec 2026): display only, one switch per path, off unless
+// js/live-skeleton-flags.js says so. It is given each frame's points and gives nothing back; if it fails, the set goes on.
+let skel = null, skelLines = null;
+function skelOpen(me) {
+  const path = livePath({ mode: me.mode, source: me.source, rehab: !!S.rehab?.active }); if (!path || !liveSkeletonFlag(path)) return;
+  import('./live-skeleton-ui.js').then(m => {
+    if (live !== me || me.done || skel) return;
+    const form = me.mode === 'form' && exKey, cfg = me.mode === 'rom' ? TEST.rom : null, d = cfg && ROM_TESTS[cfg.romId];
+    skel = m.createLiveLayer({ els: { media: $('#viewport .media'), overlay: $('#overlay'), viewport: $('#viewport') }, path,
+      muscles: form ? LIB[exKey]?.muscles : null, emph: form ? emphasisFor(curEx()?.primary) : [], focus: d ? skelFocus({ joints: d.joints, side: cfg.side, midline: !!d.midline }) : form && path === 'rehab' ? focusOfArea(COND[S.rehab.active.cond]?.area, S.rehab.active.injured) : null,
+      reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, translate: S.food?.lang === 'ur' ? t => urLookup(t) : null });
+  }).catch(e => console.warn('[live skeleton] not loaded', e?.message || e));
+}
+function skelDo(fn) { if (skel) try { fn(skel); } catch (e) { console.warn('[live skeleton]', e?.message || e); skelClose(); } }
+function skelClose() { const s = skel; skel = null; skelLines = null; try { s?.destroy(); } catch (e) { console.warn('[live skeleton]', e?.message || e); } }
 const smooth = new OneEuro(); // adaptive: steady when still, no lag when moving (see angles.js)
 const fx = new FormFX();
 // Visible tracking: lock-on scan, body brackets, rep read-out and the LIVE chip (see hud.js).
@@ -1872,7 +1890,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
   if (source === 'camera' && fastMode(mode, auto) && nativeFast()) {
     try {
       const T = TEST[mode], title = isCombineMode(mode) ? combineModeName(mode, opts) : T?.label || '';
-      file = await recordFast({ seconds: T?.secs || 10, facing, title });
+      file = await recordFast({ seconds: T?.secs || 10, facing, title, liveSkeleton: liveSkeletonFlag('native'), label: (S.food?.lang === 'ur' && urLookup('Illustrative anatomy')) || 'Illustrative anatomy' });
       source = 'file';
     } catch (err) {
       const why = String(err?.message || err);
@@ -1892,6 +1910,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
   if (auto) exKey = null;
   const ex = mode === 'form' && !auto ? curEx() : null;
   const rx = mode === 'form' && !auto ? rxNow(exKey) : null;
+  skelClose();
   live = { rx, mode, source, opts, gates: [], timeScale: 1, frames: [], t0: null, lost: 0, wrong: 0, setupFrames: 0, demo: null, done: false, steps: 0, mPerPx: null, standFrames: [], times: [],
     auto, det: auto ? new ExerciseDetector() : null, buf: [], sets: [], lastRepT: 0 };
   const me = live; // End, a route change or a new session can replace or finish it while something below is awaited
@@ -1971,6 +1990,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
       }
     }
     if (mode === 'form' && source !== 'file' && $('#recordChk').checked) startComposite(source === 'demo' || live.ar ? canvas : video);
+    skelOpen(me);
   } catch (err) {
     console.warn(err);
     $('#status').textContent = noWebGL(err) ? NO_WEBGL : source === 'file' ? 'That video couldn\'t be played. Try an MP4 or MOV.' : 'Camera blocked. Allow camera access for this site in your browser settings, then try again.';
@@ -2063,6 +2083,10 @@ function drawComposite() {
   const { c, ctx, src, mirror } = comp, ov = $('#overlay');
   ctx.save(); if (mirror) { ctx.translate(c.width, 0); ctx.scale(-1, 1); }
   if (src.tagName === 'VIDEO') ctx.drawImage(src, 0, 0, c.width, c.height); else { ctx.fillStyle = col('night'); ctx.fillRect(0, 0, c.width, c.height); }
+  if (skelLines && ov.width) { // the live skeleton is never in a recording: the plain lines it stood in for are
+    const [, px, o = {}] = skelLines, k = c.width / ov.width, at = p => p && { ...p, x: p.x * k, y: p.y * k };
+    POSE.drawPose(ctx, px.map(at), { ...o, labels: (o.labels || []).map(l => ({ ...l, at: at(l.at) })) });
+  }
   ctx.drawImage(ov, 0, 0, c.width, c.height); ctx.restore();
 }
 // Every correction is marked on the recording so the lifter can jump straight to it afterwards.
@@ -2152,6 +2176,7 @@ function loop(now) {
   // In the store app, a line in the device log every 3 s (how many frames were read and how many found a body), so a
   // frozen camera can be diagnosed from the phone's log. Not shown to the client.
   if (globalThis.Capacitor?.isNativePlatform?.() && now - (live.logAt || 0) > 3000) { live.logAt = now; console.log(`[cam] ready=${video.readyState} size=${video.videoWidth}x${video.videoHeight} t=${video.currentTime?.toFixed?.(2)} paused=${video.paused} frames=${live.camN || 0} body=${live.seen || 0} errors=${live.errs || 0}`); }
+  if (read) { skelLines = null; skelDo(s => (px ? s.push(px, t, { w: canvas.width, h: canvas.height }) : s.clear())); }
   if (px) { try { live.times.push(t); live.mode === 'form' ? formFrame(px, ctx, t) : testFrame(px, ctx, t); } catch (e) { live.ferrs = (live.ferrs || 0) + 1; if (live.ferrs <= 3) console.error('[cam] frame step failed:', e?.message || e, e?.stack?.split('\n')[1] || ''); } }
   else if (live.mode === 'bodymap' && live.source === 'camera' && live.t0 != null && (read || now - (live.frameAt || now) > 700)) bodyMapLost(now);
   if (read) live.frameAt = now;
@@ -2230,7 +2255,7 @@ function formFrame(px, ctx, t) {
     if (left === 0) { live.locked = true; live.bodyRef = proportions(px); $('#status').textContent = ''; engine?.disarm?.(); speak('Got you. Start when you\'re ready.', { id: 'lock_done', priority: 'high' }); }
     return;
   }
-  if (live.bodyRef && !plausible(live.bodyRef, px)) { live.odd = (live.odd || 0) + 1; engine?.gap?.(t); drawPose(ctx, px, { color: rgba('text', .35) }); return; } // not this person's body: ignored
+  if (live.bodyRef && !plausible(live.bodyRef, px)) { live.odd = (live.odd || 0) + 1; engine?.gap?.(t); skelDo(s => s.clear()); drawPose(ctx, px, { color: rgba('text', .35) }); return; } // not this person's body: ignored
   if (live.bodyRef && engine) engine.standRef = live.bodyRef.standH; // standing height from the map, for 'not standing' reps
   motion.push(raw.s[ex.track], torsoLen(px), t);
   if (!quiet) recorder2.push(t, px);
@@ -2361,7 +2386,7 @@ function formFrame(px, ctx, t) {
   fx.draw(ctx, px, s, t, { mirror: $('#viewport').classList.contains('mirror') });
   hudFrame(ctx, px, s, t, true);
   // Pro view (camera screen toggle): live angles, paths, telemetry strip, 3D skeleton and bar speed (js/prolab.js).
-  if (S.prefs?.proView !== false && !quiet) pro.draw(ctx, px, t, { value: m[ex.primary], downT: engine.downT, upT: engine.upT, name: ex.primary, mirror: $('#viewport').classList.contains('mirror') });
+  if (S.prefs?.proView !== false && !quiet) pro.draw(ctx, px, t, { value: m[ex.primary], downT: engine.downT, upT: engine.upT, name: ex.primary, body: !!skel?.active, mirror: $('#viewport').classList.contains('mirror') });
   const keys = ex.primary === 'elbow' ? ['elbow', 'hip'] : ['hip', 'knee'];
   $('#readout').innerHTML = keys.map(k => `<span>${k} ${fmtA(m[k])}</span>`).join('') + (live.lastV ? `<span>${live.lastV.mcv.toFixed(2)} m/s</span>` : '') + `<span class="muted">${engine.view} view</span>` + (live.P ? '<span class="fit">fit to your body</span>' : '');
 }
@@ -2428,6 +2453,7 @@ function adoptExercise(res, t, replay) {
   engine = null; fb = null; smooth.reset(); motion.reset(); fx.reset(); hud.streak = 0;
   live.held = 0; live.goodHeld = 0; live.lastT = null; live.lastSec = null; live.wrong = 0;
   const ex = curEx();
+  skelDo(s => s.exercise(LIB[exKey]?.muscles, emphasisFor(ex.primary)));
   $('#liveEyebrow').textContent = ex.name; $('#liveTitle').textContent = `Set ${setsToday(exKey) + 1}`;
   $('#repLbl').textContent = ex.hold ? 'seconds' : 'reps'; $('#repNum').textContent = '0'; $('#dots').innerHTML = ''; $('#repLine').textContent = ''; $('#repLine').className = 'rep-line'; $('#cleanCt').textContent = '0 clean';
   $('#detectChip').classList.add('found'); $('#detectTxt').textContent = `${res.label} ✓`; $('#faultBanner').hidden = true; live.badUntil = 0; liveNote(''); renderLiveFaults();
@@ -2506,7 +2532,7 @@ function endSet() {
   const ends = roms.filter(r => r.judged).flatMap(r => [r.top, r.bottom]).filter(Number.isFinite);
   const inspect = ends.length >= 2 && ex.primary ? { joint: ex.primary, lo: Math.min(...ends), hi: Math.max(...ends) } : null;
   const poseFrames = trimLeadGap(live?.pose?.frames);
-  setPose = !hold && poseFrames.length >= 2 ? { frames: poseFrames, view: engine?.view === 'front' ? 'front' : 'side', inspect, muscles: LIB[exKey]?.muscles || null, movement: exKey, mirrored: $('#viewport').classList.contains('mirror'), reps: repRows } : null;
+  setPose = !hold && poseFrames.length >= 2 ? { frames: poseFrames, view: engine?.view === 'front' ? 'front' : 'side', inspect, muscles: LIB[exKey]?.muscles || null, movement: exKey, mirrored: $('#viewport').classList.contains('mirror'), reps: repRows, rec: wasRec && live?.recT0 && $('#overlay').width ? { t0: live.recT0, w: $('#overlay').width, h: $('#overlay').height } : null } : null;
   if (live) live.pose = null;
   try { setPoseViewer?.destroy(); } catch {} setPoseViewer = null;
   $('#sReplayBox').hidden = !setPose; $('#sReplayBtn').hidden = false; $('#sReplay').innerHTML = ''; $('#sReplay').hidden = true;
@@ -2572,7 +2598,7 @@ function endSet() {
   const pb = $('#playback'); pb.hidden = true;
   const marks = live?.marks || [], fm = $('#faultMarks'); fm.hidden = true;
   if (wasRec) setTimeout(() => {
-    if (!chunks.length) return; pb.src = URL.createObjectURL(new Blob(chunks, { type: chunks[0].type || 'video/webm' })); pb.hidden = false;
+    if (!chunks.length) return; pb.src = URL.createObjectURL(new Blob(chunks, { type: chunks[0].type || 'video/webm' })); pb.hidden = false; openCompare(pb);
     if (marks.length) {
       const mmss = x => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
       fm.innerHTML = `<span class="eyebrow">Watch it back · ${marks.filter(m => !m.ok).length} correction${marks.filter(m => !m.ok).length === 1 ? '' : 's'}</span>` +
@@ -2585,7 +2611,18 @@ function endSet() {
 }
 
 // The last set's skeleton frames for "Watch replay" (memory only; dropped with the set summary).
-let setPose = null, setPoseViewer = null;
+let setPose = null, setPoseViewer = null, setCompare = null;
+/** Hold a button to lay the bones over the paused recording (js/live-skeleton-replay.js). Loads nothing until held. */
+async function openCompare(pb) {
+  const P = setPose; if (!P?.rec || !liveSkeletonFlag('replay') || !P.frames.some(f => f.w)) return;
+  try {
+    const m = await import('./live-skeleton-replay.js'); if (setPose !== P || setCompare) return;
+    const tr = t => (S.food?.lang === 'ur' && urLookup(t)) || t, box = document.createElement('div'); box.id = 'cmpBox'; box.className = 'cmp-box';
+    box.innerHTML = `<button type="button" class="ghost" id="cmpHold" aria-pressed="false">${tr('Hold to see the bones')}</button><p class="muted small" id="cmpNote" role="status"></p>`; pb.after(box);
+    const c = m.createCompare({ video: pb, button: box.firstChild, note: box.lastChild, frames: P.frames, rec: P.rec, mirrored: P.mirrored, unclear: tr('Not clear enough to draw here.') });
+    setCompare = { destroy() { c.destroy(); box.remove(); } };
+  } catch (e) { console.warn('[live skeleton] compare', e?.message || e); }
+}
 /* Rehab camera checks in 3D (anatomyViewer, off; 15 Dec 2026): each check's skeleton points stay in memory for this
    movement check only, keyed "test|side", and are dropped when the plan opens or a new check starts. No video, and
    nothing written to storage. The view draws the angle the check measured (romInspect); it measures nothing. */
@@ -2606,6 +2643,7 @@ async function mountRomView(box, key, rec) {
   romViewers.push(ui.mountViewer(host, P.frames, { recordedView: P.view, skeleton, bodyScale, inspect: ui.romInspect(rec.test, { ...rec, units: rec.units || ROM_TESTS[rec.test]?.unit }, { frames: P.frames }), mirrored: P.mirrored, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches }));
 }
 function dropSetPose() {
+  try { setCompare?.destroy(); } catch {} setCompare = null;
   setPose = null; try { setPoseViewer?.destroy(); } catch {} setPoseViewer = null;
   const b = document.getElementById('sReplayBox'); if (b) { b.hidden = true; document.getElementById('sReplay').innerHTML = ''; }
 }
@@ -2624,7 +2662,7 @@ async function openSetReplay() {
   $('#sReplayBtn').hidden = true;
 }
 function stopLive() {
-  cancelAnimationFrame(raf);
+  cancelAnimationFrame(raf); skelClose();
   arEnd(live);
   if (recorder && recorder.state !== 'inactive') recorder.stop();
   stream?.getTracks().forEach(t => t.stop()); stream = null;
@@ -2698,6 +2736,7 @@ function arEnd(me) {
 async function arFallback(why) {
   const me = live; if (!me?.ar) return;
   console.log('[arlive] fallback:', why);
+  skelDo(s => s.clear(true));
   recorder2.meta.trackerFallback = why; me.tracker = { tracker: 'standard', reason: why };
   arEnd(me);
   if (live !== me || me.done) return;
@@ -3078,8 +3117,9 @@ function testFrame(px, ctx, t) {
   if (live.pose && !live.replaying) pushPose(live.pose, px, t); // rehab camera checks: kept for the 3D view, memory only
   if (live.mode === 'gait') { footTrails.L.push(px[31], 1); footTrails.R.push(px[32], 1); footTrails.L.draw(ctx); footTrails.R.draw(ctx); }
   drawPose(ctx, px, { color: col('accent') });
+  if (live.mode === 'rom') skelDo(s => s.trace(ctx));
   // Pro view on the lab and test screens too (QK, 2026-11-30: "I entered Pro but it's still the same").
-  if (S.prefs?.proView !== false) try { const sd = bestSide(px); pro.draw(ctx, px, t, { value: angle(sd.hip, sd.kn, sd.an), name: 'knee', mirror: $('#viewport').classList.contains('mirror') }); } catch {} // a drawing slip never stops the test
+  if (S.prefs?.proView !== false) try { const sd = bestSide(px); pro.draw(ctx, px, t, { value: angle(sd.hip, sd.kn, sd.an), name: 'knee', body: !!skel?.active, mirror: $('#viewport').classList.contains('mirror') }); } catch {} // a drawing slip never stops the test
   if (live.gates.length) { ctx.save(); ctx.strokeStyle = col('warn'); ctx.lineWidth = 3; ctx.setLineDash([10, 8]); for (const x of live.gates) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ctx.canvas.height); ctx.stroke(); } ctx.restore(); }
   const cfg = TEST[live.mode], el = (t - (live.source === 'file' ? 0 : live.t0)) / 1000;
   if (live.mode === 'bodymap' && live.source !== 'file') {

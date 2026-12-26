@@ -1814,6 +1814,32 @@ export const UR = Object.freeze({
   "Neither of these": "ان میں سے کوئی نہیں",
   "You are active less often, or for less time.": "آپ اس سے کم دن یا کم وقت سرگرم رہتے ہیں۔",
   "Work it out from your usual days and minutes.": "اپنے عام دنوں اور منٹوں سے حساب لگائیں۔",
+  // Live skeleton on the camera screen (js/live-skeleton-ui.js, 26 Dec 2026). Draft Urdu: not read by a native reader yet.
+  "Skeleton": "ڈھانچہ",
+  "Bone names": "ہڈیوں کے نام",
+  "Focus": "خاص حصہ",
+  "Hold to see the bones": "ہڈیاں دیکھنے کے لیے دبائے رکھیں",
+  "Not clear enough to draw here.": "یہاں تصویر اتنی صاف نہیں کہ ہڈیاں بنائی جا سکیں۔",
+  "Skull": "کھوپڑی",
+  "Ribs": "پسلیاں",
+  "Humerus": "بازو کی ہڈی",
+  "Spine": "ریڑھ کی ہڈی",
+  "Radius and ulna": "کلائی کی دو ہڈیاں",
+  "Pelvis": "کولہے کی ہڈی",
+  "Hand bones": "ہاتھ کی ہڈیاں",
+  "Femur": "ران کی ہڈی",
+  "Kneecap": "گھٹنے کی چپنی",
+  "Tibia and fibula": "پنڈلی کی دو ہڈیاں",
+  "Foot bones": "پاؤں کی ہڈیاں",
+  "Muscles": "پٹھے",
+  "Body layer off": "جسم کی تہہ بند",
+  "Skeleton off": "ڈھانچہ بند",
+  "Illustrative anatomy": "سمجھانے کے لیے خاکہ",
+  "Skeleton off: this phone cannot keep up": "ڈھانچہ بند ہے: یہ فون اتنی تیزی سے نہیں چل پا رہا",
+  "Skeleton not available on this phone": "ڈھانچہ اس فون پر دستیاب نہیں",
+  "Skeleton could not load": "ڈھانچہ لوڈ نہیں ہو سکا",
+  "Skeleton stopped. Your session carries on": "ڈھانچہ رک گیا۔ آپ کا سیشن جاری ہے",
+  "Body layer: {}. Tap to change.": "جسم کی تہہ: {}۔ بدلنے کے لیے دبائیں۔",
 });
 /** Text in those modules that a member never reads as a sentence: audit-log lines, reviewer notes, error codes. */
 export const INTERNAL = Object.freeze([
@@ -1848,8 +1874,10 @@ export const INTERNAL = Object.freeze([
   "monthly rehab chapter", // js/rehab-period-ui.js: a console warning label
   "rehab report reminder", // js/rehab-period-ui.js: a console warning label
   "rehab export", // js/rehab-period-ui.js: a console warning label
+  "radial-gradient(circle {}px at {}px {}px, black 55%, transparent 100%)", "scaleX(-1)", "Enter", // js/live-skeleton-ui.js and -replay.js: styles and a key name
+  "500 {}px system-ui, sans-serif", // js/live-skeleton-ui.js: a font setting for the canvas
   "rehab report action", // js/rehab-period-ui.js: a console warning label
   "Md", "Mm", "Vd", "Vm", // js/fit-ui-parts.js: endings of field ids, never shown
 ]);
 /** The cards this layer owns on screen: translated in full and set right-to-left. */
-export const ROOTS = Object.freeze(['#obHealth', '#hpCard', '#bodyAsk', '#foodPrefs', '#foodCare', '#planCond', '#cycleFood', '#brpPlan', '#genes', '#learnOffer', '#mindBack', '#energyCard', '#morningRest', '#morningMore', '#toast', '#obHealthLink', '#stageToday', '#lcUrgent', '#twWhy', '#rrReport', '#rrChapter', '#rrExport', '#rpRehab', '#rrProgressLink', '#lgPhys', '#lgMonth']);
+export const ROOTS = Object.freeze(['#obHealth', '#hpCard', '#bodyAsk', '#foodPrefs', '#foodCare', '#planCond', '#cycleFood', '#brpPlan', '#genes', '#learnOffer', '#mindBack', '#energyCard', '#morningRest', '#morningMore', '#toast', '#obHealthLink', '#stageToday', '#lcUrgent', '#twWhy', '#rrReport', '#rrChapter', '#rrExport', '#rpRehab', '#rrProgressLink', '#lgPhys', '#lgMonth', '#liveAnatLabel', '#liveLayerBtn']);

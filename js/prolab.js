@@ -65,7 +65,8 @@ export class ProView {
   reset() { this.trail = []; this.strip = []; this.lastWorld = null; this.lastT = null; this.speed = null; this.peak = 0; }
 
   /** One frame. ctx: the overlay canvas; px: pixel landmarks (px.world = world landmarks, if any); t: ms;
-   *  o: { primary, value, downT, upT, name } for the telemetry strip. */
+   *  o: { primary, value, downT, upT, name } for the telemetry strip. body: the live skeleton is on the person, so the
+   *  angle arcs and the small turning figure, which show the same limbs again, are left out. */
   draw(ctx, px, t, o = {}) {
     if (!px?.[0]) return;
     MIRROR = !!o.mirror;
@@ -82,7 +83,7 @@ export class ProView {
     this.trail.push({ t, wr: { x: (px[15].x + px[16].x) / 2, y: (px[15].y + px[16].y) / 2 }, hip: { x: s.hip.x, y: s.hip.y }, v: this.speed });
     while (this.trail.length && t - this.trail[0].t > TRAIL_S * 1000) this.trail.shift();
     ctx.save(); ctx.lineCap = 'round';
-    for (const key of ['wr', 'hip']) for (let i = 1; i < this.trail.length; i++) {
+    if (!o.body) for (const key of ['wr', 'hip']) for (let i = 1; i < this.trail.length; i++) {
       const a = this.trail[i - 1], b = this.trail[i], age = (t - b.t) / (TRAIL_S * 1000);
       ctx.globalAlpha = 0.85 * (1 - age); ctx.strokeStyle = key === 'wr' ? speedColour(b.v) : C.side; ctx.lineWidth = (key === 'wr' ? 4 : 2.5) * u;
       ctx.beginPath(); ctx.moveTo(a[key].x, a[key].y); ctx.lineTo(b[key].x, b[key].y); ctx.stroke();
@@ -90,15 +91,15 @@ export class ProView {
     ctx.restore();
 
     // 2. Joint angle arcs with degrees.
-    for (const j of jointAngles(px)) arc(ctx, j, u);
+    if (!o.body) for (const j of jointAngles(px)) arc(ctx, j, u);
 
     // 3. Telemetry strip: the main joint angle over the last 6 s, with the rep limits.
     if (Number.isFinite(o.value)) { this.strip.push({ t, v: o.value }); while (this.strip.length && t - this.strip[0].t > STRIP_S * 1000) this.strip.shift(); }
     strip(ctx, this.strip, t, o, W, H, u);
 
     // 4. 3D skeleton panel, turning slowly; 5. live numbers.
-    skeleton3d(ctx, world, t, W, u);
-    numbers(ctx, { speed: this.speed, peak: this.peak, knee: kneeDiff(px), fromCamera: !px.world }, W, u);
+    if (!o.body) skeleton3d(ctx, world, t, W, u);
+    numbers(ctx, { speed: this.speed, peak: this.peak, knee: kneeDiff(px), fromCamera: !px.world, top: o.body }, W, u);
   }
 }
 
@@ -177,7 +178,7 @@ function numbers(ctx, n, W, u) {
     ['HAND SPEED', relSpeed(n.speed, n.peak)],
     ['KNEE L/R', n.knee == null ? '–' : `${Math.round(n.knee)}°`],
   ];
-  const w = 150 * u, h = 22 * u, x0 = W - w - 12 * u; let y = 60 * u + 190 * u + 10 * u;
+  const w = 150 * u, h = 22 * u, x0 = W - w - 12 * u; let y = 60 * u + (n.top ? 0 : 200 * u);
   ctx.save();
   for (const [k, v] of items) {
     glass(ctx, x0, y, w, h, 7 * u);
