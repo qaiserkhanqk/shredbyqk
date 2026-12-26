@@ -34,13 +34,35 @@ each; (6) write `docs/roadmap/<department>.md` with: built, tested, still missin
 
 | Batch | Departments | Benchmarks | Status |
 |---|---|---|---|
-| 1 | Strength training · Nutrition · Coaching · Menstrual cycle | Strong/Hevy/Fitbod · MyFitnessPal/Cronometer · Everfit/TrueCoach/Trainerize · Clue/Flo/Natural Cycles | built out, merged 22 Dec 2026 (unit 532/532, 17 browser tests pass) |
-| 2 | Injury rehab · Design and ease of use · Safety and privacy · Reliability and polish | Hinge/Sword/Kaia · the batch-1 apps · Apple Health · any | built out, merged 22 Dec 2026 (10e376e4, cache v313); full unit and browser run in progress |
-| 3 | Performance Lab · Sleep and wearables · Mind | VALD/Output/My Jump Lab · WHOOP/Oura · Headspace/Calm/Wysa | built out, merged 22 Dec 2026 (0a6218b1, cache v314); full unit and browser run in progress |
-| 4 | Longevity · Micronutrients · Pakistan/UAE fit | Function Health/InsideTracker · Cronometer · none | **built and merged 25 Dec 2026** (cache v334; unit 731 of 732 files, the one failure is a speed check that fails the same way on the unchanged branch under load; 12 related browser tests pass). Pakistan/UAE: built out (14 of 16 gaps; air quality and more Urdu need QK). Longevity: 8 of 9 gaps; marker notes wait for a clinician. Micronutrients: 5 of 6 items live behind switches; two USDA look-ups (cornflakes, whey) left for another day. Every new feature is behind an off switch |
+| 1 | Strength training · Nutrition · Coaching · Menstrual cycle | Strong/Hevy/Fitbod · MyFitnessPal/Cronometer · Everfit/TrueCoach/Trainerize · Clue/Flo/Natural Cycles | **done 26 Dec 2026** (built out, merged 22 Dec; full unit suite 733 of 733 on 26 Dec) |
+| 2 | Injury rehab · Design and ease of use · Safety and privacy · Reliability and polish | Hinge/Sword/Kaia · the batch-1 apps · Apple Health · any | **done 26 Dec 2026** (built out, merged 22 Dec, 10e376e4; full unit suite 733 of 733 on 26 Dec) |
+| 3 | Performance Lab · Sleep and wearables · Mind | VALD/Output/My Jump Lab · WHOOP/Oura · Headspace/Calm/Wysa | **done 26 Dec 2026** (built out, merged 22 Dec, 0a6218b1; full unit suite 733 of 733 on 26 Dec) |
+| 4 | Longevity · Micronutrients · Pakistan/UAE fit | Function Health/InsideTracker · Cronometer · none | **done 26 Dec 2026** (built out, merged 25 Dec, cache v334; full unit suite 733 of 733 on 26 Dec). What code cannot close is in Needs QK: marker notes (clinician), air quality (data service), more Urdu (native reader), foods with no USDA row (dietitian or the Pakistan table). Every new feature is behind an off switch |
 
 ## Progress log (newest first)
 
+- **2026-12-26 (scheduled run): all four batches marked done. Roadmap complete, except what only QK can do.**
+  - **Final summary.** 14 departments are built out and merged into `claude/five-star`: strength, nutrition, coaching,
+    cycle, rehab, design, privacy, reliability, Performance Lab, sleep, Mind, Longevity, micronutrients, Pakistan/UAE.
+    "Built out" means every gap code can close is closed and tested. It is not a score. What is left needs a person,
+    a file, an account or a phone, and is in "Needs QK" below and in each department report.
+  - **Full unit suite: 733 of 733 files pass** (Asia/Dubai), one file at a time, on a still copy of the merged code
+    (working copy `5s-cand`, 77c9c594 plus today's two changes). This includes `domaintrain-perf`, `sim100` and the
+    other speed checks that failed under load on 25 Dec. No test was edited to pass. After the merge the 16 unit files
+    that read the reports or changed today were run again: 16 of 16 pass.
+  - **Micronutrients closed** (`claude/5s-micronutrients`, 82b7148a): cornflakes and whey powder looked up in USDA SR
+    Legacy. No row agrees with the app's own calories, protein and fat, so both stay "not in our data"; nothing was
+    copied. `tests/micros.test.mjs` holds it (89 pass). Details in `micronutrients.md` 4.6.
+  - **Reliability** (`claude/5s-reliability`, e0fa3c58): `tests/signup-branches.cjs` fixed at its cause. The workout
+    list now waits for the day's decision before opening; the test read it in the same tick. Test only, no app code.
+    All 28 checks pass.
+  - **What went wrong on the way.** This run began its unit pass in this folder at 09:39. At 09:44 another session
+    switched this folder to `claude/integrate-1226` and began merging there, so that first pass (138 files) was thrown
+    away and the pass was run again in a separate copy. The 09:50 entry below is a second run of this job that saw
+    this run's tests and stood down. `claude/five-star` was merged from the separate copy without touching this folder.
+  - **Not done / not verified:** the full browser run (237 files) on the merged code: see the next entry if it was
+    finished. Nothing on a phone. Nothing pushed, deployed or installed.
+  - **Later runs:** say "roadmap complete" and do nothing else, unless QK reopens a department.
 - 2026-12-26 09:50 · Run started by hand. Found work in progress and stopped without changing any code: another session (scratch folder `979807474656`) began a full unit run on this branch at 77c9c594 at 09:39 and `tests/signup-branches.cjs` in the `5s-reliability` working copy at 09:41, which are the same next steps this run would have taken. No git trace of it yet (last commit here 25 Dec 23:13); it only showed in the process list. Nothing tested, merged, pushed or installed by this run. Next: whichever run finishes that unit pass records it here and marks the batches; cornflakes and whey look-ups still open.
 
 - **2026-12-25 (evening, on QK's word "Do the missing work. I need everything done")**: batch 4 built and merged.
@@ -101,6 +123,8 @@ each; (6) write `docs/roadmap/<department>.md` with: built, tested, still missin
 - **Pakistan food composition table** as a file (still needed; nothing was made up).
 
 
+- **26 Dec:** the roadmap folder (`.claude/worktrees/longevity`) is now on `claude/integrate-1226`, used by another session. Say whether `claude/five-star` should be merged into that branch, or the other way round. Until then the roadmap work sits on `claude/five-star` only.
+- **26 Dec:** cornflakes and whey powder have no matching USDA row. A dietitian picks one, or the label on the box or tub is used.
 - **25 Dec:** two sessions are now writing to `claude/five-star` (this daily job and the twin coordinator). Say which one merges into it, or this job will keep waiting whenever the other is active.
 - **25 Dec:** switch on `microsSupplements`? (supplements shown beside food on the vitamins and minerals card; built, tested, off.)
 - A dietitian for the micronutrient figures; a native Urdu reader; the Pakistan food composition table as a file. Details in `micronutrients.md`, `pakistan-uae.md`, `longevity.md`.
