@@ -47,7 +47,7 @@ each; (6) write `docs/roadmap/<department>.md` with: built, tested, still missin
     "Built out" means every gap code can close is closed and tested. It is not a score. What is left needs a person,
     a file, an account or a phone, and is in "Needs QK" below and in each department report.
   - **Full unit suite: 733 of 733 files pass** (Asia/Dubai), one file at a time, on a still copy of the merged code
-    (working copy `5s-cand`, 77c9c594 plus today's two changes). This includes `domaintrain-perf`, `sim100` and the
+    (working copy `5s-cand`, 03d933f2 plus today's two changes, which is the same code as the merge). This includes `domaintrain-perf`, `sim100` and the
     other speed checks that failed under load on 25 Dec. No test was edited to pass. After the merge the 16 unit files
     that read the reports or changed today were run again: 16 of 16 pass.
   - **Micronutrients closed** (`claude/5s-micronutrients`, 82b7148a): cornflakes and whey powder looked up in USDA SR
@@ -60,9 +60,16 @@ each; (6) write `docs/roadmap/<department>.md` with: built, tested, still missin
     switched this folder to `claude/integrate-1226` and began merging there, so that first pass (138 files) was thrown
     away and the pass was run again in a separate copy. The 09:50 entry below is a second run of this job that saw
     this run's tests and stood down. `claude/five-star` was merged from the separate copy without touching this folder.
-  - **Not done / not verified:** the full browser run (237 files) on the merged code: see the next entry if it was
-    finished. Nothing on a phone. Nothing pushed, deployed or installed.
-  - **Later runs:** say "roadmap complete" and do nothing else, unless QK reopens a department.
+  - **Not done / not verified:** the full browser run (237 files) on the merged code. It was started at 10:32 and
+    stopped at 10:55 after 12 files: 8 passed, 4 failed (`acq-decisions`, `autofinish-ui`, `backup-ui`,
+    `bloodsplan-ui`). Three of the four stopped on a 30 s page-load wait; `acq-decisions` and `bloodsplan-ui` did the
+    same when run alone at machine load 46 (other sessions were testing). `bloodsplan-ui` passed 68 checks on this
+    code on 25 Dec, so this reads as load, but it is **not proven**: `autofinish-ui` failed one real check ("the app
+    says so") and was not re-run on a quiet machine. Nothing on a phone. Nothing pushed, deployed or installed.
+  - **One job left for a quiet machine** (load under about 15, no other session testing): the full browser run,
+    then look at `autofinish-ui` first. This is verification, not building.
+  - **Later runs:** say "roadmap complete". The only thing a later run may do is the browser run above, and only
+    if the machine is quiet; otherwise do nothing, unless QK reopens a department.
 - 2026-12-26 09:50 · Run started by hand. Found work in progress and stopped without changing any code: another session (scratch folder `979807474656`) began a full unit run on this branch at 77c9c594 at 09:39 and `tests/signup-branches.cjs` in the `5s-reliability` working copy at 09:41, which are the same next steps this run would have taken. No git trace of it yet (last commit here 25 Dec 23:13); it only showed in the process list. Nothing tested, merged, pushed or installed by this run. Next: whichever run finishes that unit pass records it here and marks the batches; cornflakes and whey look-ups still open.
 
 - **2026-12-25 (evening, on QK's word "Do the missing work. I need everything done")**: batch 4 built and merged.
