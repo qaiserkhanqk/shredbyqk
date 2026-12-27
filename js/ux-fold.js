@@ -31,7 +31,8 @@ const HOME_KEEP = 2;
 // selector, or at the end of the screen).
 const FOLDS = [
   // 26 Dec 2026 (QK: extremely simple, laid out as the best food and mind apps do): today and logging first, the rest here.
-  { screen: 'food', label: 'More', q: ['#foodMicros', '#foodTags', '#food .plan-card', '#suppCheck', '#foodMore', '#foodBowls', '#foodMemory', '#foodVoiceEn', '#foodCloudVoice', '#foodCloudAI'] },
+  { screen: 'food', id: 'foodRest', label: 'More', // its own id: #foodMore is the weight and targets section inside it
+    q: ['#foodMicros', '#foodTags', '#food .plan-card', '#suppCheck', '#foodMore', '#foodBowls', '#foodMemory', '#foodVoiceEn', '#foodCloudVoice', '#foodCloudAI'] },
   { screen: 'brain', label: 'More', inside: '#mindMental', q: ['#moodCheckGo', '#mindRecent', '#mindPlus', '#mindToolsHost'] },
   { screen: 'skin', label: 'More for your skin', q: ['#skSun', '#skRate', '#skPhotos', '#skDoctor'] },
   { screen: 'hair', label: 'More for your hair', q: ['#hrFood', '#hrComb', '#hrPull', '#hrLinks', '#hrDoctor'] },
@@ -105,7 +106,7 @@ function initFolds() {
   for (const f of FOLDS) {
     const sec = document.getElementById(f.screen); if (!sec) continue;
     const els = f.q.flatMap(q => [...document.querySelectorAll(q)]); if (!els.length) continue;
-    const d = makeFold(`${f.screen}More`, f.label), body = d.querySelector('.fold-body');
+    const d = makeFold(f.id || `${f.screen}More`, f.label), body = d.querySelector('.fold-body');
     const at = f.before && sec.querySelector(f.before);
     if (at) at.before(d); else (f.inside && sec.querySelector(f.inside) || sec).appendChild(d);
     els.forEach(e => body.appendChild(e));

@@ -545,8 +545,10 @@ export function initFood(c) {
   }
 }
 
+/** Opens a section and every fold around it (the "More" fold may be shut while the section inside is still open). */
+const openAll = el => { for (let d = el?.closest?.('details'); d; d = d.parentElement?.closest('details')) d.open = true; };
 function openTargets() {
-  const more = $('#foodMore'), tg = $('#foodTargets'); if (more) more.open = true; if (tg) tg.open = true;
+  openAll($('#foodMore')); openAll($('#foodTargets'));
   const p = ctx.S.profile || {}, first = [['#tWeight', 'weightKg'], ['#tHeight', 'heightCm'], ['#tAge', 'age']].find(([, k]) => !(+p[k] > 0));
   const el = $(first ? first[0] : '#tWeight'); if (!el) return;
   el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true });
@@ -2822,7 +2824,7 @@ function renderTrend(today) {
   if (!NOCAL.on(ctx.S)) out.push(['Daily burn', b?.known ? `${fmt(b.kcal)} kcal` : '–']);
   box.hidden = !today || !out.length;
   box.innerHTML = out.map(([k, v]) => `<button type="button" class="card ft-tile" data-ftopen><span class="eyebrow">${tr(k)}</span><b class="num">${v}</b></button>`).join('');
-  box.onclick = e => { if (!e.target.closest('[data-ftopen]')) return; const m = $('#foodMore'); if (m) m.open = true; setTimeout(() => $('#foodWeight')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); };
+  box.onclick = e => { if (!e.target.closest('[data-ftopen]')) return; openAll($('#foodMore')); setTimeout(() => $('#foodWeight')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); };
 }
 // Your patterns and what your week was made of (js/foodweek.js): from the client's own logs, shown at the check-in
 // and folded into the weekly report. One fix at most each, worded as an option.
