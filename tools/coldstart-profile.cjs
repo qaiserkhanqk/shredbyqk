@@ -92,7 +92,8 @@ async function storeFor(b, origin) {
 const ctx = (b, store) => b.newContext({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block', timezoneId: 'Asia/Dubai' })
   .then(async c => { await c.addInitScript(PROBE); if (store) await c.addInitScript(s => { try { for (const [k, v] of Object.entries(JSON.parse(s))) if (localStorage.getItem(k) == null) localStorage.setItem(k, v); } catch {} }, store); return c; });
 
-(async () => {
+module.exports = { serveProd, SLOW4G, med }; // tools/milestones-profile.cjs uses the same compressed server
+if (require.main === module) (async () => {
   const b = await chromium.launch(), out = { at: new Date().toISOString(), root: ROOT, runs: RUNS, profile: 'slow 4G 150 ms / 1.6 Mb/s, CPU 4×, 390×844', modes: {} };
   try {
     for (const mode of MODES) {
