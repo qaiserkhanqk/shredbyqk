@@ -265,15 +265,16 @@ export const RED_FLAG_TEXT = {
 
 /* ---------- Matching ---------- */
 const STOP = new Set('the a an is are am was be to of in on for and or my me i it this that with do does did you your why what how about app shred muhammad please tell explain evidence science research study source sources backing behind there any so much many can should would'.split(' '));
+let KEYED = null; // every entry's key phrases, split into words once instead of on every message (27 Dec 2026)
+const keyed = () => KEYED || (KEYED = KNOWLEDGE.map(e => ({ e, keys: e.keys.map(k => { const w = words(k), kk = w.join(' '); return { kk, bonus: 3 + 2 * w.length, kw: w.filter(x => !STOP.has(x) && x.length > 2) }; }) })));
 /** Score every entry for this question. A whole key phrase found counts most; shared words count a little. */
 export function rank(text, { limit = 3 } = {}) {
   const t = ` ${words(text).join(' ')} `, toks = new Set(words(text).filter(w => !STOP.has(w) && w.length > 2));
-  const scored = KNOWLEDGE.map(e => {
+  const scored = keyed().map(({ e, keys }) => {
     let s = 0;
-    for (const k of e.keys) {
-      const kk = words(k).join(' ');
-      if (kk && t.includes(` ${kk} `)) s += 3 + 2 * kk.split(' ').length;
-      else { const kw = kk.split(' ').filter(w => !STOP.has(w) && w.length > 2); const hit = kw.filter(w => toks.has(w) || toks.has(w.replace(/s$/, ''))).length; if (kw.length && hit === kw.length) s += 2 * hit; else s += hit * 0.5; }
+    for (const { kk, bonus, kw } of keys) {
+      if (kk && t.includes(` ${kk} `)) s += bonus;
+      else { const hit = kw.filter(w => toks.has(w) || toks.has(w.replace(/s$/, ''))).length; if (kw.length && hit === kw.length) s += 2 * hit; else s += hit * 0.5; }
     }
     return { e, s };
   }).filter(x => x.s >= 4).sort((a, b) => b.s - a.s);

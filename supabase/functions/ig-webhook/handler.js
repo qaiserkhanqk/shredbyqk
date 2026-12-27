@@ -21,6 +21,7 @@
 // Secrets (names only; values never go in code): IG_SHARE_ENABLED, IG_VERIFY_TOKEN, IG_APP_SECRET,
 // IG_APP_SECRET_PREVIOUS, IG_ACCOUNT_ID, IG_PEPPER, IG_INBOX, IG_WORKER_KEY, IG_AI_READER, IG_TRANSFER_MARKETS,
 // SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY (only if IG_AI_READER=1).
+import { routeFor } from '../_shared/ai-policy.js';
 import { makeIntake, memStore } from '../_shared/igshare.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -72,8 +73,9 @@ export function restStore({ url, key, fetch = globalThis.fetch }) {
 /** The optional AI reader. Called only when the words alone were not enough AND the owner allowed it AND it is on.
  *  It is sent the caption and nothing else: no name, no account id, no health information. Never called in tests. */
 export function geminiReader({ env, fetch = globalThis.fetch }) {
-  const model = env('IG_READER_MODEL') || 'gemini-3.1-flash-lite';
+  const route = routeFor('recipe-text', env), model = route.model; // the one routing policy: this exact model, for this job only
   return async (reqm) => {
+    if (!route.ok) throw new Error('reader is off');
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env('GEMINI_API_KEY') },
       body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: `${reqm.system}\nSchema: ${JSON.stringify(reqm.schema)}` }, { text: reqm.user }] }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: reqm.maxOutputTokens } }),
@@ -92,7 +94,7 @@ export function makeHandler({ env, fetch = globalThis.fetch, now = () => Date.no
   let publishable = env('SUPABASE_ANON_KEY') || '';
   try { publishable = JSON.parse(env('SUPABASE_PUBLISHABLE_KEYS') || '{}').default || publishable; } catch {}
   const st = store || (supa && env('SUPABASE_SERVICE_ROLE_KEY') ? restStore({ url: supa, key: env('SUPABASE_SERVICE_ROLE_KEY'), fetch }) : memStore());
-  const aiOn = env('IG_AI_READER') === '1' && !!env('GEMINI_API_KEY');
+  const aiOn = routeFor('recipe-text', env).ok;
   const intake = makeIntake({ store: st, now, model: model || (aiOn ? geminiReader({ env, fetch }) : null), cfg: {
     enabled: on, verifyToken: env('IG_VERIFY_TOKEN'), appSecrets: [env('IG_APP_SECRET'), env('IG_APP_SECRET_PREVIOUS')].filter(Boolean), accountId: env('IG_ACCOUNT_ID'),
     pepper: env('IG_PEPPER') || '', inbox: env('IG_INBOX') || null, ai: { enabled: aiOn || !!model },

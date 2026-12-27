@@ -40,7 +40,7 @@ export function inputFor(p, c, raw) {
 
 export function summaries(state, now = Date.now()) {
   const raw = state.raw; if (!raw) return [];
-  // aiOk: the rewording goes to the chat server (Gemini by default), so only for clients known to be 18 or over.
+  // aiOk: the rewording goes to the chat server (off until REPORT_AI is set there), so only for clients known to be 18 or over.
   return rankSummaries(raw.profiles.map(p => ({ ...weeklySummary(inputFor(p, state.cards.find(c => c.id === p.id), raw), { now }), aiOk: isAdult({ age: p.age }, now) }))).map(withReword);
 }
 
@@ -67,7 +67,7 @@ function requestRewords(list) {
   for (const s of list.slice(0, 12)) {
     const k = keyOf(s); if (!s.aiOk || !rewordable(s.lines).length || done.has(k)) continue; // under 18 or age unknown: never sent
     done.set(k, { pending: true });
-    reword(s.lines, { endpoint: endpoint(), token: rw.token(), fetch: rw.fetch }) // allowlisted lines only (js/summary-reword.js)
+    reword(s.lines, { endpoint: endpoint(), token: rw.token(), client: s.id, fetch: rw.fetch }) // allowlisted lines only (js/summary-reword.js)
       .then(r => { done.set(k, r); if (r.reworded) rw.rerender(); });
   }
 }

@@ -33,6 +33,9 @@ const P = {
   kcalOver: { en: k => `${k} kcal over today's target`, ur: k => `آج ہدف سے ${k} کیلوریز زیادہ`, roman: k => `aaj target se ${k} kcal zyada`, hi: k => `आज लक्ष्य से ${k} kcal ज़्यादा` },
   proteinToGo: { en: g => `${g} g protein still to go`, ur: g => `${g} گرام پروٹین ابھی باقی ہے`, roman: g => `${g} g protein abhi baqi hai`, hi: g => `${g} ग्राम प्रोटीन अभी बाकी है` },
   proteinDone: { en: () => 'your protein is done for today', ur: () => 'آج کا پروٹین پورا ہو گیا', roman: () => 'aaj ka protein poora ho gaya', hi: () => 'आज का प्रोटीन पूरा हो गया' },
+  // The figure is only as good as the log (27 Dec 2026): said when nothing is logged, or she marked the day as partly logged.
+  nothingLogged: { en: () => 'Nothing is logged yet today, so that is the whole day.', ur: () => 'آج ابھی کچھ لاگ نہیں ہوا، اس لیے یہ پورے دن کا ہدف ہے۔', roman: () => 'Aaj abhi kuch log nahi hua, is liye yeh poore din ka target hai.', hi: () => 'आज अभी कुछ लॉग नहीं हुआ, इसलिए यह पूरे दिन का लक्ष्य है।' },
+  partlyLogged: { en: () => 'You marked today as partly logged, so the real figure may be lower.', ur: () => 'آپ نے آج کو ادھورا لاگ بتایا ہے، اس لیے اصل باقی مقدار کم ہو سکتی ہے۔', roman: () => 'Aap ne aaj ko adhoora log bataya hai, is liye asal baqi kam ho sakta hai.', hi: () => 'आपने आज को अधूरा लॉग बताया है, इसलिए असल में बाकी कम हो सकता है।' },
   and: { en: ', and ', ur: '، اور ', roman: ', aur ', hi: ', और ' },
   // 21 Dec 2026 (QK 4.7 brief B1-4): "Hide calories" is on: meals and protein only, never a calorie figure.
   kcalHidden: { en: n => `${n} meal${n === 1 ? '' : 's'} logged today. Calories stay hidden, as you chose.`, ur: n => `آج ${n} کھانے لاگ ہوئے۔ کیلوریز آپ کی پسند کے مطابق چھپی رہیں گی۔`, roman: n => `aaj ${n} khane log hue. Calories aap ki pasand ke mutabiq chhupi rahengi.`, hi: n => `आज ${n} भोजन लॉग हुए। कैलोरी आपकी पसंद के अनुसार छिपी रहेंगी।` },

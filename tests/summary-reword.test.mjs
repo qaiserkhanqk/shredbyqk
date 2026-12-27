@@ -26,6 +26,14 @@ bad('no lines at all', { reply: 'hi' }, /no lines/);
 bad('null', null, /no lines/);
 check('guard strips HTML angle brackets', guardReword(['Slept 7 h.'], ['<b>Slept 7 h</b>.']).lines?.[0] === 'bSlept 7 h/b.');
 
+// 27 Dec 2026 (QK's AI scope): a reword may not change any fact, not only the numbers.
+{ const g = (a, b) => guardReword([a], [b]);
+  check('guard rejects a changed unit', !g('Weight down 0.4 kg this week.', 'Weight down 0.4 g this week.').ok && !g('Slept 6 hours a night.', 'Slept 6 minutes a night.').ok);
+  check('guard rejects a changed day', !g('Trained on Monday and Friday.', 'Trained on Monday and Sunday.').ok);
+  check('guard rejects a lost or added "not"', !g('Did not train legs.', 'Trained legs.').ok && !g('Trained legs twice.', 'Never trained legs twice.').ok);
+  check('guard rejects a dropped limit', !g('Protein at least 120 g.', 'Protein 120 g.').ok);
+  check('guard rejects under turned into over', !g('Protein under target on 2 days.', 'Protein over target on 2 days.').ok);
+  check('guard still passes plain rewording', g('Protein under target on 2 of 5 logged days.', 'Protein was under target on 2 of the 5 days logged.').ok && g("Didn't log food on 2 days.", 'No food logged on 2 days.').ok); }
 // The call: fake fetch replies.
 const json = (body, status = 200) => async () => ({ ok: status < 300, status, json: async () => body });
 let seen = null;
@@ -33,6 +41,7 @@ const spy = async (url, o) => { seen = { url, o, body: JSON.parse(o.body) }; ret
 const r1 = await reword(src, { endpoint: 'https://x/chat', token: 'T', fetch: spy });
 check('passes: reworded lines used', r1.reworded && r1.lines[0] === good[0]);
 check('request: POST to the chat endpoint, coach token, task + the lines only', seen.url === 'https://x/chat' && seen.o.method === 'POST' && seen.o.headers.Authorization === 'Bearer T' && seen.body.task === TASK && JSON.stringify(seen.body.lines) === JSON.stringify(src) && Object.keys(seen.body).length === 2);
+{ await reword(src, { endpoint: 'https://x/chat', token: 'T', client: 'client-1', fetch: spy }); check('request: says whose lines they are, so the server can check that client\'s own yes', seen.body.client === 'client-1'); }
 const fallback = (r, re) => r.reworded === false && JSON.stringify(r.lines) === JSON.stringify(src) && re.test(r.reason);
 let r = await reword(src, { endpoint: 'https://x/chat', fetch: json({ lines: good.slice(0, 3) }) });
 check('dropped line → the deterministic lines', fallback(r, /line count/), JSON.stringify(r));

@@ -107,7 +107,8 @@ export function fromKept(list = [], { online = true } = {}) { return (Array.isAr
 export function shouldStick({ scrollTop = 0, clientHeight = 0, scrollHeight = 0, justSent = false, slack = 80 } = {}) { return justSent || scrollHeight - (scrollTop + clientHeight) <= slack; }
 /**
  * Where the app asks for the assistant's answer. An address is used only when it was set on purpose, or the food
- * server is this project's own Node server (which has /chat). A Supabase function address has no /chat, so there the
+ * server is this project's own Node server (which has /chat). The Supabase chat function (supabase/functions/chat, 27 Dec
+ * 2026) has its own address: once it is deployed, CHAT.endpoint is set to it. The Supabase FOOD address has no /chat, so there the
  * answer comes from the recovery worker and the app says "within about a minute" instead of pretending to type.
  */
 export function chatRoute({ chatEndpoint = '', photoEndpoint = '', adult = aiAllowed() } = {}) {

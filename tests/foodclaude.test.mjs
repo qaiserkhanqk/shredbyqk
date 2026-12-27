@@ -1,6 +1,7 @@
 // Claude for food (tools/food-claude.mjs, the server's claude provider and /food-voice-parse, js/foodcloud.js), all with
 // a mocked Anthropic client: no key, no network, no cost.
-process.env.FOOD_AI = 'claude'; process.env.MOCK_MS = '1'; delete process.env.ANTHROPIC_API_KEY;
+// 27 Dec 2026, deliberate (QK's AI scope): nothing is on by default, so each part is named and has a (made-up) key; the client is a fake, so nothing is sent.
+process.env.FOOD_AI = 'claude'; process.env.FOOD_VOICE_AI = 'claude'; process.env.MOCK_MS = '1'; process.env.ANTHROPIC_API_KEY = 'made-up-key-for-tests'; delete process.env.FOOD_AI_MODEL; delete process.env.ANTHROPIC_MODEL; delete process.env.CLAUDE_MODEL;
 // Deliberate change, 25 Dec 2026 (Brief 01 2B): a real provider with no sign-in check is now refused. This test uses a
 // fake Claude client and no sign-in service, so it declares the developer-machine setting the server accepts for that.
 process.env.AI_UNSIGNED = 'local-test-only';
@@ -91,7 +92,8 @@ const post = (path, body) => fetch(base + path, { method: 'POST', headers: { 'co
   check('voice parse: empty text → 400', none.status === 400);
   const h = await (await fetch(base + '/health')).json();
   check('health: provider claude, voice model and a cost from real usage', h.provider === 'claude' && h.voiceParse === 'claude-haiku-5-5' && h.estCostUsd > 0, JSON.stringify(h));
-  check('photo model defaults to Sonnet when FOOD_AI_MODEL is unset (QK 2026-12-10)', process.env.FOOD_AI_MODEL || process.env.ANTHROPIC_MODEL ? true : h.model === 'claude-sonnet-5-5', h.model);
+  // 27 Dec 2026, deliberate (QK's AI scope): food photos are Haiku 5.5. The earlier default here was Sonnet 5.5 (QK, 10 Dec 2026), which disagreed with the policy.
+  check('photo model is Haiku 5.5 when no model is named (QK, 27 Dec 2026)', h.model === 'claude-haiku-5-5', h.model);
 }
 S.server.close();
 

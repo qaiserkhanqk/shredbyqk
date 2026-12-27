@@ -1,6 +1,7 @@
 // Food photo, meal text and menu board → Claude (Anthropic), run as a Supabase Edge Function next to the app's database.
-// 27 Dec 2026 (QK: "Use Claude"): Claude is the provider. Google Gemini, used before, stays as a backup that only the
-// owner can switch to: secret FOOD_AI=gemini. A photo is never sent to a second company because the first one failed.
+// 27 Dec 2026 (QK: "Use Claude"): OFF until the secret FOOD_AI=claude is set, which QK does after the weighed-food test
+// (docs/ai/). Google Gemini stays as a backup only the owner can switch to: FOOD_AI=gemini. One part alone: FOOD_PHOTO_AI,
+// FOOD_TEXT_AI, FOOD_MENU_AI. A photo is never sent to a second company because the first one failed.
 // The key lives only in this function's secrets (ANTHROPIC_API_KEY, or GEMINI_API_KEY for the backup), never in the app.
 // Plain JavaScript with web-standard APIs only, so the same code runs on Supabase (Deno) and in the Node tests.
 //
@@ -11,6 +12,7 @@
 // Every call needs a signed-in client's Supabase token (Authorization: Bearer ...), so only your clients can spend
 // your AI budget. Errors never pass the AI company's text (or the key) back to the phone.
 import CATALOGUE from '../_shared/catalogue.js';
+import { routeFor } from '../_shared/ai-policy.js';
 import { makeGate, denyBody, denyStatus } from '../_shared/ai-access.js';
 import { STATIC_PHOTO, PHOTO_CONTEXT, STATIC_TEXT, TEXT_CONTEXT, thinkingConfig, geminiRequest, geminiAnswer, photoInputs, isPhoto, imageOf, menuPrompt, cleanMenu, schema, claudeRequest, claudeAnswer, CLAUDE_URL, CLAUDE_VERSION, MENU_SCHEMA, checkAnswer, sureEnough } from '../_shared/foodvision.js';
 
@@ -24,11 +26,8 @@ const json = (status, obj, extra = {}) => new Response(JSON.stringify(obj), { st
  * Returns (Request) → Promise<Response>.
  */
 export function makeHandler({ env, fetch = globalThis.fetch, now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
-  const named = String(env('FOOD_AI') || 'claude').trim().toLowerCase(), PROVIDER = { claude: 'claude', anthropic: 'claude', gemini: 'gemini' }[named] || null;
-  const CLAUDE = PROVIDER === 'claude', KEY = CLAUDE ? 'ANTHROPIC_API_KEY' : 'GEMINI_API_KEY';
-  // Claude: one small model for both passes; the first look thinks less (quick), the second look thinks more.
-  const MODEL = CLAUDE ? env('CLAUDE_MODEL') || 'claude-haiku-5-5' : env('GEMINI_MODEL') || 'gemini-3.8-flash';
-  const FAST = CLAUDE ? MODEL : env('FAST_MODEL') ?? 'gemini-3.1-flash-lite';
+  // Who reads what: the one routing policy. No setting = off, whatever keys are there; the exact model must be approved.
+  const ROUTES = { photo: routeFor('food-photo', env), text: routeFor('food-text', env), menu: routeFor('food-menu', env) };
   const THINKING = env('GEMINI_THINKING') || 'off';
   const PER_MIN = +env('RATE_PER_MIN') || 20;
   const authUrl = (env('SUPABASE_URL') || '').replace(/\/$/, '');
@@ -90,13 +89,16 @@ export function makeHandler({ env, fetch = globalThis.fetch, now = () => Date.no
     if (!answer) { const e = new Error(`claude ${stop || 'empty'}`); e.status = 502; e.final = true; throw e; } // declined or cut off: asking again would not help
     return answer;
   }
-  const askModel = (job, model, timeoutMs, quick) => CLAUDE
-    ? claude(claudeRequest({ ...job, model, format: schema(IDS), effort: quick ? 'low' : 'medium' }), timeoutMs)
-    : gemini(model, geminiRequest({ ...job, ids: IDS, thinking: thinkingConfig(model, THINKING) }), timeoutMs);
+  const askModel = (job, model, timeoutMs, quick) => job.route.provider === 'anthropic'
+    ? claude(claudeRequest({ stat: job.stat, text: job.text, image: job.image, model, format: schema(IDS), effort: quick ? 'low' : 'medium' }), timeoutMs)
+    : gemini(model, geminiRequest({ stat: job.stat, text: job.text, image: job.image, ids: IDS, thinking: thinkingConfig(model, THINKING) }), timeoutMs);
   // One answer from one model: one retry for a brief overload, then the fast model stands in for the main one
   // (free-tier quotas are per model, so the other one may still have room).
-  async function askOne(job, model, timeoutMs = 30e3, fallback = true, quick = false) {
+  // job.still(): the person's yes, read again from their own profile before every request that leaves, first or repeated.
+  async function askOne(job, model, timeoutMs = job.route.timeoutMs, fallback = true, quick = false) {
+    const FAST = job.route.provider === 'anthropic' ? job.route.model : job.route.fast;
     for (let i = 0; ; i++) {
+      if (!(await job.still())) throw Object.assign(new Error('withdrawn'), { status: 403, final: true, withdrawn: true });
       try { return checkAnswer(await askModel(job, model, timeoutMs, quick), IDS); }
       catch (e) {
         const retry = !e.final && [500, 502, 503, 504].includes(e.status) || (!e.final && e.status === 429 && e.retryAfter <= 3);
@@ -106,34 +108,37 @@ export function makeHandler({ env, fetch = globalThis.fetch, now = () => Date.no
       }
     }
   }
-  async function photo(q) {
-    const job = { stat: STATIC_PHOTO(CATALOGUE), text: PHOTO_CONTEXT(photoInputs(q)), image: q.image };
+  async function photo(q, still) {
+    const route = ROUTES.photo, MODEL = route.model, FAST = route.provider === 'anthropic' ? MODEL : route.fast; // Claude: one small model; the first look thinks less, the second more
+    const job = { route, still, stat: STATIC_PHOTO(CATALOGUE), text: PHOTO_CONTEXT(photoInputs(q)), image: q.image };
     const samples = ['fast', 'refine', 'auto'].includes(q.samples) ? q.samples : 'auto';
     if (samples === 'fast') { // one quick answer; the app asks 'refine' in the background when it's unsure
-      const a = await (FAST ? askOne(job, FAST, 12e3, true, true).catch(() => askOne(job, MODEL, 30e3, false)) : askOne(job, MODEL));
+      const a = await (FAST ? askOne(job, FAST, 12e3, true, true).catch(e => { if (e.withdrawn) throw e; return askOne(job, MODEL, route.timeoutMs, false); }) : askOne(job, MODEL));
       return { samples: [a], refine: !sureEnough(a) };
     }
-    const many = async k => (await Promise.allSettled(Array.from({ length: k }, () => askOne(job, MODEL)))).filter(s => s.status === 'fulfilled' && s.value).map(s => s.value);
+    const many = async k => { const all = await Promise.allSettled(Array.from({ length: k }, () => askOne(job, MODEL))); const gone = all.find(s => s.reason?.withdrawn); if (gone) throw gone.reason; return all.filter(s => s.status === 'fulfilled' && s.value).map(s => s.value); };
     let out = await many(samples === 'refine' ? 2 : 1);
     if (samples === 'auto' && !(out.length && sureEnough(out[0]))) out = [...out, ...await many(2)];
     if (!out.length) { const e = new Error('no answers'); e.status = 502; throw e; }
     return { samples: out };
   }
-  async function text(q) {
+  async function text(q, still) {
     if (typeof q.text !== 'string' || !q.text.trim()) throw Object.assign(new Error('bad request'), { bad: true });
-    return { samples: [await askOne({ stat: STATIC_TEXT(CATALOGUE), text: TEXT_CONTEXT(q.text.slice(0, 300)) }, MODEL)] };
+    return { samples: [await askOne({ route: ROUTES.text, still, stat: STATIC_TEXT(CATALOGUE), text: TEXT_CONTEXT(q.text.slice(0, 300)) }, ROUTES.text.model)] };
   }
   async function menu(q) {
     const item = typeof q.item === 'string' ? q.item.slice(0, 80) : '', { mime, data } = imageOf(q.image);
-    if (CLAUDE) return cleanMenu(await claude(claudeRequest({ model: FAST, text: menuPrompt(item), image: q.image, format: MENU_SCHEMA, effort: 'low', maxTokens: 4000 }), 20e3), item);
+    const r = ROUTES.menu;
+    if (r.provider === 'anthropic') return cleanMenu(await claude(claudeRequest({ model: r.model, text: menuPrompt(item), image: q.image, format: MENU_SCHEMA, effort: 'low', maxTokens: 4000 }), 20e3), item);
     const body = { contents: [{ role: 'user', parts: [{ text: menuPrompt(item) }, { inline_data: { mime_type: mime, data } }] }], generationConfig: { responseMimeType: 'application/json' } };
-    return cleanMenu(await gemini(FAST || MODEL, body, 20e3), item);
+    return cleanMenu(await gemini(r.fast || r.model, body, 20e3), item);
   }
 
   return async function handle(req) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (req.method !== 'POST') return json(405, { error: 'post only' });
-    if (!PROVIDER || !env(KEY)) return json(503, { error: 'not configured' });
+    const route = new URL(req.url).pathname.replace(/\/+$/, '').split('/').pop(), part = route === 'text' || route === 'menu' ? route : 'photo';
+    if (!ROUTES[part].ok) return json(503, { error: 'not configured' });
     const len = +req.headers.get('content-length') || 0;
     if (len > MAX_BODY) return json(413, { error: 'too big' });
     const who = await caller(req);
@@ -143,15 +148,16 @@ export function makeHandler({ env, fetch = globalThis.fetch, now = () => Date.no
     if (raw.length > MAX_BODY) return json(413, { error: 'too big' });
     let q; try { q = JSON.parse(raw); } catch { return json(400, { error: 'bad request' }); }
     if (!q || typeof q !== 'object') return json(400, { error: 'bad request' });
-    const route = new URL(req.url).pathname.replace(/\/+$/, '').split('/').pop();
-    const feature = route === 'text' ? 'food-text' : route === 'menu' ? 'food-menu' : 'food-photo';
-    const may = await gate.check(who, (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''), feature);
+    const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''), check = () => gate.check(who, token, 'food-' + part, { fresh: true });
+    const may = await check(); let asked = Date.now();
+    const still = async () => { if (Date.now() - asked < 250) return true; const ok = (await check()).ok; if (ok) asked = Date.now(); return ok; }; // a yes read a moment ago (250 ms) is not read twice
     if (!may.ok) return json(denyStatus(may), denyBody(may));
     try {
-      if (route === 'text') return json(200, await text(q));
-      if (!isPhoto(q.image)) return json(400, { error: 'bad request' });
-      return json(200, route === 'menu' ? await menu(q) : await photo(q));
+      if (part !== 'text' && !isPhoto(q.image)) return json(400, { error: 'bad request' });
+      const out = part === 'text' ? await text(q, still) : part === 'menu' ? await menu(q) : await photo(q, still);
+      return (await check()).ok ? json(200, out) : json(403, { error: 'no consent', fallback: 'search' }); // withdrawn while it was being read: the answer is dropped
     } catch (e) {
+      if (e.withdrawn) return json(403, { error: 'no consent', fallback: 'search' });
       if (e.bad) return json(400, { error: 'bad request' });
       const limited = e.status === 429 || e.status === 503;
       return limited ? json(503, { error: 'busy' }, { 'Retry-After': '10' }) : json(502, { error: 'failed' });

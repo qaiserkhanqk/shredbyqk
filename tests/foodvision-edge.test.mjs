@@ -91,10 +91,10 @@ const img = 'data:image/jpeg;base64,' + Buffer.from('plate').toString('base64');
   const codes = []; for (let i = 0; i < 4; i++) codes.push((await call('/text', { text: 'chai' })).status);
   check('more than the per-minute limit → 429', codes.join() === '200,200,200,429', codes.join()); }
 
-/* ---------- Claude, the default provider (27 Dec 2026, QK: "Use Claude") ---------- */
+/* ---------- Claude, the chosen provider (27 Dec 2026, QK: "Use Claude") ---------- */
 const cReply = (obj, stop = 'end_turn') => new Response(JSON.stringify({ stop_reason: stop, content: [{ type: 'text', text: typeof obj === 'string' ? obj : JSON.stringify(obj) }], usage: { input_tokens: 900, cache_read_input_tokens: 5000, output_tokens: 80 } }));
 function claudeSetup({ env = {}, claude = () => cReply(sure), profile = { id: '11111111-2222-3333-4444-555555555555', age: 30, ai_food_ok: true } } = {}) {
-  const sent = [], other = [], vars = { SUPABASE_URL: 'https://proj.supabase.co', SUPABASE_PUBLISHABLE_KEYS: '{"default":"pk_test"}', ANTHROPIC_API_KEY: 'CLAUDE-KEY', GEMINI_API_KEY: 'TEST-KEY', ...env };
+  const sent = [], other = [], vars = { SUPABASE_URL: 'https://proj.supabase.co', SUPABASE_PUBLISHABLE_KEYS: '{"default":"pk_test"}', ANTHROPIC_API_KEY: 'CLAUDE-KEY', GEMINI_API_KEY: 'TEST-KEY', FOOD_AI: 'claude', ...env }; // 27 Dec 2026, deliberate (QK's AI scope): Claude has to be named; with nothing named the function is off (checked just below)
   const fetch = async (url, init = {}) => { url = String(url);
     if (url.endsWith('/auth/v1/user')) return new Response('{"id":"11111111-2222-3333-4444-555555555555"}');
     if (url.includes('/rest/v1/profiles?')) return new Response(JSON.stringify([profile]));
@@ -103,8 +103,10 @@ function claudeSetup({ env = {}, claude = () => cReply(sure), profile = { id: '1
   const handle = makeHandler({ env: k => vars[k], fetch, sleep: async () => {} });
   return { sent, other, call: (path, body) => handle(new Request('https://proj.supabase.co/functions/v1/food-vision' + path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer good-token' }, body: JSON.stringify(body) })) };
 }
+{ const { call, sent, other } = claudeSetup({ env: { FOOD_AI: '' } }); const r = await call('', { image: img, samples: 'fast' });
+  check('nothing named: off with both keys set, and nothing is sent anywhere', r.status === 503 && sent.length === 0 && other.length === 0, `${r.status} ${sent.length} ${other}`); }
 { const { call, sent, other } = claudeSetup(); const r = await call('', { image: img, samples: 'fast', hint: 'ghar ki daal' }), b = await r.json(), q = sent[0];
-  check('Claude: with both keys set and nothing named, Claude reads the photo and Google gets nothing', r.status === 200 && b.samples.length === 1 && b.refine === false && sent.length === 1 && other.length === 0, JSON.stringify([b, other]));
+  check('Claude: with both keys set and FOOD_AI=claude, Claude reads the photo and Google gets nothing', r.status === 200 && b.samples.length === 1 && b.refine === false && sent.length === 1 && other.length === 0, JSON.stringify([b, other]));
   check('Claude: Haiku 5.5, low effort for the quick look, key in the header only', q.body.model === 'claude-haiku-5-5' && q.body.output_config.effort === 'low' && q.headers['x-api-key'] === 'CLAUDE-KEY' && !JSON.stringify(q.body).includes('CLAUDE-KEY'));
   check('Claude: rules cached as the system block, then the photo, then the note', q.body.system[0].cache_control.type === 'ephemeral' && q.body.messages[0].content[0].source.media_type === 'image/jpeg' && /ghar ki daal/.test(q.body.messages[0].content[1].text));
   check('Claude: the answer is held to our schema', q.body.output_config.format.type === 'json_schema' && q.body.output_config.format.schema.additionalProperties === false); }

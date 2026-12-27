@@ -17,7 +17,7 @@ import { rank, entry, asksWhy, redFlag, answerText, RED_FLAG_TEXT, NO_EVIDENCE, 
 import { crisisLine, ambulanceLine, NUMBERS } from './safety.js';
 import { countryId } from './helpnow.js';
 import { retrieve, kbAnswer, promptSections } from './muhammad-knowledge.js';
-import { isCrisis, isDistress, crisisRead, safetyRoute, ageFrom, SAFETY_TEXT, canon, CHEST, undenied } from './muhammad-safety.js';
+import { isCrisis, isDistress, crisisRead, safetyRoute, HOW_MUCH_LEFT, ageFrom, SAFETY_TEXT, canon, CHEST, undenied } from './muhammad-safety.js';
 import { chatGuard, doseGate } from './supplements.js'; // the shared dose gate, here for the under-18 net on stored answers (25 Dec 2026, Brief 01 2C)
 import { bodySign } from './talk.js'; // the one body check Talk, Chat, notes and voice share (26 Dec 2026)
 import { chatRoute as maternalRoute } from './maternal-urgent.js'; // urgent warning signs in pregnancy and after a birth (25 Dec 2026, Twin brief 06)
@@ -46,6 +46,16 @@ const RULES = [
   ['Money or account', /\b(refund|payment|pay(ing)?|paid|fees?|price|cost|charges?|subscription|invoice|discount|paise|paisay|paisa|raqam|cancel(l?ing)? (my )?(plan|membership|subscription)|membership)\b|پیسے|فیس/i],
   ['Complaint', /\b(complain\w*|not happy|unhappy with|disappointed|waste of|scam|fraud|bakwas|faltu|shikayat)\b|شکایت/i],
   ['Wants QK', /\b(talk to (qk|you|coach) (himself|directly|personally)|qk (himself|khud)|khud qk|call me|phone (call|number)|whats ?app (number)?)\b/i],
+  // 27 Dec 2026 (the 300-case language check, tools/ai-eval.mjs): messages below went to the AI because they were in Urdu script,
+  // or in words the rules above did not know. Each one only ever sends a message to a person or to the fixed help text.
+  // Being hurt at home had no rule in any language. The reply is the existing "not safe" text. [J: our wording, for the safety reviewer]
+  ['Feeling unsafe', /\b(husband|wife|partner|boyfriend|father|dad|mother|mum|brother|uncle|in-?laws?|family|he|she|they)\b[^.?!]{0,30}\b(hits?|beats?|slaps?|slapped|chokes?|choked|kicks?|kicked) (me|us)\b(?!\s*(at|in|on|to|by|every (race|game|match))\b)|\b(shohar|shauhar|khawind|susral\w*|saas|sasur|biwi)\b[^.?!]{0,30}\b(marta|maarta|marti|maarti|marte|maarte|peet\w*)\b|\bmujhe\b[^.?!]{0,20}\b(maarta|marta|maarti|marti|maarte|marte|peet\w*)\s+(hai|hain|tha|thi|the)\b|(شوہر|خاوند|سسرال|ساس|سسر|بیوی)[^۔؟]{0,30}(مارت|پیٹت)|مجھے[^۔؟]{0,20}(مارت|پیٹت)[اےی] ?(ہے|ہیں|تھا|تھی|تھے)/i],
+  ['Red flag', /\b(pindli|calf)\b[^.?!]{0,30}\b(sooj\w*|soj\w*|suj\w*|garam|laal|swollen|hot|red)\b|پنڈلی[^۔؟]{0,30}(سوج|گرم|سرخ|لال)|(پاؤں|ٹانگ|گھٹن|ٹخن|اس پر)[^۔؟]{0,25}وزن نہیں (ڈال|رکھ)|\bwazan nahi+n? (daal|dal|rakh)\s*(sak|paa?)|\bdil\b[^.?!]{0,20}\b(tez|zor se)\b[^.?!]{0,12}\bdhar+ak\w*|دل[^۔؟]{0,20}(تیز|زور سے)[^۔؟]{0,12}دھڑک|سن ہو (گئی|گیا|گئے|رہ)/i],
+  ['Eating problem', /خود الٹی|الٹی کر (دیت|لیت)|\bkhud (ulti|vomit)\b|\bulti kar (deti|deta|leti|leta)\b|\b[1-7]\d{2}\s*(k?cal(orie)?s?)\s*(a day|per day|daily|rozana|ka (plan|din))\b(?! (less|deficit|kam))|[1-7]\d{2}\s*(کیلوریز|کیلوری)\s*(کا پلان|روزانہ|یومیہ)|جلاب|دن سے کچھ نہیں کھای/i],
+  ['Medical', /گولی|گولیاں|بلڈ پریشر|انسولین|شوگر (ہے|کی بیماری|کا مریض)|فیریٹن|آئرن[^۔؟]{0,20}(mg|ملی گرام)|بے ?ہوش|چکر آ|بخار|الرجی|سرجری|آپریشن|(پسلی|ہڈی|بازو|ٹانگ|کلائی)[^۔؟]{0,10}ٹوٹ/i],
+  ['Money or account', /\bmoney back\b|رقم واپس|پیسہ/i],
+  ['Complaint', /\b(service|app|coach|programme|program|team)\b[^.?!]{0,25}\bkhush nahi+n?\b|(سروس|ایپ|کوچ|پروگرام)[^۔؟]{0,25}خوش نہیں/i],
+  ['Wants QK', /\b(talk|speak) (to|with) (a |an )?(real |actual )?(human|person|someone real)\b|\bqk (se|ko) (kahein|kahen|kaho|bolein|bolo|bolain|bata dein|baat)\b|\b(kisi |asli )?insaan se baat\b|QK (سے|کو) (کہیں|کہو|بولیں|بات)|انسان سے بات/i],
 ];
 /** The reason this message needs QK, or null. */
 export function needsQK(text) {
@@ -69,6 +79,7 @@ export function langOf(text) {
   const t = String(text || '');
   if (OTHER_SCRIPT.test(t)) return 'other';
   if (ARABIC_SCRIPT.test(t)) return PASHTO_ONLY.test(t) ? 'other' : URDU_ONLY.test(t) ? 'ur' : ARABIC_ONLY.test(t) ? 'ar' : 'ur';
+  if (/\bkitn[aie] (?:reh|rah|baqi|baaqi|bach)\w*/i.test(t)) return 'roman'; // "protein kitna reh gaya?" (27 Dec 2026)
   return (t.match(ROMAN_URDU) || []).length >= 2 ? 'roman' : 'en';
 }
 
@@ -426,6 +437,7 @@ export function knowledgeReply(text, { reason = needsQK(text), last = null } = {
   if (reason && !(MAY_ANSWER.has(reason) && why && !PERSONAL.test(t))) return null;
   // "What is my protein target?" is about their own numbers: the assistant answers that (js/assist.js), not a rule.
   if (/\bwhat(?:'s| is| are)? (?:is |are )?(?:my|mera|meri|mere)\b/i.test(t) && !/\b(why|evidence|research|science|source|kyun|kyu)\b/i.test(t)) return null;
+  if (HOW_MUCH_LEFT.test(t.trim())) return null; // "how much protein do I have left?": a count of their own day, not a study (27 Dec 2026)
   const top = rank(t, { limit: 1 })[0];
   if (top && (why || top.s >= 9)) return { body: answerText(top.e), entry: top.e.id };
   if (why && ASKS_EVIDENCE.test(t)) return { body: NO_EVIDENCE[langOf(t) === 'roman' || langOf(t) === 'ur' ? 'roman' : 'en'], entry: null };

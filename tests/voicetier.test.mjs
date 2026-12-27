@@ -94,11 +94,15 @@ check('vocab: no-op off the iPhone app', (await prepareVocab(null)).ready === fa
 
 // ---------- Gemini transcription scaffold (mocked) ----------
 check('stt: off by default', voiceProvider({}) === '');
-check('stt: gemini needs its key', voiceProvider({ VOICE_STT: 'gemini' }) === '' && voiceProvider({ VOICE_STT: 'gemini', GEMINI_API_KEY: 'k' }) === 'gemini');
-check('stt: openai when chosen', voiceProvider({ VOICE_STT: 'openai', OPENAI_API_KEY: 'k' }) === 'openai');
-check('stt: the earlier OpenAI transcribe key still works', voiceProvider({ OPENAI_TRANSCRIBE_KEY: 'k' }) === 'openai');
+// 27 Dec 2026, deliberate (QK's AI scope): no paid voice now. A service needs its name in VOICE_STT, its own key AND the exact model approved in
+// AI_APPROVALS. Before this a transcription key alone switched clips to OpenAI; that check is now the other way round.
+const OK_G = 'gemini/gemini-3.1-flash-lite/stt/voice-text:2026-12-27', OK_O = 'openai/gpt-4o-mini-transcribe/stt/voice-text:2026-12-27';
+check('stt: gemini needs its name, its key and its approval', voiceProvider({ VOICE_STT: 'gemini', AI_APPROVALS: OK_G }) === '' && voiceProvider({ VOICE_STT: 'gemini', GEMINI_API_KEY: 'k' }) === '' && voiceProvider({ VOICE_STT: 'gemini', GEMINI_API_KEY: 'k', AI_APPROVALS: OK_G }) === 'gemini');
+check('stt: openai when chosen and approved', voiceProvider({ VOICE_STT: 'openai', OPENAI_API_KEY: 'k', AI_APPROVALS: OK_O }) === 'openai');
+check('stt: a transcription key by itself sends nothing anywhere', voiceProvider({ OPENAI_TRANSCRIBE_KEY: 'k', OPENAI_API_KEY: 'k', GEMINI_API_KEY: 'k' }) === '');
+check('stt: off means off, whatever keys are set', voiceProvider({ VOICE_STT: 'off', OPENAI_TRANSCRIBE_KEY: 'k', AI_APPROVALS: OK_O }) === '');
 { let call = null; const fetchFn = async (url, o) => { call = { url, o }; return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: ' beef nihari aur do roti \n' }] } }] }) }; };
-  const t = await transcribeAudio(Buffer.from('abc'), 'audio/mp4', fetchFn, { provider: 'gemini', env: { GEMINI_API_KEY: 'test-key' } });
+  const t = await transcribeAudio(Buffer.from('abc'), 'audio/mp4', fetchFn, { env: { VOICE_STT: 'gemini', GEMINI_API_KEY: 'test-key', AI_APPROVALS: OK_G } });
   const body = JSON.parse(call.o.body);
   check('stt gemini: returns the words', t === 'beef nihari aur do roti', t);
   check('stt gemini: sends the clip and the dish hints', /generateContent$/.test(call.url) && body.contents[0].parts[1].inline_data.mime_type === 'audio/mp4' && /karahi/i.test(body.contents[0].parts[0].text));

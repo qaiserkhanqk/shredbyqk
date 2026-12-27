@@ -94,7 +94,8 @@ ok('database column names are read too (age_band, age_set_at)', A.isAdultRow({ a
   ok('server: the request\'s own "adult" field is no longer read', !/q\.adult/.test(src));
   ok('server: a real provider with no sign-in check is refused unless a developer says local-test-only', /if \(who === null\) \{ if \(UNSIGNED_OK\) return true;/.test(src) && /AI_UNSIGNED === 'local-test-only'/.test(src));
   ok('server: the second photo check is gated again before the stored photo is used', src.indexOf("if (!(await mayCall(req, res, who, 'food-photo'))) return;\n        const kept = photoJobs.take") > 0);
-  ok('server: the provider is not chosen by which key is set', !/\.find\(k => KEYS\[k\]\)/.test(src) && /FOOD_ROUTE = routeFor\('food-photo'/.test(src)); }
+  // 27 Dec 2026: one route per food feature now (photo, text, menu, label), so the line being looked for moved.
+  ok('server: the provider is not chosen by which key is set', !/\.find\(k => KEYS\[k\]\)/.test(src) && /FR = Object\.fromEntries\(FOOD_KINDS\.map\(f => \[f, routeFor\(f, process\.env\)\]\)\)/.test(src) && /FOOD_ROUTE = FR\['food-photo'\]/.test(src)); }
 
 // --- chat, voice and the recovery worker (tools/chat-assistant.mjs)
 { const C = await import(`${ROOT}/tools/chat-assistant.mjs`);

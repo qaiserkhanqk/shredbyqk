@@ -52,7 +52,7 @@ check('cloud voice: off when the phone is offline', !cloudVoiceUsable({ enabled:
   check('adapter is disabled when no server is set', threw); }
 // Server side: the prompt is the app's own food list, the key comes from the environment.
 { let form = null; const fetchFn = async (url, o) => { form = { url, o }; return { ok: true, json: async () => ({ text: 'chicken karahi' }) }; };
-  const t = await transcribeAudio(Buffer.from('abc'), 'audio/mp4', fetchFn);
+  const t = await transcribeAudio(Buffer.from('abc'), 'audio/mp4', fetchFn, { env: { VOICE_STT: 'openai', OPENAI_API_KEY: 'made-up', AI_APPROVALS: 'openai/gpt-4o-mini-transcribe/stt/voice-text:2026-12-27' } }) /* 27 Dec 2026, deliberate (QK's AI scope): transcription must be named and approved; it no longer runs on a key alone */;
   check('server: OpenAI transcription with the food prompt', t === 'chicken karahi' && /audio\/transcriptions$/.test(form.url) && /Chicken karahi/.test(form.o.body.get('prompt')) && form.o.body.get('model'));
   let bad = false; try { await transcribeAudio(Buffer.alloc(0), 'audio/mp4', fetchFn); } catch { bad = true; }
   check('server: an empty clip is refused', bad); }

@@ -1,5 +1,7 @@
 # Brief 01: switching on, and switching back
 
+> 27 Dec 2026: the AI settings changed. Nothing is on until it is named. Use `docs/ai/SETTINGS.md` for settings and rollback.
+
 Written 25 Dec 2026. Nothing here has been done. Every step is for QK, or for whoever sets up the server with him.
 
 ## Order that matters

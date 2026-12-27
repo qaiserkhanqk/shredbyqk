@@ -12,17 +12,22 @@
 import Anthropic from '@anthropic-ai/sdk';
 
 export const CLAUDE_MODELS = { haiku: 'claude-haiku-5-5', sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5' };
-// $ per million tokens. Cache writes (5-minute) are taken as 1.25x input. Haiku's prices are for prompts under 100K.
+// $ per million tokens, as listed on Anthropic's pricing page on 27 Dec 2026 (platform.claude.com/docs/en/about-claude/pricing).
+// write = the 5-minute cache. Haiku 5.5 costs five times as much once a prompt goes over 100,000 tokens (its "long" row).
 export const PRICES = {
-  'claude-haiku-5-5': { in: 0.10, write: 0.125, read: 0.01, out: 0.50 },
+  'claude-haiku-5-5': { in: 0.10, write: 0.125, read: 0.01, out: 0.50, longOver: 100000, long: { in: 0.50, write: 0.625, read: 0.05, out: 2.50 } },
+  'claude-sonnet-5-6': { in: 2, write: 2.5, read: 0.10, out: 10 },
+  'claude-opus-5-6': { in: 4, write: 5, read: 0.20, out: 20 },
   'claude-sonnet-5-5': { in: 2, write: 2.5, read: 0.10, out: 10 },
   'claude-opus-5-5': { in: 4, write: 5, read: 0.20, out: 20 },
 };
 export const EFFORTS = ['low', 'medium', 'high'];
 
-/** Dollars for one response's usage block. */
+/** Dollars for one response's usage block, or null when this exact model has no listed price here. Unknown stays unknown:
+ *  it used to be priced as Sonnet 5.5 (27 Dec 2026). */
 export function costOf(model, u = {}) {
-  const p = PRICES[model] || PRICES['claude-sonnet-5-5'];
+  let p = Object.hasOwn(PRICES, model) ? PRICES[model] : null; if (!p) return null;
+  if (p.longOver && (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0) > p.longOver) p = p.long;
   return ((u.input_tokens || 0) * p.in + (u.cache_creation_input_tokens || 0) * p.write + (u.cache_read_input_tokens || 0) * p.read + (u.output_tokens || 0) * p.out) / 1e6;
 }
 
@@ -113,9 +118,9 @@ export function cleanVoice(data, allowed) {
  * client: an Anthropic client (tests pass a mock with messages.create / beta.messages.create).
  * onUsage(usage, cost, info): called after every response.
  */
-export function makeClaudeFood({ client = null, model = CLAUDE_MODELS.haiku, effort = 'medium', onUsage = () => {}, log = console.log } = {}) {
+export function makeClaudeFood({ client = null, model = CLAUDE_MODELS.haiku, effort = 'medium', onUsage = () => {}, log = console.log, maxRetries = 2 } = {}) {
   let sdk = client;
-  const api = () => (sdk ||= new Anthropic({ maxRetries: 2 })); // the SDK retries 429/5xx/timeouts itself
+  const api = () => (sdk ||= new Anthropic({ maxRetries })); // the SDK retries 429/5xx/timeouts itself; the food server passes 0 and retries itself, so the person's yes is read again first
 
   async function call({ system, content, schema = null, maxTokens = 4000, timeoutMs = 30e3, route, m = model, e = effort }) {
     const params = {
@@ -142,8 +147,9 @@ export function makeClaudeFood({ client = null, model = CLAUDE_MODELS.haiku, eff
     }
     const u = r.usage || {}, cost = costOf(m, u);
     onUsage(u, cost, { route, model: r.model || m });
-    log(JSON.stringify({ ai: 'claude', route, model: r.model || m, effort: e, ms: Date.now() - t0, stop: r.stop_reason, in: u.input_tokens || 0, cacheWrite: u.cache_creation_input_tokens || 0, cacheRead: u.cache_read_input_tokens || 0, out: u.output_tokens || 0, usd: +cost.toFixed(6) }));
+    log(JSON.stringify({ ai: 'claude', route, model: r.model || m, effort: e, ms: Date.now() - t0, stop: r.stop_reason, in: u.input_tokens || 0, cacheWrite: u.cache_creation_input_tokens || 0, cacheRead: u.cache_read_input_tokens || 0, out: u.output_tokens || 0, usd: cost === null ? null : +cost.toFixed(6) }));
     if (r.stop_reason === 'refusal') throw new ClaudeFoodError('refusal', 422, 'claude declined');
+    if (r.stop_reason === 'schema_enforcement_failed') throw new ClaudeFoodError('schema', 503, 'claude answer did not fit'); // discard it; asking once more can work
     if (r.stop_reason === 'max_tokens') throw new ClaudeFoodError('truncated', 502, 'claude answer cut off');
     const text = (r.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
     if (!schema) return { text, usage: u, cost };
@@ -170,8 +176,8 @@ export function makeClaudeFood({ client = null, model = CLAUDE_MODELS.haiku, eff
       return data;
     },
     /** Free-form JSON off a photo (menu board, nutrition label): the caller parses and checks it. */
-    async askImageText({ image, ask, maxTokens = 2000, timeout = 20e3 }) {
-      const { text } = await call({ route: 'image-json', system: 'Read the photo and answer with JSON only.', content: [imageBlock(image), { type: 'text', text: ask }], maxTokens: maxTokens + 2000, timeoutMs: timeout });
+    async askImageText({ image, ask, maxTokens = 2000, timeout = 20e3, model: m = model }) {
+      const { text } = await call({ route: 'image-json', system: 'Read the photo and answer with JSON only.', content: [imageBlock(image), { type: 'text', text: ask }], maxTokens: maxTokens + 2000, timeoutMs: timeout, m });
       return JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] || '{}');
     },
     /** Voice transcript + the matcher's shortlist → items with known ids. */

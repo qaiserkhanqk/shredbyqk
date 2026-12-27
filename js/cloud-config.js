@@ -22,7 +22,8 @@ export const PUSH = {
 // Empty: the app uses the photo server's address with /chat; with neither, replies come from
 // `node tools/chat-assistant.mjs --watch` (see supabase/README.md).
 export const CHAT = {
-  endpoint: '',
+  endpoint: '', // once supabase/functions/chat is deployed: 'https://<project>.supabase.co/functions/v1/chat'
+  voiceEndpoint: '', // a paid voice for replies (off: the phone reads them aloud itself, QK 27 Dec 2026)
 };
 // Exercise demo videos (js/exvideos.js): the folder the MP4 files are in. 'media/exercise' = bundled inside the app
 // (QK's choice, 12 Dec 2026). To host them instead, put the folder's address here, e.g.

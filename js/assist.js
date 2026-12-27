@@ -13,7 +13,7 @@ import { noteSafety } from './urgent-note.js';
 import { crisisLine } from './safety.js';
 const has = (re, t) => re.test(t);
 const LOG = /^\s*((hey|hi|ok|okay|please|yaar|bhai|muhammad|plz|pls)[\s,]+){0,2}(add|log|track|i\s+(just\s+)?(ate|had)|i'?ve\s+(eaten|had)|ate|had|maine|mainay|main\s+ne)\b/i;
-const FOOD = /\b(what (do|should|can) i (need to )?eat|what('?s| is) for (breakfast|lunch|dinner|iftar|sehri|suhoor)|how (many|much) (calories|kcal|protein)|calories (left|remaining)|protein (left|remaining)|diet plan|my diet|what to eat|kya khaun|kya khana|kya khaana)\b/i;
+const FOOD = /\b(what (do|should|can) i (need to )?eat|what('?s| is) for (breakfast|lunch|dinner|iftar|sehri|suhoor)|how (many|much) (calories|kcal|protein)|calories (left|remaining)|protein (left|remaining)|diet plan|my diet|what to eat|kya khaun|kya khana|kya khaana|(protein|calories|kcal) (kitn[aie]|kitni) (reh|rah|baqi|baaqi|bach)\w*|kitn[aie] (protein|calories|kcal) (reh|rah|baqi|baaqi|bach)\w*)\b/i;
 const WORKOUT = /\b((show|give|tell)( me)? (my |today'?s |the )?(workout|training|exercises|session)|what('?s| is) (my |today'?s )?(workout|session|training)|what (am i|do i) (training|train|lifting)( today| now)?|what am i doing (today|now|in the gym)|what should i train|aaj ka (workout|session)|today'?s (workout|session|training)|aaj ki? (workout|exercise))\b/i;
 const TODAY = /\b(what('?s| is) for today|what do i (need to )?do today|what do i need for today|my plan for today|plan for today|what'?s (my|the) plan|aaj kya (karna|hai)|aaj ka plan)\b/i;
 // "make me a diet plan, I like …", "diet plan banao", "mera khane ka plan", "ڈائٹ پلان بنائیں", "डाइट प्लान बनाओ"
@@ -209,7 +209,7 @@ export function answer(intent, c, L = 'en') {
       : 'No patterns in your tags yet. Tag your days on Nutrition; a pattern shows once a tag has at least 5 tagged and 5 untagged days.';
     return { reply: `${head}${weekNoteLine(N.weekNote) ? `\n${weekNoteLine(N.weekNote)}` : ''}`, go: 'food', label: 'Nutrition' };
   }
-  if (intent === 'food') return { reply: `${foodLine(f, L)}${planLine(f, L)}`, go: 'food', label: 'Food' };
+  if (intent === 'food') return { reply: `${foodLine(f, L)}${f?.target && !f.hidden ? (!f.eaten?.count ? ` ${T(L, 'nothingLogged')}` : f.partial ? ` ${T(L, 'partlyLogged')}` : '') : ''}${planLine(f, L)}`, go: 'food', label: 'Food' };
   if (intent === 'today') {
     const t = [
       `${T(L, 'tTraining')}: ${w ? (w.done ? T(L, 'trainDone', w.name) : w.rest ? T(L, 'trainRest') : T(L, 'trainToday', w.name, w.minutes)) : T(L, 'trainNone')}`,

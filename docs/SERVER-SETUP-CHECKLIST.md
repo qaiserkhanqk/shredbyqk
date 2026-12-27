@@ -40,10 +40,11 @@ The app works today with no server: everything stays on the phone. The server ad
 |---|---|
 | `CLOUD.url`, `CLOUD.anonKey` | Supabase → Project Settings → API (Project URL, anon public key) |
 | `PUSH.vapidPublicKey` | `node tools/webpush.mjs keys` (the public one) |
-| `CHAT.endpoint` | the server's address + `/chat` (leave empty to use the photo server's address) |
+| `CHAT.endpoint` | `https://<project>.supabase.co/functions/v1/chat` once the `chat` function is deployed (or your own server's address + `/chat`) |
 
 Food photos need no app setting: with `CLOUD` set, the app uses the Supabase Edge Function `food-vision`.
-The Gemini key goes in **Supabase → Edge Functions → Secrets** as `GEMINI_API_KEY` (step 9 of `supabase/README.md`).
+The Claude key goes in **Supabase → Edge Functions → Secrets** as `ANTHROPIC_API_KEY`. A key alone turns nothing on: each feature
+has its own switch in the same place (`docs/ai/SETTINGS.md`). Photos wait for the weighed-food test.
 
 **On the server (secret, never in the app or the repository)**
 
@@ -52,14 +53,15 @@ The Gemini key goes in **Supabase → Edge Functions → Secrets** as `GEMINI_AP
 | `SUPABASE_URL` | same Project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → API → service_role. Bypasses the privacy rules: server only |
 | `SUPABASE_ANON_KEY` | the anon key (the server checks each client's sign-in with it) |
-| `GEMINI_API_KEY` *or* `ANTHROPIC_API_KEY` *or* `OPENAI_API_KEY` | the AI key |
+| `ANTHROPIC_API_KEY` | the Claude key (27 Dec 2026). `GEMINI_API_KEY` only if the named backup is wanted |
+| `CHAT_AI`, `CHAT_COMPLEX_AI`, `REPORT_AI`, `FOOD_AI` | `claude` turns that feature on; empty or `off` keeps it off (`docs/ai/SETTINGS.md`) |
 | `ALLOW_ORIGIN` | the app's web address (so only the app can call the server) |
 | `PORT` | the port the host gives (default 8787) |
-| `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` | optional: QK's cloned voice |
+| `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` | not used now (paid voice is off, 27 Dec 2026) |
 | `FATSECRET_CLIENT_ID`, `FATSECRET_CLIENT_SECRET` | optional: extra food search |
 
 Optional tuning (leave unset to start): `CHAT_MODEL`, `CHAT_FALLBACK_MODEL`, `CHAT_TIMEOUT_MS`,
-`CHAT_SEARCH` (`off` stops the live research search), `CHAT_SEARCH_MAX` (searches per question, default 3),
+`CHAT_SEARCH` (`on` allows paid web search; off by default), `CHAT_SEARCH_MAX` (searches per question, default 1, at most 3),
 `CHAT_SEARCH_TIMEOUT_MS`, `GEMINI_MODEL`, `FAST_MODEL`, `AI_CONCURRENCY`, `MAX_QUEUE`, `RATE_PER_MIN`, `VOICE_NAME`.
 
 **In GitHub (repository → Settings → Secrets and variables → Actions)** for the notification job:
