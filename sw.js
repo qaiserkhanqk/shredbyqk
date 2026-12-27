@@ -397,6 +397,8 @@ const SHELL = [
   'js/fit-ui-parts.js',
   'js/lg-lead.js',
   'js/lg-month.js',
+  'js/organ-results.js',
+  'js/organ-list-ui.js',
   'js/lg-six.js',
   'js/lg-six-ui.js',
   'js/lg-physical.js',

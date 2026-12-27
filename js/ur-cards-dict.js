@@ -1975,6 +1975,35 @@ export const UR = Object.freeze({
   "Write one small thing first.": "پہلے ایک چھوٹی چیز لکھیں۔",
   "Pick what is next.": "چنیں کہ آگے کیا ہو۔",
   "This review has already moved on.": "یہ جائزہ آگے بڑھ چکا ہے۔",
+  // 27 Dec 2026 (six-month Twin brief): the Organs list. Draft Urdu: needs an Urdu speaker to read it.
+  "Higher than before": "پہلے سے زیادہ",
+  "Lower than before": "پہلے سے کم",
+  "Same as before": "پہلے جیسا",
+  "Not compared: one number is not exact.": "موازنہ نہیں کیا: ایک عدد قطعی نہیں۔",
+  "Not compared: the units differ.": "موازنہ نہیں کیا: اکائیاں مختلف ہیں۔",
+  "Not compared: both are from the same day.": "موازنہ نہیں کیا: دونوں ایک ہی دن کے ہیں۔",
+  "Lab range": "لیب کی حد",
+  "Was": "پہلے تھا",
+  "No blood test here is linked to this organ.": "یہاں کوئی خون کا ٹیسٹ اس عضو سے منسلک نہیں۔",
+  "Nothing saved yet.": "ابھی کچھ محفوظ نہیں۔",
+  "Same result also under:": "یہی نتیجہ یہاں بھی ہے:",
+  "See the saved results": "محفوظ نتائج دیکھیں",
+  "See it in 3D": "اسے 3D میں دیکھیں",
+  "Organs": "اعضا",
+  "Open blood results": "خون کے نتائج کھولیں",
+  "Your saved numbers, not a check of an organ.": "یہ آپ کے محفوظ اعداد ہیں، کسی عضو کا معائنہ نہیں۔",
+  "Main arteries": "بڑی شریانیں",
+  "Kidneys": "گردے",
+  "Pancreas": "لبلبہ",
+  "Skeletal muscle": "پٹھے",
+  "Pumps blood around your body.": "پورے جسم میں خون پہنچاتا ہے۔",
+  "Carry blood from your heart.": "دل سے خون لے جاتی ہیں۔",
+  "Processes food, medicines and waste.": "خوراک، دواؤں اور فضلے پر کام کرتا ہے۔",
+  "Filter your blood and make urine.": "خون صاف کرتے اور پیشاب بناتے ہیں۔",
+  "Makes insulin and digestive juices.": "انسولین اور ہاضمے کے رس بناتا ہے۔",
+  "Moves you and stores fuel.": "جسم کو حرکت دیتے اور توانائی جمع کرتے ہیں۔",
+  "Helps set how fast your body uses energy.": "جسم کتنی تیزی سے توانائی خرچ کرے، اس میں مدد کرتا ہے۔",
+  "Runs movement, thought and sleep.": "حرکت، سوچ اور نیند کو چلاتا ہے۔",
 });
 /** Text in those modules that a member never reads as a sentence: audit-log lines, reviewer notes, error codes. */
 export const INTERNAL = Object.freeze([
@@ -2019,4 +2048,4 @@ export const INTERNAL = Object.freeze([
   "var(--info)", // js/lg-six-ui.js: a colour
 ]);
 /** The cards this layer owns on screen: translated in full and set right-to-left. */
-export const ROOTS = Object.freeze(['#lgSix', '#obHealth', '#hpCard', '#bodyAsk', '#foodPrefs', '#foodCare', '#planCond', '#cycleFood', '#brpPlan', '#genes', '#learnOffer', '#mindBack', '#energyCard', '#morningRest', '#morningMore', '#toast', '#obHealthLink', '#stageToday', '#lcUrgent', '#twWhy', '#rrReport', '#rrChapter', '#rrExport', '#rpRehab', '#rrProgressLink', '#lgPhys', '#lgMonth', '#liveAnatLabel', '#liveLayerBtn']);
+export const ROOTS = Object.freeze(['#lgOrgans', '#lgSix', '#obHealth', '#hpCard', '#bodyAsk', '#foodPrefs', '#foodCare', '#planCond', '#cycleFood', '#brpPlan', '#genes', '#learnOffer', '#mindBack', '#energyCard', '#morningRest', '#morningMore', '#toast', '#obHealthLink', '#stageToday', '#lcUrgent', '#twWhy', '#rrReport', '#rrChapter', '#rrExport', '#rpRehab', '#rrProgressLink', '#lgPhys', '#lgMonth', '#liveAnatLabel', '#liveLayerBtn']);

@@ -67,7 +67,7 @@ export const UR_MODULES = ['twin-home', 'twin-consent', 'health-intake-ui', 'hea
   'nutrition-conditions', 'nutrition-targets', // drawn inside Food settings and the food-care cards
   'morning-flow', 'morning-flow-ui',
   'lifestage-card', 'lifestage-card-ui', 'stage-plan', 'stage-resolver',
-  'fit-ui-parts', 'lg-lead', 'lg-month', 'lg-physical', 'lg-phys-ui', 'lg-six', 'lg-six-ui', 'twin-fresh', // 26 Dec 2026 (Longevity brief): the shared activity question, the next step, the month and the physical check
+  'fit-ui-parts', 'lg-lead', 'lg-month', 'lg-physical', 'lg-phys-ui', 'lg-six', 'lg-six-ui', 'organ-list-ui', 'twin-fresh', // 26 Dec 2026 (Longevity brief): the shared activity question, the next step, the month and the physical check
   'live-skeleton-replay', 'live-skeleton-ui', // 26 Dec 2026: the live skeleton's button and label on the camera screen
   'rehab-period-view', 'rehab-period-ui']; // 25 Dec 2026 (Injury & Recovery brief 02, "reports" helper): the weekly rehab report, the monthly chapter and the private copy // 23 Dec 2026 (female brief): the "Cycle & life stage" card, Home's stage card and the reasons they show
 // Fields read by reviewers and the clinical sheets, never drawn for a member as a sentence of its own.

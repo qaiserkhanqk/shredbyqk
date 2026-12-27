@@ -1507,6 +1507,7 @@ function anatBtn(k, it) {
   if (!moveFlag('anatomyViewer') || !(it.muscles || []).some(g => ANAT_GROUPS.includes(g))) return '';
   return `<button type="button" class="linkbtn wl-anat" data-anat="${esc(k)}">Explore the muscles in 3D</button>`;
 }
+globalThis.__qkOrgan3d = organ => openAnat({ feature: 'gut', organ, title: 'Organs' }); // 27 Dec 2026: the Organs list in Longevity (js/lg-ui.js)
 async function openAnat(ctx) {
   try {
     const [{ openAnatomy }, AV] = await Promise.all([import('./anatomy-viewer-ui.js'), import('./anatomy-viewer.js')]);

@@ -31,6 +31,9 @@ const rule = {
   'gutguide.js': s => !/from '\.\/(organs|bowl)\.js'/.test(s) && !/logComfort|observation\(|oneChange|startChange/.test(s),
   'fooddepth.js': s => !/from '\.\/(gut|organs)\.js'/.test(s),
   // 18 Dec 2026 (QK: "build the My Bowl screen"): the screen reads BOWL_FLAGS.myBowl and uses bowl.js only.
+  // 27 Dec 2026, deliberate addition (six-month Twin brief, section 2): the text list of saved blood results by organ. It may
+  // read organs.js only, and must not write to the member's records.
+  'organ-results.js': s => !/from '\.\/(gut|bowl)\.js'/.test(s) && !/persist|localStorage/.test(s),
   'bowl-ui.js': s => /BOWL_FLAGS\.myBowl/.test(s) && !/from '\.\/(gut|organs)\.js'/.test(s),
   'gut-ui.js': s => /GUT_FLAGS\.digestionView/.test(s) && !/from '\.\/(organs|bowl)\.js'/.test(s),
   'lghome.js': s => /GUT_FLAGS\.digestionView/.test(s) && !/from '\.\/(organs|bowl)\.js'/.test(s),

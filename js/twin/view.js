@@ -199,6 +199,7 @@ export function mount(container, model, { onAction, onNav, onAnatomy, onGoal, on
   add('story', 'p', 'This week: ' + m.action);
   put('foot', `Private to you, on this phone. ${s.conflicts ? `${s.conflicts} conflicting entr${s.conflicts === 1 ? 'y' : 'ies'} left out.` : ''}`);
   if (onNav) add('footLinks', 'button', 'Attention practice (in Mind)', () => onNav('brain'));
+  if (onNav) add('footLinks', 'button', 'Organs and my blood results', () => onNav('organs'));
   if (onRevoke) add('footLinks', 'button', 'Turn this review off', () => onRevoke());
   // twinLab switch (18 Dec 2026): timeline, muscle map, joined-up week, story, knee, brain. Loaded only when on.
   if (lab) import('./lab.js').then(m => { if (!dead && host.isConnected) m.mountLab(root, s, { ...lab, have }); }).catch(e => console.warn('twin lab', e));

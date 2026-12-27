@@ -86,6 +86,7 @@ const TILE = { // record id (js/lghome.js) or our own → short name, picture
   family: ['Family', '<circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-4 3-6 6-6s6 2 6 6M15 14c4 0 6 2 6 5"/>'],
   genes: ['Genes', '<path d="M7 3c0 6 10 6 10 12v6M17 3c0 6-10 6-10 12v6M8 6h8M8 18h8"/>'],
   cycle: ['Cycle', '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 8 8"/>'],
+  organs: ['Organs', '<path d="M12 4c-5 0-8 3-8 7 0 3 2 5 5 5 2 0 3-1 5-1 3 0 6-2 6-5 0-4-4-6-8-6z"/><path d="M9 16v4"/>'], // 27 Dec 2026: saved blood results by organ (js/organ-results.js)
   six: ['Six months', '<path d="M4 20V5M4 6h11l-2 3 2 3H4M8 20h12"/>'], // 27 Dec 2026: the six-month plan (js/lg-six.js)
 };
 const ORDER = Object.keys(TILE);
@@ -93,7 +94,7 @@ const ORDER = Object.keys(TILE);
 export function assessments(S, tiles, four) {
   const rows = LH.records(tiles, S).filter(r => !(four && r.id === 'fitage')).map(r => (r.id === 'fitage' ? { ...r, id: 'fit' } : r)), genes = tiles.find(t => t.id === 'genes');
   if (genes) rows.push({ id: 'genes', bio: 'genes', label: genes.title, go: genes.go });
-  if (four) { rows.push({ id: 'fit', label: 'Fitness', act: 'fit' }, { id: 'met', label: 'Metabolic health', act: 'met' }, { id: 'six', label: 'Your six months', act: 'six' }); if (physOn()) rows.push({ id: 'phys', label: 'Movement: a short physical check', act: 'phys' }); }
+  if (four) { rows.push({ id: 'fit', label: 'Fitness', act: 'fit' }, { id: 'met', label: 'Metabolic health', act: 'met' }, { id: 'organs', label: 'Organs and your blood results', act: 'organs' }, { id: 'six', label: 'Your six months', act: 'six' }); if (physOn()) rows.push({ id: 'phys', label: 'Movement: a short physical check', act: 'phys' }); }
   return rows.filter(r => TILE[r.id]).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 }
 const assessHTML = r => { // A saved urgent eye or ear answer keeps its own reviewed words on the tile (js/lghome.js), never just "Worth a look".
@@ -114,6 +115,7 @@ function redrawNext() { const S = X.S, html = nextHTML(leadOf(S)), el = $('#lgNe
 /** 26 Dec 2026 (QK): safety alerts when there are any, then the assessments, then at most one suggestion. Scores are on
  *  Home, steps in Training. What moved and why: docs/longevity/simple-screen-2026-12-26.md. */
 export function renderLongevity() {
+  if (globalThis.__qkLgView) { openView(globalThis.__qkLgView); globalThis.__qkLgView = null; } // opened from Review my body (js/twin/twin-ui.js)
   const S = X.S, four = lgOn(), now = Date.now(), tz = S.profile?.tz || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const tiles = four ? withPrivateFit(BIO.tiles(S), currentFit(S, { now, tz })) : BIO.tiles(S);
   const ns = four ? leadOf(S) : LH.startHere(tiles, { deferred: S.longevity?.deferred || {}, S }), first = ns?.defer === false, next = nextHTML(ns);
