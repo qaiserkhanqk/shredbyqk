@@ -24,10 +24,12 @@ let fails = 0, n = 0; const check = (name, ok, detail = '') => { n++; console.lo
   check('Home has not grown: 147 words or fewer', await p.evaluate(() => document.querySelector('#today').innerText.split(/\s+/).filter(Boolean).length) <= 147);
   check('no line about likeness on Home', !(await p.evaluate(() => document.querySelector('#today').innerText)).includes('likeness'));
   // 27 Dec 2026: the twin must come to rest (WCAG 2.2, 2.2.2; it used to redraw all day), and wake when touched
-  await p.evaluate(() => { const P = WebGL2RenderingContext.prototype; window.__draws = 0; for (const k of ['drawElements', 'drawArrays']) { const f = P[k]; P[k] = function (...a) { window.__draws++; return f.apply(this, a); }; } });
+  await p.evaluate(() => { window.__draws = 0; for (const P of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype]) for (const k of ['drawElements', 'drawArrays']) { const f = P[k]; P[k] = function (...a) { window.__draws++; return f.apply(this, a); }; } });
   const drawsIn = async ms => { const a = await p.evaluate(() => window.__draws); await p.waitForTimeout(ms); return await p.evaluate(() => window.__draws) - a; };
+  const turn = () => p.evaluate(() => { const c = document.querySelector('.tw-canvas'), f = (el, t, x) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 1, clientX: x, clientY: 300 })); f(c, 'pointerdown', 195); f(c, 'pointermove', 240); f(c, 'pointerup', 240); c.click(); }); // a real finger also sends the tap that the app ignores after a turn
+  await turn(); { const n = await drawsIn(1500); check('the count sees the twin move', n > 0, n); }
   await p.waitForTimeout(8000); { const still = await drawsIn(1500); check('left alone, the twin rests: nothing is drawn', still === 0, still); }
-  await p.evaluate(() => { const c = document.querySelector('.tw-canvas'), f = (el, t, x) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 1, clientX: x, clientY: 300 })); f(c, 'pointerdown', 195); f(c, 'pointermove', 240); f(c, 'pointerup', 240); c.click(); }); // a real finger also sends the tap that the app ignores after a turn
+  await turn();
   { const n = await drawsIn(1500); check('turning it with a finger wakes it', n > 0, n); }
   check('nothing is lit for a new member', (await tags(p)).length === 0);
   await home(p, { pain: ['knee'], healthFlags: ['ibs'] }); check('a sore knee and IBS are lit', (await tags(p)).join() === 'knee,digestion', await tags(p));

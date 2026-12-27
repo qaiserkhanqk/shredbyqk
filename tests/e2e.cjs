@@ -999,7 +999,9 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // Rough as Home, optimise pass 2026-12-10) and lightens a rough day.
   await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.readiness = []; delete S.checkin; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(500); await go('train');
-  await ov();
+  // 27 Dec 2026, deliberate change: a sore shoulder was reported above, so the safety questions come before the workout (js/pain-check-ui.js).
+  await ov(); check('pain: the safety questions come before the workout', /Any of these right now/.test(await p.textContent('#rsheetBody')) && !(await p.$('#rsheetBody [data-ovfeel]')) && !(await p.$('#rsheetBody #planStart')));
+  await p.click('#rsheetBody [data-pcnone]'); await p.waitForTimeout(300); if (!(await p.$('#rsheetBody #ovReady'))) await ov();
   check('check-in: Start workout asks how you feel (Great / OK / Rough)', /How do you feel today/.test(await p.textContent('#rsheetBody')) && (await p.$$('#rsheetBody [data-ovfeel]')).length === 3);
   await p.click('[data-ovfeel="rough"]'); await p.waitForTimeout(150);
   check('check-in: a rough day → lighter, saved once in the one readiness list', /Today: Rough/.test(await p.textContent('#rsheetBody')) && /less weight|lighter|easier/i.test(await p.textContent('#rsheetBody')) && await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); return S.readiness.length === 1 && S.readiness[0].feel === 'rough' && !('checkinLog' in S); }), await p.textContent('#ovReady'));
