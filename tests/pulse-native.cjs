@@ -60,7 +60,7 @@ function fakeNative() {
     async stop() { st.stops++; clearInterval(timer); cb = null; },
     async lock() { st.locks++; }, async unlock() { st.unlocks++; },
     async torchLevel(o) { st.dims.push(o.level); return { torchLevel: o.level }; },
-    async addListener(ev, fn) { st.listeners++; cb = fn; return { remove: async () => { cb = null; } }; },
+    async addListener(ev, fn) { st.listeners++; if (ev !== 'samples') return { remove: async () => {} }; cb = fn; return { remove: async () => { cb = null; } }; },
     async removeAllListeners() { cb = null; },
   };
   window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { PulseCamera } };

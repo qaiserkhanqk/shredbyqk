@@ -157,7 +157,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
     let frames = 0, firstAt = performance.now(), locked = false, lastQ = 0, lastSig = 0, lastLog = 0, fps = 0, lens = '';
     // The last second or so of frames (camera time), to tell "moving" from "too dark/bright" when no fingertip is seen.
     let recent = [], wasOn = false, camStart = null, dimmed = false;
-    let firstSample = 0, resumedAt = -Infinity, pulse = createPulseTracker(), seen = pulse.update([]), bar = 0, pausedAt = null, tryAgainAt = 0;
+    let firstSample = 0, resumedAt = -Infinity, pulse = createPulseTracker(), seen = pulse.update([]), bar = 0, pausedAt = null, tryAgainAt = 0, retunes = 0;
     // Exposure frozen (native app: by the plugin; browser: Android Chrome only) once the fingertip has been on for 1.5 s,
     // and back to automatic when it comes off, so the camera can adjust to the lit fingertip next time.
     const lock = () => { locked = true; if (nat) nat.lock?.().catch?.(() => {}); else lockCamera(track); };
@@ -215,6 +215,8 @@ export function measureCamera({ mode = 'hr', title } = {}) {
             $('#mBpm').textContent = seen.bpm ?? '';
             const quiet = Math.min(seen.secs ? seen.quietFor : now - fingerSince, now - resumedAt) >= QUIET;
             if (quiet) $('#mTap').hidden = false;
+            // iPhone app: still no pulse, so try the picture at half the light, then at twice the first level.
+            if (quiet && !seen.secs && natInfo?.auto && nat.retune && retunes < 2) { nat.retune({ scale: retunes++ ? 4 : 0.5 }).catch?.(() => {}); resumedAt = now; samples = []; pulse = createPulseTracker(); seen = pulse.update([]); return; }
             // Before the first pulse only the last 8 s are worth keeping (a look needs 7.5): older ones would spoil what follows.
             if (!seen.secs && now - firstSample > QUIET) { samples = samples.filter(x => x.t > now - 8); firstSample = samples[0].t; }
             say(quiet ? 'No pulse yet. Press more lightly, and rest your hand.' : bar >= 0.97 ? 'Nearly done.' : '');
