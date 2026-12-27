@@ -22,6 +22,7 @@ function fakeNative() {
     while (simT >= nextBeat) { prevBeat = nextBeat; lastIbi = 0.9 + 0.04 * Math.sin(nextBeat * 1.3) + (Math.random() - 0.5) * 0.02; nextBeat += lastIbi; }
     const ph = (simT - prevBeat) / lastIbi, pulse = Math.exp(-((ph - 0.15) ** 2) / 0.01) + 0.4 * Math.exp(-((ph - 0.45) ** 2) / 0.02);
     const noise = () => (Math.random() - 0.5) * 0.3;
+    const fast = () => { const q = ((simT - t0) * 118 / 60) % 1; return Math.exp(-((q - 0.2) ** 2) / 0.012) + 0.35 * Math.exp(-((q - 0.5) ** 2) / 0.02); }; // 118 a minute
     switch (st.kind) {
       case 'good': return { r: 200 - 3 * pulse + noise(), g: 40 - 0.8 * pulse + noise(), b: 25 + noise() };
       // Exposure frozen on the room before the finger arrived (the old plugin did this 1.5 s after starting):
@@ -30,6 +31,10 @@ function fakeNative() {
       // QK, 2026-12-04: ~35 s of good signal, a shake lifts the finger for 2 s, then it goes back on.
       case 'slip': { const e = simT - st.startT; return e > 38 && e < 40 ? { r: 120 + noise(), g: 118 + noise(), b: 110 + noise() } : { r: 200 - 3 * pulse + noise(), g: 40 - 0.8 * pulse + noise(), b: 25 + noise() }; }
       case 'lateslip': { const e = simT - st.startT; return e > 52 ? { r: 120 + noise(), g: 118 + noise(), b: 110 + noise() } : { r: 200 - 3 * pulse + noise(), g: 40 - 0.8 * pulse + noise(), b: 25 + noise() }; }
+      // QK, 27 Dec 2026: ill with a fast heart, small hand movements, three checks with no number.
+      case 'fever': { const e = simT - st.startT, bump = 20 * Math.exp(-(((e % 25) - 14) ** 2) / 0.08); return { r: 200 - 1.2 * fast() + bump + noise(), g: 40 - 0.5 * fast() + 0.4 * bump + noise(), b: 25 + noise() }; }
+      case 'slips': { const e = simT - st.startT; return e > 10 && e % 16 < 1.5 ? { r: 120 + noise(), g: 118 + noise(), b: 110 + noise() } : { r: 200 - 3 * fast() + noise(), g: 40 - fast() + noise(), b: 25 + noise() }; }
+      case 'wronglens': return { r: 41 + noise(), g: 26 + noise(), b: 13 + noise() }; // his phone's own log, 10 Dec 2026
       case 'uncovered': return { r: 120 + noise(), g: 118 + noise(), b: 110 + noise() };
       case 'dark': return { r: 6 + noise(), g: 3, b: 3 };
       // QK's iPhone 12, 2026-12-09: flash on, automatic exposure and white balance pin red at 255 and lift green and blue.
@@ -78,7 +83,11 @@ function fakeNative() {
     await p.goto('https://shred.local/'); await finishSignUp(p);
     check('the app sees the native pulse camera', await p.evaluate(() => !!window.Capacitor?.Plugins?.PulseCamera));
 
-    let r = await run('good', '#vHrv', 20000);
+    // PART=1, 2 or 3 runs a third of it, so the parts can run side by side; without PART everything runs.
+    const part = n => !process.env.PART || process.env.PART === String(n);
+    let r;
+    if (part(1)) {
+    r = await run('good', '#vHrv', 20000);
     check('HRV asks the plugin for 120 fps, not 240 (darker frames at 240; needs trying on the phone)', r.st.fps === 120, `asked ${r.st.fps}`);
     check('a well-lit fingertip keeps the torch at full power', r.st.dims.length === 0, JSON.stringify(r.st.dims));
     check('1-minute HRV with a steady fingertip gives a reading', r.got && /ms/.test(r.value), JSON.stringify({ value: r.value, status: r.status }));
@@ -111,6 +120,29 @@ function fakeNative() {
     const lg = await p.evaluate(() => JSON.parse(localStorage.getItem('pulseLog') || 'null'));
     check('what the camera saw is kept on the phone for checking', lg && lg.native && lg.log.some(x => x.what === 'finger lost'), JSON.stringify(lg && { how: lg.how, n: lg.log.length }));
 
+    }
+    if (part(2)) {
+    // 27 Dec 2026 (QK): movement must not end or restart a reading, and the lens must be plain.
+    const watch = () => p.evaluate(() => { window.__w = { bars: [], bpm: [], status: new Set() }; clearInterval(window.__wt); window.__wt = setInterval(() => { if (document.querySelector('#measure').hidden || !document.querySelector('#mResult').hidden) return;
+      window.__w.bars.push(251 - parseFloat(document.querySelector('#mArc').style.strokeDashoffset || 251)); const b = document.querySelector('#mBpm').textContent; if (b) window.__w.bpm.push(+b); window.__w.status.add(document.querySelector('#mStatus').textContent); }, 30); });
+    const seen = () => p.evaluate(() => ({ drop: window.__w.bars.some((x, i, a) => i && x < a[i - 1] - 0.5), full: Math.max(0, ...window.__w.bars) / 251, bpm: window.__w.bpm, status: [...window.__w.status] }));
+    for (const [btn, name, ms] of [['#vHr', 'heart rate', 25000], ['#vHrv', '1-minute HRV', 30000], ['#vHrv2', '2-minute HRV', 45000]]) {
+      await watch(); r = await run('fever', btn, ms); const w = await seen(), bpm = +(/(\d+) bpm/.exec(r.value + ' ' + r.what) || [])[1];
+      check(`fast, faint pulse with bumps, ${name}: heart rate given (118)`, r.got && Math.abs(bpm - 118) <= 4, JSON.stringify({ value: r.value, status: r.status }));
+      check(`fast, faint pulse with bumps, ${name}: the bar never drops, the live number is right`, !w.drop && w.bpm.length > 5 && w.bpm.every(b => Math.abs(b - 118) <= 7), JSON.stringify({ drop: w.drop, bpm: [...new Set(w.bpm)] }));
+    }
+    await watch(); r = await run('slips', '#vHrv', 40000); { const w = await seen();
+      check('finger off every 16 seconds: pauses, carries on, finishes', r.got && !w.drop && !w.status.some(x => /No pulse/.test(x)) && w.status.some(x => /Paused/.test(x)), JSON.stringify({ value: r.value, status: w.status, drop: w.drop })); }
+    await watch(); await p.evaluate(() => { window.__pulse.kind = 'wronglens'; document.querySelector('#vHrv').click(); }); await p.waitForTimeout(4000); { const w = await seen(), word = await p.textContent('#mSeeWord'); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-wrong.png' });
+      const red = await p.evaluate(() => +(/\d+/.exec(getComputedStyle(document.querySelector('#mSee')).backgroundColor) || [255])[0]);
+      check('wrong lens: the circle shows what that lens sees (dark), not red', red < 80, `red ${red}`);
+      check('finger on the wrong lens: says so, the picture stays up and the bar does not fill', /Wrong lens/.test(word) && await p.isVisible('#mGuide') && w.full < 0.15, JSON.stringify({ word, full: w.full, status: w.status }));
+      check('no pulse: tap-along is offered for HRV too', await p.isVisible('#mTap'));
+      await p.evaluate(() => { window.__pulse.kind = 'good'; }); await p.waitForTimeout(process.env.SHOT ? 2500 : 300); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-right.png' });
+      const ok = await p.waitForSelector('#mResult:not([hidden])', { timeout: 25000 }).then(() => true).catch(() => false); check('then onto the right lens, same reading: finishes', ok, await p.textContent('#mStatus')); await p.evaluate(() => { const o = document.querySelector('#measure'); if (!o.hidden) (document.querySelector('#mResult').hidden ? document.querySelector('#mCancel') : document.querySelector('#mDone')).click(); }); }
+
+    }
+    if (part(3)) {
     r = await run('silent', '#vHrv', 9000);
     check('camera started but sent nothing: the screen says so and offers a retry', !r.got && /camera/i.test(r.status) && r.retry, JSON.stringify({ status: r.status, retry: r.retry }));
 
@@ -127,6 +159,7 @@ function fakeNative() {
 
     r = await run('dark', '#vHrv', 9000);
     check('too dark: says the flash/light is not reaching the fingertip', !r.got && /(light|flash)/i.test(r.status), r.status);
+    }
   } catch (e) { check('run completed', false, e.stack); }
   check('no JavaScript errors', errs.length === 0, errs.join(' | '));
   await b.close();

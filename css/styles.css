@@ -576,7 +576,7 @@ a.ghost { text-decoration: none; text-align: center; display: inline-flex; align
 .m-guide .m-lens { fill: #1b1d22; stroke: #555a63; stroke-width: 2; }
 .m-guide .m-flash { fill: #f4e7b0; }
 .m-guide .m-glow { fill: #e0483e; opacity: 0; animation: m-glow 4s ease-in-out infinite; }
-.m-guide .m-finger { fill: #d7a07c; opacity: .88; animation: m-finger 4s ease-in-out infinite; }
+.m-guide .m-finger { fill: #d7a07c; opacity: .6; animation: m-finger 4s ease-in-out infinite; }
 .m-guide .m-nail { fill: #f0c9b0; }
 @keyframes m-finger { 0%, 25% { transform: translateY(150px); } 50%, 85% { transform: translateY(0); } 100% { transform: translateY(150px); } }
 @keyframes m-glow { 0%, 45% { opacity: 0; } 55%, 85% { opacity: .45; } 100% { opacity: 0; } }
@@ -589,8 +589,15 @@ a.ghost { text-decoration: none; text-align: center; display: inline-flex; align
 .m-qbar span { display: block; height: 100%; width: var(--q, 0%); background: var(--muted); transition: width .4s ease; }
 .m-qbar.weak span, .m-qbar.noisy span { background: var(--warn); }
 .m-qbar.good span { background: var(--good); }
-@media (prefers-reduced-motion: reduce) { .m-guide .m-finger { animation: none; } .m-guide .m-glow { animation: none; opacity: .3; } }
-.m-steps { margin: 0; padding-left: 1.3em; text-align: left; font-size: .88rem; display: grid; gap: 2px; }
+@media (prefers-reduced-motion: reduce) { .m-guide .m-finger { animation: none; } .m-guide .m-glow { animation: none; opacity: .3; } .m-ring #mArc { transition: none; } }
+.m-steps { margin: 0; }
+.m-ring #mArc { transition: stroke-dashoffset .6s linear; }
+.m-bpm { position: absolute; inset: 0; display: grid; place-items: center; font-size: 2.6rem; line-height: 1; }
+.m-ring:has(video:not([hidden])) .m-bpm { color: #fff; text-shadow: 0 0 8px #000, 0 0 2px #000; }
+.m-guide .m-flash-ring { fill: none; stroke: #f4c430; stroke-width: 2.5; }
+.m-see { display: flex; align-items: center; gap: 12px; }
+.m-see span { width: 56px; height: 56px; border-radius: 50%; background: var(--surface-2); border: 3px solid var(--line-strong); }
+.m-see span.right { border-color: var(--good); }
 .m-found { margin: 0; font-weight: 650; }
 .m-found.good { color: var(--good); }
 .m-value { font-size: 3.4rem; }

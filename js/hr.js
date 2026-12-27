@@ -156,7 +156,8 @@ export function frameRate(samples) {
 }
 
 // samples: [{t: seconds, v: mean red brightness}] at the camera's (irregular) frame rate.
-export function ppgHeartRate(samples, { fs = frameRate(samples), minBeats = 8 } = {}) {
+// The whole recording read as one piece: every beat timed. One hand movement can spoil it (see steadyRate below).
+function strictRate(samples, { fs = frameRate(samples), minBeats = 8 } = {}) {
   if (samples.length < fs * 4) return { ok: false, reason: 'Recording too short.' };
   const t0 = samples[0].t, n = Math.floor((samples.at(-1).t - t0) * fs);
   const x = new Float64Array(n); let j = 0;
@@ -186,6 +187,134 @@ export function ppgHeartRate(samples, { fs = frameRate(samples), minBeats = 8 } 
   return { ok: true, bpm: Math.round(60000 / median(c.rr)), beats: c.rr.length, quality: Math.round(quality * 100) / 100, rr: c.rr, timingSd: Number.isFinite(at.timingSd) ? Math.round(at.timingSd * 100) / 100 : null };
 }
 
+/* ---------- Heart rate that survives small movements ---------- */
+// QK, 27 Dec 2026: ill, heart rate high, three HRV checks and a heart rate check gave no number. Reproduced with
+// synthetic signals: strictRate looks for beats above a share of the spread of the WHOLE recording, so one bump raised
+// that bar over every real beat, worst when the pulse is faint or fast. steadyRate judges short stretches on their own:
+// a bump spoils only the stretch it is in. How each stretch repeats itself (autocorrelation) is put together, by its
+// middle value, to find the one beat length, then at least half of ALL the stretches must show that same beat; otherwise there is still
+// no number. (Letting each stretch choose for itself gave a number for a drifting picture with no pulse in it.)
+// All limits here are [J] judgement, set on synthetic signals (tests/pulse-steady.test.mjs), not on people.
+export const STEADY = { win: 6, step: 1, grid: 30, strength: 0.5, agree: 0.1, share: 0.5, minSecs: 10, gap: 0.5 };
+
+// Pieces of a recording with the finger on throughout (a gap in the samples = the finger was off, or frames were lost).
+export function pulsePieces(samples, gap = STEADY.gap) {
+  const out = []; let from = 0;
+  for (let i = 1; i <= samples.length; i++) if (i === samples.length || samples[i].t - samples[i - 1].t > gap) { out.push(samples.slice(from, i)); from = i; }
+  return out;
+}
+
+// One unbroken piece → an even 30-a-second signal with slow drift (pressure, breathing, sway) taken off twice. A bump is
+// cut out first: seconds over twice the usual size [J] are bridged, the drift worked out again, and the bump left at 0.
+function pulseWave(piece) {
+  const fs = STEADY.grid, t0 = piece[0].t, n = Math.floor((piece.at(-1).t - t0) * fs), sum = new Float64Array(n + 1), cnt = new Float64Array(n + 1);
+  for (const s of piece) { const k = Math.min(n, Math.floor((s.t - t0) * fs)); sum[k] += s.v; cnt[k]++; }
+  let last = piece[0].v; const raw = sum.map((v, i) => (last = cnt[i] ? v / cnt[i] : last)); // slow cameras skip a slot
+  const flat = x => { for (let k = 0; k < 2; k++) { const tr = movAvg(x, Math.round(fs * 1.5)); x = x.map((v, i) => v - tr[i]); } return x; };
+  let y = flat(raw), out = new Uint8Array(n + 1);
+  for (let pass = 0; pass < 2; pass++) {
+    const tops = []; for (let i = 0; i < y.length; i += fs) { let m = 0; for (let k = i; k < Math.min(y.length, i + fs); k++) if (!out[k]) m = Math.max(m, Math.abs(y[k])); if (m) tops.push(m); }
+    const lim = 2 * median(tops), pad = Math.round(fs * 0.15); if (!pass) out.fill(0);
+    for (let i = 0; i < y.length; i++) if (Math.abs(y[i]) > lim) out.fill(1, Math.max(0, i - pad), i + pad + 1);
+    if (!out.includes(1)) break;
+    const x = raw.slice(); for (let i = 0; i <= n; i++) if (out[i]) { let e = i; while (e <= n && out[e]) e++; const p = i ? raw[i - 1] : raw[Math.min(n, e)], q = e <= n ? raw[e] : p; for (let k = i; k < e; k++) x[k] = p + (q - p) * (k - i + 1) / (e - i + 1); i = e; }
+    y = flat(x);
+  }
+  return movAvg(y.map((v, i) => (out[i] ? 0 : v)), 5);
+}
+
+// How strongly a stretch repeats itself at each beat length from 0.3 to 1.6 s (200 to 38 a minute).
+const LAG0 = Math.floor(0.3 * STEADY.grid) - 1, LAG1 = Math.ceil(1.6 * STEADY.grid) + 1;
+function repeats(y) {
+  const c = new Float64Array(LAG1 - LAG0 + 1); if (!(sd([...y]) > 1e-3)) return c;
+  for (let L = LAG0; L <= LAG1; L++) { let ab = 0, aa = 0, bb = 0; for (let i = 0; i + L < y.length; i++) { ab += y[i] * y[i + L]; aa += y[i] ** 2; bb += y[i + L] ** 2; } c[L - LAG0] = ab / Math.sqrt(aa * bb || 1); }
+  return c;
+}
+const topsOf = c => { const t = []; for (let i = 1; i < c.length - 1; i++) if (c[i] >= c[i - 1] && c[i] > c[i + 1]) t.push(i); return t; };
+const lagAt = (c, i) => { const d = c[i - 1] - 2 * c[i] + c[i + 1]; return LAG0 + i + (d < 0 ? 0.5 * (c[i - 1] - c[i + 1]) / d : 0); };
+
+// Stretches [{ c, from, to }] → the one heart rate at least half of them show, and which ones show it; or null.
+function oneRate(ws) {
+  if (!ws.length) return null;
+  const avg = Array.from({ length: LAG1 - LAG0 + 1 }, (_, i) => median(ws.map(w => w.c[i]))); // middle value: a bump in a few stretches can't tilt it
+  const tops = topsOf(avg); if (!tops.length) return null;
+  const max = Math.max(...tops.map(i => avg[i])), lag = lagAt(avg, tops.find(i => avg[i] >= 0.5 * max)); // two beats together also repeat, so take the shortest clear one; half a beat never does (it comes out negative)
+  const ok = [], bpms = [], st = [];
+  for (const w of ws) { const i = topsOf(w.c).filter(k => Math.abs(LAG0 + k - lag) <= Math.max(1, STEADY.agree * lag)).sort((a, b) => w.c[b] - w.c[a])[0];
+    if (i != null && w.c[i] >= STEADY.strength) { ok.push(w); bpms.push(60 * STEADY.grid / lagAt(w.c, i)); st.push(w.c[i]); } }
+  return ok.length / ws.length < STEADY.share ? null : { bpm: median(bpms), ok, strength: mean(st) };
+}
+const covered = ws => { let secs = 0, end = -Infinity; for (const w of ws) { secs += Math.max(0, w.to - Math.max(end, w.from)); end = Math.max(end, w.to); } return secs; };
+
+function steadyRate(samples) {
+  const { win, step, grid } = STEADY, ws = [];
+  for (const piece of pulsePieces(samples)) {
+    if (piece.at(-1).t - piece[0].t < win) continue;
+    const y = pulseWave(piece);
+    for (let a = 0; a + win * grid <= y.length; a += step * grid) ws.push({ c: repeats(y.subarray(a, a + win * grid)), from: piece[0].t + a / grid, to: piece[0].t + a / grid + win });
+  }
+  let g = oneRate(ws);
+  // A long bad patch (finger badly placed for part of it) must not hide a good run: any 16 stretches in a row, but then
+  // three quarters of them must show the beat [J].
+  if (!g) for (let i = 0; i + 16 <= ws.length; i += 4) { const b = oneRate(ws.slice(i, i + 16)); if (b && b.ok.length >= 12 && !(g?.ok.length >= b.ok.length)) g = b; }
+  const secs = g ? covered(g.ok) : 0;
+  if (secs < STEADY.minSecs) return null;
+  // Quality stays under strictRate's lowest passing 0.75, so a reading with every beat timed always wins (ppgBest).
+  return { ok: true, steady: true, bpm: Math.round(g.bpm), beats: Math.round(secs * g.bpm / 60), quality: Math.round(0.74 * g.strength * 100) / 100, rr: [], timingSd: null };
+}
+
+/** Heart rate from a fingertip recording: every beat timed where that works, otherwise from the steady stretches. */
+export function ppgHeartRate(samples, opts = {}) {
+  const strict = pulsePieces(samples).length === 1 ? strictRate(samples, opts) : null;
+  return strict?.ok ? strict : (samples.length > 1 && steadyRate(samples)) || strict || { ok: false, reason: 'No steady pulse this time. Rest your hand on a table and try again.' };
+}
+
+/** What the bar and the live number show while measuring (js/vitals.js). update(samples) after every frame or batch;
+ *  about once a second it looks at the newest stretch. secs = seconds in which a pulse was seen: it never goes back, and
+ *  it stops while there is no pulse, so a full bar always means there is a reading. quietFor = seconds since a pulse. */
+export function createPulseTracker() {
+  const { win, grid } = STEADY, all = { r: [], g: [] }; let nextAt = -Infinity, startAt = null, shown = null, odd = 0, out = { secs: 0, bpm: null, quietFor: 0 };
+  return { update(samples) {
+    const now = samples.at(-1)?.t; if (now == null) return out;
+    startAt ??= now; if (now < nextAt) return out;
+    nextAt = now + 1;
+    let i = samples.length - 1; while (i > 0 && samples[i - 1].t > now - win - 1.5 && samples[i].t - samples[i - 1].t <= STEADY.gap) i--;
+    const tail = samples.slice(i); let best = null, { secs } = out, end = startAt;
+    for (const ch of ['r', 'g']) {
+      if (now - tail[0].t >= win + 0.1) { const y = pulseWave(tail.map(s => ({ t: s.t, v: s[ch] }))); all[ch].push({ c: repeats(y.subarray(Math.max(0, y.length - win * grid))), from: now - win, to: now }); }
+      const g = oneRate(all[ch].slice(-16)); // the last sixteen stretches, more than one bump can touch [J]
+      if (g && g.ok.length >= 5 && g.ok.length >= 0.75 * Math.min(16, all[ch].length)) { // five looks, three quarters agreeing [J]
+        for (const w of g.ok) w.seen = true; if (!(best?.strength >= g.strength)) best = g; }
+      const seen = all[ch].filter(w => w.seen); if (seen.length) { secs = Math.max(secs, covered(seen)); end = Math.max(end, seen.at(-1).to); }
+    }
+    const quietFor = now - end; // the number goes away when the pulse has been lost for a while
+    // A sudden jump (over 20%) right after a bump is held back until it has outlasted the bump: one stretch's length [J].
+    if (!best || quietFor >= win + 2) shown = null;
+    else if (shown == null || Math.abs(best.bpm - shown) <= 0.2 * shown || ++odd > win) { shown = best.bpm; odd = 0; }
+    out = { secs, quietFor, bpm: shown == null ? null : Math.round(shown) };
+    return out;
+  } };
+}
+
+// HRV when the recording has a slip or a bump in it: beats timed in each steady piece, and the differences between
+// neighbouring beats taken only inside a piece, never across a break. Still a full minute of steady signal in all.
+// 10 s is the shortest piece used [J]. Returns null when there isn't enough.
+function piecedHrv(samples) {
+  const parts = [];
+  for (const piece of pulsePieces(samples)) {
+    // Seconds that move far more than this piece usually does (over 3 times [J]) are hand movement: cut there.
+    const t0 = piece[0].t, bins = []; for (const s of piece) { const b = (bins[Math.floor(s.t - t0)] ||= [Infinity, -Infinity]); b[0] = Math.min(b[0], s.v); b[1] = Math.max(b[1], s.v); }
+    const lim = 3 * median(bins.filter(Boolean).map(b => b[1] - b[0])), still = piece.filter(s => { const b = bins[Math.floor(s.t - t0)]; return b[1] - b[0] <= lim; });
+    parts.push(...pulsePieces(still).filter(p => p.at(-1).t - p[0].t >= 10));
+  }
+  const rs = parts.map(p => ({ p, r: strictRate(p) })).filter(x => x.r.ok && x.r.quality >= 0.9), len = p => p.at(-1).t - p[0].t;
+  const secs = rs.reduce((a, x) => a + len(x.p), 0), rr = rs.flatMap(x => x.r.rr);
+  if (secs + 1 < HRV_MIN_SECS || rr.length < 40) return null;
+  let sq = 0, n = 0; for (const { r } of rs) for (let i = 1; i < r.rr.length; i++) { sq += (r.rr[i] - r.rr[i - 1]) ** 2; n++; }
+  const v = Math.sqrt(sq / n), fps = Math.min(...rs.map(x => measuredRate(x.p))), sds = rs.map(x => x.r.timingSd).filter(Number.isFinite);
+  return { fps, timingSd: sds.length ? Math.max(...sds) : NaN, quality: Math.min(...rs.map(x => x.r.quality)), res: { ok: true, rmssd: Math.round(v * 10) / 10, ln: Math.log(v), bpm: Math.round(60000 / median(rr)), beats: rr.length, artefacts: 0 } };
+}
+
 // HRV estimate from a 60-second fingertip recording. Stricter than heart rate: one wrong beat distorts RMSSD.
 // Phone-camera HRV tracks ECG closely but reads high, so it is shown only against the person's own baseline.
 // HRV needs 60 frames a second or more (audit B8). A beat can only be timed to the nearest frame: at 30 fps that is
@@ -202,9 +331,13 @@ export function ppgHrv(samples, opts = {}) {
   if (!r.ok) return r;
   const hrOnly = (why, extra = {}) => ({ ok: false, hrOnly: true, bpm: r.bpm, beats: r.beats, quality: r.quality, ...extra,
     reason: `Heart rate about ${r.bpm} bpm (an estimate). HRV not shown: ${why}` });
-  const fps = measuredRate(samples), secs = samples.at(-1).t - samples[0].t;
+  const pieces = pulsePieces(samples), secs = pieces.reduce((a, p) => a + p.at(-1).t - p[0].t, 0), fps = secs > 0 ? (samples.length - pieces.length) / secs : 0;
   if (fps < HRV_MIN_FPS && !opts.allowLowFps) return hrOnly(`it needs the camera at 60 frames a second, and it ran at ${Math.round(fps)} here, which would make HRV read too high. Heart rate is fine at this speed.`, { lowFps: true, fps: Math.round(fps) });
   if (secs + 1 < HRV_MIN_SECS) return hrOnly(`HRV needs a full minute of steady signal, and this reading had ${Math.round(secs)} seconds.`, { secs: Math.round(secs) });
+  if (r.steady) { // a slip or a bump somewhere (27 Dec 2026): use the steady pieces, or give the heart rate
+    const p = piecedHrv(samples);
+    return p ? { ...p.res, ...hrvConfidence(p.res.rmssd, p.timingSd, p.fps) } : hrOnly('HRV needs a full steady minute. Rest your hand on a table next time.');
+  }
   const h = hrvReading(r.rr, { minBeats: 40, maxArtefacts: 0.1 });
   if (!h.ok || r.quality < 0.9) return hrOnly('the signal wasn\'t steady enough for the whole minute. Rest your hand on a table and try again.');
   return { ...h, bpm: r.bpm, ...hrvConfidence(h.rmssd, r.timingSd, fps) };
@@ -316,7 +449,7 @@ export function signalQuality(samples, ch = 'r') {
   // Too faint first: with no real pulse, random noise alone produced a "good" verdict about 15% of the time
   // (found 2026-12-04). The final reading was never fooled; this was the live tip only.
   if (swing < 0.004) return { level: 'weak', score: 0.3, tip: 'Pulse too faint. Press a little lighter, or move closer to a light.' };
-  const r = ppgHeartRate(win, { minBeats: 3 });
+  const r = strictRate(win, { minBeats: 3 });
   if (!r.ok) return { level: 'weak', score: 0.45, tip: 'Pulse unclear. Keep your fingertip flat over the flash and the lens beside it.' };
   return { level: 'good', score: Math.min(1, 0.6 + 1.6 * (r.quality - 0.75)), tip: 'Good signal. Keep still…', bpm: r.bpm };
 }
