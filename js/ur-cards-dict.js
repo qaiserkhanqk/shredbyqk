@@ -1893,6 +1893,19 @@ export const UR = Object.freeze({
   "Skeleton could not load": "ڈھانچہ لوڈ نہیں ہو سکا",
   "Skeleton stopped. Your session carries on": "ڈھانچہ رک گیا۔ آپ کا سیشن جاری ہے",
   "Body layer: {}. Tap to change.": "جسم کی تہہ: {}۔ بدلنے کے لیے دبائیں۔",
+  // 27 Dec 2026 (six-month Twin brief): What's up to date? Draft Urdu: needs an Urdu speaker to read it.
+  "What's up to date?": "کیا تازہ ہے؟",
+  "Nothing yet": "ابھی کچھ نہیں",
+  "Out of date": "پرانا ہو چکا ہے",
+  "Watch or phone": "گھڑی یا فون سے",
+  "Corrected by you": "آپ نے درست کیا",
+  "Entered by you": "آپ نے درج کیا",
+  "Saved workout": "محفوظ ورزش",
+  "Saved in Rehab": "ریہیب میں محفوظ",
+  "Add last night": "کل رات کی نیند شامل کریں",
+  "Check in": "چیک اِن کریں",
+  "Log food": "کھانا درج کریں",
+  "Rate mood": "موڈ بتائیں",
 });
 /** Text in those modules that a member never reads as a sentence: audit-log lines, reviewer notes, error codes. */
 export const INTERNAL = Object.freeze([

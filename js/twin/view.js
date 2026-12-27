@@ -13,6 +13,7 @@
 //  - Anatomy opens through the host (onAnatomy) and only the views the host allows; no 3D atlas here (retired 19 Dec 2026).
 //  - The kit's demo mode and sample labels are gone (no sample data ships).
 import { fields, groups, shift, trend, compare, baseline, results, month, muscle, environment, pattern, scenario, review, WINDOWS } from './core.js';
+import { bedWindow, walkWeek } from '../twin-whatif.js';
 
 const SOURCE = { device: 'from your watch or phone', manual: 'you entered it', lab: 'lab result you entered', estimate: 'an estimate, not a test', task: 'from an in-app task' };
 const fmtDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -65,7 +66,7 @@ export function mount(container, model, { onAction, onNav, onAnatomy, onGoal, on
   <svg viewBox="0 0 250 188" role="img" aria-label="Single-angle knee drawing"><path id="leg" stroke="var(--z2,#cdb68a)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="118" cy="88" r="8" fill="var(--z1,#e2d4b4)"/></svg>
   <input type="range" id="frame" min="0" value="0" aria-label="Replay frame"><output id="angle" aria-live="polite"></output><button type="button" id="play">Play</button>
   <p>One angle only. It does not recreate your whole movement.</p></div><div class="stack" id="moveLinks"></div></details>
-  <details><summary>Explore a training schedule</summary><label>Sessions each week<input id="days" type="range" min="0" max="7" value="3"></label><label>Minutes each session<input id="minutes" type="range" min="5" max="120" step="5" value="30"></label><output id="plan"></output><p>Time only. Your plan stays as it is.</p></details>
+  <details><summary>Explore a training schedule</summary><label>Sessions each week<input id="days" type="range" min="0" max="7" value="3"></label><label>Minutes each session<input id="minutes" type="range" min="5" max="120" step="5" value="30"></label><output id="plan"></output><label>Walking days each week<input id="wdays" type="range" min="0" max="7" value="0"></label><label>Minutes each walk<input id="wmin" type="range" min="5" max="60" step="5" value="20"></label><output id="wplan"></output><label>Bedtime <input id="bed" type="time"></label><label>Get up <input id="up" type="time"></label><output id="bplan"></output><p>Time only. Your plan stays as it is.</p></details>
   <details id="monthly"><summary>Month so far</summary><div id="story"></div></details>
   <p id="foot"></p><div class="stack" id="footLinks"></div></article>`;
   const el = id => root.getElementById(id), put = (id, str) => { el(id).textContent = str; };
@@ -187,6 +188,10 @@ export function mount(container, model, { onAction, onNav, onAnatomy, onGoal, on
 
   const plan = () => { const d = +el('days').value, t = +el('minutes').value, a = scenario(d, t); put('plan', `${d} × ${t} min = ${a.weekly} min a week · ${a.fourWeeks} min over four weeks`); };
   el('days').oninput = el('minutes').oninput = plan; plan();
+  // 27 Dec 2026 (six-month Twin brief, section 4): walking and bedtime as plain sums (js/twin-whatif.js). Nothing is saved.
+  const walk = () => { const d = +el('wdays').value, t = +el('wmin').value; put('wplan', d ? `${d} × ${t} min walking = ${walkWeek(d, t)} min a week` : ''); };
+  const bed = () => { const m = bedWindow(el('bed').value, el('up').value); put('bplan', m == null ? '' : `${Math.floor(m / 60)} h ${m % 60} min in bed. This is time set aside for sleep, not sleep itself.`); };
+  el('wdays').oninput = el('wmin').oninput = walk; el('bed').oninput = el('up').oninput = bed; walk(); bed();
 
   const m = month(s);
   add('story', 'p', m.sessions ? `${m.sessions} completed workout${m.sessions === 1 ? '' : 's'} on ${m.days} day${m.days === 1 ? '' : 's'} this month` + (m.timed ? ` · ${m.minutes} min timed (${m.timed} of ${m.sessions} timed)` : '') + '.' : 'No completed workouts this month yet.');

@@ -37,9 +37,10 @@ export function proposal(p, { subject = null, now = Date.now() } = {}) {
   const ev = Array.isArray(p.evidence) ? p.evidence.filter(e => e && txt(e.what, 120) && SOURCES.includes(e.source)).map(e => ({ what: e.what.trim(), source: e.source, at: Number.isFinite(e.at) ? e.at : null, count: Number.isInteger(e.count) && e.count > 0 ? e.count : 1 })) : [];
   if (!ev.length) return no('no evidence');
   // A model's words are never a restriction or an observation: they rank as a preference, whatever they claim.
-  const basis = ev.every(e => e.source === 'model') && rankOf(p.basis) < rankOf('preference') ? 'preference' : p.basis;
+  // 27 Dec 2026: 'some', was 'every'. One measured fact beside a model's words no longer lifts the whole suggestion.
+  const basis = ev.some(e => e.source === 'model') && rankOf(p.basis) < rankOf('preference') ? 'preference' : p.basis;
   // Something inferred is never certain.
-  const uncertainty = ev.every(e => e.source === 'inferred' || e.source === 'model') && p.uncertainty === 'low' ? 'medium' : p.uncertainty;
+  const uncertainty = (ev.some(e => e.source === 'model') || ev.every(e => e.source === 'inferred')) && p.uncertainty === 'low' ? 'medium' : p.uncertainty;
   return { ok: true, proposal: Object.freeze({ v: PROPOSAL_VERSION, id: p.id.trim(), dept: p.dept, kind: p.kind, basis, issue: p.issue.trim(), subject: p.subject ?? null, at: p.at, expiresAt: p.expiresAt,
     effective: Object.freeze({ from: p.effective.from, to: p.effective.to }), fields: Object.freeze([...new Set(p.fields.map(f => f.trim()))]), reason: p.reason.trim(), uncertainty, consent: p.consent,
     evidence: Object.freeze(ev.map(Object.freeze)), conflicts: Object.freeze([]), ...(p.change !== undefined ? { change: p.change } : {}) }) };

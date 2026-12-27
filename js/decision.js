@@ -219,12 +219,17 @@ export function timeProposal(S, minutes, ctx = {}) {
   if (want < MIN_MINUTES) return { ok: false, reason: 'too-short', text: `The shortest session is ${MIN_MINUTES} minutes. With less time, rest today or move the session.`, floor: MIN_MINUTES };
   if (full && want >= full) return { ok: false, reason: 'fits', text: `Your session already fits: about ${full} minutes.` };
   // 23 Dec 2026 (Codex regression brief, Phase 3): `sig` is what the session was when the offer was made (see sigOf).
-  const proposal = { id: `t:${session.id}@${planRev}:${now}`, kind: 'time', day: k, sessionId: session.id, sig: sigOf(session, items), sigItems: Array.isArray(items), account, baseRev: String(planRev), createdAt: now,
+  const proposal = { id: `t:${session.id}@${planRev}:${now}`, kind: 'time', day: k, sessionId: session.id, sig: sigOf(session, items), sigItems: Array.isArray(items), account, baseRev: String(planRev), mark: markOf(S, k), perm: permOf(ctx), createdAt: now,
     expiresAt: Math.min(now + TTL_MS, endOfDay(k)), from: { minutes: full }, to: { minutes: want },
     unchanged: ['Your programme', 'Your other training days', 'Sets you already logged'], affects: [k] };
-  state(S).pending = proposal;
+  // 27 Dec 2026 (six-month Twin brief, section 4): a screen passes its own box (ctx.hold) and a preview then lives only
+  // there, so looking at a shorter day, or closing it, leaves every saved record exactly as it was.
+  (ctx.hold || state(S)).pending = proposal;
   return { ok: true, proposal };
 }
+/** What today already carries (a shorter day, a rest day), so an offer made before another change is seen as old. */
+const markOf = (S, k) => { const ex = k ? OPP.exceptionOn(S, k) : null; return ex ? `${ex.kind}|${ex.mins || ''}|${ex.at || ''}` : ''; };
+const permOf = ctx => (Number.isFinite(ctx.permission?.version) ? ctx.permission.version : null);
 const endOfDay = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d + 1).getTime(); };
 /* 23 Dec 2026 (Codex regression brief, Phase 3): the identity of the session an offer was made for: its id, its full
  * length, how many exercises, and (when the caller gives them) each exercise and its sets. A session swapped for
@@ -236,7 +241,7 @@ const sigOf = (session, items) => hashOf([session?.id ?? null, session?.fullMinu
  * restriction, an account change or a plan edit arrives. A reason drops the preview everywhere at once.
  */
 export function invalidate(S, ctx = {}) {
-  const st = state(S), p = st.pending; if (!p) return null;
+  const st = ctx.hold || state(S), p = st.pending; if (!p) return null;
   const { now, day, account = BRK.accountOf(S), planRev = '0', gate = null, session = null } = ctx;
   // 23 Dec 2026 (Codex regression brief, Phase 3). Reproduced with tools/decision-matrix: an offer was still accepted
   // after the coach locked the session, after the session went away, stopped being planned or was swapped for another
@@ -247,7 +252,7 @@ export function invalidate(S, ctx = {}) {
   //   'coach-lock'  the coach set today's session after the preview (ctx.locked)
   const told = Object.prototype.hasOwnProperty.call(ctx, 'session');
   const swapped = () => !!session && ((p.sessionId && session.id !== p.sessionId) || (p.sig && (!p.sigItems || Array.isArray(ctx.items)) && sigOf(session, p.sigItems ? ctx.items : null) !== p.sig));
-  const why = !gate || !gate.exercise ? 'restricted' : p.account !== account ? 'account' : String(planRev) !== p.baseRev ? 'stale'
+  const why = !gate || !gate.exercise ? 'restricted' : p.account !== account ? 'account' : String(planRev) !== p.baseRev || (p.mark !== undefined && p.mark !== markOf(S, p.day)) || (p.perm != null && permOf(ctx) != null && p.perm !== permOf(ctx)) ? 'stale'
     : now > p.expiresAt || (day && isoDay(day) !== p.day) ? 'expired'
       : told && !session?.planned ? 'no-session' : told && swapped() ? 'replaced'
         : session?.started ? 'started' : session?.done ? 'done' : ctx.locked ? 'coach-lock' : null;
@@ -261,18 +266,25 @@ export function invalidate(S, ctx = {}) {
  * record goes to js/plan-ledger.js. A second tap, a replay after reconnecting or a restart gives the same one change.
  * choice: 'accept' | 'keep'. Returns { ok, already?, change } or { ok:false, reason } with nothing changed.
  */
-export function applyTime(S, proposal, choice, ctx = {}) {
-  const st = state(S), { now, items = [] } = ctx;
-  if (!proposal) return { ok: false, reason: 'missing' };
+export function applyTime(S, shownOffer, choice, ctx = {}) {
+  const { now, items = [] } = ctx;
+  if (!shownOffer) return { ok: false, reason: 'missing' };
+  // 27 Dec 2026: closing a preview held by a screen touches no saved record at all.
+  if (choice === 'keep' && ctx.hold) { if (ctx.hold.pending?.id === shownOffer.id) ctx.hold.pending = null; return { ok: true, change: null }; }
+  const st = state(S), box = ctx.hold || st; let proposal = shownOffer;
   if (st.applied[proposal.id]) return { ok: true, already: true, change: st.log.find(x => x.id === proposal.id) || null };
   // 23 Dec 2026 (Codex regression brief, Phase 3). Was: `st.pending = proposal`, which made whatever offer a screen
   // still held the live one again, so an older tab could accept an offer a newer preview had replaced (and the newer
   // one was lost). Now only the stored, live offer can be accepted. A different live offer is left exactly as it is.
-  if (st.pending?.id !== proposal.id) return { ok: false, reason: st.pending ? 'superseded' : 'closed' };
+  if (box.pending?.id !== proposal.id) return { ok: false, reason: box.pending ? 'superseded' : 'closed' };
+  // 27 Dec 2026: the same ID with different content is not the offer that was shown. It is refused, and only the kept
+  // copy is ever used from here on, never the one the caller handed in.
+  if (JSON.stringify(box.pending) !== JSON.stringify(proposal)) return { ok: false, reason: 'changed' };
+  proposal = box.pending;
   if (!Object.prototype.hasOwnProperty.call(ctx, 'session')) return { ok: false, reason: 'no-session' }; // accepting needs today's session, stated
   const why = invalidate(S, ctx);
   if (why) return { ok: false, reason: why, text: why === 'restricted' ? (ctx.gate ? ctx.gate.text || '' : UNCHECKED_TEXT) : '' };
-  if (choice === 'keep') { st.applied[proposal.id] = now; st.pending = null; log(st, { id: proposal.id, at: now, day: proposal.day, op: 'shorten', from: proposal.from, to: proposal.to, decision: 'keep' }); return { ok: true, change: null }; }
+  if (choice === 'keep') { st.applied[proposal.id] = now; box.pending = null; log(st, { id: proposal.id, at: now, day: proposal.day, op: 'shorten', from: proposal.from, to: proposal.to, decision: 'keep' }); return { ok: true, change: null }; }
   if (choice !== 'accept') return { ok: false, reason: 'not-offered' };
   const line = `Today: about ${proposal.to.minutes} minutes. Main lifts stay; extras go first. Your usual plan stays as it is.`;
   const r = BRK.applyToday(S, { kind: 'exception', ex: { kind: 'time', mins: proposal.to.minutes, prescribed: proposal.from.minutes }, line }, now);
@@ -283,7 +295,7 @@ export function applyTime(S, proposal, choice, ctx = {}) {
   const dr = LEDGER.decide(pr.L, pr.id, 'accept', { opId: `${proposal.id}:accept`, now, by: 'self', planVersion: 1, startedSessions: [] });
   L = dr.ok ? dr.L : pr.L;
   st.ledger = { day: proposal.day, proposalId: pr.id, L };
-  st.applied[proposal.id] = now; st.pending = null;
+  st.applied[proposal.id] = now; box.pending = null;
   const change = { id: proposal.id, at: now, day: proposal.day, op: 'shorten', from: proposal.from, to: proposal.to, decision: 'accept' };
   log(st, change);
   for (const k of Object.keys(st.applied)) if (now - st.applied[k] > 14 * 864e5) delete st.applied[k];

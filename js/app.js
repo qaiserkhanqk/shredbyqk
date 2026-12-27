@@ -7138,6 +7138,7 @@ function decisionPreview(m) {
   const base = personal.readyItems(raw, todayAdjust(), LIB);
   const f = sessionCap.fitDay(base, m, LIB, { warm: warmCount, last: S.runRamp || {}, longest: sessionCap.longestDay(S.plan?.minutes, S.plan?.days || []) }), keep = new Set(f.items.map(i => i[0]));
   return { minutes: Math.max(...sessionCap.sessionsOf(f.items).map(x => warm.dayMinutes(x, warmCount(x), LIB))), fullCount: raw.length,
+    week: (() => { try { const t = dayKey(Date.now()), back = (new Date().getDay() + 6) % 7, a = OPP.keyAdd(t, -back); return OPP.range(S, a, OPP.keyAdd(a, 6)).map(r => ({ day: r.key, status: r.status, minutes: r.adjustment?.mins || r.prescribed?.minutes || null })); } catch { return []; } })(), // Monday to Sunday, read only
     items: f.items.map(i => ({ name: LIB[i[0]]?.name || i[0], sets: +i[1] || 1 })), cut: base.filter(i => !keep.has(i[0])).map(i => LIB[i[0]]?.name || i[0]) };
 }
 // 25 Dec 2026: today's changes in plain words, from the one decision's own log (nothing is worked out again).
