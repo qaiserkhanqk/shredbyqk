@@ -2898,6 +2898,9 @@ html.fc-live .fc-tip, html.fc-live .fc-bar { position: relative; z-index: 1; }
 .bc-key { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; text-align: center; }
 .bc-key span { display: flex; flex-direction: column; padding: 4px 0; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .bc-key small { color: var(--muted); }
+/* Four short answers in one line at any phone width (js/cycle/symptom-score-ui.js). */
+.chips-wrap.ss-four { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.chips-wrap.ss-four .mchip { padding: 9px 0; text-align: center; justify-content: center; }
 .bc-ages { position: relative; overflow: visible; }
 .bc-ages span { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: var(--r-sm); background: var(--text); }
 .bc-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }

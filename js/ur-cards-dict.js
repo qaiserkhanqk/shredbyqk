@@ -29,7 +29,7 @@ export const UR = Object.freeze({
   "Coaching ideas, not medical advice.": "یہ کوچنگ کے مشورے ہیں، طبی مشورہ نہیں۔",
   "These wait for now, so your plan stays as it is. Keep the ones you want as notes to take to your doctor or coach.": "یہ فی الحال رکے ہوئے ہیں، اس لیے آپ کا پلان ویسا ہی رہے گا۔ جو چاہیں انہیں نوٹ کے طور پر رکھیں اور اپنے ڈاکٹر یا کوچ کو دکھائیں۔",
   "Some of these wait and do not change your plan yet.": "ان میں سے کچھ رکے ہوئے ہیں اور ابھی آپ کا پلان نہیں بدلتے۔",
-  "Quite a bit": "کافی",
+  "Medium": "درمیانہ",
   "Hot flushes or night sweats": "گرمی کے جھونکے یا رات کو پسینہ",
   "Broken sleep": "ٹوٹی ہوئی نیند",
   "Low, worried or short-tempered": "اداسی، فکر یا چڑچڑاپن",

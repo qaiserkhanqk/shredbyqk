@@ -1,7 +1,7 @@
 // The age comparison for the brain tasks (js/brain-ages.js) in the real app: a member sees none of it. The drawing is
 // checked on a loose element with made-up people, never through the member's screen. Run: node tests/brain-ages-ui.cjs
 process.env.SHRED_DEFAULT_FLAGS = '1';
-const path = require('path'), fs = require('fs'); const { launch } = require('./browser.cjs'); const { signUp } = require('./lib/signup.cjs');
+const path = require('path'), fs = require('fs'); const { launch } = require('./browser.cjs');
 const ROOT = path.resolve(__dirname, '..'), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json' };
 let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : `  — ${String(got ?? '').slice(0, 300)}`}`); if (!ok) fails++; };
 (async () => {
@@ -10,8 +10,9 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
     const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     await c.route('https://shred.local/**', r => { let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html'; const f = path.join(ROOT, u); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });
     await c.route(/supabase\.co|fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, body: '' }));
+    await c.addInitScript(() => { if (!localStorage.getItem('shred_qk_v1')) localStorage.setItem('shred_qk_v1', JSON.stringify({ profile: { name: 'Hina', gender: 'woman', sex: 'female', sexGiven: true, age: 35, signedUp: true, signedUpAt: Date.now() - 9 * 864e5 }, sessions: [] })); }); // a saved made-up member: this file is not about sign-up
     c.setDefaultTimeout(60000); const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
-    await p.goto('https://shred.local/', { timeout: 60000 }); await p.waitForSelector('#obMake', { state: 'visible', timeout: 60000 }); await signUp(p, { route: 'wellbeing', short: true, name: 'Hina' }); await p.waitForTimeout(800);
+    await p.goto('https://shred.local/', { timeout: 60000 }); await p.waitForFunction(() => !!window.__shred?.S); await p.evaluate(() => { document.querySelector('#welcome').hidden = true; });
     await p.evaluate(() => { const S = window.__shred.S, D = Date.now(); S.brainCheck = { mood: [], speed: [30, 32, 34, 36, 37].map((x, i) => ({ at: D - (9 - i) * 864e5, symbol: x, wrong: 1, attempted: x + 1, v: 2 })) }; window.__shred.tab('braincheck'); });
     await p.waitForSelector('#bcResultPlan .card', { timeout: 60000 });
     const t = await p.textContent('#braincheck');

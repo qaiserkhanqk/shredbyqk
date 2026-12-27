@@ -79,6 +79,7 @@ ok('an eating disorder on record: no "eat less" idea', !has({ profile: { healthF
 ok('regular medicine: no "more sun"', !has({ profile: { healthFlags: ['meds'] } }).some(k => /daylight/.test(k)));
 ok('health questions not answered: only the careful changes', (() => { const S = member([...ALL, OUT.hb], { food: {} }); return acts(S).length === 2 && acts(S).every(k => BP.CAREFUL.includes(k.split(':')[1])); })(), acts(member([...ALL, OUT.hb], { food: {} })));
 { const S = member([OUT.ldl]); S.profile.healthFlags = ['kidney']; ok('a condition added later stops food changes at once, before any update', BP.foodBias(S).prefer.size === 0); }
+{ const S = member([OUT.ldl]); const n = () => BP.applied(S.bloodPlan, BP.allowedNow(S)).filter(c => c.area === 'training').length; const was = n(); S.profile.healthFlags = ['heart']; ok('…and new cardio at once too, before any update', was === 1 && n() === 0); }
 ok('every holding guard only ever takes changes away', GUARDS.filter(g => g.hold).every(g => g.flags.every(f => has({ profile: { healthFlags: [f] } }).every(k => base.includes(k)))));
 
 /* 5. Results: old, no range, wrong unit, unanswered, disagreeing */

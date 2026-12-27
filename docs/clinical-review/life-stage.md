@@ -352,7 +352,7 @@ Clinicians' permission does not replace the owner's permission for these. If QK 
 
 What was built instead:
 
-- 9 symptoms in our own words: hot flushes or night sweats; broken sleep; low, worried or short-tempered; foggy or forgetful; tired in the day; achy joints or muscles; heart racing or pounding; vaginal dryness or discomfort; bladder changes. Answers 0 to 3 (None, A little, Quite a bit, A lot), added up to 0 to 27. No item, wording or scoring is copied from the scales above.
+- 9 symptoms in our own words: hot flushes or night sweats; broken sleep; low, worried or short-tempered; foggy or forgetful; tired in the day; achy joints or muscles; heart racing or pounding; vaginal dryness or discomfort; bladder changes. Answers 0 to 3 (None, A little, Medium, A lot), added up to 0 to 27. No item, wording or scoring is copied from the scales above.
 - Offered once every 28 days at most [J], on the Cycle screen only, to an adult who said she is in perimenopause or menopause. Never while pregnant, after a birth or breastfeeding. No reminder.
 - A change of 3 points or more counts as more or less [J]. Smaller changes read "about the same".
 - No bands, no comparison with other women, no diagnosis, and nothing in her plan changes. LS-MID-1 stays off.

@@ -76,7 +76,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 export function agesHTML(list = []) {
   if (!list.length) return '';
   return `<div class="card stack" id="bcAges"><span class="eyebrow">People your age</span>${list.map(x => { const top = Math.max(x.high * 1.5, x.value, 1), at = v => Math.round(Math.min(1, v / top) * 100);
-    return `<div class="stack" style="gap:6px" data-bcage="${x.task}" data-place="${x.place}"><div class="row"><b class="small">${esc(TASKS[x.task].label)}</b><span class="small">${x.value} ${esc(TASKS[x.task].unit)}</span></div>
+    return `<div class="stack" style="gap:6px" data-bcage="${x.task}" data-place="${x.place}"><div class="card-head"><b class="small">${esc(TASKS[x.task].label)}</b><span class="small">${x.value} ${esc(TASKS[x.task].unit)}</span></div>
       <div class="bar bc-ages" role="img" aria-label="${esc(PLACE_TEXT[x.place])}"><i style="margin-left:${at(x.low)}%;width:${Math.max(2, at(x.high) - at(x.low))}%"></i><span style="left:${at(x.value)}%"></span></div>
       <p class="small" style="margin:0">${esc(PLACE_TEXT[x.place])}</p></div>`; }).join('')}<p class="muted small" style="margin:0">${esc(NOTE)}</p></div>`;
 }

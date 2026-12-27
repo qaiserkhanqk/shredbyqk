@@ -17,7 +17,7 @@ export const CHANGE = 3;       // [J] 3 points of 27: one symptom going from non
 export const SHOW = 6;         // checks drawn on the card
 const KEEP = 60;
 
-export const ANSWERS = Object.freeze(['None', 'A little', 'Quite a bit', 'A lot']);
+export const ANSWERS = Object.freeze(['None', 'A little', 'Medium', 'A lot']);
 export const ITEMS = Object.freeze([
   { id: 'heat', label: 'Hot flushes or night sweats' },
   { id: 'sleep', label: 'Broken sleep' },
@@ -110,5 +110,5 @@ export function cleanChecks(x, today) {
 export function scoreLines(s, from, today) {
   const l = runs(s).filter(r => r.date >= from && r.date <= today); if (!l.length) return [];
   return ['', `Monthly symptom check (${LIST_LINE} 0 to ${MAX}, higher means more bother)`,
-    ...l.map(r => `  ${r.date}: ${total(r.answers)}${ITEMS.filter(x => r.answers[x.id] >= 2).length ? `. Quite a bit or a lot: ${ITEMS.filter(x => r.answers[x.id] >= 2).map(x => x.label.toLowerCase()).join(', ')}` : ''}${r.signs.length ? `. Warning signs ticked: ${SIGNS.filter(x => r.signs.includes(x.id)).map(x => x.label.toLowerCase()).join(', ')}` : ''}`)];
+    ...l.map(r => `  ${r.date}: ${total(r.answers)}${ITEMS.filter(x => r.answers[x.id] >= 2).length ? `. Medium or a lot: ${ITEMS.filter(x => r.answers[x.id] >= 2).map(x => x.label.toLowerCase()).join(', ')}` : ''}${r.signs.length ? `. Warning signs ticked: ${SIGNS.filter(x => r.signs.includes(x.id)).map(x => x.label.toLowerCase()).join(', ')}` : ''}`)];
 }
