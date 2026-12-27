@@ -1,0 +1,79 @@
+// What the twin on Home may show (QK, 27 Dec 2026). Pure: no DOM, storage, network or clock of its own.
+//   bodyFor(S)     which saved measurements shape the body, or the neutral body and why
+//   thenNow(S)     the first and newest real measurement, for the slider; never a guess for a missing one
+//   signalsFor(S)  the areas that light up, each from one record the member gave or the app measured
+//   unchecked(S)   what nobody has checked yet, said plainly
+// It says what is recorded, never what is failing. It gives no score, no "ideal" and no opinion of a size. Cycle,
+// pregnancy, blood results, mental health and genes never light up on Home (js/twin-consent.js NEVER_JOINED unchanged).
+import { healthFlagsOf, conditionOf, FOOD_DETAILS } from './health-profile.js';
+import { maternalNow } from './lifestage.js';
+import { allWeights } from './adapt.js';
+import { waistLog } from './whtr.js';
+import { painAreas } from './train-guard.js';
+
+const DAY = 864e5;
+export const TRAINED_H = 48; // [J] how long worked muscles stay lit
+export const MAX_ON_HOME = 5; // [J] more than this and the picture stops being readable; the list holds the rest
+export const minorOf = S => { const p = S?.profile || {}; return p.ageBand === 'under18' || (+p.age > 0 && +p.age < 18); };
+/** Why the body must stay neutral: 'minor', 'stage', 'choice', or ''. */
+export function neutralWhy(S) {
+  if (minorOf(S)) return 'minor'; if (maternalNow(S)) return 'stage';
+  if (S?.prefs?.twin?.neutral === true || [...healthFlagsOf(S)].some(f => /eating|anorex|bulimi/i.test(f))) return 'choice'; return '';
+}
+const weightsOf = S => { const p = S?.profile || {}, l = allWeights(S || {}).filter(w => +w.kg >= 30 && +w.kg <= 250 && w.at > 0).map(w => ({ at: +w.at, kg: +w.kg })).sort((a, b) => a.at - b.at); return l.length ? l : +p.weightKg > 0 ? [{ at: 0, kg: +p.weightKg }] : []; };
+const sexOf = p => (p.sex === 'female' || p.sex === 'male' ? p.sex : null);
+/** → { m: what js/twin-body.js shapeFor reads, neutral: '' | why } */
+export function bodyFor(S) {
+  const p = S?.profile || {}, why = neutralWhy(S); if (why === 'minor') return { m: {}, neutral: why }; if (why) return { m: { sex: sexOf(p) }, neutral: why };
+  return { m: { sex: sexOf(p), age: +p.age || null, heightCm: +p.heightCm || null, weightKg: weightsOf(S).at(-1)?.kg ?? null, waistCm: waistLog(S).at(-1)?.cm ?? (+p.waistCm || null) }, neutral: '' };
+}
+/** Two real points in time at least two weeks apart, or null. A waist is used only when one was saved within 14 days of that weight. */
+export function thenNow(S) {
+  if (neutralWhy(S)) return null; const w = weightsOf(S).filter(x => x.at > 0); if (w.length < 2 || w.at(-1).at - w[0].at < 14 * DAY) return null;
+  const base = bodyFor(S).m, near = at => waistLog(S).filter(x => Math.abs(x.at - at) <= 14 * DAY).sort((a, b) => Math.abs(a.at - at) - Math.abs(b.at - at))[0]?.cm ?? null;
+  const a = near(w[0].at), b = near(w.at(-1).at), both = a && b; // a waist at one end only would invent a change
+  const at = (x, cm) => ({ at: x.at, m: { ...base, weightKg: x.kg, waistCm: both ? cm : null } }); return { then: at(w[0], a), now: at(w.at(-1), b) };
+}
+/* ---------- Areas ---------- */
+// js/personal.js PAIN keys → [name, joint on the mesh, radius in metres, forward, up]. Side 'mid' has no left or right.
+const SPOT = Object.freeze({ shoulder: ['Shoulder', 'shoulder', 0.10], elbow: ['Elbow', 'elbow', 0.075], wrist: ['Wrist', 'hand', 0.07], hip: ['Hip', 'hip', 0.11, 0.05], groin: ['Groin', 'hip', 0.08, 0.06, -0.05], knee: ['Knee', 'knee', 0.095, 0.03], ankle: ['Ankle', 'ankle', 0.075, 0.02],
+  shin: ['Shin', 'shin', 0.09, 0.03], calf: ['Calf', 'shin', 0.09, -0.03, 0.05], hamstring: ['Hamstring', 'thigh', 0.11, -0.06], back: ['Lower back', 'belly', 0.12, -0.10, -0.03], neck: ['Neck', 'neck', 0.08, -0.02] });
+const MUSCLE = Object.freeze({ Chest: [['chest', 0.13, 0.10, 0.02]], Back: [['upper', 0.15, -0.11, 0.08]], Shoulders: [['shoulderL', 0.08], ['shoulderR', 0.08]], Biceps: [['armL', 0.07, 0.03], ['armR', 0.07, 0.03]], Triceps: [['armL', 0.07, -0.03], ['armR', 0.07, -0.03]], Forearms: [['foreL', 0.06], ['foreR', 0.06]],
+  Quads: [['thighL', 0.12, 0.05], ['thighR', 0.12, 0.05]], Hamstrings: [['thighL', 0.11, -0.06], ['thighR', 0.11, -0.06]], Glutes: [['hipL', 0.11, -0.09], ['hipR', 0.11, -0.09]], Calves: [['shinL', 0.08, -0.04, 0.05], ['shinR', 0.08, -0.04, 0.05]], Core: [['belly', 0.12, 0.10, 0.02]] });
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+/** A named place on a body: the joints, plus the middles between them. */
+export function placeOf(J, name) {
+  const side = name.slice(-1), k = name.slice(0, -1);
+  if (k === 'arm') return mix(J['shoulder' + side], J['elbow' + side], 0.55); if (k === 'fore') return mix(J['elbow' + side], J['hand' + side], 0.45); if (k === 'thigh') return mix(J['hip' + side], J['knee' + side], 0.5); if (k === 'shin') return mix(J['knee' + side], J['ankle' + side], 0.4);
+  return J[name];
+}
+/** The glowing points of one signal on this body. */
+export const spotsOf = (sig, J) => sig.spots.map(([n, r, z = 0, y = 0]) => { const p = placeOf(J, n); return { at: [p[0], p[1] + y, p[2] + z], r }; });
+export const COLOUR = Object.freeze({ care: [1, 0.36, 0.30], told: [1, 0.70, 0.28], worked: [0.30, 0.78, 0.74], result: [0.50, 0.66, 1] });
+const TUMMY = Object.freeze({ gut: ['Digestion', 'food'], ibs: ['Digestion', 'food'], coeliac: ['Digestion', 'food'], diabetes: ['Blood sugar', 'food'], diabetesT1: ['Blood sugar', 'food'], diabetesT2: ['Blood sugar', 'food'], prediabetes: ['Blood sugar', 'food'] });
+const flagName = id => FOOD_DETAILS.find(d => d.id === id)?.label || conditionOf(id)?.label || id;
+/**
+ * o: { rehab: { area, side: 'L' | 'R' | null } of an active plan, muscles: { exerciseId: [groups] }, results: [{ id: 'sleep' | 'brain' | 'heart', text }] }
+ * → [{ id, kind: 'care' | 'told' | 'worked' | 'result', icon, name, line, go, spots }], most important first.
+ */
+export function signalsFor(S, o = {}, now = Date.now()) {
+  const out = [], pain = painAreas(S, { rehabArea: o.rehab?.area || null }), own = o.rehab ? painAreas({ rehab: S?.rehab, profile: {} }, { rehabArea: o.rehab.area }) : [];
+  for (const k of pain) {
+    const s = SPOT[k]; if (!s) continue; const [name, joint, r, z = 0, y = 0] = s, mine = own.includes(k), side = mine ? o.rehab.side : null, one = J => [J, r, z, y], mid = ['neck', 'belly'].includes(joint);
+    out.push({ id: k, kind: 'care', icon: 'care', name, line: mine ? `${side && !mid ? `${side === 'L' ? 'Left' : 'Right'} side. ` : ''}In your rehab plan.` : `You told us it is sore.${mid ? '' : ' No side was given.'}`, go: 'rehab', spots: mid ? [one(joint)] : side ? [one(joint + side)] : [one(joint + 'L'), one(joint + 'R')] });
+  }
+  const flags = healthFlagsOf(S), by = new Map(); for (const f of flags) if (TUMMY[f]) { const [name, go] = TUMMY[f]; if (!by.has(name)) by.set(name, { go, ids: [] }); by.get(name).ids.push(f); }
+  for (const [name, { go, ids }] of by) { const best = ids.filter(i => !(i === 'diabetes' && ids.some(x => /^diabetesT/.test(x))) && !(i === 'gut' && ids.length > 1)); out.push({ id: name === 'Digestion' ? 'digestion' : 'sugar', kind: 'told', icon: name === 'Digestion' ? 'tummy' : 'drop', name, line: `You told us: ${(best.length ? best : ids).map(flagName).join(', ')}.`, go, spots: [['belly', 0.13, 0.12, name === 'Digestion' ? -0.05 : 0.03]] }); }
+  const worked = new Map(); for (const x of S?.sessions || []) if (x && !x.demo && now - x.at < TRAINED_H * 36e5 && x.at <= now) for (const m of (o.muscles?.[x.ex] || []).slice(0, 1)) worked.set(m, (worked.get(m) || 0) + 1);
+  const top = [...worked].filter(([m]) => MUSCLE[m]).sort((a, b) => b[1] - a[1]).slice(0, 2); // the main muscle of each set
+  for (const [m] of top) out.push({ id: 'm-' + m.toLowerCase(), kind: 'worked', icon: 'worked', name: m, line: 'Trained in the last two days.', go: 'train', spots: MUSCLE[m] });
+  for (const r of o.results || []) if (r?.text) out.push({ id: r.id, kind: 'result', icon: r.id, name: { sleep: 'Sleep', brain: 'Brain', heart: 'Heart' }[r.id], line: r.text, go: { sleep: 'sleep', brain: 'brain', heart: 'vitals' }[r.id], spots: r.id === 'heart' ? [['chest', 0.09, 0.10]] : [['head', 0.10, 0.04, 0.07]] });
+  return out;
+}
+/** What Home draws: problems first; results stay in the list, because the rings beside the twin already show them. */
+export const onHome = list => list.filter(s => s.kind !== 'result').slice(0, MAX_ON_HOME);
+/** Plain words for what has not been checked. Never a warning, only a gap. */
+export function unchecked(S, o = {}) {
+  const has = new Set((o.results || []).filter(r => r?.text).map(r => r.id)), b = bodyFor(S), out = []; if (!has.has('sleep')) out.push('sleep'); if (!has.has('brain')) out.push('brain'); if (!has.has('heart')) out.push('heart');
+  if (!b.neutral) { if (!b.m.weightKg || !b.m.heightCm) out.push('height and weight'); if (!b.m.waistCm) out.push('waist'); } return out;
+}

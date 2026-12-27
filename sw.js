@@ -2,7 +2,7 @@
 // 22 Dec 2026 (docs/roadmap/reliability.md): app code is served from the installed build; a new build is fetched
 // whole in the background and takes over when the page says it is safe (was network-first, which downloaded the app
 // again on every open and could mix old and new files). Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v339';
+const CACHE = 'shred-qk-v340';
 const SHELL = [
   'js/build.js', 'js/launch-flags.js', // one build ID and the launch switches (R2, 18 Dec 2026)
   'js/studio-shell.js', // QK Studio preview gate (20 Dec 2026). css/studio.css, fonts/inter and img/studio are not
@@ -312,7 +312,7 @@ const SHELL = [
   'js/pair-session.js',
   'js/plan-ledger.js',
   'js/community/api.js', 'js/community/budget.js', 'js/community/challenge.js', 'js/community/change-review.js', 'js/community/club-accept.js', 'js/community/club-coach.js', 'js/community/club-ui.js', 'js/community/club.js', 'js/community/comeback.js', 'js/community/flags.js', 'js/community/goal.js', 'js/community/life-event.js', 'js/community/local-updates.js', 'js/community/plan-test.js', 'js/community/simplify.js', // 25 Dec 2026: community (brief 03); fetched only when a community switch is on
-  'js/decision.js', 'js/decision-ui.js', 'js/twin-coord.js', 'js/twin-consent.js', 'js/twin-adapters.js', 'js/twin-home.js', 'js/maternal-urgent.js', // 23 Dec 2026: one dated decision; the 45 → 20 minute sheet (master brief §06)
+  'js/decision.js', 'js/decision-ui.js', 'js/twin-coord.js', 'js/twin-consent.js', 'js/twin-adapters.js', 'js/twin-home.js', 'js/twin-fresh.js', 'js/twin-whatif.js', 'js/maternal-urgent.js', // 23 Dec 2026: one dated decision; the 45 → 20 minute sheet (master brief §06)
   'js/move-ui.js', 'js/skeleton3d.js', 'js/live-skeleton.js', 'js/live-skeleton-flags.js', 'js/live-skeleton-gl.js', 'js/live-skeleton-ui.js', 'js/live-skeleton-native.js', 'js/live-skeleton-replay.js', 'js/muscles3d.js', 'js/anatomy-4d.js', 'js/anatomy-viewer.js', 'js/anatomy-viewer-ui.js', 'js/gut.js', 'js/organs.js', 'js/organs3d.js', 'js/bowl.js', 'js/bowl-ui.js', 'js/gutguide.js', 'js/gutguide-ui.js', 'js/fooddepth.js', 'js/foodcam-ui.js', 'js/portion.js', 'js/replay-pose.js',
   'js/coach-move.js',
   'js/move-preview.js',
@@ -398,6 +398,11 @@ const SHELL = [
   'js/fit-ui-parts.js',
   'js/lg-lead.js',
   'js/lg-month.js',
+  'js/organ-results.js',
+  'js/organ-list-ui.js',
+  'js/lg-six.js',
+  'js/lg-six-ui.js',
+  'js/twin-home3d.js', 'js/twin-look.js', 'js/twin-store.js', 'js/twin-body.js', 'js/twin-body-gl.js', 'js/twin-face.js', 'js/twin-face-points.js',
   'js/lg-physical.js',
   'js/lg-phys-ui.js',
   'js/lg-ui.js',
@@ -655,6 +660,7 @@ const SHELL = [
   'vendor/wasm/vision_wasm_internal.js',
   'vendor/wasm/vision_wasm_internal.wasm',
   'models/pose_landmarker_lite.task',
+  'models/twin/body.bin', // the twin on Home (27 Dec 2026)
   'audio/cues/manifest.json',
   'audio/din/d0.wav',
   'audio/din/d1.wav',

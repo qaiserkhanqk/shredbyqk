@@ -40,7 +40,9 @@ export function renderScores(el, S, now = Date.now(), pre = null, meta = {}) {
   if (four === undefined && !lgWait) { lgWait = true; import('./longevity-ui.js').then(m => { lgMod = m; again(); }).catch(e => { console.warn('longevity rings', e); }).finally(() => { lgWait = false; }); }
   const top = four === undefined ? [['fit', 'Fitness Age'], ['bio', 'Biological Age'], ['met', 'Metabolic'], ['rec', 'Recovery']].map(([key, name]) => ({ key, name, attr: `data-lgring="${key}"`, mid: '', fill: 0, label: name }))
     : four ? four.map(r => ({ ...r, attr: `data-lgring="${r.key}"` })) : [own('fitness'), own('recovery')];
-  const list = [...top, own('sleep'), own('nutrition'), own('workout'), own('brain')].filter(Boolean);
+  // 27 Dec 2026 (QK): the daily four first (Nutrition, Workout, Sleep, Recovery), then the four long-term ones.
+  const isRec = r => r?.key === 'rec' || r?.key === 'recovery';
+  const list = [own('nutrition'), own('workout'), own('sleep'), top.find(isRec), ...top.filter(r => !isRec(r)), own('brain')].filter(Boolean);
   const act = document.activeElement, focused = el.contains(act) ? act?.dataset?.score || act?.id : null;
   el.innerHTML = `<div class="hs-grid" role="group" aria-label="Your scores">${list.map(ringHTML).join('')}</div>${meta.pending ? `<span class="small muted">${esc(meta.pending)}</span>` : ''}
     ${meta.standing || meta.cycle === 'on' ? `<div class="hs-links">${meta.standing ? `<button type="button" class="linkbtn small hs-standbtn" id="hsStandBtn" aria-expanded="${standOpen}" aria-controls="homeStanding">${esc(meta.standing)}</button>` : ''}${meta.cycle ? `<button type="button" class="linkbtn small" id="hsCycleBtn" data-go="cycle"${meta.cycle === 'on' ? '' : ' hidden'}>Cycle</button>` : ''}</div>` : ''}`;
@@ -49,6 +51,11 @@ export function renderScores(el, S, now = Date.now(), pre = null, meta = {}) {
     const lg = e.target.closest('[data-lgring]'); if (lg) { lgMod?.openFromHome(lg.dataset.lgring); document.querySelector('.tabs [data-tab=longevity]')?.click(); setTimeout(() => { const h = document.querySelector('#lgFour h2'); h?.setAttribute('tabindex', '-1'); h?.focus({ preventScroll: true }); }, 60); }
   };
   if (focused) (el.querySelector(`[data-score="${focused}"]`) || el.querySelector('#' + focused))?.focus({ preventScroll: true });
+}
+/** Sleep and brain results the member already has, in words, for the twin's list (js/twin-home3d.js). Same tiles as the rings. */
+export function ownResults(S, pre, now = Date.now()) {
+  let br = {}; try { br = brainScore(S, now) || {}; } catch { /* no result */ } const by = new Map(scoreTiles(pre || {}, br, S).map(t => [t.key, t])), v = k => by.get(k)?.value ?? null, hr = (S.vitals || []).filter(x => x?.kind === 'hr' && +x.bpm > 0).at(-1);
+  return [v('sleep') != null && { id: 'sleep', text: `${v('sleep')} h` }, v('brain') != null && { id: 'brain', text: `Your last score: ${by.get('brain').text}` }, hr && { id: 'heart', text: `Last pulse: ${Math.round(hr.bpm)} a minute` }].filter(Boolean);
 }
 /** The compact My standing link: shown when competition is on; names the weekly rank only when it is current. */
 export function standingLink(st) {

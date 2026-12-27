@@ -69,6 +69,11 @@
       <span class="orb-slot" data-size="44" id="heroOrb"></span>
       <div><span class="eyebrow" id="dateLine"></span><h1 class="display h1" id="hello">Welcome.</h1><span class="prayer-line small" id="prayerLine" hidden></span></div>
     </div>
+    <!-- 27 Dec 2026 (QK: the member's own twin at the centre of Home). The twin (js/twin-home3d.js) with the score rings on
+         both sides (js/scoreview.js): the four daily ones left, the four long-term ones right. It replaces the score card
+         that stood under the action. On a hold day js/app.js puts the action above it. -->
+    <div class="tw-home" id="twinHome"><div class="tw-stage" id="twinStage"></div>
+    <section class="home-score" id="scoreCard" aria-label="Your measures"></section></div>
     <!-- 3. One current action. Right after an action, a receipt takes its place for a while (js/receipt.js). -->
     <div class="card stack home-receipt" id="homeReceipt" role="status" hidden></div>
     <!-- Quick-start card (js/quickstart-ui.js): today's choice, Why this?, Change, Undo. -->
@@ -86,8 +91,6 @@
        <div class="tcal home-cal" id="homeCal" hidden></div>
        <!-- Decide later (17 Dec 2026): the plan waiting on this phone, one tap from Home (js/app.js renderObFinish). -->
        <button type="button" class="linkbtn" id="obFinishSetup" hidden>Finish setting up your plan</button>
-    <!-- 4. The compact measures strip, "All scores" and the My standing link (js/scoreview.js renderScores). -->
-    <section class="card stack home-score" id="scoreCard" aria-label="Your measures"></section>
     <!-- My standing, on request: competition points and rank, this week and this month, never mixed with health scores. -->
     <section class="card stack home-standing" id="homeStanding" hidden></section>
     <!-- First-day tour: under the one next action, never above it (UX & retention brief P0 §2, 16 Dec 2026). -->

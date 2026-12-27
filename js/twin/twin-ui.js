@@ -151,7 +151,7 @@ function render(host, body, controller) {
   const lastGroups = [...ctx.sessions].reverse().find(s => s.groups.length)?.groups || [];
   const opts = {
     coaching: coaching(host, ctx.sessions, ctx.day), anatomy: anatomyFor(host, ctx.sessions), replayWhy: MOVE_WHY,
-    onNav: id => { close(); if (id === 'brain') wanted = Date.now(); host.go(id); }, // 'brain' is only ever the practice shortcut
+    onNav: id => { close(); if (id === 'organs') { globalThis.__qkLgView = 'organs'; return host.go('longevity'); } if (id === 'brain') wanted = Date.now(); host.go(id); }, // 'brain' is only ever the practice shortcut
     onAnatomy: id => {
       if (id === 'rehab') { const r = host.rehab?.(); return r ? host.openAnat({ feature: 'rehab', joint: r.area, side: r.side }) : undefined; }
       if (id === 'muscles') return host.openAnat({ feature: 'gym', muscles: lastGroups.map(g => (g === 'Arms' ? 'Biceps' : g)) });

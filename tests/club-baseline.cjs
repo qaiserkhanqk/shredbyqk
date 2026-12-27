@@ -4,6 +4,9 @@
 //
 //   node tests/club-baseline.cjs                 compare with docs/community/baseline/baseline-<engine>.json (fails on any difference)
 //   CLUB_BASELINE=write node tests/club-baseline.cjs    record it (done once, on the clean base; do not re-record to make a failure pass)
+//   27 Dec 2026: recorded again after QK's approved redesign of Home and Training (rings, twin, folds, version 340). Compared
+//   word by word with the version 332 record first: no community word, storage key or request is new; only Home's and
+//   Training's own words, cards and buttons, and which files load at start (fewer), changed.
 //   CLUB_SHOTS=1 …                               also save small screenshots beside it
 //   E2E_BROWSER=webkit …                         the same in WebKit
 // Synthetic members only; every remote call is stubbed (tests/lib/journeys.cjs), the clock is fixed, 375 × 667.

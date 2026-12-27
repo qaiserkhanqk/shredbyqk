@@ -1,5 +1,5 @@
 // The new flow with real taps (QK approved it, 27 Dec 2026): one main goal, anything else, one week, one thing today;
-// then "+ Add" and "Change goal" on Training. Five people, each in their own browser page, run together.
+// then "+ Add" and "Change goal" on Training. Five people, each in their own browser page, two at a time (Home now draws a 3D body, in software here).
 // Run: node tests/signup-flow-ui.cjs
 process.env.SHRED_DEFAULT_FLAGS = '1'; // the short sign-up, as clients see it
 const { launch } = require('./browser.cjs');
@@ -23,8 +23,8 @@ let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(
     try { await start(); await go({ p, t, text, S, health, use }); } catch (e) { check(`${name}: run`, false, e.message.split('\n')[0]); }
     await c.close();
   }
-  await Promise.all([
-    person('no injury', 320, async ({ p, t, text, S, health, use }) => {
+  const jobs = [
+    () => person('no injury', 320, async ({ p, t, text, S, health, use }) => {
       await t('#obAreas [data-main=muscle]', '[data-faddgo]', '#obDaysN [data-daysn="4"]', '#obTrainNext'); await health();
       const plan = await text('#obPlan'); check('no injury: the plan names the goal and the days', /Build muscle/.test(plan) && /4 days a week/.test(plan) && !/working around/i.test(plan), plan);
       await use(); check('no injury: Home says today\'s workout', /today's workout/i.test(await text('#todayCard')), await text('#todayCard'));
@@ -41,7 +41,7 @@ let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(
       check('Change goal: one HYROX plan, the race date kept, football still fixed', s2.hybrid?.run?.goal === 'hyrox' && s2.hybrid.race?.date === '2027-02-20' && s2.hybrid.prefs.fixed.length === 2 && s2.profile.goal === 'hybrid', JSON.stringify(s2.hybrid));
       await t('.tabs [data-tab=today]'); await p.waitForTimeout(300); check('Change goal: Home says the new week starts tomorrow', /starts tomorrow/i.test(await text('#todayCard')), await text('#todayCard'));
     }),
-    person('sore back', 390, async ({ p, t, text, S, health, use }) => {
+    () => person('sore back', 390, async ({ p, t, text, S, health, use }) => {
       await t('#obAreas [data-main=muscle]', '[data-fadd=hurts]', '[data-faddgo]', '[data-fhurt="Lower back"]');
       check('sore back: the safety questions come before the week, with no way to train past them', !(await p.isVisible('#obTrain')) && !(await p.$('#obHurtBox [data-fkeep]')) && (await p.$$('#obHurtBox [data-pcq]')).length >= 5);
       await t('[data-pcnone]'); check('sore back: clear answers say training can go on', /You can still train/.test(await text('#obHurtBox')));
@@ -51,7 +51,7 @@ let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(
       check('sore back: Home goes to the workout; no question asked twice', /today's workout/i.test(await text('#todayCard')), await text('#todayCard'));
       await t('.tabs [data-tab=train]'); check('sore back: Training says what it works around', /Working around: lower back/.test(await text('#flowRow')), await text('#flowRow'));
     }),
-    person('warning sign', 390, async ({ p, t, text, S, health, use }) => {
+    () => person('warning sign', 390, async ({ p, t, text, S, health, use }) => {
       await t('#obAreas [data-main=lose]', '[data-fadd=hurts]', '[data-faddgo]', '[data-fhurt="Lower back"]', '[data-pcq="1"]');
       check('warning sign: a clear stop and what to do, no Keep training', /Get emergency help now/.test(await text('#obHurtBox')) && !(await p.$('#obHurtBox [data-fkeep]')), await text('#obHurtBox'));
       await t('[data-fgo]', '#obTrainNext'); // the health step's exercise check is already held, so it is answered with Next
@@ -60,12 +60,12 @@ let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(
       await use(); const home = await text('#todayCard'); check('warning sign: Home holds training', !/today's workout/i.test(home.split('.')[0]) && /checked/i.test(home), home);
       await p.evaluate(() => window.__shred.tab('train')); await p.waitForTimeout(300); check('warning sign: no workout can be started from Training', !(await p.isVisible('#hwStart')) || await p.evaluate(() => { const x = document.querySelector('#hwStart'); return x.disabled || !/start workout/i.test(x.textContent); }), await text('#hwStart'));
     }),
-    person('rehab only', 390, async ({ p, t, text, S, health, use }) => {
+    () => person('rehab only', 390, async ({ p, t, text, S, health, use }) => {
       await t('#obAreas details summary', '#obAreas [data-main=rehab]', '[data-fhurt="Knee"]'); check('rehab only: no gym questions', !(await p.isVisible('#obTrain'))); await health(); await use(); await p.waitForTimeout(700);
       check('rehab only: opens Rehab, on its safety questions', await p.evaluate(() => document.querySelector('.screen.on')?.id) === 'rehab');
       await p.evaluate(() => { try { window.__shred.closeSheet?.(); } catch {} window.__shred.tab('today'); }); await p.waitForTimeout(300); check('rehab only: Home never offers a gym workout', /recovery plan|rehab/i.test(await text('#todayCard')) && !/Mass|Full body/.test(await text('#todayCard')), await text('#todayCard'));
     }),
-    person('HYROX and football', 390, async ({ p, t, text, S, health, use }) => {
+    () => person('HYROX and football', 390, async ({ p, t, text, S, health, use }) => {
       await t('#obAreas [data-main=sport]', '[data-fsport=hyrox]', '[data-fdiv=pro]', '#obRaceNext', '[data-fadd=play]', '[data-fadd=fat]', '[data-faddgo]', '[data-fos="0:football"]', '[data-fod="0:1"]', '[data-fod="0:3"]', '[data-fod="0:5"]', '[data-fogo]', '#obDaysN [data-daysn="4"]', '#obTrainNext');
       check('too much: says so, with one button that fixes it', /Too much for one week/.test(await text('#obTrainErr')) && await p.isVisible('#obTrain'), await text('#obTrainErr'));
       await t('[data-fdrop]', '#obTrainNext'); await health(); check('HYROX: the plan says HYROX, 3 days', /HYROX, 3 days a week/.test(await text('#obPlan')), await text('#obPlan'));
@@ -73,7 +73,8 @@ let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(
       check('HYROX: one 12-week plan, three football days fixed, eating for fat loss', s.hybrid.run.goal === 'hyrox' && s.hybrid.run.planWeeks === 12 && s.hybrid.prefs.fixed.length === 3 && s.profile.dietGoal === 'lose', JSON.stringify([s.hybrid, s.profile.dietGoal]));
       check('HYROX: a football day is not called a rest day', /Football today/.test(await text('#todayCard')), await text('#todayCard'));
     }),
-  ]);
+  ];
+  const lane = async () => { while (jobs.length) await jobs.shift()(); }; await Promise.all([lane(), lane()]);
   check('no page errors', !errs.length, errs.join(' | ')); await b.close();
   console.log(fails ? `signup-flow-ui: ${fails} FAILED` : 'signup-flow-ui: all pass'); process.exit(fails ? 1 : 0);
 })();

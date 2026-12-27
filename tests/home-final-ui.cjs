@@ -60,11 +60,13 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
       // measures strip (#scoreCard); My standing stays hidden until asked for (see B0). The tile, panel and focus checks
       // below are unchanged; they open "All scores" first.
       const pri = l.order.indexOf('todayCard') >= 0 ? l.order.indexOf('todayCard') : l.order.indexOf('qkToday');
-      check('A2 then the date and ONE primary card, with the measures strip after it and no standing until asked', pri === 1 && l.order.indexOf('scoreCard') > pri && !l.order.includes('homeStanding') && await p.evaluate(() => { const d = document.querySelector('#dateLine'), c = document.querySelector('#faithCard'); return !!d?.textContent && d.getBoundingClientRect().top > c.getBoundingClientRect().top; }), l.order.join());
+      // 27 Dec 2026 (QK: the member's own twin at the centre of Home, with the score rings beside it): deliberate order change.
+      // #twinHome holds #scoreCard and comes before the one action; on a phone under 700 px tall the action still comes first.
+      check('A2 then the date, the twin with the rings, and ONE primary card, and no standing until asked', l.order.indexOf('twinHome') === 1 && pri === 2 && !l.order.includes('homeStanding') && await p.evaluate(() => { const d = document.querySelector('#dateLine'), c = document.querySelector('#faithCard'); return !!d?.textContent && d.getBoundingClientRect().top > c.getBoundingClientRect().top; }), l.order.join());
       check('A3 one primary card', ['todayCard', 'qkToday'].filter(id => l.order.includes(id)).length === 1, l.order.join());
       check('A4 the Arabic name is marked Arabic and right-to-left', await p.evaluate(() => { const a = document.querySelector('#faithCard .ar'); return a?.getAttribute('dir') === 'rtl' && a?.getAttribute('lang') === 'ar'; }));
       const tiles = await p.$$eval('#scoreCard [data-score]', els => els.map(e => ({ k: e.dataset.score, label: e.getAttribute('aria-label'), text: e.textContent.replace(/\s+/g, ' ').trim(), h: Math.round(e.getBoundingClientRect().height) })));
-      check('A5 eight score rings, all on Home, nothing to open first', tiles.map(t => t.k).join() === 'fit,bio,met,rec,sleep,nutrition,workout,brain', tiles.map(t => t.k).join());
+      /* 27 Dec 2026 (QK): the daily four first */ check('A5 eight score rings, all on Home, nothing to open first', tiles.map(t => t.k).join() === 'nutrition,workout,sleep,rec,fit,bio,met,brain', tiles.map(t => t.k).join());
       check('A6 a new member sees dashes, never 0, and each tile says "no data" to a screen reader', tiles.every(t => /[+?–]|0\/[35]/.test(t.text) && !/^0\b(?!\/[35])/.test(t.text) && /no data yet|no estimate yet|: —\. \S|0 of 3/i.test(t.label) && !/\b0\b(?! of [35])/.test(t.label)), JSON.stringify(tiles.slice(0, 3)));
       check('A7 Sleep is labelled as duration for screen readers', /Sleep duration/.test(tiles.find(t => t.k === 'sleep')?.label || ''));
       check('A8 every tile is at least 44 px tall', tiles.every(t => t.h >= 44), tiles.map(t => t.h).join());
@@ -177,7 +179,7 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
       await toHome(p);
       const l = await layout(p);
       // 19 Dec 2026 (journey brief): was 'faithCard,scoreCard,homeStanding'. Now the daily name, one action, then the strip.
-      check(`F ${v.tag}: daily name first, then one action, then the measures strip`, l.order[0] === 'faithCard' && ['todayCard', 'qkToday'].includes(l.order[1]) && l.order.indexOf('scoreCard') > 1 && !l.order.includes('homeStanding'), l.order.slice(0, 5).join());
+      /* 27 Dec 2026: the twin first, except on a short phone */ check(`F ${v.tag}: daily name first, then the twin with the rings and the one action`, l.order[0] === 'faithCard' && ['todayCard', 'qkToday'].includes(l.order[v.h < 700 ? 1 : 2]) && (v.h < 700 ? l.order.indexOf('twinHome') > 1 : l.order[1] === 'twinHome') && !l.order.includes('homeStanding'), l.order.slice(0, 5).join());
       check(`F ${v.tag}: no sideways scroll`, l.overflow <= 1, String(l.overflow));
       check(`F ${v.tag}: Home and tab targets at least 44 px`, l.small.length === 0, l.small.slice(0, 4).join(' | '));
       if (!v.scale && v.h >= 800) check(`F ${v.tag}: the primary action is on the first screen`, await p.evaluate(h => { const b = [...document.querySelectorAll('#todayCard button.cta, #qkToday button.cta')].find(x => !x.hidden && x.getBoundingClientRect().height > 0); return !!b && b.getBoundingClientRect().bottom <= h - 56; }, v.h));

@@ -71,7 +71,12 @@ export function organView(organ, { bloods = [], flags = ORGAN_FLAGS } = {}) {
  * Dates are local sample days (saved at noon), including today's date before noon. The report reader starts at 1990.
  */
 export function savedOrganResults(organ, bloods, { flags = ORGAN_FLAGS, now = Date.now() } = {}) {
-  if (!canShow(organ, flags) || !Array.isArray(bloods) || !Number.isSafeInteger(now) || !Number.isFinite(new Date(now).getTime())) return [];
+  return canShow(organ, flags) ? savedOrganEntries(organ, bloods, { now }).map(x => x.row).sort((a, b) => b.date.localeCompare(a.date)) : [];
+}
+/** The same rows with the saved entry each came from (27 Dec 2026). Used by js/organ-results.js, which also serves organs
+ *  that have no 3D model. The checks are the same for both, so a result is either usable everywhere or nowhere. */
+export function savedOrganEntries(organ, bloods, { now = Date.now() } = {}) {
+  if (!Array.isArray(bloods) || !Number.isSafeInteger(now) || !Number.isFinite(new Date(now).getTime())) return [];
   const today = dayKey(now), year = new Date(now).getFullYear(), out = [];
   for (const b of usableLog(bloods)) {
     if (!validEntry(b) || !Object.hasOwn(RESULT_LINKS, b.id) || !RESULT_LINKS[b.id].organs.includes(organ)) continue;
@@ -87,7 +92,7 @@ export function savedOrganResults(organ, bloods, { flags = ORGAN_FLAGS, now = Da
     if (!['', '<', '>', '<=', '>=', '≤', '≥'].includes(q)) continue;
     const via = b.via === 'typed' ? 'Typed in by you' : 'Confirmed report';
     const source = typeof b.source === 'string' && b.source.trim() ? ' · ' + b.source.trim() : '';
-    out.push({ name: m.name, value: b.value, unit: b.unit, q, date, source: via + (b.edited ? ' · edited' : '') + source });
+    out.push({ entry: b, row: { name: m.name, value: b.value, unit: b.unit, q, date, source: via + (b.edited ? ' · edited' : '') + source } });
   }
-  return out.sort((a, b) => b.date.localeCompare(a.date));
+  return out;
 }

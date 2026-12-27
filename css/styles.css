@@ -3787,3 +3787,32 @@ html .app .hs-metric { border: 0 !important; background: none !important; box-sh
 .flow-row .linkbtn { min-height: 44px; text-align: start; }
 .flow-btns { display: flex; gap: 8px; flex: 1 1 auto; }
 .flow-btns .ghost { flex: 1 1 0; min-height: 44px; }
+
+/* The member's twin at the centre of Home (27 Dec 2026, js/twin-home3d.js): four rings each side, the twin between. */
+.tw-home { position: relative; --tw-h: clamp(18.5rem, 36.5svh, 27rem); } /* today's button stays on the first screen (tests/home-first-screen.cjs) */
+.tw-home #scoreCard { padding: 0; background: none; border: 0; box-shadow: none; pointer-events: none; }
+.tw-home #scoreCard > * { pointer-events: auto; }
+.tw-home #scoreCard > .hs-grid { display: grid; grid-template-columns: 4.7rem 4.7rem; grid-template-rows: repeat(4, auto); align-content: space-between; grid-auto-flow: column; justify-content: space-between; gap: 2px; min-height: var(--tw-h); pointer-events: none; }
+.tw-home .hs-grid > .hs-metric { pointer-events: auto; z-index: 1; }
+.tw-stage { position: absolute; inset: 0 3.6rem auto; height: var(--tw-h); }
+.tw-stage::before { content: ''; position: absolute; inset: 4% -8% 0; background: radial-gradient(closest-side, rgba(var(--accent-rgb), .16), transparent); pointer-events: none; }
+.tw-open { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: none; display: grid; place-items: center; touch-action: pan-y; cursor: pointer; }
+.tw-open:focus-visible { outline: 2px solid var(--accent); border-radius: 18px; }
+.tw-canvas, .tw-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; animation: rise .5s ease; }
+.tw-outline { height: 84%; fill: var(--surface-2); stroke: var(--line); }
+.tw-open:has(.tw-canvas, .tw-still) .tw-outline, .tw-open:has(.tw-canvas) .tw-still { display: none; }
+.tw-tags { position: absolute; inset: 0; pointer-events: none; }
+.tw-tag { position: absolute; transform: translate(-50%, -50%); min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text); display: grid; justify-items: center; align-content: center; gap: 2px; pointer-events: auto; font: inherit; cursor: pointer; }
+.tw-tag i, .tw-list i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #14161a; color: #ffb547; border: 1.5px solid currentColor; }
+.tw-tag i svg, .tw-list i svg { width: 15px; height: 15px; }
+[data-kind="care"] > i { color: #ff7a6b; } [data-kind="worked"] > i { color: #5fd3ca; } [data-kind="result"] > i { color: #9dbbff; }
+.tw-tag span { font-size: .72rem; font-weight: 700; padding: 1px 7px; border-radius: 9px; background: rgba(12, 14, 18, .78); color: #fff; white-space: nowrap; }
+.tw-big { height: min(48vh, 420px); border-radius: 18px; background: radial-gradient(closest-side, rgba(var(--accent-rgb), .14), transparent); } .tw-big canvas { width: 100%; height: 100%; display: block; touch-action: pan-y; }
+.tw-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tw-list button { width: 100%; min-height: 48px; display: flex; gap: 12px; align-items: center; text-align: start; border: 0; background: none; color: inherit; font: inherit; padding: 4px 0; cursor: pointer; }
+.tw-list button > span { display: grid; } .tw-time { display: flex; align-items: center; gap: 10px; } .tw-time input { flex: 1; min-height: 44px; } .tw-neutral { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.tw-home .hs-links { margin: -8px 0 -14px; justify-content: center; }
+.tw-home .hs-metric { min-height: 0; gap: 4px; padding: 0; } .tw-home .hs-metric .hs-ring { width: 54px; height: 54px; }
+@media (max-height: 740px) { .tw-home .hs-metric { gap: 2px; } .tw-home .hs-metric .hs-ring { width: 46px; height: 46px; } }
+#twinHome + #homeReceipt ~ .today-card { padding-top: 12px; }
+.tw-home .hs-word { margin-top: 0; }

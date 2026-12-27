@@ -12,12 +12,14 @@ const files = readdirSync('js').filter(f => f.endsWith('.js'));
 // check is stricter than before: importing that module now counts as reading Longevity data too. New readers: the member's
 // own Fitness Age screen (js/fitage-ui.js) and the restore step (js/backup-ui.js), which only carries deletions over.
 // Same day: the page's leading action, the private month and the guided check read it on the member's own screen only.
-const ALLOWED = new Set(['lg-lead.js', 'lg-month.js', 'lg-physical.js', 'lg-phys-ui.js', 'lg-history.js', 'fitage-ui.js', 'backup-ui.js', 'lg-core.js', 'lg-model.js', 'lg-ui.js', 'lg-flags.js', 'longevity-ui.js', 'ownerpreview.js', 'exercise-safety.js']);
+// 27 Dec 2026, deliberate addition (six-month Twin brief, section 5): the six-month plan and its screen, on the member's own
+// Longevity page only. Importing js/lg-six.js now counts as reading Longevity data, so the check is stricter than before.
+const ALLOWED = new Set(['lg-six.js', 'lg-six-ui.js', 'lg-lead.js', 'lg-month.js', 'lg-physical.js', 'lg-phys-ui.js', 'lg-history.js', 'fitage-ui.js', 'backup-ui.js', 'lg-core.js', 'lg-model.js', 'lg-ui.js', 'lg-flags.js', 'longevity-ui.js', 'ownerpreview.js', 'exercise-safety.js']);
 for (const f of files) {
   const src = readFileSync('js/' + f, 'utf8');
   // 22 Dec 2026: js/lg-core.js is pure formulas (no stored data), so any file may import it (the weekly Recovery score
   // in js/scores.js does). Reading the stored inputs (S.lg) or the model/screen modules stays restricted.
-  const uses = /from '\.\/lg-(model|ui|flags|history|lead|month|physical|phys-ui)\.js'|\bS\.lg\b|\bX\.S\.lg\b|\.lg\?\./.test(src);
+  const uses = /from '\.\/lg-(model|ui|flags|history|lead|month|physical|phys-ui|six|six-ui)\.js'|\bS\.lg\b|\bX\.S\.lg\b|\.lg\?\./.test(src);
   if (uses) check(`${f} may use Longevity data`, ALLOWED.has(f), f);
 }
 { const S = { profile: { sex: 'male', age: 43 }, fitage: [] }, H = await import('../js/lg-history.js'); H.saveFit(S, { age: 43, waistCm: 87, rhr: 65, rhrProtocol: 'seated-rest', activity: { pick: 'neither' } });

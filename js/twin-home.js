@@ -12,6 +12,7 @@
 // What it never shows: a score, a body-part risk colour, a blood value, a cycle date or another member's anything.
 import * as D from './decision.js';
 import * as TWC from './twin-consent.js';
+import { freshRows, AREAS } from './twin-fresh.js';
 import { accountOf } from './barrier.js';
 import { DEPT_NAME, makeDispatcher } from './twin-coord.js';
 
@@ -37,7 +38,7 @@ export const ROUTES = Object.freeze({ 'open-training': { go: 'train', action: 's
 const STATE_WORD = Object.freeze({ proposed: 'To do', 'awaiting-input': 'Waiting for you', accepted: 'Chosen', active: 'In progress', completed: 'Done', declined: 'Not today', deferred: 'Later', blocked: 'Held back today', cancelled: 'Cancelled', expired: 'Ended', superseded: 'Replaced' });
 const when = (at, now) => { if (!Number.isFinite(at)) return ''; const m = Math.round((now - at) / 60e3); return m < 2 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
 
-export function whyHTML(w, { now = Date.now(), permission = null, asked = false, changes = [], editing = false, waiting = false } = {}) {
+export function whyHTML(w, { now = Date.now(), permission = null, asked = false, changes = [], editing = false, waiting = false, fresh = [] } = {}) {
   if (!w) return '<h2 class="display h2">Why today?</h2><p class="small" style="margin:0">Today\'s plan could not be read. Close and reopen the app.</p>';
   const head = w.restricted ? 'Training is off today' : (w.next?.label || 'Today');
   const tasks = w.tasks.filter(t => !['superseded', 'cancelled'].includes(t.state));
@@ -48,6 +49,9 @@ export function whyHTML(w, { now = Date.now(), permission = null, asked = false,
   };
   const deps = w.departments.map(d => `<li><b>${esc(d.name)}</b>${d.updatedAt ? ` <span class="muted small">· ${esc(when(d.updatedAt, now))}</span>` : ''}<br><span class="small">${esc([...d.facts, ...d.offered, ...d.waiting, ...d.missing].join(' · ') || d.line)}</span>${d.facts.length || d.offered.length || d.waiting.length ? `<br><span class="muted small">${esc(d.line)}</span>` : ''}</li>`).join('');
   const ch = changes.length ? `<h3 class="eyebrow" style="margin:0">What changed today</h3><ul class="small" style="margin:0;padding-left:18px">${changes.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : '';
+  // 27 Dec 2026 (six-month Twin brief, section 1): dates and sources of what the Twin may use. No total, nothing owed.
+  const dayText = d => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const upToDate = fresh.length ? `<details id="twFresh"><summary class="small"><b>What's up to date?</b></summary><ul class="small" style="list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px">${fresh.map(r => `<li data-fresh="${r.id}" data-state="${r.state}"><b>${esc(r.name)}</b> <span class="muted">${r.state === 'none' ? 'Nothing yet' : `<span>${r.state === 'today' ? 'Today' : esc(dayText(r.day))}</span>${r.state === 'old' ? ' · <span>Out of date</span>' : ''} · <span>${esc(r.source)}</span>`}</span>${r.add ? ` <button type="button" class="linkbtn" data-tw="add:${r.id}">${esc(r.add.label)}</button>` : ''}</li>`).join('')}</ul></details>` : '';
   const cats = TWC.CATEGORIES.map(c => `<label class="small" style="display:flex;gap:8px;align-items:flex-start;min-height:44px"><input type="checkbox" data-tw-cat="${c.id}" ${permission?.cats?.[c.id] ? 'checked' : ''}><span><b>${esc(c.label)}</b><br><span class="muted">${esc(c.uses)}</span></span></label>`).join('');
   const consent = editing
     ? `<p class="small" style="margin:0">${esc(TWC.PLAN_CONSENT_TEXT)}</p><div class="stack" role="group" aria-label="What your Twin may use">${cats}</div>
@@ -63,6 +67,7 @@ export function whyHTML(w, { now = Date.now(), permission = null, asked = false,
     ${ch}
     ${tasks.length ? `<h3 class="eyebrow" style="margin:0">Today's plan</h3><ul class="tw-tasks" style="list-style:none;margin:0;padding:0;display:grid;gap:10px">${tasks.map(taskRow).join('')}</ul>` : '<p class="muted small" style="margin:0">Nothing else is planned today.</p>'}
     ${deps ? `<details><summary class="small"><b>What each part of the app said</b></summary><ul class="small" style="margin:8px 0 0;padding-left:18px;display:grid;gap:8px">${deps}</ul></details>` : ''}
+    ${upToDate}
     ${w.changes.length ? `<details><summary class="small"><b>What would change this</b></summary><ul class="small" style="margin:8px 0 0;padding-left:18px">${w.changes.map(c => `<li>${esc(c)}</li>`).join('')}</ul></details>` : ''}
     <h3 class="eyebrow" style="margin:0">Joined-up planning</h3>${consent}
     <p class="muted small" style="margin:0">This is your plan for today, not a medical assessment.</p></div>`;
@@ -96,7 +101,7 @@ const view = (editing = false) => {
   const d = X.decision(), w = D.forWhy(d), S = X.S(); stepShown = stepKey(d);
   // forWhy leaves the operation out of each task on purpose; the route is looked up from the decision itself.
   if (w && d) w.tasks = w.tasks.map(t => ({ ...t, op: d.tasks.find(x => x.id === t.id)?.op || null }));
-  return whyHTML(w, { now: Date.now(), permission: TWC.permission(S), asked: TWC.planAsked(S), changes: X.changes?.() || [], editing, waiting: unstored });
+  return whyHTML(w, { now: Date.now(), permission: TWC.permission(S), asked: TWC.planAsked(S), changes: X.changes?.() || [], editing, waiting: unstored, fresh: freshRows(S, { now: Date.now(), permission: TWC.permission(S) }) });
 };
 export function openWhy() {
   if (!X) return false;
@@ -116,6 +121,7 @@ function onClick(e) {
     const [how, say] = LOG_AT[d.primary.go] || LOG_AT.train; X.closeSheet(); X.toast(say);
     return how === 'see' ? X.see?.(`#${d.primary.go}`) : X.go(LOG_AT[d.primary.go] ? d.primary.go : 'train');
   }
+  if (act === 'add') { const a = AREAS.find(x => x.id === arg)?.add; if (!a) return; X.closeSheet(); return a.go ? X.go(a.go) : X.see?.(a.see); }
   if (act === 'consent-edit') return draw(view(true));
   if (act === 'consent-save' || act === 'consent-off') {
     const picked = act === 'consent-off' ? [] : [...document.querySelectorAll('#rsheetBody [data-tw-cat]:checked')].map(x => x.dataset.twCat);

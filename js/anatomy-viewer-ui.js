@@ -5,6 +5,8 @@
 //
 // Draws with the existing renderer (js/skeleton3d.js createRenderer) on a still reference pose. Only redraws when
 // something changes (no animation loop), and gives the GPU back on close (destroy → loseContext).
+import { organResults } from './organ-results.js';
+import { testsHTML } from './organ-list-ui.js';
 import { createRenderer, loadSkeleton, solveFromAngles, cameraFor, toScreen, deviceLod, parseGLB, ATTRIBUTION } from './skeleton3d.js';
 import { loadMuscles } from './muscles3d.js';
 import { ensureCss, esc } from './move-ui.js';
@@ -32,7 +34,7 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
   // 18 Dec 2026: organs are parts you can select (tap or list), each with what it does and, for the gut, which foods help.
   const organItems = organList.map(o => ({ id: 'organ:' + o, name: ORGAN_ASSETS[o].name, layer: 'organ', region: 'organs', organ: o }));
   const gut = ctx.feature === 'gut' && organsOn;
-  if (gut) Object.assign(start, { title: 'Your gut', layer: 'combined', focus: 'W:lumbar', zoom: 2.1, targets: null, isolate: null, select: organList.includes(ctx.organ) ? 'organ:' + ctx.organ : null, note: 'Reference anatomy, not a picture of your organs.' });
+  if (gut) Object.assign(start, { title: ctx.title || 'Your gut', layer: 'combined', focus: 'W:lumbar', zoom: 2.1, targets: null, isolate: null, select: organList.includes(ctx.organ) ? 'organ:' + ctx.organ : null, note: 'Reference anatomy, not a picture of your organs.' });
   const st = { layer: start.layer, alpha: 1, sel: start.select, isolate: !!start.isolate, yaw: 0, pitch: 8, zoom: start.zoom || 1, pan: [0, 0], q: '', organs: gut };
   let focusAt = null, startFocus = null; // the joint the camera looks at (rehab), set once the pose is solved
   const ac = new AbortController(), on = (el, ev, fn, o = {}) => el.addEventListener(ev, fn, { ...o, signal: ac.signal });
@@ -103,16 +105,8 @@ export function openAnatomy(ctx, { doc = globalThis.document, S = {}, lib = {}, 
     fold.ontoggle = () => {
       rows.replaceChildren();
       if (!fold.open || !fold.isConnected || dead || st.report || st.sel !== 'organ:' + organ) return;
-      const results = savedOrganResults(organ, S?.longevity?.bloods, { flags });
-      if (!results.length) { rows.textContent = 'No confirmed results to show.'; return; }
-      for (const r of results) {
-        const line = doc.createElement('p'), origin = doc.createElement('small');
-        line.textContent = r.name + ' · ' + r.q + r.value + ' ' + r.unit;
-        origin.className = 'av-muted';
-        origin.textContent = r.date + ' · ' + r.source;
-        line.append(doc.createElement('br'), origin);
-        rows.append(line);
-      }
+      // 27 Dec 2026: the same text the Organs screen shows (js/organ-list-ui.js): trend, source, corrections, one ID each.
+      rows.innerHTML = savedOrganResults(organ, S?.longevity?.bloods, { flags }).length ? testsHTML(organResults(organ, S, { flags })) : 'No confirmed results to show.';
     };
     $('.av-info').append(fold);
   }

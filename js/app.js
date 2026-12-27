@@ -13,6 +13,7 @@ import * as REL from './reliability.js'; // 22 Dec 2026: save and load notices (
 import * as SD from './signup-draft.js';
 import * as TWA from './twin-adapters.js'; // 25 Dec 2026 (Digital Twin brief): what each department hands to today's decision
 import * as TWC from './twin-consent.js'; // the separate, optional choice for joined-up planning
+import * as TW3 from './twin-home3d.js'; // the member's own twin at the centre of Home (27 Dec 2026)
 import * as TWH from './twin-home.js'; // "Why today?": the Twin's account of today's one decision
 import { syncSensesUrgent as twSyncSenses } from './senses.js'; // 25 Dec 2026 (Twin brief): urgent holds are re-read once at start
 import { syncMaternalUrgent as twSyncMaternal } from './maternal-urgent.js';
@@ -284,7 +285,7 @@ import * as goalW from './goalweight.js';
 import * as routineMod from './routine.js';
 import * as OUT from './eatout.js';
 import { enablePush, dropPush } from './push.js';
-import { renderScoreCard } from './scoreview.js';
+import { renderScoreCard, ownResults } from './scoreview.js';
 import { allScores } from './scores.js';
 import { weekScore } from './leaderboard.js';
 import { initChat, checkReplies, renderCard as renderChatCard, openAssistant } from './chatui.js';
@@ -1496,6 +1497,7 @@ function renderHomeScore() {
   });
   // "Was this useful?" only after a real win today and once the member has opened their wins (a meaningful moment,
   // not on the collapsed card, which must stay short), at most once every 14 days (brief §8).
+  paintTwinHome();
   askFb();
   function askFb() { const box = $('#homeWins') || el; if (line.count > 0 && hsWinsOpen && !box.querySelector('.fb-ask')) safe('feedback', () => mountFeedback(box, S, 'home_wins', { save: persist, question: 'Were today\'s wins useful to see?' })); }
 }
@@ -1517,6 +1519,7 @@ function anatBtn(k, it) {
   if (!moveFlag('anatomyViewer') || !(it.muscles || []).some(g => ANAT_GROUPS.includes(g))) return '';
   return `<button type="button" class="linkbtn wl-anat" data-anat="${esc(k)}">Explore the muscles in 3D</button>`;
 }
+globalThis.__qkOrgan3d = organ => openAnat({ feature: 'gut', organ, title: 'Organs' }); // 27 Dec 2026: the Organs list in Longevity (js/lg-ui.js)
 async function openAnat(ctx) {
   try {
     const [{ openAnatomy }, AV] = await Promise.all([import('./anatomy-viewer-ui.js'), import('./anatomy-viewer.js')]);
@@ -5673,7 +5676,7 @@ $('#privacyClose').onclick = () => { $('#privacySheet').hidden = true; };
 // this app's origin only; IndexedDB holds photos, skin checks, hair photos, voice cues and the cycle's encrypted store.
 // 22 Dec 2026: 'shred_rehab_imaging' (scan and X-ray pictures kept for rehab) was missing: on a browser without
 // indexedDB.databases() those pictures survived the delete. tests/owner-inventory.test.mjs now checks the list both ways.
-const APP_DBS = ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred_rehab_imaging', 'shred-studio', 'shred_cycle_keys', 'shred_genes', 'shred_voice_notes'];
+const APP_DBS = ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred_rehab_imaging', 'shred-studio', 'shred_cycle_keys', 'shred_genes', 'shred_voice_notes', 'shred-twin'];
 $('#wipeConfirm').oninput = e => { $('#wipeBtn').disabled = e.target.value.trim().toUpperCase() !== 'DELETE'; };
 $('#wipeBtn').onclick = async () => {
   if ($('#wipeConfirm').value.trim().toUpperCase() !== 'DELETE') return;
@@ -7155,6 +7158,7 @@ function decisionPreview(m) {
   const base = personal.readyItems(raw, todayAdjust(), LIB);
   const f = sessionCap.fitDay(base, m, LIB, { warm: warmCount, last: S.runRamp || {}, longest: sessionCap.longestDay(S.plan?.minutes, S.plan?.days || []) }), keep = new Set(f.items.map(i => i[0]));
   return { minutes: Math.max(...sessionCap.sessionsOf(f.items).map(x => warm.dayMinutes(x, warmCount(x), LIB))), fullCount: raw.length,
+    week: (() => { try { const t = dayKey(Date.now()), back = (new Date().getDay() + 6) % 7, a = OPP.keyAdd(t, -back); return OPP.range(S, a, OPP.keyAdd(a, 6)).map(r => ({ day: r.key, status: r.status, minutes: r.adjustment?.mins || r.prescribed?.minutes || null })); } catch { return []; } })(), // Monday to Sunday, read only
     items: f.items.map(i => ({ name: LIB[i[0]]?.name || i[0], sets: +i[1] || 1 })), cut: base.filter(i => !keep.has(i[0])).map(i => LIB[i[0]]?.name || i[0]) };
 }
 // 25 Dec 2026: today's changes in plain words, from the one decision's own log (nothing is worked out again).
@@ -7205,6 +7209,12 @@ function tripCancel(id) {
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-tripcancel]'); if (b && b.closest('#tripLine')) tripCancel(b.dataset.tripcancel); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tripTick(); });
 setTimeout(tripTick, 1500); setInterval(tripTick, 15 * 60e3); // day rollover while the app stays open
+TW3.initTwin3d({ S: () => S, persist: () => persist(), toast: m => toast(m), openSheet: h => openSheet(h), closeSheet: () => closeSheet(), go: id => tab(id), who: () => S.ownerUid || 'local', why: () => TWH.openWhy(),
+  rehab: () => { const r = S.rehab?.active, area = r && COND[r.cond]?.area; return area ? { area, side: r.injured === 'R' || r.injured === 'L' ? r.injured : null } : null; },
+  muscles: () => (twMuscles ||= Object.fromEntries(Object.values(LIB).map(x => [x.id, x.muscles || []]))), results: () => { try { return ownResults(S, allScores(S)); } catch { return []; } } });
+let twMuscles = null;
+/** The twin follows the day: today's action comes above it while something is held or needs attention (urgent first), and on a short phone, where both do not fit on the first screen. */
+function paintTwinHome() { const t = $('#twinHome'), h = $('#homeReceipt'), hero = $('#today .hero'); if (!t || !hero) return; const held = $('#today').dataset.restricted === '1' || innerHeight < 700; if (held ? t.previousElementSibling !== $('#homeCal') : hero.nextElementSibling !== t) held ? $('#homeCal').after(t) : hero.after(t); try { TW3.paintTwin(); } catch (e) { console.warn('twin', e); } }
 TWH.initTwinHome({ S: () => S, persist: () => persist(), toast: m => toast(m), openSheet: h => openSheet(h), closeSheet: () => closeSheet(), go: id => tab(id), see: sel => { const el = $(sel); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.querySelector('button, input')?.focus({ preventScroll: true }); }, help: () => tab('help'),
   refresh: () => { rawMemo.key = null; try { renderToday(); } catch (e) { console.warn('refresh', e); } }, decision: () => DEC.current(), mayDo: a => DEC.mayDo(a), openTime: () => DEC.openTimeToday(), changes: () => decisionChangesToday() });
 IRF.initSafetyForms({ get S() { return S; }, $, esc, openSheet: h => openSheet(h), closeSheet: () => closeSheet(), plan: () => S.rehab.active, condOf: p => COND[p.cond], note: (p, t) => note(p, t), persist: () => persist(), renderRehab: () => renderRehab(), renderToday: () => renderToday(), toast: m => toast(m), showStop: (l, h) => showStop(l, h), milestone: (s, k) => milestone(s, k),
@@ -7246,7 +7256,7 @@ function renderTodayCard0() {
   if (lead === 'qkToday') { box.hidden = true; $('#tcChange') && ($('#tcChange').hidden = true); return; }
   if (qk) qk.hidden = true;
   try { DEC.recheck(); DEC.paintHome(); } catch (e) { console.warn('decision', e); } // Home no longer hands its card to the decision: both read homeCandidate
-  try { const g = gateNow(); document.getElementById('today').dataset.restricted = g?.restricted || lastStep.kind === 'hold' ? '1' : ''; } catch { /* no gate yet */ }
+  try { const g = gateNow(); document.getElementById('today').dataset.restricted = g?.restricted || lastStep.kind === 'hold' ? '1' : ''; paintTwinHome(); } catch { /* no gate yet */ }
   box.hidden = false; $('#tcEyebrow').textContent = c.eyebrow; $('#tcLine').textContent = v.line;
   // the reason comes with the decision (js/todaycard.js pick: action, label, reason, destination together; journey
   // check 05); hidden on an accepted rest day and when the line was reworded for the week (integrator, 20 Dec 2026)
