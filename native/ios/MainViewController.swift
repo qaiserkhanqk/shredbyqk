@@ -16,5 +16,6 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(TwoPhonePlugin())
         bridge?.registerPluginInstance(FastCameraPlugin())
         bridge?.registerPluginInstance(FoodDepthPlugin())
+        bridge?.registerPluginInstance(RunLocationPlugin())
     }
 }
