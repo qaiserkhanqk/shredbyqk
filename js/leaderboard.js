@@ -22,7 +22,7 @@ import { targets } from './nutrition.js';
 import { compWeekKey, compWeekStart, legacyMonthOf, DEFAULT_TZ, zoneAt, compDayKey, compWeekKeyFor, compWeekStartFor } from './periods.js';
 import { launchFlag } from './launch-flags.js';
 import { stepGoal, trainGoal, normKey, keyOf, MAX_STEPS,
-  sessionIndex, isDone, countsForPlan, rehabOn, holdOn, scheduleOn, addDays, weekday } from './evidence.js';
+  sessionIndex, isDone, countsForPlan, rehabOn, rehabEvents, holdOn, scheduleOn, addDays, weekday } from './evidence.js';
 import { compRecords } from './compevidence.js';
 import { activityGate, daysLeft } from './activity-gate.js';
 /** Planned training days a week: the plan, else the program, else 4 (current season; js/evidence.js trainGoal). */
@@ -83,8 +83,9 @@ function trainV2(S, ws, now, tgt, tz = DEFAULT_TZ, monKey = null, todayKey = nul
   const mon = monKey || compWeekKey(ws, tz), keys = Array.from({ length: 7 }, (_, i) => addDays(mon, i)), today = todayKey || keyOf(now, tz);
   const idx = sessionIndex(S, mon, keys[6], { now, tz });
   let days = 0, known = 0, unknown = 0;
+  const events = rehabEvents(S, { now, tz });
   for (const k of keys) {
-    const xs = idx[k] || [], lived = k <= today, rehab = lived ? rehabOn(S, k, { now, tz }) : null;
+    const xs = idx[k] || [], lived = k <= today, rehab = lived ? rehabOn(S, k, { now, tz, events }) : null;
     if (lived && (xs.some(qualifiesV2) || rehab === 'completed')) { days++; continue; }
     const safety = lived && (xs.some(x => x.outcome === 'safety-stop') || rehab === 'safety-stop');
     if (!safety && !holdOn(S, k, tz)) continue;

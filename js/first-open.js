@@ -24,7 +24,7 @@
 // a particular place (?tab=, ?calm, a shared plan link) is left to the app, which knows what those mean.
 import { studioChoice, studioLook } from './studio-shell.js';
 import { launchFlag } from './launch-flags.js';
-import { about, renderAbout, bindAbout, aboutReady, drawRoutes } from './signup-about.js';
+import { about, hasJoined as joinedRule, renderAbout, bindAbout, aboutReady, drawRoutes } from './signup-about.js';
 
 const d = document, $ = s => d.querySelector(s);
 const st = { active: false, first: null, steps: [], pending: null, pendingSel: null, readyAt: null, tookOverAt: null, hidWelcome: false };
@@ -41,9 +41,9 @@ function isNew() {
   } catch { return false; } // storage blocked: the app decides what to show
 }
 
-/** The same test as joined() in js/app.js, read straight from the saved record: a name, or the short sign-up's mark. */
+/** The same test as joined() in js/app.js (js/signup-about.js hasJoined), read straight from the saved record. */
 function hasJoined() {
-  try { const p = JSON.parse(localStorage.getItem('shred_qk_v1') || 'null')?.profile; return !!(p?.name || p?.signedUp); }
+  try { return joinedRule(JSON.parse(localStorage.getItem('shred_qk_v1') || 'null')); }
   catch { return false; } // unreadable or blocked: leave the page as written; the app decides
 }
 /** Called by js/app.js when its own check says this person has not joined: put the Welcome screen back if it was taken off here. */

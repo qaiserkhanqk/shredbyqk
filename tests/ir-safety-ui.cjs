@@ -104,7 +104,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     await tap('#disOk');
     // A valid completion: last phase, its checks met, an activity rating on record, every answer "no".
     await S(async () => { const R = await import('/js/rehab.js'), s = window.__shred.S, a = s.rehab.active, c = R.COND[a.cond], D = 864e5, now = Date.now();
-      a.diagnosed = true; a.phase = c.phases.length - 1; a.phaseStartedAt = now - 200 * D; a.startedAt = now - 300 * D; a.injuryAt = now - 300 * D;
+      a.diagnosed = true; a.phase = c.phases.length - 1; a.phaseStartedAt = now - 200 * D; a.startedAt = a.evidenceFrom = now - 300 * D; /* 27 Dec 2026 (safety brief): back-dated plan, so its evidence starts then too */ a.injuryAt = now - 300 * D;
       a.checkins = [3, 2, 1].map(d => ({ at: now - d * D, during: 0, after: 0, nextMorning: 0 })); a.psfs = [{ at: now - D, score: 10, ratings: [10] }];
       window.__unmet = R.evaluatePhase(c, a.phase, a).items.filter(i => !i.advisory && !i.met).map(i => i.label); window.__shred.renderRehab(); });
     const unmet = await S(() => window.__unmet);

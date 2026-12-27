@@ -129,19 +129,23 @@ const localDay = at => { const d = new Date(at); return `${d.getFullYear()}-${d.
  */
 export function unresolvedRed(checkins = [], light, { dayKey = localDay } = {}) {
   const days = [];
-  for (const k of [...checkins].filter(x => x && Number.isFinite(x.at)).sort((a, b) => a.at - b.at)) {
+  // 27 Dec 2026 (safety brief, phase 1C): a deleted record says nothing; a symptom note can open a hold, but only a real
+  // session day (a "during" answer on a check-in) with its morning answer clears one.
+  const real = k => k.symptomOnly !== true && Number.isFinite(k.during);
+  for (const k of [...checkins].filter(x => !voidRow(x) && Number.isFinite(x.at)).sort((a, b) => a.at - b.at)) {
     const last = days[days.length - 1];
+    if (last && sameDay(last.at, k.at, dayKey)) last.session ||= real(k);
     if (last && sameDay(last.at, k.at, dayKey)) {
       last.during = Math.max(last.during ?? -1, k.during ?? -1); last.after = Math.max(last.after ?? -1, k.after ?? -1);
       if (k.nextMorning != null) last.nextMorning = Math.max(last.nextMorning ?? -1, k.nextMorning);
       for (const key of ['during', 'after']) if (last[key] < 0) last[key] = null;
-    } else days.push({ at: k.at, during: k.during ?? null, after: k.after ?? null, nextMorning: k.nextMorning ?? null });
+    } else days.push({ at: k.at, during: k.during ?? null, after: k.after ?? null, nextMorning: k.nextMorning ?? null, session: real(k) });
   }
   let open = null;
   for (const d of days) {
     const l = light(d);
-    if (l === 'red') open = { ...d, waiting: 'next-session' };
-    else if (open) { if (d.nextMorning == null) open = { ...open, waiting: 'morning' }; else open = null; }
+    if (l === 'red') { const { session, ...r } = d; open = { ...r, waiting: 'next-session' }; }
+    else if (open && d.session) { if (d.nextMorning == null) open = { ...open, waiting: 'morning' }; else open = null; }
   }
   return open;
 }
@@ -251,8 +255,48 @@ export function evidenceOk(reading, { startedAt = null, side = null, episode = n
   if (now - reading.at > freshDays * DAY) return { ok: false, why: 'stale' };
   return { ok: true, why: null };
 }
-/** The readings of a plan that may count now (others stay in plan.tests for history). */
-export const scopedTests = (plan = {}, now, opts = {}) => (plan.tests || []).filter(t => evidenceOk(t, { startedAt: plan.startedAt, now, ...opts }).ok);
+// 27 Dec 2026 (safety brief, phase 1A): evidenceOk existed and nothing asked it, so a phase or finish check took the last
+// row of a list whatever it was: an activity score from before the injury finished a programme. currentReadings is the one
+// place the checks in js/rehab.js now get their rows from. It only leaves rows out; the plan itself is never changed.
+const GONE = ['deleted', 'superseded', 'invalid', 'void', 'draft', 'pending', 'unconfirmed', 'aborted', 'incomplete'];
+/** Deleted, replaced, unfinished, unconfirmed or not a real record. */
+export const voidRow = x => !x || typeof x !== 'object' || !!(x.deleted || x.deletedAt || x.superseded || x.supersededBy || x.invalid || x.draft || x.aborted || x.demo || x.preview || x.unconfirmed || x.confirmed === false || GONE.includes(x.status));
+const dayStart = at => { const d = new Date(at); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+/** From when a reading belongs to this plan. plan.evidenceFrom: the first of its own starting tests, or the day a
+ *  clinician moved it to another body area. Plans made before that was kept: the start of the day they began, because the
+ *  starting tests are taken just before the plan is made. Null = not known, so no lower limit. */
+export const evidenceStart = (plan = {}) => (Number.isFinite(plan.evidenceFrom) ? plan.evidenceFrom : Number.isFinite(plan.startedAt) ? dayStart(plan.startedAt) : null);
+const tagFits = (tag, plan) => tag == null || [plan.episodeId, plan.id, `ep:${plan.startedAt}`].includes(tag) || String(tag).startsWith(`ep_${plan.startedAt}_`);
+/**
+ * The rows of one list (scores, tests, strength, check-ins) that may count for this plan now, oldest first by their own
+ * date, never by their place in the list. The newest version of a record wins, so a deleted or corrected one cannot come
+ * back with a late sync. freshDays: leave out older ones too (used for finishing). Side is judged by each check itself.
+ */
+export function currentReadings(rows = [], plan = {}, { now, freshDays = Infinity } = {}) {
+  const startedAt = evidenceStart(plan), me = plan.member ?? plan.ownerUid ?? null, byId = new Map(), out = [], seen = new Set();
+  const version = x => (Number.isFinite(x.rev) ? x.rev : Number.isFinite(x.updatedAt) ? x.updatedAt : x.deletedAt || x.at || 0);
+  const list = (Array.isArray(rows) ? rows : []).filter(x => x && typeof x === 'object');
+  for (const x of list) if (x.id != null) { const had = byId.get(x.id); if (!had || version(x) >= version(had)) byId.set(x.id, x); }
+  for (const x of list) {
+    if (x.id != null && byId.get(x.id) !== x) continue;
+    const who = x.member ?? x.ownerUid ?? null;
+    if (voidRow(x) || (who != null && me != null && who !== me) || !tagFits(x.episode ?? x.episodeId ?? x.planId, plan)) continue;
+    if (!evidenceOk(x, { startedAt, now, freshDays }).ok) continue;
+    const key = JSON.stringify(x); if (seen.has(key)) continue;
+    seen.add(key); out.push(x);
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+/** The movement tests of a plan that may count now, recent ones only. */
+export const scopedTests = (plan = {}, now) => currentReadings(plan.tests, plan, { now, freshDays: EVIDENCE_FRESH_DAYS });
+/** The plan with every list narrowed to what may count now. A copy: history stays on the plan itself. */
+export function currentPlan(plan = {}, now, freshDays = Infinity) {
+  const c = { ...plan };
+  for (const k of ['checkins', 'tests', 'psfs', 'kneeTests', 'strength', 'selfChecks', 'sane', 'groc']) c[k] = currentReadings(plan[k], plan, { now, freshDays: k === 'checkins' || k === 'selfChecks' ? Infinity : freshDays });
+  return c;
+}
+/** Did a clinician approve finishing THIS phase, since it began? */
+export const finishApproved = (plan = {}) => { const a = plan?.finishApproval; return !!a?.by && a.phase === plan.phase && !(a.at < plan.phaseStartedAt); };
 
 /* ---------- The same answer at the tap: may THIS exercise start now? ---------- */
 /**

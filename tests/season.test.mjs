@@ -42,7 +42,10 @@ ok(!('training' in w.points) && w.eligibleMax === 70 && Math.abs(w.score - 100 *
 // Whole week on hold: training paused, not missed.
 w = weekPts({ profile: P, plan: { days: [1, 3] }, holdDays: week }, MON, { now: END }); ok(!('training' in w.points) && /paused/.test(w.how.training), 'a week on hold pauses training');
 // Rehab only: each rehab day is the opportunity.
-w = weekPts({ profile: P, rehab: { active: { checkins: [{ at: at('2026-12-08') }] } } }, MON, { now: END }); ok(w.points.training === 30, 'prescribed rehab done counts as training');
+// 27 Dec 2026 (safety brief, phase 2), a deliberate change: the check-in here had no answer about pain during the
+// exercises, so nothing said they were done. It has one now, and the bare record is checked to give no points.
+w = weekPts({ profile: P, rehab: { active: { checkins: [{ at: at('2026-12-08'), during: 2 }] } } }, MON, { now: END }); ok(w.points.training === 30, 'prescribed rehab done counts as training');
+w = weekPts({ profile: P, rehab: { active: { checkins: [{ at: at('2026-12-08') }, { at: at('2026-12-09'), during: 2, symptomOnly: true }] } } }, MON, { now: END }); ok(!w.points.training, 'an unanswered check-in or a pain note gives no training points');
 // Steps not a goal: activity left out.
 w = weekPts({ profile: { ...P, stepGoal: 0 }, food: { steps: { '2026-12-08': 20000 } } }, MON, { now: END }); ok(!('activity' in w.points), 'step goal 0: activity left out');
 // Future days never count against anyone: on Tuesday, a perfect Monday is not "1 of 3".

@@ -1431,6 +1431,15 @@ export const UR = Object.freeze({
   "The programme stays open": "پروگرام کھلا رہے گا",
   "Pain, numbness or weakness in both legs at once can mean the nerves at the base of the spine are being squeezed. This needs to be checked today.": "دونوں ٹانگوں میں ایک ساتھ درد، سن ہونا یا کمزوری کا مطلب ہو سکتا ہے کہ ریڑھ کی ہڈی کے نچلے حصے کی نسیں دب رہی ہیں۔ اسے آج ہی دکھانا ضروری ہے۔",
   "No flare-up response still open": "تکلیف بڑھنے کا کوئی معاملہ باقی نہیں",
+  // 27 Dec 2026 safety brief, phase 1 (draft, waiting for a native speaker)
+  "Strength confirmed by a physio": "طاقت کی تصدیق فزیو نے کر دی",
+  "both sides can match and still be weak": "دونوں طرف برابر ہو کر بھی کمزور ہو سکتے ہیں",
+  "confirmed by {}": "تصدیق: {}",
+  "your last rating is over 6 weeks old: rate it again": "آپ کی پچھلی ریٹنگ 6 ہفتے سے پرانی ہے: دوبارہ ریٹنگ دیں",
+  "pain after the session was {}/10": "سیشن کے بعد درد {}/10 تھا",
+  "pain the next morning was {}/10": "اگلی صبح درد {}/10 تھا",
+  "pain during the session was {}/10": "سیشن کے دوران درد {}/10 تھا",
+  "next morning: {}": "اگلی صبح: {}",
   "answer the next-morning question for your last session": "اپنے پچھلے سیشن کے لیے اگلی صبح والے سوال کا جواب دیں",
   "repeat the safety check, then log one session that stays within your limit": "حفاظتی جانچ دوبارہ کریں، پھر ایک ایسا سیشن درج کریں جو آپ کی حد کے اندر رہے",
   "The checks for the next phase are not all met now, so the phase was not changed.": "اگلے مرحلے کی تمام شرطیں ابھی پوری نہیں ہیں، اس لیے مرحلہ نہیں بدلا گیا۔",
@@ -2085,6 +2094,9 @@ export const UR = Object.freeze({
   "Sat": "ہفتہ",
   "Sun": "اتوار",
   "Rehab done": "بحالی مکمل",
+  "What's next?": "اب آگے کیا؟",
+  "Change goal": "مقصد بدلیں",
+  "+ Add": "+ شامل کریں",
 });
 /** Text in those modules that a member never reads as a sentence: audit-log lines, reviewer notes, error codes. */
 export const INTERNAL = Object.freeze([

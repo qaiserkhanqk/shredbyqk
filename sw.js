@@ -295,7 +295,7 @@ const SHELL = [
   'js/entry-links.js',
   'js/entry-ui.js',
   'js/acquisition.js',
-  'js/firstaction.js',
+  'js/firstaction.js', 'js/progress-trial.js', 'js/record-void.js',
   'js/weather.js',
   'js/weekreview.js',
   'js/experiment.js',

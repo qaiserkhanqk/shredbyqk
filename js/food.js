@@ -105,7 +105,7 @@ import * as PR from './photo-refine.js'; // the photo double-check: what counts 
 import * as UN from './urgent-note.js'; // urgent help for the weekly note and the food box (M1, 18 Dec 2026)
 import * as MR from './mealremind.js';
 import { activityGate } from './activity-gate.js'; // the one activity decision: no step advice while it sets no step challenge (twin brief 10, 25 Dec 2026)
-import { eatenFood } from './evidence.js'; // the food entries that count as eaten (19 Dec 2026)
+import { eatenFood, sessionDays } from './evidence.js'; // the food entries that count as eaten (19 Dec 2026)
 import { foodNotes } from './foodsync.js';
 import * as FX from './foodfix.js'; // a correction to a dish already logged (journey 06, 23 Dec 2026)
 import { answerSugar, sugarLabel, sugarQuestion } from './foodsugar.js'; // sugar by the spoon: per cup or in total is asked
@@ -2361,7 +2361,7 @@ const stepsOff = () => { try { return activityGate(ctx.S, { now: Date.now() }).s
 function report() {
   const S = ctx.S, f = F();
   const weights = [...f.weights, ...(S.scans || []).filter(s => s.weight).map(s => ({ at: s.at, kg: +s.weight }))];
-  return weekReport({ log: f.log, water: f.water, steps: f.steps, weights, sessions: S.sessions || [], profile: S.profile, rehab: !!ctx.rehab?.(), noSteps: stepsOff(), incomplete: f.incomplete || {}, noCalories: NOCAL.on(ctx.S) });
+  return weekReport({ log: f.log, water: f.water, steps: f.steps, weights, sessions: S.sessions || [], opportunities: S.opportunities, profile: S.profile, rehab: !!ctx.rehab?.(), noSteps: stepsOff(), incomplete: f.incomplete || {}, noCalories: NOCAL.on(ctx.S) });
 }
 function renderWeek() {
   const r = report(), el = $('#foodWeek');
@@ -2732,7 +2732,7 @@ function currentDecision() {
 // The one next step for this person, or null (js/diet-phase.js). Home, the weekly check-in and the day card all ask here.
 function nextPhase() {
   const S = ctx.S, p = S.profile, sg = readSignals(S), day = 864e5;
-  const days = new Set((S.sessions || []).filter(x => x.at > Date.now() - 28 * day).map(x => dayKey(x.at))).size;
+  const days = sessionDays(S).filter(k => k > dayKey(Date.now() - 28 * day)).length;
   return phaseNext({ profile: p, adapt: adaptState(), weights: allWeights(S), signals: sg, trendPct: trendPctNow(), breakAdv: breakNow(), target: N.targets(p), whtr: whtrOf(S),
     goalKg: goalWeightFor(p), trainDays28: days, tired: tiredSigns(sg).length, rehab: !!ctx.rehab?.(), ramadan: ramadan() });
 }

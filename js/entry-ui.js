@@ -12,6 +12,7 @@
 import * as EL from './entry-links.js';
 import * as ACQ from './acquisition.js';
 import * as FA from './firstaction.js';
+import { rehabRecordAt } from './evidence.js';
 import { careDue, todayEntry } from './mood.js';
 import { isCrisis, isDistress } from './muhammad-safety.js';
 import { urgentToday } from './urgent-note.js';
@@ -67,9 +68,9 @@ function scan() {
     // 18 Dec 2026 (V300 audit, Phase 3): the one shared selector (js/firstaction.js), so an aborted set, an unfinished
     // break, a deleted record or demo data can never be an acquisition success, and the action is the same one the
     // lifecycle's first_action and the cohort report read.
+    let changed = ACQ.correctSuccess(S, a => rehabRecordAt(S, a.at) === 'not-a-session'); // a pain note once counted as a session
     const act = FA.firstEligibleAction(S, { since: S.acq.arrived });
     const owner = ctx.owner?.() || null;
-    let changed = false;
     if (act && ACQ.success(S, act, { owner, role: role(), visitStart })) {
       // The funnel's last step: 'unknown' while the app has no billing record (today), 'confirmed' once one exists.
       ACQ.record(S, 'payment', { value: ACQ.paymentStatus(ctx.billing?.()), channel: ACQ.sourceFor(S, owner, Date.now(), { visitStart })?.channel || null, role: role() });

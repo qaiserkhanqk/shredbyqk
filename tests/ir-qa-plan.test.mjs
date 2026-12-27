@@ -57,7 +57,8 @@ ok('the removal-only filter ships on (26 Dec 2026, QK), the combined plan for tw
 // QA-016 ACL unknown graft, no donor-site permission
 { const p = plan('acl', { phase: 2, postOp: true, surgeryAt: NOW - 150 * DAY, restrictions: { text: 'none' } });
   const r = permitted(p);
-  ok('QA-016 graft not recorded: nothing that loads the donor site, and the source record is asked for', ids(listOf(p)).includes('nordic') && !ids(r.list).includes('nordic') && r.ask === 'graft-record');
+  // 27 Dec 2026 (safety brief, QA-016): the plain list held Nordic curls here, which was the fault. It no longer does.
+  ok('QA-016 graft not recorded: nothing that loads the donor site, and the source record is asked for', !ids(listOf(p)).includes('nordic') && !ids(r.list).includes('nordic') && r.ask === 'graft-record');
   ok('QA-016 a typed graft that is not one of the three known types counts as unknown', P.avoidOf({ graft: 'not sure' }, COND.acl).has('graft-sensitive')); }
 
 // QA-017 Hamstring graft with documented permission and otherwise eligible
@@ -128,7 +129,8 @@ ok('QA-025 worse symptoms hold progression even when range looks better', progre
   ok('QA-027 one session day, by the phone\'s own calendar day', days.length === 1);
   ok('QA-027 the worst answer of the day is the one kept', days[0].during === 7 && days[0].after === 5 && days[0].nextMorning === 4);
   ok('QA-027 three taps in a day cannot pass a three-session check', R.evaluatePhase(COND.mcl, 0, plan('mcl', { checkins: [0, 1, 2].map(i => ({ at: d0 + i * 3600e3, during: 1, after: 1, nextMorning: 0 })) }), NOW).items.find(i => /Pain/.test(i.label)).met === false);
-  ok('QA-027 the week counts days, not taps', L.combinedLoad({ sessions: [], rehab: { active: plan('mcl', { checkins: [{ at: d0 }, { at: d0 + 3600e3 }, { at: d1 }] }) } }, { from: d0 - DAY, to: d1 + DAY }).bouts.length === 1); }
+  // 27 Dec 2026 (safety brief): each tap now has its pain answer, as the app writes it; a record without one is a note, not a session.
+  ok('QA-027 the week counts days, not taps', L.combinedLoad({ sessions: [], rehab: { active: plan('mcl', { checkins: [{ at: d0, during: 2 }, { at: d0 + 3600e3, during: 2 }, { at: d1, during: 2 }] }) } }, { from: d0 - DAY, to: d1 + DAY }).bouts.length === 1); }
 
 // QA-028 Missing next morning when mandatory
 { const p = plan('mcl', { checkins: [3, 2, 1].map(d => ({ at: NOW - d * DAY, during: 1, after: 1, nextMorning: d === 1 ? null : 0 })) });

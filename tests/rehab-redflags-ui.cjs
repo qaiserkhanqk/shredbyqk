@@ -108,7 +108,8 @@ const answer = async (p, pick = () => 'no') => {
     check('discharge in phase 1, every answer "no": the programme stays open', await p.isVisible('#disBlocked') && await p.evaluate(() => !!window.__shred.S.rehab.active));
     await tap('#disOk');
     await p.evaluate(async () => { const R = await import('/js/rehab.js'), a = window.__shred.S.rehab.active, c = R.COND[a.cond], D = 864e5, now = Date.now();
-      a.phase = c.phases.length - 1; a.phaseStartedAt = now - 100 * D; a.startedAt = now - 200 * D;
+      // 27 Dec 2026 (safety brief): the plan is back-dated, so the day its evidence starts goes back with it (js/ir-safety.js evidenceStart).
+      a.phase = c.phases.length - 1; a.phaseStartedAt = now - 100 * D; a.startedAt = a.evidenceFrom = now - 200 * D;
       a.checkins = [3, 2, 1].map(d => ({ at: now - d * D, during: 0, after: 0, nextMorning: 0 })); a.psfs = [{ at: now - D, score: 10, ratings: [10] }]; window.__shred.renderRehab(); });
     await p.evaluate(() => window.__shred.openDischarge()); await p.waitForTimeout(200);
     await tap('#disSave');

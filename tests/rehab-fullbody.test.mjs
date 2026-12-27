@@ -408,7 +408,9 @@ section('Thresholds', () => {
   const sp = COND.ankleSprain;
   check('ankle sprain: balance goal in phase 2, no hops before the last phase (JOSPT 2021, 17 Dec); a hop battery at return', sp.phases[1].criteria.some(k => k.test === 'slBalanceEC' && k.both) && !sp.phases[1].criteria.some(k => k.test === 'sideHop') && !sp.phases.slice(0, 2).some(ph => ph.exercises.some(([id]) => /hop/i.test(id))) && ['hopSingle', 'sideHop', 'figure8Hop'].every(t => sp.phases[2].criteria.some(k => k.test === t && k.min === 90)) && /8 weeks/.test(sp.maintenance));
   ev = evaluatePhase(sp, 2, plan('ankleSprain', 2, { checkins: goodDays(3, 0, 0), strength: [both('hopSingle', 140, 150), both('sideHop', 28, 30), both('figure8Hop', 11, 10)] }), now);
-  check('ankle sprain return: single hop 93%, side hop 93%, figure-of-8 91% pass', ev.allMet, unmet(ev));
+  // 27 Dec 2026 (safety brief, QA-029): the three hop checks still pass; both ankles could be equally weak, so a physio confirms
+  // strength before the programme is finished. That is the only thing left open.
+  check('ankle sprain return: single hop 93%, side hop 93%, figure-of-8 91% pass, and only the physio\'s confirmation is left', ev.items.filter(i => i.check).every(i => i.met) && ev.items.filter(i => !i.met && !i.advisory).length === 1 && ev.items.find(i => i.reviewNeeded)?.met === false, unmet(ev));
   ev = evaluatePhase(sp, 2, plan('ankleSprain', 2, { checkins: goodDays(3, 0, 0), strength: [both('hopSingle', 140, 150), both('sideHop', 20, 30), both('figure8Hop', 11, 10)] }), now);
   check('ankle sprain return: side hop 67% blocks', !ev.allMet);
   check('chronic ankle instability programme exists with balance, reach and hop goals', COND.cai.area === 'Ankle & foot' && COND.cai.phases[1].criteria.some(k => k.test === 'starReach') && COND.cai.phases[2].criteria.some(k => k.id === 'noAnkleGiveWay'));

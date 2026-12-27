@@ -93,7 +93,9 @@ const EXPECTED = {
     "meaningful": false,
     "active": false,
     "v1": "0 training day(s), 0 pts",
-    "v2": "1 of 1 planned training day, 30 pts"
+    // 27 Dec 2026 (safety brief, phases 2 and 8), a deliberate change: this line recorded a fault. A pain note with no
+    // session gave "1 of 1 planned training day, 30 pts". It now gives nothing.
+    "v2": "Training is not part of your plan, so it is left out (no points lost)."
   },
   "invalid or deleted events": {
     "wins": [],

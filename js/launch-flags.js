@@ -118,6 +118,7 @@ export const LAUNCH_FLAGS = Object.freeze({
   microsPackagedSodium: true, // 25 Dec 2026: new, waits for QK
   microsUrdu: true, // 25 Dec 2026: new, waits for QK and a native Urdu reader
   microsDoctorTargets: true, // 25 Dec 2026: new, waits for QK
+  progressTrial: false, // 27 Dec 2026 (safety brief, phase 10): the one-line progress experiment (js/progress-trial.js). OFF, and no screen reads it yet: starting it on real members is QK's decision.
   suppCheckFullFood: false, // 25 Dec 2026: new; changes supplement verdicts, so it waits for a clinician
 });
 export const LAUNCH_NAMES = Object.freeze([...Object.keys(LAUNCH_FLAGS), 'render3d']);

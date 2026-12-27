@@ -28,7 +28,8 @@ check('the readiness card uses that line', rec.level === 'adjust' && rec.reasons
 check('a short night offers, with no injury wording', (x => /lighter session is an option/.test(x.reasons.join(' ')) && !/injur|risk/i.test(x.reasons.join(' ')))(recommendToday({ check: null, band: { sleep: { hours: 5, source: 'Apple Health' } }, now: NOW })));
 
 /* what counts as load */
-const S = { loads: [{ at: NOW - 2 * DAY, rpe: 6, minutes: 50 }], run: { log: [{ at: NOW - DAY, km: 5, key: '1-0' }, { at: NOW - 2 * DAY + 3600e3, km: 4, key: '1-1' }] }, rehab: { active: { checkins: [{ at: NOW - 3 * DAY }, { at: NOW + DAY }] } } };
+// 27 Dec 2026 (safety brief): the past check-in now says how the exercises felt, as the app writes it; without that answer it is a note, not a session (tests/sa-activity-credit.test.mjs).
+const S = { loads: [{ at: NOW - 2 * DAY, rpe: 6, minutes: 50 }], run: { log: [{ at: NOW - DAY, km: 5, key: '1-0' }, { at: NOW - 2 * DAY + 3600e3, km: 4, key: '1-1' }] }, rehab: { active: { checkins: [{ at: NOW - 3 * DAY, during: 2 }, { at: NOW + DAY }] } } };
 const e = L.loadEntries(S, { now: NOW });
 check('a ticked run with no rating counts, as an estimate', e.some(x => x.kind === 'run' && x.est && x.minutes === Math.round(5 * L.EST.runMinPerKm)));
 check('a ticked run within 3 hours of a rated session is not counted twice', e.filter(x => x.kind === 'run').length === 1);

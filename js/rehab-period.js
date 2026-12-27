@@ -29,6 +29,7 @@
 //   - Pain is compared only on the same scale and timepoint. A missing answer stays missing; a true 0 is kept.
 import { COND, painLight, evaluatePhase, isSurgeonLed, runHeld, needsReview } from './rehab.js';
 import { pauseSpans } from './rehab-adherence.js';
+import { rehabEvents, validSet } from './evidence.js';
 import { defaultDays } from './rehab-remind.js';
 import { ROM_TESTS } from './rom.js';
 import { STRENGTH_TESTS } from './assess.js';
@@ -166,7 +167,10 @@ const plansOf = S => {
   }
   return [...seen.values()].sort((a, b) => a.startedAt - b.startedAt);
 };
-const realSet = s => !!s && s.rehab === true && !s.demo && !s.deleted && ms(s.at);
+// 27 Dec 2026 (safety brief, phase 3): the workout's own outcome decides (js/evidence.js rehabEvents), so rehab sets left
+// behind by a deleted or safety-stopped workout are no longer a completed session in the report.
+const ANY_TIME = 4102444800000; // 2100: this list has no clock, each report applies its own dates
+const finishedSets = (S, zone) => { const spans = rehabEvents(S, { now: ANY_TIME, tz: zone }).filter(e => e.source === 'sets'); return (S?.sessions || []).filter(s => validSet(s, ANY_TIME) && s.rehab === true && ms(s.at) && spans.some(e => s.at >= e.at && s.at <= e.end)); };
 /**
  * Every dated record of every programme as a flat list of events: { tenant, member, episode, side, id, rev, at,
  * recordedAt, kind, ... }. kinds: checkin (pains by timepoint), session (completed or stopped), test, function,
@@ -174,7 +178,9 @@ const realSet = s => !!s && s.rehab === true && !s.demo && !s.deleted && ms(s.at
  * the same way; otherwise the identity is built from the record's own time.
  */
 export function eventsFromState(S, { zone, member = 'local', tenant = 'self' } = {}) {
-  const date = calendar(zone), out = [], plans = plansOf(S);
+  const date = calendar(zone), out = [], plans = plansOf(S), rehabSets = finishedSets(S, zone);
+  // A check-in is its own finished session only when the shared list says so; after a workout stopped for safety it is not.
+  const alone = new Set(rehabEvents(S || {}, { now: ANY_TIME, tz: zone }).filter(e => e.source === 'checkin').map(e => e.at)), setDays = new Set(rehabSets.map(s => date(s.at)));
   for (const p of plans) {
     const episode = episodeId(p), base = { tenant, member, episode, side: sideOf(p) };
     // Two records written in the same millisecond (the app logs two notes at a programme's start) are two records:
@@ -192,9 +198,9 @@ export function eventsFromState(S, { zone, member = 'local', tenant = 'self' } =
       const pains = {};
       for (const t of TIMEPOINTS) { const v = pain10(k[t]); if (v != null) pains[t] = v; }
       ev('ck', k.at, k, { kind: 'checkin', pains, symptomOnly: k.symptomOnly === true });
-      if (k.deleted !== true && k.symptomOnly !== true && pains.during != null) session(k.at, 'checkin', k.sessionId);
+      if (k.deleted !== true && k.symptomOnly !== true && pains.during != null && (alone.has(k.at) || setDays.has(date(k.at)))) session(k.at, 'checkin', k.sessionId);
     }
-    for (const s of S?.sessions || []) if (realSet(s) && s.at >= p.startedAt && (p.endedAt == null || s.at <= p.endedAt)) session(s.at, 'sets', s.sessionId);
+    for (const s of rehabSets) if (s.at >= p.startedAt && (p.endedAt == null || s.at <= p.endedAt)) session(s.at, 'sets', s.sessionId);
     for (const [key, s] of sessions) out.push({ ...base, id: `ss:${key}`, rev: 0, at: s.at, recordedAt: s.at, deleted: false, kind: 'session', status: 'completed', sessionId: key, sources: s.sources.sort(), sets: s.sets });
     for (const n of p.notes || []) {
       if (!n || !ms(n.at)) continue;

@@ -115,6 +115,20 @@ export function pushPose(buf, px, t) {
   }
   return true;
 }
+/**
+ * 27 Dec 2026 (safety brief, phase 9): the frame list for an exercise the camera recognised by itself. One list per
+ * exercise, so a replay never mixes two. Null (no replay offered) unless the recognition was sure, at the level already
+ * needed to switch exercises (0.8, js/app.js autoFrame) [J]. When the person names the exercise the list starts then:
+ * what came before may have been another movement. seen: the frames that led to the recognition, with their real times.
+ */
+export const AUTO_REPLAY_MIN = 0.8;
+export function autoPoseBuffer(res, seen = []) {
+  const c = res?.confidence, sure = typeof c === 'number' && c >= AUTO_REPLAY_MIN && c <= 1;
+  if (!res || !(res.picked === true || sure)) return null;
+  const buf = newPoseBuffer();
+  if (res.picked !== true) for (const f of seen) pushPose(buf, f.px, f.t);
+  return buf;
+}
 
 /** Observation states for one joint in one frame. */
 export const OBS = Object.freeze({ VISIBLE: 'visible', LOW: 'low', MISSING: 'missing', INFERRED: 'inferred', MANUAL: 'manual' });
