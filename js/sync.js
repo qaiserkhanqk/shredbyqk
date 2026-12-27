@@ -118,7 +118,8 @@ export class Cloud {
   /** The habits QK assigned me, or null. */
   coachHabits() { return this.req(`/rest/v1/coach_habits?client_id=eq.${this.uid}&select=habits,note,updated_at`).then(r => r?.[0] || null); }
   /** The programme QK assigned me, or null: { program_id, note, assigned_at, accepted_at }. */
-  coachProgram() { return this.req(`/rest/v1/coach_programs?client_id=eq.${this.uid}&select=program_id,note,assigned_at,accepted_at`).then(r => r?.[0] || null); }
+  /** `plan` holds a programme the coach wrote (27 Dec 2026); a server without that column is asked again without it. */
+  coachProgram() { const get = x => this.req(`/rest/v1/coach_programs?client_id=eq.${this.uid}&select=program_id,note,assigned_at,accepted_at${x}`).then(r => r?.[0] || null); return get(',plan').catch(e => { if (e.status === 400) return get(''); throw e; }); }
   /** I started the programme QK assigned (the database stamps the time; nothing else can change). */
   acceptProgram() { return this.req('/rest/v1/rpc/accept_program', { method: 'POST', body: {} }); }
   /** The coach's removals and edits of my corrective exercises (js/weaklinks.js), or null: { edits, at }. */
@@ -244,7 +245,11 @@ export class Cloud {
   /** Coach: assign a client's habits (they get them next time the app syncs). */
   setHabits(clientId, habits, note = '') { return this.upsert('coach_habits', [{ client_id: clientId, coach_id: this.uid, habits, note, updated_at: new Date().toISOString() }], 'client_id'); }
   /** Coach: assign a client a programme (an id from js/programs.js or an athlete programme id); they see it next sync. */
-  setProgram(clientId, programId, note = '') { return this.upsert('coach_programs', [{ client_id: clientId, coach_id: this.uid, program_id: programId, note: String(note).slice(0, 200) || null, assigned_at: new Date().toISOString(), accepted_at: null }], 'client_id'); }
+  async setProgram(clientId, programId, note = '', own = null) {
+    const row = { client_id: clientId, coach_id: this.uid, program_id: programId, note: String(note).slice(0, 200) || null, assigned_at: new Date().toISOString(), accepted_at: null };
+    try { return await this.upsert('coach_programs', [{ ...row, plan: own ? { name: own.name, plan: own.plan } : null }], 'client_id'); }
+    catch (e) { if (own || e.status !== 400) throw e; return this.upsert('coach_programs', [row], 'client_id'); } // a server without the plan column still takes the app's own programmes
+  }
   programs(ids) { return ids.length ? this.req(`/rest/v1/coach_programs?client_id=in.(${ids.join(',')})&select=*`) : Promise.resolve([]); }
   /** Coach: corrective-exercise edits for a client (js/coach-correctives.js). */
   setCorrectives(clientId, edits) { return this.upsert('coach_correctives', [{ client_id: clientId, coach_id: this.uid, edits, updated_at: new Date().toISOString() }], 'client_id'); }

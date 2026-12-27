@@ -68,6 +68,21 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   await q.reload(); await q.waitForTimeout(1200); await q.click('[data-client=this-phone]'); await q.waitForTimeout(300);
   check('dashboard: "started by" this phone', /started by/i.test(await text(q, '.cd-assign')), await text(q, '.cd-assign'));
   check('no sideways scrolling on the dashboard', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  // 27 Dec 2026: the coach writes the client's programme.
+  await q.click('[data-ownew]'); await q.fill('#owName', 'Strength block 1');
+  await q.click('[data-owsend]'); check('own programme: an empty day is refused, in plain words', /has no exercises/.test(await text(q, '#owErr')), await text(q, '#owErr'));
+  await q.fill('[data-owq="0"]', 'back squat'); await q.click('[data-owres="0"] [data-owpick]'); await q.fill('[data-owf="0|0|1"]', '5'); await q.fill('[data-owf="0|0|2"]', '5');
+  await q.click('[data-owadd]'); check('…adding a day keeps what was typed', await q.inputValue('#owName') === 'Strength block 1' && await q.inputValue('[data-owf="0|0|1"]') === '5');
+  await q.fill('[data-owq="1"]', 'bench press'); await q.click('[data-owres="1"] [data-owpick]'); await q.fill('#apNote', 'Start light');
+  check('…no sideways scrolling in the editor', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  if (process.env.SHOT) { await q.locator('#apOwn').screenshot({ path: process.env.SHOT }); }
+  await q.click('[data-owsend]'); await q.waitForTimeout(400);
+  check('…sent, and the dashboard names it', /Strength block 1/.test(await text(q, '.cd-assign')), await text(q, '.cd-assign'));
+  await p.reload(); await p.waitForTimeout(1200); await finishSignUp(p); await p.waitForTimeout(300);
+  const own = await text(p, '#assignCard'); check('…the client sees its name and the note', /QK set your programme: Strength block 1/.test(own) && /Start light/.test(own), own);
+  await p.click('#assignCard [data-asgo]'); await p.waitForTimeout(500);
+  const run = await p.evaluate(() => { const S = window.__shred.S, pr = (S.customPrograms || []).find(x => x.id === S.program?.id); return { name: pr?.name, days: pr?.plan.length, first: pr?.plan[0].items[0], hidden: document.querySelector('#assignCard').hidden }; });
+  check('…one tap starts it: 2 days, 5 sets of 5 squats first', run.name === 'Strength block 1' && run.days === 2 && run.first[1] === 5 && run.first[2] === '5' && run.hidden, JSON.stringify(run));
   check('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   await b.close();
   console.log(fails ? `\n${fails} of ${count} FAILED` : `\nall ${count} coach-perf-ui checks passed`); process.exit(fails ? 1 : 0);

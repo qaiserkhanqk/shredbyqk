@@ -15,6 +15,8 @@ import { typedReadiness } from './daily-inputs.js'; // 26 Dec 2026 (audit J01): 
 import { profile as combineProfile, TESTS, QUALITIES } from './combine/combine.js';
 import { PROGRAMS, byId as programById } from './programs.js';
 import * as athletes from './athletes.js';
+import { validate, finalize } from './builder.js';
+import { LIB } from './library.js';
 import { allWeights, nextCheckinAt } from './adapt.js';
 
 const D = 864e5;
@@ -197,6 +199,21 @@ export function validProgramId(pid) {
   const a = athletes.parseId(pid);
   return a && athletes.roleOf(a.sport, a.role) && athletes.PHASES.some(p => p.id === a.phase) ? pid : null;
 }
+/* 27 Dec 2026 (best-app gaps): a programme the coach writes themself. It travels with the assignment (coach_programs.plan)
+ * and is rebuilt here from known exercises and plain numbers on BOTH sides, so nothing else in it can reach the app. Once
+ * started it is an ordinary programme: sore areas, conditions, age and equipment rules change it day by day as usual. */
+export const OWN_ID = /^coach-[a-z0-9]{4,20}$/, OWN_MAX = { days: 7, items: 15 };
+export const newOwnId = (now = Date.now()) => 'coach-' + now.toString(36);
+const words = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+/** Rebuild a coach's own programme: { id, name, plan: [{ name, items: [[exercise, sets, reps, rest]] }] }. Null if any part is not usable. */
+export function cleanOwn(o, id) {
+  if (!o || typeof o !== 'object' || !Array.isArray(o.plan) || !OWN_ID.test(id || '')) return null;
+  const days = o.plan.filter(d => d && Array.isArray(d.items) && d.items.length);
+  if (!days.length || days.length > OWN_MAX.days || days.some(d => d.items.length > OWN_MAX.items || d.items.some(it => !Array.isArray(it)))) return null;
+  const plan = days.map(d => ({ name: words(d.name, 40), focus: '', items: d.items.map(it => [String(it[0]), Math.round(+it[1]), words(it[2], 12), Math.min(600, Math.max(0, Math.round(+it[3]) || 0))]) }));
+  const draft = { id, name: words(o.name, 60), goal: 'Your programme', level: 'Written by your coach', weeks: 8, custom: true, byCoach: true, tagline: 'Written for you by your coach.', method: 'Written for you by your coach.', plan };
+  return plan.some(d => d.items.some(it => !Object.hasOwn(LIB, it[0]) || LIB[it[0]].rehab)) || validate(draft, LIB).length ? null : finalize(draft);
+}
 /** The name a person sees: "Glute Lab", or "Cricket: Spin bowler · Pre-season". */
 export function programLabel(pid) {
   const p = programById(pid); if (p) return p.name;
@@ -207,10 +224,11 @@ export function programLabel(pid) {
 /** A programme assignment as stored (coach_programs row, or the demo hand-off). Null if it isn't one the app knows. */
 export function cleanAssign(a) {
   if (!a || typeof a !== 'object') return null;
-  const pid = validProgramId(a.program_id ?? a.id), at = a.assigned_at ?? a.at;
+  const raw = a.program_id ?? a.id, own = OWN_ID.test(raw || '') ? cleanOwn(a.plan ?? a.own, raw) : null;
+  const pid = own ? raw : validProgramId(raw), at = a.assigned_at ?? a.at;
   if (!pid || typeof at !== 'string' || Number.isNaN(Date.parse(at))) return null;
   const acc = a.accepted_at ?? a.acceptedAt;
-  return { id: pid, note: String(a.note ?? '').slice(0, 200), at, acceptedAt: typeof acc === 'string' && !Number.isNaN(Date.parse(acc)) ? acc : null };
+  return { id: pid, ...(own ? { own } : {}), note: String(a.note ?? '').slice(0, 200), at, acceptedAt: typeof acc === 'string' && !Number.isNaN(Date.parse(acc)) ? acc : null };
 }
 /** Should the app show "QK set your programme"? Not once accepted or put aside, and not if they're already on it. */
 export function assignPending(a, S) {

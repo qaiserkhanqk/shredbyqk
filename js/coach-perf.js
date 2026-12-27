@@ -5,6 +5,9 @@
 // app on the same device through localStorage (same path as diet plan and habit edits).
 import * as P from './coachperf.js';
 import { LOCAL_ID } from './dash.js';
+import * as B from './builder.js';
+import { LIB } from './library.js';
+import { byId as builtIn } from './programs.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -20,6 +23,7 @@ const first = c => esc((c?.name || 'them').split(' ')[0]);
 export function initCoachPerf(c) {
   ctx = c; c.state.programs ||= {};
   $('#cdDetail').addEventListener('click', onClick);
+  $('#cdDetail').addEventListener('input', onInput);
   $('#cdDetail').addEventListener('change', e => { if (e.target.id === 'apProg') phaseVisible(); });
   $('#cdAlertsList')?.addEventListener('click', e => { const b = e.target.closest('[data-alert]'); if (!b) return; ctx.select(b.dataset.alert); $('#cdDetail').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 }
@@ -113,28 +117,84 @@ function options() {
     + Object.entries(groups).map(([g, rs]) => `<optgroup label="${esc(g)}">${rs.map(r => `<option value="${r.id}">${esc(g)}: ${esc(r.name)}</option>`).join('')}</optgroup>`).join('');
 }
 function phaseVisible() { const v = $('#apProg')?.value || ''; const w = $('#apPhaseWrap'); if (w) w.hidden = !v.startsWith('ath-'); }
+/* ---- write your own (27 Dec 2026) ---- */
+const draftOf = id => ctx.state.own?.[id] || null;
+function ownHTML(c, d) {
+  const f = first(c);
+  return `<div class="cd-food cd-assign cd-own" id="apOwn"><span class="eyebrow">Your programme for ${f}</span>
+    <label class="field">Name<input id="owName" maxlength="60" value="${esc(d.name)}" placeholder="Strength, block 1"></label>
+    ${d.plan.map((day, di) => `<div class="bd-day" data-owday="${di}"><div class="bd-day-head"><input data-owdn="${di}" maxlength="40" value="${esc(day.name)}" aria-label="Name of day ${di + 1}">${d.plan.length > 1 ? `<button type="button" data-owdel="${di}" aria-label="Remove day ${di + 1}">✕</button>` : ''}</div>
+      ${day.items.length ? '<div class="bd-cols" aria-hidden="true"><span>Exercise</span><span>Sets</span><span>Reps</span><span>Rest s</span><span></span></div>' : ''}
+      ${day.items.map((it, ii) => { const n = esc(LIB[it[0]]?.name || it[0]); return `<div class="bd-item"><b>${n}</b>${[['Sets', 1, 'numeric'], ['Reps', 2, 'text'], ['Rest in seconds', 3, 'numeric']].map(([l, k, m]) => `<input data-owf="${di}|${ii}|${k}" inputmode="${m}" maxlength="12" value="${esc(it[k])}" aria-label="${l}: ${n}">`).join('')}<span class="bd-btns"><button type="button" data-owrm="${di}|${ii}" aria-label="Remove ${n}">✕</button></span></div>`; }).join('')}
+      <input class="ow-q" type="search" data-owq="${di}" placeholder="+ Add an exercise: type its name" aria-label="Add an exercise to day ${di + 1}"><div class="bd-results ow-res" data-owres="${di}"></div></div>`).join('')}
+    ${d.plan.length < P.OWN_MAX.days ? '<button type="button" class="ghost" data-owadd>+ Add day</button>' : ''}
+    <textarea id="apNote" maxlength="200" placeholder="A note for ${f} (optional)">${esc(d.note || '')}</textarea>
+    <p class="small" id="owErr" role="alert" hidden></p>
+    <div class="btn-row"><button class="cta" type="button" data-owsend>Send to ${f}</button><button class="ghost" type="button" data-owcancel>Cancel</button></div>
+    <p class="muted small" style="margin:0">${f}'s sore areas, health answers and equipment still change each session.</p></div>`;
+}
+function keepOwn(id) { const d = draftOf(id); if (d && $('#apOwn')) { d.name = $('#owName').value; d.note = $('#apNote').value; } return d; }
+function onInput(e) {
+  const d = draftOf(ctx.state.sel), t = e.target; if (!d || !t.closest('#apOwn')) return;
+  $('#owErr').hidden = true;
+  if (t.dataset.owdn != null) d.plan[+t.dataset.owdn].name = t.value;
+  else if (t.dataset.owf) { const [di, ii, k] = t.dataset.owf.split('|').map(Number); d.plan[di].items[ii][k] = t.value; }
+  else if (t.dataset.owq != null) { const di = +t.dataset.owq, q = t.value.trim();
+    $(`[data-owres="${di}"]`).innerHTML = q ? B.search(LIB, q, { limit: 8, exclude: d.plan[di].items.map(x => x[0]) }).map(x => `<button type="button" data-owpick="${di}|${esc(x.id)}"><b>${esc(x.name)}</b><span>${esc((x.muscles || []).slice(0, 2).join(', '))}</span></button>`).join('') || '<p class="muted small" style="margin:0">Nothing found.</p>' : ''; }
+}
+/** Buttons of the editor. Returns true when it handled the tap. */
+async function ownClick(e) {
+  const st = ctx.state, id = st.sel, b = e.target.closest('button'); if (!b) return false;
+  if ('ownew' in b.dataset || 'owcopy' in b.dataset) {
+    const tpl = 'owcopy' in b.dataset ? builtIn($('#apProg').value) : null;
+    if ('owcopy' in b.dataset && !tpl) { ctx.toast('Pick a gym programme to copy.'); return true; }
+    (st.own ||= {})[id] = tpl ? { name: `${tpl.name}, my version`, note: '', plan: structuredClone(tpl.plan).slice(0, P.OWN_MAX.days).map(d => ({ name: d.name, items: d.items.filter(it => LIB[it[0]]).slice(0, P.OWN_MAX.items).map(it => it.slice(0, 4)) })) } : { name: '', note: '', plan: [{ name: 'Day 1', items: [] }] };
+    ctx.renderDetail(); $('#owName')?.focus(); return true;
+  }
+  if (!b.closest('#apOwn')) return false;
+  const d = keepOwn(id), v = b.dataset;
+  if ('owcancel' in v) delete st.own[id];
+  else if ('owadd' in v) d.plan.push({ name: `Day ${d.plan.length + 1}`, items: [] });
+  else if (v.owdel != null) d.plan.splice(+v.owdel, 1);
+  else if (v.owrm) { const [di, ii] = v.owrm.split('|').map(Number); d.plan[di].items.splice(ii, 1); }
+  else if (v.owpick) { const di = +v.owpick.split('|')[0], ex = v.owpick.split('|')[1]; if (d.plan[di].items.length >= P.OWN_MAX.items) { ctx.toast(`A day holds up to ${P.OWN_MAX.items} exercises.`); return true; } d.plan[di].items.push([ex, ...B.defaults(LIB[ex])]); }
+  else if ('owsend' in v) {
+    const pid = P.newOwnId(), own = P.cleanOwn(d, pid), empty = d.plan.find(x => !x.items.length);
+    if (!own || empty) { const errs = B.validate(d, LIB); $('#owErr').textContent = errs.slice(0, 2).join(' ') || 'Check the sets, reps and rest.'; $('#owErr').hidden = false; return true; }
+    if (await send(id, { id: pid, own, note: String(d.note).trim().slice(0, 200), at: new Date().toISOString(), acceptedAt: null })) { delete st.own[id]; ctx.renderDetail(); }
+    return true;
+  }
+  ctx.renderDetail(); return true;
+}
 export function assignHTML(c) {
   if (!ctx) return '';
+  if (draftOf(c.id)) return ownHTML(c, draftOf(c.id));
   const a = ctx.state.programs[c.id], cur = c.program?.id ? P.programLabel(c.program.id) : null;
   return `<div class="cd-food cd-assign"><span class="eyebrow">Programme</span>
-    <p class="small" style="margin:0">${cur ? `On <b>${esc(c.program?.name || cur)}</b> now.` : 'No programme running.'}${a ? ` You set <b>${esc(P.programLabel(a.id))}</b> on ${esc(new Date(a.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}: ${a.acceptedAt ? `<span class="sc-chip good">started by ${first(c)}</span>` : `<span class="sc-chip mid">waiting for ${first(c)}</span>`}` : ''}</p>
+    <p class="small" style="margin:0">${cur ? `On <b>${esc(c.program?.name || cur)}</b> now.` : 'No programme running.'}${a ? ` You set <b>${esc(a.own?.name || P.programLabel(a.id))}</b> on ${esc(new Date(a.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}: ${a.acceptedAt ? `<span class="sc-chip good">started by ${first(c)}</span>` : `<span class="sc-chip mid">waiting for ${first(c)}</span>`}` : ''}</p>
     <label class="field">Set a programme<select id="apProg">${options()}</select></label>
     <label class="field" id="apPhaseWrap" hidden>Season phase<select id="apPhase">${P.assignable().phases.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label>
     <textarea id="apNote" maxlength="200" placeholder="A note for ${first(c)} (optional): why this programme"></textarea>
     <button class="cta" type="button" data-apsave>Send to ${first(c)}</button>
+    <div class="btn-row"><button class="ghost" type="button" data-ownew>Write your own</button><button class="ghost" type="button" data-owcopy>Change a copy of this one</button></div>
     <p class="muted small" style="margin:0">${first(c)} sees "QK set your programme" next time the app syncs, and starts it with one tap.</p></div>`;
 }
 
 async function onClick(e) {
+  if (await ownClick(e)) return;
   if (!e.target.closest('[data-apsave]')) return;
   const st = ctx.state, id = st.sel, c = st.cards.find(x => x.id === id); if (!c) return;
   let pid = $('#apProg').value; if (pid.startsWith('ath-')) pid = `${pid}-${$('#apPhase').value}`;
   if (!P.validProgramId(pid)) return ctx.toast('Pick a programme first.');
-  const a = { id: pid, note: $('#apNote').value.trim().slice(0, 200), at: new Date().toISOString(), acceptedAt: null };
+  await send(id, { id: pid, note: $('#apNote').value.trim().slice(0, 200), at: new Date().toISOString(), acceptedAt: null });
+}
+async function send(id, a) {
+  const st = ctx.state, c = st.cards.find(x => x.id === id); if (!c) return false;
   try {
-    if (!st.demo) await ctx.cloud.setProgram(id, pid, a.note);
+    if (!st.demo) await ctx.cloud.setProgram(id, a.id, a.note, a.own || null);
     else { write(DEMO_KEY, { ...(read(DEMO_KEY) || {}), [id]: a }); if (id === LOCAL_ID) write(DEMO_PROGRAM, a); }
     st.programs[id] = a; ctx.renderDetail();
     ctx.toast(st.demo && id !== LOCAL_ID ? `Sample mode: this would go to ${c.name}.` : st.demo ? 'Sent. Open the app on this phone to see it.' : `Sent. ${c.name.split(' ')[0]} sees it next time the app syncs.`);
-  } catch (err) { ctx.toast(`Couldn't send: ${err.message}`); }
+    return true;
+  } catch (err) { ctx.toast(`Couldn't send: ${err.message}`); return false; }
 }

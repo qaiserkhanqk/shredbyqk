@@ -109,5 +109,21 @@ check('coachProgram() reads my row; acceptProgram() calls the RPC', (await cl.co
 calls.length = 0; await cl.setProgram('c9', 'gluteLab', 'Hips first');
 check('coach setProgram upserts one row for the client, acceptance reset', calls[0].path === '/rest/v1/coach_programs?on_conflict=client_id' && calls[0].body[0].client_id === 'c9' && calls[0].body[0].coach_id === 'u1' && calls[0].body[0].accepted_at === null);
 
+// 27 Dec 2026: a programme the coach writes. Everything a server row holds is untrusted.
+{ const id = P.newOwnId(NOW), good = { name: 'Strength 1', plan: [{ name: 'Lower', items: [['squat', 5, '5', 150]] }, { name: 'Empty', items: [] }] }, at = new Date(NOW).toISOString();
+  const row = P.cleanAssign({ program_id: id, plan: good, note: 'Go', assigned_at: at });
+  check('own programme: read back whole, an empty day dropped', row?.own?.name === 'Strength 1' && row.own.plan.length === 1 && row.own.plan[0].items[0].join() === 'squat,5,5,150' && row.own.custom === true, JSON.stringify(row));
+  check('own programme: the id fits the database rule', /^[A-Za-z][A-Za-z0-9_-]{0,59}$/.test(id));
+  const bad = (d, i = id) => P.cleanAssign({ program_id: i, assigned_at: at, plan: d }) === null;
+  check('own programme: refused with an unknown exercise, wild sets, odd reps, no name or no days', bad({ ...good, plan: [{ name: 'x', items: [['constructor', 3, '8', 60]] }] }) && bad({ ...good, plan: [{ name: 'x', items: [['squat', 99, '8', 60]] }] }) && bad({ ...good, plan: [{ name: 'x', items: [['squat', 3, 'lots', 60]] }] }) && bad({ ...good, name: ' ' }) && bad({ ...good, plan: [] }) && bad(null) && bad({ ...good, plan: [{ name: 'x', items: ['squat'] }] }));
+  check('own programme: too many days or a made-up id are refused', bad({ ...good, plan: Array.from({ length: 8 }, () => good.plan[0]) }) && bad(good, 'coach-<b>'));
+  const odd = P.cleanAssign({ program_id: id, assigned_at: at, plan: { ...good, name: '<img src=x>Hi', evil: 1, plan: [{ name: 'A', items: [['squat', 3, '8', 1e9, 'note', 'grp']], extra: 2 }] } }).own;
+  check('own programme: markup, extra fields and huge rests do not come through', !/[<>]/.test(odd.name) && !('evil' in odd) && !('extra' in odd.plan[0]) && odd.plan[0].items[0].length === 4 && odd.plan[0].items[0][3] === 600, JSON.stringify(odd));
+  check('own programme: offered until started or put aside', P.assignPending({ program_id: id, plan: good, assigned_at: at }, {})?.own && !P.assignPending({ program_id: id, plan: good, assigned_at: at }, { coachProgram: { at, later: true } }));
+  const old = new Cloud({ url: 'https://x', anonKey: 'k' }, { access_token: 't', user: { id: 'u1' } }); const seen = [];
+  old.upsert = async (t, rows) => { seen.push(rows[0]); if ('plan' in rows[0]) { const e = new Error('no column'); e.status = 400; throw e; } };
+  await old.setProgram('c9', 'gluteLab'); let threw = false; try { await old.setProgram('c9', id, '', row.own); } catch { threw = true; }
+  check('a server without the plan column: the app\'s own programmes still go; a written one says it could not send', seen.length === 3 && !('plan' in seen[1]) && threw, JSON.stringify(seen.map(x => Object.keys(x)))); }
+
 console.log(fail ? `\n${fail} of ${n} FAILED` : `\nall ${n} coachperf checks passed`);
 process.exit(fail ? 1 : 0);

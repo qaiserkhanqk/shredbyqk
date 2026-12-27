@@ -36,7 +36,7 @@ export function render() {
   const box = $('#assignCard'); if (!box || !ctx) return;
   if (!pending) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
-  box.innerHTML = `<div><span class="eyebrow">From your coach</span><b class="hb-title">QK set your programme: ${esc(programLabel(pending.id))}</b></div>
+  box.innerHTML = `<div><span class="eyebrow">From your coach</span><b class="hb-title">QK set your programme: ${esc(pending.own?.name || programLabel(pending.id))}</b></div>
     ${pending.note ? `<p class="muted small" style="margin:0">QK: “${esc(pending.note)}”</p>` : ''}
     ${ctx.S.program?.id ? '<p class="muted small" style="margin:0">Starting it replaces the programme you are on now.</p>' : ''}
     <div class="btn-row"><button type="button" class="cta" data-asgo>Start it</button><button type="button" class="ghost" data-aslater>Not now</button></div>`;
@@ -45,7 +45,7 @@ export function render() {
 async function accept() {
   const a = pending, pinned = pendingPin; if (!a) return;
   if (pinned && !pinned.live()) { pending = pendingPin = null; render(); return; } // drawn for another session
-  ctx.start(a.id);
+  ctx.start(a.id, a.own);
   ctx.S.coachProgram = { id: a.id, at: a.at, accepted: true }; ctx.persist();
   pending = null; render();
   const cloud = ctx.cloud?.();

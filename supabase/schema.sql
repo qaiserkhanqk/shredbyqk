@@ -589,6 +589,8 @@ create table if not exists public.coach_programs (
   assigned_at timestamptz not null default now(),
   accepted_at timestamptz
 );
+-- 2026-12-27: a programme the coach wrote (program_id `coach-…`). The app rebuilds it from known exercises before use.
+alter table public.coach_programs add column if not exists plan jsonb check (plan is null or (jsonb_typeof(plan) = 'object' and octet_length(plan::text) < 20000));
 alter table public.coach_programs enable row level security;
 drop policy if exists "coach assigns programmes" on public.coach_programs;
 create policy "coach assigns programmes" on public.coach_programs for all using (public.is_my_client(client_id)) with check (coach_id = auth.uid() and public.is_my_client(client_id));

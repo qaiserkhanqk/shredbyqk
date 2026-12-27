@@ -188,3 +188,5 @@ body.coach-page { background: var(--ink); color: var(--text); min-height: 100vh;
 .bk-row { display: flex; gap: 8px; align-items: flex-start; padding: 8px 4px; min-height: 44px; border-bottom: 1px solid var(--line); cursor: pointer; } .bk-row input { margin-top: 4px; flex: none; width: 18px; height: 18px; }
 .bk-row > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .bk-row .why { color: var(--muted); font-size: .84rem; } .bk-row.out b { color: var(--muted); }
 .bk-tpl { display: inline-flex; align-items: center; gap: 4px; } .dk-file { display: inline-flex; align-items: center; cursor: pointer; }
+.cd-own .bd-results { max-height: none; padding: 0; } .cd-own .ow-q { width: 100%; padding: 10px; border-radius: 10px; border: 1px dashed var(--line); background: transparent; color: inherit; font: inherit; }
+.cd-own .bd-item, .cd-own .bd-cols { grid-template-columns: minmax(0, 1fr) repeat(3, 50px) 30px; }

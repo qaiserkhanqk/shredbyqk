@@ -490,7 +490,7 @@ try { initSleep({ S, persist: () => persist() }); } catch (e) { console.warn('sl
 initBoard({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud, sync: () => syncNow() });
 initHabits({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud }); // habits QK assigned, on Home (js/habits-ui.js)
 initUxFold();
-initAssign({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud, start: id => startAssigned(id) }); // "QK set your programme", on Home (js/assign-ui.js)
+initAssign({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud, start: (id, own) => startAssigned(id, own) }); // "QK set your programme", on Home (js/assign-ui.js)
 initDone({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o), lib: LIB, unit: () => unit(), toUnit: prog.toUnit,
   rewardsLine: () => { const p = rewards.progress(rewards.lifetimeClean(S.sessions, isHoldId)); return p.next ? `${p.left} clean reps to ${p.next.name}` : null; },
   rewardFacts: () => doneFacts() });
@@ -5377,7 +5377,8 @@ function startProgram(sid) {
   persist(); closeSheet(); renderPrograms(); renderToday(); const p = activeProgram(); toast(`${p.name} started. Day 1 is on your Today screen.`); say(`${p.name}. Let's go. Day one is ready on your Today screen.`, { priority: 'high' });
 }
 // A programme QK assigned on the dashboard (js/assign-ui.js): a gym programme, or a sport position and season phase.
-function startAssigned(id) {
+function startAssigned(id, own = null) {
+  if (own) { S.customPrograms = [own, ...(S.customPrograms || []).filter(p => p.id !== own.id)]; return startProgram(own.id); } // 27 Dec 2026: written by the coach (js/coachperf.js cleanOwn rebuilt it)
   const a = athletes.parseId(id);
   if (!a) return startProgram(id);
   S.athlete = { ...(S.athlete || {}), sport: a.sport, role: a.role, phase: a.phase, season: { start: Date.now() } };
