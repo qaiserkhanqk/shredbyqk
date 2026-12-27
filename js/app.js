@@ -2192,8 +2192,9 @@ function loop(now) {
   if (read) { skelLines = null; skelDo(s => (px ? s.push(px, t, { w: canvas.width, h: canvas.height }) : s.clear())); }
   if (px) { try { live.times.push(t); live.mode === 'form' ? formFrame(px, ctx, t) : testFrame(px, ctx, t); } catch (e) { live.ferrs = (live.ferrs || 0) + 1; if (live.ferrs <= 3) console.error('[cam] frame step failed:', e?.message || e, e?.stack?.split('\n')[1] || ''); } }
   else if (live.mode === 'bodymap' && live.source === 'camera' && live.t0 != null && (read || now - (live.frameAt || now) > 700)) bodyMapLost(now);
+  if (!live) return; // a timed test can finish inside testFrame and clear `live` (27 Dec 2026: it threw, and the client saw "Something went wrong")
   if (read) live.frameAt = now;
-  if (!live || live.done) return;
+  if (live.done) return;
   drawComposite();
   if (!live || live.done) return;
   if (live.source === 'file' && video.ended) return live.mode === 'form' ? endSet() : finishTest();
