@@ -165,7 +165,7 @@ export function renderHybrid(v) {
   $('#hyTabs').innerHTML = VIEWS.map(([k, l]) => `<button type="button" class="mchip ${k === view ? 'on' : ''}" data-hyview="${k}" aria-pressed="${k === view}">${l}</button>`).join('');
   const f = { week: weekHtml, record: recordHtml, runs: runsHtml, run: runHtml, progress: progressHtml, segments: segmentsHtml, routes: routesHtml, heat: heatHtml, social: socialHtml, privacy: privacyHtml }[view] || weekHtml;
   root.innerHTML = f();
-  if (view === 'record') syncLive();
+  if (view === 'record') { syncLive(); findUnfinished(); }
 }
 
 function setupHtml() {
@@ -251,6 +251,10 @@ export function homeToday() {
 
 /* ---------- Recording ---------- */
 let rec = null; // { r, watch, native, startedAt, manualPause, resumeNext, last, tick, seg, wake }
+// 27 Dec 2026: on the iPhone app the phone itself keeps the track (native/ios/RunLocationPlugin.swift), so a run carries on
+// with the phone locked; this screen reads the points when it is open. Elsewhere the GPS runs only while the app is open.
+const bgGeo = () => globalThis.Capacitor?.Plugins?.RunLocation || null;
+let unfinished = null; // points of a run the app was closed in the middle of, offered once on Record
 const geo = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.Geolocation) || null;
 function recordHtml() {
   const minor = !Z.canShareLocation(S().profile) && +S().profile?.age > 0;
@@ -258,9 +262,11 @@ function recordHtml() {
   if (stop) return `<div class="card stack" id="hyRecHeld"><b>No run to start today</b><span class="small">${esc(stop)}</span>
     ${canReadHealth() ? '<button type="button" class="ghost" id="hyHealthImport">Import runs from Apple Health</button>' : ''}
     <button type="button" class="linkbtn" id="hyManual">Log a run you already did</button></div>`;
+  if (!rec && unfinished) return `<div class="card stack" id="hyRecLost"><b>You have an unfinished run</b><span class="small">${new Date(unfinished[0].t).toLocaleString('en-GB', { weekday: 'long', hour: '2-digit', minute: '2-digit' })} · ${km(T.analyse(unfinished).distM)} km</span>
+    <button type="button" class="cta" id="hyLostKeep">Keep it</button><button type="button" class="linkbtn" id="hyLostDrop">Delete it</button></div>`;
   if (!rec) return `<div class="card stack" id="hyRecIntro"><b>Record a run</b>
-    <span class="small">Uses your phone's GPS while this screen is open: distance, time, pace, km splits read out by QK, and the route.</span>
-    <span class="muted small">Your route is saved on this phone only. Nothing is shared unless you choose to share a run, and even then the map stays off unless you turn it on. ${minor ? 'Because you are under 18, your location is never shared.' : ''} Keep the screen on and the app open: recording pauses if you switch apps or lock the phone.</span>
+    <span class="small">${bgGeo() ? 'You can lock your phone: distance, time, pace and the route keep recording.' : 'Uses your phone\'s GPS while this screen is open: distance, time, pace, km splits read out by QK, and the route.'}</span>
+    <span class="muted small">Your route is saved on this phone only. Nothing is shared unless you choose to share a run, and even then the map stays off unless you turn it on. ${minor ? 'Because you are under 18, your location is never shared.' : ''} ${bgGeo() ? 'Km splits are read out while the app is open.' : 'Keep the screen on and the app open: recording pauses if you switch apps or lock the phone.'}</span>
     <label class="field">Shoes${gearSelect('hyRecGear')}</label>
     <button type="button" class="cta" id="hyRecStart">Start run</button>
     ${canReadHealth() ? '<button type="button" class="ghost" id="hyHealthImport">Import runs from Apple Health</button>' : ''}
@@ -286,26 +292,57 @@ function syncLive() {
 function onFix(pos) {
   if (!rec || rec.done || rec.manualPause || !pos?.coords) return;
   const c = pos.coords, p = { t: pos.timestamp || Date.now(), lat: c.latitude, lng: c.longitude, acc: c.accuracy, seg: rec.seg, ...(c.altitude != null && isFinite(c.altitude) ? { alt: c.altitude } : {}) };
-  const st = rec.r.push(p, { resume: rec.resumeNext }); rec.resumeNext = false; rec.last = p;
-  if (st.paused && !rec.autoPaused) ctx.say('Auto-paused.'); if (!st.paused && rec.autoPaused) ctx.say('Resumed.');
+  const resume = rec.resumeNext; rec.resumeNext = false; take(p, resume); syncLive();
+}
+/** One point into the run. quiet: catching up on points from while the phone was locked, so nothing old is spoken. */
+function take(p, resume, quiet = false) {
+  const st = rec.r.push(p, { resume }); rec.last = p;
+  if (!quiet) { if (st.paused && !rec.autoPaused) ctx.say('Auto-paused.'); if (!st.paused && rec.autoPaused) ctx.say('Resumed.'); }
   rec.autoPaused = st.paused; rec.state = st;
-  if (st.split) { const m = Math.floor(st.split.secs / 60), s = Math.round(st.split.secs % 60); ctx.say(`${st.split.n} kilometre${st.split.n === 1 ? '' : 's'}. That one took ${m} minute${m === 1 ? '' : 's'} ${s} second${s === 1 ? '' : 's'}.`); }
-  syncLive();
+  if (st.split && !quiet) { const m = Math.floor(st.split.secs / 60), s = Math.round(st.split.secs % 60); ctx.say(`${st.split.n} kilometre${st.split.n === 1 ? '' : 's'}. That one took ${m} minute${m === 1 ? '' : 's'} ${s} second${s === 1 ? '' : 's'}.`); }
+}
+/** Read the points the phone has kept since last time. One read at a time, in order; safe to call often. */
+function pull() {
+  const R = rec, B = bgGeo(); if (!R?.bg || !B) return Promise.resolve();
+  return (R.pulling ||= (async () => {
+    try {
+      for (;;) {
+        const x = await B.read({ from: R.next }); if (rec !== R) return;
+        const back = x.total - R.next > 5; // more than a few seconds behind: the phone was locked
+        for (const p of x.points || []) take(p, !!R.last && (R.last.seg || 0) !== (p.seg || 0), back);
+        if (!(x.next > R.next)) break; R.next = x.next; if (R.next >= x.total) break;
+      }
+      syncLive();
+    } catch (e) { console.warn('run points', e); } finally { R.pulling = null; }
+  })());
+}
+/** The phone is still recording but this screen was reloaded (iOS can do that to save memory): pick the run up again. */
+function reattach() {
+  if (rec) return; rec = { r: T.recorder(), seg: 0, bg: true, next: 0, gear: S().runGearDefault || '', startedAt: Date.now() };
+  rec.tick = setInterval(pull, 1000); pull(); if (view === 'record') renderHybrid('record');
+}
+/** A run the app was closed in the middle of is still on the phone: offer it on Record. */
+async function findUnfinished() {
+  const B = bgGeo(); if (!B || rec || unfinished) return; const pts = []; let at = 0;
+  try { for (;;) { const x = await B.read({ from: at }); if (x.running) return reattach(); pts.push(...(x.points || [])); if (!(x.next > at) || x.next >= x.total) break; at = x.next; } } catch { return; }
+  if (rec) return; if (T.analyse(pts).distM < 50) { if (pts.length) B.clear().catch(() => {}); return; }
+  unfinished = pts; if (view === 'record') renderHybrid('record');
 }
 async function startRec() {
   rec = { r: T.recorder(), seg: 0, startedAt: Date.now(), gear: $('#hyRecGear')?.value || '' };
-  const N = geo();
+  const N = geo(), B = bgGeo(); let approx = false;
   try {
-    if (N) { const p = await N.requestPermissions?.().catch(() => null); if (p && p.location === 'denied') throw new Error('denied'); rec.watch = await N.watchPosition({ enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }, (pos, err) => { if (!err) onFix(pos); }); rec.native = true; }
+    if (B) { rec.bg = true; rec.next = 0; try { await B.start(); } catch (e) { approx = /approximate/.test(e?.message || ''); throw e; } }
+    else if (N) { const p = await N.requestPermissions?.().catch(() => null); if (p && p.location === 'denied') throw new Error('denied'); rec.watch = await N.watchPosition({ enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }, (pos, err) => { if (!err) onFix(pos); }); rec.native = true; }
     else if (navigator.geolocation) rec.watch = navigator.geolocation.watchPosition(onFix, e => { if (e?.code === 1) { ctx.toast('Location is off for this app. Turn it on in Settings to record a run.'); stopWatch(); rec = null; renderHybrid(); } }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
     else throw new Error('none');
-  } catch { rec = null; ctx.toast('This phone did not allow location. Turn it on in Settings to record a run.'); return renderHybrid(); }
+  } catch { rec = null; ctx.toast(approx ? 'Turn on Precise Location for this app in Settings, so the distance is right.' : 'This phone did not allow location. Turn it on in Settings to record a run.'); return renderHybrid(); }
   try { rec.wake = await navigator.wakeLock?.request('screen'); } catch { /* not supported: the intro asks to keep the screen on */ }
-  rec.tick = setInterval(syncLive, 1000);
+  rec.tick = setInterval(rec.bg ? pull : syncLive, 1000);
   ctx.say('Run started.'); renderHybrid();
 }
-function stopWatch() { try { if (rec?.native) geo()?.clearWatch({ id: rec.watch }); else if (rec?.watch != null) navigator.geolocation?.clearWatch(rec.watch); } catch {} clearInterval(rec?.tick); try { rec?.wake?.release(); } catch {} }
-document.addEventListener('visibilitychange', async () => { if (!document.hidden && rec && !rec.done) try { rec.wake = await navigator.wakeLock?.request('screen'); } catch {} });
+function stopWatch() { try { if (rec?.bg) { /* the phone's own recorder is stopped by Finish */ } else if (rec?.native) geo()?.clearWatch({ id: rec.watch }); else if (rec?.watch != null) navigator.geolocation?.clearWatch(rec.watch); } catch {} clearInterval(rec?.tick); try { rec?.wake?.release(); } catch {} }
+document.addEventListener('visibilitychange', async () => { if (!document.hidden && rec && !rec.done) pull(); if (!document.hidden && rec && !rec.done) try { rec.wake = await navigator.wakeLock?.request('screen'); } catch {} });
 
 function saveRun(points, { title, rpe, gearId = '', source = 'gps', extra = {} } = {}) {
   const P = S().profile || {}, hrMx = maxHr(+P.age) || null;
@@ -474,10 +511,14 @@ document.addEventListener('click', async e => {
   if (id === 'hySave') return trySave(readSetupInto(draft()));
   if (id === 'hyEdit') { S().hybridDraft = structuredClone(h); return drawSetupWith(S().hybridDraft); }
   if (id === 'hyRecStart') { const stop = runStop(guardNow()); if (stop) { ctx.toast(stop); return renderHybrid(); } S().runGearDefault = $('#hyRecGear')?.value || ''; return startRec(); }
+  if (id === 'hyLostKeep' && unfinished) { rec = { r: T.recorder(), seg: 0, bg: true, next: 0, gear: S().runGearDefault || '', startedAt: unfinished[0].t }; for (const p of unfinished) take(p, !!rec.last && (rec.last.seg || 0) !== (p.seg || 0), true); unfinished = null; rec.done = { distM: rec.state.distM, movingSec: rec.state.movingSec }; return renderHybrid('record'); }
+  if (id === 'hyLostDrop') { unfinished = null; bgGeo()?.clear().catch(() => {}); return renderHybrid('record'); }
+  if (id === 'hyRecPause' && rec?.bg) { const R = rec, to = !R.manualPause; R.manualPause = to; bgGeo()?.mark({ paused: to }).catch(() => {}); pull(); ctx.say(to ? 'Paused.' : 'Resumed.'); return renderHybrid(); }
   if (id === 'hyRecPause' && rec) { rec.manualPause = !rec.manualPause; if (!rec.manualPause) { rec.resumeNext = true; rec.seg++; } ctx.say(rec.manualPause ? 'Paused.' : 'Resumed.'); return renderHybrid(); }
+  if (id === 'hyRecStop' && rec?.bg && !rec.stopped) { const R = rec; R.stopped = true; await bgGeo()?.stop().catch(() => {}); await R.pulling; await pull(); if (rec !== R) return; }
   if (id === 'hyRecStop' && rec) { stopWatch(); const st = rec.state || { distM: 0, movingSec: 0 }; rec.done = { distM: st.distM, movingSec: st.movingSec }; ctx.say(`Run finished. ${km(st.distM)} kilometres.`); return renderHybrid(); }
-  if (id === 'hyRecDiscard') { rec = null; return renderHybrid('record'); }
-  if (id === 'hyRecSave' && rec) { const run = saveRun(rec.r.points, { title: $('#hyRunName').value, rpe: +$('#hyRpe').value, gearId: rec.gear }); rec = null; openRun = run.id; return renderHybrid('run'); }
+  if (id === 'hyRecDiscard') { if (rec?.bg) bgGeo()?.clear().catch(() => {}); rec = null; return renderHybrid('record'); }
+  if (id === 'hyRecSave' && rec) { const run = saveRun(rec.r.points, { title: $('#hyRunName').value, rpe: +$('#hyRpe').value, gearId: rec.gear }); if (rec.bg) bgGeo()?.clear().catch(() => {}); rec = null; openRun = run.id; return renderHybrid('run'); }
   if (id === 'hyManual') { const k = +prompt('Distance in km?', '5'); const m = String(prompt('Time (min:sec)?', '30:00') || '').match(/^(\d+)[:.](\d{1,2})$/); if (!(k > 0) || !m || +m[2] > 59) return; const run = saveRun([], { title: 'Run', rpe: 5, source: 'manual', extra: { distM: Math.round(k * 1000), movingSec: +m[1] * 60 + +m[2], elapsedSec: +m[1] * 60 + +m[2] } }); openRun = run.id; return renderHybrid('run'); }
   if (id === 'hyHealthImport') { const ws = await readOutsideWorkouts(60); if (!ws) return ctx.toast('Apple Health did not allow reading workouts. Turn it on in Settings → Health.');
     let n = 0; for (const w of ws.filter(x => x.activity === 'running' && !x.mine)) { const rid = `hk${Math.round(w.start)}`; if (RUNS().some(r => r.id === rid)) continue; RUNS().push({ id: rid, at: w.start, title: `Run from ${w.sourceName || 'Apple Health'}`, source: 'health', distM: Math.round((w.km || 0) * 1000), movingSec: Math.round(w.mins * 60), elapsedSec: Math.round(w.mins * 60), private: true, photos: [] }); n++; }
