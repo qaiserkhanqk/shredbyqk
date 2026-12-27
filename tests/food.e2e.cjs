@@ -806,6 +806,9 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   // Diet breaks: 13 weeks into a cut with no break, QK suggests one; starting it moves the target to maintenance.
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); s.profile.dietGoal = 'lose'; s.profile.breakMode = 'auto'; s.profile.dietBreak = null;
     s.food.adapt = { ...(s.food.adapt || {}), cutStart: Date.now() - 13 * 7 * 864e5, lastAt: Date.now(), breakSnoozeUntil: null };
+    // 27 Dec 2026: past days left by the steps above are cleared. With the corrected dish calories they averaged near
+    // maintenance, and the app rightly does not count such a week as cutting (js/phase.js weekPattern), so it said 12.
+    { const d0 = new Date(); d0.setHours(0, 0, 0, 0); s.food.log = (s.food.log || []).filter(e => e.at >= d0.getTime()); }
     s.food.weights = [Date.now() - 864e5]. map(at => ({ at, kg: 80 })); localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
   await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(300);
   const ft = await p.textContent('#foodToday');
