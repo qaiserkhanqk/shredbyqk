@@ -6,8 +6,10 @@
 //                                        would cost at the sheet's prices
 // Neither is an invoice. No message text, ids, media or keys are read here: only counts.
 //   node tools/ai-cost.mjs                      every scenario on the frozen fixture and on the planning sheet
+//   node tools/ai-cost.mjs views                the three separate views at 20, 100 and 1,000 clients
 //   node tools/ai-cost.mjs --sheet <file> --json
 import { readFileSync, existsSync } from 'node:fs';
+import { routeFor } from '../supabase/functions/_shared/ai-policy.js';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -122,6 +124,24 @@ export function observedCost(sheet, snap, { priceOf = () => null } = {}) {
   return { kind: 'observed', sheet: { id: sheet.id, kind: sheet.kind, asOf: sheet.asOf }, lines, unpriced, totals: { calls: lines.reduce((a, l) => a + (l.calls || 0), 0), usd, pkr: usd * sheet.fx.PKR } };
 }
 
+/**
+ * Three separate answers to "what will it cost", never mixed (27 Dec 2026, QK's AI scope):
+ *   example     the brief's frozen example prices and volumes
+ *   configured  only the routes that are really switched on in these settings (env). Nothing on = nothing to pay
+ *   pilot       the plan: Claude for text and photos, no paid voice, prompt sizes from today's code
+ * A route on a model the sheet has no price for is listed as unknown; its cost is never guessed.
+ */
+export function views({ env = {}, clients = 1000, example = loadSheet(FIXTURE), sheet = loadSheet(PLANNING) } = {}) {
+  const { why: note, name, ...plan } = sheet.scenarios.pilot, keyOf = m => Object.entries(sheet.models).find(([, x]) => m && x.label.includes(`(${m})`))?.[0] || ({ 'gemini-3.1-flash-lite': 'gemini-flash-lite', 'gemini-3.8-flash': 'gemini-flash' })[m] || null;
+  const R = f => routeFor(f, env), at = { chatRoutine: R('chat'), chatComplex: R('chat-complex'), report: R('report-reword'), photo: R('food-photo') }, unknown = [], routing = {};
+  if (at.chatRoutine.ok && !at.chatComplex.ok) at.chatComplex = at.chatRoutine; // the routine model answers those too
+  for (const [k, r] of Object.entries(at)) if (r.ok) { const key = keyOf(r.model); if (key) routing[k] = key; else unknown.push(`${r.feature}: ${r.provider}/${r.model}`); }
+  const extra = ['voice-text', 'chat-voice', 'recipe-text', 'food-voice-parse'].map(R).filter(r => r.ok).map(r => `${r.feature}: ${r.provider}/${r.model} is on and is not in this estimate`);
+  const cached = routing.photo && num(sheet.models[routing.photo].cacheReadPerM);
+  const configured = cost(sheet, merge(scenario(plan), { name: 'routes switched on in these settings', clients, routing: { ...sheet.routing, ...routing }, ...(cached ? {} : { photoReuse: { mode: 'none', share: 0 } }), available: { chat: !!routing.chatRoutine, photo: !!routing.photo, reports: !!routing.report, captions: false, voiceIn: false, voiceOut: false } }));
+  return { clients, example: cost(example, scenario({ clients })), configured: { ...configured, unknown: [...unknown, ...extra] }, pilot: { ...cost(sheet, merge(scenario(plan), { name, clients })), why: note } };
+}
+
 const fmt = (v, d = 2) => v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
 export function table(results, sheet) {
   const out = [`Price sheet: ${sheet.id} (${sheet.kind}, dated ${sheet.asOf}); 1 USD = ${sheet.fx.PKR} PKR (${sheet.fx.source}, ${sheet.fx.asOf})`, sheet.kind === 'fixture' ? 'FROZEN EXAMPLE PRICES. Not current prices, not an invoice.' : 'MODELLED from a planning price sheet. Not an invoice; usage is assumed, not measured.'];
@@ -130,6 +150,11 @@ export function table(results, sheet) {
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
+  if (process.argv[2] === 'views') { // node tools/ai-cost.mjs views            reads which routes are on from this window's settings (names only)
+    for (const clients of [20, 100, 1000]) { const v = views({ env: process.env, clients }); console.log(`\n${clients} clients, a month`);
+      for (const [k, t] of [['example', "1. The brief's frozen example"], ['configured', '2. Switched on in these settings'], ['pilot', '3. Pilot plan']]) console.log(`  ${t.padEnd(36)} USD ${fmt(v[k].totals.usd).padStart(8)}   PKR ${fmt(v[k].totals.pkr, 0).padStart(8)}   ${k === 'configured' && v[k].unknown.length ? 'NOT KNOWN: ' + v[k].unknown.join('; ') : v[k].budget.warn ? v[k].budget.line : ''}`);
+      if (clients === 1000) for (const l of v.pilot.lines.filter(l => l.usd)) console.log(`       pilot: ${l.feature.padEnd(44)} USD ${fmt(l.usd).padStart(8)}`); }
+    console.log('\nEstimates, not invoices. What the server really counted is in GET /health and is priced separately (observedCost).'); process.exit(0); }
   const files = arg('--sheet') ? [path.resolve(arg('--sheet'))] : [FIXTURE, PLANNING].filter(f => existsSync(f));
   const all = files.map(f => { const sheet = loadSheet(f); return { sheet, results: { ...allScenarios(sheet), ...sheetScenarios(sheet) } }; });
   if (process.argv.includes('--json')) console.log(JSON.stringify(all.map(a => ({ sheet: a.sheet.id, results: a.results })), null, 1));

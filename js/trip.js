@@ -59,16 +59,20 @@ export function parseTrip(text, { now = Date.now() } = {}) {
   const t = norm(text), none = { isTrip: false };
   if (!t || t.length > 300) return none;
   const going = /\b(?:going|travell?ing|flying|heading|off|away|trip|visiting|out of (?:town|station|city)|on (?:holiday|vacation|a work trip|business))\b|\bja rah[ai]\b|\bjana hai\b|\bjaa?un ga\b|\bjaa?un gi\b|\bsafar\b/.test(t);
-  if (!going) return none;
+  // "I'm in Dubai for three days" (27 Dec 2026): already there. Only for a place the app knows and with the days said, so
+  // "I'm in pain for three days" is never read as a trip.
+  const at = /\b(?:i'?m|i am|im|we'?re|we are)\s+(?:now\s+)?in\s+([a-z ]{3,20}?)\s+for\b/.exec(t) || /\b(?:main|mein)\s+([a-z]{3,20})\s+(?:mein|main)\s+ho(?:o|u)n\b/.exec(t), there = !!at && UTC_HOURS[at[1].trim()] !== undefined && daysIn(t) != null;
+  if (!going && !there) return none;
   if (/\b(?:gym|walk|run|office|work|school|market|bazaar|mosque|masjid|doctor|hospital)\b/.test(t.replace(/\b(?:no|without|won't have a|will not have a|wont have a|don't have a|nahi|nahin)\s+(?:a )?gym\b|\bgym (?:nahi|nahin)\b/g, '')) && !/\bfor\b|\bdin\b|\bdays?\b|\bweek|\bhafta/.test(t)) return none; // "going to the gym" is not a trip
   const days = daysIn(t);
   const pm = /\b(?:to|in|for)\s+([a-z][a-z .'-]{1,30}?)(?=\s+(?:for|from|on|tomorrow|today|kal|next|this|and|aur|,|\.|$)|[,.!?]|$)/.exec(t) || /\b([a-z]{3,20})\s+ja rah[ai]\b/.exec(t);
-  let place = pm ? pm[1].trim() : null; if (place && (/^(?:a|the|my|town|work|days?|\d)/.test(place) || NUM[place] != null)) place = null;
+  let place = there ? at[1].trim() : pm ? pm[1].trim() : null; if (place && (/^(?:a|the|my|town|work|days?|\d)/.test(place) || NUM[place] != null)) place = null;
   const noGym = /\b(?:no|without|won't have|wont have|will not have|don't have|do not have)\b[^.]{0,20}\bgym\b|\bgym\b[^.]{0,12}\b(?:nahi|nahin|nai)\b|\bno (?:equipment|weights)\b|\bhotel room\b/.test(t);
   if (days == null && !place && !noGym) return none;
-  const startKey = startIn(t, now);
+  const startKey = startIn(t, now) ?? (there ? OPP.todayKey(now) : null); // "I'm in" means now: today is what they said, not a guess
+  const meals = /\b(?:meals?|khana|khane|dinner|lunch|breakfast)\b/.test(t) && /\b(?:mov(?:e|ed|ing)|around|shift|re-?arrange|before|after|aage|peeche)\b/.test(t) ? (/\b(?:evening|night|shaam|raat)\b/.test(t) ? 'evening' : /\b(?:afternoon|lunch|dopahar)\b/.test(t) ? 'midday' : /\b(?:morning|subah)\b/.test(t) ? 'morning' : 'busy') : null;
   const ask = days == null ? 'How many days will you be away?' : days > MAX_TRIP_DAYS ? null : startKey == null ? 'Which day do you leave?' : null; // one question, the first one still needed
-  return { isTrip: true, place: place ? cap(place) : null, days, startKey, noGym, ask, tooLong: days != null && days > MAX_TRIP_DAYS };
+  return { isTrip: true, place: place ? cap(place) : null, days, startKey, noGym, ...(meals ? { meals } : {}), ask, tooLong: days != null && days > MAX_TRIP_DAYS };
 }
 /** Fill what a follow-up answer adds to a trip still waiting on one question ("tomorrow", "4 days"). */
 export function answerTrip(pending, text, { now = Date.now() } = {}) {
@@ -116,6 +120,8 @@ export function plan(S, trip, { now = Date.now(), gate = undefined, homeUtcHours
   else if (!sessionDays.length) lines.push({ dept: 'Training', text: 'No gym session falls on these days, so nothing changes.' });
   if (has('trip:movement:')) lines.push({ dept: 'Movement', text: `On the other ${restDays.length === 1 ? 'day' : 'days'}: a walk where you are, as long or as short as suits the day.` });
   lines.push({ dept: 'Food', text: `Your targets stay the same. Eating-out ideas keep to halal${avoid.length ? ` and leave out ${avoid.join(', ')}` : ''}.${allergyKnown ? '' : ' If you have an allergy, tell the restaurant: the app has not been told about any.'}` });
+  // Meals round their meetings: only the time moves. What is on the plate and the day's totals stay QK's (27 Dec 2026).
+  if (trip.meals) lines.push({ dept: 'Meal times', text: { evening: 'Dinner moves to before or after your evening meetings, whichever suits the day.', midday: 'Lunch moves to before or after your meetings, whichever suits the day.', morning: 'Breakfast moves to before or after your morning meetings, whichever suits the day.', busy: 'Meals move to the gaps between your meetings.' }[trip.meals] + ' Same meals, same totals.' });
   const away = trip.place ? UTC_HOURS[trip.place.toLowerCase()] : undefined, diff = away != null && homeUtcHours != null ? away - homeUtcHours : null;
   lines.push({ dept: 'Recovery', text: `Keep your usual sleep and wake times where you can.${diff ? ` ${trip.place} is ${Math.abs(diff)} ${Math.abs(diff) === 1 ? 'hour' : 'hours'} ${diff < 0 ? 'behind' : 'ahead of'} home.` : ''}` });
   if (has('trip:reminders:')) lines.push({ dept: 'Reminders', text: 'Gym reminders stay quiet on these days. Everything else stays on.' });
@@ -124,8 +130,8 @@ export function plan(S, trip, { now = Date.now(), gate = undefined, homeUtcHours
   notes.push('Your coach\'s sessions and any session you have already done are never changed.');
   const overlaps = overlapsOf(S, keys).map(t => ({ id: t.id, place: t.place, from: t.from, to: t.to }));
   if (overlaps.length) notes.push(`This overlaps your trip${overlaps[0].place ? ` to ${overlaps[0].place}` : ''} (${fmtDay(overlaps[0].from)} to ${fmtDay(overlaps[0].to)}). If you accept, the shared days follow this one.`);
-  const id = `trip:${subject}:${from}:${trip.days}:${(trip.place || 'away').toLowerCase().replace(/[^a-z]/g, '')}`; // the same trip said twice is the same id: applied once
-  return { v: TRIP_VERSION, id, account: subject, place: trip.place, noGym: !!trip.noGym, from, to, days, lines, notes, withheld: out.withheld, overlaps, priority: out.priority,
+  const id = `trip:${subject}:${from}:${trip.days}:${(trip.place || 'away').toLowerCase().replace(/[^a-z]/g, '')}${trip.meals ? `:meals-${trip.meals}` : ''}`; // the same trip said twice is the same id: applied once
+  return { v: TRIP_VERSION, id, account: subject, place: trip.place, noGym: !!trip.noGym, ...(trip.meals ? { meals: trip.meals } : {}), from, to, days, lines, notes, withheld: out.withheld, overlaps, priority: out.priority,
     title: `${trip.place ? `${trip.place}: ` : 'Away: '}${fmtDay(from)} to ${fmtDay(to)} (${trip.days} ${trip.days === 1 ? 'day' : 'days'})`,
     baseSig: OPP.planSig(S), baseRev: OPP.planRev(S), createdAt: now, expiresAt: now + PREVIEW_HOURS * 3600e3 };
 }

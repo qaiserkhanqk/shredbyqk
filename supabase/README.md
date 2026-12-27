@@ -118,17 +118,21 @@ person; if a client asks, he says he's QK's AI assistant and that QK reads every
 
 1. Re-run `supabase/schema.sql` (adds the `chats` and `assistant_off` tables and their privacy rules).
 2. On the food server (tools/food-vision-server.mjs) set `SUPABASE_URL`, `SUPABASE_ANON_KEY` (to check who's asking)
-   and `SUPABASE_SERVICE_ROLE_KEY` (to read the client's profile and post Muhammad's reply), plus `GEMINI_API_KEY`.
+   and `SUPABASE_SERVICE_ROLE_KEY` (to read the client's profile and post Muhammad's reply), plus
+   `ANTHROPIC_API_KEY` and `CHAT_AI=claude` (27 Dec 2026: a key alone turns nothing on; `docs/ai/SETTINGS.md`). Without a
+   server of your own, use the Supabase function `chat` instead: `docs/ai/SETTINGS.md`.
    The app calls `/chat` after each message (address in `js/cloud-config.js` → `CHAT`, or the photo server's).
 3. Safety net, for a message sent while the server was down: run `node tools/chat-assistant.mjs --watch` next to the
    server (checks every 15 seconds).
 4. On the dashboard, under **How he answers**, write how you talk (Muhammad also learns from your own replies).
 
+27 Dec 2026: the paid voice below is OFF (QK). The phone listens and reads aloud by itself.
+
 Voice: the 🎤 button types what the client says (Urdu, English, Arabic, Hindi, Punjabi) and sends it. ▶ Play on any
 reply, or **Read replies aloud**, speaks it in Muhammad's voice: the server's `/chat-voice` (Gemini speech, voice
 `VOICE_NAME`, default Charon), or the phone's own voice in the message's language if the server has no voice.
 
-Cost (approximate Gemini list prices; check your plan): a reply uses about 1,500 tokens in and 100 out on Flash-Lite, roughly
+Cost now: `docs/ai/OWNER-REPORT.md`. The old Gemini estimate, kept for the record (approximate list prices): a reply uses about 1,500 tokens in and 100 out on Flash-Lite, roughly
 $0.0003, so 10,000 messages a month is about $3. A spoken reply (about 15 seconds of audio) is roughly $0.005, so
 2,000 played replies is about $10; the same reply played twice is cached.
 
@@ -181,7 +185,9 @@ Photos (and meal sentences or menu boards the phone couldn't read) go to a Supab
    supabase login
    supabase link --project-ref <your project ref>
    supabase functions deploy food-vision --no-verify-jwt
-   supabase secrets set GEMINI_API_KEY=<your key>
+   # 27 Dec 2026: Claude reads photos, and only after the weighed-food test has passed (docs/ai/SETTINGS.md):
+   supabase secrets set FOOD_AI=claude
+   # ANTHROPIC_API_KEY goes in the dashboard: Edge Functions → Secrets. GEMINI_API_KEY + FOOD_AI=gemini is the named backup.
    ```
    `--no-verify-jwt` is deliberate: the function checks the client's sign-in itself, and the browser's first
    (CORS) request carries no token. Or paste the key in the dashboard: Edge Functions → Secrets.
@@ -190,6 +196,7 @@ Photos (and meal sentences or menu boards the phone couldn't read) go to a Supab
 4. **Check it**: sign in on the app, snap a plate. The list to check should appear in a few seconds.
    Edge Functions → food-vision → Logs shows each call (never the key).
 
-Optional secrets: `GEMINI_MODEL` (default `gemini-3.8-flash`, the double-check), `FAST_MODEL` (default
+A model named here must be on the approved list in `supabase/functions/_shared/ai-policy.js`, or the feature stays off.
+Optional secrets (backup only): `GEMINI_MODEL` (default `gemini-3.8-flash`, the double-check), `FAST_MODEL` (default
 `gemini-3.1-flash-lite`, the first answer), `RATE_PER_MIN` (default 20 per client). After changing dishes in
 `js/nutrition.js`, run `node tools/make-food-catalogue.mjs` and deploy again; `npm test` fails until you do.

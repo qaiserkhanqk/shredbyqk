@@ -652,10 +652,11 @@ function dl(a, b) { // Damerau–Levenshtein (optimal string alignment)
 const NEAR = new Map();
 const near = (q, w) => {
   if (q === w || q.replace(/s$/, '') === w.replace(/s$/, '')) return true;
-  const k = q + '|' + w; let v = NEAR.get(k); if (v !== undefined) return v;
-  if (q.length >= 3 && w.length >= 3 && foldC(q) === foldC(w)) { NEAR.set(k, true); return true; }
+  if (q.length >= 3 && w.length >= 3 && foldC(q) === foldC(w)) return true;
   const m = Math.min(q.length, w.length);
-  v = m >= 5 && q[0] === w[0] && Math.abs(q.length - w.length) <= 2 && dl(q, w) <= (m >= 8 ? 2 : 1); // "love" is not "lose"
+  if (!(m >= 5 && q[0] === w[0] && Math.abs(q.length - w.length) <= 2)) return false; // the cheap tests first: most pairs stop here
+  const k = q + '|' + w; let v = NEAR.get(k); if (v !== undefined) return v;
+  v = dl(q, w) <= (m >= 8 ? 2 : 1); // "love" is not "lose"
   if (NEAR.size > 50000) NEAR.clear(); NEAR.set(k, v); return v;
 };
 
@@ -689,9 +690,14 @@ export function retrieve(text, { limit = 3, min = 4 } = {}) {
   KB.forEach((e, i) => { if (all[i] >= min) out.push({ e, s: all[i] }); });
   return out.sort((a, b) => b.s - a.s).slice(0, limit);
 }
+const NAMES = new Map(); // one word of a message → the features it names, worked out once (27 Dec 2026)
 function featuresNamed(text) {
-  const q = [...new Set(words(text).map(stemW))], feat = new Set();
-  for (const [id, ws] of FEAT_WORDS) if (q.some(x => [...ws].some(w => near(x, w)))) feat.add(id);
+  const q = new Set(words(text).map(stemW)), feat = new Set();
+  for (const x of q) {
+    let ids = NAMES.get(x);
+    if (!ids) { ids = []; for (const [id, ws] of FEAT_WORDS) for (const w of ws) if (near(x, w)) { ids.push(id); break; } if (NAMES.size > 5000) NAMES.clear(); NAMES.set(x, ids); }
+    for (const id of ids) feat.add(id);
+  }
   return feat;
 }
 // 25 Dec 2026 (Brief 01 section 2C): a place says WHERE a question is about, never WHAT it asks. "What is the weahter

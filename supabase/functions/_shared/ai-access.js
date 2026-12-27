@@ -22,6 +22,7 @@ export function isAdultRow(p, now = Date.now()) {
 export const FEATURES = Object.freeze({
   chat: { consent: 'ai_chat_ok', label: 'AI replies' },
   'chat-translate': { consent: 'ai_chat_ok', label: 'AI replies' },
+  'report-reword': { consent: 'ai_chat_ok', label: 'AI wording of a weekly summary' }, // the client's yes, not the coach's (27 Dec 2026)
   'chat-voice': { consent: 'ai_chat_ok', label: 'AI voice' },
   'food-photo': { consent: 'ai_food_ok', label: 'Food AI' },
   'food-text': { consent: 'ai_food_ok', label: 'Food AI' },
@@ -63,8 +64,9 @@ export async function profileOf({ fetch, url, apikey, token, id, timeoutMs = 500
 export function makeGate({ fetch, url, apikey, now = () => Date.now(), ttlMs = 30e3 }) {
   const seen = new Map();
   return {
-    async check(id, token, feature) {
-      const k = String(id), hit = seen.get(k);
+    /** fresh: read the profile again whatever is remembered. Used before every outside call and before an answer is handed back. */
+    async check(id, token, feature, { fresh = false } = {}) {
+      const k = String(id), hit = fresh ? null : seen.get(k);
       const row = hit && hit.until > now() ? hit.row : await profileOf({ fetch, url, apikey, token, id });
       if (!(hit && hit.until > now())) { seen.set(k, { row, until: now() + ttlMs }); if (seen.size > 5000) seen.delete(seen.keys().next().value); }
       return accessDecision(row, feature, { now: now() });

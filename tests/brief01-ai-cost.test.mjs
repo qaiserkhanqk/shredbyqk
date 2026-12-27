@@ -71,15 +71,17 @@ ok('labelled as modelled, on a fixture sheet, never as an invoice', base.kind ==
 
 // --- routing policy: named, checked, never chosen by which key happens to be set
 { const R = P.routeFor;
-  ok('no setting: the approved default, and only with ITS key', R('chat', { ANTHROPIC_API_KEY: 'k' }).provider === 'anthropic' && R('food-photo', { ANTHROPIC_API_KEY: 'k' }).provider === 'anthropic' && R('chat', { OPENAI_API_KEY: 'k', GEMINI_API_KEY: 'k' }).ok === false); // 27 Dec 2026, deliberate: the default moved from Gemini to Claude (QK: "Use Claude")
-  ok('another provider\'s key is never used instead (the reason says so)', /another provider's key is never used/.test(R('chat', { GEMINI_API_KEY: 'k' }).why));
-  ok('changing chat does not move meal photos off Claude', R('food-photo', { CHAT_AI: 'gemini', ANTHROPIC_API_KEY: 'k', GEMINI_API_KEY: 'g' }).provider === 'anthropic' && R('chat', { CHAT_AI: 'gemini', ANTHROPIC_API_KEY: 'k', GEMINI_API_KEY: 'g' }).provider === 'gemini');
-  ok('a candidate provider is refused until its check is recorded with a date', R('voice-text', { VOICE_STT: 'groq', GROQ_API_KEY: 'k' }).ok === false && R('voice-text', { VOICE_STT: 'groq', GROQ_API_KEY: 'k', AI_CANDIDATE_OK: 'groq:verified-2026-12-30' }).provider === 'groq');
-  ok('a model that is not the provider\'s is refused', R('chat', { CHAT_AI: 'anthropic', ANTHROPIC_API_KEY: 'k', CHAT_MODEL: 'gpt-4o' }).ok === false);
-  ok('a provider that cannot do the job is refused (ElevenLabs for chat text)', R('chat', { CHAT_AI: 'elevenlabs', ELEVENLABS_API_KEY: 'k' }).ok === false);
-  ok('an unknown provider or a silly timeout is refused', R('chat', { CHAT_AI: 'somebody' }).ok === false && R('chat', { GEMINI_API_KEY: 'k', CHAT_TIMEOUT_MS: '999999' }).ok === false);
-  ok('the route table shows names only, never a key', (t => t.length >= 4 && !JSON.stringify(t).includes('SECRET-VALUE'))(P.routeTable({ GEMINI_API_KEY: 'SECRET-VALUE' })));
-  ok('the candidates in the brief are listed, none approved by this change', P.CANDIDATES.chat.model === 'claude-haiku-5-5' && P.CANDIDATES['chat-complex'].model === 'claude-sonnet-5-6' && P.PROVIDERS.groq.approved === false && P.PROVIDERS['google-tts'].approved === false); }
+  // 27 Dec 2026, deliberate (QK's AI scope): nothing is on by default and approval is per exact model. Until this date a missing setting meant
+  // "use the approved default". The full table is in tests/ai-routes.test.mjs and the real requests in tests/ai-transport.test.mjs.
+  ok('no setting: off, whatever keys are set', ['chat', 'food-photo', 'voice-text', 'chat-voice'].every(f => R(f, { ANTHROPIC_API_KEY: 'k', OPENAI_API_KEY: 'k', GEMINI_API_KEY: 'k' }).ok === false));
+  ok('another provider\'s key is never used instead (the reason says so)', /another provider's key is never used/.test(R('chat', { CHAT_AI: 'claude', GEMINI_API_KEY: 'k' }).why));
+  ok('changing chat does not move meal photos off Claude', R('food-photo', { FOOD_AI: 'claude', CHAT_AI: 'gemini', ANTHROPIC_API_KEY: 'k', GEMINI_API_KEY: 'g' }).provider === 'anthropic' && R('chat', { CHAT_AI: 'gemini', ANTHROPIC_API_KEY: 'k', GEMINI_API_KEY: 'g' }).provider === 'gemini');
+  ok('a candidate is refused until its exact model, kind and task are approved with a date (a provider-wide note is not enough)', R('voice-text', { VOICE_STT: 'groq', GROQ_API_KEY: 'k', AI_CANDIDATE_OK: 'groq:verified-2026-12-30' }).ok === false && R('voice-text', { VOICE_STT: 'groq', GROQ_API_KEY: 'k', AI_APPROVALS: 'groq/whisper-large-v3/stt/voice-text:2026-12-30' }).provider === 'groq');
+  ok('a model that is not the provider\'s is refused', R('chat', { CHAT_AI: 'anthropic', ANTHROPIC_API_KEY: 'k', CHAT_MODEL: 'gpt-4o' }).code === 'not-approved');
+  ok('a provider that cannot do the job is refused (ElevenLabs for chat text)', R('chat', { CHAT_AI: 'elevenlabs', ELEVENLABS_API_KEY: 'k' }).code === 'wrong-kind');
+  ok('an unknown provider or a silly timeout is refused', R('chat', { CHAT_AI: 'somebody' }).code === 'unknown-provider' && R('chat', { CHAT_AI: 'claude', ANTHROPIC_API_KEY: 'k', CHAT_TIMEOUT_MS: '999999' }).code === 'timeout');
+  ok('the route table shows names only, never a key', (t => t.length >= 4 && !JSON.stringify(t).includes('SECRET-VALUE'))(P.routeTable({ FOOD_AI: 'gemini', GEMINI_API_KEY: 'SECRET-VALUE' })));
+  ok('the voice candidates are listed, not approved', P.CANDIDATES['voice-text'].model === 'whisper-large-v3' && P.CANDIDATES['chat-voice'].provider === 'google-tts' && !P.APPROVALS.some(a => a.kind === 'stt' || a.kind === 'tts')); }
 // --- jobs: claims and bounded running (reusable by Brief 02)
 { let t = 1000; const c = P.makeClaims({ now: () => t });
   ok('one holder per key until done or expiry', c.claim('a', 'x', 100) && !c.claim('a', 'y', 100) && c.state('a') === 'claimed');

@@ -25,6 +25,8 @@ import * as MU from './maternal-urgent.js'; // urgent warning signs in pregnancy
 import * as AP from './assistant-policy.js'; // the one shared safety and intent policy, and the honest "nobody is connected" wording (23 Dec 2026)
 import * as TRIP from './trip.js'; // "I'm going to Dubai for three days": one combined preview, Accept / Review / Keep current (25 Dec 2026)
 import * as OUT from './chat-outbox.js'; // message states, merge by stable key, retry, the recovery poll (25 Dec 2026, Brief 01 section 5)
+import { localDay } from './local-day.js';
+import { pastMealOf, pastMealReply } from './past-meal.js'; // "kal dinner mein 2 roti thi": yesterday, on this phone's clock; nothing is logged from it (27 Dec 2026)
 import { chatGuard } from './supplements.js'; // the shared dose gate on every assistant reply (20 Dec 2026)
 export { DEMO_CHAT };
 
@@ -39,7 +41,9 @@ const base = () => chatRouteNow().url;
 export const chatEndpoint = base;
 /** The assistant's name: the client's own choice, or Muhammad. */
 const botName = () => (X?.S?.prefs?.botName || BOT_DEFAULT);
-export const voiceEndpoint = () => CHAT.voiceEndpoint || (base() ? base().replace(/\/chat$/, '/chat-voice') : '');
+// Reading a reply aloud: the phone's own voice, unless a voice server is set on purpose (27 Dec 2026, QK: no paid voice
+// now). It used to be guessed from the chat address, so turning chat on would also have sent replies to a voice service.
+export const voiceEndpoint = () => String(CHAT.voiceEndpoint || '').trim();
 // Languages the mic listens in (the phone's speech recognition needs one).
 // Urdu, English and Arabic (QK, 2026-11-30: Hindi confused Urdu speakers). Urdu still listens through the iPhone's Hindi
 // recogniser behind the scenes (there is no Urdu one) and always comes out as Roman Urdu.
@@ -398,10 +402,13 @@ async function send() {
   if (!nav) { const k = knowledgeReply(text, { last: lastKb }); if (k) nav = { reply: k.body, kb: k.entry }; }
   // Low on motivation: a friend's line in their style, then one small step (QK, 2026-12-03).
   if (!nav) { const m = motivateReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], age: X.S.profile?.age, sex: X.S.profile?.sex, style: X.S.prefs?.chatStyle || 'match' }); if (m) nav = { reply: m.body }; }
+  // A meal on an earlier day: said back with what is not known, one question, nothing logged. No AI is asked.
+  if (!nav && !needsQK(text)) { let pm0 = null; try { pm0 = pastMealOf(text, { parse: parseMeal }); } catch (e) { console.warn('past meal', e); } if (pm0) { const l = replyLang(text); nav = { reply: pastMealReply(pm0, l === 'ur' ? 'ur' : l === 'en' ? 'en' : 'roman'), go: 'food', label: 'Food' }; } }
   const intent = nav || needsQK(text) ? null : assistIntent(text);
   if (intent && X.assistCtx) {
     try {
       const c = X.assistCtx();
+      if (c.food && X.S?.food?.incomplete?.[localDay()]) c.food.partial = true; // she marked today as partly logged: said with the figure
       // Food is never logged from chat without a tap: Muhammad says what he heard, with Add and Fix buttons.
       // A food rule ("I'm allergic to eggs") or a food they didn't eat ("I didn't have the roti") is never a meal: say so
       // instead of "couldn't find that food" (13 Dec 2026 review, food.md F1/F3).
@@ -494,6 +501,7 @@ export function syncAiChatSwitch() { const card = document.getElementById('aiCha
 if (typeof document !== 'undefined') document.addEventListener('change', e => { if (e.target?.id === 'aiChatOn' && X?.S) setAiChat(e.target.checked); });
 export function setAiChat(ok) {
   if (ok && !aiAllowed()) { syncAiChatSwitch(); return; } // a yes from someone under 18 or of unknown age is never recorded or sent
+  if (!ok) stopAudio(); // a no also stops anything being read out now
   X.S.aiChat = { ok: !!ok, at: Date.now(), pending: true }; X.persist(); syncAiChatSwitch();
   sendAiChat();
 }
@@ -536,16 +544,18 @@ function listen() {
 }
 
 // Play: Muhammad's own voice from the server when it's set up, else the phone's voice in the message's language.
-let audio = null;
-const stopAudio = () => { try { audio?.pause(); } catch {} audio = null; try { globalThis.speechSynthesis?.cancel(); } catch {} };
-async function play(r) {
+let audio = null, playing = 0; // playing: goes up whenever sound is stopped, so a clip still on its way is never played afterwards
+const stopAudio = () => { playing++; try { audio?.pause(); } catch {} audio = null; try { globalThis.speechSynthesis?.cancel(); } catch {} };
+export async function play(r) {
   if (!r) return; stopAudio();
+  const mine = playing, who = X.cloud?.uid ?? null, still = () => mine === playing && (X.cloud?.uid ?? null) === who;
   const url = voiceEndpoint(), token = X.cloud?.session?.access_token;
-  if (url && token && live() && aiAllowed()) { // under 18 or age unknown: the phone's own voice, nothing sent
+  if (url && token && live() && aiAllowed() && X.S?.aiChat?.ok === true) { // under 18 or age unknown: the phone's own voice, nothing sent
     try {
       const res = await timed(undefined, LIMITS.voice)(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: splitSources(guarded(r)).text }) }); // 22 Dec 2026: a voice that never answers falls back to the phone's own voice
-      if (res.ok) { audio = new Audio(URL.createObjectURL(await res.blob())); await audio.play(); return; }
-    } catch {}
+      const clip = res.ok ? await res.blob() : null; if (!still()) return; // AI replies turned off, chat closed or account changed while it was coming (27 Dec 2026)
+      if (clip) { audio = new Audio(URL.createObjectURL(clip)); await audio.play(); return; }
+    } catch { if (!still()) return; }
   }
   phoneVoice(splitSources(guarded(r)).text);
 }

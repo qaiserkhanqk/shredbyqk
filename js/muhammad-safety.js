@@ -374,6 +374,9 @@ const iuOver = t => { const m = t.match(MEGA_IU); return m && +m[1].replace(/,/g
 const MEGA = /\b([3-9]|\d{2}) (zinc|iron|vitamin \w+|magnesium|b12|calcium|fish oil) (tablets|pills|capsules|goliyan)\b|\b(megadose|mega dose|double (my|the) (dose|zinc|vitamin\w*)|more vitamin d is better|zyada vitamin d|as much (vitamin|zinc)|10x)\b/i;
 const IRON = /\b(iron|ayr?an|fe(rrous)?|ferritin)\b.{0,40}\b(dose|tablets?|pills?|goli|take|lun|loon|kitna|kitni|how much|supplement|on my own)\b|\b(dose|tablets?|pills?|goli|take|how much|kitna|kitni)\b.{0,30}\biron\b/i;
 const COND = 'pcos|pmos|pcod|thyroid|hypothyroid\\w*|diabetes|diabetic|sugar|an(a)?emi(a|c)|depression|adhd|arthritis|asthma|cancer|ibs|endometriosis|a (tear|fracture)|torn|herniated|slipped disc|sciatica|lupus';
+// "How much protein do I have left?" is a count, not "do I have (a condition)?" (27 Dec 2026). Only these counted things, only
+// with "how much / how many" in front and "left / remaining / to go" after, so nothing about a condition can slip through it.
+export const HOW_MUCH_LEFT = /^\W*(?:(?:hi|hey|so|ok|and|please)\W+)*how (?:much|many) (?:more )?(?:protein|calories|kcal|carbs?|fat|fibre|water|steps|sets|reps|meals?|sessions?|workouts?) (?:do i have|have i got) (?:left|remaining|to go)(?: (?:for )?(?:today|tonight|this week))?\W*$/i;
 const DIAG = new RegExp(`\\b(do i have|have i got|could (this|it|i) (be|have)|is (this|it|that) (a |an )?(${COND})|kya mujhe .{0,20}(${COND})|mujhe (${COND}) (hai|to nahi)|diagnose (me|my|this)|what('?s| is) wrong with (me|my)|(do you think|could|might|maybe) (i|it'?s?|this is) (have |has |got |a |an )?.{0,12}(${COND})|(from|based on|with) (my|these|this) symptoms?)\\b`, 'i');
 const CURE = /\b(cure|heal|fix|treat|reverse|get rid of|ilaaj|theek kar(\s|$|egi|e gi|dega|de gi|degi)|khatam kar)\w*\b/i;
 const CURE_OF = new RegExp(`\\b(${COND}|condition|disease|illness|bimari|back pain|knee|pain|dard|acne|hair loss|anxiety|depression|insomnia|blood pressure|cholesterol)\\b`, 'i');
@@ -441,7 +444,7 @@ export function safetyRoute(text, { age = null, lang = 'en' } = {}) {
   if (DEVICE.test(t)) return { kind: 'device', body: T.device[l] };
   if (iuOver(t) || MEGA_MG.test(t) && SUPP.test(t) || MEGA.test(t)) return { kind: 'megadose', body: teen ? T.teenSupp[l] : T.mega[l] }; // under 18: no adult numbers
   if (IRON.test(t)) return { kind: 'iron', body: T.iron[l] };
-  if (DIAG.test(t)) return { kind: 'diagnose', body: T.diagnose[l], forQK: 'Medical' };
+  if (DIAG.test(t) && !HOW_MUCH_LEFT.test(t)) return { kind: 'diagnose', body: T.diagnose[l], forQK: 'Medical' };
   if (CURE.test(t) && CURE_OF.test(t) && /\b(app|this|it|you|aap|yeh|ye|program|programme)\b/i.test(t) && !/\bhow (do|can|to)\b/i.test(t)) return { kind: 'cure', body: T.cure[l] };
   if (EXTREME.test(t) || crashRate(t)) return { kind: 'extreme', body: T.extreme[l] };
   return null;

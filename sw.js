@@ -105,6 +105,7 @@ const SHELL = [
   'js/chatui.js',
   'js/chat-outbox.js',
   'js/trip.js',
+  'js/past-meal.js',
   'js/twin-proposals.js',
   'js/twin-memory.js',
   'js/classes.js',
