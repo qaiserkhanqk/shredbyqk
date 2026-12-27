@@ -57,7 +57,7 @@ check('RF-9 restart is logged under the clinician\'s name', !p.paused && /Dr A/.
 // needs the last phase's own checks met, so the plan below has three in-limit session days with morning answers and the
 // answers are given explicitly. The blank-form and no-evidence cases are asserted as NOT discharged.
 const DAYMS = 864e5, T0 = 20 * DAYMS;
-const c = COND.lbp, done = { ...p, phase: c.phases.length - 1, phaseStartedAt: T0, psfs: [{ at: T0 + 24 * DAYMS, score: 9 }], sane: [{ value: 95 }], groc: [{ value: 5 }],
+const c = COND.lbp, done = { ...p, phase: c.phases.length - 1, phaseStartedAt: T0, psfs: [{ at: T0 + 24 * DAYMS, score: 9 }], sane: [{ at: T0 + 24 * DAYMS, value: 95 }], groc: [{ at: T0 + 24 * DAYMS, value: 5 }], // 27 Dec 2026: dated, as the app saves them; a rating with no date is not used
   checkins: [22, 23, 24].map(d => ({ at: T0 + d * DAYMS, during: 1, after: 1, nextMorning: 1 })) };
 const allNo = qs => Object.fromEntries(qs.map((_, i) => [i, false])), itemsNo = Object.fromEntries(DISCHARGE_ITEMS.map(i => [i.id, false]));
 const dq = dischargeQuestions(c);

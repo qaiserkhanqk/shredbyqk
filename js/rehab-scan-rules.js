@@ -158,22 +158,27 @@ export const isStale = (item, now) => !!item?.takenOn && now - new Date(item.tak
  * A clinician who marks a report read with "lift the restrictions that wait for me" (review.clears) lifts only the
  * 'cleared' parts; time floors and the doctor's own instructions stay.
  */
-export function decide(items, { now = Date.now(), phase = 0 } = {}) {
+// 27 Dec 2026 (safety brief, QA-021): an old report used to be dropped whole, so a surgeon's "no weight on it" ended on day
+// 184 with nobody lifting it. What an old report SAW is out of date (its stops, notes and advice go); what it HELD ends only
+// by its own date, its phase, or a clinician. oldStops: keep its stop too (js/rehab-limits.js, when holds are carried over).
+export function decide(items, { now = Date.now(), phase = 0, oldStops = false } = {}) {
   const out = { stop: null, cap: null, capWhy: '', block: new Set(), blockWhy: [], refer: new Set(), notes: [], rows: [], stale: [] };
   let any = false;
   for (const it of items || []) {
     if (!it?.ticks || !Object.keys(it.ticks).length) continue;
-    if (isStale(it, now)) { out.stale.push(it.id); continue; }
+    const old = isStale(it, now); if (old) out.stale.push(it.id);
     const scanAt = it.takenOn ? new Date(it.takenOn + 'T12:00').getTime() : it.at; // no scan date = from when it was added
     const cleared = !!it.review?.clears;
     const live = u => (u === 'order' ? true : u === 'cleared' ? !cleared : u === 'phase2' ? phase < 2 : typeof u === 'number' ? now < u : false); // 'order': no end date
     for (const [id, det] of Object.entries(it.ticks)) {
       const row = ROW[id]; if (!row) continue;
-      any = true; out.rows.push(id);
+      if (!old) { any = true; out.rows.push(id); }
       for (const pt of row.rule(det || {}, { scanAt, now })) {
-        if (pt.stop && (!out.stop || LEVEL_RANK[pt.stop.level] > LEVEL_RANK[out.stop.level])) out.stop = { ...pt.stop, row: id };
+        if (old && ((oldStops && pt.stop) || ((pt.cap != null || pt.block) && live(pt.until)))) any = true;
+        if (pt.stop && (!old || oldStops) && (!out.stop || LEVEL_RANK[pt.stop.level] > LEVEL_RANK[out.stop.level])) out.stop = { ...pt.stop, row: id };
         if (pt.cap != null && live(pt.until) && (out.cap == null || pt.cap < out.cap)) { out.cap = pt.cap; out.capWhy = pt.why; }
         if (pt.block && live(pt.until)) { groupIds(pt.block).forEach(x => out.block.add(x)); out.blockWhy.push(pt.why); }
+        if (old) continue;
         (pt.refer || []).forEach(x => out.refer.add(x));
         if (pt.note) out.notes.push(pt.note);
       }

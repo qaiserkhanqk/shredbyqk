@@ -57,7 +57,8 @@ ok('the removal-only filter ships on (26 Dec 2026, QK), the combined plan for tw
 // QA-016 ACL unknown graft, no donor-site permission
 { const p = plan('acl', { phase: 2, postOp: true, surgeryAt: NOW - 150 * DAY, restrictions: { text: 'none' } });
   const r = permitted(p);
-  ok('QA-016 graft not recorded: nothing that loads the donor site, and the source record is asked for', ids(listOf(p)).includes('nordic') && !ids(r.list).includes('nordic') && r.ask === 'graft-record');
+  // 27 Dec 2026 (safety brief, QA-016): the plain list held Nordic curls here, which was the fault. It no longer does.
+  ok('QA-016 graft not recorded: nothing that loads the donor site, and the source record is asked for', !ids(listOf(p)).includes('nordic') && !ids(r.list).includes('nordic') && r.ask === 'graft-record');
   ok('QA-016 a typed graft that is not one of the three known types counts as unknown', P.avoidOf({ graft: 'not sure' }, COND.acl).has('graft-sensitive')); }
 
 // QA-017 Hamstring graft with documented permission and otherwise eligible

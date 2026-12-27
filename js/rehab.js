@@ -20,7 +20,7 @@
 
 import { recordOutcome, outcomeSummary, trendWords } from './outcomes.js';
 import { RHEUM_CONDITIONS, CLASS_LEVEL_DOSE } from './rheum.js';
-import { answerOf, countsAsYes, missingKeys, completionGate, unresolvedRed, applyOrders } from './ir-safety.js';
+import { answerOf, countsAsYes, missingKeys, completionGate, unresolvedRed, applyOrders, currentPlan, finishApproved, voidRow, EVIDENCE_FRESH_DAYS } from './ir-safety.js';
 import { strengthSummary, saneTrend, agreement, realChange, errorBand, gapVerdict, STRENGTH_TESTS, DYNAMOMETER_GROUPS, GROC, AGREEMENT_MIN_PAIRS } from './assess.js';
 import { captureQuality } from './ir-rom-adapter.js';
 import { GROUPS } from './rehab-scan-rules.js';
@@ -216,8 +216,8 @@ export function triage(answers, { diagnosed = false, confirmed = false } = {}) {
   let worst = null;
   for (const a of answers) {
     if (!a.yes || skipWhenDiagnosed(a, { diagnosed, confirmed })) continue;
-    if (a.group && groupYes[a.group] < (GROUP_NEEDS[a.group] || 1)) continue;
-    if (!worst || order[a.level] > order[worst]) worst = a.level;
+    const level = levelOf(a, groupYes, { diagnosed });
+    if (level && (!worst || order[level] > order[worst])) worst = level;
   }
   return worst;
 }
@@ -240,6 +240,13 @@ export function skipWhenDiagnosed(f, { diagnosed = false, confirmed = false } = 
 
 // How many "yes" answers a group of questions needs before it counts. Single questions are weak on their own.
 const GROUP_NEEDS = { inflam: 2 };
+/**
+ * The level one "yes" carries. 27 Dec 2026 (safety brief, QA-040): below its group's count a question used to say nothing,
+ * so "three or more joints swollen" on its own let a programme start. A question marked `alone` now asks for a check first,
+ * at the lowest existing level, which a diagnosis covers like every other 'assess' item. The 2-of-4 rule is unchanged.
+ * Which signs should count alone, and how fast, is on the unsigned list (docs/safety-activation/clinician-review.md). [J]
+ */
+const levelOf = (f, groupYes, { diagnosed = false } = {}) => (!f.group || groupYes[f.group] >= (GROUP_NEEDS[f.group] || 1) ? f.level : f.alone && !diagnosed ? f.alone : null);
 
 /**
  * Inflammatory-arthritis screen, asked for every area and never skipped by a diagnosis. Two or more "yes" answers →
@@ -251,7 +258,7 @@ const GROUP_NEEDS = { inflam: 2 };
  */
 export const INFLAM_SCREEN = [
   { group: 'inflam', alwaysAsk: true, q: 'Are your joints or back stiff for more than 30 minutes after you wake up?', level: 'soon', why: 'Long morning stiffness is a sign of joint inflammation rather than wear.' },
-  { group: 'inflam', alwaysAsk: true, q: 'Are three or more joints swollen, or do the same joints hurt on both sides (for example both wrists, or the knuckles of both hands)?', level: 'soon', why: 'Swelling in several joints, or in the hands on both sides, is an early arthritis sign that needs a doctor within weeks.' },
+  { group: 'inflam', alone: 'assess', alwaysAsk: true, q: 'Are three or more joints swollen, or do the same joints hurt on both sides (for example both wrists, or the knuckles of both hands)?', level: 'soon', why: 'Swelling in several joints, or in the hands on both sides, is an early arthritis sign that needs a doctor within weeks.' },
   { group: 'inflam', alwaysAsk: true, q: 'Do you or a parent, brother or sister have psoriasis, Crohn\'s disease or colitis, an inflamed eye (uveitis), or an inflammatory arthritis?', level: 'soon', why: 'These conditions often run alongside inflammatory arthritis.' },
   { group: 'inflam', alwaysAsk: true, q: 'Does back or joint pain wake you in the second half of the night and ease once you get up and move?', level: 'soon', why: 'Pain that is worst at rest and better with movement points to inflammation.' },
 ];
@@ -267,7 +274,7 @@ export function safetyResult(qs, ans, opts = {}) {
   const level = triage(answers, opts);
   const groupYes = {};
   answers.forEach(a => { if (a.yes && a.group) groupYes[a.group] = (groupYes[a.group] || 0) + 1; });
-  const hits = level ? qs.filter((f, i) => countsAsYes(ans[i]) && f.level === level && !skipWhenDiagnosed(f, opts) && !(f.group && groupYes[f.group] < (GROUP_NEEDS[f.group] || 1))) : [];
+  const hits = level ? qs.filter((f, i) => countsAsYes(ans[i]) && !skipWhenDiagnosed(f, opts) && levelOf(f, groupYes, opts) === level) : [];
   return { level, hits, missing: missingKeys(qs.map((_, i) => i), ans) };
 }
 
@@ -340,26 +347,26 @@ export const dischargeQuestions = c => [...c.flags.filter(f => !f.unchecked), ..
 export function dischargeResult(c, plan, flagAns = {}, itemAns = {}, now = Date.now(), ctx = {}) {
   const qs = dischargeQuestions(c);
   const { level, hits } = safetyResult(qs, flagAns, { diagnosed: true });
-  let ev = null, review = false, known = !!(c && plan && Array.isArray(c.phases) && Number.isInteger(plan.phase));
+  let ev = null, cur = null, review = false, known = !!(c && plan && Array.isArray(c.phases) && Number.isInteger(plan.phase));
   if (known) {
     try { const full = { checkins: [], tests: [], psfs: [], kneeTests: [], strength: [], selfChecks: [], ...plan };
-      ev = evaluatePhase(c, plan.phase, full, now); review = needsReview(c, full); } catch { ev = null; }
+      ev = evaluatePhase(c, plan.phase, full, now); cur = currentPlan(full, now, EVIDENCE_FRESH_DAYS); review = needsReview(c, cur); } catch { ev = null; }
   }
-  const last = a => (a || []).slice(-1)[0];
+  const last = a => (a || []).slice(-1)[0]; // cur: this episode's own, recent readings in date order (js/ir-safety.js)
   const lastPhase = known && plan.phase === c.phases.length - 1;
   const g = completionGate({
     known, lastPhase, paused: !!plan?.paused, holds: ctx.holds || [],
     redFlag: level ? { level, hits } : null,
     missingFlags: missingKeys(qs.map((_, i) => i), flagAns), missingItems: missingKeys(DISCHARGE_ITEMS.map(i => i.id), itemAns),
     openItems: DISCHARGE_ITEMS.filter(i => answerOf(itemAns[i.id]) === 'yes'), unsureItems: DISCHARGE_ITEMS.filter(i => answerOf(itemAns[i.id]) === 'unsure'),
-    evidenceMet: !!ev?.allMet, goalRated: Number.isFinite(last(plan?.psfs)?.score), needsReview: review,
+    evidenceMet: !!ev?.allMet, goalRated: Number.isFinite(last(cur?.psfs)?.score), needsReview: review,
     authorityNeeded: known && (isSurgeonLed(c, plan) || !!plan.requireApproval || (!!c.clinicianFirst && !plan.confirmedBy)),
-    authorityGiven: !!plan?.finishApproval?.by && plan.finishApproval.phase === plan.phase,
+    authorityGiven: finishApproved(plan),
   });
   if (g.status === 'stop') return { status: 'stop', level: g.level, hits: g.hits };
   if (g.status === 'notYet') return { status: 'notYet', items: g.items, reasons: g.reasons };
   if (g.status !== 'ok') return { status: g.status, reasons: g.reasons, missingFlags: g.missingFlags || [], missingItems: g.missingItems || [], unmet: ev ? ev.items.filter(i => !i.advisory && !i.met).map(i => i.label) : [] };
-  const summary = { at: now, phase: plan.phase + 1, psfs: last(plan.psfs)?.score ?? null, sane: last(plan.sane)?.value ?? null, groc: last(plan.groc)?.value ?? null };
+  const summary = { at: now, phase: plan.phase + 1, psfs: last(cur.psfs)?.score ?? null, sane: last(cur.sane)?.value ?? null, groc: last(cur.groc)?.value ?? null };
   return { status: 'discharged', summary };
 }
 export const FLARE_ADVICE = 'If it flares up: ease the load for 2–3 days (fewer sets, smaller range, keep moving), then build back up over a week. If a warning sign appears, stop and get checked.';
@@ -1257,8 +1264,10 @@ const dayKey = at => { const d = new Date(at); return `${d.getFullYear()}-${d.ge
  */
 export function checkinDays(checkins = [], since = 0) {
   const by = new Map();
-  for (const k of checkins) {
-    if (k.at < since) continue;
+  for (const k of checkins || []) {
+    // 27 Dec 2026 (safety brief, phase 1C): a deleted record, a symptom note, or a check-in with no "during" answer is not
+    // a session day. A missing answer used to be read as pain 0.
+    if (voidRow(k) || k.symptomOnly === true || !Number.isFinite(k.during) || k.at < since) continue;
     const key = dayKey(k.at), d = by.get(key);
     if (!d) { by.set(key, { ...k }); continue; }
     d.at = Math.max(d.at, k.at);
@@ -1383,7 +1392,15 @@ export function recordReading(plan, { test, value, side = null, method = 'entere
   return rec;
 }
 
-export function evaluatePhase(cond, phaseIdx, plan, now = Date.now()) {
+/** Relative checks (one side against the other) say nothing about how strong either side is. True when a last phase has
+ *  one and nothing beside it that measures function itself or asks a clinician. A yes/no answer is not a measurement. */
+const RELATIVE = ['strength', 'lsi'], ABSOLUTE = ['psfs', 'count', 'test', 'kneeTest', 'clinician'];
+const symmetryOnly = (cond, i) => i === cond.phases.length - 1 && cond.phases[i].criteria.some(k => RELATIVE.includes(k.type) && !k.advisory) && !cond.phases[i].criteria.some(k => ABSOLUTE.includes(k.type) && !k.advisory);
+
+export function evaluatePhase(cond, phaseIdx, stored, now = Date.now()) {
+  // 27 Dec 2026 (safety brief, phase 1A): every check reads this episode's own readings, by date (js/ir-safety.js). In the
+  // last phase, which decides finishing, a measurement must also be from the last 6 weeks [J, for the physiotherapist].
+  const whole = currentPlan(stored, now), plan = phaseIdx === cond.phases.length - 1 ? currentPlan(stored, now, EVIDENCE_FRESH_DAYS) : whole;
   const phase = cond.phases[phaseIdx], out = [];
   const since = plan.phaseStartedAt || plan.startedAt;
   const weeks = (now - since) / (7 * DAY);
@@ -1391,6 +1408,11 @@ export function evaluatePhase(cond, phaseIdx, plan, now = Date.now()) {
   if (phase.minWeeks > 0) out.push({ label: `At least ${phase.minWeeks} week${phase.minWeeks > 1 ? 's' : ''} in this phase`, met: weeks >= phase.minWeeks, detail: `${Math.floor(weeks * 7)} days so far` });
   const recent = checkinDays(plan.checkins, plan.phaseStartedAt || 0).slice(-3);
   const allTests = plan.tests || [], quota = isQuota(cond, plan);
+  // One flare-up response still open (js/ir-safety.js unresolvedRed). It holds the phase on its own line below, and the
+  // pain check says so too: it used to be ticked beside pain of 9/10 after the session (QA-025).
+  const redLimit = plan.painLimit ?? cond.painLimit;
+  const red = unresolvedRed(plan.checkins.filter(k => k.at >= (plan.phaseStartedAt || 0)), k => painLight({ ...k, usualMorning: plan.usualMorning ?? null }, redLimit, { quota }).light);
+  const redWhy = !red ? '' : red.after != null && red.after > redLimit + 2 && !quota ? `pain after the session was ${red.after}/10` : red.nextMorning != null && !(red.during > redLimit + 2) ? `pain the next morning was ${red.nextMorning}/10` : `pain during the session was ${red.during}/10`;
   const sideWord = s => (s === 'L' ? 'left' : 'right');
   // Goals from the movement check (plan.extraCriteria) are added to the phase they belong to.
   for (const c of [...phase.criteria, ...((plan.extraCriteria || {})[phaseIdx] || [])]) {
@@ -1408,15 +1430,15 @@ export function evaluatePhase(cond, phaseIdx, plan, now = Date.now()) {
       const usual = plan.usualMorning ?? null, limit = Math.min(c.max, plan.painLimit ?? Infinity);
       const noMorning = recent.filter(r => r.nextMorning == null).length;
       const flared = recent.filter(r => r.nextMorning != null && (usual != null ? r.nextMorning > usual + 1 : r.nextMorning > Math.max(limit, 1))).length;
-      add({ label: 'No flare-up lasting into the next morning (last 3 session days)', met: recent.length >= 3 && !noMorning && !flared,
-        detail: recent.length < 3 ? `${recent.length}/3 days checked in` : noMorning ? `${noMorning} morning check${noMorning > 1 ? 's' : ''} missing` : flared ? `${flared} flare-up${flared > 1 ? 's' : ''}` : 'no flare-ups' });
+      add({ label: 'No flare-up lasting into the next morning (last 3 session days)', met: recent.length >= 3 && !noMorning && !flared && !red,
+        detail: recent.length < 3 ? `${recent.length}/3 days checked in` : noMorning ? `${noMorning} morning check${noMorning > 1 ? 's' : ''} missing` : flared ? `${flared} flare-up${flared > 1 ? 's' : ''}` : red ? redWhy : 'no flare-ups' });
     } else if (c.type === 'pain') {
       // The care plan can lower the limit (high irritability); it never raises it.
       const max = Math.min(c.max, plan.painLimit ?? Infinity);
       const noMorning = recent.filter(r => r.nextMorning == null).length;
-      const ok = recent.length >= 3 && !noMorning && recent.every(r => r.during <= max && r.nextMorning <= Math.max(max, 1));
+      const ok = recent.length >= 3 && !noMorning && !red && recent.every(r => r.during <= max && r.nextMorning <= Math.max(max, 1));
       add({ label: max === 0 ? 'Pain-free during exercise (last 3 session days)' : `Pain ${max}/10 or less during exercise (last 3 session days)`, met: ok,
-        detail: recent.length < 3 ? `${recent.length}/3 days checked in` : noMorning ? `${noMorning} morning check${noMorning > 1 ? 's' : ''} missing` : recent.map(r => r.during).join(', ') });
+        detail: recent.length < 3 ? `${recent.length}/3 days checked in` : noMorning ? `${noMorning} morning check${noMorning > 1 ? 's' : ''} missing` : red ? redWhy : recent.every(r => r.during <= max) && !ok ? `next morning: ${recent.map(r => r.nextMorning).join(', ')}` : recent.map(r => r.during).join(', ') });
     } else if (c.type === 'sessions') {
       const st = classState(cond, plan);
       add({ label: c.label, met: !!st && st.done >= c.min, detail: `${st ? st.done : 0} of ${c.min} so far` });
@@ -1425,7 +1447,7 @@ export function evaluatePhase(cond, phaseIdx, plan, now = Date.now()) {
       add({ label: c.label, met: months != null && months >= c.months, detail: months == null ? 'add your surgery or injury date' : `${Math.floor(months)} months so far` });
     } else if (c.type === 'psfs') {
       const p = (plan.psfs || []).slice(-1)[0];
-      add({ label: `Daily activities rated ${c.min}/10 or better`, met: !!p && p.score >= c.min, detail: p ? `latest ${p.score}/10` : 'not rated yet' });
+      add({ label: `Daily activities rated ${c.min}/10 or better`, met: !!p && p.score >= c.min, detail: p ? `latest ${p.score}/10` : whole.psfs.length ? 'your last rating is over 6 weeks old: rate it again' : 'not rated yet' });
     } else if (c.type === 'test') {
       const { value: v, method } = criterionValue(tests, c.test, side, c.op);
       const met = v != null && (c.op === '>=' ? v >= c.v : v <= c.v);
@@ -1481,9 +1503,9 @@ export function evaluatePhase(cond, phaseIdx, plan, now = Date.now()) {
         detail: v == null ? (c.both ? 'test both sides' : side && def?.sides !== false ? `test your ${sideWord(side)} side` : 'not done yet') : `latest ${v}${unitOf(c.test)}` });
     } else if (c.type === 'trend') {
       // Change from the first reading to the latest. pct: +20 = up by 20% or more, −30 = down by 30% or more. by: the same in points.
-      const s = strengthSides(plan.strength, c.test).series, first = s[0], latest = s[s.length - 1];
+      const s = strengthSides(whole.strength, c.test).series, first = s[0], latest = s[s.length - 1]; // the first reading may be old
       let met = false;
-      if (s.length >= 2) {
+      if (s.length >= 2 && strengthSides(plan.strength, c.test).series.length) {
         if (c.pct != null) met = first > 0 && (c.pct >= 0 ? latest >= first * (1 + c.pct / 100) : latest <= first * (1 + c.pct / 100));
         else if (c.by != null) met = c.by >= 0 ? latest - first >= c.by : latest - first <= c.by;
       }
@@ -1499,6 +1521,9 @@ export function evaluatePhase(cond, phaseIdx, plan, now = Date.now()) {
       add({ label: c.label, met: !!s, clinician: c.id, detail: s ? `ticked in clinician mode by "${s.by}" on ${d8(s.at)}` : 'needs a clinician to confirm this in clinician mode' });
     }
   }
+  // 27 Dec 2026 (safety brief, QA-029): two equally weak sides read as 100%. No strength figure is made up here: a
+  // physiotherapist confirms it in Clinician mode ("Approve finishing") until absolute values are reviewed.
+  if (symmetryOnly(cond, phaseIdx)) { const done = finishApproved(stored); out.push({ label: 'Strength confirmed by a physio', met: done, reviewNeeded: true, detail: done ? `confirmed by ${stored.finishApproval.by}` : 'both sides can match and still be weak' }); }
   if (quota) {
     // Planned sessions done: check-in days in the window, allowing one missed session.
     const window = Math.max(7, Math.min(14, (phase.minWeeks || 1) * 7)), perWeek = plan.sessionsPerWeek || 3;
@@ -1514,8 +1539,7 @@ export function evaluatePhase(cond, phaseIdx, plan, now = Date.now()) {
   // 25 Dec 2026 (brief 05 B8, QA-025): one flare-up response still open holds the phase, even when pain during the
   // session and the next morning was low (pain AFTER the session was not looked at here before). It clears with one
   // later session day that is not a flare-up and has its morning answer [J: js/ir-safety.js unresolvedRed].
-  { const lim = plan.painLimit ?? cond.painLimit, red = unresolvedRed((plan.checkins || []).filter(k => k && Number.isFinite(k.during) && k.at >= (plan.phaseStartedAt || 0)), k => painLight({ ...k, usualMorning: plan.usualMorning ?? null }, lim, { quota: isQuota(cond, plan) }).light);
-    if (red) out.push({ label: 'No flare-up response still open', met: false, red: true, detail: red.waiting === 'morning' ? 'answer the next-morning question for your last session' : 'repeat the safety check, then log one session that stays within your limit' }); }
+  if (red) out.push({ label: 'No flare-up response still open', met: false, red: true, detail: red.waiting === 'morning' ? 'answer the next-morning question for your last session' : 'repeat the safety check, then log one session that stays within your limit' });
   if (needsReview(cond, plan)) out.push({ label: 'Physio review after 2 flare-ups in a row', met: false, detail: 'ease off and get your plan reviewed', review: true });
   return { items: out, allMet: out.filter(i => !i.advisory).every(i => i.met) };
 }
@@ -1653,11 +1677,12 @@ const setRestrictions = (p, who, text, fields, now) => { p.restrictions = { at: 
 export function applyClinician(p, a, who, now = Date.now()) {
   const c = () => COND[p.cond];
   if (a.type === 'diagnose') {
-    const nc = COND[a.cond]; if (!nc) throw new Error('Unknown condition');
+    const nc = COND[a.cond], from = COND[p.cond]; if (!nc) throw new Error('Unknown condition');
     p.cond = a.cond; p.phase = Math.max(0, Math.min(nc.phases.length - 1, a.phase ?? 0)); p.phaseStartedAt = now;
     p.diagnosed = true; p.confirmedBy = who.name;
     p.painLimit = Math.max(0, nc.painLimit - (p.doseLevel === 'gentle' ? 1 : 0));
-    p.approval = null; p.signOffs = {}; // approvals belong to the programme they were given for
+    p.approval = null; p.finishApproval = null; p.signOffs = {}; // approvals belong to the programme they were given for
+    if (from?.area !== nc.area && !from?.general) p.evidenceFrom = now; // another body area: earlier readings stay as history only
     logBy(p, who, `confirmed ${nc.name}. Switched to that programme at phase ${p.phase + 1}; measurements and check-ins kept.`, now);
   } else if (a.type === 'setPhase') {
     if (!a.reason || !String(a.reason).trim()) throw new Error('Give a reason for changing the phase.');
@@ -1812,7 +1837,8 @@ export const pathwayFor = (condId, { postOp } = {}) => (COND[condId]?.noSurgeryC
 
 /**
  * A phase's exercises for this person. Applies what the plan knows: a knee-bend limit from the surgeon is added to the
- * dose, impact is left out after a spine fracture, and Nordic curls wait for a clinician after a hamstring graft.
+ * dose, impact is left out after a spine fracture, and Nordic curls wait for a clinician after a hamstring graft, or while
+ * the graft is not recorded.
  * plan.vertebralFracture and plan.graft ('hamstring' | 'patellar' | 'quadriceps') are set by the start questions;
  * plan.nordicAllowed is set once the surgeon or physio allows Nordic curls.
  */
@@ -1841,7 +1867,8 @@ export function phaseExercises(cond, phaseIdx, plan = {}, { flare = false } = {}
   const bends = ['heelSlide', 'legPress', 'gobletSquat', 'stepUp', 'sitToStand', 'bikeEasy', 'squat', 'lunge'];
   const base = cond.phases[phaseIdx].exercises
     .filter(([id]) => !(plan.vertebralFracture && id === 'heelDropImpact'))
-    .filter(([id]) => !(plan.graft === 'hamstring' && id === 'nordic' && cond.id === 'acl' && !plan.nordicAllowed))
+    // 27 Dec 2026 (safety brief, QA-016): a graft that was never recorded used to be read as "not a hamstring graft".
+    .filter(([id]) => !(id === 'nordic' && cond.id === 'acl' && !plan.nordicAllowed && !['patellar', 'quadriceps'].includes(plan.graft)))
     // 23 Dec 2026 (female brief, reproduced defect): the pelvic girdle programme (also used in pregnancy and after a
     // birth) offered easy running in its last phase with only a caution. Running there now needs a specific approval:
     // plan.runAllowed (her statement that her physio, doctor or midwife approved running, set on the rehab screen) and

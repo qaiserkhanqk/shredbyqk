@@ -4,6 +4,9 @@
 // loosen one to make it pass. Owners: [safety] discharge, emergency routing and progression gates in js/rehab.js;
 // [camera] capture and scan paths (js/rehab-scan-rules.js, js/rehab-imaging.js); [care+physio] the irPermit switch,
 // which needs a physiotherapist's review of the lists in js/ir-permit.js before it is turned on.
+// 27 Dec 2026 (safety brief): the last six (QA-016, 021, 024, 025, 029, 040) now meet the safe expectation, none of them loosened,
+// so this file is in the unit run. Three of them hold back and wait for a clinician's exact rule:
+// docs/safety-activation/clinician-review.md.
 // Run: TZ=Asia/Dubai node tests/ir-qa-pending.test.mjs   → prints PENDING for each case not yet fixed, exits 1 while any remain.
 import { NOW, DAY, plan, yesTo, ids } from './lib/ir-qa.mjs';
 import * as R from '../js/rehab.js';

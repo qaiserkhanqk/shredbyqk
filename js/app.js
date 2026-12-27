@@ -6208,7 +6208,7 @@ function showPlan(c, info, a, findings = [], baseline = [], adj = { gentle: fals
     if (showStartHeld()) return; // a sheet drawn before the warning
     const now = Date.now(), cautious = untested || !!info.cautious;
     const keptAck = carryFlag(S.rehab.active, info.flagAck || null, { now, review: OP.previewOn() }); // 19 Dec 2026 (journey brief check 10)
-    S.rehab.active = { cond: c.id, startedAt: now, phase: 0, phaseStartedAt: now, injured: side, postOp: info.postOp, diagnosed: info.diagnosed,
+    S.rehab.active = { cond: c.id, startedAt: now, evidenceFrom: Math.max(now - 42 * 864e5, Math.min(now, ...baseline.map(t => t.at).filter(Number.isFinite))), phase: 0, phaseStartedAt: now, injured: side, postOp: info.postOp, diagnosed: info.diagnosed,
       acts: a.acts.map(x => x.name), psfs: a.acts.length ? [{ at: now, score: psfsScore(a.acts.map(x => x.v)), ratings: a.acts.map(x => x.v) }] : [],
       usualMorning: a.usualMorning, checkins: [], tests: baseline.map(t => ({ ...t })), kneeTests: [], notes: [],
       consult: con, painLimit: cp.painLimit, doseLevel: cp.doseLevel, sessionsPerWeek: cp.sessionsPerWeek, lastReassessAt: now,

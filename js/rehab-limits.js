@@ -76,7 +76,7 @@ export function migrateScanHolds(S, { area = null, injured = null, now } = {}) {
   let n = 0;
   for (const it of S.rehab.imaging) {
     if (!it?.ticks || !Object.keys(it.ticks).length || it.holdsMigrated) continue;
-    const dec = decide([it], { now, phase: 0 }), ep = episodeFor(it.area || area, injured);
+    const dec = decide([it], { now, phase: 0, oldStops: true }), ep = episodeFor(it.area || area, injured);
     it.holdsMigrated = now;
     if (!dec || (!dec.stop && dec.cap == null && !dec.block.length)) continue;
     const kinds = new Set();
