@@ -9,6 +9,7 @@ import { pregnantNow } from './lifestage.js';
 import * as PHYS from './lg-phys-ui.js'; // 26 Dec 2026: the short guided physical check
 import { physOn } from './lg-physical.js';
 import { monthReview, savePlan } from './lg-month.js';
+import * as SIX from './lg-six-ui.js'; // 27 Dec 2026: the six-month plan
 import { newestWaist } from './whtr.js'; // 24 Dec 2026: a waist already measured elsewhere is offered here, never the other way round
 import { emergencyCalls, tel } from './helpnow.js'; // 26 Dec 2026: the bundled emergency numbers, as links that call
 import * as SP from './specialist.js';
@@ -316,13 +317,13 @@ function recDetail(m) {
 /* -------------------------------------------------------------------- render -------------------------------------------------------------------- */
 /** Open one part from outside the panel (the page's one leading action, js/lg-lead.js). */
 let homeward = false; // opened from a ring on Home: Back returns there
-export function openView(v, { home = false } = {}) { homeward = home; view = ['bio', 'fit', 'met', 'rec', 'phys'].includes(v) ? v : 'overview'; if (view === 'phys') PHYS.reset(); }
+export function openView(v, { home = false } = {}) { homeward = home; view = ['bio', 'fit', 'met', 'rec', 'phys', 'six'].includes(v) ? v : 'overview'; if (view === 'phys') PHYS.reset(); SIX.reset(); }
 export const viewOpen = () => view !== 'overview';
 export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Date.now(), tz, lead = null, onDraw = () => {}, camera = null } = {}) {
   if (!host) return;
   const m = lgModel(S, { now, tz: tz || S?.profile?.tz || deviceTz() });
   if (m[view]?.status === 'hidden') { view = 'overview'; fitEdit = fitAsk = null; } // hidden from its own screen while open here: the panel closes
-  const html = view === 'bio' ? bioDetail(m, S) : view === 'fit' ? fitDetail(m, S) : view === 'met' ? metDetail(m, S) : view === 'rec' ? recDetail(m) : view === 'phys' ? `<div id="lgPhys" class="stack">${PHYS.html(S, { now: Date.now() })}</div>` : overviewHTML(m, { lead: lead?.(m), S });
+  const html = view === 'bio' ? bioDetail(m, S) : view === 'fit' ? fitDetail(m, S) : view === 'met' ? metDetail(m, S) : view === 'rec' ? recDetail(m) : view === 'phys' ? `<div id="lgPhys" class="stack">${PHYS.html(S, { now: Date.now() })}</div>` : view === 'six' ? `<div id="lgSix" class="stack">${back()}${SIX.html(S, { now: Date.now(), tz: tz || S?.profile?.tz || deviceTz(), m })}</div>` : overviewHTML(m, { lead: lead?.(m), S });
   host.innerHTML = view === 'overview' ? html : `<section class="card lg4 lg4-detail" id="lgFour" data-lg4view="${view}">${html}</section>`;
   const rerender = () => { renderLgFour(host, { S, save, go, now: Date.now(), tz, lead, onDraw, camera }); onDraw(); };
   const lg = () => (S.lg ||= {}), at = { now: Date.now(), tz: tz || S?.profile?.tz || deviceTz() };
@@ -331,6 +332,7 @@ export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Da
   host.onclick = e => {
     const t = e.target.closest('button'); if (!t) return;
     if (view === 'phys' && PHYS.click(host, t, { S, save, rerender, camera })) return;
+    if (view === 'six' && SIX.click(host, t, { S, save, rerender, now: at.now, tz: at.tz })) return;
     if (t.dataset.lgmonth) { if (t.dataset.lgmonth === 'edit') { host.querySelector('#lgMonthEdit').hidden = false; host.querySelector('#lgMonthText').focus(); return; } savePlan(S, t.dataset.lgmonth === 'clear' ? '' : host.querySelector('#lgMonthText').value, at); save(); rerender(); const d = host.querySelector('#lgMonth'); if (d) d.open = true; return; }
     if (t.dataset.lg4) { view = t.dataset.lg4; if (view === 'phys') PHYS.reset(); rerender(); host.querySelector('h2')?.setAttribute('tabindex', '-1'); host.querySelector('h2')?.focus(); return; }
     if (t.dataset.lg4back) { fitEdit = fitAsk = null; const from = view; if (from === 'phys') PHYS.reset(); view = 'overview'; if (homeward) { homeward = false; rerender(); go('today'); return; } rerender(); document.querySelector(`#lgBio [data-lgact="${from}"]`)?.focus(); return; }

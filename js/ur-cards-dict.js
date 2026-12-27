@@ -1906,6 +1906,75 @@ export const UR = Object.freeze({
   "Check in": "چیک اِن کریں",
   "Log food": "کھانا درج کریں",
   "Rate mood": "موڈ بتائیں",
+  // 27 Dec 2026 (six-month Twin brief): the six-month plan. Draft Urdu: needs an Urdu speaker to read it.
+  "Start a routine": "ایک معمول شروع کریں",
+  "Keep it going": "اسے جاری رکھیں",
+  "Look back and adjust": "پیچھے دیکھیں اور بدلیں",
+  "Fit it to your life": "اسے اپنی زندگی کے مطابق کریں",
+  "Make it last": "اسے دیرپا بنائیں",
+  "Choose what is next": "آگے کیا ہو، چنیں",
+  "Move more often": "زیادہ حرکت کرنا",
+  "Walk for 10 minutes on five days a week": "ہفتے میں پانچ دن 10 منٹ چلیں",
+  "Get stronger": "مضبوط ہونا",
+  "Do two training days a week": "ہفتے میں دو دن ٹریننگ کریں",
+  "Sleep better": "بہتر نیند",
+  "Keep the same bedtime on five nights a week": "ہفتے میں پانچ رات ایک ہی وقت پر سوئیں",
+  "Have more energy": "زیادہ توانائی",
+  "Do a morning check-in on four days a week": "ہفتے میں چار دن صبح کا چیک اِن کریں",
+  "My own goal": "میرا اپنا مقصد",
+  "Steps a day": "روزانہ قدم",
+  "Training days in four weeks": "چار ہفتوں میں ٹریننگ کے دن",
+  "Sleep a night": "فی رات نیند",
+  "Your own rating": "آپ کی اپنی ریٹنگ",
+  "of 5": "5 میں سے",
+  "A set time": "ایک مقررہ وقت",
+  "Someone with me": "کسی کا ساتھ",
+  "Keeping it small": "اسے چھوٹا رکھنا",
+  "A reminder": "یاد دہانی",
+  "Keep it the same": "ویسا ہی رکھیں",
+  "Make it smaller": "اسے چھوٹا کریں",
+  "Do a little more": "تھوڑا زیادہ کریں",
+  "Take a break": "وقفہ لیں",
+  "Keep this going": "اسے جاری رکھیں",
+  "Start a new goal": "نیا مقصد شروع کریں",
+  "1 low": "1 کم",
+  "5 high": "5 زیادہ",
+  "Reviewed": "جائزہ ہو گیا",
+  "Not reviewed": "جائزہ نہیں ہوا",
+  "Now": "ابھی",
+  "Ahead": "آگے",
+  "Month {}: {}": "مہینہ {}: {}",
+  "Keep my goal": "میرا مقصد رہنے دیں",
+  "What matters most to you?": "آپ کے لیے سب سے اہم کیا ہے؟",
+  "How is it now?": "ابھی کیسا ہے؟",
+  "Save my goal": "میرا مقصد محفوظ کریں",
+  "Start": "شروع کریں",
+  "One small thing to do": "کرنے کی ایک چھوٹی چیز",
+  "Too soon to compare.": "موازنہ کرنا ابھی قبل از وقت ہے۔",
+  "Not enough days to compare.": "موازنے کے لیے دن کافی نہیں۔",
+  "Month {}": "مہینہ {}",
+  "What helped?": "کس چیز نے مدد کی؟",
+  "What next?": "آگے کیا؟",
+  "Something needs attention first.": "پہلے ایک چیز پر توجہ ضروری ہے۔",
+  "Your plan is saved and waits.": "آپ کا پلان محفوظ ہے اور انتظار میں ہے۔",
+  "Your six months": "آپ کے چھ مہینے",
+  "Training is off for now.": "ٹریننگ فی الحال بند ہے۔",
+  "Your plan waits.": "آپ کا پلان انتظار میں ہے۔",
+  "Six months done.": "چھ مہینے مکمل۔",
+  "On a break.": "وقفے پر۔",
+  "Carry on": "جاری رکھیں",
+  "Next look:": "اگلا جائزہ:",
+  "What improved.": "کیا بہتر ہوا۔",
+  "To keep an eye on.": "جس پر نظر رکھنی ہے۔",
+  // 27 Dec 2026: the six-month plan, messages. Draft Urdu: needs an Urdu speaker to read it.
+  "Delete this plan and its reviews? This cannot be undone.": "یہ پلان اور اس کے جائزے حذف کریں؟ یہ واپس نہیں ہو سکتا۔",
+  "Keep it": "رہنے دیں",
+  "Delete this plan": "یہ پلان حذف کریں",
+  "Pick one first.": "پہلے ایک چنیں۔",
+  "Write your goal first.": "پہلے اپنا مقصد لکھیں۔",
+  "Write one small thing first.": "پہلے ایک چھوٹی چیز لکھیں۔",
+  "Pick what is next.": "چنیں کہ آگے کیا ہو۔",
+  "This review has already moved on.": "یہ جائزہ آگے بڑھ چکا ہے۔",
 });
 /** Text in those modules that a member never reads as a sentence: audit-log lines, reviewer notes, error codes. */
 export const INTERNAL = Object.freeze([
@@ -1944,6 +2013,10 @@ export const INTERNAL = Object.freeze([
   "500 {}px system-ui, sans-serif", // js/live-skeleton-ui.js: a font setting for the canvas
   "rehab report action", // js/rehab-period-ui.js: a console warning label
   "Md", "Mm", "Vd", "Vm", // js/fit-ui-parts.js: endings of field ids, never shown
+  "--line-strong", // js/lg-six-ui.js: a colour name
+  "--accent", // js/lg-six-ui.js: a colour name
+  "var(--accent)", // js/lg-six-ui.js: a colour
+  "var(--info)", // js/lg-six-ui.js: a colour
 ]);
 /** The cards this layer owns on screen: translated in full and set right-to-left. */
-export const ROOTS = Object.freeze(['#obHealth', '#hpCard', '#bodyAsk', '#foodPrefs', '#foodCare', '#planCond', '#cycleFood', '#brpPlan', '#genes', '#learnOffer', '#mindBack', '#energyCard', '#morningRest', '#morningMore', '#toast', '#obHealthLink', '#stageToday', '#lcUrgent', '#twWhy', '#rrReport', '#rrChapter', '#rrExport', '#rpRehab', '#rrProgressLink', '#lgPhys', '#lgMonth', '#liveAnatLabel', '#liveLayerBtn']);
+export const ROOTS = Object.freeze(['#lgSix', '#obHealth', '#hpCard', '#bodyAsk', '#foodPrefs', '#foodCare', '#planCond', '#cycleFood', '#brpPlan', '#genes', '#learnOffer', '#mindBack', '#energyCard', '#morningRest', '#morningMore', '#toast', '#obHealthLink', '#stageToday', '#lcUrgent', '#twWhy', '#rrReport', '#rrChapter', '#rrExport', '#rpRehab', '#rrProgressLink', '#lgPhys', '#lgMonth', '#liveAnatLabel', '#liveLayerBtn']);
