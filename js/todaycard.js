@@ -56,7 +56,7 @@ function pickAction(ctx = {}) {
     }
     return { eyebrow: s.eyebrow || 'Today', line: `${ctx.name || s.title || 'Your session'}${ctx.minutes ? `, about ${ctx.minutes} min` : ''}.`, cta: optional ? 'Start optional workout' : 'Start today\'s workout', act: 'start' };
   }
-  if ((kind === 'restTrain' || kind === 'rest') && s.play) return { eyebrow: 'Today', line: `${s.title}.`, cta: 'Calm now', act: 'start' }; // another sport's day (27 Dec 2026)
+  if ((kind === 'restTrain' || kind === 'rest') && s.play) return { eyebrow: 'Today', line: `${s.title}.`, cta: 'Calm now', act: 'start' }; // another sport's day, or a switched plan that starts tomorrow (27 Dec 2026)
   if (kind === 'restTrain' || kind === 'rest') return { eyebrow: 'Rest day', line: 'Rest is part of the plan. A short walk or calm session is plenty.', cta: 'Calm now', act: 'start' };
   // No session to start: follow the clock.
   if (hour < 12 && hour >= 4 && !ctx.feelAnswered) return { eyebrow: 'This morning', line: 'How do you feel today? One tap shapes today\'s plan.', cta: 'Answer', act: 'feel' };

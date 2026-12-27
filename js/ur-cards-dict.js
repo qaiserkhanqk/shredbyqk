@@ -2084,6 +2084,7 @@ export const UR = Object.freeze({
   "Fri": "جمعہ",
   "Sat": "ہفتہ",
   "Sun": "اتوار",
+  "Rehab done": "بحالی مکمل",
 });
 /** Text in those modules that a member never reads as a sentence: audit-log lines, reviewer notes, error codes. */
 export const INTERNAL = Object.freeze([

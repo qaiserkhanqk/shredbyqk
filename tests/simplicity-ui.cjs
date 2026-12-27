@@ -77,7 +77,7 @@ const report = {}; // numbers for the area report, printed as JSON at the end
           report.signup[tag] = { toPreview: taps, taps: taps + 1, screens: seen.filter(s => s !== 'ob3').length, questions: qs, seen };
           check(`A ${tag}: reaches Home (${taps + 1} taps, ${seen.length} screens)`, onHome, JSON.stringify({ seen }));
           check(`A ${tag}: age and sex recorded (the eligibility answers are still asked)`, st.profile?.age === 34 && st.profile?.gender === 'woman', JSON.stringify({ age: st.profile?.age, g: st.profile?.gender }));
-          const limitShown = seen.includes('obLife') || seen.includes('obTrain') && short;
+          const limitShown = seen.includes('obLife') || short && (seen.includes('obAdds') || seen.includes('obHurt')); // 27 Dec 2026 (QK approved the new flow): "Something hurts" on "Anything else?"
           check(`A ${tag}: the "Any limits on exercise?" question is shown`, limitShown, seen.join());
           if (short) check(`A ${tag}: the limit question was answered before the plan, not skipped`, st.profile?.limitationNone === true || !!st.profile?.limitation, JSON.stringify({ none: st.profile?.limitationNone, lim: st.profile?.limitation }));
         } catch (e) { check(`A ${tag}: run`, false, e.message.split('\n')[0]); }
@@ -88,15 +88,14 @@ const report = {}; // numbers for the area report, printed as JSON at the end
         const { c, p } = await open(390, 844, { short: true });
         try {
           await p.click('#obMake'); await p.click('#aboutYou [data-about=gender][data-val=man]'); await p.fill('#aboutYears', '41'); await p.click('#aboutNext');
-          await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal]'); await p.waitForTimeout(200);
-          await shot(p, 'signup-short-week-390.png');
-          await p.click('#obTrainNext'); await p.waitForTimeout(200);
-          const still = await p.evaluate(() => !document.querySelector('#obTrain').hidden && !document.querySelector('#obTrainErr').hidden && document.activeElement?.closest?.('#obLimit') != null);
-          check('A short: Next without the limit answer stays on the week, says why and puts focus on the question', still);
-          await p.click('#obLimit [data-limit=yes]'); await p.click('#obLimitWhere [data-limwhere="Knee"]'); await p.click('#obTrainNext'); await p.waitForTimeout(400);
+          // 27 Dec 2026 (QK approved the new flow): the sore knee is said on "Anything else?", and its safety questions come before the week.
+          await p.click('#obAreas [data-main=lose]'); await p.click('#obAddsBox [data-fadd=hurts]'); await p.click('#obAddsBox [data-faddgo]'); await p.click('#obHurtBox [data-fhurt="Knee"]'); await p.waitForTimeout(200);
+          check('A short: a sore knee asks its safety questions, with no way past them but an answer or Back', await p.evaluate(() => !document.querySelector('#obHurt').hidden && document.querySelectorAll('#obHurtBox [data-pcq]').length >= 4 && !document.querySelector('#obHurtBox [data-fkeep]')));
+          await p.click('#obHurtBox [data-pcnone]'); await p.click('#obHurtBox [data-fkeep]'); await p.waitForTimeout(200); await shot(p, 'signup-short-week-390.png');
+          await p.click('#obTrainNext'); await p.waitForTimeout(400);
           await shot(p, 'signup-short-health-390.png'); await p.click('#obHealth [data-hpc=none]'); await shot(p, 'signup-short-safety-390.png'); await p.click('#obHealth [data-hps=none]'); await p.waitForTimeout(300); // 23 Dec 2026: the health step
           const line = await p.evaluate(() => document.querySelector('#obPlan')?.innerText || '');
-          check('A short: "Yes, knee" puts the knee safety check first in the preview', /safety check for your knee/i.test(line), line);
+          check('A short: the preview says what the plan works around, and does not ask the answered questions again', /working around[\s\S]*knee/i.test(line) && !/safety questions/i.test(line), line);
           await shot(p, 'signup-short-preview-390.png');
         } catch (e) { check('A short refusal: run', false, e.message.split('\n')[0]); }
         await c.close();
@@ -154,9 +153,9 @@ const report = {}; // numbers for the area report, printed as JSON at the end
       // the short sign-up week screen at 200% text and 320 px
       const { c, p } = await open(320, 568, { short: true, scale: 2 });
       try {
-        await p.click('#obMake'); await p.click('#aboutYou [data-about=gender][data-val=man]'); await p.fill('#aboutYears', '29'); await p.click('#aboutNext'); /* 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan. */ await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal]'); await p.waitForTimeout(200);
+        await p.click('#obMake'); await p.click('#aboutYou [data-about=gender][data-val=man]'); await p.fill('#aboutYears', '29'); await p.click('#aboutNext'); /* 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan. */ await p.click('#obAreas [data-main=lose]'); await p.click('#obAddsBox [data-faddgo]'); await p.waitForTimeout(200);
         const hs = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1 || document.querySelector('#welcome').scrollWidth > innerWidth + 1);
-        check('T 200% text, 320 px: the week screen (with the limit question) does not scroll sideways', !hs);
+        check('T 200% text, 320 px: the week screen does not scroll sideways', !hs);
         await shot(p, 'signup-short-week-320-200pct.png'); // viewport only: the sign-up is a fixed overlay, a full-page shot shows the app behind it
       } catch (e) { check('T 200% sign-up: run', false, e.message.split('\n')[0]); }
       await c.close();
@@ -200,7 +199,7 @@ const report = {}; // numbers for the area report, printed as JSON at the end
     /* ---------- B · Back and progress ---------- */
     if (ONLY.includes('B')) {
       { const { c, p } = await open(390, 844, { short: true });
-        await p.click('#obMake'); await p.click('#aboutYou [data-about=gender][data-val=woman]'); await p.fill('#aboutYears', '52'); await p.click('#aboutNext'); await p.click('#obAreas [data-area=physical]'); await p.waitForTimeout(200);
+        await p.click('#obMake'); await p.click('#aboutYou [data-about=gender][data-val=woman]'); await p.fill('#aboutYears', '52'); await p.click('#aboutNext'); await p.click('#obAreas [data-main=lose]'); await p.waitForTimeout(200);
         await p.click('#obBack'); await p.waitForTimeout(200);
         check('B sign-up: Back goes one screen back (the goal area) and keeps the choice possible', await p.evaluate(() => !document.querySelector('#obRoute').hidden));
         await p.click('#obBack'); await p.waitForTimeout(200);
@@ -225,8 +224,8 @@ const report = {}; // numbers for the area report, printed as JSON at the end
       { const { c, p } = await open(390, 844, { short: true }); const all = [];
         await p.click('#obMake'); all.push(...await run(p, '#welcome'));
         await p.click('#aboutYou [data-about=gender][data-val=man]'); await p.fill('#aboutYears', '30'); await p.click('#aboutNext'); all.push(...await run(p, '#welcome'));
-        await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal]'); all.push(...await run(p, '#welcome'));
-        await p.click('#obLimit [data-limit=none]').catch(() => p.click('#obLifeSkip')); await p.click('#obTrainNext').catch(() => {}); await p.waitForTimeout(300); all.push(...await run(p, '#welcome'));
+        all.push(...await run(p, '#welcome')); await p.click('#obAreas [data-main=lose]'); all.push(...await run(p, '#welcome')); await p.click('#obAddsBox [data-faddgo]'); all.push(...await run(p, '#welcome'));
+        await p.click('#obTrainNext'); await p.waitForTimeout(300); all.push(...await run(p, '#welcome'));
         // 23 Dec 2026 (audit fixes): About you needs a gender and an age, and one health step (conditions, then a safety check) comes before the plan. Both views and the preview are checked.
         await p.click('#obHealth [data-hpc=diabetes]'); await p.click('#hpNext'); await p.waitForTimeout(200); all.push(...await run(p, '#welcome')); await p.click('#obHealth [data-hps=none]'); await p.waitForTimeout(300); all.push(...await run(p, '#welcome'));
         report.axeSignup = [...new Set(all)];

@@ -94,7 +94,7 @@ export function nextStep(s) {
   };
   // 27 Dec 2026: the day they play another sport is not a rest day, and a switched plan starts tomorrow, as it said.
   if (s.playToday) return { kind: 'rest', eyebrow: 'Today', title: `${s.playToday} today`, sub: 'No gym today.', cta: 'Calm now', secondary: 'Train anyway', play: true };
-  if (s.startsTomorrow) return { kind: 'rest', eyebrow: 'Today', title: 'Your new week starts tomorrow', sub: 'Rest, or a short walk.', cta: 'Calm now', secondary: 'Train anyway' };
+  if (s.startsTomorrow) return { kind: 'rest', eyebrow: 'Today', title: 'Your new week starts tomorrow', sub: 'Rest, or a short walk.', cta: 'Calm now', secondary: 'Train anyway', play: true };
   const nextDay = [1, 2, 3, 4, 5, 6, 7].map(d => (s.weekday + d) % 7).find(d => s.plan.days.includes(d));
   return {
     kind: 'rest', eyebrow: 'Rest day', title: 'Rest is part of the plan',

@@ -46,7 +46,8 @@ ok('areas without an avoid list map to nothing', ['Neck', 'Thigh', 'Shin', 'Ankl
 
 /* The app wires it: sign-up taps call carryLimitation, the plan preview passes injuriesOf. */
 { const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  ok('both limit taps carry the answer into profile.pain', (app.match(/carryLimitation\(S\.profile, Date\.now\(\)\)/g) || []).length === 2);
+  // 27 Dec 2026 (QK approved the new flow): the full sign-up's two taps, plus the short sign-up's "Something hurts" and its "No, that's all".
+  ok('every limit answer is carried into profile.pain', (app.match(/carryLimitation\(S\.profile, Date\.now\(\)\)/g) || []).length === 4);
   ok('the plan preview passes builder keys to the recommender', /injuries: injuriesOf\(S\.profile\)/.test(app) && !/injuries: S\.profile\.limitation\?\.area \? \[S\.profile\.limitation\.area\]/.test(app)); }
 
 console.log(fail ? `limits: ${fail} of ${pass + fail} FAILED` : `limits: all ${pass} pass`);

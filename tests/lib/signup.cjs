@@ -18,6 +18,10 @@
 //   • one new step before the plan on every path: the health question, then the safety check (js/health-intake-ui.js).
 //     health: 'none' (default: "None", then "None of these"; each moves on by itself, 2 taps), 'skip' (2 taps), or
 //     { ids: ['diabetes', …], meds: 'text', safety: ['doctorNo' | 'exertional' | 'fever', …] }.
+// 27 Dec 2026 (QK approved the new flow, js/signup-flow.js), deliberate change to the SHORT path only: one main goal, then
+// "Anything else?", then the week. "Any limits on exercise?" became "Something hurts", which asks where and then the
+// safety questions before the first workout. The full path is as it was.
+//     limit: 'none' (default) or a place, e.g. 'Knee' (answers "None of these", then Keep training); hybrid = Running.
 const AREA = { physical: 'physical', sport: 'performance', hybrid: 'hybrid', rehab: 'rehab', wellbeing: 'mental' };
 async function signUp(p, o = {}) {
   const route = o.route || 'physical', how = o.tap || 'click'; let taps = 0;
@@ -31,6 +35,7 @@ async function signUp(p, o = {}) {
   if (o.short) { /* body data is asked later */ }
   else if (o.heightCm) { await p.fill('#obHeightCm', String(o.heightCm)); if (o.weightKg) await p.fill('#obWeight', String(o.weightKg)); await tap('#obBodyNext'); }
   else await tap('#obBodySkip');
+  if (o.short) await shortFlow(p, o, route, tap); else {
   // Stage 3 · Primary goal
   await tap(`#obAreas [data-area=${AREA[route]}]`);
   // Stage 4 · Lifestyle
@@ -54,6 +59,7 @@ async function signUp(p, o = {}) {
   if (route === 'wellbeing') { if (o.well) await tap(`#obWellPick [data-well=${o.well}]`); await tap('#obWellNext'); }
   // Stage 6 · Nutrition (not shown for rehab and wellbeing)
   if (route !== 'rehab' && route !== 'wellbeing' && !o.short) await tap('#obFoodSkip');
+  } // the full path's own steps
   // Stage 7 · Optional health
   if (o.short) { /* health extras and bloods are asked later */ }
   else if (o.cycle) { await tap(`#obCycleOffer [data-cyoffer=${o.cycle}]`); await tap('#obMindNext'); } // private Cycle offer (adult women only)
@@ -70,6 +76,28 @@ async function signUp(p, o = {}) {
   await tap(o.accept === 'later' ? '#obLater' : '#obDone');
   await p.waitForTimeout(300);
   return taps;
+}
+/** The short path between About you and the health step: main goal → (sport) → anything else → (where it hurts) → week. */
+async function shortFlow(p, o, route, tap) {
+  const main = { physical: o.goal || 'lose', sport: 'sport', hybrid: 'sport', rehab: 'rehab', wellbeing: 'well' }[route];
+  if (main === 'rehab' || main === 'recomp') await tap('#obAreas details summary');
+  await tap(`#obAreas [data-main=${main}]`);
+  if (route === 'rehab') { await tap(o.injury ? `#obHurtBox [data-fhurt="${o.injury}"]` : '#obHurtBox [data-fhurt]'); return; }
+  if (route === 'hybrid') { await tap('#obSportPick [data-fsport=running]'); await tap('#obRaceNext'); }
+  if (route === 'sport') {
+    if (o.sport === 'football') await tap('#obSportPick [data-fsport=football]');
+    else { await tap('#obSportPick [data-fsport=more]'); await tap(o.sport ? `#obSports [data-obsport=${o.sport}]` : '#obSports [data-obsport]'); }
+    await tap(o.role ? `#obRoles [data-obrole=${o.role}]` : '#obRoles [data-obrole]');
+  }
+  const hurts = o.limit && o.limit !== 'none';
+  if (hurts) await tap('#obAddsBox [data-fadd=hurts]');
+  await tap('#obAddsBox [data-faddgo]');
+  if (hurts) { await tap(`#obHurtBox [data-fhurt="${o.limit}"]`); await tap('#obHurtBox [data-pcnone]'); await tap('#obHurtBox [data-fkeep]'); }
+  if (route === 'wellbeing') { if (o.well) await tap(`#obWellPick [data-well=${o.well}]`); await tap('#obWellNext'); return; }
+  if (route === 'sport' && o.level) await tap(`#obLevels [data-level=${o.level}]`);
+  if (route === 'sport' && o.season) await tap(`#obSeason [data-season=${o.season}]`);
+  if (o.days) await tap(`#obDaysN [data-daysn="${o.days}"]`);
+  await tap('#obTrainNext');
 }
 /** Answers the "Cycle & life stage" card when sign-up shows it (adult, Female); does nothing when it is not shown. */
 async function passLife(p, life = 'skip', tap = async sel => { await p.click(sel); await p.waitForTimeout(60); }) {

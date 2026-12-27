@@ -50,8 +50,9 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
     { const { c, p } = await open(true);
       await p.evaluate(() => { window.__seen = []; new MutationObserver(() => { document.querySelectorAll('#welcome .ob:not([hidden])').forEach(e => { if (!window.__seen.includes(e.id)) window.__seen.push(e.id); }); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] }); });
       await p.click('#obMake'); await p.click('#aboutYou [data-about=gender][data-val=woman]'); await p.fill('#aboutYears', '34'); await p.click('#aboutNext');
-      await p.click('#obAreas [data-area=physical]'); await p.click('#obGoals [data-goal]');
-      await p.click('#obLimit [data-limit=yes]'); await p.click('#obLimitWhere [data-limwhere="Knee"]'); await p.click('#obTrainNext'); await p.waitForTimeout(200);
+      // 27 Dec 2026 (QK approved the new flow): "Something hurts", where, its safety questions, then the week.
+      await p.click('#obAreas [data-main=lose]'); await p.click('#obAddsBox [data-fadd=hurts]'); await p.click('#obAddsBox [data-faddgo]');
+      await p.click('#obHurtBox [data-fhurt="Knee"]'); await p.click('#obHurtBox [data-pcnone]'); await p.click('#obHurtBox [data-fkeep]'); await p.click('#obTrainNext'); await p.waitForTimeout(200);
       check('short path: the health question comes before the plan', (await step(p)) === 'obHealth', await step(p));
       // 23 Dec 2026 (female brief, deliberate change): for an adult who chose Female the health step now opens with the
       // optional "Cycle & life stage" card. She skips it here; the card itself is tested in tests/female-signup-ui.cjs.

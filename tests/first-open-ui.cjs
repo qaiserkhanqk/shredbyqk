@@ -79,12 +79,12 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
     check('B a valid age clears that line and keeps the choice', await p.evaluate(() => document.querySelector('#aboutErr').hidden && document.querySelector('#aboutYou [data-val=woman]').getAttribute('aria-pressed') === 'true' && document.querySelector('#aboutYears').value === '31'));
     check('B nothing is saved by the start file', (await store(p)) === null);
     await p.click('#aboutNext');
-    const r1 = await p.evaluate(() => ({ steps: [...document.querySelectorAll('#welcome > .ob')].filter(e => !e.hidden).map(e => e.id), routes: [...document.querySelectorAll('#obAreas [data-route]')].map(e => e.dataset.route), app: !!window.__shred, st: window.__firstOpen.state() }));
-    check('B "Next" with the answers given shows the next question ("main focus") at once, still before the app', r1.steps.join() === 'obRoute' && r1.routes.join() === 'physical,sport,hybrid,rehab,wellbeing' && !r1.app && r1.st.steps.join() === '#aboutNext', JSON.stringify(r1));
+    const r1 = await p.evaluate(() => ({ steps: [...document.querySelectorAll('#welcome > .ob')].filter(e => !e.hidden).map(e => e.id), routes: [...document.querySelectorAll('#obAreas [data-main]')].map(e => e.dataset.main), app: !!window.__shred, st: window.__firstOpen.state() }));
+    check('B "Next" with the answers given shows the next question ("main focus") at once, still before the app', r1.steps.join() === 'obRoute' && r1.routes.join() === 'lose,muscle,strength,sport,well,recomp,rehab' /* 27 Dec 2026 (QK approved the new flow) */ && !r1.app && r1.st.steps.join() === '#aboutNext', JSON.stringify(r1));
     check('B …and still nothing is saved: the app saves when it arrives', (await store(p)) === null);
-    await p.click('#obAreas [data-route=physical]');
-    const held = await p.evaluate(() => ({ wait: document.querySelector('#firstOpenWait')?.textContent, busy: document.querySelector('#obAreas [data-route=physical]').getAttribute('aria-busy'), role: document.querySelector('#firstOpenWait')?.getAttribute('role'), st: window.__firstOpen.state() }));
-    check('B the focus choice is held and says so in words', held.wait === WAIT_TEXT && held.busy === 'true' && held.role === 'status' && /data-area="physical"/.test(held.st.pending || '') && (await shown(p)).join() === 'obRoute', JSON.stringify(held));
+    await p.click('#obAreas [data-main=lose]');
+    const held = await p.evaluate(() => ({ wait: document.querySelector('#firstOpenWait')?.textContent, busy: document.querySelector('#obAreas [data-main=lose]').getAttribute('aria-busy'), role: document.querySelector('#firstOpenWait')?.getAttribute('role'), st: window.__firstOpen.state() }));
+    check('B the focus choice is held and says so in words', held.wait === WAIT_TEXT && held.busy === 'true' && held.role === 'status' && /data-main="lose"/.test(held.st.pending || '') && (await shown(p)).join() === 'obRoute', JSON.stringify(held));
 
     // ---------- C · released ----------
     await A.up();
@@ -125,8 +125,8 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
     check('C a sign-up begun early ends with the same person and plan as one begun late', plain?.profile?.signedUp !== undefined && JSON.stringify(early) === JSON.stringify(plain), `early ${JSON.stringify(early)} plain ${JSON.stringify(plain)}`);
     check('C …and on the same screen', JSON.stringify(earlyPlace) === JSON.stringify(plainPlace), `early ${JSON.stringify(earlyPlace)} plain ${JSON.stringify(plainPlace)}`);
     const G = await open({ hold: true }); await G.p.click('#obMake'); await G.p.fill('#aboutName', 'Hana'); await G.p.click('#aboutYou [data-about=gender][data-val=woman]'); await G.p.fill('#aboutYears', '31');
-    await G.p.click('#aboutNext'); await G.p.click('#obAreas [data-area=physical]'); await G.up();
-    await signUp(skipping(G.p, ['#obMake', '#aboutName', '#aboutYou [data-about=gender][data-val=woman]', '#aboutYears', '#aboutNext', '#obAreas [data-area=physical]']), WHO); await G.p.waitForTimeout(600);
+    await G.p.click('#aboutNext'); await G.p.click('#obAreas [data-main=lose]'); await G.up();
+    await signUp(skipping(G.p, ['#obMake', '#aboutName', '#aboutYou [data-about=gender][data-val=woman]', '#aboutYears', '#aboutNext', '#obAreas [data-main=lose]']), WHO); await G.p.waitForTimeout(600);
     const far = pick(await store(G.p)), farPlace = await place(G.p); await G.c.close();
     check('C a sign-up taken through "main focus" before the app ends the same too', JSON.stringify(far) === JSON.stringify(plain) && JSON.stringify(farPlace) === JSON.stringify(plainPlace), `early ${JSON.stringify(far)} ${JSON.stringify(farPlace)} plain ${JSON.stringify(plain)} ${JSON.stringify(plainPlace)}`);
 
