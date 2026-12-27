@@ -7,6 +7,11 @@ export const UR = Object.freeze({
   "Exercise is off for now. Open Home to see why.": "ورزش فی الحال بند ہے۔ وجہ دیکھنے کے لیے ہوم کھولیں۔",
   "No check-in today, so how you feel is unknown.": "آج کوئی چیک اِن نہیں، اس لیے معلوم نہیں کہ آپ کیسا محسوس کر رہے ہیں۔",
   "· just now": "· ابھی ابھی",
+  "Meal times": "کھانے کے اوقات", // the trip preview in the chat (js/trip.js, 27 Dec 2026)
+  "Dinner moves to before or after your evening meetings, whichever suits the day. Same meals, same totals.": "رات کا کھانا آپ کی شام کی میٹنگز سے پہلے یا بعد میں ہوگا، جو اس دن آسان ہو۔ کھانا وہی، کل مقدار بھی وہی۔",
+  "Lunch moves to before or after your meetings, whichever suits the day. Same meals, same totals.": "دوپہر کا کھانا آپ کی میٹنگز سے پہلے یا بعد میں ہوگا، جو اس دن آسان ہو۔ کھانا وہی، کل مقدار بھی وہی۔",
+  "Breakfast moves to before or after your morning meetings, whichever suits the day. Same meals, same totals.": "ناشتہ آپ کی صبح کی میٹنگز سے پہلے یا بعد میں ہوگا، جو اس دن آسان ہو۔ کھانا وہی، کل مقدار بھی وہی۔",
+  "Meals move to the gaps between your meetings. Same meals, same totals.": "کھانے آپ کی میٹنگز کے درمیان خالی وقت میں ہوں گے۔ کھانا وہی، کل مقدار بھی وہی۔",
   "· {} min ago": "· {} منٹ پہلے",
   "· {} h ago": "· {} گھنٹے پہلے",
   "Check-in": "چیک اِن",

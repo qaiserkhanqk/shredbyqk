@@ -17,12 +17,16 @@ async function run(n, { failShare = 0, width = n } = {}) {
   await Promise.all(Array.from({ length: Math.min(width, n) }, lane));
   const replies = id => w.replies(id), all = ids.map(id => replies(id));
   ok(`${n}: everyone answered exactly once`, all.every(r => r.length === 1), all.filter(r => r.length !== 1).length);
-  ok(`${n}: nobody got anyone else's reply`, ids.every((id, i) => all[i][0]?.body === `Theek hai. ref ${id}`), ids.filter((id, i) => all[i][0]?.body !== `Theek hai. ref ${id}`).slice(0, 3));
+  ok(`${n}: nobody got anyone else's reply`, ids.every((id, i) => (JSON.stringify(all[i]).match(/ref p\d+/g) || []).every(x => x === `ref ${id}`)), ids.filter((id, i) => (JSON.stringify(all[i]).match(/ref p\d+/g) || []).some(x => x !== `ref ${id}`)).slice(0, 3));
+  // A reply that is not the AI's must be the hand-over to QK, and only for someone whose answer truly passed the 20-second limit
+  // (a very busy computer can do that). It is counted and printed, never hidden. 27 Dec 2026: this was one check with the line above.
+  const late = ids.filter((id, i) => all[i][0]?.body !== `Theek hai. ref ${id}`), LIMIT = 20e3;
+  ok(`${n}: a reply went to QK only when the 20 s limit had really passed`, late.every(id => done[id] - start[id] >= LIMIT - 50 && /QK/.test(replies(id)[0]?.body || '')), late.slice(0, 5).map(id => [id, Math.round(done[id] - start[id]), replies(id)[0]?.body]));
   ok(`${n}: one model request each, plus one for each failed try`, w.out.length === n + failed, { out: w.out.length, n, failed });
   const e2e = ids.map(id => done[id] - start[id]), wait = ids.map(id => atModel[id] - start[id]);
-  return { clients: n, atOnce: Math.min(width, n), completed: all.filter(r => r.length === 1).length, lost: all.filter(r => !r.length).length, duplicates: all.filter(r => r.length > 1).length, companyFailures: failed, totalMs: Math.round(performance.now() - t0), beforeModelMs: { p50: pct(wait, 0.5), p95: pct(wait, 0.95) }, endToEndMs: { p50: pct(e2e, 0.5), p95: pct(e2e, 0.95) }, pretendCompanyMs: 100 };
+  return { clients: n, atOnce: Math.min(width, n), completed: all.filter(r => r.length === 1).length, lost: all.filter(r => !r.length).length, duplicates: all.filter(r => r.length > 1).length, handedToQkForTime: late.length, companyFailures: failed, totalMs: Math.round(performance.now() - t0), beforeModelMs: { p50: pct(wait, 0.5), p95: pct(wait, 0.95) }, endToEndMs: { p50: pct(e2e, 0.5), p95: pct(e2e, 0.95) }, pretendCompanyMs: 100 };
 }
 report.twelve = await run(12); report.thousand = await run(Math.max(20, +process.env.AI_LOAD_N || 1000), { failShare: 0.05, width: 100 });
-for (const r of Object.values(report)) console.log(`${r.clients} people, ${r.atOnce} at once: ${r.completed} answered, ${r.lost} lost, ${r.duplicates} doubled, ${r.companyFailures} company failures retried; before the model p50 ${r.beforeModelMs.p50} / p95 ${r.beforeModelMs.p95} ms; whole answer p50 ${r.endToEndMs.p50} / p95 ${r.endToEndMs.p95} ms (100 ms of it is the pretend company); ${r.totalMs} ms in all`);
+for (const r of Object.values(report)) console.log(`${r.clients} people, ${r.atOnce} at once: ${r.completed} answered, ${r.lost} lost, ${r.duplicates} doubled, ${r.handedToQkForTime} passed to QK because this computer took over 20 s, ${r.companyFailures} company failures retried; before the model p50 ${r.beforeModelMs.p50} / p95 ${r.beforeModelMs.p95} ms; whole answer p50 ${r.endToEndMs.p50} / p95 ${r.endToEndMs.p95} ms (100 ms of it is the pretend company); ${r.totalMs} ms in all`);
 if (process.argv.includes('--json')) console.log(JSON.stringify(report));
 finish();

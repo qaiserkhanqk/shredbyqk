@@ -141,10 +141,12 @@ async function tryEverything(S, who) {
   localStorage.removeItem(FC.CLOUD_FOOD_KEY);
 
   // 4. Muhammad's AI reply and server voice from the phone. MIRROR js/chatui.js line 365 (send) and line 420 (play):
-  //    `if (url && token && aiAllowed() && aiChatOk())` and `if (url && token && live() && aiAllowed())`.
+  //    `if (url && token && aiAllowed() && aiChatOk())` and `if (url && token && live() && aiAllowed() && X.S?.aiChat?.ok === true)`.
+  //    27 Dec 2026, deliberate: the voice line also needs the recorded yes to AI replies now. The age check is unchanged; this
+  //    person has said yes (aiChat above), so it is still the age that stops them.
   const url = 'https://ai.invalid/chat', token = 'synthetic-token', aiChatOk = S.aiChat?.ok === true, live = true;
   if (url && token && aiAllowed() && aiChatOk) { opened.push('chat.aiReply'); await fetch(url, { method: 'POST', body: '{}' }); }
-  if (url && token && live && aiAllowed()) { opened.push('chat.serverVoice'); await fetch('https://ai.invalid/chat-voice', { method: 'POST', body: '{}' }); }
+  if (url && token && live && aiAllowed() && aiChatOk) { opened.push('chat.serverVoice'); await fetch('https://ai.invalid/chat-voice', { method: 'POST', body: '{}' }); }
 
   // 5. The 3D server (js/server3d.js).
   if (S3.server3dOffered({ profile, config: S3CFG })) opened.push('server3dOffered');
@@ -251,7 +253,7 @@ for (const [who, profile] of [['16-year-old', teenProfile()], ['age not given', 
   ok('3D server: the upload re-checks age and consent at the moment of sending', /if \(!server3dReady\(\{ profile: S\.profile, setting: S\.labServer3d \}\)\) return offerServer3D/.test(s3ui));
   ok('Performance Lab: the upload re-checks the consent gate at the moment of sending', /if \(!P\.uploadGate\(me\)\.ok \|\| !st\.p\.live\(\)\) return renderPerfLab\(\)/.test(pfui));
   ok('Food AI switch: hidden unless the person is a known adult', /box\.hidden = !PHOTO_CONFIG\.endpoint \|\| !aiAllowed\(\)/.test(food));
-  ok('chat: both requests to the AI server check the age first (the two mirrored lines are as written)', /if \(url && token && aiAllowed\(\) && aiChatOk\(\)\)/.test(chat) && /if \(url && token && live\(\) && aiAllowed\(\)\)/.test(chat));
+  ok('chat: both requests to the AI server check the age first (the two mirrored lines are as written)', /if \(url && token && aiAllowed\(\) && aiChatOk\(\)\)/.test(chat) && /if \(url && token && live\(\) && aiAllowed\(\) && X\.S\?\.aiChat\?\.ok === true\)/.test(chat));
 
   // "An adult prompt in the page": the AI-replies switch in Me › Preferences.
   const html = src('index.html'), allJs = ['js/chatui.js', 'js/app.js', 'js/me-sections.js', 'js/me-ui.js'].map(f => { try { return src(f); } catch { return ''; } }).join('\n');
