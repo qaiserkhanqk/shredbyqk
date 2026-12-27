@@ -212,7 +212,7 @@ export function generalCheck() {
   const r = SR.resolve(A.S(), { now: Date.now() }); if (!r.generalCheck) return { ok: true, why: '' };
   const day = dayKey(); if (generalAsked === day + ':go') return { ok: true, why: '' };
   if (generalAsked === day + ':skip') return { ok: false, why: 'Skipped for today. You can tell the app more in Me, under Health profile.' };
-  const go = confirm(`${SR.GENERAL_CHECK.q}\n\n${SR.GENERAL_CHECK.hint}\n\nOK: ${SR.GENERAL_CHECK.no}.  Cancel: ${SR.GENERAL_CHECK.yes}.`);
+  const go = confirm(`${SR.GENERAL_CHECK.q}\n\n${SR.GENERAL_CHECK.hint}\n\nOK: ${SR.GENERAL_CHECK.yes}.  Cancel: ${SR.GENERAL_CHECK.no}.`);
   generalAsked = day + (go ? ':go' : ':skip');
   return go ? { ok: true, why: '' } : { ok: false, why: 'Skipped for today. You can tell the app more in Me, under Health profile.' };
 }

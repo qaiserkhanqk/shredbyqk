@@ -18,6 +18,8 @@ const T0 = Date.parse('2026-12-19T21:00:00+04:00'), at = iso => Date.parse(iso);
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); };
   for (const vp of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
     const c = await b.newContext({ serviceWorkers: 'block', viewport: vp, timezoneId: 'Asia/Dubai' });
+  /* 27 Dec 2026, deliberate: since QK's simpler screens (26-27 Dec) these cards wait in a closed fold; the test opens the folds, as the others do. */
+  await c.addInitScript(() => { try { localStorage.setItem('qk_openfolds', '1'); } catch { /* opaque page */ } });
     await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
     await c.addInitScript(T0 => { const D = Date, start = D.now();

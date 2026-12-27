@@ -15,6 +15,8 @@ const DOSE = /\d[\d,.]*(\s*(–|-|to)\s*\d[\d,.]*)?\s*(mg|g|µg|mcg|iu|IU)\b/;
 (async () => {
   const b = await launch(), errs = [];
   const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
+  /* 27 Dec 2026, deliberate: since QK's simpler screens (26-27 Dec) these cards wait in a closed fold; the test opens the folds, as the others do. */
+  await c.addInitScript(() => { try { localStorage.setItem('qk_openfolds', '1'); } catch { /* opaque page */ } });
   await c.route('https://shred.local/**', r => { let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html'; const f = path.join(ROOT, u);
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });
   await c.route(/supabase\.co|fonts\.(googleapis|gstatic)\.com|openfoodfacts/, r => r.fulfill({ status: 200, body: '' }));

@@ -35,6 +35,10 @@ function fakeNative() {
       case 'fever': { const e = simT - st.startT, bump = 20 * Math.exp(-(((e % 25) - 14) ** 2) / 0.08); return { r: 200 - 1.2 * fast() + bump + noise(), g: 40 - 0.5 * fast() + 0.4 * bump + noise(), b: 25 + noise() }; }
       case 'slips': { const e = simT - st.startT; return e > 10 && e % 16 < 1.5 ? { r: 120 + noise(), g: 118 + noise(), b: 110 + noise() } : { r: 200 - 3 * fast() + noise(), g: 40 - fast() + noise(), b: 25 + noise() }; }
       case 'wronglens': return { r: 41 + noise(), g: 26 + noise(), b: 13 + noise() }; // his phone's own log, 10 Dec 2026
+      // The new plugin (27 Dec 2026): light on, nothing covered for 2 s, finger found, brightness set for 1 s, then ready.
+      case 'auto': { const e = simT - st.startT; return e < 2 ? { r: 60 + noise(), g: 55 + noise(), b: 50 + noise() } : { r: (e < 3 ? 60 : 160) * (1 - 0.01 * fast()) + noise() * 0.3, g: -4 + noise(), b: -6 + noise() }; }
+      // Finger well placed but no pulse in the picture, as in QK's log (red 40, nothing else).
+      case 'nopulse': return { r: 40 + noise(), g: 0, b: 0 };
       case 'uncovered': return { r: 120 + noise(), g: 118 + noise(), b: 110 + noise() };
       case 'dark': return { r: 6 + noise(), g: 3, b: 3 };
       // QK's iPhone 12, 2026-12-09: flash on, automatic exposure and white balance pin red at 255 and lift green and blue.
@@ -49,9 +53,10 @@ function fakeNative() {
       clearInterval(timer); timer = setInterval(() => { // every 25 ms real = 250 ms of camera time
         const d = { t: [], r: [], g: [], b: [] };
         for (let i = 0; i < fps / 4; i++) { const s = sample(); d.t.push(simT); d.r.push(s.r); d.g.push(s.g); d.b.push(s.b); }
+        if (st.kind === 'auto') { d.ready = simT - st.startT > 3; d.lens = 'ultrawide'; }
         cb?.(d);
       }, 1000 / (4 * speed));
-      return { fps: 240, torch: true }; },
+      return { fps: 240, torch: true, ...(st.kind === 'auto' && { auto: true, lenses: 3 }) }; },
     async stop() { st.stops++; clearInterval(timer); cb = null; },
     async lock() { st.locks++; }, async unlock() { st.unlocks++; },
     async torchLevel(o) { st.dims.push(o.level); return { torchLevel: o.level }; },
@@ -73,8 +78,8 @@ function fakeNative() {
     await p.evaluate(k => { window.__pulse.kind = k; }, kind);
     await p.evaluate(s => document.querySelector(s).click(), btn);
     const got = await p.waitForSelector('#mResult:not([hidden])', { timeout: ms }).then(() => true).catch(() => false);
-    const out = { got, value: got ? await p.textContent('#mValue') : '', what: got ? await p.textContent('#mWhat') : '', chip: await p.textContent('#mFinger'), bar: await p.evaluate(() => parseFloat(document.querySelector('#mQBar')?.style.getPropertyValue('--q')) || 0), status: await p.textContent('#mStatus'), quality: await p.textContent('#mQuality'),
-      retry: await p.isVisible('#mRetry'), guide: await p.isVisible('#mGuide'), found: await p.textContent('#mFound'), st: await p.evaluate(() => ({ ...window.__pulse })),
+    const out = { got, value: got ? await p.textContent('#mValue') : '', what: got ? await p.textContent('#mWhat') : '', status: await p.textContent('#mStatus'),
+      retry: await p.isVisible('#mRetry'), view: await p.evaluate(() => document.querySelector('#mRing').dataset.view), head: await p.textContent('#mHead'), st: await p.evaluate(() => ({ ...window.__pulse })),
       wave: await p.evaluate(() => { const cv = document.querySelector('#mWave'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; }) };
     await p.evaluate(() => { const ov = document.querySelector('#measure'); if (!ov.hidden) (document.querySelector('#mResult').hidden ? document.querySelector('#mCancel') : document.querySelector('#mDone')).click(); });
     return out;
@@ -91,14 +96,16 @@ function fakeNative() {
     check('HRV asks the plugin for 120 fps, not 240 (darker frames at 240; needs trying on the phone)', r.st.fps === 120, `asked ${r.st.fps}`);
     check('a well-lit fingertip keeps the torch at full power', r.st.dims.length === 0, JSON.stringify(r.st.dims));
     check('1-minute HRV with a steady fingertip gives a reading', r.got && /ms/.test(r.value), JSON.stringify({ value: r.value, status: r.status }));
-    check('reading done: the guide is out of the way', !r.guide);
+    // 27 Dec 2026 (QK: "it goes to the next screen, it comes back again"): one screen, so the old checks for the guide, the finger chip,
+    // the signal bar and the lens circle now check the ring's view and its heading instead.
+    check('reading done: the ring was on the reading view', r.view === 'read', r.view);
     check('the pulse wave is drawn while measuring', r.wave > 50, `${r.wave} painted pixels`);
     check('the camera is stopped afterwards', r.st.stops >= 1);
     check('exposure is frozen only once the fingertip is on (the app asks for it)', r.st.locks >= 1, `locks ${r.st.locks}`);
 
     r = await run('iphone12', '#vHrv', 20000);
     check('iPhone 12 picture (red pinned at 255, flash on): finger detected and an HRV estimate given', r.got && /ms/.test(r.value) && /estimate/i.test(r.what), JSON.stringify({ value: r.value, status: r.status, what: r.what }));
-    check('finger chip and signal-quality bar are on screen', /Finger detected/.test(r.chip) && r.bar > 50, JSON.stringify({ chip: r.chip, bar: r.bar }));
+    check('while reading, the heading says so', /Reading your pulse/.test(r.head), r.head);
 
     check('red pinned at 255: the torch is dimmed once, slightly below full power', r.st.dims.length === 1 && r.st.dims[0] > 0.5 && r.st.dims[0] < 1, JSON.stringify(r.st.dims));
     await p.evaluate(() => { window.__pulse.dims = []; });
@@ -113,7 +120,7 @@ function fakeNative() {
     check('2-minute HRV gives a reading', r.got && /ms/.test(r.value), JSON.stringify({ value: r.value, status: r.status }));
 
     r = await run('slip', '#vHrv', 30000);
-    check('a 2-second slip after 35 s: the reading still finishes', r.got && /ms/.test(r.value), JSON.stringify({ value: r.value, status: r.status, quality: r.quality }));
+    check('a 2-second slip after 35 s: the reading still finishes', r.got && /ms/.test(r.value), JSON.stringify({ value: r.value, status: r.status}));
 
     r = await run('lateslip', '#vHrv', 20000);
     check('finger slips off after ~48 s of signal: heart rate only (HRV needs a full minute), and it says so', r.got && /bpm/.test(r.value) && /HRV not shown/.test(r.what) && /minute/.test(r.what) && /estimate/.test(r.what), JSON.stringify({ value: r.value, what: r.what }));
@@ -123,23 +130,31 @@ function fakeNative() {
     }
     if (part(2)) {
     // 27 Dec 2026 (QK): movement must not end or restart a reading, and the lens must be plain.
-    const watch = () => p.evaluate(() => { window.__w = { bars: [], bpm: [], status: new Set() }; clearInterval(window.__wt); window.__wt = setInterval(() => { if (document.querySelector('#measure').hidden || !document.querySelector('#mResult').hidden) return;
-      window.__w.bars.push(251 - parseFloat(document.querySelector('#mArc').style.strokeDashoffset || 251)); const b = document.querySelector('#mBpm').textContent; if (b) window.__w.bpm.push(+b); window.__w.status.add(document.querySelector('#mStatus').textContent); }, 30); });
-    const seen = () => p.evaluate(() => ({ drop: window.__w.bars.some((x, i, a) => i && x < a[i - 1] - 0.5), full: Math.max(0, ...window.__w.bars) / 251, bpm: window.__w.bpm, status: [...window.__w.status] }));
+    const watch = () => p.evaluate(() => { window.__w = { views: [], at: new Set(), bars: [], bpm: [], status: new Set() }; clearInterval(window.__wt); window.__wt = setInterval(() => { if (document.querySelector('#measure').hidden || !document.querySelector('#mResult').hidden) return;
+      window.__w.bars.push(289 - parseFloat(document.querySelector('#mArc').style.strokeDashoffset || 289)); const b = document.querySelector('#mBpm').textContent; if (b) window.__w.bpm.push(+b); window.__w.status.add(document.querySelector('#mStatus').textContent); const v = document.querySelector('#mRing').dataset.view; if (window.__w.views.at(-1) !== v) window.__w.views.push(v); const q = document.querySelector('#mRing').getBoundingClientRect(); window.__w.at.add(Math.round(q.top) + ',' + Math.round(q.width)); }, 30); });
+    const seen = () => p.evaluate(() => ({ drop: window.__w.bars.some((x, i, a) => i && x < a[i - 1] - 0.5), full: Math.max(0, ...window.__w.bars) / 289, views: window.__w.views, at: [...window.__w.at], bpm: window.__w.bpm, status: [...window.__w.status] }));
     for (const [btn, name, ms] of [['#vHr', 'heart rate', 25000], ['#vHrv', '1-minute HRV', 30000], ['#vHrv2', '2-minute HRV', 45000]]) {
       await watch(); r = await run('fever', btn, ms); const w = await seen(), bpm = +(/(\d+) bpm/.exec(r.value + ' ' + r.what) || [])[1];
       check(`fast, faint pulse with bumps, ${name}: heart rate given (118)`, r.got && Math.abs(bpm - 118) <= 4, JSON.stringify({ value: r.value, status: r.status }));
       check(`fast, faint pulse with bumps, ${name}: the bar never drops, the live number is right`, !w.drop && w.bpm.length > 5 && w.bpm.every(b => Math.abs(b - 118) <= 7), JSON.stringify({ drop: w.drop, bpm: [...new Set(w.bpm)] }));
     }
     await watch(); r = await run('slips', '#vHrv', 40000); { const w = await seen();
-      check('finger off every 16 seconds: pauses, carries on, finishes', r.got && !w.drop && !w.status.some(x => /No pulse/.test(x)) && w.status.some(x => /Paused/.test(x)), JSON.stringify({ value: r.value, status: w.status, drop: w.drop })); }
-    await watch(); await p.evaluate(() => { window.__pulse.kind = 'wronglens'; document.querySelector('#vHrv').click(); }); await p.waitForTimeout(4000); { const w = await seen(), word = await p.textContent('#mSeeWord'); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-wrong.png' });
-      const red = await p.evaluate(() => +(/\d+/.exec(getComputedStyle(document.querySelector('#mSee')).backgroundColor) || [255])[0]);
-      check('wrong lens: the circle shows what that lens sees (dark), not red', red < 80, `red ${red}`);
-      check('finger on the wrong lens: says so, the picture stays up and the bar does not fill', /Wrong lens/.test(word) && await p.isVisible('#mGuide') && w.full < 0.15, JSON.stringify({ word, full: w.full, status: w.status }));
+      check('finger off every 16 seconds: pauses, carries on, finishes', r.got && !w.drop && !w.status.some(x => /No pulse/.test(x)) && w.status.some(x => /Nothing is lost/.test(x)), JSON.stringify({ value: r.value, status: w.status, drop: w.drop })); }
+    // QK's log, 27 Dec 2026: finger held still, picture nearly black, no pulse in it. The screen must stay put and say what to do.
+    await watch(); await p.evaluate(() => { window.__pulse.kind = 'nopulse'; document.querySelector('#vHrv').click(); }); await p.waitForTimeout(4000); { const w = await seen();
+      // "place" lasts 20 ms at this speed, so the watcher may miss it; what matters is that nothing comes after "read".
+      check('no pulse in the picture: the screen does not jump back', JSON.stringify(w.views.filter((v, i) => i || v !== 'place')) === '["hold","read"]', JSON.stringify(w.views));
+      check('no pulse: says what to do, the bar does not fill, no number', w.full < 0.15 && !w.bpm.length && w.status.some(x => /No pulse yet/.test(x)), JSON.stringify({ full: w.full, status: w.status }));
       check('no pulse: tap-along is offered for HRV too', await p.isVisible('#mTap'));
-      await p.evaluate(() => { window.__pulse.kind = 'good'; }); await p.waitForTimeout(process.env.SHOT ? 2500 : 300); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-right.png' });
-      const ok = await p.waitForSelector('#mResult:not([hidden])', { timeout: 25000 }).then(() => true).catch(() => false); check('then onto the right lens, same reading: finishes', ok, await p.textContent('#mStatus')); await p.evaluate(() => { const o = document.querySelector('#measure'); if (!o.hidden) (document.querySelector('#mResult').hidden ? document.querySelector('#mCancel') : document.querySelector('#mDone')).click(); }); }
+      await p.evaluate(() => { window.__pulse.kind = 'good'; }); const ok = await p.waitForSelector('#mResult:not([hidden])', { timeout: 25000 }).then(() => true).catch(() => false);
+      check('then a pulse appears, same reading: finishes', ok, await p.textContent('#mStatus')); await p.evaluate(() => { const o = document.querySelector('#measure'); if (!o.hidden) (document.querySelector('#mResult').hidden ? document.querySelector('#mCancel') : document.querySelector('#mDone')).click(); }); }
+    await p.evaluate(() => { window.__pulse.dims = []; }); // 27 Dec 2026: an earlier part dims the light on purpose; count this reading only
+    await watch(); r = await run('auto', '#vHr', 25000); { const w = await seen();
+      check('new camera (finds the lens, sets the brightness): 118 read as 118', r.got && Math.abs(parseInt(r.value) - 118) <= 3, JSON.stringify({ value: r.value, status: r.status }));
+      check('new camera: cover, hold, read, each once', JSON.stringify(w.views) === '["place","hold","read"]', JSON.stringify(w.views));
+      check('the ring never moves or changes size', w.at.length === 1, w.at.join(' | '));
+      check('the app never dims or freezes the light itself: the camera part does it', !r.st.dims.length, JSON.stringify(r.st.dims));
+      const lg = await p.evaluate(() => JSON.parse(localStorage.getItem('pulseLog'))); check('the log says which lens was used and the rate seen', lg.log.some(x => x.lens === 'ultrawide' && x.bpm), JSON.stringify(lg.log.at(-1))); }
 
     }
     if (part(3)) {
@@ -149,8 +164,8 @@ function fakeNative() {
     await p.evaluate(() => { window.__pulse.locks = 0; });
     r = await run('uncovered', '#vHrv', 9000);
     check('no fingertip: says to cover the flash and the lens beside it', !r.got && /lens/i.test(r.status) && /flash/i.test(r.status), r.status);
-    check('no fingertip: the chip says no finger', /No finger/.test(r.chip), r.chip);
-    check('no fingertip: the placement guide is showing', r.guide && /Looking/.test(r.found), JSON.stringify({ guide: r.guide, found: r.found }));
+    check('no fingertip: the heading says what to cover', /Cover the light/.test(r.head), r.head);
+    check('no fingertip: the picture of the phone and its light is showing', r.view === 'place', r.view);
     check('exposure is not frozen while no fingertip is on', r.st.locks === 0, `locks ${r.st.locks}`);
 
     await p.evaluate(() => { window.__pulse.locks = 0; });

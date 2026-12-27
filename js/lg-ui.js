@@ -82,7 +82,7 @@ function strip(m) {
 function face(key, t, r) {
   const big = String(t.big);
   if (r.status === 'ready' && key !== 'met') return { mid: big, sub: key === 'bio' ? 'years' : key === 'fit' ? t.unit : r.detail.band, fill: key === 'rec' ? r.value / 100 : 1 };
-  if (key === 'met' && r.detail) { const c = r.detail.criteria || {}; return { mid: r.detail.k ? big && `${r.detail.k}` : `${r.detail.n}/5`, sub: r.detail.k ? 'flagged' : r.detail.n === 5 ? 'all clear' : 'checked', parts: L.MET_CRITERIA.map(k => c[k]?.status || 'unknown') }; }
+  if (key === 'met' && Number.isFinite(r.detail?.n)) { const c = r.detail.criteria || {}; return { mid: r.detail.k ? big && `${r.detail.k}` : `${r.detail.n}/5`, sub: r.detail.k ? 'flagged' : r.detail.n === 5 ? 'all clear' : 'checked', parts: L.MET_CRITERIA.map(k => c[k]?.status || 'unknown') }; }
   if (t.ring) return { mid: `${t.ring[0]}/${t.ring[1]}`, sub: t.sub.replace(' confirmed', ''), fill: t.ring[0] / t.ring[1] };
   if (r.status === 'urgent-hold') return { mid: '!', sub: 'See your result', fill: 0 };
   if (r.status === 'ineligible') return { mid: '–', sub: 'Not available', fill: 0 };

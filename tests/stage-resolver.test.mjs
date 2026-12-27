@@ -93,5 +93,16 @@ ok('the live plan file draws nothing from the previews', !/previewWeek\(|nextWee
   ok('preview: easier days twice or more make one strength day easier, undoable', SP.nextWeek(SP.previewWeek('postnatal', { step: 'strength' }), { easierDays: 2 }).days.some(d => (d.notes || []).some(n => /undo/.test(n))));
   ok('preview: unknown kind returns nothing', SP.previewWeek('other') === null && SP.nextWeek(null) === null); }
 
+/* ---- 27 Dec 2026: the question before an all-out test. OK must read as "yes, go"; Cancel or closing the box must skip ---- */
+for (const tap of [true, false]) {
+  let asked = ''; globalThis.confirm = t => { asked = t; return tap; };
+  const ui = await import('../js/lifestage-card-ui.js?tap=' + tap), S = { profile: { gender: 'woman', age: 30 } };
+  ui.initLifeCard({ S: () => S, persist() {}, toast() {}, changed() {} });
+  const r = ui.generalCheck();
+  ok(`all-out question: ${tap ? 'OK starts the test' : 'Cancel skips it'}`, r.ok === tap, r);
+  ok('all-out question: OK is labelled Yes, Cancel is labelled No, and pregnancy, birth and a doctor are named', /OK: Yes, .*Cancel: No, skip it/s.test(asked) && /pregnant/.test(asked) && /gave birth/.test(asked) && /doctor/.test(asked) && !/reason to hold back/.test(asked), asked);
+  const again = ui.generalCheck(); ok('all-out question: the same answer holds for the day', again.ok === tap, again);
+}
+
 console.log(`stage-resolver (${process.env.TZ || 'no TZ'}): ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

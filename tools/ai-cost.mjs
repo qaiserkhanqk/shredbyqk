@@ -10,6 +10,7 @@
 //   node tools/ai-cost.mjs --sheet <file> --json
 import { readFileSync, existsSync } from 'node:fs';
 import { routeFor } from '../supabase/functions/_shared/ai-policy.js';
+import { LIMITS } from '../supabase/functions/_shared/ai-limits.js';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -142,6 +143,12 @@ export function views({ env = {}, clients = 1000, example = loadSheet(FIXTURE), 
   return { clients, example: cost(example, scenario({ clients })), configured: { ...configured, unknown: [...unknown, ...extra] }, pilot: { ...cost(sheet, merge(scenario(plan), { name, clients })), why: note } };
 }
 
+/** The most the monthly limits allow (supabase/functions/_shared/ai-limits.js): every client uses every allowance. reuse false = Claude never reuses the dish list. */
+export function ceiling({ clients = 1000, sheet = loadSheet(PLANNING), limits = LIMITS, reuse = true } = {}) {
+  const { why, name, ...plan } = sheet.scenarios.pilot, L = k => limits[k].month, reads = L('photo') + 2 * L('look') + L('food-text'); // a second look is two reads; meal words are priced as a photo, which is dearer
+  return cost(sheet, merge(scenario(plan), { name: 'every client uses every allowance', clients, perClient: { chats: L('chat') + L('translate'), complexChats: L('complex'), photos: reads, photoRecheckShare: 0 }, ...(reuse ? {} : { photoReuse: { mode: 'none', share: 0 } }) }));
+}
+
 const fmt = (v, d = 2) => v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
 export function table(results, sheet) {
   const out = [`Price sheet: ${sheet.id} (${sheet.kind}, dated ${sheet.asOf}); 1 USD = ${sheet.fx.PKR} PKR (${sheet.fx.source}, ${sheet.fx.asOf})`, sheet.kind === 'fixture' ? 'FROZEN EXAMPLE PRICES. Not current prices, not an invoice.' : 'MODELLED from a planning price sheet. Not an invoice; usage is assumed, not measured.'];
@@ -154,6 +161,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     for (const clients of [20, 100, 1000]) { const v = views({ env: process.env, clients }); console.log(`\n${clients} clients, a month`);
       for (const [k, t] of [['example', "1. The brief's frozen example"], ['configured', '2. Switched on in these settings'], ['pilot', '3. Pilot plan']]) console.log(`  ${t.padEnd(36)} USD ${fmt(v[k].totals.usd).padStart(8)}   PKR ${fmt(v[k].totals.pkr, 0).padStart(8)}   ${k === 'configured' && v[k].unknown.length ? 'NOT KNOWN: ' + v[k].unknown.join('; ') : v[k].budget.warn ? v[k].budget.line : ''}`);
       if (clients === 1000) for (const l of v.pilot.lines.filter(l => l.usd)) console.log(`       pilot: ${l.feature.padEnd(44)} USD ${fmt(l.usd).padStart(8)}`); }
+    for (const [reuse, t] of [[true, 'The most the limits allow, 1,000 clients'], [false, '  the same, if Claude reuses nothing']]) { const c = ceiling({ reuse }); console.log(`  ${t.padEnd(42)} USD ${fmt(c.totals.usd).padStart(8)}   PKR ${fmt(c.totals.pkr, 0).padStart(9)}`); }
     console.log('\nEstimates, not invoices. What the server really counted is in GET /health and is priced separately (observedCost).'); process.exit(0); }
   const files = arg('--sheet') ? [path.resolve(arg('--sheet'))] : [FIXTURE, PLANNING].filter(f => existsSync(f));
   const all = files.map(f => { const sheet = loadSheet(f); return { sheet, results: { ...allScenarios(sheet), ...sheetScenarios(sheet) } }; });

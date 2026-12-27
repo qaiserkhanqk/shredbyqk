@@ -120,8 +120,10 @@ export function record(S, now, opts = {}) {
 export function eraseRecords(S) { if (S?.profile?.stageDecisions) { delete S.profile.stageDecisions; return true; } return false; }
 
 /* ---------- The general safety question, when the app knows nothing ---------- */
+// 27 Dec 2026: the question was turned round. It used to ask for a reason to hold back, with OK meaning "no, carry on",
+// so tapping OK for "yes" started the test. Now OK = yes = go, and Cancel (or closing the box) always skips.
 export const GENERAL_CHECK = Object.freeze({
-  q: 'Before an all-out test: is there any reason to hold back today?',
-  hint: 'For example pregnancy, a recent birth, or advice from a doctor. You do not have to say which.',
-  yes: 'Yes, skip it', no: 'No, carry on',
+  q: 'Is it fine for you to go all-out today?',
+  hint: 'Skip it if you are pregnant, gave birth recently, or a doctor told you to hold back. You do not have to say which.',
+  yes: 'Yes, start the test', no: 'No, skip it',
 });

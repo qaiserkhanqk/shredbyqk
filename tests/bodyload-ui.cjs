@@ -12,6 +12,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
 (async () => {
   const b = await launch();
   const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  /* 27 Dec 2026, deliberate: since QK's simpler screens (26-27 Dec) these cards wait in a closed fold; the test opens the folds, as the others do. */
+  await c.addInitScript(() => { try { localStorage.setItem('qk_openfolds', '1'); } catch { /* opaque page */ } });
   await c.route('https://shred.local/**', r => { let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html'; const f = path.join(ROOT, u); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });
   await c.route(/supabase\.co|fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, body: '' }));
   const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -48,7 +50,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     await seed('watch'); await p.goto('https://shred.local/'); await p.waitForTimeout(1800);
     const card = await text('#bodyStressCard');
     check('the Body stress card is on Home', await vis('#bodyStressCard') && /Body stress/i.test(card), card);
-    check('it sits just above the daily brain\'s cards', await p.evaluate(() => document.querySelector('#bodyLoadHome')?.nextElementSibling?.id === 'brainHome'));
+    // 27 Dec 2026, deliberate (QK, 26 Dec: extremely simple): it waits in "More for today", not on the open page above the brain's cards.
+    check('it waits in "More for today", never in the way on Home', await p.evaluate(() => !!document.querySelector('#bodyLoadHome')?.closest('#homeMore')));
     check('a score out of 100 and a level word', /\b\d{1,3} of 100 · (Low|Moderate|High|Very high)\b/.test(card), card);
     check('this seeded night reads high or very high', /· (High|Very high)/.test(card), card);
     check('HRV and resting heart rate are shown against her own normal', /HRV last night[\s\S]*your normal/.test(card) && /Resting heart rate[\s\S]*bpm above your normal/.test(card), card);

@@ -161,6 +161,7 @@ async function postBusyAware(url, body, { wait = ms => new Promise(r => setTimeo
     const r = await p.fetch()(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(onSupabase() && CLOUD.anonKey ? { apikey: CLOUD.anonKey } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
     if (r.ok) return r;
     if (r.status === 503 && attempt === 0) { await wait(Math.min(12, +r.headers.get('Retry-After') || 5) * 1000 * (0.8 + Math.random() * 0.4)); continue; }
+    if (r.status === 429) { const b = await r.json().catch(() => null); if (b?.error === 'limit') throw new Error(b.why === 'month' ? 'limit-month' : 'limit-day'); } // the allowance is used up (27 Dec 2026)
     throw new Error(r.status === 503 || r.status === 429 ? 'busy' : r.status === 504 ? 'timeout' : r.status === 422 ? 'not-read' : r.status === 401 ? 'sign-in' : 'server ' + r.status); // all but sign-in: offer search
   }
 }

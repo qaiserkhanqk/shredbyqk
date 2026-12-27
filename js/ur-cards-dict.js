@@ -950,10 +950,10 @@ export const UR = Object.freeze({
   "at any new pain, leaking or heaviness": "کسی بھی نئے درد، رِساؤ یا بوجھ پر",
   "when your care team approves running or impact and you pass the readiness check": "جب آپ کی طبی ٹیم دوڑ یا جھٹکے والی ورزش کی اجازت دے اور تیاری کی جانچ میں کوئی علامت نہ ہو",
   "when you change your answers": "جب آپ اپنے جواب بدلیں",
-  "Before an all-out test: is there any reason to hold back today?": "پوری طاقت والے ٹیسٹ سے پہلے: کیا آج احتیاط برتنے کی کوئی وجہ ہے؟",
-  "For example pregnancy, a recent birth, or advice from a doctor. You do not have to say which.": "مثلاً حمل، حال ہی میں بچے کی پیدائش، یا ڈاکٹر کا مشورہ۔ یہ بتانا ضروری نہیں کہ کون سی وجہ ہے۔",
-  "Yes, skip it": "ہاں، اسے چھوڑ دیں",
-  "No, carry on": "نہیں، جاری رکھیں",
+  "Is it fine for you to go all-out today?": "کیا آج پوری طاقت لگانا آپ کے لیے ٹھیک ہے؟",
+  "Skip it if you are pregnant, gave birth recently, or a doctor told you to hold back. You do not have to say which.": "اگر آپ حاملہ ہیں، حال ہی میں بچے کی پیدائش ہوئی ہے، یا ڈاکٹر نے احتیاط کا کہا ہے تو اسے چھوڑ دیں۔ یہ بتانا ضروری نہیں کہ کون سی وجہ ہے۔",
+  "Yes, start the test": "ہاں، ٹیسٹ شروع کریں",
+  "No, skip it": "نہیں، اسے چھوڑ دیں",
   // Blood reports and hormones — 23 Dec 2026 (female brief, Layer 2)
   "This looks like a DNA data file, not a blood report. Nothing from it was read or kept.": "یہ خون کی رپورٹ نہیں، ڈی این اے ڈیٹا کی فائل لگتی ہے۔ اس میں سے کچھ پڑھا یا محفوظ نہیں کیا گیا۔",
   "Add your blood report here. A PDF, a photo or typed results all work.": "اپنی خون کی رپورٹ یہاں شامل کریں۔ پی ڈی ایف، تصویر یا خود لکھے ہوئے نتائج، سب چلتے ہیں۔",
@@ -2321,6 +2321,10 @@ export const UR = Object.freeze({
   "Your face is deleted.": "آپ کا چہرہ مٹا دیا گیا ہے۔",
   "Last pulse: {} a minute": "آخری نبض: {} فی منٹ",
   "Your last score: {}": "آپ کا آخری سکور: {}",
+  // 27 Dec 2026: when a client's food photos are used up (js/food.js)
+  "No food photos left": "کھانے کی تصویریں ختم ہو گئیں",
+  "Today’s food photos are used up. More tomorrow. Search, scan a barcode or say what you ate. Nothing was logged.": "آج کی کھانے کی تصویریں پوری ہو گئیں۔ کل پھر ملیں گی۔ آپ تلاش کریں، بارکوڈ اسکین کریں یا بتائیں کہ آپ نے کیا کھایا۔ کچھ درج نہیں ہوا۔",
+  "This month’s food photos are used up. They come back on the 1st. Search, scan a barcode or say what you ate. Nothing was logged.": "اس مہینے کی کھانے کی تصویریں پوری ہو گئیں۔ یہ اگلے مہینے کی 1 تاریخ کو واپس آئیں گی۔ آپ تلاش کریں، بارکوڈ اسکین کریں یا بتائیں کہ آپ نے کیا کھایا۔ کچھ درج نہیں ہوا۔",
 });
 /** Text in those modules that a member never reads as a sentence: audit-log lines, reviewer notes, error codes. */
 export const INTERNAL = Object.freeze(['brain-ages: say where the results came from', 'Monthly symptom check ({} 0 to {}, higher means more bother)', 

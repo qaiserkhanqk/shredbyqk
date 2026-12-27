@@ -49,7 +49,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   let libOpen = false;
   const wk = () => p.evaluate(() => { document.querySelector('#progLine').click(); const b = document.querySelector('#rsheetBody'); const r = { t: b.textContent, n: b.querySelectorAll('[data-pday]').length, next: b.querySelector('.hero-day.next')?.textContent || '', hn: b.querySelector('.hero-next')?.textContent || '' }; document.querySelector('#rsheetBack').click(); return r; });
   // QK's plan, its notices, the time cap and the check-in sit in the workout overview (Start on Training) since 2026-12-04.
-  const ov = async () => { await p.evaluate(() => window.__shred.openOverview()); await p.waitForTimeout(250); };
+  // 27 Dec 2026, deliberate change: once a sore area is on file the safety questions come before the workout. The check below
+  // ("the safety questions come before the workout") proves that with { answer: false }; everywhere else this member answers "None of these".
+  const ov = async ({ answer = true } = {}) => { await p.evaluate(() => window.__shred.openOverview()); await p.waitForTimeout(250);
+    if (answer && await p.isVisible('#rsheetBody #pcBox').catch(() => false)) { console.log('note: answered the safety questions for ' + await p.textContent('#rsheetBody .eyebrow')); await p.click('#rsheetBody [data-pcnone]'); await p.waitForTimeout(300); if (!(await p.$('#rsheetBody #ovReady'))) { await p.evaluate(() => window.__shred.openOverview()); await p.waitForTimeout(250); } } };
   const ovClose = async () => { await p.evaluate(() => document.querySelector('#rsheetBack')?.click()); await p.waitForTimeout(150); };
   const go = async id => {
     // Every tool lives in its tab (2026-12-04): training tools in Training, longevity in Longevity, mind in Mind.
@@ -999,7 +1002,9 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // Rough as Home, optimise pass 2026-12-10) and lightens a rough day.
   await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.readiness = []; delete S.checkin; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(500); await go('train');
-  await ov();
+  // 27 Dec 2026, deliberate change: a sore shoulder was reported above, so the safety questions come before the workout (js/pain-check-ui.js).
+  await ov({ answer: false }); check('pain: the safety questions come before the workout', /Any of these right now/.test(await p.textContent('#rsheetBody')) && !(await p.$('#rsheetBody [data-ovfeel]')) && !(await p.$('#rsheetBody #planStart')));
+  await p.click('#rsheetBody [data-pcnone]'); await p.waitForTimeout(300); if (!(await p.$('#rsheetBody #ovReady'))) await ov();
   check('check-in: Start workout asks how you feel (Great / OK / Rough)', /How do you feel today/.test(await p.textContent('#rsheetBody')) && (await p.$$('#rsheetBody [data-ovfeel]')).length === 3);
   await p.click('[data-ovfeel="rough"]'); await p.waitForTimeout(150);
   check('check-in: a rough day → lighter, saved once in the one readiness list', /Today: Rough/.test(await p.textContent('#rsheetBody')) && /less weight|lighter|easier/i.test(await p.textContent('#rsheetBody')) && await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); return S.readiness.length === 1 && S.readiness[0].feel === 'rough' && !('checkinLog' in S); }), await p.textContent('#ovReady'));

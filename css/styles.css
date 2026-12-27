@@ -560,46 +560,42 @@ a.ghost { text-decoration: none; text-align: center; display: inline-flex; align
 .vital-last { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .vital-last .num { font-size: 1.8rem; }
 .chip-note.low { color: var(--warn); } .chip-note.normal, .chip-note.high { color: var(--good); }
-.m-ring { position: relative; width: 190px; aspect-ratio: 1; max-width: 100%; }
-.m-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.m-ring video { position: absolute; inset: 22%; width: 56%; height: 56%; object-fit: cover; border-radius: 50%; }
+/* Camera pulse check: one ring that never moves. data-view = place, hold, read or back (js/vitals.js). */
+#measure .calm-stage { place-items: start center; } /* the ring keeps its place when the heart appears below it */
+.m-head { margin: 0; font-size: 1.6rem; line-height: 1.2; min-height: 1.2em; }
+.m-line { margin: 0; font-weight: 600; min-height: 3em; max-width: 320px; }
+.m-ring { position: relative; width: min(264px, 70vw); aspect-ratio: 1; }
+.m-arc { position: absolute; inset: 0; width: 100%; height: 100%; }
+.m-ring video { position: absolute; inset: 8%; width: 84%; height: 84%; object-fit: cover; border-radius: 50%; }
 #mWave { width: min(300px, 100%); height: 70px; }
 .hb-wrap { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .hb-wrap[hidden] { display: none; }
 .hb-wrap svg { width: 72px; height: 66px; overflow: visible; }
 .hb-label { margin: 0; max-width: 280px; font-size: .72rem; }
-/* Finger placement guide on the camera pulse screen: a finger slides over the camera block and flash, which glows red. */
-.m-guide { display: grid; justify-items: center; gap: 8px; max-width: 340px; }
-.m-guide svg { width: 130px; height: auto; }
+/* The back of the phone: the light shines, and a fingertip lies down over it. */
+.m-guide { position: absolute; inset: 8%; border-radius: 50%; overflow: hidden; background: var(--surface); transition: opacity .35s; }
+.m-guide svg { width: 100%; height: 100%; display: block; }
 .m-guide .m-phone { fill: var(--surface-2); stroke: var(--line-strong); stroke-width: 2; }
 .m-guide .m-bump rect { fill: var(--surface); stroke: var(--line, rgba(127,127,127,.35)); }
 .m-guide .m-lens { fill: #1b1d22; stroke: #555a63; stroke-width: 2; }
-.m-guide .m-flash { fill: #f4e7b0; }
-.m-guide .m-glow { fill: #e0483e; opacity: 0; animation: m-glow 4s ease-in-out infinite; }
-.m-guide .m-finger { fill: #d7a07c; opacity: .6; animation: m-finger 4s ease-in-out infinite; }
+.m-guide .m-flash { fill: #fff3b8; stroke: #f4c430; stroke-width: 1.5; }
+.m-guide .m-shine { fill: #ffd84a; opacity: .55; transform-origin: 74px 27px; animation: m-shine 1.2s ease-in-out infinite alternate; }
+.m-guide .m-finger { fill: #d7a07c; opacity: .88; animation: m-finger 4s ease-in-out infinite; }
 .m-guide .m-nail { fill: #f0c9b0; }
-@keyframes m-finger { 0%, 25% { transform: translateY(150px); } 50%, 85% { transform: translateY(0); } 100% { transform: translateY(150px); } }
-@keyframes m-glow { 0%, 45% { opacity: 0; } 55%, 85% { opacity: .45; } 100% { opacity: 0; } }
-.m-live-state { display: grid; justify-items: center; gap: 4px; width: 100%; max-width: 260px; }
-.m-finger-chip { font-size: .8rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
-.m-finger-chip::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: currentColor; opacity: .5; vertical-align: 1px; }
-.m-finger-chip.on { color: var(--good); }
-.m-finger-chip.on::before { opacity: 1; }
-.m-qbar { width: 100%; height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
-.m-qbar span { display: block; height: 100%; width: var(--q, 0%); background: var(--muted); transition: width .4s ease; }
-.m-qbar.weak span, .m-qbar.noisy span { background: var(--warn); }
-.m-qbar.good span { background: var(--good); }
-@media (prefers-reduced-motion: reduce) { .m-guide .m-finger { animation: none; } .m-guide .m-glow { animation: none; opacity: .3; } .m-ring #mArc { transition: none; } }
+.m-ring[data-lenses="1"] .m-lens3, .m-ring[data-lenses="2"] .m-lens3 { display: none; }
+@keyframes m-finger { 0%, 35% { transform: translateY(130px); } 60%, 90% { transform: translateY(0); } 100% { transform: translateY(130px); } }
+@keyframes m-shine { from { transform: scale(.7); } to { transform: scale(1.35); } }
+.m-ring[data-view="hold"] .m-guide, .m-ring[data-view="read"] .m-guide { opacity: 0; }
+.m-now { position: absolute; inset: 0; display: grid; place-items: center; transition: opacity .35s; }
+.m-ring[data-view="place"] .m-now, .m-ring[data-view="back"] .m-now { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .m-guide .m-finger, .m-guide .m-shine { animation: none; } .m-guide .m-finger { opacity: .6; } .m-ring #mArc { transition: none; } }
+.m-ring #mArc { transition: none; } }
 .m-steps { margin: 0; }
 .m-ring #mArc { transition: stroke-dashoffset .6s linear; }
-.m-bpm { position: absolute; inset: 0; display: grid; place-items: center; font-size: 2.6rem; line-height: 1; }
+.m-bpm { font-size: 4.4rem; line-height: 1; }
+.m-bpm:empty::before { content: '♥'; color: var(--bad, #e0483e); display: inline-block; animation: m-shine 1s ease-in-out infinite alternate; }
+.m-bpm:not(:empty)::after { content: 'bpm'; display: block; text-align: center; font-size: 1rem; font-weight: 600; opacity: .7; }
 .m-ring:has(video:not([hidden])) .m-bpm { color: #fff; text-shadow: 0 0 8px #000, 0 0 2px #000; }
-.m-guide .m-flash-ring { fill: none; stroke: #f4c430; stroke-width: 2.5; }
-.m-see { display: flex; align-items: center; gap: 12px; }
-.m-see span { width: 56px; height: 56px; border-radius: 50%; background: var(--surface-2); border: 3px solid var(--line-strong); }
-.m-see span.right { border-color: var(--good); }
-.m-found { margin: 0; font-weight: 650; }
-.m-found.good { color: var(--good); }
 .m-value { font-size: 3.4rem; }
 .pvt-area { flex: 1; min-height: 240px; border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 #pvtIntro:not([hidden]) ~ .pvt-area, #pvtResult:not([hidden]) ~ .pvt-area { display: none; }
@@ -3759,7 +3755,8 @@ html .app .hs-metric { border: 0 !important; background: none !important; box-sh
 #brain:has(#mindBrain[hidden]) > .st-health { display: none; }
 #brain > .scene-hero { min-height: 84px; }
 .rd-player { flex-wrap: wrap; } .rd-player .linkbtn { flex: none; white-space: nowrap; }
-#food .plan-card:has(#foodPlan [data-settargets]) { display: none; } /* "Set my targets" is already at the top of the page */
+#food .plan-card #foodPlan:has([data-settargets]) { display: none; } /* "Set my targets" is already at the top of the page. Only that part goes: the supplement guide under it stays (27 Dec 2026) */
+#food .plan-card:has(#foodPlan [data-settargets]):has(#foodSupp:empty) { display: none; }
 /* 26 Dec 2026 (QK: "the text is written vertically"): a word on a button, a tab or a label is never broken into letters, and a
    step beside its button drops the button to the next line when there is no room. */
 .screen :is(button, summary, label, .chip, .linkbtn) { overflow-wrap: break-word; }
@@ -3794,16 +3791,16 @@ html .app .hs-metric { border: 0 !important; background: none !important; box-sh
 .flow-btns .ghost { flex: 1 1 0; min-height: 44px; }
 
 /* The member's twin at the centre of Home (27 Dec 2026, js/twin-home3d.js): four rings each side, the twin between. */
-.tw-home { position: relative; --tw-h: clamp(18.5rem, 36.5svh, 27rem); } /* today's button stays on the first screen (tests/home-first-screen.cjs) */
+.tw-home { position: relative; --tw-h: clamp(18.5rem, 35.5svh, 27rem); } /* today's button stays on the first screen (tests/home-first-screen.cjs) */
 .tw-home #scoreCard { padding: 0; background: none; border: 0; box-shadow: none; pointer-events: none; }
 .tw-home #scoreCard > * { pointer-events: auto; }
 .tw-home #scoreCard > .hs-grid { display: grid; grid-template-columns: 4.7rem 4.7rem; grid-template-rows: repeat(4, auto); align-content: space-between; grid-auto-flow: column; justify-content: space-between; gap: 2px; min-height: var(--tw-h); pointer-events: none; }
 .tw-home .hs-grid > .hs-metric { pointer-events: auto; z-index: 1; }
 .tw-stage { position: absolute; inset: 0 3.6rem auto; height: var(--tw-h); }
 .tw-stage::before { content: ''; position: absolute; inset: 4% -8% 0; background: radial-gradient(closest-side, rgba(var(--accent-rgb), .16), transparent); pointer-events: none; }
-.tw-open { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: none; display: grid; place-items: center; touch-action: pan-y; cursor: pointer; }
+.tw-open { position: absolute; inset: 0 1.1rem; width: calc(100% - 2.2rem); height: 100%; /* clear of the rings each side */ padding: 0; border: 0; background: none; display: grid; place-items: center; touch-action: pan-y; cursor: pointer; }
 .tw-open:focus-visible { outline: 2px solid var(--accent); border-radius: 18px; }
-.tw-canvas, .tw-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; animation: rise .5s ease; }
+.tw-canvas, .tw-still { position: absolute; inset: 0 -1.1rem; width: calc(100% + 2.2rem); height: 100%; object-fit: contain; animation: rise .5s ease; }
 .tw-outline { height: 84%; fill: var(--surface-2); stroke: var(--line); }
 .tw-open:has(.tw-canvas, .tw-still) .tw-outline, .tw-open:has(.tw-canvas) .tw-still { display: none; }
 .tw-tags { position: absolute; inset: 0; pointer-events: none; }
@@ -3817,7 +3814,7 @@ html .app .hs-metric { border: 0 !important; background: none !important; box-sh
 .tw-list button { width: 100%; min-height: 48px; display: flex; gap: 12px; align-items: center; text-align: start; border: 0; background: none; color: inherit; font: inherit; padding: 4px 0; cursor: pointer; }
 .tw-list button > span { display: grid; } .tw-time { display: flex; align-items: center; gap: 10px; } .tw-time input { flex: 1; min-height: 44px; } .tw-neutral { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .tw-home .hs-links { margin: -8px 0 -14px; justify-content: center; }
-.tw-home .hs-metric { min-height: 0; gap: 4px; padding: 0; } .tw-home .hs-metric .hs-ring { width: 54px; height: 54px; }
+.tw-home .hs-metric { min-height: 0; gap: 3px; padding: 0; } .tw-home .hs-metric .hs-ring { width: 54px; height: 54px; }
 @media (max-height: 740px) { .tw-home .hs-metric { gap: 2px; } .tw-home .hs-metric .hs-ring { width: 46px; height: 46px; } }
 #twinHome + #homeReceipt ~ .today-card { padding-top: 12px; }
 .tw-home .hs-word { margin-top: 0; }

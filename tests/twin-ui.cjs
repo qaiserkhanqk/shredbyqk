@@ -51,7 +51,8 @@ const SEED = `(() => {
     /* ---- 1. Off ---- */
     const keysBefore = await p.evaluate(() => Object.keys(localStorage).sort().join());
     for (const id of ['progress', 'brain', 'today', 'progress']) await go(id);
-    check('off: no twin module was requested', twinReqs.length === 0, twinReqs.join());
+    // 27 Dec 2026, deliberate: Home's own twin reads one limit from core.js (js/twin-fresh.js STALE_DAYS); nothing else may load.
+    check('off: no twin module was requested', twinReqs.every(u => u === '/js/twin/core.js'), twinReqs.join());
     check('off: no "Review my body" button and no practice card', !(await p.$('[data-twin-entry]')) && !(await p.$('[data-twin-practice]')));
     check('off: nothing stored (no S.twin, no new storage keys)', await p.evaluate(() => !('twin' in window.__shred.S) && !('workoutContext' in window.__shred.S)) && keysBefore === await p.evaluate(() => Object.keys(localStorage).sort().join()));
     check('off: the module is not loaded at all', await p.evaluate(() => window.__shred.twin() === null));

@@ -18,13 +18,14 @@ const reply = obj => new Response(JSON.stringify({ candidates: [{ content: { par
 // adult with a recorded yes to food AI. The synthetic client here is one; tests/brief01-ai-access.test.mjs covers the refusals.
 function setup({ env = {}, gemini = () => reply(sure), profile = { id: '11111111-2222-3333-4444-555555555555', age: 30, ai_food_ok: true } } = {}) {
   const calls = { auth: 0, gemini: [] };
-  const vars = { SUPABASE_URL: 'https://proj.supabase.co', SUPABASE_PUBLISHABLE_KEYS: '{"default":"pk_test"}', GEMINI_API_KEY: 'TEST-KEY', FOOD_AI: 'gemini', ...env }; // 27 Dec 2026: these cases pin the Gemini backup (FOOD_AI=gemini); Claude, the default, is at the end
+  const vars = { SUPABASE_URL: 'https://proj.supabase.co', SUPABASE_PUBLISHABLE_KEYS: '{"default":"pk_test"}', SUPABASE_SERVICE_ROLE_KEY: 'k-service', GEMINI_API_KEY: 'TEST-KEY', FOOD_AI: 'gemini', ...env }; // 27 Dec 2026: these cases pin the Gemini backup (FOOD_AI=gemini); Claude, the default, is at the end
   const fetch = async (url, init = {}) => {
     url = String(url);
     if (url === 'https://proj.supabase.co/auth/v1/user') {
       calls.auth++; calls.authHeaders = init.headers;
       return init.headers.authorization === 'Bearer good-token' ? new Response('{"id":"11111111-2222-3333-4444-555555555555"}') : new Response('{}', { status: 401 });
     }
+    if (url.includes('/rest/v1/rpc/ai_')) return new Response('"ok"'); // 27 Dec 2026, deliberate: the function now counts each client's use first (QK's monthly limit); here there is always some left. The limit itself: tests/ai-limits.test.mjs
     if (url.startsWith('https://proj.supabase.co/rest/v1/profiles?')) { calls.profile = (calls.profile || 0) + 1; return new Response(JSON.stringify(profile ? [profile] : [])); }
     if (url.startsWith('https://generativelanguage.googleapis.com/')) { const body = JSON.parse(init.body); calls.gemini.push({ url, headers: init.headers, body }); return gemini(body, calls.gemini.length); }
     throw new Error('unexpected fetch ' + url);
@@ -94,9 +95,10 @@ const img = 'data:image/jpeg;base64,' + Buffer.from('plate').toString('base64');
 /* ---------- Claude, the chosen provider (27 Dec 2026, QK: "Use Claude") ---------- */
 const cReply = (obj, stop = 'end_turn') => new Response(JSON.stringify({ stop_reason: stop, content: [{ type: 'text', text: typeof obj === 'string' ? obj : JSON.stringify(obj) }], usage: { input_tokens: 900, cache_read_input_tokens: 5000, output_tokens: 80 } }));
 function claudeSetup({ env = {}, claude = () => cReply(sure), profile = { id: '11111111-2222-3333-4444-555555555555', age: 30, ai_food_ok: true } } = {}) {
-  const sent = [], other = [], vars = { SUPABASE_URL: 'https://proj.supabase.co', SUPABASE_PUBLISHABLE_KEYS: '{"default":"pk_test"}', ANTHROPIC_API_KEY: 'CLAUDE-KEY', GEMINI_API_KEY: 'TEST-KEY', FOOD_AI: 'claude', ...env }; // 27 Dec 2026, deliberate (QK's AI scope): Claude has to be named; with nothing named the function is off (checked just below)
+  const sent = [], other = [], vars = { SUPABASE_URL: 'https://proj.supabase.co', SUPABASE_PUBLISHABLE_KEYS: '{"default":"pk_test"}', SUPABASE_SERVICE_ROLE_KEY: 'k-service', ANTHROPIC_API_KEY: 'CLAUDE-KEY', GEMINI_API_KEY: 'TEST-KEY', FOOD_AI: 'claude', ...env }; // 27 Dec 2026, deliberate (QK's AI scope): Claude has to be named; with nothing named the function is off (checked just below)
   const fetch = async (url, init = {}) => { url = String(url);
     if (url.endsWith('/auth/v1/user')) return new Response('{"id":"11111111-2222-3333-4444-555555555555"}');
+    if (url.includes('/rest/v1/rpc/ai_')) return new Response('"ok"'); // 27 Dec 2026, deliberate: the function now counts each client's use first (QK's monthly limit); here there is always some left. The limit itself: tests/ai-limits.test.mjs
     if (url.includes('/rest/v1/profiles?')) return new Response(JSON.stringify([profile]));
     if (url === 'https://api.anthropic.com/v1/messages') { const body = JSON.parse(init.body); sent.push({ headers: init.headers, body }); return claude(body, sent.length); }
     other.push(url); return new Response('{}', { status: 500 }); };

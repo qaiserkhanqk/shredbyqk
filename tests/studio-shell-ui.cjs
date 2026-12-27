@@ -87,7 +87,8 @@ async function signIn(p, url) {
     check('studio: exactly five destinations — Training, Nutrition, Home, Longevity, Mind', sBar.map(x => x.label).join() === 'Training,Nutrition,Home,Longevity,Mind' && sBar.map(x => x.tab).join() === 'train,food,today,longevity,brain', JSON.stringify(sBar));
     check('studio: Home is the middle tab', sBar[2]?.tab === 'today');
     check('studio: Inter loads from the app, not the web', B.requested.includes('/fonts/inter/Inter-400.woff') || await B.p.evaluate(() => document.fonts.check('16px Inter')), B.requested.filter(u => /inter/.test(u)).join());
-    check('studio: no image, video or anatomy bundle loads with the shell', !B.requested.some(u => /^\/(img\/studio|media|models)\//.test(u) || /anatomy|leg4d|\.mp4$/.test(u)), B.requested.filter(u => /img\/studio|media\/|models\/|anatomy|mp4/.test(u)).join());
+    // 27 Dec 2026, deliberate (QK: the member's own twin on Home): its one 3D body file is allowed, nothing else is.
+    check('studio: no image, video or anatomy bundle loads with the shell', !B.requested.some(u => /^\/(img\/studio|media|models(?!\/twin\/body\.bin$))\//.test(u) || /anatomy|leg4d|\.mp4$/.test(u)), B.requested.filter(u => /img\/studio|media\/|models\/|anatomy|mp4/.test(u)).join());
     for (const t of ['train', 'food', 'longevity', 'brain', 'today']) { await B.p.click(`.tabs [data-tab=${t}]`); await wait(B.p, 450); const on = await screen(B.p), l = await lit(B.p); check(`studio: the ${t} tab opens ${t} and lights only itself`, on === t && l.join() === t, `${on} / ${l}`); }
     const area = await B.p.evaluate(() => document.documentElement.getAttribute('data-st-area'));
     check('studio: Home carries the Home accent', area === 'home', area);
