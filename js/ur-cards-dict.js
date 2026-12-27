@@ -2254,6 +2254,10 @@ export const UR = Object.freeze({
   "Your face is deleted.": "آپ کا چہرہ مٹا دیا گیا ہے۔",
   "Last pulse: {} a minute": "آخری نبض: {} فی منٹ",
   "Your last score: {}": "آپ کا آخری سکور: {}",
+  // 27 Dec 2026: when a client's food photos are used up (js/food.js)
+  "No food photos left": "کھانے کی تصویریں ختم ہو گئیں",
+  "Today’s food photos are used up. More tomorrow. Search, scan a barcode or say what you ate. Nothing was logged.": "آج کی کھانے کی تصویریں پوری ہو گئیں۔ کل پھر ملیں گی۔ آپ تلاش کریں، بارکوڈ اسکین کریں یا بتائیں کہ آپ نے کیا کھایا۔ کچھ درج نہیں ہوا۔",
+  "This month’s food photos are used up. They come back on the 1st. Search, scan a barcode or say what you ate. Nothing was logged.": "اس مہینے کی کھانے کی تصویریں پوری ہو گئیں۔ یہ اگلے مہینے کی 1 تاریخ کو واپس آئیں گی۔ آپ تلاش کریں، بارکوڈ اسکین کریں یا بتائیں کہ آپ نے کیا کھایا۔ کچھ درج نہیں ہوا۔",
 });
 /** Text in those modules that a member never reads as a sentence: audit-log lines, reviewer notes, error codes. */
 export const INTERNAL = Object.freeze([
