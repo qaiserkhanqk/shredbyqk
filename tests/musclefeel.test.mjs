@@ -23,5 +23,18 @@ check('stalled: three sessions without beating the best before them', !!M.stalle
 check('not stalled when a recent session beat it', !M.stalled([...flat.slice(0, 4), s(85, 5, 12)], 'bench'));
 check('not stalled with too little history', !M.stalled(flat.slice(0, 3), 'bench'));
 check('warm-ups and a day\'s lighter sets don\'t count', M.sessionBests([s(40, 8, 0, { type: 'W' }), s(80, 5, 0), s(70, 8, 0)], 'bench').length === 1);
+// 27 Dec 2026: a memory longer than one month, and a check against the lifts.
+{ const ans = (m, v, d) => ({ at: T + d * D, muscle: m, v }), start = T + 30 * D;
+  const down2 = [ans('Chest', -1, 3), ans('Chest', -1, 10)], up2 = [ans('Back', 1, 3), ans('Back', 1, 10)];
+  check('new month: a muscle that was too much twice starts one set down, not from zero', M.blockAdjust(down2, start).Chest === -1);
+  check('…one that was easy twice starts one set up; a single answer is not carried', M.blockAdjust(up2, start).Back === 1 && !('Chest' in M.blockAdjust(down2.slice(0, 1), start)));
+  check('…this month\'s answers still move it, never past two sets', M.blockAdjust([...up2, ans('Back', 1, 31), ans('Back', 1, 34)], start).Back === 2 && !('Chest' in M.blockAdjust([...down2, ans('Chest', 1, 31)], start)));
+  check('…nothing is carried from two months ago, or into a first month', !Object.keys(M.blockAdjust(down2, T + 70 * D)).length && M.blockAdjust(down2, 0).Chest === -2);
+  const dip = [s(80, 5, 0), s(82.5, 5, 4), s(82.5, 5, 8), s(75, 5, 12), s(75, 5, 16)], now = T + 17 * D;
+  check('lifts going down: two sessions in a row 5% under the best', M.dropping(dip, LIB, now).join() === 'Chest');
+  check('…not after one poor day, with little history, or from a lift left alone for weeks', !M.dropping(dip.slice(0, 4), LIB, now).length && !M.dropping(dip.slice(2), LIB, now).length && !M.dropping(dip, LIB, now + 20 * D).length);
+  check('easy, but the lifts are down: no set added', !('Chest' in M.blockAdjust([ans('Chest', 1, 15)], T, { dropping: ['Chest'] })));
+  check('…a cut always stands', M.blockAdjust([ans('Chest', -1, 15)], T, { dropping: ['Chest'] }).Chest === -1);
+  check('…and the lifter is told why', /dipped lately, so no set is added/.test(M.feelLine('Chest', 0, { held: true })) && /No sets are added while/.test(M.feelLine('Chest', 1, { held: true, noAdd: true }))); }
 if (fail) { console.log(`${fail} FAILED`); process.exit(1); }
 console.log('musclefeel: all pass');

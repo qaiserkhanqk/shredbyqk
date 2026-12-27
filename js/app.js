@@ -1160,6 +1160,9 @@ function coreDay(items, dayIndex) {
 }
 // Last step of the day (audit M01): a swap picked by hand, or a change saved before the limit, cannot put a run back.
 const noRunItems = items => (runBan(condNow()) ? items.filter(it => !TG.isRunItem(LIB[it[0]])) : items);
+// Muscles whose lifts are going down (js/musclefeel.js): worked out once per change to the log, not on every draw.
+let downMemo = { key: null, v: [] };
+function liftsDown() { const L = S.sessions || [], key = `${L.length}|${L[L.length - 1]?.at || 0}|${todayKey()}`; if (downMemo.key !== key) downMemo = { key, v: MF.dropping(L, LIB) }; return downMemo.v; }
 function dayItemsRaw() {
   if (hyGymOn()) {
     const pd = personal.personalDay(personal.startItems(coreDay(hyGym.items, 0), LIB, S.profile, 1), LIB, { have: personal.equipNow(S.profile), pain: painNow(), avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile), must: condAvoid() });
@@ -1167,14 +1170,14 @@ function dayItemsRaw() {
     return noRunItems(TRX.addBalance(TG.moderateItems(youthItems(pd.items.map(it => fitItem(it, LIB)), LIB, S.profile), LIB, condNow()), LIB, condNow().rx));
   }
   const d = programDay(); if (!d?.day) return null;
-  const noAdd = noAddNow(), p = activeProgram(), key = JSON.stringify([noAdd, p.id, p.days, S.profile.playsSport || null, d.index, d.doneToday, S.program.block, (S.program.log || []).length, S.program.restartAt, personal.equipNow(S.profile), painNow(), condNow().active, S.profile.age, TG.isBeginner(S.profile), heavier.lowImpactOn(S.profile), avoidList(), S.todaySwap, S.trainLearn?.swaps, S.rescueOff, S.rescueOn, S.plan?.days, todayKey(), S.program.plan ? 1 : 0, S.timeCap, S.program.daysSince, (S.muscleFeel || []).length, S.program.blockStart, lightWeek()]);
+  const noAdd = noAddNow(), down = liftsDown(), p = activeProgram(), key = JSON.stringify([noAdd, down, p.id, p.days, S.profile.playsSport || null, d.index, d.doneToday, S.program.block, (S.program.log || []).length, S.program.restartAt, personal.equipNow(S.profile), painNow(), condNow().active, S.profile.age, TG.isBeginner(S.profile), heavier.lowImpactOn(S.profile), avoidList(), S.todaySwap, S.trainLearn?.swaps, S.rescueOff, S.rescueOn, S.plan?.days, todayKey(), S.program.plan ? 1 : 0, S.timeCap, S.program.daysSince, (S.muscleFeel || []).length, S.program.blockStart, lightWeek()]);
   if (rawMemo.key === key) { personalNote = rawMemo.note; return rawMemo.items; }
   let items = personal.startItems(coreDay(d.day.items, d.index || 0), LIB, S.profile, S.program.block || 1);
   const pd = personal.personalDay(items, LIB, { have: personal.equipNow(S.profile), pain: painNow(), avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile), must: condAvoid() });
   items = pd.items;
   // How each muscle felt after recent workouts this month: ±1–2 sets on its first exercise (js/musclefeel.js).
   let vol = [];
-  if (!lightWeek()) { const r = MF.applyAdjust(items, MF.setAdjust(S.muscleFeel, S.program.blockStart || S.program.start || 0), LIB, { noAdd }); items = r.items; vol = r.changed; }
+  if (!lightWeek()) { const r = MF.applyAdjust(items, MF.blockAdjust(S.muscleFeel, S.program.blockStart || S.program.start || 0, { dropping: down }), LIB, { noAdd }); items = r.items; vol = r.changed; }
   const sw = S.todaySwap?.day === todayKey() ? S.todaySwap.map : {};
   items = items.map(it => (sw[it[0]] ? [sw[it[0]], ...it.slice(1)] : it));
   // A swap she has picked by hand on 3 days is made for her (js/train-learn.js), only where today's own rules allow it.
@@ -8836,8 +8839,8 @@ $('#rsheetBody').addEventListener('click', e => {
 function saveMuscleFeel(muscle, v) {
   S.muscleFeel = MF.record(S.muscleFeel, muscle, v); persist();
   if (!S.program) return toast('Got it. The app remembers how it felt.');
-  const d = MF.setAdjust(S.muscleFeel, S.program.blockStart || S.program.start || 0)[muscle] || 0;
-  toast(MF.feelLine(muscle, d, { noAdd: noAddNow() }));
+  const down = liftsDown(), d = MF.blockAdjust(S.muscleFeel, S.program.blockStart || S.program.start || 0, { dropping: down })[muscle] || 0;
+  toast(MF.feelLine(muscle, d, { noAdd: noAddNow(), held: v > 0 && d === 0 && down.includes(muscle) }));
 }
 /** Joint pain on one exercise after a workout (js/jointflag.js). Returns the line to show under the buttons. */
 function saveJointFlag(ex, area) {
