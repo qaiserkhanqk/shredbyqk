@@ -20,9 +20,11 @@ const PR = await import(`${ROOT}/js/photo-refine.js`);
 const karahi = N.DISH.chicken_karahi;
 ok('fixture: the catalogue still has a 240 g katori with 30 g home oil', karahi.cooked === 240 && karahi.fat.home === 30, karahi);
 const kcal = (oil, meat = 'normal') => N.estimate({ t: 'dish', id: 'chicken_karahi' }, { servings: 1, style: 'home', oil, meat }).kcal;
-const HAND_DIFF = 106.08, WAS = 446.05, NOW = 552.13; // frozen for today's catalogue
-ok('fixture: normal oil is about 446 kcal', Math.abs(kcal('normal') - WAS) < 0.01, kcal('normal'));
-ok('fixture: oily is about 552 kcal', Math.abs(kcal('oily') - NOW) < 0.01, kcal('oily'));
+// 26 Dec 2026: the recipe has 150 g chicken and 80 g tomato (was 125 g and 95 g), from Khan 2019 (doi 10.23751/pn.v21i2.6928) and
+// CoFID (UK) 19-322, so both reads are 27.05 kcal higher (were 446.05 and 552.13). The difference is still the hand figure.
+const HAND_DIFF = 106.08, WAS = 473.1, NOW = 579.18; // frozen for today's catalogue
+ok('fixture: normal oil is about 473 kcal', Math.abs(kcal('normal') - WAS) < 0.01, kcal('normal'));
+ok('fixture: oily is about 579 kcal', Math.abs(kcal('oily') - NOW) < 0.01, kcal('oily'));
 ok('fixture: the difference is 30 g x 0.4 x 8.84 = 106.08 kcal', Math.abs(kcal('oily') - kcal('normal') - HAND_DIFF) < 0.01, kcal('oily') - kcal('normal'));
 
 const item = (o = {}) => ({ dish: 'chicken_karahi', servings: 1, oil: 'normal', meat: 'normal', alternative: '', confidence: 0.9, ...o });

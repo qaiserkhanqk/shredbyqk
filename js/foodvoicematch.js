@@ -72,6 +72,9 @@ export function urduToRoman(w) {
 }
 const VOWEL_LETTER = /[اآویےۓئ]/;
 const isUrdu = t => /[؀-ۿ]/.test(t);
+// 27 Dec 2026: rare names from the new regional dishes. Their Urdu spelling is on the dish itself; they are never a guess for
+// another Urdu word ("چھوڑنا", to drop off, is not chawran; "بھٹٹا" is bhutta, not bathua).
+const NO_GUESS = new Set(['chawran', 'bathua', 'bathu']);
 /** An Urdu word → the food words it may name, closest first ([] if none). و is a vowel or a w, ی a vowel or a y. */
 function urduFoods(w) {
   const base = urduToRoman(w), forms = [...new Set([base, base.replace(/o(?=[aeiou])|^o/g, 'w'), base.replace(/o/g, 'w'), base.replace(/i(?=[aeiou])/g, 'y')])];
@@ -79,7 +82,7 @@ function urduFoods(w) {
   const ends = (r, x) => end(r) === end(x) || end(r) === end(fold(x).replace(/(?<=[^aeiou])e$/, '')); // "rice": the e isn't said
   const out = [];
   for (const r of forms) {
-    const c = cons(r), lead = /^[aeiou]/.test(r), cands = (BYCONS.get(c) || []).filter(x => /^[aeiou]/.test(fold(x)) === lead);
+    const c = cons(r), lead = /^[aeiou]/.test(r), cands = (BYCONS.get(c) || []).filter(x => /^[aeiou]/.test(fold(x)) === lead && !NO_GUESS.has(x));
     if (c.length + lead < 2) continue; // one sound ("کو", to) says nothing; "الو" (aloo) is a vowel and an l
     const dist = x => Math.min(rawLev(fold(r), urduShape(x)), rawLev(fold(r), fold(x)));
     // Three consonants or more say enough; with fewer, a written vowel must agree too ("تھک", tired, is not tikka).

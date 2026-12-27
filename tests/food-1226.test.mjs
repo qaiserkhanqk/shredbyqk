@@ -96,6 +96,8 @@ check('searching "sarda" opens with the melon, not sardai', N.search('sarda')[0]
 for (const q of ['kuch meetha khaya', 'kuch mitha khaya', 'meethi lassi', 'chicken malai boti', 'malai kofta', 'malai karahi', 'ras malai', 'meetha paan', 'chai mein mitha kam'])
   check(`"${q}" does not log sweet lime or a bowl of malai`, !/(^|\+)(mitha|malai_balai)(\+|$| )/.test(said(q)), said(q));
 check('"malai" on its own is malai', said('malai') === 'malai_balai', said('malai'));
+for (const q of ['doston ke saath bahar gaye the', 'ghar walon ke saath bahar gaye the', 'mere bhai ke saath gym gaya']) check(`"${q}" is talk, not a meal`, parseMeal(q).items.length === 0, said(q));
+for (const [q, id] of [['aloo gobhi', 'aloo_gobi'], ['aloo gobi', 'aloo_gobi'], ['band gobhi', 'band_gobhi_aloo'], ['dam ka qeema', 'qeema']]) check(`"${q}" is ${id}`, said(q) === id, said(q));
 // A flavour is not a serving of the fruit or nut.
 for (const [q, id, no] of [['strawberry ice cream', 'ice_cream', 'strawberry'], ['anar juice', 'fresh_juice', 'anar'], ['badam ka halwa', 'suji_halwa', 'badam']]) { const s = parseMeal(q); check(`"${q}" logs ${id} once and says it did not catch the flavour`, s.items.length === 1 && s.items[0].ref.id === id && s.unknown.includes(no), said(q)); }
 { const it = parseMeal('10 badam').items[0], g = it && N.estimateDish(N.DISH.badam, it.opts).grams; check('"10 badam" is about 12 g of almonds, not ten handfuls', it?.ref.id === 'badam' && g > 8 && g < 16, g); }

@@ -36,11 +36,14 @@ export const EVERYDAY_URDU = new Set(('میں ہوں ہے ہیں تھا تھی �
 
 /** Every word of every food name, alias, menu item and chain, with how often it names a food (dish names count most). */
 let WORDS = null;
+// 27 Dec 2026: words that only join or count inside a new dish's name ("chawal ke aatay ki roti", "teen daal", "chawran ji
+// mani"). They name no food, so they never turn everyday talk ("doston ke saath bahar gaye the") into a meal.
+const JOINS = new Set(['ke', 'ji', 'di', 'wali', 'walay', 'teen', 'char', 'chaar', 'pura', 'dam', 'blood', 'wild', 'bottle']);
 const split = s => String(s || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/['’]/g, '').split(/[^a-z]+/).filter(w => w.length >= 2);
 export function foodWords() {
   if (WORDS) return WORDS;
   WORDS = new Map();
-  const add = (s, n) => { for (const w of split(s)) WORDS.set(w, (WORDS.get(w) || 0) + n); };
+  const add = (s, n) => { for (const w of split(s)) if (!JOINS.has(w)) WORDS.set(w, (WORDS.get(w) || 0) + n); };
   for (const d of DISHES) { add(d.name, 5); add(d.alias, 3); }
   for (const p of PLACES) { add(p.name, p.type === 'Chain' ? 2 : 1); for (const it of p.items || []) add(it.name, 1); }
   return WORDS;
