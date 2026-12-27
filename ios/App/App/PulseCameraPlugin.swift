@@ -1,10 +1,15 @@
 // Shred by QK · native fingertip pulse camera for iPhone (Capacitor plugin "PulseCamera").
-// Why native: Safari can't switch the flash on or run the camera above ~30-60 fps. Here the flash is on,
-// the frame rate goes up to what the phone supports (120-240 fps on most recent iPhones, which times each
-// heartbeat to ~4-8 ms). White balance and focus are fixed from the start; exposure is frozen once the fingertip settles.
-// It streams average colours to js/vitals.js, which runs the same tested maths as the web app (js/hr.js).
-// Install: native/README.md. Not compiled in CI: build and test it on a real iPhone.
+// Why native: Safari can't switch the flash on or run the camera above ~30-60 fps.
+// 27 Dec 2026, from the log on QK's iPhone 12 Pro Max: a finger held still for 18 s gave red 40-55 of 255 (green and blue 0),
+// because exposure aimed two stops dark and was frozen there, on whichever lens happened to be the "wide" one. A pulse is
+// about 1% of the light, less than one step of brightness at that level. So now:
+//  1. FINDING: the light is on and every back lens watches. Cover the light; the lens the fingertip lights up most is used.
+//  2. SETTING: that lens's brightness is measured and corrected until the red is mid-range, then held fixed.
+//  3. READING: every pixel row of the raw picture is averaged (no 8-bit colour conversion, which rounded the pulse away).
+// It streams average colours to js/vitals.js, which runs the same tested maths as the web app (js/hr.js). Each batch says
+// ready: true only in READING. Install: native/README.md. Not compiled in CI: build and test it on a real iPhone.
 import Foundation
+import Accelerate
 import Capacitor
 import AVFoundation
 import UIKit
@@ -30,181 +35,243 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
         DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = on; call.resolve(["on": on]) }
     }
 
-    private let session = AVCaptureSession()
+    // MARK: Lenses and stages
+
+    private final class Lens {
+        let device: AVCaptureDevice, name: String
+        let output = AVCaptureVideoDataOutput()
+        var r = 0.0, g = 0.0, b = 0.0, frames = 0, coveredSince: Double?, covered = false
+        init(_ d: AVCaptureDevice) {
+            device = d
+            name = d.deviceType == .builtInUltraWideCamera ? "ultrawide" : d.deviceType == .builtInTelephotoCamera ? "tele" : "wide"
+        }
+        /// Light reaching the lens: the red level undone for shutter time and sensitivity, so lenses can be compared.
+        var light: Double { PulseCameraPlugin.linear(r) / max(1e-9, device.exposureDuration.seconds * Double(device.iso)) }
+    }
+    private enum Stage: String { case off, finding, setting, reading }
+
+    // All [J] judgement, from the levels in QK's phone log and the rounding test in tests/pulse-dark.test.mjs.
+    private static let target = 160.0                 // red level aimed for: bright, with room above before it burns out
+    private static let good = 125.0...200.0           // close enough to start
+    private static let keep = 70.0...238.0            // outside this for keepFor s while covered: set the brightness again
+    private static let keepFor = 0.6, chooseAfter = 0.4, lostSetting = 0.8, lostReading = 3.0
+
+    static func linear(_ v: Double) -> Double { pow(max(0, v) / 255, 2.2) }
+    /// A fingertip lit from inside is red with almost no green or blue. Looser once it is on, so it doesn't flicker.
+    static func isCovered(r: Double, g: Double, b: Double, was: Bool) -> Bool {
+        let k = was ? 1.6 : 2.2
+        return r > (was ? 8 : 12) && r > k * g && r > k * b
+    }
+    /// The next shutter-time-times-sensitivity to try, given the red level the last one gave.
+    static func nextProduct(_ product: Double, red: Double) -> Double {
+        let ratio = red >= 250 ? 0.3 : linear(target) / max(linear(red), 1e-5)
+        return product * min(6, max(0.2, ratio))
+    }
+
     private let queue = DispatchQueue(label: "com.shredbyqk.pulsecamera")
-    private var device: AVCaptureDevice?
-    // Samples are batched and sent to JavaScript every ~100 ms (sending every frame at 240 fps would flood the bridge).
+    private var session: AVCaptureSession?
+    private var lenses: [Lens] = []
+    private var current: Lens?
+    private var torchDevice: AVCaptureDevice?
+    private var stage = Stage.off
+    private var wantedFps = 60.0, fps = 30.0
+    private var scanAt = 0, scanning = false            // looking through the lenses one at a time
+    private var run = 0                                // goes up whenever the cameras change, so late timers do nothing
+    private var product = 0.0, tries = 0, skip = 0, busy = false, maxed = false
+    private var uncoveredSince: Double?, offLevelSince: Double?
+    // Samples are batched and sent to JavaScript every ~100 ms (sending every frame at 120 fps would flood the bridge).
     private var bt: [Double] = [], br: [Double] = [], bg: [Double] = [], bb: [Double] = []
     private var lastEmit = CACurrentMediaTime()
+
+    // MARK: Calls from JavaScript
 
     @objc func start(_ call: CAPPluginCall) {
         let wanted = call.getDouble("fps") ?? 60
         AVCaptureDevice.requestAccess(for: .video) { granted in
             guard granted else { call.reject("Camera permission denied"); return }
             self.queue.async {
-                do {
-                    var fps = try self.configure(wanted: wanted)
-                    self.session.startRunning()
-                    var torch = self.torchOn()
-                    // Some phones can't light the torch at their highest frame rates. 60 fps is still enough for HRV
-                    // (js/hr.js HRV_MIN_FPS), and without the torch no fingertip can be seen at all.
-                    if !torch && fps > 60 {
-                        self.session.stopRunning()
-                        fps = try self.configure(wanted: 60)
-                        self.session.startRunning()
-                        torch = self.torchOn()
+                self.wantedFps = wanted; self.scanAt = 0
+                self.openFinding()
+                guard self.stage == .finding else { call.reject("Camera setup failed"); return }
+                self.holdScreen(true)
+                call.resolve(["fps": wanted, "torch": self.torchDevice?.torchMode == .on, "auto": true, "lenses": Self.backLenses().count])
+            }
+        }
+    }
+    // The plugin sets and holds the brightness itself now; these stay so older app code keeps working.
+    @objc func lock(_ call: CAPPluginCall) { call.resolve() }
+    @objc func unlock(_ call: CAPPluginCall) { call.resolve() }
+    @objc func torchLevel(_ call: CAPPluginCall) { queue.async { call.resolve(["torchLevel": Double(self.torchDevice?.torchLevel ?? 0)]) } }
+
+    @objc func stop(_ call: CAPPluginCall) { queue.async { self.shutDown(); call.resolve() } }
+
+    // The screen locking itself (30 s on many phones) stops the cameras, so it stays on during a check (27 Dec 2026: it did
+    // not before, which could end a one-minute reading). A call or another app also stops them: carry on when they come back.
+    private var wasIdleOff: Bool?, comeback: NSObjectProtocol?
+    private func holdScreen(_ on: Bool) {
+        DispatchQueue.main.async {
+            if on {
+                if self.wasIdleOff == nil { self.wasIdleOff = UIApplication.shared.isIdleTimerDisabled }
+                UIApplication.shared.isIdleTimerDisabled = true
+                if self.comeback == nil {
+                    self.comeback = NotificationCenter.default.addObserver(forName: .AVCaptureSessionInterruptionEnded, object: nil, queue: nil) { n in
+                        self.queue.async { if self.stage != .off, (n.object as? AVCaptureSession) === self.session { self.openFinding() } }
                     }
-                    self.prepareForFinger(torch: torch)
-                    var info: [String: Any] = ["fps": fps, "torch": torch]
-                    if let dev = self.device {
-                        let d = CMVideoFormatDescriptionGetDimensions(dev.activeFormat.formatDescription)
-                        info["width"] = Int(d.width); info["height"] = Int(d.height)
-                        info["bias"] = Double(dev.exposureTargetBias)
-                        info["wbLocked"] = dev.whiteBalanceMode == .locked
-                        info["torchLevel"] = Double(dev.torchLevel)
-                    }
-                    call.resolve(info)
-                } catch {
-                    call.reject("Camera setup failed: \(error.localizedDescription)")
                 }
+            } else {
+                if let was = self.wasIdleOff { UIApplication.shared.isIdleTimerDisabled = was; self.wasIdleOff = nil }
+                if let c = self.comeback { NotificationCenter.default.removeObserver(c); self.comeback = nil }
             }
         }
     }
 
-    // Freeze exposure on the lit fingertip once the app has seen it for 1.5 s: re-adjustments during a reading look
-    // like pulse waves. White balance and focus are already fixed (prepareForFinger).
-    @objc func lock(_ call: CAPPluginCall) {
-        queue.async {
-            if let dev = self.device, (try? dev.lockForConfiguration()) != nil {
-                if dev.isExposureModeSupported(.locked) { dev.exposureMode = .locked }
-                dev.unlockForConfiguration()
-            }
-            call.resolve()
-        }
+    private func shutDown() {
+        stage = .off
+        holdScreen(false)
+        close()
+        Self.backLenses().forEach(restoreAuto)  // leave the cameras as other features (form check, photos) expect them
     }
 
-    // The fingertip came off and the reading starts over: exposure follows the picture again.
-    @objc func unlock(_ call: CAPPluginCall) {
-        queue.async { self.prepareForFinger(torch: self.device?.torchMode == .on); call.resolve() }
+    // MARK: Opening the cameras
+
+    private static func backLenses() -> [AVCaptureDevice] {
+        AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .builtInUltraWideCamera, .builtInTelephotoCamera], mediaType: .video, position: .back).devices
     }
 
-    // Dim the torch a little (js/vitals.js asks only when the lit fingertip is burnt out, red pinned at the top of the
-    // scale, where no pulse can be seen). Likely, not proven, cause of failed readings: needs trying on the phone.
-    @objc func torchLevel(_ call: CAPPluginCall) {
-        let level = min(max(call.getDouble("level") ?? 1, 0.1), 1)
-        queue.async {
-            guard let dev = self.device, dev.hasTorch, dev.torchMode == .on, (try? dev.lockForConfiguration()) != nil else {
-                call.resolve(["torchLevel": 0]); return
-            }
-            try? dev.setTorchModeOn(level: min(Float(level), AVCaptureDevice.maxAvailableTorchLevel))
-            dev.unlockForConfiguration()
-            call.resolve(["torchLevel": Double(dev.torchLevel)])
-        }
+    private func close() {
+        run += 1
+        setTorch(on: false)
+        session?.stopRunning()
+        session = nil; lenses = []; current = nil; busy = false; skip = 0
+        uncoveredSince = nil; offLevelSince = nil
     }
 
-    @objc func stop(_ call: CAPPluginCall) {
-        queue.async {
-            self.setTorch(on: false)
-            self.restoreAuto()  // leave the camera as other features (form check, photos) expect it
-            if self.session.isRunning { self.session.stopRunning() }
-            self.bt = []; self.br = []; self.bg = []; self.bb = []
-            call.resolve()
-        }
+    private static func eightBit(_ f: AVCaptureDevice.Format) -> Bool {
+        CMFormatDescriptionGetMediaSubType(f.formatDescription) == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
     }
-
-    private func pixels(_ f: AVCaptureDevice.Format) -> Int {
-        let d = CMVideoFormatDescriptionGetDimensions(f.formatDescription)
-        return Int(d.width) * Int(d.height)
+    private static func pixels(_ f: AVCaptureDevice.Format) -> Int {
+        let d = CMVideoFormatDescriptionGetDimensions(f.formatDescription); return Int(d.width) * Int(d.height)
     }
-
-    // The highest frame rate up to `wanted`, then the smallest picture (less work per frame). Ordinary 8-bit formats
-    // only: the 10-bit HDR ones change brightness and colour with the scene.
-    private func pickFormat(_ dev: AVCaptureDevice, wanted: Double) -> (AVCaptureDevice.Format, Double)? {
-        let eightBit = dev.formats.filter {
-            let t = CMFormatDescriptionGetMediaSubType($0.formatDescription)
-            return t == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange || t == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-        }
-        var best: AVCaptureDevice.Format?
-        var bestRate = 0.0
-        for f in (eightBit.isEmpty ? dev.formats : eightBit) {
-            let maxRate = f.videoSupportedFrameRateRanges.map { $0.maxFrameRate }.max() ?? 0
-            let rate = min(maxRate, wanted)
-            if rate > bestRate || (rate == bestRate && best != nil && pixels(f) < pixels(best!)) { best = f; bestRate = rate }
+    // The highest frame rate up to `wanted`, then the smallest picture.
+    private static func pickFormat(_ dev: AVCaptureDevice, wanted: Double, multi: Bool) -> (AVCaptureDevice.Format, Double)? {
+        var best: AVCaptureDevice.Format?, bestRate = 0.0
+        for f in dev.formats where eightBit(f) && (!multi || f.isMultiCamSupported) {
+            let rate = min(f.videoSupportedFrameRateRanges.map { $0.maxFrameRate }.max() ?? 0, wanted)
+            // Three lenses at once cost twice what a 12 Pro Max allows in the ordinary format (2.06 of 1) and 0.75 in a binned
+            // one (sensor cells joined), measured on the phone.
+            let cost = { (x: AVCaptureDevice.Format) in pixels(x) + (multi && !x.isVideoBinned ? 1 << 30 : 0) }
+            if rate > bestRate || (rate == bestRate && best != nil && cost(f) < cost(best!)) { best = f; bestRate = rate }
         }
         guard let f = best, bestRate > 0 else { return nil }
         return (f, bestRate)
     }
 
-    private func configure(wanted: Double) throws -> Double {
-        session.beginConfiguration()
-        defer { session.commitConfiguration() }
-        session.inputs.forEach { session.removeInput($0) }
-        session.outputs.forEach { session.removeOutput($0) }
-        session.sessionPreset = .inputPriority  // required to choose the camera format ourselves
-
-        // The main (wide) back camera: the one next to the flash. Never the front camera.
-        guard let dev = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else {
-            throw NSError(domain: "PulseCamera", code: 1, userInfo: [NSLocalizedDescriptionKey: "No back camera"])
-        }
-        device = dev
-        let input = try AVCaptureDeviceInput(device: dev)
-        guard session.canAddInput(input) else { throw NSError(domain: "PulseCamera", code: 2, userInfo: [NSLocalizedDescriptionKey: "Can't use the camera"]) }
-        session.addInput(input)
-
-        let output = AVCaptureVideoDataOutput()
-        output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
-        output.alwaysDiscardsLateVideoFrames = true
-        output.setSampleBufferDelegate(self, queue: queue)
-        guard session.canAddOutput(output) else { throw NSError(domain: "PulseCamera", code: 3, userInfo: [NSLocalizedDescriptionKey: "Can't read camera frames"]) }
-        session.addOutput(output)
-
-        guard let (format, bestRate) = pickFormat(dev, wanted: wanted) else { return 30 }
-        try dev.lockForConfiguration()
+    private func setFormat(_ dev: AVCaptureDevice, _ format: AVCaptureDevice.Format, _ rate: Double) throws {
+        try dev.lockForConfiguration(); defer { dev.unlockForConfiguration() }
         dev.activeFormat = format
-        // Use the format's own frame durations: a duration outside its supported range is an exception that closes the app.
-        if let range = format.videoSupportedFrameRateRanges.first(where: { $0.maxFrameRate >= bestRate }) {
-            let frame = bestRate >= range.maxFrameRate ? range.minFrameDuration : CMTime(value: 1, timescale: CMTimeScale(bestRate))
-            dev.activeVideoMinFrameDuration = frame
-            dev.activeVideoMaxFrameDuration = frame
+        // The format's own frame duration at its top rate: a duration outside its range is an exception that closes the app.
+        if let range = format.videoSupportedFrameRateRanges.first(where: { $0.maxFrameRate >= rate }) {
+            let d = rate >= range.maxFrameRate ? range.minFrameDuration : CMTime(value: 1, timescale: CMTimeScale(rate))
+            dev.activeVideoMinFrameDuration = d; dev.activeVideoMaxFrameDuration = d
         }
         if format.isVideoHDRSupported { dev.automaticallyAdjustsVideoHDREnabled = false; dev.isVideoHDREnabled = false }
-        dev.unlockForConfiguration()
-        return bestRate
     }
 
-    // The torch is sometimes not ready the instant the camera starts: try for about a second.
-    private func torchOn() -> Bool {
-        for _ in 0..<8 {
-            if setTorch(on: true) { return true }
-            Thread.sleep(forTimeInterval: 0.15)
+    private func prepareOutput(_ lens: Lens) {
+        lens.output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange]
+        lens.output.alwaysDiscardsLateVideoFrames = true
+        lens.output.setSampleBufferDelegate(self, queue: queue)
+    }
+
+    // One session with all these lenses in it, or nil if this phone can't run them together.
+    private func multi(_ devs: [AVCaptureDevice]) -> (AVCaptureSession, [Lens])? {
+        guard devs.count > 1, AVCaptureMultiCamSession.isMultiCamSupported else { return nil }
+        let s = AVCaptureMultiCamSession(), ls = devs.map(Lens.init)
+        s.beginConfiguration()
+        var ok = true
+        for l in ls {
+            guard let (f, rate) = Self.pickFormat(l.device, wanted: 20, multi: true), (try? setFormat(l.device, f, rate)) != nil,
+                  let input = try? AVCaptureDeviceInput(device: l.device), s.canAddInput(input) else { ok = false; break }
+            s.addInputWithNoConnections(input)
+            prepareOutput(l)
+            guard s.canAddOutput(l.output) else { ok = false; break }
+            s.addOutputWithNoConnections(l.output)
+            let c = AVCaptureConnection(inputPorts: input.ports(for: .video, sourceDeviceType: l.device.deviceType, sourceDevicePosition: .back), output: l.output)
+            guard s.canAddConnection(c) else { ok = false; break }
+            s.addConnection(c)
         }
-        return false
+        s.commitConfiguration()
+        if !ok || s.hardwareCost > 1 { return nil }
+        return (s, ls)
     }
 
-    @discardableResult
-    private func setTorch(on: Bool) -> Bool {
-        guard let dev = device, dev.hasTorch, dev.isTorchModeSupported(.on) || !on else { return false }
-        if on && !dev.isTorchAvailable { return false }
-        do {
-            try dev.lockForConfiguration()
-            if on { try dev.setTorchModeOn(level: min(1.0, AVCaptureDevice.maxAvailableTorchLevel)) } else { dev.torchMode = .off }
-            dev.unlockForConfiguration()
-        } catch { return false }
-        return on && dev.torchMode == .on
+    private func single(_ dev: AVCaptureDevice, wanted: Double) -> (AVCaptureSession, [Lens])? {
+        let s = AVCaptureSession(), l = Lens(dev)
+        s.beginConfiguration(); defer { s.commitConfiguration() }
+        s.sessionPreset = .inputPriority
+        guard let input = try? AVCaptureDeviceInput(device: dev), s.canAddInput(input) else { return nil }
+        s.addInput(input); prepareOutput(l)
+        guard s.canAddOutput(l.output) else { return nil }
+        s.addOutput(l.output)
+        guard let (f, rate) = Self.pickFormat(dev, wanted: wanted, multi: false), (try? setFormat(dev, f, rate)) != nil else { return nil }
+        fps = rate
+        return (s, [l])
     }
 
-    // Ready for a fingertip (QK's iPhone 12, 2026-12-09: the finger was never recognised). With automatic white balance
-    // the camera treats the all-red fingertip as a colour cast and pulls green and blue up, and automatic exposure
-    // brightens it to a "normal" picture, which pins red at 255. Together the fingertip came out pale orange and failed
-    // the finger check, so exposure was never frozen and no reading began. Now: white balance is fixed for the torch's
-    // light from the start, focus is fixed, and exposure still adapts but aims 2 stops darker so red stays below the
-    // top of the scale (where the pulse can be seen in it).
-    private func prepareForFinger(torch: Bool) {
-        guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
+    /// Light on, every back lens watching for a fingertip. `skipping`: lenses that sent no picture last time.
+    private func openFinding(skipping: Set<String> = []) {
+        close()
+        let all = Self.backLenses().filter { !skipping.contains(Lens($0).name) }
+        let wide = all.first { $0.deviceType == .builtInWideAngleCamera } ?? all.first
+        let sets = [all, all.filter { $0.deviceType != .builtInTelephotoCamera }]
+        var made: (AVCaptureSession, [Lens])?
+        for set in sets where made == nil { made = multi(set) }
+        // Phones that can't run them together look through the lenses one after another, main lens first.
+        scanning = made == nil && all.count > 1
+        if made == nil, let w = wide { made = single(scanning ? ([w] + all.filter { $0 != w })[scanAt % all.count] : w, wanted: 30) }
+        guard let (s, ls) = made else { stage = .off; return }
+        session = s; lenses = ls; stage = .finding
+        ls.forEach { prepareForFinding($0.device) }
+        s.startRunning()
+        torchDevice = ls.first { $0.device.hasTorch }?.device
+        torchOn()
+        let mine = run
+        if scanning {
+            queue.asyncAfter(deadline: .now() + 0.9) {
+                guard self.run == mine, self.stage == .finding, self.lenses.first?.covered != true else { return }
+                self.scanAt += 1; self.flush(); self.openFinding()
+            }
+            return
+        }
+        // A lens that sends nothing (seen by others with the light on) is left out rather than waited for.
+        queue.asyncAfter(deadline: .now() + 2) {
+            guard self.run == mine, self.stage == .finding, self.lenses.count > 1 else { return }
+            let dead = Set(self.lenses.filter { $0.frames == 0 }.map { $0.name })
+            if !dead.isEmpty && dead.count < self.lenses.count { self.openFinding(skipping: skipping.union(dead)) }
+            else if !dead.isEmpty { self.openFinding(skipping: ["ultrawide", "tele"]) }
+        }
+    }
+
+    /// The chosen lens on its own, at the speed the reading needs, with the brightness set for this fingertip.
+    private func openReading(_ dev: AVCaptureDevice, wanted: Double) {
+        close()
+        guard let (s, ls) = single(dev, wanted: wanted) else { openFinding(); return }
+        session = s; lenses = ls; current = ls[0]; stage = .setting
+        tries = 0; product = 0; maxed = false
+        prepareForFinding(dev)
+        s.startRunning()
+        torchDevice = dev.hasTorch ? dev : Self.backLenses().first { $0.hasTorch }
+        torchOn()
+        skip = 8  // let automatic exposure and the light come up first
+    }
+
+    // Automatic exposure while looking; white balance fixed for the light (automatic white balance treats an all-red
+    // fingertip as a colour cast and pulls green and blue up), focus fixed.
+    private func prepareForFinding(_ dev: AVCaptureDevice) {
+        guard (try? dev.lockForConfiguration()) != nil else { return }
         defer { dev.unlockForConfiguration() }
         if dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
-        let bias = torch ? max(dev.minExposureTargetBias, -2.0) : 0
-        dev.setExposureTargetBias(bias, completionHandler: nil)
+        dev.setExposureTargetBias(max(dev.minExposureTargetBias, -1), completionHandler: nil)
         if dev.isLockingWhiteBalanceWithCustomDeviceGainsSupported {
             let g = dev.deviceWhiteBalanceGains(for: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues(temperature: 5500, tint: 0))
             let top = dev.maxWhiteBalanceGain, clamp = { (v: Float) -> Float in min(max(v.isFinite ? v : 1, 1), top) }  // out of range closes the app
@@ -213,8 +280,8 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
         if dev.isFocusModeSupported(.locked) { dev.focusMode = .locked }
     }
 
-    private func restoreAuto() {
-        guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
+    private func restoreAuto(_ dev: AVCaptureDevice) {
+        guard (try? dev.lockForConfiguration()) != nil else { return }
         defer { dev.unlockForConfiguration() }
         if dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
         dev.setExposureTargetBias(0, completionHandler: nil)
@@ -222,33 +289,116 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
         if dev.isFocusModeSupported(.continuousAutoFocus) { dev.focusMode = .continuousAutoFocus }
     }
 
-    // Average colour of the centre of each frame, timed by when the camera captured it.
+    // The torch is sometimes not ready the instant the camera starts: try for about a second.
+    private func torchOn() { for _ in 0..<8 { if setTorch(on: true) { return }; Thread.sleep(forTimeInterval: 0.15) } }
+
+    @discardableResult
+    private func setTorch(on: Bool) -> Bool {
+        guard let dev = torchDevice, dev.hasTorch, !on || dev.isTorchAvailable, (try? dev.lockForConfiguration()) != nil else { return false }
+        defer { dev.unlockForConfiguration() }
+        if on { try? dev.setTorchModeOn(level: AVCaptureDevice.maxAvailableTorchLevel) } else { dev.torchMode = .off }
+        return on && dev.torchMode == .on
+    }
+
+    // MARK: Setting the brightness
+
+    private func applyExposure(_ dev: AVCaptureDevice) {
+        guard dev.isExposureModeSupported(.custom), (try? dev.lockForConfiguration()) != nil else { maxed = true; return }
+        defer { dev.unlockForConfiguration() }
+        let f = dev.activeFormat, longest = min(0.9 / fps, f.maxExposureDuration.seconds), shortest = f.minExposureDuration.seconds
+        // A value outside the range closes the app, and just after a change of format the phone still applies the old format's
+        // range (seen on the 12 Pro Max): stay inside what every format of this lens allows.
+        let lo = Double(dev.formats.map { $0.minISO }.max() ?? f.minISO) * 1.01, hi = Double(dev.formats.map { $0.maxISO }.min() ?? f.maxISO) * 0.98
+        let secs = min(longest, max(shortest * 1.01, product / lo)), iso = min(hi, max(lo, product / secs))
+        maxed = product > longest * hi
+        product = secs * iso
+        busy = true
+        let mine = run
+        dev.setExposureModeCustom(duration: CMTime(seconds: secs, preferredTimescale: 1_000_000_000), iso: Float(iso)) { _ in
+            self.queue.async { if self.run == mine { self.busy = false; self.skip = 3 } }
+        }
+    }
+
+    private func setBrightness(_ l: Lens) {
+        guard !busy else { return }
+        if product == 0 { product = l.device.exposureDuration.seconds * Double(l.device.iso) }
+        // Twelve corrections are far more than it needs (two or three); after that the best it managed is used.
+        if Self.good.contains(l.r) && tries > 0 || tries >= 12 || (maxed && l.r < Self.target) {
+            if l.r < Self.good.lowerBound && fps > 60 && slowTo60(l.device) { tries = 0; maxed = false; return }  // more light per frame at 60
+            flush(); stage = .reading; offLevelSince = nil
+            DispatchQueue.main.async { UIImpactFeedbackGenerator(style: .light).impactOccurred() }  // felt, as the finger is out of sight
+            return
+        }
+        tries += 1
+        product = Self.nextProduct(product, red: l.r)
+        applyExposure(l.device)
+    }
+
+    // Same format, longer frames.
+    private func slowTo60(_ dev: AVCaptureDevice) -> Bool {
+        guard (try? dev.lockForConfiguration()) != nil else { return false }
+        defer { dev.unlockForConfiguration() }
+        let d = CMTime(value: 1, timescale: 60)
+        dev.activeVideoMaxFrameDuration = d; dev.activeVideoMinFrameDuration = d
+        fps = 60; skip = 3
+        return true
+    }
+
+    // MARK: Frames
+
+    // Average red, green and blue of the middle of the picture, from the raw brightness and colour planes. Unlike the usual
+    // converted picture nothing is rounded or cut off at 0, so a change of a small part of one step still shows.
+    static func average(_ pb: CVPixelBuffer) -> (r: Double, g: Double, b: Double)? {
+        CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
+        guard CVPixelBufferGetPlaneCount(pb) == 2, let yb = CVPixelBufferGetBaseAddressOfPlane(pb, 0), let cb = CVPixelBufferGetBaseAddressOfPlane(pb, 1) else { return nil }
+        let w = CVPixelBufferGetWidth(pb) / 2 & ~1, h = CVPixelBufferGetHeight(pb), x0 = CVPixelBufferGetWidth(pb) / 4 & ~1
+        let yr = CVPixelBufferGetBytesPerRowOfPlane(pb, 0), cr = CVPixelBufferGetBytesPerRowOfPlane(pb, 1), step = max(2, h / 240 * 2)
+        var buf = [Float](repeating: 0, count: w), y = 0.0, u = 0.0, v = 0.0, n = 0.0, m: Float = 0, row = h / 4 & ~1
+        guard w >= 8 else { return nil }
+        while row < h * 3 / 4 {
+            vDSP_vfltu8(yb.assumingMemoryBound(to: UInt8.self) + row * yr + x0, 1, &buf, 1, vDSP_Length(w)); vDSP_meanv(buf, 1, &m, vDSP_Length(w)); y += Double(m)
+            let c = cb.assumingMemoryBound(to: UInt8.self) + row / 2 * cr + x0
+            vDSP_vfltu8(c, 2, &buf, 1, vDSP_Length(w / 2)); vDSP_meanv(buf, 1, &m, vDSP_Length(w / 2)); u += Double(m)
+            vDSP_vfltu8(c + 1, 2, &buf, 1, vDSP_Length(w / 2)); vDSP_meanv(buf, 1, &m, vDSP_Length(w / 2)); v += Double(m)
+            n += 1; row += step
+        }
+        y /= n; u = u / n - 128; v = v / n - 128
+        let hd = (CVBufferCopyAttachment(pb, kCVImageBufferYCbCrMatrixKey, nil) as? String) == (kCVImageBufferYCbCrMatrix_ITU_R_709_2 as String)
+        return hd ? (y + 1.5748 * v, y - 0.1873 * u - 0.4681 * v, y + 1.8556 * u) : (y + 1.402 * v, y - 0.3441 * u - 0.7141 * v, y + 1.772 * u)
+    }
+
     public func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        guard let pb = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-        CVPixelBufferLockBaseAddress(pb, .readOnly)
-        defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
-        guard let base = CVPixelBufferGetBaseAddress(pb)?.assumingMemoryBound(to: UInt8.self) else { return }
-        let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb), row = CVPixelBufferGetBytesPerRow(pb)
-        var r = 0.0, g = 0.0, b = 0.0, n = 0.0
-        let step = max(1, min(w, h) / 48)
-        var y = h / 4
-        while y < h * 3 / 4 {
-            var x = w / 4
-            while x < w * 3 / 4 {
-                let p = base + y * row + x * 4  // BGRA
-                b += Double(p[0]); g += Double(p[1]); r += Double(p[2]); n += 1
-                x += step
-            }
-            y += step
+        guard stage != .off, let l = lenses.first(where: { $0.output === output }), let pb = CMSampleBufferGetImageBuffer(sampleBuffer), let c = Self.average(pb) else { return }
+        let t = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
+        l.r = c.r; l.g = c.g; l.b = c.b; l.frames += 1
+        l.covered = Self.isCovered(r: c.r, g: c.g, b: c.b, was: l.covered)
+        l.coveredSince = l.covered ? l.coveredSince ?? t : nil
+        switch stage {
+        case .finding:
+            let on = lenses.filter { $0.covered }
+            if l === (on.max { $0.light < $1.light } ?? lenses[0]) { push(t, l) }
+            if let best = on.filter({ t - ($0.coveredSince ?? t) >= Self.chooseAfter }).max(by: { $0.light < $1.light }) { flush(); openReading(best.device, wanted: wantedFps); return }
+        case .setting:
+            push(t, l)
+            if skip > 0 { skip -= 1; break }
+            if !l.covered && l.r < 245 { uncoveredSince = uncoveredSince ?? t } else { uncoveredSince = nil }
+            if let u = uncoveredSince { if t - u > Self.lostSetting { flush(); openFinding(); return } } else { setBrightness(l) }
+        case .reading:
+            push(t, l)
+            uncoveredSince = l.covered ? nil : uncoveredSince ?? t
+            if let u = uncoveredSince, t - u > Self.lostReading { flush(); openFinding(); return }
+            offLevelSince = !l.covered || Self.keep.contains(l.r) || (maxed && l.r < Self.keep.lowerBound) ? nil : offLevelSince ?? t
+            if let o = offLevelSince, t - o > Self.keepFor { flush(); stage = .setting; tries = 0; maxed = false }
+        case .off: break
         }
-        guard n > 0 else { return }
-        bt.append(CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sampleBuffer)))
-        br.append(r / n); bg.append(g / n); bb.append(b / n)
-        let now = CACurrentMediaTime()
-        if now - lastEmit > 0.1 {
-            notifyListeners("samples", data: ["t": bt, "r": br, "g": bg, "b": bb])
-            bt = []; br = []; bg = []; bb = []
-            lastEmit = now
-        }
+        if CACurrentMediaTime() - lastEmit > 0.1 { flush() }
+    }
+
+    private func push(_ t: Double, _ l: Lens) { current = l; bt.append(t); br.append(l.r); bg.append(l.g); bb.append(l.b) }
+    private func flush() {
+        lastEmit = CACurrentMediaTime()
+        guard !bt.isEmpty else { return }
+        notifyListeners("samples", data: ["t": bt, "r": br, "g": bg, "b": bb, "ready": stage == .reading, "lens": current?.name ?? ""])
+        bt = []; br = []; bg = []; bb = []
     }
 }
