@@ -18,7 +18,9 @@ const rehab = { name: 'Knee pain', phase: 0, phases: 3, morningDue: false };
 check('recovery day with rehab → gentle rehab', k({ readiness: 'recover', rehab }) === 'rehab');
 check('rehab morning check comes first of all', k({ readiness: 'recover', rehab: { ...rehab, morningDue: true } }) === 'rehab-morning');
 check('active rehab on a training day → rehab first, says workout is next', k({ rehab }) === 'rehab' && /workout is next/.test(nextStep({ ...base, rehab }).sub));
-check('client came for recovery, no plan yet → start a recovery plan', k({ focus: 'recover' }) === 'rehab-start');
+// 27 Dec 2026 (QK approved the flow), deliberate change: the case says "no plan yet", so it now has no gym days; with gym days the
+// workout comes (tests/pain-check.test.mjs). The old fixture had a full training week and hid that Home got stuck.
+check('client came for recovery, no plan yet → start a recovery plan', k({ focus: 'recover', plan: { days: [] }, workout: { name: '', minutes: 0, count: 0 } }) === 'rehab-start');
 check('client came for calm, rest day → calm', k({ focus: 'calm', weekday: 2 }) === 'calm');
 check('client came for calm, training day → workout still comes first', k({ focus: 'calm' }) === 'workout');
 check('day 1: never trained, not a planned weekday → first workout today, not a rest day', k({ weekday: 6, neverTrained: true }) === 'workout');

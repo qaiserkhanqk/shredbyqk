@@ -10,7 +10,8 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 //   focus: 'train' | 'recover' | 'calm', what they said they want help with
 //   readiness: 'go' | 'adjust' | 'recover' | null   (null = no check-in yet)
 //   trainedToday, calmedToday, neverTrained (no real session yet: today counts as a training day),
-//   rehab: null | { name, phase, phases, morningDue },
+//   rehab: null | { name, phase, phases, morningDue, doneToday },
+//   painDue: null | { area, held }, rehabEnded, gymLater   (js/pain-check.js; the rehab-only member's gym offer)
 //   workout: { name, minutes, count },
 // }
 export function nextStep(s) {
@@ -18,6 +19,9 @@ export function nextStep(s) {
   // A member with no training plan at all (General wellbeing; complete brief, stage 3) has no workout day: an empty
   // day list means "every day" only when a training plan exists.
   const planned = !s.noTraining && (!s.plan?.days?.length || s.plan.days.includes(s.weekday) || !!s.neverTrained);
+  // 27 Dec 2026 (QK approved the flow): is there a gym session today? Someone who came for recovery has one only after they
+  // added gym days; an empty week used to read as "every day", which is why Home stayed on "Start your recovery plan".
+  const gym = planned && (s.focus !== 'recover' || (!!s.plan?.days?.length && s.workout?.count > 0));
   const late = s.hour >= 21; // [J] 21:00 as "late" is a judgement about the evening, not a finding
 
   // A safety hold (illness, urgent bloods) beats everything, including a half-finished workout: no "Continue" or
@@ -60,15 +64,29 @@ export function nextStep(s) {
     // 22 Dec 2026 (five-star, Mind): faith content is opt-in, so the recitation and dua are named only when chosen (s.faith).
     sub: s.faith ? 'Slow breathing, a short recitation and a dua.' : 'Slow breathing, with a timer to follow.', cta: 'Calm now',
   };
-  if (s.rehab) return {
-    kind: 'rehab', eyebrow: `Rehab · phase ${s.rehab.phase + 1} of ${s.rehab.phases}`, title: s.rehab.name,
-    sub: planned ? 'Do your rehab first. Your workout is next.' : 'Today\'s exercises, about 15 minutes.', cta: 'Start rehab',
+  // Something hurts and the safety questions are not answered: they come before any training (js/pain-check.js).
+  if (s.painDue) return {
+    kind: 'pain-check', eyebrow: 'Before you train', title: s.painDue.held ? 'Check with your doctor or physio first' : `Quick check: your ${s.painDue.area.toLowerCase()}`,
+    sub: s.painDue.held ? `Training waits until your ${s.painDue.area.toLowerCase()} has been checked.` : 'A few safety questions, then you can train.', cta: s.painDue.held ? 'Open' : 'Answer',
   };
-  if (s.focus === 'recover') return {
+  if (s.rehab && s.rehab.doneToday && !gym) return {
+    kind: 'done', eyebrow: 'Done for today', title: 'Today\'s rehab is done.', sub: 'See you tomorrow.', cta: 'See your progress',
+  };
+  if (s.rehab && !s.rehab.doneToday) return {
+    kind: 'rehab', eyebrow: `Rehab · phase ${s.rehab.phase + 1} of ${s.rehab.phases}`, title: s.rehab.name,
+    sub: gym ? 'Do your rehab first. Your workout is next.' : 'Today\'s exercises, about 15 minutes.', cta: 'Start rehab',
+  };
+  // Rehab only, and the programme has ended: offer the gym once, never start it for them.
+  if (s.focus === 'recover' && !gym && s.rehabEnded) return s.gymLater ? {
+    kind: 'calm', eyebrow: 'For you today', title: 'Five minutes of calm', sub: 'Slow breathing, with a timer to follow.', cta: 'Calm now',
+  } : {
+    kind: 'add-gym', eyebrow: 'Rehab done', title: 'Ready for the gym?', sub: 'Your rehab history stays.', cta: 'Add gym', secondary: 'Not yet',
+  };
+  if (s.focus === 'recover' && !gym) return {
     kind: 'rehab-start', eyebrow: 'Get started', title: 'Start your recovery plan',
     sub: 'Pick where it hurts. The app asks a few safety questions, then builds a step-by-step plan.', cta: 'Pick where it hurts',
   };
-  if (planned) return {
+  if (gym) return {
     kind: 'workout', eyebrow: s.readiness === 'adjust' ? 'Today · go a bit lighter' : 'Today\'s workout', title: s.workout.name,
     sub: s.readiness === 'adjust' ? `Do about two-thirds of the sets today. ${s.workout.count} exercises.` : `${s.workout.count} exercises · about ${s.workout.minutes} minutes. The app checks your form.`,
     cta: 'Start workout',

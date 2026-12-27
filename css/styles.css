@@ -3776,3 +3776,8 @@ html .app .hs-metric { border: 0 !important; background: none !important; box-sh
 
 /* 27 Dec 2026: the small "Me" word under the round button no longer touches the card below the top bar. */
 .topbar:has(.me-btn.named) { padding-bottom: 14px; }
+
+/* "Any of these right now?" (js/pain-check-ui.js, 27 Dec 2026): tick what fits, or "None of these". */
+.pc-list { display: flex; flex-direction: column; gap: 8px; }
+.pc-q { text-align: start; min-height: 48px; padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); color: inherit; font: inherit; font-size: .9rem; line-height: 1.4; cursor: pointer; }
+.pc-q.on { border-color: var(--z2); background: rgba(var(--accent-rgb), .12); }

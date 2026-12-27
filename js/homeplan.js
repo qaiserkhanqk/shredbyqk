@@ -13,7 +13,7 @@
 export function primaryCard({ qkShown = false, kind = '', recovery = false, restricted = false } = {}) {
   const k = String(kind || '');
   // Safety, a workout in progress and rehab always beat the quick-start choice: they say what to do (or not do) now.
-  if (k === 'hold' || k === 'continue' || k.startsWith('rehab')) return 'todayCard';
+  if (k === 'hold' || k === 'continue' || k === 'pain-check' || k === 'add-gym' || k.startsWith('rehab')) return 'todayCard';
   // 19 Dec 2026 (QK final brief §4): a recovery day (a check-in that says recover, a chosen rest day) or an activity
   // restriction (js/activity-gate.js) also beats it. Before, the quick-start card led and, knowing only about a hold,
   // offered "Strength … Start workout" on a recovery day (tests/home-order.test.mjs 5a–5b, tests/home-final-ui.cjs).
@@ -68,6 +68,8 @@ export function reasonFor(act, kind = '', { optional = false, sub = '', eyebrow 
   if (act === 'food' && mealsToday !== 0) return 'Add each meal when you eat it.';
   if (k === 'hold') return sub || 'A health hold is on today, so training waits.';
   if (k === 'continue') return 'You started it and it is not finished yet.';
+  if (k === 'pain-check') return sub || 'You said something hurts, so this comes before training.';
+  if (k === 'add-gym') return 'Your rehab programme has ended.';
   if (k.startsWith('rehab')) return 'Rehab comes before gym training.';
   if (act === 'start' && (k === 'restTrain' || k === 'rest')) return 'Your plan has rest today.'; // 23 Dec 2026 (ease): the card's own line already says rest is part of the plan; said once now. // 23 Dec 2026: was an uncited claim (audit section 5)
   if (act === 'start') return optional ? 'Not one of your training days, so only if you feel like it.' : 'It is on your plan for today.';

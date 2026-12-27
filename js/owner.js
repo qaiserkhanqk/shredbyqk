@@ -196,6 +196,8 @@ export const STORES = {
     'shred_morning_flow_day',
     // QK Longevity preview switches only (js/lg-flags.js): on/off choices, no health data
     'shred_lg_flags_v1',
+    // The live skeleton's on/off switches, chosen layer and frame-rate counts (js/live-skeleton-*.js): no health data (27 Dec 2026)
+    'shred_live_skeleton_v1', 'shred_live_layer', 'shred_live_layer_stats',
     // 25 Dec 2026 (QK brief 02): test switches for the week of meals and "From Instagram" (js/weekplan.js,
     // js/ig-flags.js), and the address of the local test server (js/app.js, read on localhost only). On/off choices and a
     // localhost address; no health data. The shares themselves live in the member's record (S.food.ig), per account.

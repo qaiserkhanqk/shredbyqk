@@ -81,5 +81,7 @@ t('an interrupted check is not a result', () => { assert.equal(A.isCheck(g(0, 30
 t('the Vitals screen saves a touch test as touch and draws no cause from one result', () => {
   const src = readFileSync(new URL('../js/vitals.js', import.meta.url), 'utf8'); assert.match(src, /kind: 'pvt'[^\n]*source: 'touch'/); assert.doesNotMatch(src, /sign of short or poor sleep/); assert.doesNotMatch(src, /rt: 30000/);
 });
-t('My check-up does not call a touch test a camera reading', () => assert.match(readFileSync(new URL('../js/studio-health.js', import.meta.url), 'utf8'), /kind === 'pvt' \? 'Screen taps' : 'Phone camera'/));
+// 27 Dec 2026: the Longevity redesign (1a08fd8f) took the reaction row off My check-up, so there is no source label to get wrong.
+// If a reaction row comes back it must be labelled 'Screen taps'.
+t('My check-up does not call a touch test a camera reading', () => { const src = readFileSync(new URL('../js/studio-health.js', import.meta.url), 'utf8'); if (/'pvt'/.test(src)) assert.match(src, /'Screen taps'/); });
 console.log(`alertness: ${n} passed, ${bad} failed`); if (bad) process.exit(1);

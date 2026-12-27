@@ -15,8 +15,8 @@ export const RUN_GOALS = Object.freeze([
   { id: 'speed', name: 'Speed', sub: 'Sprinting and acceleration', plan: null },
 ]);
 export const runGoal = id => RUN_GOALS.find(g => g.id === id) || RUN_GOALS[0];
-const HARD = new Set(['interval', 'threshold', 'steady', 'sprint', 'hyrox']);
-const norm = s => ({ type: s.type || 'easy', title: s.title || 'Run', km: +s.km || 0, hard: s.hard ?? HARD.has(s.type), detail: s.detail || '' });
+const HARD = new Set(['interval', 'threshold', 'steady', 'sprint', 'hyrox', 'compromised', 'simulation']); // the last two: the 12-week HYROX plan (27 Dec 2026)
+const norm = s => ({ type: s.type || 'easy', title: s.title || 'Run', km: +s.km || 0, hard: s.hard ?? HARD.has(s.type), detail: s.detail || '', ...(s.stations ? { stations: s.stations } : {}) });
 
 /** Speed block: two sprint sessions and one easy run [J]. Weeks 4, 8… are lighter. */
 function speedWeek(week, days) {
@@ -86,9 +86,50 @@ export function fitRuns(sessions, n, { level = null, intensity = null } = {}) {
  * @param o     { days (runs a week, 1–6), week (1-based), level, intensity, vdot, weeklyKm, longest30Km, slower, S (for runningWeek) }
  * @returns { kind: 'build'|'easy week'|'taper', weeks (plan length), sessions: [normalised, exactly `days` of them], fit: { requested, removed, added, converted }, engine }
  */
-export function runWeek(goal, o = {}) {
+/**
+ * Plans made by the new sign-up and "Change goal" (run.v2, 27 Dec 2026): which week of which plan this is.
+ * run = { goal, planWeeks, baseWeeks, skipWeeks }. A far race waits in easy base weeks first; a close one starts
+ * part-way in, so the plan always ends on the race. After the last week the runs go back to easy base weeks. [J]
+ * Plans made before this carry no v2 and are untouched.
+ */
+export function planPhase(run, week) {
+  const n = week - (run?.baseWeeks || 0) + (run?.skipWeeks || 0);
+  if (n < 1) return { goal: 'general', week, phase: 'base' };
+  if (run?.planWeeks && n > run.planWeeks) return { goal: 'general', week: n - run.planWeeks, phase: 'after' };
+  return { goal: run.goal, week: n, phase: 'plan' };
+}
+/** How a race date sets the plan: { baseWeeks, skipWeeks, planWeeks, weeksToGo }. Dates are local 'YYYY-MM-DD'. */
+export function raceTiming(goal, raceDate, today, { planWeeks = planLength(goal) } = {}) {
+  if (!planWeeks) return { planWeeks: null, baseWeeks: 0, skipWeeks: 0, weeksToGo: null };
+  const ms = d => { const [y, m, x] = String(d).split('-').map(Number); return Date.UTC(y, m - 1, x); };
+  const days = raceDate ? Math.round((ms(raceDate) - ms(today)) / 864e5) : null;
+  if (days == null || days < 0) return { planWeeks, baseWeeks: 0, skipWeeks: 0, weeksToGo: null };
+  const w = Math.floor(days / 7) + 1; // the race falls in the w-th rolling week from today
+  return { planWeeks, weeksToGo: w, baseWeeks: Math.max(0, w - planWeeks), skipWeeks: Math.max(0, planWeeks - w) };
+}
+export const RACES = Object.freeze(['hyrox', 'k5', 'k10', 'half', 'marathon']);
+export const planLength = goal => (RACES.includes(goal) ? R.TEMPLATES[goal]?.weeks || null : null);
+
+// A race too close for the whole plan starts part-way in, but nobody has run those earlier weeks. So the easy and long
+// runs stay no longer than the plan's own run for the week the person is really in (js/running.js: no run far past the
+// longest of the last 30 days, PMID 40623829). Only ever shorter. [J]
+function capSkipped(w, goal, o) {
+  if (!(o.skipWeeks > 0)) return w;
+  const real = runWeek(goal, { ...o, week: Math.max(1, o.week - o.skipWeeks), skipWeeks: 0 }), top = t => Math.max(0, ...real.sessions.filter(s => s.type === t).map(s => s.km)), long = top('long') || Math.max(0, ...real.sessions.map(s => s.km));
+  const cut = s => { const max = s.type === 'long' ? long : EASY_BAND.has(s.type) ? top('easy') || long : 0; if (!max || !(s.km > max)) return s;
+    const f = t => String(t).split(`${s.km} km`).join(`${max} km`); return { ...s, km: max, title: f(s.title), detail: f(s.detail) }; };
+  return { ...w, sessions: w.sessions.map(cut) };
+}
+export function runWeek(goal, o = {}) { const w = runWeekOf(goal, o); return o.v2 ? capSkipped(w, goal, o) : w; }
+function runWeekOf(goal, o = {}) {
   const g = runGoal(goal), days = Math.max(1, Math.min(6, Math.round(o.days) || 3)), week = Math.max(1, o.week || 1);
   const done = (w, engine) => { const f = fitRuns(w.sessions.map(norm), days, o); return { kind: w.kind || 'build', weeks: w.weeks || null, sessions: f.sessions, fit: { requested: days, before: w.sessions.length, removed: f.removed, added: f.added, converted: f.converted }, engine }; };
+  // HYROX, one plan (27 Dec 2026, QK approved): the 12-week run-and-stations plan in js/running.js, for plans made since.
+  if (goal === 'hyrox' && o.v2) {
+    const pl = R.plan('hyrox', { days: Math.max(3, Math.min(5, days)), division: o.division, vdot: o.vdot || null, weeklyKm: o.weeklyKm ?? o.S?.run?.plan?.weeklyKm, longest30Km: o.longest30Km ?? o.S?.run?.plan?.longestKm, slower: !!o.slower });
+    const w = pl.weeks[Math.min(pl.weeks.length, week) - 1];
+    return done({ kind: w.kind, weeks: pl.weeks.length, sessions: w.sessions.map(norm) }, 'hyrox12');
+  }
   if (typeof R.runningWeek === 'function' && o.S && goal !== 'speed') { // the stateful engine in js/running.js
     // Keep the runner's saved baseline (weekly km, longest recent run, gentler pacing, level) when the plan is rebuilt for
     // the hybrid goal; dropping it gave 14.4 km instead of the saved plan's 11.4 km (13 Dec 2026 review, training.md T06).

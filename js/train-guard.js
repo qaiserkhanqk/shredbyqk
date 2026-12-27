@@ -54,6 +54,8 @@ export function painAreas(S, { rehabArea = null, rehabCond = null } = {}) {
   const p = S?.profile || {}, out = new Set(p.pain || []); // unknown keys are harmless: hurts() ignores them
   const lim = p.limitation; // { area, at } from sign-up; tolerate a bare string or a list too
   if (lim && !p.limitationNone) for (const k of areaKeys(typeof lim === 'object' && !Array.isArray(lim) ? lim.area : lim)) out.add(k);
+  // 27 Dec 2026: the place given on the injury route counts too, until that rehab programme has ended.
+  if (p.injuryArea && !S?.rehab?.history?.length) for (const k of areaKeys(p.injuryArea)) out.add(k);
   if (S?.rehab?.active) for (const k of COND_KEYS[rehabCond || S.rehab.active.cond] || areaKeys(rehabArea)) out.add(k);
   return [...out];
 }

@@ -17,7 +17,7 @@ export const DONE_LINE = 'Today\'s session is done. Nice work.';
 // are ONE decision. pick() now returns the reason (js/homeplan.js reasonFor, given the same facts) and the destination
 // (`go`), and js/app.js draws exactly that, so the reason can no longer say "Nothing is logged yet today" under a
 // button chosen because a meal was logged, or "It is late" at two in the afternoon.
-export const GO = Object.freeze({ start: 'train', rehab: 'rehab', feel: 'readyCard', weigh: 'homeWeigh', food: 'food', calm: 'calm', week: 'progress' });
+export const GO = Object.freeze({ paincheck: 'train', addgym: 'train', start: 'train', rehab: 'rehab', feel: 'readyCard', weigh: 'homeWeigh', food: 'food', calm: 'calm', week: 'progress' });
 export function pick(ctx = {}) {
   const c0 = pickAction(ctx), s = ctx.step || {}, kind = String(s.kind || '');
   const c = { ...c0, go: GO[c0.act] || null, why: reasonFor(c0.act, kind, { optional: /^optional/i.test(s.eyebrow || ''), sub: kind === 'hold' ? s.sub || '' : '', eyebrow: s.eyebrow || '', hour: ctx.hour, mealsToday: ctx.mealsToday }) };
@@ -42,6 +42,8 @@ function pickAction(ctx = {}) {
   // all, as js/today.js already says; the card used to add "A walk or gentle mobility is plenty." regardless.
   if (kind === 'hold') return { eyebrow: 'Recovery day', line: s.strict ? 'Rest today.' : 'Rest today. A walk or gentle mobility is plenty.', cta: 'Calm now', act: 'calm' };
   if (kind === 'continue') return { eyebrow: 'Today', line: 'You have a workout in progress.', cta: 'Continue workout', act: 'start' };
+  if (kind === 'pain-check') return { eyebrow: s.eyebrow, line: `${s.title}.`, cta: s.cta, act: 'paincheck' };
+  if (kind === 'add-gym') return { eyebrow: s.eyebrow, line: s.title, cta: s.cta, act: 'addgym' };
   if (kind.startsWith('rehab')) return { eyebrow: 'Today', line: `${s.title || 'Your rehab plan'}. Rehab comes first.`, cta: 'Open rehab', act: 'rehab' };
   if (kind === 'workout') {
     const optional = /^optional/i.test(s.eyebrow || '');

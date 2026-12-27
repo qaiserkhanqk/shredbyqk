@@ -26,6 +26,7 @@ export function runBan(guards) {
 export function runStop(ctx = {}) {
   if (ctx.gate === null || ctx.guards === null) return UNCHECKED_RUN;
   if (ctx.gate && ctx.gate.exercise === false && !['rest', 'recover', 'pause', 'finished'].includes(ctx.gate.reason)) return ctx.gate.text || 'No run today.';
+  if (ctx.painDue) return `A few safety questions about your ${String(ctx.painDue.area).toLowerCase()} come first. Open Home to answer them.`; // 27 Dec 2026: js/pain-check.js
   return runBan(ctx.guards)?.line || '';
 }
 

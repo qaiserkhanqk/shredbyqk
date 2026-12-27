@@ -4,7 +4,7 @@
 //
 // Days are 0 = Monday … 6 = Sunday. A week is 7 day objects: { dow, items: [session], why: [one-liners] }.
 // A session: { kind: 'run'|'gym'|'sport'|'rest', type, title, hard, legs: 'heavy'|'light'|null, slot: 'am'|'pm'|null, key, detail }
-import { runWeek, runGoal } from './run-adapter.js';
+import { runWeek, runGoal, planPhase } from './run-adapter.js';
 import { byId as programById } from './programs.js';
 import { dayMinutes } from './warmup.js';
 
@@ -178,6 +178,11 @@ export function legacyWeek(cfg = {}) {
   for (const d of days) d.items.sort((a, b) => (a.slot === 'am' ? 0 : a.slot === 'pm' ? 2 : 1) - (b.slot === 'am' ? 0 : b.slot === 'pm' ? 2 : 1));
   return { week, kind: rw.kind, deload, taper, days, warnings, dropped, hardDays, runKm: Math.round(days.reduce((a, d) => a + d.items.filter(s => s.kind === 'run').reduce((b, s) => b + (s.km || 0), 0), 0) * 10) / 10, runGoal: runGoal(cfg.run?.goal).name };
 }
+
+// A HYROX station session is lifting, not a run: it opens in the workout screen with the stations as its exercises
+// (27 Dec 2026). Sets and distances follow the plan's own line, "3–4 sets each"; loads come with the division. [J]
+const STATION_DOSE = { hyroxSki: '250m', hyroxSledPush: '20m', hyroxSledPull: '20m', hyroxBurpeeBJ: '20m', hyroxRow: '250m', hyroxFarmers: '50m', hyroxLunges: '20m', hyroxWallBalls: '20' };
+const stationSession = s => ({ ...s, kind: 'gym', type: 'gym', title: 'Stations', hard: true, legs: 'heavy', slot: null, area: 'lower', km: 0, programme: 'hyrox12', items: (s.stations || []).map(id => [id, 3, STATION_DOSE[id] || '20m', 90]) });
 
 /* ---------- Calendar: the one conversion between hybrid days and the rest of the app ---------- */
 // Hybrid weeks are Monday-zero (0 = Monday … 6 = Sunday). JavaScript's Date.getDay() and js/running.js (RUN_DAYS,
@@ -421,18 +426,21 @@ const hash = str => { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h
 export function hybridWeek(cfg = {}) {
   const explicit = !!cfg.prefs, P = weekPrefs(cfg.prefs || {}), priority = cfg.priority || 'balanced', week = Math.max(1, cfg.week || 1);
   const side = cfg.side || { kind: 'gym', goal: 'general', days: 2 };
-  const rw = runWeek(cfg.run?.goal || 'general', { days: cfg.run?.days || 3, week, level: cfg.run?.level, intensity: cfg.run?.intensity, vdot: cfg.vdot, weeklyKm: cfg.weeklyKm, longest30Km: cfg.longest30Km, slower: cfg.slower, S: cfg.S });
+  const ph = cfg.run?.v2 ? planPhase(cfg.run, week) : { goal: cfg.run?.goal || 'general', week, phase: null };
+  const rw = runWeek(ph.goal, { days: cfg.run?.days || 3, week: ph.week, v2: !!cfg.run?.v2, skipWeeks: ph.phase === 'plan' ? cfg.run.skipWeeks || 0 : 0, division: cfg.run?.division, level: cfg.run?.level, intensity: cfg.run?.intensity, vdot: cfg.vdot, weeklyKm: cfg.weeklyKm, longest30Km: cfg.longest30Km, slower: cfg.slower, S: cfg.S });
   const taper = rw.kind === 'taper', deload = !taper && (rw.kind === 'easy week' || week % RULES.DELOAD_EVERY === 0);
-  const runs = rw.sessions.map(s => ({ ...s, kind: 'run', legs: null, key: s.hard || s.type === 'long' }));
+  const runs = rw.sessions.filter(s => s.type !== 'stations').map(s => ({ ...s, kind: 'run', legs: null, key: s.hard || s.type === 'long' }));
+  const stations = rw.sessions.filter(s => s.type === 'stations').map(stationSession);
   let match = null; const fixed = P.fixed.map(e => ({ ...e }));
   if (side.kind === 'sport') for (const s of sportSessions(side.sport, side)) { fixed.push({ ...s }); if (s.type === 'match') match = s.fixed; }
-  const gym = side.kind === 'gym' ? gymSessions(side.goal, side.days, { deload, taper, priority }) : [];
-  const sessions = [...fixed, ...runs, ...gym];
+  const gym = side.kind === 'gym' && side.days !== 0 ? gymSessions(side.goal, side.days, { deload, taper, priority }) : [];
+  const sessions = [...fixed, ...runs, ...stations, ...gym];
+  if (cfg.run?.v2 && P.activeDays > sessions.length) P.activeDays = sessions.length; // race week lifts less: fewer days, not a "cannot fit" (27 Dec 2026)
   sessions.forEach((s, i) => { s.ref = `${s.kind}:${s.type}:${sessions.slice(0, i).filter(x => x.kind === s.kind && x.type === s.type).length}`; });
   const longDay = P.longDay ?? cfg.longDay ?? (match === 5 ? 6 : 5);
   const so = { longDay, match, prev: cfg.prevWeek?.days?.[6]?.items, next: cfg.nextWeek?.days?.[0]?.items, rules: cfg.rules };
   const sol = solveWeek(sessions, P, so);
-  const base = { week, start: startDow(cfg.weekStart), kind: rw.kind, deload, taper, runGoal: runGoal(cfg.run?.goal).name, prefs: P, runFit: rw.fit };
+  const base = { week, start: startDow(cfg.weekStart), kind: rw.kind, deload, taper, runGoal: runGoal(cfg.run?.goal).name, phase: ph.phase, prefs: P, runFit: rw.fit };
   if (!sol.ok) {
     // A saved plan from before weekly preferences: keep its layout until the person confirms a new one.
     if (!explicit) { const w = legacyWeek(cfg); if (cfg.weekStart) for (const d of w.days) d.date = dateIn(cfg.weekStart, d.dow); return { ...w, start: base.start, ok: true, legacy: true, prefs: P, runFit: rw.fit, migration: { pending: true, message: 'Your week has more sessions than separate days, so some days hold two. Choose which days can hold two, or train fewer sessions.' } }; }

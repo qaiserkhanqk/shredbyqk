@@ -328,6 +328,8 @@ import { initLearnOffer, renderLearnOffer } from './learn-offer-ui.js';
 import * as HI from './health-intake.js';
 import * as PERSON from './person.js';
 import { carryLimitation, injuriesOf, limitLine } from './limits.js';
+import { painDue, reportPain, recordPainCheck, areaLabel } from './pain-check.js'; // 27 Dec 2026: safety questions for anyone who says something hurts
+import * as PCU from './pain-check-ui.js';
 import { doctorHold } from './exercise-safety.js';
 import * as ASK from './askbudget.js';
 import * as HEAR from './hear.js';
@@ -1140,7 +1142,7 @@ const avoidList = () => [...new Set([...avoidListOwn(), ...condAvoid()])];
 // Ramadan mode and heat signal as the gym session.
 function runGuardCtx() {
   const safe = f => { try { return f(); } catch { return null; } };
-  return { gate: safe(() => gateNow()), areas: painNow(), guards: safe(() => condNow()), level: safe(() => { const c = (S.readiness || []).find(x => dayKey(x.at) === dayKey(Date.now())); return c ? recommendToday(readyArgs(c)).level : null; }),
+  return { gate: safe(() => gateNow()), painDue: painDueNow(), areas: painNow(), guards: safe(() => condNow()), level: safe(() => { const c = (S.readiness || []).find(x => dayKey(x.at) === dayKey(Date.now())); return c ? recommendToday(readyArgs(c)).level : null; }),
     rehabLight: rehabLightNow(), ramadan: personal.ramadanOn(S.profile), heat: safe(() => dayBrainUI.decision?.()?.signals?.heat?.value) || null };
 }
 // 26 Dec 2026 (audit M01): the running plan's days for every screen outside the running sheet, with a "no running" limit
@@ -3702,7 +3704,7 @@ function holdGuard() {
   // restriction that arrived after the screen was drawn still stops it. Blocks only for the same hard stops as above.
   const again = DEC.mayDo('start-workout');
   const stop = startStop(again); if (stop) { toast(stop); renderNext(); return true; }
-  return false;
+  return painCheckGuard(); // 27 Dec 2026: said something hurts, questions not answered yet
 }
 /**
  * 25 Dec 2026 (Digital Twin brief, section 04, "check again at the point of execution"): the hard stops alone, asked of
@@ -4486,6 +4488,7 @@ let cls = null;
 function startClass(id, { quiet = false, then = null } = {}) {
   if (rehabStopGuard()) return; // 25 Dec 2026 (requirement 11): no class or routine under a rehab stop or an open urgent warning
   if (hardStopGuard()) return; // 25 Dec 2026: a class is movement; it was the one start no hold reached
+  if (painCheckGuard(() => startClass(id, { quiet, then }))) return; // 27 Dec 2026: something hurts, questions still open
   const c = typeof id === 'string' ? classes.byId(id) || routineById(id) : id, { segs, total } = classes.timeline(c, { quiet: quiet || c.quiet || !!sorePounding(), pain: painNow(), seated: !!S.profile.seated && !!classes.byId(c.id) });
   cls = { c, segs, total, i: -1, left: 0, done: 0, paused: false, score: 0, t0: Date.now(), last: Date.now(), timer: null, then };
   $('#classPlayer').hidden = false; keepAwake(true);
@@ -5954,6 +5957,7 @@ function openSafety(c, opts = {}) {
     // re-checks the open warning only; it never builds a new plan. A sign still present shows the same advice.
     // 20 Dec 2026 (QK decision G): an emergency or urgent sign is kept on the rehab record BEFORE the person chooses, so
     // "OK", closing the sheet or leaving never makes it disappear (js/rehab-flow.js recordWarning).
+    { const pa = opts.area || c.area; if (S.profile.painCheck?.[areaLabel(pa)] || S.profile.limitation) { recordPainCheck(S, pa, { ok: !level, level, hits: hit }, Date.now()); persist(); } } // 27 Dec 2026: the same questions, so they are not asked twice
     if (recordWarning(S.rehab, level, hit, { where: opts.recheck ? 'recheck' : 'start' })) { syncJointUrgent(S, Date.now()); persist(); try { renderRehab(); renderToday(); } catch {} }
     if (opts.recheck && S.rehab?.active) {
       if (level) return showStop(level, hit);
@@ -7252,7 +7256,7 @@ function renderTodayCard0() {
   if (c.act === 'start') { tb.textContent = 'Open Training'; tb.onclick = () => tab('train'); return; }
   tb.textContent = v.cta;
   const see = sel => { const el = $(sel); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.querySelector('button, input')?.focus({ preventScroll: true }); };
-  tb.onclick = { rehab: () => tab('rehab'), feel: () => see('#readyCard'), weigh: () => see('#homeWeigh'), food: () => tab('food'), calm: () => { tab('calm'); startCalmNow(); }, week: () => tab('progress') }[v.act];
+  tb.onclick = { paincheck: () => painCheckGuard(), addgym: () => openAddGym(), rehab: () => tab('rehab'), feel: () => see('#readyCard'), weigh: () => see('#homeWeigh'), food: () => tab('food'), calm: () => { tab('calm'); startCalmNow(); }, week: () => tab('progress') }[v.act];
 }
 // "Change today's session": the person's own choice (never an unsolicited prompt). Preview before Apply; Undo after.
 // Time per training day as { weekday: minutes }. An accepted weekly "about N minutes" (js/barrier.js) is stored as one
@@ -7315,6 +7319,11 @@ function undoTodayChange(id) {
    before drawing anything, and renderNext draws the same step. level: readiness level, or undefined to work it out. */
 // The one activity decision for a moment (js/activity-gate.js): paused rehab, safety stops, ill days, holds, pauses,
 // a chosen rest day and a "recover" check-in. Home, the score card, Today, the board tips and reminders all read it.
+// Something hurts and its safety questions are still open (js/pain-check.js, 27 Dec 2026).
+const painCtx = () => ({ rehabArea: COND[S.rehab?.active?.cond]?.area || null, trained: S.sessions.some(x => !x.demo) });
+function painDueNow() { try { return painDue(S, painCtx()); } catch (e) { console.warn('pain check', e); return null; } }
+/** Asked at every start: opens the questions instead of the workout. then: what to carry on with once they are clear. */
+function painCheckGuard(then) { const d = painDueNow(); if (!d) return false; PCU.openPainSheet(d.area, { then }); return true; }
 function gateNow(t = Date.now(), level = null) {
   let hold = null; try { hold = t === Date.now() || dayKey(t) === dayKey(Date.now()) ? (todayAdjust()?.hold ? 'Your check-in or health data says rest today.' : null) : null; } catch { /* no brain yet */ }
   try { return activityGate(S, { now: t, readiness: level, hold }); } catch (e) { console.warn('activity gate', e); return null; }
@@ -7334,7 +7343,8 @@ function stepNow(level) {
     // A week confirmed at sign-up (complete brief, stage 9): a rest day stays a rest day, even on day one.
     neverTrained: !S.profile.planAcceptedAt && !S.sessions.some(x => !x.demo),
     noTraining,
-    rehab: p ? { name: c.name, phase: p.phase, phases: c.phases.length, morningDue: !!morningDue } : null,
+    rehab: p ? { name: c.name, phase: p.phase, phases: c.phases.length, morningDue: !!morningDue, doneToday: (p.checkins || []).some(k => dayKey(k.at) === today) } : null,
+    painDue: painDueNow(), rehabEnded: !p && !!S.rehab?.history?.length, gymLater: !!S.profile.gymLater, // 27 Dec 2026
     workout: { name: todayName(), minutes: (it => (it ? warm.dayMinutes(it, warmCount(it)) : 38))(dayItems()), count: todayItems().length },
     inProgress: wlOpen(),
     // 18 Dec 2026 (V300 audit, Phase 1): a paused rehab programme, an ill day or a plan pause is a hold too, with no
@@ -7412,6 +7422,7 @@ function renderNext(level) {
   const go = {
     'rehab-morning': () => { tab('rehab'); openMorning(morningDue); },
     rehab: () => tab('rehab'), 'rehab-start': () => tab('rehab'),
+    'pain-check': () => painCheckGuard(), 'add-gym': () => openAddGym(),
     calm: () => { tab('calm'); startCalmNow(); }, rest: () => { tab('calm'); startCalmNow(); }, hold: () => { tab('calm'); startCalmNow(); },
     done: () => tab('progress'), workout: () => openOverview(), restTrain: () => openOverview(), continue: () => resumeWorkout(), reviewDay: () => reviewToday(),
   };
@@ -7427,7 +7438,7 @@ function renderNext(level) {
     hs.onclick = rest ? () => { tab('calm'); startCalmNow(); } : () => { tab('train'); go[step.kind](); };
   }
   try { renderTodayCard(); } catch (e) { console.warn('today card', e); }
-  $('#nextAlt').onclick = step.kind === 'continue' || step.kind === 'hold' ? endWorkout : step.kind === 'reviewDay' ? () => openSheet(heroWeek) : step.kind === 'restTrain' ? () => { tab('calm'); startCalmNow(); } : () => openOverview();
+  $('#nextAlt').onclick = step.kind === 'add-gym' ? () => { S.profile.gymLater = Date.now(); persist(); renderToday(); } : step.kind === 'continue' || step.kind === 'hold' ? endWorkout : step.kind === 'reviewDay' ? () => openSheet(heroWeek) : step.kind === 'restTrain' ? () => { tab('calm'); startCalmNow(); } : () => openOverview();
 }
 // Home's one line about food (UX sweep #25): the same "left" number as Nutrition's calories card.
 function renderHomeFood() {
@@ -7830,7 +7841,7 @@ function drawObLimit() {
 function obLimitTap(e) {
   const l = e.target.closest('[data-limit]'), lw = e.target.closest('[data-limwhere]');
   if (l) { if (l.dataset.limit === 'none') { delete S.profile.limitation; S.profile.limitationNone = true; } else { S.profile.limitation ||= { at: Date.now() }; delete S.profile.limitationNone; } draftSet('lifestyle', 'limitation', l.dataset.limit); carryLimitation(S.profile, Date.now()); persist(); return l.dataset.limit; }
-  if (lw) { S.profile.limitation = { area: lw.dataset.limwhere, at: Date.now() }; delete S.profile.limitationNone; draftSet('lifestyle', 'limitationArea', lw.dataset.limwhere); carryLimitation(S.profile, Date.now()); persist(); return 'area'; } // 23 Dec 2026: into profile.pain, which the workout builder reads (js/limits.js)
+  if (lw) { S.profile.limitation = { area: lw.dataset.limwhere, at: Date.now() }; delete S.profile.limitationNone; draftSet('lifestyle', 'limitationArea', lw.dataset.limwhere); carryLimitation(S.profile, Date.now()); reportPain(S, lw.dataset.limwhere, Date.now()); persist(); return 'area'; } // 23 Dec 2026: into profile.pain, which the workout builder reads (js/limits.js)
   return null;
 }
 function drawObLife() {
@@ -7928,7 +7939,8 @@ $('#obRoles').onclick = e => {
 function drawObInjuries() { $('#obInjuries').innerHTML = AREAS.map(a => `<button type="button" data-obinjury="${esc(a)}"><b>${esc(a)}</b></button>`).join(''); }
 $('#obInjuries').onclick = e => {
   const b = e.target.closest('[data-obinjury]'); if (!b) return;
-  S.profile.injuryArea = b.dataset.obinjury; rehabArea = b.dataset.obinjury; draftSet('plan', 'injuryArea', b.dataset.obinjury);
+  S.profile.injuryArea = b.dataset.obinjury; rehabArea = b.dataset.obinjury; // train-guard.painAreas reads it too (27 Dec 2026)
+  draftSet('plan', 'injuryArea', b.dataset.obinjury);
   obGoalKey = journey.goalFor('rehab'); if (obGoalKey) S.profile.goal = obGoalKey; persist(); toMind(); // rehab: no food or workout questions
 };
 function drawObGoals() { $('#obGoals').innerHTML = journey.PHYSICAL_GOALS.map(g => `<button type="button" data-goal="${g.goal}"><b>${esc(g.label)}</b><span>${esc(g.sub)}</span></button>`).join(''); }
@@ -8220,7 +8232,7 @@ function drawObPlan(p) {
   const WELL_FIRST = { sleep: 'Tonight: a 10-minute wind-down in Mind.', stress: 'Today: a 3-minute breathing break in Mind.', focus: 'Today: a short focus session in Mind.', move: 'Today: a 10-minute easy walk.' };
   const training = h ? `Gym + running: ${h.gym} gym day${h.gym > 1 ? 's' : ''} and ${h.run} run${h.run > 1 ? 's' : ''} on ${h.active} separate days${h.doubles ? ' (doubles allowed)' : ''}.`
     : p ? `${esc(p.name)}, ${nDays} day${nDays === 1 ? '' : 's'} a week.${esc(seasonNote)}`
-    : area === 'rehab' ? 'Your rehab plan comes first: a few safety questions, then step-by-step exercises. Gym sessions open when rehab says you\'re ready.'
+    : area === 'rehab' ? 'Your rehab plan comes first: a few safety questions, then step-by-step exercises. You can add gym days any time.'
     : area === 'mental' ? 'No workout plan needed. Your plan is one small daily step.'
     : 'Choose a programme on the Training tab when you\'re ready.';
   const why = [S.profile.trainingAge && `${SD.EXPERIENCE.find(x => x[0] === S.profile.trainingAge)?.[1]} level`, S.profile.workType && `${SD.WORK.find(x => x[0] === S.profile.workType)?.[1].toLowerCase()} work`, p && S.profile.trainPlace && S.profile.trainPlace !== 'gym' ? 'home kit' : p && 'full gym', obAth && `${obAth.sport}${obAth.level ? ', ' + obAth.level : ''}`].filter(Boolean).join(' · ');
@@ -8228,7 +8240,7 @@ function drawObPlan(p) {
     : t ? `${t.kcal.toLocaleString()} kcal${t.protein != null ? `, ${t.protein} g protein` : ''} daily (estimate).` // no protein figure while the target is withheld (js/nutrition-targets.js renalHold)
     : 'No calorie target yet: add your weight in Nutrition.';
   const first = doctorHold(S) ? 'First: see a doctor. Training starts when you record that a doctor has cleared you.'
-    : lim ? `First: the safety check for your ${esc(lim.toLowerCase())}, in Rehab.`
+    : painDueNow() ? `First: a few safety questions about your ${esc(painDueNow().area.toLowerCase())}.`
     : area === 'mental' ? (WELL_FIRST[S.profile.wellbeing?.priority] || 'Today: pick one small step in Mind.')
     : area === 'rehab' ? 'First: the safety questions in Rehab.'
     : (p || h) ? obFirstSession() : 'First: look around; nothing is set up yet.';
@@ -8497,7 +8509,7 @@ function bindPersonal() {
   $('#painChips').onclick = e => {
     const b = e.target.closest('[data-painarea]'); if (!b) return; const a = b.dataset.painarea, s = new Set(p.pain || []);
     if (s.has(a)) { s.delete(a); p.painCleared = { ...(p.painCleared || {}), [a]: Date.now() }; delete p.painSince?.[a]; }
-    else { s.add(a); p.painSince = { ...(p.painSince || {}), [a]: Date.now() }; }
+    else { s.add(a); p.painSince = { ...(p.painSince || {}), [a]: Date.now() }; reportPain(S, a, Date.now()); } // 27 Dec 2026: the safety questions are due before the next workout
     p.pain = [...s]; persist(); chips(); renderToday(); renderClasses(); renderHome();
   };
   $('#dayMins').onchange = e => { const sel = e.target.closest('[data-dmin]'); if (!sel) return; S.plan.minutes = minutesMap(); if (sel.value) S.plan.minutes[sel.dataset.dmin] = +sel.value; else delete S.plan.minutes[sel.dataset.dmin]; persist(); renderToday(); };
@@ -8682,10 +8694,12 @@ $('#painBtn').onclick = () => {
 };
 $('#rsheetBody').addEventListener('click', e => {
   const b = e.target.closest('[data-painto]'); if (!b) return;
-  const p = S.profile; p.pain = [...new Set([...(p.pain || []), b.dataset.painto])]; p.painSince = { ...(p.painSince || {}), [b.dataset.painto]: p.painSince?.[b.dataset.painto] || Date.now() }; persist(); closeSheet();
-  if (flow) { flow.items = (dayItems() || []).map(x => x[0]); nextInFlow(); }
+  const p = S.profile; p.pain = [...new Set([...(p.pain || []), b.dataset.painto])]; p.painSince = { ...(p.painSince || {}), [b.dataset.painto]: p.painSince?.[b.dataset.painto] || Date.now() }; reportPain(S, b.dataset.painto, Date.now()); persist(); closeSheet();
+  if (flow) flow.items = (dayItems() || []).map(x => x[0]);
   renderToday(); bindPersonal();
-  toast(`${personal.PAIN[b.dataset.painto].label}: the app works around it and checks in with you in a few days.`);
+  // 27 Dec 2026 (QK approved the flow): the safety questions come before the next set. A warning sign stops the session.
+  const carryOn = () => { if (flow) nextInFlow(); toast(`${personal.PAIN[b.dataset.painto].label}: the app works around it and checks in with you in a few days.`); };
+  if (!painCheckGuard(carryOn)) carryOn();
 });
 
 // Weak points on the Progress tab: what QK will add next month, and why.
@@ -8798,7 +8812,7 @@ document.addEventListener('click', e => {
   } else if (kind === 'heard') {
     // Something they said in chat or by voice (js/care.js): a pain, an event, a bad night.
     const r = care.answerHeard(S, a, v, now), h = (S.care?.heard || []).find(x => x.id === a), label = care.AREAS[h?.key]?.label || 'it';
-    if (r.workAround && personal.PAIN[r.workAround] && !(p.pain || []).includes(r.workAround)) { p.pain = [...(p.pain || []), r.workAround]; p.painSince = { ...(p.painSince || {}), [r.workAround]: now }; }
+    if (r.workAround && personal.PAIN[r.workAround] && !(p.pain || []).includes(r.workAround)) { p.pain = [...(p.pain || []), r.workAround]; p.painSince = { ...(p.painSince || {}), [r.workAround]: now }; reportPain(S, r.workAround, now); }
     if (r.doctor) { toast(`Please get your ${label} checked by a doctor.`); say(`That sounds like more than a niggle. Please get your ${label} checked by a doctor.`, { priority: 'high' }); }
     else if (r.rehab) { toast(`Let's work on your ${label}: start a rehab plan.`); say(`Let's work on your ${label} with a rehab plan.`, { priority: 'high' }); if (!S.rehab?.active) setTimeout(() => tab('rehab'), 400); }
     else if (h?.kind === 'pain') toast(v === 'better' ? 'Good to hear.' : `OK. QK asks again in a few days.`);
@@ -9973,6 +9987,10 @@ function runTechniqueHTML(r) {
 }
 // The running sheet, plan picker, gait add-ons, re-check, drills library and sprint check live in js/run-ui.js (lazy).
 let runUI = null;
+// Safety questions for anyone who says something hurts (js/pain-check-ui.js, 27 Dec 2026).
+PCU.initPainCheck({ S: () => S, ctx: () => painCtx(), persist: () => persist(), openSheet: h => openSheet(h), closeSheet: () => closeSheet(), toast: t => toast(t), stop: (level, hits) => showStop(level, hits),
+  render: () => { try { renderToday(); } catch (e) { console.warn('pain check', e); } },
+  warn: (level, hits) => { S.rehab ||= {}; if (recordWarning(S.rehab, level, hits, { where: 'start' })) { syncJointUrgent(S, Date.now()); try { renderRehab(); } catch { /* not drawn yet */ } } } });
 const runUi = () => (runUI ||= import('./run-ui.js').then(m => { m.initRunUi({ S, runGuard: () => runGuardCtx(), persist: () => persist(), toast: m2 => toast(m2), openSheet, closeSheet, tab: id => tab(id), startLive, isAthlete,
   sportName: id => scenes.SPORTS.find(x => x.id === id)?.name, renderToday: () => renderToday(), DEMO, setGaitMode: m2 => { gaitMode = m2; $$('[data-gmode]').forEach(x => x.classList.toggle('on', x.dataset.gmode === m2)); } }); return m; }));
 const renderRun = () => runUi().then(m => m.renderRun()).catch(e => { console.warn('running', e); toast('Running could not open. Try again.'); });
