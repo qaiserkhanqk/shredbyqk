@@ -22,6 +22,19 @@ ok('a normal night keeps the old shape (no split or nap fields)', normal['2026-1
 const twoSrc = summ([piece(T(12, 23), T(13, 3), 'watch'), piece(T(13, 6), T(13, 9), 'ring')]);
 ok('blocks from two different devices are never added together', !twoSrc['2026-12-12']?.splitMin, twoSrc);
 
+{ // 27 Dec 2026: stages are kept beside the hours, never in place of them.
+  const st = (stage, a, b, src) => ({ ...piece(a, b, src), stage }), full = [st('core', T(12, 23), T(13, 3)), st('deep', T(13, 3), T(13, 4)), st('rem', T(13, 4), T(13, 6)), st('awake', T(13, 6), T(13, 6, 20)), st('core', T(13, 6, 20), T(13, 7))];
+  const n = summ(full)['2026-12-12'], plain = summ(full.map(x => (x.stage === 'awake' ? x : { ...x, stage: 'asleep' })))['2026-12-12'];
+  ok('stages: deep, REM and light minutes, time awake left out', n?.stages?.deep === 60 && n.stages.rem === 120 && n.stages.light === 280, n);
+  ok('stages: the hours asleep are the same with and without them', n.asleepMin === plain.asleepMin && n.asleepMin === 460 && !('stages' in plain), [n, plain]);
+  const half = summ([st('asleep', T(12, 23), T(13, 5)), st('deep', T(13, 5), T(13, 6)), st('rem', T(13, 6), T(13, 7))])['2026-12-12'];
+  ok('stages: a night only partly staged shows none', half?.asleepMin === 480 && !half.stages, half);
+  const two = summ([...full, ...full.map(x => ({ ...x }))])['2026-12-12'];
+  ok('stages: the same night sent twice is counted once', two?.stages?.deep === 60 && two.asleepMin === 460, two);
+  const day = { health: { data: { nights: { '2026-12-12': n } } } }, SC = await import('../js/sleep-core.js'), last = SC.nights(day, { now: T(13, 12) }).at(-1);
+  ok('stages: reach the Sleep screen for the device\'s own night', last.src === 'recorded' && last.stages?.deep === 60, last);
+  SC.saveNight(day, last.day, { bed: '23:00', wake: '07:00', hours: '6' }, { now: T(13, 12) });
+  ok('stages: not shown beside hours the person typed over them', !SC.nights(day, { now: T(13, 12) }).at(-1).stages, SC.nights(day, { now: T(13, 12) }).at(-1)); }
 const NOW = T(13, 12), base = {}; for (let d = 1; d <= 30; d++) { const k = new Date(Date.UTC(2026, 10, 12 + d)).toISOString().slice(0, 10); if (k < '2026-12-12') base[k] = { asleepMin: 420, source: 'watch', sourceName: 'Apple Watch' }; }
 const S = n => ({ profile: { sex: 'female', age: 35 }, health: { data: { nights: { ...base, '2026-12-12': n } } } });
 const sig = s => BS.gather(s, { now: NOW }).signals?.sleep || BS.gather(s, { now: NOW }).sleep;

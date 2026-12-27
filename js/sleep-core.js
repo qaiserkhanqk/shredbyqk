@@ -128,7 +128,7 @@ function deviceNights(S, now) {
     const tz = fin(n.tz) ? n.tz : undefined, day = DIN.localDay(end, tz);
     if (day < label || day > DIN.addDay(label, 1)) continue;
     const c = out.get(day); if (c && h <= c.h) continue;
-    out.set(day, { h, bedMin: fin(start) && start < end ? clockOf(start, tz) : null, wakeMin: clockOf(end, tz), source: n.sourceName || n.source || null, napMin: +n.napMin || 0, splitMin: +n.splitMin || 0 });
+    out.set(day, { h, bedMin: fin(start) && start < end ? clockOf(start, tz) : null, wakeMin: clockOf(end, tz), source: n.sourceName || n.source || null, napMin: +n.napMin || 0, splitMin: +n.splitMin || 0, stages: n.stages || null });
   }
   return out;
 }
@@ -147,6 +147,7 @@ export function nights(S, { now = Date.now(), days = RULES.listDays, to = DIN.lo
     const tb = parseClock(t?.bed), tw = parseClock(t?.wake), typedWon = t && d && d.src !== 'recorded' && d.at === t.at && tb != null && tw != null;
     if (typedWon) Object.assign(row, { bedMin: tb, wakeMin: tw, timesFrom: 'typed' });
     else if (dn && d?.recordedH != null && dn.bedMin != null) Object.assign(row, { bedMin: dn.bedMin, wakeMin: dn.wakeMin, timesFrom: 'device' });
+    if (dn?.stages && d?.src === 'recorded' && !dn.splitMin) row.stages = dn.stages; // the device's own night only: never beside typed hours
     row.disagree = row.recordedH != null && row.reportedH != null && Math.abs(row.recordedH - row.reportedH) >= RULES.disagreeH;
     out.push(row);
   }

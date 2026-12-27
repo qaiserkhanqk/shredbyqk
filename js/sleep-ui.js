@@ -67,6 +67,16 @@ function formHTML(S, rows, today) {
   </div>`;
 }
 
+/** Last recorded night's stages as one bar (27 Dec 2026). The device's estimate, shown as it is: no score, no advice. */
+function stagesHTML(rows, today) {
+  const r = rows.find(x => x.day === today && x.stages); if (!r) return '';
+  const parts = [['deep', 'Deep'], ['rem', 'REM'], ['light', 'Light']].filter(([k]) => r.stages[k] > 0), sum = parts.reduce((a, [k]) => a + r.stages[k], 0);
+  return `<div class="card stack" id="slStages"><div><span class="eyebrow">Sleep stages</span></div>
+    <div class="sl-stages" aria-hidden="true">${parts.map(([k]) => `<i class="${k}" style="flex:${(r.stages[k] / sum).toFixed(3)}"></i>`).join('')}</div>
+    <div class="sl-stage-key">${parts.map(([k, name]) => `<span><i class="${k}" aria-hidden="true"></i>${name} <b>${esc(C.fmtDur(r.stages[k] / 60))}</b></span>`).join('')}</div>
+    <p class="muted small" style="margin:0">Estimated by your device.</p></div>`;
+}
+
 function weekHTML(S, now) {
   const w = C.weekSummary(S, { now }), adult = C.ageLine(w.usual, ageNow(S.profile, now), S.profile?.ageBand === 'under18'), long = C.persistentLine(S, { now });
   const take = I.takeaway(w), owedLine = I.owedLine(w.rows, w.usual);
@@ -124,7 +134,7 @@ export function renderSleep() {
   const S = ctx.S, now = Date.now(), today = localDay(now), rows = C.nights(S, { now });
   const none = !rows.some(r => r.h != null);
   root.innerHTML = (none ? `<div class="card stack" id="slEmpty"><b>No nights yet</b><p class="small" style="margin:0">Add last night below: bed time, wake time, Save. Or connect a watch, ring or band under Me and your nights arrive by themselves.</p></div>` : '')
-    + formHTML(S, rows, today) + (none ? '' : shortHTML(S, now) + weekHTML(S, now) + listHTML(rows, today, C.refHours(ageNow(S.profile, now), S.profile?.ageBand === 'under18'))) + heartHTML(S, now) + aboutHTML();
+    + formHTML(S, rows, today) + (none ? '' : shortHTML(S, now) + stagesHTML(rows, today) + weekHTML(S, now) + listHTML(rows, today, C.refHours(ageNow(S.profile, now), S.profile?.ageBand === 'under18'))) + heartHTML(S, now) + aboutHTML();
 }
 
 function onInput(e) {

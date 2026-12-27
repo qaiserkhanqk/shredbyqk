@@ -3345,6 +3345,9 @@ html[data-qk-theme="studio"] #calm:has(#calmNow) .st-cta[data-st=gap-act] {
 .sl-head { display: block; margin-top: 4px; font: 700 1.35rem/1.2 var(--f-display); }
 .sl-lines { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
 .sl-note { border-left: 2px solid var(--warn); padding-left: 10px; }
+.sl-stages { display: flex; gap: 3px; height: 14px; } .sl-stages i { border-radius: 4px; min-width: 4px; }
+.sl-stage-key { display: flex; flex-wrap: wrap; gap: 8px 18px; } .sl-stage-key span { display: inline-flex; align-items: center; gap: 6px; } .sl-stage-key i { width: 10px; height: 10px; border-radius: 3px; }
+.sl-stages .deep, .sl-stage-key .deep { background: var(--info); } .sl-stages .rem, .sl-stage-key .rem { background: var(--accent); } .sl-stages .light, .sl-stage-key .light { background: var(--good); }
 .sl-chart, .sl-spark { width: 100%; height: auto; display: block; }
 .sl-bar { fill: var(--accent); } .sl-bar.reported { fill: var(--info); } .sl-bar.corrected { fill: var(--good); }
 .sl-gap { fill: none; stroke: var(--line-strong); stroke-dasharray: 3 3; }

@@ -88,6 +88,15 @@ const BANNED = /\b(accurate|accuracy|validated|diagnos(e|es|ed|ing)|treat(s|ed|i
     const wk = await text('#slLines');
     check('the week: 5 of 7 nights, an average, times with their spread, the missing nights named', /5 of the last 7 nights/.test(wk) && /Average \d h \d\d min a night/.test(wk) && /Bed time around \d\d:\d\d, give or take \d+ min/.test(wk) && /No record: /.test(wk) && /never guessed/.test(wk), wk);
     check('the week card says it is separate from the Recovery number', /separate from your weekly Recovery number/.test(await text('#slWeek')));
+    // 27 Dec 2026: sleep stages, only for a night the device staged.
+    check('no stages recorded: no stages card', !(await p.$('#slStages')));
+    await p.evaluate(async () => { const S = window.__shred.S, SC = await import('/js/sleep-core.js'); window.__keepNights = JSON.stringify(S.health.data.nights); window.__keepLog = JSON.stringify(S.sleepLog || null);
+      const d = new Date(), end = +new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 1), start = end - 7 * 36e5, l = new Date(start - 12 * 36e5), k = `${l.getFullYear()}-${String(l.getMonth() + 1).padStart(2, '0')}-${String(l.getDate()).padStart(2, '0')}`;
+      if (S.sleepLog?.nights) for (const x of SC.nights(S).filter(r => r.today)) delete S.sleepLog.nights[x.day];
+      S.health.data.nights[k] = { asleepMin: 400, start, end, source: 'w', sourceName: 'Apple Watch', stages: { deep: 60, rem: 100, light: 240 } };
+      const U = await import('/js/sleep-ui.js'); U.renderSleep(); });
+    check('stages: one bar and three plain lines, called an estimate', await p.evaluate(() => { const e = document.querySelector('#slStages'); return !!e && e.querySelectorAll('.sl-stages i').length === 3 && /Deep 1 h/.test(e.textContent) && /REM 1 h 40 min/.test(e.textContent) && /Light 4 h/.test(e.textContent) && /Estimated by your device/.test(e.textContent); }), await p.evaluate(() => document.querySelector('#slStages')?.textContent || 'no card'));
+    await p.evaluate(async () => { const S = window.__shred.S; S.health.data.nights = JSON.parse(window.__keepNights); const l = JSON.parse(window.__keepLog); if (l) S.sleepLog = l; (await import('/js/sleep-ui.js')).renderSleep(); });
     check('chart: one slot per night, empty slots for nights with no record', await p.evaluate(() => document.querySelectorAll('#slNights .sl-bar').length + document.querySelectorAll('#slNights .sl-gap').length === 14 && document.querySelectorAll('#slNights .sl-gap').length === 9));
     const hr = await text('#slRhr'), hv = await text('#slHrv');
     check('resting heart rate: latest, last 7 days against the weeks before, gaps stated', /Latest 57 bpm/.test(hr) && /Last 7 days about 57 bpm; the 3 weeks before, about 54 bpm/.test(hr) && /have no reading and are left empty/.test(hr), hr);

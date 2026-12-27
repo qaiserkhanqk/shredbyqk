@@ -134,9 +134,23 @@ export function sleepSessions(samples, params = PARAMS) {
   }
   for (const s of out) {
     const total = span(s.pieces) - awakeIn(s);
-    s.asleepMin = Math.round(total / 60e3); s.night = nightLabel(s.start, s.tzOffsetMin); delete s.pieces; delete s.ids;
+    s.asleepMin = Math.round(total / 60e3); s.night = nightLabel(s.start, s.tzOffsetMin);
+    const st = stageMinutes(s, merged, awake); if (st) s.stages = st;
+    delete s.pieces; delete s.ids;
   }
   return out;
+}
+/**
+ * 27 Dec 2026 (best-app gaps): minutes of deep, REM and light sleep as the device recorded them, for show only. Nothing in
+ * the app decides anything from these, and asleepMin above is worked out exactly as before. Left out (null) when the device
+ * gave no stages, or when they do not add up to the hours in use (within 10%, [J]), so a half-staged night is never shown.
+ */
+function stageMinutes(s, merged, awake) {
+  const up = merged(awake.filter(w => w.source === s.source && w.end > s.start && w.start < s.end));
+  const mins = k => merged(s.pieces.filter(p => p.stage === k)).reduce((a, [x, y]) => a + (y - x) - up.reduce((b, [u, v]) => b + Math.max(0, Math.min(y, v) - Math.max(x, u)), 0), 0) / 60e3;
+  const deep = Math.round(mins('deep')), rem = Math.round(mins('rem')), light = Math.round(mins('core'));
+  if (!(deep + rem > 0) || !(s.asleepMin > 0) || Math.abs(deep + rem + light - s.asleepMin) > s.asleepMin * 0.1) return null;
+  return { deep, rem, light };
 }
 /** One sleep per night: the longest, from the source with the most asleep time that night (sources are never added up). */
 export function mainSleeps(sessions) {
@@ -169,6 +183,7 @@ export function summariseHealth(samples) {
     const others = all.filter(o => o !== s && o.night === s.night && o.source === s.source && o.asleepMin > 0 && !(o.start === s.start && o.end === s.end));
     const split = others.filter(o => o.asleepMin >= 90).reduce((a, o) => a + o.asleepMin, 0), nap = others.filter(o => o.asleepMin < 90).reduce((a, o) => a + o.asleepMin, 0);
     if (split) n.splitMin = split; if (nap) n.napMin = nap;
+    if (s.stages) n.stages = s.stages; // the main sleep only; shown on the Sleep screen, used by no rule
   }
   const group = (list, keyOf) => {
     const m = new Map();
