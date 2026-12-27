@@ -88,12 +88,13 @@ const db = await fresh(MIG);
   // 26 Dec 2026 (audit N1): five server-only tables came after this check was written (20261225_chat_claims.sql and
   // 20261225_ig_recipes.sql). They have row-level security on and no policy, on purpose. Before they were added to the
   // list, each was given a row and tried as a member, as a coach and signed out: nothing comes back and nothing goes in.
-  const SERVER_ONLY = ['chat_claims', 'ig_deliveries', 'ig_hits', 'ig_jobs', 'ig_pairs', 'join_attempts'];
+  // 27 Dec 2026: ai_usage (20261227_ai_usage.sql, the monthly AI limit) joins them and gets the same tries.
+  const SERVER_ONLY = ['ai_usage', 'chat_claims', 'ig_deliveries', 'ig_hits', 'ig_jobs', 'ig_pairs', 'join_attempts'];
   const SHARE = '00000000-0000-0000-0000-0000000000f1';
   await db.exec(`insert into public.ig_shares (sid, owner, src_type, via, at, updated_at, fp, state) values ('${SHARE}', '${A}', 'ig_reel', 'dm', 1, 1, 'made-up', 'received')`);
-  const ROW = { chat_claims: `(message_id, owner, expires_at) values ('made-up@', 'x', now())`, ig_deliveries: `(key, at_ms) values ('made-up@', 1)`, ig_hits: `(bucket, at_ms) values ('made-up@', 1)`,
+  const ROW = { ai_usage: `(client_id, day, kind, n) values ('${A}', current_date, 'photo', 1)`, chat_claims: `(message_id, owner, expires_at) values ('made-up@', 'x', now())`, ig_deliveries: `(key, at_ms) values ('made-up@', 1)`, ig_hits: `(bucket, at_ms) values ('made-up@', 1)`,
     ig_jobs: `(owner, sid, ver, at) values ('${A}', '${SHARE}', 1, 1)`, ig_pairs: `(code_hash, uid, expires_at, at) values ('made-up@', '${A}', 1, 1)`, join_attempts: `(uid) values ('${A}')` };
-  const COL = { chat_claims: 'owner', ig_deliveries: 'key', ig_hits: 'bucket', ig_jobs: 'state', ig_pairs: 'code_hash', join_attempts: 'uid' };
+  const COL = { ai_usage: 'n', chat_claims: 'owner', ig_deliveries: 'key', ig_hits: 'bucket', ig_jobs: 'state', ig_pairs: 'code_hash', join_attempts: 'uid' };
   for (const t of SERVER_ONLY) {
     await db.exec(`insert into public.${t} ${ROW[t].replaceAll('made-up@', 'server')}`);
     const all = async () => JSON.stringify(await rows(db, `select * from public.${t} order by 1`)), kept = await all(), got = [];

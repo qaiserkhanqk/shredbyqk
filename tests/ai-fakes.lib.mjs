@@ -16,8 +16,8 @@ export const wire = (provider, text, { inTok = 1000, outTok = 100, stop = null }
  * people: { id: profile row }; chats: [{ id, client_id, sender, body, created_at }]. ai(call, n) → a Response, an object
  * { text, ...wire options }, or a string; it may wait. on(call): sees every request before it is answered.
  */
-export function world({ people = {}, chats = [], off = [], ai = () => '{"reply":"Theek hai.","handover":false,"reason":""}', aiDelay = 0, claimsTable = true, on = null } = {}) {
-  const w = { people, chats, off: new Set(off), out: [], sb: [], claims: new Map(), nextId: 1000, writes: 0, flags: [] };
+export function world({ people = {}, chats = [], off = [], ai = () => '{"reply":"Theek hai.","handover":false,"reason":""}', aiDelay = 0, claimsTable = true, usageTable = true, on = null } = {}) {
+  const w = { used: new Map(), people, chats, off: new Set(off), out: [], sb: [], claims: new Map(), nextId: 1000, writes: 0, flags: [] };
   const wait = (ms, signal) => new Promise((res, rej) => { const t = setTimeout(res, ms), stop = () => { clearTimeout(t); rej(signal.reason || new DOMException('aborted', 'AbortError')); }; if (signal?.aborted) return stop(); signal?.addEventListener('abort', stop, { once: true }); });
   w.wait = wait;
   w.fetch = async (url, init = {}) => {
@@ -39,6 +39,14 @@ export function world({ people = {}, chats = [], off = [], ai = () => '{"reply":
       if (m === 'GET') return q.has('client_id') ? J(w.chats.filter(c => c.client_id === eq('client_id')).slice(-30).reverse()) : J([...w.chats].reverse());
       if (m === 'POST') { w.writes++; w.chats.push({ id: ++w.nextId, created_at: new Date().toISOString(), ...body }); return J(null, 201); }
       if (m === 'PATCH') { w.flags.push(body.flagged); return J(null); }
+    }
+    // 27 Dec 2026: the allowance (supabase/migrations/20261227_ai_usage.sql); the real one is tested in tests/ai-limits.pglite.mjs. w.used: 'id|kind' → { day, month }
+    if (p === '/rest/v1/rpc/ai_take' || p === '/rest/v1/rpc/ai_give_back') {
+      if (!usageTable) return J({}, 404);
+      if (new Headers(init.headers).get('apikey') !== SUPA.SUPABASE_SERVICE_ROLE_KEY) return J({}, 403);
+      const k = body.p_client + '|' + body.p_kind, c = w.used.get(k) || { day: 0, month: 0 }; w.used.set(k, c);
+      if (p.endsWith('give_back')) { if (c.day) { c.day--; c.month--; } return J(null); }
+      if (c.month >= body.p_month_cap) return J('month'); if (c.day >= body.p_day_cap) return J('day'); c.day++; c.month++; return J('ok');
     }
     if (p === '/rest/v1/chat_claims') {
       if (!claimsTable) return J({}, 404);

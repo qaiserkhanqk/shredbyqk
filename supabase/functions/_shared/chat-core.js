@@ -13,6 +13,7 @@ import { doseGate, contextOf, chatGuard } from '../../../js/supplements.js';
 import { isCrisis, isDistress } from '../../../js/muhammad-safety.js';
 import { accessDecision } from './ai-access.js'; // the one server rule for who may be sent to an outside AI (25 Dec 2026)
 import { routeFor, meter as sharedMeter, usageOf, makeClaims, runBounded, complexityOf } from './ai-policy.js';
+import { dbCounts, makeLimiter, limitReply, namesCoach, notCharged } from './ai-limits.js';
 import { callOnce, AiError, FORMATS, ANTHROPIC_VERSION, stopAfter } from './ai-call.js';
 
 // ---------- the supplement-dose gate ----------
@@ -33,6 +34,7 @@ export function supabaseDb(url, key, f = globalThis.fetch) {
   };
   return {
     ok: !!(base && key),
+    ...dbCounts(base, key, f), // aiTake, aiGiveBack: how much AI this client has used (27 Dec 2026)
     history: id => call(`/rest/v1/chats?client_id=eq.${id}&order=created_at.desc&limit=30&select=id,sender,body,created_at,flagged`).then(r => (r || []).reverse()),
     profile: id => call(`/rest/v1/profiles?id=eq.${id}&select=*`).then(r => r?.[0] || null),
     coach: id => id ? call(`/rest/v1/profiles?id=eq.${id}&select=id,name,assistant`).then(r => r?.[0] || null) : null,
@@ -280,14 +282,24 @@ export function makeChat({ env = () => undefined, fetch = (...a) => globalThis.f
       // No provider routed for chat (tools/ai-policy.mjs): the honest human fallback, never another company's key.
       if (!reason && !reply && !ai && !ROUTE.ok) reason = 'AI replies are not set up: QK replies himself';
       // 2. Otherwise ask the model, which can also hand over. It gets the parts of the app this message is about.
-      let usedModel = false;
+      let usedModel = false, limited = null;
+      // 27 Dec 2026 (QK's monthly limit): one is taken from the client's allowance just before anything is sent. Everything above
+      // (safety, handovers) and the phone's own answers cost nothing and are never counted. Practice mode is not counted either.
+      const limiter = typeof db.aiTake === 'function' && (ai || ROUTE.provider !== 'mock') ? makeLimiter({ env: get, counts: db, warn }) : null, taken = [];
+      const take = async kind => { if (!limiter) return { ok: true }; const t = await limiter.take(clientId, kind); if (t.ok) taken.push(kind); return t; };
+      if (!reason && !reply) {
+        const t = await take('chat');
+        if (!t.ok && t.why === 'count') reason = 'AI use could not be counted: QK replies himself';
+        else if (!t.ok && namesCoach(text, coachName)) reason = 'Asked for QK';
+        else if (!t.ok) { limited = t.why; reply = limitReply(langOf(text), t.why, coachName); }
+      }
       if (!reason && !reply) {
         // A knowledge question (supplements, trends, research) gets the evidence rules, and a live search when the AI can.
         // "Why?" questions about the app's own rules get those rules and their sources as grounding (js/knowledge.js).
         const facts = factsFor(text), research = isKnowledge(text) || (asksWhy(text) && !!facts), search = research && searchOn;
         // Routine or complex is decided here by counting, before anything is sent, and only the fixed code is recorded. With no
         // complex route named the routine model answers. Exactly one of the two is ever asked.
-        const c = complexityOf(text), complexOn = c.complex && !search && route('chat-complex').ok, task = complexOn ? 'chat-complex' : 'chat';
+        const c = complexityOf(text), complexOn = c.complex && !search && route('chat-complex').ok && (await take('complex')).ok, task = complexOn ? 'chat-complex' : 'chat';
         meter.reason?.(c.complex && !complexOn ? 'complex-route-off' : c.reason);
         const limit = deadlineMs ?? (complexOn ? COMPLEX_DEADLINE : CHAT_DEADLINE), stop = new AbortController();
         const stillOk = async () => { try { const [p, off] = await Promise.all([db.profile(clientId), db.paused(clientId)]); return accessDecision(p, 'chat', { now }).ok && !off; } catch { return false; } };
@@ -299,6 +311,7 @@ export function makeChat({ env = () => undefined, fetch = (...a) => globalThis.f
         let out = null;
         try { out = await within((ai || think)(prompt, { task, search, format: research ? 'research' : 'reply', signal: stop.signal, stillOk, complex: complexOn, feature: 'chat' }), search ? Math.max(limit, SEARCH_TIMEOUT + 2e3) : limit); }
         catch (e) {
+          if (notCharged(e)) await Promise.all(taken.splice(0).map(k => limiter.giveBack(clientId, k)));
           stop.abort(); // nothing is left running after the answer has been given up on
           if (e?.code === 'cancelled') reason = 'No longer allowed to use AI replies: QK replies himself';
           else if (['refusal', 'truncated', 'schema', 'malformed'].includes(e?.code)) reason = 'The AI gave no usable answer: QK replies himself';
@@ -323,7 +336,7 @@ export function makeChat({ env = () => undefined, fetch = (...a) => globalThis.f
         await db.flag(go.pending.map(m => m.id), reason);
         let body = handoverBody(text, reason, coachName, { country: profile.help?.country || profile.country });
         // A language we have no fixed words for (Pashto, Hindi, Punjabi…): the model translates; English if it can't.
-        if (langOf(text) === 'other' && !noAI && !noConsent && !/^No longer allowed/.test(reason) && accessDecision(await db.profile(clientId), 'chat-translate', { now }).ok && (ai || route('chat-translate').ok)) {
+        if (langOf(text) === 'other' && !noAI && !noConsent && !/^No longer allowed/.test(reason) && accessDecision(await db.profile(clientId), 'chat-translate', { now }).ok && (ai || route('chat-translate').ok) && (await take('translate')).ok) {
           const t = await within((ai || think)(translatePrompt(body, text), { task: 'chat-translate', format: 'translation', feature: 'chat-translate' }), CHAT_DEADLINE).catch(() => null);
           const words = readAnswer(typeof t === 'string' ? t : t?.text)?.reply; // checked again before it is saved: the yes may have gone while it was being written
           if (words && !replyGuard(words) && accessDecision(await db.profile(clientId), 'chat-translate', { now }).ok) body = words;
@@ -336,7 +349,7 @@ export function makeChat({ env = () => undefined, fetch = (...a) => globalThis.f
       reply = chatGuard(reply, suppGateFor(profile)).body; // no dose in a posted reply while eligibility is incomplete (20 Dec 2026)
       await db.post({ client_id: clientId, coach_id: coach.id, sender: 'assistant', body: reply });
       finished = true; meter.record({ feature: 'chat-answer', provider: 'local', localAnswers: usedModel ? 0 : 1, totalMs: clock() - t0 });
-      return { posted: true, kind: pre.reply ? 'safety' : 'reply', body: reply };
+      return { posted: true, kind: pre.reply ? 'safety' : limited ? 'limit' : 'reply', body: reply };
     } catch (e) { if (claimKey) { localClaims.release(claimKey); claimKey = null; } throw e; } // a failed try frees the message for the recovery worker
     finally {
       if (claimKey && finished) { localClaims.done(claimKey); if (typeof db.claimDone === 'function') db.claimDone(claimKey).catch(() => {}); }

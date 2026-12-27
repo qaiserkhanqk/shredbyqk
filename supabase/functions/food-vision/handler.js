@@ -14,6 +14,7 @@
 import CATALOGUE from '../_shared/catalogue.js';
 import { routeFor } from '../_shared/ai-policy.js';
 import { makeGate, denyBody, denyStatus } from '../_shared/ai-access.js';
+import { dbCounts, makeLimiter, notCharged } from '../_shared/ai-limits.js';
 import { STATIC_PHOTO, PHOTO_CONTEXT, STATIC_TEXT, TEXT_CONTEXT, thinkingConfig, geminiRequest, geminiAnswer, photoInputs, isPhoto, imageOf, menuPrompt, cleanMenu, schema, claudeRequest, claudeAnswer, CLAUDE_URL, CLAUDE_VERSION, MENU_SCHEMA, checkAnswer, sureEnough } from '../_shared/foodvision.js';
 
 const IDS = CATALOGUE.map(c => c.id);
@@ -59,6 +60,9 @@ export function makeHandler({ env, fetch = globalThis.fetch, now = () => Date.no
     if (list.length >= PER_MIN) { hits.set(who, list); return false; }
     list.push(now()); hits.set(who, list); return true;
   }
+
+  // How much AI each client may use a day and a month (27 Dec 2026, QK), counted in the database. No service key = cannot count = nothing is sent.
+  const limiter = makeLimiter({ env, counts: dbCounts(authUrl, env('SUPABASE_SERVICE_ROLE_KEY') || '', fetch) });
 
   async function gemini(model, body, timeoutMs) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
@@ -108,7 +112,7 @@ export function makeHandler({ env, fetch = globalThis.fetch, now = () => Date.no
       }
     }
   }
-  async function photo(q, still) {
+  async function photo(q, still, mayLook) {
     const route = ROUTES.photo, MODEL = route.model, FAST = route.provider === 'anthropic' ? MODEL : route.fast; // Claude: one small model; the first look thinks less, the second more
     const job = { route, still, stat: STATIC_PHOTO(CATALOGUE), text: PHOTO_CONTEXT(photoInputs(q)), image: q.image };
     const samples = ['fast', 'refine', 'auto'].includes(q.samples) ? q.samples : 'auto';
@@ -116,10 +120,11 @@ export function makeHandler({ env, fetch = globalThis.fetch, now = () => Date.no
       const a = await (FAST ? askOne(job, FAST, 12e3, true, true).catch(e => { if (e.withdrawn) throw e; return askOne(job, MODEL, route.timeoutMs, false); }) : askOne(job, MODEL));
       return { samples: [a], refine: !sureEnough(a) };
     }
-    const many = async k => { const all = await Promise.allSettled(Array.from({ length: k }, () => askOne(job, MODEL))); const gone = all.find(s => s.reason?.withdrawn); if (gone) throw gone.reason; return all.filter(s => s.status === 'fulfilled' && s.value).map(s => s.value); };
+    let free = true; // every read so far was turned away unread
+    const many = async k => { const all = await Promise.allSettled(Array.from({ length: k }, () => askOne(job, MODEL))); const gone = all.find(s => s.reason?.withdrawn); if (gone) throw gone.reason; free = free && all.every(s => s.status === 'rejected' && notCharged(s.reason)); return all.filter(s => s.status === 'fulfilled' && s.value).map(s => s.value); };
     let out = await many(samples === 'refine' ? 2 : 1);
-    if (samples === 'auto' && !(out.length && sureEnough(out[0]))) out = [...out, ...await many(2)];
-    if (!out.length) { const e = new Error('no answers'); e.status = 502; throw e; }
+    if (samples === 'auto' && !(out.length && sureEnough(out[0])) && await mayLook()) out = [...out, ...await many(2)];
+    if (!out.length) { const e = new Error('no answers'); e.status = 502; e.unbilled = free; throw e; }
     return { samples: out };
   }
   async function text(q, still) {
@@ -152,11 +157,14 @@ export function makeHandler({ env, fetch = globalThis.fetch, now = () => Date.no
     const may = await check(); let asked = Date.now();
     const still = async () => { if (Date.now() - asked < 250) return true; const ok = (await check()).ok; if (ok) asked = Date.now(); return ok; }; // a yes read a moment ago (250 ms) is not read twice
     if (!may.ok) return json(denyStatus(may), denyBody(may));
+    if (part === 'text' ? typeof q.text !== 'string' || !q.text.trim() : !isPhoto(q.image)) return json(400, { error: 'bad request' });
+    const kind = part === 'text' ? 'food-text' : part === 'photo' && q.samples === 'refine' ? 'look' : 'photo', left = await limiter.take(who, kind), used = [kind];
+    if (!left.ok) return left.why === 'count' ? json(502, { error: 'failed', fallback: 'search' }) : json(429, { error: 'limit', why: left.why, fallback: 'search' });
     try {
-      if (part !== 'text' && !isPhoto(q.image)) return json(400, { error: 'bad request' });
-      const out = part === 'text' ? await text(q, still) : part === 'menu' ? await menu(q) : await photo(q, still);
+      const out = part === 'text' ? await text(q, still) : part === 'menu' ? await menu(q) : await photo(q, still, async () => { const ok = (await limiter.take(who, 'look')).ok; if (ok) used.push('look'); return ok; });
       return (await check()).ok ? json(200, out) : json(403, { error: 'no consent', fallback: 'search' }); // withdrawn while it was being read: the answer is dropped
     } catch (e) {
+      if (notCharged(e)) for (const k of used) await limiter.giveBack(who, k);
       if (e.withdrawn) return json(403, { error: 'no consent', fallback: 'search' });
       if (e.bad) return json(400, { error: 'bad request' });
       const limited = e.status === 429 || e.status === 503;

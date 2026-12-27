@@ -195,6 +195,8 @@ Photos (and meal sentences or menu boards the phone couldn't read) go to a Supab
    `<Project URL>/functions/v1/food-vision` and the Snap button appears for signed-in clients.
 4. **Check it**: sign in on the app, snap a plate. The list to check should appear in a few seconds.
    Edge Functions → food-vision → Logs shows each call (never the key).
+   Run `supabase/migrations/20261227_ai_usage.sql` first: it counts each client's photos and AI chats against the monthly limits.
+   Without it no photo is read. The limits and how to change them: `docs/ai/SETTINGS.md`.
 
 A model named here must be on the approved list in `supabase/functions/_shared/ai-policy.js`, or the feature stays off.
 Optional secrets (backup only): `GEMINI_MODEL` (default `gemini-3.8-flash`, the double-check), `FAST_MODEL` (default

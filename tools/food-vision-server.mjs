@@ -43,6 +43,7 @@ import { STATIC_PHOTO, PHOTO_CONTEXT, STATIC_TEXT, TEXT_CONTEXT, schema, thinkin
 export { toGeminiSchema, checkAnswer, sureEnough } from '../supabase/functions/_shared/foodvision.js';
 import { answer as chatAnswer, speak, voiceOn, voiceAllowed, rewordFor, supabase } from './chat-assistant.mjs';
 import { makeGate, denyBody, denyStatus } from '../supabase/functions/_shared/ai-access.js';
+import { dbCounts, memoryCounts, makeLimiter, notCharged } from '../supabase/functions/_shared/ai-limits.js';
 import { routeFor, routeTable, meter } from './ai-policy.mjs';
 import { makeJobs } from './photo-jobs.mjs';
 import { TASK as REWORD_TASK } from '../js/summary-reword.js';
@@ -317,6 +318,19 @@ async function mayCall(req, res, who, feature, outside = !isMock(feature)) {
   meter.record({ feature, refused: 1 }); photoJobs.dropOwner(who);
   res.statusCode = denyStatus(d); res.end(JSON.stringify(denyBody(d))); return false;
 }
+// How much AI each signed-in client may use a day and a month (27 Dec 2026, QK): the same limits and the same count as the Supabase
+// functions. Without the service key (a practice server) the count is kept in memory. Practice answers are not counted.
+const LIMITER = makeLimiter({ env: k => process.env[k], counts: AUTH_URL && process.env.SUPABASE_SERVICE_ROLE_KEY ? dbCounts(AUTH_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, (...a) => fetch(...a)) : memoryCounts() });
+const counts = (who, feature) => !!who && !isMock(feature);
+/** Takes one from this client's allowance, or answers for them and returns false. */
+async function mayUse(res, who, feature, kind) {
+  if (!counts(who, feature)) return true;
+  const t = await LIMITER.take(who, kind); if (t.ok) return true;
+  res.setHeader('content-type', 'application/json'); res.statusCode = t.why === 'count' ? 502 : 429;
+  res.end(JSON.stringify(t.why === 'count' ? { error: 'failed', fallback: 'search' } : { error: 'limit', why: t.why, fallback: 'search' })); return false;
+}
+/** The AI company turned it away unread: the client gets that one back. */
+const giveBack = async (e, who, feature, kind) => { if (kind && counts(who, feature) && notCharged(e)) await LIMITER.giveBack(who, kind); };
 /** Asked again, from the profile itself, before every later try and before an answer is handed back. */
 const stillFor = (req, who, feature) => async () => (isMock(feature) || (who === null && UNSIGNED_OK) ? true : who !== null && (await ACCESS.check(who, tokenOf(req), feature, { fresh: true })).ok);
 const sendIfStill = async (res, still, out) => { if (await still()) return res.end(JSON.stringify(out)); res.statusCode = 403; return res.end('{"error":"no consent","fallback":"search"}'); };
@@ -402,13 +416,15 @@ export const server = http.createServer(async (req, res) => {
     if (!VOICE_ON()) { res.statusCode = 501; return res.end('{"error":"off","fallback":"search"}'); }
     const id = who || req.socket.remoteAddress;
     if (!allow('vparse:' + id, Date.now(), 1) || !dailyAllow(id)) { res.statusCode = 429; res.setHeader('Retry-After', '30'); return res.end('{"error":"busy","fallback":"search"}'); }
+    let used = null;
     try {
       let q; try { q = JSON.parse(body || '{}'); } catch { throw new ClaudeFoodError('bad-image', 400, 'bad request'); }
       if (typeof q.text !== 'string' || !q.text.trim()) throw new ClaudeFoodError('bad-image', 400, 'bad request');
       if (!(await mayCall(req, res, who, 'food-voice-parse', VOICE_ROUTE.provider !== 'mock'))) return;
+      if (!(await mayUse(res, who, 'food-voice-parse', 'food-text'))) return; used = 'food-text';
       const out = await voiceParse(q.text.slice(0, 400), Array.isArray(q.shortlist) ? q.shortlist : []);
       return await sendIfStill(res, stillFor(req, who, 'food-voice-parse'), out);
-    } catch (e) { const [code, j] = failure(e); res.statusCode = code; return res.end(JSON.stringify(j)); }
+    } catch (e) { await giveBack(e, who, 'food-voice-parse', used); const [code, j] = failure(e); res.statusCode = code; return res.end(JSON.stringify(j)); }
   }
   // Menu board: { image, item } → { kcal } read off a photo of the menu (UAE menus must show calories).
   // { image, all: true } → { place, items: [{ name, price, kcal, section }] }: the whole menu, for a client sharing it with QK.
@@ -423,8 +439,9 @@ export const server = http.createServer(async (req, res) => {
       const q = JSON.parse(body || '{}');
       if (typeof q.image !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(q.image)) throw new Error('bad request');
       if (!(await mayCall(req, res, who, 'food-menu'))) return;
+      if (!(await mayUse(res, who, 'food-menu', 'photo'))) return;
       return await sendIfStill(res, stillFor(req, who, 'food-menu'), q.all ? await readFullMenu(q.image) : await readMenu(q.image, typeof q.item === 'string' ? q.item.slice(0, 80) : ''));
-    } catch (e) { console.error('menu:', e.message); res.statusCode = e.message === 'bad request' ? 400 : 502; return res.end(JSON.stringify({ error: e.message === 'bad request' ? 'bad request' : 'failed' })); }
+    } catch (e) { await giveBack(e, who, 'food-menu', 'photo'); console.error('menu:', e.message); res.statusCode = e.message === 'bad request' ? 400 : 502; return res.end(JSON.stringify({ error: e.message === 'bad request' ? 'bad request' : 'failed' })); }
   }
   // Nutrition label: { image } → the numbers printed on the pack, for a food the client saves as their own.
   if (req.method === 'POST' && req.url.startsWith('/food-label')) {
@@ -438,8 +455,9 @@ export const server = http.createServer(async (req, res) => {
       const q = JSON.parse(body || '{}');
       if (typeof q.image !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(q.image)) throw new Error('bad request');
       if (!(await mayCall(req, res, who, 'food-label'))) return;
+      if (!(await mayUse(res, who, 'food-label', 'photo'))) return;
       return await sendIfStill(res, stillFor(req, who, 'food-label'), await readLabel(q.image));
-    } catch (e) { console.error('label:', e.message); res.statusCode = e.message === 'bad request' ? 400 : 502; return res.end(JSON.stringify({ error: e.message === 'bad request' ? 'bad request' : 'failed' })); }
+    } catch (e) { await giveBack(e, who, 'food-label', 'photo'); console.error('label:', e.message); res.statusCode = e.message === 'bad request' ? 400 : 502; return res.end(JSON.stringify({ error: e.message === 'bad request' ? 'bad request' : 'failed' })); }
   }
   if (req.method !== 'POST' || !/^\/food-(vision|text)/.test(req.url)) { res.statusCode = 404; return res.end(); }
   if (offFor(res, routeOn(req.url.startsWith('/food-text') ? 'food-text' : 'food-photo'))) return;
@@ -456,11 +474,12 @@ async function handle(req, res) {
   if (who === false) { res.statusCode = 401; return res.end('{"error":"sign in"}'); }
   const id = who || req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
   if (!allow(id) || (FOOD_ROUTE.provider === 'anthropic' && !dailyAllow(id))) { res.statusCode = 429; res.setHeader('Retry-After', '30'); return res.end('{"error":"busy","fallback":"search"}'); }
+  const what = req.url.startsWith('/food-text') ? 'food-text' : 'food-photo'; let used = null;
   try {
     let q; try { q = JSON.parse(body); } catch { throw new Error('bad request'); }
     if (!q || typeof q !== 'object') throw new Error('bad request');
     let samples;
-    if (req.url.startsWith('/food-text')) { if (typeof q.text !== 'string' || !q.text.trim()) throw new Error('bad request'); if (!(await mayCall(req, res, who, 'food-text'))) return; samples = await understand(q, stillFor(req, who, 'food-text')); }
+    if (req.url.startsWith('/food-text')) { if (typeof q.text !== 'string' || !q.text.trim()) throw new Error('bad request'); if (!(await mayCall(req, res, who, 'food-text'))) return; if (!(await mayUse(res, who, what, 'food-text'))) return; used = 'food-text'; samples = await understand(q, stillFor(req, who, 'food-text')); }
     else {
       // The second check of a photo this server already has: { job } instead of the photo again (tools/photo-jobs.mjs).
       // The id works once, for the account that sent the photo, for two minutes. Gone or not theirs: 410, and the app
@@ -477,6 +496,8 @@ async function handle(req, res) {
       const size = imageSize(Buffer.from(q.image.slice(q.image.indexOf(',') + 1, 200000), 'base64'));
       if (size && Math.max(size.w, size.h) > MAX_SIDE) throw new Error('bad request');
       if (!(await mayCall(req, res, who, 'food-photo'))) return;
+      const kind = q.samples === 'refine' ? 'look' : 'photo'; if (!(await mayUse(res, who, what, kind))) return; used = kind;
+      if (!['fast', 'refine'].includes(q.samples) && counts(who, what) && !(await LIMITER.take(who, 'look')).ok) q.samples = 'fast'; // no second looks left
       try {
         samples = await recognise(q, stillFor(req, who, 'food-photo'));
         // Unsure quick read: keep the photo in memory for the second check so the phone need not upload it again.
@@ -486,7 +507,7 @@ async function handle(req, res) {
     res.setHeader('content-type', 'application/json');
     await sendIfStill(res, stillFor(req, who, req.url.startsWith('/food-text') ? 'food-text' : 'food-photo'), Array.isArray(samples) ? { samples } : samples); served++;
   } catch (e) {
-    failed++;
+    failed++; await giveBack(e, who, what, used);
     // Never echo internal or provider error text to the caller. fallback:"search" = offer manual search.
     const [code, j] = failure(e);
     res.statusCode = code; if (code === 503) res.setHeader('Retry-After', '10');
