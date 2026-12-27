@@ -16,6 +16,7 @@ let moving = null; // the easy-movement timer on Home: { session, startedAt, tim
 let changing = false; // 19 Dec 2026 (journey brief F1): the minute chips wait behind Change; no second duration prompt
 
 export function current() {
+  if (!ctx) return null; // Home can be drawn before this part is set up
   const S = ctx.S(), saved = S.qkToday?.day === today() ? S.qkToday : null;
   return live?.day === today() ? live : saved;
 }

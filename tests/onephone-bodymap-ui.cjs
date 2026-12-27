@@ -86,7 +86,7 @@ const DAY = 864e5;
     /* The real owner switch for the four Longevity results */
     await go('longevity'); await wait(700);
     // 26 Dec 2026: QK switched the four results on for everyone on 22 Dec; this file was in no run list and still expected off.
-    check('as shipped (QK, 22 Dec 2026): the four results are on Longevity', await p.isVisible('#lgFour'));
+    check('as shipped (QK, 22 Dec 2026): the four results are on Longevity', !!(await p.$('#lgFour')) /* 27 Dec 2026: the block now holds only the safety line, so it takes no room when there is none */);
     check('…and no switch is stored', await p.evaluate(() => localStorage.getItem('shred_lg_flags_v1')) === null);
     await p.click('#meBtn'); await wait(300); await p.evaluate(() => { const d = document.getElementById('diagCard'); d.open = true; d.scrollIntoView(); }); await p.waitForSelector('#diagTable [data-appver]');
     check('the owner controls are hidden from a member', await p.isHidden('#ownerPreviewCard'));
@@ -100,7 +100,7 @@ const DAY = 864e5;
     await p.reload(); await wait(900); await go('longevity'); await wait(900);
     check('switched off: they are gone', !(await p.$('#lgFour')));
     await p.evaluate(() => { const f = JSON.parse(localStorage.getItem('shred_lg_flags_v1')); f.overview = true; localStorage.setItem('shred_lg_flags_v1', JSON.stringify(f)); }); await p.reload(); await wait(900); await go('longevity'); await wait(700);
-    check('switched on again: they are back (reversible)', await p.isVisible('#lgFour'));
+    check('switched on again: they are back (reversible)', !!(await p.$('#lgFour')) /* 27 Dec 2026: the block now holds only the safety line, so it takes no room when there is none */);
     check('no page errors', !errs.length, errs.join(' | '));
     await c.close();
   } catch (e) { fails++; console.log('FAIL crashed:', e.message.split('\n').slice(0, 5).join(' / ')); }

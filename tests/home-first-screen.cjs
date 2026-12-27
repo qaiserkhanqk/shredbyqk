@@ -42,7 +42,8 @@ const SECONDARY = ['moodHome', 'chatCard', 'bpHome', 'readyCard', 'homeWeigh', '
     const sec = SEC.map(id => q('#' + id)).filter(el => vis(el) && !(fold && fold.contains(el))).map(el => el.id);
     return {
       primaries: primaries.map(e => e.id), above, primTop: prim ? Math.round(prim.getBoundingClientRect().top + scrollY) : null, btnBottom: btn ? Math.round(btn.getBoundingClientRect().bottom + scrollY) : null,
-      btnText: btn?.textContent.trim() || null, why: (q('#tcWhy')?.textContent || '').trim(), whyShown: vis(q('#tcWhy')),
+      btnText: btn?.textContent.trim() || null, why: (q('#tcWhy')?.textContent || '').trim(), whyShown: vis(q('#tcWhy')) || /rest day/i.test(q('#tcEyebrow')?.textContent || ''), rest: q('#tcLine')?.textContent.trim() || '', // 27 Dec 2026: on a rest day the heading and line already say it, so it is not said twice
+     
       score: (q('#scoreCard')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160), scoreShown: vis(q('#scoreCard')), sec,
     };
   }, SEC);
@@ -62,7 +63,7 @@ const SECONDARY = ['moodHome', 'chatCard', 'bpHome', 'readyCard', 'homeWeigh', '
         // the button is one short scroll away.
         if (h >= 800) check(`${w}×${h} new member: the primary button is on the first screen`, s.btnBottom != null && s.btnBottom <= h - 56, `${s.btnText} bottom ${s.btnBottom}`); // 56: tab bar
         else check(`${w}×${h} new member: the primary card starts on the first screen (changed 19 Dec 2026)`, s.primTop != null && s.primTop <= h - 96, `${s.btnText} card top ${s.primTop}`);
-        check(`${w}×${h} new member: the action says why`, s.whyShown && s.why.length > 5, s.why);
+        check(`${w}×${h} new member: the action says why`, s.whyShown && (s.why.length > 5 || s.rest.length > 5), s.why);
         check(`${w}×${h} new member: every score is on Home, "+" for unknown, never a 0`, s.scoreShown && ['Fitness Age', 'Biological Age', 'Metabolic', 'Recovery', 'Sleep', 'Nutrition', 'Workout', 'Brain'].every(x => s.score.includes(x)) && !/\b0\b/.test(s.score), s.score); // 26 Dec 2026, deliberate (QK: all scores on the home page)
         check(`${w}×${h} new member: at most one secondary update outside "More for today"`, s.sec.length <= 1, JSON.stringify(s.sec));
         await c.close();

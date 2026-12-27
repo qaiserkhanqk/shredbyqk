@@ -64,7 +64,7 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
     check('the full sign-up: 14 taps on the physical route (11 + gender, health, safety)', counts.full === 14, counts.full);
     // 20 Dec 2026: still 7 taps, now with the limit answered instead of skipped: start, About you, goal area, goal,
     // "No limits", the week's Next, Done (one screen fewer: Lifestyle's work, experience and shifts are not asked).
-    check('the short path is shorter (10 taps: start, gender, About you, goal area, goal, limits answered, week, health, safety, Done)', counts.short === 10 && counts.short < counts.full, counts.short);
+    check('the short path is shorter (9 taps: start, gender, About you, main goal, "No, that\'s all", week, health, safety, Done; 27 Dec 2026, was 10)', counts.short === 9 && counts.short < counts.full, counts.short);
     check('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   } catch (e) { check('run completed', false, e.stack); }
   await b.close();

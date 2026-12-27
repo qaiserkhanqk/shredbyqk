@@ -41,7 +41,7 @@ const D = 864e5;
     check('the circuit uses the level-1 time', /2 rounds × 30 s/.test(await text('#rehabActive')));
     check('the "talk to your doctor or physio before starting if…" card is there', /Talk to your doctor or physio before starting if/.test(await text('#progSafety')));
     check('the walking plan card sits on the programme', await p.isVisible('#walkCard #walkPlan'));
-    await p.evaluate(D => { const a = window.__shred.S.rehab.active, now = Date.now(); a.startedAt = a.phaseStartedAt = now - 10 * D;
+    await p.evaluate(D => { const a = window.__shred.S.rehab.active, now = Date.now(); a.startedAt = a.phaseStartedAt = a.evidenceFrom = now - 10 * D; /* 27 Dec 2026: results count from evidenceFrom, so a back-dated start moves it too */
       a.checkins = [{ at: now - 8 * D, during: 2, nextMorning: 1 }, { at: now - 5 * D, during: 2, nextMorning: 1 }]; window.__shred.renderRehab(); }, D);
     await p.waitForTimeout(400);
     check('after two settled sessions: session 3, level 3, a new topic, longer circuit time', /Class session 3 of 12/.test(await text('#classCard')) && /Level 3/.test(await text('#classCard')) && /Hurt and harm/.test(await text('#classCard')) && /2 rounds × 60 s/.test(await text('#rehabActive')));

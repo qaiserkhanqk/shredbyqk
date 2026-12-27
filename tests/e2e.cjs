@@ -279,8 +279,9 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('#rfCant');
   check("rehab: \"couldn't do it\" is written to the programme log", /couldn't do the movement/.test(await p.textContent('#rehabActive')));
   await go('train'); // the next-step card lives in Training (2026-12-04)
-  check('today: next step is the rehab session', /Rehab · phase 1/.test(await p.textContent('#nextEyebrow')) && /Start rehab/.test(await p.textContent('#nextCta')), await p.textContent('#nextEyebrow'));
-  await p.click('#nextBtn'); await p.click('#endPlan'); await p.click('#endYes');
+  // 27 Dec 2026 (QK approved the flow): this person already did today's rehab, so Training no longer sends them back to it. Was: "Start rehab".
+  check('today: rehab done today is not asked for again', /Done today/.test(await p.textContent('#nextEyebrow')) && !/Start rehab/.test(await p.textContent('#nextCta')), await p.textContent('#nextEyebrow'));
+  await go('rehab'); await p.click('#endPlan'); await p.click('#endYes');
   // 6b. Camera movement check (knee): every step skipped, so the plan shows what was skipped and starts the general programme.
   await p.click('[data-area=Knee]'); await p.click('[data-screen=Knee]');
   check('movement check: safety screen has no "diagnosed?" question', !(await p.$('#flagList [data-i=dx]')));

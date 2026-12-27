@@ -42,9 +42,9 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
       for (let i = 0; i < 6; i++) await p.evaluate(() => document.querySelector('#obMake').click());
       await about(p); await p.evaluate(() => { for (let i = 0; i < 6; i++) document.querySelector('#aboutNext').click(); });
       check('rapid taps before the app: one question on screen', (await steps(p)).length === 1, await steps(p));
-      await p.evaluate(() => { for (let i = 0; i < 5; i++) document.querySelector('#obAreas [data-area="physical"]')?.click(); });
+      await p.evaluate(() => { for (let i = 0; i < 5; i++) document.querySelector('#obAreas [data-main="lose"]')?.click(); });
       await up(); const s = await steps(p);
-      check('…and the app moves on one step, not five', s.length === 1 && s[0] === 'obGoal', s);
+      check('…and the app moves on one step, not five', s.length === 1 && s[0] === 'obAdds', s) /* 27 Dec 2026: the new flow's next step */;
       const st = await store(p); check('…with the answers kept', st?.profile?.name === 'Hana' && st.profile.age === 31, st?.profile);
       await c.close();
     }),

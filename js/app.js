@@ -7085,7 +7085,7 @@ async function drawHomeCycle() {
 $('#hcHide')?.addEventListener('click', () => { try { localStorage.getItem(HC_HIDE) === '1' ? localStorage.removeItem(HC_HIDE) : localStorage.setItem(HC_HIDE, '1'); } catch { /* blocked */ } drawHomeCycle(); });
 $('#hcAct')?.addEventListener('click', async () => { const a = $('#hcAct').dataset.act; if (await cycleMod().then(m => m.homeAct(a)).catch(() => false)) drawHomeCycle(); });
 // Which card leads Home, from the data (not from what is drawn: the quick-start card can draw after this one).
-const homeLead = () => HP.primaryCard({ qkShown: !!S.profile?.quickStart && !S.profile?.fullSetup, kind: lastStep?.kind, ...(c => ({ recovery: !!c?.recovery, restricted: !!c?.restricted }))((() => { try { return homeCtx; } catch { return null; } })()) }); // homeCtx is declared further down (start-up order)
+const homeLead = () => HP.primaryCard({ easyMove: QSUI.current()?.intent === 'move', painHeld: !!painDueNow()?.held, qkShown: !!S.profile?.quickStart && !S.profile?.fullSetup, kind: lastStep?.kind, ...(c => ({ recovery: !!c?.recovery, restricted: !!c?.restricted }))((() => { try { return homeCtx; } catch { return null; } })()) }); // homeCtx is declared further down (start-up order)
 function renderTodayCard() { renderTodayCard0(); try { renderReceipt(); } catch (e) { console.warn('receipt', e); } studioRepaint(); }
 // After an action (journey brief §2 step 7, 19 Dec 2026): a receipt replaces the primary card for a short while, with Edit,
 // Undo, one verified fact and a stopping point; a failed save says so and offers Retry (the meal is still in memory).

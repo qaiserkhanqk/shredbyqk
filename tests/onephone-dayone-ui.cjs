@@ -55,7 +55,7 @@ const K = 'shred_qk_v1';
     check('check-in: one answer saved, the other three left unanswered (not 3, not 4)', S.readiness.length === 1 && r0.stress === 6 && r0.sleepQ === undefined && r0.fatigue === undefined && r0.soreness === undefined && r0.partial === true && !r0.detailed, r0);
     const card1 = await text('#readyCard');
     check('Home after a part answer: "Check-in part answered", no score, no NaN, nothing called good', /Check-in part answered/.test(card1) && (await text('#readyScore')) === '' && !/NaN|undefined|all look good|Train as planned/.test(card1), card1.slice(0, 300));
-    check('Home after a part answer: the link asks for the rest', /Answer the rest/.test(await text('#morningCheck')), await text('#morningCheck'));
+    check('Home after a part answer: the link asks for the rest', /Finish check-in/ /* 27 Dec 2026: shorter words */.test(await text('#morningCheck')), await text('#morningCheck'));
     if (await p.isVisible('#readyChange').catch(() => false)) await p.click('#readyChange');
     await openCheck();
     check('check-in (edit): the saved answer is back, the others still "–"', (await text('#rdTv')) === '6' && (await text('#rdSv')) === '–');

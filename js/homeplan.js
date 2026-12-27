@@ -9,9 +9,13 @@
 // "More for today", where nothing is lost.
 
 /** Which of the two "what now" cards leads. f = { qkShown, kind, recovery, restricted } (kind: today.js step kind;
- *  recovery and restricted: js/homecontext.js homeContext flags for today). */
-export function primaryCard({ qkShown = false, kind = '', recovery = false, restricted = false } = {}) {
+ *  recovery and restricted: js/homecontext.js homeContext flags for today; easyMove: today's quick-start choice is an easy
+ *  walk or stretch, which starts no workout; painHeld: a warning sign was already reported). */
+export function primaryCard({ qkShown = false, kind = '', recovery = false, restricted = false, easyMove = false, painHeld = false } = {}) {
   const k = String(kind || '');
+  // The open safety questions come before a workout (every workout start asks them). An easy walk someone just chose is
+  // not one: it keeps its card, which already says to go easy on the sore area. Never after a warning sign.
+  if (k === 'pain-check' && easyMove && !painHeld && qkShown && !recovery && !restricted) return 'qkToday';
   // Safety, a workout in progress and rehab always beat the quick-start choice: they say what to do (or not do) now.
   if (k === 'hold' || k === 'continue' || k === 'pain-check' || k === 'add-gym' || k.startsWith('rehab')) return 'todayCard';
   // 19 Dec 2026 (QK final brief §4): a recovery day (a check-in that says recover, a chosen rest day) or an activity

@@ -31,8 +31,10 @@ const BANNED = /unlock|elevate|game-changer|prevents? injur|guarantee|\bcures?\b
     check('goals include general, marathon, Hyrox-style and sprint', ['General running', 'Marathon', 'Hyrox-style', 'Sprint and speed'].every(g => goals.some(x => x.includes(g))), goals.join(' | '));
     await p.selectOption('#runPlanId', 'marathon'); await p.waitForTimeout(250);
     check('marathon shows beginner / intermediate / advanced', (await p.$$eval('#runLevel option', o => o.map(x => x.value))).join() === 'beginner,intermediate,advanced');
-    await p.selectOption('#runPlanId', 'hyrox'); await p.waitForTimeout(250);
-    check('Hyrox-style shows divisions', (await p.$$eval('#runDivision option', o => o.length)) >= 4);
+    // 27 Dec 2026 (QK approved one HYROX plan): choosing it here opens the same set-up as sign-up, with the divisions.
+    await p.selectOption('#runPlanId', 'hyrox'); await p.waitForSelector('#fwBox [data-fdiv]', { timeout: 5000 });
+    check('HYROX opens its one set-up, with the divisions and a race date', (await p.$$('#fwBox [data-fdiv]')).length >= 4 && (await p.$$('#fwBox [data-fdate]')).length === 2);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(250); await openRun();
     await p.selectOption('#runPlanId', 'sprint'); await p.waitForTimeout(250);
     const sports = await p.$$eval('#runSport option', o => o.map(x => x.value));
     check('sprint shows sports incl. football, cricket, hockey and MMA', ['football', 'cricket', 'hockey', 'mma'].every(x => sports.includes(x)), sports.join(','));

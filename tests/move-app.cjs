@@ -121,6 +121,9 @@ async function run(b, on) {
 
 (async () => {
   const b = await launch({ chromiumArgs: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); // software WebGL2 for the 3D replay
+  // 27 Dec 2026: software 3D takes 10 to 30 s to start on this browser's first page (the same on version 338); start it once
+  // here, so that the app's own page load keeps its normal limit.
+  { const w = await b.newPage(); w.setDefaultTimeout(120000); await w.setContent('<canvas></canvas>'); await w.evaluate(() => { const g = document.querySelector('canvas').getContext('webgl2'); if (g) { g.clear(g.COLOR_BUFFER_BIT); g.finish(); } }); await w.close(); }
   try { await run(b, true); await run(b, false); }
   catch (e) { fails++; console.log('FAIL crashed:', e.message); }
   finally { await b.close(); }
