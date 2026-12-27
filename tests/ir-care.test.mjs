@@ -112,7 +112,8 @@ ok('rheum: "not sure" about a hot joint is treated the cautious way', C.recordRh
 ok('rheum: blanks stay blank', (x => x.row.fatigue === null && x.row.stiffness === null && x.row.flare === null && x.row.hotJoint === null && x.route === null && !x.routineFlare)(C.recordRheum(plan(), {})));
 
 // ---------- 9 and F. sport outside the app ----------
-const S = { sessions: [], rehab: { active: plan({ checkins: [{ at: NOW - 2 * DAY + 3600e3 }] }), history: [] } };
+// 27 Dec 2026 (safety brief): the check-in now has its pain answer, as the app writes it; without one it is a note, not a bout of work.
+const S = { sessions: [], rehab: { active: plan({ checkins: [{ at: NOW - 2 * DAY + 3600e3, during: 2 }] }), history: [] } };
 ok('sport: needs a sport and the minutes (or cricket deliveries)', L.addExternal(S, { minutes: 30 }).why === 'sport' && L.addExternal(S, { sport: 'football' }).why === 'minutes' && !S.rehab.external?.length);
 const at = NOW - 5 * 3600e3;
 ok('cricket: role, run-up, intensity, balls per spell, deliveries, spells and rest days are kept', (x => x.ok && eq(x.row.cricket, { role: 'pace-bowler', runUp: 'full', bowled: true, deliveries: 36, spells: 3, ballsPerSpell: 12, restDays: 2 }) && x.row.intensity === 'hard' && x.row.kind === 'nets')(L.addExternal(S, { sport: 'Cricket', kind: 'nets', minutes: 60, intensity: 'hard', at, cricket: { role: 'pace-bowler', runUp: 'full', bowled: true, deliveries: 36, spells: 3, ballsPerSpell: 12, restDays: 2 } }, { now: NOW })));

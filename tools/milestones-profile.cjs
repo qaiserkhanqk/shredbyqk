@@ -27,6 +27,7 @@ async function person(c, origin) {
   await p.evaluate(() => document.querySelector('#foodLog [data-addmeal]').click()); await p.waitForSelector('#foodAdd [data-plus=quick]', { state: 'visible' });
   await p.click('#foodAdd [data-plus=quick]'); await p.fill('#qkKcal', '320'); await p.fill('#qkP', '25'); await p.click('[data-psave=quick]');
   await p.waitForFunction(async () => { const m = await import('/js/firstaction.js'), S = JSON.parse(localStorage.getItem('shred_qk_v1')); return m.eligibleActions(S, { now: Date.now() + 1000 }).some(a => a.kind === 'meal'); }, null, { polling: 200 }); out.action = since();
+  out.cached = await p.evaluate(() => performance.getEntriesByType('resource').filter(r => r.transferSize === 0 && r.decodedBodySize > 0).length);
   await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }); await p.close(); return out;
 }
 (async () => {
@@ -41,5 +42,6 @@ async function person(c, origin) {
   const cores = os.cpus().length, load = [load0, os.loadavg()[0]].map(x => +x.toFixed(1)), sum = k => Object.fromEntries(['control', 'wholeApp', 'result', 'action'].map(m => [m, med(rows[k].map(r => r[m]))]));
   const out = { runs: RUNS, load, cores, reliable: Math.max(...load) <= cores, cold: sum('cold'), warm: sum('warm'), rows };
   console.log(JSON.stringify(out, null, 1)); if (!out.reliable) console.log('The computer was busy (load above its core count): these times are too long. Measure again on a quiet one.');
+  if (!rows.warm.some(r => r.cached > 50)) console.log('Warm is NOT valid: the browser kept almost no files from the first visit, so it downloaded them again.');
   if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify(out, null, 1));
 })().catch(e => { console.error(e); process.exit(1); });
