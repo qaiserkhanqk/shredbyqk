@@ -71,7 +71,7 @@ export const SOUNDS = { pai: 'paye', pae: 'paye', paay: 'paye', paaye: 'paye', p
   coca: 'coke', cocacola: 'coke', kola: 'coke', kadhai: 'karahi', kadai: 'karahi', kadahi: 'karahi', karai: 'karahi', karahee: 'karahi', kadhaai: 'karahi',
   roshni: 'roghni', roshini: 'roghni', raghni: 'roghni', roghani: 'roghni', rogni: 'roghni', rogini: 'roghni' };
 // What a bare word usually means at a Pakistani table (the most common version of the dish).
-const DEFAULT = { juice: 'fresh_juice', lobia: 'lobia_masala', biryani: 'chicken_biryani', karahi: 'chicken_karahi', qorma: 'chicken_qorma', korma: 'chicken_qorma', pulao: 'chicken_pulao', samosa: 'samosa',
+const DEFAULT = { juice: 'fresh_juice', lobia: 'lobia_masala', tarbooz: 'tarbooz', biryani: 'chicken_biryani', karahi: 'chicken_karahi', qorma: 'chicken_qorma', korma: 'chicken_qorma', pulao: 'chicken_pulao', samosa: 'samosa',
   pheekichai: 'chai_no_sugar', icecream: 'ice_cream', qeema: 'qeema', keema: 'qeema', chapati: 'roti', roti: 'roti', rotiyan: 'roti', rotian: 'roti', rotiya: 'roti', paratha: 'paratha', naan: 'naan', kebab: 'seekh_kebab', kabab: 'seekh_kebab', tikka: 'chicken_tikka',
   salan: 'chicken_salan', daal: 'daal_masoor', dal: 'daal_masoor', chawal: 'plain_rice', rice: 'plain_rice', anday: 'boiled_egg', anda: 'anda_fry', egg: 'boiled_egg',
   burger: 'zinger_burger', pizza: 'pizza_slice', lassi: 'sweet_lassi', halwa: 'suji_halwa', chane: 'cholay', chanay: 'cholay', sabzi: 'mix_sabzi', chai: 'chai',
@@ -148,6 +148,11 @@ const placeNamed = (name, query) => {
   return !!w && query.split(' ').some(q => q === w || (q.length >= 6 && w.length >= 6 && q[0] === w[0] && !FOOD_WORDS.has(q) && rawLev(q, w) <= 1));
 };
 
+// 27 Dec 2026: a fruit or nut said right before one of these is its flavour ("strawberry ice cream", "badam ka halwa"),
+// not a whole serving on the side. It comes back as "didn't catch", as it did before these fruits had their own entry.
+const FLAVOURED = new Set(['juice', 'icecream', 'cake', 'halwa', 'kulfi', 'jam', 'jelly', 'syrup']);
+const NUT_DISH = new Set(['badam', 'kaju', 'pista', 'akhrot', 'shinay', 'chilgoza', 'moongphali']);
+const isFlavour = (id, rest) => (DISH[id]?.kind === 'fruit' || NUT_DISH.has(id)) && FLAVOURED.has(rest.find(x => !['ka', 'ki', 'ke', 'wala', 'wali', 'flavour', 'flavor'].includes(x)));
 /** One phrase's words → a dish (or a place's menu item), or null. Tries splitting and dropping words. */
 function match(qw, depth = 0) {
   if (!qw.length) return null;
@@ -186,7 +191,7 @@ function match(qw, depth = 0) {
     const L = qw.slice(0, i), R = qw.slice(i);
     const a = L.length === 1 ? (standalone(L[0]) && [one(standalone(L[0]))]) : match(L, 3);
     const b = R.length === 1 ? (standalone(R[0]) && [one(standalone(R[0]))]) : match(R, 3);
-    if (a && b) return [...a, ...b];
+    if (a && b && !isFlavour(a[a.length - 1].ref.id, R)) return [...a, ...b];
   }
   // Drop a describing word ("sweet corn bhutta" → "corn bhutta"). Never drop the word that names the food:
   // "kadhi pakora" or "bhindi gosht" we don't know should come back as "didn't catch", not as a guess.
@@ -218,6 +223,7 @@ const norm = s => String(s).toLowerCase()
   .replace(/\bcold\s*brew(?:ed)?\s+coffee\b/g, 'cold brew') // "cold coffee" is a blended shake, so coffee stays off the cold brew
   .replace(/\b(cereal|cornflakes|corn\s+flakes|oats|oatmeal|porridge|granola)\s+(?:with|and|&|aur)\s+(milk|doodh|yogh?urt|dahi)\b/g, (m, a, b) => a === 'granola' || !/milk|doodh/.test(b) ? ' granola yogurt ' : /cereal|flakes/.test(a) ? ' cereal milk ' : ' oatmeal ')
   .replace(/\b(?:char|chaar)\s+(?:magaz|maghaz|maghz)\b/g, 'charmagaz') // melon seeds, not four plates of brain
+  .replace(/\b(?:nimbu|limbu|leemu|leemo|limo)\s+(?:ka\s+|ke\s+)?ach?aar\b|\b(?:nimbu|limbu|leemu|leemo|limo)\s+(?:ka\s+|ke\s+)?achar\b/g, 'lime pickle') // both words are side words on their own
   .replace(/\b(?:kaju|kajoo|badam|badaam|pista|akhrot)\s+(?:ki\s+)?(barfi|burfi|katli)\b/g, 'barfi') // a nut barfi is mithai, not a handful of nuts
   .replace(/\bplet\b/g, 'plate').replace(/\b(?:meaty|meethi|mithi|meeti)\s+lassi\b/g, 'sweet lassi')
   .replace(/\bek dedh\b/g, 'dedh').replace(/['’]/g, '').replace(/[^\p{L}\p{N}.,+&]+/gu, ' ')
@@ -466,7 +472,7 @@ function segment(ph) {
     for (; j > i; j--) { const qw = tok.slice(i, j).filter(x => !FILLER.has(x)); if (!qw.length || qw.some(x => x in NUM) || new Set(qw).size < qw.length) continue;
       // One word on its own must name the food exactly (a misheard "bhari" is not behari boti); two or more may be near.
       const r = qw.length === 1 ? exactOne(qw[0]) : match(qw, 3); if (r && r.length === 1) { hit = r[0]; break; } }
-    if (!hit) { miss.push(w); amount = null; i++; continue; } // a number belongs to the very next food
+    if (!hit || (hit.ref.t === 'dish' && isFlavour(hit.ref.id, tok.slice(j)))) { miss.push(w); if (!hit) amount = null; i++; continue; } // a number belongs to the very next food
     flush();
     items.push({ ...hit, opts: { ...hit.opts, servings: (hit.opts.servings || 1) * (amount ?? 1) }, said: tok.slice(i, j).join(' ') });
     amount = null; i = j;

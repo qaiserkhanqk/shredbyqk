@@ -181,6 +181,7 @@ export const PLAIN_AS = Object.freeze({
   murghi: 'chicken', murgi: 'chicken', machli: 'fish', machhli: 'fish', machi: 'fish', makhan: 'butter', shehad: 'honey', shahad: 'honey', shehed: 'honey', santra: 'orange', dal: 'daal', dhal: 'daal',
   chanay: 'cholay', chaaye: 'chai', chaye: 'chai', chae: 'chai', chapatti: 'chapati', chappati: 'chapati', keema: 'qeema', mince: 'qeema',
   'nimbu pani': 'lemonade', 'nimbu paani': 'lemonade', 'limo pani': 'lemonade', 'limu pani': 'lemonade', 'leemo pani': 'lemonade', 'half fry': 'fried egg', 'ubla anda': 'boiled egg', 'ubla hua anda': 'boiled egg', 'double roti': 'bread',
+  sarda: 'sarda garma', // 27 Dec 2026: the melon, not sardai (thandai)
   sabzi: 'mix sabzi', sabzee: 'mix sabzi', vegetable: 'mix sabzi', // 26 Dec 2026: "Vegetable biryani" now starts with the word
 });
 /** The food-list word for a whole search that names a plain food ("anda" → "egg"), or null. Never the typed text itself. */
