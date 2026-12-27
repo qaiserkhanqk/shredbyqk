@@ -1054,6 +1054,8 @@ export const UR = Object.freeze({
   "Weight trend": "وزن کا رجحان",
   "Daily burn": "روزانہ خرچ",
   "More": "مزید",
+  "Equipment, checks and programme": "سامان، جانچ اور پروگرام",
+  "Plan, vitamins and weight": "پلان، وٹامن اور وزن",
   "Focus and energy": "توجہ اور توانائی",
   "Tips, not a medical opinion.": "مشورے، طبی رائے نہیں۔",
   "Worth a look": "دیکھنے کے لائق",

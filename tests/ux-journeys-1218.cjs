@@ -136,7 +136,7 @@ const homeLook = p => p.evaluate(vis => {
       if (fab.length) console.log(`info C3 ${name}: the chat button covers the right end of ${s.btn}`);
       check(`C3 ${name}: nothing else covers the button's centre or edges`, s1.cover && !other.length, JSON.stringify(other));
       if (name === 'hold') check('C4 hold: no workout pitch anywhere on the first screen, rest or calm offered', !/start|workout/i.test(s.text) && !s.startVisible.length && /calm|rest/i.test(s.btn || ''), s.text + ' | ' + JSON.stringify(s.startVisible));
-      if (name === 'new') check('C5 new: no invented win (nothing done yet, nothing celebrated)', !/✓\s*\d+\s*wins?/i.test(s.score) && /no wins yet|baseline/i.test(s.score), s.score);
+      if (name === 'new') check('C5 new: no invented win (nothing done yet, nothing celebrated)', !/✓\s*\d+\s*wins?/i.test(s.score) && (/no wins yet|baseline/i.test(s.score) || (/Fitness Age/.test(s.score) && !/\d/.test(s.score))), s.score); // 27 Dec 2026, deliberate: Home shows the scores as rings now (QK's simpler app). For a new member every ring must be a + with no number at all.
       if (name === 'completed') check('C6 completed: the saved session is acknowledged, no second Start', /session is (saved|done)|plan for today is complete/i.test(s.text) /* 19 Dec 2026 journey brief F6 wording */ && !s.startVisible.length, s.text);
       if (name === 'active') check('C7 active: Continue workout leads', /continue workout|^resume$/i.test(s.btn || ''), s.btn); // 19 Dec 2026 (journey brief F2): "Continue set N of M" · Resume
       check(`C8 ${name}: no shame wording on Home`, !SHAME.test(s.today), (s.today.match(SHAME) || [])[0]);

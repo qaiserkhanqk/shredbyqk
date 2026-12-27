@@ -4888,14 +4888,14 @@ function renderTrainFigs() {
   const state = !cell ? null : cell.state === 'done' ? 'Done' : cell.state === 'rest' ? 'Rest day' : cell.state === 'missed' ? (key === today ? 'Planned' : 'Not logged') : cell.state === 'plan' ? 'Planned' : null;
   const split = cell?.split ? HIST.splitShort(cell.split) || cell.split : '';
   const items = [];
-  if (state) items.push(['Workout', `${split && cell.state !== 'rest' ? `${esc(split)} · ` : ''}${state}`, '']);
+  if (state && !(key === today && cell.state === 'rest')) items.push(['Workout', `${split && cell.state !== 'rest' ? `${esc(split)} · ` : ''}${state}`, '']);
   // No steps goal, bar or "left" while a safety hold closes steps (js/activity-gate.js): only what was walked.
   const stepsOpen = f ? activityGate(S, { now: Date.now() }).steps !== false : true;
   if (f && !stepsOpen) f = { ...f, stepGoal: null };
   if (f) {
     if (!stepsOpen) { if (f.steps != null) items.push(['Steps', fmtN(f.steps), '']); }
     else if (f.back < 0) items.push(['Steps', `Goal ${fmtN(f.stepGoal)}`, '']);
-    else items.push(['Steps', f.steps == null ? 'No data' : `${fmtN(f.steps)} / ${fmtN(f.stepGoal)}`, f.steps != null && f.back === 0 ? (f.steps >= f.stepGoal ? 'Goal reached' : `${fmtN(f.stepGoal - f.steps)} left`) : '']);
+    else items.push(['Steps', f.steps == null ? (f.back === 0 ? `Goal ${fmtN(f.stepGoal)}` : 'Not recorded') : `${fmtN(f.steps)} / ${fmtN(f.stepGoal)}`, f.steps != null && f.back === 0 ? (f.steps >= f.stepGoal ? 'Goal reached' : `${fmtN(f.stepGoal - f.steps)} left`) : '']);
     if (f.kcal) {
       const { eaten, target } = f.kcal;
       if (f.back < 0) { if (target) items.push(['Calories', `Target ${fmtN(target)} kcal`, '']); }
@@ -7232,7 +7232,7 @@ function renderTodayCard0() {
   box.hidden = false; $('#tcEyebrow').textContent = c.eyebrow; $('#tcLine').textContent = v.line;
   // the reason comes with the decision (js/todaycard.js pick: action, label, reason, destination together; journey
   // check 05); hidden on an accepted rest day and when the line was reworded for the week (integrator, 20 Dec 2026)
-  const why = $('#tcWhy'); if (why) why.textContent = v.act === 'undo-rest' || v.act === 'week' && v.line !== c.line ? '' : c.why || '';
+  const why = $('#tcWhy'); if (why) why.textContent = v.act === 'undo-rest' || v.act === 'week' && v.line !== c.line || c.eyebrow === 'Rest day' /* said once: the heading and line already say it (27 Dec 2026) */ ? '' : c.why || '';
   const td = $('#tcDone'); if (td) { td.hidden = !v.win; td.textContent = v.win ? `✓ ${v.win}` : ''; } // one verified win (brief §3)
   if (v.act === 'undo-rest') { // an accepted rest day: Undo is the card's one button; no workout start competes with it
     const hs0 = $('#hwStart'), tb0 = $('#tcBtn'); hs0.hidden = true; tb0.hidden = false; tb0.textContent = 'Undo'; tb0.setAttribute('aria-label', 'Undo rest today');

@@ -48,7 +48,8 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
     }
     localStorage.setItem('shred_qk_v1', JSON.stringify(S));
   }, { mode, profile });
-  const openFood = async () => { await p.reload(); await settle(900); for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await settle(400); } await p.click('.tabs [data-tab=food]'); await settle(600); };
+  const openFood = async () => { await p.reload(); await settle(900); for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await settle(400); } await p.click('.tabs [data-tab=food]'); await settle(600);
+    await p.evaluate(() => { document.querySelector('#foodRest').open = true; }); await settle(200); }; // 27 Dec 2026, deliberate (QK: simplify Nutrition): the card sits under Nutrition's "More"
   const rows = () => p.evaluate(() => [...document.querySelectorAll('#foodMicros .mic-item')].map(e => ({ key: e.dataset.mickey, state: e.dataset.micstate, text: e.innerText.replace(/\s+/g, ' ').trim(), bar: !!e.querySelector('.mic-row i') })));
   try {
     await p.clock.install({ time: new Date('2026-12-16T14:00:00+04:00') });

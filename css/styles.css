@@ -842,6 +842,7 @@ button.row.food-hit { padding: 11px 0; }
 .ftag { display: inline-block; font: 600 .64rem var(--f-body); letter-spacing: .06em; text-transform: uppercase; padding: 2px 6px; border-radius: 99px; border: 1px solid var(--line); margin-right: 4px; }
 .ftag.desi { border-color: var(--z2); color: var(--z2); }
 .meal-head { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 0 2px; }
+.meal-head + .meal-head, .meal-head:has(+ .meal-head) { padding: 0; } /* empty meals are one slim row each, so water sits higher (27 Dec 2026) */
 .meal-head:first-child { padding-top: 0; }
 .list .row .linkbtn.del { color: var(--muted); font-size: .9rem; padding: 4px; }
 .stepper { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; gap: 10px; text-align: center; }
@@ -3762,3 +3763,6 @@ html .app .hs-metric { border: 0 !important; background: none !important; box-sh
 #foodDaily > .water:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
 /* "Add" beside My supplements is a short word: keep a full-size tap target (27 Dec 2026). */
 #suppToday .supp-manage { min-width: 44px; min-height: 44px; }
+
+/* 27 Dec 2026: the small "Me" word under the round button no longer touches the card below the top bar. */
+.topbar:has(.me-btn.named) { padding-bottom: 14px; }
