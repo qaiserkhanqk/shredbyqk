@@ -28,10 +28,39 @@ REPORT_AI         = off
 FOOD_AI           = off
 ```
 
+## How much AI each client may use
+
+Counted for each client in the database, so signing out, a restart or a second phone gives nobody a fresh start.
+Days and months turn over at midnight on the client's community clock (Dubai unless their coach's group is set to Pakistan).
+
+| What | A day | A month | To change it |
+|---|---|---|---|
+| Food photos (meals, menus, labels) | 6 | 100 | `AI_PHOTOS_DAY`, `AI_PHOTOS_MONTH` |
+| AI chat answers | 15 | 150 | `AI_CHATS_DAY`, `AI_CHATS_MONTH` |
+| Of those, on the bigger model | 1 | 5 | `AI_COMPLEX_CHATS_DAY`, `AI_COMPLEX_CHATS_MONTH` |
+| Second checks of an unsure photo | 3 | 20 | `AI_SECOND_LOOKS_DAY`, `AI_SECOND_LOOKS_MONTH` |
+| Meal words the phone could not match | 5 | 30 | `AI_MEAL_TEXTS_DAY`, `AI_MEAL_TEXTS_MONTH` |
+| "QK will reply" put into another language | 5 | 20 | `AI_TRANSLATIONS_DAY`, `AI_TRANSLATIONS_MONTH` |
+
+You chose the first three rows on 27 December 2026. The last three are our judgement, there so nothing is left unlimited.
+Each setting takes a whole number; `0` means none. Leave it empty for the number above.
+
+- **Never limited:** safety help, handovers to QK, the phone's own answers, food search, barcode, and voice logging on the phone.
+- **Chats used up:** a short message says when they come back. A message that names QK still goes to QK.
+- **Photos used up:** the app says so and offers search, barcode or voice.
+- **Claude turns a request away (busy or down):** the client gets that one back. A slow or useless answer still counts, because it may have been charged.
+- **The count cannot be read:** nothing is sent to Claude. Chat goes to QK; food offers search.
+- **The most it can cost:** about USD 502 (PKR 139,000) a month if 1,000 clients all use everything, or about USD 687
+  (PKR 190,000, over the PKR 150,000 reserve) if Claude reuses none of the fixed instructions. Estimates from listed prices.
+- **Not limited:** rewording weekly summaries. Only a coach can start that.
+
+Also set a monthly spending limit in the Claude Console: it is the last stop if anything here is wrong.
+
 ## Turning chat on (nothing below has been done for you)
 
 1. In Supabase → SQL Editor, run these if they have not been run: `20261214_ai_chat_ok.sql`, `20261225_ai_food_ok.sql`,
-   `20261225_chat_claims.sql` (in `supabase/migrations`). Without the last one, two servers could both answer a message.
+   `20261225_chat_claims.sql`, `20261227_ai_usage.sql` (in `supabase/migrations`). Without `chat_claims`, two servers could
+   both answer a message. **Without `ai_usage`, no AI runs at all**, because the server cannot count what each client uses.
 2. Put the chat function on Supabase, from the project folder:
    ```bash
    supabase functions deploy chat --no-verify-jwt
