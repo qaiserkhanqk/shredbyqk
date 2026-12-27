@@ -13,6 +13,11 @@ import { dailyRow } from '../js/twin/bridge.js';
 import { timeline, beforeAfter, muscleMap, MAP_WORDS, coordinated, story } from '../js/twin/lab-core.js';
 import { kneeSvg } from '../js/twin/knee.js';
 import { bodyReviewOn, twinLabOn } from '../js/proto-flags.js';
+// 27 Dec 2026 (six-month Twin brief): the six-month plan, organ results and the closed specialist gate.
+import * as SIX from '../js/lg-six.js';
+import { ORGANS, organResults, savedCount } from '../js/organ-results.js';
+import { readResult, removeResult } from '../js/bloods.js';
+import { importState, gate as specialistGate, WEIGHT_IN_SCORES } from '../js/specialist.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const N = Math.max(1, parseInt(arg('n', '100000'), 10)), SEED = parseInt(arg('seed', '20261218'), 10), OUT = arg('out', '');
@@ -113,6 +118,46 @@ export function journey(c) {
   return { fail, shown: true, prompts, pain: painWeek, coordinated: !!co, coverage: s.rows.length, sessions: s.sessions.length };
 }
 
+/** The new paths of 27 Dec 2026, on their own random stream so the clients above stay exactly as they were. Every check is
+ *  counted, so a check that did not run is never counted as passed. → { fail, checks, notRun } */
+export function newPaths(i, seed = SEED) {
+  const r = rng((seed * 7919) ^ (i * 104729)), fail = [], notRun = []; let checks = 0;
+  const is = (ok, k, x) => { checks++; if (!ok) fail.push({ k, x }); };
+  const tz = pick(r, ['Asia/Dubai', 'Asia/Karachi']), noon = d => Date.parse(d + 'T08:00:00Z'), S = { food: { steps: {} }, sessions: [], readiness: [], longevity: { bloods: [] } };
+  let day = shift('2026-01-01', Math.floor(r() * 365)); // any start, month ends included
+  for (let d = -40; d < 330; d++) if (r() < 0.6) S.food.steps[shift(day, d)] = 2000 + Math.floor(r() * 9000);
+  const goal = pick(r, SIX.GOALS).id, at = () => ({ now: noon(day), tz }), ok = SIX.start(S, { goal, own: 'my own goal', behaviour: goal === 'own' ? 'one small thing' : '', rating: 3 }, at()).ok;
+  is(ok, 'six:start', goal); if (!ok) return { fail, checks, notRun: ['six'] };
+  const base = JSON.stringify(SIX.plan(S).baseline), start = SIX.plan(S).start, records = JSON.stringify([S.food, S.sessions]); let done = 0, last = '';
+  for (let k = 0; k < 60 && SIX.plan(S)?.state !== 'done'; k++) {
+    day = shift(day, 1 + Math.floor(r() * 24)); const st = SIX.status(S, at()), x = r();
+    is(st.month >= 1 && st.month <= SIX.MONTHS && st.marks.length === SIX.MONTHS, 'six:month-range', st.month);
+    if (st.nextDue) is(st.nextDue > day, 'six:next-in-past', `${day} ${st.nextDue}`);
+    if (st.state === 'paused') { is(st.due === null, 'six:prompt-while-paused', day); if (x < 0.6) SIX.resume(S, at()); continue; }
+    if (x < 0.1) { SIX.pause(S, at()); continue; }
+    if (x < 0.2) { SIX.changeGoal(S, { goal: pick(r, SIX.GOALS).id, own: 'another goal', behaviour: 'one small thing', rating: 2 }, at()); }
+    if (st.due && x > 0.35) {
+      const n = st.due, a = { helped: 'time', next: n === SIX.MONTHS ? 'maintain' : 'keep', rating: 4 }, saved = SIX.review(S, n, a, at());
+      is(saved.ok && !saved.already, 'six:review-saved', n); const one = JSON.stringify(SIX.plan(S).reviews); SIX.review(S, n, { ...a, helped: 'small' }, at());
+      is(JSON.stringify(SIX.plan(S).reviews) === one, 'six:review-twice', n); is(SIX.status(S, at()).due !== n, 'six:asked-again', n); done++; last = n;
+    }
+  }
+  is(JSON.stringify(SIX.plan(S).baseline) === base && SIX.plan(S).start === start, 'six:baseline-moved', day);
+  is(JSON.stringify([S.food, S.sessions]) === records, 'six:changed-other-records', day);
+  if (!done) notRun.push('six:review'); // nobody reviewed in this journey: those checks did not run
+  // Two draws on one day, then one is removed by its ID.
+  const when = noon('2026-06-10'), mk = (id, value, unit, rid, h) => ({ ...readResult({ id, value, unit, at: when, now: noon('2026-12-01') }).entry, via: 'report', resultId: rid, draw: 'd' + h, drawTime: h });
+  S.longevity.bloods = [mk('alt', 15 + Math.floor(r() * 60), 'U/L', 'A', '08:00'), mk('alt', 15 + Math.floor(r() * 60), 'U/L', 'B', '18:00'), mk('hba1c', Math.round((4.8 + r() * 3) * 10) / 10, '%', 'C', '08:00')];
+  const o = { now: noon('2026-12-01') }, alt = () => organResults('liver', S, o).tests.find(t => t.id === 'alt');
+  is(alt()?.points.length === 2 && alt().direction === null, 'organ:same-day-draws', i); is(savedCount(S, o) === 3, 'organ:counted-twice', savedCount(S, o));
+  const gone = r() < 0.5 ? 'A' : 'B'; removeResult(S.longevity.bloods, gone, o.now);
+  is(alt()?.points.length === 1 && alt().points[0].resultId !== gone && savedCount(S, o) === 2, 'organ:wrong-one-removed', gone);
+  is(!/score|percent|healthy|risk/i.test(JSON.stringify(ORGANS.map(g => organResults(g.id, S, o)))), 'organ:claim', i);
+  is(importState().enabled === false && specialistGate({ name: pick(r, ['report.pdf', 'dna.vcf', 'results.txt']) }).accept === false && WEIGHT_IN_SCORES === 0, 'specialist:open', i);
+  SIX.remove(S); is(!SIX.plan(S), 'six:left-behind', i);
+  return { fail, checks, notRun };
+}
+
 // Toy outcome model (explicit assumptions; SIMULATED, not observed): weekly chance of stopping =
 // 2% + 6% × (1 - adherence) + 3% if pain logged + 2% per extra prompt beyond one; a cancelled client stops at cancelAt;
 // a returning client counts as returned. "Goal progress" is not simulated at all: synthetic goal attainment would mean
@@ -126,15 +171,17 @@ function simulate(c, j, r) {
 
 export function run(n = N, seed = SEED) {
   const t0 = Date.now(), tally = {}, reasons = {}, by = { women: 0, men: 0, under18: 0 }, counts = { shown: 0, pain: 0, coordinated: 0, stopped: 0 };
-  const examples = {};
+  const examples = {}, paths = { journeys: 0, checks: 0, failures: 0, notRun: {}, failingClients: [] };
   for (let i = 0; i < n; i++) {
     const c = client(i, seed), j = journey(c), r = rng(seed ^ (i * 2654435761));
     c.profile.woman ? by.women++ : by.men++; if (c.profile.age < 18) by.under18++;
+    const np = newPaths(i, seed); paths.journeys++; paths.checks += np.checks; paths.failures += np.fail.length; for (const k of np.notRun) paths.notRun[k] = (paths.notRun[k] || 0) + 1;
+    if (np.fail.length && paths.failingClients.length < 20) paths.failingClients.push({ client: i, seed, fail: np.fail.slice(0, 3) }); j.fail.push(...np.fail);
     for (const f of j.fail) { tally[f.k] = (tally[f.k] || 0) + 1; examples[f.k] ||= { client: i, detail: f.x }; }
     if (j.shown) { counts.shown++; if (j.pain) counts.pain++; if (j.coordinated) counts.coordinated++; const o = simulate(c, j, r); if (o.stopped) { counts.stopped++; reasons[o.reason] = (reasons[o.reason] || 0) + 1; } }
   }
   const failures = Object.values(tally).reduce((a, b) => a + b, 0);
-  return { n, seed, day: DAY, seconds: (Date.now() - t0) / 1000, population: by, counts, failures, byInvariant: tally, examples,
+  return { n, seed, day: DAY, seconds: (Date.now() - t0) / 1000, population: by, counts, failures, byInvariant: tally, examples, newPaths: { ...paths, excluded: { under18: by.under18 } },
     simulated: { label: 'SIMULATED under the toy model in tools/twin-journeys.mjs; not observed retention or goal attainment', stoppedWithin12Weeks: counts.stopped, reasons } };
 }
 
