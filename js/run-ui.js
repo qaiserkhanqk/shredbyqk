@@ -25,6 +25,8 @@ let view = { week: null, pending: null };
 export function initRunUi(hooks) {
   A = hooks;
   document.addEventListener('click', onClick);
+  // One HYROX door (27 Dec 2026): picking it here opens the same set-up as sign-up. A plan already running is not touched.
+  document.addEventListener('change', e => { if (e.target.id === 'runPlanId' && e.target.value === 'hyrox' && A.S.run?.plan?.id !== 'hyrox' && A.hyrox) { e.stopImmediatePropagation(); A.hyrox(); } }, true);
   document.addEventListener('change', e => { if (e.target.id === 'sprintFile') { const f = e.target.files[0]; e.target.value = ''; if (f) { A.closeSheet(); A.startLive({ mode: 'sprint', source: 'file', file: f }); } } if (e.target.id === 'runPlanId') renderRun(readForm()); });
 }
 

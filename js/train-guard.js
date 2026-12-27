@@ -237,7 +237,7 @@ export function maxTestAllowed(S, opts = {}) {
   // unresolved rehab warning sign could still record an Athlete Combine test. This only ever blocks. The words are the
   // opening sentences of the gate's own lines (GATE_TEXT doctor, warning, ill). opts.now: the moment to judge the fever day by (the phone's own calendar day, as the check saves it).
   if (doctorHold(S)) return { ok: false, why: HOLD_TEXT };
-  if (openWarning(S)) return { ok: false, why: 'You reported a warning sign in rehab. Our advice: get this checked before you exercise.' };
+  if (openWarning(S)) return { ok: false, why: 'You reported a warning sign. Our advice: get this checked before you exercise.' };
   { const d = new Date(opts.now ?? Date.now()), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     if (feverOn(S, day)) return { ok: false, why: 'You marked today as an ill day. All-out tests are off today.' }; }
   if (g.noMax) return { ok: false, why: 'All-out tests are off for you for now. A doctor who knows you can say when they are fine.' };

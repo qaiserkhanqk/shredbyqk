@@ -330,6 +330,8 @@ import * as PERSON from './person.js';
 import { carryLimitation, injuriesOf, limitLine } from './limits.js';
 import { painDue, reportPain, recordPainCheck, areaLabel } from './pain-check.js'; // 27 Dec 2026: safety questions for anyone who says something hurts
 import * as PCU from './pain-check-ui.js';
+import * as FL from './signup-flow.js'; // 27 Dec 2026: one main goal, then add-ons (QK approved the flow)
+import * as FW from './flow-ui.js';
 import { doctorHold } from './exercise-safety.js';
 import * as ASK from './askbudget.js';
 import * as HEAR from './hear.js';
@@ -1322,9 +1324,9 @@ function hybridToday() {
   }
   const days = hyDaysMemo.days; if (!days) return null;
   const today = days.find(d => d.dow === HYB.toMon0(new Date().getDay())) || { items: [] };
-  return { planDays: days.filter(d => d.items.length).map(d => HYB.toSun0(d.dow)), today };
+  return { planDays: days.filter(d => d.items.some(x => x.fixed == null)).map(d => HYB.toSun0(d.dow)), today };
 }
-const todayName = () => { if (hyGymOn()) return `Hybrid athlete: ${hyGym.name}`; const h = hybridToday(); if (h) return h.today.items.some(x => x.kind === 'run') ? 'Today\'s run' : h.today.items.length ? 'Today\'s session' : 'Rest day'; const p = activeProgram(), d = programDay(); return p && d ? `${p.name}: ${d.day.name}` : 'Your workout'; };
+const todayName = () => { if (hyGymOn()) return `Hybrid athlete: ${hyGym.name}`; const h = hybridToday(); if (h) return h.today.items.some(x => x.kind === 'run') ? 'Today\'s run' : h.today.items.length ? h.today.items.find(x => x.kind === 'gym' && x.fixed == null && S.hybrid.run?.v2)?.title || 'Today\'s session' : 'Rest day'; const p = activeProgram(), d = programDay(); return p && d ? `${p.name}: ${d.day.name}` : 'Your workout'; };
 const ICONS = {
   hipThrust: '<path d="M6 20h9l8-5 8 3M23 15l3 11M6 28h14"/><circle cx="23" cy="13" r="3.5"/>',
   squat: '<circle cx="18" cy="6" r="3.5"/><path d="M18 10l2 10-8 4 2 10M20 20l6 6-2 8"/>',
@@ -4739,7 +4741,8 @@ $('#rsheetBody').addEventListener('change', e => {
 $('#rsheetBody').addEventListener('click', e => { const b = e.target.closest('[data-screen]'); if (!b) return; closeSheet(); tab('gait'); const t = document.querySelector(`[data-test="${b.dataset.screen}"]`); t?.click(); if (b.dataset.screen === 'gait') document.querySelector('[data-gmode=run]')?.click(); });
 $('#rsheetBody').addEventListener('click', e => {
   const s1 = e.target.closest('[data-sport]'), r1 = e.target.closest('[data-role]'), p1 = e.target.closest('[data-phase]'), ph = e.target.closest('[data-athphase]'), tr = e.target.closest('[data-athtier]');
-  if (s1) openAthlete('role', { sport: s1.dataset.sport });
+  if (s1?.dataset.sport === 'hyrox' && S.athlete?.sport !== 'hyrox') FW.openGoal({ main: 'sport', sport: 'hyrox' }); // one HYROX door (27 Dec 2026)
+  else if (s1) openAthlete('role', { sport: s1.dataset.sport });
   else if (r1) openAthlete('phase', { sport: r1.dataset.rsport, role: r1.dataset.role });
   else if (p1) {
     const id = `ath-${p1.dataset.psport}-${p1.dataset.prole}-${p1.dataset.phase}`; S.athlete = { ...(S.athlete?.tier && { tier: S.athlete.tier }), sport: p1.dataset.psport, role: p1.dataset.prole, phase: p1.dataset.phase, season: { start: Date.now() } };
@@ -5336,6 +5339,7 @@ let pickDays = {};
 // Starting days: the client's pick, else the number of weekdays they already train (3–6), else the program default.
 const startDays = p => { const known = S.plan?.days?.length || 0; return pickDays[p.id] || (known >= freq.MIN_DAYS && known <= freq.MAX_DAYS ? known : freq.defaultDaysFor(p)); };
 function showProgram(id) {
+  if (id === 'raceReady' && S.program?.id !== id) return FW.openGoal({ main: 'sport', sport: 'hyrox' }); // one HYROX door (27 Dec 2026); anyone already on Race Ready keeps it
   const on = S.program?.id === id, base = on ? baseProgram() : programById(id); if (!base) return;
   const flex = freq.canAdapt(base), n = flex ? (on ? S.program.days || base.days : startDays(base)) : base.days, p = on ? withSport(daysView(base, n)) : daysView(base, n);
   const cuts = p.adapted?.cut || [];
@@ -6378,10 +6382,10 @@ function renderRehabDashboard() {
   // 20 Dec 2026 (QK decision F): ending stops sharing this programme from now on; what was already shared stays with the
   // coach under the same permissions unless the person ticks the box (js/rehab-share.js endShare). An open warning sign
   // is kept on the rehab record, so ending never clears it (QK decision G).
-  $('#endPlan').onclick = () => openSheet(`<b id="rsheetTitle">End this programme?</b><p class="muted small" style="margin:0">Your results are kept in your history.${p.share?.on ? ' Sharing with your coach or physio stops: nothing more is sent.' : ''}${flagOpen(p.flagAck) ? ' The warning sign stays until a physio or doctor has checked it.' : ''}</p>${p.share?.on ? '<label class="check small"><input type="checkbox" id="endRemove"> Also delete the copy they already have</label>' : ''}<div class="btn-row"><button class="ghost" type="button" id="endNo">Keep going</button><button class="stop" type="button" id="endYes">End programme</button></div>`) || ($('#endNo').onclick = closeSheet, $('#endYes').onclick = () => {
+  $('#endPlan').onclick = () => /* the gym plan, if any, carries on: said once it has ended */ openSheet(`<b id="rsheetTitle">End this programme?</b><p class="muted small" style="margin:0">Your results are kept in your history.${p.share?.on ? ' Sharing with your coach or physio stops: nothing more is sent.' : ''}${flagOpen(p.flagAck) ? ' The warning sign stays until a physio or doctor has checked it.' : ''}</p>${p.share?.on ? '<label class="check small"><input type="checkbox" id="endRemove"> Also delete the copy they already have</label>' : ''}<div class="btn-row"><button class="ghost" type="button" id="endNo">Keep going</button><button class="stop" type="button" id="endYes">End programme</button></div>`) || ($('#endNo').onclick = closeSheet, $('#endYes').onclick = () => {
     const now = Date.now(); endShare(S.rehab, p, { now, removeCopy: !!$('#endRemove')?.checked, owner: S.ownerUid || cloud?.uid || null });
     if (flagOpen(p.flagAck) && !flagOpen(S.rehab.warning)) recordWarning(S.rehab, p.flagAck.level, p.flagAck.hits, { now: p.flagAck.at, where: 'start' });
-    S.rehab.history.push({ ...p, endedAt: now }); S.rehab.active = null; syncJointUrgent(S, now); persist(); closeSheet(); renderRehab(); renderToday(); if (cloud?.signedIn) syncNow(); });
+    S.rehab.history.push({ ...p, endedAt: now }); S.rehab.active = null; syncJointUrgent(S, now); persist(); closeSheet(); if (!S.profile.rehabOnly && S.profile.focus !== 'recover' && activeProgram()) toast(`${c.area === 'General' ? 'Rehab' : `${c.area} exercises`} done. Your gym plan carries on.`); renderRehab(); renderToday(); if (cloud?.signedIn) syncNow(); });
   $('#rerate').onclick = openReassess;
   $('#goKneeTest') && ($('#goKneeTest').onclick = () => { tab('gait'); $('[data-test=sls]').click(); });
   $$('#rehabActive [data-romtest]').forEach(b => b.onclick = () => startRomTest(b.dataset.romtest));
@@ -6585,6 +6589,8 @@ function openCheckin() {
     if (l.light === 'red') note(p, `Flare-up: pain ${k.during}/10 during exercise.`);
     if (needsReview(c, p)) note(p, 'Second flare-up in a row: physio review advised, progression paused.');
     persist(); closeSheet(); renderRehab();
+    // 27 Dec 2026 (QK: rehab first, same session): the workout follows straight on, if today's one decision still says workout.
+    try { renderToday(); const st = stepNow().step; if (l.light !== 'red' && st.kind === 'workout' && !/^optional/i.test(st.eyebrow || '')) { openSheet(`<div><span class="eyebrow">Rehab done</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Next: ${esc(st.title)}</h2></div><button type="button" class="cta" id="nextUp">Start</button><button type="button" class="ghost full" id="nextUpLater">Later</button>`); $('#nextUp').onclick = () => { closeSheet(); tab('train'); openOverview(); }; $('#nextUpLater').onclick = closeSheet; } } catch (e) { console.warn('next up', e); }
     say(isQuota(condOf(p), p) ? 'Saved. Keep to your planned amount. The app will ask how it feels tomorrow morning.' : l.light === 'green' ? 'Good session. Pain stayed within your limit. The app will ask how it feels tomorrow morning.' : l.light === 'amber' ? 'A little over your limit. Keep the same load next time and see how it settles.' : 'That was too much today. Next session, ease off: fewer sets or a smaller range.', { id: 'ck_' + Date.now(), priority: 'high' });
   };
 }
@@ -7344,6 +7350,7 @@ function stepNow(level) {
     neverTrained: !S.profile.planAcceptedAt && !S.sessions.some(x => !x.demo),
     noTraining,
     rehab: p ? { name: c.name, phase: p.phase, phases: c.phases.length, morningDue: !!morningDue, doneToday: (p.checkins || []).some(k => dayKey(k.at) === today) } : null,
+    rehabOnly: !!S.profile.rehabOnly, playToday: playToday(now.getDay()), startsTomorrow: (S.profile.planFrom || '') > HYB.isoDate(now),
     painDue: painDueNow(), rehabEnded: !p && !!S.rehab?.history?.length, gymLater: !!S.profile.gymLater, // 27 Dec 2026
     workout: { name: todayName(), minutes: (it => (it ? warm.dayMinutes(it, warmCount(it)) : 38))(dayItems()), count: todayItems().length },
     inProgress: wlOpen(),
@@ -7418,7 +7425,7 @@ function renderNext(level) {
   // 23 Dec 2026 (ease, audit finding: logging outside training could not be reached on a hold day): "Trained without the
   // app?" lived only inside the session overview, which a hold, a rehab day and a finished day do not open. It shows here then.
   { const ll = $('#trainLogLine'); if (ll) ll.hidden = ['workout', 'restTrain', 'continue'].includes(step.kind); }
-  renderHomeWorkout(step); offerBackup();
+  renderHomeWorkout(step); offerBackup(); try { drawFlowRow(); } catch { /* first draw: this part of the file has not run yet */ }
   const go = {
     'rehab-morning': () => { tab('rehab'); openMorning(morningDue); },
     rehab: () => tab('rehab'), 'rehab-start': () => tab('rehab'),
@@ -7744,9 +7751,9 @@ if (new URLSearchParams(location.search).get('start') === 'today' && joined()) {
 // asked later, one question a day on Home (js/laterq.js). OB_ALL also lists the retired screens so they stay hidden.
 // The nine stages (QK complete brief, 13 Dec 2026, section 2): Welcome · About you · Primary goal · Lifestyle · Your plan
 // (route questions only) · Nutrition · Optional health · Personalised plan · Home. Screens map onto stages below.
-const OB_STEPS = ['ob2', 'obAbout', 'obBody', 'obRoute', 'obLife', 'obGoal', 'obSport', 'obRole', 'obInjury', 'obHybridQ', 'obWell', 'obTrain', 'obFood', 'obMind', 'obHealth', 'obBloods', 'ob3']; // 23 Dec 2026 (female brief): the health step, with the "Cycle & life stage" card, now comes BEFORE the bloods step, so no test is offered before she has been asked
+const OB_STEPS = ['ob2', 'obAbout', 'obBody', 'obRoute', 'obSportPick', 'obRace', 'obAdds', 'obHurt', 'obPlay', 'obLife', 'obGoal', 'obSport', 'obRole', 'obInjury', 'obHybridQ', 'obWell', 'obTrain', 'obFood', 'obMind', 'obHealth', 'obBloods', 'ob3']; // 23 Dec 2026 (female brief): the health step, with the "Cycle & life stage" card, now comes BEFORE the bloods step, so no test is offered before she has been asked
 const OB_ALL = [...OB_STEPS, 'obPosture', 'obActivity'];
-const OB_STAGE = { obAbout: 'about', obBody: 'about', obRoute: 'goal', obLife: 'lifestyle', obGoal: 'plan', obSport: 'plan', obRole: 'plan', obInjury: 'plan', obHybridQ: 'plan', obWell: 'plan', obTrain: 'plan', obFood: 'food', obMind: 'health', obBloods: 'health', obHealth: 'health', ob3: 'review' };
+const OB_STAGE = { obAbout: 'about', obBody: 'about', obRoute: 'goal', obSportPick: 'goal', obRace: 'goal', obAdds: 'lifestyle', obHurt: 'lifestyle', obPlay: 'lifestyle', obLife: 'lifestyle', obGoal: 'plan', obSport: 'plan', obRole: 'plan', obInjury: 'plan', obHybridQ: 'plan', obWell: 'plan', obTrain: 'plan', obFood: 'food', obMind: 'health', obBloods: 'health', obHealth: 'health', ob3: 'review' };
 const obHist = []; let obCur = 'ob2';
 let obRoute = null; // 'cycle' when she chose to track her periods (js/onboarding.js)
 // The sign-up draft (js/signup-draft.js): owner-scoped, on this phone only, never holding cycle or reproductive answers.
@@ -7769,7 +7776,7 @@ const obStep = (n, back = false) => {
   // Each branch has its own questions: physical health the goal, athletes their sport and position, rehab the injury.
   // Route-aware progress: the stages this route shows (rehab and wellbeing have no food stage).
   // Short path (20 Dec 2026): count only the stages it shows (no food or health; no Lifestyle where the week asks the limit).
-  const order = SD.stagesFor(obDraft?.route).filter(s => !shortPlan() || !(s === 'food' || (s === 'lifestyle' && shortTrainRoute()))), i = Math.max(0, order.indexOf(OB_STAGE[id]));
+  const order = SD.stagesFor(obDraft?.route).filter(s => !shortPlan() || s !== 'food'), i = Math.max(0, order.indexOf(OB_STAGE[id]));
   if (obDraft && id !== 'ob2') { obDraft = { ...obDraft, screen: id }; saveObDraft(); } // resume here after a restart
   $('#obProgress').hidden = id === 'ob2'; if ($('#obPrivacy')) $('#obPrivacy').hidden = id !== 'ob2';
   $('#obStepText').textContent = id === 'ob3' ? 'Last step' : `Step ${i + 1} of ${order.length + 1}`;
@@ -7795,6 +7802,7 @@ $('#obMake').onclick = beginSignUp; // 19 Dec 2026: also js/entry-ui.js for a pl
 $('#obSignIn').onclick = () => { $('#welcome').hidden = true; bindPlan(); renderToday(); tab('progress'); setTimeout(() => { const c = $('#coachLink'); if (c) { c.hidden = false; c.open = true; c.scrollIntoView?.({ block: 'center' }); } }, 300); };
 $('#obExplore').onclick = () => { $('#qkStart').hidden = false; $('#obStart').hidden = true; $('#qkStart').scrollIntoView?.({ block: 'start' }); };
 $('#obRoute').onclick = e => {
+  const m = e.target.closest('[data-main]'); if (m) return flowMain(m.dataset.main); // the short sign-up (27 Dec 2026)
   const b = e.target.closest('[data-area]'); if (!b) return;
   try { milestone(S, 'route_selected'); } catch {}
   obDraft = SD.chooseRoute(obDraft || SD.blankDraft(obOwner()), b.dataset.route || (b.dataset.area === 'hybrid' ? 'hybrid' : b.dataset.area === 'performance' ? 'sport' : b.dataset.area === 'mental' ? 'wellbeing' : b.dataset.area)); saveObDraft();
@@ -7808,6 +7816,71 @@ $('#obRoute').onclick = e => {
   if (obArea !== 'physical' && obArea !== 'performance') { obGoalKey = journey.goalFor(obArea); if (obGoalKey) S.profile.goal = obGoalKey; persist(); }
   toLifeOrQs();
 };
+/* The short sign-up (QK approved the flow, 27 Dec 2026): main goal → anything else → your week → the plan. The choices are
+   kept in obF (the draft's lifestyle.flow) and turned into the routes above by js/signup-flow.js resolve. */
+let obF = { main: null, adds: [], other: [] };
+const saveFlow = () => draftSet('lifestyle', 'flow', structuredClone(obF));
+const isoToday = () => HYB.isoDate(Date.now());
+function applyFlow() {
+  const r = FL.resolve(obF), R = SD.route(r.route), p = S.profile;
+  obDraft = SD.chooseRoute(obDraft || SD.blankDraft(obOwner()), r.route); obHybrid = r.route === 'hybrid'; obArea = R.area;
+  if (r.route !== 'sport') { obAth = null; delete S.athlete; } if (r.route !== 'hybrid') { obHyb = null; delete S.hybridOffer; }
+  p.area = R.area; p.focus = R.focus; noteRoute(S, R.area);
+  obGoalKey = r.goal || journey.goalFor(R.area); if (obGoalKey) p.goal = obGoalKey; else delete p.goal;
+  if (r.dietGoal) p.dietGoal = r.dietGoal; else delete p.dietGoal;
+  if (r.route === 'rehab') { if (obF.hurt) { p.injuryArea = rehabArea = obF.hurt.area; draftSet('plan', 'injuryArea', obF.hurt.area); } } else delete p.injuryArea;
+  if (r.route === 'physical') draftSet('plan', 'goal', obGoalKey);
+  if (r.route === 'sport' && obAth) { draftSet('plan', 'sport', obAth.sport); draftSet('plan', 'role', obAth.role); }
+  saveFlow(); persist();
+}
+function flowMain(id) {
+  try { milestone(S, 'route_selected'); } catch {}
+  obF = { ...obF, main: id, rehabOnly: false }; if (id !== 'sport') { delete obF.sport; delete obF.runGoal; delete obF.raceDate; }
+  applyFlow();
+  if (id === 'sport') { $('#obSportPickBox').innerHTML = FW.sportHtml(obF); return obStep('obSportPick'); }
+  if (id === 'rehab') return toHurt();
+  toAdds();
+}
+function flowRace(sport, runGoal) { obF.sport = sport; if (runGoal) obF.runGoal = runGoal; obAth = null; applyFlow(); toRace(); }
+$('#obSportPickBox').onclick = e => {
+  const k = e.target.closest('[data-fsport]')?.dataset.fsport; if (!k) return;
+  if (k === 'hyrox' || k === 'running') return flowRace(k);
+  obF.sport = k; applyFlow();
+  if (k === 'football') return pickObSport('football');
+  drawObSports(); obStep('obSport');
+};
+const drawRace = () => { $('#obRaceTitle').textContent = obF.sport === 'hyrox' ? 'HYROX' : 'Running'; $('#obRaceBox').innerHTML = FW.raceHtml(obF); };
+const toRace = () => { drawRace(); obStep('obRace'); };
+$('#obRaceBox').onclick = e => { if (FW.raceTap(obF, e)) { saveFlow(); drawRace(); } };
+$('#obRaceBox').onchange = e => { if (FW.raceDateIn(obF, e)) saveFlow(); };
+$('#obRaceNext').onclick = () => toAdds();
+const drawAdds = () => { $('#obAddsBox').innerHTML = FW.addsHtml(obF); };
+const toAdds = () => { drawAdds(); obStep('obAdds'); };
+$('#obAddsBox').onclick = e => {
+  if (FW.addsTap(obF, e)) { obF.rehabOnly = false; saveFlow(); drawAdds(); return; }
+  if (!e.target.closest('[data-faddgo]')) return;
+  if (!FL.has(obF, 'hurts')) { // "Something hurts" not ticked: the same answer as "no limits"
+    const a = obF.hurt?.area; delete obF.hurt; delete S.profile.limitation; S.profile.limitationNone = true; carryLimitation(S.profile, Date.now());
+    if (a && S.profile.painCheck?.[a] && !S.profile.painCheck[a].held) delete S.profile.painCheck[a];
+  }
+  applyFlow(); FL.has(obF, 'hurts') ? toHurt() : afterHurt();
+};
+const afterHurt = () => { if (FL.has(obF, 'play') && !obF.rehabOnly) { drawPlay(); return obStep('obPlay'); } toFlowWeek(); };
+const drawPlay = () => { $('#obPlayBox').innerHTML = FW.playHtml(obF); };
+$('#obPlayBox').onclick = e => { if (e.target.closest('[data-fogo]')) { if (FW.playReady(obF)) { saveFlow(); toFlowWeek(); } return; } if (FW.playTap(obF, e)) { saveFlow(); drawPlay(); } };
+function toHurt() {
+  FW.hurtSteps($('#obHurtBox'), { onlyRehab: obF.main === 'rehab', done: r => { obF.hurt = r; obF.rehabOnly = r.rehabOnly && obF.main !== 'rehab'; applyFlow(); afterHurt(); } });
+  obStep('obHurt');
+}
+/** Where they said it hurts, kept once for the workouts, the food plan's wording and Rehab. */
+function flowPain(area) { S.profile.limitation = { area, at: Date.now() }; delete S.profile.limitationNone; carryLimitation(S.profile, Date.now()); reportPain(S, area, Date.now()); persist(); }
+/** The week question fits the plan: a priority for "Feel better", none for rehab only, else where and how many days. */
+function toFlowWeek() { applyFlow(); if (obArea === 'rehab') return toHealth(); if (obArea === 'mental') { drawObWell(); return obStep('obWell'); } toTrain(); }
+/** The race week for the days chosen, exactly as Use my plan will save it. */
+function flowRaceWeek() {
+  const cfg = FL.raceConfig(obF, { total: S.profile.daysWanted || 4, gender: S.profile.gender, today: isoToday(), now: Date.now(), names: Object.fromEntries(athletes.SPORTS.map(s => [s.id, s.name])) });
+  obHyb = { cfg, race: true, gym: cfg.side.days, run: cfg.run.days, active: cfg.prefs.activeDays, runDows: [], doubles: false }; draftSet('plan', 'activeDays', cfg.prefs.activeDays);
+}
 // After stage 4, the route's own questions (stage 5). Only what the chosen route needs.
 function toRouteQs() {
   if (obHybrid) return toHybridQ();
@@ -7887,7 +7960,7 @@ $('#obWellNext').onclick = () => toMind();
 const OB_DOW = [1, 2, 3, 4, 5, 6, 0], OB_DOW_NAME = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Sign-up choices → the solver's weekly preferences (Monday-zero, js/hybrid.js weekPrefs). Run days are must-locks.
 const obHybPrefs = h => ({ v: 1, activeDays: h.active, runDays: { must: h.runDows.map(HYB.toMon0) }, doubles: h.doubles ? [0, 1, 2, 3, 4, 5, 6] : [] });
-const obHybCfg = h => ({ startedAt: Date.now(), run: { goal: h.runGoal, days: h.run, level: S.profile.trainingAge === 'starting' ? 'beginner' : S.profile.trainingAge === 'returning' ? 'returning' : 'prepared' }, side: { kind: 'gym', goal: 'general', days: h.gym }, priority: 'balanced', prefs: obHybPrefs(h) });
+const obHybCfg = h => h.cfg ? structuredClone(h.cfg) : ({ startedAt: Date.now(), run: { goal: h.runGoal, days: h.run, level: S.profile.trainingAge === 'starting' ? 'beginner' : S.profile.trainingAge === 'returning' ? 'returning' : 'prepared' }, side: { kind: 'gym', goal: 'general', days: h.gym }, priority: 'balanced', prefs: obHybPrefs(h) });
 function obHybDefault() { return { runGoal: 'general', active: 5, gym: 3, run: 2, runDows: [2, 6], doubles: false }; }
 function drawObHybrid() {
   const h = obHyb ||= obHybDefault();
@@ -7922,19 +7995,21 @@ const afterHealth = () => (shortPlan() || bloodsMinor(S.profile) ? toPlan() : ob
 const toHealth = () => { HIU.drawSignup(() => afterHealth()); obStep('obHealth'); };
 const toFood = () => { if (shortPlan()) return toHealth(); drawObFood(); obStep('obFood'); }; // short path: food, health extras and bloods later
 let obSportId = null;
-function drawObSports() { $('#obSports').innerHTML = athletes.SPORTS.map(sp => `<button type="button" data-obsport="${sp.id}"><b>${sp.icon || ''} ${esc(sp.name)}</b></button>`).join(''); }
-$('#obSports').onclick = e => {
-  const b = e.target.closest('[data-obsport]'); if (!b) return; obSportId = b.dataset.obsport; const sp = athletes.sportById(obSportId);
+// The short sign-up has one door for HYROX and running (js/signup-flow.js), so they are not listed here again.
+function drawObSports() { $('#obSports').innerHTML = athletes.SPORTS.filter(sp => !shortPlan() || !['hyrox', 'marathon'].includes(sp.id)).map(sp => `<button type="button" data-obsport="${sp.id}"><b>${sp.icon || ''} ${esc(sp.name)}</b></button>`).join(''); }
+$('#obSports').onclick = e => { const b = e.target.closest('[data-obsport]'); if (b) pickObSport(b.dataset.obsport); };
+function pickObSport(id) {
+  obSportId = id; const sp = athletes.sportById(obSportId);
   $('#obRoleTitle').textContent = `Your position in ${sp.name.toLowerCase()}`;
   $('#obRoles').innerHTML = sp.roles.map(r => `<button type="button" data-obrole="${r.id}"><b>${esc(r.name)}</b></button>`).join(''); obStep('obRole');
-};
+}
 $('#obRoles').onclick = e => {
   const b = e.target.closest('[data-obrole]'); if (!b || !obSportId) return;
   // Their sport sets the programme and the Performance lab (one place, so they can't disagree).
   // Held in the draft: S.athlete and the Performance lab are set only on Use my plan. Season is chosen, never assumed.
   obAth = { sport: obSportId, role: b.dataset.obrole, level: obAth?.sport === obSportId ? obAth.level : undefined, phase: obAth?.sport === obSportId ? obAth.phase : undefined };
   draftSet('plan', 'sport', obSportId); draftSet('plan', 'role', b.dataset.obrole);
-  obGoalKey = journey.goalFor('performance'); if (obGoalKey) S.profile.goal = obGoalKey; persist(); toTrain();
+  obGoalKey = journey.goalFor('performance'); if (obGoalKey) S.profile.goal = obGoalKey; persist(); if (shortPlan()) { obF.sport = obSportId; saveFlow(); return toAdds(); } toTrain();
 };
 function drawObInjuries() { $('#obInjuries').innerHTML = AREAS.map(a => `<button type="button" data-obinjury="${esc(a)}"><b>${esc(a)}</b></button>`).join(''); }
 $('#obInjuries').onclick = e => {
@@ -7961,7 +8036,7 @@ const OB_BODY = [['lose', 'Lose some weight'], ['maintain', 'Keep it'], ['gain',
 let obPlaysOpen = false; // "Yes" to playing a sport shows the sport list (ease-of-use pass, 2026-12-09)
 function drawObTrain() {
   const where = S.profile.trainPlace || 'gym', n = S.profile.daysWanted || 3;
-  $('#obWhereQ').hidden = obArea === 'performance';
+  $('#obWhereQ').hidden = obArea === 'performance' || obHybrid; // a race week is planned for a gym
   // Competitive athletes: their level and where they are in the season (sign-up level 3).
   // Sport: level and season are asked here, once, after sport and position (complete brief: never twice, never assumed).
   const ath = obArea === 'performance' && obAth, lv = obAth?.level, ph = obAth?.phase;
@@ -7990,11 +8065,11 @@ function drawObTrain() {
   $('#obBodyQ').hidden = true; // "Keep it" is the default; changed in Nutrition
   if (false && bodyQ) $('#obBodyGoal').innerHTML = OB_BODY.map(([k, l]) => pick('bodygoal', k, l, k === bg)).join('');
   $('#obDaysN').innerHTML = freq.DAY_CHOICES.map(d => `<button type="button" data-daysn="${d}" class="${d === n ? 'on' : ''}" aria-pressed="${d === n}">${d}</button>`).join('');
-  if (shortTrainRoute()) { placeLimitQ('obTrain'); drawObLimit(); } // short path: the safety question sits with the week
-  $('#obTrainTitle').textContent = shortTrainRoute() ? 'Your week' : 'How you\'ll train';
+  $('#obTrainTitle').textContent = shortPlan() ? 'Your week' : 'How you\'ll train'; // 27 Dec 2026: the limits question left this screen; "Something hurts" asks it with its safety questions
 }
 const toTrain = () => { drawObTrain(); obStep('obTrain'); };
 $('#obTrain').onclick = e => {
+  { const drop = e.target.closest('[data-fdrop]'); if (drop) { S.profile.daysWanted = +drop.dataset.fdrop; $('#obTrainErr').hidden = true; persist(); drawObTrain(); return; } }
   if (obLimitTap(e)) { $('#obTrainErr').hidden = true; drawObTrain(); return; }
   const w = e.target.closest('[data-where]'), d = e.target.closest('[data-daysn]'), lv = e.target.closest('[data-level]'), se = e.target.closest('[data-season]'), pl = e.target.closest('[data-play]'), pw = e.target.closest('[data-perweek]');
   const sty = e.target.closest('[data-style]'), bgl = e.target.closest('[data-bodygoal]');
@@ -8013,11 +8088,13 @@ $('#obTrain').onclick = e => {
   persist(); drawObTrain();
 };
 $('#obTrainNext').onclick = () => {
-  // Short path: the limit question has no "later" here, so it is answered before the plan is built.
-  if (shortTrainRoute() && !limitAnswered()) { $('#obTrainErr').hidden = false; $('#obTrainErr').textContent = 'One answer first: any limits on exercise?'; limitQ().scrollIntoView?.({ block: 'center' }); $('#obLimit button')?.focus(); return; }
+  if (shortPlan()) { // the other sport's days come first; one line when it is too much for a week
+    const fit = FL.fitTraining(S.profile.daysWanted || 3, FL.playDays(obF)), er = $('#obTrainErr'); er.hidden = !fit.tooMuch;
+    if (fit.tooMuch) { er.innerHTML = `Too much for one week. <button type="button" class="linkbtn" data-fdrop="${fit.fits}">Drop to ${fit.fits} days</button>`; return; }
+  }
   S.profile.trainPlace ||= 'gym'; S.profile.daysWanted ||= 3; if (obArea !== 'performance') S.profile.trainStyle ||= 'strength';
   if ((obArea === 'performance' || obHybrid) && !S.profile.dietGoal) S.profile.dietGoal = 'maintain';
-  draftSet('plan', 'days', S.profile.daysWanted); persist(); toFood();
+  draftSet('plan', 'days', S.profile.daysWanted); if (shortPlan() && obHybrid) flowRaceWeek(); persist(); toFood();
 };
 $('#aboutNext').onclick = () => {
   // 23 Dec 2026 (audit finding 1): gender and age are needed before the plan ("Other or prefer not to say" is an answer).
@@ -8175,7 +8252,7 @@ function toPlan() {
   // A preview only (complete brief, stage 8): nothing is activated until Use my plan.
   if (p) {
     const nd = freq.canAdapt(p) && S.profile.daysWanted ? freq.clampDays(S.profile.daysWanted) : freq.defaultDaysFor(p);
-    const want = freq.canAdapt(p) ? nd : p.days, keep = obPreview?.id === id && obPreview.days?.length === want ? obPreview.days : (S.plan.days.length === want ? S.plan.days.slice() : defaultDays(want));
+    const want = freq.canAdapt(p) ? nd : p.days, keep = obPreview?.id === id && obPreview.days?.length === want ? obPreview.days : (S.plan.days.length === want && !FL.playDays(obF).length ? S.plan.days.slice() : FL.fitTraining(want, shortPlan() ? FL.playDays(obF) : [], defaultDays(want)).days);
     obPreview = { id, nd, adapt: freq.canAdapt(p), days: keep, rev: obDraft?.rev ?? 0, route: obDraft?.route ?? null, pick: picked };
     drawObDays(); drawObKnow(p);
     $('#obDaysNote').textContent = 'Tap to change your days.';
@@ -8207,7 +8284,7 @@ function drawObWeek(p) {
       const dt = new Date(today); dt.setDate(today.getDate() + i);
       const d = w.days.find(x => x.dow === HYB.toMon0(dt.getDay())) || { items: [] };
       const label = dt.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-      const what = d.items.length ? d.items.map(x => x.kind === 'run' ? (x.type === 'long' ? 'Longer run' : x.hard ? 'Run (hard)' : 'Easy run') : 'Gym').join(' + ') : 'Rest';
+      const what = d.items.length ? d.items.map(x => x.kind === 'run' ? (x.type === 'long' ? 'Longer run' : x.hard ? 'Run (hard)' : 'Easy run') : x.kind === 'sport' || x.title === 'Stations' ? x.title : 'Gym').join(' + ') : 'Rest';
       rows.push(`<div class="ob-week-row"><span>${esc(label)}</span><b>${esc(what)}</b></div>`);
     }
     box.hidden = false; box.innerHTML = rows.join(''); return;
@@ -8230,8 +8307,10 @@ function drawObPlan(p) {
   const nDays = obPreview?.days?.length || 0, lim = S.profile.limitation?.area;
   const seasonNote = area === 'performance' && obAth && !obAth.phase ? ' Season not chosen: shown as pre-season. Go back to change it.' : '';
   const WELL_FIRST = { sleep: 'Tonight: a 10-minute wind-down in Mind.', stress: 'Today: a 3-minute breathing break in Mind.', focus: 'Today: a short focus session in Mind.', move: 'Today: a 10-minute easy walk.' };
-  const training = h ? `Gym + running: ${h.gym} gym day${h.gym > 1 ? 's' : ''} and ${h.run} run${h.run > 1 ? 's' : ''} on ${h.active} separate days${h.doubles ? ' (doubles allowed)' : ''}.`
-    : p ? `${esc(p.name)}, ${nDays} day${nDays === 1 ? '' : 's'} a week.${esc(seasonNote)}`
+  const wk = `${shortPlan() && obF.main && !['sport', 'well', 'rehab'].includes(obF.main) ? FL.mainLabel(obF.main) + ', ' : ''}`;
+  const training = h?.race ? `${obF.sport === 'hyrox' ? 'HYROX' : 'Running'}, ${h.run + h.gym} days a week. ${esc(FL.raceLine(h.cfg))}`
+    : h ? `Gym + running: ${h.gym} gym day${h.gym > 1 ? 's' : ''} and ${h.run} run${h.run > 1 ? 's' : ''} on ${h.active} separate days${h.doubles ? ' (doubles allowed)' : ''}.`
+    : p ? `${esc(wk)}${esc(p.name)}, ${nDays} day${nDays === 1 ? '' : 's'} a week.${esc(seasonNote)}`
     : area === 'rehab' ? 'Your rehab plan comes first: a few safety questions, then step-by-step exercises. You can add gym days any time.'
     : area === 'mental' ? 'No workout plan needed. Your plan is one small daily step.'
     : 'Choose a programme on the Training tab when you\'re ready.';
@@ -8246,14 +8325,15 @@ function drawObPlan(p) {
     : (p || h) ? obFirstSession() : 'First: look around; nothing is set up yet.';
   // Visible: what, how much food, mind, and the first session's date and length. "Why it fits" sits behind one tap
   // (15 Dec 2026 audit: the plan step read 98 words against the 40-word rule in tests/ease-ui.cjs).
-  const rows = [['Training', training], ...(area === 'rehab' || area === 'mental' ? [] : [['Food', food]]), ['Mind', journey.mindPlanLine(area, S.profile.sleepScore, S.profile.stressScore)], ['Next', first]];
+  const around = shortPlan() && area !== 'rehab' ? FL.aroundLine(lim).replace('Working around: ', '') : '';
+  const rows = [['Training', training], ...(around ? [['Working around', esc(around)]] : []), ...(area === 'rehab' || area === 'mental' ? [] : [['Food', food]]), ['Mind', journey.mindPlanLine(area, S.profile.sleepScore, S.profile.stressScore)], ['Next', first]];
   $('#obPlan').innerHTML = rows.map(([k, v]) => `<div class="ob-plan-row"><b>${k}</b><span>${v}</span></div>`).join('');
   const fits = [why, limitLine(S.profile), HI.planLine(S)].filter(Boolean).join(' · '); // 23 Dec 2026: what the limit and health answers changed
   const wy = $('#obWhy'); if (wy) wy.innerHTML = fits ? `<div class="ob-plan-row"><b>Why it fits</b><span>${esc(fits)}</span></div>` : '';
 }
 /** "First session: Tue 16 Dec, about 45 min." from the chosen days (or "Today", or the next day in the week). */
 function obFirstSession() {
-  const days = obPreview?.hybrid ? OB_DOW.filter(d => !obPreview.hybrid.runDows.includes(d)).slice(0, obPreview.hybrid.gym).concat(obPreview.hybrid.runDows) : (obPreview?.days || []);
+  const days = obPreview?.hybrid?.cfg ? (() => { try { return HYB.hybridWeek({ ...obHybCfg(obPreview.hybrid), week: 1, weekStart: isoToday(), S: {} }).days.filter(x => x.items.some(i => i.kind !== 'sport')).map(x => HYB.toSun0(x.dow)); } catch { return []; } })() : obPreview?.hybrid ? OB_DOW.filter(d => !obPreview.hybrid.runDows.includes(d)).slice(0, obPreview.hybrid.gym).concat(obPreview.hybrid.runDows) : (obPreview?.days || []);
   const mins = ''; // minutesWanted was never asked (audit finding 6, 23 Dec 2026)
   if (!days.length) return 'First: Home shows today\'s session or rest.';
   const d = new Date(); d.setHours(12, 0, 0, 0);
@@ -8290,6 +8370,7 @@ $('#obDays').onclick = e => { const b = e.target.closest('[data-day]'); if (!b |
 // today ends here, never during a workout (acceptance is refused then anyway, obLiveWorkout).
 function applyObPreview() {
   const pv = obPreview || {}; S.profile.planAcceptedAt = Date.now();
+  if (shortPlan() && obF.main) { flowExtras(obF); if (obF.rehabOnly) S.profile.goalLater = obF.main; else delete S.profile.goalLater; }
   if (S.program?.temp) expireTemp(S, { today: todayKey(), remember: false, live: obLiveWorkout() }); // the full set-up replaces a quick-start session
   if (obArea === 'performance' && obAth) {
     S.athlete = { sport: obAth.sport, role: obAth.role, ...(obAth.level ? { level: obAth.level } : {}), phase: obAth.phase || 'pre', season: { start: Date.now(), matchDays: [] } };
@@ -8412,9 +8493,11 @@ function adoptDraft(d) {
   obAth = r === 'sport' && P('sport') ? { sport: P('sport'), role: P('role'), level: P('level'), phase: P('season') } : null;
   if (r === 'hybrid' && P('split')) { const [g, rr] = String(P('split')).split(':').map(Number); obHyb = { ...obHybDefault(), active: P('activeDays') || g + rr, gym: g, run: rr, runDows: P('runDays') || [], doubles: !!P('doubles') }; }
   else if (r !== 'hybrid') obHyb = null;
+  { const f = SD.answer(d, 'lifestyle', 'flow'); if (f?.main) { obF = structuredClone(f); if (r === 'hybrid') flowRaceWeek(); } }
   if (r) { S.profile.area = SD.route(r).area; S.profile.focus = SD.route(r).focus; noteRoute(S, S.profile.area); if (obGoalKey) S.profile.goal = obGoalKey; }
 }
-function resumeObDraft(d) { adoptDraft(d); (OB_DRAW[d.screen === 'obRole' ? 'obSport' : d.screen] || toAbout)(); }
+const OB_DRAW_FLOW = { obSportPick: () => { $('#obSportPickBox').innerHTML = FW.sportHtml(obF); obStep('obSportPick'); }, obRace: () => toRace(), obAdds: () => toAdds(), obHurt: () => toHurt(), obPlay: () => { drawPlay(); obStep('obPlay'); } };
+function resumeObDraft(d) { adoptDraft(d); (OB_DRAW[d.screen === 'obRole' ? 'obSport' : d.screen] || OB_DRAW_FLOW[d.screen] || toAbout)(); }
 {
   const d0 = !joined() || S.profile.planDeferred ? loadObDraft() : null;
   if (d0 && d0.screen && !d0.accepted) { $('#obResume').hidden = false; $('#obResume').onclick = () => resumeObDraft(d0); }
@@ -9988,11 +10071,82 @@ function runTechniqueHTML(r) {
 // The running sheet, plan picker, gait add-ons, re-check, drills library and sprint check live in js/run-ui.js (lazy).
 let runUI = null;
 // Safety questions for anyone who says something hurts (js/pain-check-ui.js, 27 Dec 2026).
+/** Another sport the member plays: its days are kept free, and its short protective work joins the gym days. */
+function flowExtras(f) {
+  const other = (f.adds || []).includes('play') ? (f.other || []).filter(o => o.sport && o.days?.length).slice(0, FL.MAX_OTHER_SPORTS) : [];
+  if (other.length) { S.profile.otherSports = structuredClone(other); S.profile.playsSport = sportplay.cleanPlay(other[0]); }
+  else if (S.profile.otherSports) { delete S.profile.otherSports; delete S.profile.playsSport; }
+}
+const sportName = id => athletes.sportById(id)?.name || 'Sport';
+/** The other sport played today, by name, or null. */
+function playToday(dow) { const o = (S.profile.otherSports || []).find(x => (x.days || []).includes(dow)); return o ? sportName(o.sport) : null; }
+const WEEK_LABEL = d => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const nextSeven = (from = 0) => Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + from + i); return d; });
+const hyWhat = items => items.length ? items.map(x => x.kind === 'run' ? (x.type === 'long' ? 'Longer run' : x.hard ? 'Run (hard)' : 'Easy run') : x.kind === 'sport' || x.title === 'Stations' ? x.title : 'Gym').join(' + ') : 'Rest';
+/** The member's plan now, in the words of js/signup-flow.js. */
+function flowNow() {
+  const p = S.profile, k = trainSec().kind, h = k === 'hybrid' ? S.hybrid : null, other = structuredClone(p.otherSports || []);
+  const f = { main: h || k === 'sport' ? 'sport' : p.focus === 'calm' ? 'well' : p.goal || 'recomp', adds: other.length ? ['play'] : [], other, place: p.trainPlace || 'gym', days: h ? (h.run?.days || 0) + (h.side?.days || 0) : S.plan?.days?.length || p.daysWanted || 3 };
+  if (h) Object.assign(f, { sport: h.run?.goal === 'hyrox' ? 'hyrox' : 'running', runGoal: h.run?.goal, raceDate: h.race?.date, raceAsk: !!h.race?.date }); else if (k === 'sport') f.sport = S.athlete?.sport;
+  if (p.dietGoal === 'lose' && !['lose', 'recomp'].includes(p.goal)) f.adds.push('fat');
+  return f;
+}
+/** The plan f leads to, worked out but not applied. goal: a new main goal, so a new programme; else the running one stays. */
+function flowPlan(f, goal) {
+  const r = FL.resolve(f), play = FL.playDays(f), names = Object.fromEntries(athletes.SPORTS.map(s => [s.id, s.name]));
+  if (r.route === 'hybrid') {
+    const tooMuch = f.days > 3 && f.days + play.length > 6, fits = Math.max(3, 6 - play.length); let cfg;
+    const made = FL.raceConfig(f, { total: f.days, gender: S.profile.gender, today: isoToday(), now: Date.now() + (goal ? 864e5 : 0), names, level: S.profile.trainingAge === 'starting' ? 'beginner' : S.profile.trainingAge === 'returning' ? 'returning' : 'prepared' });
+    if (goal || !S.hybrid) cfg = made;
+    else { cfg = structuredClone(S.hybrid); cfg.prefs = { ...(cfg.prefs || { v: 1 }), fixed: made.prefs.fixed }; // the running plan and its week number stay
+      if (FL.has(f, 'gym') && cfg.side?.kind === 'gym') { if (cfg.run.days + (cfg.side.days || 0) >= 6 && cfg.run.days > 2) cfg.run.days--; cfg.side.days = Math.min(4, (cfg.side.days || 0) + 1); }
+      cfg.prefs.activeDays = Math.min(6, cfg.run.days + (cfg.side?.kind === 'gym' ? cfg.side.days || 0 : 0) + play.length); }
+    let w = null; try { w = HYB.hybridWeek({ run: cfg.run, side: cfg.side, priority: cfg.priority, prefs: cfg.prefs, week: HYB.weekNo(cfg), weekStart: HYB.isoDate(Date.now() + (goal ? 864e5 : 0)), S: goal ? {} : S }); } catch (e) { console.warn('flow week', e); }
+    return { r, cfg, tooMuch: tooMuch || !w?.ok, fits: tooMuch ? fits : Math.max(3, f.days - 1), name: f.sport === 'hyrox' ? 'HYROX' : 'Running', line: FL.raceLine(cfg, HYB.weekNo(cfg)),
+      week: nextSeven(goal ? 1 : 0).map(d => ({ day: WEEK_LABEL(d), what: hyWhat(w?.days?.find(x => x.dow === HYB.toMon0(d.getDay()))?.items || []) })) };
+  }
+  const id = goal ? homeProgramFor(f.place, r.goal) || recommendProgram({ goal: r.goal, equipment: f.place, days: f.days, minutes: null, experience: S.profile.trainingAge || null, injuries: injuriesOf(S.profile) }, { lib: LIB }).best?.id || pickProgram(r.goal, true) : S.program?.id;
+  const p = id && programById(id), nd = p ? (freq.canAdapt(p) ? freq.clampDays(f.days) : p.days) : f.days, fit = FL.fitTraining(nd, play, goal ? defaultDays(nd) : S.plan?.days || []);
+  const v = p && (freq.canAdapt(p) ? daysView(p, nd) : p); let gi = 0;
+  return { r, id, nd, adapt: p && freq.canAdapt(p), days: fit.days, tooMuch: fit.tooMuch, fits: fit.fits, name: goal ? FL.mainLabel(f.main) : p?.name || '', line: '',
+    week: nextSeven(goal ? 1 : 0).map(d => { const s = (f.other || []).find(o => FL.has(f, 'play') && o.days.includes(d.getDay())), g = fit.days.includes(d.getDay());
+      return { day: WEEK_LABEL(d), what: [g && (goal ? v?.plan?.[gi++ % (v.plan.length || 1)]?.name || 'Workout' : 'Workout'), s && sportName(s.sport)].filter(Boolean).join(' + ') || 'Rest' }; }) };
+}
+function flowApply(f, { goal = false } = {}) {
+  const x = flowPlan(f, goal), p = S.profile, now = Date.now();
+  if (goal) { p.goal = x.r.goal; p.area = 'physical'; p.focus = 'train'; p.trainPlace = f.place; p.daysWanted = f.days; delete p.rehabOnly; delete p.gymLater; delete p.goalLater; delete p.injuryArea; p.planFrom = HYB.addDaysIso(isoToday(), 1); }
+  else if (x.r.route === 'physical' && (f.adds || []).includes('fat')) p.goal = x.r.goal;
+  if (x.r.dietGoal) p.dietGoal = x.r.dietGoal; else delete p.dietGoal;
+  flowExtras(f);
+  if (x.cfg) { S.hybrid = x.cfg; S.trainPick = { kind: 'hybrid', at: now }; delete S.hybridDraft; }
+  else if (goal && x.id) { S.program = { id: x.id, start: now, blockStart: now, block: 1, log: [], ...(x.adapt ? { days: x.nd } : {}) }; S.plan.days = x.days.slice(); p.weeklyGoal = p.trainDays = x.days.length; S.trainPick = { kind: 'gym', at: now }; }
+  else if (x.days?.length && S.plan) S.plan.days = x.days.slice();
+  rawMemo.key = null; persist(); renderPrograms(); renderToday(); try { renderFood(); } catch {}
+  toast(goal ? `${x.name}: your new week starts tomorrow.` : 'Your week is updated.');
+}
+FW.initFlow({ today: () => isoToday(), openSheet: h => openSheet(h), closeSheet: () => closeSheet(), go: id => tab(id),
+  sports: () => athletes.SPORTS.filter(s => !['hyrox', 'marathon'].includes(s.id) && s.id !== S.athlete?.sport), pain: area => flowPain(area),
+  stopHtml: (level, hits) => { const a = flagAdvice(level); return `<div class="alert ${level}"><b>${esc(a.title)}</b><span>${esc(a.text)}</span>${level === 'emergency' && a.number ? `<span class="emergency-num">${a.number}</span><span class="small">${esc(a.numberNote || '')}</span>` : ''}${hits.map(h => `<span class="small">• ${esc(h.q)}${h.why ? ' ' + esc(h.why) : ''}</span>`).join('')}</div>`; },
+  current: () => flowNow(), week: () => { const f = flowNow(); try { return flowPlan(f, false).week; } catch { return []; } }, preview: f => flowPlan(f, !S.program && !S.hybrid || f.main !== flowNow().main || f.sport !== flowNow().sport), apply: flowApply, laterGoal: () => S.profile.goalLater || null,
+  athlete: id => (id ? openAthlete('role', { sport: id }) : openAthlete('sport')), well: () => { S.profile.focus = 'calm'; persist(); closeSheet(); renderToday(); toast('Home now leads with calm. Your plan and history stay.'); },
+  hurt: r => {
+    if (r.rehabOnly) { S.profile.goalLater = S.profile.goal; S.profile.rehabOnly = true; S.profile.focus = 'recover'; delete S.profile.gymLater; rehabArea = r.area; S.trainPick = { kind: 'rehab', at: Date.now() }; }
+    persist(); renderPrograms(); renderToday(); if (r.rehabOnly) return tab('rehab'); if (r.clear) toast(FL.clearLine(r.area)); } });
+const openAddGym = () => FW.openAddGym();
+$('#flowAdd').onclick = () => FW.openAdd(); $('#flowGoal').onclick = () => FW.openGoal(); $('#flowAround').onclick = () => { const a = flowArea(); if (a) rehabArea = a; tab('rehab'); };
+/** The sore area to name on Training: the one with a rehab plan, else the latest still ticked. */
+function flowArea() {
+  const act = COND[S.rehab?.active?.cond]?.area; if (act && act !== 'General') return act;
+  const since = S.profile.painSince || {}, k = (S.profile.pain || []).slice().sort((a, b) => (since[b] || 0) - (since[a] || 0))[0]; if (k) return areaLabel(k);
+  const l = S.profile.limitationNone ? null : areaLabel(S.profile.limitation?.area); return l && l !== 'General' && painNow().length ? l : null;
+}
+function drawFlowRow() { const b = $('#flowAround'); if (!b) return; const a = flowArea(); b.hidden = !a; b.textContent = a ? `${FL.aroundLine(a)} ›` : ''; }
+drawFlowRow();
 PCU.initPainCheck({ S: () => S, ctx: () => painCtx(), persist: () => persist(), openSheet: h => openSheet(h), closeSheet: () => closeSheet(), toast: t => toast(t), stop: (level, hits) => showStop(level, hits),
   render: () => { try { renderToday(); } catch (e) { console.warn('pain check', e); } },
   warn: (level, hits) => { S.rehab ||= {}; if (recordWarning(S.rehab, level, hits, { where: 'start' })) { syncJointUrgent(S, Date.now()); try { renderRehab(); } catch { /* not drawn yet */ } } } });
 const runUi = () => (runUI ||= import('./run-ui.js').then(m => { m.initRunUi({ S, runGuard: () => runGuardCtx(), persist: () => persist(), toast: m2 => toast(m2), openSheet, closeSheet, tab: id => tab(id), startLive, isAthlete,
-  sportName: id => scenes.SPORTS.find(x => x.id === id)?.name, renderToday: () => renderToday(), DEMO, setGaitMode: m2 => { gaitMode = m2; $$('[data-gmode]').forEach(x => x.classList.toggle('on', x.dataset.gmode === m2)); } }); return m; }));
+  sportName: id => scenes.SPORTS.find(x => x.id === id)?.name, renderToday: () => renderToday(), DEMO, hyrox: () => FW.openGoal({ main: 'sport', sport: 'hyrox' }), setGaitMode: m2 => { gaitMode = m2; $$('[data-gmode]').forEach(x => x.classList.toggle('on', x.dataset.gmode === m2)); } }); return m; }));
 const renderRun = () => runUi().then(m => m.renderRun()).catch(e => { console.warn('running', e); toast('Running could not open. Try again.'); });
 $('#runBtn')?.addEventListener('click', renderRun);
 $('#runOwn')?.addEventListener('click', renderRun);

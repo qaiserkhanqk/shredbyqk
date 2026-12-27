@@ -51,7 +51,7 @@ export const GATE_TEXT = Object.freeze({
   medical: 'Your rehab programme is paused after a safety check. See your physio or doctor before doing more. Activity challenges are off until it restarts; what you already did still counts.',
   // 19 Dec 2026 (journey brief check 10): the rehab warning screen's own advice ("get this checked before you
   // exercise"); no private detail (which sign) on this general line.
-  warning: 'You reported a warning sign in rehab. Our advice: get this checked before you exercise. Training and step challenges are off until a physio or doctor has checked it; what you already did still counts.',
+  warning: 'You reported a warning sign. Our advice: get this checked before you exercise. Training and step challenges are off until a physio or doctor has checked it; what you already did still counts.',
   ill: 'You marked today as an ill day. The app sets no training or step challenges today; what you already did still counts.',
   hold: 'Today is a rest day for safety. The app sets no training or step challenges today; what you already did still counts.',
   pause: 'Your training plan is paused. The app sets no training or step challenges while it is paused; what you already did still counts.',

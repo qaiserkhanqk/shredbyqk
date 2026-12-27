@@ -4,11 +4,8 @@
 // js/athletes.js): this file only decides which one, and with what.
 import { raceTiming, RACES } from './run-adapter.js';
 
-export const MAIN = Object.freeze([
-  { id: 'lose', label: 'Lose fat' }, { id: 'muscle', label: 'Build muscle' }, { id: 'strength', label: 'Get stronger' },
-  { id: 'sport', label: 'Sport or race' }, { id: 'well', label: 'Feel better' },
-]);
-export const MORE = Object.freeze([{ id: 'recomp', label: 'Body recomposition' }, { id: 'rehab', label: 'Injury rehab only' }]);
+export { MAIN, MORE } from './signup-draft.js'; // kept in that small file: the Welcome screen draws them before the app has arrived
+import { MAIN, MORE } from './signup-draft.js';
 export const mainLabel = id => [...MAIN, ...MORE].find(x => x.id === id)?.label || '';
 export const SPORT_PICK = Object.freeze([{ id: 'hyrox', label: 'HYROX' }, { id: 'running', label: 'Running' }, { id: 'football', label: 'Football' }, { id: 'more', label: 'More sports' }]);
 export const DIVISIONS = Object.freeze([['open', 'Open'], ['pro', 'Pro'], ['doubles', 'Doubles'], ['relay', 'Relay'], ['unsure', 'Not sure']]);

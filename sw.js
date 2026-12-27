@@ -526,7 +526,7 @@ const SHELL = [
   'js/supersets.js',
   'js/supplements.js',
   // Audit fixes, 23 Dec 2026 (journey): the shared health profile, the sign-up health question and safety check, who the plan is for.
-  'js/signup-uses.js', 'js/learn-guard.js', 'js/learn-offer-ui.js', 'js/return-rule.js', 'js/me-sections.js', 'js/health-intake.js', 'js/pain-check.js', 'js/pain-check-ui.js', 'js/health-intake-ui.js', 'js/exercise-safety.js', 'js/person.js', 'js/limits.js',
+  'js/signup-uses.js', 'js/learn-guard.js', 'js/learn-offer-ui.js', 'js/return-rule.js', 'js/me-sections.js', 'js/health-intake.js', 'js/pain-check.js', 'js/pain-check-ui.js', 'js/signup-flow.js', 'js/flow-ui.js', 'js/health-intake-ui.js', 'js/exercise-safety.js', 'js/person.js', 'js/limits.js',
   'js/sync.js',
   'js/setsync.js',
   'js/today.js',

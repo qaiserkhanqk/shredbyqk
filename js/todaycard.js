@@ -44,7 +44,7 @@ function pickAction(ctx = {}) {
   if (kind === 'continue') return { eyebrow: 'Today', line: 'You have a workout in progress.', cta: 'Continue workout', act: 'start' };
   if (kind === 'pain-check') return { eyebrow: s.eyebrow, line: `${s.title}.`, cta: s.cta, act: 'paincheck' };
   if (kind === 'add-gym') return { eyebrow: s.eyebrow, line: s.title, cta: s.cta, act: 'addgym' };
-  if (kind.startsWith('rehab')) return { eyebrow: 'Today', line: `${s.title || 'Your rehab plan'}. Rehab comes first.`, cta: 'Open rehab', act: 'rehab' };
+  if (kind.startsWith('rehab')) return { eyebrow: 'Today', line: s.then ? `${s.title || 'Your rehab plan'}, then ${s.then}.` : `${s.title || 'Your rehab plan'}. Rehab comes first.`, cta: s.then ? 'Start' : 'Open rehab', act: 'rehab' };
   if (kind === 'workout') {
     const optional = /^optional/i.test(s.eyebrow || '');
     // An optional session (not one of their training days) gives way to the timed asks: the morning question, a
@@ -56,6 +56,7 @@ function pickAction(ctx = {}) {
     }
     return { eyebrow: s.eyebrow || 'Today', line: `${ctx.name || s.title || 'Your session'}${ctx.minutes ? `, about ${ctx.minutes} min` : ''}.`, cta: optional ? 'Start optional workout' : 'Start today\'s workout', act: 'start' };
   }
+  if ((kind === 'restTrain' || kind === 'rest') && s.play) return { eyebrow: 'Today', line: `${s.title}.`, cta: 'Calm now', act: 'start' }; // another sport's day (27 Dec 2026)
   if (kind === 'restTrain' || kind === 'rest') return { eyebrow: 'Rest day', line: 'Rest is part of the plan. A short walk or calm session is plenty.', cta: 'Calm now', act: 'start' };
   // No session to start: follow the clock.
   if (hour < 12 && hour >= 4 && !ctx.feelAnswered) return { eyebrow: 'This morning', line: 'How do you feel today? One tap shapes today\'s plan.', cta: 'Answer', act: 'feel' };

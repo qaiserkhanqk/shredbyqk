@@ -302,6 +302,8 @@
          "More" row. Every tool keeps its id, and stays one tap further away. -->
     <!-- One programme on Training (QK, 2026-12-11: "only that shows over here, to make it simple"). The other programme
          types sit behind this one quiet fold; js/trainmode.js decides which programme is active and what shows. -->
+    <!-- One goal, then what changed (QK approved the flow, 27 Dec 2026; js/flow-ui.js). -->
+    <div class="flow-row" id="flowRow"><button type="button" class="linkbtn" id="flowAround" hidden></button><span class="flow-btns"><button type="button" class="ghost" id="flowAdd">+ Add</button><button type="button" class="ghost" id="flowGoal">Change goal</button></span></div>
     <details class="card fold train-more" id="progSwitch"><summary><b>Change programme</b></summary>
     <div class="stack" style="gap:10px">
       <button type="button" class="prog-line" id="pickGym"><span><span class="eyebrow">Gym programme</span><b>Built from your goal and where you train</b><span class="muted small">The app plans every session and every weight</span></span><span class="chev" aria-hidden="true">›</span></button>
@@ -1704,6 +1706,12 @@
     <h2 class="display h2" id="obFocusTitle">What are you training for?</h2>
     <div class="ob-pick" id="obAreas" role="group" aria-label="What are you training for?"></div>
   </div>
+  <!-- The short sign-up's add-ons (27 Dec 2026, js/flow-ui.js): the sport or race, anything else, where it hurts, other sport days. -->
+  <div class="ob" id="obSportPick" hidden><h2 class="display h2">Which one?</h2><div id="obSportPickBox"></div></div>
+  <div class="ob" id="obRace" hidden><h2 class="display h2" id="obRaceTitle">HYROX</h2><div id="obRaceBox" class="stack"></div><button class="cta" type="button" id="obRaceNext">Next</button></div>
+  <div class="ob" id="obAdds" hidden><h2 class="display h2">Anything else?</h2><div id="obAddsBox" class="stack"></div></div>
+  <div class="ob" id="obHurt" hidden><div id="obHurtBox" class="stack"></div></div>
+  <div class="ob" id="obPlay" hidden><h2 class="display h2">Your other sport</h2><div id="obPlayBox" class="stack"></div></div>
   <!-- Stage 4 · Lifestyle: work, movement, experience, shifts and any limitation. -->
   <div class="ob" id="obLife" hidden>
     <h2 class="display h2" id="obLifeTitle">Your usual week</h2>

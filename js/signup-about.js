@@ -9,7 +9,8 @@
 // Saving the answers (applyAbout) stays in js/app.js, because that needs the saved profile.
 import { personalise, GENDERS } from './onboarding.js';
 import * as PERSON from './person.js';
-import { ROUTES } from './signup-draft.js';
+import { ROUTES, MAIN, MORE } from './signup-draft.js';
+import { launchFlag } from './launch-flags.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -66,4 +67,12 @@ export function aboutReady(savedGender = null) {
 // Stage 3: five routes (js/signup-draft.js ROUTES); data-area keeps the identifiers the rest of the app uses.
 const OB_ROUTE_AREA = { physical: 'physical', sport: 'performance', hybrid: 'hybrid', rehab: 'rehab', wellbeing: 'mental' };
 /** The "main focus" choices. Drawing only: what a choice leads to is the app's business. */
-export function drawRoutes() { $('#obAreas').innerHTML = ROUTES.map(r => `<button type="button" data-area="${OB_ROUTE_AREA[r.id]}" data-route="${r.id}" data-focus="${r.focus}"${r.id === 'hybrid' ? ' id="obHybrid"' : ''}><b>${esc(r.label)}</b><span>${esc(r.sub)}</span></button>`).join(''); }
+export function drawRoutes() {
+  // 27 Dec 2026 (QK approved the flow): the short sign-up asks for one main goal. Injury, another sport and the rest are
+  // asked next as add-ons, so nobody has to choose between "my knee hurts" and "I want muscle".
+  let short = false; try { short = launchFlag('shortPlan'); } catch { /* the longer path */ }
+  if (short) {
+    const b = g => `<button type="button" data-main="${g.id}"><b>${esc(g.label)}</b></button>`, t = $('#obFocusTitle'); if (t) t.textContent = 'What\'s your main goal?';
+    $('#obAreas').innerHTML = MAIN.map(b).join('') + `<details class="ob-know"><summary>More</summary><div class="ob-pick">${MORE.map(b).join('')}</div></details>`; return;
+  }
+  $('#obAreas').innerHTML = ROUTES.map(r => `<button type="button" data-area="${OB_ROUTE_AREA[r.id]}" data-route="${r.id}" data-focus="${r.focus}"${r.id === 'hybrid' ? ' id="obHybrid"' : ''}><b>${esc(r.label)}</b><span>${esc(r.sub)}</span></button>`).join(''); }

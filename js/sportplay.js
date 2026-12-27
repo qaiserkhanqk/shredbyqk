@@ -16,7 +16,8 @@ export const playSports = () => SPORTS.map(s => ({ id: s.id, name: s.name, icon:
 export function cleanPlay(p) {
   if (!p || !sportById(p.sport)) return null;
   const n = Math.round(+p.perWeek);
-  return { sport: p.sport, perWeek: PER_WEEK.includes(n) ? n : 2 };
+  const days = [...new Set((Array.isArray(p.days) ? p.days : []).map(Number).filter(d => d >= 0 && d <= 6 && Number.isInteger(d)))].sort((a, b) => a - b); // the weekdays played (Sunday 0), when given (27 Dec 2026)
+  return { sport: p.sport, perWeek: days.length ? Math.min(4, days.length) : PER_WEEK.includes(n) ? n : 2, ...(days.length ? { days } : {}) };
 }
 
 /** The extra work for a sport: up to two prevention exercises and one opener, all present in the library. */

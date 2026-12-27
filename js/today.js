@@ -21,7 +21,7 @@ export function nextStep(s) {
   const planned = !s.noTraining && (!s.plan?.days?.length || s.plan.days.includes(s.weekday) || !!s.neverTrained);
   // 27 Dec 2026 (QK approved the flow): is there a gym session today? Someone who came for recovery has one only after they
   // added gym days; an empty week used to read as "every day", which is why Home stayed on "Start your recovery plan".
-  const gym = planned && (s.focus !== 'recover' || (!!s.plan?.days?.length && s.workout?.count > 0));
+  const gym = planned && !s.rehabOnly && !s.startsTomorrow && (s.focus !== 'recover' || (!!s.plan?.days?.length && s.workout?.count > 0));
   const late = s.hour >= 21; // [J] 21:00 as "late" is a judgement about the evening, not a finding
 
   // A safety hold (illness, urgent bloods) beats everything, including a half-finished workout: no "Continue" or
@@ -65,7 +65,8 @@ export function nextStep(s) {
     sub: s.faith ? 'Slow breathing, a short recitation and a dua.' : 'Slow breathing, with a timer to follow.', cta: 'Calm now',
   };
   // Something hurts and the safety questions are not answered: they come before any training (js/pain-check.js).
-  if (s.painDue) return {
+  // Rehab only, no gym session: opening Rehab asks the same questions, so its own card leads.
+  if (s.painDue && !(s.focus === 'recover' && !gym)) return {
     kind: 'pain-check', eyebrow: 'Before you train', title: s.painDue.held ? 'Check with your doctor or physio first' : `Quick check: your ${s.painDue.area.toLowerCase()}`,
     sub: s.painDue.held ? `Training waits until your ${s.painDue.area.toLowerCase()} has been checked.` : 'A few safety questions, then you can train.', cta: s.painDue.held ? 'Open' : 'Answer',
   };
@@ -74,7 +75,7 @@ export function nextStep(s) {
   };
   if (s.rehab && !s.rehab.doneToday) return {
     kind: 'rehab', eyebrow: `Rehab · phase ${s.rehab.phase + 1} of ${s.rehab.phases}`, title: s.rehab.name,
-    sub: gym ? 'Do your rehab first. Your workout is next.' : 'Today\'s exercises, about 15 minutes.', cta: 'Start rehab',
+    sub: gym ? 'Do your rehab first. Your workout is next.' : 'Today\'s exercises, about 15 minutes.', cta: gym ? 'Start' : 'Start rehab', then: gym ? s.workout?.name || 'your workout' : null, // one Start for both, in order (QK, 27 Dec 2026)
   };
   // Rehab only, and the programme has ended: offer the gym once, never start it for them.
   if (s.focus === 'recover' && !gym && s.rehabEnded) return s.gymLater ? {
@@ -91,6 +92,9 @@ export function nextStep(s) {
     sub: s.readiness === 'adjust' ? `Do about two-thirds of the sets today. ${s.workout.count} exercises.` : `${s.workout.count} exercises · about ${s.workout.minutes} minutes. The app checks your form.`,
     cta: 'Start workout',
   };
+  // 27 Dec 2026: the day they play another sport is not a rest day, and a switched plan starts tomorrow, as it said.
+  if (s.playToday) return { kind: 'rest', eyebrow: 'Today', title: `${s.playToday} today`, sub: 'No gym today.', cta: 'Calm now', secondary: 'Train anyway', play: true };
+  if (s.startsTomorrow) return { kind: 'rest', eyebrow: 'Today', title: 'Your new week starts tomorrow', sub: 'Rest, or a short walk.', cta: 'Calm now', secondary: 'Train anyway' };
   const nextDay = [1, 2, 3, 4, 5, 6, 7].map(d => (s.weekday + d) % 7).find(d => s.plan.days.includes(d));
   return {
     kind: 'rest', eyebrow: 'Rest day', title: 'Rest is part of the plan',

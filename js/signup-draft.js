@@ -21,6 +21,13 @@ export const ROUTES = Object.freeze([
 ]);
 export const route = id => ROUTES.find(r => r.id === id) || null;
 
+// The short sign-up's first question (QK approved the flow, 27 Dec 2026; js/signup-flow.js says what each leads to).
+export const MAIN = Object.freeze([
+  { id: 'lose', label: 'Lose fat' }, { id: 'muscle', label: 'Build muscle' }, { id: 'strength', label: 'Get stronger' },
+  { id: 'sport', label: 'Sport or race' }, { id: 'well', label: 'Feel better' },
+]);
+export const MORE = Object.freeze([{ id: 'recomp', label: 'Body recomposition' }, { id: 'rehab', label: 'Injury rehab only' }]);
+
 // Stage 4 choices.
 export const WORK = Object.freeze([['seated', 'Seated'], ['mixed', 'Mixed'], ['feet', 'On my feet'], ['physical', 'Physical work']]);
 export const EXPERIENCE = Object.freeze([['starting', 'Starting'], ['returning', 'Returning'], ['regular', 'Regular'], ['advanced', 'Advanced']]);
