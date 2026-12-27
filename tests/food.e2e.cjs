@@ -809,7 +809,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     s.food.weights = [Date.now() - 864e5]. map(at => ({ at, kg: 80 })); localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
   await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(300);
   const ft = await p.textContent('#foodToday');
-  check('13 weeks of cutting: the app suggests a diet break', /Take a diet break/.test(ft) && /13 weeks of cutting/.test(ft), ft.match(/Take a diet.{0,160}/)?.[0]); // 26 Dec 2026: shorter card, one phase decision (js/diet-phase.js)
+  check('13 weeks of cutting: the app suggests a diet break', /Take a diet break/.test(ft) && /13 weeks of cutting/.test(ft), ft.slice(Math.max(0, ft.indexOf('Take a diet'))).replace(/\s+/g, ' ').slice(0, 200)); // 26 Dec 2026: shorter card, one phase decision (js/diet-phase.js)
   check('diet breaks setting is there (QK suggests by default)', (await p.$eval('#tBreaks', el => el.value)) === 'auto');
   const cutK = await p.evaluate(async () => (await import('/js/nutrition.js')).targets(JSON.parse(localStorage.getItem('shred_qk_v1')).profile).kcal);
   await p.click('#foodToday [data-brk="start"]'); await p.waitForTimeout(250);
