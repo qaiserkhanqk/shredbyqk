@@ -93,7 +93,7 @@ const statuses = p => p.$$eval('#healthBody .hrow[data-htype]', rows => Object.f
     await p.evaluate(() => document.querySelector('.tabs [data-tab=food]')?.click()); await p.waitForTimeout(800);
     const fw = await p.textContent('#foodWeight').catch(() => '');
     check('the scale weigh-in fills the weight card, marked from Apple Health', /80\.4 kg from Apple Health \(Withings\)/.test(fw) && /Change it/.test(fw), fw.slice(0, 300));
-    await p.evaluate(() => { document.querySelector('#foodMore').open = true; });
+    await p.evaluate(() => { document.querySelector('#foodRest').open = true; document.querySelector('#foodMore').open = true; });
     await p.click('#wkFix'); check('"Change it" puts the scale weight in the box to edit', (await p.inputValue('#wkKg')) === '80.4');
     await p.fill('#wkKg', '80.2'); await p.click('#wkSave'); await p.waitForTimeout(500);
     const st2 = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')));

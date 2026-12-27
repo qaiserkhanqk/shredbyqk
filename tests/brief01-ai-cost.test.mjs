@@ -71,9 +71,9 @@ ok('labelled as modelled, on a fixture sheet, never as an invoice', base.kind ==
 
 // --- routing policy: named, checked, never chosen by which key happens to be set
 { const R = P.routeFor;
-  ok('no setting: the approved default, and only with ITS key', R('chat', { GEMINI_API_KEY: 'k' }).provider === 'gemini' && R('chat', { OPENAI_API_KEY: 'k', ANTHROPIC_API_KEY: 'k' }).ok === false);
-  ok('another provider\'s key is never used instead (the reason says so)', /another provider's key is never used/.test(R('chat', { ANTHROPIC_API_KEY: 'k' }).why));
-  ok('changing chat does not move meal photos off Gemini', R('food-photo', { CHAT_AI: 'anthropic', ANTHROPIC_API_KEY: 'k', GEMINI_API_KEY: 'g' }).provider === 'gemini' && R('chat', { CHAT_AI: 'anthropic', ANTHROPIC_API_KEY: 'k', GEMINI_API_KEY: 'g' }).provider === 'anthropic');
+  ok('no setting: the approved default, and only with ITS key', R('chat', { ANTHROPIC_API_KEY: 'k' }).provider === 'anthropic' && R('food-photo', { ANTHROPIC_API_KEY: 'k' }).provider === 'anthropic' && R('chat', { OPENAI_API_KEY: 'k', GEMINI_API_KEY: 'k' }).ok === false); // 27 Dec 2026, deliberate: the default moved from Gemini to Claude (QK: "Use Claude")
+  ok('another provider\'s key is never used instead (the reason says so)', /another provider's key is never used/.test(R('chat', { GEMINI_API_KEY: 'k' }).why));
+  ok('changing chat does not move meal photos off Claude', R('food-photo', { CHAT_AI: 'gemini', ANTHROPIC_API_KEY: 'k', GEMINI_API_KEY: 'g' }).provider === 'anthropic' && R('chat', { CHAT_AI: 'gemini', ANTHROPIC_API_KEY: 'k', GEMINI_API_KEY: 'g' }).provider === 'gemini');
   ok('a candidate provider is refused until its check is recorded with a date', R('voice-text', { VOICE_STT: 'groq', GROQ_API_KEY: 'k' }).ok === false && R('voice-text', { VOICE_STT: 'groq', GROQ_API_KEY: 'k', AI_CANDIDATE_OK: 'groq:verified-2026-12-30' }).provider === 'groq');
   ok('a model that is not the provider\'s is refused', R('chat', { CHAT_AI: 'anthropic', ANTHROPIC_API_KEY: 'k', CHAT_MODEL: 'gpt-4o' }).ok === false);
   ok('a provider that cannot do the job is refused (ElevenLabs for chat text)', R('chat', { CHAT_AI: 'elevenlabs', ELEVENLABS_API_KEY: 'k' }).ok === false);

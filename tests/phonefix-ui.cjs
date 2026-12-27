@@ -48,6 +48,7 @@ function fakeNative() {
     check('gym user: Training shows their gym programme', await vis('#progLine') && /Hypertrophy|programme/i.test(await p.textContent('#progHero')), await p.textContent('#progHero'));
     let shown = await progCards();
     check('gym user: no sport, hybrid, athlete or rehab cards on Training', shown.length === 0, shown.join(', '));
+    await p.evaluate(() => { const d = document.querySelector('#trainRest'); if (d) d.open = true; }); // 27 Dec 2026, deliberate (QK: simplify Training): where you train, tools and changing programme sit under one "More"
     check('…the other programme types sit behind one closed "Other programmes" fold', await vis('#progSwitch > summary') && !(await p.evaluate(() => document.querySelector('#progSwitch').open)) && (await p.$$('#train details#progSwitch')).length === 1);
     await p.click('#progSwitch > summary'); await p.waitForTimeout(150);
     check('…opening it offers hybrid and rehab, not the gym programme they already have, and no Performance lab (athletes only)', await vis('#hybridLine') && !(await vis('#perfLabBtn')) && await vis('#painLine') && !(await vis('#pickGym')));
@@ -97,13 +98,13 @@ function fakeNative() {
     check('tapping it opens the hybrid week', await vis('#hyWeekCard'));
 
     // 3. Switching programme replaces the old one: hybrid → gym programme.
-    await train(); await p.click('#progSwitch > summary'); await p.waitForTimeout(150);
+    await train(); await p.evaluate(() => { document.querySelector('#trainRest').open = true; }); await p.click('#progSwitch > summary'); await p.waitForTimeout(150);
     check('a hybrid user can go back to a gym programme from the fold', await vis('#pickGym') && !(await vis('#hybridLine')));
     await p.click('#pickGym'); await p.waitForTimeout(500); await p.click('#pickGymGo'); await p.waitForTimeout(700);
     let st = await p.evaluate(() => ({ kind: document.querySelector('#train').dataset.kind, prog: window.__shred.S.program?.id, hero: document.querySelector('#progHero').textContent }));
     check('picking the gym programme makes it the one on Training; the hybrid week stops showing', st.kind === 'gym' && !/^ath-/.test(st.prog) && !/Hybrid athlete/.test(st.hero) && !(await vis('#hyTrainWeek')), JSON.stringify(st).slice(0, 200));
     check('…and the sport tools go with the old sport plan', !(await vis('#athleteTools')));
-    await p.click('#progSwitch > summary').catch(() => {}); await p.waitForTimeout(150);
+    await p.evaluate(() => { document.querySelector('#trainRest').open = true; }); await p.click('#progSwitch > summary').catch(() => {}); await p.waitForTimeout(150);
     if (!(await p.evaluate(() => document.querySelector('#progSwitch').open))) { await p.click('#progSwitch > summary'); await p.waitForTimeout(150); }
     await p.click('#hybridLine'); await p.waitForTimeout(500); await train(); await p.waitForSelector('#hyTrainWeek', { timeout: 4000 }).catch(() => {});
     check('picking Hybrid athlete again brings the hybrid week back in place of the gym programme', await vis('#hyTrainWeek') && !(await vis('#progLine')));

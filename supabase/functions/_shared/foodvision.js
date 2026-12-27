@@ -113,6 +113,24 @@ export function geminiAnswer(j) {
   return { answer: text ? JSON.parse(text) : null, usage: { in: (u.promptTokenCount || 0) - cached, cached, out: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0) } };
 }
 
+/* ---------- Claude (Anthropic Messages API), 27 Dec 2026 (QK: "Use Claude") ---------- */
+export const CLAUDE_URL = 'https://api.anthropic.com/v1/messages', CLAUDE_VERSION = '2023-06-01';
+export const MENU_SCHEMA = { type: 'object', additionalProperties: false, required: ['name', 'kcal'], properties: { name: { type: 'string' }, kcal: { anyOf: [{ type: 'number' }, { type: 'null' }] } } };
+/** The Messages request: the fixed prompt is the cached system block; the photo and this person's context come after it.
+ *  effort: how much the model thinks (thinking counts towards max_tokens, so there is room for it). */
+export function claudeRequest({ model, stat, text, image, format, effort = 'medium', maxTokens = 8000 }) {
+  const content = [{ type: 'text', text }];
+  if (image) { const { mime, data } = imageOf(image); content.unshift({ type: 'image', source: { type: 'base64', media_type: mime, data } }); }
+  return { model, max_tokens: maxTokens, ...(stat ? { system: [{ type: 'text', text: stat, cache_control: { type: 'ephemeral' } }] } : {}), messages: [{ role: 'user', content }], output_config: { effort, format: { type: 'json_schema', schema: format } } };
+}
+/** Messages reply → { answer, usage, stop }. answer is null when Claude declined, ran out of room or sent nothing readable. */
+export function claudeAnswer(j) {
+  const u = j?.usage || {}, stop = j?.stop_reason || '', text = (j?.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+  let answer = null;
+  if (!['refusal', 'max_tokens'].includes(stop) && text) { try { answer = JSON.parse(text); } catch {} }
+  return { answer, stop, usage: { in: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0), cached: u.cache_read_input_tokens || 0, out: u.output_tokens || 0 } };
+}
+
 /** What the person sent with a photo, cleaned: a note, their plate size, the dishes they eat most. */
 export function photoInputs({ hint = '', plateCm = null, usual = [] } = {}) {
   return {

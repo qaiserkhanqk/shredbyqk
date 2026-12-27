@@ -5153,15 +5153,14 @@ function renderHero() {
   const fresh = HIST.freshest(p.plan, recoveryNow(), LIB, { skip: done }); // the session whose main muscles are most rested
   // Each session's date (QK, 2026-12-05: "the dates should be visible"): done this week, else when it is next planned.
   const wk0 = HIST.weekStart(Date.now()), dayWhen = i => { const past = tcalCells.filter(c => c.state === 'done' && c.index === i && c.at >= wk0).pop(); if (past) return `${tcalDate(past.at)} · done`; const nx = tcalCells.find(c => c.state === 'plan' && c.index === i); return nx ? tcalDate(nx.at) : ''; };
-  // On a rest day in the calendar the line said "today: Day A" under a strip saying "Rest" (UX sweep, 2026-12-05): say "next".
-  const restToday = tcalCells.find(c => c.n === 0)?.state === 'rest';
   // One weekly count across the app (UX sweep #23): the days the client chose (Home's number), not the programme's day
   // count. A programme with more days than that marks the extra sessions "Optional".
   const pdays = +p.days || p.plan.length, goal = Math.min(pdays, motivate.targetFor(S) || pdays), optional = i => pdays > goal && i >= goal && !done.includes(i);
   // Training shows the programme as one line (Everfit-style, QK 2026-12-04); a tap opens the full week.
   box.innerHTML = `<button type="button" class="prog-line" id="progLine" aria-label="Your programme: ${esc(p.name)}. Opens the full week.">
-    <span><span class="eyebrow">Your programme · month ${S.program.block || 1} · week ${mw} of 4${deloadWeek() ? ' · deload' : ''}</span><b id="heroName">${esc(p.name)}</b>
-    <span class="muted small">${Math.min(done.length, goal)} of ${goal} sessions this week${pdays > goal ? ` · ${pdays - goal} optional` : ''} · ${d.doneToday ? 'done today' : restToday ? 'next' : 'today'}: ${esc(d.day.name)}</span></span><span class="chev" aria-hidden="true">›</span></button>
+    <span><span class="eyebrow">Programme · week ${mw} of 4${deloadWeek() ? ' · deload' : ''}</span><b id="heroName">${esc(p.name)}</b>
+    <span class="lg-bar-track" aria-hidden="true"><i style="width:${Math.round(Math.min(done.length, goal) / Math.max(1, goal) * 100)}%"></i></span>
+    <span class="muted small">${Math.min(done.length, goal)} of ${goal} sessions this week${pdays > goal ? ` · ${pdays - goal} optional` : ''}</span></span><span class="chev" aria-hidden="true">›</span></button>
     ${p.athlete ? athSeasonLineHTML(p.athlete) : ''}
     <div class="news" id="heroDaysNews" hidden></div>`;
   heroWeek = `<div class="hero-prog" data-coll="${collectionOf(p.id)?.key || 'yours'}">
@@ -5238,7 +5237,7 @@ function renderHistLine() {
   b.hidden = !real.length; if (!real.length) return;
   const wk = HIST.weekMuscles(real, LIB), hit = wk.filter(m => m.sets > 0).length;
   const days = new Set(real.filter(s => s.at >= HIST.weekStart(Date.now())).map(s => HIST.dayKey(s.at))).size;
-  $('#histSub').textContent = `${days} ${days === 1 ? 'day' : 'days'} trained this week · ${hit} of ${wk.length} muscle groups worked`;
+  $('#histSub').textContent = `${days} ${days === 1 ? 'day' : 'days'} · ${hit} of ${wk.length} muscle groups`;
 }
 /** One set as shown in History and the calendar's day panel: "80 kg × 8", "W 40 kg × 10", "12 reps", "10 min Bike". */
 const setLabel = x => (x.type ? `<span class="st t-${x.type}">${x.type}</span>` : '') + (x.mins ? `${x.mins} min${x.machine ? ' ' + esc(CARDIO.byId(x.machine).name) : ''}` : x.kg ? `${prog.fmtW(x.kg, unit())} × ${x.reps}` : `${x.reps} reps`);

@@ -643,6 +643,7 @@ export const UR = Object.freeze({
   "over 4 hours a day": "روزانہ 4 گھنٹے سے زیادہ",
   "Kept the same every day": "ہر روز ایک جیسا رکھا گیا",
   "Training day: more carbohydrate, less fat": "ٹریننگ کا دن: زیادہ کاربوہائیڈریٹ، کم چکنائی",
+  "Carbs: the same every day.": "کاربس: روزانہ ایک جتنے۔",
   "Rest day: fewer carbs, more fat.": "آرام کا دن: کم کاربس، زیادہ چکنائی۔",
   "Training day: more carbs, less fat.": "ٹریننگ کا دن: زیادہ کاربس، کم چکنائی۔",
   "Rest day: a little less carbohydrate, more fat": "آرام کا دن: تھوڑا کم کاربوہائیڈریٹ، زیادہ چکنائی",

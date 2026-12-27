@@ -31,6 +31,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
 
   // Training: setups, calendar panel, the swap offer for the flagged exercise.
   await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);
+  await p.evaluate(() => { const d = document.querySelector('#trainRest'); if (d) d.open = true; }); // 27 Dec 2026, deliberate (QK: simplify Training): where you train, tools and changing programme sit under one "More"
   check('Training: "Training at" Gym / Home / Travel row', await vis(p, '#setupRow') && (await p.$$('#setupRow [data-setup]')).length === 3, await text(p, '#setupRow'));
   await p.click('#setupRow [data-setup=home]'); await p.waitForTimeout(300);
   check('switching to Home keeps Training working', await p.$eval('#setupRow [data-setup=home]', x => x.classList.contains('on')) && errs.length === 0, errs.join(' | '));
@@ -43,6 +44,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
   // Nutrition: day tags and the weekly check-in note.
   await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(500);
   // The folded line's hint now reads 'Optional: dawat, fasting, travel…' (not 'late dinner'); the chips are checked once opened below.
+  await p.evaluate(() => { const d = document.querySelector('#foodRest'); if (d) d.open = true; }); // 27 Dec 2026: the day tags sit under Nutrition's "More", which no longer opens by itself
   check('Nutrition: day tag row is there', await vis(p, '#foodTags') && /Anything different/i.test(await text(p, '#foodTags')) && /dawat/i.test(await text(p, '#foodTags')), await text(p, '#foodTags'));
   // UX sweep 2026-12-05: the tags are folded to one line until opened (they filled a screen on every visit).
   check('…folded to one line until opened', !(await p.$eval('#tagFold', d => d.open)) && !(await p.isVisible('#foodTags [data-daytag="late-dinner"]')));

@@ -10,7 +10,7 @@
 //   - candidates (Claude Haiku 5.5, Claude Sonnet 5.6, Groq Whisper Large V3, Google Cloud Text-to-Speech) are listed
 //     but OFF until someone records that the model id, region, data terms and age policy were checked (AI_CANDIDATE_OK).
 // Nothing here calls a network. tests/brief01-ai-policy.test.mjs.
-export const POLICY_VERSION = '2026-12-25';
+export const POLICY_VERSION = '2026-12-27'; // QK, 27 Dec 2026: "Use Claude" for food photos and Muhammad's chat; Gemini is the named backup (FOOD_AI=gemini, CHAT_AI=gemini)
 // What each provider can be used for here. adultsOnly: the provider's own terms bar under-18s (Google's Gemini API terms;
 // owner decision 9 Dec 2026). The app's rule is stricter anyway: no AI provider for anyone not known to be 18 or over.
 export const PROVIDERS = Object.freeze({
@@ -25,10 +25,10 @@ export const PROVIDERS = Object.freeze({
 // feature → how it is routed. env: the setting that names the provider. def: the approved default (what ran before this
 // change, so nothing moves by itself). kind: what is sent. structured: the reply must be machine-checkable JSON.
 export const ROUTES = Object.freeze({
-  chat: { env: 'CHAT_AI', def: 'gemini', kind: 'text', structured: true, modelEnv: 'CHAT_MODEL', timeoutEnv: 'CHAT_TIMEOUT_MS', timeoutMs: 12e3,
-    models: { gemini: 'gemini-3.1-flash-lite', openai: 'gpt-4o', anthropic: 'claude-sonnet-5-5', mock: 'mock' } },
-  'food-photo': { env: 'FOOD_AI', def: 'gemini', kind: 'image', structured: true, modelEnv: 'FOOD_AI_MODEL', timeoutEnv: 'FOOD_TIMEOUT_MS', timeoutMs: 30e3,
-    models: { gemini: 'gemini-3.8-flash', openai: 'gpt-4o', anthropic: 'claude-sonnet-5-5', mock: 'mock' } },
+  chat: { env: 'CHAT_AI', def: 'anthropic', kind: 'text', structured: true, modelEnv: 'CHAT_MODEL', timeoutEnv: 'CHAT_TIMEOUT_MS', timeoutMs: 12e3,
+    models: { gemini: 'gemini-3.1-flash-lite', openai: 'gpt-4o', anthropic: 'claude-haiku-5-5', mock: 'mock' } },
+  'food-photo': { env: 'FOOD_AI', def: 'anthropic', kind: 'image', structured: true, modelEnv: 'FOOD_AI_MODEL', timeoutEnv: 'FOOD_TIMEOUT_MS', timeoutMs: 30e3,
+    models: { gemini: 'gemini-3.8-flash', openai: 'gpt-4o', anthropic: 'claude-haiku-5-5', mock: 'mock' } },
   'chat-voice': { env: 'CHAT_TTS', def: 'gemini', kind: 'tts', structured: false, modelEnv: 'CHAT_TTS_MODEL', timeoutMs: 20e3,
     models: { gemini: 'gemini-2.5-flash-preview-tts', openai: 'gpt-4o-mini-tts', elevenlabs: 'eleven_multilingual_v2', 'google-tts': 'standard', mock: 'mock' } },
   'voice-text': { env: 'VOICE_STT', def: 'openai', kind: 'stt', structured: false, modelEnv: 'VOICE_STT_MODEL', timeoutMs: 20e3,

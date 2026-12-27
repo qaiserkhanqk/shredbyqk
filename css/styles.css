@@ -3756,3 +3756,9 @@ html .app .hs-metric { border: 0 !important; background: none !important; box-sh
 .lg-as.hot { grid-column: 1 / -1; order: -1; } .lg-as.hot .small { color: inherit; font-size: .88rem; }
 .vital-last .chip-note { white-space: normal; }
 .hs-word { display: block; margin-top: 2px; font-size: .74rem; color: var(--info); }
+/* 27 Dec 2026 (QK: simplify Training): the calendar explains itself; its key and swipe hint stay for screen readers only. */
+#train .tcal-key, #train .tcal-hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#progLine .lg-bar-track { margin: 4px 0 2px; }
+#foodDaily > .water:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+/* "Add" beside My supplements is a short word: keep a full-size tap target (27 Dec 2026). */
+#suppToday .supp-manage { min-width: 44px; min-height: 44px; }

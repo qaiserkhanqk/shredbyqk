@@ -16,7 +16,7 @@ const unfold = () => { try { return localStorage.getItem('qk_unfold') === '1' ||
 // Scores, then how you feel, lead Home (QK, 2026-12-04), so they are the 2 kept on a normal day.
 // 16 Dec 2026: one list, shared with the Home decision rules (js/homeplan.js).
 // 26 Dec 2026 (QK: extremely simple): the wins, body stress, food and training lines wait in the fold too.
-const HOME_LATE = ['homeWins', 'bodyLoadHome', 'homeWorkout', 'homePosture', 'bsHome', 'trainAsk', 'coachMsgHome'].filter(id => !HOME_ORDER.includes(id));
+const HOME_LATE = ['homeWins', 'bodyLoadHome', 'homeWorkout', 'bsHome', 'trainAsk', 'coachMsgHome'].filter(id => !HOME_ORDER.includes(id));
 const HOME_PRIORITY = [...HOME_ORDER, 'guideSlot', ...HOME_LATE];
 // Safety first: Muhammad's low-mood card is never folded and does not count towards the 2.
 // The daily name of Allah (#faithCard) is not in this list at all: it sits first on Home and is never folded (QK, 2026-12-11).
@@ -30,9 +30,12 @@ const HOME_KEEP = 2;
 // Each fold: a screen, its label, the blocks it holds (selectors, page order kept) and where it sits (before a
 // selector, or at the end of the screen).
 const FOLDS = [
+  // 27 Dec 2026 (QK: simplify Training): the day, the session and the programme stay; where you train, tools and changing programme wait here.
+  // "Something hurts?" (#painLink) stays outside the fold, always in view.
+  { screen: 'train', id: 'trainRest', label: 'More', before: '#painLink', q: ['#setupRow', '#trainMore', '#progSwitch'] },
   // 26 Dec 2026 (QK: extremely simple, laid out as the best food and mind apps do): today and logging first, the rest here.
   { screen: 'food', id: 'foodRest', label: 'More', // its own id: #foodMore is the weight and targets section inside it
-    q: ['#foodMicros', '#foodTags', '#food .plan-card', '#suppCheck', '#foodMore', '#foodBowls', '#foodMemory', '#foodVoiceEn', '#foodCloudVoice', '#foodCloudAI'] },
+    q: ['#foodIg', '#foodMicros', '#foodTags', '#food .plan-card', '#suppCheck', '#foodMore', '#foodBowls', '#foodMemory', '#foodVoiceEn', '#foodCloudVoice', '#foodCloudAI'] },
   { screen: 'brain', label: 'More', inside: '#mindMental', q: ['#moodCheckGo', '#mindRecent', '#mindPlus', '#mindToolsHost'] },
   { screen: 'skin', label: 'More for your skin', q: ['#skSun', '#skRate', '#skPhotos', '#skDoctor'] },
   { screen: 'hair', label: 'More for your hair', q: ['#hrFood', '#hrComb', '#hrPull', '#hrLinks', '#hrDoctor'] },
@@ -73,7 +76,7 @@ function arrangeHome() {
     brainMore.hidden = !brainMore.childElementCount;
     let kept = 0, folded = brainMore.childElementCount;
     for (const id of [...homeOrder(new Date().getHours()), 'guideSlot', ...HOME_LATE]) { // order fits the time of day (js/homeplan.js)
-      const el = document.getElementById(id); if (!el) continue;
+      const el = document.getElementById(id); if (!el || !el.closest('#today')) continue; // only Home's own cards: the posture routine lives on Training (27 Dec 2026)
       park(el);
       if (!shown(el)) { restore(el); continue; }
       if (ALWAYS(el)) restore(el);
@@ -115,4 +118,5 @@ function initFolds() {
 
 // Something inside a closed fold was opened by a link or a button elsewhere: open the fold around it too.
 const openAround = el => { for (let d = el?.closest?.('details.fold-more'); d; d = d.parentElement?.closest('details.fold-more')) d.open = true; };
-export function initUxFold() { document.addEventListener('toggle', e => { if (e.target.open) openAround(e.target.parentElement); }, true); try { initHome(); initFolds(); } catch (e) { console.warn('ux fold', e); } }
+// The weekly note is drawn already open when it is due (js/food.js); that is not a tap, so it must not open "More" (27 Dec 2026).
+export function initUxFold() { document.addEventListener('toggle', e => { if (e.target.open && !e.target.matches('.wk-note')) openAround(e.target.parentElement); }, true); try { initHome(); initFolds(); } catch (e) { console.warn('ux fold', e); } }

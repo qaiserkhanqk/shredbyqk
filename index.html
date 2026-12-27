@@ -207,7 +207,7 @@
     <div class="card stack home-posture" id="homePosture" hidden></div>
     <div id="progHero"></div>
     <!-- History, sets per muscle this week and recovery (2026-12-04, like Hevy and Fitbod) -->
-    <button type="button" class="prog-line" id="histLine" hidden><span><span class="eyebrow">History</span><b>Calendar and muscles hit this week</b><span class="muted small" id="histSub"></span></span><span class="chev" aria-hidden="true">›</span></button>
+    <button type="button" class="prog-line" id="histLine" hidden><span><b>History and muscles this week</b><span class="muted small" id="histSub"></span></span><span class="chev" aria-hidden="true">›</span></button>
     <!-- Where you train today: Gym / Home / Travel, each with its own equipment (2026-12-05, like Fitbod).
          Below History, not at the top (QK, 2026-12-05: "not important, place it below calendar and muscles hit this week"). -->
     <div class="setup-row" id="setupRow" hidden></div>
@@ -215,7 +215,7 @@
     <div class="card stack" id="energyCard" hidden></div>
     <!-- Check yourself (QK 2026-12-12), folded under "More training tools" lower down (15 Dec 2026 launch brief §03/§04:
          nothing above the calendar; specialist tools never on the everyday landing screen). -->
-    <details class="train-more" id="trainMore"><summary>More training tools</summary><div class="stack train-tools" id="checkTools" style="gap:10px">
+    <details class="train-more" id="trainMore"><summary>Body map, movement and posture</summary><div class="stack train-tools" id="checkTools" style="gap:10px">
     <div class="prog-head"><span class="eyebrow">Check yourself</span><span class="muted small">Body map, movement and posture</span></div>
       <button type="button" class="tile bodymap-tile" id="bodyMapTile"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><path d="M12 6v7M8 9h8M12 13l-3 7M12 13l3 7"/><circle cx="12" cy="13" r="1"/><circle cx="9" cy="20" r="1"/><circle cx="15" cy="20" r="1"/></svg></span><span><b id="bodyMapTitle">Map my body</b><span id="bodyMapSub">One minute on camera. The app learns your proportions and mobility, then judges every exercise against your body, not a textbook.</span></span></button>
       <button type="button" class="tile" data-go="gait"><span class="tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#zoneStroke)" stroke-width="2" stroke-linecap="round"><path d="M8 4c2 0 3 2 3 4s-1 5-3 5-3-3-3-5 1-4 3-4zM16 9c2 0 3 2 3 4s-1 4-3 4-3-2-3-4 1-4 3-4z"/></svg></span><span><b>Test how you move</b><span>Walking and running, jump height, knee control.</span></span></button>
@@ -302,7 +302,7 @@
          "More" row. Every tool keeps its id, and stays one tap further away. -->
     <!-- One programme on Training (QK, 2026-12-11: "only that shows over here, to make it simple"). The other programme
          types sit behind this one quiet fold; js/trainmode.js decides which programme is active and what shows. -->
-    <details class="card fold train-more" id="progSwitch"><summary><b>Change programme</b><span class="muted small" id="progSwitchSub">Gym, hybrid, sport or rehab</span></summary>
+    <details class="card fold train-more" id="progSwitch"><summary><b>Change programme</b></summary>
     <div class="stack" style="gap:10px">
       <button type="button" class="prog-line" id="pickGym"><span><span class="eyebrow">Gym programme</span><b>Built from your goal and where you train</b><span class="muted small">The app plans every session and every weight</span></span><span class="chev" aria-hidden="true">›</span></button>
       <!-- Hybrid athlete: running + gym or running + sport in one week, with run recording (2026-12-10, js/hybrid-ui.js) -->
@@ -343,7 +343,7 @@
     <div class="card" id="foodResults" hidden></div>
     <label class="check small" id="foodVoiceEn"><input type="checkbox" id="foodVoiceEnOn"> <span><b>Voice: English only</b> <span class="muted">Listens in English. A food it isn’t sure of asks you first, and nothing is added until you tap Log it.</span></span></label>
     <label class="check small" id="foodCloudVoice" hidden><input type="checkbox" id="foodCloudVoiceOn"> <span><b>Cloud voice recognition (AI)</b> <span class="muted">Your voice clip goes through Shred’s server to OpenAI (an AI company in the US), which writes down what you said. Neither keeps the clip afterwards. Off by default; turn it off any time. Off: your phone’s built-in speech recognition is used (Apple may process it).</span></span></label>
-    <label class="check small" id="foodCloudAI" hidden><input type="checkbox" id="foodCloudAIOn"> <span><b>Food AI (photos and voice help)</b> <span class="muted">Photos and food descriptions are sent to our AI provider to identify food; we don’t keep the photos. Off: nothing is sent, and you log by search, barcode or your phone’s own voice typing.</span></span></label>
+    <label class="check small" id="foodCloudAI" hidden><input type="checkbox" id="foodCloudAIOn"> <span><b>Food AI (photos and voice help)</b> <span class="muted">Photos and food descriptions are sent to Anthropic (Claude), an AI company in the US, to identify food; we don’t keep the photos. Off: nothing is sent, and you log by search, barcode or your phone’s own voice typing.</span></span></label>
     <!-- 15 Dec 2026 (launch brief §05): the plan and supplements together, right under the day's progress. My diet plan:
          the next meal with Ate it and Swap, the other meals as short rows with their status. My supplements: the client's
          own saved items with Taken, Skip and Undo inline. No card between them; the guide sits behind "Manage supplements". -->

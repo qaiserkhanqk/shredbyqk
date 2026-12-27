@@ -16,7 +16,7 @@
 import { aiAllowed } from './aigate.js';
 import { consentOf, consentSet, pin } from './owner.js';
 
-export const CLOUD_FOOD_CONSENT = 'Photos and food descriptions are sent to our AI provider to identify food; we don’t keep the photos.';
+export const CLOUD_FOOD_CONSENT = 'Photos and food descriptions are sent to Anthropic (Claude), an AI company in the US, to identify food; we don’t keep the photos.';
 export const CLOUD_FOOD_KEY = 'shred_food_cloud_v1'; // { consentAt, off }
 export const FOODCLOUD_CONFIG = {
   // e.g. 'https://your-server:8787/food-voice-parse'. Empty: derived from PHOTO_CONFIG.endpoint by the app.

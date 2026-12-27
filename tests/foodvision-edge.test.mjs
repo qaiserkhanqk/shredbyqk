@@ -18,7 +18,7 @@ const reply = obj => new Response(JSON.stringify({ candidates: [{ content: { par
 // adult with a recorded yes to food AI. The synthetic client here is one; tests/brief01-ai-access.test.mjs covers the refusals.
 function setup({ env = {}, gemini = () => reply(sure), profile = { id: '11111111-2222-3333-4444-555555555555', age: 30, ai_food_ok: true } } = {}) {
   const calls = { auth: 0, gemini: [] };
-  const vars = { SUPABASE_URL: 'https://proj.supabase.co', SUPABASE_PUBLISHABLE_KEYS: '{"default":"pk_test"}', GEMINI_API_KEY: 'TEST-KEY', ...env };
+  const vars = { SUPABASE_URL: 'https://proj.supabase.co', SUPABASE_PUBLISHABLE_KEYS: '{"default":"pk_test"}', GEMINI_API_KEY: 'TEST-KEY', FOOD_AI: 'gemini', ...env }; // 27 Dec 2026: these cases pin the Gemini backup (FOOD_AI=gemini); Claude, the default, is at the end
   const fetch = async (url, init = {}) => {
     url = String(url);
     if (url === 'https://proj.supabase.co/auth/v1/user') {
@@ -90,6 +90,36 @@ const img = 'data:image/jpeg;base64,' + Buffer.from('plate').toString('base64');
 { const { call } = setup({ env: { RATE_PER_MIN: '3' } });
   const codes = []; for (let i = 0; i < 4; i++) codes.push((await call('/text', { text: 'chai' })).status);
   check('more than the per-minute limit → 429', codes.join() === '200,200,200,429', codes.join()); }
+
+/* ---------- Claude, the default provider (27 Dec 2026, QK: "Use Claude") ---------- */
+const cReply = (obj, stop = 'end_turn') => new Response(JSON.stringify({ stop_reason: stop, content: [{ type: 'text', text: typeof obj === 'string' ? obj : JSON.stringify(obj) }], usage: { input_tokens: 900, cache_read_input_tokens: 5000, output_tokens: 80 } }));
+function claudeSetup({ env = {}, claude = () => cReply(sure), profile = { id: '11111111-2222-3333-4444-555555555555', age: 30, ai_food_ok: true } } = {}) {
+  const sent = [], other = [], vars = { SUPABASE_URL: 'https://proj.supabase.co', SUPABASE_PUBLISHABLE_KEYS: '{"default":"pk_test"}', ANTHROPIC_API_KEY: 'CLAUDE-KEY', GEMINI_API_KEY: 'TEST-KEY', ...env };
+  const fetch = async (url, init = {}) => { url = String(url);
+    if (url.endsWith('/auth/v1/user')) return new Response('{"id":"11111111-2222-3333-4444-555555555555"}');
+    if (url.includes('/rest/v1/profiles?')) return new Response(JSON.stringify([profile]));
+    if (url === 'https://api.anthropic.com/v1/messages') { const body = JSON.parse(init.body); sent.push({ headers: init.headers, body }); return claude(body, sent.length); }
+    other.push(url); return new Response('{}', { status: 500 }); };
+  const handle = makeHandler({ env: k => vars[k], fetch, sleep: async () => {} });
+  return { sent, other, call: (path, body) => handle(new Request('https://proj.supabase.co/functions/v1/food-vision' + path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer good-token' }, body: JSON.stringify(body) })) };
+}
+{ const { call, sent, other } = claudeSetup(); const r = await call('', { image: img, samples: 'fast', hint: 'ghar ki daal' }), b = await r.json(), q = sent[0];
+  check('Claude: with both keys set and nothing named, Claude reads the photo and Google gets nothing', r.status === 200 && b.samples.length === 1 && b.refine === false && sent.length === 1 && other.length === 0, JSON.stringify([b, other]));
+  check('Claude: Haiku 5.5, low effort for the quick look, key in the header only', q.body.model === 'claude-haiku-5-5' && q.body.output_config.effort === 'low' && q.headers['x-api-key'] === 'CLAUDE-KEY' && !JSON.stringify(q.body).includes('CLAUDE-KEY'));
+  check('Claude: rules cached as the system block, then the photo, then the note', q.body.system[0].cache_control.type === 'ephemeral' && q.body.messages[0].content[0].source.media_type === 'image/jpeg' && /ghar ki daal/.test(q.body.messages[0].content[1].text));
+  check('Claude: the answer is held to our schema', q.body.output_config.format.type === 'json_schema' && q.body.output_config.format.schema.additionalProperties === false); }
+{ const { call, sent } = claudeSetup(); const b = await (await call('', { image: img, samples: 'refine' })).json();
+  check('Claude: the second look is two answers with more thinking', b.samples.length === 2 && sent.every(x => x.body.output_config.effort === 'medium')); }
+{ const { call } = claudeSetup({ claude: () => cReply({ name: 'Zinger burger', kcal: null }) }); const b = await (await call('/menu', { image: img, item: 'Zinger' })).json();
+  check('Claude: a menu with no calories printed gives none, never an estimate', b.kcal === null && b.name === 'Zinger burger', JSON.stringify(b)); }
+{ const { call, sent, other } = claudeSetup({ claude: () => cReply('no', 'refusal') }); const r = await call('/text', { text: 'chai' });
+  check('Claude declines → "failed", not asked again, never passed to Google', r.status === 502 && sent.length === 1 && other.length === 0, `${r.status} ${sent.length} ${other}`); }
+{ const { call, other } = claudeSetup({ claude: () => new Response('{"error":{"message":"credit balance CLAUDE-KEY"}}', { status: 529 }) }); const r = await call('', { image: img, samples: 'fast' }), t = await r.text();
+  check('Claude overloaded → "busy", nothing leaked, never passed to Google', r.status === 503 && t === '{"error":"busy"}' && other.length === 0, `${r.status} ${t} ${other}`); }
+{ const { call, sent, other } = claudeSetup({ env: { ANTHROPIC_API_KEY: '' } }); const r = await call('', { image: img });
+  check('Claude key missing → "not configured"; the Google key is not used instead', r.status === 503 && !sent.length && !other.length); }
+{ const { call, sent } = claudeSetup({ profile: { id: '11111111-2222-3333-4444-555555555555', age: 16, ai_food_ok: true } }); const r = await call('', { image: img });
+  check('Claude: a 16-year-old\'s photo is refused before anything is sent', r.status === 403 && sent.length === 0); }
 
 // The app's side: with the Supabase project set, photos go to its function, text and menu to sub-paths.
 const fp = await import('../js/foodphoto.js');

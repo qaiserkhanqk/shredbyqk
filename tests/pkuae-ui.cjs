@@ -44,6 +44,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
 
     /* ---- Training: the Home set-up she named ---- */
     await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(900);
+    await p.evaluate(() => { const d = document.querySelector('#trainRest'); if (d) d.open = true; }); // 27 Dec 2026, deliberate (QK: simplify Training): where you train, tools and changing programme sit under one "More"
     const chip = await p.evaluate(() => document.querySelector('#setupRow [data-setup].on')?.dataset.setup || null), sum = await text('#setupSum');
     check('Training opens on the Home set-up, not Gym', chip === 'home', chip);
     check('and says bodyweight only (it used to assume dumbbells and bands)', /bodyweight/i.test(sum) && !/dumbbell|band/i.test(sum.split('·')[0]), sum);

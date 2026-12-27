@@ -813,10 +813,14 @@ function renderSuppToday(focusId) {
   }).join('');
   const n = ds.counts, done = future ? 0 : n.taken + n.skipped;
   const tally = [n.taken ? `${n.taken} ${tr('taken')}` : '', n.skipped ? `${n.skipped} ${tr('skipped')}` : '', n.unknown ? `${n.unknown} ${tr('not marked')}` : ''].filter(Boolean).join(' · ');
+  if (!mine.length) { // nothing saved: one row (27 Dec 2026, QK: simplify Nutrition)
+    box.innerHTML = `<div class="card-head"><span><b>${tr('My supplements')}</b> <span class="muted small">${tr('None saved.')}</span></span><button type="button" class="linkbtn supp-manage" data-suppmanage aria-label="${esc(tr('Manage supplements'))}">${tr('Add')}</button></div>`;
+    return;
+  }
   box.innerHTML = `<div class="card-head"><b>${tr('My supplements')}</b>${mine.length && !future ? `<span class="data small" data-supptally aria-label="${esc(tally)}">${done} / ${mine.length} ${tr('marked')}</span>` : ''}</div>
     ${mine.length && !future && done ? `<p class="muted small" style="margin:0" data-suppcounts>${esc(tally)}</p>` : ''}
     ${mine.length && gate && !gate.block ? `<p class="muted small" style="margin:0" data-suppgate="${esc(gate.why)}">${esc(gate.sentence)}</p>` : ''}
-    ${mine.length ? rows : `<p class="muted small" style="margin:0">${tr('None saved.')}</p>`}
+    ${rows}
     ${future && mine.length ? `<p class="muted small" style="margin:0">${tr('You can mark these on the day.')}</p>` : ''}
     <button type="button" class="linkbtn supp-manage" data-suppmanage>${tr('Manage supplements')}</button>`;
   if (focusId) box.querySelector(`[data-suppmark^="${CSS.escape(focusId)}|"]`)?.focus({ preventScroll: true });
@@ -838,7 +842,7 @@ function onSuppToday(e) {
   }
   if (e.target.closest('[data-suppmanage]')) {
     suppOpen = true; const d = $('#suppDet'); if (d) d.open = true;
-    ($('#foodSupp') || d)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return true;
+    openAll($('#foodSupp') || d); ($('#foodSupp') || d)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return true;
   }
   return false;
 }
@@ -1341,7 +1345,7 @@ function renderPlanToday() {
   const head = `<div class="card-head"><b>${tr('My diet plan')}</b>${logBtn}</div>`;
   if (!t) { box.innerHTML = `${head}<p class="muted small" style="margin:0">${tr('Set your targets above and the app builds your plan.')}</p>`; return; }
   if (t.proteinHeld && !base?.byCoach) { box.innerHTML = `${head}<p class="muted small" style="margin:0" id="planTodayHeld">${esc(PLAN_HELD)}</p>`; return; }
-  if (!base) { box.innerHTML = `${head}<div class="row" style="gap:8px;align-items:center"><p class="muted small" style="margin:0;flex:1">${tr('No meal plan yet.')}</p><button type="button" class="ghost" data-plan="start">${tr('Make my diet plan')}</button></div>`; return; }
+  if (!base) { box.innerHTML = `${head}<div class="row" style="gap:8px"><button type="button" class="ghost" data-plan="start">${tr('Make my diet plan')}</button></div>`; return; }
   const today = viewDays === 0, plan = today ? dayPlan() : base, L = dayItems();
   const meals = (plan?.meals || []).map((m, mi) => ({ m, mi, o: m.options?.[0] })).filter(x => x.o || x.m.out);
   const status = ({ m }) => {
@@ -1375,7 +1379,7 @@ function onPlanNow(e) {
   if (onSuppToday(e)) return;
   if (e.target.closest('[data-logfood]')) { const i = $('#foodSearch'); $('#foodAddBar')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); i?.focus({ preventScroll: true }); return; }
   if (e.target.closest('[data-fullplan]')) { $('#foodLog')?.closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-  if (e.target.closest('[data-plan=start]')) { planFormOpen = true; renderPlan(); $('#foodPlan')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (e.target.closest('[data-plan=start]')) { planFormOpen = true; renderPlan(); openAll($('#foodPlan')); $('#foodPlan')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (e.target.closest('[data-planswap]')) swapFrom = 'top'; else if (e.target.closest('[data-planate]')) swapFrom = null;
   onPlannedClick(e);
 }
@@ -2889,7 +2893,7 @@ function renderWeight() {
 function phaseRingHTML() {
   const r = phaseRing({ profile: ctx.S.profile, adapt: adaptState(), weights: allWeights(ctx.S) }); if (!r) return '';
   const C = 2 * Math.PI * 20, words = r.week == null ? 'Done' : r.of ? `Week ${Math.min(r.week, 99)} of ${r.of}` : `Week ${r.week}`;
-  return `<div class="row" id="phaseRing" data-phase="${r.id}" style="justify-content:flex-start;gap:12px;flex-wrap:nowrap"><svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true" style="flex:none"><circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="5"/>${r.pct == null ? '' : `<circle cx="24" cy="24" r="20" fill="none" stroke="var(--accent, currentColor)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(C * r.pct).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 24 24)"/>`}</svg><span><b style="display:block">${esc(r.name)}</b><span class="muted small">${esc(words)}</span></span></div>`;
+  return `<div class="row" id="phaseRing" data-phase="${r.id}" style="display:flex;align-items:center;justify-content:flex-start;gap:12px;flex-wrap:nowrap"><svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true" style="flex:none"><circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="5"/>${r.pct == null ? '' : `<circle cx="24" cy="24" r="20" fill="none" stroke="var(--accent, currentColor)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(C * r.pct).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 24 24)"/>`}</svg><span><b style="display:block">${esc(r.name)}</b><span class="muted small">${esc(words)}</span></span></div>`;
 }
 // The newest weigh-in came from a smart scale through Apple Health (js/healthsync.js): say so, and let them change it.
 let fixHk = null;

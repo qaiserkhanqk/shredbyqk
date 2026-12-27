@@ -1,5 +1,7 @@
-// Food photo, meal text and menu board → Google Gemini, run as a Supabase Edge Function next to the app's database.
-// The Gemini key lives only in this function's secrets (`supabase secrets set GEMINI_API_KEY=...`), never in the app.
+// Food photo, meal text and menu board → Claude (Anthropic), run as a Supabase Edge Function next to the app's database.
+// 27 Dec 2026 (QK: "Use Claude"): Claude is the provider. Google Gemini, used before, stays as a backup that only the
+// owner can switch to: secret FOOD_AI=gemini. A photo is never sent to a second company because the first one failed.
+// The key lives only in this function's secrets (ANTHROPIC_API_KEY, or GEMINI_API_KEY for the backup), never in the app.
 // Plain JavaScript with web-standard APIs only, so the same code runs on Supabase (Deno) and in the Node tests.
 //
 //   POST /functions/v1/food-vision        { image, samples: 'fast'|'refine'|'auto', hint, plateCm, usual } → { samples, refine? }
@@ -7,10 +9,10 @@
 //   POST /functions/v1/food-vision/menu   { image, item } → { name, kcal }
 //
 // Every call needs a signed-in client's Supabase token (Authorization: Bearer ...), so only your clients can spend
-// your Gemini quota. Errors never pass Google's text (or the key) back to the phone.
+// your AI budget. Errors never pass the AI company's text (or the key) back to the phone.
 import CATALOGUE from '../_shared/catalogue.js';
 import { makeGate, denyBody, denyStatus } from '../_shared/ai-access.js';
-import { STATIC_PHOTO, PHOTO_CONTEXT, STATIC_TEXT, TEXT_CONTEXT, thinkingConfig, geminiRequest, geminiAnswer, photoInputs, isPhoto, imageOf, menuPrompt, cleanMenu, checkAnswer, sureEnough } from '../_shared/foodvision.js';
+import { STATIC_PHOTO, PHOTO_CONTEXT, STATIC_TEXT, TEXT_CONTEXT, thinkingConfig, geminiRequest, geminiAnswer, photoInputs, isPhoto, imageOf, menuPrompt, cleanMenu, schema, claudeRequest, claudeAnswer, CLAUDE_URL, CLAUDE_VERSION, MENU_SCHEMA, checkAnswer, sureEnough } from '../_shared/foodvision.js';
 
 const IDS = CATALOGUE.map(c => c.id);
 const MAX_BODY = 1.5e6; // a 640 px photo is ~100 KB
@@ -22,8 +24,11 @@ const json = (status, obj, extra = {}) => new Response(JSON.stringify(obj), { st
  * Returns (Request) → Promise<Response>.
  */
 export function makeHandler({ env, fetch = globalThis.fetch, now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
-  const MODEL = env('GEMINI_MODEL') || 'gemini-3.8-flash';
-  const FAST = env('FAST_MODEL') ?? 'gemini-3.1-flash-lite';
+  const named = String(env('FOOD_AI') || 'claude').trim().toLowerCase(), PROVIDER = { claude: 'claude', anthropic: 'claude', gemini: 'gemini' }[named] || null;
+  const CLAUDE = PROVIDER === 'claude', KEY = CLAUDE ? 'ANTHROPIC_API_KEY' : 'GEMINI_API_KEY';
+  // Claude: one small model for both passes; the first look thinks less (quick), the second look thinks more.
+  const MODEL = CLAUDE ? env('CLAUDE_MODEL') || 'claude-haiku-5-5' : env('GEMINI_MODEL') || 'gemini-3.8-flash';
+  const FAST = CLAUDE ? MODEL : env('FAST_MODEL') ?? 'gemini-3.1-flash-lite';
   const THINKING = env('GEMINI_THINKING') || 'off';
   const PER_MIN = +env('RATE_PER_MIN') || 20;
   const authUrl = (env('SUPABASE_URL') || '').replace(/\/$/, '');
@@ -45,10 +50,10 @@ export function makeHandler({ env, fetch = globalThis.fetch, now = () => Date.no
       return id;
     } catch { return null; }
   }
-  // Who may be sent to Gemini (25 Dec 2026, Brief 01 2B): a known adult with a recorded yes to food AI, read from the
+  // Who may be sent to the AI company (25 Dec 2026, Brief 01 2B): a known adult with a recorded yes to food AI, read from the
   // caller's own profile row with their own token. A signed-in session alone is no longer enough.
   const gate = makeGate({ fetch, url: authUrl, apikey: publishable, now });
-  // At most PER_MIN requests a minute per client on this worker (Gemini's own quota is the hard stop behind it).
+  // At most PER_MIN requests a minute per client on this worker (the AI account's own spend limit is the hard stop behind it).
   const hits = new Map();
   function allow(who) {
     const list = (hits.get(who) || []).filter(t => t > now() - 60e3);
@@ -69,14 +74,32 @@ export function makeHandler({ env, fetch = globalThis.fetch, now = () => Date.no
     }
     return geminiAnswer(await r.json()).answer;
   }
+  async function claude(body, timeoutMs) {
+    const r = await fetch(CLAUDE_URL, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': env('ANTHROPIC_API_KEY'), 'anthropic-version': CLAUDE_VERSION },
+      body: JSON.stringify(body), ...(AbortSignal.timeout ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
+    });
+    if (!r.ok) {
+      const text = await r.text().catch(() => ''), e = new Error(`claude ${r.status}`); e.status = r.status === 529 ? 503 : r.status; // 529: overloaded
+      e.retryAfter = +r.headers.get('retry-after') || 0;
+      console.error(`claude ${body.model} ${r.status}: ${text.slice(0, 200)}`); // to the function's logs only
+      throw e;
+    }
+    const { answer, stop, usage } = claudeAnswer(await r.json());
+    console.log(JSON.stringify({ ai: 'claude', model: body.model, stop, ...usage })); // counts only: never the photo or the words
+    if (!answer) { const e = new Error(`claude ${stop || 'empty'}`); e.status = 502; e.final = true; throw e; } // declined or cut off: asking again would not help
+    return answer;
+  }
+  const askModel = (job, model, timeoutMs, quick) => CLAUDE
+    ? claude(claudeRequest({ ...job, model, format: schema(IDS), effort: quick ? 'low' : 'medium' }), timeoutMs)
+    : gemini(model, geminiRequest({ ...job, ids: IDS, thinking: thinkingConfig(model, THINKING) }), timeoutMs);
   // One answer from one model: one retry for a brief overload, then the fast model stands in for the main one
   // (free-tier quotas are per model, so the other one may still have room).
-  async function askOne(job, model, timeoutMs = 30e3, fallback = true) {
-    const body = geminiRequest({ ...job, ids: IDS, thinking: thinkingConfig(model, THINKING) });
+  async function askOne(job, model, timeoutMs = 30e3, fallback = true, quick = false) {
     for (let i = 0; ; i++) {
-      try { return checkAnswer(await gemini(model, body, timeoutMs), IDS); }
+      try { return checkAnswer(await askModel(job, model, timeoutMs, quick), IDS); }
       catch (e) {
-        const retry = [500, 502, 503, 504].includes(e.status) || (e.status === 429 && e.retryAfter <= 3);
+        const retry = !e.final && [500, 502, 503, 504].includes(e.status) || (!e.final && e.status === 429 && e.retryAfter <= 3);
         if (i === 0 && retry) { await sleep(e.retryAfter ? e.retryAfter * 1000 : 600); continue; }
         if (fallback && FAST && model !== FAST && [429, 500, 503].includes(e.status)) return askOne(job, FAST, timeoutMs, false);
         throw e;
@@ -87,7 +110,7 @@ export function makeHandler({ env, fetch = globalThis.fetch, now = () => Date.no
     const job = { stat: STATIC_PHOTO(CATALOGUE), text: PHOTO_CONTEXT(photoInputs(q)), image: q.image };
     const samples = ['fast', 'refine', 'auto'].includes(q.samples) ? q.samples : 'auto';
     if (samples === 'fast') { // one quick answer; the app asks 'refine' in the background when it's unsure
-      const a = await (FAST ? askOne(job, FAST, 12e3).catch(() => askOne(job, MODEL, 30e3, false)) : askOne(job, MODEL));
+      const a = await (FAST ? askOne(job, FAST, 12e3, true, true).catch(() => askOne(job, MODEL, 30e3, false)) : askOne(job, MODEL));
       return { samples: [a], refine: !sureEnough(a) };
     }
     const many = async k => (await Promise.allSettled(Array.from({ length: k }, () => askOne(job, MODEL)))).filter(s => s.status === 'fulfilled' && s.value).map(s => s.value);
@@ -102,6 +125,7 @@ export function makeHandler({ env, fetch = globalThis.fetch, now = () => Date.no
   }
   async function menu(q) {
     const item = typeof q.item === 'string' ? q.item.slice(0, 80) : '', { mime, data } = imageOf(q.image);
+    if (CLAUDE) return cleanMenu(await claude(claudeRequest({ model: FAST, text: menuPrompt(item), image: q.image, format: MENU_SCHEMA, effort: 'low', maxTokens: 4000 }), 20e3), item);
     const body = { contents: [{ role: 'user', parts: [{ text: menuPrompt(item) }, { inline_data: { mime_type: mime, data } }] }], generationConfig: { responseMimeType: 'application/json' } };
     return cleanMenu(await gemini(FAST || MODEL, body, 20e3), item);
   }
@@ -109,7 +133,7 @@ export function makeHandler({ env, fetch = globalThis.fetch, now = () => Date.no
   return async function handle(req) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (req.method !== 'POST') return json(405, { error: 'post only' });
-    if (!env('GEMINI_API_KEY')) return json(503, { error: 'not configured' });
+    if (!PROVIDER || !env(KEY)) return json(503, { error: 'not configured' });
     const len = +req.headers.get('content-length') || 0;
     if (len > MAX_BODY) return json(413, { error: 'too big' });
     const who = await caller(req);

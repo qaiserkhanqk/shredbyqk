@@ -70,6 +70,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     // QK 2026-12-12: programme first, then the check-yourself tiles, always visible (no "More" fold).
     // 15 Dec 2026 (launch brief §03/§04 replaces QK 2026-12-12 "always visible"): the check tools sit under "More training
     // tools", one tap away, so the landing screen leads with the week, the day's figures and today's workout.
+    await p.evaluate(() => { const d = document.querySelector('#trainRest'); if (d) d.open = true; }); // 27 Dec 2026, deliberate (QK: simplify Training): where you train, tools and changing programme sit under one "More"
     check('Training: body map, movement test and posture check one tap away under More training tools', !!(await p.$('#trainMore #bodyMapTile')) && !!(await p.$('#trainMore [data-go=gait]')) && !!(await p.$('#trainMore #postureTile')) && await p.isVisible('#trainMore > summary'));
     check('Training: the programme comes before the check-yourself tiles', await p.evaluate(() => !!(document.querySelector('#progHero').compareDocumentPosition(document.querySelector('#checkTools')) & Node.DOCUMENT_POSITION_FOLLOWING)));
     await p.click('#progSwitch > summary'); await p.waitForTimeout(200); // other programme types, one fold (QK 2026-12-11)

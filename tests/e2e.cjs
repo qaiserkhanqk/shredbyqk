@@ -626,7 +626,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
 
   // Brain: score, Speed Flash (shortened), Memory Grid, Quran practice and spaced review, a lesson.
   await p.goto('https://shred.local/'); await p.waitForTimeout(600);
-  await go('today'); await tap('#today [data-go=brain]'); await p.waitForTimeout(500);
+  await go('today'); await tap('.tabs [data-tab=brain]') /* 27 Dec 2026: Home's quick buttons are hidden now; Mind has its own tab */; await p.waitForTimeout(500);
   check('brain: score waits for a first drill, a new user\'s first step is the 45-second game', /Not started/.test(await p.textContent('.brain-score')) && /Colour Clash · 45 seconds/.test(await p.textContent('.next-brain')));
   check('brain: seven games (three reflex) and ten lessons', (await p.$$('.game-card')).length === 7 && (await p.$$('#reflexGames .game-card')).length === 3 && (await p.$$('.lesson-row')).length === 10);
   await p.evaluate(() => { window.__shredSpeedTrials = 3; });
@@ -737,7 +737,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('#prFin');
   check('quran: practised verses marked as learning', /Learning/.test(await p.textContent('#quranMain')));
   const due = await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); for (const c of Object.values(S.brain.quran)) c.due = Date.now() - 1000; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); return Object.keys(S.brain.quran).length; });
-  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('today'); await tap('#today [data-go=brain]'); await p.waitForTimeout(400);
+  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await go('today'); await tap('.tabs [data-tab=brain]') /* 27 Dec 2026: Home's quick buttons are hidden now; Mind has its own tab */; await p.waitForTimeout(400);
   check('brain: due verses become the next step', new RegExp(`Review ${due} verse`).test(await p.textContent('.next-brain')), await p.textContent('.next-brain'));
   await p.evaluate(() => document.querySelectorAll('#brain details.fold').forEach(d => d.open = true)); 
   await tap('[data-brain="lesson:plastic"]'); await p.click('[data-q="1"]');
@@ -781,7 +781,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await tap('[data-rd="stop"]');
   check('reader: Stop hides the player', !(await p.isVisible('#rdPlayer')));
   await tap('[data-rd="urdu"]');
-  await go('today'); await tap('#today [data-go=brain]'); await tap('[data-brain=quran]'); await p.waitForTimeout(500);
+  await go('today'); await tap('.tabs [data-tab=brain]') /* 27 Dec 2026: Home's quick buttons are hidden now; Mind has its own tab */; await tap('[data-brain=quran]'); await p.waitForTimeout(500);
   check('quran memory: a verse memorised from the reader shows under Also learning', /Also learning/.test(await p.textContent('#quranMain')) && /Al-Kahf/.test(await p.textContent('#quranMain')));
 
   // 11. Body check: alertness test (shortened for the test run) and camera pulse with no finger

@@ -29,6 +29,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   /* ---------- Equipment setups ---------- */
   const lib = await p.evaluate(async () => { const { LIB } = await import('./js/library.js'); return Object.fromEntries(Object.values(LIB).map(x => [x.id, { eq: x.equipment, m: (x.muscles || [])[0] }])); });
   const gymItems = await p.evaluate(() => window.__shred.dayItems().map(x => x[0]));
+  await p.evaluate(() => { const d = document.querySelector('#trainRest'); if (d) d.open = true; }); // 27 Dec 2026, deliberate (QK: simplify Training): where you train, tools and changing programme sit under one "More"
   check('Training shows "Training at" with Gym picked by default', await vis('#setupRow') && /Training at/i.test(await text('#setupRow')) && await p.$eval('#setupRow [data-setup=gym]', b => b.classList.contains('on')) && /Full gym/.test(await text('#setupSum')), await text('#setupRow'));
   check('…Gym by default: today has barbell work as before', gymItems.some(id => lib[id]?.eq === 'Barbell'), gymItems.join());
   await shot('setup-gym');

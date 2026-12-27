@@ -26,7 +26,7 @@ const KARAHI = 'Chicken karahi serves 4\n1 kg boneless chicken\n300 g tomatoes\n
   const reel = (code, title) => ({ type: 'ig_reel', payload: { url: `https://www.instagram.com/reel/${code}/`, ...(title ? { title } : {}) } });
   const food = async () => { await p.goto(BASE + '/'); await p.waitForTimeout(1500); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(1200); };
   try {
-    await p.goto(BASE + '/'); await p.waitForTimeout(500); await finishSignUp(p, { route: 'physical' }); await p.waitForTimeout(800);
+    await p.goto(BASE + '/'); await p.waitForTimeout(500); await p.evaluate(() => localStorage.setItem('qk_openfolds', '1')); /* 27 Dec 2026: the week card sits under Nutrition's "More" */ await finishSignUp(p, { route: 'physical' }); await p.waitForTimeout(800);
     await setS(`Object.assign(S.profile ||= {}, { sex: 'male', age: 30, weightKg: 80, heightCm: 178, goal: 'cut' }); (S.food ||= {}).restrict = {};`);
 
     /* 26 Dec 2026 (QK: every feature on for clients): the week plan ships on; "From Instagram" stays off, it needs the server and Meta. */

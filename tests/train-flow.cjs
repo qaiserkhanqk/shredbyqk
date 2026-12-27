@@ -34,7 +34,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('Training: the programme is one line, not the list of every session', await vis('#progLine') && /sessions this week/.test(await text('#progLine')) && !(await vis('#train .hero-day')));
   { // UX sweep 2026-12-05: on a rest day in the calendar the line said "today: Day A". It says "next:" then.
     const rest = await p.evaluate(() => !!document.querySelector('#trainCal .tcal-d.now.rest')), line = await text('#progLine');
-    check('Training: the programme line agrees with the calendar (rest day → "next:", else "today:")', rest ? /· next:/.test(line) : /· (today|done today):/.test(line), `rest=${rest} ${line}`); }
+    // 27 Dec 2026, deliberate (QK: simplify Training): the line no longer names a session; the card above does. So it can never disagree.
+    check('Training: the programme line names no session, so it cannot disagree with the calendar', !/(next|today|done today):/.test(line) && /week \d of 4/i.test(line), `rest=${rest} ${line}`); }
   await tap('#progLine');
   check('…the line opens the full week with every session', await vis('#rsheet .hero-day') && (await p.$$('#rsheet .hero-day')).length >= 2);
   await tap('#rsheetBack');
@@ -283,7 +284,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.$eval('#trainCal .tcal-strip', s => { s.scrollLeft = 0; s.dispatchEvent(new Event('scroll')); }); await p.waitForTimeout(250);
   check('swiping the strip to its start loads two more weeks', (await p.$$('#trainCal .tcal-d')).length === before + 14, `${before} → ${(await p.$$('#trainCal .tcal-d')).length}`);
   // History: calendar with trained days, sets per muscle this week, one day's sets.
-  check('History line shows on Training once something is logged', await vis('#histLine') && /muscles hit this week/.test(await text('#histLine')), await text('#histLine'));
+  check('History line shows on Training once something is logged', await vis('#histLine') && /muscles this week/.test(await text('#histLine')), await text('#histLine'));
   await tap('#histLine');
   check('…opens sets per muscle (all groups) and a month calendar', (await p.$$('#rsheetBody .mb-row')).length === 11 && (await p.$$('#rsheetBody .cal-d')).length >= 28);
   check('…trained days carry a dot', (await p.$$('#rsheetBody .cal-d.on')).length >= 1);
@@ -396,7 +397,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); const t = new Date().getDay(); S.plan = { ...(S.plan || {}), days: [1, 3, 5].includes(t) ? [2, 4] : [1, 3, 5] }; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
     await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);
     const rest = await p.evaluate(() => !!document.querySelector('#trainCal .tcal-d.now.rest')), line = await text('#progLine');
-    check('rest day in the calendar → programme line says "next:"', !rest || /· next:/.test(line), `rest=${rest} ${line}`); }
+    // 27 Dec 2026, deliberate (QK: simplify Training): the line names no session any more, on a rest day or a training day.
+    check('rest day in the calendar → the programme line does not name a session for today', !/(next|today|done today):/.test(line), `rest=${rest} ${line}`); }
   { // UX sweep #23: one weekly count. The client chose 2 days; the programme has 4: "of 2", the other 2 optional.
     await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.profile.weeklyGoal = 2; delete S.commit; S.program.days = 4; S.program.log = []; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
     await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);

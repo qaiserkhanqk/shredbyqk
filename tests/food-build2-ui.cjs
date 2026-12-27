@@ -96,7 +96,7 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
     } else check('chicken breast is found by search', false, await text('#foodResults'));
 
     // 6. The weigh-in card after a gap.
-    await seed({ weighedDaysAgo: 30 }); await openFood(); await p.click('#foodMore > summary'); await settle();
+    await seed({ weighedDaysAgo: 30 }); await openFood(); await p.evaluate(() => { document.querySelector('#foodRest').open = true; }); await p.click('#foodMore > summary'); await settle();
     const wt = await text('#foodWeight');
     check('after a month away the check-in card is kind: nothing to catch up on', /about 4 weeks since your last weigh-in/.test(wt) && /Your targets stayed the same/.test(wt) && !!(await p.$('#adaptBack')), wt);
 

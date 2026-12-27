@@ -72,7 +72,7 @@ ok('database column names are read too (age_band, age_set_at)', A.isAdultRow({ a
       if (url.endsWith('/auth/v1/user')) return new Response('{"id":"11111111-2222-3333-4444-555555555555"}');
       if (url.includes('/rest/v1/profiles?')) return init.headers.authorization === 'Bearer good-token' ? new Response(JSON.stringify(profile ? [profile] : [])) : new Response('{}', { status: 401 });
       gemini++; return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(path === '/menu' ? { name: 'x', kcal: 500 } : sure) }] } }] })); };
-    const vars = { SUPABASE_URL: 'https://proj.supabase.co', SUPABASE_PUBLISHABLE_KEYS: '{"default":"pk_test"}', GEMINI_API_KEY: 'TEST-KEY' };
+    const vars = { SUPABASE_URL: 'https://proj.supabase.co', SUPABASE_PUBLISHABLE_KEYS: '{"default":"pk_test"}', FOOD_AI: 'gemini', GEMINI_API_KEY: 'TEST-KEY' };
     const r = await makeHandler({ env: k => vars[k], fetch, sleep: async () => {} })(new Request('https://proj.supabase.co/functions/v1/food-vision' + path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer good-token' }, body: JSON.stringify(body) }));
     return { status: r.status, body: await r.json(), gemini }; };
   const ID = '11111111-2222-3333-4444-555555555555';
