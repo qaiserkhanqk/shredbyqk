@@ -44,7 +44,7 @@ export function createLiveRenderer(canvas, glb, { onLost = null } = {}) {
   const program = vs => {
     const p = gl.createProgram(); made.programs.push(p);
     for (const [t, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, FS]]) { const s = gl.createShader(t); made.shaders.push(s); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('live skeleton shader: ' + gl.getShaderInfoLog(s)); gl.attachShader(p, s); }
-    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('live skeleton program: ' + gl.getProgramInfoLog(p));
+    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('live skeleton shader: ' + gl.getProgramInfoLog(p));
     const L = {}; return { p, u: n => (n in L ? L[n] : (L[n] = gl.getUniformLocation(p, n))) };
   };
   const upload = (prog, m, attrs) => {
