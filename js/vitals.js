@@ -90,6 +90,9 @@ export const HRV_NATIVE_FPS = 120;
 export const DIM_TORCH = 0.7;
 const nativeCam = () => globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.PulseCamera;
 
+// iPhones with three cameras in a triangle and one of them just below the light: 11 Pro to 16 Pro and their Max sizes.
+// Checked on a 12 Pro Max only; the others from Apple's layouts [J]. Any other phone gets "next to the light".
+export const LENS_BELOW_LIGHT = /^iPhone(12,[35]|13,[34]|14,[23]|15,[23]|16,[12]|17,[12])$/;
 export function measureCamera({ mode = 'hr', title } = {}) {
   const secs = DURATION[mode] || 15, settle = 3, hrv = mode !== 'hr';
   return new Promise(async resolve => {
@@ -103,7 +106,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
     // read = measuring, back = finger off. "No pulse yet" only changes the line of words. A view has to last a moment before
     // it shows, so a finger coming and going can't make the screen jump.
     const HEAD = { place: () => (torch || nat ? 'Cover this camera' : 'Cover the back camera'), hold: () => 'Got it. Hold there', read: () => 'Reading your pulse', back: () => 'Put your finger back' };
-    const LINE = { place: () => (torch || nat ? `Lay a fingertip flat on the camera ${$('#mRing').dataset.lenses === '3' ? 'just below' : 'next to'} the light. Touch the light too.` : 'Lay one fingertip flat over it.'), hold: () => '', read: () => '', back: () => 'Nothing is lost. It carries on.' };
+    const LINE = { place: () => (torch || nat ? `Lay a fingertip flat on the camera ${$('#mRing').dataset.light === 'below' ? 'just below' : 'next to'} the light. Touch the light too.` : 'Lay one fingertip flat over it.'), hold: () => '', read: () => '', back: () => 'Nothing is lost. It carries on.' };
     let view = '', nextView = '', nextSince = 0;
     const show = (v, now = 0, wait = 0) => { if (v === view) { nextView = ''; return; } if (nextView !== v) { nextView = v; nextSince = now; } if (now - nextSince < wait) return; // seconds, camera time
       view = v; nextView = ''; $('#mRing').dataset.view = v; $('#mHead').textContent = HEAD[v](); $('#mStatus').textContent = LINE[v](); };
@@ -273,7 +276,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
         const info = await nat.start({ fps: hrv ? HRV_NATIVE_FPS : 60 });
         if (done) { nat.stop().catch(() => {}); return; } // cancelled while the camera was starting
         fps = Math.round(info?.fps || 0); torch = info?.torch !== false; natInfo = info || null; $('#mLight').hidden = true; $('#mVideo').hidden = true;
-        if (info?.lenses) $('#mRing').dataset.lenses = info.lenses;
+        $('#mRing').dataset.light = LENS_BELOW_LIGHT.test(info?.model) ? 'below' : 'beside';
         if (view === 'place') { view = ''; show('place'); }
         watchNoSignal(); // the clock starts once the camera is running
         return;

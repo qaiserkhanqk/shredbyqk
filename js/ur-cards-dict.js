@@ -2254,6 +2254,18 @@ export const UR = Object.freeze({
   "Your face is deleted.": "آپ کا چہرہ مٹا دیا گیا ہے۔",
   "Last pulse: {} a minute": "آخری نبض: {} فی منٹ",
   "Your last score: {}": "آپ کا آخری سکور: {}",
+  // 27 Dec 2026: the finger guide of the heart rate check (js/vitals.js). Not read by a native speaker.
+  "Cover this camera": "اس کیمرے کو ڈھانپیں",
+  "Cover the back camera": "پیچھے والے کیمرے کو ڈھانپیں",
+  "Lay a fingertip flat on the camera just below the light. Touch the light too.": "انگلی کا سرا لائٹ کے بالکل نیچے والے کیمرے پر سیدھا رکھیں۔ انگلی لائٹ کو بھی چھوئے۔",
+  "Lay a fingertip flat on the camera next to the light. Touch the light too.": "انگلی کا سرا لائٹ کے ساتھ والے کیمرے پر سیدھا رکھیں۔ انگلی لائٹ کو بھی چھوئے۔",
+  "Lay one fingertip flat over it.": "ایک انگلی کا سرا اس پر سیدھا رکھیں۔",
+  "Got it. Hold there": "ٹھیک ہے۔ انگلی یہیں رکھیں",
+  "Reading your pulse": "آپ کی نبض پڑھی جا رہی ہے",
+  "Put your finger back": "انگلی دوبارہ رکھیں",
+  "Nothing is lost. It carries on.": "کچھ ضائع نہیں ہوا۔ ریڈنگ جاری رہے گی۔",
+  "No pulse yet. Press more lightly, and rest your hand.": "ابھی نبض نہیں ملی۔ انگلی ہلکی رکھیں اور ہاتھ کو سہارا دیں۔",
+  "Shaky hands? Rest them in your lap.": "ہاتھ کانپتے ہیں؟ انہیں گود میں رکھ لیں۔",
   // 27 Dec 2026: when a client's food photos are used up (js/food.js)
   "No food photos left": "کھانے کی تصویریں ختم ہو گئیں",
   "Today’s food photos are used up. More tomorrow. Search, scan a barcode or say what you ate. Nothing was logged.": "آج کی کھانے کی تصویریں پوری ہو گئیں۔ کل پھر ملیں گی۔ آپ تلاش کریں، بارکوڈ اسکین کریں یا بتائیں کہ آپ نے کیا کھایا۔ کچھ درج نہیں ہوا۔",

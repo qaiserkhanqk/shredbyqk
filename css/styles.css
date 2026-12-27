@@ -583,10 +583,10 @@ a.ghost { text-decoration: none; text-align: center; display: inline-flex; align
 .m-guide .m-finger { fill: #d7a07c; opacity: .88; animation: m-finger 4s ease-in-out infinite; }
 .m-guide .m-nail { fill: #f0c9b0; }
 .m-guide .m-aim { fill: none; stroke: var(--good); stroke-width: 4; transform-origin: 73px 47px; animation: m-aim 1.2s ease-in-out infinite alternate; }
-/* One or two cameras: the camera nearest the light in the drawing, and a finger that reaches both. */
-.m-ring:is([data-lenses="1"], [data-lenses="2"]) .m-spot { transform: translate(-14px, -9px); }
-.m-ring:is([data-lenses="1"], [data-lenses="2"]) .m-aim { translate: -28px -14px; }
-.m-ring[data-lenses="1"] .m-lens3, .m-ring[data-lenses="2"] .m-lens3 { display: none; }
+/* A phone whose layout isn't known to have a camera just below the light: the one beside it, and a finger that reaches both. */
+.m-ring:not([data-light="below"]) .m-spot { transform: translate(-14px, -9px); }
+.m-ring:not([data-light="below"]) .m-aim { translate: -28px -14px; }
+.m-ring:not([data-light="below"]) .m-lens3 { display: none; }
 @keyframes m-finger { 0%, 35% { transform: translateY(130px); } 60%, 90% { transform: translateY(0); } 100% { transform: translateY(130px); } }
 @keyframes m-aim { from { stroke-opacity: .55; } to { stroke-opacity: 1; } }
 @keyframes m-shine { from { transform: scale(.7); } to { transform: scale(1.35); } }
