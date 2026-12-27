@@ -319,9 +319,12 @@ export const allowedBy = (sw = BLOOD_PLAN_SWITCH) => (rule, action, c = null, w 
   && (!c || c.pending || c.agreed === agreedMark(sw)) && !c?.wait
   && !(w && !CAREFUL.includes(action) && holdActive(w)); // an open urgent result: nothing new is added until a doctor has seen it
 const allowed = allowedBy();
-/** The same answer for this member as they are now: a condition, medicine or life stage added since the last update
- *  stops a training change at once, as foodBias() already does for food (27 Dec 2026). It can only say no more often. */
-export const allowedNow = S => { const flags = guardFlags(S); return (rule, action, c, w) => allowed(rule, action, c, w) && !holdFor(flags, rule, action); };
+/** Before a screen reads the training changes: a condition, medicine or life stage added since the last update holds
+ *  them at once, as foodBias() already does for food (27 Dec 2026). It only adds holds; update() is what lifts one. */
+export function holdNow(S) {
+  const flags = guardFlags(S);
+  for (const c of Object.values(S?.bloodPlan?.changes || {})) { const g = c.area !== 'nudge' && !c.held && holdFor(flags, c.rule, c.action); if (g) c.held = g.id; }
+}
 /** Undo one change: out of the plan now, and not back for this result (a newer report can bring it back). */
 export function undo(S, key) {
   const w = ensure(S), c = w.changes[key]; if (!c) return false;

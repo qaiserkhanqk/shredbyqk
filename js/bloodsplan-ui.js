@@ -86,7 +86,8 @@ export function update() {
 /** Today's session with the bloods training changes in (dayItems in js/app.js). */
 export function forToday(items) {
   if (!H || !items || !H.S().bloodPlan || minor()) return items; // under 18: no plan change from a blood result (the urgent hold below still applies)
-  return BP.forSession(items, H.S().bloodPlan, H.LIB, { ...(H.ctx?.() || {}), approved: BP.allowedNow(H.S()) }).items;
+  BP.holdNow(H.S());
+  return BP.forSession(items, H.S().bloodPlan, H.LIB, H.ctx?.() || {}).items;
 }
 /** The day's adjustment with the urgent-result hold (no added sets that week). */
 export const adjust = r => (H?.S().bloodPlan ? BP.adjust(r, H.S().bloodPlan) : r);
@@ -174,9 +175,10 @@ function trainHTML() {
   const lines = [];
   if (BP.holdActive(w)) lines.push('No increase this week: please see your doctor about your blood result first.');
   if (minor()) return lines.length ? `<div class="bp-train stack" style="gap:2px">${lines.map(l => `<p class="muted small" style="margin:0">${esc(l)}</p>`).join('')}</div>` : ''; // under 18: the hold line only
-  const now = BP.allowedNow(S), ch = BP.applied(w, now).filter(c => c.area === 'training');
+  BP.holdNow(S);
+  const ch = BP.applied(w).filter(c => c.area === 'training');
   if (ch.length) lines.push(`From your bloods plan: ${[...new Set(ch.map(c => c.text.toLowerCase()))].join('; ')}.`);
-  lines.push(...BP.todayNotes(w, now));
+  lines.push(...BP.todayNotes(w));
   return lines.length ? `<div class="bp-train stack" style="gap:2px">${lines.map(l => `<p class="muted small" style="margin:0">${esc(l)}</p>`).join('')}</div>` : '';
 }
 /** "Your plan changes from bloods" on the Bloods page. */
