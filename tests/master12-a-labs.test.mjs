@@ -35,7 +35,8 @@ import { readFileSync } from 'node:fs';
 // asked here with the app's own code; only the clock, the toast and the drawing are replaced. The old flag stays as INFO.
 const appSrc = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
 const section = (a, b) => { const i = appSrc.indexOf(a), j = appSrc.indexOf(b, i); if (i < 0 || j < 0) throw new Error('js/app.js moved: ' + a); return appSrc.slice(i, j); };
-const makeGuards = Function('S', 'todayAdjust', 'activityGate', 'DEC', 'toast', 'renderNext', section('function holdGuard()', 'function openOverview()') + section('function gateNow(', 'function stepNow(') + ';return { gateNow, holdGuard, hardStopGuard };');
+const painCheckGuard = () => false; // 27 Dec 2026: no open pain questions in these cases, so the blood results alone must stop training
+const makeGuards0 = Function('painCheckGuard', 'S', 'todayAdjust', 'activityGate', 'DEC', 'toast', 'renderNext', section('function holdGuard()', 'function openOverview()') + section('function gateNow(', 'function stepNow(') + ';return { gateNow, holdGuard, hardStopGuard };'), makeGuards = (...a) => makeGuards0(painCheckGuard, ...a);
 function startOf(S, adjust, now) {
   const said = []; let g;
   const DEC = { mayDo: a => can(decide(S, { gate: g.gateNow(now), now, day: '2026-12-23', member: 'synthetic' }), a) };

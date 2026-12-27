@@ -107,7 +107,7 @@ t('an answer that is missing, malformed or failed stops the start; a chosen rest
   assert.equal(run({ ok: true })[0], false);
 });
 t('the full guard (workout, camera, voice-guided set, resume) stops when the activity gate itself fails', () => {
-  const src = slice('function holdGuard()', 'function openOverview()'), run = (gate, may) => Function('todayAdjust', 'gateNow', 'DEC', 'toast', 'renderNext', src + ';return holdGuard();')(() => null, gate, { mayDo: () => may }, () => {}, () => {});
+  const src = slice('function holdGuard()', 'function openOverview()'), run = (gate, may) => Function('todayAdjust', 'gateNow', 'DEC', 'toast', 'renderNext', 'painCheckGuard', src + ';return holdGuard();')(() => null, gate, { mayDo: () => may }, () => {}, () => {}, () => false); // 27 Dec 2026: nobody in these cases has open pain questions (those: tests/pain-check.test.mjs)
   assert.equal(run(() => null, { ok: true }), true); assert.equal(run(() => { throw Error('x'); }, { ok: true }), true); assert.equal(run(() => ({}), { ok: true }), true);
   assert.equal(run(() => ({ reasons: [] }), { ok: false, reason: 'unknown' }), true); assert.equal(run(() => ({ reasons: ['doctor'], reason: 'doctor', text: 'x' }), { ok: true }), true);
   assert.equal(run(() => ({ reasons: ['rest'], reason: 'rest' }), { ok: false, reason: 'rest' }), false); assert.equal(run(() => ({ reasons: [] }), { ok: true }), false);
