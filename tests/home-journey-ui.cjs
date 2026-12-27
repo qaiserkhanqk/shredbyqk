@@ -240,8 +240,10 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
       await reopen(p, S => { S.plan = { ...(S.plan || {}), days: [0, 1, 2, 3, 4, 5, 6] }; });
       await toHome(p);
       const h = await home(p);
-      const order = h.kids.filter(id => ['faithCard', 'hero', 'qkToday', 'todayCard', 'scoreCard'].some(k => String(id).includes(k)));
-      check(`S ${v.tag}: daily name, date, one action, then the compact strip`, order[0] === 'faithCard' && /hero/.test(order[1]) && ['todayCard', 'qkToday'].includes(order[2]) && order[3] === 'scoreCard', order.join());
+      // 27 Dec 2026 (QK: the member's own twin at the centre of Home, with the score rings beside it): deliberate order change.
+      // #twinHome holds #scoreCard and comes before the one action; on a phone under 700 px tall the action still comes first.
+      const order = h.kids.filter(id => ['faithCard', 'hero', 'qkToday', 'todayCard', 'twinHome'].some(k => String(id).includes(k)));
+      const [act, twin] = v.h < 700 ? [2, 3] : [3, 2]; check(`S ${v.tag}: daily name, date, then the twin with the rings and the one action`, order[0] === 'faithCard' && /hero/.test(order[1]) && ['todayCard', 'qkToday'].includes(order[act]) && order[twin] === 'twinHome' && order.length === 4, order.join());
       check(`S ${v.tag}: no sideways scroll`, h.overflow <= 1, String(h.overflow));
       if (!v.scale) check(`S ${v.tag}: the primary button is visible above the tab bar`, h.ctaBottom != null && h.ctaBottom <= h.tabsTop, JSON.stringify({ b: h.ctaBottom, t: h.tabsTop }));
       else {

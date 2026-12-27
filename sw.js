@@ -401,6 +401,7 @@ const SHELL = [
   'js/organ-list-ui.js',
   'js/lg-six.js',
   'js/lg-six-ui.js',
+  'js/twin-home3d.js', 'js/twin-look.js', 'js/twin-store.js', 'js/twin-body.js', 'js/twin-body-gl.js', 'js/twin-face.js', 'js/twin-face-points.js',
   'js/lg-physical.js',
   'js/lg-phys-ui.js',
   'js/lg-ui.js',
@@ -658,6 +659,7 @@ const SHELL = [
   'vendor/wasm/vision_wasm_internal.js',
   'vendor/wasm/vision_wasm_internal.wasm',
   'models/pose_landmarker_lite.task',
+  'models/twin/body.bin', // the twin on Home (27 Dec 2026)
   'audio/cues/manifest.json',
   'audio/din/d0.wav',
   'audio/din/d1.wav',

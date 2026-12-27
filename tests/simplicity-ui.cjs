@@ -126,9 +126,11 @@ const report = {}; // numbers for the area report, printed as JSON at the end
         await p.evaluate(() => { __shred.tab('today'); scrollTo(0, 0); }); await p.waitForTimeout(500);
         const v = await home(p);
         report.home[tag] = { first: v.firstScreen, primary: v.primary, ctasAbove: v.ctasAbove };
-        const order = v.kids.map(k => k.id).filter(id => /faithCard|hero|qkToday|todayCard|scoreCard|homeWins/.test(id));
-        const iF = order.findIndex(x => x === 'faithCard'), iD = order.findIndex(x => /hero/.test(x)), iA = order.findIndex(x => x === 'todayCard' || x === 'qkToday'), iS = order.indexOf('scoreCard'), iW = order.indexOf('homeWins');
-        check(`H ${tag}: order daily name → date → one action → progress → wins`, iF === 0 && iD === 1 && iA === 2 && iS === 3 && (iW === -1 || iW > iS), order.join());
+        // 27 Dec 2026 (QK: the member's own twin at the centre of Home, with the score rings beside it): deliberate order change.
+        // #twinHome holds #scoreCard and comes before the one action; on a phone under 700 px tall the action still comes first.
+        const order = v.kids.map(k => k.id).filter(id => /faithCard|hero|qkToday|todayCard|twinHome|homeWins/.test(id));
+        const iF = order.findIndex(x => x === 'faithCard'), iD = order.findIndex(x => /hero/.test(x)), iA = order.findIndex(x => x === 'todayCard' || x === 'qkToday'), iS = order.indexOf('twinHome'), iW = order.indexOf('homeWins');
+        check(`H ${tag}: order daily name → date → twin and rings → one action → wins (short phone: action first)`, iF === 0 && iD === 1 && iA === (h < 700 ? 2 : 3) && iS === (h < 700 ? 3 : 2) && (iW === -1 || iW > 3), order.join());
         check(`H ${tag}: the primary action is on the first screen, above the tab bar, without scrolling`, !!v.primary && v.primary.bottom <= v.tabsTop && v.primary.top >= 0, JSON.stringify({ primary: v.primary, tabsTop: v.tabsTop }));
         check(`H ${tag}: one primary button on the first screen`, v.ctasAbove.length === 1, v.ctasAbove.join(' | '));
         check(`H ${tag}: All scores is one tap away`, await p.evaluate(() => [...document.querySelectorAll('#scoreCard button, #scoreCard summary, #scoreCard a')].some(e => /all scores/i.test(e.textContent) && e.getClientRects().length)));

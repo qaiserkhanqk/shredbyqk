@@ -2006,6 +2006,50 @@ export const UR = Object.freeze({
   "Runs movement, thought and sleep.": "حرکت، سوچ اور نیند کو چلاتا ہے۔",
   // 27 Dec 2026: the six-month plan switched off. Draft Urdu: needs an Urdu speaker to read it.
   "This is switched off for now.": "یہ فی الحال بند ہے۔",
+  // 27 Dec 2026, the twin on Home (js/twin-look.js, js/twin-home3d.js). Draft Urdu: needs an Urdu speaker to read it.
+  "Shoulder": "کندھا",
+  "Elbow": "کہنی",
+  "Wrist": "کلائی",
+  "Hip": "کولہا",
+  "Groin": "جانگھ کا جوڑ",
+  "Knee": "گھٹنا",
+  "Ankle": "ٹخنہ",
+  "Shin": "پنڈلی کا اگلا حصہ",
+  "Calf": "پنڈلی",
+  "Hamstring": "ران کا پچھلا حصہ",
+  "Lower back": "کمر کا نچلا حصہ",
+  "Neck": "گردن",
+  "Digestion": "ہاضمہ",
+  "Blood sugar": "خون میں شوگر",
+  "{} side.": "{} طرف۔",
+  "{}In your rehab plan.": "{}آپ کے بحالی کے پلان میں ہے۔",
+  "No side was given.": "طرف نہیں بتائی گئی۔",
+  "You told us it is sore.{}": "آپ نے بتایا کہ یہاں درد ہے۔{}",
+  "You told us: {}.": "آپ نے ہمیں بتایا: {}۔",
+  "Trained in the last two days.": "پچھلے دو دن میں ورزش کی گئی۔",
+  "height and weight": "قد اور وزن",
+  "Your twin": "آپ کا جڑواں عکس",
+  "Then and now": "تب اور اب",
+  "Not checked yet: {}.": "ابھی چیک نہیں ہوا: {}۔",
+  "Change my face": "میرا چہرہ بدلیں",
+  "Add my face": "میرا چہرہ شامل کریں",
+  "Delete my face": "میرا چہرہ مٹائیں",
+  "Your face stays on this phone.": "آپ کا چہرہ اسی فون پر رہتا ہے۔",
+  "Short hair": "چھوٹے بال",
+  "Long hair": "لمبے بال",
+  "Headscarf": "حجاب",
+  "No hair": "بال نہیں",
+  "Use a neutral body": "سادہ جسم دکھائیں",
+  "A likeness, not a scan.": "یہ ایک شبیہ ہے، اسکین نہیں۔",
+  "No face found. Try again in good light.": "چہرہ نہیں ملا۔ اچھی روشنی میں دوبارہ کوشش کریں۔",
+  "Come a little closer.": "تھوڑا قریب آئیں۔",
+  "Look straight at the camera.": "سیدھا کیمرے کی طرف دیکھیں۔",
+  "Making your twin…": "آپ کا جڑواں عکس بن رہا ہے…",
+  "That did not work. Your twin has not changed.": "یہ نہیں ہو سکا۔ آپ کا جڑواں عکس نہیں بدلا۔",
+  "Not deleted. Try again.": "مٹایا نہیں جا سکا۔ دوبارہ کوشش کریں۔",
+  "Your face is deleted.": "آپ کا چہرہ مٹا دیا گیا ہے۔",
+  "Last pulse: {} a minute": "آخری نبض: {} فی منٹ",
+  "Your last score: {}": "آپ کا آخری سکور: {}",
 });
 /** Text in those modules that a member never reads as a sentence: audit-log lines, reviewer notes, error codes. */
 export const INTERNAL = Object.freeze([
@@ -2048,6 +2092,10 @@ export const INTERNAL = Object.freeze([
   "--accent", // js/lg-six-ui.js: a colour name
   "var(--accent)", // js/lg-six-ui.js: a colour
   "var(--info)", // js/lg-six-ui.js: a colour
+  "(prefers-reduced-motion: reduce)", // a media query
+  "body file", // an error for the console
+  "twin face", // a console label
+  "not on this phone", // an error for the console
 ]);
 /** The cards this layer owns on screen: translated in full and set right-to-left. */
-export const ROOTS = Object.freeze(['#lgOrgans', '#lgSix', '#obHealth', '#hpCard', '#bodyAsk', '#foodPrefs', '#foodCare', '#planCond', '#cycleFood', '#brpPlan', '#genes', '#learnOffer', '#mindBack', '#energyCard', '#morningRest', '#morningMore', '#toast', '#obHealthLink', '#stageToday', '#lcUrgent', '#twWhy', '#rrReport', '#rrChapter', '#rrExport', '#rpRehab', '#rrProgressLink', '#lgPhys', '#lgMonth', '#liveAnatLabel', '#liveLayerBtn']);
+export const ROOTS = Object.freeze(['#twinSheet', '#twinHome', '#lgOrgans', '#lgSix', '#obHealth', '#hpCard', '#bodyAsk', '#foodPrefs', '#foodCare', '#planCond', '#cycleFood', '#brpPlan', '#genes', '#learnOffer', '#mindBack', '#energyCard', '#morningRest', '#morningMore', '#toast', '#obHealthLink', '#stageToday', '#lcUrgent', '#twWhy', '#rrReport', '#rrChapter', '#rrExport', '#rpRehab', '#rrProgressLink', '#lgPhys', '#lgMonth', '#liveAnatLabel', '#liveLayerBtn']);

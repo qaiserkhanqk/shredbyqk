@@ -5,6 +5,7 @@
 // How time works: six calendar months from the member's own local start date. A start on the 31st uses the last day of a
 // shorter month and goes back to the 31st after it. A break moves the remaining dates on by the days it lasted. Months
 // nobody reviewed stay "not reviewed": only the newest due review is ever offered, so there is never a pile of them.
+import { addDay } from './local-day.js';
 import * as L from './lg-core.js';
 import { recoveryMonth } from './lg-month.js';
 import { sleepDays } from './daily-inputs.js';
@@ -33,7 +34,7 @@ export const LAST = Object.freeze([['maintain', 'Keep this going'], ['new', 'Sta
 
 /* ---------- Dates ---------- */
 const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
-export const addDays = (k, n) => new Date(Date.parse(k) + n * DAY).toISOString().slice(0, 10);
+export const addDays = addDay; // js/local-day.js: arithmetic on a day key
 /** n calendar months after a day; a day the month does not have becomes its last day. */
 export function addMonths(k, n) {
   const [y, m, d] = k.split('-').map(Number), t = m - 1 + n, yy = y + Math.floor(t / 12), mm = ((t % 12) + 12) % 12, last = new Date(Date.UTC(yy, mm + 1, 0)).getUTCDate();

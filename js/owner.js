@@ -180,7 +180,7 @@ export const STORES = {
   // in as. Read on localhost only. It names an account, so it is treated as personal and goes when the phone changes hands.
   personal: ['shred_ig_local_user_v1', 'shred_qk_v1_unreadable', 'shred_drafts_v1', 'shred_signup_draft', 'shred_perflab_v1', 'pulseLogs', 'pulseLog', 'qk_trackcompare_log', 'shred_food_photo_v1', 'qk_demo_chat', 'shred_onboard_intent', 'shred_cycle_setup_pending', 'shred_energy_lighter', 'shred_cycle_offer_done', 'shred_rest_ok', 'shred_qk_v1_real'], // shred_cycle_offer_done, shred_rest_ok: a date each (js/cycle-care.js, js/reward-loop.js, 23 Dec 2026)
   // shred_genes (23 Dec 2026, js/genes.js): the member's own encrypted gene note and its key. Never in S, sync or backups.
-  'personal-db': ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred_rehab_imaging', 'shred_genes', 'shred_voice_notes'], // shred_voice_notes: voice-note recordings (js/voice-note-ui.js, 23 Dec 2026)
+  'personal-db': ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred_rehab_imaging', 'shred_genes', 'shred_voice_notes', 'shred-twin'], // shred-twin: the face on the Home twin (js/twin-store.js, 27 Dec 2026), one record per account. // shred_voice_notes: voice-note recordings (js/voice-note-ui.js, 23 Dec 2026)
   // Entries from before a sign-in that the account said are not theirs (setAside, 26 Dec 2026). Not this account's
   // history: never in its record, sync, backup or exports. "Delete all my data" removes them with everything else.
   'set aside': ['shred_qk_guest_v1'],

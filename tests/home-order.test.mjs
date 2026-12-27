@@ -21,7 +21,11 @@ ok('1a the daily name is the first card on Home (no greeting or card above it)',
 // current action, then a compact strip of measures (#scoreCard) with My standing (#homeStanding) after it, on request.
 // Was: 1b score grid straight after the daily name; 1c My standing before today's priorities.
 ok('1b the date comes straight after the daily name, before the one action', at('dateLine') > at('faithCard') && at('dateLine') < at('qkToday') && at('dateLine') < at('todayCard'));
-ok('1c the one action comes before the measures strip, and the strip before My standing', at('todayCard') < at('scoreCard') && at('qkToday') < at('scoreCard') && at('scoreCard') < at('homeStanding'));
+// 27 Dec 2026 (QK: "the digital twin will be on the home page"): deliberate order change. The twin with the rings beside it
+// (#twinHome holds #scoreCard) stands after the date and before the one action. Was: the action before the measures strip.
+// On a hold day js/app.js paintTwinHome puts the action above the twin (tests/twin-on-home-ui.cjs).
+ok('1c the twin and its rings come after the date, then the one action, then My standing on request', at('dateLine') < at('twinHome') && at('twinHome') < at('scoreCard') && at('scoreCard') < at('qkToday') && at('scoreCard') < at('todayCard') && at('scoreCard') < at('homeStanding'));
+ok('1c2 urgent blood results stay above the twin', at('baToday') > 0 && at('baToday') < at('twinHome'));
 ok('1d finishing set-up sits with the priorities, above the tour', at('obFinishSetup') > at('todayCard') && at('obFinishSetup') < at('guideSlot'));
 ok('1e today\'s wins sit under the priorities', at('homeWins') > at('todayCard'));
 
