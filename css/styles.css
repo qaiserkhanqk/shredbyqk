@@ -3804,7 +3804,7 @@ html .app .hs-metric { border: 0 !important; background: none !important; box-sh
 .tw-tag i svg, .tw-list i svg { width: 15px; height: 15px; }
 [data-kind="care"] > i { color: #ff7a6b; } [data-kind="worked"] > i { color: #5fd3ca; } [data-kind="result"] > i { color: #9dbbff; }
 .tw-tag span { font-size: .72rem; font-weight: 700; padding: 1px 7px; border-radius: 9px; background: rgba(12, 14, 18, .78); color: #fff; white-space: nowrap; }
-.tw-big { height: min(48vh, 420px); border-radius: 18px; background: radial-gradient(closest-side, rgba(var(--accent-rgb), .14), transparent); } .tw-big canvas { width: 100%; height: 100%; display: block; touch-action: pan-y; }
+.tw-big { height: min(48vh, 420px); border-radius: 18px; background: radial-gradient(closest-side, rgba(var(--accent-rgb), .14), transparent); } .tw-big canvas { width: 100%; height: 100%; display: block; touch-action: pan-y; } .tw-big > .tw-outline { display: block; height: 100%; margin: 0 auto; }
 .tw-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .tw-list button { width: 100%; min-height: 48px; display: flex; gap: 12px; align-items: center; text-align: start; border: 0; background: none; color: inherit; font: inherit; padding: 4px 0; cursor: pointer; }
 .tw-list button > span { display: grid; } .tw-time { display: flex; align-items: center; gap: 10px; } .tw-time input { flex: 1; min-height: 44px; } .tw-neutral { display: flex; align-items: center; gap: 8px; min-height: 44px; }

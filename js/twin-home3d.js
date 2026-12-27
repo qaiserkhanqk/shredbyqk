@@ -12,6 +12,10 @@ const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const ICON = { care: svg('<path d="M12 5v14M5 12h14"/>'), tummy: svg('<path d="M9 4v5c0 2-4 2-4 6a5 5 0 0 0 5 5c5 0 9-3 9-8 0-3-2-4-4-4s-2-1-2-4"/>'), drop: svg('<path d="M12 4s6 6.2 6 10.2A6 6 0 0 1 6 14.2C6 10.2 12 4 12 4z"/>'), worked: svg('<path d="M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10"/>'),
   sleep: svg('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'), brain: svg('<path d="M12 5a3 3 0 0 0-6 1 3 3 0 0 0-1 6 3 3 0 0 0 3 5 2 2 0 0 0 4 0zM12 5a3 3 0 0 1 6 1 3 3 0 0 1 1 6 3 3 0 0 1-3 5 2 2 0 0 1-4 0z"/>'), heart: svg('<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>') };
 const OUTLINE = '<svg class="tw-outline" viewBox="0 0 100 240" aria-hidden="true"><path d="M50 8c7 0 11 6 11 13s-4 14-7 16v5c9 3 18 5 21 11 4 9 7 34 12 52l-5 3c-6-12-10-24-13-36-1 14 3 32 3 50-1 30-6 60-9 104h-9c0-36-1-66-4-90-3 24-4 54-4 90h-9c-3-44-8-74-9-104 0-18 4-36 3-50-3 12-7 24-13 36l-5-3c5-18 8-43 12-52 3-6 12-8 21-11v-5c-3-2-7-9-7-16S43 8 50 8z"/></svg>';
+// 27 Dec 2026, QK turned the drawn 3D twin down ("a cheap cartoon… it did not capture my face"). Until the twin made from the
+// member's own photos is ready, Home and the twin's page show the plain outline with its lit areas. Nothing sets this in the
+// app; tests/twin-on-home-ui.cjs does, so the drawn code stays covered until the photo twin replaces it.
+const drawn = () => globalThis.__twinDrawn === true;
 const calm = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true, weak = () => (navigator.deviceMemory && navigator.deviceMemory <= 3) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
 const make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const opts = () => ({ rehab: X.rehab?.() || null, muscles: X.muscles?.() || {}, results: X.results?.() || [] });
@@ -63,7 +67,7 @@ function tags() {
 function follow(view, yaw, J) { const t = box.querySelector('#twinTags'); let prev = []; for (const s of sigs) { const el = t.querySelector(`[data-tw3="${CSS.escape(s.id)}"]`); if (!el) continue; const p = L.spotsOf(s, J).map(q => G.onPicture(view.vp, q.at, yaw)).sort((a, b) => b.front - a.front)[0]; let y = p.y; for (const q of prev) if (Math.abs(q[0] - p.x) < .3 && Math.abs(q[1] - y) < .075) y = q[1] + .075; prev.push([p.x, y]); el.style.left = `${(p.x * 100).toFixed(1)}%`; el.style.top = `${(y * 100).toFixed(1)}%`; } }
 export function paintTwin(force = false) {
   if (!box || !X) return; const S = X.S(), o = opts(), next = L.onHome(L.signalsFor(S, o)), b = L.bodyFor(S), key = JSON.stringify([X.who(), b, wearOf(S), next.map(s => [s.id, s.line, s.spots])]);
-  if (key === drawnKey && !force) return; drawnKey = key; sigs = next; tags(); const mine = key;
+  if (key === drawnKey && !force) return; drawnKey = key; sigs = next; tags(); if (!drawn()) return; const mine = key;
   const first = !act; if (first) lastStill(key);
   idle(async () => { if (mine !== drawnKey || !(await engine())) return; await loadFace(); if (mine !== drawnKey) return; const t0 = performance.now();
     if (!act) { const c = document.createElement('canvas'); c.className = 'tw-canvas'; c.addEventListener('twinlost', () => { act = null; c.remove(); box.dataset.live = ''; }); box.querySelector('#twinOpen').append(c); try { act = actor(c, follow); } catch (e) { console.warn('twin', e); } if (!act) { c.remove(); failed = true; return; } }
@@ -77,22 +81,25 @@ function keepStill(key) { if (shot === still(key)) return; const c = act?.still(
 const day = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 export function openTwin() {
   const S = X.S(), o = opts(), all = L.signalsFor(S, o), gaps = L.unchecked(S, o), tn = L.thenNow(S), b = L.bodyFor(S), minor = L.minorOf(S), set = S.prefs?.twin || {}, wear = wearOf(S);
-  X.openSheet(`<div class="stack tw-sheet" id="twinSheet"><h2 class="display h2">Your twin</h2><div class="tw-big"><canvas></canvas></div>
-    ${tn ? `<label class="tw-time small"><span>${esc(day(tn.then.at))}</span><input type="range" id="twTime" min="0" max="1" step="1" value="1" aria-label="Then and now"><span>${esc(day(tn.now.at))}</span></label>` : ''}
+  X.openSheet(`<div class="stack tw-sheet" id="twinSheet"><h2 class="display h2">Your twin</h2><div class="tw-big">${drawn() ? '<canvas></canvas>' : OUTLINE}</div>
+    ${drawn() && tn ? `<label class="tw-time small"><span>${esc(day(tn.then.at))}</span><input type="range" id="twTime" min="0" max="1" step="1" value="1" aria-label="Then and now"><span>${esc(day(tn.now.at))}</span></label>` : ''}
     ${all.length ? `<ul class="tw-list">${all.map(s => `<li><button type="button" data-tws="${esc(s.id)}" data-kind="${s.kind}"><i>${ICON[s.icon]}</i><span><b>${esc(s.name)}</b><span class="small">${esc(s.line)}</span></span></button></li>`).join('')}</ul>` : ''}
     ${gaps.length ? `<p class="small muted" style="margin:0">Not checked yet: ${esc(gaps.join(', '))}.</p>` : ''}
     <button type="button" class="ghost" data-tws="#why">Why today?</button>
-    ${minor ? '' : `<div class="btn-row"><label class="${face ? 'ghost' : 'cta'} tw-file">${face ? 'Change my face' : 'Add my face'}<input type="file" id="twFile" accept="image/*" capture="user" hidden></label>${face ? '<button type="button" class="ghost" data-tws="#del">Delete my face</button>' : ''}</div><p class="small muted" id="twFaceNote" role="status" style="margin:0">Your face stays on this phone.</p>`}
-    <div class="chip-wrap" role="group" aria-label="Hair">${[['short', 'Short hair'], ['long', 'Long hair'], ['scarf', 'Headscarf'], ['none', 'No hair']].map(([k, n]) => `<button type="button" class="mchip ${wear === k ? 'on' : ''}" aria-pressed="${wear === k}" data-twwear="${k}">${n}</button>`).join('')}</div>
-    ${minor || b.neutral === 'stage' ? '' : `<label class="small tw-neutral"><input type="checkbox" id="twNeutral" ${set.neutral ? 'checked' : ''}> <span>Use a neutral body</span></label>`}
-    <p class="small muted" style="margin:0">A likeness, not a scan.</p></div>`);
+    ${minor || !drawn() ? '<div id="twOld"></div>' : `<div class="btn-row"><label class="${face ? 'ghost' : 'cta'} tw-file">${face ? 'Change my face' : 'Add my face'}<input type="file" id="twFile" accept="image/*" capture="user" hidden></label>${face ? '<button type="button" class="ghost" data-tws="#del">Delete my face</button>' : ''}</div><p class="small muted" id="twFaceNote" role="status" style="margin:0">Your face stays on this phone.</p>`}
+    ${!drawn() ? '' : `<div class="chip-wrap" role="group" aria-label="Hair">${[['short', 'Short hair'], ['long', 'Long hair'], ['scarf', 'Headscarf'], ['none', 'No hair']].map(([k, n]) => `<button type="button" class="mchip ${wear === k ? 'on' : ''}" aria-pressed="${wear === k}" data-twwear="${k}">${n}</button>`).join('')}</div>`}
+    ${minor || !drawn() || b.neutral === 'stage' ? '' : `<label class="small tw-neutral"><input type="checkbox" id="twNeutral" ${set.neutral ? 'checked' : ''}> <span>Use a neutral body</span></label>`}
+    ${drawn() ? '<p class="small muted" style="margin:0">A likeness, not a scan.</p>' : ''}</div>`);
   const root = document.getElementById('twinSheet'), pref = p => { (S.prefs ||= {}).twin = { ...(S.prefs.twin || {}), ...p }; X.persist(); paintTwin(); openTwin(); };
   root.onclick = e => { const w = e.target.closest('[data-twwear]'); if (w) return pref({ wear: w.dataset.twwear }); const k = e.target.closest('[data-tws]')?.dataset.tws; if (!k) return; if (k === '#why') return X.why(); if (k === '#del') return removeFace(); const s = all.find(x => x.id === k); X.closeSheet(); if (s) X.go(s.go); };
   root.querySelector('#twNeutral')?.addEventListener('change', e => pref({ neutral: e.target.checked })); root.querySelector('#twFile')?.addEventListener('change', e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addFace(f); });
+  if (!drawn()) { savedFace(root); return; }
   sheet?.destroy(); sheet = null; idle(async () => { if (!root.isConnected || !(await engine())) return root.querySelector('.tw-big')?.remove(); await loadFace(); const c = root.querySelector('.tw-big canvas'); if (!c?.isConnected) return; try { sheet = actor(c); } catch (e) { console.warn('twin', e); } if (!sheet) return root.querySelector('.tw-big').remove();
     const show = m => { const d = dressed(m); sheet.set({ ...d, wear: wearOf(X.S()), glows: lights(all, d.points.joints) }); }; show(b.m); const t = root.querySelector('#twTime'); if (t) t.oninput = () => { sheet?.hold(0.7); show(+t.value ? tn.now.m : tn.then.m); }; // both from the same angle, or the turn hides the change
     const mo = new MutationObserver(() => { if (!root.isConnected || document.getElementById('rsheet')?.hidden) { mo.disconnect(); sheet?.destroy(); sheet = null; } }); mo.observe(document.getElementById('rsheet'), { attributes: true, childList: true, subtree: true }); });
 }
+/** A face saved for the drawn twin can still be deleted while that twin is off. */
+async function savedFace(root) { try { const f = await (await import('./twin-store.js')).readFace(X.who()), at = root.querySelector('#twOld'); if (f && at) at.innerHTML = '<button type="button" class="ghost" data-tws="#del">Delete my face</button>'; } catch (e) { console.warn('twin face', e); } }
 /* ---------- The face: found, fitted and kept on this phone ---------- */
 const SAY = { none: 'No face found. Try again in good light.', small: 'Come a little closer.', turned: 'Look straight at the camera.' };
 export async function addFace(file) {
