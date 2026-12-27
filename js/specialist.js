@@ -7,7 +7,7 @@
 export const KINDS = Object.freeze({
   epigenetic: { name: 'Epigenetic age (methylation clock)', unit: 'years', needsMethod: true },
   dunedinpace: { name: 'DunedinPACE (pace of ageing)', unit: 'years per year', needsMethod: false },
-  telomere: { name: 'Telomere length', unit: 'kb', needsMethod: true },
+  telomere: { name: 'Telomere length', unit: '', needsMethod: true }, // 27 Dec 2026: no assumed unit. A T/S ratio is not a length, so a missing unit is never filled in as kb
   genetic: { name: 'Genomic report', unit: '', needsMethod: false },
 });
 export const WEIGHT_IN_SCORES = 0; // QK decision: DNA and specialist reports carry zero weight in any score
@@ -39,7 +39,7 @@ export function gate(file = {}) {
 export function describe(e) {
   const K = KINDS[e?.kind]; if (!K) return null;
   const method = String(e.method || '').trim();
-  return { kind: e.kind, name: K.name, method: method || (K.needsMethod ? 'method not named: cannot be compared with other clocks' : ''), value: e.value ?? '', unit: e.unit || K.unit, synthetic: e.synthetic === true,
+  return { kind: e.kind, name: K.name, method: method || (K.needsMethod ? 'method not named: cannot be compared with other clocks' : ''), value: e.value ?? '', unit: e.unit || K.unit || (e.kind === 'telomere' ? 'unit not stated' : ''), synthetic: e.synthetic === true,
     weight: WEIGHT_IN_SCORES, note: e.kind === 'genetic' ? 'Summary only. The app does not list, name or interpret genetic variants.' : 'Shown as reported. It does not change any result in the app.' };
 }
 /** Made-up examples for the preview and tests. Not real people, not real reports, no variants. */
