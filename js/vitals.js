@@ -90,6 +90,9 @@ export const HRV_NATIVE_FPS = 120;
 export const DIM_TORCH = 0.7;
 const nativeCam = () => globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.PulseCamera;
 
+// iPhones with three cameras in a triangle and one of them just below the light: 11 Pro to 16 Pro and their Max sizes.
+// Checked on a 12 Pro Max only; the others from Apple's layouts [J]. Any other phone gets "next to the light".
+export const LENS_BELOW_LIGHT = /^iPhone(12,[35]|13,[34]|14,[23]|15,[23]|16,[12]|17,[12])$/;
 export function measureCamera({ mode = 'hr', title } = {}) {
   const secs = DURATION[mode] || 15, settle = 3, hrv = mode !== 'hr';
   return new Promise(async resolve => {
@@ -99,11 +102,11 @@ export function measureCamera({ mode = 'hr', title } = {}) {
     $('#mResult').hidden = true; $('#mLive').hidden = false; $('#mRetry').hidden = true;
     $('#mTip').textContent = 'Shaky hands? Rest them in your lap.';
     $('#mBpm').textContent = '';
-    // One screen (QK, 27 Dec 2026). The ring never moves or swaps: place = the light on the phone's back, hold = finger seen,
+    // One screen (QK, 27 Dec 2026). The ring never moves or swaps: place = the camera to cover, hold = finger seen,
     // read = measuring, back = finger off. "No pulse yet" only changes the line of words. A view has to last a moment before
     // it shows, so a finger coming and going can't make the screen jump.
-    const HEAD = { place: () => (torch || nat ? 'Cover the light' : 'Cover the back camera'), hold: () => 'Got it. Hold there', read: () => 'Reading your pulse', back: () => 'Put your finger back' };
-    const LINE = { place: () => (torch || nat ? 'The light on the back of your phone is on. Lay one fingertip flat over it.' : 'Lay one fingertip flat over it.'), hold: () => '', read: () => '', back: () => 'Nothing is lost. It carries on.' };
+    const HEAD = { place: () => (torch || nat ? 'Cover this camera' : 'Cover the back camera'), hold: () => 'Got it. Hold there', read: () => 'Reading your pulse', back: () => 'Put your finger back' };
+    const LINE = { place: () => (torch || nat ? `Lay a fingertip flat on the camera ${$('#mRing').dataset.light === 'below' ? 'just below' : 'next to'} the light. Touch the light too.` : 'Lay one fingertip flat over it.'), hold: () => '', read: () => '', back: () => 'Nothing is lost. It carries on.' };
     let view = '', nextView = '', nextSince = 0;
     const show = (v, now = 0, wait = 0) => { if (v === view) { nextView = ''; return; } if (nextView !== v) { nextView = v; nextSince = now; } if (now - nextSince < wait) return; // seconds, camera time
       view = v; nextView = ''; $('#mRing').dataset.view = v; $('#mHead').textContent = HEAD[v](); $('#mStatus').textContent = LINE[v](); };
@@ -157,7 +160,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
     let frames = 0, firstAt = performance.now(), locked = false, lastQ = 0, lastSig = 0, lastLog = 0, fps = 0, lens = '';
     // The last second or so of frames (camera time), to tell "moving" from "too dark/bright" when no fingertip is seen.
     let recent = [], wasOn = false, camStart = null, dimmed = false;
-    let firstSample = 0, resumedAt = -Infinity, pulse = createPulseTracker(), seen = pulse.update([]), bar = 0, pausedAt = null, tryAgainAt = 0;
+    let firstSample = 0, resumedAt = -Infinity, pulse = createPulseTracker(), seen = pulse.update([]), bar = 0, pausedAt = null, tryAgainAt = 0, retunes = 0;
     // Exposure frozen (native app: by the plugin; browser: Android Chrome only) once the fingertip has been on for 1.5 s,
     // and back to automatic when it comes off, so the camera can adjust to the lit fingertip next time.
     const lock = () => { locked = true; if (nat) nat.lock?.().catch?.(() => {}); else lockCamera(track); };
@@ -215,6 +218,8 @@ export function measureCamera({ mode = 'hr', title } = {}) {
             $('#mBpm').textContent = seen.bpm ?? '';
             const quiet = Math.min(seen.secs ? seen.quietFor : now - fingerSince, now - resumedAt) >= QUIET;
             if (quiet) $('#mTap').hidden = false;
+            // iPhone app: still no pulse, so try the picture at half the light, then at twice the first level.
+            if (quiet && !seen.secs && natInfo?.auto && nat.retune && retunes < 2) { nat.retune({ scale: retunes++ ? 4 : 0.5 }).catch?.(() => {}); resumedAt = now; samples = []; pulse = createPulseTracker(); seen = pulse.update([]); return; }
             // Before the first pulse only the last 8 s are worth keeping (a look needs 7.5): older ones would spoil what follows.
             if (!seen.secs && now - firstSample > QUIET) { samples = samples.filter(x => x.t > now - 8); firstSample = samples[0].t; }
             say(quiet ? 'No pulse yet. Press more lightly, and rest your hand.' : bar >= 0.97 ? 'Nearly done.' : '');
@@ -253,7 +258,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
         }
       } else if (show('place', now, 0.9), now - camStart > ADVICE_AFTER && pn - lastQ > 500 && view === 'place') {
         lastQ = pn;
-        say(natInfo?.auto ? 'Lay the soft pad of your finger flat on the light, so it covers the camera next to it too.' : fingerCheck(recent, torch).text);
+        say(natInfo?.auto ? LINE.place() : fingerCheck(recent, torch).text);
         $('#mTap').hidden = false;
       }
     };
@@ -271,7 +276,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
         const info = await nat.start({ fps: hrv ? HRV_NATIVE_FPS : 60 });
         if (done) { nat.stop().catch(() => {}); return; } // cancelled while the camera was starting
         fps = Math.round(info?.fps || 0); torch = info?.torch !== false; natInfo = info || null; $('#mLight').hidden = true; $('#mVideo').hidden = true;
-        if (info?.lenses) $('#mRing').dataset.lenses = info.lenses;
+        $('#mRing').dataset.light = LENS_BELOW_LIGHT.test(info?.model) ? 'below' : 'beside';
         if (view === 'place') { view = ''; show('place'); }
         watchNoSignal(); // the clock starts once the camera is running
         return;

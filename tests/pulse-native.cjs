@@ -56,11 +56,11 @@ function fakeNative() {
         if (st.kind === 'auto') { d.ready = simT - st.startT > 3; d.lens = 'ultrawide'; }
         cb?.(d);
       }, 1000 / (4 * speed));
-      return { fps: 240, torch: true, ...(st.kind === 'auto' && { auto: true, lenses: 3 }) }; },
+      return { fps: 240, torch: true, ...(st.kind === 'auto' && { auto: true, lenses: 3, model: 'iPhone13,4' }) }; },
     async stop() { st.stops++; clearInterval(timer); cb = null; },
     async lock() { st.locks++; }, async unlock() { st.unlocks++; },
     async torchLevel(o) { st.dims.push(o.level); return { torchLevel: o.level }; },
-    async addListener(ev, fn) { st.listeners++; cb = fn; return { remove: async () => { cb = null; } }; },
+    async addListener(ev, fn) { st.listeners++; if (ev !== 'samples') return { remove: async () => {} }; cb = fn; return { remove: async () => { cb = null; } }; },
     async removeAllListeners() { cb = null; },
   };
   window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { PulseCamera } };
@@ -164,7 +164,24 @@ function fakeNative() {
     await p.evaluate(() => { window.__pulse.locks = 0; });
     r = await run('uncovered', '#vHrv', 9000);
     check('no fingertip: says to cover the flash and the lens beside it', !r.got && /lens/i.test(r.status) && /flash/i.test(r.status), r.status);
-    check('no fingertip: the heading says what to cover', /Cover the light/.test(r.head), r.head);
+    // 27 Dec 2026 (QK): "Cover the light" put the finger where nothing is read. The camera is the target, in words and drawing.
+    check('no fingertip: the heading says what to cover', /Cover this camera/.test(r.head), r.head);
+    for (const n of ['below', 'beside']) {
+      const d = await p.evaluate(n => { const q = s => document.querySelector('#mRing ' + s), ring = document.querySelector('#mRing'), was = ring.dataset.light; ring.dataset.light = n;
+        const ov = document.querySelector('#measure'), live = document.querySelector('#mLive'), hid = [ov.hidden, live.hidden]; ov.hidden = live.hidden = false; // closed after the run: open it to measure
+        const f = q('.m-finger'); f.style.animation = 'none'; q('.m-aim').style.animation = 'none';
+        const box = e => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, l: b.left, r: b.right, t: b.top }; };
+        const aim = box(q('.m-aim')), fing = box(f.querySelector('rect')), light = box(q('.m-flash')), lens = [...document.querySelectorAll('#mRing .m-lens')].filter(e => getComputedStyle(e).display !== 'none').map(box);
+        f.style.animation = ''; q('.m-aim').style.animation = ''; if (was) ring.dataset.light = was; else delete ring.dataset.light;
+        [ov.hidden, live.hidden] = hid;
+        return { onLens: Math.min(...lens.map(l => Math.hypot(l.x - aim.x, l.y - aim.y))), inside: aim.x > fing.l && aim.x < fing.r && aim.y > fing.t, light: light.x > fing.l && light.x < fing.r && light.y >= fing.t - 1 }; }, n);
+      check(`drawing, camera ${n} the light: the ring sits on a camera, and the finger covers it and touches the light`, d.onLens < 2 && d.inside && d.light, JSON.stringify(d));
+    }
+    { const m = await p.evaluate(async () => { const { LENS_BELOW_LIGHT: re } = await import('/js/vitals.js'), { hasUrdu } = await import('/js/ur-cards.js');
+        const say = w => `Lay a fingertip flat on the camera ${w} the light. Touch the light too.`;
+        return { yes: ['iPhone13,4', 'iPhone12,3', 'iPhone17,2'].every(x => re.test(x)), no: ['iPhone18,1', 'iPhone14,5', 'iPhone12,1', 'iPhone13,40', undefined].some(x => re.test(x)),
+          noUrdu: ['Cover this camera', 'Cover the back camera', say('just below'), say('next to'), 'Got it. Hold there', 'Reading your pulse', 'Put your finger back', 'Nothing is lost. It carries on.', 'No pulse yet. Press more lightly, and rest your hand.', 'Shaky hands? Rest them in your lap.'].filter(x => !hasUrdu(x)) }; });
+      check('"just below the light" only on phones known to have a camera there', m.yes && !m.no, JSON.stringify(m)); check('every guide line has Urdu', !m.noUrdu.length, m.noUrdu.join(' | ')); }
     check('no fingertip: the picture of the phone and its light is showing', r.view === 'place', r.view);
     check('exposure is not frozen while no fingertip is on', r.st.locks === 0, `locks ${r.st.locks}`);
 

@@ -134,3 +134,19 @@ someone train who should see a doctor. Written by an AI; no Urdu-speaking person
 | Training waits until this has been checked. Your goal is saved. | جب تک اس کا معائنہ نہ ہو جائے، ورزش رکی رہے گی۔ آپ کا مقصد محفوظ ہے۔ | |
 | You reported a warning sign. Our advice: get this checked before you exercise. | آپ نے خطرے کی ایک علامت بتائی ہے۔ ہمارا مشورہ: ورزش سے پہلے ڈاکٹر سے اس کا معائنہ کروائیں۔ | |
 | I've been checked and cleared | میرا معائنہ ہو چکا ہے اور اجازت مل گئی ہے | |
+
+## Heart rate check: where to put the finger (added 27 Dec 2026, not read by a native speaker)
+
+| English | Urdu | Reader's note |
+|---|---|---|
+| Cover this camera | اس کیمرے کو ڈھانپیں | |
+| Cover the back camera | پیچھے والے کیمرے کو ڈھانپیں | |
+| Lay a fingertip flat on the camera just below the light. Touch the light too. | انگلی کا سرا لائٹ کے بالکل نیچے والے کیمرے پر سیدھا رکھیں۔ انگلی لائٹ کو بھی چھوئے۔ | |
+| Lay a fingertip flat on the camera next to the light. Touch the light too. | انگلی کا سرا لائٹ کے ساتھ والے کیمرے پر سیدھا رکھیں۔ انگلی لائٹ کو بھی چھوئے۔ | |
+| Lay one fingertip flat over it. | ایک انگلی کا سرا اس پر سیدھا رکھیں۔ | |
+| Got it. Hold there | ٹھیک ہے۔ انگلی یہیں رکھیں | |
+| Reading your pulse | آپ کی نبض پڑھی جا رہی ہے | |
+| Put your finger back | انگلی دوبارہ رکھیں | |
+| Nothing is lost. It carries on. | کچھ ضائع نہیں ہوا۔ ریڈنگ جاری رہے گی۔ | |
+| No pulse yet. Press more lightly, and rest your hand. | ابھی نبض نہیں ملی۔ انگلی ہلکی رکھیں اور ہاتھ کو سہارا دیں۔ | |
+| Shaky hands? Rest them in your lap. | ہاتھ کانپتے ہیں؟ انہیں گود میں رکھ لیں۔ | |

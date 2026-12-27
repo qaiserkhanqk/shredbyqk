@@ -7,7 +7,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 let fails = 0, n = 0; const check = (name, ok, detail = '') => { n++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok ? '  — ' + String(detail).slice(0, 500) : ''}`); if (!ok) fails++; };
 (async () => {
   const b = await launch(), away = [], asked = []; let noBody = false;
-  const open = async (o = {}, init = null) => { const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', timezoneId: 'Asia/Dubai', ...o }); if (init) await c.addInitScript(init);
+  const open = async (o = {}, init = null, drawn = true) => { const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', timezoneId: 'Asia/Dubai', ...o }); if (drawn) await c.addInitScript(() => { globalThis.__twinDrawn = true; }); if (init) await c.addInitScript(init);
     await c.route('**/*', r => { const q = r.request(), x = new URL(q.url()); if (x.origin !== 'https://shred.local') { away.push([x.host, q.postData() || '']); return r.abort(); } asked.push([q.method(), x.pathname, q.postData() || '']); if (noBody && /twin\/body\.bin/.test(x.pathname)) return r.fulfill({ status: 404, body: '' });
       const f = path.join(ROOT, x.pathname === '/' ? '/index.html' : x.pathname); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: TYPES[path.extname(f)] || 'application/octet-stream' }); });
     const p = await c.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.setDefaultTimeout(60000); await p.goto('https://shred.local/', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__shred?.tab); await p.waitForTimeout(800); for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); } return { c, p }; };
@@ -15,7 +15,25 @@ let fails = 0, n = 0; const check = (name, ok, detail = '') => { n++; console.lo
   const live = p => p.waitForFunction(() => document.querySelector('#twinStage')?.dataset.live === '1', null, { timeout: 60000 }).then(() => true, () => false);
   const tags = p => p.evaluate(() => [...document.querySelectorAll('.tw-tag')].map(x => x.dataset.tw3));
 
-  let { c, p } = await open(); await home(p, { sex: 'male', age: 35, heightCm: 178, weightKg: 80 });
+  // 27 Dec 2026, QK: no cartoon. What members get until the photo twin is ready: the outline, its lit areas, nothing drawn in 3D.
+  // Every older check below still runs with the drawn twin switched on (window.__twinDrawn, which only this test sets).
+  let { c, p } = await open({}, null, false); const from = asked.length; await home(p, { sex: 'male', age: 35, heightCm: 178, weightKg: 80, pain: ['knee'], healthFlags: ['ibs'] }); await p.waitForTimeout(4000);
+  check('members: Home shows the outline and no drawn person', await p.locator('#twinStage .tw-outline').isVisible() && await p.locator('#twinStage canvas, #twinStage .tw-still').count() === 0);
+  check('members: the body file is not even fetched', !asked.slice(from).some(([, x]) => /twin\/body\.bin/.test(x)));
+  check('members: a sore knee and IBS are lit on the outline', (await tags(p)).join() === 'knee,digestion', await tags(p));
+  if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/tw-home.png` });
+  await p.evaluate(() => document.querySelector('#twinOpen').click()); await p.waitForSelector('#twinSheet');
+  check('members: the twin\'s page has the outline, its list and "Why today?"', await p.locator('.tw-big .tw-outline').isVisible() && await p.locator('.tw-list li').count() === 2 && await p.locator('[data-tws="#why"]').count() === 1);
+  check('members: nothing asks for a face or offers hair for a twin that is off', await p.locator('#twFile, [data-twwear], #twNeutral, .tw-big canvas, [data-tws="#del"]').count() === 0);
+  if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/tw-page.png` });
+  // A face saved for the drawn twin (a made-up grey square here) can still be deleted.
+  const store = () => p.evaluate(async () => { const st = await import('/js/twin-store.js'); return !!(await st.readFace(window.__shred.S.ownerUid || 'local')); });
+  await p.evaluate(async () => { const v = document.createElement('canvas'); v.width = v.height = 8; const picture = await new Promise(ok => v.toBlob(ok)); await (await import('/js/twin-store.js')).saveFace(window.__shred.S.ownerUid || 'local', { picture, at: [], look: {}, saved: 1 }); });
+  const had = await store(); await p.evaluate(() => document.querySelector('#twinOpen').click()); await p.waitForSelector('[data-tws="#del"]'); await p.evaluate(() => document.querySelector('[data-tws="#del"]').click()); await p.waitForFunction(() => !document.querySelector('[data-tws="#del"]'));
+  check('members: a face saved earlier can still be deleted', had && !(await store()));
+  check('members: no page errors', p.errs.length === 0, p.errs.join(' | ')); await c.close();
+
+  ({ c, p } = await open()); await home(p, { sex: 'male', age: 35, heightCm: 178, weightKg: 80 });
   check('the outline is there at once', await p.locator('.tw-outline').count() === 1);
   check('the 3D twin comes', await live(p));
   const names = await p.evaluate(() => [...document.querySelectorAll('.hs-metric .hs-name')].map(x => x.childNodes[0].textContent));

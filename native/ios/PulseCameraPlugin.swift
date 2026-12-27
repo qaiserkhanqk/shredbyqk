@@ -23,6 +23,7 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "lock", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "unlock", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "retune", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "torchLevel", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "keepAwake", returnType: CAPPluginReturnPromise)
     ]
@@ -51,9 +52,10 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
     private enum Stage: String { case off, finding, setting, reading }
 
     // All [J] judgement, from the levels in QK's phone log and the rounding test in tests/pulse-dark.test.mjs.
-    private static let target = 160.0                 // red level aimed for: bright, with room above before it burns out
-    private static let good = 125.0...200.0           // close enough to start
-    private static let keep = 70.0...238.0            // outside this for keepFor s while covered: set the brightness again
+    /// "iPhone13,4" and the like: JavaScript picks the drawing of the cameras from it.
+    private static let model: String = { var u = utsname(); uname(&u); return withUnsafeBytes(of: &u.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) } }()
+    private static let base = 60.0, near = 40.0...90.0   // where the climb starts: well inside the camera's straight part
+    private static let top = 170.0                       // never chosen above this (a harder press can still lift it a little)
     private static let keepFor = 0.6, chooseAfter = 0.4, lostSetting = 0.8, lostReading = 3.0
 
     static func linear(_ v: Double) -> Double { pow(max(0, v) / 255, 2.2) }
@@ -64,7 +66,7 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
     }
     /// The next shutter-time-times-sensitivity to try, given the red level the last one gave.
     static func nextProduct(_ product: Double, red: Double) -> Double {
-        let ratio = red >= 250 ? 0.3 : linear(target) / max(linear(red), 1e-5)
+        let ratio = red >= 250 ? 0.3 : linear(base) / max(linear(red), 1e-5)
         return product * min(6, max(0.2, ratio))
     }
 
@@ -77,6 +79,7 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
     private var wantedFps = 60.0, fps = 30.0
     private var scanAt = 0, scanning = false            // looking through the lenses one at a time
     private var run = 0                                // goes up whenever the cameras change, so late timers do nothing
+    private var climb: [(light: Double, red: Double)] = [], chosen = false, level = 0.0
     private var product = 0.0, tries = 0, skip = 0, busy = false, maxed = false
     private var uncoveredSince: Double?, offLevelSince: Double?
     // Samples are batched and sent to JavaScript every ~100 ms (sending every frame at 120 fps would flood the bridge).
@@ -94,7 +97,7 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
                 self.openFinding()
                 guard self.stage == .finding else { call.reject("Camera setup failed"); return }
                 self.holdScreen(true)
-                call.resolve(["fps": wanted, "torch": self.torchDevice?.torchMode == .on, "auto": true, "lenses": Self.backLenses().count])
+                call.resolve(["fps": wanted, "torch": self.torchDevice?.torchMode == .on, "auto": true, "lenses": Self.backLenses().count, "model": Self.model])
             }
         }
     }
@@ -257,7 +260,7 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
         close()
         guard let (s, ls) = single(dev, wanted: wanted) else { openFinding(); return }
         session = s; lenses = ls; current = ls[0]; stage = .setting
-        tries = 0; product = 0; maxed = false
+        product = 0; newLevel()
         prepareForFinding(dev)
         s.startRunning()
         torchDevice = dev.hasTorch ? dev : Self.backLenses().first { $0.hasTorch }
@@ -319,29 +322,49 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
         }
     }
 
+    // QK's second log, 27 Dec 2026: a bright, still finger (red 204 to 207 for 43 s) and no pulse. Near its top the phone's own
+    // picture processing flattens red, and the pulse with it. So the level is found by trying: from a dim start the light is
+    // raised in steps, and the brightest step at which red still rises in full with the light is used.
     private func setBrightness(_ l: Lens) {
         guard !busy else { return }
         if product == 0 { product = l.device.exposureDuration.seconds * Double(l.device.iso) }
-        // Twelve corrections are far more than it needs (two or three); after that the best it managed is used.
-        if Self.good.contains(l.r) && tries > 0 || tries >= 12 || (maxed && l.r < Self.target) {
-            if l.r < Self.good.lowerBound && fps > 60 && slowTo60(l.device) { tries = 0; maxed = false; return }  // more light per frame at 60
-            flush(); stage = .reading; offLevelSince = nil
-            DispatchQueue.main.async { UIImpactFeedbackGenerator(style: .light).impactOccurred() }  // felt, as the finger is out of sight
-            return
+        if chosen { level = l.r; start(l); return }
+        if climb.isEmpty && !Self.near.contains(l.r) && tries < 10 && !(maxed && l.r < Self.base) {
+            tries += 1; product = Self.nextProduct(product, red: l.r); applyExposure(l.device); return
         }
-        tries += 1
-        product = Self.nextProduct(product, red: l.r)
+        climb.append((product, l.r))
+        let rise = Self.rises(climb), best = rise.max() ?? 0
+        if climb.count < 8 && l.r < 215 && !maxed && (rise.count < 2 || rise.last! >= 0.6 * best) { product *= 1.4; applyExposure(l.device); return }
+        product = climb[Self.pick(climb)].light; chosen = true
         applyExposure(l.device)
     }
+    private func start(_ l: Lens) {
+        flush(); stage = .reading; offLevelSince = nil
+        notifyListeners("light", data: ["lens": l.name, "red": level, "fps": fps, "iso": Double(l.device.iso), "shutter": l.device.exposureDuration.seconds, "climb": climb.map { [$0.light, $0.red] }])
+        DispatchQueue.main.async { UIImpactFeedbackGenerator(style: .light).impactOccurred() }  // felt, as the finger is out of sight
+    }
+    /// How much red rose for each step of light: 1 / 2.2 when the picture is straight, near 0 when it is flattened.
+    static func rises(_ c: [(light: Double, red: Double)]) -> [Double] {
+        zip(c, c.dropFirst()).map { a, b in b.light > a.light * 1.01 ? log(max(b.red, 1) / max(a.red, 1)) / log(b.light / a.light) : 0 }
+    }
+    static func pick(_ c: [(light: Double, red: Double)]) -> Int {
+        let rise = rises(c), best = rise.max() ?? 0; var at = 0
+        for k in rise.indices {
+            if c[k + 1].red > top { break }
+            if rise[k] < 0.8 * best { return max(0, k - 1) }  // it flattens here: one clear step below the edge
+            at = k + 1
+        }
+        return at
+    }
+    private func newLevel() { tries = 0; maxed = false; climb = []; chosen = false; level = 0 }
 
-    // Same format, longer frames.
-    private func slowTo60(_ dev: AVCaptureDevice) -> Bool {
-        guard (try? dev.lockForConfiguration()) != nil else { return false }
-        defer { dev.unlockForConfiguration() }
-        let d = CMTime(value: 1, timescale: 60)
-        dev.activeVideoMaxFrameDuration = d; dev.activeVideoMinFrameDuration = d
-        fps = 60; skip = 3
-        return true
+    /// No pulse after a while: JavaScript asks for the picture darker or brighter than now (scale 0.5 = half the light).
+    @objc func retune(_ call: CAPPluginCall) {
+        let k = min(4, max(0.1, call.getDouble("scale") ?? 0.5))
+        queue.async {
+            if self.stage == .reading, let l = self.lenses.first { self.flush(); self.stage = .setting; self.product *= k; self.chosen = true; self.applyExposure(l.device) }
+            call.resolve()
+        }
     }
 
     // MARK: Frames
@@ -387,8 +410,9 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
             push(t, l)
             uncoveredSince = l.covered ? nil : uncoveredSince ?? t
             if let u = uncoveredSince, t - u > Self.lostReading { flush(); openFinding(); return }
-            offLevelSince = !l.covered || Self.keep.contains(l.r) || (maxed && l.r < Self.keep.lowerBound) ? nil : offLevelSince ?? t
-            if let o = offLevelSince, t - o > Self.keepFor { flush(); stage = .setting; tries = 0; maxed = false }
+            // Pressed much harder or softer than when the level was set: find the level again.
+            offLevelSince = !l.covered || (l.r > 0.45 * level && l.r < 1.35 * level) || (maxed && l.r < level) ? nil : offLevelSince ?? t
+            if let o = offLevelSince, t - o > Self.keepFor { flush(); stage = .setting; newLevel() }
         case .off: break
         }
         if CACurrentMediaTime() - lastEmit > 0.1 { flush() }
