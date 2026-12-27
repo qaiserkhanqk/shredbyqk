@@ -29,6 +29,8 @@ import { askLevel, setAskLevel, ASK_LEVELS } from './asks.js';
 import { skinCycleTags } from './skintags.js';
 import { ZARA_WELCOME } from '../onboarding.js';
 import { midlifeObservations, SOURCES as MIDLIFE_SOURCES, INTRO as MIDLIFE_INTRO } from './midlife.js';
+import * as SS from './symptom-score.js'; // the monthly symptom check (27 Dec 2026): our own list, never a daily question
+import { scoreCardHTML } from './symptom-score-ui.js';
 import { doctorCard, doctorChecks, hideDoctorChecks, overdueNextStep, TITLE as DOCTOR_TITLE, SOURCES as DOCTOR_SOURCES } from './doctorchecks.js';
 import { comfortSuggestions, pendingComfortQuestions, logComfortTry, logCareTry, tryable, answerComfort, deleteComfort, ANSWERS, REVIEW_STATUS } from './comfort.js';
 import { energyToday, markEnergyChoice, lighterToday, LIGHTER_KEY } from './energy.js';
@@ -53,6 +55,7 @@ const MSG = {
   STALE_SESSION: 'Your cycle data was changed or deleted in another tab. The screen has been refreshed; nothing was saved.', KEYSTORE_UNAVAILABLE: 'Secure storage is blocked in this browser (private mode?).',
 };
 let repo = null, root = null, onLifeStage = null, toast = () => {}, openErr = null, notified = new Set(), timer = null;
+let ssDraft = null, midlifeWho = null; // taps of the symptom check not saved yet; { adult, age, stage } asked from the app at each draw
 let summaryMonths = null; // the doctor summary is shown only after the person asks; it is rebuilt on each render and never stored
 let calMonth = null, calPick = null, glanceMonths = 6; // calendar month and day she is looking at, and the at-a-glance span: view state only, never stored
 const flags = () => readFlags();
@@ -60,7 +63,7 @@ let onTracking = null; // app hook: tracking was switched on by her consent here
 const now = () => ({ today: localToday(), nowMin: localMinutes(Date.now(), deviceTimeZone()) });
 
 export async function initCycle(opts) {
-  root = opts.root; toast = opts.toast; onLifeStage = opts.onLifeStage || null; onTracking = opts.onTracking || null;
+  root = opts.root; toast = opts.toast; onLifeStage = opts.onLifeStage || null; onTracking = opts.onTracking || null; midlifeWho = opts.midlifeWho || null;
   root.addEventListener('click', onClick); root.addEventListener('change', onChange);
   // Never swap the page under her finger: a redraw between press and release means the browser fires no click, so
   // her tap was silently lost (found investigating the intermittent Firefox two-tab failures, 2026-11-27). A redraw
@@ -99,9 +102,9 @@ async function deviceUserId() {
   return id;
 }
 const repoOpts = async () => { const userId = await deviceUserId(); return { storage, keys, userId, lock: webLock(`shred-cycle-${userId}`), notify: () => channel?.postMessage('changed') }; };
-async function reopen() { repo = null; openErr = null; }
+async function reopen() { repo = null; openErr = null; ssDraft = null; }
 async function ensureRepo() {
-  if (repo && repo.userId !== uidNow()) repo = null; // user switched elsewhere
+  if (repo && repo.userId !== uidNow()) { repo = null; ssDraft = null; } // user switched elsewhere
   if (repo || openErr) return;
   try {
     const o = await repoOpts();
@@ -368,7 +371,7 @@ function render() {
   // questions, Zara does not ask as well.
   const pmNow = f.premenstrualPatterns ? premenstrualNow(s, today, est) : null;
   const askedToday = !!pmNow || !!periodCheckIn(s, today);
-  root.innerHTML = [banner(), planUseHTML(s, planPerm), gapAskHTML(s, today), todayHTML(s, est, today, cst, f, np), f.companion ? zaraFirstHTML(s, today) : '', f.companion && !askedToday ? companionHTML(s, today, est, f) : '', f.premenstrualPatterns ? premenstrualHTML(s, today, pmNow) : '', impactSupportHTML(s, today), f.pregnancyMode ? pregnancyCardsHTML(s, today) : '', summaryMonths ? summaryHTML(s, today) : '', promptsHTML(s, est, today), dueHTML(s, est, today, nowMin), HMUI.statusCardHTML(cst, { starts: s.periods.map(p => p.start).filter(Boolean), today, setup: s.setup, gapConfirmed: M.gapAnswer(s, today) === 'none' }), cst.paused && est.status !== 'paused' ? `<div class="card stack" id="cyEstimate"><span class="eyebrow">Next period · paused</span><p class="small" style="margin:0">${esc(cst.lines[0])}</p></div>` : np && ['none', 'stale'].includes(est.status) ? '' : cst.show.periodPrediction || cst.paused ? estimateHTML(s, est, today) : '', f.temperatureEstimate ? adjustHTML(s, today) : '', np ? '' : learningHTML(s, today), doctorHTML(s, today), f.midlifeMode && s.situation?.perimenopause ? midlifeHTML(s, today) : '', calendarHTML(s, today, (() => { const shown = cst.show.periodPrediction && !cst.paused ? est : null; return { ym: calMonth, pick: calPick, est: shown, ahead: f.planAhead && shown ? aheadWindows(shown) : [], lh: lhOn(s) }; })()), logHTML(s, today), f.comfortSuggestions ? comfortHTML(s, today) : '', f.patternInsights ? insightHTML(s, today) : '',
+  root.innerHTML = [banner(), planUseHTML(s, planPerm), gapAskHTML(s, today), todayHTML(s, est, today, cst, f, np), f.companion ? zaraFirstHTML(s, today) : '', f.companion && !askedToday ? companionHTML(s, today, est, f) : '', f.premenstrualPatterns ? premenstrualHTML(s, today, pmNow) : '', impactSupportHTML(s, today), f.pregnancyMode ? pregnancyCardsHTML(s, today) : '', summaryMonths ? summaryHTML(s, today) : '', promptsHTML(s, est, today), dueHTML(s, est, today, nowMin), HMUI.statusCardHTML(cst, { starts: s.periods.map(p => p.start).filter(Boolean), today, setup: s.setup, gapConfirmed: M.gapAnswer(s, today) === 'none' }), cst.paused && est.status !== 'paused' ? `<div class="card stack" id="cyEstimate"><span class="eyebrow">Next period · paused</span><p class="small" style="margin:0">${esc(cst.lines[0])}</p></div>` : np && ['none', 'stale'].includes(est.status) ? '' : cst.show.periodPrediction || cst.paused ? estimateHTML(s, est, today) : '', f.temperatureEstimate ? adjustHTML(s, today) : '', np ? '' : learningHTML(s, today), doctorHTML(s, today), f.midlifeMode && s.situation?.perimenopause ? midlifeHTML(s, today) : '', f.midlifeMode ? scoreCardHTML(s, today, whoNow(), ssDraft) : '', calendarHTML(s, today, (() => { const shown = cst.show.periodPrediction && !cst.paused ? est : null; return { ym: calMonth, pick: calPick, est: shown, ahead: f.planAhead && shown ? aheadWindows(shown) : [], lh: lhOn(s) }; })()), logHTML(s, today), f.comfortSuggestions ? comfortHTML(s, today) : '', f.patternInsights ? insightHTML(s, today) : '',
     f.phaseEducation && cst.show.phaseCards && !HMUI.phasePaused() ? phaseHTML(s, today, tempShift, est) : '', glanceHTML(s, today, { months: glanceMonths, lead: insightBlockHTML((() => { try { return cycleInsight(s, today, { irregular: cst.status === 'irregular', premenstrual: !!f.premenstrualPatterns }); } catch { return null; } })()) }), historyHTML(s), HMUI.cycleCardHTML(lhOn(s) ? Object.fromEntries(Object.entries(s.days).filter(([, d]) => d.lh).map(([k, d]) => [k, d.lh])) : {}, cst), f.patternInsights ? patternsHTML(s, today, f) : '', remindersHTML(s, est, today, nowMin),
     wearableHTML(s, today, f, tempShift), `<details class="card" id="cyYourCycle"><summary><span class="eyebrow">Your cycle: contraception and situation</span></summary><div style="margin-top:10px">${setupHTML(s.setup || {}, { id: 'cySetup' })}${statedHTML(statedTiming(s))}</div></details>`, situationHTML(s, f), settingsHTML(s, f)].join('');
   for (const id of open) { const d = root.querySelector('#' + id); if (d) d.open = true; }
@@ -640,6 +643,9 @@ function pregnancyCardsHTML(s, today) {
   return out.join('');
 }
 
+const whoNow = () => { try { return midlifeWho?.() || {}; } catch { return {}; } }; // unknown: not offered
+/** Redraw only the check while she taps, so the page never jumps. */
+function drawScore() { const el = root.querySelector('#cyScore'); if (el) el.outerHTML = scoreCardHTML(repo.read(), now().today, whoNow(), ssDraft); }
 function midlifeHTML(s, today) {
   const o = midlifeObservations(s, today); if (!o) return '';
   const rows = o.applicable ? [o.variability.text, o.longGap.text, o.sinceLastPeriod?.text].filter(Boolean) : [o.why];
@@ -947,6 +953,16 @@ async function onClick(e) {
     goLog: () => { const el = root.querySelector('#cyLog'); el?.scrollIntoView?.({ block: 'start' }); el?.querySelector('#cyDate')?.focus(); }, // she logs it; nothing is logged for her
     companionName: () => { const v = root.querySelector('#cyCompanionName')?.value ?? ''; return act(s => setCompanionName(s, v), 'Name saved'); },
     comfortTry: () => act((s, t) => logComfortTry(s, t, ds.opt, { today: t }), 'Noted. You can tell us later whether it helped.'),
+    ssOpen: () => { ssDraft = { answers: {}, signs: [], none: false }; drawScore(); root.querySelector('#cyScore')?.scrollIntoView?.({ block: 'start' }); },
+    ssClose: () => { ssDraft = null; drawScore(); },
+    ssPick: () => { if (!ssDraft) return; ssDraft.answers[ds.item] = Number(ds.v); drawScore(); root.querySelector(`[data-act=ssPick][data-item="${ds.item}"][data-v="${ds.v}"]`)?.focus({ preventScroll: true }); },
+    ssSign: () => { if (!ssDraft) return;
+      if (ds.sign === 'none') { ssDraft.none = !ssDraft.none; if (ssDraft.none) ssDraft.signs = []; }
+      else { ssDraft.signs = ssDraft.signs.includes(ds.sign) ? ssDraft.signs.filter(x => x !== ds.sign) : [...ssDraft.signs, ds.sign]; ssDraft.none = false; }
+      drawScore(); root.querySelector(`[data-act=ssSign][data-sign="${ds.sign}"]`)?.focus({ preventScroll: true }); },
+    ssSave: () => { if (!SS.complete(ssDraft)) return; const d = structuredClone(ssDraft); return act((s, t) => { SS.saveCheck(s, d, { today: t }); ssDraft = null; }, 'Saved').then(() => { if (repo && repo.read().symptomChecks?.at(-1)?.date !== now().today) { ssDraft = d; drawScore(); } }); }, // a failed save keeps her taps
+    ssUndo: () => act(s => SS.undoLast(s), 'Undone'),
+    ssChecked: () => act(s => SS.markChecked(s), 'Saved'),
     comfortAnswer: () => act(s => answerComfort(s, ds.id, ds.ans), 'Thanks, noted'),
     deleteComfort: () => { if (!confirm('Delete everything you recorded about what you tried and whether it helped?')) return; return act(s => deleteComfort(s), 'Comfort records deleted'); },
     dismissInsight: () => act((s, t) => { s.dismissed[ds.key] = t; }, 'Dismissed'),

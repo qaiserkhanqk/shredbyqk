@@ -306,7 +306,9 @@ import { LIGHTER as CYCLE_LIGHTER, lighterToday } from './cycle/energy.js';
 let cycleUI = null;
 let hybridUI = null; // hybrid athlete + run recording (js/hybrid-ui.js)
 const hybridMod = () => (hybridUI ||= retryImport(import('./hybrid-ui.js'), () => { hybridUI = null; }).then(m => { m.initHybrid({ S, persist: () => persist(), toast: t => toast(t), say: t => say(t), runGuard: () => runGuardCtx(), onChange: () => { try { renderHero(); } catch { /* not on screen */ } try { renderToday(); } catch { /* not on screen */ } } }); return m; }));
-const cycleMod = () => (cycleUI ||= retryImport(import('./cycle/ui.js'), () => { cycleUI = null; }).then(m => { m.initCycle({ root: $('#cycleRoot'), toast, onTracking: () => { applyCycleFlag(); Promise.resolve(cycleCareUI.today()).catch(() => {}); }, onLifeStage: x => { if (x.gapOnly) return void cycleCareUI.gapSaid(x.gapUse === true); // Twin 08: one boolean
+/** For the monthly symptom check in Cycle: adult yes/no, age, and whether they chose perimenopause or menopause for their plan. */
+const midlifeWho = () => { const st = SRES.resolve(S, { now: Date.now() }).stages; return { adult: lifeAdult(S.profile), age: +S.profile?.age || null, stage: st.perimenopause || st.menopause || st.postmenopause, blocked: st.pregnant || st.unclear || st.postpartum || st.breastfeeding }; };
+const cycleMod = () => (cycleUI ||= retryImport(import('./cycle/ui.js'), () => { cycleUI = null; }).then(m => { m.initCycle({ root: $('#cycleRoot'), toast, midlifeWho, onTracking: () => { applyCycleFlag(); Promise.resolve(cycleCareUI.today()).catch(() => {}); }, onLifeStage: x => { if (x.gapOnly) return void cycleCareUI.gapSaid(x.gapUse === true); // Twin 08: one boolean
     // 23 Dec 2026 (female brief): x.permission is her Cycle "use for my plan" answer; x.withdraw removes everything Cycle passed on before
     let ch = (S.profile.cyclePlan?.permission ?? null) !== (x.permission ?? null); if (ch) S.profile.cyclePlan = { permission: x.permission ?? null, at: Date.now() };
     if (x.withdraw) ch = lifestage.dropLifeStage(S.profile, 'cycle') || ch;
@@ -322,6 +324,7 @@ import * as HIU from './health-intake-ui.js';
 import { fromCycle as maternalFromCycle } from './maternal-urgent.js';
 import * as LCU from './lifestage-card-ui.js'; // 23 Dec 2026 (female brief): the "Cycle & life stage" card, Home's stage card and the urgent warning signs
 import * as SRES from './stage-resolver.js';
+import { isAdult as lifeAdult } from './lifestage-card.js';
 import { lastTiltLine, signInEmail } from './signup-uses.js';
 import * as LGUARD from './learn-guard.js';
 import { lapseLine, DONE_LINE, returnOwner } from './return-rule.js';

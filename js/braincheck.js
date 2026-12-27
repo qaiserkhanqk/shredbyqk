@@ -126,7 +126,7 @@ export function symbolResult(run) { const s = symbolScore(run.answers), attempte
 export function spanAnswer(text, seq) { const v = String(text ?? '').replace(/\D/g, ''); return v ? v === seq.join('') : null; }
 
 /** A saved run that is a real result for this task. An old Symbol Match run with no right and no wrong was never played. */
-const realRun = (r, key) => Number.isFinite(r?.[key]) && !r.interrupted && !(key === 'symbol' && r.symbol === 0 && r.wrong === 0);
+export const realRun = (r, key) => Number.isFinite(r?.[key]) && !r.interrupted && !(key === 'symbol' && r.symbol === 0 && r.wrong === 0);
 /** Trend of one task against the person's own runs after warm-up: { status: 'warmup'|'building'|'same'|'up'|'down', base, last }.
  *  Practice is counted in runs; comparing is done in days (the latest run of each local day), same version only. */
 export function speedTrend(runs = [], key) {

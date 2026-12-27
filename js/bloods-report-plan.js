@@ -54,6 +54,8 @@ export const ACTION_INFO = Object.freeze({
  * Where one idea has different evidence for different results (checked on PubMed, 27 Dec 2026). Falls back to ACTION_INFO.
  */
 export const PAIR_SOURCES = Object.freeze({
+  'hba1c:fibreFoods': P('More fibre lowered HbA1c by about 0.2 points in 33 trials of adults with prediabetes or diabetes (meta-analysis, PMID 32142510). The food list is coaching judgement.', 'PMID 32142510'),
+  'glucose:fibreFoods': P('More fibre lowered fasting glucose by about 0.6 mmol/L in 34 trials of adults with prediabetes or diabetes (meta-analysis, PMID 32142510). The food list is coaching judgement.', 'PMID 32142510'),
   'tg:oilyFish': P('Oily fish lowered triglycerides a little in 14 trials: 0.11 mmol/L (meta-analysis, PMID 28992469). Twice a week is coaching judgement.', 'PMID 28992469'),
   'hdl:oilyFish': P('Oily fish raised HDL a little in 14 trials: 0.06 mmol/L (meta-analysis, PMID 28992469). Twice a week is coaching judgement.', 'PMID 28992469'),
   'omega3:oilyFish': P('People who ate more fish had a higher omega-3 index (two surveys, PMID 30773210). A link, not proof.', 'PMID 30773210'),

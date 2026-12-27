@@ -4,6 +4,73 @@
 // tests/ur-coverage.test.mjs fails when one of those modules gains a member-facing string that is not here.
 // Translation written with the app, 23 Dec 2026; not yet read by a native-speaking reviewer (see docs/audit/2026-12-22/build2-ease.md).
 export const UR = Object.freeze({
+  // 27 Dec 2026: blood changes that wait (js/bloods-guards.js, js/bloodsplan.js), the monthly symptom check
+  // (js/cycle/symptom-score.js) and the age comparison, which is off (js/brain-ages.js).
+  "Pregnant or breastfeeding: blood ranges and needs are different. Take this report to your doctor or midwife before changing food or training.": "حمل یا دودھ پلانے کے دوران خون کی حدود اور ضروریات مختلف ہوتی ہیں۔ کھانا یا ٹریننگ بدلنے سے پہلے یہ رپورٹ اپنے ڈاکٹر یا دائی کو دکھائیں۔",
+  "Leave out kaleji (liver) while pregnant: it is very high in vitamin A. Ask your doctor or midwife about iron and B12.": "حمل کے دوران کلیجی نہ کھائیں: اس میں وٹامن اے بہت زیادہ ہوتا ہے۔ آئرن اور بی 12 کے بارے میں اپنے ڈاکٹر یا دائی سے پوچھیں۔",
+  "Kidney condition: food changes need your kidney doctor or dietitian first.": "گردے کی بیماری: کھانے میں تبدیلی سے پہلے اپنے گردے کے ڈاکٹر یا ماہرِ غذائیت سے پوچھیں۔",
+  "Liver condition: check food changes with your doctor or dietitian first.": "جگر کی بیماری: کھانے میں تبدیلی سے پہلے اپنے ڈاکٹر یا ماہرِ غذائیت سے پوچھیں۔",
+  "Heart or blood pressure condition: agree any new cardio with your doctor first.": "دل یا بلڈ پریشر کی بیماری: کوئی بھی نئی کارڈیو پہلے اپنے ڈاکٹر سے طے کریں۔",
+  "You told us about a regular medicine or diabetes. If you take anything for blood sugar, eating less sugar or moving more can drop your sugar too far: agree changes with your doctor first.": "آپ نے باقاعدہ دوا یا ذیابیطس کے بارے میں بتایا ہے۔ اگر آپ شوگر کی کوئی دوا لیتے ہیں تو کم میٹھا کھانے یا زیادہ چلنے پھرنے سے شوگر بہت گر سکتی ہے: تبدیلی پہلے اپنے ڈاکٹر سے طے کریں۔",
+  "Your kidney result needs a doctor to look at it first. Food changes wait until then.": "آپ کے گردے کا نتیجہ پہلے ڈاکٹر کو دکھانا ضروری ہے۔ تب تک کھانے کی تبدیلیاں رکی رہیں گی۔",
+  "You take warfarin: a change in food can change how it works. Ask your doctor or clinic first.": "آپ وارفرین لیتے ہیں: کھانا بدلنے سے اس کا اثر بدل سکتا ہے۔ پہلے اپنے ڈاکٹر یا کلینک سے پوچھیں۔",
+  "You told us about gout: some fish and meat, kaleji above all, can set it off. Ask your doctor first.": "آپ نے گاؤٹ کے بارے میں بتایا ہے: کچھ مچھلی اور گوشت، خاص طور پر کلیجی، اسے بڑھا سکتے ہیں۔ پہلے اپنے ڈاکٹر سے پوچھیں۔",
+  "You told us about a digestive condition: more oats, daal and beans may not suit you. Ask your doctor or dietitian first.": "آپ نے ہاضمے کی بیماری کے بارے میں بتایا ہے: زیادہ جئی، دال اور لوبیا شاید آپ کو موافق نہ آئیں۔ پہلے اپنے ڈاکٹر یا ماہرِ غذائیت سے پوچھیں۔",
+  "The app does not suggest cutting foods for you. Talk to your doctor or dietitian.": "ایپ آپ کو کوئی کھانا کم کرنے کا مشورہ نہیں دیتی۔ اپنے ڈاکٹر یا ماہرِ غذائیت سے بات کریں۔",
+  "Some medicines make skin burn more easily. Ask your doctor or pharmacist before more sun.": "کچھ دواؤں سے جلد دھوپ میں جلدی جلتی ہے۔ زیادہ دھوپ لینے سے پہلے اپنے ڈاکٹر یا فارماسسٹ سے پوچھیں۔",
+  "Never stop or change a medicine because of this page. Your doctor reads the result with your medicine in mind.": "اس صفحے کی وجہ سے کوئی دوا نہ روکیں اور نہ بدلیں۔ آپ کے ڈاکٹر نتیجہ آپ کی دوا کو سامنے رکھ کر دیکھتے ہیں۔",
+  "You eat vegetarian or vegan: skip the meat and fish options. A dietitian can advise on other sources.": "آپ سبزی خور ہیں یا ویگن: گوشت اور مچھلی والے مشورے چھوڑ دیں۔ ماہرِ غذائیت دوسرے ذرائع بتا سکتے ہیں۔",
+  "This idea waits for the questions about your blood sample, or for a repeat test.": "یہ مشورہ آپ کے خون کے نمونے کے سوالوں کے جواب، یا دوبارہ ٹیسٹ تک رکا ہوا ہے۔",
+  "You choose what joins your plan, and you can undo it.": "آپ خود چنتے ہیں کہ پلان میں کیا شامل ہو، اور اسے واپس بھی لے سکتے ہیں۔",
+  "Tell us about any health conditions or medicines first, in your profile.": "پہلے اپنی پروفائل میں بتائیں کہ آپ کو کوئی بیماری ہے یا آپ کوئی دوا لیتے ہیں۔",
+  "Two of your results do not agree. Ask your doctor which one to go by.": "آپ کے دو نتائج آپس میں نہیں ملتے۔ اپنے ڈاکٹر سے پوچھیں کہ کس پر چلنا ہے۔",
+  "Your red blood cell results can throw HbA1c off. Ask your doctor which sugar test to go by.": "آپ کے خون کے سرخ خلیوں کے نتائج HbA1c کو غلط دکھا سکتے ہیں۔ اپنے ڈاکٹر سے پوچھیں کہ شوگر کے کس ٹیسٹ پر چلنا ہے۔",
+  "The report gives a limit, not an exact number. Ask your doctor about it.": "رپورٹ میں صرف حد لکھی ہے، درست عدد نہیں۔ اس کے بارے میں اپنے ڈاکٹر سے پوچھیں۔",
+  "Coaching ideas, not medical advice.": "یہ کوچنگ کے مشورے ہیں، طبی مشورہ نہیں۔",
+  "These wait for now, so your plan stays as it is. Keep the ones you want as notes to take to your doctor or coach.": "یہ فی الحال رکے ہوئے ہیں، اس لیے آپ کا پلان ویسا ہی رہے گا۔ جو چاہیں انہیں نوٹ کے طور پر رکھیں اور اپنے ڈاکٹر یا کوچ کو دکھائیں۔",
+  "Some of these wait and do not change your plan yet.": "ان میں سے کچھ رکے ہوئے ہیں اور ابھی آپ کا پلان نہیں بدلتے۔",
+  "Quite a bit": "کافی",
+  "Hot flushes or night sweats": "گرمی کے جھونکے یا رات کو پسینہ",
+  "Broken sleep": "ٹوٹی ہوئی نیند",
+  "Low, worried or short-tempered": "اداسی، فکر یا چڑچڑاپن",
+  "Foggy or forgetful": "ذہن دھندلا یا بھول جانا",
+  "Tired in the day": "دن میں تھکن",
+  "Achy joints or muscles": "جوڑوں یا پٹھوں میں درد",
+  "Heart racing or pounding": "دل کا تیز یا زور سے دھڑکنا",
+  "Vaginal dryness or discomfort": "اندامِ نہانی کی خشکی یا تکلیف",
+  "Bladder changes": "پیشاب میں تبدیلی",
+  "Any bleeding after 12 months with no period": "12 ماہ ماہواری نہ آنے کے بعد کوئی بھی خون آنا",
+  "Bleeding after 12 months with no period always needs a check. Please see a doctor soon.": "12 ماہ ماہواری نہ آنے کے بعد خون آئے تو معائنہ ہمیشہ ضروری ہے۔ براہِ کرم جلد ڈاکٹر کو دکھائیں۔",
+  "Very heavy bleeding or large clots": "بہت زیادہ خون یا بڑے لوتھڑے",
+  "Very heavy bleeding needs a check. Please see a doctor soon. If you feel faint, get urgent help.": "بہت زیادہ خون آنے پر معائنہ ضروری ہے۔ براہِ کرم جلد ڈاکٹر کو دکھائیں۔ اگر چکر یا بے ہوشی محسوس ہو تو فوری مدد لیں۔",
+  "Bleeding between periods or after sex": "ماہواری کے درمیان یا ہمبستری کے بعد خون آنا",
+  "Bleeding between periods or after sex needs a check. Please see a doctor.": "ماہواری کے درمیان یا ہمبستری کے بعد خون آنے پر معائنہ ضروری ہے۔ براہِ کرم ڈاکٹر کو دکھائیں۔",
+  "Chest pain, breathless or fainting": "سینے میں درد، سانس پھولنا یا بے ہوشی",
+  "Chest pain, breathlessness or fainting: get urgent medical help now.": "سینے میں درد، سانس پھولنا یا بے ہوشی: ابھی فوری طبی مدد لیں۔",
+  "Thoughts of harming yourself": "خود کو نقصان پہنچانے کے خیالات",
+  "You do not have to carry this alone. Please open Help now.": "آپ کو یہ اکیلے نہیں سہنا۔ براہِ کرم ابھی مدد کھولیں۔",
+  "A heart that races a lot needs a check. Please see a doctor.": "دل بہت زیادہ تیز دھڑکے تو معائنہ ضروری ہے۔ براہِ کرم ڈاکٹر کو دکھائیں۔",
+  "Tell your doctor about what bothers you a lot. There are ways to help.": "جو چیز آپ کو بہت تنگ کرتی ہے وہ اپنے ڈاکٹر کو بتائیں۔ مدد کے طریقے موجود ہیں۔",
+  "Under 40, these changes need a check. Please see a doctor.": "40 سال سے کم عمر میں ان تبدیلیوں کا معائنہ ضروری ہے۔ براہِ کرم ڈاکٹر کو دکھائیں۔",
+  "Our own symptom list, not a tested questionnaire.": "یہ علامات کی ہماری اپنی فہرست ہے، کوئی آزمودہ سوالنامہ نہیں۔",
+  "Less than last time": "پچھلی بار سے کم",
+  "More than last time": "پچھلی بار سے زیادہ",
+  "About the same as last time": "تقریباً پچھلی بار جتنا",
+  "Monthly symptom check": "علامات کا ماہانہ جائزہ",
+  "Any of these?": "کیا ان میں سے کچھ ہوا؟",
+  "In the last 4 weeks, how much did each one bother you?": "پچھلے 4 ہفتوں میں ہر ایک نے آپ کو کتنا تنگ کیا؟",
+  "I have had this checked": "میں نے اس کا معائنہ کروا لیا ہے",
+  "Start the check": "جائزہ شروع کریں",
+  "Next check: {}": "اگلا جائزہ: {0}",
+  "Undo today's check": "آج کا جائزہ واپس لیں",
+  "Sequence memory": "ترتیب یاد رکھنا",
+  "Symbol match": "علامت ملانا",
+  "in 60 s": "60 سیکنڈ میں",
+  "Below most people your age": "آپ کی عمر کے زیادہ تر لوگوں سے کم",
+  "Like most people your age": "آپ کی عمر کے زیادہ تر لوگوں جیسا",
+  "Above most people your age": "آپ کی عمر کے زیادہ تر لوگوں سے زیادہ",
+  "From one early try on a phone. It says nothing about your health.": "یہ فون پر ایک ابتدائی کوشش سے ہے۔ یہ آپ کی صحت کے بارے میں کچھ نہیں بتاتا۔",
+  "People your age": "آپ کی عمر کے لوگ",
   "Exercise is off for now. Open Home to see why.": "ورزش فی الحال بند ہے۔ وجہ دیکھنے کے لیے ہوم کھولیں۔",
   "No check-in today, so how you feel is unknown.": "آج کوئی چیک اِن نہیں، اس لیے معلوم نہیں کہ آپ کیسا محسوس کر رہے ہیں۔",
   "· just now": "· ابھی ابھی",
@@ -2256,7 +2323,7 @@ export const UR = Object.freeze({
   "Your last score: {}": "آپ کا آخری سکور: {}",
 });
 /** Text in those modules that a member never reads as a sentence: audit-log lines, reviewer notes, error codes. */
-export const INTERNAL = Object.freeze([
+export const INTERNAL = Object.freeze(['brain-ages: say where the results came from', 'Monthly symptom check ({} 0 to {}, higher means more bother)', 
   "muted small", // js/cycle-care-ui.js: a CSS class name set from script, not text
   "At", // js/exercise-safety.js
   "yes: {}", // js/exercise-safety.js
@@ -2302,4 +2369,4 @@ export const INTERNAL = Object.freeze([
   "not on this phone", // an error for the console
 ]);
 /** The cards this layer owns on screen: translated in full and set right-to-left. */
-export const ROOTS = Object.freeze(['#obHealth', '#hpCard', '#bodyAsk', '#foodPrefs', '#foodCare', '#planCond', '#cycleFood', '#brpPlan', '#genes', '#learnOffer', '#mindBack', '#energyCard', '#morningRest', '#morningMore', '#toast', '#obHealthLink', '#stageToday', '#lcUrgent', '#twWhy', '#rrReport', '#rrChapter', '#rrExport', '#rpRehab', '#rrProgressLink', '#lgPhys', '#lgMonth', '#liveAnatLabel', '#liveLayerBtn', '#obRoute', '#obSportPick', '#obRace', '#obAdds', '#obHurt', '#obPlay', '#fwBox', '#pcBox', '#flowRow', '#twinSheet', '#twinHome', '#lgOrgans', '#lgSix']);
+export const ROOTS = Object.freeze(['#obHealth', '#hpCard', '#bodyAsk', '#foodPrefs', '#foodCare', '#planCond', '#cycleFood', '#brpPlan', '#genes', '#learnOffer', '#mindBack', '#energyCard', '#morningRest', '#morningMore', '#toast', '#obHealthLink', '#stageToday', '#lcUrgent', '#twWhy', '#rrReport', '#rrChapter', '#rrExport', '#rpRehab', '#rrProgressLink', '#lgPhys', '#lgMonth', '#liveAnatLabel', '#liveLayerBtn', '#obRoute', '#obSportPick', '#obRace', '#obAdds', '#obHurt', '#obPlay', '#fwBox', '#pcBox', '#flowRow', '#twinSheet', '#twinHome', '#lgOrgans', '#lgSix', '#cyScore', '#bcAges']);

@@ -80,7 +80,7 @@ One block per rule. "Member wording" is the exact text shown. "Plan change" is w
   - Two easy cardio sessions a week, at a pace where you can still talk
   - Ask your doctor about this result.
 - Plan change once approved: food: lessSugar; food: fibreFoods; movement: walkAfterMeals; movement: easyCardio ×2/week
-- Source: lessSugar: A lifestyle programme of food change, activity and weight loss cut new diabetes cases by 58% over about 3 years in adults at risk (PMID 11832527). The food list is coaching judgement. | fibreFoods: Soluble fibre lowers LDL a little: about 0.13 mmol/L from three bowls of oatmeal a day (meta-analysis, PMID 9925120). | walkAfterMeals: Ten minutes after meals: coaching judgement. | easyCardio: Structured exercise lowered HbA1c by about 0.67 points in adults with type 2 diabetes (meta-analysis, PMID 21540423). Two easy sessions is coaching judgement.
+- Source: lessSugar: A lifestyle programme of food change, activity and weight loss cut new diabetes cases by 58% over about 3 years in adults at risk (PMID 11832527). The food list is coaching judgement. | fibreFoods: More fibre lowered HbA1c by about 0.2 points in 33 trials of adults with prediabetes or diabetes (meta-analysis, PMID 32142510). The food list is coaching judgement. | walkAfterMeals: Ten minutes after meals: coaching judgement. | easyCardio: Structured exercise lowered HbA1c by about 0.67 points in adults with type 2 diabetes (meta-analysis, PMID 21540423). Two easy sessions is coaching judgement.
 - Re-test: 12 weeks after the sample [J]
 - Status: not-reviewed
 - Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
@@ -95,7 +95,7 @@ One block per rule. "Member wording" is the exact text shown. "Plan change" is w
   - Two easy cardio sessions a week, at a pace where you can still talk
   - Ask your doctor about this result.
 - Plan change once approved: food: lessSugar; food: fibreFoods; movement: walkAfterMeals; movement: easyCardio ×2/week
-- Source: lessSugar: A lifestyle programme of food change, activity and weight loss cut new diabetes cases by 58% over about 3 years in adults at risk (PMID 11832527). The food list is coaching judgement. | fibreFoods: Soluble fibre lowers LDL a little: about 0.13 mmol/L from three bowls of oatmeal a day (meta-analysis, PMID 9925120). | walkAfterMeals: Ten minutes after meals: coaching judgement. | easyCardio: Structured exercise lowered HbA1c by about 0.67 points in adults with type 2 diabetes (meta-analysis, PMID 21540423). Two easy sessions is coaching judgement.
+- Source: lessSugar: A lifestyle programme of food change, activity and weight loss cut new diabetes cases by 58% over about 3 years in adults at risk (PMID 11832527). The food list is coaching judgement. | fibreFoods: More fibre lowered fasting glucose by about 0.6 mmol/L in 34 trials of adults with prediabetes or diabetes (meta-analysis, PMID 32142510). The food list is coaching judgement. | walkAfterMeals: Ten minutes after meals: coaching judgement. | easyCardio: Structured exercise lowered HbA1c by about 0.67 points in adults with type 2 diabetes (meta-analysis, PMID 21540423). Two easy sessions is coaching judgement.
 - Re-test: 10 weeks after the sample [J]
 - Status: not-reviewed
 - Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject

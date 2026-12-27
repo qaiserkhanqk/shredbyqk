@@ -46,6 +46,8 @@ for (const [id, want] of Object.entries(EXPECT)) {
 ok('every left-off entry names a real rule and action, with a reason', Object.entries(SW.LEFT_OFF).every(([k, why]) => { const [r, a] = k.split(':'); return RULE[r] && (!a || [...(RULE[r].low?.out || []), ...(RULE[r].high?.out || [])].some(x => x.id === a)) && /PMID \d+/.test(why); }));
 ok('doctor-only results change nothing', acts(member([e('tsh', 6, { lo: 0.4, hi: 4 }), e('alt', 80, { hi: 41 }), e('testo', 5, { lo: 8, hi: 30 }), e('ferritin', 8, { lo: 13, hi: 150 })], { profile: { sex: 'male' } })).length === 0);
 
+ok('the fibre idea cites blood-sugar trials for sugar results, not cholesterol ones', ['hba1c', 'glucose'].every(r => /32142510/.test(RP.PAIR_SOURCES[`${r}:fibreFoods`].ref)));
+
 /* 3. The member decides */
 {
   const S = member([OUT.hba1c], { accept: false });

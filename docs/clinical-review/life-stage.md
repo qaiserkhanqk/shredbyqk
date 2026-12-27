@@ -337,6 +337,30 @@ One full prenatal week and one postnatal week, with the trace of what each input
 
 Changed on 23 Dec 2026: `postpartum.safer` is no longer lifted by the general exercise clearance; `stage.care-limit` is new. Both only block.
 
+## Monthly symptom check (`js/cycle/symptom-score.js`), added 27 Dec 2026
+
+**It is our own plain list and is not a tested questionnaire.** The app says so on the card. No published questionnaire that was checked clearly allows free use in an app. Owners' pages were opened on 27 Dec 2026:
+
+| Questionnaire | Owner | Page | Their words | Can we use it? |
+|---|---|---|---|---|
+| Menopause Rating Scale (MRS) | ZEG Berlin | https://zeg-berlin.com/rating-scales-for-researchers/ | "We support academic and non-commercial research use free of licensing fees. However, a formal request must still be submitted, and written approval is required before use." Also: "If you plan to commercialize our products, or if you are interested in implementing them in clinical trials, digital health applications, or electronic health records, a licensing fee applies." | No, not without a paid licence |
+| MenoScale | ZOE | https://zoe.com/menoscale | "made freely available under licence for non-commercial use under Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International" and "We do not license the MenoScale calculator." | No |
+| Greene Climacteric Scale | Not confirmed | Only search results were seen; they say permission goes through a licensing company | None read on the owner's page | Not known, so no |
+| MENQOL, Menopause Quick 6 | Not confirmed | No terms found | None | Not known, so no |
+
+Clinicians' permission does not replace the owner's permission for these. If QK wants a tested one, the MRS owner sells licences for digital health apps.
+
+What was built instead:
+
+- 9 symptoms in our own words: hot flushes or night sweats; broken sleep; low, worried or short-tempered; foggy or forgetful; tired in the day; achy joints or muscles; heart racing or pounding; vaginal dryness or discomfort; bladder changes. Answers 0 to 3 (None, A little, Quite a bit, A lot), added up to 0 to 27. No item, wording or scoring is copied from the scales above.
+- Offered once every 28 days at most [J], on the Cycle screen only, to an adult who said she is in perimenopause or menopause. Never while pregnant, after a birth or breastfeeding. No reminder.
+- A change of 3 points or more counts as more or less [J]. Smaller changes read "about the same".
+- No bands, no comparison with other women, no diagnosis, and nothing in her plan changes. LS-MID-1 stays off.
+- Warning signs shown at the tap, and kept on screen until she says they were checked: any bleeding after 12 months with no period; very heavy bleeding or large clots; bleeding between periods or after sex; chest pain, breathless or fainting; thoughts of harming yourself.
+- Kept in Cycle's encrypted store on her phone. It is in her own export file and in the doctor summary she asks for.
+
+Questions for the reviewer: are these the right symptoms and warning signs, and is 3 points a sensible change?
+
 ## Remaining gaps the reviewer should know about
 
 - Local guidance for Pakistan and the UAE has not been checked against any rule above.

@@ -140,7 +140,7 @@ const SHELL = [
   'js/cycle/doctorchecks.js',
   'js/cycle/flags.js',
   'js/cycle/learning.js',
-  'js/cycle/midlife.js',
+  'js/cycle/midlife.js', 'js/cycle/symptom-score.js', 'js/cycle/symptom-score-ui.js',
   'js/cycle/model.js',
   'js/cycle/patterns.js',
   'js/cycle/phase.js',
@@ -633,7 +633,7 @@ const SHELL = [
   'js/longevity-plan.js',
   'js/heartplan.js',
   'js/gut-ui.js',
-  'js/braincheck.js',
+  'js/braincheck.js', 'js/brain-ages.js',
   'js/alertness.js', // the two alertness checks, one engine (26 Dec 2026)
   'js/report-share.js', // approved figures for the coach copy and the social card (26 Dec 2026)
   'js/braincheck-ui.js',

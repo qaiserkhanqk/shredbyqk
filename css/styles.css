@@ -2898,6 +2898,8 @@ html.fc-live .fc-tip, html.fc-live .fc-bar { position: relative; z-index: 1; }
 .bc-key { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; text-align: center; }
 .bc-key span { display: flex; flex-direction: column; padding: 4px 0; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .bc-key small { color: var(--muted); }
+.bc-ages { position: relative; overflow: visible; }
+.bc-ages span { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: var(--r-sm); background: var(--text); }
 .bc-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .bc-pad button { font-size: 1.3rem; padding: 14px 0; }
 #bcSupport { border-color: rgba(var(--warn-rgb), .6); background: rgba(var(--warn-rgb), .1); }
