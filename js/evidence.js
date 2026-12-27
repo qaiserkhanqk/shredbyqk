@@ -317,6 +317,7 @@ export function sessionIndex(S = {}, from, to, { now = Date.now(), tz } = {}) {
     if (own && !idOK(s.sameWorkoutAs)) g.day = own; else if (own && !g.day) g.dayCopy = own;
     if (fallback < g.fallback) g.fallback = fallback;
     const sid = setKey(s);
+    if (s.rehab === true && !g.seen.has(sid)) { g.rehabSets = (g.rehabSets || 0) + 1; g.rehabAt = Math.min(g.rehabAt ?? Infinity, s.at); }
     if (g.seen.has(sid)) continue; // the same set seen again (duplicate import, the watch copy of a phone set)
     g.seen.add(sid); g.sets++; if (typeof s.ex === 'string' && s.ex) g.exercises.add(s.ex);
     g.start = Math.min(g.start, ok(s.workoutStart, now) ? s.workoutStart : s.at); g.end = Math.max(g.end, s.at);
@@ -342,7 +343,7 @@ export function sessionIndex(S = {}, from, to, { now = Date.now(), tz } = {}) {
     if (outcome === 'completed' && (rec?.adjusted || (g.kind === 'strength' && confirmedChange(S, day)))) outcome = 'completed-adjusted';
     add(day, { id: g.id, kind: g.kind, day, start: g.start, end: g.end, sets: g.sets, exercises: g.exercises.size, devices: [...g.devices].sort(), sources: ['sets'],
       evidence: 'recorded', outcome, rev: rec?.rev || 0, replaces: rec?.replaces || null, approved: !!rec?.approved, legacy: g.legacy,
-      km: g.km ? Math.round(g.km * 10) / 10 : null, open: outcome === 'started' && day === today });
+      km: g.km ? Math.round(g.km * 10) / 10 : null, open: outcome === 'started' && day === today, ...(g.rehabAt ? { rehabAt: g.rehabAt, rehabSets: g.rehabSets } : {}) });
   }
   // Classes and routines are saved only when finished (js/app.js finishClass).
   for (const c of S.classes || []) if (recordWhy('class', c, now) === null) add(keyOf(c.at, tz), { id: 'class:' + c.at, kind: 'class', day: keyOf(c.at, tz), start: c.at, end: c.at, sets: 0, devices: ['phone'], sources: ['class'], evidence: 'recorded', outcome: 'completed', rev: 0, replaces: null, approved: false, legacy: false, km: null });
@@ -401,32 +402,72 @@ export function planDayFacts(S = {}, key, { now = Date.now(), tz } = {}) {
   if (plan.some(x => ['started', 'stopped', 'interrupted'].includes(x.outcome))) return { status: 'started', src: 'app', adjusted: false, sessions: xs, other };
   return { status: null, src: null, adjusted: false, sessions: xs, other };
 }
+/* ---------- Finished rehab sessions, one by one (27 Dec 2026, safety brief phases 2 and 3) ----------
+ * Before this, "was rehab done that day?" (rehabOn) answered for every rehab record of the day (rehabSessionTimes), so a
+ * pain note at 10:00 was credited as a session because of a real one at 14:00, and a rehab set kept its credit after its
+ * workout was deleted or stopped for safety. Each session now stands on its own record and its own time. */
+const isNum = v => v != null && v !== '' && Number.isFinite(+v);
+/** A session check-in: pain DURING the exercises was answered. A symptom note, a blank answer or a deleted, draft or demo
+ *  record is not one. */
+export const sessionCheckin = (k, now = Date.now()) => !isVoid(k) && k.symptomOnly !== true && isNum(k.during) && ok(k.at, now);
+const plansOf = S => {
+  const seen = new Set();
+  return [S.rehab?.active, ...(S.rehab?.history || [])].filter(p => p && !isVoid(p)).filter(p => { const id = `${p.startedAt}:${p.cond}`; if (p.startedAt != null && seen.has(id)) return false; seen.add(id); return true; });
+};
+// A workout the person said they did not finish is work done (the 'workout' action), not a finished rehab session. Sets
+// with no finish recorded keep counting, as before.
+const NOT_FINISHED = new Set(['safety-stop', 'partial', 'stopped', 'interrupted']);
 /**
- * Rehab on a day, from the active programme and finished ones: 'completed' (the session check-in, which asks about
- * pain DURING the exercises, or logged rehab sets), 'safety-stop' (the programme was paused that day after a warning
- * sign), 'symptom-check' (a pain or morning note alone: it never says exercises were done), or null.
+ * Every finished rehab session, oldest first: [{ at, end, day, source: 'sets' | 'checkin', id }]. at: when it was really
+ * done. A workout with rehab sets is one session on its intended day; the check-in that follows it on that day describes
+ * the same session and adds nothing (nor can it turn a workout stopped for safety into a finished one). Other check-ins
+ * are one session each. index: a sessionIndex already made over the days asked for.
  */
-export function rehabOn(S = {}, key, { now = Date.now(), tz } = {}) {
-  const plans = [S.rehab?.active, ...(S.rehab?.history || [])].filter(Boolean);
-  let best = null;
-  for (const p of plans) {
-    if (p.paused && ok(p.paused.at, now) && keyOf(p.paused.at, tz) === key && p.paused.where === 'Session stopped') best ||= 'safety-stop';
-    for (const k of p.checkins || []) {
-      if (!k || !ok(k.at, now) || keyOf(k.at, tz) !== key || k.deleted) continue;
-      if (k.symptomOnly || num(k.during) == null) { best = best === 'completed' || best === 'safety-stop' ? best : 'symptom-check'; continue; }
-      best = 'completed';
+export function rehabEvents(S = {}, { now = Date.now(), tz, index } = {}) {
+  if (!S.rehab && !(S.sessions || []).some(s => s?.rehab === true)) return [];
+  const out = [], works = [];
+  for (const xs of Object.values(index || sessionIndex(S, '0000-00-00', '9999-99-99', { now, tz }))) for (const x of xs) if (x.rehabAt) works.push(x);
+  works.sort((a, b) => a.rehabAt - b.rehabAt);
+  for (const x of works) if (!NOT_FINISHED.has(x.outcome)) out.push({ at: x.rehabAt, end: x.end, day: x.day, source: 'sets', id: x.id });
+  const told = new Set(), outcomes = outcomeIndex(S, now);
+  for (const p of plansOf(S)) {
+    const seen = new Set();
+    for (const k of [...(p.checkins || [])].filter(k => sessionCheckin(k, now)).sort((a, b) => a.at - b.at)) {
+      if (seen.has(k.at)) continue; seen.add(k.at); // the same check-in synced twice
+      const wid = k.workoutId || k.sessionId || null, day = keyOf(k.at, tz);
+      if (wid && outcomes.get('w:' + wid)?.status === 'deleted') continue;
+      const same = wid ? works.find(x => x.id === wid) : works.filter(x => !told.has(x.id) && x.start <= k.at && (x.day === day || keyOf(x.end, tz) === day)).at(-1);
+      if (same && !(NOT_FINISHED.has(same.outcome) && same.outcome !== 'safety-stop')) { told.add(same.id); continue; }
+      if (same) told.add(same.id); // ended early, then checked in: the check-in says it was done
+      out.push({ at: k.at, end: k.at, day, source: 'checkin', id: `ck:${p.startedAt}:${k.at}` });
     }
   }
-  if (best !== 'completed' && (S.sessions || []).some(s => s?.rehab === true && validSet(s, now) && keyOf(s.at, tz) === key)) best = 'completed';
-  return best;
+  return out.sort((a, b) => a.at - b.at);
 }
-/** Times of rehab check-ins and rehab sets (for day lists). */
-export function rehabSessionTimes(S = {}, now = Date.now()) {
-  const out = [];
-  for (const p of [S.rehab?.active, ...(S.rehab?.history || [])].filter(Boolean)) for (const k of p.checkins || []) if (k && ok(k.at, now)) out.push(k.at);
-  for (const s of S.sessions || []) if (s?.rehab === true && validSet(s, now)) out.push(s.at);
-  return out;
+/** What the rehab record at exactly this time is: 'session', 'not-a-session' (a note, or deleted), or null (none there). */
+export function rehabRecordAt(S = {}, at, { now = Date.now() } = {}) {
+  const ks = plansOf(S).flatMap(p => p.checkins || []).filter(k => k?.at === at);
+  if (ks.length) return ks.some(k => sessionCheckin(k, now)) ? 'session' : 'not-a-session';
+  const ss = (S.sessions || []).filter(s => s?.rehab === true && s.at === at);
+  if (!ss.length) return null;
+  const evs = rehabEvents(S, { now });
+  return evs.some(e => e.source === 'sets' && at >= e.at && at <= e.end) ? 'session' : 'not-a-session';
 }
+/**
+ * Rehab on a day, from the active programme and finished ones: 'completed' (a finished session: rehabEvents), 'safety-stop'
+ * (the programme was paused that day, or a rehab workout was stopped, for a warning sign), 'symptom-check' (a pain or
+ * morning note alone: it never says exercises were done), or null. events: rehabEvents already made (a caller reading
+ * many days makes them once).
+ */
+export function rehabOn(S = {}, key, { now = Date.now(), tz, events } = {}) {
+  if ((events || rehabEvents(S, { now, tz })).some(e => e.day === key)) return 'completed';
+  const plans = plansOf(S);
+  if (plans.some(p => p.paused && ok(p.paused.at, now) && keyOf(p.paused.at, tz) === key && p.paused.where === 'Session stopped')) return 'safety-stop';
+  if ((S.sessions || []).some(s => s?.rehab === true) && (sessionIndex(S, key, key, { now, tz })[key] || []).some(x => x.rehabAt && x.outcome === 'safety-stop')) return 'safety-stop';
+  return plans.some(p => (p.checkins || []).some(k => !isVoid(k) && ok(k.at, now) && keyOf(k.at, tz) === key)) ? 'symptom-check' : null;
+}
+/** When each finished rehab session was done. */
+export const rehabSessionTimes = (S = {}, now = Date.now(), tz) => rehabEvents(S, { now, tz }).map(e => e.at);
 /** A calm break with evidence it finished (saved at the end, not ended early). App opens never count. */
 export const calmFinished = (c, now = Date.now()) => recordWhy('calm', c, now) === null;
 
@@ -454,7 +495,8 @@ export function dayEvidence(S = {}, key, { now = Date.now(), tz, index } = {}) {
   const classes = (S.classes || []).filter(c => recordWhy('class', c, now) === null && inDay(c.at)), runs = (S.runs || []).filter(r => validRecord(r, now) && inDay(r.at));
   const told = (S.checkins || []).filter(c => validRecord(c, now) && inDay(c.at));
   // Rehab: the active plan's session check-in today (js/app.js openCheckin; one per day, the worst pain kept).
-  const rehabDone = (S.rehab?.active?.checkins || []).some(k => k && !k.deleted && inDay(k.at));
+  // 27 Dec 2026 (safety brief, phase 2): a symptom note is not a session here either.
+  const rehabDone = (S.rehab?.active?.checkins || []).some(k => sessionCheckin(k, now) && inDay(k.at));
   const trained = setCount > 0 || classes.length > 0 || runs.length > 0;
   const training = { eligible: tg.perWeek > 0 || !!rehabDone, planned, met: trained || told.length > 0 || !!rehabDone,
     rehab: !!rehabDone, selfReport: !trained && (told.length > 0 || !!rehabDone), sets: setCount,
@@ -531,7 +573,7 @@ export function activeDays(S = {}, { now = Date.now(), tz, from } = {}) {
   for (const k of ['classes', 'runs', 'checkins', 'calm']) (S[k] || []).forEach(x => validRecord(x, now) && add(x.at));
   // A completed prescribed rehab session is a meaningful day (and counts toward "back after a break"); a pain or
   // morning note alone is not (17 Dec 2026, owner's brief §2).
-  for (const t of rehabSessionTimes(S, now)) if (rehabOn(S, keyOf(t, tz), { now, tz }) === 'completed') add(t);
+  for (const e of rehabEvents(S, { now, tz })) if (!from || e.day >= from) keys.add(e.day);
   (S.readiness || []).forEach(r => { const a = checkAnswers(r, now); if (a?.answered.length) add(a.at); });
   (S.food?.log || []).forEach(e => validRecord(e, now) && add(e.at));
   return [...keys].sort();

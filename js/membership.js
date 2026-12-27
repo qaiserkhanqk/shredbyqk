@@ -13,7 +13,7 @@
 import * as GR from './goalrecord.js';
 import * as OPP from './opportunity.js';
 import { activityGate } from './activity-gate.js';
-import { validSet, keyOf } from './evidence.js';
+import { sessionIndex } from './evidence.js';
 
 export const UNAVAILABLE = 'Membership details aren\'t available in the app yet. Ask QK.';
 export const MISSING = 'Not shown in the app yet';
@@ -97,10 +97,12 @@ export const NO_BILLING = 'This does not change, pause or cancel any membership 
 /** The last progress the app can vouch for: real sessions (not demo), the newest one's date, the count in 28 days. */
 export function lastVerified(S, now) {
   // 26 Dec 2026: the shared rule. Deleted, warm-up, aborted and empty sets used to count as verified training days.
-  const real = (S?.sessions || []).filter(x => validSet(x, now));
+  // 27 Dec 2026 (safety brief, phase 4): days are counted by workout, on the day each was planned for (js/evidence.js
+  // sessionIndex), as the calendar and the cohort report do. One workout from 23:58 to 00:02 used to be two days.
+  const real = Object.values(sessionIndex(S || {}, '0000-00-00', '9999-99-99', { now })).flat().filter(x => x.sources.includes('sets'));
   if (!real.length) return null;
-  const last = Math.max(...real.map(x => x.at)), days = new Set(real.filter(x => now - x.at < 28 * 864e5).map(x => keyOf(x.at))).size;
-  return { at: last, days28: days, text: `Last session logged ${day(last)}. ${days} training day${days === 1 ? '' : 's'} logged in the last 4 weeks.` };
+  const newest = real.reduce((a, b) => (b.end > a.end ? b : a)), last = newest.end, days = new Set(real.filter(x => now - x.end < 28 * 864e5).map(x => x.day)).size;
+  return { at: last, days28: days, text: `Last session logged ${day(new Date(`${newest.day}T12:00:00`).getTime())}. ${days} training day${days === 1 ? '' : 's'} logged in the last 4 weeks.` };
 }
 /**
  * What each goal-reached choice will do, shown BEFORE anything changes (owner's brief §4, 17 Dec 2026). Pure.

@@ -12,7 +12,10 @@ const allText = r => [...r.wins, ...r.focus.flatMap(f => [f.title, f.why, f.tip]
 
 // A typical desi week: paratha + chai, karahi + roti, biryani; no fruit, little dahi, no water logged.
 const typical = week([['paratha', { style: 'home' }, 'Breakfast'], ['chai', {}, 'Breakfast'], ['chicken_karahi', { style: 'restaurant' }], ['roti', { servings: 2 }], ['chicken_biryani', { style: 'home' }, 'Dinner'], ['chai', {}, 'Snack']]);
-const r = weekReport({ log: typical, profile, now: NOW, sessions: [{ at: NOW - DAY }, { at: NOW - 3 * DAY }, { at: NOW - 5 * DAY }] });
+// 27 Dec 2026 (safety brief, phase 4), a deliberate change: these training rows had a time and nothing else. The report now
+// reads the shared session rule, which needs an exercise and reps, as every set the app saves has.
+const set = at => ({ at, ex: 'squat', reps: 8 });
+const r = weekReport({ log: typical, profile, now: NOW, sessions: [set(NOW - DAY), set(NOW - 3 * DAY), set(NOW - 5 * DAY)] });
 check('report is ready after a full week', r.enough && r.logged === 7, `${r.logged} days`);
 check('opens with wins (1–3)', r.wins.length >= 1 && r.wins.length <= 3, r.wins.join(' | '));
 check('counts training days as a win', r.wins.some(w => /3 training days/.test(w)));
@@ -28,7 +31,7 @@ check('eating out share is measured', r.avg.outShare > 0.15 && r.avg.outShare < 
 // A strong week: protein, veg, dahi, fish, water.
 const strong = week([['omelette', {}, 'Breakfast'], ['roti', { servings: 2 }, 'Breakfast'], ['chicken_tikka', { servings: 2 }], ['salad', { servings: 2 }], ['raita', { servings: 2 }], ['daal_masoor', {}, 'Dinner'], ['fish_curry', {}, 'Dinner'], ['roti', { servings: 2 }, 'Dinner'], ['dahi', {}, 'Snack'], ['sweet_lassi', {}, 'Snack'], ['plain_rice', { servings: 2 }, 'Dinner']]);
 const water = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [dayKey(NOW - i * DAY), 12]));
-const s = weekReport({ log: strong, profile, now: NOW, water, sessions: [{ at: NOW }, { at: NOW - 2 * DAY }, { at: NOW - 4 * DAY }] });
+const s = weekReport({ log: strong, profile, now: NOW, water, sessions: [set(NOW), set(NOW - 2 * DAY), set(NOW - 4 * DAY)] });
 check('strong week: protein is a win', s.wins.some(w => /protein/i.test(w)), s.wins.join(' | '));
 check('strong week: no veg or water focus', !s.focus.some(f => ['veg', 'water', 'protein'].includes(f.id)), s.focus.map(f => f.id).join());
 check('strong week: no blaming words', !BANNED.test(allText(s)));

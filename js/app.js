@@ -375,14 +375,14 @@ import * as N from './nutrition.js';
 import { col, rgba } from './theme.js';
 import { setAgeSource } from './aigate.js';
 import { formScore, repsLine, setTally, cleanLabel, SetPraise, shownSetScore, assessedLine, HIDDEN_FORM_LINE, formCoverage } from './formscore.js';
-import { moveFlag, newPoseBuffer, pushPose, trimLeadGap } from './move-contract.js';
+import { moveFlag, newPoseBuffer, autoPoseBuffer, pushPose, trimLeadGap } from './move-contract.js';
 import { liveSkeletonFlag, livePath, emphasisFor, focusOf as skelFocus, focusOfArea } from './live-skeleton-flags.js';
 import { setReview, calibration, resolveCalibration, readCalibration, choiceKey } from './set-coach.js';
 import * as TM from './trainmode.js'; // the one programme Training shows (QK 2026-12-11)
 import { wireDeepKeySetting } from './deep-config.js';
 import { initBarrier, renderBarrier, nudgeBarrier, cancelBarrierPresentation } from './barrier-ui.js'; // "What got in the way?" after missed sessions (launch brief §09)
 import * as OPP from './opportunity.js';
-import { workingSetCounts } from './evidence.js'; // 23 Dec 2026 (Codex P5): the open workout's count uses the shared evidence contract
+import { workingSetCounts, sessionDays } from './evidence.js'; // 23 Dec 2026 (Codex P5): the open workout's count uses the shared evidence contract
 import * as WEV from './workout-evidence.js'; // session outcome records (S.opportunities), 17 Dec 2026
 import * as BRK from './barrier.js';
 import * as TRIP from './trip.js'; // a short trip as one dated change: accept, review or keep current (25 Dec 2026, Brief 01 section 4)
@@ -2450,6 +2450,7 @@ function autoFrame(px, ctx, t) {
 
 function adoptExercise(res, t, replay) {
   exKey = res.id; live.detected = res; live.lastRepT = t;
+  live.pose = moveFlag('anatomyViewer') ? autoPoseBuffer(res, replay ? live.buf : []) : null; // one replay per exercise, only when sure of it
   engine = null; fb = null; smooth.reset(); motion.reset(); fx.reset(); hud.streak = 0;
   live.held = 0; live.goodHeld = 0; live.lastT = null; live.lastSec = null; live.wrong = 0;
   const ex = curEx();
@@ -2477,7 +2478,7 @@ function saveQuietSet() {
 function pickExercise(id) {
   if (!live) return;
   const r = PICK_LIST.find(x => x.id === id) || { key: id, id, label: LIB[id]?.name || id };
-  saveQuietSet(); live.det.reset(); adoptExercise(r, live.lastFrameT || 0, false);
+  saveQuietSet(); live.det.reset(); adoptExercise({ ...r, picked: true }, live.lastFrameT || 0, false);
 }
 $('#detectAlt').onclick = () => live?.detected?.alt && pickExercise(live.detected.alt.id);
 $('#detectChange').onclick = () => openSheet(`<div><span class="eyebrow">Camera coach</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Which exercise?</h2></div>
@@ -4076,7 +4077,7 @@ function assistCtx() {
 }
 // What Muhammad notices on his own (js/assist.js coachNotes): wins, and how they're sleeping and feeling.
 function coachCtx() {
-  const now = new Date(), real = S.sessions.filter(x => !x.demo), days = [...new Set(real.map(x => dayKey(x.at)))];
+  const now = new Date(), days = sessionDays(S);
   const wk = new Date(now); wk.setHours(0, 0, 0, 0); wk.setDate(wk.getDate() - ((wk.getDay() + 6) % 7));
   const t = N.targets(S.profile); let streak = 0;
   if (t) for (let i = 1; i <= 14; i++) { const d = N.dayTotals(S.food?.log || [], Date.now() - i * 864e5); if (d.items.length && d.protein >= t.protein * 0.9) streak++; else break; }

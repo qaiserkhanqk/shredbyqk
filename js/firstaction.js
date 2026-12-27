@@ -18,10 +18,11 @@
 //   move     an easy-movement timer run to its end (js/quickstart.js moveRecord writes nothing when stopped early)
 //   calm     a calm break that finished (js/evidence.js calmFinished: not aborted, not ended early, not zero minutes)
 //   meal     a genuine food log entry (it names a food, ref) that is not demo, preview, aborted, invalid or deleted
-//   rehab    a completed prescribed rehab session (the session check-in or logged rehab sets on a completed day)
+//   rehab    a completed prescribed rehab session, at its own time (js/evidence.js rehabEvents: a session check-in, or a
+//            workout's rehab sets; the two together are one session). Its sets are then not a 'workout' as well.
 // Never an action: opening a screen, choosing a route, a notification, a wearable import alone, a self-report
 // ("did you train?" yes), a pain or morning note, demo or preview data.
-import { keyOf, validSet, validRecord, foodWhy, calmFinished, rehabOn, rehabSessionTimes, sessionIndex, kindOf } from './evidence.js';
+import { keyOf, validSet, validRecord, foodWhy, calmFinished, rehabEvents, sessionIndex, kindOf } from './evidence.js';
 
 export const ACTION_KINDS = Object.freeze(['workout', 'class', 'move', 'calm', 'meal', 'rehab']);
 const NOT_ACTION = new Set(['safety-stop']); // [J] see above
@@ -43,17 +44,18 @@ export function eligibleActions(S = {}, { now = Date.now(), tz } = {}) {
     if (x.sources.includes('sets')) groups.set(x.id, x);
     else if (x.kind === 'class' && x.sources.includes('class')) add('class', x.start, x.day);
   }
+  const rehab = rehabEvents(S, { now, tz, index: idx }), asRehab = new Set(rehab.filter(e => e.source === 'sets').map(e => e.id));
   // Each set finds its session the way sessionIndex groups them (workout id, or the legacy day-and-kind group).
   const id = v => (typeof v === 'string' && /^[\w.:~-]{1,128}$/.test(v) ? v : null);
   for (const s of S.sessions || []) {
     if (!validSet(s, now) || s.deleted || s.deletedAt) continue;
     const g = groups.get(id(s.sameWorkoutAs) || id(s.workoutId) || `legacy:${keyOf(s.at, tz)}:${kindOf(s)}`);
-    if (g) add('workout', +s.at, g.day);
+    if (g && !(s.rehab === true && asRehab.has(g.id))) add('workout', +s.at, g.day);
   }
   for (const m of S.easyMoves || []) if (finishedMove(m, now)) add('move', +m.at);
   for (const c of S.calm || []) if (calmFinished(c, now)) add('calm', +c.at);
   for (const e of S.food?.log || []) if (genuineMeal(e, now)) add('meal', +e.at);
-  for (const t of rehabSessionTimes(S, now)) { const day = keyOf(t, tz); if (rehabOn(S, day, { now, tz }) === 'completed') add('rehab', +t, day); }
+  for (const e of rehab) add('rehab', e.at, e.day);
   return out.sort((a, b) => a.at - b.at || ACTION_KINDS.indexOf(a.kind) - ACTION_KINDS.indexOf(b.kind));
 }
 

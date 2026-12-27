@@ -32,7 +32,8 @@ export function dayWins(S = {}, { now = Date.now(), key, uid = 'local', tz, exNa
   // run. A pain or morning note alone never says rehab exercises were done.
   const T = ev.training;
   if (T.rehabSession === 'completed') add('rehab', 'You did today\'s rehab exercises', 'Your rehab check-in for today is logged. Extra repetitions don\'t add anything.', { provenance: ['rehab check-in'], selfReport: true });
-  const t = trainingWin(T);
+  // 27 Dec 2026 (safety brief, phase 3): a workout that was all rehab is named once, by the line above.
+  const t = trainingWin(T.rehabSession === 'completed' ? { ...T, sessions: T.sessions.filter(x => !(x.rehabSets > 0 && x.rehabSets === x.sets && x.outcome !== 'safety-stop')) } : T);
   if (t) add('training', t.title, t.why, { provenance: t.provenance, selfReport: t.selfReport, option: t.option });
   // A better set than a comparable earlier one (same exercise; heavier, or more reps at the same weight). One a day.
   const todays = (S.sessions || []).filter(s => validSet(s, now) && keyOf(s.at, tz) === key).sort((a, b) => a.at - b.at);

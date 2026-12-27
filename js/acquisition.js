@@ -190,6 +190,20 @@ export function success(S, action, { owner = null, role = 'guest', now = Date.no
   return true;
 }
 
+/**
+ * 27 Dec 2026 (safety brief, phase 2): a success credited to a record that was never a finished action (a rehab pain note
+ * counted as a session). wrong({ kind, at }) → true only when that very record is still here and is not one. The day's
+ * count stays as it was written; a dated correction is kept beside it and summary() takes it off. The person can then be
+ * credited for their real first action. Rehab only: deleting a meal later does not undo a first success. */
+export function correctSuccess(S, wrong, { now = Date.now(), tz } = {}) {
+  const a = S?.acq, m = /^rehab:(\d+)$/.exec(a?.key || ''); if (!m || !wrong({ kind: 'rehab', at: +m[1] })) return false;
+  const who = Object.keys(a.done || {}).at(-1), on = a.done?.[who], count = Object.keys(a.days?.[on] || {}).filter(k => k.startsWith('success|'));
+  // More than one success key that day: which one was wrong cannot be told, so the total is left and the note says so.
+  (a.fixes ||= []).push({ day: dayIn(now, tz), of: on || null, count: count.length === 1 ? count[0] : null, why: 'not-a-session' });
+  if (who) delete a.done[who];
+  a.key = null; return true;
+}
+
 /** Payment status for the funnel: 'confirmed' only with a billing record; otherwise 'unknown', never 'none'. */
 export const paymentStatus = billing => (billing?.source === 'billing' && billing.status === 'active' ? 'confirmed' : 'unknown');
 
@@ -197,5 +211,6 @@ export const paymentStatus = billing => (billing?.source === 'billing' && billin
 export function summary(S) {
   const out = {};
   for (const counts of Object.values(S?.acq?.days || {})) for (const [k, n] of Object.entries(counts)) out[k] = (out[k] || 0) + n;
+  for (const f of S?.acq?.fixes || []) if (f.count && out[f.count]) out[f.count]--;
   return out;
 }

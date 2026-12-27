@@ -10,6 +10,7 @@
 import { targets, dietGoal, effectiveGoal, ingredientsOf, GROUP_OF, MILK_EQ, DISH, estimate } from './nutrition.js';
 import { avgSteps, activityFromSteps } from './activity.js';
 import { eatenEntries, classifyDay, summarize, marked } from './fooddays.js';
+import { sessionDays } from './evidence.js';
 
 const DAY = 864e5;
 const FRIED_FAST = /zinger|chicken_burger|fried_chicken|broast|nuggets|fries|bun_kebab|anda_shami|samosa_chaat|gol_gappay/;
@@ -63,7 +64,7 @@ export function dayStats(entries) {
 
 /**
  * The report for the 7 days ending on `now`.
- * @param o { log, water: {dayKey: glasses}, weights: [{at, kg}], sessions: [{at}], profile, rehab: bool, now }
+ * @param o { log, water: {dayKey: glasses}, weights: [{at, kg}], sessions: [{at}], opportunities (workout outcomes), profile, rehab: bool, now }
  */
 export function weekReport(o) {
   const now = o.now ?? Date.now(), p = o.profile || {}, t = targets(p), goal = effectiveGoal(p);
@@ -73,7 +74,8 @@ export function weekReport(o) {
   // Deleted, draft and unconfirmed entries are not food eaten (js/fooddays.js entryCounts, Phase 5, 19 Dec 2026).
   // 26 Dec 2026 (audit J11): the one list every reader uses, so a copy, a future or an invalid entry is out here too.
   for (const e of eatenEntries(o.log, now)) { const k = dayKey(e.at); if (byDay[k]) byDay[k].push(e); }
-  const trainDays = new Set((o.sessions || []).filter(s => !s.demo).map(s => dayKey(s.at)).filter(k => byDay[k]));
+  // 27 Dec 2026 (safety brief, phase 4): workouts by their planned day, deleted ones out (js/evidence.js sessionDays).
+  const trainDays = new Set(sessionDays({ sessions: o.sessions, opportunities: o.opportunities }, { now }).filter(k => byDay[k]));
 
   // A day counts once it looks fully logged; half-logged days would make every average look low.
   // Two or more meals logged counts even when the total is low, so real under-eating still shows up.

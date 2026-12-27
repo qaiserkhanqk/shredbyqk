@@ -249,7 +249,8 @@ const S1 = () => state(knee({ checkins: [ck('2026-12-30T18:00', 2, 1, 1), ck('20
   ok('read-only: the report code never assigns a phase, a hold, a dose, a restriction or a check-in', !/\.(phase|phaseStartedAt|paused|doseLevel|restrictions|signOffs|lastReassessAt|endedAt|discharge)\s*=[^=]/.test(code) && !/\.(checkins|tests|notes|psfs)\.(push|splice|pop|shift)\(/.test(code));
   const ui = src('js/rehab-period-ui.js'), app = src('js/app.js');
   ok('read-only: the one button back to training asks today\'s safety check first (rehabStopGuard, which asks DEC.mayDo)', /blocked = !!host\.mayOpenPlan\?\.\(\)/.test(ui) && /mayOpenPlan: \(\) => rehabStopGuard\(\)/.test(app) && /function rehabStopGuard\(\)[\s\S]{0,900}DEC\.mayDo\('start-rehab'\)/.test(app) && !/start-rehab|startSession|openCheckin/.test(ui));
-  ok('no language model: the report code imports only the app\'s own rule and data files', (code.match(/from '\.\/[a-z-]+\.js'/g) || []).every(i => /(rehab|rehab-adherence|rehab-remind|rom|assess|rehab-period|rehab-period-view|launch-flags)\.js/.test(i)) && !/assistant|fetch\(|XMLHttpRequest|openai|anthropic|claude/i.test(code));
+  // 27 Dec 2026 (safety brief, phase 3): js/evidence.js, the app's own session rule, joins the list.
+  ok('no language model: the report code imports only the app\'s own rule and data files', (code.match(/from '\.\/[a-z-]+\.js'/g) || []).every(i => /(rehab|rehab-adherence|rehab-remind|rom|assess|rehab-period|rehab-period-view|launch-flags|evidence)\.js/.test(i)) && !/assistant|fetch\(|XMLHttpRequest|openai|anthropic|claude/i.test(code));
 }
 
 /* ---- The one reminder ---- */

@@ -1,6 +1,6 @@
 // Local persistence. In production replace with a backend (Supabase/Firebase) so QK can see
 // every client's sessions, streaks and scans from a coach dashboard.
-import { recordWhy } from './evidence.js';
+import { recordWhy, sessionDays } from './evidence.js';
 const KEY = 'shred_qk_v1';
 export const blank = () => ({ profile: { name: '', sex: 'male', heightCm: '', weeklyGoal: 4 }, sessions: [], scans: [], checkins: [], coachPhoto: null, plan: { days: [], time: '', place: '' } });
 
@@ -277,7 +277,8 @@ const day = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.
 // weekly total and streak. Days here are ACTIVE DAYS, not sessions: two workouts on one day are one active day.
 export function activeDays(s, now = Date.now()) {
   const ok = kind => x => recordWhy(kind, x, now) === null;
-  return new Set([...(s.sessions || []).filter(ok('set')).map(x => day(x.at)), ...(s.checkins || []).filter(ok('record')).map(x => day(x.at)), ...(s.classes || []).filter(ok('record')).map(x => day(x.at))]);
+  // 27 Dec 2026 (safety brief, phase 4): workouts by the day each was planned for, deleted ones out, as everywhere else.
+  return new Set([...sessionDays(s, { now }), ...(s.checkins || []).filter(ok('record')).map(x => day(x.at)), ...(s.classes || []).filter(ok('record')).map(x => day(x.at))]);
 }
 
 // [J] The rule below is the app's own definition, not a finding (audit 2026-12-22). Since 23 Dec 2026 the coach line on

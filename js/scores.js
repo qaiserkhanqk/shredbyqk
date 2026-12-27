@@ -52,7 +52,7 @@ export function nutritionScore(S, now = Date.now()) {
   // 25 Dec 2026: with the protein target withheld (kidney: js/nutrition-targets.js renalHold) protein is left out of the
   // score, not counted as met or missed; the other parts keep their own proportion.
   const pro = proDays.length ? clamp(mean(proDays.map(d => d.protein)) / t.protein * 100) : null;
-  const rep = weekReport({ log, profile: p, now, weights: [], sessions: S.sessions || [], incomplete: inc });
+  const rep = weekReport({ log, profile: p, now, weights: [], sessions: S.sessions || [], opportunities: S.opportunities, incomplete: inc });
   const veg = clamp((rep.avg?.vegFruit || 0) / 400 * 100), logged = days.length / 7 * 100;
   // 22 Dec 2026 (QK one-phone brief §2: "missing data must never become … a penalty"): days that were not logged no
   // longer lower the score. Logging used to be 15% of it (days logged ÷ 7), so one well-logged day scored lower than the
