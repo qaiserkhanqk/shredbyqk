@@ -138,4 +138,10 @@ ok('4 a workout 29 days ago is outside the 4 weeks', n28({ sessions: [lift(NOW -
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), home = fs.readFileSync(new URL('../js/studio-home.js', import.meta.url), 'utf8');
   ok('4 no screen marks rehab done from any check-in at all', !/doneToday[:=] ?p\.checkins\.some/.test(app.replace(/doneToday = /g, 'doneToday=')) && !/kind: 'rehab', title: c\.name, done: \(a\.checkins/.test(app));
   ok('4 Home does not tick rehab because the morning check-in was done', !/rehab\?\.active \? \{ done: \(s\.checkins/.test(home)); }
+// Found by tools/safety-sim.mjs (27 Dec 2026): stopped before midnight, checked in after it
+{ const { rehabEvents } = await import('../js/evidence.js'), t = new Date(2026, 11, 21, 23, 20).getTime(), now = new Date(2026, 11, 22, 20).getTime();
+  const S = (status, gap) => ({ profile: {}, sessions: [{ at: t, ex: 'quadSet', reps: 8, weight: 5, rehab: true, workoutId: 'w', workoutDay: '2026-12-21' }], opportunities: [{ id: 'o', workoutId: 'w', day: '2026-12-21', slot: 'am', status, at: t + 5 * 60e3, rev: 1 }], rehab: { active: { cond: 'kneeOA', startedAt: t - 9 * 864e5, phase: 0, checkins: [{ at: t + gap * 3600e3, during: 3 }] } } });
+  ok('3 a check-in soon after a safety stop is about that stop, even past midnight', rehabEvents(S('safety-stop', 1), { now }).length === 0, rehabEvents(S('safety-stop', 1), { now }));
+  ok('3 after a finished workout it is the same one session, not a second day', rehabEvents(S('completed', 1), { now }).map(e => e.day).join() === '2026-12-21', rehabEvents(S('completed', 1), { now }));
+  ok('3 a session done the next morning still counts', rehabEvents(S('safety-stop', 10), { now }).map(e => e.day).join() === '2026-12-22', rehabEvents(S('safety-stop', 10), { now })); }
 done();

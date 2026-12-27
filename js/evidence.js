@@ -413,10 +413,13 @@ const plansOf = S => {
 };
 // A workout the person said they did not finish is work done (the 'workout' action), not a finished rehab session. Sets
 // with no finish recorded keep counting, as before.
+// A check-in this soon after a rehab workout is about that workout, even when midnight falls between them (on the phone's
+// clock or the competition's). [J] 6 hours: past a late evening, short of the next morning's session.
+const CHECKIN_AFTER_MS = 6 * 3600e3;
 const NOT_FINISHED = new Set(['safety-stop', 'partial', 'stopped', 'interrupted']);
 /**
  * Every finished rehab session, oldest first: [{ at, end, day, source: 'sets' | 'checkin', id }]. at: when it was really
- * done. A workout with rehab sets is one session on its intended day; the check-in that follows it on that day describes
+ * done. A workout with rehab sets is one session on its intended day; the check-in that follows it on that day (or within 6 hours) describes
  * the same session and adds nothing (nor can it turn a workout stopped for safety into a finished one). Other check-ins
  * are one session each. index: a sessionIndex already made over the days asked for.
  */
@@ -433,7 +436,7 @@ export function rehabEvents(S = {}, { now = Date.now(), tz, index } = {}) {
       if (seen.has(k.at)) continue; seen.add(k.at); // the same check-in synced twice
       const wid = k.workoutId || k.sessionId || null, day = keyOf(k.at, tz);
       if (wid && outcomes.get('w:' + wid)?.status === 'deleted') continue;
-      const same = wid ? works.find(x => x.id === wid) : works.filter(x => !told.has(x.id) && x.start <= k.at && (x.day === day || keyOf(x.end, tz) === day)).at(-1);
+      const same = wid ? works.find(x => x.id === wid) : works.filter(x => !told.has(x.id) && x.start <= k.at && (x.day === day || keyOf(x.end, tz) === day || k.at - x.end <= CHECKIN_AFTER_MS)).at(-1);
       if (same && !(NOT_FINISHED.has(same.outcome) && same.outcome !== 'safety-stop')) { told.add(same.id); continue; }
       if (same) told.add(same.id); // ended early, then checked in: the check-in says it was done
       out.push({ at: k.at, end: k.at, day, source: 'checkin', id: `ck:${p.startedAt}:${k.at}` });
