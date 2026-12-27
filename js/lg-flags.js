@@ -7,6 +7,8 @@ export const LG_FLAGS = Object.freeze({
   overview: true,    // the four results on Longevity / My Health
   specialist: false, // "DNA and specialist reports" (synthetic demo only: no sensitive persistence)
   recoveryShadow: false, // Recovery Health v1 alongside the legacy weekly recovery (shadow comparison in the report)
+  organList: true,   // 27 Dec 2026: saved blood results by organ (js/organ-list-ui.js)
+  sixMonths: true,   // 27 Dec 2026: the six-month plan (js/lg-six.js). Off, a saved plan can still be deleted
 });
 export const LG_KEY = 'shred_lg_flags_v1';
 export function readLgFlags(storage = globalThis.localStorage, search = globalThis.location?.search || '') {

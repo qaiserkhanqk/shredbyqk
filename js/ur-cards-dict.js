@@ -2004,6 +2004,8 @@ export const UR = Object.freeze({
   "Moves you and stores fuel.": "جسم کو حرکت دیتے اور توانائی جمع کرتے ہیں۔",
   "Helps set how fast your body uses energy.": "جسم کتنی تیزی سے توانائی خرچ کرے، اس میں مدد کرتا ہے۔",
   "Runs movement, thought and sleep.": "حرکت، سوچ اور نیند کو چلاتا ہے۔",
+  // 27 Dec 2026: the six-month plan switched off. Draft Urdu: needs an Urdu speaker to read it.
+  "This is switched off for now.": "یہ فی الحال بند ہے۔",
 });
 /** Text in those modules that a member never reads as a sentence: audit-log lines, reviewer notes, error codes. */
 export const INTERNAL = Object.freeze([

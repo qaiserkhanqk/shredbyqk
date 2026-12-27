@@ -60,4 +60,8 @@ t('the screen: urgent first, training off waits and never asks for more, no paid
   setUrgent(S, 'bp', { now }); const off = UI.html(S, { now, tz }); assert.match(off, /Training is off for now/); assert.ok(!/value="more"/.test(off)); assert.ok(!/pressure/i.test(off));
   assert.ok(!/<img/.test(UI.html(begin('2026-01-15', { goal: 'own', own: '<img src=x>', behaviour: '<img src=y>' }), c('2026-01-20'))));
 });
+t('14: switched off, the plan asks nothing and can still be deleted', () => {
+  const S = {}; P.start(S, { goal: 'move' }, { now: Date.parse('2026-12-20T08:00:00Z'), tz: 'Asia/Dubai' }); const off = UI.html(S, { now: Date.parse('2026-12-21T08:00:00Z'), tz: 'Asia/Dubai', on: false });
+  assert.match(off, /switched off/); assert.match(off, /data-six="delete"/); assert.ok(!/data-six="(goal|start|review|pause|change)"/.test(off)); assert.ok(!/data-six=/.test(UI.html({}, { now: 0, tz: 'Asia/Dubai', on: false })));
+});
 console.log(`tw6-six: all ${n} pass`);

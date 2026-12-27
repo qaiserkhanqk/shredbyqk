@@ -15,7 +15,7 @@ import { migrateAtStart, currentFit } from './lg-history.js';
 import { lgModel } from './lg-model.js';
 import { leadAction, withPrivateFit } from './lg-lead.js'; // 26 Dec 2026: one leading action for the whole page
 import { status as physStatus, physOn } from './lg-physical.js';
-import { lgOn, renderLgFour, openView, viewOpen, callsHTML, hiddenHTML, showResult, homeRings } from './lg-ui.js'; // QK Longevity preview: four results (21 Dec 2026, default off) // Gut health row (18 Dec 2026)
+import { lgOn, extraTiles, renderLgFour, openView, viewOpen, callsHTML, hiddenHTML, showResult, homeRings } from './lg-ui.js'; // QK Longevity preview: four results (21 Dec 2026, default off) // Gut health row (18 Dec 2026)
 
 let X = null;
 const $ = q => document.querySelector(q);
@@ -94,7 +94,7 @@ const ORDER = Object.keys(TILE);
 export function assessments(S, tiles, four) {
   const rows = LH.records(tiles, S).filter(r => !(four && r.id === 'fitage')).map(r => (r.id === 'fitage' ? { ...r, id: 'fit' } : r)), genes = tiles.find(t => t.id === 'genes');
   if (genes) rows.push({ id: 'genes', bio: 'genes', label: genes.title, go: genes.go });
-  if (four) { rows.push({ id: 'fit', label: 'Fitness', act: 'fit' }, { id: 'met', label: 'Metabolic health', act: 'met' }, { id: 'organs', label: 'Organs and your blood results', act: 'organs' }, { id: 'six', label: 'Your six months', act: 'six' }); if (physOn()) rows.push({ id: 'phys', label: 'Movement: a short physical check', act: 'phys' }); }
+  if (four) { rows.push({ id: 'fit', label: 'Fitness', act: 'fit' }, { id: 'met', label: 'Metabolic health', act: 'met' }, ...extraTiles(S)); if (physOn()) rows.push({ id: 'phys', label: 'Movement: a short physical check', act: 'phys' }); }
   return rows.filter(r => TILE[r.id]).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 }
 const assessHTML = r => { // A saved urgent eye or ear answer keeps its own reviewed words on the tile (js/lghome.js), never just "Worth a look".

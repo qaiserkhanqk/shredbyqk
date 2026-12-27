@@ -5,6 +5,7 @@ import * as P from './lg-six.js';
 import { activityGate } from './activity-gate.js';
 import { monthReview } from './lg-month.js';
 import { fmtDay } from './fit-ui-parts.js';
+import { readLgFlags } from './lg-flags.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let U = fresh();
@@ -39,8 +40,10 @@ function reviewHTML(S, st, c, off) {
     <fieldset class="lg4-fs fq"><legend>What next?</legend>${radios('sixNext', opts)}</fieldset>${say()}
     <button type="button" class="cta" data-six="review">Save</button>`;
 }
+const delHTML = () => (U.ask ? '<p class="small" role="alert" style="margin:0">Delete this plan and its reviews? This cannot be undone.</p><div class="btn-row"><button type="button" class="ghost" data-six="delete2">Delete</button><button type="button" class="linkbtn" data-six="cancel">Keep it</button></div>' : '<button type="button" class="linkbtn" data-six="delete">Delete this plan</button>');
 /** The panel. Something urgent: only that, with no plan question beside it. */
-export function html(S, { now, tz, m = null } = {}) {
+export function html(S, { now, tz, m = null, on = readLgFlags().sixMonths } = {}) {
+  if (!on) return `<h2 class="display h2">Your six months</h2><p style="margin:0" id="sixSwitchedOff">This is switched off for now.</p>${P.plan(S) ? delHTML() : ''}`; // deletion always stays
   if (m?.next?.suppressReassurance) return `<p id="sixHeld" style="margin:0"><b>${esc(m.next.why || 'Something needs attention first.')}</b></p><p class="small" style="margin:0">Your plan is saved and waits.</p>`;
   let gate = null; try { gate = activityGate(S, { now, tz }); } catch { gate = null; }
   const off = !gate || !gate.exercise, st = P.status(S, { now, tz }), done = st?.state === 'done';
@@ -56,11 +59,12 @@ export function html(S, { now, tz, m = null } = {}) {
         : `<b>${esc(st.theme)}</b><p style="margin:0" id="sixDoNow">${esc(g.behaviour)}</p>${st.nextDue ? `<p class="muted small" id="sixNextDay" style="margin:0"><span>Next look:</span> ${esc(fmtDay(st.nextDue))}</p>` : ''}${line('sixWin', 'What improved.', month?.win)}${line('sixWatch', 'To keep an eye on.', month?.watch)}`;
   return `<h2 class="display h2">${esc(goalName(g))}</h2>${dots(st.marks)}${wait}${body}
     ${done ? '' : `<div class="btn-row">${st.state === 'on' ? '<button type="button" class="linkbtn" data-six="pause">Take a break</button><button type="button" class="linkbtn" data-six="change">Change my goal</button>' : ''}</div>`}
-    ${U.ask ? '<p class="small" role="alert" style="margin:0">Delete this plan and its reviews? This cannot be undone.</p><div class="btn-row"><button type="button" class="ghost" data-six="delete2">Delete</button><button type="button" class="linkbtn" data-six="cancel">Keep it</button></div>' : '<button type="button" class="linkbtn" data-six="delete">Delete this plan</button>'}`;
+    ${delHTML()}`;
 }
 /** Taps. Returns true when the tap was for this panel. */
 export function click(host, b, { S, save, rerender, now = Date.now(), tz }) {
   const act = b?.dataset?.six; if (!act) return false;
+  if (!readLgFlags().sixMonths && !['delete', 'delete2', 'cancel'].includes(act)) return true; // switched off: only deletion works
   const pick = n => host.querySelector(`[name="${n}"]:checked`)?.value || null, val = id => host.querySelector('#' + id)?.value || '', at = { now, tz };
   const form = () => ({ goal: U.goal, own: val('sixOwn'), behaviour: val('sixDo'), rating: +pick('sixRate') || null });
   const finish = r => { if (r.ok) { U = fresh(); save(); } else U.msg = { goal: 'Pick one first.', own: 'Write your goal first.', behaviour: 'Write one small thing first.', next: 'Pick what is next.', 'not-due': 'This review has already moved on.' }[r.reason] || ''; rerender(); return true; };

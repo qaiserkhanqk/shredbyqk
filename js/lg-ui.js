@@ -318,7 +318,9 @@ function recDetail(m) {
 /* -------------------------------------------------------------------- render -------------------------------------------------------------------- */
 /** Open one part from outside the panel (the page's one leading action, js/lg-lead.js). */
 let homeward = false; // opened from a ring on Home: Back returns there
-export function openView(v, { home = false } = {}) { homeward = home; view = ['bio', 'fit', 'met', 'rec', 'phys', 'six', 'organs'].includes(v) ? v : 'overview'; if (view === 'phys') PHYS.reset(); SIX.reset(); }
+export function openView(v, { home = false } = {}) { homeward = home; view = ['bio', 'fit', 'met', 'rec', 'phys', 'six', 'organs'].includes(v) && !(v === 'organs' && !readLgFlags().organList) ? v : 'overview'; if (view === 'phys') PHYS.reset(); SIX.reset(); }
+/** The Organs and Six months tiles, each with its own switch. A saved plan keeps its tile when switched off, so it can be deleted. */
+export function extraTiles(S, f = readLgFlags()) { return [...(f.organList ? [{ id: 'organs', label: 'Organs and your blood results', act: 'organs' }] : []), ...(f.sixMonths || S?.lg?.six ? [{ id: 'six', label: 'Your six months', act: 'six' }] : [])]; }
 export const viewOpen = () => view !== 'overview';
 export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Date.now(), tz, lead = null, onDraw = () => {}, camera = null } = {}) {
   if (!host) return;

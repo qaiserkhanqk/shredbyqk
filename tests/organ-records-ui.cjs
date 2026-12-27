@@ -43,26 +43,30 @@ const path = require('node:path');
         const S = { sessions: [], longevity: { get bloods() { window.readCount++; return [row]; } } };
         openAnatomy({ feature: 'gut', organ: 'liver' }, { S, large: true, reduced: true, fetchFn: async () => { throw Error('offline'); } });
       });
-      const fold = page.locator('[data-av-records]'), key = fold.locator('summary');
+      const fold = page.locator('[data-av-records]'), key = fold.locator('summary').first(); // the outer row: each test now has its own fold inside
       assert.equal(await key.isVisible(), true);
       assert.equal(await page.evaluate(() => window.readCount), 0);
       await key.click();
-      await fold.locator('p').waitFor();
+      // 27 Dec 2026, deliberate change (six-month Twin brief, section 2): the fold now shows the same text as the Organs
+      // screen, with the trend, corrections and each result's own ID, so rows are [data-otest] and dates read as days.
+      // The privacy checks (read only when asked, cleared on closing and in the report view, no markup) are unchanged.
+      const row = fold.locator('[data-otest]');
+      await row.waitFor();
       const txt = await fold.textContent();
-      assert.match(txt, /LDL cholesterol · <=118 mg\/dL/);
-      assert.match(txt, /2025-12-12 · Confirmed report/);
+      assert.match(txt, /LDL cholesterol\s+<=118 mg\/dL/);
+      assert.match(txt, /12 Dec[^·]*· Confirmed report/);
       assert.ok(!txt.includes('travels in the blood'));
       assert.equal(await fold.locator('img').count(), 0);
       assert.equal(await page.evaluate(() => !!window.injected), false);
       await key.click();
-      await fold.locator('p').waitFor({ state: 'detached' });
+      await row.waitFor({ state: 'detached' });
       await key.click();
-      await fold.locator('p').waitFor();
+      await row.waitFor();
       await page.click('[data-av=report]');
       assert.equal(await fold.count(), 0);
       assert.ok(!(await page.textContent('.av-info')).includes('118 mg/dL'));
       await page.click('[data-av=report]');
-      assert.equal(await fold.locator('p').count(), 0);
+      assert.equal(await row.count(), 0);
       await page.click('.av-tools > summary');
       await page.click('[data-id="organ:kidneys"]');
       await key.click();
