@@ -152,7 +152,9 @@ const placeNamed = (name, query) => {
 // not a whole serving on the side. It comes back as "didn't catch", as it did before these fruits had their own entry.
 const FLAVOURED = new Set(['juice', 'icecream', 'cake', 'halwa', 'kulfi', 'jam', 'jelly', 'syrup']);
 const NUT_DISH = new Set(['badam', 'kaju', 'pista', 'akhrot', 'shinay', 'chilgoza', 'moongphali']);
-const isFlavour = (id, rest) => (DISH[id]?.kind === 'fruit' || NUT_DISH.has(id)) && FLAVOURED.has(rest.find(x => !['ka', 'ki', 'ke', 'wala', 'wali', 'flavour', 'flavor'].includes(x)));
+// "malai kofta", "malai karahi": malai describes the dish; it is not a bowl of clotted cream beside it.
+const CREAMY = new Set(['kofta', 'kofte', 'koftay', 'karahi', 'handi', 'kebab', 'kabab', 'qeema', 'fish', 'paneer', 'broccoli', 'khaja', 'gosht', 'salan', 'korma', 'qorma', 'prawn', 'jhinga']);
+const isFlavour = (id, rest) => (id === 'malai_balai' && CREAMY.has(rest[0])) || (DISH[id]?.kind === 'fruit' || NUT_DISH.has(id)) && FLAVOURED.has(rest.find(x => !['ka', 'ki', 'ke', 'wala', 'wali', 'flavour', 'flavor'].includes(x)));
 /** One phrase's words → a dish (or a place's menu item), or null. Tries splitting and dropping words. */
 function match(qw, depth = 0) {
   if (!qw.length) return null;
