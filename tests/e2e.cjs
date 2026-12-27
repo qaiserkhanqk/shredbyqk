@@ -669,7 +669,9 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.evaluate(() => { window.__shredLabTrials = 3; window.__shredLabMaxWait = 250; window.__shredPvtSeconds = 2; window.__shredEdgeSeconds = 3; window.__shredNbackBlocks = 1; });
   await tap('[data-brain=pvt]');
   check('alertness check: says what it is and that it measures, not trains', /sleep researchers/.test(await p.textContent('#pvIntro')) && /does not train/.test(await p.textContent('#pvIntro')) && /morning/.test(await p.textContent('#pvIntro')));
-  await p.click('[data-pv="180"]'); await p.click('#pvPad'); // a tap before the counter starts
+  // 27 Dec 2026: both taps in one go from inside the page. The wait is at most 250 ms here, and on a busy Mac the second
+  // click could arrive after the counter had started, which is an ordinary tap. The checks below are unchanged.
+  await p.evaluate(() => { document.querySelector('[data-pv="180"]').click(); const pad = document.querySelector('#pvPad'); pad.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, isPrimary: true })); pad.click(); }); // a tap before the counter starts
   check('alertness check: a tap before the counter is a false start', /False starts 1/.test(await p.textContent('#pvLine')), await p.textContent('#pvLine'));
   await p.waitForSelector('#pvPad.sig', { timeout: 8000 }); await p.waitForTimeout(120); await p.click('#pvPad');
   await p.waitForSelector('#pvFin', { timeout: 15000 });
