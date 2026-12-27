@@ -175,8 +175,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
       recent.push({ t: now, ...rgb }); while (recent.length > 2 && recent[0].t < now - 1.2) recent.shift();
       // Native app, before measuring: a burnt-out fingertip (red pinned at the top) can't show a pulse, so dim the
       // torch once and let the fingertip settle again under the softer light.
-      // Only once the camera part has answered: its first pictures can come before it says it sets the light itself (27 Dec 2026).
-      if (nat && torch && natInfo && !natInfo.auto && !dimmed && !samples.length && torchSaturated(recent)) {
+      if (nat && torch && !natInfo?.auto && !dimmed && !samples.length && torchSaturated(recent)) {
         dimmed = true; note(pn, 'torch dimmed', rgb);
         nat.torchLevel?.({ level: DIM_TORCH }).then?.(r => { if (natInfo) natInfo.torchLevel = r?.torchLevel; }).catch?.(() => {});
         if (fingerSince != null) { fingerSince = null; unlock(); }
@@ -271,7 +270,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
         // the fastest rate the phone has up to 120, and to 60 if the torch won't light; hr.js needs 55+ for HRV.
         const info = await nat.start({ fps: hrv ? HRV_NATIVE_FPS : 60 });
         if (done) { nat.stop().catch(() => {}); return; } // cancelled while the camera was starting
-        fps = Math.round(info?.fps || 0); torch = info?.torch !== false; natInfo = info || {}; $('#mLight').hidden = true; $('#mVideo').hidden = true;
+        fps = Math.round(info?.fps || 0); torch = info?.torch !== false; natInfo = info || null; $('#mLight').hidden = true; $('#mVideo').hidden = true;
         if (info?.lenses) $('#mRing').dataset.lenses = info.lenses;
         if (view === 'place') { view = ''; show('place'); }
         watchNoSignal(); // the clock starts once the camera is running

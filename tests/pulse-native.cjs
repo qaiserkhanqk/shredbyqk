@@ -148,6 +148,7 @@ function fakeNative() {
       check('no pulse: tap-along is offered for HRV too', await p.isVisible('#mTap'));
       await p.evaluate(() => { window.__pulse.kind = 'good'; }); const ok = await p.waitForSelector('#mResult:not([hidden])', { timeout: 25000 }).then(() => true).catch(() => false);
       check('then a pulse appears, same reading: finishes', ok, await p.textContent('#mStatus')); await p.evaluate(() => { const o = document.querySelector('#measure'); if (!o.hidden) (document.querySelector('#mResult').hidden ? document.querySelector('#mCancel') : document.querySelector('#mDone')).click(); }); }
+    await p.evaluate(() => { window.__pulse.dims = []; }); // 27 Dec 2026: an earlier part dims the light on purpose; count this reading only
     await watch(); r = await run('auto', '#vHr', 25000); { const w = await seen();
       check('new camera (finds the lens, sets the brightness): 118 read as 118', r.got && Math.abs(parseInt(r.value) - 118) <= 3, JSON.stringify({ value: r.value, status: r.status }));
       check('new camera: cover, hold, read, each once', JSON.stringify(w.views) === '["place","hold","read"]', JSON.stringify(w.views));
