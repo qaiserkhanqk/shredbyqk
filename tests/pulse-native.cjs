@@ -164,7 +164,19 @@ function fakeNative() {
     await p.evaluate(() => { window.__pulse.locks = 0; });
     r = await run('uncovered', '#vHrv', 9000);
     check('no fingertip: says to cover the flash and the lens beside it', !r.got && /lens/i.test(r.status) && /flash/i.test(r.status), r.status);
-    check('no fingertip: the heading says what to cover', /Cover the light/.test(r.head), r.head);
+    // 27 Dec 2026 (QK): "Cover the light" put the finger where nothing is read. The camera is the target, in words and drawing.
+    check('no fingertip: the heading says what to cover', /Cover this camera/.test(r.head), r.head);
+    for (const n of ['3', '2', '1']) {
+      const d = await p.evaluate(n => { const q = s => document.querySelector('#mRing ' + s), ring = document.querySelector('#mRing'), was = ring.dataset.lenses; ring.dataset.lenses = n;
+        const ov = document.querySelector('#measure'), live = document.querySelector('#mLive'), hid = [ov.hidden, live.hidden]; ov.hidden = live.hidden = false; // closed after the run: open it to measure
+        const f = q('.m-finger'); f.style.animation = 'none'; q('.m-aim').style.animation = 'none';
+        const box = e => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, l: b.left, r: b.right, t: b.top }; };
+        const aim = box(q('.m-aim')), fing = box(f.querySelector('rect')), light = box(q('.m-flash')), lens = [...document.querySelectorAll('#mRing .m-lens')].filter(e => getComputedStyle(e).display !== 'none').map(box);
+        f.style.animation = ''; q('.m-aim').style.animation = ''; if (was) ring.dataset.lenses = was; else delete ring.dataset.lenses;
+        [ov.hidden, live.hidden] = hid;
+        return { onLens: Math.min(...lens.map(l => Math.hypot(l.x - aim.x, l.y - aim.y))), inside: aim.x > fing.l && aim.x < fing.r && aim.y > fing.t, light: light.x > fing.l && light.x < fing.r && light.y >= fing.t - 1 }; }, n);
+      check(`drawing, ${n} camera(s): the ring sits on a camera, and the finger covers it and touches the light`, d.onLens < 2 && d.inside && d.light, JSON.stringify(d));
+    }
     check('no fingertip: the picture of the phone and its light is showing', r.view === 'place', r.view);
     check('exposure is not frozen while no fingertip is on', r.st.locks === 0, `locks ${r.st.locks}`);
 
