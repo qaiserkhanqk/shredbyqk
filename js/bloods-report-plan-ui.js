@@ -21,7 +21,7 @@ function itemHTML(i, open) {
     ${i.cautions.map(c => `<p class="small" style="margin:4px 0 0" data-brpcaution>${esc(c)}</p>`).join('')}
     ${levers}
     <p class="small" style="margin:6px 0 0" data-brpretest>${esc(i.retest.text)}</p>
-    ${n ? `<p class="muted small" style="margin:2px 0 0" data-brpreview>${esc(i.review.text)}</p>` : ''}
+    ${n && i.review.text ? `<p class="muted small" style="margin:2px 0 0" data-brpreview>${esc(i.review.text)}</p>` : ''}
     ${why || src ? `<details class="more-list"><summary data-srcs>Why and sources</summary><ul class="bp-list">${why}${src}</ul></details>` : ''}
   </details>`;
 }

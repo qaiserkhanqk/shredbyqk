@@ -1,9 +1,11 @@
 // "Your plan from this report" (js/bloods-report-plan.js, js/bloods-guards.js) and the sign-off pack
 // (docs/clinical-review/bloods.md). Run: TZ=Asia/Dubai node tests/bloods-report-plan.test.mjs
+// 27 Dec 2026, deliberate: blood results may now change the plan (js/bloods-switch.js). This file keeps testing the switched-off
+// app through tests/helpers/bloods-off.mjs, with every assertion unchanged. The switched-on app: tests/bloods-switch.test.mjs.
 import fs from 'node:fs';
-import * as RP from '../js/bloods-report-plan.js';
+import { RPOFF as RP } from './helpers/bloods-off.mjs';
 import * as G from '../js/bloods-guards.js';
-import * as BP from '../js/bloodsplan.js';
+import * as BP from './helpers/bloods-off.mjs';
 import * as B from '../js/bloods.js';
 import { RULES, RULE_REVIEW, ruleApproved } from '../js/bloods-rules.js';
 import { reportPlanHTML } from '../js/bloods-report-plan-ui.js';

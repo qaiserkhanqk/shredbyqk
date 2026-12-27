@@ -267,6 +267,7 @@ const SHELL = [
   'js/bioscan-ui.js',
   'js/bloods-rules.js',
   'js/bloods-guards.js',
+  'js/bloods-switch.js',
   'js/skin-rules.js',
   'js/genes.js',
   'js/genes-ui.js',

@@ -20,9 +20,12 @@ Generated from the code by \`tools/clinical-review-bloods.mjs\`. Do not edit by 
 The app reads a member's blood report and compares each result with **the range printed by their own lab**.
 For a result outside that range it can suggest changes to food, training, movement, and recovery and sleep.
 
-Today **none of these suggestions changes a member's plan**. They are shown as ideas to discuss with a doctor or dietitian.
-A suggestion joins the plan only when its rule has a named reviewer in the register \`REVIEWED\` in \`js/bloods-rules.js\`.
-That register is empty. Only a real, named review may fill it: \`{ by: 'name, registration', on: 'date' }\` per rule id.
+Since 27 December 2026 the member can add some of these suggestions to their plan. The owner switched this on in
+\`js/bloods-switch.js\`; QK states signed pages are held offline. Setting \`on: false\` there turns all of it off.
+What was checked first, and which ideas were left off and why, is in \`docs/clinical-review/bloods-switch.md\`.
+
+This sheet's own register, \`REVIEWED\` in \`js/bloods-rules.js\`, is a separate thing and is empty.
+Only a real, named review may fill it: \`{ by: 'name, registration', on: 'date' }\` per rule id.
 
 What stays on whatever you decide (safer by default):
 - A result far outside range shows "see your doctor soon" and stops any training increase for ${HOLD_DAYS} days, or until the member says a doctor has seen it.

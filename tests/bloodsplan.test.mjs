@@ -1,7 +1,9 @@
 // Bloods plan (js/bloodsplan.js + js/bloods-rules.js): bands per marker, doctor-only markers, the urgent hold, Undo,
 // retest removal, coach edits, food preferences into the diet plan, training into sessions, the sign-up reminder
 // (day 7, weekly, snooze 4 weeks, stop; no cap since 10 Dec 2026) and the wording rules. Run: node tests/bloodsplan.test.mjs
-import * as BP from '../js/bloodsplan.js';
+// 27 Dec 2026, deliberate: blood results may now change the plan (js/bloods-switch.js). This file keeps testing the switched-off
+// app through tests/helpers/bloods-off.mjs, with every assertion unchanged. The switched-on app: tests/bloods-switch.test.mjs.
+import * as BP from './helpers/bloods-off.mjs';
 import * as B from '../js/bloods.js';
 import { RULES, RULE, dishFits } from '../js/bloods-rules.js';
 import { LIB } from '../js/library.js';

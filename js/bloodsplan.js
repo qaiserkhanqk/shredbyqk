@@ -18,15 +18,16 @@
 // Wording: patterns, never causes; never a diagnosis or a treatment; supplements are "talk to your doctor".
 // Pure (no DOM); tests/bloodsplan.test.mjs.
 import * as B from './bloods.js';
-import { RULES, RULE, RETEST_WEEKS, HOLD_DAYS, NUDGE, dishFits, RULES_REVIEW, ruleApproved } from './bloods-rules.js';
+import { RULES, RULE, RETEST_WEEKS, HOLD_DAYS, NUDGE, dishFits, RULES_REVIEW } from './bloods-rules.js';
+import { BLOOD_PLAN_SWITCH, isOn, leftOff, agreedMark, switchAllows } from './bloods-switch.js'; // the one on/off switch (27 Dec 2026)
 import * as BT from './bloods-tests.js';
 import { daysFor, usable, NOTE_PREFIX } from './weaklinks.js';
-import { effectsFor } from './bloods-context.js'; // the sample's own context can hold a change (23 Dec 2026, build 2)
+import { effectsFor, redCellFlag, keyOf as drawKeyOf } from './bloods-context.js'; // the sample's own context can hold a change (23 Dec 2026, build 2)
 import { lifeStage } from './lifestage.js'; // the one life-stage answer (23 Dec 2026, female brief)
 import { healthFlagsOf } from './health-profile.js';
 import { setUrgent, clearUrgent, urgentOpen } from './exercise-safety.js'; // 25 Dec 2026: the one neutral urgent-finding record the activity gate reads
 import { bloodsMinor } from './bloods-age.js'; // under-18s: no plan idea from an adult rule (25 Dec 2026); urgent results and holds are untouched
-import { syncHeld } from './bloods-guards.js'; // declared conditions hold a suggestion behind "ask first" (23 Dec 2026)
+import { syncHeld, guardFlags, holdFor, guardText } from './bloods-guards.js'; // declared conditions hold a suggestion behind "ask first" (23 Dec 2026)
 
 const DAY = 864e5, WEEK = 7 * DAY;
 export const CARD_MAX = 10;
@@ -151,7 +152,7 @@ export function freshLatest(S, markerId, now = Date.now()) {
   const xs = logOf(S, now).filter(e => e.id === markerId).sort(B.byTime), e = xs[xs.length - 1] || null;
   return e && now - e.at <= STALE_DAYS * DAY ? e : null;
 }
-const sigOf = (e, stale) => JSON.stringify([e.id, e.at, e.si, e.unit || null, e.lo ?? null, e.hi ?? null, !!stale]);
+const sigOf = (e, stale, sw) => JSON.stringify([...(isOn(sw) ? [agreedMark(sw)] : []), e.id, e.at, e.si, e.unit || null, e.lo ?? null, e.hi ?? null, !!stale]);
 /* ---------- 25 Dec 2026 (Digital Twin brief 07.01): urgent results and the one activity gate ---------- */
 /** What the health profile adds to a result's reading: a declared diabetes or glucose-lowering medicine. */
 export const urgentContext = S => B.resultContext(S);
@@ -206,8 +207,9 @@ export function syncRenalReview(S, now = Date.now()) {
   else if (p.renalReview) delete p.renalReview;
   return !!e;
 }
-export function update(S, now = Date.now()) {
+export function update(S, now = Date.now(), { sw = BLOOD_PLAN_SWITCH } = {}) {
   const w = ensure(S), log = logOf(S, now), sex = sexOf(S);
+  if (isOn(sw)) askAgain(w, sw);
   syncBloodsUrgent(S, now);
   syncRenalReview(S, now);
   const card = { id: `bp_${now}`, at: now, day: null, added: [], kept: [], removed: [], doctor: [], urgent: [] };
@@ -229,14 +231,15 @@ export function update(S, now = Date.now()) {
     // The cache key is the whole result (value, unit, lab range) plus whether it is over a year old, so a corrected range
     // or the passing of time re-evaluates: retained state always equals a fresh evaluation (13 Dec 2026 review, clinical.md
     // correction and aging).
-    const stale = now - e.at > STALE_DAYS * DAY, sig = sigOf(e, stale);
+    const stale = now - e.at > STALE_DAYS * DAY, sig = sigOf(e, stale, sw);
     const seen = w.markers[rule.id]; if (seen && seen.sig === sig) continue;
     const b = band(rule, e, sex), why = whyText(rule, e, b.range, prev);
     // Urgent values still reach the doctor route even when old; everything else waits for a fresh result.
     const what0 = actionsFor(rule, b, sex), what = stale && what0.kind !== 'urgent' ? { kind: 'stale', actions: [] } : what0;
     card.day = Math.max(card.day || 0, e.at);
     const mine = Object.values(w.changes).filter(c => c.rule === rule.id);
-    const want = what.kind === 'plan' ? what.actions : [], wantKeys = new Set(want.map(a => keyOf(rule.id, a.id)));
+    const want = (what.kind === 'plan' ? what.actions : []).filter(a => !(isOn(sw) && a.area !== 'nudge' && !switchAllows(rule.id, a.id, sw))), // ideas left off are not suggested
+       wantKeys = new Set(want.map(a => keyOf(rule.id, a.id)));
     // Out: everything this rule had that the new band doesn't ask for.
     const gone = mine.filter(c => !wantKeys.has(c.key));
     for (const c of gone) delete w.changes[c.key];
@@ -261,6 +264,7 @@ export function update(S, now = Date.now()) {
     w.markers[rule.id] = { band: b.band, side: b.side, sampleAt: e.at, si: e.si, unit: e.unit, id: e.id, retestAt, why, sig, ...(stale ? { stale: true } : {}) };
   }
   syncHeld(S, w, c => { const e = RULE[c.rule] && latestFor(RULE[c.rule], log).last, fx = e ? effectsFor(S, e) : null; return !!fx && (fx.gate || !!fx.hold); }); // 23 Dec 2026: a declared condition or medicine holds a change behind "ask your doctor first"
+  if (isOn(sw)) syncWaits(S, w, now); else for (const c of Object.values(w.changes)) delete c.wait;
   if (!card.added.length && !card.removed.length && !card.doctor.length && !card.urgent.length) return null;
   remember(w, card, now); // 14 Dec 2026 5/5 work (bloods): the dated "what changed in your plan" record
   // One card per upload: results saved on the same sample day join the card that is still open.
@@ -269,6 +273,52 @@ export function update(S, now = Date.now()) {
   w.cards.push(card); w.cards = w.cards.slice(-CARD_MAX);
   return card;
 }
+/* ---------- 2a. What the switch adds (27 Dec 2026, js/bloods-switch.js) ---------- */
+// While the switch was off, "accept" meant "keep as a note, my plan stays as it is". Those answers are not agreement to
+// a change, so they are asked once more. A lighter day the member chose herself (by: 'person') is left alone.
+function askAgain(w, sw) {
+  for (const c of Object.values(w.changes)) if (c.area !== 'nudge' && !c.pending && !c.coachRemoved && c.by !== 'person' && c.agreed !== agreedMark(sw)) { c.pending = true; delete c.acceptedAt; }
+}
+/** Reasons a change waits that are about the results or a missing answer, not a declared condition. */
+export const WAITS = Object.freeze({
+  health: 'Tell us about any health conditions or medicines first, in your profile.',
+  disagree: 'Two of your results do not agree. Ask your doctor which one to go by.',
+  redcell: 'Your red blood cell results can throw HbA1c off. Ask your doctor which sugar test to go by.',
+  limit: 'The report gives a limit, not an exact number. Ask your doctor about it.',
+});
+export const DISAGREE_DAYS = 30; // [J] HbA1c and fasting glucose taken this close together should tell the same story
+const saidHealth = S => healthFlagsOf(S).size > 0 || S?.food?.supp?.confirmedNone === true || S?.profile?.healthConfirmedNone === true;
+/** Lighter, more careful changes: these never wait for the health questions and stay on during an urgent hold. */
+export const CAREFUL = Object.freeze(['lighterDay', 'deloadCheck', 'watchFatigue', 'sleepUp']);
+function waitFor(S, c, log, sex) {
+  const rule = RULE[c.rule], e = rule && latestFor(rule, log).last; if (!e) return null;
+  if (!CAREFUL.includes(c.action) && !saidHealth(S)) return 'health';
+  if ((e.q === '<' && c.side === 'high') || (e.q === '>' && c.side === 'low')) return 'limit'; // "<5" may be well inside the range
+  if (c.rule === 'hba1c' || c.rule === 'glucose') {
+    const other = latestFor(RULE[c.rule === 'hba1c' ? 'glucose' : 'hba1c'], log).last;
+    if (other && Math.abs(other.at - e.at) <= DISAGREE_DAYS * DAY) { const b = band(RULE[other.id], other, sex); if (b.band !== 'none' && !(['out', 'urgent'].includes(b.band) && b.side === 'high')) return 'disagree'; }
+  }
+  if (c.rule === 'hba1c') {
+    const hb = latestFor(RULE.hb, log).last;
+    if (redCellFlag(S, drawKeyOf(e)) || (hb && ['out', 'urgent'].includes(band(RULE.hb, hb, sex).band))) return 'redcell';
+  }
+  return null;
+}
+/** The one line saying what a change waits for, or null. */
+export const waitText = c => (c?.held ? guardText(c.held) : c?.wait ? WAITS[c.wait] || null : null);
+function syncWaits(S, w, now) {
+  const log = logOf(S, now), sex = sexOf(S);
+  for (const c of Object.values(w.changes)) { if (c.area === 'nudge') continue; const why = waitFor(S, c, log, sex); if (why) c.wait = why; else delete c.wait; }
+}
+/**
+ * May this accepted change act on the plan now? The default answer to every "approved?" question in this file, so the
+ * switch, the left-off list, the member's own agreement, the waits above and an urgent hold are all read in one place.
+ * Called with only (rule, action) it answers for the idea itself.
+ */
+export const allowedBy = (sw = BLOOD_PLAN_SWITCH) => (rule, action, c = null, w = null) => switchAllows(rule, action, sw)
+  && (!c || c.pending || c.agreed === agreedMark(sw)) && !c?.wait
+  && !(w && !CAREFUL.includes(action) && holdActive(w)); // an open urgent result: nothing new is added until a doctor has seen it
+const allowed = allowedBy();
 /** Undo one change: out of the plan now, and not back for this result (a newer report can bring it back). */
 export function undo(S, key) {
   const w = ensure(S), c = w.changes[key]; if (!c) return false;
@@ -302,25 +352,30 @@ export function extraction(e) {
   if (e?.lo == null && e?.hi == null) notes.push('no lab range saved');
   return { via: e?.via || null, text: notes.length ? `${how}; ${notes.join('; ')}.` : `${how}.`, exact: !e?.q, labRange: e?.lo != null || e?.hi != null };
 }
+/** What the preview says while the switch is on: no claim about who has read the rules. */
+export const PLAN_LINE = Object.freeze({ status: 'on', text: 'Coaching ideas, not medical advice.' });
 /**
  * The one plan preview, or null when nothing is waiting.
  * @returns { id, review, groups: [{ id, label, items: [{ id, text, keys, reasons, perWeek, maxPerWeek }], none }],
  *   doctor: [string], sources: [{ rule, name, value, unit, date, range, extraction }], count }
  */
-export function preview(S, { approved = ruleApproved } = {}) {
-  if (typeof approved !== 'function') approved = ruleApproved;
+export function preview(S, { approved = allowed } = {}) {
+  if (typeof approved !== 'function') approved = allowed;
   if (bloodsMinor(S?.profile)) return null; // under 18: no plan preview from adult rules
   const w = S?.bloodPlan, waiting = pendingChanges(w); if (!waiting.length) return null;
   const log = logOf(S), sex = sexOf(S), items = new Map();
   for (const c of waiting) {
     const d = domainOf(c); if (!d) continue;
-    const id = `${d}:${c.action}`, it = items.get(id) || { id, domain: d, action: c.action, text: c.text, keys: [], reasons: [], rules: [], perWeek: null, maxPerWeek: null, infoOnly: false };
-    if (!approved(c.rule)) it.infoOnly = true; // one unreviewed rule behind a line is enough: it stays a note
+    const id = `${d}:${c.action}`, it = items.get(id) || { id, domain: d, action: c.action, text: c.text, keys: [], reasons: [], rules: [], perWeek: null, maxPerWeek: null, infoOnly: false, ready: 0, waits: [] };
+    const stop = waitText(c);
+    if (!stop) it.ready++; else if (!it.waits.includes(stop)) it.waits.push(stop);
+    if (!approved(c.rule, c.action)) it.infoOnly = true; // one unreviewed rule behind a line is enough: it stays a note
     it.keys.push(c.key); if (!it.reasons.includes(c.why)) it.reasons.push(c.why); if (!it.rules.includes(c.rule)) it.rules.push(c.rule);
     // The same session asked for by several results is still one session (forSession applies it once): the largest ask.
     if (c.perWeek) it.perWeek = it.maxPerWeek = Math.max(it.perWeek || 0, c.perWeek);
     items.set(id, it);
   }
+  for (const it of items.values()) { if (!it.ready) it.infoOnly = true; else it.waits = []; } // held or waiting behind every result: it changes nothing yet
   const groups = DOMAINS.map(g => ({ id: g.id, label: g.label, items: [...items.values()].filter(i => i.domain === g.id), none: g.none }));
   const ruleIds = [...new Set(waiting.map(c => c.rule))];
   const doctor = [...new Set(active(w).filter(c => c.area === 'nudge' && ruleIds.includes(c.rule)).map(c => c.text))];
@@ -332,7 +387,7 @@ export function preview(S, { approved = ruleApproved } = {}) {
   }).filter(Boolean);
   const keys = waiting.map(c => c.key).sort();
   const all = [...items.values()];
-  return { id: `bpp_${keys.join('|')}`, review: RULES_REVIEW, groups, doctor, sources, count: items.size, keys, infoOnly: all.length > 0 && all.every(i => i.infoOnly) };
+  return { id: `bpp_${keys.join('|')}`, review: isOn() && approved === allowed ? PLAN_LINE : RULES_REVIEW, groups, doctor, sources, count: items.size, keys, infoOnly: all.length > 0 && all.every(i => i.infoOnly) };
 }
 /**
  * The person's answer to the preview. how: 'accept' (the keys she kept ticked), 'decline' (the keys), with optional
@@ -349,7 +404,8 @@ export function decide(S, how, keys = null, edits = {}, now = Date.now()) {
     if (how === 'accept') {
       const pw = edits?.perWeek?.[c.action];
       if (c.area === 'training' && pw != null && +pw >= 1 && +pw <= (c.perWeek || 1)) c.perWeek = Math.round(+pw);
-      delete c.pending; c.acceptedAt = now; out.accepted.push(c.key); lines.push({ kind: 'added', rule: c.rule, text: c.text, why: c.why });
+      delete c.pending; c.acceptedAt = now; if (isOn()) c.agreed = agreedMark(); // agreed to a change, not just to a note
+      out.accepted.push(c.key); lines.push({ kind: 'added', rule: c.rule, text: c.text, why: c.why });
     } else if (how === 'decline') {
       delete w.changes[c.key]; w.undone[c.key] = c.sampleAt; out.declined.push(c.key); lines.push({ kind: 'declined', rule: c.rule, text: c.text, why: c.why });
     }
@@ -367,9 +423,9 @@ export const active = w => Object.values(w?.changes || {}).filter(c => !c.coachR
  * (js/bloods-rules.js RULE_REVIEW; 22 Dec 2026, one-phone brief §4). Everything that alters a session, the meal order
  * or today's notes reads this, never active(). `approved` can be passed by a test to exercise the mechanics.
  */
-export const applied = (w, approved = ruleApproved) => active(w).filter(c => approved(c.rule) && !c.held); // held: js/bloods-guards.js
+export const applied = (w, approved = allowed) => active(w).filter(c => approved(c.rule, c.action, c, w) && !c.held); // held: js/bloods-guards.js
 /** Accepted suggestions kept as notes only: their rule has no recorded review, so they change nothing. */
-export const notesOnly = (w, approved = ruleApproved) => active(w).filter(c => c.area !== 'nudge' && (!approved(c.rule) || c.held));
+export const notesOnly = (w, approved = allowed) => active(w).filter(c => c.area !== 'nudge' && (!approved(c.rule, c.action, c, w) || c.held));
 /** Changes proposed from results and not yet accepted or declined (the plan preview). */
 export const pendingChanges = w => Object.values(w?.changes || {}).filter(c => c.pending && !c.coachRemoved);
 export const changeText = c => c.coachNote ? `${c.text}. Your coach: ${c.coachNote}` : c.text;
@@ -379,11 +435,12 @@ export const changeText = c => c.coachNote ? `${c.text}. Your coach: ${c.coachNo
  * @returns { prefer: Set<dietplan food id>, less: Set, dishes: [dish id], avoid: [dish id], tips: [string] }
  * Dishes are filtered by their diet (js/dietplan.js DIETS); `has` says which dish ids exist in the food list.
  */
-export function foodBias(S, { diet, has = () => true, approved = ruleApproved } = {}) {
+export function foodBias(S, { diet, has = () => true, approved = allowed } = {}) {
   const d = diet || S?.food?.planAnswers?.diet || S?.profile?.diet || 'all', out = { prefer: new Set(), less: new Set(), dishes: [], avoid: [], tips: [] };
   if (bloodsMinor(S?.profile)) return out; // under 18: blood results do not re-order meals
+  const flags = guardFlags(S); // read again now: a condition added since the last update holds at once
   for (const c of applied(S?.bloodPlan, approved)) {
-    if (c.area !== 'food') continue;
+    if (c.area !== 'food' || holdFor(flags, c.rule, c.action)) continue;
     const a = RULE[c.rule] && [...(RULE[c.rule][c.side]?.borderline || []), ...(RULE[c.rule][c.side]?.out || [])].find(x => x.id === c.action); if (!a) continue;
     a.prefer.forEach(x => out.prefer.add(x)); a.less.forEach(x => out.less.add(x));
     for (const x of a.dishes) if (has(x) && dishFits(x, d)) (a.less.length ? out.avoid : out.dishes).push(x);
@@ -418,7 +475,7 @@ export const CARDIO_NOTE = `${NOTE_PREFIX}easy cardio · from your bloods plan`;
 export function forSession(items, state, lib, ctx = {}) {
   const res = { items: (items || []).map(it => it.slice()), lighter: false, cardio: null, notes: [] };
   if (!items?.length || ctx.rehabPaused) return res;
-  const ch = applied(state, typeof ctx.approved === 'function' ? ctx.approved : ruleApproved).filter(c => c.area === 'training'), n = Math.max(1, ctx.planLen || 1), day = (ctx.dayIndex || 0) % n;
+  const ch = applied(state, typeof ctx.approved === 'function' ? ctx.approved : allowed).filter(c => c.area === 'training'), n = Math.max(1, ctx.planLen || 1), day = (ctx.dayIndex || 0) % n;
   const on = c => daysFor({ perWeek: c.perWeek || 1, startIndex: (c.startIndex || 0) + (c.kind === 'easyCardio' ? 1 : 0) }, n).includes(day);
   // Lighter day (low iron) or a deload check (raised CRP): one set fewer on the extras, never the first two lifts.
   const light = ch.find(c => (c.kind === 'lighterDay' || c.kind === 'deloadCheck') && on(c));
@@ -438,7 +495,7 @@ export function forSession(items, state, lib, ctx = {}) {
   return res;
 }
 /** Recovery and nudge lines for today (the workout card). */
-export function todayNotes(state, approved = ruleApproved) {
+export function todayNotes(state, approved = allowed) {
   const seen = new Set();
   return applied(state, approved).filter(c => c.area === 'recovery' && !seen.has(c.action) && seen.add(c.action)).map(changeText);
 }
