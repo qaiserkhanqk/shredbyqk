@@ -145,7 +145,8 @@ const FLAGS = JSON.stringify({ clubResponses: true, planTest: true, changeReview
     check('Home drew with no community request and no community card on it', sent.length === before && !(await p.$('#today #clubCard')) && !(await p.evaluate(() => /Community/.test(document.querySelector('#today').innerText))));
     // What the app's own "I only have N minutes" sheet calls the full session: the community preview must say the same.
     await p.evaluate(() => window.__qkTimeToday(30)); await p.waitForTimeout(500);
-    const full = (await mine(p)).decision?.pending?.from?.minutes; await p.evaluate(() => document.querySelector('#rsheet [data-dt=keep]')?.click()); await p.waitForTimeout(400);
+    // 27 Dec 2026, deliberate: a preview is no longer saved (js/decision-ui.js hold), so the length is read from the sheet itself.
+    const full = +((await p.innerText('#rsheetBody')).match(/Now:\s*about (\d+) min/)?.[1] ?? NaN); await p.evaluate(() => document.querySelector('#rsheet [data-dt=keep]')?.click()); await p.waitForTimeout(400);
     check('the app\'s own shorter-session sheet gives a full length to compare with', full > 30, String(full));
     const n = { taps: 0 }; await openClub(sara, n);
     await shot(p, 'member-not-in-club');
@@ -232,7 +233,7 @@ const FLAGS = JSON.stringify({ clubResponses: true, planTest: true, changeReview
     const s = await sheet(p);
     check('offline: Community says it could not load, and the member\'s own route is one tap away', /Could not (load|reach)/.test(s), s);
     await p.evaluate(() => window.__qkTimeToday(20)); await p.waitForTimeout(600);
-    check('offline: the personal "I only have 20 minutes" preview still opens with no network', /20/.test(await p.evaluate(() => document.querySelector('#rsheetBody').innerText)) && !!(await mine(p)).decision?.pending);
+    check('offline: the personal "I only have 20 minutes" preview still opens with no network', /20/.test(await p.evaluate(() => document.querySelector('#rsheetBody').innerText)) && !!(await p.$('#rsheet [data-dt=accept]')) && !(await mine(p)).decision?.pending); // a preview is shown, never saved (27 Dec 2026)
     await p.evaluate(() => document.querySelector('#rsheet [data-dt=keep]')?.click()); await p.waitForTimeout(300);
     down = false;
     await openClub(ali); await tap(p, '#clubSheet [data-club^="see:"]'); await tap(p, '#clubSheet [data-club="mins:20"]');

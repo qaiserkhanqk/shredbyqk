@@ -11,6 +11,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
 (async () => {
   const b = await launch();
   const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  /* 27 Dec 2026, deliberate: since QK's simpler screens (26-27 Dec) these cards wait in a closed fold; the test opens the folds, as the others do. */
+  await c.addInitScript(() => { try { localStorage.setItem('qk_openfolds', '1'); } catch { /* opaque page */ } });
   await c.route('https://shred.local/**', r => { let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html'; const f = path.join(ROOT, u); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });
   await c.route(/supabase\.co|fonts\.(googleapis|gstatic)/, r => r.fulfill({ status: 200, body: '' }));
   const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -35,11 +37,13 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.reload(); await p.waitForTimeout(900); await go();
   check('last choice is remembered on this phone', await vis('#mindBrain .next-brain') && (await p.evaluate(() => localStorage.getItem('shred-mind-view'))) === 'brain');
   check('…and never put in synced state', !(await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('shred_qk_v1') || '{}')).includes('mind-view'))));
-  // The Home shortcut lands on Brain Optimisation even when Mental Health was last chosen.
+  // 27 Dec 2026, deliberate: since QK's simpler Home (26 Dec, index.html) the Peace and Brain shortcuts are not drawn there, as both
+  // have their own tab. So this checks that they stay away, and that Brain Optimisation opens from Mental Health in one tap.
   await p.click('.mind-seg [data-mindview=mental]'); await p.waitForTimeout(200);
   await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(400);
-  await p.click('#today [data-go=brain][data-mindview=brain]'); await p.waitForTimeout(700);
-  check('Home "Brain optimisation" opens Brain Optimisation', await vis('#mindBrain .next-brain'));
+  check('Home draws no second way into Mind', !(await vis('#today [data-go=brain][data-mindview=brain]')));
+  await go(); await p.click('.mind-seg [data-mindview=brain]'); await p.waitForTimeout(700);
+  check('Mind: one tap from Mental Health opens Brain Optimisation', await vis('#mindBrain .next-brain'));
   // Start the practice; Done for today then shows one result in context.
   await p.click('.next-brain .cta'); await p.waitForTimeout(400);
   check('Start opens the practice', await p.evaluate(() => { const o = document.querySelector('#brainPlay'); return !!o && !o.hidden; }));

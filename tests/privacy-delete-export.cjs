@@ -109,6 +109,10 @@ const LS = { shred_perflab_v1: JSON.stringify({ athletes: [{ id: 'a1', name: 'ZQ
     check('B: the file is named as a backup', /^shred-backup-\d{4}-\d\d-\d\d\.json$/.test(dl.suggestedFilename()), dl.suggestedFilename());
     const EXCEPT = ['_rev', '_parent', 'health', 'outside', 'burns', 'cloud'];
     const canon = v => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(k => [k, x[k]])) : x));
+    // 27 Dec 2026, deliberate (js/hormones.js withoutHealth, 26 Dec): what she typed is in the file; readings that came from
+    // Apple Health are not, and are read again after a restore. So hormones are compared by that rule, not left out.
+    const typed = rows => (rows || []).filter(x => x.source !== 'health'), h0 = stored.hormones;
+    if (h0) stored.hormones = { ...h0, strips: typed(h0.strips), temps: typed(h0.temps), pregnancy: null };
     const missing = Object.keys(stored).filter(k => !EXCEPT.includes(k) && stored[k] !== undefined && canon(file[k]) !== canon(stored[k]));
     check(`B: every part of the app state (${Object.keys(stored).length} keys) is in the file as stored`, !missing.length, missing.join(', '));
     check('B: mood notes, blood results, hormone strips and family history are in the person\'s own file', ['ZQA-MOOD', 'ZQA-LAB', 'ZQA-HORMONE', 'ZQA-FAMILY', 'ZQA-NAME'].every(m => text.includes(m)));

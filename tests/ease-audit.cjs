@@ -85,6 +85,7 @@ function measure(opts) {
     for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
       const a = boxes[i], b = boxes[j]; if (a.fixed !== b.fixed || a.el.contains(b.el) || b.el.contains(a.el)) continue;
       if ((a.el.closest('label') && a.el.closest('label') === b.el.closest('label'))) continue;
+      if ((a.el.matches('.tw-tag') && b.el.id === 'twinOpen') || (b.el.matches('.tw-tag') && a.el.id === 'twinOpen')) continue; // 27 Dec 2026, deliberate: a body part's tag sits on the twin picture by design; the tag is on top
       const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
       if (w > 6 && h > 6) res.overlap.push(`${name(a.el)} over ${name(b.el)} (${Math.round(w)}×${Math.round(h)})`);
     }

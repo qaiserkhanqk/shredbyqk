@@ -73,7 +73,8 @@ const BAD = /\b(accurate|validated|diagnose[sd]?|treat(s|ed)?|cure[sd]?|unlock|e
     // 26 Dec 2026, deliberate (QK: all scores on the home page): the results are rings on Home, in the same order.
     await p.click('.tabs [data-tab=today]'); await p.waitForFunction(() => document.querySelector('#scoreCard [data-lgring=bio] .num')?.textContent, null, { timeout: 30000 });
     const order = await p.$$eval('#scoreCard [data-lgring]', xs => xs.map(x => x.dataset.lgring).join());
-    check('longevity: Fitness Age is the first result', order === 'fit,bio,met,rec', order);
+    // 27 Dec 2026, deliberate (QK: the daily four first): Recovery sits with Nutrition, Workout and Sleep, then these three.
+    check('longevity: Fitness Age is the first of the long-term results, after the daily Recovery ring', order === 'rec,fit,bio,met', order);
     await p.click('#scoreCard [data-lgring=bio]'); await p.waitForTimeout(400);
     // 26 Dec 2026, deliberate (QK: extremely simple Longevity). No list of what to ask the lab for.
     check('biological age: one button to add results, no lab list', !(await p.$('#lg4BioAsk')) && await vis('#lgFour .cta[data-go=bloods]'), await text('#lgFour'));

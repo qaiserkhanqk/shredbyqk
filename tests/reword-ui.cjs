@@ -20,7 +20,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
       // nights (dash.js demo: 5.9 h). 14 Dec 2026: skipped days depend on the weekday (on a Monday Sara also skips upper-body
       // days), so they no longer pick him out.
       const tamper = q.lines.some(l => /5\.9 h a night/.test(l));
-      const lines = q.lines.map(l => tamper ? l.replace(/\d+/, n => String(+n + 1)) : `In short: ${l}`);
+      const lines = q.lines.map(l => tamper ? l.replace(/\d+/, n => String(+n + 1)) : `Summary: ${l}`);
       return r.fulfill({ status: 200, body: JSON.stringify({ lines }), headers: { 'content-type': 'application/json' } });
     }
     const f = path.join(ROOT, p); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' });
@@ -33,17 +33,19 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   await q.goto('https://shred.local/coach.html'); await q.waitForTimeout(1200);
   const text = sel => q.evaluate(s => document.querySelector(s)?.textContent || '', sel);
   check('toggle is there and off by default', await q.evaluate(() => { const x = document.querySelector('#wsReword'); return !!x && !x.checked && !x.disabled; }));
-  check('off: no calls to Muhammad, lines as built', calls.length === 0 && !/In short:/.test(await text('#cdWeekList')));
+  check('off: no calls to Muhammad, lines as built', calls.length === 0 && !/Summary:/.test(await text('#cdWeekList')));
   await q.check('#wsReword'); await q.waitForTimeout(800);
-  check('on: one call per client with only the lines', calls.length >= 3 && calls.every(x => x.task === 'reword-summary' && Array.isArray(x.lines) && Object.keys(x).length === 2), JSON.stringify(calls[0]));
+  // 27 Dec 2026, deliberate: the client's id goes too, so the server can check they are this coach's client and said yes to AI.
+  // "In short:" became "Summary:" in the fake reply: "short" now counts as a side of a target (js/summary-reword.js KINDS).
+  check('on: one call per client with only the lines and whose they are', calls.length >= 3 && calls.every(x => x.task === 'reword-summary' && Array.isArray(x.lines) && typeof x.client === 'string' && Object.keys(x).sort().join() === 'client,lines,task'), JSON.stringify(calls[0]));
   check('on: the note says what happens to a changed number', /changes or leaves out a number is shown as built/.test(await text('#wsRewordNote')), await text('#wsRewordNote'));
   const sara = () => q.evaluate(() => [...document.querySelectorAll('.ws-client')].find(x => /Sara/.test(x.innerText))?.innerText || '');
   const bilal = () => q.evaluate(() => [...document.querySelectorAll('.ws-client')].find(x => /Bilal/.test(x.innerText))?.innerText || '');
-  check('faithful reply: Sara\'s lines reworded and tagged', /reworded by Muhammad/.test(await sara()) && /In short:/.test(await q.evaluate(() => [...document.querySelectorAll('.ws-client')].find(x => /Sara/.test(x.innerText)).querySelector('.ws-lines').textContent)), await sara());
+  check('faithful reply: Sara\'s lines reworded and tagged', /reworded by Muhammad/.test(await sara()) && /Summary:/.test(await q.evaluate(() => [...document.querySelectorAll('.ws-client')].find(x => /Sara/.test(x.innerText)).querySelector('.ws-lines').textContent)), await sara());
   check('…the original line is kept behind each reworded line', await q.evaluate(() => { const d = [...document.querySelectorAll('.ws-client')].find(x => /Sara/.test(x.innerText)); d.open = true; const l = d.querySelector('.ws-line'); l.open = true; return /Original line/.test(l.innerText); }));
-  check('changed number: Bilal\'s lines stay as built, not tagged', !/reworded by Muhammad/.test(await bilal()) && await q.evaluate(() => !/In short:/.test([...document.querySelectorAll('.ws-client')].find(x => /Bilal/.test(x.innerText)).textContent)), await bilal());
+  check('changed number: Bilal\'s lines stay as built, not tagged', !/reworded by Muhammad/.test(await bilal()) && await q.evaluate(() => !/Summary:/.test([...document.querySelectorAll('.ws-client')].find(x => /Bilal/.test(x.innerText)).textContent)), await bilal());
   await q.uncheck('#wsReword'); await q.waitForTimeout(300);
-  check('off again: lines as built for everyone, choice remembered', !/In short:/.test(await text('#cdWeekList')) && await q.evaluate(() => localStorage.getItem('qk_ws_reword') === '0'));
+  check('off again: lines as built for everyone, choice remembered', !/Summary:/.test(await text('#cdWeekList')) && await q.evaluate(() => localStorage.getItem('qk_ws_reword') === '0'));
   const banned = /accurate|validated|approved|unlock|elevate|revolutionis|game-changer/i;
   check('no banned words on the card', !banned.test(await text('#cdWeek')));
   check('no page errors', !errs.length, errs.join(' | '));
