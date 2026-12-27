@@ -14,6 +14,19 @@ import { ROUTES } from './signup-draft.js';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+/**
+ * Has this person joined? Read by the app and by js/first-open.js. signedUp says so; a name alone does too for members
+ * from before that mark existed. 27 Dec 2026 (safety brief, phase 6): but a name typed on the first question is saved
+ * straight away, so someone who closed the app half-way came back to an empty Home with no plan and no way to carry on.
+ * With this step answered and nothing else done yet, they are still signing up: Welcome shows, with its Continue button.
+ */
+export function hasJoined(S) {
+  const p = S?.profile; if (!p) return false;
+  if (p.signedUp) return true;
+  const done = p.startedAt || p.planAcceptedAt || p.quickStart || S.program?.id || S.plan?.days?.length || S.rehab?.active || S.sessions?.length || S.checkins?.length || S.food?.log?.length;
+  return !!p.name && !(p.aboutDone && !done);
+}
+
 /** The answers so far on this step. One object for the whole page: the start file and the app read the same one. */
 export const about = {};
 const chips = (q, set) => `<div class="chips-wrap" role="group">${Object.entries(set).map(([v, l]) => `<button type="button" class="mchip ${about[q] === v ? 'on' : ''}" data-about="${q}" data-val="${v}" aria-pressed="${about[q] === v}">${l}</button>`).join('')}</div>`;

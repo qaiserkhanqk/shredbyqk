@@ -297,6 +297,7 @@ const bodyscanMod = () => import('./bodyscan.js'); // photo body scan (and the p
 import { VOICE_CONFIG } from './voicecloud.js';
 import { postureRoutine, needsPhysio, streak as postureStreak } from './posturefix.js';
 import { personalise, GENDERS, AGES, PERIODS, NOT_NOW, NOTES as ABOUT_NOTES } from './onboarding.js';
+import { hasJoined } from './signup-about.js';
 import { about, ageBandOf, renderAbout, bindAbout, aboutReady, drawRoutes } from './signup-about.js'; // 25 Dec 2026: shared with js/first-open.js
 import * as cycleSetup from './cycle/setup-ui.js'; // "Your cycle" questions at sign-up (women who track; all optional)
 import { LIGHTER as CYCLE_LIGHTER, lighterToday } from './cycle/energy.js';
@@ -382,7 +383,7 @@ import * as TM from './trainmode.js'; // the one programme Training shows (QK 20
 import { wireDeepKeySetting } from './deep-config.js';
 import { initBarrier, renderBarrier, nudgeBarrier, cancelBarrierPresentation } from './barrier-ui.js'; // "What got in the way?" after missed sessions (launch brief §09)
 import * as OPP from './opportunity.js';
-import { workingSetCounts, sessionDays } from './evidence.js'; // 23 Dec 2026 (Codex P5): the open workout's count uses the shared evidence contract
+import { workingSetCounts, sessionDays, rehabOn, keyOf as evidenceDay } from './evidence.js'; // 23 Dec 2026 (Codex P5): the open workout's count uses the shared evidence contract
 import * as WEV from './workout-evidence.js'; // session outcome records (S.opportunities), 17 Dec 2026
 import * as BRK from './barrier.js';
 import * as TRIP from './trip.js'; // a short trip as one dated change: accept, review or keep current (25 Dec 2026, Brief 01 section 4)
@@ -1123,6 +1124,7 @@ function stageChanged() {
   persist(); condMemo.key = ''; try { rawMemo.key = null; } catch { /* not built yet */ }
   try { renderToday(); } catch { /* not on screen */ } try { renderFood?.(); } catch { /* not on screen */ } try { LCU.renderHome(); } catch (e) { console.warn('stage card', e); }
 }
+const rehabDoneOn = (day = evidenceDay(Date.now())) => rehabOn(S, day) === 'completed'; // a finished session, never a pain note (js/evidence.js, 27 Dec 2026)
 const rehabLightNow = () => { const r = S.rehab?.active, rk = r?.checkins?.slice(-1)[0]; return rk ? painLight({ ...rk, usualMorning: r.usualMorning }, COND[r.cond]?.painLimit).light : null; };
 // ONE set of readiness inputs for the Home card, the session changer and Today's step (audit 02 fix 7, 23 Dec 2026):
 // the same check-in, the same load list (rated sessions, ticked runs and rehab sessions, js/loadone.js), today's jump,
@@ -6274,7 +6276,7 @@ function renderRehabDashboard() {
     ${(() => { // Today's session first (QK, 2026-12-12; ux-benchmark rehab B5 #1 and #8): one card, one filled Start.
       // Safety prompts above keep their place; a paused programme or the first range test shows no Start here.
       if (p.paused || firstTest || !rng.list.length) return '';
-      const n = rng.list.length, first = rng.list[0][0], doneToday = p.checkins.some(k => dayKey(k.at) === dayKey(Date.now())), { done, want } = rehabWeek(p);
+      const n = rng.list.length, first = rng.list[0][0], doneToday = rehabDoneOn(), { done, want } = rehabWeek(p);
       return `<div class="card stack" id="rehabSession"><span class="eyebrow">Today's session</span><b>${n} exercise${n === 1 ? '' : 's'} · stop if pain goes above ${limitOf(p)}/10</b>
         <span class="muted small" id="rsWeek">${Math.min(done, 7)} of ${want} this week${doneToday ? ' · today\'s check-in is saved' : ''}</span>
         ${doneToday ? '' : `<button class="cta" type="button" id="rsStart" data-train="${first}">Start with ${esc(LIB[first].name)}</button>`}
@@ -6393,7 +6395,7 @@ function renderRehabDashboard() {
   // 25 Dec 2026 (Injury & Recovery brief §01, care helper): the one daily card. js/ir-daily-ui.js re-heads the session
   // card drawn above (same ids) or names the single next step; whether Start may show is asked of js/rehab-stop.js and
   // today's decision again. Switch: irDailyCard (js/launch-flags.js). Off: this screen as it was.
-  if (launchFlag('irDailyCard')) { try { IRD.mountDaily($('#rehabActive'), { S, cond: c, list: rng.list, firstTest: !!firstTest, morningDue: !!pending, weeklyDue: due, doneToday: p.checkins.some(k => dayKey(k.at) === dayKey(Date.now())), week: rehabWeek(p), limit: limitOf(p), scan, gate: gateNow(), may: DEC.mayDo('start-rehab'), unmet: ev.items.filter(i => !i.advisory && !i.met).map(i => i.label), lang: S.food?.lang, multi: launchFlag('irEpisodes'), openSheet, closeSheet, persist, rerender: renderRehab, toast, safety: () => openSafety(c, { area: c.area, screen: !!c.general }), stop: openSessionStop }); } catch (e) { console.warn('daily card', e); } }
+  if (launchFlag('irDailyCard')) { try { IRD.mountDaily($('#rehabActive'), { S, cond: c, list: rng.list, firstTest: !!firstTest, morningDue: !!pending, weeklyDue: due, doneToday: rehabDoneOn(), week: rehabWeek(p), limit: limitOf(p), scan, gate: gateNow(), may: DEC.mayDo('start-rehab'), unmet: ev.items.filter(i => !i.advisory && !i.met).map(i => i.label), lang: S.food?.lang, multi: launchFlag('irEpisodes'), openSheet, closeSheet, persist, rerender: renderRehab, toast, safety: () => openSafety(c, { area: c.area, screen: !!c.general }), stop: openSessionStop }); } catch (e) { console.warn('daily card', e); } }
   syncRehabReminders();
 }
 
@@ -7100,7 +7102,7 @@ function renderReceipt() {
 function alsoToday(now) {
   const out = [], k = dayKey(now);
   try { for (const r of (planRuns(now, now)[k] || [])) if (r.kind === 'run') out.push({ kind: 'run', title: r.title || 'Run', done: !!r.done }); } catch { /* no running plan */ }
-  try { const a = S.rehab?.active, c = a && COND[a.cond]; if (c) out.push({ kind: 'rehab', title: c.name, done: (a.checkins || []).some(x => dayKey(x.at) === k) }); } catch { /* no rehab plan */ }
+  try { const a = S.rehab?.active, c = a && COND[a.cond]; if (c) out.push({ kind: 'rehab', title: c.name, done: rehabDoneOn(k) }); } catch { /* no rehab plan */ }
   return out;
 }
 /**
@@ -7706,7 +7708,7 @@ applyCycleFlag(); mountOrbs(); bindPlan(); bindProfile(); bindPersonal(); render
 { const lists = () => loadPlaces().catch(() => {});
   const saver = !!navigator.connection?.saveData;
   if (!saver) { if (typeof requestIdleCallback === 'function') requestIdleCallback(lists, { timeout: 6000 }); else setTimeout(lists, 2500); } } // [J] 6 s ceiling: the lists are in before most people reach Food
-const joined = () => !!(S.profile?.name || S.profile?.signedUp); // the short sign-up makes the name optional (2026-12-12)
+const joined = () => hasJoined(S); // js/signup-about.js: a name typed half-way through sign-up is not joining (27 Dec 2026)
 if (joined()) {
   // Returning client: straight to Today. The first tap anywhere wakes the voice (phones need a tap before sound).
   $('#welcome').hidden = true;

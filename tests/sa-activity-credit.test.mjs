@@ -81,6 +81,8 @@ for (const rehab of [true, false]) {
   ok('3 a session finished earlier that day still counts', kinds(early).join() === 'rehab'); }
 ok('3 a rehab workout ended part way is work done, not a finished rehab session', (() => { const S = shape('partial', true); return kinds(S).join() === 'workout' && !cats(S).includes('rehab'); })(), [kinds(shape('partial', true)), cats(shape('partial', true))]);
 ok('3 a workout with ordinary and rehab sets, finished: one of each kind at most, never two for one set', (() => { const S = shape('completed', true); S.sessions.push(SET({ ex: 'bench', at: at(22, 10, 20), rehab: undefined })); const k = kinds(S); return k.filter(x => x === 'rehab').length === 1 && k.filter(x => x === 'workout').length === 1; })());
+{ const S = { ...shape('safety-stop', true), rehab: { active: { cond: 'kneeOA', startedAt: at(20, 9), phase: 0, checkins: [{ at: at(22, 16), during: 3 }] } } }, done = eventsFromState(S, { zone: Intl.DateTimeFormat().resolvedOptions().timeZone }).filter(e => e.kind === 'session');
+  ok('3 the report does not turn a check-in after a safety stop into a finished session', done.length === 0, done); }
 ok('3 the rehab report leaves the stopped and deleted ones out of "completed"', ['deleted', 'safety-stop'].every(s => { const S = shape(s, true, { rehab: { active: { cond: 'kneeOA', startedAt: at(20, 9), checkins: [] } } }); return !eventsFromState(S, { zone: Intl.DateTimeFormat().resolvedOptions().timeZone }).some(e => e.kind === 'session' && e.status === 'completed'); }));
 // Phase 8: no prize advantage
 for (const rule of ['v1', 'v2']) { const none = weekScore({ profile: {}, plan: { days: [1, 3, 5] }, sessions: [], opportunities: OPPS('deleted') }, null, NOW, { rule }).trainDays, d = s => weekScore({ ...shape(s, true), plan: { days: [1, 3, 5] } }, null, NOW, { rule }).trainDays;
@@ -126,4 +128,14 @@ same('older sets with no workout id, two days', { sessions: [lift(at(20, 9)), li
   ok('4 the weekly report says the same', report(S) === 2 && report(D) === 1, [report(S), report(D)]);
   ok('4 a deleted workout is not an active day', [...activeDays(D, now)].join() === '2026-12-21'); }
 ok('4 a workout 29 days ago is outside the 4 weeks', n28({ sessions: [lift(NOW - 29 * DAY), lift(NOW - DAY)] }) === 1);
+// ---------- the readers found in the last sweep (27 Dec 2026) ----------
+{ const { loadEntries } = await import('../js/loadone.js'), { combinedLoad } = await import('../js/ir-load.js'), { rehabOn, keyOf } = await import('../js/evidence.js'), fs = await import('node:fs');
+  const T = new Date(2026, 11, 22, 16).getTime(), P = k => ({ profile: {}, sessions: [], rehab: { active: { cond: 'kneeOA', startedAt: T - 9 * 864e5, phase: 0, checkins: [{ at: T, ...k }] } } }), o = { now: T + 3600e3 };
+  const note = { during: null, after: 6, symptomOnly: true }, real = { during: 2 };
+  ok('4 a pain note is not training load', loadEntries(P(note), o).length === 0 && loadEntries(P(real), o).length === 1, loadEntries(P(note), o));
+  ok('4 nor a rehab bout in the combined load', !JSON.stringify(combinedLoad(P(note), { from: T - 864e5, to: o.now })).includes('"source":"rehab"') && JSON.stringify(combinedLoad(P(real), { from: T - 864e5, to: o.now })).includes('"source":"rehab"'));
+  ok('4 today\'s rehab is done by a session, not by a note', rehabOn(P(note), keyOf(T), o) !== 'completed' && rehabOn(P(real), keyOf(T), o) === 'completed');
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), home = fs.readFileSync(new URL('../js/studio-home.js', import.meta.url), 'utf8');
+  ok('4 no screen marks rehab done from any check-in at all', !/doneToday[:=] ?p\.checkins\.some/.test(app.replace(/doneToday = /g, 'doneToday=')) && !/kind: 'rehab', title: c\.name, done: \(a\.checkins/.test(app));
+  ok('4 Home does not tick rehab because the morning check-in was done', !/rehab\?\.active \? \{ done: \(s\.checkins/.test(home)); }
 done();

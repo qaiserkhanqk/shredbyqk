@@ -8,6 +8,7 @@
 // Concussion: any reported knock to the head with a concussion sign goes to the medical route. No same-day return.
 // The athlete cannot clear themselves; only a verified professional's record can (js/ir-service.js).
 const DAY = 864e5;
+import { saysSession } from './record-void.js'; // a pain note is not a bout of work (27 Dec 2026)
 export const SPORT_KINDS = Object.freeze(['nets', 'match', 'training', 'other']);
 export const INTENSITY = Object.freeze(['easy', 'moderate', 'hard']);
 export const CRICKET_ROLES = Object.freeze(['batter', 'pace-bowler', 'spin-bowler', 'all-rounder', 'wicketkeeper']);
@@ -60,7 +61,7 @@ export function combinedLoad(S = {}, { from = 0, to = Date.now() } = {}) {
   // Rehab check-in days with no recorded set that day (the session was done off-camera): one bout, minutes unknown.
   const plans = [S.rehab?.active, ...(S.rehab?.episodes?.others || []), ...(S.rehab?.history || [])].filter(Boolean);
   const seen = new Set([...gymDays.keys()]);
-  for (const p of plans) for (const k of p.checkins || []) if (k && inWin(k.at)) { const d = dayOf(k.at); if (seen.has(d)) continue; seen.add(d); bouts.push({ at: k.at, end: k.at, source: 'rehab', kind: 'session', minutes: null }); }
+  for (const p of plans) for (const k of p.checkins || []) if (saysSession(k) && inWin(k.at)) { const d = dayOf(k.at); if (seen.has(d)) continue; seen.add(d); bouts.push({ at: k.at, end: k.at, source: 'rehab', kind: 'session', minutes: null }); }
   for (const x of S.rehab?.external || []) {
     if (!x || !inWin(x.at)) continue;
     const twin = bouts.find(b => b.source !== 'sport' && (x.linked === b.at || (dayOf(b.at) === dayOf(x.at) && x.at >= b.at - DEDUPE_WINDOW_MIN * 6e4 && x.at <= (b.end ?? b.at) + DEDUPE_WINDOW_MIN * 6e4)));

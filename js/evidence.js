@@ -15,6 +15,7 @@ import { targets } from './nutrition.js';
 import { visibleTests } from './fitnessage.js';
 import { opportunityFacts } from './workout-evidence.js';
 import { daysOn, pauseOn } from './opportunity.js';
+import { isDeleted, isDraft, isUnconfirmed, isVoid, saysSession } from './record-void.js';
 
 export const EVIDENCE_VERSION = 1;
 const DAY = 864e5;
@@ -120,12 +121,9 @@ export function validRecord(x, now = Date.now()) { return recordWhy('record', x,
  * Reasons: demo, preview, aborted, deleted, invalid, draft, unconfirmed, future, pending (a few minutes ahead of the
  * clock), warmup, unfinished. Intentional differences between coaching and competition are only about WHICH records
  * each reads and on which calendar, never about eligibility: docs/launch/evidence-rules.md. */
-const isDeleted = x => !!x.deleted || x.deletedAt != null || x.status === 'deleted';
-const isDraft = x => x.draft === true || x.status === 'draft';
-const isUnconfirmed = x => x.unconfirmed === true || x.confirmed === false || x.status === 'unconfirmed' || x.status === 'pending';
 /** Marked as not a real, finished, confirmed record, whatever its date: demo, preview, aborted, deleted, invalid, draft
  *  or unconfirmed. For readers that compare stored sets (js/bests.js) and need no clock. */
-export const isVoid = x => !x || !!(x.demo || x.preview || x.aborted || isDeleted(x) || x.invalid || isDraft(x) || isUnconfirmed(x));
+export { isVoid }; // js/record-void.js
 // Legacy imports can hold numeric strings; blank strings, booleans and containers are not numbers.
 const scalar = v => (typeof v === 'number' || (typeof v === 'string' && v.trim())) ? num(v) : null;
 /** A meal's calories and protein when both are real, non-negative numbers; otherwise null (missing, never 0). */
@@ -406,10 +404,9 @@ export function planDayFacts(S = {}, key, { now = Date.now(), tz } = {}) {
  * Before this, "was rehab done that day?" (rehabOn) answered for every rehab record of the day (rehabSessionTimes), so a
  * pain note at 10:00 was credited as a session because of a real one at 14:00, and a rehab set kept its credit after its
  * workout was deleted or stopped for safety. Each session now stands on its own record and its own time. */
-const isNum = v => v != null && v !== '' && Number.isFinite(+v);
 /** A session check-in: pain DURING the exercises was answered. A symptom note, a blank answer or a deleted, draft or demo
  *  record is not one. */
-export const sessionCheckin = (k, now = Date.now()) => !isVoid(k) && k.symptomOnly !== true && isNum(k.during) && ok(k.at, now);
+export const sessionCheckin = (k, now = Date.now()) => saysSession(k) && ok(k.at, now);
 const plansOf = S => {
   const seen = new Set();
   return [S.rehab?.active, ...(S.rehab?.history || [])].filter(p => p && !isVoid(p)).filter(p => { const id = `${p.startedAt}:${p.cond}`; if (p.startedAt != null && seen.has(id)) return false; seen.add(id); return true; });

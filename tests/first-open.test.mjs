@@ -43,7 +43,12 @@ const wait = /export const WAIT_TEXT = '([^']+)'/.exec(fo)?.[1] || '';
 check('the waiting line is plain words', wait.length > 10 && !/accurate|validated|diagnos|treat|cure|unlock|elevate|revolutionis|game-changer/i.test(wait) && !/[—–]/.test(wait), wait);
 
 // A returning person: Welcome comes off early by the same test the app uses, and the app can put it back.
-check('"has joined" is the app\'s own test (a name, or the short sign-up\'s mark)', /const joined = \(\) => !!\(S\.profile\?\.name \|\| S\.profile\?\.signedUp\);/.test(app) && /return !!\(p\?\.name \|\| p\?\.signedUp\);/.test(code));
+// 27 Dec 2026 (safety brief, phase 6): both now read ONE rule, hasJoined in js/signup-about.js. A name typed on the first
+// question is saved at once, so "a name is enough" let someone who closed half-way into an empty Home with no plan.
+{ const J = (await import('../js/signup-about.js')).hasJoined, p = (profile, o = {}) => J({ profile, ...o });
+  check('"has joined" is one rule, read by the app and by the start file', /const joined = \(\) => hasJoined\(S\);/.test(app) && /return joinedRule\(JSON\.parse\(localStorage\.getItem\('shred_qk_v1'\)/.test(code));
+  check('joined: the short sign-up\'s mark, or an older member\'s name', p({ signedUp: true }) && p({ name: 'Sana' }) && p({ name: 'Sana', aboutDone: true, startedAt: 1 }) && p({ name: 'Sana', aboutDone: true }, { sessions: [{ at: 1 }] }));
+  check('not joined: nobody, or only the first question answered', !J(null) && !p({}) && !p({ name: 'Sana', aboutDone: true }) && !p({ aboutDone: true })); }
 check('the app puts Welcome back where it decides the person has not joined', /\} else \{ try \{ globalThis\.__firstOpen\?\.notJoined\(\); \} catch \{\} \}/.test(app) && app.indexOf('globalThis.__firstOpen?.notJoined()') > app.indexOf('const joined = () =>') && app.indexOf('globalThis.__firstOpen?.notJoined()') < app.indexOf("location.hash === '#calm'"));
 check('an unreadable record leaves the page as written', /catch \{ return false; \} \/\/ unreadable or blocked/.test(fo));
 

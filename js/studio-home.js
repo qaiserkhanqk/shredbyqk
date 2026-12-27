@@ -13,6 +13,7 @@ import * as DIN from './daily-inputs.js';
 import * as NOCAL from './nocal.js';
 import { visibleTests, liveFitAge } from './fitnessage.js';
 import { dayWins, toCelebrate, remember } from './wins.js';
+import { rehabOn } from './evidence.js';
 import { dayTotals } from './nutrition.js';
 import { dayFigures, foodLeftToday, suppGate } from './food.js';
 import { videoFor, VIDEO_CREDIT } from './exvideos.js';
@@ -129,7 +130,7 @@ function doAct(a) {
 }
 function commitmentsNow(s) {
   const t = today(), row = safe(() => OPP.range(s, t, t, Date.now())[0], null);
-  const rehab = s.rehab?.active ? { done: (s.checkins || []).some(x => x?.at && keyOf(x.at) === t) } : null;
+  const rehab = s.rehab?.active ? { done: safe(() => rehabOn(s, t) === 'completed', false) } : null;
   return M.commitments({ training: row ? { status: row.status, name: safe(() => A.todayName(), '') } : null, rehab });
 }
 function winNow(s) {

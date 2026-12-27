@@ -8,6 +8,7 @@
 // increases this week, listed for review in docs/clinical-review/training-rehab.md. No member-facing line may call it
 // injury risk. The 1.3 figure is the upper edge of the band reported for team sports (Gabbett 2016, PMID 26758673),
 // kept because it is the stricter of the app's old thresholds, not because it predicts anything.
+import { saysSession } from './record-void.js';
 const DAY = 864e5;
 const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
@@ -45,7 +46,7 @@ export function loadEntries(S, { now = Date.now(), rehab = true } = {}) {
   const rated = (S?.loads || []).filter(l => l && l.at <= now), out = [...rated];
   const has = (at, re) => rated.some(l => dayKey(l.at) === dayKey(at) && (re.test(l.kind || '') || Math.abs(l.at - at) < 3 * 3600e3));
   for (const r of S?.run?.log || []) if (r && r.at <= now && +r.km > 0 && !has(r.at, /run/i)) out.push({ at: r.at, kind: 'run', minutes: Math.round(+r.km * EST.runMinPerKm), rpe: EST.runRpe, est: true });
-  if (rehab) for (const c of S?.rehab?.active?.checkins || []) if (c && c.at <= now && !has(c.at, /rehab/i)) out.push({ at: c.at, kind: 'rehab', minutes: EST.rehabMinutes, rpe: EST.rehabRpe, est: true });
+  if (rehab) for (const c of S?.rehab?.active?.checkins || []) if (saysSession(c) && c.at <= now && !has(c.at, /rehab/i)) out.push({ at: c.at, kind: 'rehab', minutes: EST.rehabMinutes, rpe: EST.rehabRpe, est: true });
   return out.sort((a, b) => a.at - b.at);
 }
 /** The one answer for a person's state. */
