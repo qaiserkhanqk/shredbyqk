@@ -52,6 +52,8 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
     private enum Stage: String { case off, finding, setting, reading }
 
     // All [J] judgement, from the levels in QK's phone log and the rounding test in tests/pulse-dark.test.mjs.
+    /// "iPhone13,4" and the like: JavaScript picks the drawing of the cameras from it.
+    private static let model: String = { var u = utsname(); uname(&u); return withUnsafeBytes(of: &u.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) } }()
     private static let base = 60.0, near = 40.0...90.0   // where the climb starts: well inside the camera's straight part
     private static let top = 170.0                       // never chosen above this (a harder press can still lift it a little)
     private static let keepFor = 0.6, chooseAfter = 0.4, lostSetting = 0.8, lostReading = 3.0
@@ -95,7 +97,7 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
                 self.openFinding()
                 guard self.stage == .finding else { call.reject("Camera setup failed"); return }
                 self.holdScreen(true)
-                call.resolve(["fps": wanted, "torch": self.torchDevice?.torchMode == .on, "auto": true, "lenses": Self.backLenses().count])
+                call.resolve(["fps": wanted, "torch": self.torchDevice?.torchMode == .on, "auto": true, "lenses": Self.backLenses().count, "model": Self.model])
             }
         }
     }
