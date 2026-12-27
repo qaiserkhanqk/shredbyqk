@@ -3,6 +3,9 @@ const PURE_FAT = new Set(['ghee_tsp', 'butter_tsp', 'oil_tsp']); // a spoon of g
 const SAUCES = new Set(['toum']); // oil-based sauces are legitimately denser than any cooked dish
 // Dry sweets made mostly of ghee, nuts, sugar or frying fat with little water (pk-foods research, 2026-12-10): 520-600 kcal/100 g is real.
 const DENSE = new Set(['pinni', 'panjiri', 'patisa', 'khajla', 'tasapi', 'muskut']);
+// 26 Dec 2026: nuts and seeds logged on their own have almost no water; food tables give 520 to 690 kcal per 100 g
+// (USDA FoodData Central; McCance and Widdowson CoFID, UK; each row's source is in js/nutrition.js). Named foods only: the general limit stays 520.
+const NUTS_SEEDS = new Set(['moongphali', 'kaju', 'akhrot', 'badam', 'pista', 'shinay', 'chilgoza', 'kaddu_beej', 'suraj_mukhi_beej', 'magaz']);
 const BLACK = new Set(['americano', 'cold_brew', 'pour_over']); // black coffee is ~2 kcal/100 g
 import * as N from '../js/nutrition.js';
 import { INDB } from '../js/foods-indb.js';
@@ -23,7 +26,7 @@ for (const d of N.DISHES) {
       if (Math.abs(atw - e.kcal) / e.kcal > 0.12) bad.push(`${d.id} atwater ${Math.round(atw)} vs ${Math.round(e.kcal)}`);
       // Energy density should be possible for cooked food (water-rich drinks to fried snacks).
       const per100 = e.kcal / e.grams * 100;
-      if (per100 < (BLACK.has(d.id) ? 1 : 5) || per100 > (PURE_FAT.has(d.id) ? 900 : SAUCES.has(d.id) ? 700 : DENSE.has(d.id) ? 600 : 520)) bad.push(`${d.id} ${Math.round(per100)} kcal/100 g`);
+      if (per100 < (BLACK.has(d.id) ? 1 : 5) || per100 > (PURE_FAT.has(d.id) ? 900 : SAUCES.has(d.id) || NUTS_SEEDS.has(d.id) ? 700 : DENSE.has(d.id) ? 600 : 520)) bad.push(`${d.id} ${Math.round(per100)} kcal/100 g`);
     }
     if (d.fat.home > d.fat.restaurant || d.fat.restaurant > d.fat.shaadi) bad.push(d.id + ' fat order');
   } catch (e) { bad.push(d.id + ': ' + e.message); }
