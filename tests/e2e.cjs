@@ -1205,7 +1205,8 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   const faTxt = await p.textContent('#faResult');
   // 23 Dec 2026: deliberate change (audit 04 finding 8, one Fitness Age method). The headline is the nearest age group; the whole-year figure follows as "as one number".
   // 26 Dec 2026: deliberate change (Longevity brief, section 02): the whole-year figure is gone from the screen.
-  check('fitness age: the age group and the estimate, no whole-year age, no years-younger comparison', /50–59/.test(faTxt) && /mL\/kg\/min/.test(faTxt) && !/As one number/.test(faTxt) && !/(older|younger) than your age/.test(faTxt), faTxt.slice(0, 200));
+  // 27 Dec 2026, deliberate (QK, 26 Dec: rings and bars, few words): the result says it is an estimate and no longer prints the mL/kg/min figure beside it.
+  check('fitness age: the age group, called an estimate, no whole-year age, no years-younger comparison', /50–59/.test(faTxt) && /estimate/i.test(faTxt) && !/As one number/.test(faTxt) && !/(older|younger) than your age/.test(faTxt), faTxt.slice(0, 200));
   // 20 Dec 2026 (pre-launch brief §3): the box, the sum and the saved estimate agree (male, 40, waist 100, not active, 72 → 57).
   { const t = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).fitage.at(-1)), band = (await p.textContent('#faResult [data-fitband]')).trim(); // 26 Dec 2026: the group only; 57 is still what is stored
     check('fitness age: saved with 72 bpm from the camera, estimate 57, shown as group 50–59', t.rhr === 72 && t.rhrSource === 'camera' && t.fitnessAge === 57 && band === '50–59', JSON.stringify({ rhr: t.rhr, rhrSource: t.rhrSource, fitnessAge: t.fitnessAge, band })); }
@@ -1254,7 +1255,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await go('longevity'); await p.waitForTimeout(200);
   // 23 Dec 2026: deliberate change (audit 04 finding 2). The Genes row was a dead "coming soon" tile; it now opens a guide
   // screen. Was: a greyed-out div that was not a button.
-  check('longevity: the overview shows the next step, the biology tiles (Genes opens its guide, no "coming soon") and no "Your checks" card', (await p.$$('#lgBio .bio-tile')).length >= 5 && !!(await p.$('#lgNext')) && !!(await p.$('#lgBio button[data-bio=genes][data-go=genes]')) && !(await p.$('#lgBio [aria-disabled=true]')) && !/coming soon/i.test(await p.textContent('#lgBio')) && !(await p.$('#lgTests')) && !(await p.$('[data-lgopen]')));
+  check('longevity: the overview shows the next step, the biology tiles (Genes opens its guide, no "coming soon") and no "Your checks" card', (await p.$$('#lgAssess button.lg-as')).length >= 5 /* 27 Dec 2026, deliberate: the tiles are the assessments grid since QK's simpler Longevity (26 Dec) */ && !!(await p.$('#lgNext')) && !!(await p.$('#lgBio button[data-bio=genes][data-go=genes]')) && !(await p.$('#lgBio [aria-disabled=true]')) && !/coming soon/i.test(await p.textContent('#lgBio')) && !(await p.$('#lgTests')) && !(await p.$('[data-lgopen]')));
   await go('bloods'); await p.waitForTimeout(250);
   check('bloods: the tile opens the Bloods screen with a Back button to Longevity', await p.isVisible('#bloods') && await p.isVisible('#lgBloods') && (await p.getAttribute('#bloods > .back', 'data-back')) === 'longevity');
   // The typed entry sits in a fold ("Type a result instead"); open it as a user would, and again after each save redraws it.

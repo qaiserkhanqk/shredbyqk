@@ -213,7 +213,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     await p.click('#mealAddAll'); await p.waitForTimeout(250);
     check('typed meal: "Log it" saves only what is left', (await rows()).length === n0 + 1, `${n0} → ${(await rows()).length}`); }
   { // UX sweep 2026-12-05: the plate check says which meal it logs into, and another meal is one tap (a late lunch typed at 4 pm went to Snack).
-    const headKcal = async m => p.$$eval('#foodLog .meal-head', (hs, m) => { const h = hs.find(x => x.querySelector('.eyebrow')?.textContent.trim().toLowerCase() === m.toLowerCase()); return h ? +h.querySelector('.data').textContent.replace(/[^\d]/g, '') : -1; }, m);
+    const headKcal = async m => p.$$eval('#foodLog .meal-head', (hs, m) => { const h = hs.find(x => x.querySelector('.eyebrow')?.textContent.trim().toLowerCase() === m.toLowerCase()); return h ? +(h.querySelector('.data')?.textContent || '0').replace(/[^\d]/g, '') : -1; }, m); // 27 Dec 2026, deliberate: an empty meal no longer shows "0 kcal", so no figure means nothing logged there
     await p.fill('#foodSearch', 'chai aur samosa'); await p.waitForSelector('#mealAddAll', { timeout: 2000 }).catch(() => {});
     const chips = await p.$$eval('#foodResults [data-platemeal]', bs => bs.map(b => ({ m: b.dataset.platemeal, on: b.getAttribute('aria-pressed') === 'true' })));
     check('plate check: "Which meal?" with one meal chosen', chips.length >= 3 && chips.filter(c => c.on).length === 1, JSON.stringify(chips));

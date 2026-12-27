@@ -43,8 +43,10 @@ const HOME = ['scoreCard', 'readyCard', 'moodHome', 'chatCard', 'bpHome', 'guide
     const f = document.getElementById('faithCard'), body = document.querySelector('#homeMore .fold-body');
     const first = [...document.querySelectorAll('#today > .card, #today > [id]')].find(el => !el.hidden && el.id !== 'heroOrb' && (el.childElementCount || el.textContent.trim()));
     return f && !f.hidden && !body.contains(f) && first === f; }));
-  check('today\'s workout line and the brain card stay outside', await p.evaluate(() => { const body = document.querySelector('#homeMore .fold-body');
-    return !body.contains(document.getElementById('homeWorkout')) && !body.contains(document.getElementById('brainHome')); }));
+  // 27 Dec 2026, deliberate (QK, 26 Dec: extremely simple Home): the old workout line waits in the fold; today's workout is
+  // the one card at the top (#todayCard), and that card must be outside with its button on show.
+  check('today\'s card and the brain card stay outside', await p.evaluate(() => { const body = document.querySelector('#homeMore .fold-body'), card = document.getElementById('todayCard');
+    return card && !card.hidden && !body.contains(card) && !!card.querySelector('button') && !body.contains(document.getElementById('brainHome')); }));
   // Opening the fold shows the cards; each module still draws into its own container (same id, moved not copied).
   await p.click('#homeMore > summary'); await p.waitForTimeout(200);
   h = await home();
@@ -67,9 +69,10 @@ const HOME = ['scoreCard', 'readyCard', 'moodHome', 'chatCard', 'bpHome', 'guide
     check('it opens Calm, as Training\'s "Calm now" does', await p.evaluate(() => document.querySelector('.screen.on')?.id === 'calm'));
   } else check(`rest day not reached in this demo (kind ${hs.kind}); Start button shown for a session day`, hs.shown, JSON.stringify(hs));
 
-  // Other screens: one fold at the end, holding the extra blocks.
+  // Other screens: one fold at the end, holding the extra blocks. 27 Dec 2026, deliberate: Longevity is one short page of
+  // assessments since QK's simpler app (26 Dec) and has no fold.
   const go = id => p.evaluate(id => { const x = document.createElement('button'); x.dataset.go = id; x.hidden = true; document.body.appendChild(x); x.click(); x.remove(); }, id).then(() => p.waitForTimeout(500));
-  for (const [screen, inside] of [['skin', ['skSun', 'skRate', 'skPhotos', 'skDoctor']], ['hair', ['hrFood', 'hrComb', 'hrPull', 'hrLinks', 'hrDoctor']], ['longevity', ['lgPicture']], ['progress', ['rewardsCard', 'learnCard']]]) {
+  for (const [screen, inside] of [['skin', ['skSun', 'skRate', 'skPhotos', 'skDoctor']], ['hair', ['hrFood', 'hrComb', 'hrPull', 'hrLinks', 'hrDoctor']], ['progress', ['rewardsCard', 'learnCard']]]) {
     await go(screen);
     const r = await p.evaluate(([s, ids]) => { const f = document.getElementById(`${s}More`); return { f: !!f, closed: f && !f.open, all: ids.every(id => f?.querySelector('.fold-body')?.contains(document.getElementById(id))) }; }, [screen, inside]);
     check(`${screen}: extra blocks under one closed fold`, r.f && r.closed && r.all, JSON.stringify(r));
