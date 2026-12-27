@@ -59,7 +59,7 @@ is('teriyaki chicken with rice', '1×teriyaki_chicken_rice');
 is('steak with sauce and veg', '1×steak');
 is('grilled chicken with sauce rice and veg', '1×grilled_chicken_meal');
 is('fish and rice with salad', '1×fried_fish 1×plain_rice 1×salad'.replace('fried_fish', parseMeal('fish').items[0].ref.id));
-check('"chilli sauce" and "mango achar" are not turned into chilli chicken or a mango', parseMeal('chilli sauce').items.length === 0 && parseMeal('chilli sauce').unknown.length === 1 && parseMeal('mango achar').items.length === 0);
+check('"chilli sauce" and "mango achar" are not turned into chilli chicken or a mango', parseMeal('chilli sauce').items.length === 0 && parseMeal('chilli sauce').unknown.length === 1 && parseMeal('mango achar').items.map(i => i.ref.id).join() === 'aam_achar'); // 27 Dec 2026, deliberate: the pickle is now a dish of its own (Pakistani foods), so it is logged as the pickle; still never as a mango
 // QK's phone, 2026-12-06: sound-alikes the iPhone writes, and words written twice after a pause or a tap.
 is('pai', '1×paye'); is('mutton pai', '1×paye'); is('beef paya', '1×paye'); is('pie', '1×paye');
 is('coca', '1×cola'); is('coca cola', '1×cola'); is('chicken kadhai', '1×chicken_karahi'); is('kadai', '1×chicken_karahi');

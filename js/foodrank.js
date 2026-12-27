@@ -181,9 +181,15 @@ export const PLAIN_AS = Object.freeze({
   murghi: 'chicken', murgi: 'chicken', machli: 'fish', machhli: 'fish', machi: 'fish', makhan: 'butter', shehad: 'honey', shahad: 'honey', shehed: 'honey', santra: 'orange', dal: 'daal', dhal: 'daal',
   chanay: 'cholay', chaaye: 'chai', chaye: 'chai', chae: 'chai', chapatti: 'chapati', chappati: 'chapati', keema: 'qeema', mince: 'qeema',
   'nimbu pani': 'lemonade', 'nimbu paani': 'lemonade', 'limo pani': 'lemonade', 'limu pani': 'lemonade', 'leemo pani': 'lemonade', 'half fry': 'fried egg', 'ubla anda': 'boiled egg', 'ubla hua anda': 'boiled egg', 'double roti': 'bread',
+  sarda: 'sarda garma', // 27 Dec 2026: the melon, not sardai (thandai)
+  sabzi: 'mix sabzi', sabzee: 'mix sabzi', vegetable: 'mix sabzi', // 26 Dec 2026: "Vegetable biryani" now starts with the word
 });
 /** The food-list word for a whole search that names a plain food ("anda" → "egg"), or null. Never the typed text itself. */
-export function plainFood(query) { const q = norm(query), v = Object.hasOwn(PLAIN_AS, q) ? PLAIN_AS[q] : null; return v && v !== q ? v : null; }
+export function plainFood(query) {
+  // One Urdu-script word ("دہی", "پالک"): the food it names leads, not the first dish whose Urdu name holds the word (26 Dec 2026).
+  const raw = String(query ?? '').normalize('NFC').trim(); if (Object.hasOwn(URDU_FOOD, raw) && URDU_FOOD[raw]) return PLAIN_AS[URDU_FOOD[raw]] || URDU_FOOD[raw];
+  const q = norm(query), v = Object.hasOwn(PLAIN_AS, q) ? PLAIN_AS[q] : null; return v && v !== q ? v : null;
+}
 // Typed phrases (two or more words) → the food list's words.
 export const PHRASE = Object.freeze([
   ['coca cola', 'cola'], ['7 up', 'cola'], ['7up', 'cola'], ['mountain dew', 'cola'], ['kit kat', 'kitkat'], ['corn flakes', 'cornflakes'], ['dairy milk', 'milk chocolate'],

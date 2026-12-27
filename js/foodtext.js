@@ -26,6 +26,7 @@ export const URDU = { // also read by js/foodvoicematch.js
   'چائے': 'chai', 'لسی': 'lassi', 'دہی': 'dahi', 'رائتہ': 'raita', 'دودھ': 'doodh', 'سموسہ': 'samosa', 'سموسے': 'samosa', 'پکوڑے': 'pakoray', 'کھیر': 'kheer', 'حلوہ': 'halwa', 'جلیبی': 'jalebi',
   'کیلا': 'kela', 'کیلے': 'kelay', 'سیب': 'seb', 'آم': 'aam', 'کھجور': 'khajoor', 'کھجوریں': 'khajoor', 'کیلے': 'kelay', 'سموسے': 'samosa', 'پراٹھے': 'paratha', 'انڈوں': 'anday', 'روٹیوں': 'roti', 'بسکٹ': 'biscuits', 'پائے': 'paye', 'کڑھی': 'kadhi', 'لیٹر': 'liter', 'گرام': 'gram', 'امرود': 'amrood', 'مالٹا': 'malta', 'برگر': 'burger', 'پیزا': 'pizza', 'شوارما': 'shawarma', 'رول': 'roll',
   'کٹوری': 'katori', 'پلیٹ': 'plate', 'کپ': 'cup', 'پیالی': 'pyali', 'گلاس': 'glass', 'پیالہ': 'bowl', 'پاؤ': 'pao', 'ٹکڑا': 'piece', 'ٹکڑے': 'piece',
+  'بادام': 'badam', 'چپلی': 'chapli', 'چنا': 'chana', 'بینگن': 'baingan', // 26 Dec 2026
 };
 const NUM = {
   ek: 1, aik: 1, ik: 1, one: 1, wan: 1, a: 1, an: 1, do: 2, two: 2, teen: 3, tin: 3, three: 3, char: 4, chaar: 4, four: 4, panch: 5, paanch: 5, five: 5,
@@ -36,35 +37,50 @@ const NUM = {
 const UNIT = { liter: 1000, litre: 1000, l: 1000, ltr: 1000, ml: 1, g: 1, gm: 1, gms: 1, gram: 1, grams: 1, kg: 1000, kilo: 1000, kilos: 1000, mutthi: 30, muthi: 30, mutthee: 30, handful: 30, katori: 240, katoray: 240, bowl: 250, plate: 300, cup: 160, cups: 160, glass: 250, glasses: 250, piyala: 250, pyala: 250, pyali: 160, pao: 250 };
 const COUNT = new Set(['piece', 'pieces', 'pc', 'pcs', 'adad', 'slice', 'slices', 'number']);
 // Said on QK's phone, 2026-11-30: "Yaar Mohammad maine do parathe khaya", "ek chicken tikka kay aahe", "aadab bol maine daal khaiye".
-const FILLER = new Set(['chahe', 'chahiye', 'chaahiye', 'khayen', 'khaayen', 'khaen', 'khaein', 'khayein', 'khaate', 'uske', 'usky', 'uskay', 'baad', 'bad', 'wo', 'woh', 'wahan', 'gaya', 'gayi', 'gaye', 'thay', 'phir', 'fir', 'abhi', 'abi', 'mainne', 'mainey', 'yaar', 'yar', 'mohammad', 'muhammad', 'mohammed', 'bhai', 'jani', 'aadab', 'adab', 'salam', 'salaam', 'bol', 'suno', 'dekho', 'kay', 'aahe', 'ahe', 'khaiye', 'khaaiye', 'khaayi', 'khaaye', 'khaa', 'kha', 'liye', 'piya', 'khae', 'khaee', 'khaaye', 'khaaya', 'khaai', 'hain', 'he', 'hein', 'sath', 'saath', 'kiya', 'kiye', 'pia', 'piye', 'teaspoon', 'tsp', 'chamach', 'chammach', 'from', 'at', 'se', 'say', 'wala', 'wali', 'walay', 'the', 'ke', 'ka', 'ki', 'of', 'and', 'aur', 'te', 'or', 'i', 'had', 'have', 'ate', 'eaten', 'drank', 'khaya', 'khayi', 'khai', 'khaye', 'piya', 'pi', 'pee', 'li', 'liya', 'mein', 'main', 'maine', 'mainay', 'nay', 'ne', 'some', 'kuch', 'thora', 'thori', 'my', 'me', 'for', 'today', 'aaj', 'subah', 'shaam', 'raat', 'dopehar', 'lunch', 'dinner', 'breakfast', 'nashta', 'nashte', 'snack', 'with', 'saath', 'bhi', 'ko', 'ka', 'aj', 'nashtay', 'nashtey', 'subha', 'subhah', 'kal', 'raat ko', 'khana', 'khane', 'khaana', 'mujhe', 'humne', 'hamne', 'yesterday', 'tonight', 'morning', 'evening', 'night', 'then', 'phir', 'also', 'tha', 'thi', 'hai', 'just', 'only', 'sirf', 'about', 'around', 'like']);
+const FILLER = new Set(['pasand', 'bhar', 'dam', 'chahe', 'chahiye', 'chaahiye', 'khayen', 'khaayen', 'khaen', 'khaein', 'khayein', 'khaate', 'uske', 'usky', 'uskay', 'baad', 'bad', 'wo', 'woh', 'wahan', 'gaya', 'gayi', 'gaye', 'thay', 'phir', 'fir', 'abhi', 'abi', 'mainne', 'mainey', 'yaar', 'yar', 'mohammad', 'muhammad', 'mohammed', 'bhai', 'jani', 'aadab', 'adab', 'salam', 'salaam', 'bol', 'suno', 'dekho', 'kay', 'aahe', 'ahe', 'khaiye', 'khaaiye', 'khaayi', 'khaaye', 'khaa', 'kha', 'liye', 'piya', 'khae', 'khaee', 'khaaye', 'khaaya', 'khaai', 'hain', 'he', 'hein', 'sath', 'saath', 'kiya', 'kiye', 'pia', 'piye', 'teaspoon', 'tsp', 'chamach', 'chammach', 'from', 'at', 'se', 'say', 'wala', 'wali', 'walay', 'the', 'ke', 'ka', 'ki', 'of', 'and', 'aur', 'te', 'or', 'i', 'had', 'have', 'ate', 'eaten', 'drank', 'khaya', 'khayi', 'khai', 'khaye', 'piya', 'pi', 'pee', 'li', 'liya', 'mein', 'main', 'maine', 'mainay', 'nay', 'ne', 'some', 'kuch', 'thora', 'thori', 'my', 'me', 'for', 'today', 'aaj', 'subah', 'shaam', 'raat', 'dopehar', 'lunch', 'dinner', 'breakfast', 'nashta', 'nashte', 'snack', 'with', 'saath', 'bhi', 'ko', 'ka', 'aj', 'nashtay', 'nashtey', 'subha', 'subhah', 'kal', 'raat ko', 'khana', 'khane', 'khaana', 'mujhe', 'humne', 'hamne', 'yesterday', 'tonight', 'morning', 'evening', 'night', 'then', 'phir', 'also', 'tha', 'thi', 'hai', 'just', 'only', 'sirf', 'about', 'around', 'like']);
 // Extras on the side that aren't worth a separate entry (or are already in the dish, like sugar in chai).
 const CONDIMENT = new Set(['sauce', 'chutney', 'achar', 'achaar', 'ketchup', 'mayo']);
 const SIDE = new Set(['nosugar', 'sugar', 'cheeni', 'chini', 'chutney', 'achar', 'achaar', 'salt', 'namak', 'pepper', 'mirch', 'lemon', 'nimbu', 'ketchup', 'sauce', 'mayo', 'ice', 'baraf']);
 // Words that describe rather than name; a dish matched only through one of these isn't a match.
-const ADJ = new Set(['ajwa', 'medjool', 'sukkari', 'khudri', 'green', 'sweet', 'hot', 'plain', 'white', 'black', 'special', 'fried', 'boiled', 'cold', 'fresh', 'spicy', 'masala', 'desi', 'homemade', 'ghar', 'gharelu', 'crispy']);
+// 26 Dec 2026: "meetha" is any sweet thing and "langra" is also a limp: neither names a food by itself (sweet lime is "mitha"
+// in the search box, and "sweet lime" in a sentence). The same for hot, cold, fresh, dried, stuffed, sugar, a plain
+// carrot (no dish for one) and "nuts" (which nuts?): said alone they come back as "didn't catch".
+const NOT_ALONE = ['mitha', 'meetha', 'meethi', 'meethay', 'langra', 'garam', 'thanda', 'shakar', 'nuts', 'taza', 'khushk', 'sukha', 'dried', 'stuffed', 'gajar', 'carrot', 'carrots', 'khashkhash', 'khaskhas'];
+const ADJ = new Set([...NOT_ALONE, 'ajwa', 'medjool', 'sukkari', 'khudri', 'green', 'sweet', 'hot', 'plain', 'white', 'black', 'special', 'fried', 'boiled', 'cold', 'fresh', 'spicy', 'masala', 'desi', 'homemade', 'ghar', 'gharelu', 'crispy']);
 // "seekh kebab paratha roll": the words before a wrapper are its filling, not another dish.
 const WRAPPER = ['roll', 'burger', 'sandwich', 'wrap', 'shawarma', 'pizza', 'paratha roll'];
 // Dishes sold as a pack of pieces: "4 nuggets" is ⅔ of a 6-piece box.
 const PACK = { nuggets: 6, wings: 6, gol_gappay: 6, biscuits: 3, pancakes: 2, tacos: 2, dumplings: 6, sushi_roll: 8, mozzarella_sticks: 6,
   batair: 2, reshmi_kebab: 2, gola_kebab: 2, aloo_tikki: 2, prawn_tempura: 6, bao: 2, scones: 2, macarons: 3 };
+// 26 Dec 2026: fruit and nuts logged by the handful but counted by the piece: "10 badam" is ten almonds (12 g), not ten
+// handfuls (300 g). Grams of one, edible part. USDA FoodData Central household weights (read 26 Dec 2026): almond 170567,
+// walnut 170187 (7 nuts 28 g), pistachio 170184, strawberry 167762, cherry 171719, apricot 171697, fig 173021, prune 168162.
+// The rest are [J] the app's judgement until weighed; a dried or fresh date is the app's own 8 g date.
+const ONE_G = { badam: 1.2, akhrot: 4, pista: 0.7, strawberry: 12, cherry: 8.2, khubani_taza: 35, anjeer_taza: 50, aloo_bukhara_khushk: 9.5,
+  shinay: 0.7, kaju: 1.6, chilgoza: 0.3, moongphali: 0.6, chuhara: 8, dokay: 8, khubani_khushk: 7, anjeer_khushk: 8, kishmish: 0.5, angoor: 5, lychee: 10,
+  loquat: 16, jamun: 5, ber: 8, phalsa: 0.5, shahtoot: 1.5, jangli_toot: 2, aloo_bukhara_taza: 66 };
+for (const [id, g] of Object.entries(ONE_G)) PACK[id] = DISH[id].cooked / g;
 // Sizes said as words that aren't counts: "6 inch" is one sub, not six (read as a token before the numbers are).
 const SIZE_TOKEN = { sixinch: /\b6.?inch/i, footlong: /footlong|12.?inch/i };
 const SIZE_WORDS = new Set(['small', 'medium', 'regular', 'large', 'chota', 'chhota', 'choti', 'bara', 'bada', 'bari', 'full', 'single', 'double']);
 // Everyday words dish names don't contain.
-const SAY = { kele: 'banana', date: 'dates', laban: 'salted lassi', leban: 'salted lassi', ayran: 'salted lassi', alwa: 'halwa', karhaee: 'karahi', karhai: 'karahi', karhayi: 'karahi', chawal: 'plain rice', doodh: 'milk', milk: 'milk', bread: 'bread slice', toast: 'bread slice', egg: 'boiled egg', eggs: 'boiled egg', tea: 'chai', coke: 'cola', pepsi: 'cola', sprite: 'cola' };
+const SAY = { sweets: 'mithai', kele: 'banana', date: 'dates', laban: 'salted lassi', leban: 'salted lassi', ayran: 'salted lassi', alwa: 'halwa', karhaee: 'karahi', karhai: 'karahi', karhayi: 'karahi', chawal: 'plain rice', doodh: 'milk', milk: 'milk', bread: 'bread slice', toast: 'bread slice', egg: 'boiled egg', eggs: 'boiled egg', tea: 'chai', coke: 'cola', pepsi: 'cola', sprite: 'cola' };
 // Sound-alikes the iPhone writes for desi dishes (QK's phone, 2026-12-06: "pai pai", "coca", "kadhai", "roshni"). Swapped
 // as whole words before reading, so "mutton pai" is mutton paye and "pie" isn't taken for a cheesecake.
 export const SOUNDS = { pai: 'paye', pae: 'paye', paay: 'paye', paaye: 'paye', payee: 'paye', payi: 'paye', pie: 'paye', pies: 'paye', paya: 'paye',
   coca: 'coke', cocacola: 'coke', kola: 'coke', kadhai: 'karahi', kadai: 'karahi', kadahi: 'karahi', karai: 'karahi', karahee: 'karahi', kadhaai: 'karahi',
   roshni: 'roghni', roshini: 'roghni', raghni: 'roghni', roghani: 'roghni', rogni: 'roghni', rogini: 'roghni' };
 // What a bare word usually means at a Pakistani table (the most common version of the dish).
-const DEFAULT = { juice: 'fresh_juice', biryani: 'chicken_biryani', karahi: 'chicken_karahi', qorma: 'chicken_qorma', korma: 'chicken_qorma', pulao: 'chicken_pulao', samosa: 'samosa',
+const DEFAULT = { juice: 'fresh_juice', lobia: 'lobia_masala', tarbooz: 'tarbooz', biryani: 'chicken_biryani', karahi: 'chicken_karahi', qorma: 'chicken_qorma', korma: 'chicken_qorma', pulao: 'chicken_pulao', samosa: 'samosa',
   pheekichai: 'chai_no_sugar', icecream: 'ice_cream', qeema: 'qeema', keema: 'qeema', chapati: 'roti', roti: 'roti', rotiyan: 'roti', rotian: 'roti', rotiya: 'roti', paratha: 'paratha', naan: 'naan', kebab: 'seekh_kebab', kabab: 'seekh_kebab', tikka: 'chicken_tikka',
   salan: 'chicken_salan', daal: 'daal_masoor', dal: 'daal_masoor', chawal: 'plain_rice', rice: 'plain_rice', anday: 'boiled_egg', anda: 'anda_fry', egg: 'boiled_egg',
   burger: 'zinger_burger', pizza: 'pizza_slice', lassi: 'sweet_lassi', halwa: 'suji_halwa', chane: 'cholay', chanay: 'cholay', sabzi: 'mix_sabzi', chai: 'chai',
   shawarma: 'shawarma', roll: 'paratha_roll', pakoray: 'pakora', fries: 'fries', omelette: 'omelette', saag: 'sarson_saag', machli: 'fish_curry', fish: 'fish_curry',
   puri: 'puri', rajma: 'rajma', raita: 'raita', milk: 'milk_glass', doodh: 'milk_glass', bread: 'bread_slice', kela: 'banana', seb: 'apple', aam: 'mango', khajoor: 'dates', haleem: 'haleem', nihari: 'nihari', dahi: 'dahi', kheer: 'kheer',
-  salad: 'salad', chips: 'fries', soup: 'corn_soup', pasta: 'creamy_pasta' };
+  salad: 'salad', chips: 'fries', soup: 'corn_soup', pasta: 'creamy_pasta',
+  // 26 Dec 2026: names that new provincial dishes share a word with keep the dish they always meant.
+  dampukht: 'dampukht', pinni: 'pinni', chapshuro: 'chapshuro', bhurji: 'scrambled_eggs', roghni: 'roghni_naan', vegetable: 'mix_sabzi',
+  cocktail: 'fresh_juice', malai: 'malai_balai' };
 
 import { skeleton, exact, near, rawLev } from './fuzzy.js';
 import { hindiToRoman } from './translit.js';
@@ -84,7 +100,7 @@ const PRIORITY = new Set(Object.values(DEFAULT));
 // A word that only ever comes before another food in a dish's name ("badam" in "badam doodh", "honey" in "honey paratha",
 // "date" in "date halwa") names the ingredient, not that dish: said alone it isn't that dish ("10 badam" is not ten glasses
 // of almond milk; domaintrain food-log set, 2026-12-10). Such a word comes back as "didn't catch" unless another dish fits.
-const HEAD = new Set(['doodh', 'milk', 'shake', 'milkshake', 'halwa', 'paratha', 'juice', 'lassi', 'cake', 'kheer', 'naan', 'roll', 'sandwich', 'burger', 'pizza', 'toast', 'bread', 'sauce', 'icecream', 'kulfi', 'barfi', 'ladoo', 'pie', 'tart', 'cookie', 'cookies', 'smoothie']);
+const HEAD = new Set(['lime', 'gourd', 'doodh', 'milk', 'shake', 'milkshake', 'halwa', 'paratha', 'juice', 'lassi', 'cake', 'kheer', 'naan', 'roll', 'sandwich', 'burger', 'pizza', 'toast', 'bread', 'sauce', 'icecream', 'kulfi', 'barfi', 'ladoo', 'pie', 'tart', 'cookie', 'cookies', 'smoothie']);
 const onlyBefore = (w, list) => { let seen = false; for (let i = 0; i < list.length; i++) if (exact(w, list[i])) { if (!HEAD.has(list[i + 1])) return false; seen = true; } return seen; };
 const headless = (w, e) => !e.bare.slice(-1).some(n => exact(w, n)) && (onlyBefore(w, e.bare) || !e.bare.some(n => exact(w, n))) && (onlyBefore(w, e.alias) || !e.alias.some(n => exact(w, n))) && (onlyBefore(w, e.bare) || onlyBefore(w, e.alias));
 /** Dishes containing every word of the query; best first. `fuzzy` allows sound-alike words. */
@@ -110,12 +126,14 @@ function strict(qw, fuzzy = false) {
   }
   return out.sort((a, b) => b.score - a.score);
 }
+// A dish whose whole name is this one word (akhrot: the walnuts) comes before one that only starts with it (akhrot gur patti).
+const onlyName = w => INDEX.find(x => x.bare.length === 1 && exact(w, x.bare[0]));
 /** A single word that clearly names a dish on its own ("halwa", "puri", "raita"), for splitting pairs. */
 function standalone(w) {
   if (ADJ.has(w)) return null; // "sweet" alone isn't a dish
   const key = Object.keys(DEFAULT).find(k => exact(w, k)) || Object.keys(DEFAULT).find(k => near(w, k));
   if (key) return DEFAULT[key];
-  const e = INDEX.find(x => exact(w, x.name[0]) && !headless(w, x)) || INDEX.find(x => near(w, x.name[0]) && !headless(w, x));
+  const e = onlyName(w) || INDEX.find(x => exact(w, x.name[0]) && !headless(w, x)) || INDEX.find(x => near(w, x.name[0]) && !headless(w, x));
   return e ? e.d.id : null;
 }
 
@@ -130,6 +148,13 @@ const placeNamed = (name, query) => {
   return !!w && query.split(' ').some(q => q === w || (q.length >= 6 && w.length >= 6 && q[0] === w[0] && !FOOD_WORDS.has(q) && rawLev(q, w) <= 1));
 };
 
+// 27 Dec 2026: a fruit or nut said right before one of these is its flavour ("strawberry ice cream", "badam ka halwa"),
+// not a whole serving on the side. It comes back as "didn't catch", as it did before these fruits had their own entry.
+const FLAVOURED = new Set(['juice', 'icecream', 'cake', 'halwa', 'kulfi', 'jam', 'jelly', 'syrup']);
+const NUT_DISH = new Set(['badam', 'kaju', 'pista', 'akhrot', 'shinay', 'chilgoza', 'moongphali']);
+// "malai kofta", "malai karahi": malai describes the dish; it is not a bowl of clotted cream beside it.
+const CREAMY = new Set(['kofta', 'kofte', 'koftay', 'karahi', 'handi', 'kebab', 'kabab', 'qeema', 'fish', 'paneer', 'broccoli', 'khaja', 'gosht', 'salan', 'korma', 'qorma', 'prawn', 'jhinga']);
+const isFlavour = (id, rest) => (id === 'malai_balai' && CREAMY.has(rest[0])) || (DISH[id]?.kind === 'fruit' || NUT_DISH.has(id)) && FLAVOURED.has(rest.find(x => !['ka', 'ki', 'ke', 'wala', 'wali', 'flavour', 'flavor'].includes(x)));
 /** One phrase's words → a dish (or a place's menu item), or null. Tries splitting and dropping words. */
 function match(qw, depth = 0) {
   if (!qw.length) return null;
@@ -168,7 +193,7 @@ function match(qw, depth = 0) {
     const L = qw.slice(0, i), R = qw.slice(i);
     const a = L.length === 1 ? (standalone(L[0]) && [one(standalone(L[0]))]) : match(L, 3);
     const b = R.length === 1 ? (standalone(R[0]) && [one(standalone(R[0]))]) : match(R, 3);
-    if (a && b) return [...a, ...b];
+    if (a && b && !isFlavour(a[a.length - 1].ref.id, R)) return [...a, ...b];
   }
   // Drop a describing word ("sweet corn bhutta" → "corn bhutta"). Never drop the word that names the food:
   // "kadhi pakora" or "bhindi gosht" we don't know should come back as "didn't catch", not as a guess.
@@ -199,6 +224,9 @@ const norm = s => String(s).toLowerCase()
   .replace(/\bhot\s+(?:and|n|&)\s+sour\b/g, 'hot sour').replace(/\bscones?\s+(?:with|and|&)\s+(?:cream|jam)(?:\s+(?:and|&)\s+(?:cream|jam))?\b/g, 'scones')
   .replace(/\bcold\s*brew(?:ed)?\s+coffee\b/g, 'cold brew') // "cold coffee" is a blended shake, so coffee stays off the cold brew
   .replace(/\b(cereal|cornflakes|corn\s+flakes|oats|oatmeal|porridge|granola)\s+(?:with|and|&|aur)\s+(milk|doodh|yogh?urt|dahi)\b/g, (m, a, b) => a === 'granola' || !/milk|doodh/.test(b) ? ' granola yogurt ' : /cereal|flakes/.test(a) ? ' cereal milk ' : ' oatmeal ')
+  .replace(/\b(?:char|chaar)\s+(?:magaz|maghaz|maghz)\b/g, 'charmagaz') // melon seeds, not four plates of brain
+  .replace(/\b(?:nimbu|limbu|leemu|leemo|limo)\s+(?:ka\s+|ke\s+)?ach?aar\b|\b(?:nimbu|limbu|leemu|leemo|limo)\s+(?:ka\s+|ke\s+)?achar\b/g, 'lime pickle') // both words are side words on their own
+  .replace(/\b(?:kaju|kajoo|badam|badaam|pista|akhrot)\s+(?:ki\s+)?(barfi|burfi|katli)\b/g, 'barfi') // a nut barfi is mithai, not a handful of nuts
   .replace(/\bplet\b/g, 'plate').replace(/\b(?:meaty|meethi|mithi|meeti)\s+lassi\b/g, 'sweet lassi')
   .replace(/\bek dedh\b/g, 'dedh').replace(/['’]/g, '').replace(/[^\p{L}\p{N}.,+&]+/gu, ' ')
   // "do se teen roti", "2-3 roti", "2 ya 3": a range is its middle, not a place called "Do".
@@ -431,7 +459,7 @@ function exactOne(w) {
   if (['french', 'frenchh'].includes(w)) return null; // "french" alone could be toast or fries: ask
   const key = Object.keys(DEFAULT).find(k => exact(w, k)); if (key) return [one(DEFAULT[key])];
   if (SAY[w]) { const r = match(words(SAY[w]), 3); if (r) return r; }
-  const e = INDEX.find(x => exact(w, x.name[0]) && !headless(w, x)); if (e) return [one(e.d.id)];
+  const e = NOT_ALONE.includes(w) ? null : onlyName(w) || INDEX.find(x => exact(w, x.name[0]) && !headless(w, x)); if (e) return [one(e.d.id)];
   // Plurals and endings ("parathe", "samosay"): the near dish counts only if it starts the same way.
   const id = w.length >= 5 && standalone(w); return id && (DISH[id].name + ' ' + DISH[id].alias).toLowerCase().includes(w.slice(0, 5)) ? [one(id)] : null;
 }
@@ -446,7 +474,7 @@ function segment(ph) {
     for (; j > i; j--) { const qw = tok.slice(i, j).filter(x => !FILLER.has(x)); if (!qw.length || qw.some(x => x in NUM) || new Set(qw).size < qw.length) continue;
       // One word on its own must name the food exactly (a misheard "bhari" is not behari boti); two or more may be near.
       const r = qw.length === 1 ? exactOne(qw[0]) : match(qw, 3); if (r && r.length === 1) { hit = r[0]; break; } }
-    if (!hit) { miss.push(w); amount = null; i++; continue; } // a number belongs to the very next food
+    if (!hit || (hit.ref.t === 'dish' && isFlavour(hit.ref.id, tok.slice(j)))) { miss.push(w); if (!hit) amount = null; i++; continue; } // a number belongs to the very next food
     flush();
     items.push({ ...hit, opts: { ...hit.opts, servings: (hit.opts.servings || 1) * (amount ?? 1) }, said: tok.slice(i, j).join(' ') });
     amount = null; i = j;

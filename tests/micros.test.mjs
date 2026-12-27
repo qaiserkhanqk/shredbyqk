@@ -19,7 +19,10 @@ check('the data file holds at least 70 ingredients', ids.length >= 70, ids.lengt
 check('every row is one of the app\'s ingredients', ids.every(id => ING[id]), ids.filter(id => !ING[id]));
 check('every row names a USDA food: an FDC ID and its description', ids.every(id => Number.isInteger(MICRO_ING[id].fdc) && MICRO_ING[id].fdc > 160000 && MICRO_ING[id].desc.length > 3));
 check('every row has one value per nutrient, a number or null', ids.every(id => MICRO_ING[id].n.length === MICRO_KEYS.length && MICRO_ING[id].n.every(v => v === null || (typeof v === 'number' && v >= 0))));
-check('the USDA food is the same food as the app\'s row (energy within 6% or 8 kcal)', ids.every(id => Math.abs(MICRO_ING[id].kcal - ING[id][1]) <= Math.max(8, ING[id][1] * 0.06)), ids.filter(id => Math.abs(MICRO_ING[id].kcal - ING[id][1]) > Math.max(8, ING[id][1] * 0.06)));
+// 26 Dec 2026: guava's energy now comes from the Food Composition Table for Pakistan and CoFID (UK) 14-118 (58 kcal), not USDA (68 kcal). Same fruit, so it has its own limit of 10 kcal.
+const OWN_TABLE = { guava: 10 };
+const energyGap = id => Math.abs(MICRO_ING[id].kcal - ING[id][1]) > (OWN_TABLE[id] ?? Math.max(8, ING[id][1] * 0.06));
+check('the USDA food is the same food as the app\'s row (energy within 6% or 8 kcal)', !ids.some(energyGap), ids.filter(energyGap));
 check('no FDC ID is used twice', new Set(ids.map(id => MICRO_ING[id].fdc)).size === ids.length);
 // Spot checks against the USDA SR Legacy rows (values read from FoodData Central on 22 Dec 2026).
 const v = (id, k) => M.ingMicro(id).n[k];

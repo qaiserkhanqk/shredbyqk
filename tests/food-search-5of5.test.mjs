@@ -48,7 +48,8 @@ check('sourceOf: new foods say where the figures come from; older ones return nu
   check('a real zero from the table is shown as 0, not hidden (watermelon vitamin D 0)', N.microsFor({ t: 'ing', id: 'watermelon' }, 100).known.find(k => k[0] === 'vitamin D')[1] === 0);
   check('a food with no table says "not known", and never shows a number', rice.known.length === 0 && dish.known.length === 0 && /not known for this food yet/.test(rice.text) && /not counted as zero/.test(rice.text) && !/\d/.test(rice.text));
   check('iron is stored but not put on screen (product rule: the app never advises on iron)', N.MICRO['ing:darkChocolate'].fe === 11.9 && !/iron/i.test(dark.text));
-  const d = dbStats(); check('coverage is reported as it is: 10 of 2,258 foods have vitamins and minerals', d.micronutrients.itemsWithAny === 10 && d.total === 2258 && d.micronutrients.share < 0.01, JSON.stringify(d.micronutrients)); }
+  // 26 Dec 2026: 129 new dishes and 62 new ingredients (2,258 before); none has a vitamin table yet.
+  const d = dbStats(); check('coverage is reported as it is: 10 of 2,449 foods have vitamins and minerals', d.micronutrients.itemsWithAny === 10 && d.total === 2449 && d.micronutrients.share < 0.01, JSON.stringify(d.micronutrients)); }
 
 // ---- Household measures ----
 check('oil and ghee: teaspoon 4.5 g, chammach (tablespoon) 13.5 g', ['oil', 'ghee', 'oliveOil'].every(id => N.ingUnits(id).map(u => u.g).join() === '4.5,13.5') && /chammach/.test(N.ingUnits('oil')[1].label));

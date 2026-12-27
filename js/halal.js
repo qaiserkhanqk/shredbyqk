@@ -42,6 +42,7 @@ export const TAGGED = Object.freeze({
 export const CLEARED = Object.freeze(new Set([
   // js/nutrition.js generic dishes (their own ingredient lists have no pork or alcohol)
   'sausage (chicken or beef)', 'hot dog', 'mint lemonade (mint margarita)', 'tiramisu', 'pukhtay (ribs, pashtun style)', 'qabardagh / surkh kada (garlic-fried steamed ribs)',
+  'tabak maaz (fried ribs)', // 27 Dec 2026: Kashmiri mutton ribs in milk and ghee; its ingredient list has no pork or alcohol
   // js/foods-indb.js
   'lem-o-gin', // lemon and ginger drink
   // js/food-chains.js (Pickl UAE: beef bacon, halal chain)

@@ -54,7 +54,8 @@ const TEMPLATES = [['i had <d>', 3], ['i ate <d>', 3], ['i had two <d>', 1], ['i
 // Restaurant chains (js/food-chains.js): "kfc zinger", "zinger from kfc", the item alone, the chain alone.
 const CHAIN_TEMPLATES = [['<c> <i>', 4], ['<i> from <c>', 2], ['i had a <c> <i>', 1], ['two <i>', 1]];
 // Brand words a recogniser mangles most; they get pronunciations (terms) after the desi words.
-export const CHAIN_HARD = ['zinger', 'zingeratha', 'krunch', 'mcarabia', 'broast', 'broasted', 'albaik', 'nandos', 'shawarma', 'tawook', 'manakish', 'markouk', 'saj', 'mandi', 'laffah', 'zaatar', 'kababjees', 'cheezious', 'optp', 'bundu', 'popeyes', 'hardees', 'jollibee', 'chickenjoy', 'twister', 'tower', 'peri', 'piri'];
+// 27 Dec 2026: "khameeri" (khameeri roti is now a dish) joined the list, so "broasted" left it: "broast" already gives its sound.
+export const CHAIN_HARD = ['zinger', 'zingeratha', 'krunch', 'mcarabia', 'broast', 'albaik', 'nandos', 'shawarma', 'tawook', 'manakish', 'markouk', 'saj', 'mandi', 'laffah', 'zaatar', 'kababjees', 'cheezious', 'optp', 'bundu', 'popeyes', 'hardees', 'jollibee', 'chickenjoy', 'twister', 'tower', 'peri', 'piri'];
 // Cut, documented: Apple gives no hard cap on custom-model phrases, but the model builds on the phone, and past a few
 // tens of thousands of phrases it takes long and adds little. Phrases are ranked by count (dish names and chain items
 // first, then alias words, then sentence templates) and the lowest-ranked are cut at MAX_PHRASES. contextualStrings

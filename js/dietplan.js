@@ -19,17 +19,22 @@ import { checkRecipeRef, recipeTotals, refId, productCode, RX, MAX_SERVINGS_EATE
 const f = (id, name, ref, unit, step, min, max, x = {}) => ({ id, name, ref, unit, step, min, max, tags: [], per: 1, ...x });
 const ing = id => ({ t: 'ing', id }), dish = id => ({ t: 'dish', id });
 // Kept in this file (not js/nutrition.js) so the food tables stay data only.
+// 26 Dec 2026 (provincial foods): the sweets taken from a laboratory paper (mungiDabra, besanDabra, alsiPinni) are one
+// ingredient here, so what is in them is not listed. They are winter sweets of flour, ghee and nuts: every one of those
+// tags is on (fail closed). Coconut and the melon, pumpkin and sunflower seeds are not tree nuts and carry no nut tag.
 const ING_TAGS = {
   // Ghee is clarified butter: it still carries milk protein, so a dairy allergy keeps it out too (13 Dec 2026 review,
   // food.md F1: fail closed). Chocolate and chocolate spread are counted as dairy unless known otherwise.
   dairy: ['dahi', 'milk', 'milkLow', 'paneer', 'cream', 'khoya', 'butter', 'ghee', 'cheese', 'mozzarella', 'greekYogurt', 'whey', 'creamCheese', 'mascarpone', 'feta', 'halloumi', 'burrata', 'evapMilk', 'condensedMilk', 'iceCream', 'frozenYogurt', 'qurut', 'chocolate', 'chocSauce', 'hazelnutSpread',
     // 14 Dec 2026: the chocolate bars added from USDA (food-logging round). Dark chocolate and the coconut bar are counted too: fail closed.
-    'kitkat', 'snickers', 'twix', 'marsBar', 'milkChocolate', 'coconutChocBar', 'chocSandwichBiscuit', 'darkChocolate'],
-  egg: ['egg', 'eggWhite', 'mayo'],
-  gluten: ['atta', 'maida', 'suji', 'bread', 'brownBread', 'bun', 'pasta', 'pita', 'bagel', 'tortilla', 'couscous', 'phyllo', 'dalia', 'vermicelli', 'barley', 'granola', 'kitkat', 'twix', 'chocSandwichBiscuit'],
+    'kitkat', 'snickers', 'twix', 'marsBar', 'milkChocolate', 'coconutChocBar', 'chocSandwichBiscuit', 'darkChocolate',
+    'buffaloMilk', 'goatMilk', 'balai', 'seviyanMilk', 'mungiDabra', 'besanDabra', 'alsiPinni'],
+  egg: ['egg', 'eggWhite', 'mayo', 'duckEgg'],
+  gluten: ['atta', 'maida', 'suji', 'bread', 'brownBread', 'bun', 'pasta', 'pita', 'bagel', 'tortilla', 'couscous', 'phyllo', 'dalia', 'vermicelli', 'barley', 'granola', 'kitkat', 'twix', 'chocSandwichBiscuit', 'seviyanMilk', 'mungiDabra', 'besanDabra', 'alsiPinni'],
   // "Nuts" keeps peanuts out as well (fail closed); a peanut allergy alone uses the peanut tag.
-  nuts: ['nuts', 'peanutButter', 'peanuts', 'hazelnutSpread', 'pineNuts', 'snickers'],
-  peanut: ['peanutButter', 'peanuts', 'snickers'],
+  nuts: ['nuts', 'peanutButter', 'peanuts', 'hazelnutSpread', 'pineNuts', 'snickers',
+    'almond', 'walnut', 'pistachio', 'cashew', 'chilgoza', 'mungiDabra', 'besanDabra', 'alsiPinni'],
+  peanut: ['peanutButter', 'peanuts', 'snickers', 'mungiDabra', 'besanDabra', 'alsiPinni'],
   sesame: ['sesame', 'tahini'],
   soy: ['tofu', 'soyaChunks', 'soySauce', 'miso'],
   fish: ['fish', 'salmon', 'tuna'],
@@ -39,7 +44,7 @@ const ING_TAGS = {
   redmeat: ['mutton', 'beef', 'beefMince', 'lamb', 'beefSteak', 'sausage'],
   mutton: ['mutton', 'lamb'],
   // Any animal flesh, for vegetarian and vegan plans (organ meat, quail and duck had no tag before).
-  meat: ['chicken', 'chickenBreast', 'chickenMince', 'chickenSkin', 'mutton', 'beef', 'beefMince', 'beefSteak', 'lamb', 'sausage', 'liver', 'quail', 'brain', 'kidney', 'duckRoast', 'boneMarrow', 'fish', 'salmon', 'tuna', 'shrimp', 'squid', 'lobster', 'crab'],
+  meat: ['chicken', 'chickenBreast', 'chickenMince', 'chickenSkin', 'mutton', 'beef', 'beefMince', 'beefSteak', 'lamb', 'sausage', 'liver', 'quail', 'brain', 'kidney', 'duckRoast', 'boneMarrow', 'rabbit', 'fish', 'salmon', 'tuna', 'shrimp', 'squid', 'lobster', 'crab'],
   honey: ['honey', 'granola'],
   // Condition guards (23 Dec 2026, js/nutrition-conditions.js): organ meats for gout (ACR 2020, PMID 32391934), liver in
   // pregnancy (NHS), ordinary oats for coeliac disease (ACG 2023, PMID 36602836). Used only as "noTags"; no diet uses them.
