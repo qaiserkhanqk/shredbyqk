@@ -54,6 +54,11 @@ ok('the fibre idea cites blood-sugar trials for sugar results, not cholesterol o
   ok('nothing joins the plan before the member says yes', acts(S).length === 0 && BP.preview(S).infoOnly === false && BP.preview(S).count === 4);
   BP.decide(S, 'decline', null, {}, NOW); BP.update(S, NOW); ok('"No thanks" stays no for the same result', acts(S).length === 0 && !BP.preview(S));
 }
+{ // switching on: a lighter day kept as a note is offered again, not lost, while old ferritin ideas are retired
+  const S = member([OUT.hb]); Object.assign(S.bloodPlan, { changes: {}, markers: {} }); OFFP.update(S, NOW); BP.decide(S, 'accept', null, {}, NOW); for (const c of Object.values(S.bloodPlan.changes)) delete c.agreed;
+  S.bloodPlan.changes['ferritin:lighterDay'] = { rule: 'ferritin', key: 'ferritin:lighterDay' }; BP.update(S, NOW);
+  ok('a lighter day kept as a note is offered again, not lost', !!S.bloodPlan.changes['hb:lighterDay']?.pending && !S.bloodPlan.changes['ferritin:lighterDay']);
+}
 { // ideas kept as notes while the switch was off are asked again, never turned into changes
   const S = { profile: { sex: 'female', age: 35 }, longevity: { bloods: [{ ...OUT.vitd }] }, ...structuredClone(NONE) };
   OFFP.update(S, NOW); BP.decide(S, 'accept', null, {}, NOW); for (const c of Object.values(S.bloodPlan.changes)) delete c.agreed;

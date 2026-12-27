@@ -3,7 +3,7 @@
 // inflammation result set is applied as many separate changes, not one coordinated preview with clinical approval.
 // 18 Dec 2026: the known gap is closed (one preview, user control); see the L1 checks.
 // Run: TZ=Asia/Dubai node tests/dept-longevity.test.mjs
-import * as BP from '../js/bloodsplan.js';
+import * as BP from './helpers/bloods-off.mjs'; // js/bloodsplan.js with the blood switch off, the state these checks describe (27 Dec 2026); on: tests/bloods-switch.test.mjs
 import * as B from '../js/bloods.js';
 import { LIB } from '../js/library.js';
 let pass = 0, fail = 0;
