@@ -126,7 +126,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       check('restore: no longer offered once records exist', !(await p.$('#cyRestoreFile')));
       await reopen(p); r = await record(p);
       check('restore: still there after a reload (saved in the encrypted store)', r.periods.length === 4);
-      const ls = await p.evaluate(() => Object.keys(localStorage).map(key => key + '=' + localStorage.getItem(key)).join('\n')).replace(/"weekTargets":\{[^}]*\}/g, ''); // 27 Dec 2026: the week's own Monday (training targets) can fall on the same date; it says nothing about a period
+      const ls = (await p.evaluate(() => Object.keys(localStorage).map(key => key + '=' + localStorage.getItem(key)).join('\n'))).replace(/"weekTargets":\{[^}]*\}/g, ''); // 27 Dec 2026: the week's own Monday (training targets) can fall on the same date; it says nothing about a period
       check('restore: no period date was written to localStorage', !starts.some(s => ls.includes(s)), starts.flatMap(s => { const i = ls.indexOf(s); return i < 0 ? [] : [ls.slice(Math.max(0, i - 160), i + 40)]; }).join(' || '));
       await c.close();
     }

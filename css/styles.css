@@ -3754,7 +3754,8 @@ html .app .hs-metric { border: 0 !important; background: none !important; box-sh
 #brain:has(#mindBrain[hidden]) > .st-health { display: none; }
 #brain > .scene-hero { min-height: 84px; }
 .rd-player { flex-wrap: wrap; } .rd-player .linkbtn { flex: none; white-space: nowrap; }
-#food .plan-card:has(#foodPlan [data-settargets]) { display: none; } /* "Set my targets" is already at the top of the page */
+#food .plan-card #foodPlan:has([data-settargets]) { display: none; } /* "Set my targets" is already at the top of the page. Only that part goes: the supplement guide under it stays (27 Dec 2026) */
+#food .plan-card:has(#foodPlan [data-settargets]):has(#foodSupp:empty) { display: none; }
 /* 26 Dec 2026 (QK: "the text is written vertically"): a word on a button, a tab or a label is never broken into letters, and a
    step beside its button drops the button to the next line when there is no room. */
 .screen :is(button, summary, label, .chip, .linkbtn) { overflow-wrap: break-word; }
@@ -3812,7 +3813,7 @@ html .app .hs-metric { border: 0 !important; background: none !important; box-sh
 .tw-list button { width: 100%; min-height: 48px; display: flex; gap: 12px; align-items: center; text-align: start; border: 0; background: none; color: inherit; font: inherit; padding: 4px 0; cursor: pointer; }
 .tw-list button > span { display: grid; } .tw-time { display: flex; align-items: center; gap: 10px; } .tw-time input { flex: 1; min-height: 44px; } .tw-neutral { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .tw-home .hs-links { margin: -8px 0 -14px; justify-content: center; }
-.tw-home .hs-metric { min-height: 0; gap: 4px; padding: 0; } .tw-home .hs-metric .hs-ring { width: 54px; height: 54px; }
+.tw-home .hs-metric { min-height: 0; gap: 3px; padding: 0; } .tw-home .hs-metric .hs-ring { width: 54px; height: 54px; }
 @media (max-height: 740px) { .tw-home .hs-metric { gap: 2px; } .tw-home .hs-metric .hs-ring { width: 46px; height: 46px; } }
 #twinHome + #homeReceipt ~ .today-card { padding-top: 12px; }
 .tw-home .hs-word { margin-top: 0; }
