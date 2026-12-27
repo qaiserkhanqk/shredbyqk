@@ -99,11 +99,11 @@ export function measureCamera({ mode = 'hr', title } = {}) {
     $('#mResult').hidden = true; $('#mLive').hidden = false; $('#mRetry').hidden = true;
     $('#mTip').textContent = 'Shaky hands? Rest them in your lap.';
     $('#mBpm').textContent = '';
-    // One screen (QK, 27 Dec 2026). The ring never moves or swaps: place = the light on the phone's back, hold = finger seen,
+    // One screen (QK, 27 Dec 2026). The ring never moves or swaps: place = the camera to cover, hold = finger seen,
     // read = measuring, back = finger off. "No pulse yet" only changes the line of words. A view has to last a moment before
     // it shows, so a finger coming and going can't make the screen jump.
-    const HEAD = { place: () => (torch || nat ? 'Cover the light' : 'Cover the back camera'), hold: () => 'Got it. Hold there', read: () => 'Reading your pulse', back: () => 'Put your finger back' };
-    const LINE = { place: () => (torch || nat ? 'The light on the back of your phone is on. Lay one fingertip flat over it.' : 'Lay one fingertip flat over it.'), hold: () => '', read: () => '', back: () => 'Nothing is lost. It carries on.' };
+    const HEAD = { place: () => (torch || nat ? 'Cover this camera' : 'Cover the back camera'), hold: () => 'Got it. Hold there', read: () => 'Reading your pulse', back: () => 'Put your finger back' };
+    const LINE = { place: () => (torch || nat ? `Lay a fingertip flat on the camera ${$('#mRing').dataset.lenses === '3' ? 'just below' : 'next to'} the light. Touch the light too.` : 'Lay one fingertip flat over it.'), hold: () => '', read: () => '', back: () => 'Nothing is lost. It carries on.' };
     let view = '', nextView = '', nextSince = 0;
     const show = (v, now = 0, wait = 0) => { if (v === view) { nextView = ''; return; } if (nextView !== v) { nextView = v; nextSince = now; } if (now - nextSince < wait) return; // seconds, camera time
       view = v; nextView = ''; $('#mRing').dataset.view = v; $('#mHead').textContent = HEAD[v](); $('#mStatus').textContent = LINE[v](); };
@@ -255,7 +255,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
         }
       } else if (show('place', now, 0.9), now - camStart > ADVICE_AFTER && pn - lastQ > 500 && view === 'place') {
         lastQ = pn;
-        say(natInfo?.auto ? 'Lay the soft pad of your finger flat on the light, so it covers the camera next to it too.' : fingerCheck(recent, torch).text);
+        say(natInfo?.auto ? LINE.place() : fingerCheck(recent, torch).text);
         $('#mTap').hidden = false;
       }
     };

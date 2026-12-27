@@ -572,7 +572,7 @@ a.ghost { text-decoration: none; text-align: center; display: inline-flex; align
 .hb-wrap[hidden] { display: none; }
 .hb-wrap svg { width: 72px; height: 66px; overflow: visible; }
 .hb-label { margin: 0; max-width: 280px; font-size: .72rem; }
-/* The back of the phone: the light shines, and a fingertip lies down over it. */
+/* The back of the phone: a ring marks the camera to cover, and a fingertip lies down on it, its tip on the light. */
 .m-guide { position: absolute; inset: 8%; border-radius: 50%; overflow: hidden; background: var(--surface); transition: opacity .35s; }
 .m-guide svg { width: 100%; height: 100%; display: block; }
 .m-guide .m-phone { fill: var(--surface-2); stroke: var(--line-strong); stroke-width: 2; }
@@ -582,13 +582,18 @@ a.ghost { text-decoration: none; text-align: center; display: inline-flex; align
 .m-guide .m-shine { fill: #ffd84a; opacity: .55; transform-origin: 74px 27px; animation: m-shine 1.2s ease-in-out infinite alternate; }
 .m-guide .m-finger { fill: #d7a07c; opacity: .88; animation: m-finger 4s ease-in-out infinite; }
 .m-guide .m-nail { fill: #f0c9b0; }
+.m-guide .m-aim { fill: none; stroke: var(--good); stroke-width: 4; transform-origin: 73px 47px; animation: m-aim 1.2s ease-in-out infinite alternate; }
+/* One or two cameras: the camera nearest the light in the drawing, and a finger that reaches both. */
+.m-ring:is([data-lenses="1"], [data-lenses="2"]) .m-spot { transform: translate(-14px, -9px); }
+.m-ring:is([data-lenses="1"], [data-lenses="2"]) .m-aim { translate: -28px -14px; }
 .m-ring[data-lenses="1"] .m-lens3, .m-ring[data-lenses="2"] .m-lens3 { display: none; }
 @keyframes m-finger { 0%, 35% { transform: translateY(130px); } 60%, 90% { transform: translateY(0); } 100% { transform: translateY(130px); } }
+@keyframes m-aim { from { stroke-opacity: .55; } to { stroke-opacity: 1; } }
 @keyframes m-shine { from { transform: scale(.7); } to { transform: scale(1.35); } }
 .m-ring[data-view="hold"] .m-guide, .m-ring[data-view="read"] .m-guide { opacity: 0; }
 .m-now { position: absolute; inset: 0; display: grid; place-items: center; transition: opacity .35s; }
 .m-ring[data-view="place"] .m-now, .m-ring[data-view="back"] .m-now { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .m-guide .m-finger, .m-guide .m-shine { animation: none; } .m-guide .m-finger { opacity: .6; } .m-ring #mArc { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .m-guide .m-finger, .m-guide .m-shine, .m-guide .m-aim { animation: none; } .m-guide .m-finger { opacity: .6; } .m-ring #mArc { transition: none; } }
 .m-ring #mArc { transition: none; } }
 .m-steps { margin: 0; }
 .m-ring #mArc { transition: stroke-dashoffset .6s linear; }
