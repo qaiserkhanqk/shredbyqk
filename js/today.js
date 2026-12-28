@@ -32,7 +32,7 @@ export function nextStep(s) {
   if (s.hold) return {
     kind: 'hold', eyebrow: 'Recovery day', title: 'Rest today', strict: !!s.holdStrict, // 19 Dec 2026: js/todaycard.js reads it
     sub: `${s.hold} ${s.inProgress ? 'Today\'s workout is paused. ' : ''}${s.holdStrict ? '' : 'A walk or gentle mobility is plenty.'}${s.rehab?.morningDue ? ' Your rehab check is still in Rehab.' : ''}`,
-    cta: 'Calm now', secondary: s.inProgress ? 'End workout' : null,
+    cta: s.holdGo ? 'See my result' : 'Calm now', go: s.holdGo || null, secondary: s.inProgress ? 'End workout' : null, // 28 Dec 2026: a blood result opens itself
   };
   // The rehab morning check comes after a safety hold, never before it: a due check used to take the Home slot and let
   // quick start offer "Start workout" on a held day (13 Dec 2026 review, client/findings.md first fix; 4,439 of 28,530).
@@ -45,7 +45,7 @@ export function nextStep(s) {
     kind: 'continue', eyebrow: 'Workout in progress', title: s.workout?.name || 'Today\'s workout',
     sub: `${s.inProgress.done} of ${s.inProgress.total} sets done. Pick up where you left off.`, cta: 'Continue workout', secondary: 'End workout',
   };
-  if (s.readiness === 'recover' && !s.trainedToday) return s.rehab ? {
+  if (s.readiness === 'recover' && !s.trainedToday) return s.rehab && !s.rehab.doneToday ? {
     kind: 'rehab', eyebrow: 'Recovery day', title: `Gentle rehab: ${s.rehab.name}`,
     sub: 'Your check-in says rest today. Your rehab exercises are light enough to keep going.', cta: 'Start rehab',
   } : {

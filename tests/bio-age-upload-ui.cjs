@@ -49,10 +49,14 @@ const CRP = 'hs-CRP               1.0        mg/L      < 5';
     if (later) { await p.evaluate(() => window.__shred.tab('skin')); await wait(900); const b = await p.$('[data-stfocus="#skPhotos"]');
       if (!b) check('skin: the photo button is there', false); else { const [fc] = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null), b.click()]); await wait(900);
         check('skin: "Take this week\'s photo" opens the camera or photo picker, and its card shows', !!fc && await p.isVisible('#skPhotos'), { picker: !!fc, card: await p.isVisible('#skPhotos') }); } }
-    // Metabolic Health from an upload alone: one tap, no visit to Biological Age first.
-    if (!later) { await p.evaluate(k => { const S = JSON.parse(localStorage.getItem(k)); for (const e of S.longevity.bloods) e.drawConfirmed = false; delete S.lg.drawAge; localStorage.setItem(k, JSON.stringify(S)); }, K); await p.reload(); await wait(800);
-      await p.click('.tabs [data-tab=today]'); await wait(600); await tap('#scoreCard [data-lgring=met]'); const w = () => text('[data-lg4view="met"]'), was = await w(); await tap('[data-lg4one]'); await shot('metabolic');
-      check(`${name}: Metabolic Health uses the uploaded results after one tap`, /Use my blood test/.test(was) && was !== await w() && (await read()).longevity.bloods.every(e => e.drawConfirmed), (await w()).slice(0, 300)); }
+    // Metabolic Health from an upload alone. 28 Dec 2026, deliberate (QK: add once, used everywhere): it needed a "Use my blood
+    // test" tap; now the saved results are simply there, with their value and date, and only the medicine question is asked.
+    await p.evaluate(k => { const S = JSON.parse(localStorage.getItem(k)); for (const e of S.longevity.bloods) e.drawConfirmed = false; S.lg.drawAge = {}; S.lg.metab = null; S.lg.metabLog = []; S.profile.healthConfirmedNone = false; if (S.food?.supp) S.food.supp.confirmedNone = false; localStorage.setItem(k, JSON.stringify(S)); }, K); await p.reload(); await wait(800);
+    await p.click('.tabs [data-tab=today]'); await wait(600); await tap('#scoreCard [data-lgring=met]'); const w = () => text('[data-lg4view="met"]'), was = await w(); await shot('metabolic-first');
+    check(`${name}: Metabolic Health already shows the uploaded glucose and its date`, /Fasting glucose[^A-Z]*92 mg\/dL, 6 Oct 2026/.test(was) && !/Use my blood test/.test(was), was.slice(0, 400));
+    await tap('[data-lg4med="no"]'); await shot('metabolic');
+    check(`${name}: one "No" counts it, and the question goes`, /Fasting glucose: clear/.test(await w()) && !(await p.$('#lg4Med')), (await w()).slice(0, 400));
+    check(`${name}: the page fits the phone`, await p.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth));
     await c.close();
   };
   try { await walk('full', [...EIGHT, CRP]); await walk('nocrp', EIGHT, '1.0'); } catch (e) { check('ran to the end', false, e.message); }

@@ -57,7 +57,7 @@ export function bloodsForBrain(rows, sex) {
     if (!r?.id || !['optimal', 'borderline', 'out', 'urgent'].includes(band)) return null;
     const rule = RULES.find(x => x.markers.includes(r.id) && (!x.men || sex === 'male'));
     const doctorFlag = band === 'urgent' || (band === 'out' && !!r.side && (rule?.doctorOnly || []).includes(r.side));
-    return { id: r.id, label: r.name || r.id, band, dir: r.side || null, trend: r.trend || null, date: r.date || null, doctorFlag, stale: !!r.retestDue, ...(r.previousBand ? { previousBand: HORMONE_BAND[r.previousBand] || r.previousBand } : {}) };
+    return { id: r.id, label: r.name || r.id, band, dir: r.side || null, trend: r.trend || null, date: r.date || null, doctorFlag, stale: !!r.retestDue, ...(r.seen ? { seen: true } : {}), ...(r.previousBand ? { previousBand: HORMONE_BAND[r.previousBand] || r.previousBand } : {}) };
   }).filter(Boolean);
 }
 const OV_EVIDENCE = { strong: 'high', medium: 'moderate', weak: 'weak', none: 'none' };
@@ -394,10 +394,10 @@ function bloods(out, B, today) {
   for (const [id, m] of Object.entries(B || {})) {
     out[`blood.${id}`] = { key: `blood.${id}`, area: 'bloods', label: m.label || id, value: m.band, unit: '', dir: m.dir || (m.low ? 'low' : m.high ? 'high' : null), trend: m.trend || null, doctorFlag: !!m.doctorFlag, ...(m.stale ? { stale: true, retestDue: true } : {}), at: m.date || today, source: 'your blood results', say: `${m.label || id} ${m.band === 'out' ? 'out of range' : m.band}${m.dir === 'low' || m.low ? ' (low)' : ''}` };
   }
-  const flagged = Object.values(B || {}).filter(m => m.doctorFlag), urgent = Object.values(B || {}).filter(m => m.band === 'urgent');
+  const flagged = Object.values(B || {}).filter(m => m.doctorFlag), urgent = Object.values(B || {}).filter(m => m.band === 'urgent' && !m.seen); // seen: a doctor has seen this result (js/bloodsplan.js)
   const newest = xs => xs.map(m => m.date).filter(Boolean).sort().pop() || today;
   if (flagged.length) out.doctorFlag = { key: 'doctorFlag', area: 'bloods', label: 'A blood result to talk to a doctor about', value: flagged.length, at: newest(flagged), source: 'your blood results', say: 'a blood result worth talking to a doctor about' };
-  if (urgent.length) out.bloodUrgent = { key: 'bloodUrgent', area: 'bloods', label: 'A blood result outside the safe range', value: urgent.length, at: newest(urgent), source: 'your blood results', say: 'a blood result that needs a doctor soon' };
+  if (urgent.length) out.bloodUrgent = { key: 'bloodUrgent', area: 'bloods', label: 'A blood result outside the safe range', value: urgent.length, at: newest(urgent), source: 'your blood results', say: 'a blood result that needs a doctor soon', names: urgent.map(m => m.name || m.label).filter(Boolean) };
 }
 function cycle(out, C, today) {
   if (!C) return;

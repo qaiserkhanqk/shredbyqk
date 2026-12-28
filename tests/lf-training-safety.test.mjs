@@ -56,8 +56,8 @@ t('hop and landing checks close in every phase under the limit; other checks sta
 const HARD = ['unchecked', 'doctor', 'safety-stop', 'medical', 'warning', 'ill'], card = (kind, may = { ok: true }) => trainCard({ step: { kind, title: 'T', sub: 'S', eyebrow: 'E' }, may, hard: HARD });
 t('a training day shows sets; a rest or held day never does, and the label is what opens', () => {
   for (const k of ['workout', 'continue', 'rehab', 'reviewDay']) assert.equal(card(k).kind, 'sets', k);
-  assert.deepEqual([card('restTrain').kind, card('restTrain').label, card('restTrain').act, card('restTrain').alt.act], ['rest', 'Train anyway', 'train', 'calm']);
-  assert.deepEqual([card('hold').kind, card('hold').label, card('hold').act], ['held', 'Calm now', 'calm']);
+  assert.deepEqual([card('restTrain').kind, card('restTrain').label, card('restTrain').act, card('restTrain').alt], ['rest', 'Train anyway', 'train', null]); // 28 Dec 2026, deliberate: no calm session on Training
+  assert.deepEqual([card('hold').kind, card('hold').label, card('hold').act], ['held', '', ''] /* 28 Dec 2026, deliberate (QK: training is just for training): a held day offers no calm session here, and still no way into training */);
   for (const reason of HARD) for (const k of ['workout', 'continue', 'restTrain', 'rehab', 'reviewDay']) { const c = card(k, { ok: false, reason, text: 'why' }); assert.equal(c.kind, 'held', reason + k); assert.notEqual(c.act, 'train'); }
   for (const c of [trainCard(), trainCard({}), card('workout', null), card('workout', { ok: false, reason: 'unknown' })]) { assert.equal(c.kind, 'held'); assert.equal(c.act, ''); }
   assert.equal(card('workout', { ok: false, reason: 'recover' }).kind, 'sets'); // a poor check-in is an offer, not a hold

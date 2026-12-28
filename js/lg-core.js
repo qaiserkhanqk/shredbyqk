@@ -303,6 +303,8 @@ export function metabolicHealth(m = {}, ctx = {}) {
   const gaps = MET_CRITERIA.filter(c => out[c].status === 'unknown');
   if (!(m.age >= 18)) return R({ status: 'ineligible', reason: 'adult-only', detail: { criteria: out } });
   if (m.pregnant) return R({ status: 'ineligible', reason: 'pregnancy', detail: { criteria: out } });
+  // 28 Dec 2026: a saved result that only waits for the medicine answer is not "no data".
+  if (n === 0 && gaps.some(c => out[c].by === 'treatment-unknown')) return R({ status: 'needs-confirmation', reason: 'medicine', value: null, coverage: { have: 0, need: 5, missing: gaps }, detail: { criteria: out, k, n }, action: { id: 'add-results', label: 'Answer one question' } });
   if (n === 0) return R({ status: 'no-data', reason: 'no-inputs', value: null, coverage: { have: 0, need: 5, missing: gaps }, detail: { criteria: out, k, n }, action: { id: 'add-results', label: 'Add your results' } });
   const review = k >= 3;
   const label = n < 5 ? `${n} of 5 checked · ${k} flagged` : `${k} of 5 flagged`;

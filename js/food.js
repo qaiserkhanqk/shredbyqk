@@ -2563,7 +2563,7 @@ function renderCloudVoiceSetting() {
 let scanStop = null;
 function openScanSheet() {
   cur = { mode: 'scan' };
-  $('#foodSheetBody').innerHTML = `<div class="grab"></div><div><span class="eyebrow">Packaged food</span><h2 class="display h2" style="margin-top:6px">Scan the barcode</h2></div>
+  $('#foodSheetBody').innerHTML = `<div class="grab"></div><button type="button" class="sheet-back" data-sheetback>&#8249; Back</button><div><span class="eyebrow">Packaged food</span><h2 class="display h2" style="margin-top:6px">Scan the barcode</h2></div>
     ${canScanNative() ? '<button type="button" class="cta full" id="scanNative">📷 Scan with the camera</button>' : canScan() ? '<div class="scan-view"><video id="scanVideo" playsinline muted></video><i></i></div>' : ''}
     <div class="weigh"><label class="field">Or type the number under the bars<input id="scanCode" inputmode="numeric" placeholder="e.g. 8964000123456"></label><button type="button" class="ghost" id="scanLook">Look up</button></div>
     <p class="muted small" id="scanMsg" style="margin:0">${canScanNative() ? 'Point the camera at the barcode, or use Photo to read it from a picture.' : canScan() ? 'Point the camera at the barcode.' : 'This browser can’t scan with the camera, so type the number instead.'}</p>`;
@@ -2591,7 +2591,9 @@ async function findProduct(code) {
   const msg = $('#scanMsg'); msg.textContent = 'Looking it up…';
   try {
     const p = await lookupBarcode(code);
-    if (!p) { msg.textContent = 'Not in the open database yet. Search the food by name instead.'; return; }
+    if (!p) { // 28 Dec 2026: it told people to search by name and gave no way to do it
+      msg.innerHTML = 'Not in the open database yet.<br><button type="button" class="ghost" id="scanByName" style="margin-top:8px">Search by name</button>';
+      $('#scanByName').onclick = () => { closeSheet(); const q = $('#foodSearch'); q?.scrollIntoView({ block: 'center' }); q?.focus({ preventScroll: true }); }; return; }
     (F().products ||= {})[p.code] = p; ctx.persist(); scanStop?.();
     openSheet({ t: 'bc', id: p.code });
   } catch (e) { msg.textContent = e.message === 'short' ? 'That number looks too short.' : 'Couldn’t reach the product database. Check your connection.'; }

@@ -9,6 +9,7 @@ import { sleepRecent } from './daily-inputs.js';
 import { withDerived } from './bio-ask.js'; // 23 Dec 2026: lymphocyte % from the counts, hs-CRP standing in for CRP
 import { keyOf, bioAgeHold } from './bloods-context.js'; // 23 Dec 2026: a sample taken when unwell or after hard training gives no estimate
 import { gripCompare, gripChange } from './grip-norms.js';
+import { healthFlagsOf } from './health-profile.js';
 import { lifeStage } from './lifestage.js';
 import { setUrgent, clearUrgent, urgentOpen } from './exercise-safety.js';
 import { currentFit, currentMetab, bpHistory } from './lg-history.js'; // 26 Dec 2026: one dated history per assessment
@@ -105,6 +106,25 @@ export function addToDraw(S, col, id, value, unit, now = Date.now()) {
 }
 /** An age to start the box with: the saved one, a confirmed birth date, else the profile's age. The member still confirms. */
 export const ageHint = (S, col) => ageForDraw(S, col) ?? (Number.isInteger(+S?.profile?.age) && +S.profile.age > 0 ? +S.profile.age : null);
+/* 28 Dec 2026 (QK: "you add information on one thing, and it connects to all the departments"). Metabolic Health read a
+ * blood test only after a separate "all from one blood test" tap, although hair, skin, hormones and the plan already read the
+ * same saved results. Its five checks are separate lines, each with its own limit, so they do not need one shared sample the
+ * way the Biological Age sum does. It now takes the newest saved result for each. Unchanged: only results the member checked
+ * against the report, none in an unresolved conflict, and nothing more than 30 days older than the newest of them. */
+const MET_LABS = ['tg', 'hdl', 'glucose'];
+export function metLabs(log, tz = 'Asia/Karachi') {
+  const out = {}; for (const e of log) { if (!MET_LABS.includes(e?.id) || !validEntry(e) || e.q) continue; const date = dayOfRow(e, tz), was = out[e.id]; if (!was || date > was.date || (date === was.date && (e.at || 0) >= (was.at || 0))) out[e.id] = { value: e.value ?? e.si, unit: e.unit || marker(e.id).units[0], date, at: e.at, ...(e.id === 'glucose' ? { fasting: true } : {}) }; }
+  const newest = Object.values(out).map(x => x.date).sort().at(-1) || null;
+  for (const id of Object.keys(out)) if (!within30(out[id].date, newest)) delete out[id];
+  return { labs: out, date: newest };
+}
+/** Medicine answers already given elsewhere, so they are not asked for twice. An answer saved on this page comes first. Only an
+ *  explicit "no conditions, no regular medicines" counts as no; a skipped question stays unknown. */
+export function metTreat(S, saved = {}) {
+  const f = healthFlagsOf(S), none = f.size === 0 && (S?.profile?.healthConfirmedNone === true || S?.food?.supp?.confirmedNone === true), t = {};
+  for (const k of ['tg', 'hdl', 'bp', 'glucose']) t[k] = typeof saved?.[k] === 'boolean' ? saved[k] : k === 'bp' && f.has('bpMeds') ? true : k === 'glucose' && (f.has('insulin') || f.has('sulfonylurea')) ? true : none ? false : undefined;
+  return t;
+}
 const within30 = (a, b) => a && b && Math.abs(Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) <= 30 * 864e5;
 
 export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
@@ -142,13 +162,13 @@ export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   // Fitness Age: the person's own saved estimate inputs (S.lg.fit), never booked sessions or steps.
   // 26 Dec 2026: read from the one dated history (js/lg-history.js), so a check saved on either screen shows here.
   const fitNow = currentFit(S, { now, tz }), fit = fitNow.result, f = fitNow.record?.inputs || {};
-  // Metabolic Health: fasting labs from the newest CONFIRMED collection, waist and BP within 30 days of it.
-  const mcol = cols.find(c => c.confirmed && c.drawId) || null, mm = currentMetab(S, { now, tz }) || {};
-  const lab = id => { const e = mcol?.entries?.[id]; return e && validEntry(e) && !e.q ? { value: e.value ?? e.si, unit: e.unit || marker(id).units[0], fasting: id === 'glucose' ? true : undefined } : null; };
-  const near = d => (mcol ? within30(d, mcol.date) : !!d);
+  // Metabolic Health: the newest saved result of each fasting lab, waist and BP within 30 days of them.
+  const ml = metLabs(log, tz), mm = currentMetab(S, { now, tz }) || {}, treat = metTreat(S, mm.treat);
+  const near = d => (ml.date ? within30(d, ml.date) : !!d);
+  const metFar = { waist: mm.waistCm != null && !!mm.waistDate && !near(mm.waistDate), bp: !!mm.bp?.sys && !!mm.bp?.date && !near(mm.bp.date) }; // saved, but not counted: the page says so
   const metIn = { sex, age: Number.isInteger(lg.age) ? lg.age : Number.isInteger(S?.profile?.age) ? S.profile.age : null, pregnant: pregnantNow(S), region: mm.region || null,
-    waistCm: mm.waistCm != null && near(mm.waistDate) ? mm.waistCm : null, tg: lab('tg'), hdl: lab('hdl'), glucose: lab('glucose'),
-    bp: mm.bp && near(mm.bp.date) ? mm.bp : {}, treat: mm.treat || {} };
+    waistCm: mm.waistCm != null && near(mm.waistDate) ? mm.waistCm : null, tg: ml.labs.tg || null, hdl: ml.labs.hdl || null, glucose: ml.labs.glucose || null,
+    bp: mm.bp && near(mm.bp.date) ? mm.bp : {}, treat };
   const met = L.metabolicHealth(metIn, { hidden: !!(hidden.met || hidden.metab) });
   // Recovery Health: answers only; one-tap estimates excluded.
   const rec = L.recoveryHealth(S?.readiness || [], { today, tz, isEstimate, hidden: !!(hidden.rec || hidden.recov) });
@@ -163,5 +183,5 @@ export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   // Grip strength beside the PURE study ranges (js/grip-norms.js). A comparison to read: it feeds no result and no plan.
   const gl = Array.isArray(lg.grip) ? lg.grip : [], g = gl.at(-1) || {};
   const grip = { ...gripCompare({ kg: g.kg, region: g.region, sex, age: Number.isInteger(f.age) ? f.age : Number.isInteger(S?.profile?.age) ? S.profile.age : null }), region: g.region || null, date: g.date || null, change: gripChange(gl) };
-  return { bio, bioHistory, bioChange, bioCol, cols, fit, fitNow, mm, met, metIn, rec, recVs, recSleep, next, today, alerts, unresolved, grip, bp };
+  return { metLabs: ml.labs, metDate: ml.date, metFar, bio, bioHistory, bioChange, bioCol, cols, fit, fitNow, mm, met, metIn, rec, recVs, recSleep, next, today, alerts, unresolved, grip, bp };
 }

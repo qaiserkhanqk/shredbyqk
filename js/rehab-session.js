@@ -73,6 +73,14 @@ export function loggedSets(sessions = [], { from, now } = {}) {
   for (const x of sessions || []) if (x && x.at >= from && x.at <= now && !x.demo && !x.workoutId && typeof x.ex === 'string') out[x.ex] = (out[x.ex] || 0) + 1;
   return out;
 }
+/**
+ * Has the person TRAINED since `from`? Rehab sets do not count: on a day with both, rehab comes first and the workout next,
+ * and finishing the rehab used to close the day (28 Dec 2026). rehabIds: the exercises of today's rehab.
+ */
+export function trainedSince(sessions = [], { from, now, rehabIds = [] } = {}) {
+  const ids = new Set(rehabIds);
+  return (sessions || []).some(x => x && !x.demo && !x.deleted && x.at >= from && x.at <= now && x.rehab !== true && !(!x.workoutId && ids.has(x.ex)));
+}
 const setsDone = (s, st, logged = {}) => Math.max(s.sets?.[st.key] || 0, st.key === st.id ? logged[st.id] || 0 : 0);
 
 /** The next thing to do, in order: { step, set (1-based), at (1-based place in the list), of } or null when all are dealt with. */

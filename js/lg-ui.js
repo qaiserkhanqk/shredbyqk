@@ -2,7 +2,7 @@
 // action, and a detail for each one tap away. Shown only with LG_FLAGS.overview (js/lg-flags.js); off, nothing here
 // runs. Numbers come from js/lg-model.js only. Private: nothing here is sent, synced, shared or logged.
 import * as L from './lg-core.js';
-import { lgModel, syncBpUrgent, confirmDraw, ageHint, addToDraw } from './lg-model.js';
+import { lgModel, syncBpUrgent, confirmDraw, ageHint, addToDraw, metTreat } from './lg-model.js';
 import * as H from './lg-history.js'; // 26 Dec 2026: one dated history per assessment
 import * as FQ from './fit-ui-parts.js';
 import { pregnantNow } from './lifestage.js';
@@ -62,6 +62,7 @@ function tileMet(m) {
   const r = m.met; if (r.status === 'hidden') return null;
   if (r.status === 'ineligible') return { big: '—', sub: 'Not used now', line: r.reason === 'pregnancy' ? 'Not used during pregnancy. Your results stay in Blood results.' : 'For adults.' };
   if (r.status === 'no-data') return { big: '—', sub: 'Five metabolic checks', line: 'Add your results.' };
+  if (r.status === 'needs-confirmation') return { big: '—', sub: 'One question left', line: 'Your blood results are here.' };
   // Brief §5 wording: complete → "k of 5 flagged"; incomplete → "n of 5 checked · k flagged". Each said once.
   const full = r.detail.n === 5;
   return { big: full ? `${r.detail.k} of 5` : `${r.detail.n} of 5`, unit: full ? 'flagged' : 'checked', sub: full ? 'All five checked' : `${r.detail.k} flagged so far`,
@@ -74,15 +75,18 @@ function tileRec(m) {
 }
 function strip(m) {
   const c = m.met.detail?.criteria; if (!c) return '';
-  const word = { flagged: 'flagged', clear: 'clear', unknown: 'not checked' };
-  return `<ul class="lg4-strip" aria-label="Five metabolic checks">${L.MET_CRITERIA.map(k => `<li data-s="${c[k].status}"><span class="lg4-dot" aria-hidden="true">${c[k].status === 'flagged' ? '!' : c[k].status === 'clear' ? '✓' : '?'}</span><span>${esc(L.MET_LABEL[k])}: ${word[c[k].status]}</span></li>`).join('')}</ul>`;
+  const word = { flagged: 'flagged', clear: 'clear' }, mm = m.mm || {}, labs = m.metLabs || {};
+  // 28 Dec 2026: what is saved is always shown, with its date, so nobody is asked for a result the app already has.
+  const have = k => (labs[k] ? `${labs[k].value} ${labs[k].unit}, ${fmtDate(labs[k].date)}` : k === 'waist' && mm.waistCm != null ? `${mm.waistCm} cm${mm.waistDate ? `, ${fmtDate(mm.waistDate)}` : ''}` : k === 'bp' && mm.bp?.sys ? `${mm.bp.sys}/${mm.bp.dia ?? '?'}${mm.bp.date ? `, ${fmtDate(mm.bp.date)}` : ''}` : '');
+  const why = k => (m.metFar?.[k] ? 'more than 30 days from your blood test' : c[k].by === 'treatment-unknown' ? 'waiting for your answer' : c[k].by === 'reference-unknown' ? 'choose a waist reference' : have(k) ? 'needs its date and where it was measured' : 'add');
+  return `<ul class="lg4-strip" aria-label="Five metabolic checks">${L.MET_CRITERIA.map(k => `<li data-s="${c[k].status}"><span class="lg4-dot" aria-hidden="true">${c[k].status === 'flagged' ? '!' : c[k].status === 'clear' ? '✓' : '?'}</span><span>${esc(L.MET_LABEL[k])}: ${word[c[k].status] || why(k)}${have(k) ? `<br><span class="small muted">${esc(have(k))}</span>` : ''}</span></li>`).join('')}</ul>`;
 }
 /** One result as a ring (QK, 26 Dec 2026). The ring fills with what is measured, never with "good health"; the five
  *  metabolic checks are five parts, a flagged one in the warning colour. The full sentence stays in the button's name. */
 function face(key, t, r) {
   const big = String(t.big);
   if (r.status === 'ready' && key !== 'met') return { mid: big, sub: key === 'bio' ? 'years' : key === 'fit' ? t.unit : r.detail.band, fill: key === 'rec' ? r.value / 100 : 1 };
-  if (key === 'met' && Number.isFinite(r.detail?.n)) { const c = r.detail.criteria || {}; return { mid: r.detail.k ? big && `${r.detail.k}` : `${r.detail.n}/5`, sub: r.detail.k ? 'flagged' : r.detail.n === 5 ? 'all clear' : 'checked', parts: L.MET_CRITERIA.map(k => c[k]?.status || 'unknown') }; }
+  if (key === 'met' && r.status !== 'needs-confirmation' && Number.isFinite(r.detail?.n)) { const c = r.detail.criteria || {}; return { mid: r.detail.k ? big && `${r.detail.k}` : `${r.detail.n}/5`, sub: r.detail.k ? 'flagged' : r.detail.n === 5 ? 'all clear' : 'checked', parts: L.MET_CRITERIA.map(k => c[k]?.status || 'unknown') }; }
   if (t.ring) return { mid: `${t.ring[0]}/${t.ring[1]}`, sub: t.sub.replace(' confirmed', ''), fill: t.ring[0] / t.ring[1] };
   if (r.status === 'urgent-hold') return { mid: '!', sub: 'See your result', fill: 0 };
   if (r.status === 'ineligible') return { mid: '–', sub: 'Not available', fill: 0 };
@@ -188,10 +192,10 @@ function missingHTML(cov) {
     <p class="small" id="lg4MissErr" role="alert" style="margin:0"></p><button type="button" class="cta" data-lg4miss="${esc(id)}">Save ${esc(names[0])}</button>
     <button type="button" class="linkbtn" data-lg4copy="${esc(labAsk(cov.missing, x => L.BIO_LABEL[x]).text)}">Not on my report: copy what to ask the lab</button>`;
 }
-/** Metabolic Health reads confirmed samples only, so an uploaded report needs the same one tap here. */
-function metConfirmHTML(m) {
-  const c = m.bioCol; if (!c || c.confirmed || !['glucose', 'tg', 'hdl'].some(id => c.entries[id])) return '';
-  return `<button type="button" class="cta" data-lg4one="1">Use my blood test from ${esc(fmtDate(c.date))}</button><p class="small muted" style="margin:0">Tap if those results are all from one blood test.</p>`;
+/** One question instead of four lists (28 Dec 2026). Shown only while a saved result waits for it. */
+function metMedicineHTML(m) {
+  const c = m.met.detail?.criteria || {}; if (!Object.values(c).some(x => x.by === 'treatment-unknown')) return '';
+  return `<div id="lg4Med"><p style="margin:0 0 8px"><b>Do you take medicine for cholesterol, blood pressure or blood sugar?</b></p><div class="btn-row"><button type="button" class="cta" data-lg4med="no">No, none</button><button type="button" class="ghost" data-lg4med="yes">Yes</button></div></div>`;
 }
 function bioDetail(m, S) {
   const b = m.bio, col = m.bioCol, cov = b.coverage || { have: 0, need: 9, missing: L.BIO_MARKERS };
@@ -309,8 +313,8 @@ function metDetail(m, S) {
   const tq = (k, label) => `<label class="field">${label}<select id="lg4T_${k}"><option value=""${t[k] == null ? ' selected' : ''}>Not sure</option><option value="yes"${t[k] === true ? ' selected' : ''}>Yes</option><option value="no"${t[k] === false ? ' selected' : ''}>No</option></select></label>`;
   return `${back()}<h2 class="display h2">Metabolic Health</h2>
     ${bpAlertHTML(m, S)}
-    ${r.status === 'ineligible' ? `<p>${r.reason === 'pregnancy' ? 'The five checks are not used during pregnancy. Your results stay in Blood results.' : 'The five checks are for adults.'}</p>` : `<p><b>${esc(r.detail?.label || 'Add your results')}</b></p>${strip(m)}`}
-    ${r.status === 'ineligible' ? '' : metConfirmHTML(m)}
+    ${r.status === 'ineligible' ? `<p>${r.reason === 'pregnancy' ? 'The five checks are not used during pregnancy. Your results stay in Blood results.' : 'The five checks are for adults.'}</p>` : `<p><b>${esc(r.detail?.label || (r.status === 'needs-confirmation' ? 'Your blood results are here' : 'Add your results'))}</b></p>${strip(m)}`}
+    ${r.status === 'ineligible' ? '' : metMedicineHTML(m)}
     ${r.detail?.review ? '<p>Worth going through with a doctor.</p>' : ''}
     <details class="fold" id="lg4MetForm"${mm0.waistCm == null && !mm0.bp?.sys ? ' open' : ''}><summary>My numbers</summary><div class="grid2"><label class="field">Waist reference<select id="lg4Region"><option value="">Not sure</option><option value="south-asian"${(mm.region || refStart) === 'south-asian' ? ' selected' : ''}>South Asian</option><option value="middle-east"${mm.region === 'middle-east' ? ' selected' : ''}>Middle Eastern</option></select></label>
       <label class="field">Waist (cm)<input id="lg4MWaist" type="number" inputmode="decimal" value="${mm.waistCm ?? ''}"></label><label class="field">Waist date<input id="lg4MWaistD" type="date" value="${mm.waistDate || ''}"></label>
@@ -368,7 +372,8 @@ export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Da
       const age = val('lg4Age'); if (!Number.isInteger(age)) { const er = host.querySelector('#lg4AgeErr'); if (er) er.textContent = 'Type your age on that day.'; host.querySelector('#lg4Age')?.focus(); return; }
       confirmDraw(S, m.bioCol, age, { tz: at.tz }); save(); rerender(); return;
     }
-    if (t.dataset.lg4one) { confirmDraw(S, m.bioCol, null, { tz: at.tz }); save(); rerender(); return; }
+    if (t.dataset.lg4med === 'yes') { const f = host.querySelector('#lg4MetForm'); if (f) { f.open = true; f.querySelector('fieldset')?.scrollIntoView({ block: 'center' }); f.querySelector('#lg4T_tg')?.focus(); } return; }
+    if (t.dataset.lg4med === 'no') { const c = H.currentMetab(S, at) || {}, T = c.treat || {}; H.saveMetab(S, { ...c, treat: Object.fromEntries(['tg', 'hdl', 'bp', 'glucose'].map(k => [k, T[k] ?? metTreat(S, T)[k] ?? false])) }, at); save(); rerender(); return; }
     if (t.dataset.lg4miss) {
       const r = addToDraw(S, m.bioCol, t.dataset.lg4miss, host.querySelector('#lg4Miss')?.value ?? '', host.querySelector('#lg4MissU')?.value ?? '');
       if (!r.ok) { host.querySelector('#lg4MissErr').textContent = r.error; host.querySelector('#lg4Miss')?.focus(); return; }

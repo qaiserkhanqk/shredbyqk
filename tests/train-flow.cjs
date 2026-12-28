@@ -378,7 +378,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')), wd = new Date().getDay(); S.plan = { ...(S.plan || {}), days: [(wd + 2) % 7, (wd + 4) % 7] };
     S.sessions.forEach(x => { x.at -= 3 * 864e5; }); delete S.wl; S.program.log = []; delete S.program.pick; S.checkinLog = []; S.readiness = []; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
-  check('rest day on Training: the card says rest day and offers Train anyway first', /Rest day/i.test(await text('#nextEyebrow')) && /Train anyway/.test(await text('#nextCta')) && /Calm now/.test(await text('#nextAlt')), `${await text('#nextEyebrow')} | ${await text('#nextCta')} | ${await text('#nextAlt')}`);
+  check('rest day on Training: the card says rest day and offers Train anyway first', /Rest day/i.test(await text('#nextEyebrow')) && /Train anyway/.test(await text('#nextCta')) && !(await p.isVisible('#nextAlt')) /* 28 Dec 2026, deliberate (QK: training is just for training): no Calm now here */, `${await text('#nextEyebrow')} | ${await text('#nextCta')} | ${await text('#nextAlt')}`);
   await tap('#nextBtn');
   check('…Train anyway opens the workout overview with every exercise', (await vis('#planStart')) && !(await vis('#setup')), (await text('#rsheetBody')).slice(0, 200));
   await tap('#planStart'); await p.waitForTimeout(400);

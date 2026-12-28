@@ -685,6 +685,10 @@ export function nudgePlan(S, now = Date.now()) {
  * @returns [{ id, name, band: 'optimal'|'borderline'|'out'|'urgent'|'within'|'outside'|'none', side, value, unit, date,
  *   trend: 'up'|'down'|'flat'|null, previous: { value, date } | null, hormone: boolean, retestDue: boolean }]
  */
+/** 28 Dec 2026 (QK could not train): the member recorded that a doctor has seen THIS result, on the Blood page ("I've seen a
+ *  doctor about this result", resolveUrgent) or as a general clearance (syncBloodsUrgent marks it 'cleared'). A newer result
+ *  past the line is a new finding and holds again. */
+const seenByDoctor = (S, rule, e) => (!!rule && S?.bloodPlan?.resolved?.[rule.id] >= e.at) || S?.bloodPlan?.urgentGate?.keys?.[`${e.id}|${e.at}|${e.si}`] === 'cleared';
 export function getBloodsSignals(S, now = Date.now()) {
   // 22 Dec 2026 (one-phone brief §3): logOf() leaves out both sides of an unresolved conflict, so no rule runs on them.
   // The signal still has to SAY there is a conflict (the retest card), so it reads the live confirmed log and marks it.
@@ -712,7 +716,7 @@ export function getBloodsSignals(S, now = Date.now()) {
     const now_ = B.shown(last), prevValue = prev ? B.show(m, now_.unit, prev.si) : null;
     return { id, name: m?.name || id, band, side, value: now_.value, q: last.q === '<' || last.q === '>' ? last.q : null /* a limit, not a plain number (23 Dec 2026) */, unit: now_.unit, si: last.si, siUnit: m?.units[0] || null, date: B.dayKey(last.at), at: last.at,
       trend: prev == null ? null : Math.abs(d) <= eps ? 'flat' : d > 0 ? 'up' : 'down', previous: prev ? { value: prevValue, si: prev.si, date: B.dayKey(prev.at) } : null, previousBand, previousSide,
-      stale: now - last.at > STALE_DAYS * DAY, ...(conflict ? { conflict: true } : {}), hormone: !!m?.hormone, retestDue: due.has(id) || now - last.at > STALE_DAYS * DAY, ...(last.phase ? { phase: last.phase } : {}), ...(last.time ? { time: last.time } : {}) };
+      stale: now - last.at > STALE_DAYS * DAY, ...(band === 'urgent' && seenByDoctor(S, rule, last) ? { seen: true } : {}), ...(conflict ? { conflict: true } : {}), hormone: !!m?.hormone, retestDue: due.has(id) || now - last.at > STALE_DAYS * DAY, ...(last.phase ? { phase: last.phase } : {}), ...(last.time ? { time: last.time } : {}) };
   }).sort((a, b) => b.at - a.at);
 }
 

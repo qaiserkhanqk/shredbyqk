@@ -10,6 +10,8 @@
 //   28 Dec 2026: recorded again after QK's "way too crowded" round (version 342). Compared word by word first: no community
 //   word or request is new. Me has two halves with one Reminders card and one row for charts; Home folds one more row. New
 //   keys: qk_wlopen and qk_doneall (set by the test fixture only) and shred_cut_off_v1 (the app's own cut-off note).
+//   28 Dec 2026: recorded again (version 344). One hash changed: Training on a held day, where QK took "Calm now" off the
+//   page. Checked by hash: the old words are today's words plus "Calm now", nothing else.
 //   CLUB_SHOTS=1 …                               also save small screenshots beside it
 //   E2E_BROWSER=webkit …                         the same in WebKit
 // Synthetic members only; every remote call is stubbed (tests/lib/journeys.cjs), the clock is fixed, 375 × 667.

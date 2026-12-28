@@ -174,7 +174,7 @@ function train() {
     const go = e.target.closest('[data-st-trainact]'); if (!go) return;
     const now = trainCardNow(); // asked again at the tap: a hold that arrived since the card was drawn redraws it and starts nothing
     if (!M.sameTrainCard(card, now)) { A.toast('Today has changed. Have a look at the card first.'); return train(); }
-    return go.dataset.stTrainact === 'calm' ? A.calm() : A.startTraining();
+    return go.dataset.stTrainact === 'calm' ? A.calm() : go.dataset.stTrainact === 'bloods' ? A.go('bloods') : A.startTraining();
   };
   const lead = $('#painLead'), hurts = !!n && !n.complete && !!n.id;
   if (lead) { lead.innerHTML = hurts ? `<button type="button" class="linkbtn" data-st-hurt aria-label="This hurts: ${esc(n.name)}">This hurts</button> ·` : 'Something hurts?'; lead.onclick = hurts ? e => { if (e.target.closest('[data-st-hurt]')) A.hurt(n.id); } : null; }

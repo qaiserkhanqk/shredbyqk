@@ -1153,6 +1153,12 @@ function stageChanged() {
   persist(); condMemo.key = ''; try { rawMemo.key = null; } catch { /* not built yet */ }
   try { renderToday(); } catch { /* not on screen */ } try { renderFood?.(); } catch { /* not on screen */ } try { LCU.renderHome(); } catch (e) { console.warn('stage card', e); }
 }
+/** Trained today, rehab apart (js/rehab-session.js trainedSince). "Trained without the camera" counts. */
+const trainedNow = () => { const now = Date.now(), from = new Date().setHours(0, 0, 0, 0); let rehabIds = [];
+  try { const p = S.rehab?.active; if (p) rehabIds = [...rehabRows().rx.map(r => (Array.isArray(r) ? r[0] : r.id || r.key)), ...Object.keys(p.sess?.sets || {})]; } catch { /* a programme this version does not know */ }
+  return RXS.trainedSince(S.sessions, { from, now, rehabIds }) || (S.checkins || []).some(x => x.at >= from && x.at <= now); };
+/** Start on today's rehab card lands on the session itself, unless a check above it has to be answered first. */
+const openRehabToday = () => { tab('rehab'); requestAnimationFrame(() => { const c = document.getElementById('rehabSession'); if (!c || document.querySelector('#rehabActive > .alert.urgent, #morningBtn, #reassessBtn')) return; c.scrollIntoView({ block: 'start' }); c.querySelector('button')?.focus({ preventScroll: true }); }); };
 const rehabDoneOn = (day = evidenceDay(Date.now())) => rehabOn(S, day) === 'completed'; // a finished session, never a pain note (js/evidence.js, 27 Dec 2026)
 const rehabLightNow = () => { const r = S.rehab?.active, rk = r?.checkins?.slice(-1)[0]; return rk ? painLight({ ...rk, usualMorning: r.usualMorning }, COND[r.cond]?.painLimit).light : null; };
 // ONE set of readiness inputs for the Home card, the session changer and Today's step (audit 02 fix 7, 23 Dec 2026):
@@ -1308,7 +1314,7 @@ function wlCtx() {
 bsUI.initBioScan({ S: () => S, LIB, persist: () => persist(), startScan: () => showBodyMapIntro() });
 wlUI.initWeakLinks({ S: () => S, LIB, persist: () => persist(), openRehab: area => { if (area) rehabArea = area; tab('rehab'); }, cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => wlCtx(), onChange: () => { try { renderToday(); } catch {} } });
 initHormones({ S: () => S, persist: () => persist(), toast: t => toast(t) });
-bpUI.initBloodsPlan({ S: () => S, LIB, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => ({ ...wlCtx(), rehabProgramme: /rehab/i.test(activeProgram()?.id || '') }), onChange: () => { try { renderToday(); } catch {} }, go: id => tab(id), toast: t => toast(t), notifyOff: () => notifyLevel(S) === 'off' });
+bpUI.initBloodsPlan({ S: () => S, LIB, persist: () => persist(), cloud: () => { try { return cloud; } catch { return null; } }, ctx: () => ({ ...wlCtx(), rehabProgramme: /rehab/i.test(activeProgram()?.id || '') }), onChange: () => { try { renderToday(); } catch {} Promise.resolve(dayBrainUI.refresh?.()).then(() => renderToday()).catch(() => {}); }, go: id => tab(id), toast: t => toast(t), notifyOff: () => notifyLevel(S) === 'off' });
 cnUI.initConnections({ S: () => S, persist: () => persist(), go: id => tab(id), toast: t => toast(t), onChange: () => { try { renderToday(); } catch {} } });
 askUI.initTrainAsk({ S: () => S, persist: () => persist(), toast: t => toast(t), onChange: () => { try { renderToday(); } catch {} }, decision: () => dayBrainUI.decision() });
 // The daily brain reads blood results and the cycle through these (js/brain-signals.js); without them those rules never fire.
@@ -5165,6 +5171,10 @@ function openTrainDay(key) {
   const trained = c ? c.state === 'done' : (S.sessions || []).some(s => !s.demo && HIST.dayKey(s.at) === key);
   if (trained) { const dt = new Date(key + 'T12:00'); return openHistory({ y: dt.getFullYear(), m: dt.getMonth() }, key); }
   if (c?.state === 'plan' && c.index >= 0) return showDay(c.index);
+  // 28 Dec 2026 (QK, on a Monday that was not one of the set days: "it says today is rest day, and I am not able to work out"):
+  // a planned rest never blocks a workout the member asks for. Today opens the next session, with its Start button; the
+  // safety holds are asked at that Start as always (holdGuard).
+  if (n === 0) { const d = programDay(); if (d && !d.doneToday && d.index >= 0) return showDay(d.index); }
   const nx = tcalCells.find(x => x.n > n && x.state === 'plan');
   closeSheet();
   toast(nx ? `Rest day. Next: ${nx.split} on ${tcalDate(nx.at, { weekday: 'long', day: 'numeric', month: 'short' })}.` : 'Rest day.');
@@ -7349,7 +7359,7 @@ function homeCandidate(step) {
   if (!step) { try { step = homeCtxOf(readyLevelNow()).step; } catch (e) { console.warn('home candidate', e); return null; } }
   if (!step) return null;
   const f = (() => { try { return foodLeftToday(); } catch { return null; } })();
-  const tdk = dayKey(Date.now()), trainedToday = S.sessions.some(x => !x.demo && dayKey(x.at) === tdk) || (S.checkins || []).some(x => dayKey(x.at) === tdk);
+  const tdk = dayKey(Date.now()), trainedToday = trainedNow();
   // What counted and what remains (brief, onboarding): only for an accepted weekly plan, never a quick-start session.
   const accepted = !!S.profile?.planAcceptedAt && !S.program?.temp && +S.profile?.weeklyGoal > 0;
   const nextPlanned = () => { const d = S.plan?.days || [], wd = new Date().getDay(); for (let i = 1; i <= 7; i++) { const k = (wd + i) % 7; if (d.includes(k)) return i === 1 ? 'Tomorrow' : new Date(Date.now() + i * 864e5).toLocaleDateString('en-GB', { weekday: 'long' }); } return null; };
@@ -7394,7 +7404,7 @@ function renderTodayCard0() {
   if (c.act === 'start') { tb.textContent = 'Open Training'; tb.onclick = () => tab('train'); return; }
   tb.textContent = v.cta;
   const see = sel => { const el = $(sel); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.querySelector('button, input')?.focus({ preventScroll: true }); };
-  tb.onclick = { paincheck: () => painCheckGuard(), addgym: () => openAddGym(), rehab: () => tab('rehab'), feel: () => see('#readyCard'), weigh: () => see('#homeWeigh'), food: () => tab('food'), calm: () => { tab('calm'); startCalmNow(); }, week: () => tab('progress') }[v.act];
+  tb.onclick = { paincheck: () => painCheckGuard(), addgym: () => openAddGym(), rehab: () => openRehabToday(), feel: () => see('#readyCard'), weigh: () => see('#homeWeigh'), food: () => tab('food'), calm: () => { tab('calm'); startCalmNow(); }, week: () => tab('progress'), bloods: () => tab('bloods') }[v.act];
 }
 // "Change today's session": the person's own choice (never an unsolicited prompt). Preview before Apply; Undo after.
 // Time per training day as { weekday: minutes }. An accepted weekly "about N minutes" (js/barrier.js) is stored as one
@@ -7462,8 +7472,15 @@ const painCtx = () => ({ rehabArea: COND[S.rehab?.active?.cond]?.area || null, t
 function painDueNow() { try { return painDue(S, painCtx()); } catch (e) { console.warn('pain check', e); return null; } }
 /** Asked at every start: opens the questions instead of the workout. then: what to carry on with once they are clear. */
 function painCheckGuard(then) { const d = painDueNow(); if (!d) return false; PCU.openPainSheet(d.area, { then }); return true; }
+/** 28 Dec 2026 (QK: "it still show rest day", with no way to see why): the hold names its own reason. Which blood result it is
+ *  shows on the member's own screen only; the general line stays for anything else. */
+function bloodHoldOpen() { try { return (dayBrainUI.current()?.fired || []).includes('safety.urgent-bloods') || !!S.profile?.exSafety?.urgent?.bloods; } catch { return false; } }
+function holdWhy() {
+  try { const d = dayBrainUI.current(); if ((d?.fired || []).includes('safety.urgent-bloods')) { const n = d.signals?.bloodUrgent?.names || []; return `${n.length ? `Your blood result needs a doctor first: ${n.slice(0, 2).join(', ')}.` : 'A blood result needs a doctor first.'}`; } } catch { /* the general line */ }
+  return 'Your check-in or health data says rest today.';
+}
 function gateNow(t = Date.now(), level = null) {
-  let hold = null; try { hold = t === Date.now() || dayKey(t) === dayKey(Date.now()) ? (todayAdjust()?.hold ? 'Your check-in or health data says rest today.' : null) : null; } catch { /* no brain yet */ }
+  let hold = null; try { hold = t === Date.now() || dayKey(t) === dayKey(Date.now()) ? (todayAdjust()?.hold ? holdWhy() : null) : null; } catch { /* no brain yet */ }
   try { return activityGate(S, { now: t, readiness: level, hold }); } catch (e) { console.warn('activity gate', e); return null; }
 }
 function stepNow(level) {
@@ -7475,7 +7492,7 @@ function stepNow(level) {
   const noTraining = S.profile.focus === 'calm' && !S.plan?.days?.length && !activeProgram() && !hybridToday();
   const step = nextStep({
     hour: now.getHours(), weekday: now.getDay(), plan: hybridToday() ? { ...(S.plan || {}), days: hybridToday().planDays } : S.plan || { days: [] }, focus: S.profile.focus || 'train', readiness: level,
-    trainedToday: S.sessions.some(s => !s.demo && dayKey(s.at) === today) || S.checkins.some(x => dayKey(x.at) === today),
+    trainedToday: trainedNow(),
     calmedToday: (S.calm || []).some(x => !x.aborted && dayKey(x.at) === today), // a stopped timer is not done (17 Dec 2026)
     faith: calmFaithOn(S), // 22 Dec 2026 (five-star, Mind): the calm card names the recitation and dua only for someone who chose them
     // A week confirmed at sign-up (complete brief, stage 9): a rest day stays a rest day, even on day one.
@@ -7485,12 +7502,12 @@ function stepNow(level) {
     rehabOnly: !!S.profile.rehabOnly, playToday: playToday(now.getDay()), startsTomorrow: (S.profile.planFrom || '') > HYB.isoDate(now),
     painDue: painDueNow(), rehabEnded: !p && !!S.rehab?.history?.length, gymLater: !!S.profile.gymLater, // 27 Dec 2026
     workout: { name: todayName(), minutes: (it => (it ? warm.dayMinutes(it, warmCount(it)) : 38))(dayItems()), count: todayItems().length },
-    inProgress: wlOpen(),
+    inProgress: wlOpen(), holdGo: bloodHoldOpen() ? 'bloods' : null,
     // 18 Dec 2026 (V300 audit, Phase 1): a paused rehab programme, an ill day or a plan pause is a hold too, with no
     // alternative activity suggested (holdStrict). It used to fall through to "Today's workout".
     ...(g => g && !g.exercise && g.reason !== 'recover' && g.reason !== 'rest'
-      ? { hold: g.reason === 'hold' ? 'Your check-in or health data says rest today.' : g.text, holdStrict: ['doctor', 'safety-stop', 'medical', 'warning', 'ill', 'pause'].includes(g.reason) }
-      : { hold: (() => { try { return todayAdjust()?.hold ? 'Your check-in or health data says rest today.' : null; } catch { return null; } })() })(gateNow(Date.now(), level)),
+      ? { hold: g.reason === 'hold' ? holdWhy() : g.text, holdStrict: ['doctor', 'safety-stop', 'medical', 'warning', 'ill', 'pause'].includes(g.reason) }
+      : { hold: (() => { try { return todayAdjust()?.hold ? holdWhy() : null; } catch { return null; } })() })(gateNow(Date.now(), level)),
   });
   // Today's programme session already done: it stays in the programme, open to check or change (QK, 2026-12-04).
   const pd = S.program && programDay();
@@ -7528,7 +7545,7 @@ function homeCtxOf(level, ns = stepNow(level)) {
     goals: [S.profile?.goal, ...(S.profile?.goals || [])].filter(x => typeof x === 'string'),
     minutes: ns.step.kind === 'workout' && it ? warm.dayMinutes(it, warmCount(it)) : null,
     plan: { days: S.plan?.days || [], accepted: !!S.profile?.planAcceptedAt },
-    trainedToday: S.sessions.some(x => !x.demo && dayKey(x.at) === tdk) || (S.checkins || []).some(x => dayKey(x.at) === tdk),
+    trainedToday: trainedNow(),
   });
 }
 /** The readiness level renderReady uses (check-in, jump, rehab light, Health band), without drawing the card. */
@@ -7553,16 +7570,18 @@ function renderNext(level) {
   $('#train').classList.toggle('day-done', $('#nextCard').hidden); // and no "Start workout" plan once today's work is done
   $('#nextEyebrow').textContent = step.eyebrow; $('#nextEyebrow').hidden = /^today'?s workout$/i.test(step.eyebrow || ''); $('#nextTitle').textContent = step.title; $('#nextSub').textContent = step.sub; $('#nextCta').textContent = step.cta;
   $('#todayDetails').hidden = step.kind !== 'workout';
-  $('#nextAlt').hidden = !step.secondary; $('#nextAlt').textContent = step.secondary || '';
+  // 28 Dec 2026 (QK: "training is just for training"): no Calm now on this page, as the button or the link under it.
+  $('#nextBtn').hidden = step.kind === 'rest' || (step.kind === 'hold' && !step.go);
+  $('#nextAlt').hidden = !step.secondary || step.kind === 'restTrain'; $('#nextAlt').textContent = step.secondary || '';
   // 23 Dec 2026 (ease, audit finding: logging outside training could not be reached on a hold day): "Trained without the
   // app?" lived only inside the session overview, which a hold, a rehab day and a finished day do not open. It shows here then.
   { const ll = $('#trainLogLine'); if (ll) ll.hidden = ['workout', 'restTrain', 'continue'].includes(step.kind); }
   renderHomeWorkout(step); offerBackup(); try { drawFlowRow(); } catch { /* first draw: this part of the file has not run yet */ }
   const go = {
     'rehab-morning': () => { tab('rehab'); openMorning(morningDue); },
-    rehab: () => tab('rehab'), 'rehab-start': () => tab('rehab'),
+    rehab: () => openRehabToday(), 'rehab-start': () => tab('rehab'),
     'pain-check': () => painCheckGuard(), 'add-gym': () => openAddGym(),
-    calm: () => { tab('calm'); startCalmNow(); }, rest: () => { tab('calm'); startCalmNow(); }, hold: () => { tab('calm'); startCalmNow(); },
+    calm: () => { tab('calm'); startCalmNow(); }, rest: () => { tab('calm'); startCalmNow(); }, hold: () => { if (step.go) tab(step.go); },
     done: () => tab('progress'), workout: () => openOverview(), restTrain: () => openOverview(), continue: () => resumeWorkout(), reviewDay: () => reviewToday(),
   };
   $('#nextBtn').onclick = go[step.kind];
@@ -7573,8 +7592,8 @@ function renderNext(level) {
     const rest = step.kind === 'restTrain' || step.kind === 'hold';
     hs.hidden = !['workout', 'continue'].includes(step.kind) && !rest;
     hs.dataset.on = hs.hidden ? '0' : '1'; // the Today card decides whether it actually shows (renderTodayCard)
-    hs.textContent = rest ? (step.kind === 'hold' ? 'Calm now' : step.secondary || 'Calm now') : step.kind === 'continue' ? 'Continue workout' : /^optional/i.test(step.eyebrow || '') ? 'Start optional workout' : 'Start today\'s workout';
-    hs.onclick = rest ? () => { tab('calm'); startCalmNow(); } : () => { tab('train'); go[step.kind](); };
+    hs.textContent = rest ? (step.kind === 'hold' ? step.cta : step.secondary || 'Calm now') : step.kind === 'continue' ? 'Continue workout' : /^optional/i.test(step.eyebrow || '') ? 'Start optional workout' : 'Start today\'s workout';
+    hs.onclick = step.kind === 'hold' && step.go ? go.hold : rest ? () => { tab('calm'); startCalmNow(); } : () => { tab('train'); go[step.kind](); };
   }
   try { renderTodayCard(); } catch (e) { console.warn('today card', e); }
   $('#nextAlt').onclick = step.kind === 'add-gym' ? () => { S.profile.gymLater = Date.now(); persist(); renderToday(); } : step.kind === 'continue' || step.kind === 'hold' ? endWorkout : step.kind === 'reviewDay' ? () => openSheet(heroWeek) : step.kind === 'restTrain' ? () => { tab('calm'); startCalmNow(); } : () => openOverview();
@@ -10439,6 +10458,7 @@ function studioApi() {
     // 27 Dec 2026: Great / OK / Rough in Home's first card. A hold or a pain question comes first (js/studio-home.js asks).
     feelOpen: () => !todayCheck() && !painDueNow()?.held, setFeel: v => { setTodayFeel(v); say($('#readyTitle').textContent + '.', { id: 'ready_' + Date.now(), priority: 'high' }); },
     calm: () => { tab('calm'); startCalmNow(); },
+    go: id => tab(id),
     busy: k => { exKey = k; $('#busyBtn').onclick(); },
     hurt: k => { exKey = k; if ($('#wlRest') && !$('#wlRest').hidden) $('#wlRestSkip')?.onclick?.(); $('#painBtn').onclick(); }, // the rest timer stops first
   };
