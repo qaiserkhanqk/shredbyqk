@@ -223,7 +223,9 @@ export function saveClear(S, draft, { now = Date.now(), sex = null } = {}) {
 export function undoImport(S, id) {
   const lg = S.longevity || {}, rep = (lg.reports || []).find(r => r.import === id), back = new Map((rep?.replaced || []).map(e => [e.resultId, e])), mine = (lg.bloods || []).filter(e => B.isLive(e) && e.src?.report === id);
   const byId = id => lg.bloods.find(x => x.resultId === id);
+  let kept = 0;
   for (const e of mine) {
+    if (e.correctsId && byId(e.correctsId)?.src?.report === id && B.assess(e).level === 'urgent') { const { src, auto, ...own } = e; lg.bloods[lg.bloods.indexOf(e)] = { ...own, via: 'typed' }; kept++; continue; } // corrected by hand to an urgent number: hers stays
     let was = e; const seen = new Set(); // edited since: go back along its corrections to the one this upload replaced
     while (was && !back.has(was.resultId) && !seen.has(was)) { seen.add(was); was = was.correctsId ? byId(was.correctsId) : null; }
     const old = was && back.get(was.resultId);
@@ -232,7 +234,7 @@ export function undoImport(S, id) {
   }
   for (const id of rep?.corrected || []) { const e = byId(id); if (e?.superseded) { delete e.superseded; delete e.supersededWhy; } }
   if (rep?.claimed) lg.reportNames = [...(rep.forgot || []), ...(lg.reportNames || [])].filter(n => n !== rep.claimed); // a wrong "it's mine" is forgotten with it
-  lg.reports = (lg.reports || []).filter(r => r.import !== id); lg.otherRows = (lg.otherRows || []).filter(o => o.import !== id); lg.lastReportAt = lg.reports.at(-1)?.savedAt || null; return mine.length;
+  lg.reports = (lg.reports || []).filter(r => r.import !== id); lg.otherRows = (lg.otherRows || []).filter(o => o.import !== id); lg.lastReportAt = lg.reports.at(-1)?.savedAt || null; return mine.length - kept;
 }
 /** Does anything this upload saved still stand (not deleted, not replaced)? */
 export const importLive = (S, id) => (S?.longevity?.bloods || []).some(e => B.isLive(e) && e.src?.report === id);
@@ -307,14 +309,16 @@ export function planSave(log = [], draft, { now = Date.now(), profileName = '' }
         ...(c.dateLine ? { dateLine: c.dateLine } : {}), ...(row.page != null ? { page: row.page } : {}), ...(row.picked != null ? { pickedBy: 'member' } : {}) } }));
     // What is already saved for this sample (Edition 2, appendix C): the same report again adds nothing; a result that
     // differs from the saved one is shown as a possible match for her to decide, never merged or duplicated quietly.
+    let unseen = false; // an answer never replaces an urgent saved result its question did not show (c.seen: what it showed)
     { const theirs = out.filter(e => (d.known && B.isLive(e) && e.draw === d.draw) || loose(e)), found = d.known || entries.some(e => theirs.some(t => t.id === e.id)), close = sameNumber;
       const pairs = entries.map(e => ({ e, old: theirs.filter(t => t.id === e.id) })), identical = pairs.filter(x => x.old.some(t => close(t, x.e))).length, diff = pairs.filter(x => x.old.length && !x.old.some(t => close(t, x.e)));
+      unseen = !!c.seen && diff.some(x => x.old.some(t => B.assess(t).level === 'urgent' && !c.seen.includes(t.resultId)));
       const show = e => `${e.q ? e.q + ' ' : ''}${e.value} ${e.unit}`, dayWords = new Date(`${c.date}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-      matches.push({ ci: draft.collections.indexOf(c), date: c.date, time: c.time || '', draw: d.draw, known: found, identical, different: diff.length, diffs: diff.map(x => ({ name: B.marker(x.e.id).name, now: show(x.e), was: x.old.map(show).join(' and ') })), fresh: entries.length - identical - diff.length,
-        decided: c.isCorrection === true ? 'correction' : c.second === true ? 'second-sample' : '',
+      matches.push({ ci: draft.collections.indexOf(c), date: c.date, time: c.time || '', draw: d.draw, known: found, identical, different: diff.length, diffs: diff.map(x => ({ name: B.marker(x.e.id).name, now: show(x.e), was: x.old.map(show).join(' and ') })), fresh: entries.length - identical - diff.length, ids: diff.flatMap(x => x.old.map(t => t.resultId)),
+        decided: c.isCorrection === true && !unseen ? 'correction' : c.second === true ? 'second-sample' : '',
         text: !found ? '' : !diff.length ? `Already saved: ${identical} of ${entries.length} result${entries.length === 1 ? '' : 's'} for ${dayWords} match what you have. Nothing will be added twice.`
           : `You already have results saved for ${dayWords}. This report prints ${diff.map(x => `${B.marker(x.e.id).name} ${show(x.e)} where ${x.old.map(show).join(' and ')} is saved`).join('; ')}. Is this a corrected report, or a different blood sample taken that day?` }); }
-    const mg = B.mergeResults(out, entries, { correct: c.isCorrection === true, now });
+    const mg = B.mergeResults(out, entries, { correct: c.isCorrection === true && !unseen, now });
     out = mg.log; added += mg.added; same += mg.same; updated += mg.updated; conflicts += mg.conflicts;
     all.push(...entries); draws.push({ draw: d.draw, date: c.date, time: c.time || '', n: entries.length, known: d.known });
   }
@@ -351,7 +355,12 @@ export function applySave(S, draft, { now = Date.now() } = {}) {
 }
 /** Keep or drop the working draft (text rows only). The original document is never part of it. */
 export function keepDraft(S, draft) { (S.longevity ||= {}).importDraft = draft ? JSON.parse(JSON.stringify(draft)) : null; }
-export const savedDraft = S => (S?.longevity?.importDraft?.v === DRAFT_V ? S.longevity.importDraft : null);
+export function savedDraft(S) {
+  const d = S?.longevity?.importDraft; if (d?.v !== DRAFT_V) return null;
+  // 28 Dec 2026: an answer kept by an older version does not say which results it was shown (c.seen), so it is asked again.
+  for (const c of d.collections || []) if (c.isCorrection && !Array.isArray(c.seen)) c.isCorrection = false;
+  return d;
+}
 /** How much of the draft is still to check. */
 export function progress(draft) {
   const rows = (draft?.collections || []).flatMap(c => c.rows);

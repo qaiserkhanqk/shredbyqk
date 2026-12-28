@@ -54,7 +54,7 @@ let last = null; // the upload just saved: { id, n, at }, for its one line and U
 function autoSave() {
   const S = C.S(), id = draft.id; draft.unread ??= I.unreadOf(draft, { ...meta, partScan });
   const r = I.saveClear(S, draft, { now: Date.now(), sex: sex() });
-  draft.clash = r.state === 'differs' ? (r.plan?.matches || []).filter(m => m.known && m.different && !m.decided).map(m => ({ ci: m.ci, date: m.date, diffs: m.diffs })) : null;
+  draft.clash = r.state === 'differs' ? (r.plan?.matches || []).filter(m => m.known && m.different && !m.decided).map(m => ({ ci: m.ci, date: m.date, diffs: m.diffs, ids: m.ids })) : null;
   if (r.state === 'differs' && !draft.clash.length) { draft.auto = false; draft.clash = null; keep(); C.rerender(); return; } // nothing one tap can settle: the full check
   draft.auto = true;
   if (r.state === 'saved') {
@@ -69,6 +69,8 @@ function autoSave() {
 /** One line after an upload: how many, which day, and Undo. */
 export function savedHTML() { if (last && !I.importLive(C.S(), last.id)) last = null; /* that sample was deleted: nothing to undo */ return last ? `<div class="row bi-saved" id="biSaved" role="status"><span><b>${last.n} result${last.n === 1 ? '' : 's'} saved</b>${Number.isFinite(last.at) ? ` <span class="muted small">${day(last.at)}</span>` : ''}</span><button type="button" class="linkbtn" data-biundo>Undo</button></div>${last.unread ? `<p class="small bi-note" id="biUnread" style="margin:0">${esc(last.unread)}</p>` : ''}` : ''; }
 /** What is left to ask: whose report, the day, then only the results that wait. Nothing else. */
+let shown = []; // the questions last drawn: an answer covers these results and no others
+const cover = (c, ci) => { c.seen = [...new Set([...(c.seen || []), ...((draft.auto ? draft.clash : shown) || []).filter(m => m.ci === ci).flatMap(m => m.ids || [])])]; };
 function askHTML() {
   const S = C.S(), who = I.ownerAsk(draft, S), drop = '<button type="button" class="linkbtn" data-lgbdrop>Discard</button>';
   const box = html => `<div class="lg-review stack" id="lgReview">${picsHTML()}${html}</div>`;
@@ -206,6 +208,7 @@ export function reviewHTML() {
   if (draft.auto) return askHTML();
   const S = C.S(), rows = flat(), n = rows.length, ticked = rows.filter(x => x.r.ok).length;
   const plan = I.planSave(S.longevity?.bloods || [], draft, { now: Date.now(), profileName: S.profile?.name });
+  shown = plan.matches || [];
   const dup = plan.ok && ticked && !plan.added && !plan.updated && !plan.conflicts;
   const named = draft.patient?.name, mine = named && I.nameMatches(named, S.profile?.name);
   const firstAt = I.atOf(draft.collections[0] || {});
@@ -334,10 +337,10 @@ export function onChange(e) {
   if (!draft) return false;
   if (t.id === 'lgbOwner') { draft.ownerSaid = t.checked; problems = []; keep(); C.rerender(); return true; }
   if (t.id === 'lgbMine') { draft.memberOk = t.checked; keep(); C.rerender(); return true; }
-  if (t.dataset.bidate != null) { const c = draft.collections[+t.dataset.bidate]; c.date = t.value; c.dateWhy = !t.value ? 'no-date' : draft.auto ? 'confirm-date' : ''; if (draft.auto) { c.dateOk = false; c.dateKind = 'typed'; } c.key = `${c.date}|${c.time}`; keep(); C.rerender(); return true; }
-  if (t.dataset.bitime != null) { const c = draft.collections[+t.dataset.bitime]; c.time = t.value; c.key = `${c.date}|${c.time}`; keep(); C.rerender(); return true; }
+  if (t.dataset.bidate != null) { const c = draft.collections[+t.dataset.bidate]; c.isCorrection = false; delete c.seen; c.date = t.value; c.dateWhy = !t.value ? 'no-date' : draft.auto ? 'confirm-date' : ''; if (draft.auto) { c.dateOk = false; c.dateKind = 'typed'; } c.key = `${c.date}|${c.time}`; keep(); C.rerender(); return true; }
+  if (t.dataset.bitime != null) { const c = draft.collections[+t.dataset.bitime]; c.isCorrection = false; delete c.seen; c.time = t.value; c.key = `${c.date}|${c.time}`; keep(); C.rerender(); return true; }
   if (t.dataset.bispec != null) { draft.collections[+t.dataset.bispec].specimen = t.value.slice(0, 40); keep(); return true; }
-  if (t.dataset.bicorr != null) { draft.collections[+t.dataset.bicorr].isCorrection = t.checked; keep(); C.rerender(); return true; }
+  if (t.dataset.bicorr != null) { const c = draft.collections[+t.dataset.bicorr]; c.isCorrection = t.checked; cover(c, +t.dataset.bicorr); keep(); C.rerender(); return true; }
   if (t.dataset.bif) {
     const x = flat().find(y => y.r.rid === t.dataset.rid); if (!x) return true;
     x.r[t.dataset.bif] = String(t.value).trim().slice(0, 24); x.r.ok = false; x.r.edited = true; // a changed row must be ticked again
@@ -377,7 +380,7 @@ export function onClick(e) {
   { const cl = hit('[data-biclaim]'); if (cl) { if (I.claimMember(draft, cl.dataset.biclaim)) { keep(); C.rerender(); } return true; } }
   { const uc = hit('[data-biunclaim]'); if (uc) { I.unclaimMember(draft, uc.dataset.biunclaim); for (const c of draft.collections) if (c.member === uc.dataset.biunclaim) for (const r of c.rows) r.ok = false; keep(); C.rerender(); return true; } }
   { const dk = hit('[data-bidateok]'); if (dk) { if (I.confirmDate(draft, +dk.dataset.bidateok)) { keep(); C.rerender(); } return true; } }
-  { const mc = hit('[data-bimatchcorr]'); if (mc) { const c = draft.collections[+mc.dataset.bimatchcorr]; if (c) { c.corrected = true; c.isCorrection = true; c.second = false; if (draft.auto) { autoSave(); return true; } keep(); C.rerender(); } return true; } }
+  { const mc = hit('[data-bimatchcorr]'); if (mc) { const c = draft.collections[+mc.dataset.bimatchcorr]; if (c) { c.corrected = true; c.isCorrection = true; c.second = false; cover(c, +mc.dataset.bimatchcorr); if (draft.auto) { autoSave(); return true; } keep(); C.rerender(); } return true; } }
   { const sc = hit('[data-bisecond]'); if (sc) { const c = draft.collections[+sc.dataset.bisecond]; if (c) { c.second = true; c.isCorrection = false; if (draft.auto) { autoSave(); return true; } keep(); C.rerender(); } return true; } }
   { const su = hit('[data-bisecondundo]'); if (su) { const c = draft.collections[+su.dataset.bisecondundo]; if (c) { c.second = false; keep(); C.rerender(); } return true; } }
   if (hit('[data-lgball]')) { const rows = flat().filter(x => !x.r.uncertain.includes('pick-value') && (I.rowCheck(x.r, x.c).ok || !x.c.date)), all = rows.length > 0 && rows.every(x => x.r.ok); for (const x of flat()) x.r.ok = false; if (!all) for (const x of rows) x.r.ok = true; keep(); C.rerender(); $('#lgReview')?.scrollIntoView({ block: 'start' }); return true; }

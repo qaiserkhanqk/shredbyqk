@@ -58,6 +58,15 @@ const ROWS = ['Ferritin   18   ug/L   30 - 400', 'HbA1c   5.9   %   4.0 - 5.6', 
     check('from a photo, a number far past the range waits (a lost decimal point)', s.live.length === 1 && /decimal point/.test(s.review), s);
     await fresh('Omar Test Khan'); await upload(['Patient Name: Omar Test Khan', 'Collected: 10/12/2026', 'TSH   2.1   mIU/L   0.4 - 4.2', 'Patient Name: Sana Other Malik', 'Collected: 11/12/2026', 'Ferritin   12   ug/L   30 - 400']); s = await st();
     check('a file with two people: only yours can be saved', !s.live.some(e => e.id === 'ferritin'), s);
+    // 28 Dec 2026 (independent check): the first question names ferritin only, so its answer must not replace the urgent potassium.
+    const tap = sel => p.$eval(sel, e => e.click()).then(() => wait(500)), DAY = HEAD('Omar Test Khan');
+    await fresh('Omar Test Khan'); await upload([...DAY, 'Ferritin   40   ug/L   30 - 400', 'Potassium   7.4   mmol/L   3.5 - 5.1']); await tap('[data-biyes]');
+    await upload([...DAY, 'Ferritin   81   ug/L   30 - 400', 'Potassium   4,9   mmol/L   3.5 - 5.1']); s = await st();
+    check('a second report for that day asks about ferritin, not yet potassium', /81/.test(s.review) && !/7\.4/.test(s.review), s);
+    await tap('[data-bimatchcorr]'); await tap('[data-biyes]'); s = await st();
+    check('the urgent potassium is still saved, and is now named on the screen', s.live.some(e => e.v === 7.4) && /7\.4/.test(s.review), s);
+    check('its warning is still there', await p.evaluate(() => !!document.querySelector('#bdAlerts [data-ba=urgent]')));
+    await tap('[data-bimatchcorr]'); s = await st(); check('only then does "Use this report" replace it', !s.live.some(e => e.v === 7.4) && s.live.some(e => e.id === 'k' && e.v === 4.9), s);
     check('no page errors', !errs.length, errs);
   } finally { await b.close(); }
   console.log(bad ? `${bad} FAILED` : 'All upload-once checks passed.'); process.exit(bad ? 1 : 0);
