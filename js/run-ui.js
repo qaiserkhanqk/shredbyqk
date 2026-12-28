@@ -3,6 +3,8 @@
 // Plan maths lives in js/running.js, drills in js/rundrills.js, gait → plan in js/gaitplan.js, sprint analysis in js/sprint.js.
 import { runOffer, applyOffer, banRuns, choiceToday, choose } from './run-offer.js'; // build 2, 23 Dec 2026: a concrete changed run to accept or decline
 import { runStop, runBan } from './run-guard.js'; // 26 Dec 2026 (audit M01, M02)
+import { realignItems, realignNow, inviteHeld, modeOn } from './run-realign.js'; // 27 Dec 2026: after missed runs or feeling unwell
+import { realignHtml, realignTap } from './run-realign-ui.js';
 import * as runMod from './running.js';
 import { jointLoadHigh } from './whtr.js';
 import { offerHtml as waistOffer } from './whtr-ui.js';
@@ -121,7 +123,7 @@ const offerDay = () => { const d = new Date(); return `${d.getFullYear()}-${Stri
 const guardNow = () => { try { return A.runGuard?.() || { gate: null }; } catch (e) { console.warn('run guard', e); return { gate: null }; } };
 /** Today's run after the change: { items, state, offer } (js/run-offer.js). A check that cannot be read holds the run. */
 function todayOffer(S) {
-  const items = (() => { try { return runMod.runningDay(S, Date.now()); } catch { return []; } })();
+  const items = (() => { try { return realignItems(runMod.runningDay(S, Date.now()), S, offerDay(), offerDay()); } catch { return []; } })();
   const o = runOffer(guardNow(), items); return applyOffer(items, o, o ? choiceToday(S, offerDay(), o.reason) : null);
 }
 function todayGuardHTML(S, t = todayOffer(S)) {
@@ -133,10 +135,23 @@ function todayGuardHTML(S, t = todayOffer(S)) {
   return `<div class="run-sess" id="runGuard" data-tone="${tone}" data-state="${t.state}" data-reason="${esc(o.reason)}"><b class="small">${esc(t.state === 'kept' ? 'Keeping your plan today' : t.state === 'accepted' ? 'Changed for today, as you chose' : o.head)}</b><span class="small">${esc(o.why)}</span>
     ${t.state === 'kept' ? '' : o.pairs.map(pair).join('')}${buttons}${o.notes.map(l => `<span class="small muted">${esc(l)}</span>`).join('')}</div>`;
 }
+/** What to show after missed runs or feeling unwell (js/run-realign.js): one card on this week, or the quiet link. */
+let askUnwell = false;
+function realignCard(S, R) {
+  const today = offerDay(), now = Date.now(); let planned = [];
+  try { for (const [day, items] of Object.entries(runMod.runningDays(S, now - 14 * 864e5, now))) for (const x of items) if (x.kind === 'run') planned.push({ day, done: !!x.done }); } catch (e) { console.warn('run days', e); planned = []; }
+  const d = new Date(+R.plan?.startedAt || now), start = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return realignHtml(S, realignNow(S, today, { planned, planStart: start, ask: askUnwell, held: inviteHeld(S, guardNow()) }), 'run');
+}
 function planHTML() {
   const S = A.S, R = RUN(), wk = runMod.runningWeek(S, view.week || undefined); if (!wk) return '';
   const cur = runMod.weekNumber(R, runMod.planFor(S)), add = R.addons || [];
   const guards = guardNow().guards, banned = !!runBan(guards); // a "no running" limit covers every week shown, not only today
+  if (modeOn(S, offerDay())) { // the member's own answer, before any hold or limit is laid over it; it only takes away
+    for (const d of wk.days) d.items = realignItems(d.items, S, d.key, offerDay()).map(it => (it.realign === 'rest' ? { ...it, wasRun: true, ban: true } : it));
+    wk.km = Math.round(wk.days.reduce((a, d) => a + d.items.reduce((b, x) => b + (x.kind === 'run' ? x.km || 0 : 0), 0), 0) * 10) / 10;
+    wk.check = runMod.logCheck(S, wk); wk.load = null;
+  }
   if (banned) { for (const d of wk.days) d.items = banRuns(d.items, guards).map(it => (it.changed ? { ...it, wasRun: true, ban: true } : it)); wk.km = 0; wk.check = wk.load = null; }
   // Today's run is drawn as it now stands: changed at once (a hold, a swap, a condition), or after her own "accept".
   const tOffer = todayOffer(S), tKey = offerDay(), changedBy = new Map(tOffer.items.filter(x => x.changed).map(x => [x.key, x]));
@@ -154,11 +169,12 @@ function planHTML() {
       <p class="muted small" style="margin:0">Week ${wk.week} of ${wk.of}${wk.week === cur ? ' (this week)' : ''}${wk.kind !== 'build' ? ` · ${wk.kind}` : ''}${wk.km ? ` · about ${wk.km} km` : ''}</p>
       <button type="button" class="linkbtn" data-runweek="${wk.week + 1}" ${wk.week >= wk.of ? 'disabled' : ''} aria-label="Next week">›</button></div>
     ${wk.week === cur && (tOffer.offer || !banned) ? todayGuardHTML(S, tOffer) : banned ? `<p class="small" id="runBanned" style="margin:0"><b>No running for now.</b> ${esc(runBan(guards).line)}</p>` : ''}
+    ${wk.week === cur ? realignCard(S, R) : ''}
     ${logCheckHTML(wk)}
     ${loadOfferHTML(wk)}
     <div class="stack" style="gap:8px">${wk.days.map(day).join('')}</div>
     ${add.length ? `<div class="stack" id="runAddons"><b class="small">Added from your checks</b>${add.map(a => `<div class="run-sess"><span class="small">${esc(a.because)}</span><span class="muted small">${esc(addonText(a))}</span><button type="button" class="linkbtn" data-runremove="${esc(a.id)}">Remove</button></div>`).join('')}</div>` : ''}
-    <ul class="small lf-todo">${notes.slice(0, 5).map(n => `<li>${esc(n)}</li>`).join('')}</ul><button type="button" class="linkbtn" id="runPlanStop">Stop this plan</button></div>`;
+    <ul class="small lf-todo">${notes.slice(0, 5).map(n => `<li>${esc(n)}</li>`).join('')}</ul>${R.plan?.id === 'hyrox' && A.rehearsal ? '<button type="button" class="ghost full" id="runRehearsal">Race rehearsal</button>' : ''}<button type="button" class="linkbtn" id="runPlanStop">Stop this plan</button></div>`;
 }
 
 /* ---------- 4-week re-check ---------- */
@@ -360,6 +376,7 @@ function onClick(e) {
   }
   const rm = t.closest?.('[data-runremove]'); if (rm) { GP.removeAddon(R, rm.dataset.runremove); A.persist(); A.toast('Removed from your plan.'); return renderRun(); }
   const wk = t.closest?.('[data-runweek]'); if (wk && !wk.disabled) { view.week = +wk.dataset.runweek; return renderRun(); }
+  if (id === 'runRehearsal') { A.closeSheet(); return A.rehearsal(); }
   if (id === 'runPlanStop') { R.plan = null; R.done = {}; view.week = null; A.persist(); return renderRun(); }
   if (id === 'runMasSave') { const secs = parseClock($('#runMasTime').value), m = runMod.masFrom2k(secs); if (!m || m < 2 || m > 7) return A.toast('Enter your 2 km time like 8:30.'); R.mas = m; A.persist(); return renderRun(); }
   if (id === 'runDrills') return drillsSheet();
@@ -375,6 +392,14 @@ function onClick(e) {
     runDone(S, key, { km: Math.round(typed * 100) / 100, prescribedKm: plan, source: id === 'runDoneSave' && typed !== plan ? 'actual' : 'prescribed' });
     A.persist(); renderRun(); try { A.renderToday(); } catch {}
     return A.toast(`Run saved: ${Math.round(typed * 100) / 100} km.`);
+  }
+  const rr = t.closest?.('[data-rr][data-rrat="run"]');
+  if (rr) { // rest, ease back in or carry on; every answer can be undone (js/run-realign.js)
+    const a = realignTap(S, rr.dataset.rr, offerDay(), rr.dataset.since || null); if (!a) return;
+    askUnwell = !!a.ask;
+    if (a.go) { A.closeSheet(); return A.tab(a.go); }
+    if (a.saved) { A.persist(); try { A.renderToday(); } catch {} }
+    renderRun(); return a.say ? A.toast(a.say) : undefined;
   }
   const ro = t.closest?.('[data-runoffer]');
   if (ro) { // her choice on today's offered run, for today only (js/run-offer.js)

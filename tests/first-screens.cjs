@@ -108,7 +108,10 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
         check(`${w}×${h} Nutrition ${tag}: a date strip first, then the intake summary`, !!cal && !!sum && cal.top < sum.top && cal.bottom <= bar, JSON.stringify({ cal, sum, bar }));
         check(`${w}×${h} Nutrition ${tag}: the intake summary starts on the first screen`, !!sum && sum.top < bar, JSON.stringify(sum));
         check(`${w}×${h} Nutrition ${tag}: a Log food action is fully on the first screen`, !!log && log.bottom <= bar, JSON.stringify({ log, bar }));
-        const fl = await fabClear(p, '#planNow [data-logfood]'); check(`${w}×${h} Nutrition ${tag}: the chat button does not cover Log food`, fl === true, fl);
+        // 28 Dec 2026: before a meal plan exists the plan card is one button ("Make my diet plan"); its "+ Log food" only scrolled
+        // up to the add bar just above. So the real action is checked, always, and the plan card's link as well when it is there.
+        const real = await p.isVisible('#foodPhotoBtn') ? '#foodPhotoBtn' : '#foodSearch', link = await p.isVisible('#planNow [data-logfood]');
+        let fl = await fabClear(p, real); if (fl === true && link) fl = await fabClear(p, '#planNow [data-logfood]'); check(`${w}×${h} Nutrition ${tag}: the chat button does not cover Log food`, fl === true, fl);
         await c.close(); }
       // 17 Dec 2026: the Health tab is gone again (QK's five tabs: Longevity and Mind are tabs), so its first-screen
       // checks become the same checks on Longevity and Mind: each opens from its tab with its heading above the tab bar.

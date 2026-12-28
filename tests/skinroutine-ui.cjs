@@ -27,7 +27,9 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     check('saving with questions missing keeps the questions', await p.isVisible('#srSave'));
     for (const a of ['type|oily', 'sensitive|no', 'concerns|breakouts', 'concerns|pores', 'preg|no', 'rx|none']) await p.click(`[data-srq="${a}"]`);
     await p.click('#srSave'); await p.waitForTimeout(400);
-    const plan = await p.textContent('#srPlan');
+    // 27 Dec 2026: deliberate change. The first screen is today's ticks and the safety lines; the full steps are behind More.
+    await p.evaluate(() => { document.querySelector('#srMore').open = true; });
+    const plan = await p.textContent('#srPlan') + await p.textContent('#srSteps');
     check('routine: morning cleanse → treat → moisturise → SPF, in order', await p.evaluate(() => [...document.querySelectorAll('#srAm [data-step]')].map(x => x.dataset.step).join()) === 'cleanse,niacinamide,moisturise,spf');
     // 23 Dec 2026: deliberate change (audit 04 fix 3). No medicine is suggested: was a benzoyl peroxide wash and adapalene.
     check('routine: no medicine named; a pharmacist or dermatologist line instead', !/benzoyl|adapalene|azelaic/i.test(plan) && /A pharmacist or dermatologist can advise on/.test(await p.textContent('#srPlan [data-srask]')), plan.slice(0, 200));
@@ -43,6 +45,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     await p.fill('#srName', 'Night serum'); await p.selectOption('#srWhen', 'pm'); await p.fill('#srText', 'Aqua, Retinol, Niacinamide'); await p.click('#srAdd'); await p.waitForTimeout(150);
     await p.click('#srAddBox summary'); await p.fill('#srName', 'Peel toner'); await p.selectOption('#srWhen', 'pm'); await p.fill('#srText', 'glycolic acid 7%'); await p.click('#srAdd'); await p.waitForTimeout(150);
     const cl = await p.textContent('#srClash');
+    check('a clash that is only a "Change" stays under More, not on the first screen', !(await p.$('#srPlan [data-srstop]')));
     check('clash: retinol + glycolic acid on the same evening, and no sunscreen', /Change: Night serum \+ Peel toner/.test(cl) && /acid on other nights/.test(cl) && /add a broad-spectrum SPF 30\+/.test(cl), cl);
     check('detected actives shown per product', /retinol, niacinamide/.test(await p.textContent('[data-prod]')));
 
@@ -82,11 +85,12 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     check('Undo holds: not added straight back', (await p.evaluate(() => window.__shred.S.beauty.skin.routine.adjust.length)) === 1);
 
     // Pregnancy answer removes the retinoid
-    await p.click('#srOpen'); await p.waitForTimeout(300); await p.click('[data-sr=edit]'); await p.waitForTimeout(150);
+    await p.click('#srOpen'); await p.waitForTimeout(300); await p.evaluate(() => { document.querySelector('#srMore').open = true; }); await p.click('[data-sr=edit]'); await p.waitForTimeout(150);
     await p.click('[data-srq="preg|pregnant"]'); await p.click('#srSave'); await p.waitForTimeout(300);
     const pp = await p.textContent('#srPlan');
     // 23 Dec 2026: deliberate change. Azelaic acid is a medicine in the UAE and is no longer offered; a doctor or pharmacist line shows.
     check('pregnant: no retinoid, says why, no medicine named, "ask your doctor or pharmacist" line', !/Retinoid:/.test(pp) && /Retinoids are left out/.test(pp) && !/Azelaic|Benzoyl|adapalene/i.test(pp) && /ask your doctor or pharmacist/i.test(pp), pp.slice(0, 300));
+    check('pregnant: the "Stop" shows on the first screen, not folded away', /Stop: Night serum/.test(await p.textContent('#srPlan [data-srstop]')));
     check('pregnant: the retinol serum is now a "Stop"', /Stop: Night serum/.test(await p.textContent('#srClash')));
     await p.screenshot({ path: path.join(ROOT, 'docs/screenshots/skin-routine.png'), fullPage: true });
     check('no page errors', !errs.length, errs.join(' | '));

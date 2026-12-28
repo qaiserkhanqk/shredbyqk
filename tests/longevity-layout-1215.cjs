@@ -28,7 +28,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('new account: one start, one line', !(await p.$('#lgNextWhy')) && /^Start /.test(await p.innerText('#lgNextBtn')));
   check('…and Not now', await p.isVisible('#lgNextLater'));
   check('no What changed card', !(await p.$('#lgChanged')));
-  const rows = await p.$$eval('#lgAssess > *', xs => xs.map(x => ({ tag: x.tagName, bio: x.dataset.bio || x.dataset.rec || '', text: x.getAttribute('aria-label') })));
+  // 27 Dec 2026, deliberate (QK: way too crowded): nine tiles are in view and the rest sit in the row called "More checks".
+  const rows = await p.$$eval('#lgBio .lg-as', xs => xs.map(x => ({ tag: x.tagName, bio: x.dataset.bio || x.dataset.rec || '', text: x.getAttribute('aria-label') })));
   check('records: labelled rows for heart and recovery, blood work, family history, skin and hair', ['Heart and recovery', 'Blood work and metabolic health', 'Family history', 'Skin', 'Hair'].every(l => rows.some(r => r.text.startsWith(l))), JSON.stringify(rows));
   const fi = rows.findIndex(r => r.bio === 'family'), gi = rows.findIndex(r => r.bio === 'genes');
   // 23 Dec 2026: deliberate change (audit 04 finding 2). The Genes row was a dead "coming soon" tile; it now opens a guide

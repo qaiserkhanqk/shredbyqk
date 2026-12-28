@@ -29,6 +29,20 @@ export function forSync(list, lib = {}, { now = Date.now(), days = 14 } = {}) {
 }
 const dayOf = t => new Date(t).toDateString();
 
+/* ---------- The weight hold (27 Dec 2026: one rule for every place that fills in a weight) ---------- */
+/** How long a flag holds that exercise at the last weight. */
+export const HOLD_DAYS = 14;
+export const HOLD_WHY = 'No increase today: joint pain was flagged on this exercise. Same as last time.';
+export const holds = (list, ex, now = Date.now()) => (list || []).some(x => x.ex === ex && now - x.at < HOLD_DAYS * DAY);
+/** The held weight: the last working set before today. null = no hold, or nothing lifted yet to hold it at. */
+export function heldKg(list, sessions, ex, now = Date.now()) {
+  if (!holds(list, ex, now)) return null;
+  const t0 = new Date(now).setHours(0, 0, 0, 0);
+  return [...(sessions || [])].reverse().find(s => s.ex === ex && s.kg > 0 && !s.demo && s.type !== 'W' && s.at < t0)?.kg ?? null;
+}
+/** Was this set done while its exercise was held? Such a set, lighter than the member's own weight, does not end that weight. */
+export const doneHeld = (list, s) => (list || []).some(x => x.ex === s.ex && x.at <= s.at && s.at - x.at < HOLD_DAYS * DAY);
+
 /** Record a flag: one per exercise per day (tapping another area changes it; area null removes it). New list. */
 export function record(list, ex, area, at = Date.now()) {
   const rest = (list || []).filter(x => !(x.ex === ex && dayOf(x.at) === dayOf(at)));

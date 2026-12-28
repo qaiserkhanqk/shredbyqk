@@ -126,7 +126,10 @@ async function q0seedRehab(p) {
     const home = await txt(E.p, '#st-today');
     check('empty profile: Home opens on Home, not on a setup screen', await screen(E.p) === 'today' && !(await E.p.isVisible('#welcome').catch(() => false)));
     check('empty profile: one first task on Home', (await E.p.$$eval('#st-today .st-primary .st-cta, #st-today .st-primary [data-st-go]', e => e.length)) >= 1 && (await E.p.$$eval('#st-today .st-primary .st-cta', e => e.length)) <= 1, home.slice(0, 300));
-    check('empty profile: no sample metric (missing is a gap, never zero or a demo value)', !/\b0 h\b|\b0 steps\b|Fitness Age|\bdemo\b|sample/i.test(home), home.slice(0, 400));
+    check('empty profile: no sample metric (missing is a gap, never zero or a demo value)', !/\b0 h\b|\b0 steps\b|\bdemo\b|sample/i.test(home), home.slice(0, 400));
+    // 28 Dec 2026, deliberate: the rings now stand beside the twin inside this card, so their names are here. A name is not a value: no ring may show a number.
+    const rings = await E.p.$$eval('#st-today [data-score]', xs => xs.map(x => x.innerText.replace(/\s+/g, ' ').trim()));
+    check('empty profile: every ring is there and none shows a number', rings.length === 8 && rings.every(r => !/\d/.test(r)), rings);
     const empties = [];
     for (const id of GAPS) { await go(E.p, id, 400); const h = await E.p.$(hero(id)); if (!h) continue; const r = await h.evaluate(e => ({ e: e.dataset.empty, t: e.querySelector('[data-st=gap-title]')?.textContent || '' })); if (/\d/.test(r.t)) empties.push(`${id}:${r.t}`); }
     check('empty profile: no route card shows a number it does not have', !empties.length, empties.join(' | '));
@@ -145,15 +148,17 @@ async function q0seedRehab(p) {
       await go(p, id, 600);
       const on = await screen(p);
       const r = await p.evaluate(([id, on]) => {
-        const box = document.querySelector(`#${on} > [data-st-health]`), h = box?.querySelector('[data-st=gap-hero]'); if (!h) return { id, on, hero: false };
+        const box = document.querySelector(`#${on} > [data-st-health]`), h = box?.querySelector('[data-st=gap-hero]'); if (!h) return { id, on, hero: false, quiet: !!box?.querySelector('[data-st=gap-note]')?.textContent || (on === 'fitage' && /cannot measure your biological age/.test([...document.querySelectorAll('#fitage > p')].filter(e => e.checkVisibility()).map(e => e.textContent).join(' '))) };
         const acts = [...h.querySelectorAll('[data-st=gap-act]')], a = acts[0], vis = a && !a.hidden && a.offsetParent !== null;
         const tgt = a && document.querySelector(a.dataset.stfocus);
         return { id, on, hero: true, acts: acts.length, vis: !!vis, tgt: !!tgt, tgtHidden: !!tgt && !!tgt.closest('[hidden]'), title: h.querySelector('[data-st=gap-title]')?.textContent, note: !!h.querySelector('[data-st=gap-note]')?.textContent };
       }, [id, on]);
       shapes.push(r);
     }
-    const bad = shapes.filter(r => !r.hero || r.acts > 1 || !r.note || (r.acts && r.vis && (!r.tgt || r.tgtHidden)) || (r.acts && !r.vis && r.tgt && !r.tgtHidden));
-    check('13 routes: one hero, a note, at most one action, shown only when its classic control is there', !bad.length, JSON.stringify(bad));
+    // 27 Dec 2026 (QK: "way too crowded", every screen): with nothing saved the card repeated the page, so only its boundary
+    // line stays (fitage: the page's own first line is that sentence). The line itself is still required on every route.
+    const bad = shapes.filter(r => !r.hero ? !r.quiet : r.acts > 1 || !r.note || (r.acts && r.vis && (!r.tgt || r.tgtHidden)) || (r.acts && !r.vis && r.tgt && !r.tgtHidden));
+    check('13 routes: one hero or the note alone, always a note, at most one action, shown only when its classic control is there', !bad.length, JSON.stringify(bad));
     check('scalp: with the prototype switch on (its default), the action reaches the scanner', shapes.find(r => r.id === 'scalp')?.vis === true, JSON.stringify(shapes.find(r => r.id === 'scalp')));
     await p.evaluate(() => { const k = 'shred_proto_flags_v1', f = JSON.parse(localStorage.getItem(k) || '{}'); f.scalpScanner = false; localStorage.setItem(k, JSON.stringify(f)); });
     await go(p, 'hair', 300); await go(p, 'scalp', 600);
@@ -180,7 +185,7 @@ async function q0seedRehab(p) {
     p.off('console', onC);
     check('reload in Studio: start-up reads no variable before it exists', !tdz.length, tdz.join(' | '));
     await go(p, 'vitals', 600);
-    check('reload in Studio: the app starts and the route card is drawn', await p.evaluate(() => !!window.__shred && !!document.querySelector('#vitals > [data-st-health] [data-st=gap-hero]')), await p.evaluate(() => typeof window.__shred));
+    check('reload in Studio: the app starts and the route card is drawn', await p.evaluate(() => !!window.__shred && !!document.querySelector('#vitals > [data-st-health] :is([data-st=gap-hero], [data-st=gap-note])')), await p.evaluate(() => typeof window.__shred));
     // Knee-view leak: leaving Rehab for Train must stop the 4D view inside tab(), read in the same task, 20 times.
     await q0seedRehab(p);
     const leaks = [];
@@ -216,8 +221,13 @@ async function q0seedRehab(p) {
     await go(p, 'cycle', 600);
     check('cycle: no ovulation, fertility or pregnancy claim on the Studio card', !/ovulat|fertile|fertility window|pregnan(t|cy) (is|likely|chance)/i.test((await txt(p, '#cycle > [data-st-health]')).replace(/No ovulation, fertility or pregnancy statements/i, '')), await txt(p, '#cycle > [data-st-health]'));
     for (const id of ['hair', 'scalp']) check(`${id}: no density or count figure from a photo`, !/\d+\s*%|density (is|of)|hairs? per/i.test(await (async () => { await go(p, id, 500); return txt(p, `#${await screen(p)} > [data-st-health]`); })()));
+    // 27 Dec 2026, deliberate (QK: way too crowded): with nothing answered only the card's safety line shows; the two lines come with the first answer.
     await go(p, 'senses', 500);
+    check('senses, nothing answered: the safety line is on the card', /not an eye or hearing test\. Sudden changes go straight to urgent advice/.test(await txt(p, '#senses > [data-st-health]')), await txt(p, '#senses > [data-st-health]'));
+    await p.evaluate(async () => { const { AREAS: SENSE_AREAS } = await import('/js/senses.js'), S = window.__shred.S; window.__senses0 = S.senses; S.senses = { ...(S.senses || {}), answers: { [SENSE_AREAS.find(x => x.id === 'eyes').qs[0].id]: false }, answeredAt: Date.now() }; });
+    await go(p, 'today', 300); await go(p, 'senses', 500);
     check('senses: eyes and ears said separately', /Eyes:/.test(await txt(p, hero('senses'))) && /Ears and hearing:/.test(await txt(p, hero('senses'))), await txt(p, hero('senses')));
+    await p.evaluate(() => { window.__shred.S.senses = window.__senses0; });
 
     // Skin check: camera denied, the page stays and offers the questions; leaving stops the camera.
     await go(p, 'skincheck', 600);
@@ -231,7 +241,7 @@ async function q0seedRehab(p) {
     const R = await session(b, { reduced: true });
     await signIn(R.p, 'https://shred.local/?qkTheme=studio');
     await go(R.p, 'calm', 600);
-    await R.p.click('#calm > [data-st-health] [data-st=gap-act]'); await wait(R.p, 400);
+    await R.p.click('#calmNow'); /* 27 Dec 2026: the page's own button; the card that repeated it is gone while nothing is saved */ await wait(R.p, 400);
     await R.p.click('#cGo').catch(() => {}); await wait(R.p, 1500);
     const calm = await R.p.evaluate(() => ({ word: document.querySelector('#calmWord')?.textContent?.trim() || '', tones: window.__shred.S.prefs?.calm?.tones ?? 'off', anim: [...document.querySelectorAll('#calm *')].filter(e => getComputedStyle(e).animationName !== 'none' && getComputedStyle(e).animationPlayState === 'running').length }));
     check('calm: reduced motion runs with words, no running animation, sound off by default', !!calm.word && calm.anim === 0 && calm.tones !== 'on', JSON.stringify(calm));
@@ -277,12 +287,12 @@ async function q0seedRehab(p) {
     // Food: add, edit, delete stays covered in studio-home-ui; here add → edit through Studio Nutrition.
     await go(q, 'food');
         await q.fill('#foodSearch', 'roti'); await wait(q, 300); await q.click('#foodResults [data-ref*=\'"roti"\']'); await wait(q, 300); await q.click('#fsSave'); await wait(q, 500);
-    const h1 = await txt(q, '#foodToday .kbig'), e1 = await q.evaluate(() => window.__shred.S.food.log.map(e => ({ id: e.id, kcal: e.kcal, n: e.opts?.servings })));
+    const h1 = await txt(q, '#foodToday .fs-eat'), e1 = await q.evaluate(() => window.__shred.S.food.log.map(e => ({ id: e.id, kcal: e.kcal, n: e.opts?.servings })));
     await q.click('#foodLog [data-edit]'); await wait(q, 300);
     await q.click('[data-step="0.5"]'); await wait(q, 150); await q.click('#fsSave'); await wait(q, 500);
     const e2 = await q.evaluate(() => window.__shred.S.food.log.map(e => ({ id: e.id, kcal: e.kcal, n: e.opts?.servings, name: e.name })));
     check('food edit: the same entry changed in place (one entry, same id, new amount)', e2.length === 1 && e2[0].id === e1[0].id && e2[0].kcal > e1[0].kcal, JSON.stringify([e1, e2]));
-    check('food edit: Studio Nutrition shows the edited value', (await txt(q, '#foodToday .kbig')) !== h1, h1);
+    check('food edit: Studio Nutrition shows the edited value', (await txt(q, '#foodToday .fs-eat')) !== h1, h1);
     // Offline entry → back online → the coach's copy holds it exactly once, also after another sync.
     await J.c.setOffline(true);
         await q.fill('#foodSearch', 'egg'); await wait(q, 400); await q.click('#foodResults [data-ref]'); await wait(q, 300); await q.click('#fsSave'); await wait(q, 500);
@@ -297,7 +307,7 @@ async function q0seedRehab(p) {
     // Train: Studio start → workout; Quick Log from the exercise sheet; the camera route.
     await go(q, 'train');
     const k0 = await q.evaluate(() => (window.__shred.dayItems() || [])[0]?.[0]);
-    await q.click('#st-train [data-st-logset]').catch(() => {}); await wait(q, 500);
+    await q.click('#nextBtn').catch(() => {}); await wait(q, 500); // 27 Dec 2026: one Start on Training
     if (await q.$('#rsheet:not([hidden]) #planStart')) { await q.click('#planStart'); await wait(q, 700); }
     check('Studio Train opens the workout log', await screen(q) === 'workout', await screen(q));
     const s0 = await sets(q);
@@ -364,21 +374,26 @@ async function q0seedRehab(p) {
     check('set sync: the sets were sent more than once (retries really happened)', posts >= 2, posts);
 
     // Restrictions other than pain hold the Studio proposed load.
-    const proposed = async () => { await go(q, 'train', 500); return q.evaluate(() => { const dl = document.querySelector('#st-train .st-setfacts'); if (!dl) return null; const f = {}; dl.querySelectorAll('div').forEach(d => { f[d.querySelector('dt')?.textContent] = d.querySelector('dd')?.textContent; }); const n = s => { const m = /([\d.]+)/.exec(s || ''); return m ? +m[1] : null; }; return { last: n(f['Last time']), prop: n(f['Proposed']), why: document.querySelector('#st-train .st-set .st-note:not(:first-of-type)')?.textContent || '', name: document.querySelector('#st-train .st-set-name')?.textContent }; }); };
+    // 27 Dec 2026, deliberate (QK: "way too crowded"): the set card left Training. The held weight is now in the hold line, on
+    // Training and on the workout bar; it is read here on the bar, for the exercise whose own weight was raised above last time.
+    // (Since 27 Dec 2026 the row itself is held too, a member's OWN raised weight included: tests/joint-hold-weight.test.mjs.)
+    const proposed = async () => { await q.evaluate(() => window.__shred.openWorkLog([window.__holdK])); await wait(q, 700);
+      return q.evaluate(() => { const S = window.__shred.S, t0 = new Date().setHours(0, 0, 0, 0), why = document.querySelector('#st-workout [data-st-hold]')?.textContent || '', m = /last time: ([\d.]+)/.exec(why);
+        const l = S.sessions.filter(s => s.ex === window.__holdK && s.kg > 0 && !s.demo && s.type !== 'W' && s.at < t0).sort((a, b) => b.at - a.at)[0];
+        return { last: l ? l.kg : null, prop: m ? +m[1] : null, why, name: window.__holdK }; }); };
     // A last working set two days ago, lighter than today's plan, so an increase would show.
-    await q.evaluate(DAY => { const S = window.__shred.S, k = (window.__shred.dayItems() || []).find(r => window.__shred.rxFor(r[0])?.kg > 0)?.[0]; if (!k) return; const r = window.__shred.rxFor(k); S.sessions = S.sessions.filter(s => s.ex !== k); const kg = 40; for (let i = 0; i < 3; i++) S.sessions.unshift({ ex: k, at: Date.now() - 2 * DAY + i * 3e5, kg, reps: 8, good: 8, target: 8 });
+    await q.evaluate(DAY => { const S = window.__shred.S, k = (window.__shred.dayItems() || []).find(r => window.__shred.rxFor(r[0])?.kg > 0)?.[0]; if (!k) return; window.__holdK = k; const r = window.__shred.rxFor(k); S.sessions = S.sessions.filter(s => s.ex !== k); const kg = 40; for (let i = 0; i < 3; i++) S.sessions.unshift({ ex: k, at: Date.now() - 2 * DAY + i * 3e5, kg, reps: 8, good: 8, target: 8 });
       // The person told QK a heavier usual weight (the classic "I know my weight" override), so today's plan is above last time.
       ((S.prog ||= {}).override ||= {})[k] = { kg: 50, at: Date.now() - DAY, known: true }; S.wl = null; }, DAY);
     const free = await proposed();
-    check('restrictions: baseline read (Studio proposed and last time shown)', !!free && free.last != null, JSON.stringify(free));
+    check('restrictions: baseline read (a last time, and no hold line when nothing holds)', !!free && free.last != null && !free.why, JSON.stringify(free));
     await q.evaluate(() => { const S = window.__shred.S; (S.rehab ||= {}).warning = { at: Date.now(), level: 'urgent', hits: ['q1'] }; });
     const urg = await proposed();
-    check('urgent rehab hold: the Studio proposed load is not above last time, and says why (not "pain")', !urg || urg.prop == null || (urg.prop <= urg.last && !/you reported pain/.test(urg.why)), JSON.stringify({ free, urg }));
+    check('urgent rehab hold: the proposed load is not above last time, and says why (not "pain")', !urg || urg.prop == null || (urg.prop <= urg.last && !/you reported pain/.test(urg.why)), JSON.stringify({ free, urg }));
     await q.evaluate(() => { delete window.__shred.S.rehab.warning; });
-    await q.evaluate(DAY => { const S = window.__shred.S, k = document.querySelector('#st-train [data-st-logset]') && (window.__shred.dayItems() || [])[0]?.[0]; S.jointFlags = (S.jointFlags || []).concat(Object.keys(window.__shred.S.sessions.reduce((a, s) => (a[s.ex] = 1, a), {})).map(ex => ({ ex, at: Date.now() - DAY, area: 'knee' }))); }, DAY);
+    await q.evaluate(DAY => { const S = window.__shred.S, k = (window.__shred.dayItems() || [])[0]?.[0]; S.jointFlags = (S.jointFlags || []).concat(Object.keys(window.__shred.S.sessions.reduce((a, s) => (a[s.ex] = 1, a), {})).map(ex => ({ ex, at: Date.now() - DAY, area: 'knee' }))); }, DAY);
     const jf = await proposed();
-    check('injury restriction (joint pain flagged on the exercise): Studio proposed not above last time, with that reason', !jf || jf.prop == null || (jf.prop <= jf.last && /joint pain was flagged/.test(jf.why)), JSON.stringify({ free, jf }));
-    if (free?.prop != null && free.prop <= free.last) console.log('note: the baseline proposal was not above last time, so the two holds above are shown but not contrasted');
+    check('injury restriction (joint pain flagged on the exercise): Studio proposed not above last time, with that reason', !!jf && jf.prop != null && jf.prop <= jf.last && /joint pain was flagged/.test(jf.why), JSON.stringify({ free, jf }));
     await q.evaluate(() => { window.__shred.S.jointFlags = []; });
 
     // Ask Muhammad from Studio (coach-rest-perf.md open items 1–2): Nutrition, Train, Bloods, Brain carry only a reference;
@@ -403,10 +418,12 @@ async function q0seedRehab(p) {
     // Workout: a set logged (rest timer running), a weight typed, then Ask Muhammad about last time and back.
     await q.evaluate(() => { const ids = (window.__shred.dayItems() || []).map(x => x[0]); window.__shred.openWorkLog(ids); }); await wait(q, 700);
     const exBtnSel = '#st-workout [data-askqk^="exercise:"]';
+    const openMore = () => q.evaluate(() => { if (!document.querySelector('#st-workout [data-askqk]')) document.querySelector('#st-workout [data-st-barmore]')?.click(); }); // behind the dots since 27 Dec 2026
     await q.click('#st-workout [data-st-logset]').catch(() => {}); await wait(q, 900);
     await q.evaluate(() => { const r = document.getElementById('rsheet'); if (r && !r.hidden) document.getElementById('rsheetBack')?.click(); document.querySelector('#setLoadChoice')?.close(); }); await wait(q, 200);
     const rest1 = await q.evaluate(() => ({ shown: !document.getElementById('wlRest')?.hidden, t: document.getElementById('wlRestT')?.textContent }));
     const typed = await q.evaluate(() => { const i = document.querySelector('#wlList .wl-row.wl-next [data-wlf="kg"]'); if (!i) return null; i.focus(); i.value = '33.5'; i.dispatchEvent(new Event('input', { bubbles: true })); return { k: i.closest('.wl-row').dataset.wlk, n: i.closest('.wl-row').dataset.wln }; });
+    await openMore(); await wait(q, 200);
     const exBtn = await q.$(exBtnSel);
     if (exBtn && typed) {
       check('Ask Muhammad: Train offers it about last time, by time and exercise only', /^exercise:\d+\|[\w-]+$/.test(await exBtn.getAttribute('data-askqk')), await exBtn.getAttribute('data-askqk'));

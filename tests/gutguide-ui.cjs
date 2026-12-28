@@ -22,9 +22,9 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     await p.goto('https://shred.local/'); await p.waitForTimeout(400);
     await signUp(p, { goal: 'muscle', name: 'Test' }); await p.waitForTimeout(800);
 
-    // Two meals logged today, the way Nutrition saves them.
+    // Two meals logged today, the way Nutrition saves them. 28 Dec 2026: logged now; an hour ago is last week just after midnight on a Monday.
     await p.evaluate(() => { const S = window.__shred.S; (S.food ||= {}).log ||= []; const now = Date.now();
-      S.food.log.push({ id: 'g1', at: now - 3600e3, meal: 'lunch', name: 'Daal chawal', fibre: 9 }, { id: 'g2', at: now - 1800e3, meal: 'lunch', name: 'Dahi', fibre: 0 }); });
+      S.food.log.push({ id: 'g1', at: now, meal: 'lunch', name: 'Daal chawal', fibre: 9 }, { id: 'g2', at: now, meal: 'lunch', name: 'Dahi', fibre: 0 }); });
     await tap('.tabs [data-tab=longevity]'); await p.waitForTimeout(400);
     // 19 Dec 2026 (journey brief "Gut and digestion"): the two Gut entries are one card. Same facts as before (title, this
     // week's plants, fermented days, the guide opens from it); #lgGut is now its "Review food patterns" button, and the

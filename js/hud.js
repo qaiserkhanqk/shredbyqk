@@ -9,9 +9,9 @@
 //    reward's name, so the moment is felt, not just logged.
 // Cheap on purpose: a few arcs and lines per frame, no allocations in the hot path beyond small arrays.
 import { tag } from './fx.js';
-import { col as tc, rgba as trgba } from './theme.js';
+import { col as tc, rgba as trgba, SCAN } from './theme.js';
 
-const C = { get good() { return tc('good'); }, get bad() { return tc('bad'); }, get aim() { return tc('accent'); }, get unsure() { return tc('muted'); } }; // theme colours (js/theme.js)
+const C = { get good() { return tc('good'); }, get bad() { return tc('bad'); }, get scan() { return `rgb(${SCAN})`; }, get aim() { return tc('accent'); }, get unsure() { return tc('muted'); } }; // theme colours (js/theme.js)
 const LOCK_MS = 1100, REP_MS = 1300, LOST_MS = 1500, PARTY_MS = 2800;
 const CONFETTI = ['z1', 'z2', 'z3', 'good', 'text-2', 'info']; // theme token names, resolved when drawn
 const JOINTS = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 31, 32];
@@ -77,26 +77,26 @@ export class TrackHUD {
     const y = b[1] + (b[3] - b[1]) * easeOut(Math.min(1, k * 1.4));
     // Scan line with a soft trailing glow.
     const g = ctx.createLinearGradient(0, y - u * 6, 0, y);
-    g.addColorStop(0, trgba('accent', 0)); g.addColorStop(1, trgba('accent', .28));
+    g.addColorStop(0, `rgba(${SCAN},0)`); g.addColorStop(1, `rgba(${SCAN},.28)`);
     ctx.fillStyle = g; ctx.fillRect(b[0], Math.max(b[1], y - u * 6), b[2] - b[0], Math.min(u * 6, y - b[1]));
-    ctx.strokeStyle = C.aim; ctx.lineWidth = u * 0.22; ctx.shadowColor = C.aim; ctx.shadowBlur = u;
+    ctx.strokeStyle = C.scan; ctx.lineWidth = u * 0.22; ctx.shadowColor = C.scan; ctx.shadowBlur = u;
     ctx.beginPath(); ctx.moveTo(b[0], y); ctx.lineTo(b[2], y); ctx.stroke(); ctx.shadowBlur = 0;
     // Each joint snaps on as the line passes it.
     for (const i of JOINTS) {
       const p = px[i]; if (p.v < 0.5 || p.y > y) continue;
       const q = Math.min(1, (y - p.y) / (u * 8));
-      ctx.globalAlpha = 1 - q * 0.6; ctx.strokeStyle = C.aim; ctx.lineWidth = u * 0.18;
+      ctx.globalAlpha = 1 - q * 0.6; ctx.strokeStyle = C.scan; ctx.lineWidth = u * 0.18;
       ctx.beginPath(); ctx.arc(p.x, p.y, u * (2.2 - q * 1.2), 0, Math.PI * 2); ctx.stroke();
     }
     ctx.globalAlpha = k < 0.8 ? 1 : (1 - k) / 0.2;
-    if (k > 0.35) tag(ctx, { x: (b[0] + b[2]) / 2 - u * 6, y: b[1] - u * 1.5 }, `Locked on · ${this.points(px)} points`, C.aim, u * 1.1, o);
+    if (k > 0.35) tag(ctx, { x: (b[0] + b[2]) / 2 - u * 6, y: b[1] - u * 1.5 }, `Locked on · ${this.points(px)} points`, C.scan, u * 1.1, o);
     ctx.globalAlpha = 1;
   }
 
   brackets(ctx, b, u, t, lk) {
     const L = Math.min(b[2] - b[0], b[3] - b[1]) * 0.16, breathe = 0.55 + 0.25 * Math.sin(t / 420);
     ctx.globalAlpha = lk < 1 ? Math.min(1, lk * 2) : breathe;
-    ctx.strokeStyle = C.aim; ctx.lineWidth = u * 0.26;
+    ctx.strokeStyle = C.scan; ctx.lineWidth = u * 0.26;
     ctx.beginPath();
     for (const [x, y, dx, dy] of [[b[0], b[1], 1, 1], [b[2], b[1], -1, 1], [b[0], b[3], 1, -1], [b[2], b[3], -1, -1]]) {
       ctx.moveTo(x + dx * L, y); ctx.lineTo(x, y); ctx.lineTo(x, y + dy * L);

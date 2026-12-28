@@ -9,6 +9,8 @@
 // What is recorded keeps four facts apart (js/opportunity.js): prescribed, the accepted adjustment, what was done, how
 // it felt. A shorter version is never counted as the full session.
 import * as BR from './barrier.js';
+import { hasRuns, modeOn, restRuns } from './run-realign.js'; // 27 Dec 2026: rest the planned runs too, beside the same routes
+import { todayKey } from './opportunity.js';
 import { openAssistant } from './chatui.js'; // one support entry: Talk to Muhammad (journey brief §2 step 10; #chatFab is retired, 20 Dec 2026)
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -42,7 +44,7 @@ function html() {
     : '<button type="button" class="linkbtn" data-chg="more">Other options</button>') : '';
   return `<span class="eyebrow">${view === 'unwell' ? 'Look after yourself first' : 'My recommendation'}</span><p style="margin:0">${esc(rec.line)}</p>
     ${rec.kind === 'exception' ? '<p class="muted small" style="margin:0">Just for today. A shorter or different session still counts as following through; it isn\'t the same work as the full one, and the app keeps them apart.</p>' : ''}
-    <div class="btn-row">${main}<button type="button" class="ghost" data-chg="menu">Back</button></div>${view === 'time' && globalThis.__qkTimeToday ? '<button type="button" class="linkbtn" data-chg="minutes">Choose my minutes</button>' : ''}${others}${safetyRow()}`;
+    <div class="btn-row">${main}<button type="button" class="ghost" data-chg="menu">Back</button></div>${view === 'time' && globalThis.__qkTimeToday ? '<button type="button" class="linkbtn" data-chg="minutes">Choose my minutes</button>' : ''}${others}${view === 'unwell' && hasRuns(S) && !['rest', 'back'].includes(modeOn(S, todayKey())) ? '<button type="button" class="ghost" data-chg="restRuns">Rest my runs until I feel better</button>' : ''}${safetyRow()}`;
 }
 function draw() { X.openSheet(html()); const body = document.getElementById('rsheetBody'); if (body) body.onclick = onClick; }
 
@@ -60,6 +62,7 @@ function onClick(e) {
     const r = BR.applyToday(S, rec, now); if (view === 'time') BR.timeConflict(S, now); X.persist(); X.closeSheet(); X.refresh?.();
     return X.toast(r.ok ? (rec.ex.kind === 'time' ? `Today: about ${rec.ex.mins} minutes. Your usual plan stays as it is.` : 'Today: moves for the kit you have. Your usual plan stays as it is.') : 'Nothing changed.');
   }
+  if (act === 'restRuns') { restRuns(S, todayKey(now)); X.persist(); X.refresh?.(); draw(); return X.toast('Your runs are resting. Tap "I feel better" on your running week when you do.'); } // the sheet stays open: the pain and doctor route is still there
   if (act === 'forward') { view = 'forward'; return draw(); }
   if (act === 'review') { BR.review(S, BR.proposal(S, arg, { scope: 'forward', now, day: new Date(now).getDay() }), now); X.persist(); X.closeSheet(); return X.forward?.(); }
   if (act === 'route') {

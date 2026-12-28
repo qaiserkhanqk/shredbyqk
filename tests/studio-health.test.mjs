@@ -90,7 +90,7 @@ const rows = body.regions.flatMap(r => r.rows);
 const alt = rows.find(r => r.id === 'alt');
 ok(alt.q === '<' && alt.value === 5 && alt.unit === 'U/L' && alt.where === null, 'a "<" result keeps its qualifier and is never placed against a range');
 const ldl = D.regionAt(body.regions.find(r => r.id === 'heart'), '9999-12-31').find(r => r.id === 'ldl');
-ok(ldl.value === 3.1 && ldl.ref === '–3 (your lab)' && ldl.where === 'above' && ldl.confirmed === 'Confirmed by you' && ldl.clinician === 'Not reviewed by a clinician', JSON.stringify(ldl));
+ok(ldl.value === 3.1 && ldl.ref === 'up to 3 (your lab)' /* 28 Dec 2026: was '–3', words now say which side the limit is */ && ldl.where === 'above' && ldl.confirmed === 'Confirmed by you' && ldl.clinician === 'Not reviewed by a clinician', JSON.stringify(ldl));
 ok(D.bloodRow(e({ id: 'ldl', si: 3, value: 3, unit: 'mmol/L', clinicianReviewed: true }), { now: NOW }).clinician === 'Reviewed by a clinician', 'clinician review only from an explicit field');
 const earlier = body.regions.find(r => r.id === 'heart').days[0];
 ok(D.regionAt(body.regions.find(r => r.id === 'heart'), earlier).find(r => r.id === 'ldl').value === 3.6, 'time scrubber: the earlier report');

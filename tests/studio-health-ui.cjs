@@ -254,7 +254,7 @@ const brainFold = async p => {
     check('bloods: callouts carry no values', !callouts.some(c => /\d+(\.\d+)?\s*(mmol|U\/L|%|mU)/.test(c)), JSON.stringify(callouts));
     const all = await text(p, '[data-st=all-results]');
     check('bloods: qualifier and unit kept ("< 5 U/L")', /< 5 U\/L/.test(all), all);
-    check('bloods: reference text and provenance', /Reference: –3 \(your lab\)/.test(all) && /Confirmed by you · Not reviewed by a clinician · Typed in by you/.test(all) && /From a report you checked/.test(all), all);
+    check('bloods: reference text and provenance', /Reference: up to 3 \(your lab\)/.test(all) /* 28 Dec 2026, deliberate: was "–3" */ && /Confirmed by you · Not reviewed by a clinician · Typed in by you/.test(all) && /From a report you checked/.test(all), all);
     check('bloods: "Confirmed by you" is separate from "Reviewed by a clinician"', /Confirmed by you · Not reviewed by a clinician/.test(all), all);
     check('bloods: missing range said, not judged', /TSH.*No reference range saved/.test(all), all);
     check('bloods: stale result dated and marked', /Ferritin.*older than a year/.test(all), all);
@@ -292,7 +292,8 @@ const brainFold = async p => {
     // My Health: "My check-up" first.
     await go(p, 'longevity', 'tab'); await wait(p, 500);
     // 26 Dec 2026, deliberate (QK: extremely simple): no check-up card; the page's own assessments are the page.
-    check('Longevity: the assessments are the page, Studio adds no card', await p.evaluate(() => !document.querySelector('[data-st=checkup]') && document.querySelectorAll('#lgAssess .lg-as').length >= 10));
+    // 27 Dec 2026, deliberate (QK: way too crowded): nine in view, the rest in the row "More checks".
+    check('Longevity: the assessments are the page, Studio adds no card', await p.evaluate(() => !document.querySelector('[data-st=checkup]') && document.querySelectorAll('#lgAssess .lg-as').length >= 9 && document.querySelectorAll('#lgBio .lg-as').length >= 10));
     check('Studio: no page errors', !B.errs.length, B.errs.join(' | '));
     await B.c.close();
 

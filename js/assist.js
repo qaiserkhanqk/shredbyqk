@@ -114,7 +114,7 @@ function planLine(f, L = 'en') {
 export function corrections(c, L = 'en') {
   const out = [], hour = (c.now || new Date()).getHours(), f = c.food;
   if (c.rehab?.due) out.push(T(L, 'cRehab', c.rehab.name.toLowerCase()));
-  if (c.week && c.week.goal && c.week.done < c.week.goal) {
+  if (c.week && !c.week.held && c.week.goal && c.week.done < c.week.goal) { // held: nothing may invite them to train now (js/motivate.js returnHold), so nobody is "behind"
     const day = ((c.now || new Date()).getDay() + 6) % 7, expected = Math.floor(c.week.goal * (day + 1) / 7);
     if (c.week.done < expected) out.push(T(L, 'cBehind', c.week.done, c.week.goal));
   }
@@ -136,6 +136,7 @@ export function corrections(c, L = 'en') {
  */
 export function answer(intent, c, L = 'en') {
   const w = c.workout, f = c.food, q = x => `"${x}"`;
+  const stop = c.stop?.strict || !c.health?.today?.hold ? c.stop || null : null; // 28 Dec 2026: today's safety hold in the gate's own words (js/activity-gate.js safetyHold); a plain check-in hold keeps its translated line
   // The week of meals (QK brief 02). Reads go through the one resolver; the swap changes nothing until the tap.
   // Calories are left out when they are hidden. English for now (other languages fall to the usual replies).
   if (intent === 'saves-meal') {
@@ -162,6 +163,7 @@ export function answer(intent, c, L = 'en') {
     if (w.done) return { reply: T(L, 'trainedAlready', w.name, w.nextDay || T(L, 'nextDayFallback')), go: 'progress', label: 'Me' };
     // 23 Dec 2026 (audit §8): a hold is said first and no session is listed; a rehab plan or a lighter day gets one line.
     const h = c.health;
+    if (stop) return { reply: stop.text, go: 'today', label: 'Today' };
     if (h?.today?.hold) return { reply: T(L, 'holdToday'), go: 'today', label: 'Today' };
     const list = w.items.slice(0, 8).map((x, i) => `${i + 1}. ${x}`).join('\n');
     const extra = h?.rehab ? `\n${T(L, 'rehabToday', h.rehab.name.toLowerCase())}` : h?.today?.lighter ? `\n${h.today.reason && L === 'en' ? h.today.reason : T(L, 'lighterToday')}` : '';
@@ -170,6 +172,7 @@ export function answer(intent, c, L = 'en') {
   if (intent === 'run') {
     const r = c.run;
     if (!r?.plan) return { reply: T(L, 'runNoPlan'), go: 'train', label: 'Train' };
+    if (stop) return { reply: stop.text, go: 'today', label: 'Today' };
     if (c.health?.today?.hold) return { reply: T(L, 'holdToday'), go: 'today', label: 'Today' }; // a hold is said first, as for a workout
     const due = (r.today || []).filter(x => !x.done), did = (r.today || []).filter(x => x.done);
     const line = due.length ? T(L, 'runToday', due.map(x => x.title).join(', ')) : did.length ? T(L, 'runDone', did.map(x => x.title).join(', ')) : T(L, 'runNone');
@@ -212,7 +215,7 @@ export function answer(intent, c, L = 'en') {
   if (intent === 'food') return { reply: `${foodLine(f, L)}${f?.target && !f.hidden ? (!f.eaten?.count ? ` ${T(L, 'nothingLogged')}` : f.partial ? ` ${T(L, 'partlyLogged')}` : '') : ''}${planLine(f, L)}`, go: 'food', label: 'Food' };
   if (intent === 'today') {
     const t = [
-      `${T(L, 'tTraining')}: ${w ? (w.done ? T(L, 'trainDone', w.name) : w.rest ? T(L, 'trainRest') : T(L, 'trainToday', w.name, w.minutes)) : T(L, 'trainNone')}`,
+      `${T(L, 'tTraining')}: ${stop && !w?.done ? stop.text : w ? (w.done ? T(L, 'trainDone', w.name) : w.rest ? T(L, 'trainRest') : T(L, 'trainToday', w.name, w.minutes)) : T(L, 'trainNone')}`,
       `${T(L, 'tFood')}: ${foodLine(f, L)}`,
       `${T(L, 'tMind')}: ${L === 'en' && c.mind ? c.mind : T(L, 'mindDefault')}`,
     ];
@@ -231,7 +234,7 @@ export function answer(intent, c, L = 'en') {
 
 /* ---------- Coach and mentor: small wins, and how they're sleeping and feeling ---------- */
 // Muhammad notices on his own and says each thing once (the key is remembered in S.assistSaid).
-// c: { goal, weights: [{at, kg}], week: {done, goal, key}, sessionsTotal, proteinStreak, checkins: [{at, sleep, energy, level}], feel: [{at, feel}], now }
+// c: { goal, weights: [{at, kg}], week: {done, goal, key, held (js/motivate.js returnHold: no word that sends them to train)}, sessionsTotal, proteinStreak, checkins: [{at, sleep, energy, level}], feel: [{at, feel}], now }
 const LOSE = ['lose', 'recomp'], GAIN = ['muscle', 'powerbuild', 'strength', 'mass', 'physique', 'glutes', 'homeDb'];
 const kg1 = x => (Math.round(Math.abs(x) * 10) / 10).toString();
 export const SESSION_MILESTONES = [1, 5, 10, 25, 50, 100, 200];
@@ -253,14 +256,14 @@ export function coachNotes(c, said = new Set()) {
   // Water: one gentle nudge a day, in the afternoon, only when they're far behind (no notification, just in the chat).
   if (c.water && c.water.goalL > 0 && (c.now || new Date()).getHours() >= 15 && c.water.litres < 0.4 * c.water.goalL) push(`water-${new Date(c.now || Date.now()).toDateString()}`, `You've had ${c.water.litres} L of water so far; your day's ${c.water.goalL} L. A big glass now and one with dinner gets you most of the way.`, 'care');
   // Their own sleep and stress scores (sign-up, 1–10): said once, kindly, with one thing to try.
-  if (c.mind?.sleep && c.mind.sleep <= 4) push(`mind-sleep-${c.mind.at}`, `You rated your sleep ${c.mind.sleep}/10. Let's fix that first: same bedtime every night, phone away 30 minutes before, and 3 minutes of slow breathing in bed. Better sleep makes every workout and every meal work harder.`, 'care');
-  if (c.mind?.stress && c.mind.stress >= 8) push(`mind-stress-${c.mind.at}`, `You rated your stress ${c.mind.stress}/10. That's a lot to carry. Training helps, and so do short breaks: try 3 minutes of slow breathing in Calm today. If it ever feels too much, tell me and QK will reply himself.`, 'care');
+  if (c.mind?.sleep && c.mind.sleep <= 4) push(`mind-sleep-${c.mind.at}`, `You rated your sleep ${c.mind.sleep}/10. Let's fix that first: same bedtime every night, phone away 30 minutes before, and 3 minutes of slow breathing in bed.${c.week?.held ? '' : ' Better sleep makes every workout and every meal work harder.'}`, 'care');
+  if (c.mind?.stress && c.mind.stress >= 8) push(`mind-stress-${c.mind.at}`, `You rated your stress ${c.mind.stress}/10. That's a lot to carry. ${c.week?.held ? 'Short breaks help: try' : 'Training helps, and so do short breaks: try'} 3 minutes of slow breathing in Calm today. If it ever feels too much, tell me and QK will reply himself.`, 'care');
   // How they're doing: the last 3 morning check-ins.
   const now = (c.now || new Date()).getTime(), recent = (c.checkins || []).filter(x => now - x.at < 3.5 * 864e5);
   const badSleep = recent.filter(x => x.sleep === 'bad').length, lowEnergy = recent.filter(x => x.energy === 'low' || x.level === 'rest').length;
   const rough = (c.feel || []).filter(x => now - x.at < 3.5 * 864e5 && /rough/i.test(x.feel || '')).length;
   const day = new Date(now).toDateString();
-  if (badSleep >= 2) push(`sleep-${day}`, `You've slept badly ${badSleep} of the last ${recent.length} nights. Tonight: screens off 30 minutes before bed, same bedtime, and 3 minutes of slow breathing in bed. Today's session is lighter, and that's the right call.`, 'care');
-  else if (lowEnergy + rough >= 2) push(`energy-${day}`, 'You\'ve been feeling run down for a few days. Go lighter today, eat a proper meal with protein, and get to bed early. Rest is part of the plan, not a step back.', 'care');
+  if (badSleep >= 2) push(`sleep-${day}`, `You've slept badly ${badSleep} of the last ${recent.length} nights. Tonight: screens off 30 minutes before bed, same bedtime, and 3 minutes of slow breathing in bed.${c.week?.held ? '' : ' Today\'s session is lighter, and that\'s the right call.'}`, 'care');
+  else if (lowEnergy + rough >= 2) push(`energy-${day}`, `You've been feeling run down for a few days. ${c.week?.held ? 'Take it easy' : 'Go lighter'} today, eat a proper meal with protein, and get to bed early. Rest is part of the plan, not a step back.`, 'care');
   return out;
 }

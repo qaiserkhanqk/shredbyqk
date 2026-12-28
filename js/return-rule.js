@@ -21,16 +21,21 @@ export function daysAway(last, now = Date.now()) {
 export const daysAwayKey = (key, now = Date.now()) => { if (typeof key !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return null; const [y, m, d] = key.split('-').map(Number); return daysAway(new Date(y, m - 1, d).getTime(), now); };
 export const isReturn = days => Number.isFinite(days) && days >= RETURN.gapDays;
 
-/** At most one coming-back message a visit. The card that asks what fits this week goes first; then the follow-up
- *  card; Home's own line shows only after something is done today, so it never meets the other two at the door. */
-export const returnOwner = ({ barrier = false, followUp = false } = {}) => (barrier ? 'barrier' : followUp ? 'followUp' : null);
+/** At most one coming-back message a visit. The card that asks what fits this week goes first; then Home's way-back card;
+ *  then the follow-up card; Home's own line shows only after something is done today, so it never meets the others at the
+ *  door. 27 Dec 2026: the way-back card joined this order (js/barrier.js returnNow decides). */
+export const returnOwner = ({ barrier = false, comeback = false, followUp = false } = {}) => (barrier ? 'barrier' : comeback ? 'comeback' : followUp ? 'followUp' : null);
+
+/** The coach line when nothing may invite them back (js/motivate.js returnHold): a welcome, and no training in it. */
+export const STILL_HERE = 'Welcome back. Your previous progress is still here.';
 
 /**
  * Home's one line under the greeting when the member has not trained today (was nudgeLine's tail in js/app.js).
- * since: whole days since the last session (null: never). Says nothing about how many days.
+ * since: whole days since the last session (null: never). Says nothing about how many days. held: see STILL_HERE.
  */
-export function lapseLine(since) {
+export function lapseLine(since, { held = false } = {}) {
   if (!Number.isFinite(since) || since < 2) return null;
+  if (held) return STILL_HERE;
   if (since === 2) return 'A missed day is normal. Even ten minutes counts today.';
   return isReturn(since) ? 'Welcome back. One short session today is a good start.' : 'No guilt. One short session today and you are back in it.';
 }

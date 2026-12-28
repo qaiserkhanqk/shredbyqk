@@ -1,10 +1,12 @@
 // "Signatures alone switch the blood rules on" (build 2, item 8; 23 Dec 2026).
 // The proof uses a test-only reviewer stub (tests/helpers/reviewer-stub.mjs). The real register in js/bloods-rules.js is
 // never touched: this file checks that too, before and after. Run: node tests/bloods-signature.test.mjs
+// 27 Dec 2026, deliberate: blood results may now change the plan (js/bloods-switch.js). This file keeps testing the switched-off
+// app through tests/helpers/bloods-off.mjs, with every assertion unchanged. The switched-on app: tests/bloods-switch.test.mjs.
 import fs from 'node:fs';
 import * as B from '../js/bloods.js';
-import * as BP from '../js/bloodsplan.js';
-import * as RP from '../js/bloods-report-plan.js';
+import * as BP from './helpers/bloods-off.mjs';
+import { RPOFF as RP } from './helpers/bloods-off.mjs';
 import { RULES, RULE, RULE_REVIEW, ruleApproved, reviewTable, approvedIn } from '../js/bloods-rules.js';
 import { LEVER_OF, GUARDS } from '../js/bloods-guards.js';
 import { setContext } from '../js/bloods-context.js';

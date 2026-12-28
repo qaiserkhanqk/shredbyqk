@@ -160,4 +160,17 @@ ok('every source line is shown without a banned word', C.SOURCES.length === 3 &&
   ok('privacy: the sleep files make no network call and use no browser storage of their own', !/\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|localStorage|indexedDB|navigator\.share|clipboard/.test(core + ui));
   ok('app text in the sleep files has no banned word', !/\b(accurate|accuracy|validated|diagnos(e|es|ed|ing)|treat(s|ed|ing|ment)?|cure[sd]?|unlock\w*|elevate\w*|revolutionise\w*|game-changer)\b/i.test((core + ui).replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, ''))); }
 
+// 28 Dec 2026 (QK: "I tried adding my sleep manually but it is not being saved"): one typed night shows on Home, and a later tap keeps typed hours.
+{ const H = await import('../js/homecard.js'), R = await import('../js/readyone.js'), S = { sleepLog: { nights: {} } };
+  C.saveNight(S, DIN.localDay(NOW), { bed: '23:00', wake: '06:30' }, { now: NOW });
+  const w = DIN.sleepWindow(S, { now: NOW }), tile = x => H.scoreTiles({}, { detail: { sleepH: x.h, sleep: x } }, {}).find(t => t.key === 'sleep'), t = tile(w);
+  ok('one night: still no average, but that night is there', w.h === null && w.one === 7.5, w);
+  ok('one night: Home shows its hours and says it is one night', t.value === 7.5 && /one night so far/.test(t.label) && !/a night/.test(t.label), t);
+  C.saveNight(S, DIN.addDay(DIN.localDay(NOW), -1), { hours: 6.5 }, { now: NOW }); const w2 = DIN.sleepWindow(S, { now: NOW });
+  ok('two nights: the average, as before', w2.h === 7 && w2.one === undefined && /about 7 hours a night/.test(tile(w2).label), w2);
+  ok('no night: still empty', tile(DIN.sleepWindow({}, { now: NOW })).value === null);
+  const had = { at: NOW, sleepH: 6.5, sleepFix: { from: 5, at: NOW }, stress: 4 }, e = { ...R.feelEntry('great', NOW), ...R.keptSleep(had) };
+  ok('a tap on Great keeps the hours typed earlier, and only those', e.sleepH === 6.5 && e.sleepFix.from === 5 && e.feel === 'great' && e.stress === 2, e);
+  ok('nothing typed, nothing kept', Object.keys(R.keptSleep({ sleepH: null })).length === 0 && Object.keys(R.keptSleep(undefined)).length === 0); }
+
 console.log(fail ? `sleep-core: ${fail} of ${pass + fail} FAILED` : `sleep-core: all ${pass} pass`); process.exit(fail ? 1 : 0);

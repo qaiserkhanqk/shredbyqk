@@ -42,7 +42,7 @@ try {
   check('search works: the app\'s own dishes, no INDB rows, nothing thrown', ['biryani', 'daal', 'dhokla', 'roti', 'zzz'].every(q => O.search(q).every(e => e.ref.t !== 'indb')) && O.search('biryani').length > 0);
 
   /* ---- a meal logged from a recipe before it was left out ---- */
-  const now = Date.now(), old = { id: 'o', at: now - 3600e3, meal: 'Snack', source: 'search', ref: { t: 'indb', id: 'ASC001' }, opts: { servings: 2 }, name: 'Hot tea (Garam Chai)', label: '2 × tea cup', kcal: 68, protein: 2, carbs: 8, fat: 3 };
+  const now = Date.now(), old = { id: 'o', at: now, /* 28 Dec 2026: was an hour ago, which is yesterday when the test runs between midnight and 1 am */ meal: 'Snack', source: 'search', ref: { t: 'indb', id: 'ASC001' }, opts: { servings: 2 }, name: 'Hot tea (Garam Chai)', label: '2 × tea cup', kcal: 68, protein: 2, carbs: 8, fat: 3 };
   check('control: the recipe is known in the usual build', !!N.lookup(old.ref) && N.estimate(old.ref, old.opts).kcal > 0);
   const t = O.dayTotals([old], now); check('old meal: its saved figures still count', t.kcal === 68 && t.protein === 2 && t.items[0].name === old.name, t);
   check('old meal: looking it up says "not known", and an estimate is "no figures", not a crash or 0 kcal', !O.lookup(old.ref) && (e => e.kcal === null && e.protein === null)(O.estimate(old.ref, old.opts)), O.estimate(old.ref, old.opts));

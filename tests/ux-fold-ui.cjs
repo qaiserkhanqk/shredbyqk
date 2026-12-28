@@ -45,8 +45,16 @@ const HOME = ['scoreCard', 'readyCard', 'moodHome', 'chatCard', 'bpHome', 'guide
     return f && !f.hidden && !body.contains(f) && first === f; }));
   // 27 Dec 2026, deliberate (QK, 26 Dec: extremely simple Home): the old workout line waits in the fold; today's workout is
   // the one card at the top (#todayCard), and that card must be outside with its button on show.
-  check('today\'s card and the brain card stay outside', await p.evaluate(() => { const body = document.querySelector('#homeMore .fold-body'), card = document.getElementById('todayCard');
-    return card && !card.hidden && !body.contains(card) && !!card.querySelector('button') && !body.contains(document.getElementById('brainHome')); }));
+  // 28 Dec 2026: a brain card that is only a tip waits in the fold too (js/ux-fold.js ALWAYS). Support and a change to
+  // today's plan never do, so each is put in the card here and must come out of the fold.
+  check('today\'s card stays outside, with its button', await p.evaluate(() => { const body = document.querySelector('#homeMore .fold-body'), card = document.getElementById('todayCard');
+    return card && !card.hidden && !body.contains(card) && [...card.querySelectorAll('button')].some(x => x.getClientRects().length); }));
+  const brainWas = await p.evaluate(() => { const e = document.getElementById('brainHome'); return { html: e.innerHTML, hidden: e.hidden }; });
+  for (const kind of ['support', 'plan']) {
+    await p.evaluate(k => { const e = document.getElementById('brainHome'); e.hidden = false; e.innerHTML = `<div class="card" data-bxcard="tip">A tip</div><div class="card" data-bxcard="${k}">Test ${k}</div>`; }, kind); await p.waitForTimeout(400);
+    check(`the brain card stays outside when it holds ${kind === 'plan' ? 'a change to today\'s plan' : 'support'}`, await p.evaluate(k => { const body = document.querySelector('#homeMore .fold-body'), e = document.querySelector(`#today [data-bxcard=${k}]`); return !!e && !body.contains(e) && e.getClientRects().length > 0; }, kind));
+  }
+  await p.evaluate(w => { const e = document.getElementById('brainHome'); e.innerHTML = w.html; e.hidden = w.hidden; }, brainWas); await p.waitForTimeout(400);
   // Opening the fold shows the cards; each module still draws into its own container (same id, moved not copied).
   await p.click('#homeMore > summary'); await p.waitForTimeout(200);
   h = await home();

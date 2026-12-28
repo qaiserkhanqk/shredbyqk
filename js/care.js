@@ -15,6 +15,7 @@
 // Pure; tests/care.test.mjs.
 import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import { followUpDue } from './bloodread.js';
+import { returnHold } from './motivate.js';
 
 const DAY = 864e5;
 const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
@@ -179,12 +180,15 @@ export function careFollowUps(S, { now = Date.now(), areaOf, done = S.memory?.do
       say: `How's your ${label} today${name}?`, actions: [{ label: 'Log how it feels', act: 'go:rehab' }, { label: 'Later', act: 'ok' }] });
   }
   // Three short nights in a row (the morning check-in's hours slept).
-  const nights = nightsShort(S, now);
-  if (nights) add({ id: `nights:${nights[0]}`, kind: 'nights', title: 'Three short nights in a row', text: 'Under 6 hours each night. Want a lighter session today?',
+  // 28 Dec 2026: no session and no walk is offered to anyone who may not be invited to train (js/motivate.js returnHold).
+  const nights = nightsShort(S, now), held = !!returnHold(S, now);
+  if (nights && held) add({ id: `nights:${nights[0]}`, kind: 'nights', title: 'Three short nights in a row', text: 'Under 6 hours each night. An early night tonight would help.',
+    say: 'Three short nights in a row. An early night tonight would help.', actions: [{ label: 'OK', act: 'ok' }] });
+  else if (nights) add({ id: `nights:${nights[0]}`, kind: 'nights', title: 'Three short nights in a row', text: 'Under 6 hours each night. Want a lighter session today?',
     say: 'Three short nights in a row. Want a lighter session today?', actions: [{ label: 'Go lighter', act: 'lighter' }, { label: 'I\'m fine', act: 'ok' }] });
   // Steps: a quiet few days, or a best day.
   const sp = stepsRead(S, now);
-  if (sp.usual >= 3000 && sp.last3.every(n => n > 0 && n < sp.usual * 0.5))
+  if (!held && sp.usual >= 3000 && sp.last3.every(n => n > 0 && n < sp.usual * 0.5))
     add({ id: `steps:${dayKey(dayStart(now) - DAY)}`, kind: 'steps', title: 'A quieter few days?', text: `Steps are under half your usual ${(Math.round(sp.usual / 100) * 100).toLocaleString('en')}. A 10-minute walk counts.`,
       say: 'A quieter few days. A 10 minute walk still counts.', actions: [{ label: 'I\'ll walk today', act: 'ok' }, { label: 'Resting on purpose', act: 'ok' }] });
   else if (sp.monthBest && sp.yesterday > sp.monthBest && sp.yesterday >= 8000)

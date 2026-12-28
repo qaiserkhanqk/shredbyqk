@@ -11,6 +11,7 @@ import * as BP from './beauty/profile.js';
 import * as PT from './beauty/patterns.js';
 import { heldActives, isMedicine } from './skin-rules.js';
 import { healthFlagsOf } from './health-profile.js';
+import { heldScan } from './skinscan.js';
 import { tintedHTML } from './photo-guide.js'; // 23 Dec 2026: tinted sunscreen for dark marks, a cosmetic step (register entry skin.tinted)
 
 let X = null, bound = false;
@@ -22,7 +23,7 @@ const DAY = 864e5;
 export function initSkinRoutine(x) {
   X = Object.assign(X || {}, x);
   const root = $('#skinroutine');
-  if (root && !bound) { bound = true; root.addEventListener('click', onClick); }
+  if (root && !bound) { bound = true; root.addEventListener('click', onClick); root.addEventListener('change', onTick); }
 }
 const rs = () => { const s = BP.beauty(X.S).skin; s.routine ||= {}; s.routine.adjust ||= []; s.routine.products ||= []; return s.routine; };
 const skinLog = () => (X.S.skin ||= { ratings: [], done: {}, photos: [] });
@@ -37,7 +38,11 @@ function answers() {
   return a;
 }
 const ready = () => !R.missing(answers()).length;
-const latestCheck = () => R.usable(X.S.skinCheck?.checks || []).slice(-1)[0] || null;
+// Today's scan counts even when the member chose not to save it (numbers only, in memory: js/skinscan.js). Changes over
+// time (runLoop) still need saved scans.
+const latestCheck = () => R.usable([...(X.S.skinCheck?.checks || []), heldScan(X.S)].filter(Boolean)).slice(-1)[0] || null;
+/** What the scan showed that this routine can help with, ticked ready for the member to confirm. */
+const fromScan = () => Object.entries(R.buildRoutine({}, { check: latestCheck() }).concerns).filter(([, w]) => w === 'zone').map(([c]) => c);
 // Leave-on actives held for a declared condition or medicine until a dermatologist has reviewed the rule (js/skin-rules.js).
 const held = () => heldActives(healthFlagsOf(X.S));
 function build() {
@@ -114,9 +119,10 @@ export async function renderSkinRoutine() {
   if (ready()) runLoop();
   renderQs();
   const has = ready();
-  for (const id of ['#srPlan', '#srIngr', '#srMine', '#srPatterns']) $(id).hidden = !has && id !== '#srMine';
+  for (const id of ['#srPlan', '#srSteps', '#srIngr', '#srPatterns']) $(id).hidden = !has;
   $('#srLine').innerHTML = has ? lineHTML('srAdjustHere') : ''; $('#srLine').hidden = !$('#srLine').innerHTML;
-  if (has) { renderPlan(); renderIngr(); }
+  if (has) { renderToday(); renderPlan(); renderIngr(); }
+  $('#srMoreAbout').hidden = !has || !!X.editR; $('#srQs').hidden = has && !X.editR;
   renderMine();
   $('#srDoctor').innerHTML = `<details id="srDoctorFold"><summary><b>When to see a doctor</b></summary><ul class="sk-list">${R.RED_FLAGS.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul>
       <p class="small" style="margin:4px 0">${esc(FO.SEE_WHO)}</p><details class="small"><summary data-srcs class="linkbtn small">Where this comes from</summary><ul class="sk-list">${R.RED_FLAG_KEYS.map(k => `<li class="small muted">${esc(FO.RED_FLAG_SOURCES.skin[k].source)}</li>`).join('')}</ul></details></details>
@@ -125,34 +131,50 @@ export async function renderSkinRoutine() {
 }
 
 function renderQs() {
-  const a = X.draftR || answers(), done = ready() && !X.editR;
+  const done = ready() && !X.editR;
+  if (!done && !X.draftR) { const a0 = answers(), miss = R.missing(a0), pre = fromScan(); X.askR = X.editR ? null : miss; X.draftR = { ...a0, ...(miss.includes('concerns') && pre.length ? { concerns: pre } : {}) }; }
+  const a = X.draftR || answers();
   if (done) {
     const r = R.buildRoutine(answers(), { check: latestCheck() }), cs = (a.concerns || []).filter(c => c !== 'none');
     const label = (qid, id) => R.QUESTIONS.find(q => q.id === qid).options.find(o => o.id === id)?.label.replace(/:.*$/, '').replace(/ \(.*\)$/, '');
     const zone = Object.entries(r.concerns).filter(([, w]) => w === 'zone').map(([c]) => c);
-    $('#srQs').innerHTML = `<div class="card-head"><b>About your skin</b><button type="button" class="linkbtn small" data-sr="edit">Change</button></div>
+    $('#srMoreAbout').innerHTML = `<div class="card-head"><b>About your skin</b><button type="button" class="linkbtn small" data-sr="edit">Change</button></div>
       <p class="small" style="margin:0" id="srAbout">${esc(R.TYPE_NAME[a.type] || '')}${a.sensitive === 'yes' ? ', sensitive' : ''}${cs.length ? ` · ${esc(cs.map(c => label('concerns', c)).join(', '))}` : ' · the basics'}${a.preg && a.preg !== 'no' ? ` · ${esc(label('preg', a.preg).toLowerCase())}` : ''}</p>
       ${zone.length ? `<p class="muted small" style="margin:0">Also from your last skin check: ${esc(zone.map(z => ({ oil: 'shine', breakouts: 'small red spots', redness: 'redness', pigment: 'pigmentation' }[z])).join(', '))}.</p>` : ''}`;
     return;
   }
-  const q = R.QUESTIONS.map(Q => `<fieldset class="sc-q" data-q="${Q.id}"><legend class="small"><b>${esc(Q.q)}</b></legend><div class="chip-wrap">${Q.options.map(o => {
+  const ask = R.QUESTIONS.filter(Q => !X.askR || X.askR.includes(Q.id)), q = ask.map(Q => `<fieldset class="sc-q" data-q="${Q.id}"><legend class="small"><b>${esc(Q.q)}</b></legend><div class="chip-wrap">${Q.options.map(o => {
     const on = Q.type === 'many' ? (a[Q.id] || []).includes(o.id) : a[Q.id] === o.id;
     return `<button type="button" class="chip ${on ? 'on' : ''}" data-srq="${Q.id}|${o.id}" aria-pressed="${on}">${esc(o.label)}</button>`; }).join('')}</div></fieldset>`).join('');
-  $('#srQs').innerHTML = `<div class="card-head"><b>About your skin</b><span class="muted small">5 quick questions</span></div>
-    ${q}<p class="muted small" style="margin:0">Not sure of your type? <button type="button" class="linkbtn small" data-go="skincheck">Take the skin check and its questions</button></p>
+  $('#srQs').innerHTML = `<div class="card-head"><b>About your skin</b><span class="muted small">${ask.length === 1 ? '1 quick question' : `${ask.length} quick questions`}</span></div>
+    ${q}${ask.some(Q => Q.id === 'type') ? '<p class="muted small" style="margin:0">Not sure of your type? <button type="button" class="linkbtn small" data-go="skincheck">Scan your face</button></p>' : ''}
     <button type="button" class="cta" data-sr="save" id="srSave">Build my routine</button>`;
 }
 
 const stepHTML = s => `<li class="sr-step" data-step="${esc(s.id)}"><b class="small">${esc(s.title)}</b>${s.area ? ` <span class="muted small">on your ${esc(s.area)}</span>` : ''}
   <span class="muted small"> · ${esc(s.freq.text)}</span>${s.line ? `<p class="small" style="margin:0">${esc(s.line)}</p>` : ''}</li>`;
+/** The routine itself: today's morning and evening steps, ticked off here or on the Skin page (the same ticks). */
+function renderToday() {
+  const now = Date.now(), k = R.dayKey(now), done = skinLog().done?.[k] || { am: [], pm: [] }, r = build(), steps = R.stepsFor(r, now);
+  const part = (id, name, list) => { const n = list.filter(x => done[id]?.includes(x.short)).length;
+    return `<div class="card-head"><b>${name}</b><span class="muted small" data-srcount="${id}">${n} of ${list.length}</span></div><div class="sc-bar" aria-hidden="true" style="--p:${Math.round(100 * n / Math.max(1, list.length))}%"></div>
+      <div class="sr-ticks" id="sr${id === 'am' ? 'Am' : 'Pm'}Today">${list.map(x => `<label class="check"><input type="checkbox" data-srtick="${id}|${esc(x.short)}" ${done[id]?.includes(x.short) ? 'checked' : ''}> <span>${esc(x.short)}${x.area ? ` <span class="muted small">${esc(x.area)}</span>` : ''}</span></label>`).join('')}</div>`; };
+  // Safety lines are never folded away: what was left out and why, and who to ask.
+  const say = [...r.left, ...r.notes], stop = clashes().filter(c => c.level === 'stop');
+  $('#srPlan').innerHTML = part('am', 'Morning', steps.am) + part('pm', 'Evening', steps.pm) + stop.map(c => `<p class="small" role="alert" style="margin:0" data-srstop><b>Stop: ${esc(c.names.join(' + '))}.</b> ${esc(c.text)}</p>`).join('') + say.map(n => `<p class="small" style="margin:0" data-srsay>${esc(n)}</p>`).join('') + r.ask.map(n => `<p class="small" style="margin:0" data-srsay data-srask>${esc(n)}</p>`).join('');
+}
+function onTick(e) {
+  const c = e.target.closest('[data-srtick]'); if (!c) return;
+  const [part, step] = c.dataset.srtick.split('|'), s = skinLog(), d = ((s.done ||= {})[R.dayKey(Date.now())] ||= { am: [], pm: [] });
+  d[part] = c.checked ? [...new Set([...(d[part] || []), step])] : (d[part] || []).filter(x => x !== step);
+  X.persist(); renderToday(); $(`[data-srtick="${CSS.escape(c.dataset.srtick)}"]`)?.focus();
+}
 function renderPlan() {
   const r = build();
-  $('#srPlan').innerHTML = `<div class="card-head"><b>Your routine</b><span class="muted small">in this order</span></div>
+  $('#srSteps').innerHTML = `<div class="card-head"><b>Each step</b><span class="muted small">in this order</span></div>
     <span class="eyebrow">Morning</span><ol class="sk-list" id="srAm">${r.am.map(stepHTML).join('')}</ol>
     <span class="eyebrow">Evening</span><ol class="sk-list" id="srPm">${r.pm.map(stepHTML).join('')}</ol>
     ${r.nights.retinoid || r.nights.acid ? `<div class="sr-week" id="srWeek" aria-label="Your evenings this week">${r.week.map((w, i) => `<span class="sr-night ${w.active || 'rest'}"><b>${DAYS[i]}</b><span>${w.active === 'retinoid' ? 'Retinoid' : w.active === 'acid' ? 'Acid' : 'Rest'}</span></span>`).join('')}</div>` : ''}
-    ${r.ask.map(n => `<p class="small" style="margin:0" data-srask>${esc(n)}</p>`).join('')}
-    ${[...r.left, ...r.notes].map(n => `<p class="small" style="margin:0">${esc(n)}</p>`).join('')}
     <p class="muted small" style="margin:0">Add one new product at a time, a week or two apart. Products are suggested by ingredient, not brand.</p>
     ${tintedHTML((answers().concerns || []).includes('pigment') || (rs().adjust || []).some(x => x?.id === 'pigment'))}`;
 }
@@ -164,9 +186,9 @@ function renderIngr() {
 }
 
 /* ---------- Your own products and the clash checker ---------- */
+const clashes = () => { const a = answers(); return A.checkClashes(rs().products, { pregnant: !!a.preg && a.preg !== 'no', rx: a.rx || [], minor: BP.isMinor(X.S) }); };
 function renderMine() {
-  const ps = rs().products, a = answers();
-  const res = A.checkClashes(ps, { pregnant: !!a.preg && a.preg !== 'no', rx: a.rx || [], minor: BP.isMinor(X.S) });
+  const ps = rs().products, res = clashes();
   const when = { am: 'Morning', pm: 'Evening', both: 'Morning and evening' };
   $('#srMine').innerHTML = `<div class="card-head"><b>Products you already use</b><span class="muted small">checked for clashes</span></div>
     ${ps.map(p => `<div class="ev-card" data-prod="${esc(p.id)}"><b class="small">${esc(p.name)}</b><span class="muted small">${when[p.when]}${A.findActives(`${p.name} ${p.text}`).length ? ` · ${esc(A.findActives(`${p.name} ${p.text}`).map(x => label(x.id)).join(', '))}` : ' · no key actives found'}</span><button type="button" class="linkbtn del small" data-srdel="${esc(p.id)}">Remove</button></div>`).join('') || '<p class="muted small" style="margin:0">Add what you use: the app reads the key ingredients and checks they work together.</p>'}
@@ -204,7 +226,7 @@ function onClick(e) {
     const [q, v] = t.dataset.srq.split('|'), Q = R.QUESTIONS.find(x => x.id === q), d = (X.draftR ||= { ...answers() });
     d[q] = Q.type === 'many' ? R.toggleMany(d[q], v) : v; return renderQs();
   }
-  if (act === 'edit') { X.editR = true; X.draftR = { ...answers() }; return renderSkinRoutine(); }
+  if (act === 'edit') { X.editR = true; X.askR = null; X.draftR = { ...answers() }; return renderSkinRoutine(); }
   if (act === 'save') {
     const d = X.draftR || answers(), miss = R.missing(d);
     if (miss.length) return X.toast(`Answer: ${R.QUESTIONS.find(q => q.id === miss[0]).q}`);
@@ -218,7 +240,7 @@ function onClick(e) {
     const name = $('#srName').value.trim(), text = $('#srText').value.trim();
     if (!name && !text) return X.toast('Add a name or its ingredients first.');
     const ps = rs().products; ps.push({ id: `p${Date.now()}`, name: (name || 'My product').slice(0, 60), when: $('#srWhen').value, text: text.slice(0, 3000), at: Date.now() }); if (ps.length > 20) ps.shift();
-    X.persist(); return renderMine();
+    X.persist(); if (!$('#srPlan').hidden) renderToday(); return renderMine();
   }
-  if (t.dataset.srdel) { const r = rs(); r.products = r.products.filter(p => p.id !== t.dataset.srdel); X.persist(); return renderMine(); }
+  if (t.dataset.srdel) { const r = rs(); r.products = r.products.filter(p => p.id !== t.dataset.srdel); X.persist(); if (!$('#srPlan').hidden) renderToday(); return renderMine(); }
 }

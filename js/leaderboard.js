@@ -25,6 +25,7 @@ import { stepGoal, trainGoal, normKey, keyOf, MAX_STEPS,
   sessionIndex, isDone, countsForPlan, rehabOn, rehabEvents, holdOn, scheduleOn, addDays, weekday } from './evidence.js';
 import { compRecords } from './compevidence.js';
 import { activityGate, daysLeft } from './activity-gate.js';
+import { returnHold } from './motivate.js';
 /** Planned training days a week: the plan, else the program, else 4 (current season; js/evidence.js trainGoal). */
 const target = S => { const g = trainGoal(S); return Math.max(2, Math.min(6, g.perWeek || 4)); };
 /** The target a past week was scored against: frozen the first time that week was scored (S.weekTargets, written by
@@ -178,20 +179,21 @@ export function weekScore(S, ws = null, now = Date.now(), opts = {}) {
   // and is worth only the points those days can still earn. Training and steps also obey the one activity decision.
   // Safety follows the member's own day (19 Dec 2026), even when the points belong to yesterday on the Dubai clock.
   const gate = activityGate(S, { now, readiness: opts.readiness ?? null, hold: opts.hold ?? null });
+  const held = !!returnHold(S, now, { gate }); // 28 Dec 2026: nor for someone waiting for a person, only listened to, paused or gone
   const left = done => daysLeft(ws, now, { tz, todayDone: done, S });
   const need = (want, done) => Math.max(0, Math.min(want, left(done)));
   const word = n => `${n} more day${n === 1 ? '' : 's'}`;
   const tips = [];
   // Never urge training through a hold, a pause or a safety stop for points (owner's brief §2A; both rules).
   const trainNeed = need(opps - Math.min(opps, trainDays), ev.trainDays.has(today));
-  if (gate.exercise && parts.train < MAX.train && opps > 0 && trainNeed > 0) tips.push({ part: 'train', text: `Train ${word(trainNeed)} this week`, pts: Math.round(MAX.train * Math.min(1, (trainDays + trainNeed) / opps)) - parts.train });
+  if (gate.exercise && !held && parts.train < MAX.train && opps > 0 && trainNeed > 0) tips.push({ part: 'train', text: `Train ${word(trainNeed)} this week`, pts: Math.round(MAX.train * Math.min(1, (trainDays + trainNeed) / opps)) - parts.train });
   if (!faFresh) tips.push({ part: 'fitness', text: fa ? 'Retest your Fitness Age (it is over a month old)' : 'Find your Fitness Age', pts: Math.round(MAX.fitness / 2) });
   const foodNeed = need(FOOD_DAYS - Math.min(FOOD_DAYS, foodDays.length), foodDays.includes(today));
   // 26 Dec 2026 (audit J06): no tip towards a target the app withholds. Calories only tracked (pregnancy and after a birth):
   // no food tip. Protein withheld (kidney): the tip names calories only. The points themselves are unchanged here.
   if (!t?.trackOnly && parts.food < MAX.food && foodNeed > 0) tips.push({ part: 'food', text: `Eat to your plan (${t?.proteinHeld ? 'calories' : 'calories and protein'}) on ${word(foodNeed)}`, pts: Math.round(MAX.food * Math.min(1, (foodDays.length + foodNeed) / FOOD_DAYS)) - parts.food });
   const stepNeed = need(STEP_DAYS - Math.min(STEP_DAYS, stepDays), stepKeys.has(today));
-  if (gate.steps && sg.eligible && parts.steps < MAX.steps && stepNeed > 0) tips.push({ part: 'steps', text: `Reach ${goal.toLocaleString('en-GB')} steps on ${word(stepNeed)}`, pts: Math.round(MAX.steps * Math.min(1, (stepDays + stepNeed) / STEP_DAYS)) - parts.steps });
+  if (gate.steps && !held && sg.eligible && parts.steps < MAX.steps && stepNeed > 0) tips.push({ part: 'steps', text: `Reach ${goal.toLocaleString('en-GB')} steps on ${word(stepNeed)}`, pts: Math.round(MAX.steps * Math.min(1, (stepDays + stepNeed) / STEP_DAYS)) - parts.steps });
   const checkNeed = need(5 - Math.min(5, answered), ev.checks.get(today)?.answered.length > 0);
   if (answered < 5 && checkNeed > 0) tips.push({ part: 'check', text: `Do the 10-second morning check on ${word(checkNeed)}`, pts: Math.round((MAX.recovery + MAX.sleep + MAX.mind) * (Math.min(1, (answered + checkNeed) / 5) - cover) * 0.7) });
   if (!calmDays && left(false) > 0) tips.push({ part: 'mind', text: 'One calm session (2 points a day)', pts: 2 });

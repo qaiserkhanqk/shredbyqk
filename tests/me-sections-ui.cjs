@@ -46,16 +46,18 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
     const flatCtl = await flat.p.evaluate(() => document.querySelectorAll('#progress button, #progress a[href], #progress input, #progress select, #progress textarea, #progress summary').length);
     await flat.c.close();
     const { c, p } = await open('shipped');
-    const all = await measure(p), set = await measure(p, '#settingsHead'), nowIds = await ids(p);
+    // 27 Dec 2026, deliberate (QK: "way too crowded"): Me has two halves; Settings is one tap. Each half is measured as a member sees it.
+    const all = await measure(p), nowIds = await ids(p); await p.click('#toSettings'); await p.waitForTimeout(150); const set = await measure(p, '#settingsHead');
     console.log(`MEASURE Me, first view, whole screen: before ${flatAll.words} words, ${flatAll.controls} controls; after ${all.words} words, ${all.controls} controls`);
     console.log(`MEASURE Me, first view, Settings part: before ${flatSet.words} words, ${flatSet.controls} controls; after ${set.words} words, ${set.controls} controls`);
     check('Settings shows fewer words on first view than before', set.words < flatSet.words, JSON.stringify([flatSet, set]));
     check('Settings shows fewer controls on first view than before', set.controls < flatSet.controls, JSON.stringify([flatSet, set]));
     const rows = await p.evaluate(() => { const out = []; for (let el = document.querySelector('#settingsHead').nextElementSibling; el; el = el.nextElementSibling) if (el.getClientRects().length) out.push(el.id + ':' + (el.querySelector('summary')?.textContent || el.textContent).trim().slice(0, 40)); return out; });
-    check('Settings is a short list: six rows, most-used first', rows.length === 6 && /^meSecPlan:Training days/.test(rows[0]) && /^meSecHealth:/.test(rows[1]) && /^meSecYou:/.test(rows[2]) && /^memberCard:Membership/.test(rows[3]) && /^meSecPrefs:/.test(rows[4]) && /^meSecData:/.test(rows[5]), JSON.stringify(rows));
+    check('Settings is a short list: seven rows, reminders in one place first', rows.length === 7 && /^remindersCard:Reminders/.test(rows[0]) && /^meSecPlan:Training days/.test(rows[1]) && /^meSecHealth:/.test(rows[2]) && /^meSecYou:/.test(rows[3]) && /^memberCard:Membership/.test(rows[4]) && /^meSecPrefs:/.test(rows[5]) && /^meSecData:/.test(rows[6]), JSON.stringify(rows));
     check('every section starts closed', await p.evaluate(() => [...document.querySelectorAll('#progress details.me-sec')].every(d => !d.open)));
     check('nothing removed: every id that was on Me before is still there', flatIds.every(i => nowIds.includes(i)), flatIds.filter(i => !nowIds.includes(i)).join());
-    check('…and the page holds the same controls (plus the six section rows)', await p.evaluate(() => document.querySelectorAll('#progress button, #progress a[href], #progress input, #progress select, #progress textarea, #progress summary').length) === flatCtl + 5, flatCtl);
+    // 27 Dec 2026, counted one by one: five section rows, three reminder settings gathered here from other pages, three shortcuts beside them.
+    check('…and the page holds the same controls, plus five rows, three gathered reminders and three shortcuts', await p.evaluate(() => document.querySelectorAll('#progress button, #progress a[href], #progress input, #progress select, #progress textarea, #progress summary').length) === flatCtl + 11, `${flatCtl} + 11, now ${await p.evaluate(() => document.querySelectorAll('#progress button, #progress a[href], #progress input, #progress select, #progress textarea, #progress summary').length)}`);
     check('no id appears twice', await p.evaluate(() => { const a = [...document.querySelectorAll('#progress [id]')].map(e => e.id); return a.length === new Set(a).size; }));
     check('each row is a 44 px target', await p.evaluate(() => [...document.querySelectorAll('#progress details.me-sec > summary')].every(s => s.getBoundingClientRect().height >= 43.5)));
 
@@ -74,11 +76,11 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
     await p.evaluate(() => window.scrollTo(0, 0));
     await p.click('.me-index [data-meto="#backupCard"]'); await p.waitForTimeout(500);
     check('"Back up" at the top opens Your data and privacy and the backup card', await p.evaluate(() => document.querySelector('#meSecData').open && document.querySelector('#backupCard').open) && await p.isVisible('#backupBtn'));
-    await p.click('.me-index [data-meto="#sourcesCard"]'); await p.waitForTimeout(500);
-    check('"Data sources" opens Health and devices', await p.evaluate(() => document.querySelector('#meSecHealth').open && document.querySelector('#sourcesCard').open));
+    await p.click('#toSettings'); await p.click('#meSecHealth > summary'); await p.click('#sourcesCard > summary'); await p.waitForTimeout(300); // 27 Dec 2026: the top link went; it is in Settings
+    check('"Data sources" opens in Health and devices', await p.evaluate(() => document.querySelector('#meSecHealth').open && document.querySelector('#sourcesCard').open));
     await p.evaluate(() => window.scrollTo(0, 0));
-    await p.click('#toMembership'); await p.waitForTimeout(600);
-    check('"Membership" at the top still opens the Membership card', await p.evaluate(() => document.querySelector('#memberCard').open));
+    await p.click('#toSettings'); await p.click('#memberCard > summary'); await p.waitForTimeout(300); // 27 Dec 2026: a row in Settings, no second link
+    check('"Membership" in Settings opens the Membership card', await p.evaluate(() => document.querySelector('#memberCard').open));
     await p.evaluate(() => { document.querySelector('#meSecYou').open = false; document.querySelector('#profileCard').open = true; }); await p.waitForTimeout(200);
     check('a card opened by the app inside a closed section opens the section', await p.evaluate(() => document.querySelector('#meSecYou').open) && await p.isVisible('#pName'));
     check('Health profile sits in Health and devices and opens', await p.evaluate(() => !!document.querySelector('#meSecHealth #hpCard')));

@@ -47,7 +47,7 @@ export function renderSenses({ fromTap = false } = {}) {
     const answered = Object.values(a).some(v => typeof v === 'boolean');
     $('#seResultPlan').innerHTML = (a.ulcer === true ? '<div class="card lp-doctor" id="seRed"><b>A mouth ulcer or patch for more than 3 weeks: book a dentist or doctor. It is on the list at the bottom of your plan.</b></div>' : '')
       + resultHTML(tiles, { id: 'se', title: 'What stands out', note: 'From your answers only.' })
-      + planHTML(SE.sensesPlan(a, { minor: SE.isMinor(X.S.profile), age: +X.S.profile?.age || null }), { id: 'se', title: 'Your mouth, eyes and ears plan', lead: answered ? 'Built from your answers.' : 'The basics. Answer the questions to fit it to you.' });
+      + planHTML(SE.sensesPlan(a, { minor: SE.isMinor(X.S.profile), age: +X.S.profile?.age || null }), { id: 'se', title: 'Your mouth, eyes and ears plan', fold: true, lead: answered ? 'Built from your answers.' : 'The basics. Answer the questions to fit it to you.' });
     // Practice only, and only after an explicit No to the sudden-hearing question: a blank is not a No.
     if (hc) { const g = SE.listeningGate(X.S, !!readProtoFlags().listeningPractice), on = g.why !== 'off'; hc.hidden = !on;
       hc.innerHTML = !on ? '' : '<div class="card-head"><b>Listening practice</b><span class="muted small">4 minutes · headphones</span></div><p class="small" style="margin:0">Practice only: digits in a hiss. It cannot check your hearing and gives no result to act on.</p>'

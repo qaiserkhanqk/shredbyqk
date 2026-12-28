@@ -12,6 +12,11 @@ import * as P from './scanprivacy.js';
 import * as CMP from './skin-compare.js'; // 23 Dec 2026: one guard for every photo comparison (view, light, quality, camera, coverings)
 import { fallbackHTML } from './skin-entry.js'; // 23 Dec 2026: an unreadable photo never reassures; Log manually and Get help beside Retake
 import * as FS from './skinscan.js'; // raw-pixel repeated-frame test, shared with the face scan // camera session, auto-stop and clean-up shared with the face scan (QK final brief §5, 19 Dec 2026)
+import * as SL from './scalplive.js'; // 27 Dec 2026: the live scanner is the front door; one photo at a time is behind "More"
+import * as LU from './scalplive-ui.js';
+import { lookup } from './ur-cards.js';
+import { getLang } from './food-ur.js';
+const tr = t => (getLang() === 'ur' && lookup(t)) || t; // the voice speaks the language the member chose
 import { guideHTML } from './photo-guide.js'; // 23 Dec 2026: light, distance and framing, before the camera opens
 
 let X = null, view = 'crown', picked = false, cam = null, shot = null, session = null, stopper = null, cmp = { a: null, b: null, mode: 'slide' }, urls = [];
@@ -38,6 +43,7 @@ export function initScalp(x) {
 }
 /** Leaving, signing out or switching person: camera off; the unsaved photo, its canvas, previews and object URLs cleared. */
 export function leaveScalp() {
+  LU.stopScalpLive(); LU.dropResult(); liveRatings = {}; liveWhy = '';
   stopCam(); dropShot(); ratingsNow = {}; freeUrls();
   const r = $('#spReview'); if (r) { r.innerHTML = ''; r.hidden = true; }
   P.wipeVisuals({ images: [...document.querySelectorAll('#scalp img')] });
@@ -66,19 +72,19 @@ export async function renderScalp() {
   const v = SC.viewById(view), names = ids => ids.map(id => SC.viewById(id).short.toLowerCase()).join(', ');
   // Opens straight on "Scan scalp" (QK final brief §5, 19 Dec 2026): the newest result, one button, the routine and
   // history one tap away. The hair-against-scalp answer is asked here because scalp skin is not read without it.
-  const now = SC.skinNow(s.scans), lastLine = now.scan ? `Last scan ${day(now.scan.at)}: ${now.skin ? SC.readout(now.scan.view, null, now.skin, {}).lines.map(l => `${l.label.toLowerCase()} ${l.word.toLowerCase()}`).join(', ') : 'scalp skin not readable in that photo'}.` : 'No saved scans yet.';
-  $('#spIntro').innerHTML = `<div class="card-head"><b>Scan scalp</b><span class="muted small">on this phone</span></div>
-    <p class="small" style="margin:0" id="spLast">${esc(lastLine)}</p>
-    <button type="button" class="cta" data-spcam="back" data-sptimer id="spStart">Scan scalp</button>
-    <p class="small" style="margin:0" id="spPlan">${pl.views.length ? `Due now: ${esc(names(pl.views))}.` : 'Nothing due this month.'} Back camera with a 5-second timer; the photo is taken once it is sharp, well lit and still.</p>
-    <div class="hr-q"><span class="small"><b>Your hair against your scalp</b></span><div class="chips-wrap" role="group" aria-label="Your hair against your scalp">${[['darker', 'Hair darker than scalp'], ['lighter', 'Hair lighter than scalp'], ['same', 'They look alike']].map(([id, t]) => `<button type="button" class="mchip${s.setup.tone === id ? ' on' : ''}" aria-pressed="${s.setup.tone === id}" data-sptone="${id}">${t}</button>`).join('')}</div>
-    <p class="muted small" style="margin:0">${s.setup.tone ? 'Used only to tell hair from scalp in the photo.' : 'Needed before scalp skin is read. Used only to tell hair from scalp in the photo.'}</p></div>
-    <div class="btn-row sc-links"><button type="button" class="linkbtn small" data-sphair>Hair routine</button><button type="button" class="linkbtn small" data-sphist>History</button></div>
-    <details class="small"><summary class="linkbtn small">What to track and how to keep photos comparable</summary>
-      <div class="chips-wrap" role="group" aria-label="What do you want to track">${Object.entries(SC.FOCUS).map(([id, f]) => `<button type="button" class="mchip${(s.setup.focus || 'both') === id ? ' on' : ''}" aria-pressed="${(s.setup.focus || 'both') === id}" data-spfocus="${id}">${esc(f.label)}</button>`).join('')}</div>
-      <ul class="sk-list">${SC.SAME_EVERY_TIME.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul></details>
-    ${guideHTML('scalp', { open: !now.scan })}
-    <p class="muted small" style="margin:0">Photos stay on this phone. They are not uploaded and not in the backup file.</p>`;
+  const now = SC.skinNow(s.scans);
+  $('#spIntro').innerHTML = `<button type="button" class="cta" data-splive id="spStart">Scan scalp</button>
+    <div class="chips-wrap" role="group" aria-label="Who holds the phone">${[['alone', 'On my own'], ['helper', 'Someone is helping']].map(([id, t]) => `<button type="button" class="mchip${(s.setup.who || 'alone') === id ? ' on' : ''}" aria-pressed="${(s.setup.who || 'alone') === id}" data-spwho="${id}">${t}</button>`).join('')}</div>
+    <p class="muted small" style="margin:0" id="spHow">Turn the sound up. A voice guides you.</p>
+    <p class="muted small" style="margin:0">Pictures stay on this phone.</p>
+    ${liveWhy ? `<p class="small" role="status" id="spLiveWhy" style="margin:0">${esc(liveWhy)}</p>` : ''}
+    <p class="muted small" id="spLast" style="margin:0">${now.scan ? `Last scan ${day(now.scan.at)}` : 'No saved scans yet.'}</p>`;
+  $('#spIntro').hidden = !!LU.scalpResult();
+  $('#spSetup').innerHTML = `<b>One photo at a time</b><p class="small" style="margin:0" id="spDue">${pl.views.length ? `Due now: ${esc(names(pl.views))}.` : 'Nothing due this month.'}</p>
+    <div class="hr-q"><span class="small"><b>Your hair against your scalp</b></span><div class="chips-wrap" role="group" aria-label="Your hair against your scalp">${[['darker', 'Hair darker than scalp'], ['lighter', 'Hair lighter than scalp'], ['same', 'They look alike']].map(([id, t]) => `<button type="button" class="mchip${s.setup.tone === id ? ' on' : ''}" aria-pressed="${s.setup.tone === id}" data-sptone="${id}">${t}</button>`).join('')}</div></div>
+    <div class="chips-wrap" role="group" aria-label="What do you want to track">${Object.entries(SC.FOCUS).map(([id, f]) => `<button type="button" class="mchip${(s.setup.focus || 'both') === id ? ' on' : ''}" aria-pressed="${(s.setup.focus || 'both') === id}" data-spfocus="${id}">${esc(f.label)}</button>`).join('')}</div>
+    ${guideHTML('scalp', { open: false })}`;
+  renderLive(); renderCare();
 
   $('#spViews').innerHTML = `<div class="card-head"><b>Choose a view</b></div><div class="sp-views" role="group" aria-label="Views">${SC.VIEWS.map(x => { const l = SC.latestOf(s.scans, x.id), d = pl.views.includes(x.id);
     return `<button type="button" class="mchip${x.id === view ? ' on' : ''}" aria-pressed="${x.id === view}" data-spview="${x.id}">${esc(x.short)} <span class="muted">${d ? 'due' : l ? day(l.at).replace(/ \d{4}$/, '') : 'new'}</span></button>`; }).join('')}</div>`;
@@ -98,6 +104,54 @@ export async function renderScalp() {
   // Arrived from the Hair page's "Scan scalp" button: open the camera straight away (the tap was the request).
   const intent = globalThis.__qkScanIntent;
   if (intent?.kind === 'scalp' && Date.now() - intent.at < 4000 && $('#scalp')?.classList.contains('on')) { globalThis.__qkScanIntent = null; $('#spStart')?.click(); }
+}
+
+/* ---------- Live scan: result, save and routine (27 Dec 2026) ---------- */
+let liveRatings = {}, liveWhy = '';
+const beforeOf = v => { const b = SC.latestOf(st().scans, v), sh = LU.scalpResult()?.shots.find(x => x.view === v); return b && sh && SC.comparable(b, { view: v, light: { mean: sh.q.light.mean }, cast: sh.q.cast }).ok && Date.now() - b.at > 7 * 864e5 ? b : null; }; // [J] a week apart at least
+function startLive() {
+  stopCam(); dropShot(); $('#spReview').hidden = true; liveWhy = ''; liveRatings = {};
+  return LU.startScalpLive({ setup: st().setup, persist: () => X.persist(), before: beforeOf, tr, onResult: (r, why) => { liveWhy = r ? '' : why || 'No clear picture this time. Try more light, or ask someone to help.'; if (why === undefined && !r && !LU.scalpLiveOn()) { /* closed or nothing taken */ } renderScalp().then(() => { if (r) $('#spFound')?.scrollIntoView?.({ block: 'start' }); }); } });
+}
+function renderLive() {
+  const el = $('#spFound'), r = LU.scalpResult(); el.hidden = !r; if (!r) { el.innerHTML = ''; return; }
+  const flags = [].concat(beauty(X.S).hair.profile?.other || []);
+  el.innerHTML = `${LU.resultHTML()}
+    <span class="eyebrow">Your scalp today</span><div class="chips-wrap" role="group" aria-label="Your scalp today">${SC.RATINGS.map(x => `<button type="button" class="mchip${liveRatings[x.id] ? ' on' : ''}" aria-pressed="${!!liveRatings[x.id]}" data-spliverate="${x.id}">${esc(x.label)}</button>`).join('')}</div>
+    <span class="eyebrow">Noticed any of these?</span><div class="stack" style="gap:2px" id="spLiveFlags">${SC.FLAG_QS.map(f => `<label class="check"><input type="checkbox" data-spliveflag="${f.id}" ${flags.includes(f.id) ? 'checked' : ''}> ${esc(f.q)}</label>`).join('')}</div>
+    <div id="spLiveDoctor" role="alert"></div>
+    <button type="button" class="cta" data-spcare id="spCareBtn">My hair routine</button>
+    <div class="btn-row"><button type="button" class="ghost" data-splivesave id="spLiveSave">Save</button><button type="button" class="ghost" data-splive>Scan again</button><button type="button" class="ghost" data-splivedrop>Discard</button></div>
+    <p class="muted small" style="margin:0" id="spLimit">Skin surface only. This cannot count hairs.</p>`;
+  LU.drawResult(); liveDoctor();
+}
+/** A ticked warning sign shows its doctor line straight away, right under the tick. */
+function liveDoctor() { const el = $('#spLiveDoctor'); if (el) el.innerHTML = SC.flagLines([...document.querySelectorAll('[data-spliveflag]:checked')].map(i => i.dataset.spliveflag)).map(l => `<p class="small" style="margin:0" data-spdoc="${l.id}"><b>${esc(l.text)}</b></p>`).join(''); }
+/** Hair routine: two short tick lists from the same plan rules as before. Doctor lines come first and are never folded. */
+function carePlan() {
+  const s = st(), r = LU.scalpResult(), latest = [...s.scans].sort((a, b) => a.at - b.at).pop() || null, prof = beauty(X.S).hair.profile || {};
+  const read = r?.shots.filter(x => x.skin && !x.skin.why).sort((a, b) => (b.skin.flakes ?? 0) - (a.skin.flakes ?? 0))[0];
+  const now = r ? { ratings: liveRatings, skin: read?.skin || null } : latest ? { ...latest, skin: SC.skinNow(s.scans).skin } : null;
+  const flags = [...new Set(s.scans.filter(x => Date.now() - x.at < 60 * 864e5).flatMap(x => x.flags || []))];
+  return SL.routine(SC.scalpPlan(now, prof, { region: H.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.S.prefs?.prayer?.city }), minor: isMinor(X.S), hasDish: id => !!X.N?.DISH?.[id], flags, gate: gateNow() }));
+}
+function renderCare() {
+  const el = $('#spCare'), s = st(), on = LU.scalpResult() || s.scans.length; el.hidden = !on; if (!on) { el.innerHTML = ''; return; }
+  const c = carePlan(), k = H.dayKey(Date.now()), done = s.done?.[k] || [];
+  const list = (name, xs) => { const n = xs.filter(x => done.includes(x.id)).length; return xs.length ? `<div class="card-head"><b>${name}</b><span class="muted small">${n} of ${xs.length}</span></div><div class="sc-bar" aria-hidden="true" style="--p:${Math.round(100 * n / xs.length)}%"></div>
+    <div class="sr-ticks">${xs.map(x => `<div class="sl-step"><label class="check"><input type="checkbox" data-spdone="${esc(x.id)}" ${done.includes(x.id) ? 'checked' : ''}> <span>${esc(x.title)}</span></label><details class="small"><summary class="linkbtn small">How</summary><p class="small" style="margin:4px 0 0">${esc(x.text || x.body || '')}</p></details></div>`).join('')}</div>` : ''; };
+  el.innerHTML = `${c.doctor.length ? `<div class="card lp-doctor" id="spCareDoctor" role="alert">${c.doctor.map(d => `<p class="small" style="margin:0"><b>${esc(d)}</b></p>`).join('')}</div>` : ''}<h2 class="h2" style="margin:0">My hair routine</h2>${list('Wash day', c.wash)}${list('Every day', c.daily)}
+    <button type="button" class="linkbtn small" data-sphair id="spMoreHair">Tell us more about your hair</button>`;
+}
+/** Saves every picture of this scan, each as its own view, in the format the month-by-month comparison already reads. */
+async function saveLive() {
+  const r = LU.scalpResult(); if (!r) return; const s = st(), at = Date.now(), flags = SC.FLAG_QS.map(f => f.id).filter(id => [].concat(beauty(X.S).hair.profile?.other || []).includes(id)), made = [], ids = [];
+  try {
+    for (const x of r.shots) { const id = `s${at}${x.view}`, blob = await new Promise(ok => x.canvas.toBlob(ok, 'image/jpeg', 0.85)); if (!blob) throw new Error('no picture'); await put(id, blob); ids.push(id);
+      made.push({ ...SC.record({ id, at, view: x.view, q: x.q, measures: x.est || {}, skin: x.skin, ratings: Object.fromEntries(SC.RATINGS.map(q => [q.id, !!liveRatings[q.id]])), flags, lens: 'back', device: phoneMark() }), method: 'live' }); }
+  } catch { for (const id of ids) await tx('readwrite', o => o.delete(id)).catch(() => {}); return X.toast('Couldn\'t save on this phone. Check there is free space.'); }
+  if (LU.scalpResult() !== r) { for (const id of ids) await tx('readwrite', o => o.delete(id)).catch(() => {}); return; } // left or signed out while saving
+  s.scans.push(...made); X.persist(); LU.dropResult(); await renderScalp(); X.toast('Saved on this phone.'); $('#spCare')?.scrollIntoView?.({ block: 'start' });
 }
 
 /* ---------- Camera ---------- */
@@ -356,6 +410,13 @@ function renderHistory() {
 /* ---------- Events ---------- */
 async function onClick(e) {
   const t = e.target, s = () => st();
+  if (LU.onLiveClick(e)) return;
+  if (t.closest('[data-splive]')) return startLive();
+  const who = t.closest('[data-spwho]'); if (who) { s().setup.who = who.dataset.spwho; X.persist(); return renderScalp(); }
+  const lr = t.closest('[data-spliverate]'); if (lr) { liveRatings[lr.dataset.spliverate] = !liveRatings[lr.dataset.spliverate]; renderLive(); return renderCare(); }
+  if (t.closest('[data-spcare]')) return $('#spCare')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  if (t.closest('[data-splivesave]')) return saveLive();
+  if (t.closest('[data-splivedrop]')) { LU.dropResult(); liveRatings = {}; await renderScalp(); return X.toast('Discarded. Nothing was saved.'); }
   const tone = t.closest('[data-sptone]'); if (tone) { s().setup.tone = tone.dataset.sptone; X.persist(); return renderScalp(); }
   const fo = t.closest('[data-spfocus]'); if (fo) { stopCam(); s().setup.focus = fo.dataset.spfocus; picked = false; dropShot(); X.persist(); return renderScalp(); }
   const vw = t.closest('[data-spview]'); if (vw) { stopCam(); view = vw.dataset.spview; picked = true; dropShot(); cmp = { a: null, b: null, mode: cmp.mode }; return renderScalp(); }
@@ -373,7 +434,7 @@ async function onClick(e) {
   if (t.closest('[data-spwipe]')) {
     if (typeof confirm === 'function' && !confirm('Delete all your scalp photos from this phone? This cannot be undone.')) return;
     // Only a wipe that worked is reported as done; otherwise the list stays and the person is told (19 Dec 2026).
-    try { await wipe(); } catch { return X.toast('Your scalp photos could not be deleted. Nothing was removed. Try again.'); }
+    try { await wipe(); LU.dropResult(); } catch { return X.toast('Your scalp photos could not be deleted. Nothing was removed. Try again.'); }
     s().scans = []; X.persist(); renderScalp(); return X.toast('Scalp photos deleted.');
   }
 }
@@ -384,6 +445,8 @@ async function onChange(e) {
     catch { X.toast('Couldn\'t read that photo. Try again.'); }
     t.value = '';
   }
+  if (t.dataset?.spliveflag) { flagNow(t.dataset.spliveflag, t.checked); liveDoctor(); return renderCare(); }
+  if (t.dataset?.spdone) { const sc = st(), k = H.dayKey(Date.now()), d = ((sc.done ||= {})[k] ||= []); sc.done[k] = t.checked ? [...new Set([...d, t.dataset.spdone])] : d.filter(x => x !== t.dataset.spdone); for (const o of Object.keys(sc.done).sort().slice(0, -60)) delete sc.done[o]; X.persist(); renderCare(); return $(`[data-spdone="${t.dataset.spdone}"]`)?.focus(); }
   if (t.dataset?.spflag) { flagNow(t.dataset.spflag, t.checked); return renderNow(); }
   if (t.id === 'spA') { cmp.a = t.value; return renderCompare(); }
   if (t.id === 'spB') { cmp.b = t.value; return renderCompare(); }

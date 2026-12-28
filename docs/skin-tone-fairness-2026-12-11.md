@@ -191,3 +191,10 @@ people.
 Data and scripts (not in the repo): `/Users/qaiserkhan/shred-eval-data/scin/` (452 images, about 700 MB, plus 240 px
 copies) and `/Users/qaiserkhan/shred-eval-scripts/` (`scin_pick.py`, `harness.mjs`, `summarise.mjs`, `bright.mjs`,
 results JSON).
+
+## Update, 27 Dec 2026 (live scanner)
+
+The texture and small-dark-dot figures above are out of date. Both still read too high on deeper skin, so they are now
+withheld when the face's own brightness in the picture is under L* 55 [J]. Shine was fixed as well (Monk 7 and 8 on SCIN:
+100 to 54 overall). Where texture is still shown it reads about 10 points higher on Monk 5 to 8. Details and open gaps:
+`docs/skin-scanner/README.md`.

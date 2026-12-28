@@ -62,7 +62,8 @@ async function signIn(p, url) {
     check('classic: no Studio attribute, stylesheet or added controls', await A.p.evaluate(() => !document.documentElement.hasAttribute('data-qk-theme') && !document.getElementById('studioCss') && !document.getElementById('stCoachTab') && !document.getElementById('stHealthLinks') && !document.documentElement.hasAttribute('data-st-area')));
     const classicBar = await bar(A.p);
     check('classic: the five tabs, in the classic order, with the classic names', classicBar.map(x => x.tab).join() === 'train,food,today,longevity,brain' && classicBar.map(x => x.label).join() === 'Training,Nutrition,Home,Longevity,Mind', JSON.stringify(classicBar));
-    check('classic: the Longevity heading is unchanged', await A.p.evaluate(() => document.querySelector('#longevity .page-head .eyebrow')?.textContent) === 'Longevity');
+    // 27 Dec 2026, deliberate (QK: simplify Longevity): one title, no small line above it.
+    check('classic: the Longevity page is headed Longevity', await A.p.evaluate(() => document.querySelector('#longevity .page-head h1')?.textContent) === 'Longevity');
     const classicLit = {};
     for (const id of SCREENS) { await A.p.evaluate(i => window.__shred.tab(i), id); await wait(A.p, 120); classicLit[id] = { on: await screen(A.p), lit: (await lit(A.p)).join() }; }
     await A.p.evaluate(() => window.__shred.tab('today', 'tab')); await wait(A.p, 300);

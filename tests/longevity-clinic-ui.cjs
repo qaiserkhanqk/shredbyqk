@@ -36,7 +36,7 @@ const shot = (p, name) => p.screenshot({ path: path.join(SHOTS, name), fullPage:
   // Scalp: with a saved scan carrying skin readings, the result tiles and the 4-part plan show.
   await p.evaluate(() => { const S = window.__shred.S; S.beauty ||= {}; S.beauty.hair ||= {}; S.beauty.hair.profile = { concerns: ['shedding'], diet: 'mixed' };
     S.beauty.hair.scalp = { setup: { tone: 'darker', focus: 'top' }, scans: [{ id: 'x1', at: Date.now() - 86400000, view: 'parting', measures: { share: 22, width: 6 }, ratings: { flakes: true }, flags: [], skin: { flakes: 4, shine: 5, red: 12 } }] }; });
-  await go(p, 'scalp'); await p.waitForSelector('#spResultPlan #spPlan', { timeout: 15000 });
+  await go(p, 'scalp'); await p.waitForSelector('#spResultPlan #spPlan', { state: 'attached', timeout: 15000 });
   const sp = await p.evaluate(() => [...document.querySelectorAll('#spPlan [data-lppart]')].map(e => e.dataset.lppart));
   check('Scalp plan has care, food, habits, moves and doctor', ['care', 'food', 'habits', 'moves', 'doctor'].every(k => sp.includes(k)), sp.join(','));
   check('Scalp result shows flakes and shine tiles', await p.evaluate(() => !!document.querySelector('[data-lpres=flakes]') && !!document.querySelector('[data-lpres=shine]')));
@@ -44,7 +44,7 @@ const shot = (p, name) => p.screenshot({ path: path.join(SHOTS, name), fullPage:
   await p.evaluate(() => document.querySelector('#spResultPlan').scrollIntoView()); await shot(p, '02-scalp-plan.png');
   // A fresh photo (no saved answer to the tone question): the readout, "Start with" and the plan show at once, before Save.
   await p.evaluate(() => { const S = window.__shred.S; delete S.beauty.hair.scalp.setup.tone; });
-  await go(p, 'scalp'); await p.waitForSelector('#scalp.on #spFile', { state: 'attached', timeout: 15000 });
+  await go(p, 'scalp'); await p.waitForSelector('#scalp.on #spFile', { state: 'attached', timeout: 15000 }); await p.evaluate(() => { document.querySelector('#spMore').open = true; }); // 27 Dec 2026: behind More since the live scanner
   const png = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 600; c.height = 800; const g = c.getContext('2d'); let s = 7; const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
     g.fillStyle = 'rgb(214,170,148)'; g.fillRect(0, 0, 600, 800); g.strokeStyle = 'rgb(34,24,20)'; g.lineWidth = 2;
     for (let k = 0; k < 2400; k++) { const y = r() * 800, sd = r() < .5 ? -1 : 1, x0 = 300 + sd * 30, len = 60 + r() * 220; g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + sd * len, y + (r() - .5) * 40); g.stroke(); }

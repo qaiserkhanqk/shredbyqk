@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 const LEFT_OUT = {
   'browser.cjs': 'shared helper, not a test', 'onephone-fixtures-make.cjs': 'makes sample files', 'scenario-snapshots.cjs': 'takes pictures',
-  'female-repro.cjs': 'reproduces old faults on old builds', 'camera-pulse.cjs': 'needs a generated video (tools/make-pulse-video.py)', 'heart-ui.cjs': 'needs the same video',
+  'female-repro.cjs': 'reproduces old faults on old builds',
   'ir-qa-pending.test.mjs': 'lists open clinical decisions; fails until they are made', 'master12-h-distribution.test.mjs': 'lists open launch gaps', 'master12-f-food.test.mjs': 'fails until the INDB recipes are settled',
 };
 const pkg = fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'), all = fs.readdirSync(new URL('.', import.meta.url)).filter(f => /(\.cjs|\.test\.mjs|\.pglite\.mjs)$/.test(f));

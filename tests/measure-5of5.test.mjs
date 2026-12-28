@@ -155,7 +155,8 @@ function ppgBeats(rrMs, noise = 0.15, fps = 60) {
   const big = ppgHrv(ppgBeats(series(60), 0.1, 120)), small = ppgHrv(ppgBeats(series(10), 0.3, 60));
   check('HRV: each reading carries a timing-noise floor and a label', big.ok && big.floorMs > 0 && LEVEL(big.confidence), JSON.stringify({ f: big.floorMs, c: big.confidence }));
   check('HRV: a large HRV at 120 fps → good', big.confidence?.level === 'good', `${big.rmssd} ms, floor ${big.floorMs}`);
-  check('HRV: a small HRV in noisy light at 60 fps → not good (noise is a big share)', small.ok && small.confidence?.level !== 'good', `${small.rmssd} ms, floor ${small.floorMs}, ${small.confidence?.level}`);
+  // 28 Dec 2026: stricter. This was shown with the label "poor", but a true 5 ms read 12 to 13. Now there is no HRV, only the heart rate.
+  check('HRV: a small HRV in noisy light at 60 fps → heart rate only (noise is a big share)', !small.ok && small.hrOnly && Math.abs(small.bpm - 71) <= 3, `${small.bpm} bpm, ${small.reason}`);
   check('HRV: the number itself is not adjusted (label only)', (() => { const t = series(40), r = ppgHrv(ppgBeats(t, 0.15, 60)); return r.ok && Math.abs(r.rmssd - rmssd(t)) / rmssd(t) < 0.25; })());
   check('HRV: floor share rules', hrvConfidence(40, 1, 120).confidence.level === 'good' && hrvConfidence(20, 3, 120).confidence.level === 'fair' && hrvConfidence(10, 3, 120).confidence.level === 'poor' && hrvConfidence(80, 1, 60).confidence.level === 'fair');
   const r30 = ppgHrv(ppgBeats(series(40), 0.15, 30));

@@ -89,12 +89,13 @@ ok('one call, after the dashboard and the hold notice are drawn, behind the swit
 ok('the card is given today\'s decision and the activity gate, asked again at draw time', /may: DEC\.mayDo\('start-rehab'\)/.test(app) && /gate: gateNow\(\)/.test(app));
 ok('the UI builds no Start of its own: the only Start is the dashboard\'s #rsStart, shown in the ordinary state', !/id="irStart"/.test(ui) && /startBtn\.textContent = tr\('start'\)/.test(ui) && (ui.match(/tr\('start'\)/g) || []).length === 1);
 ok('irDailyCard ships on; the four automation switches ship off', LAUNCH_FLAGS.irDailyCard === true && ['irEpisodes', 'irRoutes', 'irSportLoadRules', 'irService'].every(k => LAUNCH_FLAGS[k] === false && launchFlag(k, { getItem: () => null }) === false));
-ok('the shipped files are in the offline list; the cache name line is untouched by this helper', ['ir-text', 'ir-daily', 'ir-daily-ui', 'ir-care', 'ir-load', 'ir-episodes'].every(f => sw.includes(`'js/${f}.js'`)) && /const CACHE = 'shred-qk-v340';/.test(sw));
+ok('the shipped files are in the offline list; the cache name line is untouched by this helper', ['ir-text', 'ir-daily', 'ir-daily-ui', 'ir-care', 'ir-load', 'ir-episodes'].every(f => sw.includes(`'js/${f}.js'`)) && /const CACHE = 'shred-qk-v343';/.test(sw));
 // tests/sw.test.mjs requires every file in js/ to be in the offline list, so the catalogue, route list and service model
 // are cached. They are never loaded: no file the app runs imports them (also held in tests/ir-catalogue.test.mjs).
 ok('kit fixtures and synthetic data are not shipped to phones', !/synthetic\.mjs|injury-kit|fixtures\//.test(sw));
 ok('the daily card\'s own modules do not load the proposal catalogue or the service model', ['ir-daily', 'ir-daily-ui', 'ir-care', 'ir-load', 'ir-episodes', 'ir-permit', 'ir-text'].every(f => !/ir-(catalogue|routes-data|service)/.test(fs.readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8').split('\n').filter(l => /^\s*import\b|import\(/.test(l)).join('\n'))));
-ok('the destination is named Injury & Recovery', (html.match(/Injury &amp; Recovery/g) || []).length >= 2 && !/Shred Rehab<\/span>/.test(html));
+// 27 Dec 2026, layout changed on purpose: one short title for each screen, so the name is on Training's own row that opens it, no longer above the page title too.
+ok('the destination is named Injury & Recovery', (html.match(/Injury &amp; Recovery/g) || []).length >= 1 && !/Shred Rehab<\/span>/.test(html));
 ok('check-ins ask with no preselected answer when the card is on', /irPick \? IRD\.pick\('pd'/.test(app) && /irPick \? IRD\.pick\('pm'/.test(app) && /if \(irPick && IRD\.unpicked\(/.test(app));
 
 console.log(fail ? `${fail} FAILED (${pass + fail})` : `ALL PASS (${pass})`);

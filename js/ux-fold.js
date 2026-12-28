@@ -10,20 +10,23 @@
 import { HOME_ORDER, homeOrder } from './homeplan.js';
 const $ = q => document.querySelector(q);
 // qk_openfolds opens these folds without the rest of qk_unfold (for browser tests that check a card on Home).
+/** Browser tests that need every section of the deeper screens open (tests/browser.cjs sets qk_meopen). Never set for a member. */
+export const testOpen = () => { try { return unfold() || localStorage.getItem('qk_meopen') === '1'; } catch { return false; } };
 const unfold = () => { try { return localStorage.getItem('qk_unfold') === '1' || localStorage.getItem('qk_openfolds') === '1'; } catch { return false; } };
 
 // Home slots, most important first. Only these move; the greeting, workout line, Start button and quick tools stay.
 // Scores, then how you feel, lead Home (QK, 2026-12-04), so they are the 2 kept on a normal day.
 // 16 Dec 2026: one list, shared with the Home decision rules (js/homeplan.js).
 // 26 Dec 2026 (QK: extremely simple): the wins, body stress, food and training lines wait in the fold too.
-const HOME_LATE = ['homeWins', 'bodyLoadHome', 'homeWorkout', 'bsHome', 'trainAsk', 'coachMsgHome'].filter(id => !HOME_ORDER.includes(id));
+// 27 Dec 2026 ("way too crowded"): the day's suggestions wait there as well, unless they changed the plan or offer support.
+const HOME_LATE = ['brainHome', 'homeWins', 'bodyLoadHome', 'homeWorkout', 'bsHome', 'trainAsk', 'coachMsgHome'].filter(id => !HOME_ORDER.includes(id));
 const HOME_PRIORITY = [...HOME_ORDER, 'guideSlot', ...HOME_LATE];
 // Safety first: Muhammad's low-mood card is never folded and does not count towards the 2.
 // The daily name of Allah (#faithCard) is not in this list at all: it sits first on Home and is never folded (QK, 2026-12-11).
 // The first-day tour is never folded either: in the evening the mood check-in used to take its place and push it into
 // "More", so a new user never saw it (UX sweep #26; found 2026-12-12).
 // Cycle sits on the front of Home for women who track (QK, 13 Dec 2026: five tabs, Cycle on Home), so it never folds.
-const ALWAYS = el => !!el.querySelector?.('.alert.urgent') || el.id === 'coachMsgHome' || (el.id === 'moodHome' && !!el.querySelector('#moodCareHome')) || el.id === 'guideSlot' || el.id === 'homeCycle';
+const ALWAYS = el => !!el.querySelector?.('.alert.urgent') || el.id === 'coachMsgHome' || (el.id === 'moodHome' && !!el.querySelector('#moodCareHome')) || el.id === 'guideSlot' || el.id === 'homeCycle' || (el.id === 'brainHome' && !!el.querySelector('[data-bxcard=plan]:not(:has(#bxTipsNote)), [data-bxcard=support]')); // tips that change nothing can wait in the fold
 const HOME_KEEP = 2;
 // Brain card: the first card stays; any further daily-brain cards (habit, report…) go into the fold.
 
@@ -31,16 +34,19 @@ const HOME_KEEP = 2;
 // selector, or at the end of the screen).
 const FOLDS = [
   // 27 Dec 2026 (QK: simplify Training): the day, the session and the programme stay; where you train, tools and changing programme wait here.
-  // "Something hurts?" (#painLink) stays outside the fold, always in view.
-  { screen: 'train', id: 'trainRest', label: 'Equipment, checks and programme', before: '#painLink', q: ['#setupRow', '#trainMore', '#progSwitch'] },
+  // Later the same day ("way too crowded"): + Add, Change goal and history join them. "Something hurts?" (#painLink) sits right under today's card.
+  { screen: 'train', id: 'trainRest', label: 'Plan, history and equipment', before: '#trainEnd', q: ['#flowRow', '#histLine', '#setupRow', '#trainMore', '#progSwitch'] },
   // 26 Dec 2026 (QK: extremely simple, laid out as the best food and mind apps do): today and logging first, the rest here.
   { screen: 'food', id: 'foodRest', label: 'Plan, vitamins and weight', // its own id: #foodMore is the weight and targets section inside it
-    q: ['#foodIg', '#foodMicros', '#foodTags', '#food .plan-card', '#suppCheck', '#foodMore', '#foodBowls', '#foodMemory', '#foodVoiceEn', '#foodCloudVoice', '#foodCloudAI'] },
+    q: ['#foodIg', '#foodMicros', '#foodTags', '#food .plan-card', '#suppCheck', '#foodMore'] },
+  // 27 Dec 2026 (QK: "way too crowded"): one home for every food setting: targets, halal, health details, voice and photo AI, bowls, what the app learned.
+  { screen: 'food', id: 'foodSettings', label: 'Food settings', q: ['#foodTargets', '#foodPrefs', '#foodVoiceEn', '#foodCloudVoice', '#foodCloudAI', '#foodBowls', '#foodMemory'] },
   { screen: 'brain', label: 'Week, journal and tools', inside: '#mindMental', q: ['#moodCheckGo', '#mindRecent', '#mindPlus', '#mindToolsHost'] },
   { screen: 'skin', label: 'More for your skin', q: ['#skSun', '#skRate', '#skPhotos', '#skDoctor'] },
   { screen: 'hair', label: 'More for your hair', q: ['#hrFood', '#hrComb', '#hrPull', '#hrLinks', '#hrDoctor'] },
-  { screen: 'progress', label: 'More progress', before: '#settingsHead',
-    q: ['#rewardsCard', '#photoCard', '#learnCard', '#lifeCard'] }, // the training stats stay in view
+  { screen: 'progress', id: 'meCharts', label: 'Strength and charts', before: '#rewardsCard', q: ['#statsEmpty', '#statsWrap'] },
+  { screen: 'progress', label: 'Rewards, photos and more', before: '#settingsHead',
+    q: ['#rewardsCard', '#photoCard', '#learnCard', '#lifeCard'] }, // 27 Dec 2026: the charts have their own name above
 ];
 
 const anchors = new Map();

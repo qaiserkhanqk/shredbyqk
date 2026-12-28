@@ -13,9 +13,10 @@ import { initFamily, renderFamily } from './family-ui.js';
 import { syncBpUrgent } from './lg-model.js';
 import { migrateAtStart, currentFit } from './lg-history.js';
 import { lgModel } from './lg-model.js';
+import { ownCycleData } from './cycle/visibility.js'; import { readFlags } from './cycle/flags.js'; // 28 Dec 2026: her own Cycle stays in view
 import { leadAction, withPrivateFit } from './lg-lead.js'; // 26 Dec 2026: one leading action for the whole page
 import { status as physStatus, physOn } from './lg-physical.js';
-import { lgOn, extraTiles, renderLgFour, openView, viewOpen, callsHTML, hiddenHTML, showResult, homeRings } from './lg-ui.js'; // QK Longevity preview: four results (21 Dec 2026, default off) // Gut health row (18 Dec 2026)
+import { lgOn, extraTiles, renderLgFour, openView, viewOpen, callsHTML, hiddenHTML, showResult, homeRings, tabTapped } from './lg-ui.js'; // QK Longevity preview: four results (21 Dec 2026, default off) // Gut health row (18 Dec 2026)
 
 let X = null;
 const $ = q => document.querySelector(q);
@@ -67,6 +68,7 @@ export function initLongevity(x) {
 export { renderBloods, renderFamily };
 /** Home's rings (js/scoreview.js): null while the four results are switched off. A tap opens the result here. */
 export const ringsForHome = S => (lgOn() ? homeRings(S) : null);
+export { tabTapped };
 export const openFromHome = key => openView(key, { home: true });
 
 /* The assessments, as a longevity clinic lists them (QK, 26 Dec 2026: "skin, hair, gut... listed on top, because that is what
@@ -90,9 +92,13 @@ const TILE = { // record id (js/lghome.js) or our own → short name, picture
   six: ['Six months', '<path d="M4 20V5M4 6h11l-2 3 2 3H4M8 20h12"/>'], // 27 Dec 2026: the six-month plan (js/lg-six.js)
 };
 const ORDER = Object.keys(TILE);
+const tracks = () => { try { return !!readFlags().cycleTracking; } catch { return false; } };
+const MAIN = ['bloods', 'sleep', 'skin', 'hair', 'gut', 'braincheck', 'fit', 'met', 'phys'];
+let moreOpen = false; globalThis.document?.addEventListener('toggle', e => { if (e.target.id === 'lgMore' && e.target.isConnected) moreOpen = e.target.open; }, true);
+const openAllLg = () => { try { return ['qk_unfold', 'qk_openfolds'].some(k => localStorage.getItem(k) === '1'); } catch { return false; } };
 /** Every assessment, in the order above. The private four open here (act); the rest open their own screen (go). */
 export function assessments(S, tiles, four) {
-  const rows = LH.records(tiles, S).filter(r => !(four && r.id === 'fitage')).map(r => (r.id === 'fitage' ? { ...r, id: 'fit' } : r)), genes = tiles.find(t => t.id === 'genes');
+  const rows = LH.records(tiles, S, { cycleTracking: tracks() }).filter(r => !(four && r.id === 'fitage')).map(r => (r.id === 'fitage' ? { ...r, id: 'fit' } : r)), genes = tiles.find(t => t.id === 'genes');
   if (genes) rows.push({ id: 'genes', bio: 'genes', label: genes.title, go: genes.go });
   if (four) { rows.push({ id: 'fit', label: 'Fitness', act: 'fit' }, { id: 'met', label: 'Metabolic health', act: 'met' }, ...extraTiles(S)); if (physOn()) rows.push({ id: 'phys', label: 'Movement: a short physical check', act: 'phys' }); }
   return rows.filter(r => TILE[r.id]).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
@@ -120,7 +126,10 @@ export function renderLongevity() {
   const tiles = four ? withPrivateFit(BIO.tiles(S), currentFit(S, { now, tz })) : BIO.tiles(S);
   const ns = four ? leadOf(S) : LH.startHere(tiles, { deferred: S.longevity?.deferred || {}, S }), first = ns?.defer === false, next = nextHTML(ns);
   const hid = four ? hiddenHTML(S) : '';
-  $('#lgBio').innerHTML = `<div id="lgAlerts">${alertsHTML(S, { where: 'longevity' })}</div>${first ? next : ''}<div id="lgAssess" class="lg-assess" role="group" aria-label="Assessments">${assessments(S, tiles, four).map(assessHTML).join('')}</div>${first ? '' : next}
+  // 27 Dec 2026 (QK: "way too crowded"): nine main checks in view, the rest behind "More checks". A check worth a look always stays in view.
+  const all = assessments(S, tiles, four), mine = r => r.id === 'cycle' && ownCycleData(S, tracks()), /* 28 Dec 2026: whoever tracks finds Cycle at once, not behind a fold */ main = all.filter(r => MAIN.includes(r.id) || r.look || mine(r)), rest = all.filter(r => !main.includes(r));
+  $('#lgBio').innerHTML = `<div id="lgAlerts">${alertsHTML(S, { where: 'longevity' })}</div>${first ? next : ''}<div id="lgAssess" class="lg-assess" role="group" aria-label="Assessments">${main.map(assessHTML).join('')}</div>${first ? '' : next}
+    ${rest.length ? `<details class="card fold-more" id="lgMore"${moreOpen || openAllLg() ? ' open' : ''}><summary><span>More checks</span></summary><div class="lg-assess" role="group" aria-label="More checks">${rest.map(assessHTML).join('')}</div></details>` : ''}
     ${hid ? `<div id="lgHidden">${hid}</div>` : ''}<p class="muted small" id="lgNote" style="margin:0">Estimates, not a diagnosis.</p>`;
   if (four) {
     const host = document.createElement('div'); host.id = 'lgFourHost';

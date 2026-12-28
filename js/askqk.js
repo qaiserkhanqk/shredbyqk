@@ -21,8 +21,8 @@ import { accountKey } from './owner.js';
 import { targets, dayTotals } from './nutrition.js'; // eslint-disable-line no-unused-vars
 import { dayFoodFigures } from './food-target.js';
 import { dayKey } from './foodplus.js';
-import { marker, validEntry, shown, assess, rangeFor, usableLog, byTime } from './bloods.js';
-import { rank, entry as kEntry, NO_EVIDENCE } from './knowledge.js';
+import { show, marker, validEntry, shown, assess, rangeFor, usableLog, byTime } from './bloods.js';
+import { rank, bloodLine, entry as kEntry, NO_EVIDENCE } from './knowledge.js';
 import { AUTOMATED } from './talk.js';
 
 export const KINDS = Object.freeze({
@@ -110,17 +110,18 @@ function setAnswer(S, s, now) {
   return { rec, calc, missing, research: research(`${s.name || ''} progressive overload`, []), back: 'train' };
 }
 
+const labText = (m, r, u) => ` (${r.lo != null && r.hi != null ? `${show(m, u, r.lo)}–${show(m, u, r.hi)}` : r.hi != null ? `up to ${show(m, u, r.hi)}` : `${show(m, u, r.lo)} and above`} ${u})`;
 function resultAnswer(S, e) {
   const rec = [], calc = [], missing = [];
   const m = marker(e.id);
   if (!validEntry(e)) return { rec, calc, missing: ['This saved result can\'t be read: check its number and unit against your report and edit it.'], research: [], back: 'bloods' };
   const v = shown(e), r = rangeFor(e, S.profile?.sex), a = assess(e, S.profile?.sex);
   rec.push({ text: `${m.name}: ${e.qualifier || ''}${v.value} ${v.unit}.`, at: e.at, date: dateOf(e.at), source: e.reviewed ? 'Reviewed by a clinician' : e.confirmed === false ? 'Not yet confirmed by you' : 'Confirmed by you' });
-  if (r.source === 'lab') calc.push(`Your lab printed a range on the report. QK compares the number with that range only: ${a.text}`);
+  if (r.source === 'lab') calc.push(`Your lab printed a range on the report. QK compares the number with that range only${labText(m, r, v.unit)}: ${a.text}`);
   else if (r.source === 'typical') { calc.push(`Your report's range was not saved, so the app compares it with a typical adult range: ${a.text}`); missing.push('Add the range printed on your report: your lab\'s own range is the one to use.'); }
   else missing.push('No range is saved for this result, so QK does not compare it with one.');
   calc.push('A single result is a measurement, not a diagnosis. Your doctor reads it with the rest of your history.');
-  return { rec, calc, missing, research: research(m.name, [`blood:${m.id}`]), urgent: a.level === 'urgent' ? a.text : null, back: 'bloods' };
+  return { rec, calc, missing, research: research(m.name, [`blood:${m.id}`]).map(x => (x.id === `blood:${m.id}` ? { ...x, text: bloodLine(m, v.unit) } : x)), urgent: a.level === 'urgent' ? a.text : null, back: 'bloods' };
 }
 
 function checkinAnswer(S, e) {

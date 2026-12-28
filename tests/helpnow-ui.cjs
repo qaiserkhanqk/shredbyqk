@@ -42,6 +42,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     check('"Help now" is one tap from chat', await p.evaluate(() => document.getElementById('help').classList.contains('on') && document.getElementById('chatSheet').hidden));
     // A tool, then "Did this help?"
     await go('brain'); await p.waitForTimeout(500);
+    await p.evaluate(() => { const d = document.querySelector('#mhMore'); if (d) d.open = true; }); // 27 Dec 2026, deliberate (QK: "way too crowded"): three of the tools sit under "More ways"; both help buttons do not
     await p.click('[data-mhopen="ground"]'); await p.waitForTimeout(600);
     check('grounding opens (no breathing exercise needed)', await p.evaluate(() => !!document.getElementById('grBox')));
     await p.click('#bpClose'); await p.waitForTimeout(300);

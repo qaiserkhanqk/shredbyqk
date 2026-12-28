@@ -169,6 +169,8 @@ const homeLook = p => p.evaluate(vis => {
       // Rapid double tap on set 1 (Playwright dblclick: two clicks a few ms apart).
       await p.dblclick(`#wlList .wl-row[data-wlk="${k}"][data-wln="1"] [data-wltick]`); await p.waitForTimeout(600);
       check('D3 rapid double tap on set 1 saves exactly one set', (await sets()).length === 1, (await sets()).length);
+      // 28 Dec 2026: the second tap must not fall through to whatever moved under the finger (it opened the 3D muscles).
+      check('D3 …and opens nothing else', await p.evaluate(() => !document.querySelector('.av-canvas, dialog[open]')));
       if (await p.isVisible('#wlList [data-wlfeel="2"]').catch(() => false)) { await p.click('#wlList [data-wlfeel="2"]'); await p.waitForTimeout(400); }
       // Two taps 120 ms apart at the same spot on sets 2 and 3, once the screen has settled (no layout shift to hide it).
       for (const n of [2, 3]) {
@@ -229,7 +231,10 @@ const homeLook = p => p.evaluate(vis => {
       const { c, p } = await member(b);
       await p.click('#meBtn'); await p.waitForTimeout(800);
       const idx = await p.evaluate(vis => { const isVis = eval(vis); return [...document.querySelectorAll('#progress [data-meto]')].filter(isVis).map(e => ({ to: e.dataset.meto, t: e.textContent.trim(), y: Math.round(e.getBoundingClientRect().top + scrollY) })); }, J.vis);
-      check('F1 Me: direct links to Membership, Data sources, Backup and Delete near the top, before any chart', ['#memberCard', '#sourcesCard', '#backupCard', '#wipeCard'].every(t => idx.some(x => x.to === t && x.y < 400)), JSON.stringify(idx));
+      // 28 Dec 2026, deliberate (QK: way too crowded; docs/simplify/README.md): Back up, Delete and Privacy stay at the top. Membership
+      // is in Settings (2 taps) and Data sources under Settings, Health and devices (3 taps). Both must still be there to open.
+      check('F1 Me: direct links to Backup and Delete near the top, before any chart, with Privacy beside them', ['#backupCard', '#wipeCard'].every(t => idx.some(x => x.to === t && x.y < 400)) && await p.isVisible('#progress .me-index [data-privacy]'), JSON.stringify(idx));
+      check('F1 Me: Membership and Data sources are in Settings', await p.evaluate(() => ['#memberCard', '#sourcesCard'].every(q => document.querySelector('#meSettings')?.contains(document.querySelector(q)) && !document.querySelector(q).hidden)) && await p.isVisible('#memberCard'));
       for (const to of ['#sourcesCard', '#backupCard', '#wipeCard']) {
         if (!idx.some(x => x.to === to)) continue;
         await p.evaluate(() => scrollTo(0, 0)); await p.click(`#progress [data-meto="${to}"]`); await p.waitForTimeout(700);

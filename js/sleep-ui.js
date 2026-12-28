@@ -6,16 +6,18 @@ import * as C from './sleep-core.js';
 import * as I from './sleep-insight.js'; // 23 Dec 2026: one takeaway, sleep owed against her own usual, the short-night offer
 import { localDay, addDay } from './daily-inputs.js';
 import { ageNow } from './aigate.js';
+import { testOpen } from './ux-fold.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = s => document.querySelector(s);
-let ctx = null, pick = null, msg = '';
+let ctx = null, pick = null, msg = '', earlier = false;
 
 export function initSleep(c) {
   ctx = c;
   const root = $('#sleepRoot'); if (!root || root.dataset.wired) return; root.dataset.wired = '1';
   root.addEventListener('click', onClick);
   root.addEventListener('input', onInput);
+  root.addEventListener('toggle', e => { if (e.target.id === 'slEarlier') earlier = e.target.open; }, true);
   root.addEventListener('change', e => { if (e.target.id === 'slDay') { pick = e.target.value; msg = ''; renderSleep(); } });
 }
 
@@ -43,6 +45,8 @@ function spark(s) {
   return `<svg class="sl-spark" viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false"><path d="${d}"/>${dots}</svg>`;
 }
 
+// Last night is in and nobody asked to change a night: the form waits behind its name (27 Dec 2026).
+const entry = (S, rows, today) => { const f = formHTML(S, rows, today), has = rows.find(r => r.day === today)?.h != null; return has && !pick && !msg && !testOpen() ? `<details class="card fold" id="slEntryFold"><summary><b>Add or change a night</b></summary>${f}</details>` : f; };
 function formHTML(S, rows, today) {
   const day = rows.some(r => r.day === pick) ? pick : today, row = rows.find(r => r.day === day), mine = S.sleepLog?.nights?.[day];
   // Fastest path: the times of the last night typed here are filled in, so a usual night is one tap on Save.
@@ -82,11 +86,10 @@ function weekHTML(S, now) {
   const take = I.takeaway(w), owedLine = I.owedLine(w.rows, w.usual);
   return `<div class="card stack" id="slWeek"><div><span class="eyebrow">Last 7 nights</span><b class="sl-head" id="slHeadline">${esc(w.headline)}</b></div>
     ${take ? `<p class="sl-take" id="slTake" data-take="${take.id}">${esc(take.line)}</p>` : ''}
-    <ul class="small sl-lines" id="slLines">${[...w.lines.slice(0, 2), ...(owedLine ? [owedLine] : []), ...w.lines.slice(2)].map(l => `<li>${esc(l)}</li>`).join('')}</ul>
     ${adult ? `<p class="small" id="slAdult" style="margin:0">${esc(adult)}</p>` : ''}
     ${long ? `<p class="small sl-note" id="slLong" style="margin:0">${esc(long)}</p>` : ''}
-    <p class="muted small" style="margin:0">Hours only. This is separate from your weekly Recovery number, which comes from your full morning check-ins.</p>
-    <p class="muted small" id="slWhyDiffer" style="margin:0">${esc(I.WHY_DIFFER)}</p></div>`;
+    <details${testOpen() ? ' open' : ''}><summary class="small">More about this week</summary><ul class="small sl-lines" id="slLines">${[...w.lines.slice(0, 2), ...(owedLine ? [owedLine] : []), ...w.lines.slice(2)].map(l => `<li>${esc(l)}</li>`).join('')}</ul><p class="muted small" style="margin:8px 0 0">Hours only. This is separate from your weekly Recovery number, which comes from your full morning check-ins.</p>
+    <p class="muted small" id="slWhyDiffer" style="margin:6px 0 0">${esc(I.WHY_DIFFER)}</p></details></div>`;
 }
 
 /** Last night short for her: an offer, never a change. The choice and its Undo live on Home's check-in card. */
@@ -98,7 +101,7 @@ function shortHTML(S, now) {
 }
 
 function listHTML(rows, today, refH = C.RULES.adultH) {
-  const items = [...rows].reverse().map(r => {
+  const items = [...rows].reverse().map(r => { // 27 Dec 2026: the last three nights show, the rest under "Earlier nights"
     const figure = r.h != null ? `<b>${esc(C.fmtDur(r.h))}</b>` : `<span class="muted">${r.today ? 'Not in yet' : 'No record'}</span>`;
     const sub = [r.h != null ? SRC[r.src] + (r.src !== 'reported' && r.source ? ` · ${r.source}` : '') : '', times(r), r.napMin ? `nap ${r.napMin} min, not added` : ''].filter(Boolean).join(' · ');
     const both = r.disagree ? `<div class="sl-both" data-slboth="${r.day}"><span class="small">Device ${esc(C.fmtDur(r.recordedH))} · you typed ${esc(C.fmtDur(r.reportedH))}. Using ${r.src === 'corrected' ? 'yours' : 'the device\'s'}.</span>
@@ -106,10 +109,10 @@ function listHTML(rows, today, refH = C.RULES.adultH) {
     const act = r.h == null ? `<button type="button" class="ghost sl-btn" data-sladd="${r.day}">Add</button>` : r.typedHere ? `<button type="button" class="ghost sl-btn" data-sledit="${r.day}">Change</button>` : `<button type="button" class="ghost sl-btn" data-sledit="${r.day}">${r.src === 'recorded' ? 'Correct' : 'Change'}</button>`;
     return `<li class="sl-row${r.h == null ? ' none' : ''}" data-slday="${r.day}" data-src="${r.src || ''}"><div class="sl-main"><span class="sl-date">${esc(dayName(r, today))}</span>${figure}${sub ? `<span class="muted small">${esc(sub)}</span>` : ''}</div>${act}${both}
       ${r.typedHere ? `<button type="button" class="linkbtn sl-del" data-sldel="${r.day}">Remove what I typed</button>` : ''}</li>`;
-  }).join('');
+  });
   return `<div class="card stack" id="slNights"><div><span class="eyebrow">Last ${rows.length} nights</span></div>${bars(rows, refH)}
-    <p class="muted small" style="margin:0">Each bar is one night; the line is ${refH} hours. An empty slot is a night with no record. Nothing is filled in for it.</p>
-    <ul class="sl-list" id="slList">${items}</ul></div>`;
+    <p class="muted small" style="margin:0">Line: ${refH} hours. Empty: no record.</p>
+    <div id="slList"><ul class="sl-list">${items.slice(0, 3).join('')}</ul><details id="slEarlier"${earlier || testOpen() ? ' open' : ''}><summary>Earlier nights</summary><ul class="sl-list">${items.slice(3).join('')}</ul></details></div></div>`;
 }
 
 function heartHTML(S, now) {
@@ -134,7 +137,7 @@ export function renderSleep() {
   const S = ctx.S, now = Date.now(), today = localDay(now), rows = C.nights(S, { now });
   const none = !rows.some(r => r.h != null);
   root.innerHTML = (none ? `<div class="card stack" id="slEmpty"><b>No nights yet</b><p class="small" style="margin:0">Add last night below: bed time, wake time, Save. Or connect a watch, ring or band under Me and your nights arrive by themselves.</p></div>` : '')
-    + formHTML(S, rows, today) + (none ? '' : shortHTML(S, now) + stagesHTML(rows, today) + weekHTML(S, now) + listHTML(rows, today, C.refHours(ageNow(S.profile, now), S.profile?.ageBand === 'under18'))) + heartHTML(S, now) + aboutHTML();
+    + entry(S, rows, today) + (none ? '' : shortHTML(S, now) + stagesHTML(rows, today) + weekHTML(S, now) + listHTML(rows, today, C.refHours(ageNow(S.profile, now), S.profile?.ageBand === 'under18'))) + heartHTML(S, now) + aboutHTML();
 }
 
 function onInput(e) {
@@ -147,7 +150,7 @@ function onClick(e) {
   const S = ctx.S, t = e.target.closest('button'); if (!t) return;
   if (t.id === 'slSave') {
     const day = $('#slDay').value, r = C.saveNight(S, day, { bed: $('#slBed').value, wake: $('#slWake').value, hours: $('#slHours').value });
-    if (!r.ok) { msg = r.error; $('#slMsg').textContent = msg; return; }
+    if (!r.ok) { msg = r.error; const m = $('#slMsg'); /* 28 Dec 2026: a refusal is easy to see */ m.textContent = `Not saved. ${msg}`; m.style.color = 'var(--warn)'; m.style.fontWeight = '600'; return; }
     pick = day; done(`Saved: ${C.fmtDur(r.h)}.${r.corrected ? ' Your figure is used for this night in place of the device\'s.' : ''}`);
     return;
   }

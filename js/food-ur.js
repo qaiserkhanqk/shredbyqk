@@ -7,6 +7,8 @@ const UR = {
   'Food': 'کھانا', 'What did you eat?': 'آپ نے کیا کھایا؟', 'Snap your meal': 'کھانے کی تصویر لیں',
   'One photo and it’s logged. The app names each dish and counts the portions; tap to fix anything.': 'ایک تصویر اور کھانا درج۔ ایپ ہر ڈش پہچانتی اور مقدار گنتی ہے؛ غلطی ہو تو ٹیپ کر کے درست کریں۔',
   'You check every dish before it’s logged': 'درج ہونے سے پہلے آپ ہر ڈش دیکھ لیتے ہیں', 'Add by hand': 'خود لکھ کر درج کریں', 'Log meal': 'کھانا درج کریں',
+  // 27 Dec 2026, shorter labels: not yet read by a native speaker.
+  'Say it': 'بول کر', 'Scan': 'اسکین', 'By hand': 'خود لکھیں', 'Eaten': 'کھایا', 'left': 'باقی', 'above': 'زیادہ', 'Add your weight': 'اپنا وزن درج کریں',
   'Say what you ate': 'بول کر بتائیں', 'Scan barcode': 'بارکوڈ اسکین', 'Search, or type the whole meal': 'تلاش کریں، یا پورا کھانا لکھیں',
   'Today’s food': 'آج کا کھانا', 'Your targets': 'آپ کے ہدف', 'Eaten today': 'آج کھایا', 'Left': 'باقی', 'Fibre': 'فائبر', 'Over': 'زیادہ', 'Above': 'زیادہ', 'of': 'میں سے', 'Add': 'شامل کریں', 'Recent': 'حالیہ', 'Favourites': 'پسندیدہ', 'left': 'باقی', 'above': 'زیادہ',
   'Today': 'آج', 'Calories': 'کیلوریز', 'Protein': 'پروٹین', 'Carbs': 'کاربز', 'Fat': 'چکنائی', 'Water': 'پانی', 'glasses': 'گلاس', 'Steps today': 'آج کے قدم',

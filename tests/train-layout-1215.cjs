@@ -21,7 +21,7 @@ async function open(b, w, h) {
   // A returning everyday client: a programme, 6,420 steps today, one meal logged.
   await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')), now = Date.now(), k = new Date(now - new Date(now).getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
     S.program = { id: 'strengthBuilder', start: now - 20 * 864e5, blockStart: now - 20 * 864e5, block: 1, log: [], days: 4 }; S.profile.weightKg = 80; S.profile.heightCm = 178; S.profile.age = 32; S.profile.dietGoal = 'lose'; S.profile.pain = [];
-    S.food ||= {}; S.food.steps = { ...(S.food.steps || {}), [k]: 6420 }; S.food.log = [...(S.food.log || []), { id: 'tl1', at: now - 3 * 36e5, name: 'Chai', kcal: 140, protein: 4, carbs: 18, fat: 5, meal: 'Breakfast', label: '1 cup' }];
+    S.food ||= {}; S.food.steps = { ...(S.food.steps || {}), [k]: 6420 }; S.food.log = [...(S.food.log || []), { id: 'tl1', at: now - 3 * 36e5, ref: { t: 'dish', id: 'chai' }, opts: { servings: 1 }, fibre: 0, /* 28 Dec 2026: a real logged meal always has its food reference; Nutrition is opened below */ name: 'Chai', kcal: 140, protein: 4, carbs: 18, fat: 5, meal: 'Breakfast', label: '1 cup' }];
     localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(700);
   await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(600);
@@ -37,8 +37,15 @@ const box = (p, s) => p.evaluate(s => { const e = document.querySelector(s); if 
     for (const [name, s] of [['date', '#trainTitle'], ['week', '#trainCal .tcal-strip'], ['figures', '#trainFigs'], ['plan title', '#nextTitle'], ['primary action', '#nextBtn']]) {
       const r = await box(p, s); check(`390×844: ${name} visible without scrolling`, !!r && r.top >= 0 && r.bottom <= 844, JSON.stringify(r)); }
     const figs = await p.innerText('#trainFigs');
-    check('figures: workout state, steps against goal, calories against target', /Workout/i.test(figs) && /6,420 \/ [\d,]+/.test(figs) && /140 \/ [\d,]+ kcal/.test(figs), figs);
-    check('figures: what is left today', /left/.test(figs), figs);
+    // 28 Dec 2026: since 27 Dec (QK: "way too crowded") each of today's figures is said once: steps here with a bar, the
+    // workout on its own card just below, calories on Nutrition. All three are still checked, each where it now is.
+    check('figures: steps against goal', /6,420 \/ [\d,]+/.test(figs), figs);
+    check('today\'s workout state is on its card', await p.isVisible('#nextTitle') && (await p.innerText('#nextTitle')).trim() !== '' && await p.isVisible('#nextBtn'), await p.innerText('#nextCard'));
+    const bar = await p.evaluate(() => { const g = +document.querySelector('#trainFigs').innerText.replace(/,/g, '').match(/6420 \/ (\d+)/)?.[1], i = document.querySelector('#trainFigs .lg-bar-track i'); return { w: parseFloat(i?.style.width), want: Math.min(100, Math.round(6420 / g * 100)) }; });
+    check('figures: the bar shows how far today\'s steps have come', bar.w === bar.want, JSON.stringify(bar));
+    await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(500); const food = (await p.innerText('#foodToday')).replace(/\s+/g, ' ');
+    check('calories eaten and left are on Nutrition', /\b140\b/.test(food) && /kcal/i.test(food) && /left/i.test(food), food);
+    await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);
     check('date line says Today', /Today/.test(await p.innerText('#trainTitle')));
     check('specialist check tools are folded away', !(await p.isVisible('#bodyMapTile')) && !!(await p.$('#trainMore #bodyMapTile')));
     // A past day: eaten only, never today's target; the Today control appears and brings it back.

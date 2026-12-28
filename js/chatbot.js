@@ -468,11 +468,19 @@ const LIFT = {
     `Progress seedhi line mein nahi hoti${n}. Is hafte ek session kar lo, aadat bani rahegi, aur lambe arse mein aadat hi jeetti hai.`,
     `Tum is se mushkil kaam kar chuke ho${n}. Aaj sirf 10 minute ke liye aa jao, bas itna hi kaam hai.`],
 };
-/** { body } when they sound demotivated, else null. o: { name, age, style } */
-export function motivateReply(text, { name = '', age = null, style = 'match', sex = null } = {}) {
+// 28 Dec 2026: the same low day for someone nothing may invite to train (js/motivate.js returnHold): waiting for a person,
+// only listened to, paused, ended or gone. Kind, no training in it, no slang (much of it is gym talk), and help named in a
+// way that is true with nobody connected. Roman Urdu keeps "aap" for everyone.
+const HELP_LINE = { en: 'If it feels heavy, open Help now, or tell me you want to talk to QK.', roman: 'Dil bhaari ho to Help now kholiye, ya mujhe likhiye ke QK se baat karni hai.' };
+const LOW_QUIET = { en: n => `Low days happen to everyone${n}. There is nothing you have to do today, and nothing to catch up on.`, roman: n => `Aise din sab par aate hain${n}. Aaj kuch karna zaroori nahi, aur kuch reh nahi gaya.` };
+/** { body } when they sound demotivated, else null. quiet: returnHold says nothing may invite them to train. o: { name, age, style, held: the activity gate's own words when it has
+ *  training off today, said instead of "just 10 minutes" (27 Dec 2026, client retention brief) } */
+export function motivateReply(text, { name = '', age = null, style = 'match', sex = null, held = '', quiet = false } = {}) {
   const t = String(text || ''); if (!isLow(t) || needsQK(t)) return null;
   const L = langOf(t), lang = L === 'roman' || L === 'ur' ? 'roman' : 'en';
   const n = name ? `, ${name}` : '';
+  if (quiet) return { body: `${held || LOW_QUIET[lang](n)} ${HELP_LINE[lang]}` };
+  if (held) return { body: held };
   const sx = sex === 'male' || sex === 'female' ? sex : null;
   let sl = slang('lift', { lang: lang === 'roman' ? 'roman' : 'en', text: t, style, age, sex: sx });
   const genz = !!sl && isGenZ(age) && lang === 'en' && style !== 'desi' && !CASUAL_RE.test(t);
@@ -579,7 +587,7 @@ export function handoverBody(text, reason, coachName = 'QK', opts = {}) {
 
 /** Muhammad's reply when the server isn't there to answer. { body, topic, forQK } */
 export function offlineReply(text, o = {}) { const r = offlineReply0(text, o); return minorSafe(r, ageFrom(String(text || ''), o.age ?? null), null); }
-function offlineReply0(text, { name = '', coachName = 'QK', last = null, age = null, sex = null, style = 'match', country = null, stage = null } = {}) {
+function offlineReply0(text, { name = '', coachName = 'QK', last = null, age = null, sex = null, style = 'match', country = null, stage = null, held = '', quiet = false } = {}) {
   const t = String(text || ''), co = { country };
   const L0 = langOf(t), lang = L0 === 'roman' || L0 === 'ur' ? 'roman' : 'en';
   const pre = preRoute(t, { age, coachName, country, stage });
@@ -599,7 +607,7 @@ function offlineReply0(text, { name = '', coachName = 'QK', last = null, age = n
   }
   const k = knowledgeReply(t, { reason, last });
   if (k) return { body: k.body, topic: 'why', entry: k.entry };
-  const m = motivateReply(t, { name, age, sex, style });
+  const m = motivateReply(t, { name, age, sex, style, held, quiet });
   if (m) return { body: m.body, topic: 'lift' };
   // "How much pain is ok in rehab?" is about the app, not their own pain: answer it (QK still sees personal pain).
   // Pain gets the rehab answer only when the question is about the app ("how does rehab handle knee pain?"), never their own pain.

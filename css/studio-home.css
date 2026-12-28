@@ -95,3 +95,22 @@ html[data-qk-theme="studio"] .st-clip video { width: 100%; max-height: 240px; bo
   html[data-qk-theme="studio"] .st-day { border-radius: 14px; font-size: 14px; }
 }
 html[data-qk-theme="studio"][dir="rtl"] .st-row { text-align: right; }
+
+/* 27 Dec 2026: the bar above the tabs while training. The set, Log set and "This hurts" are always in reach. */
+html[data-qk-theme="studio"] .st-setbar { position: sticky; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); z-index: 5; gap: 8px; margin: 0; padding: 12px; border: 1px solid var(--st-edge); border-radius: 20px; background: var(--st-surface-2); }
+html[data-qk-theme="studio"] .st-setbar[hidden] { display: none; }
+html[data-qk-theme="studio"] .st-setline { display: flex; justify-content: space-between; gap: 10px; font: 400 14.5px/1.3 var(--st-font); color: var(--st-ivory-2); }
+html[data-qk-theme="studio"] .st-setline b { color: var(--st-ivory); font-weight: 700; }
+html[data-qk-theme="studio"] .st-setline span { flex: none; font-variant-numeric: tabular-nums; }
+html[data-qk-theme="studio"] .st-setbtns { display: flex; gap: 8px; }
+html[data-qk-theme="studio"] .st-setbtns .st-logset { flex: 1 1 auto; width: auto; }
+html[data-qk-theme="studio"] .st-setbtns .st-ghost { flex: none; padding-inline: 14px; }
+html[data-qk-theme="studio"] .st-setbar .st-clip { display: flex; flex-direction: column; gap: 6px; }
+html[data-qk-theme="studio"] #workout #wlList .wl-row { scroll-margin-bottom: 260px; }
+
+/* 27 Dec 2026: Home's first card asks how you feel; the check-in card below keeps the full check-in */
+html[data-qk-theme="studio"] .st-feel { display: grid; gap: 8px; font: 400 14.5px/1.3 var(--st-font); color: var(--st-ivory-2); }
+html[data-qk-theme="studio"] .st-feel > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+html[data-qk-theme="studio"] .st-feel .st-ghost { width: 100%; min-height: 44px; margin: 0; }
+html[data-qk-theme="studio"] #today[data-feel-top] #readyCard :is(.ready-q, .feel) { display: none; }
+html[data-qk-theme="studio"] #today[data-offer-top] #readyOffer { display: none; }

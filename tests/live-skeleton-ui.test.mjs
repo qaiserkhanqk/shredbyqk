@@ -8,7 +8,7 @@ let n = 0, fails = 0;
 const check = (name, ok, extra = '') => { n++; if (!ok) { fails++; console.log('FAIL', name, extra); } };
 const store = () => { const m = {}; return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, m }; };
 globalThis.localStorage = store();
-const { createLiveLayer, nextLayer, LAYER_KEY, STATS_KEY } = await import('../js/live-skeleton-ui.js');
+const { createLiveLayer, nextLayer, openingLayer, savedLayer, LAYER_KEY, STATS_KEY } = await import('../js/live-skeleton-ui.js');
 const manifest = JSON.parse(readFileSync(new URL('../models/skeleton/manifest.json', import.meta.url), 'utf8'));
 const quiet = console.warn, talk = console.log; console.warn = () => {};
 
@@ -48,18 +48,38 @@ async function open(o = {}) {
 }
 /* ---- loading and choosing ---- */
 {
-  const a = await open(); check('the drawing sits between the camera and the corrections', a.pg.els.media.kids.map(x => x.id || x.tag).join() === 'video,liveAnatomy,liveBoneNames,canvas'); check('the button sits on the picture and leaves the bottom row (End set) as it was', !!a.btn() && a.pg.els.actions.kids.length === 2);
+  const a = await open(); check('the drawing sits between the camera and the corrections', a.pg.els.media.kids.map(x => x.id || x.tag).join() === 'video,liveAnatomy,canvas'); check('the button sits on the picture and leaves the bottom row (End set) as it was', !!a.btn() && a.pg.els.actions.kids.length === 2);
   check('nothing shows before a body is followed', a.chip().hidden && !a.L.active && a.log.load === 1);
   a.run(0, 1); check('it shows, with its label', a.L.active && !a.chip().hidden && a.chip().textContent === 'Illustrative anatomy' && a.canvas().style.visibility === 'visible');
   check('muscles are not loaded unless asked', a.log.loadM === 0);
-  a.btn().onclick(); check('next comes Bone names', a.L.layer === 'names'); a.btn().onclick(); check('with no muscle list the button then goes to off', a.L.layer === 'off' && !a.L.active && a.chip().hidden && localStorage.getItem(LAYER_KEY) === 'off'); const d = a.log.draw; a.run(1, 1.3); check('off draws nothing', a.log.draw === d); a.L.destroy();
+  a.btn().onclick(); check('with no muscle list the button goes to off', a.L.layer === 'off' && !a.L.active && a.chip().hidden && savedLayer('workout') === 'off'); const d = a.log.draw; a.run(1, 1.3); check('off draws nothing', a.log.draw === d); a.L.destroy();
   const b = await open(); check('off is remembered, and then nothing is downloaded', b.L.layer === 'off' && b.log.load === 0); b.btn().onclick(); await tick(); check('turning it back on loads it', b.log.load === 1 && b.L.layer === 'skeleton'); b.L.destroy();
-  const c = await open({ opts: { muscles: ['Quads', 'Glutes'] } }); c.btn().onclick(); c.btn().onclick(); await tick(); await tick(); c.run(0, 1);
-  check('Muscles shows the exercise\'s own muscles', c.L.layer === 'muscles' && c.log.loadM === 1 && c.log.targets.groups.main.join() === 'Quads' && c.log.targets.groups.also.join() === 'Glutes');
+  localStorage.setItem(LAYER_KEY, '{}'); const c = await open({ opts: { muscles: ['Quads', 'Glutes'] } }); await tick(); await tick(); c.run(0, 1);
+  check('a workout opens with the exercise\'s own muscles lit', c.L.layer === 'muscles' && c.log.loadM === 1 && c.log.targets.groups.main.join() === 'Quads' && c.log.targets.groups.also.join() === 'Glutes');
   c.L.exercise(['Biceps'], ['humerusL']); check('another exercise clears the picture at once and takes its own muscles', !c.L.active && c.chip().hidden); await tick(); await tick(); c.run(1, 2); check('…', c.L.active && c.log.targets.groups.main.join() === 'Biceps');
-  c.L.exercise([], []); check('an exercise with no muscle list goes back to bones', c.L.layer === 'skeleton'); c.L.destroy(); localStorage.setItem(LAYER_KEY, 'skeleton');
-  const m = await open({ muscleFails: true, opts: { muscles: ['Quads'] } }); m.btn().onclick(); m.btn().onclick(); await tick(); await tick(); m.run(0, 1); check('muscles that cannot load leave the bones', m.L.layer === 'skeleton' && m.L.active && !m.L.failed); m.L.destroy(); localStorage.setItem(LAYER_KEY, 'skeleton');
-  check('the choice goes round', nextLayer('skeleton', true) === 'names' && nextLayer('names', true) === 'muscles' && nextLayer('names', false) === 'off' && nextLayer('muscles', true) === 'off' && nextLayer('off', true) === 'skeleton' && nextLayer('muscles', true, true) === 'focus' && nextLayer('names', false, true) === 'focus' && nextLayer('focus', true, true) === 'off');
+  c.L.exercise([], []); check('an exercise with no muscle list goes back to bones', c.L.layer === 'skeleton'); c.L.exercise(['Quads'], []); check('and the next one with a list lights it again', c.L.layer === 'muscles'); c.L.destroy();
+  const m = await open({ muscleFails: true, opts: { muscles: ['Quads'] } }); await tick(); await tick(); m.run(0, 1); check('muscles that cannot load leave the bones', m.L.layer === 'skeleton' && m.L.active && !m.L.failed); m.L.destroy();
+  check('the choice goes round', nextLayer('skeleton', true) === 'muscles' && nextLayer('skeleton', false) === 'off' && nextLayer('muscles', true) === 'off' && nextLayer('off', true) === 'skeleton' && nextLayer('muscles', true, true) === 'focus' && nextLayer('skeleton', false, true) === 'focus' && nextLayer('focus', true, true) === 'off');
+}
+/* ---- what each department opens on (QK, 27 Dec 2026) ---- */
+{
+  const knee = focusOf({ joints: [23, 25, 27], side: 'R' }), q = { muscles: ['Quads'] };
+  check('a workout opens on the working muscles, or the bones when there is no list', openingLayer('workout', { muscles: true }) === 'muscles' && openingLayer('workout') === 'skeleton');
+  check('a rehab check opens on the injured joint, or the whole skeleton when no side is chosen', openingLayer('rehab', { focus: knee }) === 'focus' && openingLayer('rehab', { focus: focusOf({ joints: [23, 25, 27] }), muscles: true }) === 'skeleton' && openingLayer('rehab') === 'skeleton');
+  check('a set for another part of the body during a rehab plan shows the whole skeleton', openingLayer('rehab', { focus: knee, emph: emphasisFor('elbow') }) === 'skeleton' && openingLayer('rehab', { focus: knee, emph: emphasisFor('knee') }) === 'focus');
+  check('the Performance Lab opens on the skeleton', ['running', 'sport'].every(p => openingLayer(p, { muscles: true, focus: knee }) === 'skeleton'));
+  localStorage.setItem(LAYER_KEY, '{}'); const a = await open({ opts: q }); a.btn().onclick(); a.L.destroy();
+  check('a pick is kept for its own department only', savedLayer('workout') === 'off' && savedLayer('rehab') === null && savedLayer('sport') === null);
+  const b = await open({ opts: { path: 'sport' } }); check('so turning it off in a workout leaves the Performance Lab on', b.L.layer === 'skeleton'); b.L.destroy();
+  localStorage.setItem(LAYER_KEY, 'off'); const c = await open({ opts: { ...q, path: 'rehab' } }); check('someone who had it off before this change still has it off everywhere', c.L.layer === 'off' && savedLayer('workout') === 'off'); c.btn().onclick(); check('and turning it on in one place leaves the others off', savedLayer('rehab') === 'skeleton' && savedLayer('workout') === 'off'); c.L.destroy();
+  let bad = 0; for (const v of ['names', 'skeleton', '{', 'null', '7', '{"workout":"names"}', '{"workout":7}']) { localStorage.setItem(LAYER_KEY, v); const x = await open({ opts: q }); if (x.L.layer !== 'muscles') bad++; x.btn().onclick(); if (savedLayer('workout') !== 'off') bad++; x.L.destroy(); } check('an old or broken saved word means the opening view', bad === 0, bad);
+  localStorage.setItem(LAYER_KEY, '{}');
+}
+{
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), css = readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8'), view = html.slice(html.indexOf('id="viewport"'), html.indexOf('id="liveTags"'));
+  check('the small labels sit under the picture, not on the body', view.length > 100 && !view.includes('privacy-chip') && /id="liveTags"><div class="privacy-chip"/.test(html));
+  check('the rep line and the depth line each have a full row, so a rep never shrinks the picture', /\.rep-line \{[^}]*flex: 0 0 100%/.test(css) && /\.meter \.depth-meter \{ flex: 0 0 100%/.test(css));
+  check('the tracking line goes once the person is found', /\.track-chip\.on \{ visibility: hidden; \}/.test(css));
 }
 /* ---- clearing ---- */
 {
@@ -69,7 +89,7 @@ async function open(o = {}) {
   a.run(6, 7); a.pg.doc.hidden = true; a.pg.doc.fire('visibilitychange'); check('app in the background: cleared', !a.L.active); a.pg.doc.hidden = false;
   a.run(7.5, 8.6); const wide = { w: 1280, h: 720, f: 1.4 }; a.L.push(film(MOVES.squat(8.6), wide), 9600, wide); check('phone turned: cleared, and it learns the picture again', !a.L.active);
   const lowVis = { ...CAM, vis: Object.fromEntries([11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28].map(i => [i, 0.2])) }; a.run(10, 11); const on = a.L.active; a.L.push(film(MOVES.squat(11), lowVis), 12000, CAM); check('the body lost: cleared on that frame', on && !a.L.active);
-  const nodes = a.pg.els.media.kids.length; a.L.destroy(); a.L.destroy(); check('closing takes everything away', nodes === 4 && a.pg.els.media.kids.length === 2 && a.pg.els.actions.kids.length === 2 && !a.pg.els.viewport.kids.length && a.log.destroy === 1 && a.pg.doc.on.visibilitychange.size === 0);
+  const nodes = a.pg.els.media.kids.length; a.L.destroy(); a.L.destroy(); check('closing takes everything away', nodes === 3 && a.pg.els.media.kids.length === 2 && a.pg.els.actions.kids.length === 2 && !a.pg.els.viewport.kids.length && a.log.destroy === 1 && a.pg.doc.on.visibilitychange.size === 0);
   a.L.push(film(MOVES.squat(1), CAM), 20000, CAM); a.L.clear(); a.L.exercise(['Quads']); check('late calls after closing do nothing', !a.L.active);
   const s = JSON.parse(localStorage.getItem(STATS_KEY)); check('what is kept is numbers about speed only: no points, no picture', s.lagMs.median > 0 && s.drawn > 0 && !/"x"|landmark|px/.test(JSON.stringify(s)));
 }
@@ -102,8 +122,8 @@ console.warn = quiet;
 {
   const at = (joints, side) => focusOf({ joints, side })?.spot; check('the focus sits on the chosen side\'s own joint', at([11, 13, 23], 'R').at.join() === 'shoulderR' && at([23, 25, 27], 'L').at.join() === 'kneeL' && at([11, 23, 25], 'R').at.join() === 'hipR' && at([25, 27], 'L').at.join() === 'ankleL' && !at([23, 25, 27], 'R').near.some(n => /L$/.test(n)));
   check('no side chosen: no focus on a limb; the back needs none', at([23, 25, 27], null) === null && at([11, 23], null).at.join() === 'L1,L5' && focusOfArea('Knee', null).spot === null && focusOfArea('Shoulder', 'L').spot.at.join() === 'shoulderL' && focusOfArea('Neck', 'L') === null);
-  localStorage.setItem(LAYER_KEY, 'focus'); const w = await open(); check('a kept Focus choice means the whole body where there is no region', w.L.layer === 'skeleton'); w.L.destroy();
-  localStorage.setItem(LAYER_KEY, 'focus'); const o = await open({ opts: { path: 'rehab', focus: focusOf({ joints: [11, 13, 23], side: 'R' }) } }), mv = k => MOVES.raiseR(k), read = () => +/at ([\d.]+)px/.exec(o.canvas().style.maskImage || '')?.[1];
+  localStorage.setItem(LAYER_KEY, '{"workout":"focus"}'); const w = await open(); check('a kept Focus choice means the whole body where there is no region', w.L.layer === 'skeleton'); w.L.destroy();
+  localStorage.setItem(LAYER_KEY, '{}'); const o = await open({ opts: { path: 'rehab', focus: focusOf({ joints: [11, 13, 23], side: 'R' }) } }), mv = k => MOVES.raiseR(k), read = () => +/at ([\d.]+)px/.exec(o.canvas().style.maskImage || '')?.[1];
   o.run(0, 1, mv); const x0 = read(); check('the window is round, soft, and shows the chosen side only', /radial-gradient/.test(o.canvas().style.maskImage) && o.log.only.includes('humerusR') && !o.log.only.includes('humerusL') && !o.log.only.includes('femurR'));
   o.run(1, 2, k => ({ ...MOVES.raiseR(k) }), 30, { ...CAM, shift: 0 }); check('it stays on the shoulder while the arm goes up', Math.abs(read() - x0) < 25, `${x0} ${read()}`);
   const d = o.log.draw; o.run(2, 2.5, mv, 30, { ...CAM, vis: { 12: 0.1, 14: 0.1, 16: 0.1 } }); check('a joint that is not seen has no window at all', o.log.draw - d < 3 && o.canvas().style.visibility === 'hidden', o.log.draw - d); o.L.destroy(); localStorage.setItem(LAYER_KEY, 'skeleton');

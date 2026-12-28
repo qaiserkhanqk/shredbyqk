@@ -150,3 +150,67 @@ someone train who should see a doctor. Written by an AI; no Urdu-speaking person
 | Nothing is lost. It carries on. | کچھ ضائع نہیں ہوا۔ ریڈنگ جاری رہے گی۔ | |
 | No pulse yet. Press more lightly, and rest your hand. | ابھی نبض نہیں ملی۔ انگلی ہلکی رکھیں اور ہاتھ کو سہارا دیں۔ | |
 | Shaky hands? Rest them in your lap. | ہاتھ کانپتے ہیں؟ انہیں گود میں رکھ لیں۔ | |
+| Heart rate · 30 seconds | دل کی دھڑکن · 30 سیکنڈ | |
+| HRV · 1 minute | HRV · 1 منٹ | |
+| HRV · 2 minutes | HRV · 2 منٹ | |
+| Nearly done. | بس ہو گیا۔ | |
+| Can't get a reading? Tap along with your pulse instead | ریڈنگ نہیں مل رہی؟ اس کے بجائے اپنی نبض کے ساتھ ٹیپ کریں | |
+| No reading this time | اس بار ریڈنگ نہیں ملی | |
+| No picture from the camera | کیمرے سے تصویر نہیں آ رہی | |
+| The camera started but sent no picture. Close any other app using the camera, then try again. | کیمرا چلا لیکن تصویر نہیں آئی۔ کیمرا استعمال کرنے والی دوسری ایپ بند کریں، پھر دوبارہ کوشش کریں۔ | |
+| The camera isn't available. Allow camera access for this app in Settings, then try again. | کیمرا دستیاب نہیں۔ سیٹنگز میں اس ایپ کو کیمرے کی اجازت دیں، پھر دوبارہ کوشش کریں۔ | |
+| No clear pulse. | نبض صاف نہیں ملی۔ | |
+| No clear pulse. Cover the flash and the lens beside it completely, and press gently. | نبض صاف نہیں ملی۔ لائٹ اور اس کے ساتھ والے کیمرے کو پوری طرح ڈھانپیں اور ہلکا دبائیں۔ | |
+| Your hand is moving too much to read. Rest it on a table or your lap. | ہاتھ زیادہ ہل رہا ہے، اس لیے ریڈنگ نہیں ہو سکی۔ ہاتھ میز پر یا گود میں رکھیں۔ | |
+| This reading was too uneven to give one number. Sit still, rest your hand on a table and try again. | یہ ریڈنگ اتنی یکساں نہیں تھی کہ ایک نمبر دیا جا سکے۔ آرام سے بیٹھیں، ہاتھ میز پر رکھیں اور دوبارہ کوشش کریں۔ | |
+| No steady pulse this time. Rest your hand on a table and try again. | اس بار نبض یکساں نہیں ملی۔ ہاتھ میز پر رکھیں اور دوبارہ کوشش کریں۔ | |
+| Not enough clear beats. Keep your fingertip still on the camera for the whole minute. | کافی دھڑکنیں صاف نہیں ملیں۔ پورا ایک منٹ انگلی کیمرے پر بغیر ہلائے رکھیں۔ | |
+| Too many irregular beats in this reading. Sit still and try again. | اس ریڈنگ میں بہت سی دھڑکنیں بے ترتیب تھیں۔ آرام سے بیٹھیں اور دوبارہ کوشش کریں۔ | |
+| Recording too short. | ریکارڈنگ بہت مختصر تھی۔ | |
+| The signal was too noisy. Keep your hand still and try again. | سگنل صاف نہیں تھا۔ ہاتھ نہ ہلائیں اور دوبارہ کوشش کریں۔ | |
+| Looking for your fingertip. Cover {}. | آپ کی انگلی تلاش کی جا رہی ہے۔ {} کو ڈھانپیں۔ | |
+| the flash and the lens beside it | لائٹ اور اس کے ساتھ والے کیمرے | |
+| the whole lens of the back camera | پیچھے والے کیمرے کے پورے لینز | |
+| Finger detected. Keep it there and stay still. | انگلی مل گئی۔ اسے وہیں رکھیں اور نہ ہلیں۔ | |
+| Your finger is moving. Rest your hand and the phone on a table, lay your fingertip lightly over {} and keep still. | آپ کی انگلی ہل رہی ہے۔ ہاتھ اور فون میز پر رکھیں، انگلی کا سرا {} پر ہلکا سا رکھیں اور نہ ہلائیں۔ | |
+| Too dark: your finger is on a lens the app doesn't use, or isn't over the flash. Slide it slowly across the lenses until the bar fills and your fingertip glows red. | اندھیرا ہے: انگلی کسی دوسرے کیمرے پر ہے یا لائٹ پر نہیں ہے۔ انگلی کو کیمروں پر آہستہ آہستہ سرکائیں، جب تک انگلی سرخ نہ چمکے۔ | |
+| Too dark. Face a bright lamp or window so light shines through your fingertip. | اندھیرا ہے۔ تیز لیمپ یا کھڑکی کی طرف رخ کریں تاکہ روشنی انگلی سے گزرے۔ | |
+| Too bright: light is getting round your fingertip. Cover {} completely, rest your finger lightly (don't press hard) and hold still. | روشنی زیادہ ہے: انگلی کے ارد گرد سے روشنی آ رہی ہے۔ {} کو پوری طرح ڈھانپیں، انگلی ہلکی رکھیں (زور سے نہ دبائیں) اور نہ ہلائیں۔ | |
+| No fingertip found. Cover {} with the pad of one finger. | انگلی نہیں ملی۔ ایک انگلی کے نرم حصے سے {} کو ڈھانپیں۔ | |
+| This phone's browser can't switch the flash on. Face a lamp or window so light shines through your fingertip. | اس فون کا براؤزر لائٹ نہیں جلا سکتا۔ لیمپ یا کھڑکی کی طرف رخ کریں تاکہ روشنی انگلی سے گزرے۔ | |
+| An estimate for your own tracking, not a medical reading. | یہ آپ کے اپنے ریکارڈ کے لیے ایک اندازہ ہے، طبی ریڈنگ نہیں۔ | |
+| From the first {} seconds, before your finger came off. | یہ انگلی ہٹنے سے پہلے کے پہلے {} سیکنڈ سے ہے۔ | |
+| HRV estimate (RMSSD), heart rate about {} bpm. | HRV کا اندازہ (RMSSD)، دل کی دھڑکن تقریباً {} فی منٹ۔ | |
+| RMSSD: how much the gap between heartbeats varies. | RMSSD: دھڑکنوں کے درمیان وقفہ کتنا بدلتا ہے۔ | |
+| Higher usually means better recovered. | زیادہ ہونے کا مطلب عموماً بہتر ریکوری ہے۔ | |
+| Compare with your own readings. | اپنی ہی پچھلی ریڈنگز سے موازنہ کریں۔ | |
+| Not a medical reading. | یہ طبی ریڈنگ نہیں ہے۔ | |
+| Try again | دوبارہ کوشش کریں | |
+| Heart rate estimate from your fingertip, for your own tracking. | انگلی سے دل کی دھڑکن کا اندازہ، آپ کے اپنے ریکارڈ کے لیے۔ | |
+| Heart rate about {} bpm (an estimate). | دل کی دھڑکن تقریباً {} فی منٹ (ایک اندازہ)۔ | |
+| HRV not shown: it needs the camera at 60 frames a second, and it ran at {} here, which would make HRV read too high. | HRV نہیں دکھائی گئی: اس کے لیے کیمرے کو ایک سیکنڈ میں 60 تصویریں لینی ہوتی ہیں، یہاں {} لیں، جس سے HRV اصل سے زیادہ آتی۔ | |
+| Heart rate is fine at this speed. | اس رفتار پر دل کی دھڑکن ٹھیک پڑھی جاتی ہے۔ | |
+| HRV not shown: HRV needs a full minute of steady signal, and this reading had {} seconds. | HRV نہیں دکھائی گئی: اس کے لیے پورے ایک منٹ کا یکساں سگنل چاہیے، اس ریڈنگ میں {} سیکنڈ تھے۔ | |
+| HRV not shown: your hand was shaking, which blurs the tiny gaps HRV is made from. | HRV نہیں دکھائی گئی: ہاتھ کانپ رہا تھا، جس سے دھڑکنوں کے چھوٹے وقفے صاف نہیں رہتے۔ | |
+| The heart rate is fine. | دل کی دھڑکن ٹھیک پڑھی گئی ہے۔ | |
+| HRV not shown: HRV needs a full steady minute. | HRV نہیں دکھائی گئی: اس کے لیے پورا ایک منٹ یکساں سگنل چاہیے۔ | |
+| Rest your hand on a table next time. | اگلی بار ہاتھ میز پر رکھیں۔ | |
+| HRV not shown: the signal wasn't steady enough for the whole minute. | HRV نہیں دکھائی گئی: پورے منٹ میں سگنل کافی یکساں نہیں تھا۔ | |
+| Rest your hand on a table and try again. | ہاتھ میز پر رکھیں اور دوبارہ کوشش کریں۔ | |
+| Corrected using {} chest-strap comparisons (camera read {} ms). | سینے والی پٹی سے {} موازنوں کی مدد سے درست کیا گیا (کیمرے کی ریڈنگ {} ms تھی)۔ | |
+| Reading quality: good. | ریڈنگ کا معیار: اچھا۔ | |
+| Reading quality: fair. | ریڈنگ کا معیار: درمیانہ۔ | |
+| Reading quality: poor. | ریڈنگ کا معیار: کمزور۔ | |
+| Camera timing noise is about half the reading or more. | کیمرے کے وقت کی غلطی ریڈنگ کے تقریباً آدھے یا اس سے زیادہ کے برابر ہے۔ | |
+| Camera timing noise is a large part of this reading. | اس ریڈنگ کا بڑا حصہ کیمرے کے وقت کی غلطی ہے۔ | |
+| Camera timing noise is a large part of this reading; filmed at {} frames a second; 100+ times each beat more closely. | اس ریڈنگ کا بڑا حصہ کیمرے کے وقت کی غلطی ہے؛ ایک سیکنڈ میں {} تصویریں لی گئیں؛ 100 یا زیادہ ہوں تو ہر دھڑکن کا وقت بہتر ملتا ہے۔ | |
+| Filmed at {} frames a second; 100+ times each beat more closely. | ایک سیکنڈ میں {} تصویریں لی گئیں؛ 100 یا زیادہ ہوں تو ہر دھڑکن کا وقت بہتر ملتا ہے۔ | |
+| Use this as a guide. | اسے ایک رہنما اندازہ سمجھیں۔ | |
+| Use this as a rough guide only, not a number to track. | اسے صرف موٹا اندازہ سمجھیں، ریکارڈ رکھنے کا عدد نہیں۔ | |
+| Rest your hand on a table, keep your fingertip still over the lens and light, and try again. | ہاتھ میز پر رکھیں، انگلی کیمرے اور لائٹ پر بغیر ہلائے رکھیں اور دوبارہ کوشش کریں۔ | |
+
+## Added 27 Dec 2026: live face and scalp scanners
+
+113 lines in `js/ur-cards-dict.js`, under the heading "Live face and scalp scanners". Written by the build helper.
+**No native Urdu reader has read them.** Please look first at the three scalp warning signs ("A bald patch or spot",
+"Hair suddenly coming out in handfuls", "A sore, burning, red or thickly scaling scalp") and at the spoken directions.

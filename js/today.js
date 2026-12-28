@@ -89,7 +89,7 @@ export function nextStep(s) {
   };
   if (gym) return {
     kind: 'workout', eyebrow: s.readiness === 'adjust' ? 'Today · go a bit lighter' : 'Today\'s workout', title: s.workout.name,
-    sub: s.readiness === 'adjust' ? `Do about two-thirds of the sets today. ${s.workout.count} exercises.` : `${s.workout.count} exercises · about ${s.workout.minutes} minutes. The app checks your form.`,
+    sub: s.readiness === 'adjust' ? `Do about two-thirds of the sets today. ${s.workout.count} exercises.` : `${s.workout.count} exercises · ${s.workout.minutes} min`,
     cta: 'Start workout',
   };
   // 27 Dec 2026: the day they play another sport is not a rest day, and a switched plan starts tomorrow, as it said.

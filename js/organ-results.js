@@ -5,6 +5,7 @@
 //   • No organ score, colour, age or "healthy". Nothing saved means nothing is known.
 //   • Two results are compared only when the units match and both numbers are exact; otherwise the reason is given.
 import { ORGAN_ASSETS, ORGAN_FLAGS, RESULT_LINKS, canShow, savedOrganEntries } from './organs.js';
+import { marker, show } from './bloods.js';
 import { bloodRecord, correctionsOf } from './health-record.js';
 
 /** Why each test is listed under its organs. For reviewers: never shown to a member. No clinician has reviewed it yet. */
@@ -20,6 +21,8 @@ export const ORGANS = Object.freeze([
   { id: 'thyroid', does: 'Helps set how fast your body uses energy.' }, { id: 'brain', does: 'Runs movement, thought and sleep.' },
 ].map(o => Object.freeze({ ...o, name: ORGAN_ASSETS[o.id].name, linked: Object.values(RESULT_LINKS).some(l => l.organs.includes(o.id)) })));
 
+/** The saved lab limits in the result's own unit (28 Dec 2026: they were shown in the stored one). */
+const limits = (g, id, unit) => { const m = marker(id), f = x => (x == null ? null : show(m, unit, x)); return g && m ? { ...g, lo: f(g.lo), hi: f(g.hi) } : g; };
 /** Are two points of one test comparable? '' when they are, else the reason. */
 const cannot = (a, b) => (a.q || b.q ? 'inexact' : a.unit !== b.unit ? 'unit' : a.date === b.date ? 'same-day' : '');
 /**
@@ -32,7 +35,7 @@ export function organResults(organ, S, { now = Date.now(), flags = ORGAN_FLAGS }
   const log = S?.longevity?.bloods, by = new Map();
   for (const { entry, row } of savedOrganEntries(organ, log, { now })) {
     const r = bloodRecord(entry, { S, log }); if (!r) continue;
-    const point = Object.freeze({ resultId: entry.resultId || null, value: row.value, unit: row.unit, q: row.q, date: row.date, time: r.time, at: entry.at, source: row.source, range: r.units.range, corrections: correctionsOf(entry, log) });
+    const point = Object.freeze({ resultId: entry.resultId || null, value: row.value, unit: row.unit, q: row.q, date: row.date, time: r.time, at: entry.at, source: row.source, range: limits(r.units.range, entry.id, row.unit), corrections: correctionsOf(entry, log) });
     if (!by.has(entry.id)) by.set(entry.id, []); by.get(entry.id).push(point);
   }
   const tests = [...by].map(([id, xs]) => {

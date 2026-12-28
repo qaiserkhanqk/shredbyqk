@@ -1,11 +1,10 @@
-// Face scan screen (Longevity > Skin > Scan face). QK final brief §5, 19 Dec 2026.
-// Flow: Scan face → the camera opens (permission asked here, in context) → one live instruction at a time → progress
-// counts only usable, non-repeated frames → at least three frames are combined (js/skinscan.js) → a poor scan gives one
-// reason and Retake, and nothing else → a good scan shows your own capture with subtle zone outlines, a toggle to the
-// original, tap a zone for one observation, its limit and one safe next step → Save, Discard or Retake. Nothing is kept
-// unless the person taps Save; keeping the photo is a separate tick at that moment.
-// Also on this screen: skin-type questions (your answers only, never the camera), routine and ingredient suggestions
-// from saved scans, patterns, the ingredient checker, "see a doctor" questions and the scan history with delete.
+// Face scanner (Longevity > Skin > Scan face). Rebuilt 27 Dec 2026 as a live scanner (QK: "it should be a scanner").
+// Flow: the camera opens full screen, already scanning → one short instruction at a time → the mesh follows the face and
+// each view (redness, dark spots, shine, texture) lights up on the live picture where it was really read → it finishes by
+// itself → the member's own frame with up to three areas to work on → tap one for an illustrated layer → My routine.
+// A scan is still several looks combined by js/skinscan.js; a poor one gives one reason and Retake and saves nothing.
+// Nothing is kept unless the person taps Save; keeping the photo is a separate tick. Everything else that used to fill
+// this screen (skin type, ingredients, patterns, history) sits behind one "More".
 // Everything runs on the phone. Numbers are stored in S.skinCheck; a photo only if ticked at Save, in IndexedDB
 // 'shred_skin' (wiped by "Delete all my data", never in the backup file).
 import * as K from './skincheck.js';
@@ -18,13 +17,16 @@ import * as CMP from './skin-compare.js'; // 23 Dec 2026: one guard for every ph
 import { fallbackHTML } from './skin-entry.js'; // 23 Dec 2026: an unreadable scan never reassures; Log manually and Get help beside Retake
 import { evidenceCard, sponsoredSlot, productsFor } from './beauty/evidence.js';
 import { provider } from './skinface.js';
+import * as FX from './skinfx.js';
+import { showLayer, WHERE } from './skinlayers.js';
 import { planHTML, holdActivity } from './longevity-plan.js';
 import { guideHTML, thenNow, thenNowHTML } from './photo-guide.js'; // 23 Dec 2026: the written photo guide and the then-and-now view
 
 let X = null, cam = null, scan = null, stopper = null;
 // pending: a good scan waiting for Save / Discard ({ outcome, canvas, at }); poor: { text } of a failed scan;
-// viewing: a saved check opened from History; view: 'zones' | 'original'; manual: camera unavailable.
-let pending = null, poor = null, viewing = null, view = 'zones', manual = null, zoneOpen = null;
+// viewing: a saved check opened from History; view: 'all' | a view id | 'photo'; manual: camera unavailable;
+// areaOpen: the area whose illustrated layer is open; block: that 3D drawing.
+let pending = null, poor = null, viewing = null, view = 'all', manual = null, areaOpen = null, block = null;
 // 19 Dec 2026 (journey brief, additional paths): the "keep the photo" box is drawn again on every zone tap, overlay
 // switch, Back and retry, and used to be redrawn from the saved default, so an untick could silently come back ticked.
 // keepNow is this capture's own answer (null = not touched yet). An untick is also saved as the default at once, so an
@@ -56,22 +58,22 @@ export function initSkinCheck(x) {
 export function leaveSkinCheck() {
   stopScan();
   dropPending();
-  poor = null; viewing = null; manual = null; zoneOpen = null; view = 'zones';
+  closeArea(); poor = null; viewing = null; manual = null; view = 'all';
   P.wipeVisuals({ canvases: [$('#scCanvas')] });
   const r = $('#scResult'); if (r) { r.innerHTML = ''; r.hidden = true; }
 }
-function dropPending() { if (pending) P.wipeVisuals({ canvases: [pending.canvas] }); pending = null; }
+function dropPending() { if (pending) P.wipeVisuals({ canvases: [pending.canvas, ...Object.values(pending.pics || {})] }); pending = null; }
+function closeArea() { block?.stop(); block = null; areaOpen = null; const s = $('#scLayer'); if (s) { s.hidden = true; s.innerHTML = ''; } }
 
 /* ---------- Render ---------- */
 export async function renderSkinCheck() {
   const s = st(), minor = BP.isMinor(X.S), last = saved().slice(-1)[0];
-  $('#scIntro').innerHTML = `<div class="card-head"><b>Scan face</b><span class="muted small">on this phone</span></div>
-    <p class="small" id="scLast" style="margin:0">${last ? `Last scan ${day(last.at)}: ${esc(SC.resultLines(last.zones)[0])}` : 'No saved scans yet.'}</p>
-    <button class="cta" type="button" data-sc="front" id="scStart">Scan face</button>
-    <p class="muted small" style="margin:0">Your camera opens next. Frames are checked on this phone and cleared when you leave. Nothing is kept unless you tap Save.</p>
-    <div class="btn-row sc-links"><button type="button" class="linkbtn small" data-sc="back">Use the back camera</button><button type="button" class="linkbtn small" data-go="skinroutine">Routine</button><button type="button" class="linkbtn small" data-sc="history">History</button></div>
-    ${guideHTML('face')}
-    ${minor ? '<p class="small plan-short" style="margin:0">You are under 18: the questions and routine tips are for you too. Check any product with a parent or carer before you buy or use it.</p>' : ''}`;
+  $('#scIntro').innerHTML = `<button class="cta" type="button" data-sc="front" id="scStart">Scan face</button>
+    <p class="muted small" id="scLast" style="margin:0">${last ? `Last scan ${day(last.at)}` : 'No saved scans yet.'}</p>
+    <p class="muted small" style="margin:0">Pictures stay on this phone.</p>
+    ${minor ? '<p class="small plan-short" style="margin:0">Under 18: check any product with a parent or carer.</p>' : ''}`;
+  $('#scIntro').hidden = !!(pending || viewing || poor || manual);
+  $('#scGuide').innerHTML = `${guideHTML('face')}<button type="button" class="linkbtn small" data-sc="back">Use the back camera</button>`;
   $('#scCam').hidden = !scan;
   renderResult(); renderType(); renderRecs(); renderWorry(); renderIngr(); renderHistory();
   await renderPatterns();
@@ -100,52 +102,53 @@ function renderResult() {
   const item = pending ? { zones: pending.outcome.zones, withheld: pending.outcome.withheld, at: pending.at, light: pending.outcome.light } : viewing;
   if (!item) { el.hidden = true; el.innerHTML = ''; return; }
   el.hidden = false;
-  const zonesShown = K.ZONES.filter(z => item.zones[z.id]?.scores), withheldZones = K.ZONES.filter(z => !item.zones[z.id]?.scores);
-  el.innerHTML = `<div class="card-head"><b>${pending ? 'Your scan' : `Scan of ${day(item.at)}`}</b><span class="muted small">${pending ? 'Not saved yet' : 'Saved on this phone'}</span></div>
-    <div class="sc-map"><canvas id="scCanvas" aria-label="Your scan. Tap a zone to see what it shows."></canvas><p class="muted small" id="scNoPhoto" hidden style="margin:0">Photo not kept: numbers only.</p></div>
-    <div class="chip-wrap" id="scView" role="group" aria-label="Picture"><button type="button" class="chip ${view === 'zones' ? 'on' : ''}" data-sc="view" data-view="zones" aria-pressed="${view === 'zones'}">Zones</button><button type="button" class="chip ${view === 'original' ? 'on' : ''}" data-sc="view" data-view="original" aria-pressed="${view === 'original'}">Original</button></div>
-    <div class="stack" id="scSummary" style="gap:2px">${SC.resultLines(item.zones).map(l => `<p class="small" style="margin:0">${esc(l)}</p>`).join('')}</div>
-    <div id="scZone" class="stack" style="gap:4px"><div class="chip-wrap">${zonesShown.map(z => `<button type="button" class="chip ${zoneOpen === z.id ? 'on' : ''}" data-zone="${z.id}">${esc(z.label)}</button>`).join('')}</div>
-      ${withheldZones.length ? `<p class="muted small" style="margin:0">Not shown (not steady across the frames): ${esc(withheldZones.map(z => z.label).join(', '))}.</p>` : ''}
-      <div id="scZoneDetail" class="stack" style="gap:2px"></div></div>
-    <div class="stack" id="scTrend" style="gap:2px">${compareHTML(item)}</div>
-    <p class="muted small" id="scLimit" style="margin:0">${esc(SC.SCAN_LIMIT)}</p>
-    ${pending ? `<label class="check small"><input type="checkbox" id="scKeepNow" ${keepChecked() ? 'checked' : ''}> Also keep the photo on this phone</label>
-      <div class="btn-row"><button type="button" class="cta" data-sc="save" id="scSave">Save</button><button type="button" class="ghost" data-sc="discard">Discard</button><button type="button" class="ghost" data-sc="front">Retake</button></div>`
-      : `<div class="btn-row"><button type="button" class="ghost" data-sc="close">Close</button><button type="button" class="linkbtn del" data-sc="del" data-id="${item.id}">Delete this scan</button></div>`}`;
-  if (zoneOpen) showZone(zoneOpen);
+  const areas = SC.workAreas(item.zones), prev = fairBefore(item), un = SC.unreadViews(item.zones), on = SC.VIEWS.filter(v => !un.includes(v)), pic = !!pending;
+  el.innerHTML = `<div class="sc-map"><canvas id="scCanvas" aria-label="Your scan"></canvas><p class="muted small" id="scNoPhoto" hidden style="margin:0">Photo not kept.</p>
+      ${pic ? `<div class="sc-views" id="scView" role="group" aria-label="Views">${[{ id: 'photo', label: 'Photo' }, { id: 'all', label: 'All' }, ...on].map(v => `<button type="button" class="chip ${view === v.id ? 'on' : ''}" data-sc="view" data-view="${v.id}" aria-pressed="${view === v.id}">${FX.TINT[v.id] ? `<i style="background:rgb(${FX.TINT[v.id]})"></i>` : ''}${esc(v.label)}</button>`).join('')}</div>` : ''}</div>
+    <div class="card-head"><b>${areas.length ? 'Areas to work on' : 'Nothing stood out'}</b><span class="muted small">${pending ? '' : day(item.at)}</span></div>
+    <div class="sc-areas" id="scSummary">${areas.map(a => areaHTML(a, prev, item)).join('')}</div>
+    ${un.length ? `<p class="muted small" id="scUnread" style="margin:0">Not read in this light: ${esc(un.map(v => v.label.toLowerCase()).join(', '))}.</p>` : ''}
+    <button type="button" class="cta" data-sc="routine" id="scRoutine">My routine</button>
+    ${pending ? `<div class="btn-row"><button type="button" class="ghost" data-sc="save" id="scSave">Save</button><button type="button" class="ghost" data-sc="front" id="scRetake2">Scan again</button><button type="button" class="ghost" data-sc="discard">Discard</button></div>
+      <label class="check small"><input type="checkbox" id="scKeepNow" ${keepChecked() ? 'checked' : ''}> Keep the photo too</label>`
+      : `<div class="btn-row"><button type="button" class="ghost" data-sc="close">Close</button><button type="button" class="linkbtn del" data-sc="del" data-id="${item.id}">Delete this scan</button></div>`}
+    <p class="muted small" id="scLimit" style="margin:0">Skin surface only. Worried about a spot? <button type="button" class="linkbtn small" data-sc="worry">Check here</button></p>`;
   drawMap(item);
 }
-// Same-view comparison: only with an earlier saved scan in similar light, dated.
-function compareHTML(cur) {
+const RING = 2 * Math.PI * 19;
+function areaHTML(a, prev, item) {
+  const was = prev ? SC.groupValue(prev.zones, a.group, a.sign) : null;
+  const ch = was == null || !K.signComparable(a.sign, prev.zones, item.zones) ? '' : { 'less visible': 'Less than before', 'more visible': 'More than before', 'about the same': 'Same as before' }[K.changeWord(a.sign, a.value - was, prev.zones, item.zones)];
+  return `<button type="button" class="sc-area" data-area="${a.sign}" data-group="${a.group}" aria-label="${esc(`${a.name}, ${a.where.toLowerCase()}: ${a.word.toLowerCase()}`)}">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" class="sc-ring0"/><circle cx="24" cy="24" r="19" class="sc-ring1" style="stroke:rgb(${FX.TINT[a.sign]});stroke-dasharray:${(RING * a.value / 100).toFixed(1)} ${RING.toFixed(1)}"/></svg>
+    <b>${esc(a.name)}</b><span class="muted small">${esc(a.where)}</span><span class="small sc-word">${esc(a.word)}</span>${ch ? `<span class="muted small sc-was">${ch}</span>` : ''}</button>`;
+}
+/** The last saved scan that is fair to compare with (similar light, camera and coverings), or null. */
+function fairBefore(cur) {
   const prev = SC.comparableBefore(st().checks, cur.id ? cur : { ...cur, at: cur.at || Date.now() });
-  if (!prev) return '<p class="muted small" style="margin:0">No earlier saved scan in similar light to compare with.</p>';
-  const fair = CMP.comparable(CMP.fromFace(prev), CMP.fromFace(cur)); // camera, phone, make-up and filters, where recorded
-  if (!fair.ok) return CMP.blockedHTML(fair.reasons, { id: 'scCmpBlocked', retake: 'data-sc="front"', pick: 'data-sc="history"' });
-  const a = K.faceScores(prev.zones), b = K.faceScores(cur.zones);
-  const rows = K.SIGNS.filter(s => !s.counted && a[s.id] != null && b[s.id] != null && K.signComparable(s.id, prev.zones, cur.zones)).map(s => { const d = b[s.id] - a[s.id]; return `${s.label} ${K.changeWord(s.id, d, prev.zones, cur.zones)}`; });
-  return `<p class="small" style="margin:0">Against ${day(prev.at)} (similar light): ${esc(rows.join(', ') || 'nothing to compare')}.</p><p class="muted small" style="margin:0">Light, angle and camera move these too; under 8 points counts as about the same.</p>`;
+  return prev && CMP.comparable(CMP.fromFace(prev), CMP.fromFace(cur)).ok ? prev : null;
+}
+/** One area: the illustrated layer it usually sits in. Never drawn on or beside the member's own picture. */
+function openArea(sign, group) {
+  closeArea(); const w = WHERE[sign], a = SC.VIEWS.find(v => v.id === sign), G = SC.groupById(group), el = $('#scLayer'); if (!w || !a || !el) return;
+  areaOpen = sign; el.hidden = false;
+  el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(a.label)}"><div class="card-head"><b>${esc(a.label)} · ${esc(G?.label || '')}</b><button type="button" class="linkbtn" data-sc="layerClose" id="scLayerClose">Close</button></div>
+    <div id="scBlock"></div><p style="margin:0"><b>${esc(w.layer)}</b> <span class="muted">${esc(w.line)}</span></p><p class="muted small" style="margin:0" id="scBlockNote">Drawing of typical skin, not yours.</p></div>`;
+  block = showLayer($('#scBlock'), sign); $('#scLayerClose')?.focus?.();
 }
 async function drawMap(item) {
   const cv = $('#scCanvas'); if (!cv) return;
-  let img = pending ? pending.canvas : null, polys = pending ? pending.outcome.polygons : item.polygons, bm = null;
+  let img = pending ? pending.canvas : null, bm = null;
   if (!img && item.photo) { try { const b = await getPhoto(item.id); if (b) img = bm = await createImageBitmap(b); } catch { img = null; } }
   if (cv !== $('#scCanvas')) { bm?.close?.(); return; } // the screen changed while the photo loaded
-  if (!img || !polys) { cv.hidden = true; $('#scNoPhoto').hidden = false; $('#scView').hidden = true; bm?.close?.(); return; }
-  const w = 360, h = Math.round(img.height / img.width * w), k = w / img.width; cv.width = w; cv.height = h; cv.hidden = false;
-  const g = cv.getContext('2d'); g.drawImage(img, 0, 0, w, h); bm?.close?.();
-  if (view === 'zones') for (const z of K.ZONES) {
-    const pg = polys[z.id]; if (!pg || !item.zones[z.id]?.scores) continue;
-    g.beginPath(); pg.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p.x * k, p.y * k)); g.closePath();
-    if (zoneOpen === z.id) { g.fillStyle = 'rgba(255,255,255,.14)'; g.fill(); }
-    g.strokeStyle = zoneOpen === z.id ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.55)'; g.lineWidth = zoneOpen === z.id ? 2 : 1.25; g.stroke();
-  }
-  cv.onclick = e => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * w / r.width / k, y = (e.clientY - r.top) * h / r.height / k; const hit = K.ZONES.find(z => polys[z.id] && item.zones[z.id]?.scores && K.inPoly(x, y, polys[z.id])); if (hit) { zoneOpen = hit.id; renderResult(); } };
-}
-function showZone(id) {
-  const item = pending ? { zones: pending.outcome.zones } : viewing, box = $('#scZoneDetail'); if (!item || !box) return;
-  const n = SC.zoneNote(id, item.zones[id]), name = K.ZONES.find(x => x.id === id)?.label || id;
-  box.innerHTML = `<b class="small">${esc(name)}</b><p class="small" style="margin:0">${esc(n.observation)}</p><p class="muted small" style="margin:0">${esc(n.limit)}</p><p class="small" style="margin:0"><b>Next:</b> ${esc(n.next)}</p>`;
+  if (!img) { cv.hidden = true; $('#scNoPhoto').hidden = false; return; }
+  // Cropped to the face so the member sees their skin, not the room.
+  const R = pending?.rect || { x: 0, y: 0, w: 1, h: 1 }, W = 720, H = Math.round(W * (R.h * img.height) / (R.w * img.width)); cv.width = W; cv.height = H; cv.hidden = false;
+  const c = document.createElement('canvas'); c.width = Math.round(R.w * img.width); c.height = Math.round(R.h * img.height); c.getContext('2d').drawImage(img, -R.x * img.width, -R.y * img.height); bm?.close?.();
+  const ids = view === 'photo' || !pending ? [] : view === 'all' ? SC.workAreas(item.zones).map(a => a.sign) : [view];
+  FX.drawStill(cv.getContext('2d'), { img: c, W, H, layers: ids.map(id => (pending.pics[id] ||= FX.tintLayer(pending.maps, id))), rect: { x: 0, y: 0, w: 1, h: 1 } });
+  P.wipeVisuals({ canvases: [c] }); cv.classList.toggle('mirror', !!pending && pending.facing !== 'back');
+  let x0 = null; cv.onpointerdown = e => { x0 = e.clientX; }; cv.onpointerup = e => { if (x0 == null || !pending) return; const d = e.clientX - x0; x0 = null; if (Math.abs(d) < 30) return; const o = [...document.querySelectorAll('#scView [data-view]')].map(b => b.dataset.view); view = o[(o.indexOf(view) + (d < 0 ? 1 : o.length - 1)) % o.length]; renderResult(); };
 }
 
 /* ---------- Skin type: the questionnaire alone ---------- */
@@ -263,13 +266,16 @@ async function thenNowPhotos(m) {
 const frame = (src, w, h, maxSide = MAX_SIDE) => { const k = Math.min(1, maxSide / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d', { willReadFrequently: true }).drawImage(src, 0, 0, c.width, c.height); return c; };
 const pixels = c => c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height);
 const say = t => { const m = $('#scCamMsg'); if (m && m.textContent !== t) m.textContent = t; };
-const progress = n => { const p = $('#scProgress'); if (p) { p.textContent = `Clear frames: ${n} of ${SC.FACE_SCAN.frames}`; p.style.setProperty('--p', `${Math.round(100 * n / SC.FACE_SCAN.frames)}%`); } };
+const progress = f => { const p = $('#scProgress'); if (p) { p.setAttribute('aria-valuenow', String(Math.round(100 * f))); p.style.setProperty('--p', `${Math.round(100 * f)}%`); } };
+const calm = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+// One turn through the views takes this long; the scan ends after a full turn and enough clear looks [J].
+const VIEW_MS = 1400, KEEP_LOOKS = 3;
 
 async function startScan(facing) {
-  stopScan(); dropPending(); poor = null; viewing = null; manual = null; zoneOpen = null; view = 'zones'; renderResult();
+  stopScan(); dropPending(); closeArea(); SC.holdScan(null); poor = null; viewing = null; manual = null; view = 'all'; renderResult();
   cam ||= P.cameraSession({ onEnded: () => interrupt('Camera access ended. Nothing was saved.') });
   const v = $('#scVideo'); $('#scCam').hidden = false; say('Starting camera…'); progress(0);
-  $('#scCam').scrollIntoView?.({ block: 'start' });
+  document.body.classList.add('sc-live'); chips([], null);
   let stream;
   try {
     if (!provider().onDevice) throw Object.assign(new Error('no model'), { code: 'nomodel' });
@@ -284,22 +290,60 @@ async function startScan(facing) {
   v.srcObject = stream; v.classList.toggle('mirror', facing !== 'back');
   try { await v.play(); } catch { /* autoplay blocked: frames still arrive on most phones */ }
   if (!cam.current(my)) return;
-  scan = { facing, looks: [], prev: null, busy: false, timer: setInterval(tick, 250) };
+  scan = { facing, looks: [], prev: null, busy: false, lm: null, mesh: null, good: false, layer: null, view: null, picked: false, t0: performance.now(), first: 0, last: 0, timer: setInterval(tick, 90) };
+  requestAnimationFrame(paint);
   stopper = P.autoStop(why => interrupt(why === 'timeout' ? 'The scan timed out. Nothing was saved.' : 'Scan stopped when the app went to the background. Nothing was saved.'), { ms: SC.FACE_SCAN.timeoutMs });
   say('Fit your face in the oval.');
 }
 /** Camera off; every captured frame cleared. Safe to call any time. */
 function stopScan() {
-  if (scan) { clearInterval(scan.timer); P.wipeVisuals({ canvases: scan.looks.map(l => l.canvas) }); scan = null; }
+  if (scan) { clearInterval(scan.timer); P.wipeVisuals({ canvases: [...scan.looks.map(l => l.canvas), scan.layer?.pic] }); scan = null; }
   stopper?.dispose(); stopper = null;
   cam?.stop();
-  P.wipeVisuals({ videos: [$('#scVideo')] });
+  P.wipeVisuals({ videos: [$('#scVideo')], canvases: [$('#scFx')] });
+  document.body.classList.remove('sc-live');
   const el = $('#scCam'); if (el) el.hidden = true;
 }
 /** Background, timeout or the camera taken away: stop, clear the unsaved result too, and say so once. */
 function interrupt(text) {
-  stopScan(); dropPending(); P.wipeVisuals({ canvases: [$('#scCanvas')] });
+  stopScan(); dropPending(); closeArea(); P.wipeVisuals({ canvases: [$('#scCanvas')] });
   poor = { text }; renderResult();
+}
+/** The live drawing: every screen frame, from the newest landmarks and the newest reading. */
+function paint() {
+  const a = scan, v = $('#scVideo'), cv = $('#scFx'); if (!a || !cv) return;
+  const now = performance.now(); if (now - (a.drawn || 0) < 30) return void requestAnimationFrame(paint); a.drawn = now; // 30 a second is plenty
+  const d = Math.min(1.5, globalThis.devicePixelRatio || 1), W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientHeight * d);
+  if (W && H && v?.videoWidth) {
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    if (a.lm && !a.mesh) a.mesh = FX.buildMesh(a.lm);
+    FX.drawLive(cv.getContext('2d'), { W, H, vw: v.videoWidth, vh: v.videoHeight, lm: a.lm, mesh: a.mesh, layer: a.layer, t: performance.now() - a.t0, good: a.good, still: calm() });
+  }
+  requestAnimationFrame(paint);
+}
+/** The live view buttons: only views that were really read in this light. */
+function chips(ids, on) {
+  const el = $('#scLiveViews'); if (!el) return; const key = ids.join() + '|' + on; if (el.dataset.k === key) return; el.dataset.k = key;
+  el.innerHTML = SC.VIEWS.filter(v => ids.includes(v.id)).map(v => `<button type="button" class="chip ${v.id === on ? 'on' : ''}" data-sc="live" data-view="${v.id}" aria-pressed="${v.id === on}"><i style="background:rgb(${FX.TINT[v.id]})"></i>${esc(v.label)}</button>`).join('');
+}
+/** Which view is lit now: the member's pick, or the next one in turn. */
+function light(a) {
+  const L = a.looks[a.looks.length - 1] || a.live; if (!L) return;
+  const ids = SC.VIEWS.map(v => v.id).filter(id => !SC.unreadViews(L.zones).some(u => u.id === id)); if (!ids.length) { a.layer = null; return chips([], null); }
+  if (!a.picked || !ids.includes(a.view)) a.view = ids[Math.floor((performance.now() - a.first) / VIEW_MS) % ids.length];
+  chips(ids, a.view);
+  if (a.layer?.id === a.view && a.layer.of === L) return;
+  P.wipeVisuals({ canvases: [a.layer?.pic] }); a.layer = { id: a.view, of: L, pic: FX.tintLayer(L.maps, a.view), rect: L.rect, lm: L.lm };
+}
+/** The face and a little round it, as its own picture, so the pixel work skips the room. Landmarks and outlines follow. */
+async function readFace(full, lm) {
+  const xs = lm.map(p => p.x), ys = lm.map(p => p.y), px = 0.03, x = Math.max(0, Math.min(...xs) - px), y = Math.max(0, Math.min(...ys) - px), w = Math.min(1, Math.max(...xs) + px) - x, h = Math.min(1, Math.max(...ys) + px) - y;
+  const X0 = Math.round(x * full.width), Y0 = Math.round(y * full.height), cw = Math.max(8, Math.round(w * full.width)), ch = Math.max(8, Math.round(h * full.height)), c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  c.getContext('2d', { willReadFrequently: true }).drawImage(full, -X0, -Y0);
+  try {
+    const r = await provider().analyse(pixels(c), lm.map(p => ({ x: (p.x * full.width - X0) / cw, y: (p.y * full.height - Y0) / ch, z: p.z })), { maps: true });
+    return { ...r, polygons: Object.fromEntries(Object.entries(r.polygons || {}).map(([k, pg]) => [k, pg.map(p => ({ x: p.x + X0, y: p.y + Y0 }))])), rect: { x: X0 / full.width, y: Y0 / full.height, w: cw / full.width, h: ch / full.height } };
+  } finally { P.wipeVisuals({ canvases: [c] }); }
 }
 async function tick() {
   if (!scan || scan.busy || !cam?.live) return;
@@ -308,36 +352,53 @@ async function tick() {
   try {
     // Live guidance on a small frame: face, distance, centre, pose, movement and light, one instruction at a time.
     const small = frame(v, v.videoWidth, v.videoHeight, 320), lm = await provider().landmarks(small, 'VIDEO', performance.now());
-    if (scan !== active || !cam.current(my)) return;
+    if (scan !== active || !cam.current(my)) return P.wipeVisuals({ canvases: [small] });
+    const now = performance.now(); active.lm = lm; if (!lm) active.good = false; else light(active);
+    if (now - active.last < SC.FACE_SCAN.minGapMs + 100) return P.wipeVisuals({ canvases: [small] }); // the mesh moves every tick; the skin is read a few times a second
+    active.last = now;
     const q = SC.frameQuality({ lm, img: pixels(small), prev: active.prev, sharp: false });
+    const still = !!active.prev; // the first look has nothing to compare with, so it can never count as "holding still"
     active.prev = { thumb: q.thumb }; P.wipeVisuals({ canvases: [small] });
-    stopper?.touch();
+    if (lm) stopper?.touch();
+    active.good = q.ok;
     if (!q.ok) return say(q.reason.text);
+    if (!still) return say('Scanning. Hold still.');
+    // Enough clear looks: hold the picture steady until every view has had its turn, then finish by itself.
+    if (active.looks.length >= KEEP_LOOKS) { const f = Math.min(1, (now - active.first) / (VIEW_MS * SC.VIEWS.length)); progress(f); if (f >= 1) return finish(active); return say('Scanning. Hold still.'); }
     // A usable moment: score a full-size frame, after the same checks plus sharpness and the repeated-frame test.
     const full = frame(v, v.videoWidth, v.videoHeight), img = pixels(full), lmF = await provider().landmarks(full, 'IMAGE');
-    if (scan !== active || !cam.current(my)) { P.wipeVisuals({ canvases: [full] }); return; }
-    const qF = SC.frameQuality({ lm: lmF, img, sharp: true }), lastLook = active.looks[active.looks.length - 1], now = performance.now();
-    if (!qF.ok) { P.wipeVisuals({ canvases: [full] }); return say(qF.reason.text); }
-    if (lastLook && (SC.isRepeat(lastLook.sig, qF.sig) || now - lastLook.at < SC.FACE_SCAN.minGapMs)) { P.wipeVisuals({ canvases: [full] }); return; }
-    const r = await provider().analyse(img, lmF);
-    if (scan !== active || !cam.current(my)) { P.wipeVisuals({ canvases: [full] }); return; }
-    if (r.grainLevel === 'heavy') { P.wipeVisuals({ canvases: [full] }); return say(K.GRAIN_TEXT.retake); } // 25 Dec 2026: grain is not skin
-    active.looks.push({ at: now, sig: qF.sig, light: r.light, zones: r.zones, polygons: r.polygons, canvas: full });
-    progress(active.looks.length); say(active.looks.length < SC.FACE_SCAN.frames ? 'Good. Hold still.' : 'Checking…');
-    if (active.looks.length >= SC.FACE_SCAN.frames) finish(active);
+    const drop = () => P.wipeVisuals({ canvases: [full] });
+    if (scan !== active || !cam.current(my)) return drop();
+    const qF = SC.frameQuality({ lm: lmF, img, sharp: true }), lastLook = active.looks[active.looks.length - 1], at = performance.now();
+    if (!qF.ok) { drop(); active.good = false; return say(qF.reason.text); }
+    if (lastLook && (SC.isRepeat(lastLook.sig, qF.sig) || at - lastLook.at < SC.FACE_SCAN.minGapMs)) return drop();
+    const r = await readFace(full, lmF);
+    if (scan !== active || !cam.current(my)) return drop();
+    if (r.grainLevel === 'heavy') { drop(); active.good = false; return say(K.GRAIN_TEXT.retake); } // 25 Dec 2026: grain is not skin
+    if (!active.first) active.first = at;
+    active.looks.push({ at, sig: qF.sig, light: r.light, zones: r.zones, polygons: r.polygons, maps: r.maps, rect: r.rect, lm: lmF, canvas: full });
+    progress(Math.min(0.9, (at - active.first) / (VIEW_MS * SC.VIEWS.length))); say('Scanning. Hold still.'); light(active);
   } catch {
     if (scan === active) interrupt('Face tracking could not run. Try again after the app has loaded.');
   } finally { active.busy = false; }
 }
 function finish(active) {
-  const outcome = SC.aggregate(active.looks);
-  const show = outcome.ok ? active.looks[outcome.frame].canvas : null;
-  active.looks = active.looks.filter(l => l.canvas !== show); // the shown frame is kept for the result; the rest are cleared below
-  stopScan();
-  if (!outcome.ok) { poor = outcome.reason; P.wipeVisuals({ canvases: [show] }); }
-  else { pending = { outcome, canvas: show, at: Date.now() }; keepNow = null; }
-  renderResult();
-  $('#scResult').scrollIntoView?.({ block: 'start' });
+  const outcome = SC.aggregate(active.looks), L = outcome.ok ? active.looks[outcome.frame] : null;
+  active.looks = active.looks.filter(l => l !== L); // the shown frame is kept for the result; the rest are cleared below
+  const facing = active.facing; stopScan();
+  if (!outcome.ok) poor = outcome.reason;
+  else {
+    // A sign withheld from the combined reading is not lit on the finished picture either.
+    for (const w of outcome.withheld) { const m = L.maps.layers[w.sign], k = L.maps.ids.indexOf(w.zone); if (m) for (let i = 0; i < m.length; i++) if (L.maps.zoneOf[i] === k) m[i] = 0; }
+    pending = { outcome, canvas: L.canvas, maps: L.maps, rect: L.rect, pics: {}, facing, at: Date.now() }; keepNow = null;
+  }
+  renderSkinCheck().then(() => $('#scResult').scrollIntoView?.({ block: 'start' }));
+}
+/** The scan's numbers for the routine: the saved record, or this unsaved one held in memory only. */
+function toRoutine() {
+  if (pending) SC.holdScan(X.S, SC.toCheck(pending.outcome, { id: `now${pending.at}`, at: pending.at, provider: provider().id }));
+  else SC.holdScan(null);
+  document.querySelector('#skincheck [data-go="skinroutine"]')?.click();
 }
 async function saveScan() {
   if (!pending || !SC.canSave(pending.outcome)) return; // a poor scan has no path to here
@@ -350,31 +411,34 @@ async function saveScan() {
   }
   s.checks.push(check);
   for (const old of K.thin(s.checks, MAX_CHECKS)) if (old.photo) delPhoto(old.id).catch(() => { old.photoOrphan = true; });
-  X.persist(); dropPending(); zoneOpen = null;
+  X.persist(); dropPending(); viewing = check;
   await renderSkinCheck();
   X.toast('Scan saved on this phone.' + photoNote);
 }
 
 /* ---------- Events ---------- */
 async function onClick(e) {
-  const t = e.target.closest('[data-sc],[data-zone],[data-quiz],[data-type]'); if (!t) return;
+  const t = e.target.closest('[data-sc],[data-area],[data-quiz],[data-type]'); if (!t) return;
   const s = st(), act = t.dataset.sc;
   if (act === 'front' || act === 'back') return startScan(act);
-  if (act === 'stop') { stopScan(); return renderResult(); }
-  if (act === 'view') { view = t.dataset.view === 'original' ? 'original' : 'zones'; return renderResult(); }
+  if (act === 'stop') { stopScan(); return renderSkinCheck(); }
+  if (act === 'live') { if (scan) { scan.view = t.dataset.view; scan.picked = true; light(scan); } return; }
+  if (act === 'view') { view = t.dataset.view; return renderResult(); }
+  if (act === 'routine') return toRoutine();
+  if (act === 'layerClose') return closeArea();
+  if (act === 'worry') { const m = $('#scMore'); if (m) m.open = true; return $('#scWorry')?.scrollIntoView?.({ block: 'start' }); }
+  if (t.dataset.area) return openArea(t.dataset.area, t.dataset.group);
   if (act === 'save') return saveScan();
-  if (act === 'discard') { dropPending(); P.wipeVisuals({ canvases: [$('#scCanvas')] }); renderResult(); return X.toast('Discarded. Nothing was saved.'); }
-  if (act === 'close') { viewing = null; zoneOpen = null; return renderResult(); }
-  if (act === 'history') return $('#scHistory')?.scrollIntoView?.({ block: 'start' });
-  if (act === 'manual') { const q = $('#scQuizBox'); if (q) { q.open = true; q.scrollIntoView?.({ block: 'start' }); } return; }
-  if (act === 'open') { stopScan(); dropPending(); poor = null; manual = null; zoneOpen = null; viewing = s.checks.find(c => String(c.id) === t.dataset.id) || null; renderResult(); return $('#scResult').scrollIntoView?.({ block: 'start' }); }
+  if (act === 'discard') { dropPending(); SC.holdScan(null); P.wipeVisuals({ canvases: [$('#scCanvas')] }); renderSkinCheck(); return X.toast('Discarded. Nothing was saved.'); }
+  if (act === 'close') { viewing = null; return renderSkinCheck(); }
+  if (act === 'manual') { const m = $('#scMore'), q = $('#scQuizBox'); if (m) m.open = true; if (q) { q.open = true; q.scrollIntoView?.({ block: 'start' }); } return; }
+  if (act === 'open') { stopScan(); dropPending(); poor = null; manual = null; viewing = s.checks.find(c => String(c.id) === t.dataset.id) || null; renderSkinCheck(); return $('#scResult').scrollIntoView?.({ block: 'start' }); }
   if (act === 'del') {
     const c = s.checks.find(x => String(x.id) === t.dataset.id); if (!c) return;
     if (typeof confirm === 'function' && !confirm(`Delete the scan of ${day(c.at)} from this phone?`)) return;
     if (c.photo) { try { await delPhoto(c.id); } catch { return X.toast('The photo could not be deleted, so the scan was kept. Try again.'); } }
     s.checks = s.checks.filter(x => x !== c); if (viewing === c) viewing = null; X.persist(); await renderSkinCheck(); return X.toast('Scan deleted.');
   }
-  if (t.dataset.zone) { zoneOpen = t.dataset.zone; return renderResult(); }
   if (t.dataset.quiz) { const [q, v] = t.dataset.quiz.split('|'); X.draftQuiz = { ...(X.draftQuiz || BP.beauty(X.S).skin.answers || {}), [q]: v }; renderType(); $('#scQuizBox').open = true; return; }
   if (act === 'quizSave') {
     const a = X.draftQuiz || BP.beauty(X.S).skin.answers || {}, sug = C.suggestType(a); // answers only (19 Dec 2026)
@@ -397,7 +461,7 @@ async function onClick(e) {
     stopScan(); dropPending();
     const r = await P.deleteAll(s.checks.filter(c => c.photo).map(c => () => delPhoto(c.id)));
     if (!r.ok) { await renderSkinCheck(); return X.toast(`${r.failed} photo${r.failed === 1 ? '' : 's'} could not be deleted, so nothing was removed. Try again.`); }
-    s.checks = []; viewing = null; BP.wipe(X.S, 'skin'); s.worries = {}; X.persist(); await renderSkinCheck(); X.toast('Skin scans deleted.');
+    s.checks = []; viewing = null; SC.holdScan(null); BP.wipe(X.S, 'skin'); s.worries = {}; X.persist(); await renderSkinCheck(); X.toast('Skin scans deleted.');
   }
 }
 async function onChange(e) {

@@ -3,13 +3,16 @@
 import { VITALS, stamp } from './alertness.js';
 import { col } from './theme.js';
 import { readProtoFlags } from './proto-flags.js';
+import { checkStarted, checkEnded, reportCutOffs } from './cut-off.js';
+import { ErrorLog } from './diagnostics.js';
+import { buildId } from './build.js';
 import { createBeatFinder } from './heartbeat.js';
 import { mountHeart3D, heartSize } from './heart3d.js';
 import { heartState, heartTiles, heartPlan } from './heartplan.js';
 import { planHTML, resultHTML, holdActivity } from './longevity-plan.js';
 // The larger replay heart on the result screen (js/heart3d.js replay), stopped when the result closes.
 let replayHeart = null;
-import { fingerOn, fingerCheck, torchSaturated, ppgHeartRate, ppgHrv, ppgBest, createPulseTracker, rollingHrv, fitCorrection, applyCorrection, validationCsv, MIN_PAIRS, vsBaseline, pvtScore, pvtCompare, nextDelay, PVT } from './hr.js';
+import { fingerSeen, fingerCheck, torchSaturated, ppgHeartRate, ppgHrv, ppgBest, createPulseTracker, rollingHrv, fitCorrection, applyCorrection, validationCsv, MIN_PAIRS, vsBaseline, pvtScore, pvtCompare, nextDelay, PVT } from './hr.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -25,6 +28,7 @@ export function hrvDueThisMorning(vitals = [], now = new Date()) {
 }
 export function initVitals(c) {
   ctx = c; ctx.S.vitals ||= [];
+  reportCutOffs({ ends: async () => (await nativeCam()?.pageEnds?.())?.ends, add: e => ErrorLog.add(e) }).catch(() => {});
   $('#vHr').onclick = async () => { const r = await measureCamera({ mode: 'hr' }); if (r) { save({ kind: 'hr', bpm: r.bpm, source: r.source || 'camera' }); renderVitals(); } };
   // When HRV couldn't be given (less than a minute of good signal), the heart rate from the same reading is kept.
   const hrvRun = mode => async () => { const r = await measureCamera({ mode }); if (r?.hrOnly) { save({ kind: 'hr', bpm: r.bpm, source: r.source || 'camera' }); renderVitals(); } else if (r) { save({ kind: 'hrv', rmssd: r.rmssd, ln: r.ln, bpm: r.bpm, raw: r.raw, corrected: r.corrected || undefined, secs: r.secs || (mode === 'hrv2' ? 120 : 60), level: r.confidence?.level || undefined }); renderVitals(); } return r; };
@@ -112,6 +116,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
       view = v; nextView = ''; $('#mRing').dataset.view = v; $('#mHead').textContent = HEAD[v](); $('#mStatus').textContent = LINE[v](); };
     const say = t => { if ($('#mStatus').textContent !== t) $('#mStatus').textContent = t; };
     g.clearRect(0, 0, wave.width, wave.height);
+    checkStarted('pulse check', buildId()); // taken away in stopAll, however the check ends
     setProg(0); ov.hidden = false;
     // Beating-heart drawing (prototype, OFF unless the heartIllustration flag is on): one contraction per pulse beat the
     // live beat finder confirms. It only draws; the saved numbers still come from js/hr.js.
@@ -128,7 +133,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
       let all = []; try { all = JSON.parse(localStorage.getItem('pulseLogs') || '[]'); } catch {}
       localStorage.setItem('pulseLogs', JSON.stringify([...all, entry].slice(-5))); localStorage.setItem('pulseLog', JSON.stringify(entry));
     } catch {} };
-    const stopAll = () => { heart?.stop(); heart = null; cancelAnimationFrame(raf); cancelAnimationFrame(waveRaf); clearTimeout(noSignal); stream?.getTracks().forEach(t => t.stop()); stopNative?.(); };
+    const stopAll = () => { checkEnded(); heart?.stop(); heart = null; cancelAnimationFrame(raf); cancelAnimationFrame(waveRaf); clearTimeout(noSignal); stream?.getTracks().forEach(t => t.stop()); stopNative?.(); };
     const finish = r => {
       if (done) return; done = true; stopAll();
       keepLog(r === undefined ? 'cancelled' : r.ok ? 'ok' : r.reason);
@@ -170,7 +175,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
     const watchNoSignal = () => { clearTimeout(noSignal); noSignal = setTimeout(() => { if (!done && !frames) { done = true; stopAll(); retryLater('The camera started but sent no picture. Close any other app using the camera, then try again.'); } }, 5000); };
     // One camera frame's average colour → progress, live quality and, at the end, the result.
     // ready === false (iPhone app, 27 Dec 2026): the app is still finding the lens the finger lights up, or setting its brightness.
-    const onSample = (now, rgb, ready) => {
+    const onSample = (now, rgb, ready, covered) => {
       if (done) return;
       frames++;
       const pn = performance.now();
@@ -184,7 +189,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
         if (fingerSince != null) { fingerSince = null; unlock(); }
         recent = [];
       }
-      const on = wasOn = fingerOn(rgb, { torch, wasOn });
+      const on = wasOn = fingerSeen(rgb, covered, { torch, wasOn });
       if (pn - lastLog > 500) { lastLog = pn; note(pn, on ? (fingerSince != null && now - fingerSince >= settle ? 'measuring' : 'finger') : 'no finger', rgb); }
       if (on && ready === false) { lostSince = null; fingerSince = null; show(samples.length ? 'read' : 'hold', now, 0.2); if (samples.length) pausedAt ??= now; return; }
       if (on) {
@@ -229,7 +234,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
             globalThis.__shredLastPulse = samples.map(s => ({ t: s.t, v: s.r })); // read by tests/camera-pulse.cjs
             const r = ppgBest(samples, hrv ? ppgHrv : ppgHeartRate);
             // HRV needs a full steady minute: if a bump spoiled part of this one, carry on for a little rather than end without it.
-            if (!tooLong && hrv && !r.ok && !r.lowFps) { tryAgainAt = now + 8; return; }
+            if (!tooLong && hrv && !r.ok && !r.lowFps && !r.noWait) { tryAgainAt = now + 8; return; }
             return finish(r);
           }
         } else if (pn - lastQ > 500) {
@@ -268,7 +273,7 @@ export function measureCamera({ mode = 'hr', title } = {}) {
     if (nat) {
       try {
         // Listen first, so no early frames are lost.
-        const h = await nat.addListener('samples', d => { if (d.lens) lens = d.lens; for (let i = 0; i < d.t.length; i++) onSample(d.t[i], { r: d.r[i], g: d.g[i], b: d.b[i] }, d.ready); });
+        const h = await nat.addListener('samples', d => { if (d.lens) lens = d.lens; for (let i = 0; i < d.t.length; i++) onSample(d.t[i], { r: d.r[i], g: d.g[i], b: d.b[i] }, d.ready, d.covered); });
         stopNative = () => { h?.remove?.(); nat.stop().catch(() => {}); };
         // HRV asks for 120 fps, not 240: at 240 each frame gets at most 1/240 s of light, so the fingertip image is
         // darker and noisier (likely, not proven, cause of dark frames: needs trying on the phone). The plugin falls back to

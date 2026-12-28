@@ -70,7 +70,10 @@ const DAY = 864e5, now = Date.now();
   const man = { readiness: [typed(1, 6), typed(2, 8)], sessions: [] };
   const t2 = tile(man);
   ok('manual only: typed hours still count (legacy input)', t2.value === 7 && /you entered/.test(t2.reason), t2);
-  ok('manual only, one day: still needs two days', tile({ readiness: [typed(1, 7)] }).value == null);
+  // 28 Dec 2026, deliberate (QK: "I tried adding my sleep manually but it is not being saved"). Was: one day left the tile empty.
+  // Now that night's hours show, said as one night; an average still needs two days.
+  const tOne = tile({ readiness: [typed(1, 7)] });
+  ok('manual only, one day: that night shows, said as one night, never as an average', tOne.value === 7 && /one night so far/.test(tOne.label) && !/a night/.test(tOne.label) && sleepWindow({ readiness: [typed(1, 7)] }, { now }).h == null, tOne);
   // Overlap: never added. 20 Dec 2026: QK decision D (pre-launch brief) changed who wins on an overlapping day. Before:
   // any typed figure replaced the recorded night. Now the recorded night is preferred and only an explicit correction
   // (readiness[].sleepFix, saved when the person changes the device's prefilled hours) replaces it. Both cases asserted.

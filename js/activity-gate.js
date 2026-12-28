@@ -61,6 +61,15 @@ export const GATE_TEXT = Object.freeze({
   rehab: 'You have a rehab plan running, so the app sets no step challenge on top of it. Follow your rehab plan.',
 });
 
+/** 28 Dec 2026: the hold that withholds even a workout the member asks for, or null. A chosen rest, a pause, a finish and
+ *  "recover" are not one: those people may train if they want to. strict: no walk or other activity named either.
+ *  No answer from the gate is not permission. */
+export function safetyHold(gate) {
+  if (!gate) return { reason: 'unchecked', strict: true, text: 'Today\'s safety check could not be read, so training is not offered yet.' };
+  const r = (gate?.reasons || []).find(x => ['doctor', 'safety-stop', 'medical', 'warning', 'ill', 'hold'].includes(x));
+  return r ? { reason: r, strict: r !== 'hold', text: GATE_TEXT[r] } : null;
+}
+
 /** A rest the member chose for the day and did not undo. 19 Dec 2026 (journey brief §1, check 02): read from the one
  *  dated-plan answer (js/plan-change.js dayPlan), so "Rest today" in "Change today's session", a "just today" rest and
  *  a moved-away session count too, not only the day plan's lighter-day setting. Undo removes it here as everywhere. */

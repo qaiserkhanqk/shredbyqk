@@ -141,7 +141,7 @@ export function buildRoutine(a = {}, ctx = {}) {
     const base = sensitive || type === 'dry' ? 2 : 3;
     const n = retinoidNights(base, ctx.retinoidStart, ctx.irritatedAt, now, adj.has('redness') ? -1 : 0, sensitive ? 4 : 7);
     retinoid = { id: 'retinoid', slot: 'treat', title: 'Retinoid: low-strength retinol (or retinal)', short: G('retinoid').short, line: G('retinoid').line, guide: 'retinoid',
-      freq: { per: n, text: n >= 7 ? 'every night' : `${n} night${n === 1 ? '' : 's'} a week${ctx.retinoidStart ? '' : ' to start'}` } };
+      freq: { per: n, text: n >= 7 ? 'every night' : `${n} night${n === 1 ? '' : 's'} a week${ctx.retinoidStart && now - ctx.retinoidStart >= 14 * DAY ? '' : ' to start'}` } };
     pm.push(retinoid);
   }
   // Exfoliating acid: BHA for oil, pores and breakouts; AHA for dullness and pigmentation. One per evening.

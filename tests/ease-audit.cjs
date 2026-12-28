@@ -86,6 +86,10 @@ function measure(opts) {
       const a = boxes[i], b = boxes[j]; if (a.fixed !== b.fixed || a.el.contains(b.el) || b.el.contains(a.el)) continue;
       if ((a.el.closest('label') && a.el.closest('label') === b.el.closest('label'))) continue;
       if ((a.el.matches('.tw-tag') && b.el.id === 'twinOpen') || (b.el.matches('.tw-tag') && a.el.id === 'twinOpen')) continue; // 27 Dec 2026, deliberate: a body part's tag sits on the twin picture by design; the tag is on top
+      { // 28 Dec 2026, deliberate: "Add my photo" sits on the twin picture by design (the twin QK approved). Allowed only while a tap anywhere on it reaches it.
+        const add = [a, b].find(x => x.el.id === 'twinAdd'), fig = [a, b].find(x => x.el.id === 'twinOpen');
+        if (add && fig) { const r = add.el.getBoundingClientRect(), pts = [[0.5, 0.5], [0.1, 0.5], [0.9, 0.5], [0.5, 0.1], [0.5, 0.9]].map(([x, y]) => [r.left + r.width * x, r.top + r.height * y]).filter(([, y]) => y > 0 && y < innerHeight).map(([x, y]) => document.elementFromPoint(x, y)).filter(e => e && !e.closest('.tabs, .topbar, header'));
+          if (pts.every(e => add.el.contains(e))) continue; } }
       const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
       if (w > 6 && h > 6) res.overlap.push(`${name(a.el)} over ${name(b.el)} (${Math.round(w)}×${Math.round(h)})`);
     }
@@ -289,7 +293,7 @@ function measure(opts) {
       // It runs before the period job, while the Today button ("My period started today") is still there to be pressed by mistake.
       try { await closeSheets(p); await goTab(p, 'cycle'); await wait(p, 600);
         const read = () => p.evaluate(() => ({ btn: document.querySelector('#cyTodayBtn')?.textContent || '', line: document.querySelector('#cyTodayLine')?.textContent || '', toast: [...document.querySelectorAll('.toast, #toast')].map(t => t.textContent).join(' ') }));
-        const b4 = await read(); const had = await tapIf(p, '#cycle [data-st=gap-act]'); await wait(p, 900); out.cycleOpenLog = { had, before: b4, after: await read() };
+        const b4 = await read(); const had = await tapIf(p, '#cycle [data-st=gap-act]'); await wait(p, 900); out.cycleOpenLog = { had, gone: await p.evaluate(() => !!document.querySelector('#cycle [data-st=gap-note]')?.textContent && !document.querySelector('#cycle [data-st=gap-act]')), before: b4, after: await read() };
       } catch (e) { out.errors.push(`cycle open-log probe: ${e.message.split('\n')[0]}`); }
       await job('set', 'Log a set in today\'s workout', [['Start today\'s workout', ['#today [data-st-act]', '#hwStart']], ['Start workout', ['#planStart'], true], ['Log set', ['#workout [data-st-logset]', '#workout [data-wltick]']]],
         (a, z) => JSON.stringify(z) !== JSON.stringify(a));
@@ -300,7 +304,7 @@ function measure(opts) {
         ['Move the four sliders', async () => { for (const id of ['rdS', 'rdF', 'rdT', 'rdM']) await p.locator('#' + id).evaluate(el => { el.value = String(Math.min(+el.max || 5, (+el.value || 3) + 1)); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }); return 4; }],
         ['Save', ['#rdSave']]], (a, z) => JSON.stringify(z.readiness) !== JSON.stringify(a.readiness) || JSON.stringify(z.checks) !== JSON.stringify(a.checks) || JSON.stringify(z) !== JSON.stringify(a));
       await p.evaluate(([K, v]) => { const S = JSON.parse(v); if (S.rehab) S.rehab.active = null; localStorage.setItem(K, JSON.stringify(S)); }, [KEY, withRehab]); await reload(p, { w: 390, h: 844, scale: 1 });
-      await job('checkin', 'Answer the morning check-in (one tap)', [['OK (how do you feel today?)', ['#readyCard [data-feel=ok]']]], (a, z) => JSON.stringify(z) !== JSON.stringify(a));
+      await job('checkin', 'Answer the morning check-in (one tap)', [['OK (how do you feel today?)', ['#readyCard [data-feel=ok]', /* 28 Dec 2026: Studio asks it in the top card; still one tap, and it must still save */ '#today [data-st-feel=ok]']]], (a, z) => JSON.stringify(z) !== JSON.stringify(a));
       await job('breakfast', 'Log a usual breakfast', [['Nutrition tab', ['.tabs [data-tab=food]']], /* 22 Dec 2026 (design pass 2): the optional "Log a meal" tap is gone from this path; the usual-meal chips now sit at the top of Nutrition and are tapped directly. The job still has to add a meal to today's log. */ ['The usual breakfast chip', ['#foodQuick [data-qusual]', '#foodQuick [data-qyest]', '#foodQuick [data-qday]']]],
         (a, z) => (z.food?.log || []).filter(e => e.at >= today0()).length > (a.food?.log || []).filter(e => e.at >= today0()).length);
       await job('period', 'Log a period day', [['Cycle card on Home', ['#hcAct', '#homeCycle .hc-open']], ['Period started', ['#cyTodayBtn', '#cycle [data-act=logStart]', '#cycle [data-act=logStartOn]'], true]], async () => /day 1\b|period (started|logged)|on your period|undo/i.test(await p.evaluate(() => (document.querySelector('.screen.on')?.id === 'cycle' ? document.querySelector('#cycle').innerText : document.querySelector('#homeCycle')?.innerText || '') + ' ' + (document.querySelector('.toast, #toast')?.innerText || ''))));

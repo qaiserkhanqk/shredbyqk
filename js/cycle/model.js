@@ -102,6 +102,9 @@ export const blankState = owner => ({
   energyDays: { done: {} }, // date → 'lighter'|'keep': her choice on the Training energy card (js/cycle/energy.js)
 });
 
+/** "Hide estimates" in the Cycle settings (27 Dec 2026): only what she logged is shown. Optional, off when missing. */
+export const estimatesHidden = s => s?.settings?.hideEstimates === true;
+
 let seq = 0;
 const newId = () => `${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 

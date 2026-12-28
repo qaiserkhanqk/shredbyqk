@@ -4,7 +4,7 @@
 // Tests: tests/studio-health.test.mjs.
 import { historyOf } from './health-record.js';
 import { checkinDays } from './rehab.js';
-import { marker, toSI, validEntry, rangeFor, whereIn, dayKey, usableLog, conflictsIn, safetyAlerts, resultContext } from './bloods.js';
+import { show, marker, toSI, validEntry, rangeFor, whereIn, dayKey, usableLog, conflictsIn, safetyAlerts, resultContext } from './bloods.js';
 import { localDay, addDay, sleepDays } from './daily-inputs.js';
 
 const DAY = 864e5;
@@ -150,6 +150,9 @@ export function sleepTile(week, { now = Date.now(), day = null } = {}) {
     : src === 'recorded' && d.sleepRepH != null && Math.abs(d.sleepRepH - d.sleepH) >= 1 / 60 ? `You typed ${hm(d.sleepRepH)}; the device's figure is used.` : '';
   return { day: d.day, h: d.sleepH, src, ago, latest: ago === 0, title: ago === 0 ? 'Last night' : day ? 'Sleep that night' : 'Latest night saved', by, also };
 }
+/** The lab's own limits in the unit beside the result. They are stored converted (js/bloods.js readResult), and were printed
+ *  that way: haemoglobin 14.6 g/dL stood next to "130–170" (28 Dec 2026). */
+const labRange = (m, e, r) => { const u = e.unit || m.units[0], f = x => show(m, u, x); return `${r.lo != null && r.hi != null ? `${f(r.lo)}–${f(r.hi)}` : r.hi != null ? `up to ${f(r.hi)}` : `${f(r.lo)} and above`} (your lab)`; };
 /** Hours and minutes for a sleep figure: 7.5 → "7 h 30 min". */
 export const hm = h => { if (!fin(h)) return null; const m = Math.round(h * 60); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`; };
 
@@ -196,7 +199,7 @@ export function bloodRow(e, { now = Date.now(), sex } = {}) {
       return { ok: false, id: e.id, name: m.name, date: dayKey(e.at), why: `The unit saved (${e.unit}) doesn't match this value. Check it against your report before reading it.` };
   }
   const q = ['', '<', '>', '<=', '>=', '≤', '≥'].includes(e.q ?? '') ? (e.q ?? '') : '';
-  const r = rangeFor(e, sex), ref = e.refText ? String(e.refText) : r.source === 'lab' ? [r.lo, r.hi].map(x => (x == null ? '' : x)).join('–') + ' (your lab)' : null;
+  const r = rangeFor(e, sex), ref = e.refText ? String(e.refText) : r.source === 'lab' ? labRange(m, e, r) : null;
   const where = r.source === 'lab' && !q ? whereIn(e.si, r) : null; // a "<5" or ">90" is never placed against a range
   const stale = now - e.at > STALE_DAYS * DAY;
   return {

@@ -25,7 +25,7 @@ const pad = n => String(n).padStart(2, '0');
   const state = () => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')));
   const patch = async fn => { await p.evaluate(`(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); (${fn})(s); localStorage.setItem('shred_qk_v1', JSON.stringify(s)); })()`); await p.reload(); await p.waitForSelector('.tabs [data-tab=food]'); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(500); };
   const search = async q => { await p.fill('#foodSearch', ''); await p.fill('#foodSearch', q); await p.waitForTimeout(500); return p.textContent('#foodResults'); };
-  const openPrefs = async () => { if (!(await p.$eval('#foodPrefsFold', d => d.open))) await p.click('#foodPrefsFold > summary'); };
+  const openPrefs = async () => { await p.evaluate(() => { document.querySelector('#foodSettings').open = true; }); /* 27 Dec 2026, deliberate (QK: "way too crowded"): one "Food settings" fold holds every food setting */ if (!(await p.$eval('#foodPrefsFold', d => d.open))) await p.click('#foodPrefsFold > summary'); };
 
   await p.goto('https://shred.local/');
   await signUp(p, { goal: 'lose', name: 'Sara' });
@@ -41,7 +41,7 @@ const pad = n => String(n).padStart(2, '0');
   await p.fill('#foodSearch', '');
 
   /* ---- Food settings: one tap from the Food screen ---- */
-  check('Food settings is a single fold on the Nutrition page (not inside another fold)', await p.evaluate(() => { const f = document.querySelector('#foodPrefsFold'); return !!f && !f.parentElement.closest('details'); }));
+  check('Food settings is a single fold on the Nutrition page (not inside another fold), with the halal and health choices in it', await p.evaluate(() => { const f = document.querySelector('#foodSettings'); return !!f && !f.parentElement.closest('details') && f.contains(document.querySelector('#foodPrefsFold')); }));
   await openPrefs();
   check('non-halal switch is off by default', !(await p.isChecked('#halalShow')));
   check('calorie-free mode is in Food settings', await p.isVisible('#foodNoCal') && !(await p.isChecked('#foodNoCal')));

@@ -66,7 +66,9 @@ ok('00c no reminder is re-scheduled while the delete runs', /async function sync
     // waits out a prayer window when the member has prayer times on and the switch is on; js/reminders.js). The gate's
     // answer is still passed exactly as before; the pinned line below is the new call, not a looser match.
     && /const list = trainSchedule\(S, \{ leadMin: EXP\.leadNow\(S\), skip: gateSkip, shift: faithShiftAt \}\)/.test(APP)
-    && APP.includes('const gateSkip = d => gateNow(d.getTime())?.exercise === false;'),
+    // 2026-12-28 (deliberate, stricter): a day is now skipped for everyone who may not be invited to train
+    // (js/motivate.js returnHold), which contains the gate's answer. A day the gate could not answer is skipped too.
+    && APP.includes('const gateSkip = d => inviteOff(d.getTime());') && /function inviteOff\(t = Date\.now\(\)\) \{ try \{ return [^\n]*motivate\.returnHold\(S, t, \{ gate: gateNow\(t\) \}\)[^\n]*catch \(e\) \{[^\n]*return true; \} \}/.test(APP),
     { all: all.map(when), withHold: withHold.map(when) });
 }
 ok('00e the backup file is the app state plus the records kept outside it, without the sign-in session', APP.includes('const backupData = () => ({ ...S, cloud: S.cloud ? { ...S.cloud, session: undefined } : S.cloud,') && APP.includes('otherRecords: owner.exportOutside(localStorage) })'));

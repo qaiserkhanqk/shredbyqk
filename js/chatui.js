@@ -15,6 +15,8 @@ import { loadPlaces, placesLoaded } from './menus.js';
 import { listen as listenOnce, listening, stopListening, canListen } from './listen.js';
 import { hindiToRoman } from './translit.js';
 import { preRoute, needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT, speechLang, splitSources, isKnowledge, offlineReply, knowledgeReply, motivateReply, helpCountryOf } from './chatbot.js';
+import { activityGate } from './activity-gate.js';
+import { returnHold } from './motivate.js';
 import { navIntent } from './journey.js';
 import { assistIntent, answer as assistAnswer, mealText, coachNotes, placesNeed, PLACES_SHORT_WAIT_MS } from './assist.js';
 import { replyLang, slang, SLANG_KIND, rtlLines } from './assist-i18n.js';
@@ -29,6 +31,10 @@ import { localDay } from './local-day.js';
 import { pastMealOf, pastMealReply } from './past-meal.js'; // "kal dinner mein 2 roti thi": yesterday, on this phone's clock; nothing is logged from it (27 Dec 2026)
 import { chatGuard } from './supplements.js'; // the shared dose gate on every assistant reply (20 Dec 2026)
 export { DEMO_CHAT };
+/** The activity gate's words when training is off today, else ''. No answer from it is not permission. */
+const heldText = S => { try { const g = activityGate(S); return g.exercise ? '' : g.text; } catch { return 'Rest is part of the plan.'; } };
+/** For a low mood: may training be brought up at all (28 Dec 2026)? No answer is not permission. */
+const quietNow = S => { try { return !!returnHold(S); } catch { return true; } };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = s => document.querySelector(s);
@@ -401,7 +407,7 @@ async function send() {
   const lastKb = [...rows].reverse().find(r => r.sender !== 'client')?.kb || null;
   if (!nav) { const k = knowledgeReply(text, { last: lastKb }); if (k) nav = { reply: k.body, kb: k.entry }; }
   // Low on motivation: a friend's line in their style, then one small step (QK, 2026-12-03).
-  if (!nav) { const m = motivateReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], age: X.S.profile?.age, sex: X.S.profile?.sex, style: X.S.prefs?.chatStyle || 'match' }); if (m) nav = { reply: m.body }; }
+  if (!nav) { const m = motivateReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], age: X.S.profile?.age, sex: X.S.profile?.sex, style: X.S.prefs?.chatStyle || 'match', held: heldText(X.S), quiet: quietNow(X.S) }); if (m) nav = { reply: m.body }; }
   // A meal on an earlier day: said back with what is not known, one question, nothing logged. No AI is asked.
   if (!nav && !needsQK(text)) { let pm0 = null; try { pm0 = pastMealOf(text, { parse: parseMeal }); } catch (e) { console.warn('past meal', e); } if (pm0) { const l = replyLang(text); nav = { reply: pastMealReply(pm0, l === 'ur' ? 'ur' : l === 'en' ? 'en' : 'roman'), go: 'food', label: 'Food' }; } }
   const intent = nav || needsQK(text) ? null : assistIntent(text);
@@ -585,7 +591,7 @@ function demoReply(text) {
     const all = store.get(DEMO_CHAT) || [], now = new Date().toISOString();
     all.push({ id: Date.now(), sender: 'client', body: text, created_at: now, ...(reason ? { flagged: reason } : {}) });
     const last = [...all].reverse().find(m => m.sender !== 'client')?.kb || null;
-    const r = offlineReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], coachName: 'QK', last, age: X.S.profile?.age, sex: X.S.profile?.sex, style: X.S.prefs?.chatStyle || 'match', country: helpCountryOf(X.S) });
+    const r = offlineReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], coachName: 'QK', last, age: X.S.profile?.age, sex: X.S.profile?.sex, style: X.S.prefs?.chatStyle || 'match', country: helpCountryOf(X.S), held: heldText(X.S), quiet: quietNow(X.S) });
     all.push({ id: Date.now() + 1, sender: 'assistant', body: AP.honestReply(r.body, { coachName: 'QK' }), ...(r.entry ? { kb: r.entry } : {}), created_at: new Date().toISOString() }); // 23 Dec 2026: no coach is connected here, so the reply never says it was shown to one
     store.set(DEMO_CHAT, all.slice(-100)); rows = all; waitUntil = 0; render();
   }, 700);

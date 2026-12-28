@@ -67,10 +67,8 @@ function sessionsByDay(s) {
   return out;
 }
 function stripHtml(cells) {
-  const seen = [...new Set(cells.map(c => c.state))], t = cells.find(c => c.selected) || cells.find(c => c.today);
   return `<div class="st-week" role="group" aria-label="This week, Monday to Sunday">${cells.map(c => `<button type="button" class="st-day" data-st-day="${c.key}" data-state="${c.state}" aria-pressed="${c.selected}"${c.today ? ' aria-current="date"' : ''} aria-label="${esc(c.label)}">
-    <span aria-hidden="true">${c.weekday}</span><b aria-hidden="true">${c.day}</b><i aria-hidden="true"></i></button>`).join('')}</div>
-    <p class="st-legend" aria-hidden="true">${t ? `<b>${t.today ? 'Today' : esc(t.long)}: ${esc(t.word)}</b> · ` : ''}${seen.map(x => `<span class="st-key" data-state="${x}"><i></i>${esc(M.DAY_WORDS[x])}</span>`).join(' ')}</p>`;
+    <span aria-hidden="true">${c.weekday}</span><b aria-hidden="true">${c.day}</b><i aria-hidden="true"></i></button>`).join('')}</div>`;
 }
 
 /* ---------- Home (§04) ---------- */
@@ -79,19 +77,33 @@ function home() {
   const s = S(), now = new Date(), part = now.getHours() < 12 ? 'Morning' : now.getHours() < 18 ? 'Afternoon' : 'Evening';
   const prayer = $('#prayerLine'), prayerText = shown(prayer) ? prayer.textContent : '';
   const act = primary(s);
-  const win = winNow(s);
+  const win = winNow(s), kind = A.step()?.kind || '';
+  // 27 Dec 2026 (QK: "way too crowded"): how you feel is answered here, in one tap. A hold, a pain question, a workout in
+  // progress or rehab comes first, and then the question waits in the check-in card below, as before.
+  const ask = act.tier === 'next' && !['hold', 'pain-check', 'continue'].includes(kind) && !!safe(() => A.feelOpen(), false);
+  const offer = $('#readyOffer'), offerOn = act.tier === 'next' && !!offer && !offer.hidden, isAsk = ask && $('#tcBtn') && !$('#tcBtn').hidden && $('#tcBtn').textContent.trim() === 'Answer';
+  const page = $('#today'); page.toggleAttribute('data-feel-top', ask); page.toggleAttribute('data-offer-top', offerOn);
+  // The eyebrow goes when the line or the button already says it.
+  const said = `${act.title} ${act.label}`.toLowerCase(), brow = act.tier !== 'next' || !(said.includes(String(act.eyebrow).toLowerCase()) || /^(today|rest day|this morning)$/i.test(act.eyebrow)) ? act.eyebrow : '';
+  const change = $('#tcChange'), changeOn = change && (shown(change) || (act.tier === 'next' && change.textContent));
+  const twin = $('#twinHome'), kept = !!twin && el.contains(twin); if (kept) el.after(twin); // the twin stands under the name (js/app.js paintTwinHome); redrawing this block must not throw it away
   el.innerHTML = `
     <header class="st-home-hero"><span class="st-eyebrow">${esc(now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}</span>
       <h1 class="st-title">${esc(part)}${s.profile?.name ? `, ${esc(s.profile.name)}` : ''}.</h1>${prayerText ? `<p class="st-sub">${esc(prayerText)}</p>` : ''}</header>
     <div class="st-card st-primary" data-tier="${act.tier}">
-      <span class="st-eyebrow">${esc(act.eyebrow)}</span><p class="st-primary-line">${esc(act.title)}</p>
-      ${act.label ? `<button type="button" class="st-cta" data-st-act="${act.act}">${esc(act.label)}</button>` : ''}
-      ${shown($('#tcChange')) || ($('#tcChange') && act.tier === 'next' && $('#tcChange').textContent) ? `<button type="button" class="st-ghost st-quiet" data-st-change>${esc($('#tcChange').textContent || 'Something changed?')}</button>` : ''}
+      ${isAsk ? '' : `${brow ? `<span class="st-eyebrow">${esc(brow)}</span>` : ''}<p class="st-primary-line">${esc(act.title)}</p>
+      ${act.label ? `<button type="button" class="st-cta" data-st-act="${act.act}">${esc(act.label)}</button>` : ''}`}
+      ${ask ? `<div class="st-feel" role="group" aria-label="How do you feel today?"><span>How do you feel today?</span><div>${[['great', 'Great'], ['ok', 'OK'], ['rough', 'Rough']].map(([v, l]) => `<button type="button" class="st-ghost" data-st-feel="${v}">${l}</button>`).join('')}</div></div>` : ''}
+      ${offerOn ? `<p class="st-sub">${esc($('#readyOfferText')?.textContent || '')}</p><button type="button" class="st-ghost" data-st-easier>${esc($('#readyEasier').hidden ? 'Undo' : $('#readyEasier').textContent)}</button>` : ''}
+      ${changeOn ? `<button type="button" class="st-ghost st-quiet" data-st-change>${esc(change.textContent || 'Something changed?')}</button>` : ''}
     </div>
-    ${win ? `<p class="st-win${win.celebrate ? ' st-win-new' : ''}" role="status"><span aria-hidden="true">${win.celebrate ? '✦' : '✓'}</span> ${esc(win.title)}</p>` : ''}
+    ${win?.celebrate ? `<p class="st-win st-win-new" role="status"><span aria-hidden="true">✦</span> ${esc(win.title)}</p>` : ''}
     ${shown($('#homeReceipt [data-rc="undo"]')) ? '<button type="button" class="st-ghost st-quiet" data-st-undo>Undo the last thing logged</button>' : ''}`;
+  if (kept || (twin && $('#today').dataset.restricted !== '1' && innerHeight >= 700)) el.querySelector('.st-home-hero').after(twin); // a safety hold and very short phones keep the action first
   el.onclick = e => {
     const a = e.target.closest('[data-st-act]'); if (a) return doAct(a.dataset.stAct);
+    const f = e.target.closest('[data-st-feel]'); if (f) return A.setFeel(f.dataset.stFeel);
+    if (e.target.closest('[data-st-easier]')) return ($('#readyEasier').hidden ? $('#readyEasierUndo') : $('#readyEasier')).click();
     if (e.target.closest('[data-st-change]')) return $('#tcChange')?.click();
     if (e.target.closest('[data-st-undo]')) return $('#homeReceipt [data-rc="undo"]')?.click();
   };
@@ -147,36 +159,46 @@ function winNow(s) {
 // 22 Dec 2026 (design pass 2): the one-tap usual meals still sit straight under the logging card.
 function food() { const bar = $('#foodAddBar'), quick = $('#foodQuick'); if (bar && quick && bar.nextElementSibling !== quick) bar.after(quick); }
 /* ---------- Train (§06) ---------- */
+// 27 Dec 2026 (QK: "way too crowded"): the week, then ONE card for today. The set card that sat here opened the same start
+// sheet as the card below it (#nextCard), so it is gone: Start takes the same taps. Its two safety parts stay on this
+// screen: why no weight goes up today, and "This hurts", in the pain line right under the card.
 function train() {
   const el = block('train'); if (!el) return;
-  const s = S(), cells = weekCells(null), card = trainCardNow(), n = card.kind === 'sets' ? nextSet(s) : null, u = A.unit(); // 26 Dec 2026 (audit U03): one decision for the whole card
-  el.innerHTML = `${stripHtml(cells)}
-    ${card.kind !== 'sets' ? (saidBelow(card) ? '' : restCard(card)) : n?.complete ? '<div class="st-card"><span class="st-eyebrow">Today</span><p class="st-primary-line">Every planned set is logged.</p></div>' : n ? setCard(n, u, 'train') : ''}`;
+  const s = S(), card = trainCardNow(), n = card.kind === 'sets' ? nextSet(s) : null, nc = $('#nextCard');
+  const done = n?.complete && (!nc || nc.hidden);
+  el.innerHTML = `${stripHtml(weekCells(null))}
+    ${card.kind !== 'sets' ? (saidBelow(card) ? '' : restCard(card)) : done ? '<p class="st-primary-line">Every planned set is logged.</p>' : ''}
+    ${holdWhy(n) ? `<p class="st-note" data-st-hold>${holdLine(n)}</p>` : ''}`;
   el.onclick = e => {
     const d = e.target.closest('[data-st-day]'); if (d) return A.openTrainDay(d.dataset.stDay);
-    const go = e.target.closest('[data-st-trainact], [data-st-logset], [data-st-busy], [data-st-hurt]');
-    if (go && !go.matches('[data-st-hurt]')) { // asked again at the tap: a hold that arrived since the card was drawn redraws it and starts nothing
-      const now = trainCardNow();
-      if (!M.sameTrainCard(card, now)) { A.toast('Today has changed. Have a look at the card first.'); return train(); }
-    }
-    if (go?.dataset.stTrainact) return go.dataset.stTrainact === 'calm' ? A.calm() : A.startTraining();
-    setClicks(e, n, 'train');
+    const go = e.target.closest('[data-st-trainact]'); if (!go) return;
+    const now = trainCardNow(); // asked again at the tap: a hold that arrived since the card was drawn redraws it and starts nothing
+    if (!M.sameTrainCard(card, now)) { A.toast('Today has changed. Have a look at the card first.'); return train(); }
+    return go.dataset.stTrainact === 'calm' ? A.calm() : A.startTraining();
   };
-  // 22 Dec 2026 (design pass 2): on a rehab day the "rehab first" card (classic #nextCard) is shown above the week strip and
-  // the gym card, and the gym card says where it comes in the day. Order and wording only: the gym card stays as tappable as before.
-  const nc = $('#nextCard'), rehabFirst = !!nc && !nc.hidden && /^rehab/.test(nc.dataset.kind || '');
-  if (nc && rehabFirst) { if (!nc._stHome) nc._stHome = nc.nextElementSibling; if (el.previousElementSibling !== nc) el.before(nc); const eb = el.querySelector('.st-set .st-eyebrow'); if (eb) eb.textContent = 'Gym workout · after your rehab'; }
+  const lead = $('#painLead'), hurts = !!n && !n.complete && !!n.id;
+  if (lead) { lead.innerHTML = hurts ? `<button type="button" class="linkbtn" data-st-hurt aria-label="This hurts: ${esc(n.name)}">This hurts</button> ·` : 'Something hurts?'; lead.onclick = hurts ? e => { if (e.target.closest('[data-st-hurt]')) A.hurt(n.id); } : null; }
+  // 22 Dec 2026 (design pass 2): on a rehab day the "rehab first" card (classic #nextCard) is shown above the week strip.
+  const rehabFirst = !!nc && !nc.hidden && /^rehab/.test(nc.dataset.kind || '');
+  if (nc && rehabFirst) { if (!nc._stHome) nc._stHome = nc.nextElementSibling; if (el.previousElementSibling !== nc) el.before(nc); }
   else if (nc?._stHome && nc.nextElementSibling === el) { nc._stHome.before(nc); nc._stHome = null; }
 }
+const holdWhy = n => !!n && !n.complete && /^No increase/.test(n.why || '');
+// The held weight itself is part of the line (27 Dec 2026): the set card that showed it is gone.
+const holdLine = n => { const kg = n.last?.kg > 0 ? A.fmtW(n.last.kg) : ''; return esc(kg ? n.why.replace(/Same as last time\.$/, `Same as last time: ${kg}.`) : n.why); };
+let barMore = false;
+/** The bar above the tabs while training: the set you are on, Log set and "This hurts", always in reach (27 Dec 2026). */
 function workout() {
-  const el = block('workout'); if (!el) return;
+  let el = document.getElementById('st-workout');
+  if (!el) { const list = $('#wlList'); if (!list) return; el = document.createElement('section'); el.id = 'st-workout'; el.className = 'st-block st-page st-setbar'; el.setAttribute('aria-label', 'This set'); ($('#wlFinish') || list).after(el); }
   const row = document.querySelector('#wlList .wl-row.wl-next'), u = A.unit();
-  if (!row) { el.innerHTML = '<div class="st-card"><span class="st-eyebrow">Workout</span><p class="st-primary-line">No set waiting. Finish the workout when you are ready.</p></div>'; el.onclick = null; return; }
+  el.hidden = !row; if (!row) { el.innerHTML = ''; el.onclick = null; return; }
   const k = row.dataset.wlk, kg = parseFloat(row.querySelector('[data-wlf="kg"]')?.value), reps = parseInt(row.querySelector('[data-wlf="reps"]')?.value, 10);
   const s = S(), n = nextSet(s, k) || {};
   const cur = { ...n, id: k, name: A.LIB[k]?.name || k, set: +row.dataset.wln || n.set, kg: kg > 0 ? A.fromUnit(kg) : null, reps: reps > 0 ? reps : n.reps, live: true };
-  el.innerHTML = setCard(cur, u, 'workout');
-  el.onclick = e => setClicks(e, cur, 'workout', row);
+  el.innerHTML = setBar(cur, u);
+  el.onclick = e => { if (e.target.closest('[data-st-barmore]')) { barMore = !barMore; return workout(); } setClicks(e, cur, 'workout', row); };
+  const list = $('#wlList'); if (list && !list._stLive) { list._stLive = 1; list.addEventListener('input', e => { if (e.target.closest('.wl-next')) workout(); }); } // a typed weight shows on the bar at once
 }
 const trainCardNow = () => M.trainCard(safe(() => A.trainFacts(), null) || {});
 // The classic card under the strip is drawn from the same step. When it already says rest or held, it is the one card.
@@ -185,27 +207,17 @@ function restCard(c) {
   return `<div class="st-card st-restcard" data-st-card="${c.kind}"><span class="st-eyebrow">${esc(c.eyebrow)}</span><h2 class="st-set-name">${esc(c.title)}</h2>${c.sub ? `<p class="st-note">${esc(c.sub)}</p>` : ''}
     ${c.label ? `<button type="button" class="st-cta" style="width:100%;margin-top:12px" data-st-trainact="${c.act}">${esc(c.label)}</button>` : ''}${c.alt ? `<div class="st-btns"><button type="button" class="st-ghost" data-st-trainact="${c.alt.act}">${esc(c.alt.label)}</button></div>` : ''}</div>`;
 }
-function setCard(n, u, where) {
-  const vid = safe(() => videoFor(n.id), null), w = kg => (kg == null ? '–' : esc(A.fmtW(kg)));
-  return `<div class="st-card st-set">
-    <span class="st-eyebrow">${where === 'train' ? 'First exercise to do' : 'Current set'}</span>
-    <h2 class="st-set-name">${esc(n.name)}</h2>
-    <p class="st-note">Set ${n.set}${n.sets ? ` of ${n.sets}` : ''}</p>
-    <dl class="st-setfacts"><div><dt>Last time</dt><dd>${n.last ? `${w(n.last.kg)}${n.last.reps ? ` × ${n.last.reps}` : ''}` : '<span class="st-gap">No earlier set</span>'}</dd></div>
-      <div><dt>${where === 'workout' ? 'This set' : 'Proposed'}</dt><dd>${n.weighted ? w(n.kg) : 'Body weight'}</dd></div>
-      <div><dt>Reps</dt><dd>${n.reps ?? '–'}</dd></div><div><dt>Rest</dt><dd>${n.rest ? `${n.rest} s` : '–'}</dd></div></dl>
-    ${n.why ? `<p class="st-note">${esc(n.why)}</p>` : ''}
-    <div class="st-unitsw" role="group" aria-label="Weight unit">${['kg', 'lb'].map(x => `<button type="button" class="st-chip" data-st-unit="${x}" aria-pressed="${u === x}">${x}</button>`).join('')}</div>
-    <button type="button" class="st-cta st-logset" data-st-logset>${where === 'train' ? 'Start and log sets' : 'Log set'}</button>
-    <div class="st-btns"><button type="button" class="st-ghost" data-st-busy>Equipment unavailable</button><button type="button" class="st-ghost" data-st-hurt>This hurts</button></div>
-    ${vid ? `<div class="st-clip" data-st-clipbox>${clipFor === n.id ? `<video src="${esc(vid)}" controls playsinline muted preload="none" aria-label="${esc(n.name)} technique clip"></video>` : `<button type="button" class="st-ghost st-quiet" data-st-clip>Watch the technique clip</button>`}
-      <p class="st-note"><a href="${VIDEO_CREDIT.url}" target="_blank" rel="noopener">${VIDEO_CREDIT.text}</a></p></div>` : ''}
-    ${n.last?.at != null ? `<button type="button" class="st-ghost st-quiet st-ask" data-askqk="exercise:${esc(String(n.last.at))}|${esc(n.id)}">Ask Muhammad about last time</button>` : ''}
-    <p class="st-note">Rest timing is a guide. Take the time you need.</p></div>`;
+function setBar(n) {
+  const vid = safe(() => videoFor(n.id), null);
+  return `<p class="st-setline"><b>${esc(n.name)}</b> <span>Set ${n.set} · ${n.kg != null ? `${esc(A.fmtW(n.kg))} × ` : ''}${n.reps ?? '–'}${n.kg != null ? '' : ' reps'}</span></p>
+    ${holdWhy(n) ? `<p class="st-note" data-st-hold>${holdLine(n)}</p>` : ''}
+    <div class="st-setbtns"><button type="button" class="st-cta st-logset" data-st-logset>Log set</button><button type="button" class="st-ghost" data-st-hurt>This hurts</button><button type="button" class="st-ghost st-dots" data-st-barmore aria-expanded="${barMore}" aria-label="More for this exercise">···</button></div>
+    ${barMore ? `<div class="st-btns"><button type="button" class="st-ghost" data-st-busy>Equipment unavailable</button>${n.last?.at != null ? `<button type="button" class="st-ghost st-ask" data-askqk="exercise:${esc(String(n.last.at))}|${esc(n.id)}">Ask Muhammad</button>` : ''}</div>
+    ${vid ? `<div class="st-clip" data-st-clipbox>${clipFor === n.id ? `<video src="${esc(vid)}" controls playsinline muted preload="none" aria-label="${esc(n.name)} technique clip"></video>` : '<button type="button" class="st-ghost" data-st-clip>Watch the clip</button>'}
+      <p class="st-note"><a href="${VIDEO_CREDIT.url}" target="_blank" rel="noopener">${VIDEO_CREDIT.text}</a></p></div>` : ''}` : ''}`;
 }
 function setClicks(e, n, where, row) {
   if (!n) return;
-  const un = e.target.closest('[data-st-unit]'); if (un) { A.setUnit(un.dataset.stUnit); return where === 'train' ? train() : workout(); }
   if (e.target.closest('[data-st-logset]')) {
     if (where === 'workout') { if (Date.now() - lastLog < LOG_GUARD_MS) return; lastLog = Date.now(); return row?.querySelector('[data-wltick]')?.click(); } // the classic tick: one tap, one set, Keep/Accept/Edit after set 1
     return A.startTraining(n.id);
@@ -232,20 +244,17 @@ function nextSet(s, only) {
 function sub(id) {
   const el = block(id); if (!el) return;
   const s = S();
-  if (id === 'progress') {
-    el.innerHTML = `<p class="st-sub">Your records, settings and data controls.</p><div class="st-shortcuts">${['#backupCard|Back up', '#sourcesCard|Data sources', '#wipeCard|Delete data'].map(x => { const [to, l] = x.split('|'); return `<button type="button" class="st-chip" data-st-meto="${to}">${l}</button>`; }).join('')}<button type="button" class="st-chip" data-st-goto="report">Weekly report</button></div>`;
+  if (id === 'progress') { el.hidden = true; el.innerHTML = ''; return; // 27 Dec 2026: its chips repeated the links at the top of Me
   } else if (id === 'report') {
     const mon = M.weekStrip({ today: today() })[0].key, prev = OPP.keyAdd(mon, -7), sm = safe(() => OPP.summary(s, prev, OPP.keyAdd(prev, 6), Date.now()), null);
-    el.innerHTML = `<p class="st-sub">Period: ${esc(new Date(prev + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))} to ${esc(new Date(OPP.keyAdd(prev, 6) + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}.</p>
-      ${sm && sm.due ? `<p class="st-note">Planned training days due: ${sm.due}. Done: ${sm.completed + sm.partial}. Not logged: ${sm.unknown}. Missed: ${sm.missed}. Rest or held: ${sm.rest + sm.held}.</p>` : '<p class="st-note">No planned training days were due in this period.</p>'}
+    el.innerHTML = `${sm && sm.due ? `<p class="st-note">Planned training days due: ${sm.due}. Done: ${sm.completed + sm.partial}. Not logged: ${sm.unknown}. Missed: ${sm.missed}. Rest or held: ${sm.rest + sm.held}.</p>` : '<p class="st-note">No planned training days were due in this period.</p>'}
       <p class="st-note">Days with no record are shown as gaps, never as zero.</p>`;
   } else if (id === 'board') {
     el.innerHTML = `<p class="st-sub">Points for showing up for your own plan. Not a measure of health.</p><p class="st-note">${$('#bJoin')?.checked ? 'You are on the board.' : 'You are not on the board. Nothing is shared.'} <button type="button" class="st-ghost st-quiet" data-st-privacy>Privacy</button></p>`;
   } else if (id === 'hybrid') {
-    el.innerHTML = '<p class="st-sub">Runs and lifts in one week. A moved run never doubles up with a strength session.</p>';
+    el.hidden = true; el.innerHTML = ''; // 27 Dec 2026: the page's own week says it
   }
   el.onclick = e => {
-    const m = e.target.closest('[data-st-meto]'); if (m) return document.querySelector(`[data-meto="${m.dataset.stMeto}"]`)?.click();
     const g = e.target.closest('[data-st-goto]'); if (g) return A.tab(g.dataset.stGoto);
     if (e.target.closest('[data-st-privacy]')) { const d = $('#board details'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); $('#bJoin')?.focus({ preventScroll: true }); } }
   };

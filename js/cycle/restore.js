@@ -23,6 +23,7 @@
 import { isDate } from './dates.js';
 import * as M from './model.js';
 import { applySetup, cleanSetup } from './status.js';
+import { cleanChecks } from './symptom-score.js'; // monthly symptom checks come across too, warning signs included
 
 export const RESTORE_VERSION = 'cycle-restore-0.1.0';
 export const FORMAT = 'shred-cycle-export';
@@ -97,6 +98,9 @@ export function applyRestore(s, file, { today, at = new Date().toISOString() } =
   if (obj(d.setup)) { try { applySetup(w, cleanSetup(d.setup, at), M.setSituation, { at }); situation = true; } catch { skipped.fields++; } }
   for (const k of SIMPLE) if (obj(d.situation) && d.situation[k] === true && !w.situation[k]) { M.setSituation(w, k, true, { at }); situation = true; }
   if (obj(d.pregnancy) && !w.situation.pregnant) { M.setSituation(w, 'pregnant', true, { at }); situation = true; } // she was in pregnancy mode: estimates stay paused
+
+  if (obj(d.settings) && d.settings.hideEstimates === true) (w.settings ||= {}).hideEstimates = true; // she chose not to see estimates: they must not come back with a new phone
+  { const c = cleanChecks(d.symptomChecks, today); if (c.length) w.symptomChecks = c; }
 
   w.consent.log.push({ at, change: `restore:${periods}p:${days}d` }); // counts only, never the data
   for (const k of Object.keys(s)) delete s[k]; Object.assign(s, w);

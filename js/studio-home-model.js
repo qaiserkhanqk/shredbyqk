@@ -116,7 +116,7 @@ export function fitAgeLine(res) {
  * the action removes the record, so the win disappears on the next paint.
  */
 export function smallWin(wins = [], fresh = null) {
-  const w = fresh || wins[0]; if (!w) return null;
+  const w = fresh || wins.find(x => !x.ack); if (!w) return null;
   return { id: w.id, title: w.title, why: w.why || '', celebrate: !!fresh && fresh.id === w.id };
 }
 
@@ -131,7 +131,7 @@ export function trainNext({ items = [], done = {}, plan = () => null, last = () 
   if (!row) return items?.length ? { complete: true } : null;
   const [id, sets, reps, rest] = row, p = plan(id) || {}, l = last(id), why = pain(id), hurt = !!why; // why: a reason string, or true (pain)
   let kg = p.cls && p.kg > 0 ? p.kg : null, held = false;
-  if (hurt && kg != null && l?.kg > 0 && kg > l.kg) { kg = l.kg; held = true; }
+  if (hurt && kg != null && l?.kg > 0 && (kg > l.kg || p.held)) { kg = l.kg; held = true; } // p.held: the plan is already held at last time's weight
   return { id, name: name(id), set: (done[id] || 0) + 1, sets: +sets || 0, reps: p.reps ?? reps ?? null, rest: +rest > 0 ? +rest : 90,
     last: l?.kg > 0 ? { kg: l.kg, reps: l.reps ?? null, at: l.at ?? null } : null, kg, weighted: !!p.cls, held,
     why: held ? (typeof why === 'string' ? why : 'No increase today: you reported pain. Same as last time.') : kg == null && p.cls ? 'First time: start light and the app finds your working weight.' : '' };

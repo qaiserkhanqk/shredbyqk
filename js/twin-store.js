@@ -12,3 +12,13 @@ export const readStill = who => run('readonly', s => s.get(key(who, 'still')));
 export const saveStill = (who, still) => run('readwrite', s => s.put(still, key(who, 'still')));
 /** Removes the face and every picture made from it. */
 export const deleteFace = who => run('readwrite', s => { s.delete(key(who, 'face')); return s.delete(key(who, 'still')); });
+
+/* The member's own photos (QK, 27 Dec 2026: the twin is their real photo). Each row is one photo with the background already
+ * removed: { at, w, h, picture: Blob, mask: Blob, pts, cut }. The photo as taken is never kept. Same database, same rules:
+ * on this phone only, one set for each account. */
+const shots = who => { const k = key(who, 'photo:'); return IDBKeyRange.bound(k, k + '\uffff'); };
+export const readPhotos = async who => ((await run('readonly', s => s.getAll(shots(who)))) || []).sort((a, b) => a.at - b.at);
+export const savePhoto = (who, p) => run('readwrite', s => s.put(p, key(who, `photo:${p.at}`)));
+export const deletePhoto = (who, at) => run('readwrite', s => s.delete(key(who, `photo:${at}`)));
+/** Every photo, face and still picture of this account. Says so only when nothing is left. */
+export async function deleteAll(who) { await run('readwrite', s => { s.delete(key(who, 'face')); s.delete(key(who, 'still')); return s.delete(shots(who)); }); if ((await readPhotos(who)).length || await readFace(who) || await readStill(who)) throw new Error('not deleted'); return true; }

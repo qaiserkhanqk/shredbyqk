@@ -10,7 +10,7 @@
 // it is a placeholder awaiting clinician review. No new physiological thresholds: the windows are her logged period
 // start (days 1–3, the first days of bleeding) and her own estimated range (predict.js), with two days' notice.
 import { addDays, diffDays, human } from './dates.js';
-import { CycleError, hasConsent, categoryOn, CATEGORIES, logDay, logPeriodStart } from './model.js';
+import { CycleError, hasConsent, categoryOn, CATEGORIES, logDay, logPeriodStart, estimatesHidden } from './model.js';
 import { inLatestPeriod } from './checkins.js';
 import { askAllowed, recordNotNow, recordAnswer, askLevel } from './asks.js';
 
@@ -64,8 +64,10 @@ function dayKind(s, date, estimate, patterns = []) {
   const e = estimate;
   // From two days before her estimated range, and on while it is late, until she logs a start (the estimate then moves on).
   // (Fix: the old guard, last >= rangeStart - 10, assumed ~4-week cycles; she was never asked with short cycles.)
-  if (e?.rangeStart && date >= addDays(e.rangeStart, -NOTICE_DAYS) && !inLatestPeriod(s, date, e)) return { kind: 'periodSoon' };
-  if (patterns.length && last && !light) {
+  // "Hide estimates": nothing before or inside the range, which would give the range away; once it is late, as before.
+  const hide = estimatesHidden(s);
+  if (e?.rangeStart && (hide ? date > e.rangeEnd : date >= addDays(e.rangeStart, -NOTICE_DAYS)) && !inLatestPeriod(s, date, e)) return { kind: 'periodSoon' };
+  if (patterns.length && last && !light && !hide) {
     const cd = diffDays(last, date) + 1;
     const p = patterns.find(x => cd + NOTICE_DAYS >= x.from && cd <= x.to);
     if (p) return { kind: 'pattern', pattern: p, inDays: Math.max(0, p.from - cd) };
@@ -110,7 +112,7 @@ export function companionToday(s, today, { estimate = null, patternsOn = false, 
     why: `Your period started on ${human(startsUpTo(s, today).at(-1))}, so I'm checking in for the first few days.`, quick: quickFor(s, false) };
   if (k.kind === 'periodSoon') return { ...base, title: estimate.overdue ? 'No period logged yet' : 'Your period may start soon',
     text: estimate.overdue ? `Hi, it's ${name}. Your period hasn't been logged yet, and it is later than your past cycles. Cycles vary for many reasons. How are you feeling today?` : `Hi, it's ${name}. Based on your past cycles, your period may start around now. How are you feeling today?`,
-    why: `Based on your past cycles, your next period is most likely ${estimate.singleDate ? `on ${human(estimate.rangeStart)}` : `between ${human(estimate.rangeStart)} and ${human(estimate.rangeEnd)}`}. It's an estimate, not a certain date.`, quick: quickFor(s, true) };
+    why: estimatesHidden(s) ? 'No period has been logged yet, and it is later than your past cycles.' : `Based on your past cycles, your next period is most likely ${estimate.singleDate ? `on ${human(estimate.rangeStart)}` : `between ${human(estimate.rangeStart)} and ${human(estimate.rangeEnd)}`}. It's an estimate, not a certain date.`, quick: quickFor(s, true) };
   const p = k.pattern, when = k.inDays === 0 ? 'around now' : `in about ${k.inDays} day${k.inDays === 1 ? '' : 's'}`;
   return { ...base, title: 'A heads-up from your own logs', text: `Hi, it's ${name}. In ${p.notable} of the ${p.observed} cycles with logs then, you logged ${CATEGORIES[p.category].notableLabel} around this point, ${when}. How are you feeling today?`,
     why: 'This comes only from your own logs. With few cycles it can be chance (it is an unvalidated research feature).', quick: quickFor(s, false) };

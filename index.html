@@ -183,7 +183,8 @@
 
   <!-- TRAIN -->
   <section class="screen" id="train">
-    <div class="page-head train-head"><div><span class="eyebrow">Train</span><h1 class="train-date" id="trainTitle">Today</h1></div><button type="button" class="ghost" id="trainTodayBtn" hidden>Today</button></div>
+    <button type="button" class="back" data-back="" hidden>‹ Back</button><!-- shown when a ring on Home opened this page (27 Dec 2026) -->
+    <div class="page-head train-head"><div><h1 class="train-date" id="trainTitle">Today</h1></div><button type="button" class="ghost" id="trainTodayBtn" hidden>Today</button></div>
     <!-- Day calendar (QK, 2026-12-05, like the Food tab's): two weeks back, one week ahead, the split on each training day -->
     <div class="tcal" id="trainCal" hidden></div>
     <!-- A past day tapped on the calendar opens here, under the strip, not in History (QK, 2026-12-05) -->
@@ -200,6 +201,9 @@
       <button class="linkbtn" type="button" id="nextAlt" hidden></button>
       <div class="time-cap plan-ans" id="planAns" hidden></div>
     </div>
+    <!-- 27 Dec 2026: straight under today's card (it was at the very end of the page). js/studio-home.js adds "This hurts" when a set is waiting. -->
+    <p class="log-line" id="flowAroundLine"><button type="button" class="linkbtn" id="flowAround" hidden></button></p>
+    <p class="log-line" id="painLink"><span id="painLead">Something hurts?</span> <button type="button" class="linkbtn" data-go="rehab" id="painLinkBtn">Pain or injury help</button></p>
     <!-- 23 Dec 2026 (ease): logging a session done outside the app, on days the session overview cannot be opened (a hold, rehab, a finished day). It presses the same two buttons as the overview's fold. -->
     <p class="log-line" id="trainLogLine" hidden>Trained without the app? <button class="linkbtn" type="button" data-trainlog="log">Log it</button> · <button class="linkbtn" type="button" data-trainlog="rate">Rate effort</button></p>
     <!-- Repeated friction (launch brief §09): one optional "What got in the way?" after missed planned sessions (js/barrier-ui.js). -->
@@ -306,7 +310,7 @@
     <!-- One programme on Training (QK, 2026-12-11: "only that shows over here, to make it simple"). The other programme
          types sit behind this one quiet fold; js/trainmode.js decides which programme is active and what shows. -->
     <!-- One goal, then what changed (QK approved the flow, 27 Dec 2026; js/flow-ui.js). -->
-    <div class="flow-row" id="flowRow"><button type="button" class="linkbtn" id="flowAround" hidden></button><span class="flow-btns"><button type="button" class="ghost" id="flowAdd">+ Add</button><button type="button" class="ghost" id="flowGoal">Change goal</button></span></div>
+    <div class="flow-row" id="flowRow"><span class="flow-btns"><button type="button" class="ghost" id="flowAdd">+ Add</button><button type="button" class="ghost" id="flowGoal">Change goal</button></span></div>
     <details class="card fold train-more" id="progSwitch"><summary><b>Change programme</b></summary>
     <div class="stack" style="gap:10px">
       <button type="button" class="prog-line" id="pickGym"><span><span class="eyebrow">Gym programme</span><b>Built from your goal and where you train</b><span class="muted small">The app plans every session and every weight</span></span><span class="chev" aria-hidden="true">›</span></button>
@@ -321,29 +325,32 @@
     </details>
     <!-- 18 Dec 2026 (UX audit, pain → safe route): the way to Rehab no longer sits only inside "Change programme"
          (replacing a programme is not how someone with a sore knee looks for help). Hidden when rehab is already on Training. -->
-    <p class="log-line" id="painLink">Something hurts? <button type="button" class="linkbtn" data-go="rehab" id="painLinkBtn">Pain or injury help</button></p>
+    <span id="trainEnd" hidden></span>
   </section>
 
   <!-- FOOD -->
   <section class="screen" id="food">
-    <div class="page-head food-head"><div><span class="eyebrow" data-t>Nutrition</span><h1 class="display h1" data-t>What did you eat?</h1></div><button type="button" class="lang-btn" id="foodLang" aria-label="Switch language">اردو</button></div>
+    <button type="button" class="back" data-back="" hidden>‹ Back</button><!-- shown when a ring on Home opened this page (27 Dec 2026) -->
+    <div class="page-head food-head"><div><h1 class="display h1" data-t>What did you eat?</h1></div><button type="button" class="lang-btn" id="foodLang" aria-label="Switch language">اردو</button></div>
     <p class="muted small" id="foodLangNote" lang="en" dir="ltr" hidden></p>
     <div class="food-cal" id="foodCal" aria-label="Days"></div>
     <div class="card stack" id="foodToday"></div>
     <div class="card stack food-care" id="foodCare" hidden></div>
     <!-- 23 Dec 2026 (build 2, nutrition): the day brain's food tips, one line each, each with "Not today" (js/food-tips.js). -->
-    <div class="card stack" id="foodTips" hidden></div>
     <div class="left-bar" id="foodLeftBar" hidden aria-live="off"></div>
     <!-- 19 Dec 2026 (QK final brief §6): Snap your meal is the first action under the date and the day's numbers. Search,
          voice, barcode and adding by hand sit with it; the plan, supplements and the diary follow. Same ids and handlers. -->
     <div class="card add-bar" id="foodAddBar">
-      <button type="button" class="cam-start snap-primary" id="foodPhotoBtn"><span class="cam-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span><b data-t>Snap your meal</b><span data-t>You check every dish before it’s logged</span></span></button>
-      <label class="field add-search"><span class="eyebrow" data-t>Search, or type the whole meal</span><span class="search-wrap"><input id="foodSearch" type="search" placeholder="2 roti, daal" autocomplete="off"><button type="button" class="search-clear" id="foodClear" aria-label="Clear" hidden>×</button></span></label>
-      <div class="add-ways"><button type="button" class="ghost" id="foodVoice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span data-t>Say what you ate</span></button><button type="button" class="ghost" id="foodScan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg><span data-t>Scan barcode</span></button><button type="button" class="ghost" id="foodManual"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span data-t>Add by hand</span></button></div>
+      <button type="button" class="cam-start snap-primary" id="foodPhotoBtn"><span class="cam-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span><b data-t>Snap your meal</b></span></button>
+      <label class="field add-search"><span class="sr-only" data-t>Search, or type the whole meal</span><span class="search-wrap"><input id="foodSearch" type="search" placeholder="2 roti, daal" autocomplete="off"><button type="button" class="search-clear" id="foodClear" aria-label="Clear" hidden>×</button></span></label>
+      <div class="add-ways"><button type="button" class="ghost" id="foodVoice" aria-label="Say what you ate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span data-t>Say it</span></button><button type="button" class="ghost" id="foodScan" aria-label="Scan barcode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg><span data-t>Scan</span></button><button type="button" class="ghost" id="foodManual" aria-label="Add by hand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span data-t>By hand</span></button></div>
     </div>
     <input type="file" accept="image/*" capture="environment" id="foodPhoto" hidden>
     <div id="foodPhotoBox" hidden></div>
     <div class="card stack quick-card" id="foodQuick" hidden></div>
+    <!-- 27 Dec 2026: water sits right under the usual meals (it was far down the page). -->
+    <div class="card stack food-daily" id="foodDaily" hidden></div>
+    <div class="card stack" id="foodTips" hidden></div><!-- below water since 27 Dec 2026: the add bar stays straight under the numbers -->
     <div class="card stack add-panel" id="foodAdd" hidden></div>
     <div class="card" id="foodResults" hidden></div>
     <label class="check small" id="foodVoiceEn"><input type="checkbox" id="foodVoiceEnOn"> <span><b>Voice: English only</b> <span class="muted">Listens in English. A food it isn’t sure of asks you first, and nothing is added until you tap Log it.</span></span></label>
@@ -355,15 +362,14 @@
     <!-- 25 Dec 2026 (QK brief 02): "From Instagram" and "My week of meals". Hidden unless switched on (js/ig-flags.js,
          WEEK_FLAGS in js/weekplan.js); both are off by default. Drawn by js/ig-ui.js. -->
     <!-- 26 Dec 2026 (QK: "a layout as MacroFactor"): weight trend and estimated daily burn, side by side (js/food.js renderTrend). -->
-    <div class="food-trend" id="foodTrend" hidden></div>
     <div class="card stack ig-card" id="foodIg" hidden></div>
     <div class="card stack plan-now" id="planNow"><div class="stack" id="planToday"></div><div class="stack supp-today" id="suppToday" hidden></div></div>
     <!-- Food page order (QK, 2026-11-30): your numbers, add food, today (what you ate + what's left from your plan), what
          QK has learned, then your plan with the supplement guide inside it; weight and the weekly report below. -->
     <!-- A wedding or dawat today: one line above the day's food, which carries the adjusted meals (QK, 2026-12-05). -->
     <div class="card stack" id="foodOut" hidden></div>
-    <div class="card"><div class="card-head day-head"><b id="foodDayTitle">Today’s food</b><div class="day-nav" id="foodDayNav"></div></div><div class="list" id="foodLog"></div></div>
-    <div class="card stack food-daily" id="foodDaily" hidden></div>
+    <div class="card"><div class="card-head day-head"><b id="foodDayTitle">Today’s food</b><div class="day-nav" id="foodDayNav"></div></div><div class="list" id="foodLog"></div><div id="foodDayNote"></div></div>
+    <div class="card stack food-daily" id="foodIdeas" hidden></div>
     <!-- 22 Dec 2026 (five-star roadmap, nutrition): vitamins and minerals added up from each dish's recipe (js/micros.js,
          drawn by js/micros-ui.js). Folded; "not in our data" where a food can't be read, never a zero. -->
     <details class="card fold" id="foodMicros"><summary><b>Vitamins and minerals</b></summary><div class="stack" id="microsBody"></div></details>
@@ -373,7 +379,8 @@
     <!-- Simpler Food page (QK, 2026-11-30: "I get lost… where is my plan? what do I have to eat?"): the day, the search,
          today's food with the plan's meals still to eat, the plan. Weight, the weekly report and targets fold here. -->
     <div class="card" id="foodPhase" hidden></div>
-    <details class="card fold food-more" id="foodMore"><summary><b>Weight, weekly report and targets</b></summary>
+    <div class="food-trend" id="foodTrend" hidden></div>
+    <details class="card fold food-more" id="foodMore"><summary><b>Weight and weekly report</b></summary>
     <div class="stack" style="margin-top:12px">
     <div class="stack" id="foodWeight"></div>
     <div class="stack" id="foodEvents"></div>
@@ -436,7 +443,7 @@
   <!-- BRAIN -->
   <section class="screen" id="brain">
     <button type="button" class="back" data-back="" hidden>‹ Back</button>
-    <div class="scene-hero neuro"><canvas class="hero-canvas" data-hero="neurons" aria-hidden="true"></canvas><div class="scene-copy"><span class="eyebrow">Mind</span><h1 class="display h1">Mind and brain</h1></div></div>
+    <div class="page-head sm-head"><h1 class="display h1">Mind</h1></div>
     <!-- Support is one tap from the top of Mind: the "Help now" button below (js/helpnow-ui.js). Peace keeps its own
          "Need support?" link (QK, 2026-12-12; ux-benchmark mental health 3.4 #2). -->
     <!-- Help now, Peace and Quran stay above both choices (launch brief §06, 15 Dec 2026): support is never behind a choice,
@@ -486,14 +493,14 @@
   <!-- QURAN READER -->
   <section class="screen" id="reader">
     <button type="button" class="back" data-back="brain">‹ Mind</button>
-    <div class="page-head"><div><span class="eyebrow">Quran</span><h1 class="display h1">Read the Quran</h1></div></div>
+    <div class="page-head sm-head"><div><h1 class="display h1">Read the Quran</h1></div></div>
     <div class="stack" id="readerMain"></div>
   </section>
 
   <!-- QURAN MEMORY -->
   <section class="screen" id="quran">
     <button type="button" class="back" data-back="brain">‹ Mind</button>
-    <div class="page-head"><div><span class="eyebrow">Quran memory</span><h1 class="display h1">Learn and keep it</h1></div></div>
+    <div class="page-head sm-head"><div><h1 class="display h1">Quran memory</h1></div></div>
     <div class="stack" id="quranMain"></div>
   </section>
 
@@ -515,7 +522,7 @@
   <!-- LEADERBOARD -->
   <section class="screen" id="board">
     <button type="button" class="back" data-back="progress">‹ Progress</button>
-    <div class="page-head"><div><span class="eyebrow">Leaderboard</span><h1 class="display h1">Consistency leaderboard</h1></div></div>
+    <div class="page-head sm-head"><div><h1 class="display h1">Leaderboard</h1></div></div>
     <p class="muted" style="margin:0">Points for showing up for your own plan: training, food, steps, sleep, recovery, mind and a Fitness Age check. Points are not a measure of health, and you're only compared with your own plan.</p>
     <div class="card stack" id="bMine"></div>
     <div class="card stack" id="bPrizes" hidden></div>
@@ -539,21 +546,21 @@
   <!-- HYBRID ATHLETE (js/hybrid-ui.js, lazy) -->
   <section class="screen" id="hybrid">
     <button type="button" class="back" data-back="train">‹ Training</button>
-    <div class="page-head"><div><span class="eyebrow">Hybrid athlete</span><h1 class="display h1">Run and lift, one week</h1></div></div>
+    <div class="page-head sm-head"><div><h1 class="display h1">Running and gym</h1></div></div>
     <div id="hyTabs" role="group" aria-label="Hybrid sections"></div>
     <div id="hybridRoot"></div>
   </section>
   <!-- PERFORMANCE LAB, coach first (js/perflab-ui.js, lazy) -->
   <section class="screen" id="perflab">
     <button type="button" class="back" data-back="train">‹ Training</button>
-    <div class="page-head"><div><span class="eyebrow">Performance Lab · club test</span><h1 class="display h1">Film it. Your coach checks it.</h1></div></div>
+    <div class="page-head sm-head"><div><h1 class="display h1">Performance Lab</h1></div></div>
     <div class="stack" id="perfRoot"></div>
   </section>
   <!-- 3D LAB -->
   <section class="screen" id="lab">
     <button type="button" class="back" data-back="train">‹ Training</button>
-    <div class="page-head"><div><span class="eyebrow">QK Athlete Biomechanics Lab</span><h1 class="display h1">Two cameras. One movement. 3D.</h1></div></div>
-    <details class="card" open><summary><b>How to film (2 minutes)</b></summary>
+    <div class="page-head sm-head"><div><h1 class="display h1">3D lab</h1></div></div>
+    <details class="card"><summary><b>How to film (2 minutes)</b></summary>
       <ol class="small lab-steps">
         <li>Two cameras: two phones, or a phone and a DJI. Both on tripods at hip height, 3–5 m from the athlete, at 60 fps or more if they can.</li>
         <li>One camera side-on and one behind (or in front). Anywhere from 30° to 90° apart works: Shred measures the angle. With four: add the other side and the back, so every limb has a camera that sees it.</li>
@@ -617,36 +624,46 @@
   <section class="screen" id="skinroutine">
     <button type="button" class="back" data-back="skin">‹ Skin</button>
     <div class="page-head"><div><span class="eyebrow">Skin</span><h1 class="display h1">Your routine</h1></div></div>
-    <div class="stack" id="srLine" hidden></div>
     <div class="card stack" id="srQs"></div>
     <div class="card stack" id="srPlan" hidden></div>
+    <div class="stack" id="srLine" hidden></div>
+    <button type="button" class="ghost full" data-go="skincheck" id="srScan">Scan face</button>
+    <div class="card stack" id="srDoctor"></div>
+    <details class="stack sc-more" id="srMore"><summary class="ghost full">More</summary>
+    <div class="card stack" id="srMoreAbout" hidden></div>
+    <div class="card stack" id="srSteps" hidden></div>
     <div class="card stack" id="srIngr" hidden></div>
     <div class="card stack" id="srMine"></div>
     <div class="card stack" id="srPatterns" hidden></div>
-    <div class="card stack" id="srDoctor"></div>
+    </details>
   </section>
   <section class="screen" id="skincheck">
     <button type="button" class="back" data-back="skin">‹ Skin</button>
     <div class="page-head"><div><span class="eyebrow">Skin</span><h1 class="display h1">Scan face</h1></div></div>
     <div class="card stack" id="scIntro"></div>
-    <div class="card stack" id="scCam" hidden>
-      <div class="sc-cam"><video id="scVideo" playsinline muted></video><div class="sc-oval" aria-hidden="true"></div></div>
-      <p class="small" id="scCamMsg" role="status" aria-live="polite" style="margin:0"></p>
-      <p class="muted small sc-progress" id="scProgress" style="margin:0"></p>
-      <div class="btn-row"><button type="button" class="ghost" data-sc="stop">Cancel</button></div>
+    <div class="sc-full" id="scCam" role="dialog" aria-label="Face scanner" hidden>
+      <video id="scVideo" playsinline muted></video><canvas id="scFx" aria-hidden="true"></canvas>
+      <button type="button" class="sc-x" data-sc="stop" aria-label="Close">×</button>
+      <p class="sc-say" id="scCamMsg" role="status" aria-live="polite"></p>
+      <div class="sc-foot"><div class="sc-views" id="scLiveViews" role="group" aria-label="Views"></div><div class="sc-bar" id="scProgress" role="progressbar" aria-label="Scan" aria-valuemin="0" aria-valuemax="100"></div></div>
     </div>
     <div class="card stack" id="scResult" hidden></div>
+    <div class="sheet-wrap" id="scLayer" hidden></div>
+    <button type="button" data-go="skinroutine" hidden></button>
+    <details class="stack sc-more" id="scMore"><summary class="ghost full">More</summary>
+    <div class="card stack" id="scHistory"></div>
+    <div class="card stack" id="scWorry"></div>
     <div class="card stack" id="scType"></div>
     <div class="card stack" id="scRecs"></div>
     <div class="card stack" id="scPatterns"></div>
-    <div class="card stack" id="scWorry"></div>
     <div class="card stack" id="scIngr"></div>
-    <div class="card stack" id="scHistory"></div>
+    <div class="card stack" id="scGuide"></div>
+    </details>
   </section>
   <section class="screen" id="braincheck">
     <button type="button" class="back" data-back="brain">‹ Mind</button>
     <!-- Help now stays one tap away on every Mind step (ux audit 18 Dec 2026): above the check, and beside the questions. -->
-    <div class="page-head"><div><span class="eyebrow">Brain and mood</span><h1 class="display h1">Your mind, checked</h1></div><button type="button" class="linkbtn support-top" data-go="help">Help now</button></div>
+    <div class="page-head sm-head"><div><h1 class="display h1">Brain and mood</h1></div><button type="button" class="linkbtn support-top" data-go="help">Help now</button></div>
     <div class="card stack" id="bcSupport" role="alert" hidden></div>
     <div class="card stack lp-check-card" id="bcCheck"></div>
     <div class="card stack" id="bcForm" hidden></div>
@@ -655,7 +672,7 @@
   </section>
   <section class="screen" id="senses">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
-    <div class="page-head"><div><span class="eyebrow">Mouth, eyes and ears</span><h1 class="display h1">Eye and ear symptoms</h1></div></div>
+    <div class="page-head sm-head"><div><h1 class="display h1">Eye and ear symptoms</h1></div></div>
     <div class="card stack lp-doctor" id="seUrgent" role="alert" aria-live="assertive" tabindex="-1" hidden></div>
     <div class="card stack lp-check-card" id="seCheck"></div>
     <div class="stack" id="seResultPlan"></div>
@@ -665,7 +682,7 @@
        symptoms otherwise); the runtime audit switches it on to check the screen instead of calling it unreachable. -->
   <section class="screen" id="hearing" data-proto="listeningPractice">
     <button type="button" class="back" data-back="senses">‹ Mouth, eyes and ears</button>
-    <div class="page-head"><div><span class="eyebrow">Ears · practice only</span><h1 class="display h1">Listening practice</h1></div></div>
+    <div class="page-head sm-head"><div><h1 class="display h1">Listening practice</h1></div></div>
     <div class="card stack" id="hrnOff" hidden></div>
     <div class="stack" id="hrnMain">
       <div class="card stack" id="hrnIntro"></div>
@@ -676,7 +693,7 @@
   </section>
   <section class="screen" id="gut">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
-    <div class="page-head"><div><span class="eyebrow">Gut</span><h1 class="display h1">How your digestion feels</h1></div></div>
+    <div class="page-head sm-head"><div><h1 class="display h1">Gut</h1></div></div>
     <div class="card stack" id="gutOff" hidden></div>
     <div class="stack" id="gutMain" hidden>
       <div class="card stack lp-check-card" id="gutCheck"></div>
@@ -702,26 +719,39 @@
   </section>
   <section class="screen" id="scalp">
     <button type="button" class="back" data-back="hair">‹ Hair</button>
-    <div class="page-head"><div><span class="eyebrow">Hair · prototype</span><h1 class="display h1">Scalp photos, month by month</h1></div></div>
+    <div class="page-head"><div><span class="eyebrow">Hair</span><h1 class="display h1">Scan scalp</h1></div></div>
     <div class="card stack" id="spOff" hidden></div>
     <div class="stack" id="spMain" hidden>
       <div class="card stack" id="spFlags" role="alert" hidden></div>
       <div class="card stack" id="spIntro"></div>
+      <div class="sc-full" id="slCam" role="dialog" aria-label="Scalp scanner" hidden>
+        <video id="slVideo" playsinline muted></video><canvas id="slFx" aria-hidden="true"></canvas>
+        <button type="button" class="sc-x" data-sl="close" aria-label="Close">×</button>
+        <p class="sc-say" id="slSay" role="status" aria-live="polite"></p>
+        <div class="sl-ask" id="slAsk" hidden></div>
+        <div class="sc-foot"><div class="sl-dots" id="slDots" aria-hidden="true"></div><button type="button" class="ghost" data-sl="skip">Skip this one</button></div>
+      </div>
+      <div class="card stack" id="spFound" hidden></div>
+      <div class="sheet-wrap" id="slLayer" hidden></div>
+      <div class="card stack" id="spCare" hidden></div>
+      <details class="stack sc-more" id="spMore"><summary class="ghost full">More</summary>
+      <div class="card stack" id="spHistory"></div>
+      <div class="card stack" id="spCompare"></div>
+      <div class="stack" id="spResultPlan"></div>
+      <div class="card stack" id="spSetup"></div>
       <div class="card stack" id="spViews"></div>
       <div class="card stack" id="spCapture"></div>
       <div class="card stack" id="spReview" hidden></div>
-      <div class="stack" id="spResultPlan"></div>
-      <div class="card stack" id="spCompare"></div>
-      <div class="card stack" id="spHistory"></div>
+      </details>
     </div>
   </section>
   <section class="screen" id="longevity">
-    <div class="page-head"><div><span class="eyebrow">Longevity</span><h1 class="display h1">Fit for the long run.</h1></div></div>
+    <div class="page-head sm-head"><h1 class="display h1">Longevity</h1></div>
     <div class="stack" id="lgBio"></div>
   </section>
   <section class="screen" id="bloods">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
-    <div class="page-head"><div><span class="eyebrow">Bloods</span><h1 class="display h1">Your blood results</h1></div></div>
+    <div class="page-head sm-head"><div><h1 class="display h1">Blood results</h1></div></div>
     <div class="stack" id="lgBloods"></div>
   </section>
   <section class="screen" id="help">
@@ -734,12 +764,12 @@
   </section>
   <section class="screen" id="talk">
     <button type="button" class="back" data-back="today">‹ Home</button>
-    <div class="page-head"><div><span class="eyebrow">Talk to Muhammad</span><h1 class="display h1">How can we help?</h1></div></div>
+    <div class="page-head sm-head"><div><h1 class="display h1">Talk to Muhammad</h1></div></div>
     <div class="stack" id="talkRoot"></div>
   </section>
   <section class="screen" id="family">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
-    <div class="page-head"><div><span class="eyebrow">Family history</span><h1 class="display h1">Health in your close family</h1></div></div>
+    <div class="page-head sm-head"><div><h1 class="display h1">Family history</h1></div></div>
     <div class="stack" id="famRoot"></div>
   </section>
   <section class="screen" id="skinhair">
@@ -749,31 +779,30 @@
   </section>
   <section class="screen" id="genes">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
-    <div class="page-head"><div><span class="eyebrow">Genes</span><h1 class="display h1">What a gene report can tell you</h1></div></div>
+    <div class="page-head sm-head"><div><h1 class="display h1">Genes</h1></div></div>
     <div class="stack" id="gnRoot"></div>
   </section>
   <section class="screen" id="bodycomp">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
-    <div class="page-head"><div><span class="eyebrow">Body composition</span><h1 class="display h1">Your body</h1></div></div>
+    <div class="page-head sm-head"><div><h1 class="display h1">Body</h1></div></div>
     <div class="stack" id="bcRoot"></div>
   </section>
   <!-- Mind library (23 Dec 2026): js/mind-lib-ui.js draws tools, programmes and the timed guide into #mindLibRoot. -->
   <section class="screen" id="mindlib">
     <button type="button" class="back" data-back="brain">‹ Mind</button>
-    <div class="page-head"><div><span class="eyebrow">Mind</span><h1 class="display h1">Tools and programmes</h1></div></div>
+    <div class="page-head sm-head"><div><h1 class="display h1">Tools and programmes</h1></div></div>
     <div class="stack" id="mindLibRoot"></div>
   </section>
   <!-- Sleep (five-star build-out, 22 Dec 2026): js/sleep-ui.js draws everything into #sleepRoot. -->
   <section class="screen" id="sleep">
     <button type="button" class="back" data-back="today">‹ Home</button>
-    <div class="page-head"><div><span class="eyebrow">Sleep</span><h1 class="display h1">Your nights</h1></div></div>
-    <p class="muted" style="margin:0">Hours, bed and wake times, and heart readings from your device. Kept on this phone.</p>
+    <div class="page-head sm-head"><div><h1 class="display h1">Sleep</h1></div></div>
     <div class="stack" id="sleepRoot"></div>
   </section>
   <section class="screen" id="fitage">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
-    <div class="page-head"><div><span class="eyebrow">Fitness Age</span><h1 class="display h1">Your aerobic fitness</h1></div></div>
-    <p class="muted" style="margin:0">This optional estimate compares aerobic fitness with age-group averages. It cannot measure your biological age.</p>
+    <div class="page-head sm-head"><div><h1 class="display h1">Fitness Age</h1></div></div>
+    <p class="muted small" style="margin:0">This optional estimate compares aerobic fitness with age-group averages. It cannot measure your biological age.</p>
     <label class="check"><input type="checkbox" id="faHide"> Hide my estimate, its history and reminders</label>
     <p class="muted small" id="faPrivacy">Hiding affects new summaries on this device. Previously shared copies may still exist.</p>
     <div class="card stack" id="faResult" aria-live="polite" hidden></div>
@@ -808,7 +837,7 @@
   <!-- BODY CHECK (vitals) -->
   <section class="screen" id="vitals">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
-    <div class="page-head"><div><span class="eyebrow">Body check</span><h1 class="display h1">How's your system today?</h1></div></div>
+    <div class="page-head sm-head"><div><h1 class="display h1">Body check</h1></div></div>
     <p class="muted" style="margin:0">Compared with your own normal, not other people.</p>
     <div class="card stack vital-card">
       <div><span class="eyebrow">Heart rate · 30 seconds</span><h2 class="display h2" style="margin-top:4px">Fingertip pulse</h2></div>
@@ -853,7 +882,7 @@
   <!-- SUKOON (calm) -->
   <section class="screen" id="calm">
     <button type="button" class="back" data-back="brain">‹ Mind</button>
-    <div class="page-head"><div><span class="eyebrow">Peace · Sukoon</span><h1 class="display h1">Calm your mind</h1></div><button type="button" class="linkbtn support-top" data-support>Need support?</button></div>
+    <div class="page-head sm-head"><div><h1 class="display h1">Calm your mind</h1></div><button type="button" class="linkbtn support-top" data-support>Need support?</button></div>
     <button class="cta calm-now" type="button" id="calmNow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Calm now</button>
     <p class="muted" style="margin:0">Or pick what you're feeling. You'll breathe slowly, listen to a short recitation, then make a dua from the Sunnah.</p>
     <div class="goal-grid" id="calmGoals" role="group" aria-label="What are you feeling?"></div>
@@ -883,7 +912,7 @@
   <!-- CYCLE (prototype, behind the cycleTracking flag) -->
   <section class="screen" id="cycle">
     <button type="button" class="back" data-back="today" hidden>‹ Home</button>
-    <div class="page-head"><div><span class="eyebrow">Cycle tracking</span><h1 class="display h1">Your cycle</h1></div></div>
+    <div class="page-head sm-head"><div><h1 class="display h1">Cycle</h1></div></div>
     <div id="cycleRoot" class="stack"></div>
     <!-- 20 Dec 2026 (QK decision L): the one Cycle privacy switch, in Cycle itself. Records are kept either way. -->
     <label class="check small" id="cycleShowRow" hidden><input type="checkbox" id="cycleShow"> Show Cycle on Home and in Longevity</label>
@@ -893,7 +922,7 @@
   <!-- TESTS -->
   <section class="screen" id="gait">
     <button type="button" class="back" data-back="train">‹ Training</button>
-    <div class="page-head"><div><span class="eyebrow">Movement tests</span><h1 class="display h1">Test how you move</h1></div></div>
+    <div class="page-head sm-head"><div><h1 class="display h1">Movement tests</h1></div></div>
     <div class="mode-switch five" role="group" aria-label="Choose a test">
       <button type="button" class="on" data-test="gait">Gait</button>
       <button type="button" data-test="jump">Jump</button>
@@ -973,7 +1002,7 @@
   <!-- SCAN -->
   <section class="screen" id="combine">
     <button type="button" class="back" data-back="train">‹ Training</button>
-    <div class="scene-hero labscene"><canvas class="hero-canvas" data-hero="lab" aria-hidden="true"></canvas><div class="scene-copy"><span class="eyebrow">Performance lab</span><h1 class="display h1">Test yourself like an athlete</h1></div></div>
+    <div class="page-head sm-head"><h1 class="display h1">Performance tests</h1></div>
     <div id="combineResult" class="stack" hidden></div>
     <div id="combineRoot" class="stack"></div>
     <button type="button" class="ghost full" id="situationsBtn">Match day, heat, Ramadan, making weight: what to do</button>
@@ -981,7 +1010,7 @@
 
   <section class="screen" id="scan">
     <button type="button" class="back" data-back="train">‹ Training</button>
-    <div class="page-head"><div><span class="eyebrow">Body scan</span><h1 class="display h1">How you stand</h1></div></div>
+    <div class="page-head sm-head"><div><h1 class="display h1">Posture and body fat</h1></div></div>
     <div class="card stack">
       <p class="muted small" style="margin:0">Stand relaxed with arms by your sides and your whole body in frame, in fitted clothes. Do one photo facing the camera and one side-on.</p>
       <div class="btn-row">
@@ -1009,15 +1038,16 @@
       </div>
       <p class="muted small" style="margin:0">A screen, not a diagnosis. If something hurts, see a physio.</p>
     </div>
+    <div class="card" id="postureCompare" hidden></div>
     <div class="card stack">
       <div class="card-head" style="margin:0"><div><span class="eyebrow">Body composition</span><h2 class="display h2">Body fat</h2></div><span class="muted small" style="text-align:right">Tape method<br>±3–4%</span></div>
       <p class="muted small" style="margin:0">Measure your neck just below the Adam's apple, your waist at the navel and your hips at the widest point.</p>
       <div class="ob-unit"><b>Tape in</b><span class="ob-seg" role="group" aria-label="Tape unit"><button type="button" data-tape="cm" class="on" aria-pressed="true">cm</button><button type="button" data-tape="in" aria-pressed="false">inches</button></span></div>
       <div class="grid2">
         <label class="field">Weight (kg)<input id="bWeight" type="number" inputmode="decimal"></label>
-        <label class="field">Neck (<span data-tapeunit>cm</span>)<input id="bNeck" type="number" inputmode="decimal" step="0.1"></label>
-        <label class="field">Waist (<span data-tapeunit>cm</span>)<input id="bWaist" type="number" inputmode="decimal" step="0.1"></label>
-        <label class="field" id="hipWrap">Hips (<span data-tapeunit>cm</span>)<input id="bHip" type="number" inputmode="decimal" step="0.1"></label>
+        <label class="field"><span>Neck (<span data-tapeunit>cm</span>)</span><input id="bNeck" type="number" inputmode="decimal" step="0.1"></label>
+        <label class="field"><span>Waist (<span data-tapeunit>cm</span>)</span><input id="bWaist" type="number" inputmode="decimal" step="0.1"></label>
+        <label class="field" id="hipWrap"><span>Hips (<span data-tapeunit>cm</span>)</span><input id="bHip" type="number" inputmode="decimal" step="0.1"></label>
       </div>
       <details><summary class="small">Smart scale, InBody or DEXA readings</summary>
         <div class="grid2" style="margin-top:12px">
@@ -1029,9 +1059,9 @@
       </details>
       <details><summary class="small">More measurements (optional)</summary>
         <div class="grid2" style="margin-top:12px">
-          <label class="field">Chest (<span data-tapeunit>cm</span>)<input id="bChest" type="number" inputmode="decimal" step="0.1"></label>
-          <label class="field">Upper arm (<span data-tapeunit>cm</span>)<input id="bArm" type="number" inputmode="decimal" step="0.1"></label>
-          <label class="field">Thigh (<span data-tapeunit>cm</span>)<input id="bThigh" type="number" inputmode="decimal" step="0.1"></label>
+          <label class="field"><span>Chest (<span data-tapeunit>cm</span>)</span><input id="bChest" type="number" inputmode="decimal" step="0.1"></label>
+          <label class="field"><span>Upper arm (<span data-tapeunit>cm</span>)</span><input id="bArm" type="number" inputmode="decimal" step="0.1"></label>
+          <label class="field"><span>Thigh (<span data-tapeunit>cm</span>)</span><input id="bThigh" type="number" inputmode="decimal" step="0.1"></label>
         </div>
       </details>
       <button class="cta" type="button" id="calcBf">Calculate and save</button>
@@ -1043,7 +1073,7 @@
   <!-- REHAB PROGRAMMES -->
   <section class="screen" id="rehab">
     <button type="button" class="back" data-back="train">‹ Training</button>
-    <div class="page-head"><div><span class="eyebrow">Injury &amp; Recovery</span><h1 class="display h1" id="rehabTitle">Start a rehab programme</h1></div></div>
+    <div class="page-head sm-head"><div><h1 class="display h1" id="rehabTitle">Start a rehab programme</h1></div></div>
     <div id="rehabStart" class="stack">
       <p class="muted small rehab-oneliner" style="margin:0">A safety check, a few questions, then a step-by-step exercise plan. It supports rehab exercise; it doesn't diagnose or treat.</p>
       <details class="card fold rehab-how"><summary><b>How rehab works</b></summary><div class="stack" style="margin-top:10px">
@@ -1067,39 +1097,35 @@
   <!-- PROGRESS -->
   <section class="screen" id="workout">
     <button type="button" class="back" id="wlBack">‹ Training</button>
-    <div class="page-head"><div><span class="eyebrow" id="wlEyebrow">Today's workout</span><h1 class="display h1" id="wlTitle">Workout</h1></div></div>
-    <div class="wl-stats"><span><b id="wlDone">0/0</b> sets</span><span><b id="wlVol">0</b> <span id="wlVolU">kg</span> volume</span><span><b id="wlTime">0:00</b> time</span><button type="button" class="linkbtn" id="wlRestToggle">Rest timer: on</button><button type="button" class="linkbtn" id="wlWarmToggle">Warm-up set first: on</button></div>
-    <p class="muted small" style="margin:0" id="wlHelp">Weights are filled in from your plan. Tap ✓ when a set is done. Tap a ticked set to undo it. Tap an exercise name for its history.</p>
+    <!-- 27 Dec 2026 (QK: "way too crowded"): the name, one bar and the clock. Rest timer, warm-up set, kg/lb, volume and the how-to wait behind Options. -->
+    <h1 class="display wl-title" id="wlTitle">Workout</h1>
+    <div class="lg-bar-track wl-bar" aria-hidden="true"><i id="wlBar"></i></div>
+    <details class="wl-options" id="wlOptions"><summary><span class="wl-stats"><span><b id="wlDone">0/0</b> sets</span><span><b id="wlTime">0:00</b></span></span><span class="wl-optlab">Options</span></summary>
+      <div class="wl-optbody"><button type="button" class="linkbtn" id="wlRestToggle">Rest timer: on</button><button type="button" class="linkbtn" id="wlWarmToggle">Warm-up set first: on</button>
+        <div class="seg" id="wlUnits" role="group" aria-label="Weight unit"><button type="button" data-wlunit="kg">kg</button><button type="button" data-wlunit="lb">lb</button></div>
+        <span class="muted small"><b id="wlVol">0</b> <span id="wlVolU">kg</span> lifted so far</span>
+        <p class="muted small" style="margin:0" id="wlHelp">Weights are filled in from your plan. Tap ✓ when a set is done. Tap a ticked set to undo it. Tap an exercise name for its history.</p></div></details>
     <div class="wl-rest" id="wlRest" hidden><span>Rest</span><b id="wlRestT">1:30</b><button type="button" class="linkbtn" id="wlRestLess" aria-label="15 seconds less rest">−15 s</button><button type="button" class="linkbtn" id="wlRestAdd" aria-label="15 seconds more rest">+15 s</button><button type="button" class="linkbtn" id="wlRestSkip">Skip</button></div>
     <div id="wlList" class="stack"></div>
     <button class="cta" type="button" id="wlFinish">Finish workout</button>
   </section>
   <section class="screen" id="progress">
-    <div class="page-head"><div><span class="eyebrow" id="youName">You</span><h1 class="display h1">Your progress</h1></div><span class="btn-row" style="margin:0;gap:14px"><button type="button" class="linkbtn" id="toMembership" data-meto="#memberCard">Membership</button><button type="button" class="linkbtn" id="toSettings" data-scrollto="#settingsHead">Settings</button></span></div>
-    <!-- 18 Dec 2026 (UX audit, Me → account control): one tap to the account rows people come here for, before any chart.
-         Each opens its card and moves focus to its heading (js/app.js [data-meto]). -->
-    <nav class="me-index" aria-label="Your data and account"><button type="button" class="linkbtn" data-meto="#sourcesCard">Data sources</button><button type="button" class="linkbtn" data-meto="#backupCard">Back up</button><button type="button" class="linkbtn" data-meto="#wipeCard">Delete data</button></nav>
+    <div class="page-head sm-head"><h1 class="display h1">Me</h1><span class="muted small" id="youName">You</span></div>
+    <!-- 27 Dec 2026 (QK: "way too crowded"): two halves, Progress and Settings (js/me-sections.js). Back up, delete and privacy stay one tap from the top of both. -->
+    <div class="mind-seg me-seg" role="group" aria-label="Progress or settings"><button type="button" data-mehalf="progress" aria-pressed="true">Progress</button><button type="button" data-mehalf="settings" id="toSettings" aria-pressed="false">Settings</button></div>
+    <nav class="me-index" aria-label="Your data and account"><button type="button" class="linkbtn" data-meto="#backupCard">Back up</button><button type="button" class="linkbtn" data-meto="#wipeCard">Delete data</button><a class="linkbtn" href="privacy.html" data-privacy>Privacy<span data-policy-draft> (draft)</span></a></nav>
     <div class="card stack" id="scenCard" hidden></div>
     <div class="card">
       <div class="card-head"><div><span class="eyebrow">This week</span><h2 class="display h2" id="weekTitle">Let's start</h2></div></div>
-      <div class="rings">
-        <svg viewBox="0 0 150 150" role="img" id="ringsSvg" aria-label="Weekly progress rings">
-          <g fill="none" stroke-linecap="round" transform="rotate(-90 75 75)">
-            <circle cx="75" cy="75" r="64" style="stroke:var(--surface-2)" stroke-width="13"/><circle cx="75" cy="75" r="47" style="stroke:var(--surface-2)" stroke-width="13"/><circle cx="75" cy="75" r="30" style="stroke:var(--surface-2)" stroke-width="13"/>
-            <circle class="ring-arc" id="ring1" cx="75" cy="75" r="64" style="stroke:var(--z3)" stroke-width="13"/>
-            <circle class="ring-arc" id="ring2" cx="75" cy="75" r="47" style="stroke:var(--z2)" stroke-width="13"/>
-            <circle class="ring-arc" id="ring3" cx="75" cy="75" r="30" style="stroke:var(--z1)" stroke-width="13"/>
-          </g>
-        </svg>
-        <div class="legend">
-          <div><span class="dot" style="background:var(--z3)"></span><span class="v" id="lgSessions">0/4</span><span class="l">sessions this week</span></div>
-          <div><span class="dot" style="background:var(--z2)"></span><span class="v" id="lgForm">–</span><span class="l" id="lgFormL">form score</span></div>
-          <div><span class="dot" style="background:var(--z1)"></span><span class="v" id="lgStreak">0 days</span><span class="l">plan kept</span></div>
-        </div>
+      <!-- 27 Dec 2026: three plain bars (they were nested rings) -->
+      <div class="me-bars" role="img" id="ringsSvg" aria-label="This week">
+        <div><span class="l">Sessions</span><span class="v num" id="lgSessions">0/4</span><i class="me-bar"><b id="ring1"></b></i></div>
+        <div id="lgFormRow"><span class="l" id="lgFormL">Form score</span><span class="v num" id="lgForm">–</span><i class="me-bar"><b id="ring2"></b></i></div>
+        <div><span class="l">Plan kept</span><span class="v num" id="lgStreak">0 days</span><i class="me-bar"><b id="ring3"></b></i></div>
       </div>
     </div>
 
-    <button type="button" class="card b-card" data-go="report"><span><span class="eyebrow">Weekly report</span><b class="display h2" style="display:block">Your week in review</b><span class="muted small" id="rpCardLine">Health, mind, training and kg lifted</span></span><span class="b-chev">›</span></button>
+    <button type="button" class="card b-card" data-go="report"><span><b class="display h2" style="display:block">Weekly report</b><span class="muted small" id="rpCardLine" hidden></span></span><span class="b-chev">›</span></button>
     <button type="button" class="card b-card" data-go="board"><span><span class="eyebrow">Leaderboard</span><b class="display h2" style="display:block"><span id="boardCardScore">0</span> points</b><span class="muted small" id="boardCardRank"></span></span><span class="b-chev">›</span></button>
 
     <div class="card stack" id="rewardsCard">
@@ -1161,7 +1187,14 @@
       <div class="list" id="faultList" style="margin-top:6px"><p class="empty">Form faults from your sets will show here, and fade as you fix them.</p></div>
     </div>
     </div>
-    <span class="eyebrow" id="settingsHead" style="padding:8px 2px 0;scroll-margin-top:12px">Settings</span>
+    <span class="sr-only" id="settingsHead" role="heading" aria-level="2">Settings</span>
+    <!-- One place for reminders (27 Dec 2026): the switches themselves; the five below open where each is set. -->
+    <details class="card" id="remindersCard"><summary>Reminders</summary><div class="stack" id="remindersBody" style="margin-top:14px">
+      <!-- Bedtime reminder (js/reminders.js bedSchedule, 27 Dec 2026): off until turned on; the time shows only then. -->
+      <div class="stack-s" id="bedRemind"><b>Sleep</b>
+        <label class="check" style="min-height:44px"><input type="checkbox" id="bedRemindOn"> Bedtime reminder</label>
+        <label class="field" id="bedRemindTime" hidden>Your usual bedtime<input id="bedRemindAt" type="time"></label>
+        <p class="muted small" id="bedRemindNote" role="status" style="margin:0"></p></div></div></details>
     <!-- Membership and What QK remembers (js/talk-ui.js, js/membership.js, js/remember.js; 17 Dec 2026 brief). -->
     <details class="card" id="memberCard" style="scroll-margin-top:12px"><summary>Membership</summary><div class="stack" id="memberRoot" style="margin-top:14px"></div></details>
     <details class="card" id="rememberCard" style="scroll-margin-top:12px"><summary>What QK remembers</summary><div class="stack" id="rememberRoot" style="margin-top:14px"></div></details>
@@ -1454,7 +1487,6 @@
       <div class="media"><video id="video" playsinline muted disablepictureinpicture></video><canvas id="overlay"></canvas></div>
       <div class="rep-big" id="repBig"><span class="num" id="repNum">0</span><small id="repLbl">reps</small></div>
       <div class="readout" id="readout"></div>
-      <div class="privacy-chip" aria-label="Private: video stays on this phone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>On this phone only</div>
       <div class="track-chip" id="trackChip" aria-live="polite"><i></i>Finding you…</div>
       <div class="detect-chip" id="detectChip" hidden><span id="detectTxt"></span><button type="button" id="detectAlt" hidden></button><button type="button" id="detectChange" hidden>Change</button></div>
       <div class="fault-banner" id="faultBanner" hidden aria-live="assertive"><b id="fbWrong"></b><span id="fbFix"></span></div>
@@ -1468,10 +1500,12 @@
         <p data-coach-caption></p>
       </div>
     </div>
+    <div class="live-tags" id="liveTags"><div class="privacy-chip" aria-label="Private: video stays on this phone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>On this phone only</div></div>
     <ul class="fchips live-chips" id="liveFaults" aria-label="Found so far this set" hidden></ul>
     <div class="meters" id="formMeters">
-      <div class="meter"><div class="row"><span class="eyebrow">Reps</span><span class="data muted small" id="cleanCt">0 clean</span><span class="rep-line" id="repLine" aria-live="polite"></span></div><div class="dots" id="dots"></div></div>
+      <div class="meter"><div class="row"><span class="eyebrow">Reps</span><span class="data muted small" id="cleanCt">0 clean</span></div><div class="dots" id="dots"></div></div>
       <div class="meter"><div class="row"><span class="eyebrow">Rep speed</span><span class="data muted small" id="vlTxt">fresh</span></div><div class="speed"><i id="vlKnob"></i></div></div>
+      <p class="rep-line" id="repLine" aria-live="polite"></p><!-- its own row since 27 Dec 2026: beside "Reps" it wrapped into five lines at 390 px -->
     </div>
     <div class="meters" id="gaitMeters" hidden>
       <div class="meter"><div class="row"><span class="eyebrow" id="gStepsLbl">Steps seen</span></div><div class="num" style="font-size:1.6rem" id="gSteps">0</div></div>
@@ -1628,7 +1662,7 @@
 <div class="welcome" id="welcome">
   <span class="orb-slot" data-size="132"></span>
   <h1 class="big lab-mark lab-big"><i>HEALTH</i><b>HUMAN PERFORMANCE LAB</b></h1>
-  <p id="obIntro">Your coach in your pocket. QK watches your form, counts your reps and talks you through every set.</p>
+  <p id="obIntro">Your coach in your pocket.</p>
   <button class="linkbtn ob-back" type="button" id="obBack" hidden>&larr; Back</button>
   <div class="ob-progress" id="obProgress" hidden><span id="obStepText">Step 2 of 6</span><i><b id="obBar"></b></i></div>
   <div class="ob" id="obAbout" hidden>
@@ -1642,7 +1676,7 @@
   </div>
   <div class="ob" id="obBody" hidden>
     <h2 class="display h2">Your height and weight</h2>
-    <p class="note" style="margin:0">Used for calorie and protein estimates. Weight is optional; without it, no calorie target is made up.</p>
+    <p class="note" style="margin:0">Weight is optional. Without it, there is no calorie target.</p>
     <label class="field" hidden>Where do you live?<select id="obCountry" aria-describedby="obCountryWhy"></select></label>
     <p class="note" id="obCountryWhy" style="margin:0" hidden>So your food plan uses what you can buy there.</p>
     <div class="ob-unit"><b>Height</b><span class="ob-seg" role="group" aria-label="Height unit"><button type="button" data-hu="cm" class="on" aria-pressed="true">cm</button><button type="button" data-hu="ftin" aria-pressed="false">ft + in</button></span></div>
@@ -1672,9 +1706,9 @@
       <button class="cta" type="button" id="obResume" hidden>Continue where you left off</button>
       <!-- Two starts (owner's brief §3, 17 Dec 2026, js/entry-ui.js): try something now, or build the plan. Sign in stays. -->
       <button class="cta" type="button" id="obExplore" aria-describedby="obExploreWhy">Try something now</button>
-      <span class="small muted" id="obExploreWhy">A short session, a quiet break or one meal. No account needed.</span>
+      <span class="sr-only" id="obExploreWhy">A short session, a quiet break or one meal. No account needed.</span>
       <button class="ghost" type="button" id="obMake" aria-describedby="obMakeWhy">Build my plan</button>
-      <span class="small muted" id="obMakeWhy">A few short questions, then your weekly plan.</span>
+      <span class="sr-only" id="obMakeWhy">A few short questions, then your weekly plan.</span>
       <button class="linkbtn" type="button" id="obSignIn">Sign in</button>
     </div>
     <!-- Quick start (QK intelligence brief, 2026-12-12, js/quickstart-ui.js): "Explore first", useful in one tap. -->
@@ -1740,12 +1774,10 @@
   </div>
   <div class="ob" id="obSport" hidden>
     <h2 class="display h2">Your sport</h2>
-    <p class="note" style="margin:0">Your programme, tests and season are built for it.</p>
     <div class="ob-pick" id="obSports" role="group" aria-label="Your sport"></div>
   </div>
   <div class="ob" id="obRole" hidden>
     <h2 class="display h2" id="obRoleTitle">Your position</h2>
-    <p class="note" style="margin:0">So the programme trains what your position needs.</p>
     <div class="ob-pick" id="obRoles" role="group" aria-label="Your position"></div>
   </div>
   <div class="ob" id="obTrain" hidden>

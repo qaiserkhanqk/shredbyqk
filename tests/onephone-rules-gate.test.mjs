@@ -2,7 +2,9 @@
 // not change training, calories, supplements, treatment or rehab. Preserve practitioner restrictions. Provide reason,
 // choice and undo. Never show a clinician signature or reviewed status without genuine review."
 // Run: TZ=Asia/Dubai node tests/onephone-rules-gate.test.mjs
-import * as BP from '../js/bloodsplan.js';
+// 27 Dec 2026, deliberate: blood results may now change the plan (js/bloods-switch.js). This file keeps testing the switched-off
+// app through tests/helpers/bloods-off.mjs, with every assertion unchanged. The switched-on app: tests/bloods-switch.test.mjs.
+import * as BP from './helpers/bloods-off.mjs';
 import * as B from '../js/bloods.js';
 import { RULES, RULE_REVIEW, RULES_REVIEW, ruleApproved } from '../js/bloods-rules.js';
 import { LIB } from '../js/library.js';

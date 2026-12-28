@@ -7,15 +7,8 @@ import { loadSkeleton, deviceLod, parseGLB } from './skeleton3d.js';
 import { loadMuscles, musclesFor } from './muscles3d.js';
 
 export const LAYER_KEY = 'shred_live_layer', STATS_KEY = 'shred_live_layer_stats';
-const NAMES = { skeleton: 'Skeleton', names: 'Bone names', muscles: 'Muscles', focus: 'Focus', off: 'Body layer off' };
+const NAMES = { skeleton: 'Skeleton', muscles: 'Muscles', focus: 'Focus', off: 'Body layer off' };
 const LABEL = 'Illustrative anatomy';
-const half = (a, b) => a.map((v, i) => (v + b[i]) / 2), side2 = n => ['R', 'L'].map(s => n + s); // one of a pair is named
-const BONES = [ // name, the parts it can be read from, and where on the bone the line starts
-  ['Skull', ['head'], J => [J.nose[0], J.nose[1] + 0.07, J.earL[2]]], ['Ribs', ['torso'], J => [J.shoulderL[0] * 0.6, J.shoulderL[1] - 0.14, J.shoulderL[2]]], ['Humerus', side2('humerus'), (J, s) => half(J['shoulder' + s], J['elbow' + s])],
-  ['Spine', ['lumbar'], J => half(J.L5, J.L1)], ['Radius and ulna', side2('forearm'), (J, s) => half(J['elbow' + s], J['wrist' + s])], ['Pelvis', ['pelvis'], J => [J.hipL[0] * 0.9, J.hipL[1] + 0.08, J.hipL[2]]], ['Hand bones', side2('hand'), (J, s) => half(J['wrist' + s], J['index' + s])],
-  ['Femur', side2('femur'), (J, s) => half(J['hip' + s], J['knee' + s])], ['Kneecap', side2('femur'), (J, s) => J['knee' + s]], ['Tibia and fibula', side2('shank'), (J, s) => half(J['knee' + s], J['ankle' + s])], ['Foot bones', side2('foot'), (J, s) => half(J['heel' + s], J['toe' + s])]];
-/** Every bone name it can write, for the Urdu check. */
-export const BONE_NAMES = BONES.map(b => b[0]);
 const WHY = { slow: 'Skeleton off: this phone cannot keep up', gpu: 'Skeleton not available on this phone', files: 'Skeleton could not load', lost: 'Skeleton stopped. Your session carries on' };
 const mem = { get(k) { try { return globalThis.localStorage?.getItem(k); } catch { return null; } }, set(k, v) { try { globalThis.localStorage?.setItem(k, v); } catch {} } };
 const spread = a => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y), at = q => Math.round(b[Math.min(b.length - 1, Math.floor(q * b.length))] * 10) / 10; return { n: b.length, median: at(0.5), p95: at(0.95) }; };
@@ -24,30 +17,41 @@ const keep = (a, v, max = 3000) => { if (Number.isFinite(v)) { a.push(v); if (a.
 /** Longest side of the drawing: the screen's own pixels at full detail, so the bones are as sharp as the phone can show. */
 export const SHARP = { full: 2560, light: 960 };
 /** The next choice when the button is tapped. */
-export const nextLayer = (now, hasMuscles, hasFocus = false) => { const o = ['skeleton', 'names', hasMuscles && 'muscles', hasFocus && 'focus', 'off'].filter(Boolean); return o[(o.indexOf(now) + 1) % o.length]; };
+export const nextLayer = (now, hasMuscles, hasFocus = false) => { const o = ['skeleton', hasMuscles && 'muscles', hasFocus && 'focus', 'off'].filter(Boolean); return o[(o.indexOf(now) + 1) % o.length]; };
+
+/* What each department opens on, until the person picks another view there (QK, 27 Dec 2026): a workout lights the working
+   muscles, rehab looks at the injured joint, the Performance Lab shows the skeleton. The pick is kept per department. */
+const DEPT = { workout: 'workout', rehab: 'rehab' }, deptOf = path => DEPT[path] || 'lab';
+export function openingLayer(path, { muscles = false, focus = null, emph = [] } = {}) {
+  const d = deptOf(path); if (d === 'workout' && muscles) return 'muscles';
+  // A set for another part of the body during a rehab plan shows the whole skeleton: the injured joint may not be in it.
+  return d === 'rehab' && focus?.spot && (!emph.length || emph.some(e => focus.emph.includes(e))) ? 'focus' : 'skeleton';
+}
+/** The saved pick for this department, or null. Before 27 Dec 2026 one word was kept for all: only its "off" still counts. */
+export function savedLayer(path) { const raw = mem.get(LAYER_KEY); if (raw === 'off') return 'off'; try { const v = JSON.parse(raw)?.[deptOf(path)]; return NAMES[v] ? v : null; } catch { return null; } }
+function saveLayer(path, v) { let m = {}; const raw = mem.get(LAYER_KEY); if (raw === 'off') m = { workout: 'off', rehab: 'off', lab: 'off' }; else try { const o = JSON.parse(raw); if (o && typeof o === 'object') m = o; } catch {} m[deptOf(path)] = v; mem.set(LAYER_KEY, JSON.stringify(m)); }
 
 /**
- * One camera session's layer. els: { media, overlay, viewport }. muscles: the exercise's own list from
+ * One camera session's layer. els: { media, overlay, viewport, tags }. tags: the row under the picture for the label. muscles: the exercise's own list from
  * the library. focus: js/live-skeleton-flags.js focusOf (rehab). Everything after the first line is optional.
  */
-export function createLiveLayer({ els, path, muscles = null, emph = [], focus = null, reduceMotion = false, translate = null,
+export function createLiveLayer({ els, path, muscles = null, emph = [], focus = null, reduceMotion = false,
   now = () => performance.now(), make = createLiveRenderer, load = loadSkeleton, loadM = loadMuscles, lod = deviceLod() }) {
   const doc = els.media.ownerDocument, canvas = doc.createElement('canvas'), chip = doc.createElement('div'), btn = doc.createElement('button');
   canvas.id = 'liveAnatomy'; canvas.setAttribute('aria-hidden', 'true'); els.media.insertBefore(canvas, els.overlay);
-  const tr = t => translate?.(t) || t;
-  const board = doc.createElement('canvas'); board.id = 'liveBoneNames'; board.setAttribute('aria-hidden', 'true'); els.media.insertBefore(board, els.overlay);
-  chip.id = 'liveAnatLabel'; chip.className = 'anat-chip'; chip.hidden = true; chip.textContent = LABEL; els.viewport.appendChild(chip);
+  chip.id = 'liveAnatLabel'; chip.className = 'anat-chip'; chip.hidden = true; chip.textContent = LABEL; (els.tags || els.viewport).appendChild(chip);
   btn.id = 'liveLayerBtn'; btn.type = 'button'; btn.className = 'anat-btn'; els.viewport.appendChild(btn); // on the picture: a fourth button in the bottom row pushed End set off a narrow phone
   let R = null, tracker = null, joints = null, dead = false, failed = null, shown = false, lastPose = null, lastDraw = null, lastFrame = null, size = null, chipT = 0, muscleState = 'none', targets = null, traces = [], loading = false, drew = 0;
   const pace = createPace(), M = { lag: [], draw: [], gap: [], err: [], frames: 0, drawn: 0, repeats: 0, drops: {} };
   const pick = list => { const p = list?.length ? musclesFor(list) : null; return p?.main.length ? p : null; };
   targets = pick(muscles);
-  let layer = mem.get(LAYER_KEY); if (!NAMES[layer]) layer = 'skeleton'; if ((layer === 'muscles' && !targets) || (layer === 'focus' && !focus?.spot)) layer = 'skeleton';
+  const choose = () => { const l = savedLayer(path) || openingLayer(path, { muscles: !!targets, focus, emph }); return (l === 'muscles' && (!targets || muscleState === 'failed')) || (l === 'focus' && !focus?.spot) ? 'skeleton' : l; };
+  let layer = choose();
 
   const label = () => { btn.textContent = failed ? 'Skeleton off' : NAMES[layer]; btn.disabled = !!failed; btn.setAttribute('aria-label', failed ? WHY[failed] : `Body layer: ${NAMES[layer]}. Tap to change.`); };
   const say = why => { chip.textContent = WHY[why]; chip.hidden = false; clearTimeout(chipT); chipT = setTimeout(() => { chip.hidden = true; chip.textContent = LABEL; }, 4000); };
   function hide(forget = false) {
-    if (shown) { shown = false; try { R?.clear(); } catch {} canvas.style.visibility = board.style.visibility = 'hidden'; if (!failed) chip.hidden = true; }
+    if (shown) { shown = false; try { R?.clear(); } catch {} canvas.style.visibility = 'hidden'; if (!failed) chip.hidden = true; }
     lastPose = null; lastFrame = null; traces = []; if (forget) { tracker?.reset(); lastDraw = null; }
   }
   function fail(why, e) { if (dead || failed) return; failed = why; if (e) console.warn('[live skeleton]', why, e?.message || e); hide(true); try { R?.destroy(); } catch {} R = null; label(); if (layer !== 'off') say(why); }
@@ -64,7 +68,7 @@ export function createLiveLayer({ els, path, muscles = null, emph = [], focus = 
     try { const g = await loadM({ lod: 'low', parse: buf => parseGLB(buf) }); if (dead || !R) return; R.addMuscles(g, [...targets.main, ...targets.also]); muscleState = 'ready'; }
     catch (e) { muscleState = 'failed'; console.warn('[live skeleton] muscles', e?.message || e); if (!dead && layer === 'muscles') { layer = 'skeleton'; label(); } } // the bones stay
   }
-  btn.onclick = () => { if (dead || failed) return; layer = nextLayer(layer, !!targets && muscleState !== 'failed' && pace.level === 'full', !!focus?.spot); mem.set(LAYER_KEY, layer); label(); if (layer === 'off') hide(true); else start(); if (layer === 'muscles') needMuscles(); };
+  btn.onclick = () => { if (dead || failed) return; layer = nextLayer(layer, !!targets && muscleState !== 'failed' && pace.level === 'full', !!focus?.spot); saveLayer(path, layer); label(); if (layer === 'off') hide(true); else start(); if (layer === 'muscles') needMuscles(); };
   // Clears an old drawing even when no new frame ever comes (the camera froze, the pose model stopped).
   const timer = setInterval(() => { if (shown && isStale(now(), lastPose)) hide(); }, 80);
   const onHidden = () => { if (doc.hidden) hide(true); };
@@ -86,26 +90,6 @@ export function createLiveLayer({ els, path, muscles = null, emph = [], focus = 
     const fade = Math.max(0, Math.min(1, Math.min(x, y, w - x, h - y) / (r * 0.35))), W = els.media.clientWidth || w, H = els.media.clientHeight || h, c = toBox({ x, y }, w, h, W, H), k = containRect(w, h, W, H).k;
     return { x, y, r, fade, mask: `radial-gradient(circle ${(r * k).toFixed(1)}px at ${c.x.toFixed(1)}px ${c.y.toFixed(1)}px, black 55%, transparent 100%)` };
   }
-  // Bone names on thin lines beside the body, as in the reel. Each side of the person takes the names nearest to it.
-  function drawNames(f) {
-    const c = board.getContext('2d'), W = canvas.width, H = canvas.height, k = W / size.w, flip = els.viewport.classList?.contains('mirror');
-    if (board.width !== W || board.height !== H) { board.width = W; board.height = H; } c.clearRect(0, 0, W, H);
-    const list = []; for (const [text, segs, at] of BONES) {
-      const n = segs.find(s => f.segs[s]); if (!n) continue;
-      const m = f.segs[n].mat, p = at(joints, n.slice(-1)), x = (m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) * k, y = -(m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) * k;
-      if (x > 0 && y > 0 && x < W && y < H) list.push({ text, x, y });
-    }
-    if (!list.length) return; const fs = Math.max(11 * (globalThis.devicePixelRatio || 1), W / 46), mid = list.reduce((s, l) => s + l.x, 0) / list.length, reach = Math.max(f.trunkPx * k * 0.75, ...list.map(l => Math.abs(l.x - mid) + fs));
-    c.save(); c.font = `500 ${fs}px system-ui, sans-serif`; c.textBaseline = 'middle'; c.lineWidth = Math.max(1, fs / 14); c.shadowColor = 'black'; c.shadowBlur = fs / 3;
-    for (const side of [-1, 1]) {
-      let last = -Infinity; for (const l of list.filter((q, i) => (i % 2 ? 1 : -1) === side).sort((a, b) => a.y - b.y)) {
-        const wide = c.measureText(tr(l.text)).width, y = Math.max(l.y, last + fs * 1.35), x = Math.min(W - wide - fs, Math.max(wide + fs, mid + side * reach)); last = y;
-        c.strokeStyle = '#E6F2FF'; c.beginPath(); c.moveTo(l.x, l.y); c.lineTo(x - side * fs * 0.6, y); c.lineTo(x, y); c.stroke();
-        c.fillStyle = 'white'; c.save(); c.translate(x + side * fs * 0.3, y); if (flip) c.scale(-1, 1); c.textAlign = (side > 0) !== !!flip ? 'left' : 'right'; c.fillText(tr(l.text), 0, 0); c.restore();
-      }
-    }
-    c.restore();
-  }
   return {
     /** One camera frame. t: the frame's own time (ms, performance.now clock); w, h: the picture the points belong to. */
     push(px, t, { w, h } = {}) {
@@ -122,7 +106,6 @@ export function createLiveLayer({ els, path, muscles = null, emph = [], focus = 
         const t0 = now(), showM = layer === 'muscles' && muscleState === 'ready' && pace.level === 'full';
         drew = R.draw(f, { w, h, emph: focus?.emph || emph, targets: showM ? targets : null, ...(spot ? { only: focus.spot.near, alpha: 0.88 * spot.fade } : {}) });
         canvas.style.maskImage = canvas.style.webkitMaskImage = spot ? spot.mask : 'none';
-        if (layer === 'names') { drawNames(f); board.style.visibility = 'visible'; } else board.style.visibility = 'hidden';
         if (R.lost) return fail('lost');
         const t1 = now();
         if (!shown) { shown = true; canvas.style.visibility = 'visible'; chip.hidden = false; chip.textContent = LABEL; }
@@ -147,12 +130,12 @@ export function createLiveLayer({ els, path, muscles = null, emph = [], focus = 
     /** Another exercise: clear, and take its muscles and main joint. */
     exercise(list, nextEmph = []) {
       if (dead) return; hide(true); emph = nextEmph; targets = pick(list); if (muscleState === 'ready') muscleState = 'none';
-      if (layer === 'muscles') { if (targets) needMuscles(); else layer = 'skeleton'; } label();
+      layer = choose(); if (layer === 'muscles') needMuscles(); label();
     },
     stats: () => ({ path, layer, failed, level: pace.level, lod, frames: M.frames, drawn: M.drawn, repeats: M.repeats, notDrawn: { ...M.drops }, lagMs: spread(M.lag), drawMs: spread(M.draw), gapMs: spread(M.gap), jointErrPctTrunk: spread(M.err) }),
     destroy() {
       if (dead) return; const s = this.stats(); hide(true); dead = true; clearInterval(timer); clearTimeout(chipT); doc.removeEventListener('visibilitychange', onHidden);
-      try { R?.destroy(); } catch {} R = tracker = null; canvas.width = canvas.height = board.width = board.height = 1; canvas.remove(); board.remove(); chip.remove(); btn.remove();
+      try { R?.destroy(); } catch {} R = tracker = null; canvas.width = canvas.height = 1; canvas.remove(); chip.remove(); btn.remove();
       if (s.frames) { mem.set(STATS_KEY, JSON.stringify(s)); console.log('[live skeleton] ' + JSON.stringify(s)); } // numbers only, on this phone
     },
   };

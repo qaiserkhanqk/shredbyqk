@@ -74,7 +74,8 @@ const lines = o => JSON.stringify(o);
 /* 4. Returning after an absence ------------------------------------------------------------------------------------ */
 { // Initial: Mon/Wed/Fri; trained regularly until 20 days ago; nothing since (holiday, nothing said).
   const S = person([1, 3, 5]); OPP.trackPlan(S, NOW - 42 * DAY);
-  for (const n of [20, 22, 24, 27, 29, 31]) S.sessions.push({ at: at(n) });
+  // 27 Dec 2026 (client retention brief, phase 2): a set with no reps and no weight is not a session any more, so these carry what the app saves. Assertions unchanged.
+  for (const n of [20, 22, 24, 27, 29, 31]) S.sessions.push({ at: at(n), ex: 'squat', kg: 40, reps: 8 });
   const w = BR.welcomeBack(S, NOW);
   check('returning: "Welcome back. What fits this week?" with a choice', w?.line === 'Welcome back. What fits this week?' && w.options.map(o => o.id).join() === 'same,fewer,coach');
   check('returning prohibited: no backlog, no "missed" count, no question about what got in the way', BR.due(S, NOW) === null && BR.missedDays(S, NOW).length === 0 && !SHAME.test(w.line));

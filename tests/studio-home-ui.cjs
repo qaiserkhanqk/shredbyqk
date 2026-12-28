@@ -71,9 +71,11 @@ const sets = p => p.evaluate(() => window.__shred.S.sessions.filter(s => !s.demo
     /* ---------- Food: add, same numbers everywhere, edit, delete ---------- */
     await go(p, 'food');
     check('Nutrition: one layout, Studio adds no block of its own', !(await p.$('#st-food')) && !!(await p.$('#foodToday')));
-    const before = await txt(p, '#foodToday .kbig');
+    // 27 Dec 2026, deliberate (QK: simplify Nutrition): the large figure is what is left, shown only with a target; what was eaten is beside it.
+    const before = await txt(p, '#foodToday .fs-eat');
     await p.fill('#foodSearch', 'roti'); await wait(p, 300); await p.click('#foodResults [data-ref*=\'"roti"\']'); await wait(p, 300); await p.click('#fsSave'); await wait(p, 500);
-    const after = await txt(p, '#foodToday .kbig');
+    const after = await txt(p, '#foodToday .fs-eat');
+    check('no target: the eaten figure still says kcal', /\d kcal/.test(after), after);
     check('add: the day figure recalculates', after !== before, `${before} → ${after}`);
     // The same energy everywhere: the remaining kcal when a target exists, otherwise the kcal logged (diary day totals).
     const same = await p.evaluate(async () => { const F = await import('./js/food.js'), N = await import('./js/nutrition.js'); return { left: F.foodLeftToday(), log: Math.round(N.dayTotals(window.__shred.S.food.log, Date.now()).kcal), chat: F.chatFoodToday().eaten.kcal }; });
@@ -81,12 +83,12 @@ const sets = p => p.evaluate(() => window.__shred.S.sessions.filter(s => !s.demo
     void key; // Home carries no calorie figure of its own now; the diary, the coach and the day figure must agree.
     check('Coach and the diary read the same day total', same.chat === same.log && same.log > 0 && (!same.left || Math.abs(same.left.target - same.left.left - same.log) <= 1), JSON.stringify(same));
     await p.setViewportSize({ width: 320, height: 700 }); await wait(p, 300);
-    const clip = await p.evaluate(() => [...document.querySelectorAll('#macroLine .vt *, #foodToday .kbig')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
+    const clip = await p.evaluate(() => [...document.querySelectorAll('#macroLine .vt *, #foodToday .kbig, #foodToday .fs-eat .num')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
     const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     check('320 px: no clipped macros, no sideways scroll', !clip.length && over <= 0, `${clip.join('|')} over ${over}`);
     await p.setViewportSize({ width: 390, height: 844 });
     await p.click('#foodLog [data-del]'); await wait(p, 500);
-    check('delete: the headline returns to the earlier value', (await txt(p, '#foodToday .kbig')) === before, await txt(p, '#foodToday .kbig'));
+    check('delete: the headline returns to the earlier value', (await txt(p, '#foodToday .fs-eat')) === before, await txt(p, '#foodToday .fs-eat'));
     // 23 Dec 2026, deliberate change: the old check wanted any text longer than 12 characters. The dose gate returns
     // nothing for a member it lets through (an adult with no declared condition or medicine who has answered the health
     // question), and this sample member is now one. The check now compares the line with the gate itself: the gate's own
@@ -95,19 +97,23 @@ const sets = p => p.evaluate(() => window.__shred.S.sessions.filter(s => !s.demo
 
     /* ---------- Train and Workout ---------- */
     await go(p, 'train');
-    check('Train: week strip and the first exercise (or an honest empty state)', (await p.$$('#st-train .st-day')).length === 7 && !/No sets planned/.test(await txt(p, '#st-train')));
-    const hasSet = !!(await p.$('#st-train [data-st-logset]'));
+    check('Train: week strip, and nothing pretends there is a set when there is none', (await p.$$('#st-train .st-day')).length === 7 && !/No sets planned/.test(await txt(p, '#st-train')));
+    // 27 Dec 2026, deliberate (QK: "way too crowded"): the set card on Training opened the same sheet as Start (#nextBtn) and is gone. Its safety parts are still
+    // required here: "This hurts" beside the start button, one tap from the pain questions.
+    const hasSet = await p.isVisible('#nextBtn') && !!(await p.$('#painLead [data-st-hurt]'));
     if (hasSet) {
-      const f = await txt(p, '#st-train .st-setfacts');
-      check('current set facts: last time, proposed, reps, rest', /Last time/.test(f) && /Proposed/.test(f) && /Reps/.test(f) && /Rest/.test(f), f);
-      await p.click('#st-train [data-st-unit="lb"]'); await wait(p, 300);
-      check('unit: lb switch uses the classic setting', await p.evaluate(() => window.__shred.S.profile.unit === 'lb'));
-      await p.click('#st-train [data-st-unit="kg"]'); await wait(p, 300);
-      await p.click('#st-train [data-st-logset]'); await wait(p, 500);
+      await p.click('#painLead [data-st-hurt]'); await wait(p, 400);
+      check('Train: This hurts opens the pain questions in one tap', /Where is it\?/.test(await txt(p, '#rsheetBody')));
+      await p.evaluate(() => document.getElementById('rsheetBack')?.click()); await wait(p, 300);
+      await p.click('#nextBtn'); await wait(p, 500);
       if (await p.$('#rsheet:not([hidden]) #planStart')) { await p.click('#planStart'); await wait(p, 600); }
       check('Start opens the workout log', await screen(p) === 'workout');
       await wait(p, 300);
       check('Workout: the current set with a large Log set button', !!(await p.$('#st-workout [data-st-logset]')));
+      check('Workout: the bar names the exercise, the set and the reps', /Set \d/.test(await txt(p, '#st-workout .st-setline')) && /\d/.test(await txt(p, '#st-workout .st-setline span')), await txt(p, '#st-workout .st-setline'));
+      await p.click('#wlOptions > summary'); await p.click('#wlUnits [data-wlunit="lb"]'); await wait(p, 300);
+      check('unit: lb switch uses the classic setting', await p.evaluate(() => window.__shred.S.profile.unit === 'lb'));
+      await p.click('#wlUnits [data-wlunit="kg"]'); await wait(p, 300); await p.click('#wlOptions > summary');
       const s0 = await sets(p);
       // 23 Dec 2026, deliberate change: the two taps were two separate clicks 120 ms apart. On a loaded machine the
       // second one reached the page more than 800 ms after the first (measured: 687 ms on one run, over the guard on
@@ -123,16 +129,16 @@ const sets = p => p.evaluate(() => window.__shred.S.sessions.filter(s => !s.demo
       await p.click('#st-workout [data-st-hurt]'); await wait(p, 400);
       check('This hurts opens the existing pain flow', /Where is it\?/.test(await txt(p, '#rsheetBody')));
       await p.evaluate(() => document.getElementById('rsheetBack')?.click()); await wait(p, 300);
-      await p.click('#st-workout [data-st-busy]'); await wait(p, 400);
+      await p.click('#st-workout [data-st-barmore]'); await wait(p, 200); await p.click('#st-workout [data-st-busy]'); /* behind the dots since 27 Dec 2026 */ await wait(p, 400);
       check('Equipment unavailable: same-intent options or an honest note', /Do one of these today|No close alternative/.test((await txt(p, '#rsheetBody')) + (await txt(p, '#toast'))));
       await p.evaluate(() => document.getElementById('rsheetBack')?.click()); await wait(p, 300);
     } else check('no planned sets today: nothing pretends otherwise', true);
 
     /* ---------- Sub-screens ---------- */
-    await go(p, 'report'); check('Report: period and gaps explicit', /Period:/.test(await txt(p, '#st-report')) && /gaps, never as zero/.test(await txt(p, '#st-report')));
+    await go(p, 'report'); /* 27 Dec 2026: the dates are the page's title, no longer said twice */ check('Report: period and gaps explicit', /\d.*–.*\d/.test(await txt(p, '#report h1')) && /gaps, never as zero/.test(await txt(p, '#st-report')));
     await go(p, 'board'); check('Board: points are not health; privacy one tap away', /Not a measure of health/.test(await txt(p, '#st-board')) && !!(await p.$('#st-board [data-st-privacy]')));
-    await go(p, 'progress'); check('Progress: backup, data sources and delete first', (await p.$$('#st-progress [data-st-meto]')).length === 3);
-    await go(p, 'hybrid'); check('Hybrid: summary line drawn', /Runs and lifts/.test(await txt(p, '#st-hybrid')));
+    await go(p, 'progress'); check('Progress: back up, delete and privacy first, one tap each', (await p.$$('#progress > .me-index :is([data-meto="#backupCard"], [data-meto="#wipeCard"], [data-privacy])')).length === 3); // 27 Dec 2026: Studio's second copy of these links is gone
+    await go(p, 'hybrid'); /* 27 Dec 2026: the line that explained the page is gone */ check('Hybrid: the week is the page, with no line above it', !(await p.isVisible('#st-hybrid')) && (await txt(p, '#hybrid h1')) === 'Running and gym');
 
     /* ---------- Twenty enter/exit cycles ---------- */
     const errs0 = B.errs.length;

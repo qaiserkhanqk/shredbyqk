@@ -60,7 +60,8 @@ const num = s => +String(s).replace(/[^\d]/g, '');
 
   await p.click('.tabs [data-tab=food]');
   check('food tab opens', await p.isVisible('#food'));
-  check('the Nutrition tab opens a page called Nutrition (it said Food)', /Nutrition/i.test(await p.textContent('#food .page-head .eyebrow')));
+  // 27 Dec 2026, deliberate (QK: simplify Nutrition): the tab carries the name; the page has one title, no small line above it.
+  check('the tab is called Nutrition (it said Food) and the page has one title', /Nutrition/i.test(await p.textContent('.tabs [data-tab=food]')) && (await p.$$('#food .page-head h1')).length === 1);
   check('no targets yet → asks for weight, height and age', /weight, height and age/.test(await p.textContent('#foodToday')));
   // UX sweep 2026-12-05: "Set my targets" opens the folded form and goes to the first empty box; height is in the form.
   check('no targets yet → "Set my targets" button on the calories card', await p.isVisible('#foodToday [data-settargets]'));
@@ -88,7 +89,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.fill('#tAge', '30'); await p.dispatchEvent('#tAge', 'change');
   // 16 Dec 2026: the target is read from the calorie summary ("of 2,610 kcal"); the "Calories x/2,610" cell was removed
   // as a duplicate (UX master brief P0 §4). Same number, same rule.
-  check('targets shown (sign-up goal: build muscle → +10%; "lightly active" step band, 2026-11-28)', /of\s?2,610/.test(await p.textContent("#foodToday")), await p.textContent('#tSummary'));
+  check('targets shown (sign-up goal: build muscle → +10%; "lightly active" step band, 2026-11-28)', /\/\s?2,610/.test(await p.textContent("#foodToday")), await p.textContent('#tSummary'));
   check('calories card: "Left" shows the number once, without repeating the target under it', !/\//.test(await p.textContent('#foodToday .food-sum .left')), await p.textContent('#foodToday .food-sum .left'));
   { await p.fill('#tHeight', '160'); await p.dispatchEvent('#tHeight', 'change');
     check('height changed under Your targets changes the calories and Profile', !/\/ ?2,610/.test(await p.textContent("#foodToday")) && await p.inputValue('#pHeight') === '160', await p.textContent('#tSummary'));
@@ -290,7 +291,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   // Urdu
   await p.click('#foodLang');
   check('Urdu: heading and direction switch', (await p.textContent('#food h1')) === 'آپ نے کیا کھایا؟' && (await p.getAttribute('#food', 'dir')) === 'rtl');
-  check('Urdu: today card labels', /آج کھایا/.test(await p.textContent('#foodToday')));
+  check('Urdu: today card labels', /کھایا/.test(await p.textContent('#foodToday')));
   await shot('5-urdu');
   await p.click('#foodLang');
   check('back to English', (await p.textContent('#food h1')) === 'What did you eat?');
@@ -591,7 +592,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.$eval('#foodToday', el => el.scrollIntoView());
   await p.click('#foodCal [data-calday="0"]'); await p.waitForTimeout(100); // back to today (› now also goes ahead into coming days)
   check('diary: every meal shown with + Add, even empty ones', (await p.$$('#foodLog [data-addmeal]')).length >= 4);
-  check('no red "Over": the top says Left or Above', /Left|Above/.test(await p.textContent('#foodToday')) && !/\bOver\b/.test(await p.textContent('#foodToday')));
+  check('no red "Over": the top says left or above', /left|above/i.test(await p.textContent('#foodToday')) && !/\bOver\b/.test(await p.textContent('#foodToday')));
   await p.click('#foodLog [data-addmeal=Snack]'); await p.waitForTimeout(150);
   check('+ Add opens the add panel for that meal', await p.isVisible('#foodAdd') && /Adding to Snack/.test(await p.textContent('#foodAdd')));
   await p.click('#foodAdd [data-plus=quick]');
@@ -620,7 +621,8 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   // Changed 16 Dec 2026 (UX master brief P0 §4, deliberate): the fifth "Calories" cell repeated the calorie summary and
   // overflowed its fifth of the card at 320–430 px (tests/nutrition-overlap.cjs). Calories now appear once, in the
   // summary with eaten, target and left/above; protein, carbs, fat and fibre are four labelled bars, nothing folded.
-  check('one calorie summary, then protein, carbs, fat and fibre as four bars, nothing folded away', (await p.$$('#macroLine .vt')).length === 4 && !(await p.$('#foodToday .sum-more')) && /Protein.*Carbs.*Fat.*Fibre/s.test(await p.textContent('#macroLine')) && !/Calories/.test(await p.textContent('#macroLine')) && /of\s+[\d,]+\s*kcal/.test(await p.textContent('#foodToday .food-sum')));
+  // 27 Dec 2026, deliberate (QK: simplify Nutrition): the summary reads "1,591 kcal left, Eaten 469 / 2,060".
+  check('one calorie summary, then protein, carbs, fat and fibre as four bars, nothing folded away', (await p.$$('#macroLine .vt')).length === 4 && !(await p.$('#foodToday .sum-more')) && /Protein.*Carbs.*Fat.*Fibre/s.test(await p.textContent('#macroLine')) && !/Calories/.test(await p.textContent('#macroLine')) && /kcal (left|above)[^/]*\d\s*\/\s*[\d,]+/.test(await p.textContent('#foodToday .food-sum')));
   check('no nutrient picker on the Nutrition screen', !(await p.$('#foodToday [data-nutrient]')));
   if (await p.$('#foodPlan [data-plan=grocery]')) {
     await p.click('#foodPlan [data-plan=grocery]');
@@ -777,8 +779,8 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check('"Anything else?" extras after the meal', /Anything else\?/.test(await p.textContent('#foodLog')));
     await p.click('#foodLog [data-extra^="chai|"], #foodLog [data-extra]'); await p.waitForTimeout(200);
   }
-  await p.click('#foodDayNav [data-day="1"]'); await p.waitForTimeout(200);
-  check('‹ shows yesterday\'s food', /Yesterday’s food/.test(await p.textContent('#foodDayTitle')) && /Paratha|paratha/.test(await p.textContent('#foodLog')));
+  await p.click('#foodCal [data-calday="1"]'); /* 27 Dec 2026: the ‹ › pair is gone, the day strip does it in one tap */ await p.waitForTimeout(200);
+  check('yesterday on the day strip shows yesterday\'s food', /Yesterday’s food/.test(await p.textContent('#foodDayTitle')) && /Paratha|paratha/.test(await p.textContent('#foodLog')));
   await p.check('#dayIncomplete'); await p.waitForTimeout(100);
   check('"I didn\'t log everything" marks the day', await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('shred_qk_v1')).food.incomplete || {}).length === 1));
   await p.uncheck('#dayIncomplete');

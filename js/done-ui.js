@@ -93,6 +93,9 @@ export function todaySummary(S, now = Date.now(), { workoutId = null } = {}) {
 /** Show the screen. then: what happens after "Continue". rate (after a workout): { stretch, onRate, onNote, onStretch }
  *  puts "How was today's workout?", a note for QK and the cool-down on this one screen (Everfit-style, 2026-12-04). */
 let rateCtx = null;
+/* 27 Dec 2026 (QK: "way too crowded"): the total, a personal best if there is one, then how it went and any joint pain.
+   Calories, the object, badges, streak, totals, walking and each muscle wait behind "See everything". Placement only. */
+const allOpen = () => { try { return ['qk_doneall', 'qk_unfold', 'qk_openfolds'].some(k => localStorage.getItem(k) === '1'); } catch { return false; } };
 export function showDone({ then, replay = false, rate = null, burn = null } = {}) {
   const S = ctx.S, w = todaySummary(S, Date.now(), { workoutId: S.wl?.identity?.workoutId || null });
   if (!w) { then?.(); return false; }
@@ -121,6 +124,19 @@ export function showDone({ then, replay = false, rate = null, burn = null } = {}
     <span class="eyebrow">Workout #${w.number}${w.minutes ? ` · ${w.minutes} min` : ''}</span>
     <h1 class="display h1 done-title">${esc(title)}</h1>
     ${w.kg > 0 ? `<div class="done-kg"><span class="num" id="doneKg" data-to="${Math.round(ctx.toUnit(w.kg, u))}">0</span><span>${u} lifted ${w.sessionsToday > 1 ? 'this session' : 'today'}</span></div>` : `<div class="done-kg"><span class="num">${w.reps}</span><span>reps ${w.sessionsToday > 1 ? 'this session' : 'today'}</span></div>`}
+    ${w.prs.length ? `<div class="done-prs"><span class="eyebrow">Personal bests</span>${w.prs.map(p => `<div class="done-pr"><span class="m">${medal(p)}</span><span><b>${esc(p.name)}</b><br><span class="small">${esc(p.text)}${p.was ? ` (was ${p.was}${p.kind === 'reps' ? '' : ' kg'})` : ''}</span></span></div>`).join('')}</div>` : ''}
+    ${rateCtx ? `<div class="done-rate stack">
+      <span class="eyebrow">How was today's workout?</span>
+      <div class="seg" id="feelSeg">${[['easy', 'Too easy'], ['right', 'Just right'], ['hard', 'Too hard']].map(([v, l]) => `<button type="button" data-feelr="${v}">${l}</button>`).join('')}</div>
+      ${rateCtx.joints?.length ? `<details class="fold jf"><summary class="small"><b>Any joint pain?</b> <span class="muted">Optional</span></summary>
+        <p class="muted small" style="margin:6px 0">Tap where, on the exercise it happened. Next time the app offers a similar exercise that loads that joint differently. You can always keep the original.</p>
+        <div class="jf-rows">${rateCtx.joints.map(j => `<div class="jf-row"><span class="small">${esc(j.name)}</span><div class="jf-areas" role="group" aria-label="Joint pain on ${esc(j.name)}">${AREAS.map(a => `<button type="button" data-jf="${esc(j.id)}" data-area="${a.key}" aria-pressed="false">${a.label}</button>`).join('')}</div></div>`).join('')}</div>
+        <p class="muted small jf-note" id="jfNote" role="status" hidden></p></details>` : ''}
+      <label class="field"><span class="small">A note for QK <span class="muted">(optional)</span></span><textarea id="doneNote" rows="2" maxlength="500" placeholder="e.g. left shoulder felt tight on bench"></textarea></label>
+      ${rateCtx.restAsk ? `<div class="done-restask" id="doneRestAsk"><span class="small"><b>Alert me when rest is over?</b> Handy when the phone is locked between sets.</span>
+        <div class="btn-row"><button type="button" class="ghost" data-restask="yes">Yes</button><button type="button" class="linkbtn" data-restask="no">Not now</button></div></div>` : ''}
+    </div>` : ''}
+    <details class="fold done-all" id="doneAll"${allOpen() ? ' open' : ''}><summary><b>See everything</b></summary><div class="stack">
     <div class="done-burn" id="doneBurn"${burn ? '' : ' hidden'}>${burn ? burnHTML(burn) : ''}</div>
     ${T ? `<div class="done-obj" title="${esc(T.thing.source)}"><span class="e" aria-hidden="true">${T.emoji}</span><p class="done-eq">That's ${esc(T.text)}</p><span class="muted small">${T.count} × ${T.kg.toLocaleString()} kg${T.count === 1 ? '' : ' each'}${T.count * T.kg < w.kg ? ' · and then some' : ''}</span></div>` : ''}
     <div class="done-stats">
@@ -129,7 +145,6 @@ export function showDone({ then, replay = false, rate = null, burn = null } = {}
       ${w.form != null ? `<div><b class="num">${w.form}%</b><span>clean form${w.formCoverage && w.formCoverage.assessed < w.formCoverage.counted ? ` · ${w.formCoverage.assessed} of ${w.formCoverage.counted} reps assessed` : ''}</span></div>` : w.formCoverage && w.formCoverage.counted > 0 ? `<div title="Form % hidden: the camera could not see enough of the reps. That is about the view, not your technique."><b class="num">–</b><span>form · ${w.formCoverage.assessed} of ${w.formCoverage.counted} reps assessed</span></div>` : `<div><b class="num">${w.exercises}</b><span>exercises</span></div>`}
       ${w.change != null && w.change > 0 ? `<div class="up"><b class="num">+${w.change}%</b><span>vs last time</span></div>` : ''}
     </div>
-    ${w.prs.length ? `<div class="done-prs"><span class="eyebrow">Personal bests</span>${w.prs.map(p => `<div class="done-pr"><span class="m">${medal(p)}</span><span><b>${esc(p.name)}</b><br><span class="small">${esc(p.text)}${p.was ? ` (was ${p.was}${p.kind === 'reps' ? '' : ' kg'})` : ''}</span></span></div>`).join('')}</div>` : ''}
     ${badges.length ? `<div class="done-badges"><span class="eyebrow">Earned today</span><div class="done-badge-row">${badges.map(b => `<div class="done-badge"><span class="e" aria-hidden="true">${b.icon}</span><b>${esc(b.name)}</b><span class="muted small">${esc(b.why)}</span></div>`).join('')}</div></div>` : ''}
     <div class="done-loop">
       ${r.quiet ? '' : `<div class="done-streak"><span class="e" aria-hidden="true">🌱</span><span><b class="num">${r.streak || 1}</b><span class="muted small">${r.streakLabel}</span></span></div>`}
@@ -141,21 +156,13 @@ export function showDone({ then, replay = false, rate = null, burn = null } = {}
     ${r.next ? `<div class="done-teaser"><span class="eyebrow">Next time</span><b>${esc(r.next.replace(/^Next (up|session): /, ''))}</b></div>` : ''}
     <p class="muted small done-next">This week: ${kgTxt(w.weekKg)} ${u} · lifetime: ${esc(w.lifetimeKg >= 10000 ? fmtKg(w.lifetimeKg) : `${kgTxt(w.lifetimeKg)} ${u}`)}</p>
     ${rateCtx ? `<div class="done-rate stack">
-      <span class="eyebrow">How was today's workout?</span>
-      <div class="seg" id="feelSeg">${[['easy', 'Too easy'], ['right', 'Just right'], ['hard', 'Too hard']].map(([v, l]) => `<button type="button" data-feelr="${v}">${l}</button>`).join('')}</div>
-      ${rateCtx.onDislike ? '<button type="button" class="linkbtn small" data-dislike aria-pressed="false">It didn\'t feel right for me</button>' : ''}
       ${rateCtx.muscles?.length ? `<details class="fold mf"><summary class="small"><b>How did each muscle feel?</b> <span class="muted">Optional</span></summary>
       <p class="muted small" style="margin:6px 0">One tap each. The app adds or takes away a set for that muscle next time.</p>
       <div class="mf-rows" id="mfRows">${rateCtx.muscles.map(m => `<div class="mf-row"><span>${esc(m)}</span><div class="seg">${FEEL.map(f => `<button type="button" data-feelm="${esc(m)}" data-v="${f.v}">${f.label}</button>`).join('')}</div></div>`).join('')}</div></details>` : ''}
-      ${rateCtx.joints?.length ? `<details class="fold jf"><summary class="small"><b>Any joint pain?</b> <span class="muted">Optional</span></summary>
-        <p class="muted small" style="margin:6px 0">Tap where, on the exercise it happened. Next time the app offers a similar exercise that loads that joint differently. You can always keep the original.</p>
-        <div class="jf-rows">${rateCtx.joints.map(j => `<div class="jf-row"><span class="small">${esc(j.name)}</span><div class="jf-areas" role="group" aria-label="Joint pain on ${esc(j.name)}">${AREAS.map(a => `<button type="button" data-jf="${esc(j.id)}" data-area="${a.key}" aria-pressed="false">${a.label}</button>`).join('')}</div></div>`).join('')}</div>
-        <p class="muted small jf-note" id="jfNote" role="status" hidden></p></details>` : ''}
-      <label class="field"><span class="small">A note for QK <span class="muted">(optional)</span></span><textarea id="doneNote" rows="2" maxlength="500" placeholder="e.g. left shoulder felt tight on bench"></textarea></label>
-      ${rateCtx.restAsk ? `<div class="done-restask" id="doneRestAsk"><span class="small"><b>Alert me when rest is over?</b> Handy when the phone is locked between sets.</span>
-        <div class="btn-row"><button type="button" class="ghost" data-restask="yes">Yes</button><button type="button" class="linkbtn" data-restask="no">Not now</button></div></div>` : ''}
-      ${rateCtx.stretch ? `<button type="button" class="ghost" id="doneStretch">Cool-down stretch with QK · ${esc(rateCtx.stretch)}</button>` : ''}
-    </div>` : ''}`;
+      ${rateCtx.onDislike ? '<button type="button" class="linkbtn small" data-dislike aria-pressed="false">It didn\'t feel right for me</button>' : ''}
+    </div>` : ''}
+    </div></details>
+    ${rateCtx?.stretch ? `<button type="button" class="ghost" id="doneStretch">Cool-down stretch · ${esc(rateCtx.stretch)}</button>` : ''}`;
   $('#done').classList.toggle('big', !!big);
   $('#done').hidden = false; document.body.classList.add('no-scroll');
   $('#done').scrollTop = 0;

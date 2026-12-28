@@ -10,7 +10,7 @@
 //    never include symptom values or dates.
 import { inLatestPeriod } from './checkins.js';
 import { addDays, diffDays, hm, fmtHM, weekday, human } from './dates.js';
-import { CycleError, CATEGORIES } from './model.js';
+import { CycleError, CATEGORIES, estimatesHidden } from './model.js';
 import { isCompanionDay, companionName } from './companion.js';
 
 export const KINDS = {
@@ -20,6 +20,8 @@ export const KINDS = {
   pattern: 'Check-in from one of your patterns',
   companion: 'Companion check-in on your period days',
 };
+/** The name shown for a reminder. With "Hide estimates" on, the range check-in only speaks once a period is late. */
+export const kindLabel = (kind, settings) => (kind === 'periodCheck' && estimatesHidden({ settings }) ? 'Check-in if your period is late' : KINDS[kind]);
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 let seq = 0;
 
@@ -53,6 +55,7 @@ function occurrence(r, s, date, est) {
       if (inLatestPeriod(s, date, est)) return null; // never about the period she has just logged (short cycles)
       // Keeps going while the period is overdue (audit 2.2): it stops when a period is logged (the estimate moves on)
       // or when the estimate becomes 'stale' (no rangeStart). No new threshold.
+      if (estimatesHidden(s)) return date > est.rangeEnd ? t : null; // a check-in on the first day of the range would give the range away
       return date >= addDays(est.rangeStart, -r.offsetDays) ? t : null;
     }
     case 'pattern': {
@@ -90,6 +93,9 @@ export function schedule(r, s, from, to, est) {
 export function nextFire(r, s, { today, nowMin, estimate }) {
   if (!r.enabled) return { next: null, why: r.disabledReason === 'category_off' ? `Turned off because you stopped logging ${CATEGORIES[r.category]?.label.toLowerCase() || 'that category'}.` : 'Turned off.' };
   const occ = schedule(r, s, today, addDays(today, 62), estimate).find(o => (o.date > today || o.mins >= nowMin) && s.delivered[r.id] !== o.date);
+  // "Hide estimates": the day a late check-in would begin is the end of the range, so it is planned but not named.
+  if (estimatesHidden(s) && !estimate?.overdue && (r.kind === 'periodCheck' || (r.kind === 'companion' && occ && estimate?.rangeEnd && occ.date > estimate.rangeEnd)))
+    return { next: null, why: r.kind === 'periodCheck' ? 'Waiting: it checks in only if your period is late.' : 'Waiting for your next logged period.' };
   if (occ) return { next: occ, why: reasonFor(r, estimate, s.settings) };
   const why = r.kind === 'periodCheck' && !estimate?.rangeStart ? 'Waiting: there is no estimated range yet.'
     : r.kind === 'pattern' ? 'Waiting for your next logged period start.'
@@ -110,8 +116,9 @@ export function reasonFor(r, est, settings = {}) {
     case 'dailyLog': return `You asked for a daily reminder at ${r.time}.`;
     case 'weeklyLog': return `You asked for a check-in every ${DAYS[r.weekday]} at ${r.time}.`;
     case 'periodCheck': if (est?.overdue) return 'Your period hasn\'t been logged and it is later than your recent cycles. You asked for check-ins until you log one.';
+      if (estimatesHidden({ settings })) return 'You asked for a check-in if your period is late.';
       return est?.rangeStart ? `Your estimated range starts on ${human(est.rangeStart)}. You asked for a check-in ${r.offsetDays ? `${r.offsetDays} day${r.offsetDays > 1 ? 's' : ''} before` : 'from that day'} until you log a period.` : 'You asked for a check-in when your estimated range begins.';
-    case 'companion': return `You asked ${companionName({ settings })} to check in on the first days of your period and around your estimated start.`;
+    case 'companion': return `You asked ${companionName({ settings })} to check in on the first days of your period${estimatesHidden({ settings }) ? ', and if it is late' : ' and around your estimated start'}.`;
     case 'pattern': return `You set this from a pattern in your own logs (${CATEGORIES[r.category].label.toLowerCase()} around cycle day ${r.cycleDay}).${r.origin ? ' ' + r.origin : ''}`;
   }
   return '';

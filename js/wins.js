@@ -24,7 +24,7 @@ const LIGHTER = { intensity: ['rest', 'lighter'], volume: ['less'] };
 export function dayWins(S = {}, { now = Date.now(), key, uid = 'local', tz, exName = x => x } = {}) {
   key ||= keyOf(now, tz);
   const ev = dayEvidence(S, key, { now, tz }), out = [];
-  const add = (cat, title, why, extra = {}) => out.push({ id: `${uid}:${key}:${cat}`, day: key, cat, title, why, provenance: extra.provenance || [], selfReport: !!extra.selfReport, ...(extra.option ? { option: extra.option } : {}), v: WINS_VERSION });
+  const add = (cat, title, why, extra = {}) => out.push({ id: `${uid}:${key}:${cat}`, day: key, cat, title, why, provenance: extra.provenance || [], selfReport: !!extra.selfReport, ...(extra.option ? { option: extra.option } : {}), ...(extra.ack ? { ack: true } : {}), v: WINS_VERSION });
 
   // 17 Dec 2026 (owner's brief §2): every line below comes from the session facts in js/evidence.js. A logged set is
   // acknowledged without saying the day is finished; "completed your planned session" needs a finished strength
@@ -34,7 +34,7 @@ export function dayWins(S = {}, { now = Date.now(), key, uid = 'local', tz, exNa
   if (T.rehabSession === 'completed') add('rehab', 'You did today\'s rehab exercises', 'Your rehab check-in for today is logged. Extra repetitions don\'t add anything.', { provenance: ['rehab check-in'], selfReport: true });
   // 27 Dec 2026 (safety brief, phase 3): a workout that was all rehab is named once, by the line above.
   const t = trainingWin(T.rehabSession === 'completed' ? { ...T, sessions: T.sessions.filter(x => !(x.rehabSets > 0 && x.rehabSets === x.sets && x.outcome !== 'safety-stop')) } : T);
-  if (t) add('training', t.title, t.why, { provenance: t.provenance, selfReport: t.selfReport, option: t.option });
+  if (t) add('training', t.title, t.why, { provenance: t.provenance, selfReport: t.selfReport, option: t.option, ack: t.ack });
   // A better set than a comparable earlier one (same exercise; heavier, or more reps at the same weight). One a day.
   const todays = (S.sessions || []).filter(s => validSet(s, now) && keyOf(s.at, tz) === key).sort((a, b) => a.at - b.at);
   for (const s of todays) {
@@ -61,7 +61,7 @@ export function dayWins(S = {}, { now = Date.now(), key, uid = 'local', tz, exNa
   if (ev.fitness.tested) add('fitness', 'You completed your Fitness Age check', 'A dated check you can compare with next time. It estimates fitness, not cellular age.', { provenance: ['Fitness Age test'] });
   // Back after a break: quiet recognition only when there was an earlier active day at least a week before.
   const days = activeDays(S, { now, tz, from: addDays(key, -120) }).filter(d => d <= key);
-  if (days.at(-1) === key && days.length >= 2) { const prev = days.at(-2); if (prev <= addDays(key, -RETURN_GAP_DAYS)) add('return', 'Welcome back', 'You picked up where you left off. Nothing to make up.', { provenance: ['activity'] }); }
+  if (!t?.ack && days.at(-1) === key && days.length >= 2) { const prev = days.at(-2); if (prev <= addDays(key, -RETURN_GAP_DAYS)) add('return', 'Welcome back', 'You picked up where you left off. Nothing to make up.', { provenance: ['activity'] }); }
   return out.sort((a, b) => ORDER.indexOf(a.cat) - ORDER.indexOf(b.cat));
 }
 
@@ -108,7 +108,7 @@ export function trainingWin(T) {
     }
     const why = safety ? 'You stopped when something felt wrong. That was the right call.'
       : legacy ? `${plural(n, 'set')} logged.` : 'Every set counts. This session isn\'t marked as finished.';
-    return { title: legacy ? 'Activity logged' : `You logged ${n === 1 ? 'a set' : `${n} sets`} today`, why, provenance: ['logged set'], selfReport: false };
+    return { title: legacy ? 'Activity logged' : `You logged ${n === 1 ? 'a set' : `${n} sets`} today`, why, provenance: ['logged set'], selfReport: false, ...(safety ? { ack: true } : {}) };
   }
   if ((T?.sessions || []).some(x => x.kind === 'self-report')) return { title: 'You trained today', why: 'You told the app you trained today.', provenance: ['self'], selfReport: true };
   return null;
@@ -121,7 +121,10 @@ export function trainingWin(T) {
 // next (18 Dec 2026, audit brief Phase 4): after a win, the one line about what happens next (js/homecontext.js
 // nextAfterWin), built from records. Only after a win; an empty string adds nothing.
 export function winsLine(wins = [], { rest = false, suggestion = '', next = '' } = {}) {
-  const top = wins.slice(0, 3);
+  // 27 Dec 2026 (client retention brief, phase 7): stopping because something felt wrong is acknowledged in kind words, but
+  // it is not a win to count or celebrate, and nothing after it asks for more. It used to read "1 win today".
+  const top = wins.slice(0, 3), ack = wins.find(w => w.ack); wins = wins.filter(w => !w.ack);
+  if (!wins.length && ack) return { count: 0, top, line: ack.why };
   if (!wins.length) return { count: 0, top, line: rest ? 'Rest is part of today\'s plan.' : suggestion ? `No wins yet today. ${suggestion}` : 'No wins yet today. One small step counts.' };
   const base = `${wins.length} win${wins.length === 1 ? '' : 's'} today · ${wins[0].title}`;
   return { count: wins.length, top, line: next ? `${base}. ${next}` : base, ...(next ? { next } : {}) };
@@ -132,7 +135,7 @@ export function winsLine(wins = [], { rest = false, suggestion = '', next = '' }
 // entry, before the watch copy arrived), the merged record is not celebrated again.
 export function toCelebrate(wins = [], seen = [], { now = Date.now(), tz } = {}) {
   const today = keyOf(now, tz), s = new Set(seen);
-  return wins.find(w => w.day === today && !s.has(w.id) && !(w.members || []).some(m => s.has(`act:${m}`)) && w.cat !== 'return') || null;
+  return wins.find(w => !w.ack && w.day === today && !s.has(w.id) && !(w.members || []).some(m => s.has(`act:${m}`)) && w.cat !== 'return') || null;
 }
 /** Remember celebrated ids, and the source ids behind them (bounded, so the store never grows). */
 export const remember = (seen = [], ids = [], members = []) => [...new Set([...seen, ...ids, ...members.map(m => `act:${m}`)])].slice(-60);

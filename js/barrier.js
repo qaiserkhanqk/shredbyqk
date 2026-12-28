@@ -13,7 +13,8 @@
 //     it never overwrites newer work.
 // Nothing changes unless the person accepts. No streaks, no shame, no extra notifications. Stays on the phone
 // (S.barrier is not synced: js/sync.js sends only careSummary, which carries counts, never answers).
-import { RETURN, daysAwayKey, isReturn } from './return-rule.js';
+import { RETURN, daysAwayKey, isReturn, returnOwner } from './return-rule.js';
+import { returnHold, gateOf, lastActive, comeback } from './motivate.js';
 import * as OPP from './opportunity.js';
 import { finishPlan, takeBreak } from './membership.js';
 import { supportState } from './dash.js';
@@ -78,7 +79,7 @@ export function unknownDays(S, now = Date.now()) {
 }
 
 /** Should the question show today? null, or { missed }. */
-export function due(S, now = Date.now()) {
+export function due(S, now = Date.now(), { gate } = {}) {
   const b = S?.barrier || {};
   if (b.off || (b.snoozeUntil && now < b.snoozeUntil) || (b.askedAt && now - b.askedAt < BARRIER.askGapDays * DAY)) return null;
   if (S?.rehab?.active && !S?.program) return null; // rehab has its own symptom-led check
@@ -86,6 +87,7 @@ export function due(S, now = Date.now()) {
   // 19 Dec 2026 (follow-up Phase 7): an open request for help (sent, delivered or seen, not withdrawn) overrides the
   // routine "What got in the way?" question: a person is answering them.
   const st = supportState(S?.mindShare, now); if (st && st !== 'withdrawn') return null;
+  if (returnHold(S, now, { gate })) return null; // unwell, held, resting or left (27 Dec 2026): not the day to ask
   if (!mayAsk(S, 'due', now)) return null;
   const m = missedDays(S, now);
   return m.length >= BARRIER.minMissed ? { missed: m.length } : null;
@@ -314,18 +316,37 @@ export function somethingChanged(S, reason, { mode = 'recommend', now = Date.now
 
 /* ---------- Coming back, liking it, finishing ---------- */
 /** After a week or more with nothing recorded (the shared gap, js/return-rule.js): "Welcome back. What fits this week?" No count, no backlog, no catch-up. */
-export function welcomeBack(S, now = Date.now()) {
-  if (!S?.plan?.days?.length || holdNow(S, now)) return null;
-  const last = OPP.lastActivityKey(S); if (!last) return null;
+const lastDay = (S, now) => { const t = lastActive(S || {}, now); return t ? OPP.todayKey(t) : null; }; // real activity only: a deleted or aborted set is not a visit
+export function welcomeBack(S, now = Date.now(), { gate } = {}) {
+  if (!S?.plan?.days?.length || holdNow(S, now) || returnHold(S, now, { gate })) return null;
+  const last = lastDay(S, now); if (!last) return null;
   const gap = daysAwayKey(last, now);
   if (!isReturn(gap) || S?.barrier?.welcomed === last) return null;
   if (!mayAsk(S, 'welcome', now)) return null;
   return { last, line: 'Welcome back. What fits this week?', options: [{ id: 'same', label: 'Same as before' }, { id: 'fewer', label: 'Fewer days for now' }, { id: 'coach', label: 'Talk to Muhammad' }] };
 }
 export const welcomed = (S, last) => { S.barrier = { ...(S.barrier || {}), welcomed: last }; };
+/**
+ * The ONE answer to "may anything invite them back now, and which?" (27 Dec 2026, client retention brief, phase 1). Home,
+ * Training and the follow-up card all read it, so two of them can never speak for the same gap. gate: the screen's own
+ * activity decision (js/activity-gate.js), which knows today's check-in; left out, it is read here.
+ * decision: the kind of Home's one decision for today (js/today.js), when known: a way-back card never argues with it.
+ * { owner: 'barrier' | 'comeback' | null, card (Home's way-back card), hold (js/motivate.js returnHold), quiet: true when
+ *   no other return message may take its place (held, already owned, or already answered for this gap) }
+ */
+// Only when that decision is a workout, or not known. A list of the days it must stay quiet missed one the app had renamed.
+export function returnNow(S, now = Date.now(), { gate, decision = null } = {}) {
+  gate = gateOf(S, now, gate); // read once for all three
+  const hold = returnHold(S, now, { gate }); if (hold) return { owner: null, card: null, hold, quiet: true };
+  const last = lastDay(S, now), answered = !!last && S?.barrier?.welcomed === last;
+  const ask = !answered && welcomeBack(S, now, { gate }), contrary = decision != null && decision !== 'workout', card = answered || ask || contrary ? null : comeback(S, now, { gate });
+  const owner = returnOwner({ barrier: !!ask, comeback: !!card });
+  return { owner, card, hold: null, quiet: answered || contrary || !!owner };
+}
 /** Done but disliked, twice in two weeks: ask what to change. Completion alone is never called a success. */
-export function fitCheck(S, now = Date.now()) {
+export function fitCheck(S, now = Date.now(), { gate } = {}) {
   const b = S?.barrier || {};
+  if (returnHold(S, now, { gate }) || isReturn(daysAwayKey(lastDay(S, now), now))) return null; // held, or just coming back: not now
   if (b.off || (b.fitAskedAt && now - b.fitAskedAt < BARRIER.askGapDays * DAY)) return null;
   const t = OPP.todayKey(now), s = OPP.summary(S, OPP.keyAdd(t, -BARRIER.lookbackDays), t, now);
   if (s.disliked < BARRIER.dislikeMin) return null;

@@ -14,7 +14,9 @@ import { lifeStage } from './lifestage.js';
  */
 export function guardFlags(S) {
   const flags = new Set(healthFlagsOf(S)), ls = lifeStage(S || {});
-  if (ls.pregnant || ls.postpartum || ls.breastfeeding || ls.unclear) flags.add('pregnant');
+  if (ls.pregnant || ls.postpartum || ls.breastfeeding || ls.unclear || flags.has('breastfeeding')) flags.add('pregnant');
+  if (S?.profile?.renalReview) flags.add('kidneyResult'); // the saved kidney result waits for a doctor (js/bloodsplan.js syncRenalReview)
+  if ([...flags].some(f => /eating|anorex|bulimi/i.test(f))) flags.add('eatingHistory'); // no chip asks this yet; read if it was ever recorded
   return flags;
 }
 
@@ -27,7 +29,7 @@ export const LEVER_OF = Object.freeze({
 });
 export const leverOf = c => LEVER_OF[c?.action || c?.id] || (c?.area === 'food' ? 'food' : c?.area === 'training' ? 'training' : c?.area === 'recovery' ? 'recovery' : null);
 
-const SUGAR = ['hba1c', 'glucose'];
+const SUGAR = ['hba1c', 'glucose', 'tg']; // tg added 27 Dec 2026: it asks for the same "less sugar, move more" changes
 /** hold: the suggestion waits behind "ask first". rules/actions: null = every rule or action on those levers. */
 export const GUARDS = Object.freeze([
   { id: 'g-pregnant', flags: ['pregnant'], levers: ['food', 'training', 'movement', 'recovery'], rules: null, hold: true,
@@ -40,8 +42,21 @@ export const GUARDS = Object.freeze([
     text: 'Liver condition: check food changes with your doctor or dietitian first.' },
   { id: 'g-heart', flags: ['heart', 'bpMeds', 'betaBlockers'], levers: ['training', 'movement'], rules: null, actions: ['easyCardio'], hold: true,
     text: 'Heart or blood pressure condition: agree any new cardio with your doctor first.' },
-  { id: 'g-sugar-meds', flags: ['meds'], levers: ['food', 'movement'], rules: SUGAR, hold: true,
-    text: 'You take regular medicine. If any of it is for blood sugar, eating less sugar or moving more can drop your sugar too far: agree changes with your doctor first.' },
+  { id: 'g-sugar-meds', flags: ['meds', 'diabetes', 'insulin', 'sulfonylurea'], levers: ['food', 'movement'], rules: SUGAR, hold: true,
+    text: 'You told us about a regular medicine or diabetes. If you take anything for blood sugar, eating less sugar or moving more can drop your sugar too far: agree changes with your doctor first.' },
+  // 27 Dec 2026, added before blood results could change the plan. All [J], all hold only.
+  { id: 'g-kidney-result', flags: ['kidneyResult'], levers: ['food'], rules: null, hold: true,
+    text: 'Your kidney result needs a doctor to look at it first. Food changes wait until then.' },
+  { id: 'g-warfarin', flags: ['warfarin'], levers: ['food'], rules: null, hold: true,
+    text: 'You take warfarin: a change in food can change how it works. Ask your doctor or clinic first.' },
+  { id: 'g-gout', flags: ['gout'], levers: ['food'], rules: null, actions: ['ironFoods', 'oilyFish', 'b12Foods', 'vitDFoods'], hold: true,
+    text: 'You told us about gout: some fish and meat, kaleji above all, can set it off. Ask your doctor first.' },
+  { id: 'g-gut', flags: ['gut', 'coeliac', 'ibs'], levers: ['food'], rules: null, actions: ['fibreFoods'], hold: true,
+    text: 'You told us about a digestive condition: more oats, daal and beans may not suit you. Ask your doctor or dietitian first.' },
+  { id: 'g-eating', flags: ['eatingHistory'], levers: ['food'], rules: null, actions: ['lessFried', 'lessSugar'], hold: true,
+    text: 'The app does not suggest cutting foods for you. Talk to your doctor or dietitian.' },
+  { id: 'g-sun-meds', flags: ['meds'], levers: ['movement'], rules: null, actions: ['daylight'], hold: true,
+    text: 'Some medicines make skin burn more easily. Ask your doctor or pharmacist before more sun.' },
   { id: 'g-meds', flags: ['meds', 'thyroidMeds', 'bpMeds', 'betaBlockers'], levers: ['food', 'training', 'movement', 'recovery'], rules: null, hold: false,
     text: 'Never stop or change a medicine because of this page. Your doctor reads the result with your medicine in mind.' },
   { id: 'g-veg', flags: ['veg'], levers: ['food'], rules: null, actions: ['ironFoods', 'oilyFish', 'b12Foods', 'vitDFoods'], hold: false,

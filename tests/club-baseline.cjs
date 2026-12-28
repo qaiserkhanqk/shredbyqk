@@ -7,6 +7,9 @@
 //   27 Dec 2026: recorded again after QK's approved redesign of Home and Training (rings, twin, folds, version 340). Compared
 //   word by word with the version 332 record first: no community word, storage key or request is new; only Home's and
 //   Training's own words, cards and buttons, and which files load at start (fewer), changed.
+//   28 Dec 2026: recorded again after QK's "way too crowded" round (version 342). Compared word by word first: no community
+//   word or request is new. Me has two halves with one Reminders card and one row for charts; Home folds one more row. New
+//   keys: qk_wlopen and qk_doneall (set by the test fixture only) and shred_cut_off_v1 (the app's own cut-off note).
 //   CLUB_SHOTS=1 …                               also save small screenshots beside it
 //   E2E_BROWSER=webkit …                         the same in WebKit
 // Synthetic members only; every remote call is stubbed (tests/lib/journeys.cjs), the clock is fixed, 375 × 667.

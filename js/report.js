@@ -14,6 +14,7 @@ import { weekWalkLine } from './winstory.js';
 import { reportRecords } from './compevidence.js';
 import * as DIN from './daily-inputs.js';
 import { periodFigures } from './rehab-period.js';
+import { trainedDays, heldLine } from './motivate.js';
 
 const DAY = 864e5;
 const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -21,7 +22,7 @@ const fmtKg = kg => (kg >= 10000 ? `${(kg / 1000).toFixed(1)} tonnes` : `${Math.
 export { fmtKg };
 
 /** Last full week (Monday to Sunday) before `now`. */
-export const lastWeekStart = (now = Date.now()) => weekStart(now) - 7 * DAY;
+export const lastWeekStart = (now = Date.now()) => weekStart(weekStart(now) - 1);
 
 /**
  * The report for the week starting ws (Monday 00:00). Returns sections ready to show:
@@ -29,14 +30,21 @@ export const lastWeekStart = (now = Date.now()) => weekStart(now) - 7 * DAY;
  */
 // 19 Dec 2026 (QK final brief §3): every section reads the shared eligible records (js/compevidence.js
 // reportRecords): deleted, demo, draft, unconfirmed or unfinished records never become a reported win or total.
-export function buildReport(S, ws = lastWeekStart(), opts = {}) {
-  return weeklyReport(reportRecords(S, opts.now), ws, opts);
+export const buildReport = (S, ws = lastWeekStart(), opts = {}) => weeklyReport(reportRecords(S, opts.now), ws, withDays(S, opts));
+/** What every report needs from the whole record: Home's training days and today's activity decision. */
+function withDays(S, opts = {}) {
+  // 27 Dec 2026 (client retention brief): training days are the ones Home counts, and next week's step asks the activity
+  // gate first. It said "One session this week" to someone ill or stopped for safety.
+  // 28 Dec 2026: the one shared answer (js/motivate.js heldLine), which adds those waiting for a person, only listened to,
+  // paused or gone. The gate alone let "One session this week" through to them.
+  const now = opts.now ?? Date.now();
+  return { ...opts, held: heldLine(S, now, { gate: opts.gate }), trained: trainedDays(S, now) };
 }
-function weeklyReport(S, ws, { lib = {}, now = null } = {}) {
-  const we = ws + 7 * DAY, end = we - 1, inW = t => t >= ws && t < we;
+function weeklyReport(S, ws, { lib = {}, now = null, held = null, trained = [] } = {}) {
+  const we = weekStart(ws + 7.5 * DAY), end = we - 1, inW = t => t >= ws && t < we;
   const all = S.sessions || [];
   const sets = all.filter(s => inW(s.at)), before = all.filter(s => s.at < ws);
-  const days = new Set([...sets, ...(S.classes || []).filter(c => inW(c.at))].map(s => new Date(s.at).toDateString())).size;
+  const days = trained.filter(inW).length, open = !held;
   const planned = Math.max(1, S.plan?.days?.length || S.program?.days || S.profile?.weeklyGoal || 4);
   const kg = sets.reduce((a, s) => a + setKg(s), 0);
   const w = sets.length ? workoutSummary(sets, before, { lib }) : null;
@@ -97,18 +105,19 @@ function weeklyReport(S, ws, { lib = {}, now = null } = {}) {
   const walksLine = (() => { try { const d = new Date(ws); return weekWalkLine(S, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, { now: end, uid: S.ownerUid || 'local' }); } catch { return null; } })();
   if (walksLine) wins.push(walksLine);
   if (food?.enough && food.wins[0]) wins.push(food.wins[0]);
-  if (days === 0 && all.length) wins.unshift('A quiet week happens. Your plan is ready and QK has kept your weights, so jumping back in is easy.');
+  if (days === 0 && all.length) wins.unshift(open ? 'A quiet week happens. Your plan is ready and QK has kept your weights, so jumping back in is easy.' : 'A quiet week happens.');
   // Always true (ux audit 18 Dec 2026, "no invented win"): an empty week no longer claims "you showed up and opened
   // the app", which was said even for a week before the account existed.
-  if (!wins.length) wins.push(+S.profile?.startedAt > end ? 'This week was before you joined. Your wins start from your first week.' : 'Nothing logged this week. One session, check-in or meal next week starts this list.');
+  if (!wins.length) wins.push(+S.profile?.startedAt > end ? 'This week was before you joined. Your wins start from your first week.' : held ? 'Nothing logged this week.' : 'Nothing logged this week. One session, check-in or meal next week starts this list.');
 
   /* ---------- One focus for next week: the thing that would move their health most ---------- */
   let focus;
-  if (days < planned) focus = days === 0 ? 'One session this week. Just one: QK has it ready on Today.' : `Add ${planned - days} more training day${planned - days > 1 ? 's' : ''} to hit your plan.`;
+  if (days < planned && held) focus = held;
+  else if (days < planned) focus = days === 0 ? 'One session this week. Just one: QK has it ready on Today.' : `Add ${planned - days} more training day${planned - days > 1 ? 's' : ''} to hit your plan.`;
   else if (mind.checkDays < 3) focus = 'Tap "How do you feel?" on Today each morning: QK uses it to set your weights and protect your recovery.';
   else if (mind.sleep != null && mind.sleep >= 5) focus = 'Sleep is your weak spot this week: same bedtime every night and screens away 30 minutes before.';
-  else if (sc.health?.weakest && sc[sc.health.weakest]?.fix) focus = sc[sc.health.weakest].fix;
-  else focus = food?.focus || 'Keep doing exactly this. QK will add a little weight where you are ready.';
+  else if (sc.health?.weakest && sc[sc.health.weakest]?.fix && !(held && ['workout', 'activity'].includes(sc.health.weakest))) focus = sc[sc.health.weakest].fix;
+  else focus = food?.focus || held || 'Keep doing exactly this. QK will add a little weight where you are ready.';
 
   return { week: weekKey(ws), from: ws, to: end, training, health, mind, food, fitness, board, running, rehab, wins: wins.slice(0, 4), focus };
 }
@@ -129,7 +138,7 @@ export function saveWeek(S, now = Date.now(), opts) {
   const hadAnything = [records.sessions, records.classes, records.calm, records.readiness || [], records.food.log]
     .some(rows => rows.some(x => x?.at < ws + 7 * DAY));
   if (!hadAnything) return null;
-  const r = weeklyReport(records, ws, opts); S.reports[k] = snapshot(r); S.totals = rollup(records);
+  const r = weeklyReport(records, ws, { ...withDays(S, { now, ...opts }), now: opts?.now ?? null }); S.reports[k] = snapshot(r); S.totals = rollup(records);
   return r;
 }
 

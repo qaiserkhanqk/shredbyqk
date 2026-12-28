@@ -20,6 +20,8 @@ function read() {
   } catch { /* no document (Node tests) */ }
   return out;
 }
+/** The scan look, one blue for every camera scan: fine lines and small dots on points the camera really tracks (QK, 27 Dec 2026). */
+export const SCAN = '70,205,255';
 /** A theme colour by token name, e.g. col('accent'), col('text-2'). */
 export const col = name => read()[name] ?? FALLBACK.text;
 /** A theme colour with alpha, from its "-rgb" triplet: rgba('accent', .3). Names: accent z1 z3 good warn bad info text ink surface hi. */

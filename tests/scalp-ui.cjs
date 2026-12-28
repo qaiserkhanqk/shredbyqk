@@ -56,7 +56,7 @@ const shotEl = (p, sel, name) => p.locator(sel).screenshot({ path: path.join(SHO
     await openHair(p);
     check('flag off: Hair page has no scanner button', await p.evaluate(() => !document.querySelector('#hair [data-hrscalp]'))); // 19 Dec 2026: the button lives on the Scan scalp card
     // Even if someone reaches the screen another way, it stays off.
-    await p.evaluate(() => { const x = document.createElement('button'); x.dataset.go = 'scalp'; x.id = 'tmpGo'; document.querySelector('#hair').append(x); x.click(); }); await p.waitForTimeout(600);
+    await p.evaluate(() => { const x = document.createElement('button'); x.dataset.go = 'scalp'; x.id = 'tmpGo'; document.querySelector('#hair').append(x); x.click(); }); await p.waitForFunction(() => !document.querySelector('#spOff').hidden, null, { timeout: 15000 }).catch(() => {});
     check('flag off: scanner screen says it is off', await p.evaluate(() => !document.querySelector('#spOff').hidden && document.querySelector('#spMain').hidden && /switched off/.test(document.querySelector('#spOff').textContent)));
     check('flag off: no page errors', !errs.length, errs.join(' | '));
     await c.close(); }
@@ -70,6 +70,10 @@ const shotEl = (p, sel, name) => p.locator(sel).screenshot({ path: path.join(SHO
   await p.evaluate(() => window.scrollTo(0, 0)); await shot(p, '0-hair-390.png');
   await p.click('#hrCheck .sc-links [data-hrscalp]'); await p.waitForTimeout(700);
   check('scanner screen opens', await p.evaluate(() => document.querySelector('#scalp').classList.contains('on') && !document.querySelector('#spMain').hidden));
+  // 27 Dec 2026: deliberate change. The live scanner is the first screen (tests/live-scanners-ui.cjs); the one-photo way
+  // and comparing photos are behind More, unchanged, and are what this file walks.
+  check('one button first; the one-photo way waits behind More', await p.isVisible('#spStart') && !(await p.isVisible('#spCapture')));
+  await p.evaluate(() => document.querySelectorAll('#spMore, #spMore details').forEach(d => { d.open = true; }));
   check('five views listed', await p.evaluate(() => document.querySelectorAll('[data-spview]').length === 5));
   check('photos-stay-on-phone line shown', /stay on this phone/.test(await p.textContent('#spIntro')));
   check('scanner opens on "Scan scalp" with one button', /Scan scalp/.test(await p.textContent('#spIntro')) && await p.isVisible('#spStart'));
@@ -82,9 +86,9 @@ const shotEl = (p, sel, name) => p.locator(sel).screenshot({ path: path.join(SHO
   await p.click('[data-sptone=darker]'); await p.waitForTimeout(300);
   check('tone answer saved', await p.evaluate(() => window.__shred.S.beauty.hair.scalp.setup.tone === 'darker'));
   // Shorter process (18 Dec 2026): pick what to track; the first time is all five as a starting point.
-  await p.evaluate(() => document.querySelectorAll('#spIntro details').forEach(d => { d.open = true; })); // 19 Dec 2026: settings fold
+  await p.evaluate(() => document.querySelectorAll('#spMore, #spMore details').forEach(d => { d.open = true; })); // 19 Dec 2026: settings fold
   await p.click('[data-spfocus=top]'); await p.waitForTimeout(300);
-  check('focus saved and first visit asks for all five', await p.evaluate(() => window.__shred.S.beauty.hair.scalp.setup.focus === 'top') && /Due now: crown, parting, front, left temple, right temple\./.test(await p.textContent('#spPlan')), await p.textContent('#spPlan')); // 19 Dec 2026: names the views instead of a count
+  check('focus saved and first visit asks for all five', await p.evaluate(() => window.__shred.S.beauty.hair.scalp.setup.focus === 'top') && /Due now: crown, parting, front, left temple, right temple\./.test(await p.textContent('#spDue')), await p.textContent('#spDue')); // 19 Dec 2026: names the views instead of a count
   check('photo is taken by itself by default', await p.evaluate(() => document.querySelector('#spAuto').checked && !document.querySelector('#spTimer').checked));
   await p.evaluate(() => window.scrollTo(0, 0)); await shot(p, '1-start.png');
 
@@ -115,8 +119,8 @@ const shotEl = (p, sel, name) => p.locator(sel).screenshot({ path: path.join(SHO
   check('no shampoo or medicated care from the photo', !/shampoo|zinc|selenium|ketoconazole|medicated/i.test(await p.textContent('#spReadout') + await p.textContent('#spFirst').catch(() => '')));
   await p.fill('#spWash', '2'); await p.click('[data-sprate=itch]');
   await p.locator('#spReview').scrollIntoViewIfNeeded(); await shotEl(p, '#spReview', '4-photo-estimates.png');
-  await p.click('[data-spsave]'); await p.waitForTimeout(800);
-  check('after saving it moves on to the next photo due', await p.evaluate(() => document.querySelector('[data-spview].on')?.dataset.spview === 'crown') && /Due now: crown, front, left temple, right temple\./.test(await p.textContent('#spPlan')), await p.textContent('#spPlan'));
+  await p.click('[data-spsave]'); await p.waitForFunction(() => document.querySelector('[data-spview].on')?.dataset.spview === 'crown' && document.querySelector('#spDue'), null, { timeout: 15000 }).catch(() => {});
+  check('after saving it moves on to the next photo due', await p.evaluate(() => document.querySelector('[data-spview].on')?.dataset.spview === 'crown') && /Due now: crown, front, left temple, right temple\./.test(await p.textContent('#spDue')), await p.textContent('#spDue'));
   await p.click('[data-spview=parting]'); await p.waitForTimeout(400);
   const s1 = await p.evaluate(() => window.__shred.S.beauty.hair.scalp.scans);
   check('saved: one scan with light, sharpness, wash day, rating', s1.length === 1 && s1[0].view === 'parting' && !!s1[0].light && s1[0].wash === 2 && s1[0].ratings.itch === true, JSON.stringify(s1));

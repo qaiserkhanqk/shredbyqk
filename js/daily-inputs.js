@@ -170,7 +170,8 @@ export function sleepWindow(S, { now = Date.now(), days = 7, min = 2 } = {}) {
   const rows = sleepDays(S, { now, from, to });
   const corrected = rows.filter(x => x.src === 'corrected').length, recorded = rows.filter(x => x.src !== 'reported').length, reported = rows.length - recorded;
   const h = rows.length >= min ? Math.round(rows.reduce((a, x) => a + x.h, 0) / rows.length * 10) / 10 : null;
-  return { h, nights: rows.length, recorded, reported, corrected, days, from, to,
+  // one: the figure of a single night, below the `min` for an average (28 Dec 2026: one typed night left Home's ring on "+", as if it was not saved).
+  return { h, ...(h == null && rows.length === 1 ? { one: Math.round(rows[0].h * 10) / 10 } : {}), nights: rows.length, recorded, reported, corrected, days, from, to,
     src: !rows.length ? null : !reported ? 'recorded' : !recorded ? 'reported' : 'mixed' };
 }
 

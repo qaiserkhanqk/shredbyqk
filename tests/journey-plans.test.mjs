@@ -137,7 +137,7 @@ check('the proposal carries its day', offer(legacy).day === today);
   check('…but "just listen" does', BR.due(mk({ listenUntil: now + 36e5 }), now) === null);
   check('muted: no "What got in the way?"', BR.due(mk({ mutedTopics: [BR.ASK_TOPIC.due] }), now) === null);
   // Welcome back after a break honours it too; the safety and goal cards do not depend on it.
-  const W = { ...base(), plan: { days: [1, 3, 6] }, sessions: [{ at: now - 30 * DAY }], prefs: { askNone: true } };
+  const W = { ...base(), plan: { days: [1, 3, 6] }, sessions: [{ at: now - 30 * DAY, ex: 'squat', kg: 40, reps: 8 }], prefs: { askNone: true } }; // 27 Dec 2026: a real set (an empty one no longer counts as a session); assertions unchanged
   check('global off: no "Welcome back" question', BR.welcomeBack(W, now) === null);
   check('control: "Welcome back" when allowed', !!BR.welcomeBack({ ...W, prefs: {} }, now));
 }

@@ -42,14 +42,15 @@ let AXE = process.env.AXE_PATH; try { AXE ||= require.resolve('axe-core/axe.min.
   check('"Go to the tests" returns to the Combine dashboard', await vis('#combHow') && !(await p.$('#phView')));
 
   // 2. An athlete with two test days.
+  // 28 Dec 2026: today's tests are a minute old; an hour ago is yesterday when this runs just after midnight.
   const now = Date.now(), old = now - 44 * DAY, pad = n => String(n).padStart(2, '0'), dk = t => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const seeded = { sport: 'football', role: 'cm', age: 24,
-    results: { cmj: { value: 39.4, at: now - 3600000 }, slHop: { L: 22, R: 25, atL: now - 3500000, atR: now - 3400000 }, s505: { value: 2.58 } },
-    history: { cmj: [{ at: old, v: 36, p: 1, fps: 120 }, { at: old + 120000, v: 37.2, p: 1, fps: 120 }, { at: now - 3600000, v: 39.4, p: 1, fps: 120 }],
-      slHop: [{ at: old, v: 8, L: 25, R: 23 }, { at: now - 3400000, v: 12, L: 22, R: 25 }], s505: [{ at: old, v: 2.52, p: 0.008, fps: 120 }, { at: now - 3300000, v: 2.58, p: 0.008, fps: 120 }] },
+    results: { cmj: { value: 39.4, at: now - 60000 }, slHop: { L: 22, R: 25, atL: now - 58000, atR: now - 56000 }, s505: { value: 2.58 } },
+    history: { cmj: [{ at: old, v: 36, p: 1, fps: 120 }, { at: old + 120000, v: 37.2, p: 1, fps: 120 }, { at: now - 60000, v: 39.4, p: 1, fps: 120 }],
+      slHop: [{ at: old, v: 8, L: 25, R: 23 }, { at: now - 56000, v: 12, L: 22, R: 25 }], s505: [{ at: old, v: 2.52, p: 0.008, fps: 120 }, { at: now - 54000, v: 2.58, p: 0.008, fps: 120 }] },
     conditions: { [dk(old)]: { surface: 'grass', shoes: 'boots' } } };
   const trials = [{ test: 'hops', status: 'failed', reason: 'This video is 30 frames a second. Reactive hops needs slow motion.', at: now - 5000 }, { test: 'hops', status: 'failed', reason: 'This video is 30 frames a second. Reactive hops needs slow motion.', at: now - 4000 },
-    { test: 'cmj', status: 'accepted', at: now - 3600000 }];
+    { test: 'cmj', status: 'accepted', at: now - 60000 }];
   await setUp(seeded, { trials });
   check('dashboard: the card counts tests, days and personal bests', /3 tests over 2 days · 1 personal best/.test(await text('#phEntry')), await text('#phEntry'));
   await open();

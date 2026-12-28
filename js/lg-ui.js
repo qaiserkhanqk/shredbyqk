@@ -2,7 +2,7 @@
 // action, and a detail for each one tap away. Shown only with LG_FLAGS.overview (js/lg-flags.js); off, nothing here
 // runs. Numbers come from js/lg-model.js only. Private: nothing here is sent, synced, shared or logged.
 import * as L from './lg-core.js';
-import { lgModel, syncBpUrgent } from './lg-model.js';
+import { lgModel, syncBpUrgent, confirmDraw, ageHint, addToDraw } from './lg-model.js';
 import * as H from './lg-history.js'; // 26 Dec 2026: one dated history per assessment
 import * as FQ from './fit-ui-parts.js';
 import { pregnantNow } from './lifestage.js';
@@ -153,7 +153,7 @@ export function monthHTML(S, m, { now, tz, lead = null }) {
 }
 
 /* ------------------------------------------------------------------ details ------------------------------------------------------------------ */
-function back() { return `<button type="button" class="back" data-lg4back="1">‹ Back</button>`; }
+function back() { return `<button type="button" class="back" data-lg4back="1">‹ ${homeward ? 'Home' : 'Back'}</button>`; }
 function hideBtn(key) { return `<button type="button" class="linkbtn" data-lg4hide="${key}">Hide ${TITLE[key]}</button>`; }
 // The phone's own time zone decides which day a result belongs to (23 Dec 2026: the fallback used to be Karachi for
 // everyone, an hour out for members in the UAE). Karachi stays only as the last resort.
@@ -179,6 +179,20 @@ function askHTML(missing) {
   return `<div class="lg4-ask" id="lg4BioAsk"><b>Ask your lab for</b><ol class="small">${a.tests.map(t => `<li>${esc(t.ask)}${t.note ? `<br><span class="muted">${esc(t.note)}</span>` : ''}</li>`).join('')}</ol>
     <p class="small" style="margin:0">${a.rules.map(esc).join(' ')}</p><button type="button" class="ghost" data-lg4copy="${esc(a.text)}">Copy this list</button></div>`;
 }
+/** What is still missing, by name, with one box to type the first of them. 28 Dec 2026 (QK: "I tap on something, then
+ *  another thing opens"): it used to send the member to the long results page to look for a form. */
+function missingHTML(cov) {
+  const names = cov.missing.map(id => L.BIO_LABEL[id]), id = cov.missing[0], units = marker(id)?.units || [];
+  return `<div class="row" style="align-items:center;gap:12px">${ring(cov.have, 9, `${cov.have} of 9 results`)}<div><b>${cov.have} of 9 results</b><br><span class="small" id="lg4BioMissing">Missing: ${esc(names.join(', '))}</span></div></div>
+    <div class="grid2"><label class="field">${esc(names[0])} on the same report<input id="lg4Miss" type="text" inputmode="decimal" autocomplete="off"></label><label class="field">Unit<select id="lg4MissU">${units.length > 1 ? '<option value="">Choose</option>' : ''}${units.map(u => `<option value="${esc(u)}">${esc(u)}</option>`).join('')}</select></label></div>
+    <p class="small" id="lg4MissErr" role="alert" style="margin:0"></p><button type="button" class="cta" data-lg4miss="${esc(id)}">Save ${esc(names[0])}</button>
+    <button type="button" class="linkbtn" data-lg4copy="${esc(labAsk(cov.missing, x => L.BIO_LABEL[x]).text)}">Not on my report: copy what to ask the lab</button>`;
+}
+/** Metabolic Health reads confirmed samples only, so an uploaded report needs the same one tap here. */
+function metConfirmHTML(m) {
+  const c = m.bioCol; if (!c || c.confirmed || !['glucose', 'tg', 'hdl'].some(id => c.entries[id])) return '';
+  return `<button type="button" class="cta" data-lg4one="1">Use my blood test from ${esc(fmtDate(c.date))}</button><p class="small muted" style="margin:0">Tap if those results are all from one blood test.</p>`;
+}
 function bioDetail(m, S) {
   const b = m.bio, col = m.bioCol, cov = b.coverage || { have: 0, need: 9, missing: L.BIO_MARKERS };
   let body = '';
@@ -191,13 +205,16 @@ function bioDetail(m, S) {
   } else if (b.status === 'needs-confirmation' && b.reason === 'sample-context') {
     body = `<p id="lg4BioSample">${esc(b.detail.why)}</p><button type="button" class="cta" data-go="bloods">Open blood results</button>`;
   } else if (b.status === 'needs-confirmation' && b.reason === 'draw-unconfirmed' && col) {
-    body = `<p>Are your results from ${esc(fmtDate(col.date))} all from <b>one</b> blood draw?</p>
-      <label class="field">Your age on ${esc(fmtDate(col.date))}<input id="lg4Age" type="number" inputmode="numeric" min="1" max="120" step="1"></label>
-      <div class="btn-row"><button type="button" class="cta" data-lg4confirm="${esc(col.date)}">Yes, one blood draw</button><button type="button" class="ghost" data-go="bloods">Check my results</button></div>`;
+    // 28 Dec 2026: one step. What is missing is said first, so nobody answers a question and is then turned away.
+    const miss = cov.missing || [];
+    body = `${miss.length ? missingHTML(cov) : ''}
+      <label class="field">Your age on ${esc(fmtDate(col.date))}<input id="lg4Age" type="number" inputmode="numeric" min="1" max="120" step="1" value="${ageHint(S, col) ?? ''}"></label>
+      <p class="small" id="lg4AgeErr" role="alert" style="margin:0"></p>
+      <button type="button" class="${miss.length ? 'ghost' : 'cta'}" data-lg4confirm="${esc(col.date)}">Yes, all from one blood test</button><button type="button" class="linkbtn" data-go="bloods">Check my results</button>`;
   } else if (b.status === 'needs-confirmation' && b.reason === 'age-at-draw' && col) {
-    body = `<label class="field">Your age on ${esc(fmtDate(col.date))}<input id="lg4Age" type="number" inputmode="numeric" min="1" max="120" step="1"></label><button type="button" class="cta" data-lg4age="${esc(col.drawId)}">Save age</button>`;
+    body = `<label class="field">Your age on ${esc(fmtDate(col.date))}<input id="lg4Age" type="number" inputmode="numeric" min="1" max="120" step="1" value="${ageHint(S, col) ?? ''}"></label><button type="button" class="cta" data-lg4age="${esc(col.drawId)}">Save age</button>`;
   } else if (b.status === 'partial') {
-    body = `<div class="row" style="align-items:center;gap:12px">${ring(cov.have, 9, `${cov.have} of 9 markers confirmed`)}<b>${cov.have} of 9 results</b></div><button type="button" class="cta" data-go="bloods">Add ${esc(L.BIO_LABEL[cov.missing[0]])}</button>`;
+    body = missingHTML(cov);
   } else if (b.status === 'no-data') body = `<button type="button" class="cta" data-go="bloods">Add blood report</button>`;
   else body = `<p>${esc(b.status === 'conflict' ? 'The same test has two different values for one draw. Open your results and keep the right one.' : b.status === 'ineligible' ? 'This estimate is offered for ages 20 to 84 at the sample date.' : 'One result needs checking against your report before an estimate can be shown.')}</p><button type="button" class="cta" data-go="bloods">Review results</button>`;
   const changed = b.status === 'ready' && launchFlag('bioChange') ? bioChangeHTML(m.bioChange) : '';
@@ -293,6 +310,7 @@ function metDetail(m, S) {
   return `${back()}<h2 class="display h2">Metabolic Health</h2>
     ${bpAlertHTML(m, S)}
     ${r.status === 'ineligible' ? `<p>${r.reason === 'pregnancy' ? 'The five checks are not used during pregnancy. Your results stay in Blood results.' : 'The five checks are for adults.'}</p>` : `<p><b>${esc(r.detail?.label || 'Add your results')}</b></p>${strip(m)}`}
+    ${r.status === 'ineligible' ? '' : metConfirmHTML(m)}
     ${r.detail?.review ? '<p>Worth going through with a doctor.</p>' : ''}
     <details class="fold" id="lg4MetForm"${mm0.waistCm == null && !mm0.bp?.sys ? ' open' : ''}><summary>My numbers</summary><div class="grid2"><label class="field">Waist reference<select id="lg4Region"><option value="">Not sure</option><option value="south-asian"${(mm.region || refStart) === 'south-asian' ? ' selected' : ''}>South Asian</option><option value="middle-east"${mm.region === 'middle-east' ? ' selected' : ''}>Middle Eastern</option></select></label>
       <label class="field">Waist (cm)<input id="lg4MWaist" type="number" inputmode="decimal" value="${mm.waistCm ?? ''}"></label><label class="field">Waist date<input id="lg4MWaistD" type="date" value="${mm.waistDate || ''}"></label>
@@ -317,8 +335,11 @@ function recDetail(m) {
 
 /* -------------------------------------------------------------------- render -------------------------------------------------------------------- */
 /** Open one part from outside the panel (the page's one leading action, js/lg-lead.js). */
-let homeward = false; // opened from a ring on Home: Back returns there
-export function openView(v, { home = false } = {}) { homeward = home; view = ['bio', 'fit', 'met', 'rec', 'phys', 'six', 'organs'].includes(v) && !(v === 'organs' && !readLgFlags().organList) ? v : 'overview'; if (view === 'phys') PHYS.reset(); SIX.reset(); }
+let homeward = false, fresh = false; // opened from a ring on Home: Back returns there
+/** The Longevity tab itself was tapped. A result opened from Home closes, so the tab shows Longevity again (28 Dec 2026: it
+ *  stayed on that result for good). The ring opens the tab by the same tap, so its own first arrival is let through. */
+export function tabTapped() { if (fresh) { fresh = false; return; } if (homeward) openView('overview'); }
+export function openView(v, { home = false } = {}) { homeward = fresh = home; view = ['bio', 'fit', 'met', 'rec', 'phys', 'six', 'organs'].includes(v) && !(v === 'organs' && !readLgFlags().organList) ? v : 'overview'; if (view === 'phys') PHYS.reset(); SIX.reset(); }
 /** The Organs and Six months tiles, each with its own switch. A saved plan keeps its tile when switched off, so it can be deleted. */
 export function extraTiles(S, f = readLgFlags()) { return [...(f.organList ? [{ id: 'organs', label: 'Organs and your blood results', act: 'organs' }] : []), ...(f.sixMonths || S?.lg?.six ? [{ id: 'six', label: 'Your six months', act: 'six' }] : [])]; }
 export const viewOpen = () => view !== 'overview';
@@ -344,10 +365,14 @@ export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Da
     if (t.dataset.lg4act === 'bp') { view = 'overview'; rerender(); const a = host.querySelector('#lg4Bp'); a?.setAttribute('tabindex', '-1'); a?.focus(); return; } // the reading's own advice, never the form
     if (t.dataset.lg4act) { const id = t.dataset.lg4act; view = ['check-fitness', 'confirm-activity', 'resolve-fitness'].includes(id) ? 'fit' : id === 'confirm-age' ? 'bio' : ['add-input', 'add-results', 'clinician-review'].includes(id) ? 'met' : 'overview'; rerender(); return; }
     if (t.dataset.lg4confirm) {
-      const date = t.dataset.lg4confirm, age = val('lg4Age'); if (!Number.isInteger(age)) { host.querySelector('#lg4Age')?.focus(); return; }
-      const draw = `draw-${date}-${Math.random().toString(36).slice(2, 8)}`;
-      for (const e of S.longevity?.bloods || []) if (!e.draw && L.localDate(e.at, tz || S?.profile?.tz || deviceTz()) === date) { e.draw = draw; e.drawConfirmed = true; }
-      (lg().drawAge ||= {})[draw] = age; save(); rerender(); return;
+      const age = val('lg4Age'); if (!Number.isInteger(age)) { const er = host.querySelector('#lg4AgeErr'); if (er) er.textContent = 'Type your age on that day.'; host.querySelector('#lg4Age')?.focus(); return; }
+      confirmDraw(S, m.bioCol, age, { tz: at.tz }); save(); rerender(); return;
+    }
+    if (t.dataset.lg4one) { confirmDraw(S, m.bioCol, null, { tz: at.tz }); save(); rerender(); return; }
+    if (t.dataset.lg4miss) {
+      const r = addToDraw(S, m.bioCol, t.dataset.lg4miss, host.querySelector('#lg4Miss')?.value ?? '', host.querySelector('#lg4MissU')?.value ?? '');
+      if (!r.ok) { host.querySelector('#lg4MissErr').textContent = r.error; host.querySelector('#lg4Miss')?.focus(); return; }
+      save(); rerender(); return;
     }
     if (t.dataset.lg4age) { const age = val('lg4Age'); if (!Number.isInteger(age)) return; (lg().drawAge ||= {})[t.dataset.lg4age] = age; save(); rerender(); return; }
     if (t.dataset.fitedit) { fitEdit = t.dataset.fitedit; fitAsk = null; rerender(); host.querySelector('#lg4FitEditing')?.scrollIntoView({ block: 'center' }); return; }

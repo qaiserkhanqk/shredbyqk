@@ -371,14 +371,37 @@ export function milestoneRows(S, { uid } = {}) {
 }
 export function markMilestonesUploaded(S, rows) { const s = (S.measure.sent ||= {}); for (const r of rows) s[`m:${r.kind}`] = r.at; }
 
-/** May we ask "Was this useful?" on this surface now? Returns { ok, why }. */
-export function canAsk(S, surface, { now = Date.now(), tz } = {}) {
+/* 27 Dec 2026 (client retention brief, phase 4): the 14 days start when the question has been SEEN, not only when it is
+ * answered. Ignoring it used to bring it back the next day, and the next. Each genuine presentation is one short row for
+ * the account it was shown to (js/feedback-ui.js counts it after it has been on screen; a render alone is not one). */
+export const SHOWN_KEEP = 12; // [J] about six months of questions
+const acctOf = S => S?.ownerUid || 'local';
+const shownTo = (S, now) => (S.feedback?.shown || []).filter(x => x.acct === acctOf(S) && x.at <= now + 864e5); // a clock once set far ahead never mutes it for good
+export function feedbackShown(S, surface, { now = Date.now(), tz } = {}) {
+  const f = (S.feedback ||= { answers: [] }), day = keyOf(now, tz), rows = (f.shown ||= []);
+  if (!rows.some(x => x.acct === acctOf(S) && keyOf(x.at, tz) === day)) f.shown = [...rows, { at: now, surface, acct: acctOf(S) }].slice(-SHOWN_KEEP);
+  return f.shown;
+}
+/** What came of the questions this account has seen: silence is 'unanswered', never a yes or a no. */
+export function feedbackOutcomes(S, { now = Date.now() } = {}) {
+  const rows = shownTo(S, now), a = S.feedback?.answers || [], n = k => a.filter(x => x.ans === k).length;
+  const unanswered = rows.filter((r, i) => !a.some(x => x.at >= r.at && x.at < (rows[i + 1]?.at ?? Infinity)) && !(S.feedback?.never && i === rows.length - 1)).length;
+  return { presented: rows.length, yes: n('yes'), no: n('no'), skipped: n('skip'), unanswered, never: !!S.feedback?.never };
+}
+
+/** May we ask "Was this useful?" on this surface now? hold: why no optional question fits now (js/motivate.js
+ *  outreachHold: a break, a person answering, left the service), passed by the caller. Returns { ok, why }. */
+export function canAsk(S, surface, { now = Date.now(), tz, hold = null } = {}) {
   if (!SURFACES.includes(surface)) return { ok: false, why: 'unknown surface' };
   const f = S.feedback || {}, day = keyOf(now, tz);
   if (f.never) return { ok: false, why: 'turned off' };
   const started = S.profile?.startedAt || S.profile?.createdAt;
   if (started && day < addDays(keyOf(started, tz), FEEDBACK_SETTLE_DAYS)) return { ok: false, why: 'settling in' };
   if (f.lastAskedAt && keyOf(f.lastAskedAt, tz) > addDays(day, -FEEDBACK_GAP_DAYS)) return { ok: false, why: 'asked recently' };
+  const seen = shownTo(S, now).at(-1), seenDay = seen && keyOf(seen.at, tz);
+  // The same question drawn again on the same place that day is not a second one.
+  if (seen && !(seenDay === day && seen.surface === surface) && seenDay > addDays(day, -FEEDBACK_GAP_DAYS)) return { ok: false, why: 'asked recently' };
+  if (hold) return { ok: false, why: hold };
   // 19 Dec 2026 (follow-up brief Phase 4): "Was this useful?" is an optional question, so the member's global settings
   // apply: "Don't ask me optional questions", a muted topic, "just listen" today, day one, and one optional question a
   // day across the app (js/askbudget.js). [J] Its own 14-day gap replaces the weekly experiment limit for this check;

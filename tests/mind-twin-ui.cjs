@@ -56,7 +56,7 @@ PARTS.alert = async b => {
   await p.click('#pvFin'); await open(); await p.waitForTimeout(300); await hide(true); await p.waitForTimeout(200); await hide(false);
   check('Mind: leaving the app stops the check and saves nothing', /Check stopped/.test(await p.innerText('#pvEnd')) && (await games()).length === 2, await p.innerText('#pvEnd'));
   await p.click('#pvFin'); await open();
-  for (let i = 0; i < 40 && !(await p.textContent('#pvEnd')); i++) { if (await p.evaluate(() => document.querySelector('#pvPad').classList.contains('sig'))) { await p.waitForTimeout(150); await p.click('#pvPad', { timeout: 1500 }).catch(() => {}); } await p.waitForTimeout(60); }
+  for (const end = Date.now() + 30000; Date.now() < end && !(await p.textContent('#pvEnd'));) { /* 28 Dec 2026: was 40 looks, which ran out before the check ended on a quick Mac */ if (await p.evaluate(() => document.querySelector('#pvPad').classList.contains('sig'))) { await p.waitForTimeout(150); await p.click('#pvPad', { timeout: 1500 }).catch(() => {}); } await p.waitForTimeout(60); }
   const txt = await p.innerText('#pvEnd'), rec = (await games()).at(-1);
   check('Mind: a real run is saved with its version, length, day and counts', rec?.protocol === 'mind-alertness.2' && rec.secs === 3 && rec.day === '2026-12-23' && rec.tzMin === 240 && rec.n > 0 && rec.missed === 0, JSON.stringify(rec));
   check('Mind: with two earlier days the spread is not claimed as known', /slower than your usual so far/.test(txt) && !/more than your normal day-to-day spread/.test(txt) && /Not enough days yet/.test(txt), txt.slice(0, 500));

@@ -948,7 +948,9 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   check('workout mode: Start workout opens the next exercise to do (resumes if some sets are done)', await p.isVisible('#setup') && /set \d/.test(await p.textContent('#setupEyebrow')) && await p.isVisible('#rxBox'), await p.textContent('#setupEyebrow'));
   await p.evaluate(() => { document.querySelector('#setup').hidden = true; });
   // Training-day reminders: a calendar file for the planned days.
+  // 28 Dec 2026, deliberate: every reminder now lives in one card, Reminders, in Settings (js/me-sections.js). No check changed.
   await go('progress'); await p.click('#planCard summary').catch(() => {});
+  if (!(await p.$eval('#remindersCard', d => d.open))) await p.click('#remindersCard > summary');
   const [icsDl] = await Promise.all([p.waitForEvent('download', { timeout: 4000 }).catch(() => null), p.click('#remindCal')]);
   const ics = icsDl ? fs.readFileSync(await icsDl.path(), 'utf8') : '';
   check('reminders: calendar file repeats on the training days', /RRULE:FREQ=WEEKLY;BYDAY=TU,FR,SA/.test(ics), ics.slice(0, 80));
@@ -978,9 +980,11 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   // 17 Dec 2026 (QK master prompt rev 3, §4 and section B "Canonical event, opportunity and plan model"): deliberate
   // change. A weekly change is now a suggestion with a before and after; the programme keeps 5 days until the person
   // says "Sounds good". Was: "moves to 3 days" and "the program now has 3 sessions" before any answer.
-  check('days: QK spots 3 sessions a week for 3 weeks and suggests 3 days, saying why', await p.isVisible('#daysNews') && /3, 3, 3 days the last 3 weeks/.test(await p.textContent('#daysNews')) && /Now: 5 days · After: 3 days/.test(await p.textContent('#daysNews')), await p.textContent('#daysNews'));
+  // 28 Dec 2026, deliberate (QK: way too crowded): the suggestion shows once, on Training, and no longer again in the overview.
+  check('days: the overview does not repeat the suggestion', !(await p.isVisible('#daysNews')));
   await ovClose();
   await go('train');
+  check('days: QK spots 3 sessions a week for 3 weeks and suggests 3 days, saying why', await p.isVisible('#heroDaysNews') && /3, 3, 3 days the last 3 weeks/.test(await p.textContent('#heroDaysNews')) && /Now: 5 days · After: 3 days/.test(await p.textContent('#heroDaysNews')), await p.textContent('#heroDaysNews'));
   check('days: nothing changes before the person answers (still 5 sessions)', await (async () => { const w = await wk(); return /5 days a week/.test(w.t) && w.n === 5; })());
   await tap('#progHero [data-daysundo]'); await p.waitForTimeout(200);
   check('days: one tap keeps 5 days', /5 days a week/.test((await wk()).t) && !(await p.isVisible('#heroDaysNews')));
@@ -1091,6 +1095,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await tap('#moreOpts summary'); await p.waitForTimeout(100);
   check('settings: essentials first, the rest under "More options"', await p.isVisible('#painChips') && await p.isVisible('#pLogMode'));
   check('settings: "Check-ins from QK" is on by default', await p.isChecked('#pCareOn'));
+  if (!(await p.$eval('#remindersCard', d => d.open))) await p.click('#remindersCard > summary'); // 28 Dec 2026, deliberate: the switch now sits in the one Reminders card
   await p.click('#pCareOn'); await p.waitForTimeout(100);
   check('settings: unticking turns check-ins off', await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).profile.careOff === true));
   await p.click('#pCareOn'); await p.waitForTimeout(100);

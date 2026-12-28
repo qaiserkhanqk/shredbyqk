@@ -47,7 +47,8 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   // The check-in reads the pace they chose.
   await set(() => { const S = window.__shred.S, D = 864e5, n = Date.now(); delete S.profile.ownTargets; Object.assign(S.profile, { goal: 'lose', dietGoal: 'lose', pace: 'relaxed', kcalAdjust: 0 });
     S.food.weights = Array.from({ length: 22 }, (_, i) => ({ at: n - (21 - i) * D - 6e4, kg: Math.round((82 - 0.09 * i) * 100) / 100 })); S.food.adapt = { lastAt: n - 8 * D, history: [] }; });
-  await open(); const ci = await text('.checkin');
+  await open(); await p.evaluate(() => { document.querySelector('#foodMore').open = true; }); // 28 Dec 2026, deliberate: targets left this section, so opening them no longer opens the weekly check-in's
+  const ci = await text('.checkin');
   check('Relaxed, losing about 0.8% a week: says it is faster than chosen, offers no less food', /Faster than you chose/.test(ci) && !/less a day/.test(ci), ci.slice(0, 300));
   check('no page errors', !errs.length, errs.join(' | '));
   await b.close(); console.log(`${count - fails} of ${count} passed`); process.exit(fails ? 1 : 0);

@@ -24,7 +24,8 @@ const WATCHING = /doctor (is )?reviewing|your (physio|doctor|clinician) (is|will
     await p.goto('https://shred.local/'); await p.waitForTimeout(400);
     await signUp(p, { route: 'rehab', injury: 'Knee', name: 'Fictional Member' }); await p.waitForTimeout(800);
     await p.evaluate(() => { window.__shred.S.profile.age = 30; });
-    check('the destination is called Injury & Recovery', /Injury & Recovery/.test(await p.textContent('#rehab .page-head .eyebrow')));
+    // 27 Dec 2026, layout changed on purpose: the name is on Training's row that opens it; the page itself has one title.
+    check('the destination is called Injury & Recovery', /Injury & Recovery/.test(await p.evaluate(() => [...document.querySelectorAll('.prog-head .eyebrow')].map(e => e.textContent).join(' '))));
     await tap('#condList [data-cond=mcl]');
     for (let i = 0; ; i++) { const rows = await p.$$('#flagList .flag-q'); if (i >= rows.length) break; await (await rows[i].$((await rows[i].getAttribute('data-i')) === 'dx' ? '[data-v="1"]' : '[data-v="0"]')).click(); }
     await tap('#safetyGo'); await tap('#seePlan'); await tap('#startPlan'); await p.waitForTimeout(300);

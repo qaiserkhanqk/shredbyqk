@@ -115,7 +115,8 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     check('programme screen: exactly one "Sources" fold', sums.filter(x => x === 'Sources').length === 1, sums.join(' | '));
 
     // Item 4: the walk / easy bike screen is one line, details folded.
-    await tap('#rehabActive [data-train=walk]');
+    // 27 Dec 2026, on purpose: Start now runs the whole session, so one exercise is opened from the list.
+    await tap('#rehabExList [data-train=walk]');
     check('walk: one short instruction, the rest folded', (await p.$$('#setupSteps > li')).length === 1 && (await p.$$('#setupSteps details')).length === 1 && /QK times your session/.test(await text('#setupTitle')));
     await p.evaluate(() => { document.querySelector('#setup').hidden = true; });
 

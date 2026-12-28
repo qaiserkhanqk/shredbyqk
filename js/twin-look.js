@@ -6,9 +6,11 @@
 // It says what is recorded, never what is failing. It gives no score, no "ideal" and no opinion of a size. Cycle,
 // pregnancy, blood results, mental health and genes never light up on Home (js/twin-consent.js NEVER_JOINED unchanged).
 import { healthFlagsOf, conditionOf, FOOD_DETAILS } from './health-profile.js';
+import { sexOf } from './person.js'; // a sex counts only when the person gave it: sign-up stores 'male' for "prefer not to say"
 import { maternalNow } from './lifestage.js';
 import { allWeights } from './adapt.js';
 import { waistLog } from './whtr.js';
+import { SORE_MUSCLES, WORKED_MUSCLES } from './twin-muscles.js';
 import { painAreas } from './train-guard.js';
 
 const DAY = 864e5;
@@ -21,7 +23,6 @@ export function neutralWhy(S) {
   if (S?.prefs?.twin?.neutral === true || [...healthFlagsOf(S)].some(f => /eating|anorex|bulimi/i.test(f))) return 'choice'; return '';
 }
 const weightsOf = S => { const p = S?.profile || {}, l = allWeights(S || {}).filter(w => +w.kg >= 30 && +w.kg <= 250 && w.at > 0).map(w => ({ at: +w.at, kg: +w.kg })).sort((a, b) => a.at - b.at); return l.length ? l : +p.weightKg > 0 ? [{ at: 0, kg: +p.weightKg }] : []; };
-const sexOf = p => (p.sex === 'female' || p.sex === 'male' ? p.sex : null);
 /** → { m: what js/twin-body.js shapeFor reads, neutral: '' | why } */
 export function bodyFor(S) {
   const p = S?.profile || {}, why = neutralWhy(S); if (why === 'minor') return { m: {}, neutral: why }; if (why) return { m: { sex: sexOf(p) }, neutral: why };
@@ -37,7 +38,16 @@ export function thenNow(S) {
 /* ---------- Areas ---------- */
 // js/personal.js PAIN keys → [name, joint on the mesh, radius in metres, forward, up]. Side 'mid' has no left or right.
 const SPOT = Object.freeze({ shoulder: ['Shoulder', 'shoulder', 0.10], elbow: ['Elbow', 'elbow', 0.075], wrist: ['Wrist', 'hand', 0.07], hip: ['Hip', 'hip', 0.11, 0.05], groin: ['Groin', 'hip', 0.08, 0.06, -0.05], knee: ['Knee', 'knee', 0.095, 0.03], ankle: ['Ankle', 'ankle', 0.075, 0.02],
-  shin: ['Shin', 'shin', 0.09, 0.03], calf: ['Calf', 'shin', 0.09, -0.03, 0.05], hamstring: ['Hamstring', 'thigh', 0.11, -0.06], back: ['Lower back', 'belly', 0.12, -0.10, -0.03], neck: ['Neck', 'neck', 0.08, -0.02] });
+  shin: ['Shin', 'shin', 0.09, 0.03], calf: ['Calf', 'shin', 0.09, -0.03, 0.05], hamstring: ['Hamstring', 'thigh', 0.11, -0.06], back: ['Lower back', 'belly', 0.12, -0.10, -0.03], neck: ['Neck', 'neck', 0.08, -0.02], upperback: ['Upper back', 'upper', 0.13, -0.11, 0.04] });
+export { SORE_MUSCLES, WORKED_MUSCLES };
+/** Places seen only from behind: the twin turns round to show them. */
+export const BEHIND = Object.freeze(['hamstring', 'calf', 'back', 'neck', 'upperback']);
+// Muscles that cover the whole place light on their own; the others also glow at the joint or bone beneath.
+const WHOLE = ['hamstring', 'calf', 'groin'];
+/** Muscle name (with |L or |R when a side is known) → colour. The first signal wins, and an injury is always first. */
+export function litOf(list) { const m = new Map(); for (const s of list) for (const n of s.lit || []) if (!m.has(n)) m.set(n, COLOUR[s.kind]); return m; }
+/** The glowing points: none for a signal whose muscles already show the whole place. */
+export const glowsOf = list => list.filter(s => !s.whole);
 const MUSCLE = Object.freeze({ Chest: [['chest', 0.13, 0.10, 0.02]], Back: [['upper', 0.15, -0.11, 0.08]], Shoulders: [['shoulderL', 0.08], ['shoulderR', 0.08]], Biceps: [['armL', 0.07, 0.03], ['armR', 0.07, 0.03]], Triceps: [['armL', 0.07, -0.03], ['armR', 0.07, -0.03]], Forearms: [['foreL', 0.06], ['foreR', 0.06]],
   Quads: [['thighL', 0.12, 0.05], ['thighR', 0.12, 0.05]], Hamstrings: [['thighL', 0.11, -0.06], ['thighR', 0.11, -0.06]], Glutes: [['hipL', 0.11, -0.09], ['hipR', 0.11, -0.09]], Calves: [['shinL', 0.08, -0.04, 0.05], ['shinR', 0.08, -0.04, 0.05]], Core: [['belly', 0.12, 0.10, 0.02]] });
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
@@ -49,7 +59,7 @@ export function placeOf(J, name) {
 }
 /** The glowing points of one signal on this body. */
 export const spotsOf = (sig, J) => sig.spots.map(([n, r, z = 0, y = 0]) => { const p = placeOf(J, n); return { at: [p[0], p[1] + y, p[2] + z], r }; });
-export const COLOUR = Object.freeze({ care: [1, 0.36, 0.30], told: [1, 0.70, 0.28], worked: [0.30, 0.78, 0.74], result: [0.50, 0.66, 1] });
+export const COLOUR = Object.freeze({ care: [1, 0.13, 0.10], told: [1, 0.70, 0.28], worked: [0.25, 0.95, 0.62], result: [0.50, 0.66, 1] });
 const TUMMY = Object.freeze({ gut: ['Digestion', 'food'], ibs: ['Digestion', 'food'], coeliac: ['Digestion', 'food'], diabetes: ['Blood sugar', 'food'], diabetesT1: ['Blood sugar', 'food'], diabetesT2: ['Blood sugar', 'food'], prediabetes: ['Blood sugar', 'food'] });
 const flagName = id => FOOD_DETAILS.find(d => d.id === id)?.label || conditionOf(id)?.label || id;
 /**
@@ -58,15 +68,17 @@ const flagName = id => FOOD_DETAILS.find(d => d.id === id)?.label || conditionOf
  */
 export function signalsFor(S, o = {}, now = Date.now()) {
   const out = [], pain = painAreas(S, { rehabArea: o.rehab?.area || null }), own = o.rehab ? painAreas({ rehab: S?.rehab, profile: {} }, { rehabArea: o.rehab.area }) : [];
-  for (const k of pain) {
-    const s = SPOT[k]; if (!s) continue; const [name, joint, r, z = 0, y = 0] = s, mine = own.includes(k), side = mine ? o.rehab.side : null, one = J => [J, r, z, y], mid = ['neck', 'belly'].includes(joint);
-    out.push({ id: k, kind: 'care', icon: 'care', name, line: mine ? `${side && !mid ? `${side === 'L' ? 'Left' : 'Right'} side. ` : ''}In your rehab plan.` : `You told us it is sore.${mid ? '' : ' No side was given.'}`, go: 'rehab', spots: mid ? [one(joint)] : side ? [one(joint + side)] : [one(joint + 'L'), one(joint + 'R')] });
+  // 'Upper back' is stored under the workout builder's 'neck' key; the picture must not show a neck for it.
+  const p = S?.profile || {}, lim = p.limitationNone ? '' : p.limitation?.area || p.limitation, told = (p.pain || []).includes('neck') && !(p.painFromLimit || []).includes('neck'), said = S?.prefs?.twin?.sides || {};
+  for (const key of pain) {
+    const mine = own.includes(key), k = key === 'neck' && !told && (mine ? o.rehab.area : lim) === 'Upper back' ? 'upperback' : key, s = SPOT[k]; if (!s) continue; const [name, joint, r, z = 0, y = 0] = s, mid = ['neck', 'belly', 'upper'].includes(joint), side = mid ? null : (mine && o.rehab.side) || (['L', 'R'].includes(said[k]) ? said[k] : null), one = J => [J, r, z, y], names = SORE_MUSCLES[k] || [];
+    out.push({ id: k, kind: 'care', icon: 'care', name, line: mine ? `${side ? `${side === 'L' ? 'Left' : 'Right'} side. ` : ''}In your rehab plan.` : side === 'L' ? 'Left side. You told us it is sore.' : side === 'R' ? 'Right side. You told us it is sore.' : mid ? 'You told us it is sore.' : 'You told us it is sore. No side was given.', go: 'rehab', ask: !mid && !(mine && o.rehab.side), side, lit: side ? names.map(n => `${n}|${side}`) : names, whole: WHOLE.includes(k), spots: mid ? [one(joint)] : side ? [one(joint + side)] : [one(joint + 'L'), one(joint + 'R')] });
   }
   const flags = healthFlagsOf(S), by = new Map(); for (const f of flags) if (TUMMY[f]) { const [name, go] = TUMMY[f]; if (!by.has(name)) by.set(name, { go, ids: [] }); by.get(name).ids.push(f); }
   for (const [name, { go, ids }] of by) { const best = ids.filter(i => !(i === 'diabetes' && ids.some(x => /^diabetesT/.test(x))) && !(i === 'gut' && ids.length > 1)); out.push({ id: name === 'Digestion' ? 'digestion' : 'sugar', kind: 'told', icon: name === 'Digestion' ? 'tummy' : 'drop', name, line: `You told us: ${(best.length ? best : ids).map(flagName).join(', ')}.`, go, spots: [['belly', 0.13, 0.12, name === 'Digestion' ? -0.05 : 0.03]] }); }
   const worked = new Map(); for (const x of S?.sessions || []) if (x && !x.demo && now - x.at < TRAINED_H * 36e5 && x.at <= now) for (const m of (o.muscles?.[x.ex] || []).slice(0, 1)) worked.set(m, (worked.get(m) || 0) + 1);
   const top = [...worked].filter(([m]) => MUSCLE[m]).sort((a, b) => b[1] - a[1]).slice(0, 2); // the main muscle of each set
-  for (const [m] of top) out.push({ id: 'm-' + m.toLowerCase(), kind: 'worked', icon: 'worked', name: m, line: 'Trained in the last two days.', go: 'train', spots: MUSCLE[m] });
+  for (const [m] of top) out.push({ id: 'm-' + m.toLowerCase(), kind: 'worked', icon: 'worked', name: m, line: 'Trained in the last two days.', go: 'train', lit: WORKED_MUSCLES[m], whole: true, spots: MUSCLE[m] });
   for (const r of o.results || []) if (r?.text) out.push({ id: r.id, kind: 'result', icon: r.id, name: { sleep: 'Sleep', brain: 'Brain', heart: 'Heart' }[r.id], line: r.text, go: { sleep: 'sleep', brain: 'brain', heart: 'vitals' }[r.id], spots: r.id === 'heart' ? [['chest', 0.09, 0.10]] : [['head', 0.10, 0.04, 0.07]] });
   return out;
 }

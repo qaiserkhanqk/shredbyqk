@@ -26,9 +26,9 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     await signUp(p, { name: 'Test' }); await p.waitForTimeout(800);
     await p.evaluate(() => window.__shred.tab('food')); await p.waitForSelector('#foodBowls:not([hidden])', { timeout: 5000 }).catch(() => {});
 
-    // 27 Dec 2026 (simpler Nutrition): these sit in one fold, "Plan, vitamins and weight".
-    await p.evaluate(() => { const f = document.querySelector('#foodRest'); if (f) f.open = true; }); await p.waitForTimeout(200);
-    const order = await p.evaluate(() => { const kids = [...document.querySelector('#foodRest').querySelectorAll('#foodBowls, #foodMemory')].filter(k => !k.hidden && k.offsetHeight > 0); return { bowls: kids.indexOf(document.getElementById('foodBowls')), mem: kids.indexOf(document.getElementById('foodMemory')), last: kids.filter(k => k.tagName !== 'INPUT').pop()?.id }; });
+    // 27 Dec 2026 (simpler Nutrition): these sit in one fold, "Food settings".
+    await p.evaluate(() => { const f = document.querySelector('#foodSettings'); if (f) f.open = true; }); await p.waitForTimeout(200);
+    const order = await p.evaluate(() => { const kids = [...document.querySelector('#foodSettings').querySelectorAll('#foodBowls, #foodMemory')].filter(k => !k.hidden && k.offsetHeight > 0); return { bowls: kids.indexOf(document.getElementById('foodBowls')), mem: kids.indexOf(document.getElementById('foodMemory')), last: kids.filter(k => k.tagName !== 'INPUT').pop()?.id }; });
     check('My bowls is on Nutrition, above "What the app has learned", which stays last', order.bowls > -1 && order.bowls < order.mem && order.last === 'foodMemory', JSON.stringify(order));
     check('folded until opened, with nothing saved yet', !(await p.evaluate(() => document.getElementById('foodBowls').open)) && /My bowls/.test(await p.textContent('#foodBowls summary')));
     await tap('#foodBowls summary');

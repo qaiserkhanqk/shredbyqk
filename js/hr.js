@@ -52,6 +52,10 @@ export function fingerOn({ r, g, b }, { torch = false, wasOn = false } = {}) {
   return (torch || wasOn) && r >= 200 && g <= (wasOn ? 0.95 : 0.92) * r && b <= 0.85 * r && r - b >= 40;
 }
 
+// The iPhone part says for itself whether a fingertip covers the lens, and acts on it (it looks at the other cameras when it
+// sees none). So its answer is used where there is one: two different answers left QK waiting on the wrong camera (27 Dec 2026).
+export const fingerSeen = (rgb, covered, opts) => covered ?? fingerOn(rgb, opts);
+
 // How well the fingertip sits over the right lens, 0–1, for the live "find the spot" bar (QK's iPhone 12 Pro Max,
 // 2026-12-10: three lenses, didn't know which one; the phone's log showed red 41 of 255, i.e. the finger was on a lens
 // away from the flash). Only one lens is used. Over it, with the flash under the same fingertip, the picture is bright
@@ -125,25 +129,56 @@ function movAvg(x, w) {
 // template is taken away, over the template's steepness (the standard limit for timing a known shape in white noise).
 // Stored as `timingSd` (ms). It is used for the quality label only, never to change the HRV number: the estimate
 // depends on a noise model that has not been checked against a chest strap.
-function refineBeats(x, peaks, fs) {
-  const pre = Math.round(fs * 0.25), post = Math.round(fs * 0.45), L = pre + post + 1, maxLag = Math.round(fs * 0.12);
+const TPL_SMOOTH = 0.05; // seconds [J]
+// close (28 Dec 2026): the finer steps below are for HRV only, so heart rate reads exactly as it did.
+function refineBeats(x, peaks, fs, close = false) {
+  // The window follows the beat (28 Dec 2026): at 120 a minute 0.7 s also held the next beat, which moves on its own.
+  const every = close ? median(peaks.slice(1).map((p, i) => p - peaks[i])) / fs || 1 : 1;
+  const pre = Math.round(fs * Math.min(0.25, 0.3 * every)), post = Math.round(fs * Math.min(0.45, 0.6 * every)), L = pre + post + 1, maxLag = Math.round(fs * 0.12);
   const ok = peaks.filter(p => p - pre - maxLag - 1 >= 0 && p + post + maxLag + 1 < x.length);
   if (ok.length < 4) { const a = peaks.map(i => i); a.timingSd = NaN; return a; }
-  const tpl = new Float64Array(L);
-  for (const p of ok) for (let k = 0; k < L; k++) tpl[k] += x[p - pre + k] / ok.length;
-  const tm = tpl.reduce((a, v) => a + v, 0) / L; for (let k = 0; k < L; k++) tpl[k] -= tm;
+  // The average beat, smoothed over a few frames, so the camera noise left in it does not pass for steepness below (28 Dec 2026).
+  const average = at => {
+    const w = close ? Math.max(1, Math.round(fs * TPL_SMOOTH)) : 1, a = new Float64Array(L + 2 * w); for (const p of at) for (let k = 0; k < a.length; k++) a[k] += x[Math.max(0, Math.min(x.length - 1, p - pre - w + k))] / at.length;
+    const t = movAvg(a, w).slice(w, w + L), m = t.reduce((q, v) => q + v, 0) / L; return t.map(v => v - m);
+  };
+  // A bumped beat (over 3 times the usual height [J]) stays out of the average, or it bends every other beat's timing.
+  const tall = ok.map(p => { let lo = Infinity, hi = -Infinity; for (let k = p - pre; k <= p + post; k++) { lo = Math.min(lo, x[k]); hi = Math.max(hi, x[k]); } return hi - lo; }), most = 3 * median(tall), usual = close ? ok.filter((_, i) => tall[i] <= most) : ok;
+  const tpl = average(usual);
   const score = (c) => { let m = 0; for (let k = 0; k < L; k++) m += x[c - pre + k]; m /= L; let s = 0; for (let k = 0; k < L; k++) s += (x[c - pre + k] - m) * tpl[k]; return s; };
-  let slope = 0; for (let k = 1; k < L - 1; k++) slope += ((tpl[k + 1] - tpl[k - 1]) / 2) ** 2;
+  const bestOf = p => { let best = p, bs = -Infinity; for (let c = p - maxLag; c <= p + maxLag; c++) { const v = score(c); if (v > bs) { bs = v; best = c; } } return best; };
+  // Its steepness, from two halves of the beats multiplied together: noise is not shared between them, so it can't look steep.
+  const halves = [0, 1].map(h => average(usual.filter((_, i) => i % 2 === h)));
+  let slope = 0; for (let k = 1; k < L - 1; k++) slope += (halves[0][k + 1] - halves[0][k - 1]) * (halves[1][k + 1] - halves[1][k - 1]) / 4;
   let res = 0, rn = 0;
-  for (const p of ok) { let m = 0; for (let k = 0; k < L; k++) m += x[p - pre + k]; m /= L; for (let k = 0; k < L; k++) { res += (x[p - pre + k] - m - tpl[k]) ** 2; rn++; } }
+  for (const p of usual) { let m = 0; for (let k = 0; k < L; k++) m += x[p - pre + k]; m /= L; for (let k = 0; k < L; k++) { res += (x[p - pre + k] - m - tpl[k]) ** 2; rn++; } }
   const out = peaks.map(p => {
     if (!ok.includes(p)) return p;
-    let best = p, bs = -Infinity;
-    for (let c = p - maxLag; c <= p + maxLag; c++) { const v = score(c); if (v > bs) { bs = v; best = c; } }
-    const a = score(best - 1), b = bs, c2 = score(best + 1), d = a - 2 * b + c2;
+    const best = bestOf(p), a = score(best - 1), b = score(best), c2 = score(best + 1), d = a - 2 * b + c2;
     return best + (d < 0 ? 0.5 * (a - c2) / d : 0);
   });
-  out.timingSd = slope > 0 && rn ? Math.sqrt(res / rn / slope) / fs * 1000 : NaN;
+  // 28 Dec 2026: that limit is for white noise only. A tremor is not white: 0.3% of shake turned a true 10 ms HRV into 33 and
+  // the limit saw nothing. So the leftover of each beat is also slid along the template's steepness, at three places away from the
+  // beat itself (where it is 0 by design); how much that varies is the timing error this very noise makes. The larger one counts.
+  let push = 0, pn = 0;
+  if (slope > 0) for (const [i, p] of peaks.entries()) {
+    if (!usual.includes(p)) continue;
+    const at = Math.round(out[i]) - pre, e = new Float64Array(L); let m = 0; for (let k = 0; k < L; k++) m += x[at + k]; m /= L;
+    let big = 0; for (let k = 0; k < L; k++) { e[k] = x[at + k] - m - tpl[k]; big += e[k] ** 2; }
+    if (big > tpl.reduce((a, v) => a + v * v, 0)) continue; // a bump: that beat is left out below, so it must not count here
+    for (const sh of [L >> 2, L >> 1, 3 * L >> 2]) { let v = 0; for (let k = 1; k < L - 1; k++) v += e[(k + sh) % L] * (tpl[k + 1] - tpl[k - 1]) / 2; push += (v / slope) ** 2; pn++; }
+  }
+  const white = slope > 0 && rn ? Math.sqrt(res / rn / slope) : NaN;
+  out.timingSd = (pn ? Math.sqrt(push / pn) : white) / fs * 1000;
+  // How far each beat is from the person's own average beat (28 Dec 2026), as a share of that beat's size. Smoothed over 1/30 s
+  // first, so camera noise counts for little. null = a beat at the very start or end, which could not be timed closely.
+  const soft = movAvg(x, Math.max(1, Math.round(fs / 30))), size = Math.sqrt(tpl.reduce((a, v) => a + v * v, 0) / L) || 1;
+  out.misfit = out.map((c, i) => {
+    if (!ok.includes(peaks[i])) return null;
+    const at = Math.round(c) - pre; let m = 0, e = 0; for (let k = 0; k < L; k++) m += soft[at + k]; m /= L;
+    for (let k = 0; k < L; k++) e += (soft[at + k] - m - tpl[k]) ** 2;
+    return Math.sqrt(e / L) / size;
+  });
   return out;
 }
 
@@ -157,7 +192,7 @@ export function frameRate(samples) {
 
 // samples: [{t: seconds, v: mean red brightness}] at the camera's (irregular) frame rate.
 // The whole recording read as one piece: every beat timed. One hand movement can spoil it (see steadyRate below).
-function strictRate(samples, { fs = frameRate(samples), minBeats = 8 } = {}) {
+function strictRate(samples, { fs = frameRate(samples), minBeats = 8, close = false } = {}) {
   if (samples.length < fs * 4) return { ok: false, reason: 'Recording too short.' };
   const t0 = samples[0].t, n = Math.floor((samples.at(-1).t - t0) * fs);
   const x = new Float64Array(n); let j = 0;
@@ -178,13 +213,13 @@ function strictRate(samples, { fs = frameRate(samples), minBeats = 8 } = {}) {
     for (let k = i - gap; k <= i + gap && top; k++) if (y[k] > y[i]) top = false;
     if (top && (!peaks.length || i - peaks.at(-1) >= gap)) peaks.push(i);
   }
-  const at = refineBeats(detr, peaks, fs);
+  const at = refineBeats(detr, peaks, fs, close);
   const ibi = at.slice(1).map((p, i) => (p - at[i]) * 1000 / fs);
   const c = cleanRR(ibi);
   if (c.rr.length < minBeats) return { ok: false, reason: `No clear pulse. Cover ${FINGER_SPOT} completely, and press gently.` };
   const quality = 1 - c.pctRemoved;
   if (quality < 0.75) return { ok: false, reason: 'The signal was too noisy. Keep your hand still and try again.' };
-  return { ok: true, bpm: Math.round(60000 / median(c.rr)), beats: c.rr.length, quality: Math.round(quality * 100) / 100, rr: c.rr, timingSd: Number.isFinite(at.timingSd) ? Math.round(at.timingSd * 100) / 100 : null };
+  return { ok: true, bpm: Math.round(60000 / median(c.rr)), beats: c.rr.length, quality: Math.round(quality * 100) / 100, rr: c.rr, timingSd: Number.isFinite(at.timingSd) ? Math.round(at.timingSd * 100) / 100 : null, gaps: ibi, misfit: at.misfit };
 }
 
 /* ---------- Heart rate that survives small movements ---------- */
@@ -262,6 +297,9 @@ function oneRate(ws, key = 'c', share = STEADY.share) {
   // clear rise half way as well, so there is no number yet [J].
   const h = lag / 2 - LAG0, q = lag / 4, at = i => avg[Math.max(0, Math.min(avg.length - 1, Math.round(i)))];
   if (lag / 2 >= FIRST) for (let k = h * 0.93 - 0.5; k <= h * 1.07 + 0.5; k++) if (at(k) - (at(k - q) + at(k + q)) / 2 > HALFWAY) return null;
+  // Three beats read as one (27 Dec 2026: a true 140, shaking and sliding, read 47). A third of a real beat after a beat the light
+  // is on its other side, so both thirds come out negative; if both are positive there are beats there, so no number yet.
+  if (lag / 3 >= FIRST && at(lag / 3 - LAG0) > 0 && at(2 * lag / 3 - LAG0) > 0) return null;
   const ok = [], bpms = [], st = [];
   for (const w of ws) { const i = topsOf(w[key]).filter(k => Math.abs(LAG0 + k - lag) <= Math.max(1, STEADY.agree * lag)).sort((a, b) => w[key][b] - w[key][a])[0];
     if (i != null && w[key][i] >= STEADY.strength) { ok.push(w); bpms.push(60 * STEADY.grid / lagAt(w[key], i)); st.push(w[key][i]); } }
@@ -277,6 +315,33 @@ function bothRates(ws) {
 }
 const covered = ws => { let secs = 0, end = -Infinity; for (const w of ws) { secs += Math.max(0, w.to - Math.max(end, w.from)); end = Math.max(end, w.to); } return secs; };
 
+const CLEAR = 0.7; // how alike the beats in a stretch are, 0 to 1 [J]
+
+// Are the beats too uneven for one number to be true? Each gap is held against the NEXT one, so a pulse that rises and falls
+// with the breath, as it does in fit people, passes. Only said when the beats themselves are clear and much alike; a bump or a
+// sliding finger is not called uneven. Set on made-up signals [J]; what else to do is with the clinicians (docs/clinical-review).
+const UNEVEN = { step: 0.2, share: 0.25, gaps: 12, alike: 0.18 };
+function tooUneven(samples, bpm) {
+  const near = Math.round(0.5 * 60 * STEADY.grid / bpm), pieces = pulsePieces(samples); let gaps = 0, far = 0; const tops = [];
+  if (pieces.length > 1) return false; // the finger came off: too little is left on each side to say
+  for (const p of pieces) {
+    if (p.at(-1).t - p[0].t < STEADY.win) continue;
+    const y = pulseWave(p).map(v => -v), lim = 0.4 * sd([...y]); let last = null, gap = null;
+    const edge = Math.max(near, STEADY.grid); // the first and last second beside a break are bent by it
+    for (let i = edge; i < y.length - edge; i++) {
+      if (y[i] < lim) continue;
+      let top = true; for (let k = i - near; k <= i + near && top; k++) if (y[k] > y[i]) top = false;
+      if (!top) continue;
+      tops.push(y[i]);
+      if (last != null) { const now = i - last; if (gap != null) { gaps++; if (Math.abs(now - gap) > UNEVEN.step * (now + gap) / 2) far++; } gap = now; }
+      last = i;
+    }
+  }
+  if (gaps < UNEVEN.gaps || far < UNEVEN.share * gaps) return false;
+  const m = median(tops); return median(tops.map(v => Math.abs(v - m))) <= UNEVEN.alike * m;
+}
+const UNEVEN_SAYS = { ok: false, uneven: true, reason: 'This reading was too uneven to give one number. Sit still, rest your hand on a table and try again.' };
+
 function steadyRate(samples) {
   const { win, step, grid } = STEADY, ws = [];
   for (const piece of pulsePieces(samples)) {
@@ -288,6 +353,9 @@ function steadyRate(samples) {
   // A long bad patch (finger badly placed for part of it) must not hide a good run: any 16 stretches in a row, but then
   // three quarters of them must show the beat [J].
   if (!g) for (let i = 0; i + 16 <= ws.length; i += 4) { const b = bothRates(ws.slice(i, i + 16)); if (b && b.ok.length >= 12 && !(g?.ok.length >= b.ok.length)) g = b; }
+  // No pulse at all, 2,602 made-up recordings (27 Dec 2026): 30 still gave a number, every one with under 58% of the stretches
+  // agreeing and a likeness of 0.67 or less. So where fewer than 60% agree, what they show has to be clear [J].
+  if (g && g.ok.length < 0.6 * ws.length && g.strength < CLEAR) g = null;
   const secs = g ? covered(g.ok) : 0;
   if (secs < STEADY.minSecs) return null;
   // Quality stays under strictRate's lowest passing 0.75, so a reading with every beat timed always wins (ppgBest).
@@ -298,7 +366,8 @@ const SHAKY = 0.6; // fast movement over this share of the slow movement = shaki
 const shakeOf = samples => median(pulsePieces(samples).filter(p => p.at(-1).t - p[0].t >= STEADY.win).map(p => pulseWave(p).shake)) || 0;
 
 /** Heart rate from a fingertip recording: every beat timed where that works, otherwise from the steady stretches. */
-export function ppgHeartRate(samples, opts = {}) {
+export function ppgHeartRate(samples, opts = {}) { const r = anyRate(samples, opts); return r.ok && tooUneven(samples, r.bpm) ? { ...UNEVEN_SAYS, quality: r.quality, beats: r.beats } : r; }
+function anyRate(samples, opts) {
   const strict = pulsePieces(samples).length === 1 ? strictRate(samples, opts) : null, steady = samples.length > 1 ? steadyRate(samples) : null;
   // Timing every beat can lock on to a shaking hand. It counts only when the calmed stretches show the same rate, or, if
   // they show none, when the picture isn't shaking: a wrong number is worse than none.
@@ -321,7 +390,8 @@ export function createPulseTracker() {
     for (const ch of ['r', 'g']) {
       if (now - tail[0].t >= win + 0.1) { const p = tail.map(s => ({ t: s.t, v: s[ch] })), end6 = y => repeats(y.subarray(Math.max(0, y.length - win * grid))); all[ch].push({ c: end6(pulseWave(p)), d: end6(pulseWave(p, QUICK)), from: now - win, to: now }); }
       const g = bothRates(all[ch].slice(-16)); // the last sixteen stretches, more than one bump can touch [J]
-      if (g && g.ok.length >= 5 && g.ok.length >= 0.75 * Math.min(16, all[ch].length)) { // five looks, three quarters agreeing [J]
+      // A weak likeness has to hold for longer: with no pulse in the light, 8 of 60 tries showed a number after five looks [J].
+      if (g && g.ok.length >= (g.strength >= CLEAR ? 5 : 10) && g.ok.length >= 0.75 * Math.min(16, all[ch].length)) { // five looks, three quarters agreeing [J]
         for (const w of g.ok) w.seen = true; if (!(best?.strength >= g.strength)) best = g; }
       const seen = all[ch].filter(w => w.seen); if (seen.length) { secs = Math.max(secs, covered(seen)); end = Math.max(end, seen.at(-1).to); }
     }
@@ -332,6 +402,30 @@ export function createPulseTracker() {
     out = { secs, quietFor, bpm: shown == null ? null : Math.round(shown) };
     return out;
   } };
+}
+
+// HRV from camera beats (28 Dec 2026). HRV is made of the small differences between neighbouring gaps, so one beat timed a
+// little wrong counts far more than in a heart rate: one bump read a true 10 ms as 52. So a beat that does not look like
+// this person's average beat (over 3 times the usual misfit, and over 0.8 of a beat's size [J]) is left out with the gaps on
+// both sides, and so is a gap over 20% from its neighbours (as in cleanRR). Only gaps that truly follow each other are
+// compared, never across one that was left out. parts: strictRate results, one for each steady piece.
+export const ODD_BEAT = { times: 3, size: 0.8 };
+const SHAKEN = 0.75;
+function beatHrv(parts, { minBeats = 40, maxArtefacts = 0.1 } = {}) {
+  let sq = 0, n = 0, out = 0, all = 0; const kept = [];
+  for (const { gaps, misfit } of parts) {
+    const lim = Math.max(ODD_BEAT.size, ODD_BEAT.times * median(misfit.filter(m => m != null))), start = median(gaps.filter(g => g >= 300 && g <= 2000)); let last = null; const near = [];
+    for (const [i, g] of gaps.entries()) {
+      if (misfit[i] == null || misfit[i + 1] == null) { last = null; continue; } // the very ends: never timed closely, so not counted at all
+      all++; const ref = near.length >= 3 ? median(near.slice(-5)) : start;
+      if (misfit[i] > lim || misfit[i + 1] > lim || g < 300 || g > 2000 || Math.abs(g - ref) / ref > 0.2) { out++; last = null; continue; }
+      near.push(g); kept.push(g); if (last != null) { sq += (g - last) ** 2; n++; } last = g;
+    }
+  }
+  // Most beats unlike the average one (over 0.75 of its size [J]): the hand is shaking, at any heart rate.
+  if (median(parts.flatMap(p => p.misfit.filter(m => m != null))) > SHAKEN) return { ok: false, shaken: true };
+  if (kept.length < minBeats || n < minBeats * 0.75 || out > maxArtefacts * all) return { ok: false };
+  const v = Math.sqrt(sq / n); return { ok: true, rmssd: Math.round(v * 10) / 10, ln: Math.log(v), beats: kept.length, artefacts: out, bpm: Math.round(60000 / mean(kept)) };
 }
 
 // HRV when the recording has a slip or a bump in it: beats timed in each steady piece, and the differences between
@@ -345,12 +439,11 @@ function piecedHrv(samples) {
     const lim = 3 * median(bins.filter(Boolean).map(b => b[1] - b[0])), still = piece.filter(s => { const b = bins[Math.floor(s.t - t0)]; return b[1] - b[0] <= lim; });
     parts.push(...pulsePieces(still).filter(p => p.at(-1).t - p[0].t >= 10));
   }
-  const rs = parts.map(p => ({ p, r: strictRate(p) })).filter(x => x.r.ok && x.r.quality >= 0.9), len = p => p.at(-1).t - p[0].t;
-  const secs = rs.reduce((a, x) => a + len(x.p), 0), rr = rs.flatMap(x => x.r.rr);
-  if (secs + 1 < HRV_MIN_SECS || rr.length < 40) return null;
-  let sq = 0, n = 0; for (const { r } of rs) for (let i = 1; i < r.rr.length; i++) { sq += (r.rr[i] - r.rr[i - 1]) ** 2; n++; }
-  const v = Math.sqrt(sq / n), fps = Math.min(...rs.map(x => measuredRate(x.p))), sds = rs.map(x => x.r.timingSd).filter(Number.isFinite);
-  return { fps, timingSd: sds.length ? Math.max(...sds) : NaN, quality: Math.min(...rs.map(x => x.r.quality)), res: { ok: true, rmssd: Math.round(v * 10) / 10, ln: Math.log(v), bpm: Math.round(60000 / median(rr)), beats: rr.length, artefacts: 0 } };
+  const rs = parts.map(p => ({ p, r: strictRate(p, { close: true }) })).filter(x => x.r.ok && x.r.quality >= 0.9), len = p => p.at(-1).t - p[0].t;
+  const secs = rs.reduce((a, x) => a + len(x.p), 0), res = beatHrv(rs.map(x => x.r));
+  if (secs + 1 < HRV_MIN_SECS || !res.ok) return null;
+  const fps = Math.min(...rs.map(x => measuredRate(x.p))), sds = rs.map(x => x.r.timingSd).filter(Number.isFinite);
+  return { fps, timingSd: sds.length ? Math.max(...sds) : NaN, res };
 }
 
 // HRV estimate from a 60-second fingertip recording. Stricter than heart rate: one wrong beat distorts RMSSD.
@@ -365,21 +458,26 @@ export const HRV_MIN_FPS = 55; // a 60 fps camera that drops the odd frame still
 export const HRV_MIN_SECS = 60;
 export const measuredRate = samples => (samples.length < 2 ? 0 : (samples.length - 1) / (samples.at(-1).t - samples[0].t));
 export function ppgHrv(samples, opts = {}) {
-  const r = ppgHeartRate(samples, opts);
+  const r = ppgHeartRate(samples, { ...opts, close: true });
   if (!r.ok) return r;
   const hrOnly = (why, extra = {}) => ({ ok: false, hrOnly: true, bpm: r.bpm, beats: r.beats, quality: r.quality, ...extra,
     reason: `Heart rate about ${r.bpm} bpm (an estimate). HRV not shown: ${why}` });
   const pieces = pulsePieces(samples), secs = pieces.reduce((a, p) => a + p.at(-1).t - p[0].t, 0), fps = secs > 0 ? (samples.length - pieces.length) / secs : 0;
   if (fps < HRV_MIN_FPS && !opts.allowLowFps) return hrOnly(`it needs the camera at 60 frames a second, and it ran at ${Math.round(fps)} here, which would make HRV read too high. Heart rate is fine at this speed.`, { lowFps: true, fps: Math.round(fps) });
   if (secs + 1 < HRV_MIN_SECS) return hrOnly(`HRV needs a full minute of steady signal, and this reading had ${Math.round(secs)} seconds.`, { secs: Math.round(secs) });
-  if (shakeOf(samples) >= SHAKY) return hrOnly('your hand was shaking, which blurs the tiny gaps HRV is made from. The heart rate is fine.');
-  if (r.steady) { // a slip or a bump somewhere (27 Dec 2026): use the steady pieces, or give the heart rate
-    const p = piecedHrv(samples);
-    return p ? { ...p.res, ...hrvConfidence(p.res.rmssd, p.timingSd, p.fps) } : hrOnly('HRV needs a full steady minute. Rest your hand on a table next time.');
-  }
-  const h = hrvReading(r.rr, { minBeats: 40, maxArtefacts: 0.1 });
-  if (!h.ok || r.quality < 0.9) return hrOnly('the signal wasn\'t steady enough for the whole minute. Rest your hand on a table and try again.');
-  return { ...h, bpm: r.bpm, ...hrvConfidence(h.rmssd, r.timingSd, fps) };
+  // Is the hand shaking? Only asked where the pulse itself is slow enough to tell: above about 93 a minute its own sharp shape
+  // moves faster than CUT, and until 28 Dec 2026 a still hand with a fast heart was told it was shaking and got no HRV.
+  const shaking = 2 * r.bpm / 60 < CUT && shakeOf(samples) >= SHAKY, shook = 'your hand was shaking, which blurs the tiny gaps HRV is made from. The heart rate is fine.';
+  // noWait: the hand or the light is like this all the way through, so carrying on would only keep the person waiting.
+  if (shaking) return hrOnly(shook, { noWait: true });
+  const p = r.steady ? piecedHrv(samples) : { res: beatHrv([r]), timingSd: r.timingSd, fps }; // steady: a slip or a bump somewhere (27 Dec 2026)
+  if (!p) return hrOnly('HRV needs a full steady minute. Rest your hand on a table next time.');
+  if (p.res.shaken) return hrOnly(shook, { noWait: true });
+  const unsteady = 'the signal wasn\'t steady enough for the whole minute. Rest your hand on a table and try again.';
+  if (!p.res.ok || (!r.steady && r.quality < 0.9)) return hrOnly(unsteady);
+  const c = hrvConfidence(p.res.rmssd, p.timingSd, p.fps);
+  if (!opts.allowLowFps && tooHigh(p.res.rmssd, c.floorMs || 0)) return hrOnly(unsteady, { noWait: true });
+  return { ...p.res, bpm: r.steady ? p.res.bpm : r.bpm, quality: r.quality, ...c };
 }
 
 // good / fair / poor for one HRV reading (14 Dec 2026 5/5 work (measurement)). Timing noise on each beat adds to RMSSD:
@@ -388,6 +486,11 @@ export function ppgHrv(samples, opts = {}) {
 // camera noise: fair from a quarter, poor from a half. Below 100 fps a reading is at best fair (frame timing).
 // The floor only labels the reading; the number itself is not adjusted.
 export const HRV_FLOOR_SHARE = { fair: 0.25, poor: 0.5 };
+// Timing error always makes HRV read too high, by about R − √(R² − floor²). Likely over 5 ms, and over a tenth of the reading [J]:
+// no HRV, only the heart rate (28 Dec 2026). A slight tremor read a true 10 ms as 33. Against known beats the floor came out
+// up to 1.7 times too low once the noise is large (15 ms and up, green light), so from 10 ms it is taken 1.4 times larger [J].
+export const HRV_TOO_HIGH = { ms: 5, share: 0.1, margin: 1.4, from: 10 };
+const tooHigh = (r, floor) => r - Math.sqrt(Math.max(0, r * r - ((floor >= HRV_TOO_HIGH.from ? HRV_TOO_HIGH.margin : 1) * floor) ** 2)) > Math.max(HRV_TOO_HIGH.ms, HRV_TOO_HIGH.share * r);
 export function hrvConfidence(rmssdMs, timingSd, fps) {
   const floorMs = Number.isFinite(timingSd) ? Math.round(Math.sqrt(6) * timingSd * 10) / 10 : null, share = floorMs != null && rmssdMs > 0 ? floorMs / rmssdMs : null;
   const reasons = []; let level = 'good';
@@ -463,14 +566,16 @@ export function vitalNotes(vitals = [], now = Date.now()) {
 export function ppgBest(samples, fn = ppgHeartRate) {
   const run = ch => ({ ch, res: fn(samples.map(s => ({ t: s.t, v: s[ch] }))) });
   const cands = ['r', 'g'].filter(ch => samples.every(s => Number.isFinite(s[ch]))).map(run);
-  const ok = cands.filter(c => c.res.ok);
+  const ok = cands.filter(c => c.res.ok || c.res.uneven); // the clearer colour decides, also when it says "too uneven"
   if (!ok.length) {
     // HRV refused on both channels: still give the heart rate from the cleaner one.
     const hr = cands.filter(c => c.res.hrOnly).sort((a, b) => (b.res.quality ?? 0) - (a.res.quality ?? 0))[0];
     return hr ? { ...hr.res, channel: hr.ch } : cands[0]?.res || { ok: false, reason: 'No clear pulse.' };
   }
   const score = c => (c.res.quality ?? 1) * 100 + (c.res.beats ?? 0) / 10 - (c.res.artefacts ?? 0);
-  const best = ok.sort((a, b) => score(b) - score(a))[0];
+  // For HRV the colour that times the beats more closely wins (28 Dec 2026); green often passed as "clear" with 3 times the error.
+  const closer = ok.length === 2 && ok.every(c => Number.isFinite(c.res.floorMs)) ? ok.sort((a, b) => a.res.floorMs - b.res.floorMs)[0] : null;
+  const best = closer || ok.sort((a, b) => score(b) - score(a))[0];
   return { ...best.res, channel: best.ch };
 }
 

@@ -123,7 +123,8 @@ const S = p => p.evaluate(() => window.__shred.S.food.supp);
     check('no JavaScript errors (no plan)', !errs.length, errs.join(' | '));
     await c.close(); }
   { const { c, p, errs } = await open(b, { plan: false, mine: [] });
-    check('nothing saved: one quiet line and Manage supplements, no made-up list', /None saved/.test(await p.innerText('#suppToday')) && (await p.$$('#suppToday .supp-row')).length === 0 && !!(await p.$('#suppToday [data-suppmanage]')));
+    // 27 Dec 2026, deliberate (QK: "way too crowded"): with nothing saved the card says nothing on the page; adding one is in the fold.
+    check('nothing saved: no card and no made-up list; the supplements part is still there to add one', !(await p.isVisible('#suppToday')) && (await p.$$('#suppToday .supp-row')).length === 0 && !!(await p.$('#foodSupp')));
     check('no JavaScript errors (none saved)', !errs.length, errs.join(' | '));
     await c.close(); }
   { const { c, p, errs } = await open(b, { plan: false, age: 16 });

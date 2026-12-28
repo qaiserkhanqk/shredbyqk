@@ -2,7 +2,7 @@
 // 22 Dec 2026 (docs/roadmap/reliability.md): app code is served from the installed build; a new build is fetched
 // whole in the background and takes over when the page says it is safe (was network-first, which downloaded the app
 // again on every open and could mix old and new files). Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v340';
+const CACHE = 'shred-qk-v343';
 const SHELL = [
   'js/build.js', 'js/launch-flags.js', // one build ID and the launch switches (R2, 18 Dec 2026)
   'js/studio-shell.js', // QK Studio preview gate (20 Dec 2026). css/studio.css, fonts/inter and img/studio are not
@@ -79,6 +79,7 @@ const SHELL = [
   'js/outside.js',
   'js/setups.js',
   'js/jointflag.js',
+  'js/rehab-session.js', 'js/rehab-session-ui.js', 'js/run-realign.js', 'js/run-realign-ui.js', 'js/hybrid-rehearsal.js', 'js/hybrid-rehearsal-ui.js', 'js/cycle/strip.js', 'js/fitage-direction.js', 'js/share-report.js', 'js/share-report-ui.js', 'js/posture-compare.js', 'js/posture-compare-ui.js', 'js/gut-days.js', // 27 Dec 2026: page gaps against the best apps
   'js/scenarios.js',
   'js/ownerpreview.js',
   'js/ownerpreview-personas.js',
@@ -140,7 +141,7 @@ const SHELL = [
   'js/cycle/doctorchecks.js',
   'js/cycle/flags.js',
   'js/cycle/learning.js',
-  'js/cycle/midlife.js',
+  'js/cycle/midlife.js', 'js/cycle/symptom-score.js', 'js/cycle/symptom-score-ui.js',
   'js/cycle/model.js',
   'js/cycle/patterns.js',
   'js/cycle/phase.js',
@@ -267,6 +268,7 @@ const SHELL = [
   'js/bioscan-ui.js',
   'js/bloods-rules.js',
   'js/bloods-guards.js',
+  'js/bloods-switch.js',
   'js/skin-rules.js',
   'js/genes.js',
   'js/genes-ui.js',
@@ -402,7 +404,7 @@ const SHELL = [
   'js/organ-list-ui.js',
   'js/lg-six.js',
   'js/lg-six-ui.js',
-  'js/twin-home3d.js', 'js/twin-look.js', 'js/twin-store.js', 'js/twin-body.js', 'js/twin-body-gl.js', 'js/twin-face.js', 'js/twin-face-points.js',
+  'js/twin-real.js', 'js/twin-human-gl.js', 'js/twin-muscles.js', 'js/twin-motion.js', 'js/twin-cut.js', 'js/twin-home3d.js', 'js/twin-look.js', 'js/twin-store.js', 'js/twin-body.js', 'js/twin-person-gl.js', 'js/twin-face.js', 'js/twin-face-points.js',
   'js/lg-physical.js',
   'js/lg-phys-ui.js',
   'js/lg-ui.js',
@@ -551,6 +553,7 @@ const SHELL = [
   'js/musclefeel.js',
   'js/videos.js',
   'js/vitals.js',
+  'js/cut-off.js', // 27 Dec 2026: what was open when the phone ended the page
   'js/voicecmd.js',
   'js/volume.js',
   'js/warmup.js',
@@ -610,6 +613,11 @@ const SHELL = [
   'js/aigate.js',
   'js/skincheck.js',
   'js/skinscan.js',
+  'js/skinfx.js',
+  'js/scalplive.js',
+  'js/scalplive-ui.js',
+  'js/skinlayers.js',
+  'js/skinlayers-worker.js',
   'js/scanprivacy.js',
   'js/skincheck-ui.js',
   'js/skincare.js',
@@ -632,7 +640,7 @@ const SHELL = [
   'js/longevity-plan.js',
   'js/heartplan.js',
   'js/gut-ui.js',
-  'js/braincheck.js',
+  'js/braincheck.js', 'js/brain-ages.js',
   'js/alertness.js', // the two alertness checks, one engine (26 Dec 2026)
   'js/report-share.js', // approved figures for the coach copy and the social card (26 Dec 2026)
   'js/braincheck-ui.js',
@@ -660,7 +668,7 @@ const SHELL = [
   'vendor/wasm/vision_wasm_internal.js',
   'vendor/wasm/vision_wasm_internal.wasm',
   'models/pose_landmarker_lite.task',
-  'models/twin/body.bin', // the twin on Home (27 Dec 2026)
+  'models/twin/person.bin', 'models/twin/human.bin', 'models/twin/shell.bin', 'models/twin/skin-m.webp', 'models/twin/skin-w.webp', 'models/twin/wear-m.webp', 'models/twin/wear-w.webp', 'models/twin/hair-short.webp', 'models/twin/hair-tied.webp', 'models/twin/hair-long.webp', 'models/twin/lashes.webp', 'models/twin/brows.webp', 'models/twin/shoes.webp', 'models/twin/eye.webp', // the twin on Home (27 Dec 2026)
   'audio/cues/manifest.json',
   'audio/din/d0.wav',
   'audio/din/d1.wav',

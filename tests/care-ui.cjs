@@ -74,6 +74,7 @@ const DAY = 864e5;
     await setS(`S.care.pausedUntil = 0; S.care.slot = null;`);
     await p.click('#meBtn'); await p.waitForTimeout(300); await tap('#meCard summary'); await tap('#moreOpts summary');
     check('settings: "Check-ins from QK" is on', await p.isChecked('#pCareOn'));
+    if (!(await p.$eval('#remindersCard', d => d.open))) await p.click('#remindersCard > summary'); // 28 Dec 2026, deliberate: the switch now sits in the one Reminders card
     await p.click('#pCareOn'); await p.waitForTimeout(150);
     await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300);
     check('settings: off → no check-in on Home', (await read()).profile.careOff === true && !(await p.isVisible('#memCard')));

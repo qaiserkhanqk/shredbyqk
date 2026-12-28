@@ -21,7 +21,8 @@ try {
   let r = doc('Kept by [COMPANY/LEGAL NAME].');
   ok('building a draft names what is missing', r.status === 0 && /DRAFT/.test(r.stdout) && /COMPANY\/LEGAL NAME/.test(r.stdout) && !/NOT PUBLIC/.test(r.stdout), r.stderr);
   ok('the page says it is a draft', /id="policyDraft"/.test(page('privacy.html')) && /content="draft"/.test(page('privacy.html')));
-  ok('all three links in the app say so', (page('index.html').match(/data-privacy/g) || []).length === 3 && (page('index.html').match(/<span data-policy-draft> \(draft\)<\/span>/g) || []).length === 3);
+  // 27 Dec 2026, layout changed on purpose: a fourth link, Me's own shortcut at the top.
+  ok('all four links in the app say so', (page('index.html').match(/data-privacy/g) || []).length === 4 && (page('index.html').match(/<span data-policy-draft> \(draft\)<\/span>/g) || []).length === 4);
   r = run(site, 'tools/check-publish.mjs'); ok('the launch check refuses and says where to fill it in', r.status === 1 && /NOT PUBLISHED/.test(r.stderr) && /docs\/PRIVACY-POLICY\.md/.test(r.stderr));
   r = run(site, 'tools/build-web.mjs', join(tmp, 'web')); ok('the web build refuses before writing anything', r.status === 1 && /NOT PUBLISHED/.test(r.stderr) && !existsSync(join(tmp, 'web')), r.stderr);
   r = run(site, 'tools/build-native-web.mjs', '--store'); ok('the store build refuses too', r.status === 1 && !existsSync(join(site, 'www')), r.stderr);
@@ -29,7 +30,7 @@ try {
   ok('the published-site build runs the same check before it writes', /siteGaps[\s\S]{0,400}process\.exit\(1\)[\s\S]*const sum = build\(/.test(page('tools/build-site.cjs')));
   /* filled in */
   r = doc('Kept by Synthetic Example Company.'); r = run(site, 'tools/check-publish.mjs');
-  ok('a finished policy passes, and the draft words go by themselves', r.status === 0 && !/policyDraft/.test(page('privacy.html')) && (page('index.html').match(/data-policy-draft hidden/g) || []).length === 3, r.stderr);
+  ok('a finished policy passes, and the draft words go by themselves', r.status === 0 && !/policyDraft/.test(page('privacy.html')) && (page('index.html').match(/data-policy-draft hidden/g) || []).length === 4, r.stderr);
   r = run(site, 'tools/build-native-web.mjs', '--store'); ok('…and the store build goes through', r.status === 0 && !('publish' in JSON.parse(readFileSync(join(site, 'www/build.json'), 'utf8'))), r.stderr);
   rmSync(join(site, 'privacy.html')); ok('a missing policy page is refused', run(site, 'tools/check-publish.mjs').status === 1);
   /* this repository: the page, the document and the app's links agree */
@@ -40,5 +41,8 @@ try {
   ok('the page still says Deep analysis uploads a video, and only after the agreement box', /Deep analysis in Performance Lab, which uploads a video only after you tick its agreement box/.test(live));
   ok('the page still says how blood results are shared with a coach, and how to stop', /Share my blood results with my coach/.test(live) && /Ferritin is not sent/.test(live) && /switch it off at any time/.test(live));
   ok('no editor note reaches the page', !/&lt;!--|compliance-checker/.test(live));
+  // 27 Dec 2026: the document said a run stops recording when the phone is locked, the page and the iPhone app say it carries on.
+  cpSync(ROOT + 'docs/PRIVACY-POLICY.md', join(site, 'docs/PRIVACY-POLICY.md')); cpSync(ROOT + 'index.html', join(site, 'index.html')); r = run(site, 'tools/build-privacy.mjs');
+  ok('a fresh build of the document is exactly the page members read', r.status === 0 && readFileSync(join(site, 'privacy.html'), 'utf8') === live, r.stderr);
   console.log(`lf-privacy-policy: ${n} checks passed. Still to be filled in by the owner: ${open.length}${open.length ? ' (the launch check refuses until then)' : ''}`);
 } finally { rmSync(tmp, { recursive: true, force: true }); }

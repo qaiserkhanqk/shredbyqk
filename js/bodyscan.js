@@ -6,7 +6,7 @@
 // bioimpedance (smart scale / InBody) or DEXA — the app lets clients log those readings instead.
 import { getImageLandmarker, drawPose } from './pose.js';
 import { toPx, tilt, angle, dist, mid, viewOf, bestSide, fromVertical } from './angles.js';
-import { col, rgba } from './theme.js';
+import { col, rgba, SCAN } from './theme.js';
 
 const median = arr => { const s = [...arr].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
 
@@ -155,6 +155,7 @@ export function stanceProblem(px, view) {
 /** @param mask optional person outline from landmarksFrom (side view: back curves). */
 export function analyse(px, view = viewOf(px), mask = null, imgW = mask?.w, imgH = mask?.h) {
   const findings = [], metrics = [], labels = [];
+  let sides = null; // front view: which side each unsided number leans to (js/posture-compare.js keeps it with the number)
   const add = (f) => findings.push(f);
 
   if (view === 'front') {
@@ -176,6 +177,7 @@ export function analyse(px, view = viewOf(px), mask = null, imgW = mask?.w, imgH
     metrics.push(['Right knee alignment', `${rKnee > 0 ? 'in' : 'out'} ${Math.abs(rKnee).toFixed(1)}%`, Math.abs(rKnee) > 4]);
     metrics.push(['Weight shift', `${Math.abs(shift).toFixed(0)}% of hip width`, Math.abs(shift) > 12]);
 
+    sides = { sh: lowShoulder, hp: lowHip, ws: shift > 0 ? 'left' : 'right' };
     labels.push({ at: px[11], value: shTilt, bad: shTilt > 3 }, { at: px[23], value: hpTilt, bad: hpTilt > 3 });
     labels.push({ at: px[25], value: angle(px[23], px[25], px[27]), bad: Math.abs(lKnee) > 4 });
     labels.push({ at: px[26], value: angle(px[24], px[26], px[28]), bad: Math.abs(rKnee) > 4 });
@@ -247,9 +249,11 @@ export function analyse(px, view = viewOf(px), mask = null, imgW = mask?.w, imgH
       ids: [['gluteBridge', '2×12'], ['deadBug', '2×8 each side'], ['yKneelingHipFlexor', '2×30 s each side']] });
   }
   if (!findings.length) add({ title: 'Nothing stood out in these photos', why: 'Nice — keep it that way with balanced training.', fix: [], good: true });
-  return { view, findings, metrics, labels };
+  return { view, findings, metrics, labels, sides };
 }
 
+// Fine lines between tracked joints, so the scan reads as a mesh. Every end is a real tracked point; none is placed by eye.
+const WEB = [[11, 24], [12, 23], [0, 11], [0, 12], [11, 25], [12, 26], [13, 23], [14, 24], [23, 26], [24, 25], [25, 28], [26, 27], [15, 23], [16, 24]];
 export function render(canvas, source, w, h, px, labels, view) {
   const maxW = 900, scale = Math.min(1, maxW / w);
   canvas.width = w * scale; canvas.height = h * scale;
@@ -265,7 +269,10 @@ export function render(canvas, source, w, h, px, labels, view) {
     ctx.strokeStyle = rgba('warn', .9);
     for (const [a, b] of [[11, 12], [23, 24]]) { ctx.beginPath(); ctx.moveTo(sp[a].x, sp[a].y); ctx.lineTo(sp[b].x, sp[b].y); ctx.stroke(); }
   }
-  drawPose(ctx, sp, { labels: labels.map(l => ({ ...l, at: { x: l.at.x * scale, y: l.at.y * scale } })) });
+  ctx.strokeStyle = `rgba(${SCAN},.8)`; ctx.lineWidth = Math.max(1.2, canvas.width / 450); ctx.beginPath();
+  for (const [a, b] of WEB) if (sp[a].v >= 0.4 && sp[b].v >= 0.4) { ctx.moveTo(sp[a].x, sp[a].y); ctx.lineTo(sp[b].x, sp[b].y); }
+  ctx.stroke();
+  drawPose(ctx, sp, { color: `rgb(${SCAN})`, labels: labels.map(l => ({ ...l, at: { x: l.at.x * scale, y: l.at.y * scale } })) });
 }
 
 // US Navy circumference method. Inputs in cm. Typical error vs DEXA: ±3–4 % body fat.

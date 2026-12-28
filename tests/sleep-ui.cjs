@@ -52,6 +52,12 @@ const BANNED = /\b(accurate|accuracy|validated|diagnos(e|es|ed|ing)|treat(s|ed|i
     check('the shared resolver reads it: Home and the Recovery sleep line see the same night', await p.evaluate(async () => { const D = await import('/js/daily-inputs.js'); const w = D.sleepWindow(window.__shred.S, { min: 1 }); return w.h === 7.5 && w.nights === 1; }));
     check('one night: counted, no average yet, the other nights say "No record"', /1 of the last 7 nights/.test(await text('#slLines')) && /An average needs 4 nights/.test(await text('#slLines')) && (await row(days[1])).none && /No record/.test((await row(days[1])).text));
 
+    // 28 Dec 2026 (QK's report): after one saved night Home's ring shows it, also after the app is closed and opened.
+    const ring = () => p.evaluate(() => document.querySelector('#scoreCard [data-score=sleep] b')?.textContent);
+    await p.evaluate(() => window.__shred.tab('today')); await p.waitForTimeout(900); check('Home: the Sleep ring shows the one night just saved', (await ring()) === '7.5h', await ring());
+    await p.reload(); await p.waitForFunction(() => window.__shred && document.querySelector('#scoreCard [data-score=sleep]')); await p.waitForTimeout(900); check('and still after reopening the app', (await ring()) === '7.5h', await ring());
+    await p.evaluate(() => window.__shred.tab('sleep')); await p.waitForTimeout(300); await p.evaluate(() => { const d = document.querySelector('#slEntryFold'); if (d) d.open = true; });
+
     // ---------- a refused entry ----------
     await p.selectOption('#slDay', days[1]); await p.waitForTimeout(150);
     check('choosing another night prefills the times typed last, and says so', (await p.inputValue('#slBed')) === '23:15' && await p.isVisible('#slPrefill'));

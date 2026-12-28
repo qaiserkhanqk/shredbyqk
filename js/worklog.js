@@ -24,10 +24,11 @@ export const todaySets = (sessions, k, now = Date.now(), since = dayStart(now)) 
 
 /** A weight set by hand (or by the app from a feeler set) holds until a working set is logged on a LATER day.
  *  Today's warm-ups and today's own sets never cancel it: before 2026-12-05 any set logged after it (a warm-up
- *  too) dropped it, and the plan fell back to older days (80 kg instead of today's 100 kg after warm-ups). */
-export function overrideHolds(o, sessions, k, now = Date.now()) {
+ *  too) dropped it, and the plan fell back to older days (80 kg instead of today's 100 kg after warm-ups).
+ *  held(set): a set kept lighter by a joint-pain hold does not end it either, so it is back when the hold ends (27 Dec 2026). */
+export function overrideHolds(o, sessions, k, now = Date.now(), held = () => false) {
   if (!o || !(o.kg > 0)) return false;
-  const t0 = dayStart(now), before = sessions.filter(s => s.ex === k && !s.demo && s.type !== 'W' && s.at < t0).map(s => s.at);
+  const t0 = dayStart(now), before = sessions.filter(s => s.ex === k && !s.demo && s.type !== 'W' && s.at < t0 && !(s.kg < o.kg && held(s))).map(s => s.at);
   return o.at > Math.max(0, ...before);
 }
 
@@ -45,7 +46,7 @@ export function previousSets(sessions, k, now = Date.now(), since = dayStart(now
  * @param extra sets the lifter added on top of the plan today.
  * nextKg: the weight QK worked out from a first-time feeler set (wins over carrying forward).
  * Not-yet-done rows carry the weight forward from the last logged set today (what you'd type in Hevy anyway),
- * otherwise QK's planned weight.
+ * otherwise QK's planned weight. plan.capKg: a joint-pain hold; no row still to do is filled in above it.
  */
 export function exerciseRows(sessions, k, plan, { extra = 0, now = Date.now(), nextKg = null, types = {}, since = dayStart(now) } = {}) {
   // Warm-ups (type W) are left out of "Previous" and of the weight carried forward, so working sets line up.
@@ -60,13 +61,13 @@ export function exerciseRows(sessions, k, plan, { extra = 0, now = Date.now(), n
   for (let i = 0; i < n; i++) at[i] = pools[slot(i)].shift() || null;
   const rest = [...pools.W, ...pools['']].sort((a, b) => a.at - b.at);
   for (let i = 0; i < n && rest.length; i++) if (!at[i]) at[i] = rest.shift();
-  const rows = [];
+  const rows = [], fill = nextKg ?? last?.kg ?? plan.kg ?? null, next = fill != null && plan.capKg != null ? Math.min(fill, plan.capKg) : fill;
   let w = 0;
   for (let i = 0; i < n; i++) {
     const d = at[i], ty = d ? d.type || '' : types[i + 1] || '', p = ty === 'W' ? null : prev[w++] || null, wn = ty === 'W' ? null : w; // working sets count 1, 2, 3 after warm-ups
     rows.push(d
       ? { n: i + 1, wn, done: true, at: d.at, kg: d.kg ?? null, reps: d.reps, rir: d.rir ?? null, type: d.type || '', prev: p && { kg: p.kg ?? null, reps: p.reps } }
-      : { n: i + 1, wn, done: false, kg: nextKg ?? last?.kg ?? plan.kg ?? null, reps: plan.reps, rir: null, type: ty, prev: p && { kg: p.kg ?? null, reps: p.reps } });
+      : { n: i + 1, wn, done: false, kg: next, reps: plan.reps, rir: null, type: ty, prev: p && { kg: p.kg ?? null, reps: p.reps } });
   }
   return { k, rows, doneCount: done.length, planned: plan.sets + extra, complete: done.length >= plan.sets + extra };
 }

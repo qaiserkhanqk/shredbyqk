@@ -12,7 +12,7 @@
 import { CONDITIONS } from './rehab.js';
 import { BLOCKS } from './periodise.js';
 import { TESTS as LONGEVITY_TESTS } from './longevity.js';
-import { MARKERS } from './bloods.js';
+import { MARKERS, show } from './bloods.js';
 import { LAB } from './brain.js';
 import { guide } from './supplements.js';
 import { ambulanceLine } from './safety.js';
@@ -206,10 +206,12 @@ const fromLongevity = () => LONGEVITY_TESTS.filter(t => LONGEVITY_SRC[t.id]).map
   a: `${first(t.how)} Population studies link it to health: they describe groups, not one person.`, src: LONGEVITY_SRC[t.id], from: 'js/longevity.js', strength: 'moderate',
 }));
 // Blood markers: the typical range the app compares with when the lab's range isn't entered.
-const rng = (m, sex) => { const t = m.typical == null ? null : Array.isArray(m.typical) ? m.typical : m.typical[sex]; return !t ? 'set by your lab (it changes through the cycle)' : t[0] == null ? `under ${t[1]}` : t[1] == null ? `over ${t[0]}` : `${t[0]}–${t[1]}`; };
+const rng = (m, sex, unit = m.units[0]) => { const own = m.typical == null ? null : Array.isArray(m.typical) ? m.typical : m.typical[sex], t = own && own.map(x => (x == null ? null : unit === m.units[0] ? x : show(m, unit, x))); return !t ? 'set by your lab (it changes through the cycle)' : t[0] == null ? `under ${t[1]}` : t[1] == null ? `over ${t[0]}` : `${t[0]}–${t[1]}`; };
+/** The same line in the unit on the member's own report (28 Dec 2026: 42 mg/dL was answered with "over 1 mmol/L"). */
+export const bloodLine = (m, unit = m.units[0]) => `${m.name}: the app compares it with your lab's range first, otherwise a typical adult range of ${Array.isArray(m.typical) ? rng(m, null, unit) : `${rng(m, 'male', unit)} (men), ${rng(m, 'female', unit)} (women)`} ${unit}. Talk to your doctor about results outside the range; it is not a diagnosis.`;
 const fromBloods = () => MARKERS.map(m => ({
   id: `blood:${m.id}`, topic: 'bloods', keys: [m.name.toLowerCase().replace(/\s*\(.*?\)/, ''), m.id],
-  a: `${m.name}: the app compares it with your lab's range first, otherwise a typical adult range of ${Array.isArray(m.typical) ? rng(m) : `${rng(m, 'male')} (men), ${rng(m, 'female')} (women)`} ${m.units[0]}. Talk to your doctor about results outside the range; it is not a diagnosis.`,
+  a: bloodLine(m),
   src: 'General adult reference ranges', from: 'js/bloods.js', strength: 'none',
 }));
 // Brain lab: each drill's own honest claim.

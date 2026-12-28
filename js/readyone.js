@@ -21,6 +21,8 @@ const LEVEL_FEEL = { rest: 'rough', easy: 'rough', normal: 'ok', ready: 'great' 
  *  source 'one-tap', so trends, baselines, patterns, reports and the coach summary leave them out (ChatGPT review 02C,
  *  2026-12-12). The person's actual answer is `feel`. */
 export const feelEntry = (feel, at = Date.now()) => ({ at, sleepH: null, feel, source: 'one-tap', est: true, ...FEEL[feel] });
+/** The hours of sleep on today's earlier entry, with where they came from, so that a later one-tap never wipes them (28 Dec 2026). */
+export const keptSleep = had => (+had?.sleepH > 0 ? Object.fromEntries(['sleepH', 'sleepFrom', 'choice', 'sleepFix', 'sleepFixes'].filter(k => had[k] != null).map(k => [k, had[k]])) : {});
 /** True when an entry's four numbers were not entered by the person: a one-tap answer, including ones saved before the
  *  est flag existed (a `feel` with exactly that answer's numbers and no detailed check-in). */
 export function isEstimate(r) {

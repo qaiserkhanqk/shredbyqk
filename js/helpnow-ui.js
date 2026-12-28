@@ -9,7 +9,9 @@ import { model } from './personal-model-app.js';
 import { dayKey } from './load.js';
 import { isStudio } from './studio-shell.js';
 
-let X = null, stepShown = null;
+let X = null, stepShown = null, moreTools = false;
+globalThis.document?.addEventListener('toggle', e => { if (e.target.id === 'mhMore' && e.target.isConnected) moreTools = e.target.open; }, true);
+const openAllMh = () => { try { return ['qk_unfold', 'qk_openfolds'].some(k => localStorage.getItem(k) === '1'); } catch { return false; } };
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LABEL = Object.fromEntries(H.OPTIONS.map(o => [o.id, o.label]));
@@ -111,7 +113,11 @@ export function renderMindHelp(next = null) {
     <h2 class="display h2" style="margin:0">What would help right now?</h2>
     ${p ? toolRow(S, p) : ''}
     ${next ? `<p class="small" style="margin:0" id="mhWorse">Let's stop that one. Here is something different, or reach a person.</p>` : ''}
-    <div class="stack mh-list">${(next ? H.OPTIONS.filter(o => next.includes(o.id)) : lo.options).map(o => `<button type="button" class="${o.urgent ? 'cta help-btn mh-wide' : o.id === 'person' ? 'ghost mh-wide' : 'ghost'}" data-mhopen="${o.id}">${esc(o.label)}</button>`).join('')}</div>
+    ${(() => { const btn = o => `<button type="button" class="${o.urgent ? 'cta help-btn mh-wide' : o.id === 'person' ? 'ghost mh-wide' : 'ghost'}" data-mhopen="${o.id}">${esc(o.label)}</button>`;
+      if (next) return `<div class="stack mh-list">${H.OPTIONS.filter(o => next.includes(o.id)).map(btn).join('')}</div>`;
+      // 27 Dec 2026 (QK: "way too crowded"): both ways to reach a person and the first two tools (what helped before comes first); the rest one tap away.
+      const tools = lo.options.filter(o => !o.urgent && o.id !== 'person'), late = tools.slice(2);
+      return `<div class="stack mh-list">${lo.options.filter(o => !late.includes(o)).map(btn).join('')}</div>${late.length ? `<details class="mh-more" id="mhMore"${moreTools || openAllMh() ? ' open' : ''}><summary>More ways</summary><div class="stack mh-list">${late.map(btn).join('')}</div></details>` : ''}`; })()}
     ${stepShown ? `<p class="small" style="margin:0" id="mhStep">${esc(stepShown)}</p>` : ''}
     ${!next && lo.changed ? `<p class="muted small" style="margin:0" id="mhLearned">${esc(lo.line)} <button type="button" class="linkbtn small" data-mhlearn="off">Use the usual order</button></p>` : !next && S.mindAdapt?.learnOff === true ? '<p class="muted small" style="margin:0" id="mhLearnOff"><button type="button" class="linkbtn small" data-mhlearn="on">Put what helped me first</button></p>' : ''}
     ${rep.length ? `<details class="small" id="mhReport"><summary>What your own check-ins show</summary>${rep.map(l => `<p class="muted" style="margin:4px 0 0">${esc(l)}</p>`).join('')}</details>` : ''}

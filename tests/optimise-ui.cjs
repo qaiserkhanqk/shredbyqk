@@ -78,7 +78,8 @@ let fails = 0; const check = (n, ok, got) => { console.log(`${ok ? 'ok  ' : 'FAI
     // Programme spelling.
     await p.click('[data-tab="train"]'); await p.waitForTimeout(300);
     // 15 Dec 2026 (launch brief §04): the Training title is now the selected date; "programme" stays on the programme parts.
-    check('"programme" on Training', /programme/i.test(await p.textContent('#progHero')) && /programme/.test(await p.textContent('#pickEyebrow')) && /programme/.test(await p.textContent('#buildNew')));
+    // 28 Dec 2026: since 27 Dec the programme card shows "Week 1 of 4", the name and a bar; the word is in the card's spoken name.
+    check('"programme" on Training', /^Your programme: \S/.test(await p.getAttribute('#progLine', 'aria-label')) && (await p.innerText('#heroName')).trim() !== '' && !/\bprogram\b/i.test(await p.textContent('#progHero')) && /programme/.test(await p.textContent('#pickEyebrow')) && /programme/.test(await p.textContent('#buildNew')));
 
     // Training days: read-only from the programme in Nutrition.
     await p.evaluate(() => { const S = window.__shred.S; S.profile.trainDays = 2; });

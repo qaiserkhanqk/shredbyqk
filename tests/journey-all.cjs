@@ -39,6 +39,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
   await p.click('#trainCal [data-tcal="-1"]'); await p.waitForTimeout(300);
   check('calendar: yesterday opens its panel with Bench Press 60 kg × 8, not History', await vis(p, '#trainDay') && /Bench Press/.test(await text(p, '#trainDay')) && /60 ?kg × 8/.test(await text(p, '#trainDay')) && !(await vis(p, '#histDayBox')), await text(p, '#trainDay'));
   await p.click('#trainDay [data-tdayclose]').catch(() => {}); await p.waitForTimeout(200);
+  await p.evaluate(() => { const d = document.querySelector('#trainRest'); if (d) d.open = true; }); // 27 Dec 2026, deliberate (QK: "way too crowded"): History sits in "Plan, history and equipment"
   check('History line still shows on Training', await vis(p, '#histLine'), await text(p, '#histLine'));
 
   // Nutrition: day tags and the weekly check-in note.

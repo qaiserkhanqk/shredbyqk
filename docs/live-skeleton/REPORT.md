@@ -16,7 +16,9 @@ deployed, cache version not changed. Now follows brief version 2.
 ## What a member sees
 
 - Skull, neck, spine, ribs, shoulders, arms, hands, pelvis, legs and feet over their own body. The camera picture stays visible.
-- One button on the picture: Skeleton, Bone names, Muscles (the exercise's own target muscles, in copper), Body layer off.
+- One button on the picture: Skeleton, Muscles (the exercise's own target muscles, in copper), Focus (rehab), Body layer off. Bone names were removed on 27 December, at QK's request, to leave the body clear.
+- Each department opens its own way until the person picks another view there (27 December): a workout lights the working muscles, a rehab check looks at the injured joint (the whole skeleton if no side is chosen, or if the set works another part), and the Performance Lab shows the skeleton.
+- "On this phone only" and "Illustrative anatomy" sit under the picture. The "Live, points, fps" line goes once the person is found.
 - The label "Illustrative anatomy". In rehab the limb being checked is a little brighter.
 - The plain stick lines, joint dots, angle arcs, wrist and hip trails and the small spinning figure are hidden while it is on.
 - It draws at the screen's own pixels, up to 2560 on the long side. It cannot be sharper than the phone's screen, and the camera picture behind it stays at the camera's own quality.

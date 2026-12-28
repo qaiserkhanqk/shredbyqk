@@ -156,15 +156,15 @@ export function lightStats(img, lm) {
   const xs = oval.map(p => p.x), ys = oval.map(p => p.y), x0 = Math.max(0, Math.floor(Math.min(...xs))), x1 = Math.min(w - 1, Math.ceil(Math.max(...xs)));
   const y0 = Math.max(0, Math.floor(Math.min(...ys))), y1 = Math.min(h - 1, Math.ceil(Math.max(...ys))), mid = (x0 + x1) / 2;
   const step = Math.max(1, Math.round((x1 - x0) / 80));
-  let n = 0, sumL = 0, clip = 0, crush = 0, nl = 0, nr = 0, sl = 0, sr = 0; const bs = [];
+  let n = 0, sumL = 0, clip = 0, crush = 0, nl = 0, nr = 0, sl = 0, sr = 0; const bs = [], as = [], half = [[[], []], [[], []]];
   for (let y = y0; y <= y1; y += step) for (let x = x0; x <= x1; x += step) {
     if (!inPoly(x, y, oval)) continue;
-    const i = (y * w + x) * 4, r = data[i], g = data[i + 1], b = data[i + 2], [L, , B] = lab(r, g, b);
-    n++; sumL += L; bs.push(B); if (r >= 250 || g >= 250 || b >= 250) clip++; if (Math.max(r, g, b) <= 12) crush++;
+    const i = (y * w + x) * 4, r = data[i], g = data[i + 1], b = data[i + 2], [L, A, B] = lab(r, g, b);
+    n++; sumL += L; bs.push(B); as.push(A); { const q = half[x < mid ? 0 : 1]; q[0].push(A); q[1].push(B); } if (r >= 250 || g >= 250 || b >= 250) clip++; if (Math.max(r, g, b) <= 12) crush++;
     if (x < mid) { nl++; sl += L; } else { nr++; sr += L; }
   }
   if (!n) return null;
-  return { L: Math.round(sumL / n), clipped: +(clip / n).toFixed(3), crushed: +(crush / n).toFixed(3), side: Math.round((sl / (nl || 1)) - (sr / (nr || 1))), warm: Math.round(median(bs)) };
+  return { L: Math.round(sumL / n), clipped: +(clip / n).toFixed(3), crushed: +(crush / n).toFixed(3), side: Math.round((sl / (nl || 1)) - (sr / (nr || 1))), warm: Math.round(median(bs)), tint: Math.round(median(as)), mix: half.every(q => q[0].length) ? Math.round(Math.hypot(median(half[0][0]) - median(half[1][0]), median(half[0][1]) - median(half[1][1]))) : 0 };
 }
 // Skin-tone fairness (2026-12-11, docs/skin-tone-fairness-2026-12-11.md): the light check used to judge the face's
 // own brightness (L* 38–82), so a well-lit face with deep skin (Monk 8–10, L* about 14–30) was "too dark" and a very
@@ -182,6 +182,12 @@ export function lightCheck(st) {
   const issues = [];
   if (st.L < 20 || (st.crushed ?? 0) > 0.10) issues.push({ id: 'dark', text: 'Too dark. Face a window or a soft light.' });
   else if (st.L > 95 || st.clipped > 0.04) issues.push({ id: 'bright', text: 'Too bright. Move out of direct light or step back from the lamp.' });
+  // Coloured and mixed light (27 Dec 2026). a* and b* shrink with brightness by the same cube root as L*, so they are
+  // scaled to a face at L* 62 before the test and mean the same on every skin tone. All ten Monk colours sit inside the
+  // box in neutral light with room to spare. The box and the 9 are judgements [J]. Older saved checks have no figures.
+  const k = 78 / Math.max(20, st.L + 16), a = (st.tint ?? 8) * k, b = (st.warm ?? 15) * k;
+  if (Number.isFinite(st.tint) && (a < -4 || b < 3 || (a > 10 && b < a * 0.5) || a > 30 || b > 42)) issues.push({ id: 'coloured', text: 'The light is coloured. Use daylight or a white light.' });
+  else if ((st.mix ?? 0) * k > 9) issues.push({ id: 'mixed', text: 'Two kinds of light on your face. Use only daylight or only one lamp.' });
   if (sideRatio(st) > 10) issues.push({ id: 'uneven', text: `Light is coming from one side (your face is brighter on the ${st.side > 0 ? 'left' : 'right'} of the picture). Turn to face the light.` });
   return { ok: !issues.length, issues };
 }
@@ -345,26 +351,51 @@ export function changeWord(signId, d, zonesA, zonesB) {
   const band = 8 + (signId === 'texture' ? grainAllowance(zonesA, zonesB) : 0);
   return d <= -band ? 'less visible' : d >= band ? 'more visible' : 'about the same';
 }
+/* ---------- Which readings hold on every skin tone, in this light (27 Dec 2026, docs/skin-scanner/) ----------
+ * Step 2 divides the face by its own median. That is fair for anything that MULTIPLIES the light (pigment, redness).
+ * Surface gloss ADDS about the same light to every skin, so after the division it looks larger on deeper skin: it reads
+ * as extra texture, dots and shine. On 452 openly licensed photos (SCIN) at matched brightness, texture read 9-10 on
+ * Monk 1-4 and 19-23 on Monk 5-8, and shine 0-2 against 26-54. Three changes, all on the raw brightness of the face,
+ * so a face at or above L* 55 (REF_Y) keeps the readings it had:
+ *   shine    a highlight must also add as much light to the raw picture as one that counts on the reference face;
+ *   spots    found on a 3x3 average when the face is darker than the reference, so the noise allowance no longer hides
+ *            them (Monk 9 in dim light read 7 for the same painted spots that read 27 on Monk 5);
+ *   READ_L   below these raw face L* values the sign is NOT read (null, listed in `unread`, why 'light'): unknown, never
+ *            zero. 55 for fine detail is the reference exposure; 45 for redness because melanin hides redness and a dim
+ *            or deep face would read "no redness" when there is some; 28 for spots, below which painted spots are lost.
+ * The cut-offs are judgements [J] from synthetic faces and SCIN; none is checked on real faces across tones. */
+export const READ_L = Object.freeze({ texture: 55, pores: 55, redness: 45, breakouts: 45, spots: 28 });
+const SHINE_ABS = 0.643 * REF_Y; // linear light: L* +14 over the median at the reference exposure
+/** Signs this raw face brightness cannot support. rawL: median L* of the face before any normalisation. */
+export const tooDimFor = rawL => Object.keys(READ_L).filter(k => rawL < READ_L[k] - 0.5);
+
 export const GRAIN_TEXT = Object.freeze({
   retake: 'The picture is too grainy to read. Move to brighter, even light and try again.',
   fine: 'Fine detail (visible texture and small dark dots) is not shown: this picture is too grainy to read it. Nothing is assumed about it. Retake in brighter, even light to see it.',
   zone: 'Fine detail here could not be read: the picture was too grainy.',
 });
 
+/** The signs that have their own live view (js/skinfx.js). */
+export const LAYER_SIGNS = Object.freeze(['redness', 'spots', 'shine', 'texture']);
+const rawY = (data, i) => { const d = i * 4; return 0.2126 * LIN[data[d]] + 0.7152 * LIN[data[d + 1]] + 0.0722 * LIN[data[d + 2]]; };
+/** A dark-spot pixel on a face darker than the reference: L is the 3x3 average, which carries a third of the noise. */
+const isSpot = (L, around, zoneL, a, aAround, nx) => L < around - 4 - 2 * Math.sqrt(nx.L2) / 3 && L < zoneL - 3 && a < aAround + 4;
+
 /**
  * The pixel maths after the zones are known (steps 2–4 above). Exported so the skin-tone fairness check
  * (docs/skin-tone-fairness-2026-12-11.md) runs exactly this code on skin patches without face landmarks.
  * im: { data, width, height } at the analysis scale; zoneOf: Int8Array (zone index per pixel, -1 = none);
- * ids: zone ids in index order. Returns { [zoneId]: { pixels, scores, counts, medL } } (medL is removed later).
+ * ids: zone ids in index order. maps: pass {} to also get, per sign, a Uint8 picture (0-255) of exactly the pixels the
+ * score counted, for the live view: { redness, spots, shine, texture }. Returns { [zoneId]: { pixels, scores, counts, medL } } (medL is removed later).
  */
-export function scoreZones(im, zoneOf, ids) {
+export function scoreZones(im, zoneOf, ids, maps = null) {
   const { data, width: w, height: h } = im;
   // Light normalisation: divide by the face median per channel (linear RGB), then set the median luminance to 0.30.
   const R = [], G = [], B = [];
   for (let i = 0; i < w * h; i++) if (zoneOf[i] >= 0) { const d = i * 4; R.push(LIN[data[d]]); G.push(LIN[data[d + 1]]); B.push(LIN[data[d + 2]]); }
   const mr = median(R) || 1e-3, mg = median(G) || 1e-3, mb = median(B) || 1e-3, mY = 0.2126 * mr + 0.7152 * mg + 0.0722 * mb;
   const k = 0.30 / Math.max(1e-3, mY), kr = k * mY / mr, kg = k * mY / mg, kb = k * mY / mb;
-  const nx = noiseExcess(mr, mg, mb);
+  const nx = noiseExcess(mr, mg, mb), rawL = 116 * f(mY) - 16, dim = tooDimFor(rawL);
   const Lm = new Float32Array(w * h).fill(NaN), Am = new Float32Array(w * h).fill(NaN), Bm = new Float32Array(w * h).fill(NaN);
   for (let i = 0; i < w * h; i++) if (zoneOf[i] >= 0) { const d = i * 4, [L, a, b] = labFromLinear(Math.min(1, LIN[data[d]] * kr), Math.min(1, LIN[data[d + 1]] * kg), Math.min(1, LIN[data[d + 2]] * kb)); Lm[i] = L; Am[i] = a; Bm[i] = b; }
   // Skin gate per zone: drop pixels much darker than the zone median (hair, brows, nostrils, deep shadow).
@@ -373,19 +404,24 @@ export function scoreZones(im, zoneOf, ids) {
   const faceL = [], faceA = []; for (let i = 0; i < w * h; i++) if (valid[i]) { faceL.push(Lm[i]); faceA.push(Am[i]); }
   const medL = median(faceL), medA = median(faceA);
   const b1 = boxMean(Lm, valid, w, h, 1), b3L = boxMean(Lm, valid, w, h, 3), b3A = boxMean(Am, valid, w, h, 3), b3B = boxMean(Bm, valid, w, h, 3), b8 = boxMean(Lm, valid, w, h, 8), b8A = boxMean(Am, valid, w, h, 8);
-  const out = {};
+  const out = {}, put = maps ? k => (maps[k] ||= new Uint8Array(w * h)) : null;
+  if (maps) for (const k of LAYER_SIGNS) put(k);
+  const fineMap = maps && !dim.includes('texture') ? boxMean(Lm.map((v, i) => Math.abs(v - b1.mean[i])), valid, w, h, 3).mean : null;
   ids.forEach((id, k2) => {
     const px = []; for (let i = 0; i < w * h; i++) if (zoneOf[i] === k2 && valid[i]) px.push(i);
     if (px.length < MIN_PIXELS) { out[id] = { pixels: px.length, scores: null }; return; }
     const zL = median(px.map(i => Lm[i])), want = signsFor(id), sc = {}, counts = {};
     if (want.includes('tone')) { const v = arr => { const m = arr.reduce((a, b) => a + b, 0) / arr.length; return arr.reduce((a, b) => a + (b - m) ** 2, 0) / arr.length; }; const pick = (M) => px.map(i => M.mean[i]).filter(Number.isFinite); const s = Math.sqrt(0.25 * v(pick(b3L)) + v(pick(b3A)) + v(pick(b3B))); sc.tone = clamp((s - 1) / 5 * 100); }
-    if (want.includes('redness')) { let s = 0; for (const i of px) s += Math.max(0, Am[i] - medA - 2 - 2 * nx.a); sc.redness = clamp(s / px.length / 6 * 100); }
-    if (want.includes('shine')) { let n = 0; for (const i of px) if (Lm[i] > medL + 14 && Lm[i] > zL + 8) n++; sc.shine = clamp(n / px.length / 0.10 * 100); }
-    if (want.includes('texture')) { let s = 0, n = 0; for (const i of px) if (b1.full[i]) { s += Math.abs(Lm[i] - b1.mean[i]); n++; } const hf = n ? Math.sqrt(Math.max(0, (s / n) ** 2 - (16 / (9 * Math.PI)) * nx.L2)) : 0; sc.texture = n ? clamp((hf - 0.3) / 2.2 * 100) : 0; }
+    if (want.includes('redness')) { let s = 0; for (const i of px) { const v = Math.max(0, Am[i] - medA - 2 - 2 * nx.a); s += v; if (maps) maps.redness[i] = Math.min(255, Math.max(0, b3A.mean[i] - medA - 2 - 2 * nx.a) / 8 * 255); } sc.redness = clamp(s / px.length / 6 * 100); }
+    if (want.includes('shine')) { let n = 0; for (const i of px) if (Lm[i] > medL + 14 && Lm[i] > zL + 8 && rawY(data, i) - mY >= SHINE_ABS) { n++; if (maps) maps.shine[i] = 255; } sc.shine = clamp(n / px.length / 0.10 * 100); }
+    if (want.includes('texture')) { let s = 0, n = 0; for (const i of px) if (b1.full[i]) { s += Math.abs(Lm[i] - b1.mean[i]); n++; if (fineMap) maps.texture[i] = Math.max(0, Math.min(255, (fineMap[i] - 0.6) / 2.2 * 255)); } const hf = n ? Math.sqrt(Math.max(0, (s / n) ** 2 - (16 / (9 * Math.PI)) * nx.L2)) : 0; sc.texture = n ? clamp((hf - 0.3) / 2.2 * 100) : 0; }
     if (want.includes('spots') || want.includes('pores')) {
       const nd = 2 * Math.sqrt(Math.max(0, nx.L2)), dark = new Uint8Array(w * h); for (const i of px) if (Lm[i] < b8.mean[i] - 4 - nd && Lm[i] < zL - 3 && Am[i] < b8A.mean[i] + 4) dark[i] = 1; // red spots are counted as breakouts, not dark spots
       const blobs = components(dark, px, w, h);
-      if (want.includes('spots')) sc.spots = clamp(blobs.filter(b => b.length >= 13 && b.length <= 400).reduce((a, b) => a + b.length, 0) / px.length / 0.06 * 100);
+      let marks = blobs;
+      if (nx.L2 > 0 && want.includes('spots')) { const m = new Uint8Array(w * h); for (const i of px) if (isSpot(b1.mean[i], b8.mean[i], zL, Am[i], b8A.mean[i], nx)) m[i] = 1; const g = m.slice(); for (const i of px) if (!m[i] && Lm[i] < b8.mean[i] - 4 && Lm[i] < zL - 3 && [1, -1, w, -w].some(d => m[i + d])) g[i] = 1; marks = components(g, px, w, h); } // the average shrinks a spot by its rim: give the rim back
+      if (maps && want.includes('spots')) for (const b of marks) if (b.length >= 13 && b.length <= 400) for (const i of b) maps.spots[i] = 255;
+      if (want.includes('spots')) sc.spots = clamp(marks.filter(b => b.length >= 13 && b.length <= 400).reduce((a, b) => a + b.length, 0) / px.length / 0.06 * 100);
       if (want.includes('pores')) { const n = blobs.filter(b => b.length <= 12 && b.some(i => Lm[i] < b8.mean[i] - 8 - nd)).length; counts.pores = n; sc.pores = clamp(n / 25 * 100); }
     }
     if (want.includes('breakouts')) {
@@ -396,8 +432,12 @@ export function scoreZones(im, zoneOf, ids) {
     // The grain a darker raw face is expected to carry (noiseExcess, already taken off texture and the dot thresholds
     // above) is taken off here too, so the same camera is not judged grainier on darker skin.
     const raw = grainOf(Lm, valid, w, h, px), grain = Number.isFinite(raw) ? Math.sqrt(Math.max(0, raw * raw - nx.L2)) : NaN, gl = grainLevel(grain), unread = [];
+    for (const sgn of dim) if (sc[sgn] != null) { sc[sgn] = null; if (sgn in counts) counts[sgn] = null; unread.push(sgn); }
     // Heavy grain (or grain that could not be measured): nothing from this zone is a reading. Grainy: fine detail is not.
-    if (gl !== 'ok') for (const sgn of Object.keys(sc)) if (gl !== 'grainy' || GRAIN.signs.includes(sgn)) { sc[sgn] = null; if (sgn in counts) counts[sgn] = null; unread.push(sgn); }
+    if (gl !== 'ok') for (const sgn of Object.keys(sc)) if (gl !== 'grainy' || GRAIN.signs.includes(sgn)) { sc[sgn] = null; if (sgn in counts) counts[sgn] = null; if (!unread.includes(sgn)) unread.push(sgn); }
+    if (maps) for (const k of LAYER_SIGNS) if (sc[k] == null) for (const i of px) maps[k][i] = 0; // not read = not lit
+    // A dark spot is colour, not roughness: it is not lit a second time as texture.
+    if (maps) for (const i of px) if (maps.spots[i]) for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) { const q = i + y * w + x; if (q >= 0 && q < w * h) maps.texture[q] = 0; }
     out[id] = { pixels: px.length, scores: sc, counts, medL: zL, grain: Number.isFinite(grain) ? +grain.toFixed(3) : null, ...(unread.length ? { unread } : {}), ...(gl !== 'ok' && gl !== 'grainy' ? { noRead: true } : {}) };
   });
   return out;
@@ -409,7 +449,7 @@ export function scoreZones(im, zoneOf, ids) {
  * @param lm  478 normalised landmarks { x, y } from the face landmarker (0–1 of width/height)
  * @returns { zones: { [zoneId]: { pixels, scores: { [signId]: 0–100 } } }, polygons (in img pixels), light, scale }
  */
-export function analyseFace(img, lm) {
+export function analyseFace(img, lm, { maps = false } = {}) {
   const F0 = faceFrame(lm, img.width, img.height), scale = SCALE_PX / Math.max(1, F0.eyeSpan);
   const im = resize(img, scale), { data, width: w, height: h } = im;
   const { zones, oval, cut } = zonePolygons(lm, w, h);
@@ -423,7 +463,7 @@ export function analyseFace(img, lm) {
         if (inPoly(x + 0.5, y + 0.5, pg) && inPoly(x + 0.5, y + 0.5, oval) && !cut.some(c => inPoly(x + 0.5, y + 0.5, c))) zoneOf[i] = k;
       }
   });
-  const out = scoreZones(im, zoneOf, ids);
+  const lit = maps ? {} : null, out = scoreZones(im, zoneOf, ids, lit);
   for (const [ue, ch] of [['underEyeL', 'cheekL'], ['underEyeR', 'cheekR']]) {
     if (out[ue]?.scores && out[ch]?.scores) out[ue].scores.underEye = clamp((out[ch].medL - out[ue].medL - 2) / 12 * 100);
     else if (out[ue]?.scores) out[ue].scores.underEye = null;
@@ -434,7 +474,7 @@ export function analyseFace(img, lm) {
   const pg = pictureGrain(out);
   // A heavily grainy picture is refused as a whole: no zone of it gives a reading, whatever that zone's own figure.
   if (pg.level === 'heavy') for (const z of Object.values(out)) if (z.scores) { for (const k of Object.keys(z.scores)) z.scores[k] = null; for (const k of Object.keys(z.counts || {})) z.counts[k] = null; z.unread = Object.keys(z.scores); }
-  return { zones: out, polygons: Object.fromEntries(ids.map(id => [id, back(zones[id])])), light: lightStats(img, lm), scale, grain: pg.grain, grainLevel: pg.level };
+  return { zones: out, polygons: Object.fromEntries(ids.map(id => [id, back(zones[id])])), light: lightStats(img, lm), scale, grain: pg.grain, grainLevel: pg.level, ...(lit ? { maps: { w, h, scale, layers: lit, zoneOf, ids } } : {}) };
 }
 
 /* ---------- Summary and trend ---------- */

@@ -1,14 +1,32 @@
 // "Was this useful?" (brief §8): one small, dismissible question after a meaningful moment, at most once every
 // 14 days (js/usage.js canAsk). The reasons are a fixed list; the optional note stays on this phone.
-import { canAsk, answer, refine, REASONS, FEEDBACK_TOPIC } from './usage.js';
+import { canAsk, answer, refine, feedbackShown, presenceGate, REASONS, FEEDBACK_TOPIC } from './usage.js';
 import { shown as askShown } from './askbudget.js';
+import { outreachHold } from './motivate.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-/** Append the question to `host` if it may be asked now. save(): persist S. Returns true when shown. */
-export function mountFeedback(host, S, surface, { save, now = Date.now(), question = 'Was this useful?' } = {}) {
-  if (!host || !canAsk(S, surface, { now }).ok) return false;
-  askShown(S, FEEDBACK_TOPIC, now); save?.(); // uses the day's optional question (js/askbudget.js), like any other
+/** Is the question itself in view: on the page, not in a hidden tab or a closed card, inside the window? */
+const inView = box => { const r = box.isConnected && box.getClientRects().length ? box.getBoundingClientRect() : null; return !!r && r.height > 0 && r.bottom > 0 && r.top < innerHeight; };
+/** Count the question once it has really been in front of the person (js/usage.js presenceGate, as the goal card does).
+ *  Looks again when they scroll, come back to the app or reach it by keyboard; stops when seen or redrawn. */
+function whenSeen(box, env, seen) {
+  const gate = presenceGate(env || { visible: () => !document.hidden, shown: () => inView(box), later: (f, ms) => setTimeout(f, ms), cancel: h => clearTimeout(h) });
+  const again = e => { if (!box.isConnected) return stop(); if (e?.type === 'focusin' && box.contains(e.target)) gate.announced('fb'); else gate.nudge(); };
+  const on = [['scroll', { capture: true, passive: true }], ['visibilitychange', false], ['focusin', false], ['click', false]];
+  const stop = () => { for (const [k, o] of on) document.removeEventListener(k, again, o); gate.drop(); };
+  for (const [k, o] of on) document.addEventListener(k, again, o);
+  gate.offer('fb', () => { stop(); seen(); });
+  return stop;
+}
+
+/** Append the question to `host` if it may be asked now. save(): persist S. env: a stand-in screen, for tests. Returns
+ *  true when it was drawn; it counts as asked only once it has been seen. */
+export function mountFeedback(host, S, surface, { save, now = Date.now(), question = 'Was this useful?', env } = {}) {
+  if (!host || !canAsk(S, surface, { now, hold: outreachHold(S, now) }).ok) return false;
+  let answered = false;
+  // Seen: starts its own 14 days and uses the day's optional question (js/askbudget.js), like any other.
+  const seen = () => { feedbackShown(S, surface, { now }); askShown(S, FEEDBACK_TOPIC, now); save?.(); };
   const box = document.createElement('div');
   box.className = 'fb-ask small'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', question);
   box.innerHTML = `<span>${esc(question)}</span>
@@ -19,7 +37,8 @@ export function mountFeedback(host, S, surface, { save, now = Date.now(), questi
   box.onclick = e => {
     const b = e.target.closest('[data-fb]'); if (!b) return;
     e.stopPropagation(); // never also opens the score card
-    const v = b.dataset.fb;
+    if (answered) return; answered = true; // a double tap is one answer
+    const v = b.dataset.fb; stopWatch(); seen(); // answering it is seeing it
     if (v === 'yes' || v === 'skip') { answer(S, surface, v, { now: Date.now() }); return done(v === 'yes' ? 'Thanks. Good to know.' : 'No problem.'); }
     if (v === 'no') {
       // 19 Dec 2026 (follow-up brief Phase 4): the "Not really" is saved now; the reason and note below only add to it.
@@ -27,7 +46,7 @@ export function mountFeedback(host, S, surface, { save, now = Date.now(), questi
       box.innerHTML = `<span>What was off? (optional)</span>
         <div class="chip-wrap">${REASONS.map(r => `<button type="button" class="chip" data-fbr="${esc(r)}">${esc(r)}</button>`).join('')}</div>
         <label class="field">A note just for this phone (optional)<input maxlength="300" data-fbnote autocomplete="off"></label>
-        <div><button type="button" class="ghost small" data-fbsend>Send</button> <button type="button" class="linkbtn small" data-fbnever>Don't ask again</button></div>`;
+        <div><button type="button" class="ghost small" data-fbsend>Save</button> <button type="button" class="linkbtn small" data-fbnever>Don't ask again</button></div>`;
       let reason = null;
       box.onclick = ev => {
         ev.stopPropagation();
@@ -39,5 +58,6 @@ export function mountFeedback(host, S, surface, { save, now = Date.now(), questi
     }
   };
   host.appendChild(box);
+  const stopWatch = whenSeen(box, env, seen);
   return true;
 }

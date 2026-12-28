@@ -19,7 +19,7 @@ function fakeNative() {
   let timer = 0, cb = null, simT = t0, lastIbi = 0.9, nextBeat = t0 + 0.5, prevBeat = t0;
   const sample = () => {
     simT += 1 / fps;
-    while (simT >= nextBeat) { prevBeat = nextBeat; lastIbi = 0.9 + 0.04 * Math.sin(nextBeat * 1.3) + (Math.random() - 0.5) * 0.02; nextBeat += lastIbi; }
+    while (simT >= nextBeat) { prevBeat = nextBeat; lastIbi = 0.9 + 0.04 * Math.sin(nextBeat * 1.3) + (Math.random() - 0.5) * 0.02; nextBeat += lastIbi; (st.ibis ||= []).push(lastIbi * 1000); }
     const ph = (simT - prevBeat) / lastIbi, pulse = Math.exp(-((ph - 0.15) ** 2) / 0.01) + 0.4 * Math.exp(-((ph - 0.45) ** 2) / 0.02);
     const noise = () => (Math.random() - 0.5) * 0.3;
     const fast = () => { const q = ((simT - t0) * 118 / 60) % 1; return Math.exp(-((q - 0.2) ** 2) / 0.012) + 0.35 * Math.exp(-((q - 0.5) ** 2) / 0.02); }; // 118 a minute
@@ -30,6 +30,9 @@ function fakeNative() {
       case 'burnt': return { r: 255, g: 252, b: 246 };
       // QK, 2026-12-04: ~35 s of good signal, a shake lifts the finger for 2 s, then it goes back on.
       case 'slip': { const e = simT - st.startT; return e > 38 && e < 40 ? { r: 120 + noise(), g: 118 + noise(), b: 110 + noise() } : { r: 200 - 3 * pulse + noise(), g: 40 - 0.8 * pulse + noise(), b: 25 + noise() }; }
+      // QK, 28 Dec 2026 ("check hrv as well 1 minute and 2 minute both"): one bump, and a hand that trembles all the way through.
+      case 'bumped': { const e = simT - st.startT, k = Math.abs(e - 28) < 0.4 ? 1 + 0.08 * Math.cos((e - 28) * 4) : 1; return { r: (200 - 3 * pulse) * k + noise(), g: (40 - 0.8 * pulse) * k + noise(), b: 25 + noise() }; }
+      case 'tremble': { const k = 1 + 0.006 * Math.sin(simT * 34.6 + Math.sin(simT)); return { r: (200 - 3 * pulse) * k + noise(), g: (40 - 0.8 * pulse) * k + noise(), b: 25 + noise() }; }
       case 'lateslip': { const e = simT - st.startT; return e > 52 ? { r: 120 + noise(), g: 118 + noise(), b: 110 + noise() } : { r: 200 - 3 * pulse + noise(), g: 40 - 0.8 * pulse + noise(), b: 25 + noise() }; }
       // QK, 27 Dec 2026: ill with a fast heart, small hand movements, three checks with no number.
       case 'fever': { const e = simT - st.startT, bump = 20 * Math.exp(-(((e % 25) - 14) ** 2) / 0.08); return { r: 200 - 1.2 * fast() + bump + noise(), g: 40 - 0.5 * fast() + 0.4 * bump + noise(), b: 25 + noise() }; }
@@ -57,7 +60,7 @@ function fakeNative() {
         cb?.(d);
       }, 1000 / (4 * speed));
       return { fps: 240, torch: true, ...(st.kind === 'auto' && { auto: true, lenses: 3, model: 'iPhone13,4' }) }; },
-    async stop() { st.stops++; clearInterval(timer); cb = null; },
+    async stop() { st.stops++; if (timer) st.took = simT - st.startT; clearInterval(timer); cb = null; },
     async lock() { st.locks++; }, async unlock() { st.unlocks++; },
     async torchLevel(o) { st.dims.push(o.level); return { torchLevel: o.level }; },
     async addListener(ev, fn) { st.listeners++; if (ev !== 'samples') return { remove: async () => {} }; cb = fn; return { remove: async () => { cb = null; } }; },
@@ -88,7 +91,7 @@ function fakeNative() {
     await p.goto('https://shred.local/'); await finishSignUp(p);
     check('the app sees the native pulse camera', await p.evaluate(() => !!window.Capacitor?.Plugins?.PulseCamera));
 
-    // PART=1, 2 or 3 runs a third of it, so the parts can run side by side; without PART everything runs.
+    // PART=1, 2, 3 or 4 runs a part of it, so the parts can run side by side; without PART everything runs.
     const part = n => !process.env.PART || process.env.PART === String(n);
     let r;
     if (part(1)) {
@@ -191,6 +194,17 @@ function fakeNative() {
 
     r = await run('dark', '#vHrv', 9000);
     check('too dark: says the flash/light is not reaching the fingertip', !r.got && /(light|flash)/i.test(r.status), r.status);
+    }
+    // Both HRV lengths through the whole screen, against the true HRV of the made-up beats. Within 5 ms or a fifth [J].
+    if (part(4)) for (const [btn, name, secs, ms] of [['#vHrv', '1-minute HRV', 60, 30000], ['#vHrv2', '2-minute HRV', 120, 45000]]) {
+      const truth = async () => p.evaluate(() => { const g = window.__pulse.ibis; let q = 0; for (let i = 1; i < g.length; i++) q += (g[i] - g[i - 1]) ** 2; return Math.sqrt(q / (g.length - 1)); });
+      for (const kind of ['good', 'bumped']) {
+        await p.evaluate(() => { window.__pulse.ibis = []; }); r = await run(kind, btn, ms); const t = await truth(), v = parseFloat(r.value);
+        check(`${name}, ${kind === 'good' ? 'still hand' : 'one bump'}: the right HRV`, r.got && /ms/.test(r.value) && Math.abs(v - t) <= Math.max(5, 0.2 * t), `${r.value} against a true ${t.toFixed(1)}. ${r.what.slice(0, 110)}`);
+      }
+      r = await run('tremble', btn, ms); const took = r.st.took;
+      check(`${name}, trembling hand: the heart rate and why, never an HRV`, r.got && /bpm/.test(r.value) && Math.abs(parseFloat(r.value) - 67) <= 4 && /HRV not shown/.test(r.what), `${r.value} ${r.what.slice(0, 160)}`);
+      check(`${name}, trembling hand: given as soon as the time is up, no extra waiting`, r.got && took <= secs + 20, `${took?.toFixed(0)} s`);
     }
   } catch (e) { check('run completed', false, e.stack); }
   check('no JavaScript errors', errs.length === 0, errs.join(' | '));

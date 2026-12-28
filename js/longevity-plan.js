@@ -9,6 +9,7 @@
 // marked as our judgement in their source. Cosmetic and lifestyle advice only: no medicine is ever suggested here
 // (compliance review, 9 Dec 2026; MEDICINE_INGREDIENTS in js/beauty/evidence.js); medicines go to "See a doctor".
 // Pure: returns HTML strings, no DOM. Tested by tests/longevity-plan.test.mjs.
+import { testOpen } from './ux-fold.js';
 import { evidenceCard, rank, LEVELS } from './beauty/evidence.js';
 
 export const PARTS = Object.freeze([
@@ -56,17 +57,21 @@ export const count = plan => PARTS.reduce((n, p) => n + (plan[p.id]?.length || 0
  * The plan section. opts: { id (DOM id prefix), title, lead (one line), doctorTitle, empty }.
  * Parts with nothing in them are left out. The doctor list is always last and stands out.
  */
-export function planHTML(plan, { id = 'lp', title = 'Your plan', lead = '', doctorTitle = 'See a doctor if', empty = '' } = {}) {
+export function planHTML(plan, { id = 'lp', title = 'Your plan', lead = '', fold = id === 'v', doctorTitle = 'See a doctor if', empty = '' } = {}) {
   const t = tidy(plan), n = count(t);
+  // 27 Dec 2026 (QK: "way too crowded"): the steps sit behind the plan's name. Never while activity is on hold: that notice is
+  // one of the steps and must be read. "See a doctor if" is always outside the fold.
+  if (t.moves.some(c => c.id === 'activityHold')) fold = false;
   const parts = PARTS.filter(p => t[p.id].length).map(p => `<section class="lp-part" data-lppart="${p.id}">
       <div class="lp-head"><span class="lp-icon" aria-hidden="true">${p.icon}</span><b>${esc(p.title)}</b><span class="muted small">${t[p.id].length}</span></div>
       <div class="stack" style="gap:6px">${t[p.id].map(evidenceCard).join('')}</div></section>`).join('');
   const doc = t.doctor.length ? `<section class="lp-doctor" data-lppart="doctor"><b>${esc(doctorTitle)}</b>
       <ul class="sk-list">${t.doctor.map(d => `<li class="small">${esc(d)}</li>`).join('')}</ul></section>` : '';
   return `<div class="card lp-plan" id="${esc(id)}Plan" data-lpcount="${n}">
-    <div class="card-head"><b>${esc(title)}</b><span class="muted small">${n} step${n === 1 ? '' : 's'}</span></div>
-    ${lead ? `<p class="small" style="margin:0">${esc(lead)}</p>` : ''}
-    ${n ? parts : `<p class="muted small" style="margin:0">${esc(empty || 'Take a check first and your plan appears here.')}</p>`}
+    ${fold && n ? `<details class="lp-fold"${testOpen() ? ' open' : ''}><summary><b>${esc(title)}</b> <span class="muted small">${n} step${n === 1 ? '' : 's'}</span></summary><div class="stack" style="margin-top:10px">${parts}</div></details>`
+    : `<div class="card-head"><b>${esc(title)}</b><span class="muted small">${n} step${n === 1 ? '' : 's'}</span></div>`}
+    ${lead && !fold ? `<p class="small" style="margin:0">${esc(lead)}</p>` : ''}
+    ${n ? (fold ? '' : parts) : `<p class="muted small" style="margin:0">${esc(empty || 'Take a check first and your plan appears here.')}</p>`}
     ${doc}
     <p class="muted small" style="margin:0">Tips, not a medical opinion.</p>
   </div>`;

@@ -55,6 +55,8 @@ const REASON = Object.freeze({
   dark: 'Too dark. Face a window or a soft light.',
   bright: 'Too bright. Move out of direct light.',
   glare: 'Glare on your face. Turn slightly away from the light.',
+  coloured: 'The light is coloured. Use daylight or a white light.',
+  mixed: 'Two kinds of light on your face. Use only one.',
   uneven: 'Light is coming from one side. Turn to face the light.',
   covered: 'Part of your face is covered. Move hair, hands or glasses out of the way.',
   few: 'Not enough clear frames. Hold still and try again.',
@@ -235,3 +237,40 @@ export function resultLines(zones) {
   if (!top.length) return note.length ? note : ['Nothing stood out in this scan.'];
   return [...top.map(s => `${s.label}: most on the ${where(best[s.id].id)}.`), ...note];
 }
+
+/* ---------- The 2-3 areas to work on (27 Dec 2026, live scanner) ---------- */
+/** The live views, in the order they are shown. Pores, small dark dots, red-spot counts and fine lines are left out on
+ *  purpose: a phone picture does not read them the same on every skin (docs/skin-scanner/). */
+export const VIEWS = Object.freeze([
+  { id: 'redness', label: 'Redness' }, { id: 'spots', label: 'Spots' }, { id: 'shine', label: 'Shine' }, { id: 'texture', label: 'Texture' },
+]);
+const GROUPS = Object.freeze([['forehead', 'Forehead', ['forehead']], ['cheeks', 'Cheeks', ['cheekL', 'cheekR']], ['nose', 'Nose', ['nose']], ['chin', 'Chin', ['chin']], ['eyes', 'Under eyes', ['underEyeL', 'underEyeR']]].map(([id, label, zones]) => Object.freeze({ id, label, zones: Object.freeze(zones) })));
+export const groupById = id => GROUPS.find(g => g.id === id) || null;
+/** The strongest reading of one sign in one part of the face, or null when it was not read there. */
+export function groupValue(zones, group, sign) {
+  const v = (groupById(group)?.zones || []).map(z => zones?.[z]?.scores?.[sign]).filter(Number.isFinite); return v.length ? Math.max(...v) : null;
+}
+/** Plain word for a reading: the same 25-point bands as before. */
+export const howMuch = v => (v >= 75 ? 'A lot' : v >= 50 ? 'Some' : 'A little');
+/**
+ * Up to three areas: for each sign, the part of the face where it shows most, if it shows at all (showMin). Strongest first.
+ * Returns [{ sign, name, group, where, value, word }]. An empty list means nothing stood out, not that skin is "clear".
+ */
+export function workAreas(zones, max = 3) {
+  const out = [];
+  for (const { id, label } of VIEWS) {
+    let best = null;
+    for (const G of GROUPS) { const v = groupValue(zones, G.id, id); if (v != null && v >= FACE_SCAN.showMin && (!best || v > best.value)) best = { sign: id, name: label, group: G.id, where: G.label, value: v, word: howMuch(v) }; }
+    if (best) out.push(best);
+  }
+  return out.sort((a, b) => b.value - a.value).slice(0, max);
+}
+/** Views that could not be read anywhere on this scan (too little light, or grain). */
+export const unreadViews = zones => VIEWS.filter(v => !Object.values(zones || {}).some(z => Number.isFinite(z?.scores?.[v.id])));
+
+/* A scan the member has not saved can still make today's routine. Its numbers (never the picture) stay in memory for this
+ * person until the app closes, they sign out, or they discard it. Keyed to the state object, so it can never reach the
+ * next person on the phone. */
+let held = null;
+export const holdScan = (owner, check) => { held = owner && check ? { owner, uid: owner.ownerUid ?? null, check } : null; };
+export const heldScan = owner => (held && held.owner === owner && held.uid === (owner.ownerUid ?? null) && Date.now() - held.check.at < 12 * 3600e3 ? held.check : null);

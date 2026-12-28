@@ -537,6 +537,44 @@ export function brainScore(S, now = Date.now()) {
   };
 }
 
+/* ---------- Three short games from one Start (27 Dec 2026) ----------
+   The first is the game whose turn it is (turnGame, the rule the main button already used). The other two rotate by
+   the day, games not played today first. Each game keeps its own scoring and saving. All of this is [J]:
+     minutes 4   the length the three should come to, by each game's own `minutes`; Memory Grid days come to 5
+     readMs      a game the person has played before starts by itself after this long; a new one waits for their tap
+     pauseMs     a short gap between games, so a late tap from one game never presses a button in the next
+   Not in it: Speed Flash (its own programme), Verse Order (Quran), N-back (long) and the alertness check (a
+   measurement, best in the morning). They open by themselves as before. */
+export const RUN = Object.freeze({ count: 3, minutes: 4, readMs: 6000, pauseMs: 1300, rest: Object.freeze(['track', 'batak', 'gonogo', 'lights', 'choice', 'edge', 'timing']) });
+/** Memory Grid and Colour Clash take turns: the one not played last. */
+export const turnGame = (games = []) => ((games || []).filter(g => g.game === 'clash' || g.game === 'grid').slice(-1)[0]?.game === 'clash' ? 'grid' : 'clash');
+const gameOf = id => GAMES.find(g => g.id === id) || LAB.find(g => g.id === id);
+/** The three games for now: [{ id, name, minutes }]. */
+export function runPicks(S, now = Date.now()) {
+  const games = AL.realGames(S?.brain?.games), today = dayKey(now), d = new Date(now);
+  const playedToday = id => games.some(g => g.game === id && dayKey(g.at) === today);
+  const turn = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY), n = RUN.rest.length;
+  const order = RUN.rest.map((_, i) => RUN.rest[(turn + i) % n]).sort((a, b) => playedToday(a) - playedToday(b)); // stable: the day's order otherwise
+  const out = [gameOf(turnGame(games))], total = () => out.reduce((a, g) => a + g.minutes, 0);
+  while (out.length < RUN.count) {
+    const left = order.map(gameOf).filter(g => !out.includes(g)), room = RUN.minutes - total() - (RUN.count - out.length - 1); // leave a minute for each game still to come
+    // The longest game that fits (so a Colour Clash day comes to four minutes too), else a one-minute game.
+    out.push(left.filter(g => g.minutes <= room).sort((a, b) => b.minutes - a.minutes)[0] || left.sort((a, b) => a.minutes - b.minutes)[0]);
+  }
+  return out.map(({ id, name, minutes }) => ({ id, name, minutes }));
+}
+export const runMinutes = picks => picks.reduce((a, g) => a + g.minutes, 0);
+/** Has the person finished this game before? Then its rules are known and it can start by itself. */
+export const playedBefore = (games, id) => AL.realGames(games).some(g => g.game === id);
+/** One finished game as a line for the finish screen, from the record the game itself saved: { name, value, best }. */
+export function runLine(rec, before = []) {
+  const ms = v => (Number.isFinite(v) ? `${v} ms` : null), n = (v, w) => `${v} ${w}${v === 1 ? '' : 's'}`;
+  const played = AL.realGame(rec), value = !played ? 'No taps' : ({ grid: r => `${r.score} in a row`, clash: r => `Score ${r.score}`, lights: r => ms(r.avg) || n(r.jumps, 'jump start'), batak: r => n(r.score, 'hit'), track: r => `Level ${r.score}`,
+    gonogo: r => n(r.commissions, 'red tap'), choice: r => ms(r.meanRT) || 'No right answers', edge: r => n(r.hits, 'hit'), timing: r => `Off by ${r.meanAbs} ms` }[rec.game] || (r => String(r.score ?? '–')))(rec);
+  const prev = bests(before)[rec.game];
+  return { id: rec.game, name: gameOf(rec.game)?.name || rec.game, value, best: played && prev != null && rec.score > prev };
+}
+
 /** The one brain thing to do now, for the Brain screen and Today. */
 export function brainNext(S, quranSets = [], now = Date.now()) {
   const B = { ...(S.brain || {}), games: AL.realGames(S.brain?.games) }, today = dayKey(now);
@@ -552,7 +590,7 @@ export function brainNext(S, quranSets = [], now = Date.now()) {
   const { next } = lessonQueue(B.lessons, now);
   if (next && !Object.values(B.lessons || {}).some(l => l.read && dayKey(l.read) === today)) return { kind: 'lesson', id: next.id, title: next.title, sub: `A ${next.mins}-minute lesson.`, dur: `${next.mins} min`, cta: 'Read' };
   // The main button always starts something (brain 2.4 #1): the game not played last, so the two take turns.
-  if (!doneToday(B.games)) { const last = (B.games || []).filter(g => g.game === 'clash' || g.game === 'grid').slice(-1)[0]?.game, id = last === 'clash' ? 'grid' : 'clash', g = GAMES.find(x => x.id === id);
+  if (!doneToday(B.games)) { const id = turnGame(B.games), g = GAMES.find(x => x.id === id);
     return { kind: 'game', game: id, title: g.name, sub: g.sub, dur: `${g.minutes} min`, cta: `Start ${g.name}` }; }
   if (S.prefs?.secularCalm) return { kind: 'done', title: 'Brain work done for today', sub: 'Read a lesson, or rest. Sleep is when it all sticks.', cta: 'See the games' };
   return { kind: 'done', title: 'Brain work done for today', sub: 'Learn a new verse, or rest. Sleep is when it all sticks.', cta: 'Learn a verse' };

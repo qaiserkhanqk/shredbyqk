@@ -45,7 +45,7 @@ const CARDS = {
     // The records are encrypted on this phone (js/cycle/store.js) and are read only by the Cycle screen itself.
     return { eyebrow: 'Private log', title: 'Your dates and symptoms, on this phone',
       lines: ['Log a period start or end, and how you feel. Trends appear on request, once there are enough dates.'],
-      empty: false, act: { label: 'Open your log', sel: '#cycleRoot' }, // 22 Dec 2026: no longer also presses the Today button, which saves a period start or end (docs/roadmap/design.md)
+      empty: false, quiet: true, act: { label: 'Open your log', sel: '#cycleRoot' }, /* quiet: the log itself is right below */ // 22 Dec 2026: no longer also presses the Today button, which saves a period start or end (docs/roadmap/design.md)
       note: 'Missing or irregular periods are shown as unknown, never guessed. No ovulation, fertility or pregnancy statements.' };
   },
   fitage(S, now) {
@@ -142,7 +142,7 @@ const CARDS = {
       note: 'A relative\'s condition is never counted as yours. It only shapes general tips if you switch that on.' };
   },
   hearing() {
-    return { eyebrow: 'Practice only', title: 'Listening practice', lines: [], empty: false, act: { label: 'Open practice', sel: '#hrnMain' }, note: 'Listening practice only. It is not a hearing test.' };
+    return { eyebrow: 'Practice only', title: 'Listening practice', lines: [], empty: false, quiet: true, act: { label: 'Open practice', sel: '#hrnMain' }, note: 'Listening practice only. It is not a hearing test.' };
   },
 };
 function localKey(now) { const d = new Date(now); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }

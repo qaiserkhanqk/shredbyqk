@@ -15,6 +15,7 @@ let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
     const p = await c.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', e => errs.push(`${name}: ${e.message}`));
     await p.clock.install({ time: new Date('2026-12-28T14:00:00+04:00') }); // a Monday
+    await p.addInitScript(() => { try { localStorage.setItem('qk_openfolds', '1'); } catch {} }); // 27 Dec 2026, deliberate (QK: "way too crowded"): + Add, Change goal and "Working around" sit in Training's fold "Plan, history and equipment"
     const t = async (...sel) => { for (const s of sel) { await p.click(s); await p.waitForTimeout(60); const over = await p.evaluate(() => document.querySelector('#welcome').scrollWidth > innerWidth + 1); if (over) check(`${name}: nothing scrolls sideways after ${s}`, false); } };
     const text = s => p.evaluate(s => document.querySelector(s)?.innerText.replace(/\s+/g, ' ') || '', s), S = () => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1') || '{}'));
     const start = async () => { await p.goto('https://shred.local/'); await p.waitForFunction(() => window.__shred, null, { timeout: 60000 }); await t('#obMake', '#aboutYou [data-about=gender][data-val=man]'); await p.fill('#aboutYears', '30'); await t('#aboutNext'); };
@@ -49,7 +50,8 @@ let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(
       check('sore back: the goal stays and the plan works around the back', /Build muscle/.test(plan) && /working around lower back/i.test(plan), plan);
       await use(); const s = await S(); check('sore back: saved as sore, checked, goal kept', s.profile.pain?.includes('back') && s.profile.painCheck?.['Lower back']?.at && s.profile.goal === 'muscle', JSON.stringify([s.profile.pain, s.profile.painCheck, s.profile.goal]));
       check('sore back: Home goes to the workout; no question asked twice', /today's workout/i.test(await text('#todayCard')), await text('#todayCard'));
-      await t('.tabs [data-tab=train]'); check('sore back: Training says what it works around', /Working around: lower back/.test(await text('#flowRow')), await text('#flowRow'));
+      await t('.tabs [data-tab=train]'); // 28 Dec 2026: the line moved up on 27 Dec, from the Add / Change goal row to its own line (#flowAround). Stricter than before: it must be showing, and above that row.
+      check('sore back: Training says what it works around', await p.isVisible('#flowAround') && /Working around: lower back/.test(await p.innerText('#flowAround')) && await p.evaluate(() => document.querySelector('#flowAround').getBoundingClientRect().top < document.querySelector('#flowRow').getBoundingClientRect().top), await text('#train'));
     }),
     () => person('warning sign', 390, async ({ p, t, text, S, health, use }) => {
       await t('#obAreas [data-main=lose]', '[data-fadd=hurts]', '[data-faddgo]', '[data-fhurt="Lower back"]', '[data-pcq="1"]');

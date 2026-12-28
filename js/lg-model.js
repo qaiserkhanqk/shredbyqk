@@ -3,7 +3,7 @@
 // simulation (tools/lg-sim.mjs) all use this one function, so every place shows the same numbers.
 import * as L from './lg-core.js';
 import { pregnantNow } from './lifestage.js'; // one life-stage answer from every screen (25 Dec 2026, Twin brief 05)
-import { marker, toSI, assess, validEntry, usableLog, conflictsIn, safetyAlerts, resultContext } from './bloods.js';
+import { readResult, mergeResults, marker, toSI, assess, validEntry, usableLog, conflictsIn, safetyAlerts, resultContext } from './bloods.js';
 import { isEstimate } from './readyone.js';
 import { sleepRecent } from './daily-inputs.js';
 import { withDerived } from './bio-ask.js'; // 23 Dec 2026: lymphocyte % from the counts, hs-CRP standing in for CRP
@@ -67,6 +67,44 @@ export function urgentIn(col, sex, log = [], tz = 'Asia/Karachi') {
   const same = e => (col.drawId ? e.draw === col.drawId : !e.draw && L.localDate(e.at, tz) === col.date);
   return log.some(e => e && !e.deleted && same(e) && validEntry(e) && assess(e, sex).level === 'urgent');
 }
+/* 28 Dec 2026 (QK: "biological age is not functioning"). An uploaded report saves its results with a draw label and
+ * drawConfirmed: false. The "Yes, one blood draw" button only looked for results with NO label, so it changed nothing and
+ * the same question came back for ever. Confirming now works on the sample on screen, labelled or not. */
+const dayOfRow = (e, tz) => e.drawDate || L.localDate(e.at, tz);
+const onlySample = (log, c, tz) => (c.drawId ? new Set(log.filter(e => e && e.draw && dayOfRow(e, tz) === c.date).map(e => e.draw)).size === 1 : true);
+/** Results typed later for the same day (a missing CRP, say) belong beside the labelled sample: they join it as one
+ *  sample to confirm. Only when that day has a single labelled sample, and only for tests the sample does not have. */
+function joinLoose(cols, log, tz) {
+  return cols.map(c => {
+    if (!c.drawId || !onlySample(log, c, tz)) return c;
+    const loose = cols.find(x => !x.drawId && x.date === c.date); if (!loose) return c;
+    const add = Object.fromEntries(Object.entries(loose.entries).filter(([id]) => !c.entries[id])); if (!Object.keys(add).length) return c;
+    return { ...c, entries: { ...c.entries, ...add }, confirmed: false, joined: true };
+  }).filter((c, i, xs) => c.drawId || !xs.some(x => x.joined && x.date === c.date));
+}
+/** The member says these results are from one blood draw, and gives their age that day. Changes S; returns the draw id. */
+export function confirmDraw(S, col, age, { tz = 'Asia/Karachi', id = () => Math.random().toString(36).slice(2, 8) } = {}) {
+  if (!col) return null; // no age given (Metabolic Health does not need one): the sample is confirmed, the age asked later
+  const log = S.longevity?.bloods || [], draw = col.drawId || `draw-${col.date}-${id()}`, ctx = S.longevity?.drawContext, loose = !col.drawId || onlySample(log, col, tz);
+  for (const e of log) {
+    if (!e || e.deleted || e.deletedAt || e.superseded) continue;
+    if (e.draw ? e.draw !== draw : !(loose && dayOfRow(e, tz) === col.date)) continue;
+    // Answers about the sample (unwell, hard training) are kept under its old key: they move with it, or a hold would be lost.
+    const old = keyOf(e); if (ctx?.[old] && old !== `d:${draw}`) ctx[`d:${draw}`] = { ...ctx[old], ...(ctx[`d:${draw}`] || {}) };
+    e.draw = draw; e.drawConfirmed = true;
+  }
+  if (Number.isInteger(age)) ((S.lg ||= {}).drawAge ||= {})[draw] = age;
+  return draw;
+}
+/** One missing result typed on the Biological Age page: it is saved into the sample on screen, with that sample's date. */
+export function addToDraw(S, col, id, value, unit, now = Date.now()) {
+  const first = Object.values(col?.entries || {})[0]; if (!first) return { ok: false, error: 'Add a blood report first.' };
+  const r = readResult({ id, value, unit, at: first.at, now, ...(col.drawId ? { draw: col.drawId } : {}) }); if (!r.ok) return r;
+  const lg = (S.longevity ||= {}), mg = mergeResults(lg.bloods || [], [{ ...r.entry, via: 'typed', confirmed: true, ...(first.drawDate ? { drawDate: first.drawDate } : {}), ...(col.drawId ? { drawConfirmed: col.confirmed === true } : {}) }], { now });
+  lg.bloods = mg.log; return { ok: true, entry: r.entry };
+}
+/** An age to start the box with: the saved one, a confirmed birth date, else the profile's age. The member still confirms. */
+export const ageHint = (S, col) => ageForDraw(S, col) ?? (Number.isInteger(+S?.profile?.age) && +S.profile.age > 0 ? +S.profile.age : null);
 const within30 = (a, b) => a && b && Math.abs(Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) <= 30 * 864e5;
 
 export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
@@ -93,7 +131,7 @@ export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   // hard training week, is withheld with the reason (research R2: both shift several of the nine results).
   const held = (c, r) => { if (r.status !== 'ready') return r; const first = Object.values(c.entries)[0], why = first ? bioAgeHold(S, keyOf(first)) : null;
     return why ? L.resultOf(L.BIO_METHOD, L.BIO_VERSION, { status: 'needs-confirmation', reason: 'sample-context', sampleDate: c.date, units: 'years', coverage: r.coverage, sources: r.sources, detail: { why } }) : r; };
-  const bioAll = cols.map(c => { const d = withDerived(c.entries), col = { ...c, entries: d.entries, derived: d.derived }; return { col, r: held(col, evalCol(col)) }; });
+  const bioAll = joinLoose(cols, log, tz).map(c => { const d = withDerived(c.entries), col = { ...c, entries: d.entries, derived: d.derived }; return { col, r: held(col, evalCol(col)) }; });
   const inCol = (c, col) => col && c.entries.some(e => (col.drawId ? e.draw === col.drawId || (!e.draw && L.localDate(e.at, tz) === col.date) : L.localDate(e.at, tz) === col.date));
   const heldBio = bioAll[0] && unresolved.find(c => L.BIO_MARKERS.includes(c.id) && inCol(c, bioAll[0].col));
   const bio = hidden.bio ? L.biologicalAge(null, ctxB) : heldBio ? L.resultOf(L.BIO_METHOD, L.BIO_VERSION, { status: 'conflict', reason: `duplicate:${heldBio.id}`, sampleDate: bioAll[0].col.date, units: 'years' }) : bioAll[0]?.r || L.biologicalAge(null, ctxB);

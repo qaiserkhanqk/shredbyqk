@@ -6,6 +6,8 @@ const { chromium } = require('playwright');
 const fs = require('node:fs');
 const code = f => fs.readFileSync('js/' + f + '.js', 'utf8');
 const host = code('app');
+// 28 Dec 2026: nextLoadPlan also asks the joint-pain rule (js/jointflag.js, 27 Dec). Without it here the real code refused every offer.
+const jointKg = host.split('\n').find(l => l.startsWith('const jointKg = ')); assert.ok(jointKg, 'jointKg in js/app.js');
 const helpers = host.slice(host.indexOf('function latestCalibration'), host.indexOf("$('#rirSeg').onclick"));
 const inline = f => code(f).replace(/^import .*;$/gm, '').replace(/^export /gm,'');
 (async () => {
@@ -26,6 +28,8 @@ const inline = f => code(f).replace(/^import .*;$/gm, '').replace(/^export /gm,'
       const gateNow=()=>({exercise:!window.recover,restricted:!!window.recover}), todayAdjust=()=>null;
       const lifestage={lifeStage:()=>({})}, lightWeek=()=>false, bpUI={holding:()=>false}, personal={hurts:()=>false};
       const memory={returningAreas:()=>[]}, adjustKg=(k,kg)=>({kg}),persist=()=>{},toast=()=>{};
+      const JF={holds:()=>window.held!=null,heldKg:()=>window.held??null};
+      ${jointKg}
       ${helpers}
       window.begin = () => {
         window.recover=false;
@@ -48,6 +52,10 @@ const inline = f => code(f).replace(/^import .*;$/gm, '').replace(/^export /gm,'
     assert.equal(await p.evaluate(()=>window.value()),100); await p.fill('input','102.5'); await tap('save'); await check(102.5);
     await start(); await tap('accept'); await check(105); await p.evaluate(()=>window.restore()); await check(105);
     await p.evaluate(()=>{window.recover=true;}); await check(100);
+    // A joint that hurt: no offer to go heavier, and the weight stays.
+    await p.evaluate(()=>{window.held=100;window.begin();}); await p.waitForTimeout(300);
+    assert.equal(await p.locator('dialog').count(),0); assert.equal(await p.evaluate(()=>window.value()),100);
+    await p.evaluate(()=>{window.held=90;window.begin();}); await p.waitForTimeout(300); assert.equal(await p.evaluate(()=>window.value()),90); await p.evaluate(()=>{window.held=null;});
     await start(); await p.evaluate(()=>window.undo()); await tap('accept'); await check(null);
     await start(); await tap('accept'); await p.evaluate(()=>window.changeWorkout()); await check(null);
     console.log('Isolated dialog passed in Chromium at 375 x 667.');

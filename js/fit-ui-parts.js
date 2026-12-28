@@ -4,6 +4,7 @@
 import * as L from './lg-core.js';
 import { VO2_SEE } from './longevity.js';
 import { launchFlag } from './launch-flags.js';
+import { fitDirection, WORDS } from './fitage-direction.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const fmtDay = iso => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : 'an unknown date');
@@ -47,8 +48,8 @@ export const bandText = b => (!b ? '—' : b.kind === 'above-highest' ? 'Above 2
 export function resultHTML(c) {
   const r = c.result;
   if (r.status === 'ready') {
-    const d = r.detail, rec = c.record;
-    return `<p class="fq-res"><b data-fitband>${esc(bandText(d.band))}</b> <span class="small muted">${d.band ? 'age group · ' : ''}estimate, ${esc(fmtDay(rec?.day))}</span></p>
+    const d = r.detail, rec = c.record, dir = fitDirection(c); // one word, from this member's own earlier checks
+    return `<p class="fq-res"><b data-fitband>${esc(bandText(d.band))}</b> <span class="small muted">${d.band ? 'age group · ' : ''}estimate, ${esc(fmtDay(rec?.day))}</span>${dir ? `<br><span class="fq-dir" data-fitdir="${dir}">${esc(WORDS[dir])}</span>` : ''}</p>
       <p class="small" style="margin:0" data-fitline>${esc(d.band ? `${d.band.label}.` : 'Age comparison not available over 90.')}</p>`;
   }
   if (r.status === 'previous') return `<p class="fq-res"><b>Previous estimate saved</b> <span class="small muted">${esc(fmtDay(c.previous.day))}</span></p>

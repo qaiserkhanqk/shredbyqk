@@ -165,7 +165,9 @@ t('the Studio blood page asks the same question first: no body map, no range rea
   assert.ok(!/data-stfocus|data-st="share"|st-body/.test(gate)); assert.ok(!BANNED.test(MINOR_SHORT)); assert.match(MINOR_SHORT, /18 and over/);
   // 26 Dec 2026, deliberate (QK: extremely simple): Studio adds nothing to Longevity now, and the page's own list never invites anyone to add results.
   assert.match(s, /function longevityPage\(box\) \{ box\.innerHTML = ''; \}/); assert.ok(!/Add blood results/.test(code('longevity-ui.js')), 'Longevity never invites an under-18 to add results');
-  assert.ok(body.indexOf('bloodsMinor(ctx.S.profile)') < body.indexOf('Add blood results'), 'on the blood page the button comes after the under-18 gate');
+  // 27 Dec 2026, layout changed on purpose: the repeated "Add blood results" button is gone (the form is on the same page, with its own age check). So nothing
+  // that adds results may stand before the gate or inside it; a button that comes back after it is still fine.
+  const toGate = body.slice(0, body.indexOf('return wire(box, ctx)')); assert.ok(toGate.includes('bloodsMinor(ctx.S.profile)') && !/Add blood results|#lgBloods|<button/.test(toGate), 'no way to add results before or inside the under-18 gate');
 });
 t('sign-up skips the optional blood step for an under-18, and the day plan gets only an urgent result', () => {
   const s = code('app.js');

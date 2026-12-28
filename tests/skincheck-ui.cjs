@@ -4,6 +4,9 @@
 // each frame, and the face model is a mock returning the fixture's landmarks. Also checks the privacy rules: a poor scan
 // saves nothing, leaving stops the camera, a late permission grant is stopped at once, the face lock covers direct
 // routes, nothing leaves the phone, and deletes are honest. Run: node tests/skincheck-ui.cjs
+// 27 Dec 2026: the camera is now a full-screen live scanner that lights up your own picture and finishes by itself; the
+// result is up to three areas, each a ring and a word, and one button to the routine. Everything else is behind More.
+// The drawing itself, light, movement and skin tones are in tests/live-scanners-ui.cjs.
 // The old single-photo flow ("Choose a photo", one frame scored and always saved) was removed on purpose; its checks for
 // recommendations, skin type, worries, the ingredient checker, under-18s, patterns and "Delete all my data" are kept.
 const { launch, finishSignUp } = require('./browser.cjs');
@@ -62,28 +65,23 @@ const live = p => p.evaluate(() => window.__cam.tracks.filter(t => t.readyState 
     check('one live instruction at a time, no checklist or "take photo" button', !(await p.$('#scChecks')) && !(await p.$('#scSnap')) && (await p.$$('#scCam [role=status]')).length === 1);
 
     // 2. Three usable frames → result
-    await p.waitForSelector('#scSummary', { timeout: 30000 });
-    check('progress counts clear frames to 3 of 3', /Clear frames: 3 of 3/.test(await p.textContent('#scProgress')), await p.textContent('#scProgress'));
+    await p.waitForSelector('#scRoutine', { timeout: 30000 });
     check('camera off once the frames are in', await live(p) === 0);
     const res = await p.textContent('#scResult');
-    check('result: a few short lines, "Not saved yet", Save / Discard / Retake', (await p.$$('#scSummary p')).length <= 3 && /Not saved yet/.test(res) && await p.isVisible('#scSave') && await p.isVisible('[data-sc=discard]') && await p.isVisible('#scResult [data-sc=front]'), res.slice(0, 300));
-    check('result: never an "Oil" reading or a breakout diagnosis', !/\bOil\b|[Bb]reakout|acne/.test(res), res.slice(0, 400));
-    check('result: evidence limit is shown', /cannot measure oil, hydration or inflammation/.test(res));
-    check('result: own capture with an overlay and an Original toggle', await p.isVisible('#scCanvas') && await p.isVisible('[data-view=original]'));
+    check('result: at most three areas, Save / Scan again / Discard, one button to the routine', (await p.$$('#scSummary .sc-area')).length <= 3 && /Areas to work on|Nothing stood out/.test(res) && await p.isVisible('#scSave') && await p.isVisible('[data-sc=discard]') && await p.isVisible('#scRetake2') && await p.isVisible('#scRoutine'), res.slice(0, 300));
+    check('result: never an "Oil" reading, a condition or a number', !/\bOil\b|[Bb]reakout|acne|\d/.test(res), res.slice(0, 400));
+    check('result: evidence limit is shown', /Skin surface only/.test(res));
+    check('result: own capture with views and the plain photo', await p.isVisible('#scCanvas') && await p.isVisible('#scView [data-view=photo]'));
+    check('type, worries, advice, ingredients and history wait behind More', !(await p.isVisible('#scType')) && !(await p.isVisible('#scWorry')) && !(await p.isVisible('#scHistory')));
     check('nothing saved before the person chooses', (await p.evaluate(() => (window.__shred.S.skinCheck?.checks || []).length)) === 0);
     // 19 Dec 2026 (journey brief, additional paths): an untick of "keep the photo" survives zone taps, the overlay
     // switch and Retake, and is saved as the default at once. Start from someone who kept photos before.
     await p.evaluate(() => { window.__shred.S.skinCheck.keepPhotos = true; });
-    await p.click('#scResult [data-zone]'); await p.waitForTimeout(150);
+    await p.click('#scView [data-view=photo]'); await p.waitForTimeout(150);
     check('kept photos before: the box starts ticked', await p.isChecked('#scKeepNow'));
     await p.uncheck('#scKeepNow'); await p.waitForTimeout(100);
-    await p.click('#scResult [data-zone]'); await p.waitForTimeout(150);
-    const zd = await p.textContent('#scZoneDetail');
-    check('opt-out: still unticked after a zone tap, and saved as your choice', !(await p.isChecked('#scKeepNow')) && await p.evaluate(() => window.__shred.S.skinCheck.keepPhotos === false));
-    check('tap a zone: one observation, its limit and one safe next step', /Next:/.test(zd) && zd.length < 600, zd);
-    await p.click('[data-view=original]'); await p.waitForTimeout(150);
-    check('toggle to the original photo', await p.getAttribute('[data-view=original]', 'aria-pressed') === 'true');
-    check('opt-out: still unticked after switching the overlay', !(await p.isChecked('#scKeepNow')));
+    await p.click('#scView [data-view=all]'); await p.waitForTimeout(150);
+    check('opt-out: still unticked after switching the view, and saved as your choice', !(await p.isChecked('#scKeepNow')) && await p.evaluate(() => window.__shred.S.skinCheck.keepPhotos === false));
     await p.screenshot({ path: path.join(SHOTS, 'face-result-390.png'), fullPage: false });
 
     // 3. Discard → nothing kept
@@ -99,6 +97,7 @@ const live = p => p.evaluate(() => window.__cam.tracks.filter(t => t.readyState 
     check('the stored record holds no image data', !JSON.stringify(saved).includes('data:image'));
 
     // 5. Poor scan: one reason and Retake; no score, trend or baseline
+    await p.click('#scResult [data-sc=close]'); await p.waitForTimeout(200); // 27 Dec 2026: Save shows the saved scan; Close goes back
     await p.evaluate(() => { window.__cam.kind = 'dark'; });
     await p.click('#scStart'); await p.waitForSelector('#scCamMsg', { timeout: 5000 });
     await p.waitForFunction(() => /dark|light/i.test(document.querySelector('#scCamMsg')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
@@ -127,13 +126,14 @@ const live = p => p.evaluate(() => window.__cam.tracks.filter(t => t.readyState 
     check('no camera: says so and offers the skin questions instead', await p.isVisible('#scManual') && await p.isVisible('#scResult [data-sc=manual]'));
     await p.evaluate(() => { window.__cam.deny = false; });
 
+    await p.evaluate(() => { document.querySelector('#scMore').open = true; });
     // 8. Skin page after a saved scan, and history with delete
     await p.evaluate(() => window.__shred.tab('skin')); await p.waitForTimeout(300);
     check('Skin page shows the last saved scan, dated', /Last scan \d+ \w+:/.test(await p.textContent('#skLast')));
     await p.evaluate(() => window.__shred.tab('skincheck')); await p.waitForTimeout(300);
     check('history lists the saved scan with View and Delete', (await p.$$('#scHistory [data-sc=del]')).length === 1);
     await p.click('#scHistory [data-sc=open]'); await p.waitForTimeout(400);
-    check('View: a saved scan opens with its kept photo and outline overlay', /Saved on this phone/.test(await p.textContent('#scResult')));
+    check('View: a saved scan opens with its kept photo and outline overlay', await p.isVisible('#scCanvas') && await p.isVisible('#scResult [data-sc=del]'));
     await p.screenshot({ path: path.join(SHOTS, 'face-history-390.png') });
 
     // Recommendations, skin type, worries and ingredient checker (kept from the old test)

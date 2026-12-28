@@ -94,9 +94,11 @@ const INVITE = `m${Math.floor(NOW.getTime() / 864e5).toString(36)}-abcdef`; // a
     { const { c, p } = await fresh('/?go=nowhere&c=v-x');
       check('invalid link: says it was not recognised, nothing starts', /recognised/.test(await sheetText(p)) && !(await p.isVisible('[data-entry=go]')));
       await c.close(); }
-    { const { c, p } = await fresh('/?go=try&c=v-squat01&member_id=991&symptoms=knee%20pain&coach=QK7F3A');
+    { const { c, p } = await fresh('/?go=try&c=v-squat01&member_id=zq-member-991&symptoms=knee%20pain&coach=QK7F3A');
+      // 28 Dec 2026: the number was a bare 991, which the app's own random ids can contain by chance. Now a value only the link
+      // could bring, and the names of the extras are looked for too.
       const all = await p.evaluate(() => JSON.stringify(localStorage));
-      check('sensitive extras: removed, not kept, the preview says so', /removed and not kept/.test(await sheetText(p)) && !/991|knee|QK7F3A/.test(all) && !(await p.isVisible('#entryRemember')));
+      check('sensitive extras: removed, not kept, the preview says so', /removed and not kept/.test(await sheetText(p)) && !/zq-member|member_id|symptoms|knee|QK7F3A/i.test(all) && !(await p.isVisible('#entryRemember')));
       await c.close(); }
     { const { c, p } = await fresh('/?go=calm&c=v-squat01', { init: () => Object.defineProperty(navigator, 'onLine', { get: () => false }) });
       check('offline link: preview still opens and says nothing changes', /offline/i.test(await sheetText(p)));

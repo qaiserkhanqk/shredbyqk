@@ -29,11 +29,13 @@ function chosen() {
 // 23 Dec 2026: Me → Settings is now six sections that open (js/me-sections.js). Browser files reach settings cards by
 // id, so this fixture opens the sections for them (qk_meopen, like qk_unfold for the other folds). tests/me-sections-ui.cjs
 // removes the flag and checks the shipped, closed first view.
-const FULL_SIGNUP = () => { try { if (localStorage.getItem('qk_meopen') === null) localStorage.setItem('qk_meopen', '1'); if (localStorage.getItem('shred_launch_flags_v1') === null) localStorage.setItem('shred_launch_flags_v1', JSON.stringify({ shortPlan: false, studioShell: false })); } catch {} };
+// 27 Dec 2026 (QK: "way too crowded"): the same for the workout list's closed exercises (qk_wlopen) and the after-workout
+// screen's "See everything" (qk_doneall). tests/simplify-ui.cjs removes all three and checks the shipped screens.
+const FULL_SIGNUP = () => { try { for (const k of ['qk_meopen', 'qk_wlopen', 'qk_doneall']) if (localStorage.getItem(k) === null) localStorage.setItem(k, '1'); if (localStorage.getItem('shred_launch_flags_v1') === null) localStorage.setItem('shred_launch_flags_v1', JSON.stringify({ shortPlan: false, studioShell: false })); } catch {} };
 // 21 Dec 2026 (QK 4.7 brief Batch 2): SHRED_LAUNCH_FLAGS='{"shortPlan":false,"studioShell":true}' pins a mixed
 // combination instead, so the journey matrix can report each one it ran. Unset: the full sign-up pin above.
 const PIN = process.env.SHRED_LAUNCH_FLAGS ? JSON.parse(process.env.SHRED_LAUNCH_FLAGS) : null;
-const PINNED = flags => { try { if (localStorage.getItem('qk_meopen') === null) localStorage.setItem('qk_meopen', '1'); if (localStorage.getItem('shred_launch_flags_v1') === null) localStorage.setItem('shred_launch_flags_v1', JSON.stringify(flags)); } catch {} };
+const PINNED = flags => { try { for (const k of ['qk_meopen', 'qk_wlopen', 'qk_doneall']) if (localStorage.getItem(k) === null) localStorage.setItem(k, '1'); if (localStorage.getItem('shred_launch_flags_v1') === null) localStorage.setItem('shred_launch_flags_v1', JSON.stringify(flags)); } catch {} };
 function pinFullSignUp(b) {
   if (process.env.SHRED_DEFAULT_FLAGS === '1') return b;
   if (PIN) {

@@ -1,6 +1,7 @@
 // Athlete Combine screen: sport and position (from athletes.js) → tests → profile and #1 limiter →
 // one-phone movement checks → the athlete programme, with the limiter and fixes at the top of each day.
 // Camera capture stays in app.js (startLive / finishTest); this module renders and stores results.
+import { testOpen } from '../ux-fold.js';
 import * as athletes from '../athletes.js';
 import { QUALITIES, TESTS, testsFor, profile, valueOf, bandName, programFocus, SELF_Q, SELF_A } from './combine.js';
 import { analyseHops, analyseFlyingSprint, analyseShuttle, analyseNordic, peakPowerSayers } from './tests.js';
@@ -126,7 +127,7 @@ export function renderCombine(msg = '') {
 }
 
 /* ---------- how it works, and what happens after a test (js/combine/flow.js, docs/combine-flow.md) ---------- */
-const howHTML = () => `<div class="card stack" id="combHow"><span class="eyebrow">How this works</span><ol class="steps" style="margin:0">${HOW_IT_WORKS.map(x => `<li>${e(x)}</li>`).join('')}</ol></div>`;
+const howHTML = () => `<details class="card" id="combHow"${testOpen() ? ' open' : ''}><summary><b>How this works</b></summary><ol class="steps" style="margin:10px 0 0">${HOW_IT_WORKS.map(x => `<li>${e(x)}</li>`).join('')}</ol></details>`;
 let offerNow = null, jumpWaiting = null; // the offer on screen, and a jump held back by the plausibility check
 const JUMP_TESTS = ['cmj', 'slHop', 'hops'];
 const tipsHTML = (test, side) => `<ul class="issues notes">${filmTips(test, side).map(x => `<li>${e(x)}</li>`).join('')}</ul>`;
@@ -155,7 +156,7 @@ const showResult = html => { const box = H.$('#combineResult'); if (!box) return
 function setupHTML(c) {
   const sp = athletes.sportById(c.sport);
   const opt = (k, v, label, on) => `<button type="button" class="mchip ${on ? 'on' : ''}" data-cset="${k}" data-v="${e(v)}" aria-pressed="${on}">${e(label)}</button>`;
-  return `<div class="card stack"><p style="margin:0"><b>Quick check: 3 tests and 3 questions, about 5 minutes.</b> No cones, no partner, just your phone. You get a profile against your position, your <b>#1 limiter</b>, and your athlete programme rebuilt around it. The full combine is there whenever you want the complete picture.</p></div>
+  return `<div class="card stack"><p style="margin:0"><b>Quick check: 3 tests and 3 questions, about 5 minutes.</b> Just your phone.</p></div>
     <span class="eyebrow">Your sport</span>
     <div class="chips-scroll" role="group" aria-label="Sport">${athletes.SPORTS.map(s => opt('sport', s.id, `${s.icon} ${s.name}`, c.sport === s.id)).join('')}</div>
     ${sp ? `<span class="eyebrow">Your position or style</span>

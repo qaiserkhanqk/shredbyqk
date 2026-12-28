@@ -15,7 +15,8 @@ import { weekReport, dayKey } from './weekly.js';
 import { readiness } from './load.js';
 import { strength } from './signals.js';
 import * as FA from './fitnessage.js';
-import { stepGoal, trainGoal, normKey, keyOf } from './evidence.js';
+import { stepGoal, trainGoal, normKey, keyOf, recordWhy } from './evidence.js';
+import { trainedDays, heldLine } from './motivate.js';
 import { activityGate, daysLeft } from './activity-gate.js';
 import { compWeekStart } from './periods.js';
 import { recoveryHealth, recoveryVsUsual, localDate } from './lg-core.js'; // QK decision 22 Dec 2026
@@ -118,11 +119,14 @@ export function activityScore(S, now = Date.now()) {
 
 /** Workout: training days vs plan, form quality, strength trend. Shown once they've trained in the app. */
 export function workoutScore(S, now = Date.now()) {
-  const sessions = (S.sessions || []).filter(s => !s.demo);
+  // 27 Dec 2026 (client retention brief, phase 2): the same training days as Home's week (js/motivate.js trainedDays).
+  // It counted raw sets, so an aborted, warm-up, deleted or safety-stopped one was a training day here.
+  const sessions = (S.sessions || []).filter(s => recordWhy('set', s, now) === null);
   const checkins = S.checkins || [];
   if (!sessions.length && !checkins.length) return out(null, 'Do your first workout in the app to see this.', 'Start today\'s workout on Today.');
   const goal = trainGoal(S).perWeek || 3; // the plan's days first (js/evidence.js trainGoal, 15 Dec 2026)
-  const days = new Set([...sessions, ...checkins].filter(s => s.at > now - 7 * DAY).map(s => dayKey(s.at))).size;
+  const from = new Date(now); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - 6); // today and the six days before
+  const days = trainedDays(S, now, { from: from.getTime() }).filter(t => t >= from.getTime()).length;
   const recent = sessions.filter(s => s.at > now - 14 * DAY && s.reps);
   const reps = recent.reduce((a, s) => a + s.reps, 0), good = recent.reduce((a, s) => a + Math.min(s.good ?? s.reps, s.reps), 0);
   const form = reps ? good / reps * 100 : null;
@@ -173,8 +177,10 @@ export function allScores(S, now = Date.now()) {
   // 18 Dec 2026 (V300 audit, Phase 1): the advice line obeys the one activity decision (js/activity-gate.js). While it
   // restricts today, no "walk more" or "train more" advice; the scores themselves (the facts) are unchanged.
   const gate = activityGate(S, { now });
-  if (!gate.steps) activity = { ...activity, fix: gate.text };
-  if (!gate.exercise) workout = { ...workout, fix: gate.text };
+  // 28 Dec 2026: and none for someone who may not be invited at all (js/motivate.js returnHold), such as while waiting for a person.
+  const held = heldLine(S, now, { gate });
+  if (!gate.steps || held) activity = { ...activity, fix: held || gate.text };
+  if (held) workout = { ...workout, fix: held };
   const W = { nutrition: 0.3, workout: 0.25, recovery: 0.25, activity: 0.2 };
   const have = Object.entries({ nutrition, recovery, activity, workout }).filter(([, v]) => v.score != null);
   const healthVal = have.length >= 2 ? have.reduce((a, [k, v]) => a + W[k] * v.score, 0) / have.reduce((a, [k]) => a + W[k], 0) : null;

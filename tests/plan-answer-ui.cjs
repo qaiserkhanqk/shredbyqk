@@ -25,8 +25,10 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     await setS(`S.plan ||= {}; S.plan.days = [new Date().getDay()]; S.plan.time = '18:30';`);
     await p.goto('https://shred.local/'); await p.waitForTimeout(1500); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(800);
     if (process.env.DEBUG) console.log(await p.evaluate(() => ({ ans: document.getElementById('planAns')?.outerHTML.slice(0, 200), time: document.getElementById('planTime')?.hidden, card: document.querySelector('#planTime')?.closest('[hidden]')?.id, scr: document.querySelector('.screen.on')?.id })));
-    const a0 = await text('#planAns');
-    check('planned day: Today asks "Not training today?" with two answers', await vis('#planAns') && /Not training today\?/.test(a0) && /Another day/.test(a0) && /Skipping today/.test(a0), a0);
+    const openAns = () => p.evaluate(() => { const d = document.querySelector('#planAns details'); if (d) d.open = true; }); // 27 Dec 2026, deliberate (QK: "way too crowded"): the two answers wait behind "Not today?"
+    check('planned day: "Not today?" is one short line, closed', await vis('#planAns summary') && !(await p.evaluate(() => document.querySelector('#planAns details').open)));
+    await openAns(); const a0 = await text('#planAns');
+    check('planned day: Today asks "Not today?" with two answers', await vis('#planAns') && /Not today\?/.test(a0) && /Another day/.test(a0) && /Skipping today/.test(a0), a0);
     await shot('ask', '#nextCard');
     await tap('#planAns [data-planans=missed]');
     const s1 = await S();
@@ -35,8 +37,8 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     check('…and the learning model has today as a miss', (s1.pmodel?.rows?.[Object.keys(s1.pmodel?.rows || {}).sort().pop()]?.opps || []).some(o => o.status === 'missed'), JSON.stringify(s1.pmodel?.rows || {}).slice(-300));
     await shot('noted', '#nextCard');
     await tap('#planAns [data-planans=undo]');
-    check('Undo takes it back', !(await S()).oppLog?.length && /Not training today\?/.test(await text('#planAns')));
-    await tap('#planAns [data-planans=rescheduled]');
+    check('Undo takes it back', !(await S()).oppLog?.length && /Not today\?/.test(await text('#planAns')) && !/skipping today/i.test(await p.$eval('#planAns', e => e.innerText))); // 28 Dec 2026, deliberate: the line now says "Not today?"
+    await openAns(); await tap('#planAns [data-planans=rescheduled]');
     check('"Another day" is saved as rescheduled', (await S()).oppLog?.[0]?.status === 'rescheduled' && /another day/i.test(await text('#planAns')));
     await setS(`S.plan.days = [(new Date().getDay() + 1) % 7]; S.oppLog = [];`); await p.goto('https://shred.local/'); await p.waitForTimeout(1500); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(800);
     check('not a planned day: no question', !(await vis('#planAns')));

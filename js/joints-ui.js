@@ -2,6 +2,7 @@
 // Loaded the first time the Rehab page opens (js/app.js jointsMod). Draws into #jointsRoot.
 // Sections: flare diary, joint map, medicine reminders (adults), bone-health check (adults), knee and hip function,
 // "ask my physio to review me", and "about this app" (EULAR points for self-management apps).
+import { testOpen } from './ux-fold.js';
 import * as JT from './joints.js';
 import { OXFORD, OPTIONS as OX_OPTIONS, OXFORD_LICENCE } from './joints-proms-data.js';
 import { isAdult } from './aigate.js';
@@ -73,16 +74,19 @@ export function renderJoints() {
   if (!root) return;
   const ok = adult(), secs = SECTIONS.filter(s => !s.adult || ok);
   if (!secs.some(s => s.id === ui.sec)) ui.sec = 'diary';
-  root.innerHTML = `<div class="card stack" id="jtCard">
-    <div><span class="eyebrow">Joints, flares${ok ? ' and medicines' : ''}</span>
-    <p class="muted small" style="margin:4px 0 0">A daily record for you and your physio. It doesn't diagnose or treat anything.</p></div>
+  root.innerHTML = `<details class="card fold" id="jtCard"${(ui.cardOpen ?? (testOpen() || used())) ? ' open' : ''}><summary><b>Joints, flares${ok ? ' and medicines' : ''}</b></summary><div class="stack" style="margin-top:10px">
+    <p class="muted small" style="margin:0">A daily record for you and your physio. It doesn't diagnose or treat anything.</p>
     <div class="jt-nav" role="group" aria-label="Joints, flares and medicines">${secs.map(s => `<button type="button" class="mchip ${ui.sec === s.id ? 'on' : ''}" data-jsec="${s.id}" aria-pressed="${ui.sec === s.id}">${esc(s.label)}</button>`).join('')}</div>
     <div id="jtPanel" class="stack">${panel()}</div>
     ${ok ? '' : '<p class="muted small" style="margin:0" id="jtAdultNote">Medicine reminders and the bone-health check are for adults (18 and over). Add your age in Profile to see them.</p>'}
-  </div>`;
+  </div></details>`;
+  root.querySelector('#jtCard').addEventListener('toggle', e => { if (e.target.id === 'jtCard') ui.cardOpen = e.target.open; });
   syncMeds();
 }
 
+// 27 Dec 2026 (QK: "way too crowded"): closed only while nothing has ever been recorded here, so a flare, a dose due or a
+// medicine line is never behind a closed row.
+const used = () => { const has = v => (Array.isArray(v) ? v.length > 0 : v && typeof v === 'object' ? Object.values(v).some(has) : v != null && v !== '' && v !== false); try { const { v, ...kept } = J(); return has(kept); } catch { return true; } };
 function panel() {
   switch (ui.sec) {
     case 'map': return mapPanel();

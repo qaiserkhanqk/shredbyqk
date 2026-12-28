@@ -85,8 +85,8 @@ export async function renderPerfLab() {
 function studioSteps(gate) {
   const steps = [['Agree', 'You (or a parent, under 18) agree before any video is sent.'], ['Film', 'One side-on video, whole body in view, under 20 seconds.'], ['Read', 'The server reads it, then deletes the video. A poor view is sent back with the reason.'], ['Coach review', 'Your coach checks the reading and sends you notes. Only then do you see it.']];
   const at = gate.ok ? 1 : 0;
-  return `<div class="card stack st-capture" id="pfSteps"><span class="st-eyebrow">Club test · reviewed by a person</span>
-    <ol class="st-steps">${steps.map(([h, t], i) => `<li${i === at ? ' aria-current="step"' : ''}><span class="st-step-n" aria-hidden="true">${i + 1}</span><span><b>${esc(h)}</b><span>${esc(t)}</span></span></li>`).join('')}</ol></div>`;
+  return `<details class="card st-capture" id="pfSteps"><summary><b>How the club test works</b></summary>
+    <ol class="st-steps">${steps.map(([h, t], i) => `<li${i === at ? ' aria-current="step"' : ''}><span class="st-step-n" aria-hidden="true">${i + 1}</span><span><b>${esc(h)}</b><span>${esc(t)}</span></span></li>`).join('')}</ol></details>`;
 }
 
 function recordCard(gate, me) {

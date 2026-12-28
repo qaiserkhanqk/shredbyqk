@@ -160,7 +160,7 @@ async function inkCollisions(p, pairs) {
     if (cs.w === 390 && !cs.scale && !cs.ur) {
       await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(200);
       const bad = async css => { const t = await p.addStyleTag({ content: css }); await p.waitForTimeout(150); const a = await audit(p); await t.evaluate(e => e.remove()); return a.problems; };
-      const over = await bad('#foodToday .fs-eat .kbig { margin-top: -20px !important; margin-left: -90px !important }');
+      const over = await bad('#foodToday .fs-eat .num { margin-top: -20px !important; margin-left: -90px !important }');
       check(`${tag}: deliberate failure caught: the number moved over its label`, over.some(x => /^text collision: .*painted pixels/.test(x)), over);
       const clean = await audit(p); check(`${tag}: and clean again once it is put back`, !clean.problems.length, clean.problems);
     }

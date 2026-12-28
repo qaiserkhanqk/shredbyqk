@@ -30,7 +30,7 @@ export const onDevice = {
     const L = await get(mode), r = mode === 'VIDEO' ? L.detectForVideo(source, t) : L.detect(source);
     return r?.faceLandmarks?.[0] || null;
   },
-  async analyse(imageData, lm) { return analyseFace(imageData, lm); },
+  async analyse(imageData, lm, opts) { return analyseFace(imageData, lm, opts); },
 };
 
 let current = onDevice;

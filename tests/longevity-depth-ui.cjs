@@ -77,7 +77,8 @@ const BAD = /\b(accurate|validated|diagnose[sd]?|treat(s|ed)?|cure[sd]?|unlock|e
     check('longevity: Fitness Age is the first of the long-term results, after the daily Recovery ring', order === 'rec,fit,bio,met', order);
     await p.click('#scoreCard [data-lgring=bio]'); await p.waitForTimeout(400);
     // 26 Dec 2026, deliberate (QK: extremely simple Longevity). No list of what to ask the lab for.
-    check('biological age: one button to add results, no lab list', !(await p.$('#lg4BioAsk')) && await vis('#lgFour .cta[data-go=bloods]'), await text('#lgFour'));
+    // 28 Dec 2026, deliberate (QK: "I tap on something, then another thing opens"): a missing result is typed on this page; it used to be a button to the long results page.
+    check('biological age: names what is missing with one box and one button for it, no lab list', !(await p.$('#lg4BioAsk')) && (await vis('#lgFour .cta[data-lg4miss]') && await vis('#lg4Miss') && /Missing: /.test(await text('#lg4BioMissing')) || await vis('#lgFour .cta[data-go=bloods]')), await text('#lgFour'));
     f = await fit('#lgFour'); check('biological age: fits 375 px, 44 px targets, one filled button at most', !f.wide && !f.over && !f.small.length && f.cta <= 1, JSON.stringify(f));
     await p.click('#lgFour [data-lg4back]'); await p.waitForTimeout(400); await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(400); await p.click('#lgAssess [data-lgact=fit]'); await p.waitForTimeout(400);
     await p.evaluate(() => { document.querySelector('#lg4Grip details').open = true; }); check('grip: the section is on the Fitness Age screen', await vis('#lg4Grip') && await vis('#lg4GripKg'));
@@ -95,7 +96,7 @@ const BAD = /\b(accurate|validated|diagnose[sd]?|treat(s|ed)?|cure[sd]?|unlock|e
     await seed(() => { const S = window.__shred.S, D = 864e5, light = { L: 60, side: 2, warm: 3 }, ids = ['forehead', 'nose', 'leftCheek', 'rightCheek', 'chin'];
       const zones = v => Object.fromEntries(ids.map(z => [z, { scores: { redness: v, shine: v, texture: v, tone: v, spots: v }, counts: {} }]));
       S.skinCheck = { checks: [{ id: 'tn1', at: Date.now() - 80 * D, zones: zones(62), light, lightOk: true, v: 99 }, { id: 'tn2', at: Date.now() - 2 * D, zones: zones(40), light, lightOk: true, v: 99 }], keepPhotos: false, worries: {} }; });
-    await go('skincheck');
+    await go('skincheck'); await p.evaluate(() => { document.querySelector('#scMore').open = true; }); // 27 Dec 2026: behind More since the live scanner
     check('skin: the written guide is there before the camera opens', await vis('#pgGuide-face') && /No flash/.test(await p.evaluate(() => document.querySelector('#pgGuide-face').textContent)) && /arm's length/.test(await p.evaluate(() => document.querySelector('#pgGuide-face').textContent)));
     check('skin: the guide says camera checks work least well on darker skin, and names no condition', /darker skin/.test(await p.evaluate(() => document.querySelector('#pgGuide-face').textContent)) && /cannot name a skin or scalp condition/.test(await p.evaluate(() => document.querySelector('#pgGuide-face').textContent)));
     const tn = await p.evaluate(() => document.querySelector('#pgThenNow')?.innerText || document.querySelector('#scHistory')?.innerText || '');
@@ -104,7 +105,7 @@ const BAD = /\b(accurate|validated|diagnose[sd]?|treat(s|ed)?|cure[sd]?|unlock|e
     f = await fit('#pgThenNow'); check('skin: then and now fits 375 px', !f.wide && !f.over, JSON.stringify(f));
     await go('skinroutine');
     for (const a of ['type|combination', 'sensitive|no', 'concerns|pigment', 'preg|no', 'rx|none']) await p.click(`[data-srq="${a}"]`);
-    await p.click('#srSave'); await p.waitForTimeout(400);
+    await p.click('#srSave'); await p.waitForTimeout(400); await p.evaluate(() => { document.querySelector('#srMore').open = true; }); // 27 Dec 2026: behind More since the live scanner
     const tint = await text('#pgTinted');
     check('skin routine: the tinted sunscreen card shows for a pigmentation concern', await vis('#pgTinted') && /tinted sunscreen/i.test(tint) && /iron oxides/.test(tint) && /cosmetic step/.test(tint) && /dermatologist/.test(tint), tint || await text('#srPlan'));
     check('skin routine: the science is behind "Why?", and the card names no condition', await p.evaluate(() => !document.querySelector('#pgTinted details').open && /25443629/.test(document.querySelector('#pgTinted details').textContent)) && !/melasma|hyperpigmentation disorder/i.test(tint));

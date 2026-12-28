@@ -40,7 +40,7 @@ export function renderFoodPrefs() {
   const S = X.S, g = C.guardsOf(S, opts()), chips = C.detailChips(S), have = new Set(S.profile?.healthFlags || []);
   const pats = C.patternsFor(S, opts()), notes = L.summary(S, X.ideas?.() || [], { allow: X.allow });
   const wasOpen = box.querySelector('details')?.open || box.dataset.open === '1'; box.dataset.open = '';
-  box.innerHTML = `<details class="card fold" id="foodPrefsFold"${wasOpen ? ' open' : ''}><summary><b>Food settings</b>${g.considered.length ? ` <span class="muted small">${g.considered.length} health ${g.considered.length > 1 ? 'details' : 'detail'} in use</span>` : ''}</summary><div class="stack" style="margin-top:12px">
+  box.innerHTML = `<details class="card fold" id="foodPrefsFold"${wasOpen ? ' open' : ''}><summary><b>Halal, health and calories</b>${g.considered.length ? ` <span class="muted small">${g.considered.length} health ${g.considered.length > 1 ? 'details' : 'detail'} in use</span>` : ''}</summary><div class="stack" style="margin-top:12px">
     <label class="check small" id="noCalRow"><input type="checkbox" id="foodNoCal"${X.noCal?.() ? ' checked' : ''}> <span><b>Calorie-free mode</b> <span class="muted">Log meals, portions and protein with no calorie numbers anywhere.</span></span></label>
     <label class="check small" id="halalRow"><input type="checkbox" id="halalShow"${H.showNonHalal(S) ? ' checked' : ''}> <span><b>${esc(H.SETTING.label)}</b> <span class="muted">${esc(H.SETTING.sub)}</span></span></label>
     <div class="stack-s" id="condBox"><span class="eyebrow">Health details for food</span>

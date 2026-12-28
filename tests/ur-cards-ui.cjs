@@ -56,7 +56,7 @@ const leftover = (p, sel) => p.evaluate(s => { const root = document.querySelect
 
     /* ---- Food settings follow the same choice ---- */
     await go('food'); await p.waitForTimeout(900);
-    const fp = await p.evaluate(() => { const el = document.querySelector('#foodPrefs'); if (!el) return null; const d = el.querySelector('details'); if (d) d.open = true; return { dir: el.getAttribute('dir') }; });
+    const fp = await p.evaluate(() => { const el = document.querySelector('#foodPrefs'); if (!el) return null; const fs = document.querySelector('#foodSettings'); if (fs) fs.open = true; /* 27 Dec 2026: one Food settings fold */ const d = el.querySelector('details'); if (d) d.open = true; return { dir: el.getAttribute('dir') }; });
     await p.waitForTimeout(400);
     check('Food settings: right-to-left and in Urdu', !!fp && fp.dir === 'rtl' && /[\u0600-\u06FF]{3}/.test(await p.textContent('#foodPrefs')), fp);
     check('Food settings: no English left in view', (await leftover(p, '#foodPrefs')).length === 0, await leftover(p, '#foodPrefs'));

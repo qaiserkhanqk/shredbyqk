@@ -8,8 +8,20 @@ import { cycleGlance, symptomHistory, GLANCE } from './glance.js';
 import { AHEAD_NOTE } from './ahead.js';
 import { isEmptyTracker } from './restore.js';
 import { human } from './dates.js';
+import { cycleStrip } from './strip.js';
+import { testOpen } from '../ux-fold.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** The strip in the Today block (js/cycle/strip.js). The same marks as the calendar: filled = a period she logged, dashed =
+ *  the estimated window. The days between carry no colour and no word. said: the line above already gives the range. */
+export function stripHTML(o, { said = false } = {}) {
+  const x = cycleStrip(o); if (!x) return '';
+  const range = x.next && (x.next.from === x.next.to ? human(x.next.from) : `${human(x.next.from)} to ${human(x.next.to)}`);
+  return `<div class="cy-strip" id="cyStrip" role="img" aria-label="${esc(x.label)}"><span class="cy-strip-now small" style="left:${x.today.at}%;transform:translateX(-${x.today.at}%)">Today</span>
+    <div class="cy-strip-line"><i class="cy-strip-last" style="width:${x.last.width}%"></i>${x.next ? `<i class="cy-strip-next" style="left:${x.next.left}%;width:${x.next.width}%"></i>` : ''}<i class="cy-strip-today" style="left:${x.today.at}%"></i></div>
+    <div class="cy-strip-names small muted"><span>Last period<br>${esc(human(x.last.from))}</span>${x.next ? `<span>Next, estimated${said ? '' : `<br>${esc(range)}`}</span>` : ''}</div></div>`;
+}
 
 const monthEnd = ym => { const [y, m] = ym.split('-').map(Number); return `${ym}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`; };
 /** Month calendar. Marks never rely on colour alone: a period day is filled and its first day carries a bar, spotting
@@ -24,9 +36,9 @@ export function calendarHTML(s, today, { ym, pick = null, est = null, ahead = []
     ${month !== monthOf(today) ? '<button class="linkbtn" type="button" data-act="calToday">Back to this month</button>' : ''}
     <div class="cy-cal" role="group" aria-label="${esc(g.label)}">${WEEKDAYS.map(w => `<span class="cy-cal-wd" aria-hidden="true">${w}</span>`).join('')}${g.weeks.flat().map(cell).join('')}</div>
     <div class="cy-cal-legend small muted">${key('cy-cal-period cy-cal-start', LEGEND.period)}${key('cy-cal-spot', LEGEND.spotting)}<span class="cy-cal-key"><i class="cy-cal-dot" aria-hidden="true"></i>${esc(LEGEND.logged)}</span>${g.hasWindow || est?.rangeStart ? key('cy-cal-win', LEGEND.window) : ''}${ahead.length ? key('cy-cal-ahead', LEGEND.ahead) : ''}</div>
-    <div class="cy-cal-jump"><label class="field">Pick a date<input type="date" id="cyCalDate" min="${b.min}-01" max="${monthEnd(b.max)}" value="${pick || ''}"></label><button class="ghost" type="button" data-act="calGo">Show this day</button></div>
     ${d ? `<div class="stack cy-cal-detail" id="cyCalDay" aria-live="polite"><b>${esc(d.title)}</b>${d.lines.map(l => `<p class="small" style="margin:0">${esc(l)}</p>`).join('')}${d.canLog ? `<button class="ghost" type="button" data-act="calEdit" data-date="${d.date}">Log or change this day</button>` : ''}</div>` : '<p class="muted small" style="margin:0">Tap a day to see what you logged.</p>'}
-    ${ahead.length ? `<div class="stack" id="cyAhead"><b class="small">Further ahead (rough)</b>${ahead.map(w => `<p class="small" style="margin:0">${esc(w.text)}</p>`).join('')}<p class="muted small" style="margin:0">${esc(AHEAD_NOTE)}</p></div>` : ''}
+    <details class="cy-cal-more" id="cyCalMore"${testOpen() ? ' open' : ''}><summary class="small">Go to a date${ahead.length ? ', and further ahead' : ''}</summary><div class="cy-cal-jump"><label class="field">Pick a date<input type="date" id="cyCalDate" min="${b.min}-01" max="${monthEnd(b.max)}" value="${pick || ''}"></label><button class="ghost" type="button" data-act="calGo">Show this day</button></div>
+    ${ahead.length ? `<div class="stack" id="cyAhead"><b class="small">Further ahead (rough)</b>${ahead.map(w => `<p class="small" style="margin:0">${esc(w.text)}</p>`).join('')}<p class="muted small" style="margin:0">${esc(AHEAD_NOTE)}</p></div>` : ''}</details>
     <p class="muted small" style="margin:0">${esc(BLANK_NOTE)}${est?.rangeStart || ahead.length ? ` ${esc(WINDOW_NOTE)}` : ''}</p></div>`;
 }
 

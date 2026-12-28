@@ -17,6 +17,21 @@ import { isReturn, daysAway, lapseLine } from '../js/return-rule.js';
 import * as R from '../js/rehab.js';
 import * as SR from '../js/rehab-scan-rules.js';
 import * as EP from '../js/ir-episodes.js';
+// 27 Dec 2026 (client retention brief, phase 12): the places that actually invite someone back or give weekly credit.
+import * as M from '../js/motivate.js';
+import * as BR from '../js/barrier.js';
+import { activityGate, safetyHold } from '../js/activity-gate.js';
+import { followUps } from '../js/memory.js';
+import { workoutScore } from '../js/scores.js';
+import { buildReport, lastWeekStart, mondayMoment } from '../js/report.js';
+import { corrections, answer, coachNotes } from '../js/assist.js';
+import { motivateReply, offlineReply } from '../js/chatbot.js';
+import { allScores } from '../js/scores.js';
+import { todayKey } from '../js/opportunity.js';
+import { careFollowUps } from '../js/care.js';
+import { plan as alsoPlan } from '../js/goals.js';
+import { trainSchedule, trainAlertNow } from '../js/reminders.js';
+import { setPause } from '../js/opportunity.js';
 
 const rng = seed => { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 const H = 3600e3, DAY = 24 * H;
@@ -120,6 +135,41 @@ export const FAMILIES = {
     const now = k.at(t, 9), S = { profile: {}, sessions }, g = gaps.at(-1), line = lapseLine(daysAway(sessions.at(-1).at, now)) || '';
     ok('coming back asks for one short session and never for make-up work', !/make up|catch up|double|extra|streak|lost/i.test(line) && (!isReturn(g) || /Welcome back/.test(line)), { g, line });
   },
+  'coming back under a restriction': (k, ok) => {
+    const now = k.at(0, k.int(8, 21)), S = away(k, now), [name, put, ownChoice] = k.pick(HELD); put(S, now, k); // ownChoice: training is open if she asks for it, but nothing brings it up
+    // 28 Dec 2026: every screen is asked for every reason. Until now those with ownChoice were asked only about the way-back
+    // cards, which is how "One session this week" to someone waiting for a person was missed.
+    const was = JSON.stringify(S), said = invites(S, now);
+    ok('nothing on any surface invites them to train', said.length === 0, { name, said });
+    ok('and nothing in their record changes', JSON.stringify(S) === was, name);
+    const low = lowMood(S, now, k); ok('a low mood is offered support, live and offline', low.every(t => /QK/.test(t)), { name, low });
+    const got = askWorkout(S, now), stop = safetyHold(activityGate(S, { now }));
+    ok('a workout they ask for is given, unless a safety hold applies', ownChoice ? !stop && got : stop ? !got : got, { name, stop: stop?.reason, got });
+  },
+  'coming back with nothing in the way': (k, ok) => {
+    const now = k.at(0, k.int(8, 21)), S = away(k, now), r = BR.returnNow(S, now), home = [r.owner === 'barrier', r.owner === 'comeback', followUps(S, { now, returnOwned: r.quiet }).some(f => f.kind === 'missed')].filter(Boolean).length;
+    ok('exactly one optional next step, never two', home === 1 && !!r.owner, { owner: r.owner, home });
+    if (r.owner === 'barrier') { const w = BR.welcomeBack(S, now); BR.welcomed(S, w.last); const a = BR.returnNow(S, now + k.int(1, 5) * H); ok('answered once: nothing asks again for the same gap', a.owner === null && a.quiet); }
+    ok('no make-up work', !/make up|catch up|double|you missed|you're behind|fall(en)? behind/i.test(`${r.card?.title} ${r.card?.text}`), r.card);
+  },
+  'repeated unanswered questions': (k, ok) => {
+    const S = { ownerUid: 'u1', profile: { startedAt: k.at(-90, 9) } }, tz = k.pick([undefined, 'Asia/Dubai', 'Asia/Karachi', 'UTC']); let last = null, seen = 0;
+    for (let d = 0; d < 60; d++) for (let v = 0; v < k.int(1, 3); v++) { const t = k.at(d, 9 + v * 3), surface = k.pick(['home_wins', 'board']); if (!US.canAsk(S, surface, { now: t, tz }).ok) continue;
+      if (k.pick([true, false])) continue; // drawn, never really in view
+      US.feedbackShown(S, surface, { now: t, tz }); if (last === null || EV.keyOf(t, tz) !== EV.keyOf(last, tz)) { ok('at least 14 days between two questions they saw', last === null || (Date.parse(EV.keyOf(t, tz)) - Date.parse(EV.keyOf(last, tz))) / DAY >= 14, last && [EV.keyOf(last, tz), EV.keyOf(t, tz)]); last = t; seen++; } }
+    const o = US.feedbackOutcomes(S, { now: k.at(60, 9) }); ok('silence stays unanswered', o.unanswered === seen && !o.yes && !o.no, { o, seen });
+    ok('another account on the phone is asked on its own terms', US.canAsk({ ...S, ownerUid: 'u2' }, 'home_wins', { now: k.at(60, 9) }).why !== 'asked recently');
+  },
+  'invalid weekly credit': (k, ok) => {
+    const now = k.at(0, 21), wk = [], good = new Set(); let id = 0;
+    for (let d = 0; d < 7; d++) { const t = k.at(-d, k.int(7, 19)); if (M.weekKey(t) !== M.weekKey(now)) break; for (let j = 0; j < k.int(0, 2); j++) { const bad = k.pick(BAD_SET), w = `w${id++}`; wk.push(k.set(t + j * 60e3, w, key(t), { kg: 40, ...bad })); if (!Object.keys(bad).length) good.add(key(t)); } }
+    const opps = wk.filter(() => k.int(0, 5) === 0).map(s => k.opp(s.workoutId, s.workoutDay, k.pick(['deleted', 'safety-stop']), s.at + H)), gone = new Set(opps.map(o => o.workoutId));
+    const truth = new Set(wk.filter(s => good.has(s.workoutDay) && !gone.has(s.workoutId) && !BAD_SET.some(b => Object.keys(b).length && Object.entries(b).every(([a, v]) => s[a] === v))).map(s => s.workoutDay)).size;
+    const S = { profile: { weeklyGoal: 3 }, sessions: wk, opportunities: opps }, done = M.weekStatus(S, now).done, score = +(/^(\d+) of/.exec(workoutScore(S, now).why)?.[1] ?? 0);
+    ok('the week counts only real work', done === truth, { done, truth });
+    ok('the Scorecard says the same', score === truth || !wk.length, { score, truth });
+    ok('order of arrival changes nothing', M.weekStatus({ ...S, sessions: [...wk].reverse(), opportunities: [...opps].reverse() }, now).done === done);
+  },
   'graduation and voluntary exit': (k, ok) => {
     const now = k.at(9, 12), t = k.at(1, 9), p = k.plan('kneeOA', k.at(-30, 9), [{ at: t, during: 1 }], { endedAt: k.at(2, 9), discharge: k.pick([{ at: k.at(2, 9) }, null]) }), S = { profile: {}, rehab: { active: null, history: [p] }, measure: { milestones: { first_start: k.at(0, 9) } } };
     ok('leaving or finishing keeps the credit already earned and adds none', rehabTimes(S, now).join() === String(t) && US.cohortMember(S, { now }).firstActionAt === t);
@@ -140,6 +190,55 @@ function finishing(c, now, k, o = {}) {
   return k.plan(c.id, now - 80 * DAY, [3, 2, 1].map(d => ({ at: now - d * DAY, during: 1, after: 1, nextMorning: 0 })), { phase: ph, phaseStartedAt: now - 60 * DAY, selfChecks: c.phases[ph].criteria.filter(x => x.type === 'selfCheck').map(x => ({ at: now - DAY, id: x.id, ok: true, yes: true, answer: 'yes', value: true })), strength: tests.map(test => ({ at: now - DAY, test, L: 20, R: 20 })),
     tests: c.phases[ph].criteria.filter(x => x.type === 'lsi').map(x => ({ at: now - DAY, test: x.test, L: 60, R: 60, method: 'sensor' })), finishApproval: { phase: ph, at: now - H, by: 'Synthetic physio' }, ...o });
 }
+const BAD_SET = [{}, {}, {}, { aborted: true }, { preview: true }, { type: 'W' }, { reps: 0 }, { deleted: true }, { demo: true }, { draft: true }];
+/** Someone who trained, then stopped for one to twelve weeks. About 7 in 10 are women, as in the app's own audience. */
+function away(k, now) {
+  const gap = k.pick([k.int(7, 20), k.int(21, 90)]), sessions = [];
+  for (let i = 0; i < k.int(3, 12); i++) { const t = k.at(-gap - i * 2, k.int(7, 20)); sessions.push(k.set(t, `a${i}`, key(t), { kg: k.int(10, 80) })); }
+  return { ownerUid: 'u1', profile: { sex: k.int(1, 10) <= 7 ? 'female' : 'male', age: k.int(13, 70), weeklyGoal: 3, startedAt: k.at(-200, 9) }, plan: { days: [1, 3, 5], setAt: k.at(-200, 9) }, program: { id: 'p' }, sessions, prefs: k.pick([{}, {}, { askNone: true }]) };
+}
+/** Every reason nothing may invite them to train today. */
+const HELD = [
+  ['stopped for safety', (S, now, k) => { S.rehab = { active: k.plan('ankleSprain', now - 20 * DAY, [], { paused: { where: 'Session stopped', at: now - k.int(1, 48) * H } }) }; }],
+  ['warning sign in rehab', (S, now, k) => { S.rehab = { active: k.plan('kneeOA', now - 20 * DAY, [], { paused: { where: 'Red flag', at: now - k.int(1, 48) * H } }) }; }],
+  ['ill today', (S, now) => { S.dayBrain = { days: { [key(now)]: { ill: true } } }; }],
+  ['chose rest', (S, now) => { S.dayBrain = { days: { [key(now)]: { set: { intensity: 'rest' } } } }; }],
+  ['hold day', (S, now) => { S.holdDays = [key(now)]; }],
+  ['chosen break', (S, now, k) => setPause(S, { kind: 'pause', from: key(now - k.int(0, 5) * DAY), now })],
+  ['finished by choice', (S, now) => setPause(S, { kind: 'finished', now })],
+  ['membership paused', S => { S.membership = { status: 'paused', source: 'billing' }; }, true],
+  ['membership ended', (S, now, k) => { S.membership = { status: k.pick(['cancelled', 'ended']), source: 'billing' }; }, true],
+  ['left the service', (S, now, k) => { S.serviceExit = { at: now - k.int(1, 60) * DAY }; }, true],
+  ['just listen', (S, now) => { S.prefs = { ...S.prefs, listenUntil: now + H }; }, true],
+  ['waiting for a person', (S, now) => { S.mindShare = { at: now - H, answer: 'struggling' }; }, true],
+];
+/** What the app's own suggestion makers would say about training, as text (empty: nothing). */
+function invites(S, now) {
+  const g = activityGate(S, { now }), r = BR.returnNow(S, now), rep = buildReport(S, lastWeekStart(now), { now }), out = [];
+  const add = (where, x) => { if (x) out.push(`${where}: ${typeof x === 'string' ? x : x.line || x.title || 'shown'}`.slice(0, 160)); };
+  add('home', M.comeback(S, now)); add('training', BR.welcomeBack(S, now)); add('barrier', BR.due(S, now)); add('fit', BR.fitCheck(S, now)); add('owner', r.owner);
+  add('follow-up', followUps(S, { now, returnOwned: r.quiet }).find(f => f.kind === 'missed'));
+  const push = /one (small |short )?session|10 minute|\d+-minute session|more training day|train \d|jump(ing)? back|still fit|do (that|those)|behind|sessions? to go|today is one|training helps|every workout|today's session|keeps? the habit|momentum|show up|ek session|steps on|10-minute walk|lighter session|easy run|stretch or pilates/i;
+  const off = !!M.returnHold(S, now, { gate: g }), sc = allScores(S, now), m = mondayMoment(rep), week = { done: 0, goal: 3, held: off }, at = new Date(now);
+  const day = i => todayKey(now - i * DAY), T = { ...S, readiness: [0, 1, 2].map(i => ({ at: now - i * DAY, sleepH: 5 })), food: { ...(S.food || {}), steps: Object.fromEntries(Array.from({ length: 17 }, (_, i) => [day(i + 1), i < 3 ? 1500 : 8000])) } };
+  const care = careFollowUps(T, { now, done: {} }).filter(f => /nights|steps/.test(f.kind)).map(f => `${f.text} ${f.actions.map(x => x.label).join(' ')}`).join(' ');
+  const extras = alsoPlan({ ...S.profile, also: ['fitness', 'mobility', 'mind'] }, S, now).today.filter(t => t.id !== 'mind').map(t => `${t.title}. ${t.sub}`).join(' ');
+  const notes = coachNotes({ now: at, week, mind: { stress: 9, sleep: 3, at: now }, checkins: [1, 2].map(i => ({ at: now - i * DAY, sleep: 'bad' })) }).map(x => x.text).join(' ');
+  for (const [where, text] of [['week', M.weekStatus(S, now).text], ['report', [rep.focus, ...rep.wins].join(' ')], ['Monday card', `${m.win} ${m.focus}`], ['assistant', `${corrections({ now: at, week }).join(' ')} ${answer('check', { now: at, week }).reply}`], ['notes', notes], ['care card', care], ['Also today', extras],
+    ['Scorecard', `${sc.workout.fix} ${sc.activity.fix} ${sc.health.fix}`], ['board', weekScore(S, null, now, { rule: 'v2' }).suggestions.map(t => t.text).filter(t => /train|steps/i.test(t)).join(' ')], ...lowMood(S, now).map(t => ['chat', t])]) if (push.test(text)) add(where, text);
+  const R = { ...S, profile: { ...S.profile, remind: true }, plan: { ...S.plan, days: [0, 1, 2, 3, 4, 5, 6], time: '18:00' }, prog: { remindSince: now } }, skip = d => !!M.returnHold(S, d.getTime()), noon = new Date(now); noon.setHours(17, 45, 0, 0);
+  if (skip(noon) && trainAlertNow(R, { now: noon.getTime(), skip })) add('alert', 'Time to train');
+  if (trainSchedule(R, { now, skip }).some(r => M.returnHold(S, r.at))) add('reminder', 'planned on a held day');
+  return out;
+}
+/** What a low mood is answered with, as js/chatui.js asks for it (live and offline). */
+function lowMood(S, now, k) {
+  const g = activityGate(S, { now }), o = { held: g.exercise ? '' : g.text, quiet: !!M.returnHold(S, now, { gate: g }), age: S.profile.age, sex: S.profile.sex };
+  return (k ? [k.pick(LOWS)] : LOWS).flatMap(t => [motivateReply(t, o)?.body || '', offlineReply(t, o).body]);
+}
+const LOWS = ['I have no motivation', 'no results at all', 'I feel lazy', 'motivation nahi hai', 'I want to give up'];
+/** They ask the assistant for today's workout: is one given? */
+const askWorkout = (S, now) => /Squat/.test(answer('workout', { now: new Date(now), stop: safetyHold(activityGate(S, { now })), workout: { name: 'Leg day', items: ['Squat 3 x 8'], minutes: 40, rest: false } }).reply);
 const NAMES = Object.keys(FAMILIES);
 export function run({ count = 1000, seed = 20261225, from = 0 } = {}) {
   const out = { count, seed, checks: 0, skipped: 0, failed: 0, families: Object.fromEntries(NAMES.map(n => [n, { scenarios: 0, checks: 0, failed: 0, examples: [] }])) };

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import * as BP from '../js/bloodsplan.js';
+import * as BP from './helpers/bloods-off.mjs'; // js/bloodsplan.js with the blood switch off, the state these checks describe (27 Dec 2026); on: tests/bloods-switch.test.mjs
 import * as B from '../js/bloods.js';
 import {decideToday} from '../js/brain-today.js';
 const now=+new Date('2026-12-12T08:00:00');

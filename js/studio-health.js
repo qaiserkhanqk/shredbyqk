@@ -68,7 +68,7 @@ function wire(box, ctx) {
   // A shortcut to a classic control that is hidden or gated right now is hidden too: the panel never reveals it.
   box.querySelectorAll('[data-stfocus]').forEach(b => { const t = ctx.doc.querySelector(b.dataset.stfocus); b.hidden = !t || t.closest('[hidden]') != null; });
   box.querySelectorAll('[data-stgo]').forEach(b => { b.onclick = () => ctx.tab(b.dataset.stgo); });
-  box.querySelectorAll('[data-stfocus]').forEach(b => { b.onclick = () => { const t = ctx.doc.querySelector(b.dataset.stfocus); if (!t) return; if (t.tagName === 'DETAILS') t.open = true; t.scrollIntoView?.({ block: 'start', behavior: 'smooth' }); (t.matches('button, a, input, select, textarea, summary, [tabindex]') ? t : t.querySelector('button, a, input, select, summary, [tabindex]'))?.focus?.({ preventScroll: true }); if (b.dataset.stclick) ctx.doc.querySelector(b.dataset.stclick)?.click(); }; });
+  box.querySelectorAll('[data-stfocus]').forEach(b => { b.onclick = () => { const t = ctx.doc.querySelector(b.dataset.stfocus); if (!t) return; for (let d = t.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true; /* 28 Dec 2026: a control inside a closed fold was scrolled to and never seen */ t.scrollIntoView?.({ block: 'start', behavior: 'smooth' }); (t.matches('button, a, input, select, textarea, summary, [tabindex]') ? t : t.querySelector('button, a, input, select, summary, [tabindex]'))?.focus?.({ preventScroll: true }); if (b.dataset.stclick) ctx.doc.querySelector(b.dataset.stclick)?.click(); }; });
 }
 const addPlayer = (host, opts) => { const p = mountPlayer(host, opts); players.push(p); return p; };
 // A panel is about to be redrawn: stop the 4D views inside it first (none is left running off-screen).
@@ -101,8 +101,7 @@ function rehabPage(box, ctx, again) {
   clearPlayers(box);
   const p = ctx.S.rehab?.active, cond = p && COND[p.cond];
   if (!p || !cond) {
-    box.innerHTML = `<div class="st-card st-empty" data-st="rehab-empty"><p class="st-note">No rehab plan yet. A plan starts with a few safety questions; nothing is set up until you choose.</p>
-      <button type="button" class="st-cta" data-stfocus="#rehabStart">Start a rehab programme</button></div>`;
+    box.innerHTML = ''; // the page's own first line says it: a safety check, a few questions, then the plan
     return wire(box, ctx);
   }
   // 21 Dec 2026 (QK 4.7 brief B1-5): controls, readings and history belong to this plan's region only. Before, a
@@ -289,8 +288,7 @@ function bloodsPage(box, ctx) {
   if (bloodsMinor(ctx.S.profile)) { box.innerHTML = `${alertsHTML(ctx.S, { now: ctx.now, where: 'studio', values: true })}<div class="st-card" data-st="bloods-minor"><p class="st-note">${esc(MINOR_SHORT)}</p></div>`; return wire(box, ctx); }
   const S = ctx.S, body = D.bloodBody(S.longevity?.bloods || [], { now: ctx.now, sex: S.profile?.sex });
   if (!body.total) {
-    box.innerHTML = `${alertsHTML(S, { now: ctx.now, where: 'studio', values: false })}<div class="st-card st-empty" data-st="bloods-empty"><p class="st-note">No blood results saved yet. Add a lab report or type the results in; nothing is read until you confirm each one.</p>
-      <button type="button" class="st-cta" data-stfocus="#lgBloods">Add blood results</button></div>
+    box.innerHTML = `${alertsHTML(S, { now: ctx.now, where: 'studio', values: false })}<p class="st-note" data-st="bloods-empty">Nothing is read until you confirm each result.</p>
       ${body.unreadable.length ? unreadableHTML(body.unreadable) : ''}`;
     return wire(box, ctx);
   }
@@ -372,13 +370,16 @@ function longevityPage(box) { box.innerHTML = ''; }
 // 20 Dec 2026 (area gaps): thirteen of these screens now have a Studio card of their own (hero, one action, empty state,
 // the §10 boundary) from js/studio-gaps-data.js. Brain check keeps its summary line.
 const SUMMARY = {
-  braincheck: S => ({ lines: [lastOf((S.brainCheck?.mood || []).map(m => m.at), 'Last mood questions'), lastOf((S.brainCheck?.speed || []).map(m => m.at), 'Last speed task')], note: 'A task you leave part-way is not saved and stays unfinished. Results describe this check only; they are not a medical finding.', act: ['Start a check', '#bcCheck'] }),
+  braincheck: S => ({ any: !!(S.brainCheck?.mood?.length || S.brainCheck?.speed?.length), lines: [lastOf((S.brainCheck?.mood || []).map(m => m.at), 'Last mood questions'), lastOf((S.brainCheck?.speed || []).map(m => m.at), 'Last speed task')], note: 'A task you leave part-way is not saved and stays unfinished. Results describe this check only; they are not a medical finding.', act: ['Start a check', '#bcCheck'] }),
 };
 function lastOf(ats, label) { const a = ats.filter(Number.isFinite); return a.length ? `${label}: ${fmtAt(Math.max(...a))}` : `${label}: none yet`; }
 const PAGES = {
   rehab: rehabPage, brain: brainPage, bloods: bloodsPage, longevity: longevityPage,
   summary(box, ctx) {
     const c = G.routeCard(ctx.id, ctx.S, ctx.now);
+    // 27 Dec 2026 (QK: "way too crowded", every screen): with nothing saved yet this card asked for the same thing as the page
+    // under it. Then only its boundary line stays. Skin, hair and scalp keep the card: another build is redoing those screens.
+    if (c && (c.empty || c.quiet) && !/^(skin|hair|scalp)/.test(ctx.id)) { box.innerHTML = ctx.id === 'fitage' ? '' /* the page's first line is the same sentence */ : `<p class="st-note" data-st="gap-note" data-empty="true">${esc(c.note)}</p>`; return; }
     if (c) {
       const act = c.act ? `<button type="button" class="st-cta" data-st="gap-act" data-stfocus="${esc(c.act.sel)}"${c.act.click ? ` data-stclick="${esc(c.act.click === true ? c.act.sel : c.act.click)}"` : ''}>${esc(c.act.label)}</button>` : '';
       box.innerHTML = `<section class="st-card st-summary st-gap" data-st="gap-hero" data-empty="${c.empty ? 'true' : 'false'}"${c.unmatched ? ' data-unmatched="true"' : ''}>
@@ -387,7 +388,8 @@ const PAGES = {
       wire(box, ctx); return;
     }
     const f = SUMMARY[ctx.id]; if (!f) { box.innerHTML = ''; return; }
-    const s = f(ctx.S, ctx.now), sel = s.act && (s.act[1].split(',').map(x => x.trim()).find(x => ctx.doc.querySelector(x)) || s.act[1].split(',')[0]);
+    const s = f(ctx.S, ctx.now); if (!s.any) { box.innerHTML = `<p class="st-note">${esc(s.note)}</p>`; return; }
+    const sel = s.act && (s.act[1].split(',').map(x => x.trim()).find(x => ctx.doc.querySelector(x)) || s.act[1].split(',')[0]);
     box.innerHTML = `<div class="st-card st-summary" data-st="summary">${s.lines.filter(Boolean).map(l => `<p class="st-sub">${l}</p>`).join('')}
       ${s.act ? `<button type="button" class="st-cta" data-stfocus="${esc(sel)}">${esc(s.act[0])}</button>` : ''}<p class="st-note">${esc(s.note)}</p></div>`;
     wire(box, ctx);

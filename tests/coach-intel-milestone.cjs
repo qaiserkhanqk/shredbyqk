@@ -106,10 +106,10 @@ const store = p => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1
     const d = await store(p);
     check('declined: removed, only its key kept so it is not suggested again', !(await p.$('[data-rec="mh-seed"]')) && d.remember.rejected.includes('thursday-late') && !JSON.stringify(d).includes('Saturday might suit'));
     await shot(p, '09-suggestion-declined.png', '#rememberCard');
-    // Membership in two taps from anywhere: Me, then Membership.
+    // Membership from anywhere: Me, Settings, Membership.
     await p.evaluate(() => document.querySelector('.tabs [data-tab="food"]').click()); await p.waitForTimeout(250);
-    await p.click('#meBtn'); await p.waitForTimeout(350); await p.click('#toMembership'); await p.waitForTimeout(400);
-    check('Membership is two taps away (Me → Membership)', await p.evaluate(() => document.getElementById('memberCard').open && !!document.getElementById('memberView')));
+    await p.click('#meBtn'); await p.waitForTimeout(350); await p.click('#toSettings'); await p.click('#memberCard > summary'); await p.waitForTimeout(400);
+    /* 27 Dec 2026, deliberate (QK: "way too crowded"): the link at the top of Me went; Membership is a row in Settings */ check('Membership is reached from Me → Settings → Membership', await p.evaluate(() => document.getElementById('memberCard').open && !!document.getElementById('memberView')));
     const MA = await text(p, '#memberView');
     check('no billing integration: the honest line', MA === "Membership details aren't available in the app yet. Ask QK.", MA);
     await p.click('[data-checkin="monthly"]'); await p.waitForTimeout(250);
@@ -121,7 +121,7 @@ const store = p => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1
     const B = await client(b, 'fixture-membership', FIXTURE); all.push(B); const q = B.p;
     await q.click('#talkBtn'); await q.waitForTimeout(300); await q.click('[data-tmode="person"]'); await q.waitForTimeout(200);
     const talkPersonB = (await text(q, '#talkModes'));
-    await q.click('#meBtn'); await q.waitForTimeout(350); await q.click('#toMembership'); await q.waitForTimeout(400);
+    await q.click('#meBtn'); await q.waitForTimeout(350); await q.click('#toSettings'); await q.click('#memberCard > summary'); await q.waitForTimeout(400);
     const MB = await text(q, '#memberView');
     check('fixture membership: name, exact price and currency from the entitlement source', /Monthly coaching \(test fixture\)/.test(MB) && /AED 600\.00 a month/.test(MB) && /1 of 4 used/.test(MB), MB);
     await q.click('[data-checkin="weekly"]'); await q.waitForTimeout(250);

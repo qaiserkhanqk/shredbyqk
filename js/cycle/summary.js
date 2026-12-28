@@ -10,6 +10,7 @@ import { pregnantSpans } from './checkins.js';
 import * as M from './model.js';
 import { isDate, diffDays } from './dates.js';
 import { doctorChecks, doctorChecksLines } from './doctorchecks.js';
+import { scoreLines } from './symptom-score.js';
 import { FLUIDS_QUESTION, HELP_NOW } from './pregnancy.js';
 
 export const SUMMARY_MONTHS = [3, 6, 12, 24];
@@ -56,7 +57,7 @@ export function clinicianSummary(s, { today, months = 12 } = {}) {
     spottingDays: days.filter(([, d]) => d.bleeding === 'spotting').length,
     flow, painImpact, keepFluids,
     doctorChecks: { applicable: dc.applicable, why: dc.why, from: dc.lookback.from, to: dc.lookback.to, checks: dc.checks.map(c => ({ id: c.id, seen: c.seen })) },
-    symptoms,
+    symptoms, symptomCheck: scoreLines(s, from, today),
     situations: Object.keys(s.situation || {}).filter(k => s.situation[k] && M.SITUATIONS[k]).map(k => ({ key: k, label: M.SITUATIONS[k].label, marked: marked(k) })),
     lhTests: s.consent.lhTests ? days.filter(([, d]) => d.lh).map(([date, d]) => ({ date, result: d.lh, label: M.LH_RESULTS[d.lh] })).sort((a, b) => a.date.localeCompare(b.date)) : null,
   };
@@ -90,6 +91,7 @@ export function summaryText(x) {
     ...(!x.doctorChecks.applicable ? [`  Not checked. ${x.doctorChecks.why || ''}`.trimEnd()] : x.doctorChecks.checks.length ? doctorChecksLines(x.doctorChecks) : ['  None of the checks were met in these logs. That does not rule anything out.']));
   if (x.symptoms.length) L.push('', 'Symptoms (only the categories switched on; counts are days with that entry)',
     ...x.symptoms.map(c => `  ${c.label}: ${plural(c.daysLogged, 'day')} logged${c.counts.length ? `: ${c.counts.map(v => `${v.label.toLowerCase()} ${v.days}`).join(', ')}` : ''}`));
+  if (x.symptomCheck?.length) L.push(...x.symptomCheck);
   if (x.situations.length) L.push('', 'Situations marked', ...x.situations.map(v => `  ${v.label}${v.marked ? ` (marked ${v.marked})` : ''}`));
   if (x.lhTests) L.push('', 'Ovulation test (LH) results, as recorded (not interpreted)',
     ...(x.lhTests.length ? x.lhTests.map(r => `  ${r.date}: ${r.label}`) : ['  None recorded in this time.']));

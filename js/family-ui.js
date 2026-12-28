@@ -3,8 +3,11 @@
 // 5/5 work (family)): "Use this for my tips" (general-advice emphasis) and "Share with my coach" (condition names only).
 import { usableLog } from './bloods.js';
 import * as F from './family.js';
+import { familyModel, startOff } from './share-report.js';
+import { panelHTML, onTick, sharePDF } from './share-report-ui.js';
 
 let X = null, open = false, preview = false; // preview: the coach-share preview is open
+let page = null; // the open "One page for your doctor" preview: { model, off }
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const opts = list => list.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');
@@ -39,8 +42,21 @@ function syncForm() {
   $('#famSexF').hidden = !(k === 'heart' && ['child', 'grandparent', 'other', 'unknown'].includes(who));
 }
 
+// One page for the member's own doctor (27 Dec 2026): only what was entered, by relation, and the member sends it.
+function pageModel(S) {
+  const h = F.history(S); if (h.status !== 'reported') return null;
+  const groups = F.CONDITIONS.map(c => ({ id: c.k, title: c.label, lines: h.rows.filter(r => r.k === c.k).map(r => F.describe(r).replace(`: ${c.label}`, '') + (r.sex ? `, ${r.sex}` : '')) }));
+  return familyModel(groups, { name: S.profile?.name });
+}
 export function initFamily(x) {
   X = x;
+  document.addEventListener('click', e => {
+    const t = e.target.closest?.('#famRoot [data-fampage],#famPage [data-srgo],#famPage [data-srclose]'); if (!t || !F.isAdult(X.S)) return;
+    if (t.dataset.srgo != null) { if (page) sharePDF(page.model, page.off, { toast: m => X.toast?.(m), done: () => { page = null; renderFamily(); } }); return; }
+    const m = t.dataset.fampage != null ? pageModel(X.S) : null; page = m && { model: m, off: startOff(m) };
+    renderFamily(); (page ? $('#famPage') : $('#famRoot [data-fampage]'))?.focus({ preventScroll: true });
+  });
+  document.addEventListener('change', e => { const t = e.target.closest?.('#famPage [data-srsec]'); if (t && page) onTick(t, page.model, page.off); });
   document.addEventListener('change', e => {
     if (e.target.closest?.('#famForm') && ['famK', 'famWho'].includes(e.target.id)) return syncForm();
     const t = e.target.closest?.('#famRoot [data-famuse]'); if (!t) return;
@@ -116,6 +132,8 @@ export function renderFamily() {
     return;
   }
   const h = F.history(S), bloods = usableLog(S.longevity?.bloods || []).map(b => ({ id: b.id, at: b.at })), todo = F.doctorList(S, { bloods }); // saved results, with their dates
+  if (page) { const m = pageModel(S); page = m && { model: m, off: page.off }; } // a relative added or removed shows in the preview at once
+  const paper = h.status !== 'reported' ? '' : page ? panelHTML(page.model, page.off, { id: 'famPage' }) : '<button type="button" class="ghost full" data-fampage>One page for your doctor</button>';
   const intro = `<div class="card stack" id="famIntro">
     <p style="margin:0">Some conditions run in families. Note the ones in your close blood relatives (parents, brothers and sisters, children, grandparents) and you get a short list to mention to your doctor.</p>
     <p class="muted small" style="margin:0">Optional. Stays on this phone, and in any backup file you download yourself. Not sent to your coach or the AI, and it does not change your training or food plan, unless you switch one of those on yourself further down this page.</p>
@@ -158,6 +176,6 @@ export function renderFamily() {
       <p class="muted small" style="margin:0">${esc(F.EMPHASIS_NOTE)}</p>
     </div>${shareHTML(S)}` : '';
   const forget = S.family ? '<p style="margin:0"><button type="button" class="linkbtn del" data-famforget>Delete my family history</button></p>' : '';
-  root.innerHTML = intro + body + (open ? formHTML(h.status !== 'reported') : '') + doctor + asks + tips + forget;
+  root.innerHTML = intro + body + (open ? formHTML(h.status !== 'reported') : '') + doctor + paper + asks + tips + forget;
   if (open) syncForm();
 }

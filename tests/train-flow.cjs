@@ -31,7 +31,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);
 
   check('Training: one workout card with Start, no exercise fold on it', await vis('#nextCard') && /Start/.test(await text('#nextBtn')) && !(await vis('#todayDetails')) && !(await vis('#qkPlan')));
-  check('Training: the programme is one line, not the list of every session', await vis('#progLine') && /sessions this week/.test(await text('#progLine')) && !(await vis('#train .hero-day')));
+  check('Training: the programme is one line, not the list of every session', await vis('#progLine') && /\d of \d this week/.test(await text('#progLine')) && !(await vis('#train .hero-day')));
   { // UX sweep 2026-12-05: on a rest day in the calendar the line said "today: Day A". It says "next:" then.
     const rest = await p.evaluate(() => !!document.querySelector('#trainCal .tcal-d.now.rest')), line = await text('#progLine');
     // 27 Dec 2026, deliberate (QK: simplify Training): the line no longer names a session; the card above does. So it can never disagree.
@@ -177,7 +177,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.program.blockStart = Date.now() - 22 * 864e5; S.sessions.forEach(x => { x.at -= 2 * 864e5; }); S.program.log = []; delete S.wl; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
   await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(400);
   await shot('training');
-  check('week 4 of the month: the programme line says deload', /week 4 of 4 · deload/i.test(await text('#progLine')), await text('#progLine'));
+  // 27 Dec 2026, deliberate (QK: simplify Training): "easy week" for deload, and the line gives one count, "0 of 2 this week".
+  check('week 4 of the month: the programme line says it is an easy week', /week 4 of 4 · easy week/i.test(await text('#progLine')), await text('#progLine'));
   await tap('#nextBtn');
   check('…and the plan says why: deload week, fewer sets', /Deload week, the last week of the month: fewer sets/.test(await text('#rsheetBody')), (await text('#rsheetBody')).slice(0, 400));
   await tap('#rsheetBack');
@@ -403,7 +404,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
     await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')); S.profile.weeklyGoal = 2; delete S.commit; S.program.days = 4; S.program.log = []; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
     await p.reload(); await p.waitForTimeout(700); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(500);
     const line = await text('#progLine');
-    check('#23 Training counts the days the client chose ("0 of 2"), the programme\'s extra days as optional', /0 of 2 sessions this week · 2 optional/.test(line), line);
+    check('#23 Training counts the days the client chose ("0 of 2"), never the programme\'s four', /0 of 2 this week/.test(line), line);
     await tap('#progLine');
     check('#23 …the week sheet marks the extra sessions "Optional" and shows 2 dots', (await text('#rsheet .hero-days')).includes('Optional') && (await p.$$('#rsheet .wk-dots i')).length === 2, await text('#rsheet .wk-row'));
     await tap('#rsheetBack');

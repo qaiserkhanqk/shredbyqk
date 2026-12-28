@@ -76,6 +76,7 @@ export function stopAudio() { audioStop?.(); audioStop = null; }
 const ov = () => $('#brainPlay');
 function openOverlay(title, html) {
   ov().hidden = false;
+  if (run) title = `${Math.min(run.i + 1, run.ids.length)} of ${run.ids.length} · ${title}`;
   // A back button like every other test screen (QK, 2026-12-09: "the reaction test has no back button"),
   // named after the screen it returns to.
   const under = document.querySelector('.screen.on')?.id, to = under === 'brain' ? 'Mind' : /^(quran|reader)/.test(under || '') ? 'Quran' : 'Back';
@@ -85,8 +86,54 @@ function openOverlay(title, html) {
   $('#bpHelp').onclick = () => { closeOverlay(); ctx.go?.('help'); };
 }
 let overlayCleanup = null;
-function closeOverlay() { overlayCleanup?.(); overlayCleanup = null; stopAudio(); ov().hidden = true; ov().innerHTML = ''; renderBrain(); if ($('#quran')?.classList.contains('on')) renderQuran(); }
+function closeOverlay() { run = null; clearTimeout(runT); overlayCleanup?.(); overlayCleanup = null; stopAudio(); ov().hidden = true; ov().innerHTML = ''; renderBrain(); if ($('#quran')?.classList.contains('on')) renderQuran(); }
 const body = () => $('#bpBody');
+
+/* ---------- Three short games from one Start (27 Dec 2026; the choice and the words are in js/brain.js RUN) ----------
+   Each game is the same game with its own scoring and saving. In a run, runNext() is called right after a game has
+   saved its result: it takes that record and opens the next game in place of the game's own result page. Leaving at any
+   time (Back, Help now) ends the run; what was finished is already saved. */
+let run = null, runT = null; // { ids, i, results, before }
+const RUN_START = { grid: ['#mgGo', 'click'], clash: ['#ccGo', 'click'], lights: ['#loPad', 'pointerdown'], batak: ['#bkGo', 'click'], track: ['#tkGo', 'click'], gonogo: ['#gnPad', 'pointerdown'], choice: ['#crGo', 'click'], edge: ['#egGo', 'click'], timing: ['#ttPad', 'pointerdown'] };
+const RUN_GAMES = { grid: () => startGrid(), clash: () => startClash(), lights: () => startLights(), batak: () => startBatak(), track: () => startTrack(), gonogo: () => startGoNoGo(), choice: () => startChoice(), edge: () => startEdge(), timing: () => startTiming() };
+function startRun() {
+  run = { ids: B.runPicks(ctx.S, Date.now()).map(g => g.id), i: 0, results: [], before: [...brain().games] };
+  openRunGame(true);
+}
+/** Opens the run's current game. The first, and any game new to this person, waits for their tap; the others start by themselves. */
+function openRunGame(first = false) {
+  clearTimeout(runT); overlayCleanup?.(); overlayCleanup = null;
+  const mine = run, id = run.ids[run.i];
+  RUN_GAMES[id]();
+  if (first || !B.playedBefore(mine.before, id)) return;
+  const [sel, type] = RUN_START[id], el = $(sel), clock = $('#bpClock'), end = Date.now() + B.RUN.readMs;
+  let started = false; el.addEventListener(type, () => { started = true; clearTimeout(runT); }, { once: true, capture: true });
+  const tick = () => {
+    if (started || run !== mine || !el.isConnected) return;
+    if (document.hidden) { clock.textContent = ''; return; } // away from the app: it waits for a tap
+    const left = end - Date.now();
+    if (left <= 0) { clock.textContent = ''; return void el.dispatchEvent(new Event(type, { bubbles: true, cancelable: true })); }
+    clock.textContent = `Starts in ${Math.ceil(left / 1000)}`; runT = setTimeout(tick, 200);
+  };
+  tick();
+}
+/** After a game has saved. True when a run is on: the caller then leaves its own result page out. */
+function runNext(id) {
+  if (!run || run.ids[run.i] !== id) return false;
+  const mine = run, rec = brain().games.at(-1); mine.results.push(rec); mine.i++;
+  const last = mine.i >= mine.ids.length, line = B.runLine(rec, mine.before);
+  overlayCleanup?.(); overlayCleanup = null; $('#bpClock').textContent = '';
+  body().innerHTML = `<div class="stack" role="status"><h2 class="display h2" style="margin:0">${esc(line.value)}</h2><p class="muted" style="margin:0">${esc(line.name)}</p></div>`;
+  runT = setTimeout(() => { if (run === mine) last ? finishRun() : openRunGame(); }, B.RUN.pauseMs);
+  return true;
+}
+function finishRun() {
+  const lines = run.results.map(r => B.runLine(r, run.before)); run = null;
+  openOverlay('Three short games', `<div class="stack" id="runDone" role="status"><h2 class="display h2" style="margin:0">All three done</h2>
+    <div class="kv">${lines.map(l => `<span>${esc(l.name)}${l.best ? ' <small class="muted">· new best</small>' : ''}</span><span class="num">${esc(l.value)}</span>`).join('')}</div></div>
+    <button class="cta" type="button" id="runFin">Done</button>`);
+  $('#runFin').onclick = closeOverlay;
+}
 
 let quranAsked = false;
 export function initBrain(c) {
@@ -98,7 +145,7 @@ export function initBrain(c) {
       pvt: startPvt, gonogo: startGoNoGo, choice: startChoice, edge: startEdge, timing: startTiming, nback: startNback, worry: openWorryTime, ground: openGrounding, gratitude: openGratitude, journal: () => openJournal(a.dataset.jprompt), imagery: () => openImagery(arg), drills: openDrills, readplay: openReadPlay, order: () => startOrder(arg), lesson: () => openLesson(arg), recall: () => openRecall(arg),
       review: startReview, learn: () => startLearn(arg), set: () => { openSet = arg; getSet(arg).then(() => ctx.go('quran')).catch(() => ctx.toast('Couldn\'t load that surah. Check your connection.')); }, sets: () => { openSet = null; renderQuran(); },
       listen: () => listenSet(arg), play: () => { const [sid, n] = arg.split('-'); const set = setById(sid); playAyah(set.s, +n); }, reader: () => ctx.go('reader'),
-      next: () => doNext(), games: showGames, quran: () => { openSet = null; ctx.go('quran'); } }[act] || (() => {}))();
+      next: () => doNext(), run: startRun, games: showGames, quran: () => { openSet = null; ctx.go('quran'); } }[act] || (() => {}))();
   });
 }
 
@@ -114,6 +161,9 @@ export async function renderBrain() {
   const el = $('#brainMain'); if (!el) return;
   const S = ctx.S, b = brain(), now = Date.now();
   const sc = B.brainScore(S, now), bd = band(sc.score), nx = B.brainNext(S, [], now), prog = B.speedProgram(b.drills, now);
+  // 27 Dec 2026: where the main button used to open one game, it now starts three in a row; on other days they are one row below it.
+  const picks = nx.first ? null : B.runPicks(S, now), runMain = nx.kind === 'game' && !nx.first, runLen = picks ? `About ${B.runMinutes(picks)} min` : '';
+  if (runMain) Object.assign(nx, { title: 'Three short games', sub: picks.map(g => g.name).join(', '), dur: runLen, cta: 'Start three games' });
   const best = B.bests(b.games), lastSpeed = [...b.drills].filter(d => d.kind === 'speed').sort((x, y) => y.at - x.at)[0];
   const due = B.dueCards(b.quran, now).length, lq = B.lessonQueue(b.lessons, now);
   // Draw straight away; the Quran list fills in when its data arrives (on a slow connection this used to hold the whole screen back).
@@ -158,6 +208,7 @@ export async function renderBrain() {
       ${nx.dur ? `<p class="small nb-meta" style="margin:0">Takes <b>${esc(nx.dur)}</b></p>` : ''}
       ${nx.kind === 'done' && doneLine ? `<p class="small" id="brainTodayResult" style="margin:0">${esc(doneLine)}</p>` : ''}
       <button class="cta" type="button" data-brain="next">${esc(nx.cta)}</button>
+      ${picks && !runMain ? `<button class="ghost" type="button" data-brain="run" id="brainRun">Three short games · ${runLen.toLowerCase()}</button>` : ''}
     </div>
     <div class="card stack" id="brainProgramme">
       <div class="card-head" style="padding:0"><b>Your programme: Speed Flash</b><span class="muted small">${prog.phase === 'block' ? 'First block' : prog.phase === 'booster' ? 'Booster' : 'Kept up'}</span></div>
@@ -198,7 +249,7 @@ function doNext() {
   if (nx.kind === 'speed') return startSpeed();
   if (nx.kind === 'quran') return startReview();
   if (nx.kind === 'lesson') return openLesson(nx.id);
-  if (nx.kind === 'game') return nx.game === 'grid' ? startGrid() : nx.game === 'clash' ? startClash() : showGames();
+  if (nx.kind === 'game') return nx.first ? startClash() : startRun();
   if (ctx.S.prefs?.secularCalm) return showGames(); // secular by request (js/hear.js): the games, not Quran memory
   ctx.go('quran');
 }
@@ -330,7 +381,7 @@ function startGrid() {
   }
   function finish() {
     const b = brain(), prev = B.bests(b.games).grid;
-    b.games.push({ game: 'grid', at: Date.now(), score: st.best }); ctx.persist();
+    b.games.push({ game: 'grid', at: Date.now(), score: st.best }); ctx.persist(); if (runNext('grid')) return;
     body().insertAdjacentHTML('beforeend', `<div class="stack"><h2 class="display h2" style="margin:0">You remembered ${st.best} in a row</h2><p class="muted" style="margin:0">${prev && st.best > prev ? 'A new personal best!' : prev ? `Your best is ${prev}.` : 'That\'s your starting point. Play again to beat it.'}</p><div class="btn-row"><button class="ghost" type="button" id="mgAgain">Play again</button><button class="cta" type="button" id="mgFin">Done</button></div></div>`);
     $('#mgAgain').onclick = startGrid; $('#mgFin').onclick = closeOverlay;
   }
@@ -362,7 +413,7 @@ function startClash() {
   function finish() {
     end = 0; cur = null; word.textContent = '';
     const s = B.clashScore(trials), b = brain(), prev = B.bests(b.games).clash;
-    b.games.push({ game: 'clash', at: Date.now(), score: s.score, meanRT: s.meanRT, interference: s.interference }); ctx.persist();
+    b.games.push({ game: 'clash', at: Date.now(), score: s.score, meanRT: s.meanRT, interference: s.interference }); ctx.persist(); if (runNext('clash')) return;
     body().insertAdjacentHTML('beforeend', `<div class="stack"><h2 class="display h2" style="margin:0">Score ${s.score}</h2>
       <div class="kv"><span>Right</span><span class="num">${s.right}</span><span>Wrong</span><span class="num">${s.wrong}</span>${s.meanRT ? `<span>Average answer</span><span class="num">${s.meanRT} ms</span>` : ''}${s.interference != null ? `<span>Slower on tricky words by</span><span class="num">${s.interference} ms</span>` : ''}</div>
       <p class="muted small" style="margin:0">${prev != null && s.score > prev ? 'A new personal best!' : prev != null ? `Your best is ${prev}.` : 'The tricky words slow everyone down: that delay is your brain overriding a habit.'}</p>
@@ -403,7 +454,7 @@ function startLights() {
     if (results.length < B.LIGHTS.starts) { later(() => { if (state === 'wait') pad.textContent += ' · tap for the next start'; }, 400); return; }
     state = 'done';
     const s = B.lightsScore(results), b = brain(), prev = b.games.filter(g => g.game === 'lights' && g.best).reduce((m, g) => Math.min(m, g.best), Infinity);
-    b.games.push({ game: 'lights', at: Date.now(), score: s.score, best: s.best, avg: s.avg, jumps: s.jumps }); ctx.persist();
+    b.games.push({ game: 'lights', at: Date.now(), score: s.score, best: s.best, avg: s.avg, jumps: s.jumps }); ctx.persist(); if (runNext('lights')) return;
     $('#loEnd').innerHTML = `<div class="stack"><h2 class="display h2" style="margin:0">${esc(s.label)}</h2>
       <div class="kv">${s.avg != null ? `<span>Average</span><span class="num">${(s.avg / 1000).toFixed(3)} s</span><span>Best</span><span class="num">${(s.best / 1000).toFixed(3)} s</span>` : ''}<span>Jump starts</span><span class="num">${s.jumps}</span></div>
       <p class="muted small" style="margin:0">Racing drivers' start reactions are usually a few tenths of a second. A phone screen and touch add their own delay, so beat your own best on this phone.${s.best && s.best < prev ? ' <b>New personal best!</b>' : ''}</p>
@@ -434,7 +485,7 @@ function startBatak() {
   function finish() {
     end = 0; if (lit >= 0) ls[lit].classList.remove('on');
     const b = brain(), prev = B.bests(b.games).batak;
-    b.games.push({ game: 'batak', at: Date.now(), score: hits, misses }); ctx.persist();
+    b.games.push({ game: 'batak', at: Date.now(), score: hits, misses }); ctx.persist(); if (runNext('batak')) return;
     $('#bkEnd').innerHTML = `<div class="stack"><h2 class="display h2" style="margin:0">${hits} hits</h2>
       <p class="muted small" style="margin:0">${misses ? `${misses} wrong taps. ` : ''}${prev != null && hits > prev ? 'New personal best! ' : prev != null ? `Your best is ${prev}. ` : ''}That's ${(hits / B.BATAK.seconds).toFixed(1)} a second. Racing drivers use light boards like this as a reaction drill. It trains this task.</p>
       <div class="btn-row"><button class="ghost" type="button" id="bkAgain">Play again</button><button class="cta" type="button" id="bkFin">Done</button></div></div>`;
@@ -474,7 +525,7 @@ function startTrack() {
     await wait(1300);
     if (round < ROUNDS) return playRound();
     const level = B.trackLevel(bestSpeed || B.TRACK.min), prev = B.bests(brain().games).track;
-    brain().games.push({ game: 'track', at: Date.now(), score: level, speed: bestSpeed || speed, perfect: perfectRounds }); ctx.persist();
+    brain().games.push({ game: 'track', at: Date.now(), score: level, speed: bestSpeed || speed, perfect: perfectRounds }); ctx.persist(); if (runNext('track')) return;
     $('#tkEnd').innerHTML = `<div class="stack"><h2 class="display h2" style="margin:0">Tracking level ${level}</h2>
       <p class="muted small" style="margin:0">${perfectRounds} of ${ROUNDS} rounds perfect. ${prev != null && level > prev ? 'New personal best! ' : ''}This trains keeping track of several moving things in this game. Studies don't show it carries over to sport or driving.</p>
       <div class="btn-row"><button class="ghost" type="button" id="tkAgain">Play again</button><button class="cta" type="button" id="tkFin">Done</button></div></div>`;
@@ -636,7 +687,7 @@ function startGoNoGo() {
   function finish() {
     state = 'done'; pad.hidden = true; light.hidden = true; $('#bpClock').textContent = '';
     const s = B.gngScore(results), prev = B.bests(brain().games).gonogo;
-    saveGame({ game: 'gonogo', score: s.score, meanRT: s.meanRT, commissions: s.commissions, omissions: s.omissions, early: s.early, noGo: s.noGo });
+    saveGame({ game: 'gonogo', score: s.score, meanRT: s.meanRT, commissions: s.commissions, omissions: s.omissions, early: s.early, noGo: s.noGo }); if (runNext('gonogo')) return;
     $('#gnEnd').innerHTML = `<div class="stack"><h2 class="display h2" style="margin:0">${s.commissions === 0 && s.early === 0 ? 'Clean: no red taps' : `${s.commissions} red tap${s.commissions === 1 ? '' : 's'}`}</h2>
       <div class="kv"><span>Average reaction on green</span><span class="num">${s.meanRT != null ? `${s.meanRT} ms` : '–'}</span><span>Greens hit</span><span class="num">${s.hits} of ${s.go}</span><span>Reds tapped (commission errors)</span><span class="num">${s.commissions} of ${s.noGo}</span><span>False starts</span><span class="num">${s.early}</span><span>Score</span><span class="num">${s.score}</span></div>
       <p class="muted small" style="margin:0">${prev != null && s.score > prev ? 'New personal best. ' : prev != null ? `Your best score is ${prev}. ` : ''}Going faster usually means more red taps. The aim is fast and clean.</p>
@@ -671,7 +722,7 @@ function startChoice() {
   function finish() {
     state = 'done'; $('#crPads').hidden = true; $('#bpClock').textContent = '';
     const s = B.choiceScore(results), last = [...brain().games].filter(g => g.game === 'choice').sort((a, b) => b.at - a.at)[0];
-    saveGame({ game: 'choice', score: s.score, meanRT: s.meanRT, accuracy: s.accuracy });
+    saveGame({ game: 'choice', score: s.score, meanRT: s.meanRT, accuracy: s.accuracy }); if (runNext('choice')) return;
     $('#crEnd').innerHTML = `<div class="stack"><h2 class="display h2" style="margin:0">${s.meanRT != null ? `${s.meanRT} ms` : 'No right answers'}</h2>
       <div class="kv"><span>Average reaction (right pads)</span><span class="num">${s.meanRT != null ? `${s.meanRT} ms` : '–'}</span><span>Accuracy</span><span class="num">${s.accuracy}%</span><span>Wrong pads</span><span class="num">${s.errors}</span>${last?.meanRT ? `<span>Last time</span><span class="num">${last.meanRT} ms</span>` : ''}</div>
       <p class="muted small" style="margin:0">Choosing between four takes longer than reacting to one light: compare this with your Lights Out time.</p>
@@ -708,7 +759,7 @@ function startEdge() {
   function finish() {
     end = 0; clearTimeout(cT); if (starOn) { shown--; star(false); } if (lit >= 0) ls[lit].classList.remove('on');
     const s = B.edgeScore({ rts, wrong, centreShown: shown, centreHit: caught }), prev = B.bests(brain().games).edge;
-    saveGame({ game: 'edge', score: s.score, hits: s.hits, meanRT: s.meanRT, centrePct: s.centrePct, wrong: s.wrong });
+    saveGame({ game: 'edge', score: s.score, hits: s.hits, meanRT: s.meanRT, centrePct: s.centrePct, wrong: s.wrong }); if (runNext('edge')) return;
     $('#egBox').hidden = true; $('#bpClock').textContent = '';
     $('#egEnd').innerHTML = `<div class="stack"><h2 class="display h2" style="margin:0">${s.hits} edge hits</h2>
       <div class="kv"><span>Edge lights hit</span><span class="num">${s.hits}</span><span>Average time to hit</span><span class="num">${s.meanRT != null ? `${s.meanRT} ms` : '–'}</span><span>Centre stars caught</span><span class="num">${s.centreHit} of ${s.centreShown}</span><span>Wrong taps</span><span class="num">${s.wrong}</span><span>Score (hits × stars caught)</span><span class="num">${s.score}</span></div>
@@ -757,7 +808,7 @@ function startTiming() {
   function finish() {
     state = 'done'; pad.hidden = true; $('#ttTrack').hidden = true; $('#bpClock').textContent = '';
     const s = B.ttcScore(errors), last = [...brain().games].filter(g => g.game === 'timing').sort((a, b) => b.at - a.at)[0];
-    saveGame({ game: 'timing', score: s.score, meanAbs: s.meanAbs, bias: s.bias, missed: s.missed });
+    saveGame({ game: 'timing', score: s.score, meanAbs: s.meanAbs, bias: s.bias, missed: s.missed }); if (runNext('timing')) return;
     $('#ttEnd').innerHTML = `<div class="stack"><h2 class="display h2" style="margin:0">Off by ${s.meanAbs} ms on average</h2>
       <div class="kv"><span>Average timing error</span><span class="num">${s.meanAbs} ms</span><span>You tend to tap</span><span class="num">${Math.abs(s.bias) < 30 ? 'on time' : s.bias < 0 ? `${-s.bias} ms early` : `${s.bias} ms late`}</span><span>Closest tap</span><span class="num">${s.best} ms</span><span>No tap</span><span class="num">${s.missed}</span>${last?.meanAbs != null ? `<span>Last time</span><span class="num">${last.meanAbs} ms</span>` : ''}</div>
       ${claim('timing')}${endRow('tt')}</div>`;

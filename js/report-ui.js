@@ -2,16 +2,26 @@
 // sleep and mind, food, Fitness Age, leaderboard points, then one focus. Trend bars from the saved snapshots.
 import { buildReport, lastWeekStart, history, fmtKg, saveWeek } from './report.js';
 import { weekStart } from './leaderboard.js';
+import { weekModel, startOff, WEEKS } from './share-report.js';
+import { panelHTML, onTick, sharePDF } from './share-report-ui.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const DAY = 864e5;
 let ctx; // { S, persist, lib, say }
 let which = 'last';
+let share = null; // the open "Share as PDF" panel: { span: 'week' | 'month', model, off }
 
 export function initReport(c) {
   ctx = c;
   document.addEventListener('click', e => { const b = e.target.closest('[data-rweek]'); if (b) { which = b.dataset.rweek; renderReport(); } });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('#rpShare button'); if (!b) return;
+    if (b.dataset.rpspan) return openShare(b.dataset.rpspan, share?.off);
+    if (b.dataset.srclose != null) { share = null; renderShare(); document.querySelector('#rpShare button')?.focus(); return; }
+    if (b.dataset.srgo != null && share?.model) sharePDF(share.model, share.off, { toast: m => ctx.toast?.(m), done: () => { share = null; renderShare(); } });
+  });
+  document.addEventListener('change', e => { const t = e.target.closest('#rpShare [data-srsec]'); if (t && share) onTick(t, share.model, share.off); });
 }
 /** Monday job: save last week's snapshot. Returns true when a new report is ready (for the "QK remembers" card). */
 export function weeklyTick(now = Date.now()) { const r = saveWeek(ctx.S, now, { lib: ctx.lib }); if (r) { ctx.persist(); return true; } return false; }
@@ -19,6 +29,19 @@ export function weeklyTick(now = Date.now()) { const r = saveWeek(ctx.S, now, { 
 const band = v => (v == null ? 'none' : v >= 75 ? 'good' : v >= 50 ? 'mid' : 'low');
 const word = v => (v == null ? '–' : v);
 const sleepWord = q => (q == null ? null : q <= 2.5 ? 'Great' : q <= 4 ? 'OK' : 'Rough');
+
+// "Share as PDF" (27 Dec 2026): last week, or the last four full weeks one by one, so a week with nothing logged shows as a gap.
+function openShare(span, off = null) {
+  const weeks = [lastWeekStart()]; while (span === 'month' && weeks.length < WEEKS) weeks.push(weekStart(weeks[weeks.length - 1] - 3 * DAY));
+  const model = weekModel(weeks.map(ws => buildReport(ctx.S, ws, { lib: ctx.lib })), { name: ctx.S.profile?.name });
+  share = { span, model, off: off || startOff(model) }; renderShare(); $('#rpSharePanel')?.focus({ preventScroll: true });
+}
+function renderShare() {
+  const box = $('#rpShare'); if (!box) return;
+  const chip = (id, l) => `<button type="button" class="chip${share.span === id ? ' on' : ''}" aria-pressed="${share.span === id}" data-rpspan="${id}">${l}</button>`;
+  box.innerHTML = share ? panelHTML(share.model, share.off, { id: 'rpSharePanel', extra: `<div class="chip-wrap">${chip('week', 'Last week')}${chip('month', `Last ${WEEKS} weeks`)}</div>` })
+    : '<button type="button" class="ghost full" data-rpspan="week">Share as PDF</button>';
+}
 
 export function renderReport() {
   if (!ctx) return;
@@ -63,5 +86,7 @@ export function renderReport() {
     <div class="card stack rp-focus"><span class="eyebrow">Next week, one thing</span><p style="margin:0"><b>${esc(r.focus)}</b></p></div>
     <div class="card stack"><span class="eyebrow">Leaderboard</span><p style="margin:0"><b>${r.board.score}</b> points that week. <button type="button" class="linkbtn" data-go="board">See the board</button></p></div>
     ${hist.length >= 2 ? `<div class="card stack"><span class="eyebrow">Weight lifted, week by week</span><div class="rp-bars">${hist.map(h => `<div title="${esc(h.week)}: ${fmtKg(h.kg)}"><i style="height:${Math.max(3, Math.round(h.kg / maxKg * 100))}%"></i><span>${+h.week.slice(8, 10)}/${+h.week.slice(5, 7)}</span></div>`).join('')}</div>
-      <p class="muted small" style="margin:0">${fmtKg(hist.reduce((a, h) => a + h.kg, 0))} over ${hist.length} weeks · ${hist.reduce((a, h) => a + h.days, 0)} training days</p></div>` : ''}`;
+      <p class="muted small" style="margin:0">${fmtKg(hist.reduce((a, h) => a + h.kg, 0))} over ${hist.length} weeks · ${hist.reduce((a, h) => a + h.days, 0)} training days</p></div>` : ''}
+    <div id="rpShare"></div>`;
+  share = null; renderShare();
 }

@@ -50,7 +50,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await tap('#homeFood');
   check('#25 …a tap opens Nutrition', await p.evaluate(() => document.querySelector('#food')?.classList.contains('on')));
   const left = await p.evaluate(() => document.querySelector('#food .left .num')?.textContent.trim());
-  check('#25 …where "Left" is the same number', !!left && home.startsWith(left + ' '), `home "${home}" vs food "${left}"`);
+  // 28 Dec 2026, deliberate: Nutrition now says the whole phrase ("2,140 kcal left"), not the bare number. The two must read the same.
+  check('#25 …where "Left" is the same number', /^[\d,]+ kcal left$/.test(left || '') && home === left, `home "${home}" vs food "${left}"`);
 
   // #16: "Me" under the initial, and a Settings link at the top of Progress.
   await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300);
@@ -58,7 +59,9 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await tap('#meBtn');
   check('#16 Progress opens with a Settings link at the top', await vis('#toSettings') && await p.evaluate(() => document.querySelector('#toSettings').getBoundingClientRect().top < 200));
   await p.click('#toSettings'); await p.waitForTimeout(900);
-  check('#16 …which scrolls to Settings', await p.evaluate(() => { const r = document.querySelector('#settingsHead').getBoundingClientRect(); return r.top >= -2 && r.top < 300; }), await p.evaluate(() => document.querySelector('#settingsHead').getBoundingClientRect().top));
+  // 27 Dec 2026, deliberate (QK: "way too crowded"): Me has two halves, so the link swaps to Settings instead of scrolling (this fixture shows both).
+  await p.evaluate(() => localStorage.setItem('qk_meopen', '0')); await p.click('[data-mehalf=progress]'); await p.click('#toSettings'); await p.waitForTimeout(300);
+  check('#16 …which shows Settings, on the first screen', !(await vis('#meProgress')) && await p.evaluate(() => { const r = document.querySelector('#settingsHead').getBoundingClientRect(); return r.top >= -2 && r.top < 400; }), await p.evaluate(() => document.querySelector('#settingsHead').getBoundingClientRect().top));
 
   // #17: no coach dashboard for a client.
   check('#17 "Coach dashboard" is hidden for a client account', !(await vis('#coachDashLink')) && await p.evaluate(() => document.querySelector('#coachDashLink').hidden));

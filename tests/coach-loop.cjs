@@ -22,18 +22,21 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
 
   // The week card left Training (QK, 2026-12-04): the programme card already shows this week's sessions.
   await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(300);
-  check('Training has no separate week card; the programme card shows the week', !(await has('#weekCard')) && /sessions this week/.test(await text('#progHero')), await text('#progHero'));
+  check('Training has no separate week card; the programme card shows the week', !(await has('#weekCard')) && /\d of \d this week/.test(await text('#progHero')), await text('#progHero'));
   await set(() => { const S = window.__shred.S, now = Date.now(); S.sessions = [{ at: now - 3600e3, ex: 'squat', kg: 60, reps: 5, good: 5 }]; });
   check('a session today: no comeback card', !(await has('#comebackCard')));
-  await set(() => { const S = window.__shred.S, now = Date.now(); S.sessions = Array.from({ length: 6 }, (_, i) => ({ at: now - (8 + i * 2) * 864e5, ex: 'squat', kg: 60, reps: 5, good: 5 })); });
+  await set(() => { const S = window.__shred.S, now = Date.now(); S.sessions = Array.from({ length: 6 }, (_, i) => ({ at: now - (8 + i * 2) * 864e5, ex: 'squat', kg: 60, reps: 5, good: 5 }));
+    // 27 Dec 2026 (client retention brief): one message for one gap, and none that argues with a rest day. The way-back card is for
+    // someone who turned optional questions off, on a training day; everyone else gets "What fits this week?" (tests/cr-return-ui.cjs).
+    S.prefs = { ...(S.prefs || {}), askNone: true }; S.plan = { ...(S.plan || {}), days: [0, 1, 2, 3, 4, 5, 6] }; });
   check('8 days off: "A week off", 10 minutes, their own session count, a button to Train', /A week off/i.test(await text('#comebackCard')) && /10 minutes/.test(await text('#comebackCard')) && /6 sessions behind you/.test(await text('#comebackCard')), await text('#comebackCard'));
   await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300);
-  await p.click('#comebackCard [data-life=gotab]'); await p.waitForTimeout(400);
+  await p.click('#comebackCard [data-life=comeback]'); await p.waitForTimeout(400);
   check('…the button opens Train', await p.evaluate(() => document.querySelector('.tabs [data-tab=train]')?.classList.contains('active') || document.querySelector('#train')?.offsetParent !== null));
   await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(300);
 
   // Extra goals
-  await set(() => { const S = window.__shred.S; S.profile.startedAt = Date.now() - 3 * 864e5; S.profile.alsoAsked = false; S.profile.also = []; S.sessions = [{ at: Date.now() - 3600e3, ex: 'squat', kg: 60, reps: 5, good: 5 }]; });
+  await set(() => { const S = window.__shred.S; S.prefs.askNone = false; S.profile.startedAt = Date.now() - 3 * 864e5; S.profile.alsoAsked = false; S.profile.also = []; S.sessions = [{ at: Date.now() - 3600e3, ex: 'squat', kg: 60, reps: 5, good: 5 }]; });
   // "More than one goal?" left Home (QK, 2026-12-04): it is picked in Me > Profile; "Also today" sits in Training.
   check('Home no longer asks about other goals', !(await has('#alsoAsk')) && !(await has('#today #alsoCard')));
   await p.click('#meBtn'); await p.waitForTimeout(300);

@@ -23,6 +23,7 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "lock", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "unlock", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pageEnds", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "retune", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "torchLevel", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "keepAwake", returnType: CAPPluginReturnPromise)
@@ -70,6 +71,21 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
         return product * min(6, max(0.2, ratio))
     }
 
+    /// Has the picture settled after a change of brightness? The new level arrives over many frames, not at once. Judged too
+    /// early, a reading began at red 48, red fell to 19 by itself, and the brightness was set again and again (QK's log,
+    /// 27 Dec 2026, 20:28). So: red within 3% over the last 0.12 s. A hand that never holds still is not waited for. [J]
+    struct Steady {
+        private var first: Double?, last: [(t: Double, r: Double)] = [], done = false
+        mutating func feed(_ t: Double, _ r: Double) -> Bool {
+            if done { return true }
+            let t0 = first ?? t; first = t0
+            last.append((t, r)); last.removeAll { $0.t < t - 0.12 }
+            let lo = last.map { $0.r }.min() ?? r, hi = last.map { $0.r }.max() ?? r
+            done = t - t0 >= 0.75 || (t - t0 >= 0.2 && hi - lo <= max(1, 0.03 * hi))
+            return done
+        }
+    }
+
     private let queue = DispatchQueue(label: "com.shredbyqk.pulsecamera")
     private var session: AVCaptureSession?
     private var lenses: [Lens] = []
@@ -80,13 +96,27 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
     private var scanAt = 0, scanning = false            // looking through the lenses one at a time
     private var run = 0                                // goes up whenever the cameras change, so late timers do nothing
     private var climb: [(light: Double, red: Double)] = [], chosen = false, level = 0.0
-    private var product = 0.0, tries = 0, skip = 0, busy = false, maxed = false
+    private var product = 0.0, tries = 0, steady = Steady(), busy = false, maxed = false
     private var uncoveredSince: Double?, offLevelSince: Double?
     // Samples are batched and sent to JavaScript every ~100 ms (sending every frame at 120 fps would flood the bridge).
     private var bt: [Double] = [], br: [Double] = [], bg: [Double] = [], bb: [Double] = []
     private var lastEmit = CACurrentMediaTime()
 
     // MARK: Calls from JavaScript
+
+    // The page that asked for the check is gone (ended by iOS, or loaded again), so nothing would ever call stop: the light and
+    // the cameras go off here (27 Dec 2026).
+    private var pageGone: NSObjectProtocol?
+    public override func load() {
+        pageGone = NotificationCenter.default.addObserver(forName: PageWatch.gone, object: nil, queue: nil) { [weak self] _ in
+            guard let self = self else { return }
+            self.queue.async { if self.stage != .off { self.shutDown() } }
+        }
+    }
+    deinit { if let p = pageGone { NotificationCenter.default.removeObserver(p) } }
+
+    /// When iOS ended the app's page since the last time this was asked: times in ms. For js/cut-off.js.
+    @objc func pageEnds(_ call: CAPPluginCall) { call.resolve(["ends": PageWatch.takeEnds().map { ["at": $0] }]) }
 
     @objc func start(_ call: CAPPluginCall) {
         let wanted = call.getDouble("fps") ?? 60
@@ -145,7 +175,7 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
         run += 1
         setTorch(on: false)
         session?.stopRunning()
-        session = nil; lenses = []; current = nil; busy = false; skip = 0
+        session = nil; lenses = []; current = nil; busy = false; steady = Steady()
         uncoveredSince = nil; offLevelSince = nil
     }
 
@@ -265,7 +295,6 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
         s.startRunning()
         torchDevice = dev.hasTorch ? dev : Self.backLenses().first { $0.hasTorch }
         torchOn()
-        skip = 8  // let automatic exposure and the light come up first
     }
 
     // Automatic exposure while looking; white balance fixed for the light (automatic white balance treats an all-red
@@ -318,7 +347,7 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
         busy = true
         let mine = run
         dev.setExposureModeCustom(duration: CMTime(seconds: secs, preferredTimescale: 1_000_000_000), iso: Float(iso)) { _ in
-            self.queue.async { if self.run == mine { self.busy = false; self.skip = 3 } }
+            self.queue.async { if self.run == mine { self.busy = false; self.steady = Steady() } }
         }
     }
 
@@ -356,7 +385,7 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
         }
         return at
     }
-    private func newLevel() { tries = 0; maxed = false; climb = []; chosen = false; level = 0 }
+    private func newLevel() { steady = Steady(); tries = 0; maxed = false; climb = []; chosen = false; level = 0 }
 
     /// No pulse after a while: JavaScript asks for the picture darker or brighter than now (scale 0.5 = half the light).
     @objc func retune(_ call: CAPPluginCall) {
@@ -403,7 +432,7 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
             if let best = on.filter({ t - ($0.coveredSince ?? t) >= Self.chooseAfter }).max(by: { $0.light < $1.light }) { flush(); openReading(best.device, wanted: wantedFps); return }
         case .setting:
             push(t, l)
-            if skip > 0 { skip -= 1; break }
+            if !busy && !steady.feed(t, l.r) { break }  // the light is still changing
             if !l.covered && l.r < 245 { uncoveredSince = uncoveredSince ?? t } else { uncoveredSince = nil }
             if let u = uncoveredSince { if t - u > Self.lostSetting { flush(); openFinding(); return } } else { setBrightness(l) }
         case .reading:
@@ -422,7 +451,7 @@ public class PulseCameraPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataO
     private func flush() {
         lastEmit = CACurrentMediaTime()
         guard !bt.isEmpty else { return }
-        notifyListeners("samples", data: ["t": bt, "r": br, "g": bg, "b": bb, "ready": stage == .reading, "lens": current?.name ?? ""])
+        notifyListeners("samples", data: ["t": bt, "r": br, "g": bg, "b": bb, "ready": stage == .reading, "covered": current?.covered ?? false, "lens": current?.name ?? ""])
         bt = []; br = []; bg = []; bb = []
     }
 }

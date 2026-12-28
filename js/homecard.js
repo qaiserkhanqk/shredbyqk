@@ -130,15 +130,16 @@ export function scoreTiles(scores = {}, brain = {}, S = {}) {
   // brain.detail.sleep; 2 days needed): a night your watch, ring or phone recorded counts without typing it again, hours
   // you typed fill the nights with no recording; a recorded night is replaced only by your explicit correction (QK decision D,
   // 20 Dec 2026, js/daily-inputs.js resolveSleepDay); the two are never added (journey brief check 18, 19 Dec 2026).
-  const sh = finite(brain?.detail?.sleepH), sw = brain?.detail?.sleep || null;
+  // 28 Dec 2026: one night shows that night's hours, said as one night, never as an average.
+  const sw = brain?.detail?.sleep || null, avg = finite(brain?.detail?.sleepH), one = avg == null ? finite(sw?.one) : null, sh = avg ?? one;
   const n = sw?.nights ?? null, cover = n != null ? `${n} of the last ${sw.days || 7} nights` : 'the nights you entered';
   const srcText = { recorded: 'Nights your watch, ring or phone recorded (Apple Health or Health Connect).', reported: 'Hours of sleep you typed on the morning card.',
     mixed: 'Nights your device recorded, and hours you typed on the morning card for nights it did not record. If you correct a recorded night on the morning card, your figure replaces it for that day; the two are never added.' }[sw?.src] || 'Hours of sleep you typed on the morning card, or nights your watch, ring or phone recorded.';
   const how = { recorded: ' recorded by your device', reported: ' you entered', mixed: ' (device nights and hours you entered)' }[sw?.src] || '';
   tiles.push({ key: 'sleep', name: 'Sleep', value: sh, text: sh == null ? '–' : String(sh), unit: sh == null ? '' : 'h',
-    label: `Sleep duration, ${sh == null ? 'no data yet' : `about ${sh} hours a night`}`, band: 'plain',
-    source: `${srcText} Duration only, not sleep quality.`, window: `Last 7 days, average of ${cover}`,
-    reason: sh == null ? 'Enter your hours on at least 2 mornings this week, or connect a watch, ring or phone that records sleep, to see this.' : `About ${sh} hours a night over ${cover}${how}.`,
+    label: `Sleep duration, ${sh == null ? 'no data yet' : one != null ? `${one} hours, one night so far` : `about ${sh} hours a night`}`, band: 'plain',
+    source: `${srcText} Duration only, not sleep quality.`, window: one != null ? 'One night so far' : `Last 7 days, average of ${cover}`,
+    reason: sh == null ? 'Enter your hours, or connect a watch, ring or phone that records sleep, to see this.' : one != null ? `${one} hours, one night so far${how}.` : `About ${sh} hours a night over ${cover}${how}.`,
     action: { ...ROUTE.sleep, line: sh == null ? 'Add your hours on the morning card.' : '' },
     fix: sw?.src === 'recorded' || sw?.src === 'mixed' ? 'If last night\'s recorded sleep is wrong, change the hours on the morning card (Full check-in): your figure replaces the device night for that day, never adds to it. Older nights come from Apple Health or Health Connect; correct them there.' : ROUTE.sleep.fix });
   // 22 Dec 2026 (QK decision): full check-ins only; a one-tap shapes today's plan but not this weekly number.

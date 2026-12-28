@@ -119,7 +119,7 @@ const BANNED = /\b(accurate|validated|diagnos\w*|treat\w*|cures?|unlock\w*|eleva
       const { c, p } = await page();
       await repoDo(p, async (repo, M, D, CF, CS, PG, d) => { await repo.update(s => { for (const n of [400, 372, 344]) M.logPeriodStart(s, D.addDays(d.today, -n), { today: d.today }); PG.startPostpartum(s, { birthDate: D.addDays(d.today, -20), today: d.today }); }); }, { today: day(0) });
       await reopen(p);
-      const body = await p.evaluate(() => document.querySelector('#cyGlance').parentElement.innerText.replace(/\s+/g, ' '));
+      const body = await p.evaluate(() => document.querySelector('#cycleRoot').innerText.replace(/\s+/g, ' ')); // 27 Dec 2026: the glance now sits in a named row, so the whole page is read
       check('after a birth: periods from before the pregnancy are not called "back"', !/Your periods are back/.test(body) && /paused until your periods come back/.test(body), body.slice(0, 400));
       check('…no period date and no "learning your cycle" card', !(await p.$('#cyLearning')) && !(await p.$('#cyEstimate .cy-range')));
       await openGlance(p); const t = await txt(p, '#cyInsightBlock');

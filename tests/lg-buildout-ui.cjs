@@ -54,7 +54,7 @@ const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv
   const home = async () => { await p.goto('https://shred.local/'); await p.waitForTimeout(1200); };
   const toLongevity = async () => { await home(); await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(800); };
   const toBloods = async () => { await toLongevity(); await p.evaluate(() => document.querySelector('#lgBio [data-go=bloods]').click()); await p.waitForTimeout(900); };
-  const ring = async k => { await p.evaluate(() => window.__shred.tab('today')); await p.waitForSelector(`#scoreCard [data-lgring=${k}]`, { timeout: 30000 }); await p.waitForFunction(k => document.querySelector(`#scoreCard [data-lgring=${k}] .num`)?.textContent, k, { timeout: 30000 }); await p.click(`#scoreCard [data-lgring=${k}]`); await p.waitForSelector('#lgFour .lg4 h2, #lgFour h2', { timeout: 30000 }); };
+  const ring = async k => { await p.evaluate(() => window.__shred.tab('today')); await p.waitForSelector(`#scoreCard [data-lgring=${k}]`, { timeout: 30000 }); await p.waitForFunction(k => { const e = document.querySelector(`#scoreCard [data-lgring=${k}]`); return e && e.getAttribute('aria-label') !== e.querySelector('.hs-name')?.firstChild?.textContent; /* 27 Dec 2026: on the simpler Home only one empty ring shows a plus and the rest are blank, so its spoken name says when it is loaded */ }, k, { timeout: 30000 }); await p.click(`#scoreCard [data-lgring=${k}]`); await p.waitForSelector('#lgFour .lg4 h2, #lgFour h2', { timeout: 30000 }); };
   const detail = async k => { await home(); await ring(k); await p.waitForTimeout(300); };
   const BAD = /\b(accurate|validated|diagnose|treat|cure|unlock|elevate|revolutionise|game-changer)\b|undefined|NaN/i;
   try {

@@ -4,7 +4,8 @@
 // line, and what to re-test and when. Declared conditions and medicines are taken into account (js/bloods-guards.js).
 //
 // What this view never does:
-//  - It never changes the plan. Suggestions join the plan only through js/bloodsplan.js, and only for a rule whose
+//  - It never changes the plan. Suggestions join the plan only through js/bloodsplan.js, when the member agrees and the
+//    one switch (js/bloods-switch.js) allows it. Before 27 Dec 2026: only for a rule whose
 //    record in js/bloods-rules.js REVIEWED names a clinician. That register is empty and is never filled from code.
 //  - It never names a condition, and never suggests a medicine or a dose.
 //  - A result with no lab range printed gets no suggestion (the typical range is information only).
@@ -14,6 +15,7 @@
 import * as B from './bloods.js';
 import * as BP from './bloodsplan.js';
 import { RULES, RULE, RULE_REVIEW, ruleApproved, RETEST_WEEKS, HOLD_DAYS } from './bloods-rules.js';
+import { BLOOD_PLAN_SWITCH, isOn, switchAllows } from './bloods-switch.js'; // the one on/off switch (27 Dec 2026)
 import { healthFlagsOf, CONDITIONS } from './health-profile.js';
 import { LEVER_OF, guardsFor, guardFlags } from './bloods-guards.js';
 import { effectsFor, pendingContext, GATE_TEXT, QUESTIONS as CONTEXT_QUESTIONS } from './bloods-context.js';
@@ -24,6 +26,8 @@ export const LEVERS = Object.freeze([
 ]);
 /** The one plain line the member reads about review (task item 1). */
 export const REVIEW_LINE = 'These suggestions join your plan once a clinician has reviewed the rules. Until then they are ideas to discuss with your doctor or dietitian.';
+/** The same line while blood results may change the plan (js/bloods-switch.js). */
+export const CHOICE_LINE = 'You choose what joins your plan, and you can undo it.';
 export const NOT_DIAGNOSIS = 'Patterns to plan around. Not a diagnosis.';
 
 const P = (text, ref) => Object.freeze({ basis: 'P', text, ref });
@@ -46,6 +50,20 @@ export const ACTION_INFO = Object.freeze({
   watchFatigue: { why: 'Unusual tiredness or breathlessness with a low result is a reason to see a doctor sooner.', source: J('Safety line, coaching judgement.') },
 });
 
+/**
+ * Where one idea has different evidence for different results (checked on PubMed, 27 Dec 2026). Falls back to ACTION_INFO.
+ */
+export const PAIR_SOURCES = Object.freeze({
+  'hba1c:fibreFoods': P('More fibre lowered HbA1c by about 0.2 points in 33 trials of adults with prediabetes or diabetes (meta-analysis, PMID 32142510). The food list is coaching judgement.', 'PMID 32142510'),
+  'glucose:fibreFoods': P('More fibre lowered fasting glucose by about 0.6 mmol/L in 34 trials of adults with prediabetes or diabetes (meta-analysis, PMID 32142510). The food list is coaching judgement.', 'PMID 32142510'),
+  'tg:oilyFish': P('Oily fish lowered triglycerides a little in 14 trials: 0.11 mmol/L (meta-analysis, PMID 28992469). Twice a week is coaching judgement.', 'PMID 28992469'),
+  'hdl:oilyFish': P('Oily fish raised HDL a little in 14 trials: 0.06 mmol/L (meta-analysis, PMID 28992469). Twice a week is coaching judgement.', 'PMID 28992469'),
+  'omega3:oilyFish': P('People who ate more fish had a higher omega-3 index (two surveys, PMID 30773210). A link, not proof.', 'PMID 30773210'),
+  'ldl:lessFried': P('Swapping saturated fat for unsaturated fat improved blood fats in 60 trials (meta-analysis, PMID 12716665). The food list is coaching judgement.', 'PMID 12716665'),
+  'ldl:easyCardio': P('Regular activity helps cholesterol levels (review of 13 studies, PMID 24174305). Two easy sessions is coaching judgement.', 'PMID 24174305'),
+  'tg:easyCardio': P('Regular activity helps blood fats (review of 13 studies, PMID 24174305). Two easy sessions is coaching judgement.', 'PMID 24174305'),
+  'tg:lessSugar': P('More carbohydrate in place of fat raised triglycerides in 60 trials (meta-analysis, PMID 12716665). The food list is coaching judgement.', 'PMID 12716665'),
+});
 /**
  * Sources for the numbers each rule uses. `range` is the app's stored fallback (information only: no suggestion is made
  * without the lab's own printed range), `preferred` the narrower band the app describes, `urgent` the "see a doctor"
@@ -89,8 +107,9 @@ const reviewOf = (id, table = RULE_REVIEW) => { const r = table[id] || {}; retur
  *            recovery }, doctor: [text], retest: { at, date, weeks, due }, review, cautions: [text], sources }]
  *   lever entry: { id, text, why, source, basis, status: 'plan'|'note'|'ask', ask: text|null }
  */
-export function reportPlan(S, now = Date.now(), { review: table = RULE_REVIEW } = {}) {
+export function reportPlan(S, now = Date.now(), { review: table = RULE_REVIEW, sw = BLOOD_PLAN_SWITCH } = {}) {
   if (!table || typeof table !== 'object' || !Object.isFrozen(table)) table = RULE_REVIEW; // only a frozen table from js/bloods-rules.js is read
+  const viaSwitch = isOn(sw) && table === RULE_REVIEW; // the live path; a test's own review table is read on its own
   const log = B.validLog(S?.longevity?.bloods || []), sex = sexOf(S), flags = guardFlags(S), w = S?.bloodPlan || null;
   const items = [], waiting = [];
   let reportAt = 0;
@@ -105,17 +124,17 @@ export function reportPlan(S, now = Date.now(), { review: table = RULE_REVIEW } 
     if (b.band === 'none') { if (b.needsLabRange) waiting.push({ rule: rule.id, name, reason: 'range', text: `${name}: add the range printed on your report.` }); continue; }
     if (stale && what.kind !== 'urgent') { waiting.push({ rule: rule.id, name, reason: 'old', text: `${name}: over a year old. A new test comes first.` }); continue; }
     if (!['urgent', 'doctor', 'plan'].includes(what.kind)) continue;
-    const review = reviewOf(rule.id, table), fx = effectsFor(S, e), levers = { food: [], training: [], movement: [], recovery: [] }, doctor = [], cautions = [];
+    const review = viaSwitch ? { approved: false, text: '' } : reviewOf(rule.id, table), fx = effectsFor(S, e), levers = { food: [], training: [], movement: [], recovery: [] }, doctor = [], cautions = [];
     for (const a of what.actions) {
       if (a.area === 'nudge') { if (!doctor.includes(a.text)) doctor.push(a.text); continue; }
-      const lever = LEVER_OF[a.id]; if (!lever) continue;
-      const info = ACTION_INFO[a.id] || { why: '', source: J('Coaching judgement.') };
-      // The sample's own context comes first (js/bloods-context.js): unanswered questions, then an answer that holds.
-      const gs = guardsFor(flags, rule.id, a.id), hold = (fx.gate ? { text: GATE_TEXT } : fx.hold ? { text: fx.hold } : null) || gs.find(g => g.hold) || null;
-      for (const g of gs) if (!cautions.includes(g.text)) cautions.push(g.text);
+      const lever = LEVER_OF[a.id]; if (!lever || (viaSwitch && !switchAllows(rule.id, a.id, sw))) continue; // ideas left off are not shown
+      const info = { why: '', source: J('Coaching judgement.'), ...ACTION_INFO[a.id], ...(PAIR_SOURCES[`${rule.id}:${a.id}`] ? { source: PAIR_SOURCES[`${rule.id}:${a.id}`] } : {}) };
       const saved = w?.changes?.[`${rule.id}:${a.id}`];
+      // The sample's own context comes first (js/bloods-context.js): unanswered questions, then an answer that holds.
+      const gs = guardsFor(flags, rule.id, a.id), hold = (fx.gate ? { text: GATE_TEXT } : fx.hold ? { text: fx.hold } : null) || gs.find(g => g.hold) || (viaSwitch && saved?.wait ? { text: BP.WAITS[saved.wait] } : null);
+      for (const g of gs) if (!cautions.includes(g.text)) cautions.push(g.text);
       levers[lever].push({ id: a.id, text: a.text, why: info.why, source: info.source.text, basis: info.source.basis,
-        status: hold ? 'ask' : review.approved && saved && !saved.pending && !saved.coachRemoved ? 'plan' : 'note', ask: hold ? hold.text : null });
+        status: hold ? 'ask' : saved && !saved.pending && !saved.coachRemoved && (viaSwitch ? BP.applied(w).includes(saved) : review.approved) ? 'plan' : 'note', ask: hold ? hold.text : null });
     }
     for (const c of fx.cautions) if (!cautions.includes(c)) cautions.push(c);
     if (what.kind === 'urgent') doctor.unshift('Please see your doctor soon about this result. No increase in training until you have.');
@@ -133,7 +152,7 @@ export function reportPlan(S, now = Date.now(), { review: table = RULE_REVIEW } 
   const said = healthFlagsOf(S); // what she declared herself: the life stage is shown by its own card, not listed here
   const declared = CONDITIONS.filter(c => said.has(c.id)).map(c => c.label);
   const answered = said.size > 0 || S?.food?.supp?.confirmedNone === true;
-  return { items, waiting, hold: BP.holdActive(w, now), holdDays: HOLD_DAYS, reviewLine: REVIEW_LINE, allReviewed: items.length > 0 && items.filter(i => i.kind === 'plan').every(i => i.review.approved),
+  return { items, waiting, hold: BP.holdActive(w, now), holdDays: HOLD_DAYS, reviewLine: viaSwitch ? CHOICE_LINE : REVIEW_LINE, allReviewed: items.length > 0 && items.filter(i => i.kind === 'plan').every(i => i.review.approved),
     context: pendingContext(S, now), contextQuestions: CONTEXT_QUESTIONS,
     declared, answered, reportAt: reportAt || null, reportDate: reportAt ? fmtDay(reportAt) : null, empty: !items.length && !waiting.length };
 }
@@ -150,7 +169,7 @@ export function reviewRows() {
       const acts = rule[side].out || [];
       rows.push({ id: `${rule.id}.${side}.out`, marker: rule.name, band: 'outside the lab range', side, wording: acts.map(a => a.text),
         change: acts.filter(a => a.area !== 'nudge').map(a => `${LEVER_OF[a.id]}: ${a.id}${a.perWeek > 1 ? ` ×${a.perWeek}/week` : ''}`).join('; '),
-        source: acts.filter(a => a.area !== 'nudge').map(a => `${a.id}: ${ACTION_INFO[a.id]?.source.text || '[J]'}`).join(' | '), status: RULE_REVIEW[rule.id].status });
+        source: acts.filter(a => a.area !== 'nudge').map(a => `${a.id}: ${(PAIR_SOURCES[`${rule.id}:${a.id}`] || ACTION_INFO[a.id]?.source)?.text || '[J]'}`).join(' | '), status: RULE_REVIEW[rule.id].status });
     }
   }
   return rows;

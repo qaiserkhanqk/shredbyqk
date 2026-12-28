@@ -24,7 +24,11 @@ let standOpen = false, lastStand = null; // My standing: closed until asked for
 let lgMod = null, lgWait = false;
 const RINGS = { nutrition: ['Nutrition', 'data-tabgo="food"'], workout: ['Workout', 'data-tabgo="train"'], sleep: ['Sleep', 'data-go="sleep"'], brain: ['Brain', 'data-tabgo="brain"'], recovery: ['Recovery', 'data-scrollto="#readyCard"'], fitness: ['Fitness Age', 'data-go="fitage"'] };
 const R = 26, C = 2 * Math.PI * R;
-const ringHTML = r => `<button type="button" class="hs-metric" data-score="${r.key}" ${r.attr} aria-label="${esc(r.label)}"><span class="hs-ring"><svg viewBox="0 0 64 64" aria-hidden="true">${r.parts
+// 27 Dec 2026 (QK: "way too crowded"): one bright empty ring at a time, the next easy one to fill. The other empty rings stay
+// quiet, with no plus. Blood, cycle, mood and genes are never the one that asks.
+const NEXT = ['nutrition', 'sleep', 'workout', 'rec', 'recovery', 'fit', 'fitness', 'brain'];
+export function markNext(list) { const e = r => r.mid === '+', n = NEXT.map(k => list.find(r => r.key === k && e(r))).find(Boolean); return list.map(r => (!e(r) ? r : r === n ? { ...r, cls: ' next' } : { ...r, cls: ' empty', mid: '' })); }
+const ringHTML = r => `<button type="button" class="hs-metric${r.cls || ''}" data-score="${r.key}" ${r.attr} aria-label="${esc(r.label)}"><span class="hs-ring"><svg viewBox="0 0 64 64" aria-hidden="true">${r.parts
   ? r.parts.map((p, i) => `<circle cx="32" cy="32" r="${R}" class="hs-part" data-s="${p}" stroke-dasharray="${(C / 5 - 6).toFixed(1)} ${(C * 4 / 5 + 6).toFixed(1)}" transform="rotate(${-90 + i * 72 + 6} 32 32)"/>`).join('')
   : `<circle cx="32" cy="32" r="${R}" class="hs-trk"/>${r.fill > 0 ? `<circle cx="32" cy="32" r="${R}" class="hs-val" stroke-dasharray="${(C * Math.min(1, r.fill)).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 32 32)"/>` : ''}`}</svg><b class="num${String(r.mid).length > 3 ? ' long' : ''}">${esc(r.mid)}</b></span><span class="hs-name">${esc(r.name)}${r.word ? `<span class="hs-word">${esc(r.word)}</span>` : ''}</span></button>`;
 /** meta = { pending, standing: link label|null, cycle: null (no link) | 'on' | 'off' (hidden while "Hide details on Home" is on) }. */
@@ -44,7 +48,7 @@ export function renderScores(el, S, now = Date.now(), pre = null, meta = {}) {
   const isRec = r => r?.key === 'rec' || r?.key === 'recovery';
   const list = [own('nutrition'), own('workout'), own('sleep'), top.find(isRec), ...top.filter(r => !isRec(r)), own('brain')].filter(Boolean);
   const act = document.activeElement, focused = el.contains(act) ? act?.dataset?.score || act?.id : null;
-  el.innerHTML = `<div class="hs-grid" role="group" aria-label="Your scores">${list.map(ringHTML).join('')}</div>${meta.pending ? `<span class="small muted">${esc(meta.pending)}</span>` : ''}
+  el.innerHTML = `<div class="hs-grid" role="group" aria-label="Your scores">${markNext(list).map(ringHTML).join('')}</div>${meta.pending ? `<span class="small muted">${esc(meta.pending)}</span>` : ''}
     ${meta.standing || meta.cycle === 'on' ? `<div class="hs-links">${meta.standing ? `<button type="button" class="linkbtn small hs-standbtn" id="hsStandBtn" aria-expanded="${standOpen}" aria-controls="homeStanding">${esc(meta.standing)}</button>` : ''}${meta.cycle ? `<button type="button" class="linkbtn small" id="hsCycleBtn" data-go="cycle"${meta.cycle === 'on' ? '' : ' hidden'}>Cycle</button>` : ''}</div>` : ''}`;
   el.onclick = e => {
     if (e.target.closest('#hsStandBtn')) { standOpen = !standOpen; again(); if (lastStand) renderStanding(lastStand.el, lastStand.st, lastStand.opts); return el.querySelector('#hsStandBtn')?.focus({ preventScroll: true }); }

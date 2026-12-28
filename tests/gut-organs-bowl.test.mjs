@@ -36,6 +36,9 @@ const rule = {
   'organ-results.js': s => !/from '\.\/(gut|bowl)\.js'/.test(s) && !/persist|localStorage/.test(s),
   'bowl-ui.js': s => /BOWL_FLAGS\.myBowl/.test(s) && !/from '\.\/(gut|organs)\.js'/.test(s),
   'gut-ui.js': s => /GUT_FLAGS\.digestionView/.test(s) && !/from '\.\/(organs|bowl)\.js'/.test(s),
+  // 27 Dec 2026, deliberate addition: best days beside worst days, a pure count drawn only by gut-ui.js. It reads the notes and never
+  // writes, suggests a change, or touches organs or bowl; warning signs and under-18s are checked first.
+  'gut-days.js': s => !/from '\.\/(organs|bowl)\.js'/.test(s) && !/logComfort|editComfort|deleteComfort|oneChange|startChange|persist|localStorage|document\./.test(s) && /warningCheck\(/.test(s) && /gutContext\(S\)\.minor/.test(s),
   'lghome.js': s => /GUT_FLAGS\.digestionView/.test(s) && !/from '\.\/(organs|bowl)\.js'/.test(s),
 };
 const bad = users.filter(f => !(rule[f] && rule[f](src(f))));

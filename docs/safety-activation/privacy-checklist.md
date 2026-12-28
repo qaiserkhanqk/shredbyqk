@@ -30,7 +30,15 @@ Line numbers: `docs/PRIVACY-POLICY.md`, then `privacy.html`. Edit the first file
 | 20 | Response time for requests | 268 | 85 | QK with the privacy adviser |
 | 21 | Server backup retention | 283 | 87 | Hosting provider's terms |
 
-**Plus one draft marker in the app itself:** `data-policy-draft` in `index.html`, lines 1271, 1333 and 1834. Sign-up still points to a draft notice.
+**Plus one draft marker in the app itself:** `data-policy-draft` in `index.html`, lines 1276, 1338 and 1832. Sign-up still points to a draft notice.
+
+**Checked again on 27 December 2026 (client retention brief): still the same 21 blanks, none filled.**
+
+## One contradiction, corrected on 27 December 2026: for the lawyer to read
+
+The policy document said a run stops recording when the phone is locked. The page (`privacy.html`) says that on the iPhone it carries on until Finish is tapped or the app is closed. The iPhone app's code agrees with the page: `ios/App/App/RunLocationPlugin.swift` turns on background location, `Info.plist` has the location background mode, and the permission text says "including with the phone locked". So `docs/PRIVACY-POLICY.md` now has the page's own words, with no new promise. The page, the draft label and the 21 blanks did not change. Not tried on a real iPhone here.
+
+There is no Urdu copy of the policy, and the run screen's recording lines have no Urdu yet. `docs/hybrid.md` (line 57, an internal note) still describes the old way.
 
 ## Still open in the notice's review notes
 

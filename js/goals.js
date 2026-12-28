@@ -1,6 +1,8 @@
 import { realGames } from './alertness.js'; // a game with nothing tapped is not a tick (26 Dec 2026)
 import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import { painAreas } from './train-guard.js';
+import { returnHold, gateOf } from './motivate.js';
+import { safetyHold } from './activity-gate.js';
 import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 // More than one goal. A client has one MAIN goal (it picks the training programme and the food target, as before) and
 // up to three things they are "also working on". Each extra goal adds one small thing to do today and says how it
@@ -69,8 +71,15 @@ export function beforeWork(S = {}, now = Date.now()) {
   const [h, m] = workStart(S).split(':').map(Number);
   return days.includes(d.getDay()) && d.getHours() * 60 + d.getMinutes() < h * 60 + m;
 }
+// 28 Dec 2026: the extras that are exercise are not listed while nothing may invite them to train (js/motivate.js returnHold);
+// rehab waits only for a safety hold. What is already done today stays ticked, and the choice of goals is kept.
+const MOVES = ['fitness', 'mobility', 'sport'];
+function waits(S, now) {
+  const gate = gateOf(S, now), stop = safetyHold(gate), off = !!returnHold(S, now, { gate });
+  return id => (off && MOVES.includes(id)) || (!!stop && id === 'rehab');
+}
 export function plan(profile = {}, S = {}, now = Date.now()) {
-  const also = clean(profile.also || [], profile.goal), today = also.map(id => (id === 'brain' && S.prefs?.noGamesBeforeWork && beforeWork(S, now) && !doneToday(id, S, now)
+  const also = clean(profile.also || [], profile.goal), wait = also.some(id => id === 'rehab' || MOVES.includes(id)) ? waits(S, now) : () => false, today = also.filter(id => !wait(id) || doneToday(id, S, now)).map(id => (id === 'brain' && S.prefs?.noGamesBeforeWork && beforeWork(S, now) && !doneToday(id, S, now)
     ? { id, title: BY[id].title, sub: `Not before work, as you asked. It comes back after ${workStart(S)}; games are still on Mind if you want one now.`, go: null, tab: null, done: false, deferred: true, fit: fit(profile.goal, id, profile, S) }
     : { id, title: BY[id].title, sub: BY[id].sub, go: BY[id].go, tab: BY[id].tab || null, done: doneToday(id, S, now), fit: fit(profile.goal, id, profile, S) }));
   return { also: also.map(id => ({ id, label: BY[id].label })), today, left: today.filter(t => !t.done).length };

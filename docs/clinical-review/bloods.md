@@ -8,9 +8,12 @@ Generated from the code by `tools/clinical-review-bloods.mjs`. Do not edit by ha
 The app reads a member's blood report and compares each result with **the range printed by their own lab**.
 For a result outside that range it can suggest changes to food, training, movement, and recovery and sleep.
 
-Today **none of these suggestions changes a member's plan**. They are shown as ideas to discuss with a doctor or dietitian.
-A suggestion joins the plan only when its rule has a named reviewer in the register `REVIEWED` in `js/bloods-rules.js`.
-That register is empty. Only a real, named review may fill it: `{ by: 'name, registration', on: 'date' }` per rule id.
+Since 27 December 2026 the member can add some of these suggestions to their plan. The owner switched this on in
+`js/bloods-switch.js`; QK states signed pages are held offline. Setting `on: false` there turns all of it off.
+What was checked first, and which ideas were left off and why, is in `docs/clinical-review/bloods-switch.md`.
+
+This sheet's own register, `REVIEWED` in `js/bloods-rules.js`, is a separate thing and is empty.
+Only a real, named review may fill it: `{ by: 'name, registration', on: 'date' }` per rule id.
 
 What stays on whatever you decide (safer by default):
 - A result far outside range shows "see your doctor soon" and stops any training increase for 7 days, or until the member says a doctor has seen it.
@@ -77,7 +80,7 @@ One block per rule. "Member wording" is the exact text shown. "Plan change" is w
   - Two easy cardio sessions a week, at a pace where you can still talk
   - Ask your doctor about this result.
 - Plan change once approved: food: lessSugar; food: fibreFoods; movement: walkAfterMeals; movement: easyCardio ×2/week
-- Source: lessSugar: A lifestyle programme of food change, activity and weight loss cut new diabetes cases by 58% over about 3 years in adults at risk (PMID 11832527). The food list is coaching judgement. | fibreFoods: Soluble fibre lowers LDL a little: about 0.13 mmol/L from three bowls of oatmeal a day (meta-analysis, PMID 9925120). | walkAfterMeals: Ten minutes after meals: coaching judgement. | easyCardio: Structured exercise lowered HbA1c by about 0.67 points in adults with type 2 diabetes (meta-analysis, PMID 21540423). Two easy sessions is coaching judgement.
+- Source: lessSugar: A lifestyle programme of food change, activity and weight loss cut new diabetes cases by 58% over about 3 years in adults at risk (PMID 11832527). The food list is coaching judgement. | fibreFoods: More fibre lowered HbA1c by about 0.2 points in 33 trials of adults with prediabetes or diabetes (meta-analysis, PMID 32142510). The food list is coaching judgement. | walkAfterMeals: Ten minutes after meals: coaching judgement. | easyCardio: Structured exercise lowered HbA1c by about 0.67 points in adults with type 2 diabetes (meta-analysis, PMID 21540423). Two easy sessions is coaching judgement.
 - Re-test: 12 weeks after the sample [J]
 - Status: not-reviewed
 - Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
@@ -92,7 +95,7 @@ One block per rule. "Member wording" is the exact text shown. "Plan change" is w
   - Two easy cardio sessions a week, at a pace where you can still talk
   - Ask your doctor about this result.
 - Plan change once approved: food: lessSugar; food: fibreFoods; movement: walkAfterMeals; movement: easyCardio ×2/week
-- Source: lessSugar: A lifestyle programme of food change, activity and weight loss cut new diabetes cases by 58% over about 3 years in adults at risk (PMID 11832527). The food list is coaching judgement. | fibreFoods: Soluble fibre lowers LDL a little: about 0.13 mmol/L from three bowls of oatmeal a day (meta-analysis, PMID 9925120). | walkAfterMeals: Ten minutes after meals: coaching judgement. | easyCardio: Structured exercise lowered HbA1c by about 0.67 points in adults with type 2 diabetes (meta-analysis, PMID 21540423). Two easy sessions is coaching judgement.
+- Source: lessSugar: A lifestyle programme of food change, activity and weight loss cut new diabetes cases by 58% over about 3 years in adults at risk (PMID 11832527). The food list is coaching judgement. | fibreFoods: More fibre lowered fasting glucose by about 0.6 mmol/L in 34 trials of adults with prediabetes or diabetes (meta-analysis, PMID 32142510). The food list is coaching judgement. | walkAfterMeals: Ten minutes after meals: coaching judgement. | easyCardio: Structured exercise lowered HbA1c by about 0.67 points in adults with type 2 diabetes (meta-analysis, PMID 21540423). Two easy sessions is coaching judgement.
 - Re-test: 10 weeks after the sample [J]
 - Status: not-reviewed
 - Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
@@ -107,7 +110,7 @@ One block per rule. "Member wording" is the exact text shown. "Plan change" is w
   - Two easy cardio sessions a week, at a pace where you can still talk
   - Ask your doctor about this result.
 - Plan change once approved: food: lessFried; food: oilyFish; food: fibreFoods; movement: easyCardio ×2/week
-- Source: lessFried: Coaching judgement. Lipid goals depend on your overall risk, which a doctor works out (ACC/AHA 2026, doi:10.1016/j.jacc.2025.11.016). | oilyFish: Twice a week: coaching judgement. Eating pattern and heart health: PREDIMED trial (PMID 29897866), a Spanish study. | fibreFoods: Soluble fibre lowers LDL a little: about 0.13 mmol/L from three bowls of oatmeal a day (meta-analysis, PMID 9925120). | easyCardio: Structured exercise lowered HbA1c by about 0.67 points in adults with type 2 diabetes (meta-analysis, PMID 21540423). Two easy sessions is coaching judgement.
+- Source: lessFried: Swapping saturated fat for unsaturated fat improved blood fats in 60 trials (meta-analysis, PMID 12716665). The food list is coaching judgement. | oilyFish: Twice a week: coaching judgement. Eating pattern and heart health: PREDIMED trial (PMID 29897866), a Spanish study. | fibreFoods: Soluble fibre lowers LDL a little: about 0.13 mmol/L from three bowls of oatmeal a day (meta-analysis, PMID 9925120). | easyCardio: Regular activity helps cholesterol levels (review of 13 studies, PMID 24174305). Two easy sessions is coaching judgement.
 - Re-test: 12 weeks after the sample [J]
 - Status: not-reviewed
 - Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
@@ -120,7 +123,7 @@ One block per rule. "Member wording" is the exact text shown. "Plan change" is w
   - Less ghee and fried food: paratha, puri, pakoray and samosay less often
   - Two easy cardio sessions a week, at a pace where you can still talk
 - Plan change once approved: food: oilyFish; food: lessFried; movement: easyCardio ×2/week
-- Source: oilyFish: Twice a week: coaching judgement. Eating pattern and heart health: PREDIMED trial (PMID 29897866), a Spanish study. | lessFried: Coaching judgement. Lipid goals depend on your overall risk, which a doctor works out (ACC/AHA 2026, doi:10.1016/j.jacc.2025.11.016). | easyCardio: Structured exercise lowered HbA1c by about 0.67 points in adults with type 2 diabetes (meta-analysis, PMID 21540423). Two easy sessions is coaching judgement.
+- Source: oilyFish: Oily fish raised HDL a little in 14 trials: 0.06 mmol/L (meta-analysis, PMID 28992469). Twice a week is coaching judgement. | lessFried: Coaching judgement. Lipid goals depend on your overall risk, which a doctor works out (ACC/AHA 2026, doi:10.1016/j.jacc.2025.11.016). | easyCardio: Structured exercise lowered HbA1c by about 0.67 points in adults with type 2 diabetes (meta-analysis, PMID 21540423). Two easy sessions is coaching judgement.
 - Re-test: 12 weeks after the sample [J]
 - Status: not-reviewed
 - Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
@@ -136,7 +139,7 @@ One block per rule. "Member wording" is the exact text shown. "Plan change" is w
   - Two easy cardio sessions a week, at a pace where you can still talk
   - Ask your doctor about this result.
 - Plan change once approved: food: lessSugar; food: oilyFish; food: lessFried; movement: walkAfterMeals; movement: easyCardio ×2/week
-- Source: lessSugar: A lifestyle programme of food change, activity and weight loss cut new diabetes cases by 58% over about 3 years in adults at risk (PMID 11832527). The food list is coaching judgement. | oilyFish: Twice a week: coaching judgement. Eating pattern and heart health: PREDIMED trial (PMID 29897866), a Spanish study. | lessFried: Coaching judgement. Lipid goals depend on your overall risk, which a doctor works out (ACC/AHA 2026, doi:10.1016/j.jacc.2025.11.016). | walkAfterMeals: Ten minutes after meals: coaching judgement. | easyCardio: Structured exercise lowered HbA1c by about 0.67 points in adults with type 2 diabetes (meta-analysis, PMID 21540423). Two easy sessions is coaching judgement.
+- Source: lessSugar: More carbohydrate in place of fat raised triglycerides in 60 trials (meta-analysis, PMID 12716665). The food list is coaching judgement. | oilyFish: Oily fish lowered triglycerides a little in 14 trials: 0.11 mmol/L (meta-analysis, PMID 28992469). Twice a week is coaching judgement. | lessFried: Coaching judgement. Lipid goals depend on your overall risk, which a doctor works out (ACC/AHA 2026, doi:10.1016/j.jacc.2025.11.016). | walkAfterMeals: Ten minutes after meals: coaching judgement. | easyCardio: Regular activity helps blood fats (review of 13 studies, PMID 24174305). Two easy sessions is coaching judgement.
 - Re-test: 12 weeks after the sample [J]
 - Status: not-reviewed
 - Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
@@ -163,7 +166,7 @@ One block per rule. "Member wording" is the exact text shown. "Plan change" is w
   - Oily fish twice a week
   - If you are thinking about omega-3 supplements, talk to your doctor first.
 - Plan change once approved: food: oilyFish
-- Source: oilyFish: Twice a week: coaching judgement. Eating pattern and heart health: PREDIMED trial (PMID 29897866), a Spanish study.
+- Source: oilyFish: People who ate more fish had a higher omega-3 index (two surveys, PMID 30773210). A link, not proof.
 - Re-test: 12 weeks after the sample [J]
 - Status: not-reviewed
 - Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
@@ -230,8 +233,8 @@ All [J]. A doctor must write and sign this list.
 
 | Marker | Line |
 |---|---|
-| Fasting glucose (`glucose`) | today if under 2.8; today if over 22 mmol/L |
-| Glucose (fasting not stated) (`rglucose`) | today if under 2.8; today if over 22 mmol/L |
+| Fasting glucose (`glucose`) | today if under 2.9973357015985793; today if over 22 mmol/L |
+| Glucose (fasting not stated) (`rglucose`) | today if under 2.9973357015985793; today if over 22 mmol/L |
 | LDL cholesterol (`ldl`) | book soon if 4.9 or over mmol/L |
 | Triglycerides (`tg`) | today if over 10 mmol/L |
 | Vitamin D (25-OH) (`vitd`) | today if over 375 nmol/L |
@@ -241,7 +244,7 @@ All [J]. A doctor must write and sign this list.
 | AST (`ast`) | book soon if over 5 times the range's top U/L |
 | eGFR (`egfr`) | today if under 15; book soon if under 30 mL/min/1.73m² |
 | Sodium (`na`) | today if under 120; today if over 160 mmol/L |
-| Potassium (`k`) | today if under 2.5; today if over 6.5 mmol/L |
+| Potassium (`k`) | today if under 2.5; book soon if 6 or over mmol/L |
 | Calcium (total) (`ca`) | today if under 1.6; today if over 3.5 mmol/L |
 
 Member wording, today: "This [marker] result is far outside the usual range. Contact a doctor or go to an emergency department today, and take the report with you. If you feel unwell, call an ambulance (998 in the UAE, 1122 in Pakistan)."
@@ -374,10 +377,58 @@ A guard can only hold a suggestion behind "ask first" or add a caution. It stays
 
 ### `g-sugar-meds`
 
-- Applies when the member has declared: meds
-- Levers: food, movement · rules: hba1c, glucose
+- Applies when the member has declared: meds, diabetes, insulin, sulfonylurea
+- Levers: food, movement · rules: hba1c, glucose, tg
 - Effect: holds the suggestion (never joins the plan while declared)
-- Member wording: You take regular medicine. If any of it is for blood sugar, eating less sugar or moving more can drop your sugar too far: agree changes with your doctor first.
+- Member wording: You told us about a regular medicine or diabetes. If you take anything for blood sugar, eating less sugar or moving more can drop your sugar too far: agree changes with your doctor first.
+- Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
+
+### `g-kidney-result`
+
+- Applies when the member has declared: kidneyResult
+- Levers: food
+- Effect: holds the suggestion (never joins the plan while declared)
+- Member wording: Your kidney result needs a doctor to look at it first. Food changes wait until then.
+- Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
+
+### `g-warfarin`
+
+- Applies when the member has declared: warfarin
+- Levers: food
+- Effect: holds the suggestion (never joins the plan while declared)
+- Member wording: You take warfarin: a change in food can change how it works. Ask your doctor or clinic first.
+- Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
+
+### `g-gout`
+
+- Applies when the member has declared: gout
+- Levers: food · actions: ironFoods, oilyFish, b12Foods, vitDFoods
+- Effect: holds the suggestion (never joins the plan while declared)
+- Member wording: You told us about gout: some fish and meat, kaleji above all, can set it off. Ask your doctor first.
+- Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
+
+### `g-gut`
+
+- Applies when the member has declared: gut, coeliac, ibs
+- Levers: food · actions: fibreFoods
+- Effect: holds the suggestion (never joins the plan while declared)
+- Member wording: You told us about a digestive condition: more oats, daal and beans may not suit you. Ask your doctor or dietitian first.
+- Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
+
+### `g-eating`
+
+- Applies when the member has declared: eatingHistory
+- Levers: food · actions: lessFried, lessSugar
+- Effect: holds the suggestion (never joins the plan while declared)
+- Member wording: The app does not suggest cutting foods for you. Talk to your doctor or dietitian.
+- Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
+
+### `g-sun-meds`
+
+- Applies when the member has declared: meds
+- Levers: movement · actions: daylight
+- Effect: holds the suggestion (never joins the plan while declared)
+- Member wording: Some medicines make skin burn more easily. Ask your doctor or pharmacist before more sun.
 - Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
 
 ### `g-meds`

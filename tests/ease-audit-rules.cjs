@@ -46,6 +46,7 @@ module.exports = function rules({ check, scr, out, SCREENS, ONLY }) {
     for (const [id, max] of Object.entries(MAX)) { const t = out.taps[id];
       check(`Daily job "${t?.title || id}": done from Home in ${max} tap${max === 1 ? '' : 's'} or fewer`, !!t && t.ok && t.taps <= max, t ? `${t.taps} taps (${t.path.join(' → ')}) ${t.note}` : 'not run'); }
     const c = out.cycleOpenLog;
-    check('Cycle: "Open your log" on the Studio card opens the log and saves nothing', !!c && c.had && c.before.btn === c.after.btn && c.before.line === c.after.line && !/saved/i.test(c.after.toast), JSON.stringify(c));
+    // 27 Dec 2026 (QK: "way too crowded"): the card, and its button, are gone; the log is the page. Opening it must still save nothing.
+    check('Cycle: opening the log saves nothing', !!c && (c.had || c.gone) && c.before.btn === c.after.btn && c.before.line === c.after.line && !/saved/i.test(c.after.toast), JSON.stringify(c));
   }
 };
