@@ -92,7 +92,7 @@ try {
 
 /* ---------- D. Comfort suggestions that learn what helps her ---------- */
 try {
-  check('D a separate flag, off by default', FLAG_DEFS.comfortSuggestions?.default === false && readFlags({ getItem: () => null }).comfortSuggestions === false);
+  check('D a separate flag, on by default since 2026-12-06', FLAG_DEFS.comfortSuggestions?.default === true && readFlags({ getItem: () => null }).comfortSuggestions === true);
   const sugg = C.comfortSuggestions || (() => null);
   const s = withStarts(fresh(), ['2026-06-28']);
   check('D nothing without the pain category on', sugg(s, T) === null);

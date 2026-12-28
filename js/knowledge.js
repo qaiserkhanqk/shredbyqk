@@ -28,7 +28,7 @@ const words = s => String(s || '').toLowerCase().replace(/[^a-z0-9؀-ۿ% -]/g, '
 const WRITTEN = [
   // ---------- Nutrition ----------
   { id: 'tdee', topic: 'nutrition', keys: ['tdee', 'maintenance calories', 'calorie target', 'how are my calories', 'calories calculated', 'how many calories', 'bmr', 'mifflin', 'calorie formula', 'daily calories', 'calories worked out'],
-    a: 'Your calories are estimated from your weight, height, age and how active you are, using the equation research rates most accurate for adults. Then your own weigh-ins fine-tune it, because every body burns a little differently.',
+    a: 'Your calories are estimated from your weight, height, age and how active you are, using the equation that came closest to measured values in research on adults. Then your own weigh-ins fine-tune it, because every body burns a little differently.',
     more: 'No equation is exact for one person. Your weight trend over a few weeks is the real test, and that is what your plan listens to.',
     src: 'Frankenfield 2005 (Mifflin-St Jeor equation)', strength: 'strong' },
   { id: 'adaptive', topic: 'nutrition', keys: ['recently dieted', 'dieting before', 'adaptive thermogenesis', 'metabolic adaptation', 'metabolism slow', 'slow metabolism', 'been on a diet', 'dieted', 'diet history', 'starvation mode'],
@@ -45,7 +45,7 @@ const WRITTEN = [
     src: null, strength: 'none' },
   { id: 'noDeficit', topic: 'nutrition', keys: ['no deficit', 'why maintenance', 'why won\'t it let me cut', 'under 18', 'teenager diet', 'underweight', 'cut held', 'pregnant diet', 'breastfeeding diet'],
     a: 'Under 18, already underweight, pregnant or breastfeeding: cutting calories isn\'t safe, so your plan stays at maintenance and focuses on training and good food. Your doctor is the right person for any weight plan then.',
-    src: 'WHO BMI categories; youth training guidance (Lloyd 2014)', strength: 'moderate' },
+    src: 'WHO adult underweight line; youth training guidance (Lloyd 2014)', strength: 'moderate' },
   { id: 'caldrop', topic: 'nutrition', keys: ['calories drop', 'calories dropped', 'calories went down', 'calories lower', 'target changed', 'calories changed', 'why less calories', 'reduced my calories', 'kam calories', 'calories kam'],
     a: 'As you get lighter your body needs less energy, so your target follows your progress. Small changes every couple of weeks keep you moving without big drops.',
     more: 'When it offers a change you can often pick more steps instead of less food.',
@@ -104,6 +104,10 @@ const WRITTEN = [
   { id: 'hyrox', topic: 'athletes', keys: ['hyrox', 'hybrid race', 'sled push', 'wall balls'],
     a: 'HYROX training mixes running with the stations at race weight, plus strength. HYROX-specific research is new, so it draws on hybrid-training studies and race demands.',
     src: 'Concurrent-training research', strength: 'limited' },
+  { id: 'sprintMuscles', topic: 'athletes', keys: ['sprint faster', 'run faster', 'faster sprinter', 'top speed', 'sprint speed', 'hip flexors sprint', 'hip flexor strength', 'why hip flexor', 'psoas march', 'adductors sprint', 'calf raises sprint', 'calves for running', 'muscles for sprinting', 'which muscles sprint', 'arm swing', 'tez bhagna', 'speed kaise barhayen'],
+    a: 'Up to a fast stride, you speed up mostly through your calves pushing harder into the ground, which lengthens each step. At top speed the hip muscles take over, mainly the hip flexors, swinging your legs through faster so your steps come quicker. That is why speed work has calf raises plus hip-flexor and inner-thigh strength.',
+    more: 'A 2026 computer simulation ranked hip-flexor strength first and inner-thigh strength second for top speed. It is a model, not a training study yet, so think of it as a strong hint. Your arms mostly keep you balanced; they add very little push.',
+    src: 'Dorn, Schache & Pandy 2012 (PMID 22573774); Hamner, Seth & Delp 2010 (PMID 20691972); Yang, Lin & Pandy 2026, simulation (doi 10.1007/s10439-026-04184-9)', strength: 'limited' },
   // ---------- Rehab ----------
   { id: 'painlimit', topic: 'rehab', keys: ['pain limit', 'pain scale', '3/10', '3 out of 10', 'pain during exercise', 'traffic light', 'pain rule', 'how much pain', 'okay to feel pain'],
     a: 'Some mild pain during rehab exercise is okay if it settles by the next morning: that is how tissues get stronger. If it flares or is worse the next day, ease off.',
@@ -120,8 +124,8 @@ const WRITTEN = [
     src: 'NICE NG59; GIRFT cauda equina pathway (2023)', strength: 'strong' },
   // ---------- Supplements ----------
   { id: 'vitd', topic: 'supplements', keys: ['vitamin d', 'vit d', 'd3'],
-    a: 'Low vitamin D is very common in the UAE and Pakistan, even with the sun. The usual amount is 1,000–2,000 IU a day with a meal; don\'t go above 4,000 IU unless your doctor says so.',
-    more: 'A blood test tells you your level, so you know whether you need it.',
+    a: 'Low vitamin D is common in the UAE and Pakistan, even with the sun. The everyday reference amount is 600–800 IU a day with a meal; don\'t go above 4,000 IU unless your doctor says so.',
+    more: 'If you get little sun, ask your doctor whether a test or a higher amount makes sense for you.', // 23 Dec 2026: Endocrine Society 2024 (PMID 38828931) advises against routine testing in healthy adults under 75
     src: 'EFSA 2012; IOM 2011', strength: 'moderate' },
   { id: 'omega3', topic: 'supplements', keys: ['omega 3', 'omega-3', 'fish oil', 'algae oil'],
     a: 'Two oily-fish meals a week cover your omega-3. If you eat less fish, 500 mg to 1 g of EPA + DHA a day fills the gap; ask your doctor first if you take blood thinners.',
@@ -202,31 +206,45 @@ const fromLongevity = () => LONGEVITY_TESTS.filter(t => LONGEVITY_SRC[t.id]).map
   a: `${first(t.how)} Population studies link it to health: they describe groups, not one person.`, src: LONGEVITY_SRC[t.id], from: 'js/longevity.js', strength: 'moderate',
 }));
 // Blood markers: the typical range the app compares with when the lab's range isn't entered.
-const rng = (m, sex) => { const t = Array.isArray(m.typical) ? m.typical : m.typical[sex]; return t[0] == null ? `under ${t[1]}` : t[1] == null ? `over ${t[0]}` : `${t[0]}–${t[1]}`; };
+const rng = (m, sex) => { const t = m.typical == null ? null : Array.isArray(m.typical) ? m.typical : m.typical[sex]; return !t ? 'set by your lab (it changes through the cycle)' : t[0] == null ? `under ${t[1]}` : t[1] == null ? `over ${t[0]}` : `${t[0]}–${t[1]}`; };
 const fromBloods = () => MARKERS.map(m => ({
   id: `blood:${m.id}`, topic: 'bloods', keys: [m.name.toLowerCase().replace(/\s*\(.*?\)/, ''), m.id],
-  a: `${m.name}: the app compares it with your lab's range first, otherwise a typical adult range of ${Array.isArray(m.typical) ? rng(m) : `${rng(m, 'male')} (men), ${rng(m, 'female')} (women)`} ${m.units[0]}. Outside it means worth discussing with your doctor, not a diagnosis.`,
+  a: `${m.name}: the app compares it with your lab's range first, otherwise a typical adult range of ${Array.isArray(m.typical) ? rng(m) : `${rng(m, 'male')} (men), ${rng(m, 'female')} (women)`} ${m.units[0]}. Talk to your doctor about results outside the range; it is not a diagnosis.`,
   src: 'General adult reference ranges', from: 'js/bloods.js', strength: 'none',
 }));
 // Brain lab: each drill's own honest claim.
 const fromLab = () => LAB.map(g => ({ id: `lab:${g.id}`, topic: 'brain', keys: [g.name.toLowerCase()], a: g.claim,
   src: g.id === 'pvt' ? 'Basner 2011 (psychomotor vigilance test)' : 'Near transfer only: Simons 2016; Melby-Lervåg 2016', from: 'js/brain.js', strength: g.id === 'pvt' ? 'moderate' : 'strong' }));
 // Supplements: dose, timing, evidence strength and caution exactly as the guide gives them, with the trial it cites.
-const SUPP_SRC = { creatine: 'ISSN position stand (Kreider 2017)', caffeine: 'ISSN position stand; Norton 3–6 mg/kg', magnesium: 'RCT, 250 mg bisglycinate, n=155 (PMID 40918053)',
-  glycine: 'Small sleep trials (low risk)', theanine: 'Small RCT (PMID 31623400)', ashwagandha: 'Sleep SMD −0.59 (PMID 34559859); liver and thyroid case reports (PMIDs 31991029, 38559552)',
+const SUPP_SRC = { creatine: 'ISSN position stand (Kreider 2017)', caffeine: 'ISSN position stand (Guest 2021, PMID 33388079); EFSA 2015: 200 mg at one time, 400 mg a day',
+  theanine: 'Small RCT (PMID 31623400)', ashwagandha: 'Sleep SMD −0.59 (PMID 34559859); liver and thyroid case reports (PMIDs 31991029, 38559552)',
   b12: 'Vegetarian and vegan B12 guidance', inositol: '2023 International PCOS Guideline ("could be considered")', berberine: 'Small PCOS trials; interacts with medicines' };
 const SUPP_KEYS = { creatine: ['creatine'], caffeine: ['caffeine', 'coffee before training', 'pre-workout', 'pre workout'], magnesium: ['magnesium', 'bisglycinate', 'glycinate'],
   glycine: ['glycine'], theanine: ['theanine', 'l-theanine'], ashwagandha: ['ashwagandha', 'ksm-66'], b12: ['b12', 'vitamin b12'], inositol: ['inositol', 'myo-inositol'], berberine: ['berberine'] };
 const fromSupplements = () => {
-  const items = [...guide({ age: 30, trainDays: 4, goal: 'muscle', sleepPoor: true, stressHigh: true, weightKg: 70 }).items,
-    ...guide({ age: 30, flags: ['veg', 'pcos'], sex: 'female' }).items];
+  // 20 Dec 2026: a reference adult who answered the health question (confirmedNone), so the general research dose is
+  // read from the guide. With PCOS the guide sets no number (a declared condition), so inositol and berberine say the
+  // pharmacist or doctor sets it. In the chat, a person whose own answers are incomplete still gets no number
+  // (js/chatui.js guardReply → js/supplements.js chatGuard).
+  const items = [...guide({ age: 30, trainDays: 4, goal: 'muscle', sleepPoor: true, stressHigh: true, weightKg: 70, confirmedNone: true }).items,
+    ...guide({ age: 30, flags: ['veg', 'pcos'], sex: 'female', confirmedNone: true }).items];
   const seen = new Set();
   return items.filter(i => SUPP_SRC[i.id] && !seen.has(i.id) && seen.add(i.id)).map(i => ({
     id: `supp:${i.id}`, topic: 'supplements', keys: SUPP_KEYS[i.id],
-    a: `${i.name}: ${i.id === 'caffeine' ? '3 mg per kg of body weight' : i.dose}, ${i.when[0].toLowerCase()}${i.when.slice(1).replace(/\.$/, '')}.${i.caution ? ' ' + first(i.caution, i.id === 'ashwagandha' ? 2 : 1) : ''}`,
+    a: `${i.name}: ${i.id === 'caffeine' ? '3 mg per kg of body weight, and never more than 200 mg at one time' : i.dose}, ${i.when[0].toLowerCase()}${i.when.slice(1).replace(/\.$/, '')}.${i.caution ? ' ' + first(i.caution, i.id === 'ashwagandha' ? 2 : 1) : ''}`,
     src: SUPP_SRC[i.id], from: 'js/supplements.js', strength: /Strong/.test(i.evidence) ? 'strong' : /Moderate/.test(i.evidence) ? 'moderate' : 'limited',
-  }));
+  })).concat(NOT_SUGGESTED);
 };
+// 23 Dec 2026 (audit fixes, nutrition): the guide no longer suggests magnesium or glycine for sleep, so the chat says
+// why, with what the trials used, instead of "no evidence on file".
+const NOT_SUGGESTED = [
+  { id: 'supp:magnesium', topic: 'supplements', keys: SUPP_KEYS.magnesium, from: 'js/supplements.js', strength: 'limited',
+    a: 'Magnesium: the app does not suggest it for sleep, because the trials are small and rated low quality. They used 200–250 mg of bisglycinate in the evening, and the app uses 250 mg a day from supplements as the upper limit. Food first: nuts, seeds, beans and leafy greens. Not with kidney disease.',
+    src: 'RCT, 250 mg bisglycinate, n=155 (PMID 40918053); EFSA upper level 250 mg a day from supplements' },
+  { id: 'supp:glycine', topic: 'supplements', keys: SUPP_KEYS.glycine, from: 'js/supplements.js', strength: 'limited',
+    a: 'Glycine: the app does not suggest it. The trials used 3 g before bed, but they were very small (10 to 19 people) and linked to one maker, so that is not enough to recommend it.',
+    src: 'Bannai 2012 (n=10, PMID 22529837); Yamadera 2007 (n=11); Inagawa 2006 (n=19)' },
+];
 
 export const KNOWLEDGE = Object.freeze([...WRITTEN, ...fromRehab(), ...fromBlocks(), ...fromLongevity(), ...fromBloods(), ...fromLab(), ...fromSupplements()]);
 export const entry = id => KNOWLEDGE.find(e => e.id === id) || null;
@@ -239,23 +257,24 @@ export const asksWhy = text => WHY.test(String(text || ''));
 const RED = /\b(chest (pain|tight\w*) (when|while|during|on) (i )?(run|train|exercis|lift|walk)\w*|faint(ed|ing)?|passed out|black(ed)? out|coughing (up )?blood|sudden (weakness|numbness|breathless\w*)|can'?t (bear|put) weight|heard a pop|numb(ness)? (around|in) (my )?(bottom|groin|genitals|saddle)|lost (bladder|bowel) control|calf (is )?(swollen|hot)|slurred speech|face drooping|(knee|ankle|shoulder|calf|achilles|hamstring|it) (just )?(popped|snapped)|swell(ed|s)? up (straight away|right away|immediately|fast|quickly)|hit (my|his|her) head|head (injury|knock)|concussion|knocked out|(foot|leg) (feels |is |has gone |went )?(weak|floppy)|foot drop|legs? giving way|chakkar (aa|a) (gaya|gayi|gya))\b|seene mein dard|behosh/i;
 export const redFlag = text => RED.test(String(text || ''));
 export const RED_FLAG_TEXT = {
-  en: 'Please see a doctor today. If it was sudden or severe, call an ambulance now (' + ambulanceLine('en') + ').',
-  roman: 'Please aaj hi doctor ko dikhayein. Agar achanak ya bohat zyada hai to abhi ambulance call karein (' + ambulanceLine('roman') + ').',
-  ur: 'براہ کرم آج ہی ڈاکٹر کو دکھائیں۔ اگر اچانک یا شدید ہو تو ابھی ایمبولینس کو کال کریں (' + ambulanceLine('ur') + ')۔',
+  en: 'Please see a doctor today. If you fainted during exercise, have ongoing chest pain, or symptoms are sudden or severe, call an ambulance now (' + ambulanceLine('en') + ').',
+  roman: 'Please aaj hi doctor ko dikhayein. Agar exercise ke dauran behosh hue, seene mein dard abhi bhi hai, ya alamat achanak ya bohat shadeed hain to abhi ambulance call karein (' + ambulanceLine('roman') + ').',
+  ur: 'براہ کرم آج ہی ڈاکٹر کو دکھائیں۔ اگر ورزش کے دوران بے ہوشی ہوئی، سینے میں درد جاری ہے، یا علامات اچانک یا شدید ہیں تو ابھی ایمبولینس کو کال کریں (' + ambulanceLine('ur') + ')۔',
   ar: 'يرجى مراجعة طبيب اليوم. إذا كان الأمر مفاجئاً أو شديداً فاتصل بالإسعاف الآن (' + ambulanceLine('ar') + ').',
 };
 
 /* ---------- Matching ---------- */
 const STOP = new Set('the a an is are am was be to of in on for and or my me i it this that with do does did you your why what how about app shred muhammad please tell explain evidence science research study source sources backing behind there any so much many can should would'.split(' '));
+let KEYED = null; // every entry's key phrases, split into words once instead of on every message (27 Dec 2026)
+const keyed = () => KEYED || (KEYED = KNOWLEDGE.map(e => ({ e, keys: e.keys.map(k => { const w = words(k), kk = w.join(' '); return { kk, bonus: 3 + 2 * w.length, kw: w.filter(x => !STOP.has(x) && x.length > 2) }; }) })));
 /** Score every entry for this question. A whole key phrase found counts most; shared words count a little. */
 export function rank(text, { limit = 3 } = {}) {
   const t = ` ${words(text).join(' ')} `, toks = new Set(words(text).filter(w => !STOP.has(w) && w.length > 2));
-  const scored = KNOWLEDGE.map(e => {
+  const scored = keyed().map(({ e, keys }) => {
     let s = 0;
-    for (const k of e.keys) {
-      const kk = words(k).join(' ');
-      if (kk && t.includes(` ${kk} `)) s += 3 + 2 * kk.split(' ').length;
-      else { const kw = kk.split(' ').filter(w => !STOP.has(w) && w.length > 2); const hit = kw.filter(w => toks.has(w) || toks.has(w.replace(/s$/, ''))).length; if (kw.length && hit === kw.length) s += 2 * hit; else s += hit * 0.5; }
+    for (const { kk, bonus, kw } of keys) {
+      if (kk && t.includes(` ${kk} `)) s += bonus;
+      else { const hit = kw.filter(w => toks.has(w) || toks.has(w.replace(/s$/, ''))).length; if (kw.length && hit === kw.length) s += 2 * hit; else s += hit * 0.5; }
     }
     return { e, s };
   }).filter(x => x.s >= 4).sort((a, b) => b.s - a.s);
@@ -271,7 +290,7 @@ export function answerText(e) { return e.src ? `${e.a}\nSource: ${e.src}. ${STRE
 export const LEAKS = /js\/|docs\/|\.md\b|\bShred (rule|spec)|provisional|kcal per kg|threshold|algorithm|the app starts|scoring weight/i;
 export const NO_EVIDENCE = {
   en: 'I don\'t have evidence on file for that, so I won\'t guess. QK can look into it.',
-  roman: 'Is ke bare mein mere paas koi evidence nahi hai, is liye andaza nahi lagaun ga. QK dekh lein ge.',
+  roman: 'Is ke bare mein mere paas koi evidence nahi hai, is liye andaza nahi lagaunga. QK dekh lenge.',
 };
 
 /** For the online model: the most relevant entries as grounding text, each with its source to cite. */

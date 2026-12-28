@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>What is joined up, 24 December 2026</title>
+<style>
+body{font:11pt/1.5 -apple-system,Helvetica,Arial,sans-serif;color:#1a1a1a;max-width:760px;margin:0 auto;padding:8px}
+h1{font-size:22pt;margin:0 0 4px}h2{font-size:15pt;margin:26px 0 8px;border-bottom:2px solid #1a1a1a;padding-bottom:3px;page-break-after:avoid}
+h3{font-size:12pt;margin:16px 0 4px;page-break-after:avoid}
+p{margin:6px 0}ul,ol{margin:4px 0 8px;padding-left:20px}li{margin:2px 0}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:9.5pt}th,td{border:1px solid #bbb;padding:4px 6px;text-align:left;vertical-align:top}
+th{background:#eee}tr{page-break-inside:avoid}
+.box{border:1.5px solid #1a1a1a;padding:8px 12px;margin:10px 0;page-break-inside:avoid}
+.small{font-size:9.5pt;color:#444}
+td.s{font-weight:700;white-space:nowrap}
+</style></head><body>
+
+<h1>What is joined up, and what is only partly joined</h1>
+<p class="small">Review of 24 December 2026. Build v331, branch claude/five-star. This is the build on your iPhone.</p>
+
+<div class="box">
+<p><b>How this was made.</b> Three helpers read the code, one group of features each. For every feature they checked whether it is connected to the shared parts of the app. I then checked their main findings in the code myself; those are marked in section 2. Nobody ran the app on a phone for this review. Where a helper could not confirm something, the table says "not confirmed".</p>
+<p><b>What "joined" means here.</b> A feature is joined when its information reaches the places it should: the one decision on Home, the safety holds, Muhammad, your coach page, the weekly report, backup and delete, Apple Health, and Urdu.</p>
+<p><b>The four labels.</b></p>
+<ul>
+<li><b>Joined:</b> connected everywhere that makes sense for it.</li>
+<li><b>Partly:</b> works, but one or more sensible connections are missing.</li>
+<li><b>On its own:</b> works on its own screen and feeds nothing else.</li>
+<li><b>Waiting:</b> the code exists but cannot work until something outside the code is supplied.</li>
+</ul>
+</div>
+
+<h2>1. The short version</h2>
+<table>
+<tr><th>Area</th><th>Joined</th><th>Partly</th><th>On its own</th><th>Waiting</th></tr>
+<tr><td>Sign-up and Home</td><td>5</td><td>2</td><td>0</td><td>0</td></tr>
+<tr><td>Training</td><td>6</td><td>3</td><td>2</td><td>0</td></tr>
+<tr><td>Sport and Performance Lab</td><td>0</td><td>4</td><td>0</td><td>2</td></tr>
+<tr><td>Running</td><td>0</td><td>3</td><td>0</td><td>1</td></tr>
+<tr><td>Rehab</td><td>1</td><td>4</td><td>0</td><td>1</td></tr>
+<tr><td>Nutrition</td><td>3</td><td>8</td><td>0</td><td>2</td></tr>
+<tr><td>Longevity</td><td>1</td><td>12</td><td>1</td><td>0</td></tr>
+<tr><td>Devices</td><td>1</td><td>3</td><td>1</td><td>3</td></tr>
+<tr><td>Sleep and Recovery</td><td>2</td><td>2</td><td>0</td><td>0</td></tr>
+<tr><td>Mind</td><td>4</td><td>5</td><td>1</td><td>0</td></tr>
+<tr><td>Cycle and women's health</td><td>2</td><td>4</td><td>0</td><td>1</td></tr>
+<tr><td>Faith</td><td>2</td><td>3</td><td>0</td><td>0</td></tr>
+<tr><td>Coach side</td><td>5</td><td>3</td><td>1</td><td>1</td></tr>
+<tr><td>Account and platform</td><td>3</td><td>9</td><td>0</td><td>0</td></tr>
+<tr><th>Total (117 features)</th><th>35</th><th>65</th><th>6</th><th>11</th></tr>
+</table>
+<p class="small">One more item, a physio directory, was listed in the last audit but does not exist in the code. The counts show where the gaps are; they are not a score.</p>
+<p><b>The picture in one paragraph.</b> The core loop is joined: sign-up, the health question, the morning check-in, sleep, set logging, programmes, Ramadan, and the one decision on Home all feed each other and reach your coach page. The edges are not: most of Longevity, running, sport, and several nutrition tools work on their own screens but do not change the day's plan, do not reach Muhammad, and do not show in the weekly report. Seven things are missing across almost every feature; they are in section 2.</p>
+
+<h2>2. Seven gaps that cut across everything</h2>
+<p class="small">I checked each of these in the code myself.</p>
+<ol>
+<li><b>Muhammad is not a live assistant.</b> The chat address is empty, so every reply is a built-in one. He knows today's workout, today's food, the week, rehab, health flags and prayer times. He has no member data for running, sport, the Combine, posture, walking checks, mood or the four Longevity results.</li>
+<li><b>The one daily decision only knows the gym session.</b> A run day, a combined run-and-lift day or a rehab session is not passed to it. "I only have 20 minutes" therefore works for gym sessions only.</li>
+<li><b>Declared conditions are not read in one place.</b> You set the rule that conditions are read only through one file. Four places go around it: training prescriptions, sport advice, supplements and food. Digestion is worse: it looks for conditions in a place nothing writes to, so a declared gut condition never reaches it.</li>
+<li><b>Clinical sign-off registers are all empty.</b> Blood, nutrition-condition, skin, cycle-care, life-stage and training rules stay "information only". The menopause plan, the pregnancy weekly rules and the rehab phase guard do not act until names are filled in. The rehab file holds your physio's qualification and date, but name and registration are blank.</li>
+<li><b>The weekly report is narrow.</b> It carries training, sleep, stress and calm sessions. It has no mood, cycle, life stage, faith, running detail, form faults, jump results or pain trends.</li>
+<li><b>Backup and sync have holes.</b> The backup leaves out the Cycle store, voice-note audio and the gene note (on purpose: they are locked to the phone), and the under-18 consent record (not on purpose). Sync only sends summaries up; nothing brings a member's record back down to a new phone.</li>
+<li><b>Urdu covers a small part.</b> Health questions, food words, cycle food, the bloods plan, genes and the morning cards are translated. Training, rehab, running, Mind, Faith, the Cycle screen, Longevity results, reports and the coach page are English only. No Urdu reader has checked any of it.</li>
+</ol>
+<p>Also empty outside the code: the notification key (nothing reaches a closed phone), cloud voice typing, live food search, WHOOP, Oura and Garmin keys.</p>
+
+<h2>3. Feature by feature</h2>
+
+<h3>Sign-up and Home</h3>
+<table>
+<tr><th style="width:22%">Feature</th><th style="width:9%">Status</th><th>Joined to</th><th style="width:34%">Missing</th></tr>
+<tr><td>Sign-up steps</td><td class="s">Joined</td><td>Profile reaches the coach; sport and run choices become the plan.</td><td></td></tr>
+<tr><td>Health and conditions question</td><td class="s">Partly</td><td>Changes the plan; Muhammad knows; in Urdu.</td><td>Four readers go around the single reader. Conditions are not sent to the coach.</td></tr>
+<tr><td>Morning check-in</td><td class="s">Joined</td><td>The decision, coach readiness, weekly review, Recovery, skin patterns.</td><td></td></tr>
+<tr><td>One daily decision</td><td class="s">Partly</td><td>Home, coach page, the 3D body.</td><td>Gym sessions only. Its "ask in Talk" answer is written but never called.</td></tr>
+<tr><td>"I only have 20 minutes"</td><td class="s">Joined</td><td>Home, Talk, weekly review, coach. Understands Urdu minutes.</td><td>Gym sessions only.</td></tr>
+<tr><td>Week calendar</td><td class="s">Joined</td><td>Includes planned runs; shown in Studio too.</td><td></td></tr>
+<tr><td>Studio and classic Home</td><td class="s">Joined</td><td>Studio is on and uses the same actions.</td><td></td></tr>
+</table>
+
+<h3>Training</h3>
+<table>
+<tr><th style="width:22%">Feature</th><th style="width:9%">Status</th><th>Joined to</th><th style="width:34%">Missing</th></tr>
+<tr><td>Programmes</td><td class="s">Joined</td><td>Conditions, pain and under-18 limits; coach can assign; Muhammad knows.</td><td></td></tr>
+<tr><td>Set logging</td><td class="s">Joined</td><td>Coach, weekly review, written to Apple Health.</td><td></td></tr>
+<tr><td>Suggested weights</td><td class="s">Joined</td><td>Age and level; held when a hold is on.</td><td>Muhammad does not read them.</td></tr>
+<tr><td>Swap an exercise</td><td class="s">Partly</td><td>The plan.</td><td>The coach does not see swaps.</td></tr>
+<tr><td>"This hurts"</td><td class="s">Joined</td><td>Plan works around it; coach sees it.</td><td></td></tr>
+<tr><td>Rest timer</td><td class="s">On its own</td><td>Lock screen timer.</td><td>Nothing needed.</td></tr>
+<tr><td>Camera reps and form faults</td><td class="s">Joined</td><td>Coach, monthly report.</td><td>Not in the weekly review.</td></tr>
+<tr><td>Auto-correctives</td><td class="s">Partly</td><td>Added to the plan with a notice; coach sees them.</td><td>Posture and walking findings do not feed them. Rules need sign-off.</td></tr>
+<tr><td>Posture check</td><td class="s">On its own</td><td>Its own daily routine.</td><td>Nothing else reads the result.</td></tr>
+<tr><td>Walking check</td><td class="s">Partly</td><td>Feeds the run plan when the member taps "Add to my plan".</td><td>No coach, no review.</td></tr>
+<tr><td>Jump check</td><td class="s">Joined</td><td>Coach, Combine.</td><td>Not in the weekly review.</td></tr>
+</table>
+
+<h3>Sport and Performance Lab</h3>
+<table>
+<tr><th style="width:22%">Feature</th><th style="width:9%">Status</th><th>Joined to</th><th style="width:34%">Missing</th></tr>
+<tr><td>Sport profiles</td><td class="s">Partly</td><td>Programme, match days, coach.</td><td>Reads conditions directly. Muhammad has general answers only. No review.</td></tr>
+<tr><td>Athlete Combine</td><td class="s">Partly</td><td>Coach, correctives, max-test guard.</td><td>No report, no Muhammad. Bands are provisional.</td></tr>
+<tr><td>Two-phone 3D filming</td><td class="s">Partly</td><td>Records and saves to the squad when signed in.</td><td>Nothing else reads the result. Paired upload needs a key and server.</td></tr>
+<tr><td>Deep video analysis</td><td class="s">Waiting</td><td>Goes to the coach as a club test.</td><td>Needs an access key typed on each phone; server not confirmed live.</td></tr>
+<tr><td>Club tests</td><td class="s">Waiting</td><td>Coach review screen exists.</td><td>The analysis server is off and no club exists on the server.</td></tr>
+<tr><td>Under-18 consent</td><td class="s">Partly</td><td>Gate on the phone and on the server.</td><td>The consent record is not in the backup.</td></tr>
+</table>
+
+<h3>Running</h3>
+<table>
+<tr><th style="width:22%">Feature</th><th style="width:9%">Status</th><th>Joined to</th><th style="width:34%">Missing</th></tr>
+<tr><td>Paces and run plan</td><td class="s">Partly</td><td>Calendar, load to coach, monthly report.</td><td>Not in the daily decision. Muhammad cannot answer about it.</td></tr>
+<tr><td>Run-and-lift week</td><td class="s">Partly</td><td>The plan and sign-up.</td><td>Not sent to the coach. Not in the daily decision.</td></tr>
+<tr><td>GPS run recording</td><td class="s">Partly</td><td>Saves the run and its load; imports runs from Apple Health.</td><td>Does not write runs to Apple Health. Distance and route do not reach the coach.</td></tr>
+<tr><td>Live location sharing</td><td class="s">Waiting</td><td>Stored on the phone only.</td><td>Needs the server; the button is disabled.</td></tr>
+</table>
+
+<h3>Rehab</h3>
+<table>
+<tr><th style="width:22%">Feature</th><th style="width:9%">Status</th><th>Joined to</th><th style="width:34%">Missing</th></tr>
+<tr><td>Conditions and programmes</td><td class="s">Partly</td><td>Stops or changes gym work; Muhammad knows the condition and phase.</td><td>Coach only if the member shares. No Apple Health.</td></tr>
+<tr><td>Warning questions and holds</td><td class="s">Joined</td><td>Block activity across the app.</td><td></td></tr>
+<tr><td>Phase progression guard</td><td class="s">Waiting</td><td>Wired in.</td><td>"Not acting" until the physio's name and registration are filled in.</td></tr>
+<tr><td>Imaging report</td><td class="s">Partly</td><td>Tick rules work in review mode.</td><td>The plan ignores the report. Not in the coach share.</td></tr>
+<tr><td>Pain trends</td><td class="s">Partly</td><td>Monthly report.</td><td>Not in the weekly review.</td></tr>
+<tr><td>Clinician mode</td><td class="s">Partly</td><td>Log reaches the coach through sharing.</td><td>The clinician's name is typed, not checked.</td></tr>
+<tr><td>Physio directory</td><td class="s">Not found</td><td>The app says "see a physio" and lets a member ask for a review.</td><td>There is no list of physios. The 23 December audit was wrong to list one.</td></tr>
+</table>
+
+<h3>Nutrition</h3>
+<table>
+<tr><th style="width:22%">Feature</th><th style="width:9%">Status</th><th>Joined to</th><th style="width:34%">Missing</th></tr>
+<tr><td>Log by typing or speech</td><td class="s">Partly</td><td>Daily plan, coach, Muhammad.</td><td>Cloud voice typing has no address.</td></tr>
+<tr><td>Log by photo</td><td class="s">Partly</td><td>Same food log; address comes from your server project.</td><td>Server key not confirmed.</td></tr>
+<tr><td>Barcode</td><td class="s">Partly</td><td>Open Food Facts.</td><td>Camera scan only where the phone supports it; otherwise typed.</td></tr>
+<tr><td>Search</td><td class="s">Partly</td><td>The built-in catalogue.</td><td>Live search has no address.</td></tr>
+<tr><td>Local dishes and places</td><td class="s">Joined</td><td>Food, typing, chat, coach.</td><td></td></tr>
+<tr><td>Calorie and protein targets</td><td class="s">Joined</td><td>Kidney conditions, holds, daily plan, waist-to-height.</td><td></td></tr>
+<tr><td>Vitamins and minerals</td><td class="s">Partly</td><td>Pregnancy values, health flags.</td><td>Not in the daily plan or coach view. Not linked to blood results.</td></tr>
+<tr><td>Water</td><td class="s">Partly</td><td>Fluid-limit guard, coach, Muhammad, skin.</td><td>Does not change the daily plan.</td></tr>
+<tr><td>Ramadan and halal</td><td class="s">Joined</td><td>Daily plan, water, food rules, coach.</td><td></td></tr>
+<tr><td>Supplements and checker</td><td class="s">Partly</td><td>Dose gate, cycle, blood cards, Muhammad.</td><td>Reads conditions its own way. Not in the plan, coach view or weekly report.</td></tr>
+<tr><td>Digestion log</td><td class="s">Partly</td><td>Food log, diet rules.</td><td>Declared conditions never reach it. No plan, coach or report.</td></tr>
+<tr><td>Depth-camera portions</td><td class="s">Waiting</td><td>Depth is stored beside the photo estimate.</td><td>Changes a portion only after a weighed-meal study proves it.</td></tr>
+<tr><td>Condition food patterns</td><td class="s">Waiting</td><td>The cautious guards act now.</td><td>Patterns are information only until a dietitian signs.</td></tr>
+</table>
+
+<h3>Longevity</h3>
+<table>
+<tr><th style="width:22%">Feature</th><th style="width:9%">Status</th><th>Joined to</th><th style="width:34%">Missing</th></tr>
+<tr><td>Fitness Age</td><td class="s">Partly</td><td>Coach, report.</td><td>Kept in two places that do not share. Apple Health's fitness estimate is not used.</td></tr>
+<tr><td>Biological Age</td><td class="s">Partly</td><td>Confirmed blood results.</td><td>Not in the plan, coach view or report.</td></tr>
+<tr><td>Metabolic Health</td><td class="s">Partly</td><td>Newest bloods, waist, blood pressure.</td><td>Waist typed here does not reach the waist log.</td></tr>
+<tr><td>Recovery Health</td><td class="s">Partly</td><td>Full check-ins and sleep.</td><td>The comparison version is switched off.</td></tr>
+<tr><td>Blood report upload</td><td class="s">Partly</td><td>Daily plan, coach if shared, Muhammad.</td><td>Plan changes are notes only until a clinician signs.</td></tr>
+<tr><td>Blood alerts</td><td class="s">Partly</td><td>An urgent result shows on the day.</td><td>The activity gate does not read bloods directly; whether training is held was not confirmed.</td></tr>
+<tr><td>Doctor summary</td><td class="s">Joined</td><td>Bloods and health flags.</td><td></td></tr>
+<tr><td>Camera pulse and variability</td><td class="s">Partly</td><td>Pre-fills Fitness Age.</td><td>Feeds nothing else: not the plan, Recovery, coach or report.</td></tr>
+<tr><td>Waist-to-height</td><td class="s">Partly</td><td>Food targets, running, weekly review.</td><td>Three waist fields that do not share.</td></tr>
+<tr><td>Skin photos and check</td><td class="s">Partly</td><td>Daily plan; linked to food, water, training, sleep and cycle, as you asked.</td><td>Uses check-in sleep, not Apple Health sleep. Not on the coach page.</td></tr>
+<tr><td>Scalp and hair</td><td class="s">Partly</td><td>Shedding links to vitamin D, thyroid and protein.</td><td>Scalp photos feed nothing.</td></tr>
+<tr><td>Genes</td><td class="s">Partly</td><td>Daily plan.</td><td>One rules file is not used by anything. The note is not in the backup.</td></tr>
+<tr><td>Eye, ear and mouth questions</td><td class="s">On its own</td><td>Their own screens.</td><td>Nothing else reads the answers.</td></tr>
+<tr><td>Family history</td><td class="s">Partly</td><td>Tips when switched on; coach by choice.</td><td>Does not change the plan.</td></tr>
+</table>
+
+<h3>Devices</h3>
+<table>
+<tr><th style="width:22%">Feature</th><th style="width:9%">Status</th><th>Joined to</th><th style="width:34%">Missing</th></tr>
+<tr><td>Apple Health sleep, variability, resting heart rate</td><td class="s">Partly</td><td>The daily plan; stale readings are dropped.</td><td>Not sent to the coach (sleep average only).</td></tr>
+<tr><td>Steps</td><td class="s">Partly</td><td>Coach, weekly report.</td><td>Do not change the plan.</td></tr>
+<tr><td>Blood oxygen and fitness estimate</td><td class="s">On its own</td><td>Shown.</td><td>No rule, result or plan reads them.</td></tr>
+<tr><td>Weight and food write-back</td><td class="s">Partly</td><td>Weight trend feeds the plan.</td><td>iPhone only.</td></tr>
+<tr><td>Sign-up Apple Health card</td><td class="s">Joined</td><td>One tap at sign-up.</td><td>Not tried on a phone yet.</td></tr>
+<tr><td>WHOOP, Oura, Garmin</td><td class="s">Waiting</td><td>The reader is written.</td><td>No keys, no server.</td></tr>
+<tr><td>Watch app</td><td class="s">Waiting</td><td>Code only.</td><td>Not built.</td></tr>
+<tr><td>Android</td><td class="s">Waiting</td><td>Plugin code only.</td><td>No project. Parked by your decision.</td></tr>
+</table>
+
+<h3>Sleep and Recovery</h3>
+<table>
+<tr><th style="width:22%">Feature</th><th style="width:9%">Status</th><th>Joined to</th><th style="width:34%">Missing</th></tr>
+<tr><td>Sleep (one shared source)</td><td class="s">Joined</td><td>Daily plan, Longevity, report, weekly review, coach average, the 3D body.</td><td></td></tr>
+<tr><td>Sleep screen (typed nights)</td><td class="s">Partly</td><td>Feeds the shared source.</td><td>Reaching the coach was not confirmed end to end.</td></tr>
+<tr><td>Morning check-in</td><td class="s">Joined</td><td>See Home.</td><td></td></tr>
+<tr><td>Recovery result</td><td class="s">Partly</td><td>Full check-ins only, as you decided.</td><td>Comparison version off.</td></tr>
+</table>
+
+<h3>Mind</h3>
+<table>
+<tr><th style="width:22%">Feature</th><th style="width:9%">Status</th><th>Joined to</th><th style="width:34%">Missing</th></tr>
+<tr><td>Daily mood</td><td class="s">Partly</td><td>A card on a low day; a support card after two weeks; coach gets a count if she agrees.</td><td>Does not change the session. Not in the weekly report.</td></tr>
+<tr><td>Weekly mood check</td><td class="s">Partly</td><td>Feeds the distress check.</td><td>Not in the plan, report or coach view.</td></tr>
+<tr><td>Talk to Muhammad</td><td class="s">Partly</td><td>Safety check runs first; "talk to a person" reaches the coach.</td><td>No live server. No reply hours.</td></tr>
+<tr><td>Voice notes</td><td class="s">Partly</td><td>Words go through the safety check and to the coach.</td><td>Audio is not in the backup.</td></tr>
+<tr><td>Private journal</td><td class="s">Joined</td><td>Stays on the phone; safety check only; behind face lock.</td><td></td></tr>
+<tr><td>Breathing and short tools</td><td class="s">Partly</td><td>Counted in the plan and weekly report; offered to match mood.</td><td>The sleep-restriction path waits on a clinician.</td></tr>
+<tr><td>Sleep diary</td><td class="s">Joined</td><td>The shared sleep source.</td><td></td></tr>
+<tr><td>Brain games</td><td class="s">On its own</td><td>Their own screen.</td><td>Nothing else reads the results.</td></tr>
+<tr><td>Help now</td><td class="s">Joined</td><td>Works offline; ambulance numbers; no helplines, as you decided.</td><td>One code note still says helplines were added. Wording needs clinical review.</td></tr>
+<tr><td>Distress phrase detection</td><td class="s">Joined</td><td>Chat, voice notes, journal, food boxes, voice commands.</td><td>Urdu and Roman Urdu phrases need a reviewer.</td></tr>
+</table>
+
+<h3>Cycle and women's health</h3>
+<table>
+<tr><th style="width:22%">Feature</th><th style="width:9%">Status</th><th>Joined to</th><th style="width:34%">Missing</th></tr>
+<tr><td>Opt-in and locked store</td><td class="s">Partly</td><td>Hidden from the coach; face lock; own export and delete.</td><td>Not in the main backup. Its own restore skips reminders, ovulation tests and pregnancy records.</td></tr>
+<tr><td>Periods, symptoms, estimates</td><td class="s">Partly</td><td>Daily plan, hair, hormones, reminders.</td><td>Not in the weekly report. Cycle screen is English.</td></tr>
+<tr><td>Lighter-session suggestion</td><td class="s">Joined</td><td>An offer only; her tap makes it 5% lighter; a food line; hidden from the coach.</td><td></td></tr>
+<tr><td>Sign-up Cycle and life stage card</td><td class="s">Joined</td><td>Home card, training guards, food; in Urdu.</td><td></td></tr>
+<tr><td>Pregnancy and after-birth plan</td><td class="s">Partly</td><td>Training guards, core swaps, no calorie cut, no fasting plan.</td><td>Weekly and by-week rules are off until a clinician signs.</td></tr>
+<tr><td>Perimenopause and menopause plan</td><td class="s">Waiting</td><td>The stage is recorded.</td><td>Nothing in training, food or the plan acts on it yet.</td></tr>
+<tr><td>Life-stage resolver</td><td class="s">Partly</td><td>The card and the decision record.</td><td>Training, the plan and food each read the stage separately instead of through it.</td></tr>
+</table>
+
+<h3>Faith</h3>
+<table>
+<tr><th style="width:22%">Feature</th><th style="width:9%">Status</th><th>Joined to</th><th style="width:34%">Missing</th></tr>
+<tr><td>Quran reader and memorising</td><td class="s">Partly</td><td>Spaced review; daily-name verse opens it; Urdu meaning audio.</td><td>Audio needs a connection and written permission.</td></tr>
+<tr><td>Sukoon</td><td class="s">Joined</td><td>Plan, weekly report, habit tick; kept from coach lines.</td><td></td></tr>
+<tr><td>Prayer times</td><td class="s">Partly</td><td>Home line, fasting window for food, Muhammad.</td><td>Reminders and meal reminders do not use them.</td></tr>
+<tr><td>Ramadan settings</td><td class="s">Joined</td><td>Training load, daily plan, food day, meal reminders, run guard, coach.</td><td>Training reminders are not shifted. Not in the report.</td></tr>
+<tr><td>Daily name of Allah</td><td class="s">Partly</td><td>Home card, reader link.</td><td>The reminder shows only when the app is opened.</td></tr>
+</table>
+
+<h3>Coach side</h3>
+<p class="small">All of it depends on the server. Without it the page shows sample clients. The coach page is English only.</p>
+<table>
+<tr><th style="width:22%">Feature</th><th style="width:9%">Status</th><th>Joined to</th><th style="width:34%">Missing</th></tr>
+<tr><td>"Who needs me today"</td><td class="s">Joined</td><td>Client card, alerts, chats, programmes.</td><td>Desk notes stay in one browser.</td></tr>
+<tr><td>Alerts</td><td class="s">Joined</td><td></td><td></td></tr>
+<tr><td>Messages</td><td class="s">Partly</td><td>Chats with members.</td><td>AI answering has no server.</td></tr>
+<tr><td>Broadcasts</td><td class="s">Partly</td><td>Sent and shown in the member's inbox.</td><td>Cannot reach a closed phone: no notification key.</td></tr>
+<tr><td>Sending programmes</td><td class="s">Joined</td><td>Phone picks them up; phone safety guards still apply.</td><td>The coach is not shown the member's declared conditions.</td></tr>
+<tr><td>Squad</td><td class="s">Partly</td><td>Athletes and tests from the server.</td><td>Needs server data.</td></tr>
+<tr><td>Club tests</td><td class="s">Waiting</td><td></td><td>No club on the server.</td></tr>
+<tr><td>Leaderboard</td><td class="s">Joined</td><td>Prizes.</td><td></td></tr>
+<tr><td>Cohort report</td><td class="s">On its own</td><td>Used only by the 100,000-person study tool.</td><td>No screen shows it.</td></tr>
+<tr><td>Privacy from the coach</td><td class="s">Joined</td><td>Cycle never sent; mood by choice; voice audio stays on the phone.</td><td></td></tr>
+</table>
+
+<h3>Account and platform</h3>
+<table>
+<tr><th style="width:22%">Feature</th><th style="width:9%">Status</th><th>Joined to</th><th style="width:34%">Missing</th></tr>
+<tr><td>Email-code sign-in</td><td class="s">Joined</td><td>Member app and coach page.</td><td></td></tr>
+<tr><td>Guest mode</td><td class="s">Partly</td><td>Skip path at entry.</td><td>Beyond entry: not confirmed.</td></tr>
+<tr><td>Sync</td><td class="s">Partly</td><td>Sends summaries to the server.</td><td>Nothing brings a record back to a new phone.</td></tr>
+<tr><td>Delete all data</td><td class="s">Joined</td><td>All nine on-phone stores; the server account is separate.</td><td></td></tr>
+<tr><td>Face lock</td><td class="s">Partly</td><td>Photos, journal, cycle.</td><td>Uses a browser passkey; not confirmed inside the iPhone app.</td></tr>
+<tr><td>Backup and restore</td><td class="s">Partly</td><td>The main record and five photo stores, with a password.</td><td>Cycle store, voice audio, gene note, under-18 consent.</td></tr>
+<tr><td>Weekly report</td><td class="s">Partly</td><td>Training, sleep, stress, calm; sent to the coach.</td><td>See section 2.</td></tr>
+<tr><td>"What QK remembers"</td><td class="s">Partly</td><td>Talk screen; shared part reaches the coach.</td><td>Chat and the daily decision do not read it.</td></tr>
+<tr><td>Reminders</td><td class="s">Partly</td><td>Calendar, in-app, and local iPhone reminders.</td><td>No push to a closed phone.</td></tr>
+<tr><td>Urdu</td><td class="s">Partly</td><td>See section 2.</td><td></td></tr>
+<tr><td>3D body (digital twin)</td><td class="s">Partly</td><td>On; reads shared sleep and the day's plan; asks consent.</td><td>Coach and backup links not confirmed.</td></tr>
+<tr><td>Studio shell</td><td class="s">Joined</td><td>On for everyone, same routes.</td><td></td></tr>
+</table>
+
+<h2>4. What I would join up first</h2>
+<p>These are software only and need nobody outside.</p>
+<ol>
+<li><b>Make the daily decision know about runs and rehab sessions,</b> so Home and "I only have 20 minutes" are right on every kind of day.</li>
+<li><b>Send every reader of conditions through the one file,</b> and fix digestion so a declared gut condition reaches it. This is a safety item.</li>
+<li><b>Widen the weekly report:</b> mood, running, form faults, pain trend, and a private line for cycle and life stage.</li>
+<li><b>Let Muhammad read running, sport, Combine, posture and the Longevity results,</b> so his built-in answers use the member's own numbers.</li>
+<li><b>Join the doubles:</b> one Fitness Age store, one waist value, and use Apple Health's fitness estimate and blood oxygen.</li>
+<li><b>Put the under-18 consent record in the backup,</b> and show the coach a member's declared conditions when programmes are sent.</li>
+<li><b>Give the menopause stage something to do</b> in its cautious tier, with food-first lines only, until a clinician signs the rest.</li>
+</ol>
+<p>Needs you or others: the chat server and keys, the clinical sign-offs, your physio's name and registration, and an Urdu reader. One point to settle: the rehab phase guard is still "not acting" in the code because those two physio fields are blank, even though you have told me the physio has signed.</p>
+
+<h2>5. Limits of this review</h2>
+<ul>
+<li>It is a reading of the code, not a test on a phone.</li>
+<li>I checked the seven cross-cutting gaps and about fifteen single findings myself. The rest rests on the helpers' reading, each with a file and line in their notes.</li>
+<li>"Joined" says the connection exists in the code. It does not say the result is correct or clinically right.</li>
+<li>One helper flagged Ramadan dates as fixed; the list covers 2026 to 2030, so it is not a fault today.</li>
+</ul>
+
+</body></html>

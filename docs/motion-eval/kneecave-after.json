@@ -1,0 +1,367 @@
+{
+ "when": "2026-12-11T03:08:51.520Z",
+ "quick": false,
+ "summary": {
+  "squat": {
+   "caught": {
+    "mild": 16.5,
+    "moderate": 57.8,
+    "severe": 84.4
+   },
+   "byShape": {
+    "mild · bottom": 23.8,
+    "mild · up": 17.7,
+    "mild · one knee": 7.9,
+    "moderate · bottom": 73.4,
+    "moderate · up": 56.5,
+    "moderate · one knee": 43,
+    "severe · bottom": 88.9,
+    "severe · up": 85.7,
+    "severe · one knee": 78.6
+   },
+   "byView": {
+    "mild · 0": 14.4,
+    "moderate · 0": 76.3,
+    "severe · 0": 97.9,
+    "mild · 45": 17.6,
+    "moderate · 45": 47.5,
+    "severe · 45": 78.1,
+    "mild · -45": 17.7,
+    "moderate · -45": 48.4,
+    "severe · -45": 76.4
+   },
+   "late": {
+    "clean (reps 1–2)": 1.4,
+    "mild cave (reps 3–5)": 50.7,
+    "moderate cave (reps 3–5)": 85.5
+   },
+   "falseByStance": {
+    "narrow, toes forward": 0.9,
+    "hip-width, toes forward": 0.4,
+    "shoulder-width, toes out 15°": 0,
+    "wide, toes out 30°": 0
+   },
+   "falseByView": {
+    "0": 0,
+    "45": 0.7,
+    "-45": 0.3
+   },
+   "falseAll": 0.3,
+   "side": 0,
+   "counted": 94.1
+  },
+  "lunge": {
+   "caught": {
+    "mild": 2.3,
+    "moderate": 16.2,
+    "severe": 59.8
+   },
+   "byShape": {
+    "mild · bottom": 2.4,
+    "mild · up": 2.4,
+    "mild · one knee": 2.1,
+    "moderate · bottom": 10.7,
+    "moderate · up": 25.2,
+    "moderate · one knee": 12.5,
+    "severe · bottom": 50,
+    "severe · up": 77.4,
+    "severe · one knee": 50.5
+   },
+   "byView": {
+    "mild · 0": 3.7,
+    "moderate · 0": 23.2,
+    "severe · 0": 70,
+    "mild · 20": 1.2,
+    "moderate · 20": 11.5,
+    "severe · 20": 52.2
+   },
+   "late": {
+    "clean (reps 1–2)": 0.6,
+    "mild cave (reps 3–5)": 68,
+    "moderate cave (reps 3–5)": 95.9
+   },
+   "falseByStance": {
+    "narrow track, toes forward": 2.2,
+    "hip-width track, toes forward": 0.8,
+    "wide track, toes out": 0.6
+   },
+   "falseByView": {
+    "0": 0,
+    "20": 2.1
+   },
+   "falseAll": 1.2,
+   "side": 0,
+   "counted": 87.5
+  }
+ },
+ "raw": {
+  "squat": {
+   "good": {
+    "narrow, toes forward": {
+     "reps": 228,
+     "hit": 2
+    },
+    "hip-width, toes forward": {
+     "reps": 230,
+     "hit": 1
+    },
+    "shoulder-width, toes out 15°": {
+     "reps": 234,
+     "hit": 0
+    },
+    "wide, toes out 30°": {
+     "reps": 211,
+     "hit": 0
+    }
+   },
+   "goodByView": {
+    "0": {
+     "reps": 320,
+     "hit": 0
+    },
+    "45": {
+     "reps": 296,
+     "hit": 2
+    },
+    "-45": {
+     "reps": 287,
+     "hit": 1
+    }
+   },
+   "cave": {
+    "mild · bottom": {
+     "reps": 731,
+     "hit": 174
+    },
+    "mild": {
+     "reps": 2174,
+     "hit": 359
+    },
+    "mild · up": {
+     "reps": 725,
+     "hit": 128
+    },
+    "mild · one knee": {
+     "reps": 718,
+     "hit": 57
+    },
+    "moderate · bottom": {
+     "reps": 747,
+     "hit": 548
+    },
+    "moderate": {
+     "reps": 2216,
+     "hit": 1280
+    },
+    "moderate · up": {
+     "reps": 743,
+     "hit": 420
+    },
+    "moderate · one knee": {
+     "reps": 726,
+     "hit": 312
+    },
+    "severe · bottom": {
+     "reps": 741,
+     "hit": 659
+    },
+    "severe": {
+     "reps": 2211,
+     "hit": 1866
+    },
+    "severe · up": {
+     "reps": 733,
+     "hit": 628
+    },
+    "severe · one knee": {
+     "reps": 737,
+     "hit": 579
+    }
+   },
+   "caveByView": {
+    "mild · 0": {
+     "reps": 766,
+     "hit": 110
+    },
+    "moderate · 0": {
+     "reps": 768,
+     "hit": 586
+    },
+    "severe · 0": {
+     "reps": 764,
+     "hit": 748
+    },
+    "mild · 45": {
+     "reps": 698,
+     "hit": 123
+    },
+    "moderate · 45": {
+     "reps": 727,
+     "hit": 345
+    },
+    "severe · 45": {
+     "reps": 734,
+     "hit": 573
+    },
+    "mild · -45": {
+     "reps": 710,
+     "hit": 126
+    },
+    "moderate · -45": {
+     "reps": 721,
+     "hit": 349
+    },
+    "severe · -45": {
+     "reps": 713,
+     "hit": 545
+    }
+   },
+   "late": {
+    "clean (reps 1–2)": {
+     "reps": 718,
+     "hit": 10
+    },
+    "mild cave (reps 3–5)": {
+     "reps": 548,
+     "hit": 278
+    },
+    "moderate cave (reps 3–5)": {
+     "reps": 550,
+     "hit": 470
+    }
+   },
+   "side": {
+    "reps": 256,
+    "flagged": 0
+   },
+   "counted": {
+    "want": 960,
+    "got": 903
+   }
+  },
+  "lunge": {
+   "good": {
+    "narrow track, toes forward": {
+     "reps": 138,
+     "hit": 3
+    },
+    "hip-width track, toes forward": {
+     "reps": 122,
+     "hit": 1
+    },
+    "wide track, toes out": {
+     "reps": 160,
+     "hit": 1
+    }
+   },
+   "goodByView": {
+    "0": {
+     "reps": 181,
+     "hit": 0
+    },
+    "20": {
+     "reps": 239,
+     "hit": 5
+    }
+   },
+   "cave": {
+    "mild · bottom": {
+     "reps": 331,
+     "hit": 8
+    },
+    "mild": {
+     "reps": 999,
+     "hit": 23
+    },
+    "mild · up": {
+     "reps": 330,
+     "hit": 8
+    },
+    "mild · one knee": {
+     "reps": 338,
+     "hit": 7
+    },
+    "moderate · bottom": {
+     "reps": 317,
+     "hit": 34
+    },
+    "moderate": {
+     "reps": 952,
+     "hit": 154
+    },
+    "moderate · up": {
+     "reps": 322,
+     "hit": 81
+    },
+    "moderate · one knee": {
+     "reps": 313,
+     "hit": 39
+    },
+    "severe · bottom": {
+     "reps": 318,
+     "hit": 159
+    },
+    "severe": {
+     "reps": 994,
+     "hit": 594
+    },
+    "severe · up": {
+     "reps": 349,
+     "hit": 270
+    },
+    "severe · one knee": {
+     "reps": 327,
+     "hit": 165
+    }
+   },
+   "caveByView": {
+    "mild · 0": {
+     "reps": 427,
+     "hit": 16
+    },
+    "moderate · 0": {
+     "reps": 380,
+     "hit": 88
+    },
+    "severe · 0": {
+     "reps": 423,
+     "hit": 296
+    },
+    "mild · 20": {
+     "reps": 572,
+     "hit": 7
+    },
+    "moderate · 20": {
+     "reps": 572,
+     "hit": 66
+    },
+    "severe · 20": {
+     "reps": 571,
+     "hit": 298
+    }
+   },
+   "late": {
+    "clean (reps 1–2)": {
+     "reps": 326,
+     "hit": 2
+    },
+    "mild cave (reps 3–5)": {
+     "reps": 244,
+     "hit": 166
+    },
+    "moderate cave (reps 3–5)": {
+     "reps": 243,
+     "hit": 233
+    }
+   },
+   "side": {
+    "reps": 384,
+    "flagged": 0
+   },
+   "counted": {
+    "want": 480,
+    "got": 420
+   }
+  }
+ }
+}

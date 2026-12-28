@@ -1,0 +1,739 @@
+QK HEALTH & HUMAN PERFORMANCE
+23 DECEMBER 2026 — OUTSTANDING IMPLEMENTATION AND REGRESSION BRIEF
+
+Act as the senior product engineering, behavioural coaching,
+mobile performance, safety, privacy and QA team for QK.
+
+Repository qaiserkhanqk/shredbyqk.
+
+Audited branches and revisions:
+
+claude/integrate
+bc81e98d74e2ee662a6ae853900ebc4ac935b818
+Build v304
+
+claude/studio
+67ac1a236d6ace0b2b17d8375dff586e6e94b774
+Build v313
+
+claude/five-star
+9c817e58a4b282436236317a5476cd70a2beb1ea
+Build v326
+
+IMPORTANT INITIAL REQUIREMENT
+
+Verify current remote heads, branch ancestry and working tree.
+
+At the audit time, five-star was 577 commits ahead of integration
+and 240 commits ahead of Studio.
+
+Use the newest appropriate development revision as the baseline.
+Work in an isolated local development branch.
+
+Do not automatically merge branches, overwrite existing work,
+push, deploy, activate production services, contact clients,
+issue prizes or modify production databases.
+
+Verify each issue against the current code before editing.
+Where an issue is already resolved, add regression coverage only
+if genuinely missing.
+
+Preserve the existing product design, short signup, digital twin,
+daily decision architecture, Studio components, Urdu support,
+clinical safeguards, consent protections and working features.
+
+Do not build parallel intelligence engines or duplicate dashboards.
+
+The central business priorities are acquiring suitable clients,
+helping them achieve real results, behavioural adherence, client
+satisfaction, flexible coaching and long-term maintenance.
+
+Everything essential must remain usable with one ordinary phone.
+
+PHASE 1 — ONE CONSISTENT SAFETY DECISION
+
+Inspect:
+
+js/decision.js
+js/decision-ui.js
+js/activity-gate.js
+js/twin/lab-core.js
+js/twin/lab.js
+js/twin/twin-ui.js
+js/twin/records.js
+js/brain-today.js
+js/rehab-flow.js
+js/rehab-guard.js
+js/app.js
+js/reminders.js
+js/coach-extra.js
+
+The existing weekly twin function coordinated() combines sleep,
+mood, steps, training effort and session frequency.
+
+It checks recent recorded pain but does not consume the full
+effective activity restriction.
+
+The independent audit reproduced the following:
+
+An approved pause is active.
+Sleep declines from 450 to 360 minutes.
+Steps decline from 5,000 to 2,000.
+Training history exists.
+
+activityGate reports exercise false.
+
+The twin simultaneously recommends maintaining planned sessions
+with shorter workouts and taking a ten-minute walk.
+
+Correct this contradiction.
+
+All exercise-generating surfaces must obey the same effective
+activity decision, including:
+
+Home.
+Training.
+Weekly twin.
+Monthly report.
+Daily brain.
+Assistant.
+Rehabilitation.
+Performance Lab entry.
+Activity suggestions.
+Leaderboard improvement suggestions.
+Reminders.
+Coach-facing suggested actions.
+
+Use existing decision structures and canonical restriction
+functions.
+
+A medical restriction must take precedence over ordinary
+behavioural recommendations, time adjustments and competitive
+suggestions.
+
+A chosen pause, recovery day, completed programme and safety stop
+must retain their respective meanings.
+
+Where activity cannot be recommended, retain useful permitted
+content such as rest, a suitable non-exercise action, progress
+review or appropriate professional follow-up.
+
+Do not replace all coaching with generic restriction messages.
+
+Remove hardcoded assumptions such as unwell false where a real,
+authorized decision is available.
+
+If required safety information is missing, avoid claiming that
+an activity has been cleared.
+
+Acceptance tests must generate combinations of:
+
+Recent pain.
+An approved pause.
+Emergency or urgent rehabilitation warnings.
+Medical restrictions.
+Illness.
+Coach lock.
+Recovery state.
+Low-confidence wearable measurements.
+Missing check-in.
+Completed session.
+Programme completion.
+A legitimate second session.
+Low mood.
+Declining sleep.
+Low steps.
+Missing data.
+
+Assert that no surface recommends a prohibited activity.
+
+Preserve existing consent requirements. No automatic plan change
+without the required agreement.
+
+PHASE 2 — REHABILITATION CLEARANCE
+
+The current SELF_CLEAR settings include approved true,
+review true, signed false.
+
+Separate internal review authorization from real client
+authorization.
+
+Unsigned review configuration must not give clients automatic
+clearance for clinically significant warnings.
+
+The independent audit reproduced two cases.
+
+A programme-level urgent warning followed by a later clean
+recheck restored exercise even though the protocol was unsigned.
+
+A programme-level acknowledgement plus client-level warning
+returned a successful recheck while activityGate still
+prohibited exercise.
+
+Unify the effective decision across active programme flags,
+client-level warning records, replacement plans, programme
+termination and restored state.
+
+Never remove historical warnings silently.
+Never invent clinician approval.
+Keep unverified clinician entries explicitly identified.
+
+The interface must derive its confirmation from the final
+effective activity state.
+
+Regression tests:
+
+Programme warning only.
+Client warning only.
+Both warnings.
+Different warning severities.
+A repeated same-day safety questionnaire.
+A later clean questionnaire.
+Review switched on with unsigned protocol.
+Genuinely approved test protocol.
+New warning after earlier clearance.
+Changed programme.
+Ended programme.
+Conflicting offline and server records.
+
+Preserve isolated internal review functionality.
+
+PHASE 3 — FIX OUTDATED WORKOUT ADJUSTMENTS
+
+The new shorter-workout system is useful.
+Retain its architecture and improve its acceptance checks.
+
+Inspect decision.js timeProposal(), invalidate(), applyTime(),
+decision-ui.js recheck(), onClick(), and app.js decisionFacts().
+
+The independent audit executed 100,000 targeted decision cases
+across Karachi and Dubai.
+
+The following existing cases worked:
+
+Normal acceptance.
+Started workout.
+New exercise restriction.
+Changed plan revision.
+Changed account.
+
+The following cases incorrectly accepted an old proposal:
+
+Coach lock arriving after preview.
+Session disappearing after preview.
+Session being replaced under the same plan revision.
+Session becoming unplanned.
+A new proposal superseding the old proposal.
+
+Implement authoritative validation immediately before accepting.
+
+Require the current account, active session identity, planned
+status, day, coach lock, current plan revision, safety decision,
+active proposal identity, expiry and session completion state.
+
+Do not restore an old proposal into pending state merely because
+another screen still holds a reference to it.
+
+Keep idempotency for legitimate retries of an already applied
+proposal.
+
+When an offer is no longer valid, close or replace it cleanly
+and display one short explanation.
+
+Do not silently shorten another workout.
+
+Test at least:
+
+45-minute session shortened to 20.
+Session replaced with another session of the same length.
+Session disappears.
+Session is moved to tomorrow.
+Coach locks it after preview.
+Coach unlocks it.
+Safety hold arrives after preview.
+Session starts or finishes elsewhere.
+Another account signs in.
+A second preview supersedes the first.
+An older browser tab accepts the first.
+Application restart.
+Offline reconnect.
+Same proposal accepted twice.
+Proposal expires at local midnight.
+Cross-timezone travel.
+Undo with and without logged work.
+
+Verify consistency across Home, Train, Talk, digital twin and
+the authorized coach copy.
+
+The coach must receive only the permitted necessary information.
+Private reasons and sensitive health signals must remain protected.
+
+PHASE 4 — ACCURATE DIGITAL TWIN HISTORY
+
+Inspect js/twin/records.js sessionsFrom(), lapse(),
+js/twin/core.js, js/twin/lab-core.js, js/firstaction.js,
+js/evidence.js, js/opportunity.js, js/wins.js and js/usage.js.
+
+The independent audit reproduced this case:
+
+A genuine workout occurred 16 days ago.
+Today's only additional record is a preview set.
+
+The qualifying-action system recognizes one genuine action.
+The twin reports two training days and celebrates a return
+after 16 days.
+
+Aborted, invalid and future-dated records produce similar errors.
+
+The newest Five-star code correctly excludes a workout stopped
+for safety. Preserve that correction.
+
+Use a shared evidence contract for all departments.
+
+Keep distinct concepts for:
+
+A genuine action.
+A working set.
+A started workout.
+A completed workout.
+An assessment.
+A safety stop.
+A partial session.
+An approved lighter alternative.
+A goal achievement.
+A return after absence.
+A maintenance week.
+
+A valid partial action may be acknowledged accurately without
+claiming completion of the entire planned session.
+
+Exclude preview, deleted, aborted, invalid, duplicate and
+future-dated evidence as appropriate.
+
+Use an actual current clock rather than an unbounded future
+cutoff when classifying completed activity.
+
+Preserve intended workout day and account ownership.
+
+Ensure muscle workload, weekly comparisons, monthly stories,
+daily wins and comeback messages never use disqualified evidence.
+
+Test every record class independently and combined with legitimate
+historical records.
+
+Verify that deleting or correcting an entry recomputes affected
+summaries without removing unrelated achievements.
+
+PHASE 5 — WORKOUT COMPLETION AND REWARDS
+
+Inspect the production wlCounts, wlPlanned and wlAutoFinish
+functions in app.js.
+
+Preserve the founder's existing completion requirement.
+
+A deliberate Finish after genuine qualifying work can finish
+the workout.
+
+Logging every prescribed working set can finish automatically.
+
+A two-set workout with one genuine working set and one invalid
+row must never generate a completed-session achievement.
+
+Exercise the actual application counting function with:
+
+Deleted records.
+Aborted sets.
+Preview sets.
+Invalid sets.
+Duplicate set IDs.
+Future timestamps.
+Zero work.
+Warm-up sets.
+Genuine timed exercises.
+Valid distance-based activities.
+Two independent workouts on the same day.
+
+Correct cache invalidation so changing the planned sets from
+three to two after two eligible sets triggers recomputation.
+
+Test exercise swaps, additions, removals, adjusted prescriptions,
+undo, offline corrections and account changes.
+
+Protect explicit user outcomes and safety stops.
+
+Verify consistency across training calendar, digital twin,
+adherence, Home, daily wins, coach dashboard, leaderboard,
+goal records and monthly reporting.
+
+PHASE 6 — PRIVACY AND NOTIFICATION TRUST
+
+Fix cohort privacy suppression across all fields.
+
+The current 20-person fixture with one day-seven return exposes
+the exact numerator, a 5 percent rate and a seven-day median.
+
+Apply protection to small contributor groups, complementary
+groups, percentages, medians, weekly rows, pooled groups,
+filtered reports, exports and underlying report objects.
+
+Test small group inference through subtraction and overlapping
+filters.
+
+Enforce notification preferences at scheduling and delivery.
+
+The audit reproduced notification Off while training and rehab
+handlers requested two web alerts and five native schedules.
+
+Cancel applicable pending optional notifications when the client
+switches them off.
+
+Cover account switch, sign-out, pause, programme end, permission
+changes, restoration and application restart.
+
+Respect quiet hours and clear expiry.
+An 18:00 training reminder must not fire at 23:55.
+
+Two approved held days must not become two missed sessions.
+
+Use mock delivery exclusively during testing.
+
+Inspect the registration privacy link, Settings privacy link and
+privacy.html.
+
+Remove unresolved placeholders from distributable builds through
+approved configuration and release validation.
+
+Do not invent business information, legal statements, contact
+details, retention periods or approval dates.
+
+If approved values are unavailable, mark this as a release
+dependency and prevent an unfinished disclosure from being
+presented as approved.
+
+PHASE 7 — ACCURATE ACQUISITION AND RETENTION ANALYTICS
+
+Use the canonical authenticated account identity when determining
+whether sync is expected.
+
+The existing application stores the user through
+S.cloud.session.user.id while the reporting calculation checks
+S.cloud.uid.
+
+Test stale data for signed-in clients, local-only clients,
+revoked sessions, incomplete sync, missing timestamps and
+switched accounts.
+
+Keep technical problems distinguishable from disengagement.
+
+Exclude all actions predating first_start from activation,
+including earlier records on the same calendar day.
+
+Fixture:
+
+20 people with meals one hour before signup and no later
+actions must show zero post-start activations.
+
+Preserve the original acquisition route independently of the
+client's current department.
+
+Fix maintenance classification using intended workout days.
+
+Start date 5 October 2026.
+Workout intended for 1 November finishes after midnight
+on 2 November.
+Further sessions take place on 9 and 16 November.
+
+Use the agreed qualifying-week rule and consistent intended days.
+
+Keep separate reporting for:
+
+Signup.
+Plan acceptance.
+First meaningful action.
+Second eligible opportunity.
+Meaningful week-two return.
+Active coaching.
+Approved recovery.
+Return after absence.
+Goal achieved.
+Maintenance.
+Graduation.
+Explicit service exit.
+Cancellation.
+Unknown inactivity.
+Missing synchronization.
+
+Never classify successful graduation as churn.
+
+PHASE 8 — FAIR LEADERBOARDS AND MONTHLY PRIZES
+
+Keep the current weekly and monthly competition and scoring
+components.
+
+Use unrounded scores for award selection.
+
+Regression fixture:
+
+Client A weekly points 70,70,70,70,70.
+Client B weekly points 71,70,70,70,70.
+
+Client B averages 70.2 and Client A averages 70.0.
+
+Correct the existing false tie.
+
+Preserve exact calculations through monthly aggregation, ranking,
+published tie-break rules, coach preview and award confirmation.
+
+Use real qualifying-week and plan-adherence evidence.
+
+Align community timezone, competition closure, late-sync grace
+and membership eligibility.
+
+Protect participation consent, private accounts, ties, duplicate
+sync, corrected scores, late joining and withdrawn consent.
+
+Retain manual approval for the top three monthly prizes.
+Prevent duplicate fulfilment.
+
+Do not issue real prizes during development.
+
+Verify Home's score and daily wins are genuinely visible on
+small screens with the default Studio design.
+
+Avoid adding further competing cards or dashboards.
+
+PHASE 9 — CLIENT EXPERIENCE AND ACQUISITION
+
+Use the existing daily decision experience.
+
+Create the simplest possible path from opening the app to a
+useful action.
+
+Preserve a primary action, a genuine win, today's progress,
+next opportunity and a concise explanation where necessary.
+
+Test new clients, busy professionals, beginners, older adults,
+athletes, rehabilitation clients, approved rest, missing device
+permissions, returning members and maintenance clients.
+
+No wearable or second phone should be required for core
+participation.
+
+Where an advanced measurement genuinely requires additional
+hardware, identify the limitation and provide a suitable fallback
+when possible.
+
+Test the default short signup and Studio experience.
+
+Verify dark-mode readability, large text, Urdu, English,
+right-to-left layouts, reduced motion, screen readers and
+small touch targets.
+
+Measure startup under the existing slow-4G protocol.
+
+Preserve the proposed five-second first-usable-action target.
+Report real timings and avoid claiming unmeasured improvements.
+
+Keep invitation generation disabled until the approved public
+domain and campaign configuration are supplied.
+
+Prepare a disabled-by-default experiment for clients reporting
+that they cannot complete today's planned session.
+
+Compare existing coaching with an agreed shorter-session,
+reschedule or recovery option.
+
+Measure:
+
+Actual agreed-session completion.
+Return at the next eligible opportunity.
+Meaningful week-two engagement.
+Day-30 activity.
+Satisfaction and perceived usefulness.
+Safety incidents.
+Unwanted notifications.
+Incorrect automatic achievements.
+
+Do not activate the live experiment.
+
+Avoid guilt, coercion, artificial urgency, excessive reminders,
+compulsory competition and obstacles to leaving.
+
+PHASE 10 — MOVEMENT AND ANATOMICAL QUALITY
+
+Retain the detailed reference skeleton and skull geometry,
+recorded timestamps, confidence management, bounded frame
+buffers and existing replay tests.
+
+Audit everyday gym, Injury Rehab and Performance Lab separately.
+
+Fix Performance Lab's missing-model failure path.
+
+Prepare available angle frames independently from loading
+the anatomical asset.
+
+Provide an accessible numerical alternative when the asset
+is missing, damaged, offline or unsupported.
+
+Verify hidden angles remain withheld in every representation.
+
+Review the automatic gym mode exclusion from retained replay.
+Provide a supported replay or a truthful capability explanation.
+
+Preserve the distinction between reference anatomy,
+camera-observed landmarks, estimated depth, calculated angles
+and unobserved internal structures.
+
+Do not imply exact individualized skull or bone reconstruction.
+
+Document which replay information is available to clients and
+which remains with the coach.
+
+Do not expose private coach or athlete footage without proper
+authorization.
+
+Test recording gaps, left-right consistency, orientation,
+reduced motion, low-confidence captures, missing assets,
+graphics-context loss and resource cleanup.
+
+Measure device performance on available physical phones.
+Record unavailable benchmarks explicitly.
+
+PHASE 11 — FULL DEPARTMENT REGRESSION REVIEW
+
+Run appropriate tests for training, rehabilitation, movement,
+nutrition, supplements, mental health, brain, menstrual health,
+sleep, recovery, longevity, biomarkers, genetics, organs,
+gut health, skin, scalp, hair, hearing, eyesight, family
+health, coach dashboard, account ownership and synchronization.
+
+Preserve previous successful safety and consent corrections.
+
+Correct the three timezone-dependent test fixtures for
+rehab-adherence, rehab-trend and perflab-history.
+
+The independent audit demonstrated that local copies with
+Karachi wall-clock offsets pass.
+
+Use timezone-aware fixture generation instead of permanently
+replacing Dubai offsets with Karachi offsets.
+
+Include explicit cross-midnight and travel tests.
+
+Do not weaken assertions or remove tests to obtain a pass.
+
+PHASE 12 — RUN 100,000 SCENARIOS AFTER IMPLEMENTATION
+
+Read docs/founder/2026-12-23/simulation-report.md.
+
+The existing study reports identical outcomes before and after
+and acknowledges that it misses important new decision paths.
+
+Extend the actual existing simulation harness.
+
+FIRST run the independent decision acceptance regression matrix
+described below, using production functions.
+
+100,000 targeted checks.
+50,000 in Asia/Karachi.
+50,000 in Asia/Dubai.
+
+Within each timezone, 5,000 cases in each group:
+
+1. Valid normal acceptance.
+2. Coach lock after preview.
+3. Session disappears.
+4. Session replaced.
+5. Session becomes unplanned.
+6. Session starts.
+7. Safety hold appears.
+8. Plan revision changes.
+9. Preview superseded.
+10. Account changes.
+
+Before the fix, groups 2, 3, 4, 5 and 9 incorrectly accepted
+the original offer.
+
+Require zero unintended writes, zero prohibited adjustments
+and correct valid acceptances.
+
+SECOND run the existing 100,000 distinct synthetic client journey
+study against baseline and candidate with matching seeds, inputs,
+assumptions and observation windows.
+
+Include 70 percent women, varied ages, Pakistan and UAE markets,
+English, Urdu and Roman Urdu, limited connectivity, missing
+wearables, travel, declining motivation, conflicting records,
+realistic pauses, incomplete sessions and returning accounts.
+
+Include the new decision engine in the journey simulator.
+
+Include workflows involving withdrawal, changing an accepted
+plan, shortened sessions, coach edits, a new warning, recovery,
+partial completion, corrected workouts and genuine graduation.
+
+Measure outcomes at 30, 90 and 365 days.
+
+Report:
+
+People beginning onboarding.
+People completing onboarding.
+People accepting a suitable plan.
+People completing a genuine first action.
+Meaningful repeat engagement.
+Clients completing shorter agreed sessions.
+Clients achieving goals.
+Clients entering successful maintenance.
+Clients returning after an absence.
+Clients graduating successfully.
+Clients cancelling or leaving.
+Unknown inactivity.
+Technical failures.
+Safety restrictions.
+False achievements.
+Conflicting advice.
+Stale recommendation acceptance.
+Incorrect reports.
+Privacy failures.
+
+Use paired feature ablation studies where supported to identify
+which functionality changes synthetic outcomes.
+
+Report explicit reasons separately from simulated reasons,
+inferred reasons and unknown reasons.
+
+Show coverage by department, including zero-coverage areas.
+
+Do not present synthetic outcomes as measured client retention,
+real-world clinical accuracy, commercial forecasts or revenue.
+
+FINAL DELIVERY
+
+Provide:
+
+1. Exact starting and ending revisions.
+2. Files changed and reasons.
+3. Reproduction evidence before and after every fix.
+4. Test results in both Karachi and Dubai.
+5. All failed, skipped and blocked tests.
+6. Browser testing of the actual default interface.
+7. Physical-device measurements where available.
+8. Independent decision regression results.
+9. Updated 100,000-client journey results.
+10. Department coverage and remaining limitations.
+11. Outstanding professional approvals.
+12. Rollback instructions.
+13. A concise founder report explaining improvements to client
+    satisfaction, accuracy, acquisition and retention.
+
+Classify features as internally testable, suitable for a
+controlled pilot, requiring correction or awaiting external
+validation.
+
+Do not invent successful verification.
+
+Do not declare a release ready solely because automated
+software tests pass.
+
+Resolve safety conflicts, incorrect achievements, privacy
+and stale recommendations before additional cosmetic work.

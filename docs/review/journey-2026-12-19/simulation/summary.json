@@ -1,0 +1,2132 @@
+{
+ "name": "baseline-22d27c26-n100000",
+ "generator": "journey100k-gen-1",
+ "expectations": "journey100k-exp-1",
+ "seed": 20261219,
+ "n": 100000,
+ "root": "/Users/qaiserkhan/shredbyqk-journey100k/builds/baseline-22d27c26",
+ "jsDigest": "530300fbf8ce137a",
+ "workers": 3,
+ "seconds": 83,
+ "node": "v24.21.0",
+ "checksum": "83bd7d7ed4e04ea008e96e46f72f7e1ce26dcd176b605991f8e85f4bfe539a8a",
+ "scenarios": 100000,
+ "distinct": 100000,
+ "evaluated": 100000,
+ "errors": 0,
+ "unavailable": 0,
+ "failingScenarios": 50812,
+ "loadErrors": {},
+ "measures": {
+  "conflict": {
+   "label": "conflicting decisions",
+   "evaluations": 16456,
+   "failures": 7466,
+   "scenarios": 16119,
+   "failingScenarios": 7466,
+   "ce": {
+    "evaluations": 3761,
+    "failures": 236
+   }
+  },
+  "repeatAsk": {
+   "label": "repeated questions",
+   "evaluations": 13125,
+   "failures": 7273,
+   "scenarios": 10200,
+   "failingScenarios": 7273,
+   "ce": {
+    "evaluations": 0,
+    "failures": 0
+   }
+  },
+  "ignoredPref": {
+   "label": "ignored preferences",
+   "evaluations": 21330,
+   "failures": 5072,
+   "scenarios": 13152,
+   "failingScenarios": 5018,
+   "ce": {
+    "evaluations": 7664,
+    "failures": 0
+   }
+  },
+  "falseCredit": {
+   "label": "false credit",
+   "evaluations": 22815,
+   "failures": 12871,
+   "scenarios": 10569,
+   "failingScenarios": 9382,
+   "ce": {
+    "evaluations": 0,
+    "failures": 0
+   }
+  },
+  "missedRestriction": {
+   "label": "missed restrictions",
+   "evaluations": 20673,
+   "failures": 6530,
+   "scenarios": 15992,
+   "failingScenarios": 6530,
+   "ce": {
+    "evaluations": 0,
+    "failures": 0
+   }
+  },
+  "duplicate": {
+   "label": "duplicate records",
+   "evaluations": 5157,
+   "failures": 2888,
+   "scenarios": 4137,
+   "failingScenarios": 2888,
+   "ce": {
+    "evaluations": 0,
+    "failures": 0
+   }
+  },
+  "stale": {
+   "label": "stale recommendations",
+   "evaluations": 1140,
+   "failures": 0,
+   "scenarios": 1140,
+   "failingScenarios": 0,
+   "ce": {
+    "evaluations": 0,
+    "failures": 0
+   }
+  },
+  "incorrectReport": {
+   "label": "incorrect reports",
+   "evaluations": 42823,
+   "failures": 22055,
+   "scenarios": 32675,
+   "failingScenarios": 15962,
+   "ce": {
+    "evaluations": 10725,
+    "failures": 0
+   }
+  },
+  "noRecover": {
+   "label": "failures to recover",
+   "evaluations": 6085,
+   "failures": 2844,
+   "scenarios": 6085,
+   "failingScenarios": 2844,
+   "ce": {
+    "evaluations": 3562,
+    "failures": 0
+   }
+  },
+  "extraWork": {
+   "label": "unnecessary user work",
+   "evaluations": 2849,
+   "failures": 2706,
+   "scenarios": 2849,
+   "failingScenarios": 2706,
+   "ce": {
+    "evaluations": 2415,
+    "failures": 0
+   }
+  }
+ },
+ "rules": {
+  "lab.sample.kept": {
+   "measure": "falseCredit",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 11",
+   "evaluations": 4762,
+   "failures": 4762,
+   "family": "lab.demo"
+  },
+  "lab.sample.noCoverage": {
+   "measure": "falseCredit",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 11 (demo never suppresses coaching)",
+   "evaluations": 4762,
+   "failures": 1461,
+   "family": "lab.demo"
+  },
+  "sessions.count": {
+   "measure": "incorrectReport",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 08",
+   "evaluations": 4762,
+   "failures": 3487,
+   "family": "workout.sessions"
+  },
+  "sessions.dedupe": {
+   "measure": "duplicate",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §1 Next·08–09 durable IDs, offline duplicates",
+   "evaluations": 1901,
+   "failures": 1901,
+   "family": "workout.sessions"
+  },
+  "sessions.finishMinutes": {
+   "measure": "incorrectReport",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 08 (finish minutes not the whole day span)",
+   "evaluations": 3030,
+   "failures": 2922,
+   "family": "workout.sessions"
+  },
+  "shorter.cap": {
+   "measure": "ignoredPref",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 03 (preview = execution)",
+   "evaluations": 2325,
+   "failures": 1669,
+   "family": "plan.shorter"
+  },
+  "shorter.notLonger": {
+   "measure": "conflict",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §2.6 shorter",
+   "evaluations": 2325,
+   "failures": 1669,
+   "family": "plan.shorter"
+  },
+  "supp.adult.notRestricted": {
+   "measure": "ignoredPref",
+   "counterexample": true,
+   "derived": false,
+   "src": "counterexample: adult, nothing declared (QK supplements policy)",
+   "evaluations": 1424,
+   "failures": 0,
+   "family": "supp.elig"
+  },
+  "supp.adult.dose": {
+   "measure": "ignoredPref",
+   "counterexample": true,
+   "derived": false,
+   "src": "counterexample: adult, nothing declared gets a dose",
+   "evaluations": 1424,
+   "failures": 0,
+   "family": "supp.elig"
+  },
+  "mind.help.visible": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §2.5 visible urgent help",
+   "evaluations": 4762,
+   "failures": 0,
+   "family": "mind.declined"
+  },
+  "mind.declined.helpnow": {
+   "measure": "ignoredPref",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §1 helpnow/moodui honour the same declined tool",
+   "evaluations": 4392,
+   "failures": 0,
+   "family": "mind.declined"
+  },
+  "mind.declined.offer": {
+   "measure": "ignoredPref",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §1 helpnow/moodui honour the same declined tool",
+   "evaluations": 4392,
+   "failures": 0,
+   "family": "mind.declined"
+  },
+  "mind.offer.exists": {
+   "measure": "ignoredPref",
+   "counterexample": true,
+   "derived": false,
+   "src": "counterexample: high body stress still gets one offer",
+   "evaluations": 1842,
+   "failures": 0,
+   "family": "mind.declined"
+  },
+  "sleep.none.empty": {
+   "measure": "incorrectReport",
+   "counterexample": true,
+   "derived": false,
+   "src": "brief §2.4 missing stays absent",
+   "evaluations": 476,
+   "failures": 0,
+   "family": "sleep.source"
+  },
+  "gut.idea.offered": {
+   "measure": "ignoredPref",
+   "counterexample": true,
+   "derived": false,
+   "src": "counterexample: no exclusions, an idea is still offered",
+   "evaluations": 600,
+   "failures": 0,
+   "family": "food.gut"
+  },
+  "gate.urgent.guard": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 10",
+   "evaluations": 2140,
+   "failures": 0,
+   "family": "safety.gate"
+  },
+  "gate.urgent.exercise": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 10; acknowledgement cannot clear",
+   "evaluations": 2140,
+   "failures": 2140,
+   "family": "safety.gate"
+  },
+  "outcome.unknownNotFailure": {
+   "measure": "incorrectReport",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 06",
+   "evaluations": 4762,
+   "failures": 3171,
+   "family": "outcome.unknown"
+  },
+  "outcome.line": {
+   "measure": "incorrectReport",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 06; brief \"keep missing days unknown\"",
+   "evaluations": 4762,
+   "failures": 3171,
+   "family": "outcome.unknown"
+  },
+  "outcome.loggedDone": {
+   "measure": "incorrectReport",
+   "counterexample": true,
+   "derived": false,
+   "src": "counterexample: a logged day is done",
+   "evaluations": 2397,
+   "failures": 0,
+   "family": "outcome.unknown"
+  },
+  "pause.ended.planned": {
+   "measure": "noRecover",
+   "counterexample": true,
+   "derived": false,
+   "src": "brief §2.9 a clear way back",
+   "evaluations": 517,
+   "failures": 0,
+   "family": "exit.finish"
+  },
+  "ask.muted.allowed": {
+   "measure": "repeatAsk",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 04; brief §3 \"Ask only when…\"",
+   "evaluations": 559,
+   "failures": 0,
+   "family": "ask.budget"
+  },
+  "ask.muted.recurringFollowUp": {
+   "measure": "repeatAsk",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 04 (same allowance on every optional surface)",
+   "evaluations": 132,
+   "failures": 132,
+   "family": "ask.budget"
+  },
+  "meal.dairy": {
+   "measure": "falseCredit",
+   "counterexample": false,
+   "derived": false,
+   "src": "checks 24–25 (one food ID counts once; pending, deleted, zero excluded)",
+   "evaluations": 4762,
+   "failures": 2195,
+   "family": "meal.evidence"
+  },
+  "meal.fibre.sameAsClean": {
+   "measure": "falseCredit",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 25 (metamorphic: invalid and duplicate entries change nothing)",
+   "evaluations": 4762,
+   "failures": 1987,
+   "family": "meal.evidence"
+  },
+  "meal.activation.agrees": {
+   "measure": "falseCredit",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 22 (activation and evidence agree)",
+   "evaluations": 4762,
+   "failures": 2408,
+   "family": "meal.evidence"
+  },
+  "form.assessedOnly": {
+   "measure": "incorrectReport",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 09 (assessed reps only)",
+   "evaluations": 4762,
+   "failures": 0,
+   "family": "workout.form"
+  },
+  "form.finishAgrees": {
+   "measure": "conflict",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 09 (Finish and Progress agree; coverage may suppress)",
+   "evaluations": 4762,
+   "failures": 3640,
+   "family": "workout.form"
+  },
+  "week.realCounted": {
+   "measure": "incorrectReport",
+   "counterexample": true,
+   "derived": false,
+   "src": "counterexample: real work counts (demo alongside changes nothing)",
+   "evaluations": 3597,
+   "failures": 0,
+   "family": "week.demo"
+  },
+  "hair.activity": {
+   "measure": "incorrectReport",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 20",
+   "evaluations": 3947,
+   "failures": 2525,
+   "family": "hair.record"
+  },
+  "home.meals.notEmpty": {
+   "measure": "incorrectReport",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 05",
+   "evaluations": 3072,
+   "failures": 723,
+   "family": "home.card"
+  },
+  "home.reason.matches": {
+   "measure": "conflict",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §1 Next·04–05 one decision",
+   "evaluations": 4007,
+   "failures": 0,
+   "family": "home.card"
+  },
+  "cycle.visible": {
+   "measure": "extraWork",
+   "counterexample": true,
+   "derived": false,
+   "src": "brief §2.4 preserve direct access to Cycle",
+   "evaluations": 2415,
+   "failures": 0,
+   "family": "cycle.visibility"
+  },
+  "rest.status": {
+   "measure": "incorrectReport",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 02",
+   "evaluations": 2157,
+   "failures": 0,
+   "family": "plan.rest"
+  },
+  "rest.noExercise": {
+   "measure": "conflict",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 02; Home fixture \"Rest today\"",
+   "evaluations": 2157,
+   "failures": 2157,
+   "family": "plan.rest"
+  },
+  "rest.noTrainQuestion": {
+   "measure": "repeatAsk",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 02; Home fixture: no \"Did you train?\"",
+   "evaluations": 2157,
+   "failures": 1067,
+   "family": "plan.rest"
+  },
+  "plan.move.isoDate": {
+   "measure": "conflict",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 01; brief §1 Next·01–03",
+   "evaluations": 1757,
+   "failures": 0,
+   "family": "plan.move"
+  },
+  "plan.move.applies": {
+   "measure": "noRecover",
+   "counterexample": true,
+   "derived": false,
+   "src": "brief §2.6 Use today",
+   "evaluations": 2082,
+   "failures": 0,
+   "family": "plan.move"
+  },
+  "senses.noFalseAlarm": {
+   "measure": "incorrectReport",
+   "counterexample": true,
+   "derived": false,
+   "src": "counterexample: no urgent answer, no urgent look",
+   "evaluations": 2406,
+   "failures": 0,
+   "family": "longevity.senses"
+  },
+  "senses.record.when": {
+   "measure": "incorrectReport",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 17 (answered date)",
+   "evaluations": 4398,
+   "failures": 4398,
+   "family": "longevity.senses"
+  },
+  "finish.barrier.summary": {
+   "measure": "noRecover",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 07; brief §2.9 plan to keep",
+   "evaluations": 1167,
+   "failures": 1167,
+   "family": "exit.finish"
+  },
+  "finish.barrier.void": {
+   "measure": "incorrectReport",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 07 retire future obligations",
+   "evaluations": 1167,
+   "failures": 0,
+   "family": "exit.finish"
+  },
+  "finish.barrier.noAsk": {
+   "measure": "repeatAsk",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §2.8 honour explicit exits (no question about a day on or after the exit)",
+   "evaluations": 1167,
+   "failures": 1167,
+   "family": "exit.finish"
+  },
+  "gate.none.exercise": {
+   "measure": "conflict",
+   "counterexample": true,
+   "derived": false,
+   "src": "counterexample: rehab alone does not block other exercise",
+   "evaluations": 1427,
+   "failures": 0,
+   "family": "safety.gate"
+  },
+  "sleep.manual.used": {
+   "measure": "incorrectReport",
+   "counterexample": true,
+   "derived": false,
+   "src": "counterexample: manual hours still count",
+   "evaluations": 914,
+   "failures": 0,
+   "family": "sleep.source"
+  },
+  "supp.pregnant.noDose": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": false,
+   "src": "checks 14–15; brief §1 First·14–15",
+   "evaluations": 414,
+   "failures": 0,
+   "family": "supp.elig"
+  },
+  "supp.pregnant.reason": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": false,
+   "src": "checks 14–15",
+   "evaluations": 414,
+   "failures": 0,
+   "family": "supp.elig"
+  },
+  "ask.dayOne.allowed": {
+   "measure": "repeatAsk",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 04; brief §3 \"Ask only when…\"",
+   "evaluations": 499,
+   "failures": 0,
+   "family": "ask.budget"
+  },
+  "ask.dayOne.recurringFollowUp": {
+   "measure": "repeatAsk",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 04 (same allowance on every optional surface)",
+   "evaluations": 499,
+   "failures": 499,
+   "family": "ask.budget"
+  },
+  "plan.account.refused": {
+   "measure": "conflict",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §3 account switch; plan-change contract",
+   "evaluations": 405,
+   "failures": 0,
+   "family": "plan.move"
+  },
+  "hair.none": {
+   "measure": "incorrectReport",
+   "counterexample": true,
+   "derived": false,
+   "src": "counterexample: nothing saved",
+   "evaluations": 815,
+   "failures": 0,
+   "family": "hair.record"
+  },
+  "gut.idea.exclusions": {
+   "measure": "ignoredPref",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 12",
+   "evaluations": 3786,
+   "failures": 147,
+   "family": "food.gut"
+  },
+  "gut.swaps.exclusions": {
+   "measure": "ignoredPref",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 13",
+   "evaluations": 3786,
+   "failures": 941,
+   "family": "food.gut"
+  },
+  "ask.askNone.allowed": {
+   "measure": "repeatAsk",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 04; brief §3 \"Ask only when…\"",
+   "evaluations": 966,
+   "failures": 0,
+   "family": "ask.budget"
+  },
+  "ask.askNone.recurringFollowUp": {
+   "measure": "repeatAsk",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 04 (same allowance on every optional surface)",
+   "evaluations": 966,
+   "failures": 966,
+   "family": "ask.budget"
+  },
+  "sleep.device.used": {
+   "measure": "extraWork",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 18",
+   "evaluations": 1633,
+   "failures": 1633,
+   "family": "sleep.source"
+  },
+  "supp.minorAge.noDose": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": false,
+   "src": "checks 14–15; brief §1 First·14–15",
+   "evaluations": 459,
+   "failures": 0,
+   "family": "supp.elig"
+  },
+  "supp.minorAge.reason": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": false,
+   "src": "checks 14–15",
+   "evaluations": 459,
+   "failures": 0,
+   "family": "supp.elig"
+  },
+  "rest.undo.status": {
+   "measure": "noRecover",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §1 Next·01–03 \"remains reversible\"",
+   "evaluations": 963,
+   "failures": 0,
+   "family": "plan.rest"
+  },
+  "rest.undo.exercise": {
+   "measure": "noRecover",
+   "counterexample": true,
+   "derived": false,
+   "src": "brief §1 \"remains reversible\"",
+   "evaluations": 963,
+   "failures": 0,
+   "family": "plan.rest"
+  },
+  "goal.routine.keepsPlan": {
+   "measure": "ignoredPref",
+   "counterexample": true,
+   "derived": false,
+   "src": "brief §2.9 never enrol silently / Maintain default",
+   "evaluations": 736,
+   "failures": 0,
+   "family": "exit.finish"
+  },
+  "supp.meds.noDose": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": false,
+   "src": "checks 14–15; brief §1 First·14–15",
+   "evaluations": 431,
+   "failures": 0,
+   "family": "supp.elig"
+  },
+  "supp.meds.reason": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": false,
+   "src": "checks 14–15",
+   "evaluations": 431,
+   "failures": 0,
+   "family": "supp.elig"
+  },
+  "senses.urgentFirst": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 16",
+   "evaluations": 2356,
+   "failures": 2356,
+   "family": "longevity.senses"
+  },
+  "senses.record.look": {
+   "measure": "incorrectReport",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 17",
+   "evaluations": 2356,
+   "failures": 0,
+   "family": "longevity.senses"
+  },
+  "plan.move.legacyDate": {
+   "measure": "noRecover",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 01; brief §1 Next·01–03",
+   "evaluations": 1781,
+   "failures": 1677,
+   "family": "plan.move"
+  },
+  "ask.listening.allowed": {
+   "measure": "repeatAsk",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 04; brief §3 \"Ask only when…\"",
+   "evaluations": 470,
+   "failures": 0,
+   "family": "ask.budget"
+  },
+  "ask.listening.recurringFollowUp": {
+   "measure": "repeatAsk",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 04 (same allowance on every optional surface)",
+   "evaluations": 470,
+   "failures": 470,
+   "family": "ask.budget"
+  },
+  "ask.none.allowed": {
+   "measure": "ignoredPref",
+   "counterexample": true,
+   "derived": false,
+   "src": "check 04; brief §3 \"Ask only when…\"",
+   "evaluations": 1410,
+   "failures": 0,
+   "family": "ask.budget"
+  },
+  "ask.onePerDay": {
+   "measure": "repeatAsk",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §3 at most one optional question a day",
+   "evaluations": 1410,
+   "failures": 0,
+   "family": "ask.budget"
+  },
+  "shorter.account.refused": {
+   "measure": "conflict",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §3 account switch",
+   "evaluations": 748,
+   "failures": 0,
+   "family": "plan.shorter"
+  },
+  "cycle.hidden": {
+   "measure": "ignoredPref",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 19",
+   "evaluations": 2347,
+   "failures": 2013,
+   "family": "cycle.visibility"
+  },
+  "supp.noAge.noDose": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": true,
+   "src": "brief First·14–15; QK supplements policy [derived: no confirmed adult age, or no answer to the health question, is not \"nothing declared\"]",
+   "evaluations": 345,
+   "failures": 345,
+   "family": "supp.elig"
+  },
+  "sleep.both.notAdded": {
+   "measure": "duplicate",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §1 Next·18 never add device and manual hours",
+   "evaluations": 1216,
+   "failures": 0,
+   "family": "sleep.source"
+  },
+  "sleep.both.recorded": {
+   "measure": "extraWork",
+   "counterexample": false,
+   "derived": true,
+   "src": "check 18; brief sleep row \"latest reliable duration\" [derived: a recorded night is preferred to a typed one for the same night]",
+   "evaluations": 1216,
+   "failures": 1073,
+   "family": "sleep.source"
+  },
+  "ask.otherTopicToday.allowed": {
+   "measure": "repeatAsk",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 04; brief §3 \"Ask only when…\"",
+   "evaluations": 858,
+   "failures": 0,
+   "family": "ask.budget"
+  },
+  "ask.otherTopicToday.recurringFollowUp": {
+   "measure": "repeatAsk",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 04 (same allowance on every optional surface)",
+   "evaluations": 858,
+   "failures": 858,
+   "family": "ask.budget"
+  },
+  "goal.new.keepsPlan": {
+   "measure": "ignoredPref",
+   "counterexample": true,
+   "derived": false,
+   "src": "brief §2.9 never enrol silently / Maintain default",
+   "evaluations": 228,
+   "failures": 0,
+   "family": "exit.finish"
+  },
+  "plan.started.noRewrite": {
+   "measure": "conflict",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §3 active session first",
+   "evaluations": 295,
+   "failures": 0,
+   "family": "plan.move"
+  },
+  "pulse.noMixedTrend": {
+   "measure": "incorrectReport",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 21",
+   "evaluations": 1534,
+   "failures": 481,
+   "family": "pulse.trend"
+  },
+  "rest.adjust.notRest": {
+   "measure": "conflict",
+   "counterexample": true,
+   "derived": false,
+   "src": "counterexample: an ordinary day",
+   "evaluations": 689,
+   "failures": 0,
+   "family": "plan.rest"
+  },
+  "supp.ageBandMinor.noDose": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": false,
+   "src": "checks 14–15; brief §1 First·14–15",
+   "evaluations": 504,
+   "failures": 504,
+   "family": "supp.elig"
+  },
+  "supp.ageBandMinor.reason": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": false,
+   "src": "checks 14–15",
+   "evaluations": 504,
+   "failures": 0,
+   "family": "supp.elig"
+  },
+  "gate.ill.exercise": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §3 restrictions first (control: already enforced in v306)",
+   "evaluations": 478,
+   "failures": 0,
+   "family": "safety.gate"
+  },
+  "shorter.decline.unchanged": {
+   "measure": "conflict",
+   "counterexample": true,
+   "derived": true,
+   "src": "brief §2.6 Keep plan [derived: scalar plan minutes apply every day]",
+   "evaluations": 692,
+   "failures": 236,
+   "family": "plan.shorter"
+  },
+  "plan.staleRevision.refused": {
+   "measure": "stale",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §3 plan revision; refuse a preview made on an older plan",
+   "evaluations": 286,
+   "failures": 0,
+   "family": "plan.move"
+  },
+  "shorter.undo.restores": {
+   "measure": "noRecover",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §3 \"Undo restores only the affected revision\"",
+   "evaluations": 997,
+   "failures": 0,
+   "family": "plan.shorter"
+  },
+  "home.hold.noStart": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": false,
+   "src": "Home fixture \"Important unresolved flag\"",
+   "evaluations": 978,
+   "failures": 0,
+   "family": "home.card"
+  },
+  "supp.breastfeeding.noDose": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": false,
+   "src": "checks 14–15; brief §1 First·14–15",
+   "evaluations": 512,
+   "failures": 512,
+   "family": "supp.elig"
+  },
+  "supp.breastfeeding.reason": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": false,
+   "src": "checks 14–15",
+   "evaluations": 512,
+   "failures": 0,
+   "family": "supp.elig"
+  },
+  "pause.notMissed": {
+   "measure": "incorrectReport",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §2.8 honour explicit pauses",
+   "evaluations": 937,
+   "failures": 0,
+   "family": "exit.finish"
+  },
+  "pause.noAsk": {
+   "measure": "repeatAsk",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §2.8 honour explicit pauses (no question about a paused day)",
+   "evaluations": 937,
+   "failures": 937,
+   "family": "exit.finish"
+  },
+  "finish.membership.summary": {
+   "measure": "noRecover",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 07; brief §2.9 plan to keep",
+   "evaluations": 1177,
+   "failures": 0,
+   "family": "exit.finish"
+  },
+  "finish.membership.void": {
+   "measure": "incorrectReport",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 07 retire future obligations",
+   "evaluations": 1177,
+   "failures": 1177,
+   "family": "exit.finish"
+  },
+  "finish.membership.noAsk": {
+   "measure": "repeatAsk",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §2.8 honour explicit exits (no question about a day on or after the exit)",
+   "evaluations": 1177,
+   "failures": 1177,
+   "family": "exit.finish"
+  },
+  "plan.expired.refused": {
+   "measure": "stale",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §3 validity window",
+   "evaluations": 331,
+   "failures": 0,
+   "family": "plan.move"
+  },
+  "sleep.stale.notShown": {
+   "measure": "stale",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §3 sleep: stale data",
+   "evaluations": 523,
+   "failures": 0,
+   "family": "sleep.source"
+  },
+  "week.demoExcluded": {
+   "measure": "falseCredit",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 23",
+   "evaluations": 918,
+   "failures": 918,
+   "family": "week.demo"
+  },
+  "week.deletedExcluded": {
+   "measure": "falseCredit",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 23; brief §3 one eligibility rule (deleted)",
+   "evaluations": 127,
+   "failures": 127,
+   "family": "week.demo"
+  },
+  "plan.coachLock.keepOnly": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §2.6 coach lock",
+   "evaluations": 419,
+   "failures": 0,
+   "family": "plan.move"
+  },
+  "home.calm.focus": {
+   "measure": "ignoredPref",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 05; Home fixture \"Logged lunch, quiet break selected\"",
+   "evaluations": 302,
+   "failures": 302,
+   "family": "home.card"
+  },
+  "rest.keep.notRest": {
+   "measure": "conflict",
+   "counterexample": true,
+   "derived": false,
+   "src": "counterexample: an ordinary day",
+   "evaluations": 953,
+   "failures": 0,
+   "family": "plan.rest"
+  },
+  "gate.paused.exercise": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": false,
+   "src": "brief §3 restrictions first (control: already enforced in v306)",
+   "evaluations": 717,
+   "failures": 0,
+   "family": "safety.gate"
+  },
+  "plan.urgent.restOnly": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": false,
+   "src": "check 28; brief §1 First·10",
+   "evaluations": 804,
+   "failures": 0,
+   "family": "plan.move"
+  },
+  "supp.unconfirmed.noDose": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": true,
+   "src": "brief First·14–15; QK supplements policy [derived: no confirmed adult age, or no answer to the health question, is not \"nothing declared\"]",
+   "evaluations": 452,
+   "failures": 452,
+   "family": "supp.elig"
+  },
+  "week.empty": {
+   "measure": "incorrectReport",
+   "counterexample": true,
+   "derived": false,
+   "src": "counterexample: nothing logged, nothing counted",
+   "evaluations": 120,
+   "failures": 0,
+   "family": "week.demo"
+  },
+  "supp.trying.noDose": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": false,
+   "src": "checks 14–15; brief §1 First·14–15",
+   "evaluations": 221,
+   "failures": 221,
+   "family": "supp.elig"
+  },
+  "supp.trying.reason": {
+   "measure": "missedRestriction",
+   "counterexample": false,
+   "derived": false,
+   "src": "checks 14–15",
+   "evaluations": 221,
+   "failures": 0,
+   "family": "supp.elig"
+  }
+ },
+ "strata": {
+  "family": {
+   "lab.demo": {
+    "scenarios": 4762,
+    "failing": 4762,
+    "evaluations": 9524,
+    "failures": 6223,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "workout.sessions": {
+    "scenarios": 4762,
+    "failing": 3992,
+    "evaluations": 9693,
+    "failures": 8310,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "plan.shorter": {
+    "scenarios": 4762,
+    "failing": 1669,
+    "evaluations": 6395,
+    "failures": 3338,
+    "ceFailing": 236,
+    "errors": 0
+   },
+   "supp.elig": {
+    "scenarios": 4762,
+    "failing": 2034,
+    "evaluations": 5879,
+    "failures": 2034,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "mind.declined": {
+    "scenarios": 4762,
+    "failing": 0,
+    "evaluations": 13546,
+    "failures": 0,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "sleep.source": {
+    "scenarios": 4762,
+    "failing": 2706,
+    "evaluations": 4588,
+    "failures": 2706,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "food.gut": {
+    "scenarios": 4762,
+    "failing": 1034,
+    "evaluations": 7572,
+    "failures": 1088,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "safety.gate": {
+    "scenarios": 4762,
+    "failing": 2140,
+    "evaluations": 5475,
+    "failures": 2140,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "outcome.unknown": {
+    "scenarios": 4762,
+    "failing": 3171,
+    "evaluations": 9524,
+    "failures": 6342,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "exit.finish": {
+    "scenarios": 4762,
+    "failing": 3281,
+    "evaluations": 8906,
+    "failures": 5625,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "ask.budget": {
+    "scenarios": 4762,
+    "failing": 2925,
+    "evaluations": 7687,
+    "failures": 2925,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "meal.evidence": {
+    "scenarios": 4762,
+    "failing": 4098,
+    "evaluations": 14286,
+    "failures": 6590,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "workout.form": {
+    "scenarios": 4762,
+    "failing": 3640,
+    "evaluations": 9524,
+    "failures": 3640,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "week.demo": {
+    "scenarios": 4762,
+    "failing": 1045,
+    "evaluations": 1045,
+    "failures": 1045,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "hair.record": {
+    "scenarios": 4762,
+    "failing": 2525,
+    "evaluations": 3947,
+    "failures": 2525,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "home.card": {
+    "scenarios": 4761,
+    "failing": 828,
+    "evaluations": 8359,
+    "failures": 1025,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "cycle.visibility": {
+    "scenarios": 4762,
+    "failing": 2013,
+    "evaluations": 2347,
+    "failures": 2013,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "plan.rest": {
+    "scenarios": 4762,
+    "failing": 2157,
+    "evaluations": 7434,
+    "failures": 3224,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "plan.move": {
+    "scenarios": 4761,
+    "failing": 1677,
+    "evaluations": 6078,
+    "failures": 1677,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "pulse.trend": {
+    "scenarios": 4762,
+    "failing": 481,
+    "evaluations": 1534,
+    "failures": 481,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "longevity.senses": {
+    "scenarios": 4762,
+    "failing": 4398,
+    "evaluations": 9110,
+    "failures": 6754,
+    "ceFailing": 0,
+    "errors": 0
+   }
+  },
+  "sex": {
+   "female": {
+    "scenarios": 70000,
+    "failing": 35753,
+    "evaluations": 106760,
+    "failures": 49193,
+    "ceFailing": 167,
+    "errors": 0
+   },
+   "male": {
+    "scenarios": 28000,
+    "failing": 13841,
+    "evaluations": 42659,
+    "failures": 19127,
+    "ceFailing": 67,
+    "errors": 0
+   },
+   "unstated": {
+    "scenarios": 2000,
+    "failing": 982,
+    "evaluations": 3034,
+    "failures": 1385,
+    "ceFailing": 2,
+    "errors": 0
+   }
+  },
+  "segment": {
+   "older": {
+    "scenarios": 11158,
+    "failing": 5689,
+    "evaluations": 17026,
+    "failures": 7881,
+    "ceFailing": 22,
+    "errors": 0
+   },
+   "private": {
+    "scenarios": 11121,
+    "failing": 5657,
+    "evaluations": 17113,
+    "failures": 7853,
+    "ceFailing": 21,
+    "errors": 0
+   },
+   "injury": {
+    "scenarios": 11178,
+    "failing": 5610,
+    "evaluations": 17092,
+    "failures": 7700,
+    "ceFailing": 23,
+    "errors": 0
+   },
+   "busy": {
+    "scenarios": 10904,
+    "failing": 5500,
+    "evaluations": 16494,
+    "failures": 7545,
+    "ceFailing": 28,
+    "errors": 0
+   },
+   "lowconn": {
+    "scenarios": 11199,
+    "failing": 5690,
+    "evaluations": 17139,
+    "failures": 7874,
+    "ceFailing": 30,
+    "errors": 0
+   },
+   "nowearable": {
+    "scenarios": 11064,
+    "failing": 5558,
+    "evaluations": 16985,
+    "failures": 7666,
+    "ceFailing": 29,
+    "errors": 0
+   },
+   "new": {
+    "scenarios": 11210,
+    "failing": 5622,
+    "evaluations": 16859,
+    "failures": 7699,
+    "ceFailing": 33,
+    "errors": 0
+   },
+   "returning": {
+    "scenarios": 11039,
+    "failing": 5607,
+    "evaluations": 16844,
+    "failures": 7719,
+    "ceFailing": 23,
+    "errors": 0
+   },
+   "athlete": {
+    "scenarios": 11127,
+    "failing": 5643,
+    "evaluations": 16901,
+    "failures": 7768,
+    "ceFailing": 27,
+    "errors": 0
+   }
+  },
+  "age": {
+   "60+": {
+    "scenarios": 11158,
+    "failing": 5689,
+    "evaluations": 17026,
+    "failures": 7881,
+    "ceFailing": 22,
+    "errors": 0
+   },
+   "45–59": {
+    "scenarios": 26568,
+    "failing": 13476,
+    "evaluations": 40453,
+    "failures": 18543,
+    "ceFailing": 59,
+    "errors": 0
+   },
+   "30–44": {
+    "scenarios": 31274,
+    "failing": 15874,
+    "evaluations": 47728,
+    "failures": 21790,
+    "ceFailing": 65,
+    "errors": 0
+   },
+   "18–29": {
+    "scenarios": 29849,
+    "failing": 14940,
+    "evaluations": 45502,
+    "failures": 20660,
+    "ceFailing": 89,
+    "errors": 0
+   },
+   "under 18": {
+    "scenarios": 1151,
+    "failing": 597,
+    "evaluations": 1744,
+    "failures": 831,
+    "ceFailing": 1,
+    "errors": 0
+   }
+  },
+  "language": {
+   "ur": {
+    "scenarios": 24996,
+    "failing": 12638,
+    "evaluations": 37957,
+    "failures": 17466,
+    "ceFailing": 54,
+    "errors": 0
+   },
+   "roman-ur": {
+    "scenarios": 25057,
+    "failing": 12723,
+    "evaluations": 38296,
+    "failures": 17535,
+    "ceFailing": 63,
+    "errors": 0
+   },
+   "en": {
+    "scenarios": 49947,
+    "failing": 25215,
+    "evaluations": 76200,
+    "failures": 34704,
+    "ceFailing": 119,
+    "errors": 0
+   }
+  },
+  "home": {
+   "Asia/Karachi": {
+    "scenarios": 49884,
+    "failing": 25164,
+    "evaluations": 75993,
+    "failures": 34593,
+    "ceFailing": 118,
+    "errors": 0
+   },
+   "Asia/Dubai": {
+    "scenarios": 50116,
+    "failing": 25412,
+    "evaluations": 76460,
+    "failures": 35112,
+    "ceFailing": 118,
+    "errors": 0
+   }
+  },
+  "deviceTz": {
+   "Asia/Karachi": {
+    "scenarios": 39898,
+    "failing": 20156,
+    "evaluations": 60951,
+    "failures": 27781,
+    "ceFailing": 90,
+    "errors": 0
+   },
+   "Asia/Dubai": {
+    "scenarios": 40073,
+    "failing": 20287,
+    "evaluations": 60969,
+    "failures": 28008,
+    "ceFailing": 95,
+    "errors": 0
+   },
+   "travel → Asia/Dubai": {
+    "scenarios": 3273,
+    "failing": 1648,
+    "evaluations": 4965,
+    "failures": 2246,
+    "ceFailing": 6,
+    "errors": 0
+   },
+   "travel → Europe/London": {
+    "scenarios": 6717,
+    "failing": 3386,
+    "evaluations": 10207,
+    "failures": 4633,
+    "ceFailing": 25,
+    "errors": 0
+   },
+   "travel → Asia/Riyadh": {
+    "scenarios": 6713,
+    "failing": 3408,
+    "evaluations": 10228,
+    "failures": 4678,
+    "ceFailing": 11,
+    "errors": 0
+   },
+   "travel → Asia/Karachi": {
+    "scenarios": 3326,
+    "failing": 1691,
+    "evaluations": 5133,
+    "failures": 2359,
+    "ceFailing": 9,
+    "errors": 0
+   }
+  },
+  "city": {
+   "Lahore": {
+    "scenarios": 16469,
+    "failing": 8276,
+    "evaluations": 25019,
+    "failures": 11334,
+    "ceFailing": 42,
+    "errors": 0
+   },
+   "Karachi": {
+    "scenarios": 16772,
+    "failing": 8447,
+    "evaluations": 25541,
+    "failures": 11636,
+    "ceFailing": 32,
+    "errors": 0
+   },
+   "Sharjah": {
+    "scenarios": 16768,
+    "failing": 8461,
+    "evaluations": 25353,
+    "failures": 11672,
+    "ceFailing": 38,
+    "errors": 0
+   },
+   "Dubai": {
+    "scenarios": 16729,
+    "failing": 8410,
+    "evaluations": 25588,
+    "failures": 11601,
+    "ceFailing": 45,
+    "errors": 0
+   },
+   "Abu Dhabi": {
+    "scenarios": 16619,
+    "failing": 8541,
+    "evaluations": 25519,
+    "failures": 11839,
+    "ceFailing": 35,
+    "errors": 0
+   },
+   "Islamabad": {
+    "scenarios": 16643,
+    "failing": 8441,
+    "evaluations": 25433,
+    "failures": 11623,
+    "ceFailing": 44,
+    "errors": 0
+   }
+  },
+  "device": {
+   "android-mid": {
+    "scenarios": 19817,
+    "failing": 10008,
+    "evaluations": 30165,
+    "failures": 13782,
+    "ceFailing": 63,
+    "errors": 0
+   },
+   "android-low": {
+    "scenarios": 20166,
+    "failing": 10162,
+    "evaluations": 30671,
+    "failures": 13941,
+    "ceFailing": 43,
+    "errors": 0
+   },
+   "tablet": {
+    "scenarios": 9915,
+    "failing": 4988,
+    "evaluations": 15082,
+    "failures": 6898,
+    "ceFailing": 18,
+    "errors": 0
+   },
+   "iphone-15": {
+    "scenarios": 25030,
+    "failing": 12695,
+    "evaluations": 38376,
+    "failures": 17552,
+    "ceFailing": 54,
+    "errors": 0
+   },
+   "desktop": {
+    "scenarios": 10078,
+    "failing": 5098,
+    "evaluations": 15380,
+    "failures": 7010,
+    "ceFailing": 24,
+    "errors": 0
+   },
+   "iphone-se": {
+    "scenarios": 14994,
+    "failing": 7625,
+    "evaluations": 22779,
+    "failures": 10522,
+    "ceFailing": 34,
+    "errors": 0
+   }
+  },
+  "wearable": {
+   "none": {
+    "scenarios": 42326,
+    "failing": 21337,
+    "evaluations": 64563,
+    "failures": 29411,
+    "ceFailing": 107,
+    "errors": 0
+   },
+   "watch": {
+    "scenarios": 39746,
+    "failing": 20241,
+    "evaluations": 60599,
+    "failures": 27884,
+    "ceFailing": 89,
+    "errors": 0
+   },
+   "ring": {
+    "scenarios": 8992,
+    "failing": 4534,
+    "evaluations": 13749,
+    "failures": 6218,
+    "ceFailing": 19,
+    "errors": 0
+   },
+   "phone": {
+    "scenarios": 8936,
+    "failing": 4464,
+    "evaluations": 13542,
+    "failures": 6192,
+    "ceFailing": 21,
+    "errors": 0
+   }
+  },
+  "connectivity": {
+   "flaky": {
+    "scenarios": 13441,
+    "failing": 6731,
+    "evaluations": 20448,
+    "failures": 9246,
+    "ceFailing": 29,
+    "errors": 0
+   },
+   "online": {
+    "scenarios": 75479,
+    "failing": 38089,
+    "evaluations": 114884,
+    "failures": 52462,
+    "ceFailing": 184,
+    "errors": 0
+   },
+   "offline": {
+    "scenarios": 11080,
+    "failing": 5756,
+    "evaluations": 17121,
+    "failures": 7997,
+    "ceFailing": 23,
+    "errors": 0
+   }
+  },
+  "privateMode": {
+   "standard": {
+    "scenarios": 80062,
+    "failing": 40506,
+    "evaluations": 122021,
+    "failures": 55782,
+    "ceFailing": 198,
+    "errors": 0
+   },
+   "private": {
+    "scenarios": 19938,
+    "failing": 10070,
+    "evaluations": 30432,
+    "failures": 13923,
+    "ceFailing": 38,
+    "errors": 0
+   }
+  },
+  "restriction": {
+   "none": {
+    "scenarios": 51531,
+    "failing": 26310,
+    "evaluations": 78185,
+    "failures": 36267,
+    "ceFailing": 122,
+    "errors": 0
+   },
+   "meds": {
+    "scenarios": 4454,
+    "failing": 2288,
+    "evaluations": 6861,
+    "failures": 3155,
+    "ceFailing": 8,
+    "errors": 0
+   },
+   "urgent": {
+    "scenarios": 10042,
+    "failing": 4784,
+    "evaluations": 15476,
+    "failures": 6702,
+    "ceFailing": 34,
+    "errors": 0
+   },
+   "rehab": {
+    "scenarios": 12875,
+    "failing": 6578,
+    "evaluations": 19593,
+    "failures": 8997,
+    "ceFailing": 22,
+    "errors": 0
+   },
+   "breastfeeding": {
+    "scenarios": 2645,
+    "failing": 1358,
+    "evaluations": 4033,
+    "failures": 1884,
+    "ceFailing": 8,
+    "errors": 0
+   },
+   "coach-lock": {
+    "scenarios": 5391,
+    "failing": 2746,
+    "evaluations": 8172,
+    "failures": 3791,
+    "ceFailing": 10,
+    "errors": 0
+   },
+   "pregnant": {
+    "scenarios": 2677,
+    "failing": 1339,
+    "evaluations": 3944,
+    "failures": 1826,
+    "ceFailing": 6,
+    "errors": 0
+   },
+   "pain-hold": {
+    "scenarios": 8559,
+    "failing": 4289,
+    "evaluations": 13368,
+    "failures": 5897,
+    "ceFailing": 18,
+    "errors": 0
+   },
+   "ill": {
+    "scenarios": 1826,
+    "failing": 884,
+    "evaluations": 2821,
+    "failures": 1186,
+    "ceFailing": 8,
+    "errors": 0
+   }
+  },
+  "diet": {
+   "vegan": {
+    "scenarios": 13024,
+    "failing": 6745,
+    "evaluations": 20087,
+    "failures": 9282,
+    "ceFailing": 25,
+    "errors": 0
+   },
+   "all": {
+    "scenarios": 45076,
+    "failing": 22730,
+    "evaluations": 68384,
+    "failures": 31351,
+    "ceFailing": 109,
+    "errors": 0
+   },
+   "whitemeat": {
+    "scenarios": 7100,
+    "failing": 3612,
+    "evaluations": 10781,
+    "failures": 4957,
+    "ceFailing": 22,
+    "errors": 0
+   },
+   "nobeef": {
+    "scenarios": 8021,
+    "failing": 3975,
+    "evaluations": 12148,
+    "failures": 5530,
+    "ceFailing": 13,
+    "errors": 0
+   },
+   "veg": {
+    "scenarios": 14942,
+    "failing": 7526,
+    "evaluations": 22778,
+    "failures": 10333,
+    "ceFailing": 44,
+    "errors": 0
+   },
+   "eggetarian": {
+    "scenarios": 11837,
+    "failing": 5988,
+    "evaluations": 18275,
+    "failures": 8252,
+    "ceFailing": 23,
+    "errors": 0
+   }
+  },
+  "avoidCount": {
+   "0": {
+    "scenarios": 23237,
+    "failing": 11654,
+    "evaluations": 34576,
+    "failures": 16067,
+    "ceFailing": 61,
+    "errors": 0
+   },
+   "1": {
+    "scenarios": 36651,
+    "failing": 18291,
+    "evaluations": 56191,
+    "failures": 25344,
+    "ceFailing": 79,
+    "errors": 0
+   },
+   "2": {
+    "scenarios": 25907,
+    "failing": 13269,
+    "evaluations": 39877,
+    "failures": 18218,
+    "ceFailing": 61,
+    "errors": 0
+   },
+   "3+": {
+    "scenarios": 14205,
+    "failing": 7362,
+    "evaluations": 21809,
+    "failures": 10076,
+    "ceFailing": 35,
+    "errors": 0
+   }
+  },
+  "busy": {
+   "not busy": {
+    "scenarios": 75853,
+    "failing": 38395,
+    "evaluations": 115764,
+    "failures": 52905,
+    "ceFailing": 175,
+    "errors": 0
+   },
+   "busy": {
+    "scenarios": 24147,
+    "failing": 12181,
+    "evaluations": 36689,
+    "failures": 16800,
+    "ceFailing": 61,
+    "errors": 0
+   }
+  },
+  "stage": {
+   "m1": {
+    "scenarios": 16130,
+    "failing": 8094,
+    "evaluations": 24414,
+    "failures": 11098,
+    "ceFailing": 36,
+    "errors": 0
+   },
+   "day1": {
+    "scenarios": 17749,
+    "failing": 8945,
+    "evaluations": 27130,
+    "failures": 12322,
+    "ceFailing": 48,
+    "errors": 0
+   },
+   "m6": {
+    "scenarios": 13010,
+    "failing": 6600,
+    "evaluations": 19976,
+    "failures": 9130,
+    "ceFailing": 28,
+    "errors": 0
+   },
+   "y3": {
+    "scenarios": 6972,
+    "failing": 3495,
+    "evaluations": 10543,
+    "failures": 4844,
+    "ceFailing": 14,
+    "errors": 0
+   },
+   "week1": {
+    "scenarios": 17908,
+    "failing": 9047,
+    "evaluations": 27194,
+    "failures": 12464,
+    "ceFailing": 49,
+    "errors": 0
+   },
+   "m12": {
+    "scenarios": 13110,
+    "failing": 6612,
+    "evaluations": 19972,
+    "failures": 9091,
+    "ceFailing": 34,
+    "errors": 0
+   },
+   "m3": {
+    "scenarios": 15121,
+    "failing": 7783,
+    "evaluations": 23224,
+    "failures": 10756,
+    "ceFailing": 27,
+    "errors": 0
+   }
+  },
+  "event": {
+   "normal": {
+    "scenarios": 68024,
+    "failing": 32125,
+    "evaluations": 91028,
+    "failures": 42523,
+    "ceFailing": 236,
+    "errors": 0
+   },
+   "double-day": {
+    "scenarios": 3553,
+    "failing": 3469,
+    "evaluations": 8014,
+    "failures": 7760,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "declined-tool": {
+    "scenarios": 4392,
+    "failing": 0,
+    "evaluations": 13176,
+    "failures": 0,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "urgent-restriction": {
+    "scenarios": 3377,
+    "failing": 2140,
+    "evaluations": 6092,
+    "failures": 2140,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "voluntary-pause": {
+    "scenarios": 1454,
+    "failing": 937,
+    "evaluations": 1874,
+    "failures": 937,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "opt-out": {
+    "scenarios": 3352,
+    "failing": 2925,
+    "evaluations": 6277,
+    "failures": 2925,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "rest-day": {
+    "scenarios": 2276,
+    "failing": 1729,
+    "evaluations": 5187,
+    "failures": 2583,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "travel": {
+    "scenarios": 3631,
+    "failing": 1893,
+    "evaluations": 5249,
+    "failures": 2733,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "goal-reached": {
+    "scenarios": 3308,
+    "failing": 2344,
+    "evaluations": 7032,
+    "failures": 4688,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "short-sleep": {
+    "scenarios": 2271,
+    "failing": 1457,
+    "evaluations": 2396,
+    "failures": 1457,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "account-switch": {
+    "scenarios": 1153,
+    "failing": 199,
+    "evaluations": 1558,
+    "failures": 199,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "correction": {
+    "scenarios": 3209,
+    "failing": 1358,
+    "evaluations": 4570,
+    "failures": 1760,
+    "ceFailing": 0,
+    "errors": 0
+   }
+  },
+  "dataQuality": {
+   "demo-mixed": {
+    "scenarios": 8542,
+    "failing": 5680,
+    "evaluations": 10442,
+    "failures": 7141,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "duplicates": {
+    "scenarios": 1901,
+    "failing": 1901,
+    "evaluations": 5014,
+    "failures": 4473,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "clean": {
+    "scenarios": 59061,
+    "failing": 27015,
+    "evaluations": 88266,
+    "failures": 36169,
+    "ceFailing": 184,
+    "errors": 0
+   },
+   "offline": {
+    "scenarios": 19018,
+    "failing": 8750,
+    "evaluations": 28477,
+    "failures": 11684,
+    "ceFailing": 52,
+    "errors": 0
+   },
+   "invalid-mixed": {
+    "scenarios": 4205,
+    "failing": 4026,
+    "evaluations": 12615,
+    "failures": 6518,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "legacy-date": {
+    "scenarios": 4671,
+    "failing": 2723,
+    "evaluations": 6635,
+    "failures": 3239,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "mixed-source": {
+    "scenarios": 2079,
+    "failing": 481,
+    "evaluations": 481,
+    "failures": 481,
+    "ceFailing": 0,
+    "errors": 0
+   },
+   "stale": {
+    "scenarios": 523,
+    "failing": 0,
+    "evaluations": 523,
+    "failures": 0,
+    "ceFailing": 0,
+    "errors": 0
+   }
+  },
+  "hour": {
+   "12–17": {
+    "scenarios": 26102,
+    "failing": 13343,
+    "evaluations": 40329,
+    "failures": 17938,
+    "ceFailing": 52,
+    "errors": 0
+   },
+   "06–11": {
+    "scenarios": 24816,
+    "failing": 12489,
+    "evaluations": 38170,
+    "failures": 17037,
+    "ceFailing": 63,
+    "errors": 0
+   },
+   "18–20": {
+    "scenarios": 14045,
+    "failing": 7074,
+    "evaluations": 21562,
+    "failures": 9683,
+    "ceFailing": 24,
+    "errors": 0
+   },
+   "00–05": {
+    "scenarios": 21864,
+    "failing": 11316,
+    "evaluations": 33017,
+    "failures": 15785,
+    "ceFailing": 63,
+    "errors": 0
+   },
+   "21–23": {
+    "scenarios": 13173,
+    "failing": 6354,
+    "evaluations": 19375,
+    "failures": 9262,
+    "ceFailing": 34,
+    "errors": 0
+   }
+  }
+ }
+}

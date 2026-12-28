@@ -1,0 +1,40 @@
+{
+ "made": "2026-12-20T13:03:55.373Z",
+ "note": "browser emulation (headless Chromium), made-up person",
+ "video": "studio-walkthrough.webm",
+ "bytes": 1009938,
+ "pageErrors": [],
+ "steps": [
+  {
+   "step": "1. Home → food → updated Home",
+   "ran": true,
+   "note": "logged through the food search"
+  },
+  {
+   "step": "2. a set adjustment",
+   "ran": true,
+   "note": "next set changed from 8 to 10.5 kg, then logged"
+  },
+  {
+   "step": "3. Brain → week → check-in",
+   "ran": true,
+   "note": "#brain button then #brain button"
+  },
+  {
+   "step": "4. Rehab → pause and rotate → symptoms",
+   "ran": true,
+   "note": "knee motion paused, rotated, resumed; symptom form open"
+  },
+  {
+   "step": "5. report → organ → source",
+   "ran": true,
+   "note": "organ #bloods .st-callout[data-region]:not(.st-muted); the result shows its reference interval and source"
+  },
+  {
+   "step": "6. Ask QK → original task",
+   "ran": true,
+   "note": "from a meal on Nutrition; back on food, search text \"roti\" kept"
+  }
+ ],
+ "encoding": "re-encoded from the 6.1 MB recording with ffmpeg libvpx-vp9 -crf 42, no audio, to stay under 5 MB"
+}

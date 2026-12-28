@@ -1,0 +1,122 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /Lang (en-GB) >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 419.53 595.28] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 3392 >>
+stream
+BT /F2 17 Tf 0 g 1 0 0 1 32.00 528.84 Tm (Blood report) Tj ET
+BT /F2 11.5 Tf 0 g 1 0 0 1 32.00 511.66 Tm (Sample taken 12 December 2026, 08:15) Tj ET
+BT /F1 9.5 Tf 0 g 1 0 0 1 32.00 499.12 Tm (For: Test Patient Alpha) Tj ET
+BT /F1 9.5 Tf 0.38 g 1 0 0 1 32.00 486.58 Tm (Source: A lab report you added and checked line by line. Sample type: Serum) Tj ET
+BT /F1 9.5 Tf 0.38 g 1 0 0 1 32.00 474.04 Tm (Made on 22 December 2026) Tj ET
+0.8 G 0.5 w 32 466.04 m 387.53 466.04 l S
+BT /F2 11.5 Tf 0 g 1 0 0 1 32.00 442.86 Tm (Next step: Take this report to your doctor) Tj ET
+BT /F1 9.5 Tf 0 g 1 0 0 1 32.00 430.32 Tm (1 result is outside your lab's range. The questions below are a start.) Tj ET
+BT /F1 9.5 Tf 0 g 1 0 0 1 32.00 409.78 Tm (9 results: 8 inside the lab's range, 1 outside it, 0 with no range saved.) Tj ET
+BT /F1 9.5 Tf 0.38 g 1 0 0 1 32.00 397.24 Tm (4 of 9 results have an earlier result to compare with.) Tj ET
+BT /F2 11.5 Tf 0 g 1 0 0 1 32.00 374.06 Tm (Vitamins and minerals) Tj ET
+BT /F2 10.5 Tf 0 g 1 0 0 1 32.00 356.20 Tm (Vitamin D \(25-OH\)) Tj ET
+BT /F2 10.5 Tf 0 g 1 0 0 1 341.13 356.20 Tm (22 ng/mL) Tj ET
+BT /F1 9 Tf 0 g 1 0 0 1 40.00 344.32 Tm (Lab range 30 to 100 ng/mL: below your lab's range) Tj ET
+BT /F1 9 Tf 0.38 g 1 0 0 1 40.00 332.44 Tm (Earlier 14 ng/mL on 10 June 2026 \(up\). Lab report.) Tj ET
+BT /F2 11.5 Tf 0 g 1 0 0 1 32.00 309.26 Tm (Full blood count) Tj ET
+BT /F2 10.5 Tf 0 g 1 0 0 1 32.00 291.40 Tm (Platelets) Tj ET
+BT /F2 10.5 Tf 0 g 1 0 0 1 331.84 291.40 Tm (245000 /µL) Tj ET
+BT /F1 9 Tf 0.38 g 1 0 0 1 40.00 279.52 Tm (Lab range 150000 to 400000 /µL: inside your lab's range) Tj ET
+BT /F1 9 Tf 0.38 g 1 0 0 1 40.00 267.64 Tm (No earlier result. Lab report.) Tj ET
+BT /F2 11.5 Tf 0 g 1 0 0 1 32.00 244.46 Tm (Kidney) Tj ET
+BT /F2 10.5 Tf 0 g 1 0 0 1 32.00 226.60 Tm (Creatinine) Tj ET
+BT /F2 10.5 Tf 0 g 1 0 0 1 338.03 226.60 Tm (0.9 mg/dL) Tj ET
+BT /F1 9 Tf 0.38 g 1 0 0 1 40.00 214.72 Tm (Lab range 0.7 to 1.3 mg/dL: inside your lab's range) Tj ET
+BT /F1 9 Tf 0.38 g 1 0 0 1 40.00 202.84 Tm (No earlier result. Lab report.) Tj ET
+BT /F2 11.5 Tf 0 g 1 0 0 1 32.00 179.66 Tm (Lipids) Tj ET
+BT /F2 10.5 Tf 0 g 1 0 0 1 32.00 161.80 Tm (HDL cholesterol) Tj ET
+BT /F2 10.5 Tf 0 g 1 0 0 1 341.13 161.80 Tm (48 mg/dL) Tj ET
+BT /F1 9 Tf 0.38 g 1 0 0 1 40.00 149.92 Tm (Lab range 40 and above mg/dL: inside your lab's range) Tj ET
+BT /F1 9 Tf 0.38 g 1 0 0 1 40.00 138.04 Tm (No earlier result. Lab report.) Tj ET
+BT /F2 10.5 Tf 0 g 1 0 0 1 32.00 119.18 Tm (LDL cholesterol) Tj ET
+BT /F2 10.5 Tf 0 g 1 0 0 1 334.94 119.18 Tm (118 mg/dL) Tj ET
+BT /F1 9 Tf 0.38 g 1 0 0 1 40.00 107.30 Tm (Lab range up to 130 mg/dL: inside your lab's range) Tj ET
+BT /F1 9 Tf 0.38 g 1 0 0 1 40.00 95.42 Tm (Earlier 131 mg/dL on 10 June 2026 \(down\). Lab report.) Tj ET
+BT /F2 10.5 Tf 0 g 1 0 0 1 32.00 76.56 Tm (Total cholesterol) Tj ET
+BT /F2 10.5 Tf 0 g 1 0 0 1 334.94 76.56 Tm (186 mg/dL) Tj ET
+BT /F1 9 Tf 0.38 g 1 0 0 1 40.00 64.68 Tm (Lab range up to 200 mg/dL: inside your lab's range) Tj ET
+BT /F1 9 Tf 0.38 g 1 0 0 1 40.00 52.80 Tm (No earlier result. Lab report.) Tj ET
+BT /F1 8 Tf 0.38 g 1 0 0 1 32 569.28 Tm (Blood report - sample taken 12 December 2026) Tj ET
+BT /F1 8 Tf 0.38 g 1 0 0 1 346.61 569.28 Tm (Page 1 of 2) Tj ET
+BT /F1 7.5 Tf 0.38 g 1 0 0 1 32 24 Tm (Private. Made on your phone from results you confirmed. General information, not a diagnosis.) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 419.53 595.28] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 3285 >>
+stream
+BT /F2 10.5 Tf 0 g 1 0 0 1 32.00 537.42 Tm (Triglycerides) Tj ET
+BT /F2 10.5 Tf 0 g 1 0 0 1 334.94 537.42 Tm (132 mg/dL) Tj ET
+BT /F1 9 Tf 0.38 g 1 0 0 1 40.00 525.54 Tm (Lab range up to 150 mg/dL: inside your lab's range) Tj ET
+BT /F1 9 Tf 0.38 g 1 0 0 1 40.00 513.66 Tm (No earlier result. Lab report.) Tj ET
+BT /F2 11.5 Tf 0 g 1 0 0 1 32.00 490.48 Tm (Sugar) Tj ET
+BT /F2 10.5 Tf 0 g 1 0 0 1 32.00 472.62 Tm (Fasting glucose) Tj ET
+BT /F2 10.5 Tf 0 g 1 0 0 1 341.13 472.62 Tm (92 mg/dL) Tj ET
+BT /F1 9 Tf 0.38 g 1 0 0 1 40.00 460.74 Tm (Lab range 70 to 99 mg/dL: inside your lab's range) Tj ET
+BT /F1 9 Tf 0.38 g 1 0 0 1 40.00 448.86 Tm (Earlier 101 mg/dL on 10 June 2026 \(down\). Lab report.) Tj ET
+BT /F2 10.5 Tf 0 g 1 0 0 1 32.00 430.00 Tm (HbA1c) Tj ET
+BT /F2 10.5 Tf 0 g 1 0 0 1 359.07 430.00 Tm (5.4 %) Tj ET
+BT /F1 9 Tf 0.38 g 1 0 0 1 40.00 418.12 Tm (Lab range 4 to 5.6 %: inside your lab's range) Tj ET
+BT /F1 9 Tf 0.38 g 1 0 0 1 40.00 406.24 Tm (Earlier 5.8 % on 10 June 2026 \(down\). Lab report.) Tj ET
+BT /F2 11.5 Tf 0 g 1 0 0 1 32.00 383.06 Tm (Other results \(kept as text, not interpreted\)) Tj ET
+BT /F1 9 Tf 0 g 1 0 0 1 36.00 367.18 Tm (- Widal Test Negative) Tj ET
+BT /F2 11.5 Tf 0 g 1 0 0 1 32.00 346.00 Tm (Questions for your doctor) Tj ET
+BT /F1 9.5 Tf 0 g 1 0 0 1 36.00 329.46 Tm (1. My Vitamin D \(25-OH\) was 22 ng/mL on 12 December 2026, below the lab's) Tj ET
+BT /F1 9.5 Tf 0 g 1 0 0 1 36.00 316.92 Tm (range of 30 to 100 ng/mL. What does this mean for me, and should it be repeated?) Tj ET
+BT /F1 9.5 Tf 0 g 1 0 0 1 36.00 301.38 Tm (2. My LDL cholesterol went down from 131 mg/dL \(10 June 2026\) to 118 mg/dL. Is) Tj ET
+BT /F1 9.5 Tf 0 g 1 0 0 1 36.00 288.84 Tm (that change meaningful?) Tj ET
+BT /F1 9.5 Tf 0 g 1 0 0 1 36.00 273.30 Tm (3. My Fasting glucose went down from 101 mg/dL \(10 June 2026\) to 92 mg/dL. Is) Tj ET
+BT /F1 9.5 Tf 0 g 1 0 0 1 36.00 260.76 Tm (that change meaningful?) Tj ET
+BT /F1 9.5 Tf 0 g 1 0 0 1 36.00 245.22 Tm (4. My HbA1c went down from 5.8 % \(10 June 2026\) to 5.4 %. Is that change) Tj ET
+BT /F1 9.5 Tf 0 g 1 0 0 1 36.00 232.68 Tm (meaningful?) Tj ET
+0.8 G 0.5 w 32 225.68 m 387.53 225.68 l S
+BT /F1 8.5 Tf 0.38 g 1 0 0 1 32.00 206.46 Tm (This report covers 9 tests from one blood sample. A test that is not listed was not on this) Tj ET
+BT /F1 8.5 Tf 0.38 g 1 0 0 1 32.00 195.24 Tm (report; nothing is said about it.) Tj ET
+BT /F1 8.5 Tf 0.38 g 1 0 0 1 32.00 182.02 Tm (Ranges are the ones printed on your own lab report. A result with no printed range is not) Tj ET
+BT /F1 8.5 Tf 0.38 g 1 0 0 1 32.00 170.80 Tm (compared with anything.) Tj ET
+BT /F1 8.5 Tf 0.38 g 1 0 0 1 32.00 157.58 Tm (Up and down describe the number only. They do not say whether a change is good or bad.) Tj ET
+BT /F1 8.5 Tf 0.38 g 1 0 0 1 32.00 144.36 Tm (Made on your phone from results you confirmed. General information, not a diagnosis. Private) Tj ET
+BT /F1 8.5 Tf 0.38 g 1 0 0 1 32.00 133.14 Tm (to you unless you choose to share it.) Tj ET
+BT /F1 8 Tf 0.38 g 1 0 0 1 32 569.28 Tm (Blood report - sample taken 12 December 2026) Tj ET
+BT /F1 8 Tf 0.38 g 1 0 0 1 346.61 569.28 Tm (Page 2 of 2) Tj ET
+BT /F1 7.5 Tf 0.38 g 1 0 0 1 32 24 Tm (Private. Made on your phone from results you confirmed. General information, not a diagnosis.) Tj ET
+endstream
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000015 00000 n 
+0000000078 00000 n 
+0000000141 00000 n 
+0000000238 00000 n 
+0000000340 00000 n 
+0000000482 00000 n 
+0000003926 00000 n 
+0000004068 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R /Info << /Title (Blood report 2026-12-12) /Producer (QK Wellness Lab, on this phone) >> >>
+startxref
+7405
+%%EOF

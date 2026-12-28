@@ -1,7 +1,10 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // Food screen end to end: targets, search → sheet → log, bread families, places and "Add a place",
 // water, one-tap photo (mocked recognition server), and QK's weekly report.
 // Run: node tests/food.e2e.cjs [screenshot-dir]   (needs Playwright + Chromium)
 const { chromium } = require('playwright');
+const { signUp } = require('./lib/signup.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), SHOTS = process.argv[2];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.jpg': 'image/jpeg' };
@@ -10,10 +13,10 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
 const num = s => +String(s).replace(/[^\d]/g, '');
 
 (async () => {
-  const b = await chromium.launch();
+  const b = require('./browser.cjs').pinFullSignUp(await chromium.launch()); // 21 Dec 2026: full sign-up fixture (see tests/browser.cjs)
   const ctx = await b.newContext({ viewport: { width: 400, height: 860 }, deviceScaleFactor: 2, serviceWorkers: 'block' });
   // Folded sections (diet-plan form, supplement guide) open for the test run: it checks what's inside them.
-  await ctx.addInitScript(() => { try { localStorage.setItem('qk_unfold', '1'); } catch {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('qk_unfold', '1'); localStorage.setItem('shred_food_cloud_v1', JSON.stringify({ v: 2, by: { none: { at: 1 } } })); /* 20 Dec 2026: consent is per account now (js/owner.js consentOf); the phone-wide shred_ai_food_ok_v1 yes no longer counts alone, so the fixture gives the signed-out person's own earlier yes */ /* the AI-food consent (js/foodphoto.js aiConsent) was given earlier */ } catch {} });
   let visionCalls = 0, lastVision = null;
   await ctx.route('https://shred.local/**', r => {
     let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html';
@@ -43,10 +46,15 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   const rows = () => p.$$('#foodLog .row');
 
   await p.goto('https://shred.local/');
-  await p.fill('#welcomeName', 'Sara'); await p.click('#welcomeBtn'); await p.click('[data-focus=train]'); await p.click('[data-goal=muscle]'); await p.click('#obTrainNext'); await p.click('#aboutNext'); await p.click('#obBodySkip'); await p.click('#obPostureSkip'); await p.click('[data-steps=light]'); await p.click('#obFoodSkip'); await p.click('#obMindSkip'); /* 2026-11-28 journey */
-  await p.click('#obDays [data-day="1"]'); await p.click('#obDone');
+  // complete brief 13 Dec 2026 §2: nine-stage sign-up via the shared helper. The old Monday tap on the plan screen is
+  // dropped: "Use my plan" now saves the training-day count from the days on the review (the old flow kept 3 even after
+  // the tap left 2), so the plan's default three days keep the 3-training-day target this file was written against.
+  // 23 Dec 2026 (audit finding 1): the calorie figures below (2,610 and the rest) are the male equation's. They used to come
+  // from the hidden 'male' default; now the person has to have said so, or a middle estimate is used (2,500 here).
+  await signUp(p, { goal: 'muscle', name: 'Sara', gender: 'man' });
   // No photo server yet: Snap is hidden rather than shown and useless (QK's phone, 2026-11-30).
-  check('today: "Snap meal" hidden until the photo server is set up', !(await p.isVisible('#snapMeal')));
+  // 19 Dec 2026 (QK final brief §6): the Home camera button is removed; Snap lives on Nutrition only.
+  check('today: no "Snap meal" button on Home', !(await p.$('#snapMeal')));
   await p.click('#meBtn'); await p.click('#profileCard summary');
   await p.fill('#pHeight', '178'); await p.dispatchEvent('#pHeight', 'change');
 
@@ -59,29 +67,39 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   // UX sweep #9-#11 (QK, 2026-12-05 "fix all"): before targets, the plan card is one line with the same button, the supplement
   // guide waits, nothing says "QK" for what the app does, and "What the app has learned" sits last on the page.
   { const r = await p.evaluate(() => { const plan = document.querySelector('#foodPlan'), card = plan.closest('.plan-card'), kids = [...document.querySelector('#food').children];
-      return { txt: plan.textContent, btn: !!plan.querySelector('[data-settargets]'), suppHidden: document.querySelector('#foodSupp').hidden, afterLog: kids.indexOf(card) > kids.indexOf(document.querySelector('#foodLog').closest('.card')),
-        memLast: kids.filter(k => !k.hidden && k.tagName !== 'INPUT').pop()?.id }; });
+      return { txt: plan.textContent, btn: !!plan.querySelector('[data-settargets]'), suppHidden: document.querySelector('#foodSupp').hidden, afterLog: !!(document.querySelector('#foodLog').compareDocumentPosition(card) & 4), // 26 Dec 2026, deliberate (QK: extremely simple Nutrition): the plan and what the app has learned sit in "More", so order is read from the page
+       
+        memLast: document.querySelector('#foodMore').compareDocumentPosition(document.querySelector('#foodMemory')) & 4 ? 'foodMemory' : 'foodMore' }; });
     check('no targets: the diet plan card says the app builds the plan, has a Set my targets button, and sits below Today\'s food', /the app builds your plan/.test(r.txt) && !/QK/.test(r.txt) && r.btn && r.afterLog, JSON.stringify(r));
     check('no targets: the supplement guide waits until targets exist', r.suppHidden, JSON.stringify(r));
-    check('"What the app has learned" is the last card on Nutrition, after the weight and targets fold', r.memLast === 'foodMemory', r.memLast); }
+    check('"What the app has learned" comes after the weight and targets fold', r.memLast === 'foodMemory', r.memLast); }
   await p.evaluate(() => { document.querySelector('#foodTargets').open = false; });
   await p.click('#foodToday [data-settargets]'); await p.waitForTimeout(300);
-  check('"Set my targets" opens Your targets at the weight box', await p.$eval('#foodTargets', d => d.open) && await p.evaluate(() => document.activeElement?.id) === 'tWeight', await p.evaluate(() => document.activeElement?.id));
+  // 23 Dec 2026, deliberate change (audit 2026-12-22, journey finding 3): with weight or age missing, "Set my targets"
+  // now asks for just the missing ones in one step (js/health-intake-ui.js openBodyAsk) instead of opening the long
+  // targets form at the bottom of the page. "Not now" closes it; the targets form is still there and is used below.
+  check('"Set my targets" asks for what is missing in one step, starting at weight', await p.isVisible('#bodyAsk') && await p.evaluate(() => document.activeElement?.id) === 'ba_weightKg' && !(await p.$('#ba_heightCm')), await p.evaluate(() => document.activeElement?.id));
+  await p.click('#bodyAskLater'); await p.waitForTimeout(150);
+  check('"Not now" closes it and saves nothing', !(await p.isVisible('#bodyAsk')) && !(await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).profile.weightKg > 0)));
   check('Your targets shows the height from Profile', await p.inputValue('#tHeight') === '178');
   await p.evaluate(() => { document.querySelector('#foodTargets').open = false; });
   await p.click('#foodTargets summary');
   await p.fill('#tWeight', '80'); await p.dispatchEvent('#tWeight', 'change');
   await p.fill('#tAge', '30'); await p.dispatchEvent('#tAge', 'change');
-  check('targets shown (sign-up goal: build muscle → +10%; "lightly active" step band, 2026-11-28)', /\/ 2,610/.test(await p.textContent('#foodToday')), await p.textContent('#tSummary'));
+  // 16 Dec 2026: the target is read from the calorie summary ("of 2,610 kcal"); the "Calories x/2,610" cell was removed
+  // as a duplicate (UX master brief P0 §4). Same number, same rule.
+  check('targets shown (sign-up goal: build muscle → +10%; "lightly active" step band, 2026-11-28)', /of\s?2,610/.test(await p.textContent("#foodToday")), await p.textContent('#tSummary'));
   check('calories card: "Left" shows the number once, without repeating the target under it', !/\//.test(await p.textContent('#foodToday .food-sum .left')), await p.textContent('#foodToday .food-sum .left'));
   { await p.fill('#tHeight', '160'); await p.dispatchEvent('#tHeight', 'change');
-    check('height changed under Your targets changes the calories and Profile', !/\/ 2,610/.test(await p.textContent('#foodToday')) && await p.inputValue('#pHeight') === '160', await p.textContent('#tSummary'));
+    check('height changed under Your targets changes the calories and Profile', !/\/ ?2,610/.test(await p.textContent("#foodToday")) && await p.inputValue('#pHeight') === '160', await p.textContent('#tSummary'));
     await p.fill('#tHeight', '178'); await p.dispatchEvent('#tHeight', 'change'); }
 
   // Search → sheet → log
   await p.fill('#foodSearch', 'karahi');
+  // Since fx-foods2 restaurant items ("Student Biryani · Chicken karahi") also contain chicken_karahi; pick the home-style dish
+  // exactly. Restaurant items have a fixed recipe, so they rightly have no "Who cooked it?" choice.
   check('search shows QK estimates (not "Desi model")', /QK estimate/.test(await p.textContent('#foodResults')) && !/Desi model/.test(await p.textContent('#foodResults')));
-  await p.click('#foodResults [data-ref*="chicken_karahi"]');
+  await p.click('#foodResults [data-ref*=\'"id":"chicken_karahi"\']');
   const home = await sheetKcal();
   await p.click('#foodSheet [data-key=style] [data-v=restaurant]');
   const rest = await sheetKcal();
@@ -94,10 +112,10 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('logged entry appears', /Chicken karahi/.test(await p.textContent('#foodLog')));
   { // UX sweep 2026-12-05: Back and Escape close the food sheet without saving.
     const n = (await rows()).length;
-    await p.fill('#foodSearch', 'karahi'); await p.click('#foodResults [data-ref*="chicken_karahi"]');
+    await p.fill('#foodSearch', 'karahi'); await p.click('#foodResults [data-ref*=\'"id":"chicken_karahi"\']');
     await p.click('#foodSheet [data-sheetback]'); await p.waitForTimeout(100);
     check('food sheet: Back closes it and saves nothing', await p.$eval('#foodSheet', e => e.hidden) && (await rows()).length === n);
-    await p.click('#foodResults [data-ref*="chicken_karahi"]'); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+    await p.click('#foodResults [data-ref*=\'"id":"chicken_karahi"\']'); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
     check('food sheet: Escape closes it too', await p.$eval('#foodSheet', e => e.hidden));
     await p.click('#foodClear'); }
 
@@ -137,10 +155,12 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.fill('#foodSearch', ''); await p.dispatchEvent('#foodSearch', 'input');
 
   // Water
-  await p.click('#foodToday [data-water="1"]'); await p.click('#foodToday [data-water="1"]');
+  // 15 Dec 2026 (launch brief §05): water and steps sit below the food log (#foodDaily), so the plan and supplements lead.
+  await p.click('#foodDaily [data-water="1"]'); await p.click('#foodDaily [data-water="1"]');
   check('water is in litres: two +250 ml taps → 0.5 L of 2.75 L', /0\.5 L \/ 2\.75 L/.test(await p.textContent('#waterNow')), await p.textContent('#waterNow'));
-  await p.click('#foodToday [data-water="2"]'); await p.fill('#waterCustom', '0.75'); await p.click('#foodToday [data-wateradd]');
-  check('water: +500 ml and a typed 0.75 L add up (1.75 L)', /1\.75 L \/ 2\.75 L/.test(await p.textContent('#waterNow')), await p.textContent('#waterNow'));
+  await p.click('#foodDaily [data-water="2"]'); await p.click('#foodDaily [data-water="2"]'); await p.click('#foodDaily [data-water="1"]');
+  check('one water control only: no second box to type litres into', !(await p.$('#waterCustom')));
+  check('water: +500 ml twice and +250 ml add up (1.75 L)', /1\.75 L \/ 2\.75 L/.test(await p.textContent('#waterNow')), await p.textContent('#waterNow'));
 
 
   // Type (or say) the whole meal
@@ -151,7 +171,9 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check(`list "${list}" → one card with all 6 foods`, ['Nihari', 'paratha', 'Pancakes', 'French toast', 'lassi', 'Chai'].every(w => card.toLowerCase().includes(w.toLowerCase())) && !/No match/.test(await p.textContent('#foodResults')), card.slice(0, 200));
   }
   // QK's phone, 2026-11-30: the meal card, then a search for one food it missed: the meal must not vanish.
-  await p.fill('#foodSearch', 'nihari paratha chai'); await p.waitForSelector('#mealAddAll', { timeout: 2000 }).catch(() => {});
+  await p.fill('#foodSearch', 'nihari paratha chai');
+  // Search waits for a short pause after typing (js/food.js throttled): wait for this 3-food card, not the 6-food one before it.
+  await p.waitForFunction(() => { const t = document.querySelector('#foodResults')?.innerText.toLowerCase() || ''; return !!document.querySelector('#mealAddAll') && t.includes('chai') && !t.includes('pancakes'); }, null, { timeout: 4000 }).catch(() => {});
   await p.fill('#foodSearch', 'samosa'); await p.waitForTimeout(300);
   check('meal not added yet stays on screen while searching another food', await p.isVisible('#heldAdd') && /nihari/i.test(await p.innerText('#foodResults')));
   await p.fill('#foodSearch', ''); await p.dispatchEvent('#foodSearch', 'input'); await p.waitForTimeout(200);
@@ -191,7 +213,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     await p.click('#mealAddAll'); await p.waitForTimeout(250);
     check('typed meal: "Log it" saves only what is left', (await rows()).length === n0 + 1, `${n0} → ${(await rows()).length}`); }
   { // UX sweep 2026-12-05: the plate check says which meal it logs into, and another meal is one tap (a late lunch typed at 4 pm went to Snack).
-    const headKcal = async m => p.$$eval('#foodLog .meal-head', (hs, m) => { const h = hs.find(x => x.querySelector('.eyebrow')?.textContent.trim().toLowerCase() === m.toLowerCase()); return h ? +h.querySelector('.data').textContent.replace(/[^\d]/g, '') : -1; }, m);
+    const headKcal = async m => p.$$eval('#foodLog .meal-head', (hs, m) => { const h = hs.find(x => x.querySelector('.eyebrow')?.textContent.trim().toLowerCase() === m.toLowerCase()); return h ? +(h.querySelector('.data')?.textContent || '0').replace(/[^\d]/g, '') : -1; }, m); // 27 Dec 2026, deliberate: an empty meal no longer shows "0 kcal", so no figure means nothing logged there
     await p.fill('#foodSearch', 'chai aur samosa'); await p.waitForSelector('#mealAddAll', { timeout: 2000 }).catch(() => {});
     const chips = await p.$$eval('#foodResults [data-platemeal]', bs => bs.map(b => ({ m: b.dataset.platemeal, on: b.getAttribute('aria-pressed') === 'true' })));
     check('plate check: "Which meal?" with one meal chosen', chips.length >= 3 && chips.filter(c => c.on).length === 1, JSON.stringify(chips));
@@ -259,10 +281,10 @@ const num = s => +String(s).replace(/[^\d]/g, '');
 
   // Steps
   check('steps are never typed in: no steps box to type into on the website', !(await p.isVisible('#stepsToday').catch(() => false)) && !(await p.$('#stepsBox input')));
-  check('…the website says steps come in by themselves in the app', /come in by themselves/.test(await p.textContent('#stepsBox').catch(() => '')));
+  check('steps are not on Nutrition: they sit in Training (QK, 26 Dec 2026)', !(await p.$('#food #stepsBox')));
   await p.evaluate(() => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { Steps: { dailySteps: async ({ days }) => ({ days: Array.from({ length: days }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (days - 1 - i)); return { date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, steps: 6500 + i }; }) }) } } }; });
   await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(400);
-  check('in the app: steps are read from Apple Health by themselves when the app comes to the front', await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('shred_qk_v1')).food.steps).length >= 14) && /From Apple Health/.test(await p.textContent('#stepsBox')), await p.textContent('#stepsBox'));
+  check('in the app: steps are read from Apple Health by themselves when the app comes to the front', await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('shred_qk_v1')).food.steps).length >= 14));
   await p.evaluate(() => { delete window.Capacitor; });
 
   // Urdu
@@ -278,10 +300,14 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   // sit under a later meal (found running at 6:30 am).
   const logLen = () => p.evaluate(() => window.__shred.S.food.log.length);
   const before = await logLen();
+  // Photo recognition is adults only (js/aigate.js, Gemini terms): this test user skipped their age, so set an adult one.
+  await p.evaluate(() => { const el = document.querySelector('#pAge'); el.value = '30'; el.dispatchEvent(new Event('change')); });
   await p.evaluate(async () => { (await import('/js/foodphoto.js')).PHOTO_CONFIG.endpoint = '/food-vision'; });
   await p.setInputFiles('#foodPhoto', path.join(ROOT, 'tests/pose.jpg'));
   await p.waitForSelector('#snapUndo', { timeout: 8000 });
-  check('plate check: nothing saved before "Log it"', (await logLen()) === before && /Nothing is saved yet/.test(await p.textContent('#foodPhotoBox')) && /Log it/.test(await p.textContent('#snapDone')), `${before} → ${await logLen()}`);
+  // 19 Dec 2026, deliberate change (QK final brief §6, "results stay editable drafts until Log meal"): the button reads
+  // "Log meal". Was: "Log it".
+  check('plate check: nothing saved before "Log meal"', (await logLen()) === before && /Nothing is saved yet/.test(await p.textContent('#foodPhotoBox')) && /Log meal/.test(await p.textContent('#snapDone')), `${before} → ${await logLen()}`);
   const names = await p.$$eval('#foodPhotoBox .row b', els => els.map(e => e.textContent));
   check('photo: consensus keeps karahi and naan, drops the one-off raita', names.join() === 'Chicken karahi,Naan', names.join());
   check('photo: remembered style used for karahi (restaurant)', /1 katori \(≈240 g\) · restaurant/.test(await p.textContent('#foodPhotoBox')));
@@ -315,7 +341,11 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.waitForSelector('[data-share="0.5"]', { timeout: 8000 });
   check('shared dish → "Is all of this yours?"', /Is all of this yours/.test(await p.textContent('#foodPhotoBox')));
   await p.click('[data-share="0.5"]');
-  check('"Half" scales the pan to 2 katori', /2 katori/.test(await p.textContent('#foodPhotoBox .list')) && !(await p.isVisible('[data-share]')), await p.textContent('#foodPhotoBox .list'));
+  // 19 Dec 2026, deliberate change (QK final brief §6, quarter-serving defect): the share question stays, with the chosen
+  // answer pressed, so it can be corrected; each answer applies to the photo's amount once. Was: hidden after one tap.
+  check('"Half" scales the pan to 2 katori', /2 katori/.test(await p.textContent('#foodPhotoBox .list')) && (await p.getAttribute('[data-share="0.5"]', 'aria-pressed')) === 'true', await p.textContent('#foodPhotoBox .list'));
+  await p.click('[data-share="0.25"]');
+  check('"A quarter" after "Half" is a quarter of the pan (1 katori), not of the half', /(?<![\d½¼¾])1 katori/.test(await p.textContent('#foodPhotoBox .list')), await p.textContent('#foodPhotoBox .list'));
   // A stall's stack of naan: not logged unless the person says so.
   const beforeStall = (await rows()).length;
   await p.fill('#snapHint', 'naan stall'); await p.click('#snapReread');
@@ -394,7 +424,11 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('diet plan card offers the questionnaire', /Breakfast you like/.test(await p.textContent('#foodPlan')));
   // 2026-12-04 (QK): no mic or free text in the plan form, just the questions; before a plan the card sits at the top.
   check('diet plan: the questions only, no mic or typing box', !(await p.$('#planVoiceText')) && !(await p.$('#planVoiceMic')));
-  check('diet plan: before a plan exists, it is the first card on Nutrition', await p.evaluate(() => ['foodCal', 'foodToday'].includes(document.querySelector('#foodPlan').closest('.plan-card').nextElementSibling?.id)));
+  // 15 Dec 2026 (launch brief §05): the plan card no longer jumps above the calendar. "My diet plan" at the top, right
+  // under the day's progress, offers "Make my diet plan" until a plan exists; the form itself opens in the plan card.
+  // 19 Dec 2026, deliberate change (QK final brief §6): Snap and the other ways to add come first under the day's
+  // progress; My diet plan follows them, still above the food log. Was: directly under the progress (#foodLeftBar).
+  check('diet plan: before a plan exists, My diet plan near the top offers to make one', await p.evaluate(() => { const all = [...document.querySelectorAll('#food > *')], at = id => all.indexOf(document.getElementById(id)); return !!document.querySelector('#planToday [data-plan=start]') && at('foodAddBar') < at('planNow') && at('planNow') < at('foodOut'); }));
   await p.click('#foodPlan [data-pdiet=nobeef]'); await p.click('#foodPlan [data-pmeals="3"]'); await p.click('#foodPlan [data-plan=make]'); await p.waitForTimeout(300);
   { const fp = await p.textContent('#foodPlan');
     check('plan made: no "All meal options" list; the meals are in Today\'s food', !/All meal options/.test(fp) && !(await p.$('#foodPlan .plan-meal')) && /Today's food/.test(fp), fp.slice(0, 200));
@@ -425,7 +459,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('memory card: what the app has learned, from this phone\'s food', /What the app has learned about you/.test(await p.textContent('#foodMemory')));
   // Day tags (js/daytags.js): one tap per tag for the day, stored per day; the patterns block says what it needs.
   { const tg = await p.textContent('#foodTags');
-    check('day tags: desi tags for today, no alcohol', /Tag today/.test(tg) && /Late dinner/.test(tg) && /Dawat/.test(tg) && /Chai after 6pm/.test(tg) && /Sweets \/ mithai/.test(tg) && !/alcohol/i.test(tg), tg.slice(0, 200));
+    check('day tags: desi tags for today, no alcohol', /Anything different today\?/.test(tg) && /Late dinner/.test(tg) && /Dawat/.test(tg) && /Chai after 6pm/.test(tg) && /Sweets \/ mithai/.test(tg) && !/alcohol/i.test(tg), tg.slice(0, 200));
     await p.click('#foodTags [data-daytag="dawat"]'); await p.waitForTimeout(100);
     const saved = await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')).food.dayTags || {}; return Object.values(s).flat(); });
     check('day tags: a tap is saved on that day', saved.includes('dawat') && await p.$eval('#foodTags [data-daytag="dawat"]', b => b.getAttribute('aria-pressed') === 'true'), saved);
@@ -444,15 +478,24 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check('day patterns: "On late-dinner days, your next-morning weight was usually … higher", never "cause" as a claim', /On late-dinner days, your next-morning weight was usually [\d.]+ kg higher/.test(pat) && /doesn't prove one thing causes another/.test(pat), pat.match(/On late-dinner.{0,90}/)?.[0]);
     await p.evaluate(() => { const S = window.__shred.S; S.food.dayTags = window.__tagsOld.tags || {}; S.food.weights = window.__tagsOld.w; }); }
   // Supplement guide: from their training and food log; what they tell the app changes it.
+  // 23 Dec 2026 (audit fixes, nutrition): vitamin D is no longer offered to everyone. It shows only for little sun or a
+  // low result (Endocrine Society 2024, PMID 38828931: no routine supplement for healthy adults under 75). The list
+  // for this member is now creatine and caffeine, so the check looks for creatine and for vitamin D being absent.
   { const sg = await p.textContent('#foodSupp');
-    check('supplement guide: a short list with doses, food first, no evidence labels, one-line guidance note', /Your supplement guide/.test(sg) && /Vitamin D3/.test(sg) && !/evidence/i.test(sg) && /food first/i.test(sg) && /General guidance from published research\./.test(sg) && !/prescription/.test(sg), sg.slice(0, 200)); }
-  await p.click('#foodSupp [data-suppflag=pcos]'); await p.waitForTimeout(100);
-  check('supplement guide: PCOS adds myo-inositol, and berberine only as "ask your doctor"', /Myo-inositol/.test(await p.textContent('#foodSupp')) && /Only with your doctor/.test(await p.textContent('#foodSupp [data-supp=berberine]')));
+    check('supplement guide: a short list with doses, food first, no evidence labels, one-line guidance note', /Your supplement guide/.test(sg) && /Creatine/.test(sg) && !/Vitamin D3/.test(sg) && !/evidence/i.test(sg) && /food first/i.test(sg) && /General guidance from published research\./.test(sg) && !/prescription/.test(sg), sg.slice(0, 200)); }
+  await p.click('#foodSupp [data-suppflag=pmos]'); await p.waitForTimeout(100);
+  // 20 Dec 2026: QK's final decision (pre-launch brief §4) — a declared condition closes the dose gate, so PMOS still
+  // adds myo-inositol and berberine by name, with their warnings, but neither shows a number any more. Stricter than
+  // before: the "ask your doctor" warning must stay AND no dose figure may appear for either.
+  { const all = await p.textContent('#foodSupp'), bb = await p.textContent('#foodSupp [data-supp=berberine]'), ino = await p.textContent('#foodSupp [data-supp=inositol]');
+    check('supplement guide: PCOS adds myo-inositol, and berberine only as "ask your doctor", with no dose figures', /Myo-inositol/.test(all) && /Ask your doctor/.test(bb) && !/\d\s*(mg|g)\b/.test(bb + ino), (bb + ' | ' + ino).slice(0, 300)); }
   await p.click('#foodSupp [data-suppflag=pregnant]'); await p.waitForTimeout(100);
   check('supplement guide: pregnant → no list, the doctor or midwife decides', (await p.$$('#foodSupp .supp')).length === 0 && /doctor or midwife/.test(await p.textContent('#suppBlocked')));
-  await p.click('#foodSupp [data-suppflag=pregnant]'); await p.click('#foodSupp [data-suppflag=pcos]');
+  await p.click('#foodSupp [data-suppflag=pregnant]'); await p.click('#foodSupp [data-suppflag=pmos]');
   // My supplements (QK, 2026-12-05): Take on each guide item, one "+ Add another", daily totals against the limits.
   check('my supplements: empty list says to tap Take or add your own, with the doctor or pharmacist line', /Tap Take on the ones above/.test(await p.textContent('#mySupp')) && /doctor or pharmacist/.test(await p.textContent('#mySupp')));
+  // 13 Dec 2026 review (clinical.md medication): Take waits for an explicit "no conditions, no regular medicines" answer.
+  if (await p.$('#foodSupp [data-suppconfirm]')) { await p.click('#foodSupp [data-suppconfirm]'); await p.waitForTimeout(100); }
   await p.click('#foodSupp [data-supp=creatine] [data-supptake]'); await p.waitForTimeout(100);
   { const st = await p.evaluate(() => { const s = window.__shred.S.food.supp; const k = Object.keys(s.ticks).find(k => s.ticks[k].length); return { k, n: s.ticks[k]?.length, id: s.mine[0]?.id, name: s.mine[0]?.name, saved: JSON.parse(localStorage.getItem('shred_qk_v1')).food.supp.ticks[k]?.[0] }; });
     check('Take on a guide item: it goes on the list, ticked for today, and saved', st.n === 1 && st.saved === st.id && st.name === 'Creatine monohydrate' && /1 \/ 1 today/.test(await p.textContent('#suppTaken')) && await p.getAttribute('#foodSupp [data-supp=creatine] [data-supptake]', 'aria-pressed') === 'true', JSON.stringify(st));
@@ -497,7 +540,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.waitForTimeout(300);
   { const pl = await p.evaluate(() => window.__shred.S.food.plan), txt = JSON.stringify(pl), diary = await p.textContent('#foodLog');
     check('plan has 4 meals with options', pl.meals.length === 4 && pl.meals.reduce((n, m) => n + m.options.length, 0) >= 6);
-    check('plan gives exact amounts (grams, rotis)', /\d+ g raw/.test(txt) && /\d rotis?/.test(txt), txt.slice(0, 200));
+    check('plan gives exact amounts (grams, rotis)', /\d+ g raw/.test(txt) && /[\d½] rotis?/.test(txt), txt.slice(0, 200));
     check('plan includes the cereal they asked for', /Cereal and milk/.test(txt));
     check('no beef when they said no beef', !/Beef/.test(txt));
     check('the plan is in Today\'s food, still to eat', /still to eat today|From your plan/i.test(diary));
@@ -562,16 +605,23 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('favourites and recent show when adding', /Favourites/.test(await p.textContent('#foodAdd')) && /Recent/.test(await p.textContent('#foodAdd')));
   await p.click('#foodAdd [data-plus=recipes]'); await p.click('[data-precipe-new]');
   await p.fill('#prName', 'Ammi pulao'); await p.fill('#prServ', '4'); await p.fill('#prSearch', 'chicken'); await p.waitForTimeout(450);
-  await p.click('#foodSheetBody [data-padd]'); await p.click('[data-psave=recipe]'); await p.waitForTimeout(150);
+  await p.click('#foodSheetBody [data-padd]');
+  // 26 Dec 2026 (Brief 01 section 2D, deliberate test change): a recipe with no oil row now asks whether any was used,
+  // and is kept as a draft (not counted) until that is answered. This cook used none, so she says so, then saves.
+  check('a recipe with no oil row asks about oil, and would only be a draft until answered', /Oil or ghee in the pot\?/.test(await p.textContent('#foodSheetBody')) && /Save as a draft/.test(await p.textContent('[data-psave=recipe]')));
+  await p.click('#foodSheetBody [data-key="proil"] [data-v="none"]'); await p.waitForTimeout(100);
+  await p.click('[data-psave=recipe]'); await p.waitForTimeout(150);
   check('recipe saved with kcal a plate', /Ammi pulao/.test(await p.textContent('#foodSheetBody')) && /kcal · P \d+ g a plate · makes 4/.test(await p.textContent('#foodSheetBody')));
   await p.click('[data-precipe-log]'); await p.waitForTimeout(150);
   check('log a plate of your recipe', /Ammi pulao/.test(await p.textContent('#foodLog')));
   await p.fill('#foodSearch', 'pulao'); await p.waitForTimeout(250);
   check('your recipe is in search', /Your recipe/.test(await p.textContent('#foodResults')));
   await p.fill('#foodSearch', ''); await p.click('#foodDayTitle');
-  await p.$eval('#foodToday .sum-more', d => { d.open = true; }); await p.click('#foodToday [data-nutrient=iron]');
-  check('foods high in iron, with the daily amount', /iron/i.test(await p.textContent('#foodSheetBody')) && /a day/.test(await p.textContent('#foodSheetBody')));
-  await p.click('#foodSheetBody [data-pback]');
+  // Changed 16 Dec 2026 (UX master brief P0 §4, deliberate): the fifth "Calories" cell repeated the calorie summary and
+  // overflowed its fifth of the card at 320–430 px (tests/nutrition-overlap.cjs). Calories now appear once, in the
+  // summary with eaten, target and left/above; protein, carbs, fat and fibre are four labelled bars, nothing folded.
+  check('one calorie summary, then protein, carbs, fat and fibre as four bars, nothing folded away', (await p.$$('#macroLine .vt')).length === 4 && !(await p.$('#foodToday .sum-more')) && /Protein.*Carbs.*Fat.*Fibre/s.test(await p.textContent('#macroLine')) && !/Calories/.test(await p.textContent('#macroLine')) && /of\s+[\d,]+\s*kcal/.test(await p.textContent('#foodToday .food-sum')));
+  check('no nutrient picker on the Nutrition screen', !(await p.$('#foodToday [data-nutrient]')));
   if (await p.$('#foodPlan [data-plan=grocery]')) {
     await p.click('#foodPlan [data-plan=grocery]');
     check('shopping list from the plan, by aisle', /Shopping list/.test(await p.textContent('#foodSheetBody')) && (await p.$$('#foodSheetBody [data-pgot]')).length > 2);
@@ -682,10 +732,15 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     await p.selectOption('#tBig1', ''); await p.waitForTimeout(100); }
   // Scores on Today: shown with what unlocks them; tapping one explains it.
   await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(200);
+  // 15 Dec 2026 (Home, daily wins and leaderboard brief §2): the card shows a summary; the scores are one tap away.
+  if (await p.$('#scoreCard .hs-sum[aria-expanded=false]')) { await p.click('#scoreCard .hs-sum'); await p.waitForTimeout(200); }
+  // 19 Dec 2026 (journey brief §2 step 4): Home shows a compact strip; the eight tiles are under "All scores", one tap away.
+  await p.waitForFunction(() => document.querySelector('#scoreCard [data-lgring] .num')?.textContent, null, { timeout: 20000 }).catch(() => {});
   const sc = await p.textContent('#scoreCard');
-  check('Today shows the score card (health, fitness age, four scores)', /Health score/.test(sc) && /Fitness age/.test(sc) && /Nutrition/.test(sc) && /Workout/.test(sc), sc.slice(0, 160));
-  await p.click('#scoreCard [data-score=nutrition]');
-  check('tapping a score shows why and the next step', /Next step:|Fix first:/.test(await p.textContent('#scoreCard')));
+  // 19 Dec 2026 (final brief §4): one grid of eight tiles labelled Health, Nutrition, Activity, Workout, Sleep, Recovery,
+  // Brain and Fitness age (no 'Health score' heading any more).
+  check('Today shows every score as a ring', ['Fitness Age', 'Biological Age', 'Metabolic', 'Recovery', 'Sleep', 'Nutrition', 'Workout', 'Brain'].every(x => sc.includes(x)), sc.slice(0, 160)); // 26 Dec 2026, deliberate (QK)
+  await p.click('#scoreCard [data-score=nutrition]'); await p.waitForTimeout(300); check('tapping a score opens its page', await p.isVisible('#foodToday')); await p.click('.tabs [data-tab=today]');
   await p.$eval('#scoreCard', el => el.scrollIntoView()); await shot('8-scores');
   await p.click('.tabs [data-tab=food]');
   // Coach dashboard (sample mode): this phone's food shows on its card.
@@ -751,10 +806,13 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   // Diet breaks: 13 weeks into a cut with no break, QK suggests one; starting it moves the target to maintenance.
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); s.profile.dietGoal = 'lose'; s.profile.breakMode = 'auto'; s.profile.dietBreak = null;
     s.food.adapt = { ...(s.food.adapt || {}), cutStart: Date.now() - 13 * 7 * 864e5, lastAt: Date.now(), breakSnoozeUntil: null };
+    // 27 Dec 2026: past days left by the steps above are cleared. With the corrected dish calories they averaged near
+    // maintenance, and the app rightly does not count such a week as cutting (js/phase.js weekPattern), so it said 12.
+    { const d0 = new Date(); d0.setHours(0, 0, 0, 0); s.food.log = (s.food.log || []).filter(e => e.at >= d0.getTime()); }
     s.food.weights = [Date.now() - 864e5]. map(at => ({ at, kg: 80 })); localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
   await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(300);
   const ft = await p.textContent('#foodToday');
-  check('13 weeks of cutting: the app suggests a diet break', /The app suggests/.test(ft) && /diet break/.test(ft) && /13 weeks of cutting/.test(ft), ft.match(/The app suggests.{0,160}/)?.[0]);
+  check('13 weeks of cutting: the app suggests a diet break', /Take a diet break/.test(ft) && /13 weeks of cutting/.test(ft), ft.slice(Math.max(0, ft.indexOf('Take a diet'))).replace(/\s+/g, ' ').slice(0, 200)); // 26 Dec 2026: shorter card, one phase decision (js/diet-phase.js)
   check('diet breaks setting is there (QK suggests by default)', (await p.$eval('#tBreaks', el => el.value)) === 'auto');
   const cutK = await p.evaluate(async () => (await import('/js/nutrition.js')).targets(JSON.parse(localStorage.getItem('shred_qk_v1')).profile).kcal);
   await p.click('#foodToday [data-brk="start"]'); await p.waitForTimeout(250);
@@ -774,7 +832,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     s.food.log = [...(s.food.log || []).filter(e => e.at >= end.getTime()), ...log]; localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
   await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(300);
   const wkT = await p.textContent('#foodToday');
-  check('weekends cancel the deficit: "Your weekends" card, not a break', /Your weekends/.test(wkT) && /Fri–Sun/.test(wkT) && !/The app suggests a diet break/.test(wkT), wkT.match(/Your weekends.{0,200}/)?.[0] || wkT.slice(0, 300));
+  check('weekends cancel the deficit: "Your weekends" card, not a break', /Your weekends/.test(wkT) && /Fri–Sun/.test(wkT) && !/Take a diet break/.test(wkT), wkT.match(/Your weekends.{0,200}/)?.[0] || wkT.slice(0, 300));
   await p.click('#foodToday [data-brk="spread"]'); await p.waitForTimeout(250);
   check('"Give my weekends more" sets Sat + Sun as bigger days and hides the card', await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).profile.bigDays.join() === '6,0') && !/Your weekends/.test(await p.textContent('#foodToday')));
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); s.profile.bigDays = []; s.food.log = s.food.log.filter(e => !String(e.id).startsWith('wk')); localStorage.setItem('shred_qk_v1', JSON.stringify(s)); });
@@ -782,13 +840,15 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.reload(); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(200);
   // Chat: the client messages QK (preview mode on this phone); Muhammad answers or hands over to QK.
   await p.click('.tabs [data-tab=today]'); await p.waitForTimeout(200);
-  check('the chat button (on every screen) is for Muhammad', /Muhammad/.test(await p.getAttribute('#chatFab', 'aria-label')));
-  await p.click('#chatFab');
+  // 19 Dec 2026 (journey brief §2 step 5): Talk to Muhammad is the one entry on every screen; Muhammad is opened from it.
+  await p.click('#talkBtn'); await p.waitForTimeout(400);
+  check('Talk to Muhammad (on every screen) reaches Muhammad, labelled as the app\'s assistant', /Muhammad/.test(await p.textContent('#talkAssistant')) && /automated assistant/.test(await p.textContent('#talkAssistant')));
+  await p.click('#talkAssistant [data-talk-chat]');
   check('chat introduces Muhammad as QK\'s assistant', /Muhammad, QK's assistant/.test(await p.textContent('#chatNote')));
   check('mic languages: Urdu, English, Arabic…', /اردو/.test(await p.textContent('#chatMicLang')) && /العربية/.test(await p.textContent('#chatMicLang')));
   await p.fill('#chatText', 'My knee hurts when I squat'); await p.click('#chatForm .cta'); await p.waitForTimeout(1100);
   const th = await p.textContent('#chatThread');
-  check('injury → "QK will reply to you himself. I\'ve forwarded your message"', /QK will reply to you himself\. I've forwarded your message to him/.test(th), th.slice(-160));
+  check('injury → "Please contact QK directly", no promise that the message was delivered', /Please contact QK directly\. I can’t confirm delivery here/.test(th), th.slice(-160));
   check('chat: "my knee hurts" is remembered so QK can check on it in a few days (js/care.js)', await p.evaluate(() => (JSON.parse(localStorage.getItem('shred_qk_v1')).care?.heard || []).some(h => h.kind === 'pain' && h.key === 'knee' && h.nextAt > Date.now() + 2 * 864e5)));
   // Offline Muhammad (assistCtx → chatFoodToday().notes): the day-tag pattern lines and this week's check-in note.
   await p.evaluate(() => {
@@ -803,8 +863,10 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   { const th = await p.textContent('#chatThread');
     check('Muhammad on the phone gives the tag patterns and the week\'s note', /patterns, not causes/.test(th) && /On late-dinner days, your next-morning weight was usually/.test(th) && /This week was marked travelling, so the app kept your targets the same\. Your note: "Lahore for a wedding"/.test(th), th.slice(-300)); }
   await p.evaluate(() => { const S = window.__shred.S, o = window.__notesOld; S.food.dayTags = o.tags || {}; S.food.weights = o.w; if (o.note) S.food.adapt.note = o.note; else delete S.food.adapt.note; });
+  // Since fx-muhammad5k the offline knowledge base answers this one directly ("roti, daal, chawal aur chai sab fit hote
+  // hain..."); before it, the general warm reply ("Acha sawal hai") was the answer. Either is a real answer.
   await p.fill('#chatText', 'kitni roti kha sakta hoon?'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(1100);
-  check('other questions get a real, warm answer (no "preview" or "once connected")', /Acha sawal hai/.test(await p.textContent('#chatThread')) && !/\(Preview\)|once your coach is connected/i.test(await p.textContent('#chatThread')), (await p.textContent('#chatThread')).slice(-200));
+  check('other questions get a real, warm answer (no "preview" or "once connected")', /Acha sawal hai|roti[^.]*fit hote hain/.test(await p.textContent('#chatThread')) && !/\(Preview\)|once your coach is connected/i.test(await p.textContent('#chatThread')), (await p.textContent('#chatThread')).slice(-200));
   // Food is never logged from chat without a tap (QK, 2026-11-30: a misheard meal means wrong calories).
   const logBefore = await p.evaluate(() => window.__shred.S.food?.log?.length || 0);
   await p.fill('#chatText', 'maine 2 roti aur daal khayi'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(900);
@@ -821,14 +883,14 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.fill('#chatText', 'salam Muhammad'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(900);
   { const th = await p.textContent('#chatThread');
     check('PA: "salam" gets Wa alaikum salam, their sport and the Performance Lab', /Wa alaikum salam/.test(th.slice(-400)) && /Cricket/.test(th.slice(-400)) && /Performance Lab/.test(th.slice(-300)), th.slice(-300)); }
-  check('the app never labels Muhammad "AI"', !/\bAI\b/.test(await p.textContent('#chatSheet')) && !/\bAI\b/.test(await p.getAttribute('#chatFab', 'aria-label')));
+  check('the app never labels Muhammad "AI"', !/\bAI\b/.test(await p.textContent('#chatSheet')) && !/\bAI\b/.test(await p.textContent('#talkAssistant')));
   await p.fill('#chatText', 'میرے گھٹنے میں درد ہے'); await p.click('#chatForm .cta'); await p.waitForTimeout(1100);
-  check('Urdu in → Urdu handover', /آپ کو خود جواب دیں گے/.test(await p.textContent('#chatThread')));
+  check('Urdu in → Urdu handover', /QK سے براہِ راست رابطہ کریں/.test(await p.textContent('#chatThread')));
   // Play a reply aloud: no server here, so the phone's own voice reads it in the message's language.
   await p.evaluate(() => { window.__spoke = []; Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => [{ lang: 'ur-PK', name: 'Urdu' }, { lang: 'en-IN', name: 'English' }], cancel() {}, speak: u => window.__spoke.push([u.lang, u.text]) } }); });
   await p.evaluate(() => [...document.querySelectorAll('#chatThread .chat-msg.assistant [data-play]')].pop().click()); await p.waitForTimeout(100);
   const spoke = await p.evaluate(() => window.__spoke);
-  check('▶ Play reads the Urdu reply in an Urdu voice', spoke.length === 1 && spoke[0][0] === 'ur-PK' && /خود جواب/.test(spoke[0][1]), JSON.stringify(spoke).slice(0, 120));
+  check('▶ Play reads the Urdu reply in an Urdu voice', spoke.length === 1 && spoke[0][0] === 'ur-PK' && /براہِ راست رابطہ/.test(spoke[0][1]), JSON.stringify(spoke).slice(0, 120));
   await p.check('#chatSpeak'); await p.waitForTimeout(100);
   await p.fill('#chatText', 'protein?'); await p.click('#chatForm .cta'); await p.waitForTimeout(1100);
   check('"Read replies aloud" plays new replies by itself', (await p.evaluate(() => window.__spoke.length)) >= 3);
@@ -848,7 +910,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('QK can switch Muhammad off for one client', !(await p.$eval('#ccOff', b => b.checked)));
   await p.fill('#ccStyle', 'Short, Roman Urdu, call them champ.'); await p.click('#ccSave'); await p.waitForTimeout(100);
   check('Muhammad\'s style saves', /Short, Roman Urdu/.test(await p.evaluate(() => localStorage.getItem('qk_demo_assistant'))));
-  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await p.click('#chatFab'); await p.waitForTimeout(300);
+  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await p.click('#talkBtn'); await p.waitForTimeout(400); await p.click('#talkAssistant [data-talk-chat]'); await p.waitForTimeout(300); // 19 Dec 2026: via Talk to Muhammad
   check('client sees QK\'s own reply, labelled QK', /QK\s*Rest it 3 days/.test(await p.textContent('#chatThread')), (await p.textContent('#chatThread')).slice(-120));
   await p.click('#chatClose');
   await p.goto('https://shred.local/coach.html'); await p.waitForTimeout(800);

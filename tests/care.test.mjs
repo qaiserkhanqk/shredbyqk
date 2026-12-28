@@ -116,15 +116,11 @@ check('a new win in the lifelong record → celebrated', kinds(base({ life: { wi
 check('…bests are left to memory.js (no double)', !kinds(base({ life: { wins: [{ id: 'pr:bench:2026-12', at: NOW - DAY, text: 'Bench: new best', kind: 'strength' }] } })).includes('win'));
 check('"a bit low" 3 days ago → asked again kindly', kinds(base({ mind: [{ at: NOW - 3 * DAY, answer: 'low' }] })).includes('mindAfter'));
 check('…"good" → not asked again', !kinds(base({ mind: [{ at: NOW - 3 * DAY, answer: 'good' }] })).includes('mindAfter'));
-{ const lab = careFollowUps(base({ longevity: { lastReportAt: NOW - 31 * DAY } }), { now: NOW }).find(f => f.kind === 'labs');
-  check('lab report a month ago → "New blood work yet?"', lab?.title === 'New blood work yet?' && lab.actions.map(a => a.act).join() === 'labs,labs:later');
-  check('…"Not yet" snoozes a week', !kinds(base({ longevity: { lastReportAt: NOW - 31 * DAY, bloodSnooze: NOW + 3 * DAY } })).includes('labs'));
-  check('…29 days → not yet', !kinds(base({ longevity: { lastReportAt: NOW - 29 * DAY } })).includes('labs'));
-}
+check('lab report a month ago: no monthly prompt here (the weekly bloods reminder in js/bloodsplan.js replaces it)', !kinds(base({ longevity: { lastReportAt: NOW - 31 * DAY } })).includes('labs'));
 /* ---------- One a day, never nagging ---------- */
 const busy = () => { const S = base({ readiness: [0, 1, 2].map(i => ({ at: NOW - i * DAY - 3600e3, sleepH: 5 })), longevity: { lastReportAt: NOW - 40 * DAY }, mind: [{ at: NOW - 3 * DAY, answer: 'low' }] }); hear(S, 'my knee hurts', NOW - 3 * DAY); return S; };
 { const S = busy(), list = followUps(S, { now: NOW, lib: LIB });
-  check('several due at once: they are all in the list…', ['heardPain', 'nights', 'labs', 'mindAfter'].every(k => list.some(f => f.kind === k)));
+  check('several due at once: they are all in the list…', ['heardPain', 'nights', 'mindAfter'].every(k => list.some(f => f.kind === k)));
   check('…pain comes first', list[0].kind === 'heardPain', list.map(f => f.kind).join());
   const first = todayCheckin(S, { now: NOW, lib: LIB }); markShown(S, first, NOW);
   check('the first one of the day stays until answered', todayCheckin(S, { now: NOW + 3600e3, lib: LIB })?.id === first.id);

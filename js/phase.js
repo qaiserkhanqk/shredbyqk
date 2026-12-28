@@ -15,17 +15,20 @@
 // So: QK suggests a break when a client has cut long enough AND their own signals say they're running down, or plans
 // them on a schedule if the client prefers; leaner clients get them sooner; and each break's outcome tunes the next.
 
+import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import * as N from './nutrition.js';
 
 const DAY = 864e5, WEEK = 7 * DAY;
 const r1 = v => Math.round(v * 10) / 10;
 
-/** BMI from the profile (null when height or weight is missing). */
-export function bmiOf(p = {}) { const h = +p.heightCm / 100, w = +p.weightKg; return h > 1 && w > 25 ? w / (h * h) : null; }
+/** Weight for height from the profile (null when height or weight is missing). 23 Dec 2026: an internal step for
+ * diet-break timing only, never shown or named to the member. Its lines (21/22 and 27) have no waist-to-height
+ * counterpart with a source, so this timing rule stays on weight for height: docs/clinical-review/body-measure.md. */
+export function massForHeight(p = {}) { const h = +p.heightCm / 100, w = +p.weightKg; return h > 1 && w > 25 ? w / (h * h) : null; }
 
 /** The starting interval between breaks, in weeks of cutting: leaner clients sooner (Norton/Trexler), heavier later. */
 export function defaultInterval(p = {}) {
-  const b = bmiOf(p); if (b == null) return 10;
+  const b = massForHeight(p); if (b == null) return 10;
   const lean = p.sex === 'female' ? b < 21 : b < 22;
   return lean ? 6 : b < 27 ? 8 : 12;
 }
@@ -51,12 +54,16 @@ export function cutStartOf(A = {}, weights = [], now = Date.now()) {
 /** Weeks cutting since the block began (breaks start a new block, so this never counts them). */
 export const weeksCutting = (A, weights, now = Date.now()) => Math.max(0, (now - cutStartOf(A, weights, now)) / WEEK);
 
+/** Calories are being stepped up after a cut (js/adapt.js stepUp). */
+export const steppingUp = (A = {}) => !!A?.stepUp && !A.stepUp.done;
 /** The phase in one word for the client and the coach. */
 export function phaseOf(p = {}, A = {}, weights = [], now = Date.now()) {
   const b = activeBreak(p, now);
   if (b) return { id: 'break', label: 'Diet break', day: Math.floor((now - b.start) / DAY) + 1, days: Math.round((b.end - b.start) / DAY), kcal: b.kcal };
   const g = N.dietGoal(p);
+  if (g === 'lose' && steppingUp(A)) return { id: 'reverse', label: 'Stepping up' };
   if (g === 'lose') return { id: 'cut', label: 'Cutting', weeks: Math.floor(weeksCutting(A, weights, now)) };
+  if (g === 'maintain' && A.hold) return { id: 'maintain', label: 'Holding', weeks: Math.floor((now - A.hold.since) / WEEK), of: A.hold.weeks };
   return { id: g === 'gain' ? 'gain' : 'maintain', label: g === 'gain' ? 'Building' : 'Maintaining' };
 }
 
@@ -72,7 +79,7 @@ export function weekPattern(log = [], maintenance, now = Date.now(), weeks = 4) 
   if (!(maintenance > 0)) return null;
   const end = new Date(now); end.setHours(0, 0, 0, 0);
   const day = {};
-  for (const e of log || []) { const t = new Date(e.at); if (t >= end) continue; const k = t.toDateString(); day[k] = (day[k] || 0) + (+e.kcal || 0); }
+  for (const e of eatenEntries(log, now)) { const t = new Date(e.at); if (t >= end) continue; const k = t.toDateString(); day[k] = (day[k] || 0) + (+e.kcal || 0); }
   const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null, line = 0.9 * maintenance;
   const out = [], allWd = [], allWe = [];
   for (let w = 0; w < weeks; w++) {
@@ -112,6 +119,7 @@ export function breakAdvice(o) {
   if (mode === 'off') return no('off');
   if (N.effectiveGoal(p, now) !== 'lose') return no('not cutting'); // includes a held cut (under 18, pregnant, underweight)
   if (o.rehab) return no('rehab'); // the physio sets food and training while healing
+  if (steppingUp(A)) return no('stepping up'); // already eating more each week
   if (activeBreak(p, now)) return no('on a break');
   if (o.ramadan) return no('ramadan');
   if (A.breakSnoozeUntil && now < A.breakSnoozeUntil) return no('snoozed');
@@ -122,7 +130,7 @@ export function breakAdvice(o) {
   if (pat?.cancels) return { due: false, why: 'weekends', weekend: { weekday: pat.weekday, weekend: pat.weekend, avg: pat.avg, maintenance: pat.maintenance, shift: weekendShift(pat) },
     snoozed: !!(A.weekendSnoozeUntil && now < A.weekendSnoozeUntil) };
   // Only real cut weeks count: a logged week that ended at maintenance or above wasn't a week of dieting.
-  const wk = Math.max(0, cal - (pat?.notCut || 0)), length = wk >= 12 || (bmiOf(p) || 0) >= 27 ? 2 : 1;
+  const wk = Math.max(0, cal - (pat?.notCut || 0)), length = wk >= 12 || (massForHeight(p) || 0) >= 27 ? 2 : 1;
   if (wk < 4) return no('too early');
   const s = o.signals || {}, pct = o.trendPct;
   // Gaining on a cut is a logging/adherence question first (js/adapt.js "The scale went up"), not a break.
@@ -132,12 +140,16 @@ export function breakAdvice(o) {
   if (s.strength?.change != null && s.strength.change <= -5) tired.push('lifts dipping');
   if (pct != null && pct > -0.15 && (s.engagement?.foodDays14 ?? 0) >= 8) tired.push('weight stalled while logging well');
   if (s.engagement?.foodDays14 != null && A.prevFoodDays14 != null && s.engagement.foodDays14 <= A.prevFoodDays14 - 4) tired.push('logging dropping off');
+  // Two hungry answers in a row on the weekly question (js/heavier.js). Less hunger is the clearest thing breaks do (Peos 2021).
+  { const h = (o.hunger || []).filter(x => x.at > now - 21 * DAY).slice(-2); if (h.length === 2 && h.every(x => x.level >= 4)) tired.push('very hungry'); }
   const kcal = breakKcal(p, o.maintenance); if (!kcal) return no('no targets');
   const go = (why) => ({ due: true, why, signs: tired, weeks: length, interval: every, kcal, weeksCut: Math.floor(wk) });
   if (mode === 'planned') return wk >= every ? go(`${Math.floor(wk)} weeks of cutting (your plan: a break every ${every})`) : no(`planned in ${Math.ceil(every - wk)} weeks`);
   // QK suggests: signals after enough weeks, or a long unbroken cut even if it still feels fine.
   if (wk >= every - 2 && tired.length >= (wk >= every ? 1 : 2)) return go(`${Math.floor(wk)} weeks of cutting, and ${tired.join(', ')}`);
-  if (wk >= every + 4) return go(`${Math.floor(wk)} weeks of cutting without a break`);
+  if (tired.length >= 3) return go(`${Math.floor(wk)} weeks of cutting, and ${tired.join(', ')}`); // three signs at once do not wait for the interval [J]
+  // 26 Dec 2026: Home used its own 12-week line and this one used the interval plus 4. Now one line for both [J].
+  if (wk >= Math.max(every, Math.min(every + 4, 12))) return go(`${Math.floor(wk)} weeks of cutting without a break`);
   return no(tired.length ? `watching: ${tired.join(', ')}` : 'losing steadily, feeling fine');
 }
 
@@ -167,8 +179,20 @@ export function endBreak({ profile, adapt, now = Date.now() }) {
   const b = profile.dietBreak; if (!b) return null;
   const last = (adapt.breaks || [])[adapt.breaks.length - 1];
   if (last && !last.endedAt) { last.endedAt = now; last.early = now < b.end - DAY; }
-  profile.dietBreak = null; adapt.cutStart = now; adapt.breakSnoozeUntil = null;
+  profile.dietBreak = null; adapt.cutStart = now; adapt.breakSnoozeUntil = null; adapt.lastBreakEnd = now;
   return b;
+}
+
+/**
+ * A break started from the Home card was saved as { from, until } and nothing in Food knew it: the weekly check-in read the
+ * water weight as fat and offered less food mid-break (found 26 Dec 2026). Every break is now one record with both shapes.
+ * This also repairs a break already running on a phone. Returns true when it changed something.
+ */
+export function joinHomeBreak({ profile, adapt, kcal = null, before = {} }) {
+  const b = profile?.dietBreak; if (!b || b.start != null || !(+b.from > 0) || !(+b.until > +b.from)) return false;
+  Object.assign(b, { start: +b.from, end: +b.until, kcal: b.kcal ?? kcal, cutKcal: b.cutKcal ?? before.cutKcal ?? null });
+  if (!(adapt.breaks ||= []).some(x => x.start === b.start)) adapt.breaks.push({ start: b.start, end: b.end, weeksCut: before.weeksCut ?? null, before: { lossPct: before.lossPct ?? null, foodDays14: before.foodDays14 ?? null, strength: before.strength ?? null, poor: !!before.poor } });
+  return true;
 }
 
 /** Called on every render: ends a break whose time is up. Returns 'ended' when it just ended. */
@@ -215,7 +239,7 @@ export function trendWeights(weights = [], A = {}, p = {}) {
 }
 /** Adds "Take a diet break" to a check-in when one is due (first choice), with the reason in plain words. */
 export function withBreak(decision, adv) {
-  if (!decision || !adv?.due || ['check', 'weigh', 'more', 'on-break', 'ramadan', 'cycle', 'gaining', 'goal-reached', 'stepup', 'stepup-hold', 'stepup-done'].includes(decision.kind)) return decision;
+  if (!decision || !adv?.due || ['check', 'weigh', 'more', 'on-break', 'ramadan', 'cycle', 'gaining', 'goal-reached', 'stepup', 'stepup-hold', 'stepup-done', 'phase'].includes(decision.kind)) return decision;
   const label = `Take a ${adv.weeks}-week diet break${adv.kcal ? ` (about ${adv.kcal.toLocaleString('en')} kcal a day)` : ''}`;
   return { ...decision, breakWhy: adv.why,
     message: `${decision.message} You've been cutting ${adv.weeksCut} weeks${adv.signs?.length ? ` and QK noticed ${andList(adv.signs)}` : ''}: a ${adv.weeks}-week break at maintenance is a good time to reset hunger and energy, then cut again.`,

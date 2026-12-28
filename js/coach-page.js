@@ -1,21 +1,34 @@
 // Coach dashboard page (coach.html): who's training, who isn't, what each client did, and one-tap messages.
 // With no server configured (js/cloud-config.js) it shows sample clients so the coach can try it.
 import { CLOUD, cloudOn } from './cloud-config.js';
+import { dayLine, ADH_RULE } from './train-adherence.js'; // 23 Dec 2026 (build 2): full and short sessions apart
+import { studioChoice, applyStudio } from './studio-shell.js';
+// QK Studio look for the coach desk (20 Dec 2026): same gate as the app (?qkTheme=studio or the studioShell switch, off),
+// styles only (css/studio-coach.css, desktop layout); every coach function is unchanged.
+try { if (studioChoice(location.search) === 'studio') applyStudio(document); } catch {}
 import { Cloud } from './sync.js';
-import { clientCard, sortCards, overview, TEMPLATES, fill, demoData, localClient, LOCAL_ID, DEMO_INBOX, careChips, needsYou } from './dash.js';
+import { clientCard, sortCards, overview, TEMPLATES, fill, demoData, localClient, LOCAL_ID, DEMO_INBOX, careChips, needsYou, openSupport, careWithAck, TONE, GROUP } from './dash.js';
 import { LIB } from './library.js';
+import { coachStatus } from './coachinbox.js'; // what the dashboard may say about a sent message (19 Dec 2026)
 import { byId as programById } from './programs.js';
 import { EXERCISES, allRules } from './exercises.js';
 import { retotal, FOOD_CHOICES, FOODS } from './dietplan.js';
 import { cleanProfile } from './clean.js';
 import { initCoachExtra, loadBoard, loadAccuracy, dictateHTML } from './coach-extra.js';
 import { initSquad, loadSquad } from './coach-squad.js';
+import { initCoachPerfLab, loadPerfLab } from './coach-perflab.js';
 import { scoreChips } from './scoreview.js';
 import { initCoachChat, loadChats, chatHTML } from './coach-chat.js';
 import { renderWeek, weekHTML, initReword } from './coach-summary.js';
+import { foodHTML } from './coach-food.js';
 import { initCoachHabits, loadHabits, habitsHTML, habitChip } from './coach-habits.js';
-import { initCoachRehab, loadRehab, rehabHTML } from './coach-rehab.js';
+import { initCoachRehab, loadRehab, rehabHTML, reviewHTML, familyShareHTML } from './coach-rehab.js';
 import { initCoachMenus, loadMenus } from './coach-menus.js';
+import { initCoachCorrectives, loadCorrectives, correctivesHTML } from './coach-correctives.js';
+import { initCoachBloodPlan, loadBloodPlan, bloodPlanHTML, cycleFlagHTML } from './coach-bloodplan.js';
+import { initCoachBrain, loadBrain, brainHTML, renderTeam } from './coach-brain.js';
+import { initCoachPerf, loadPrograms, renderAlerts, perfRowChips, perfHTML, assignHTML } from './coach-perf.js';
+import { initCoachDesk, renderDesk, renderTriage, notesHTML, afterDetail, tagOk } from './coach-desk.js'; // the coach's own desk (five-star roadmap, 22 Dec 2026)
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -24,7 +37,7 @@ const D = 864e5, names = Object.fromEntries(Object.values(LIB).map(x => [x.id, x
 // Fault id → what the client did wrong, in plain words ("Knees caving in").
 const RULES_BY_ID = {}; for (const ex of Object.values(EXERCISES)) for (const r of allRules(ex)) RULES_BY_ID[r.id] ||= r.wrong || r.tag || r.id;
 const ago = t => { if (t == null) return 'never'; const d = Math.floor((Date.now() - t) / D); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`; };
-const statusCls = s => s.replace(' ', '-');
+const statusCls = s => TONE[s] || s.replace(' ', '-'); // 17 Dec 2026: seven statuses, four tones (js/dash.js)
 
 const state = { demo: !cloudOn(), cards: [], raw: null, sel: null, filter: 'all', q: '', sent: {}, edit: {}, coachPlans: {} };
 const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -44,22 +57,31 @@ async function load() {
     $('#cdMe').innerHTML = `${esc(me.name || '')}<br>Client invite code: <code>${esc(me.invite_code)}</code>`;
     const profiles = await cloud.clients(), ids = profiles.map(p => p.id), from = new Date(now - 70 * D).toISOString();
     const [sets, opens, checks, sent, food] = await Promise.all([cloud.since('sessions', ids, from), cloud.since('events', ids, from), cloud.since('checkins', ids, from), cloud.sent(new Date(now - 14 * D).toISOString()), cloud.since('food_days', ids, new Date(now - 14 * D).toISOString().slice(0, 10)).catch(() => [])]);
-    state.raw = { profiles: profiles.map(cleanProfile), sets, opens, checks, food };
+    // Deleted sets (tombstones, 20261219_session_sync.sql) never reach any coach view (19 Dec 2026, Phase 2).
+    state.raw = { profiles: profiles.map(cleanProfile), sets: (sets || []).filter(r => !r.deleted_at), opens, checks, food };
     state.coachPlans = {}; for (const cp of await cloud.plans(ids).catch(() => [])) state.coachPlans[cp.client_id] = cp;
     state.sent = {}; for (const m of sent) (state.sent[m.client_id] ||= []).push(m);
+    // "Received" marks on physio review requests (QK decision F, 20 Dec 2026). An older server has no table: none.
+    state.reviewAcks = {}; for (const a of await cloud.reviewAcks(ids).catch(() => [])) state.reviewAcks[a.client_id] = a;
   }
   await loadHabits(state.raw.profiles.map(p => p.id));
   await loadRehab(state.raw.profiles.map(p => p.id)).catch(e => console.warn('rehab:', e.message));
+  await loadCorrectives(state.raw.profiles.map(p => p.id)).catch(e => console.warn('correctives:', e.message));
+  await loadBloodPlan(state.raw.profiles.map(p => p.id)).catch(e => console.warn('blood plan:', e.message));
+  await loadBrain(state.raw.profiles.map(p => p.id)).catch(e => console.warn('day brain:', e.message));
+  await loadPrograms(state.raw.profiles.map(p => p.id)).catch(e => console.warn('programmes:', e.message));
   const { profiles, sets, opens, checks, food = [] } = state.raw, by = (rows, id) => rows.filter(r => r.client_id === id);
   state.cards = sortCards(profiles.map(p => clientCard(p, by(sets, p.id), by(opens, p.id), by(checks, p.id), { now, names, food: by(food, p.id) })));
   // Demo: your own row first, so you can find yourself.
   const mine = state.cards.findIndex(c => c.id === LOCAL_ID); if (mine > 0) state.cards.unshift(...state.cards.splice(mine, 1));
   render();
-  if (!state.extra) { initCoachExtra({ state, cloud, toast }); initSquad({ state, cloud, toast }); initCoachChat({ state, cloud, toast, render, select: id => { state.sel = id; render(); } }); state.extra = true; }
+  if (!state.extra) { initCoachExtra({ state, cloud, toast }); initSquad({ state, cloud, toast }); initCoachPerfLab({ state, cloud, toast }); initCoachChat({ state, cloud, toast, render, select: id => { state.sel = id; render(); } }); state.extra = true; }
   await loadChats().catch(e => console.warn('chats:', e.message));
+  renderTriage(); // messages handed to the coach are known only now
   await loadBoard().catch(e => console.warn('board:', e.message));
   await loadAccuracy().catch(e => console.warn('accuracy:', e.message));
   await loadSquad().catch(e => console.warn('squad:', e.message));
+  await loadPerfLab().catch(e => console.warn('perflab:', e.message));
   await loadMenus().catch(e => console.warn('menus:', e.message));
   $('#bcAud').dispatchEvent(new Event('change'));
 }
@@ -67,82 +89,116 @@ async function load() {
 function render() {
   const ov = overview(state.cards);
   // Needs you today: a short list, most urgent first; tap one to open that client.
-  const ny = needsYou(state.cards);
-  $('#cdTodayCount').textContent = ny.length ? `${ny.length} to look at` : '';
-  $('#cdTodayList').innerHTML = ny.length ? ny.map(x => `<button type="button" class="cd-today" data-today="${esc(x.id)}"><span><b>${esc(x.name)}</b><span class="why">${esc(x.why)}</span></span><span class="cd-act">${esc(x.action)} ›</span></button>`).join('')
-    : '<p class="empty">Nobody needs you right now. Everyone is on track.</p>';
+  renderAlerts();
+  // Every open support request is listed, first, however many there are; "Nobody needs you" only when there is
+  // truly nothing, including no request (13 Dec 2026 review, coach.md C1).
+  const ny = needsYou(state.cards), asks = ny.filter(x => x.support).length;
+  $('#cdTodayCount').textContent = ny.length ? `${ny.length} to look at${asks ? ` · ${asks} asked for support` : ''}` : '';
+  // A support row also carries "Mark as seen": the client's app then says "Your coach has seen it" (server ack only).
+  $('#cdTodayList').innerHTML = ny.length ? ny.map(x => { const row = `<button type="button" class="cd-today${x.support ? ' ask' : ''}" data-today="${esc(x.id)}"><span><b>${esc(x.name)}</b><span class="why">${esc(x.why)}</span></span><span class="cd-act">${esc(x.action)} ›</span></button>`;
+    return x.support ? `<div class="cd-today-ask" style="display:flex;gap:6px;align-items:stretch">${row}<button type="button" class="ghost" data-ackseen="${esc(x.id)}" style="flex:none" aria-label="Mark ${esc(x.name)}'s request as seen">Mark as seen</button></div>` : row; }).join('')
+    : state.cards.some(c => openSupport(c.care)) ? '' : '<p class="empty">Nobody needs you right now. Everyone is on track.</p>';
   $('#cdStats').innerHTML = [
-    ['', ov.total, 'clients'], ['good', ov.onTrack, 'on track'], ['warn', ov.slipping, 'slipping'], ['bad', ov.inactive, 'inactive (3+ days)'],
+    ['', ov.total, 'clients'], ['good', ov.onTrack, 'on track'], ['bad', ov.needs, 'need you (asked, skipped or form)'], ['', ov.noData + ov.notStarted, 'no recent data or not started'],
     ['', ov.openedToday, 'opened the app today'], ['good', ov.prs, 'personal bests this week'],
   ].map(([c, n, l]) => `<div class="cd-stat ${c}"><b>${n}</b><span>${l}</span></div>`).join('');
   const q = state.q.toLowerCase();
-  const list = state.cards.filter(c => (state.filter === 'all' || c.status === state.filter) && (!q || c.name.toLowerCase().includes(q)));
+  const list = state.cards.filter(c => (state.filter === 'all' || GROUP[c.status] === state.filter || c.status === state.filter) && tagOk(c.id) && (!q || c.name.toLowerCase().includes(q)));
   $('#cdList').innerHTML = list.map(c => `<button type="button" role="listitem" class="cd-row ${c.id === state.sel ? 'sel' : ''}" data-client="${esc(c.id)}">
       <span class="cd-dot ${statusCls(c.status)}" aria-label="${c.status}"></span><b>${esc(c.name)}</b>
-      <span class="nums"><strong>${c.daysTrained}/${c.weeklyGoal}</strong> days<span>${c.form == null ? '–' : c.form + '%'} form</span></span>
-      <span class="why">${esc(c.reason)} · seen ${ago(c.lastSeen)}${healthOf(c.id) != null ? ` · <span class="sc-chip ${healthOf(c.id) >= 75 ? 'good' : healthOf(c.id) >= 50 ? 'mid' : 'low'}">Health ${healthOf(c.id)}</span>` : ''}${habitChip(c.id)}</span>${careChips(c.care).length ? `<span class="cd-care">${careChips(c.care).map(x => `<i>${esc(x)}</i>`).join('')}</span>` : ''}</button>`).join('') || '<p class="empty">No clients match.</p>';
+      <span class="nums"><strong title="Full sessions${c.adh?.short ? ' plus short ones' : ''} out of the weekly goal">${c.adh ? c.adh.chip : `${c.daysTrained}/${c.weeklyGoal}`}</strong> ${c.adh ? 'full' : 'days'}<span>${c.form == null ? '–' : c.form + '%'} form</span></span>
+      <span class="why">${esc(c.reason)} · last update ${ago(c.lastSeen)}${healthOf(c.id) != null ? ` · <span class="sc-chip ${healthOf(c.id) >= 75 ? 'good' : healthOf(c.id) >= 50 ? 'mid' : 'low'}">Health ${healthOf(c.id)}</span>` : ''}${habitChip(c.id)}${perfRowChips(c.id)}</span>${careChips(c.care).length ? `<span class="cd-care">${careChips(c.care).map(x => `<i>${esc(x)}</i>`).join('')}</span>` : ''}</button>`).join('') || '<p class="empty">No clients match.</p>';
   renderWeek(state);
+  renderDesk(); // who needs me today, tag filter, review marks, programmes to several clients (js/coach-desk.js)
+  try { renderTeam(); } catch (e) { console.warn('team view', e); }
   renderDetail();
 }
+
+/* The client asked for support (13 Dec 2026 review, coach.md C1): when, and "Mark as seen" until you do. The client's
+ * app shows "Your coach has seen it" only from the server's ack (ack_support() in supabase/schema.sql). */
+function supportHTML(c) {
+  const sp = c.care?.support; if (!sp) return '';
+  const seen = sp.state === 'acknowledged';
+  return `<div class="cd-food" id="cdSupport" data-support="${esc(sp.state)}"><span class="eyebrow">Asked for support${sp.at ? ` · ${ago(sp.at)}` : ''}</span>
+    <p class="small" style="margin:0">${seen ? 'Marked as seen. Their app says your coach has seen it.' : 'Only that they asked: no notes, moods or check-in answers. Reply, then mark it as seen so they know a person saw it.'}</p>
+    ${seen ? '' : `<div class="btn-row"><button type="button" class="cta" data-ackseen="${esc(c.id)}">Mark as seen</button></div>`}</div>`;
+}
+async function ackSupport(id) {
+  const c = state.cards.find(x => x.id === id); if (!c?.care?.support || c.care.support.state === 'acknowledged') return;
+  try {
+    const at = state.demo ? new Date().toISOString() : await cloud.ackSupport(id);
+    const p = state.raw?.profiles.find(x => x.id === id); if (p) p.support_ack_at = at;
+    c.care = careWithAck(c.care, at);
+    render();
+    toast(state.demo ? `Sample mode: ${c.name.split(' ')[0]}'s app would say their coach has seen it.` : `Marked as seen. ${c.name.split(' ')[0]}'s app shows it next time it syncs.`);
+  } catch (err) { toast(`Couldn't mark as seen: ${err.message}`); }
+}
+// Mark a physio review request as received (QK decision F, 20 Dec 2026). Received only: it is not a clinical review
+// and not clearance, and the client's app says so. Only for the request id and revision the server holds.
+async function ackReviewReq(id) {
+  const p = state.raw?.profiles.find(x => x.id === id), r = p?.review_request; if (!r?.id) return;
+  try {
+    const at = state.demo ? new Date().toISOString() : await cloud.ackReview(id, r.id, r.rev || 1);
+    (state.reviewAcks ||= {})[id] = { client_id: id, review_id: r.id, review_rev: r.rev || 1, acked_at: at };
+    render(); toast(state.demo ? 'Sample mode: their app would say you received the request.' : 'Marked as received. Their app says it arrived; it does not say it was reviewed.');
+  } catch (err) { toast(`Couldn't mark as received: ${err.message}`); }
+}
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-ackreview]'); if (b) { e.stopPropagation(); ackReviewReq(b.dataset.ackreview); } }, true);
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-ackseen]'); if (b) { e.stopPropagation(); ackSupport(b.dataset.ackseen); } }, true);
 
 const healthOf = id => { const v = state.raw?.profiles.find(p => p.id === id)?.scores?.health; return Number.isFinite(v) ? Math.round(v) : null; };
 function renderDetail() {
   const c = state.cards.find(x => x.id === state.sel), box = $('#cdDetail');
   if (!c) { box.innerHTML = '<p class="empty">Pick a client to see their week, lifts and form, and to send a message.</p>'; return; }
   const prog = c.program?.id ? programById(c.program.id) : null;
-  const kind = c.status === 'on track' ? 'cheer' : 'nudge', sent = state.sent[c.id] || [];
+  const kind = c.status === 'on track' || c.status === 'paused' ? 'cheer' : ['not started', 'no recent data'].includes(c.status) ? 'hello' : 'nudge', sent = state.sent[c.id] || [];
   const fault = c.topFault ? (RULES_BY_ID[c.topFault.id] || c.topFault.id) : null;
-  box.innerHTML = `<div><span class="cd-badge ${statusCls(c.status)}">${c.status}</span><h2 class="display h2" style="margin-top:6px">${esc(c.name)}</h2><p class="muted small" style="margin:2px 0 0">${esc(c.reason)}</p></div>
+  box.innerHTML = `<div><span class="cd-badge ${statusCls(c.status)}">${c.status}</span><h2 class="display h2" style="margin-top:6px">${esc(c.name)}</h2><p class="muted small" style="margin:2px 0 0">${esc(c.reason)}${c.lifecycle ? ` · ${esc(c.lifecycle.label)}` : ''}</p></div>
+    ${supportHTML(c)}
+    ${notesHTML(c)}
     <div class="cd-scores">${scoreChips(state.raw?.profiles.find(p => p.id === c.id)?.scores)}</div>
     ${state.extra ? chatHTML(c) : ''}
     <div class="cd-kv">
-      <span>Last opened the app</span><span>${ago(c.lastSeen)}</span>
-      <span>Training days this week</span><span>${c.daysTrained} of ${c.weeklyGoal}</span>
+      <span>Last opened the app</span><span>${c.lastOpened == null ? 'not in the last 10 weeks' : ago(c.lastOpened)}</span>
+      <span>Last data received</span><span>${ago(c.lastSeen)}</span>
+      <span>Sessions this week</span><span id="cdAdh">${c.adh ? esc(c.adh.line) : `${c.daysTrained} of ${c.weeklyGoal} days`}</span>
+      ${c.adh?.days.length ? `<span>Each day</span><span id="cdAdhDays">${c.adh.days.map(d => esc(dayLine(d))).join(' · ')}</span>` : ''}
+      ${c.adhWeeks?.some(w => w.full || w.short) ? `<span>Last 6 weeks (full + short)</span><span id="cdAdhWeeks">${c.adhWeeks.map(w => `${w.full}${w.short ? '+' + w.short : ''}`).join(' · ')}</span>` : ''}
+      ${c.adh ? `<span></span><span><details class="small" id="cdAdhWhy"><summary>What counts as full?</summary>${esc(ADH_RULE)}</details></span>` : ''}
       <span>Sets this week</span><span>${c.sets}</span>
       <span>Volume this week</span><span>${c.volume.toLocaleString()} kg</span>
       <span>Form score this week (last week)</span><span>${c.form == null ? '–' : c.form + '%'}${c.formPrev == null ? '' : ` (${c.formPrev}%)`}</span>
-      <span>Program</span><span>${prog || c.program?.name ? `${esc(prog?.name || c.program.name)} · month ${Number.isFinite(c.program.block) ? c.program.block : 1}` : '–'}</span>
+      <span>Programme</span><span>${prog || c.program?.name ? `${esc(prog?.name || c.program.name)} · month ${Number.isFinite(c.program.block) ? c.program.block : 1}` : '–'}</span>
       <span>Last workout</span><span>${c.lastWorkout ? `${ago(c.lastWorkout.at)}: ${esc(c.lastWorkout.exercises.slice(0, 3).join(', '))}` : '–'}</span>
       <span>Personal bests this week</span><span>${c.prs.length ? esc(c.prs.map(p => p.name).join(', ')) : '–'}</span>
       <span>Most common fault (4 weeks)</span><span>${fault ? `${esc(fault)} ×${c.topFault.n}` : '–'}</span>
       <span>Clean reps, all time</span><span>${c.cleanReps}${c.medal ? ` · ${esc(c.medal.name)}` : ''}</span>
     </div>
+    ${perfHTML(c)}
+    ${assignHTML(c)}
     ${weekHTML(state, c.id)}
     ${foodHTML(c.food)}
     ${planHTML(c)}
     ${habitsHTML(c)}
+    ${brainHTML(c)}
+    ${correctivesHTML(c)}
+    ${bloodPlanHTML(c)}
+    ${cycleFlagHTML(c)}
+    ${reviewHTML(c, state.raw?.profiles.find(p => p.id === c.id), state.reviewAcks?.[c.id])}
+    ${familyShareHTML(state.raw?.profiles.find(p => p.id === c.id))}
     ${rehabHTML(c)}
     <div class="cd-msg">
-      <span class="eyebrow">${kind === 'cheer' ? 'Send a cheer' : 'Send a nudge'} · QK says it when they open the app</span>
+      <span class="eyebrow">${kind === 'cheer' ? 'Send a cheer' : 'Send a message'} · it waits in their app until they read it</span>
       <div class="cd-tpl">${TEMPLATES[kind].map((t, i) => `<button type="button" data-tpl="${kind}:${i}">${esc(fill(t, c.name))}</button>`).join('')}</div>
       <textarea id="cdText" maxlength="500" placeholder="Or write your own…"></textarea>
       ${dictateHTML('#cdText')}
       <button class="cta" type="button" id="cdSendMsg" data-kind="${kind}">Send to ${esc(c.name.split(' ')[0])}</button>
-      ${sent.length ? `<p class="cd-sent">Last sent ${ago(Date.parse(sent[0].created_at))}: “${esc(sent[0].body)}”${sent[0].read_at ? ' · read' : ''}</p>` : ''}
+      ${sent.length ? `<p class="cd-sent">Last sent ${ago(Date.parse(sent[0].created_at))}: “${esc(sent[0].body)}” · <span data-msgstate="${coachStatus(sent[0]).key}">${coachStatus(sent[0]).text}</span></p>` : ''}
     </div>`;
+  afterDetail(); // the coach's own saved messages and "save as template" (js/coach-desk.js)
 }
 
-const nf = v => Number.isFinite(v) ? Math.round(v).toLocaleString() : '–';
-function foodHTML(f) {
-  if (!f) return '<div class="cd-food"><span class="eyebrow">Food</span><p class="muted small" style="margin:4px 0 0">No food logged yet.</p></div>';
-  const t = f.target, pct = (v, g) => g ? ` (${Math.round(v / g * 100)}%)` : '';
-  return `<div class="cd-food"><span class="eyebrow">Food · last 7 days</span>
-    <div class="cd-kv">
-      <span>Days logged</span><span>${f.daysLogged} of 7</span>
-      <span>Calories a day</span><span>${nf(f.avgKcal)}${t ? ` / ${nf(t.kcal)} target${pct(f.avgKcal, t.kcal)}` : ''}</span>
-      <span>Protein a day</span><span>${f.avgProtein == null ? '–' : f.avgProtein + ' g'}${t ? ` / ${nf(t.protein)} g${pct(f.avgProtein, t.protein)}` : ''}</span>
-      <span>Weight trend</span><span>${f.weightPerWeek == null ? '–' : `${f.weightPerWeek > 0 ? '+' : ''}${f.weightPerWeek} kg / week`}</span>
-      ${f.maintenance ? `<span>Real maintenance (logs + scale)</span><span>${nf(f.maintenance)} kcal</span>` : ''}
-      <span>Signals</span><span>${f.signals ? esc([f.signals.foodDays14 != null ? `food logged ${f.signals.foodDays14}/14 days` : '', f.signals.daysSinceFood >= 3 ? `quiet ${f.signals.daysSinceFood} days` : '', f.signals.sleepH != null ? `sleep ${f.signals.sleepH} h` : '', f.signals.mornings ? `rough mornings ${f.signals.rough}/${f.signals.mornings}` : '', f.signals.stressed >= 3 ? `stressed ${f.signals.stressed} days` : '', f.signals.strength != null ? `strength ${f.signals.strength > 0 ? '+' : ''}${f.signals.strength}%` : ''].filter(Boolean).join(' · ') || '–') : '–'}</span>
-      ${f.phase ? `<span>Phase</span><span>${f.phase.id === 'break' ? `Diet break, day ${nf(f.phase.day)} of ${nf(f.phase.days)} (${nf(f.phase.kcal)} kcal)` : f.phase.id === 'cut' ? `Cutting, week ${nf(f.phase.weeks)} · breaks every ~${nf(f.phase.every)} weeks${f.phase.breaks ? ` · ${nf(f.phase.breaks)} taken` : ''}` : esc(f.phase.label || '')}</span>` : ''}
-      ${f.phase?.weekends ? `<span>Weekends</span><span><b>Weekends cancel the deficit</b>: weekdays ~${nf(f.phase.weekends.weekday)} kcal, Fri–Sun ~${nf(f.phase.weekends.weekend)}, week average ~${nf(f.phase.weekends.avg)} vs maintenance ${nf(f.phase.weekends.maintenance)}</span>` : ''}
-      <span>Last check-in</span><span>${f.checkin?.last ? `${esc(f.checkin.last.day)}: ${esc({ keep: 'kept the plan', kcal: `calories ${f.checkin.last.delta > 0 ? '+' : ''}${f.checkin.last.delta}`, steps: `steps goal ${(f.checkin.stepGoal || 0).toLocaleString()}`, ok: 'weighed in' }[f.checkin.last.choice] || 'checked in')}${f.checkin.kcalAdjust ? ` · total ${f.checkin.kcalAdjust > 0 ? '+' : ''}${f.checkin.kcalAdjust} kcal` : ''}` : 'None yet'}${f.checkin?.note ? ` · note: ${esc([...(f.checkin.note.labels || []), f.checkin.note.text].filter(Boolean).join(', '))}` : ''}</span>
-      <span>Diet plan</span><span>${f.plan ? `${nf(f.plan.kcal)} kcal · ${nf(f.plan.protein)} g protein · ${nf(f.plan.meals)} meals (made ${esc(f.plan.at.slice(0, 10))})` : 'Not made yet'}</span>
-      <span>QK suggested</span><span>${f.focus.length ? esc(f.focus.join(' · ')) : '–'}</span>
-      ${f.lastDay ? `<span>Latest day (${esc(String(f.lastDay.at).slice(0, 10))})</span><span>${esc((f.lastDay.items || []).slice(0, 4).map(i => i.name).join(', '))}${(f.lastDay.items || []).length > 4 ? '…' : ''}</span>` : ''}
-    </div></div>`;
-}
-
+// The food block (Phase 5, 19 Dec 2026): js/coach-food.js, pure so it is unit tested (tests/fooddays.test.mjs).
 /* ---- QK edits a client's diet plan ---- */
 const r0 = v => Math.round(v);
 // The plan QK is editing: an unsaved edit, else the one QK last saved, else the client's own.
@@ -208,7 +264,7 @@ $('#cdDetail').addEventListener('click', async e => {
     if (!state.demo) await cloud.send(c.id, e.target.dataset.kind, body);
     else if (c.id === LOCAL_ID) store.set(DEMO_INBOX, [...(store.get(DEMO_INBOX) || []), { id: Date.now(), kind: e.target.dataset.kind, body }]);
     (state.sent[c.id] ||= []).unshift({ body, created_at: new Date().toISOString() });
-    renderDetail(); toast(state.demo && c.id !== LOCAL_ID ? `Sample mode: this would be sent to ${c.name}.` : state.demo ? 'Sent. Open the app on this phone and QK will say it.' : `Sent. QK will say it to ${c.name.split(' ')[0]} when they open the app.`);
+    renderDetail(); toast(state.demo && c.id !== LOCAL_ID ? `Sample mode: this would be sent to ${c.name}.` : state.demo ? 'Sent. Open the app on this phone to see it.' : `Sent. ${c.name.split(' ')[0]} sees it in the app at its next sync; "Read" shows here once they mark it read.`);
   } catch (err) { toast(`Couldn't send: ${err.message}`); }
 });
 
@@ -226,7 +282,12 @@ $('#cdVerify').onclick = async () => {
 
 initCoachHabits({ state, cloud, toast, render: () => render(), renderDetail: () => renderDetail() });
 initCoachRehab({ state, cloud, toast });
+initCoachCorrectives({ state, cloud, toast, renderDetail: () => renderDetail() });
+initCoachBloodPlan({ state, cloud, toast, renderDetail: () => renderDetail() });
+initCoachBrain({ state, cloud, toast, renderDetail: () => renderDetail(), select: id => { state.sel = id; render(); } });
 initCoachMenus({ state, cloud, toast });
+initCoachDesk({ state, cloud, toast, render: () => render(), renderDetail: () => renderDetail(), select: id => { state.sel = id; state.filter = 'all'; render(); } });
+initCoachPerf({ state, cloud, toast, render: () => render(), renderDetail: () => renderDetail(), select: id => { state.sel = id; state.filter = 'all'; render(); } });
 initReword({ token: () => cloud?.session?.access_token || null, rerender: () => render() });
 (async () => {
   if (state.demo) { $('#cdDemo').hidden = false; $('#cdMain').hidden = false; $('#cdMe').textContent = 'Sample mode'; return load(); }
@@ -235,3 +296,6 @@ initReword({ token: () => cloud?.session?.access_token || null, rerender: () => 
   try { await load(); } catch (err) { showLogin(err.status === 401 ? 'Please sign in again.' : err.message); }
 })();
 window.__coach = state;
+/* Community (Implementation Brief 03, 25 Dec 2026): one collapsed section, loaded only when a community switch is on
+ * for this browser (js/community/flags.js; all ship off). With the switches off nothing is fetched or drawn. */
+try { if (cloud && localStorage.getItem('shred_club_flags_v1')) import('./community/club-coach.js').then(m => m.initCoachClub({ cloud, toast })).catch(e => console.warn('community', e)); } catch { /* storage blocked */ }

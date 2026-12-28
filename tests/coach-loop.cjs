@@ -11,9 +11,11 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html'; const f = path.join(ROOT, p);
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); };
   const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c.route('https://shred.local/**', serve);
+  // Home folds its lower cards behind "More" since the 2026-12 redesign (js/ux-fold.js): open the folds, as the other suites do.
+  await c.addInitScript(() => { try { localStorage.setItem('qk_openfolds', '1'); } catch {} });
   await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
   const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
-  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await finishSignUp(p); await p.waitForTimeout(500);
+  await p.goto('https://shred.local/'); await p.waitForTimeout(500); await finishSignUp(p, { route: 'physical' }) /* complete brief 13 Dec 2026 stage 3: wellbeing has no programme; this test needs one */; await p.waitForTimeout(500);
   const text = sel => p.evaluate(s => document.querySelector(s)?.innerText || '', sel), has = sel => p.evaluate(s => !!document.querySelector(s), sel);
   const set = async fn => { await p.evaluate(fn); await p.evaluate(() => { const S = window.__shred.S; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); }); await p.reload(); await p.waitForTimeout(700); };
   const noSide = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
@@ -53,9 +55,9 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   check('two hungry weeks in a row: offered 100 kcal more', /Add 100 kcal a day\?/.test(await text('#hungerReply')) && await has('#hungerReply [data-life=hungeryes]'), await text('#hungerReply'));
   await p.click('#hungerReply [data-life=hungeryes]'); await p.waitForTimeout(300);
   check('…accepting adds exactly 100 kcal to the daily target', (await p.evaluate(() => +window.__shred.S.profile.kcalAdjust || 0)) === before + 100);
-  await set(() => { const S = window.__shred.S; S.food.dietSince = Date.now() - 90 * 864e5; });
-  check('after 12 weeks of dieting a 2-week break is offered', /12 weeks of dieting/i.test(await text('#breakOffer')), await text('#breakOffer'));
-  await p.click('#breakOffer [data-life=breakyes]'); await p.waitForTimeout(400);
+  await set(() => { const S = window.__shred.S; S.food.dietSince = Date.now() - 90 * 864e5; Object.assign((S.food.adapt ||= {}), { goalSeen: 'lose', dietFrom: Date.now() - 90 * 864e5, cutStart: Date.now() - 90 * 864e5 }); }); // 26 Dec 2026: one count of the weeks (js/diet-phase.js)
+  check('after 12 weeks of dieting a 2-week break is offered', /12 weeks of cutting/i.test(await text('#breakOffer')), await text('#breakOffer'));
+  await p.click('#breakOffer [data-life=phaseyes]'); await p.waitForTimeout(400);
   check('…starting it shows the break card and puts food at maintenance', /Diet break/.test(await text('#breakCard')) && await p.evaluate(async () => { const N = await import('./js/nutrition.js'); const t = N.targets(window.__shred.S.profile); return Math.abs(t.kcal - t.tdee - (+window.__shred.S.profile.kcalAdjust || 0)) <= 10; }));
   check('…and the hunger question rests during the break', !(await has('#hungerCard')));
 

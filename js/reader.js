@@ -4,6 +4,7 @@
 // Text is bundled in data/quran/ (built by tools/fetch-quran.mjs) so it opens fast and works offline once seen.
 import { loadSurah, quranIndex, playAyah, stopAudio, learnVerse } from './brainui.js';
 import { RECITERS } from './sukoon.js';
+import { buildQueue, createPlayer, offlineState, downloadSurah, removeSurah, canKeepOffline, estimateBytes, fmtMB, URDU } from './surahplay.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11,6 +12,9 @@ const arNum = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 let ctx, view = { s: null, jump: null }, query = '', playing = null, saveTimer = null, observer = null;
 
 const prefs = () => (ctx.S.reader ||= { size: 1, translation: true, bookmarks: [] });
+const reciterId = () => calmPrefs().reciter || RECITERS[0].id;
+const audioOpts = () => ({ urdu: !!prefs().urduAudio, reciter: reciterId() });
+let player = null, playerAudio = null, dl = null;
 const calmPrefs = () => (ctx.S.calmPrefs ||= {});
 
 export function initReader(c) {
@@ -23,6 +27,12 @@ export function initReader(c) {
     if (act === 'list') { view.s = null; stopPlay(); return renderReader(); }
     if (act === 'play') return playFrom(+arg);
     if (act === 'stop') return stopPlay();
+    if (act === 'pause') { player?.toggle(); return drawPlayer(); }
+    if (act === 'pnext') return player?.next();
+    if (act === 'pprev') return player?.prev();
+    if (act === 'urdu') { P.urduAudio = !P.urduAudio; ctx.persist(); t.setAttribute('aria-pressed', P.urduAudio); const was = playing && player?.index >= 0 ? currentVerse() : null; if (was) playFrom(was); return drawOffline(); }
+    if (act === 'dl') return downloadNow();
+    if (act === 'dlrm') return removeNow();
     if (act === 'size') { P.size = Math.max(0.8, Math.min(1.8, +(P.size + (+arg)).toFixed(2))); ctx.persist(); return applySize(); }
     if (act === 'tr') { P.translation = !P.translation; ctx.persist(); $('#readerMain')?.classList.toggle('no-tr', !P.translation); t.setAttribute('aria-pressed', P.translation); return; }
     if (act === 'mark') return toggleMark(view.s, +arg, t);
@@ -31,7 +41,7 @@ export function initReader(c) {
   });
   document.addEventListener('input', e => {
     if (e.target.id === 'rdSearch') { query = e.target.value; drawList(); }
-    if (e.target.id === 'rdReciter') { calmPrefs().reciter = e.target.value; ctx.persist(); }
+    if (e.target.id === 'rdReciter') { calmPrefs().reciter = e.target.value; ctx.persist(); drawOffline(); }
   });
 }
 
@@ -52,7 +62,9 @@ export async function renderReader() {
       <b>${d.s}. ${esc(d.name)} · ${esc(d.meaning)}</b>
       <span class="small muted">${d.type === 'Meccan' ? 'Makki' : 'Madani'} · ${d.verses} verses · Juz ${d.juz}</span>
       <div class="rd-tools">
-        <button class="cta" type="button" data-rd="play:1" id="rdPlayAll"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Play surah</button>
+        <button class="cta" type="button" data-rd="play:1" id="rdPlayAll"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Play whole surah</button>
+        <button class="ghost sm" type="button" data-rd="urdu" aria-pressed="${!!P.urduAudio}">Urdu meaning after each verse</button>
+        <div class="rd-offline small" id="rdOffline"></div>
         <div class="rd-row">
           <button class="ghost sm" type="button" data-rd="size:-0.15" aria-label="Smaller text">A−</button>
           <button class="ghost sm" type="button" data-rd="size:0.15" aria-label="Larger text">A+</button>
@@ -71,12 +83,14 @@ export async function renderReader() {
         <button type="button" class="rd-b txt" data-rd="learn:${v.a}">Memorise</button></div></div>`; }).join('')}</div>
     <div class="rd-nav">${d.s > 1 ? `<button class="ghost" type="button" data-rd="prev">‹ Surah ${d.s - 1}</button>` : '<span></span>'}${d.s < 114 ? `<button class="ghost" type="button" data-rd="next">Surah ${d.s + 1} ›</button>` : ''}</div>
     <p class="muted small" style="margin:0">Arabic: Tanzil Uthmani text. English: Saheeh International (a translation of the meaning). Recitation: EveryAyah / Quran.com.</p>
-    <div class="rd-player" id="rdPlayer" hidden><span id="rdNow"></span><button type="button" class="linkbtn" data-rd="stop">Stop</button></div>`;
+    <p class="muted small" style="margin:0">Urdu audio: a translation of the meaning, read by ${esc(URDU[0].reader)}, from EveryAyah. Verses stream one at a time, so you need internet unless you keep the surah on this phone.</p>
+    <div class="rd-player" id="rdPlayer" hidden><button type="button" class="linkbtn" data-rd="pprev" aria-label="Previous verse">‹</button><span id="rdNow" aria-live="polite"></span><button type="button" class="linkbtn" data-rd="pause" id="rdPause">Pause</button><button type="button" class="linkbtn" data-rd="pnext" aria-label="Next verse">›</button><button type="button" class="linkbtn" data-rd="stop">Stop</button></div>`;
   applySize();
   const target = view.jump && $(`#rv-${view.jump}`);
   if (target) target.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
   view.jump = null;
   trackPosition(d);
+  drawOffline(d);
 }
 
 function applySize() { const el = $('#readerMain'); if (el) el.style.setProperty('--rd-size', prefs().size); }
@@ -104,27 +118,66 @@ function toggleMark(s, a, btn) {
   ctx.toast(i < 0 ? `Bookmarked ${s}:${a}` : 'Bookmark removed');
 }
 
-/* Recitation: verse by verse from the chosen verse to the end of the surah, following along on screen. */
+/* Recitation: the whole surah from the chosen verse, verse by verse (js/surahplay.js), with the Urdu translation after
+   each verse when that's on. Pause keeps the place; the lock screen shows play/pause where the phone allows. A surah
+   kept on the phone plays without internet. */
+let curD = null;
+const currentVerse = () => player && player.index >= 0 ? player.queueItem?.a || null : null;
 async function playFrom(a) {
   const d = await loadSurah(view.s);
   stopPlay();
+  curD = d;
   const token = playing = { s: d.s };
-  const step = n => {
-    if (playing !== token) return;
-    document.querySelectorAll('.rd-v.playing').forEach(x => x.classList.remove('playing'));
-    if (n > d.verses) return stopPlay();
-    const v = $(`#rv-${n}`); v?.classList.add('playing'); v?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    const pl = $('#rdPlayer'); if (pl) { pl.hidden = false; $('#rdNow').textContent = `${d.name} · verse ${n} of ${d.verses}`; }
-    playAyah(d.s, n, 1, () => step(n + 1));
-  };
-  step(a);
+  stopAudio(); // anything the Brain screen was playing
+  playerAudio ||= new Audio();
+  const queue = buildQueue(d.s, d.verses, a, audioOpts());
+  player = createPlayer({ audio: playerAudio, queue, title: `${d.name}`,
+    onItem: (i, item) => {
+      if (playing !== token) return;
+      player.queueItem = item;
+      document.querySelectorAll('.rd-v.playing').forEach(x => x.classList.remove('playing'));
+      const v = $(`#rv-${item.a}`); v?.classList.add('playing'); if (item.kind === 'ar') v?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      drawPlayer();
+    },
+    onError: () => { if (!navigator.onLine) ctx.toast('No internet: keep this surah on the phone to play it offline.'); },
+    onEnd: () => { if (playing === token) stopPlay(); } });
+  player.start(0);
 }
+function drawPlayer() {
+  const pl = $('#rdPlayer'); if (!pl || !player || !curD) return;
+  const it = player.queueItem; pl.hidden = false;
+  if (it) $('#rdNow').textContent = `${curD.name} · verse ${it.a} of ${curD.verses}${it.kind === 'ur' ? ' · Urdu' : ''}${player.paused ? ' · paused' : ''}`;
+  const b = $('#rdPause'); if (b) b.textContent = player.paused ? 'Resume' : 'Pause';
+}
+
+/* Keep a surah on this phone (Cache Storage), with its size, so it plays without internet. */
+async function drawOffline(d) {
+  const box = $('#rdOffline'); if (!box) return;
+  d ||= view.s ? await loadSurah(view.s).catch(() => null) : null; if (!d || d.s !== view.s) return;
+  if (!canKeepOffline()) { box.innerHTML = '<span class="muted">This phone can’t keep recitations offline.</span>'; return; }
+  if (dl?.s === d.s) { box.innerHTML = `<span class="muted">Keeping on this phone… ${dl.done} of ${dl.total} files · ${fmtMB(dl.bytes)}</span>`; return; }
+  const st = await offlineState(d.s, d.verses, audioOpts());
+  if (view.s !== d.s) return;
+  box.innerHTML = st.done
+    ? `<span>Kept on this phone · plays offline · ${fmtMB(st.bytes)}</span> <button type="button" class="linkbtn" data-rd="dlrm">Remove</button>`
+    : `<button type="button" class="ghost sm" data-rd="dl">Keep this surah for offline use · about ${fmtMB(Math.max(st.bytes, estimateBytes(d.verses, !!prefs().urduAudio)))}</button>${st.have ? ` <span class="muted">${st.have} of ${st.total} files kept</span>` : ''}`;
+}
+async function downloadNow() {
+  const d = await loadSurah(view.s); if (dl) return;
+  dl = { s: d.s, done: 0, total: 0, bytes: 0 }; drawOffline(d);
+  let r;
+  try { r = await downloadSurah(d.s, d.verses, audioOpts(), { onProgress: (done, total, bytes) => { Object.assign(dl, { done, total, bytes }); drawOffline(d); } }); }
+  catch { r = { ok: false, failed: 1, bytes: 0 }; }
+  dl = null; drawOffline(d);
+  ctx.toast(r.ok ? `${d.name} is on this phone (${fmtMB(r.bytes)}). It plays without internet.` : 'Some verses didn’t download. Check your connection and tap again to finish.');
+}
+async function removeNow() { const d = await loadSurah(view.s); await removeSurah(d.s, d.verses, audioOpts()); ctx.toast('Removed from this phone'); drawOffline(d); }
 /** Leaving the reader stops its recitation. */
 // Open a surah at a verse from elsewhere in the app (e.g. the daily card on Home). Call before tab('reader').
 export function openReaderAt(s, a = null) { view = { s, jump: a }; }
 export function leaveReader() { if (playing) stopPlay(); }
 function stopPlay() {
-  if (playing) stopAudio();
+  player?.stop(); player = null;
   playing = null;
   document.querySelectorAll('.rd-v.playing').forEach(x => x.classList.remove('playing'));
   const pl = $('#rdPlayer'); if (pl) pl.hidden = true;

@@ -30,5 +30,18 @@ check('unlink the end of the run', SS.labels(items).join() === 'A1,A2,');
 items = SS.toggleLink(items, 0);
 check('unlink fully: plain items again', SS.labels(items).join() === ',,' && items.every(it => it.length === 4));
 
+// 22 Dec 2026: the workout list (sets logged in any order) asks only about the group of the set just logged.
+{ const P = Object.fromEntries(day.map(it => [it[0], it[1]]));
+  check('workout list: an exercise in no group gets its normal rest (no answer)', SS.afterSet(day, {}, P, 'squat') === null && SS.afterSet(day, {}, P, 'nope') === null);
+  const a1 = SS.afterSet(day, { bench: 1 }, P, 'bench');
+  check('workout list: after A1 go straight to A2, no rest, even with squats still to do', a1.id === 'row' && a1.rest === false, JSON.stringify(a1));
+  const a2 = SS.afterSet(day, { bench: 1, row: 1 }, P, 'row');
+  check('workout list: after A2 the round is done: rest, then A1', a2.id === 'bench' && a2.rest === true, JSON.stringify(a2));
+  const c2 = SS.afterSet(day, { curl: 1, pushdown: 1 }, P, 'pushdown');
+  check('workout list: circuit of three: B2 to B3 without rest', c2.id === 'raise' && c2.rest === false, JSON.stringify(c2));
+  check('workout list: group finished: no answer, the caller rests as usual', SS.afterSet(day, { bench: 3, row: 3 }, P, 'row') === null);
+  const odd = SS.afterSet(day, { row: 1 }, P, 'row');
+  check('workout list: partner done out of order (A2 first): on to A1 without rest', odd.id === 'bench' && odd.rest === false, JSON.stringify(odd)); }
+
 if (fail) { console.log(`${fail} FAILED`); process.exit(1); }
 console.log('supersets: all pass');

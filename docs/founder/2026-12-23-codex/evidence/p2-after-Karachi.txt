@@ -1,0 +1,33 @@
+codex P2 · rehab clearance · Asia/Karachi
+PASS P2-00  the shipped protocol is unchanged: on for review, unsigned, nobody named
+PASS P2-00b  client clearance is a separate question from the review switch: off for a client, on inside internal review
+PASS P2-01  audited case A: unsigned protocol, later clean recheck → not cleared, exercise still held
+PASS P2-02  changed programme, unsigned: a replacement plan on a later day carries the open warning unchanged
+PASS P2-03  client-level warning only, unsigned: a later clean re-answer does not clear it
+PASS P2-04  audited case B: the recheck never reports "cleared" while the activity decision still holds exercise
+PASS P2-05  the confirmation words come from the final decision: held → never "back on"
+PASS P2-10  review mode: a repeated same-day questionnaire never clears
+PASS P2-11  review mode: a later answer that still has a sign never clears
+PASS P2-12  review mode: a later clean questionnaire clears both records, and the decision agrees
+PASS P2-13  a review clearance is marked as review on the record, never as a clinician
+PASS P2-14  history is kept: both warnings still on the record with their dates
+PASS P2-15  words after a clearance follow the decision (rehab still running → training only, no step claim)
+PASS P2-20  signed test protocol: a later clean recheck clears for a client, with no review mark
+PASS P2-21  signed:true with nobody named is not a signature
+PASS P2-22  the app passes no protocol of its own (the shipped one is the only one in production)
+PASS P2-30-emergency  emergency: held, and an unsigned recheck leaves it held
+PASS P2-30-urgent  urgent: held, and an unsigned recheck leaves it held
+PASS P2-31-soon  soon: advice only, never kept as a hold
+PASS P2-31-assess  assess: advice only, never kept as a hold
+PASS P2-40  a new warning after a clearance holds again, and the cleared one moves to the history
+PASS P2-41  a new sign on a replacement plan always wins over a carried clearance
+PASS P2-50  ended programme: the client-level warning still holds, and the ended programme keeps its warning
+PASS P2-51  clinician mode clears it and the entry is explicitly unverified
+PASS P2-52  no name, no clearance
+PASS P2-60  two copies disagree: the copy with the open warning still holds activity
+PASS P2-61  a resolved field with an unknown route, or with no time, does not clear
+PASS P2-70  js/app.js offers "Answer the safety questions again" only when clearance is really possible
+PASS P2-71  the recheck goes through one function for both records and words it from the activity decision
+PASS P2-72  the hold line only names the self-answer route when that route can clear
+
+codex P2: 30 PASS, 0 FAIL of 30 (Asia/Karachi)

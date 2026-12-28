@@ -1,0 +1,11 @@
+A0 before any Cycle answer: {"lifeStageFrom":null,"pregnant":false,"postpartum":false,"breastfeeding":false,"guards":[],"noMax":false,"cutHeld":null}
+A1b Cycle asks before her plan may use it: true
+A1 Cycle shows the pregnancy card: true
+A2 after "Start pregnancy" with due date 23 May 2027 (no set-up chip): {"lifeStageFrom":{"cycle":{"pregnant":true,"breastfeeding":false,"postpartum":false,"at":1798002008203}},"pregnant":true,"postpartum":false,"breastfeeding":false,"guards":["pregnancy.safer"],"noMax":true,"cutHeld":"pregnant"}
+A3 the same, after a reload: {"lifeStageFrom":{"cycle":{"pregnant":true,"breastfeeding":false,"postpartum":false,"at":1798002008203}},"pregnant":true,"postpartum":false,"breastfeeding":false,"guards":["pregnancy.safer"],"noMax":true,"cutHeld":"pregnant"}
+B0 a direct "start postpartum" control exists in Cycle: true
+B1 after postpartum with birth date 10 Dec 2026 (no set-up chip): {"lifeStageFrom":{"cycle":{"pregnant":false,"breastfeeding":false,"postpartum":true,"at":1798002007663}},"pregnant":false,"postpartum":true,"breastfeeding":false,"guards":["postpartum.safer"],"noMax":true,"cutHeld":"recovery"}
+C0 the "pregnant" set-up chip was found: true
+C1 after the "pregnant" set-up chip: {"lifeStageFrom":{"cycle":{"pregnant":true,"breastfeeding":false,"postpartum":false,"at":1798002009140}},"pregnant":true,"postpartum":false,"breastfeeding":false,"guards":["pregnancy.safer"],"noMax":true,"cutHeld":"pregnant"}
+D1 after choosing "Pregnant" on the Cycle & life stage card at sign-up: {"lifeStageFrom":{"health":{"pregnant":true,"trying":false,"breastfeeding":false,"postpartum":false,"at":1798002006433}},"pregnant":true,"postpartum":false,"breastfeeding":false,"guards":["pregnancy.safer"],"noMax":true,"cutHeld":"pregnant"}
+E1 after choosing "Breastfeeding or pumping" only: {"lifeStageFrom":{"health":{"pregnant":false,"trying":false,"breastfeeding":true,"postpartum":false,"at":1798002005480}},"pregnant":false,"postpartum":false,"breastfeeding":true,"guards":[],"noMax":false,"cutHeld":"pregnant"}

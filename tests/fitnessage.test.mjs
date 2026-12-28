@@ -50,5 +50,17 @@ check('push-ups: >40 great, ≤10 low', pushupNote(41).level === 'great' && push
 check('sit-rise: 8+ great, 0–3 low', sitRiseNote(8.5).level === 'great' && sitRiseNote(3).level === 'low' && sitRiseNote(11) === null);
 check('resting HR: <60 great, >75 low', rhrNote(55).level === 'great' && rhrNote(80).level === 'low');
 
+// 23 Dec 2026 (audit 04 finding 8): one Fitness Age method. One equation table, one reference table, one display rule.
+{
+  const FA = await import('../js/fitnessage.js'), L = await import('../js/lg-core.js'), BIO = await import('../js/biology.js'), fs = await import('node:fs');
+  check('one table: the four results use the same equation and reference means', JSON.stringify(L.FIT_EQ) === JSON.stringify(FA.EQ) && ['male', 'female'].every(s => L.FIT_REF[s].join() === FA.REF[s].map(([, m]) => m).join()) && L.FIT_BANDS === FA.BANDS && L.nearestBand === FA.nearestBand);
+  check('no second copy of the numbers in js/lg-core.js', !/105\.91|54\.4,/.test(fs.readFileSync(new URL('../js/lg-core.js', import.meta.url), 'utf8')));
+  const t = fitnessAge({ sex: 'male', age: 40, waistCm: 100, rhr: 72, active: false });
+  check('a saved estimate maps to one age group, the same from its mL/kg/min or its year', FA.bandOf({ ...t, sex: 'male' }).bands[0] === FA.bandOf({ fitnessAge: t.fitnessAge }).bands[0] && FA.bandOf({ ...t, sex: 'male' }).bands[0] === L.nearestBand(t.vo2, 'male').bands[0], JSON.stringify(t));
+  check('every whole year maps to the group whose mean is nearest', [25, 34, 36, 45, 57, 66, 75, 90].map(y => FA.bandOf({ fitnessAge: y }).bands[0]).join() === '20–29,30–39,30–39,40–49,50–59,60–69,70+,70+');
+  check('the Longevity row shows the group, not a year', BIO.tiles({ fitage: [{ at: Date.now() - 864e5, ...t, sex: 'male', age: 40 }] }).find(x => x.id === 'fitage').value === FA.bandOf({ ...t, sex: 'male' }).bands[0]);
+  check('nothing to show for a missing estimate', FA.bandOf(null) === null && FA.nearestBand(NaN, 'male') === null && FA.nearestBand(40, 'unknown') === null);
+}
+
 if (fail) { console.log(`\n${fail} failed`); process.exit(1); }
 console.log('\nfitness age: all passed');

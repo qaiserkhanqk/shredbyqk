@@ -15,6 +15,7 @@
 //  - No weight is added to a lift that was only finished with form faults.
 //  - Two misses in a row: back off 10% and build up again.
 //  - Light weeks cut sets by a third and keep the weight (a full week off cost strength in Coleman 2024).
+import { formCoverage } from './formscore.js';
 
 export const KG_PER_LB = 0.45359237;
 export const toUnit = (kg, unit) => (unit === 'lb' ? kg / KG_PER_LB : kg);
@@ -48,6 +49,8 @@ const STEP = {
 const GRAIN = { kg: { bar: 2.5, other: 0.5 }, lb: { bar: 5, other: 2.5 } };
 // Micro plates (0.5 kg / 1.25 lb each side): smaller barbell jumps for lighter lifters. Dumbbells keep their steps.
 const MICRO = { kg: { 'big-lower': 2.5, 'big-upper': 1, grain: 1 }, lb: { 'big-lower': 5, 'big-upper': 2.5, grain: 2.5 } };
+// One ordinary step up may not be more than this share of the last load for an experienced adult [J] (nextFor, last check).
+export const STEP_CAP = 0.25;
 export const stepKg = (cls, unit = 'kg', micro = false) => fromUnit((micro && MICRO[unit][cls]) || STEP[unit][cls] || STEP[unit].mid, unit);
 export function roundLoad(kg, cls, unit = 'kg', micro = false) {
   const g = micro && cls?.startsWith('big') ? MICRO[unit].grain : GRAIN[unit][cls?.startsWith('big') ? 'bar' : 'other'];
@@ -72,13 +75,22 @@ const GRIND = 0.3;      // reps slowed by 30%+: about 1–2 left in reserve, clo
 
 const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
 
-/** Sets of one exercise grouped by training day, oldest first. Only real, weighted sets. */
+/** Sets of one exercise grouped by training day, oldest first. Only real, weighted sets.
+ *  Sorted by the time each set was performed and de-duplicated by its stable id (or time, weight and reps when there
+ *  is no id), so a re-imported or out-of-order log gives the same decision (13 Dec 2026 review, training.md T02:
+ *  reversing two records changed 20 kg to 33 kg). */
 export function sessionsOf(sets, ex) {
-  const days = new Map();
-  for (const s of sets) {
-    if (s.ex !== ex || s.demo || s.guided || s.type === 'W' || !(s.kg > 0) || !s.reps) continue;
-    const k = dayKey(s.at); if (!days.has(k)) days.set(k, []); days.get(k).push(s);
+  const seen = new Set(), rows = [];
+  for (const s of sets || []) {
+    if (!s || s.ex !== ex || s.demo || s.guided || s.type === 'W' || !(s.kg > 0) || !s.reps) continue;
+    const id = s.id != null ? 'id:' + s.id : `${s.at}|${s.kg}|${s.reps}`;
+    if (seen.has(id)) continue; seen.add(id); rows.push(s);
   }
+  rows.sort((a, b) => (a.at || 0) - (b.at || 0)); // Array.prototype.sort is stable: same-time sets keep their order
+  const days = new Map();
+  // One session per workout (19 Dec 2026, journey brief check 08): a set's durable workout id (js/worklog.js identity, or
+  // the phone workout a watch set names), else its day as before, so a morning and an evening session stay two.
+  for (const s of rows) { const k = s.sameWorkoutAs || s.workoutId || dayKey(s.at); if (!days.has(k)) days.set(k, []); days.get(k).push(s); }
   return [...days.values()];
 }
 
@@ -87,12 +99,23 @@ export function judge(day, target) {
   const work = day.filter(s => s.kg >= Math.max(...day.map(x => x.kg)) * 0.95); // working sets, not warm-ups
   const reps = work.map(s => s.reps), kg = Math.max(...work.map(s => s.kg));
   const tReps = target?.reps ?? day[0].target ?? LINEAR.reps;
-  const clean = work.reduce((a, s) => a + Math.min(s.good ?? s.reps, s.reps), 0) / (reps.reduce((a, b) => a + b, 0) || 1);
+  // Form quality only from sets that measured it (camera). A set logged by hand has no quality: it stays unknown,
+  // never "clean" (13 Dec 2026 review, training.md T02). Unknown doesn't block progress (logging without a camera is
+  // the person's choice), but the reason never claims clean reps.
+  // 19 Dec 2026 (journey brief, Strength row and check 09): reps the camera counted but could not judge (s.unsure) are
+  // unknown, not faults. Clean share is of JUDGED reps, and only when enough were judged (js/formscore.js FORM_COVERAGE);
+  // otherwise it is unknown and does not hold the weight back. Reproduced: 2 of 8 reps judged (both clean) said
+  // "form slipped. Same weight" (tests/journey-training.test.mjs).
+  const rated = work.filter(s => s.good != null), fc = formCoverage(rated);
+  const clean = fc.adequate ? fc.clean / fc.assessed : null;
+  const quality = !rated.length ? 'unknown' : rated.length < work.length || !fc.adequate || fc.assessed < fc.counted ? 'partial' : 'measured';
+  // Sets planned that day, when the app stored it (after time and readiness changes): the agreed count, not the template's.
+  const planSets = Math.max(0, ...work.map(s => +s.planSets || 0)) || null;
   const slow = Math.max(0, ...work.map(s => s.vl || 0));
   // Logged by hand: two sets with nothing left ("Max") count as a grind, like slow bar speed on camera. Since
   // 2026-12-04 the set list asks only after a lift's first and last set, so "Max" on the last set counts too.
   const maxed = work.filter(s => s.rir === 0).length >= 2 || work[work.length - 1]?.rir === 0;
-  return { kg, reps, tReps, hit: reps.length > 0 && Math.min(...reps) >= tReps, clean, grind: slow >= GRIND || maxed, cleanOk: clean >= CLEAN_OK, best: Math.max(...reps), worst: Math.min(...reps), sets: work.length };
+  return { kg, reps, tReps, hit: reps.length > 0 && Math.min(...reps) >= tReps, clean, grind: slow >= GRIND || maxed, cleanOk: clean == null || clean >= CLEAN_OK, quality, planSets, best: Math.max(...reps), worst: Math.min(...reps), sets: work.length };
 }
 
 /**
@@ -119,20 +142,56 @@ export function nextFor(item, sets, o = {}) {
   const mode = dbl ? 'reps' : sc ? 'linear' : days.some(d => d[0].mode === 'wave') || stalledBefore(days) ? 'wave' : 'linear';
   let base = j.kg / (lastDay && !sc ? WAVE[lastDay].f : 1), action, why, reps, nSets, day;
 
+  // Weight goes up only when every planned set was logged and hit the target (13 Dec 2026 review, training.md T02: one
+  // 12 × 12 set out of three gave 13 kg and "Every set hit 12 clean reps"). Planned = the count stored with the sets
+  // (the day's agreed number after time or readiness changes), else the scheme's. Fewer sets logged: same weight.
+  // The scheme's count only describes that day if its rep target was in force then (a changed programme, e.g. 3 × 8 to
+  // 5 × 5, says nothing about how many sets were planned last time).
+  const tgt = last[0].target, scThen = sc && (tgt == null || (tgt >= sc.lo && tgt <= sc.hi));
+  const planned = j.planSets || (scThen ? sc.sets : dbl ? RANGE.sets : lastDay ? WAVE[lastDay].sets : LINEAR.sets);
+  const allSets = j.sets >= planned;
+  const setsNote = j.planSets && j.planSets < (sc?.sets || (dbl ? RANGE.sets : LINEAR.sets)) ? ` (${j.planSets} ${j.planSets === 1 ? 'set' : 'sets'} planned that day)` : '';
+  const handNote = j.quality === 'measured' ? '' : ' Form wasn\'t checked by the camera on every set.';
+  const shortWhy = `Only ${j.sets} of ${planned} sets logged last time. Same weight: log all ${planned} to move up.`;
+  // How easy the working sets were (15 Dec 2026, QK + 100k study: 41% of sets ended with 6+ reps left, because one
+  // small step a session is far too slow for a strong person). The person's own "how many more" answers (2.5 = "good",
+  // not a number) and reps well past the target both say how much is left; the hardest set counts. Auto-regulated
+  // loading beat fixed loading for maximum strength (Zhang X et al. Front Physiol 2021;12:651112, PMID 33776802,
+  // doi:10.3389/fphys.2021.651112). The jump caps (20% a session, 10% for beginners) are our judgement [J].
+  const prevT = Number.isFinite(+tgt) && +tgt > 0 ? +tgt : null;
+  const rirs = last.filter(s => s.kg >= j.kg * 0.95 && s.rir != null && s.rir !== 2.5).map(s => +s.rir);
+  const left = rirs.length ? Math.min(...rirs) : 0, extra = j.worst - (dbl ? R.hi : prevT ?? j.tReps);
+  const jumpTo = toReps => {
+    if (left < 3 && extra < 3) return null;
+    const want = Math.max(rirKgEst(j.kg, j.worst, left, toReps), left >= 4 ? Math.max(j.kg * 1.1, j.kg + 2 * step) : 0), cap = j.kg * (o.beginner ? 1.1 : 1.2);
+    const kg = floorLoad(Math.min(want, cap), cls, unit, o.micro);
+    return kg > j.kg + step + 1e-9 ? kg : null;
+  };
+  const jumpWhy = kg => `${left >= 3 ? `You had about ${left >= 4 ? '4 or more' : left} reps left` : `You did ${j.worst} reps against a target of ${dbl ? R.hi : prevT ?? j.tReps}`}, so this weight is too light for you. Up to ${fmtW(kg, unit)}.`;
+
   if (dbl) {
     nSets = R.sets;
     if (misses >= 2 && j.worst < R.lo) { base = round(j.kg * 0.9); reps = R.lo; action = 'reset'; why = `Missed ${R.lo} reps twice. Back off 10% and build up again.`; }
-    else if (j.worst >= R.hi && j.cleanOk && !j.grind) { base = round(j.kg + step); reps = R.lo; action = 'add'; why = `Every set hit ${R.hi} clean reps. Time for more weight.`; }
+    else if (j.worst >= R.hi && j.cleanOk && !j.grind && !allSets) { base = j.kg; reps = R.hi; action = 'same'; why = shortWhy; }
+    else if (j.worst >= R.hi && j.cleanOk && !j.grind) { const jt = jumpTo(R.lo); base = jt ?? round(j.kg + step); reps = R.lo; action = 'add'; why = jt ? jumpWhy(jt) : j.quality === 'measured' ? `Every set hit ${R.hi} clean reps${setsNote}. Time for more weight.` : `Every set hit ${R.hi} reps${setsNote}. Time for more weight.${handNote}`; }
     else {
-      base = j.kg; reps = Math.min(R.hi, Math.max(R.lo, j.worst + 1)); action = 'reps';
-      why = !j.cleanOk ? 'Same weight: tidy up the form before adding reps.' : j.grind ? `Same weight, aim for ${reps} reps: the last reps slowed down a lot.` : `Same weight, aim for ${reps} reps on every set.`;
-      if (!j.cleanOk) { reps = Math.max(R.lo, j.worst); action = 'same'; }
+      // The target never drops below last time's while the weight stays the same: 12, 12 and a hard 9 means "12 on
+      // every set" again, not 10 (15 Dec 2026, QK: "the reps were fine, but you gave me fewer reps").
+      const keep = prevT != null && prevT >= R.lo && prevT <= R.hi ? prevT : R.lo;
+      base = j.kg; reps = Math.min(R.hi, Math.max(keep, j.worst + 1)); action = 'reps';
+      why = !j.cleanOk ? 'Same weight and reps: tidy up the form before adding reps.' : j.grind ? `Same weight, aim for ${reps} reps: the last reps slowed down a lot.` : `Same weight, aim for ${reps} reps on every set.`;
+      if (!j.cleanOk) { reps = keep; action = 'same'; }
     }
     day = undefined;
   } else {
     const sw = !sc && mode === 'wave' && !days.some(d => d[0].mode === 'wave');
     if (misses >= 2) { base = round(base * 0.9); action = 'reset'; why = 'Missed the target twice. Back off 10% and build up again.'; }
-    else if (j.hit && j.cleanOk && !j.grind) { base = base + step; action = 'add'; why = `All reps clean and the bar speed held up. Add ${fmtW(step, unit)}.`; }
+    else if (j.hit && j.cleanOk && !j.grind && !allSets) { action = 'same'; why = shortWhy; }
+    else if (j.hit && j.cleanOk && !j.grind) {
+      const toReps = sc ? sc.lo : mode === 'linear' ? LINEAR.reps : WAVE.medium.reps, jt = jumpTo(toReps);
+      if (jt) { base = base * (jt / j.kg); action = 'add'; why = jumpWhy(round(jt)); }
+      else { base = base + step; action = 'add'; why = j.quality === 'measured' ? `All reps clean and the bar speed held up${setsNote}. Add ${fmtW(step, unit)}.` : `All reps done${setsNote}. Add ${fmtW(step, unit)}.${handNote}`; }
+    }
     else if (j.hit) { action = 'same'; why = !j.cleanOk ? 'Reps done, but form slipped. Same weight until every rep is clean.' : 'Reps done, but they slowed down a lot. Same weight until it moves faster.'; }
     else { action = 'same'; why = `Missed ${j.tReps} reps once. Same weight, one more go.`; }
     if (sc) { reps = sc.lo; nSets = sc.sets; }
@@ -157,7 +216,57 @@ export function nextFor(item, sets, o = {}) {
       if (!o.light) action = 'pct';
     }
   }
-  return { kg, base: round(base), reps, sets: nSets, day, mode: dbl ? 'reps' : mode, action, why, cls };
+  // Under 18 (js/youth.js), applied LAST so no formula, % wave or light week can get past it (13 Dec 2026 review, T01:
+  // the week-3 90% option gave 30 kg against a 22 kg cap). Never more than 10% up from the last weight. Micro plates first; if even those jump
+  // more, keep the weight and add a rep instead [J] (domain training, 10 Dec 2026).
+  // Beginners get the same final 10% check (15 Dec 2026 audit of v257: on light loads ONE ordinary step broke the cap,
+  // 10 → 12.5 kg). Their reference is the comparable last load, so a planned heavy/medium/light wave day isn't read as a
+  // jump; under-18s keep the stricter plain last weight. The 10% is a product rule [J], not a clinical finding.
+  //
+  // 25 Dec 2026 (Digital Twin brief, requirement 13): the limit is enforced on the FINAL number, after every rounding.
+  // Reproduced: 9 kg, 3 x 8, two reps in reserve gave 10 kg (+11%) to a beginner and an under-18 with the words "same
+  // weight, 9 reps", because "same weight" was rounded to the barbell's 2.5 kg grain (9 → 10; 8 → 7.5, a silent drop).
+  // A weight the person logged is loadable by definition, so "same weight" is now that exact weight. Everyone else had
+  // no limit at all on one ordinary step, so a light load could jump by half (dumbbell row 5 → 7.5 kg, +50%). Added
+  // weight is now checked here for them too, at 25% [J]: the easy-set jump above keeps its own 20% (several steps at
+  // once), and 25% is the line that still lets the reviewed ordinary steps through (20 → 25 kg squat, 10 → 12.5 kg
+  // dumbbells; tests/domaintrain-training.test.mjs) while stopping 5 → 7.5 and 7.5 → 10.
+  // If the next equipment step breaks the cap: the largest ordinary load inside it, else a micro-plate step inside it,
+  // else the same load with one more rep, inside the programme's rep range when there is one. The explanation is built
+  // from the final number, so the words and the weight cannot disagree. Resistance-training progression follows the
+  // ACSM position stand (PubMed 41843416, sources.csv 21), which gives small relative increases and no fixed per-session
+  // percentage; the 10%, 20% and 25% lines are product rules [J], not clinical findings. A planned % wave ('pct'), a reset
+  // and a light week are not "added weight" for the 25% line; under-18s and beginners are checked whatever the action.
+  const waveRef = day && lastDay ? j.kg / WAVE[lastDay].f * WAVE[day].f : j.kg;
+  const ref = o.youth ? j.kg : waveRef, strict = !!(o.youth || o.beginner), capPct = strict ? 0.1 : STEP_CAP;
+  const sameKg = ref === j.kg ? j.kg : floorLoad(ref, cls, unit, o.micro); // never above the comparable last load
+  const over = x => x > ref && (x - ref) / ref > capPct + 1e-9;
+  if (ref > 0 && over(kg) && (strict || action === 'add')) {
+    const who = o.youth ? 'Under 18: ' : o.beginner ? 'New to lifting: ' : '', pc = Math.round(capPct * 100), big = cls.startsWith('big'), lim = ref * (1 + capPct);
+    // Candidates, in order. Each must be heavier than the reference and inside the cap AFTER its own rounding.
+    //  plain: the largest load on this equipment's own grain inside the cap (not for under-18s and beginners, who keep
+    //         the smallest possible step); small: the smallest step up (micro plates on a barbell); fit: the largest
+    //         micro-plate load inside the cap (barbell only).
+    const cands = [];
+    if (!strict) cands.push(['plain', floorLoad(lim, cls, unit, o.micro)]);
+    cands.push(['small', roundLoad(ref + stepKg(cls, unit, true), cls, unit, true)]);
+    if (big) cands.push(['small', floorLoad(lim, cls, unit, true)]);
+    const pick = cands.find(([, x]) => x > ref + 1e-9 && !over(x));
+    if (pick) {
+      kg = pick[1]; base = day ? kg / WAVE[day].f : kg;
+      why = pick[0] === 'plain' ? `Up to ${fmtW(kg, unit)}: never more than ${pc}% heavier than last time.${big ? '' : ` If you don't have that weight, stay at ${fmtW(sameKg, unit)} and add a rep.`}`
+        : `${who}${who ? 'a' : 'A'} small jump to ${fmtW(kg, unit)}${big ? ' (micro plates)' : ''}, never more than ${pc}% at a time.`;
+    } else {
+      kg = sameKg; base = day ? kg / WAVE[day].f : kg; action = 'reps';
+      const top = sc ? sc.hi : dbl ? R.hi : null; // stay inside the permitted rep range when there is one
+      reps = Math.max(reps || 0, j.best) + 1; if (top) reps = Math.min(reps, top);
+      why = reps > j.best ? `${who}${who ? 'same' : 'Same'} weight, ${reps} reps. The weight goes up when the next jump is ${pc}% or less.`
+        : `${who}${who ? 'same' : 'Same'} weight and reps. The next weight up is more than ${pc}% heavier, so it waits.`;
+    }
+  }
+  // "Same weight" means the weight that was lifted, not the nearest plate step to it (8 kg was becoming 7.5 kg).
+  if (!day && !o.light && (action === 'same' || action === 'reps') && base === j.kg && kg !== j.kg && !over(j.kg)) kg = j.kg;
+  return { kg, base: kg === j.kg && base === j.kg ? j.kg : round(base), reps, sets: nSets, day, mode: dbl ? 'reps' : mode, action, why, cls };
 }
 
 // A linear lift stalled earlier if it ever had two misses in a row.
@@ -173,6 +282,9 @@ export function lightWeekDue(sets, { now = Date.now(), lastLight = 0, resets = [
   if (weeks.size >= every) return true;
   return new Set(resets.filter(r => now - r.at < 3 * W).map(r => r.ex)).size >= 2;
 }
+
+/** Weight for `target` reps with about 2 left, from a set of `reps` at `kg` with `rir` left (same formula as personal.rirKg). */
+function rirKgEst(kg, reps, rir, target) { return kg * (1 + (reps + rir) / 30) / (1 + (target + 2) / 30); }
 
 /** Estimated 1-rep max (Epley), trusted up to 12 reps. */
 export const e1rm = (kg, reps) => (kg > 0 && reps > 0 && reps <= 12 ? kg * (1 + reps / 30) : null);

@@ -1,0 +1,32 @@
+codex P2 · rehab clearance · Asia/Karachi
+PASS P2-00  the shipped protocol is unchanged: on for review, unsigned, nobody named
+FAIL P2-00b  client clearance is a separate question from the review switch: off for a client, on inside internal review
+     observed: {"has":"undefined"}
+FAIL P2-01  audited case A: unsigned protocol, later clean recheck → not cleared, exercise still held
+     observed: {"r":{"ok":true,"why":"safety-recheck","cleared":true,"open":false},"gate":["rehab"]}
+FAIL P2-02  changed programme, unsigned: a replacement plan on a later day carries the open warning unchanged
+     observed: {"at":1798002000000,"level":"urgent","hits":["Sudden swelling?"],"resolved":{"at":1798174800000,"how":"safety-recheck"}}
+FAIL P2-03  client-level warning only, unsigned: a later clean re-answer does not clear it
+     observed: {"ok":true,"why":"safety-recheck"}
+FAIL P2-04  audited case B: the recheck never reports "cleared" while the activity decision still holds exercise
+     observed: {"r":{"ok":true,"why":"safety-recheck","cleared":true,"open":true},"gate":["warning","rehab"]}
+FAIL P2-05  the confirmation words come from the final decision: held → never "back on"
+     observed: {}
+PASS P2-10  review mode: a repeated same-day questionnaire never clears
+PASS P2-11  review mode: a later answer that still has a sign never clears
+FAIL P2-12  review mode: a later clean questionnaire clears both records, and the decision agrees
+     observed: {"r":{"ok":true,"why":"safety-recheck","cleared":true,"open":true},"gate":["warning","rehab"]}
+FAIL P2-13  a review clearance is marked as review on the record, never as a clinician
+     observed: {"at":1798174800000,"how":"safety-recheck"}
+PASS P2-14  history is kept: both warnings still on the record with their dates
+file:///Users/qaiserkhan/shredbyqk/.claude/worktrees/codex-regression-1eec1b/tests/codex-p2-rehab-clear.test.mjs:76
+  check('P2-15', 'words after a clearance follow the decision (rehab still running → training only, no step claim)', /training suggestions are back on/i.test(RF.recheckMessage(r, g)) && !/step/i.test(RF.recheckMessage(r, g)), { msg: RF.recheckMessage(r, g), gate: g.reasons });
+                                                                                                                                                                 ^
+
+TypeError: RF.recheckMessage is not a function
+    at file:///Users/qaiserkhan/shredbyqk/.claude/worktrees/codex-regression-1eec1b/tests/codex-p2-rehab-clear.test.mjs:76:162
+    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)
+    at async node:internal/modules/esm/loader:650:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)
+
+Node.js v26.12.1

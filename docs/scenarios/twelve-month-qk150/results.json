@@ -1,0 +1,2115 @@
+{
+ "users": 149999,
+ "viol": {},
+ "find": {
+  "Lost more than 1% of body weight a week for 4+ weeks in a row": {
+   "n": 1614,
+   "ex": [
+    "{\"sex\":\"female\",\"age\":28,\"kg\":80.2,\"mood\":\"motivated\",\"overStrict\":true,\"weeks\":6}",
+    "{\"sex\":\"female\",\"age\":40,\"kg\":73,\"mood\":\"motivated\",\"overStrict\":false,\"weeks\":4}",
+    "{\"sex\":\"female\",\"age\":41,\"kg\":69.7,\"mood\":\"motivated\",\"overStrict\":false,\"weeks\":4}",
+    "{\"sex\":\"female\",\"age\":46,\"kg\":78.2,\"mood\":\"demotivated\",\"overStrict\":true,\"weeks\":5}",
+    "{\"sex\":\"female\",\"age\":31,\"kg\":95.1,\"mood\":\"motivated\",\"overStrict\":true,\"weeks\":6}",
+    "{\"sex\":\"female\",\"age\":66,\"kg\":83.2,\"mood\":\"demotivated\",\"overStrict\":true,\"weeks\":4}"
+   ]
+  },
+  "In rehab, weight keeps rising and the check-in can offer nothing (no food or step change allowed)": {
+   "n": 354902,
+   "ex": [
+    "{\"d\":229,\"kind\":\"drift-up\",\"kg\":80.3,\"start\":93.8}",
+    "{\"d\":236,\"kind\":\"drift-up\",\"kg\":80.8,\"start\":93.8}",
+    "{\"d\":250,\"kind\":\"drift-up\",\"kg\":80.8,\"start\":93.8}",
+    "{\"d\":180,\"kind\":\"gaining\",\"kg\":82.9,\"start\":81}",
+    "{\"d\":187,\"kind\":\"drift-up\",\"kg\":83.4,\"start\":81}",
+    "{\"d\":194,\"kind\":\"drift-up\",\"kg\":83.8,\"start\":81}"
+   ]
+  },
+  "Someone who is struggling says they feel low: Muhammad cheers them on but nothing reaches QK": {
+   "n": 53589,
+   "ex": [
+    "\"I feel like giving up\" → You've already done harder things than this. Today, just show up for 10 minutes. That's the whole job.",
+    "\"no motivation at all this week\" → Low days happen to everyone. Don't wait to feel like it: do just 10 minutes today, and the motivation usually shows up once you've started.",
+    "\"I'm so depressed, nothing is working\" → Trust the process, queen. 👑 Nobody feels it every day. Lock in for 10 minutes, that's literally it.",
+    "\"I'm useless, I keep failing\" → In Longevity, open Hair: a short profile, a 60-second comb count, a pull check and an optional parting photo, then a care plan ranked by evidence. If counts ris",
+    "\"I'm so depressed, nothing is working\" → Trust the process, queen. 👑 Nobody feels it every day. Lock in for 10 minutes, that's literally it.",
+    "\"I'm so depressed, nothing is working\" → Trust the process, queen. 👑 Nobody feels it every day. Lock in for 10 minutes, that's literally it."
+   ]
+  },
+  "Weight stuck for 6+ weeks while cutting and still using the app": {
+   "n": 1851,
+   "ex": [
+    "{\"underReport\":0,\"mood\":\"demotivated\",\"checkins\":41,\"kcalChanges\":3}",
+    "{\"underReport\":0,\"mood\":\"struggling\",\"checkins\":30,\"kcalChanges\":1}",
+    "{\"underReport\":0,\"mood\":\"demotivated\",\"checkins\":39,\"kcalChanges\":2}",
+    "{\"underReport\":0,\"mood\":\"struggling\",\"checkins\":37,\"kcalChanges\":0}",
+    "{\"underReport\":0,\"mood\":\"demotivated\",\"checkins\":12,\"kcalChanges\":1}",
+    "{\"underReport\":0,\"mood\":\"struggling\",\"checkins\":34,\"kcalChanges\":0}"
+   ]
+  },
+  "Rehab stuck in phase 1 because a goal needs a camera or strength test the person never did": {
+   "n": 2854,
+   "ex": [
+    "pcl",
+    "cai",
+    "meniscus",
+    "meniscus",
+    "cai",
+    "aclNonOp"
+   ]
+  },
+  "Crash in the app code": {
+   "n": 1,
+   "ex": [
+    "Cannot read properties of null (reading 'kcal') {\"i\":6136,\"cohort\":\"general-woman\",\"sport\":\"general\",\"role\":null,\"band\":\"30-44\",\"age\":30,\"stage\":\"female-cycle\",\"sex\":\"female\",\"mood\":\"normal\",\"goal\":\"lose\",\"heightCm\":136,\"kg\":51,\"muslim\":true,\"lang\":\"en\"}     at simulate (file:///Users/qaiserkhan/shr"
+   ]
+  }
+ },
+ "groups": {
+  "cohort": {
+   "general-woman": {
+    "people": {
+     "sum": 69999,
+     "n": 69999
+    },
+    "weightChangePct": {
+     "sum": 193644.3447971742,
+     "n": 69999
+    },
+    "reachedGoal": {
+     "sum": 47279,
+     "n": 69999
+    },
+    "activeAtW26": {
+     "sum": 30734,
+     "n": 69999
+    },
+    "lastActiveWeek": {
+     "sum": 2374028,
+     "n": 69999
+    },
+    "checkins": {
+     "sum": 1978749,
+     "n": 69999
+    },
+    "kcalChanges": {
+     "sum": 385511,
+     "n": 69999
+    },
+    "dietBreaks": {
+     "sum": 68108,
+     "n": 69999
+    },
+    "careShown": {
+     "sum": 5696023,
+     "n": 69999
+    },
+    "careAnswered": {
+     "sum": 36831.38956041583,
+     "n": 69626
+    },
+    "injured": {
+     "sum": 7075,
+     "n": 69999
+    },
+    "longevityDelta": {
+     "sum": 928247,
+     "n": 69999
+    },
+    "fastLoss": {
+     "sum": 772,
+     "n": 69999
+    },
+    "planChange": {
+     "sum": 50054,
+     "n": 69999
+    },
+    "stalled": {
+     "sum": 946,
+     "n": 17505
+    },
+    "rehabPhases": {
+     "sum": 2245,
+     "n": 3494
+    }
+   },
+   "general-man": {
+    "people": {
+     "sum": 30000,
+     "n": 30000
+    },
+    "weightChangePct": {
+     "sum": 79241.94519207277,
+     "n": 30000
+    },
+    "reachedGoal": {
+     "sum": 20359,
+     "n": 30000
+    },
+    "activeAtW26": {
+     "sum": 13153,
+     "n": 30000
+    },
+    "lastActiveWeek": {
+     "sum": 1014605,
+     "n": 30000
+    },
+    "checkins": {
+     "sum": 845553,
+     "n": 30000
+    },
+    "kcalChanges": {
+     "sum": 147915,
+     "n": 30000
+    },
+    "dietBreaks": {
+     "sum": 29679,
+     "n": 30000
+    },
+    "careShown": {
+     "sum": 2334306,
+     "n": 30000
+    },
+    "careAnswered": {
+     "sum": 15782.698968461342,
+     "n": 29808
+    },
+    "injured": {
+     "sum": 2945,
+     "n": 30000
+    },
+    "longevityDelta": {
+     "sum": 403324,
+     "n": 30000
+    },
+    "fastLoss": {
+     "sum": 482,
+     "n": 30000
+    },
+    "planChange": {
+     "sum": 21673,
+     "n": 30000
+    },
+    "stalled": {
+     "sum": 302,
+     "n": 7497
+    },
+    "rehabPhases": {
+     "sum": 976,
+     "n": 1402
+    }
+   },
+   "rehab": {
+    "people": {
+     "sum": 20000,
+     "n": 20000
+    },
+    "weightChangePct": {
+     "sum": 130458.07535669323,
+     "n": 20000
+    },
+    "reachedGoal": {
+     "sum": 6991,
+     "n": 20000
+    },
+    "activeAtW26": {
+     "sum": 8729,
+     "n": 20000
+    },
+    "lastActiveWeek": {
+     "sum": 676013,
+     "n": 20000
+    },
+    "checkins": {
+     "sum": 570691,
+     "n": 20000
+    },
+    "kcalChanges": {
+     "sum": 18857,
+     "n": 20000
+    },
+    "dietBreaks": {
+     "sum": 0,
+     "n": 20000
+    },
+    "careShown": {
+     "sum": 1579747,
+     "n": 20000
+    },
+    "careAnswered": {
+     "sum": 10543.85577160707,
+     "n": 19898
+    },
+    "injured": {
+     "sum": 2105,
+     "n": 20000
+    },
+    "longevityDelta": {
+     "sum": 230040,
+     "n": 20000
+    },
+    "fastLoss": {
+     "sum": 0,
+     "n": 20000
+    },
+    "planChange": {
+     "sum": 13126,
+     "n": 20000
+    },
+    "rehabPhases": {
+     "sum": 23079,
+     "n": 19396
+    }
+   },
+   "performance": {
+    "people": {
+     "sum": 30000,
+     "n": 30000
+    },
+    "weightChangePct": {
+     "sum": 112939.39554657518,
+     "n": 30000
+    },
+    "reachedGoal": {
+     "sum": 19125,
+     "n": 30000
+    },
+    "activeAtW26": {
+     "sum": 13068,
+     "n": 30000
+    },
+    "lastActiveWeek": {
+     "sum": 1012367,
+     "n": 30000
+    },
+    "checkins": {
+     "sum": 845754,
+     "n": 30000
+    },
+    "kcalChanges": {
+     "sum": 143242,
+     "n": 30000
+    },
+    "dietBreaks": {
+     "sum": 23047,
+     "n": 30000
+    },
+    "careShown": {
+     "sum": 2249436,
+     "n": 30000
+    },
+    "careAnswered": {
+     "sum": 15771.17394060216,
+     "n": 29818
+    },
+    "injured": {
+     "sum": 5976,
+     "n": 30000
+    },
+    "longevityDelta": {
+     "sum": 399868,
+     "n": 30000
+    },
+    "fastLoss": {
+     "sum": 360,
+     "n": 30000
+    },
+    "planChange": {
+     "sum": 30000,
+     "n": 30000
+    },
+    "rehabPhases": {
+     "sum": 1833,
+     "n": 2883
+    },
+    "stalled": {
+     "sum": 603,
+     "n": 7501
+    }
+   }
+  },
+  "sport": {
+   "general": {
+    "people": {
+     "sum": 119999,
+     "n": 119999
+    },
+    "weightChangePct": {
+     "sum": 403344.36534594133,
+     "n": 119999
+    },
+    "reachedGoal": {
+     "sum": 74629,
+     "n": 119999
+    },
+    "activeAtW26": {
+     "sum": 52616,
+     "n": 119999
+    },
+    "lastActiveWeek": {
+     "sum": 4064646,
+     "n": 119999
+    },
+    "checkins": {
+     "sum": 3394993,
+     "n": 119999
+    },
+    "kcalChanges": {
+     "sum": 552283,
+     "n": 119999
+    },
+    "dietBreaks": {
+     "sum": 97787,
+     "n": 119999
+    },
+    "careShown": {
+     "sum": 9610076,
+     "n": 119999
+    },
+    "careAnswered": {
+     "sum": 63157.944300484385,
+     "n": 119332
+    },
+    "injured": {
+     "sum": 12125,
+     "n": 119999
+    },
+    "longevityDelta": {
+     "sum": 1561611,
+     "n": 119999
+    },
+    "fastLoss": {
+     "sum": 1254,
+     "n": 119999
+    },
+    "planChange": {
+     "sum": 84853,
+     "n": 119999
+    },
+    "stalled": {
+     "sum": 1248,
+     "n": 25002
+    },
+    "rehabPhases": {
+     "sum": 26300,
+     "n": 24292
+    }
+   },
+   "marathon": {
+    "people": {
+     "sum": 4286,
+     "n": 4286
+    },
+    "weightChangePct": {
+     "sum": 16652.329432209146,
+     "n": 4286
+    },
+    "reachedGoal": {
+     "sum": 2718,
+     "n": 4286
+    },
+    "activeAtW26": {
+     "sum": 1905,
+     "n": 4286
+    },
+    "lastActiveWeek": {
+     "sum": 144259,
+     "n": 4286
+    },
+    "checkins": {
+     "sum": 120677,
+     "n": 4286
+    },
+    "kcalChanges": {
+     "sum": 20646,
+     "n": 4286
+    },
+    "dietBreaks": {
+     "sum": 3555,
+     "n": 4286
+    },
+    "careShown": {
+     "sum": 321147,
+     "n": 4286
+    },
+    "careAnswered": {
+     "sum": 2255.95951252121,
+     "n": 4264
+    },
+    "injured": {
+     "sum": 855,
+     "n": 4286
+    },
+    "longevityDelta": {
+     "sum": 56794,
+     "n": 4286
+    },
+    "fastLoss": {
+     "sum": 51,
+     "n": 4286
+    },
+    "planChange": {
+     "sum": 4286,
+     "n": 4286
+    },
+    "stalled": {
+     "sum": 85,
+     "n": 1071
+    },
+    "rehabPhases": {
+     "sum": 284,
+     "n": 417
+    }
+   },
+   "cricket": {
+    "people": {
+     "sum": 4286,
+     "n": 4286
+    },
+    "weightChangePct": {
+     "sum": 15975.12020415254,
+     "n": 4286
+    },
+    "reachedGoal": {
+     "sum": 2742,
+     "n": 4286
+    },
+    "activeAtW26": {
+     "sum": 1912,
+     "n": 4286
+    },
+    "lastActiveWeek": {
+     "sum": 145126,
+     "n": 4286
+    },
+    "checkins": {
+     "sum": 121661,
+     "n": 4286
+    },
+    "kcalChanges": {
+     "sum": 20723,
+     "n": 4286
+    },
+    "dietBreaks": {
+     "sum": 3291,
+     "n": 4286
+    },
+    "careShown": {
+     "sum": 320841,
+     "n": 4286
+    },
+    "careAnswered": {
+     "sum": 2254.418917576,
+     "n": 4261
+    },
+    "injured": {
+     "sum": 846,
+     "n": 4286
+    },
+    "longevityDelta": {
+     "sum": 57812,
+     "n": 4286
+    },
+    "fastLoss": {
+     "sum": 59,
+     "n": 4286
+    },
+    "planChange": {
+     "sum": 4286,
+     "n": 4286
+    },
+    "rehabPhases": {
+     "sum": 283,
+     "n": 409
+    },
+    "stalled": {
+     "sum": 81,
+     "n": 1071
+    }
+   },
+   "football": {
+    "people": {
+     "sum": 4286,
+     "n": 4286
+    },
+    "weightChangePct": {
+     "sum": 16489.77005369536,
+     "n": 4286
+    },
+    "reachedGoal": {
+     "sum": 2746,
+     "n": 4286
+    },
+    "activeAtW26": {
+     "sum": 1925,
+     "n": 4286
+    },
+    "lastActiveWeek": {
+     "sum": 146588,
+     "n": 4286
+    },
+    "checkins": {
+     "sum": 122821,
+     "n": 4286
+    },
+    "kcalChanges": {
+     "sum": 20929,
+     "n": 4286
+    },
+    "dietBreaks": {
+     "sum": 3379,
+     "n": 4286
+    },
+    "careShown": {
+     "sum": 321195,
+     "n": 4286
+    },
+    "careAnswered": {
+     "sum": 2259.407443555137,
+     "n": 4257
+    },
+    "injured": {
+     "sum": 877,
+     "n": 4286
+    },
+    "longevityDelta": {
+     "sum": 58409,
+     "n": 4286
+    },
+    "fastLoss": {
+     "sum": 46,
+     "n": 4286
+    },
+    "planChange": {
+     "sum": 4286,
+     "n": 4286
+    },
+    "stalled": {
+     "sum": 87,
+     "n": 1072
+    },
+    "rehabPhases": {
+     "sum": 265,
+     "n": 437
+    }
+   },
+   "mma": {
+    "people": {
+     "sum": 4286,
+     "n": 4286
+    },
+    "weightChangePct": {
+     "sum": 15323.185858159615,
+     "n": 4286
+    },
+    "reachedGoal": {
+     "sum": 2750,
+     "n": 4286
+    },
+    "activeAtW26": {
+     "sum": 1872,
+     "n": 4286
+    },
+    "lastActiveWeek": {
+     "sum": 145594,
+     "n": 4286
+    },
+    "checkins": {
+     "sum": 121622,
+     "n": 4286
+    },
+    "kcalChanges": {
+     "sum": 20602,
+     "n": 4286
+    },
+    "dietBreaks": {
+     "sum": 3190,
+     "n": 4286
+    },
+    "careShown": {
+     "sum": 324990,
+     "n": 4286
+    },
+    "careAnswered": {
+     "sum": 2253.287523188715,
+     "n": 4264
+    },
+    "injured": {
+     "sum": 858,
+     "n": 4286
+    },
+    "longevityDelta": {
+     "sum": 57292,
+     "n": 4286
+    },
+    "fastLoss": {
+     "sum": 42,
+     "n": 4286
+    },
+    "planChange": {
+     "sum": 4286,
+     "n": 4286
+    },
+    "stalled": {
+     "sum": 81,
+     "n": 1072
+    },
+    "rehabPhases": {
+     "sum": 253,
+     "n": 414
+    }
+   },
+   "squash": {
+    "people": {
+     "sum": 4286,
+     "n": 4286
+    },
+    "weightChangePct": {
+     "sum": 16440.8267849737,
+     "n": 4286
+    },
+    "reachedGoal": {
+     "sum": 2739,
+     "n": 4286
+    },
+    "activeAtW26": {
+     "sum": 1827,
+     "n": 4286
+    },
+    "lastActiveWeek": {
+     "sum": 144781,
+     "n": 4286
+    },
+    "checkins": {
+     "sum": 120729,
+     "n": 4286
+    },
+    "kcalChanges": {
+     "sum": 20313,
+     "n": 4286
+    },
+    "dietBreaks": {
+     "sum": 3236,
+     "n": 4286
+    },
+    "careShown": {
+     "sum": 320677,
+     "n": 4286
+    },
+    "careAnswered": {
+     "sum": 2245.2817357382564,
+     "n": 4258
+    },
+    "injured": {
+     "sum": 833,
+     "n": 4286
+    },
+    "longevityDelta": {
+     "sum": 57211,
+     "n": 4286
+    },
+    "fastLoss": {
+     "sum": 54,
+     "n": 4286
+    },
+    "planChange": {
+     "sum": 4286,
+     "n": 4286
+    },
+    "stalled": {
+     "sum": 89,
+     "n": 1071
+    },
+    "rehabPhases": {
+     "sum": 248,
+     "n": 400
+    }
+   },
+   "hockey": {
+    "people": {
+     "sum": 4285,
+     "n": 4285
+    },
+    "weightChangePct": {
+     "sum": 16350.002644519878,
+     "n": 4285
+    },
+    "reachedGoal": {
+     "sum": 2714,
+     "n": 4285
+    },
+    "activeAtW26": {
+     "sum": 1778,
+     "n": 4285
+    },
+    "lastActiveWeek": {
+     "sum": 142325,
+     "n": 4285
+    },
+    "checkins": {
+     "sum": 118364,
+     "n": 4285
+    },
+    "kcalChanges": {
+     "sum": 19902,
+     "n": 4285
+    },
+    "dietBreaks": {
+     "sum": 3273,
+     "n": 4285
+    },
+    "careShown": {
+     "sum": 320498,
+     "n": 4285
+    },
+    "careAnswered": {
+     "sum": 2244.5864097080325,
+     "n": 4252
+    },
+    "injured": {
+     "sum": 872,
+     "n": 4285
+    },
+    "longevityDelta": {
+     "sum": 55862,
+     "n": 4285
+    },
+    "fastLoss": {
+     "sum": 52,
+     "n": 4285
+    },
+    "planChange": {
+     "sum": 4285,
+     "n": 4285
+    },
+    "stalled": {
+     "sum": 90,
+     "n": 1072
+    },
+    "rehabPhases": {
+     "sum": 245,
+     "n": 399
+    }
+   },
+   "hyrox": {
+    "people": {
+     "sum": 4285,
+     "n": 4285
+    },
+    "weightChangePct": {
+     "sum": 15708.160568865518,
+     "n": 4285
+    },
+    "reachedGoal": {
+     "sum": 2716,
+     "n": 4285
+    },
+    "activeAtW26": {
+     "sum": 1849,
+     "n": 4285
+    },
+    "lastActiveWeek": {
+     "sum": 143694,
+     "n": 4285
+    },
+    "checkins": {
+     "sum": 119880,
+     "n": 4285
+    },
+    "kcalChanges": {
+     "sum": 20127,
+     "n": 4285
+    },
+    "dietBreaks": {
+     "sum": 3123,
+     "n": 4285
+    },
+    "careShown": {
+     "sum": 320088,
+     "n": 4285
+    },
+    "careAnswered": {
+     "sum": 2258.2323983147753,
+     "n": 4262
+    },
+    "injured": {
+     "sum": 835,
+     "n": 4285
+    },
+    "longevityDelta": {
+     "sum": 56488,
+     "n": 4285
+    },
+    "fastLoss": {
+     "sum": 56,
+     "n": 4285
+    },
+    "planChange": {
+     "sum": 4285,
+     "n": 4285
+    },
+    "stalled": {
+     "sum": 90,
+     "n": 1072
+    },
+    "rehabPhases": {
+     "sum": 255,
+     "n": 407
+    }
+   }
+  },
+  "goal": {
+   "lose": {
+    "people": {
+     "sum": 32503,
+     "n": 32503
+    },
+    "weightChangePct": {
+     "sum": -140683.98043324111,
+     "n": 32503
+    },
+    "reachedGoal": {
+     "sum": 15663,
+     "n": 32503
+    },
+    "activeAtW26": {
+     "sum": 14262,
+     "n": 32503
+    },
+    "lastActiveWeek": {
+     "sum": 1101853,
+     "n": 32503
+    },
+    "checkins": {
+     "sum": 889013,
+     "n": 32503
+    },
+    "kcalChanges": {
+     "sum": 124270,
+     "n": 32503
+    },
+    "dietBreaks": {
+     "sum": 120834,
+     "n": 32503
+    },
+    "careShown": {
+     "sum": 2528926,
+     "n": 32503
+    },
+    "careAnswered": {
+     "sum": 17152.470580409914,
+     "n": 32313
+    },
+    "injured": {
+     "sum": 3994,
+     "n": 32503
+    },
+    "longevityDelta": {
+     "sum": 478139,
+     "n": 32503
+    },
+    "fastLoss": {
+     "sum": 1614,
+     "n": 32503
+    },
+    "planChange": {
+     "sum": 29595,
+     "n": 32503
+    },
+    "stalled": {
+     "sum": 1851,
+     "n": 32503
+    },
+    "rehabPhases": {
+     "sum": 1272,
+     "n": 1940
+    }
+   },
+   "gain": {
+    "people": {
+     "sum": 32500,
+     "n": 32500
+    },
+    "weightChangePct": {
+     "sum": 458684.7122784655,
+     "n": 32500
+    },
+    "reachedGoal": {
+     "sum": 31798,
+     "n": 32500
+    },
+    "activeAtW26": {
+     "sum": 14258,
+     "n": 32500
+    },
+    "lastActiveWeek": {
+     "sum": 1101945,
+     "n": 32500
+    },
+    "checkins": {
+     "sum": 929683,
+     "n": 32500
+    },
+    "kcalChanges": {
+     "sum": 194329,
+     "n": 32500
+    },
+    "dietBreaks": {
+     "sum": 0,
+     "n": 32500
+    },
+    "careShown": {
+     "sum": 2593521,
+     "n": 32500
+    },
+    "careAnswered": {
+     "sum": 17141.54442720989,
+     "n": 32327
+    },
+    "injured": {
+     "sum": 3981,
+     "n": 32500
+    },
+    "longevityDelta": {
+     "sum": 407424,
+     "n": 32500
+    },
+    "fastLoss": {
+     "sum": 0,
+     "n": 32500
+    },
+    "planChange": {
+     "sum": 25012,
+     "n": 32500
+    },
+    "rehabPhases": {
+     "sum": 1279,
+     "n": 1958
+    }
+   },
+   "maintain": {
+    "people": {
+     "sum": 32496,
+     "n": 32496
+    },
+    "weightChangePct": {
+     "sum": 33498.67710533988,
+     "n": 32496
+    },
+    "reachedGoal": {
+     "sum": 19395,
+     "n": 32496
+    },
+    "activeAtW26": {
+     "sum": 14315,
+     "n": 32496
+    },
+    "lastActiveWeek": {
+     "sum": 1103874,
+     "n": 32496
+    },
+    "checkins": {
+     "sum": 930507,
+     "n": 32496
+    },
+    "kcalChanges": {
+     "sum": 182828,
+     "n": 32496
+    },
+    "dietBreaks": {
+     "sum": 0,
+     "n": 32496
+    },
+    "careShown": {
+     "sum": 2584462,
+     "n": 32496
+    },
+    "careAnswered": {
+     "sum": 17054.505868285836,
+     "n": 32295
+    },
+    "injured": {
+     "sum": 3968,
+     "n": 32496
+    },
+    "longevityDelta": {
+     "sum": 425683,
+     "n": 32496
+    },
+    "fastLoss": {
+     "sum": 0,
+     "n": 32496
+    },
+    "planChange": {
+     "sum": 23528,
+     "n": 32496
+    },
+    "rehabPhases": {
+     "sum": 1238,
+     "n": 1933
+    }
+   },
+   "recomp": {
+    "people": {
+     "sum": 32500,
+     "n": 32500
+    },
+    "weightChangePct": {
+     "sum": 34326.2765852596,
+     "n": 32500
+    },
+    "reachedGoal": {
+     "sum": 19907,
+     "n": 32500
+    },
+    "activeAtW26": {
+     "sum": 14120,
+     "n": 32500
+    },
+    "lastActiveWeek": {
+     "sum": 1093328,
+     "n": 32500
+    },
+    "checkins": {
+     "sum": 920853,
+     "n": 32500
+    },
+    "kcalChanges": {
+     "sum": 175241,
+     "n": 32500
+    },
+    "dietBreaks": {
+     "sum": 0,
+     "n": 32500
+    },
+    "careShown": {
+     "sum": 2572856,
+     "n": 32500
+    },
+    "careAnswered": {
+     "sum": 17036.74159357357,
+     "n": 32317
+    },
+    "injured": {
+     "sum": 4053,
+     "n": 32500
+    },
+    "longevityDelta": {
+     "sum": 420193,
+     "n": 32500
+    },
+    "fastLoss": {
+     "sum": 0,
+     "n": 32500
+    },
+    "planChange": {
+     "sum": 23592,
+     "n": 32500
+    },
+    "rehabPhases": {
+     "sum": 1265,
+     "n": 1948
+    }
+   },
+   "rehab": {
+    "people": {
+     "sum": 20000,
+     "n": 20000
+    },
+    "weightChangePct": {
+     "sum": 130458.07535669323,
+     "n": 20000
+    },
+    "reachedGoal": {
+     "sum": 6991,
+     "n": 20000
+    },
+    "activeAtW26": {
+     "sum": 8729,
+     "n": 20000
+    },
+    "lastActiveWeek": {
+     "sum": 676013,
+     "n": 20000
+    },
+    "checkins": {
+     "sum": 570691,
+     "n": 20000
+    },
+    "kcalChanges": {
+     "sum": 18857,
+     "n": 20000
+    },
+    "dietBreaks": {
+     "sum": 0,
+     "n": 20000
+    },
+    "careShown": {
+     "sum": 1579747,
+     "n": 20000
+    },
+    "careAnswered": {
+     "sum": 10543.85577160707,
+     "n": 19898
+    },
+    "injured": {
+     "sum": 2105,
+     "n": 20000
+    },
+    "longevityDelta": {
+     "sum": 230040,
+     "n": 20000
+    },
+    "fastLoss": {
+     "sum": 0,
+     "n": 20000
+    },
+    "planChange": {
+     "sum": 13126,
+     "n": 20000
+    },
+    "rehabPhases": {
+     "sum": 23079,
+     "n": 19396
+    }
+   }
+  },
+  "stage": {
+   "female-cycle": {
+    "people": {
+     "sum": 49689,
+     "n": 49689
+    },
+    "weightChangePct": {
+     "sum": 176544.53933474445,
+     "n": 49689
+    },
+    "reachedGoal": {
+     "sum": 31141,
+     "n": 49689
+    },
+    "activeAtW26": {
+     "sum": 21807,
+     "n": 49689
+    },
+    "lastActiveWeek": {
+     "sum": 1689980,
+     "n": 49689
+    },
+    "checkins": {
+     "sum": 1411947,
+     "n": 49689
+    },
+    "kcalChanges": {
+     "sum": 265253,
+     "n": 49689
+    },
+    "dietBreaks": {
+     "sum": 42712,
+     "n": 49689
+    },
+    "careShown": {
+     "sum": 4024084,
+     "n": 49689
+    },
+    "careAnswered": {
+     "sum": 26236.317893383886,
+     "n": 49423
+    },
+    "injured": {
+     "sum": 5960,
+     "n": 49689
+    },
+    "longevityDelta": {
+     "sum": 653155,
+     "n": 49689
+    },
+    "fastLoss": {
+     "sum": 570,
+     "n": 49689
+    },
+    "planChange": {
+     "sum": 38142,
+     "n": 49689
+    },
+    "stalled": {
+     "sum": 610,
+     "n": 11271
+    },
+    "rehabPhases": {
+     "sum": 7329,
+     "n": 7491
+    }
+   },
+   "midlife": {
+    "people": {
+     "sum": 42307,
+     "n": 42307
+    },
+    "weightChangePct": {
+     "sum": 127229.54113563994,
+     "n": 42307
+    },
+    "reachedGoal": {
+     "sum": 27733,
+     "n": 42307
+    },
+    "activeAtW26": {
+     "sum": 18293,
+     "n": 42307
+    },
+    "lastActiveWeek": {
+     "sum": 1417404,
+     "n": 42307
+    },
+    "checkins": {
+     "sum": 1179251,
+     "n": 42307
+    },
+    "kcalChanges": {
+     "sum": 195944,
+     "n": 42307
+    },
+    "dietBreaks": {
+     "sum": 35546,
+     "n": 42307
+    },
+    "careShown": {
+     "sum": 3438777,
+     "n": 42307
+    },
+    "careAnswered": {
+     "sum": 21983.999555760427,
+     "n": 42076
+    },
+    "injured": {
+     "sum": 4889,
+     "n": 42307
+    },
+    "longevityDelta": {
+     "sum": 543933,
+     "n": 42307
+    },
+    "fastLoss": {
+     "sum": 319,
+     "n": 42307
+    },
+    "planChange": {
+     "sum": 31023,
+     "n": 42307
+    },
+    "stalled": {
+     "sum": 430,
+     "n": 9028
+    },
+    "rehabPhases": {
+     "sum": 6904,
+     "n": 6723
+    }
+   },
+   "pregnant": {
+    "people": {
+     "sum": 3003,
+     "n": 3003
+    },
+    "weightChangePct": {
+     "sum": 21357.06082544876,
+     "n": 3003
+    },
+    "reachedGoal": {
+     "sum": 1513,
+     "n": 3003
+    },
+    "activeAtW26": {
+     "sum": 1301,
+     "n": 3003
+    },
+    "lastActiveWeek": {
+     "sum": 101837,
+     "n": 3003
+    },
+    "checkins": {
+     "sum": 85952,
+     "n": 3003
+    },
+    "kcalChanges": {
+     "sum": 9358,
+     "n": 3003
+    },
+    "dietBreaks": {
+     "sum": 0,
+     "n": 3003
+    },
+    "careShown": {
+     "sum": 242569,
+     "n": 3003
+    },
+    "careAnswered": {
+     "sum": 1590.68454397349,
+     "n": 2986
+    },
+    "injured": {
+     "sum": 314,
+     "n": 3003
+    },
+    "longevityDelta": {
+     "sum": 37136,
+     "n": 3003
+    },
+    "fastLoss": {
+     "sum": 6,
+     "n": 3003
+    },
+    "planChange": {
+     "sum": 2331,
+     "n": 3003
+    },
+    "stalled": {
+     "sum": 178,
+     "n": 668
+    },
+    "rehabPhases": {
+     "sum": 503,
+     "n": 451
+    }
+   },
+   "male": {
+    "people": {
+     "sum": 55000,
+     "n": 55000
+    },
+    "weightChangePct": {
+     "sum": 191152.6195966832,
+     "n": 55000
+    },
+    "reachedGoal": {
+     "sum": 33367,
+     "n": 55000
+    },
+    "activeAtW26": {
+     "sum": 24283,
+     "n": 55000
+    },
+    "lastActiveWeek": {
+     "sum": 1867792,
+     "n": 55000
+    },
+    "checkins": {
+     "sum": 1563597,
+     "n": 55000
+    },
+    "kcalChanges": {
+     "sum": 224970,
+     "n": 55000
+    },
+    "dietBreaks": {
+     "sum": 42576,
+     "n": 55000
+    },
+    "careShown": {
+     "sum": 4154082,
+     "n": 55000
+    },
+    "careAnswered": {
+     "sum": 29118.116247968173,
+     "n": 54665
+    },
+    "injured": {
+     "sum": 6938,
+     "n": 55000
+    },
+    "longevityDelta": {
+     "sum": 727255,
+     "n": 55000
+    },
+    "fastLoss": {
+     "sum": 719,
+     "n": 55000
+    },
+    "planChange": {
+     "sum": 43357,
+     "n": 55000
+    },
+    "stalled": {
+     "sum": 633,
+     "n": 11536
+    },
+    "rehabPhases": {
+     "sum": 13397,
+     "n": 12510
+    }
+   }
+  },
+  "band": {
+   "18-29": {
+    "people": {
+     "sum": 35999,
+     "n": 35999
+    },
+    "weightChangePct": {
+     "sum": 127092.09415293142,
+     "n": 35999
+    },
+    "reachedGoal": {
+     "sum": 22068,
+     "n": 35999
+    },
+    "activeAtW26": {
+     "sum": 15974,
+     "n": 35999
+    },
+    "lastActiveWeek": {
+     "sum": 1232913,
+     "n": 35999
+    },
+    "checkins": {
+     "sum": 1033525,
+     "n": 35999
+    },
+    "kcalChanges": {
+     "sum": 178620,
+     "n": 35999
+    },
+    "dietBreaks": {
+     "sum": 30633,
+     "n": 35999
+    },
+    "careShown": {
+     "sum": 2860367,
+     "n": 35999
+    },
+    "careAnswered": {
+     "sum": 19234.24580413167,
+     "n": 35805
+    },
+    "injured": {
+     "sum": 4155,
+     "n": 35999
+    },
+    "longevityDelta": {
+     "sum": 482195,
+     "n": 35999
+    },
+    "fastLoss": {
+     "sum": 492,
+     "n": 35999
+    },
+    "planChange": {
+     "sum": 27604,
+     "n": 35999
+    },
+    "stalled": {
+     "sum": 374,
+     "n": 7903
+    },
+    "rehabPhases": {
+     "sum": 6946,
+     "n": 6649
+    }
+   },
+   "30-44": {
+    "people": {
+     "sum": 35999,
+     "n": 35999
+    },
+    "weightChangePct": {
+     "sum": 124660.24609946703,
+     "n": 35999
+    },
+    "reachedGoal": {
+     "sum": 22427,
+     "n": 35999
+    },
+    "activeAtW26": {
+     "sum": 15802,
+     "n": 35999
+    },
+    "lastActiveWeek": {
+     "sum": 1224152,
+     "n": 35999
+    },
+    "checkins": {
+     "sum": 1022677,
+     "n": 35999
+    },
+    "kcalChanges": {
+     "sum": 175170,
+     "n": 35999
+    },
+    "dietBreaks": {
+     "sum": 30261,
+     "n": 35999
+    },
+    "careShown": {
+     "sum": 2839830,
+     "n": 35999
+    },
+    "careAnswered": {
+     "sum": 18982.36038816864,
+     "n": 35782
+    },
+    "injured": {
+     "sum": 4181,
+     "n": 35999
+    },
+    "longevityDelta": {
+     "sum": 480109,
+     "n": 35999
+    },
+    "fastLoss": {
+     "sum": 419,
+     "n": 35999
+    },
+    "planChange": {
+     "sum": 27468,
+     "n": 35999
+    },
+    "stalled": {
+     "sum": 436,
+     "n": 7912
+    },
+    "rehabPhases": {
+     "sum": 6947,
+     "n": 6635
+    }
+   },
+   "45-59": {
+    "people": {
+     "sum": 36003,
+     "n": 36003
+    },
+    "weightChangePct": {
+     "sum": 104595.74587310082,
+     "n": 36003
+    },
+    "reachedGoal": {
+     "sum": 22728,
+     "n": 36003
+    },
+    "activeAtW26": {
+     "sum": 15649,
+     "n": 36003
+    },
+    "lastActiveWeek": {
+     "sum": 1208632,
+     "n": 36003
+    },
+    "checkins": {
+     "sum": 1007750,
+     "n": 36003
+    },
+    "kcalChanges": {
+     "sum": 163440,
+     "n": 36003
+    },
+    "dietBreaks": {
+     "sum": 31473,
+     "n": 36003
+    },
+    "careShown": {
+     "sum": 2808949,
+     "n": 36003
+    },
+    "careAnswered": {
+     "sum": 18810.735120949743,
+     "n": 35806
+    },
+    "injured": {
+     "sum": 4261,
+     "n": 36003
+    },
+    "longevityDelta": {
+     "sum": 468608,
+     "n": 36003
+    },
+    "fastLoss": {
+     "sum": 398,
+     "n": 36003
+    },
+    "planChange": {
+     "sum": 27059,
+     "n": 36003
+    },
+    "stalled": {
+     "sum": 358,
+     "n": 7912
+    },
+    "rehabPhases": {
+     "sum": 6921,
+     "n": 6647
+    }
+   },
+   "60+": {
+    "people": {
+     "sum": 35999,
+     "n": 35999
+    },
+    "weightChangePct": {
+     "sum": 114163.62785510595,
+     "n": 35999
+    },
+    "reachedGoal": {
+     "sum": 23487,
+     "n": 35999
+    },
+    "activeAtW26": {
+     "sum": 15628,
+     "n": 35999
+    },
+    "lastActiveWeek": {
+     "sum": 1208125,
+     "n": 35999
+    },
+    "checkins": {
+     "sum": 1005239,
+     "n": 35999
+    },
+    "kcalChanges": {
+     "sum": 157660,
+     "n": 35999
+    },
+    "dietBreaks": {
+     "sum": 28467,
+     "n": 35999
+    },
+    "careShown": {
+     "sum": 2901567,
+     "n": 35999
+    },
+    "careAnswered": {
+     "sum": 18752.51874045231,
+     "n": 35801
+    },
+    "injured": {
+     "sum": 4291,
+     "n": 35999
+    },
+    "longevityDelta": {
+     "sum": 456675,
+     "n": 35999
+    },
+    "fastLoss": {
+     "sum": 282,
+     "n": 35999
+    },
+    "planChange": {
+     "sum": 26723,
+     "n": 35999
+    },
+    "stalled": {
+     "sum": 349,
+     "n": 7259
+    },
+    "rehabPhases": {
+     "sum": 6945,
+     "n": 6662
+    }
+   },
+   "under18": {
+    "people": {
+     "sum": 5999,
+     "n": 5999
+    },
+    "weightChangePct": {
+     "sum": 45772.04691191152,
+     "n": 5999
+    },
+    "reachedGoal": {
+     "sum": 3044,
+     "n": 5999
+    },
+    "activeAtW26": {
+     "sum": 2631,
+     "n": 5999
+    },
+    "lastActiveWeek": {
+     "sum": 203191,
+     "n": 5999
+    },
+    "checkins": {
+     "sum": 171556,
+     "n": 5999
+    },
+    "kcalChanges": {
+     "sum": 20635,
+     "n": 5999
+    },
+    "dietBreaks": {
+     "sum": 0,
+     "n": 5999
+    },
+    "careShown": {
+     "sum": 448799,
+     "n": 5999
+    },
+    "careAnswered": {
+     "sum": 3149.258187383879,
+     "n": 5956
+    },
+    "injured": {
+     "sum": 1213,
+     "n": 5999
+    },
+    "longevityDelta": {
+     "sum": 73892,
+     "n": 5999
+    },
+    "fastLoss": {
+     "sum": 23,
+     "n": 5999
+    },
+    "planChange": {
+     "sum": 5999,
+     "n": 5999
+    },
+    "stalled": {
+     "sum": 334,
+     "n": 1517
+    },
+    "rehabPhases": {
+     "sum": 374,
+     "n": 582
+    }
+   }
+  },
+  "mood": {
+   "motivated": {
+    "people": {
+     "sum": 37503,
+     "n": 37503
+    },
+    "weightChangePct": {
+     "sum": 2237.6107853042076,
+     "n": 37503
+    },
+    "reachedGoal": {
+     "sum": 27045,
+     "n": 37503
+    },
+    "activeAtW26": {
+     "sum": 24884,
+     "n": 37503
+    },
+    "lastActiveWeek": {
+     "sum": 1758666,
+     "n": 37503
+    },
+    "checkins": {
+     "sum": 1655692,
+     "n": 37503
+    },
+    "kcalChanges": {
+     "sum": 322574,
+     "n": 37503
+    },
+    "dietBreaks": {
+     "sum": 57876,
+     "n": 37503
+    },
+    "careShown": {
+     "sum": 2705772,
+     "n": 37503
+    },
+    "careAnswered": {
+     "sum": 31746.443423883717,
+     "n": 37322
+    },
+    "injured": {
+     "sum": 4447,
+     "n": 37503
+    },
+    "longevityDelta": {
+     "sum": 981333,
+     "n": 37503
+    },
+    "fastLoss": {
+     "sum": 581,
+     "n": 37503
+    },
+    "planChange": {
+     "sum": 32715,
+     "n": 37503
+    },
+    "stalled": {
+     "sum": 302,
+     "n": 8186
+    },
+    "rehabPhases": {
+     "sum": 8145,
+     "n": 6805
+    }
+   },
+   "normal": {
+    "people": {
+     "sum": 37498,
+     "n": 37498
+    },
+    "weightChangePct": {
+     "sum": 91869.1083176527,
+     "n": 37498
+    },
+    "reachedGoal": {
+     "sum": 26242,
+     "n": 37498
+    },
+    "activeAtW26": {
+     "sum": 14616,
+     "n": 37498
+    },
+    "lastActiveWeek": {
+     "sum": 1422144,
+     "n": 37498
+    },
+    "checkins": {
+     "sum": 1242906,
+     "n": 37498
+    },
+    "kcalChanges": {
+     "sum": 224890,
+     "n": 37498
+    },
+    "dietBreaks": {
+     "sum": 33392,
+     "n": 37498
+    },
+    "careShown": {
+     "sum": 2056263,
+     "n": 37498
+    },
+    "careAnswered": {
+     "sum": 22537.71010803386,
+     "n": 37328
+    },
+    "injured": {
+     "sum": 4587,
+     "n": 37498
+    },
+    "longevityDelta": {
+     "sum": 692599,
+     "n": 37498
+    },
+    "fastLoss": {
+     "sum": 383,
+     "n": 37498
+    },
+    "planChange": {
+     "sum": 31919,
+     "n": 37498
+    },
+    "stalled": {
+     "sum": 343,
+     "n": 8189
+    },
+    "rehabPhases": {
+     "sum": 7615,
+     "n": 6840
+    }
+   },
+   "demotivated": {
+    "people": {
+     "sum": 37499,
+     "n": 37499
+    },
+    "weightChangePct": {
+     "sum": 209397.9417084683,
+     "n": 37499
+    },
+    "reachedGoal": {
+     "sum": 19631,
+     "n": 37499
+    },
+    "activeAtW26": {
+     "sum": 13080,
+     "n": 37499
+    },
+    "lastActiveWeek": {
+     "sum": 996042,
+     "n": 37499
+    },
+    "checkins": {
+     "sum": 742923,
+     "n": 37499
+    },
+    "kcalChanges": {
+     "sum": 90488,
+     "n": 37499
+    },
+    "dietBreaks": {
+     "sum": 16255,
+     "n": 37499
+    },
+    "careShown": {
+     "sum": 1999594,
+     "n": 37499
+    },
+    "careAnswered": {
+     "sum": 13426.459432482503,
+     "n": 37171
+    },
+    "injured": {
+     "sum": 4503,
+     "n": 37499
+    },
+    "longevityDelta": {
+     "sum": 194328,
+     "n": 37499
+    },
+    "fastLoss": {
+     "sum": 349,
+     "n": 37499
+    },
+    "planChange": {
+     "sum": 27429,
+     "n": 37499
+    },
+    "rehabPhases": {
+     "sum": 6726,
+     "n": 6725
+    },
+    "stalled": {
+     "sum": 613,
+     "n": 8183
+    }
+   },
+   "struggling": {
+    "people": {
+     "sum": 37499,
+     "n": 37499
+    },
+    "weightChangePct": {
+     "sum": 212779.1000810915,
+     "n": 37499
+    },
+    "reachedGoal": {
+     "sum": 20836,
+     "n": 37499
+    },
+    "activeAtW26": {
+     "sum": 13104,
+     "n": 37499
+    },
+    "lastActiveWeek": {
+     "sum": 900161,
+     "n": 37499
+    },
+    "checkins": {
+     "sum": 599226,
+     "n": 37499
+    },
+    "kcalChanges": {
+     "sum": 57573,
+     "n": 37499
+    },
+    "dietBreaks": {
+     "sum": 13311,
+     "n": 37499
+    },
+    "careShown": {
+     "sum": 5097883,
+     "n": 37499
+    },
+    "careAnswered": {
+     "sum": 11218.505276685974,
+     "n": 37329
+    },
+    "injured": {
+     "sum": 4564,
+     "n": 37499
+    },
+    "longevityDelta": {
+     "sum": 93219,
+     "n": 37499
+    },
+    "fastLoss": {
+     "sum": 301,
+     "n": 37499
+    },
+    "planChange": {
+     "sum": 22790,
+     "n": 37499
+    },
+    "stalled": {
+     "sum": 593,
+     "n": 7945
+    },
+    "rehabPhases": {
+     "sum": 5647,
+     "n": 6805
+    }
+   }
+  }
+ },
+ "totals": {
+  "Muhammad: event": 231278,
+  "Check-in reminder: more": 1072194,
+  "Hunger: food eased by 100 kcal": 42075,
+  "Muhammad: normal": 462993,
+  "Check-in: fast": 262809,
+  "Check-in: settle": 706739,
+  "Check-in: progress": 550470,
+  "cycle: no range": 265456,
+  "Muhammad: pain": 241886,
+  "Check-in: ramadan": 457670,
+  "cycle: range given": 164998,
+  "cycle regular: given": 124941,
+  "cycle: inside range": 117107,
+  "cycle regular: inside": 98097,
+  "Muhammad: low": 288067,
+  "Diet breaks (check-in)": 39140,
+  "Check-in: on-break": 70726,
+  "Check-in reminder: weigh": 2639821,
+  "Check-in: check": 2648,
+  "Posture scans": 74892,
+  "Posture routines given": 57866,
+  "Check-in: stalled": 54566,
+  "Muhammad: redflag": 3483,
+  "Check-in: drift-down": 295072,
+  "Diet breaks (BMI 30+ planned)": 81696,
+  "Check-in: drift-up": 793307,
+  "Check-in: steady": 875537,
+  "Rehab plans started": 28035,
+  "Rehab pain lights: amber": 74186,
+  "Rehab pain lights: green": 2025698,
+  "Rehab pain lights: red": 98161,
+  "Rehab phases passed": 28133,
+  "Blood panels uploaded": 157286,
+  "Dosed supplement cards (adults with nothing declared)": 546046,
+  "Food-first supplement cards": 1254174,
+  "Check-in: gaining": 19211,
+  "People with a low vitamin D result": 86401,
+  "People with a low B12 result": 31159,
+  "Check-in: slow": 109427,
+  "People with a low ferritin result (plan left unchanged)": 31631,
+  "Posture scans that suggest a physio": 5785,
+  "Thyroid medicine with a binding supplement": 14226,
+  "Supplement note: medThyroid": 14226,
+  "cycle irregular: given": 40057,
+  "Muhammad: crisis": 14395,
+  "Supplement note: medPotassium": 10565,
+  "cycle irregular: inside": 19010,
+  "Supplement note: medUnknown": 19591,
+  "Supplement note: medSugar": 14155,
+  "Check-in: rough-week": 42608,
+  "Supplement note: ironCalcium": 14144,
+  "Rehab safety questions that sent someone to a doctor": 860,
+  "MMA fight camps asked for": 2580,
+  "MMA fight camps planned": 2067,
+  "MMA fight camps refused (not reachable or under 18)": 513
+ },
+ "stories": [],
+ "pers": {
+  "m1m6": [
+   30022.499999998392,
+   149999
+  ],
+  "twins": [
+   30350.16666666807,
+   144788
+  ],
+  "twinsSame": 11514
+ },
+ "ms": 2738584,
+ "n": 150000,
+ "js": "/Users/qaiserkhan/shredbyqk/.claude/worktrees/qk-health-update/js",
+ "days": 365,
+ "mix": "qk150"
+}

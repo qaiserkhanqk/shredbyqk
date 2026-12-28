@@ -28,4 +28,22 @@ check('Bulgarian split squat, 5 good reps (back foot on a bench): 5 counted', en
 const top = ex.metrics(pose(TOP), 'side');
 check('front knee is the one judged at the top (~170°, not the bent back knee)', top.knee > 160, top.knee);
 check('standing height uses the foot on the floor', top.standH > 1.4, top.standH);
+check('good reps: the front-shin check does not fire', !eng.faultTally.lu_front_shin, JSON.stringify(eng.faultTally));
+// QK, 2026-12-09: front foot too close to the bench. The front ankle is 65 px nearer the bench, so at the bottom the
+// shin leans about 38° forward and the knee is well past the toes. The rep still counts, and the knee is flagged.
+{
+  const TOP2 = { ...TOP, fk: [350, 720], fa: [330, 900] }, BOT2 = { ...BOT, fk: [485, 705], fa: [330, 900] };
+  const e2 = new RepEngine(ex, 'side'); let t2 = 0;
+  const run2 = (a, b, n) => { for (let i = 0; i < n; i++) e2.update(ex.metrics(pose(mix(a, b, i / (n - 1 || 1))), 'side'), t2 += 33); };
+  run2(TOP2, TOP2, 25);
+  for (let r = 0; r < 4; r++) { run2(TOP2, BOT2, 30); run2(BOT2, BOT2, 6); run2(BOT2, TOP2, 30); run2(TOP2, TOP2, 12); }
+  run2(TOP2, TOP2, 20); // time at the top for the last rep to be judged
+  const b2 = ex.metrics(pose(BOT2), 'side');
+  check('front foot too close: front shin measured leaning forward past 35°, knee past the toes', b2.shinFwd > 35 && b2.kneePastToe > 0.25, `${b2.shinFwd?.toFixed(1)}° ${b2.kneePastToe?.toFixed(2)}`);
+  check('front foot too close: reps still counted and the knee flagged on every rep', e2.reps === 4 && e2.faultTally.lu_front_shin === 4, `reps ${e2.reps} tally ${JSON.stringify(e2.faultTally)}`);
+  const good = ex.metrics(pose(BOT), 'side');
+  check('good bottom: front shin near vertical (under 20°)', good.shinFwd != null && good.shinFwd < 20, good.shinFwd);
+  const lunge = exFor('lunge') || exFor('walking_lunge');
+  check('the front-shin check is only for split squats, not ordinary lunges', !lunge || !new RepEngine(lunge, 'side').rules(lunge.bottom || []).some(r => r.id === 'lu_front_shin'));
+}
 console.log(fails ? `${fails} FAILED` : 'splitsquat: all pass'); if (fails) process.exit(1);

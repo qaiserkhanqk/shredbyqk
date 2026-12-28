@@ -82,11 +82,14 @@ const journeyLine = j => (j.from ? `from ${j.from} to ${j.to}` : j.name);
  * Returns null when there are no steps yet.
  */
 export function walkSummary(store, heightCm, now = Date.now(), body = {}) {
+  // Only days from the day they joined (QK, 2026-12-13: "it says I walked a half marathon and my steps are hardly
+  // 150"): Apple Health hands over older days too, and those were counted as walked "with Shred".
+  if (body.since > 0) { const d = new Date(body.since), from = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; store = Object.fromEntries(Object.entries(store || {}).filter(([k]) => k >= from)); }
   const t = stepTotals(store, now); if (!t.lifetime) return null;
   const km = kmFromSteps(t.lifetime, heightCm), monthKm = kmFromSteps(t.month, heightCm), todayKm = kmFromSteps(t.today, heightCm);
   const pr = journeyProgress(km), last = pr.done[pr.done.length - 1];
   const headline = pr.laps >= 2 ? `You've walked ${journeyLine(pr.last)} ${pr.laps} times over`
-    : last ? `You've walked ${last.from ? `the distance ${journeyLine(last)}` : last.name}` : `${kmTxt(km)} km walked so far`;
+    : last ? `You've walked ${last.from ? `the distance ${journeyLine(last)}` : last.name} in total since you joined` : `About ${kmTxt(km)} km walked since you joined`;
   const nextLine = pr.next ? `${pr.pct}% of the way ${journeyLine(pr.next)} · ${kmTxt(pr.leftKm)} km to go` : null;
   const before = kmFromSteps(t.lifetime - t.today, heightCm);
   return {

@@ -11,7 +11,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   const b = await launch(), errs = [];
   const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html'; const f = path.join(ROOT, p);
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); };
-  const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c.route('https://shred.local/**', serve);
+  const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c.addInitScript(() => { try { localStorage.setItem('qk_openfolds', '1'); } catch {} }); await c.route('https://shred.local/**', serve);
   await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
   const p = await c.newPage(); p.on('pageerror', e => errs.push('app: ' + e.message)); p.on('dialog', d => d.accept());
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await finishSignUp(p); await p.waitForTimeout(500);
@@ -76,6 +76,12 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   check('105 g logged: ticked by the app from your food log', /105 of 100 g logged today · ticked by the app from your food log/.test(await proteinText()) && await p.evaluate(() => { const S = window.__shred.S, d = new Date(), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return Object.values(S.habits.log[k] || {}).includes('food'); }), await proteinText());
   const banned = /accurate|validated|approved|unlock|elevate|revolutionis|game-changer/i;
   check('no banned words on Home habits or the dashboard summary', !banned.test(await text(p, '#habitsCard')) && !banned.test(await text(q, '#cdWeekList')));
+  // Travel pause (review 12 Dec 2026): earlier days kept, streak waits, no reminders; resume ends it.
+  await p.evaluate(() => document.querySelector('#hbPause')?.click()); await p.waitForTimeout(300);
+  const pz = await p.evaluate(() => ({ pauses: window.__shred.S.habits?.pauses, label: document.querySelector('#hbPause')?.textContent }));
+  check('Pause (travel, ill) saves a pause from today and the button offers resume', pz.pauses?.length === 1 && /resume/i.test(pz.label), JSON.stringify(pz));
+  await p.evaluate(() => document.querySelector('#hbPause')?.click()); await p.waitForTimeout(300);
+  check('Resume on the same day removes the pause', await p.evaluate(() => !(window.__shred.S.habits?.pauses || []).length));
   check('no page errors', !errs.length, errs.join(' | '));
   await b.close();
   console.log(fails ? `${fails} of ${count} FAILED` : `habits-ui: all ${count} pass`);

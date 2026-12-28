@@ -7,14 +7,18 @@
 //   - Side effects carry the strength of their evidence; the app does not claim fast loss is regained faster
 //     (Purcell 2014 found the same regain after fast and slow loss).
 // Pure, unit tested (tests/goalweight.test.mjs).
+import { sizeLevel, underRange } from './whtr.js';
 const KCAL_PER_KG = 7700; // energy in 1 kg of body fat: a planning rule, not a promise (Hall 2008)
 const r1 = v => Math.round(v * 10) / 10;
 
-/** Band edges, as % of starting weight a week, by starting BMI. `capKg` is the most kg a week before the next band. */
+/** Band edges, as % of starting weight a week, by the size step the person starts at (js/whtr.js sizeLevel).
+ * 23 Dec 2026: with a current waist on file the steps are a waist under 0.5 of height, 0.5 to 0.59, and 0.6 or more
+ * [J] (docs/clinical-review/body-measure.md). With none, the old weight-for-height lines (25 and 30) stay as a silent
+ * fallback. `sustainableKg` is the most kg a week in the steady band. */
 export const BANDS = Object.freeze([
-  { upTo: 25, sustainable: 0.7, aggressive: 1.0 },
-  { upTo: 30, sustainable: 1.0, aggressive: 1.5, sustainableKg: 1.0 },
-  { upTo: Infinity, sustainable: 1.0, aggressive: 1.5 },
+  { level: 'under', sustainable: 0.7, aggressive: 1.0 },
+  { level: 'mid', sustainable: 1.0, aggressive: 1.5, sustainableKg: 1.0 },
+  { level: 'high', sustainable: 1.0, aggressive: 1.5 },
 ]);
 export const MAX_KG_WEEK = 1.5;     // above this, at any size: only with medical supervision
 export const SUPERVISED_KCAL = 800; // a plan that needs less food than this a day is a medically supervised diet
@@ -35,31 +39,32 @@ export const EFFECTS = Object.freeze({
   ],
 });
 
-const bandFor = bmi => BANDS.find(b => bmi < b.upTo);
-/** The fastest pace (kg a week) that is still inside a band for this person. */
-export function paceLimit(kg, bmi, band = 'sustainable') {
-  const b = bandFor(bmi), pct = b[band] ?? b.aggressive;
+const bandFor = level => BANDS.find(b => b.level === level) || BANDS[1]; // nothing known (no height): the middle step, as before
+/** The fastest pace (kg a week) that is still inside a band for this person. level: 'under' | 'mid' | 'high'. */
+export function paceLimit(kg, level, band = 'sustainable') {
+  const b = bandFor(level), pct = b[band] ?? b.aggressive;
   let lim = kg * pct / 100;
   if (band === 'sustainable' && b.sustainableKg) lim = Math.min(lim, b.sustainableKg);
   return Math.min(lim, MAX_KG_WEEK);
 }
 
 /**
- * @param o { kg, heightCm, sex, targetKg, days, tdee, floor }   tdee = daily burn, floor = lowest food the app will set
+ * @param o { kg, heightCm, sex, targetKg, days, tdee, floor, waistCm?, waistAt?, now? }   tdee = daily burn, floor = lowest food the app will set
  * @returns the pace, its band, what to expect, the calories it needs, and realistic alternatives
  */
 export function assess(o) {
   const kg = +o.kg, target = +o.targetKg, days = Math.max(1, Math.round(+o.days || 0));
   if (!(kg > 0) || !(target > 0)) return null;
-  const hM = +o.heightCm / 100, bmi = hM > 0 ? kg / (hM * hM) : null, change = r1(target - kg), dir = change < 0 ? 'lose' : change > 0 ? 'gain' : 'hold';
+  const size = sizeLevel({ heightCm: o.heightCm, weightKg: kg, waistCm: o.waistCm, waistAt: o.waistAt }, o.now).level, change = r1(target - kg), dir = change < 0 ? 'lose' : change > 0 ? 'gain' : 'hold';
   const weeks = days / 7, perWeekKg = r1(Math.abs(change) / weeks), perWeekPct = r1(Math.abs(change) / weeks / kg * 100);
-  const base = { dir, kg, targetKg: target, change, days, weeks: r1(weeks), perWeekKg, perWeekPct, bmi: bmi ? r1(bmi) : null };
+  const base = { dir, kg, targetKg: target, change, days, weeks: r1(weeks), perWeekKg, perWeekPct, size };
   if (dir === 'hold') return { ...base, band: 'sustainable', effects: [], notes: ['You are already at that weight.'] };
   if (dir === 'gain') return { ...base, band: 'unrated', effects: [], kcalChange: Math.round(Math.abs(change) * KCAL_PER_KG / days),
     notes: ['The app has no evidence table for how fast to gain yet. A slow gain with training puts on less fat than a fast one.'] };
   const notes = [];
-  if (bmi != null && target / (hM * hM) < 18.5) notes.push(`${target} kg would put you under the healthy weight range for your height. Talk to a doctor before aiming that low.`);
-  const sus = paceLimit(kg, bmi ?? 27, 'sustainable'), agg = paceLimit(kg, bmi ?? 27, 'aggressive');
+  // The too-light check is a safety check a waist cannot replace: kept, on weight for height (js/whtr.js underRange).
+  if (underRange({ heightCm: o.heightCm }, target)) notes.push(`${target} kg would put you under the healthy weight range for your height. Talk to a doctor before aiming that low.`);
+  const sus = paceLimit(kg, size, 'sustainable'), agg = paceLimit(kg, size, 'aggressive');
   // Judged on the exact pace, with a small tolerance so a goal that rounds to the band edge (0.7%, 1.0%) counts as inside it.
   const rawKg = Math.abs(change) / weeks, tol = kg * 0.0005;
   // The tolerance never carries a pace past the absolute cap: anything that shows as more than 1.5 kg a week is supervised, at any size.

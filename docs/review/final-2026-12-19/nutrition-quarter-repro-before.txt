@@ -1,0 +1,11 @@
+ok   shared plate asks "Is all of this yours?"
+FAIL one serving × "A quarter" reads ¼ katori, not ½  — Chicken karahi½ katori (≈120 g) · home (guess)
+      −223+
+      ✕
+      
+      
+FAIL logged at 0.25 servings  — [{"id":"n0hlhlgp","name":"Chicken karahi","servings":0.5,"grams":null,"kcal":223.02499999999998,"protein":14.0525,"label":"½ katori (≈120 g) · home","day":"2026-12-16"}]
+FAIL quarter of the serving: kcal and protein are exactly a quarter  — {"L":[{"id":"n0hlhlgp","name":"Chicken karahi","servings":0.5,"grams":null,"kcal":223.02499999999998,"protein":14.0525,"label":"½ katori (≈120 g) · home","day":"2026-12-16"}],"one":{"kcal":446.04999999999995,"protein":28.105}}
+ok   no page errors
+
+2 passed, 3 failed

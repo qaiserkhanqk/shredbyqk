@@ -9,6 +9,7 @@ const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } 
 const ago = iso => { const m = Math.round((Date.now() - Date.parse(iso)) / 60e3); return m < 1 ? 'now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 
 let X; // { state, cloud, toast, select(id) }
+let replyKey = null; // { id, body, key } of a reply whose send failed (see ccSend)
 const C = { rows: [], off: new Set(), cfg: { name: DEFAULT_NAME, on: true, style: '' } };
 const byClient = id => C.rows.filter(r => r.client_id === id);
 const nameOf = id => X.state.cards.find(c => c.id === id)?.name || 'Client';
@@ -21,13 +22,15 @@ function demoRows(now = Date.now()) {
   const t = m => new Date(now - m * 60e3).toISOString(), R = (client_id, sender, body, mins, extra = {}) => ({ id: `${client_id}-${mins}-${sender}`, client_id, sender, body, created_at: t(mins), ...extra });
   const mine = (store.get(DEMO_CHAT) || []).map((r, i) => ({ ...r, id: `local-${i}`, client_id: LOCAL_ID }));
   return [
-    R('d1', 'client', 'Bhai kal shaadi hai, kya khaun?', 190), R('d1', 'assistant', 'Shaadi pe tension nahi Sara! Pehle salad aur 2 boti tikka lo, phir ek roti ke saath qorma. Mithai ek piece, bas. Agle din normal plan pe wapas.', 189),
+    R('d1', 'client', 'Bhai kal shaadi hai, kya khaun?', 190), R('d1', 'assistant', 'Shaadi par tension na lijiye, Sara! Pehle salad aur 2 boti tikka lijiye, phir ek roti ke saath qorma. Mithai ek piece, bas. Agle din wapas normal plan par.', 189),
     R('d4', 'client', 'My knee hurts when I squat since Tuesday', 70, { flagged: 'Pain or injury' }), R('d4', 'assistant', "QK will reply to you himself. I've forwarded your message to him. Until then, please don't train through it: skip anything that hurts.", 70),
     R('d3', 'client', 'How much protein should I eat?', 25), R('d3', 'assistant', "Your target is about 120 g a day, Lena. Easiest win: 2 eggs at breakfast and a katori of daal or chicken with lunch and dinner.", 25),
     ...mine,
   ];
 }
 
+/** Messages handed to the coach and not yet marked handled, per client: { id: { n, topic } } (js/coach-triage.js, 22 Dec 2026). */
+export function waitingByClient() { const out = {}; for (const r of C.rows) if (open(r)) { const w = (out[r.client_id] ||= { n: 0, topic: '' }); w.n++; if (!w.topic && typeof r.flagged === 'string') w.topic = r.flagged; } return out; }
 export async function loadChats() {
   const S = X.state;
   if (S.demo) { C.rows = demoRows(); C.off = new Set(store.get('qk_demo_assistant_off') || []); C.cfg = { ...C.cfg, ...(store.get('qk_demo_assistant') || {}) }; }
@@ -94,7 +97,7 @@ export function initCoachChat(x) {
     const body = $('#ccReply').value.trim(); if (!body) return X.toast('Write a reply first.');
     const row = { id: 'me' + Date.now(), client_id: id, sender: 'coach', body, created_at: new Date().toISOString() };
     try {
-      if (!X.state.demo) await X.cloud.reply(id, body);
+      if (!X.state.demo) { replyKey = replyKey && replyKey.id === id && replyKey.body === body ? replyKey : { id, body, key: row.id }; await X.cloud.reply(id, body, replyKey.key); replyKey = null; } // same key on a retry: one copy on the server (23 Dec 2026)
     } catch (err) { return X.toast(`Couldn't send: ${err.message}`); }
     // Replying to a conversation deals with what was waiting in it.
     const waiting = byClient(id).filter(open);

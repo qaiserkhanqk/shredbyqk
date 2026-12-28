@@ -1,0 +1,2 @@
+# BLANK TEMPLATE (Appendix A.7) - NOT observed data. Physical validation: NOT RUN - no physical data. Pseudonyms only; a withheld value stays blank and needs a reason.
+trial_system,first_try_success,time_setup_s,taps,retakes,upload_processing_s_warm_cold,time_to_actionable_output_s,crash_hang,heat_battery,network_mb,cost_per_attempt_usd,user_comprehension_0_5,perceived_ease_1_7,would_reuse,reviewer_note

@@ -56,8 +56,11 @@ export const needsTuning = acc => (acc?.cues || []).filter(c => c.n >= 5 && c.wr
  * ex (optional): the exercise. An upper-body exercise (needsLegs false: curl, press, raise…) only needs head to hips in
  * the picture, so it isn't told to fit the feet in (audit 2026-12-06). Without ex, head and feet are needed as before.
  */
-export function setupCheck({ px, w, h, view, wantView, fps, ex = null }) {
+export function setupCheck({ px, w, h, view, wantView, fps, ex = null, light = null }) {
   const issues = [], legs = !ex || needsLegs(ex);
+  // Light first (22 Dec 2026, one-phone brief §6; js/camrelease.js frameLight, a [J] threshold): in a dark room the other
+  // checks are unreliable, so this is the one thing said.
+  if (light?.issue === 'dark') issues.push({ id: 'dark', say: 'It is too dark for the camera to follow you. Turn on a light or face a window, then start again.' });
   if (wantView && wantView !== 'either' && view && view !== wantView) issues.push({ id: 'view', say: wantView === 'side' ? 'Turn side-on to the camera.' : 'Face the camera.' });
   const ys = (legs ? [0, 27, 28] : [0, 23, 24]).map(i => px[i]?.y).filter(Number.isFinite);
   const xs = (legs ? [11, 12, 23, 24, 27, 28] : [11, 12, 23, 24]).map(i => px[i]?.x).filter(Number.isFinite);

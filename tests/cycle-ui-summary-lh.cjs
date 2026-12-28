@@ -16,10 +16,10 @@ const has = async (p, sel) => (await p.$(sel)) !== null;
   async function open(flags) {
     const c = await b.newContext({ serviceWorkers: 'block', acceptDownloads: true }); await c.route('https://shred.local/**', serve);
     const offsite = []; c.on('request', r => { if (!r.url().startsWith('https://shred.local/')) offsite.push(r.url()); });
-    await c.addInitScript(f => localStorage.setItem('shred_flags_v1', JSON.stringify(f)), flags);
+    await c.addInitScript(f => localStorage.setItem('shred_flags_v2', JSON.stringify(f)), flags);
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     const go = async () => { await p.goto('https://shred.local/'); await openCycle(p); await p.waitForTimeout(700); };
-    await go(); await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(500);
+    await go(); await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(500); await p.evaluate(() => document.querySelector('[data-act=researchYes]')?.click()); await p.waitForTimeout(400); /* 21 Dec 2026 (QK 4.7 brief B1-2): research features now also need her own research permission, apart from tracking consent; granted here through the Cycle settings button */
     await p.evaluate(async (d) => { // three synthetic cycles of 30 days, one open period, a few pain logs
       const S = await import('/js/cycle/store.js'), M = await import('/js/cycle/model.js'), D = await import('/js/cycle/dates.js');
       const repo = await S.openCycleRepo({ storage: S.indexedDbStorage(), keys: S.indexedDbKeys(), userId: localStorage.getItem('shred_cycle_uid') });
@@ -37,7 +37,8 @@ const has = async (p, sel) => (await p.$(sel)) !== null;
 
   /* ---- Doctor summary (cycle tracking on, nothing else) ---- */
   {
-    const { c, p, offsite } = await open({ cycleTracking: true });
+    // 18 Dec 2026, deliberate change: QK switched every feature on, so the "off" path is now switched off explicitly here.
+    const { c, p, offsite } = await open({ cycleTracking: true, lhTests: false });
     check('S1 a "summary for a doctor" button is offered', await has(p, '[data-act=summary]'));
     check('S1 no summary is shown until the person asks', !(await has(p, '#cySummary')));
     if (await has(p, '[data-act=summary]')) {

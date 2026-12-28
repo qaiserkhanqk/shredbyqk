@@ -5,6 +5,7 @@
 //  2. In-app: when the app is open (or opened) on a training day, a notification with today's actual plan.
 // Real push notifications with the plan, when the app is closed, need the coach server (dashboard work).
 
+import { notifyLevel } from './signals.js';
 const DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 const pad = n => String(n).padStart(2, '0');
 const esc = s => String(s).replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');
@@ -40,12 +41,24 @@ export function icsFor(plan, { name = '', url = '', now = Date.now(), alarmMin =
 }
 
 /** Is today a training day that hasn't been trained yet, and is it time for the reminder? */
-export function dueToday(plan, { now = Date.now(), trainedToday = false, notifiedOn = '' } = {}) {
+// skip(date) (18 Dec 2026, V300 audit, Phase 1): true when js/activity-gate.js says no training may be suggested
+// that day (a paused rehab programme, an ill day, a hold, a pause). No reminder is shown or scheduled then.
+export function dueToday(plan, { now = Date.now(), trainedToday = false, notifiedOn = '', skip = null, hold = null } = {}) {
   const d = new Date(now), key = d.toDateString();
   if (!plan?.days?.includes(d.getDay()) || trainedToday || notifiedOn === key) return false;
-  const [h, m] = (plan.time || '00:00').split(':').map(Number);
-  return d.getHours() * 60 + d.getMinutes() >= h * 60 + (m || 0) - 60; // from an hour before the planned time
+  if (typeof skip === 'function' && skip(d)) return false;
+  if (typeof hold === 'function' && hold(+now)) return false; // inside a prayer or iftar window she asked the app to keep clear (faithWindows below); the alert shows once it has passed
+  const [h, m] = (plan.time || '00:00').split(':').map(Number), nowMin = d.getHours() * 60 + d.getMinutes(), planMin = h * 60 + (m || 0);
+  // 23 Dec 2026 (Codex regression brief, Phase 6): the alert has an end and keeps the quiet hours the scheduled
+  // reminders already keep. It was due from an hour before the planned time until midnight, so an 18:00 reminder
+  // could first appear at 23:55. Now: never in quiet hours (23:00–08:00), and not later than ALERT_ENDS_MIN after
+  // the planned time. A plan with no time set keeps "any time outside quiet hours".
+  if (nowMin >= 23 * 60 || nowMin < 8 * 60) return false;
+  if (plan.time && nowMin > planMin + ALERT_ENDS_MIN) return false;
+  return nowMin >= planMin - 60; // from an hour before the planned time
 }
+/** [J] How long after the planned time the in-app training alert may still appear: 2 hours. A judgement, not a finding. */
+export const ALERT_ENDS_MIN = 120;
 
 // iPhone local notifications on training days (A-to-Z #2, 2026-12-06). These fire with the app closed, unlike the
 // in-app alert above. One per planned day, 30 minutes before the planned time, never in quiet hours (23:00–08:00).
@@ -53,6 +66,8 @@ export function dueToday(plan, { now = Date.now(), trainedToday = false, notifie
 // stops until the person turns reminders back on (or moves their days).
 export const TRAIN_ID_BASE = 7200; // 7200–7206. Taken: 7001 rest timer, 7101–7106 meals, 7150 habits, 7210 Monday report, 8100–8139 rehab
 export const TRAIN_MAX = 7;
+// [J] All three numbers are judgements, not findings (audit 2026-12-22, journey finding 8): a 30-minute lead, quiet
+// hours 23:00–08:00, and a pause after 2 ignored planned days. They only decide when a reminder shows.
 export const MISS_LIMIT = 2;
 const DAY_MS = 864e5;
 const at0 = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d; };
@@ -73,11 +88,14 @@ export const noReminderTime = plan => remindAt(plan, Date.now()) === null;
  * Planned training days, from `since` up to yesterday, whose reminder went out and that had no training, counted
  * back from yesterday until a trained day. trainedDays: Set of Date.toDateString() keys.
  */
-export function missesInRow(plan, { trainedDays = new Set(), since = 0, now = Date.now(), leadMin = 30 } = {}) {
+// skip(date) (23 Dec 2026, Codex regression brief, Phase 6): the same activity-gate question the reminders are
+// scheduled with. A day the gate held (an approved hold, an ill day, a pause) had no reminder and is not a miss.
+export function missesInRow(plan, { trainedDays = new Set(), since = 0, now = Date.now(), leadMin = 30, skip = null } = {}) {
   const days = plan?.days || []; let n = 0;
   for (let d = at0(now - DAY_MS); d.getTime() >= at0(since).getTime() && n < MISS_LIMIT; d = at0(d.getTime() - DAY_MS)) {
     if (!days.includes(d.getDay())) continue;
     const t = remindAt(plan, d, leadMin); if (t == null || t < since) continue;
+    if (typeof skip === 'function' && skip(new Date(t))) continue;
     if (trainedDays.has(d.toDateString())) break;
     n++;
   }
@@ -88,15 +106,74 @@ export function missesInRow(plan, { trainedDays = new Set(), since = 0, now = Da
  * pause (MISS_LIMIT - misses), so someone who ignores them and stops opening the app gets at most 2, not a week's worth.
  * Opening the app (or training) schedules the next ones. Empty when paused or no days are planned.
  */
-export function upcomingTraining(plan, { now = Date.now(), trainedToday = false, misses = 0, leadMin = 30 } = {}) {
+export function upcomingTraining(plan, { now = Date.now(), trainedToday = false, misses = 0, leadMin = 30, skip = null, shift = null } = {}) {
   if (!plan?.days?.length || misses >= MISS_LIMIT) return [];
   const out = [];
   for (let i = 0; i < TRAIN_MAX; i++) {
     const d = at0(now + i * DAY_MS); if (!plan.days.includes(d.getDay())) continue;
     if (i === 0 && trainedToday) continue;
-    const t = remindAt(plan, d, leadMin); if (t == null || t <= now) continue;
+    let t = remindAt(plan, d, leadMin); if (t == null || t <= now) continue;
+    if (typeof skip === 'function' && skip(new Date(t))) continue;
+    // Moved out of a prayer or iftar window (faithWindows below). Never into quiet hours: then that day has none.
+    if (typeof shift === 'function') { t = shift(t); if (!(t > now) || inQuiet(minOfDay(new Date(t)))) continue; }
     out.push({ id: TRAIN_ID_BASE + i, at: t });
     if (out.length >= MISS_LIMIT - misses) break;
   }
   return out;
+}
+
+/* ---------- The two decisions the handlers in js/app.js ask (23 Dec 2026, Codex regression brief, Phase 6) ----------
+ * The preference "Off" (js/signals.js notifyLevel) was read where iPhone reminders are scheduled but not where the
+ * in-app alert is shown. Both now come from here, so scheduling and showing cannot disagree, and tests can call them. */
+const trainedDaySetOf = S => new Set([...(S.sessions || []).filter(x => !x.demo), ...(S.checkins || [])].map(x => new Date(x.at).toDateString()));
+/** May the in-app "time to train" alert be shown now? (Permission is the caller's check.) */
+export function trainAlertNow(S, { now = Date.now(), skip = null, hold = null } = {}) {
+  if (!S?.profile?.remind || notifyLevel(S) === 'off') return false;
+  const today = new Date(now).toDateString(), trainedToday = (S.sessions || []).some(x => new Date(x.at).toDateString() === today);
+  return dueToday(S.plan, { now, trainedToday, notifiedOn: S.prog?.notifiedOn, skip, hold });
+}
+/** How many planned days in a row had a reminder and no training (held days are not counted). */
+export const trainMissCount = (S, { now = Date.now(), leadMin = 30, skip = null } = {}) => missesInRow(S?.plan, { trainedDays: trainedDaySetOf(S || {}), since: S?.prog?.remindSince || now, now, leadMin, skip });
+/** The iPhone training reminders to keep scheduled: [] when they are off, so the pending ones are cancelled. */
+export function trainSchedule(S, { now = Date.now(), leadMin = 30, skip = null, shift = null } = {}) {
+  if (!S?.profile?.remind || !S.prog?.remindSince || notifyLevel(S) === 'off') return [];
+  return upcomingTraining(S.plan, { now, trainedToday: trainedDaySetOf(S).has(new Date(now).toDateString()), misses: trainMissCount(S, { now, leadMin, skip }), leadMin, skip, shift });
+}
+
+/* ---------- Prayer times and Ramadan (25 Dec 2026, five-star batch 4: Pakistan and UAE fit) ----------
+ * Meal reminders already stood down in Ramadan; the training reminder took no notice of either. A member who has
+ * switched prayer times on could get "Training soon" at the adhan, or at iftar in Ramadan.
+ * Only for a member who switched prayer times on herself (faith features are opt-in and start off), and only while
+ * the launch switch `faithReminders` is on (js/launch-flags.js; it ships off). The session is never moved and nothing
+ * is cancelled: a reminder that would land inside one of these windows goes out when the window ends.
+ * Every length is [J], a judgement about manners, not a religious ruling and not a finding:
+ *   prayerHoldMin    20  from each prayer time, the reminder waits 20 minutes;
+ *   jumuahBeforeMin  30  on a Friday the midday window opens 30 minutes before Dhuhr (the sermon comes first)
+ *   jumuahHoldMin    60  and closes 60 minutes after it;
+ *   iftarBeforeMin   30  in Ramadan mode the Maghrib window opens 30 minutes before iftar
+ *   iftarHoldMin     45  and closes 45 minutes after it (breaking the fast, Maghrib, the meal).
+ * The prayer times are the app's own (js/prayer.js), for the city and method she chose. */
+export const FAITH = Object.freeze({ prayerHoldMin: 20, jumuahBeforeMin: 30, jumuahHoldMin: 60, iftarBeforeMin: 30, iftarHoldMin: 45 });
+const FAITH_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'], MIN = 60e3;
+/**
+ * The windows to keep clear on one day: [{ from, to, why }] (ms), in time order.
+ * @param times  that day's prayer times ({ fajr, dhuhr, asr, maghrib, isha }: Date or ms), or null (then no windows)
+ * @param o      { ramadan: is Ramadan mode on that day }
+ */
+export function faithWindows(times, { ramadan = false } = {}) {
+  if (!times) return [];
+  const out = [];
+  for (const k of FAITH_KEYS) {
+    const t = +times[k]; if (!Number.isFinite(t)) continue;
+    if (k === 'dhuhr' && new Date(t).getDay() === 5) out.push({ from: t - FAITH.jumuahBeforeMin * MIN, to: t + FAITH.jumuahHoldMin * MIN, why: 'jumuah' });
+    else if (k === 'maghrib' && ramadan) out.push({ from: t - FAITH.iftarBeforeMin * MIN, to: t + FAITH.iftarHoldMin * MIN, why: 'iftar' });
+    else out.push({ from: t, to: t + FAITH.prayerHoldMin * MIN, why: k });
+  }
+  return out.sort((a, b) => a.from - b.from);
+}
+/** A reminder time moved to the end of any window it falls in: { at, why } (why is null when it did not move). */
+export function faithShift(at, windows = []) {
+  let why = null;
+  for (const w of windows) if (at >= w.from && at < w.to) { at = w.to; why = w.why; } // in time order, so a window that starts inside the last one is caught too
+  return { at, why };
 }

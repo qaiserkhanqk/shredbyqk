@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>App audit, 23 December 2026</title>
+<style>
+body{font:11pt/1.5 -apple-system,Helvetica,Arial,sans-serif;color:#1a1a1a;max-width:760px;margin:0 auto;padding:8px}
+h1{font-size:22pt;margin:0 0 4px}h2{font-size:15pt;margin:26px 0 8px;border-bottom:2px solid #1a1a1a;padding-bottom:3px;page-break-after:avoid}
+h3{font-size:12pt;margin:16px 0 4px;page-break-after:avoid}
+p{margin:6px 0}ul{margin:4px 0 8px;padding-left:20px}li{margin:2px 0}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:10pt}th,td{border:1px solid #bbb;padding:5px 7px;text-align:left;vertical-align:top}
+th{background:#eee}tr{page-break-inside:avoid}
+.box{border:1.5px solid #1a1a1a;padding:8px 12px;margin:10px 0;page-break-inside:avoid}
+.small{font-size:9.5pt;color:#444}.tag{font-weight:700}
+</style></head><body>
+
+<h1>Where the app stands</h1>
+<p class="small">Audit of 23 December 2026. Build v326, branch claude/five-star, commit 9c817e58. This is the build on your iPhone.</p>
+
+<div class="box">
+<p><b>How this was made.</b> Three helpers read the code and the project's own reports. I then checked their main claims against the code myself. Nobody ran the app on a phone for this audit, and nobody looked inside the live database. Where a fact comes only from a project document, it says "from the notes". No scores are given.</p>
+</div>
+
+<h2>1. The short version</h2>
+<ul>
+<li><b>What exists:</b> a very large app. 40 member screens, 18 coach sections, 713 code files, 12 iPhone plugins, and about 880 test files.</li>
+<li><b>Where it stands:</b> ready for you and your team to test. Not ready for clients. Not ready for the public.</li>
+<li><b>Why not clients yet:</b> no clinician has signed a medical rule, no measurement has been checked against a reference, the privacy policy is an unfinished template, and the live database has never been checked.</li>
+<li><b>Strongest real point:</b> one app that joins training, food, recovery, cycle, rehab and faith for a Pakistani or Gulf member, and holds back when it should.</li>
+<li><b>Biggest risk:</b> the app is wider than it is proven. Most of it has only been tested by code on a Mac, with made-up people.</li>
+</ul>
+
+<h2>2. The vision</h2>
+<p>In your words: every client should feel they have a private human performance team in their pocket. Pakistan first, then the UAE.</p>
+<ul>
+<li><b>One phone.</b> No watch, ring or paid sensor is needed for the core app. Devices are optional extras through Apple Health.</li>
+<li><b>Simple outside, deep inside.</b> A beginner should know in seconds what to do today, why, and how to change it. An athlete and a coach should find real depth.</li>
+<li><b>One joined-up plan.</b> Training, food, sleep, cycle, mind and blood results feed one decision for the day, not five separate apps in one shell.</li>
+<li><b>Honest science.</b> Every rule needs a source or a "judgement" label. Medical rules wait for a licensed clinician.</li>
+<li><b>Built to a medical-device standard for rehab,</b> with approval to be sought later.</li>
+<li><b>Culture built in.</b> Halal by default, Ramadan, prayer times, Urdu and Roman Urdu, local dishes and restaurants.</li>
+</ul>
+
+<h2>3. What the app does today</h2>
+<p class="small">"Works" below means the screen and its code exist and are switched on. It does not mean it was watched working on a phone.</p>
+
+<table>
+<tr><th style="width:19%">Department</th><th>What a member can do</th><th style="width:30%">What is held back or missing</th></tr>
+<tr><td><b>Sign-up and Home</b></td><td>Quick try, short plan or sign-in. Declare medical conditions. Connect Apple Health in one tap. Daily check-in (Great / OK / Rough). One decision for the day. "I only have 20 minutes" with preview and undo. Week calendar.</td><td>Invitation links and closed-app notifications are off (no server address or key).</td></tr>
+<tr><td><b>Training</b></td><td>30 programmes or build your own. Log sets and effort with suggested weights. Swap an exercise. "This hurts". Rest timer. Camera rep counting with spoken cues and replay. Posture, walking, jump and landing checks.</td><td>17 condition rules, none signed by a clinician. Camera numbers never checked against a reference.</td></tr>
+<tr><td><b>Sport and Performance Lab</b></td><td>14 sport profiles (cricket, football, padel, HYROX and more). Athlete Combine tests. Two-phone 3D filming. Club tests for coach review.</td><td>Deep video analysis is on but needs an access key typed on the phone. Under-18s allowed with parent consent, which the privacy policy does not yet cover.</td></tr>
+<tr><td><b>Running</b></td><td>Paces and a run plan. Combined run-and-lift week. GPS run recording.</td><td>Live location sharing needs the server.</td></tr>
+<tr><td><b>Rehab</b></td><td>About 60 conditions. Step-by-step programmes with warning questions. Imaging report. Pain and function trends. "See a physio" list.</td><td>Your sign-off is recorded. The physio's name and registration number are blank in the code.</td></tr>
+<tr><td><b>Nutrition</b></td><td>Log by typing, speech, photo, barcode or search. About 1,085 local dishes and 2,254 places (from the notes). Calorie and protein targets. Vitamins and minerals. Water. Ramadan and halal. Supplement check. Digestion log.</td><td>Meal photo needs the live server. 14 condition patterns unsigned. Spoken weights are read wrongly (see section 6). Recipe data licence missing.</td></tr>
+<tr><td><b>Longevity</b></td><td>Fitness Age, Biological Age, Metabolic Health, Recovery Health. Blood report upload with a doctor summary. Camera pulse and heart-rate variability. Waist-to-height (BMI removed). Skin and scalp photos over time. Gene guide and private note. Eye, ear and mouth questions. Family history.</td><td>17 blood rules and 17 skin rules unsigned. No reading checked against a reference.</td></tr>
+<tr><td><b>Mind</b></td><td>Weekly mood check. Talk to Muhammad. Voice notes. Private journal. Breathing, grounding and 12 short tools. Sleep diary. Seven brain games. Help now with ambulance and police numbers.</td><td>Muhammad has no live AI server: it answers from built-in replies on the phone. Nobody is named behind "talk to a person". No UAE or Pakistan mental-health line (your decision); ambulance numbers stay.</td></tr>
+<tr><td><b>Cycle and women's health</b></td><td>Off until a woman of 18 or over says yes. Stored encrypted on the phone. Periods, symptoms and estimates. Lighter-session suggestions. Pregnancy, postpartum and perimenopause modes.</td><td>Pregnancy, midlife and comfort content is switched on but marked "awaiting clinician review". The ovulation-window line stays by your choice; the audit calls it the main regulatory risk in Cycle.</td></tr>
+<tr><td><b>Faith</b></td><td>Quran reader and memorising. Sukoon session. Prayer times. Ramadan settings. Daily name of Allah.</td><td>Quran audio needs written permission before release (the code says so).</td></tr>
+<tr><td><b>Coach side</b></td><td>"Who needs me today" list. Alerts, messages, broadcasts. Send programmes to several clients. Squad list, club tests, leaderboard.</td><td>Depends on the live server, which has not been checked. With no server it shows sample clients.</td></tr>
+<tr><td><b>Devices</b></td><td>Apple Health: steps, sleep, heart rate, variability, blood oxygen, VO2 max estimate, weight, workouts.</td><td>WHOOP, Oura and Garmin direct links do not work yet. Watch app is code only. Android is not buildable on this branch.</td></tr>
+<tr><td><b>Account and languages</b></td><td>Email-code sign-in. Delete all data. Face lock. Backup with optional password. Weekly report. "What QK remembers".</td><td>Urdu covers the newer cards only and no Urdu reader has checked it. No billing.</td></tr>
+</table>
+
+<h3>Switches that are off or empty</h3>
+<p>Every feature switch is on. What remains off is off because something outside the code is missing:</p>
+<ul>
+<li>Live AI chat, cloud voice typing, food search service, invitation links: no server address.</li>
+<li>Closed-app notifications: no key.</li>
+<li>WHOOP, Oura, Garmin: no keys, no server.</li>
+<li>67 medical rules in six registers (skin 17, training 17, bloods 17, nutrition 14, cycle 1, mind 1): no named reviewer on any.</li>
+<li>Cycle research features: need each woman's research permission.</li>
+</ul>
+
+<h2>4. The technology</h2>
+<table>
+<tr><th style="width:24%">Part</th><th>What is used</th></tr>
+<tr><td><b>App</b></td><td>Plain web pages and JavaScript. No framework. One main file of 9,600 lines (about 950 KB) plus 712 smaller files. Works offline once installed.</td></tr>
+<tr><td><b>iPhone</b></td><td>Capacitor 7 wraps the web app. Twelve Swift plugins add what the web cannot do: Apple Health, pulse camera, barcode, speech, text scan, step count, lock-screen rest timer, slow-motion camera, 3D body tracking, LiDAR food depth, two-phone recording. iOS 15 and later.</td></tr>
+<tr><td><b>Android</b></td><td>Not a working project on this branch. Five support files only.</td></tr>
+<tr><td><b>On-phone AI</b></td><td>Google MediaPipe for body pose, rep counting and face. Apple's own text reader for blood reports. Apple or browser speech recognition. The app's own 3D drawing code for anatomy and the heart.</td></tr>
+<tr><td><b>Cloud AI</b></td><td>Chat and meal photo are written to use Gemini, OpenAI or Claude through your own server. The chat address is empty. For meal photos the AI only names the dishes; the app works out the calories. Deep video analysis runs on rented servers (Modal) using two research models.</td></tr>
+<tr><td><b>Data on the phone</b></td><td>Main record is kept as plain, unencrypted data in the browser store. Cycle data is separately encrypted (AES-256). Photos, scalp, genes and voice notes sit in their own on-phone stores. Backups are encrypted only if the member sets a password.</td></tr>
+<tr><td><b>Server</b></td><td>Supabase, in Mumbai, on the free plan. 54 tables, each with its own access rule, checked on a laptop copy only. 18 database updates written. The app on real phones already points at the live project.</td></tr>
+<tr><td><b>Outside data</b></td><td>USDA nutrient data (public). Open Food Facts for barcodes (open licence). INDB Indian recipes (no licence). RepDB exercise data (credit required). BodyParts3D anatomy (open, credited). Quran text from Tanzil; audio streamed from outside sites.</td></tr>
+<tr><td><b>Testing</b></td><td>657 unit test files and 227 browser test files. Two simulators that run 100,000 made-up people through the app. All synthetic: no real member has used it.</td></tr>
+</table>
+
+<h2>5. What is strong</h2>
+<ul>
+<li><b>Breadth for this market.</b> No competitor we looked at joins training, halal food, Ramadan, cycle, rehab and faith with Urdu in one app.</li>
+<li><b>It holds back.</b> A workout cannot start under a doctor's hold, a fever or a rehab warning. It says "I can't assess that" instead of guessing. I confirmed the hold in the code.</li>
+<li><b>Private by default.</b> Photos, journal, period records and voice notes stay on the phone. Cycle data is encrypted.</li>
+<li><b>Honest wording.</b> It says when nothing was sent, when a rep was not judged, and when a number is an estimate.</li>
+<li><b>Two-tier medical rules.</b> Cautious rules act now; prescriptive ones wait for a named clinician. The registers are genuinely empty, not faked.</li>
+<li><b>A real safety net of tests.</b> 636 unit commands passed on the last full run. Secrets are scanned before every push.</li>
+</ul>
+
+<h2>6. The loopholes</h2>
+<p>Most serious first in each group. "Fix" says who can close it.</p>
+
+<h3>A. Safety and medical</h3>
+<table>
+<tr><th style="width:4%">#</th><th>What is wrong</th><th style="width:26%">Fix</th></tr>
+<tr><td>1</td><td><b>No clinician has signed anything.</b> All 67 rules have an empty reviewer. Cautious rules and wording already act unreviewed.</td><td>Your clinicians, with the sign-off pack.</td></tr>
+<tr><td>2</td><td><b>Distress messages can be missed.</b> Of 54 new test phrases, 25 got no help (Roman Urdu 4 of 14, Urdu script 5 of 14). All 30 older crisis phrases are caught. The new phrases were written by an AI, not a professional.</td><td>A local mental-health reviewer, then code.</td></tr>
+<tr><td>3</td><td><b>Lab reports can be mixed between people.</b> Names in Urdu script are not read, and record numbers are not compared. A relative's result could land in a member's record.</td><td>Code. Can start now.</td></tr>
+<tr><td>4</td><td><b>Nine urgent blood results warn but do not stop training</b> (glucose, platelets, sodium, potassium, calcium).</td><td>Clinician decides, then small code change.</td></tr>
+<tr><td>5</td><td><b>No measurement has been checked against a reference.</b> Reps, form, joint angles, skin, scalp, pulse and the age results. Published studies put one-phone joint angles 10 to 30 degrees out.</td><td>People, equipment and money.</td></tr>
+<tr><td>6</td><td><b>Spoken food weights are read wrongly.</b> "45 g biryani" is saved as 87.5 g, "300 g" as 262.5 g. One or three sugars in chai give the same calories. I ran this test today and confirmed it.</td><td>Code. Can start now.</td></tr>
+<tr><td>7</td><td><b>Food depth switch.</b> The depth camera switch is on, but it changes a portion only after that person's own weighed meals prove it. The file still says "not yet checked against weighed meals". Safe today, but the comments in the code contradict each other.</td><td>Code tidy, then a weighed-meal test.</td></tr>
+<tr><td>8</td><td><b>Rehab physio review has no name.</b> The code says a physio reviewed the rules but holds no name or registration number.</td><td>You supply the name and number.</td></tr>
+</table>
+
+<h3>B. Privacy and security</h3>
+<table>
+<tr><th style="width:4%">#</th><th>What is wrong</th><th style="width:26%">Fix</th></tr>
+<tr><td>9</td><td><b>The live database has never been checked.</b> On a laptop copy, 46 of 71 database functions could be called without signing in. The fix is written but not applied. Real phones already point at the live project.</td><td>You apply the update, then we check. Urgent.</td></tr>
+<tr><td>10</td><td><b>The privacy policy says something the app does not do.</b> It says individual check-in answers are never sent to a coach. The code sends each day's sleep, tiredness, stress and soreness. I confirmed both.</td><td>Code or wording. Can start now.</td></tr>
+<tr><td>11</td><td><b>The privacy policy is a template.</b> 13 kinds of blank remain: app name, contact email, hosting, retention, minimum age, legal basis.</td><td>You and a lawyer.</td></tr>
+<tr><td>12</td><td><b>The privacy page is not in the iPhone app.</b> It is missing from the list of files copied in, so the link would fail. Confirmed.</td><td>One-line code change.</td></tr>
+<tr><td>13</td><td><b>The main record on the phone is not encrypted.</b> Only cycle data is. Anyone with the unlocked phone and the right tools could read training, food, blood results and chat.</td><td>Code (medium), your decision.</td></tr>
+<tr><td>14</td><td><b>A browser safety rule is removed from the iPhone copy</b> because it was never tried on a real phone.</td><td>A phone test.</td></tr>
+<tr><td>15</td><td><b>Deletion and export have never been proven end to end.</b> Club athlete records survive account deletion (from the notes).</td><td>Server, then a test.</td></tr>
+<tr><td>16</td><td><b>Any signed-in user can follow a runner</b> and see shared runs with route and time (from the notes).</td><td>Your decision, then code.</td></tr>
+<tr><td>17</td><td><b>The Apple review note is wrong.</b> A draft says the app only reads Apple Health. The code also writes workouts, weight and meals.</td><td>Wording.</td></tr>
+</table>
+
+<h3>C. Legal, licences and regulation</h3>
+<table>
+<tr><th style="width:4%">#</th><th>What is wrong</th><th style="width:26%">Fix</th></tr>
+<tr><td>18</td><td><b>Health data sits in Mumbai.</b> The project notes say UAE law restricts keeping health data abroad. Deep-analysis video goes to the US.</td><td>Lawyer; possibly a new server.</td></tr>
+<tr><td>19</td><td><b>Medical-device status is undecided.</b> Guided rehab, warning questions and scan-based changes could count as a device.</td><td>Regulatory lawyer.</td></tr>
+<tr><td>20</td><td><b>1,014 Indian recipes ship with no licence</b> for a paid app.</td><td>Written permission, or replace them.</td></tr>
+<tr><td>21</td><td><b>Quran audio and some exercise media</b> need written permission or a rights check before release.</td><td>You write to the sources.</td></tr>
+<tr><td>22</td><td><b>Children's data is unsettled.</b> Age is typed, not checked. Performance Lab stores under-18s' names and birth dates on a typed parent name.</td><td>Lawyer, then code.</td></tr>
+<tr><td>23</td><td><b>UAE health-advertising permits</b> are unconfirmed (from the notes).</td><td>Lawyer.</td></tr>
+</table>
+
+<h3>D. Reliability and speed</h3>
+<table>
+<tr><th style="width:4%">#</th><th>What is wrong</th><th style="width:26%">Fix</th></tr>
+<tr><td>24</td><td><b>Almost nothing recent has been tried on a real phone.</b> Voice, camera, notifications, timers, offline, Apple Health connect.</td><td>A person with phones.</td></tr>
+<tr><td>25</td><td><b>First web visit on a weak signal takes about a minute</b> (61 seconds in a simulated test). The iPhone app is not affected.</td><td>Code and hosting.</td></tr>
+<tr><td>26</td><td><b>One code file is far too big.</b> It slows the start and is where parallel work collides.</td><td>Code (large job).</td></tr>
+<tr><td>27</td><td><b>The full browser test run has not been done on this exact build.</b> The main journey test has not had one clean run since the last merge: it timed out on a busy Mac three times, with no step failing twice.</td><td>Machine time on a quiet Mac.</td></tr>
+<tr><td>28</td><td><b>Android does not build.</b></td><td>Code and devices, after iOS.</td></tr>
+</table>
+
+<h3>E. Product gaps</h3>
+<table>
+<tr><th style="width:4%">#</th><th>What is wrong</th><th style="width:26%">Fix</th></tr>
+<tr><td>29</td><td><b>The assistant is not a live AI.</b> It answers from built-in replies until a server and key exist.</td><td>Server and key.</td></tr>
+<tr><td>30</td><td><b>Nobody is behind "talk to a person".</b> The app is honest about this.</td><td>A named person, plus server.</td></tr>
+<tr><td>31</td><td><b>17 of 18 acceptance journeys are only partly covered.</b> Being worked on now in another chat.</td><td>Code, in progress.</td></tr>
+<tr><td>32</td><td><b>Urdu is partial and unread.</b> About 475 lines, some 130 with medical meaning. Most of Training, Mind and sign-up is English.</td><td>An Urdu reader, then code.</td></tr>
+<tr><td>33</td><td><b>No real member has used it.</b> Every result so far is from made-up people.</td><td>You, when the pilot is safe.</td></tr>
+<tr><td>34</td><td><b>No billing.</b></td><td>Your decision, then code.</td></tr>
+</table>
+
+<h3>F. How the work is run</h3>
+<table>
+<tr><th style="width:4%">#</th><th>What is wrong</th><th style="width:26%">Fix</th></tr>
+<tr><td>35</td><td><b>This build is far from the main branch.</b> About 1,200 changes ahead; main was last updated on 6 December. There are over 300 branches.</td><td>A planned merge and clean-up.</td></tr>
+<tr><td>36</td><td><b>The release gate does not guard much.</b> The website publishes on any push to main after unit tests only. Browser tests run separately and cannot block it.</td><td>Code.</td></tr>
+<tr><td>37</td><td><b>55 known gaps sit outside the normal test run.</b> A full pass does not mean they are closed.</td><td>Code and process.</td></tr>
+<tr><td>38</td><td><b>The repository is public.</b> Anyone can read the code, the rules and the reports. No secret keys were found in it.</td><td>Your decision.</td></tr>
+</table>
+
+<h2>7. What I would do first</h2>
+<div class="box">
+<p><b>Can start today, no outside person needed:</b></p>
+<ul>
+<li>Fix spoken food weights and the sugar question (6).</li>
+<li>Stop lab reports mixing people: Urdu names and record numbers (3).</li>
+<li>Make the privacy policy and the check-in data agree (10), and put the privacy page into the iPhone app (12).</li>
+<li>Get one clean full test run on a quiet Mac (27).</li>
+</ul>
+<p><b>Needs you:</b></p>
+<ul>
+<li>Apply the database safety update and let me check the live project (9). This is the most urgent item on the list.</li>
+<li>Give the sign-off pack to your clinicians, with two extra questions: which urgent blood results stop training, and who reviews the Urdu distress phrases (1, 2, 4).</li>
+<li>Physio's name and registration number (8).</li>
+<li>A lawyer for Mumbai hosting, device status, children's data and the policy blanks (11, 18, 19, 22).</li>
+<li>Write to the recipe authors and the Quran audio source (20, 21).</li>
+</ul>
+</div>
+
+<p class="small">Sources inside the project: docs/founder/2026-12-23, docs/audit/2026-12-22, docs/server/go-live.md, docs/clinical-review, and the code on commit 9c817e58. Items I checked myself in the code today: 6, 7, 8, 10, 11, 12, 36 and the empty registers. The others rest on the helpers' reading of the code or on the project's notes.</p>
+</body></html>

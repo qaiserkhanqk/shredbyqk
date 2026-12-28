@@ -56,12 +56,15 @@ check('"egg" has two plain eggs to choose between', tier1.length >= 2, tier1);
 const mine = tier1[tier1.length - 1];
 check('the one you eat comes first among equals', results('egg', { log: ate(mine, 3) })[0].key === mine, mine);
 check('a food eaten months ago gives no lift', results('egg', { log: ate(mine, 3, 120) })[0].key === tier1[0]);
-const zinger = results('kfc zinger').find(h => /Zinger/.test(h.name));
+const zinger = results('kfc zinger').find(h => h.kind === 'menu' && /Zinger/.test(h.name)); // a place's menu item (chain dishes are found too now)
 check('menu items you log count too (by place and item)', usesFrom([{ at: now, name: zinger.key.slice(5), ref: { t: 'dish', id: 'x' } }])[zinger.key] > 0);
 
 // 4. Order is stable for equal scores (the engine's own order: desi models first).
 const dup = rankHits('x', [{ name: 'X', kind: 'dish', key: 'a' }, { name: 'X', kind: 'dish', key: 'b' }]);
 check('ties keep their order', dup.map(h => h.key).join() === 'a,b');
+// 26 Dec 2026: the ranking's own numbers never leave it, and the list passed in is not changed.
+const own = [{ name: 'Apple', kind: 'ing', key: 'a', rank: 2, i: 7 }], ranked = rankHits('apple', own)[0];
+check('a result carries its tier, not the ranking numbers', ranked.tier === 1 && !('rank' in ranked) && !('i' in ranked) && own[0].rank === 2 && !('tier' in own[0]));
 
 console.log(fails ? `\n${fails} failing` : '\nall food-rank checks pass');
 process.exit(fails ? 1 : 0);

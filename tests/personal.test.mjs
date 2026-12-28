@@ -8,7 +8,9 @@ import { liftClass } from '../js/progression.js';
 
 let fail = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); if (!ok) fail++; };
-const DAY = 864e5, NOW = Date.UTC(2026, 10, 26, 12); // a Thursday
+// 22 Dec 2026: Thursday noon on the machine's own clock (was noon UTC). Missed days are counted on the phone's own
+// weekdays; noon UTC on Thursday is already Friday at UTC+14, so the "missed" checks were a day out there.
+const DAY = 864e5, NOW = new Date(2026, 10, 26, 12).getTime(); // a Thursday
 
 // 1. Readiness
 check('readiness: good sleep, no soreness, high energy → ready, nothing lighter', P.readiness({ sleep: 'good', sore: 'none', energy: 'high' }).level === 'ready' && P.readiness({ sleep: 'good', sore: 'none', energy: 'high' }).load === 1);
@@ -114,7 +116,9 @@ check('pain re-check: after 14 days, ask once; not again for 14 days', P.painDue
 check('light week: 3 rough check-ins this week → offer, with why', P.lightWeekOffer([], [0, 1, 3].map(d => ({ at: NOW - d * DAY, level: 'easy' })), { now: NOW })?.why === 'fatigue');
 check('light week: 2 rough days, or rough days long ago → no', P.lightWeekOffer([], [{ at: NOW, level: 'rest' }, { at: NOW - DAY, level: 'easy' }, { at: NOW - 20 * DAY, level: 'rest' }], { now: NOW }) === null);
 const flat = [...lift('benchPress', 80, 80), ...lift('squat', 100, 100), ...lift('deadlift', 120, 121)];
-check('light week: every lift stalled 6 weeks → plateau offer', P.lightWeekOffer(flat, [], { now: NOW })?.why === 'plateau');
+// 15 Dec 2026 (100k study): a stall alone no longer offers a light week; it needs a tiredness sign in the last 2 weeks.
+check('light week: every lift stalled 6 weeks + a rough check-in → plateau offer', P.lightWeekOffer(flat, [{ at: NOW - 3 * DAY, level: 'easy' }], { now: NOW })?.why === 'plateau');
+check('light week: every lift stalled but no tiredness sign → no offer', P.lightWeekOffer(flat, [], { now: NOW }) === null);
 check('light week: one lift stalled, others rising → no plateau (that is a weak point)', P.lightWeekOffer(stall, [], { now: NOW }) === null);
 
 // 15. Travel and Ramadan

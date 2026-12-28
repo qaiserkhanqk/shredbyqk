@@ -1,0 +1,36 @@
+PASS P7-A01 signed in (S.cloud.session.user.id): sync is expected
+PASS P7-A02 signed in, last sync 5 days ago, nothing recent: "sync missing or late", not inactive
+PASS P7-A03 signed in, never synced (incomplete first sync): sync missing, "no data received yet"
+PASS P7-A04 signed in, a sync timestamp that is not a number: treated as none, never as fresh
+PASS P7-A05 signed in and synced today: quiet for 10 days is a real quiet spell (active or inactive by the usual rule)
+PASS P7-A06 local-only member (no account): never "sync missing"
+PASS P7-A07 signed out or session revoked (S.cloud = {}): sync is not expected
+PASS P7-A08 a session with no user in it is not a signed-in account
+PASS P7-A09 switched account: the session belongs to someone other than the phone's owner, so this phone's records are not expected to sync
+PASS P7-A10 the owner signed in again: expected
+PASS P7-A11 signed in and active today: active coaching, whatever the sync (activity is not a sync fault)
+PASS P7-B01 the fixture is read: 20 members who started on 2 Nov
+PASS P7-B02 a meal one hour before sign-up is not a first action
+PASS P7-B03 and it is not a meaningful day after the start, though it is the same calendar day
+PASS P7-B04 20 people with only a pre-sign-up meal: zero activations "on day 0 or day 1"
+PASS P7-B05 zero elapsed 24-hour activations too
+PASS P7-B06 nobody has acted: no median, 20 never acted
+PASS P7-B07 a meal two hours after sign-up does count, on day 0
+PASS P7-C01 the route chosen at the start is recorded once
+PASS P7-C02 moving department later does not rewrite the route they arrived by
+PASS P7-C03 a member from before this record keeps their current department as the route (nothing is invented)
+PASS P7-C04 an empty or unknown value is not recorded
+PASS P7-D01 the session that ran past midnight is dated to its intended day, 1 Nov
+PASS P7-D02 so only two weeks of the window have a session (9 and 16 Nov): not maintenance
+PASS P7-D03 with a third week (23 Nov) it is maintenance: 3 of 4 weeks
+PASS P7-D04 a session intended for Sunday 8 Nov that ends on the 9th counts for the week of 2 Nov (3 weeks: maintenance)
+PASS P7-D05 before the window has ended the answer is "not known yet", never false
+PASS P7-D06 the cohort report reads the same intended days
+PASS P7-E01 sign-up, plan acceptance, first action and second opportunity are separate lifecycle fields
+PASS P7-E02 the reporting states the brief lists all exist, each with its own label
+PASS P7-E03 churn is a cancellation or an explicit exit only
+PASS P7-E04 goal reached and finished by choice, then silent for 40 days: graduated, not churn and not inactive
+PASS P7-E05 cohort report: 10 graduates are reported as graduated and churn is 0
+PASS P7-E06 silence alone is "inactive, reason unknown", never an exit or a cancellation
+
+codex-p7-analytics: 34 PASS, 0 FAIL

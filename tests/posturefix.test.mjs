@@ -1,6 +1,7 @@
 // Daily posture fix from the sign-up posture check (QK, 2026-12-03). Run: node tests/posturefix.test.mjs
 import { postureRoutine, needsPhysio, streak } from '../js/posturefix.js';
-import { analyse } from '../js/bodyscan.js';
+import { analyse, backOutline, backCurves, backFindings, pelvicTilt, BACK_LIMITS } from '../js/bodyscan.js';
+import { kindOfFault, RULE } from '../js/correctives-rules.js';
 import { LIB } from '../js/library.js';
 let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); };
 
@@ -24,6 +25,45 @@ const P = (x, y, v = 1) => ({ x, y, v }), px = Array.from({ length: 33 }, () => 
 Object.assign(px, { 7: P(212, 100), 8: P(212, 100), 11: P(205, 160), 12: P(205, 160), 23: P(240, 330), 24: P(240, 330), 25: P(225, 450), 26: P(225, 450), 27: P(210, 570), 28: P(210, 570), 31: P(240, 580), 32: P(240, 580), 29: P(200, 575), 30: P(200, 575) });
 const sway = analyse(px, 'side');
 check('side view: hips pushed forward reads as sway-back, with glute and core work', sway.findings.some(f => /sway-back/.test(f.title) && f.ids.some(([id]) => id === 'gluteBridge')), sway.findings.map(f => f.title).join(' | '));
+
+// Back outline (QK, 2026-12-11). A fake side photo facing image-right (back on the left), shoulder y 160, hip y 330.
+const W = 400, H = 700, torsoLen = Math.hypot(205 - 240, 160 - 330);
+const maskFrom = backX => { const data = new Float32Array(W * H); for (let y = 0; y < H; y++) { const bx = Math.round(backX(y)); for (let x = bx; x < bx + 70 && x < W; x++) data[y * W + x] = 1; } return { data, w: W, h: H }; };
+const t = y => Math.min(1, Math.max(0, (y - 160) / 170));
+const sideJ = { sh: { x: 205, y: 160 }, hip: { x: 240, y: 330 } };
+const curvesOf = backX => backCurves(backOutline(maskFrom(backX), sideJ, 1, W, H), torsoLen, 1);
+const straight = y => 190 + 20 * t(y);
+const kyph = y => straight(y) - (t(y) < 0.6 ? 18 * Math.sin(Math.PI * t(y) / 0.6) : 0);
+const lord = y => straight(y) + (t(y) > 0.45 ? 26 * Math.sin(Math.PI * (t(y) - 0.45) / 0.55) : 0);
+const cS = curvesOf(straight), cK = curvesOf(kyph), cL = curvesOf(lord);
+check('outline: a straight back reads near zero both ways', cS && cS.upper < 1 && cS.lower < 1, JSON.stringify(cS));
+check('outline: a bulge behind the upper back reads as an upper-back curve, not a lower one', cK.upper > BACK_LIMITS.upperPct && cK.lower < 1, JSON.stringify(cK));
+check('outline: a hollow in the lower back reads as a lower-back curve, not an upper one', cL.lower > BACK_LIMITS.lowerPct && cL.upper < 1, JSON.stringify(cL));
+check('outline: facing the other way gives the same reading (mirrored photo)', (() => { const m = maskFrom(kyph), f = new Float32Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) f[y * W + x] = m.data[y * W + (W - 1 - x)]; const j = { sh: { x: W - 1 - 205, y: 160 }, hip: { x: W - 1 - 240, y: 330 } }; const c = backCurves(backOutline({ data: f, w: W, h: H }, j, -1, W, H), torsoLen, -1); return Math.abs(c.upper - cK.upper) < 0.5; })());
+const titles = c => backFindings(c, false).map(f => f.title).join(' | ');
+check('findings: upper-back curve names the kyphosis pattern with upper-back exercises', /kyphosis pattern/.test(titles(cK)) && backFindings(cK, false)[0].ids.some(([id]) => id === 'thoracicExt'));
+check('findings: lower-back curve names the lordosis pattern with core and glute work', /lordosis pattern/.test(titles(cL)) && backFindings(cL, false)[0].ids.some(([id]) => id === 'deadBug'));
+check('findings: a straight back reads as a flat-back pattern', /flat-back pattern/.test(titles(cS)));
+check('findings: with a sway-back, the lower-back and flat-back cards stay quiet (sway-back has its own card)', backFindings(cL, true).length === 0 && backFindings(cS, true).length === 0);
+const strong = backFindings({ upper: BACK_LIMITS.referPct + 3, lower: 2 }, false);
+check('findings: a strongly curved back gets a physio referral and no exercises', strong.length === 1 && strong[0].physio && strong[0].ids.length === 0 && needsPhysio(strong));
+check('findings: never a diagnosis (no "you have", every card says it is read from the outline)', [cK, cL, cS].flatMap(c => backFindings(c, false)).every(f => !/you have/i.test(f.why) && /outline/.test(f.why)));
+check('findings: every exercise is in the library', [cK, cL, cS].flatMap(c => backFindings(c, false)).flatMap(f => f.ids).every(([id]) => LIB[id]));
+check('no mask: no outline, nothing invented', backOutline(null, sideJ, 1, W, H) === null && backCurves(null, torsoLen, 1) === null && backFindings(null).length === 0);
+const sideWithMask = analyse(px, 'side', maskFrom(kyph), W, H);
+check('analyser: the side view adds the outline readings and the kyphosis card when a mask is given', sideWithMask.metrics.some(([k]) => /Upper-back curve/.test(k)) && sideWithMask.findings.some(f => /kyphosis/.test(f.title)), sideWithMask.findings.map(f => f.title).join(' | '));
+check('analyser: without a mask, the side view is unchanged', !analyse(px, 'side').metrics.some(([k]) => /curve/.test(k)));
+
+// Pelvic tilt from tapped hip points: + = front lower.
+const fwd = pelvicTilt({ x: 300, y: 410 }, { x: 200, y: 400 }), back = pelvicTilt({ x: 300, y: 395 }, { x: 200, y: 405 }), lvl = pelvicTilt({ x: 300, y: 400 }, { x: 200, y: 400 });
+check('pelvic tilt: front point lower reads as a forward tilt of about 5.7°', fwd.dir === 'forward' && Math.abs(fwd.deg - 5.7) < 0.1, JSON.stringify(fwd));
+check('pelvic tilt: works whichever way the person faces', pelvicTilt({ x: 100, y: 410 }, { x: 200, y: 400 }).deg === fwd.deg);
+check('pelvic tilt: front point higher reads as backward; equal height as level', back.dir === 'backward' && lvl.dir === 'level');
+check('pelvic tilt: a forward tilt is described as common, never as a fault', /Most pain-free adults/.test(fwd.note) && !/problem|fault|bad/i.test(fwd.note));
+check('pelvic tilt: two points straight above each other gives no reading', pelvicTilt({ x: 200, y: 300 }, { x: 200, y: 400 }) === null);
+
+// Butt wink: the 3D camera's lower-back rounding cues belong to the backRound weak link.
+check('butt wink: squat and hinge rounding cues add the backRound correctives', kindOfFault('sq_round') === 'backRound' && kindOfFault('rdl_round') === 'backRound' && RULE.backRound.add.every(a => LIB[a.id]));
 
 const day = d => new Date(Date.UTC(2026, 11, d, 12)).toISOString().slice(0, 10);
 check('streak counts days in a row up to today', streak([day(1), day(2), day(3)], new Date(Date.UTC(2026, 11, 3, 12))) === 3);

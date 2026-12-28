@@ -1,0 +1,38 @@
+{
+ "at": "2026-12-21T17:32:26.581Z",
+ "viewport": "390x844 @2x, headless Chromium, browser emulation (not the installed app)",
+ "shots": [
+  {
+   "file": "01-first-visit-welcome.jpg",
+   "what": "First visit welcome"
+  },
+  {
+   "file": "02-home-after-short-sign-up.jpg",
+   "what": "Home after short sign-up"
+  },
+  {
+   "file": "03-training.jpg",
+   "what": "Training"
+  },
+  {
+   "file": "04-nutrition.jpg",
+   "what": "Nutrition"
+  },
+  {
+   "file": "05-mood-check-support-at-answer-time.jpg",
+   "what": "Mood check support at answer time"
+  },
+  {
+   "file": "06-brain-sleep-tile-with-the-night-date.jpg",
+   "what": "Brain sleep tile with the night date"
+  },
+  {
+   "file": "07-chat-answered-in-urdu.jpg",
+   "what": "Chat answered in Urdu"
+  },
+  {
+   "file": "08-nutrition-in-urdu.jpg",
+   "what": "Nutrition in Urdu"
+  }
+ ]
+}

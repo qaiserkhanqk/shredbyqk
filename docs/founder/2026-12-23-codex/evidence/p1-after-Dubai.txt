@@ -1,0 +1,26 @@
+codex P1 · weekly twin obeys the activity decision · Asia/Dubai
+PASS P1-01  audited case: the gate says no exercise and no step challenge during an approved pause
+PASS P1-02  audited case: the weekly twin still appears (two signals) and names no session, workout or walk
+PASS P1-03  audited case: permitted content stays (bedtime) and the pause is explained once, in the gate's own words
+PASS P1-04  the suggestion carries the gate it was built under, so the screen can show why
+PASS P1-10-doctor  doctor: gate blocks exercise, and the weekly twin recommends none
+PASS P1-10-safety-stop  safety-stop: gate blocks exercise, and the weekly twin recommends none
+PASS P1-10-medical  medical: gate blocks exercise, and the weekly twin recommends none
+PASS P1-10-ill  ill: gate blocks exercise, and the weekly twin recommends none
+PASS P1-10-hold  hold: gate blocks exercise, and the weekly twin recommends none
+PASS P1-10-pause  pause: gate blocks exercise, and the weekly twin recommends none
+PASS P1-10-finished  finished: gate blocks exercise, and the weekly twin recommends none
+PASS P1-11-recover  recover: no session or walk line
+PASS P1-11-dayhold  dayhold: no session or walk line
+PASS P1-12  running rehab: the session line may stay, the walk line does not
+PASS P1-20  control: no restriction → the session and walk lines are both offered, as before
+PASS P1-21  control: the pure function without a gate is unchanged (callers must pass one; see P1-30)
+PASS P1-22  kept: pain logged this week still returns no joined-up suggestion at all
+PASS P1-23  restricted: every remaining line is rest, a non-exercise action or the gate's explanation
+PASS P1-30  js/app.js hands the review the one activity decision (gateNow), not a copy of its rules
+PASS P1-31  js/twin/twin-ui.js labOpts passes that decision on and no longer hardcodes unwell:false
+PASS P1-32  js/twin/lab.js gives the decision to coordinated()
+PASS P1-33  missing decision is never read as cleared: without a gate the screen drops exercise and walk lines
+PASS P1-34  muscle map carries unwell through when the gate says ill
+
+codex P1: 23 PASS, 0 FAIL of 23 (Asia/Dubai)

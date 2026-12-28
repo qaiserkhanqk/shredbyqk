@@ -4,22 +4,34 @@
 // Built to last for years on a phone: one small summary per month (a few hundred bytes, kept forever) and a dated
 // list of wins. Ten years is about 120 summaries: tens of kilobytes. Raw sets older than 13 months are slimmed
 // (camera detail removed, weight and reps kept), so charts and totals still work.
-// Pure functions, unit tested (tests/lifelog.test.mjs).
+// Pure functions, tested in tests/learn.test.mjs and tests/brief-replay-1212.test.mjs.
+import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import { e1rm } from './progression.js';
+import { realGames, checkKey } from './alertness.js'; // 26 Dec 2026: played games only; alertness checks compared like with like
 
 const DAY = 864e5;
 const real = s => s && !s.demo;
 const pad = n => String(n).padStart(2, '0');
 const dk = t => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 export const monthKey = t => dk(t).slice(0, 7);
+/** A test for "is this time in month mk?" (device time zone), the same answer as monthKey(t) === mk. A stored time is a
+ *  number, so it is compared with the month's first and last instant instead of being formatted (26 Dec 2026). */
+export function inMonthOf(mk) {
+  const [y, m] = String(mk).split('-').map(Number), a = new Date(y, m - 1, 1).getTime(), b = new Date(y, m, 1).getTime();
+  return t => (typeof t === 'number' ? t >= a && t < b : monthKey(t) === mk);
+}
 const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 const r1 = v => (v == null ? null : Math.round(v * 10) / 10);
 const weightsOf = S => [...(S.food?.weights || []), ...(S.scans || []).filter(s => +s.weight > 0).map(s => ({ at: s.at, kg: +s.weight }))].filter(w => w.kg > 0).sort((a, b) => a.at - b.at);
 const life = S => (S.life ||= { months: {}, wins: [], start: null, firsts: {} });
 
+/** The check (length and version) used most in a list of alertness results; the newer one on a tie. */
+const mainCheck = list => { const n = {}; let top; for (const g of list) { const k = checkKey(g); n[k] = (n[k] || 0) + 1; if (top == null || n[k] >= n[top]) top = k; } return top; };
+/** Alertness results are compared only with the same check; every other game by its name. */
+const gameKey = g => (g.game === 'pvt' ? `pvt|${checkKey(g)}` : g.game);
 /** One month in a few numbers. Every field is null when there was nothing to measure. */
 export function monthSummary(S, mk) {
-  const inM = t => monthKey(t) === mk;
+  const inM = inMonthOf(mk);
   const sets = (S.sessions || []).filter(s => real(s) && inM(s.at));
   const days = new Set(sets.map(s => dk(s.at))).size;
   const kg = Math.round(sets.reduce((a, s) => a + (s.kg > 0 && s.reps > 0 ? s.kg * s.reps : 0), 0));
@@ -31,19 +43,19 @@ export function monthSummary(S, mk) {
   const rs = (S.readiness || []).filter(r => inM(r.at)), hrs = rs.map(r => +r.sleepH).filter(h => h > 0);
   const rough = rs.filter(r => r.feel === 'rough' || (r.sleepQ ?? 0) >= 6 || (r.fatigue ?? 0) >= 6).length;
   const stress = rs.map(r => r.stress).filter(v => v > 0);
-  const games = (S.brain?.games || []).filter(g => inM(g.at) && g.score != null), brain = {};
+  const games = realGames(S.brain?.games).filter(g => inM(g.at) && g.score != null), brain = {};
   for (const g of games) { const b = (brain[g.game] ||= { n: 0, best: g.score, sum: 0 }); b.n++; b.sum += g.score; b.best = Math.max(b.best, g.score); }
   for (const b of Object.values(brain)) { b.avg = r1(b.sum / b.n); delete b.sum; }
-  const pvt = games.filter(g => g.game === 'pvt' && g.median > 0).map(g => g.median);
+  const checks = games.filter(g => g.game === 'pvt'), reactKey = mainCheck(checks), pvt = checks.filter(g => checkKey(g) === reactKey).map(g => g.median);
   const calm = (S.calm || []).filter(c => inM(c.at)), eased = calm.filter(c => c.before != null && c.after != null).map(c => c.before - c.after);
   const jumps = (S.jumps || []).filter(j => inM(j.at) && j.cm > 0).map(j => j.cm);
   const pains = (S.rehab?.active?.checkins || []).filter(k => inM(k.at)).map(k => Math.max(k.during ?? 0, k.after ?? 0));
-  const food = new Set((S.food?.log || []).filter(e => inM(e.at)).map(e => dk(e.at))).size;
+  const food = new Set(eatenEntries(S.food?.log).filter(e => inM(e.at)).map(e => dk(e.at))).size;
   return {
     m: mk, days, sets: sets.length, kg, form, lifts: top,
     w: ws.length ? r1(avg(ws.map(w => w.kg))) : null, wEnd: ws.length ? ws[ws.length - 1].kg : null,
     checks: rs.length, sleepH: r1(avg(hrs)), stress: r1(avg(stress)), goodDays: rs.length ? Math.round((1 - rough / rs.length) * 100) : null,
-    brainDays: new Set(games.map(g => dk(g.at))).size, brain, reactMs: pvt.length ? Math.round(avg(pvt)) : null,
+    brainDays: new Set(games.map(g => dk(g.at))).size, brain, reactMs: pvt.length ? Math.round(avg(pvt)) : null, ...(pvt.length ? { reactKey } : {}),
     calm: calm.length, calmEase: r1(avg(eased)), foodDays: food,
     jumpCm: jumps.length ? r1(Math.max(...jumps)) : null, pain: pains.length ? r1(avg(pains)) : null,
   };
@@ -65,10 +77,14 @@ export function keep(S, { now = Date.now(), names = {}, goal = S.profile?.goal }
   if (!L.start) L.start = { at: first, kg: weightsOf(S)[0]?.kg ?? (+S.profile?.weightKg || null), sleep: S.profile?.sleepScore ?? null, stress: S.profile?.stressScore ?? null };
   if (L.start.kg == null) L.start.kg = weightsOf(S)[0]?.kg ?? null;
   const cur = monthKey(now);
-  for (const mk of monthsBetween(monthKey(first), cur)) if (mk < cur && !L.months[mk]) L.months[mk] = monthSummary(S, mk);
+  // Months with full raw data (the last 13) are rebuilt every time, so an edit or deletion to an older session reaches
+  // the month and year views (review 12 Dec 2026, item 21). Older months were summarised before their sets were slimmed
+  // and stay as recorded.
+  const fresh = monthKey(now - 395 * DAY);
+  for (const mk of monthsBetween(monthKey(first), cur)) if (mk < cur && (!L.months[mk] || mk >= fresh)) L.months[mk] = monthSummary(S, mk);
   // The first reading of each lift and each brain game: the "where you started" that never changes.
   for (const s of [...(S.sessions || [])].filter(real).sort((a, b) => a.at - b.at)) { const v = e1rm(s.kg, s.reps); if (v && !L.firsts[s.ex]) L.firsts[s.ex] = { at: s.at, v: Math.round(v * 2) / 2, name: s.name || names[s.ex] || s.ex }; }
-  for (const g of [...(S.brain?.games || [])].sort((a, b) => a.at - b.at)) if (g.score != null && !L.firsts['brain:' + g.game]) L.firsts['brain:' + g.game] = { at: g.at, v: g.score };
+  for (const g of realGames(S.brain?.games).sort((a, b) => a.at - b.at)) if (g.score != null && !L.firsts['brain:' + g.game]) L.firsts['brain:' + g.game] = { at: g.at, v: g.score, ...(g.game === 'pvt' ? { k: checkKey(g) } : {}) };
 
   const added = [], have = new Set(L.wins.map(w => w.id));
   const win = (id, at, text, kind) => { if (!have.has(id)) { const w = { id, at, text, kind }; L.wins.push(w); have.add(id); added.push(w); } };
@@ -87,12 +103,13 @@ export function keep(S, { now = Date.now(), names = {}, goal = S.profile?.goal }
   if (dir && L.start.kg) for (const w of ws) { const moved = Math.floor((w.kg - L.start.kg) * dir + 1e-9); if (moved >= 1 && moved <= 80 && !L.wins.some(x => x.kind === 'body' && +x.id.slice(2) >= moved)) win('kg' + moved, w.at, dir < 0 ? `${moved} kg down from your start` : `${moved} kg up from your start`, 'body'); }
   // Brain: a new best in a game, at most one a month per game (not the first try).
   const gb = {};
-  for (const g of [...(S.brain?.games || [])].sort((a, b) => a.at - b.at)) { if (g.score == null) continue; if (gb[g.game] != null && g.score > gb[g.game]) win(`brain:${g.game}:${monthKey(g.at)}`, g.at, `${names['brain:' + g.game] || g.game}: new best score, ${g.score}`, 'brain'); gb[g.game] = Math.max(gb[g.game] ?? -Infinity, g.score); }
+  for (const g of realGames(S.brain?.games).sort((a, b) => a.at - b.at)) { if (g.score == null) continue; const gk = gameKey(g); if (gb[gk] != null && g.score > gb[gk]) win(`brain:${g.game}:${monthKey(g.at)}`, g.at, `${names['brain:' + g.game] || g.game}: new best score, ${g.score}`, 'brain'); gb[gk] = Math.max(gb[gk] ?? -Infinity, g.score); }
   // Performance Lab: a jump at least 1 cm higher than any before (measured jumps only), one a month.
   let jb = null;
   for (const j of [...(S.jumps || [])].filter(j => j.cm > 0).sort((a, b) => a.at - b.at)) { if (jb != null && j.cm >= jb + 1) win('jump:' + monthKey(j.at), j.at, `Jump height: new best, ${r1(j.cm)} cm`, 'strength'); jb = Math.max(jb ?? 0, j.cm); }
   // Calm practice and sleep.
-  const calm = (S.calm || []).length; for (const n of [1, 10, 25, 50, 100, 250, 500]) if (calm >= n) win('calm' + n, S.calm[n - 1].at, n === 1 ? 'First calm session' : `${n} calm sessions`, 'mind');
+  const calmDone = (S.calm || []).filter(c => !c?.aborted), calm = calmDone.length; // a stopped timer earns no win (17 Dec 2026)
+  for (const n of [1, 10, 25, 50, 100, 250, 500]) if (calm >= n) win('calm' + n, calmDone[n - 1].at, n === 1 ? 'First calm session' : `${n} calm sessions`, 'mind');
   const months = Object.values(L.months).sort((a, b) => (a.m < b.m ? -1 : 1));
   for (let i = 1; i < months.length; i++) {
     const a = months[i - 1], b = months[i], end = new Date(b.m + '-28T12:00').getTime();
@@ -122,8 +139,11 @@ export function story(S, { now = Date.now(), names = {} } = {}) {
   if (two('sleepH')) rows.push({ id: 'sleep', label: 'Sleep', from: `${firstOf('sleepH')} h`, to: `${lastOf('sleepH')} h`, change: r1(lastOf('sleepH') - firstOf('sleepH')), unit: 'h', better: lastOf('sleepH') > firstOf('sleepH') });
   if (two('stress')) rows.push({ id: 'stress', label: 'Stress (1 low, 7 high)', from: `${firstOf('stress')}`, to: `${lastOf('stress')}`, change: r1(lastOf('stress') - firstOf('stress')), unit: '', better: lastOf('stress') < firstOf('stress') });
   if (two('goodDays')) rows.push({ id: 'recovery', label: 'Good mornings', from: `${firstOf('goodDays')}%`, to: `${lastOf('goodDays')}%`, change: lastOf('goodDays') - firstOf('goodDays'), unit: 'pts', better: lastOf('goodDays') > firstOf('goodDays') });
-  if (two('reactMs')) rows.push({ id: 'react', label: 'Reaction time', from: `${firstOf('reactMs')} ms`, to: `${lastOf('reactMs')} ms`, change: lastOf('reactMs') - firstOf('reactMs'), unit: 'ms', better: lastOf('reactMs') < firstOf('reactMs') });
-  const gb = {}; for (const g of S.brain?.games || []) if (g.score != null) gb[g.game] = Math.max(gb[g.game] ?? -Infinity, g.score);
+  const rm = months.filter(m => m.reactMs != null), sameCheck = rm[0]?.reactKey === rm.at(-1)?.reactKey; // the same check at both ends, or no line
+  if (two('reactMs') && sameCheck) rows.push({ id: 'react', label: 'Reaction time', from: `${firstOf('reactMs')} ms`, to: `${lastOf('reactMs')} ms`, change: lastOf('reactMs') - firstOf('reactMs'), unit: 'ms', better: lastOf('reactMs') < firstOf('reactMs') });
+  // An alertness score is set against the first one only when it is the same check (length and version).
+  const played = realGames(S.brain?.games), f0 = L.firsts['brain:pvt'], k0 = f0 && (f0.k ?? checkKey(played.find(g => g.game === 'pvt' && g.at === f0.at)));
+  const gb = {}; for (const g of played) if (g.score != null && (g.game !== 'pvt' || checkKey(g) === k0)) gb[g.game] = Math.max(gb[g.game] ?? -Infinity, g.score);
   const brain = Object.entries(gb).filter(([g, v]) => L.firsts['brain:' + g] && v > L.firsts['brain:' + g].v).map(([g, v]) => ({ g, from: L.firsts['brain:' + g].v, to: v, gain: (v - L.firsts['brain:' + g].v) / Math.max(1, Math.abs(L.firsts['brain:' + g].v)) })).sort((a, b) => b.gain - a.gain);
   for (const b of brain.slice(0, 2)) rows.push({ id: 'brain:' + b.g, label: names['brain:' + b.g] || b.g, from: `${b.from}`, to: `${b.to}`, change: r1(b.to - b.from), unit: 'pts', better: true });
   if (two('form')) rows.push({ id: 'form', label: 'Clean reps on camera', from: `${firstOf('form')}%`, to: `${lastOf('form')}%`, change: lastOf('form') - firstOf('form'), unit: 'pts', better: lastOf('form') > firstOf('form') });
@@ -144,9 +164,10 @@ export function consistency(S, { now = Date.now(), names = {} } = {}) {
   const out = [], wk = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dk(d.getTime()); };
   // Brain: average score per game in steady weeks against thin weeks.
   const byGame = {};
-  for (const g of S.brain?.games || []) if (g.score != null) (byGame[g.game] ||= []).push(g);
+  const games = realGames(S.brain?.games), pvtKey = mainCheck(games.filter(g => g.game === 'pvt'));
+  for (const g of games) if (g.score != null && (g.game !== 'pvt' || checkKey(g) === pvtKey)) (byGame[g.game] ||= []).push(g);
   const brainDaysInWeek = {};
-  for (const g of S.brain?.games || []) (brainDaysInWeek[wk(g.at)] ||= new Set()).add(dk(g.at));
+  for (const g of games) (brainDaysInWeek[wk(g.at)] ||= new Set()).add(dk(g.at));
   let bestGap = null;
   for (const [game, list] of Object.entries(byGame)) {
     const steady = list.filter(g => brainDaysInWeek[wk(g.at)].size >= 3).map(g => g.score), thin = list.filter(g => brainDaysInWeek[wk(g.at)].size < 3).map(g => g.score);

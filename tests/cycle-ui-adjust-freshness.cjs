@@ -16,7 +16,7 @@ const DAY0 = new Date('2026-05-01T10:00:00'), LATER = new Date('2026-05-11T10:00
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); };
   const c = await b.newContext({ serviceWorkers: 'block' }); await c.route('https://shred.local/**', serve);
   await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
-  await c.addInitScript(() => localStorage.setItem('shred_flags_v1', JSON.stringify({ cycleTracking: true, temperatureEstimate: true })));
+  await c.addInitScript(() => localStorage.setItem('shred_flags_v2', JSON.stringify({ cycleTracking: true, temperatureEstimate: true })));
   const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
   const text = async sel => ((await p.textContent(sel).catch(() => '')) || '').replace(/\s+/g, ' ');
   const open = async () => { await p.goto('https://shred.local/'); await openCycle(p); await p.waitForTimeout(700); };
@@ -24,7 +24,7 @@ const DAY0 = new Date('2026-05-01T10:00:00'), LATER = new Date('2026-05-11T10:00
   try {
     await p.clock.setFixedTime(DAY0);
     await open();
-    await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(500);
+    await p.check('#cyAgree'); await p.click('[data-act=consent]'); await p.waitForTimeout(500); await p.evaluate(() => document.querySelector('[data-act=researchYes]')?.click()); await p.waitForTimeout(400); /* 21 Dec 2026 (QK 4.7 brief B1-2): research features now also need her own research permission, apart from tracking consent; granted here through the Cycle settings button */
     await p.click('[data-act=logStart]'); await p.waitForTimeout(500);
     await p.click('[data-act=wearableOn]'); await p.waitForTimeout(1200);
     const first = await lastReading();

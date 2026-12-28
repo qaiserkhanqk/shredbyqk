@@ -55,6 +55,7 @@ export const STICKING = Object.freeze({
 /** What each joint fault usually means and how to work on it. Keys are the rule ids in js/exercises.js. */
 export const FAULTS = Object.freeze({
   sq_valgus: fix('Your knees move inwards on the way up.', 'Often: hips not yet strong enough to hold the knees out under load, or the weight is too heavy for now.', 'Push your knees out over your little toes.', 'Squats with a light band above the knees; slow the way down.', ['bandedWalk', 'bulgarian', 'hipThrust']),
+  lu_valgus: fix('Your front knee moves inwards.', 'Often: the hip on that side not yet holding the knee out, or a step that is too narrow.', 'Keep your front knee over your middle toes.', 'Split squats with a light band pulling the knee in, so you push against it; slow the way down.', ['bandedWalk', 'bulgarian', 'hipThrust']),
   sq_heels: fix('Your heels lift.', 'Often: stiff ankles, or a stance that is too narrow.', 'Whole foot on the floor. Sit down between your heels.', 'Ankle rocks against a wall, 2 x 10 each side, before squatting. A small heel lift under the heels is a fair short-term fix.', ['gobletSquat', 'calfRaise']),
   sq_chest: fix('Your chest drops forward.', 'Often: the upper back or trunk giving way, or the bar sitting too high for your build.', 'Chest proud, elbows under the bar.', 'Front squats or goblet squats, which punish a dropped chest.', ['frontSquat', 'gobletSquat', 'plank']),
   sq_depth: fix('You stop above parallel.', 'Often: too much weight, or hips and ankles that are stiff in that position.', 'Sit down until your hips are level with your knees.', 'Squat to a box at the right height with less weight, then take the box away.', ['gobletSquat', 'xBoxSquat']),
@@ -100,6 +101,10 @@ export const MAYBE = Object.freeze({
   sq_depth: 'You may be cutting it short because the weight is heavy or the bottom feels unsteady. Go lighter and own the bottom.',
   sq_hips_first: 'Your legs may be handing the work to your lower back. Push through your quads and lead with your chest.',
   sq_lockout: 'You may not be finishing with your glutes. Squeeze them and stand all the way up.',
+  // Lower back (3D tracking) and hinge finish
+  sq_round: 'Your hips may run out of room at the bottom. Squat only as deep as your back stays flat, and brace before you go down.',
+  rdl_round: 'Your hamstrings may be reaching their end before the bar is low enough. Stop where your back stays flat and push your hips back.',
+  rdl_arch: 'You may be finishing with your lower back instead of your glutes. Squeeze your glutes to stand tall, ribs down.',
   // Hip thrust
   ht_arch: 'You may be lifting with your lower back instead of your glutes. Tuck your ribs, chin down, and squeeze your glutes at the top.',
   ht_feet_far: 'Your feet may be too far away, which moves the work to your hamstrings. Bring them in until your shins are upright at the top.',
@@ -120,6 +125,8 @@ export const MAYBE = Object.freeze({
   rdl_lockout: 'You may not be finishing with your glutes. Squeeze them and stand tall without leaning back.',
   // Lunge
   lu_stride: 'Your step may be too short or too long. Aim for both knees at about 90 degrees at the bottom.',
+  lu_front_shin: 'Your front foot may be too close to the bench. Move it out until your knee stays over your foot at the bottom.',
+  lu_valgus: 'You may not be using the outside of your hip to hold the front knee out. Keep the knee over your middle toes.',
   lu_torso: 'You may not be bracing your core. Stay tall, ribs over hips.',
   lu_depth: 'You may be stopping short. Lower until your back knee is just above the floor.',
   // Curl
@@ -175,6 +182,9 @@ export const MAYBE = Object.freeze({
   raise_high: 'You may be lifting too high, which brings in your traps. Stop at shoulder height.',
   raise_body: 'You may be leaning or shrugging to lift it. Go lighter and keep your shoulders down.',
   raise_swing: 'You may be swinging the weights. Slow down; lead with your elbows.',
+  rr_low: 'You may be stopping short of the range you have. Lift a little higher if it stays comfortable; don\'t push into sharp pain.',
+  rr_lean: 'You may be leaning your body to get the arm higher. Stand tall and lift only as high as the shoulder goes.',
+  rr_tilt: 'You may be bending sideways to get the hand higher. Keep your body upright and lift only as high as the shoulder goes.',
   // Calf raise, crunch, leg raise
   calf_high: 'You may not be rising all the way onto your toes. Pause at the top and squeeze your calves.',
   cr_short: 'You may be pulling with your neck or stopping early. Curl your ribs towards your hips and breathe out.',

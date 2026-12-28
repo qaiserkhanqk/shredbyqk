@@ -43,7 +43,20 @@ const s = H.habitStats(list, log, { now });
 check('per habit: A 5 of 7, B 2 of 3 (only since it was set)', s.per[0].done === 5 && s.per[0].possible === 7 && s.per[1].done === 2 && s.per[1].possible === 3, JSON.stringify(s.per.map(x => [x.done, x.possible])));
 check('overall 7 of 10 = 70%', s.done === 7 && s.possible === 10 && s.rate === 70);
 check('streak: 3 full days (B only counts from its start), today unfinished doesn\'t break it → 3', s.streak === 3, String(s.streak));
-check('missed days listed for the coach', s.per[0].missedDays.join() === [k(6), k(4)].join(), s.per[0].missedDays.join());
+// Changed 12 Dec 2026 (review: silence is not failure): a yes/no habit with no tick is unknown, not missed.
+check('un-ticked days of a yes/no habit listed as unknown for the coach, not missed', s.per[0].unknownDays.join() === [k(6), k(4)].join() && !s.per[0].missedDays.length, JSON.stringify(s.per[0]));
+{ const st = H.habitStats([{ id: 'st', kind: 'steps', target: 8000, since: k(13) }], {}, { now, steps: { [k(0)]: 9000, [k(1)]: 3000 } });
+  // 13 Dec 2026 review (mind.md M06): days with no step reading are unknown, not missed; only k(1) (3,000 steps) is a miss.
+  check('a measured habit (steps) can say not reached', st.per[0].missedDays.join() === k(1) && st.per[0].unknownDays.length === 5 && !st.per[0].unknownDays.includes(k(1)), JSON.stringify(st.per[0])); }
+{ const auto = H.habitStats([{ id: 'st', kind: 'steps', target: 8000, since: k(13) }], H.toggle({}, k(0), 'st'), { now, steps: { [k(0)]: 9000 } });
+  check('an automatic step entry plus a manual tick count once', auto.per[0].doneDays.filter(d => d === k(0)).length === 1 && auto.per[0].done === 1); }
+{ const pz = [{ from: k(5), to: k(3) }], sp = H.habitStats(list, log, { now, pauses: pz });
+  check('travel pause: paused days leave done/possible, earlier progress kept', sp.per[0].possible === 4 && sp.per[0].done === 3, JSON.stringify(sp.per[0]));
+  const full = {}; let L2 = {}; for (const d of [0, 1, 2, 6]) L2 = H.toggle(L2, k(d), 'a');
+  const one = [{ id: 'a', kind: 'custom', label: 'A', since: k(13) }];
+  check('travel pause: the streak skips paused days instead of breaking', H.habitStats(one, L2, { now, pauses: [{ from: k(5), to: k(3) }] }).streak === 4 && H.habitStats(one, L2, { now }).streak === 3);
+  const st2 = H.resume(H.pause({ list: one }, k(5)), k(2));
+  check('pause then resume: the pause ends the day before', st2.pauses.length === 1 && st2.pauses[0].to === k(3), JSON.stringify(st2.pauses)); }
 check('no habits: rate null', H.habitStats([], {}, { now }).rate === null);
 
 // Sync and reminders

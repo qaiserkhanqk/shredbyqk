@@ -10,7 +10,7 @@ export const SPORTS = Object.freeze([
   { id: 'cricket', name: 'Cricket', programmes: true }, { id: 'football', name: 'Football', programmes: true }, { id: 'hockey', name: 'Hockey', programmes: true },
   { id: 'mma', name: 'MMA', programmes: true, combat: true }, { id: 'boxing', name: 'Boxing', programmes: true, combat: true }, { id: 'padel', name: 'Padel', programmes: true },
   { id: 'tennis', name: 'Tennis', programmes: true }, { id: 'squash', name: 'Squash', programmes: true },
-  { id: 'running', name: 'Running' }, { id: 'swimming', name: 'Swimming' }, { id: 'bjj', name: 'Jiu-jitsu', combat: true }, { id: 'basketball', name: 'Basketball' }, { id: 'volleyball', name: 'Volleyball' },
+  { id: 'running', name: 'Running' }, { id: 'swimming', name: 'Swimming' }, { id: 'bjj', name: 'Brazilian jiu-jitsu', programmes: true, combat: true }, { id: 'wrestling', name: 'Wrestling', programmes: true, combat: true }, { id: 'taekwondo', name: 'Taekwondo', programmes: true, combat: true }, { id: 'muayThai', name: 'Muay Thai', programmes: true, combat: true }, { id: 'basketball', name: 'Basketball' }, { id: 'volleyball', name: 'Volleyball' },
 ]);
 export const SITUATIONS = Object.freeze([
   { id: 'match', label: 'Match or competition day' }, { id: 'heat', label: 'Training or playing in the heat' }, { id: 'congested', label: 'Several matches in a few days' },

@@ -34,6 +34,16 @@ export function nextUp(items, done, planned, lastId = null) {
   return { id: next[0], rest: !lastInGroup || roundStart };
 }
 
+/**
+ * 22 Dec 2026 (five-star: strength). The workout list lets sets be logged in any order, so after a set of exercise k it
+ * asks only about k's own group: who is next in it, and is a rest due? null when k is in no group, or the group is done
+ * (the caller then rests as for any exercise). Same round rule as nextUp above.
+ */
+export function afterSet(items, done, planned, k) {
+  const g = groupOf(items.find(it => it[0] === k)); if (!g) return null;
+  return nextUp(items.filter(it => groupOf(it) === g), done, planned, k);
+}
+
 /** Link an item with the next one (or unlink). Picks the next free letter. */
 export function toggleLink(items, i) {
   const out = items.map(it => it.slice());

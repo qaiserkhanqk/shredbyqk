@@ -1,6 +1,7 @@
 // FatSecret live fallback (through tools/food-vision-server.mjs, so the key stays on the server).
 // FatSecret's terms don't allow keeping their data in our own database beyond 24 hours, so results are
 // shown live and only the food a client actually eats is written to that client's own diary.
+import { timed } from './fetch-timeout.js';
 import { registerProduct } from './nutrition.js';
 
 // "Per 100g - Calories: 250kcal | Fat: 10.00g | Carbs: 30.00g | Protein: 8.00g" → numbers.
@@ -21,7 +22,7 @@ export function toProduct(f) {
   });
 }
 
-export async function searchFatSecret(endpoint, q, fetcher = fetch) {
+export async function searchFatSecret(endpoint, q, fetcher = timed()) { // 22 Dec 2026: gives up after 15 s (js/fetch-timeout.js)
   const r = await fetcher(`${endpoint}?q=${encodeURIComponent(q)}`);
   if (!r.ok) return [];
   return ((await r.json()).foods || []).map(toProduct);

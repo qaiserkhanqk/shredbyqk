@@ -12,12 +12,16 @@ import { dayMinutes } from './warmup.js';
 
 /** Programs whose sessions can be re-packed. Circuits, sport, HYROX, plyometric and specialist blocks
  *  keep their own days because moving their pieces would break how they work. */
-export const FLEX = ['gainsEngine', 'powerPump', 'hypertrophyLab', 'platformPrep', 'strengthBuilder', 'massMonster', 'elitePhysique', 'gluteLab', 'dumbbellDen', 'bandStrong'];
+export const FLEX = ['gainsEngine', 'powerPump', 'hypertrophyLab', 'platformPrep', 'strengthBuilder', 'massMonster', 'elitePhysique', 'gluteLab', 'dumbbellDen', 'bandStrong', 'bodyBuild', 'bandBuild'];
 export const DAY_CHOICES = [3, 4, 5, 6];
 export const MIN_DAYS = 3, MAX_DAYS = 6;
-export const canAdapt = p => !!p && FLEX.includes(p.id);
+/** Full-body circuit programs: every session trains the whole body, so more or fewer days a week simply
+ *  rotates the same sessions (QK, 2026-12-13: "I said five days, why did it choose a four-day circuit?"). */
+export const ROTATE = ['shredCircuit', 'anywhereBurn'];
+export const canRotate = p => !!p && ROTATE.includes(p.id);
+export const canAdapt = p => !!p && (FLEX.includes(p.id) || ROTATE.includes(p.id));
 /** The days a week a program starts on: 5, except beginner programs, which start on their own 3. */
-export const defaultDaysFor = p => (canAdapt(p) && p.level !== 'Beginner' ? 5 : p?.days);
+export const defaultDaysFor = p => (canAdapt(p) && !canRotate(p) && p.level !== 'Beginner' ? 5 : p?.days);
 export const clampDays = n => Math.max(MIN_DAYS, Math.min(MAX_DAYS, Math.round(n) || 5));
 
 const LOWER = ['Quads', 'Hamstrings', 'Glutes', 'Calves', 'Adductors'];
@@ -44,6 +48,7 @@ export function muscleSets(p, lib) {
  */
 const MAX_MIN = { 3: 85, 4: 75, 5: 70, 6: 65 }; // longer sessions are normal when training fewer days
 export function adapt(p, n, lib, { maxMinutes = MAX_MIN[n] || 75 } = {}) {
+  if (canRotate(p)) return !n || n === p.days ? p : { ...p, days: n, adapted: { from: p.days, to: n, cut: [], rotated: true } };
   if (!canAdapt(p) || !n || n === p.days || p.plan.length !== p.days) return p;
   // Units: a single exercise, or a superset/circuit group that moves as one.
   const units = [];

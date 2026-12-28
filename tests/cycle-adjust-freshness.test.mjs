@@ -113,7 +113,8 @@ run('dates-only mode unchanged', () => {
   const s = make(STARTS, '2026-04-12'), bare = make(STARTS, '2026-04-12'); bare.wearable.nights = [];
   const same = ['2026-04-13', '2026-04-28', '2026-05-19'].every(t => words(estimateNext(s, t)) === words(estimateNext(bare, t)));
   check('the logged-period estimate is identical with or without band data', same);
-  check('the band-adjusted flag is still off by default', FLAG_DEFS.temperatureEstimate.default === false);
+// 18 Dec 2026, deliberate change: QK switched every feature on ("switch on each and every feature of the app"; licences for Atlas, Oxford Scores and FRAX confirmed). Was: off by default.
+  check('the band-adjusted flag is on by default', FLAG_DEFS.temperatureEstimate.default === true);
 });
 
 run('wording', () => {

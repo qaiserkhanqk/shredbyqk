@@ -1,0 +1,26 @@
+PASS P8-00 the month has the five weeks the fixture needs
+FAIL P8-01 the unrounded monthly average is kept: A 70.0, B 70.2  — {"A":{"client_id":"A","score":70,"total":350,"rank":1},"B":{"client_id":"B","score":70,"total":351,"rank":1}}
+PASS P8-02 the points shown stay whole numbers (70 and 70): scoring itself is unchanged
+FAIL P8-03 ranking: B is first and A second, not joint first  — {"A":1,"B":1}
+FAIL P8-04 awards: no tie is reported  — [{"place":1,"state":"tie","score":70,"candidates":["A","B"]},{"place":2,"state":"waiting","why":"Depends on how the tie for place 1 is settled."},{"place":3,"state":"waiting","why":"Depends on how the tie for place 1 is settled."}]
+FAIL P8-05 awards: first place is proposed for B (70.2), second for A (70.0)  — [{"place":1,"state":"tie","score":70,"candidates":["A","B"]},{"place":2,"state":"waiting","why":"Depends on how the tie for place 1 is settled."},{"place":3,"state":"waiting","why":"Depends on how the tie for place 1 is settled."}]
+FAIL P8-06 the proposal carries the unrounded score, so the coach sees why B is ahead  — [{"place":1,"state":"tie","score":70,"candidates":["A","B"]},{"place":2,"state":"waiting","why":"Depends on how the tie for place 1 is settled."},{"place":3,"state":"waiting","why":"Depends on how the tie for place 1 is settled."}]
+FAIL P8-07 the order does not depend on the order the rows arrive in
+PASS P8-08 a true tie (same unrounded score, weeks and plan share) is reported as a tie and the lower places wait
+PASS P8-09 and the two share a rank on the board
+PASS P8-10 the same points added in another order are a tie (float noise is not a win)
+PASS P8-11 equal unrounded scores: more weeks with a qualifying action comes first
+FAIL P8-12 the same week sent twice counts once  — {"client_id":"B","score":84,"total":422,"rank":1}
+FAIL P8-13 a corrected score for a week replaces the earlier one (it is not added to it)  — {"client_id":"A","score":82,"total":410,"rank":1}
+FAIL P8-14 a late joiner is averaged over their own weeks (80), as before  — {"client_id":"L","score":80,"total":240,"rank":1}
+PASS P8-15 a private account (or withdrawn consent) is never proposed, whatever its score
+PASS P8-16 a coach is never proposed
+PASS P8-17 nothing is confirmed without the coach
+PASS P8-18 nothing is confirmed before the month has closed and the grace period has passed
+PASS P8-19 the coach confirms by hand
+PASS P8-20 a second winner for the same place is refused
+PASS P8-21 a prize marked given cannot be given again
+PASS P8-22 the same request twice has the same key (a retry is one award)
+FAIL P8-23 the coach preview prints the unrounded score where it decides the place
+
+codex-p8-awards: 14 PASS, 10 FAIL

@@ -1,13 +1,18 @@
-// Fitness Age screen: three inputs (waist, resting heart rate, activity), one big number, what would make you younger.
-// Maths and sources: fitnessage.js and SCIENCE.md "Fitness Age".
+// Fitness Age screen: waist, resting pulse and one question; the nearest age group. 26 Dec 2026 (Longevity brief): the
+// question, the rule, the result and the list of checks are the ones Longevity uses (js/fit-ui-parts.js, js/lg-core.js,
+// js/lg-history.js). A check typed here is kept in S.fitage, as before; one typed on Longevity stays private.
 import * as FA from './fitnessage.js';
+import * as H from './lg-history.js';
+import * as FQ from './fit-ui-parts.js';
+import { pregnantNow } from './lifestage.js';
 import { measureCamera } from './vitals.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const DAY = 864e5, WEEK = 7 * DAY;
 let ctx; // { S, persist, toast, say, onChange }
-let activeOverride = null; // null = from the log
+let editing = null, asking = null; // the check being corrected, and the one waiting for a second tap to delete
+const P = 'fa';
 
 /** Training days per week for the last 4 full weeks (only weeks since they started). */
 export function weeksFromLog(sessions = [], now = Date.now()) {
@@ -22,87 +27,125 @@ export function weeksFromLog(sessions = [], now = Date.now()) {
   return out;
 }
 
-/** Best resting heart rate from the last 30 days: the lowest camera reading (resting is the lowest you sit at). */
-export function restingFromVitals(vitals = [], now = Date.now()) {
-  const r = vitals.filter(v => v.bpm && now - v.at < 30 * DAY).map(v => Math.round(v.bpm));
-  return r.length ? Math.min(...r) : null;
-}
+// Resting heart rate provenance (20 Dec 2026, pre-launch brief §3). Every reading keeps its true source: 'camera'
+// (fingertip on the camera), 'taps' (tap-along pulse), 'manual' (typed into the box), or what an import recorded.
+// A reading with no source stays 'unknown': nothing here invents one.
+// The rule written in SCIENCE.md "Fitness Age" step 1: "Resting HR is the lowest camera reading in the last 30 days,
+// or a fresh one." Only camera readings pre-fill the box; a tap reading is still kept (Body check shows it), and the
+// client can type any value. The 30–130 range is the one fitnessage.js missing() already accepts.
+export const RHR_DAYS = 30, RHR_MIN = 30, RHR_MAX = 130;
+const SOURCES = new Set(['camera', 'taps', 'manual', 'wearable', 'health']);
+export const sourceOf = v => (SOURCES.has(v?.source) ? v.source : 'unknown');
+const okBpm = b => Number.isFinite(b) && b >= RHR_MIN && b <= RHR_MAX;
 
-function inputs() {
-  const { S } = ctx, p = S.profile || {}, last = (S.fitage || []).slice(-1)[0];
+/** The reading that pre-fills the box: the lowest valid camera heart rate from the last 30 days (resting is the lowest
+ *  you sit at). Future-dated, undated, out-of-range, deleted and non-camera readings are skipped. Ties go to the newest.
+ *  Returns { bpm, at, source, latestAt } (latestAt: the newest eligible camera reading) or null. */
+export function restingPick(vitals = [], now = Date.now()) {
+  let best = null, latestAt = -Infinity;
+  for (const v of Array.isArray(vitals) ? vitals : []) {
+    if (!v || v.deleted || (v.kind !== 'hr' && v.kind !== 'hrv') || sourceOf(v) !== 'camera') continue;
+    const bpm = Math.round(+v.bpm), at = +v.at;
+    if (!okBpm(bpm) || !Number.isFinite(at) || at > now || now - at >= RHR_DAYS * DAY) continue;
+    latestAt = Math.max(latestAt, at);
+    if (!best || bpm < best.bpm || (bpm === best.bpm && at > best.at)) best = { bpm, at, source: 'camera' };
+  }
+  return best && { ...best, latestAt };
+}
+/** Back-compatible number form of restingPick. */
+export function restingFromVitals(vitals = [], now = Date.now()) { return restingPick(vitals, now)?.bpm ?? null; }
+
+/** What the box starts with: a manual correction the client saved with their latest estimate stays until a newer
+ *  camera reading arrives; otherwise the camera rule above; otherwise the heart rate of the latest estimate. */
+export function rhrPrefill(S, now = Date.now()) {
+  const cam = restingPick(S?.vitals, now), last = FA.visibleTests(S, now).at(-1);
+  const lastOk = last && okBpm(+last.rhr);
+  if (lastOk && last.rhrSource === 'manual' && (!cam || last.at > cam.latestAt)) return { bpm: +last.rhr, at: last.at, source: 'manual' };
+  if (cam) return { bpm: cam.bpm, at: cam.at, source: 'camera' };
+  return lastOk ? { bpm: +last.rhr, at: last.at, source: SOURCES.has(last.rhrSource) ? last.rhrSource : 'unknown' } : null;
+}
+// What is in the box now and where it came from. rhrTyped: the client has typed since the box was last filled, so no
+// render may replace it (a late render used to overwrite the box unconditionally).
+let rhrNow = null, rhrTyped = false;
+function fillRhr(pick) { $('#faRhr').value = pick ? String(pick.bpm) : ''; rhrNow = pick; rhrTyped = false; }
+
+const num = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
+function inputs(rec) {
+  const { S } = ctx, p = S.profile || {};
   // A waist under 50 is inches (QK typed 34 into the cm box): convert it, and say so.
-  let waist = parseFloat($('#faWaist').value) || null;
+  let waist = num($('#faWaist').value);
   if (waist >= 20 && waist < 50) { const cm = Math.round(waist * 2.54); ctx.toast?.(`Read ${waist} as inches: ${cm} cm.`); $('#faWaist').value = cm; waist = cm; }
-  const rhr = parseFloat($('#faRhr').value) || null;
-  const fromLog = FA.meetsGuideline({ weeks: weeksFromLog(S.sessions || []), minsPerSession: Math.max(30, S.timeCap || 50) });
-  const active = activeOverride ?? fromLog ?? last?.active ?? null;
-  return { sex: p.sex, age: p.age ? +p.age : null, waistCm: waist, rhr, active, fromLog };
+  return { sex: rec?.inputs.sex || p.sex, age: rec ? rec.inputs.age : p.age ? +p.age : null, waistCm: waist, rhr: num($('#faRhr').value), rhrProtocol: 'seated-rest', activity: FQ.readQuestion($('#faAct'), P) };
 }
 
 export function initFitAge(c) {
   ctx = c; ctx.S.fitage ||= [];
-  $('#faRhrBtn').onclick = async () => { const r = await measureCamera({ mode: 'hr', title: 'Resting heart rate: sit still for a minute first' }); if (r?.bpm) { ctx.S.vitals.push({ at: Date.now(), kind: 'hr', bpm: r.bpm, source: 'camera' }); ctx.persist(); $('#faRhr').value = Math.round(r.bpm); drawActivity(); } };
-  document.addEventListener('click', e => {
-    const b = e.target.closest('[data-faact]'); if (!b) return;
-    activeOverride = b.dataset.faact === 'yes'; drawActivity();
-  });
+  ctx.S.vitals ||= [];
+  // A fresh reading is saved with the source it really came from: the measure screen offers tap-along when the
+  // camera finds no pulse, and that returns source 'taps' (it used to be saved here as 'camera').
+  $('#faRhrBtn').onclick = async () => {
+    const r = await measureCamera({ mode: 'hr', title: 'Resting heart rate: sit still for a minute first' });
+    const bpm = Math.round(+r?.bpm);
+    if (!okBpm(bpm)) return;
+    const reading = { at: Date.now(), kind: 'hr', bpm: r.bpm, source: r.source === 'taps' ? 'taps' : 'camera' };
+    ctx.S.vitals.push(reading); ctx.persist();
+    fillRhr({ bpm, at: reading.at, source: reading.source }); say('');
+  };
+  $('#faRhr').addEventListener('input', () => { rhrTyped = true; rhrNow = { bpm: parseFloat($('#faRhr').value) || null, at: null, source: 'manual' }; });
+  $('#faAct').onchange = () => { FQ.questionChanged($('#faAct'), P); say(''); };
+  $('#faHide').onchange = () => { H.setFitHidden(ctx.S, $('#faHide').checked); ctx.persist(); renderFitAge(); ctx.onChange?.(); };
+  $('#faHistory').onclick = e => {
+    const d = e.target.closest('button')?.dataset; if (!d) return;
+    if (d.fitedit) { editing = d.fitedit; asking = null; startEdit(); }
+    else if (d.fitdel) { asking = d.fitdel; drawHistory(); $('[data-fitdel2]')?.focus(); }
+    else if (d.fitkeep) { asking = null; drawHistory(); }
+    else if (d.fitdel2) { H.deleteFit(ctx.S, d.fitdel2); editing = asking = null; ctx.persist(); renderFitAge(); ctx.onChange?.(); ctx.toast('Check deleted.'); }
+  };
+  $('#faCancel').onclick = () => { editing = null; $('#faWaist').value = ''; rhrTyped = false; renderFitAge(); };
   $('#faGo').onclick = calculate;
   $('#faExtraSave').onclick = saveExtra;
 }
 
-function drawActivity() {
-  const i = inputs();
-  document.querySelectorAll('[data-faact]').forEach(b => b.classList.toggle('on', i.active === (b.dataset.faact === 'yes')));
-  $('#faActNote').textContent = activeOverride !== null ? 'Your answer.' : i.fromLog === null ? 'Not enough training logged yet to tell. Pick one.' : `From your training log: ${i.fromLog ? 'yes' : 'not yet'}. Tap to change.`;
+const say = m => { $('#faErr').textContent = m; };
+const now = () => H.currentFit(ctx.S);
+function drawQuestion(a) { $('#faAct').innerHTML = FQ.questionHTML(P, a); }
+function drawHistory(c = now()) { const el = $('#faHistory'); el.innerHTML = FQ.checksHTML(c, { asking }); el.hidden = !el.innerHTML; }
+function drawResult(c = now()) { const el = $('#faResult'); el.innerHTML = FQ.resultHTML(c); el.hidden = !el.innerHTML; }
+function startEdit() {
+  const r = now().history.find(x => x.id === editing); if (!r) { editing = null; return renderFitAge(); }
+  $('#faWaist').value = r.inputs.waistCm ?? ''; $('#faRhr').value = r.inputs.rhr ?? ''; rhrTyped = true; drawQuestion(r.inputs.activity); say('');
+  $('#faEditing').textContent = `Correcting your check from ${FQ.fmtDay(r.day)}. The date stays the same.`; $('#faEditing').hidden = false; $('#faCancel').hidden = false; $('#faGo').textContent = 'Save the correction';
+  $('#faEditing').scrollIntoView({ block: 'center' });
 }
 
 export function renderFitAge() {
   if (!ctx) return;
-  const { S } = ctx, p = S.profile || {}, last = S.fitage.slice(-1)[0];
-  activeOverride = null;
-  if (!$('#faWaist').value) $('#faWaist').value = last?.waist || S.profile.waistCm || '';
-  $('#faRhr').value = restingFromVitals(S.vitals, Date.now()) || last?.rhr || '';
+  const { S } = ctx, p = S.profile || {}, c = now(), off = c.result.status === 'hidden', out = c.result.status === 'ineligible';
+  editing = null; asking = null;
+  $('#faHide').checked = off; $('#faForm').hidden = off || out || !FQ.canSave();
+  $('#faEditing').hidden = true; $('#faCancel').hidden = true; $('#faGo').textContent = 'Save my estimate'; say('');
+  const from = (c.record || c.previous)?.inputs;
+  if (!$('#faWaist').value) $('#faWaist').value = from?.waistCm || p.waistCm || '';
+  if (!rhrTyped) { fillRhr(rhrPrefill(S, Date.now())); if (!$('#faRhr').value && from?.rhr) $('#faRhr').value = from.rhr; } // a pulse typed on the private screen is offered too
   $('#faNeed').hidden = !!(p.age && p.sex);
   $('#faPushWrap').hidden = p.sex === 'female';
-  drawActivity();
-  const live = FA.liveFitAge(S.fitage, S.sessions || []);
-  if (live?.lapsed) show(live, null, `Up from ${live.was}: ${live.daysOff} days without training. One session a week or more and it comes back down.`);
-  else if (last) show(last); else $('#faResult').hidden = true;
-  renderHistory();
+  drawQuestion(from?.activity); // an answer to this same question is reused; an old Yes or No is not
+  $('#faMethod').innerHTML = FQ.methodHTML(p.sex);
+  drawResult(c); drawHistory(c);
+  if (!FQ.canSave() && !off && !out) { $('#faResult').hidden = false; $('#faResult').insertAdjacentHTML('beforeend', `<p class="small" id="faPaused" style="margin:0">${FQ.READ_ONLY}</p>`); }
 }
 
 function calculate() {
-  const i = inputs(), miss = FA.missing(i);
-  if (i.active === null) miss.push('activity');
-  if (miss.length) {
-    const words = { sex: 'your sex', age: 'your age (Me → Profile)', waist: 'your waist in cm', rhr: 'your resting heart rate', activity: 'whether you are active' };
-    ctx.toast(`Add ${miss.map(m => words[m]).join(', ')} first.`); return;
-  }
-  const r = FA.fitnessAge(i), prev = ctx.S.fitage.slice(-1)[0];
-  const test = { at: Date.now(), ...r, age: i.age, sex: i.sex, waist: i.waistCm, rhr: i.rhr, active: i.active };
-  ctx.S.fitage.push(test); ctx.S.profile.waistCm = i.waistCm; ctx.persist();
-  show(test, prev); renderHistory(); ctx.onChange?.();
-  const d = r.diff;
-  ctx.say(d < 0 ? `Your fitness age is ${r.fitnessAge}. That's ${-d} years younger than you are.` : d > 0 ? `Your fitness age is ${r.fitnessAge}. We can bring that down. Here's how.` : `Your fitness age is ${r.fitnessAge}, right on your age. Let's get it lower.`, { priority: 'high' });
-}
-
-function show(t, prev, note = '') {
-  const d = t.fitnessAge - t.age, box = $('#faResult'); box.hidden = false;
-  const line = d < 0 ? `${-d} year${d === -1 ? '' : 's'} younger than your age` : d > 0 ? `${d} year${d === 1 ? '' : 's'} older than your age` : 'Right on your age';
-  const change = prev ? (prev.fitnessAge - t.fitnessAge) : 0;
-  const L = FA.levers({ sex: t.sex, age: t.age, waistCm: t.waist, rhr: t.rhr, active: t.active });
-  box.innerHTML = `${note ? `<p class="fa-note low" style="margin:0">${esc(note)}</p>` : ''}<div class="fa-big"><span class="num">${t.fitnessAge}</span><span><b>${line}</b><br><span class="muted small">Fitness ${t.vo2} mL/kg/min · ${t.pct}% of the average for ${t.age}${change ? ` · ${change > 0 ? '−' : '+'}${Math.abs(change)} since last test` : ''}</span></span></div>
-    ${L.length ? `<div class="stack" style="gap:6px"><span class="eyebrow">What would make you younger</span>${L.map(l => `<div class="fa-lever"><span>${esc(l.text)}</span><b>−${l.years} yr${l.years > 1 ? 's' : ''}</b></div>`).join('')}</div>` : '<p class="muted small" style="margin:0">You\'re doing all the big things. Keep training and retest next month.</p>'}
-    <p class="muted small" style="margin:0">Retest in a month: same time of day, resting heart rate measured sitting.</p>`;
-}
-
-function renderHistory() {
-  const T = ctx.S.fitage, el = $('#faHistory');
-  el.hidden = T.length < 2; if (T.length < 2) return;
-  const W = 300, H = 70, ages = T.map(t => t.fitnessAge), lo = Math.min(...ages) - 2, hi = Math.max(...ages) + 2;
-  const x = i => 10 + i * (W - 20) / (T.length - 1), y = a => 8 + (a - lo) / (hi - lo) * (H - 16);
-  el.innerHTML = `<span class="eyebrow">Your Fitness Age over time</span><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Fitness age trend"><polyline fill="none" stroke="var(--z2)" stroke-width="2.5" points="${T.map((t, i) => `${x(i)},${y(t.fitnessAge)}`).join(' ')}"/>${T.map((t, i) => `<circle cx="${x(i)}" cy="${y(t.fitnessAge)}" r="3.5" fill="var(--z2)"/>`).join('')}</svg>
-    <p class="muted small" style="margin:0">${T.map(t => `${new Date(t.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}: ${t.fitnessAge}`).join(' · ')}</p>`;
+  const c = now(); if (c.result.status === 'hidden' || !FQ.canSave()) return;
+  const rec = editing ? c.history.find(r => r.id === editing) : null, i = inputs(rec), bad = FQ.problem(i, { pregnant: pregnantNow(ctx.S) });
+  if (bad) { say(bad); return; }
+  // The heart rate saved is exactly the one in the box (and in the sum), with where it came from.
+  const src = rhrTyped || !rhrNow || Math.round(rhrNow.bpm) !== Math.round(i.rhr) ? 'manual' : sourceOf(rhrNow), at = { now: Date.now(), tz: H.tzOf(ctx.S) };
+  const extra = rec && rec.inputs.rhr === i.rhr ? {} : { rhrSource: src, rhrAt: src === 'manual' ? null : rhrNow?.at ?? null };
+  if (!H.saveCheck(ctx.S, c, i, rec, at, { shared: true, extra })) { say('This could not be saved. Please check your numbers.'); return; }
+  if (!rec) { ctx.S.profile.waistCm = i.waistCm; rhrNow = { bpm: i.rhr, at: src === 'manual' ? at.now : rhrNow?.at ?? null, source: src }; }
+  rhrTyped = false; ctx.persist(); renderFitAge(); $('#faResult').scrollIntoView({ block: 'nearest' }); ctx.onChange?.();
+  ctx.toast(rec ? 'Correction saved.' : 'Estimate saved.');
 }
 
 function saveExtra() {
@@ -110,7 +153,7 @@ function saveExtra() {
   const rhr = parseFloat($('#faRhr').value) || null;
   const notes = [FA.rhrNote(rhr), ctx.S.profile.sex !== 'female' ? FA.pushupNote(n) : null, FA.sitRiseNote(s)].filter(Boolean);
   if (!notes.length) { ctx.toast('Add a push-up count or a sit-and-rise score.'); return; }
-  const T = ctx.S.fitage, last = T[T.length - 1];
+  const last = (ctx.S.fitage || []).filter(t => t && !t.deleted).at(-1);
   if (last && Date.now() - last.at < 7 * DAY) Object.assign(last, { pushups: n ?? last.pushups, sitRise: s ?? last.sitRise });
   ctx.persist();
   $('#faExtraOut').innerHTML = notes.map(n => `<p class="fa-note ${n.level}" style="margin:0">${esc(n.text)}</p>`).join('');

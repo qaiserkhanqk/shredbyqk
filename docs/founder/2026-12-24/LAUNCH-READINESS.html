@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>How close to launch, 24 December 2026</title>
+<style>
+body{font:11pt/1.5 -apple-system,Helvetica,Arial,sans-serif;color:#1a1a1a;max-width:760px;margin:0 auto;padding:8px}
+h1{font-size:22pt;margin:0 0 4px}h2{font-size:15pt;margin:26px 0 8px;border-bottom:2px solid #1a1a1a;padding-bottom:3px;page-break-after:avoid}
+h3{font-size:12pt;margin:16px 0 4px;page-break-after:avoid}
+p{margin:6px 0}ul,ol{margin:4px 0 8px;padding-left:20px}li{margin:2px 0}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:10pt}th,td{border:1px solid #bbb;padding:5px 7px;text-align:left;vertical-align:top}
+th{background:#eee}tr{page-break-inside:avoid}
+.box{border:1.5px solid #1a1a1a;padding:8px 12px;margin:10px 0;page-break-inside:avoid}
+.small{font-size:9.5pt;color:#444}
+</style></head><body>
+
+<h1>How close are we to launch</h1>
+<p class="small">Morning report, 24 December 2026. Build v331, branch claude/five-star, commit 8295076a. Pushed to GitHub. Your iPhone still has v326: it was locked or out of reach overnight, so nothing newer could be installed.</p>
+
+<div class="box">
+<p><b>The short answer.</b> There are three different launches, and they are at three different distances.</p>
+<ul>
+<li><b>You and your team testing on your own phones:</b> ready now.</li>
+<li><b>A small pilot with real clients:</b> not yet. The software work left is small. What blocks it is a list of things only people can do: clinician signatures, a finished privacy policy, a hardened database, and a few rulings from you. Section 4 lists them.</li>
+<li><b>Public launch on the App Store:</b> further away. It needs everything the pilot needs, plus real-phone testing, the medical-device question settled, and a faster first open of the website.</li>
+</ul>
+<p>I give no score. Everything below was tested by code on a Mac with made-up people. Nothing here has been tried on a real phone by a real client, and no clinician has checked a rule.</p>
+</div>
+
+<h2>1. What I combined overnight</h2>
+<p>You had four pieces of work running in four chats. All four are now joined into one build, v331.</p>
+<table>
+<tr><th>Piece</th><th>What it added</th></tr>
+<tr><td>Audit fixes ("Fix the four")</td><td>Spoken food weights are kept exactly as said ("300 g biryani" logs 300 g). Lab reports for two people with similar names are no longer mixed. The privacy page now states what is sent for the morning check-in. The privacy page is inside the iPhone app.</td></tr>
+<tr><td>Female life stage</td><td>An optional Cycle and life stage card at sign-up, health questions before bloods, one personalised plan for pregnancy, after birth, perimenopause and menopause. Food first only; no doses.</td></tr>
+<tr><td>Journeys (master brief)</td><td>Of the 18 client journeys, 9 are now covered and passing, 6 wait on a person, 3 are partly covered. One assistant name (Muhammad) across the app.</td></tr>
+<tr><td>Codex regression brief</td><td>One safety decision feeds every screen. Old offers can no longer be accepted after they go stale (25,000 of 100,000 test cases accepted a stale offer before; 0 after). History shows what really happened. A website release now waits for the browser tests.</td></tr>
+</table>
+<p>After joining them I ran everything again, and had the journeys chat trace the old failing tests to a cause.</p>
+
+<h2>2. Faults found and fixed overnight</h2>
+<table>
+<tr><th>Fault</th><th>Real or test</th><th>Now</th></tr>
+<tr><td>On the Studio Coach page, none of the "About your day" questions could be tapped. An invisible layer from another button covered them.</td><td>Real</td><td>Fixed, with a new check that each question is the thing under its own centre point.</td></tr>
+<tr><td>Restoring a backup from a file that has gone showed the browser's raw error text.</td><td>Real (small)</td><td>Fixed. It now says "That file could not be read."</td></tr>
+<tr><td>A member with a nameless lab report set aside as someone else's still saw it as pending.</td><td>Real</td><td>Fixed earlier in the night.</td></tr>
+<tr><td>Double tap on "Log set" seemed to log two sets.</td><td>Test</td><td>The test sent two separate taps too far apart. One gesture logs exactly one set.</td></tr>
+<tr><td>Training rest-day button sat under the tab bar on a small phone.</td><td>Real, already fixed by an earlier build</td><td>Clears the bar by 19 px. A check with the longest workout name was added.</td></tr>
+<tr><td>Restore-from-file test failed.</td><td>Test</td><td>The test deleted the file before the app read it.</td></tr>
+<tr><td>Sleep link test failed.</td><td>Test</td><td>It only failed after 18:00, when Home shows the evening mood check first by design.</td></tr>
+<tr><td>Ease audit count failed.</td><td>Test</td><td>Sign-up has one more screen since the life stage card.</td></tr>
+<tr><td>Five older failing files (two "qk" files, mind review, premenstrual, Studio Home).</td><td>Test</td><td>Each traced to a cause and corrected with a dated note. No check was removed and no wait was lengthened.</td></tr>
+</table>
+
+<h2>3. Test results on the final build</h2>
+<table>
+<tr><th>Run</th><th>Result</th></tr>
+<tr><td>Unit tests, Dubai time</td><td>680 of 680 pass</td></tr>
+<tr><td>Unit tests, Karachi time</td><td>678 of 680 pass. The other two are study tools that refuse to run outside Dubai time, by design.</td></tr>
+<tr><td>Browser tests, full run of 186 files (on v330)</td><td>183 passed. The 3 that failed are the restore, sleep and ease audit tests in section 2; all 3 pass now.</td></tr>
+<tr><td>Browser tests rerun on v331</td><td>The three corrected files pass in both time zones. Five more pass: Studio Coach (55 checks), Studio Home, first screens, premenstrual, and the big end-to-end file (380 checks).</td></tr>
+<tr><td>Secrets check before push</td><td>46 new commits checked for keys and passwords. None found. The project scan of 2,924 files passes.</td></tr>
+</table>
+<p class="small">Six "known gap" files are kept outside the test run on purpose. They list what is still open, for example 20 lab-report checks that wait on clinicians. They are not failures of the build.</p>
+
+<h2>4. What stands between this build and a client pilot</h2>
+<p>None of these can be closed by more coding from me. Each needs a person.</p>
+
+<h3>Only you</h3>
+<ol>
+<li><b>Two journey rulings.</b> Journey 01: may the account id stay in a guest's first-action record, and who owns a guest's entries. Journey 04: accept a wrong number for 1.5 seconds after a restart, or allow one plain "held" flag to be saved.</li>
+<li><b>Ten questions from the female life-stage work.</b> The main ones: keep genetics live (your 23 Dec decision) or follow the brief and switch it off; keep or remove the 8 to 12 week retest reminder; the rule for a pregnant under-18; which Urdu word for midwife.</li>
+<li><b>Nameless lab reports.</b> Today the screen says "Only add your own reports here." Decide if a report with no name should need a tick before it saves.</li>
+<li><b>Rehab self-clearing.</b> Since the Codex fix, an unsigned self-clear only clears the rehab warning in your owner preview, not for clients. Confirm that is what you want.</li>
+<li><b>The medical-device question</b> (D-013 in your decisions file) is still open. It decides what the app may say in public.</li>
+</ol>
+
+<h3>Your clinicians</h3>
+<ol>
+<li><b>Every clinical review register is empty.</b> The sign-off sheets are in docs/clinical-review. Medical rules stay in their cautious tier until a named, registered clinician signs.</li>
+<li><b>Urgent blood results.</b> Which results should stop training is their call. 18 checks wait on it.</li>
+<li><b>Physio name and registration</b> for the rehab rules. Your own sign-off is recorded; the physio line is blank.</li>
+<li><b>Six blocked journeys:</b> bowler workload (you and a physio), skin and hair escalation, the Urdu guide, distress phrases (a local reviewer), urgent lab holds, and cancelling (needs billing and a server).</li>
+<li><b>Urdu.</b> No Urdu speaker has read the Urdu text. About 230 new entries were added this week.</li>
+</ol>
+
+<h3>A lawyer or you with a lawyer</h3>
+<ol>
+<li><b>Privacy policy.</b> 13 kinds of placeholder are still in it: business name, contact, retention periods, dates. I must not invent these.</li>
+<li><b>Food database licence</b> (INDB) is not confirmed.</li>
+</ol>
+
+<h3>The server</h3>
+<ol>
+<li><b>Database hardening has not been applied.</b> The fix is written. Until it is run, 46 of 71 database functions can be called without signing in. This is the most serious open item for real client data.</li>
+<li><b>The main record on the phone is not encrypted</b> beyond what the phone itself does.</li>
+<li><b>Hosting region</b> (Mumbai) is chosen but not confirmed for UAE and Pakistan rules.</li>
+<li><b>No chat endpoint and no push key</b> are set, so the live assistant and notifications are off.</li>
+<li><b>The release gate has never run on GitHub.</b> The first website publish may be blocked until the browser tests are proven there.</li>
+</ol>
+
+<h2>5. What still needs building</h2>
+<p>This is the software left. It is short compared with section 4.</p>
+<table>
+<tr><th>Item</th><th>Why it matters</th><th>Size</th></tr>
+<tr><td>First-ever open of the website takes about 50 seconds on slow 4G</td><td>A new visitor on a weak connection will leave. Return visits take about 2.2 seconds and the iPhone app is not affected.</td><td>Medium. The app loads too much at once; it needs splitting.</td></tr>
+<tr><td>Real-phone testing</td><td>Camera, Apple Health, sensors, the sign-up Apple Health tap and layout have only been tested in a desktop browser at phone size.</td><td>A day or two with your phone, then fixes.</td></tr>
+<tr><td>Journey 18 on a real phone</td><td>The last partly covered journey.</td><td>Small.</td></tr>
+<tr><td>Chat assistant still says "DNA is coming soon"</td><td>It contradicts the live Genes row.</td><td>Small. Waits on your genetics answer.</td></tr>
+<tr><td>Coach page note says "QK can answer about it here"</td><td>It breaks the one-name rule (Muhammad).</td><td>Small.</td></tr>
+<tr><td>No button to correct a blood sample's collection date</td><td>The function exists and is tested; the button is missing.</td><td>Small.</td></tr>
+<tr><td>Second-device sync for withdrawing a life-stage answer</td><td>Not tested; needs the server.</td><td>Waits on the server.</td></tr>
+<tr><td>Android</td><td>Parked by your decision until iOS is finished.</td><td>Large, later.</td></tr>
+</table>
+
+<h2>6. What I suggest you do first</h2>
+<ol>
+<li><b>Unlock your phone and let me install v331,</b> then use it for a day as a client would. Your notes will be worth more than another night of code tests.</li>
+<li><b>Answer the short rulings in section 4</b> (two journeys, genetics, retest reminder, nameless reports). They are quick and they unblock real work.</li>
+<li><b>Send the clinical review sheets to your clinicians.</b> This is the longest wait, so it should start first.</li>
+<li><b>Set up the server and run the database hardening</b> before any real client signs in.</li>
+<li><b>Fill in the privacy policy</b> with your lawyer.</li>
+</ol>
+
+<h2>7. Limits of this report</h2>
+<ul>
+<li>All tests ran on a Mac in a desktop browser at phone size, with made-up people.</li>
+<li>The side chats' own reports were checked at merge for keys, helplines, BMI, register entries and banned words, and their touched tests were rerun. I did not re-prove every claim in them line by line.</li>
+<li>The 23 December audit (38 loopholes) was written before last night's fixes. Its items 3, 6, 10, 12 and 36 are now addressed.</li>
+<li>Nothing was deployed, no client was contacted and no production data was touched.</li>
+</ul>
+
+</body></html>

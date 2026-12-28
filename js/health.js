@@ -21,6 +21,7 @@
 // "Longest sleep that night" is the app's own rule: neither Apple Health nor Health Connect marks a main sleep. It is
 // used only for hours slept and for which HRV/breathing readings belong to the night. The cycle's temperature
 // contract needs the SOURCE's own night attribution; see cycleTempPackets.
+import { sandboxHealth } from './ownerpreview.js';
 import { WearableAdapter, METRICS, validTzOffset } from './cycle/wearables.js';
 
 const DAY = 864e5;
@@ -30,10 +31,16 @@ export const TYPES = Object.freeze({
   hrv_rmssd: { label: 'HRV (RMSSD)', unit: 'ms', min: 1, max: 300, platforms: ['android'] },
   breathing_rate: { label: 'Breathing rate during sleep', unit: 'brpm', min: 4, max: 40, platforms: ['ios', 'android'] },
   sleep: { label: 'Sleep', unit: 'min', platforms: ['ios', 'android'] },
-  skin_temp: { label: 'Wrist temperature at night', unit: 'degC', min: METRICS.skin_temp.min, max: METRICS.skin_temp.max, platforms: ['ios', 'android'], cycleOnly: true },
+  skin_temp: { label: 'Wrist temperature at night', unit: 'degC', min: METRICS.skin_temp.min, max: METRICS.skin_temp.max, platforms: ['ios', 'android'] },
+  // 23 Dec 2026 (QK: "everything we can get from their phone"): two more readings a watch or ring writes to Apple
+  // Health. Shown only: no rule, score or plan reads them. min and max are plausibility bounds for a wrist or ring
+  // reading [J], not health limits. iPhone only until the Android plugin reads them.
+  spo2: { label: 'Blood oxygen during sleep', unit: '%', min: 70, max: 100, show: true, platforms: ['ios'] },
+  vo2max: { label: 'Cardio fitness (VO2 max estimate from your watch)', unit: 'ml/kg/min', min: 10, max: 90, daily: true, show: true, platforms: ['ios'] },
 });
-/** Types the Today screen reads (skin temperature is asked for only from the cycle page). */
-export const TODAY_TYPES = ['resting_hr', 'hrv_sdnn', 'hrv_rmssd', 'breathing_rate', 'sleep'];
+/** Types the Today screen reads. Wrist temperature (QK, 2026-12-10: "Yes, everyone") is read for everyone who allows it:
+ *  the daily brain's illness check needs it with resting heart rate; the cycle page also uses it for women who track. */
+export const TODAY_TYPES = ['resting_hr', 'hrv_sdnn', 'hrv_rmssd', 'breathing_rate', 'sleep', 'skin_temp', 'spo2', 'vo2max'];
 export const PARAMS = Object.freeze({
   baselineDays: 28, minBaseline: 14,         // 14 nights or days before anything changes
   recentNights: 7, minRecent: 4,             // HRV: the last 7 nights' average, needs 4 of them
@@ -46,7 +53,7 @@ export const PARAMS = Object.freeze({
 const ASLEEP = ['asleep', 'core', 'deep', 'rem'];
 
 /* ---------- Where the plugin is ---------- */
-const plugin = () => globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.Health;
+const plugin = () => sandboxHealth(globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.Health); // no writes during an owner preview
 export const canReadHealth = () => !!plugin();
 export const platform = () => (canReadHealth() ? (globalThis.Capacitor.getPlatform?.() === 'android' ? 'android' : 'ios') : null);
 export const storeName = (p = platform()) => (p === 'android' ? 'Health Connect' : 'Apple Health');
@@ -57,7 +64,8 @@ const localKey = (t, tz) => new Date(t + tz * 60e3).toISOString().slice(0, 10);
 /** A sleep's label: the local date of its start minus 12 h, so a sleep starting after midnight belongs to the evening
  *  before (the same convention as js/cycle/wearables.js nightOf). The sleep that ends on the morning of D is night D−1. */
 export const nightLabel = (t, tz) => localKey(t - 12 * 3600e3, tz);
-export const addDays = (key, n) => new Date(Date.parse(key + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
+const memo2 = (f, max = 8192) => { const m = new Map(); return (a, b) => { if (typeof a !== 'string' || typeof b !== 'number') return f(a, b); const k = a + '|' + b; let v = m.get(k); if (v === undefined) { if (m.size >= max) m.clear(); v = f(a, b); m.set(k, v); } return v; }; }; // 14 Dec 2026: small cache, same answers
+export const addDays = memo2((key, n) => new Date(Date.parse(key + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10));
 const median = v => { const s = [...v].sort((a, b) => a - b), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
 const mean = v => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
 const sd = v => { const m = mean(v); return v.length > 1 ? Math.sqrt(v.reduce((a, x) => a + (x - m) ** 2, 0) / (v.length - 1)) : 0; };
@@ -102,8 +110,14 @@ export function normaliseHealth(raw, { now = Date.now() } = {}) {
 
 /* ---------- Sleep ---------- */
 /** Group asleep pieces into sleeps, per source. Health Connect gives session IDs; Apple Health gives pieces, which
- *  are joined when less than PARAMS.sleepGapMin apart. Asleep minutes are a union (overlaps counted once). */
+ *  are joined when less than PARAMS.sleepGapMin apart. Asleep minutes are a union (overlaps counted once), less any awake time the same source recorded. */
 export function sleepSessions(samples, params = PARAMS) {
+  // Total time covered, overlaps once. Awake time the same source recorded inside a sleep is taken off it, so a second,
+  // coarser copy of the night never fills in the time the person was up (audit M09).
+  const merged = ps => { const out = []; for (const p of [...ps].sort((a, b) => a.start - b.start)) { const l = out.at(-1); if (l && p.start <= l[1]) l[1] = Math.max(l[1], p.end); else out.push([p.start, p.end]); } return out; };
+  const span = ps => merged(ps).reduce((a, [x, y]) => a + y - x, 0);
+  const awake = samples.filter(x => x.type === 'sleep' && x.stage === 'awake');
+  const awakeIn = s => { const up = merged(awake.filter(w => w.source === s.source && w.end > s.start && w.start < s.end)); return merged(s.pieces).reduce((a, [x, y]) => a + up.reduce((b, [u, v]) => b + Math.max(0, Math.min(y, v) - Math.max(x, u)), 0), 0); };
   const bySrc = new Map();
   for (const s of samples.filter(x => x.type === 'sleep' && ASLEEP.includes(x.stage))) { if (!bySrc.has(s.source)) bySrc.set(s.source, []); bySrc.get(s.source).push(s); }
   const out = [];
@@ -111,17 +125,32 @@ export function sleepSessions(samples, params = PARAMS) {
     ps.sort((a, b) => a.start - b.start);
     let cur = null;
     for (const p of ps) {
-      const join = cur && (p.sessionId != null && cur.sessionId != null ? p.sessionId === cur.sessionId : p.start - cur.end <= params.sleepGapMin * 60e3);
-      if (!join) { cur = { source, sourceName: p.sourceName, sessionId: p.sessionId, start: p.start, end: p.end, tzOffsetMin: p.tzOffsetMin, pieces: [] }; out.push(cur); }
+      // Audit M09 (26 Dec 2026): two sessions of one source that overlap are the same sleep recorded twice, not two sleeps.
+      const join = cur && (p.start < cur.end || (p.sessionId != null && cur.sessionId != null ? cur.ids.has(p.sessionId) : p.start - cur.end <= params.sleepGapMin * 60e3));
+      if (!join) { cur = { ids: new Set(), source, sourceName: p.sourceName, sessionId: p.sessionId, start: p.start, end: p.end, tzOffsetMin: p.tzOffsetMin, pieces: [] }; out.push(cur); }
+      if (p.sessionId != null) cur.ids.add(p.sessionId);
       cur.end = Math.max(cur.end, p.end); cur.pieces.push(p);
     }
   }
   for (const s of out) {
-    let total = 0, e = -Infinity;
-    for (const p of s.pieces) { const st = Math.max(p.start, e); if (p.end > st) total += p.end - st; e = Math.max(e, p.end); }
-    s.asleepMin = Math.round(total / 60e3); s.night = nightLabel(s.start, s.tzOffsetMin); delete s.pieces;
+    const total = span(s.pieces) - awakeIn(s);
+    s.asleepMin = Math.round(total / 60e3); s.night = nightLabel(s.start, s.tzOffsetMin);
+    const st = stageMinutes(s, merged, awake); if (st) s.stages = st;
+    delete s.pieces; delete s.ids;
   }
   return out;
+}
+/**
+ * 27 Dec 2026 (best-app gaps): minutes of deep, REM and light sleep as the device recorded them, for show only. Nothing in
+ * the app decides anything from these, and asleepMin above is worked out exactly as before. Left out (null) when the device
+ * gave no stages, or when they do not add up to the hours in use (within 10%, [J]), so a half-staged night is never shown.
+ */
+function stageMinutes(s, merged, awake) {
+  const up = merged(awake.filter(w => w.source === s.source && w.end > s.start && w.start < s.end));
+  const mins = k => merged(s.pieces.filter(p => p.stage === k)).reduce((a, [x, y]) => a + (y - x) - up.reduce((b, [u, v]) => b + Math.max(0, Math.min(y, v) - Math.max(x, u)), 0), 0) / 60e3;
+  const deep = Math.round(mins('deep')), rem = Math.round(mins('rem')), light = Math.round(mins('core'));
+  if (!(deep + rem > 0) || !(s.asleepMin > 0) || Math.abs(deep + rem + light - s.asleepMin) > s.asleepMin * 0.1) return null;
+  return { deep, rem, light };
 }
 /** One sleep per night: the longest, from the source with the most asleep time that night (sources are never added up). */
 export function mainSleeps(sessions) {
@@ -133,15 +162,29 @@ export function mainSleeps(sessions) {
 /* ---------- Summaries ---------- */
 /**
  * Nightly and daily summaries from checked samples. Stored shape (all on the phone):
- *   { nights: { [night]: { asleepMin, start, end, source, sourceName } },
+ *   { nights: { [night]: { asleepMin, start, end, source, sourceName, tz? (minutes east of UTC) } },
  *     daily: { resting_hr: { [day]: { value, source, sourceName, n } } },
  *     nightly: { hrv_sdnn|hrv_rmssd|breathing_rate: { [night]: { value, source, sourceName, n } } } }
  * Overnight readings count for a night only when they fall inside that night's main sleep.
  */
+/** Minutes asleep for a night: the main sleep plus split-sleep blocks of 90+ minutes (naps are not added). The one
+ *  definition every reader uses (13 Dec 2026 review R4: 5 h + 2.5 h read as 7.5 h on Today but 5 h in Health and patterns). */
+export const nightSleepMin = n => (+n?.asleepMin || 0) + (+n?.splitMin || 0);
 export function summariseHealth(samples) {
   const main = mainSleeps(sleepSessions(samples));
-  const res = { nights: {}, daily: { resting_hr: {} }, nightly: { hrv_sdnn: {}, hrv_rmssd: {}, breathing_rate: {} } };
-  for (const s of main) res.nights[s.night] = { asleepMin: s.asleepMin, start: s.start, end: s.end, source: s.source, sourceName: s.sourceName };
+  const res = { nights: {}, daily: { resting_hr: {}, vo2max: {} }, nightly: { hrv_sdnn: {}, hrv_rmssd: {}, breathing_rate: {}, skin_temp: {}, spo2: {} } };
+  // Split sleep and naps (brief area 12): other sleeps from the same source on the same night. A block of 90+ minutes
+  // is split sleep and counts towards the night; a shorter one is a nap, shown but not added (it does not replace
+  // night sleep). Normal nights keep the old shape.
+  const all = sleepSessions(samples);
+  for (const s of main) {
+    const n = res.nights[s.night] = { asleepMin: s.asleepMin, start: s.start, end: s.end, source: s.source, sourceName: s.sourceName };
+    if (Number.isFinite(s.tzOffsetMin)) n.tz = s.tzOffsetMin; // 17 Dec 2026: the zone it was recorded in, so the wake date survives travel (js/daily-inputs.js)
+    const others = all.filter(o => o !== s && o.night === s.night && o.source === s.source && o.asleepMin > 0 && !(o.start === s.start && o.end === s.end));
+    const split = others.filter(o => o.asleepMin >= 90).reduce((a, o) => a + o.asleepMin, 0), nap = others.filter(o => o.asleepMin < 90).reduce((a, o) => a + o.asleepMin, 0);
+    if (split) n.splitMin = split; if (nap) n.napMin = nap;
+    if (s.stages) n.stages = s.stages; // the main sleep only; shown on the Sleep screen, used by no rule
+  }
   const group = (list, keyOf) => {
     const m = new Map();
     for (const x of list) { const k = keyOf(x); if (!k) continue; const id = `${k}|${x.source}`; if (!m.has(id)) m.set(id, { k, xs: [] }); m.get(id).xs.push(x); }
@@ -151,8 +194,13 @@ export function summariseHealth(samples) {
     for (const { k, xs } of groups) { const c = target[k]; if (!c || xs.length > c.n) target[k] = { value: +median(xs.map(x => x.value)).toFixed(1), source: xs[0].source, sourceName: xs[0].sourceName, n: xs.length }; }
   };
   pick(res.daily.resting_hr, group(samples.filter(x => x.type === 'resting_hr'), x => localKey(x.start, x.tzOffsetMin)));
-  for (const t of ['hrv_sdnn', 'hrv_rmssd', 'breathing_rate'])
+  pick(res.daily.vo2max, group(samples.filter(x => x.type === 'vo2max'), x => localKey(x.start, x.tzOffsetMin)));
+  for (const t of ['hrv_sdnn', 'hrv_rmssd', 'breathing_rate', 'spo2'])
     pick(res.nightly[t], group(samples.filter(x => x.type === t), x => main.find(s => x.start >= s.start && x.start <= s.end)?.night || null));
+  // Wrist temperature at night: the watch writes one value per sleep. It goes to
+  // the sleep it falls in, else to the evening before (same as js/hormones.js), so the daily brain's illness rule
+  // (temperature up AND resting heart rate up) can compare it with this person's own normal.
+  pick(res.nightly.skin_temp, group(samples.filter(x => x.type === 'skin_temp'), x => main.find(s => x.start >= s.start && x.start <= s.end)?.night || localKey(x.start - 12 * 3600e3, x.tzOffsetMin)));
   return res;
 }
 /** Merge fresh summaries into stored ones. A night or day seen again is replaced by the newer read (Health can
@@ -160,10 +208,16 @@ export function summariseHealth(samples) {
 export function mergeHealth(stored = {}, fresh, { today, params = PARAMS } = {}) {
   const cut = today ? addDays(today, -params.keepDays) : '';
   const keep = o => Object.fromEntries(Object.entries(o || {}).filter(([k]) => k >= cut));
+  // The same sleep read again under another night label (the phone's time zone changed between reads, 23 Dec 2026,
+  // acceptance journey 15): it stays where it was first stored, in the zone it was recorded in, and the re-read copy
+  // is not kept, so one sleep is never held twice or moved to a day that has not happened.
+  const same = (a, b) => a && b && a.start === b.start && a.end === b.end && (a.source || null) === (b.source || null);
+  const had = Object.entries(stored.nights || {});
+  const newer = Object.fromEntries(Object.entries(fresh.nights || {}).filter(([k, n]) => !had.some(([sk, sn]) => sk !== k && same(n, sn) && !(k in (stored.nights || {})))));
   return {
-    nights: keep({ ...stored.nights, ...fresh.nights }),
-    daily: { resting_hr: keep({ ...stored.daily?.resting_hr, ...fresh.daily.resting_hr }) },
-    nightly: Object.fromEntries(['hrv_sdnn', 'hrv_rmssd', 'breathing_rate'].map(t => [t, keep({ ...stored.nightly?.[t], ...fresh.nightly[t] })])),
+    nights: keep({ ...stored.nights, ...newer }),
+    daily: Object.fromEntries(['resting_hr', 'vo2max'].map(t => [t, keep({ ...stored.daily?.[t], ...fresh.daily?.[t] })])),
+    nightly: Object.fromEntries(['hrv_sdnn', 'hrv_rmssd', 'breathing_rate', 'skin_temp', 'spo2'].map(t => [t, keep({ ...stored.nightly?.[t], ...fresh.nightly?.[t] })])),
   };
 }
 
@@ -172,6 +226,54 @@ export function mergeHealth(stored = {}, fresh, { today, params = PARAMS } = {})
 export function primarySource(series) {
   const n = {}; for (const v of Object.values(series || {})) n[v.source] = (n[v.source] || 0) + 1;
   return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+/* ---------- Clock times, one HRV series, sleep by age: shared (25 Dec 2026, twin brief requirements 10 and 15) ---------- */
+/** Minutes after local midnight of a timestamp, in the zone it was recorded in when known (tzMin east of UTC). */
+export const clockMin = (t, tzMin) => { if (Number.isFinite(tzMin)) { const d = new Date(t + tzMin * 60e3); return d.getUTCHours() * 60 + d.getUTCMinutes(); } const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
+/**
+ * THE clock-spread calculation. Clock times sit on a circle: 23:55 and 00:05 are ten minutes apart, not 1,430. The
+ * mean is the circular mean, and the spread is the sample standard deviation of each time's shortest way round to it.
+ * js/sleep-core.js (bed and wake regularity), js/brain-report.js (the month's wake-time spread) and
+ * js/brain-signals.js (the 14-night wake spread) all call this one function. Before 25 Dec 2026 the report and the
+ * signals used a straight-line SD and reported about 764 minutes for eight wake times within ten minutes of midnight.
+ * @returns {{ sd: number, mean: number, n: number } | null}  null under 2 values
+ */
+export function clockSpread(mins) {
+  const v = (mins || []).filter(Number.isFinite); if (v.length < 2) return null;
+  const add = a => a.reduce((x, y) => x + y, 0), k = 2 * Math.PI / 1440, m = Math.atan2(add(v.map(x => Math.sin(x * k))), add(v.map(x => Math.cos(x * k)))) / k;
+  const dev = v.map(x => { let d = (x - m) % 1440; if (d > 720) d -= 1440; if (d < -720) d += 1440; return d; });
+  return { sd: Math.sqrt(add(dev.map(d => d * d)) / (v.length - 1)), mean: ((m % 1440) + 1440) % 1440, n: v.length };
+}
+export const HRV_NAMES = Object.freeze({ hrv_sdnn: 'HRV (SDNN)', hrv_rmssd: 'HRV (RMSSD)' });
+/**
+ * ONE HRV series: one metric from one source, never a blend. SDNN and RMSSD are different measurements, and a pulse
+ * reading at the wrist or by camera is not interchangeable with one from a chest strap (pulse rate variability against
+ * ECG HRV: Sensors 2026, 26(16):5192, sources.csv 15). The metric with the most valid readings is used, then the source
+ * with the most readings of that metric. An empty or missing metric is skipped: before 25 Dec 2026 an empty SDNN object
+ * hid eight valid RMSSD nights in the month report. keep(dayKey) narrows the period.
+ * @returns {{ type, name, source, sourceName, rows: [day, value][], others: string[] } | null}
+ */
+export function hrvSeries(nightly, keep = () => true) {
+  const valid = t => Object.entries(nightly?.[t] || {}).filter(([k, v]) => keep(k) && v && Number.isFinite(+v.value) && +v.value > 0);
+  const best = ['hrv_sdnn', 'hrv_rmssd'].map(t => [t, valid(t)]).filter(([, e]) => e.length).sort((a, b) => b[1].length - a[1].length)[0];
+  if (!best) return null;
+  const [type, all] = best, source = primarySource(Object.fromEntries(all)), mine = all.filter(([, v]) => v.source === source).sort(([a], [b]) => a.localeCompare(b));
+  return { type, name: HRV_NAMES[type], source, sourceName: mine[0]?.[1]?.sourceName || null, rows: mine.map(([k, v]) => [k, +v.value]),
+    others: [...new Set(all.filter(([, v]) => v.source !== source).map(([, v]) => v.sourceName || 'another device'))] };
+}
+/**
+ * Recommended sleep by age, from the CDC table (Recommended sleep duration by age, 2024; sources.csv 14):
+ * 6 to 12 years 9 to 12 hours, 13 to 17 years 8 to 10 hours, 18 to 60 years 7 or more, 61 to 64 years 7 to 9,
+ * 65 and over 7 to 8. An under-18 whose exact age is unknown gets the teen band (8 to 10), the lowest minimum of the
+ * two child bands [J]. For adults the app keeps its one existing line, 7 or more (Watson 2015), and its existing
+ * "over 9.5 hours" mark [J]; the older-adult upper limits are not applied here.
+ * @returns {{ minH, maxH: number|null, text, teen: boolean, source }}
+ */
+export function sleepNeed(age, { minor = false } = {}) {
+  const a = Number.isFinite(+age) && age != null && age !== '' && +age > 0 ? +age : null, CDC = 'CDC, recommended sleep duration by age (2024)';
+  if (a != null && a < 13) return { minH: 9, maxH: 12, text: '9 to 12 hours', teen: true, source: CDC };
+  if ((a != null && a < 18) || (a == null && minor)) return { minH: 8, maxH: 10, text: '8 to 10 hours', teen: true, source: CDC };
+  return { minH: 7, maxH: null, text: '7 hours or more', teen: false, source: 'Watson and others 2015, American Academy of Sleep Medicine and Sleep Research Society (Sleep 38:843)' };
 }
 /** Entries of one source in [from, to] (keys inclusive), oldest first. */
 const inRange = (series, source, from, to) => Object.entries(series || {}).filter(([k, v]) => v.source === source && k >= from && k <= to).sort(([a], [b]) => a.localeCompare(b));
@@ -187,11 +289,18 @@ export function healthSignals(h, today, params = PARAMS) {
   const res = { any: false, learning: [], rhr: null, hrv: null, sleep: null, breathing: null, lighter: false, reasons: [], lines: [] };
   if (!h) return res;
   const lastNight = addDays(today, -1);
-  // Sleep: last night's main sleep only.
+  // Sleep: last night's main sleep plus split-sleep blocks (naps not added).
   const n = h.nights?.[lastNight];
-  if (n) { res.sleep = { hours: +(n.asleepMin / 60).toFixed(1), source: n.sourceName }; res.lines.push(`Sleep last night: ${fmtH(n.asleepMin)} (from ${n.sourceName}).`); }
+  // A lone block under 90 minutes is a nap by this file's own rule (see summariseHealth), not a night: before a night
+  // shift it must not read as "Sleep last night" or prompt a lighter session (23 Dec 2026, acceptance journey 15).
+  if (n && nightSleepMin(n) < 90) res.lines.push(`A short sleep of ${fmtH(nightSleepMin(n))} is recorded (from ${n.sourceName}); no main sleep yet.`);
+  else if (n) { const m = nightSleepMin(n); res.sleep = { hours: +(m / 60).toFixed(1), source: n.sourceName }; res.lines.push(`Sleep last night: ${fmtH(m)} (from ${n.sourceName}).`); }
   // Resting heart rate: today's value, or yesterday's (watches often finish today's later in the day).
   const rs = h.daily?.resting_hr, rsrc = primarySource(rs);
+  // A reading from another device than the one the normal was learned from is never compared with it (ledger 14,
+  // 12 Dec 2026): a new watch, ring or a forwarded copy says so instead of showing a change.
+  const other = (series, src, label) => { const d = [today, lastNight].find(k => series?.[k] && series[k].source !== src); if (d && src) res.learning.push(`${label} from ${series[d].sourceName || 'a new device'} (not compared with ${Object.values(series).find(x => x.source === src)?.sourceName || 'your usual device'} until it has its own normal)`); };
+  other(rs, rsrc, 'resting heart rate');
   if (rsrc) {
     const day = [today, lastNight].find(d => rs[d]?.source === rsrc);
     if (day) {
@@ -211,6 +320,7 @@ export function healthSignals(h, today, params = PARAMS) {
   const ht = ['hrv_sdnn', 'hrv_rmssd'].map(t => [t, h.nightly?.[t]]).filter(([, s]) => s && Object.keys(s).length).sort((a, b) => Object.keys(b[1]).length - Object.keys(a[1]).length)[0];
   if (ht) {
     const [type, series] = ht, hsrc = primarySource(series);
+    other(series, hsrc, type === 'hrv_sdnn' ? 'HRV (SDNN)' : 'HRV (RMSSD)');
     const recent = inRange(series, hsrc, addDays(today, -params.recentNights), lastNight).map(([, x]) => x.value);
     const base = inRange(series, hsrc, addDays(today, -params.recentNights - params.baselineDays), addDays(today, -params.recentNights - 1)).map(([, x]) => x.value);
     const name = type === 'hrv_sdnn' ? 'HRV (SDNN)' : 'HRV (RMSSD)', srcName = Object.values(series).find(x => x.source === hsrc)?.sourceName;
@@ -235,6 +345,18 @@ export function healthSignals(h, today, params = PARAMS) {
 }
 const fmtH = min => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
 
+/* ---------- Connected Health (ledger 14) ---------- */
+/** Per type: the newest reading on this phone, its date and which app or device it came from; null when there is none. */
+export function lastReadings(h = {}) {
+  const out = {}, pick = (type, series) => { const k = Object.keys(series || {}).sort().pop(); if (k) out[type] = { day: k, source: series[k].sourceName || series[k].source || null, sources: [...new Set(Object.values(series).map(x => x.sourceName || x.source).filter(Boolean))] }; };
+  const nights = h.nights || {}, k = Object.keys(nights).sort().pop();
+  if (k) out.sleep = { day: k, source: nights[k].sourceName || null, sources: [...new Set(Object.values(nights).map(x => x.sourceName).filter(Boolean))] };
+  pick('resting_hr', h.daily?.resting_hr); pick('vo2max', h.daily?.vo2max);
+  for (const t of ['hrv_sdnn', 'hrv_rmssd', 'breathing_rate', 'skin_temp', 'spo2']) pick(t, h.nightly?.[t]);
+  for (const t of ['spo2', 'vo2max']) if (out[t]) { const series = TYPES[t].daily ? h.daily?.[t] : h.nightly?.[t]; out[t].value = series?.[out[t].day]?.value ?? null; } // shown-only readings carry their value
+  return out;
+}
+
 /* ---------- Settings status ---------- */
 /**
  * Per type: 'connected' (data in the last 14 days) | 'nodata' (asked or allowed, but nothing came in) |
@@ -245,7 +367,7 @@ export function typeStatus(type, { p = platform(), asked = {}, granted = null, h
   if (!p) return 'web';
   const from = addDays(today, -14);
   const has = type === 'sleep' ? Object.keys(health.nights || {}).some(k => k >= from)
-    : type === 'resting_hr' ? Object.keys(health.daily?.resting_hr || {}).some(k => k >= from)
+    : TYPES[type]?.daily ? Object.keys(health.daily?.[type] || {}).some(k => k >= from)
       : Object.keys(health.nightly?.[type] || {}).some(k => k >= from);
   if (has) return 'connected';
   const allowed = p === 'android' ? !!granted?.includes(type) : !!asked[type];
@@ -360,4 +482,18 @@ export async function readOutsideWorkouts(days = 14, P = plugin()) {
 export async function saveWorkoutToHealth({ start, end, kcal, activeKcal }, P = plugin()) {
   if (!P || platform() !== 'ios' || !P.saveWorkout) return false;
   try { const r = await P.saveWorkout({ start, end, kcal: kcal || 0, activeKcal: activeKcal || 0 }); return !!r?.saved; } catch { return false; }
+}
+
+/* ---------- Brisk walking plan: step samples (js/walking.js) ---------- */
+/**
+ * Raw step samples for the brisk-minute count, iPhone only (Apple Health "steps" through the same Health plugin).
+ * Each sample: { start, end, value (steps), tzOffsetMin, source, mine }. Samples this app saved itself are dropped.
+ * Returns { status: 'ok' | 'web' | 'unavailable' | 'error', samples }. Nothing is stored here.
+ */
+export async function readStepSamples(from, to, P = plugin()) {
+  if (!P) return { status: 'web', samples: [] };
+  try {
+    const r = await P.read({ from, to, types: ['steps'] });
+    return { status: 'ok', samples: (r?.samples || []).filter(s => s.type === 'steps' && !s.mine && s.value > 0 && s.value < 20000) };
+  } catch (e) { return { status: /unavailable/i.test(String(e?.message || e)) ? 'unavailable' : 'error', samples: [] }; }
 }

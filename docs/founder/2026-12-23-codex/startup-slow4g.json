@@ -1,0 +1,198 @@
+{
+  "when": "2026-12-23T17:53:25.836Z",
+  "browser": "chromium 159.0.8154.6",
+  "conditions": "headless browser emulation, 390×844, CPU 4× slower, slow 4G (150 ms RTT, 1.6 Mb/s down)",
+  "budget": {
+    "firstActionMs": 2500,
+    "tapMs": 100,
+    "fps": 30
+  },
+  "runs": 5,
+  "load": {
+    "cores": 8,
+    "atStart": [
+      4.31,
+      11.4,
+      34.1
+    ],
+    "atEnd": [
+      3.09,
+      5.13,
+      19.82
+    ]
+  },
+  "coldStart": {
+    "studio": {
+      "firstActionMs": 49947,
+      "worstFirstActionMs": 50195,
+      "rawFirstActionMs": [
+        49940,
+        50195,
+        50041,
+        49727,
+        49947
+      ],
+      "interactiveMs": 49947,
+      "worstInteractiveMs": 50195,
+      "longTaskMs": 1327,
+      "screen": "today",
+      "studio": true,
+      "runs": [
+        {
+          "fua": 49940,
+          "interactive": 49940,
+          "longTaskMs": 1337,
+          "screen": "today",
+          "studio": true
+        },
+        {
+          "fua": 50195,
+          "interactive": 50195,
+          "longTaskMs": 1616,
+          "screen": "today",
+          "studio": true
+        },
+        {
+          "fua": 50041,
+          "interactive": 50041,
+          "longTaskMs": 1327,
+          "screen": "today",
+          "studio": true
+        },
+        {
+          "fua": 49727,
+          "interactive": 49727,
+          "longTaskMs": 1092,
+          "screen": "today",
+          "studio": true
+        },
+        {
+          "fua": 49947,
+          "interactive": 49947,
+          "longTaskMs": 1217,
+          "screen": "today",
+          "studio": true
+        }
+      ]
+    },
+    "classic": {
+      "firstActionMs": 49858,
+      "worstFirstActionMs": 50161,
+      "rawFirstActionMs": [
+        49883,
+        50161,
+        49858,
+        49681,
+        49627
+      ],
+      "interactiveMs": 49858,
+      "worstInteractiveMs": 50161,
+      "longTaskMs": 1261,
+      "screen": "today",
+      "studio": false,
+      "runs": [
+        {
+          "fua": 49883,
+          "interactive": 49883,
+          "longTaskMs": 1373,
+          "screen": "today",
+          "studio": false
+        },
+        {
+          "fua": 50161,
+          "interactive": 50161,
+          "longTaskMs": 1524,
+          "screen": "today",
+          "studio": false
+        },
+        {
+          "fua": 49858,
+          "interactive": 49858,
+          "longTaskMs": 1261,
+          "screen": "today",
+          "studio": false
+        },
+        {
+          "fua": 49681,
+          "interactive": 49681,
+          "longTaskMs": 1074,
+          "screen": "today",
+          "studio": false
+        },
+        {
+          "fua": 49627,
+          "interactive": 49627,
+          "longTaskMs": 1031,
+          "screen": "today",
+          "studio": false
+        }
+      ]
+    }
+  },
+  "warmStart": {
+    "studio": [
+      {
+        "fua": 2208,
+        "sw": true
+      },
+      {
+        "fua": 2196,
+        "sw": true
+      },
+      {
+        "fua": 2211,
+        "sw": true
+      },
+      {
+        "fua": 2326,
+        "sw": true
+      },
+      {
+        "fua": 2294,
+        "sw": true
+      }
+    ],
+    "classic": [
+      {
+        "fua": 2344,
+        "sw": true
+      },
+      {
+        "fua": 2249,
+        "sw": true
+      },
+      {
+        "fua": 2293,
+        "sw": true
+      },
+      {
+        "fua": 2214,
+        "sw": true
+      },
+      {
+        "fua": 2359,
+        "sw": true
+      }
+    ],
+    "routes": [],
+    "studioMedian": 2211,
+    "classicMedian": 2293,
+    "studioWorst": 2326,
+    "classicWorst": 2359,
+    "rawStudio": [
+      2208,
+      2196,
+      2211,
+      2326,
+      2294
+    ],
+    "rawClassic": [
+      2344,
+      2249,
+      2293,
+      2214,
+      2359
+    ],
+    "servedByServiceWorker": true
+  }
+}

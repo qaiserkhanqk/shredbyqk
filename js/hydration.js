@@ -11,12 +11,12 @@
 const r = (v, to) => Math.round(v / to) * to;
 
 /** Measured sweat rates (L per hour) where studies exist; null means none was found for that sport. */
-export const SPORT_SWEAT = Object.freeze({ football: 0.94, running: 1.28, basketball: 0.95, hockey: 1.5, squash: 1.11, cricket: null, padel: null, tennis: null, mma: null, boxing: null, bjj: null, volleyball: null, swimming: null });
+export const SPORT_SWEAT = Object.freeze({ football: 0.94, running: 1.28, basketball: 0.95, hockey: 1.5, squash: 1.11, cricket: null, padel: null, tennis: null, mma: null, boxing: null, bjj: null, wrestling: null, taekwondo: null, muayThai: null, volleyball: null, swimming: null });
 export const DAILY_DRINKS = Object.freeze({ female: [1.6, 2.0], male: [2.0, 3.0] }); // litres of fluids a day in mild weather (80% of EFSA/US total water)
 
 /** Should this person take salts with this session, and how much? */
 export function electrolytes({ mins = 0, hot = false, sweatLph = null, salty = false, cramps = false, sessionsToday = 1, ill = false, flags = {} } = {}) {
-  if (flags.kidney || flags.heart || flags.bpMeds) return { need: false, blocked: true, text: 'With a kidney or heart condition, or blood-pressure medicine, do not add salt or potassium drinks without asking your doctor.' };
+  if (flags.kidney || flags.heart || flags.bp || flags.cardiac || flags.bpMeds) return { need: false, blocked: true, text: 'With a kidney or heart condition, or blood-pressure medicine, do not add salt or potassium drinks without asking your doctor.' };
   const why = [];
   if (ill) why.push('you are losing fluid from vomiting or diarrhoea');
   if (hot && mins > 60) why.push('it is hot and the session is over an hour');

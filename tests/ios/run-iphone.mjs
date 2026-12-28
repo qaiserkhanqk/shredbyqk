@@ -1,3 +1,5 @@
+// 23 Dec 2026, deliberate change on QK's answer (one assistant name): "Talk to QK" and "Ask QK" now read "Talk to Muhammad"
+// and "Ask Muhammad". The expected words in this file changed with them; nothing else was relaxed.
 // Real-device test of the app in iPhone Safari, driven from a Mac with Apple's safaridriver (W3C WebDriver).
 // No dependencies: plain fetch calls to the WebDriver API. Synthetic data only.
 //
@@ -245,8 +247,9 @@ async function allScreens() {
   check('sign-up: saved 178 cm, 77.1 kg, age 30, steps, email, recomposition', prof.heightCm === 178 && Math.abs(prof.weightKg - 77.1) < 0.2 && prof.age === 30 && prof.stepsBand === 'very' && prof.email === 'ali@example.com' && prof.goal === 'recomp', JSON.stringify(prof).slice(0, 300));
   check('Today: day 1 is a workout, not a rest day', !/Rest is part of the plan/.test(await text('#nextCard')), await text('#nextCard'));
   check('Today: no wall of empty scores on day 1', !(await visible('#scoreCard')));
-  check('Muhammad button above the tabs', await visible('#chatFab'));
-  await tap('#chatFab', 900);
+  // 19 Dec 2026 (journey brief §2 step 5): the floating button is retired; Muhammad is opened from Talk to Muhammad. Not run on a phone here.
+  check('Talk to Muhammad in the top bar', await visible('#talkBtn'));
+  await tap('#talkBtn', 500); await tap('#talkAssistant [data-talk-chat]', 900);
   check('Muhammad: chat opens from the button', await visible('#chatSheet'));
   await fill('#chatText', 'show me my workout'); await run(() => document.querySelector('#chatForm').requestSubmit()); await sleep(700);
   check('Muhammad: "show me my workout" lists today\'s exercises', /1\./.test(await text('#chatThread')) && /minutes/.test(await text('#chatThread')), (await text('#chatThread')).slice(-300));
@@ -306,7 +309,7 @@ async function newFeatures() {
   await tap('#toolsMore', 300); check('…tapping it shows the rest', (await shown()) > n1);
   check('the recording Studio is hidden from clients', await run(() => document.querySelector('#studioCard').hidden === true));
   // Muhammad
-  await tap('.tabs [data-tab=today]', 300); await tap('#chatFab', 600);
+  await tap('.tabs [data-tab=today]', 300); await tap('#talkBtn', 500); await tap('#talkAssistant [data-talk-chat]', 600);
   let r = await chat('I want to lose 10 kg in 3 weeks');
   check('Muhammad: an unrealistic goal is explained and options are offered', /doctor supervising/.test(r) && /Which one do you want/.test(r), r.slice(0, 200));
   r = await chat('the steady one');

@@ -13,6 +13,7 @@
 // weight, numbness, a fall or a break said in chat, or rehab mornings at 7/10 or more.
 // Everything lives in S.care on the phone. The cloud sync sends a fixed list of fields and S.care is not one of them.
 // Pure; tests/care.test.mjs.
+import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import { followUpDue } from './bloodread.js';
 
 const DAY = 864e5;
@@ -136,9 +137,9 @@ function stepsRead(S, now) {
   return { usual, last3, yesterday: val(1), monthBest: month.length >= 14 ? Math.max(...month) : null };
 }
 function foodDays(S, now) {
-  const days = new Set((S.food?.log || []).map(e => dayKey(e.at)));
+  const eaten = eatenEntries(S.food?.log, now), days = new Set(eaten.map(e => dayKey(e.at)));
   const today = dayStart(now), has = i => days.has(dayKey(today - i * DAY));
-  return { has, last: Math.max(0, ...(S.food?.log || []).map(e => e.at)) };
+  return { has, last: Math.max(0, ...eaten.map(e => e.at)) };
 }
 
 /**
@@ -204,11 +205,8 @@ export function careFollowUps(S, { now = Date.now(), areaOf, done = S.memory?.do
   if (lastMind && /low|struggling/.test(lastMind.answer) && now - lastMind.at >= 2 * DAY && now - lastMind.at <= 5 * DAY)
     add({ id: `mindAfter:${lastMind.at}`, kind: 'mindAfter', title: `Checking in on you${name}`, text: `You said things were hard on ${fmtDay(lastMind.at)}. How are you today?`,
       say: 'Just checking in. How are you today?', actions: [{ label: 'Better', act: 'mind:good' }, { label: 'A bit low', act: 'mind:low' }, { label: 'Struggling', act: 'mind:struggling' }] });
-  // A month after the lab report (was its own card on Home; now it takes its turn with the rest).
-  const lg = S.longevity || {};
-  if (followUpDue(lg.lastReportAt, now) && !(lg.bloodSnooze > now))
-    add({ id: `labs:${lg.lastReportAt}:${lg.bloodSnooze || 0}`, kind: 'labs', title: 'New blood work yet?', text: 'Your last lab report was a month ago. Upload the new one to compare.',
-      say: 'It\'s been a month since your lab report. Had new blood work done?', actions: [{ label: 'Add report', act: 'labs' }, { label: 'Not yet', act: 'labs:later' }] });
+  // Blood work: no monthly prompt here any more (QK 2026-12-10). js/bloodsplan.js sends one weekly reminder (no results
+  // yet, or a retest date reached), so there is never a second blood prompt.
   return out;
 }
 
@@ -244,7 +242,7 @@ export function watching(S, { now = Date.now(), areaOf } = {}) {
   for (const h of C.heard || []) if (!h.closed && h.kind === 'event' && dayStart(now) - h.day <= 3 * DAY) out.push({ id: h.id, text: `Your ${h.what} on ${fmtDay(h.day)}.`, forget: true });
   const area = S.rehab?.active ? activeRehabArea(S, areaOf) : null;
   if (S.rehab?.active) out.push({ id: 'rehab', text: `Your ${AREAS[area]?.label || 'rehab'} plan: pain check-ins and how mornings feel.` });
-  if (S.longevity?.lastReportAt) out.push({ id: 'labs', text: `Your lab report: QK asks about new blood work a month on.` });
+  if (S.longevity?.lastReportAt) out.push({ id: 'labs', text: 'Your blood results: a weekly reminder when a retest is due (Bloods page).' });
   return out;
 }
 export function forget(S, id) { const h = (S.care?.heard || []).find(x => x.id === id); if (h) { h.closed = Date.now(); h.outcome = 'forgotten'; } }

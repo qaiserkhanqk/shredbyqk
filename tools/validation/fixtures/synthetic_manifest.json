@@ -1,0 +1,72 @@
+{
+ "study": "SYNTHETIC-FIXTURE",
+ "dataLabel": "synthetic",
+ "protocolVersion": "Appendix A rev 3",
+ "sessions": [
+  {
+   "participant": "P901",
+   "session": "S1",
+   "consentScope": [
+    "capture",
+    "analysis"
+   ],
+   "ageBand": "25-34",
+   "setupId": "C901",
+   "examiner": "E1"
+  }
+ ],
+ "setups": [
+  {
+   "setupId": "C901",
+   "geometry": "A side-on, B front corner ~90\u00b0",
+   "fps": {
+    "A": 240,
+    "B": 240
+   },
+   "board": {
+    "pattern": "8x6 squares / 7x5 inner corners",
+    "measuredSquareMm": 30.1
+   },
+   "reprojectionPx": 1.8,
+   "knownLengthCheckCm": 0.9,
+   "syncOffsetMs": 2.1,
+   "driftMs": 1.0
+  }
+ ],
+ "recordings": [
+  {
+   "participant": "P901",
+   "session": "S1",
+   "trial": "T4-1",
+   "pairedInputId": "V0001",
+   "camera": "A",
+   "setupId": "C901",
+   "file": "P901_S1_T4-1_A.mov",
+   "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+   "fps": 240,
+   "device": "iPhone (model logged)",
+   "os": "iOS (version logged)",
+   "app": {
+    "qk": "git SHA logged"
+   },
+   "mirrored": false
+  },
+  {
+   "participant": "P901",
+   "session": "S1",
+   "trial": "T4-1",
+   "pairedInputId": "V0001",
+   "camera": "B",
+   "setupId": "C901",
+   "file": "P901_S1_T4-1_B.mov",
+   "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+   "fps": 240,
+   "device": "iPhone (model logged)",
+   "os": "iOS (version logged)",
+   "app": {
+    "qk": "git SHA logged"
+   },
+   "mirrored": false
+  }
+ ]
+}

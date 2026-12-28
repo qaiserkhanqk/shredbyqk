@@ -29,6 +29,11 @@ export const COMFORT_OPTIONS = {
   warmDrink: { label: 'Warm drink', text: 'A warm drink you like, if you fancy one. Some people find it comforting. Studies have not tested warm drinks for period pain.',
     evidence: [{ label: 'Comfort only. The nearest research was on ginger powder in set amounts, not drinks or tea (J Integr Complement Med 2024)', url: 'https://doi.org/10.1089/jicm.2023.0799' }] },
 };
+/** Record-only options (23 Dec 2026, cycle insight): things Training's hard-day card (js/cycle-care.js) offers that she
+ *  can mark as tried and then rate. They are never suggested from this file, carry no dose, and are not medicines. */
+export const CARE_OPTIONS = Object.freeze({ rest: { label: 'Rest' }, sleep: { label: 'An early night' }, meal: { label: 'A proper meal' }, breathing: { label: 'Slow breathing' } });
+/** The plain name of any option she may have a record for, or null. */
+export const optionLabel = id => (Object.hasOwn(COMFORT_OPTIONS, id) ? COMFORT_OPTIONS[id].label : Object.hasOwn(CARE_OPTIONS, id) ? CARE_OPTIONS[id].label : null);
 export const RED_FLAGS = [
   'Pain so bad you can\'t do your usual things, or pain that doesn\'t ease',
   'Very heavy bleeding (for example, soaking through a pad or tampon every hour) or large clots',
@@ -72,16 +77,34 @@ export function logComfortTry(s, date, option, { today, at = new Date().toISOStr
   if (!categoryOn(s, 'pain')) throw new CycleError('CATEGORY_OFF');
   if (!isDate(date)) throw new CycleError('INVALID_DATE');
   if (today && date > today) throw new CycleError('FUTURE_DATE');
-  if (!(option in COMFORT_OPTIONS)) throw new CycleError('INVALID_INPUT');
+  if (!Object.hasOwn(COMFORT_OPTIONS, option)) throw new CycleError('INVALID_INPUT');
   const t = { id: newId(), date, option, at, helped: null, answeredAt: null };
   tries(s).push(t);
   return t;
 }
 
+/** She tapped "I tried this" on Training's hard-day card. One record per option per day (a second tap returns the
+ *  first). Pain options (heat, movement, a warm drink) need the pain category on, as above; the others need only her
+ *  consent to tracking. Saved in the same private list, so one delete removes it all. */
+export function logCareTry(s, date, option, { today, at = new Date().toISOString() } = {}) {
+  requireConsent(s);
+  if (!isDate(date)) throw new CycleError('INVALID_DATE');
+  if (today && date > today) throw new CycleError('FUTURE_DATE');
+  if (!optionLabel(option)) throw new CycleError('INVALID_INPUT');
+  if (Object.hasOwn(COMFORT_OPTIONS, option) && !categoryOn(s, 'pain')) throw new CycleError('CATEGORY_OFF');
+  const had = readTries(s).find(x => x.date === date && x.option === option);
+  if (had) return had;
+  const t = { id: newId(), date, option, at, helped: null, answeredAt: null };
+  tries(s).push(t);
+  return t;
+}
+/** Which options she may mark as tried right now (pain options only while the pain category is on). */
+export const tryable = s => (hasConsent(s) ? [...(categoryOn(s, 'pain') ? Object.keys(COMFORT_OPTIONS) : []), ...Object.keys(CARE_OPTIONS)] : []);
+
 /** Her answer: yes / a little / no. */
 export function answerComfort(s, id, helped, { at = new Date().toISOString() } = {}) {
   requireConsent(s);
-  if (!(helped in ANSWERS)) throw new CycleError('INVALID_INPUT');
+  if (!Object.hasOwn(ANSWERS, helped)) throw new CycleError('INVALID_INPUT');
   const t = tries(s).find(x => x.id === id); if (!t) throw new CycleError('NOT_FOUND');
   t.helped = helped; t.answeredAt = at;
   return t;
@@ -90,7 +113,7 @@ export function answerComfort(s, id, helped, { at = new Date().toISOString() } =
 /** Tries from the last ASK_DAYS days without an answer. Older ones stay unanswered: never assumed either way. */
 export function pendingComfortQuestions(s, today) {
   const from = addDays(today, -(ASK_DAYS - 1));
-  return readTries(s).filter(t => t.helped == null && t.date >= from && t.date <= today).map(t => ({ ...t, label: COMFORT_OPTIONS[t.option].label }));
+  return readTries(s).filter(t => t.helped == null && t.date >= from && t.date <= today).filter(t => optionLabel(t.option)).map(t => ({ ...t, label: optionLabel(t.option) })); // an id this build does not know is skipped, never a crash
 }
 
 /** Delete every comfort record. */

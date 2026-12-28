@@ -1,0 +1,32 @@
+codex P4 · twin history · Asia/Karachi
+PASS P4-01  audited case: the qualifying-action rule sees one genuine training day
+PASS P4-02  audited case: the twin sees the same one training day (a preview set is not a workout)
+PASS P4-03  audited case: no "back after 16 days" from a preview set; the last workout is still 16 days ago
+PASS P4-04  audited case: the monthly story and the muscle map do not use the preview set
+PASS P4-10-preview  preview: never a workout, alone or beside genuine history; no comeback
+PASS P4-10-aborted  aborted: never a workout, alone or beside genuine history; no comeback
+PASS P4-10-invalid  invalid: never a workout, alone or beside genuine history; no comeback
+PASS P4-10-deleted  deleted: never a workout, alone or beside genuine history; no comeback
+PASS P4-10-deletedAt  deletedAt: never a workout, alone or beside genuine history; no comeback
+PASS P4-10-status-deleted  status-deleted: never a workout, alone or beside genuine history; no comeback
+PASS P4-10-demo  demo: never a workout, alone or beside genuine history; no comeback
+PASS P4-10-warmup  warmup: never a workout, alone or beside genuine history; no comeback
+PASS P4-10-zero-work  zero-work: never a workout, alone or beside genuine history; no comeback
+PASS P4-10-draft  draft: never a workout, alone or beside genuine history; no comeback
+PASS P4-10-unconfirmed  unconfirmed: never a workout, alone or beside genuine history; no comeback
+PASS P4-11  future-dated (tomorrow): not a workout
+PASS P4-12  future-dated (later today than the clock): not a workout yet, so no comeback is claimed
+PASS P4-13  no unbounded future cutoff: without a clock, a set timed after the review day cannot count (even filed under today)
+PASS P4-14  js/twin/records.js no longer defaults the clock to Infinity, and the screen passes the real clock
+PASS P4-15  duplicate set ids count once: one workout, not two
+PASS P4-20  control: a genuine return after 16 days IS a comeback
+PASS P4-21  the twin and the qualifying-action rule agree on the training days
+PASS P4-22  kept: a workout stopped for safety is not a workout and not a comeback
+PASS P4-23  a partial session is real work, named partial; a finished one is named completed; no record → unknown
+PASS P4-24  a workout that crosses midnight stays one workout on its intended day
+PASS P4-25  rows carry the owner's opaque subject, different per account, never the account id itself
+PASS P4-30  deleting today's only set removes today's workout and its comeback, and keeps the older workout
+PASS P4-31  restoring it brings the same answer back
+PASS P4-40  weekly comparison: three preview/aborted/invalid sets this week are zero workouts this week
+
+codex P4: 29 PASS, 0 FAIL of 29 (Asia/Karachi)

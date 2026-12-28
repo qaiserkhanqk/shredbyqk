@@ -1,0 +1,2 @@
+# BLANK TEMPLATE (Appendix A.7) - NOT observed data. Physical validation: NOT RUN - no physical data. Pseudonyms only; a withheld value stays blank and needs a reason.
+participant,session,trial,paired_input_id,task,load_speed,system,system_version,joint,side,plane,definition,unit,event_window,output,reference_type,reference_value,difference,status,quality,reason,export_link

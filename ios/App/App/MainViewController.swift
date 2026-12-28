@@ -10,5 +10,12 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(SpeechPlugin())
         bridge?.registerPluginInstance(BarcodePlugin())
         bridge?.registerPluginInstance(TextScanPlugin())
+        bridge?.registerPluginInstance(Body3DPlugin())
+        bridge?.registerPluginInstance(RestActivityPlugin())
+        bridge?.registerPluginInstance(ARBodyLivePlugin())
+        bridge?.registerPluginInstance(TwoPhonePlugin())
+        bridge?.registerPluginInstance(FastCameraPlugin())
+        bridge?.registerPluginInstance(FoodDepthPlugin())
+        bridge?.registerPluginInstance(RunLocationPlugin())
     }
 }

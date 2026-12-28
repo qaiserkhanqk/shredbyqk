@@ -19,6 +19,7 @@ function fakeServer() {
     if (u.pathname === '/rest/v1/sessions') { db.sessions.push(...body); return reply(201); }
     if (u.pathname === '/rest/v1/checkins') { db.checkins.push(...body); return reply(201); }
     if (u.pathname === '/rest/v1/events') return reply(201);
+    if (u.pathname === '/rest/v1/rpc/delete_my_account') { db.deleted = true; return reply(204); }
     if (u.pathname === '/rest/v1/profiles' && o.method === 'PATCH') { db.profiles.u1 = { ...db.profiles.u1, ...body }; return reply(204); }
     if (u.pathname === '/rest/v1/messages' && o.method === 'GET') return reply(200, [{ id: 7, kind: 'cheer', body: 'Great week, Sara!' }]);
     if (u.pathname === '/rest/v1/messages' && o.method === 'PATCH') return reply(204);
@@ -62,6 +63,8 @@ check('coach messages read and marked', msgs[0].body === 'Great week, Sara!' && 
 c.session.expires_at = Math.floor(Date.now() / 1000) + 10; // about to expire
 await c.opened();
 check('expiring token refreshed before the request', srv.refreshed === 1 && c.session.access_token === 'A2' && srv.calls.at(-1).headers.Authorization === 'Bearer A2');
+await c.deleteAccount();
+check('delete my account: calls delete_my_account signed in, then signs out', srv.db.deleted === true && srv.calls.at(-1).headers.Authorization === 'Bearer A2' && !c.signedIn && saved === null);
 check('sessionRow converts time to ISO', sessionRow('u1', { at: 0, ex: 'x' }).at === '1970-01-01T00:00:00.000Z');
 
 if (fail) { console.log(`${fail} FAILED`); process.exit(1); }

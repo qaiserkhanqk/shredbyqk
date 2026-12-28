@@ -13,8 +13,8 @@ The app works today with no server: everything stays on the phone. The server ad
 | Coach dashboard (`coach.html`): see clients, send cheers, edit plans | Supabase |
 | Chat with QK, and Muhammad answering open questions | Supabase + AI key + the server running |
 | Muhammad's science-backed answers with sources (supplements, trends, research) | AI key from Google Gemini or Anthropic Claude (these two can search the web) |
-| Food from a photo | AI key + the server running |
-| Meal descriptions the phone could not understand | AI key + the server running |
+| Food from a photo | Supabase + a Gemini key (runs as a Supabase Edge Function: `supabase/README.md` step 9) |
+| Meal descriptions the phone could not understand | Supabase + a Gemini key (same Edge Function) |
 | Notifications when the app is closed (check-ins, Friday weekend question, evening check-in, comeback message) | Supabase + push keys + GitHub secrets |
 | Muhammad speaking in QK's own voice for open answers | ElevenLabs (optional; the recorded Studio lines need no server) |
 | Wider packaged-food search | FatSecret (optional) |
@@ -40,9 +40,11 @@ The app works today with no server: everything stays on the phone. The server ad
 |---|---|
 | `CLOUD.url`, `CLOUD.anonKey` | Supabase → Project Settings → API (Project URL, anon public key) |
 | `PUSH.vapidPublicKey` | `node tools/webpush.mjs keys` (the public one) |
-| `CHAT.endpoint` | the server's address + `/chat` (leave empty to use the photo server's address) |
+| `CHAT.endpoint` | `https://<project>.supabase.co/functions/v1/chat` once the `chat` function is deployed (or your own server's address + `/chat`) |
 
-Also set `PHOTO_CONFIG.endpoint` in `js/foodphoto.js` to the server's address + `/food-vision`.
+Food photos need no app setting: with `CLOUD` set, the app uses the Supabase Edge Function `food-vision`.
+The Claude key goes in **Supabase → Edge Functions → Secrets** as `ANTHROPIC_API_KEY`. A key alone turns nothing on: each feature
+has its own switch in the same place (`docs/ai/SETTINGS.md`). Photos wait for the weighed-food test.
 
 **On the server (secret, never in the app or the repository)**
 
@@ -51,14 +53,15 @@ Also set `PHOTO_CONFIG.endpoint` in `js/foodphoto.js` to the server's address + 
 | `SUPABASE_URL` | same Project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → API → service_role. Bypasses the privacy rules: server only |
 | `SUPABASE_ANON_KEY` | the anon key (the server checks each client's sign-in with it) |
-| `GEMINI_API_KEY` *or* `ANTHROPIC_API_KEY` *or* `OPENAI_API_KEY` | the AI key |
+| `ANTHROPIC_API_KEY` | the Claude key (27 Dec 2026). `GEMINI_API_KEY` only if the named backup is wanted |
+| `CHAT_AI`, `CHAT_COMPLEX_AI`, `REPORT_AI`, `FOOD_AI` | `claude` turns that feature on; empty or `off` keeps it off (`docs/ai/SETTINGS.md`) |
 | `ALLOW_ORIGIN` | the app's web address (so only the app can call the server) |
 | `PORT` | the port the host gives (default 8787) |
-| `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` | optional: QK's cloned voice |
+| `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` | not used now (paid voice is off, 27 Dec 2026) |
 | `FATSECRET_CLIENT_ID`, `FATSECRET_CLIENT_SECRET` | optional: extra food search |
 
 Optional tuning (leave unset to start): `CHAT_MODEL`, `CHAT_FALLBACK_MODEL`, `CHAT_TIMEOUT_MS`,
-`CHAT_SEARCH` (`off` stops the live research search), `CHAT_SEARCH_MAX` (searches per question, default 3),
+`CHAT_SEARCH` (`on` allows paid web search; off by default), `CHAT_SEARCH_MAX` (searches per question, default 1, at most 3),
 `CHAT_SEARCH_TIMEOUT_MS`, `GEMINI_MODEL`, `FAST_MODEL`, `AI_CONCURRENCY`, `MAX_QUEUE`, `RATE_PER_MIN`, `VOICE_NAME`.
 
 **In GitHub (repository → Settings → Secrets and variables → Actions)** for the notification job:
@@ -86,6 +89,8 @@ Optional tuning (leave unset to start): `CHAT_MODEL`, `CHAT_FALLBACK_MODEL`, `CH
 - A message about pain, medicine or pregnancy must go to QK, not be answered.
 - Food photo: three real plates. Notification: Actions → Push reminders → Run workflow.
 - `tests/rls.sh` (privacy rules) and `tests/cloud-e2e.cjs` against the real project.
+- Support request: on a client phone, Help now → "Let QK know"; on the dashboard press **Mark as seen**; after the next
+  sync the phone says "Your coach has seen it". Then "Take back my request" on a new one removes it from the dashboard.
 - Load test before launch: `docs/LOAD-TESTING.md`.
 
 ## 6. Things that still need you or your professionals before clients use it

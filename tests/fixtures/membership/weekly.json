@@ -1,0 +1,16 @@
+{
+  "_note": "TEST FIXTURE ONLY. Fictional data for the paired membership tests. Not a real price, offer or product: QK has not set any.",
+  "source": "fixture",
+  "name": "Weekly coaching (test fixture)",
+  "status": "active",
+  "price": { "amount": 1500, "currency": "AED", "interval": "month" },
+  "renews": true,
+  "nextChargeAt": 1800144000000,
+  "accessFrom": 1794873600000,
+  "included": ["Training plan", "Weekly review call", "In-app check-ins"],
+  "reviews": { "included": 4, "used": 3 },
+  "nextBooking": 1797768000000,
+  "responseCommitment": "Test fixture: no real reply time has been set",
+  "invoices": [{ "at": 1794873600000 }],
+  "fetchedAt": 1797487200000
+}

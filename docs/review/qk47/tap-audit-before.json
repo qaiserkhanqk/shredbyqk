@@ -1,0 +1,1445 @@
+{
+ "at": "2026-12-21T16:44:55.049Z",
+ "min": 44,
+ "screens": {
+  "welcome": {
+   "controls": 5,
+   "small": []
+  },
+  "today": {
+   "controls": 42,
+   "small": []
+  },
+  "train": {
+   "controls": 30,
+   "small": [
+    {
+     "key": "button.st-chip",
+     "w": 43,
+     "h": 44,
+     "text": "lb",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "a",
+     "w": 177,
+     "h": 16,
+     "text": "Exercise video by Your Move",
+     "id": null,
+     "inline": false
+    }
+   ]
+  },
+  "food": {
+   "controls": 98,
+   "small": [
+    {
+     "key": "label.check",
+     "w": 276,
+     "h": 41,
+     "text": "on",
+     "id": "tNoCal",
+     "inline": false
+    },
+    {
+     "key": "label.check",
+     "w": 276,
+     "h": 41,
+     "text": "on",
+     "id": "tLockDetail",
+     "inline": false
+    }
+   ]
+  },
+  "longevity": {
+   "controls": 31,
+   "small": []
+  },
+  "mind": {
+   "controls": 48,
+   "small": [
+    {
+     "key": "label.check",
+     "w": 296,
+     "h": 24,
+     "text": "on",
+     "id": "mhShareMood",
+     "inline": false
+    }
+   ]
+  },
+  "brain": {
+   "controls": 48,
+   "small": [
+    {
+     "key": "label.check",
+     "w": 296,
+     "h": 24,
+     "text": "on",
+     "id": "mhShareMood",
+     "inline": false
+    }
+   ]
+  },
+  "braincheck": {
+   "controls": 33,
+   "small": [
+    {
+     "key": "button.mchip",
+     "w": 204,
+     "h": 40,
+     "text": "Quick check (4 questions)",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 159,
+     "h": 40,
+     "text": "Mood (9 questions)",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 162,
+     "h": 40,
+     "text": "Worry (7 questions)",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 90,
+     "h": 40,
+     "text": "Not at all",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 116,
+     "h": 40,
+     "text": "Several days",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 188,
+     "h": 40,
+     "text": "More than half the days",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 144,
+     "h": 40,
+     "text": "Nearly every day",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 90,
+     "h": 40,
+     "text": "Not at all",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 116,
+     "h": 40,
+     "text": "Several days",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 188,
+     "h": 40,
+     "text": "More than half the days",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 144,
+     "h": 40,
+     "text": "Nearly every day",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 90,
+     "h": 40,
+     "text": "Not at all",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 116,
+     "h": 40,
+     "text": "Several days",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 188,
+     "h": 40,
+     "text": "More than half the days",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 144,
+     "h": 40,
+     "text": "Nearly every day",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 90,
+     "h": 40,
+     "text": "Not at all",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 116,
+     "h": 40,
+     "text": "Several days",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 188,
+     "h": 40,
+     "text": "More than half the days",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 144,
+     "h": 40,
+     "text": "Nearly every day",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "summary.linkbtn",
+     "w": 33,
+     "h": 32,
+     "text": "More",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "summary.linkbtn",
+     "w": 33,
+     "h": 32,
+     "text": "More",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "summary.linkbtn",
+     "w": 33,
+     "h": 32,
+     "text": "More",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "summary.linkbtn",
+     "w": 33,
+     "h": 32,
+     "text": "More",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "summary.linkbtn",
+     "w": 33,
+     "h": 32,
+     "text": "More",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "summary.linkbtn",
+     "w": 33,
+     "h": 32,
+     "text": "More",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "summary.linkbtn",
+     "w": 33,
+     "h": 32,
+     "text": "More",
+     "id": null,
+     "inline": false
+    }
+   ]
+  },
+  "rehab": {
+   "controls": 47,
+   "small": [
+    {
+     "key": "button.mchip",
+     "w": 107,
+     "h": 40,
+     "text": "Lower back",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 107,
+     "h": 40,
+     "text": "Upper back",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 64,
+     "h": 40,
+     "text": "Neck",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 90,
+     "h": 40,
+     "text": "Shoulder",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 70,
+     "h": 40,
+     "text": "Elbow",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 115,
+     "h": 40,
+     "text": "Wrist & hand",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 52,
+     "h": 40,
+     "text": "Hip",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 70,
+     "h": 40,
+     "text": "Pelvis",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 64,
+     "h": 40,
+     "text": "Knee",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 68,
+     "h": 40,
+     "text": "Thigh",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 111,
+     "h": 40,
+     "text": "Ankle & foot",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 60,
+     "h": 40,
+     "text": "Shin",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 82,
+     "h": 40,
+     "text": "General",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 102,
+     "h": 40,
+     "text": "Flare diary",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 96,
+     "h": 40,
+     "text": "Joint map",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 117,
+     "h": 40,
+     "text": "Knee and hip",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 127,
+     "h": 40,
+     "text": "Ask my physio",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 127,
+     "h": 40,
+     "text": "About this app",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "input",
+     "w": 310,
+     "h": 16,
+     "text": "0",
+     "id": "jd_pain",
+     "inline": false
+    },
+    {
+     "key": "input",
+     "w": 310,
+     "h": 16,
+     "text": "0",
+     "id": "jd_fatigue",
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 54,
+     "h": 40,
+     "text": "Yes",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 49,
+     "h": 40,
+     "text": "No",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "input",
+     "w": 310,
+     "h": 16,
+     "text": "0",
+     "id": "jd_sleep",
+     "inline": false
+    },
+    {
+     "key": "input",
+     "w": 310,
+     "h": 16,
+     "text": "0",
+     "id": "jd_stress",
+     "inline": false
+    },
+    {
+     "key": "summary",
+     "w": 272,
+     "h": 24,
+     "text": "Before past flares",
+     "id": null,
+     "inline": false
+    }
+   ]
+  },
+  "cycle": {
+   "controls": 2,
+   "small": []
+  },
+  "health": {
+   "controls": 31,
+   "small": []
+  },
+  "report": {
+   "controls": 4,
+   "small": [
+    {
+     "key": "button.chip",
+     "w": 91,
+     "h": 36,
+     "text": "Last week",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.chip",
+     "w": 131,
+     "h": 36,
+     "text": "This week so far",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.linkbtn",
+     "w": 89,
+     "h": 32,
+     "text": "See the board",
+     "id": null,
+     "inline": false
+    }
+   ]
+  },
+  "settings": {
+   "controls": 138,
+   "small": [
+    {
+     "key": "button.linkbtn",
+     "w": 127,
+     "h": 32,
+     "text": "Membership",
+     "id": "toMembership",
+     "inline": false
+    },
+    {
+     "key": "button.linkbtn",
+     "w": 53,
+     "h": 32,
+     "text": "Settings",
+     "id": "toSettings",
+     "inline": false
+    },
+    {
+     "key": "button.on",
+     "w": 90,
+     "h": 40,
+     "text": "Front",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button",
+     "w": 90,
+     "h": 40,
+     "text": "Side",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button",
+     "w": 90,
+     "h": 40,
+     "text": "Back",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.linkbtn",
+     "w": 86,
+     "h": 32,
+     "text": "15 min before",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.linkbtn",
+     "w": 89,
+     "h": 32,
+     "text": "60 min before",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.linkbtn",
+     "w": 89,
+     "h": 32,
+     "text": "90 min before",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.chip",
+     "w": 145,
+     "h": 36,
+     "text": "As agreed with QK",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.chip",
+     "w": 74,
+     "h": 36,
+     "text": "Weekly",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.chip",
+     "w": 135,
+     "h": 36,
+     "text": "Every two weeks",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.chip",
+     "w": 79,
+     "h": 36,
+     "text": "Monthly",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.chip",
+     "w": 127,
+     "h": 36,
+     "text": "Only when I ask",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "label.check",
+     "w": 310,
+     "h": 24,
+     "text": "on",
+     "id": "memOn",
+     "inline": false
+    },
+    {
+     "key": "button.chip",
+     "w": 84,
+     "h": 36,
+     "text": "Just now",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.chip",
+     "w": 140,
+     "h": 36,
+     "text": "Remember for me",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.chip",
+     "w": 159,
+     "h": 36,
+     "text": "Share with my coach",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.day",
+     "w": 44,
+     "h": 39,
+     "text": "Mon",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.day",
+     "w": 44,
+     "h": 39,
+     "text": "Tue",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.day",
+     "w": 44,
+     "h": 39,
+     "text": "Wed",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.day",
+     "w": 44,
+     "h": 39,
+     "text": "Thu",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.day",
+     "w": 44,
+     "h": 39,
+     "text": "Fri",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.day",
+     "w": 44,
+     "h": 39,
+     "text": "Sat",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.day",
+     "w": 44,
+     "h": 39,
+     "text": "Sun",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 237,
+     "h": 40,
+     "text": "A calmer mind and better sleep",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 202,
+     "h": 40,
+     "text": "Recovering from an injury",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 220,
+     "h": 40,
+     "text": "Sharper focus and reactions",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 137,
+     "h": 40,
+     "text": "Heart and lungs",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 136,
+     "h": 40,
+     "text": "Losing some fat",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 159,
+     "h": 40,
+     "text": "Moving more freely",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 137,
+     "h": 40,
+     "text": "Train for a sport",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "label.tool-toggle",
+     "w": 310,
+     "h": 44,
+     "text": "on",
+     "id": "pSeated",
+     "inline": false
+    },
+    {
+     "key": "label.check",
+     "w": 310,
+     "h": 24,
+     "text": "on",
+     "id": "profileCycle",
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 139,
+     "h": 40,
+     "text": "Barbell and rack",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 101,
+     "h": 40,
+     "text": "Dumbbells",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 96,
+     "h": 40,
+     "text": "Machines",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 119,
+     "h": 40,
+     "text": "Cable station",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 101,
+     "h": 40,
+     "text": "Kettlebells",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 149,
+     "h": 40,
+     "text": "Resistance bands",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 190,
+     "h": 40,
+     "text": "Pull-up bar and dip bars",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 129,
+     "h": 40,
+     "text": "Bench and box",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 203,
+     "h": 40,
+     "text": "Cardio machines and sled",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 90,
+     "h": 40,
+     "text": "Shoulder",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 64,
+     "h": 40,
+     "text": "Knee",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 107,
+     "h": 40,
+     "text": "Lower back",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 70,
+     "h": 40,
+     "text": "Elbow",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 66,
+     "h": 40,
+     "text": "Wrist",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.mchip",
+     "w": 52,
+     "h": 40,
+     "text": "Hip",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "label.check",
+     "w": 310,
+     "h": 41,
+     "text": "on",
+     "id": "pMicro",
+     "inline": false
+    },
+    {
+     "key": "label.check",
+     "w": 310,
+     "h": 41,
+     "text": "on",
+     "id": "pPrayerOn",
+     "inline": false
+    },
+    {
+     "key": "label.check",
+     "w": 310,
+     "h": 41,
+     "text": "on",
+     "id": "pRamadan",
+     "inline": false
+    },
+    {
+     "key": "label.check",
+     "w": 310,
+     "h": 41,
+     "text": "on",
+     "id": "pCheckin",
+     "inline": false
+    },
+    {
+     "key": "label.check",
+     "w": 310,
+     "h": 24,
+     "text": "on",
+     "id": "pCareOn",
+     "inline": false
+    },
+    {
+     "key": "label.check",
+     "w": 310,
+     "h": 41,
+     "text": "on",
+     "id": "pStdTrack",
+     "inline": false
+    },
+    {
+     "key": "label.check",
+     "w": 310,
+     "h": 41,
+     "text": "on",
+     "id": "pCountAloud",
+     "inline": false
+    },
+    {
+     "key": "label.check",
+     "w": 310,
+     "h": 41,
+     "text": "on",
+     "id": "pVoiceCmd",
+     "inline": false
+    },
+    {
+     "key": "label.check",
+     "w": 310,
+     "h": 24,
+     "text": "on",
+     "id": "aiChatOn",
+     "inline": false
+    },
+    {
+     "key": "a",
+     "w": 111,
+     "h": 16,
+     "text": "RepDB (repdb.co)",
+     "id": null,
+     "inline": true
+    },
+    {
+     "key": "a",
+     "w": 325,
+     "h": 35,
+     "text": "CC Attribution 4.0 International",
+     "id": null,
+     "inline": true
+    },
+    {
+     "key": "label.check",
+     "w": 310,
+     "h": 24,
+     "text": "on",
+     "id": "flagCycle",
+     "inline": false
+    },
+    {
+     "key": "label.check",
+     "w": 310,
+     "h": 24,
+     "text": "on",
+     "id": "flagBloodRemind",
+     "inline": false
+    },
+    {
+     "key": "label.check",
+     "w": 310,
+     "h": 41,
+     "text": "on",
+     "id": "trackCompare",
+     "inline": false
+    }
+   ]
+  },
+  "calm": {
+   "controls": 31,
+   "small": [
+    {
+     "key": "summary",
+     "w": 310,
+     "h": 24,
+     "text": "Settings",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "label.check",
+     "w": 310,
+     "h": 41,
+     "text": "on",
+     "id": "cHr",
+     "inline": false
+    },
+    {
+     "key": "label.check",
+     "w": 310,
+     "h": 41,
+     "text": "on",
+     "id": "cCue",
+     "inline": false
+    },
+    {
+     "key": "label.check",
+     "w": 310,
+     "h": 24,
+     "text": "on",
+     "id": "cQuran",
+     "inline": false
+    },
+    {
+     "key": "label.check",
+     "w": 310,
+     "h": 24,
+     "text": "on",
+     "id": "cDua",
+     "inline": false
+    },
+    {
+     "key": "label.check",
+     "w": 310,
+     "h": 24,
+     "text": "on",
+     "id": "cRemind",
+     "inline": false
+    },
+    {
+     "key": "summary",
+     "w": 310,
+     "h": 24,
+     "text": "Why it works, and what's not proven",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.linkbtn",
+     "w": 125,
+     "h": 32,
+     "text": "Need support now?",
+     "id": "calmSupportLink",
+     "inline": false
+    }
+   ]
+  },
+  "help": {
+   "controls": 20,
+   "small": [
+    {
+     "key": "button.chip",
+     "w": 53,
+     "h": 36,
+     "text": "UAE",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.chip",
+     "w": 81,
+     "h": 36,
+     "text": "Pakistan",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.chip",
+     "w": 45,
+     "h": 36,
+     "text": "UK",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.chip",
+     "w": 54,
+     "h": 36,
+     "text": "USA",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.chip",
+     "w": 75,
+     "h": 36,
+     "text": "Canada",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.chip",
+     "w": 84,
+     "h": 36,
+     "text": "Australia",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.chip",
+     "w": 85,
+     "h": 36,
+     "text": "Germany",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.chip",
+     "w": 57,
+     "h": 36,
+     "text": "India",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.chip",
+     "w": 91,
+     "h": 36,
+     "text": "Singapore",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "button.chip",
+     "w": 132,
+     "h": 36,
+     "text": "Somewhere else",
+     "id": null,
+     "inline": false
+    },
+    {
+     "key": "a.chip",
+     "w": 225,
+     "h": 36,
+     "text": "Find a helpline (needs internet)",
+     "id": null,
+     "inline": false
+    }
+   ]
+  }
+ },
+ "total": 139,
+ "inlineLinks": 2,
+ "under24": 5,
+ "byKind": [
+  {
+   "key": "button.mchip",
+   "n": 61,
+   "screens": [
+    "braincheck",
+    "rehab",
+    "settings"
+   ],
+   "example": {
+    "screen": "braincheck",
+    "key": "button.mchip",
+    "w": 204,
+    "h": 40,
+    "text": "Quick check (4 questions)",
+    "id": null,
+    "inline": false
+   }
+  },
+  {
+   "key": "label.check",
+   "n": 23,
+   "screens": [
+    "food",
+    "mind",
+    "brain",
+    "settings",
+    "calm"
+   ],
+   "example": {
+    "screen": "food",
+    "key": "label.check",
+    "w": 276,
+    "h": 41,
+    "text": "on",
+    "id": "tNoCal",
+    "inline": false
+   }
+  },
+  {
+   "key": "button.chip",
+   "n": 20,
+   "screens": [
+    "report",
+    "settings",
+    "help"
+   ],
+   "example": {
+    "screen": "report",
+    "key": "button.chip",
+    "w": 91,
+    "h": 36,
+    "text": "Last week",
+    "id": null,
+    "inline": false
+   }
+  },
+  {
+   "key": "summary.linkbtn",
+   "n": 7,
+   "screens": [
+    "braincheck"
+   ],
+   "example": {
+    "screen": "braincheck",
+    "key": "summary.linkbtn",
+    "w": 33,
+    "h": 32,
+    "text": "More",
+    "id": null,
+    "inline": false
+   }
+  },
+  {
+   "key": "button.linkbtn",
+   "n": 7,
+   "screens": [
+    "report",
+    "settings",
+    "calm"
+   ],
+   "example": {
+    "screen": "report",
+    "key": "button.linkbtn",
+    "w": 89,
+    "h": 32,
+    "text": "See the board",
+    "id": null,
+    "inline": false
+   }
+  },
+  {
+   "key": "button.day",
+   "n": 7,
+   "screens": [
+    "settings"
+   ],
+   "example": {
+    "screen": "settings",
+    "key": "button.day",
+    "w": 44,
+    "h": 39,
+    "text": "Mon",
+    "id": null,
+    "inline": false
+   }
+  },
+  {
+   "key": "input",
+   "n": 4,
+   "screens": [
+    "rehab"
+   ],
+   "example": {
+    "screen": "rehab",
+    "key": "input",
+    "w": 310,
+    "h": 16,
+    "text": "0",
+    "id": "jd_pain",
+    "inline": false
+   }
+  },
+  {
+   "key": "a",
+   "n": 3,
+   "screens": [
+    "train",
+    "settings"
+   ],
+   "example": {
+    "screen": "train",
+    "key": "a",
+    "w": 177,
+    "h": 16,
+    "text": "Exercise video by Your Move",
+    "id": null,
+    "inline": false
+   }
+  },
+  {
+   "key": "summary",
+   "n": 3,
+   "screens": [
+    "rehab",
+    "calm"
+   ],
+   "example": {
+    "screen": "rehab",
+    "key": "summary",
+    "w": 272,
+    "h": 24,
+    "text": "Before past flares",
+    "id": null,
+    "inline": false
+   }
+  },
+  {
+   "key": "button",
+   "n": 2,
+   "screens": [
+    "settings"
+   ],
+   "example": {
+    "screen": "settings",
+    "key": "button",
+    "w": 90,
+    "h": 40,
+    "text": "Side",
+    "id": null,
+    "inline": false
+   }
+  },
+  {
+   "key": "button.st-chip",
+   "n": 1,
+   "screens": [
+    "train"
+   ],
+   "example": {
+    "screen": "train",
+    "key": "button.st-chip",
+    "w": 43,
+    "h": 44,
+    "text": "lb",
+    "id": null,
+    "inline": false
+   }
+  },
+  {
+   "key": "button.on",
+   "n": 1,
+   "screens": [
+    "settings"
+   ],
+   "example": {
+    "screen": "settings",
+    "key": "button.on",
+    "w": 90,
+    "h": 40,
+    "text": "Front",
+    "id": null,
+    "inline": false
+   }
+  },
+  {
+   "key": "label.tool-toggle",
+   "n": 1,
+   "screens": [
+    "settings"
+   ],
+   "example": {
+    "screen": "settings",
+    "key": "label.tool-toggle",
+    "w": 310,
+    "h": 44,
+    "text": "on",
+    "id": "pSeated",
+    "inline": false
+   }
+  },
+  {
+   "key": "a.chip",
+   "n": 1,
+   "screens": [
+    "help"
+   ],
+   "example": {
+    "screen": "help",
+    "key": "a.chip",
+    "w": 225,
+    "h": 36,
+    "text": "Find a helpline (needs internet)",
+    "id": null,
+    "inline": false
+   }
+  }
+ ]
+}

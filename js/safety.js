@@ -7,10 +7,22 @@
 // Pakistan 1122 covers all of Punjab but only parts of Sindh and other provinces (2026-12-06), so 15 is always shown too.
 
 export const NUMBERS = Object.freeze({
+  // 23 Dec 2026: three UAE and Pakistan mental-health lines were added from the operators' own pages on 22 Dec and
+  // REMOVED the same day on QK's instruction ("Don't add these helplines"). Do not add a helpline here without QK's own
+  // say-so and a phone check. The record of what was found is in docs/audit/2026-12-22/fixes-mind-cycle.md §2.
   uae: { ambulance: '998', police: '999' },
   pakistan: { ambulance: '1122', police: '15' },
   uk: { emergency: '999', samaritans: '116 123' },
   us: { crisis: '988', emergency: '911' },
+  // Single national emergency numbers, widely published (added 13 Dec 2026 review, mind.md M02, so a profile that says
+  // "Canada" or "Germany" no longer falls back to the UAE/Pakistan pair). Not yet checked against the official sources
+  // like the four above: do that before release. Saudi Arabia and other countries without a checked number get a neutral
+  // "call your local emergency number" line instead (js/helpnow.js countriesFor).
+  canada: { emergency: '911' },
+  australia: { emergency: '000' },
+  germany: { emergency: '112' },
+  india: { emergency: '112' },
+  singapore: { ambulance: '995' },
   helplines: 'findahelpline.com',
 });
 

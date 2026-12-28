@@ -59,7 +59,7 @@ is('teriyaki chicken with rice', '1×teriyaki_chicken_rice');
 is('steak with sauce and veg', '1×steak');
 is('grilled chicken with sauce rice and veg', '1×grilled_chicken_meal');
 is('fish and rice with salad', '1×fried_fish 1×plain_rice 1×salad'.replace('fried_fish', parseMeal('fish').items[0].ref.id));
-check('"chilli sauce" and "mango achar" are not turned into chilli chicken or a mango', parseMeal('chilli sauce').items.length === 0 && parseMeal('chilli sauce').unknown.length === 1 && parseMeal('mango achar').items.length === 0);
+check('"chilli sauce" and "mango achar" are not turned into chilli chicken or a mango', parseMeal('chilli sauce').items.length === 0 && parseMeal('chilli sauce').unknown.length === 1 && parseMeal('mango achar').items.map(i => i.ref.id).join() === 'aam_achar'); // 27 Dec 2026, deliberate: the pickle is now a dish of its own (Pakistani foods), so it is logged as the pickle; still never as a mango
 // QK's phone, 2026-12-06: sound-alikes the iPhone writes, and words written twice after a pause or a tap.
 is('pai', '1×paye'); is('mutton pai', '1×paye'); is('beef paya', '1×paye'); is('pie', '1×paye');
 is('coca', '1×cola'); is('coca cola', '1×cola'); is('chicken kadhai', '1×chicken_karahi'); is('kadai', '1×chicken_karahi');
@@ -71,5 +71,11 @@ check('a repeated dish phrase is dropped, different foods and numbers kept', col
 { const t = collapseRepeats('butter chicken, naan, beef nihari, coca, coca, pai pai, pai, pai, kadhai, kadai roshni, roshni'), r = parseMeal(t);
   check('the screenshot sentence: 7 foods, nothing "didn\'t catch"', r.items.length === 7 && !r.unknown.length, said(t) + ' ?? ' + r.unknown); }
 { const t0 = Date.now(); for (let i = 0; i < 20; i++) parseMeal('a samosa chaat with two cream of mushroom soup'); check('a spoken meal is read in well under a quarter of a second', (Date.now() - t0) / 20 < 250, `${Math.round((Date.now() - t0) / 20)} ms`); }
+// 23 Dec 2026 (audit item 6): a spoken weight is saved as that weight, never rounded to quarter servings.
+for (const g of [40, 45, 120, 300]) { const r = parseMeal(`1 roti aur ${g}g chicken biryani`), b = r.items.find(i => /biryani/.test(i.ref.id)), ro = r.items.find(i => i.ref.id === 'roti');
+  check(`"${g}g chicken biryani" is saved as ${g} g, and the roti stays 1`, b?.opts.grams === g && b.opts.servings === undefined && ro?.opts.servings === 1 && !r.unknown.length, JSON.stringify(b?.opts) + ' ?? ' + r.unknown); }
+{ const r = parseMeal('1 kg chicken biryani'), b = r.items[0]; check('"1 kg" is 1000 g', b?.opts.grams === 1000, JSON.stringify(b?.opts)); }
+{ const r = parseMeal('90000 g chicken biryani'); check('a weight no one eats in one sitting is left for the person to check', !r.items.length && r.unknown.length === 1, JSON.stringify(r)); }
+{ const r = parseMeal('2 roti'); check('control: a count is still a count, with no grams', r.items[0]?.opts.servings === 2 && r.items[0].opts.grams === undefined, JSON.stringify(r.items[0]?.opts)); }
 console.log(fails ? `\n${fails} FAILED` : '\nall meal-text checks passed');
 process.exit(fails ? 1 : 0);

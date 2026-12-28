@@ -10,14 +10,32 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 //   focus: 'train' | 'recover' | 'calm', what they said they want help with
 //   readiness: 'go' | 'adjust' | 'recover' | null   (null = no check-in yet)
 //   trainedToday, calmedToday, neverTrained (no real session yet: today counts as a training day),
-//   rehab: null | { name, phase, phases, morningDue },
+//   rehab: null | { name, phase, phases, morningDue, doneToday },
+//   painDue: null | { area, held }, rehabEnded, gymLater   (js/pain-check.js; the rehab-only member's gym offer)
 //   workout: { name, minutes, count },
 // }
 export function nextStep(s) {
   // A new client's first session is today, whatever the weekday: being told "rest day" on day 1 loses people.
-  const planned = !s.plan?.days?.length || s.plan.days.includes(s.weekday) || !!s.neverTrained;
-  const late = s.hour >= 21;
+  // A member with no training plan at all (General wellbeing; complete brief, stage 3) has no workout day: an empty
+  // day list means "every day" only when a training plan exists.
+  const planned = !s.noTraining && (!s.plan?.days?.length || s.plan.days.includes(s.weekday) || !!s.neverTrained);
+  // 27 Dec 2026 (QK approved the flow): is there a gym session today? Someone who came for recovery has one only after they
+  // added gym days; an empty week used to read as "every day", which is why Home stayed on "Start your recovery plan".
+  const gym = planned && !s.rehabOnly && !s.startsTomorrow && (s.focus !== 'recover' || (!!s.plan?.days?.length && s.workout?.count > 0));
+  const late = s.hour >= 21; // [J] 21:00 as "late" is a judgement about the evening, not a finding
 
+  // A safety hold (illness, urgent bloods) beats everything, including a half-finished workout: no "Continue" or
+  // "Train anyway" today. Rehab mobility stays available (ChatGPT review 02B, 2026-12-12).
+  // 18 Dec 2026 (V300 audit, Phase 1): s.holdStrict is set when js/activity-gate.js restricts the day for a medical
+  // reason (a rehab programme paused after a stopped session or a warning sign, an ill day, a plan pause). Then the app
+  // suggests no alternative activity at all: no walk, no mobility. Only the person's physio or doctor decides that.
+  if (s.hold) return {
+    kind: 'hold', eyebrow: 'Recovery day', title: 'Rest today', strict: !!s.holdStrict, // 19 Dec 2026: js/todaycard.js reads it
+    sub: `${s.hold} ${s.inProgress ? 'Today\'s workout is paused. ' : ''}${s.holdStrict ? '' : 'A walk or gentle mobility is plenty.'}${s.rehab?.morningDue ? ' Your rehab check is still in Rehab.' : ''}`,
+    cta: 'Calm now', secondary: s.inProgress ? 'End workout' : null,
+  };
+  // The rehab morning check comes after a safety hold, never before it: a due check used to take the Home slot and let
+  // quick start offer "Start workout" on a held day (13 Dec 2026 review, client/findings.md first fix; 4,439 of 28,530).
   if (s.rehab?.morningDue) return {
     kind: 'rehab-morning', eyebrow: 'Rehab · quick check', title: `How does your ${s.rehab.name.toLowerCase()} feel this morning?`,
     sub: 'Ten seconds. It tells QK whether yesterday\'s load was right.', cta: 'Check in',
@@ -32,32 +50,51 @@ export function nextStep(s) {
     sub: 'Your check-in says rest today. Your rehab exercises are light enough to keep going.', cta: 'Start rehab',
   } : {
     kind: 'calm', eyebrow: 'Recovery day', title: 'Rest, breathe and recover',
-    sub: 'Your check-in says your body needs a break. Five minutes of slow breathing helps it switch to recovery.', cta: 'Calm now',
+    sub: 'Your check-in says your body needs a break. Five minutes of slow breathing is a calm way to start.', cta: 'Calm now', // 23 Dec 2026: was an uncited claim that breathing "helps it switch to recovery" (audit 2026-12-22 section 5)
   };
   if (s.trainedToday) return s.calmedToday || late ? {
     kind: 'done', eyebrow: 'Done for today', title: 'Well done. That\'s today\'s work.',
-    sub: 'Recovery is where the progress is made. See you next session.', cta: 'See your progress',
+    sub: 'Rest is part of the plan. See you next session.', cta: 'See your progress', // 23 Dec 2026: was an uncited claim (audit section 5)
   } : {
     kind: 'calm', eyebrow: 'Done for today', title: 'Great session. Now wind down.',
-    sub: 'Five minutes of slow breathing helps your body switch from training to recovery.', cta: 'Calm now',
+    sub: 'Five minutes of slow breathing is a calm way to finish the day.', cta: 'Calm now', // 23 Dec 2026: was an uncited claim (audit section 5)
   };
   if (s.focus === 'calm' && !s.calmedToday && !planned) return {
     kind: 'calm', eyebrow: 'For you today', title: 'Five minutes of calm',
-    sub: 'Slow breathing, a short recitation and a dua.', cta: 'Calm now',
+    // 22 Dec 2026 (five-star, Mind): faith content is opt-in, so the recitation and dua are named only when chosen (s.faith).
+    sub: s.faith ? 'Slow breathing, a short recitation and a dua.' : 'Slow breathing, with a timer to follow.', cta: 'Calm now',
   };
-  if (s.rehab) return {
+  // Something hurts and the safety questions are not answered: they come before any training (js/pain-check.js).
+  // Rehab only, no gym session: opening Rehab asks the same questions, so its own card leads.
+  if (s.painDue && !(s.focus === 'recover' && !gym)) return {
+    kind: 'pain-check', eyebrow: 'Before you train', title: s.painDue.held ? 'Check with your doctor or physio first' : `Quick check: your ${s.painDue.area.toLowerCase()}`,
+    sub: s.painDue.held ? `Training waits until your ${s.painDue.area.toLowerCase()} has been checked.` : 'A few safety questions, then you can train.', cta: s.painDue.held ? 'Open' : 'Answer',
+  };
+  if (s.rehab && s.rehab.doneToday && !gym) return {
+    kind: 'done', eyebrow: 'Done for today', title: 'Today\'s rehab is done.', sub: 'See you tomorrow.', cta: 'See your progress',
+  };
+  if (s.rehab && !s.rehab.doneToday) return {
     kind: 'rehab', eyebrow: `Rehab · phase ${s.rehab.phase + 1} of ${s.rehab.phases}`, title: s.rehab.name,
-    sub: planned ? 'Do your rehab first. Your workout is next.' : 'Today\'s exercises, about 15 minutes.', cta: 'Start rehab',
+    sub: gym ? 'Do your rehab first. Your workout is next.' : 'Today\'s exercises, about 15 minutes.', cta: gym ? 'Start' : 'Start rehab', then: gym ? s.workout?.name || 'your workout' : null, // one Start for both, in order (QK, 27 Dec 2026)
   };
-  if (s.focus === 'recover') return {
+  // Rehab only, and the programme has ended: offer the gym once, never start it for them.
+  if (s.focus === 'recover' && !gym && s.rehabEnded) return s.gymLater ? {
+    kind: 'calm', eyebrow: 'For you today', title: 'Five minutes of calm', sub: 'Slow breathing, with a timer to follow.', cta: 'Calm now',
+  } : {
+    kind: 'add-gym', eyebrow: 'Rehab done', title: 'Ready for the gym?', sub: 'Your rehab history stays.', cta: 'Add gym', secondary: 'Not yet',
+  };
+  if (s.focus === 'recover' && !gym) return {
     kind: 'rehab-start', eyebrow: 'Get started', title: 'Start your recovery plan',
     sub: 'Pick where it hurts. The app asks a few safety questions, then builds a step-by-step plan.', cta: 'Pick where it hurts',
   };
-  if (planned) return {
+  if (gym) return {
     kind: 'workout', eyebrow: s.readiness === 'adjust' ? 'Today · go a bit lighter' : 'Today\'s workout', title: s.workout.name,
     sub: s.readiness === 'adjust' ? `Do about two-thirds of the sets today. ${s.workout.count} exercises.` : `${s.workout.count} exercises · about ${s.workout.minutes} minutes. The app checks your form.`,
     cta: 'Start workout',
   };
+  // 27 Dec 2026: the day they play another sport is not a rest day, and a switched plan starts tomorrow, as it said.
+  if (s.playToday) return { kind: 'rest', eyebrow: 'Today', title: `${s.playToday} today`, sub: 'No gym today.', cta: 'Calm now', secondary: 'Train anyway', play: true };
+  if (s.startsTomorrow) return { kind: 'rest', eyebrow: 'Today', title: 'Your new week starts tomorrow', sub: 'Rest, or a short walk.', cta: 'Calm now', secondary: 'Train anyway', play: true };
   const nextDay = [1, 2, 3, 4, 5, 6, 7].map(d => (s.weekday + d) % 7).find(d => s.plan.days.includes(d));
   return {
     kind: 'rest', eyebrow: 'Rest day', title: 'Rest is part of the plan',

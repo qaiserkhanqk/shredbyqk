@@ -9,6 +9,17 @@
 import { MOVES as ROUTINE_MOVES } from './routines.js';
 
 const CLASS_MOVES = {
+  // Seated versions (brief area 05: start from actual capacity; seated and low-equipment alternatives). Sit tall near
+  // the front of a sturdy chair without wheels, feet flat. No move here needs standing or getting to the floor.
+  seatedMarch: { name: 'Seated march', cue: 'Sit tall. Lift one knee, then the other, and swing your arms.', seated: true },
+  seatedJacks: { name: 'Seated jacks', cue: 'Tap your feet out wide and back in while your arms go up and down.', seated: true },
+  seatedPunches: { name: 'Seated punches', cue: 'Brace your stomach and punch forward fast, one arm then the other.', seated: true },
+  seatedPress: { name: 'Seated overhead press', cue: 'Hands by your shoulders, press straight up, lower slowly. Water bottles add weight.', seated: true },
+  seatedFly: { name: 'Seated reverse fly', cue: 'Lean a little forward with a long back, open your arms wide and squeeze your shoulder blades.', seated: true },
+  seatedLegExt: { name: 'Seated leg extensions', cue: 'Straighten one knee until the leg is level, pause, lower slowly. Swap legs.', seated: true },
+  seatedHeels: { name: 'Seated heel raises', cue: 'Lift both heels as high as you can, then lower slowly.', seated: true },
+  seatedTwist: { name: 'Seated twist', cue: 'Arms across your chest, turn from your ribs to one side, then the other.', seated: true },
+  seatedLean: { name: 'Seated lean-back', cue: 'Sit near the front, lean back a little with a straight back, brace and breathe.', seated: true },
   jacks: { name: 'Jumping jacks', cue: 'Light on your toes, arms all the way up.', jump: true, quiet: 'stepJacks' },
   stepJacks: { name: 'Step jacks', cue: 'Step out wide, arms overhead. No jumping.' },
   highKnees: { name: 'High knees', cue: 'Knees to hip height, pump your arms.', jump: true, quiet: 'marchKnees' },
@@ -147,23 +158,44 @@ export const byId = id => CLASSES.find(c => c.id === id);
 // Lunging and jumping: knee, hip. (The swap keeps the effort: cardio for cardio, legs for push-ups.)
 const HANDS = { pushUps: 'pulseSquats', pikePushUps: 'pulseSquats', chairDips: 'wallSit', burpees: 'marchKnees', squatThrusts: 'marchKnees', climbers: 'marchKnees', plankJacks: 'marchKnees', plankTaps: 'flutterKicks', plank: 'flutterKicks', bearCrawl: 'marchKnees', inchworm: 'hipCircles', dbRenegade: 'dbRdl', walkouts: 'torsoTwist', pushUpPlus: 'shoulderRolls' };
 const LEGS = { lunges: 'bridges', jumpLunges: 'bridges', curtsyLunge: 'bridges', sideLunge: 'bridges', skaters: 'bridges', lungeTwist: 'torsoTwist', dbLunge: 'dbRdl', skips: 'legSwings', jumpSquats: 'pulseSquats', tuckJumps: 'pulseSquats' };
-/** The move to do, given quiet mode and sore areas. */
-export function moveFor(id, { quiet = false, pain = [] } = {}) {
+// Seated: every standing, jumping or floor move in the classes has a chair version that keeps the purpose
+// (cardio for cardio, legs for legs, pushing for pushing, core for core).
+export const SEATED = { jacks: 'seatedJacks', stepJacks: 'seatedJacks', highKnees: 'seatedMarch', marchKnees: 'seatedMarch', climbers: 'seatedMarch', skaters: 'seatedMarch', skips: 'seatedMarch',
+  burpees: 'seatedPunches', tuckJumps: 'seatedPunches', jumpSquats: 'seatedPunches', squatThrusts: 'seatedPunches', dbSwing: 'seatedPunches',
+  squats: 'seatedLegExt', pulseSquats: 'seatedLegExt', wallSit: 'seatedLegExt', lunges: 'seatedLegExt', jumpLunges: 'seatedLegExt', curtsyLunge: 'seatedLegExt', sideLunge: 'seatedLegExt', dbLunge: 'seatedLegExt', bridges: 'seatedHeels',
+  pushUps: 'seatedPress', pikePushUps: 'seatedPress', chairDips: 'seatedPress', dbPress: 'seatedPress', dbThruster: 'seatedPress',
+  dbRow: 'seatedFly', dbRdl: 'seatedFly', dbRenegade: 'seatedFly', superman: 'seatedFly', bearCrawl: 'seatedFly',
+  plank: 'seatedLean', plankTaps: 'seatedLean', plankJacks: 'seatedLean', flutterKicks: 'seatedLean', crunches: 'seatedLean', russianTwist: 'seatedTwist', inchworm: 'seatedTwist', hipCircles: 'seatedTwist' };
+export const SEATED_OK = new Set(['armCircles', 'breathe']);
+// Seated and sore (13 Dec 2026 review, T04: the chair version used to ignore shoulder and knee pain). Arm moves leave
+// the sore arm alone; knee and hip moves leave the sore leg alone; with both, the slot becomes slow breathing.
+const SEATED_ARMS = { seatedPress: 'seatedHeels', seatedFly: 'seatedHeels', seatedPunches: 'seatedMarch', seatedJacks: 'seatedMarch', armCircles: 'seatedTwist' };
+const SEATED_LEGS = { seatedLegExt: 'seatedHeels', seatedMarch: 'seatedPunches', seatedJacks: 'seatedPunches' };
+function seatedPain(m, pain) {
+  const arm = pain.some(a => ['wrist', 'elbow', 'shoulder'].includes(a)), leg = pain.some(a => ['knee', 'hip'].includes(a));
+  if (arm && SEATED_ARMS[m]) m = SEATED_ARMS[m];
+  if (leg && SEATED_LEGS[m]) m = SEATED_LEGS[m];
+  if (arm && SEATED_ARMS[m]) m = 'breathe'; // a leg swap landed on an arm move: nothing left that spares both
+  return m;
+}
+/** The move to do, given quiet mode, sore areas and seated-only. */
+export function moveFor(id, { quiet = false, pain = [], seated = false } = {}) {
+  if (seated) return seatedPain(MOVES[id]?.seated || SEATED_OK.has(id) ? id : SEATED[id] || 'seatedMarch', pain);
   let m = quiet && MOVES[id]?.jump && MOVES[id].quiet ? MOVES[id].quiet : id;
   if (pain.some(a => ['wrist', 'elbow', 'shoulder'].includes(a)) && HANDS[m]) m = HANDS[m];
   if (pain.some(a => ['knee', 'hip'].includes(a)) && (LEGS[m] || MOVES[m]?.jump)) m = LEGS[m] || MOVES[m]?.quiet || m;
   return m;
 }
-let PAIN = [];
-const mv = (id, quiet) => moveFor(id, { quiet, pain: PAIN });
+let PAIN = [], SEAT = false;
+const mv = (id, quiet) => moveFor(id, { quiet, pain: PAIN, seated: SEAT });
 
 /**
  * The class as a list of timed segments.
  * @param o { quiet } swap jumping moves for quiet versions
  * @returns { segs: [{ kind: 'warmup'|'work'|'rest'|'emom'|'amrap'|'cooldown', move?, secs, reps?, label, block, round? }], total }
  */
-export function timeline(cls, { quiet = !!cls.quiet, pain = [] } = {}) {
-  PAIN = pain;
+export function timeline(cls, { quiet = !!cls.quiet, pain = [], seated = false } = {}) {
+  PAIN = pain; SEAT = !!seated;
   const segs = [], add = s => segs.push(s);
   for (const [m, s] of cls.warmup || WARM) add({ kind: 'warmup', move: mv(m, quiet), secs: s, label: 'Warm-up', block: 'Warm-up' });
   cls.blocks.forEach((b, bi) => {
@@ -183,6 +215,7 @@ export function timeline(cls, { quiet = !!cls.quiet, pain = [] } = {}) {
     } else if (b.type === 'flow') {
       // Timed moves back to back; one-sided moves get a segment per side.
       for (const [m, s] of b.moves) {
+        if (SEAT) { add({ kind: 'hold', move: mv(m), secs: s, label: b.name, block: b.name }); continue; }
         if (MOVES[m]?.sides) { add({ kind: 'hold', move: m, secs: s, side: 1, label: b.name, block: b.name }); add({ kind: 'hold', move: m, secs: s, side: 2, label: b.name, block: b.name }); }
         else add({ kind: 'hold', move: m, secs: s, label: b.name, block: b.name });
       }
@@ -191,7 +224,7 @@ export function timeline(cls, { quiet = !!cls.quiet, pain = [] } = {}) {
     }
     if (b.restAfter && bi < cls.blocks.length - 1) add({ kind: 'rest', secs: b.restAfter, label: 'Block rest', block: b.name });
   });
-  for (const [m, s] of cls.cooldown || COOL) add({ kind: 'cooldown', move: m, secs: s, label: 'Cool-down', block: 'Cool-down' });
+  for (const [m, s] of cls.cooldown || COOL) add({ kind: 'cooldown', move: SEAT ? mv(m) : m, secs: s, label: 'Cool-down', block: 'Cool-down' });
   return { segs, total: segs.reduce((a, s) => a + s.secs, 0) };
 }
 

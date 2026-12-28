@@ -9,6 +9,8 @@
 // the training plan, the profile (targets) and whether the person is in rehab.
 import { targets, dietGoal, effectiveGoal, ingredientsOf, GROUP_OF, MILK_EQ, DISH, estimate } from './nutrition.js';
 import { avgSteps, activityFromSteps } from './activity.js';
+import { eatenEntries, classifyDay, summarize, marked } from './fooddays.js';
+import { sessionDays } from './evidence.js';
 
 const DAY = 864e5;
 const FRIED_FAST = /zinger|chicken_burger|fried_chicken|broast|nuggets|fries|bun_kebab|anda_shami|samosa_chaat|gol_gappay/;
@@ -62,45 +64,54 @@ export function dayStats(entries) {
 
 /**
  * The report for the 7 days ending on `now`.
- * @param o { log, water: {dayKey: glasses}, weights: [{at, kg}], sessions: [{at}], profile, rehab: bool, now }
+ * @param o { log, water: {dayKey: glasses}, weights: [{at, kg}], sessions: [{at}], opportunities (workout outcomes), profile, rehab: bool, now }
  */
 export function weekReport(o) {
   const now = o.now ?? Date.now(), p = o.profile || {}, t = targets(p), goal = effectiveGoal(p);
+  const nc = o.noCalories === true; // calorie-free mode (js/nocal.js): the same advice, without calorie numbers
   const keys = Array.from({ length: 7 }, (_, i) => dayKey(now - (6 - i) * DAY));
   const byDay = Object.fromEntries(keys.map(k => [k, []]));
-  for (const e of o.log || []) { const k = dayKey(e.at); if (byDay[k]) byDay[k].push(e); }
-  const trainDays = new Set((o.sessions || []).filter(s => !s.demo).map(s => dayKey(s.at)).filter(k => byDay[k]));
+  // Deleted, draft and unconfirmed entries are not food eaten (js/fooddays.js entryCounts, Phase 5, 19 Dec 2026).
+  // 26 Dec 2026 (audit J11): the one list every reader uses, so a copy, a future or an invalid entry is out here too.
+  for (const e of eatenEntries(o.log, now)) { const k = dayKey(e.at); if (byDay[k]) byDay[k].push(e); }
+  // 27 Dec 2026 (safety brief, phase 4): workouts by their planned day, deleted ones out (js/evidence.js sessionDays).
+  const trainDays = new Set(sessionDays({ sessions: o.sessions, opportunities: o.opportunities }, { now }).filter(k => byDay[k]));
 
   // A day counts once it looks fully logged; half-logged days would make every average look low.
   // Two or more meals logged counts even when the total is low, so real under-eating still shows up.
   const target = t ? t.kcal : 2000;
   // Days the client marked "I didn't log everything" never count: a half-logged day isn't a low-calorie day.
-  const full = keys.filter(k => !o.incomplete?.[k]).filter(k => {
-    const kc = byDay[k].reduce((a, e) => a + e.kcal, 0), meals = new Set(byDay[k].map(e => e.meal)).size;
-    return kc >= target * 0.45 || (meals >= 2 && kc >= target * 0.25);
-  });
+  // 19 Dec 2026 (Phase 5): the one shared rule, js/fooddays.js (same [J] 45% / 2 meals and 25% thresholds as before).
+  const cls = Object.fromEntries(keys.map(k => [k, classifyDay(byDay[k], { marked: marked(o.incomplete, k), target })]));
+  const full = keys.filter(k => cls[k].status === 'complete');
+  const coverage = summarize(keys.map(k => ({ key: k, ...cls[k] })));
   const stats = full.map(k => ({ k, trained: trainDays.has(k), ...dayStats(byDay[k]) }));
   const n = stats.length, avg = f => (n ? stats.reduce((a, s) => a + f(s), 0) / n : 0);
+  // Protein over the days whose protein is fully known (audit J12); null when no day is, never 0.
+  const known = xs => xs.filter(s => cls[s.k].proteinKnown), avgP = xs => { const v = known(xs); return v.length ? v.reduce((a, s) => a + s.protein, 0) / v.length : null; };
   const kg = +p.weightKg || 0;
   const waterDays = keys.filter(k => (o.water?.[k] || 0) > 0);
   const waterAvg = waterDays.length ? waterDays.reduce((a, k) => a + o.water[k], 0) / waterDays.length : null;
   const waterOk = waterDays.filter(k => o.water[k] >= waterGoal(kg, trainDays.has(k))).length;
   const A = {
-    kcal: avg(s => s.kcal), protein: avg(s => s.protein), fibre: avg(s => s.fibre), veg: avg(s => s.veg), fruit: avg(s => s.fruit),
+    kcal: avg(s => s.kcal), fibre: avg(s => s.fibre), veg: avg(s => s.veg), fruit: avg(s => s.fruit),
     vegFruit: avg(s => s.veg + s.fruit), dairy: avg(s => s.dairy),
-    proteinTrain: stats.filter(s => s.trained).length ? stats.filter(s => s.trained).reduce((a, s) => a + s.protein, 0) / stats.filter(s => s.trained).length : null,
+    protein: avgP(stats),
+    proteinTrain: avgP(stats.filter(s => s.trained)),
     outShare: avg(s => s.outKcal) / Math.max(1, avg(s => s.kcal)), unknownShare: avg(s => s.unknownKcal) / Math.max(1, avg(s => s.kcal)),
   };
   const week = {
     fishDays: stats.filter(s => s.fish > 0).length, legumeDays: stats.filter(s => s.legumes > 0).length,
     meatDays: stats.filter(s => s.redMeat + s.poultry + s.fish > 0).length, eggDays: stats.filter(s => s.egg > 0).length,
     fried: stats.reduce((a, s) => a + s.fried, 0), sweet: stats.reduce((a, s) => a + s.sweet, 0),
-    proteinDays: t ? stats.filter(s => s.protein >= t.protein * 0.9).length : 0,
+    proteinDays: t && t.protein != null ? stats.filter(s => s.protein >= t.protein * 0.9).length : 0, // 25 Dec 2026: no count against a withheld protein target
     fruitDays: stats.filter(s => s.fruit >= 80).length,
   };
   const trend = weightTrend(o.weights || [], now);
   const steps = avgSteps(o.steps || {}, keys);
-  const report = { days: keys, logged: n, trained: trainDays.size, avg: A, week, target: t, goal, trend, water: { avg: waterAvg, okDays: waterOk, goal: waterGoal(kg) }, steps, wins: [], focus: [], notes: [], enough: n >= 3 };
+  // Which days count and why the others do not (review 12 Dec 2026): shown on the report and kept for the coach copy.
+  const excluded = keys.filter(k => !full.includes(k)).map(k => ({ day: k, why: o.incomplete?.[k] ? 'marked incomplete' : byDay[k].length ? 'too little logged' : 'nothing logged' }));
+  const report = { noCalories: nc, days: keys, counted: full, excluded, coverage, logged: n, trained: trainDays.size, avg: A, week, target: t, goal, trend, water: { avg: waterAvg, okDays: waterOk, goal: waterGoal(kg) }, steps, wins: [], focus: [], notes: [], enough: n >= 3 };
   if (!report.enough) {
     report.line = n ? `${n} full day${n > 1 ? 's' : ''} logged so far. Log your meals for a few more days and the app will read your week.` : 'Log your meals this week and the app will read your week for you.';
     return report;
@@ -109,14 +120,14 @@ export function weekReport(o) {
   /* ---------- Wins (the report always opens with these) ---------- */
   const W = report.wins;
   if (n >= 5) W.push(`You logged ${n} of 7 days. That's what makes these numbers worth trusting.`);
-  if (t && A.protein >= t.protein * 0.9) W.push(`Protein averaged ${fmt(A.protein)} g a day: right on target for building and keeping muscle.`);
+  if (t && t.protein != null && A.protein != null && A.protein >= t.protein * 0.9) W.push(`Protein averaged ${fmt(A.protein)} g a day: right on target for building and keeping muscle.`);
   else if (t && week.proteinDays >= 3) W.push(`You hit your protein on ${week.proteinDays} days.`);
   if (trainDays.size >= 3) W.push(`${trainDays.size} training days this week. Your food is fuelling real work.`);
   if (A.vegFruit >= 400) W.push(`About ${fmt(A.vegFruit)} g of veg and fruit a day: the WHO's 400 g, done.`);
   if (A.dairy >= 400) W.push('Plenty of dahi and milk: good for your bones.');
   if (week.fishDays >= 1) W.push('Fish this week: great for your heart and joints.');
   if (waterAvg && waterOk >= 4) W.push(`You reached your water goal on ${waterOk} days.`);
-  if (t && Math.abs(A.kcal - t.kcal) <= t.kcal * 0.1) W.push(`Your calories averaged ${fmt(A.kcal)} a day, within 10% of your target.`);
+  if (!nc && t && !t.trackOnly && Math.abs(A.kcal - t.kcal) <= t.kcal * 0.1) W.push(`Your calories averaged ${fmt(A.kcal)} a day, within 10% of your target.`);
   if (trend && goalMovesRight(goal, trend.perWeek)) W.push(trendWin(goal, trend.perWeek));
   if (steps >= 8000) W.push(`About ${fmt(steps)} steps a day. Moving between workouts is what keeps fat loss easy.`);
   if (!W.length) W.push(n >= 3 ? `You logged ${n} days. Starting is the hardest part, and you've started.` : 'You started. That\'s the hardest part.');
@@ -125,7 +136,7 @@ export function weekReport(o) {
   /* ---------- Focus: what to ADD next week (top two) ---------- */
   const F = [];
   const female = p.sex === 'female';
-  if (t && A.protein < t.protein * 0.8) F.push({ id: 'protein', score: o.rehab ? 10 : 9, title: 'Add a protein to each meal',
+  if (t && t.protein != null && A.protein != null && known(stats).length >= 3 && A.protein < t.protein * 0.8) F.push({ id: 'protein', score: o.rehab ? 10 : 9, title: 'Add a protein to each meal',
     why: `You averaged ${fmt(A.protein)} g a day; your target is ${t.protein} g. Protein is what turns training into muscle${o.rehab ? ' and what your body repairs with while you heal' : ''}.`,
     tip: 'Easy adds: 2 eggs at breakfast, a katori of dahi with lunch, an extra piece of chicken or a seekh kebab at dinner, or chana chaat as a snack.' });
   if (A.vegFruit < 300) F.push({ id: 'veg', score: 8, title: 'Add colour: salad or fruit with two meals',
@@ -134,13 +145,13 @@ export function weekReport(o) {
   if (waterAvg !== null && waterAvg < report.water.goal * 0.75) F.push({ id: 'water', score: 7, title: 'Drink a little more water',
     why: `You averaged ${fmtL(waterAvg)} a day; about ${fmtL(report.water.goal)} suits your weight, plus half a litre on training days. Even mild dehydration makes workouts feel harder.`,
     tip: 'Keep a bottle where you can see it, have a glass with every meal, and one before and after training.' });
-  if (t && goal === 'lose' && !o.rehab && A.kcal > t.kcal * 1.1) F.push({ id: 'kcal-high', score: 7, title: 'One easy swap a day',
-    why: `Your days averaged ${fmt(A.kcal)} kcal against ${fmt(t.kcal)}. No need to cut anything you love, just trim the oil.`,
-    tip: A.outShare > 0.35 ? 'When eating out, pick tikka, boti or tandoori over karahi, or ask for less oil. That alone can save 150–250 kcal a meal.' : 'At home, measure the oil with a spoon instead of pouring, and skim the tarri off the top of the salan.' });
-  if (t && (goal !== 'lose' || o.rehab) && A.kcal < t.kcal * 0.75) F.push({ id: 'kcal-low', score: o.rehab ? 9 : 7, title: 'Eat enough to recover',
-    why: `You averaged ${fmt(A.kcal)} kcal against ${fmt(t.kcal)}. ${o.rehab ? 'Healing tissue needs energy; this isn\'t the time to under-eat.' : 'Under-eating stalls muscle gain and makes training feel heavy.'}`,
+  if (t && !t.trackOnly && goal === 'lose' && !o.rehab && A.kcal > t.kcal * 1.1) F.push({ id: 'kcal-high', score: 7, title: 'One easy swap a day',
+    why: `${nc ? 'Your days ran above your plan this week' : `Your days averaged ${fmt(A.kcal)} kcal against ${fmt(t.kcal)}`}. No need to cut foods you love; cooking with a little less oil is often an easy place to start.`,
+    tip: A.outShare > 0.35 ? 'When eating out, pick tikka, boti or tandoori over karahi, or ask for less oil.' + (nc ? '' : ' That alone can save 150–250 kcal a meal.') : 'At home, measure the oil with a spoon instead of pouring, and skim the tarri off the top of the salan.' });
+  if (t && !t.trackOnly && (goal !== 'lose' || o.rehab) && A.kcal < t.kcal * 0.75) F.push({ id: 'kcal-low', score: o.rehab ? 9 : 7, title: 'Eat enough to recover',
+    why: `${nc ? 'You ate less than your plan this week' : `You averaged ${fmt(A.kcal)} kcal against ${fmt(t.kcal)}`}. ${o.rehab ? 'Healing tissue needs energy; this isn\'t the time to under-eat.' : 'Eating below plan can slow muscle gain and make training feel harder.'}`,
     tip: 'Add a snack you enjoy: a banana with peanut butter, a glass of milk, a handful of nuts, or an extra roti at lunch.' });
-  if (steps !== null && steps < 5000) F.push({ id: 'walk', score: goal === 'lose' ? 7 : 5, title: 'A 15-minute walk after your biggest meal',
+  if (steps !== null && steps < 5000 && !o.noSteps /* the activity gate sets no step challenge (twin brief 10) */) F.push({ id: 'walk', score: goal === 'lose' ? 7 : 5, title: 'A 15-minute walk after your biggest meal',
     why: `You averaged about ${fmt(steps)} steps a day. A short walk after eating lowers the blood-sugar rise from roti and rice, and adds 1,500–2,000 steps.`,
     tip: 'After lunch or dinner, walk before you sit down: round the block, the mall, or up and down the stairs.' });
   if (A.dairy < 250) F.push({ id: 'dairy', score: 6, title: 'A katori of dahi or a glass of milk a day',
@@ -168,13 +179,13 @@ export function weekReport(o) {
   if (A.dairy < 250 && week.fishDays === 0) report.notes.push('Vitamin D comes mostly from sunlight, and many people in Pakistan and India are low. 15–20 minutes of sun on your arms helps, and a blood test is worth asking your doctor about.');
   if (week.meatDays === 0 && week.eggDays === 0 && A.dairy < 250) report.notes.push('Vitamin B12 is found almost only in animal foods. If you mostly eat vegetarian, ask your doctor about checking B12.');
   const act = activityFromSteps(steps, trainDays.size);
-  if (act && p.activity && act !== p.activity) report.notes.push(`Your steps and training suggest “How active” should be ${({ low: 'Train 1–2 days', mid: 'Train 3–5 days', high: 'Train 6–7 days or a physical job' })[act]}. Change it under Your targets for a more accurate calorie target.`);
+  if (act && p.activity && act !== p.activity) report.notes.push(`Your steps and training suggest “How active” should be ${({ low: 'Train 1–2 days', mid: 'Train 3–5 days', high: 'Train 6–7 days or a physical job' })[act]}. Change it under Your targets ${nc ? 'so your plan fits you better' : 'for a more accurate calorie target'}.`);
   // Weekdays vs Fri–Sun: weekend eating often undoes the week (Racette 2008). Only said when the gap is real.
   const we = stats.filter(s => [0, 5, 6].includes(new Date(s.k + 'T12:00').getDay())), wd = stats.filter(s => ![0, 5, 6].includes(new Date(s.k + 'T12:00').getDay()));
   if (we.length && wd.length >= 2) {
     const av = a => a.reduce((x, s) => x + s.kcal, 0) / a.length, gap = av(we) - av(wd);
     if (gap >= 300) { report.weekend = { weekday: Math.round(av(wd) / 10) * 10, weekend: Math.round(av(we) / 10) * 10 };
-      report.notes.push(`Weekdays about ${fmt(report.weekend.weekday)} kcal, Fri–Sun about ${fmt(report.weekend.weekend)}${A.outShare > 0.3 ? `, with ${Math.round(A.outShare * 100)}% of your calories from eating out` : ''}. Planning one weekend meal ahead closes most of that gap.`); }
+      report.notes.push(`${nc ? `You ate more from Friday to Sunday than on weekdays${A.outShare > 0.3 ? ', much of it eating out' : ''}` : `Weekdays about ${fmt(report.weekend.weekday)} kcal, Fri–Sun about ${fmt(report.weekend.weekend)}${A.outShare > 0.3 ? `, with ${Math.round(A.outShare * 100)}% of your calories from eating out` : ''}`}. Planning one weekend meal ahead may help narrow that gap.`); }
   }
   if (A.unknownShare > 0.4) report.notes.push('Many of your foods came from the recipe list, so the veg and dairy counts may be partial.');
 
@@ -183,7 +194,7 @@ export function weekReport(o) {
     const real = A.kcal - trend.perWeek * 7700 / 7;
     if (Math.abs(real - t.kcal / (1 + ({ lose: -0.2, gain: 0.1 }[goal] || 0))) > 200) report.maintenance = Math.round(real / 10) * 10;
   }
-  if (report.maintenance) report.notes.push(`Going by your logs and your scale, your body seems to maintain at about ${fmt(report.maintenance)} kcal a day. The app will use this to fine-tune your target.`);
+  if (report.maintenance && !nc) report.notes.push(`Going by your logs and your scale, your body seems to maintain at about ${fmt(report.maintenance)} kcal a day. The app will use this to fine-tune your target.`);
 
   report.line = o.rehab ? 'Healing well is the goal right now. Eat to recover, and the training will follow.'
     : report.focus.length ? 'Small adds, not big cuts. Pick one of these and make it yours this week.'
@@ -207,7 +218,7 @@ function trendWin(goal, perWeek) {
 export function reportText(r, name = '') {
   if (!r.enough) return r.line;
   const L = [`${name ? name + "'s" : 'My'} week of food (${r.logged} days logged)`];
-  L.push(`Average: ${fmt(r.avg.kcal)} kcal, ${fmt(r.avg.protein)} g protein, ${fmt(r.avg.vegFruit)} g veg and fruit a day.`);
+  L.push(`Average: ${r.noCalories ? '' : `${fmt(r.avg.kcal)} kcal, `}${r.avg.protein == null ? '' : `${fmt(r.avg.protein)} g protein, `}${fmt(r.avg.vegFruit)} g veg and fruit a day.`);
   if (r.water.avg !== null) L.push(`Water: ${fmtL(r.water.avg)} a day.`);
   if (r.trend) L.push(`Weight: ${r.trend.perWeek > 0 ? '+' : ''}${r.trend.perWeek.toFixed(1)} kg a week.`);
   L.push('', 'Went well:', ...r.wins.map(w => '• ' + w));

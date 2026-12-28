@@ -22,10 +22,10 @@ const crit = c => c.phases.flatMap(p => p.criteria);
 
 // ---------------- 1. Every programme is well formed ----------------
 section('Content', () => {
-  const LEVELS = ['emergency', 'urgent', 'soon', 'assess'], TYPES = ['pain', 'psfs', 'since', 'test', 'lsi', 'kneeTest', 'strength', 'count', 'trend', 'selfCheck', 'clinician'];
+  const LEVELS = ['emergency', 'urgent', 'soon', 'assess'], TYPES = ['pain', 'psfs', 'since', 'test', 'lsi', 'kneeTest', 'strength', 'count', 'trend', 'selfCheck', 'clinician', 'sessions'];
   const ids = CONDITIONS.map(c => c.id);
   check('condition ids are unique', new Set(ids).size === ids.length);
-  check(`${CONDITIONS.length} programmes: 57 to choose from, plus the retired combined OA programme kept for old plans`, CONDITIONS.length === 57 && !!COND.oa && COND.oa.legacy && !ids.includes('oa') && Object.keys(COND).length === 58);
+  check(`${CONDITIONS.length} programmes: 60 to choose from (57 + OA class, RA, axSpA 2026-12-10), plus the retired combined OA programme kept for old plans`, CONDITIONS.length === 60 && !!COND.oa && COND.oa.legacy && !ids.includes('oa') && Object.keys(COND).length === 61);
   check('13 body areas, each with at least one named programme', AREAS.length === 13 && AREAS.every(a => CONDITIONS.some(c => c.area === a && !c.general)), AREAS.filter(a => !CONDITIONS.some(c => c.area === a && !c.general)).join());
   check('new areas present: Upper back, Wrist & hand, Pelvis, General', ['Upper back', 'Wrist & hand', 'Pelvis', 'General'].every(a => AREAS.includes(a)));
   const all = Object.values(COND);
@@ -93,7 +93,11 @@ section('Red flags', () => {
   check('back: saddle numbness or sexual change → emergency', level('lbp', /genitals or back passage.*sexual function/) === 'emergency');
   check('back: the first back question is an emergency one (the browser test answers yes to it)', COND.lbp.flags[0].level === 'emergency' && /bladder|bowel/.test(COND.lbp.flags[0].q));
   check('back: severe or worsening leg weakness → emergency', level('lbp', /Leg weakness that is severe/) === 'emergency');
-  check('back: pain down both legs alone → see a doctor within 2 weeks, not emergency', level('lbp', /both legs at the same time/) === 'soon' && /within 2 weeks/.test(R.flagAdvice('soon').title) && /emergency help/.test(R.flagAdvice('soon').text));
+  // 25 Dec 2026 (Injury & Recovery brief 05 B3, QA-002): the old line expected 'soon' (a doctor within 2 weeks, with a choice to
+  // carry on). The brief makes leg symptoms on both sides an emergency route, so the expectation is now the stricter one.
+  // The "soon" advice itself is unchanged and still checked.
+  check('back: pain down both legs alone → emergency (no 2-week wait)', level('lbp', /both legs at the same time/) === 'emergency');
+  check('the "soon" advice still says within 2 weeks and when to get emergency help', /within 2 weeks/.test(R.flagAdvice('soon').title) && /emergency help/.test(R.flagAdvice('soon').text));
   check('back: inflammatory pattern → assess', level('lbp', /before age 45/) === 'assess');
   check('back: infection risk → urgent', level('lbp', /weakened immune system/) === 'urgent');
   check('triage order: emergency > urgent > soon > assess', triage([{ yes: true, level: 'assess' }, { yes: true, level: 'soon' }]) === 'soon' && triage([{ yes: true, level: 'soon' }, { yes: true, level: 'urgent' }]) === 'urgent');
@@ -402,9 +406,11 @@ section('Thresholds', () => {
   check('patellar tendon: heavy slow phase is 6 weeks, jumping is its own phase, and a decline-squat next-day check gates progress', COND.patellarTendon.phases.length === 4 && COND.patellarTendon.phases[1].minWeeks === 6 && COND.patellarTendon.phases.slice(1).every(p => p.criteria.some(k => k.id === 'declineOk')));
   // Ankle
   const sp = COND.ankleSprain;
-  check('ankle sprain: balance and side-hop goals in phase 2; a hop battery at return', sp.phases[1].criteria.some(k => k.test === 'slBalanceEC' && k.both) && sp.phases[1].criteria.some(k => k.test === 'sideHop') && ['hopSingle', 'sideHop', 'figure8Hop'].every(t => sp.phases[2].criteria.some(k => k.test === t && k.min === 90)) && /8 weeks/.test(sp.maintenance));
+  check('ankle sprain: balance goal in phase 2, no hops before the last phase (JOSPT 2021, 17 Dec); a hop battery at return', sp.phases[1].criteria.some(k => k.test === 'slBalanceEC' && k.both) && !sp.phases[1].criteria.some(k => k.test === 'sideHop') && !sp.phases.slice(0, 2).some(ph => ph.exercises.some(([id]) => /hop/i.test(id))) && ['hopSingle', 'sideHop', 'figure8Hop'].every(t => sp.phases[2].criteria.some(k => k.test === t && k.min === 90)) && /8 weeks/.test(sp.maintenance));
   ev = evaluatePhase(sp, 2, plan('ankleSprain', 2, { checkins: goodDays(3, 0, 0), strength: [both('hopSingle', 140, 150), both('sideHop', 28, 30), both('figure8Hop', 11, 10)] }), now);
-  check('ankle sprain return: single hop 93%, side hop 93%, figure-of-8 91% pass', ev.allMet, unmet(ev));
+  // 27 Dec 2026 (safety brief, QA-029): the three hop checks still pass; both ankles could be equally weak, so a physio confirms
+  // strength before the programme is finished. That is the only thing left open.
+  check('ankle sprain return: single hop 93%, side hop 93%, figure-of-8 91% pass, and only the physio\'s confirmation is left', ev.items.filter(i => i.check).every(i => i.met) && ev.items.filter(i => !i.met && !i.advisory).length === 1 && ev.items.find(i => i.reviewNeeded)?.met === false, unmet(ev));
   ev = evaluatePhase(sp, 2, plan('ankleSprain', 2, { checkins: goodDays(3, 0, 0), strength: [both('hopSingle', 140, 150), both('sideHop', 20, 30), both('figure8Hop', 11, 10)] }), now);
   check('ankle sprain return: side hop 67% blocks', !ev.allMet);
   check('chronic ankle instability programme exists with balance, reach and hop goals', COND.cai.area === 'Ankle & foot' && COND.cai.phases[1].criteria.some(k => k.test === 'starReach') && COND.cai.phases[2].criteria.some(k => k.id === 'noAnkleGiveWay'));

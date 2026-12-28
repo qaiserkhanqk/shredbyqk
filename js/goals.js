@@ -1,3 +1,7 @@
+import { realGames } from './alertness.js'; // a game with nothing tapped is not a tick (26 Dec 2026)
+import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
+import { painAreas } from './train-guard.js';
+import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 // More than one goal. A client has one MAIN goal (it picks the training programme and the food target, as before) and
 // up to three things they are "also working on". Each extra goal adds one small thing to do today and says how it
 // fits with the main plan. Examples the product owner asked about (2026-11-29): injured but wants to keep training
@@ -29,19 +33,20 @@ export const toggle = (also = [], id, main = '') => clean(also.includes(id) ? al
 /** Is this extra goal's small task done today? */
 function doneToday(id, S, now) {
   const today = dayOf(now), on = list => (list || []).some(x => x && x.at && dayOf(x.at) === today);
-  if (id === 'mind') return on(S.calm) || (S.reflect?.gratitude || []).some(g => g.day === new Date(now).toISOString().slice(0, 10) || (g.at && dayOf(g.at) === today));
+  if (id === 'mind') return on((S.calm || []).filter(c => !c?.aborted)) || /* a stopped timer is not a tick (17 Dec 2026) */ (S.reflect?.gratitude || []).some(g => g.day === localDay(now) || (g.at && dayOf(g.at) === today));
   if (id === 'rehab') return on(S.rehab?.active?.sessions) || on(S.rehab?.active?.log);
-  if (id === 'brain') return on(S.brain?.games) || on(S.brain?.drills);
+  if (id === 'brain') return on(realGames(S.brain?.games)) || on(S.brain?.drills);
   if (id === 'fitness') return on(S.classes) || on(S.run?.log) || on((S.sessions || []).filter(x => !x.demo));
-  if (id === 'lose') return (S.food?.log || []).filter(x => x.at && dayOf(x.at) === today).length >= 3;
+  if (id === 'lose') return eatenEntries(S.food?.log, now).filter(x => dayOf(x.at) === today).length >= 3;
   if (id === 'sport') { const c = S.combine || {}; return Object.values(c.history || {}).some(h => on(h)) || Object.values(c.results || {}).some(r => r && r.at && dayOf(r.at) === today) || (!!S.program?.id?.startsWith?.('ath-') && on(S.program.log)); }
   if (id === 'mobility') return (S.classes || []).some(x => x.at && dayOf(x.at) === today && /pilates|mobility|stretch|yoga/i.test(`${x.name} ${x.routine}`));
   return false;
 }
 
 /** How each extra goal fits with the main one: one honest line each (never a promise). */
-export function fit(main, id, profile = {}) {
-  const pain = (profile.pain || []).length;
+export function fit(main, id, profile = {}, S = null) {
+  // 23 Dec 2026: also true for the sign-up limit and an active rehab programme (js/train-guard.js painAreas), so the line below is kept.
+  const pain = painAreas({ ...(S || {}), profile }).length;
   if (id === 'rehab') return pain ? 'Training carries on around the sore area: exercises that load it are swapped out, and the rest of your body still trains.' : 'Tell the app where it hurts (Me → sore areas) and your workouts will avoid it while the rest of you trains.';
   if (id === 'mind') return 'Short and daily works better than long and rare. It also helps recovery between sessions.';
   if (id === 'lose' && ['muscle', 'mass', 'strength', 'powerbuild', 'powerlifting'].includes(main)) return 'Losing fat and gaining at the same time pull in opposite directions. Expect strength to hold rather than climb while you lose.';
@@ -56,8 +61,18 @@ export function fit(main, id, profile = {}) {
  * Today's extras.
  * @returns { also: [{ id, label }], today: [{ id, title, sub, go, tab, done, fit }], left: number not yet done }
  */
+// "No games before work" (QK intelligence brief, area 06): a standing instruction that applies at once. Only the
+// suggestion waits until work starts; games stay one tap away on Mind whenever the person wants them.
+export const workStart = S => (/^\d{1,2}:\d{2}$/.test(S?.profile?.workStart || '') ? S.profile.workStart : '09:00');
+export function beforeWork(S = {}, now = Date.now()) {
+  const d = new Date(now), days = S.profile?.workDays || [1, 2, 3, 4, 5];
+  const [h, m] = workStart(S).split(':').map(Number);
+  return days.includes(d.getDay()) && d.getHours() * 60 + d.getMinutes() < h * 60 + m;
+}
 export function plan(profile = {}, S = {}, now = Date.now()) {
-  const also = clean(profile.also || [], profile.goal), today = also.map(id => ({ id, title: BY[id].title, sub: BY[id].sub, go: BY[id].go, tab: BY[id].tab || null, done: doneToday(id, S, now), fit: fit(profile.goal, id, profile) }));
+  const also = clean(profile.also || [], profile.goal), today = also.map(id => (id === 'brain' && S.prefs?.noGamesBeforeWork && beforeWork(S, now) && !doneToday(id, S, now)
+    ? { id, title: BY[id].title, sub: `Not before work, as you asked. It comes back after ${workStart(S)}; games are still on Mind if you want one now.`, go: null, tab: null, done: false, deferred: true, fit: fit(profile.goal, id, profile, S) }
+    : { id, title: BY[id].title, sub: BY[id].sub, go: BY[id].go, tab: BY[id].tab || null, done: doneToday(id, S, now), fit: fit(profile.goal, id, profile, S) }));
   return { also: also.map(id => ({ id, label: BY[id].label })), today, left: today.filter(t => !t.done).length };
 }
 /** Ask once, a few days after sign-up, whether they are working on anything else. */

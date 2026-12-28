@@ -51,7 +51,9 @@ const choose = (p, delta) => applyChoice({ profile: p, adapt: {}, decision: { ki
 {
   const p = man(); p.healthFlags = ['kidney'];
   const t = N.targets(p);
-  check('kidney disease: protein at 0.8 g/kg, not 2.0', t.protein === Math.round(0.8 * 90), `protein ${t.protein}`);
+  // 25 Dec 2026 (Digital Twin brief 07.04): this used to expect an automatic 0.8 g/kg. The target is withheld instead:
+  // not the training figure of 2.0 g/kg and not a lower one put in its place.
+  check('kidney disease: no protein target at all, not 2.0 g/kg and not an automatic 0.8', t.protein === null && t.proteinHeld === 'declared' && t.kcal > 0, `protein ${t.protein}`);
 }
 // 6. Six-month simulation (tools/simulate-6mo.mjs, 2026-12-03): the "no deficit" groups must never be taken under
 // maintenance by check-ins, whatever goal they picked. A 15-year-old bulking whose weight "drifts up", or a pregnant woman

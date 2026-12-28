@@ -10,7 +10,8 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} $
 
 // ---------- Re-packing ----------
 check('flexible programs exist and are real', FLEX.length >= 8 && FLEX.every(byId));
-check('circuits, sport, HYROX, plyometric and 10×10 keep their own days', ['shredCircuit', 'raceReady', 'springLoaded', 'inferno', 'athleteMode', 'engineIron'].every(id => !canAdapt(byId(id)) && adapt(byId(id), 5, LIB) === byId(id)));
+check('full-body circuits run on the days asked for by rotating the same sessions (QK, 13 Dec 2026)', (() => { const c = byId('shredCircuit'), v = adapt(c, 5, LIB); return canAdapt(c) && v.days === 5 && v.plan === c.plan && v.adapted.rotated && adapt(c, 4, LIB) === c && defaultDaysFor(c) === 4; })());
+check('sport, HYROX, plyometric and 10×10 keep their own days', ['raceReady', 'springLoaded', 'inferno', 'athleteMode', 'engineIron'].every(id => !canAdapt(byId(id)) && adapt(byId(id), 5, LIB) === byId(id)));
 check('same days → the program itself', adapt(byId('massMonster'), 4, LIB) === byId('massMonster'));
 check('default: 5 days, beginner programs keep their 3', defaultDaysFor(byId('massMonster')) === 5 && defaultDaysFor(byId('gainsEngine')) === 3 && defaultDaysFor(byId('raceReady')) === 4);
 
@@ -51,7 +52,9 @@ check('Strength Builder at 5 days: squat, bench, deadlift, press on four differe
 check('re-packing never changes the original program', byId('massMonster').plan.length === 4 && byId('massMonster').days === 4);
 
 // ---------- Judging the pattern ----------
-const DAY = 864e5, MON = Date.UTC(2026, 10, 2, 12); // a Monday, noon UTC
+// 22 Dec 2026: Monday noon on the machine's own clock (was noon UTC). The app counts weeks and weekdays on the phone's
+// own calendar; noon UTC is already Tuesday at UTC+14, so every week and usual-day check was a day out there.
+const DAY = 864e5, MON = new Date(2026, 10, 2, 12).getTime(); // a Monday, noon
 const weekStart = w => MON + w * 7 * DAY;
 // Build a log: counts[i] sessions in week i (Mon, Tue, …), program started on week 0's Monday.
 const logOf = counts => counts.flatMap((c, w) => Array.from({ length: c }, (_, k) => ({ day: k, at: weekStart(w) + k * DAY })));

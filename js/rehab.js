@@ -19,7 +19,12 @@
 // physiotherapist before release, and user-facing wording goes through compliance review (decision D-013).
 
 import { recordOutcome, outcomeSummary, trendWords } from './outcomes.js';
+import { RHEUM_CONDITIONS, CLASS_LEVEL_DOSE } from './rheum.js';
+import { answerOf, countsAsYes, missingKeys, completionGate, unresolvedRed, applyOrders, currentPlan, finishApproved, voidRow, EVIDENCE_FRESH_DAYS } from './ir-safety.js';
 import { strengthSummary, saneTrend, agreement, realChange, errorBand, gapVerdict, STRENGTH_TESTS, DYNAMOMETER_GROUPS, GROC, AGREEMENT_MIN_PAIRS } from './assess.js';
+import { captureQuality } from './ir-rom-adapter.js';
+import { GROUPS } from './rehab-scan-rules.js';
+import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 
 // ---------------- Safety screening ----------------
 // level: 'emergency' (ambulance / emergency department now), 'urgent' (see a doctor today), 'soon' (see a doctor within
@@ -60,7 +65,10 @@ const R = {
     { q: 'New trouble passing urine, not feeling when your bladder is full, or new loss of bowel control?', level: 'emergency', why: 'This can be cauda equina syndrome, which needs emergency care.' },
     { q: 'New numbness or tingling around your bottom, genitals or back passage, or a new change in sexual function?', level: 'emergency', why: 'This can be cauda equina syndrome, which needs emergency care.' },
     { q: 'Leg weakness that is severe or getting worse, or a foot that slaps or drags?', level: 'emergency', why: 'Fast-changing weakness can mean pressure on the nerves.' },
-    { q: 'Pain down both legs at the same time?', level: 'soon', why: 'Pain in both legs should be checked by a doctor within 2 weeks. If any bladder, bowel or numbness change appears, get emergency help.' },
+    // 25 Dec 2026 (Injury & Recovery brief 05 B3, QA-002): was 'soon' (a doctor within 2 weeks, with a choice to carry on).
+    // Leg symptoms on both sides are a cauda equina warning sign in the NHS and NICE lists (NICE CKS Sciatica, red flags:
+    // bilateral sciatica; NHS back pain page: get emergency help), so it now gets the emergency advice and nothing is built.
+    { q: 'Pain down both legs at the same time?', level: 'emergency', why: 'Pain, numbness or weakness in both legs at once can mean the nerves at the base of the spine are being squeezed. This needs to be checked today.' },
     { q: 'Do you have osteoporosis or take long-term steroids, and did the pain start suddenly?', level: 'urgent', why: 'This can be a spinal fracture.' },
     { q: 'A weakened immune system, injected drugs, or a recent spinal injection or operation, together with new back pain?', level: 'urgent', why: 'This raises the chance of a spinal infection.' },
     AAA,
@@ -124,6 +132,8 @@ const R = {
     { unchecked: true, q: 'Could you not take 4 steps straight after the injury, or is it tender on the back edge or tip of either ankle bone (the lower 6 cm)?', level: 'urgent', why: 'This can be a fracture and needs an X-ray (Ottawa ankle rules).' },
     { unchecked: true, q: 'After an injury, is it tender on the bony bump on the outside middle of the foot, or on the bone at the inside top of the foot?', level: 'urgent', why: 'This can be a fracture in the middle of the foot and needs an X-ray (Ottawa foot rules).' },
     { unchecked: true, q: 'Did you feel or hear a snap at the back of the ankle, like being kicked?', level: 'emergency', why: 'This can be an Achilles tendon rupture, which needs medical care within days.' },
+    // High ankle (syndesmosis) sprain: slower return, sometimes surgery (Salameh 2022: about 39 days back without surgery, 71 with).
+    { q: 'Is the pain mainly above the ankle, worse when the foot turns outwards or when you squeeze the two shin bones together halfway up?', level: 'assess', alwaysAsk: true, why: 'This can be a high ankle sprain, which takes longer and sometimes needs a specialist. Get it checked before this programme.' },
     GOUT,
     DVT,
   ],
@@ -206,8 +216,8 @@ export function triage(answers, { diagnosed = false, confirmed = false } = {}) {
   let worst = null;
   for (const a of answers) {
     if (!a.yes || skipWhenDiagnosed(a, { diagnosed, confirmed })) continue;
-    if (a.group && groupYes[a.group] < (GROUP_NEEDS[a.group] || 1)) continue;
-    if (!worst || order[a.level] > order[worst]) worst = a.level;
+    const level = levelOf(a, groupYes, { diagnosed });
+    if (level && (!worst || order[level] > order[worst])) worst = level;
   }
   return worst;
 }
@@ -230,6 +240,13 @@ export function skipWhenDiagnosed(f, { diagnosed = false, confirmed = false } = 
 
 // How many "yes" answers a group of questions needs before it counts. Single questions are weak on their own.
 const GROUP_NEEDS = { inflam: 2 };
+/**
+ * The level one "yes" carries. 27 Dec 2026 (safety brief, QA-040): below its group's count a question used to say nothing,
+ * so "three or more joints swollen" on its own let a programme start. A question marked `alone` now asks for a check first,
+ * at the lowest existing level, which a diagnosis covers like every other 'assess' item. The 2-of-4 rule is unchanged.
+ * Which signs should count alone, and how fast, is on the unsigned list (docs/safety-activation/clinician-review.md). [J]
+ */
+const levelOf = (f, groupYes, { diagnosed = false } = {}) => (!f.group || groupYes[f.group] >= (GROUP_NEEDS[f.group] || 1) ? f.level : f.alone && !diagnosed ? f.alone : null);
 
 /**
  * Inflammatory-arthritis screen, asked for every area and never skipped by a diagnosis. Two or more "yes" answers →
@@ -241,7 +258,7 @@ const GROUP_NEEDS = { inflam: 2 };
  */
 export const INFLAM_SCREEN = [
   { group: 'inflam', alwaysAsk: true, q: 'Are your joints or back stiff for more than 30 minutes after you wake up?', level: 'soon', why: 'Long morning stiffness is a sign of joint inflammation rather than wear.' },
-  { group: 'inflam', alwaysAsk: true, q: 'Are three or more joints swollen, or do the same joints hurt on both sides (for example both wrists, or the knuckles of both hands)?', level: 'soon', why: 'Swelling in several joints, or in the hands on both sides, is an early arthritis sign that needs a doctor within weeks.' },
+  { group: 'inflam', alone: 'assess', alwaysAsk: true, q: 'Are three or more joints swollen, or do the same joints hurt on both sides (for example both wrists, or the knuckles of both hands)?', level: 'soon', why: 'Swelling in several joints, or in the hands on both sides, is an early arthritis sign that needs a doctor within weeks.' },
   { group: 'inflam', alwaysAsk: true, q: 'Do you or a parent, brother or sister have psoriasis, Crohn\'s disease or colitis, an inflamed eye (uveitis), or an inflammatory arthritis?', level: 'soon', why: 'These conditions often run alongside inflammatory arthritis.' },
   { group: 'inflam', alwaysAsk: true, q: 'Does back or joint pain wake you in the second half of the night and ease once you get up and move?', level: 'soon', why: 'Pain that is worst at rest and better with movement points to inflammation.' },
 ];
@@ -251,12 +268,14 @@ export const safetyQuestions = c => [...c.flags, ...GENERAL_FLAGS, ANTICOAG, ...
 
 /** Result of the safety check: the worst level, and the questions that caused it (to show on the stop screen). */
 export function safetyResult(qs, ans, opts = {}) {
-  const answers = qs.map((f, i) => ({ ...f, yes: !!ans[i] }));
+  // 25 Dec 2026 (brief 04 B): Yes / No / Not sure. "Not sure" counts as present; a blank is reported in `missing`, never
+  // read as "No" by the caller (js/ir-safety.js).
+  const answers = qs.map((f, i) => ({ ...f, yes: countsAsYes(ans[i]) }));
   const level = triage(answers, opts);
   const groupYes = {};
   answers.forEach(a => { if (a.yes && a.group) groupYes[a.group] = (groupYes[a.group] || 0) + 1; });
-  const hits = level ? qs.filter((f, i) => ans[i] && f.level === level && !skipWhenDiagnosed(f, opts) && !(f.group && groupYes[f.group] < (GROUP_NEEDS[f.group] || 1))) : [];
-  return { level, hits };
+  const hits = level ? qs.filter((f, i) => countsAsYes(ans[i]) && !skipWhenDiagnosed(f, opts) && levelOf(f, groupYes, opts) === level) : [];
+  return { level, hits, missing: missingKeys(qs.map((_, i) => i), ans) };
 }
 
 // ---------------- Age gate, session stop, discharge (2026-12-06, comparison doc gap #4) ----------------
@@ -317,14 +336,37 @@ export const DISCHARGE_ITEMS = [
   { id: 'plan', q: 'Are you unsure what to do if it flares up again?', advice: 'Read the flare-up advice below and keep it: ease the load for 2–3 days, then build back up. Get checked if a warning sign appears.' },
 ];
 export const dischargeQuestions = c => [...c.flags.filter(f => !f.unchecked), ...GENERAL_FLAGS.filter(f => !f.unchecked), ANTICOAG];
-export function dischargeResult(c, plan, flagAns = {}, itemAns = {}, now = Date.now()) {
+/**
+ * 25 Dec 2026 (Injury & Recovery brief 04 B; kit probe G4, G5). Everything is checked again here, at the moment of
+ * finishing, and on a direct call: the last phase, a pause, open holds, every answer given, the last phase's own checks
+ * (pain days, measurements, clinician ticks), an activity rating on record, no review outstanding, and a clinician's
+ * approval where the programme is surgeon-led or approval was switched on. A blank is never read as "No".
+ * ctx.holds: holds the caller knows about that are not on the plan (an open warning sign, a scan stop): [{ id, title }].
+ * Statuses: 'stop' (a warning sign) | 'blocked' | 'incomplete' | 'notYet' | 'discharged'.
+ */
+export function dischargeResult(c, plan, flagAns = {}, itemAns = {}, now = Date.now(), ctx = {}) {
   const qs = dischargeQuestions(c);
   const { level, hits } = safetyResult(qs, flagAns, { diagnosed: true });
-  if (level) return { status: 'stop', level, hits };
-  const open = DISCHARGE_ITEMS.filter(i => itemAns[i.id]);
-  if (open.length) return { status: 'notYet', items: open };
-  const last = a => (a || []).slice(-1)[0];
-  const summary = { at: now, phase: plan.phase + 1, psfs: last(plan.psfs)?.score ?? null, sane: last(plan.sane)?.value ?? null, groc: last(plan.groc)?.value ?? null };
+  let ev = null, cur = null, review = false, known = !!(c && plan && Array.isArray(c.phases) && Number.isInteger(plan.phase));
+  if (known) {
+    try { const full = { checkins: [], tests: [], psfs: [], kneeTests: [], strength: [], selfChecks: [], ...plan };
+      ev = evaluatePhase(c, plan.phase, full, now); cur = currentPlan(full, now, EVIDENCE_FRESH_DAYS); review = needsReview(c, cur); } catch { ev = null; }
+  }
+  const last = a => (a || []).slice(-1)[0]; // cur: this episode's own, recent readings in date order (js/ir-safety.js)
+  const lastPhase = known && plan.phase === c.phases.length - 1;
+  const g = completionGate({
+    known, lastPhase, paused: !!plan?.paused, holds: ctx.holds || [],
+    redFlag: level ? { level, hits } : null,
+    missingFlags: missingKeys(qs.map((_, i) => i), flagAns), missingItems: missingKeys(DISCHARGE_ITEMS.map(i => i.id), itemAns),
+    openItems: DISCHARGE_ITEMS.filter(i => answerOf(itemAns[i.id]) === 'yes'), unsureItems: DISCHARGE_ITEMS.filter(i => answerOf(itemAns[i.id]) === 'unsure'),
+    evidenceMet: !!ev?.allMet, goalRated: Number.isFinite(last(cur?.psfs)?.score), needsReview: review,
+    authorityNeeded: known && (isSurgeonLed(c, plan) || !!plan.requireApproval || (!!c.clinicianFirst && !plan.confirmedBy)),
+    authorityGiven: finishApproved(plan),
+  });
+  if (g.status === 'stop') return { status: 'stop', level: g.level, hits: g.hits };
+  if (g.status === 'notYet') return { status: 'notYet', items: g.items, reasons: g.reasons };
+  if (g.status !== 'ok') return { status: g.status, reasons: g.reasons, missingFlags: g.missingFlags || [], missingItems: g.missingItems || [], unmet: ev ? ev.items.filter(i => !i.advisory && !i.met).map(i => i.label) : [] };
+  const summary = { at: now, phase: plan.phase + 1, psfs: last(cur.psfs)?.score ?? null, sane: last(cur.sane)?.value ?? null, groc: last(cur.groc)?.value ?? null };
   return { status: 'discharged', summary };
 }
 export const FLARE_ADVICE = 'If it flares up: ease the load for 2–3 days (fewer sets, smaller range, keep moving), then build back up over a week. If a warning sign appears, stop and get checked.';
@@ -398,126 +440,160 @@ export const PERSISTENT_PAIN_CARDS = [
   { id: 'help', title: 'When to get help', text: 'See a doctor or physiotherapist if pain keeps getting worse, if new symptoms appear, or if it is getting you down. Repeat the safety check if anything worrying starts.' },
 ];
 
+// Rehab shoulder raises (js/exercises.js rehabRaise; library shoulderFlexRaise / shoulderAbdRaise). [J] every rule
+// and placement here, pending physio sign-off: docs/rehab-shoulder-programmes-for-physio.md.
+// Pain monitoring adapted from the pain-monitoring model (Silbernagel et al., Am J Sports Med 2007).
+const SHOULDER_RAISE_PAIN = 'Pain during the arm raises is acceptable up to your pain limit if it has settled by the next morning and is no worse than before. If it goes over your limit, or lasts into the next day, drop back: fewer repetitions, a lower height, or the easier version the plan offers.';
+// Urgent signs from the NHS shoulder pain page (reviewed 22 May 2023): stop and get the shoulder checked.
+const SHOULDER_RAISE_STOP = ['The arm suddenly becomes weak, or you can no longer lift it.', 'Pins and needles or numbness in the arm that does not go away.', 'The shoulder changes shape or becomes badly swollen.'];
+const RAISE_FWD = 'shoulderFlexRaise', RAISE_SIDE = 'shoulderAbdRaise';
+
+/**
+ * Where the rehab raises sit and why. Each entry names the programme, the phase (0-based), the raise and its dose,
+ * and the source. [J] all of it, pending physio sign-off. tests/rehab-shoulder-placement.test.mjs keeps this table and
+ * the programmes in step. The easier versions (table slide, side-raise isometric) come in through js/rehab-range.js
+ * when the measured range is limited, and are already in each programme's first phase.
+ */
+export const RAISE_PLACEMENT = [
+  { cond: 'frozenShoulder', phase: 1, ex: RAISE_FWD, dose: '2×10, as high as is comfortable', why: 'Stiff stage: active range within tolerance once pain settles.', src: 'BESS/BOA patient care pathway: frozen shoulder (Rangan et al., Shoulder Elbow 2015;7:299–307); NHS frozen shoulder page (reviewed 24 Jun 2024)' },
+  { cond: 'frozenShoulder', phase: 2, ex: RAISE_SIDE, dose: '3×10, as high as is comfortable', why: 'Thawing: strength through the range that has returned.', src: 'BESS/BOA frozen shoulder pathway (2015); UK FROST (Rangan et al., Lancet 2020)' },
+  { cond: 'cuff', phase: 1, ex: RAISE_FWD, dose: '3×10 slow, as high as is comfortable', why: 'Progressive loading dosed to pain; the forward raise usually avoids the painful arc of the side raise.', src: 'BESS/BOA patient care pathway: subacromial shoulder pain (Kulkarni et al., Shoulder Elbow 2015;7:135–143); JOSPT rotator cuff guideline 2025 (from summaries); GRASP (Hopewell et al., Lancet 2021)' },
+  { cond: 'cuff', phase: 2, ex: RAISE_SIDE, dose: '3×10 slow, full range', why: 'Side raise through the full range last, once the forward raise and strength checks are passed.', src: 'BESS/BOA subacromial pathway (2015); JOSPT 2025 (from summaries)' },
+  { cond: 'acJoint', phase: 1, ex: RAISE_FWD, dose: '2×10, stop below the top if the top of the shoulder hurts', why: 'Regain forward range; the top of the range loads the AC joint, so it is approached gradually.', src: 'Cote et al., Clin Sports Med 2010;29:213–228 (rehabilitation of AC joint separations)' },
+  { cond: 'acJoint', phase: 2, ex: RAISE_SIDE, dose: '3×10', why: 'Full side range with pressing, the positions that load the joint most.', src: 'Cote et al. 2010' },
+  { cond: 'shoulderInstability', phase: 1, ex: RAISE_FWD, dose: '3×10, arm in front, thumb up', why: 'Strength with the arm in front, a safe position; arm out to the side and turned back is avoided.', src: 'BESS/BOA patient care pathway: traumatic anterior shoulder instability (Brownson et al., Shoulder Elbow 2015;7:214–226); BESS/BOA atraumatic instability (Noorani et al., Shoulder Elbow 2019;11:60–70)' },
+  { cond: 'shoulderInstability', phase: 2, ex: RAISE_SIDE, dose: '3×10 slow; stop if the shoulder feels it could slip', why: 'Side raise only in the end-range phase, after strength and apprehension checks.', src: 'Brownson et al. 2015; Noorani et al. 2019' },
+  { cond: 'postCuffRepair', phase: 1, ex: RAISE_FWD, dose: '2×10, no weight, only as high as your surgeon allows', why: 'Active movement after the protected phase; the clinician starts this phase.', src: 'ASSET consensus on rehabilitation after rotator cuff repair (Thigpen et al., J Shoulder Elbow Surg 2016;25:521–535): active range after protected passive range, strengthening from about week 12' },
+  { cond: 'postCuffRepair', phase: 2, ex: RAISE_SIDE, dose: '2×10, no weight, then light', why: 'Side raise once resistance work has been started by the clinician.', src: 'Thigpen et al. 2016' },
+  { cond: 'shoulderCheck', phase: 1, ex: RAISE_FWD, dose: '3×10, as high as is comfortable', why: 'General shoulder pain: active range and strength, dosed to pain.', src: 'BESS/BOA subacromial pathway (2015); NHS shoulder pain page (reviewed 22 May 2023): keep the shoulder moving, exercises for 6 to 8 weeks' },
+  { cond: 'shoulderCheck', phase: 2, ex: RAISE_SIDE, dose: '3×10', why: 'Full side range with overhead use.', src: 'BESS/BOA subacromial pathway (2015)' },
+  { cond: 'raExercise', phase: 1, ex: RAISE_FWD, dose: '2×10, no weight, as high as is comfortable', why: 'Keeps shoulder range as part of flexibility work; swapped out on a flare day.', src: 'EULAR 2018 recommendations for physical activity in inflammatory arthritis and osteoarthritis (Rausch Osthoff et al., Ann Rheum Dis 2018;77:1251–1260)' },
+  { cond: 'raExercise', phase: 2, ex: RAISE_FWD, dose: '2×10, no weight, as high as is comfortable', why: 'Long-term routine keeps the shoulder range.', src: 'EULAR 2018' },
+];
+
 export const CONDITIONS = [
   // ---------- Lower back ----------
   { id: 'lbp', name: 'Lower back pain', area: 'Lower back', flags: R.spine, painLimit: 3, tests: ['trunkFlexion', 'trunkExtension'], selfStart: true, quotaOk: true,
-    about: 'Most back pain is "non-specific": no single damaged structure, and it usually improves within weeks. Staying active and graded exercise work better than rest.',
-    evidence: 'NICE NG59 (2016, updated 2020): exercise, self-management and staying active first; no routine scans; rest and passive treatment alone not recommended. For pain lasting over 3 months, progress follows planned activity rather than pain on the day (graded activity). How far you can bend is recorded but is not a goal.',
+    about: 'Most back pain is "non-specific": no single damaged structure, and it usually improves within weeks. Guidelines recommend staying active and graded exercise rather than rest.',
+    evidence: 'NICE NG59 (2016, updated 2020): exercise, self-management and staying active first; no routine scans; rest and passive treatment alone not recommended. For pain lasting over 3 months, progress follows planned activity rather than pain on the day (graded activity). How far you can bend is recorded but is not a goal. Exercise choice follows the JOSPT low back pain guideline (George 2021: trunk strength and endurance, motor control and general exercise), the Cochrane review of exercise for chronic back pain (Hayden 2021) and an NHS Level 2 back leaflet (WWL, 10 exercises, 3×10, 3 to 4 times a week). No one type of exercise is clearly best, so the sessions mix them.',
     safetyNet: SAFETY_NET_BACK,
     phases: [
-      P('Calm it down and keep moving', 1, 'Ease back into moving; daily walking.', [['walk', '10–30 min daily'], ['catCamel', '2×10'], ['birdDog', '2×6 each side'], ['mcgillCurlUp', '3×5 holds']], [pain(3), psfs(4)]),
-      P('Build strength and control', 2, 'Strengthen the hips and trunk; get used to bending and lifting again.', [['gluteBridge', '3×12'], ['deadBug', '3×8 each side'], ['sidePlank', '3×20 s each side'], ['hipHingeDowel', '3×10'], ['gobletSquat', '3×10']], [pain(3), psfs(7)]),
-      P('Return to full load', 3, 'Lift, carry and train normally.', [['rdl', '3×8'], ['backExt', '3×12'], ['farmerCarry', '3×40 s'], ['squat', '3×8']], [pain(2), psfs(9)]),
+      P('Calm it down and keep moving', 1, 'Ease back into moving; daily walking.', [['walk', '10–30 min daily'], ['catCamel', '2×10'], ['kneeRolls', '2×5 each side, slow'], ['gluteBridge', '2×10'], ['birdDog', '2×6 each side, 5 s hold'], ['mcgillCurlUp', '3×5 holds of 8–10 s'], ['sidePlankKnee', '3×10 s each side'], ['sitToStand', '2×10']], [pain(3), psfs(4)]),
+      P('Build strength and control', 2, 'Strengthen the hips and trunk; get used to bending and lifting again.', [['walk', '20–30 min, at least 5 days a week'], ['gluteBridge', '3×12'], ['birdDog', '3×8 each side, 5 s hold'], ['deadBug', '3×8 each side'], ['sidePlank', '3×20 s each side'], ['pallofBand', '3×10 each side, 2 s hold'], ['hipHingeDowel', '3×10'], ['gobletSquat', '3×10'], ['dbRow', '3×10 each arm']], [pain(3), psfs(7)]),
+      P('Return to full load', 3, 'Lift, carry and train normally.', [['rdl', '3×8'], ['squat', '3×8'], ['reverseLunge', '3×8 each side'], ['backExt', '3×12'], ['singleLegBridge', '3×10 each side'], ['sidePlank', '3×30 s each side'], ['woodChop', '3×10 each side'], ['farmerCarry', '3×40 s'], ['suitcaseCarry', '3×30 s each side'], ['walk', '30 min, at least 5 days a week']], [pain(2), psfs(9)]),
     ] },
-  { id: 'sciatica', name: 'Back pain with leg pain (sciatica)', area: 'Lower back', flags: R.spine, painLimit: 4, tests: [],
-    about: 'Pain travelling down the leg below the knee, sometimes with pins and needles, from an irritated nerve in the lower back. Most cases settle over weeks to a few months with staying active.',
-    evidence: 'NICE NG59 covers sciatica: staying active and exercise first. Emergency signs follow the GIRFT cauda equina pathway (2023). Nerve sliders and press-ups are used only while they ease the leg pain.',
+  { id: 'sciatica', name: 'Back pain with leg pain (sciatica)', area: 'Lower back', flags: R.spine, painLimit: 4, tests: ['trunkFlexion'],
+    about: 'Pain travelling down the leg below the knee, sometimes with pins and needles, from an irritated nerve in the lower back. Most cases settle over weeks to a few months; staying active is recommended.',
+    evidence: 'NICE NG59 covers sciatica: staying active and exercise first. Emergency signs follow the GIRFT cauda equina pathway (2023). Nerve sliders and press-ups are used only while they ease the leg pain. The rest follows the JOSPT low back pain guideline (George 2021): trunk and hip strength, general exercise and nerve mobility for back pain with leg pain.',
     safetyNet: SAFETY_NET_BACK,
     stopIf: ['New numbness or weakness in a leg or foot.', 'Leg pain spreading further down the leg for 3 days in a row.', 'Any bladder, bowel or saddle-area change.'],
     referral: 'No clear improvement after 6 weeks, or a new or worsening weak foot or leg: see a doctor or physio for assessment.',
     phases: [
-      P('Calm and keep moving', 2, 'Short, frequent walks; positions that ease the leg pain.', [['walk', '5–10 min, several times daily'], ['sciaticSlider', '2×10 seated, gentle, no tingling'], ['pronePressUp', '3×10 only if it eases leg pain'], ['catCamel', '2×10']],
+      P('Calm and keep moving', 2, 'Short, frequent walks; positions that ease the leg pain.', [['walk', '5–10 min, several times daily'], ['sciaticSlider', '2×10 seated, gentle, no tingling'], ['pronePressUp', '3×10 only if it eases leg pain'], ['catCamel', '2×10'], ['gluteBridge', '2×10'], ['birdDog', '2×6 each side'], ['sidePlankKnee', '2×10 s each side']],
         [pain(4), ask('legStable', 'Leg pain staying the same or moving up towards the back for 1 week')]),
-      P('Strength', 4, 'Hip and trunk strength.', [['gluteBridge', '3×12'], ['birdDog', '3×8 each side'], ['sidePlank', '3×20 s each side'], ['hipHingeDowel', '3×10'], ['sitToStand', '3×10']],
+      P('Strength', 4, 'Hip and trunk strength.', [['walk', '20–30 min, at least 5 days a week'], ['sciaticSlider', '2×10, only while it still eases the leg'], ['gluteBridge', '3×12'], ['birdDog', '3×8 each side'], ['deadBug', '3×8 each side'], ['sidePlank', '3×20 s each side'], ['pallofBand', '3×10 each side'], ['hipHingeDowel', '3×10'], ['sitToStand', '3×10']],
         [pain(3), ask('legPain2', 'Leg pain 2/10 or less on most days'), psfs(6)]),
-      P('Full load', 4, 'Lift, carry and train normally.', [['rdl', '3×8 light'], ['gobletSquat', '3×10'], ['farmerCarry', '3×40 s'], ['backExt', '3×12']], [pain(2), psfs(8)]),
+      P('Full load', 4, 'Lift, carry and train normally.', [['rdl', '3×8 light'], ['gobletSquat', '3×10'], ['reverseLunge', '3×8 each side'], ['backExt', '3×12'], ['sidePlank', '3×30 s each side'], ['farmerCarry', '3×40 s'], ['suitcaseCarry', '3×30 s each side'], ['standingKneeRaise', '3×10 each side'], ['walk', '30 min, at least 5 days a week']], [pain(2), psfs(8)]),
     ] },
   { id: 'stenosis', name: 'Leg pain or heaviness when walking that eases when you sit or bend forward (spinal stenosis)', area: 'Lower back', needsDiagnosis: true, painLimit: 4, tests: ['chairStand30'],
     flags: [...R.spine, { q: 'Calf pain on walking that eases when you stand still (without sitting or bending), or cold, pale feet?', level: 'assess', why: 'This can be a circulation problem rather than the back.' }],
     about: 'Narrowing around the nerves in the lower back, most often after 50. Legs ache or feel heavy with walking and ease with sitting or bending forward. Exercise and paced walking are the usual first steps.',
-    evidence: 'Delitto 2015 (169 adults aged 50+ who were candidates for surgery): physiotherapy with bending-forward exercise and conditioning gave similar results to surgery at 2 years, though 57% later chose surgery.',
+    evidence: 'Delitto 2015 (169 adults aged 50+ who were candidates for surgery): physiotherapy with bending-forward exercise and conditioning gave similar results to surgery at 2 years, though 57% later chose surgery. Sessions follow that trial and Minetama 2019: forward-bending exercise, hip and leg strength and cycling, kept light.',
     safetyNet: SAFETY_NET_BACK,
     phases: [
-      P('Flexion and walking', 2, 'Forward-leaning positions ease symptoms; walk in short bouts and sit to recover.', [['kneeToChest', '3×30 s'], ['seatedFlexion', '2×10'], ['bikeEasy', '10–20 min, leaning slightly forward'], ['walk', 'in bouts: walk to the first symptoms, sit, repeat']], [pain(4)]),
-      P('Strength and conditioning', 4, 'Hip and leg strength; build walking time.', [['sitToStand', '3×10'], ['gluteBridge', '3×12'], ['stepUp', '3×10'], ['posteriorPelvicTilt', '3×10'], ['walk', 'add 10% time each week']],
+      P('Flexion and walking', 2, 'Forward-leaning positions ease symptoms; walk in short bouts and sit to recover.', [['kneeToChest', '3×30 s'], ['seatedFlexion', '2×10'], ['posteriorPelvicTilt', '2×10'], ['gluteBridge', '2×10, small range'], ['sitToStand', '2×8 from a high, firm chair'], ['bikeEasy', '10–20 min, leaning slightly forward'], ['walk', 'in bouts: walk to the first symptoms, sit, repeat']], [pain(4)]),
+      P('Strength and conditioning', 4, 'Hip and leg strength; build walking time.', [['sitToStand', '3×10'], ['gluteBridge', '3×12'], ['stepUp', '3×10, low step'], ['posteriorPelvicTilt', '3×10'], ['sideLyingAbd', '3×10 each side'], ['deadBug', '2×8 each side'], ['bikeEasy', '20–30 min'], ['walk', 'add 10% time each week']],
         [pain(3), trend('walkTime', 'Walking time before symptoms start up by 20% or more', { pct: 20 })]),
-      P('Keep it going', 4, 'Long-term activity habit.', [['legPress', '3×10'], ['farmerCarry', '3×30 s'], ['bikeEasy', '30 min']], [pain(3), psfs(7)]),
+      P('Keep it going', 4, 'Long-term activity habit.', [['legPress', '3×10'], ['stepUp', '3×12'], ['gluteBridge', '3×15'], ['sidePlankKnee', '3×20 s each side'], ['dbRow', '3×10 each arm'], ['farmerCarry', '3×30 s'], ['bikeEasy', '30 min'], ['walk', 'daily, building total time']], [pain(3), psfs(7)]),
     ] },
 
   // ---------- Upper back ----------
   { id: 'thoracic', name: 'Upper back stiffness or pain', area: 'Upper back', flags: R.thoracic, painLimit: 3, tests: [], selfStart: true, quotaOk: true,
-    about: 'Stiffness or aching between the shoulder blades, often worse after long sitting. It usually improves with movement variety and strength. There is no single "correct" posture.',
-    evidence: 'Evidence is limited; movement variety and strength are reasonable, low-risk first steps. One small trial (26 office workers) found upper-back mobility exercise improved movement and pain. Strengthening has low-certainty support.',
+    about: 'Stiffness or aching between the shoulder blades, often worse after long sitting. Movement variety and strength are reasonable, low-risk first steps. There is no single "correct" posture.',
+    evidence: 'Evidence is limited; movement variety and strength are reasonable, low-risk first steps. One small trial (26 office workers) found upper-back mobility exercise improved movement and pain. Strengthening has low-certainty support. Shoulder-blade and upper-back strength follows the JOSPT neck pain guideline (2017) and the Cochrane review of neck exercise (Gross 2015).',
     phases: [
-      P('Move it more', 1, 'Movement breaks every 30–45 minutes; gentle rotation and extension.', [['thoracicExt', '2×10 over a chair back or roller'], ['openBook', '2×10 each side'], ['catCamel', '2×10'], ['walk', '20 min daily']], [pain(3), psfs(5)]),
-      P('Strength', 3, 'Upper-back and shoulder-blade strength.', [['pronYTW', '3×10'], ['bandPullApart', '3×15'], ['cableRow', '3×12'], ['facePull', '3×15'], ['proneThoracicExt', '3×10']], [pain(2), psfs(7)]),
-      P('Full load', 2, 'Return to all lifting.', [['dbRow', '3×10'], ['latPulldown', '3×10'], ['press', '3×8'], ['farmerCarry', '3×40 s']], [pain(1), psfs(9)]),
+      P('Move it more', 1, 'Movement breaks every 30–45 minutes; gentle rotation and extension.', [['thoracicExt', '2×10 over a chair back or roller'], ['openBook', '2×10 each side'], ['seatedThoracicRot', '2×10 each side'], ['catCamel', '2×10'], ['scapSetting', '2×10, 5 s hold'], ['wallSlide', '2×10'], ['chinTuck', '2×10'], ['walk', '20 min daily']], [pain(3), psfs(5)]),
+      P('Strength', 3, 'Upper-back and shoulder-blade strength.', [['openBook', '2×10 each side'], ['proneThoracicExt', '3×10'], ['pronYTW', '3×10'], ['bandPullApart', '3×15'], ['bandRow', '3×12'], ['facePull', '3×15'], ['serratusPunch', '3×12'], ['walk', '20–30 min daily']], [pain(2), psfs(7)]),
+      P('Full load', 2, 'Return to all lifting.', [['openBook', '1×10 each side, as a warm-up'], ['dbRow', '3×10'], ['latPulldown', '3×10'], ['pushUp', '3×10'], ['press', '3×8'], ['facePull', '3×15'], ['pallofBand', '3×10 each side'], ['farmerCarry', '3×40 s']], [pain(1), psfs(9)]),
     ] },
 
   // ---------- Neck ----------
   { id: 'neck', name: 'Neck pain', area: 'Neck', flags: [...R.neck, ...R.cord], painLimit: 3, tests: [], selfStart: true, quotaOk: true,
-    about: 'Usually mechanical and improves with movement, strength for the neck and upper back, and posture variety (not one "perfect" posture). Break up sitting every 30–45 minutes.',
-    evidence: 'JOSPT neck pain clinical practice guideline (2017): exercise (deep neck flexor, scapular and upper-back strength) plus manual therapy for most groups. In office workers, neck and shoulder strengthening reduced pain (low certainty). The 30-second hold is a working target.',
+    about: 'Usually mechanical. Guidelines recommend movement, strength for the neck and upper back, and posture variety (not one "perfect" posture). Break up sitting every 30–45 minutes.',
+    evidence: 'JOSPT neck pain clinical practice guideline (2017): exercise (deep neck flexor, scapular and upper-back strength) plus manual therapy for most groups. In office workers, neck and shoulder strengthening reduced pain (low certainty). The 30-second hold is a working target. Deep neck muscle training follows Jull and colleagues; shoulder and neck strength follows Andersen 2008 and the Cochrane review of neck exercise (Gross 2015).',
     // Questions that point to a closer-fitting programme. The app suggests; it does not decide what the problem is.
     route: [{ q: 'Does the pain travel into your arm, with pins and needles or numbness?', cond: 'cervicalRadic' }, { q: 'Did it start after a car accident?', cond: 'whiplash' }, { q: 'Do you get headaches that start in the neck?', cond: 'neckHeadache' }],
     phases: [
-      P('Ease and move', 1, 'Gentle movement and deep neck muscle activation.', [['chinTuck', '3×10, 5 s hold'], ['neckIso', '5×10 s each direction'], ['thoracicExt', '2×10'], ['neckRotAROM', '2×10 each way, comfortable range'], ['walk', '20 min daily']], [pain(3), psfs(5)]),
-      P('Endurance and upper-back strength', 3, 'Build endurance of the neck and shoulder-blade muscles.', [['deepNeckFlexHold', '5×10 s, build to 10×10 s'], ['bandPullApart', '3×15'], ['facePull', '3×15'], ['cableRow', '3×12'], ['pronYTW', '3×10']],
+      P('Ease and move', 1, 'Gentle movement and deep neck muscle activation.', [['chinTuck', '3×10, 5 s hold'], ['craniocervicalFlexion', '10×10 s, gentle nod'], ['neckIso', '5×10 s each direction'], ['neckRotAROM', '2×10 each way, comfortable range'], ['scapSetting', '3×10, 5 s hold'], ['thoracicExt', '2×10'], ['openBook', '2×10 each side'], ['walk', '20 min daily']], [pain(3), psfs(5)]),
+      P('Endurance and upper-back strength', 3, 'Build endurance of the neck and shoulder-blade muscles.', [['deepNeckFlexHold', '5×10 s, build to 10×10 s'], ['quadNeckExt', '3×10'], ['bandPullApart', '3×15'], ['facePull', '3×15'], ['cableRow', '3×12'], ['pronYTW', '3×10'], ['wallSlide', '3×10'], ['shrug', '3×12'], ['walk', '20–30 min daily']],
         [pain(2), count('deepNeckFlexHold', 30, 'Chin-tuck head-lift hold for 30 seconds'), psfs(7)]),
-      P('Full strength', 3, 'Strength for lifting, sport and long desk days.', [['dbRow', '3×10'], ['press', '3×8'], ['shrug', '3×12'], ['farmerCarry', '3×40 s'], ['neckIsoBand', '3×12 each direction']], [pain(1), psfs(9)]),
+      P('Full strength', 3, 'Strength for lifting, sport and long desk days.', [['dbRow', '3×10'], ['press', '3×8'], ['shrug', '3×12'], ['lateralRaise', '3×10'], ['pronYTW', '3×10'], ['neckIsoBand', '3×12 each direction'], ['deepNeckFlexHold', '3×30 s'], ['farmerCarry', '3×40 s']], [pain(1), psfs(9)]),
     ] },
   { id: 'neckHeadache', name: 'Headaches linked to the neck', area: 'Neck', flags: [...R.headache, ...R.neck, ...R.cord], painLimit: 3, tests: [],
-    about: 'Some headaches start in the neck or come with tight neck and shoulder muscles. Neck strength and endurance exercise can reduce how often they happen. Keep a headache diary. If you get an aura, vomiting or strong light sensitivity, see a doctor: this programme can still help the neck.',
-    evidence: 'Neck exercise may help neck-related headache in the long term and manual therapy in the short term (meta-analysis). Neck and shoulder strength exercise reduced how often long-lasting tension-type headaches happened. Overall certainty is low. The 30% target is a working figure.',
+    about: 'Some headaches start in the neck or come with tight neck and shoulder muscles. Some studies found fewer headache days with neck and shoulder exercise; the evidence is low certainty. Keep a headache diary. If you get an aura, vomiting or strong light sensitivity, see a doctor: once a doctor has checked you, you can still use these neck exercises.',
+    evidence: 'Neck exercise may help neck-related headache in the long term and manual therapy in the short term (meta-analysis). Neck and shoulder strength exercise reduced how often long-lasting tension-type headaches happened. Overall certainty is low. The 30% target is a working figure. The exercises follow the Jull 2002 trial: low-load deep neck flexor and extensor training, then neck and shoulder-blade strength (JOSPT neck pain guideline, 2017).',
     track: 'headacheDays',
     referral: 'Headaches on 15 or more days a month, or painkillers on 10 or more days a month: see a doctor.',
     phases: [
-      P('Deep neck control', 2, 'Low-load control of the deep neck muscles.', [['craniocervicalFlexion', '10×10 s, gentle nod'], ['chinTuck', '3×10'], ['scapSetting', '3×10'], ['walk', 'daily']], [pain(3), psfs(5)]),
-      P('Neck and shoulder strength', 4, 'Progressive strength.', [['neckIsoBand', '3×12'], ['shrug', '3×12'], ['pronYTW', '3×10'], ['cableRow', '3×12'], ['bandPullApart', '3×15']],
+      P('Deep neck control', 2, 'Low-load control of the deep neck muscles.', [['craniocervicalFlexion', '10×10 s, gentle nod'], ['chinTuck', '3×10'], ['scapSetting', '3×10'], ['neckRotAROM', '2×10 each way, comfortable range'], ['quadNeckExt', '2×10'], ['wallSlide', '2×10'], ['walk', 'daily']], [pain(3), psfs(5)]),
+      P('Neck and shoulder strength', 4, 'Progressive strength.', [['deepNeckFlexHold', '5×10 s, build to 10×10 s'], ['quadNeckExt', '3×10'], ['neckIsoBand', '3×12'], ['shrug', '3×12'], ['pronYTW', '3×10'], ['cableRow', '3×12'], ['bandPullApart', '3×15'], ['walk', 'daily']],
         [pain(2), trend('headacheDays', 'Headache days per week down by 30% or more from your first count', { pct: -30 })]),
-      P('Keep it going', 4, 'Maintenance 2–3 times a week.', [['dbRow', '3×10'], ['facePull', '3×15'], ['press', '3×8']], [pain(2), psfs(8)]),
+      P('Keep it going', 4, 'Maintenance 2–3 times a week.', [['dbRow', '3×10'], ['facePull', '3×15'], ['press', '3×8'], ['shrug', '3×12'], ['lateralRaise', '3×10'], ['neckIsoBand', '3×12 each direction'], ['walk', 'daily']], [pain(2), psfs(8)]),
     ] },
   { id: 'cervicalRadic', name: 'Arm pain from the neck (nerve root)', area: 'Neck', flags: [...R.neck, ...R.cord], painLimit: 3, tests: [], referralFirst: true,
-    about: 'Pain, pins and needles or numbness travelling into the arm from an irritated nerve in the neck. Most cases settle with time and gentle movement. See a doctor or physiotherapist first to confirm it.',
-    evidence: 'Conservative care first; time is the main factor. Referral lines follow UK primary-care guidance (weakness or severe pain beyond 6 weeks, or any sign of pressure on the spinal cord). The JOSPT 2017 guideline recommends exercise for neck pain with radiating pain.',
+    about: 'Pain, pins and needles or numbness travelling into the arm from an irritated nerve in the neck. Most cases settle over time; gentle movement is recommended. See a doctor or physiotherapist first to confirm it.',
+    evidence: 'Conservative care first; time is the main factor. Referral lines follow UK primary-care guidance (weakness or severe pain beyond 6 weeks, or any sign of pressure on the spinal cord). The JOSPT 2017 guideline recommends exercise for neck pain with radiating pain. Early sessions stay gentle and low-load; heavier strength work waits for the later phases.',
     stopIf: ['New or worsening arm weakness.', 'Clumsy hands or unsteady walking.', 'Pain spreading further down the arm for 3 days in a row.'],
     referral: 'Weakness that is not better by 6 weeks, or arm pain still severe after 6 weeks: see a spinal specialist.',
     phases: [
-      P('Calm the nerve', 2, 'Positions that ease the arm pain; gentle movement.', [['chinTuck', '3×10'], ['scapSetting', '3×10'], ['medianNerveGlide', '5 gentle reps, 2× daily, no tingling'], ['walk', 'daily']],
+      P('Calm the nerve', 2, 'Positions that ease the arm pain; gentle movement.', [['chinTuck', '3×10, gentle'], ['craniocervicalFlexion', '10×10 s, gentle nod'], ['scapSetting', '3×10'], ['neckRotAROM', '2×10 each way, only in the range that does not increase arm symptoms'], ['thoracicExt', '2×10 over a chair back'], ['medianNerveGlide', '5 gentle reps, 2× daily, no tingling'], ['walk', 'daily']],
         [pain(3), ask('armStable', 'Arm pain staying the same or moving back towards the neck for 1 week')]),
-      P('Neck and shoulder strength', 4, 'Endurance of the neck and shoulder-blade muscles.', [['deepNeckFlexHold', '5×10 s'], ['bandPullApart', '3×15'], ['cableRow', '3×12'], ['pronYTW', '3×10']], [pain(2), grip(90), psfs(7)]),
-      P('Full strength', 3, 'Strength for lifting and long desk days.', [['dbRow', '3×10'], ['press', '3×8 light'], ['farmerCarry', '3×40 s']], [pain(1), psfs(9)]),
+      P('Neck and shoulder strength', 4, 'Endurance of the neck and shoulder-blade muscles.', [['deepNeckFlexHold', '5×10 s'], ['quadNeckExt', '2×10'], ['bandPullApart', '3×15'], ['cableRow', '3×12'], ['pronYTW', '3×10'], ['serratusPunch', '3×12'], ['walk', 'daily']], [pain(2), grip(90), psfs(7)]),
+      P('Full strength', 3, 'Strength for lifting and long desk days.', [['dbRow', '3×10'], ['press', '3×8 light'], ['facePull', '3×15'], ['shrug', '3×12'], ['neckIsoBand', '3×10 each direction, light band'], ['farmerCarry', '3×40 s']], [pain(1), psfs(9)]),
     ] },
   { id: 'whiplash', name: 'Neck pain after a car accident (whiplash)', area: 'Neck', painLimit: 3, tests: [],
     flags: [...R.neck, ...R.cord, { unchecked: true, q: 'Since the accident: are you 65 or older, do you have numbness or tingling in your arms or legs, or can you not turn your head 45° each way?', level: 'urgent', why: 'Neck imaging may be needed first (Canadian C-spine rule).' }],
-    about: 'Most people recover in the first weeks to months. Staying active and gentle neck exercise help; a soft collar does not. Feeling stressed or very sore early on is common and worth telling a clinician.',
-    evidence: 'Australian (SIRA) whiplash guidelines: advice, staying active and neck-specific exercise, with a review at about day 7 and extra support for people at higher risk of slow recovery. The day-7 rule here is a simplified version.',
+    about: 'Most people recover in the first weeks to months. Guidelines recommend staying active and gentle neck exercise rather than a soft collar. Feeling stressed or very sore early on is common and worth telling a clinician.',
+    evidence: 'Australian (SIRA) whiplash guidelines: advice, staying active and neck-specific exercise, with a review at about day 7 and extra support for people at higher risk of slow recovery. The day-7 rule here is a simplified version. A larger exercise programme was no better than advice for long-lasting whiplash (PROMISE trial, Michaleff 2014), so the sessions stay short and gentle.',
     riskScreen: 'At day 7, if pain is 6/10 or more, or you feel very distressed: see a physio or doctor. This can mean a slower recovery that goes better with extra support.',
     referral: 'Not clearly improving by 12 weeks: see a clinician.',
     phases: [
-      P('Keep moving', 1, 'Normal activity; gentle movement within comfort.', [['neckRotAROM', '2×10 each way'], ['chinTuck', '3×10'], ['walk', 'daily']], [pain(4)]),
-      P('Neck control and strength', 4, 'Endurance of the neck and shoulder-blade muscles.', [['deepNeckFlexHold', '5×10 s'], ['neckIso', '5×10 s each direction'], ['bandPullApart', '3×15'], ['cableRow', '3×12']], [pain(3), psfs(6)]),
-      P('Full activity', 4, 'Strength for lifting, driving and sport.', [['dbRow', '3×10'], ['shrug', '3×12'], ['farmerCarry', '3×40 s']], [pain(2), psfs(8)]),
+      P('Keep moving', 1, 'Normal activity; gentle movement within comfort.', [['neckRotAROM', '2×10 each way'], ['neckSideBendAROM', '2×10 each side, comfortable range'], ['chinTuck', '3×10'], ['scapSetting', '2×10'], ['walk', 'daily']], [pain(4)]),
+      P('Neck control and strength', 4, 'Endurance of the neck and shoulder-blade muscles.', [['deepNeckFlexHold', '5×10 s'], ['neckIso', '5×10 s each direction'], ['quadNeckExt', '2×10'], ['thoracicExt', '2×10'], ['bandPullApart', '3×15'], ['cableRow', '3×12'], ['walk', 'daily']], [pain(3), psfs(6)]),
+      P('Full activity', 4, 'Strength for lifting, driving and sport.', [['dbRow', '3×10'], ['shrug', '3×12'], ['pronYTW', '3×10'], ['facePull', '3×15'], ['neckIsoBand', '3×10 each direction'], ['farmerCarry', '3×40 s']], [pain(2), psfs(8)]),
     ] },
 
   // ---------- Shoulder ----------
   { id: 'frozenShoulder', name: 'Frozen shoulder', area: 'Shoulder', flags: R.shoulder, painLimit: 3, tests: ['shoulderFlexion', 'shoulderAbduction', 'shoulderER', 'shoulderIR'],
     about: 'The shoulder capsule becomes inflamed then stiff. It goes through painful, stiff and thawing stages and often improves over 1–3 years, though some people keep some stiffness. More common with diabetes and thyroid problems.',
     evidence: 'Gentle stretching within tolerance in the painful stage, more stretching as it stiffens. Ask your doctor whether an injection suits you; manipulation or surgery is only considered if it isn\'t improving. UK FROST (Lancet 2020): early structured physiotherapy, manipulation under anaesthetic and keyhole release gave similar results at 12 months; release carried more risk and cost.',
-    education: ['If you have diabetes or a thyroid problem, tell your doctor about the shoulder. If you have not had your blood sugar checked recently, it is worth asking.'],
+    education: [SHOULDER_RAISE_PAIN, 'If you have diabetes or a thyroid problem, tell your doctor about the shoulder. If you have not had your blood sugar checked recently, it is worth asking.'],
+    stopIf: SHOULDER_RAISE_STOP,
     phases: [
       P('Painful stage: protect and keep moving', 2, 'Keep the movement you have without flaring it.', [['pendulum', '2 min, 3× daily'], ['tableSlide', '2×10'], ['isoER', '5×20 s'], ['walk', 'daily']], [pain(3), psfs(4)]),
-      P('Stiff stage: regain movement', 4, 'Stretch firmly but not into sharp pain.', [['wallSlide', '3×10'], ['crossBody', '3×30 s'], ['towelBehindBack', '3×30 s'], ['bandER', '3×12']], [pain(3), test('shoulderFlexion', '>=', 140, 'Forward raise 140°+'), psfs(6)]),
-      P('Thawing: strength and full use', 4, 'Rebuild strength through the new range.', [['lateralRaise', '3×12 light'], ['dbShoulderPress', '3×10 light'], ['cableRow', '3×12'], ['bandER', '3×15']], [pain(2), sym('shoulderAbduction', 90, 'Side raise within 10% of your other arm'), psfs(8)]),
+      P('Stiff stage: regain movement', 4, 'Stretch firmly but not into sharp pain.', [['wallSlide', '3×10'], ['crossBody', '3×30 s'], ['towelBehindBack', '3×30 s'], ['bandER', '3×12'], [RAISE_FWD, '2×10, as high as is comfortable']], [pain(3), test('shoulderFlexion', '>=', 140, 'Forward raise 140°+'), psfs(6)]),
+      P('Thawing: strength and full use', 4, 'Rebuild strength through the new range.', [['lateralRaise', '3×12 light'], ['dbShoulderPress', '3×10 light'], ['cableRow', '3×12'], ['bandER', '3×15'], [RAISE_SIDE, '3×10, as high as is comfortable']], [pain(2), sym('shoulderAbduction', 90, 'Side raise within 10% of your other arm'), psfs(8)]),
     ] },
   { id: 'cuff', name: 'Shoulder pain lifting the arm (rotator cuff)', area: 'Shoulder', flags: R.shoulder, painLimit: 4, tests: ['shoulderFlexion', 'shoulderAbduction', 'shoulderER', 'shoulderIR'],
     about: 'Pain at the top or side of the shoulder when lifting the arm, often from overload of the rotator cuff tendons. Progressive strengthening is the usual first approach. Most improvement takes about 12 weeks, and surgery is not usually considered before a full exercise trial.',
-    evidence: 'Exercise is first-line (JOSPT 2025 rotator cuff guideline, from summaries: progressive resistance dosed to pain tolerance; no routine early scans). In the CSAW trial (Lancet 2018), decompression surgery was no better than placebo surgery for this type of shoulder pain. Progress is judged on strength compared with the other arm, not on range alone.',
+    evidence: 'Exercise is first-line (JOSPT 2025 rotator cuff guideline, PMID 40165544, from summaries: progressive resistance dosed to pain tolerance; no routine early scans). In the CSAW trial (Lancet 2018), decompression surgery was no better than placebo surgery for this type of shoulder pain. Progress is judged on strength compared with the other arm, not on range alone.',
+    education: [SHOULDER_RAISE_PAIN], stopIf: SHOULDER_RAISE_STOP,
     phases: [
       P('Settle and activate', 2, 'Load the tendons gently with holds.', [['isoER', '5×30 s'], ['isoAbd', '5×30 s'], ['pendulum', '1–2 min'], ['walk', 'daily']], [pain(4), psfs(5)]),
-      P('Strengthen', 5, 'Progressive rotator cuff and shoulder blade strength.', [['bandER', '3×15'], ['lateralRaise', '3×12 light'], ['cableRow', '3×12'], ['wallSlide', '3×10'], ['inclinePushUp', '3×10']],
+      P('Strengthen', 5, 'Progressive rotator cuff and shoulder blade strength.', [['bandER', '3×15'], ['lateralRaise', '3×12 light'], ['cableRow', '3×12'], ['wallSlide', '3×10'], ['inclinePushUp', '3×10'], [RAISE_FWD, '3×10 slow, as high as is comfortable']],
         [pain(3), str(['dyn_shoulderER', 'armHold'], 80, 'Shoulder strength 80%+ of your other arm (straight-arm hold, or a clinician\'s dynamometer)'), test('shoulderFlexion', '>=', 160, 'Forward raise 160°+ (phone on arm)', SENSOR), psfs(7)]),
-      P('Overhead and full load', 5, 'Return to pressing, throwing and sport.', [['dbShoulderPress', '3×10'], ['facePull', '3×15'], ['pushUp', '3×12'], ['latPulldown', '3×10']],
+      P('Overhead and full load', 5, 'Return to pressing, throwing and sport.', [['dbShoulderPress', '3×10'], ['facePull', '3×15'], ['pushUp', '3×12'], ['latPulldown', '3×10'], [RAISE_SIDE, '3×10 slow, full range']],
         [pain(2), str(['dyn_shoulderER', 'armHold'], 90, 'Shoulder strength 90%+ of your other arm (straight-arm hold, or a clinician\'s dynamometer)'), sym('shoulderAbduction', 90, 'Side raise within 10% of your other arm (phone on arm)', SENSOR), psfs(9)]),
     ] },
   { id: 'acJoint', name: 'AC joint sprain (top of the shoulder)', area: 'Shoulder', flags: R.shoulder, painLimit: 3, needsDiagnosis: true, tests: ['shoulderFlexion', 'shoulderAbduction'],
     about: 'A sprain of the small joint where the collarbone meets the shoulder, usually from a fall onto the shoulder. Start only after an X-ray or a clinician has graded it. A visible step on top of the shoulder needs assessing first.',
     evidence: 'Lower-grade sprains (Rockwood I–II) are managed without surgery, with a short spell in a sling; grade III is debated and usually starts without surgery (ISAKOS). Return to contact sport or heavy lifting is commonly at about 8–12 weeks (narrative review).',
+    education: [SHOULDER_RAISE_PAIN], stopIf: SHOULDER_RAISE_STOP,
     phases: [
       P('Protect', 1, 'Sling for comfort only; keep the elbow, wrist and hand moving.', [['pendulum', '1–2 min, 3× daily'], ['tableSlide', '2×10'], ['isoER', '5×20 s'], ['scapSetting', '3×10']], [pain(3)]),
-      P('Range and strength', 3, 'Full range, then cuff and shoulder-blade strength.', [['wallSlide', '3×10'], ['bandER', '3×15'], ['serratusPunch', '3×12'], ['cableRow', '3×12'], ['lateralRaise', '3×12 light']],
+      P('Range and strength', 3, 'Full range, then cuff and shoulder-blade strength.', [['wallSlide', '3×10'], ['bandER', '3×15'], ['serratusPunch', '3×12'], ['cableRow', '3×12'], ['lateralRaise', '3×12 light'], [RAISE_FWD, '2×10, stop below the top if the top of the shoulder hurts']],
         [pain(2), sym('shoulderFlexion', 90, 'Forward raise within 10% of your other arm (phone on arm)', SENSOR)]),
-      P('Pressing and contact', 4, 'Horizontal and overhead pressing last: they load this joint most.', [['inclinePushUp', '3×10'], ['dbShoulderPress', '3×10'], ['pushUp', '3×12'], ['benchPress', '3×8, build up'], ['crossBody', '3×20 s as a check: it should be pain-free']],
+      P('Pressing and contact', 4, 'Horizontal and overhead pressing last: they load this joint most.', [['inclinePushUp', '3×10'], ['dbShoulderPress', '3×10'], ['pushUp', '3×12'], ['benchPress', '3×8, build up'], ['crossBody', '3×20 s as a check: it should be pain-free'], [RAISE_SIDE, '3×10']],
         [pain(1), str('dyn_shoulderAbd', 90, 'Side-lift strength 90%+ of your other arm, measured by a clinician with a dynamometer'), psfs(9)]),
     ] },
   { id: 'shoulderInstability', name: 'Shoulder instability or after a dislocation', area: 'Shoulder', painLimit: 3, needsDiagnosis: true, tests: ['shoulderFlexion', 'shoulderAbduction'],
@@ -525,11 +601,12 @@ export const CONDITIONS = [
     about: 'A shoulder that has dislocated, or that feels as if it could slip. Rehab builds control and strength in safe positions first, and end-range positions last.',
     evidence: 'After a first traumatic dislocation in under-25s, pooled studies report re-dislocation in about 25% without surgery and 16% with surgery, so a surgical opinion is worth having early. Looseness without an injury is usually managed with rehab first.',
     preStart: 'If you are under 25, or play contact or overhead sport, and this was your first dislocation, ask a shoulder surgeon whether stabilisation surgery suits you before starting.',
+    education: [SHOULDER_RAISE_PAIN], stopIf: SHOULDER_RAISE_STOP,
     phases: [
       P('Protect and control', 2, 'Avoid the arm out to the side and turned back (the "throwing" position).', [['isoER', '5×20 s'], ['isoAbd', '5×20 s'], ['isoIR', '5×20 s'], ['scapSetting', '3×10'], ['pendulum', '1–2 min']], [pain(3)]),
-      P('Strength in safe positions', 4, 'Cuff and shoulder-blade strength with the arm by your side, then in front.', [['bandER', '3×15'], ['bandIR', '3×15'], ['serratusPunch', '3×12'], ['cableRow', '3×12'], ['pronYTW', '3×10']],
+      P('Strength in safe positions', 4, 'Cuff and shoulder-blade strength with the arm by your side, then in front.', [['bandER', '3×15'], ['bandIR', '3×15'], ['serratusPunch', '3×12'], ['cableRow', '3×12'], ['pronYTW', '3×10'], [RAISE_FWD, '3×10, arm in front, thumb up']],
         [pain(2), str('dyn_shoulderER', 80, 'Outward-rotation strength 80%+ of your other arm, measured by a clinician with a dynamometer'), ask('noApprehension', 'No feeling of the shoulder slipping in daily life for 2 weeks')]),
-      P('End-range and sport', 6, 'Strength in overhead and throwing positions; fast catching and throwing last.', [['bandER90', '3×12 at 90° out to the side'], ['dbShoulderPress', '3×10'], ['pushUp', '3×12'], ['plyoBallWall', '3×20 s']],
+      P('End-range and sport', 6, 'Strength in overhead and throwing positions; fast catching and throwing last.', [['bandER90', '3×12 at 90° out to the side'], ['dbShoulderPress', '3×10'], ['pushUp', '3×12'], ['plyoBallWall', '3×20 s'], [RAISE_SIDE, '3×10 slow; stop if the shoulder feels it could slip']],
         [pain(1), str('dyn_shoulderER', 90, 'Outward-rotation strength 90%+ of your other arm, measured by a clinician with a dynamometer'), clin('endRange', 'Clinician cleared end-range positions and contact')]),
     ] },
   { id: 'bicepsTendon', name: 'Front-of-shoulder pain (biceps tendon)', area: 'Shoulder', flags: R.shoulder, painLimit: 4, needsDiagnosis: true, tests: ['shoulderFlexion'],
@@ -621,7 +698,7 @@ export const CONDITIONS = [
         [pain(4), test('chairStand30', '>=', 12, '30-second sit-to-stand: 12+ or better than your baseline'), psfs(7)]),
       P('Keep it strong', 4, 'Long-term strength habit (2–3 times a week, for life).', [['gobletSquat', '3×10 to a comfortable depth'], ['hipThrust', '3×10'], ['rdl', '3×10'], ['calfRaise', '3×15']], [pain(3), psfs(8)]),
     ] },
-  { id: 'fai', name: 'Groin or front-of-hip pain in active adults (FAI / hip-related pain)', area: 'Hip', flags: [...R.hip, ...R.stressFracture], painLimit: 3, needsDiagnosis: true, tests: [],
+  { id: 'fai', name: 'Groin or front-of-hip pain in active adults (FAI / hip-related pain)', area: 'Hip', flags: [...R.hip, ...R.stressFracture], painLimit: 3, needsDiagnosis: true, tests: ['hipFlexion'],
     about: 'Groin or front-of-hip pain with deep bending, twisting or long sitting, in younger active adults. Exercise for at least 3 months is a reasonable first option, and a surgical opinion is reasonable if it has not helped.',
     evidence: 'Zurich 2018 consensus (Kemp 2020): exercise-based care for at least 3 months, with education and shared decisions. UK FASHIoN trial: keyhole surgery gave a meaningfully better hip score than personalised hip therapy at 12 months; both groups improved.',
     referral: 'No meaningful improvement after 3 months of consistent exercise: ask a hip specialist about other options.',
@@ -643,7 +720,7 @@ export const CONDITIONS = [
       P('Sport', 4, 'Change of direction and kicking, built up gradually.', [['cuttingDrill', '3×6 each way'], ['kickProgression', '30% to 100% effort over 2–3 weeks'], ['copenhagen', '2×6 each side'], ['runSprints', 'build from 70% effort']],
         [pain(1), ask('sprintKickOk', 'Sprinting and kicking with pain 1/10 or less'), psfs(9)]),
     ] },
-  { id: 'hipFlexor', name: 'Hip flexor strain (front of hip)', area: 'Hip', flags: [...R.hip, ...R.stressFracture], painLimit: 3, tests: [],
+  { id: 'hipFlexor', name: 'Hip flexor strain (front of hip)', area: 'Hip', flags: [...R.hip, ...R.stressFracture], painLimit: 3, tests: ['hipExtension', 'hipFlexion'],
     about: 'A strain of the muscles that lift the knee, usually from sprinting or kicking. Rehab builds the muscle back up before speed and end-range work.',
     evidence: 'The Doha agreement (2015) recognises hip-flexor-related groin pain. No rehab trials were found, so the doses here are expert-derived.',
     phases: [
@@ -653,7 +730,7 @@ export const CONDITIONS = [
     ] },
 
   // ---------- Pelvis ----------
-  { id: 'pelvicGirdle', name: 'Pelvic girdle or SI joint pain (including in pregnancy)', area: 'Pelvis', flags: R.pelvis, painLimit: 3, needsDiagnosis: true, referralFirst: true, clinicianFirst: true, tests: [],
+  { id: 'pelvicGirdle', name: 'Pelvic girdle or SI joint pain (including in pregnancy)', area: 'Pelvis', flags: R.pelvis, painLimit: 3, needsDiagnosis: true, referralFirst: true, clinicianFirst: true, tests: ['hipFlexion', 'hipExtension'],
     about: 'Pain at the back of the pelvis or over the pubic bone, common in and after pregnancy. See a pelvic health physiotherapist first: your midwife or doctor can refer you. This programme only moves on once a clinician has confirmed it in clinician mode.',
     evidence: 'European pelvic girdle pain guideline (Vleeming 2008): individualised exercise, information and reassurance. Local NHS protocols refer to pelvic health physiotherapy as soon as the pain is mentioned. Position limits in later pregnancy are set by your clinician.',
     education: ['Keep your knees together when you turn in bed and get out of the car.', 'Take smaller steps, sit down to dress, and avoid standing on one leg.', 'In later pregnancy, use side-lying or sitting positions if lying flat on your back is uncomfortable or you have been told to avoid it.'],
@@ -742,7 +819,7 @@ export const CONDITIONS = [
       P('Strength', 6, 'Quad strength; squats to about 70° knee bend.', [['legPress', '3×10 to 70°'], ['stepUp', '3×10'], ['gluteBridge', '3×12'], ['singleLegBalance', '3×30 s']], [pain(2), test('kneeFlexion', '>=', 125, 'Knee bends 125°+')]),
       P('Power and return to sport', 6, 'Full-range strength, then running and jumping.', [['gobletSquat', '3×10'], ['lunge', '3×10'], ['singleLegRdl', '3×8'], ['hopDrill', '3×20 s']], [pain(1), str('hopSingle', 90, 'Single hop 90%+ of your other leg (tape-measured)'), psfs(9)]),
     ] },
-  { id: 'meniscus', name: 'Meniscus tear (degenerative)', area: 'Knee', flags: R.knee, painLimit: 3, tests: ['kneeFlexion', 'kneeExtension'], minSessions: 2,
+  { id: 'meniscus', name: 'Meniscus tear (degenerative)', area: 'Knee', flags: [{ q: 'Did the tear start with a clear injury, such as a twist in sport or a fall, rather than coming on gradually?', level: 'assess', alwaysAsk: true, why: 'A tear from an injury is sometimes best repaired early (ESSKA meniscus consensus 2019). See a knee specialist before this programme, which is for wear-related tears.' }, ...R.knee], painLimit: 3, tests: ['kneeFlexion', 'kneeExtension'], minSessions: 2,
     about: 'Wear-related meniscus tears are very common in adults over 40, often painless. Exercise is usually the first approach.',
     evidence: 'Exercise therapy matched arthroscopic partial meniscectomy for degenerative tears in middle-aged adults at 2 years (Kise et al., BMJ 2016). ESCAPE trial (321 adults): 16 exercise sessions over 8 weeks did no worse than keyhole surgery at 2 and 5 years; 29% later had surgery. A knee that LOCKS needs assessment.',
     phases: [
@@ -760,7 +837,7 @@ export const CONDITIONS = [
       P('Graded return to running', 4, 'Flat walk-run, adding 10% a week; consider 5–10% more steps per minute.', [['runEasy', 'walk-run, flat'], ['singleLegRdl', '3×8'], ['hopDrill', '3×20 s']],
         [pain(1), ask('run30', 'A 30-minute easy run with no outer-knee pain, done twice'), psfs(9)]),
     ] },
-  { id: 'mcl', name: 'Inner knee ligament sprain (MCL)', area: 'Knee', flags: R.knee, painLimit: 3, needsDiagnosis: true, tests: ['kneeFlexion', 'kneeExtension'],
+  { id: 'mcl', name: 'Inner knee ligament sprain (MCL)', area: 'Knee', flags: [{ q: 'Were you told it is a complete (grade 3) tear or that another knee ligament is torn too, or does the inner side of the knee feel loose or open up?', level: 'assess', alwaysAsk: true, why: 'A complete or combined tear needs a specialist plan: side-to-side movement comes back much later (no agility before about 6 weeks). This programme is for grade 1 and 2 sprains.' }, ...R.knee], painLimit: 3, needsDiagnosis: true, tests: ['kneeFlexion', 'kneeExtension'],
     about: 'A sprain of the ligament on the inner side of the knee, usually from a blow to the outside of the knee or a twist. Milder sprains are managed with early protected movement and progressive strength. A complete tear or a combined injury needs specialist review.',
     evidence: 'Grade I–II sprains: early protected movement and progressive strength without surgery; return to sport is roughly 1–4 weeks for grade I and 3–8 weeks for grade II. Criteria matter more than time.',
     phases: [
@@ -797,7 +874,7 @@ export const CONDITIONS = [
   // ---------- Ankle & foot ----------
   { id: 'achilles', name: 'Achilles tendinopathy', area: 'Ankle & foot', flags: R.ankle, painLimit: 5, tests: ['calfRaiseEndurance', 'ankleDorsiflexion'], weeklyMorning: true,
     about: 'Overload of the Achilles tendon: morning stiffness and pain when starting to run. Tendons need progressive load. Complete rest makes them weaker. This programme is for pain in the middle of the tendon, a few centimetres above the heel. If the pain is where the tendon meets the heel bone, use the heel-bone version.',
-    evidence: 'JOSPT midportion Achilles guideline (2018, revised 2024): progressive loading at least 3 times a week, as heavy as you can tolerate, including eccentric and heavy slow resistance. Pain-monitoring model (Silbernagel 2007): up to 5/10 is OK if it settles by the next morning, and morning stiffness should not rise week to week.',
+    evidence: 'JOSPT midportion Achilles guideline (2024 revision, PMID 39611662): progressive loading at least 3 times a week, as heavy as you can tolerate, including eccentric and heavy slow resistance. Pain-monitoring model (Silbernagel 2007): up to 5/10 is OK if it settles by the next morning, and morning stiffness should not rise week to week.',
     phases: [
       P('Isometric loading', 2, 'Keep active with load you can tolerate.', [['isoCalf', '5×45 s'], ['calfRaise', '3×15 two legs'], ['walk', 'daily']], [pain(5), psfs(5)]),
       P('Heavy slow strength', 6, 'Build tendon capacity.', [['heelDrop', '3×15 straight and bent knee'], ['singleCalf', '3×12 slow'], ['seatedCalf', '3×15 heavy'], ['legPress', '3×10']], [pain(4), sym('calfRaiseEndurance', 80, 'Calf raise reps 80%+ of the other leg')]),
@@ -821,9 +898,9 @@ export const CONDITIONS = [
     phases: [
       P('Protect and move', 1, 'Walk as able, reduce swelling, regain movement.', [['ankleAlphabet', '2× daily'], ['calfStretch', '3×30 s'], ['calfRaise', '3×15 two legs'], ['walk', 'as able']],
         [pain(3), sym('ankleDorsiflexion', 85, 'Ankle bend 85%+ of the other side (phone on shin, or knee-to-wall with a tape)', { sensorOnly: true, alt: 'kneeToWall' })]),
-      P('Balance and strength', 2, 'Single-leg balance and calf strength.', [['singleLegBalance', '3×30 s, then eyes closed'], ['singleCalf', '3×12'], ['bandedWalk', '3×10 each way'], ['stepUp', '3×10'], ['sideHopDrill', '3×15 s, two feet first']],
-        [pain(2), count('slBalanceEC', 30, 'Single-leg balance with eyes closed for 30 seconds, on each leg', { both: true }), str('sideHop', 90, 'Side hops in 30 seconds: 90%+ of your other leg')]),
-      P('Hops and return to sport', 2, 'Hopping, cutting and sport drills.', [['hopDrill', '3×20 s'], ['figure8HopDrill', '3 rounds each leg'], ['lunge', '3×10'], ['jumpSquat', '3×6']],
+      P('Balance and strength', 2, 'Single-leg balance and calf strength.', [['singleLegBalance', '3×30 s, then eyes closed'], ['singleCalf', '3×12'], ['bandedWalk', '3×10 each way'], ['stepUp', '3×10'], ['starReachDrill', '3 rounds each leg']],
+        [pain(2), count('slBalanceEC', 30, 'Single-leg balance with eyes closed for 30 seconds, on each leg', { both: true })]),
+      P('Hops and return to sport', 2, 'Hopping, cutting and sport drills.', [['sideHopDrill', '3×15 s, two feet first'], ['hopDrill', '3×20 s'], ['figure8HopDrill', '3 rounds each leg'], ['lunge', '3×10'], ['jumpSquat', '3×6']],
         [pain(1), str('hopSingle', 90, 'Single hop 90%+ of your other leg (tape-measured)'), str('sideHop', 90, 'Side hops in 30 seconds: 90%+ of your other leg'), str('figure8Hop', 90, 'Figure-of-8 hop time 90%+ of your other leg')]),
     ] },
   { id: 'cai', name: 'Ankle that keeps giving way (chronic ankle instability)', area: 'Ankle & foot', painLimit: 3, tests: ['ankleDorsiflexion'],
@@ -969,10 +1046,11 @@ export const CONDITIONS = [
     clinicianFields: ['tearSize', 'slingWeeks', 'passiveStartWeek', 'activeStartWeek', 'resistedStartWeek', 'notes'],
     about: 'For after a rotator cuff repair. Your surgeon decides when the sling comes off and when passive, active and resisted movement start, based on the size of the tear. The app never sets those dates: a clinician moves each phase in clinician mode.',
     evidence: 'Starting passive movement early (within 3 weeks) improved movement with no overall difference in re-tears (2023 pooled analysis), but may raise the re-tear risk in large tears. So the surgeon sets the start of each stage.',
+    education: [SHOULDER_RAISE_PAIN], stopIf: SHOULDER_RAISE_STOP,
     phases: [
       P('Protected (passive only)', 0, 'Sling as told; passive movement only if your surgeon allows it.', [['pendulum', 'only as prescribed'], ['elbowWristHandAROM', '3×10']], [clin('activeStart', 'Clinician started active movement')]),
-      P('Active movement', 0, 'Moving the arm under its own power, with no added resistance.', [['tableSlide', '2×10'], ['wallSlide', '2×10'], ['scapSetting', '3×10'], ['isoER', '5×10 s gentle']], [pain(3), clin('resistStart', 'Clinician started resistance work')]),
-      P('Strength', 8, 'Light, progressive cuff and shoulder-blade strength.', [['bandER', '3×15'], ['bandIR', '3×15'], ['lateralRaise', '3×12 light'], ['cableRow', '3×12']],
+      P('Active movement', 0, 'Moving the arm under its own power, with no added resistance.', [['tableSlide', '2×10'], ['wallSlide', '2×10'], ['scapSetting', '3×10'], ['isoER', '5×10 s gentle'], [RAISE_FWD, '2×10, no weight, only as high as your surgeon allows']], [pain(3), clin('resistStart', 'Clinician started resistance work')]),
+      P('Strength', 8, 'Light, progressive cuff and shoulder-blade strength.', [['bandER', '3×15'], ['bandIR', '3×15'], ['lateralRaise', '3×12 light'], ['cableRow', '3×12'], [RAISE_SIDE, '2×10, no weight, then light']],
         [pain(3), sym('shoulderFlexion', 85, 'Forward raise 85%+ of your other arm (phone on arm)', SENSOR)]),
       P('Full function', 8, 'Strength for overhead and daily use.', [['dbShoulderPress', '3×10'], ['facePull', '3×15'], ['inclinePushUp', '3×10']],
         [pain(2), str('dyn_shoulderER', 85, 'Outward-rotation strength 85%+ of your other arm, measured by a clinician with a dynamometer'), psfs(8)]),
@@ -994,6 +1072,13 @@ for (const c of CONDITIONS) c.about = [c.about, c.preStart, c.safetyNet, c.refer
 
 // Kept so programmes started before the 2026-11-29 split still open. Not offered for new programmes:
 // hip and knee osteoarthritis are now 'hipOA' and 'kneeOA'.
+// Joint-condition programmes (js/rheum.js, 2026-12-10): the OA class, rheumatoid arthritis and axial
+// spondyloarthritis. They are ordinary conditions here; rheum.js names the red-flag sets they need.
+const FLAG_SETS = { knee: R.knee, hipNoDvt: R.hip.filter(f => f !== DVT), oaAge: [OA_AGE], wrist: R.wrist,
+  // Axial spondyloarthritis is already diagnosed, so the "worth a check for inflammatory back pain" question is left out.
+  spineEmergency: R.spine.filter(f => f.level !== 'assess') };
+CONDITIONS.push(...RHEUM_CONDITIONS.map(c => ({ ...c, flags: [...(c.flags || []), ...(c.flagSets || []).flatMap(k => FLAG_SETS[k])] })));
+
 const LEGACY = [
   { id: 'oa', name: 'Hip or knee osteoarthritis', area: 'Knee', flags: [...R.knee, ...R.hip.filter(f => f !== DVT)], painLimit: 4, tests: ['chairStand30', 'kneeFlexion'], legacy: true, replacedBy: ['kneeOA', 'hipOA'],
     about: 'Joint changes that are very common with age. Pain doesn\'t always mean more damage. Guidelines recommend strengthening and staying active first.',
@@ -1021,10 +1106,11 @@ CONDITIONS.push(
   { id: 'shoulderCheck', general: true, name: 'Shoulder pain (movement check)', area: 'Shoulder', flags: R.shoulder, painLimit: 3, tests: ['shoulderFlexion', 'shoulderAbduction', 'shoulderER', 'shoulderIR'],
     about: CHECK_ABOUT('shoulder'),
     evidence: 'Exercise is a common first approach for shoulder pain without a recent injury. A physio can confirm the cause. Your goals come from your own measurements.',
+    education: [SHOULDER_RAISE_PAIN], stopIf: SHOULDER_RAISE_STOP,
     phases: [
       P('Settle and keep moving', 2, 'Keep the movement you have without flaring it.', [['pendulum', '1–2 min'], ['isoER', '5×30 s'], ['tableSlide', '2×10'], ['walk', 'daily']], [pain(3), psfs(5)]),
-      P('Strength', 3, 'Rotator cuff and shoulder blade strength.', [['bandER', '3×15'], ['wallSlide', '3×10'], ['cableRow', '3×12'], ['lateralRaise', '3×12 light']], [pain(3), psfs(7)]),
-      P('Overhead and full use', 3, 'Pressing and full use of the arm.', [['dbShoulderPress', '3×10'], ['facePull', '3×15'], ['pushUp', '3×10']], [pain(2), psfs(9)]),
+      P('Strength', 3, 'Rotator cuff and shoulder blade strength.', [['bandER', '3×15'], ['wallSlide', '3×10'], ['cableRow', '3×12'], ['lateralRaise', '3×12 light'], [RAISE_FWD, '3×10, as high as is comfortable']], [pain(3), psfs(7)]),
+      P('Overhead and full use', 3, 'Pressing and full use of the arm.', [['dbShoulderPress', '3×10'], ['facePull', '3×15'], ['pushUp', '3×10'], [RAISE_SIDE, '3×10']], [pain(2), psfs(9)]),
     ] },
   { id: 'ankleCheck', general: true, name: 'Ankle or foot pain (movement check)', area: 'Ankle & foot', flags: R.ankle, painLimit: 3, tests: ['ankleDorsiflexion'],
     about: CHECK_ABOUT('ankle'),
@@ -1054,6 +1140,16 @@ const SCREENS = {
   // No reliable camera check yet for these areas: the person picks a programme or sees a physio first.
   'Upper back': [], 'Wrist & hand': [], Pelvis: [], General: [],
 };
+/**
+ * ONE answer to "is this camera recording a result?" (Injury & Recovery brief, section 05, 25 Dec 2026).
+ * Reproduced: finishRom in js/app.js took a number when the recording check had failed (q.ok false at 50/100) because
+ * it only refused scores under 40. Now: the recording check must pass, both grades must be good, the side seen must
+ * be the side stated (one-sided tests), and a two-sided test needs both sides from the same take. False means "record
+ * it again": never pain, never "unable", never a low reading. A true zero (a fully straight knee) is a result.
+ * run: { romId, side }. def: the ROM_TESTS entry. q: assessQuality output. r: runRomTest output.
+ */
+export const cameraCaptureOK = (run, def, q, r) => captureQuality({ definition: def, limb: run?.side || null, result: r, recording: q }).state === 'estimate';
+export const cameraCaptureWhy = (run, def, q, r) => captureQuality({ definition: def, limb: run?.side || null, result: r, recording: q }).reason;
 export const screenQueue = area => (SCREENS[area] || []).map(([test, side]) => ({ test, side: side || null }));
 export const screenConditionFor = area => ({ Knee: 'kneeCheck', Shoulder: 'shoulderCheck', 'Lower back': 'lbp', 'Upper back': 'thoracic', Neck: 'neck', 'Ankle & foot': 'ankleCheck', Hip: 'hipCheck' })[area] || null;
 
@@ -1066,6 +1162,8 @@ const META = {
   ankleDorsiflexion: { part: 'ankle', verb: 'bend', higher: true, target: null, norm: 'compare sides' },
   trunkExtension: { part: 'back', verb: 'backward bend', higher: true, target: 20, norm: 'about 20–30° is typical' },
   trunkFlexion: { baseline: 'forward bend', unit: '°' },
+  hipFlexion: { part: 'hip', verb: 'forward lift', higher: true, target: null, norm: 'compare sides' },
+  hipExtension: { part: 'hip', verb: 'backward reach', higher: true, target: null, norm: 'compare sides' },
   chairStand30: { baseline: 'sit-to-stands in 30 seconds', unit: '' },
 };
 const SIDE = { L: 'left', R: 'right' };
@@ -1087,7 +1185,8 @@ export function screenFindings(results) {
   for (const r of results.filter(x => x.skipped)) {
     const name = (TEST_NAMES[r.test] || [r.test])[0], where = r.side ? ` (${SIDE[r.side]})` : '';
     out.push({ test: r.test, side: r.side || null, skipped: true, reason: r.reason || 'cant', criterion: null,
-      text: r.reason === 'pain' ? `${name}${where}: too painful to do. Worth showing a physio.` : `${name}${where}: couldn't get into position or do the movement. You'll retry it as you improve.` });
+      // 25 Dec 2026 (Injury & Recovery brief): a camera or space problem is its own event. It is not pain and not "unable".
+      text: r.reason === 'pain' ? `${name}${where}: too painful to do. Worth showing a physio.` : r.reason === 'tech' ? `${name}${where}: not measured (camera or space). It stays unknown, so that part of your plan stays cautious.` : `${name}${where}: couldn't get into position or do the movement. You'll retry it as you improve.` });
   }
   for (const [test, v] of Object.entries(by)) {
     const k = META[test]; if (!k) continue;
@@ -1123,11 +1222,14 @@ export function screenFindings(results) {
  * tests not done → advise a physio assessment (the programme can still start gently in phase 1).
  */
 export function screenAdjust(results) {
-  const skipped = results.filter(r => r.skipped), pain = skipped.filter(r => r.reason === 'pain');
+  // 25 Dec 2026 (Injury & Recovery brief): a technical skip (reason 'tech': camera or space) keeps the start gentle
+  // because that movement is unknown, but it is never counted as a movement the person could not do.
+  const all = results.filter(r => r.skipped), tech = all.filter(r => r.reason === 'tech'), skipped = all.filter(r => r.reason !== 'tech'), pain = skipped.filter(r => r.reason === 'pain');
   const reasons = [];
   if (pain.length) reasons.push(`${pain.length} movement${pain.length > 1 ? 's were' : ' was'} too painful to do.`);
   if (skipped.length - pain.length) reasons.push(`${skipped.length - pain.length} movement${skipped.length - pain.length > 1 ? 's' : ''} couldn't be done.`);
-  return { gentle: skipped.length > 0, physioAdvised: pain.length >= 1 || skipped.length >= 2, reasons };
+  if (tech.length) reasons.push(`${tech.length} movement${tech.length > 1 ? 's were' : ' was'} not measured, so ${tech.length > 1 ? 'they stay' : 'it stays'} unknown.`);
+  return { gentle: all.length > 0, physioAdvised: pain.length >= 1 || skipped.length >= 2, reasons };
 }
 
 /** The side the deficits are on, when they all point to one side. */
@@ -1142,6 +1244,10 @@ export const screenCriteria = findings => ({ 1: findings.filter(f => f.criterion
 export const AREAS = ['Lower back', 'Upper back', 'Neck', 'Shoulder', 'Elbow', 'Wrist & hand', 'Hip', 'Pelvis', 'Knee', 'Thigh', 'Ankle & foot', 'Shin', 'General'];
 // COND also holds retired programmes (LEGACY) so plans started before a split still open.
 export const COND = Object.fromEntries([...CONDITIONS, ...LEGACY].map(c => [c.id, c]));
+/** Which body region a plan covers (21 Dec 2026, QK 4.7 brief B1-5): leg (a lower-limb area: the single-leg squat
+ *  knee test and the leg illustration belong to it) and knee (knee bend readings and the knee motion illustration).
+ *  A shoulder, neck or back plan has neither, so no knee control, reading or recording is shown or saved on it. */
+export const regionOf = cond => { const a = String(cond?.area || ''); return Object.freeze({ area: a, leg: /Thigh|Knee|Hip|Shin|Ankle/.test(a), knee: /Knee|Thigh/.test(a) }); };
 
 // ---------------- Progress logic ----------------
 /**
@@ -1158,8 +1264,10 @@ const dayKey = at => { const d = new Date(at); return `${d.getFullYear()}-${d.ge
  */
 export function checkinDays(checkins = [], since = 0) {
   const by = new Map();
-  for (const k of checkins) {
-    if (k.at < since) continue;
+  for (const k of checkins || []) {
+    // 27 Dec 2026 (safety brief, phase 1C): a deleted record, a symptom note, or a check-in with no "during" answer is not
+    // a session day. A missing answer used to be read as pain 0.
+    if (voidRow(k) || k.symptomOnly === true || !Number.isFinite(k.during) || k.at < since) continue;
     const key = dayKey(k.at), d = by.get(key);
     if (!d) { by.set(key, { ...k }); continue; }
     d.at = Math.max(d.at, k.at);
@@ -1209,7 +1317,7 @@ const gate = (ids, g) => Object.fromEntries(ids.map(id => [id, g]));
 export const TEST_GATES = {
   acl: { ...gate(HOPS, { minPhase: 2, minWeeks: 12 }), landingFPPA: { minPhase: 2, minWeeks: 12 } },
   pcl: { ...gate(HOPS, { minPhase: 2, minWeeks: 16 }), kneeFlexion: { minPhase: 1, minWeeks: 6 } },
-  postMeniscusRepair: { ...gate(HOPS, { minWeeks: 16 }), kneeFlexion: { minWeeks: 6 } },
+  postMeniscusRepair: { ...gate(HOPS, { minWeeks: 20 }), kneeFlexion: { minWeeks: 6 } }, // HSS meniscus repair protocol: hop tests in phase 4, week 21+ (2026-12-17)
   postTKR: gate(['chairStand30', 'slSitToStand', 'stepDown30', ...HOPS], { minWeeks: 6 }),
   postTHR: gate(['chairStand30', 'slSitToStand', 'stepDown30', ...HOPS], { minWeeks: 6 }),
   postCuffRepair: { shoulderFlexion: { minWeeks: 6 }, shoulderAbduction: { minWeeks: 6 }, armHold: { minWeeks: 12 } },
@@ -1219,7 +1327,8 @@ export const TEST_GATES = {
   calfStrain: { calfRaiseEndurance: { minPhase: 1 }, calfRaiseCount: { minPhase: 1 } },
   achilles: gate(HOPS, { minPhase: 2 }),
   achillesInsertional: gate(HOPS, { minPhase: 2 }),
-  ankleSprain: gate(HOPS, { minPhase: 1 }),
+  ankleSprain: gate(HOPS, { minPhase: 2 }), // JOSPT 2021 / PAASS: hop tests in the last phase only (2026-12-17)
+  mcl: gate(HOPS, { minPhase: 2, minWeeks: 3 }), // grade I-II return roughly 1-4 / 3-8 weeks; no hop test before 3 weeks [J]
 };
 /**
  * Can this check be offered now? { ok, why?, cap? }. cap = the surgeon's knee-bend limit in degrees, shown as "stop at".
@@ -1227,6 +1336,8 @@ export const TEST_GATES = {
  */
 export function testGate(cond, testId, plan = {}, now = Date.now()) {
   if (!cond) return { ok: true };
+  // 26 Dec 2026 (audit M04): a hop or landing check is impact too, in every phase.
+  if (plan.noImpact && (HOPS.includes(testId) || testId === 'landingFPPA')) return { ok: false, why: 'Not for now: this check has a hop or a landing in it, and impact is left out of your plan.' };
   let g = TEST_GATES[cond.id]?.[testId];
   if (!g && cond.postOp && HOPS.includes(testId) && (plan.surgeryAt != null || cond.surgeonLed === 'always')) g = { minWeeks: 12 };
   const cap = testId === 'kneeFlexion' ? plan.restrictions?.fields?.flexionLimitDeg : undefined;
@@ -1281,7 +1392,15 @@ export function recordReading(plan, { test, value, side = null, method = 'entere
   return rec;
 }
 
-export function evaluatePhase(cond, phaseIdx, plan, now = Date.now()) {
+/** Relative checks (one side against the other) say nothing about how strong either side is. True when a last phase has
+ *  one and nothing beside it that measures function itself or asks a clinician. A yes/no answer is not a measurement. */
+const RELATIVE = ['strength', 'lsi'], ABSOLUTE = ['psfs', 'count', 'test', 'kneeTest', 'clinician'];
+const symmetryOnly = (cond, i) => i === cond.phases.length - 1 && cond.phases[i].criteria.some(k => RELATIVE.includes(k.type) && !k.advisory) && !cond.phases[i].criteria.some(k => ABSOLUTE.includes(k.type) && !k.advisory);
+
+export function evaluatePhase(cond, phaseIdx, stored, now = Date.now()) {
+  // 27 Dec 2026 (safety brief, phase 1A): every check reads this episode's own readings, by date (js/ir-safety.js). In the
+  // last phase, which decides finishing, a measurement must also be from the last 6 weeks [J, for the physiotherapist].
+  const whole = currentPlan(stored, now), plan = phaseIdx === cond.phases.length - 1 ? currentPlan(stored, now, EVIDENCE_FRESH_DAYS) : whole;
   const phase = cond.phases[phaseIdx], out = [];
   const since = plan.phaseStartedAt || plan.startedAt;
   const weeks = (now - since) / (7 * DAY);
@@ -1289,6 +1408,11 @@ export function evaluatePhase(cond, phaseIdx, plan, now = Date.now()) {
   if (phase.minWeeks > 0) out.push({ label: `At least ${phase.minWeeks} week${phase.minWeeks > 1 ? 's' : ''} in this phase`, met: weeks >= phase.minWeeks, detail: `${Math.floor(weeks * 7)} days so far` });
   const recent = checkinDays(plan.checkins, plan.phaseStartedAt || 0).slice(-3);
   const allTests = plan.tests || [], quota = isQuota(cond, plan);
+  // One flare-up response still open (js/ir-safety.js unresolvedRed). It holds the phase on its own line below, and the
+  // pain check says so too: it used to be ticked beside pain of 9/10 after the session (QA-025).
+  const redLimit = plan.painLimit ?? cond.painLimit;
+  const red = unresolvedRed(plan.checkins.filter(k => k.at >= (plan.phaseStartedAt || 0)), k => painLight({ ...k, usualMorning: plan.usualMorning ?? null }, redLimit, { quota }).light);
+  const redWhy = !red ? '' : red.after != null && red.after > redLimit + 2 && !quota ? `pain after the session was ${red.after}/10` : red.nextMorning != null && !(red.during > redLimit + 2) ? `pain the next morning was ${red.nextMorning}/10` : `pain during the session was ${red.during}/10`;
   const sideWord = s => (s === 'L' ? 'left' : 'right');
   // Goals from the movement check (plan.extraCriteria) are added to the phase they belong to.
   for (const c of [...phase.criteria, ...((plan.extraCriteria || {})[phaseIdx] || [])]) {
@@ -1306,21 +1430,24 @@ export function evaluatePhase(cond, phaseIdx, plan, now = Date.now()) {
       const usual = plan.usualMorning ?? null, limit = Math.min(c.max, plan.painLimit ?? Infinity);
       const noMorning = recent.filter(r => r.nextMorning == null).length;
       const flared = recent.filter(r => r.nextMorning != null && (usual != null ? r.nextMorning > usual + 1 : r.nextMorning > Math.max(limit, 1))).length;
-      add({ label: 'No flare-up lasting into the next morning (last 3 session days)', met: recent.length >= 3 && !noMorning && !flared,
-        detail: recent.length < 3 ? `${recent.length}/3 days checked in` : noMorning ? `${noMorning} morning check${noMorning > 1 ? 's' : ''} missing` : flared ? `${flared} flare-up${flared > 1 ? 's' : ''}` : 'no flare-ups' });
+      add({ label: 'No flare-up lasting into the next morning (last 3 session days)', met: recent.length >= 3 && !noMorning && !flared && !red,
+        detail: recent.length < 3 ? `${recent.length}/3 days checked in` : noMorning ? `${noMorning} morning check${noMorning > 1 ? 's' : ''} missing` : flared ? `${flared} flare-up${flared > 1 ? 's' : ''}` : red ? redWhy : 'no flare-ups' });
     } else if (c.type === 'pain') {
       // The care plan can lower the limit (high irritability); it never raises it.
       const max = Math.min(c.max, plan.painLimit ?? Infinity);
       const noMorning = recent.filter(r => r.nextMorning == null).length;
-      const ok = recent.length >= 3 && !noMorning && recent.every(r => r.during <= max && r.nextMorning <= Math.max(max, 1));
+      const ok = recent.length >= 3 && !noMorning && !red && recent.every(r => r.during <= max && r.nextMorning <= Math.max(max, 1));
       add({ label: max === 0 ? 'Pain-free during exercise (last 3 session days)' : `Pain ${max}/10 or less during exercise (last 3 session days)`, met: ok,
-        detail: recent.length < 3 ? `${recent.length}/3 days checked in` : noMorning ? `${noMorning} morning check${noMorning > 1 ? 's' : ''} missing` : recent.map(r => r.during).join(', ') });
+        detail: recent.length < 3 ? `${recent.length}/3 days checked in` : noMorning ? `${noMorning} morning check${noMorning > 1 ? 's' : ''} missing` : red ? redWhy : recent.every(r => r.during <= max) && !ok ? `next morning: ${recent.map(r => r.nextMorning).join(', ')}` : recent.map(r => r.during).join(', ') });
+    } else if (c.type === 'sessions') {
+      const st = classState(cond, plan);
+      add({ label: c.label, met: !!st && st.done >= c.min, detail: `${st ? st.done : 0} of ${c.min} so far` });
     } else if (c.type === 'since') {
       const from = plan.surgeryAt ?? plan.injuryAt ?? null, months = from != null ? (now - from) / (30.44 * DAY) : null;
       add({ label: c.label, met: months != null && months >= c.months, detail: months == null ? 'add your surgery or injury date' : `${Math.floor(months)} months so far` });
     } else if (c.type === 'psfs') {
       const p = (plan.psfs || []).slice(-1)[0];
-      add({ label: `Daily activities rated ${c.min}/10 or better`, met: !!p && p.score >= c.min, detail: p ? `latest ${p.score}/10` : 'not rated yet' });
+      add({ label: `Daily activities rated ${c.min}/10 or better`, met: !!p && p.score >= c.min, detail: p ? `latest ${p.score}/10` : whole.psfs.length ? 'your last rating is over 6 weeks old: rate it again' : 'not rated yet' });
     } else if (c.type === 'test') {
       const { value: v, method } = criterionValue(tests, c.test, side, c.op);
       const met = v != null && (c.op === '>=' ? v >= c.v : v <= c.v);
@@ -1376,9 +1503,9 @@ export function evaluatePhase(cond, phaseIdx, plan, now = Date.now()) {
         detail: v == null ? (c.both ? 'test both sides' : side && def?.sides !== false ? `test your ${sideWord(side)} side` : 'not done yet') : `latest ${v}${unitOf(c.test)}` });
     } else if (c.type === 'trend') {
       // Change from the first reading to the latest. pct: +20 = up by 20% or more, −30 = down by 30% or more. by: the same in points.
-      const s = strengthSides(plan.strength, c.test).series, first = s[0], latest = s[s.length - 1];
+      const s = strengthSides(whole.strength, c.test).series, first = s[0], latest = s[s.length - 1]; // the first reading may be old
       let met = false;
-      if (s.length >= 2) {
+      if (s.length >= 2 && strengthSides(plan.strength, c.test).series.length) {
         if (c.pct != null) met = first > 0 && (c.pct >= 0 ? latest >= first * (1 + c.pct / 100) : latest <= first * (1 + c.pct / 100));
         else if (c.by != null) met = c.by >= 0 ? latest - first >= c.by : latest - first <= c.by;
       }
@@ -1394,6 +1521,9 @@ export function evaluatePhase(cond, phaseIdx, plan, now = Date.now()) {
       add({ label: c.label, met: !!s, clinician: c.id, detail: s ? `ticked in clinician mode by "${s.by}" on ${d8(s.at)}` : 'needs a clinician to confirm this in clinician mode' });
     }
   }
+  // 27 Dec 2026 (safety brief, QA-029): two equally weak sides read as 100%. No strength figure is made up here: a
+  // physiotherapist confirms it in Clinician mode ("Approve finishing") until absolute values are reviewed.
+  if (symmetryOnly(cond, phaseIdx)) { const done = finishApproved(stored); out.push({ label: 'Strength confirmed by a physio', met: done, reviewNeeded: true, detail: done ? `confirmed by ${stored.finishApproval.by}` : 'both sides can match and still be weak' }); }
   if (quota) {
     // Planned sessions done: check-in days in the window, allowing one missed session.
     const window = Math.max(7, Math.min(14, (phase.minWeeks || 1) * 7)), perWeek = plan.sessionsPerWeek || 3;
@@ -1406,6 +1536,10 @@ export function evaluatePhase(cond, phaseIdx, plan, now = Date.now()) {
     if (m.rising) out.push({ label: 'Morning pain or stiffness not rising week to week', met: false, detail: `this week ${m.thisWeek}/10, last week ${m.lastWeek}/10: hold the load until it settles` });
   }
   if (plan.paused) out.push({ label: 'Programme paused', met: false, detail: plan.paused.reason, paused: true });
+  // 25 Dec 2026 (brief 05 B8, QA-025): one flare-up response still open holds the phase, even when pain during the
+  // session and the next morning was low (pain AFTER the session was not looked at here before). It clears with one
+  // later session day that is not a flare-up and has its morning answer [J: js/ir-safety.js unresolvedRed].
+  if (red) out.push({ label: 'No flare-up response still open', met: false, red: true, detail: red.waiting === 'morning' ? 'answer the next-morning question for your last session' : 'repeat the safety check, then log one session that stays within your limit' });
   if (needsReview(cond, plan)) out.push({ label: 'Physio review after 2 flare-ups in a row', met: false, detail: 'ease off and get your plan reviewed', review: true });
   return { items: out, allMet: out.filter(i => !i.advisory).every(i => i.met) };
 }
@@ -1543,11 +1677,12 @@ const setRestrictions = (p, who, text, fields, now) => { p.restrictions = { at: 
 export function applyClinician(p, a, who, now = Date.now()) {
   const c = () => COND[p.cond];
   if (a.type === 'diagnose') {
-    const nc = COND[a.cond]; if (!nc) throw new Error('Unknown condition');
+    const nc = COND[a.cond], from = COND[p.cond]; if (!nc) throw new Error('Unknown condition');
     p.cond = a.cond; p.phase = Math.max(0, Math.min(nc.phases.length - 1, a.phase ?? 0)); p.phaseStartedAt = now;
     p.diagnosed = true; p.confirmedBy = who.name;
     p.painLimit = Math.max(0, nc.painLimit - (p.doseLevel === 'gentle' ? 1 : 0));
-    p.approval = null; p.signOffs = {}; // approvals belong to the programme they were given for
+    p.approval = null; p.finishApproval = null; p.signOffs = {}; // approvals belong to the programme they were given for
+    if (from?.area !== nc.area && !from?.general) p.evidenceFrom = now; // another body area: earlier readings stay as history only
     logBy(p, who, `confirmed ${nc.name}. Switched to that programme at phase ${p.phase + 1}; measurements and check-ins kept.`, now);
   } else if (a.type === 'setPhase') {
     if (!a.reason || !String(a.reason).trim()) throw new Error('Give a reason for changing the phase.');
@@ -1568,6 +1703,12 @@ export function applyClinician(p, a, who, now = Date.now()) {
     if (p.phase >= c().phases.length - 1) throw new Error('This is the last phase.');
     p.approval = { phase: p.phase, at: now, by: who.name };
     logBy(p, who, `approved moving on from phase ${p.phase + 1} (${c().phases[p.phase].name}) once its checks are met.`, now);
+  } else if (a.type === 'approveFinish') {
+    // 25 Dec 2026 (brief 04 B): a surgeon-led or approval-only programme is finished by the clinician, in person.
+    if (p.phase !== c().phases.length - 1) throw new Error('The programme is not in its last phase.');
+    if (p.paused) throw new Error('Restart the paused programme first.');
+    p.finishApproval = { phase: p.phase, at: now, by: who.name };
+    logBy(p, who, 'approved finishing the programme once its last checks are met.', now);
   } else if (a.type === 'signOff') {
     const k = clinicianCriteria(c()).find(x => x.id === a.id);
     if (!k) throw new Error('Pick a check to sign off.');
@@ -1696,24 +1837,77 @@ export const pathwayFor = (condId, { postOp } = {}) => (COND[condId]?.noSurgeryC
 
 /**
  * A phase's exercises for this person. Applies what the plan knows: a knee-bend limit from the surgeon is added to the
- * dose, impact is left out after a spine fracture, and Nordic curls wait for a clinician after a hamstring graft.
+ * dose, impact is left out after a spine fracture, and Nordic curls wait for a clinician after a hamstring graft, or while
+ * the graft is not recorded.
  * plan.vertebralFracture and plan.graft ('hamstring' | 'patellar' | 'quadriceps') are set by the start questions;
  * plan.nordicAllowed is set once the surgeon or physio allows Nordic curls.
  */
-export function phaseExercises(cond, phaseIdx, plan = {}) {
+export const RUN_IDS = Object.freeze(['runEasy', 'runSprints', 'hopDrill', 'heelDropImpact']);
+/**
+ * 26 Dec 2026 (audit M04): ONE impact list for a rehab plan, the app's own running and jumping groups
+ * (js/rehab-scan-rules.js, [J], waiting for a physiotherapist). The four ids above missed jumpSquat, sideHopDrill,
+ * figure8HopDrill, cuttingDrill, aSkip, burpee, plyoBallWall and kickProgression. It only ever removes.
+ */
+export const IMPACT_IDS = Object.freeze([...new Set([...RUN_IDS, ...GROUPS.running, ...GROUPS.jumping])]);
+export const isImpact = id => IMPACT_IDS.includes(id);
+/** The last step of every rehab list: under a "no impact" limit nothing with impact is left, whatever put it there. */
+export const withoutImpact = (list, noImpact) => (noImpact ? list.filter(([id]) => !isImpact(id)) : list);
+/** Is a running or impact step being held back for this plan? (for the one line the rehab screen shows) */
+export const runHeld = (cond, phaseIdx, plan = {}) => !!cond?.phases?.[phaseIdx]?.exercises?.some(([id]) => (RUN_IDS.includes(id) && cond.id === 'pelvicGirdle' && !plan.runAllowed) || (plan.noImpact && isImpact(id)));
+export function phaseExercises(cond, phaseIdx, plan = {}, { flare = false } = {}) {
+  // Flare day (rheum.js flareOn): the phase's lighter version, when it has one.
+  // 25 Dec 2026 (Injury & Recovery brief 05 B5): the surgeon's orders apply to every list this function returns, the
+  // flare-day and class lists included (they used to return before the orders were read).
+  const ord = l => withoutImpact(applyOrders(l, plan).list, plan.noImpact);
+  if (flare && cond.phases[phaseIdx].flare) return ord(cond.phases[phaseIdx].flare.map(([id, d]) => [id, d]));
+  // Class programmes: this session's circuit at the level the pain rule has reached.
+  const cls = classState(cond, plan);
+  if (cls) return ord(cls.current.circuit.map(id => [id, CLASS_LEVEL_DOSE[cls.level]]));
   const limit = plan.restrictions?.fields?.flexionLimitDeg;
   const bends = ['heelSlide', 'legPress', 'gobletSquat', 'stepUp', 'sitToStand', 'bikeEasy', 'squat', 'lunge'];
-  return cond.phases[phaseIdx].exercises
+  const base = cond.phases[phaseIdx].exercises
     .filter(([id]) => !(plan.vertebralFracture && id === 'heelDropImpact'))
-    .filter(([id]) => !(plan.graft === 'hamstring' && id === 'nordic' && cond.id === 'acl' && !plan.nordicAllowed))
-    .map(([id, d]) => (limit && bends.includes(id) ? [id, `${d} (bend the knee no further than ${limit}°)`] : [id, d]));
+    // 27 Dec 2026 (safety brief, QA-016): a graft that was never recorded used to be read as "not a hamstring graft".
+    .filter(([id]) => !(id === 'nordic' && cond.id === 'acl' && !plan.nordicAllowed && !['patellar', 'quadriceps'].includes(plan.graft)))
+    // 23 Dec 2026 (female brief, reproduced defect): the pelvic girdle programme (also used in pregnancy and after a
+    // birth) offered easy running in its last phase with only a caution. Running there now needs a specific approval:
+    // plan.runAllowed (her statement that her physio, doctor or midwife approved running, set on the rehab screen) and
+    // no life-stage hold on impact (plan.noImpact, passed in from js/train-guard.js). It only ever removes. [J]
+    .filter(([id]) => !(RUN_IDS.includes(id) && cond.id === 'pelvicGirdle' && !plan.runAllowed))
+    .map(([id, d]) => [id, d]);
+  // 25 Dec 2026 (brief 05 B5, QA-014, QA-015): the surgeon's orders only ever take exercises out. A dose whose own
+  // target goes past the knee-bend limit is removed, never kept with the limit glued on; "no weight through the leg"
+  // removes every leg-loading exercise from the list a plan already had as well as a new one (js/ir-safety.js).
+  return withoutImpact(applyOrders(base, plan, { kneeBend: bends }).list, plan.noImpact);
+}
+
+/**
+ * Where a class programme (cond.classSessions, e.g. the OA class) has got to. One session = one calendar day with a
+ * check-in since the programme started (checkinDays, so tapping check-in twice in a day counts once).
+ * Level 1–3 sets the circuit dose. It follows the pain rule after each session [J, physio sign-off]:
+ *   green WITH a next-morning answer → up one level; red → down one level; amber, or no morning answer yet → same.
+ * Returns null for programmes that are not classes.
+ */
+export function classState(cond, plan = {}) {
+  const list = cond?.classSessions; if (!list?.length) return null;
+  const total = list.length, limit = Math.min(cond.painLimit, plan.painLimit ?? Infinity);
+  const days = checkinDays(plan.checkins || [], plan.startedAt || 0).slice(0, total);
+  let level = 1, light = null;
+  for (const d of days) {
+    light = painLight({ ...d, usualMorning: plan.usualMorning ?? null }, limit).light;
+    if (light === 'red') level = Math.max(1, level - 1);
+    else if (light === 'green' && d.nextMorning != null) level = Math.min(3, level + 1);
+  }
+  const done = days.length, session = Math.min(done + 1, total);
+  return { done, total, session, finished: done >= total, level, light, current: list[session - 1] };
 }
 
 // ---------------- Shareable report ----------------
 const TEST_NAMES = { shoulderER: ['Shoulder turn out', '°', true], shoulderIR: ['Shoulder turn in', '°', true], wristFlexion: ['Wrist bend down', '°', true], wristExtension: ['Wrist bend up', '°', true], kneeFlexion: ['Knee bend', '°', true], kneeExtension: ['Knee short of straight', '°', false], shoulderFlexion: ['Shoulder forward raise', '°', true],
   shoulderAbduction: ['Shoulder side raise', '°', true], trunkFlexion: ['Forward bend', '°', true], trunkExtension: ['Backward bend', '°', true],
   ankleDorsiflexion: ['Ankle bend (knee to wall)', '°', true], chairStand30: ['30-s sit-to-stand', ' reps', true], calfRaiseEndurance: ['Single-leg calf raises', ' reps', true],
-  hop: ['Single-leg hop', ' cm', true], landingFPPA: ['Landing knee drift', '°', false] };
+  hop: ['Single-leg hop', ' cm', true], landingFPPA: ['Landing knee drift', '°', false],
+  hipFlexion: ['Hip forward lift', '°', true], hipExtension: ['Hip backward reach', '°', true] };
 
 /** Everything a physio needs on one page, from the patient's own records. */
 /** "Dr A, Physiotherapist (entered in clinician mode, not verified by the app)" */
@@ -1761,7 +1955,7 @@ export function reportData(p, profile = {}, now = Date.now()) {
   };
 }
 
-const d8 = at => new Date(at).toISOString().slice(0, 10);
+const d8 = at => localDay(at); // report dates are the member's own day (25 Dec 2026)
 export const REPORT_DISCLAIMER = 'Made by the Shred app from the patient\'s own entries, phone-camera and phone-sensor estimates, and any readings typed in clinician mode. It is not a diagnosis. App angles are estimates, not clinical measurements, and the app\'s accuracy has not yet been tested in a study. Names and readings entered in clinician mode are not verified by the app.';
 const METHOD_WORD = { camera: 'camera', sensor: 'phone on limb', clinician: 'clinician goniometer', entered: 'entered by the patient' };
 export const grocLabel = v => (GROC.find(([k]) => k === v) || [, ''])[1];

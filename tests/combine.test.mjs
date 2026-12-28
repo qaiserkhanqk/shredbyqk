@@ -103,6 +103,9 @@ check('every test has steps', Object.values(TESTS).every(t => t.how?.length >= 2
   check('leg gap over 15% comes first', profile({ ...fb, results: { ...fb.results, slHop: { L: 30, R: 23 } } }).limiter?.quality === 'symmetry');
   const youth = profile({ ...fb, age: 14 });
   check('under-16s are not scored against adult bands, so no limiter', youth.youth && youth.qualities.every(q => q.score == null) && youth.limiter === null);
+  // 23 Dec 2026 (audit 02): 16 and 17 were scored on adult bands. No bands for anyone under 18; 18 is scored as before.
+  for (const age of [16, 17]) { const y = profile({ ...fb, age }); check(`age ${age}: no adult band scores, no limiter`, y.youth && y.qualities.every(q => q.score == null) && y.limiter === null); }
+  check('age 18: scored as before', (y => !y.youth && y.qualities.some(q => q.score != null))(profile({ ...fb, age: 18 })));
   check('no results → no limiter', profile({ sport: 'squash', role: 'retrieve', sex: 'f', results: {} }).limiter === null);
   check('boxing power puncher with low push-ups → upper body', profile({ sport: 'boxing', role: 'power', sex: 'm', age: 25, results: { cmj: { value: 45 }, pushups: { value: 12 }, hops: { value: 2.2 } } }).limiter?.quality === 'upper');
 }
@@ -116,11 +119,17 @@ check('every test has steps', Object.values(TESTS).every(t => t.how?.length >= 2
     const f = programFocus({ sport: s.id, role: r.id, sex: 'm', age: 25, results: { cmj: { value: 25 } } }, [{ title: 'Stiff landing', ex: [['yFrontBoxJump', '3×4'], ['gobletSquat', '3×8']] }]);
     const p = buildProgram(s.id, r.id, ph.id, LIB, f);
     if (!p.plan.every(d => d.items.every(i => LIB[i[0]]) && new Set(d.items.map(i => i[0])).size === d.items.length)) bad.push(`${s.id}/${r.id}/${ph.id} invalid`);
-    if (f.limiter && !p.plan.every(d => f.limiter.ex.includes(d.items[0][0]))) bad.push(`${s.id}/${r.id}/${ph.id} limiter not first`);
+    if (f.limiter && !p.plan.filter(d => d.kind === 'gym').every(d => f.limiter.ex.includes(d.items[0][0]))) bad.push(`${s.id}/${r.id}/${ph.id} limiter not first`);
     if (!/Athlete Combine/.test(p.method)) bad.push(`${s.id}/${r.id}/${ph.id} no note`);
   }
-  check('every sport × position × phase: limiter work opens every day, no duplicates, note in the method', !bad.length, bad.slice(0, 4).join('; '));
+  check('every sport × position × phase: limiter work opens every gym day, no duplicates, note in the method', !bad.length, bad.slice(0, 4).join('; '));
   check('without a combine, programmes are unchanged', JSON.stringify(buildProgram('cricket', 'spin', 'off', LIB)) === JSON.stringify(buildProgram('cricket', 'spin', 'off', LIB, null)));
+}
+
+// The bowling check lives in js/sportsbio.js (the Bowling test). The unused copy here was removed (audit A7).
+{
+  const combineMod = await import('../js/combine/tests.js'), bio = await import('../js/sportsbio.js');
+  check('bowling: one analyser only, in sportsbio.js (no unused copy in combine/tests.js)', !('analyseBowling' in combineMod) && typeof bio.analyseBowling === 'function');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS');

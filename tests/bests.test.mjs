@@ -1,5 +1,5 @@
 // Personal bests and warm-up suggestions.
-import { newBests, bestsFor, e1rm } from '../js/bests.js';
+import { newBests, bestsFor, e1rm, blockRecap } from '../js/bests.js';
 import { warmupSets } from '../js/worklog.js';
 let fail = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); if (!ok) fail++; };
@@ -21,5 +21,11 @@ check('records for the history sheet', b.heaviest.kg === 95 && b.bestE1.kg === 9
 check('warm-ups for a 100 kg squat: 40×8, 60×5, 80×3', JSON.stringify(warmupSets(100, 'big-lower')) === '[{"kg":40,"reps":8},{"kg":60,"reps":5},{"kg":80,"reps":3}]');
 check('warm-ups never below the empty bar or repeated', JSON.stringify(warmupSets(40, 'big-upper')) === '[{"kg":20,"reps":8},{"kg":22.5,"reps":5},{"kg":30,"reps":3}]', JSON.stringify(warmupSets(40, 'big-upper')));
 check('no warm-ups for light or non-barbell lifts', !warmupSets(30, 'big-lower').length && !warmupSets(100, 'mid').length && !warmupSets(100, null).length);
+{ // End-of-block recap (comparison doc 2026-12-06 fix #13)
+  const D = 864e5, L = [{ ex: 'squat', kg: 80, reps: 5, at: D }, { ex: 'squat', kg: 90, reps: 5, at: 25 * D }, { ex: 'bench', kg: 60, reps: 8, at: 2 * D }, { ex: 'squat', kg: 40, reps: 8, at: 26 * D, type: 'W' }];
+  const r = blockRecap(L, 0, 28 * D);
+  check('block recap: start vs now for a lift trained at both ends', r.length === 1 && r[0].ex === 'squat' && r[0].from === 93.5 && r[0].to === 105, JSON.stringify(r));
+  check('block recap: warm-ups and lifts done only once are left out', !r.some(x => x.ex === 'bench'));
+}
 if (fail) { console.log(`${fail} FAILED`); process.exit(1); }
 console.log('bests: all pass');

@@ -28,7 +28,7 @@ const opts = (s, t, more = {}) => ({ estimate: estimateNext(s, t), patternsOn: f
 const words = v => JSON.stringify(v);
 
 run('flag', () => {
-  check('a separate flag, off by default', FLAG_DEFS.companion?.default === false && readFlags({ getItem: () => null }).companion === false);
+  check('a separate flag, on by default since 2026-12-06', FLAG_DEFS.companion?.default === true && readFlags({ getItem: () => null }).companion === true);
 });
 
 run('when it speaks', () => {

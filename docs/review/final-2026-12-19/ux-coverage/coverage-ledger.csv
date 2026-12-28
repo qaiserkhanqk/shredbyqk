@@ -1,0 +1,1275 @@
+app,route,selector,name,tag,roles,configs,status,failures,minW,minH,below44In,keyboardReached,static,dynamic
+client,welcome,"#welcome button[data-orb=""""]",Coach QK,button,first-run,7,passed,,132,132,0,false,index.html:26,false
+client,welcome,#obExplore,Try something now,button,first-run,7,passed,,272,57,0,false,index.html:1555,false
+client,welcome,#obMake,Build my plan,button,first-run,7,passed,,272,50,0,false,index.html:1557,false
+client,welcome,#obSignIn,Sign in,button,first-run,7,passed,,272,44,0,false,index.html:1559,false
+client,welcome,#obPrivacyLink,Privacy policy,a,first-run,7,passed,,91,44,0,false,index.html:1702,false
+client,chrome,#talkBtn,Talk to QK,button,client-new client-active,8,failed,UXA-783ED3,89,44,0,true,index.html:32,false
+client,chrome,#meBtn,"Me: your progress, profile and settings",button,client-new client-active,8,passed,,44,44,0,true,index.html:33,false
+client,chrome,#muteBtn,Mute coach voice,button,client-new client-active,8,passed,,44,44,0,true,index.html:34,false
+client,today,"#faithCard button[data-faith=""toggle""]",الْغَفَّارُName of Allah · 14 of 99Al-GhaffarThe Perpetual Forgiver,button,client-new client-active,8,passed,,258,52,0,true,,true
+client,today,"#scoreCard button[data-score=""health""]","Health, no data yet",button,client-new client-active,8,passed,,61,59,0,true,,true
+client,today,"#scoreCard button[data-score=""nutrition""]","Nutrition, no data yet",button,client-new client-active,8,passed,,61,59,0,true,,true
+client,today,"#scoreCard button[data-score=""activity""]","Activity, no data yet",button,client-new client-active,8,passed,,61,59,0,true,,true
+client,today,"#scoreCard button[data-score=""workout""]","Workout, no data yet",button,client-new client-active,8,passed,,61,59,0,true,,true
+client,today,"#scoreCard button[data-score=""sleep""]","Sleep duration, no data yet",button,client-new client-active,8,passed,,61,59,0,true,,true
+client,today,"#scoreCard button[data-score=""recovery""]","Recovery, no data yet",button,client-new client-active,8,passed,,61,59,0,true,,true
+client,today,"#scoreCard button[data-score=""brain""]","Brain habits, no data yet",button,client-new client-active,8,passed,,61,59,0,true,,true
+client,today,"#scoreCard button[data-score=""fitness""]","Fitness age, no estimate yet",button,client-new client-active,8,passed,,61,59,0,true,,true
+client,today,"#homeStanding button[data-board=""week""]","This week (Week · 14–20 Dec): 0 points, Not ranked. Open the weekly leaderboard",button,client-new client-active,8,passed,,156,53,0,true,,true
+client,today,"#homeStanding button[data-board=""month""]",This month (Month · Dec): Not ranked. Open the monthly leaderboard,button,client-new client-active,8,passed,,156,53,0,true,,true
+client,today,#hwStart,Start today's workout,button,client-new client-active,8,passed,,250,57,0,true,index.html:56,false
+client,today,#tcChange,Something changed?,button,client-new client-active,8,passed,,288,44,0,true,index.html:58,false
+client,today,"#homeCal button[data-homecal=""\32 026-12-14""]",Monday 14 December: rest day,button,client-new client-active,8,passed,,35,65,4,true,,true
+client,today,"#homeCal button[data-homecal=""\32 026-12-15""]",Tuesday 15 December: rest day,button,client-new client-active,8,passed,,35,65,4,true,,true
+client,today,"#homeCal button[data-homecal=""\32 026-12-16""]","Today, Wednesday 16 December: planned",button,client-new client-active,8,passed,,35,65,4,true,,true
+client,today,"#homeCal button[data-homecal=""\32 026-12-17""]",Thursday 17 December: rest day,button,client-new client-active,8,passed,,35,65,4,true,,true
+client,today,"#homeCal button[data-homecal=""\32 026-12-18""]",Friday 18 December: planned,button,client-new client-active,8,passed,,35,65,4,true,,true
+client,today,"#homeCal button[data-homecal=""\32 026-12-19""]",Saturday 19 December: rest day,button,client-new client-active,8,passed,,35,65,4,true,,true
+client,today,"#homeCal button[data-homecal=""\32 026-12-20""]",Sunday 20 December: rest day,button,client-new client-active,8,passed,,35,65,4,true,,true
+client,today,"#guideCard button[data-guide=""next""]",Next,button,client-new client-active,8,passed,,250,49,0,true,,true
+client,today,"#guideCard button[data-guide=""skip""]",Skip,button,client-new client-active,8,passed,,44,44,0,true,,true
+client,today,"#homeWins button[data-hs=""wins""]",No wins yet today. Your next step is below.See my wins,button,client-new client-active,8,passed,,250,66,0,true,,true
+client,today,"#homeWins button[data-hs=""open""]",How points work and settings,button,client-new client-active,8,passed,,193,44,0,true,,true
+client,today,"#heroOrb button[data-orb=""""]",Coach QK,button,client-new client-active,8,passed,,44,44,0,true,index.html:26,false
+client,today,"#readyCard button[data-feel=""great""]","GreatFresh, slept well",button,client-new client-active,8,passed,,96,75,0,true,index.html:91,false
+client,today,"#readyCard button[data-feel=""ok""]",OKA bit tired,button,client-new client-active,8,passed,,96,75,0,true,index.html:92,false
+client,today,"#readyCard button[data-feel=""rough""]",RoughSore or drained,button,client-new client-active,8,passed,,96,75,0,true,index.html:93,false
+client,today,#morningCheck,Add more detail,button,client-new client-active,8,passed,,250,44,0,true,index.html:97,false
+client,today,#homeWorkout,"Today's workout: Shred Circuit, Full body A · about 81 min · 0 of 3 this week. Opens Training.",button,client-new client-active,8,passed,,288,96,0,true,index.html:105,false
+client,today,"#bsHome button[data-bs=""later-home""]",Later at the gym,button,client-new client-active,8,passed,,148,50,0,true,,true
+client,today,#bsStartHome,Start the scan,button,client-new client-active,8,passed,,148,49,0,true,,true
+client,today,#homeMore summary,More for today3,summary,client-new client-active,8,passed,,286,55,0,true,index.html:1687,false
+client,today,"#today button[data-go=""calm""]",Peace,button,client-new client-active,8,passed,,140,78,0,true,index.html:138,false
+client,today,"#today button[data-go=""brain""]",Brain optimisation,button,client-new client-active,8,passed,,140,78,0,true,index.html:139,false
+client,chrome,#chatFab,"Chat with Muhammad. Tap to type, hold to talk",button,client-new client-active,8,failed,UXA-1B2135 UXA-37F982,54,54,0,true,index.html:1252,false
+client,chrome,"button[data-tab=""train""]",Training,button,client-new client-active,8,passed,,54,59,0,true,index.html:1257,false
+client,chrome,"button[data-tab=""food""]",Nutrition,button,client-new client-active,8,passed,,54,59,0,true,index.html:1258,false
+client,chrome,"button[data-tab=""today""]",Home,button,client-new client-active,8,passed,,54,61,0,true,index.html:1259,false
+client,chrome,"button[data-tab=""longevity""]",Longevity,button,client-new client-active,8,passed,,54,59,0,true,index.html:1260,false
+client,chrome,"button[data-tab=""brain""]",Mind,button,client-new client-active,8,failed,UXA-ED0595,54,59,0,true,index.html:1261,false
+client,train,"#trainCal button[data-tcalpick=""""]",Pick any day: month and year calendar,button,client-new client-active,8,passed,,112,44,0,true,,true
+client,train,"#trainCal button[data-tcal=""-\39 ""]",Monday 7 December: rest day,button,client-new client-active,6,passed,,44,78,0,false,,true
+client,train,"#trainCal button[data-tcal=""-\38 ""]",Tuesday 8 December: rest day,button,client-new client-active,6,passed,,44,78,0,false,,true
+client,train,"#trainCal button[data-tcal=""-\37 ""]",Wednesday 9 December: rest day,button,client-new client-active,6,passed,,44,78,0,false,,true
+client,train,"#trainCal button[data-tcal=""-\36 ""]",Thursday 10 December: rest day,button,client-new client-active,6,passed,,44,78,0,false,,true
+client,train,"#trainCal button[data-tcal=""-\35 ""]",Friday 11 December: rest day,button,client-new client-active,6,passed,,44,78,0,false,,true
+client,train,"#trainCal button[data-tcal=""-\34 ""]",Saturday 12 December: rest day,button,client-new client-active,6,passed,,44,78,0,false,,true
+client,train,"#trainCal button[data-tcal=""-\33 ""]",Sunday 13 December: rest day,button,client-new client-active,6,passed,,44,78,0,false,,true
+client,train,"#trainCal button[data-tcal=""-\32 ""]",Monday 14 December: rest day,button,client-new client-active,6,passed,,44,78,0,false,,true
+client,train,"#trainCal button[data-tcal=""-\31 ""]","Yesterday, Tuesday 15 December: rest day",button,client-new client-active,6,passed,,44,78,0,false,,true
+client,train,"#trainCal button[data-tcal=""\30 ""]","Today, Wednesday 16 December: Full body A, planned",button,client-new client-active,6,passed,,44,78,0,false,,true
+client,train,"#trainCal button[data-tcal=""\31 ""]","Tomorrow, Thursday 17 December: rest day",button,client-new client-active,6,passed,,44,78,0,false,,true
+client,train,"#trainCal button[data-tcal=""\32 ""]","Friday 18 December: Full body B, planned",button,client-new client-active,6,passed,,44,78,0,false,,true
+client,train,"#trainCal button[data-tcal=""\33 ""]",Saturday 19 December: rest day,button,client-new client-active,6,passed,,44,78,0,false,,true
+client,train,"#trainCal button[data-tcal=""\34 ""]",Sunday 20 December: rest day,button,client-new client-active,6,passed,,44,78,0,false,,true
+client,train,"#trainCal button[data-tcal=""\35 ""]","Monday 21 December: Conditioning, planned",button,client-new client-active,6,passed,,44,78,0,false,,true
+client,train,"#trainCal button[data-tcal=""\36 ""]",Tuesday 22 December: rest day,button,client-new client-active,6,passed,,44,78,0,false,,true
+client,train,"#trainCal button[data-tcal=""\37 ""]","Wednesday 23 December: Full body C, planned",button,client-new client-active,6,passed,,44,78,0,false,,true
+client,train,"#trainCal button[data-tcal=""\38 ""]",Thursday 24 December: rest day,button,client-new client-active,6,passed,,44,78,0,false,,true
+client,train,"#trainCal button[data-tcal=""\39 ""]","Friday 25 December: Full body A, planned",button,client-new client-active,6,passed,,44,78,0,false,,true
+client,train,"#trainCal button[data-tcal=""\31 0""]",Saturday 26 December: rest day,button,client-new client-active,6,passed,,44,78,0,false,,true
+client,train,"#trainCal button[data-tcal=""\31 1""]",Sunday 27 December: rest day,button,client-new client-active,6,passed,,44,78,0,false,,true
+client,train,#nextBtn,Start workout,button,client-new client-active,8,passed,,250,57,0,false,index.html:158,false
+client,train,"#planAns button[data-planans=""rescheduled""]",Another day,button,client-new client-active,8,passed,,109,44,0,false,,true
+client,train,"#planAns button[data-planans=""missed""]",Skipping today,button,client-new client-active,8,passed,,131,44,0,false,,true
+client,train,#progLine,Your programme: Shred Circuit. Opens the full week.,button,client-new client-active,8,passed,,288,91,0,false,,true
+client,train,"#setupRow button[data-setupedit=""gym""]",Edit equipment,button,client-new client-active,8,passed,,99,44,0,false,,true
+client,train,"#setupRow button[data-setup=""gym""]",Gym,button,client-new client-active,8,passed,,91,44,0,false,,true
+client,train,"#setupRow button[data-setup=""home""]",Home,button,client-new client-active,8,passed,,91,44,0,false,,true
+client,train,"#setupRow button[data-setup=""travel""]",Travel,button,client-new client-active,8,passed,,91,44,0,false,,true
+client,train,#trainMore summary,More training tools,summary,client-new client-active,8,passed,,288,44,0,false,index.html:178,false
+client,train,#progSwitch summary,"Change programmeGym, hybrid, sport or rehab",summary,client-new client-active,8,passed,,254,44,0,false,,true
+client,train,#painLinkBtn,Pain or injury help,button,client-new client-active,8,passed,,119,44,0,false,index.html:279,false
+client,food,#foodLang,Switch language,button,client-new client-active,8,passed,,54,54,0,true,index.html:284,false
+client,food,"#foodCal button[data-calpick=""""]",Pick any day: month and year calendar,button,client-new client-active,8,passed,,112,44,0,false,,true
+client,food,"#foodToday button[data-settargets=""""]",Set my targets,button,client-new client-active,8,passed,,258,57,0,false,,true
+client,food,#foodSearch,"Search, or type the whole meal×",input,client-new client-active,8,passed,,258,47,0,false,index.html:292,false
+client,food,#foodVoice,Say what you ate,button,client-new client-active,8,passed,,81,65,0,false,index.html:293,false
+client,food,#foodScan,Scan barcode,button,client-new client-active,8,passed,,81,65,0,false,index.html:293,false
+client,food,#foodManual,Add by hand,button,client-new client-active,8,passed,,81,65,0,false,index.html:293,false
+client,food,#foodVoiceEnOn,"Voice: English only Listens in English. A food it isn’t sure of asks you first, and nothing is added until you tap Log i",input,client-new client-active,8,passed,,288,59,0,false,index.html:300,false
+client,food,"#planToday button[data-logfood=""""]",+ Log food,button,client-new client-active,8,passed,,69,44,0,false,,true
+client,food,"#foodDayNav button[data-day=""\31 ""]",Day before,button,client-new client-active,8,passed,,44,44,0,false,,true
+client,food,"#foodDayNav button[data-day=""-\31 ""]",Next day,button,client-new client-active,8,passed,,44,44,0,false,,true
+client,food,"#foodLog button[data-addmeal=""Breakfast""]",Add food to breakfast,button,client-new client-active,8,passed,,44,44,0,false,,true
+client,food,"#foodLog button[data-addmeal=""Lunch""]",Add food to lunch,button,client-new client-active,8,passed,,44,44,0,false,,true
+client,food,"#foodLog button[data-addmeal=""Snack""]",Add food to snack,button,client-new client-active,8,passed,,44,44,0,false,,true
+client,food,"#foodLog button[data-addmeal=""Dinner""]",Add food to dinner,button,client-new client-active,8,passed,,44,44,0,false,,true
+client,food,"#foodDaily button[data-water=""-\31 ""]",Remove 250 millilitres,button,client-new client-active,8,passed,,86,44,0,false,,true
+client,food,"#foodDaily button[data-water=""\31 ""]",Add 250 millilitres of water,button,client-new client-active,8,passed,,86,44,0,false,,true
+client,food,"#foodDaily button[data-water=""\32 ""]",Add 500 millilitres of water,button,client-new client-active,8,passed,,87,44,0,false,,true
+client,food,#tagFold summary,"Anything different today?Optional: dawat, fasting, travel…",summary,client-new client-active,8,passed,,250,53,0,false,,true
+client,food,"#foodPlan button[data-settargets=""""]",Set my targets,button,client-new client-active,8,passed,,250,50,0,false,,true
+client,food,#scRoot summary,Check what I takeprivate to this phone,summary,client-new client-active,8,passed,,250,44,0,false,,true
+client,food,#foodMore summary,"Weight, weekly report and targets",summary,client-new client-active,8,passed,,254,44,0,false,index.html:318,false
+client,food,#foodBowls summary,My bowls,summary,client-new client-active,8,passed,,254,44,0,false,,true
+client,food,#foodMemory details > summary,What the app has learned about you,summary,client-new client-active,8,passed,,250,44,0,false,,true
+client,brain,"#brain button[data-back=""""]",Back to Longevity,button,client-new client-active,8,passed,,103,44,0,true,index.html:371,false
+client,brain,#brain div:nth-of-type(2) > button:nth-of-type(1),Help now,button,client-new client-active,8,passed,,105,50,0,true,index.html:378,false
+client,brain,"#brain button[data-go=""calm""]",Peace,button,client-new client-active,8,passed,,83,50,0,true,index.html:379,false
+client,brain,"#brain button[data-go=""reader""]",Quran,button,client-new client-active,8,passed,,83,50,0,true,index.html:380,false
+client,brain,"#brain button[data-mindview=""mental""]",Mental Health,button,client-new client-active,8,passed,,138,44,0,true,index.html:385,false
+client,brain,"#brain button[data-mindview=""brain""]",Brain Optimisation,button,client-new client-active,8,passed,,138,44,0,true,index.html:386,false
+client,brain,#brainCheckGo,Open the brain check,button,client-new,1,passed,,320,57,0,false,index.html:409,false
+client,brain,"#brainMain button[data-brain=""next""]",Start Colour Clash,button,client-new,1,passed,,320,57,0,false,,true
+client,brain,"#brainMain button[data-brain=""quran""]","Quran memoryLearn short surahs and Ayat al-Kursi: listen, fade the words, recite, review.",button,client-new,1,passed,,358,110,0,false,,true
+client,brain,#gamesFold summary,Focus and memory games brain and reflex games,summary,client-new,1,passed,,324,58,0,false,,true
+client,brain,#labFold summary,Reaction and attention lab 6 tasks,summary,client-new,1,passed,,324,44,0,false,,true
+client,brain,#lessonFold summary,Learn your brain 0 of 10 read,summary,client-new,1,passed,,324,44,0,false,,true
+client,brain,#twp-mode,Cue type,select,client-new client-active,8,passed,,148,44,0,true,,true
+client,brain,#twp-go,Start,button,client-new client-active,8,passed,,148,50,0,true,,true
+client,brain,#twp-Left,← Left,button,client-new client-active,8,passed,,148,50,0,true,,true
+client,brain,#twp-Right,Right →,button,client-new client-active,8,passed,,148,50,0,true,,true
+client,reader,"#reader button[data-back=""brain""]",Back to Mind,button,client-new client-active,8,passed,,65,44,0,true,index.html:416,false
+client,reader,#rdSearch,Find a surah,input,client-new client-active,8,passed,,288,47,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:1""]",1Al-FatihaThe Opening · 7 verses · Makkiٱلْفَاتِحَةِ,button,client-new client-active,8,passed,,288,62,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:2""]",2Al-BaqaraThe Cow · 286 verses · Madaniالبَقَرَةِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:3""]",3Aal-i-ImraanThe Family of Imraan · 200 verses · Madaniآلِ عِمۡرَانَ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:4""]",4An-NisaaThe Women · 176 verses · Madaniالنِّسَاءِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:5""]",5Al-MaaidaThe Table · 120 verses · Madaniالمَائـِدَةِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:6""]",6Al-An'aamThe Cattle · 165 verses · Makkiالأَنۡعَامِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:7""]",7Al-A'raafThe Heights · 206 verses · Makkiالأَعۡرَافِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:8""]",8Al-AnfaalThe Spoils of War · 75 verses · Madaniالأَنفَالِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:9""]",9At-TawbaThe Repentance · 129 verses · Madaniالتَّوۡبَةِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:10""]",10YunusJonas · 109 verses · Makkiيُونُسَ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:11""]",11HudHud · 123 verses · Makkiهُودٍ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:12""]",12YusufJoseph · 111 verses · Makkiيُوسُفَ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:13""]",13Ar-Ra'dThe Thunder · 43 verses · Madaniالرَّعۡدِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:14""]",14IbrahimAbraham · 52 verses · Makkiإِبۡرَاهِيمَ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:15""]",15Al-HijrThe Rock · 99 verses · Makkiالحِجۡرِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:16""]",16An-NahlThe Bee · 128 verses · Makkiالنَّحۡلِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:17""]",17Al-IsraaThe Night Journey · 111 verses · Makkiالإِسۡرَاءِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:18""]",18Al-KahfThe Cave · 110 verses · Makkiالكَهۡفِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:19""]",19MaryamMary · 98 verses · Makkiمَرۡيَمَ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:20""]",20Taa-HaaTaa-Haa · 135 verses · Makkiطه,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:21""]",21Al-AnbiyaaThe Prophets · 112 verses · Makkiالأَنبِيَاءِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:22""]",22Al-HajjThe Pilgrimage · 78 verses · Madaniالحَجِّ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:23""]",23Al-MuminoonThe Believers · 118 verses · Makkiالمُؤۡمِنُونَ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:24""]",24An-NoorThe Light · 64 verses · Madaniالنُّورِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:25""]",25Al-FurqaanThe Criterion · 77 verses · Makkiالفُرۡقَانِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:26""]",26Ash-Shu'araaThe Poets · 227 verses · Makkiالشُّعَرَاءِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:27""]",27An-NamlThe Ant · 93 verses · Makkiالنَّمۡلِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:28""]",28Al-QasasThe Stories · 88 verses · Makkiالقَصَصِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:29""]",29Al-AnkabootThe Spider · 69 verses · Makkiالعَنكَبُوتِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:30""]",30Ar-RoomThe Romans · 60 verses · Makkiالرُّومِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:31""]",31LuqmanLuqman · 34 verses · Makkiلُقۡمَانَ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:32""]",32As-SajdaThe Prostration · 30 verses · Makkiالسَّجۡدَةِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:33""]",33Al-AhzaabThe Clans · 73 verses · Madaniالأَحۡزَابِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:34""]",34SabaSheba · 54 verses · Makkiسَبَإٍ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:35""]",35FaatirThe Originator · 45 verses · Makkiفَاطِرٍ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:36""]",36YaseenYaseen · 83 verses · Makkiيسٓ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:37""]",37As-SaaffaatThose drawn up in Ranks · 182 verses · Makkiالصَّافَّاتِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:38""]",38SaadThe letter Saad · 88 verses · Makkiصٓ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:39""]",39Az-ZumarThe Groups · 75 verses · Makkiالزُّمَرِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:40""]",40GhafirThe Forgiver · 85 verses · Makkiغَافِرٍ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:41""]",41FussilatExplained in detail · 54 verses · Makkiفُصِّلَتۡ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:42""]",42Ash-ShuraConsultation · 53 verses · Makkiالشُّورَىٰ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:43""]",43Az-ZukhrufOrnaments of gold · 89 verses · Makkiالزُّخۡرُفِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:44""]",44Ad-DukhaanThe Smoke · 59 verses · Makkiالدُّخَانِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:45""]",45Al-JaathiyaCrouching · 37 verses · Makkiالجَاثِيَةِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:46""]",46Al-AhqafThe Dunes · 35 verses · Makkiالأَحۡقَافِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:47""]",47MuhammadMuhammad · 38 verses · Madaniمُحَمَّدٍ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:48""]",48Al-FathThe Victory · 29 verses · Madaniالفَتۡحِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:49""]",49Al-HujuraatThe Inner Apartments · 18 verses · Madaniالحُجُرَاتِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:50""]",50QaafThe letter Qaaf · 45 verses · Makkiقٓ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:51""]",51Adh-DhaariyatThe Winnowing Winds · 60 verses · Makkiالذَّارِيَاتِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:52""]",52At-TurThe Mount · 49 verses · Makkiالطُّورِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:53""]",53An-NajmThe Star · 62 verses · Makkiالنَّجۡمِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:54""]",54Al-QamarThe Moon · 55 verses · Makkiالقَمَرِ,button,client-new client-active,8,passed,,288,63,0,true,,true
+client,reader,"#rdList button[data-rd=""open\:55""]",55Ar-RahmaanThe Beneficent · 78 verses · Madaniالرَّحۡمَٰن,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:56""]",56Al-WaaqiaThe Inevitable · 96 verses · Makkiالوَاقِعَةِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:57""]",57Al-HadidThe Iron · 29 verses · Madaniالحَدِيدِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:58""]",58Al-MujaadilaThe Pleading Woman · 22 verses · Madaniالمُجَادلَةِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:59""]",59Al-HashrThe Exile · 24 verses · Madaniالحَشۡرِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:60""]",60Al-MumtahanaShe that is to be examined · 13 verses · Madaniالمُمۡتَحنَةِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:61""]",61As-SaffThe Ranks · 14 verses · Madaniالصَّفِّ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:62""]",62Al-Jumu'aFriday · 11 verses · Madaniالجُمُعَةِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:63""]",63Al-MunaafiqoonThe Hypocrites · 11 verses · Madaniالمُنَافِقُونَ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:64""]",64At-TaghaabunMutual Disillusion · 18 verses · Madaniالتَّغَابُنِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:65""]",65At-TalaaqDivorce · 12 verses · Madaniالطَّلَاقِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:66""]",66At-TahrimThe Prohibition · 12 verses · Madaniالتَّحۡرِيمِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:67""]",67Al-MulkThe Sovereignty · 30 verses · Makkiالمُلۡكِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:68""]",68Al-QalamThe Pen · 52 verses · Makkiالقَلَمِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:69""]",69Al-HaaqqaThe Reality · 52 verses · Makkiالحَاقَّةِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:70""]",70Al-Ma'aarijThe Ascending Stairways · 44 verses · Makkiالمَعَارِجِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:71""]",71NoohNoah · 28 verses · Makkiنُوحٍ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:72""]",72Al-JinnThe Jinn · 28 verses · Makkiالجِنِّ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:73""]",73Al-MuzzammilThe Enshrouded One · 20 verses · Makkiالمُزَّمِّلِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:74""]",74Al-MuddaththirThe Cloaked One · 56 verses · Makkiالمُدَّثِّرِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:75""]",75Al-QiyaamaThe Resurrection · 40 verses · Makkiالقِيَامَةِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:76""]",76Al-InsaanMan · 31 verses · Madaniالإِنسَانِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:77""]",77Al-MursalaatThe Emissaries · 50 verses · Makkiالمُرۡسَلَاتِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:78""]",78An-NabaThe Announcement · 40 verses · Makkiالنَّبَإِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:79""]",79An-Naazi'aatThose who drag forth · 46 verses · Makkiالنَّازِعَاتِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:80""]",80AbasaHe frowned · 42 verses · Makkiعَبَسَ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:81""]",81At-TakwirThe Overthrowing · 29 verses · Makkiالتَّكۡوِيرِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:82""]",82Al-InfitaarThe Cleaving · 19 verses · Makkiالانفِطَارِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:83""]",83Al-MutaffifinDefrauding · 36 verses · Makkiالمُطَفِّفِينَ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:84""]",84Al-InshiqaaqThe Splitting Open · 25 verses · Makkiالانشِقَاقِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:85""]",85Al-BuroojThe Constellations · 22 verses · Makkiالبُرُوجِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:86""]",86At-TaariqThe Morning Star · 17 verses · Makkiالطَّارِقِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:87""]",87Al-A'laaThe Most High · 19 verses · Makkiالأَعۡلَىٰ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:88""]",88Al-GhaashiyaThe Overwhelming · 26 verses · Makkiالغَاشِيَةِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:89""]",89Al-FajrThe Dawn · 30 verses · Makkiالفَجۡرِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:90""]",90Al-BaladThe City · 20 verses · Makkiالبَلَدِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:91""]",91Ash-ShamsThe Sun · 15 verses · Makkiالشَّمۡسِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:92""]",92Al-LailThe Night · 21 verses · Makkiاللَّيۡلِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:93""]",93Ad-DuhaThe Morning Hours · 11 verses · Makkiالضُّحَىٰ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:94""]",94Ash-SharhThe Consolation · 8 verses · Makkiالشَّرۡحِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:95""]",95At-TinThe Fig · 8 verses · Makkiالتِّينِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:96""]",96Al-AlaqThe Clot · 19 verses · Makkiالعَلَقِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:97""]","97Al-QadrThe Power, Fate · 5 verses · Makkiالقَدۡرِ",button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:98""]",98Al-BayyinaThe Evidence · 8 verses · Madaniالبَيِّنَةِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:99""]",99Az-ZalzalahThe Earthquake · 8 verses · Madaniالزَّلۡزَلَةِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:100""]",100Al-'AdiyatThe Chargers · 11 verses · Makkiالعَادِيَاتِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:101""]",101Al-Qari'ahThe Calamity · 11 verses · Makkiالقَارِعَةِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:102""]",102At-TakathurCompetition · 8 verses · Makkiالتَّكَاثُرِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:103""]","103Al-AsrThe Declining Day, Epoch · 3 verses · Makkiالعَصۡرِ",button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:104""]",104Al-HumazaThe Traducer · 9 verses · Makkiالهُمَزَةِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:105""]",105Al-FilThe Elephant · 5 verses · Makkiالفِيلِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:106""]",106QurayshQuraysh · 4 verses · Makkiقُرَيۡشٍ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:107""]",107Al-Ma'unAlmsgiving · 7 verses · Makkiالمَاعُونِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:108""]",108Al-KawtharAbundance · 3 verses · Makkiالكَوۡثَرِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:109""]",109Al-KafirunThe Disbelievers · 6 verses · Makkiالكَافِرُونَ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:110""]",110An-NasrDivine Support · 3 verses · Madaniالنَّصۡرِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:111""]",111Al-MasadThe Palm Fibre · 5 verses · Makkiالمَسَدِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:112""]",112Al-IkhlasSincerity · 4 verses · Makkiالإِخۡلَاصِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:113""]",113Al-FalaqThe Dawn · 5 verses · Makkiالفَلَقِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,reader,"#rdList button[data-rd=""open\:114""]",114An-NasMankind · 6 verses · Makkiالنَّاسِ,button,client-new client-active,8,passed,,288,63,0,false,,true
+client,quran,"#quran button[data-back=""brain""]",Back to Quran,button,client-new client-active,8,passed,,74,44,0,true,index.html:423,false
+client,quran,"#quranMain button[data-brain=""set\:s1""]",1Al-Fatiha ٱلْفَاتِحَةِThe Opening · 7 verses,button,client-new client-active,8,passed,,288,68,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:s112""]",112Al-Ikhlas الإِخۡلَاصِSincerity · 4 verses,button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:s113""]",113Al-Falaq الفَلَقِThe Dawn · 5 verses,button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:s114""]",114An-Nas النَّاسِMankind · 6 verses,button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:s103""]","103Al-Asr العَصۡرِThe Declining Day, Epoch · 3 verses",button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:s108""]",108Al-Kawthar الكَوۡثَرِAbundance · 3 verses,button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:s110""]",110An-Nasr النَّصۡرِDivine Support · 3 verses,button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:s109""]",109Al-Kafirun الكَافِرُونَThe Disbelievers · 6 verses,button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:s111""]",111Al-Masad المَسَدِThe Palm Fibre · 5 verses,button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:s106""]",106Quraysh قُرَيۡشٍQuraysh · 4 verses,button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:s105""]",105Al-Fil الفِيلِThe Elephant · 5 verses,button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:s107""]",107Al-Ma'un المَاعُونِAlmsgiving · 7 verses,button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:s102""]",102At-Takathur التَّكَاثُرِCompetition · 8 verses,button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:s101""]",101Al-Qari'ah القَارِعَةِThe Calamity · 11 verses,button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:s100""]",100Al-'Adiyat العَادِيَاتِThe Chargers · 11 verses,button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:s99""]",99Az-Zalzalah الزَّلۡزَلَةِThe Earthquake · 8 verses,button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:s97""]","97Al-Qadr القَدۡرِThe Power, Fate · 5 verses",button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:s104""]",104Al-Humaza الهُمَزَةِThe Traducer · 9 verses,button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:s95""]",95At-Tin التِّينِThe Fig · 8 verses,button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:s94""]",94Ash-Sharh الشَّرۡحِThe Consolation · 8 verses,button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:s93""]",93Ad-Duha الضُّحَىٰThe Morning Hours · 11 verses,button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:kursi""]",2:255Ayat al-Kursi The Throne Verse · 1 verse,button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""set\:baqarah-end""]",2:285End of Al-Baqarah The last two verses · 2 verses,button,client-new client-active,8,passed,,288,69,0,true,,true
+client,quran,"#quranMain button[data-brain=""reader""]",Read the full QuranAll 114 surahs with translation and recitation. Memorise any surah from there.,button,client-new client-active,8,passed,,288,110,0,true,,true
+client,quran,#quranMain details > summary,How the review schedule works,summary,client-new client-active,8,passed,,250,24,6,true,,true
+client,report,"#report button[data-back=""progress""]",Back to Quran memory,button,client-new client-active,8,passed,,142,44,0,true,index.html:437,false
+client,report,"#report button[data-rweek=""last""]",Last week,button,client-new client-active,8,passed,,90,36,7,true,index.html:439,false
+client,report,"#report button[data-rweek=""this""]",This week so far,button,client-new client-active,8,passed,,129,36,7,true,index.html:439,false
+client,report,"#rpBody button[data-go=""board""]",See the board,button,client-new client-active,8,passed,,90,32,8,true,index.html:1006,false
+client,board,"#board button[data-back=""progress""]",Back to Week in review,button,client-new client-active,8,passed,,142,44,0,true,index.html:445,false
+client,board,"#board button[data-brange=""month""]",This month · prizes,button,client-new client-active,8,passed,,148,36,7,true,index.html:451,false
+client,board,"#board button[data-brange=""week""]",This week,button,client-new client-active,8,passed,,90,36,7,true,index.html:451,false
+client,board,#board details > summary,Privacy and your name on the board,summary,client-new client-active,8,passed,,250,24,6,true,index.html:455,false
+client,hybrid,"#hybrid button[data-back=""train""]",Back to Leaderboard,button,client-new client-active,8,passed,,126,44,0,true,index.html:469,false
+client,hybrid,"#hyTabs button[data-hyview=""week""]",Week,button,client-new client-active,8,passed,,67,40,6,true,,true
+client,hybrid,"#hyTabs button[data-hyview=""record""]",Record,button,client-new client-active,8,passed,,77,40,6,true,,true
+client,hybrid,"#hyTabs button[data-hyview=""runs""]",Runs,button,client-new client-active,8,passed,,63,40,6,true,,true
+client,hybrid,"#hyTabs button[data-hyview=""progress""]",Progress,button,client-new client-active,8,passed,,90,40,6,true,,true
+client,hybrid,"#hyTabs button[data-hyview=""segments""]",Segments,button,client-new client-active,8,passed,,97,40,6,true,,true
+client,hybrid,"#hyTabs button[data-hyview=""routes""]",Routes,button,client-new client-active,8,passed,,76,40,6,true,,true
+client,hybrid,"#hyTabs button[data-hyview=""heat""]",Heatmap,button,client-new client-active,8,passed,,90,40,6,true,,true
+client,hybrid,"#hyTabs button[data-hyview=""social""]",Social,button,client-new client-active,8,passed,,70,40,6,true,,true
+client,hybrid,"#hyTabs button[data-hyview=""privacy""]",Privacy,button,client-new client-active,8,passed,,79,40,6,true,,true
+client,hybrid,#hyRunGoal,Running goal,select,client-new client-active,8,passed,,147,68,0,true,,true
+client,hybrid,#hyRunDays,Runs a week,select,client-new client-active,8,passed,,147,68,0,true,,true
+client,hybrid,"#hySetup button[data-hyside=""gym""]",+ Gym,button,client-new client-active,8,passed,,73,40,6,true,,true
+client,hybrid,"#hySetup button[data-hyside=""sport""]",+ Sport,button,client-new client-active,8,passed,,79,40,6,true,,true
+client,hybrid,#hyGymGoal,Gym goal,select,client-new client-active,8,passed,,147,68,0,true,,true
+client,hybrid,#hyGymDays,Gym days a week,select,client-new client-active,8,passed,,147,68,0,true,,true
+client,hybrid,#hyPriority,What comes first,select,client-new client-active,8,passed,,250,68,0,true,,true
+client,hybrid,#hySave,Make my week,button,client-new client-active,8,passed,,250,57,0,true,,true
+client,perflab,"#perflab button[data-back=""train""]",Back to Hybrid,button,client-new client-active,8,passed,,79,44,0,true,index.html:476,false
+client,perflab,#pfAgree,I agree,button,client-new client-active,8,passed,,250,57,0,true,,true
+client,lab,"#lab button[data-back=""train""]",Back to Performance Lab,button,client-new client-active,8,passed,,160,44,0,true,index.html:482,false
+client,lab,"#labDeepLink button[data-go=""perflab""]",Open Deep analysis,button,client-new client-active,8,passed,,250,50,0,true,index.html:250,false
+client,lab,#lab details > summary,How to film (2 minutes),summary,client-new client-active,8,passed,,250,24,7,true,index.html:484,false
+client,lab,#labBoardLink,Print board (A4),a,client-new client-active,8,passed,,66,16,8,true,index.html:492,false
+client,lab,#labName,Athlete,input,client-new client-active,8,passed,,147,71,0,true,index.html:502,false
+client,lab,#labHeight,Height (cm),input,client-new client-active,8,passed,,147,71,0,true,index.html:502,false
+client,lab,#labPreset,Movement,select,client-new client-active,8,passed,,147,68,0,true,index.html:503,false
+client,lab,#labCamSideR,"Side, athlete's right",input,client-new client-active,8,passed,,250,77,0,true,index.html:505,false
+client,lab,#labCamFront,Front,input,client-new client-active,8,passed,,250,77,0,true,index.html:506,false
+client,lab,#labCamSideL,"Side, athlete's left (optional)",input,client-new client-active,8,passed,,250,77,0,true,index.html:507,false
+client,lab,#labCamBack,Back (optional),input,client-new client-active,8,passed,,250,77,0,true,index.html:508,false
+client,lab,#labFast,Faster analysis (a little less precise),input,client-new client-active,8,passed,,250,24,6,true,index.html:512,false
+client,lab,#labDemo,Try the demo,button,client-new client-active,8,passed,,148,50,0,true,index.html:513,false
+client,lab,#labGo,Analyse in 3D,button,client-new client-active,8,passed,,148,57,0,true,index.html:513,false
+client,skin,"#skin button[data-back=""longevity""]",Back to Biomechanics Lab,button,client-new client-active,8,passed,,168,44,0,true,index.html:534,false
+client,skin,#lgSkinCheck,Scan face,button,client-new client-active,8,passed,,250,57,0,true,,true
+client,skin,"#skPhotoCheck button[data-go=""skinroutine""]",Your routine ›,button,client-new client-active,8,passed,,89,32,8,true,,true
+client,skin,#skPhotoCheck div:nth-of-type(2) > button:nth-of-type(2),History and skin type ›,button,client-new client-active,8,passed,,148,32,8,true,,true
+client,skin,"#skRoutine input[data-skstep=""am\|Cleanse""]",Cleanse,input,client-new client-active,8,passed,,250,24,8,true,,true
+client,skin,"#skRoutine input[data-skstep=""am\|Moisturise""]",Moisturise,input,client-new client-active,8,passed,,250,24,8,true,,true
+client,skin,"#skRoutine input[data-skstep=""am\|Sunscreen\ \(SPF\ 30\+\)""]",Sunscreen (SPF 30+),input,client-new client-active,8,passed,,250,24,8,true,,true
+client,skin,"#skRoutine input[data-skstep=""pm\|Cleanse""]",Cleanse,input,client-new client-active,8,passed,,250,24,8,true,,true
+client,skin,"#skRoutine input[data-skstep=""pm\|Moisturise""]",Moisturise,input,client-new client-active,8,passed,,250,24,8,true,,true
+client,skin,#srStart,Make it yours: 5 quick questions,button,client-new client-active,8,passed,,250,49,0,true,,true
+client,skin,#skinMore summary,More for your skin,summary,client-new client-active,8,passed,,286,55,0,true,index.html:1687,false
+client,skinroutine,"#skinroutine button[data-back=""skin""]",Back to Skin,button,client-new client-active,8,passed,,61,44,0,true,index.html:544,false
+client,skinroutine,"#srQs button[data-srq=""type\|oily""]",Oily: shiny most of the day,button,client-new client-active,8,passed,,191,40,7,true,,true
+client,skinroutine,"#srQs button[data-srq=""type\|dry""]",Dry: tight or flaky,button,client-new client-active,8,passed,,135,40,7,true,,true
+client,skinroutine,"#srQs button[data-srq=""type\|combination""]","Combination: oily T-zone, normal or dry cheeks",button,client-new client-active,8,passed,,250,40,2,true,,true
+client,skinroutine,"#srQs button[data-srq=""type\|normal""]",Normal: rarely oily or dry,button,client-new client-active,8,passed,,181,40,7,true,,true
+client,skinroutine,"#srQs button[data-srq=""sensitive\|yes""]","Yes, often",button,client-new client-active,8,passed,,89,40,7,true,,true
+client,skinroutine,"#srQs button[data-srq=""sensitive\|no""]","No, rarely",button,client-new client-active,8,passed,,87,40,7,true,,true
+client,skinroutine,"#srQs button[data-srq=""concerns\|breakouts""]",Breakouts,button,client-new client-active,8,passed,,89,40,7,true,,true
+client,skinroutine,"#srQs button[data-srq=""concerns\|pigment""]",Pigmentation (dark spots or patches),button,client-new client-active,8,passed,,250,40,5,true,,true
+client,skinroutine,"#srQs button[data-srq=""concerns\|redness""]",Redness,button,client-new client-active,8,passed,,79,40,7,true,,true
+client,skinroutine,"#srQs button[data-srq=""concerns\|lines""]",Early lines,button,client-new client-active,8,passed,,90,40,7,true,,true
+client,skinroutine,"#srQs button[data-srq=""concerns\|dullness""]",Dullness,button,client-new client-active,8,passed,,79,40,7,true,,true
+client,skinroutine,"#srQs button[data-srq=""concerns\|pores""]",Large-looking pores,button,client-new client-active,8,passed,,152,40,7,true,,true
+client,skinroutine,"#srQs button[data-srq=""concerns\|none""]",Just the basics,button,client-new client-active,8,passed,,120,40,7,true,,true
+client,skinroutine,"#srQs button[data-srq=""preg\|no""]",No,button,client-new client-active,8,passed,,43,40,7,true,,true
+client,skinroutine,"#srQs button[data-srq=""preg\|pregnant""]",Pregnant,button,client-new client-active,8,passed,,83,40,7,true,,true
+client,skinroutine,"#srQs button[data-srq=""preg\|trying""]",Trying to get pregnant,button,client-new client-active,8,passed,,165,40,7,true,,true
+client,skinroutine,"#srQs button[data-srq=""preg\|breastfeeding""]",Breastfeeding,button,client-new client-active,8,passed,,114,40,7,true,,true
+client,skinroutine,"#srQs button[data-srq=""rx\|none""]",No,button,client-new client-active,8,passed,,43,40,7,true,,true
+client,skinroutine,"#srQs button[data-srq=""rx\|retinoid""]",A retinoid cream or gel (such as tretinoin),button,client-new client-active,8,passed,,250,40,5,true,,true
+client,skinroutine,"#srQs button[data-srq=""rx\|cream""]",Another cream or gel for spots or patches,button,client-new client-active,8,passed,,250,40,5,true,,true
+client,skinroutine,"#srQs button[data-srq=""rx\|tablets""]",Tablets for my skin,button,client-new client-active,8,passed,,144,40,7,true,,true
+client,skinroutine,"#srQs button[data-go=""skincheck""]",Take the skin check and its questions,button,client-new client-active,8,passed,,242,32,6,true,,true
+client,skinroutine,#srSave,Build my routine,button,client-new client-active,8,passed,,250,57,0,true,,true
+client,skinroutine,#srAddBox summary,Add a product,summary,client-new client-active,8,passed,,92,32,8,true,,true
+client,skinroutine,#srName,Product name,input,client-new client-active,8,passed,,250,29,7,true,,true
+client,skinroutine,#srWhen,When you use it,select,client-new client-active,8,passed,,250,22,8,true,,true
+client,skinroutine,#srText,Ingredients,textarea,client-new client-active,8,passed,,250,60,0,true,,true
+client,skinroutine,#srAdd,Add and check,button,client-new client-active,8,passed,,250,50,0,true,,true
+client,skinroutine,#srDoctorFold summary,When to see a doctor,summary,client-new client-active,8,passed,,250,24,7,true,,true
+client,skincheck,"#skincheck button[data-back=""skin""]",Back to Skin routine,button,client-new client-active,8,passed,,120,44,0,true,index.html:555,false
+client,skincheck,#scStart,Scan face,button,client-new client-active,8,passed,,250,57,0,true,,true
+client,skincheck,"#scIntro button[data-sc=""back""]",Use the back camera,button,client-new client-active,8,passed,,136,32,8,true,,true
+client,skincheck,"#scIntro button[data-go=""skinroutine""]",Routine,button,client-new client-active,8,passed,,50,32,8,true,,true
+client,skincheck,"#scIntro button[data-sc=""history""]",History,button,client-new client-active,8,passed,,48,32,8,true,,true
+client,skincheck,#scQuizBox summary,Questions,summary,client-new client-active,8,passed,,66,32,8,true,,true
+client,skincheck,"#scQuizBox button[data-quiz=""feel\|tight""]",Tight or dry,button,client-new client-active,8,passed,,99,40,7,true,,true
+client,skincheck,"#scQuizBox button[data-quiz=""feel\|fine""]",Comfortable,button,client-new client-active,8,passed,,104,40,7,true,,true
+client,skincheck,"#scQuizBox button[data-quiz=""feel\|tzone""]",Oily on forehead and nose only,button,client-new client-active,8,passed,,218,40,7,true,,true
+client,skincheck,"#scQuizBox button[data-quiz=""feel\|all""]",Oily all over,button,client-new client-active,8,passed,,99,40,7,true,,true
+client,skincheck,"#scQuizBox button[data-quiz=""flaky\|often""]",Often,button,client-new client-active,8,passed,,61,40,7,true,,true
+client,skincheck,"#scQuizBox button[data-quiz=""flaky\|sometimes""]",Sometimes,button,client-new client-active,8,passed,,96,40,7,true,,true
+client,skincheck,"#scQuizBox button[data-quiz=""flaky\|rarely""]",Rarely or never,button,client-new client-active,8,passed,,120,40,7,true,,true
+client,skincheck,"#scQuizBox button[data-quiz=""shine\|no""]",No,button,client-new client-active,8,passed,,43,40,7,true,,true
+client,skincheck,"#scQuizBox button[data-quiz=""shine\|tzone""]",Forehead and nose only,button,client-new client-active,8,passed,,174,40,7,true,,true
+client,skincheck,"#scQuizBox button[data-quiz=""shine\|all""]",All over,button,client-new client-active,8,passed,,73,40,7,true,,true
+client,skincheck,"#scQuizBox button[data-quiz=""pores\|barely""]",Barely,button,client-new client-active,8,passed,,66,40,7,true,,true
+client,skincheck,"#scQuizBox button[data-quiz=""pores\|nose""]",On my nose,button,client-new client-active,8,passed,,99,40,7,true,,true
+client,skincheck,"#scQuizBox button[data-quiz=""pores\|cheeks""]",On my nose and cheeks,button,client-new client-active,8,passed,,173,40,7,true,,true
+client,skincheck,"#scQuizBox button[data-quiz=""react\|often""]",Often,button,client-new client-active,8,passed,,61,40,7,true,,true
+client,skincheck,"#scQuizBox button[data-quiz=""react\|sometimes""]",Sometimes,button,client-new client-active,8,passed,,96,40,7,true,,true
+client,skincheck,"#scQuizBox button[data-quiz=""react\|rarely""]",Rarely or never,button,client-new client-active,8,passed,,120,40,7,true,,true
+client,skincheck,"#scQuizBox button[data-sc=""quizSave""]",See my suggested type,button,client-new client-active,8,passed,,250,57,0,true,,true
+client,skincheck,#scRecs div:nth-of-type(2) > article:nth-of-type(1) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,skincheck,#scRecs div:nth-of-type(2) > article:nth-of-type(2) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,skincheck,#scRecs div:nth-of-type(2) > article:nth-of-type(3) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,skincheck,#scxPlan section:nth-of-type(1) > div:nth-of-type(2) > article > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,skincheck,#scxPlan section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(1) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,skincheck,#scxPlan section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(2) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,skincheck,#scxPlan section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(3) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,skincheck,#scxPlan section:nth-of-type(3) > div:nth-of-type(2) > article > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,skincheck,"#scWorry input[data-worry=""lumps""]","Painful, deep lumps under the skin",input,client-new client-active,8,passed,,250,24,6,true,,true
+client,skincheck,"#scWorry input[data-worry=""scars""]",Spots that leave scars or marks,input,client-new client-active,8,passed,,250,24,6,true,,true
+client,skincheck,"#scWorry input[data-worry=""sudden""]",A sudden change in your skin,input,client-new client-active,8,passed,,250,24,7,true,,true
+client,skincheck,"#scWorry input[data-worry=""mole""]","A mole or spot that changed size, shape or colour, itches or bleeds",input,client-new client-active,8,passed,,250,41,6,true,,true
+client,skincheck,"#scWorry input[data-worry=""hormonal""]",Breakouts together with irregular periods or more hair on the face or body than usual,input,client-new client-active,8,passed,,250,41,5,true,,true
+client,skincheck,"#scIngPrefs button[data-pref=""itchy""]","Gets dry, itchy patches",button,client-new client-active,8,passed,,170,40,7,true,,true
+client,skincheck,"#scIngPrefs button[data-pref=""darkMarks""]",Marks stay a long time,button,client-new client-active,8,passed,,166,40,7,true,,true
+client,skincheck,"#scIngPrefs button[data-pref=""halal""]",Check halal,button,client-new client-active,8,passed,,98,40,7,true,,true
+client,skincheck,#scIngText,Ingredient list,textarea,client-new client-active,8,passed,,250,78,0,true,,true
+client,skincheck,"#scIngr button[data-sc=""ingCheck""]",Check,button,client-new client-active,8,passed,,250,50,0,true,,true
+client,skincheck,#scHistory details > summary,What a scan can and cannot see,summary,client-new client-active,8,passed,,208,32,7,true,,true
+client,braincheck,"#braincheck button[data-back=""brain""]",Back to Skin check,button,client-new client-active,8,passed,,111,44,0,true,index.html:573,false
+client,braincheck,#braincheck div:nth-of-type(1) > button,Help now,button,client-new client-active,8,passed,,68,44,0,true,index.html:575,false
+client,braincheck,"#bcCheckIn button[data-bcform=""phq4""]",Start the weekly mood check,button,client-new client-active,8,passed,,250,57,0,true,,true
+client,braincheck,"#bcCheckIn button[data-bctask=""span""]",Sequence memory · 2 min,button,client-new client-active,8,passed,,225,50,0,true,,true
+client,braincheck,"#bcCheckIn button[data-bctask=""symbol""]",Symbol match · 1 min,button,client-new client-active,8,passed,,192,50,0,true,,true
+client,braincheck,"#bcForm button[data-bcform=""phq4""]",Quick check (4 questions),button,client-new client-active,8,passed,,204,40,6,true,,true
+client,braincheck,"#bcForm button[data-bcform=""phq9""]",Mood (9 questions),button,client-new client-active,8,passed,,160,40,6,true,,true
+client,braincheck,"#bcForm button[data-bcform=""gad7""]",Worry (7 questions),button,client-new client-active,8,passed,,162,40,6,true,,true
+client,braincheck,#bcForm div:nth-of-type(3) > div > button:nth-of-type(1),Not at all,button,client-new client-active,8,passed,,89,40,6,true,,true
+client,braincheck,#bcForm div:nth-of-type(3) > div > button:nth-of-type(2),Several days,button,client-new client-active,8,passed,,114,40,6,true,,true
+client,braincheck,#bcForm div:nth-of-type(3) > div > button:nth-of-type(3),More than half the days,button,client-new client-active,8,passed,,186,40,6,true,,true
+client,braincheck,#bcForm div:nth-of-type(3) > div > button:nth-of-type(4),Nearly every day,button,client-new client-active,8,passed,,141,40,6,true,,true
+client,braincheck,#bcForm div:nth-of-type(4) > div > button:nth-of-type(1),Not at all,button,client-new client-active,8,passed,,89,40,6,true,,true
+client,braincheck,#bcForm div:nth-of-type(4) > div > button:nth-of-type(2),Several days,button,client-new client-active,8,passed,,114,40,6,true,,true
+client,braincheck,#bcForm div:nth-of-type(4) > div > button:nth-of-type(3),More than half the days,button,client-new client-active,8,passed,,186,40,6,true,,true
+client,braincheck,#bcForm div:nth-of-type(4) > div > button:nth-of-type(4),Nearly every day,button,client-new client-active,8,passed,,141,40,6,true,,true
+client,braincheck,#bcForm div:nth-of-type(5) > div > button:nth-of-type(1),Not at all,button,client-new client-active,8,passed,,89,40,6,true,,true
+client,braincheck,#bcForm div:nth-of-type(5) > div > button:nth-of-type(2),Several days,button,client-new client-active,8,passed,,114,40,6,true,,true
+client,braincheck,#bcForm div:nth-of-type(5) > div > button:nth-of-type(3),More than half the days,button,client-new client-active,8,passed,,186,40,6,true,,true
+client,braincheck,#bcForm div:nth-of-type(5) > div > button:nth-of-type(4),Nearly every day,button,client-new client-active,8,passed,,141,40,6,true,,true
+client,braincheck,#bcForm div:nth-of-type(6) > div > button:nth-of-type(1),Not at all,button,client-new client-active,8,passed,,89,40,6,true,,true
+client,braincheck,#bcForm div:nth-of-type(6) > div > button:nth-of-type(2),Several days,button,client-new client-active,8,passed,,114,40,6,true,,true
+client,braincheck,#bcForm div:nth-of-type(6) > div > button:nth-of-type(3),More than half the days,button,client-new client-active,8,passed,,186,40,6,true,,true
+client,braincheck,#bcForm div:nth-of-type(6) > div > button:nth-of-type(4),Nearly every day,button,client-new client-active,8,passed,,141,40,6,true,,true
+client,braincheck,"#bcForm button[data-bcsave=""""]",See my result,button,client-new client-active,8,passed,,250,57,0,false,,true
+client,braincheck,"#bcForm button[data-go=""help""]",Help now,button,client-new client-active,8,passed,,68,44,0,true,index.html:575,false
+client,braincheck,#bcPlan section:nth-of-type(1) > div:nth-of-type(2) > article > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,braincheck,#bcPlan section:nth-of-type(2) > div:nth-of-type(2) > article > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,braincheck,#bcPlan section:nth-of-type(3) > div:nth-of-type(2) > article:nth-of-type(1) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,braincheck,#bcPlan section:nth-of-type(3) > div:nth-of-type(2) > article:nth-of-type(2) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,braincheck,#bcPlan section:nth-of-type(3) > div:nth-of-type(2) > article:nth-of-type(3) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,braincheck,#bcPlan section:nth-of-type(4) > div:nth-of-type(2) > article:nth-of-type(1) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,braincheck,#bcPlan section:nth-of-type(4) > div:nth-of-type(2) > article:nth-of-type(2) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,senses,"#senses button[data-back=""longevity""]",Back to Brain and mood check,button,client-new client-active,8,passed,,198,44,0,true,index.html:583,false
+client,senses,#seCheck div:nth-of-type(1) > div:nth-of-type(1) > div > button:nth-of-type(1),Yes,button,client-new client-active,8,passed,,54,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(1) > div:nth-of-type(1) > div > button:nth-of-type(2),No,button,client-new client-active,8,passed,,49,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(1) > div:nth-of-type(2) > div > button:nth-of-type(1),Yes,button,client-new client-active,8,passed,,54,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(1) > div:nth-of-type(2) > div > button:nth-of-type(2),No,button,client-new client-active,8,passed,,49,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(1) > div:nth-of-type(3) > div > button:nth-of-type(1),Yes,button,client-new client-active,8,passed,,54,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(1) > div:nth-of-type(3) > div > button:nth-of-type(2),No,button,client-new client-active,8,passed,,49,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(2) > div:nth-of-type(1) > div > button:nth-of-type(1),Yes,button,client-new client-active,8,passed,,54,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(2) > div:nth-of-type(1) > div > button:nth-of-type(2),No,button,client-new client-active,8,passed,,49,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(2) > div:nth-of-type(2) > div > button:nth-of-type(1),Yes,button,client-new client-active,8,passed,,54,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(2) > div:nth-of-type(2) > div > button:nth-of-type(2),No,button,client-new client-active,8,passed,,49,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(2) > div:nth-of-type(3) > div > button:nth-of-type(1),Yes,button,client-new client-active,8,passed,,54,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(2) > div:nth-of-type(3) > div > button:nth-of-type(2),No,button,client-new client-active,8,passed,,49,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(2) > div:nth-of-type(4) > div > button:nth-of-type(1),Yes,button,client-new client-active,8,passed,,54,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(2) > div:nth-of-type(4) > div > button:nth-of-type(2),No,button,client-new client-active,8,passed,,49,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(2) > div:nth-of-type(5) > div > button:nth-of-type(1),Yes,button,client-new client-active,8,passed,,54,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(2) > div:nth-of-type(5) > div > button:nth-of-type(2),No,button,client-new client-active,8,passed,,49,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(3) > div:nth-of-type(1) > div > button:nth-of-type(1),Yes,button,client-new client-active,8,passed,,54,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(3) > div:nth-of-type(1) > div > button:nth-of-type(2),No,button,client-new client-active,8,passed,,49,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(3) > div:nth-of-type(2) > div > button:nth-of-type(1),Yes,button,client-new client-active,8,passed,,54,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(3) > div:nth-of-type(2) > div > button:nth-of-type(2),No,button,client-new client-active,8,passed,,49,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(3) > div:nth-of-type(3) > div > button:nth-of-type(1),Yes,button,client-new client-active,8,passed,,54,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(3) > div:nth-of-type(3) > div > button:nth-of-type(2),No,button,client-new client-active,8,passed,,49,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(3) > div:nth-of-type(4) > div > button:nth-of-type(1),Yes,button,client-new client-active,8,passed,,54,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(3) > div:nth-of-type(4) > div > button:nth-of-type(2),No,button,client-new client-active,8,passed,,49,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(4) > div:nth-of-type(1) > div > button:nth-of-type(1),Yes,button,client-new client-active,8,passed,,54,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(4) > div:nth-of-type(1) > div > button:nth-of-type(2),No,button,client-new client-active,8,passed,,49,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(4) > div:nth-of-type(2) > div > button:nth-of-type(1),Yes,button,client-new client-active,8,passed,,54,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(4) > div:nth-of-type(2) > div > button:nth-of-type(2),No,button,client-new client-active,8,passed,,49,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(4) > div:nth-of-type(3) > div > button:nth-of-type(1),Yes,button,client-new client-active,8,passed,,54,40,6,true,,true
+client,senses,#seCheck div:nth-of-type(4) > div:nth-of-type(3) > div > button:nth-of-type(2),No,button,client-new client-active,8,passed,,49,40,6,true,,true
+client,senses,"#seCheck button[data-sesave=""""]",Save my answers,button,client-new client-active,8,passed,,250,57,0,true,,true
+client,senses,#sePlan section:nth-of-type(1) > div:nth-of-type(2) > article:nth-of-type(1) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,senses,#sePlan section:nth-of-type(1) > div:nth-of-type(2) > article:nth-of-type(2) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,senses,#sePlan section:nth-of-type(1) > div:nth-of-type(2) > article:nth-of-type(3) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,senses,#sePlan section:nth-of-type(2) > div:nth-of-type(2) > article > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,senses,#sePlan section:nth-of-type(3) > div:nth-of-type(2) > article:nth-of-type(1) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,senses,#sePlan section:nth-of-type(3) > div:nth-of-type(2) > article:nth-of-type(2) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,gut,"#gut button[data-back=""longevity""]","Back to Mouth, eyes and ears",button,client-new client-active,8,passed,,192,44,0,true,index.html:602,false
+client,gut,#gutCheckIn div > div:nth-of-type(1) > button:nth-of-type(1),Comfortable,button,client-new client-active,8,passed,,113,40,6,true,,true
+client,gut,#gutCheckIn div > div:nth-of-type(1) > button:nth-of-type(2),A little uncomfortable,button,client-new client-active,8,passed,,175,40,6,true,,true
+client,gut,#gutCheckIn div > div:nth-of-type(1) > button:nth-of-type(3),Uncomfortable,button,client-new client-active,8,passed,,130,40,6,true,,true
+client,gut,#gutCheckIn div > div:nth-of-type(1) > button:nth-of-type(4),Very uncomfortable,button,client-new client-active,8,passed,,162,40,6,true,,true
+client,gut,#gutCheckIn div > div:nth-of-type(2) > button:nth-of-type(1),None,button,client-new client-active,8,passed,,65,40,6,true,,true
+client,gut,#gutCheckIn div > div:nth-of-type(2) > button:nth-of-type(2),Mild,button,client-new client-active,8,passed,,58,40,6,true,,true
+client,gut,#gutCheckIn div > div:nth-of-type(2) > button:nth-of-type(3),Moderate,button,client-new client-active,8,passed,,94,40,6,true,,true
+client,gut,#gutCheckIn div > div:nth-of-type(2) > button:nth-of-type(4),Severe,button,client-new client-active,8,passed,,76,40,6,true,,true
+client,gut,"#gutCheckIn button[data-v=""hard""]",Hard or difficult to pass,button,client-new client-active,8,passed,,187,40,6,true,,true
+client,gut,"#gutCheckIn button[data-v=""normal""]",Usual for me,button,client-new client-active,8,passed,,114,40,6,true,,true
+client,gut,"#gutCheckIn button[data-v=""loose""]",Loose or urgent,button,client-new client-active,8,passed,,134,40,6,true,,true
+client,gut,"#gutCheckIn button[data-v=""none""]",None today,button,client-new client-active,8,passed,,106,40,6,true,,true
+client,gut,"#gutCheckIn button[data-v=""unsure""]",Unsure,button,client-new client-active,8,passed,,78,40,6,true,,true
+client,gut,"#gutCheckIn button[data-gutsave=""""]",Save today's note,button,client-new client-active,8,passed,,250,57,0,true,,true
+client,gut,#gutWarnBox summary,Any of these lately?,summary,client-new client-active,8,passed,,128,32,8,true,,true
+client,gut,#gutPlan section:nth-of-type(1) > div:nth-of-type(2) > article:nth-of-type(1) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,gut,#gutPlan section:nth-of-type(1) > div:nth-of-type(2) > article:nth-of-type(2) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,gut,#gutPlan section:nth-of-type(1) > div:nth-of-type(2) > article:nth-of-type(3) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,gut,#gutPlan section:nth-of-type(2) > div:nth-of-type(2) > article > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,gut,#gutPlan section:nth-of-type(3) > div:nth-of-type(2) > article:nth-of-type(1) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,gut,#gutPlan section:nth-of-type(3) > div:nth-of-type(2) > article:nth-of-type(2) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,hair,"#hair button[data-back=""longevity""]",Back to Gut,button,client-new client-active,8,passed,,55,44,0,true,index.html:611,false
+client,hair,"#hrCheckIn button[data-hrscalp=""""]",Scan scalp,button,client-new client-active,8,passed,,250,57,0,true,,true
+client,hair,"#hrCheck button[data-hrscroll=""hrProfile""]",Hair routine,button,client-new client-active,8,passed,,77,32,8,true,,true
+client,hair,#hrCheck div:nth-of-type(2) > button:nth-of-type(2),History,button,client-new client-active,8,passed,,48,32,8,true,,true
+client,hair,"#hrProfile button[data-hrq=""type\|straight""]",Straight,button,client-new client-active,8,passed,,84,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""type\|wavy""]",Wavy,button,client-new client-active,8,passed,,66,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""type\|curly""]",Curly,button,client-new client-active,8,passed,,66,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""type\|coily""]",Coily or tightly curled,button,client-new client-active,8,passed,,173,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""texture\|fine""]",Fine,button,client-new client-active,8,passed,,58,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""texture\|medium""]",Medium,button,client-new client-active,8,passed,,83,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""texture\|thick""]",Thick,button,client-new client-active,8,passed,,67,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""scalp\|oily""]",Oily by the next day,button,client-new client-active,8,passed,,161,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""scalp\|normal""]",In between,button,client-new client-active,8,passed,,103,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""scalp\|dry""]",Dry or tight,button,client-new client-active,8,passed,,106,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""scalp\|unsure""]",Not sure,button,client-new client-active,8,passed,,87,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""concerns\|shedding""]",More hair falling out,button,client-new client-active,8,passed,,163,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""concerns\|thinning""]",Looks thinner,button,client-new client-active,8,passed,,120,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""concerns\|breakage""]",Breaking or split ends,button,client-new client-active,8,passed,,175,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""concerns\|flaking""]",Flakes,button,client-new client-active,8,passed,,73,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""concerns\|frizz""]",Frizz,button,client-new client-active,8,passed,,62,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""concerns\|dryness""]",Dry hair,button,client-new client-active,8,passed,,83,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""concerns\|none""]",Nothing really,button,client-new client-active,8,passed,,123,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""howLong\|no""]",Not falling out more,button,client-new client-active,8,passed,,161,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""howLong\|lt3m""]",Less than 3 months,button,client-new client-active,8,passed,,160,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""howLong\|gt3m""]",3 months or more,button,client-new client-active,8,passed,,148,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""styling\|heat""]","Use a hot dryer, straightener or curler",button,client-new client-active,8,passed,,250,40,5,true,,true
+client,hair,"#hrProfile button[data-hrq=""styling\|tight""]","Wear tight buns, ponytails, braids, extensions or a tight underscarf",button,client-new client-active,8,passed,,250,59,0,true,,true
+client,hair,"#hrProfile button[data-hrq=""styling\|colour""]","Colour, bleach or chemically straighten",button,client-new client-active,8,passed,,250,40,5,true,,true
+client,hair,"#hrProfile button[data-hrq=""styling\|swim""]",Swim in a pool,button,client-new client-active,8,passed,,125,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""styling\|none""]",None of these,button,client-new client-active,8,passed,,122,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""wash\|daily""]",Every day,button,client-new client-active,8,passed,,95,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""wash\|few""]",Every 2–3 days,button,client-new client-active,8,passed,,131,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""wash\|weekly""]",About once a week,button,client-new client-active,8,passed,,156,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""wash\|less""]",Less often,button,client-new client-active,8,passed,,99,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""water\|desal""]",Desalinated or hard tap water,button,client-new client-active,8,passed,,227,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""water\|soft""]",Soft water,button,client-new client-active,8,passed,,99,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""water\|unsure""]",Not sure,button,client-new client-active,8,passed,,87,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""diet\|mixed""]","Meat, fish or eggs most days",button,client-new client-active,8,passed,,221,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""diet\|veg""]",Vegetarian,button,client-new client-active,8,passed,,102,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""diet\|vegan""]",Vegan,button,client-new client-active,8,passed,,72,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""diet\|cutting""]",Eating much less to lose weight,button,client-new client-active,8,passed,,239,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""recent\|stress""]",A very stressful time,button,client-new client-active,8,passed,,167,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""recent\|illness""]","An illness with fever, or an operation",button,client-new client-active,8,passed,,250,40,5,true,,true
+client,hair,"#hrProfile button[data-hrq=""recent\|birth""]",Gave birth,button,client-new client-active,8,passed,,99,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""recent\|weightLoss""]",Lost weight quickly,button,client-new client-active,8,passed,,159,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""recent\|medicine""]","Started or stopped a medicine, including the pill",button,client-new client-active,8,passed,,250,40,2,true,,true
+client,hair,"#hrProfile button[data-hrq=""recent\|none""]",None of these,button,client-new client-active,8,passed,,122,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""other\|patches""]",Bald patches or spots,button,client-new client-active,8,passed,,174,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""other\|sudden""]",Hair suddenly coming out in handfuls,button,client-new client-active,8,passed,,250,40,5,true,,true
+client,hair,"#hrProfile button[data-hrq=""other\|scalpSore""]","Scalp pain, burning, redness or thick scaling",button,client-new client-active,8,passed,,250,40,2,true,,true
+client,hair,"#hrProfile button[data-hrq=""other\|brows""]",Losing eyebrows or eyelashes,button,client-new client-active,8,passed,,228,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""other\|hairline""]",A wider parting or a hairline moving back,button,client-new client-active,8,passed,,250,40,5,true,,true
+client,hair,"#hrProfile button[data-hrq=""other\|periods""]",Irregular or missed periods,button,client-new client-active,8,passed,,210,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""other\|acne""]",New acne,button,client-new client-active,8,passed,,95,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""other\|bodyHair""]",More hair on the face or body,button,client-new client-active,8,passed,,224,40,6,true,,true
+client,hair,"#hrProfile button[data-hrq=""other\|none""]",None of these,button,client-new client-active,8,passed,,122,40,6,true,,true
+client,hair,#hrFocus details > summary,What studies did not find,summary,client-new client-active,8,passed,,163,32,7,false,,true
+client,hair,"#hrPhoto input[data-hrkeep=""""]",Keep my photos on this phone to compare side by side,input,client-new client-active,8,passed,,250,24,6,false,,true
+client,hair,#hairMore summary,More for your hair,summary,client-new client-active,8,passed,,286,55,0,false,index.html:1687,false
+client,scalp,"#scalp button[data-back=""hair""]",Back to Hair,button,client-new client-active,8,passed,,59,44,0,true,index.html:626,false
+client,scalp,#spStart,Scan scalp,button,client-new client-active,8,passed,,250,57,0,true,,true
+client,scalp,"#spIntro button[data-sptone=""darker""]",Hair darker than scalp,button,client-new client-active,8,passed,,177,40,6,true,,true
+client,scalp,"#spIntro button[data-sptone=""lighter""]",Hair lighter than scalp,button,client-new client-active,8,passed,,177,40,6,true,,true
+client,scalp,"#spIntro button[data-sptone=""same""]",They look alike,button,client-new client-active,8,passed,,129,40,6,true,,true
+client,scalp,"#spIntro button[data-sphair=""""]",Hair routine,button,client-new client-active,8,passed,,77,32,8,true,,true
+client,scalp,"#spIntro button[data-sphist=""""]",History,button,client-new client-active,8,passed,,48,32,8,true,,true
+client,scalp,#spIntro details > summary,What to track and how to keep photos comparable,summary,client-new client-active,8,passed,,250,32,6,true,,true
+client,scalp,"#spViews button[data-spview=""crown""]",Crown due,button,client-new client-active,8,passed,,101,40,6,true,,true
+client,scalp,"#spViews button[data-spview=""parting""]",Parting due,button,client-new client-active,8,passed,,107,40,6,true,,true
+client,scalp,"#spViews button[data-spview=""front""]",Front due,button,client-new client-active,8,passed,,94,40,6,true,,true
+client,scalp,"#spViews button[data-spview=""templeL""]",Left temple due,button,client-new client-active,8,passed,,134,40,6,true,,true
+client,scalp,"#spViews button[data-spview=""templeR""]",Right temple due,button,client-new client-active,8,passed,,143,40,6,true,,true
+client,scalp,"#spCapture button[data-spcam=""back""]",Back camera,button,client-new client-active,8,passed,,131,50,0,true,,true
+client,scalp,"#spCapture button[data-spcam=""front""]",Front camera,button,client-new client-active,8,passed,,134,50,0,true,,true
+client,scalp,#spAuto,Take it by itself when ready (with voice),input,client-new client-active,8,passed,,250,24,6,true,,true
+client,scalp,#spTimer,5-second timer when I tap,input,client-new client-active,8,passed,,197,24,7,true,,true
+client,scalp,#spSnap,Take photo,button,client-new client-active,8,passed,,250,57,0,false,,true
+client,scalp,#spDoctorFold summary,When to see a doctor,summary,client-new client-active,8,passed,,138,32,8,true,,true
+client,longevity,#lgNextBtn,Start Fitness age,button,client-new client-active,8,passed,,250,57,0,true,,true
+client,longevity,#lgNextLater,Not now,button,client-new client-active,8,passed,,54,44,0,true,,true
+client,longevity,"#lgBio button[data-go=""vitals""]",Heart and recovery Not checked yet,button,client-new client-active,8,passed,,288,65,0,true,,true
+client,longevity,"#lgBio button[data-go=""bloods""]",Blood work and metabolic health Not checked yet,button,client-new client-active,8,passed,,288,65,0,true,,true
+client,longevity,"#lgBio button[data-go=""cycle""]",Cycle Private to you,button,client-new client-active,8,passed,,288,65,0,true,,true
+client,longevity,"#lgBio button[data-go=""family""]",Family history Not checked yet,button,client-new client-active,8,passed,,288,65,0,true,,true
+client,longevity,"#lgBio button[data-go=""skin""]",Skin Not checked yet,button,client-new client-active,8,passed,,288,65,0,true,,true
+client,longevity,"#lgBio button[data-go=""hair""]",Hair Not checked yet,button,client-new client-active,8,passed,,288,65,0,true,,true
+client,longevity,"#lgBio button[data-go=""gut""]",Gut and digestion Not checked yet,button,client-new client-active,8,passed,,288,65,0,true,,true
+client,longevity,"#lgBio button[data-go=""braincheck""]",Brain and mood Not checked yet,button,client-new client-active,8,passed,,288,65,0,true,,true
+client,longevity,"#lgBio button[data-go=""senses""]","Mouth, eyes and ears Not checked yet",button,client-new client-active,8,passed,,288,65,0,true,,true
+client,longevity,"#lgBio button[data-bio=""fitage""]",Fitness age Not checked yet,button,client-new client-active,8,passed,,288,65,0,true,,true
+client,longevity,#lgGut,Gut health 0 of 30 plants this week · fermented food on 0 days,button,client-new client-active,8,passed,,288,65,0,true,,true
+client,longevity,#lgLever details > summary,Where this comes from,summary,client-new client-active,8,passed,,151,44,0,true,,true
+client,longevity,#faSettings,Fitness estimate settings,button,client-new client-active,8,passed,,288,44,0,true,index.html:644,false
+client,longevity,#longevityMore summary,Your picture,summary,client-new client-active,8,passed,,286,55,0,true,,true
+client,bloods,"#bloods button[data-back=""longevity""]",Back to Longevity,button,client-new client-active,8,passed,,103,44,0,true,index.html:649,false
+client,bloods,"#bdHead button[data-bdup=""""]",Upload results,button,client-new client-active,8,passed,,250,57,0,true,,true
+client,bloods,#bdWhat summary,What should I test?,summary,client-new client-active,8,passed,,250,35,6,true,,true
+client,bloods,#bdOptional summary,Optional extras,summary,client-new client-active,8,passed,,250,35,6,true,,true
+client,bloods,"#bdLabCard button[data-bdcard=""share""]",Share or WhatsApp,button,client-new client-active,8,passed,,155,50,0,true,,true
+client,bloods,"#bdLabCard button[data-bdcard=""image""]",Save as image,button,client-new client-active,8,passed,,155,50,0,true,,true
+client,bloods,#bdHormonesFold summary,Hormones,summary,client-new client-active,8,passed,,250,24,7,true,,true
+client,bloods,#bdAll summary,All results and markers,summary,client-new client-active,8,passed,,250,24,7,true,,true
+client,bloods,#bdShareCoach,Share my blood results with my coach,input,client-new client-active,8,passed,,288,24,6,true,,true
+client,help,"#help button[data-back=""brain""]",Back to Blood results,button,client-new client-active,8,passed,,129,44,0,true,index.html:654,false
+client,help,#helpCall div:nth-of-type(1) > div > a:nth-of-type(1),"Call Ambulance, 998",a,client-new client-active,8,passed,,250,61,0,true,,true
+client,help,#helpCall div:nth-of-type(1) > div > a:nth-of-type(2),"Call Police, 999",a,client-new client-active,8,passed,,250,61,0,true,,true
+client,help,#helpCall div:nth-of-type(2) > div > a:nth-of-type(1),"Call Rescue (ambulance), 1122",a,client-new client-active,8,passed,,250,61,0,true,,true
+client,help,#helpCall div:nth-of-type(2) > div > a:nth-of-type(2),"Call Police, 15",a,client-new client-active,8,passed,,250,61,0,true,,true
+client,help,"#helpCall button[data-helpset=""uae""]",UAE,button,client-new client-active,8,passed,,53,36,7,true,,true
+client,help,"#helpCall button[data-helpset=""pakistan""]",Pakistan,button,client-new client-active,8,passed,,81,36,7,true,,true
+client,help,"#helpCall button[data-helpset=""uk""]",UK,button,client-new client-active,8,passed,,45,36,7,true,,true
+client,help,"#helpCall button[data-helpset=""us""]",USA,button,client-new client-active,8,passed,,54,36,7,true,,true
+client,help,"#helpCall button[data-helpset=""canada""]",Canada,button,client-new client-active,8,passed,,74,36,7,true,,true
+client,help,"#helpCall button[data-helpset=""australia""]",Australia,button,client-new client-active,8,passed,,82,36,7,true,,true
+client,help,"#helpCall button[data-helpset=""germany""]",Germany,button,client-new client-active,8,passed,,84,36,7,true,,true
+client,help,"#helpCall button[data-helpset=""india""]",India,button,client-new client-active,8,passed,,57,36,7,true,,true
+client,help,"#helpCall button[data-helpset=""singapore""]",Singapore,button,client-new client-active,8,passed,,91,36,7,true,,true
+client,help,"#helpCall button[data-helpset=""other""]",Somewhere else,button,client-new client-active,8,passed,,131,36,7,true,,true
+client,help,#helpCall div:nth-of-type(3) > a,Find a helpline (needs internet),a,client-new client-active,8,passed,,225,36,6,true,,true
+client,help,#helpSms,Write to someone,a,client-new client-active,8,passed,,250,50,0,true,,true
+client,help,"#helpCoach button[data-helpask=""""]",Let QK know I asked for support,button,client-new client-active,8,passed,,250,50,0,true,,true
+client,talk,"#talk button[data-back=""today""]",Back to Help now,button,client-new client-active,8,passed,,99,44,0,true,index.html:662,false
+client,talk,"#talkSafety button[data-go=""help""]",Help now,button,client-new client-active,8,passed,,250,44,0,true,index.html:378 index.html:575,false
+client,talk,"#talkModes button[data-tmode=""listen""]",Just listen,button,client-new client-active,8,passed,,92,36,7,true,,true
+client,talk,"#talkModes button[data-tmode=""decide""]",Help me decide,button,client-new client-active,8,passed,,125,36,7,true,,true
+client,talk,"#talkModes button[data-tmode=""plan""]",Change my plan,button,client-new client-active,8,passed,,128,36,7,true,,true
+client,talk,"#talkModes button[data-tmode=""person""]",Talk to a person,button,client-new client-active,8,passed,,127,36,7,true,,true
+client,talk,#talkText,What's on your mind?,textarea,client-new client-active,8,passed,,250,84,0,true,,true
+client,talk,#talkSend,Send,button,client-new client-active,8,passed,,250,57,0,true,index.html:1419,false
+client,talk,#talkManage,What QK remembers,button,client-new client-active,8,passed,,135,32,8,true,,true
+client,family,"#family button[data-back=""longevity""]",Back to Talk to QK,button,client-new client-active,8,passed,,105,44,0,true,index.html:667,false
+client,family,"#famAsk button[data-famadd=""""]","Yes, add a condition",button,client-new client-active,8,passed,,250,57,0,true,,true
+client,family,"#famAsk button[data-famans=""none""]",None that I know of,button,client-new client-active,8,passed,,149,36,7,true,,true
+client,family,"#famAsk button[data-famans=""unknown""]",I don't know my family history,button,client-new client-active,8,passed,,217,36,7,true,,true
+client,family,"#famAsk button[data-famans=""private""]",Prefer not to say,button,client-new client-active,8,passed,,131,36,7,true,,true
+client,family,"#famAsk button[data-famans=""skipped""]",Skip for now,button,client-new client-active,8,passed,,105,36,7,true,,true
+client,bodycomp,"#bodycomp button[data-back=""longevity""]",Back to Family history,button,client-new client-active,8,passed,,136,44,0,true,index.html:672,false
+client,bodycomp,#bcMeasure,Measure body fat and waist,button,client-new client-active,8,passed,,167,50,0,true,,true
+client,bodycomp,#bcWeigh,Log a weigh-in,button,client-new client-active,8,passed,,167,50,0,true,,true
+client,fitage,"#fitage button[data-back=""longevity""]",Back to Body composition,button,client-new client-active,8,passed,,166,44,0,true,index.html:677,false
+client,fitage,#faHide,"Hide my estimate, its history and reminders",input,client-new client-active,8,passed,,288,24,6,true,index.html:680,false
+client,fitage,#faWaist,"Waist at the belly button, relaxed (cm, or inches: 34 = 34 in)",input,client-new client-active,8,passed,,250,71,0,true,index.html:685,false
+client,fitage,#faRhr,Resting heart rate (beats a minute),input,client-new client-active,8,passed,,250,71,0,true,index.html:686,false
+client,fitage,#faRhrBtn,Measure with the camera,button,client-new client-active,8,passed,,250,50,0,true,index.html:687,false
+client,fitage,"#fitage button[data-faact=""yes""]",Yes,button,client-new client-active,8,passed,,49,36,7,true,index.html:689,false
+client,fitage,"#fitage button[data-faact=""no""]",Not yet,button,client-new client-active,8,passed,,72,36,7,true,index.html:689,false
+client,fitage,#faGo,Save my estimate,button,client-new client-active,8,passed,,250,57,0,false,index.html:691,false
+client,fitage,#fitage details:nth-of-type(1) > summary,Extra checks: push-ups and sit-and-rise,summary,client-new client-active,8,passed,,250,24,4,true,index.html:694,false
+client,fitage,#fitage details:nth-of-type(2) > summary,More: how it works,summary,client-new client-active,8,passed,,250,24,7,true,index.html:703,false
+client,vitals,"#vitals button[data-back=""longevity""]",Back to Fitness Age,button,client-new client-active,8,passed,,117,44,0,true,index.html:716,false
+client,vitals,#vHr,Measure heart rate,button,client-new client-active,8,passed,,250,57,0,true,index.html:722,false
+client,vitals,#vHrv,1 minute,button,client-new client-active,8,passed,,148,57,0,true,index.html:728,false
+client,vitals,#vHrv2,2 minutes · steadier,button,client-new client-active,8,passed,,148,50,0,true,index.html:728,false
+client,vitals,#vPvt,Start alertness test,button,client-new client-active,8,passed,,250,57,0,true,index.html:734,false
+client,vitals,#vPlan section:nth-of-type(1) > div:nth-of-type(2) > article > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,vitals,#vPlan section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(1) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,vitals,#vPlan section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(2) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,vitals,#vPlan section:nth-of-type(2) > div:nth-of-type(2) > article:nth-of-type(3) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,vitals,#vPlan section:nth-of-type(3) > div:nth-of-type(2) > article:nth-of-type(1) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,vitals,#vPlan section:nth-of-type(3) > div:nth-of-type(2) > article:nth-of-type(2) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,vitals,#vPlan section:nth-of-type(4) > div:nth-of-type(2) > article:nth-of-type(1) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,vitals,#vPlan section:nth-of-type(4) > div:nth-of-type(2) > article:nth-of-type(2) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,vitals,#vPlan section:nth-of-type(4) > div:nth-of-type(2) > article:nth-of-type(3) > details > summary,More,summary,client-new client-active,8,passed,,33,32,8,true,index.html:1687,false
+client,vitals,#valCard summary,Check it against a chest strap,summary,client-new client-active,8,passed,,250,24,7,true,index.html:737,false
+client,vitals,#vitals details:nth-of-type(2) > summary,How close is this to a clinic reading?,summary,client-new client-active,8,passed,,250,24,6,true,index.html:749,false
+client,calm,"#calm button[data-back=""brain""]",Back to Body check,button,client-new client-active,8,passed,,117,44,0,true,index.html:761,false
+client,calm,"#calm button[data-support=""""]",Need support?,button,client-new client-active,8,passed,,104,44,0,true,index.html:762,false
+client,calm,#calmNow,Calm now,button,client-new client-active,8,passed,,288,56,0,true,index.html:763,false
+client,calm,"#calmGoals button[data-goal=""anxiety""]","AnxietyRacing thoughts, tight chest",button,client-new client-active,8,passed,,140,66,0,true,,true
+client,calm,"#calmGoals button[data-goal=""reset""]","Mind resetOverloaded, need a pause",button,client-new client-active,8,passed,,140,66,0,true,,true
+client,calm,"#calmGoals button[data-goal=""anger""]","AngerHeated, about to react",button,client-new client-active,8,passed,,140,66,0,true,,true
+client,calm,"#calmGoals button[data-goal=""envy""]","JealousyComparing, feeling envious",button,client-new client-active,8,passed,,140,66,0,true,,true
+client,calm,"#calmGoals button[data-goal=""backbiting""]",BackbitingAfter gossip or harsh words,button,client-new client-active,8,passed,,140,66,0,true,,true
+client,calm,"#calmGoals button[data-goal=""focus""]",Focus & studyBefore reading or work,button,client-new client-active,8,passed,,140,66,0,true,,true
+client,calm,"#calmGoals button[data-goal=""sleep""]",Deep sleepWinding down in bed,button,client-new client-active,8,passed,,140,82,0,true,,true
+client,calm,"#calmGoals button[data-goal=""love""]",Love & connectionSoftening the heart toward family,button,client-new client-active,8,passed,,140,82,0,true,,true
+client,calm,"#calmGoals button[data-goal=""healing""]",Comfort when unwellWhen unwell or in pain,button,client-new client-active,8,passed,,140,66,0,true,,true
+client,calm,#calmStart,Start Sukoon,button,client-new client-active,8,passed,,288,57,0,true,index.html:767,false
+client,calm,"#calmTools button[data-brain=""worry""]","Worry timePark a worry now, look at it once, later.",button,client-new client-active,8,passed,,166,88,0,true,index.html:769,false
+client,calm,"#calmTools button[data-brain=""ground""]","1-minute grounding5-4-3-2-1, a quick reset.",button,client-new client-active,8,passed,,166,88,0,true,index.html:770,false
+client,calm,"#calmTools2 button[data-brain=""gratitude""]","Three good thingsTwo minutes, each evening.",button,client-new client-active,8,passed,,166,88,0,true,index.html:773,false
+client,calm,"#calmTools2 button[data-brain=""journal""]","JournalPrivate, only on this phone.",button,client-new client-active,8,passed,,166,88,0,true,index.html:774,false
+client,calm,#calm details:nth-of-type(1) > summary,Settings,summary,client-new client-active,8,passed,,250,24,7,true,index.html:776,false
+client,calm,#calm details:nth-of-type(2) > summary,"Why it works, and what's not proven",summary,client-new client-active,8,passed,,250,24,6,true,index.html:778,false
+client,calm,#calmSupportLink,Need support now?,button,client-new client-active,8,passed,,126,32,8,true,index.html:786,false
+client,cycle,"#cycle button[data-back=""today""]",Back to Sukoon,button,client-new client-active,8,passed,,85,44,0,true,index.html:791,false
+client,cycle,"#cycleRoot button[data-cyexplore=""""]","See how it works, then choose",button,client-new client-active,8,passed,,288,50,0,true,,true
+client,gait,"#gait button[data-back=""train""]",Back to Cycle,button,client-new client-active,8,passed,,70,44,0,true,index.html:798,false
+client,gait,"#gait button[data-test=""gait""]",Gait,button,client-new client-active,8,passed,,56,38,5,true,index.html:801,false
+client,gait,"#gait button[data-test=""jump""]",Jump,button,client-new client-active,8,passed,,56,38,5,true,index.html:802,false
+client,gait,"#gait button[data-test=""sls""]",Knee test,button,client-new client-active,8,passed,,56,38,5,true,index.html:803,false
+client,gait,"#gait button[data-test=""land""]",Landing,button,client-new client-active,8,passed,,56,38,5,true,index.html:804,false
+client,gait,"#gait button[data-test=""bowl""]",Bowling,button,client-new client-active,8,passed,,56,38,5,true,index.html:805,false
+client,gait,"#gait button[data-gmode=""walk""]",Walking,button,client-new client-active,8,passed,,120,42,8,true,index.html:810,false
+client,gait,"#gait button[data-gmode=""run""]",Running,button,client-new client-active,8,passed,,120,42,8,true,index.html:811,false
+client,gait,#tmSpeed,"Treadmill speed (km/h, optional, gives stride length in cm)",input,client-new client-active,8,passed,,250,71,0,true,index.html:818,false
+client,gait,#testLive,Record 10 seconds,button,client-new client-active,8,passed,,288,57,0,true,index.html:864,false
+client,gait,#gaitDemo,Watch a demo,button,client-new client-active,8,passed,,167,50,0,true,index.html:867,false
+client,gait,#gaitSlow,Upload speed,select,client-new client-active,8,passed,,288,68,0,true,index.html:870,false
+client,combine,"#combine button[data-back=""train""]",Back to Movement tests,button,client-new client-active,8,passed,,151,44,0,true,index.html:878,false
+client,combine,"#combineRoot button[data-v=""cricket""]",🏏 Cricket,button,client-new client-active,8,passed,,98,40,6,true,,true
+client,combine,"#combineRoot button[data-v=""football""]",⚽ Football,button,client-new client-active,8,passed,,104,40,6,true,,true
+client,combine,"#combineRoot button[data-v=""hockey""]",🏑 Field hockey,button,client-new client-active,8,passed,,134,40,6,true,,true
+client,combine,"#combineRoot button[data-v=""mma""]",🥋 MMA,button,client-new client-active,8,passed,,84,40,6,true,,true
+client,combine,"#combineRoot button[data-v=""boxing""]",🥊 Boxing,button,client-new client-active,8,passed,,96,40,6,true,,true
+client,combine,"#combineRoot button[data-v=""wrestling""]",🤼 Wrestling,button,client-new client-active,8,passed,,114,40,6,true,,true
+client,combine,"#combineRoot button[data-v=""bjj""]",🥋 Brazilian jiu-jitsu,button,client-new client-active,8,passed,,162,40,6,true,,true
+client,combine,"#combineRoot button[data-v=""taekwondo""]",🦵 Taekwondo,button,client-new client-active,8,passed,,126,40,6,true,,true
+client,combine,"#combineRoot button[data-v=""muayThai""]",🥊 Muay Thai,button,client-new client-active,8,passed,,119,40,6,true,,true
+client,combine,"#combineRoot button[data-v=""padel""]",🎾 Padel,button,client-new client-active,8,passed,,87,40,6,true,,true
+client,combine,"#combineRoot button[data-v=""tennis""]",🎾 Tennis,button,client-new client-active,8,passed,,94,40,6,true,,true
+client,combine,"#combineRoot button[data-v=""squash""]",🎾 Squash,button,client-new client-active,8,passed,,100,40,6,true,,true
+client,combine,"#combineRoot button[data-v=""marathon""]",🏃 Marathon,button,client-new client-active,8,passed,,114,40,6,true,,true
+client,combine,"#combineRoot button[data-v=""hyrox""]",🏋️ HYROX,button,client-new client-active,8,passed,,99,40,6,true,,true
+client,combine,#situationsBtn,"Match day, heat, Ramadan, making weight: what to do",button,client-new client-active,8,passed,,288,72,0,true,index.html:882,false
+client,scan,"#scan button[data-back=""train""]",Back to Performance tests,button,client-new client-active,8,passed,,170,44,0,true,index.html:886,false
+client,scan,"#scan button[data-tape=""cm""]",cm,button,client-new client-active,8,passed,,48,36,6,true,index.html:918,false
+client,scan,"#scan button[data-tape=""in""]",inches,button,client-new client-active,8,passed,,72,36,6,true,index.html:918,false
+client,scan,#bWeight,Weight (kg),input,client-new client-active,8,passed,,147,71,0,true,index.html:920,false
+client,scan,#bNeck,Neck (cm),input,client-new client-active,8,passed,,147,118,0,true,index.html:921,false
+client,scan,#bWaist,Waist (cm),input,client-new client-active,8,passed,,147,118,0,true,index.html:922,false
+client,scan,#bHip,Hips (cm),input,client-new client-active,8,passed,,147,118,0,true,index.html:923,false
+client,scan,#scan div:nth-of-type(5) > details:nth-of-type(1) > summary,"Smart scale, InBody or DEXA readings",summary,client-new client-active,8,passed,,250,24,6,true,index.html:925,false
+client,scan,#scan div:nth-of-type(5) > details:nth-of-type(2) > summary,More measurements (optional),summary,client-new client-active,8,passed,,250,24,7,true,index.html:933,false
+client,scan,#calcBf,Calculate and save,button,client-new client-active,8,passed,,250,57,0,true,index.html:940,false
+client,rehab,"#rehab button[data-back=""train""]",Back to Body scan,button,client-new client-active,8,passed,,107,44,0,true,index.html:948,false
+client,rehab,#rehabStart details > summary,How rehab works,summary,client-new client-active,8,passed,,254,52,0,true,index.html:952,false
+client,rehab,"#areaChips button[data-area=""Lower\ back""]",Lower back,button,client-new client-active,8,passed,,106,40,6,true,,true
+client,rehab,"#areaChips button[data-area=""Upper\ back""]",Upper back,button,client-new client-active,8,passed,,107,40,6,true,,true
+client,rehab,"#areaChips button[data-area=""Neck""]",Neck,button,client-new client-active,8,passed,,64,40,6,true,,true
+client,rehab,"#areaChips button[data-area=""Shoulder""]",Shoulder,button,client-new client-active,8,passed,,90,40,6,true,,true
+client,rehab,"#areaChips button[data-area=""Elbow""]",Elbow,button,client-new client-active,8,passed,,70,40,6,true,,true
+client,rehab,"#areaChips button[data-area=""Wrist\ \&\ hand""]",Wrist & hand,button,client-new client-active,8,passed,,115,40,6,true,,true
+client,rehab,"#areaChips button[data-area=""Hip""]",Hip,button,client-new client-active,8,passed,,53,40,6,true,,true
+client,rehab,"#areaChips button[data-area=""Pelvis""]",Pelvis,button,client-new client-active,8,passed,,69,40,6,true,,true
+client,rehab,"#areaChips button[data-area=""Knee""]",Knee,button,client-new client-active,8,passed,,64,40,6,true,,true
+client,rehab,"#areaChips button[data-area=""Thigh""]",Thigh,button,client-new client-active,8,passed,,68,40,6,true,,true
+client,rehab,"#areaChips button[data-area=""Ankle\ \&\ foot""]",Ankle & foot,button,client-new client-active,8,passed,,111,40,6,true,,true
+client,rehab,"#areaChips button[data-area=""Shin""]",Shin,button,client-new client-active,8,passed,,59,40,6,true,,true
+client,rehab,"#areaChips button[data-area=""General""]",General,button,client-new client-active,8,passed,,82,40,6,true,,true
+client,rehab,"#condList button[data-screen=""Knee""]","Not sure what it is?Camera movement check 5 short movements, about 74 seconds of recording. The app measures how it move",button,client-new client-active,8,passed,,288,174,0,true,,true
+client,rehab,"#condList button[data-cond=""kneeOA""]",Knee osteoarthritisJoint changes that are very common with age. 3 phases2 camera tests,button,client-new client-active,8,passed,,288,116,0,true,,true
+client,rehab,"#condList button[data-cond=""pfp""]","Pain at the front of the knee (patellofemoral)Pain around or behind the kneecap with stairs, squats, running or long sit",button,client-new client-active,8,passed,,288,135,0,true,,true
+client,rehab,"#condList button[data-cond=""patellarTendon""]","Jumper's knee (patellar tendinopathy)Pain just below the kneecap with jumping and squatting, from overload of the patell",button,client-new client-active,8,passed,,288,135,0,true,,true
+client,rehab,"#condList button[data-cond=""acl""]",ACL injury or reconstructionThe ACL controls twisting of the knee. 4 phases4 camera testsAfter surgery: follow your phys,button,client-new client-active,8,passed,,288,154,0,true,,true
+client,rehab,"#condList button[data-cond=""aclNonOp""]",ACL injury without surgeryRehab without an operation is a recognised first path after an ACL tear. 4 phases2 camera test,button,client-new client-active,8,passed,,288,135,0,true,,true
+client,rehab,"#condList button[data-cond=""pcl""]",PCL injuryThe PCL stops the shin sliding backwards. 3 phases3 camera testsAfter surgery: follow your physio,button,client-new client-active,8,passed,,288,154,0,true,,true
+client,rehab,"#condList button[data-cond=""meniscus""]","Meniscus tear (degenerative)Wear-related meniscus tears are very common in adults over 40, often painless. 3 phases2 cam",button,client-new client-active,8,passed,,288,135,0,true,,true
+client,rehab,"#condList button[data-cond=""itbs""]","Outer knee pain when running (ITB syndrome)Pain on the outside of the knee that comes on during a run, often downhill. 3",button,client-new client-active,8,passed,,288,135,0,true,,true
+client,rehab,"#condList button[data-cond=""mcl""]","Inner knee ligament sprain (MCL)A sprain of the ligament on the inner side of the knee, usually from a blow to the outsi",button,client-new client-active,8,passed,,288,135,0,true,,true
+client,rehab,"#condList button[data-cond=""postTKR""]",After a knee replacementFor after a knee replacement. 3 phases3 camera testsAfter surgery: follow your physio,button,client-new client-active,8,passed,,288,154,0,true,,true
+client,rehab,"#condList button[data-cond=""postMeniscusRepair""]","After meniscus repairFor after a meniscus repair (stitches, not a trim). 3 phases2 camera testsAfter surgery: follow you",button,client-new client-active,8,passed,,288,154,0,true,,true
+client,rehab,"#condList button[data-cond=""oaClass""]","Knee or hip osteoarthritis: 6-week class (12 sessions)A 6-week class you do at home: 2 sessions a week, 12 in all. 3 pha",button,client-new client-active,8,passed,,288,139,0,true,,true
+client,rehab,"#jtCard button[data-jsec=""diary""]",Flare diary,button,client-new client-active,8,passed,,100,40,6,true,,true
+client,rehab,"#jtCard button[data-jsec=""map""]",Joint map,button,client-new client-active,8,passed,,96,40,6,true,,true
+client,rehab,"#jtCard button[data-jsec=""meds""]",Medicines,button,client-new client-active,8,passed,,98,40,6,true,,true
+client,rehab,"#jtCard button[data-jsec=""bone""]",Bone check,button,client-new client-active,8,passed,,107,40,6,true,,true
+client,rehab,"#jtCard button[data-jsec=""fn""]",Knee and hip,button,client-new client-active,8,passed,,116,40,6,true,,true
+client,rehab,"#jtCard button[data-jsec=""review""]",Ask my physio,button,client-new client-active,8,passed,,126,40,6,true,,true
+client,rehab,"#jtCard button[data-jsec=""about""]",About this app,button,client-new client-active,8,passed,,127,40,6,true,,true
+client,rehab,#jdDate,Day,input,client-new client-active,8,passed,,250,73,0,true,,true
+client,rehab,#jd_pain,"Pain (0 none, 10 worst)",input,client-new client-active,8,passed,,250,16,8,false,,true
+client,rehab,#jdStiff,"Morning stiffness, minutes",input,client-new client-active,8,passed,,250,71,0,false,,true
+client,rehab,#jd_fatigue,"Tiredness (0 none, 10 worst)",input,client-new client-active,8,passed,,250,16,8,false,,true
+client,rehab,"#jtPanel button[data-swell=""\31 ""]",Yes,button,client-new client-active,8,passed,,54,40,6,false,,true
+client,rehab,"#jtPanel button[data-swell=""\30 ""]",No,button,client-new client-active,8,passed,,49,40,6,false,,true
+client,rehab,#jd_sleep,"Sleep last night (0 very poor, 10 very good)",input,client-new client-active,8,passed,,250,16,8,false,,true
+client,rehab,#jd_stress,"Stress (0 none, 10 very high)",input,client-new client-active,8,passed,,250,16,8,false,,true
+client,rehab,#jdNote,Notes (optional),textarea,client-new client-active,8,passed,,250,88,0,false,,true
+client,rehab,#jdSave,Save this day,button,client-new client-active,8,passed,,250,57,0,false,,true
+client,rehab,#jdFlareStart,My flare started today,button,client-new client-active,8,passed,,212,50,0,false,,true
+client,rehab,#jdBuild summary,Before past flares,summary,client-new client-active,8,passed,,212,24,7,false,,true
+client,rehab,#jdExport,Export (CSV),button,client-new client-active,8,passed,,133,50,0,false,,true
+client,workout,#wlBack,‹ Training,button,client-new client-active,8,passed,,90,44,0,true,index.html:972,false
+client,workout,#wlRestToggle,Rest timer: on,button,client-new client-active,8,passed,,111,32,8,true,index.html:974,false
+client,workout,#wlWarmToggle,Warm-up set first: on,button,client-new client-active,8,passed,,166,32,8,true,index.html:974,false
+client,workout,#wlFinish,Finish workout,button,client-new client-active,8,passed,,288,57,0,true,index.html:978,false
+client,progress,#toMembership,Membership,button,client-new client-active,8,passed,,114,32,7,true,index.html:981,false
+client,progress,#toSettings,Settings,button,client-new client-active,8,passed,,55,32,8,true,index.html:981,false
+client,progress,"#progress button[data-meto=""\#sourcesCard""]",Data sources,button,client-new client-active,8,passed,,85,44,0,true,index.html:984,false
+client,progress,"#progress button[data-meto=""\#backupCard""]",Back up,button,client-new client-active,8,passed,,52,44,0,true,index.html:984,false
+client,progress,"#progress button[data-meto=""\#wipeCard""]",Delete data,button,client-new client-active,8,passed,,75,44,0,true,index.html:984,false
+client,progress,"#progress button[data-go=""report""]","Weekly reportYour week in reviewHealth, mind, training and kg lifted›",button,client-new client-active,8,passed,,288,101,0,true,index.html:1005,false
+client,progress,"#progress button[data-twin-entry=""\31 ""]","Your recordsReview my bodyYour own numbers side by side, private to you›",button,client-new client-active,8,passed,,288,101,0,true,,true
+client,progress,#progressMore summary,More progress,summary,client-new client-active,8,passed,,286,55,0,true,index.html:1687,false
+client,progress,#memberCard summary,Membership,summary,client-new client-active,8,passed,,250,44,0,true,index.html:1069,false
+client,progress,#rememberCard summary,What QK remembers,summary,client-new client-active,8,passed,,250,44,0,true,index.html:1070,false
+client,progress,#planCard summary,Training days,summary,client-new client-active,8,passed,,250,44,0,true,index.html:1072,false
+client,progress,#sourcesSum,Data sources · 0 of 7,summary,client-new client-active,8,passed,,250,44,0,true,index.html:1085,false
+client,progress,#healthTitle,Apple Health / Health Connect,summary,client-new client-active,8,passed,,250,44,0,true,index.html:1087,false
+client,progress,#faithShow,Show a name of Allah on Home each day,input,client-new client-active,8,passed,,288,58,0,true,index.html:1090,false
+client,progress,#askNone,Don't ask me optional questions Reminders you set and safety messages still come.,input,client-new client-active,8,passed,,288,79,0,true,index.html:1091,false
+client,progress,"#choiceModeSetting button[data-choicemode=""recommend""]",Give me your recommendation,button,client-new client-active,8,passed,,120,44,0,true,index.html:1093,false
+client,progress,"#choiceModeSetting button[data-choicemode=""alternatives""]",Show me alternatives too,button,client-new client-active,8,passed,,120,44,0,true,index.html:1093,false
+client,progress,#profileCard summary,Profile & coach,summary,client-new client-active,8,passed,,250,44,0,true,index.html:1095,false
+client,progress,#meCard summary,Make it yours,summary,client-new client-active,8,passed,,250,44,0,true,index.html:1118,false
+client,progress,#sendWeek,Send my week,button,client-new client-active,8,passed,,250,57,0,true,index.html:1193,false
+client,progress,#backupCard summary,Back up my data,summary,client-new client-active,8,passed,,250,44,0,true,index.html:1198,false
+client,progress,#aiChatOn,AI replies from Muhammad,input,client-new client-active,8,passed,,250,24,7,true,index.html:1209,false
+client,progress,#privacyLink,"Privacy policyWhat the app keeps, what it sends and how to delete it.",a,client-new client-active,8,passed,,288,81,0,true,index.html:1212,false
+client,progress,#creditsLine a:nth-of-type(1),RepDB (repdb.co),a,client-new client-active,8,passed,,109,16,8,true,index.html:1214,false
+client,progress,#creditsLine a:nth-of-type(2),CC Attribution 4.0 International,a,client-new client-active,8,passed,,99,16,8,true,index.html:1214,false
+client,progress,#wipeCard summary,Delete all data on this phone,summary,client-new client-active,8,passed,,250,44,0,true,index.html:1217,false
+client,progress,#diagCard summary,App health & diagnostics,summary,client-new client-active,8,passed,,250,44,0,true,index.html:1226,false
+client,brain,"#mhCard button[data-mhopen=""help""]",I need help now,button,client-new client-active,7,passed,,250,48,0,true,,true
+client,brain,"#mhCard button[data-mhopen=""quiet""]","Write it down, just for me",button,client-new client-active,7,passed,,121,76,0,true,,true
+client,brain,"#mhCard button[data-mhopen=""ground""]",Ground myself for a minute (no breathing exercise),button,client-new client-active,7,passed,,121,76,0,true,,true
+client,brain,"#mhCard button[data-mhopen=""worry""]",Sort out a worry,button,client-new client-active,7,passed,,121,48,0,true,,true
+client,brain,"#mhCard button[data-mhopen=""step""]",One small next step,button,client-new client-active,7,passed,,121,48,0,true,,true
+client,brain,"#mhCard button[data-mhopen=""rest""]",Rest. Nothing to do,button,client-new client-active,7,passed,,121,48,0,true,,true
+client,brain,"#mhCard button[data-mhopen=""person""]",Reach someone I trust,button,client-new client-active,7,passed,,250,48,0,true,,true
+client,brain,#mhShare summary,What your coach sees from Mind,summary,client-new client-active,7,passed,,250,44,0,true,,true
+client,brain,#mindFace1,Very low,button,client-new client-active,7,passed,,45,64,0,true,,true
+client,brain,#mindFace2,Low,button,client-new client-active,7,passed,,45,64,0,true,,true
+client,brain,#mindFace3,Okay,button,client-new client-active,7,passed,,45,64,0,true,,true
+client,brain,#mindFace4,Good,button,client-new client-active,7,passed,,45,64,0,true,,true
+client,brain,#mindFace5,Great,button,client-new client-active,7,passed,,45,64,0,true,,true
+client,brain,#moodSkip,Skip,button,client-new client-active,7,passed,,148,44,0,true,,true
+client,brain,#moodNeedSupport,I need support,button,client-new client-active,7,passed,,148,50,0,true,index.html:378,false
+client,brain,#moodCheckGo,"Weekly mood check: 4 questions, with your plan",button,client-new client-active,7,passed,,288,50,0,true,index.html:399,false
+client,brain,#mindFold summary,"Mind tools worry time, grounding, journal",summary,client-new client-active,7,passed,,254,44,0,true,,true
+client,brain,"#moodChartCard button[data-mood=""range\:7""]",7 days,button,client-active,1,passed,,49,44,0,false,,true
+client,brain,"#moodChartCard button[data-mood=""range\:30""]",30 days,button,client-active,1,passed,,49,44,0,false,,true
+coach,coach:cdMain,#cdNav a:nth-of-type(1),Alerts,a,coach-demo,5,passed,,71,44,0,false,coach.html:35,false
+coach,coach:cdMain,#cdNav a:nth-of-type(2),Today,a,coach-demo,5,passed,,71,44,0,false,coach.html:35,false
+coach,coach:cdMain,#cdNav a:nth-of-type(3),This week,a,coach-demo,5,passed,,99,44,0,false,coach.html:35,false
+coach,coach:cdMain,#cdNav a:nth-of-type(4),Team,a,coach-demo,5,passed,,67,44,0,false,coach.html:35,false
+coach,coach:cdMain,#cdNav a:nth-of-type(5),Messages,a,coach-demo,5,passed,,99,44,0,false,coach.html:35,false
+coach,coach:cdMain,#cdNav a:nth-of-type(6),Clients,a,coach-demo,5,passed,,78,44,0,false,coach.html:35,false
+coach,coach:cdMain,#cdNav a:nth-of-type(7),Send,a,coach-demo,5,passed,,65,44,0,false,coach.html:35,false
+coach,coach:cdMain,#cdNav a:nth-of-type(8),Menus,a,coach-demo,5,passed,,76,44,0,false,coach.html:35,false
+coach,coach:cdMain,#cdNav a:nth-of-type(9),Leaderboard,a,coach-demo,5,passed,,117,44,0,false,coach.html:35,false
+coach,coach:cdMain,#cdNav a:nth-of-type(10),Squad,a,coach-demo,5,passed,,74,44,0,false,coach.html:35,false
+coach,coach:cdMain,#cdNav a:nth-of-type(11),Performance Lab,a,coach-demo,5,passed,,147,44,0,false,coach.html:35,false
+coach,coach:cdAlerts,"#cdAlertsList button[data-alert=""d4""]","Bilal Raza · Readiness below their usual 3 days runningReadiness 23, 29, 20 on the last 3 days, against their usual 72 (",button,coach-demo,5,passed,,250,70,0,false,,true
+coach,coach:cdAlerts,#cdAlertsList button:nth-of-type(2),"Omar Khan · Training load jumped3,900 training points in the last 7 days against a usual 1,650 a week: ratio 2.36 (alert",button,coach-demo,5,passed,,250,70,0,false,,true
+coach,coach:cdAlerts,#cdAlertsList button:nth-of-type(3),"Omar Khan · Jump height downLatest jump 35.6 cm (Wed 16 Dec) against 40.9 cm, the average of their 3 before: 13% lower (",button,coach-demo,5,passed,,250,70,0,false,,true
+coach,coach:cdAlerts,#cdAlertsList button:nth-of-type(4),Lena Fischer · Morning check-ins stoppedNo morning check-in for 5 days (last on Fri 11 Dec). They did 14 in the 2 weeks ,button,coach-demo,5,passed,,250,70,0,false,,true
+coach,coach:cdAlerts,#cdAlertsList button:nth-of-type(5),"Lena Fischer · Weekly check-in missedTheir weekly weigh-in check-in was due on Sat 12 Dec, 4 days ago.Open ›",button,coach-demo,5,passed,,250,70,0,false,,true
+coach,coach:cdToday,"#cdTodayList button[data-today=""d4""]",Bilal Razasore knee · 2 rough days this weekCheck in ›,button,coach-demo,5,passed,,250,70,0,false,,true
+coach,coach:cdToday,"#cdTodayList button[data-today=""d6""]",Jon Parkhas not started yetSay hello ›,button,coach-demo,5,passed,,250,70,0,false,,true
+coach,coach:cdToday,"#cdTodayList button[data-today=""d1""]",Sara Ahmed1 personal best this weekSend a cheer ›,button,coach-demo,5,passed,,250,70,0,false,,true
+coach,coach:cdWeek,#wsReword,Reword with Muhammad,input,coach-demo,5,passed,,161,21,5,false,coach.html:47,false
+coach,coach:cdWeek,#cdWeekList details:nth-of-type(1) > summary,Bilal RazaTrained 1 of 4 planned days. Skipped 1 leg day. Skipped 2 upper-body days.,summary,coach-demo,5,passed,,224,69,0,false,,true
+coach,coach:cdWeek,#cdWeekList details:nth-of-type(2) > summary,Sara AhmedTrained 2 of 4 planned days. Skipped 1 leg day. Skipped 1 upper-body day.,summary,coach-demo,5,passed,,224,69,0,false,,true
+coach,coach:cdWeek,#cdWeekList details:nth-of-type(3) > summary,Jon ParkTrained 0 of 4 planned days. No food logged this week. No weight trend yet (not enough weigh-ins).,summary,coach-demo,5,passed,,224,69,0,false,,true
+coach,coach:cdWeek,#cdWeekList details:nth-of-type(4) > summary,Lena FischerTrained 1 of 3 planned days. No food logged on 5 days. 2 complete days logged; protein and calories are comp,summary,coach-demo,5,passed,,224,69,0,false,,true
+coach,coach:cdWeek,#cdWeekList details:nth-of-type(5) > summary,Maya ChenTrained 0 of 3 planned days. No food logged this week. No weight trend yet (not enough weigh-ins).,summary,coach-demo,5,passed,,224,69,0,false,,true
+coach,coach:cdWeek,#cdWeekList details:nth-of-type(6) > summary,Omar KhanTrained 1 of 4 planned days. No food logged this week. No weight trend yet (not enough weigh-ins).,summary,coach-demo,5,passed,,224,69,0,false,,true
+coach,coach:ccInboxCard,"#ccInbox button[data-chat=""d4""]",Bilal RazaNeeds you · Pain or injury Muhammad: QK will reply to you himself. I've forwarded your message to him. Until t,button,coach-demo,5,passed,,250,104,0,false,,true
+coach,coach:ccInboxCard,"#ccInbox button[data-chat=""d3""]","Lena Fischernew Muhammad: Your target is about 120 g a day, Lena. Easiest win: 2 eggs at breakfast and a katori of d · 2",button,coach-demo,5,passed,,250,104,0,false,,true
+coach,coach:ccInboxCard,"#ccInbox button[data-chat=""d1""]","Sara Ahmednew Muhammad: Shaadi par tension na lijiye, Sara! Pehle salad aur 2 boti tikka lijiye, phir ek roti ke s · 3 h",button,coach-demo,5,passed,,250,104,0,false,,true
+coach,coach:ccSettings,#ccName,Name,input,coach-demo,5,passed,,250,71,0,false,coach.html:66,false
+coach,coach:ccSettings,#ccOn,Answer clients' messages,input,coach-demo,5,passed,,250,21,5,false,coach.html:67,false
+coach,coach:ccSettings,#ccStyle,"How you talk (he copies this, plus your own replies)",textarea,coach-demo,5,passed,,250,157,0,false,coach.html:68,false
+coach,coach:ccSettings,#ccSave,Save,button,coach-demo,5,passed,,250,50,0,false,coach.html:69,false
+coach,coach:cdMain,"#cdFilter button[data-f=""all""]",All,button,coach-demo,5,passed,,68,29,1,false,coach.html:74,false
+coach,coach:cdMain,"#cdFilter button[data-f=""needs""]",Needs you,button,coach-demo,5,passed,,68,29,1,false,coach.html:74,false
+coach,coach:cdMain,"#cdFilter button[data-f=""quiet""]",No recent data,button,coach-demo,5,passed,,68,29,1,false,coach.html:74,false
+coach,coach:cdMain,"#cdFilter button[data-f=""on\ track""]",On track,button,coach-demo,5,passed,,68,29,1,false,coach.html:74,false
+coach,coach:cdMain,#cdSearch,Search clients,input,coach-demo,5,passed,,288,45,0,false,coach.html:76,false
+coach,coach:cdMain,"#cdList button[data-client=""d4""]",Bilal Raza 1/4 days33% form Form down from 100% to 33% · seen today · Ready 20 · Load ×1.00Sore: knee2 rough days,button,coach-demo,5,passed,,288,103,0,false,,true
+coach,coach:cdMain,"#cdList button[data-client=""d6""]",Jon Park 0/4 days– form Nothing recorded yet · seen never,button,coach-demo,5,passed,,288,78,0,false,,true
+coach,coach:cdMain,"#cdList button[data-client=""d3""]","Lena Fischer 0/3 days– form Nothing synced for 4 days. Could be the phone, travel or a break · seen 4 days ago · Habits ",button,coach-demo,5,passed,,288,96,0,false,,true
+coach,coach:cdMain,"#cdList button[data-client=""d5""]",Maya Chen 0/3 days– form 0 of 3 days this week · seen today,button,coach-demo,5,passed,,288,78,0,false,,true
+coach,coach:cdMain,"#cdList button[data-client=""d2""]",Omar Khan 1/4 days100% form 1 of 4 days this week · seen today · Ready 50 · Load ×2.36 · Jump 35.6 cm · Combine 62,button,coach-demo,5,passed,,288,101,0,false,,true
+coach,coach:cdMain,"#cdList button[data-client=""d1""]",Sara Ahmed 2/4 days100% form 2 of 4 days this week · seen today · Habits 71% · 6/7 days logged · 3d streak · Ready 95 · ,button,coach-demo,5,passed,,288,120,0,false,,true
+coach,coach:cdBroadcast,"#bcTpl button[data-bctpl=""\30 ""]",Dr. Doom aa gaya,button,coach-demo,5,passed,,137,36,5,false,,true
+coach,coach:cdBroadcast,"#bcTpl button[data-bctpl=""\31 ""]",Movie night?,button,coach-demo,5,passed,,107,36,5,false,,true
+coach,coach:cdBroadcast,"#bcTpl button[data-bctpl=""\32 ""]",Biryani alert,button,coach-demo,5,passed,,103,36,5,false,,true
+coach,coach:cdBroadcast,"#bcTpl button[data-bctpl=""\33 ""]",Monday motivation,button,coach-demo,5,passed,,148,36,5,false,,true
+coach,coach:cdBroadcast,"#bcTpl button[data-bctpl=""\34 ""]",Weekend warrior,button,coach-demo,5,passed,,134,36,5,false,,true
+coach,coach:cdBroadcast,"#bcTpl button[data-bctpl=""\35 ""]",Ramadan,button,coach-demo,5,passed,,85,36,5,false,,true
+coach,coach:cdBroadcast,"#bcTpl button[data-bctpl=""\36 ""]",Leaderboard,button,coach-demo,5,passed,,107,36,5,false,,true
+coach,coach:cdBroadcast,#bcTitle,Title,input,coach-demo,5,passed,,250,71,0,false,coach.html:87,false
+coach,coach:cdBroadcast,#bcBody,Message 300,textarea,coach-demo,5,passed,,250,125,0,false,coach.html:88,false
+coach,coach:cdBroadcast,"#cdBroadcast button[data-dictate=""\#bcBody""]",Speak your message,button,coach-demo,5,passed,,98,44,0,false,coach.html:89,false
+coach,coach:cdBroadcast,"#cdBroadcast select[data-dictlang=""""]",Language you will speak,select,coach-demo,5,passed,,87,44,0,false,coach.html:89,false
+coach,coach:cdBroadcast,#bcAud,Who gets it,select,coach-demo,5,passed,,250,68,0,false,coach.html:90,false
+coach,coach:cdBroadcast,"#bcWho input[data-bcwho=""\*""]",Select all (6),input,coach-demo,5,passed,,114,24,5,false,,true
+coach,coach:cdBroadcast,"#bcWho input[data-bcwho=""d1""]",Sara Ahmedtrained today · opened today,input,coach-demo,5,passed,,228,57,0,false,,true
+coach,coach:cdBroadcast,"#bcWho input[data-bcwho=""d2""]",Omar Khantrained today · opened today,input,coach-demo,5,passed,,228,58,0,false,,true
+coach,coach:cdBroadcast,"#bcWho input[data-bcwho=""d3""]",Lena Fischertrained 4 days ago · opened 4 days ago,input,coach-demo,5,passed,,228,58,0,false,,true
+coach,coach:cdBroadcast,"#bcWho input[data-bcwho=""d4""]",Bilal Razatrained today · opened today,input,coach-demo,5,passed,,228,58,0,false,,true
+coach,coach:cdBroadcast,"#bcWho input[data-bcwho=""d5""]",Maya Chentrained 9 days ago · opened today,input,coach-demo,5,passed,,228,58,0,false,,true
+coach,coach:cdBroadcast,"#bcWho input[data-bcwho=""d6""]",Jon Parktrained never · opened never,input,coach-demo,5,passed,,228,58,0,false,,true
+coach,coach:cdBroadcast,#bcSend,Send notification,button,coach-demo,5,passed,,250,57,0,false,coach.html:94,false
+coach,coach:cdMenus,"#cmList button[data-cmopen=""sample-menu""]",Al-Habib Tikka House · LahoreA client · 4 itemsCheck ›,button,coach-demo,5,passed,,250,70,0,false,,true
+coach,coach:cdMenus,#cmVerified summary,Verified by the restaurant · a restaurant sent its own calories,summary,coach-demo,5,passed,,250,35,1,false,coach.html:101,false
+coach,coach:cdBoard,"#cdBoard button[data-cbrange=""month""]",This month · prizes,button,coach-demo,5,passed,,148,36,5,false,coach.html:118,false
+coach,coach:cdBoard,"#cdBoard button[data-cbrange=""week""]",This week,button,coach-demo,5,passed,,90,36,5,false,coach.html:118,false
+coach,coach:cdBoard,"#cbAwards button[data-award=""d1""]",Confirm 🥇,button,coach-demo,5,passed,,91,40,5,false,,true
+coach,coach:cdBoard,"#cbAwards button[data-award=""d2""]",Confirm 🥈,button,coach-demo,5,passed,,91,40,5,false,,true
+coach,coach:cdBoard,"#cbAwards button[data-award=""d4""]",Confirm 🥉,button,coach-demo,5,passed,,91,40,5,false,,true
+coach,coach:cdBoard,#cdBoard details > summary,Prizes for Dec 2026,summary,coach-demo,5,passed,,250,24,5,false,,true
+coach,coach:cdSquad,#sqTeam,Team,select,coach-demo,5,passed,,85,22,5,false,coach.html:135,false
+coach,coach:cdSquad,#sqCsv,Export squad data (CSV),button,coach-demo,5,passed,,217,50,0,false,coach.html:135,false
+coach,coach:cdSquad,"#sqList button[data-ath=""a5""]",Midfielder E 1 tests2 flags Football · Midfielder · last 21 Nov (Squat / landing),button,coach-demo,5,passed,,250,78,0,false,,true
+coach,coach:cdSquad,"#sqList button[data-ath=""a3""]",Bowler C 1 tests1 flag Senior · Fast bowler · last 16 Nov (Cricket: fast bowling),button,coach-demo,5,passed,,250,78,0,false,,true
+coach,coach:cdSquad,"#sqList button[data-ath=""a4""]",Forward D 2 testsno flags Football · Forward · last 11 Dec (Squat / landing),button,coach-demo,5,passed,,250,78,0,false,,true
+coach,coach:cdSquad,"#sqList button[data-ath=""a2""]",Bowler B 2 testsno flags U19 · Fast bowler · last 6 Dec (Cricket: fast bowling),button,coach-demo,5,passed,,250,78,0,false,,true
+coach,coach:cdSquad,"#sqList button[data-ath=""a6""]",Defender F 1 testsno flags Football · Defender · last 1 Dec (Squat / landing),button,coach-demo,5,passed,,250,78,0,false,,true
+coach,coach:cdSquad,"#sqList button[data-ath=""a1""]",Bowler A 2 testsno flags U19 · Fast bowler · last 26 Nov (Cricket: fast bowling),button,coach-demo,5,passed,,250,78,0,false,,true
+coach,coach:cdSquad,#sqPreset,Movement,select,coach-demo,5,passed,,190,68,0,false,coach.html:141,false
+coach,coach:cdSquad,#sqMetric,Measurement,select,coach-demo,5,passed,,239,68,0,false,coach.html:141,false
+coach,coach:cdSquad,#cdSquad details > summary,Add an athlete,summary,coach-demo,5,passed,,250,24,5,false,coach.html:142,false
+coach,coach:cdPerfLab,"#pfSquad button[data-pf-ath=""ath-s1""]",Bowler A 2 tests2 findings Cricket U19 · last 13 Dec 26 (Fast bowling) 1 to review,button,coach-demo,5,passed,,250,78,0,false,,true
+coach,coach:cdPerfLab,"#pfSquad button[data-pf-ath=""ath-s2""]",Forward B 1 tests1 finding Football · last 26 Nov 26 (Kick) 1 to review,button,coach-demo,5,passed,,250,78,0,false,,true
+coach,coach:cdPerfLab,"#pfSquad button[data-pf-ath=""ath-s3""]",Sprinter C 1 tests2 findings Athletics · last 17 Oct 26 (Sprint) Retest due,button,coach-demo,5,passed,,250,78,0,false,,true
+coach,coach:cdPerfLab,"#pfSquad button[data-pf-ath=""ath-me""]",You (this phone) 0 testsno findings Demo Not testedAge missing,button,coach-demo,5,passed,,250,78,0,false,,true
+coach,coach:cdPerfLab,"#pfDetail button[data-pf-test=""demo-ath-s1-3""]",13 Dec 26 · Fast bowlingTo review,button,coach-demo,5,passed,,212,36,4,false,,true
+coach,coach:cdPerfLab,"#pfDetail button[data-pf-test=""demo-ath-s1-50""]",27 Oct 26 · Fast bowlingSent,button,coach-demo,5,passed,,212,36,4,false,,true
+coach,coach:cdPerfLab,"#pfDraft textarea[data-pf-text=""\30 ""]",Finding 1,textarea,coach-demo,5,passed,,174,62,0,false,,true
+coach,coach:cdPerfLab,#pfDraft div:nth-of-type(1) > details > summary,Why,summary,coach-demo,5,passed,,174,24,5,false,,true
+coach,coach:cdPerfLab,"#pfDraft select[data-pf-swap=""\30 \:0""]",Swap,select,coach-demo,5,passed,,167,19,5,false,,true
+coach,coach:cdPerfLab,"#pfDraft button[data-pf-rm=""\30 \:0""]",Remove Side Plank,button,coach-demo,5,passed,,65,44,0,false,,true
+coach,coach:cdPerfLab,"#pfDraft select[data-pf-swap=""\30 \:1""]",Swap,select,coach-demo,5,passed,,167,19,5,false,,true
+coach,coach:cdPerfLab,"#pfDraft button[data-pf-rm=""\30 \:1""]",Remove Pallof Press,button,coach-demo,5,passed,,65,44,0,false,,true
+coach,coach:cdPerfLab,"#pfDraft select[data-pf-swap=""\30 \:2""]",Swap,select,coach-demo,5,passed,,167,19,5,false,,true
+coach,coach:cdPerfLab,"#pfDraft button[data-pf-rm=""\30 \:2""]",Remove Copenhagen Side Plank (short lever),button,coach-demo,5,passed,,65,44,0,false,,true
+coach,coach:cdPerfLab,"#pfDraft button[data-pf-rmf=""\30 ""]",Remove this finding,button,coach-demo,5,passed,,174,44,0,false,,true
+coach,coach:cdPerfLab,"#pfDraft textarea[data-pf-text=""\31 ""]",Finding 2,textarea,coach-demo,5,passed,,174,62,0,false,,true
+coach,coach:cdPerfLab,#pfDraft div:nth-of-type(2) > details > summary,Why,summary,coach-demo,5,passed,,174,24,5,false,,true
+coach,coach:cdPerfLab,"#pfDraft button[data-pf-rmf=""\31 ""]",Remove this finding,button,coach-demo,5,passed,,174,44,0,false,,true
+coach,coach:cdPerfLab,"#pfDraft textarea[data-pf-text=""\32 ""]",Finding 3,textarea,coach-demo,5,passed,,174,62,0,false,,true
+coach,coach:cdPerfLab,#pfDraft div:nth-of-type(3) > details > summary,Why,summary,coach-demo,5,passed,,174,24,5,false,,true
+coach,coach:cdPerfLab,"#pfDraft button[data-pf-rmf=""\32 ""]",Remove this finding,button,coach-demo,5,passed,,174,44,0,false,,true
+coach,coach:cdPerfLab,#pfRetest,Retest date,input,coach-demo,5,passed,,174,73,0,false,,true
+coach,coach:cdPerfLab,#pfApprove,Approve & send,button,coach-demo,5,passed,,174,57,0,false,,true
+coach,coach:cdPerfLab,#pfSaveDraft,Save edits,button,coach-demo,5,passed,,174,50,0,false,,true
+coach,coach:cdPerfLab,#pfReport summary,Full report Sample (invented numbers) · Fast bowling,summary,coach-demo,5,passed,,174,24,1,false,,true
+coach,coach:cdPerfLab,#pfCmp,Compare first and latest,select,coach-demo,5,passed,,212,68,0,false,,true
+coach,coach:cdMoveQueue,#mqRoot div,"Squad assessments, scrolls sideways",div,coach-demo,5,failed,UXA-A9BB2F,250,277,0,false,,true
+coach,coach:cdMoveQueue,"#mqRoot button[data-next=""demo-ath-s1-3""]",Review,button,coach-demo,5,passed,,79,44,0,false,,true
+coach,coach:cdMoveQueue,"#mqRoot button[data-next=""demo-ath-s2-20""]",Review,button,coach-demo,5,passed,,79,44,0,false,,true
+client,today,#tcBtn,,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:57,
+client,today,#obFinishSetup,Finish setting up your plan,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:64,
+client,today,index.html:78,Your cycle Open Cycle,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:78,
+client,today,#hcAct,,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:79,
+client,today,#hcHide,Hide details on Home,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:80,
+client,today,#readyChange,Change,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:89,
+client,today,#readyHrv,Measure HRV · 1 min,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:99,
+client,today,#homeFood,Nutrition ›,button,,,blocked,not visible in any tested state or viewport,,,,,index.html:108,
+client,today,#worryDue,,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:116,
+client,today,#chatCard,,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:122,
+client,today,#recoverCard,Recovery,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:123,
+client,today,#rehabToday,,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:141,
+client,train,#trainTodayBtn,Today,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:146,
+client,train,#nextAlt,,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:159,
+client,train,#histLine,History Calendar and muscles hit this week ›,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:170,
+client,train,#bodyMapTile,Map my body One minute on camera. The app learns your propor,button,,,blocked,inside a closed fold in every tested state,,,,,index.html:180,
+client,train,index.html:181,"Test how you move Walking and running, jump height, knee con",button,,,blocked,inside a closed fold in every tested state,,,,,index.html:181,
+client,train,#postureTile,"Check how you stand Posture: two photos, 1 minute. The app g",button,,,blocked,inside a closed fold in every tested state,,,,,index.html:182,
+client,train,#exLibTile,"Exercise library Any single exercise, with the camera checki",button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:183,
+client,train,index.html:189,Today's exercises,summary,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:189,
+client,train,#camCoach,Or just start moving: the camera recognises your exercise,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:192,
+client,train,#listenBtn,Listen,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:193,
+client,train,#planListen,Hear it,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:196,
+client,train,#swapSum,,summary,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:203,
+client,train,#newsOk,Got it,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:204,
+client,train,index.html:206,30,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:206,
+client,train,index.html:206,45,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:206,
+client,train,index.html:206,60,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:206,
+client,train,#planStart,Start workout,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:209,
+client,train,#checkinBtn,Log it,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:212,
+client,train,#logSession,Rate effort,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:212,
+client,train,index.html:219,Choose your programme,summary,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:219,
+client,train,#buildNew,+ Build your own programme,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:222,
+client,train,index.html:225,"Sport, running, classes and home workouts",summary,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:225,
+client,train,#athleteBtn,"🏆 Train for your sport Cricket, football, MMA, boxing, wres",button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:226,
+client,train,index.html:227,Test yourself first: Athlete Combine,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:227,
+client,train,#runBtn,Running: your paces and a plan,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:228,
+client,train,index.html:242,"Rehab for a pain or injury Back, shoulder, knee, ankle and m",button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:242,
+client,train,#athSportLine,Sport and position Pick your sport Tap to change ›,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:247,
+client,train,index.html:248,"Athlete Combine Test power, speed and agility on camera, fin",button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:248,
+client,train,index.html:249,"3D Lab · athletes Two phones, one movement: a 3D skeleton, r",button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:249,
+client,train,#camCoach2,Just start moving Open the camera and do your exercise. QK r,button,,,blocked,not visible in any tested state or viewport,,,,,index.html:254,
+client,train,#exSearch,,input,,,blocked,not visible in any tested state or viewport,,,,,index.html:255,
+client,train,#exOpen,Browse all exercises,button,,,blocked,not visible in any tested state or viewport,,,,,index.html:257,
+client,train,index.html:265,"Change programme Gym, hybrid, sport or rehab",summary,,,blocked,not visible in any tested state or viewport,,,,,index.html:265,
+client,train,#pickGym,Gym programme Built from your goal and where you train The a,button,,,blocked,inside a closed fold in every tested state,,,,,index.html:267,
+client,train,#hybridLine,"Hybrid athlete Running plus gym or sport, one week Record ru",button,,,blocked,inside a closed fold in every tested state,,,,,index.html:269,
+client,train,#perfLabBtn,Performance lab,button,,,blocked,inside a closed fold in every tested state,,,,,index.html:271,
+client,train,#painLine,"Pain or injury? Rehab, step by step Guided exercises for a s",button,,,blocked,inside a closed fold in every tested state,,,,,index.html:273,
+client,train,#runOwn,Your running plan,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:274,
+client,food,#foodPhotoBtn,Snap your meal You check every dish before it’s logged,button,,,blocked,not visible in any tested state or viewport,,,,,index.html:291,
+client,food,#foodClear,×,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:292,
+client,food,#foodPhoto,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:295,
+client,food,#foodCloudVoiceOn,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:301,
+client,food,#foodCloudAIOn,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:302,
+client,food,index.html:324,Your targets,summary,,,blocked,not visible in any tested state or viewport,,,,,index.html:324,
+client,food,#tNoCal,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:328,
+client,food,#tWeight,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:330,
+client,food,#tHeight,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:331,
+client,food,#tAge,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:332,
+client,food,#tSex,Male Female,select,,,blocked,inside a closed fold in every tested state,,,,,index.html:333,
+client,food,#tGoal,Lose fat Stay the same Build muscle,select,,,blocked,inside a closed fold in every tested state,,,,,index.html:336,
+client,food,#tJob,Choose… Desk job or student On my feet a lot Physical work,select,,,blocked,inside a closed fold in every tested state,,,,,index.html:337,
+client,food,#tDieted,"No Yes, for 1 to 3 months Yes, for more than 3 months",select,,,blocked,inside a closed fold in every tested state,,,,,index.html:338,
+client,food,#tStyle,"Balanced: a normal mix of roti, rice, protein and fat More p",select,,,blocked,inside a closed fold in every tested state,,,,,index.html:340,
+client,food,#tTrainShift,"The same every day A bit more on training days, a bit less o",select,,,blocked,inside a closed fold in every tested state,,,,,index.html:341,
+client,food,#tPace,Usual: about 20% under your estimated burn Relaxed: aims for,select,,,blocked,inside a closed fold in every tested state,,,,,index.html:342,
+client,food,#tBig1,None Monday Tuesday Wednesday Thursday Friday Saturday Sunda,select,,,blocked,inside a closed fold in every tested state,,,,,index.html:343,
+client,food,#tBig2,None Monday Tuesday Wednesday Thursday Friday Saturday Sunda,select,,,blocked,inside a closed fold in every tested state,,,,,index.html:343,
+client,food,#tBigExtra,+200 kcal +300 kcal +500 kcal,select,,,blocked,inside a closed fold in every tested state,,,,,index.html:343,
+client,food,#tTrain,0 1 2 3 4 5 6 7,select,,,blocked,inside a closed fold in every tested state,,,,,index.html:345,
+client,food,#tCheckinDay,7 days after the last one Monday Tuesday Wednesday Thursday ,select,,,blocked,inside a closed fold in every tested state,,,,,index.html:346,
+client,food,#tNotify,Just the essentials: a weekly check-in and plan updates A ge,select,,,blocked,inside a closed fold in every tested state,,,,,index.html:347,
+client,food,#tMealRemind,On once the app knows your usual meal times On Off,select,,,blocked,inside a closed fold in every tested state,,,,,index.html:348,
+client,food,#tBreaks,The app suggests one when I need it Planned: on a schedule w,select,,,blocked,inside a closed fold in every tested state,,,,,index.html:350,
+client,food,#tCity,Not set,select,,,blocked,inside a closed fold in every tested state,,,,,index.html:351,
+client,food,#tPlate,"Not set Small, about 23 cm (9 in) Standard, about 26 cm (10 ",select,,,blocked,inside a closed fold in every tested state,,,,,index.html:352,
+client,Outside screens,#doneShare,Share,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:432,
+client,Outside screens,#doneClose,Continue,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:432,
+client,board,#bNick,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:457,
+client,board,#bJoin,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:458,
+client,board,#bHide,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:459,
+client,board,#bHideRank,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:460,
+client,lab,#labPairMe,,select,,,blocked,not visible in any tested state or viewport,,,,,index.html:498,
+client,lab,#labPairHelper,,select,,,blocked,not visible in any tested state or viewport,,,,,index.html:498,
+client,lab,#labPairJoin,Join as the second phone,button,,,blocked,not visible in any tested state or viewport,,,,,index.html:499,
+client,lab,#labPairHost,Start on this phone,button,,,blocked,not visible in any tested state or viewport,,,,,index.html:499,
+client,lab,#labArm,Right Left,select,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:503,
+client,lab,#labSquad,,select,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:511,
+client,lab,#labPlay,Play,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:519,
+client,lab,#labScrub,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:519,
+client,lab,#labCsv,Export data (CSV),button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:526,
+client,lab,#labPrint,Print report,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:526,
+client,skincheck,index.html:562,Cancel,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:562,
+client,hearing,index.html:591,"‹ Mouth, eyes and ears",button,,,blocked,not visible in any tested state or viewport,,,,,index.html:591,
+client,help,index.html:657,998,a,,,blocked,not visible in any tested state or viewport,,,,,index.html:657,
+client,help,index.html:657,999,a,,,blocked,not visible in any tested state or viewport,,,,,index.html:657,
+client,help,index.html:657,1122,a,,,blocked,not visible in any tested state or viewport,,,,,index.html:657,
+client,help,index.html:657,15,a,,,blocked,not visible in any tested state or viewport,,,,,index.html:657,
+client,fitage,#faPush,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:696,
+client,fitage,#faSit,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:697,
+client,fitage,#faExtraSave,Compare with the research,button,,,blocked,inside a closed fold in every tested state,,,,,index.html:699,
+client,vitals,#valOn,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:740,
+client,vitals,#valFix,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:744,
+client,vitals,#valExport,Export comparisons (CSV),button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:745,
+client,gait,#bowlArm,Right Left,select,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:853,
+client,gait,#bowlView,Side-on (front leg) From behind (side-bend),select,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:854,
+client,gait,#gaitFile,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:866,
+client,scan,#scanFile,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:891,
+client,scan,#scanFile2,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:893,
+client,scan,#scanFront,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:899,
+client,scan,#scanSide,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:900,
+client,scan,#tiltStart,Check pelvic tilt,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:910,
+client,scan,#bKnown,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:927,
+client,scan,#bWater,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:928,
+client,scan,#bMuscle,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:929,
+client,scan,#bChest,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:935,
+client,scan,#bArm,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:936,
+client,scan,#bThigh,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:937,
+client,workout,#wlRestAdd,+15 s,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:976,
+client,workout,#wlRestSkip,Skip,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:976,
+client,progress,#stLift,,select,,,blocked,not visible in any tested state or viewport,,,,,index.html:1024,
+client,progress,index.html:1024,1M,button,,,blocked,not visible in any tested state or viewport,,,,,index.html:1024,
+client,progress,index.html:1024,3M,button,,,blocked,not visible in any tested state or viewport,,,,,index.html:1024,
+client,progress,index.html:1024,1Y,button,,,blocked,not visible in any tested state or viewport,,,,,index.html:1024,
+client,progress,index.html:1024,All,button,,,blocked,not visible in any tested state or viewport,,,,,index.html:1024,
+client,progress,#planAt,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1077,
+client,progress,#planPlace,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1078,
+client,progress,#remindCal,Add reminders to my calendar,button,,,blocked,inside a closed fold in every tested state,,,,,index.html:1081,
+client,progress,#remindNotify,Remind me in the app,button,,,blocked,inside a closed fold in every tested state,,,,,index.html:1081,
+client,progress,#pName,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1097,
+client,progress,#pBotName,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1098,
+client,progress,#pLockBtn,Turn on Face lock,button,,,blocked,inside a closed fold in every tested state,,,,,index.html:1099,
+client,progress,#pLowImpact,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1100,
+client,progress,#pSeated,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1100,
+client,progress,#pChatStyle,Match my style (default) Friendly Professional Desi casual (,select,,,blocked,inside a closed fold in every tested state,,,,,index.html:1101,
+client,progress,#pSex,Male Female,select,,,blocked,inside a closed fold in every tested state,,,,,index.html:1103,
+client,progress,#pHeight,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1104,
+client,progress,#meCycle,Private tools: Cycle,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1107,
+client,progress,#profileCycle,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1108,
+client,progress,#pUnit,Kilograms (kg) Pounds (lb),select,,,blocked,inside a closed fold in every tested state,,,,,index.html:1110,
+client,progress,#coachPhoto,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1111,
+client,progress,#voiceSel,,select,,,blocked,inside a closed fold in every tested state,,,,,index.html:1112,
+client,progress,#testVoice,Test the voice,button,,,blocked,inside a closed fold in every tested state,,,,,index.html:1113,
+client,progress,#pAge,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1122,
+client,progress,#pExp,Not set New to lifting Some experience or more,select,,,blocked,inside a closed fold in every tested state,,,,,index.html:1123,
+client,progress,#pLogMode,"Quick tap: weight, reps, how it felt (default) Camera form c",select,,,blocked,inside a closed fold in every tested state,,,,,index.html:1127,
+client,progress,index.html:1128,More options,summary,,,blocked,not visible in any tested state or viewport,,,,,index.html:1128,
+client,progress,#pMaxDb,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1131,
+client,progress,#pMaxKb,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1132,
+client,progress,#pMicro,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1134,
+client,progress,#pTravel,Not travelling Hotel gym No equipment,select,,,blocked,inside a closed fold in every tested state,,,,,index.html:1136,
+client,progress,#pTravelDays,3 days 1 week 2 weeks,select,,,blocked,inside a closed fold in every tested state,,,,,index.html:1137,
+client,progress,#pPrayerOn,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1139,
+client,progress,#pPrayerCity,,select,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1141,
+client,progress,#pPrayerAsr,"Standard (Shafi, Maliki, Hanbali) Hanafi",select,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1142,
+client,progress,#pPrayerMethod,,select,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1143,
+client,progress,#pPrayerOffset,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1144,
+client,progress,#prayerHere,Not in the list? Use my location (stays on this phone),button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1145,
+client,progress,#prayerCal,Add 30 days of prayer alerts to my calendar,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1147,
+client,progress,#pRamadan,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1150,
+client,progress,#pCheckin,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1152,
+client,progress,#pCareOn,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1153,
+client,progress,#pStdTrack,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1154,
+client,progress,#pCountAloud,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1155,
+client,progress,#pVoiceCmd,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1156,
+client,progress,#pLang,English اردو Urdu (short cues),select,,,blocked,inside a closed fold in every tested state,,,,,index.html:1158,
+client,progress,#coachDashLink,"Coach dashboard See who's training, who isn't, and send chee",a,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1164,
+client,progress,index.html:1167,Your coach,summary,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1167,
+client,progress,index.html:1170,Privacy policy: the full list,a,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1170,
+client,progress,#clEmail,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1171,
+client,progress,#clSend,Email me a code,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1171,
+client,progress,#clCode,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1172,
+client,progress,#clVerify,Confirm,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1172,
+client,progress,#clInvite,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1173,
+client,progress,#clJoin,Connect,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1173,
+client,progress,#clOut,Disconnect from this phone,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1174,
+client,progress,#clDelete,Delete my coach account,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1175,
+client,progress,index.html:1180,Studio: record QK's voice,summary,,,blocked,not visible in any tested state or viewport,,,,,index.html:1180,
+client,progress,#studioExport,Export recordings,button,,,blocked,inside a closed fold in every tested state,,,,,index.html:1186,
+client,progress,#backupBtn,Save backup file,button,,,blocked,inside a closed fold in every tested state,,,,,index.html:1202,
+client,progress,#restoreFile,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1203,
+client,progress,#wipeConfirm,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1220,
+client,progress,#wipeBtn,Delete everything on this phone,button,,,blocked,inside a closed fold in every tested state,,,,,index.html:1221,
+client,progress,index.html:1229,Deep analysis key (test),summary,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1229,
+client,progress,#deepKey,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1231,
+client,progress,#flagCycle,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1232,
+client,progress,#flagBloodRemind,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1233,
+client,progress,#precisionSel,"Automatic Fast (older phones) Balanced Precise (slower, newe",select,,,blocked,inside a closed fold in every tested state,,,,,index.html:1234,
+client,progress,#trackCompare,,input,,,blocked,inside a closed fold in every tested state,,,,,index.html:1238,
+client,progress,#exportSession,Export last session,button,,,blocked,inside a closed fold in every tested state,,,,,index.html:1241,
+client,progress,#exportErrors,Export error log,button,,,blocked,inside a closed fold in every tested state,,,,,index.html:1242,
+client,progress,#exportCompare,Export tracker comparison,button,,,blocked,inside a closed fold in every tested state,,,,,index.html:1243,
+client,progress,#legsAgain,Measure legs again,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1244,
+client,Outside screens,#rxEdit,Change,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1275,
+client,Outside screens,#swapBtn,Swap,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1275,
+client,Outside screens,#rxKg,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1276,
+client,Outside screens,#rxSave,Save,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1276,
+client,Outside screens,index.html:1281,−,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1281,
+client,Outside screens,#qlKg,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1281,
+client,Outside screens,index.html:1281,+,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1281,
+client,Outside screens,index.html:1282,−,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1282,
+client,Outside screens,#qlReps,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1282,
+client,Outside screens,index.html:1282,+,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1282,
+client,Outside screens,index.html:1285,Easy 4+ left,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1285,
+client,Outside screens,index.html:1285,Good 2–3 left,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1285,
+client,Outside screens,index.html:1285,Hard 1 left,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1285,
+client,Outside screens,index.html:1285,Max nothing left,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1285,
+client,Outside screens,#qlRestSkip,Skip,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1286,
+client,Outside screens,#loadKg,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1290,
+client,Outside screens,#recordChk,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1293,
+client,Outside screens,#busyBtn,Machine taken,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1295,
+client,Outside screens,#painBtn,This hurts,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1295,
+client,Outside screens,#skipEx,Skip exercise,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1295,
+client,Outside screens,#timeLeftBtn,Short on time?,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1295,
+client,Outside screens,#qlSwap,Swap,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1295,
+client,Outside screens,#formTestBtn,Check my running form (camera),button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1296,
+client,Outside screens,#startGuided,Start with QK,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1297,
+client,Outside screens,#startCam,Start camera,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1298,
+client,Outside screens,#videoFile,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1300,
+client,Outside screens,#startDemo,Watch a demo set,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1301,
+client,Outside screens,#rsheetBack,‹ Back,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1310,
+client,Outside screens,#livePro,Pro,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1321,
+client,Outside screens,#liveVoice,Voice,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1322,
+client,Outside screens,#detectAlt,,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1330,
+client,Outside screens,#detectChange,Change,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1330,
+client,Outside screens,#liveNoteBtn,,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1335,
+client,Outside screens,#flipCam,Flip camera,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1352,
+client,Outside screens,#calBtn,Calibrate,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1353,
+client,Outside screens,#anglesBtn,Angles,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1354,
+client,Outside screens,#endLive,End set,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1355,
+client,Outside screens,#repMinus,−,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1366,
+client,Outside screens,#repPlus,+,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1366,
+client,Outside screens,#sReplayBtn,Watch replay,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1369,
+client,Outside screens,#setKg,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1371,
+client,Outside screens,index.html:1372,0,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1372,
+client,Outside screens,index.html:1372,1–2,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1372,
+client,Outside screens,index.html:1372,3–4,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1372,
+client,Outside screens,index.html:1372,5+,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1372,
+client,Outside screens,index.html:1375,Spot on,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1375,
+client,Outside screens,index.html:1375,Rep count off,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1375,
+client,Outside screens,#wrCue,That cue was wrong,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1375,
+client,Outside screens,#flowGo,Go now,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1387,
+client,Outside screens,#restBtn,Start,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1391,
+client,Outside screens,#doneBtn,Done,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1395,
+client,Outside screens,#nextSet,Next set,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1395,
+client,Outside screens,#calmNotSafe,I'm not OK,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1402,
+client,Outside screens,#calmSkip,Next,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1408,
+client,Outside screens,#calmEnd,End,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1408,
+client,Outside screens,index.html:1414,Help now,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1414,
+client,Outside screens,#chatClose,Close,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1414,
+client,Outside screens,#chatSpeak,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1418,
+client,Outside screens,#chatMicLang,,select,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1418,
+client,Outside screens,#chatMic,🎤,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1419,
+client,Outside screens,#chatText,,textarea,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1419,
+client,Outside screens,#mCancel,Cancel,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1433,
+client,Outside screens,#mRetry,Try again,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1470,
+client,Outside screens,#mTap,,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1471,
+client,Outside screens,#mRefVal,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1478,
+client,Outside screens,#mDone,Done,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1479,
+client,Outside screens,#tpCancel,Cancel,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1488,
+client,Outside screens,#tpDone,Done,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1491,
+client,Outside screens,#pvtClose,Stop,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1500,
+client,Outside screens,#pvtStart,Start,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1504,
+client,Outside screens,#pvtDone,Done,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1507,
+client,Outside screens,#obBack,&larr; Back,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1516,
+client,Outside screens,#aboutName,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1520,
+client,Outside screens,#aboutNext,Next,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1522,
+client,Outside screens,#obCountry,,select,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1527,
+client,Outside screens,index.html:1529,cm,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1529,
+client,Outside screens,index.html:1529,ft + in,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1529,
+client,Outside screens,#obHeightCm,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1530,
+client,Outside screens,#obHeightFt,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1531,
+client,Outside screens,#obHeightIn,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1531,
+client,Outside screens,index.html:1532,kg,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1532,
+client,Outside screens,index.html:1532,lb,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1532,
+client,Outside screens,#obWeight,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1533,
+client,Outside screens,#obBodyNext,Next,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1535,
+client,Outside screens,#obBodySkip,Skip for now,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1536,
+client,Outside screens,#obPostureGo,Check my posture after sign-up,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1542,
+client,Outside screens,#obPostureSkip,Skip for now,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1543,
+client,Outside screens,#obResume,Continue where you left off,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1553,
+client,Outside screens,index.html:1565,Strength,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1565,
+client,Outside screens,index.html:1566,A quiet break,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1566,
+client,Outside screens,index.html:1567,Easy movement,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1567,
+client,Outside screens,index.html:1569,5 min,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1569,
+client,Outside screens,index.html:1569,10 min,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1569,
+client,Outside screens,index.html:1569,20 min,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1569,
+client,Outside screens,index.html:1569,30 min,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1569,
+client,Outside screens,#qkStartText,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1570,
+client,Outside screens,#qkStartGo,Go,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1570,
+client,Outside screens,#qkRemember,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1572,
+client,Outside screens,#qkStartMeal,Log one meal instead,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1573,
+client,Outside screens,#qkStartSkip,Skip,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1574,
+client,Outside screens,#obLifeNext,Next,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1589,
+client,Outside screens,#obLifeSkip,Do this later,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1590,
+client,Outside screens,#obDoubles,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1599,
+client,Outside screens,#obHybridNext,Next,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1601,
+client,Outside screens,#obWellNext,Next,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1608,
+client,Outside screens,#obTrainNext,Next,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1634,
+client,Outside screens,#obNoCal,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1645,
+client,Outside screens,index.html:1648,More options,summary,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1648,
+client,Outside screens,#obCheckinDay,7 days after the last one Monday Tuesday Wednesday Thursday ,select,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1650,
+client,Outside screens,#obFoodNext,Next,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1652,
+client,Outside screens,#obFoodSkip,Skip,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1653,
+client,Outside screens,index.html:1660,Explore Cycle,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1660,
+client,Outside screens,index.html:1660,Sleep support,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1660,
+client,Outside screens,index.html:1660,Maybe later,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1660,
+client,Outside screens,index.html:1661,Watch or ring?,summary,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1661,
+client,Outside screens,#obMindNext,Next,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1662,
+client,Outside screens,#obMindSkip,Skip,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1663,
+client,Outside screens,index.html:1669,Upload now,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1669,
+client,Outside screens,#obBloodsLater,I'll do it later,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1672,
+client,Outside screens,#obBloodsNone,I don't have any,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1673,
+client,Outside screens,index.html:1680,Your week,summary,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1680,
+client,Outside screens,index.html:1683,Compare plans,summary,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1683,
+client,Outside screens,index.html:1688,I know my numbers (optional),summary,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1688,
+client,Outside screens,#welcomeEmail,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1691,
+client,Outside screens,#obSkip,Skip the email,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1692,
+client,Outside screens,#obEdit,Edit my answers,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1694,
+client,Outside screens,#welcomeName,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1696,
+client,Outside screens,#obDone,Use my plan,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1698,
+client,Outside screens,#obLater,Decide later,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1699,
+client,Outside screens,#privacyClose,‹ Back,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1707,
+client,Outside screens,#bdCancel,Cancel,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1715,
+client,Outside screens,#bdSave,Save,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1715,
+client,Outside screens,#bdName,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1717,
+client,Outside screens,#bdTag,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1718,
+client,Outside screens,#bdAddDay,+ Add a day,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1720,
+client,Outside screens,#bdSearchClose,Done,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1724,
+client,Outside screens,#bdQ,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1725,
+client,Outside screens,#cpEnd,✕,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1732,
+client,Outside screens,#cpRound,+1 round 0,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1739,
+client,Outside screens,#cpPause,Pause,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1742,
+client,Outside screens,#cpSkip,Skip,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,index.html:1742,
+coach,cdLogin,#cdEmail,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:27,
+coach,cdLogin,#cdSend,Email me a code,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:28,
+coach,cdLogin,#cdCode,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:29,
+coach,cdLogin,#cdVerify,Sign in,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:29,
+coach,cdBroadcast,#bcAway,,select,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:91,
+coach,cdMenus,#cmPlace,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:103,
+coach,cdMenus,#cmCity,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:103,
+coach,cdMenus,#cmSource,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:104,
+coach,cdMenus,#cmSheet,,textarea,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:105,
+coach,cdMenus,#cmRead,Read the sheet,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:106,
+coach,cdMenus,#cmPublish,Publish with the Verified badge,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:108,
+coach,cdBoard,#cbMvp,Shout out the weekly MVP to everyone,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:119,
+coach,cdBoard,coach.html:122,This month's prizes,summary,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:122,
+coach,cdBoard,#cbPrize1,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:124,
+coach,cdBoard,#cbPrize2,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:125,
+coach,cdBoard,#cbPrize3,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:126,
+coach,cdBoard,#cbSavePrizes,Save prizes,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:127,
+coach,cdSquad,#sqName,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:143,
+coach,cdSquad,#sqTeamIn,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:143,
+coach,cdSquad,#sqPos,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:144,
+coach,cdSquad,#sqH,,input,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:144,
+coach,cdSquad,#sqAdd,Add to squad,button,,,blocked,hidden in every tested state (hidden attribute in markup; shown by data or flags),,,,,coach.html:145,

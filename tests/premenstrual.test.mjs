@@ -51,7 +51,7 @@ run('the rule and its sources', () => {
   check('the strict ACOG rule (5 days before; nothing on days 5 to 12) is kept for comparison', words(P.PMS_RULE && { b: P.PMS_RULE.BEFORE_DAYS, f: P.PMS_RULE.AFTER_FROM_DAY, t: P.PMS_RULE.AFTER_TO_DAY, n: P.PMS_RULE.MIN_CYCLES }) === words({ b: 5, f: 5, t: 12, n: 3 }), words(P.PMS_RULE));
   const src = words(P.SOURCES || []);
   check('sources: ACOG guideline No. 7 (2023), the DRSP (Endicott 2006) and C-PASS (Eisenlohr-Moul 2017), with DOIs', /10\.1097\/AOG\.0000000000005426/.test(src) && /10\.1007\/s00737-005-0103-y/.test(src) && /10\.1176\/appi\.ajp\.2016\.15121510/.test(src));
-  check('the flag is off by default', FLAG_DEFS.premenstrualPatterns?.default === false && readFlags({ getItem: () => null }).premenstrualPatterns === false);
+  check('the flag is on by default since 2026-12-06', FLAG_DEFS.premenstrualPatterns?.default === true && readFlags({ getItem: () => null }).premenstrualPatterns === true);
   check('new optional symptoms: bloating, breast tenderness, headache, appetite', ['bloating', 'breasts', 'headache', 'appetite'].every(k => M.CATEGORIES[k] && !M.CATEGORIES[k].group && M.CATEGORIES[k].notable?.length), words(Object.keys(M.CATEGORIES)));
   check('…and each new symptom is off until she turns it on', ['bloating', 'breasts', 'headache', 'appetite'].every(k => !M.categoryOn((() => { const s = M.blankState('u'); M.giveConsent(s, AT); return s; })(), k)));
 });

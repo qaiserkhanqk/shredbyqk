@@ -7,7 +7,8 @@ const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream', '.webmanifest': 'application/manifest+json' };
 let fails = 0, count = 0;
 const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + detail : ''}`); };
-const iso = d => d.toISOString().slice(0, 10);
+// Local calendar date, like the app (toISOString gives the UTC date, which is a day behind here between midnight and 4 a.m.).
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const plus = n => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
 
 (async () => {
@@ -17,7 +18,7 @@ const plus = n => { const d = new Date(); d.setDate(d.getDate() + n); return iso
   async function page(flags, ctx = {}) {
     const c = await b.newContext({ ...ctx, serviceWorkers: 'block' }); await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
-    await c.addInitScript(f => localStorage.setItem('shred_flags_v1', JSON.stringify(f)), flags);
+    await c.addInitScript(f => localStorage.setItem('shred_flags_v2', JSON.stringify(f)), flags);
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     p.on('request', r => { if (/^(data|blob):/.test(r.url())) return; /* in-memory, never leaves the device (WebKit reports them) */ const u = new URL(r.url()); if (u.hostname !== 'shred.local' && !/fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) requests.push(u.hostname); });
     await p.goto('https://shred.local/'); await openCycle(p); await p.waitForTimeout(600);
@@ -29,7 +30,7 @@ const plus = n => { const d = new Date(); d.setDate(d.getDate() + n); return iso
   async function startPregnancy(p, due) { await openSit(p); await p.fill('#cyPregDue', due); await p.click('[data-act=pregStart]'); await p.waitForTimeout(700); }
   try {
     {
-      const { c, p } = await page({ cycleTracking: true });
+      const { c, p } = await page({ cycleTracking: true, pregnancyMode: false });
       await p.click('#cySituation summary'); await p.waitForTimeout(200);
       check('flag off: no pregnancy mode form', (await p.$('#cyPregDue')) === null);
       await c.close();

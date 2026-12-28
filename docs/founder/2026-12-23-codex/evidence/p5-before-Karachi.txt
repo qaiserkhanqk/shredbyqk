@@ -1,0 +1,50 @@
+codex P5 · workout completion · Asia/Karachi
+FAIL P5-01  audited case: two planned sets, one genuine and one invalid row → 1 counted, NOT saved as done
+     observed: {"c":{"squat":2},"rec":{"id":"2026-12-23:pm1","day":"2026-12-23","slot":"pm","status":"completed","at":1798030800000,"rev":1,"workoutId":"w-1","kind":"strength"}}
+FAIL P5-10-deleted  deleted: not a working set; a two-set workout stays open
+     observed: {"squat":2}
+FAIL P5-10-deletedAt  deletedAt: not a working set; a two-set workout stays open
+     observed: {"squat":2}
+FAIL P5-10-aborted  aborted: not a working set; a two-set workout stays open
+     observed: {"squat":2}
+FAIL P5-10-preview  preview: not a working set; a two-set workout stays open
+     observed: {"squat":2}
+FAIL P5-10-invalid  invalid: not a working set; a two-set workout stays open
+     observed: {"squat":2}
+FAIL P5-10-zero-work  zero-work: not a working set; a two-set workout stays open
+     observed: {"squat":2}
+PASS P5-10-warm-up  warm-up: not a working set; a two-set workout stays open
+FAIL P5-10-future  future: not a working set; a two-set workout stays open
+     observed: {"squat":2}
+PASS P5-10-demo  demo: not a working set; a two-set workout stays open
+FAIL P5-10-draft  draft: not a working set; a two-set workout stays open
+     observed: {"squat":2}
+FAIL P5-11  duplicate set ids: the same set seen three times is one set
+     observed: {"squat":3}
+PASS P5-20  a genuine timed hold and a genuine distance activity are working sets
+PASS P5-21  QK's rule kept: every prescribed working set logged → saved as done, once
+PASS P5-22  QK's rule kept: Finish after one genuine working set finishes the workout, with planned sets left
+FAIL P5-23  Finish with only a warm-up and an invalid row is "stopped", never done
+     observed: {"squat":1}
+PASS P5-24  two workouts on one day keep separate counts
+PASS P5-25  the finished one is done; the other is not
+FAIL P5-30  audited case: planned sets going from three to two changes the signature, so the sums run again
+     observed: {"has":false,"same":true}
+PASS P5-31  …and the workout is then saved as done (two of two)
+FAIL P5-32  the signature also follows the exercise list (a swap, an addition, a removal)
+     observed: null
+FAIL P5-33  the signature follows the account's workout (another workout id is another signature)
+     observed: null
+FAIL P5-40  undoing a set takes the automatic "done" back
+     observed: {"done":"completed"}
+PASS P5-41  a safety stop is never overwritten by the automatic finish, even with every set logged
+PASS P5-42  an ending the person chose ("stopped") is never changed by the automatic finish
+PASS P5-43  after a swap, sets on the old exercise do not complete the new one
+FAIL P5-50  the shared session record agrees: one set of evidence, outcome not done
+     observed: []
+FAIL P5-60  js/app.js wlCounts is js/evidence.js workingSetCounts (no private count)
+     observed: null
+FAIL P5-61  js/app.js wlAutoFinish builds its signature with js/workout-evidence.js autoSig, planned sets included
+     observed: null
+
+codex P5: 11 PASS, 18 FAIL of 29 (Asia/Karachi)

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Movement screens: preview with sample data</title>
+<style>
+  body { margin: 0; background: #05070A; color: #E9EAEC; font: 15px/1.45 system-ui, -apple-system, sans-serif; }
+  main { max-inline-size: 980px; margin-inline: auto; padding: 20px 16px 60px; display: grid; gap: 22px; }
+  h1 { font-size: 20px; margin: 0; } h2 { font-size: 16px; margin: 0 0 8px; color: #CDB68A; }
+  .note { color: #A4A8B0; margin: 0; }
+  .two { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Movement screens (preview)</h1>
+  <p class="note">Sample data only: no real person, recording or result. These screens ship switched off in the app.</p>
+  <section aria-labelledby="h-v"><h2 id="h-v">Skeleton replay</h2><div id="viewer"></div></section>
+  <section aria-labelledby="h-r"><h2 id="h-r">Rest-timer review</h2><div id="review"></div></section>
+  <section aria-labelledby="h-p"><h2 id="h-p">Plan change</h2><div id="plan"></div></section>
+  <section aria-labelledby="h-h"><h2 id="h-h">Rehab check results</h2><div id="rehab"></div></section>
+  <section aria-labelledby="h-q"><h2 id="h-q">Coach console (MacBook)</h2><div id="queue"></div><div id="workspace" style="margin-block-start:14px;display:grid;gap:12px"></div></section>
+  <section aria-labelledby="h-a"><h2 id="h-a">Athlete receipt</h2><div class="two"><div id="receipt-before"></div><div id="receipt-after"></div></div></section>
+</main>
+<script type="module" src="js/move-preview.js"></script>
+</body>
+</html>

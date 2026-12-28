@@ -14,7 +14,7 @@ const RULES = [
   // Only when there's no form tip to pass on: a tip is never dropped for the sake of Urdu.
   [/^Set done\. (\d+) reps, (\d+) clean\.(?!.*One thing for next set).*Great form\. Keep it up\.$/, m => `سیٹ مکمل۔ ${urNum(m[1])} ریپس، ${urNum(m[2])} صاف۔ بہترین فارم۔`],
   [/^Rest\.(?: Next up: .*)?$/, () => 'آرام کریں۔'],
-  [/^Rest over\. Let's go again\.$/, () => 'آرام ختم۔ چلیں دوبارہ۔'],
+  [/^Rest over\. (?:Let's go again|Go when you're ready)\.$/, () => 'آرام ختم۔ جب آپ تیار ہوں، شروع کریں۔'],
   [/^Switch sides\.$/, () => 'سائیڈ بدلیں۔'],
   [/^Go!?$/, () => 'شروع!'],
   [/^Go\. Hold it\.$/, () => 'شروع۔ ہولڈ کریں۔'],

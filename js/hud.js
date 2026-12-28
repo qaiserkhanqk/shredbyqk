@@ -11,7 +11,7 @@
 import { tag } from './fx.js';
 import { col as tc, rgba as trgba } from './theme.js';
 
-const C = { get good() { return tc('good'); }, get bad() { return tc('bad'); }, get aim() { return tc('accent'); } }; // theme colours (js/theme.js)
+const C = { get good() { return tc('good'); }, get bad() { return tc('bad'); }, get aim() { return tc('accent'); }, get unsure() { return tc('muted'); } }; // theme colours (js/theme.js)
 const LOCK_MS = 1100, REP_MS = 1300, LOST_MS = 1500, PARTY_MS = 2800;
 const CONFETTI = ['z1', 'z2', 'z3', 'good', 'text-2', 'info']; // theme token names, resolved when drawn
 const JOINTS = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 31, 32];
@@ -30,8 +30,10 @@ export class TrackHUD {
   get locked() { return this.lockT != null; }
 
   /** A finished rep. Returns the clean streak so the app can praise milestones. */
-  rep(t, n, clean) {
-    this.streak = clean ? this.streak + 1 : 0; this.best = Math.max(this.best, this.streak);
+  // clean: true, false, or null for a rep that was counted but not judged (14 Dec 2026): that one neither adds to the
+  // streak nor breaks it. streak: the rep engine's own count, when given, so the screen and the voice cannot differ.
+  rep(t, n, clean, streak) {
+    this.streak = streak ?? (clean == null ? this.streak : clean ? this.streak + 1 : 0); this.best = Math.max(this.best, this.streak);
     this.pops.push({ t0: t, n, clean, streak: this.streak });
     return this.streak;
   }
@@ -105,7 +107,7 @@ export class TrackHUD {
   repRead(ctx, px, s, b, u, t, o) {
     this.pops = this.pops.filter(p => t - p.t0 < REP_MS);
     for (const p of this.pops) {
-      const k = (t - p.t0) / REP_MS, col = p.clean ? C.good : C.bad;
+      const k = (t - p.t0) / REP_MS, col = p.clean == null ? C.unsure : p.clean ? C.good : C.bad;
       // Ripple: joints light up from the feet to the head over the first 40% (QK reading the rep).
       const r = Math.min(1, k / 0.4), yy = b[3] - (b[3] - b[1]) * r;
       for (const i of JOINTS) {
@@ -123,7 +125,7 @@ export class TrackHUD {
       ctx.lineWidth = fs * 0.12; ctx.strokeStyle = trgba('ink', .85); ctx.strokeText(String(p.n), 0, 0);
       ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = u * 1.5; ctx.fillText(String(p.n), 0, 0);
       ctx.restore();
-      if (p.streak >= 2 && k > 0.12) { ctx.globalAlpha = Math.max(0, a); tag(ctx, { x: x - u * 4, y: y + u * 4.2 }, `${p.streak} clean in a row`, C.good, u * 1.1, o); }
+      if (p.clean && p.streak >= 2 && k > 0.12) { ctx.globalAlpha = Math.max(0, a); tag(ctx, { x: x - u * 4, y: y + u * 4.2 }, `${p.streak} clean in a row`, C.good, u * 1.1, o); }
       ctx.globalAlpha = 1;
     }
   }

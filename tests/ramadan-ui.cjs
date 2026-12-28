@@ -14,7 +14,7 @@ const state = (extra = {}) => ({ profile: { name: 'Aisha', sex: 'female', weekly
   fs.mkdirSync(OUT, { recursive: true });
   const b = await launch();
   const open = async (time, S, shot) => {
-    const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, timezoneId: 'Asia/Dubai', serviceWorkers: 'block' });
+    const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, timezoneId: 'Asia/Dubai', serviceWorkers: 'block' }); await c.addInitScript(() => { try { localStorage.setItem('qk_openfolds', '1'); } catch {} });
     await c.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('shred_qk_v1', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(S));
     await c.route('https://shred.local/**', r => {
       let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html';

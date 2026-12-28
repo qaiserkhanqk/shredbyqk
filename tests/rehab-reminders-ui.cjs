@@ -1,6 +1,7 @@
 // Rehab reminders and typed-in readings in the real app (comparison doc 2026-12-06, Part 1 gaps #7 and #10).
 // Run: node tests/rehab-reminders-ui.cjs
 const { launch } = require('./browser.cjs');
+const { signUp } = require('./lib/signup.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream' };
@@ -15,9 +16,10 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     const tap = async sel => { await p.click(sel); await p.waitForTimeout(150); };
-    await p.goto('https://shred.local/'); await p.waitForTimeout(400); await p.fill('#welcomeName', 'Test');
-    await tap('#welcomeBtn'); await tap('#obAreas [data-area=rehab]'); await tap('#obInjuries [data-obinjury=Knee]');
-    await tap('#aboutNext'); await tap('#obBodySkip'); await tap('#obPostureSkip'); await tap('[data-steps=light]'); await tap('#obFoodSkip'); await tap('#obMindSkip'); await tap('#obDone'); await p.waitForTimeout(800);
+    await p.goto('https://shred.local/'); await p.waitForTimeout(400);
+    // Short sign-up (2026-12-12): focus first, no posture/activity/food/mind/bloods steps; the name is on the plan screen.
+    // complete brief 13 Dec 2026 §2: sign-up is now Welcome → about you → body → route → week → route questions → food → optional health → plan (shared helper).
+    await signUp(p, { route: 'rehab', injury: 'Knee', name: 'Test' }); await p.waitForTimeout(800);
     await p.evaluate(() => { window.__shred.S.profile.age = 30; });
     await tap('#condList [data-cond=mcl]');
     for (let i = 0; ; i++) { const rows = await p.$$('#flagList .flag-q'); if (i >= rows.length) break; await (await rows[i].$((await rows[i].getAttribute('data-i')) === 'dx' ? '[data-v="1"]' : '[data-v="0"]')).click(); }
@@ -36,6 +38,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     check('the measurement row says it was entered by the patient', /entered by you/.test(await p.textContent('#rehabActive')));
     check('the log says it was not measured by the app', /Not measured by the app/.test(await p.textContent('#rehabActive')));
 
+    check('no server set up: the physio share card is hidden (it would go nowhere)', !(await p.$('#shareCard')));
     // Gap #7: reminders.
     check('the reminders card starts on, Mon, Wed, Fri at 18:00', /Mon, Wed, Fri at 18:00/.test(await p.textContent('#remindCard')));
     await tap('#remindBtn');

@@ -24,7 +24,8 @@ const lastSaid = {};
 let lastAny = 0;
 let speaking = false;
 let queued = null;
-let gen = 0, currentAudio = null;
+let gen = 0, currentAudio = null, currentId = null;
+const retries = new Set(); // delayed 'high' lines (sayKeyed), so hush() can drop them too
 let avatarEls = [];
 let muted = false;
 
@@ -54,6 +55,7 @@ async function play(text, id) {
   let ids = [id, textId(text)];
   if (lang === 'ur') { const ur = toUrdu(text), v = ur && urduVoice(), rid = ur && textId(ur); if (ur && rid && (manifest[rid] || await getClip(rid).catch(() => null))) { text = ur; ids = [rid]; } else if (v) { text = ur; ids = []; voice = v; } }
   const my = ++gen;
+  currentId = id || null;
   setTalking(true);
   showCaption(text);
   try {
@@ -112,31 +114,38 @@ function showCaption(text) {
 /**
  * Speak a line as the coach.
  * opts.id       cue id (enables recorded clips + per-cue cooldown)
+ * opts.event    optional cooldown key for a one-off event (e.g. one rest period), so the recording id stays fixed
+ *               (ChatGPT review 04F, 2026-12-12: timer ids used to carry Date.now(), so recordings never matched)
  * opts.priority 'now' (live correction: interrupts the current line and speaks at once)
  *              | 'high' (corrections, queued if busy) | 'low' (counts/praise, dropped if busy)
  */
 export function say(text, opts = {}) {
   if (muted) { showCaption(text); return; }
+  if (opts.event) { const { event, ...rest } = opts; return sayKeyed(text, rest, event); }
+  return sayKeyed(text, opts, opts.id);
+}
+function sayKeyed(text, opts, key) {
   const now = Date.now();
   if (opts.priority === 'now') {
     // Same fault again within 1.5 s is the same moment, not a new mistake.
-    if (opts.id && lastSaid[opts.id] && now - lastSaid[opts.id] < 1500) return;
+    if (key && lastSaid[key] && now - lastSaid[opts.id] < 1500) return;
     stopSpeaking(); queued = null;
-    if (opts.id) lastSaid[opts.id] = now;
+    if (key) lastSaid[key] = now;
     lastAny = now;
     play(text, opts.id);
     return;
   }
-  if (opts.id && lastSaid[opts.id] && now - lastSaid[opts.id] < CONFIG.sameCueCooldownMs) return;
+  if (key && lastSaid[key] && now - lastSaid[opts.id] < CONFIG.sameCueCooldownMs) return;
   if (opts.priority === 'high' && !speaking && now - lastAny < CONFIG.anyCueGapMs) {
-    setTimeout(() => say(text, opts), CONFIG.anyCueGapMs - (now - lastAny));
+    const r = { id: opts.id, t: null }; retries.add(r);
+    r.t = setTimeout(() => { retries.delete(r); sayKeyed(text, opts, key); }, CONFIG.anyCueGapMs - (now - lastAny));
     return;
   }
   if (speaking) {
     if (opts.priority === 'high') queued = { text, opts };
     return;
   }
-  if (opts.id) lastSaid[opts.id] = now;
+  if (key) lastSaid[key] = now;
   if (opts.priority === 'high') lastAny = now;
   play(text, opts.id);
 }
@@ -146,6 +155,19 @@ function stopSpeaking() {
   gen++; // the interrupted play() won't clear the talking state of the new line
   try { speechSynthesis?.cancel(); } catch {}
   if (currentAudio) { currentAudio.pause(); currentAudio._done?.(); currentAudio = null; }
+}
+
+/**
+ * Drop every line whose cue id starts with `prefix` (queued, waiting or playing) and clear its caption. Used when the
+ * account changes or signs out, so one person's coach message is never heard or seen after they left
+ * (follow-up brief, 19 Dec 2026, Phase 4).
+ */
+export function hush(prefix) {
+  const hit = id => typeof id === 'string' && id.startsWith(prefix);
+  for (const r of [...retries]) if (hit(r.id)) { clearTimeout(r.t); retries.delete(r); }
+  if (queued && hit(queued.opts?.id)) queued = null;
+  if (speaking && hit(currentId)) { stopSpeaking(); setTalking(false); }
+  if (typeof document !== 'undefined') { clearTimeout(captionTimer); document.querySelectorAll('[data-coach-caption]').forEach(el => { el.textContent = ''; el.classList.remove('show'); }); }
 }
 
 export function greeting(name) {

@@ -54,5 +54,18 @@ check('raw meat shows its cooked weight too', !chicken || /raw \(about \d+ g coo
   }
 }
 
+// 26 Dec 2026: no title may name nuts or peanut butter that the meal does not contain ("Bread, peanut butter and eggs"
+// was shown to a client with a nut allergy). Every title, over many plans, with and without the allergy.
+{ const T = N.targets(people[0][1]), breakfast = ['bread', 'eggs', 'peanutButter'], wrong = [], seen = new Set();
+  for (const avoid of [['nuts', 'peanut'], ['peanut'], []]) for (let seed = 0; seed < 40; seed++)
+    for (const o of makePlan({ avoid, likes: { breakfast } }, T, seed).meals.flatMap(m => m.options)) {
+      seen.add(`${avoid.length ? 'allergy' : 'none'}: ${o.title}`);
+      const has = id => o.items.some(i => i.id === id);
+      if ((/peanut/i.test(o.title) && !has('peanutButter')) || (/nuts/i.test(o.title) && !has('nuts') && !has('peanutButter'))) wrong.push(`${avoid.join('+') || 'none'}: ${o.title}`);
+    }
+  check('a title never names nuts or peanut butter the meal does not have', wrong.length === 0, [...new Set(wrong)].join(' | '));
+  check('nut allergy: the same breakfast is still offered, as "Bread and eggs"', seen.has('allergy: Bread and eggs'), [...seen].join(' | '));
+  check('no allergy: the full title stays when the peanut butter is there', seen.has('none: Bread, peanut butter and eggs'), [...seen].join(' | ')); }
+
 console.log(fails ? `\n${fails} failed` : '\nall diet plan checks pass');
 process.exit(fails ? 1 : 0);

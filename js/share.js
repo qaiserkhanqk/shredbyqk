@@ -13,6 +13,7 @@ export const lastLoadText = l => l ? `Last time: ${+l.kg} kg × ${l.reps}` : '';
 const DAY = 864e5;
 const scoreOf = list => { list = list.filter(s => !s.guided && !s.edited && !s.demo && !s.manual); const r = list.reduce((a, s) => a + s.reps, 0); return r ? Math.round(list.reduce((a, s) => a + s.good, 0) / r * 100) : null; };
 
+import { weekAdherence } from './train-adherence.js';
 import { earnedBetween } from './rewards.js';
 
 // Plain-text summary of the last 7 days, to send to the coach. Text only: no video, no body points.
@@ -20,6 +21,7 @@ export function weekSummary(S, { now = Date.now(), faultName = id => id, light =
   const from = now - 7 * DAY, prevFrom = from - 7 * DAY;
   const sets = (S.sessions || []).filter(s => s.at >= from && !s.demo), prevSets = (S.sessions || []).filter(s => s.at >= prevFrom && s.at < from && !s.demo);
   const days = new Set([...sets, ...(S.checkins || []).filter(c => c.at >= from)].map(s => new Date(s.at).toDateString())).size;
+  const adh = weekAdherence(sets, { now, weekStart: from, goal: S.profile?.weeklyGoal || 4 }); // 23 Dec 2026 (build 2): a one-set day is a short session
   const goal = S.profile?.weeklyGoal || 4;
   const score = scoreOf(sets), prev = scoreOf(prevSets);
   const tally = {};
@@ -36,6 +38,7 @@ export function weekSummary(S, { now = Date.now(), faultName = id => id, light =
   const lines = [
     `Shred weekly update${S.profile?.name ? ' from ' + S.profile.name : ''}`,
     `Trained ${days} of ${goal} planned days · ${sets.length} set${sets.length === 1 ? '' : 's'}`,
+    adh.full || adh.short ? `Sessions: ${adh.full} full${adh.short ? `, ${adh.short} short` : ''}` : null,
     score != null ? `Form score ${score}%${prev != null ? ` (last week ${prev}%)` : ''}` : null,
     top ? `Most common fault: ${faultName(top[0])} (${top[1]}×)` : null,
     prs.length ? `New best weights: ${prs.join(', ')}` : null,

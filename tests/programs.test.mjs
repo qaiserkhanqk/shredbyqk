@@ -1,7 +1,8 @@
 // Programs: every exercise exists, each program is distinct, and rep targets feed the progression engine.
-import { PROGRAMS, scheme, weeklySets, currentDay, byId, GOALS, pickProgram, defaultDays, COLLECTIONS, collectionOf } from '../js/programs.js';
+import { PROGRAMS, scheme, weeklySets, currentDay, byId, GOALS, pickProgram, defaultDays, COLLECTIONS, collectionOf, recommend, CATALOGUE } from '../js/programs.js';
 import { LIB } from '../js/library.js';
 import { nextFor } from '../js/progression.js';
+import { homeProgramFor } from '../js/bodybuild.js';
 
 let fail = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + extra}`); if (!ok) fail++; };
@@ -38,13 +39,22 @@ check('range on a barbell lift: double progression inside the range', r.kg === 6
 
 // Sign-up goal → program.
 check('every goal starts a real program', GOALS.every(g => byId(g.program) && (!g.beginner || byId(g.beginner))));
-check('every program except the 10×10 specialist block is reachable from a goal', PROGRAMS.filter(p => p.id !== 'inferno').every(p => GOALS.some(g => g.program === p.id || g.beginner === p.id)), PROGRAMS.filter(p => !GOALS.some(g => g.program === p.id || g.beginner === p.id)).map(p => p.id).join());
+// Home muscle programmes are reached by goal + where they train (js/bodybuild.js homeProgramFor), not by a goal of their own.
+// Brief section 3 (13 Dec 2026): each goal now has five catalogue options shown through recommend() ("Compare plans"),
+// so a catalogue programme counts as reachable from its goal too, not only the one a goal starts by default.
+const inCatalogue = p => Object.values(CATALOGUE).some(ids => ids.includes(p.id));
+const reach = p => inCatalogue(p) || GOALS.some(g => g.program === p.id || g.beginner === p.id || ['none', 'dumbbells', 'bands'].some(place => homeProgramFor(place, g.key) === p.id));
+check('every program except the 10×10 specialist block is reachable from a goal', PROGRAMS.filter(p => p.id !== 'inferno').every(reach), PROGRAMS.filter(p => !reach(p)).map(p => p.id).join());
 check('HYROX goal → Race Ready', pickProgram('hyrox') === 'raceReady' && pickProgram('hyrox', true) === 'raceReady');
 check('new to lifting, build muscle → Gains Engine', pickProgram('muscle', true) === 'gainsEngine' && pickProgram('muscle') === 'hypertrophyLab');
 check('default days spread through the week', defaultDays(3).join() === '1,3,5' && defaultDays(4).length === 4);
-// Train tab collections: every program in exactly one, no unknown ids.
-const inColl = COLLECTIONS.flatMap(c => c.ids);
+// Train tab collections: every program in exactly one home collection, no unknown ids.
+// Brief section 3 (13 Dec 2026): Anywhere Burn may appear in Lose fat as well as At home, so a collection's `shared`
+// ids are a second listing and do not count against "exactly one".
+const inColl = COLLECTIONS.flatMap(c => c.ids.filter(id => !(c.shared || []).includes(id)));
 check('collections: every program in exactly one collection', PROGRAMS.every(p => inColl.filter(x => x === p.id).length === 1), PROGRAMS.filter(p => inColl.filter(x => x === p.id).length !== 1).map(p => p.id).join());
+check('collections: Anywhere Burn is in Lose fat and At home, and its home collection is At home', COLLECTIONS.find(c => c.key === 'lean').ids.includes('anywhereBurn') && collectionOf('anywhereBurn').key === 'home');
+check('recommend() reaches the specialist block only for advanced lifters', recommend({ goal: 'muscle', experience: 'advanced', days: 5 }, { lib: LIB }).options.some(o => o.id === 'inferno') && !recommend({ goal: 'muscle', experience: 'starting', days: 5 }, { lib: LIB }).options.some(o => o.id === 'inferno'));
 check('collections: no unknown program ids', inColl.every(byId));
 check('collections: lookup', collectionOf('massMonster').key === 'muscle' && collectionOf('nope') === null);
 check('new programs: Strength Builder, Mass Monster, Elite Physique', ['strengthBuilder', 'massMonster', 'elitePhysique'].every(byId));

@@ -39,10 +39,15 @@ check('deleting a day\'s food sends that day as empty', foodDayRows('u1', S2, NO
 check('sync puts the weekly summary on the profile', calls.filter(x => x.t === 'me').some(x => x.f.food_week?.logged === 7));
 check('sync sends the age so online Muhammad knows it', calls.some(x => x.t === 'me' && x.f.age === 28));
 check('age is sent on its own, so a missing column can\'t break the main profile sync', calls.filter(x => x.t === 'me' && 'age' in x.f).every(x => Object.keys(x.f).length === 1));
-check('syncAge: whole years 13–100, else null', syncAge(28) === 28 && syncAge('31') === 31 && syncAge(29.6) === 30 && syncAge(null) === null && syncAge('') === null && syncAge(12) === null && syncAge(130) === null && syncAge('abc') === null);
+// 26 Dec 2026 (launch audit A01, changed on purpose): completed years, so 29.6 is 29 (it was rounded up to 30).
+check('syncAge: whole years 13–100, else null', syncAge(28) === 28 && syncAge('31') === 31 && syncAge(29.6) === 29 && syncAge(12.7) === null && syncAge(null) === null && syncAge('') === null && syncAge(12) === null && syncAge(130) === null && syncAge('abc') === null);
 { const c2 = []; let failedOnce = false;
   const flaky = { uid: 'u1', upsert: async () => {}, updateMe: async f => { if ('age' in f) { failedOnce = true; throw new Error('column "age" does not exist'); } c2.push(f); } };
   await pushAll(flaky, S, {});
   check('if the server has no age column yet, the rest of the profile still syncs', failedOnce && c2.some(f => f.food_week && f.name === 'Sara')); }
+// 13 Dec 2026 review (coach.md C2): deleting the last food still sends today's empty day, so the coach's copy clears.
+{ const rows = foodDayRows('u', { food: { log: [], water: {} } }, NOW);
+  check('last food deleted → 8 empty day rows, today at 0 kcal', rows.length === 8 && rows[7].kcal === 0 && rows[7].items.length === 0, rows.length);
+  check('never had a food log → nothing sent', foodDayRows('u', { profile: {} }, NOW).length === 0); }
 console.log(fails ? `\n${fails} FAILED` : '\nall food sync checks passed');
 process.exit(fails ? 1 : 0);

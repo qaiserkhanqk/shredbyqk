@@ -9,9 +9,11 @@
 
 import { T } from './assist-i18n.js';
 import { holdLine, isUnusual } from './weeknote.js';
+import { noteSafety } from './urgent-note.js';
+import { crisisLine } from './safety.js';
 const has = (re, t) => re.test(t);
 const LOG = /^\s*((hey|hi|ok|okay|please|yaar|bhai|muhammad|plz|pls)[\s,]+){0,2}(add|log|track|i\s+(just\s+)?(ate|had)|i'?ve\s+(eaten|had)|ate|had|maine|mainay|main\s+ne)\b/i;
-const FOOD = /\b(what (do|should|can) i (need to )?eat|what('?s| is) for (breakfast|lunch|dinner|iftar|sehri|suhoor)|how (many|much) (calories|kcal|protein)|calories (left|remaining)|protein (left|remaining)|diet plan|my diet|what to eat|kya khaun|kya khana|kya khaana)\b/i;
+const FOOD = /\b(what (do|should|can) i (need to )?eat|what('?s| is) for (breakfast|lunch|dinner|iftar|sehri|suhoor)|how (many|much) (calories|kcal|protein)|calories (left|remaining)|protein (left|remaining)|diet plan|my diet|what to eat|kya khaun|kya khana|kya khaana|(protein|calories|kcal) (kitn[aie]|kitni) (reh|rah|baqi|baaqi|bach)\w*|kitn[aie] (protein|calories|kcal) (reh|rah|baqi|baaqi|bach)\w*)\b/i;
 const WORKOUT = /\b((show|give|tell)( me)? (my |today'?s |the )?(workout|training|exercises|session)|what('?s| is) (my |today'?s )?(workout|session|training)|what (am i|do i) (training|train|lifting)( today| now)?|what am i doing (today|now|in the gym)|what should i train|aaj ka (workout|session)|today'?s (workout|session|training)|aaj ki? (workout|exercise))\b/i;
 const TODAY = /\b(what('?s| is) for today|what do i (need to )?do today|what do i need for today|my plan for today|plan for today|what'?s (my|the) plan|aaj kya (karna|hai)|aaj ka plan)\b/i;
 // "make me a diet plan, I like …", "diet plan banao", "mera khane ka plan", "ڈائٹ پلان بنائیں", "डाइट प्लान बनाओ"
@@ -29,14 +31,25 @@ const WORKOUT_NL = /(ورک\s*آؤٹ|ورزش|وَرزش|वर्कआउट|�
 const FOOD_NL = /(کیا\s*کھاؤں|کیا\s*کھانا|کتنی\s*کیلوریز|کتنا\s*پروٹین|क्या\s*खाऊँ|क्या\s*खाऊं|क्या\s*खाना|कितनी\s*कैलोरी|कितना\s*प्रोटीन)/;
 const TODAY_NL = /(آج\s*کیا|آج\s*کا\s*پلان|आज\s*क्या|आज\s*का\s*प्लान)/;
 const CHECK_NL = /(کیسا\s*چل\s*رہا|کیا\s*غلط|कैसा\s*चल\s*रहा|क्या\s*गलत)/;
+// 24 Dec 2026 (integration review): Muhammad had no member data for running or the Longevity results.
+const RUN = /\b(my|today'?s|this week'?s|next) (run|runs|running|pace|paces)\b|\bhow (far|much|many km) (did|have) i run\b|\b(run|running) (today|plan|this week)\b|\bdo i (have a |)run today\b|\baaj (ki |ka |)(run|daur)\b/i;
+const LONGEVITY = /\b(fitness age|biological age|bio age|metabolic health|recovery health|longevity (results?|scores?))\b/i;
+// QK brief 02 (25 Dec 2026): two questions about the week of meals. Answered only when the week switch is on
+// (the app passes no context otherwise, and the message goes on to the usual replies).
+const SAVES = /\b(which|what|any) of my (saves?|saved|shares?|shared|recipes?)\b|\bmy (saved|shared) recipes?\b.*\b(breakfast|lunch|dinner|tonight|snack)\b/i;
+const WEEKSWAP = /\b(swap|change|replace)\b.*\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tonight|tomorrow)(?:'?s)?\b.*\b(breakfast|lunch|dinner|snack)\b|\b(swap|change|replace)\b.*\b(breakfast|lunch|dinner|snack)\b.*\b(on |for )?(monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tonight|tomorrow)\b/i;
 /** The request a message makes, or null. */
 export function assistIntent(text) {
   const t = String(text || '').trim(); if (!t || t.length > 200) return null;
   if (PRAYER.test(t)) return 'prayer';
   if (DIETPLAN.test(t)) return 'diet-plan';
+  if (SAVES.test(t)) return 'saves-meal';
+  if (WEEKSWAP.test(t)) return 'week-swap';
   if (SUPPS.test(t) && !/^\s*(add|log|i (had|ate|took))\b/i.test(t)) return 'supplements';
   if (has(LOG, t) && t.replace(LOG, '').trim().length > 1) return 'log-food';
   if (LOG_NL.test(t) && ATE_END.test(t) && t.replace(LOG_NL, '').replace(ATE_END, '').trim().length > 1) return 'log-food';
+  if (RUN.test(t)) return 'run';
+  if (LONGEVITY.test(t)) return 'longevity';
   if (WORKOUT_NL.test(t)) return 'workout';
   if (FOOD_NL.test(t)) return 'food';
   if (TODAY_NL.test(t)) return 'today';
@@ -48,19 +61,43 @@ export function assistIntent(text) {
   if (has(CHECK, t)) return 'check';
   return null;
 }
+// Does this message need the restaurant lists (js/menus.js loadPlaces, about 1.1 MB in some 30 files) before it can
+// be read? (25 Dec 2026, Brief 01 section 3: before this every message waited for them, so "how many sets today?" on
+// a cold start sat behind the menu files.) Pure; the chat decides what to do with the answer:
+//   'wait'  a meal, a food plan or eating out: read with the full lists
+//   'no'    training, sleep, pain, mood, prayer, anything recognised as not food: never waits
+//   'short' a bare phrase of a few words that nothing recognised: it may be a dish or a restaurant name, so the chat
+//           waits a moment (PLACES_SHORT_WAIT_MS at most), then goes on with or without the lists
+const FOOD_WORDS = /\b(eat|eats|ate|eating|eaten|had|food|meal|meals|snack|breakfast|lunch|dinner|brunch|supper|nashta|naashta|khana|khaana|khaya|khayi|khai|khaye|khaunga|khaungi|khaun|kha (liya|li|lia|raha|rahi)|piya|pi (liya|li)|drink|drank|restaurant|resturant|cafe|hotel|dhaba|menu|order|ordered|takeaway|delivery|buffet|dawat|shaadi|iftar|iftari|sehri|suhoor|kcal|calorie|calories|protein|carbs|recipe|dish|plate|katori|roti|naan|chawal|rice|biryani|karahi|daal|dal|salan|burger|pizza|shawarma|chai|eating out|khane|khanay)\b|کھانا|کھایا|ناشتہ|ریستوران|ہوٹل|खाना|खाया|नाश्ता/i;
+const NOT_FOOD = /\b(workout|work out|gym|train|training|exercise|sets?|reps?|squat|bench|deadlift|press|pull ?ups?|push ?ups?|plank|run|running|walk|steps|cardio|stretch|warm ?up|rest day|sleep|slept|neend|tired|thaka|pain|dard|hurt|injur|sore|knee|back|shoulder|ghutna|kamar|mood|stress|anxious|sad|udaas|period|cycle|weight|wazan|progress|streak|namaz|prayer|roza|fast|schedule|time|remind|why|kyun|how many|kitne|weather|mausam)\b|ورزش|نیند|درد|नींद|दर्द|कसरत/i;
+export const PLACES_SHORT_WAIT_MS = 1500; // [J] long enough for the lists on an ordinary connection, short enough that a stray short message never feels stuck
+export function placesNeed(text, intent = assistIntent(text)) {
+  const t = String(text || '').trim(); if (!t) return 'no';
+  if (intent === 'log-food' || intent === 'diet-plan') return 'wait';
+  if (intent && intent !== 'food') return 'no';
+  if (FOOD_WORDS.test(t)) return 'wait';
+  if (intent === 'food' || NOT_FOOD.test(t)) return 'no'; // "how much have I eaten?" reads today's log, not a menu
+  return t.split(/\s+/).length <= 6 ? 'short' : 'no';
+}
 /** The meal words after "add / I ate / maine". */
 export const mealText = text => String(text || '').trim().replace(LOG, '').replace(LOG_NL, '').replace(ATE_END, '').replace(/^\s*(a|an|some|the)\s+/i, '').replace(/\s+(today|for (breakfast|lunch|dinner))\s*$/i, '').trim();
 
 const n = x => Math.round(x).toLocaleString('en-GB');
 function foodLine(f, L = 'en') {
+  if (f?.hidden) return T(L, 'kcalHidden', f.eaten?.count || 0); // calorie-free: no number, before any text is built
   if (!f?.target) return T(L, 'noTargets');
   const kl = f.target.kcal - f.eaten.kcal, pl = f.target.protein - f.eaten.protein;
   const left = kl >= 0 ? T(L, 'kcalLeft', n(kl)) : T(L, 'kcalOver', n(-kl));
+  if (f.target.protein == null) return `${left}${L === 'ur' ? '۔' : L === 'hi' ? '।' : '.'}`; // 25 Dec 2026: the protein target is withheld (kidney), so no protein figure is said
   return `${left}${T(L, 'and')}${pl > 0 ? T(L, 'proteinToGo', n(pl)) : T(L, 'proteinDone')}${L === 'ur' || L === 'hi' ? (L === 'ur' ? '۔' : '।') : '.'}`;
 }
+export const URGENT_LINE = `Before anything about food or training: your note for this week sounded like things are hard. If you're thinking about hurting yourself, please call now: ${crisisLine('en')}. Help now has the numbers where you are.`;
+const urgentNote = w => !!(w?.text && noteSafety(w.text));
 /** This week's check-in note in one line (reasons and text; "period week" never reaches here). */
 function weekNoteLine(w) {
   if (!w || (!w.labels?.length && !w.text)) return '';
+  // A note that sounds unsafe is never quoted back or followed by coaching: help first (M1, 18 Dec 2026).
+  if (noteSafety(w.text)) return URGENT_LINE;
   const text = w.text ? ` Your note: "${String(w.text).slice(0, 120)}".` : '';
   return isUnusual(w) ? `${holdLine(w)}${text}` : text.trim();
 }
@@ -83,7 +120,7 @@ export function corrections(c, L = 'en') {
   }
   if (f?.target) {
     if (f.eaten.kcal > f.target.kcal * 1.1) out.push(T(L, 'cOver', n(f.eaten.kcal - f.target.kcal)));
-    if (hour >= 17 && f.eaten.count && f.eaten.protein < f.target.protein * 0.6) out.push(T(L, 'cProtein', n(f.eaten.protein), n(f.target.protein)));
+    if (hour >= 17 && f.eaten.count && f.target.protein != null && f.eaten.protein < f.target.protein * 0.6) out.push(T(L, 'cProtein', n(f.eaten.protein), n(f.target.protein)));
     if (hour >= 20 && !f.eaten.count) out.push(T(L, 'cNothing'));
   }
   if (c.daysSinceWeighIn != null && c.daysSinceWeighIn > 14) out.push(T(L, 'cWeigh', c.daysSinceWeighIn));
@@ -99,18 +136,47 @@ export function corrections(c, L = 'en') {
  */
 export function answer(intent, c, L = 'en') {
   const w = c.workout, f = c.food, q = x => `"${x}"`;
+  // The week of meals (QK brief 02). Reads go through the one resolver; the swap changes nothing until the tap.
+  // Calories are left out when they are hidden. English for now (other languages fall to the usual replies).
+  if (intent === 'saves-meal') {
+    const s = c.saves; if (!s) return { reply: '' };
+    const when = `${s.meal.toLowerCase()}${s.dayWord ? ` ${s.dayWord}` : ''}`;
+    if (!s.total) return { reply: 'No recipe you sent is ready to plan yet. Open Food to see what each one needs.', go: 'food', label: 'Food' };
+    if (!s.list.length) return { reply: `None of the recipes you sent fits ${when} within your targets and food rules.`, go: 'food', label: 'Food' };
+    const line = o => `${o.title}${o.qkVersion ? ' (QK version)' : ''}: ${f?.hidden ? '' : `${n(o.kcal)} kcal, `}${n(o.protein)} g protein`;
+    return { reply: `For ${when} you could have:\n${s.list.map((o, i) => `${i + 1}. ${line(o)}`).join('\n')}\nTo put one in, say "swap ${s.dayWord === 'tomorrow' ? 'tomorrow' : 'today'}'s ${s.meal.toLowerCase()}" or open Food.`, go: 'food', label: 'Food' };
+  }
+  if (intent === 'week-swap') {
+    const s = c.weekSwap; if (!s) return { reply: '' };
+    if (!s.ok) return { reply: { coach: 'Your coach set your plan, so I can\'t change it. Message QK if you want something different.', 'no-week': 'You don\'t have a week of meals in use on that day. Open Food and tap Plan my week.', 'no-meal': 'I can\'t see that meal in your week.', locked: 'You asked to keep that meal as it is. Open your week to change that.', 'no-swap': 'I have no other meal that fits there within your targets and food rules.' }[s.why] || 'I couldn\'t work out a swap.', go: 'food', label: 'Food' };
+    return { reply: `${s.dayWord} ${s.meal.toLowerCase()} is ${s.from}. I can swap it for ${s.to.title}${s.to.close === false ? ' (a different size)' : ' (about the same size)'}. Only that meal changes. Nothing changes until you tap Swap it.`, act: { type: 'week-swap', key: s.key, meal: s.meal, from: s.from, title: s.to.title } };
+  }
   if (intent === 'log-food') {
     const Lg = c.logged;
     if (!Lg || !Lg.logged.length) return { reply: T(L, 'notFound', Lg?.unknown?.length ? Lg.unknown.map(q).join(', ') : T(L, 'that')), go: 'food', label: 'Food' };
     const miss = Lg.unknown?.length ? T(L, 'partMissing', Lg.unknown.map(q).join(', ')) : '';
-    return { reply: `${T(L, 'logged', Lg.logged.join(', '), n(Lg.kcal), n(Lg.protein))}${miss} ${foodLine(f, L)}`, go: 'food', label: 'Food' };
+    return { reply: `${f?.hidden ? T(L, 'loggedNoCal', Lg.logged.join(', '), n(Lg.protein)) : T(L, 'logged', Lg.logged.join(', '), n(Lg.kcal), n(Lg.protein))}${miss} ${foodLine(f, L)}`, go: 'food', label: 'Food' }; // hidden calories: no kcal said (21 Dec 2026)
   }
   if (intent === 'workout') {
     if (!w) return { reply: T(L, 'noProgram'), go: 'train', label: 'Train' };
     if (w.done) return { reply: T(L, 'trainedAlready', w.name, w.nextDay || T(L, 'nextDayFallback')), go: 'progress', label: 'Me' };
+    // 23 Dec 2026 (audit §8): a hold is said first and no session is listed; a rehab plan or a lighter day gets one line.
+    const h = c.health;
+    if (h?.today?.hold) return { reply: T(L, 'holdToday'), go: 'today', label: 'Today' };
     const list = w.items.slice(0, 8).map((x, i) => `${i + 1}. ${x}`).join('\n');
-    return { reply: `${T(L, 'workoutHead', w.rest, w.name, w.minutes)}\n${list}\n${T(L, 'formCheck')}`, go: 'train', label: 'Train' };
+    const extra = h?.rehab ? `\n${T(L, 'rehabToday', h.rehab.name.toLowerCase())}` : h?.today?.lighter ? `\n${h.today.reason && L === 'en' ? h.today.reason : T(L, 'lighterToday')}` : '';
+    return { reply: `${T(L, 'workoutHead', w.rest, w.name, w.minutes)}${extra}\n${list}\n${T(L, 'formCheck')}`, go: 'train', label: 'Train' };
   }
+  if (intent === 'run') {
+    const r = c.run;
+    if (!r?.plan) return { reply: T(L, 'runNoPlan'), go: 'train', label: 'Train' };
+    if (c.health?.today?.hold) return { reply: T(L, 'holdToday'), go: 'today', label: 'Today' }; // a hold is said first, as for a workout
+    const due = (r.today || []).filter(x => !x.done), did = (r.today || []).filter(x => x.done);
+    const line = due.length ? T(L, 'runToday', due.map(x => x.title).join(', ')) : did.length ? T(L, 'runDone', did.map(x => x.title).join(', ')) : T(L, 'runNone');
+    return { reply: `${line}${r.week?.runs ? ` ${T(L, 'runWeek', r.week.runs, r.week.km)}` : ''}`, go: 'train', label: 'Train' };
+  }
+  // The Longevity results are private to their own screen (tests/lg-privacy.test.mjs): Muhammad never reads them, he points there.
+  if (intent === 'longevity') return { reply: T(L, 'lgPrivate'), go: 'longevity', label: 'Longevity' };
   if (intent === 'prayer') {
     const P = c.prayer;
     if (!P) return { reply: 'Prayer times are off. Turn them on in Me, then Profile: pick your city and I\'ll show the next prayer on Today. You can also add alerts to your calendar there.', go: 'progress', label: 'Me' };
@@ -124,21 +190,26 @@ export function answer(intent, c, L = 'en') {
     // Their own list (Food → My supplements), with the app's check of each dose.
     const own = G.mine?.length ? `\nWhat you take:\n${G.mine.map(m => `• ${m.name}${m.dose ? ` ${m.dose}` : ''}${m.takenToday ? ' (taken today)' : ''}: ${m.check}`).join('\n')}` : '';
     if (G.blocked) return { reply: G.blocked + own, go: 'food', label: 'Food' };
+    // 20 Dec 2026 (QK's final decision, pre-launch brief §4): eligibility incomplete → names only, no number, the one
+    // missing answer and where to give it. What they already take is still listed (it is a record, not advice).
+    if (G.gateLine) return { reply: `From your training and food log, your guide lists: ${G.items.map(x => x.name).join(', ')}.${own}\n${G.gateLine.text}`, go: G.gateLine.action?.go || 'food', label: G.gateLine.action?.label || 'Food' };
     return { reply: `From your training and food log, your guide is:\n${G.items.map((x, i) => `${i + 1}. ${x.name}: ${x.dose}`).join('\n')}${own}\nFood first. The reasons, the evidence for each and the cautions are in Food. If you have a health condition or take medicine, check with your doctor before starting any of these.`, go: 'food', label: 'Food' };
   }
   if (intent === 'diet-plan') {
     const D = c.dietPlan;
+    if (D?.held) return { reply: D.held, go: 'food', label: 'Food' }; // 25 Dec 2026: protein target withheld, no plan built (js/food.js PLAN_HELD)
     if (!D || D.noTargets) return { reply: T(L, 'noTargets'), go: 'food', label: 'Food' };
     const meals = D.meals.map(m => `${m.name}: ${m.first}`).join('\n');
     return { reply: `${T(L, 'planReady', n(D.kcal), n(D.protein))}${D.heard?.length ? `\n${T(L, 'planHeard')}: ${D.heard.join(' · ')}` : ''}\n${meals}\n${T(L, 'planMore')}`, go: 'food', label: 'Food' };
   }
   if (intent === 'patterns') {
     const N = f?.notes || {}, lines = N.patterns || [];
+    if (urgentNote(N.weekNote)) return { reply: URGENT_LINE, go: 'help', label: 'Help now' }; // help first (M1)
     const head = lines.length ? `Patterns in your own tags (patterns, not causes):\n${lines.map(x => `• ${x}`).join('\n')}`
       : 'No patterns in your tags yet. Tag your days on Nutrition; a pattern shows once a tag has at least 5 tagged and 5 untagged days.';
     return { reply: `${head}${weekNoteLine(N.weekNote) ? `\n${weekNoteLine(N.weekNote)}` : ''}`, go: 'food', label: 'Nutrition' };
   }
-  if (intent === 'food') return { reply: `${foodLine(f, L)}${planLine(f, L)}`, go: 'food', label: 'Food' };
+  if (intent === 'food') return { reply: `${foodLine(f, L)}${f?.target && !f.hidden ? (!f.eaten?.count ? ` ${T(L, 'nothingLogged')}` : f.partial ? ` ${T(L, 'partlyLogged')}` : '') : ''}${planLine(f, L)}`, go: 'food', label: 'Food' };
   if (intent === 'today') {
     const t = [
       `${T(L, 'tTraining')}: ${w ? (w.done ? T(L, 'trainDone', w.name) : w.rest ? T(L, 'trainRest') : T(L, 'trainToday', w.name, w.minutes)) : T(L, 'trainNone')}`,
@@ -149,6 +220,7 @@ export function answer(intent, c, L = 'en') {
     return { reply: t.join('\n') + (fix.length ? `\n${T(L, 'oneFix')}: ${fix[0]}` : ''), go: 'today', label: 'Today' };
   }
   if (intent === 'check') {
+    if (urgentNote(f?.notes?.weekNote)) return { reply: URGENT_LINE, go: 'help', label: 'Help now' }; // in every language, before any fix
     const fix = corrections(c, L), wn = L === 'en' ? weekNoteLine(f?.notes?.weekNote) : '';
     if (wn) return { reply: fix.length ? `${wn}\n${T(L, 'fixHead')}\n${fix.map((x, i) => `${i + 1}. ${x}`).join('\n')}` : wn, go: 'today', label: 'Today' };
     return fix.length ? { reply: `${T(L, 'fixHead')}\n${fix.map((x, i) => `${i + 1}. ${x}`).join('\n')}`, go: 'today', label: 'Today' }
@@ -165,7 +237,8 @@ const kg1 = x => (Math.round(Math.abs(x) * 10) / 10).toString();
 export const SESSION_MILESTONES = [1, 5, 10, 25, 50, 100, 200];
 /** New things to say, each with a key so it's only said once. */
 export function coachNotes(c, said = new Set()) {
-  const out = [], push = (key, text, kind) => { if (!said.has(key)) out.push({ key, text, kind }); };
+  // A note today that sounded unsafe (c.urgent, js/urgent-note.js urgentToday): no celebrations today; they wait.
+  const out = [], push = (key, text, kind) => { if (!said.has(key) && !(c.urgent && kind === 'win')) out.push({ key, text, kind }); };
   const w = (c.weights || []).filter(x => x.kg > 0).sort((a, b) => a.at - b.at);
   if (w.length >= 2) {
     const first = w[0].kg, last = w[w.length - 1].kg, d = last - first;

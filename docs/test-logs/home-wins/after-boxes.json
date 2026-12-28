@@ -1,0 +1,202 @@
+{
+ "new-320": {
+  "viewport": 700,
+  "scrollWidth": 320,
+  "width": 320,
+  "scoreCard": {
+   "top": 839,
+   "bottom": 1098,
+   "left": 16,
+   "right": 304
+  },
+  "todayCard": {
+   "top": 589,
+   "bottom": 767,
+   "left": 16,
+   "right": 304
+  },
+  "startBtn": {
+   "top": 691,
+   "bottom": 748,
+   "left": 35,
+   "right": 285
+  },
+  "nav": null,
+  "errors": []
+ },
+ "new-375": {
+  "viewport": 700,
+  "scrollWidth": 375,
+  "width": 375,
+  "scoreCard": {
+   "top": 839,
+   "bottom": 1048,
+   "left": 16,
+   "right": 359
+  },
+  "todayCard": {
+   "top": 589,
+   "bottom": 767,
+   "left": 16,
+   "right": 359
+  },
+  "startBtn": {
+   "top": 691,
+   "bottom": 748,
+   "left": 35,
+   "right": 340
+  },
+  "nav": null,
+  "errors": []
+ },
+ "new-390": {
+  "viewport": 700,
+  "scrollWidth": 390,
+  "width": 390,
+  "scoreCard": {
+   "top": 839,
+   "bottom": 1048,
+   "left": 16,
+   "right": 374
+  },
+  "todayCard": {
+   "top": 589,
+   "bottom": 767,
+   "left": 16,
+   "right": 374
+  },
+  "startBtn": {
+   "top": 691,
+   "bottom": 748,
+   "left": 35,
+   "right": 355
+  },
+  "nav": null,
+  "errors": []
+ },
+ "new-430": {
+  "viewport": 700,
+  "scrollWidth": 430,
+  "width": 430,
+  "scoreCard": {
+   "top": 818,
+   "bottom": 1016,
+   "left": 16,
+   "right": 414
+  },
+  "todayCard": {
+   "top": 567,
+   "bottom": 746,
+   "left": 16,
+   "right": 414
+  },
+  "startBtn": {
+   "top": 669,
+   "bottom": 727,
+   "left": 35,
+   "right": 395
+  },
+  "nav": null,
+  "errors": []
+ },
+ "active-320": {
+  "viewport": 700,
+  "scrollWidth": 320,
+  "width": 320,
+  "scoreCard": {
+   "top": 578,
+   "bottom": 859,
+   "left": 16,
+   "right": 304
+  },
+  "todayCard": {
+   "top": 355,
+   "bottom": 564,
+   "left": 16,
+   "right": 304
+  },
+  "startBtn": {
+   "top": 488,
+   "bottom": 545,
+   "left": 35,
+   "right": 285
+  },
+  "nav": null,
+  "errors": []
+ },
+ "active-375": {
+  "viewport": 700,
+  "scrollWidth": 375,
+  "width": 375,
+  "scoreCard": {
+   "top": 578,
+   "bottom": 776,
+   "left": 16,
+   "right": 359
+  },
+  "todayCard": {
+   "top": 355,
+   "bottom": 564,
+   "left": 16,
+   "right": 359
+  },
+  "startBtn": {
+   "top": 488,
+   "bottom": 545,
+   "left": 35,
+   "right": 340
+  },
+  "nav": null,
+  "errors": []
+ },
+ "active-390": {
+  "viewport": 700,
+  "scrollWidth": 390,
+  "width": 390,
+  "scoreCard": {
+   "top": 578,
+   "bottom": 776,
+   "left": 16,
+   "right": 374
+  },
+  "todayCard": {
+   "top": 355,
+   "bottom": 564,
+   "left": 16,
+   "right": 374
+  },
+  "startBtn": {
+   "top": 488,
+   "bottom": 545,
+   "left": 35,
+   "right": 355
+  },
+  "nav": null,
+  "errors": []
+ },
+ "active-430": {
+  "viewport": 700,
+  "scrollWidth": 430,
+  "width": 430,
+  "scoreCard": {
+   "top": 578,
+   "bottom": 776,
+   "left": 16,
+   "right": 414
+  },
+  "todayCard": {
+   "top": 355,
+   "bottom": 564,
+   "left": 16,
+   "right": 414
+  },
+  "startBtn": {
+   "top": 488,
+   "bottom": 545,
+   "left": 35,
+   "right": 395
+  },
+  "nav": null,
+  "errors": []
+ }
+}

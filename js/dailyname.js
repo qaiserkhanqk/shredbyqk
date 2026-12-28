@@ -138,6 +138,9 @@ export function pickForDay(date = new Date()) {
 }
 
 // The morning notification: once a day, only if switched on, between 5:00 and 11:59.
+/** Whether Home shows the card. QK, 23 Dec 2026: it is shown to a new client, with a Hide button on it; it goes when
+ *  they hide it or have chosen no faith content (S.prefs.secularCalm). */
+export const cardShown = (faith, prefs) => !(faith?.hide === true || prefs?.secularCalm === true);
 export const MORNING = { from: 5, to: 12 };
 export function notifyDue({ now = new Date(), enabled = false, notifiedOn = null } = {}) {
   if (!enabled) return false;

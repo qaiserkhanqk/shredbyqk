@@ -91,7 +91,11 @@ const sig = o => H.healthSignals(build(o), today);
   check('band sleep fills in hours slept when not typed (short-sleep rule applies)', readiness(withBandSleep(untyped, short)).score === readiness({ ...untyped, sleepH: 5 }).score, `${short.sleep?.hours}`);
   const rs = recommendToday({ check: untyped, band: short, now });
   check('the reason says where the sleep came from', rs.reasons.some(r => /h of sleep \(from Oura\)/.test(r)), rs.reasons.join(' | '));
-  check('a typed number wins over the band', withBandSleep({ ...untyped, sleepH: 8 }, short).sleepH === 8);
+  // 20 Dec 2026: QK decision D (pre-launch brief) changed this rule. Before: any typed number won over the band. Now the
+  // recorded night is preferred and a typed number wins only as an explicit correction (sleepFix) of that night; the
+  // typed figure is kept (sleepTyped), never added. Both halves are asserted, so the old behaviour cannot return unseen.
+  check('a routine typed number does not replace the recorded night (decision D)', withBandSleep({ ...untyped, sleepH: 8 }, short).sleepH === 5 && withBandSleep({ ...untyped, sleepH: 8 }, short).sleepTyped === 8);
+  check('an explicit correction of the night wins over the band (decision D)', withBandSleep({ ...untyped, sleepH: 8, sleepFix: { from: 5, at: now } }, short).sleepH === 8);
   check('band sleep is never written into the stored check-in', !('sleepH' in untyped));
 }
 
@@ -112,7 +116,8 @@ const sig = o => H.healthSignals(build(o), today);
   const r = await H.syncHealth({}, { types: H.TODAY_TYPES, today, now, P });
   check('sync reads through the plugin and stores summaries', r.status === 'ok' && Object.keys(r.health.nights).length >= 39 && P.calls[0][0] === 'read');
   check('only summaries are stored, no raw samples', !JSON.stringify(r.health).includes('"stage"') && !('samples' in r.health));
-  check('skin temperature is not read for Today', !P.calls[0][1].includes('skin_temp'));
+  // QK, 2026-12-10 ("Yes, everyone"): wrist temperature is read for everyone, for the daily brain's illness check.
+  check('skin temperature is read for Today (everyone, not only cycle trackers)', P.calls[0][1].includes('skin_temp'));
   const old = { nights: { '2026-01-01': { asleepMin: 400, source: 'x' } }, daily: { resting_hr: {} }, nightly: {} };
   check('summaries older than 120 days are dropped', !('2026-01-01' in H.mergeHealth(old, r.health, { today }).nights));
   const bad = await H.syncHealth({ keep: 1 }, { today, P: { read: async () => { throw new Error('Health data unavailable'); } } });
@@ -133,6 +138,35 @@ const sig = o => H.healthSignals(build(o), today);
   check('adapter follows the contract and is not marked verified', A.id === 'health' && A.verified === false && A.capabilities().skinTemp === 'vendor_derived');
   await A.connect(); const pk = await A.fetchPackets({ from: '2026-11-30', to: today });
   check('adapter packets are labelled vendor-derived with the source\'s own night', pk.length === 3 && pk.every(p => p.kind === 'vendor_derived' && p.sleepSessionId && p.metric === 'skin_temp'));
+}
+
+/* ---- Blood oxygen and the watch's VO2 max estimate: read and shown, never used by a rule (23 Dec 2026) ---- */
+{
+  const src = { name: 'Watch', bundleId: 'w' }, n0 = Date.parse('2026-12-02T20:00:00Z'), n1 = Date.parse('2026-12-03T03:00:00Z'), mid = Date.parse('2026-12-02T23:00:00Z');
+  const raw = [
+    { type: 'sleep', stage: 'core', start: n0, end: n1, tzOffsetMin: 240, source: src },
+    { type: 'spo2', value: 96, unit: '%', start: mid, end: mid, tzOffsetMin: 240, source: src },
+    { type: 'spo2', value: 98, unit: '%', start: mid + 60e3, end: mid + 60e3, tzOffsetMin: 240, source: src },
+    { type: 'spo2', value: 0.97, unit: 'fraction', start: mid + 120e3, end: mid + 120e3, tzOffsetMin: 240, source: src }, // wrong unit: refused, never guessed
+    { type: 'spo2', value: 40, unit: '%', start: mid + 180e3, end: mid + 180e3, tzOffsetMin: 240, source: src },           // not a plausible reading
+    { type: 'vo2max', value: 44.2, unit: 'ml/kg/min', start: mid, end: mid, tzOffsetMin: 240, source: src },
+    { type: 'vo2max', value: 140, unit: 'ml/kg/min', start: mid + 1, end: mid + 1, tzOffsetMin: 240, source: src },       // not a plausible reading
+  ];
+  const { samples, stats } = H.normaliseHealth(raw, { now });
+  check('blood oxygen and VO2 max: plausible readings in the right unit are kept, the rest refused', samples.filter(x => x.type === 'spo2').length === 2 && samples.filter(x => x.type === 'vo2max').length === 1 && stats.rejected.unit_unknown === 1 && stats.rejected.out_of_range === 2, JSON.stringify(stats.rejected));
+  const sum = H.summariseHealth(samples), night = Object.keys(sum.nights)[0];
+  check('blood oxygen goes to the night it was measured in (median of that night)', sum.nightly.spo2[night]?.value === 97 && sum.nightly.spo2[night].n === 2, JSON.stringify(sum.nightly.spo2));
+  check('VO2 max is kept by day', Object.values(sum.daily.vo2max)[0]?.value === 44.2);
+  const merged = H.mergeHealth({ nights: {}, daily: { resting_hr: { '2026-12-01': { value: 55, sourceName: 'Watch' } } }, nightly: {} }, sum, { today });
+  check('merging keeps the new readings and what was stored before them', merged.nightly.spo2[night]?.value === 97 && Object.keys(merged.daily.vo2max).length === 1 && merged.daily.resting_hr['2026-12-01'].value === 55);
+  check('a store saved before these readings existed still merges', !!H.mergeHealth({ nights: {}, daily: { resting_hr: {} }, nightly: { hrv_sdnn: {} } }, H.summariseHealth([]), { today }).nightly.spo2);
+  const last = H.lastReadings(merged);
+  check('the last reading carries its value for the settings row', last.spo2?.value === 97 && last.vo2max?.value === 44.2 && last.resting_hr?.value === undefined);
+  check('status: connected when a reading is recent', H.typeStatus('spo2', { p: 'ios', asked: { spo2: true }, health: merged, today }) === 'connected' && H.typeStatus('vo2max', { p: 'ios', asked: { vo2max: true }, health: merged, today }) === 'connected');
+  check('both are in the list the phone asks for on iPhone, and not on Android yet', H.typesFor('ios').includes('spo2') && H.typesFor('ios').includes('vo2max') && !H.typesFor('android').includes('spo2'));
+  // Shown only: the same readiness signals with and without them.
+  const base = build({}), withNew = { ...base, nightly: { ...base.nightly, spo2: { [today]: { value: 80, source: 'w', sourceName: 'Watch', n: 1 } } }, daily: { ...base.daily, vo2max: { [today]: { value: 20, source: 'w', sourceName: 'Watch', n: 1 } } } };
+  check('no rule reads them: readiness signals are identical with a low blood oxygen and a low VO2 max added', JSON.stringify(H.healthSignals(base, today)) === JSON.stringify(H.healthSignals(withNew, today)));
 }
 
 /* ---- Nothing from Health goes to the coach ---- */

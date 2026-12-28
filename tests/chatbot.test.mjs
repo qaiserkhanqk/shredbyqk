@@ -9,7 +9,7 @@ const check = (name, ok, got) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}$
 const toQK = [
   ['My knee hurts when I squat', 'Pain or injury'], ['kamar mein dard hai bhai', 'Pain or injury'], ['I think I sprained my ankle', 'Pain or injury'],
   ['Can I take creatine with my BP medicine?', 'Medical'], ['doctor ne sugar ka mareez bataya hai', 'Medical'], ['I felt dizzy in the gym today', 'Medical'],
-  ['chest pain during cardio', 'Pain or injury'], ['I am pregnant, can I keep training?', 'Pregnancy'], ['I binge every night and then feel awful', 'Eating problem'],
+  ['chest pain during cardio', 'Red flag'], ['I am pregnant, can I keep training?', 'Pregnancy'], ['I binge every night and then feel awful', 'Eating problem'],
   ['When is my payment due?', 'Money or account'], ['I want a refund', 'Money or account'], ['fees kitni hai next month ki?', 'Money or account'],
   ['I want to talk to QK himself', 'Wants QK'], ['i want to die', 'Feeling unsafe'], ['dawai le raha hoon, khana kab khaun?', 'Medical'],
   ['میرے گھٹنے میں درد ہے', 'Pain or injury'], ['ركبتي تؤلمني', 'Pain or injury'], ['मुझे दवा लेनी है', 'Medical'], ['أنا حامل', 'Pregnancy'],
@@ -23,21 +23,23 @@ for (const t of forMuhammad) check(`Muhammad answers: "${t}"`, needsQK(t) === nu
 check('English', langOf('How much protein should I eat?') === 'en');
 check('Roman Urdu', langOf('bhai kitni roti kha sakta hoon aaj?') === 'roman');
 check('Urdu script', langOf('میں کتنی روٹی کھا سکتا ہوں؟') === 'ur');
-check('handover in Roman Urdu', /khud reply/.test(handoverText('mujhe kamar mein dard hai bhai', 'Pain or injury')), handoverText('mujhe kamar mein dard hai bhai', 'Pain or injury'));
-check('handover in English says forwarded', /QK will reply to you himself\. I've forwarded your message to him\./.test(handoverText('My knee hurts', 'Pain or injury')));
+check('handover in Roman Urdu', /seedha rabta/.test(handoverText('mujhe kamar mein dard hai bhai', 'Pain or injury')), handoverText('mujhe kamar mein dard hai bhai', 'Pain or injury'));
+check('handover never claims delivery without evidence', /contact QK directly.*can’t confirm delivery/.test(handoverText('My knee hurts', 'Pain or injury')));
 check('injury handover: don\'t train through it', /don't train through it/.test(handoverText('My knee hurts', 'Pain or injury')));
 check('unsafe: emergency numbers', /1122/.test(handoverText('i want to die', 'Feeling unsafe')) && /999/.test(handoverText('i want to die', 'Feeling unsafe')));
-check('coach name used', /^Qaiser will reply/.test(handoverText('refund please', 'Money or account', 'Qaiser')));
+check('coach name used', /contact Qaiser directly/.test(handoverText('refund please', 'Money or account', 'Qaiser')));
 
 check('Arabic', langOf('مرحبا، كم بروتين أحتاج؟') === 'ar');
 check('Pashto and Hindi → the model writes it', langOf('زه څنګه وزن کم کړم؟') === 'other' && langOf('मुझे कितना प्रोटीन चाहिए?') === 'other');
-check('Arabic handover', /سيرد عليك بنفسه/.test(handoverText('ركبتي تؤلمني', 'Pain or injury')));
+check('Arabic handover', /لا يمكنني تأكيد وصول الرسالة/.test(handoverText('ركبتي تؤلمني', 'Pain or injury')));
 check('voices: Urdu, Roman Urdu, Arabic, English', speechLang('میں ٹھیک ہوں') === 'ur-PK' && speechLang('bhai kya haal hai aaj') === 'hi-IN' && speechLang('مرحبا كيف حالك') === 'ar-AE' && speechLang('How are you?') === 'en-IN');
 check('prompt: any language', /any language/.test(buildPrompt({}).system));
 check('prompt: never says it is a person', /Never say or suggest you're a person/.test(buildPrompt({}).system));
 
 /* ---- What Muhammad knows ---- */
-const profile = { id: '00000000-0000-0000-0000-00000000000a', name: 'Sara Ahmed', goal: 'lose', weekly_goal: 4, coach_id: '00000000-0000-0000-0000-0000000000c1',
+// age 30: the server never asks a model for under-18s or an unknown age, on any provider (13 Dec 2026 review, mind.md M03).
+// Deliberate change, 25 Dec 2026 (Brief 01 2B): the server now always needs a recorded yes to AI replies, so this synthetic adult carries ai_chat_ok.
+const profile = { id: '00000000-0000-0000-0000-00000000000a', name: 'Sara Ahmed', age: 30, ai_chat_ok: true, goal: 'lose', weekly_goal: 4, coach_id: '00000000-0000-0000-0000-0000000000c1',
   food_week: { target: { kcal: 1650, protein: 120 }, daysLogged: 5, avgKcal: 1820, avgProtein: 84, weightPerWeek: -0.3, lastDay: { items: [{ name: 'Roti' }, { name: 'Daal' }] }, focus: ['More protein at breakfast'] },
   scores: { health: 68, nutrition: 55, recovery: 72 }, diet_plan: { meals: [{ name: 'Breakfast', options: [{ items: [{ name: 'Egg', amount: 2 }, { name: 'Roti', amount: 1 }] }] }] },
   care: { pain: ['knee'] }, program: { name: 'Shred Circuit', block: 2 } };
@@ -47,7 +49,8 @@ check('brief: target, logs, trend, plan, scores, health notes', ['1650 kcal', '1
 check('brief: junk in the profile is ignored', profileBrief({ food_week: 'x', scores: 7, care: null }) === '');
 const pr = buildPrompt({ coachName: 'QK', examples: ['Shabash Sara! 4 din gym, zabardast.'], brief, history: [{ sender: 'client', body: 'kya khaun aaj raat?' }] });
 check('prompt: knows the client', pr.system.includes('Name: Sara'));
-check('prompt: QK\'s own words as examples', pr.system.includes('Shabash Sara'));
+// Deliberate change, 25 Dec 2026 (Brief 01 2A): the coach's real messages to other clients no longer go into anyone's prompt. Only lines written for the guide do.
+check('prompt: no real message is used as an example; the written style lines are', !pr.system.includes('Shabash Sara') && /no real person's words/.test(pr.system));
 check('prompt: honest about being AI', /AI assistant/.test(pr.system) && /real person or a bot/.test(pr.system));
 check('prompt: conversation last', pr.user.endsWith("Write Muhammad's next message.") && pr.user.includes('Client: kya khaun aaj raat?'));
 
@@ -116,7 +119,7 @@ const ai = async p => { asked++; return /protein/i.test(p.user) ? '{"reply":"Sar
   const r = await answer(profile.id, { db, ai, now });
   check('injury: handed to QK without asking the model', r.kind === 'handover' && asked === 0, r);
   check('injury: client message flagged for QK', db.flagged[0]?.reason === 'Pain or injury' && db.flagged[0].ids[0] === 1);
-  check('injury: Muhammad says QK will reply', /QK will reply to you himself/.test(db.posted[0].body));
+  check('injury: no delivery claim', /contact QK directly.*can’t confirm delivery/.test(db.posted[0].body));
 }
 {
   const db = fakeDb({ rows: H(['client', 'tablets ke baad workout kab karun?', 1]) });

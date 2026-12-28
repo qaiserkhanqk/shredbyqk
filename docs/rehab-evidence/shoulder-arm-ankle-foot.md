@@ -136,7 +136,7 @@ So the following are one tap away during protected phases:
 3. **Verdict: SAFE AS IS.**
 
 ### Ankle sprain (`rehab.js:723`)
-1. **Match: yes.** JOSPT 2021 revision (Martin et al., J Orthop Sports Phys Ther 2021;51(4):CPG1–CPG80, doi:10.2519/jospt.2021.0302; https://pubmed.ncbi.nlm.nih.gov/33789430/): early weight-bearing and exercise, balance training, prevention of recurrence. Hupperets (BMJ 2009) is correct. **Not verified:** individual grades (PDF returned 403). Known content I could not re-check: for severe sprains, a short spell of protection (brace, or a below-knee cast for up to about 10 days) is an option. The app does not mention grading severity.
+1. **Match: yes.** JOSPT 2021 revision (Martin et al., J Orthop Sports Phys Ther 2021;51(4):CPG1–CPG80, doi:10.2519/jospt.2021.0302; https://pubmed.ncbi.nlm.nih.gov/33789434/): early weight-bearing and exercise, balance training, prevention of recurrence. Hupperets (BMJ 2009) is correct. **Not verified:** individual grades (PDF returned 403). Known content I could not re-check: for severe sprains, a short spell of protection (brace, or a below-knee cast for up to about 10 days) is an option. The app does not mention grading severity.
 2. **Avoid:** hop tests in week 1 (section 0).
 3. **Red flags:** Ottawa ankle and foot rules, Achilles snap and DVT are present. **Missing:** a "high ankle sprain" prompt (pain above the ankle when the foot is turned out, or squeezing the shin bones together hurts low down). Syndesmotic injuries take much longer and some need fixation.
 4. **Verdict: FIX (minor).** Gate hop tests; add the syndesmosis flag at `assess`.

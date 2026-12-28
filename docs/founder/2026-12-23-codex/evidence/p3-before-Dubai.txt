@@ -1,0 +1,57 @@
+codex P3 · stale shorter-workout offers · Asia/Dubai
+PASS P3-01  45 minutes shortened to 20: accepted once, today only
+PASS P3-02  the same offer accepted twice is one change (legitimate retry)
+PASS P3-03  after a restart or an offline replay the accepted offer is still one change
+PASS P3-04  a preview kept across a restart is still the live offer and can be accepted
+FAIL P3-10  coach locks the session after the preview → refused, nothing written
+     observed: {"r":{"ok":true,"change":{"id":"t:2026-12-23:plan:0@7.1:1798002001000","at":1798002001000,"day":"2026-12-23","op":"shorten","from":{"minutes":45},"to":{"minutes":20},"decision":"accept"}},"cap":{"day":"Wed Dec 23 2026","mins":20}}
+FAIL P3-11  the session disappears after the preview → refused
+     observed: {"r":{"ok":true,"change":{"id":"t:2026-12-23:plan:0@7.1:1798002001000","at":1798002001000,"day":"2026-12-23","op":"shorten","from":{"minutes":45},"to":{"minutes":20},"decision":"accept"}},"cap":{"day":"Wed Dec 23 2026","mins":20}}
+FAIL P3-12  the session is moved to tomorrow (nothing planned today) → refused
+     observed: {"r":{"ok":true,"change":{"id":"t:2026-12-23:plan:0@7.1:1798002001000","at":1798002001000,"day":"2026-12-23","op":"shorten","from":{"minutes":45},"to":{"minutes":20},"decision":"accept"}},"cap":{"day":"Wed Dec 23 2026","mins":20}}
+FAIL P3-13  the session becomes unplanned → refused
+     observed: {"r":{"ok":true,"change":{"id":"t:2026-12-23:plan:0@7.1:1798002001000","at":1798002001000,"day":"2026-12-23","op":"shorten","from":{"minutes":45},"to":{"minutes":20},"decision":"accept"}},"cap":{"day":"Wed Dec 23 2026","mins":20}}
+FAIL P3-14  replaced by another session of the same length under the same plan revision (new id) → refused
+     observed: {"r":{"ok":true,"change":{"id":"t:2026-12-23:plan:0@7.1:1798002001000","at":1798002001000,"day":"2026-12-23","op":"shorten","from":{"minutes":45},"to":{"minutes":20},"decision":"accept"}},"cap":{"day":"Wed Dec 23 2026","mins":20}}
+FAIL P3-15  replaced by other exercises under the same id, same length, same plan revision → refused
+     observed: {"r":{"ok":true,"change":{"id":"t:2026-12-23:plan:0@7.1:1798002001000","at":1798002001000,"day":"2026-12-23","op":"shorten","from":{"minutes":45},"to":{"minutes":20},"decision":"accept"}},"cap":{"day":"Wed Dec 23 2026","mins":20}}
+FAIL P3-16  a second preview supersedes the first: the old tab's accept is refused and writes nothing
+     observed: {"ok":true,"change":{"id":"t:2026-12-23:plan:0@7.1:1798002001000","at":1798002003000,"day":"2026-12-23","op":"shorten","from":{"minutes":45},"to":{"minutes":20},"decision":"accept"}}
+FAIL P3-17  the newer preview is still the live one (not thrown away by the old tab)
+     observed: undefined
+PASS P3-18  accepting the newer preview gives ITS minutes; no other workout is silently shortened
+FAIL P3-19  the first offer stays refused afterwards
+     observed: {"ok":true,"already":true,"change":{"id":"t:2026-12-23:plan:0@7.1:1798002001000","at":1798002003000,"day":"2026-12-23","op":"shorten","from":{"minutes":45},"to":{"minutes":20},"decision":"accept"}}
+FAIL P3-20  an accept that does not say what today's session is → refused
+     observed: {"ok":true,"change":{"id":"t:2026-12-23:plan:0@7.1:1798002001000","at":1798002001000,"day":"2026-12-23","op":"shorten","from":{"minutes":45},"to":{"minutes":20},"decision":"accept"}}
+PASS P3-30  the session starts elsewhere → refused
+PASS P3-31  the session finishes elsewhere → refused
+PASS P3-32  another account signs in → refused
+PASS P3-33  the plan revision changes → refused
+PASS P3-34  a safety hold arrives after the preview → refused
+PASS P3-35  the offer ends at local midnight at the latest
+PASS P3-36  accepted one second after local midnight → expired
+PASS P3-37  travel: the phone is now on another calendar day → expired, nothing written
+PASS P3-40  a refused offer is closed, not left pending
+FAIL P3-41  coach unlocks: the OLD offer does not come back by itself
+     observed: {"ok":true,"already":true,"change":{"id":"t:2026-12-23:plan:0@7.1:1798002001000","at":1798002001000,"day":"2026-12-23","op":"shorten","from":{"minutes":45},"to":{"minutes":20},"decision":"accept"}}
+PASS P3-42  coach unlocks: a fresh preview can be made and accepted
+PASS P3-43  undo with sets logged since asks first
+PASS P3-44  undo after confirming restores the full session; logged sets are not touched
+PASS P3-45  undo with nothing logged restores at once
+FAIL P3-50-lock  returning to the app: "coach-lock" drops the preview
+     observed: null
+FAIL P3-50-gone  returning to the app: "no-session" drops the preview
+     observed: null
+FAIL P3-50-swap  returning to the app: "replaced" drops the preview
+     observed: null
+PASS P3-51  returning to the app with nothing changed keeps the preview
+PASS P3-60  the coach sees only: day, shorter, minutes, planned, by client. No reason or health signal
+FAIL P3-61  a refused offer leaves nothing for the coach copy
+     observed: {"day":"2026-12-23","change":"shorter","minutes":20,"planned":45,"by":"client"}
+FAIL P3-70  js/decision-ui.js sends the coach lock and today's exercises at the accept tap and on return
+     observed: null
+FAIL P3-71  one short explanation for each reason an offer closed
+     observed: null
+
+codex P3: 20 PASS, 17 FAIL of 37 (Asia/Dubai)

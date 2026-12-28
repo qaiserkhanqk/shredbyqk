@@ -1,0 +1,559 @@
+app,file,line,area,container,element,id,class,type,ariaLabel,text,route,hiddenAncestry,inTemplate,inClosedDetails,disabled
+client,index.html,26,orb-tpl,orb-tpl,button,,orb,button,Coach QK,QK,,false,true,false,false
+client,index.html,32,header,,button,talkBtn,talk-btn,button,,Talk to QK,data-go=talk,false,false,false,false
+client,index.html,33,header,,button,meBtn,iconbtn me-btn,button,"Me: your progress, profile and settings",Me Me,,false,false,false,false
+client,index.html,34,header,,button,muteBtn,iconbtn,button,Mute coach voice,,,false,false,false,false
+client,index.html,47,today,qkHelp,summary,,,,,Get help now,,false,false,false,false
+client,index.html,55,today,todayCard,button,hwStart,cta hw-start,button,,Start today's workout,,true,false,false,false
+client,index.html,56,today,todayCard,button,tcBtn,cta hw-start,button,,,,true,false,false,false
+client,index.html,57,today,,button,tcChange,linkbtn,button,,Change today's session,,true,false,false,false
+client,index.html,63,today,,button,obFinishSetup,linkbtn,button,,Finish setting up your plan,,true,false,false,false
+client,index.html,75,today,homeCycle,button,,hc-open,button,,Your cycle Open Cycle,data-go=cycle,true,false,false,false
+client,index.html,76,today,homeCycle,button,hcAct,cta,button,,,,true,false,false,false
+client,index.html,77,today,homeCycle,button,hcHide,linkbtn small,button,,Hide details on Home,,true,false,false,false
+client,index.html,86,today,readyCard,button,readyChange,linkbtn,button,,Change,,true,false,false,false
+client,index.html,88,today,readyCard,button,,,button,,"Great Fresh, slept well",,false,false,false,false
+client,index.html,89,today,readyCard,button,,,button,,OK A bit tired,,false,false,false,false
+client,index.html,90,today,readyCard,button,,,button,,Rough Sore or drained,,false,false,false,false
+client,index.html,94,today,readyCard,button,morningCheck,linkbtn,button,,Add more detail,,false,false,false,false
+client,index.html,96,today,readyCard,button,readyHrv,ghost,button,,Measure HRV · 1 min,,true,false,false,false
+client,index.html,102,today,,button,homeWorkout,card b-card home-workout,button,,Today ›,data-tabgo=train,false,false,false,false
+client,index.html,105,today,,button,homeFood,card b-card home-workout,button,,Nutrition ›,data-tabgo=food,false,false,false,false
+client,index.html,113,today,,button,worryDue,card b-card,button,,,,true,false,false,false
+client,index.html,119,today,,button,chatCard,card chat-card,button,,,,true,false,false,false
+client,index.html,120,today,,button,recoverCard,card recover-card,button,,Recovery,,true,false,false,false
+client,index.html,135,today,,button,snapMeal,quick-btn,button,,Snap meal,,false,false,false,false
+client,index.html,136,today,,button,,quick-btn,button,,Peace,data-go=calm,false,false,false,false
+client,index.html,137,today,,button,,quick-btn,button,,Brain optimisation,data-go=brain; data-mindview=brain; data-scrollto=#brainMain .next-brain,false,false,false,false
+client,index.html,139,today,,button,rehabToday,,button,,,,true,false,false,false
+client,index.html,144,train,,button,trainTodayBtn,ghost,button,,Today,,true,false,false,false
+client,index.html,156,train,nextCard,button,nextBtn,cta,button,,,,false,false,false,false
+client,index.html,157,train,nextCard,button,nextAlt,linkbtn,button,,,,true,false,false,false
+client,index.html,168,train,,button,histLine,prog-line,button,,History Calendar and muscles hit this week ›,,true,false,false,false
+client,index.html,176,train,trainMore,summary,,,,,More training tools,,false,false,false,false
+client,index.html,178,train,checkTools,button,bodyMapTile,tile bodymap-tile,button,,"Map my body One minute on camera. The app learns your proportions and mobility, then judges every exercise against your ",,false,false,true,false
+client,index.html,179,train,checkTools,button,,tile,button,,"Test how you move Walking and running, jump height, knee control.",data-go=gait,false,false,true,false
+client,index.html,180,train,checkTools,button,postureTile,tile,button,,"Check how you stand Posture: two photos, 1 minute. The app gives you a short daily routine for what it sees.",data-go=scan,false,false,true,false
+client,index.html,181,train,checkTools,button,exLibTile,tile,button,,"Exercise library Any single exercise, with the camera checking your form.",,true,false,true,false
+client,index.html,187,train,todayDetails,summary,,,,,Today's exercises,,true,false,false,false
+client,index.html,190,train,trainSpare,button,camCoach,cam-line,button,,Or just start moving: the camera recognises your exercise,,true,false,false,false
+client,index.html,191,train,trainSpare,button,listenBtn,linkbtn,button,Listen to QK,Listen,,true,false,false,false
+client,index.html,194,train,qkPlan,button,planListen,linkbtn,button,Hear the plan,Hear it,,true,false,false,false
+client,index.html,201,train,swapBox,summary,swapSum,,,,,,true,false,false,false
+client,index.html,202,train,planNews,button,newsOk,ghost,button,,Got it,,true,false,false,false
+client,index.html,204,train,planTime,button,,,button,,30,,true,false,false,false
+client,index.html,204,train,planTime,button,,,button,,45,,true,false,false,false
+client,index.html,204,train,planTime,button,,,button,,60,,true,false,false,false
+client,index.html,207,train,qkPlan,button,planStart,cta,button,,Start workout,,true,false,false,false
+client,index.html,210,train,trainSpare,button,checkinBtn,linkbtn,button,,Log it,,true,false,false,false
+client,index.html,210,train,trainSpare,button,logSession,linkbtn,button,,Rate effort,,true,false,false,false
+client,index.html,217,train,pickFold,summary,,,,,Choose your programme,,true,false,false,false
+client,index.html,220,train,pickFold,button,buildNew,ghost build-btn,button,,+ Build your own programme,,true,false,true,false
+client,index.html,223,train,moreFold,summary,,,,,"Sport, running, classes and home workouts",,true,false,false,false
+client,index.html,224,train,moreFold,button,athleteBtn,cam-start athlete-start,button,,"🏆 Train for your sport Cricket, football, MMA, boxing, wrestling, jiu-jitsu, taekwondo, Muay Thai, padel, tennis, hocke",,true,false,true,false
+client,index.html,225,train,moreFold,button,,ghost full,button,,Test yourself first: Athlete Combine,data-go=combine,true,false,true,false
+client,index.html,226,train,moreFold,button,runBtn,ghost full,button,,Running: your paces and a plan,,true,false,true,false
+client,index.html,240,train,rehabTools,button,,tile,button,,"Rehab for a pain or injury Back, shoulder, knee, ankle and more. A step-by-step exercise plan, with safety checks first.",data-go=rehab,true,false,false,false
+client,index.html,245,train,athleteTools,button,athSportLine,prog-line,button,,Sport and position Pick your sport Tap to change ›,,true,false,false,false
+client,index.html,246,train,athleteTools,button,,tile,button,,"Athlete Combine Test power, speed and agility on camera, find your #1 limiter, and get your sport programme built around",data-go=combine,true,false,false,false
+client,index.html,247,train,athleteTools,button,,tile,button,,"3D Lab · athletes Two phones, one movement: a 3D skeleton, rotations, knee alignment and a report. For bowlers, football",data-go=lab,true,false,false,false
+client,index.html,248,train,athleteTools,button,,tile,button,,Performance Lab · club test Film one side-on video. Your coach reviews the report and sends you a plan.,data-go=perflab,true,false,false,false
+client,index.html,252,train,exArea,button,camCoach2,cam-start,button,,Just start moving Open the camera and do your exercise. QK recognises it and corrects you live.,,false,false,false,false
+client,index.html,253,train,exArea,input,exSearch,,search,,,,false,false,false,false
+client,index.html,255,train,exArea,button,exOpen,ghost,button,,Browse all exercises,,false,false,false,false
+client,index.html,263,train,progSwitch,summary,,,,,"Change programme Gym, hybrid, sport or rehab",,false,false,false,false
+client,index.html,265,train,progSwitch,button,pickGym,prog-line,button,,Gym programme Built from your goal and where you train The app plans every session and every weight ›,,false,false,true,false
+client,index.html,267,train,progSwitch,button,hybridLine,prog-line,button,,"Hybrid athlete Running plus gym or sport, one week Record runs, see splits and bests ›",,false,false,true,false
+client,index.html,269,train,perfLine,button,perfLabBtn,linkbtn,button,,Performance lab,,false,false,true,false
+client,index.html,271,train,progSwitch,button,painLine,prog-line pain-line,button,,"Pain or injury? Rehab, step by step Guided exercises for a sore knee, back, shoulder and more ›",data-go=rehab,false,false,true,false
+client,index.html,272,train,progSwitch,button,runOwn,ghost full,button,,Your running plan,,true,false,true,false
+client,index.html,279,food,,button,foodLang,lang-btn,button,Switch language,اردو,,false,false,false,false
+client,index.html,291,food,foodAddBar,input,foodSearch,,search,,,,false,false,false,false
+client,index.html,291,food,foodAddBar,button,foodClear,search-clear,button,Clear,×,,true,false,false,false
+client,index.html,292,food,foodAddBar,button,foodPhotoBtn,cam-start,button,,Snap your meal One photo and it’s logged. The app suggests each dish and portion; tap to fix anything.,,false,false,false,false
+client,index.html,292,food,foodAddBar,button,foodVoice,ghost,button,,Say what you ate,,false,false,false,false
+client,index.html,292,food,foodAddBar,button,foodScan,ghost,button,,Scan barcode,,false,false,false,false
+client,index.html,294,food,,input,foodPhoto,,file,,,,true,false,false,false
+client,index.html,299,food,foodVoiceEn,input,foodVoiceEnOn,,checkbox,,,,false,false,false,false
+client,index.html,300,food,foodCloudVoice,input,foodCloudVoiceOn,,checkbox,,,,true,false,false,false
+client,index.html,301,food,foodCloudAI,input,foodCloudAIOn,,checkbox,,,,true,false,false,false
+client,index.html,313,food,foodMore,summary,,,,,"Weight, weekly report and targets",,false,false,false,false
+client,index.html,319,food,foodTargets,summary,,,,,Your targets,,false,false,false,false
+client,index.html,323,food,foodTargets,input,tNoCal,,checkbox,,,,false,false,true,false
+client,index.html,325,food,foodTargets,input,tWeight,,number,,,,false,false,true,false
+client,index.html,326,food,foodTargets,input,tHeight,,number,,,,false,false,true,false
+client,index.html,327,food,foodTargets,input,tAge,,number,,,,false,false,true,false
+client,index.html,328,food,foodTargets,select,tSex,,,,Male Female,,false,false,true,false
+client,index.html,331,food,foodTargets,select,tGoal,,,,Lose fat Stay the same Build muscle,,false,false,true,false
+client,index.html,332,food,foodTargets,select,tJob,,,,Choose… Desk job or student On my feet a lot Physical work,,false,false,true,false
+client,index.html,333,food,foodTargets,select,tDieted,,,,"No Yes, for 1 to 3 months Yes, for more than 3 months",,false,false,true,false
+client,index.html,335,food,foodTargets,select,tStyle,,,,"Balanced: a normal mix of roti, rice, protein and fat More protein: a bit more meat, eggs, dahi and daal Lower carb: les",,false,false,true,false
+client,index.html,336,food,foodTargets,select,tTrainShift,,,,"The same every day A bit more on training days, a bit less on rest days (same weekly total)",,false,false,true,false
+client,index.html,337,food,foodTargets,select,tPace,,,,Usual: about 20% under your estimated burn Relaxed: aims for about 0.25% of your weight a week Steady: aims for about 0.,,false,false,true,false
+client,index.html,338,food,foodTargets,select,tBig1,,,First bigger-meal day,None Monday Tuesday Wednesday Thursday Friday Saturday Sunday,,false,false,true,false
+client,index.html,338,food,foodTargets,select,tBig2,,,Second bigger-meal day,None Monday Tuesday Wednesday Thursday Friday Saturday Sunday,,false,false,true,false
+client,index.html,338,food,foodTargets,select,tBigExtra,,,How much more on those days,+200 kcal +300 kcal +500 kcal,,false,false,true,false
+client,index.html,340,food,tTrainField,select,tTrain,,,,0 1 2 3 4 5 6 7,,false,false,true,false
+client,index.html,341,food,foodTargets,select,tCheckinDay,,,,7 days after the last one Monday Tuesday Wednesday Thursday Friday Saturday Sunday,,false,false,true,false
+client,index.html,342,food,foodTargets,select,tNotify,,,,Just the essentials: a weekly check-in and plan updates A gentle nudge too: at most one a week if I go quiet Off,,false,false,true,false
+client,index.html,343,food,foodTargets,select,tMealRemind,,,,On once the app knows your usual meal times On Off,,false,false,true,false
+client,index.html,345,food,foodTargets,select,tBreaks,,,,The app suggests one when I need it Planned: on a schedule while I cut Off,,false,false,true,false
+client,index.html,346,food,foodTargets,select,tCity,,,,Not set,,false,false,true,false
+client,index.html,347,food,foodTargets,select,tPlate,,,,"Not set Small, about 23 cm (9 in) Standard, about 26 cm (10 in) Large, about 28 cm (11 in) Big thaal, about 32 cm",,false,false,true,false
+client,index.html,366,brain,,button,,back,button,,‹ Back,data-back=,true,false,false,false
+client,index.html,373,brain,,button,,quick-btn help-btn,button,,Help now,data-go=help,false,false,false,false
+client,index.html,374,brain,,button,,quick-btn,button,,Peace,data-go=calm,false,false,false,false
+client,index.html,375,brain,,button,,quick-btn,button,,Quran,data-go=reader,false,false,false,false
+client,index.html,380,brain,,button,,,button,,Mental Health,data-mindview=mental,false,false,false,false
+client,index.html,381,brain,,button,,,button,,Brain Optimisation,data-mindview=brain,false,false,false,false
+client,index.html,394,brain,mindMental,button,moodCheckGo,ghost full,button,,"Weekly mood check: 4 questions, with your plan",data-go=braincheck,false,false,false,false
+client,index.html,404,brain,mindBrain,button,brainCheckGo,cta full,button,,Open the brain check,data-go=braincheck,true,false,false,false
+client,index.html,411,reader,,button,,back,button,,‹ Mind,data-back=brain,false,false,false,false
+client,index.html,418,quran,,button,,back,button,,‹ Mind,data-back=brain,false,false,false,false
+client,index.html,427,Outside screens,done,button,doneShare,ghost,button,,Share,,true,false,false,false
+client,index.html,427,Outside screens,done,button,doneClose,cta,button,,Continue,,true,false,false,false
+client,index.html,432,report,,button,,back,button,,‹ Progress,data-tabgo=progress,false,false,false,false
+client,index.html,434,report,,button,,chip on,button,,Last week,,false,false,false,false
+client,index.html,434,report,,button,,chip,button,,This week so far,,false,false,false,false
+client,index.html,440,board,,button,,back,button,,‹ Progress,data-back=progress,false,false,false,false
+client,index.html,446,board,,button,,chip on,button,,This month · prizes,,false,false,false,false
+client,index.html,446,board,,button,,chip,button,,This week,,false,false,false,false
+client,index.html,450,board,,summary,,,,,Privacy and your name on the board,,false,false,false,false
+client,index.html,452,board,,input,bNick,,,,,,false,false,true,false
+client,index.html,453,board,,input,bJoin,,checkbox,,,,false,false,true,false
+client,index.html,454,board,,input,bHide,,checkbox,,,,false,false,true,false
+client,index.html,455,board,,input,bHideRank,,checkbox,,,,false,false,true,false
+client,index.html,464,hybrid,,button,,back,button,,‹ Training,data-back=train,false,false,false,false
+client,index.html,471,perflab,,button,,back,button,,‹ Training,data-back=train,false,false,false,false
+client,index.html,477,lab,,button,,back,button,,‹ Training,data-back=train,false,false,false,false
+client,index.html,479,lab,,summary,,,,,How to film (2 minutes),,false,false,false,false
+client,index.html,487,lab,,a,labBoardLink,,,,Print board (A4),href=print/lab-board.pdf,false,false,false,false
+client,index.html,493,lab,labPairPlaces,select,labPairMe,,,,,,false,false,false,false
+client,index.html,493,lab,labPairPlaces,select,labPairHelper,,,,,,false,false,false,false
+client,index.html,494,lab,labPairBtns,button,labPairJoin,ghost,button,,Join as the second phone,,false,false,false,false
+client,index.html,494,lab,labPairBtns,button,labPairHost,cta,button,,Start on this phone,,false,false,false,false
+client,index.html,497,lab,,input,labName,,,,,,false,false,false,false
+client,index.html,497,lab,,input,labHeight,,number,,,,false,false,false,false
+client,index.html,498,lab,,select,labPreset,,,,,,false,false,false,false
+client,index.html,498,lab,labArmWrap,select,labArm,,,,Right Left,,true,false,false,false
+client,index.html,500,lab,,input,labCamSideR,,file,,,,false,false,false,false
+client,index.html,501,lab,,input,labCamFront,,file,,,,false,false,false,false
+client,index.html,502,lab,,input,labCamSideL,,file,,,,false,false,false,false
+client,index.html,503,lab,,input,labCamBack,,file,,,,false,false,false,false
+client,index.html,506,lab,labSquadWrap,select,labSquad,,,,,,true,false,false,false
+client,index.html,507,lab,,input,labFast,,checkbox,,,,false,false,false,false
+client,index.html,508,lab,,button,labDemo,ghost,button,,Try the demo,,false,false,false,false
+client,index.html,508,lab,,button,labGo,cta,button,,Analyse in 3D,,false,false,false,false
+client,index.html,514,lab,labResult,button,labPlay,ghost,button,,Play,,true,false,false,false
+client,index.html,514,lab,labResult,input,labScrub,,range,Frame,,,true,false,false,false
+client,index.html,521,lab,labResult,button,labCsv,ghost,button,,Export data (CSV),,true,false,false,false
+client,index.html,521,lab,labResult,button,labPrint,ghost,button,,Print report,,true,false,false,false
+client,index.html,529,skin,,button,,back,button,,‹ Longevity,data-back=longevity,false,false,false,false
+client,index.html,540,skinroutine,,button,,back,button,,‹ Skin,data-back=skin,false,false,false,false
+client,index.html,551,skincheck,,button,,back,button,,‹ Skin,data-back=skin,false,false,false,false
+client,index.html,559,skincheck,scCam,input,scAuto,,checkbox,,,,true,false,false,false
+client,index.html,560,skincheck,scCam,button,,ghost,button,,Cancel,,true,false,false,false
+client,index.html,560,skincheck,scCam,button,scSnap,cta,button,,Take photo,,true,false,false,true
+client,index.html,571,braincheck,,button,,back,button,,‹ Mind,data-back=brain,false,false,false,false
+client,index.html,580,senses,,button,,back,button,,‹ Longevity,data-back=longevity,false,false,false,false
+client,index.html,587,hearing,,button,,back,button,,"‹ Mouth, eyes and ears",data-back=senses,false,false,false,false
+client,index.html,598,gut,,button,,back,button,,‹ Longevity,data-back=longevity,false,false,false,false
+client,index.html,607,hair,,button,,back,button,,‹ Longevity,data-back=longevity,false,false,false,false
+client,index.html,623,scalp,,button,,back,button,,‹ Hair,data-back=hair,false,false,false,false
+client,index.html,641,longevity,,button,faSettings,linkbtn,button,,Fitness estimate settings,data-go=fitage,false,false,false,false
+client,index.html,646,bloods,,button,,back,button,,‹ Longevity,data-back=longevity,false,false,false,false
+client,index.html,651,help,,button,,back,button,,‹ Mind,data-back=brain,false,false,false,false
+client,index.html,654,help,helpRoot,a,,,,,998,href=tel:998,false,false,false,false
+client,index.html,654,help,helpRoot,a,,,,,999,href=tel:999,false,false,false,false
+client,index.html,654,help,helpRoot,a,,,,,1122,href=tel:1122,false,false,false,false
+client,index.html,654,help,helpRoot,a,,,,,15,href=tel:15,false,false,false,false
+client,index.html,657,talk,,button,,back,button,,‹ Home,data-back=today,false,false,false,false
+client,index.html,662,family,,button,,back,button,,‹ Longevity,data-back=longevity,false,false,false,false
+client,index.html,667,bodycomp,,button,,back,button,,‹ Longevity,data-back=longevity,false,false,false,false
+client,index.html,672,fitage,,button,,back,button,,‹ Longevity,data-back=longevity,false,false,false,false
+client,index.html,675,fitage,,input,faHide,,checkbox,,,,false,false,false,false
+client,index.html,680,fitage,,input,faWaist,,number,,,,false,false,false,false
+client,index.html,681,fitage,,input,faRhr,,number,,,,false,false,false,false
+client,index.html,682,fitage,,button,faRhrBtn,ghost,button,,Measure with the camera,,false,false,false,false
+client,index.html,684,fitage,,button,,chip,button,,Yes,,false,false,false,false
+client,index.html,684,fitage,,button,,chip,button,,Not yet,,false,false,false,false
+client,index.html,686,fitage,,button,faGo,cta,button,,Save my estimate,,false,false,false,false
+client,index.html,689,fitage,,summary,,,,,Extra checks: push-ups and sit-and-rise,,false,false,false,false
+client,index.html,691,fitage,faPushWrap,input,faPush,,number,,,,false,false,true,false
+client,index.html,692,fitage,,input,faSit,,number,,,,false,false,true,false
+client,index.html,694,fitage,,button,faExtraSave,ghost,button,,Compare with the research,,false,false,true,false
+client,index.html,698,fitage,,summary,,,,,More: how it works,,false,false,false,false
+client,index.html,711,vitals,,button,,back,button,,‹ Longevity,data-back=longevity,false,false,false,false
+client,index.html,717,vitals,,button,vHr,cta,button,,Measure heart rate,,false,false,false,false
+client,index.html,723,vitals,,button,vHrv,cta,button,,1 minute,,false,false,false,false
+client,index.html,723,vitals,,button,vHrv2,ghost,button,,2 minutes · steadier,,false,false,false,false
+client,index.html,729,vitals,,button,vPvt,cta,button,,Start alertness test,,false,false,false,false
+client,index.html,732,vitals,valCard,summary,,,,,Check it against a chest strap,,false,false,false,false
+client,index.html,735,vitals,valCard,input,valOn,,checkbox,,,,false,false,true,false
+client,index.html,739,vitals,valFixWrap,input,valFix,,checkbox,,,,true,false,true,false
+client,index.html,740,vitals,valBody,button,valExport,ghost,button,,Export comparisons (CSV),,true,false,true,false
+client,index.html,744,vitals,,summary,,,,,How accurate is this?,,false,false,false,false
+client,index.html,756,calm,,button,,back,button,,‹ Mind,data-back=brain,false,false,false,false
+client,index.html,757,calm,,button,,linkbtn support-top,button,,Need support?,,false,false,false,false
+client,index.html,758,calm,,button,calmNow,cta calm-now,button,,Calm now,,false,false,false,false
+client,index.html,762,calm,,button,calmStart,cta,button,,Start Sukoon,,false,false,false,false
+client,index.html,764,calm,calmTools,button,,tile,button,,"Worry time Park a worry now, look at it once, later.",data-brain=worry,false,false,false,false
+client,index.html,765,calm,calmTools,button,,tile,button,,"1-minute grounding 5-4-3-2-1, a quick reset.",data-brain=ground,false,false,false,false
+client,index.html,768,calm,calmTools2,button,,tile,button,,"Three good things Two minutes, each evening.",data-brain=gratitude,false,false,false,false
+client,index.html,769,calm,calmTools2,button,,tile,button,,"Journal Private, only on this phone.",data-brain=journal,false,false,false,false
+client,index.html,771,calm,,summary,,,,,Settings,,false,false,false,false
+client,index.html,773,calm,,summary,,,,,"Why it works, and what's not proven",,false,false,false,false
+client,index.html,781,calm,,button,calmSupportLink,linkbtn,button,,Need support now?,,false,false,false,false
+client,index.html,786,cycle,,button,,back,button,,‹ Home,,true,false,false,false
+client,index.html,793,gait,,button,,back,button,,‹ Training,data-back=train,false,false,false,false
+client,index.html,796,gait,,button,,on,button,,Gait,,false,false,false,false
+client,index.html,797,gait,,button,,,button,,Jump,,false,false,false,false
+client,index.html,798,gait,,button,,,button,,Knee test,,false,false,false,false
+client,index.html,799,gait,,button,,,button,,Landing,,false,false,false,false
+client,index.html,800,gait,,button,,,button,,Bowling,,false,false,false,false
+client,index.html,805,gait,,button,,on,button,,Walking,,false,false,false,false
+client,index.html,806,gait,,button,,,button,,Running,,false,false,false,false
+client,index.html,813,gait,,input,tmSpeed,,number,,,,false,false,false,false
+client,index.html,848,gait,,select,bowlArm,,,,Right Left,,true,false,false,false
+client,index.html,849,gait,,select,bowlView,,,,Side-on (front leg) From behind (side-bend),,true,false,false,false
+client,index.html,859,gait,,button,testLive,cta,button,,Record 10 seconds,,false,false,false,false
+client,index.html,861,gait,,input,gaitFile,,file,,,,true,false,false,false
+client,index.html,862,gait,,button,gaitDemo,ghost,button,,Watch a demo,,false,false,false,false
+client,index.html,865,gait,,select,gaitSlow,,,Upload speed,It plays at normal speed It plays slowed down (120 fps slow-mo) It plays slowed down (240 fps slow-mo),,false,false,false,false
+client,index.html,873,combine,,button,,back,button,,‹ Training,data-back=train,false,false,false,false
+client,index.html,877,combine,,button,situationsBtn,ghost full,button,,"Match day, heat, Ramadan, making weight: what to do",,false,false,false,false
+client,index.html,881,scan,,button,,back,button,,‹ Training,data-back=train,false,false,false,false
+client,index.html,886,scan,,input,scanFile,,file,,,,true,false,false,false
+client,index.html,888,scan,,input,scanFile2,,file,,,,true,false,false,false
+client,index.html,894,scan,frontSlot,input,scanFront,,file,,,,true,false,false,false
+client,index.html,895,scan,sideSlot,input,scanSide,,file,,,,true,false,false,false
+client,index.html,905,scan,tiltBox,button,tiltStart,btn ghost,button,,Check pelvic tilt,,true,false,false,false
+client,index.html,913,scan,,button,,on,button,,cm,,false,false,false,false
+client,index.html,913,scan,,button,,,button,,inches,,false,false,false,false
+client,index.html,915,scan,,input,bWeight,,number,,,,false,false,false,false
+client,index.html,916,scan,,input,bNeck,,number,,,,false,false,false,false
+client,index.html,917,scan,,input,bWaist,,number,,,,false,false,false,false
+client,index.html,918,scan,hipWrap,input,bHip,,number,,,,false,false,false,false
+client,index.html,920,scan,,summary,,small,,,"Smart scale, InBody or DEXA readings",,false,false,false,false
+client,index.html,922,scan,,input,bKnown,,number,,,,false,false,true,false
+client,index.html,923,scan,,input,bWater,,number,,,,false,false,true,false
+client,index.html,924,scan,,input,bMuscle,,number,,,,false,false,true,false
+client,index.html,928,scan,,summary,,small,,,More measurements (optional),,false,false,false,false
+client,index.html,930,scan,,input,bChest,,number,,,,false,false,true,false
+client,index.html,931,scan,,input,bArm,,number,,,,false,false,true,false
+client,index.html,932,scan,,input,bThigh,,number,,,,false,false,true,false
+client,index.html,935,scan,,button,calcBf,cta,button,,Calculate and save,,false,false,false,false
+client,index.html,943,rehab,,button,,back,button,,‹ Training,data-back=train,false,false,false,false
+client,index.html,947,rehab,rehabStart,summary,,,,,How rehab works,,false,false,false,false
+client,index.html,967,workout,,button,wlBack,back,button,,‹ Training,,false,false,false,false
+client,index.html,969,workout,,button,wlRestToggle,linkbtn,button,,Rest timer: on,,false,false,false,false
+client,index.html,969,workout,,button,wlWarmToggle,linkbtn,button,,Warm-up set first: on,,false,false,false,false
+client,index.html,971,workout,wlRest,button,wlRestAdd,linkbtn,button,,+15 s,,true,false,false,false
+client,index.html,971,workout,wlRest,button,wlRestSkip,linkbtn,button,,Skip,,true,false,false,false
+client,index.html,973,workout,,button,wlFinish,cta,button,,Finish workout,,false,false,false,false
+client,index.html,976,progress,,button,toMembership,linkbtn,button,,Membership,,false,false,false,false
+client,index.html,976,progress,,button,toSettings,linkbtn,button,,Settings,data-scrollto=#settingsHead,false,false,false,false
+client,index.html,997,progress,,button,,card b-card,button,,"Weekly report Your week in review Health, mind, training and kg lifted ›",data-go=report,false,false,false,false
+client,index.html,998,progress,,button,,card b-card,button,,Leaderboard 0 points ›,data-go=board,false,false,false,false
+client,index.html,1016,progress,strengthCard,select,stLift,,,,,,false,false,false,false
+client,index.html,1016,progress,stRange,button,,,button,,1M,,false,false,false,false
+client,index.html,1016,progress,stRange,button,,on,button,,3M,,false,false,false,false
+client,index.html,1016,progress,stRange,button,,,button,,1Y,,false,false,false,false
+client,index.html,1016,progress,stRange,button,,,button,,All,,false,false,false,false
+client,index.html,1061,progress,memberCard,summary,,,,,Membership,,false,false,false,false
+client,index.html,1062,progress,rememberCard,summary,,,,,What QK remembers,,false,false,false,false
+client,index.html,1064,progress,planCard,summary,,,,,Training days,,false,false,false,false
+client,index.html,1069,progress,planCard,input,planAt,,time,,,,false,false,true,false
+client,index.html,1070,progress,planCard,input,planPlace,,,,,,false,false,true,false
+client,index.html,1073,progress,planCard,button,remindCal,ghost,button,,Add reminders to my calendar,,false,false,true,false
+client,index.html,1073,progress,planCard,button,remindNotify,ghost,button,,Remind me in the app,,false,false,true,false
+client,index.html,1077,progress,sourcesCard,summary,sourcesSum,,,,Data sources,,false,false,false,false
+client,index.html,1079,progress,healthCard,summary,healthTitle,,,,Apple Health / Health Connect,,false,false,false,false
+client,index.html,1082,progress,deepKeyCard,summary,,,,,Deep analysis key (test),,true,false,false,false
+client,index.html,1084,progress,deepKeyCard,input,deepKey,,password,,,,true,false,true,false
+client,index.html,1085,progress,faithSetting,input,faithShow,,checkbox,,,,false,false,false,false
+client,index.html,1086,progress,askNoneSetting,input,askNone,,checkbox,,,,false,false,false,false
+client,index.html,1088,progress,choiceModeSetting,button,,,button,,Give me your recommendation,,false,false,false,false
+client,index.html,1088,progress,choiceModeSetting,button,,,button,,Show me alternatives too,,false,false,false,false
+client,index.html,1090,progress,profileCard,summary,,,,,Profile & coach,,false,false,false,false
+client,index.html,1092,progress,profileCard,input,pName,,,,,,false,false,true,false
+client,index.html,1093,progress,profileCard,input,pBotName,,,,,,false,false,true,false
+client,index.html,1094,progress,pLockWrap,button,pLockBtn,ghost,button,,Turn on Face lock,,false,false,true,false
+client,index.html,1095,progress,pLowImpactWrap,input,pLowImpact,,checkbox,,,,true,false,true,false
+client,index.html,1095,progress,pAlsoWrap,input,pSeated,,checkbox,,,,false,false,true,false
+client,index.html,1096,progress,profileCard,select,pChatStyle,,,,Match my style (default) Friendly Professional Desi casual (Urdu slang),,false,false,true,false
+client,index.html,1098,progress,profileCard,select,pSex,,,,Male Female,,false,false,true,false
+client,index.html,1099,progress,profileCard,input,pHeight,,number,,,,false,false,true,false
+client,index.html,1102,progress,profileCard,button,meCycle,ghost,button,,Private tools: Cycle,,true,false,true,false
+client,index.html,1103,progress,profileCard,input,profileCycle,,checkbox,,,,false,false,true,false
+client,index.html,1105,progress,profileCard,select,pUnit,,,,Kilograms (kg) Pounds (lb),,false,false,true,false
+client,index.html,1106,progress,profileCard,input,coachPhoto,,file,,,,false,false,true,false
+client,index.html,1107,progress,profileCard,select,voiceSel,,,,,,false,false,true,false
+client,index.html,1108,progress,profileCard,button,testVoice,ghost,button,,Test the voice,,false,false,true,false
+client,index.html,1113,progress,meCard,summary,,,,,Make it yours,,false,false,false,false
+client,index.html,1117,progress,meCard,input,pAge,,number,,,,false,false,true,false
+client,index.html,1118,progress,meCard,select,pExp,,,,Not set New to lifting Some experience or more,,false,false,true,false
+client,index.html,1122,progress,meCard,select,pLogMode,,,,"Quick tap: weight, reps, how it felt (default) Camera form check",,false,false,true,false
+client,index.html,1123,progress,moreOpts,summary,,,,,More options,,false,false,false,false
+client,index.html,1126,progress,moreOpts,input,pMaxDb,,number,,,,false,false,true,false
+client,index.html,1127,progress,moreOpts,input,pMaxKb,,number,,,,false,false,true,false
+client,index.html,1129,progress,moreOpts,input,pMicro,,checkbox,,,,false,false,true,false
+client,index.html,1131,progress,moreOpts,select,pTravel,,,,Not travelling Hotel gym No equipment,,false,false,true,false
+client,index.html,1132,progress,moreOpts,select,pTravelDays,,,,3 days 1 week 2 weeks,,false,false,true,false
+client,index.html,1134,progress,moreOpts,input,pPrayerOn,,checkbox,,,,false,false,true,false
+client,index.html,1136,progress,prayerSet,select,pPrayerCity,,,,,,true,false,true,false
+client,index.html,1137,progress,prayerSet,select,pPrayerAsr,,,,"Standard (Shafi, Maliki, Hanbali) Hanafi",,true,false,true,false
+client,index.html,1138,progress,prayerSet,select,pPrayerMethod,,,,,,true,false,true,false
+client,index.html,1139,progress,prayerSet,input,pPrayerOffset,,number,,,,true,false,true,false
+client,index.html,1140,progress,prayerSet,button,prayerHere,linkbtn,button,,Not in the list? Use my location (stays on this phone),,true,false,true,false
+client,index.html,1142,progress,prayerSet,button,prayerCal,ghost,button,,Add 30 days of prayer alerts to my calendar,,true,false,true,false
+client,index.html,1145,progress,moreOpts,input,pRamadan,,checkbox,,,,false,false,true,false
+client,index.html,1147,progress,moreOpts,input,pCheckin,,checkbox,,,,false,false,true,false
+client,index.html,1148,progress,moreOpts,input,pCareOn,,checkbox,,,,false,false,true,false
+client,index.html,1149,progress,moreOpts,input,pStdTrack,,checkbox,,,,false,false,true,false
+client,index.html,1150,progress,moreOpts,input,pCountAloud,,checkbox,,,,false,false,true,false
+client,index.html,1151,progress,moreOpts,input,pVoiceCmd,,checkbox,,,,false,false,true,false
+client,index.html,1153,progress,moreOpts,select,pLang,,,,English اردو Urdu (short cues),,false,false,true,false
+client,index.html,1159,progress,,a,coachDashLink,card coach-dash-link,,,"Coach dashboard See who's training, who isn't, and send cheers. →",href=coach.html,true,false,false,false
+client,index.html,1162,progress,coachLink,summary,,,,,Your coach,,true,false,false,false
+client,index.html,1165,progress,coachLink,a,,linkbtn,,,Privacy policy: the full list,href=privacy.html,true,false,true,false
+client,index.html,1166,progress,clStep1,input,clEmail,,email,,,,true,false,true,false
+client,index.html,1166,progress,clStep1,button,clSend,cta,button,,Email me a code,,true,false,true,false
+client,index.html,1167,progress,clStep2,input,clCode,,,,,,true,false,true,false
+client,index.html,1167,progress,clStep2,button,clVerify,cta,button,,Confirm,,true,false,true,false
+client,index.html,1168,progress,clStep3,input,clInvite,,,,,,true,false,true,false
+client,index.html,1168,progress,clStep3,button,clJoin,cta,button,,Connect,,true,false,true,false
+client,index.html,1169,progress,coachLink,button,clOut,linkbtn,button,,Disconnect from this phone,,true,false,true,false
+client,index.html,1170,progress,coachLink,button,clDelete,linkbtn,button,,Delete my coach account,,true,false,true,false
+client,index.html,1175,progress,studioCard,summary,,,,,Studio: record QK's voice,,false,false,false,false
+client,index.html,1181,progress,studioCard,button,studioExport,ghost,button,,Export recordings,,false,false,true,false
+client,index.html,1188,progress,,button,sendWeek,cta,button,,Send my week,,false,false,false,false
+client,index.html,1193,progress,backupCard,summary,,,,,Back up my data,,false,false,false,false
+client,index.html,1197,progress,backupCard,button,backupBtn,ghost,button,,Save backup file,,false,false,true,false
+client,index.html,1198,progress,backupCard,input,restoreFile,,file,,,,true,false,true,false
+client,index.html,1204,progress,aiChatCard,input,aiChatOn,,checkbox,,,,false,false,false,false
+client,index.html,1207,progress,,a,privacyLink,card coach-dash-link,,,"Privacy policy What the app keeps, what it sends and how to delete it. →",href=privacy.html,false,false,false,false
+client,index.html,1209,progress,creditsLine,a,,,,,RepDB (repdb.co),href=https://repdb.co,false,false,false,false
+client,index.html,1209,progress,creditsLine,a,,,,,CC Attribution 4.0 International,href=https://creativecommons.org/licenses/by/4.0/,false,false,false,false
+client,index.html,1212,progress,wipeCard,summary,,,,,Delete all my data,,false,false,false,false
+client,index.html,1215,progress,wipeCard,input,wipeConfirm,,text,,,,false,false,true,false
+client,index.html,1216,progress,wipeCard,button,wipeBtn,ghost danger,button,,Delete everything on this phone,,false,false,true,true
+client,index.html,1221,progress,diagCard,summary,,,,,App health & diagnostics,,false,false,false,false
+client,index.html,1223,progress,diagCard,input,flagCycle,,checkbox,,,,false,false,true,false
+client,index.html,1224,progress,diagCard,input,flagBloodRemind,,checkbox,,,,false,false,true,false
+client,index.html,1225,progress,diagCard,select,precisionSel,,,,"Automatic Fast (older phones) Balanced Precise (slower, newest phones)",,false,false,true,false
+client,index.html,1229,progress,diagCard,input,trackCompare,,checkbox,,,,false,false,true,false
+client,index.html,1232,progress,diagCard,button,exportSession,ghost,button,,Export last session,,false,false,true,false
+client,index.html,1233,progress,diagCard,button,exportErrors,ghost,button,,Export error log,,false,false,true,false
+client,index.html,1234,progress,diagCard,button,exportCompare,ghost,button,,Export tracker comparison,,false,false,true,false
+client,index.html,1235,progress,diagCard,button,legsAgain,ghost,button,,Measure legs again,,true,false,true,false
+client,index.html,1243,Outside screens,,button,chatFab,chat-fab,button,"Chat with Muhammad. Tap to type, hold to talk",,,false,false,false,false
+client,index.html,1248,nav,,button,,,button,,Training,data-tab=train,false,false,false,false
+client,index.html,1249,nav,,button,,,button,,Nutrition,data-tab=food,false,false,false,false
+client,index.html,1250,nav,,button,,on tab-home,button,,Home,data-tab=today,false,false,false,false
+client,index.html,1251,nav,,button,,,button,,Longevity,data-tab=longevity,false,false,false,false
+client,index.html,1252,nav,,button,,,button,,Mind,data-tab=brain,false,false,false,false
+client,index.html,1266,Outside screens,rxBox,button,rxEdit,ghost,button,,Change,,true,false,false,false
+client,index.html,1266,Outside screens,rxBox,button,swapBtn,ghost,button,,Swap,,true,false,false,false
+client,index.html,1267,Outside screens,rxEditWrap,input,rxKg,,number,,,,true,false,false,false
+client,index.html,1267,Outside screens,rxEditWrap,button,rxSave,ghost,button,,Save,,true,false,false,false
+client,index.html,1272,Outside screens,qlKgRow,button,,ql-step,button,Less weight,−,,true,false,false,false
+client,index.html,1272,Outside screens,qlKgRow,input,qlKg,,number,Weight,,,true,false,false,false
+client,index.html,1272,Outside screens,qlKgRow,button,,ql-step,button,More weight,+,,true,false,false,false
+client,index.html,1273,Outside screens,qlog,button,,ql-step,button,Fewer reps,−,,true,false,false,false
+client,index.html,1273,Outside screens,qlog,input,qlReps,,number,Reps,,,true,false,false,false
+client,index.html,1273,Outside screens,qlog,button,,ql-step,button,More reps,+,,true,false,false,false
+client,index.html,1276,Outside screens,qlFeel,button,,,button,,Easy 4+ left,,true,false,false,false
+client,index.html,1276,Outside screens,qlFeel,button,,,button,,Good 2–3 left,,true,false,false,false
+client,index.html,1276,Outside screens,qlFeel,button,,,button,,Hard 1 left,,true,false,false,false
+client,index.html,1276,Outside screens,qlFeel,button,,,button,,Max nothing left,,true,false,false,false
+client,index.html,1277,Outside screens,qlRest,button,qlRestSkip,linkbtn,button,,Skip,,true,false,false,false
+client,index.html,1281,Outside screens,loadWrap,input,loadKg,,number,,,,true,false,false,false
+client,index.html,1284,Outside screens,setup,input,recordChk,,checkbox,,,,true,false,false,false
+client,index.html,1286,Outside screens,setup,button,busyBtn,ghost,button,,Machine taken,,true,false,false,false
+client,index.html,1286,Outside screens,setup,button,painBtn,ghost,button,,This hurts,,true,false,false,false
+client,index.html,1286,Outside screens,setup,button,skipEx,ghost,button,,Skip exercise,,true,false,false,false
+client,index.html,1286,Outside screens,setup,button,timeLeftBtn,ghost,button,,Short on time?,,true,false,false,false
+client,index.html,1286,Outside screens,setup,button,qlSwap,ghost,button,,Swap,,true,false,false,false
+client,index.html,1287,Outside screens,setup,button,formTestBtn,ghost,button,,Check my running form (camera),,true,false,false,false
+client,index.html,1288,Outside screens,setup,button,startGuided,cta,button,,Start with QK,,true,false,false,false
+client,index.html,1289,Outside screens,setup,button,startCam,cta,button,,Start camera,,true,false,false,false
+client,index.html,1291,Outside screens,setup,input,videoFile,,file,,,,true,false,false,false
+client,index.html,1292,Outside screens,setup,button,startDemo,ghost,button,,Watch a demo set,,true,false,false,false
+client,index.html,1301,Outside screens,rsheet,button,rsheetBack,sheet-back,button,,‹ Back,,true,false,false,false
+client,index.html,1312,Outside screens,live,button,livePro,live-voice,button,"Pro view: live joint angles, movement paths, 3D skeleton and bar speed",Pro,,true,false,false,false
+client,index.html,1313,Outside screens,live,button,liveVoice,live-voice,button,Coach voice on. Tap to turn it off (play your music).,Voice,,true,false,false,false
+client,index.html,1321,Outside screens,detectChip,button,detectAlt,,button,,,,true,false,false,false
+client,index.html,1321,Outside screens,detectChip,button,detectChange,,button,,Change,,true,false,false,false
+client,index.html,1326,Outside screens,liveNote,button,liveNoteBtn,ghost,button,,,,true,false,false,false
+client,index.html,1343,Outside screens,live,button,flipCam,ghost,button,,Flip camera,,true,false,false,false
+client,index.html,1344,Outside screens,live,button,calBtn,ghost,button,,Calibrate,,true,false,false,false
+client,index.html,1345,Outside screens,live,button,anglesBtn,ghost,button,,Angles,,true,false,false,false
+client,index.html,1346,Outside screens,live,button,endLive,stop,button,,End set,,true,false,false,false
+client,index.html,1357,Outside screens,repFix,button,repMinus,iconbtn,button,One rep fewer,−,,true,false,false,false
+client,index.html,1357,Outside screens,repFix,button,repPlus,iconbtn,button,One rep more,+,,true,false,false,false
+client,index.html,1360,Outside screens,sReplayBox,button,sReplayBtn,ghost,button,,Watch replay,,true,false,false,false
+client,index.html,1362,Outside screens,kgWrap,input,setKg,,number,,,,true,false,false,false
+client,index.html,1363,Outside screens,rirSeg,button,,,button,,0,,true,false,false,false
+client,index.html,1363,Outside screens,rirSeg,button,,,button,,1–2,,true,false,false,false
+client,index.html,1363,Outside screens,rirSeg,button,,,button,,3–4,,true,false,false,false
+client,index.html,1363,Outside screens,rirSeg,button,,,button,,5+,,true,false,false,false
+client,index.html,1366,Outside screens,wasRight,button,,,button,,Spot on,,true,false,false,false
+client,index.html,1366,Outside screens,wasRight,button,,,button,,Rep count off,,true,false,false,false
+client,index.html,1366,Outside screens,wasRight,button,wrCue,,button,,That cue was wrong,,true,false,false,false
+client,index.html,1378,Outside screens,flowNext,button,flowGo,ghost,button,,Go now,,true,false,false,false
+client,index.html,1382,Outside screens,restCard,button,restBtn,ghost,button,,Start,,true,false,false,false
+client,index.html,1386,Outside screens,summary,button,doneBtn,ghost,button,,Done,,true,false,false,false
+client,index.html,1386,Outside screens,summary,button,nextSet,cta,button,,Next set,,true,false,false,false
+client,index.html,1393,Outside screens,calmLive,button,calmNotSafe,linkbtn,button,,I'm not OK,,true,false,false,false
+client,index.html,1399,Outside screens,calmLive,button,calmSkip,ghost,button,,Next,,true,false,false,false
+client,index.html,1399,Outside screens,calmLive,button,calmEnd,stop,button,,End,,true,false,false,false
+client,index.html,1405,Outside screens,chatSheet,button,,linkbtn help-link,button,,Help now,data-chatgo=help,true,false,false,false
+client,index.html,1405,Outside screens,chatSheet,button,chatClose,linkbtn,button,,Close,,true,false,false,false
+client,index.html,1409,Outside screens,chatSheet,input,chatSpeak,,checkbox,,,,true,false,false,false
+client,index.html,1409,Outside screens,chatSheet,select,chatMicLang,,,Language you speak in,,,true,false,false,false
+client,index.html,1410,Outside screens,chatForm,button,chatMic,chat-mic,button,Talk instead of typing,🎤,,true,false,false,false
+client,index.html,1410,Outside screens,chatForm,textarea,chatText,,,Message,,,true,false,false,false
+client,index.html,1410,Outside screens,chatForm,button,,cta,submit,,Send,,true,false,false,false
+client,index.html,1424,Outside screens,measure,button,mCancel,linkbtn,button,,Cancel,,true,false,false,false
+client,index.html,1461,Outside screens,mLive,button,mRetry,ghost,button,,Try again,,true,false,false,false
+client,index.html,1462,Outside screens,mLive,button,mTap,linkbtn,button,,,,true,false,false,false
+client,index.html,1469,Outside screens,mRef,input,mRefVal,,number,,,,true,false,false,false
+client,index.html,1470,Outside screens,mResult,button,mDone,cta,button,,Done,,true,false,false,false
+client,index.html,1479,Outside screens,tapPulse,button,tpCancel,linkbtn,button,,Cancel,,true,false,false,false
+client,index.html,1482,Outside screens,tapPulse,button,tpDone,cta,button,,Done,,true,false,false,false
+client,index.html,1491,Outside screens,pvt,button,pvtClose,linkbtn,button,,Stop,,true,false,false,false
+client,index.html,1495,Outside screens,pvtIntro,button,pvtStart,cta,button,,Start,,true,false,false,false
+client,index.html,1498,Outside screens,pvtResult,button,pvtDone,cta,button,,Done,,true,false,false,false
+client,index.html,1507,Outside screens,welcome,button,obBack,linkbtn ob-back,button,,&larr; Back,,true,false,false,false
+client,index.html,1511,Outside screens,obAbout,input,aboutName,,,,,,true,false,false,false
+client,index.html,1513,Outside screens,obAbout,button,aboutNext,cta,button,,Next,,true,false,false,false
+client,index.html,1518,Outside screens,obBody,select,obCountry,,,,,,true,false,false,false
+client,index.html,1520,Outside screens,obBody,button,,on,button,,cm,,true,false,false,false
+client,index.html,1520,Outside screens,obBody,button,,,button,,ft + in,,true,false,false,false
+client,index.html,1521,Outside screens,obHcm,input,obHeightCm,,number,,,,true,false,false,false
+client,index.html,1522,Outside screens,obHft,input,obHeightFt,,number,,,,true,false,false,false
+client,index.html,1522,Outside screens,obHft,input,obHeightIn,,number,,,,true,false,false,false
+client,index.html,1523,Outside screens,obBody,button,,on,button,,kg,,true,false,false,false
+client,index.html,1523,Outside screens,obBody,button,,,button,,lb,,true,false,false,false
+client,index.html,1524,Outside screens,obBody,input,obWeight,,number,,,,true,false,false,false
+client,index.html,1526,Outside screens,obBody,button,obBodyNext,cta,button,,Next,,true,false,false,false
+client,index.html,1527,Outside screens,obBody,button,obBodySkip,linkbtn,button,,Skip for now,,true,false,false,false
+client,index.html,1533,Outside screens,obPosture,button,obPostureGo,cta,button,,Check my posture after sign-up,,true,false,false,false
+client,index.html,1534,Outside screens,obPosture,button,obPostureSkip,linkbtn,button,,Skip for now,,true,false,false,false
+client,index.html,1544,Outside screens,obStart,button,obResume,cta,button,,Continue where you left off,,true,false,false,false
+client,index.html,1546,Outside screens,obStart,button,obExplore,cta,button,,Try something now,,false,false,false,false
+client,index.html,1548,Outside screens,obStart,button,obMake,ghost,button,,Build my plan,,false,false,false,false
+client,index.html,1550,Outside screens,obStart,button,obSignIn,linkbtn,button,,Sign in,,false,false,false,false
+client,index.html,1556,Outside screens,qkStart,button,,,button,,Strength,,true,false,false,false
+client,index.html,1557,Outside screens,qkStart,button,,,button,,A quiet break,,true,false,false,false
+client,index.html,1558,Outside screens,qkStart,button,,,button,,Easy movement,,true,false,false,false
+client,index.html,1560,Outside screens,qkStartMins,button,,chip,button,,5 min,,true,false,false,false
+client,index.html,1560,Outside screens,qkStartMins,button,,chip,button,,10 min,,true,false,false,false
+client,index.html,1560,Outside screens,qkStartMins,button,,chip,button,,20 min,,true,false,false,false
+client,index.html,1560,Outside screens,qkStartMins,button,,chip,button,,30 min,,true,false,false,false
+client,index.html,1561,Outside screens,qkStart,input,qkStartText,,text,Or say it in your own words,,,true,false,false,false
+client,index.html,1561,Outside screens,qkStart,button,qkStartGo,chip,button,,Go,,true,false,false,false
+client,index.html,1563,Outside screens,qkStart,input,qkRemember,,checkbox,,,,true,false,false,false
+client,index.html,1564,Outside screens,qkStart,button,qkStartMeal,ghost,button,,Log one meal instead,,true,false,false,false
+client,index.html,1565,Outside screens,qkStart,button,qkStartSkip,linkbtn,button,,Skip,,true,false,false,false
+client,index.html,1580,Outside screens,obLife,button,obLifeNext,cta,button,,Next,,true,false,false,false
+client,index.html,1581,Outside screens,obLife,button,obLifeSkip,linkbtn,button,,Do this later,,true,false,false,false
+client,index.html,1590,Outside screens,obHybridQ,input,obDoubles,,checkbox,,,,true,false,false,false
+client,index.html,1592,Outside screens,obHybridQ,button,obHybridNext,cta,button,,Next,,true,false,false,false
+client,index.html,1599,Outside screens,obWell,button,obWellNext,cta,button,,Next,,true,false,false,false
+client,index.html,1625,Outside screens,obTrain,button,obTrainNext,cta,button,,Next,,true,false,false,false
+client,index.html,1636,Outside screens,obFood,input,obNoCal,,checkbox,,,,true,false,false,false
+client,index.html,1639,Outside screens,obFoodMore,summary,,,,,More options,,true,false,false,false
+client,index.html,1641,Outside screens,obFoodMore,select,obCheckinDay,,,,7 days after the last one Monday Tuesday Wednesday Thursday Friday Saturday Sunday,,true,false,true,false
+client,index.html,1643,Outside screens,obFood,button,obFoodNext,cta,button,,Next,,true,false,false,false
+client,index.html,1644,Outside screens,obFood,button,obFoodSkip,linkbtn,button,,Skip,,true,false,false,false
+client,index.html,1651,Outside screens,obCycleOffer,button,,,button,,Explore Cycle,,true,false,false,false
+client,index.html,1651,Outside screens,obCycleOffer,button,,,button,,Sleep support,,true,false,false,false
+client,index.html,1651,Outside screens,obCycleOffer,button,,,button,,Maybe later,,true,false,false,false
+client,index.html,1652,Outside screens,obDevicesNote,summary,,,,,Watch or ring?,,true,false,false,false
+client,index.html,1653,Outside screens,obMind,button,obMindNext,cta,button,,Next,,true,false,false,false
+client,index.html,1654,Outside screens,obMind,button,obMindSkip,linkbtn,button,,Skip,,true,false,false,false
+client,index.html,1660,Outside screens,obBloods,button,,cta,button,,Upload now,,true,false,false,false
+client,index.html,1663,Outside screens,obBloods,button,obBloodsLater,ghost,button,,I'll do it later,,true,false,false,false
+client,index.html,1664,Outside screens,obBloods,button,obBloodsNone,linkbtn,button,,I don't have any,,true,false,false,false
+client,index.html,1671,Outside screens,obMoreWrap,summary,,,,,Your week,,true,false,false,false
+client,index.html,1674,Outside screens,obCompareWrap,summary,,,,,Compare plans,,true,false,false,false
+client,index.html,1678,Outside screens,obExtras,summary,,,,,More,,true,false,false,false
+client,index.html,1679,Outside screens,obKnowWrap,summary,,,,,I know my numbers (optional),,true,false,false,false
+client,index.html,1682,Outside screens,obExtras,input,welcomeEmail,,email,,,,true,false,true,false
+client,index.html,1683,Outside screens,obExtras,button,obSkip,linkbtn,button,,Skip the email,,true,false,true,false
+client,index.html,1685,Outside screens,obMoreWrap,button,obEdit,ghost,button,,Edit my answers,,true,false,true,false
+client,index.html,1687,Outside screens,welcomeNameWrap,input,welcomeName,,,Your first name (optional),,,true,false,false,false
+client,index.html,1689,Outside screens,ob3,button,obDone,cta,button,,Use my plan,,true,false,false,false
+client,index.html,1690,Outside screens,ob3,button,obLater,linkbtn,button,,Decide later,,true,false,false,false
+client,index.html,1693,Outside screens,welcome,a,obPrivacyLink,linkbtn,,,Privacy policy,href=privacy.html,false,false,false,false
+client,index.html,1698,Outside screens,privacySheet,button,privacyClose,sheet-back,button,,‹ Back,,true,false,false,false
+client,index.html,1706,Outside screens,builder,button,bdCancel,linkbtn,button,,Cancel,,true,false,false,false
+client,index.html,1706,Outside screens,builder,button,bdSave,linkbtn,button,,Save,,true,false,false,false
+client,index.html,1708,Outside screens,builder,input,bdName,,,,,,true,false,false,false
+client,index.html,1709,Outside screens,builder,input,bdTag,,,,,,true,false,false,false
+client,index.html,1711,Outside screens,builder,button,bdAddDay,ghost,button,,+ Add a day,,true,false,false,false
+client,index.html,1715,Outside screens,bdSearch,button,bdSearchClose,linkbtn,button,,Done,,true,false,false,false
+client,index.html,1716,Outside screens,bdSearch,input,bdQ,,search,,,,true,false,false,false
+client,index.html,1723,Outside screens,classPlayer,button,cpEnd,iconbtn,button,End class,✕,,true,false,false,false
+client,index.html,1730,Outside screens,classPlayer,button,cpRound,cta cp-round,button,,+1 round 0,,true,false,false,false
+client,index.html,1733,Outside screens,classPlayer,button,cpPause,ghost,button,,Pause,,true,false,false,false
+client,index.html,1733,Outside screens,classPlayer,button,cpSkip,ghost,button,,Skip,,true,false,false,false
+coach,coach.html,27,cdLogin,cdLogin,input,cdEmail,,email,,,,true,false,false,false
+coach,coach.html,28,cdLogin,cdLogin,button,cdSend,cta,button,,Email me a code,,true,false,false,false
+coach,coach.html,29,cdLogin,cdCodeWrap,input,cdCode,,,,,,true,false,false,false
+coach,coach.html,29,cdLogin,cdCodeWrap,button,cdVerify,cta,button,,Sign in,,true,false,false,false
+coach,coach.html,35,cdMain,cdNav,a,,,,,Alerts,href=#cdAlerts,true,false,false,false
+coach,coach.html,35,cdMain,cdNav,a,,,,,Today,href=#cdToday,true,false,false,false
+coach,coach.html,35,cdMain,cdNav,a,,,,,This week,href=#cdWeek,true,false,false,false
+coach,coach.html,35,cdMain,cdNav,a,,,,,Team,href=#cbTeamCard,true,false,false,false
+coach,coach.html,35,cdMain,cdNav,a,,,,,Messages,href=#ccInboxCard,true,false,false,false
+coach,coach.html,35,cdMain,cdNav,a,,,,,Clients,href=#cdClients,true,false,false,false
+coach,coach.html,35,cdMain,cdNav,a,,,,,Send,href=#cdBroadcast,true,false,false,false
+coach,coach.html,35,cdMain,cdNav,a,,,,,Menus,href=#cdMenus,true,false,false,false
+coach,coach.html,35,cdMain,cdNav,a,,,,,Leaderboard,href=#cdBoard,true,false,false,false
+coach,coach.html,35,cdMain,cdNav,a,,,,,Squad,href=#cdSquad,true,false,false,false
+coach,coach.html,35,cdMain,cdNav,a,,,,,Performance Lab,href=#cdPerfLab,true,false,false,false
+coach,coach.html,47,cdWeek,cdWeek,input,wsReword,,checkbox,,,,true,false,false,false
+coach,coach.html,66,ccSettings,ccSettings,input,ccName,,,,,,true,false,false,false
+coach,coach.html,67,ccSettings,ccSettings,input,ccOn,,checkbox,,,,true,false,false,false
+coach,coach.html,68,ccSettings,ccSettings,textarea,ccStyle,,,,,,true,false,false,false
+coach,coach.html,69,ccSettings,ccSettings,button,ccSave,ghost,button,,Save,,true,false,false,false
+coach,coach.html,74,cdMain,cdFilter,button,,on,button,,All,,true,false,false,false
+coach,coach.html,74,cdMain,cdFilter,button,,,button,,Needs you,,true,false,false,false
+coach,coach.html,74,cdMain,cdFilter,button,,,button,,No recent data,,true,false,false,false
+coach,coach.html,74,cdMain,cdFilter,button,,,button,,On track,,true,false,false,false
+coach,coach.html,76,cdMain,cdClients,input,cdSearch,,search,Search clients,,,true,false,false,false
+coach,coach.html,87,cdBroadcast,cdBroadcast,input,bcTitle,,,,,,true,false,false,false
+coach,coach.html,88,cdBroadcast,cdBroadcast,textarea,bcBody,,,,,,true,false,false,false
+coach,coach.html,89,cdBroadcast,cdBroadcast,button,,ghost dictate-btn,button,Speak your message,🎤 Speak,,true,false,false,false
+coach,coach.html,89,cdBroadcast,cdBroadcast,select,,dictate-lang,,Language you will speak,English اردو हिन्दी العربية,,true,false,false,false
+coach,coach.html,90,cdBroadcast,cdBroadcast,select,bcAud,,,,,,true,false,false,false
+coach,coach.html,91,cdBroadcast,bcAwayWrap,select,bcAway,,,,,,true,false,false,false
+coach,coach.html,94,cdBroadcast,cdBroadcast,button,bcSend,cta,button,,Send notification,,true,false,false,false
+coach,coach.html,101,cdMenus,cmVerified,summary,,,,,Verified by the restaurant · a restaurant sent its own calories,,true,false,false,false
+coach,coach.html,103,cdMenus,cmVerified,input,cmPlace,,,,,,true,false,true,false
+coach,coach.html,103,cdMenus,cmVerified,input,cmCity,,,,,,true,false,true,false
+coach,coach.html,104,cdMenus,cmVerified,input,cmSource,,,,,,true,false,true,false
+coach,coach.html,105,cdMenus,cmVerified,textarea,cmSheet,,,,,,true,false,true,false
+coach,coach.html,106,cdMenus,cmVerified,button,cmRead,ghost,button,,Read the sheet,,true,false,true,false
+coach,coach.html,108,cdMenus,cmVerified,button,cmPublish,cta,button,,Publish with the Verified badge,,true,false,true,false
+coach,coach.html,118,cdBoard,cdBoard,button,,chip on,button,,This month · prizes,,true,false,false,false
+coach,coach.html,118,cdBoard,cdBoard,button,,chip,button,,This week,,true,false,false,false
+coach,coach.html,119,cdBoard,cdBoard,button,cbMvp,ghost,button,,Shout out the weekly MVP to everyone,,true,false,false,false
+coach,coach.html,122,cdBoard,cdBoard,summary,,,,,This month's prizes,,true,false,false,false
+coach,coach.html,124,cdBoard,cdBoard,input,cbPrize1,,,,,,true,false,true,false
+coach,coach.html,125,cdBoard,cdBoard,input,cbPrize2,,,,,,true,false,true,false
+coach,coach.html,126,cdBoard,cdBoard,input,cbPrize3,,,,,,true,false,true,false
+coach,coach.html,127,cdBoard,cdBoard,button,cbSavePrizes,ghost,button,,Save prizes,,true,false,true,false
+coach,coach.html,135,cdSquad,cdSquad,select,sqTeam,,,Team,,,true,false,false,false
+coach,coach.html,135,cdSquad,cdSquad,button,sqCsv,ghost,button,,Export squad data (CSV),,true,false,false,false
+coach,coach.html,141,cdSquad,cdSquad,select,sqPreset,,,,,,true,false,false,false
+coach,coach.html,141,cdSquad,cdSquad,select,sqMetric,,,,,,true,false,false,false
+coach,coach.html,142,cdSquad,cdSquad,summary,,,,,Add an athlete,,true,false,false,false
+coach,coach.html,143,cdSquad,cdSquad,input,sqName,,,,,,true,false,true,false
+coach,coach.html,143,cdSquad,cdSquad,input,sqTeamIn,,,,,,true,false,true,false
+coach,coach.html,144,cdSquad,cdSquad,input,sqPos,,,,,,true,false,true,false
+coach,coach.html,144,cdSquad,cdSquad,input,sqH,,number,,,,true,false,true,false
+coach,coach.html,145,cdSquad,cdSquad,button,sqAdd,cta,button,,Add to squad,,true,false,true,false

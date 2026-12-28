@@ -1,0 +1,88 @@
+{
+ "made": "2026-12-22",
+ "tz": "Asia/Karachi",
+ "synthetic": true,
+ "coverage": {
+  "environment": "Headless Chromium on macOS at 390x844 (iPhone 12 Pro size). Not a real phone.",
+  "textReaderPresent": false,
+  "selectable PDF": "automatic: read on the device, every row checked by her (verified in this run with real printed PDFs)",
+  "image-only PDF": "manual fallback in this run: page picture beside the typing form. Reading the picture needs the phone's own text reader: unverified (no real phone tested)",
+  "gallery photo": "manual fallback in this run: photo beside the typing form. On-device reading: unverified (no real phone tested)",
+  "camera photo": "unverified: no camera in this run (same code path as a gallery photo once the picture is taken)",
+  "manual entry": "works (typing form; verified in tests/onephone-report-ui.cjs)",
+  "note": "A working manual path is not counted as proof that scanning works."
+ },
+ "files": [
+  {
+   "file": "visit-2026-09-10.pdf (selectable PDF)",
+   "expected": 7,
+   "correct": 7,
+   "wrong": 0,
+   "omitted": 0,
+   "heldForReview": 0,
+   "held": []
+  },
+  {
+   "file": "visit-2026-12-10.pdf (selectable PDF, Current | Previous table)",
+   "expected": 7,
+   "correct": 7,
+   "wrong": 0,
+   "omitted": 0,
+   "heldForReview": 0,
+   "held": []
+  },
+  {
+   "file": "visit-2026-12-10.scan.pdf (picture-only PDF)",
+   "expected": 7,
+   "correct": 0,
+   "wrong": 0,
+   "omitted": 0,
+   "heldForReview": 7,
+   "held": [
+    "all 7: typed by hand beside the picture (no on-device text reader in this browser)"
+   ]
+  },
+  {
+   "file": "visit-2026-12-10.photo.jpg (photo)",
+   "expected": 7,
+   "correct": 0,
+   "wrong": 0,
+   "omitted": 0,
+   "heldForReview": 7,
+   "held": [
+    "all 7: typed by hand beside the photo (no on-device text reader in this browser)"
+   ]
+  },
+  {
+   "file": "two-members.pdf (her page)",
+   "expected": 7,
+   "correct": 7,
+   "wrong": 0,
+   "omitted": 0,
+   "heldForReview": 1,
+   "held": [
+    "2 results of TEST MEMBER BRAVO set aside (not saved)"
+   ]
+  },
+  {
+   "file": "pasted text: no headings, cropped year, unknown unit",
+   "expected": 2,
+   "correct": 0,
+   "wrong": 0,
+   "omitted": 0,
+   "heldForReview": 2,
+   "held": [
+    "HbA1c: pick of two printed numbers",
+    "Fasting glucose: unit not recognised",
+    "sample date: year to confirm"
+   ]
+  }
+ ],
+ "totals": {
+  "expected": 37,
+  "correct": 21,
+  "wrong": 0,
+  "omitted": 0,
+  "heldForReview": 17
+ }
+}

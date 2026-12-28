@@ -40,23 +40,39 @@ const clampWeeks = (n, [lo, hi]) => Math.max(lo, Math.min(hi, n));
 /**
  * The season laid out block by block.
  * @param o { phase: 'transition'|'off'|'pre'|'in', start: ms, weeks?: number (weeks available in this phase), event?: ms (key match or competition) }
- * @returns [{ block, name, emphasis, why, start, end, weeks, deloads: [week numbers], taper?: true }]
+ * @returns [{ block, name, emphasis, why, start, end, weeks, deloads: [week numbers], taper?: true, fitted?: true, review? }]
+ * With an event, nothing is planned past it: the taper ends on the event day (13 Dec 2026 review, training.md T05: events
+ * one to three weeks away got a four-week plan with the taper after the event). When the weeks left can't hold every block
+ * of the phase plus a taper, the plan keeps the blocks nearest the event (the most event-specific) and marks them
+ * fitted, with a note asking for a coach review. Two weeks or less: taper only (matches nextBlock).
  */
 export function seasonPlan({ phase = 'off', start = Date.now(), weeks, event } = {}) {
-  const ids = MACRO[phase] || MACRO.off;
-  let total = weeks || (event ? Math.max(1, Math.round((event - start) / WEEK)) : ids.reduce((a, id) => a + Math.round((BLOCKS[id].weeks[0] + Math.min(BLOCKS[id].weeks[1], 6)) / 2), 0));
-  const taperWeeks = event && phase !== 'transition' ? Math.min(2, Math.max(1, Math.floor(total / 6))) : 0;
-  total = Math.max(ids.length, total - taperWeeks);
+  let ids = MACRO[phase] || MACRO.off;
+  const hasEvent = event != null && event > start;
+  const toEvent = hasEvent ? Math.floor((event - start) / WEEK) : null; // whole weeks before the event
+  let total = weeks || (hasEvent ? Math.max(1, toEvent) : ids.reduce((a, id) => a + Math.round((BLOCKS[id].weeks[0] + Math.min(BLOCKS[id].weeks[1], 6)) / 2), 0));
+  if (hasEvent) total = Math.max(1, Math.min(total, toEvent || 1));
+  const tapers = hasEvent && phase !== 'transition' && !ids.includes('taper');
+  const taperWeeks = !tapers ? 0 : total <= 2 ? total : Math.min(2, Math.max(1, Math.floor(total / 6)));
+  let train = total - taperWeeks, review = null;
+  if (hasEvent && train < ids.length) {
+    const keep = ids.slice(ids.length - train); // the blocks nearest the event
+    review = `Your event is ${total <= 1 ? 'within a week' : `in ${total} weeks`}: too close for the full ${ids.map(id => BLOCKS[id].name.toLowerCase()).join(' → ')} sequence. ${keep.length ? `This plan keeps ${keep.map(id => BLOCKS[id].name.toLowerCase()).join(', ')}, then a taper` : 'This plan is a taper only'}. Worth checking with your coach.`;
+    ids = keep;
+  }
+  if (!ids.length) train = 0; else train = Math.max(ids.length, train);
   // Share the weeks between blocks, each kept inside its own range; any remainder goes to the last block.
-  const out = []; let left = total, t = start;
+  const out = []; let left = train, t = start;
   ids.forEach((id, i) => {
     const b = BLOCKS[id], after = ids.length - 1 - i; // blocks still to come each need at least one week
     const n = Math.max(1, Math.min(i === ids.length - 1 ? clampWeeks(left, [1, Math.max(b.weeks[1], left)]) : clampWeeks(Math.round(left / (ids.length - i)), b.weeks), left - after));
     const deloads = []; for (let w = DELOAD.every; w <= n; w += DELOAD.every) deloads.push(w);
-    out.push({ block: id, name: b.name, emphasis: b.emphasis, why: b.why, start: t, end: t + n * WEEK, weeks: n, deloads });
+    out.push({ block: id, name: b.name, emphasis: b.emphasis, why: b.why, start: t, end: t + n * WEEK, weeks: n, deloads, ...(review ? { fitted: true, review } : {}) });
     t += n * WEEK; left -= n;
   });
-  if (taperWeeks) { const b = BLOCKS.taper; out.push({ block: 'taper', name: b.name, emphasis: b.emphasis, why: b.why, start: t, end: t + taperWeeks * WEEK, weeks: taperWeeks, deloads: [], taper: true }); }
+  if (taperWeeks) { const b = BLOCKS.taper; out.push({ block: 'taper', name: b.name, emphasis: b.emphasis, why: b.why, start: t, end: t + taperWeeks * WEEK, weeks: taperWeeks, deloads: [], taper: true, ...(review ? { fitted: true, review } : {}) }); }
+  // The last block finishes on the event day itself (a part week is taken up by the taper, never planned past it).
+  if (hasEvent && out.length && !weeks) out[out.length - 1].end = event;
   return out;
 }
 /** Where the athlete is now: { index, block, week (1-based), of, deload, done } */
