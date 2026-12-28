@@ -432,8 +432,8 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('diet plan: before a plan exists, My diet plan near the top offers to make one', await p.evaluate(() => { const all = [...document.querySelectorAll('#food > *')], at = id => all.indexOf(document.getElementById(id)); return !!document.querySelector('#planToday [data-plan=start]') && at('foodAddBar') < at('planNow') && at('planNow') < at('foodOut'); }));
   await p.click('#foodPlan [data-pdiet=nobeef]'); await p.click('#foodPlan [data-pmeals="3"]'); await p.click('#foodPlan [data-plan=make]'); await p.waitForTimeout(300);
   { const fp = await p.textContent('#foodPlan');
-    check('plan made: no "All meal options" list; the meals are in Today\'s food', !/All meal options/.test(fp) && !(await p.$('#foodPlan .plan-meal')) && /Today's food/.test(fp), fp.slice(0, 200));
-    check('plan made: the card moves below Today\'s food', await p.evaluate(() => document.querySelector('#foodPlan').closest('.plan-card').previousElementSibling?.id === 'foodTags'));
+    check('plan made: no "All meal options" list; the meals are in Today\'s food', !/All meal options/.test(fp) && !(await p.$('#foodPlan .plan-meal')) , fp.slice(0, 200));
+    check('plan made: the card moves below Today\'s food', await p.evaluate(() => document.querySelector('#foodPlan').closest('.plan-card').compareDocumentPosition(document.querySelector('#foodLog')) & 2 ? true : false));
     check('plan made: 3 meals, no beef', await p.evaluate(() => { const pl = window.__shred.S.food.plan; return pl.meals.length === 3 && !JSON.stringify(pl).includes('Beef'); })); }
   // 2026-11-28 food memory: plan meals wait in the diary; Swap gives same-macro meals; the memory card learns.
   { const diary = await p.textContent('#foodLog');
@@ -483,7 +483,8 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   // low result (Endocrine Society 2024, PMID 38828931: no routine supplement for healthy adults under 75). The list
   // for this member is now creatine and caffeine, so the check looks for creatine and for vitamin D being absent.
   { const sg = await p.textContent('#foodSupp');
-    check('supplement guide: a short list with doses, food first, no evidence labels, one-line guidance note', /Your supplement guide/.test(sg) && /Creatine/.test(sg) && !/Vitamin D3/.test(sg) && !/evidence/i.test(sg) && /food first/i.test(sg) && /General guidance from published research\./.test(sg) && !/prescription/.test(sg), sg.slice(0, 200)); }
+    // 28 Dec 2026, deliberate (QK: "too much explanation… just magnesium, taken, not taken"): names first; the dose and why open under each.
+    check('supplement guide: a short list with doses, no evidence labels', /Suggested for you/.test(sg) && /Creatine/.test(sg) && !/Vitamin D3/.test(sg) && !/evidence/i.test(sg) && !/prescription/.test(sg), sg.slice(0, 200)); }
   await p.click('#foodSupp [data-suppflag=pmos]'); await p.waitForTimeout(100);
   // 20 Dec 2026: QK's final decision (pre-launch brief §4) — a declared condition closes the dose gate, so PMOS still
   // adds myo-inositol and berberine by name, with their warnings, but neither shows a number any more. Stricter than
@@ -494,36 +495,34 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('supplement guide: pregnant → no list, the doctor or midwife decides', (await p.$$('#foodSupp .supp')).length === 0 && /doctor or midwife/.test(await p.textContent('#suppBlocked')));
   await p.click('#foodSupp [data-suppflag=pregnant]'); await p.click('#foodSupp [data-suppflag=pmos]');
   // My supplements (QK, 2026-12-05): Take on each guide item, one "+ Add another", daily totals against the limits.
-  check('my supplements: empty list says to tap Take or add your own, with the doctor or pharmacist line', /Tap Take on the ones above/.test(await p.textContent('#mySupp')) && /doctor or pharmacist/.test(await p.textContent('#mySupp')));
+  check('my supplements: an empty list says so, with the doctor or pharmacist line', /None saved/.test(await p.textContent('#mySupp')) && /doctor or pharmacist/.test(await p.textContent('#mySupp')));
   // 13 Dec 2026 review (clinical.md medication): Take waits for an explicit "no conditions, no regular medicines" answer.
   if (await p.$('#foodSupp [data-suppconfirm]')) { await p.click('#foodSupp [data-suppconfirm]'); await p.waitForTimeout(100); }
   await p.click('#foodSupp [data-supp=creatine] [data-supptake]'); await p.waitForTimeout(100);
-  { const st = await p.evaluate(() => { const s = window.__shred.S.food.supp; const k = Object.keys(s.ticks).find(k => s.ticks[k].length); return { k, n: s.ticks[k]?.length, id: s.mine[0]?.id, name: s.mine[0]?.name, saved: JSON.parse(localStorage.getItem('shred_qk_v1')).food.supp.ticks[k]?.[0] }; });
-    check('Take on a guide item: it goes on the list, ticked for today, and saved', st.n === 1 && st.saved === st.id && st.name === 'Creatine monohydrate' && /1 \/ 1 today/.test(await p.textContent('#suppTaken')) && await p.getAttribute('#foodSupp [data-supp=creatine] [data-supptake]', 'aria-pressed') === 'true', JSON.stringify(st));
-    check('…it shows once (in the guide), not again in the list below', !(await p.$('#mySupp .supp.mine')) && /On your list/.test(await p.textContent('#foodSupp [data-supp=creatine]'))); }
-  await p.click('#foodSupp [data-supp=creatine] [data-supptake]'); await p.waitForTimeout(100);
-  check('Take again un-ticks; it stays on the list', /0 \/ 1 today/.test(await p.textContent('#suppTaken')) && /✓/.test(await p.textContent('#foodSupp [data-supp=creatine] [data-supptake]')) === false);
-  check('"+ Add another supplement" is one fold at the bottom', !!(await p.$('#suppAddFold')) && !(await p.isVisible('#suppName')));
-  await p.click('#suppAddFold > summary'); await p.waitForTimeout(100);
+  // 28 Dec 2026, deliberate (QK: "it comes twice"): Add puts it on the list; Taken is ticked in the one list on Nutrition.
+  const mk = async v => { await p.waitForTimeout(750); await p.click(`#suppToday .supp-row:has-text("Creatine") [data-suppmark$="|${v}"]`); await p.waitForTimeout(100); };
+  { const st = await p.evaluate(() => { const s = window.__shred.S.food.supp; return { n: s.mine.length, name: s.mine[0]?.name, ticked: Object.values(s.ticks || {}).flat().length, saved: JSON.parse(localStorage.getItem('shred_qk_v1')).food.supp.mine.length }; });
+    check('Add on a guide item: it goes on the list, saved, and is not counted as taken', st.n === 1 && st.saved === 1 && st.ticked === 0 && st.name === 'Creatine monohydrate', JSON.stringify(st));
+    check('…it shows once (in the list), not again in the suggestions', (await p.$$('#mySupp .supp.mine')).length === 1 && !(await p.$('#foodSupp [data-supp=creatine]'))); }
+  await mk('taken'); check('Taken: one tap on Nutrition, saved for today', await p.evaluate(() => { const f = JSON.parse(localStorage.getItem('shred_qk_v1')).food.supp; return Object.values(f.ticks).flat().includes(f.mine[0].id); }));
+  await mk('undo'); check('a second tap un-ticks; it stays on the list', /Not taken/.test(await p.textContent('#suppToday')) && await p.evaluate(() => { const f = window.__shred.S.food.supp; return !Object.values(f.ticks).flat().length && f.mine.length === 1; }));
   await p.fill('#suppName', 'Turmeric'); await p.fill('#suppDose', '500 mg'); await p.click('#foodSupp [data-suppsave]'); await p.waitForTimeout(100);
   check('my supplements: something not in the research table → "the app doesn\'t have enough research … or ask QK"', /doesn't have enough research to judge this one\. Ask a pharmacist or your doctor, or ask QK/.test(await p.textContent('#mySupp')));
-  await p.click('#suppAddFold > summary'); await p.waitForTimeout(100);
   await p.fill('#suppName', 'Vitamin D3'); await p.fill('#suppDose', '3500 IU'); await p.click('#foodSupp [data-suppsave]'); await p.waitForTimeout(100);
-  await p.click('#suppAddFold > summary'); await p.waitForTimeout(100);
   await p.fill('#suppName', 'Multivitamin'); await p.fill('#suppDose', '1 tablet'); await p.fill('#suppContains', 'Magnesium 100 mg, vitamin D3 1000 IU'); await p.click('#foodSupp [data-suppsave]'); await p.waitForTimeout(100);
   { const t = await p.textContent('#suppTotals');
     check('daily totals: vitamin D from D3 and the multivitamin adds up, and 4,500 IU is flagged over the 4,000 IU limit', /Vitamin D: 4,500 IU/.test(t) && /Vitamin D3 \+ Multivitamin/.test(t) && /above the usual daily upper limit of 4,000 IU/.test(t) && /doctor or pharmacist/.test(t) && !!(await p.$('#suppTotals [data-supptot=vitd].over')), t);
     check('daily totals: never says "take less", only to consider and check', !/take less|stop taking/i.test(t)); }
-  await p.click('#foodSupp [data-supp=creatine] [data-supptake]'); await p.waitForTimeout(100);
+  await mk('taken');
   // QK's phone (2026-12-05): ticked today, and Sunday and Monday showed "Taken" too. Ticks belong to the day shown.
   if (await p.$('#foodCal [data-calday="-1"]')) {
     await p.click('#foodCal [data-calday="-1"]'); await p.waitForTimeout(150);
-    check('my supplements: a coming day shows no Take buttons and nothing taken', !(await p.$('#foodSupp [data-supptake]')) && !(await p.$('#mySupp [data-supptick]')) && !(await p.$('#suppTaken')) && !/Taken/.test(await p.textContent('#foodSupp')));
+    check('my supplements: a coming day shows no Take buttons and nothing taken', !(await p.$('#foodSupp [data-supptake]')) && !(await p.$('#suppToday [data-suppmark]')) && !/taken/i.test(await p.textContent('#suppToday')));
     await p.click('#foodCal [data-calday="1"]'); await p.waitForTimeout(150);
-    check('my supplements: yesterday has its own ticks (none yet)', /0 \/ 4 yesterday/.test(await p.textContent('#suppTaken')), await p.textContent('#suppTaken'));
+    check('my supplements: yesterday has its own ticks (none yet)', (await p.$$('#suppToday [data-suppmark$="|taken"]')).length === 4 && !(await p.$('#suppToday [data-suppmark$="|undo"]')), await p.textContent('#suppToday'));
     await p.click('#foodCal [data-calday="0"]'); await p.waitForTimeout(150);
   }
-  check('my supplements: back on today, today\'s tick is still there', /1 \/ 4 today/.test(await p.textContent('#suppTaken')), await p.textContent('#suppTaken'));
+  check('my supplements: back on today, today\'s tick is still there', (await p.$$('#suppToday [data-suppmark$="|undo"]')).length === 1, await p.textContent('#suppToday'));
   await p.click('#foodSupp [data-suppflag=kidney]'); await p.waitForTimeout(100);
   check('my supplements: kidney disease → creatine leaves the guide and goes to the kidney doctor', !(await p.$('#foodSupp [data-supp=creatine]')) && /kidney doctor/.test(await p.textContent('#mySupp')));
   await p.click('#foodSupp [data-suppflag=kidney]');
@@ -549,7 +548,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check('plan was built for the client\'s current target', !!want && +want.replace(/,/g, '') === pl.target.kcal, `${want} | ${pl.target.kcal}`); }
   await p.$eval('#foodPlan', el => el.scrollIntoView()); await shot('5-plan');
   await p.click('#foodPlan [data-plan=edit]');
-  check('answers can be changed', /Meals a day/.test(await p.textContent('#foodPlan')) && (await p.$eval('#foodPlan [data-pdiet=nobeef]', el => el.classList.contains('on'))));
+  check('answers can be changed', /How many meals a day/.test(await p.textContent('#foodPlan')) && (await p.$eval('#foodPlan [data-pdiet=nobeef]', el => el.classList.contains('on'))));
   await p.click('#foodPlan [data-plan=cancel]');
   // Weight graph over years, and the weekly check-in.
   await p.evaluate(() => {

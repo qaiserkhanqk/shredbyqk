@@ -38,7 +38,9 @@ const FOLDS = [
   { screen: 'train', id: 'trainRest', label: 'Plan, history and equipment', before: '#trainEnd', q: ['#flowRow', '#histLine', '#setupRow', '#trainMore', '#progSwitch'] },
   // 26 Dec 2026 (QK: extremely simple, laid out as the best food and mind apps do): today and logging first, the rest here.
   { screen: 'food', id: 'foodRest', label: 'Plan, vitamins and weight', // its own id: #foodMore is the weight and targets section inside it
-    q: ['#foodIg', '#foodMicros', '#foodTags', '#food .plan-card', '#suppCheck', '#foodMore'] },
+    q: ['#foodPlanCard', '#foodIg', '#foodMicros', '#foodMore', '#foodTags'], each: { foodPlanCard: 'My diet plan', foodIg: 'My week of meals' } },
+  // 28 Dec 2026 (QK: "it comes twice"): a page reached only from the supplements card on Nutrition, so its closed row is not drawn (css #suppPage).
+  { screen: 'food', id: 'suppPage', label: 'Supplements', q: ['#foodSupp', '#suppCheck'] },
   // 27 Dec 2026 (QK: "way too crowded"): one home for every food setting: targets, halal, health details, voice and photo AI, bowls, what the app learned.
   { screen: 'food', id: 'foodSettings', label: 'Food settings', q: ['#foodTargets', '#foodPrefs', '#foodVoiceEn', '#foodCloudVoice', '#foodCloudAI', '#foodBowls', '#foodMemory'] },
   { screen: 'brain', label: 'Week, journal and tools', inside: '#mindMental', q: ['#moodCheckGo', '#mindRecent', '#mindPlus', '#mindToolsHost'] },
@@ -46,7 +48,7 @@ const FOLDS = [
   { screen: 'hair', label: 'More for your hair', q: ['#hrFood', '#hrComb', '#hrPull', '#hrLinks', '#hrDoctor'] },
   { screen: 'progress', id: 'meCharts', label: 'Strength and charts', before: '#rewardsCard', q: ['#statsEmpty', '#statsWrap'] },
   { screen: 'progress', label: 'Rewards, photos and more', before: '#settingsHead',
-    q: ['#rewardsCard', '#photoCard', '#learnCard', '#lifeCard'] }, // 27 Dec 2026: the charts have their own name above
+    q: ['#rewardsCard', '#photoCard', '#learnCard', '#lifeCard'], each: { rewardsCard: 'Rewards', photoCard: 'Progress photos', learnCard: 'Personal to you', lifeCard: 'Your journey' } }, // 27 Dec 2026: the charts have their own name above
 ];
 
 const anchors = new Map();
@@ -111,6 +113,8 @@ function initHome() {
 }
 
 /* ---------- Other screens ---------- */
+/** A named page is offered only while its card is. */
+function hideWith(page, card) { const sync = () => { page.hidden = !shown(card); }; sync(); new MutationObserver(sync).observe(card, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true }); }
 function initFolds() {
   for (const f of FOLDS) {
     const sec = document.getElementById(f.screen); if (!sec) continue;
@@ -118,11 +122,15 @@ function initFolds() {
     const d = makeFold(f.id || `${f.screen}More`, f.label), body = d.querySelector('.fold-body');
     const at = f.before && sec.querySelector(f.before);
     if (at) at.before(d); else (f.inside && sec.querySelector(f.inside) || sec).appendChild(d);
-    els.forEach(e => body.appendChild(e));
+    // 28 Dec 2026 (QK: short pages): a long list of cards is a list of names, each opening its own card.
+    els.forEach(e => { const name = f.each?.[e.id]; if (!name) return body.appendChild(e); const x = makeFold(`${e.id}Page`, name); x.dataset.inner = ''; x.open = testOpen(); x.lastElementChild.append(e); body.append(x); hideWith(x, e); });
   }
 }
+
+/** 28 Dec 2026 (QK: short pages): the weekly report is a page of its own inside "Weight and weekly report". */
+function initWeekPage() { const w = $('#foodWeek'); if (!w || !w.closest('#foodMore')) return; const x = makeFold('foodWeekPage', 'Weekly report'); x.dataset.inner = ''; x.open = testOpen(); w.before(x); x.lastElementChild.append(w); hideWith(x, w); }
 
 // Something inside a closed fold was opened by a link or a button elsewhere: open the fold around it too.
 const openAround = el => { for (let d = el?.closest?.('details.fold-more'); d; d = d.parentElement?.closest('details.fold-more')) d.open = true; };
 // The weekly note is drawn already open when it is due (js/food.js); that is not a tap, so it must not open "More" (27 Dec 2026).
-export function initUxFold() { document.addEventListener('toggle', e => { if (e.target.open && !e.target.matches('.wk-note')) openAround(e.target.parentElement); }, true); try { initHome(); initFolds(); } catch (e) { console.warn('ux fold', e); } }
+export function initUxFold() { document.addEventListener('toggle', e => { if (e.target.open && !e.target.matches('.wk-note, [data-inner]')) openAround(e.target.parentElement); }, true); try { initHome(); initFolds(); initWeekPage(); } catch (e) { console.warn('ux fold', e); } }

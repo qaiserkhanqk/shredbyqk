@@ -2,7 +2,7 @@
 // package.json, or be named here with the reason. Run: node tests/lists-complete.test.mjs
 import fs from 'node:fs';
 const LEFT_OUT = {
-  'browser.cjs': 'shared helper, not a test', 'onephone-fixtures-make.cjs': 'makes sample files', 'scenario-snapshots.cjs': 'takes pictures',
+  'browser.cjs': 'shared helper, not a test', 'ease-audit-rules.cjs': 'the pass conditions that ease-audit.cjs loads and runs; prints nothing alone (28 Dec 2026)', 'onephone-fixtures-make.cjs': 'makes sample files', 'scenario-snapshots.cjs': 'takes pictures',
   'female-repro.cjs': 'reproduces old faults on old builds',
   'ir-qa-pending.test.mjs': 'lists open clinical decisions; fails until they are made', 'master12-h-distribution.test.mjs': 'lists open launch gaps', 'master12-f-food.test.mjs': 'fails until the INDB recipes are settled',
 };

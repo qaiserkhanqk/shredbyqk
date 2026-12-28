@@ -23,7 +23,7 @@ const DOSE = /\d[\d,.]*(\s*(–|-|to)\s*\d[\d,.]*)?\s*(mg|g|µg|mcg|iu|IU)\b/;
   const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message));
   const text = s => p.evaluate(s => document.querySelector(s)?.innerText || '', s);
   const shot = async (n, sel) => { if (!process.env.SHOT) return; const el = sel && await p.$(sel); await (el || p).screenshot({ path: `${process.env.SHOT}-${n}.png`, ...(el ? {} : { fullPage: true }) }); };
-  const openGuide = async () => { await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(500); await p.evaluate(() => { const d = document.querySelector('#suppDet'); if (d) d.open = true; document.querySelector('#foodSupp')?.scrollIntoView(); }); await p.waitForTimeout(200); };
+  const openGuide = async () => { await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(500); await p.evaluate(() => { document.querySelector('#suppPage').open = true; document.querySelectorAll('#suppPage details').forEach(d => { d.open = true; }); /* 28 Dec 2026: each suggestion opens on its own, so all are opened and their dose lines really are read */ document.querySelector('#foodSupp')?.scrollIntoView(); }); await p.waitForTimeout(200); };
   try {
     await p.goto('https://shred.local/'); await p.waitForTimeout(800);
     for (let i = 0; i < 8 && await p.isVisible('#welcome').catch(() => false); i++) { await finishSignUp(p); await p.waitForTimeout(400); }
@@ -38,7 +38,7 @@ const DOSE = /\d[\d,.]*(\s*(–|-|to)\s*\d[\d,.]*)?\s*(mg|g|µg|mcg|iu|IU)\b/;
     // 1. Unanswered.
     const items1 = await p.$$eval('#foodSupp [data-supp] .data', els => els.map(e => e.innerText));
     check('unanswered: the guide still lists items', items1.length > 0, items1.length);
-    check('unanswered: no number in any item\'s dose line', items1.every(t => !DOSE.test(t)), JSON.stringify(items1));
+    check('unanswered: no number in any item\'s dose line', items1.every(t => t.trim() && !DOSE.test(t)), JSON.stringify(items1));
     const gate1 = await text('#suppGate');
     check('unanswered: one plain sentence says why', /haven't told the app yet whether any health condition or regular medicine applies/.test(gate1), gate1);
     check('unanswered: exactly one action, the health question', (await p.$$('#foodSupp [data-suppconfirm]')).length === 1 && !(await p.$('#foodSupp [data-suppage]')));
@@ -53,7 +53,7 @@ const DOSE = /\d[\d,.]*(\s*(–|-|to)\s*\d[\d,.]*)?\s*(mg|g|µg|mcg|iu|IU)\b/;
 
     // 2. They answer.
     await p.click('#foodSupp [data-suppconfirm]'); await p.waitForTimeout(400);
-    await p.evaluate(() => { const d = document.querySelector('#suppDet'); if (d) d.open = true; });
+    await p.evaluate(() => document.querySelectorAll('#suppPage details').forEach(d => { d.open = true; }));
     const items2 = await p.$$eval('#foodSupp [data-supp] .data', els => els.map(e => e.innerText));
     check('answered: doses appear', items2.some(t => DOSE.test(t)), JSON.stringify(items2));
     check('answered: the gate line and the button are gone', !(await p.$('#suppGate')) && !(await p.$('#foodSupp [data-suppconfirm]')));
@@ -64,7 +64,7 @@ const DOSE = /\d[\d,.]*(\s*(–|-|to)\s*\d[\d,.]*)?\s*(mg|g|µg|mcg|iu|IU)\b/;
     await p.evaluate(k => { const S = JSON.parse(localStorage.getItem(k)); delete S.profile.age; delete S.profile.ageBand; /* 23 Dec 2026: sign-up now always records an age, so the "18+" band (a known adult for this gate since 20 Dec) is removed too */ localStorage.setItem(k, JSON.stringify(S)); }, K);
     await p.reload(); await p.waitForTimeout(900); await openGuide();
     const items3 = await p.$$eval('#foodSupp [data-supp] .data', els => els.map(e => e.innerText));
-    check('no age: no number in any dose line', items3.length > 0 && items3.every(t => !DOSE.test(t)), JSON.stringify(items3));
+    check('no age: no number in any dose line', items3.length > 0 && items3.every(t => t.trim() && !DOSE.test(t)), JSON.stringify(items3));
     check('no age: the sentence says the age is missing', /Your age is not on file/.test(await text('#suppGate')), await text('#suppGate'));
     const ageBtn = await p.$('#foodSupp [data-suppage]');
     check('no age: one action, "Add your age"', !!ageBtn && /Add your age/.test(await ageBtn.innerText()) && !(await p.$('#foodSupp [data-suppconfirm]')));

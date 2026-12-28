@@ -62,10 +62,13 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
     check('each row is a 44 px target', await p.evaluate(() => [...document.querySelectorAll('#progress details.me-sec > summary')].every(s => s.getBoundingClientRect().height >= 43.5)));
 
     /* A tap opens a section; the cards inside work as before. */
+    // 28 Dec 2026, deliberate (QK: pages that open and close): an open section is a page, so it is closed before the next one.
+    const shut = async () => { for (let i = 0; i < 4; i++) { await p.keyboard.press('Escape'); await p.waitForTimeout(80); } };
     await p.click('#meSecPlan > summary'); await p.waitForTimeout(150);
     check('tap "Training days and reminders": the Training days card and the two choices show', await p.isVisible('#planCard > summary') && await p.isVisible('#pLearnAdj') && await p.isVisible('#choiceModeSetting'));
     await p.click('#planCard > summary'); await p.waitForTimeout(150);
     check('…and Training days opens with its day chips and time', await p.isVisible('#planDays') && await p.isVisible('#planAt'));
+    await p.keyboard.press('Escape'); await p.waitForTimeout(150);
     check('the learn switch starts on', await p.isChecked('#pLearnAdj'));
     await p.click('#pLearnAdj'); await p.waitForTimeout(150);
     check('switching it off is saved', await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')).prefs?.learnAdjust === false));
@@ -74,16 +77,17 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
 
     /* Links from elsewhere open the right section. */
     await p.evaluate(() => window.scrollTo(0, 0));
-    await p.click('.me-index [data-meto="#backupCard"]'); await p.waitForTimeout(500);
+    await shut(); await p.click('.me-index [data-meto="#backupCard"]'); await p.waitForTimeout(500);
     check('"Back up" at the top opens Your data and privacy and the backup card', await p.evaluate(() => document.querySelector('#meSecData').open && document.querySelector('#backupCard').open) && await p.isVisible('#backupBtn'));
-    await p.click('#toSettings'); await p.click('#meSecHealth > summary'); await p.click('#sourcesCard > summary'); await p.waitForTimeout(300); // 27 Dec 2026: the top link went; it is in Settings
+    await shut(); await p.click('#toSettings'); await p.click('#meSecHealth > summary'); await p.click('#sourcesCard > summary'); await p.waitForTimeout(300); // 27 Dec 2026: the top link went; it is in Settings
     check('"Data sources" opens in Health and devices', await p.evaluate(() => document.querySelector('#meSecHealth').open && document.querySelector('#sourcesCard').open));
     await p.evaluate(() => window.scrollTo(0, 0));
-    await p.click('#toSettings'); await p.click('#memberCard > summary'); await p.waitForTimeout(300); // 27 Dec 2026: a row in Settings, no second link
+    await shut(); await p.click('#toSettings'); await p.click('#memberCard > summary'); await p.waitForTimeout(300); // 27 Dec 2026: a row in Settings, no second link
     check('"Membership" in Settings opens the Membership card', await p.evaluate(() => document.querySelector('#memberCard').open));
     await p.evaluate(() => { document.querySelector('#meSecYou').open = false; document.querySelector('#profileCard').open = true; }); await p.waitForTimeout(200);
     check('a card opened by the app inside a closed section opens the section', await p.evaluate(() => document.querySelector('#meSecYou').open) && await p.isVisible('#pName'));
     check('Health profile sits in Health and devices and opens', await p.evaluate(() => !!document.querySelector('#meSecHealth #hpCard')));
+    await shut(); await p.click('#meSecData > summary'); await p.waitForTimeout(150);
     check('Delete all data is still reachable', await p.evaluate(() => !!document.querySelector('#meSecData #wipeCard')) && (await p.click('#wipeCard > summary'), await p.waitForTimeout(150), await p.evaluate(() => document.querySelector('#wipeCard').open)));
     await c.close();
     check('no page errors', errs.length === 0, errs.join(' | '));

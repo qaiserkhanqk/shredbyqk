@@ -347,6 +347,7 @@
     </div>
     <input type="file" accept="image/*" capture="environment" id="foodPhoto" hidden>
     <div id="foodPhotoBox" hidden></div>
+    <!-- 28 Dec 2026 (QK: "still way too long"): the one-tap protein row sits under the diet plan; phase, weight trend and the day note moved to "Weight and weekly report". -->
     <div class="card stack quick-card" id="foodQuick" hidden></div>
     <!-- 27 Dec 2026: water sits right under the usual meals (it was far down the page). -->
     <div class="card stack food-daily" id="foodDaily" hidden></div>
@@ -363,25 +364,27 @@
          WEEK_FLAGS in js/weekplan.js); both are off by default. Drawn by js/ig-ui.js. -->
     <!-- 26 Dec 2026 (QK: "a layout as MacroFactor"): weight trend and estimated daily burn, side by side (js/food.js renderTrend). -->
     <div class="card stack ig-card" id="foodIg" hidden></div>
-    <div class="card stack plan-now" id="planNow"><div class="stack" id="planToday"></div><div class="stack supp-today" id="suppToday" hidden></div></div>
+    <div class="card stack plan-now" id="planNow"><div class="stack" id="planToday"></div><div class="stack" id="foodIdeas" hidden></div><div class="stack supp-today" id="suppToday" hidden></div></div>
     <!-- Food page order (QK, 2026-11-30): your numbers, add food, today (what you ate + what's left from your plan), what
          QK has learned, then your plan with the supplement guide inside it; weight and the weekly report below. -->
     <!-- A wedding or dawat today: one line above the day's food, which carries the adjusted meals (QK, 2026-12-05). -->
     <div class="card stack" id="foodOut" hidden></div>
-    <div class="card"><div class="card-head day-head"><b id="foodDayTitle">Today’s food</b><div class="day-nav" id="foodDayNav"></div></div><div class="list" id="foodLog"></div><div id="foodDayNote"></div></div>
-    <div class="card stack food-daily" id="foodIdeas" hidden></div>
+    <!-- 28 Dec 2026 (QK: "Yes, move it"): what was eaten is a page of its own (js/pages.js). Adding food, Ate it and the protein ideas stay on Nutrition. -->
+    <details class="card fold-more" id="foodLogPage"><summary><span id="foodDayTitle">Today’s food</span><span class="muted small fold-n" id="foodLogN"></span></summary><div class="stack fold-body"><div class="day-nav" id="foodDayNav"></div><div class="list" id="foodLog"></div></div></details>
     <!-- 22 Dec 2026 (five-star roadmap, nutrition): vitamins and minerals added up from each dish's recipe (js/micros.js,
          drawn by js/micros-ui.js). Folded; "not in our data" where a food can't be read, never a zero. -->
     <details class="card fold" id="foodMicros"><summary><b>Vitamins and minerals</b></summary><div class="stack" id="microsBody"></div></details>
     <div class="card stack" id="foodTags"></div>
-    <div class="card stack plan-card"><div class="stack" id="foodPlan"></div><div class="stack plan-supp" id="foodSupp"></div></div>
+    <div class="card stack plan-card" id="foodPlanCard"><div class="stack" id="foodPlan"></div></div>
+    <div class="stack" id="foodSupp"></div>
       <div class="card stack" id="suppCheck"></div>
     <!-- Simpler Food page (QK, 2026-11-30: "I get lost… where is my plan? what do I have to eat?"): the day, the search,
          today's food with the plan's meals still to eat, the plan. Weight, the weekly report and targets fold here. -->
-    <div class="card" id="foodPhase" hidden></div>
-    <div class="food-trend" id="foodTrend" hidden></div>
     <details class="card fold food-more" id="foodMore"><summary><b>Weight and weekly report</b></summary>
     <div class="stack" style="margin-top:12px">
+    <div class="card" id="foodPhase" hidden></div>
+    <div class="food-trend" id="foodTrend" hidden></div>
+    <div class="stack-s" id="foodDayNote"></div>
     <div class="stack" id="foodWeight"></div>
     <div class="stack" id="foodEvents"></div>
     <div class="stack" id="foodWeek"></div>
@@ -1091,6 +1094,8 @@
       <div class="stack" id="condList"></div>
     </div>
     <div id="rehabActive" class="stack" hidden></div>
+    <!-- 28 Dec 2026 (QK: short pages): the symptom notes, readings and recordings (js/studio-health.js) open as their own page. -->
+    <details class="card fold-more" id="rehabNotes" hidden><summary><span>Symptoms and recordings</span></summary><div class="stack fold-body" id="rehabNotesBody"></div></details>
     <div id="jointsRoot" class="stack"></div>
   </section>
 
@@ -1412,6 +1417,12 @@
 </div>
 
 <button type="button" class="chat-fab" id="chatFab" aria-label="Chat with Muhammad. Tap to type, hold to talk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="chat-fab-dot" id="chatFabDot" hidden></span></button>
+<!-- 28 Dec 2026 (QK: "adjust Muhammad somewhere which is more visible", as the best apps do): Ask Muhammad sits above the tabs on
+     every page and every inner page. One tap opens the chat; the microphone opens it listening (js/chatui.js). -->
+<div class="ask-bar" id="askBar"><div class="ask-in">
+  <button type="button" class="ask-open" id="askOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.4A8 8 0 1 1 21 12z"/></svg><span>Ask Muhammad anything</span><i class="ask-dot" id="askDot" hidden></i></button>
+  <button type="button" class="ask-mic" id="askMic" aria-label="Speak to Muhammad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+</div></div>
 <div class="tabs">
   <nav aria-label="Main">
     <!-- Five tabs (QK, 2026-12-02): Training · Nutrition · Home in the middle · Longevity · Mind. "Me" is the avatar on Home;

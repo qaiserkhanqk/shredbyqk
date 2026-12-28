@@ -133,15 +133,16 @@ async function searchOpen(p, q) {
     check('weekly report average matches the logged days (2,200 kcal)', Math.round(wk) === 2200, wk);
     await p.click('.tabs [data-tab=food]'); await settle(p, 400);
 
-    // ---- supplements: Skip, double tap, Undo; no dose change, one record ----
-    const skip = await p.$('#suppToday [data-suppmark="sv1|skip"]');
-    check('My supplements shows Skip for a saved supplement', !!skip);
-    if (skip) { await skip.dblclick(); await settle(p); }
+    // ---- supplements: Taken, double tap, undo; no dose change, one record ----
+    // 28 Dec 2026, deliberate (QK: "just magnesium, taken, not taken, nothing more"): one button, so the same double-tap check is on Taken.
+    const tick = await p.$('#suppToday [data-suppmark="sv1|taken"]');
+    check('Supplements shows one Taken button for a saved supplement', !!tick && (await p.$$('#suppToday .supp-act button')).length === 1);
+    if (tick) { await tick.scrollIntoViewIfNeeded(); const r = await tick.boundingBox(); await p.mouse.dblclick(r.x + r.width / 2, r.y + r.height / 2); await settle(p); }
     const mk = await p.evaluate(() => { const S = window.__shred.S.food.supp; return { ticks: JSON.stringify(S.marks || {}), dose: S.mine[0].dose, n: S.mine.length }; });
-    check('supplement: a double tap on Skip leaves it skipped (not undone by the second tap)', /skip/.test(mk.ticks), mk);
+    check('supplement: a double tap on Taken leaves it taken (not undone by the second tap)', /taken/.test(mk.ticks), mk);
     check('supplement: the dose and the list are unchanged', mk.dose === '1000 IU' && mk.n === 1, mk);
     await p.waitForTimeout(800); const und = await p.$('#suppToday [data-suppmark="sv1|undo"]'); if (und) { await und.click(); await settle(p); }
-    check('supplement: Undo clears the skip', !/skip/.test(await p.evaluate(() => JSON.stringify(window.__shred.S.food.supp.marks || {}))));
+    check('supplement: a later tap clears it', !/taken/.test(await p.evaluate(() => JSON.stringify(window.__shred.S.food.supp.marks || {}))));
 
     check('no page errors', !errs.length, errs);
     await c.close();

@@ -112,7 +112,7 @@ const brainFold = async p => {
     await signIn(p, 'https://shred.local/?qkTheme=studio'); await seed(p);
     await go(p, 'train', 'tab'); await wait(p, 300); await go(p, 'rehab'); await wait(p, 700);
     const before = await plan(p), exBefore = await p.$$eval('#rehabActive [data-train]', bs => bs.map(x => x.dataset.train));
-    check('rehab: Studio panel under the heading, classic plan below', await p.evaluate(() => !!document.querySelector('#rehab > [data-st-health] [data-st=rehab-hero]') && !!document.querySelector('#rehabActive')));
+    check('rehab: the plan first, the readings in a page of their own (28 Dec 2026, deliberate: QK, short pages)', await p.evaluate(() => !!document.querySelector('#rehabNotesBody > [data-st-health] [data-st=rehab-hero]') && !!document.querySelector('#rehabActive')));
     check('rehab: side and region', await text(p, '[data-st=rehab-title]') === 'Right hamstring', await text(p, '[data-st=rehab-title]'));
     check('rehab: week and phase', /Week 3 · Phase 2 of 3: Lengthening strength/.test(await text(p, '[data-st=rehab-hero] .st-sub')), await text(p, '[data-st=rehab-hero] .st-sub'));
     const pct = await text(p, '[data-st=plan-pct]'), ses = await text(p, '[data-st=sessions]');
@@ -130,7 +130,7 @@ const brainFold = async p => {
     await p.click('[data-act=change]'); await wait(p, 80); await p.click('[data-f=spot][data-v=middle]'); await p.click('[data-act=review]'); await p.click('[data-act=save]'); await wait(p, 300);
     const sy = await p.evaluate(() => window.__shred.S.rehab.active.symptoms);
     check('symptom: saved with the corrected location', sy?.length === 1 && sy[0].spot === 'middle' && sy[0].pain === 2 && sy[0].context === 'Walking', JSON.stringify(sy));
-    check('symptom: no diagnosis words on the page', !/diagnos|treat|cure|you have a|tear/i.test(await text(p, '#rehab > [data-st-health]')), '');
+    check('symptom: no diagnosis words on the page', !/diagnos|treat|cure|you have a|tear/i.test(await text(p, '#rehabNotesBody > [data-st-health]')), '');
     await p.click('[data-fix="0"]'); await wait(p, 100); await p.click('[data-f=pain][data-v="4"]'); await p.click('[data-act=review]');
     check('symptom: pain above the plan limit says what to do, plan unchanged', /above your plan's pain limit of 3\/10/.test(await text(p, '[data-st=symptom-form]')), await text(p, '[data-st=symptom-form]'));
     await p.click('[data-act=save]'); await wait(p, 300);
@@ -160,7 +160,12 @@ const brainFold = async p => {
       // A choppy model is worse than a still one: after about a second of playback the player either keeps up (≥ 15 frames
       // a second) or pauses on its frame and says so. Software WebGL in headless Chromium is usually the slow case.
       const pf0 = await p.evaluate(() => document.querySelector('[data-st4d=knee]')._st4d.frames()), pt0 = Date.now(); await wait(p, 2500);
-      const pS = await st4d(p, K), pFps = (await p.evaluate(() => document.querySelector('[data-st4d=knee]')._st4d.frames()) - pf0) / ((Date.now() - pt0) / 1000), pMsg = await text(p, K + ' .st4d-msg');
+      const pFps = (await p.evaluate(() => document.querySelector('[data-st4d=knee]')._st4d.frames()) - pf0) / ((Date.now() - pt0) / 1000);
+      // 28 Dec 2026: the player needs two drawn frames to judge its speed. On a busy Mac (0.6 frames a second) that took longer than
+      // 2.5 s, so the state was read just before the pause and the note just after it. A slow player must still pause and say so:
+      // it gets up to 10 s more to do it, and then the state is read before the note.
+      if (pFps < 12) await p.waitForFunction(() => document.querySelector('[data-st4d=knee]')._st4d.state().slowPaused, null, { timeout: 10000 }).catch(() => {});
+      const pS = await st4d(p, K), pMsg = await text(p, K + ' .st4d-msg');
       stats.kneePlayFps = +pFps.toFixed(1); stats.kneeSlowPaused = pS.slowPaused;
       check(`slow playback is shown still, with a note (emulated ${stats.kneePlayFps} fps while playing)`, pS.slowPaused ? (!pS.playing && /draws the motion slowly/.test(pMsg || '')) : (pS.playing && pFps >= 12), JSON.stringify({ pS, pFps, pMsg }));
       await scrubTo(p, K, 0.5); const a50 = await frame(p, K), s50 = await st4d(p, K);
@@ -321,8 +326,8 @@ const brainFold = async p => {
       }
     }
     check('every route at 320–430 px: no sideways scroll', !over.length, over.join(' '));
-    const missing = [];
-    for (const id of ROUTES) { await go(W.p, id, 'tab'); await wait(W.p, 250); const on = await screen(W.p); if (!(await W.p.evaluate(i => !!document.querySelector(`#${i} > [data-st-health]`), on))) missing.push(`${id}→${on}`); }
+    const missing = []; // 28 Dec 2026: rehab's panel is in its own page now (#rehabNotes), and must be there, not at the top of the screen
+    for (const id of ROUTES) { await go(W.p, id, 'tab'); await wait(W.p, 250); const on = await screen(W.p); if (!(await W.p.evaluate(i => !!document.querySelector(i === 'rehab' ? '#rehab #rehabNotesBody > [data-st-health=rehab]' : `#${i} > [data-st-health]`), on))) missing.push(`${id}→${on}`); }
     check('every route has its Studio panel (on the screen it opens)', !missing.length, missing.join(' '));
     check('widths: no page errors', !W.errs.length, W.errs.join(' | '));
     await W.c.close();

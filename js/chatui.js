@@ -117,6 +117,8 @@ export function initChat(x) {
     const h = e.target.closest('.chat-head [data-chatgo]'); if (h) { closeChat(); X.go?.(h.dataset.chatgo); return; } // "Help now" in the header
     if (e.target.id === 'chatSheet' || e.target.closest('#chatClose')) closeChat();
   };
+  if ($('#askOpen')) $('#askOpen').onclick = () => openAssistant();
+  if ($('#askMic')) $('#askMic').onclick = () => openAssistant({ talk: true });
   $('#chatForm').onsubmit = e => { e.preventDefault(); send(); };
   // A half-typed message survives closing the chat or the app (25 Dec 2026): kept in the person's own saved state
   // on this phone, written a moment after they stop typing, cleared when it is sent.
@@ -160,6 +162,7 @@ export async function openAssistant({ talk = false } = {}) { if (!X) return; if 
 /** The Today card: shown when connected to a coach (or in preview with no server). */
 export function renderCard(unread = X?.S.chatUnread || 0) {
   if ($('#chatFabDot')) $('#chatFabDot').hidden = !unread && !pendingNotes().length;
+  if ($('#askDot')) $('#askDot').hidden = !unread && !pendingNotes().length;
   if ($('#talkBtnDot')) $('#talkBtnDot').hidden = !unread && !pendingNotes().length; // the one entry shows the same dot
   const card = $('#chatCard'); if (!card || !X) return;
   card.hidden = true; // the floating chat button opens Muhammad from every screen (QK, 2026-11-30: less on Today)

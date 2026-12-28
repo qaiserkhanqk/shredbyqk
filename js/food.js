@@ -73,6 +73,8 @@ import { toggleSuppFlag, confirmNone } from './health-intake.js';
 import { finishedDays } from './fooddays.js'; // the one list of what was eaten, by finished day (audit J09, J11)
 import { openBodyAsk } from './health-intake-ui.js';
 import { sexOf, readAge, WHOLE_AGE_TEXT } from './person.js';
+import { openTo, closeTop, closeAll, isPage } from './pages.js'; // inner pages (28 Dec 2026)
+import { testOpen } from './ux-fold.js';
 import { entryMicros } from './micros.js'; // 25 Dec 2026: for the supplement check's food figures (switch suppCheckFullFood, off)
 import { initMicros, renderMicros } from './micros-ui.js'; // vitamins and minerals card (22 Dec 2026; rules in js/micros.js)
 import { portionLine } from './micros.js';
@@ -347,7 +349,7 @@ export function initFood(c) {
   };
   $('#foodLog').onclick = e => {
     const am = e.target.closest('[data-addmeal]');
-    if (am) { addTarget = addTarget === am.dataset.addmeal ? null : am.dataset.addmeal; addOpen = !!addTarget; renderFood(); if (addTarget) { const i = $('#foodSearch'); i.scrollIntoView({ block: 'center', behavior: 'smooth' }); i.focus({ preventScroll: true }); } return; }
+    if (am) { addTarget = addTarget === am.dataset.addmeal ? null : am.dataset.addmeal; addOpen = !!addTarget; renderFood(); if (addTarget) { closeAll('food'); /* the search box is on Nutrition, behind this page; closeAll also forgets the old place, so nothing scrolls away from it afterwards */ const i = $('#foodSearch'); i.scrollIntoView({ block: 'center', behavior: 'smooth' }); i.focus({ preventScroll: true }); } return; }
     if (e.target.closest('[data-planswap]')) swapFrom = 'log';
     if (onPlannedClick(e)) return;
     const x = e.target.closest('[data-extra]');
@@ -546,7 +548,7 @@ export function initFood(c) {
 }
 
 /** Opens a section and every fold around it (the "More" fold may be shut while the section inside is still open). */
-const openAll = el => { for (let d = el?.closest?.('details'); d; d = d.parentElement?.closest('details')) d.open = true; };
+const openAll = openTo; // js/pages.js: opens the page around it and remembers where the screen was
 function openTargets() {
   openAll($('#foodMore')); openAll($('#foodTargets'));
   const p = ctx.S.profile || {}, first = [['#tWeight', 'weightKg'], ['#tHeight', 'heightCm'], ['#tAge', 'age']].find(([, k]) => !(+p[k] > 0));
@@ -736,29 +738,30 @@ const suppWhen = () => viewDays === 0 ? 'today' : dayName(viewDays).toLowerCase(
 let suppAddOpen = false;
 function mySuppHTML(c) {
   if (noDoses(c)) return '';
-  const S = F().supp || {}, mine = S.mine || [], future = viewDays < 0, took = suppTook(), when = suppWhen();
-  const guideIds = new Set(SUPP.guide(c).items.filter(i => !i.askFirst).map(i => i.id)), extra = mine.filter(m => !guideIds.has(SUPP.match(m.name)?.id));
+  const S = F().supp || {}, mine = S.mine || [], gate = SUPP.doseGate(c); // the gate's reason is said once, at the top of the page
+  
   const dayFood = viewDays < 0 ? [] : N.dayTotals(F().log, viewT()).items;
   // An amount that is missing or can be read two ways is never counted as 0: its row says "not complete" (17 Dec 2026).
-  const tot = SUPP.totals(mine, SUPP.foodCaffeine(dayFood)).filter(x => x.over || x.sources.length > 1 || (x.unresolved?.length && (x.sources.length + x.unresolved.length > 1 || x.unresolved.some(u => u.raw))));
+  const tot = SUPP.totals(mine, SUPP.foodCaffeine(dayFood)).filter(x => (x.over && !(x.sources.length === 1 && !x.unresolved?.length && mine.some(m => m.name === x.sources[0] && SUPP.check(m, c).kind === 'above'))) || x.sources.length > 1 || (x.unresolved?.length && (x.sources.length + x.unresolved.length > 1 || x.unresolved.some(u => u.raw))));
   const names = [...new Set([...SUPP.CHOICES.map(x => x.name), ...SUPP.guide(c).items.filter(i => !i.askFirst).map(i => i.name)])];
-  const rows = extra.map(m => { const v = SUPP.check(m, c), t = SUPP.TIMES.find(x => x.id === m.time);
-    return `<div class="supp mine v-${v.kind}" data-mysupp="${esc(m.id)}"><div class="supp-top"><b>${esc(m.name)}</b>${future ? '' : `<button type="button" class="ghost supp-tick ${took.has(m.id) ? 'on' : ''}" data-supptick="${esc(m.id)}" aria-pressed="${took.has(m.id)}" aria-label="${esc(m.name)} taken ${esc(when)}">${took.has(m.id) ? '✓ ' + tr('Taken') : tr('Take')}</button>`}</div>
-      <span class="data small">${esc([m.dose, t ? tr(t.label) : '', m.contains ? `${tr('Contains')}: ${m.contains}` : ''].filter(Boolean).join(' · '))}</span>${v.kind === 'recorded' ? '' : `<span class="small supp-check">${esc(v.text)}</span>`}${v.caution ? `<span class="muted small">${esc(v.caution)}</span>` : ''}
-      <button type="button" class="linkbtn" data-suppdel="${esc(m.id)}" aria-label="Remove ${esc(m.name)} from my supplements">${tr('Remove')}</button></div>`; }).join('');
+  // 28 Dec 2026 (QK: "just magnesium, taken, not taken"): ticking is on the Nutrition page only; here each one is a name and
+  // Remove. A line shows under it only when the check has something to say (too much, ask a doctor, can't be read).
+  const rows = mine.map(m => { const v = SUPP.check(m, c), t = SUPP.TIMES.find(x => x.id === m.time);
+    return `<div class="supp mine v-${v.kind}" data-mysupp="${esc(m.id)}"><div class="supp-top"><b>${esc(m.name)}</b><button type="button" class="linkbtn" data-suppdel="${esc(m.id)}" aria-label="Remove ${esc(m.name)} from my supplements">${tr('Remove')}</button></div>
+      <span class="data small muted">${esc([m.dose, t ? tr(t.label) : '', m.contains ? `${tr('Contains')}: ${m.contains}` : ''].filter(Boolean).join(' · '))}</span>${['recorded', 'ok'].includes(v.kind) || v.text === gate?.check ? '' : `<span class="small supp-check">${esc(v.text)}</span>`}${v.caution ? `<span class="muted small">${esc(v.caution)}</span>` : ''}</div>`; }).join('');
   const gaps = x => x.unresolved?.length ? ` Not complete: the amount for ${esc(SUPP.unresolvedText(x.unresolved))} isn't counted. Correct it (remove the item and add it again with the amount and unit from the label).` : '';
   const totHTML = tot.length ? `<div class="supp-totals" id="suppTotals"><span class="eyebrow">${tr('Daily totals')}</span>${tot.map(x => `<p class="small${x.over ? ' over' : ''}${x.unresolved?.length ? ' incomplete' : ''}" style="margin:0" data-supptot="${x.key}"${x.unresolved?.length ? ' data-suppincomplete="1"' : ''}><b>${esc(x.name)}: ${x.amount > 0 ? `${x.unresolved?.length ? 'at least ' : ''}${fmt(x.amount)} ${x.unit}` : 'amount not known'}</b>${x.sources.length ? ` from ${esc(x.sources.join(' + '))}` : ''}. ${x.over
       ? `That's above the usual daily upper limit of ${fmt(x.max)} ${x.unit} ${esc(x.why)}. Consider a lower dose, and check with your doctor or pharmacist.`
       : x.unresolved?.length ? `The app can't say whether you are under the usual daily limit of ${fmt(x.max)} ${x.unit} yet.` : `Under the usual daily limit of ${fmt(x.max)} ${x.unit}.`}${gaps(x)}</p>`).join('')}</div>` : '';
   const cl = SUPP.clashes(mine, { foodToday: dayFood.map(x => x.name || ''), testSoon: { tsh: !!bloodTestDue(ctx.S) }, meds: Object.keys(ctx.S?.profile?.health || {}).filter(k => k !== 'pregnant' && ctx.S.profile.health[k]), flags: SUPP.declaredFlags(ctx.S) });
   const clHTML = cl.length ? `<div class="supp-totals" id="suppClashes"><span class="eyebrow">${tr('Worth knowing')}</span>${cl.map(x => `<p class="small${x.level === 'warn' ? ' over' : ''}" style="margin:0" data-suppclash="${x.id}">${esc(x.text)}</p>`).join('')}</div>` : '';
-  return `<div class="stack" id="mySupp"><div class="card-head"><b>${tr('My supplements')}</b>${mine.length && !future ? `<span class="data small" id="suppTaken">${took.size ? [...took].filter(id => mine.some(m => m.id === id)).length : 0} / ${mine.length} ${viewDays === 0 ? tr('today') : esc(when)}</span>` : ''}</div>
-    ${rows || (mine.length ? '' : `<p class="muted small" style="margin:0">${tr('Tap Take on the ones above that you use, or add your own below. The app checks each dose against the usual range. General information, not medical advice.')}</p>`)}
+  return `<div class="stack" id="mySupp"><b>${tr('My supplements')}</b>
+    ${rows || `<p class="muted small" style="margin:0">${tr('None saved.')}</p>`}
     ${totHTML}${clHTML}
-    <details class="fold" id="suppAddFold"${suppAddOpen ? ' open' : ''}><summary class="small"><b>+ ${tr('Add another supplement')}</b></summary><div class="supp-add"><input id="suppName" list="suppChoices" placeholder="${tr('Supplement')}" aria-label="Supplement name" autocomplete="off"><datalist id="suppChoices">${names.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+    <details class="fold" data-inner id="suppAddFold"${suppAddOpen || document.body?.classList?.contains('unfold') ? ' open' : ''}><summary class="small"><b>+ ${tr('Add your own')}</b></summary><div class="supp-add"><input id="suppName" list="suppChoices" placeholder="${tr('Supplement')}" aria-label="Supplement name" autocomplete="off"><datalist id="suppChoices">${names.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
       <input id="suppDose" placeholder="${tr('Dose, like 5 g')}" aria-label="Dose from the label" autocomplete="off">
       <select id="suppTime" aria-label="When you take it">${SUPP.TIMES.map(x => `<option value="${x.id}">${tr(x.label)}</option>`).join('')}</select>
-      <input id="suppContains" placeholder="${tr('What\'s in it, for a multivitamin or pre-workout: magnesium 100 mg, D3 1000 IU')}" aria-label="What's in it, from the label (optional)" autocomplete="off">
+      <input id="suppContains" placeholder="${tr('What\'s in it (optional)')}" aria-label="What's in it, from the label (optional), like magnesium 100 mg, D3 1000 IU" autocomplete="off">
       <button type="button" class="ghost plus" data-suppsave>${tr('Add')}</button></div></details>
     <p class="muted small" style="margin:0">${tr('Check with your doctor or pharmacist before starting a supplement.')}</p></div>`;
 }
@@ -788,42 +791,32 @@ function setSuppMark(id, s, day = dayKey(viewT())) {
 function renderSuppToday(focusId) {
   const box = $('#suppToday'); if (!box) return;
   const c = suppContext(), mine = F().supp?.mine || [], future = viewDays < 0, when = suppWhen(), day = dayKey(viewT());
-  // Under 18: no supplement tracking or checks (the guide and My supplements follow the same rule). Before targets
-  // and with nothing saved there is nothing to track yet (UX sweep #10), so the section stays out of the way.
-  if (noDoses(c) || !mine.length) { // nothing saved: the row waits in "Plan, vitamins and weight" (27 Dec 2026)
-    box.hidden = true; box.innerHTML = ''; return; }
-  box.hidden = false;
-  const hhmm = at => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  // Safety first, at the item and above the buttons: a dose above the usual range, or a reason to ask a doctor first.
+  // 28 Dec 2026 (QK: "it comes twice… just magnesium, taken, not taken, nothing more"): the one place supplements show on
+  // the page. A name and one button. The guide, doses and checks are on the Supplements page behind "Edit".
+  const gate = SUPP.doseGate(c), head = act => `<div class="card-head"><b>${tr('Supplements')}</b>${act ? `<button type="button" class="linkbtn supp-manage" data-suppmanage aria-label="${esc(tr('Manage supplements'))}">${tr(act)}</button>` : ''}</div>`;
+  box.hidden = !mine.length && !N.targets(ctx.S.profile); // before targets there is nothing to set up yet (UX sweep #10)
+  if (box.hidden) { box.innerHTML = ''; return; }
+  // Under 18: no tracking or checks, only the line that says why (the guide follows the same rule).
+  if (noDoses(c)) { box.innerHTML = `${head('')}<p class="muted small" style="margin:0" data-suppgate="${esc(gate.why)}">${esc(gate.sentence)}</p>`; return; }
+  if (!mine.length) { box.innerHTML = head('+ Add'); return; }
+  // Safety first, at the item: a dose above the usual range, or a reason to ask a doctor first.
   const dayFood = future ? [] : N.dayTotals(F().log, viewT()).items;
   // Projected (everything on the list) and taken (marked Taken that day) are kept apart (js/supplements.js dayStatus,
   // 19 Dec 2026): the list's total is never called "today", and its warning stays through Skip and Undo.
   const ds = SUPP.dayStatus(mine, id => (future ? null : suppMark(id, day)), SUPP.foodCaffeine(dayFood));
-  // 20 Dec 2026 (QK's final decision): the gate's reason is said once for the list, not on every row.
-  const gate = SUPP.doseGate(c);
   const rows = mine.map(m => {
-    const v = SUPP.check(m, c), t = SUPP.TIMES.find(x => x.id === m.time), mk = future ? null : suppMark(m.id, day);
+    const v = SUPP.check(m, c), mk = future ? null : suppMark(m.id, day);
+    const told = x => v.kind === 'above' && x.sources.length === 1; // its own dose line already says it is over the limit
     const warns = [...(['above', 'doctor', 'blocked', 'unclear'].includes(v.kind) && v.text !== gate?.check ? [v.text] : []),
-      ...ds.projected.filter(x => x.sources.includes(m.name)).map(x => `${x.name}: ${fmt(x.amount)} ${x.unit} a day if you take everything on your list, above the usual daily limit of ${fmt(x.max)} ${x.unit}.`),
-      ...ds.taken.filter(x => x.sources.includes(m.name)).map(x => `${x.name}: ${fmt(x.amount)} ${x.unit} from what you marked taken ${when}, above the usual daily limit of ${fmt(x.max)} ${x.unit}.`)];
-    const meta = [m.dose, t ? tr(t.label) : ''].filter(Boolean).join(' · ');
-    const act = future ? '' : mk
-      ? `<span class="supp-state ${mk.s}">${mk.s === 'taken' ? '✓ ' + tr('Taken') : tr('Skipped')}${mk.at && viewDays === 0 ? ` <span class="data">${hhmm(mk.at)}</span>` : ''}</span><button type="button" class="linkbtn supp-undo" data-suppmark="${esc(m.id)}|undo" aria-label="${esc(tr('Undo'))}: ${esc(m.name)}, ${esc(mk.s === 'taken' ? tr('taken') : tr('skipped'))} ${esc(when)}">${tr('Undo')}</button>`
-      : `<button type="button" class="ghost supp-take" data-suppmark="${esc(m.id)}|taken" aria-label="${esc(m.name)} taken ${esc(when)}">${tr('Taken')}</button><button type="button" class="linkbtn supp-skip" data-suppmark="${esc(m.id)}|skip" aria-label="Skip ${esc(m.name)} ${esc(when)}">${tr('Skip')}</button>`;
-    return `<div class="supp-row${mk ? ' ' + mk.s : ''}" data-suppitem="${esc(m.id)}"><div class="supp-what"><b>${esc(m.name)}</b>${meta ? `<span class="muted small">${esc(meta)}</span>` : ''}${warns.map(w => `<span class="small supp-warn" role="note">${esc(w)}</span>`).join('')}</div><div class="supp-act" aria-live="polite">${act}</div></div>`;
+      ...ds.projected.filter(x => x.sources.includes(m.name) && !told(x)).map(x => `${x.name}: ${fmt(x.amount)} ${x.unit} a day if you take everything on your list, above the usual daily limit of ${fmt(x.max)} ${x.unit}.`),
+      ...ds.taken.filter(x => x.sources.includes(m.name) && !told(x)).map(x => `${x.name}: ${fmt(x.amount)} ${x.unit} from what you marked taken ${when}, above the usual daily limit of ${fmt(x.max)} ${x.unit}.`)];
+    const on = mk?.s === 'taken';
+    const act = future ? '' : `<button type="button" class="ghost supp-tog${on ? ' on' : ''}" data-suppmark="${esc(m.id)}|${on ? 'undo' : 'taken'}" aria-pressed="${on}" aria-label="${esc(m.name)} taken ${esc(when)}">${on ? '✓ ' + tr('Taken') : tr('Not taken')}</button>`;
+    return `<div class="supp-row${on ? ' taken' : ''}" data-suppitem="${esc(m.id)}"><div class="supp-what"><b>${esc(m.name)}</b>${warns.map(w => `<span class="small supp-warn" role="note">${esc(w)}</span>`).join('')}</div><div class="supp-act">${act}</div></div>`;
   }).join('');
-  const n = ds.counts, done = future ? 0 : n.taken + n.skipped;
-  const tally = [n.taken ? `${n.taken} ${tr('taken')}` : '', n.skipped ? `${n.skipped} ${tr('skipped')}` : '', n.unknown ? `${n.unknown} ${tr('not marked')}` : ''].filter(Boolean).join(' · ');
-  if (!mine.length) { // nothing saved: one row (27 Dec 2026, QK: simplify Nutrition)
-    box.innerHTML = `<div class="card-head"><span><b>${tr('My supplements')}</b> <span class="muted small">${tr('None saved.')}</span></span><button type="button" class="linkbtn supp-manage" data-suppmanage aria-label="${esc(tr('Manage supplements'))}">${tr('Add')}</button></div>`;
-    return;
-  }
-  box.innerHTML = `<div class="card-head"><b>${tr('My supplements')}</b>${mine.length && !future ? `<span class="data small" data-supptally aria-label="${esc(tally)}">${done} / ${mine.length} ${tr('marked')}</span>` : ''}</div>
-    ${mine.length && !future && done ? `<p class="muted small" style="margin:0" data-suppcounts>${esc(tally)}</p>` : ''}
-    ${mine.length && gate && !gate.block ? `<p class="muted small" style="margin:0" data-suppgate="${esc(gate.why)}">${esc(gate.sentence)}</p>` : ''}
-    ${rows}
-    ${future && mine.length ? `<p class="muted small" style="margin:0">${tr('You can mark these on the day.')}</p>` : ''}
-    <button type="button" class="linkbtn supp-manage" data-suppmanage>${tr('Manage supplements')}</button>`;
+  // The reason a doctor or pharmacist decides is said once for the list. "No age yet" and "not answered yet" only explain
+  // missing doses, and no dose is shown here, so those two wait on the Supplements page.
+  box.innerHTML = `${head('Edit')}${gate && !['noAge', 'unconfirmed'].includes(gate.why) ? `<p class="muted small" style="margin:0" data-suppgate="${esc(gate.why)}">${esc(gate.sentence)}</p>` : ''}${rows}`;
   if (focusId) box.querySelector(`[data-suppmark^="${CSS.escape(focusId)}|"]`)?.focus({ preventScroll: true });
 }
 function onSuppToday(e) {
@@ -838,19 +831,15 @@ function onSuppToday(e) {
     setSuppMark(id, s === 'undo' ? null : s); ctx.persist();
     // Only this section changes; focus moves to the item's next control (Undo, or Taken after an undo), the page stays put.
     renderSuppToday(id);
-    const tk = $('#suppTaken'); if (tk) { const mine = F().supp?.mine || [], took = suppTook(); tk.textContent = `${[...took].filter(x => mine.some(m => m.id === x)).length} / ${mine.length} ${viewDays === 0 ? tr('today') : suppWhen()}`; }
     return true;
   }
   if (e.target.closest('[data-suppmanage]')) {
-    suppOpen = true; const d = $('#suppDet'); if (d) d.open = true;
-    openAll($('#foodSupp') || d); ($('#foodSupp') || d)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return true;
+    openAll($('#foodSupp')); if (testOpen()) $('#foodSupp')?.scrollIntoView({ block: 'start' }); return true;
   }
   return false;
 }
 function onMySupp(e) {
   const S = (F().supp ||= { flags: [] }); S.mine ||= []; S.ticks ||= {};
-  const tk = e.target.closest('[data-supptick]');
-  if (tk) { if (viewDays < 0) return true; const id = tk.dataset.supptick; setSuppMark(id, suppMark(id)?.s === 'taken' ? null : 'taken'); ctx.persist(); renderSupp(); renderSuppToday(); return true; }
   const del = e.target.closest('[data-suppdel]');
   if (del) { S.mine = S.mine.filter(m => m.id !== del.dataset.suppdel); ctx.persist(); renderSupp(); renderSuppToday(); return true; }
   const take = e.target.closest('[data-supptake]');
@@ -862,8 +851,7 @@ function onMySupp(e) {
     let m = S.mine.find(x => SUPP.match(x.name)?.id === take.dataset.supptake);
     if (g.blocked || !it || it.askFirst || (it.noAdd && !m)) { ctx.toast?.(g.blocked || g.gateLine?.text || it?.dose || 'This is no longer on your guide.'); renderSupp(); renderSuppToday(); return true; }
     if (!m) { m = { id: uid(), name: it.name, dose: it.dose, time: '', at: Date.now(), guide: true }; S.mine.push(m); }
-    setSuppMark(m.id, suppMark(m.id)?.s === 'taken' ? null : 'taken');
-    ctx.persist(); renderSupp(); renderSuppToday(); return true;
+    ctx.persist(); renderSupp(); renderSuppToday(); return true; // adding is not taking: it is ticked on the Nutrition page
   }
   if (e.target.closest('#suppAddFold > summary')) { suppAddOpen = !$('#suppAddFold').open; return false; }
   if (e.target.closest('[data-suppsave]')) {
@@ -880,24 +868,22 @@ function renderSupp() {
   try { renderSuppCheck(); } catch (e) { console.warn('supplement check', e); }
   // Clutter before the first step: the guide waits until targets exist, unless they already keep a list (UX sweep #10).
   box.hidden = !N.targets(ctx.S.profile) && !(F().supp?.mine || []).length; if (box.hidden) { box.innerHTML = ''; return; }
-  const c = suppContext(), g = SUPP.guide(c), mine = new Set(F().supp?.flags || []), took = suppTook(), future = viewDays < 0;
+  const c = suppContext(), g = SUPP.guide(c), mine = new Set(F().supp?.flags || []), future = viewDays < 0;
   const onList = id => (F().supp?.mine || []).find(m => SUPP.match(m.name)?.id === id);
-  const takeBtn = i => { const m = onList(i.id), on = !!m && took.has(m.id);
-    return future || noDoses(c) || (i.noAdd && !m) ? '' : `<button type="button" class="ghost supp-tick ${on ? 'on' : ''}" data-supptake="${esc(i.id)}" data-suppname="${esc(i.name)}" data-suppdose="${esc(i.dose)}" aria-pressed="${on}" aria-label="${esc(i.name)} taken ${esc(suppWhen())}">${on ? '✓ ' + tr('Taken') : tr('Take')}</button>`; };
-  // Folded until opened (QK, 2026-11-30: less on the Food page); stays open while they change their answers.
-  // 20 Dec 2026: under the dose gate, its one sentence and one action come before the list, so they are read first.
-  box.innerHTML = `<details id="suppDet"${suppOpen || document.body.classList.contains('unfold') ? ' open' : ''}><summary class="card-head fold-sum"><b>Your supplement guide</b><span class="muted small">food first</span></summary>
-    <div class="fq"><span class="eyebrow">Anything the app should know?</span><div class="chips-wrap">${SUPP.FLAGS.map(f => `<button type="button" class="mchip ${mine.has(f.id) || c.flags.includes(f.id) ? 'on' : ''}" data-suppflag="${f.id}" aria-pressed="${mine.has(f.id) || c.flags.includes(f.id)}">${esc(f.label)}</button>`).join('')}</div></div>
-    ${g.gateLine ? `<p class="small" style="margin:0" id="suppGate" data-gate="${esc(g.gate)}">${esc(g.gateLine.text)}</p>` : ''}
-    ${g.gate === 'unconfirmed' ? '<div class="btn-row"><button type="button" class="ghost" data-suppconfirm>I have no health conditions and take no regular medicines</button></div>'
+  // 28 Dec 2026 (QK: "too much explanation"): a list of names. A tap on one shows its dose, why and what to watch, with Add
+  // beside them, so nothing is added without its caution being seen. Items for a doctor first are marked and have no Add.
+  const addBtn = i => future || noDoses(c) || i.noAdd || i.askFirst ? '' : `<button type="button" class="ghost supp-tick" data-supptake="${esc(i.id)}" data-suppname="${esc(i.name)}" data-suppdose="${esc(i.dose)}" aria-label="Add ${esc(i.name)} to my supplements">+ ${tr('Add')}</button>`;
+  const ideas = g.items.filter(i => i.askFirst || !onList(i.id)), all = !!document.body?.classList?.contains('unfold'), openNow = new Set([...(box.querySelectorAll?.('[data-supp][open]') || [])].map(d => d.dataset.supp));
+  const flagsOpen = all || !!box.querySelector?.('#suppFlags')?.open;
+  box.innerHTML = `${g.gateLine ? `<p class="small" style="margin:0" id="suppGate" data-gate="${esc(g.gate)}">${esc(g.gateLine.text)}</p>` : ''}
+    ${g.gate === 'unconfirmed' ? '<button type="button" class="ghost full" data-suppconfirm>I have no health conditions and take no regular medicines</button>'
       : g.gateLine?.action?.id === 'age' ? `<div class="btn-row"><button type="button" class="ghost" data-go="progress" data-scrollto="#meCard" data-suppage>${esc(g.gateLine.action.label)}</button></div>` : ''}
-    ${g.blocked ? `<p class="small" style="margin:0" id="suppBlocked">${esc(g.blocked)}</p>` : g.items.map(i => `<div class="supp ${i.askFirst ? 'ask' : ''}" data-supp="${i.id}"><div class="supp-top"><b>${esc(i.name)}</b>${i.askFirst ? '' : takeBtn(i)}</div>
-      <span class="data small">${esc(i.dose)}</span><span class="small">${esc(i.when)} ${esc(i.why)}</span>${i.caution ? `<span class="muted small">${esc(i.caution)}</span>` : ''}${(() => { const m = !i.askFirst && onList(i.id); if (!m) return ''; const v = SUPP.check(m, c);
-      return `<span class="small supp-check v-${v.kind}">${esc(tr('On your list'))}${m.dose ? ` (${esc(m.dose)})` : ''}: ${esc(v.text.replace(/^On your guide\. /, ''))}</span><button type="button" class="linkbtn" data-suppdel="${esc(m.id)}" aria-label="Remove ${esc(i.name)} from my supplements">${tr('Remove')}</button>`; })()}</div>`).join('')}
-    ${g.notes.map(n => `<p class="muted small" style="margin:0">${esc(n)}</p>`).join('')}
+    ${g.blocked ? `<p class="small" style="margin:0" id="suppBlocked">${esc(g.blocked)}</p>` : ''}
     ${mySuppHTML(c)}
-    <p class="muted small" style="margin:0">General guidance from published research.</p></details>`;
-  $('#suppDet').ontoggle = e => { suppOpen = e.target.open; };
+    ${!g.blocked && ideas.length ? `<div class="stack-s" id="suppIdeas"><b>${tr('Suggested for you')}</b>${ideas.map(i => `<details data-inner class="supp ${i.askFirst ? 'ask' : ''}" data-supp="${i.id}"${all || openNow.has(i.id) ? ' open' : ''}><summary class="supp-top"><b>${esc(i.name)}</b>${i.askFirst && g.gate !== 'unconfirmed' && g.gate !== 'noAge' ? `<span class="muted small">${tr('Ask first')}</span>` : ''}</summary>
+      <div class="stack-s"><span class="data small">${esc(i.dose)}</span><span class="small">${esc(i.when)} ${esc(i.why)}</span>${i.caution ? `<span class="small">${esc(i.caution)}</span>` : ''}${addBtn(i)}</div></details>`).join('')}</div>` : ''}
+    <details class="fold" data-inner id="suppFlags"${flagsOpen ? ' open' : ''}><summary class="small"><b>${tr('My health details')}</b></summary><div class="chips-wrap">${SUPP.FLAGS.map(f => `<button type="button" class="mchip ${mine.has(f.id) || c.flags.includes(f.id) ? 'on' : ''}" data-suppflag="${f.id}" aria-pressed="${mine.has(f.id) || c.flags.includes(f.id)}">${esc(f.label)}</button>`).join('')}</div></details>
+    ${g.notes.length ? `<details class="fold" data-inner id="suppNotes"${all ? ' open' : ''}><summary class="small"><b>${tr('Good to know')}</b></summary>${g.notes.map(n => `<p class="muted small" style="margin:6px 0 0">${esc(n)}</p>`).join('')}</details>` : ''}`;
 }
 
 /* ---------- For Muhammad (js/assist.js): log a meal from a chat message, and what's left to eat today ---------- */
@@ -1236,7 +1222,7 @@ export function renderFood() {
     ${today ? `<div class="water water-l"><div class="water-top"><span class="eyebrow">${tr('Water')}</span><span class="data" id="waterNow">${fmtL(glasses)}${wPlan.limit ? '' : ` / ${fmtL(wGoal)}`}</span></div>
       <div class="bar water-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${litres(wGoal)}" aria-valuenow="${litres(glasses)}" aria-label="Water today, in litres"><i style="width:${wGoal ? Math.min(100, Math.round(glasses / wGoal * 100)) : 0}%"></i></div>
       ${wPlan.lines.length ? `<span class="muted small" id="waterWhy">${esc(wPlan.lines.join(' '))}</span>` : ''}
-      <div class="water-btns"><button type="button" class="ghost" data-water="-1" aria-label="Remove 250 millilitres">−250 ml</button><button type="button" class="ghost plus" data-water="1" aria-label="Add 250 millilitres of water">+250 ml</button><button type="button" class="ghost plus" data-water="2" aria-label="Add 500 millilitres of water">+500 ml</button>
+      <div class="water-btns"><button type="button" class="ghost" data-water="-1" aria-label="Remove 250 millilitres">−</button><button type="button" class="ghost plus" data-water="1" aria-label="Add 250 millilitres of water">+250 ml</button><button type="button" class="ghost plus" data-water="2" aria-label="Add 500 millilitres of water">+500 ml</button>
 </div></div>
 ` : ''}
 `.trim(); dly.hidden = !dly.innerHTML; } }
@@ -1279,16 +1265,17 @@ export function renderFood() {
   const logged = [...new Set(L.map(e => e.meal))], fixed = mealList(), meals = [...fixed, ...logged.filter(m => !fixed.includes(m))];
   const streak = FP.logStreak(F().log);
   $('#foodDayTitle').innerHTML = `${esc(today ? tr('Today’s food') : `${dayName(viewDays)}’s food`)}${today && streak >= 2 ? ` <span class="streak-chip" title="Days in a row with food logged">🔥 ${streak}</span>` : ''}`;
+  if ($('#foodLogN')) $('#foodLogN').textContent = viewDays >= 0 && L.length ? String(L.length) : ''; // how many foods are inside
   // 27 Dec 2026: the ‹ › pair is gone; the day strip at the top does the same in one tap.
   // "Anything else?" after the meal just logged (today, within 3 hours): what photos and memory miss most.
   const lastMeal = today && L.length && Date.now() - L[L.length - 1].at < 3 * 3600e3 ? L[L.length - 1].meal : null;
   const plan = today ? dayPlan() : null;
   if (viewDays < 0) $('#foodLog').innerHTML = futureLog(t);
-  else $('#foodLog').innerHTML = meals.map(m => {
+  else { const empty = []; $('#foodLog').innerHTML = meals.map(m => {
     const its = L.filter(e => e.meal === m), k = its.reduce((s, e) => s + (e.kcal || 0), 0);
     const head = `<div class="meal-head"><span class="eyebrow">${tr(m)}</span><span class="meal-head-r">${its.length ? `<span class="data small">${fmt(k)} kcal</span>` : ''}<button type="button" class="linkbtn add-btn${addTarget === m ? ' on' : ''}" data-addmeal="${esc(m)}" aria-label="Add food to ${esc(m.toLowerCase())}">+ ${tr('Add')}</button>${its.length ? `<button type="button" class="linkbtn meal-more" data-mealmore="${esc(m)}" aria-expanded="${toolsOpen === m}" aria-label="More for ${esc(m.toLowerCase())}">···</button>` : ''}</span></div>`;
     if (!its.length) {
-      const mi = plan?.meals?.findIndex(x => x.name === m) ?? -1; if (mi < 0) return head;
+      const mi = plan?.meals?.findIndex(x => x.name === m) ?? -1; if (mi < 0) { empty.push(m); return ''; }
       const by = planCoveredBy(m, L, plan);
       return head + (by ? `<p class="small muted planned-covered">Your ${esc(tr(by).toLowerCase())} counts as ${esc(tr(m).toLowerCase())}, so the plan's ${esc(tr(m).toLowerCase())} is hidden.</p>` : plannedRow(mi, true));
     }
@@ -1302,10 +1289,11 @@ export function renderFood() {
         <button type="button" class="linkbtn del" data-del="${e.id}" aria-label="Remove ${esc(e.name)}">✕</button></div>`).join('')
       + (extras.length ? `<div class="extras"><span class="small muted">${tr('Anything else?')}</span><div class="chips-scroll">${extras.map(x => `<button type="button" class="mchip" data-extra="${x.id}|${esc(m)}">${esc(tr(x.label))}</button>`).join('')}</div></div>` : '');
   }).join('')
+    + (empty.length ? `<div class="meal-empty">${empty.map(m => `<button type="button" class="ghost add-btn${addTarget === m ? ' on' : ''}" data-addmeal="${esc(m)}" aria-label="Add food to ${esc(m.toLowerCase())}">+ ${tr(m)}</button>`).join('')}</div>` : '') // 28 Dec 2026: meals not eaten yet share one line
     + (!L.length && !today ? `<p class="muted small" style="margin:0">Nothing logged for ${esc(dayName(viewDays))}. Anything you add now goes on this day.</p>` : '')
     + (today ? plannedRows(meals) : '')
     + (!today ? `<div class="day-tools">${L.length ? '<button type="button" class="ghost" data-copy="">Copy this whole day to today</button>' : ''}
-      <label class="cc-toggle small"><input type="checkbox" id="dayIncomplete" ${F().incomplete?.[dayKeyOf(viewT())] ? 'checked' : ''}> I didn't log everything this day (leave it out of my averages)</label></div>` : '');
+      <label class="cc-toggle small"><input type="checkbox" id="dayIncomplete" ${F().incomplete?.[dayKeyOf(viewT())] ? 'checked' : ''}> I didn't log everything this day (leave it out of my averages)</label></div>` : ''); }
   renderLeftBar(t, d);
   renderTags();
   renderAdd();
@@ -1385,8 +1373,8 @@ function swapListHTML(mi) {
 function onPlanNow(e) {
   if (onSuppToday(e)) return;
   if (e.target.closest('[data-logfood]')) { const i = $('#foodSearch'); $('#foodAddBar')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); i?.focus({ preventScroll: true }); return; }
-  if (e.target.closest('[data-fullplan]')) { $('#foodLog')?.closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-  if (e.target.closest('[data-plan=start]')) { planFormOpen = true; renderPlan(); openAll($('#foodPlan')); $('#foodPlan')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (e.target.closest('[data-fullplan]')) { openAll($('#foodLog')); if (testOpen()) $('#foodLogPage')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (e.target.closest('[data-plan=start]')) { planFormOpen = true; planStep = 0; renderPlan(); openAll($('#foodPlan')); if (testOpen()) $('#foodPlan')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (e.target.closest('[data-planswap]')) swapFrom = 'top'; else if (e.target.closest('[data-planate]')) swapFrom = null;
   onPlannedClick(e);
 }
@@ -2636,7 +2624,7 @@ function renderPlan() {
   if (t.proteinHeld && !plan?.byCoach) { box.innerHTML = `<div class="card-head"><b>${tr('Your diet plan')}</b></div><p class="small" style="margin:0" id="planHeld">${esc(t.proteinHeldWhy)}</p><p class="muted small" style="margin:0">${esc(PLAN_HELD)}</p>`; return; }
   // No plan yet: one line and a button; the long form opens when they ask for it (QK, 2026-11-30: "too much").
   if (!plan && !planDraft && !planFormOpen && !document.body.classList.contains('unfold')) {
-    box.innerHTML = `<div class="card-head"><b>${tr('Your diet plan')}</b></div><p class="muted small" style="margin:0">Tell the app what you like to eat and get exact amounts for your calories and protein.</p><button type="button" class="cta full" data-plan="start">${tr('Make my diet plan')}</button>`;
+    box.innerHTML = `<div class="card-head"><b>${tr('Your diet plan')}</b></div><button type="button" class="cta full" data-plan="start">${tr('Make my diet plan')}</button>`;
     return;
   }
   if (planDraft || !plan) return renderPlanForm(box, planDraft || F().planAnswers || freshAnswers(), !plan);
@@ -2645,12 +2633,12 @@ function renderPlan() {
   box.innerHTML = `<div class="card-head"><b>${tr('Your diet plan')}</b>${plan.byCoach ? '<span class="ftag">Edited by QK</span>' : `<button type="button" class="linkbtn" data-plan="edit">${tr('Change answers')}</button>`}</div>
     ${plan.byCoach && plan.note ? `<p class="qk-line" style="margin:0"><span class="eyebrow">QK</span> ${esc(plan.note)}</p>` : ''}
     ${plan.proteinBoost?.length ? `<p class="small plan-heard" style="margin:0" id="planBoost"><b>Protein first:</b> your picks alone left you short on protein, so the app added ${plan.proteinBoost.map(id => esc((LIKE_LABELS[id] || id).toLowerCase())).join(', ')}. Tap <b>Change answers</b> to take any out.</p>` : ''}
-    <p class="small" style="margin:0"><b>${fmt(plan.day.kcal)} kcal · ${fmt(plan.day.protein)} g protein a day.</b> <span class="muted">Today's meals are in Today's food above.</span> <button type="button" class="linkbtn" data-plan="supp">Supplements for this plan ↓</button></p>
+    <p class="small" style="margin:0"><b>${fmt(plan.day.kcal)} kcal · ${fmt(plan.day.protein)} g protein a day.</b> </p>
     ${plan.short ? `<p class="small plan-short">${plan.short === 'kcal' ? 'This plan comes out short of your calories with the foods you picked.' : 'This plan is low on protein with the foods you picked.'} Tap <b>Change answers</b> and add a few more foods${plan.short === 'protein' ? ' (eggs, chicken, dahi, daal, whey)' : ''}, or ask QK to adjust it.</p>` : ''}
     ${stale ? `<div class="plan-stale"><span class="small">Your targets changed since this plan was made.</span><button type="button" class="ghost" data-plan="refresh">Update the amounts</button></div>` : ''}
     ${planLineHTML(ctx.S, condOpts())}
     ${B2.planExtraHTML(plan, condOpts())}
-    <p class="muted small" style="margin:0">Swap a meal or tap <b>Ate it</b> in Today's food. Where it says raw, weigh it before cooking.</p>
+    <p class="muted small" style="margin:0">Where it says raw, weigh it before cooking.</p>
     <button type="button" class="ghost full" data-plan="grocery">🛒 Shopping list for this plan</button>`;
 }
 function planListen() {
@@ -2673,31 +2661,38 @@ function renderPlanForm(box, a, first) {
   const chips = (attr, list, on) => `<div class="chips-wrap">${list.map(([id, label]) => `<button type="button" class="mchip ${on(id) ? 'on' : ''}" data-${attr}="${id}" aria-pressed="${!!on(id)}">${esc(label)}</button>`).join('')}</div>`;
   const likes = kind => chips('plike', LIKES[kind].map(id => [`${kind}|${id}`, LIKE_LABELS[id]]), k => a.likes[kind].includes(k.split('|')[1]));
   planDraft = a;
-  box.innerHTML = `<div class="card-head"><b>${tr('Your diet plan')}</b>${first ? '' : '<button type="button" class="linkbtn" data-plan="cancel">Cancel</button>'}</div>
-    <p class="muted small" style="margin:0">Pick what you eat, how many meals and what you like. The app builds your plan with exact grams for your calories and protein.</p>
-    <div class="fq"><span class="eyebrow">What do you eat?</span>${chips('pdiet', DIETS.map(d => [d.id, d.label]), id => a.diet === id)}</div>
-    <div class="fq"><span class="eyebrow">Meals a day</span>${chips('pmeals', [[3, '3 meals'], [4, '3 meals + a snack'], [5, '3 meals + 2 snacks']], id => +a.meals === +id)}</div>
-    <div class="fq"><span class="eyebrow">Breakfast you like</span>${likes('breakfast')}</div>
-    <div class="fq"><span class="eyebrow">Lunch and dinner you like</span>${likes('main')}</div>
-    ${+a.meals > 3 ? `<div class="fq"><span class="eyebrow">Snacks you like</span>${likes('snack')}</div>` : ''}
-    <div class="fq" id="planWhere"><span class="eyebrow">Where do you buy your food?</span>${chips('pwhere', WHERE.map(w => [w.id, w.label]), id => (a.where || shopsIn()) === id)}</div>
-    <div class="fq" id="planBudget"><span class="eyebrow">Budget</span>${chips('pbudget', BUDGETS.map(w => [w.id, w.label]), id => (a.budget || 'normal') === id)}
-      <p class="muted small" style="margin:4px 0 0">${(a.where || shopsIn()) === 'pk' || a.budget === 'tight' ? 'The app leaves out foods that are hard to find or costly there, like Greek yoghurt, tofu' + (a.budget === 'tight' ? ', whey, nuts and mutton' : '') + ', unless you tick them above.' : 'Choose "Keep it affordable" and the app builds the plan from everyday staples.'}</p></div>
-    <div class="fq"><span class="eyebrow">Anything you can't eat?</span>${chips('pavoid', AVOID.map(x => [x.id, x.label]), id => a.avoid.includes(id))}</div>
-    <button type="button" class="cta full" data-plan="make">${tr('Make my plan')}</button>`;
+  // 28 Dec 2026 (QK: "more interactive and more simple"): one question on the screen at a time, big buttons, and a tap on
+  // a single answer moves on. What they can't eat comes second, before "Make it now" is offered, so no plan skips it.
+  const steps = [
+    { id: 'diet', q: 'What do you eat?', html: chips('pdiet', DIETS.map(d => [d.id, d.label]), id => a.diet === id) },
+    { id: 'avoid', q: "Anything you can't eat?", html: chips('pavoid', AVOID.map(x => [x.id, x.label]), id => a.avoid.includes(id)) },
+    { id: 'meals', q: 'How many meals a day?', html: chips('pmeals', [[3, '3 meals'], [4, '3 meals + a snack'], [5, '3 meals + 2 snacks']], id => +a.meals === +id) },
+    { id: 'breakfast', q: 'Breakfast you like', html: likes('breakfast') },
+    { id: 'main', q: 'Lunch and dinner you like', html: likes('main') },
+    ...(+a.meals > 3 ? [{ id: 'snack', q: 'Snacks you like', html: likes('snack') }] : []),
+    { id: 'shop', q: 'Where do you buy your food?', html: `<div class="fq" id="planWhere">${chips('pwhere', WHERE.map(w => [w.id, w.label]), id => (a.where || shopsIn()) === id)}</div><div class="fq" id="planBudget"><span class="eyebrow">Budget</span>${chips('pbudget', BUDGETS.map(w => [w.id, w.label]), id => (a.budget || 'normal') === id)}</div>` }];
+  const all = testOpen(), n = steps.length; planStep = Math.max(0, Math.min(planStep, n - 1)); const end = planStep === n - 1;
+  box.innerHTML = `${all ? '' : `<div class="bar plan-prog" role="progressbar" aria-valuemin="1" aria-valuemax="${n}" aria-valuenow="${planStep + 1}" aria-label="Question ${planStep + 1} of ${n}"><i style="width:${Math.round((planStep + 1) / n * 100)}%"></i></div>`}
+    ${steps.map((x, i) => all || i === planStep ? `<div class="fq plan-q" data-pq="${x.id}"><h2 class="display h2" tabindex="-1">${esc(tr(x.q))}</h2>${x.html}</div>` : '').join('')}
+    <div class="plan-nav">${planStep && !all ? `<button type="button" class="ghost" data-pgo="-1">${tr('Back')}</button>` : first ? '' : `<button type="button" class="ghost" data-plan="cancel">${tr('Cancel')}</button>`}
+    ${all || end ? `<button type="button" class="cta" data-plan="make">${tr('Make my plan')}</button>` : `<button type="button" class="cta" data-pgo="1">${tr('Next')}</button>`}</div>
+    ${!all && !end && planStep > 1 ? `<button type="button" class="linkbtn plan-now-btn" data-plan="make">${tr('Make it now')}</button>` : ''}`;
 }
+/** Move between the questions; the new question is read out and starts at the top. */
+function planGo(by) { planStep += by; renderPlan(); const h = $('#foodPlan .plan-q h2'); h?.focus({ preventScroll: true }); const pg = $('#foodPlan')?.closest('details[open]'); if (pg && isPage(pg)) pg.scrollTop = 0; }
 function onPlanClick(e) {
   if (e.target.closest('[data-plan=grocery]')) return weekPlanOn(dayKey(Date.now())) ? IGUI.open('shop', { from: 'live' }) : PLUS.open('grocery'); // one list: the week's when a week is in use
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'planVoiceMic') return planListen();
-  if (b.dataset.plan === 'supp') return $('#foodSupp')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (b.dataset.pgo) return planGo(+b.dataset.pgo);
   if (['start', 'make', 'new', 'refresh'].includes(b.dataset.plan) && N.targets(ctx.S.profile)?.proteinHeld) { ctx.toast(PLAN_HELD); return renderPlan(); } // no plan is built while the protein target is withheld
-  if (b.dataset.plan === 'start') { planFormOpen = true; return renderPlan(); }
+  if (b.dataset.plan === 'start') { planFormOpen = true; planStep = 0; return renderPlan(); }
   if (b.dataset.plan === 'more') { const mi = +b.dataset.m; if (planMore.has(mi)) planMore.delete(mi); else planMore.add(mi); return renderPlan(); }
   const a = planDraft, d = b.dataset;
   const toggle = (arr, v) => { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); };
-  if (a && d.pdiet) { a.diet = d.pdiet; return renderPlan(); }
-  if (a && d.pmeals) { a.meals = +d.pmeals; return renderPlan(); }
+  const next = () => testOpen() ? renderPlan() : planGo(1); // one answer to choose: the tap moves on
+  if (a && d.pdiet) { a.diet = d.pdiet; return next(); }
+  if (a && d.pmeals) { a.meals = +d.pmeals; return next(); }
   if (a && (d.pwhere || d.pbudget)) { // changing where they shop or the budget drops the foods that no longer fit; they can tick any back
     if (d.pwhere) { a.where = d.pwhere; ctx.S.profile.shopsIn = d.pwhere; if ($('#tCity')) $('#tCity').innerHTML = cityOptions(d.pwhere, F().city || ''); } else { a.budget = d.pbudget; ctx.S.profile.foodBudget = d.pbudget; }
     const loc = localise(a); a.likes = loc.likes; ctx.persist(); return renderPlan();
@@ -2712,10 +2707,11 @@ function onPlanClick(e) {
     renderFood(); ctx.toast('Your plan is ready'); return;
   }
   if (d.plan === 'make') {
-    F().planAnswers = a; F().plan = personalPlan(a, t, nextSeed()); F().planHeard = null; planDraft = null; ctx.persist(); renderFood();
+    F().planAnswers = a; F().plan = personalPlan(a, t, nextSeed()); F().planHeard = null; planDraft = null; planStep = 0; ctx.persist(); renderFood();
+    while (closeTop()); globalThis.scrollTo?.(0, 0); // back on the Nutrition page, where the next meal now shows
     ctx.toast('Your plan is ready'); return;
   }
-  if (d.plan === 'edit') { planDraft = structuredClone(F().planAnswers || freshAnswers()); return renderPlan(); }
+  if (d.plan === 'edit') { planStep = 0; planDraft = structuredClone(F().planAnswers || freshAnswers()); return renderPlan(); }
   if (d.plan === 'cancel') { planDraft = null; return renderPlan(); }
   if (d.plan === 'new' || d.plan === 'refresh') {
     const seed = (F().plan?.seed || 0) + (d.plan === 'new' ? 1 : 0);
@@ -2972,7 +2968,7 @@ function onWeightClick(e) {
   // app wasn't sure of, so the estimate can be finished; the check-in stays open until they pick an answer.
   if (c && decision && c.dataset.choice === 'portions') {
     const hit = document.querySelector('#foodLog [data-unsure]')?.closest('.row')?.querySelector('[data-edit]');
-    (hit || $('#foodLog')).scrollIntoView({ block: 'center' }); hit?.focus();
+    while (closeTop()); openAll($('#foodLog')); (hit || $('#foodLog')).scrollIntoView({ block: 'center' }); hit?.focus(); // from the weekly report's page to the food page
     ctx.toast(hit ? 'Meals marked "Amount not checked": tap one to set how much you ate.' : 'The meals to check are on earlier days: open a day with ‹ to see them.');
     return;
   }
@@ -3112,7 +3108,7 @@ let removePending = null, addPending = null;
 let fixPending = null, fixSkip = null;
 // Diet plan: each meal shows its first option; the others open with "more options" (QK, 2026-11-30: the page got too long).
 const planMore = new Set();
-let planFormOpen = false, suppOpen = false;
+let planFormOpen = false, planStep = 0;
 /** The latest entry for each food named (today, or the day being viewed). A dish with the same name family counts:
  *  "lassi" finds the sweet lassi when that's the only lassi logged. */
 function findToRemove(items) {

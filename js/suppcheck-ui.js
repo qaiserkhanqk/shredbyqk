@@ -78,9 +78,9 @@ export function renderSuppCheck() {
   const mine = (S.food?.supp?.mine || []).filter(m => !items.some(i => i.product === m.name));
   // 14 Dec 2026: a fold, closed until something is added or the form is open, so the Food tab stays short (ease-ui).
   const unfold = open || items.length > 0 || scOpen;
-  root.innerHTML = `<details class="stack" id="scRoot"${unfold ? ' open' : ''}>
+  root.innerHTML = `<details class="stack" data-inner id="scRoot"${unfold ? ' open' : ''}>
     <summary class="card-head"><b>Check what I take</b><span class="muted small">private to this phone</span></summary>
-    <p class="muted small" style="margin:0">Add the supplements you already take. For each ingredient the app says whether published studies support it for your reason, whether your food already covers it, and whether your total is above the upper level. It only uses a fixed table of studies; anything outside the table is "can't assess", never a guess.</p>
+    <p class="muted small" style="margin:0">See if what you take has support in studies, or adds up to too much.</p>
     ${res.restricted ? `<p class="small sc-restricted" id="scRestricted" style="margin:0">${esc(res.restricted)}</p>` : ''}
     ${res.incomplete?.length ? `<p class="small sc-incomplete" id="scIncomplete" role="status" style="margin:0"><b>Not complete.</b> Correct ${res.incomplete.length > 1 ? 'these amounts' : 'this amount'} for a full check: ${esc(res.incomplete.map(g => `${g.name} in ${g.product}${g.raw ? ` ("${g.raw}")` : ''}`).join('; '))}. Remove the product and add it again with the amount as it reads on the label.</p>` : ''}
     ${totalsHTML(res.totals)}

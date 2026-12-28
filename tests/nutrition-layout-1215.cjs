@@ -68,7 +68,7 @@ const S = p => p.evaluate(() => window.__shred.S.food.supp);
     // Four meals: the next one, then the other three on one line with their status (brief: "a compact meal summary").
     check('diet plan: the other meals on one line with their status (breakfast logged)', (await p.$$('#planToday .pt-sum [data-meal]')).length === 3 && !!(await p.$('#planToday .pt-chip.done[data-meal=Breakfast]')), pt);
     check('one obvious Log food control near the top', !!(await p.$('#planToday [data-logfood]')));
-    check('supplements: six saved items, each with Taken and Skip', (await p.$$('#suppToday .supp-row')).length === 6 && (await p.$$('#suppToday [data-suppmark$="|taken"]')).length === 6 && (await p.$$('#suppToday [data-suppmark$="|skip"]')).length === 6);
+    check('supplements: six saved items, each a name and one Taken / Not taken button', (await p.$$('#suppToday .supp-row')).length === 6 && (await p.$$('#suppToday [data-suppmark$="|taken"]')).length === 6 && (await p.$$('#suppToday .supp-act button')).length === 6);
     check('supplements: the creatine dose above the usual range is flagged at the item', /above|usual/i.test(await p.innerText('#suppToday [data-suppitem=s1]')), await p.innerText('#suppToday [data-suppitem=s1]'));
     check('supplements: the long name wraps without hiding the buttons', await p.isVisible('#suppToday [data-suppitem=s6] [data-suppmark="s6|taken"]'));
     // Taken: one tap, status with a time and Undo, saved; no fold opened, no sheet.
@@ -76,26 +76,21 @@ const S = p => p.evaluate(() => window.__shred.S.food.supp);
     const y0 = await p.evaluate(() => scrollY);
     await p.click('#suppToday [data-suppmark="s2|taken"]'); await p.waitForTimeout(150);
     let row = await p.innerText('#suppToday [data-suppitem=s2]'), st = await S(p);
-    check('Taken: one tap shows Taken, the time and Undo', /Taken/.test(row) && /\d{2}:\d{2}/.test(row) && !!(await p.$('#suppToday [data-suppmark="s2|undo"]')), row);
+    // 28 Dec 2026, deliberate (QK: "just magnesium, taken, not taken… nothing more than that"): no time, dose or Skip on the row; the time is still saved.
+    check('Taken: one tap shows Taken, and a second tap undoes it', /✓ Taken/.test(row) && !!(await p.$('#suppToday [data-suppmark="s2|undo"]')), row);
     check('Taken: saved for today (ticks and the timed mark)', (st.ticks?.['2026-12-15'] || []).includes('s2') && st.marks?.['2026-12-15']?.s2?.s === 'taken' && st.marks['2026-12-15'].s2.at > 0, JSON.stringify(st.marks));
     check('Taken: the page did not jump and no sheet opened', Math.abs(await p.evaluate(() => scrollY) - y0) < 4 && !(await p.isVisible('#rsheet').catch(() => false)));
     check('Taken: focus lands on Undo for the same item', await p.evaluate(() => document.activeElement?.dataset?.suppmark) === 's2|undo');
     await p.click('#suppToday [data-suppmark="s2|taken"]').catch(() => {}); // a retried tap: the button is gone, nothing doubles
     st = await S(p); check('a retried tap does not double the record', (st.ticks['2026-12-15'] || []).filter(x => x === 's2').length === 1);
-    // Skip is not "not yet", and is not taken.
-    await p.click('#suppToday [data-suppmark="s3|skip"]'); await p.waitForTimeout(150);
-    row = await p.innerText('#suppToday [data-suppitem=s3]'); st = await S(p);
-    check('Skip: shows Skipped with Undo, not taken', /Skipped/.test(row) && !(st.ticks['2026-12-15'] || []).includes('s3') && st.marks['2026-12-15'].s3.s === 'skip', row);
-    check('not yet marked is not shown as skipped', !/Skipped/.test(await p.innerText('#suppToday [data-suppitem=s4]')));
-    // 19 Dec 2026: the UX audit's double-tap guard (ux-food) ignores a second tap on the same supplement within 700 ms, so a Skip
-    // can no longer be undone by the same accidental double tap. A deliberate Undo comes later: wait past the guard.
-    await p.waitForTimeout(750);
-    await p.click('#suppToday [data-suppmark="s3|undo"]'); await p.waitForTimeout(150);
-    st = await S(p); check('Undo: back to not marked, the record removed', !st.marks?.['2026-12-15']?.s3 && !!(await p.$('#suppToday [data-suppmark="s3|taken"]')));
+    check('not yet marked says Not taken', /Not taken/.test(await p.innerText('#suppToday [data-suppitem=s4]')));
+    await p.waitForTimeout(750); // the double-tap guard (18 Dec 2026)
+    await p.click('#suppToday [data-suppmark="s2|undo"]'); await p.waitForTimeout(150);
+    st = await S(p); check('Undo: back to not marked, the record removed', !st.marks?.['2026-12-15']?.s2 && !!(await p.$('#suppToday [data-suppmark="s2|taken"]')));
     // The guide's own list stays in step (same store).
     check('Manage supplements opens the guide and list', !!(await p.$('#suppToday [data-suppmanage]')));
     await p.click('#suppToday [data-suppmanage]'); await p.waitForTimeout(200);
-    check('…the guide is open', await p.$eval('#suppDet', d => d.open));
+    check('…the Supplements page is open, with the list', await p.$eval('#suppPage', d => d.open) && (await p.$$('#mySupp .supp.mine')).length === 6);
     // One tap logs the planned meal at its portions, with Undo that takes exactly those entries back off.
     { await p.evaluate(() => window.scrollTo(0, 0));
       const n0 = await p.evaluate(() => window.__shred.S.food.log.length);
@@ -123,8 +118,8 @@ const S = p => p.evaluate(() => window.__shred.S.food.supp);
     check('no JavaScript errors (no plan)', !errs.length, errs.join(' | '));
     await c.close(); }
   { const { c, p, errs } = await open(b, { plan: false, mine: [] });
-    // 27 Dec 2026, deliberate (QK: "way too crowded"): with nothing saved the card says nothing on the page; adding one is in the fold.
-    check('nothing saved: no card and no made-up list; the supplements part is still there to add one', !(await p.isVisible('#suppToday')) && (await p.$$('#suppToday .supp-row')).length === 0 && !!(await p.$('#foodSupp')));
+    // 28 Dec 2026, deliberate: supplements have one place, so with nothing saved it is one line with Add, and no made-up list.
+    check('nothing saved: one line with Add, no made-up list', /Add/.test(await p.innerText('#suppToday')) && (await p.$$('#suppToday .supp-row')).length === 0 && !!(await p.$('#foodSupp')));
     check('no JavaScript errors (none saved)', !errs.length, errs.join(' | '));
     await c.close(); }
   { const { c, p, errs } = await open(b, { plan: false, age: 16 });

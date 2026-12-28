@@ -235,6 +235,8 @@ import { track as trackUse, homeVisit, milestone, noteRoute, setSharing, account
 import * as DIN from './daily-inputs.js';
 import { mountFeedback } from './feedback-ui.js';
 import { initHabits } from './habits-ui.js';
+import { mountRehabPages } from './rehab-page.js'; // 28 Dec 2026: the rehab page, short
+import * as PAGES from './pages.js'; // 28 Dec 2026: named sections open as their own page and close with a cross
 import { initUxFold, testOpen } from './ux-fold.js'; // clean-and-easy pass: Home shows less, the rest under "More for today"
 import { initDone, showDone, updateBurn } from './done-ui.js';
 import * as walkMod from './walk-rewards.js';
@@ -506,6 +508,7 @@ try { initSleep({ S, persist: () => persist() }); } catch (e) { console.warn('sl
 initBoard({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud, sync: () => syncNow() });
 initHabits({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud }); // habits QK assigned, on Home (js/habits-ui.js)
 initUxFold();
+PAGES.initPages();
 initAssign({ S, persist: () => persist(), toast: m => toast(m), cloud: () => cloud, start: (id, own) => startAssigned(id, own) }); // "QK set your programme", on Home (js/assign-ui.js)
 initDone({ S, persist: () => persist(), toast: m => toast(m), say: (t, o) => say(t, o), lib: LIB, unit: () => unit(), toUnit: prog.toUnit,
   rewardsLine: () => { const p = rewards.progress(rewards.lifetimeClean(S.sessions, isHoldId)); return p.next ? `${p.left} clean reps to ${p.next.name}` : null; },
@@ -746,6 +749,7 @@ function tab(id, how) {
   else if (how === 'ring') navStack = [{ from: 'today', to: id, y: Math.round(globalThis.scrollY || 0), focus: focusToken() }]; // 27 Dec 2026: a ring on Home opens its page with "‹ Home" on top
   else if (how !== 'back' && id !== cur) navStack = HH.forward(navStack, from, id, { y: Math.round(globalThis.scrollY || 0), focus: focusToken(), ...(from === 'train' ? { date: tdayKey } : {}) }, staticParent);
   backnav.leave(cur);
+  if (how === 'tab' || (how !== 'back' && id !== cur)) PAGES.closeAll(id); // a fresh visit starts at the screen's own first page; Back returns to the page left
   twinUI?.onLeave(); if (id !== 'brain') twinUI?.brainLeave(); // "Review my body" never outlives its route (js/twin/twin-ui.js)
   if (id !== 'board') leaveBoardScreen(); // a board reply still loading may not render or save once the screen has gone (17 Dec 2026)
   if (id !== 'train') document.body.classList.remove('ex-open');
@@ -825,7 +829,7 @@ function tab(id, how) {
   if (isStudio()) studioHealthRoute(id);
   backnav.arrive(id);
 }
-backnav.initEdgeSwipe();
+backnav.initEdgeSwipe(document, PAGES.closeTop, () => PAGES.openPages().length > 0); // an inner page closes before the screen goes back
 // Prayer times (js/prayer.js): settings in Me > Profile. Today shows one line: the next prayer, or iftar and suhoor in Ramadan.
 function prayerOpts() {
   const c = S.prefs?.prayer || {}, city = c.city === 'My location' && c.here ? { ...c.here, ...prayer.methodFor(c.here.lat, c.here.lng) } : prayer.city(c.city) || prayer.CITIES[0];
@@ -5878,7 +5882,7 @@ function renderRehab() {
   // 22 Dec 2026 (five-star, rehab): a programme this version does not know used to throw here and leave a blank screen.
   if (p && !COND[p.cond]) { $('#rehabTitle').textContent = 'Rehab'; $('#rehabActive').innerHTML = REHABNOW.unknownHtml(); return; }
   $('#rehabTitle').textContent = p ? condOf(p).name : 'Start a rehab programme';
-  if (p) return renderRehabDashboard();
+  if (p) { PAGES.keepOpen($('#rehab'), renderRehabDashboard); refreshRehabPanel(); return; }
   syncRehabReminders(); // no programme: cancels any scheduled rehab reminders
   if (!S.rehab?.active && $('#rehabTitle')) $('#rehabTitle').textContent = S.profile?.injuryArea ? `Rehab for your ${S.profile.injuryArea.toLowerCase()}` : 'Start a rehab programme';
   $('#areaChips').innerHTML = AREAS.map(a => `<button type="button" class="mchip ${a === rehabArea ? 'on' : ''}" data-area="${a}">${a}</button>`).join('');
@@ -5892,7 +5896,7 @@ function renderRehab() {
         <span>${q.length} short movements, about ${secs} seconds of recording. It doesn't diagnose.</span>
         <span class="tags"><span class="pill cam">${q.length} camera tests</span><span class="pill">No typing needed</span></span></button>`
       : '<p class="muted small" style="margin:0">There\'s no camera movement check for this area yet. Choose your diagnosis below, or see a physio first.</p>'}
-    ${named.length ? `<details class="card fold" id="condNamed"${q.length && !testOpen() && !condOpen ? '' : ' open'}><summary><b>Already diagnosed by a physio or doctor?</b></summary><div class="stack" style="margin-top:10px">` : ''}
+    ${named.length ? `<details class="card fold" id="condNamed"${testOpen() || condOpen ? ' open' : ''}><summary><b>Already diagnosed by a physio or doctor?</b></summary><div class="stack" style="margin-top:10px">` : ''}
     ${named.map(c => `<button type="button" class="cond" data-cond="${c.id}"><b>${esc(c.name)}</b><span>${esc(String(c.about || '').split(/(?<=\.)\s/)[0])}</span>
       <span class="tags"><span class="pill">${c.phases.length} phases</span>${c.tests.length ? `<span class="pill cam">${c.tests.length} camera test${c.tests.length > 1 ? 's' : ''}</span>` : ''}${c.postOp ? '<span class="pill voice">After surgery: follow your physio</span>' : ''}</span></button>`).join('')}${named.length ? '</div></details>' : ''}
     ${rehabArea === 'General' ? '<div id="walkStart"></div>' : ''}`;
@@ -6496,7 +6500,6 @@ function renderRehabDashboard() {
   $('#reviewAgain') && ($('#reviewAgain').onclick = () => openSafety(c, { area: c.area, screen: !!c.general }));
   $('#flagRecheck') && ($('#flagRecheck').onclick = () => openSafety(c, { area: c.area, screen: !!c.general, recheck: true }));
   $('#tfSkipDash') && ($('#tfSkipDash').onclick = () => { p.rangeCautious = true; note(p, 'Range tests skipped: cautious versions kept until you measure.'); persist(); renderRehab(); });
-  if ($('#rsList')) $('#rsList').onclick = () => $('#rehabExList')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   $('#shareReport').onclick = openReport;
   $('#clinicianBtn').onclick = openClinician;
   $('#nextPhase') && ($('#nextPhase').onclick = () => {
@@ -6539,6 +6542,7 @@ function renderRehabDashboard() {
   // 27 Dec 2026: Start runs the whole session, in order. (data-train still names the first exercise; its own tap does not run here.)
   const rs = $('#rsStart'); if (rs) { rs.onclick = e => { e.stopPropagation(); startRehabSession(); }; if (rehabSessStatus() === 'open') { rs.textContent = RXUI.continueLabel(S.food?.lang); rs.setAttribute('data-no-ur', ''); } }
   $('#rsCheckin') && ($('#rsCheckin').onclick = openCheckin);
+  try { const req = ev.items.filter(i => !i.advisory); mountRehabPages($('#rehabActive'), { plan: p, week: rehabWeek(p), now: Date.now(), met: req.filter(i => i.met).length, total: req.length }); } catch (e) { console.warn('rehab pages', e); }
   syncRehabReminders();
 }
 
@@ -10418,6 +10422,8 @@ document.addEventListener('click', async e => {
 /* ---------- QK Studio: Home, Nutrition, Train, Workout, Hybrid, Progress, Report and Board (20 Dec 2026, QK Wellness Lab
    brief §04-§06; js/studio-home.js). Gate closed: nothing here runs and nothing is loaded. The Studio block calls these
    classic functions, so routing, consent, safety flows, undo and duplicate guards stay the classic ones. ---------- */
+/** The rehab readings are drawn again after a check-in, so they never show yesterday's numbers (28 Dec 2026). */
+function refreshRehabPanel() { if (isStudio() && stHealthMod && $('.screen.on')?.id === 'rehab') studioHealthRoute('rehab'); }
 function studioHealthRoute(id) {
   const ctx = { S, live: () => BRK.accountOf(S), persist: () => persist(), tab: (to, how) => tab(to, how), toast: m2 => toast(m2) };
   if (stHealthMod) { try { stHealthMod.studioHealth(id, ctx); } catch (e) { console.warn('studio health', e); } return; }

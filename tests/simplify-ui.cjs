@@ -61,7 +61,7 @@ const check = (n, v, d) => { v ? ok++ : bad++; console.log(`${v ? 'ok  ' : 'FAIL
     check('Me: back up, delete and privacy are on the first screen', await inView('.me-index [data-meto="#backupCard"]') && await inView('.me-index [data-meto="#wipeCard"]') && await inView('.me-index [data-privacy]'));
     await p.click('.me-index [data-meto="#wipeCard"]'); await wait(700); check('Me: Delete data opens in one tap', await p.isVisible('#wipeConfirm'));
     check('Me: still asks for DELETE to be typed', await p.isDisabled('#wipeBtn'));
-    await p.click('[data-mehalf=progress]'); await p.click('#toSettings'); await wait(200); check('Me: Settings is one tap', await p.isVisible('#remindersCard') && !(await p.isVisible('#meProgress')));
+    for (let i = 0; i < 3; i++) { await p.keyboard.press('Escape'); await wait(120); } /* 28 Dec 2026, deliberate (QK: pages that open and close): the open page is closed first */ await p.click('[data-mehalf=progress]'); await p.click('#toSettings'); await wait(200); check('Me: Settings is one tap', await p.isVisible('#remindersCard') && !(await p.isVisible('#meProgress')));
     await p.click('#remindersCard > summary'); await wait(200); check('Me: the reminder switches are on one page', (await Promise.all(['#remindCal', '#tNotify', '#tMealRemind', '#pCareOn', '#flagBloodRemind', '#tLockDetail'].map(q => p.isVisible(q)))).every(Boolean));
     await p.selectOption('#tMealRemind', 'off'); await wait(200); await tab('food'); await tab('progress'); await p.click('#toSettings'); check('Me: a moved switch still saves', (await p.inputValue('#tMealRemind')) === 'off');
     check('Me: nothing runs past the edge', await wide());

@@ -28,16 +28,16 @@ export function isEdgeSwipe(start, end) {
   const dx = end.x - start.x, dy = Math.abs(end.y - start.y);
   return start.x <= 24 && dx >= 70 && dy < dx * 0.6 && end.t - start.t < 800;
 }
-export function initEdgeSwipe(doc = document) {
+export function initEdgeSwipe(doc = document, closePage = () => false, pageOpen = () => false) {
   let start = null;
   const backBtn = () => { const s = doc.querySelector('.screen.on'); if (!s || NO_SWIPE.has(s.id)) return null; const b = s.querySelector(':scope > .back'); return b && !b.hidden && (b.dataset.back !== undefined || b.dataset.tabgo || b.dataset.to) ? b : null; };
-  doc.addEventListener('touchstart', e => { const t = e.touches[0]; start = e.touches.length === 1 && t.clientX <= 24 && backBtn() ? { x: t.clientX, y: t.clientY, t: Date.now() } : null; }, { passive: true });
+  doc.addEventListener('touchstart', e => { const t = e.touches[0]; start = e.touches.length === 1 && t.clientX <= 24 && (backBtn() || pageOpen()) ? { x: t.clientX, y: t.clientY, t: Date.now() } : null; }, { passive: true });
   // 19 Dec 2026 (UX audit): a sheet open over the screen closes first (Escape, the same way each sheet closes from the
   // keyboard); the screen underneath is never left with a sheet still open on top of the next one.
   const openSheet = () => [...doc.querySelectorAll('.sheet-wrap')].some(w => !w.hidden);
   doc.addEventListener('touchend', e => {
     if (!start) return; const t = e.changedTouches[0], end = { x: t.clientX, y: t.clientY, t: Date.now() };
-    if (isEdgeSwipe(start, end)) { if (openSheet()) doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); else backBtn()?.click(); }
+    if (isEdgeSwipe(start, end)) { if (openSheet()) doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); else if (!closePage()) backBtn()?.click(); }
     start = null;
   }, { passive: true });
 }

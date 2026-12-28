@@ -3132,7 +3132,7 @@ html:not([data-chat-fab="on"]) #chatFab { display: none !important; }
   html[data-qk-theme="studio"]:not(.fc-live, .ar-live) .app > .screen.on :is(
     #qkToday, #todayCard, #homeWins, #scoreCard, #homeStanding, #nextCard,
     #homeWorkout, #homeFood, #homeWeigh, #homeCycle, #readyCard, #habitsCard, #weekMoment,
-    #bMine, #bPrizes, #planNow, #foodDaily, #foodTags, #food .card:has(> .day-head),
+    #bMine, #bPrizes, #planNow, #foodDaily, #foodTags, #foodLogPage,
     #skRoutine, #skPhotos, #srMine, #srPatterns, #gutCheck, #hrCheck,
     #foodToday, #foodAddBar, #lgLever, #lgPicture, #lgBio .bio-tile:not(.soon),
     #healthHub .hh-list, #healthHub .hh-recent, #mindBrain .lp-check-card, #mindRecent .hh-recent,
@@ -3814,7 +3814,7 @@ html .app .hs-metric { border: 0 !important; background: none !important; box-sh
 #brain > .scene-hero { min-height: 84px; }
 .rd-player { flex-wrap: wrap; } .rd-player .linkbtn { flex: none; white-space: nowrap; }
 #food .plan-card #foodPlan:has([data-settargets]) { display: none; } /* "Set my targets" is already at the top of the page. Only that part goes: the supplement guide under it stays (27 Dec 2026) */
-#food .plan-card:has(#foodPlan [data-settargets]):has(#foodSupp:empty) { display: none; }
+#foodPlanCardPage:has(#foodPlan [data-settargets]) { display: none; }
 /* 26 Dec 2026 (QK: "the text is written vertically"): a word on a button, a tab or a label is never broken into letters, and a
    step beside its button drops the button to the next line when there is no room. */
 .screen :is(button, summary, label, .chip, .linkbtn) { overflow-wrap: break-word; }
@@ -3999,3 +3999,92 @@ html[data-qk-theme=studio] #board > .page-head ~ p.muted, html[data-qk-theme=stu
 /* Rehab: one Start for today's session (js/rehab-session-ui.js) */
 .rsess-big { display: grid; justify-items: center; gap: 2px; padding: 8px 0; } .rsess-big .num { font-size: 4.2rem; line-height: 1; }
 .rsess-row { display: flex; gap: 10px; } .rsess-row .ghost { flex: 1 1 0; min-height: 48px; } .rsess-row .rsess-stop { flex-grow: 2; color: var(--bad); border-color: rgba(var(--bad-rgb), .5); }
+
+/* Ask Muhammad, above the tabs on every page (QK, 28 Dec 2026). Hidden where the chat button always was: sign-up, live camera, open sheets. */
+.ask-bar { position: fixed; left: 0; right: 0; bottom: calc(104px + env(safe-area-inset-bottom, 0px)); z-index: 22; display: flex; justify-content: center; pointer-events: none;
+  padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
+.ask-in { pointer-events: auto; width: 100%; max-width: 420px; display: flex; align-items: center; min-height: 48px; border-radius: 24px; background: var(--surface-2); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0, 0, 0, .35); }
+.ask-bar button { border: 0; background: none; color: var(--text); cursor: pointer; display: flex; align-items: center; min-height: 48px; }
+.ask-open { flex: 1; min-width: 0; gap: 10px; padding: 0 6px 0 16px; font: 600 .95rem/1.2 var(--f-body); text-align: start; }
+.ask-open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-bar svg { width: 20px; height: 20px; flex: none; color: var(--st-accent, var(--z1)); }
+.ask-mic { width: 52px; justify-content: center; }
+.ask-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); flex: none; }
+.ask-dot[hidden] { display: none; }
+.ask-bar button:focus-visible { outline: 2px solid var(--z1); outline-offset: -3px; border-radius: 24px; }
+body:has(#welcome:not([hidden])) .ask-bar, body:has(#live:not([hidden])) .ask-bar, body:has(.sheet-wrap:not([hidden])) .ask-bar, body:has(#workout.on) .ask-bar { display: none; }
+.tabs { z-index: 22; }
+.app { padding-bottom: calc(206px + env(safe-area-inset-bottom, 0px)); }
+html { scroll-padding-bottom: calc(168px + env(safe-area-inset-bottom)); }
+.toast { bottom: calc(164px + env(safe-area-inset-bottom, 0px)); }
+.rd-player { bottom: 164px; }
+html[data-qk-theme="studio"] .st-setbar { bottom: calc(164px + env(safe-area-inset-bottom, 0px)); }
+body:has(#workout.on) .st-setbar { bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important; }
+@media (min-width: 900px) { .ask-bar { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); } .app { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); } }
+
+/* Inner pages (QK, 28 Dec 2026; js/pages.js): an open section is a page of its own. Its summary is the title, with a cross. */
+html[data-pages] :is(.screen details.fold-more, .screen .fold-body > details.card, #progress > details.card, #progress details.me-sec, #progress .me-sec-body > details.card, #bdAll, #bdTrends, #bdPlanHistory, #rehabStart details.card, #jointsRoot > details.card) > summary::after { content: "\203A"; font: 500 1.5rem/1 var(--f-body); color: var(--muted); opacity: 1; }
+html[data-pages] :is(.screen details.fold-more, .screen .fold-body > details.card, #progress > details.card, #progress details.me-sec, #progress .me-sec-body > details.card, #bdAll, #bdTrends, #bdPlanHistory, #rehabStart details.card, #jointsRoot > details.card)[open] { position: fixed; inset: 0; z-index: 21; margin: 0; padding: 0 max(16px, calc((100vw - 460px) / 2 + 16px)) calc(206px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch; background: var(--ink) !important; border: 0 !important; border-radius: 0; box-shadow: none !important; max-width: none; animation: page-in .22s ease-out; }
+html[data-pages] :is(.screen details.fold-more, .screen .fold-body > details.card, #progress > details.card, #progress details.me-sec, #progress .me-sec-body > details.card, #bdAll, #bdTrends, #bdPlanHistory, #rehabStart details.card, #jointsRoot > details.card)[open] > summary { position: sticky; top: 0; z-index: 6; margin: 0 -16px 10px; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px; min-height: 56px; background: var(--ink); font: 700 1.2rem/1.25 var(--f-display); }
+html[data-pages] :is(.screen details.fold-more, .screen .fold-body > details.card, #progress > details.card, #progress details.me-sec, #progress .me-sec-body > details.card, #bdAll, #bdTrends, #bdPlanHistory, #rehabStart details.card, #jointsRoot > details.card)[open] > summary .fold-n { display: none; }
+html[data-pages] :is(.screen details.fold-more, .screen .fold-body > details.card, #progress > details.card, #progress details.me-sec, #progress .me-sec-body > details.card, #bdAll, #bdTrends, #bdPlanHistory, #rehabStart details.card, #jointsRoot > details.card)[open] > summary::after { content: "\2715"; font: 600 1rem/1 var(--f-body); color: var(--text); width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); flex: none; }
+html[data-pages] :is(.screen details.fold-more, .screen .fold-body > details.card, #progress > details.card, #progress details.me-sec, #progress .me-sec-body > details.card, #bdAll, #bdTrends, #bdPlanHistory, #rehabStart details.card, #jointsRoot > details.card)[open] > .fold-body { padding: 0; }
+html[data-pages] :is(.screen details.fold-more, .screen .fold-body > details.card, #progress > details.card, #progress details.me-sec, #progress .me-sec-body > details.card, #bdAll, #bdTrends, #bdPlanHistory, #rehabStart details.card, #jointsRoot > details.card)[open] > .fold-body > .card, html[data-pages] :is(.screen details.fold-more, .screen .fold-body > details.card, #progress > details.card, #progress details.me-sec, #progress .me-sec-body > details.card, #bdAll, #bdTrends, #bdPlanHistory, #rehabStart details.card, #jointsRoot > details.card)[open] > .fold-body > .stack > .card { background: var(--surface); border: 1px solid var(--line); }
+html[data-pages]:has(.screen.on :is(details.fold-more, .fold-body > details.card, details.me-sec, #bdAll, #bdTrends, #bdPlanHistory, #rehabStart details.card, #jointsRoot > details.card)[open]) { overflow: hidden; }
+html[data-pages]:has(.screen.on :is(details.fold-more, .fold-body > details.card)[open]) .left-bar { display: none; } /* the day's numbers would sit over the title and cross */
+html[data-pages] #progress details.me-sec[open] > .me-sec-body { padding: 0; }
+@keyframes page-in { from { opacity: 0; transform: translateY(18px); } }
+@media (prefers-reduced-motion: reduce) { html[data-pages] :is(.screen details.fold-more, .screen .fold-body > details.card, #progress > details.card, #progress details.me-sec, #progress .me-sec-body > details.card, #bdAll, #bdTrends, #bdPlanHistory, #rehabStart details.card, #jointsRoot > details.card)[open] { animation: none; } }
+
+/* The rehab page (js/rehab-page.js, QK 28 Dec 2026) */
+.rp-week { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 2px; }
+.rp-week ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 5px; }
+.rp-week li { display: flex; flex-direction: column; align-items: center; gap: 5px; color: var(--muted); font: 600 .72rem/1 var(--f-body); }
+.rp-week i { width: 27px; height: 27px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font: 700 .85rem/1 var(--f-body); }
+.rp-week li.today { color: var(--text); } .rp-week li.today i { border-color: var(--st-accent, var(--z1)); }
+.rp-week li.done i { background: var(--st-accent, var(--z1)); border-color: transparent; color: var(--ink); }
+.rp-week b { font: 700 1.05rem/1.1 var(--f-display); white-space: nowrap; }
+.rp-pages { gap: 10px; }
+#rehabNotes[hidden] { display: none; }
+/* A rehab session fills the screen: one move, one count, one button. */
+.sheet:has(> #rsheetBody > .rsess) { height: 100%; max-height: 100%; border-radius: 0; border: 0; padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+.sheet:has(> #rsheetBody > .rsess) > .grab { display: none; }
+.sheet:has(> #rsheetBody > .rsess) > #rsheetBody, #rsheetBody > .rsess { flex: 1; }
+#rsheetBody > .rsess { display: flex; flex-direction: column; }
+#rsheetBody > .rsess > .rsess-big { margin-block: auto; }
+#rsheetBody > .rsess .rsess-big .num { font-size: 5.5rem; }
+
+/* Nutrition, shorter (QK, 28 Dec 2026): supplements once, a name and one button; a meal maker with one question at a time. */
+html[data-pages] #suppPage:not([open]) { display: none; }
+#suppToday .supp-row { min-height: 48px; align-items: center; }
+#suppToday .supp-row .supp-what > b { align-self: center; }
+#suppToday .supp-row .supp-act { grid-row: 1; }
+.supp-tog { min-width: 116px; min-height: 44px; color: var(--text-2); }
+.supp-tog.on { color: var(--good); border-color: rgba(var(--good-rgb), .5); background: rgba(var(--good-rgb), .1); }
+#suppIdeas .supp { padding: 0 12px; }
+#suppIdeas .supp > summary { min-height: 48px; align-items: center; }
+#suppIdeas .supp[open] { padding-bottom: 12px; }
+#suppIdeas .supp .supp-tick { margin-top: 8px; }
+.meal-empty { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; }
+.meal-empty .ghost { min-height: 44px; flex: 1 1 0; }
+.plan-q { gap: 14px; }
+.plan-q h2:focus { outline: none; }
+.plan-q .mchip { min-height: 48px; padding: 0 16px; }
+.plan-nav { display: flex; gap: 10px; margin-top: 8px; }
+.plan-nav > * { flex: 1; min-height: 48px; }
+.plan-now-btn { min-height: 44px; align-self: center; }
+#suppPage .supp-top { align-items: center; }
+#suppPage .supp-top .linkbtn { align-self: center; min-height: 44px; }
+#suppPage .supp.mine { padding: 2px 12px 8px; gap: 0; }
+#food .plan-nav .cta, #food .plan-nav .cta:hover { background: var(--cta); color: var(--on-cta); border-color: transparent; }
+#foodIdeas .pnudge { margin: 0; }
+#foodPlanCard .card-head > b { display: none; } #foodPlanCard .card-head { justify-content: flex-end; } /* the page is already called My diet plan */
+/* Water in one line with its buttons, the bar under it. */
+.food-daily .water-l { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 12px; }
+.food-daily .water-l .water-top { grid-column: 1; grid-row: 1; flex-direction: column; gap: 0; }
+.food-daily .water-l .water-btns { grid-column: 2; grid-row: 1; flex-wrap: nowrap; gap: 6px; }
+.food-daily .water-l .water-btns .ghost { padding: 0 10px; min-width: 44px; white-space: nowrap; font-size: .8rem; }
+.food-daily .water-l #waterNow { white-space: nowrap; font-size: .8rem; }
+.food-daily .water-l .bar, .food-daily .water-l > .muted { grid-column: 1 / -1; }
+@media (max-width: 359px) { .food-daily .water-l { grid-template-columns: 1fr; } .food-daily .water-l .water-btns { grid-column: 1; grid-row: auto; } }

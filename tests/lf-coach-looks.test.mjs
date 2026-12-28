@@ -4,7 +4,6 @@
 import fs from 'node:fs';
 import { calendarHTML } from '../js/cycle/overview-ui.js';
 import * as M from '../js/cycle/model.js';
-import { rehabTarget } from '../js/studio-health.js';
 let n = 0, bad = 0; const ok = (c, m) => { n++; if (!c) { bad++; console.error('FAIL', m); } };
 const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const css = read('css/styles.css'), sh = read('css/studio-health.css'), st = read('css/studio.css'), ui = read('js/cycle/ui.js'), app = read('js/app.js'), sv = read('js/scoreview.js');
@@ -41,10 +40,9 @@ ok(go.every(l => l.length === 1 && !/\bact\(|repo\.update/.test(l[0])), 'U06: on
 ok(/id="hsCycleBtn" data-go="cycle"[^`]*>Cycle<\/button>/.test(sv), 'U06: a plain word, no date or phase');
 ok(/meta\.cycle \?/.test(sv) && /cycleHomeCard\(S, \{ tracking: !!readFlags\(\)\.cycleTracking \}\)[^\n]*hcShown \? 'on' : 'off'/.test(app), 'U06: same visibility rule as the Cycle card');
 ok(/#hsCycleBtn'\)\.hidden = hide/.test(app), 'U06: "Hide details on Home" takes the link away at once');
-// U06: Rehab. Straight to Start only when Start is the plan's main step.
-const doc = (start, hold = '') => { const plan = { dataset: { hold }, querySelector: q => q === '#rsStart' ? start : null }; return { querySelector: q => q === '#rehabActive' ? plan : null }; };
-const btn = (o = {}) => ({ disabled: false, dataset: {}, classList: { contains: c => c === 'cta' && o.cta !== false }, ...o });
-ok(rehabTarget(doc(btn())).start, 'U06: Start is offered: go to Start');
-for (const [d, why] of [[doc(btn({ disabled: true })), 'disabled'], [doc(btn({ dataset: { demoted: 'ease' } })), 'advice leads'], [doc(btn({ cta: false })), 'a question comes first'], [doc(btn(), 'warning'), 'on hold'], [doc(null), 'no session']])
-  ok(rehabTarget(d).plan && !rehabTarget(d).start, `U06: ${why}: go to the top of the plan`);
+// U06: Rehab. 28 Dec 2026, deliberate (QK: short pages): the readings that sat above the plan are a page of their own, so
+// today's session is at the top and the "Go to today's rehab plan" jump is gone.
+{ const sh = read('js/studio-health.js'), ix = read('index.html');
+  ok(!/rehab-jump/.test(sh) && /#rehabNotesBody/.test(sh), 'U06: the readings are drawn in their own page');
+  ok(ix.indexOf('id="rehabActive"') < ix.indexOf('id="rehabNotes"'), 'U06: the plan comes before the readings'); }
 console.log(bad ? `${bad} of ${n} failed` : `${n} checks passed`); process.exit(bad ? 1 : 0);

@@ -15,10 +15,12 @@ let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(
   const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
   await p.goto('https://shred.local/'); await p.waitForTimeout(500); await finishSignUp(p, { route: 'physical' }); await p.waitForTimeout(500);
   const text = s => p.evaluate(q => document.querySelector(q)?.innerText || '', s);
+  // 28 Dec 2026: the ring moved into "Weight and weekly report" (shorter Nutrition page), so it is read there, opened the way a member opens it.
+  const openWeight = async () => { if (!(await p.evaluate(() => document.querySelector('#foodMore').open))) await p.click('#foodMore > summary'); await p.waitForTimeout(300); };
   const setup = async (weeks) => { await p.evaluate(w => { const S = window.__shred.S, D = 864e5, now = Date.now(); Object.assign(S.profile, { sex: 'male', age: 34, heightCm: 178, weightKg: 84, goal: 'lose', dietGoal: 'lose', dietBreak: null, breakMode: 'auto' });
     S.food = { ...(S.food || {}), weights: [28, 21, 14, 7, 1].map(d => ({ at: now - d * D, kg: 84 + d * 0.06 })), hunger: [{ at: now, level: 2 }], adapt: { goalSeen: 'lose', dietFrom: now - w * 7 * D, cutStart: now - w * 7 * D, lastAt: now } };
     localStorage.setItem('shred_qk_v1', JSON.stringify(S)); }, weeks); await p.reload(); await p.waitForTimeout(900); };
-  await setup(6); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(500);
+  await setup(6); await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(500); await openWeight();
   check('six weeks in: the ring says so and nothing is asked', /Cutting/.test(await text('#phaseRing')) && /Week 7 of 16/.test(await text('#phaseRing')) && !(await text('#phaseCard')), await text('#phaseRing'));
   if (OUT) { await p.locator('#phaseRing').scrollIntoViewIfNeeded(); await p.screenshot({ path: path.join(OUT, 'phase-ring.png') }); }
   await setup(17);
@@ -28,7 +30,7 @@ let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(
   await p.click('.tabs [data-tab=food]'); await p.waitForTimeout(400);
   check('Nutrition shows the same step', /17 weeks of cutting/.test(await text('#phaseCard')), await text('#phaseCard'));
   if (OUT) { await p.locator('#phaseCard').scrollIntoViewIfNeeded(); await p.screenshot({ path: path.join(OUT, 'phase-food.png') }); }
-  await p.click('#phaseCard [data-brk=phaseyes]'); await p.waitForTimeout(500);
+  await p.click('#phaseCard [data-brk=phaseyes]'); await p.waitForTimeout(500); await openWeight();
   check('one tap: food rises, the card goes, the ring says Holding', await k() > before && !(await text('#phaseCard')) && /Holding/.test(await text('#phaseRing')) && /Week 1 of 11/.test(await text('#phaseRing')), `${before} ${await k()} ${await text('#phaseRing')}`);
   check('it fits the phone', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   check('no page errors', !errs.length, errs.slice(0, 2).join(' | '));

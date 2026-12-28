@@ -44,7 +44,7 @@ export function rehabWhere(plan, cond, now = Date.now()) {
 /** Where a symptom can be placed, by plan. Hamstring plans get the three tappable points on the illustration. */
 export function symptomSpots(cond) {
   if (/hamstring/i.test(cond?.id || '')) return [
-    { id: 'upper', label: 'Upper hamstring', x: 43, y: 24 }, { id: 'middle', label: 'Middle hamstring', x: 54, y: 34 }, { id: 'lower', label: 'Lower hamstring, near the knee', x: 68, y: 48 },
+    { id: 'upper', label: 'Upper hamstring', x: 43, y: 24 }, { id: 'middle', label: 'Middle hamstring', x: 54, y: 36.5 }, { id: 'lower', label: 'Lower hamstring, near the knee', x: 68, y: 48 },
   ];
   const by = {
     Knee: ['Front of the knee', 'Inner side of the knee', 'Outer side of the knee', 'Back of the knee'],

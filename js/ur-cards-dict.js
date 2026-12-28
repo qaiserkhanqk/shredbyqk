@@ -4,6 +4,11 @@
 // tests/ur-coverage.test.mjs fails when one of those modules gains a member-facing string that is not here.
 // Translation written with the app, 23 Dec 2026; not yet read by a native-speaking reviewer (see docs/audit/2026-12-22/build2-ease.md).
 export const UR = Object.freeze({
+  // 28 Dec 2026: the Ask Muhammad bar (index.html), the shorter rehab page (js/rehab-page.js) and the meal maker (js/food.js).
+  "Ask Muhammad anything": "محمد سے کچھ بھی پوچھیں",
+  "Symptoms and recordings": "علامات اور ریکارڈنگ",
+  "Already diagnosed by a physio or doctor?": "کیا فزیو یا ڈاکٹر پہلے ہی بتا چکے ہیں کہ مسئلہ کیا ہے؟",
+  "Anything you can't eat?": "کوئی چیز جو آپ نہیں کھا سکتے؟",
   // 27 Dec 2026: blood changes that wait (js/bloods-guards.js, js/bloodsplan.js), the monthly symptom check
   // (js/cycle/symptom-score.js) and the age comparison, which is off (js/brain-ages.js).
   "Pregnant or breastfeeding: blood ranges and needs are different. Take this report to your doctor or midwife before changing food or training.": "حمل یا دودھ پلانے کے دوران خون کی حدود اور ضروریات مختلف ہوتی ہیں۔ کھانا یا ٹریننگ بدلنے سے پہلے یہ رپورٹ اپنے ڈاکٹر یا دائی کو دکھائیں۔",

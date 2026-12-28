@@ -44,11 +44,12 @@ export function studioHealth(id, ctx) {
   const doc = ctx.doc || globalThis.document, sec = doc.getElementById(id === 'health' ? 'longevity' : id); if (!sec) return;
   lastCtx = { ...ctx, doc };
   for (const [lid, href] of [['stHealthCss', 'css/studio-health.css'], ['stGapsCss', 'css/studio-gaps.css']]) if (!doc.getElementById(lid)) { const l = doc.createElement('link'); l.id = lid; l.rel = 'stylesheet'; l.href = href; doc.head.append(l); } // Studio only
-  let box = sec.querySelector(':scope > [data-st-health]');
+  const notes = id === 'rehab' ? sec.querySelector('#rehabNotesBody') : null; // 28 Dec 2026: rehab's readings are a page of their own
+  let box = (notes || sec).querySelector(':scope > [data-st-health]');
   if (!box) {
     box = doc.createElement('div'); box.className = 'st-health'; box.dataset.stHealth = id;
     const head = sec.querySelector(':scope > .page-head, :scope > .scene-hero');
-    if (head) head.after(box); else sec.prepend(box);
+    if (notes) notes.append(box); else if (head) head.after(box); else sec.prepend(box);
     // However the screen is left (tab, Back, a link, a lock), its 4D views stop as soon as it is no longer shown.
     if (globalThis.MutationObserver) new MutationObserver(() => { if (!sec.classList.contains('on')) clearPlayers(box, true); }).observe(sec, { attributes: true, attributeFilter: ['class'] });
   }
@@ -81,25 +82,9 @@ const clearPlayers = (box, sweep) => {
 };
 
 /* ======================= Rehab (§07) ======================= */
-// 26 Dec 2026 (audit U06): straight to today's Start when the plan below offers one as its main step. On a hold, a stop
-// or a question that comes first, it goes to the top of the plan instead, so the notice there is read before anything.
-export function rehabTarget(doc) {
-  const plan = doc.querySelector('#rehabActive'), start = plan?.querySelector('#rsStart');
-  const free = start && !start.disabled && !start.dataset.demoted && start.classList.contains('cta') && !plan.dataset.hold;
-  return { plan, start: free ? start : null };
-}
-function rehabJump(box, ctx) {
-  const { plan, start } = rehabTarget(ctx.doc); if (!plan) return;
-  plan.querySelector('[data-st=rehab-top]')?.remove();
-  const back = ctx.doc.createElement('button'); back.type = 'button'; back.className = 'linkbtn'; back.dataset.st = 'rehab-top'; back.style.minHeight = '44px'; back.textContent = 'Back to the top';
-  back.onclick = () => { ctx.doc.defaultView?.scrollTo(0, 0); box.querySelector('[data-st=rehab-jump]')?.focus({ preventScroll: true }); };
-  if (start) { (start.closest('.card') || start.parentElement).append(back); start.scrollIntoView({ block: 'center' }); start.focus({ preventScroll: true }); return; }
-  if (plan.firstElementChild) plan.firstElementChild.after(back); else plan.append(back); // the notice itself stays first
-  plan.scrollIntoView({ block: 'start' }); back.focus({ preventScroll: true });
-}
 function rehabPage(box, ctx, again) {
   clearPlayers(box);
-  const p = ctx.S.rehab?.active, cond = p && COND[p.cond];
+  const p = ctx.S.rehab?.active, cond = p && COND[p.cond], host = box.closest('#rehabNotes'); if (host) host.hidden = !(p && cond);
   if (!p || !cond) {
     box.innerHTML = ''; // the page's own first line says it: a safety check, a few questions, then the plan
     return wire(box, ctx);
@@ -116,7 +101,6 @@ function rehabPage(box, ctx, again) {
   const mirror = p.injured === 'L' ? ' st-mirror' : '';
   const pins = leg && spots[0]?.x != null ? spots.map(s => `<button type="button" class="st-pin" style="left:${s.x}%;top:${s.y}%" data-spot="${s.id}" aria-label="Log a symptom: ${esc(s.label)}"><span></span></button>`).join('') : '';
   box.innerHTML = `
-  <button type="button" class="st-ghost st-jump" data-st="rehab-jump">Go to today's rehab plan</button>
   <div class="st-rehab-hero${leg ? '' : ' st-noimg'}" data-st="rehab-hero">
     ${leg ? `<div class="st-leg"><img class="st-hero-img${mirror}" src="${IMG.leg}" alt="" decoding="async"><span class="st-tag">Illustration, not your leg</span>${pins}</div>` : ''}
     <div class="st-hero-copy">
@@ -139,11 +123,10 @@ function rehabPage(box, ctx, again) {
   </div>
   <section class="st-card" data-st="my-movement"><h3 class="st-h3">My movement</h3>${movementHTML(p, R)}</section>
   ${sy.length ? `<section class="st-card" data-st="symptom-list"><h3 class="st-h3">Your symptom notes</h3><ul class="st-list">${sy.slice(-5).map((s, k) => { const i = sy.length - Math.min(5, sy.length) + k; return `<li><span>${esc(D.rehabWhere({ injured: s.side }, cond).side || '')} · ${esc(s.label)} · pain ${s.pain}/10 · soreness ${s.soreness}/10 · ${esc(s.context)} · ${esc(fmtAt(s.at))}${s.edited ? ' · corrected' : ''}</span><button type="button" class="st-chip" data-fix="${i}">Correct</button></li>`; }).reverse().join('')}</ul></section>` : ''}
-  <p class="st-note">This page shows your plan; it cannot move you to the next phase. Phase changes happen on the plan below, by its own rules.</p>`;
+  <p class="st-note">This page shows your plan; it cannot move you to the next phase. Phase changes happen on your plan, by its own rules.</p>`;
   wire(box, ctx);
   const $ = s => box.querySelector(s);
   $('[data-st=log-symptom]').onclick = () => openForm({});
-  $('[data-st=rehab-jump]').onclick = () => rehabJump(box, ctx);
   box.querySelectorAll('[data-spot]').forEach(b => { b.onclick = () => openForm({ spot: b.dataset.spot }); });
   box.querySelectorAll('[data-fix]').forEach(b => { b.onclick = () => { const i = +b.dataset.fix, s = sy[i]; openForm({ ...s, fix: i }); }; });
   box.querySelectorAll('[data-retake]').forEach(b => { b.onclick = () => { ctx.tab('gait'); ctx.doc.querySelector('[data-test=sls]')?.click(); }; });
@@ -170,7 +153,7 @@ function rehabPage(box, ctx, again) {
       f.innerHTML = `<div class="st-card st-form" role="group" aria-label="Log a symptom">
         <p class="st-note">A note of what you feel, not a medical finding. It does not change your plan.</p>
         ${review && ok.ok ? `<p data-st="review"><b>Check before saving:</b> ${esc(v.side === 'L' ? 'Left' : 'Right')} · ${esc(D.symptomSpots(cond).find(s => s.id === v.spot)?.label)} · pain ${v.pain}/10 · soreness ${v.soreness}/10 · ${esc(v.context)} · ${esc(v.time)}</p>
-          ${v.pain > (p.painLimit ?? cond.painLimit ?? 3) ? `<p class="st-warn" role="alert">This is above your plan's pain limit of ${p.painLimit ?? cond.painLimit}/10. Ease off today and use today's check-in on the plan below, which decides what changes. If the pain is severe, came on suddenly, or you can't put weight on the leg, get help now.</p><button type="button" class="st-ghost" data-stgo="help">Help now</button>` : ''}
+          ${v.pain > (p.painLimit ?? cond.painLimit ?? 3) ? `<p class="st-warn" role="alert">This is above your plan's pain limit of ${p.painLimit ?? cond.painLimit}/10. Ease off today and use today's check-in on your plan, which decides what changes. If the pain is severe, came on suddenly, or you can't put weight on the leg, get help now.</p><button type="button" class="st-ghost" data-stgo="help">Help now</button>` : ''}
           <div class="st-actions"><button type="button" class="st-cta" data-act="save">Save</button><button type="button" class="st-ghost" data-act="change">Change</button></div>` : `
         <fieldset><legend>Side</legend>${chips('side', [{ v: 'L', l: 'Left' }, { v: 'R', l: 'Right' }], v.side)}</fieldset>
         <fieldset><legend>Where</legend>${chips('spot', D.symptomSpots(cond).map(s => ({ v: s.id, l: s.label })), v.spot)}</fieldset>

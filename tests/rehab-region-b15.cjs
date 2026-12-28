@@ -24,7 +24,7 @@ const TZ = process.env.TZ || 'Asia/Dubai', DAY = 864e5;
     const go = id => p.evaluate(i => window.__shred.tab(i), id);
     const text = sel => p.$eval(sel, e => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => null);
     const has = sel => p.evaluate(s => !!document.querySelector(`#rehab [data-st-health] ${s}`), sel);
-    const rehab = async () => { await go('train'); await p.waitForTimeout(250); await go('rehab'); await p.waitForSelector('#rehab [data-st-health] [data-st=rehab-title]', { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(300); };
+    const rehab = async () => { await go('train'); await p.waitForTimeout(250); await go('rehab'); await p.waitForSelector('#rehab [data-st-health] [data-st=rehab-title]', { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(300); if (!(await p.evaluate(() => document.querySelector('#rehabNotes').open))) { await p.click('#rehabNotes > summary'); await p.waitForTimeout(200); } }; // 28 Dec 2026, deliberate (QK: short pages): the readings are a page of their own
     const plan = (cond, side, extra) => p.evaluate(([cond, side, extra, DAY]) => {
       const S = window.__shred.S, now = Date.now(); S.rehab ||= { history: [] }; S.rehab.history ||= [];
       if (S.rehab.active) S.rehab.history.push({ ...S.rehab.active, endedAt: now });
