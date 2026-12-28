@@ -386,6 +386,11 @@ export const URGENT_RECENT_DAYS = 14; // [J] engineering line for the wording on
 const dateWord = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 export function safetyAlerts(log = [], sex, ctx = {}, now = Date.now()) {
   const xs = (Array.isArray(log) ? log : []).filter(e => isLive(e) && validEntry(e) && !isFuture(e, now)), held = new Set(conflictsIn(xs, now).flatMap(c => c.entries)), out = [];
+  // 29 Dec 2026 (independent checks): "newer" is never read from the stored moment alone. An edit in an older version stored a
+  // result at midday, and a stored moment falls on another day once the phone changes time zone. The day and time the lab
+  // printed must agree; where they do not, the urgent result stays urgent.
+  const dayOf = e => e.drawDate || dayKey(e.at), printed = e => (e.drawDate && e.drawTime ? `${e.drawDate}T${e.drawTime}` : '');
+  const later = (a, b) => a.at > b.at && (dayOf(a) !== dayOf(b) || !!(a.drawTime && b.drawTime)) && (!printed(a) || !printed(b) || printed(a) > printed(b));
   const latest = new Map(); // the newest confirmed, unconflicted result of each marker
   for (const e of xs) if (isConfirmed(e) && !held.has(e) && (!latest.has(e.id) || latest.get(e.id).at < e.at)) latest.set(e.id, e);
   for (const e of xs) {
@@ -399,7 +404,7 @@ export function safetyAlerts(log = [], sex, ctx = {}, now = Date.now()) {
     const last = latest.get(e.id);
     // 28 Dec 2026 (independent check): a sample with no printed time is stored at midday. On one day, "newer" is known only
     // when both times were printed; otherwise the urgent result stays urgent.
-    if (last && last !== e && last.at > e.at && (dayKey(last.at) !== dayKey(e.at) || (last.drawTime && e.drawTime))) {
+    if (last && last !== e && later(last, e)) {
       const lv = assess(last, sex, ctx).level;
       out.push({ kind: 'history', reason: 'newer-result', entry: e, marker: m, newer: last, newerLevel: lv,
         text: `An earlier ${m.name} result, from ${dateWord(e.at)}, was far outside the usual range. A newer result from ${dateWord(last.at)} is saved, so this one is kept as history, not as today's result. Keep both reports for your doctor.` });

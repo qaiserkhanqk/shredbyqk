@@ -130,7 +130,8 @@ check('corrected later: Day B is complete and now counts (2 complete days)', c5?
 // NOW above (19 Dec 2026), these days would have left that window in February 2027 and the checks would have failed.
 const atReal = (daysAgo, h = 13) => { const d = new Date(Date.now() - daysAgo * D); d.setHours(h, 0, 0, 0); return d.getTime(); };
 const old12 = key(atReal(12));
-const S6 = { profile: prof, sessions: [], food: { log: [...mkLog(), { id: 'h1', at: atReal(12, 13), ref, meal: 'Lunch', name: 'Pulao', kcal: 700, protein: 25 }], water: {}, steps: {} } };
+// 29 Dec 2026: on this date "12 days back" is 17 December, a day mkLog() already fills, so its food is left out of that one day.
+const S6 = { profile: prof, sessions: [], food: { log: [...mkLog().filter(e => key(e.at) !== old12), { id: 'h1', at: atReal(12, 13), ref, meal: 'Lunch', name: 'Pulao', kcal: 700, protein: 25 }], water: {}, steps: {} } };
 const sent6 = [];
 const cloud6 = { uid: 'u1', upsert: async (t, rows) => { if (t === 'food_days') sent6.push(rows); }, updateMe: async () => {} };
 await pushAll(cloud6, S6, {});

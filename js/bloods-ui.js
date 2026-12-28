@@ -470,7 +470,7 @@ function onClick(e) {
   const es = e.target.closest('[data-lgesave]');
   if (es) {
     const old = B.liveResult(st.bloods, es.dataset.lgesave); if (!old) { editing = null; return renderBloods(); } // changed in another window: draw what is there now
-    const id = old.id, at = $('#lgeDate').value ? new Date($('#lgeDate').value + 'T12:00').getTime() : old.at;
+    const id = old.id, on = $('#lgeDate').value, at = on && on !== B.dayKey(old.at) ? new Date(on + 'T12:00').getTime() : old.at; // the same day keeps the sample's own time
     const r = B.readResult({ id, value: $('#lgeVal').value, unit: old.unit, at });
     $('#lgeErr').hidden = r.ok; $('#lgeErr').textContent = r.error || ''; if (!r.ok) return;
     // 22 Dec 2026 (one-phone brief §3): a correction never rewrites the record. The old value stays as history
