@@ -8,6 +8,8 @@ const code = f => fs.readFileSync('js/' + f + '.js', 'utf8');
 const host = code('app');
 // 28 Dec 2026: nextLoadPlan also asks the joint-pain rule (js/jointflag.js, 27 Dec). Without it here the real code refused every offer.
 const jointKg = host.split('\n').find(l => l.startsWith('const jointKg = ')); assert.ok(jointKg, 'jointKg in js/app.js');
+// 28 Dec 2026 (346, first weights): nextLoadPlan reads the lift through liftOf, which gives the split squat and the twist their own step.
+const liftOf = host.slice(host.indexOf('function liftOf(k) {')).split(/\n}\n/)[0] + '\n}'; assert.ok(/^function liftOf/.test(liftOf), 'liftOf in js/app.js');
 const helpers = host.slice(host.indexOf('function latestCalibration'), host.indexOf("$('#rirSeg').onclick"));
 const inline = f => code(f).replace(/^import .*;$/gm, '').replace(/^export /gm,'');
 (async () => {
@@ -30,6 +32,8 @@ const inline = f => code(f).replace(/^import .*;$/gm, '').replace(/^export /gm,'
       const memory={returningAreas:()=>[]}, adjustKg=(k,kg)=>({kg}),persist=()=>{},toast=()=>{};
       const JF={holds:()=>window.held!=null,heldKg:()=>window.held??null};
       ${jointKg}
+      const SW={SPLIT:{id:'split'}}, FIRST_LIFTS={TWIST:{id:'twist'}};
+      ${liftOf}
       ${helpers}
       window.begin = () => {
         window.recover=false;

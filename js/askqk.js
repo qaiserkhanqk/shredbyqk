@@ -116,7 +116,7 @@ function resultAnswer(S, e) {
   const m = marker(e.id);
   if (!validEntry(e)) return { rec, calc, missing: ['This saved result can\'t be read: check its number and unit against your report and edit it.'], research: [], back: 'bloods' };
   const v = shown(e), r = rangeFor(e, S.profile?.sex), a = assess(e, S.profile?.sex);
-  rec.push({ text: `${m.name}: ${e.qualifier || ''}${v.value} ${v.unit}.`, at: e.at, date: dateOf(e.at), source: e.reviewed ? 'Reviewed by a clinician' : e.confirmed === false ? 'Not yet confirmed by you' : 'Confirmed by you' });
+  rec.push({ text: `${m.name}: ${e.qualifier || ''}${v.value} ${v.unit}.`, at: e.at, date: dateOf(e.at), source: e.reviewed ? 'Reviewed by a clinician' : e.confirmed === false ? 'Not yet confirmed by you' : e.auto ? 'Read from your report by the app' : 'Confirmed by you' });
   if (r.source === 'lab') calc.push(`Your lab printed a range on the report. QK compares the number with that range only${labText(m, r, v.unit)}: ${a.text}`);
   else if (r.source === 'typical') { calc.push(`Your report's range was not saved, so the app compares it with a typical adult range: ${a.text}`); missing.push('Add the range printed on your report: your lab\'s own range is the one to use.'); }
   else missing.push('No range is saved for this result, so QK does not compare it with one.');

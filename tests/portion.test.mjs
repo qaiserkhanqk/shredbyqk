@@ -1,6 +1,6 @@
 // Portion arithmetic (js/portion.js), QK final brief §6, 19 Dec 2026: "one serving × 'A quarter' becomes 0.5".
 // Run: node tests/portion.test.mjs
-import { applyShare, stepServings, scaleGrams, shareFraction, SERVING_MIN } from '../js/portion.js';
+import { applyShare, stepServings, typedServings, scaleGrams, shareFraction, SERVING_MIN } from '../js/portion.js';
 import * as N from '../js/nutrition.js';
 let fails = 0, n = 0;
 const check = (name, ok, detail = '') => { n++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail !== '' ? '  — ' + JSON.stringify(detail) : ''}`); if (!ok) fails++; };
@@ -54,6 +54,10 @@ check('grams follow the servings and return exactly', scaleGrams(scaleGrams(100,
   check('label for 0.25: "¼ katori"', /^¼ katori/.test(N.serveLabel(N.DISH.chicken_karahi, 0.25)), N.serveLabel(N.DISH.chicken_karahi, 0.25));
   const two = N.estimate(ref, { servings: 2, style: 'home' });
   check('two portions = twice one portion', Math.abs(two.kcal - 2 * one.kcal) < 1e-9); }
+
+// A typed amount (28 Dec 2026).
+for (const [text, unit, want] of [['3', 1, 3], ['1.3', 1, 1.25], ['1,5', 1, 1.5], [' 2 ', 1, 2], ['٢', 1, 2], ['۱٫۵', 1, 1.5], ['.5', 1, 0.5], ['0.1', 1, 0.25], ['99', 1, 20], ['2', 1.5, 3], ['', 1, null], ['0', 1, null], ['-2', 1, null], ['abc', 1, null], ['1e3', 1, null], [null, 1, null]])
+  check(`typed ${JSON.stringify(text)} (unit ${unit}) = ${want}`, typedServings(text, unit) === want, typedServings(text, unit));
 
 console.log(`\n${n - fails} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

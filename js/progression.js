@@ -51,6 +51,15 @@ const GRAIN = { kg: { bar: 2.5, other: 0.5 }, lb: { bar: 5, other: 2.5 } };
 const MICRO = { kg: { 'big-lower': 2.5, 'big-upper': 1, grain: 1 }, lb: { 'big-lower': 5, 'big-upper': 2.5, grain: 2.5 } };
 // One ordinary step up may not be more than this share of the last load for an experienced adult [J] (nextFor, last check).
 export const STEP_CAP = 0.25;
+// The dumbbell versions a beginner starts on (js/beginnerstart.js). The next dumbbell up from 4 kg is 25% more, so the 10%
+// line keeps them on it for good (28 Dec 2026). An ADULT beginner goes up one dumbbell (1 kg, or 2 kg from 10 kg) after every
+// set reached the top of the range on two sessions running, or once with 4 or more reps left. Never above STEP_CAP. [J]
+// ON since 28 Dec 2026, QK: "yes, let beginners go up one dumbbell at a time". An exception to the beginners' 10% line for
+// these lifts only (Digital Twin brief 13, tests/tw-loading.test.mjs); under-18s keep the 10% line everywhere.
+// o.ease must be exactly true: the app gives it only with no pain, hold, rehab, pregnancy or restricted day (app.js mayAdd).
+export const EASE = { on: true };
+export const EASE_IN = Object.freeze(['gobletSquat', 'dbBench', 'inclinePress', 'dbShoulderPress', 'dbRow', 'xStiffLeggedDumbbellDeadlift']);
+const nextBell = (kg, unit) => { const u = toUnit(kg, unit); return fromUnit(u + (unit === 'lb' ? (u < 22 ? 2.5 : 5) : u < 10 ? 1 : 2), unit); };
 export const stepKg = (cls, unit = 'kg', micro = false) => fromUnit((micro && MICRO[unit][cls]) || STEP[unit][cls] || STEP[unit].mid, unit);
 export function roundLoad(kg, cls, unit = 'kg', micro = false) {
   const g = micro && cls?.startsWith('big') ? MICRO[unit].grain : GRAIN[unit][cls?.startsWith('big') ? 'bar' : 'other'];
@@ -241,6 +250,11 @@ export function nextFor(item, sets, o = {}) {
   const ref = o.youth ? j.kg : waveRef, strict = !!(o.youth || o.beginner), capPct = strict ? 0.1 : STEP_CAP;
   const sameKg = ref === j.kg ? j.kg : floorLoad(ref, cls, unit, o.micro); // never above the comparable last load
   const over = x => x > ref && (x - ref) / ref > capPct + 1e-9;
+  const easeIn = () => {
+    if (!EASE.on || o.ease !== true || !o.beginner || o.youth || day || action !== 'add' || !EASE_IN.includes(item.id) || (nextBell(ref, unit) - ref) / ref > STEP_CAP + 1e-9) return false;
+    const hi = sc?.hi ?? R?.hi, done = d => d && d.worst >= hi && d.cleanOk && !d.grind && Math.abs(d.kg - j.kg) < 0.01, prev = days[days.length - 2];
+    return hi > 0 && done(j) && (left >= 4 || done(prev && judge(prev, { reps: prev[0].target })));
+  };
   if (ref > 0 && over(kg) && (strict || action === 'add')) {
     const who = o.youth ? 'Under 18: ' : o.beginner ? 'New to lifting: ' : '', pc = Math.round(capPct * 100), big = cls.startsWith('big'), lim = ref * (1 + capPct);
     // Candidates, in order. Each must be heavier than the reference and inside the cap AFTER its own rounding.
@@ -256,6 +270,8 @@ export function nextFor(item, sets, o = {}) {
       kg = pick[1]; base = day ? kg / WAVE[day].f : kg;
       why = pick[0] === 'plain' ? `Up to ${fmtW(kg, unit)}: never more than ${pc}% heavier than last time.${big ? '' : ` If you don't have that weight, stay at ${fmtW(sameKg, unit)} and add a rep.`}`
         : `${who}${who ? 'a' : 'A'} small jump to ${fmtW(kg, unit)}${big ? ' (micro plates)' : ''}, never more than ${pc}% at a time.`;
+    } else if (easeIn()) {
+      kg = nextBell(ref, unit); base = kg; action = 'add'; why = `Every set reached the top. Next dumbbell up: ${fmtW(kg, unit)}.`;
     } else {
       kg = sameKg; base = day ? kg / WAVE[day].f : kg; action = 'reps';
       const top = sc ? sc.hi : dbl ? R.hi : null; // stay inside the permitted rep range when there is one

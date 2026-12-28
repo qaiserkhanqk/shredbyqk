@@ -32,7 +32,10 @@ const field = []; // per file: expected / correct / wrong / omitted / held for r
     const bloods = async (pg = p) => { await pg.evaluate(() => window.__shred.tab('bloods')); await pg.waitForSelector('#lgBloods #bdHead', { timeout: 15000 }); await pg.waitForTimeout(300); };
     const home = async (pg = p) => { await pg.goto('https://shred.local/'); await pg.waitForTimeout(700); };
     const openAdd = async () => { if (!(await p.isVisible('#bdAdd'))) await tap('[data-bdup]'); };
-    const upload = async (f, input = '#bdPdf') => { await openAdd(); await p.setInputFiles(input, f); await p.waitForSelector('#lgReview', { timeout: 15000 }); await p.waitForTimeout(500); };
+    const upload = async (f, input = '#bdPdf') => { await clearToast(); await p.evaluate(() => document.querySelector('#biSaved')?.remove()); await openAdd(); await p.setInputFiles(input, f); await p.waitForFunction(() => document.querySelector('#lgReview, #biSaved') || /Already saved/.test(document.querySelector('#toast')?.textContent || ''), null, { timeout: 15000 }); await p.waitForTimeout(500); };
+    // 28 Dec 2026 (QK: "Just upload it and then it should be done"): a clear report saves itself, so what was read is checked on the saved results.
+    const savedRows = day => p.evaluate(async ([k, day]) => { const B = await import('/js/bloods.js'); return (JSON.parse(localStorage.getItem(k) || '{}').longevity?.bloods || []).filter(e => B.isLive(e) && B.dayKey(e.at) === day).map(e => ({ name: B.marker(e.id).name, shown: `${e.value} ${e.unit}`, snip: e.src?.line || '', mark: e.src?.raw || '', auto: e.auto === true, confirmed: e.confirmed, time: e.drawTime, column: e.src?.column, previous: e.src?.printedPrevious })); }, [K, day]);
+    const clearToast = () => p.evaluate(() => { const t = document.querySelector('#toast'); if (t) t.textContent = ''; });
     const rowsOnScreen = () => p.$$eval('#lgReview .bi-row', els => els.map(el => ({ name: el.querySelector('b')?.textContent || '', shown: (el.querySelector('.data')?.textContent || '').replace(/\s+/g, ' ').trim(), snip: (el.querySelector('.bi-snip')?.textContent || '').replace(/\s+/g, ' ').trim(), mark: el.querySelector('.bi-snip mark')?.textContent || '', ticked: !!el.querySelector('input[data-lgkeep]')?.checked })));
     const usable = () => p.evaluate(async k => { const B = await import('/js/bloods.js'); const S = JSON.parse(localStorage.getItem(k) || '{}'); return B.usableLog(S.longevity?.bloods || []).map(e => ({ id: e.id, value: e.value, unit: e.unit, day: B.dayKey(e.at), draw: e.draw })); }, K);
     const hb = async () => (await usable()).filter(e => e.id === 'hba1c').sort((a, b) => (a.day < b.day ? -1 : 1)).map(e => [e.day, e.value]);
@@ -45,7 +48,7 @@ const field = []; // per file: expected / correct / wrong / omitted / held for r
       const by = Object.fromEntries(rows.map(r => [r.name.toLowerCase(), r])), ids = Object.entries(want.rows);
       const nameOf = { hba1c: /hba1c/i, glucose: /glucose/i, chol: /total cholesterol/i, ldl: /^ldl/i, hdl: /^hdl/i, tg: /triglyc/i, ferritin: /ferritin/i, k: /potassium/i };
       let correct = 0, wrong = 0, omitted = 0; const bad = [];
-      for (const [id, [v]] of ids) { const r = rows.find(x => nameOf[id].test(x.name)); if (!r) { omitted++; bad.push(id + ': missing'); } else if (r.shown.split(' ')[0] === v && r.mark === v) correct++; else { wrong++; bad.push(`${id}: ${r.shown} (mark ${r.mark})`); } }
+      for (const [id, [v]] of ids) { const r = rows.find(x => nameOf[id].test(x.name)); if (!r) { omitted++; bad.push(id + ': missing'); } else if (r.shown.split(' ')[0] === String(+v) && r.mark === v) correct++; else { wrong++; bad.push(`${id}: ${r.shown} (mark ${r.mark})`); } }
       field.push({ file: key, expected: ids.length, correct, wrong, omitted, heldForReview: heldNames.length, held: heldNames }); return { correct, wrong, omitted, bad, by };
     };
 
@@ -55,17 +58,14 @@ const field = []; // per file: expected / correct / wrong / omitted / held for r
 
     /* ---------- First-time member: a routine lab PDF already in Files ---------- */
     check('no report yet: nothing is shown as a result, and there is no "since last visit" card', /No results yet/.test(await text('#bdHead')) && !(await p.$('#bdSince')));
-    const homeBefore = await homeText(), before = await liveState();
     await upload(file('visit-2026-09-10.pdf'));
-    let rows = await rowsOnScreen(), t = tally('visit-2026-09-10.pdf (selectable PDF)', EXP['visit-2026-09-10'], rows);
-    check('September PDF: all 7 values drafted as printed, each beside its own printed line', t.correct === 7 && !t.wrong && !t.omitted && rows.every(r => r.snip.includes(r.mark)), t.bad);
-    check('September PDF: sample date and time read from the page; name matches, so no extra tick', (await p.inputValue('#lgbRDate')) === '2026-09-10' && (await p.inputValue('[data-bitime="0"]')) === '08:10' && /Matches your name/.test(await text('#biMember')));
-    check('September PDF: the result in words is kept as its line, not scored', /Urine Ketones Negative/.test(await text('#biOther')));
-    check('step 1: nothing is ticked, and Save is off', rows.every(r => !r.ticked) && await p.isDisabled('[data-lgbkeep]'));
-    { const now = await liveState(); check('step 1: before she confirms, nothing live has changed (results, plan, scores, coach feed)', now === before, (() => { const a = JSON.parse(before), b2 = JSON.parse(now); return Object.keys({ ...a, ...b2 }).filter(k => JSON.stringify(a[k]) !== JSON.stringify(b2[k])).map(k => k + ': ' + JSON.stringify(b2[k]).slice(0, 160)); })()); }
-    check('step 1: before she confirms, Home reads the same', (await homeText()) === homeBefore);
-    await shot('17-4a-first-report-check-each-line', '#lgReview');
-    await tap('[data-lgball]'); await tap('[data-lgbkeep]');
+    let rows = await savedRows('2026-09-10'), t = tally('visit-2026-09-10.pdf (selectable PDF)', EXP['visit-2026-09-10'], rows);
+    check('September PDF: all 7 values saved as printed, each with its own printed line, and nothing asked', t.correct === 7 && !t.wrong && !t.omitted && rows.length === 7 && rows.every(r => r.snip.includes(r.mark)) && !(await p.$('#lgReview')), t.bad);
+    check('September PDF: marked as read by the app, never as confirmed by her', rows.every(r => r.auto && r.confirmed === undefined), rows[0]);
+    check('September PDF: sample date and time read from the page', rows.every(r => r.time === '08:10'), rows.map(r => r.time));
+    check('September PDF: the result in words is kept as its line, not scored', ((await read()).longevity.otherRows || []).some(o => /Urine Ketones Negative/.test(o.line)), (await read()).longevity.otherRows);
+    check('September PDF: one line says how many were saved, with Undo', /7 results saved/.test(await text('#biSaved')) && await p.isVisible('[data-biundo]'), await text('#biSaved'));
+    await shot('17-4a-first-report-saved', '#bdHead');
     check('September saved: one draw, HbA1c 6.3', JSON.stringify(await hb()) === '[["2026-09-10",6.3]]', await hb());
     const s1 = await text('#bdSince');
     check('first visit: says it is the first report and compares nothing', /first report/i.test(s1) && /nothing to compare/i.test(s1) && !(await p.$('#bdChanges')), s1.slice(0, 200));
@@ -73,16 +73,11 @@ const field = []; // per file: expected / correct / wrong / omitted / held for r
     await shot('18-4a-first-visit', '#bdSince');
 
     /* ---------- Returning member: the December report, with a Previous column ---------- */
-    const mid = await liveState();
     await upload(file('visit-2026-12-10.pdf'));
-    rows = await rowsOnScreen(); t = tally('visit-2026-12-10.pdf (selectable PDF, Current | Previous table)', EXP['visit-2026-12-10'], rows);
-    check('December PDF: all 7 current values drafted (never the Previous column)', t.correct === 7 && !t.wrong && !t.omitted, t.bad);
-    const rv = await text('#lgReview');
-    check('December PDF: the table heading and the column read are shown beside each value', (await p.$$('[data-bicolhead]')).length === 7 && /Test Current Previous Unit Reference/.test(rv) && /Read from the Current column/.test(rv));
-    check('December PDF: the previous value is shown as not saved, because it has no date', (await p.$$('[data-biprev]')).length === 7 && /prints 6\.3\. It has no date on this report, so it is not saved/.test(rv));
-    check('step 1 again: nothing live changed before she confirms', (await liveState()) === mid);
-    await shot('19-4a-december-column-heading', '#lgReview');
-    await tap('[data-lgball]'); await tap('[data-lgbkeep]');
+    rows = await savedRows('2026-12-10'); t = tally('visit-2026-12-10.pdf (selectable PDF, Current | Previous table)', EXP['visit-2026-12-10'], rows);
+    check('December PDF: all 7 current values saved (never the Previous column)', t.correct === 7 && !t.wrong && !t.omitted && rows.length === 7, t.bad);
+    check('December PDF: the table heading and the column read are kept with each value', rows.every(r => /Test Current Previous Unit Reference/.test(r.column?.header || '') && /current/i.test(r.column?.name || '')), rows[0]);
+    check('December PDF: the previous value is kept only as printed beside it, never as a result', rows.every(r => r.previous) && rows.some(r => String(r.previous.value) === '6.3'), rows.map(r => r.previous));
     check('step 2: two draws, two HbA1c results', JSON.stringify(await hb()) === '[["2026-09-10",6.3],["2026-12-10",5.7]]' && new Set((await usable()).map(e => e.draw)).size === 2, await hb());
 
     /* ---------- The second visit at a glance ---------- */
@@ -100,7 +95,7 @@ const field = []; // per file: expected / correct / wrong / omitted / held for r
     await tap('[data-bdchange="hba1c"] .bd-pt >> nth=1');
     const src = await text('#bdSource');
     check('where it came from: tapping 5.7 opens its printed line, column heading, date line and page', /HbA1c 5\.7 6\.3 %/.test(src) && /Read from the Current column/.test(src) && /Sample collected on: 10 Dec 2026/.test(src) && /page 1/.test(src), src.slice(0, 400));
-    check('where it came from: says who checked it, and that no clinician reviewed it', /Confirmed by you/.test(src) && /Not reviewed by a clinician/.test(src) && /Original file\s*Not kept/.test(src), src.slice(-260));
+    check('where it came from: says the app read it, and that no clinician reviewed it', /Read by the app/.test(src) && /Not reviewed by a clinician/.test(src) && /Original file\s*Not kept/.test(src), src.slice(-260));
     check('where it came from: the opened source takes focus for a screen reader', await p.evaluate(() => document.activeElement?.id === 'bdSource'));
     await shot('21-4a-source-of-a-number', '#bdSource');
     await tap('[data-bdchange="hba1c"] .bd-pt >> nth=0');
@@ -133,14 +128,11 @@ const field = []; // per file: expected / correct / wrong / omitted / held for r
     /* ---------- Step 2: close, reopen offline, reconnect, import again ---------- */
     await c.setOffline(true); await p.reload(); await p.waitForTimeout(800); await bloods();
     check('offline after reopening: both visits and the comparison are still there', /Down 0\.6 percentage points/.test(await text('[data-bdchange="hba1c"]')) && JSON.stringify(await hb()) === '[["2026-09-10",6.3],["2026-12-10",5.7]]');
-    await upload(file('visit-2026-12-10.pdf', 'Scan_0042 (renamed copy).pdf')); await tap('[data-lgball]');
-    check('offline: the same report under another file name is recognised: "Already saved"', /Already saved/.test(await text('#lgReview')), (await text('#lgReview')).slice(0, 200));
-    await tap('[data-lgbkeep]');
+    await upload(file('visit-2026-12-10.pdf', 'Scan_0042 (renamed copy).pdf'));
+    check('offline: the same report under another file name is recognised: "Already saved"', /Already saved/.test(await text('#toast')) && !(await p.$('#lgReview')), await text('#toast'));
     await c.setOffline(false);
     for (const f of ['both-visits-combined.pdf', 'both-visits-pages-reversed.pdf']) {
-      await upload(file(f)); rows = await rowsOnScreen();
-      check(`${f}: two samples found, each with its own date`, /2 pages, 2 sample dates/.test(await text('#lgReview')) && rows.length === 14, (await text('#lgReview')).slice(0, 160));
-      await tap('[data-lgball]'); await tap('[data-lgbkeep]');
+      await upload(file(f)); check(`${f}: both samples recognised, nothing added`, /Already saved/.test(await text('#toast')) && !(await p.$('#lgReview')), [await text('#toast'), await text('#lgReview')]);
     }
     check('after the renamed copy, the combined file and the reversed file: still exactly two draws and two HbA1c results', JSON.stringify(await hb()) === '[["2026-09-10",6.3],["2026-12-10",5.7]]' && new Set((await usable()).map(e => e.draw)).size === 2 && (await usable()).length === 14, [(await usable()).length, await hb()]);
 
@@ -158,16 +150,15 @@ const field = []; // per file: expected / correct / wrong / omitted / held for r
     // Wiring only, with a STAND-IN reader that returns the lines of the page: proves a phone that has a text reader gets a draft with pages.
     await p.evaluate(lines => { globalThis.TextDetector = class { async detect() { return lines.map((l, i) => ({ rawValue: l, boundingBox: { x: 10, y: 20 + i * 30, width: 400, height: 18 } })); } }; }, ['Patient Name: TEST MEMBER ALPHA', 'Sample collected on: 10 Dec 2026 07:45', 'Test Current Previous Unit Reference', 'HbA1c 5.7 6.3 % 4.0 - 5.6']);
     await upload(file('visit-2026-12-10.scan.pdf'));
-    rows = await rowsOnScreen();
-    check('STAND-IN reader (wiring only): a picture-only PDF becomes a draft to check beside the picture, column heading kept', rows.length === 1 && rows[0].shown.startsWith('5.7') && await p.isVisible('#biPic img') && rows.every(r => !r.ticked), rows);
-    await tap('[data-lgbdrop]'); await p.evaluate(() => { delete globalThis.TextDetector; });
+    check('STAND-IN reader (wiring only): a picture-only PDF is read, and the result it already has is not added twice', /Already saved/.test(await text('#toast')) && (await hb()).length === 2, [await text('#toast'), await text('#lgReview')]);
+    await p.evaluate(() => { delete globalThis.TextDetector; });
 
     /* ---------- Step 3: the corrected December report (5.7 → 5.8) ---------- */
-    await upload(file('visit-2026-12-10-corrected.pdf')); await tap('[data-lgball]');
-    const match = await text('[data-bimatch]');
-    check('corrected report: shown as a possible match naming the date and both values, with two choices', /10 December 2026/.test(match) && /5\.8 %/.test(match) && /5\.7 %/.test(match) && await p.isVisible('[data-bimatchcorr]') && await p.isVisible('[data-bisecond]'), match);
+    await upload(file('visit-2026-12-10-corrected.pdf'));
+    const match = await text('[data-bimatch]'); // 28 Dec 2026: one question with both values, then it saves (QK: no ticking)
+    check('corrected report: one question naming the date and both values, with two choices and nothing to tick', /10 Dec(ember)? 2026/.test(match) && /5\.8 %/.test(match) && /5\.7 %/.test(match) && await p.isVisible('[data-bimatchcorr]') && await p.isVisible('[data-bisecond]') && !(await p.$('[data-lgkeep]')), match);
     await shot('23-4a-corrected-report-possible-match', '[data-bimatch]');
-    await tap('[data-bimatchcorr]'); await tap('[data-lgbkeep]');
+    await tap('[data-bimatchcorr]'); await p.waitForTimeout(500);
     check('step 3: December is now 5.8; September is unchanged', JSON.stringify(await hb()) === '[["2026-09-10",6.3],["2026-12-10",5.8]]', await hb());
     check('step 3: the comparison recalculated: down 0.5 percentage points', /5\.8 %/.test(await text('[data-bdchange="hba1c"]')) && /Down 0\.5 percentage points/.test(await text('[data-bdchange="hba1c"]')), await text('[data-bdchange="hba1c"]'));
     await tap('[data-bdchange="hba1c"] .bd-pt >> nth=1');
@@ -205,11 +196,8 @@ const field = []; // per file: expected / correct / wrong / omitted / held for r
     /* ---------- Step 6: one file, two people ---------- */
     for (const f of ['two-members.pdf', 'two-members-other-first.pdf']) {
       await upload(file(f));
-      const mem = await text('#biMembers'), aside = await text('[data-biaside]'); rows = await rowsOnScreen();
-      check(`${f}: says the file holds two people; hers are listed, the other page is set aside`, /results for 2 people/.test(mem) && /TEST MEMBER ALPHA[^:]*: yours/.test(mem) && /TEST MEMBER BRAVO[^:]*: set aside/.test(mem) && /2 results on page [12] are printed under another name: TEST MEMBER BRAVO/.test(aside), mem + ' | ' + aside);
-      check(`${f}: the other person's values are not shown as rows and cannot be ticked`, rows.length === 7 && !rows.some(r => /7\.9|7\.2|Potassium/.test(r.shown + r.name)) && !/7\.9|7\.2/.test(await text('#lgReview')), rows.map(r => r.shown));
-      if (f === 'two-members.pdf') { await shot('26-4a-two-people-one-file-set-aside', '#lgReview'); tally('two-members.pdf (her page)', { rows: EXP['visit-2026-12-10'].rows }, rows, ['2 results of TEST MEMBER BRAVO set aside (not saved)']); }
-      await tap('[data-lgball]'); await tap('[data-lgbkeep]');
+      check(`${f}: her name matches one of the two, so only her page is saved and nothing is asked`, !(await p.$('#lgReview')) && (await savedRows('2026-12-10')).length === 7, await text('#lgReview'));
+      if (f === 'two-members.pdf') { await shot('26-4a-two-people-one-file', '#bdHead'); tally('two-members.pdf (her page)', { rows: EXP['visit-2026-12-10'].rows }, await savedRows('2026-12-10'), ['2 results of TEST MEMBER BRAVO set aside (not saved)']); }
       const all = await usable(), raw = JSON.stringify((await read()).longevity);
       check(`${f}: only her results are saved; nothing of the other person is in storage, and no urgent alert is raised for her from the other person's potassium`, !all.some(e => e.id === 'k' || e.value === 7.9) && !/BRAVO|7\.9/.test(raw) && !/needs medical attention|Contact a doctor today/i.test(await text('#bdAlerts')), [all.filter(e => e.day === '2026-12-10').length, (await text('#bdAlerts')).slice(0, 80)]);
     }

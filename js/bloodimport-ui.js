@@ -4,13 +4,16 @@
 //   - Choose a PDF: text PDFs are read here (js/pdftext.js). A scanned PDF shows its pages beside the typing form.
 //   - Paste text: copy the text from the photo with the phone's own Live Text or Lens, paste it here.
 //   - Type it in.
-// Nothing is saved until each row is ticked against the report. The photo or PDF is held in memory for this screen only:
+// 28 Dec 2026 (QK: "just upload it and then it should be done"): a scanned, photographed or PDF report saves itself. It
+// stops only for whose report it is, the day, or a value the app is not sure of (js/bloodimport.js saveClear). Pasted
+// text and typed rows still save when they are ticked. The photo or PDF is held in memory for this screen only:
 // it is never stored in the app and never sent anywhere. The checked rows (text) are kept as a draft so closing the app
 // loses nothing (js/bloodimport.js). Report text is untrusted: it is only ever shown escaped.
 import { tooBig } from './import-guard.js';
 import { looksGenetic, GENETIC_TEXT, GENETIC_NEXT } from './blood-upload-guard.js';
 import * as B from './bloods.js';
 import * as I from './bloodimport.js';
+import { testOpen } from './ux-fold.js';
 import { pdfLines, pdfJpegs } from './pdftext.js';
 
 let C = null;           // { S(), persist(), toast(), rerender(), onSaved(), canScan() }
@@ -39,15 +42,69 @@ export const currentDraft = () => { if (!draft && C) draft = I.savedDraft(C.S())
 // read into a draft or kept (js/blood-upload-guard.js).
 const dnaRefused = (lines, name = '') => { if (!looksGenetic(lines || [], { name }).genetic) return false; busy = `${GENETIC_TEXT} ${GENETIC_NEXT}`; C.rerender(); return true; };
 export function startFromLines(lines, { source = 'pdf', pages = 1, pageCount = pages, truncated = false, pageOf = null } = {}) {
+  last = null; partScan = false;
   draft = I.draftFrom(lines, { now: Date.now(), source, pages, pageOf, sex: sex() }); meta = { pageCount, truncated }; editRow = null; problems = []; busy = '';
   keep();
 }
 function startManual(source) { draft = I.emptyDraft({ now: Date.now(), source }); meta = { pageCount: 1, truncated: false }; editRow = null; problems = []; keep(); }
 function close(discard) { if (discard) { draft = null; I.keepDraft(C.S(), null); C.persist(); } dropPics(); busy = ''; pasteOpen = false; problems = []; partScan = false; }
 
+/* ---------- upload once (28 Dec 2026) ---------- */
+let last = null; // the upload just saved: { id, n, at }, for its one line and Undo
+function autoSave() {
+  const S = C.S(), id = draft.id; draft.unread ??= I.unreadOf(draft, { ...meta, partScan });
+  const r = I.saveClear(S, draft, { now: Date.now(), sex: sex() });
+  draft.clash = r.state === 'differs' ? (r.plan?.matches || []).filter(m => m.known && m.different && !m.decided).map(m => ({ ci: m.ci, date: m.date, diffs: m.diffs })) : null;
+  if (r.state === 'differs' && !draft.clash.length) { draft.auto = false; draft.clash = null; keep(); C.rerender(); return; } // nothing one tap can settle: the full check
+  draft.auto = true;
+  if (r.state === 'saved') {
+    last = { id, n: r.n + (last?.id === id ? last.n : 0), at: I.atOf(draft.collections.find(c => c.draw) || {}), unread: draft.unread };
+    if (!last.n) { last = null; C.toast(`Already saved: nothing was added twice.${draft.unread ? ' ' + draft.unread : ''}`); }
+  }
+  const left = r.state === 'owner' || flat().length;
+  if (left) keep(); else { draft = null; close(false); I.keepDraft(S, null); }
+  C.persist(); if (r.state === 'saved') C.onSaved?.();
+  C.rerender(!left); if (left) $('#lgReview')?.scrollIntoView({ block: 'start' }); else ($('#bdAlerts')?.childElementCount ? $('#bdAlerts') : $('#bdHead'))?.scrollIntoView({ block: 'start' }); // a warning is never scrolled past
+}
+/** One line after an upload: how many, which day, and Undo. */
+export function savedHTML() { if (last && !I.importLive(C.S(), last.id)) last = null; /* that sample was deleted: nothing to undo */ return last ? `<div class="row bi-saved" id="biSaved" role="status"><span><b>${last.n} result${last.n === 1 ? '' : 's'} saved</b>${Number.isFinite(last.at) ? ` <span class="muted small">${day(last.at)}</span>` : ''}</span><button type="button" class="linkbtn" data-biundo>Undo</button></div>${last.unread ? `<p class="small bi-note" id="biUnread" style="margin:0">${esc(last.unread)}</p>` : ''}` : ''; }
+/** What is left to ask: whose report, the day, then only the results that wait. Nothing else. */
+function askHTML() {
+  const S = C.S(), who = I.ownerAsk(draft, S), drop = '<button type="button" class="linkbtn" data-lgbdrop>Discard</button>';
+  const box = html => `<div class="lg-review stack" id="lgReview">${picsHTML()}${html}</div>`;
+  if (who === 'many') return box(`<b>Which name is yours?</b><div class="stack" id="biWho">${draft.members.map(m => `<button type="button" class="ghost full" data-bime="${esc(m.name)}">${esc(m.name)}</button>`).join('')}</div>${drop}`);
+  if (who !== 'mine') return box(`<b>Is this your report?</b>${who === 'name' ? `<span class="small">Name on it: ${esc(draft.patient.name)}</span>` : '<span class="small">No name could be read on it.</span>'}<div class="row" id="biWho" style="gap:10px"><button type="button" class="cta" data-bime="">Yes, it's mine</button>${drop}</div>`);
+  const cols = draft.collections.map((c, ci) => ({ c, ci })).filter(x => x.c.rows.length && !asideSet().has(x.ci));
+  // Another value is already saved for that day: one question, then it saves.
+  const x = (draft.clash || [])[0];
+  if (x) return box(`<div class="stack" data-bimatch="${x.ci}"><b>You already have ${x.diffs.length === 1 ? 'a different result' : 'different results'} for ${day(new Date(`${x.date}T12:00`).getTime())}</b>
+      ${x.diffs.map(d => `<span class="small"><b>${esc(d.name)}</b> ${esc(d.now)} on this report, ${esc(d.was)} saved</span>`).join('')}
+      <button type="button" class="cta" data-bimatchcorr="${x.ci}">Use this report</button><button type="button" class="ghost full" data-bisecond="${x.ci}">Keep both: two samples that day</button></div>${drop}`);
+  return box(cols.map(({ c, ci }) => {
+    if (!I.dayClear(c)) return `<div class="stack" data-bicol="${ci}"><b>When was the blood taken?</b>${c.dateLine ? `<span class="bi-snip">${esc(c.dateLine)}</span>` : ''}
+      ${c.dateChoices && !c.date ? `<span class="bi-picks">${c.dateChoices.map(d => `<button type="button" class="ghost" data-bipickdate="${ci}:${esc(d.date)}">${esc(d.name)}</button>`).join('')}</span>` : ''}
+      <label class="field">Date<input id="lgbRDate" data-bidate="${ci}" type="date" value="${esc(c.date)}" max="${B.dayKey(Date.now())}"></label><button type="button" class="cta" data-bidayok="${ci}" ${c.date ? '' : 'disabled'}>Save</button>
+      ${c.rows.filter(r => I.rowSerious(r, { ...c, date: B.dayKey(Date.now()), time: '' }, sex())).map(r => `<span class="small bi-note" role="alert"><b>${esc(r.name)} ${esc(r.q)}${esc(r.value)} ${esc(r.unit)}</b> ${esc(I.UNCERTAIN_WORDS.serious)}</span>`).join('')}</div>`;
+    return `<b>${c.rows.length === 1 ? 'One result to check' : `${c.rows.length} results to check`}</b>${c.rows.map(r => askRow(r, c)).join('')}`;
+  }).join('') + drop);
+}
+function askRow(r, c) {
+  const why = I.waitsFor(r, c, { sex: sex(), ocr: draft.ocr }), ready = I.rowCheck(r, c).ok && !r.uncertain.includes('pick-value'), m = B.marker(r.id), open = editRow === r.rid || !r.unit;
+  return `<div class="lg-found bi-row stack" data-birow="${esc(r.rid)}"><span><b>${esc(r.name)}</b> <span class="data">${esc(r.q)}${esc(r.value)} ${esc(r.unit)}</span></span>${r.line ? `<span class="bi-snip">${snipHTML(r)}</span>` : ''}<span class="small bi-note">${esc(why)}</span>
+    ${r.choices && r.uncertain.includes('pick-value') ? `<span class="bi-picks" role="group" aria-label="Which number is your ${esc(r.name)} result?">${r.choices.map((x, k) => `<button type="button" class="ghost" data-bipick="${esc(r.rid)}:${k}">${esc(x.q || '')}${esc(x.raw)} ${esc(x.unit || r.unit || '')}</button>`).join('')}</span>` : ''}
+    ${open ? `<span class="grid2"><label class="field">Result<input type="text" inputmode="decimal" data-bif="value" data-rid="${esc(r.rid)}" value="${esc(r.value)}"></label><label class="field">Unit<select data-bif="unit" data-rid="${esc(r.rid)}"><option value="">Pick the unit</option>${[...m.units, ...Object.keys(m.same || {})].map(u => `<option${r.unit === u ? ' selected' : ''}>${esc(u)}</option>`).join('')}</select></label></span>` : ''}
+    <span class="row" style="gap:12px"><button type="button" class="ghost" data-biyes="${esc(r.rid)}" ${ready || open ? '' : 'hidden'}>${open ? 'Save' : 'Yes, that\'s right'}</button>${open ? '' : `<button type="button" class="linkbtn" data-biedit="${esc(r.rid)}">Change</button>`}<button type="button" class="linkbtn" data-birm="${esc(r.rid)}">Leave out</button></span></div>`;
+}
+
 /* ---------- the ways in ---------- */
 export function sourcesHTML() {
+  if (currentDraft()?.auto) return busy ? `<p class="small" id="lgbProgress" role="status" style="margin:0">${esc(busy)}</p>` : ''; // answer or discard what waits first: a new upload would drop it
   const scan = C.canScan();
+  // The iPhone's own chooser covers a PDF, photos and the camera, so it is the one button there. The rest is for the odd case.
+  if (scan && !testOpen()) return `<div class="bi-sources" id="biSources"><button type="button" class="cta" data-lgbscan>Choose a PDF or photo</button>
+      ${busy ? `<p class="small" id="lgbProgress" role="status" style="margin:0">${esc(busy)}</p>` : ''}
+      <details class="lg-add-fold" id="biOtherWays"${pasteOpen ? ' open' : ''}><summary>Other ways</summary><div class="stack"><button type="button" class="ghost" data-bipaste aria-expanded="${pasteOpen}">Paste the report text</button><button type="button" class="ghost" data-bimanual>Type the report in</button>
+      ${pasteOpen ? pasteHTML() : ''}</div></details></div>`;
   return `<div class="bi-sources" id="biSources">
       <button type="button" class="ghost" data-lgbscan ${scan ? '' : 'disabled aria-describedby="bdSoon"'}>Scan the report (read it for me)</button>
       ${scan ? '' : '<span class="muted small" id="bdSoon">Automatic reading of a photo: coming soon here. Take a photo and type beside it, choose a PDF, or paste the text.</span>'}
@@ -57,10 +114,13 @@ export function sourcesHTML() {
       <button type="button" class="ghost" data-bipaste aria-expanded="${pasteOpen}">Paste the report text</button>
       <button type="button" class="ghost" data-bimanual>Type the report in</button>
       <p class="muted small" style="margin:0">Your photo or PDF stays on this phone. It is read here, never uploaded, and not kept after you finish.</p>
-      ${pasteOpen ? `<div class="stack" id="biPaste"><label class="field">Report text<textarea id="biPasteText" rows="6" placeholder="On iPhone: open the photo, press and hold the text, Select All, Copy. Then paste here."></textarea></label>
-        <div class="row" style="gap:8px"><button type="button" class="cta" data-bipastego>Read this text</button><button type="button" class="linkbtn" data-bipaste>Cancel</button></div></div>` : ''}
+      ${pasteOpen ? pasteHTML() : ''}
       ${busy ? `<p class="small" id="lgbProgress" role="status" style="margin:0">${esc(busy)}</p>` : ''}
     </div>`;
+}
+function pasteHTML() {
+  return `<div class="stack" id="biPaste"><label class="field">Report text<textarea id="biPasteText" rows="6" placeholder="On iPhone: open the photo, press and hold the text, Select All, Copy. Then paste here."></textarea></label>
+        <div class="row" style="gap:8px"><button type="button" class="cta" data-bipastego>Read this text</button><button type="button" class="linkbtn" data-bipaste>Cancel</button></div></div>`;
 }
 
 /* ---------- the check screen ---------- */
@@ -143,6 +203,7 @@ function picsHTML() {
 }
 export function reviewHTML() {
   if (!currentDraft()) return '';
+  if (draft.auto) return askHTML();
   const S = C.S(), rows = flat(), n = rows.length, ticked = rows.filter(x => x.r.ok).length;
   const plan = I.planSave(S.longevity?.bloods || [], draft, { now: Date.now(), profileName: S.profile?.name });
   const dup = plan.ok && ticked && !plan.added && !plan.updated && !plan.conflicts;
@@ -192,15 +253,17 @@ export function afterRender() {
 }
 
 /* ---------- reading ---------- */
-async function scanNative() {
+export async function scanNative() {
   const TS = globalThis.Capacitor?.Plugins?.TextScan; if (!TS) return;
-  let sub = null;
+  let sub = null, read = false;
   try {
     sub = await TS.addListener?.('progress', e => { busy = `Reading page ${e.page} of ${e.of}…`; const el = $('#lgbProgress'); if (el) el.textContent = busy; else C.rerender(); });
     const r = await TS.scan();
     startFromLines(r.lines || [], { source: 'scan', pages: r.pages || 1, pageCount: r.pageCount || r.pages || 1, truncated: !!r.truncated });
+    draft.ocr = r.ocrPages !== 0; read = true; // no page count given: treated as read from a picture
   } catch (e) { if (!/cancel/i.test(String(e?.message || e))) C.toast('Couldn\'t read that. Try a sharper photo, flat and in good light.'); }
   finally { busy = ''; try { sub?.remove?.(); } catch {} }
+  if (read && flat().length) return autoSave();
   C.rerender(); $('#lgReview')?.scrollIntoView({ block: 'start' });
 }
 // The browser's own on-device text reader, where the phone has one (some Android Chrome builds). Lines top to bottom.
@@ -219,15 +282,16 @@ async function readPhotos(files) {
   busy = 'Opening the photo…'; C.rerender();
   const imgs = [...files].filter(f => /^image\//.test(f.type || '') || /\.(jpe?g|png|heic|webp)$/i.test(f.name || '')).slice(0, 12);
   if (!imgs.length) { busy = ''; C.toast('That is not a photo.'); return C.rerender(); }
-  let lines = []; const pageOf = [];
+  let lines = [], fresh = false; const pageOf = [];
   for (let k = 0; k < imgs.length; k++) { const l = await detectLines(imgs[k]); if (l) for (const x of l) { lines.push(x); pageOf.push(k + 1); } }
   if (dnaRefused(lines)) return;
   const had = currentDraft();
-  if (lines.length && I.draftFrom(lines).collections.length) startFromLines(lines, { source: 'photo', pages: imgs.length, pageOf });
+  if (lines.length && I.draftFrom(lines).collections.length) { startFromLines(lines, { source: 'photo', pages: imgs.length, pageOf }); fresh = true; }
   else if (!had) startManual('photo');
   dropPics(); pics = imgs.map(f => URL.createObjectURL(f)); busy = '';
   if (draft.source === 'manual') draft.source = 'photo';
   draft.pages = Math.max(draft.pages || 1, imgs.length); keep();
+  if (fresh && flat().length) { draft.ocr = true; return autoSave(); } // only what this upload read, never an older pasted draft
   C.rerender(); $('#lgReview')?.scrollIntoView({ block: 'start' });
 }
 async function readPdf(file) {
@@ -243,19 +307,21 @@ async function readPdf(file) {
       const jp = pdfJpegs(buf), had = currentDraft(), blobs = jp.map(b => new Blob([b], { type: 'image/jpeg' }));
       // Where the phone has its own on-device text reader, the page pictures are read with it (assisted: every row is
       // still checked against the picture). Where it has none, the pictures sit beside the typing form.
-      const ocr = [], ocrPage = [];
+      const ocr = [], ocrPage = []; let fresh = false;
       for (let k = 0; k < blobs.length; k++) { const l = await detectLines(blobs[k]); if (l) for (const x of l) { ocr.push(x); ocrPage.push(k + 1); } }
       if (dnaRefused(ocr, file.name)) return;
-      if (ocr.length && I.draftFrom(ocr).collections.length) startFromLines(ocr, { source: 'scan-pdf', pages: Math.max(out.pages || 1, 1), pageOf: ocrPage });
+      if (ocr.length && I.draftFrom(ocr).collections.length) { startFromLines(ocr, { source: 'scan-pdf', pages: Math.max(out.pages || 1, 1), pageOf: ocrPage }); fresh = true; }
       else if (!had) startManual('scan-pdf'); else if (draft.source === 'manual') draft.source = 'scan-pdf';
       dropPics(); pics = blobs.map(b => URL.createObjectURL(b));
       draft.pages = Math.max(out.pages || 1, 1); keep();
+      if (fresh && flat().length) { busy = ''; draft.ocr = true; return autoSave(); }
       busy = jp.length ? '' : 'This PDF is a scanned picture, so it can\'t be read here. Take a photo of the report instead, or type the results below with the PDF open beside you.';
       C.rerender(); $('#lgReview')?.scrollIntoView({ block: 'start' }); return;
     }
     if (dnaRefused(out.lines, file.name)) return;
     startFromLines(out.lines, { source: 'pdf', pages: out.pages || 1, pageOf: out.pageOf });
     partScan = out.textPages < out.pages;
+    if (flat().length) return autoSave();
   } catch { busy = 'Couldn\'t read that PDF. Type the results instead.'; }
   C.rerender(); $('#lgReview')?.scrollIntoView({ block: 'start' });
 }
@@ -268,7 +334,7 @@ export function onChange(e) {
   if (!draft) return false;
   if (t.id === 'lgbOwner') { draft.ownerSaid = t.checked; problems = []; keep(); C.rerender(); return true; }
   if (t.id === 'lgbMine') { draft.memberOk = t.checked; keep(); C.rerender(); return true; }
-  if (t.dataset.bidate != null) { const c = draft.collections[+t.dataset.bidate]; c.date = t.value; c.dateWhy = t.value ? '' : 'no-date'; c.key = `${c.date}|${c.time}`; keep(); C.rerender(); return true; }
+  if (t.dataset.bidate != null) { const c = draft.collections[+t.dataset.bidate]; c.date = t.value; c.dateWhy = !t.value ? 'no-date' : draft.auto ? 'confirm-date' : ''; if (draft.auto) { c.dateOk = false; c.dateKind = 'typed'; } c.key = `${c.date}|${c.time}`; keep(); C.rerender(); return true; }
   if (t.dataset.bitime != null) { const c = draft.collections[+t.dataset.bitime]; c.time = t.value; c.key = `${c.date}|${c.time}`; keep(); C.rerender(); return true; }
   if (t.dataset.bispec != null) { draft.collections[+t.dataset.bispec].specimen = t.value.slice(0, 40); keep(); return true; }
   if (t.dataset.bicorr != null) { draft.collections[+t.dataset.bicorr].isCorrection = t.checked; keep(); C.rerender(); return true; }
@@ -293,25 +359,33 @@ export function onClick(e) {
     startFromLines(lines, { source: 'paste', pages: 1 }); pasteOpen = false; C.rerender(); $('#lgReview')?.scrollIntoView({ block: 'start' }); return true;
   }
   if (hit('[data-bimanual]')) { if (!currentDraft()) startManual('manual'); C.rerender(); $('#biAddFold')?.scrollIntoView({ block: 'start' }); return true; }
+  if (hit('[data-biundo]')) { const id = last?.id, n = last ? I.undoImport(C.S(), id) : 0; last = null; if (draft?.id === id) close(true); /* the whole upload is taken back, with what still waited */ C.persist(); C.onSaved?.(); C.rerender(true); C.toast(`${n} result${n === 1 ? '' : 's'} taken back.`); return true; }
   if (!draft) return false;
+  { const me = hit('[data-bime]'); if (me) { const n = me.dataset.bime; if (n) I.claimMember(draft, n); else { draft.memberOk = true; draft.ownerSaid = true; } draft.claimed = n || draft.patient?.name || ''; autoSave(); return true; } }
+  { const dy = hit('[data-bidayok]'); if (dy) { const c = draft.collections[+dy.dataset.bidayok]; if (c?.date) { c.dateOk = true; c.dateWhy = ''; autoSave(); } return true; } }
+  { const y = hit('[data-biyes]'); if (y) { const x = flat().find(z => z.r.rid === y.dataset.biyes); if (!x) return true;
+    for (const el of document.querySelectorAll(`[data-birow="${CSS.escape(x.r.rid)}"] [data-bif]`)) x.r[el.dataset.bif] = String(el.value).trim().slice(0, 24);
+    if (x.r.unit) x.r.uncertain = x.r.uncertain.filter(u => u !== 'no-unit');
+    const chk = I.rowCheck(x.r, x.c); if (!chk.ok || x.r.uncertain.includes('pick-value')) { editRow = x.r.rid; keep(); C.toast(chk.error || 'Tap the number that is yours first.'); C.rerender(); return true; }
+    x.r.yes = true; editRow = null; autoSave(); return true; } }
   const kp = hit('[data-lgkeep]');
   if (kp) { // no redraw on a single tick: the list stays where the thumb is
     const x = flat()[+kp.dataset.lgkeep]; if (x) { x.r.ok = kp.checked; keep(); problems = []; const n = flat().filter(y => y.r.ok).length, b = $('[data-lgbkeep]'); if (b) { b.textContent = saveLabel(n); b.disabled = !n; } }
     return true; }
-  { const pk = hit('[data-bipick]'); if (pk) { const [rid, k] = pk.dataset.bipick.split(':'); if (I.pickValue(draft, rid, +k)) { const x = flat().find(y => y.r.rid === rid); if (x) x.r.ok = false; keep(); C.rerender(); } return true; } }
-  { const pd = hit('[data-bipickdate]'); if (pd) { const [ci, d] = pd.dataset.bipickdate.split(':'); if (I.pickDate(draft, +ci, d)) { const c = draft.collections[+ci]; c.key = `${c.date}|${c.time}`; keep(); C.rerender(); } return true; } }
+  { const pk = hit('[data-bipick]'); if (pk) { const [rid, k] = pk.dataset.bipick.split(':'); if (I.pickValue(draft, rid, +k)) { const x = flat().find(y => y.r.rid === rid); if (x) { x.r.ok = false; if (draft.auto) { x.r.yes = true; autoSave(); return true; } } keep(); C.rerender(); } return true; } }
+  { const pd = hit('[data-bipickdate]'); if (pd) { const [ci, d] = pd.dataset.bipickdate.split(':'); if (I.pickDate(draft, +ci, d)) { const c = draft.collections[+ci]; c.key = `${c.date}|${c.time}`; if (draft.auto) { c.dateOk = true; autoSave(); return true; } keep(); C.rerender(); } return true; } }
   { const cl = hit('[data-biclaim]'); if (cl) { if (I.claimMember(draft, cl.dataset.biclaim)) { keep(); C.rerender(); } return true; } }
   { const uc = hit('[data-biunclaim]'); if (uc) { I.unclaimMember(draft, uc.dataset.biunclaim); for (const c of draft.collections) if (c.member === uc.dataset.biunclaim) for (const r of c.rows) r.ok = false; keep(); C.rerender(); return true; } }
   { const dk = hit('[data-bidateok]'); if (dk) { if (I.confirmDate(draft, +dk.dataset.bidateok)) { keep(); C.rerender(); } return true; } }
-  { const mc = hit('[data-bimatchcorr]'); if (mc) { const c = draft.collections[+mc.dataset.bimatchcorr]; if (c) { c.corrected = true; c.isCorrection = true; c.second = false; keep(); C.rerender(); } return true; } }
-  { const sc = hit('[data-bisecond]'); if (sc) { const c = draft.collections[+sc.dataset.bisecond]; if (c) { c.second = true; c.isCorrection = false; keep(); C.rerender(); } return true; } }
+  { const mc = hit('[data-bimatchcorr]'); if (mc) { const c = draft.collections[+mc.dataset.bimatchcorr]; if (c) { c.corrected = true; c.isCorrection = true; c.second = false; if (draft.auto) { autoSave(); return true; } keep(); C.rerender(); } return true; } }
+  { const sc = hit('[data-bisecond]'); if (sc) { const c = draft.collections[+sc.dataset.bisecond]; if (c) { c.second = true; c.isCorrection = false; if (draft.auto) { autoSave(); return true; } keep(); C.rerender(); } return true; } }
   { const su = hit('[data-bisecondundo]'); if (su) { const c = draft.collections[+su.dataset.bisecondundo]; if (c) { c.second = false; keep(); C.rerender(); } return true; } }
   if (hit('[data-lgball]')) { const rows = flat().filter(x => !x.r.uncertain.includes('pick-value') && (I.rowCheck(x.r, x.c).ok || !x.c.date)), all = rows.length > 0 && rows.every(x => x.r.ok); for (const x of flat()) x.r.ok = false; if (!all) for (const x of rows) x.r.ok = true; keep(); C.rerender(); $('#lgReview')?.scrollIntoView({ block: 'start' }); return true; }
   if (hit('[data-lgbdrop]')) { close(true); C.rerender(); return true; }
   if (hit('[data-bilater]')) { keep(); dropPics(); C.toast('Kept on this phone. Open Blood results to carry on.'); C.rerender(true); return true; }
   if (hit('[data-bisetcorr]')) { for (const c of draft.collections) { c.corrected = true; } keep(); C.rerender(); return true; }
   const ed = hit('[data-biedit]'); if (ed) { editRow = ed.dataset.biedit || null; C.rerender(); return true; }
-  const rm = hit('[data-birm]'); if (rm) { for (const c of draft.collections) c.rows = c.rows.filter(r => r.rid !== rm.dataset.birm); editRow = null; keep(); C.rerender(); return true; }
+  const rm = hit('[data-birm]'); if (rm) { for (const c of draft.collections) c.rows = c.rows.filter(r => r.rid !== rm.dataset.birm); editRow = null; if (draft.auto && !flat().length) { draft = null; close(false); I.keepDraft(C.S(), null); C.persist(); C.rerender(true); return true; } keep(); C.rerender(); return true; }
   const zm = hit('[data-bizoom]'); if (zm) { zoom = Math.min(4, Math.max(1, zoom + (+zm.dataset.bizoom) * 0.5)); const im = $('#biPic img'); if (im) im.style.width = `${Math.round(zoom * 100)}%`; return true; }
   const pg = hit('[data-bipage]'); if (pg) { pic = Math.min(pics.length - 1, Math.max(0, pic + +pg.dataset.bipage)); C.rerender(); return true; }
   if (hit('[data-biaddcol]')) { draft.collections.push({ key: '|', date: '', time: '', dateKind: 'typed', dateLine: '', specimen: '', corrected: false, isCorrection: false, oneDraw: false, dateWhy: 'no-date', rows: [], unreadable: [], second: true }); keep(); C.rerender(); return true; }
@@ -326,7 +400,7 @@ export function onClick(e) {
     const plan = I.applySave(S, draft, { now: Date.now() });
     if (!plan.ok) { problems = plan.problems; C.toast(plan.problems[0]); C.rerender(); $('#lgbProblems')?.scrollIntoView({ block: 'center' }); return true; }
     const n = plan.added + plan.updated, urgent = plan.entries.some(x => B.assess(x, sex(), B.resultContext(C.S())).level === 'urgent');
-    draft = null; close(false); C.onSaved?.(); C.persist(); C.rerender(true);
+    draft = null; last = null; close(false); C.onSaved?.(); C.persist(); C.rerender(true); // no one-tap Undo here: a correction replaces an older result
     C.toast(plan.conflicts ? `Saved. ${plan.conflicts} result${plan.conflicts === 1 ? '' : 's'} need you to choose the right value.` : n ? `${n} result${n === 1 ? '' : 's'} saved under ${plan.draws.length > 1 ? `${plan.draws.length} sample dates` : day(at)}.` : 'Already saved: nothing was added twice.');
     if (urgent) C.toast('One result needs medical attention today. See its card.');
     return true;

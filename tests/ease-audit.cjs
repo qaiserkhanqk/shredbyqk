@@ -90,6 +90,11 @@ function measure(opts) {
         const add = [a, b].find(x => x.el.id === 'twinAdd'), fig = [a, b].find(x => x.el.id === 'twinOpen');
         if (add && fig) { const r = add.el.getBoundingClientRect(), pts = [[0.5, 0.5], [0.1, 0.5], [0.9, 0.5], [0.5, 0.1], [0.5, 0.9]].map(([x, y]) => [r.left + r.width * x, r.top + r.height * y]).filter(([, y]) => y > 0 && y < innerHeight).map(([x, y]) => document.elementFromPoint(x, y)).filter(e => e && !e.closest('.tabs, .topbar, header'));
           if (pts.every(e => add.el.contains(e))) continue; } }
+      { // 28 Dec 2026, deliberate (QK: "keep Start workout fixed at the bottom"): the list scrolls under this solid bar. Allowed only while a tap on Start reaches it and the other control scrolls clear of the bar.
+        const st = [a, b].find(x => x.el.id === 'planStart' && x.el.closest('#ovStart')), other = st && (st === a ? b : a), sh = st?.el.closest('.sheet');
+        if (sh && other.el.closest('.sheet') === sh) { const at = sh.scrollTop, bar = st.el.closest('#ovStart'), solid = !/rgba\([^)]*, ?0(\.\d+)?\)|transparent/.test(getComputedStyle(bar).backgroundColor), hit = document.elementFromPoint((st.r.left + st.r.right) / 2, (st.r.top + st.r.bottom) / 2);
+          sh.scrollTop = 1e6; const clear = other.el.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top + 1; sh.scrollTop = at;
+          if (solid && clear && st.el.contains(hit)) continue; } }
       const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
       if (w > 6 && h > 6) res.overlap.push(`${name(a.el)} over ${name(b.el)} (${Math.round(w)}×${Math.round(h)})`);
     }

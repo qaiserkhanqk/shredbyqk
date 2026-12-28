@@ -79,7 +79,7 @@ export function renderTips() {
 export function resultsExtraHTML(q, menu = [], okItem = () => true) {
   if (!X) return '';
   againCache = SPEED.againFor(X.log(), q, { allow: X.allowItem });
-  const again = againCache.length ? `<div class="again stack-s" id="foodAgain"><span class="eyebrow">Again · the amount you had last time</span><div class="chips-scroll">${againCache.map((a, i) =>
+  const again = againCache.length ? `<div class="again stack-s" id="foodAgain"><span class="eyebrow">Again</span><div class="chips-scroll">${againCache.map((a, i) =>
     `<button type="button" class="mchip" data-again="${i}">+ ${esc(a.item.name)}${a.label ? ` <span class="muted">· ${esc(a.label)}</span>` : ''}${a.kcal ? `<span class="kc muted"> · ${X.fmt(a.kcal)} kcal</span>` : ''}</button>`).join('')}</div></div>` : '';
   let picksHTML = '';
   const place = menu[0]?.place;

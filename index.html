@@ -236,7 +236,7 @@
         <details id="todayDetails"><summary>Today's exercises<span class="muted small" id="sessionMeta"></span></summary>
           <div id="todayList"></div>
         </details>
-        <button type="button" class="cam-line" id="camCoach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 7l-7 5 7 5zM1 5h15v14H1z"/></svg>Or just start moving: the camera recognises your exercise</button>
+        <button type="button" class="cam-line" id="camCoach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 7l-7 5 7 5zM1 5h15v14H1z"/></svg>Start with the camera</button>
         <div class="qk-says"><span class="eyebrow">QK</span><span id="nudge"></span><button class="linkbtn" id="listenBtn" type="button" aria-label="Listen to QK"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Listen</button></div>
       <div id="qkHome">
         <div class="card stack" id="qkPlan" hidden>
@@ -347,13 +347,14 @@
     </div>
     <input type="file" accept="image/*" capture="environment" id="foodPhoto" hidden>
     <div id="foodPhotoBox" hidden></div>
+    <!-- 28 Dec 2026: recent foods and results sit straight under the search box; below the water card nothing seemed to happen when someone typed. -->
+    <div class="card stack add-panel" id="foodAdd" hidden></div>
+    <div class="card" id="foodResults" hidden></div>
     <!-- 28 Dec 2026 (QK: "still way too long"): the one-tap protein row sits under the diet plan; phase, weight trend and the day note moved to "Weight and weekly report". -->
     <div class="card stack quick-card" id="foodQuick" hidden></div>
     <!-- 27 Dec 2026: water sits right under the usual meals (it was far down the page). -->
     <div class="card stack food-daily" id="foodDaily" hidden></div>
     <div class="card stack" id="foodTips" hidden></div><!-- below water since 27 Dec 2026: the add bar stays straight under the numbers -->
-    <div class="card stack add-panel" id="foodAdd" hidden></div>
-    <div class="card" id="foodResults" hidden></div>
     <label class="check small" id="foodVoiceEn"><input type="checkbox" id="foodVoiceEnOn"> <span><b>Voice: English only</b> <span class="muted">Listens in English. A food it isn’t sure of asks you first, and nothing is added until you tap Log it.</span></span></label>
     <label class="check small" id="foodCloudVoice" hidden><input type="checkbox" id="foodCloudVoiceOn"> <span><b>Cloud voice recognition (AI)</b> <span class="muted">Your voice clip goes through Shred’s server to OpenAI (an AI company in the US), which writes down what you said. Neither keeps the clip afterwards. Off by default; turn it off any time. Off: your phone’s built-in speech recognition is used (Apple may process it).</span></span></label>
     <label class="check small" id="foodCloudAI" hidden><input type="checkbox" id="foodCloudAIOn"> <span><b>Food AI (photos and voice help)</b> <span class="muted">Photos and food descriptions are sent to Anthropic (Claude), an AI company in the US, to identify food; we don’t keep the photos. Off: nothing is sent, and you log by search, barcode or your phone’s own voice typing.</span></span></label>
@@ -1110,7 +1111,7 @@
         <div class="seg" id="wlUnits" role="group" aria-label="Weight unit"><button type="button" data-wlunit="kg">kg</button><button type="button" data-wlunit="lb">lb</button></div>
         <span class="muted small"><b id="wlVol">0</b> <span id="wlVolU">kg</span> lifted so far</span>
         <p class="muted small" style="margin:0" id="wlHelp">Weights are filled in from your plan. Tap ✓ when a set is done. Tap a ticked set to undo it. Tap an exercise name for its history.</p></div></details>
-    <div class="wl-rest" id="wlRest" hidden><span>Rest</span><b id="wlRestT">1:30</b><button type="button" class="linkbtn" id="wlRestLess" aria-label="15 seconds less rest">−15 s</button><button type="button" class="linkbtn" id="wlRestAdd" aria-label="15 seconds more rest">+15 s</button><button type="button" class="linkbtn" id="wlRestSkip">Skip</button></div>
+    <div class="wl-rest" id="wlRest" role="group" aria-label="Rest timer" hidden><span>Rest</span><b id="wlRestT">1:30</b><button type="button" class="linkbtn" id="wlRestLess" aria-label="15 seconds less rest">−15 s</button><button type="button" class="linkbtn" id="wlRestAdd" aria-label="15 seconds more rest">+15 s</button><button type="button" class="linkbtn" id="wlRestSkip">Skip</button></div>
     <div id="wlList" class="stack"></div>
     <button class="cta" type="button" id="wlFinish">Finish workout</button>
   </section>

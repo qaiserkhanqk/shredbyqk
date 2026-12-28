@@ -39,7 +39,7 @@ export function initPages() {
 export function closeAll(id) { if (!on()) return; backTo = 0; last = null; for (const d of doc.getElementById(id)?.querySelectorAll('details[open]') || []) if (isPage(d)) { d.open = false; d.dispatchEvent(new Event('toggle')); } } // said at once: a screen that remembers its open section redraws right after this
 /** A screen drew itself again: keep the page the person was on open, at the same place. */
 export function keepOpen(root, draw) {
-  const was = [...(root?.querySelectorAll('details[open][id]') || [])].filter(isPage).map(d => d.id), got = draw();
+  const was = [...(root?.querySelectorAll?.('details[open][id]') || [])].filter(isPage).map(d => d.id), got = draw();
   for (const id of was) { const d = doc.getElementById(id); if (d) d.open = true; }
   return got;
 }

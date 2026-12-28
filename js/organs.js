@@ -90,7 +90,7 @@ export function savedOrganEntries(organ, bloods, { now = Date.now() } = {}) {
     if (!Number.isFinite(si) || Math.abs(si - b.si) > Math.max(1e-9, Math.abs(b.si) * 1e-6)) continue;
     const q = b.q ?? '';
     if (!['', '<', '>', '<=', '>=', '≤', '≥'].includes(q)) continue;
-    const via = b.via === 'typed' ? 'Typed in by you' : 'Confirmed report';
+    const via = b.via === 'typed' ? 'Typed in by you' : b.auto ? 'Read from your report' : 'Confirmed report';
     const source = typeof b.source === 'string' && b.source.trim() ? ' · ' + b.source.trim() : '';
     out.push({ entry: b, row: { name: m.name, value: b.value, unit: b.unit, q, date, source: via + (b.edited ? ' · edited' : '') + source } });
   }

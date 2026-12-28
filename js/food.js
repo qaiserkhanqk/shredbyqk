@@ -40,7 +40,7 @@ const photoMinor = () => !!PHOTO_CONFIG.endpoint && !aiAllowed();
 import { lookupBarcode, loadSaved, canScan, scanFrom, canScanNative, scanNative } from './barcode.js';
 import { portionFactor, factors, studyCSV, studySummary, compareStudy, densityFor, DEPTH_PASS } from './calibrate.js';
 import { DEPTH_FLAGS, mealVolume, dishProfile, matchDish, shapeOf, reviewedPortion } from './fooddepth.js';
-import { applyShare, stepServings, scaleGrams, SHARES } from './portion.js'; // depth from the LiDAR food camera
+import { applyShare, stepServings, typedServings, scaleGrams, SHARES } from './portion.js'; // depth from the LiDAR food camera
 import { depthCameraReady, openFoodCam } from './foodcam-ui.js';
 let depthCam = false; // this phone has the LiDAR food camera (checked once at start)
 let emptySnap = null; // an empty dish snapped with depth: kept so "Read the photo anyway" can still send it
@@ -362,8 +362,7 @@ export function initFood(c) {
     if (cp) { const meal = cp.dataset.copy || null, its = copyOf(F().log, viewDays, meal || null, Date.now()); const back = viewDays; viewDays = 0; logItems(its, 'copy', true); renderFood(); ctx.toast(meal ? `${meal} copied to today` : `${dayName(back)} copied to today`); return; }
     const del = e.target.closest('[data-del]');
     if (del) { // 18 Dec 2026 (overnight UX audit): ✕ took a food off with no way back. Undo puts the same entry back once.
-      const it = byId(del.dataset.del), at = F().log.indexOf(it); removeEntries([del.dataset.del]);
-      if (it && ctx.toastAct) ctx.toastAct(`${it.name} removed.`, 'Undo', () => { if (byId(it.id)) return; F().log.splice(Math.max(0, Math.min(at, F().log.length)), 0, it); ctx.persist(); renderFood(); ctx.toast?.(`${it.name} is back`); });
+      removeWithUndo(del.dataset.del);
       return;
     }
     const ed = e.target.closest('[data-edit]'); if (ed) editEntry(ed.dataset.edit);
@@ -457,8 +456,11 @@ export function initFood(c) {
     } catch { ctx.toast('Couldn\'t read the menu. Type the number instead.'); }
     if ($('#fsMenuSnap')) $('#fsMenuSnap').textContent = '📷 Snap menu';
   });
+  // What counts is what shows: 99 becomes 20 (the most the app takes), 1.3 becomes 1.25, an empty box its last amount.
+  $('#foodSheetBody').addEventListener('change', e => { if (e.target.id === 'fsAmount' && cur?.mode === 'food') e.target.value = amountNow(); });
   $('#foodSheetBody').oninput = e => {
     if (cur?.mode === 'plus') return PLUS.onInput(e);
+    if (e.target.id === 'fsAmount') { const v = typedServings(e.target.value, cur.opts.menuBase || 1); if (v !== null) setServings(v); }
     if (e.target.id === 'fsGrams') { cur.opts.grams = Math.max(1, +e.target.value || 0); renderSheetResult(); }
     if (e.target.id === 'fsWeighed') { const g = +e.target.value; cur.weighedG = g > 0 ? g : null; if (g > 0) cur.opts.grams = g; else delete cur.opts.grams; renderSheetResult(); }
     if (e.target.id === 'plItem' || e.target.id === 'plName') sugThrottled();
@@ -614,6 +616,18 @@ const nextSeed = () => (F().planN = ((F().planN || 0) + 1) % 997);
 // result that needs a doctor's view first: js/nutrition-targets.js renalHold) the app builds no meal plan of its own,
 // because every amount in one is fitted to a protein target. A coach's plan stays. The answers are kept for later.
 export const PLAN_HELD = 'The app is not building a meal plan with amounts right now, because it is not setting a protein target for you. Your doctor or dietitian sets what is right for you.';
+/**
+ * The plan and the day's target show the same calories (28 Dec 2026): when the target changes, the same plan is made
+ * again at the new amounts, as a changed diet style already did. Before, it kept the old calories until "Update the
+ * amounts" was tapped inside the full plan. A plan the coach edited is never touched.
+ */
+let planTried = null;
+function planFollowsTarget() {
+  const plan = F().plan, t = N.targets(ctx.S.profile); if (!plan || plan.byCoach || !t || t.proteinHeld || planDraft) return;
+  const want = planHash(t); if (planHash(plan.target) === want || planTried === want) return;
+  planTried = want; // one try for each target, so a plan that cannot be made is not made on every redraw
+  try { const next = personalPlan(F().planAnswers || freshAnswers(), t, plan.seed || 0); if (next?.meals?.length) { F().plan = next; ctx.persist(); } } catch (e) { console.warn('plan follows target', e); }
+}
 function personalPlan(a, t, seed = 0) {
   if (t?.proteinHeld) return null;
   a.where ||= shopsIn(); a.budget ||= ctx.S.profile?.foodBudget || 'normal';
@@ -1076,6 +1090,9 @@ function initPlusUI() {
   // The add panel: Recent, Favourites, Quick add, My recipes, Scan a label. Only while adding (search focused or "+ Add").
   const box = $('#foodAdd'), search = $('#foodSearch');
   search.addEventListener('focus', () => { addOpen = true; renderAdd(); });
+  // 28 Dec 2026: the box goes to the top of the screen, so what it finds shows above the keyboard.
+  const toTop = () => search.closest('.add-search')?.scrollIntoView({ block: 'start' });
+  search.addEventListener('click', toTop); search.addEventListener('input', () => { if (search.value && search.getBoundingClientRect().top > 160) toTop(); });
   search.addEventListener('input', renderAdd);
   document.addEventListener('pointerdown', e => {
     if (!addOpen || e.target.closest('#foodAdd, #foodSearch, #foodSheet, [data-addmeal], .search-wrap')) return;
@@ -1174,6 +1191,7 @@ export function renderFood() {
   $('#tNoCal') && ($('#tNoCal').checked = NOCAL.on(ctx.S)); // the sign-up choice can arrive after start-up
   const p = ctx.S.profile, t = dayT(), d = N.dayTotals(F().log, viewT()), today = viewDays === 0;
   if (t?.proteinHeld && F().plan && !F().plan.byCoach) { F().plan = null; F().outDay = null; ctx.persist(); } // PLAN_HELD above: the answers stay, the fitted amounts go
+  planFollowsTarget();
   const fibre = d.items.reduce((a, e) => a + fibreOf(e), 0), pn0 = today && t && t.protein != null && !COND.guardsOf(ctx.S, condOpts()).noProteinBoost ? proteinNudge(t.protein - d.protein, Date.now(), F().noIdeas || [], myRules()) : null; // kidney disease: no protein push
   // Ideas follow what they log (js/food-learn.js): regulars first, one never picked is dropped. Never past a rule or guard.
   const pn = pn0 ? { ...pn0, ideas: LEARN.adjust(ctx.S, pn0.ideas, { allow: ref => refAllowed(ref, myRules()) }).ideas } : null;
@@ -1433,6 +1451,7 @@ function renderResults() {
   N.setHomeCountry(shopsIn()); // their country's chain versions first, in search and voice ("zinger" → KFC Zinger (UAE))
   const raw = $('#foodSearch').value, q = voiceFoodText(raw), box = $('#foodResults');
   if ($('#foodClear')) $('#foodClear').hidden = !q;
+  $('#food')?.classList.toggle('food-searching', !!q.trim());
   const heldCard = () => `<div class="meal-card held"><span class="eyebrow">Not added yet</span>
     <p class="small" style="margin:0">${heldMeal.items.map(it => esc(it.name)).join(', ')}</p>
     <div class="row" style="gap:8px"><button type="button" class="cta" id="heldAdd">Add these ${heldMeal.items.length}</button><button type="button" class="linkbtn" id="heldDrop">Discard</button></div></div>`;
@@ -1616,7 +1635,15 @@ function openSheet(ref, opts, onSave, saveLabel, extra = {}) {
   if (!hit) return;
   cur = { mode: 'food', ref, hit, opts: { ...defaultOpts(ref), ...(opts || {}) }, onSave, saveLabel, ...(addTarget && !onSave ? { meal: addTarget } : {}), ...extra };
   renderSheet();
-  $('#foodSheet').hidden = false;
+  $('#foodSheet').hidden = false; aboveKeyboard();
+  const am = $('#fsAmount') || $('#fsGrams'); if (am) { am.focus({ preventScroll: true }); am.select(); } // 28 Dec 2026: the number pad is already open
+}
+/** iPhone: the keyboard covers the bottom of the screen without resizing the page, so the sheet ends where it starts. */
+function aboveKeyboard() {
+  const vv = globalThis.visualViewport, wrap = $('#foodSheet'); if (!vv || !wrap) return;
+  const fit = () => { const kb = wrap.hidden || cur?.mode !== 'food' ? 0 : Math.round(innerHeight - vv.height - vv.offsetTop); wrap.style.paddingBottom = kb > 80 ? `${kb}px` : ''; };
+  if (!wrap.dataset.kb) { wrap.dataset.kb = '1'; vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+  fit();
 }
 function openMenuItem(place, item) {
   // Calories a client read off the menu (UAE menus must show them) count as official for that item from then on.
@@ -1629,14 +1656,14 @@ function menuOfficial(ref, opts, kcal) {
   const e = N.estimate(ref, { ...opts, servings: opts.servings || 1 }), k = kcal / e.kcal, r1 = v => Math.round(v * k * 10) / 10;
   return { kcal, protein: r1(e.protein), carbs: r1(e.carbs), fat: r1(e.fat), source: 'the menu (entered by you)', fromMenu: true, base: opts.servings || 1 };
 }
-function closeSheet() { scanStop?.(); $('#foodSheet').hidden = true; cur = null; PLUS.close(); IGUI.close(); }
+function closeSheet() { scanStop?.(); $('#foodSheet').hidden = true; $('#foodSheet').style.paddingBottom = ''; cur = null; PLUS.close(); IGUI.close(); }
 
 const seg = (key, items, val) => `<div class="seg fseg" data-key="${key}" role="group">${items.map(i => `<button type="button" data-v="${i.id}" class="${i.id === val ? 'on' : ''}" aria-pressed="${i.id === val}">${esc(tr(i.label))}</button>`).join('')}</div>`;
 
 function renderSheet() {
   const { ref, hit, opts } = cur, d = ref.t === 'dish' ? hit.food : null;
   const title = cur.name || hit.name;
-  const eyebrow = cur.verified && cur.official ? `${esc(cur.place || '')} · <span class="ftag verified">✓ Verified by the restaurant</span>` : cur.official?.fromMenu ? `${esc(cur.place || '')} · calories from the menu` : cur.official ? `${esc(cur.place || '')} · official values (${esc(cur.official.source)})` : cur.place ? `${esc(cur.place)} · QK estimate from the recipe` : ref.t === 'dish' && d?.chain ? `${esc(d.chainLabel)} (${esc(N.COUNTRY_NAME[d.country] || d.country)}) · ${esc(N.basisHint(d))}` : ref.t === 'dish' ? 'QK estimate · worked out from the ingredients' : ref.t === 'indb' ? 'Indian Nutrient Databank' : ref.t === 'bc' ? (hit.food.source === 'FatSecret' ? 'FatSecret (live search)' : 'Packaged food · label values (Open Food Facts)') : 'Ingredient';
+  const eyebrow = cur.verified && cur.official ? `${esc(cur.place || '')} · <span class="ftag verified">✓ Verified by the restaurant</span>` : cur.official?.fromMenu ? `${esc(cur.place || '')} · calories from the menu` : cur.official ? `${esc(cur.place || '')} · official values (${esc(cur.official.source)})` : cur.place ? `${esc(cur.place)} · QK estimate from the recipe` : ref.t === 'dish' && d?.chain ? `${esc(d.chainLabel)} (${esc(N.COUNTRY_NAME[d.country] || d.country)}) · ${esc(N.basisHint(d))}` : ref.t === 'dish' ? 'QK estimate' : ref.t === 'indb' ? 'Indian Nutrient Databank' : ref.t === 'bc' ? (hit.food.source === 'FatSecret' ? 'FatSecret (live search)' : 'Packaged food · label values (Open Food Facts)') : 'Ingredient';
   const starred = FP.isFav(F().favs, ref, title);
   let html = `<div class="grab"></div><button type="button" class="sheet-back" data-sheetback>&#8249; Back</button><div class="sheet-title"><div><span class="eyebrow">${eyebrow}</span><h2 class="display h2" style="margin-top:6px">${esc(title)}</h2></div>
     <button type="button" class="star ${starred ? 'on' : ''}" id="fsStar" aria-pressed="${starred}" aria-label="${starred ? 'Remove from favourites' : 'Add to favourites'}">${starred ? '★' : '☆'}</button></div>`;
@@ -1650,7 +1677,8 @@ function renderSheet() {
     if (units.length) html += `<div class="fq"><span class="eyebrow">Or pick a measure</span><div class="chips-scroll" role="group" aria-label="Household measure">${units.map(u => `<button type="button" class="mchip" data-ingunit="${u.g}">1 ${esc(u.label)} · ${u.g} g</button>`).join('')}</div></div>`;
     if (ref.t === 'ing') html += handChipsHTML(ref.id, esc); // by hand as well as grams (js/hand-portions.js, BDA portion sizes)
   }
-  else html += `<div class="stepper"><button type="button" data-step="-0.5" aria-label="Less">−</button><div><b class="num" id="fsServe"></b></div><button type="button" data-step="0.5" aria-label="More">+</button></div>`;
+  else html += `<div class="stepper"><button type="button" data-step="-0.5" aria-label="Less">−</button><div><input id="fsAmount" class="num" type="text" inputmode="decimal" autocomplete="off" maxlength="5" aria-label="How many" aria-describedby="fsServe" value="${amountNow()}"><span class="muted small" id="fsServe"></span></div><button type="button" data-step="0.5" aria-label="More">+</button></div>`;
+  html += '<div id="fsResult"></div>'; // 28 Dec 2026: the calories sit under the amount, so they change where you are looking
   if (d && !cur.official) {
     if (d.sizes) html += `<div class="fq"><span class="eyebrow">${tr('Size')}</span>${seg('size', N.SIZES, opts.size)}</div>`;
     if (N.hasFatChoice(d) && !cur.place) html += `<div class="fq"><span class="eyebrow">${tr('Who cooked it?')}</span>${seg('style', N.STYLES, opts.style)}
@@ -1667,13 +1695,21 @@ function renderSheet() {
   // Which meal (logging lunch at 7 pm, or yesterday's dinner): one tap, defaults to now.
   cur.meal ||= nowMeal();
   if (!cur.noMeal) html += `<div class="fq"><span class="eyebrow">${tr('Which meal?')}${viewDays ? ` · ${esc(dayName(viewDays))}` : ''}</span>${seg('meal', mealList().map(m => ({ id: m, label: m })), cur.meal)}</div>`;
-  html += `<div id="fsResult"></div><button type="button" class="cta" id="fsSave">${esc(tr(cur.saveLabel || 'Add to ' + cur.meal.toLowerCase()))}</button>`;
+  html += `<div class="fs-foot">${cur.editId ? `<button type="button" class="ghost" id="fsRemove">${tr('Remove')}</button>` : ''}<button type="button" class="cta" id="fsSave">${esc(tr(cur.saveLabel || 'Add to ' + cur.meal.toLowerCase()))}</button></div>`;
   $('#foodSheetBody').innerHTML = html;
   const top = $('#fsTop'); if (top) top.onchange = () => { cur.opts.topping = top.checked; renderSheetResult(); };
   const on = $('#foodSheetBody .fam .on'); if (on) on.parentElement.scrollLeft = on.offsetLeft - 16;
   renderSheetResult();
 }
 
+const amountNow = () => Math.round((cur.opts.servings || cur.opts.menuBase || 1) / (cur.opts.menuBase || 1) * 100) / 100;
+/** − / + and a typed amount all change the serving here: grams follow without rounding; a weighing no longer matches. */
+function setServings(next) {
+  const was = cur.opts.servings || cur.opts.menuBase || 1;
+  cur.opts.servings = next; if (cur.opts.grams) cur.opts.grams = scaleGrams(cur.opts.grams, was, next);
+  if (cur.weighedG) { cur.weighedG = null; const w = $('#fsWeighed'); if (w) w.value = ''; }
+  renderSheetResult();
+}
 function sheetEstimate() {
   const { ref, opts, official } = cur;
   if (!official) return N.estimate(ref, opts);
@@ -1689,6 +1725,7 @@ function renderSheetResult() {
   $('#fsResult').innerHTML = `
     <div class="fs-kcal"><div class="kbig num">${fmt(e.kcal)}<small> kcal</small></div><span class="muted small">${tr('likely')} ${fmt(e.low)}–${fmt(e.high)}</span></div>
     <div class="macros"><div><b class="num">${m0(e.protein)}</b><span>protein g</span></div><div><b class="num">${m0(e.carbs)}</b><span>carbs g</span></div><div><b class="num">${m0(e.fat)}</b><span>fat g</span></div><div><b class="num">${m0(e.fibre)}</b><span>fibre g</span></div></div>
+    <details class="fs-more"${cur.more ? ' open' : ''}><summary class="small">${tr('More')}</summary><div class="stack">
     <div class="split" aria-label="Where the calories come from"><i class="sf" style="width:${pf}%"></i><i class="sm" style="width:${pm}%"></i><i class="sr" style="width:${Math.max(0, 100 - pf - pm)}%"></i></div>
     <p class="muted small" style="margin:0">${d && e.fatGrams > 0 ? `${e.fatLabel}: ${r0(e.fatGrams)} g, ${r0(pf)}% of the calories. ` : `Fat gives ${r0(pf)}% of the calories. `}${pm > 0 ? `Meat or protein: ${r0(pm)}%.` : ''}</p>
     ${cur.official?.fromMenu ? '<p class="muted small" style="margin:0">From the calories on the menu. Protein, carbs and fat are split the way this dish usually is.</p>' : cur.official ? `<p class="muted small" style="margin:0">Published by the chain for ${esc(cur.official.source)}. No chain publishes Pakistan values yet, and portions here can differ, so the range is ±10%.</p>` : ''}
@@ -1699,6 +1736,7 @@ function renderSheetResult() {
       return line ? `<p class="muted small" style="margin:0" id="fsMicro">${esc(line)}</p>` : ref.t === 'ing' ? `<p class="muted small" style="margin:0" id="fsMicro">${esc(N.microsFor(ref, e.grams).text)}</p>` : '';
     })()}
     ${N.sourceOf(ref) ? `<p class="muted small" style="margin:0" id="fsSource"><span data-srcs>Source: ${esc(N.sourceOf(ref).src)}</span> Not yet checked by a dietitian.</p>` : ''}
+    </div></details>
     ${e.fried ? '<p class="warn-note small">This recipe counts all the frying oil as eaten, so it reads too high. For samosas, pakoray and puris use the QK estimate instead.</p>' : ''}`;
 }
 
@@ -1708,6 +1746,8 @@ function onSheetClick(e) {
   if (cur?.mode === 'place') return onPlaceClick(e);
   if (cur?.mode === 'menu') return onMenuClick(e);
   if (e.target.closest('#fsStar') && cur?.mode === 'food') return toggleStar();
+  if (e.target.closest('#fsRemove') && cur?.editId) { const id = cur.editId; closeSheet(); return removeWithUndo(id); }
+  if (e.target.closest('.fs-more > summary') && cur) cur.more = !e.target.closest('.fs-more').open; // stays as they left it when the amount changes
   // A household measure adds to the grams: tap "chammach" twice for two (the box stays editable).
   const iu = e.target.closest('[data-ingunit]');
   if (iu && cur?.mode === 'food') { const g = +iu.dataset.ingunit, box = $('#fsGrams'); cur.opts.grams = cur.unitTapped ? Math.round((cur.opts.grams + g) * 10) / 10 : g; cur.unitTapped = true; if (box) box.value = cur.opts.grams; return renderSheetResult(); }
@@ -1716,9 +1756,7 @@ function onSheetClick(e) {
   const st = e.target.closest('[data-step]');
   if (st) { // 19 Dec 2026: − never pushes ¼ up to ½ (js/portion.js); grams follow without rounding; a weighing no longer matches
     const b = cur.opts.menuBase || 1, was = cur.opts.servings || b, next = stepServings(was, +st.dataset.step > 0 ? 1 : -1, b); if (next === null) return;
-    cur.opts.servings = next; if (cur.opts.grams) cur.opts.grams = scaleGrams(cur.opts.grams, was, next);
-    if (cur.weighedG) { cur.weighedG = null; const w = $('#fsWeighed'); if (w) w.value = ''; }
-    return renderSheetResult(); }
+    setServings(next); const am = $('#fsAmount'); if (am) am.value = amountNow(); return; }
   const f = e.target.closest('[data-fam]');
   if (f) { // switch to another member of the family, keeping the portion
     const ref = { t: 'dish', id: f.dataset.fam }, keep = { servings: cur.opts.servings };
@@ -1783,6 +1821,11 @@ function addEntry(ref, opts, source, extra = {}) {
   ctx.persist();
   return e;
 }
+/** Take a logged food off, with one Undo that puts the same entry back (the ✕ on the list, and Remove on its page). */
+function removeWithUndo(id) {
+  const it = byId(id), at = F().log.indexOf(it); removeEntries([id]);
+  if (it && ctx.toastAct) ctx.toastAct(`${it.name} removed.`, 'Undo', () => { if (byId(it.id)) return; F().log.splice(Math.max(0, Math.min(at, F().log.length)), 0, it); ctx.persist(); renderFood(); ctx.toast?.(`${it.name} is back`); });
+}
 function editEntry(id) {
   const it = byId(id); if (!it) return;
   if (!N.lookup(it.ref)) return ctx.toast(it.ref?.t === 'indb' ? 'This recipe is no longer in the app\'s food list, so its amount can\'t be changed. Its saved figures still count.' : 'This food came from an online search and isn\'t stored on your phone. Remove it and search again to change it.');
@@ -1803,7 +1846,7 @@ function editEntry(id) {
       snap.base[it.id] = { servings: it.opts.servings, ...(it.opts.grams ? { grams: it.opts.grams } : {}) }; snap.shareAt = null;
     }
     ctx.persist(); renderFood(); renderSnap();
-  }, 'Save', { name: custom, official: it.official, weigh, weighedG: it.weighedG, meal: it.meal });
+  }, 'Save', { name: custom, official: it.official, weigh, weighedG: it.weighedG, meal: it.meal, editId: id });
 }
 /** Undo from Home's receipt (journey brief, 19 Dec 2026): the same removal as the diary's own delete. */
 export function removeLogged(ids) { removeEntries(ids); }

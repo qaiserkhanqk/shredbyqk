@@ -40,7 +40,7 @@ export function bloodRecord(e, { S = null, log = [] } = {}) {
     units: { shown: v.unit, original: e.unit || null, si: m.si || m.units?.[0] || null, range: e.lo != null || e.hi != null ? { lo: e.lo ?? null, hi: e.hi ?? null, from: 'your lab' } : null },
     quality: { ok: validEntry(e), exact: !e.q, notes: quality },
     consent: { coach: S?.profile?.shareBloods === true, coachSince: S?.profile?.shareBloods === true ? S.profile.shareBloodsAt ?? null : null, analytics: false, leaderboard: false, documentKept: false },
-    verification: { byYou: isConfirmed(e), clinician: e.clinicianReviewed === true, text: `${isConfirmed(e) ? 'Confirmed by you' : 'Not confirmed by you'} · ${e.clinicianReviewed === true ? 'Reviewed by a clinician' : 'Not reviewed by a clinician'}` },
+    verification: { byYou: isConfirmed(e) && !e.auto, clinician: e.clinicianReviewed === true, text: `${isConfirmed(e) ? (e.auto ? 'Read by the app' : 'Confirmed by you') : 'Not confirmed by you'} · ${e.clinicianReviewed === true ? 'Reviewed by a clinician' : 'Not reviewed by a clinician'}` },
     corrections: correctionsOf(e, log),
   };
 }

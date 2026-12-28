@@ -22,6 +22,7 @@ export const UNCERTAIN_WORDS = Object.freeze({
   'no-lab-range': 'No lab range found on this line. Add it if your report prints one.',
   'no-unit': 'No unit printed. Pick the unit from your report.',
   'date-not-collection': 'This is not marked as the sample date on the report. Check the day the blood was taken.',
+  'confirm-date': 'Check the day the blood was taken.',
   'no-date': 'No date found. Pick the day the blood was taken.',
   'conflict': 'This test is printed twice with different values. Tick only the right one.',
   'check-year': 'The year is printed with two digits and reads as some years ago. If the edge of the page was cut off it may be wrong. Check the year.',
@@ -81,7 +82,7 @@ export function draftFrom(lines = [], { now = Date.now(), source = 'pdf', pages 
     return { key: c.key, date: c.date || '', time: c.time || '', dateKind: c.dateKind, dateLine: txt(c.dateLine, 90), specimen: txt(c.specimen, 40), corrected: !!c.corrected, isCorrection: false, oneDraw: false,
       // A two-digit year that lands more than two years back ("10 Dec 20") may be an old report or a date cut off at the
       // edge of the page: the app does not decide, she confirms or changes it. [J] two years: QK to confirm.
-      dateWhy: !c.date ? 'no-date' : c.dateKind !== 'collected' ? 'date-not-collection' : c.shortYear && now - Date.parse(`${c.date}T12:00:00`) > 2 * 365 * 864e5 ? 'check-year' : '',
+      dateWhy: !c.date ? 'no-date' : c.shortYear && now - Date.parse(`${c.date}T12:00:00`) > 2 * 365 * 864e5 ? 'check-year' : c.dateKind !== 'collected' ? 'date-not-collection' : '',
       ...(c.dateChoices ? { dateChoices: c.dateChoices } : {}), ...(c.member ? { member: txt(c.member, 60) } : {}), rows, unreadable: c.unreadable.slice(0, 40) };
   });
   return { v: DRAFT_V, id: 'imp-' + hash(lines.join('\n') + now), source, pages, createdAt: now, patient: s.patient ? { name: txt(s.patient.name, 60), line: txt(s.patient.line) } : null, memberOk: false,
@@ -124,6 +125,9 @@ export function ownerNeeded(draft) {
   if (!draft || draft.members?.length > 1 || draft.patient?.name || draft.ownerSaid === true) return false;
   return draft.source !== 'manual' || (draft.collections || []).some(c => c.rows.some(r => !r.manual));
 }
+/** Two printed times can be one sample: the same, or one of them missing. */
+const timesFit = (a, b) => !a || !b || a === b;
+const { sameNumber } = B;
 const validDay = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
 /** When a collection was taken, on this phone's clock: the printed time, else midday. */
 export function atOf(col) { const t = /^\d{2}:\d{2}$/.test(col.time || '') ? col.time : '12:00'; return validDay(col.date) ? new Date(`${col.date}T${t}`).getTime() : NaN; }
@@ -139,6 +143,100 @@ export function rowCheck(row, col, now = Date.now()) {
 /** Would this draft row be an urgent result if it is right? (Existing js/bloods.js thresholds; nothing new.) */
 export function rowSerious(row, col, sex, now = Date.now()) { const r = rowCheck(row, col, now); return !!r.ok && B.assess(r.entry, sex).level === 'urgent'; }
 
+/* ---------- Upload once and it saves (QK, 28 Dec 2026: "way too many steps. Just upload it and then it should be done") ---------- */
+// What the app read clearly is saved without a tick, marked `auto` and never "confirmed by you". It stops only for what
+// it cannot know: whose report it is, the day, a number it is not sure of, or a value that would need urgent care.
+// Notes that say something about the RANGE or an extra column leave the result itself clear. [J]
+const CLEAR_NOTES = new Set(['no-lab-range', 'previous-column', 'range-by-sex', 'range-bands', 'range-from-bands']);
+const FLOOR = { ldl: 0.5, nonhdl: 0.7 }; // [J] mmol/L: lower than this is not a believable result with the point put back (138 mg/dL is not a lost 13.8)
+const COUNTS = new Set(['wbc', 'neut', 'lymph']); // white cells: a low count is the risk, so a lost point must not need a normal value to be noticed
+const FAR = 5; // [J] read from a picture and five times past the range: a lost decimal point looks like this
+/** Read from a picture: could a decimal point be lost? Uses the lab's range, else the app's usual one; with neither, a look is needed. */
+function pointLost(e, row, sex) {
+  const printed = String(row.rawValue || row.value).trim();
+  if (/^0\d/.test(printed)) return true; // "002" or "04": nobody prints a result like that, the point was lost
+  const r = B.rangeFor(e, sex), hi = r.hi > 0 ? r.hi : null, lo = r.lo > 0 ? r.lo : null; if (hi == null && lo == null) return true;
+  if ((hi && e.si > hi * FAR) || (lo && e.si < lo / FAR)) return true;
+  if (COUNTS.has(e.id) && hi && e.si > hi && /^\d{1,3}$/.test(printed)) return true; // [J] "21" may be 2.1; "12000" per µL may not
+  const least = FLOOR[e.id] ?? B.marker(e.id)?.plausible?.[0] ?? 0, inside = v => v >= least && (!hi || v <= hi) && (!lo || v >= lo); // no point printed, too high, and right once one is put back [J]
+  return !!hi && e.si > hi && !/[.,]/.test(printed) && (inside(e.si / 10) || inside(e.si / 100));
+}
+/** The day is known well enough to save: printed as the sample, received or report date, or confirmed by the member. */
+export const dayClear = c => validDay(c?.date) && c.dateWhy !== 'check-year' && (!c.dateWhy || c.dateOk === true || ['received', 'reported'].includes(c.dateKind));
+/** The sample with a day the checks can use: its own, or today while the day is still being asked. */
+const anyDay = (col, now) => (dayClear(col) ? col : { ...col, date: B.dayKey(now), time: '' });
+/** Why a row waits for the member, in plain words; '' when it can be saved as read. */
+export function waitsFor(row, col, { sex = null, now = Date.now(), ocr = false } = {}) {
+  const note = (row.uncertain || []).find(u => !CLEAR_NOTES.has(u)), r = rowCheck(row, anyDay(col, now), now);
+  if (note) return (note === 'pick-value' && row.twice ? UNCERTAIN_WORDS['printed-twice'] : UNCERTAIN_WORDS[note] || 'Check this against your report.') + (r.ok && B.assess(r.entry, sex).level === 'urgent' ? ` ${UNCERTAIN_WORDS.serious}` : '');
+  if (!r.ok) return r.error || 'Check this against your report.';
+  if (B.assess(r.entry, sex).level === 'urgent') return UNCERTAIN_WORDS.serious;
+  if (ocr && pointLost(r.entry, row, sex)) return 'Check the decimal point.';
+  return '';
+}
+/** Whose report: 'mine' (nothing to ask), 'name' (another name printed), 'none' (no name read), 'many' (several people). */
+export function ownerAsk(draft, S) {
+  const names = [S?.profile?.name, ...(S?.longevity?.reportNames || [])], known = n => names.some(x => sameName(n, x));
+  if (draft.members?.length > 1) { const hers = draft.members.filter(m => known(m.name)); if (hers.length === 1) claimMember(draft, hers[0].name); return setAside(draft, S?.profile?.name).length < draft.collections.length ? 'mine' : 'many'; }
+  if (draft.patient?.name) { if (known(draft.patient.name)) draft.memberOk = true; return draft.memberOk ? 'mine' : 'name'; }
+  return ownerNeeded(draft) ? 'none' : 'mine';
+}
+/** Her "yes, this is me" for a printed name, kept so the next report from the same lab asks nothing. */
+export function rememberName(S, name) { if (!name) return []; const lg = (S.longevity ||= {}), all = [...new Set([...(lg.reportNames || []), txt(name, 60)])]; lg.reportNames = all.slice(-5); return all.slice(0, -5); }
+/**
+ * Save everything that is clear. The rows that wait stay in the draft. Nothing is saved while the owner is not known,
+ * or when the report disagrees with a result already saved for the same sample ('differs': the full check opens).
+ * @returns {{ state: 'owner'|'differs'|'saved'|'waiting', n, plan }}
+ */
+export function saveClear(S, draft, { now = Date.now(), sex = null } = {}) {
+  if (ownerAsk(draft, S) !== 'mine') return { state: 'owner', n: 0 };
+  const out = new Set(setAside(draft, S.profile?.name).map(x => x.ci));
+  draft.collections.forEach((c, ci) => { for (const r of c.rows) {
+    // An urgent number is always looked at once as that number: picking a value or fixing its unit does not skip it.
+    const shown = `${r.q || ''}${r.value}|${r.unit}`, urgent = rowSerious(r, anyDay(c, now), sex, now);
+    if (r.yes && urgent && r.look !== shown) r.yes = false;
+    if (urgent) r.look = shown;
+    if (r.yes) { r.ok = dayClear(c); continue; } r.ok = r.auto = !out.has(ci) && dayClear(c) && !waitsFor(r, c, { sex, now, ocr: draft.ocr }); } });
+  // Already saved, same day, same number: the saved one stays (it may be confirmed, or reviewed by a clinician).
+  let had = 0; const live = (S.longevity?.bloods || []).filter(B.isLive), dayOf = c => B.dayKey(atOf(c));
+  for (const c of draft.collections) c.rows = c.rows.filter(r => { if (!r.ok || c.second) return true; const e = rowCheck(r, c, now).entry, old = live.find(x => x.id === r.id && B.dayKey(x.at) === dayOf(c) && timesFit(x.drawTime, c.time) && sameNumber(x, e));
+    if (!old || (old.lo == null && old.hi == null && (e.lo != null || e.hi != null))) return true; // it brings the lab range the saved one lacks
+    had++; (c.had ||= []).push(r); if (old.draw) c.draw ||= old.draw; return false; });
+  // Another value for a test already saved that day, in ANY sample whose time fits: asked about, never saved beside it.
+  let clash = false;
+  for (const c of draft.collections) if (!c.second && !c.isCorrection) for (const r of c.rows) { if (!r.ok) continue; const e = rowCheck(r, c, now).entry, old = live.find(x => x.id === r.id && B.dayKey(x.at) === dayOf(c) && timesFit(x.drawTime, c.time) && !sameNumber(x, e)); if (old) { clash = true; if (old.draw) c.draw = old.draw; } }
+  if (!draft.collections.some(c => c.rows.some(r => r.ok))) return had ? { state: 'saved', n: 0, plan: null } : { state: 'waiting', n: 0 };
+  const look = planSave(S.longevity?.bloods || [], draft, { now, profileName: S.profile?.name });
+  if (clash || !look.ok || look.conflicts || look.matches.some(m => m.different && !m.decided)) { for (const c of draft.collections) { c.rows = [...(c.had || []), ...c.rows]; delete c.had; /* a second sample needs its matching results too */ for (const r of c.rows) { r.ok = false; delete r.auto; } } return { state: 'differs', n: 0, plan: look }; }
+  const was = new Map(live.map(e => [e.resultId, e])), kept = draft.collections.map(c => c.rows.filter(r => r.ok)), plan = applySave(S, draft, { now });
+  draft.clash = null;
+  // What this upload replaced is kept with it, so Undo can put it back. A confirmation of the same number carries over.
+  const rep = S.longevity.reports.find(r => r.import === draft.id), out1 = S.longevity.bloods.filter(e => e.superseded && was.has(e.resultId)).map(e => e.resultId), swapped = S.longevity.bloods.filter(e => B.isLive(e) && e.src?.report === draft.id && was.has(e.resultId) && was.get(e.resultId).src?.report !== draft.id);
+  if (out1.length) rep.corrected = [...(rep.corrected || []), ...out1]; // results this report corrected
+  for (const e of swapped) { const old = was.get(e.resultId); (rep.replaced ||= []).push(JSON.parse(JSON.stringify(old))); if (e.auto && old.confirmed === true) { delete e.auto; e.confirmed = true; } }
+  if (draft.claimed && plan.added + plan.updated && !(S.longevity.reportNames || []).includes(draft.claimed)) { rep.forgot = rememberName(S, draft.claimed); rep.claimed = draft.claimed; }
+  draft.collections.forEach((c, i) => { if (!kept[i].length) return; const d = plan.draws.find(x => x.date === c.date && x.time === (c.time || '')); if (d) { c.draw = d.draw; if (!d.known) c.own = d.draw; } // own: a sample only this report made
+     c.rows = c.rows.filter(r => !kept[i].includes(r)); });
+  return { state: 'saved', n: plan.added + plan.updated, plan };
+}
+/** Take one upload back: every live result it added. Marked as removed, like any other removal (js/bloods.js). */
+export function undoImport(S, id) {
+  const lg = S.longevity || {}, rep = (lg.reports || []).find(r => r.import === id), back = new Map((rep?.replaced || []).map(e => [e.resultId, e])), mine = (lg.bloods || []).filter(e => B.isLive(e) && e.src?.report === id);
+  const byId = id => lg.bloods.find(x => x.resultId === id);
+  for (const e of mine) {
+    let was = e; const seen = new Set(); // edited since: go back along its corrections to the one this upload replaced
+    while (was && !back.has(was.resultId) && !seen.has(was)) { seen.add(was); was = was.correctsId ? byId(was.correctsId) : null; }
+    const old = was && back.get(was.resultId);
+    if (was !== e || !old) B.removeResult(lg.bloods, e.resultId);
+    if (old) lg.bloods[lg.bloods.indexOf(was)] = old;
+  }
+  for (const id of rep?.corrected || []) { const e = byId(id); if (e?.superseded) { delete e.superseded; delete e.supersededWhy; } }
+  if (rep?.claimed) lg.reportNames = [...(rep.forgot || []), ...(lg.reportNames || [])].filter(n => n !== rep.claimed); // a wrong "it's mine" is forgotten with it
+  lg.reports = (lg.reports || []).filter(r => r.import !== id); lg.otherRows = (lg.otherRows || []).filter(o => o.import !== id); lg.lastReportAt = lg.reports.at(-1)?.savedAt || null; return mine.length;
+}
+/** Does anything this upload saved still stand (not deleted, not replaced)? */
+export const importLive = (S, id) => (S?.longevity?.bloods || []).some(e => B.isLive(e) && e.src?.report === id);
+
 /** Draft rows not yet confirmed, as unconfirmed records for the safety check (js/bloods.js safetyAlerts → 'verify'). */
 // 23 Dec 2026 (journey 14, check 2.8): a page set aside as another person's is not hers, so its rows raise no notice
 // on her screens while the draft is open. With no profile name given, every row is read as before.
@@ -148,7 +246,8 @@ export function pendingEntries(draft, now = Date.now(), { profileName = null } =
   let aside = profileName == null ? new Set() : new Set(setAside(draft, profileName).map(x => x.ci));
   if (aside.size >= (draft?.collections || []).length) aside = new Set();
   const out = [];
-  for (const [ci, c] of (draft?.collections || []).entries()) for (const row of c.rows) { if (aside.has(ci) || row.ok) continue; const r = rowCheck(row, c, now); if (r.ok) out.push({ ...r.entry, via: 'report', confirmed: false, draft: draft.id }); }
+  for (const [ci, c] of (draft?.collections || []).entries()) for (const row of c.rows) { if (aside.has(ci) || row.ok) continue; const r = rowCheck(row, validDay(c.date) ? c : { ...c, date: B.dayKey(now), time: '' }, now); // no day yet: an urgent value still asks to be checked
+    if (r.ok) out.push({ ...r.entry, via: 'report', confirmed: false, draft: draft.id }); }
   return out;
 }
 
@@ -156,13 +255,17 @@ export function pendingEntries(draft, now = Date.now(), { profileName = null } =
  *  again, or another page of it), else a new id made from the date, time and values (the same on every phone). */
 export function drawFor(log = [], col, entries = []) {
   const day = B.dayKey(atOf(col)), live = log.filter(e => B.isLive(e) && e.draw && B.dayKey(e.at) === day);
-  const same = (a, b) => Math.abs(a.si - b.si) <= Math.max(0.01, Math.abs(b.si) * 0.005) && (a.q || '') === (b.q || '');
-  for (const d of [...new Set(live.map(e => e.draw))]) {
+  const same = sameNumber, draws = [...new Set(live.map(e => e.draw))];
+  for (const d of draws) { // the draw that agrees on every shared test comes first
     const theirs = live.filter(e => e.draw === d), shared = entries.filter(e => theirs.some(t => t.id === e.id));
     if (shared.length && shared.every(e => theirs.some(t => t.id === e.id && same(t, e)))) return { draw: d, known: true };
+  }
+  for (const d of draws) {
+    const theirs = live.filter(e => e.draw === d), shared = entries.filter(e => theirs.some(t => t.id === e.id));
     // Same day, same printed time, different value: the same sample printed differently → same draw, so it conflicts.
-    if (shared.length && col.time && theirs.some(t => t.drawTime === col.time)) return { draw: d, known: true };
-    if (shared.length && !col.time && !theirs.some(t => t.drawTime) && [...new Set(live.map(e => e.draw))].length === 1 && !col.second) return { draw: d, known: true };
+    if (shared.length && !col.second && col.time && theirs.some(t => t.drawTime === col.time)) return { draw: d, known: true };
+    // 28 Dec 2026: a time printed on only one of the two proves nothing either way, so the member is asked (a second sample, or a correction).
+    if (shared.length && !col.second && theirs.every(t => timesFit(t.drawTime, col.time))) return { draw: d, known: true };
   }
   const sig = entries.map(e => `${e.id}:${Math.round(e.si * 1000) / 1000}${e.q || ''}`).sort().join(',');
   return { draw: `r${col.date.replace(/-/g, '')}${(col.time || '').replace(':', '')}-${hash(col.date + '|' + (col.time || '') + '|' + sig)}`, known: false };
@@ -193,19 +296,23 @@ export function planSave(log = [], draft, { now = Date.now(), profileName = '' }
       const r = rowCheck(row, c, now); if (!r.ok) { problems.push(`${row.name}: ${r.error}`); continue; } es.push({ row, entry: r.entry }); }
     for (const id of new Set(es.map(x => x.row.id))) if (new Set(es.filter(x => x.row.id === id).map(x => `${x.entry.si}|${x.entry.q || ''}`)).size > 1) problems.push(`${B.marker(id).name} is ticked twice with different values. Keep only the one on your report.`);
     if (problems.length) continue;
-    const d = drawFor(out, c, es.map(x => x.entry)), fp = draft.id;
-    const entries = es.map(({ row, entry }) => ({ ...entry, via: row.manual ? 'typed' : 'report', confirmed: true, draw: d.draw, drawDate: c.date, ...(c.time ? { drawTime: c.time } : {}), drawConfirmed: c.oneDraw === true,
+    // A result typed by hand has no sample of its own: once she says this is a different one, it gets one, so they stay apart.
+    const loose = e => B.isLive(e) && !e.draw && B.dayKey(e.at) === c.date;
+    if (c.second) out = out.map(e => (loose(e) ? { ...e, draw: `t${c.date.replace(/-/g, '')}`, drawDate: c.date } : e));
+    const mine = c.second ? c.own : c.draw; // "a different sample" never goes into the one it disagrees with
+    const d = mine ? { draw: mine, known: true } : drawFor(out, c, es.map(x => x.entry)), fp = draft.id; // c.draw: the rest of this sample is saved already
+    const entries = es.map(({ row, entry }) => ({ ...entry, via: row.manual ? 'typed' : 'report', ...(row.auto ? { auto: true } : { confirmed: true }), draw: d.draw, drawDate: c.date, ...(c.time ? { drawTime: c.time } : {}), drawConfirmed: c.oneDraw === true,
       ...(c.specimen ? { specimen: c.specimen } : {}), src: { ...(row.line ? { line: row.line } : {}), ...(row.rawValue ? { raw: row.rawValue } : {}), ...(row.also?.length ? { alsoPrinted: row.also.map(a => ({ raw: a.raw, unit: a.unit })) } : {}), ...(row.twice ? { printedTwice: true } : {}), report: fp,
         ...(row.column ? { column: { header: row.column.header, name: row.column.name } } : {}), ...(row.previous ? { printedPrevious: { value: row.previous.value, raw: row.previous.raw, column: row.previous.column } } : {}),
         ...(c.dateLine ? { dateLine: c.dateLine } : {}), ...(row.page != null ? { page: row.page } : {}), ...(row.picked != null ? { pickedBy: 'member' } : {}) } }));
     // What is already saved for this sample (Edition 2, appendix C): the same report again adds nothing; a result that
     // differs from the saved one is shown as a possible match for her to decide, never merged or duplicated quietly.
-    { const theirs = d.known ? out.filter(e => B.isLive(e) && e.draw === d.draw) : [], close = (a, b) => Math.abs(a.si - b.si) <= Math.max(0.01, Math.abs(b.si) * 0.005) && (a.q || '') === (b.q || '');
+    { const theirs = out.filter(e => (d.known && B.isLive(e) && e.draw === d.draw) || loose(e)), found = d.known || entries.some(e => theirs.some(t => t.id === e.id)), close = sameNumber;
       const pairs = entries.map(e => ({ e, old: theirs.filter(t => t.id === e.id) })), identical = pairs.filter(x => x.old.some(t => close(t, x.e))).length, diff = pairs.filter(x => x.old.length && !x.old.some(t => close(t, x.e)));
       const show = e => `${e.q ? e.q + ' ' : ''}${e.value} ${e.unit}`, dayWords = new Date(`${c.date}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-      matches.push({ ci: draft.collections.indexOf(c), date: c.date, time: c.time || '', draw: d.draw, known: d.known, identical, different: diff.length, fresh: entries.length - identical - diff.length,
+      matches.push({ ci: draft.collections.indexOf(c), date: c.date, time: c.time || '', draw: d.draw, known: found, identical, different: diff.length, diffs: diff.map(x => ({ name: B.marker(x.e.id).name, now: show(x.e), was: x.old.map(show).join(' and ') })), fresh: entries.length - identical - diff.length,
         decided: c.isCorrection === true ? 'correction' : c.second === true ? 'second-sample' : '',
-        text: !d.known ? '' : !diff.length ? `Already saved: ${identical} of ${entries.length} result${entries.length === 1 ? '' : 's'} for ${dayWords} match what you have. Nothing will be added twice.`
+        text: !found ? '' : !diff.length ? `Already saved: ${identical} of ${entries.length} result${entries.length === 1 ? '' : 's'} for ${dayWords} match what you have. Nothing will be added twice.`
           : `You already have results saved for ${dayWords}. This report prints ${diff.map(x => `${B.marker(x.e.id).name} ${show(x.e)} where ${x.old.map(show).join(' and ')} is saved`).join('; ')}. Is this a corrected report, or a different blood sample taken that day?` }); }
     const mg = B.mergeResults(out, entries, { correct: c.isCorrection === true, now });
     out = mg.log; added += mg.added; same += mg.same; updated += mg.updated; conflicts += mg.conflicts;
@@ -230,7 +337,9 @@ export function applySave(S, draft, { now = Date.now() } = {}) {
   if (!plan.ok) return plan;
   lg.bloods = plan.log;
   const asideCi = new Set((plan.setAside || []).map(x => x.ci)), firstMine = draft.collections.find((c, i) => !asideCi.has(i)) || draft.collections[0];
-  (lg.reports ||= []).push({ at: Number.isFinite(atOf(firstMine)) ? atOf(firstMine) : now, savedAt: now, pages: draft.pages, n: plan.entries.length, added: plan.added, source: draft.source, draws: plan.draws.map(d => d.draw), import: draft.id });
+  const before = (lg.reports ||= []).find(r => r.import === draft.id); // the rows that waited: the same report, not a second one
+  if (before) { before.n += plan.entries.length; before.added += plan.added; before.draws = [...new Set([...(before.draws || []), ...plan.draws.map(d => d.draw)])]; }
+  else lg.reports.push({ at: Number.isFinite(atOf(firstMine)) ? atOf(firstMine) : now, savedAt: now, pages: draft.pages, n: plan.entries.length, added: plan.added, source: draft.source, draws: plan.draws.map(d => d.draw), import: draft.id });
   // Rows the app does not recognise: kept as text with their sample date, shown under "Other results". Never scored.
   const seen = new Set((lg.otherRows ||= []).map(o => `${o.date}|${o.line}`));
   for (const o of draft.other) { const c = draft.collections.find(x => x.key === o.key) || firstMine;
@@ -247,4 +356,14 @@ export const savedDraft = S => (S?.longevity?.importDraft?.v === DRAFT_V ? S.lon
 export function progress(draft) {
   const rows = (draft?.collections || []).flatMap(c => c.rows);
   return { total: rows.length, ticked: rows.filter(r => r.ok).length, uncertain: rows.filter(r => !r.ok && r.uncertain.some(u => u !== 'no-lab-range')).length, collections: (draft?.collections || []).length, other: (draft?.other || []).length };
+}
+
+/** What an upload could not read, for its one line: test names, and pages that were left out. */
+export function unreadOf(draft, { truncated = false, pageCount = 0, partScan = false } = {}) {
+  const names = new Set();
+  for (const c of draft?.collections || []) for (const n of c.unreadable || []) names.add(n);
+  for (const o of draft?.other || []) if (o.name) names.add(o.name);
+  for (const c of draft?.collections || []) for (const r of c.rows) names.delete(r.name);
+  const N = [...names];
+  return [N.length ? `Could not read: ${N.slice(0, 4).join(', ')}${N.length > 4 ? ` and ${N.length - 4} more` : ''}.` : '', truncated ? `Read ${draft.pages} of ${pageCount} pages.` : '', partScan ? 'Some pages could not be read.' : ''].filter(Boolean).join(' ');
 }

@@ -118,6 +118,7 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
     // 4. The portion sheet.
     await p.fill('#foodSearch', 'roti'); await settle(500);
     await p.click('#foodResults [data-ref]'); await settle(500);
+    await p.click('.fs-more > summary'); await settle(); // 28 Dec 2026: behind More, under the calories
     const sheet = await text('#fsMicro');
     check('the portion sheet carries one line from the recipe', await p.isVisible('#foodSheet') && /From the recipe's raw ingredients: iron [\d.]+ mg/.test(sheet), sheet);
     await p.evaluate(() => { document.querySelector('#foodSheet').hidden = true; }); await p.fill('#foodSearch', ''); await settle();

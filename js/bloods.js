@@ -319,9 +319,21 @@ export function latestAll(log = [], sex, ctx = {}) {
 export const dayKey = at => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 /** The same result, allowing for rounding when a report prints a converted number (0.5%, at least 0.01). */
 const sameValue = (a, b) => Math.abs(a - b) <= Math.max(0.01, Math.abs(b) * 0.005);
+const pastUrgent = (m, v) => { const u = m?.urgent; return !!u && ((u.below != null && v < u.below) || (u.above != null && v > u.above) || (u.atOrAbove != null && v >= u.atOrAbove)); };
+/**
+ * The same printed number (28 Dec 2026). In one unit, or two units of the same size, it must be exactly the same: 6.47 and
+ * 6.50 are two results, and so are 0.005 and 0.012. Across two units a rounding-size gap (0.5 %) is allowed, but never
+ * over an urgent line.
+ */
+export function sameNumber(a, b) {
+  if ((a.q || '') !== (b.q || '')) return false;
+  const m = marker(a.id ?? b.id), ua = m && unitFor(m, a.unit), ub = m && unitFor(m, b.unit);
+  if (ua && ub && fin(a.value) && fin(b.value) && [1, 2].every(v => toSI(m, ua, v) === toSI(m, ub, v))) return Math.abs(a.value - b.value) <= 1e-9 * Math.max(1, Math.abs(b.value));
+  return Math.abs(a.si - b.si) <= Math.max(1e-9, Math.abs(b.si) * 0.005) && pastUrgent(m, a.si) === pastUrgent(m, b.si);
+}
 
 const sameBound = (a, b) => (a == null && b == null) || (a != null && b != null && sameValue(a, b));
-const sameResult = (a, b) => sameValue(a.si, b.si) && (a.unit || null) === (b.unit || null) && sameBound(a.lo, b.lo) && sameBound(a.hi, b.hi)
+const sameResult = (a, b) => sameNumber(a, b) && (a.unit || null) === (b.unit || null) && sameBound(a.lo, b.lo) && sameBound(a.hi, b.hi)
   && (a.phase || null) === (b.phase || null) && (a.time || null) === (b.time || null) && (a.q || null) === (b.q || null);
 /* ---------- 22 Dec 2026 (one-phone brief §3): what counts as a real result, conflicts and safety alerts ---------- */
 /** A record still in force: not a demo, not removed, not replaced by a correction. */
@@ -329,7 +341,7 @@ export const isLive = e => !!e && !e.demo && !e.deleted && !e.deletedAt && !e.su
 /** Read from a report but not yet checked by the person (confirmed: false). Never a real result. */
 export const isConfirmed = e => !!e && e.confirmed !== false;
 const sameSpecimen = (a, b) => dayKey(a.at) === dayKey(b.at) && (!a.draw || !b.draw || a.draw === b.draw);
-const differs = (a, b) => !sameValue(a.si, b.si) || (a.q || null) !== (b.q || null);
+const differs = (a, b) => !sameNumber(a, b);
 /**
  * Unresolved conflicts: the same test in the same specimen (same blood draw; for older records, the same day) with two
  * live, confirmed values that differ. The answer does not depend on the order the values were saved in.
@@ -385,7 +397,9 @@ export function safetyAlerts(log = [], sex, ctx = {}, now = Date.now()) {
       continue;
     }
     const last = latest.get(e.id);
-    if (last && last !== e && last.at > e.at) {
+    // 28 Dec 2026 (independent check): a sample with no printed time is stored at midday. On one day, "newer" is known only
+    // when both times were printed; otherwise the urgent result stays urgent.
+    if (last && last !== e && last.at > e.at && (dayKey(last.at) !== dayKey(e.at) || (last.drawTime && e.drawTime))) {
       const lv = assess(last, sex, ctx).level;
       out.push({ kind: 'history', reason: 'newer-result', entry: e, marker: m, newer: last, newerLevel: lv,
         text: `An earlier ${m.name} result, from ${dateWord(e.at)}, was far outside the usual range. A newer result from ${dateWord(last.at)} is saved, so this one is kept as history, not as today's result. Keep both reports for your doctor.` });
@@ -400,7 +414,8 @@ export function safetyAlerts(log = [], sex, ctx = {}, now = Date.now()) {
 }
 /** Settle a conflict by keeping one value. The others stay in the log as superseded history, out of every view. */
 export function resolveConflict(log = [], conflict, keepValue, now = Date.now()) {
-  const drop = new Set((conflict?.entries || []).filter(e => e.value !== keepValue && !sameValue(e.si, keepValue)));
+  const es = conflict?.entries || [], exact = es.filter(e => e.value === keepValue), kept = exact.length ? exact : es.filter(e => sameValue(e.si, keepValue));
+  const drop = new Set(es.filter(e => !kept.some(k => k === e || !differs(e, k))));
   if (drop.size === (conflict?.entries || []).length) return log.slice();
   return log.map(e => (drop.has(e) ? { ...e, superseded: now, supersededWhy: 'conflict-resolved' } : e));
 }
@@ -414,6 +429,14 @@ export function correctEntry(log = [], old, next, now = Date.now()) {
   return log.map(e => (e === old ? { ...e, superseded: now, supersededWhy: 'corrected' } : e)).concat([{ ...next, resultId: nextResultId(log, old), corrects: old.at, ...(old.resultId ? { correctsId: old.resultId } : {}), edited: now }]);
 }
 
+/** The same number again with something new (a lab range, another unit): what was already known about it stays. */
+function joined(old, e) {
+  const out = { ...old, ...e, resultId: old.resultId || newResultId() };
+  if (e.lo != null || e.hi != null) for (const k of ['lo', 'hi']) if (e[k] == null) delete out[k]; // a range is taken whole, never half of each
+  if (old.drawTime && !e.drawTime) out.at = old.at; // the time of the sample was known
+  if (e.confirmed === undefined) { if (old.confirmed === true && !old.auto) delete out.auto; else delete out.confirmed; } else if (e.confirmed === true) delete out.auto;
+  return out;
+}
 /**
  * Add results to the log without doubling a report that was already saved.
  * Same test in the same specimen with the same value → skipped (already saved). Same value with a changed unit, lab
@@ -431,7 +454,7 @@ export function mergeResults(log = [], incoming = [], { correct = false, now = D
     const twin = peers.find(x => sameResult(x, e));
     if (twin) { same++; continue; }
     const sameVal = peers.find(x => !differs(x, e));
-    if (sameVal) { out[out.indexOf(sameVal)] = { ...e, resultId: sameVal.resultId || newResultId() }; updated++; continue; }
+    if (sameVal) { out[out.indexOf(sameVal)] = joined(sameVal, e); updated++; continue; }
     if (peers.length && correct) { for (const p of peers) out = correctEntry(out, p, null, now).slice(0, -1); out.push({ ...e, resultId: nextResultId(out, peers[0]), corrects: peers[0].at, ...(peers[0].resultId ? { correctsId: peers[0].resultId } : {}), edited: now }); updated++; continue; }
     out.push(e.resultId && !out.some(x => x?.resultId === e.resultId) ? e : { ...e, resultId: newResultId() }); if (peers.length) conflicts++; else added++;
   }

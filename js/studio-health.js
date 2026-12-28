@@ -6,6 +6,7 @@
 // Honesty rules kept here: every number comes from a saved record, or the slot says it is empty; nothing is graded,
 // combined or turned into a "younger" age; illustrations are labelled; a clinician's value is never mixed with an
 // estimate; nothing on these panels can move a rehab phase or change a plan. Pure readers: js/studio-health-data.js.
+import { testOpen } from './ux-fold.js';
 import { visibleTests, privateCheckOnly } from './fitnessage.js';
 import { bloodRecords } from './health-record.js';
 import { alertsHTML } from './bloodalerts-ui.js';
@@ -271,12 +272,15 @@ function bloodsPage(box, ctx) {
   if (bloodsMinor(ctx.S.profile)) { box.innerHTML = `${alertsHTML(ctx.S, { now: ctx.now, where: 'studio', values: true })}<div class="st-card" data-st="bloods-minor"><p class="st-note">${esc(MINOR_SHORT)}</p></div>`; return wire(box, ctx); }
   const S = ctx.S, body = D.bloodBody(S.longevity?.bloods || [], { now: ctx.now, sex: S.profile?.sex });
   if (!body.total) {
-    box.innerHTML = `${alertsHTML(S, { now: ctx.now, where: 'studio', values: false })}<p class="st-note" data-st="bloods-empty">Nothing is read until you confirm each result.</p>
+    box.innerHTML = `${alertsHTML(S, { now: ctx.now, where: 'studio', values: false })}
       ${body.unreadable.length ? unreadableHTML(body.unreadable) : ''}`;
     return wire(box, ctx);
   }
   const reg = ui.bloodRegion && (ui.bloodRegion === 'lungs' ? { id: 'lungs' } : body.regions.find(r => r.id === ui.bloodRegion));
-  box.innerHTML = `${alertsHTML(S, { now: ctx.now, where: 'studio', values: !ui.share })}
+  // 28 Dec 2026: the body, its areas and their list are one row that opens as a page; the results themselves lead on the
+  // page (js/bloods-ui.js), with the same alerts on top. It sits last (css/studio-health.css).
+  const was = box.querySelector('#stBodyPage')?.open || testOpen();
+  box.innerHTML = `<details class="card fold-more" id="stBodyPage"${was ? ' open' : ''}><summary><span><b>On your body</b></span></summary><div class="stack fold-body">${alertsHTML(S, { now: ctx.now, where: 'studio', values: !ui.share })}
   <div class="st-body" data-st="body"><div class="st-body-in"><img class="st-hero-img" src="${IMG.body}" alt="" decoding="async"><span class="st-tag">Illustrative anatomy</span>
     ${calloutsHTML(body.callouts)}</div></div>
   <div class="st-actions"><button type="button" class="st-ghost" data-st="share" aria-pressed="${ui.share}">${ui.share ? 'Show my values' : 'Share view (no values)'}</button><button type="button" class="st-ghost" data-stfocus="#lgBloods">Add or edit results</button></div>
@@ -285,7 +289,7 @@ function bloodsPage(box, ctx) {
   <section class="st-card" data-st="all-results"><h3 class="st-h3">All saved results</h3>${ui.share ? D.shareHTML(S, { now: ctx.now }) : body.regions.map(r => `<h4 class="st-h4">${esc(r.label)}</h4><ul class="st-list">${D.regionAt(r, '9999-12-31').map(rowHTML).join('')}</ul>`).join('')}
     ${!ui.share && body.unreadable.length ? unreadableHTML(body.unreadable) : ''}
     <p class="st-note">${body.lungsAssessed ? '' : 'Lung function not assessed: no lung test is saved. '}Results describe the test, not how an organ works.</p></section>
-  ${ui.share ? '' : vo2HTML(S)}`;
+  ${ui.share ? '' : vo2HTML(S)}</div></details>`;
   wire(box, ctx);
   box.querySelectorAll('[data-region]').forEach(b => { b.onclick = () => { ui.bloodRegion = ui.bloodRegion === b.dataset.region ? null : b.dataset.region; ui.bloodDay = null; bloodsPage(box, ctx); box.querySelector('[data-st=region]')?.scrollIntoView?.({ block: 'nearest' }); }; });
   box.querySelector('[data-st=share]').onclick = () => { ui.share = !ui.share; bloodsPage(box, ctx); };

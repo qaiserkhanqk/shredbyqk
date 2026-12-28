@@ -6,6 +6,7 @@
 //            a summary for the doctor (editable, copy), food ideas, and a lighter day only if the person asked for it.
 // A change to the ticks, or a new result, starts the summary again, so it never keeps a link that is gone.
 // Nothing here is sent to the coach, analytics or AI. The coach sees the result and a chosen lighter day, not reports.
+import { openTo } from './pages.js';
 import * as C from './connections.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -18,7 +19,7 @@ export function initConnections(host) {
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-cn]'); if (!b || !H) return;
     const S = H.S(), how = b.dataset.cn, f = C.ferritin(S);
-    if (how === 'open') { H.go?.('bloods'); setTimeout(() => document.getElementById('cnPanel')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 400); return; }
+    if (how === 'open') { H.go?.('bloods'); setTimeout(() => { const p = document.getElementById('cnPanel'); openTo(p); p?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 400); return; }
     if (how === 'close' && f) { (S.reported ||= { items: {}, none: null }).homeClosed = f.entry.at; }
     else if (how === 'tick') { const id = b.dataset.id, on = b.getAttribute('aria-pressed') !== 'true'; C.report(S, id, on); delete S.reported.summaryText; dropUnsupported(S); }
     else if (how === 'summary' || how === 'food') open[how] = !open[how];

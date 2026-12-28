@@ -205,9 +205,9 @@ export function bloodRow(e, { now = Date.now(), sex } = {}) {
   return {
     ok: true, id: e.id, resultId: e.resultId || null, name: m.name, at: e.at, date: dayKey(e.at), value: fin(e.value) ? e.value : null, unit: e.unit || m.units[0], q,
     ref: ref || 'No reference range saved', refFromLab: !!ref, where, stale,
-    confirmed: ['typed', 'report'].includes(e.via) && e.confirmed !== false ? 'Confirmed by you' : 'Not confirmed by you',
+    confirmed: ['typed', 'report'].includes(e.via) && e.confirmed !== false ? (e.auto ? 'Read by the app' : 'Confirmed by you') : 'Not confirmed by you',
     clinician: e.clinicianReviewed === true ? 'Reviewed by a clinician' : 'Not reviewed by a clinician',
-    source: (e.via === 'typed' ? 'Typed in by you' : e.via === 'report' ? 'From a report you checked' : 'Imported') + (e.edited ? ' · edited' : '') + (typeof e.source === 'string' && e.source.trim() ? ' · ' + e.source.trim() : ''),
+    source: (e.via === 'typed' ? 'Typed in by you' : e.via === 'report' ? (e.auto ? 'From your report' : 'From a report you checked') : 'Imported') + (e.edited ? ' · edited' : '') + (typeof e.source === 'string' && e.source.trim() ? ' · ' + e.source.trim() : ''),
   };
 }
 

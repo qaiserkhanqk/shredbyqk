@@ -14,7 +14,7 @@
 import * as B from './bloods.js';
 
 export const CSV_COLUMNS = Object.freeze(['Sample date', 'Sample time', 'Group', 'Test', 'Sign', 'Result', 'Unit', 'Lab range from', 'Lab range to', 'Cycle phase', 'Time of day', 'How it was added', 'Corrected']);
-export const CSV_NOTE = 'Made on this phone from results you confirmed. The app sends it nowhere. It holds your numbers and your lab\'s own ranges only: no reading of any result.';
+export const CSV_NOTE = 'Made on this phone from your saved results. The app sends it nowhere. It holds your numbers and your lab\'s own ranges only: no reading of any result.';
 
 const text = s => { const t = String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ').trim(); return /^[=+\-@]/.test(t) ? `'${t}` : t; };
 /** One CSV field. Numbers are written as they are; text is made safe and quoted when it needs to be. */

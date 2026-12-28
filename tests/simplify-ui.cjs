@@ -93,7 +93,7 @@ const check = (n, v, d) => { v ? ok++ : bad++; console.log(`${v ? 'ok  ' : 'FAIL
     await S('S => { S.joints.flares = []; }');
     for (const id of ['braincheck', 'gut', 'vitals', 'senses']) { await go(id); check(`${id}: "See a doctor if" is not behind anything`, await p.evaluate(i => { const e = document.querySelector(`#${i} [data-lppart=doctor]`); return !!e?.checkVisibility(); }, id)); }
     await go('braincheck'); check('Brain and mood: Help now is at the top', /Help now/.test(await body('braincheck')));
-    for (const [id, re] of [['cycle', /No ovulation, fertility or pregnancy statements/], ['fitage', /cannot measure your biological age/], ['hearing', /not a hearing test/], ['senses', /not an eye or hearing test/], ['bloods', /Nothing is read until you confirm/], ['family', /never counted as yours/]]) { await go(id); check(`${id}: its limit is still said`, re.test(await body(id))); }
+    for (const [id, re] of [['cycle', /No ovulation, fertility or pregnancy statements/], ['fitage', /cannot measure your biological age/], ['hearing', /not a hearing test/], ['senses', /not an eye or hearing test/], ['bloods', /General guidance, not a diagnosis/], ['family', /never counted as yours/]]) { await go(id); check(`${id}: its limit is still said`, re.test(await body(id))); }
     await go('sleep'); check('Sleep: three nights, the rest one tap away', (await p.$$eval('#slList [data-slday]', x => x.filter(e => e.checkVisibility()).length)) === 3);
     await p.click('#slList > ul :is([data-sledit], [data-sladd])'); await wait(300); check('Sleep: Add or Change opens the form in one tap', await p.isVisible('#slEntry'));
   });

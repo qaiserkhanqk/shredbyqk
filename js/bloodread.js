@@ -276,15 +276,19 @@ function rowsIn(raw, L, { now = Date.now(), resets = null, sex = null } = {}) {
       } else if (run.length > 1) choices = run;
       const value = nums[pick].v, valAt = qm ? qm[0].length - qm[2].length : nums[pick].at;
       // Unit: the one printed right after the number (reports often print both: "18 ng/mL (45 nmol/L)"), else any on the line.
-      const unitAfter = at => unitsIn(ctx.slice(at).replace(/^[\d,]+(?:\.\d+)?/, '').split(/\d/)[0])[0];
+      // norm() writes powers of ten as X12L, X9L, X6UL and X3UL: a digit inside one of those is not the next number.
+      const unitAfter = at => unitsIn(ctx.slice(at).replace(/^[\d,]+(?:\.\d+)?/, '').split(/(?<!\bX1?)\d/)[0])[0];
       const near = unitAfter(valAt) || (run.length > 1 ? unitAfter(run[run.length - 1].at) : undefined);
       let unit = near ? unitFor(m, near.u) : null;
-      if (near && !unit) continue; // a different measure (a percentage where the count was wanted)
+      // 28 Dec 2026 (independent check): a test printed with a unit the app does not take is named as not read, never
+      // dropped in silence. A percentage beside a count is a different measure, not a misread one.
+      const oddUnit = us => { if (nm.index <= 15 && us.some(u => u !== '%')) unreadable.push({ name: m.name, li: i, oddUnit: true }); };
+      if (near && !unit) { oddUnit([near.u]); continue; }
       if (!unit) unit = units.map(x => unitFor(m, x.u)).find(Boolean) || null;
       const rg = { ...(range?.lo != null ? { labLow: range.lo } : {}), ...(range?.hi != null ? { labHigh: range.hi } : {}) };
       // No unit printed for this test: the app no longer assumes the stored one (13 Dec 2026 review, clinical.md). The
       // number goes to needUnit, so the person picks the unit from their report before it can be saved.
-      if (!unit) { if (!units.length && !m.strict && !qm) needUnit.push({ id: m.id, name: m.name, group: m.group, value, unit: '', units: [...m.units], ...rg, li: i, line: raw[i].slice(0, 160) }); continue; }
+      if (!unit) { if (!units.length && !m.strict && !qm) needUnit.push({ id: m.id, name: m.name, group: m.group, value, unit: '', units: [...m.units], ...rg, li: i, line: raw[i].slice(0, 160) }); else oddUnit(units.map(u => u.u)); continue; }
       const lineText = (wrapped && raw[i + 1] ? raw[i] + ' ⏎ ' + raw[i + 1] : raw[i]).slice(0, 160);
       const flagsFor = n => [...(n?.comma ? ['decimal-comma'] : []), ...(wrapped ? ['wrapped-line'] : []), ...(!near ? ['unit-not-beside-value'] : []), ...(hasRange ? [] : ['no-lab-range']), ...(range?.flag ? [range.flag] : []), ...(isLakh(raw[i]) ? ['lakh'] : [])];
       // Two or more numbers and no heading that says which is the result: held, with the printed numbers to pick from.
@@ -470,7 +474,8 @@ export function readSections(lines = [], now = Date.now(), { pageOf = null, sex 
   for (const n of needUnit) { groupFor(n.li).needUnit.push(n); usedLines.add(n.li); }
   const dateLines = new Set(dates.map(d => d.li)), other = [];
   // A known test the app could not read is kept as its printed line, so the person can type it in beside the original.
-  for (const u of unreadable) { const g = groupFor(u.li); g.unreadable.push(u.name); if (!usedLines.has(u.li)) other.push({ line: raw[u.li].slice(0, 160), key: g.key, name: u.name }); usedLines.add(u.li); }
+  // One read properly on another line of the same sample keeps no name here, so it still counts as not supported.
+  for (const u of unreadable) { const g = groupFor(u.li); g.unreadable.push(u.name); if (!usedLines.has(u.li)) other.push({ line: raw[u.li].slice(0, 160), key: g.key, ...(u.oddUnit && g.hits.some(h => h.name === u.name) ? {} : { name: u.name }) }); usedLines.add(u.li); }
   // Results given in words ("Negative", "No growth") are kept as text too. They are never scored or interpreted.
   const WORD_RESULT = /\b(?:negative|positive|non[- ]?reactive|reactive|not detected|detected|no growth|absent|present|trace|nil|normal|abnormal)\b/i;
   for (let i = 0; i < raw.length; i++) {

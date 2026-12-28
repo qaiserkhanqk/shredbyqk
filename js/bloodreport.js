@@ -28,11 +28,11 @@ export function collections(log = []) {
     const any = es[0] || B.conflictsIn(log).flatMap(c => c.entries).find(e => keyOf(e) === key);
     const at = es.length ? Math.min(...es.map(e => e.at)) : any.at;
     return { key, draw: any.draw || null, date: any.drawDate || B.dayKey(at), time: any.drawTime || '', at, n: es.length,
-      specimen: txt(es.find(e => e.specimen)?.specimen || '', 40), source: es.every(e => e.via === 'report') && es.length ? 'report' : es.every(e => e.via !== 'report') ? 'typed' : 'mixed' };
+      specimen: txt(es.find(e => e.specimen)?.specimen || '', 40), source: es.every(e => e.via === 'report') && es.length ? (es.some(e => e.auto) ? 'auto' : 'report') : es.every(e => e.via !== 'report') ? 'typed' : 'mixed' };
   }).sort((a, b) => b.at - a.at || (a.key < b.key ? 1 : -1));
 }
 
-const SOURCE_WORDS = { report: 'A lab report you added and checked line by line', typed: 'Results you typed in from your report', mixed: 'A lab report you added, with some results typed in by you' };
+const SOURCE_WORDS = { auto: 'A lab report you added, read by the app', report: 'A lab report you added and checked line by line', typed: 'Results you typed in from your report', mixed: 'A lab report you added, with some results typed in by you' };
 /**
  * The report for one collection. key: from collections(); omitted → the newest.
  * @returns null when there is no such collection, else { key, head, rows, groups, unresolved, questions, next, history, counts, notes }
@@ -86,7 +86,7 @@ export function reportModel(S, key, { now = Date.now() } = {}) {
     notes: [`This report covers ${rows.length} test${rows.length === 1 ? '' : 's'} from one blood sample. A test that is not listed was not on this report; nothing is said about it.`,
       'Ranges are the ones printed on your own lab report. A result with no printed range is not compared with anything.',
       'Up and down describe the number only. They do not say whether a change is good or bad.',
-      'Made on your phone from results you confirmed. General information, not a diagnosis. Private to you unless you choose to share it.'] };
+      'Made on your phone from your saved results. General information, not a diagnosis. Private to you unless you choose to share it.'] };
 }
 /** The size of the change since the earlier result, in this result's own unit. The number only: no judgement.
  *  A percentage result (HbA1c 6.3 % → 5.7 %) changes by percentage points, not by per cent. */
@@ -257,7 +257,7 @@ export function reportPDF(m) {
   pages.forEach((ops, i) => {
     ops.push(`BT /F1 8 Tf 0.38 g 1 0 0 1 ${MX} ${(PH - 26).toFixed(2)} Tm ${pdfStr(`Blood report · sample taken ${m.head.dateWords}`.replace('·', '-'))} Tj ET`);
     const pn = `Page ${i + 1} of ${N}`; ops.push(`BT /F1 8 Tf 0.38 g 1 0 0 1 ${(PW - MX - widthOf(pn, 8)).toFixed(2)} ${(PH - 26).toFixed(2)} Tm ${pdfStr(pn)} Tj ET`);
-    ops.push(`BT /F1 7.5 Tf 0.38 g 1 0 0 1 ${MX} 24 Tm ${pdfStr('Private. Made on your phone from results you confirmed. General information, not a diagnosis.')} Tj ET`);
+    ops.push(`BT /F1 7.5 Tf 0.38 g 1 0 0 1 ${MX} 24 Tm ${pdfStr('Private. Made on your phone from your saved results. General information, not a diagnosis.')} Tj ET`);
   });
   // Objects: 1 catalog, 2 pages, 3 Helvetica, 4 Helvetica-Bold, then a page and its content for each page.
   const objs = ['<< /Type /Catalog /Pages 2 0 R /Lang (en-GB) >>', `<< /Type /Pages /Kids [${pages.map((_, i) => `${5 + 2 * i} 0 R`).join(' ')}] /Count ${N} >>`,

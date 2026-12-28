@@ -27,6 +27,7 @@ import * as BT from './bloods-tests.js';
 import { launchFlag } from './launch-flags.js'; // Longevity roadmap switches (25 Dec 2026), all off by default
 import { bloodsCSV, CSV_NOTE } from './bloods-csv.js'; // a spreadsheet file made on the phone (switch bloodCsv)
 import { bloodsMinor, minorPageHTML } from './bloods-age.js'; // under-18s: no adult reading of a result (25 Dec 2026)
+import { keepOpen, openTo } from './pages.js'; import { testOpen } from './ux-fold.js'; // the parts of this page that open as pages (28 Dec 2026)
 import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 
 // The report being added lives in js/bloodimport-ui.js (nothing is pre-ticked: each value is confirmed). openHist: test whose history is open.
@@ -130,7 +131,7 @@ function sourceHTML(S, ref) {
       <dt>Checked</dt><dd>${esc(d.verification)}</dd>
       ${d.quality.length ? `<dt>Notes</dt><dd>${esc(d.quality.join('; '))}</dd>` : ''}
       ${d.corrections.length ? `<dt>Earlier values</dt><dd>${d.corrections.map(c => `${esc(c.text)} (${esc(c.why)}${c.changedAt ? ` on ${esc(dShort(B.dayKey(c.changedAt)))}` : ''})`).join('; ')}</dd>` : ''}
-      <dt>Original file</dt><dd>Not kept. Only the lines you checked are saved.</dd>
+      <dt>Original file</dt><dd>Not kept. Only the result lines are saved.</dd>
     </dl>
     <button type="button" class="linkbtn" data-bdptx>Close</button></div>`;
 }
@@ -159,22 +160,48 @@ function sinceHTML(S) {
     <button type="button" class="ghost" data-bropen="${esc(m.key)}" id="bdSinceFull">Full list with units and ranges</button>
   </div>`;
 }
+/** A list drawn already open is not a tap, so it must not open the page around it (js/ux-fold.js data-inner). */
+const drawnOpen = html => html.replace(/<details(?=[^>]*\sopen[\s>])/g, '<details data-inner');
+/** A part of this page behind one row; it opens as its own page (js/pages.js). Nothing to show: no row. */
+const part = (id, title, line, html) => (html.trim() ? `<details class="card fold-more" id="${id}"${testOpen() ? ' open' : ''}><summary><span><b>${title}</b></span>${line ? `<span class="muted small fold-n">${esc(line)}</span>` : ''}</summary><div class="stack fold-body">${drawnOpen(html)}</div></details>` : '');
+/** What the plan row says without being opened: a training hold and a waiting answer are never hidden behind a tap. */
+function planLine(S) {
+  const w = S.bloodPlan; if (!w) return '';
+  if (BP.holdActive(w)) return 'Training held until you have seen your doctor';
+  const n = BP.active(w).length; return BP.openCard(w) ? 'New: have a look' : n ? `${n}` : '';
+}
+function sinceLine(S) { const m = BR.sinceLast(S, { now: Date.now() }); return !m ? '' : m.review.length ? `${m.review.length} to check` : m.changes.length ? `${m.changes.length}` : ''; }
+let restOpen = null; // the results in range: open or closed as they left it
+/** Every result as the same row: the ones that need attention first, the others behind one line when there are many. */
+function resultsHTML(need, rest) {
+  if (!need.length && !rest.length) return '';
+  const open = testOpen() || (restOpen ?? (rest.length <= 6 || !need.length)) || rest.some(x => x.r.entry.id === openNeed);
+  const good = rest.every(x => ['Good', 'In range'].includes(x.s.word));
+  return `${need.length ? `<div class="bd-need-list" id="bdNeed">${need.map(needLine).join('')}</div>` : ''}
+    ${rest.length ? `<details class="lg-add-fold" id="bdRest"${open ? ' open' : ''}><summary>${rest.length}${need.length ? ' other' : ''} result${rest.length === 1 ? '' : 's'}${good ? ' in range' : ''}</summary><div>${rest.map(needLine).join('')}</div></details>` : ''}`;
+}
 export function renderBloods() {
+  if (bloodsMinor(X.S.profile)) return renderMinor();
+  const r = $('#bdRest'); if (r && !testOpen()) restOpen = r.open;
+  keepOpen($('#lgBloods'), draw);
+}
+function draw() {
   // Under 18 (js/bloods-age.js, 25 Dec 2026): the safety banner and any training hold stay; no adult range, band, plan
   // idea, supplement card, trend or report is drawn, and nothing can be added. A safety gate: it sits behind no switch.
-  if (bloodsMinor(X.S.profile)) return renderMinor();
   const S = X.S, st = store(), sex = S.profile?.sex, latest = B.latestAll(st.bloods, sex, B.resultContext(S)), groups = groupSummary(latest), ch = B.changesSinceLast(st.bloods, sex);
   const adding = IU.active(), lastAt = latest.length ? Math.max(...latest.map(r => r.entry.at)) : null;
-  const need = latestOrdered(latest).map(r => ({ r, s: statusOf(r, sex) })).filter(x => x.s.need);
+  const all = latestOrdered(latest).map(r => ({ r, s: statusOf(r, sex) })), need = all.filter(x => x.s.need), rest = all.filter(x => !x.s.need);
   const noRange = latest.filter(r => statusOf(r, sex).word === 'Needs lab range').length; // never "all good" without ranges (13 Dec 2026 review)
   $('#lgBloods').innerHTML = `
     <div id="bdAlerts">${alertsHTML(S, { where: 'bloods' })}</div>
     ${futureHTML()}
     <div class="card stack bd-head" id="bdHead">
       ${latest.length ? `<p style="margin:0" id="bdHeadLine"><b>Your last results: ${shortDay(lastAt)}</b>${need.length ? ` · ${need.length} need${need.length === 1 ? 's' : ''} attention` : noRange ? ` · ${noRange} need${noRange === 1 ? 's' : ''} the lab range` : ' · all inside your lab\'s ranges'}</p>`
-        : '<p style="margin:0" id="bdHeadLine"><b>No results yet</b></p><p class="muted small" style="margin:0">Blood tests are part of your coaching: your results let us fine-tune your plan.</p>'}
+        : '<p style="margin:0" id="bdHeadLine"><b>No results yet</b></p>'}
+      ${IU.savedHTML()}
+      ${resultsHTML(need, rest)}
       <button type="button" class="cta bd-upload" data-bdup aria-expanded="${uploading || adding}">${adding ? 'Carry on with your report' : 'Add report'}</button>
-      <details class="lg-add-fold" id="bdWhat"${latest.length ? '' : ' open'}><summary>What should I bring?</summary>
+      <details class="lg-add-fold" id="bdWhat"><summary>What should I bring?</summary>
         ${whatHTML()}</details>
     </div>
     <div class="card stack" id="bdAdd" ${uploading || adding ? '' : 'hidden'}>
@@ -194,14 +221,11 @@ export function renderBloods() {
         <p class="err small" id="lgbErr" role="alert" hidden></p>
         <button type="button" class="cta" data-lgbadd>Save result</button></div></details>
     </div>
-    ${sinceHTML(S)}
-    ${need.length ? `<div class="card stack" id="bdNeed"><b>Needs attention</b><div class="stack bd-need-list" style="gap:0">${need.map(needLine).join('')}</div></div>` : ''}
-    <div id="brReports">${RU.reportsHTML()}</div>
-    <div id="bpBloods">${bloodsHTML()}</div>
-    <div id="cnBloods">${connectionsHTML()}</div>
+    ${part('bdPlanPage', 'Your plan', planLine(S), `<div id="bpBloods">${bloodsHTML()}</div><div id="cnBloods">${connectionsHTML()}</div>${planHistoryHTML(S)}`)}
+    ${latest.length ? part('bdSincePage', 'What changed', sinceLine(S), sinceHTML(S) + trendsHTML(S)) : ''}
     <div id="bdHormones">${hormonesHTML()}</div>
-    ${trendsHTML(S)}${planHistoryHTML(S)}${familyHTML(S)}
-    <details class="card bd-all" id="bdAll"${openHist && (inAll || !need.some(x => x.r.entry.id === openHist)) ? ' open' : ''}><summary><b>All results and markers</b></summary>
+    ${familyHTML(S)}
+    <details class="card bd-all" id="bdAll"${openHist ? ' open' : ''}><summary><b>All results and markers</b></summary>
     <div class="stack" style="gap:12px;margin-top:10px">
     <div class="stack" id="bdLatest"><b>Your results</b>
       ${B.lastRemovedToday(store().bloods) ? '<button type="button" class="linkbtn" data-bdundo id="bdUndo">Undo: put the removed result back</button>' : ''}
@@ -214,11 +238,11 @@ export function renderBloods() {
     </div>
     <div class="stack bd-groups" id="bdGroups">${groups.map(groupHTML).join('')}<p class="muted small" id="bdNoMatch" style="margin:0" hidden>No test with that name.</p></div>
     </div></details>
-    ${launchFlag('bloodCsv') && latest.length ? `<div class="card stack" id="bdCsvCard"><b>Your results as a spreadsheet file</b>
+    ${part('bdReportsPage', 'Reports and sharing', '', `<div id="brReports">${RU.reportsHTML()}</div>${launchFlag('bloodCsv') && latest.length ? `<div class="card stack" id="bdCsvCard"><b>Your results as a spreadsheet file</b>
       <p class="small muted" style="margin:0" id="bdCsvNote">${esc(CSV_NOTE)}</p>
       <button type="button" class="ghost" data-bdcsv id="bdCsv">Download the file (CSV)</button></div>` : ''}
     <label class="check small" id="bdShareWrap"><input type="checkbox" id="bdShareCoach" ${S.profile?.shareBloods === true ? 'checked' : ''}> Share my blood results with my coach</label>
-    <p class="muted small" id="bdShareNote" style="margin:0">${S.profile?.shareBloods === true ? `On since ${S.profile.shareBloodsAt ? day(S.profile.shareBloodsAt) : 'you switched it on'}. Switch it off at any time and your coach stops seeing them.` : 'Off. Your coach sees no blood results unless you switch this on.'}</p>
+    <p class="muted small" id="bdShareNote" style="margin:0">${S.profile?.shareBloods === true ? `On since ${S.profile.shareBloodsAt ? day(S.profile.shareBloodsAt) : 'you switched it on'}. Switch it off at any time and your coach stops seeing them.` : 'Off. Your coach sees no blood results unless you switch this on.'}</p>`)}
     <p class="muted small bd-foot" style="margin:0">General guidance, not a diagnosis.</p>`;
   const sel = $('#lgbId'), units = () => { $('#lgbUnit').innerHTML = B.marker(sel.value).units.map(u => `<option>${esc(u)}</option>`).join(''); extras(); };
   sel.onchange = units; units();
@@ -280,7 +304,7 @@ async function fillCycleDay() {
 function needLine({ r, s }) {
   const st = store(), tr = B.trend(st.bloods, r.entry.id), prev = tr.length > 1 ? tr[tr.length - 2] : null, open = openNeed === r.entry.id;
   const dir = prev ? B.moveDir(prev.si, r.entry.si) : null; // the one "about the same" rule (js/bloods.js SAME_SHARE)
-  return `<button type="button" class="bd-row bd-need ${s.urgent ? 'urgent' : 'outside'}" data-bdneed="${esc(r.entry.id)}" aria-expanded="${open}">
+  return `<button type="button" class="bd-row bd-need ${s.urgent ? 'urgent' : s.need ? 'outside' : ''}" data-bdneed="${esc(r.entry.id)}" aria-expanded="${open}">
       <span class="small">${esc(plainName(r.entry.id))}</span>
       <span class="data small">${val(r.marker, r.entry.unit, r.entry.si, r.entry.q)} <b class="bd-word">${s.word}</b>${dir ? ` <span aria-label="${dir === 'same' ? 'about the same as last time' : dir === 'up' ? 'up since last time' : 'down since last time'}">${ARROW[dir]}</span>` : ''}</span></button>
     ${open ? `<div class="bd-detail stack" id="bdDetail" style="gap:6px">${detailHTML(r, s, prev)}</div>` : ''}`;
@@ -289,13 +313,18 @@ function detailHTML(r, s, prev) {
   const sex = X.S.profile?.sex, rule = RULES.find(x => x.id === s.rule);
   const why = rule ? BP.whyText(rule, r.entry, BP.rangeOf(rule, r.entry, sex), prev) : `${r.marker.name} ${val(r.marker, r.entry.unit, r.entry.si, r.entry.q)}`;
   const doctor = r.marker.hormone || s.urgent || (rule && !rule.low && !rule.high) || (rule && (rule.doctorOnly || []).includes(BP.band(rule, r.entry, sex).side));
-  const changes = s.rule ? ruleChangesHTML(s.rule) : '';
+  const changes = s.rule ? ruleChangesHTML(s.rule) : '', tr = B.trend(store().bloods, r.entry.id);
+  const chart = tr.length > 1 ? chartSVG(store().bloods, r.marker.id, sex, { unit: r.entry.unit }) : '';
+  // A result that needs nothing: its own line and the graph, no "why" and no doctor line made up for it.
+  if (!s.need) return `<p class="small" style="margin:0">${esc(s.note || (r.level === 'urgent' || r.level === 'review' ? r.text : SHORT[r.level]?.(r) || r.text || ''))}</p>${chart}
+    <button type="button" class="linkbtn" data-lghist="${esc(r.entry.id)}">History and edit</button>`;
   const phase = r.entry.phase || r.entry.cycleDay ? `<p class="muted small" style="margin:0">Tested ${r.entry.cycleDay ? `on cycle day ${r.entry.cycleDay}` : ''}${r.entry.phase ? ` (${B.PHASES.find(p => p.id === r.entry.phase)?.label.toLowerCase()})` : ''}.</p>` : '';
   return `<p class="small" style="margin:0"><b>Why:</b> ${esc(why)}</p>${phase}
     ${s.urgent ? '<p class="small" style="margin:0"><b>Please see your doctor soon about this result.</b></p>' : doctor ? '<p class="small" style="margin:0">Talk to your doctor about this result. No change to your plan.</p>' : ''}
     ${r.marker.when ? `<p class="muted small" style="margin:0">${esc(r.marker.when)}</p>` : ''}
     ${changes ? `<span class="small"><b>Changes to your plan</b></span>${changes}` : ''}
-    <button type="button" class="linkbtn" data-lghist="${esc(r.entry.id)}">History</button>`;
+    ${chart}
+    <button type="button" class="linkbtn" data-lghist="${esc(r.entry.id)}">History and edit</button>`;
 }
 function retestHTML() {
   // 14 Dec 2026 5/5 work (bloods): a retest whose date has passed is said first, and stays until a newer result is saved.
@@ -422,19 +451,20 @@ function onClick(e) {
     return X.toast(`${f.rows} result${f.rows === 1 ? '' : 's'} saved to this phone as ${f.name}. Nothing was sent.`);
   }
   const st = store(), del = e.target.closest('[data-lgdel]');
-  if (e.target.closest('[data-bdup]')) { uploading = !uploading || IU.active(); renderBloods(); if (uploading) $('#bdAdd')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+  if (e.target.closest('[data-bdup]')) { uploading = !uploading || IU.active(); renderBloods(); if (uploading && canScan() && !IU.active() && !testOpen()) IU.scanNative(); /* iPhone: straight to its chooser (PDF, photos or camera) */ if (uploading) $('#bdAdd')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
   const nd = e.target.closest('[data-bdneed]'); if (nd) { openNeed = openNeed === nd.dataset.bdneed ? null : nd.dataset.bdneed; return renderBloods(); }
   { const mc = document.querySelector('#bdMoreChanges'); if (mc) moreOpen = mc.open; }
   { const pt = e.target.closest('[data-bdpt]'); if (pt) { sinceRef = sinceRef === pt.dataset.bdpt ? null : pt.dataset.bdpt; renderBloods(); const el = $('#bdSource'); if (el) { el.scrollIntoView({ block: 'nearest' }); el.focus({ preventScroll: true }); } return; } }
   if (e.target.closest('[data-bdptx]')) { sinceRef = null; renderBloods(); return; }
-  if (IU.onClick(e) || RU.onClick(e)) return;
+  const toReport = !!e.target.closest('[data-bropen]');
+  if (IU.onClick(e) || RU.onClick(e)) { if (toReport) { openTo($('#brCard')); $('#brCard')?.scrollIntoView({ block: 'start' }); } return; }
   const ad = e.target.closest('[data-bdaddid]'); if (ad) return openType(ad.dataset.bdaddid);
   const lp = e.target.closest('[data-bdloop]');
   if (lp) { if ([0, 2].includes(+lp.dataset.bdloop)) { uploading = true; renderBloods(); } const el = $(LOOP_TO[+lp.dataset.bdloop]) || $('#bdLatest'); if (el?.tagName === 'DETAILS') el.open = true; el?.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
   const jp = e.target.closest('[data-bdjump]');
   if (jp) { const g = $(`#bd-${jp.dataset.bdjump}`); if (g) { g.open = true; g.scrollIntoView({ block: 'start', behavior: 'smooth' }); } return; }
   const hs = e.target.closest('[data-lghist]');
-  if (hs) { const all = $('#bdAll'); if (all) all.open = true; const id = hs.dataset.lghist, fromGroup = hs.hasAttribute('data-bdgo') || !!hs.closest('#bdNeed'); openHist = fromGroup || openHist !== id ? id : null; inAll = !!hs.closest('#bdAll'); editing = null; renderBloods(); $(`[data-lgcard="${CSS.escape(id)}"]`)?.scrollIntoView({ block: fromGroup ? 'start' : 'nearest', behavior: fromGroup ? 'smooth' : 'auto' }); return; }
+  if (hs) { const all = $('#bdAll'); if (all) all.open = true; const id = hs.dataset.lghist, fromGroup = hs.hasAttribute('data-bdgo') || !!hs.closest('#bdHead'); openHist = fromGroup || openHist !== id ? id : null; inAll = !!hs.closest('#bdAll'); editing = null; renderBloods(); $(`[data-lgcard="${CSS.escape(id)}"]`)?.scrollIntoView({ block: fromGroup ? 'start' : 'nearest', behavior: fromGroup ? 'smooth' : 'auto' }); return; }
   const ed = e.target.closest('[data-lgedit]'); if (ed) { editing = ed.dataset.lgedit; return renderBloods(); }
   if (e.target.closest('[data-lgecancel]')) { editing = null; return renderBloods(); }
   const es = e.target.closest('[data-lgesave]');

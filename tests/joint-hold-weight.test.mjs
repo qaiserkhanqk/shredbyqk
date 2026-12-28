@@ -12,6 +12,8 @@ import * as brief from '../js/brief.js';
 import * as warm from '../js/warmup.js';
 import { calibration, resolveCalibration, readCalibration, choiceKey } from '../js/set-coach.js';
 import * as M from '../js/studio-home-model.js';
+import * as SW from '../js/startweight.js';
+import * as FIRST_LIFTS from '../js/beginnerstart.js'; // 28 Dec 2026: the first weight can come from a known lift
 
 const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
 const cut = (from, to) => { const i = app.indexOf(from); assert.ok(i >= 0, from); const j = app.indexOf(to, i + 1); assert.ok(j > i, to); return app.slice(i, j); };
@@ -28,14 +30,14 @@ function phone({ sessions = day(2, 40), own = null, ownAt = noon - DAY, flags = 
   Clock.t = now;
   const dom = {}, $ = s => dom[s] ||= { value: '', hidden: false, textContent: '', innerHTML: '', classList: { toggle() {}, add() {}, remove() {} }, parentElement: {}, lastChild: {}, dataset: {} };
   const S = { profile: { age: 30 }, sessions: [...sessions], jointFlags: flags, prog: own ? { override: { [K]: { kg: own, at: ownAt } } } : {}, prefs: {} };
-  const ctx = { $, S, LIB, prog, WL, JF, brief, warm, calibration, resolveCalibration, readCalibration, choiceKey, Date: Clock, console, wl: null, exKey: K,
+  const ctx = { $, S, LIB, SW, FIRST_LIFTS, prog, WL, JF, brief, warm, calibration, resolveCalibration, readCalibration, choiceKey, Date: Clock, console, wl: null, exKey: K,
     unit: () => 'kg', persist() {}, toast() {}, lightWeek: () => false, programScheme: () => null, strengthPct: () => null, blockWeek: () => 1, isYouth: () => false, TG: { isBeginner: () => false },
     adjustKg: (id, kg) => ({ kg, changed: false, note: '' }), bpUI: { holding: () => blood }, todayKey: () => new Clock().toDateString(), todayItems: () => [[K, '3×8']], dayItems: () => [[K, 3, 8, 90]],
-    restCap: () => null, hyGymOn: () => false, plannedSets: () => 3, setsToday: () => ctx.S.sessions.filter(s => s.ex === K && s.at >= new Date(Clock.t).setHours(0, 0, 0, 0)).length, personal: { bwTarget: () => null, hurts: () => false },
+    restCap: () => null, hyGymOn: () => false, plannedSets: () => 3, setsToday: () => ctx.S.sessions.filter(s => s.ex === K && s.at >= new Date(Clock.t).setHours(0, 0, 0, 0)).length, personal: { bwTarget: () => null, hurts: () => false, canDo: () => true, equipNow: () => [] }, painNow: () => [],
     memory: { returningAreas: () => [] }, wlWho: () => ({}), readyLevelNow: () => 'go', gateNow: () => ({ exercise: true, restricted: false }), todayAdjust: () => null, lifestage: { lifeStage: () => null },
     inPlan: () => true, exFor: () => null, isHoldId: () => false, coachOf: () => '', clearInterval() {}, deloadWeek: () => false, TIPS: {}, BREATHING: { cue: '' } };
   const code = [cut('function rxFor(k)', 'let curRx = null'), cut('let curRx = null', "$('#rxEdit').onclick"), cut(app.includes('const holdRow =') ? 'const holdRow =' : 'const planToday = () =>', 'let planAll'), cut('function latestCalibration(k)', 'function askNextLoad'),
-    cut('function quickMode()', 'let ql = null'), 'var ql = null, qlTimer = null, saidBreathSafety = false;', cut('function qlStartKg(k)', "$('#qlSwap').onclick"), cut('function wlPlan(k)', 'let wlTapGuard'), app.includes('function nextHeld(') ? line('function nextHeld(') : '',
+    cut('function quickMode()', 'let ql = null'), 'var ql = null, qlTimer = null, saidBreathSafety = false;', cut('function qlStartKg(k)', "$('#qlSwap').onclick"), cut('function wlPlan(k)', 'let wlTapGuard'), line('function wlFirstTime(k)'), cut('function liftOf(k)', 'function adjustKg('), app.includes('function nextHeld(') ? line('function nextHeld(') : '',
     cut('const LOADED = [', '\n}\n') + '\n}'].join('\n').replace(/^(let|const) /gm, 'var ');
   runInNewContext(code, ctx);
   // The rows of the workout list, filled in as renderWorkLog fills them (the same call, read from the file).
@@ -111,6 +113,16 @@ t('warm-ups and demo sets are never "last time"; a first time has nothing to hol
 });
 t('an urgent blood result keeps its own words, "see your doctor", when both hold', () => {
   const p = phone({ own: 50, flags: flag(), blood: true }), r = p.rxFor(K); assert.equal(r.kg, 40); assert.match(r.why, /see your doctor/);
+});
+// 28 Dec 2026 (QK: "add a light split squat weight"): the app's own functions, for this one exercise.
+t('Bulgarian split squat: 4 kg the first time, bodyweight for beginners, no dumbbells, pain and holds', () => {
+  const B = 'bulgarian', go = (ch = () => {}) => { const p = phone({ sessions: [] }); p.wlWho = () => ({ beginner: false }); ch(p); return { kg: p.wlPlan(B).kg, first: p.wlFirstTime(B) }; };
+  assert.deepEqual(go(), { kg: 4, first: true });
+  for (const [why, ch] of Object.entries({ beginner: p => { p.wlWho = () => ({ beginner: true }); }, 'no dumbbells': p => { p.personal.canDo = () => false; }, pain: p => { p.wlWho = () => ({ pain: true }); }, 'sore area': p => { p.personal.hurts = () => true; }, rehab: p => { p.wlWho = () => ({ rehab: true }); },
+    pregnant: p => { p.wlWho = () => ({ pregnant: true }); }, 'under 18': p => { p.wlWho = () => ({ minor: true }); }, 'joint flag': p => { p.S.jointFlags = [{ ex: B, area: 'knee', at: noon - DAY }]; }, 'blood result': p => { p.gateNow = () => ({ exercise: true, restricted: true }); }, 'cannot be checked': p => { p.gateNow = () => { throw new Error('x'); }; } }))
+    assert.deepEqual(go(ch), { kg: null, first: false }, why);
+  const p = phone({ sessions: day(2, 6, { ex: B }) }); p.wlWho = () => ({ beginner: true }); assert.ok(p.wlPlan(B).kg >= 6 && !p.wlFirstTime(B), 'a logged weight keeps its box');
+  const h = phone({ sessions: day(2, 6, { ex: B }), flags: flag(1, B) }); assert.equal(h.wlPlan(B).kg, 6, 'and a joint flag holds it');
 });
 console.log(`joint-hold-weight: ${n - bad.length} passed, ${bad.length} failed`);
 if (bad.length) process.exit(1);

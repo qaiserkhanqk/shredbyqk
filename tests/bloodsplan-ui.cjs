@@ -142,6 +142,7 @@ function reportPdf() {
       // 23 Dec 2026 (female brief, Layer 2): deliberate change. The old check asserted Serum Ferritin, Prolactin, a timed
       // Progesterone and "Optional extras" for every woman. Tests are no longer listed from sex alone, so the same page must now
       // show none of them, and say a blood test is not needed.
+      await p.evaluate(() => { const d = document.getElementById('bdWhat'); if (d) d.open = true; }); // closed until tapped since 28 Dec 2026 (QK: extremely simple)
       check('"What should I bring?": no test is listed for her from sex alone (no Ferritin, Prolactin, Progesterone, no optional extras)', !/Serum Ferritin|Prolactin|Progesterone|Optional extras|Ask the lab for/.test((await h.text('#bdWhat')).replace(/My clinician asked for[\s\S]*?Add/, '')) && !(await p.$('#bdWhatCore')) && /No further information needed/.test(await h.text('#bdWhat')) && /do not need a blood test/.test(await h.text('#bdWhat')), await h.text('#bdWhat'));
       await p.evaluate(() => { const d = document.getElementById('bdWhat'); if (d) d.open = true; });
       check('she can say what her clinician asked for: the test is then listed under "Requested by my clinician", with timing questions and no cycle-day instruction', await (async () => { await p.selectOption('#bdReqId', 'progesterone'); await h.tap('[data-bdreqadd]'); await p.waitForTimeout(300); const t = await h.text('#bdWhat'); return /Requested by my clinician/.test(t) && /Progesterone/.test(await h.text('#bdWhatCore')) && /Ask your clinician which day of your cycle to test/.test(t) && !/7 days before|day 21/i.test(t) && await h.vis('#bdLabCard'); })(), await h.text('#bdWhat'));
@@ -150,10 +151,9 @@ function reportPdf() {
       await h.tap('[data-bdup]');
       await p.setInputFiles('#bdPdf', { name: 'report.pdf', mimeType: 'application/pdf', buffer: reportPdf() }); await p.waitForTimeout(800);
       const rev = await h.text('#lgReview');
-      // 22 Dec 2026: the check screen now says "We read N results from your report" (was "Found N on 1 page"), after QK's first run on his iPhone.
-      check('PDF read on the phone: results to confirm, date from the report', /We read 2 results/.test(rev) && (await p.inputValue('#lgbRDate')) === '2026-12-02', rev.slice(0, 200));
-      await p.check('#lgbOwner'); // 26 Dec 2026 (launch audit E01), changed on purpose: this report prints no name, so she says it is hers first
-      await h.tap('[data-lgball]'); await h.tap('[data-lgbkeep]'); await p.waitForTimeout(600);
+      // 28 Dec 2026 (QK: upload once and it is done), changed on purpose: this report prints no name, so whose it is is the one question; then it saves.
+      check('PDF read on the phone: no name printed, so it asks whose it is and saves nothing yet', /Is this your report\?/.test(rev) && /No name could be read/.test(rev) && !((await h.S()).longevity?.bloods || []).some(x => x.id === 'ferritin'), rev.slice(0, 200));
+      await h.tap('[data-bime]'); await p.waitForTimeout(800);
       check('header: "Your last results: 2 Dec · 2 need attention"', /Your last results: 2 Dec/.test(await h.text('#bdHeadLine')) && /2 need attention/.test(await h.text('#bdHeadLine')), await h.text('#bdHeadLine'));
       const need = await h.text('#bdNeed');
       check('only the markers that need attention, plain names first, Low / High', /Iron stores \(ferritin\)/.test(need) && /Low/.test(need) && /Average blood sugar \(HbA1c\)/.test(need) && /High/.test(need), need);

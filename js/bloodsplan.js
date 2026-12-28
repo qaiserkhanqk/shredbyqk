@@ -352,7 +352,7 @@ const DOMAIN_OF = { easyCardio: 'activity', walkAfterMeals: 'activity', daylight
 export const domainOf = c => (c.area === 'food' ? 'meals' : DOMAIN_OF[c.action] || DOMAIN_OF[c.kind] || (c.area === 'training' ? 'strength' : c.area === 'recovery' ? 'recovery' : null));
 /** How a saved result got into the app, for the preview (extraction quality). */
 export function extraction(e) {
-  const how = e?.via === 'report' ? 'Read from your report and confirmed by you' : e?.via === 'typed' ? 'Typed in by you' : 'How it was entered was not recorded';
+  const how = e?.via === 'report' ? (e.auto ? 'Read from your report by the app' : 'Read from your report and confirmed by you') : e?.via === 'typed' ? 'Typed in by you' : 'How it was entered was not recorded';
   const notes = [];
   if (e?.q) notes.push(`the report printed "${e.q}", so the exact number is not known`);
   if (e?.lo == null && e?.hi == null) notes.push('no lab range saved');

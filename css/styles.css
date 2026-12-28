@@ -180,7 +180,7 @@ details[open] > summary::after { content: "–"; }
   display: flex; flex-direction: column; gap: 14px; animation: up .35s cubic-bezier(.2,.8,.2,1); }
 @keyframes up { from { transform: translateY(40px); } to { transform: none; } }
 .grab { width: 40px; height: 5px; border-radius: 99px; background: var(--line); margin: 0 auto 4px; }
-.sheet-back { min-height: 44px; position: sticky; top: -1px; z-index: 3; display: block; width: 100%; text-align: left; margin: -4px 0 4px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: var(--surface); color: var(--text); font-weight: 600; font-size: .95rem; font-family: inherit; cursor: pointer; }
+.sheet-back { box-shadow: 0 -24px 0 var(--surface); /* nothing shows above it while the sheet scrolls */ min-height: 44px; position: sticky; top: -1px; z-index: 3; display: block; width: 100%; text-align: left; margin: -4px 0 4px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: var(--surface); color: var(--text); font-weight: 600; font-size: .95rem; font-family: inherit; cursor: pointer; }
 #train.day-done #qkPlan { display: none; }
 .setup-fig { background: var(--surface-2); border-radius: var(--r-md); padding: 10px; }
 .setup-fig svg { width: 100%; height: auto; display: block; }
@@ -740,6 +740,7 @@ a.ghost { text-decoration: none; text-align: center; display: inline-flex; align
 .plan-row .why { font-size: .78rem; color: var(--muted); }
 #planListen { white-space: nowrap; }
 .plan-row .chg { font: 700 .72rem var(--f-data); text-align: right; color: var(--muted); }
+.plan-row.new .chg { grid-column: 1 / -1; }
 .plan-row.up .chg { color: var(--good); } .plan-row.down .chg { color: var(--warn); } .plan-row.light .chg { color: var(--info); }
 .plates { margin: 4px 0 0; font: 600 .8rem var(--f-data); color: var(--z3); }
 .plan-row .plates { grid-column: 1 / -1; margin: 0; font-size: .74rem; }
@@ -854,6 +855,17 @@ button.row.food-hit { padding: 11px 0; }
 .stepper { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; gap: 10px; text-align: center; }
 .stepper button { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); font-size: 1.4rem; cursor: pointer; }
 .stepper .num { font-size: 1.15rem; }
+/* 28 Dec 2026: the food page. A typed amount, and Add / Save / Remove always in view. */
+#fsAmount:focus-visible { border-radius: 12px; }
+#fsAmount { display: block; width: 100%; padding: 4px; border: 0; border-bottom: 2px solid var(--line); border-radius: 0; background: none; color: var(--text); text-align: center; font-size: 2rem; }
+#fsServe { display: block; margin-top: 4px; }
+#foodSheet { box-sizing: border-box; }
+.food-searching #foodQuick { display: none; } /* what they typed comes first */
+#foodAddBar .add-search { scroll-margin-top: calc(12px + env(safe-area-inset-top, 0px)); }
+#fsResult { display: grid; gap: 10px; }
+.fs-more > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.fs-foot { position: sticky; bottom: calc(-24px - env(safe-area-inset-bottom, 0px)); z-index: 2; display: flex; gap: 10px; margin-bottom: calc(-24px - env(safe-area-inset-bottom, 0px)); padding: 10px 0 calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--surface); }
+.fs-foot .cta { flex: 1; }
 .fq { display: flex; flex-direction: column; gap: 7px; }
 .fseg { align-self: stretch; }
 .fseg button { font: 650 .8rem var(--f-body); padding: 9px 4px; }
@@ -1885,7 +1897,11 @@ body::before { background: transparent; }
 .wl-add { align-self: flex-start; font-size: .8rem; }
 .wl-rest { position: sticky; top: 8px; z-index: 3; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--hair); box-shadow: 0 8px 24px rgba(var(--scrim-rgb),.45); }
 .wl-rest[hidden] { display: none; }
-.wl-rest b { font: 800 1.2rem var(--f-data); margin-right: auto; }
+/* 28 Dec 2026: the time readable from arm's length, buttons big enough for a tired thumb (after Hevy). */
+.wl-rest { flex-wrap: wrap; justify-content: center; gap: 8px; }
+.wl-rest > span { display: none; }
+.wl-rest b { font: 800 3rem/1.1 var(--f-data); flex: 1 0 100%; text-align: center; font-variant-numeric: tabular-nums; }
+.wl-rest .linkbtn { flex: 1 1 0; min-height: 44px; text-align: center; justify-content: center; border: 1px solid var(--hair); border-radius: 12px; text-decoration: none; }
 /* "Log this meal" card: each food can be changed before adding (js/food.js mealStep / mealEditFull) */
 .meal-item { gap: 8px; }
 .meal-item .food-hit { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
@@ -1956,6 +1972,9 @@ body::before { background: transparent; }
 .ov-warm input { width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--accent, currentColor); }
 .ov-warm > span { display: flex; flex-direction: column; gap: 2px; }
 #rsheetBody > #planStart { margin-top: 4px; }
+/* Start stays at the bottom of the plan sheet (QK, 28 Dec 2026). Last in the sheet, so everything scrolls clear of it. */
+#ovStart { position: sticky; bottom: calc(-24px - env(safe-area-inset-bottom, 0px)); z-index: 2; margin-bottom: calc(-24px - env(safe-area-inset-bottom, 0px)); padding: 10px 0 calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--surface); }
+#rsheetBody:has(#planKnow input:focus) #ovStart { position: static; } /* never over the number being typed, with the keyboard open */
 .wl-name { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; text-align: left; min-width: 0; }
 .wl-name .chev { font-size: 1.05rem; }
 .done-rate { gap: 10px; padding: 14px; border-radius: var(--r-md, 14px); background: var(--surface-2); text-align: left; }
@@ -2455,11 +2474,16 @@ body::before { background: transparent; }
 .bd-line.look { color: var(--warn); }
 .bd-rows { gap: 0; padding-bottom: 12px; }
 .bd-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 0; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.bd-row .data { white-space: nowrap; flex: none; }
 .bd-row.bd-empty { cursor: default; color: var(--text-2); }
 .bd-row.outside .data, .bd-row.review .data { color: var(--warn); }
 .bd-row.urgent .data { color: var(--bad); }
+#bdHead .bd-row { min-height: 48px; }
+.bi-saved { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; background: var(--surface-2); }
+#bdHead .bd-word { display: inline-block; min-width: 3.2em; text-align: right; }
 .lg-blood.outside { border-color: rgba(var(--warn-rgb), .7); }
-#bdLatest, #bdAdd, #lgChanges { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 56px); }
+#bdLatest, #bdAdd, #lgChanges, #lgReview, #bdAlerts, #bdHead { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 60px); } /* clear of the fixed "Home" button */
+#lgReview .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; } #lgReview .row .linkbtn { padding: 0 6px; }
 .pic-loop li > button { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .sk-zwrap { display: grid; grid-template-columns: 1fr; gap: 12px; justify-items: center; }
 .sk-zmap { width: 96px; height: auto; }

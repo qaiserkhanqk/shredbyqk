@@ -48,8 +48,10 @@ let fails = 0; const check = (n, ok, got) => { console.log(`${ok ? 'ok  ' : 'FAI
 
     // Start sheet: Start first, no tick box, the same one readiness question.
     await p.evaluate(() => window.__shred.openOverview()); await until(p, () => !!document.querySelector('#rsheetBody #planStart') && !!document.querySelector('#ovReady [data-ovfeel]'));
-    const order = await p.evaluate(() => { const b = document.querySelector('#rsheetBody'), st = b.querySelector('#planStart'), pl = b.querySelector('#qkPlan'); return st && pl ? !!(st.compareDocumentPosition(pl) & Node.DOCUMENT_POSITION_FOLLOWING) : null; });
-    check('Start is above the plan in the sheet', order === true);
+    // 28 Dec 2026 (QK: "keep Start workout fixed at the bottom"), changed on purpose: Start is in reach the moment the sheet opens, wherever the list is scrolled.
+    await p.waitForTimeout(700); // the sheet slides up first
+    const reach = await p.evaluate(() => [0, 99999].map(y => { document.querySelector('#rsheet .sheet').scrollTop = y; const r = document.querySelector('#rsheetBody #planStart').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.bottom <= innerHeight && !!e?.closest('#planStart'); }));
+    check('Start is in reach at the top and at the end of the sheet', reach.every(Boolean), JSON.stringify(reach));
     check('quick mode: no "Warm up first" tick in the sheet', !(await p.$('#ovWarm')));
     check('Log it and Rate effort fold away; the camera line stays one tap', !!(await p.$('#ovOther [data-ovlog="log"]')) && !(await p.isVisible('#ovOther [data-ovlog="log"]')) && await p.isVisible('#rsheet [data-ovcam]'));
     check('the sheet asks the same Great / OK / Rough question as Home', (await p.$$('#ovReady [data-ovfeel]')).length === 3 && !(await p.$('#ovReady [data-rq]')));

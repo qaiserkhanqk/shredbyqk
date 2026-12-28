@@ -14,7 +14,7 @@ function itemHTML(i, open) {
       <ul class="bp-list">${i.levers[l.id].map(x => `<li class="small" data-brpaction="${esc(x.id)}" data-brpstatus="${x.status}"><b>${esc(x.text)}</b> <span class="brp-chip ${x.status}">${STATUS[x.status]}</span>${x.ask ? `<br><span class="small">${esc(x.ask)}</span>` : ''}</li>`).join('')}</ul></div>`).join('');
   const why = LEVERS.flatMap(l => i.levers[l.id]).map(x => `<li class="small"><b>${esc(x.text)}.</b> ${esc(x.why)} <span class="muted">${x.basis === 'J' ? 'Judgement: ' : 'Research: '}${esc(x.source)}</span></li>`).join('');
   const src = [i.sources.range && `Range: ${i.sources.range.text}`, i.sources.urgent && `Doctor line: ${i.sources.urgent.text}`, i.sources.note].filter(Boolean).map(t => `<li class="small muted">${esc(t)}</li>`).join('');
-  return `<details class="brp-item" data-brprule="${esc(i.rule)}" data-brpkind="${i.kind}"${open ? ' open' : ''}>
+  return `<details class="brp-item" data-brprule="${esc(i.rule)}" data-brpkind="${i.kind}" data-inner${open ? ' open' : ''}>
     <summary><b>${esc(i.name)}</b> <span class="muted small">${esc(KIND[i.kind] || `${n} idea${n === 1 ? '' : 's'}`)}</span></summary>
     <p class="small" style="margin:6px 0 0">${esc(i.result)}</p>
     ${i.doctor.map(d => `<p class="small${i.kind === 'urgent' ? ' bp-urgent' : ''}" style="margin:4px 0 0" data-brpdoctor>${esc(d)}</p>`).join('')}
@@ -36,7 +36,6 @@ export function contextHTML(S, P) {
   if (!c) { const key = P.items.find(i => i.contextKey)?.contextKey, ctx = key ? contextOf(S, key) : null, lines = contextLines(ctx);
     return answered(ctx) ? `<p class="muted small" style="margin:0" id="bcDone">${lines.length ? `About this sample: ${esc(lines.join(' · ').toLowerCase())}.` : 'You skipped the questions about this sample.'} <button type="button" class="linkbtn" data-bcedit="${esc(key)}">Change</button></p>` : ''; }
   return `<div class="bc-card stack" id="bcCard" data-bckey="${esc(c.key)}" style="gap:8px"><b>4 quick questions about your sample of ${esc(dayWords(c.date))}</b>
-    <p class="small" style="margin:0">Your answers change how some results are read. They stay on this phone.</p>
     ${QUESTIONS.map(q => `<div class="bc-q" role="group" aria-label="${esc(q.q)}" data-bcq="${q.id}"><span class="small">${esc(q.q)}</span>
       <div class="row bc-ans" style="gap:8px">${[['yes', 'Yes'], ['no', 'No'], ['unsure', 'Not sure']].map(([v, l]) => `<button type="button" class="mchip" data-bca="${v}" aria-pressed="false">${l}</button>`).join('')}</div></div>`).join('')}
     <p class="err small" id="bcErr" role="alert" hidden>Answer all four, or tap Skip.</p>

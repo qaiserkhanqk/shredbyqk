@@ -105,3 +105,6 @@ html[data-qk-theme="studio"] .st-health .st-checkup .st-src { flex-shrink: 0; ju
 html[data-qk-theme="studio"] .st-health .st-areas { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 10px; }
 html[data-qk-theme="studio"] .st-health .st-hist { margin-block: 8px; }
 html[data-qk-theme="studio"] .st-health .st-points > li { align-items: flex-start; }
+
+/* 28 Dec 2026: Blood. The results lead; the body view is the last row. */
+#bloods > [data-st-health] { order: 1; }

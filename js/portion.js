@@ -57,6 +57,17 @@ export function stepServings(cur, dir, unit = 1) {
   return next === tidy(now) ? null : next;
 }
 
+/**
+ * A typed amount ("2", "1.5", "1,5", "٢"), to the nearest quarter because that is what the label can show: 1.3 counted
+ * as 1.3 under a label saying 1¼ would not add up. unit: a menu item's base servings. null while nothing usable is typed.
+ */
+export function typedServings(text, unit = 1) {
+  const u = fin(unit) ? unit : 1;
+  const t = String(text ?? '').trim().replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 0x6F0).replace(/[,٫]/, '.');
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(t) || !fin(+t)) return null;
+  return tidy(Math.min(SERVING_MAX, Math.max(SERVING_MIN, Math.round(+t * 4) / 4)) * u);
+}
+
 /** Grams that went with an amount, scaled to a new amount (typed grams in the portion sheet). */
 export function scaleGrams(grams, from, to) {
   if (!fin(grams) || !fin(from) || !fin(to)) return grams ?? null;

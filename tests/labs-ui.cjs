@@ -35,7 +35,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     await p.goto('https://shred.local/'); await p.waitForTimeout(600);
     const bloods = async () => { await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300); await p.click('#lgBio [data-bio=bloods]'); await p.waitForTimeout(300); };
     // The Bloods page keeps the upload choices behind "Upload results" (simplified page).
-    const scanTap = async () => { if (!(await p.isVisible('[data-lgbscan]'))) await tap('[data-bdup]'); await tap('[data-lgbscan]'); };
+    const scanTap = async () => { await p.evaluate(() => { const t = document.querySelector('#toast'); if (t) t.textContent = ''; }); if (!(await p.isVisible('[data-lgbscan]'))) await tap('[data-bdup]'); await p.waitForTimeout(300); if (await p.isVisible('[data-lgbscan]') && !(await p.isVisible('#lgReview'))) await tap('[data-lgbscan]'); await p.waitForTimeout(500); }; // 28 Dec 2026: on the iPhone "Add report" opens its chooser itself
     await bloods();
 
     // In a browser there is no reader: the button is shown but off, marked "coming soon".
@@ -43,36 +43,25 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
 
     // 1. Upload → review with the date from the report. (The iPhone reader is stubbed; the screen redraws to pick it up.)
     await stub(reportA); await bloods(); await scanTap(); await p.waitForTimeout(300);
+    // 28 Dec 2026 (QK: "Just upload it and then it should be done"): changed on purpose. No list to tick: the report prints a
+    // name (TEST PATIENT ONE) that is not the profile's (Omar), so that is the one question, then everything clear is saved.
     const rev = (await p.textContent('#lgReview').catch(() => '')) || '';
-    check('review: read all 25 pages, many results found', /25 pages/.test(rev) && +(rev.match(/We read (\d+) results/) || [])[1] > 50 /* 22 Dec 2026: wording changed from "Found N on 25 pages" */, rev.slice(0, 160));
-    check('review: sample date filled from "Collected On 12/05/2026" (12 May)', (await p.inputValue('#lgbRDate')) === '2026-05-12', await p.inputValue('#lgbRDate'));
-    check('review: nothing is ticked until you confirm it, and Save is off', !(await p.$('#lgReview input[data-lgkeep]:checked')) && await p.isDisabled('[data-lgbkeep]'));
-    await tap('#lgReview [data-lgkeep="0"]');
-    check('review: ticking one result turns Save on, "Save 1 confirmed"', !(await p.isDisabled('[data-lgbkeep]')) && /Save 1/.test(await p.textContent('[data-lgbkeep]')), await p.textContent('[data-lgbkeep]'));
-    await tap('[data-lgball]');
-    // 22 Dec 2026 (QK one-phone brief §3, "confirm member"): expected behaviour changed. The report prints a name
-    // (TEST PATIENT ONE) that is not the profile's (Omar), so it cannot be saved until the person says it is theirs.
-    await tap('[data-lgbkeep]');
-    check('a report printed with another name is not saved until confirmed as mine', (await read()).longevity.bloods.length === 0 && /yours/.test((await p.textContent('#lgbProblems').catch(() => '')) || ''));
-    await p.check('#lgbMine');
-    await tap('[data-lgbkeep]');
+    check('another name on the report: one question with that name, and nothing saved yet', /Is this your report\?/.test(rev) && /TEST PATIENT ONE/.test(rev) && (await read()).longevity.bloods.length === 0 && !(await p.$('#lgReview [data-lgkeep]')), rev.slice(0, 160));
+    await tap('[data-bime]'); await p.waitForTimeout(600);
+    check('one tap saves it and says how many', /\d+ results saved/.test(await p.textContent('#biSaved').catch(() => '')), await p.textContent('#biSaved').catch(() => ''));
     let st = await read(), n1 = st.longevity.bloods.length;
     check('saved under the sample date, not today', n1 > 50 && st.longevity.bloods.every(e => new Date(e.at).getMonth() === 4 && new Date(e.at).getDate() === 12), String(n1));
 
     // 2. The same report again is spotted and not doubled.
     await stub(reportA); await scanTap(); await p.waitForTimeout(300);
-    await p.check('#lgbMine'); await tap('[data-lgball]');
-    check('same report again: "already saved" shown once its results are ticked', await p.isVisible('#lgbDup'));
-    await tap('[data-lgbkeep]');
     st = await read();
     check('same report again: nothing doubled', st.longevity.bloods.length === n1 && /Already saved/.test(await toastText()), `${st.longevity.bloods.length} vs ${n1}`);
 
     // 3. A second report → changes since last time and a chart.
     await stub(reportB); await scanTap(); await p.waitForTimeout(300);
-    check('second report: date 12 Nov 2026', (await p.inputValue('#lgbRDate')) === '2026-11-12');
-    await p.check('#lgbMine'); await tap('[data-lgball]'); await tap('[data-lgbkeep]');
+    check('second report: the name is remembered, so nothing is asked', !(await p.$('#lgReview')), await p.textContent('#lgReview').catch(() => ''));
     st = await read();
-    check('second report saved alongside the first', st.longevity.bloods.length === 2 * n1, String(st.longevity.bloods.length));
+    check('second report saved alongside the first, on its own day (12 Nov)', st.longevity.bloods.length === 2 * n1 && st.longevity.bloods.filter(e => new Date(e.at).getMonth() === 10 && new Date(e.at).getDate() === 12).length === n1, String(st.longevity.bloods.length));
     const chg = (await p.textContent('#lgChanges').catch(() => '')) || '';
     check('"Changed since your last report" lists ferritin moving into the range', /Changed since your last report/.test(chg) && /Ferritin/.test(chg) && /Was below the range, now within it/.test(chg), chg.slice(0, 200));
     await p.evaluate(() => { const d = document.getElementById('bdAll'); if (d) d.open = true; }); // folded on the simplified page

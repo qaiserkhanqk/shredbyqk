@@ -9,7 +9,7 @@
 // Synthetic data only. Run: TZ=Asia/Dubai node tests/tw-loading.test.mjs  (and TZ=Asia/Karachi)
 import assert from 'node:assert/strict';
 import { LIB } from '../js/library.js';
-import { nextFor, STEP_CAP } from '../js/progression.js';
+import { nextFor, STEP_CAP, EASE_IN } from '../js/progression.js';
 import { sessions, week, sameRun, ratesRun, SAME, sessionLoad } from '../js/trainload.js';
 
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
@@ -35,17 +35,22 @@ const says = r => { const m = /(?:to|Up to|at) (\d+(?:\.\d+)?) kg/.exec(r.why); 
 { // sweep: every load, lift class, unit, effort answer and option. The final number never breaks the cap.
   const lifts = ['bentRow', 'squat', 'dbBench', 'inclinePress'].filter(k => LIB[k]);
   ok(lifts.length >= 3, 'the sweep has barbell and dumbbell lifts');
-  let checked = 0, worst = 0;
+  // 28 Dec 2026, QK: "yes, let beginners go up one dumbbell at a time". Only an ADULT beginner, only on the EASE_IN
+  // dumbbell lifts, may pass 10%, by exactly one dumbbell and never past STEP_CAP. Everyone else here is unchanged.
+  const oneBell = (kg, unit) => { const k = unit === 'lb' ? 2.20462 : 1, u = kg * k; return (unit === 'lb' ? (u < 22 ? 2.5 : 5) : u < 10 ? 1 : 2) / k; };
+  let checked = 0, worst = 0, eased = 0;
   for (const ex of lifts) for (let kg = 1; kg <= 120; kg += 0.5) for (const rir of [0, 1, 2, 3, 4, 5]) for (const unit of ['kg', 'lb']) for (const micro of [false, true]) for (const [o, cap] of [[{ beginner: true }, 0.1], [{ youth: true }, 0.1], [{ beginner: true, youth: true }, 0.1], [{}, STEP_CAP]]) {
     const hi = LIB[ex] && /Dumbbell/i.test(LIB[ex].name) ? 12 : 8;
-    const r = nextFor(LIB[ex], logs(ex, kg, { reps: hi, target: hi, rir }), { ...o, unit, micro });
+    const r = nextFor(LIB[ex], logs(ex, kg, { reps: hi, target: hi, rir }), { ...o, unit, micro, ease: true });
     if (!r) continue; checked++;
-    const up = (r.kg - kg) / kg; worst = Math.max(worst, cap === 0.1 ? up : 0);
+    const up = (r.kg - kg) / kg;
+    if (o.beginner && !o.youth && EASE_IN.includes(ex) && up > 0.1 + 1e-9) { eased++; assert.ok(up <= STEP_CAP + 1e-9 && Math.abs(r.kg - kg - oneBell(kg, unit)) < 0.02 && rir >= 4, `${ex} ${kg} kg ${unit} rir ${rir}: ${r.kg} is not one earned dumbbell`); continue; }
+    worst = Math.max(worst, cap === 0.1 ? up : 0);
     assert.ok(up <= cap + 1e-9, `${ex} ${kg} kg ${unit} rir ${rir} ${JSON.stringify(o)}: ${r.kg} is +${(up * 100).toFixed(1)}%, over ${cap * 100}% (${r.why})`);
     if (/same weight/i.test(r.why)) assert.ok(r.kg === kg || r.kg < kg && /Back off|Light week/.test(r.why), `${ex} ${kg}: says "same weight" but gives ${r.kg}`);
     assert.ok(!BANNED.test(r.why), r.why);
   }
-  n++; ok(checked > 20000 && worst <= 0.1 + 1e-9, `sweep of ${checked} cases: no under-18 or beginner suggestion over 10%, none over ${STEP_CAP * 100}% for anyone, and "same weight" always is`);
+  n++; ok(checked > 20000 && eased > 0 && worst <= 0.1 + 1e-9, `sweep of ${checked} cases: no under-18 or beginner suggestion over 10% except one earned dumbbell for an adult beginner, none over ${STEP_CAP * 100}% for anyone, and "same weight" always is`);
 }
 { // boundaries of the cap itself
   ok(next(25, { youth: true }).kg === 27.5 && next(25, { beginner: true }).kg === 27.5, 'boundary: 25 kg + 2.5 kg is exactly 10% and is allowed');

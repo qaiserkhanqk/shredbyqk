@@ -287,6 +287,30 @@ Real fingers are noisier than these videos, so the real-world check below still 
 - The posture scan is a screen, not a diagnosis. Anyone with pain is told to see a physio.
 
 
+## Day-one weights: a first weight from a lift the member already knows (`js/startweight.js`, 28 Dec 2026)
+
+| Rule | Evidence | Status |
+|---|---|---|
+| Deadlift and leg extension from the squat | Ebben 2008, 21 students, R² 0.81 and 0.67, typical error 12.5 and 10.3 kg ([doi](https://doi.org/10.1519/JSC.0b013e31818747c9)) | Published equation |
+| Seated leg curl from the squat, men only | Ebben 2010: worked in 21 men; in 13 women the squat did not predict it ([doi](https://doi.org/10.1519/JSC.0b013e3181cbabd5)) | Published equation |
+| Barbell curl from the bench press | Wong 2013, 29 students, within about 6.5 to 8.5 % (PMID 24149723) | Published equation, abstract only read |
+| 15 % taken off; source lift limits; 28 days; targets under 6 reps read as 6 | None | Judgement, approved by QK 28 Dec 2026 |
+| No estimate for beginners, people back after a break, under 18s, pregnancy and after birth, pain, rehab, holds, light weeks | Follows the app's own "may this weight go up" list; the break rule is new | Judgement, approved by QK 28 Dec 2026 |
+| A lift the member typed starts below itself: the set is read as their best, 2 reps kept for the last set plus half a rep per earlier set, never above 95 % | Direction only: a 10-rep max could not be repeated for 3 sets with 1 minute of rest, 32 trained women ([doi](https://doi.org/10.1519/JSC.0b013e3182430170)) | Judgement, approved by QK 28 Dec 2026 |
+| A beginner's first deadlift: dumbbells for 8-10, else the bar raised to mid-shin | None found for the start height | Judgement, approved by QK 28 Dec 2026 |
+| Bulgarian split squat: 4 kg in each hand the first time. Bodyweight for beginners, with no dumbbells, under 18, in pregnancy and after birth, and with pain, rehab or a hold | None looked for: it is the app's lightest first dumbbell | Judgement, the 4 kg approved by QK 28 Dec 2026 |
+| A beginner's other bar lifts start on dumbbells, a machine, bands or bodyweight, not the 20 kg bar (`js/beginnerstart.js`) | 50 untrained women: bench press best 35 kg on average (SD 7 to 9), so the empty bar is over half of it ([doi](https://doi.org/10.1186/s13102-022-00481-7)). 30 new lifters chose 42 to 57 % of their best ([doi](https://doi.org/10.1519/R-12482.1), abstract). No study of the swap itself was found | QK asked for it 28 Dec 2026; which exercise replaces which is judgement |
+| 8 to 10 reps on the dumbbell versions | ACSM 2009: novices use an 8 to 12 rep maximum ([doi](https://doi.org/10.1249/MSS.0b013e3181915670), abstract) | Inside the range; 10 to 15 with bodyweight or bands is judgement |
+| The bar comes back after two days of 8 reps with 20 kg in all, or 15 reps with bodyweight | Direction only: 12 trained men lifted 17 % less with dumbbells than with a bar ([doi](https://doi.org/10.1080/02640414.2010.543916), abstract) | Judgement, for QK's review |
+| Beginner starting weights: goblet squat 8 kg; bench, seated press and stiff-legged deadlift 4 kg in each hand; one-arm row 4 kg; glute bridge no weight | None found | Judgement, approved by QK 28 Dec 2026 |
+| Russian twist starts with no weight (was 10 kg), then 4 kg after 20 reps on every set on two days | None looked for | Judgement, approved by QK 28 Dec 2026, including the two days of 20 reps |
+| An adult beginner goes up one dumbbell (1 kg, or 2 kg from 10 kg) after two full sessions, or one with 4 or more reps left, up to 25 %. Under-18s stay at 10 % | ACSM 2009 gives 2 to 10 % at a repetition maximum; no light-dumbbell figure found | Judgement, approved by QK 28 Dec 2026; an exception to the beginner 10 % line |
+
+"Approved by QK" means the owner accepted a judgement. It is not a study finding or a clinical sign-off.
+
+The samples are small, young and trained, so an estimate is always marked "estimate" and starts lighter than the study says.
+Every other lift starts light, because no usable equation was found.
+
 ## Progression: how QK picks the next weight (`js/progression.js`)
 
 | Rule | Why |
