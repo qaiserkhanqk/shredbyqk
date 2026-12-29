@@ -22,7 +22,8 @@ check('recomp goal starts its own programmes', CATALOGUE.recomp.includes(GOALS.f
 check('Anywhere Burn is in Lose fat as well as At home', CATALOGUE.lose.includes('anywhereBurn') && COLLECTIONS.find(c => c.key === 'home').ids.includes('anywhereBurn'));
 
 // ---- Weekly working sets: the brief's table ----
-const SETS = { shredCircuit: 64, anywhereBurn: 56, gainsEngine: 34, massMonster: 88, inferno: 104, hypertrophyLab: 94, elitePhysique: 100, firstSteps: 16, strengthFirst: 30, liftWalk: 24, foundation: 18, threeDayBalance: 30, homeProgression: 24, upperLower: 36, strengthBase: 33 };
+// 28 Dec 2026: 10×10 Inferno was 104 because its record said 4 days for 3 sessions; it is 3 days, so 78.
+const SETS = { shredCircuit: 64, anywhereBurn: 56, gainsEngine: 34, massMonster: 88, inferno: 78, hypertrophyLab: 94, elitePhysique: 100, firstSteps: 16, strengthFirst: 30, liftWalk: 24, foundation: 18, threeDayBalance: 30, homeProgression: 24, upperLower: 36, strengthBase: 33 };
 for (const [id, n] of Object.entries(SETS)) {
   const p = byId(id), got = NEW.includes(id) ? liftSets(p, LIB) : weeklySets(p);
   check(`weekly sets: ${id} = ${n}`, got === n, got);
@@ -60,7 +61,8 @@ for (const goal of ['lose', 'muscle', 'recomp']) for (const equipment of ['gym',
   }
 }
 check('recommend: every filter combination gives fitting, unique options, never pads, says what limited it', true);
-const full = R({ goal: 'muscle', equipment: 'gym', days: 5, minutes: 90, experience: 'advanced' });
+// 28 Dec 2026: 6 days, not 5. Push Pull Legs (new) needs all six, so with 5 the days are a real limit.
+const full = R({ goal: 'muscle', equipment: 'gym', days: 6, minutes: 90, experience: 'advanced' });
 check('five options when nothing limits', full.options.length === 5 && !full.limitedBy.length, full.options.map(o => o.id).join());
 const home = R({ goal: 'lose', equipment: 'none', days: 4, minutes: 45, experience: 'regular' });
 check('no equipment, lose fat: only what fits, and equipment named as the limit', home.options.length >= 1 && home.options.every(o => o.equipment === 'none') && home.limitedBy[0].filter === 'equipment' && /equipment/.test(home.note), JSON.stringify(home));

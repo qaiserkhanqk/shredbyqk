@@ -3,7 +3,7 @@
 // simulation (tools/lg-sim.mjs) all use this one function, so every place shows the same numbers.
 import * as L from './lg-core.js';
 import { pregnantNow } from './lifestage.js'; // one life-stage answer from every screen (25 Dec 2026, Twin brief 05)
-import { readResult, mergeResults, marker, toSI, assess, validEntry, usableLog, conflictsIn, safetyAlerts, resultContext } from './bloods.js';
+import { readResult, mergeResults, marker, toSI, assess, validEntry, usableLog, conflictsIn, safetyAlerts, resultContext, knownDay } from './bloods.js';
 import { isEstimate } from './readyone.js';
 import { sleepRecent } from './daily-inputs.js';
 import { withDerived } from './bio-ask.js'; // 23 Dec 2026: lymphocyte % from the counts, hs-CRP standing in for CRP
@@ -101,7 +101,7 @@ export function confirmDraw(S, col, age, { tz = 'Asia/Karachi', id = () => Math.
 export function addToDraw(S, col, id, value, unit, now = Date.now()) {
   const first = Object.values(col?.entries || {})[0]; if (!first) return { ok: false, error: 'Add a blood report first.' };
   const r = readResult({ id, value, unit, at: first.at, now, ...(col.drawId ? { draw: col.drawId } : {}) }); if (!r.ok) return r;
-  const lg = (S.longevity ||= {}), mg = mergeResults(lg.bloods || [], [{ ...r.entry, via: 'typed', confirmed: true, ...(first.drawDate ? { drawDate: first.drawDate } : {}), ...(col.drawId ? { drawConfirmed: col.confirmed === true } : {}) }], { now });
+  const lg = (S.longevity ||= {}), mg = mergeResults(lg.bloods || [], [{ ...r.entry, via: 'typed', confirmed: true, ...(knownDay(first) ? { drawDate: knownDay(first) } : {}), ...(col.drawId ? { drawConfirmed: col.confirmed === true } : {}) }], { now });
   lg.bloods = mg.log; return { ok: true, entry: r.entry };
 }
 /** An age to start the box with: the saved one, a confirmed birth date, else the profile's age. The member still confirms. */

@@ -29,6 +29,7 @@ import { bloodsCSV, CSV_NOTE } from './bloods-csv.js'; // a spreadsheet file mad
 import { bloodsMinor, minorPageHTML } from './bloods-age.js'; // under-18s: no adult reading of a result (25 Dec 2026)
 import { keepOpen, openTo } from './pages.js'; import { testOpen } from './ux-fold.js'; // the parts of this page that open as pages (28 Dec 2026)
 import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
+import { saveBloods } from './blood-guard.js';
 
 // The report being added lives in js/bloodimport-ui.js (nothing is pre-ticked: each value is confirmed). openHist: test whose history is open.
 let inAll = false; // a result opened from inside "All results" keeps that section open
@@ -408,7 +409,7 @@ const SHORT = {
   none: r => `No range saved · ${day(r.entry.at)}`,
 };
 const editRowHTML = (m, e) => `<li class="lg-hist-row editing"><div class="grid2"><label class="field">Result (${esc(e.unit)})<input id="lgeVal" type="number" inputmode="decimal" step="any" value="${esc(B.shown(e).value)}"></label>
-      <label class="field">Sample date<input id="lgeDate" type="date" value="${B.dayKey(e.at)}" max="${localDay()}"></label></div><p class="err small" id="lgeErr" role="alert" hidden></p>
+      <label class="field">Sample date<input id="lgeDate" type="date" value="${B.sampleDay(e)}" max="${localDay()}"></label></div><p class="err small" id="lgeErr" role="alert" hidden></p>
       <div class="row" style="gap:12px"><button type="button" class="cta" data-lgesave="${esc(e.resultId)}">Save</button><button type="button" class="linkbtn" data-lgecancel>Cancel</button></div></li>`;
 /** 26 Dec 2026 (audit T08): results already saved with a date after today. Kept, never used, and shown so the date can be put right. */
 function futureHTML() {
@@ -470,15 +471,15 @@ function onClick(e) {
   const es = e.target.closest('[data-lgesave]');
   if (es) {
     const old = B.liveResult(st.bloods, es.dataset.lgesave); if (!old) { editing = null; return renderBloods(); } // changed in another window: draw what is there now
-    const id = old.id, on = $('#lgeDate').value, at = on && on !== B.dayKey(old.at) ? new Date(on + 'T12:00').getTime() : old.at; // the same day keeps the sample's own time
+    const id = old.id, on = $('#lgeDate').value, at = on && on !== B.sampleDay(old) ? new Date(on + 'T12:00').getTime() : old.at; // the same day keeps the sample's own time
     const r = B.readResult({ id, value: $('#lgeVal').value, unit: old.unit, at });
     $('#lgeErr').hidden = r.ok; $('#lgeErr').textContent = r.error || ''; if (!r.ok) return;
     // 22 Dec 2026 (one-phone brief §3): a correction never rewrites the record. The old value stays as history
     // (superseded, out of every view); the new one carries the same draw, range and sign, and when it was corrected.
     const { superseded, supersededWhy, ...keep } = old, next = { ...keep, si: r.entry.si, value: r.entry.value, at };
-    if (B.dayKey(at) !== B.dayKey(old.at)) { delete next.draw; delete next.drawDate; delete next.drawTime; delete next.drawConfirmed; }
-    st.bloods = B.correctEntry(st.bloods, old, next, Date.now()); X.S.longevity.bloods = st.bloods;
-    editing = null; X.persist(); X.onSaved?.(); renderBloods(); return X.toast(`${B.marker(id).name} corrected. The earlier value is kept as history.`);
+    if (at !== old.at) { delete next.draw; next.drawDate = on; delete next.drawTime; delete next.drawConfirmed; }
+    // The row being edited is the one on screen: it is named. Nothing else may go with it.
+    saveBloods(X.S, () => { const s = store(); s.bloods = B.correctEntry(s.bloods, B.liveResult(s.bloods, old.resultId), next, Date.now()); }, { named: [old.resultId], done: () => { editing = null; X.persist(); X.onSaved?.(); renderBloods(); X.toast(`${B.marker(id).name} corrected. The earlier value is kept as history.`); } }); return;
   }
   if (e.target.closest('[data-lgbadd]')) {
     const at = $('#lgbDate').value ? new Date($('#lgbDate').value + 'T12:00').getTime() : Date.now();
@@ -486,17 +487,19 @@ function onClick(e) {
       ...($('#lgbPhaseRow').hidden ? {} : { phase: $('#lgbPhase').value, cycleDay: $('#lgbCday').value }), ...($('#lgbTimeRow').hidden ? {} : { time: $('#lgbTime').value }) });
     $('#lgbErr').hidden = r.ok; $('#lgbErr').textContent = r.error || '';
     if (!r.ok) return;
-    const mg = B.mergeResults(st.bloods, [{ ...r.entry, via: 'typed' }]); st.bloods = mg.log; X.S.longevity.bloods = st.bloods; X.persist(); X.onSaved?.(); renderBloods();
+    saveBloods(X.S, () => { const s = store(), mg = B.mergeResults(s.bloods, [{ ...r.entry, via: 'typed', drawDate: B.dayKey(at) }]); s.bloods = mg.log; return mg; }, { done: mg => { X.persist(); X.onSaved?.(); renderBloods();
     if (mg.same) X.toast('That result is already saved for that day.');
     else X.toast(`${B.marker(r.entry.id).name} saved`);
-    if (B.assess(r.entry, X.S.profile?.sex, B.resultContext(X.S)).level === 'urgent') X.toast('This result needs medical attention today. See the card.');
+    if (B.assess(r.entry, X.S.profile?.sex, B.resultContext(X.S)).level === 'urgent') X.toast('This result needs medical attention today. See the card.'); } });
     return;
   }
   if (del) { // removed results are marked, not erased, so Undo works and nothing reads them (js/bloods.js isLive)
-    const hit = B.removeResult(st.bloods, del.dataset.lgdel); if (!hit) return renderBloods();
-    const id = hit.id; X.persist(); X.onSaved?.(); renderBloods(); X.toast(`${B.marker(id)?.name || 'Result'} removed. Undo is at the top of Your results.`); return;
+    saveBloods(X.S, () => B.removeResult(store().bloods, del.dataset.lgdel), { named: [del.dataset.lgdel], done: hit => { // the row she tapped shows its number
+      if (!hit) return renderBloods();
+      const id = hit.id; X.persist(); X.onSaved?.(); renderBloods(); X.toast(`${B.marker(id)?.name || 'Result'} removed. Undo is at the top of Your results.`); } }); return;
   }
-  if (e.target.closest('[data-bdundo]')) { const last = B.lastRemovedToday(st.bloods); if (!last || !B.restoreResult(st.bloods, last.resultId)) return renderBloods(); X.persist(); X.onSaved?.(); renderBloods(); return X.toast('Result put back.'); }
+  if (e.target.closest('[data-bdundo]')) { const last = B.lastRemovedToday(st.bloods); if (!last) return renderBloods();
+    saveBloods(X.S, () => B.restoreResult(store().bloods, last.resultId), { cancel: () => renderBloods(), done: hit => { if (!hit) return renderBloods(); X.persist(); X.onSaved?.(); renderBloods(); X.toast('Result put back.'); } }); return; }
 }
 // Sharing blood results with a coach: the choice, and when it was made, are recorded; switching off takes effect at once.
 function shareChange(box) {

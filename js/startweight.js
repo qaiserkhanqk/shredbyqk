@@ -16,7 +16,7 @@
 // lift (KNOWN), the beginner's deadlift (HINGE) and the split squat weight (SPLIT).
 //
 // Pure: no DOM, storage or clock reads (now is passed in). Tested by tests/startweight.test.mjs.
-import { liftClass, floorLoad, fromUnit } from './progression.js';
+import { liftClass, floorLoad, fromUnit, toUnit } from './progression.js';
 import { isBeginner } from './train-guard.js';
 
 export const SOURCES = Object.freeze({ squat: { min: 40, max: 140 }, benchPress: { min: 25, max: 70 } }); // kg, 6-rep max [J]
@@ -51,6 +51,69 @@ export function estimateStart(id, { item, allowed = false, sex = null, told = {}
   const six = f.a * Math.min(src, lim.max) + f.b, reps = Math.max(MIN_TARGET, +target || 8);
   const kg = six * 1.2 / (1 + (reps + 2) / 30) * MARGIN; // about 2 reps left, then the margin
   return { kg: floorLoad(kg, liftClass(item), unit, micro), from: f.from };
+}
+
+/* ---------- Not a beginner, and they do not know their lifts: a share of body weight (QK, 28 Dec 2026) ---------- */
+// The assumed best single, as a multiple of body weight. QK approved these numbers on 28 Dec 2026 ("Yes, they're right",
+// twice): they are judgement set below measured lifters, not a study's finding. Evidence and limits: SCIENCE.md, "Day-one weights".
+//  member: anyone. lifter / builder: on a powerlifting / power building plan AND a year or more on these lifts.
+export const BEST = Object.freeze({
+  member: { male: { regular: { squat: 1.1, benchPress: .85, deadlift: 1.25, press: .5, bentRow: .7 }, advanced: { squat: 1.5, benchPress: 1.2, deadlift: 1.5, press: .7, bentRow: 1 } },
+    female: { regular: { squat: .75, benchPress: .5, deadlift: .95, press: .3, bentRow: .45 }, advanced: { squat: 1.2, benchPress: .7, deadlift: 1.3, press: .45, bentRow: .75 } } },
+  builder: { male: { regular: { squat: 1.35, benchPress: 1, deadlift: 1.55 }, advanced: { squat: 1.75, benchPress: 1.3, deadlift: 1.95 } },
+    female: { regular: { squat: .95, benchPress: .6, deadlift: 1.15 }, advanced: { squat: 1.35, benchPress: .75, deadlift: 1.55 } } },
+  lifter: { male: { regular: { squat: 1.6, benchPress: 1.2, deadlift: 1.9 }, advanced: { squat: 2, benchPress: 1.4, deadlift: 2.4 } },
+    female: { regular: { squat: 1.2, benchPress: .7, deadlift: 1.35 }, advanced: { squat: 1.55, benchPress: .85, deadlift: 1.8 } } },
+});
+export const GROUP = Object.freeze({ Powerlifting: 'lifter', 'Power building': 'builder' }); // by the plan's goal (js/programs.js)
+export const BIG3 = Object.freeze(['squat', 'benchPress', 'deadlift']);
+// [J] share of that best for the first sets, the body weight that counts, and how much lighter from 50 and 65
+export const BODY = Object.freeze({ share: .7, lowRepShare: .75, lowReps: 6, cap: { male: 100, female: 85 }, from50: .9, from65: .8 });
+const barOf = unit => (unit === 'lb' ? fromUnit(45, 'lb') : 20);
+const ageShare = age => { const y = +age || 0; return !y || y >= 65 ? BODY.from65 : y >= 50 ? BODY.from50 : 1; };
+/** Lifts that say something about each other: a known weak one makes the estimate for the others lighter, never heavier. */
+export const PEERS = Object.freeze({ squat: ['deadlift'], deadlift: ['squat'], benchPress: ['press', 'bentRow'], press: ['benchPress', 'bentRow'], bentRow: ['benchPress', 'press'] });
+/** 0 to 1: how their known related lifts compare with what this table assumes for them. told: { id: { kg, reps, rir } }. */
+export function knownScale(id, { sex = null, level = null, group = 'member', weightKg, age } = {}, { told = {}, sessions = [], now = 0 } = {}) {
+  const sx = sex === 'male' ? 'male' : 'female'; let out = 1;
+  for (const p of PEERS[id] || []) {
+    const best = BEST[group]?.[sx]?.[level]?.[p] ?? BEST.member[sx][level]?.[p], assumed = best * Math.min(+weightKg || 0, BODY.cap[sx]) * ageShare(age); if (!(assumed > 0)) continue;
+    const sets = sessions.filter(s => s && s.ex === p && !s.demo && !s.guided && s.type !== 'W' && s.at <= now && now - s.at < FRESH_DAYS * 864e5);
+    const near = sets.some(s => (s.rir != null && s.rir <= 1) || s.reps < s.target) || new Set(sets.map(s => new Date(s.at).toDateString())).size > 1; // [J] a lift is known from a set close to the limit, or from two days of training it: one light first day says nothing
+    const all = [...(told[p] ? [told[p]] : []), ...(near || told[p] ? sets : [])].filter(s => pos(s.kg) && pos(s.reps)).map(s => s.kg * (1 + (Math.min(20, s.reps) + Math.min(4, Math.max(0, +s.rir || 0))) / 30));
+    if (all.length) out = Math.min(out, Math.max(...all) / assumed);
+  }
+  return out;
+}
+/** The first weight in kg before rounding, or null when there is not enough to go on. Sex not given: the lighter column. Age not known: the oldest step. */
+export function bodyKg(id, { sex = null, level = null, group = 'member', weightKg, age, target = 8 } = {}) {
+  const sx = sex === 'male' ? 'male' : 'female', kg = +weightKg, yrs = +age || 0;
+  if (!(kg >= 30 && kg <= 300) || (yrs > 0 && yrs < 18)) return null;
+  const strong = BEST[group]?.[sx]?.[level]?.[id], best = (group !== 'member' && strong) || BEST.member[sx][level]?.[id]; if (!best) return null;
+  const reps = +target || 8, share = group !== 'member' && strong && reps <= BODY.lowReps ? BODY.lowRepShare : BODY.share;
+  const part = Math.floor(best * share * 20 + 1e-9) / 20; // down to 5 % of body weight
+  const high = reps > 8 ? (1 + 8 / 30) / (1 + reps / 30) : 1; // longer sets: lighter. Shorter ones never heavier.
+  return Math.min(kg, BODY.cap[sx]) * part * high * ageShare(yrs);
+}
+/** First weight on the bar from body weight: { kg, from: 'body', strong }, or null (not allowed, or lighter than the empty bar). */
+export function bodyStart(id, { item, allowed = false, unit = 'kg', micro = false, scale = 1, ...who } = {}) {
+  const own = allowed === true ? bodyKg(id, who) : null, raw = own == null ? null : own * Math.min(1, scale);
+  return raw == null || raw < barOf(unit) - 1e-9 ? null : { kg: floorLoad(raw, liftClass(item), unit, micro), from: 'body', strong: !!(who.group && who.group !== 'member' && BIG3.includes(id)) };
+}
+/** Is the empty bar itself more than this person's first weight? Then the dumbbell version comes first. */
+export const barTooHeavy = (id, who, unit = 'kg') => { const raw = bodyKg(id, who); return raw != null && raw < barOf(unit) - 1e-9; };
+export const DB_OF = Object.freeze({ dbBench: 'benchPress', dbShoulderPress: 'press', dbRow: 'bentRow' });
+/** The dumbbell in one hand for those: half of the bar's number, 4 kg at least. null when the bar is fine. */
+export function pairKg(id, who, unit = 'kg') { const bar = DB_OF[id]; return bar && barTooHeavy(bar, who, unit) ? Math.max(4, bodyKg(bar, who) / 2) : null; }
+/** Build-up sets before a weight nobody has tested: never straight to it. [J] approved by QK, 28 Dec 2026 */
+export const BUILD = Object.freeze({ member: [[.5, 8], [.75, 5]], strong: [[.5, 5], [.75, 3], [.9, 1]] });
+export function buildUp(kg, { strong = false, reps = 8, cls, unit = 'kg', micro = false } = {}) {
+  const out = []; if (!pos(kg)) return out;
+  for (const [f, r] of BUILD[strong ? 'strong' : 'member']) {
+    const w = Math.max(barOf(unit), floorLoad(kg * f, cls, unit, micro));
+    if (toUnit(kg - w, unit) > .01 && !(out.length && w <= out[out.length - 1].kg + .01)) out.push({ kg: w, reps: Math.min(r, Math.max(1, +reps || r)) });
+  }
+  return out;
 }
 
 /* ---------- The lift they typed: start a little below it (QK, 28 Dec 2026) ---------- */

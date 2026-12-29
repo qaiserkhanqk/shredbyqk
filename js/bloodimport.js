@@ -98,7 +98,7 @@ export function draftFrom(lines = [], { now = Date.now(), source = 'pdf', pages 
 export function setAside(draft, profileName = '') {
   if (!(draft?.members?.length > 1)) return [];
   const mine = n => sameName(n, profileName) || (draft.mine || []).some(m => m === n || (!/\(record /.test(m + n) && samePerson(m, n))); // two people told apart by record number: only the one she picked
-  return draft.collections.map((c, ci) => ({ ci, member: c.member || '', rows: c.rows.length, pages: [...new Set(c.rows.map(r => r.page).filter(p => p != null))].sort((a, b) => a - b) })).filter(x => !mine(x.member));
+  return draft.collections.map((c, ci) => ({ ci, own: !!c.signup && !c.member, member: c.member || '', rows: c.rows.length, pages: [...new Set(c.rows.map(r => r.page).filter(p => p != null))].sort((a, b) => a - b) })).filter(x => !x.own && !mine(x.member)); // own: read or typed at sign-up as hers
 }
 /** She says a printed name is hers (her own tap; one name at a time). */
 export function claimMember(draft, name) { if (!(draft?.members || []).some(m => m.name === name)) return false; draft.mine = [...new Set([...(draft.mine || []), name])]; return true; }
@@ -112,7 +112,7 @@ export function emptyDraft({ now = Date.now(), source = 'manual', date = '' } = 
 }
 export function addRow(draft, ci, { id, value = '', unit = '', q = '', labLow = '', labHigh = '' } = {}) {
   const c = draft.collections[ci], m = B.marker(id); if (!c || !m) return null;
-  const n = draft.collections.reduce((t, x) => t + x.rows.length, 0) + (draft.seq = (draft.seq || 0) + 1);
+  const taken = draft.collections.flatMap(x => x.rows).map(r => +String(r.rid).slice(1) || 0), n = draft.seq = Math.max(draft.seq || 0, ...taken) + 1; // never a number another row has or had
   const row = { rid: 'm' + n, id, name: m.name, line: '', rawValue: '', value: String(value), unit: unit || '', q, labLow: String(labLow), labHigh: String(labHigh), uncertain: unit ? [] : ['no-unit'], ok: false, manual: true };
   c.rows.push(row); return row;
 }
@@ -141,7 +141,7 @@ export function rowCheck(row, col, now = Date.now()) {
   return r;
 }
 /** Would this draft row be an urgent result if it is right? (Existing js/bloods.js thresholds; nothing new.) */
-export function rowSerious(row, col, sex, now = Date.now()) { const r = rowCheck(row, col, now); return !!r.ok && B.assess(r.entry, sex).level === 'urgent'; }
+export function rowSerious(row, col, sex, now = Date.now()) { return printed(row).some(x => { const r = rowCheck(x, col, now); return !!r.ok && B.assess(r.entry, sex).level === 'urgent'; }); }
 
 /* ---------- Upload once and it saves (QK, 28 Dec 2026: "way too many steps. Just upload it and then it should be done") ---------- */
 // What the app read clearly is saved without a tick, marked `auto` and never "confirmed by you". It stops only for what
@@ -168,11 +168,11 @@ const anyDay = (col, now) => (dayClear(col) ? col : { ...col, date: B.dayKey(now
 /** Why a row waits for the member, in plain words; '' when it can be saved as read. */
 export function waitsFor(row, col, { sex = null, now = Date.now(), ocr = false } = {}) {
   const note = (row.uncertain || []).find(u => !CLEAR_NOTES.has(u)), r = rowCheck(row, anyDay(col, now), now);
-  if (note) return (note === 'pick-value' && row.twice ? UNCERTAIN_WORDS['printed-twice'] : UNCERTAIN_WORDS[note] || 'Check this against your report.') + (r.ok && B.assess(r.entry, sex).level === 'urgent' ? ` ${UNCERTAIN_WORDS.serious}` : '');
+  if (note) return (note === 'pick-value' && row.twice ? UNCERTAIN_WORDS['printed-twice'] : UNCERTAIN_WORDS[note] || 'Check this against your report.') + (rowSerious(row, anyDay(col, now), sex, now) ? ` ${UNCERTAIN_WORDS.serious}` : '');
   if (!r.ok) return r.error || 'Check this against your report.';
   if (B.assess(r.entry, sex).level === 'urgent') return UNCERTAIN_WORDS.serious;
   if (ocr && pointLost(r.entry, row, sex)) return 'Check the decimal point.';
-  return '';
+  return row.kept ? 'Check this against your report.' : ''; // kept: she kept the urgent result this one would have changed (js/blood-guard.js)
 }
 /** Whose report: 'mine' (nothing to ask), 'name' (another name printed), 'none' (no name read), 'many' (several people). */
 export function ownerAsk(draft, S) {
@@ -199,12 +199,12 @@ export function saveClear(S, draft, { now = Date.now(), sex = null } = {}) {
     if (r.yes) { r.ok = dayClear(c); continue; } r.ok = r.auto = !out.has(ci) && dayClear(c) && !waitsFor(r, c, { sex, now, ocr: draft.ocr }); } });
   // Already saved, same day, same number: the saved one stays (it may be confirmed, or reviewed by a clinician).
   let had = 0; const live = (S.longevity?.bloods || []).filter(B.isLive), dayOf = c => B.dayKey(atOf(c));
-  for (const c of draft.collections) c.rows = c.rows.filter(r => { if (!r.ok || c.second) return true; const e = rowCheck(r, c, now).entry, old = live.find(x => x.id === r.id && B.dayKey(x.at) === dayOf(c) && timesFit(x.drawTime, c.time) && sameNumber(x, e));
+  for (const c of draft.collections) c.rows = c.rows.filter(r => { if (!r.ok || c.second) return true; const e = rowCheck(r, c, now).entry, old = live.find(x => x.id === r.id && B.sampleDay(x) === dayOf(c) && timesFit(x.drawTime, c.time) && sameNumber(x, e));
     if (!old || (old.lo == null && old.hi == null && (e.lo != null || e.hi != null))) return true; // it brings the lab range the saved one lacks
     had++; (c.had ||= []).push(r); if (old.draw) c.draw ||= old.draw; return false; });
   // Another value for a test already saved that day, in ANY sample whose time fits: asked about, never saved beside it.
   let clash = false;
-  for (const c of draft.collections) if (!c.second && !c.isCorrection) for (const r of c.rows) { if (!r.ok) continue; const e = rowCheck(r, c, now).entry, old = live.find(x => x.id === r.id && B.dayKey(x.at) === dayOf(c) && timesFit(x.drawTime, c.time) && !sameNumber(x, e)); if (old) { clash = true; if (old.draw) c.draw = old.draw; } }
+  for (const c of draft.collections) if (!c.second && !c.isCorrection) for (const r of c.rows) { if (!r.ok) continue; const e = rowCheck(r, c, now).entry, old = live.find(x => x.id === r.id && B.sampleDay(x) === dayOf(c) && timesFit(x.drawTime, c.time) && !sameNumber(x, e)); if (old) { clash = true; if (old.draw) c.draw = old.draw; } }
   if (!draft.collections.some(c => c.rows.some(r => r.ok))) return had ? { state: 'saved', n: 0, plan: null } : { state: 'waiting', n: 0 };
   const look = planSave(S.longevity?.bloods || [], draft, { now, profileName: S.profile?.name });
   if (clash || !look.ok || look.conflicts || look.matches.some(m => m.different && !m.decided)) { for (const c of draft.collections) { c.rows = [...(c.had || []), ...c.rows]; delete c.had; /* a second sample needs its matching results too */ for (const r of c.rows) { r.ok = false; delete r.auto; } } return { state: 'differs', n: 0, plan: look }; }
@@ -223,23 +223,28 @@ export function saveClear(S, draft, { now = Date.now(), sex = null } = {}) {
 export function undoImport(S, id) {
   const lg = S.longevity || {}, rep = (lg.reports || []).find(r => r.import === id), back = new Map((rep?.replaced || []).map(e => [e.resultId, e])), mine = (lg.bloods || []).filter(e => B.isLive(e) && e.src?.report === id);
   const byId = id => lg.bloods.find(x => x.resultId === id);
-  let kept = 0;
+  let kept = 0; const standing = []; // what her kept numbers replaced: not brought back beside them
+  // Changed by hand: an edit keeps the printed line it came from; a second line of the report that corrects the first does not.
+  const byHand = e => { let root = e; const seen = new Set([e]); for (let p; (p = root.correctsId && byId(root.correctsId)) && !seen.has(p) && p.src?.report === id && JSON.stringify(p.src) === JSON.stringify(e.src); root = p) seen.add(p); return e.value !== root.value ? root : null; };
   for (const e of mine) {
-    if (e.correctsId && byId(e.correctsId)?.src?.report === id && B.assess(e).level === 'urgent') { const { src, auto, ...own } = e; lg.bloods[lg.bloods.indexOf(e)] = { ...own, via: 'typed' }; kept++; continue; } // corrected by hand to an urgent number: hers stays
+    const root = B.assess(e).level === 'urgent' && byHand(e);
+    if (root) { standing.push(root); const { src, auto, ...own } = e; lg.bloods[lg.bloods.indexOf(e)] = { ...own, via: 'typed' }; kept++; continue; } // corrected by hand to an urgent number: hers stays
     let was = e; const seen = new Set(); // edited since: go back along its corrections to the one this upload replaced
     while (was && !back.has(was.resultId) && !seen.has(was)) { seen.add(was); was = was.correctsId ? byId(was.correctsId) : null; }
     const old = was && back.get(was.resultId);
     if (was !== e || !old) B.removeResult(lg.bloods, e.resultId);
     if (old) lg.bloods[lg.bloods.indexOf(was)] = old;
   }
-  for (const id of rep?.corrected || []) { const e = byId(id); if (e?.superseded) { delete e.superseded; delete e.supersededWhy; } }
+  for (const id of rep?.corrected || []) { const e = byId(id); if (e?.superseded && !standing.some(r => r.id === e.id && (r.correctsId === e.resultId || (B.sameSpecimen(r, e) && !lg.bloods.some(x => x !== r && x.src?.report === rep.import && x.correctsId === e.resultId && x.id === e.id))))) { delete e.superseded; delete e.supersededWhy; } }
   if (rep?.claimed) lg.reportNames = [...(rep.forgot || []), ...(lg.reportNames || [])].filter(n => n !== rep.claimed); // a wrong "it's mine" is forgotten with it
   lg.reports = (lg.reports || []).filter(r => r.import !== id); lg.otherRows = (lg.otherRows || []).filter(o => o.import !== id); lg.lastReportAt = lg.reports.at(-1)?.savedAt || null; return mine.length - kept;
 }
 /** Does anything this upload saved still stand (not deleted, not replaced)? */
 export const importLive = (S, id) => (S?.longevity?.bloods || []).some(e => B.isLive(e) && e.src?.report === id);
 
-/** Draft rows not yet confirmed, as unconfirmed records for the safety check (js/bloods.js safetyAlerts → 'verify'). */
+/** Every value a report holds that is not saved yet, as unconfirmed records for the safety check (js/bloods.js safetyAlerts → 'verify').
+ *  30 Dec 2026: a value keeps its warning until it is SAVED, or she is shown it by name and drops it (js/blood-guard.js). So a
+ *  tick does not end it, a day that cannot be used does not, and a test printed with two numbers counts with both. */
 // 23 Dec 2026 (journey 14, check 2.8): a page set aside as another person's is not hers, so its rows raise no notice
 // on her screens while the draft is open. With no profile name given, every row is read as before.
 export function pendingEntries(draft, now = Date.now(), { profileName = null } = {}) {
@@ -247,16 +252,19 @@ export function pendingEntries(draft, now = Date.now(), { profileName = null } =
   // unconfirmed urgent value still asks to be checked (the cautious side).
   let aside = profileName == null ? new Set() : new Set(setAside(draft, profileName).map(x => x.ci));
   if (aside.size >= (draft?.collections || []).length) aside = new Set();
-  const out = [];
-  for (const [ci, c] of (draft?.collections || []).entries()) for (const row of c.rows) { if (aside.has(ci) || row.ok) continue; const r = rowCheck(row, validDay(c.date) ? c : { ...c, date: B.dayKey(now), time: '' }, now); // no day yet: an urgent value still asks to be checked
-    if (r.ok) out.push({ ...r.entry, via: 'report', confirmed: false, draft: draft.id }); }
+  const out = [], today = c => ({ ...c, date: B.dayKey(now), time: '' });
+  for (const [ci, c] of (draft?.collections || []).entries()) for (const row of c.rows || []) { if (aside.has(ci)) continue;
+    for (const x of printed(row)) { const dated = validDay(c.date) ? rowCheck(x, c, now) : { ok: false }, r = dated.ok ? dated : rowCheck(x, today(c), now); // no usable day yet: an urgent value still asks to be checked
+      if (r.ok) out.push({ ...r.entry, via: 'report', confirmed: false, draft: draft.id, rid: row.rid, ...(dated.ok ? { drawDate: c.date } : {}), ...(row.ok || row.manual ? { unsaved: true } : {}) }); } }
   return out;
 }
+/** The numbers a row stands for: its own, or every one printed while she has not said which is hers. */
+const printed = row => (row.choices?.length && (row.uncertain || []).includes('pick-value') ? row.choices.map(c => ({ ...row, value: String(c.value), unit: c.unit || row.unit, q: c.q || '' })) : [row]);
 
 /** The draw this collection belongs to: an existing draw on that day whose shared tests all agree (the same report
  *  again, or another page of it), else a new id made from the date, time and values (the same on every phone). */
 export function drawFor(log = [], col, entries = []) {
-  const day = B.dayKey(atOf(col)), live = log.filter(e => B.isLive(e) && e.draw && B.dayKey(e.at) === day);
+  const day = B.dayKey(atOf(col)), live = log.filter(e => B.isLive(e) && e.draw && B.sampleDay(e) === day);
   const same = sameNumber, draws = [...new Set(live.map(e => e.draw))];
   for (const d of draws) { // the draw that agrees on every shared test comes first
     const theirs = live.filter(e => e.draw === d), shared = entries.filter(e => theirs.some(t => t.id === e.id));
@@ -299,11 +307,13 @@ export function planSave(log = [], draft, { now = Date.now(), profileName = '' }
     for (const id of new Set(es.map(x => x.row.id))) if (new Set(es.filter(x => x.row.id === id).map(x => `${x.entry.si}|${x.entry.q || ''}`)).size > 1) problems.push(`${B.marker(id).name} is ticked twice with different values. Keep only the one on your report.`);
     if (problems.length) continue;
     // A result typed by hand has no sample of its own: once she says this is a different one, it gets one, so they stay apart.
-    const loose = e => B.isLive(e) && !e.draw && B.dayKey(e.at) === c.date;
+    const loose = e => B.isLive(e) && !e.draw && B.sampleDay(e) === c.date;
     if (c.second) out = out.map(e => (loose(e) ? { ...e, draw: `t${c.date.replace(/-/g, '')}`, drawDate: c.date } : e));
     const mine = c.second ? c.own : c.draw; // "a different sample" never goes into the one it disagrees with
     const d = mine ? { draw: mine, known: true } : drawFor(out, c, es.map(x => x.entry)), fp = draft.id; // c.draw: the rest of this sample is saved already
-    const entries = es.map(({ row, entry }) => ({ ...entry, via: row.manual ? 'typed' : 'report', ...(row.auto ? { auto: true } : { confirmed: true }), draw: d.draw, drawDate: c.date, ...(c.time ? { drawTime: c.time } : {}), drawConfirmed: c.oneDraw === true,
+    // The same id each time this is worked out: an answer given about a row that is not saved yet still fits it on the next redraw.
+    const idOf = row => { let id = `u-${fp}-${row.rid}`; while (out.some(x => x?.resultId === id)) id += 'x'; return id; };
+    const entries = es.map(({ row, entry }) => ({ ...entry, resultId: idOf(row), via: row.manual ? 'typed' : 'report', ...(row.auto ? { auto: true } : { confirmed: true }), draw: d.draw, drawDate: c.date, ...(c.time ? { drawTime: c.time } : {}), drawConfirmed: c.oneDraw === true,
       ...(c.specimen ? { specimen: c.specimen } : {}), src: { ...(row.line ? { line: row.line } : {}), ...(row.rawValue ? { raw: row.rawValue } : {}), ...(row.also?.length ? { alsoPrinted: row.also.map(a => ({ raw: a.raw, unit: a.unit })) } : {}), ...(row.twice ? { printedTwice: true } : {}), report: fp,
         ...(row.column ? { column: { header: row.column.header, name: row.column.name } } : {}), ...(row.previous ? { printedPrevious: { value: row.previous.value, raw: row.previous.raw, column: row.previous.column } } : {}),
         ...(c.dateLine ? { dateLine: c.dateLine } : {}), ...(row.page != null ? { page: row.page } : {}), ...(row.picked != null ? { pickedBy: 'member' } : {}) } }));
@@ -353,12 +363,16 @@ export function applySave(S, draft, { now = Date.now() } = {}) {
   lg.lastReportAt = now; lg.importDraft = null;
   return plan;
 }
+/** What is left of a report once Undo has taken back what it saved: rows that still wait, tied to no saved sample. */
+export const unsaved = draft => ({ ...draft, clash: null, collections: draft.collections.map(({ draw, own, had, ...c }) => c) });
 /** Keep or drop the working draft (text rows only). The original document is never part of it. */
 export function keepDraft(S, draft) { (S.longevity ||= {}).importDraft = draft ? JSON.parse(JSON.stringify(draft)) : null; }
 export function savedDraft(S) {
   const d = S?.longevity?.importDraft; if (d?.v !== DRAFT_V) return null;
   // 28 Dec 2026: an answer kept by an older version does not say which results it was shown (c.seen), so it is asked again.
   for (const c of d.collections || []) if (c.isCorrection && !Array.isArray(c.seen)) c.isCorrection = false;
+  // Two reports joined into one (two windows, or "They are mine") can hold the same row number: a tap on one would change the other.
+  const seen = new Set(); for (const [ci, c] of (d.collections || []).entries()) for (const r of c.rows || []) { let id = r.rid; for (let k = 0; seen.has(id); k++) id = `${r.rid}-${ci}${k || ''}`; r.rid = id; seen.add(id); }
   return d;
 }
 /** How much of the draft is still to check. */

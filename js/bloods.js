@@ -197,8 +197,14 @@ export function ensureResultIds(log) {
   for (const e of todo) { const base = oldRowId(e); let id = base; for (let k = 2; taken.has(id); k++) id = `${base}-${k}`; e.resultId = id; taken.add(id); n++; }
   return n;
 }
-/** The ID of a correction: the corrected row's own ID with a running number, so it is new but traceable to it. */
-const nextResultId = (log, old) => { const base = String(old?.resultId || oldRowId(old || {})).replace(/\.\d+$/, ''); let k = 2; while (log.some(x => x?.resultId === `${base}.${k}`)) k++; return `${base}.${k}`; };
+/** The ID of a correction: the corrected row's own ID with a running number, so it is new but traceable to it, then a mark
+ *  made from the new value (29 Dec 2026): two windows that edit one result differently at the same time made the same ID,
+ *  and joining them dropped one. The same edit in both still gives the same ID. */
+const nextResultId = (log, old, next) => {
+  const base = String(old?.resultId || oldRowId(old || {})).replace(/\.\d+(?:-[0-9a-z]+)?$/, ''), used = n => log.some(x => { const id = String(x?.resultId || ''); return id === n || id.startsWith(`${n}-`); });
+  let k = 2; while (used(`${base}.${k}`)) k++;
+  return `${base}.${k}${next ? `-${oldRowId({ ...next, id: `${next.q || ''}${next.id}` }).slice(2)}` : ''}`;
+};
 /** The one live row with this ID, or null. */
 export const liveResult = (log, resultId) => (Array.isArray(log) ? log : []).find(e => isLive(e) && !!resultId && e.resultId === resultId) || null;
 /** Remove one result: marked, not erased, so it can be put back. Returns the row, or null when the ID is not on file. */
@@ -340,7 +346,17 @@ const sameResult = (a, b) => sameNumber(a, b) && (a.unit || null) === (b.unit ||
 export const isLive = e => !!e && !e.demo && !e.deleted && !e.deletedAt && !e.superseded;
 /** Read from a report but not yet checked by the person (confirmed: false). Never a real result. */
 export const isConfirmed = e => !!e && e.confirmed !== false;
-const sameSpecimen = (a, b) => dayKey(a.at) === dayKey(b.at) && (!a.draw || !b.draw || a.draw === b.draw);
+const utcDay = t => new Date(t).toISOString().slice(0, 10), HOUR = 36e5;
+/** A result typed before 29 Dec 2026 has no date of its own, but it was stored at noon of the day she gave, wherever she was.
+ *  Noon at UTC-10 to UTC+13 gives that day back from the moment alone. A moment that is not a noon gives null. */
+const noonDay = e => (!e.drawTime && fin(e.at) && e.at % (HOUR / 4) === 0 ? utcDay(e.at + HOUR) : null);
+/** The day a sample was taken: the one printed or typed, else read from the stored moment. A stored moment falls on another day once the phone changes time zone (29 Dec 2026). */
+export const sampleDay = e => e.drawDate || noonDay(e) || dayKey(e.at);
+/** The same, or null when it is not known for certain. */
+export const knownDay = e => e.drawDate || noonDay(e);
+/** The first and last day it can have been: one day when it is known, else every day that moment was somewhere on earth. */
+const dayRange = e => { const d = knownDay(e); return d ? [d, d] : [utcDay(e.at - 12 * HOUR), utcDay(e.at + 14 * HOUR)]; };
+export const sameSpecimen = (a, b) => sampleDay(a) === sampleDay(b) && (!a.draw || !b.draw || a.draw === b.draw);
 const differs = (a, b) => !sameNumber(a, b);
 /**
  * Unresolved conflicts: the same test in the same specimen (same blood draw; for older records, the same day) with two
@@ -386,19 +402,19 @@ export const URGENT_RECENT_DAYS = 14; // [J] engineering line for the wording on
 const dateWord = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 export function safetyAlerts(log = [], sex, ctx = {}, now = Date.now()) {
   const xs = (Array.isArray(log) ? log : []).filter(e => isLive(e) && validEntry(e) && !isFuture(e, now)), held = new Set(conflictsIn(xs, now).flatMap(c => c.entries)), out = [];
-  // 29 Dec 2026 (independent checks): "newer" is never read from the stored moment alone. An edit in an older version stored a
-  // result at midday, and a stored moment falls on another day once the phone changes time zone. The day and time the lab
-  // printed must agree; where they do not, the urgent result stays urgent.
-  const dayOf = e => e.drawDate || dayKey(e.at), printed = e => (e.drawDate && e.drawTime ? `${e.drawDate}T${e.drawTime}` : '');
-  const later = (a, b) => a.at > b.at && (dayOf(a) !== dayOf(b) || !!(a.drawTime && b.drawTime)) && (!printed(a) || !printed(b) || printed(a) > printed(b));
+  // 29 Dec 2026 (independent checks): "newer" is read from the day and time of the sample, never from the phone's clock: a
+  // stored moment falls on another day once the phone changes time zone. In doubt the urgent result stays urgent.
+  const dayOf = sampleDay, timed = (a, b) => !!(a.drawTime && b.drawTime);
+  const later = (a, b) => { const [a0, a1] = dayRange(a), [b0, b1] = dayRange(b); return a0 > b1 || (a0 === a1 && b0 === b1 && a0 === b0 && timed(a, b) && a.drawTime > b.drawTime); };
+  const newer = (a, b) => (dayOf(a) !== dayOf(b) ? dayOf(a) > dayOf(b) : timed(a, b) ? a.drawTime > b.drawTime : a.at > b.at);
   const latest = new Map(); // the newest confirmed, unconflicted result of each marker
-  for (const e of xs) if (isConfirmed(e) && !held.has(e) && (!latest.has(e.id) || latest.get(e.id).at < e.at)) latest.set(e.id, e);
+  for (const e of xs) if (isConfirmed(e) && !held.has(e) && (!latest.has(e.id) || newer(e, latest.get(e.id)))) latest.set(e.id, e);
   for (const e of xs) {
     const a = assess(e, sex, ctx); if (a.level !== 'urgent') continue;
     const m = marker(e.id);
     if (!isConfirmed(e) || held.has(e)) {
       out.push({ kind: 'verify', reason: held.has(e) ? 'conflict' : 'unconfirmed', entry: e, marker: m,
-        text: `Check this ${m.name} value against your report now. ${held.has(e) ? 'Two different values are saved for the same sample' : 'It was read from a report and you have not confirmed it yet'}. If the report shows this number, contact a doctor today.` });
+        text: `Check this ${m.name} value against your report now. ${held.has(e) ? 'Two different values are saved for the same sample' : e.unsaved ? 'It is not saved yet' : 'It was read from a report and you have not confirmed it yet'}. If the report shows this number, contact a doctor today.` });
       continue;
     }
     const last = latest.get(e.id);
@@ -431,7 +447,7 @@ export function splitConflict(log = [], conflict, now = Date.now()) {
 }
 /** A correction: the new value replaces the old one, which is kept as superseded history with the time of the change. */
 export function correctEntry(log = [], old, next, now = Date.now()) {
-  return log.map(e => (e === old ? { ...e, superseded: now, supersededWhy: 'corrected' } : e)).concat([{ ...next, resultId: nextResultId(log, old), corrects: old.at, ...(old.resultId ? { correctsId: old.resultId } : {}), edited: now }]);
+  return log.map(e => (e === old ? { ...e, superseded: now, supersededWhy: 'corrected' } : e)).concat([{ ...next, resultId: nextResultId(log, old, next), corrects: old.at, ...(old.resultId ? { correctsId: old.resultId } : {}), edited: now }]);
 }
 
 /** The same number again with something new (a lab range, another unit): what was already known about it stays. */
@@ -460,7 +476,7 @@ export function mergeResults(log = [], incoming = [], { correct = false, now = D
     if (twin) { same++; continue; }
     const sameVal = peers.find(x => !differs(x, e));
     if (sameVal) { out[out.indexOf(sameVal)] = joined(sameVal, e); updated++; continue; }
-    if (peers.length && correct) { for (const p of peers) out = correctEntry(out, p, null, now).slice(0, -1); out.push({ ...e, resultId: nextResultId(out, peers[0]), corrects: peers[0].at, ...(peers[0].resultId ? { correctsId: peers[0].resultId } : {}), edited: now }); updated++; continue; }
+    if (peers.length && correct) { for (const p of peers) out = correctEntry(out, p, null, now).slice(0, -1); out.push({ ...e, resultId: nextResultId(out, peers[0], e), corrects: peers[0].at, ...(peers[0].resultId ? { correctsId: peers[0].resultId } : {}), edited: now }); updated++; continue; }
     out.push(e.resultId && !out.some(x => x?.resultId === e.resultId) ? e : { ...e, resultId: newResultId() }); if (peers.length) conflicts++; else added++;
   }
   return { log: out, added, same, updated, conflicts };

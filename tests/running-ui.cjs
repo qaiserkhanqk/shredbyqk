@@ -31,6 +31,13 @@ const BANNED = /unlock|elevate|game-changer|prevents? injur|guarantee|\bcures?\b
     check('goals include general, marathon, Hyrox-style and sprint', ['General running', 'Marathon', 'Hyrox-style', 'Sprint and speed'].every(g => goals.some(x => x.includes(g))), goals.join(' | '));
     await p.selectOption('#runPlanId', 'marathon'); await p.waitForTimeout(250);
     check('marathon shows beginner / intermediate / advanced', (await p.$$eval('#runLevel option', o => o.map(x => x.value))).join() === 'beginner,intermediate,advanced');
+    // 29 Dec 2026 (QK): at a low weekly distance the marathon becomes a half first, said on the page; nothing starts by itself.
+    await p.fill('#runWeekly', '15'); await p.fill('#runLongest', '7'); await tap('#runPlanStart'); await p.waitForTimeout(250);
+    const hf = await p.evaluate(() => ({ goal: document.querySelector('#runPlanId')?.value, say: document.querySelector('#runHalfFirst')?.innerText || '', km: document.querySelector('#runWeekly')?.value, plan: window.__shred.S.run.plan, pending: window.__shred.S.run.pendingPlan || null }));
+    check('marathon at 15 km a week offers a half marathon first', hf.goal === 'half' && /Half marathon first/.test(hf.say) && /longest run/.test(hf.say) && hf.km === '15' && !hf.plan && !hf.pending, JSON.stringify(hf));
+    await p.selectOption('#runPlanId', 'marathon'); await p.waitForTimeout(250); await p.fill('#runWeekly', '40'); await p.fill('#runLongest', '15'); /* 29 Dec 2026: the 7 km longest run above was still in the form, and 40 km a week with 7 km is rightly a half first */ await tap('#runPlanStart'); await p.waitForTimeout(250);
+    await tap('#runSkipFilm'); check('marathon at 40 km a week goes ahead', await p.evaluate(() => window.__shred.S.run.plan?.id === 'marathon'));
+    await tap('#runPlanStop'); await p.waitForTimeout(250); if (!(await p.isVisible('#runPlanId'))) await openRun();
     // 27 Dec 2026 (QK approved one HYROX plan): choosing it here opens the same set-up as sign-up, with the divisions.
     await p.selectOption('#runPlanId', 'hyrox'); await p.waitForSelector('#fwBox [data-fdiv]', { timeout: 5000 });
     check('HYROX opens its one set-up, with the divisions and a race date', (await p.$$('#fwBox [data-fdiv]')).length >= 4 && (await p.$$('#fwBox [data-fdate]')).length === 2);
@@ -66,7 +73,10 @@ const BANNED = /unlock|elevate|game-changer|prevents? injur|guarantee|\bcures?\b
     await p.waitForSelector('#runPlanCard', { timeout: 3000 }).catch(() => {});
     const plan = await text('#runPlanCard');
     check('the week shows runs on days with targets', /Week 1 of 10/.test(plan) && /Target:/.test(plan) && /(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d/.test(plan), plan.slice(0, 200));
-    check('every run has a warm-up with drills', (await p.$$('#runPlanCard .run-sess details')).length >= 3 && /Warm-up/.test(plan));
+    // 29 Dec 2026: this member's knee swaps a run due today for a bike, so on a run day there were two warm-ups, not three. Every real run is checked now, on any weekday.
+    const realRuns = await p.$$eval('#runPlanCard .run-sess', l => l.filter(x => /\d km /.test(x.querySelector('b')?.innerText || '') && !x.dataset.changed).map(x => /Warm-up/.test(x.querySelector('details')?.innerText || '')));
+    const swapped = await p.$$eval('#runPlanCard .run-sess[data-changed]', l => l.length);
+    check('every run has a warm-up with drills', realRuns.length >= 2 && realRuns.length + swapped >= 3 && realRuns.every(Boolean), JSON.stringify({ realRuns, swapped }));
     check('runner strength appears with the gait add-on marked', /Runner strength/.test(plan) && /from your check/.test(plan));
     check('add-ons are listed and removable', await p.isVisible('#runAddons [data-runremove]'));
     check('a re-check card counts down to 4 weeks', /Re-check in 2[78] days/.test(await text('#runRecheck')));

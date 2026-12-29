@@ -3,7 +3,7 @@
 // Logic: js/hybrid.js, js/run-adapter.js, js/runtrack.js, js/runprivacy.js, js/segments.js, js/runsocial.js.
 // Loaded lazily by js/app.js (hybridMod) the first time the screen opens. Everything is stored on this phone.
 import * as H from './hybrid.js';
-import { RUN_GOALS } from './run-adapter.js';
+import { RUN_GOALS, halfFirst, HALF_FIRST_WHY } from './run-adapter.js';
 import * as T from './runtrack.js';
 import * as Z from './runprivacy.js';
 import * as G from './segments.js';
@@ -612,11 +612,14 @@ function fullFixes(x, choices) {
   return out.slice(0, 3);
 }
 function trySave(x) {
+  // Half marathon first (29 Dec 2026); someone already on a marathon plan keeps it.
+  const half = HY()?.run?.goal !== 'marathon' && halfFirst(x.run?.goal, { weeklyKm: S().run?.plan?.weeklyKm, longest30Km: S().run?.plan?.longestKm });
+  if (half) x = { ...x, run: { ...x.run, goal: 'half' } };
   if (x.prefs) { const w = weekFor(x); if (!w.ok && w.conflict) { saveConflict = { draft: x, choices: fullFixes(x, w.conflict.choices || []) }; drawSetupWith(x);
     const box = document.createElement('div'); box.className = 'card stack'; box.id = 'hySaveConflict'; box.setAttribute('role', 'alert');
     box.innerHTML = `<p class="small" style="margin:0"><b>${esc(w.conflict.message)}</b></p>${saveConflict.choices.length ? `<div class="row" style="flex-wrap:wrap;gap:8px">${saveConflict.choices.map((c, i) => `<button type="button" class="mchip" data-hychoice="${i}">${esc(c.label)}</button>`).join('')}</div>` : '<p class="muted small" style="margin:0">Change the run or gym days above.</p>'}`;
     $('#hybridRoot').prepend(box); return; } }
-  saveConflict = null; S().hybrid = x; delete S().hybridDraft; S().trainPick = { kind: 'hybrid', at: Date.now() }; ctx.persist(); ctx.toast('Your hybrid week is ready.'); return renderHybrid('week');
+  saveConflict = null; S().hybrid = x; delete S().hybridDraft; S().trainPick = { kind: 'hybrid', at: Date.now() }; ctx.persist(); ctx.toast(half ? `Half marathon first. ${HALF_FIRST_WHY}` : 'Your hybrid week is ready.'); return renderHybrid('week');
 }
 function readSetupInto(d) {
   if ($('#hyRunGoal')) d.run = { goal: $('#hyRunGoal').value, days: +$('#hyRunDays').value };

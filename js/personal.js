@@ -2,7 +2,7 @@
 // Every rule here is plain logic that runs on the phone: no AI model, no server, the same answer every time.
 import { isBeginner } from './train-guard.js'; // one beginner answer for sign-up and Profile (23 Dec 2026)
 import { liftClass, e1rm, lightWeekDue } from './progression.js';
-import { alternatives } from './refresh.js';
+import { alternatives, isFastLift } from './refresh.js';
 import { dayMinutes } from './warmup.js';
 import { setupEquip } from './setups.js';
 import { HARDER } from './reprange.js';
@@ -91,11 +91,15 @@ export const EQUIP = [
   { key: 'cardio', label: 'Cardio machines and sled', match: ['Treadmill', 'SkiErg', 'Rower', 'Sled'] },
 ];
 const ALWAYS = ['Bodyweight', 'No equipment', 'None', 'Wall', 'Mat', 'Chair', 'Towel', 'Table', 'Ab wheel', 'Dowel', 'Foam roller', 'Ball', 'Exercise ball', 'Medicine ball', 'Sandbag', 'Slant board'];
+// Filed under Bench or Step, but a table edge, a sofa or a stair does the job. Before 28 Dec 2026 a beginner at home had the
+// raised-hands push-up swapped for a deficit push-up, which is harder, and the calf raise for a balance drill.
+const HOUSEHOLD_OK = new Set(['inclinePushUp', 'singleCalf']);
 /** Can this exercise be done with this equipment? `have` = EQUIP keys; empty/undefined = a full gym. */
 export function canDo(lib, id, have) {
   if (!have || !have.length) return true; // nothing ticked = a full gym ('none' = bodyweight only)
   // Rings and suspension straps are listed as bodyweight but need something to hang from.
   if (/suspension|\bring\b/i.test(lib[id]?.name || '')) return have.includes('pullup');
+  if (HOUSEHOLD_OK.has(id)) return true;
   const eq = lib[id]?.equipment; if (!eq || ALWAYS.includes(eq)) return true;
   return EQUIP.some(e => have.includes(e.key) && e.match.includes(eq));
 }
@@ -104,15 +108,23 @@ export function canDo(lib, id, have) {
 // Not a diagnosis. Rules keep loaded movements away from the sore area and add gentle exercises a physio
 // would commonly start with. Sharp pain, swelling, numbness or pain past two weeks: see a professional.
 // Impact and sprint moves that have no `kind` of their own (the library files them under gym, cardio or hyrox).
-const IMPACT_IDS = ['yRopeJumping', 'yJoggingTreadmill', 'yRunningTreadmill', 'yTrailRunningWalking', 'burpee', 'jumpingJacks', 'hyroxBurpeeBJ', 'hyroxRun', 'flySprint', 'accelSprint', 'decelDrill', 'heelFlicks', 'yProwlerSprint', 'yKneelingJumpSquat', 'jumpShrug'];
+const IMPACT_IDS = ['yRopeJumping', 'yJoggingTreadmill', 'yRunningTreadmill', 'yTrailRunningWalking', 'burpee', 'jumpingJacks', 'hyroxBurpeeBJ', 'hyroxRun', 'flySprint', 'accelSprint', 'decelDrill', 'heelFlicks', 'yProwlerSprint', 'yKneelingJumpSquat', 'jumpShrug',
+  'cutDrill', 'lateralShuffle', 'ghosting', 'sprawl']; // 28 Dec 2026: a sore knee was offered a cutting drill in place of a front squat
+// Lifts caught in a deep or split squat (28 Dec 2026): with a sore knee the power versions, caught high, stand in [J].
+const DEEP_CATCH = ['ySnatch', 'yHangSnatch', 'yHangSnatchBelowKnees', 'ySnatchFromBlocks', 'yClean', 'yHangClean', 'yHangCleanBelowTheKnees', 'yCleanFromBlocks', 'yCleanAndJerk', 'ySplitJerk', 'ySplitClean', 'ySplitSnatch', 'ySnatchBalance', 'yHeavingSnatchBalance', 'yJerkBalance'];
+// 28 Dec 2026 (outside review): a sore shoulder or neck had its push press swapped for a clean and jerk, and a sore back or
+// wrist kept full cleans and snatches. Lists [J], for the physio to check with the rest.
+const OVERHEAD = ['ySnatch', 'yHangSnatch', 'yHangSnatchBelowKnees', 'ySnatchFromBlocks', 'yPowerSnatch', 'yPowerSnatchFromBlocks', 'yMuscleSnatch', 'ySplitSnatch', 'ySnatchBalance', 'yHeavingSnatchBalance', 'yCleanAndJerk', 'ySplitJerk', 'yPowerJerk', 'yJerkBalance', 'yPushPress', 'yPushPressBehindTheNeck', 'yOverheadSquat', 'dbSnatch', 'dbPushPress'];
+const RACKED = ['yClean', 'yPowerClean', 'yHangPowerClean', 'yHangClean', 'yHangCleanBelowTheKnees', 'yCleanFromBlocks', 'yPowerCleanFromBlocks', 'ySplitClean', 'yRackDelivery', 'yFrankensteinSquat', 'dbHangPowerClean'];
+const DIPS = ['chestDip', 'benchDip', 'chairDip', 'xTricepsDip', 'xRingDip', 'xWeightedBenchDip'];
 const SPRINT_IDS = ['flySprint', 'accelSprint', 'decelDrill', 'runSprints', 'run_hillSprints', 'condRSA', 'turn505', 'courtBursts', 'yProwlerSprint'];
 export const PAIN = {
-  shoulder: { label: 'Shoulder', avoidPattern: ['press', 'dip'], avoidIds: ['uprightRow', 'arnoldPress', 'frontRaise', 'yPushPressBehindTheNeck', 'yOverheadSquat', 'xOneArmOverheadKettlebellSquat', 'pikePushUp', 'dbPushPress', 'elevatedPikePushUp', 'pseudoPlanchePushUp'], rehab: ['bandER', 'bandPullApart'], alt: ['isoER', 'wallSlide', 'scapSetting'] },
+  shoulder: { label: 'Shoulder', avoidPattern: ['press', 'dip'], avoidIds: [...OVERHEAD, ...RACKED, 'uprightRow', 'arnoldPress', 'frontRaise', 'yPushPressBehindTheNeck', 'yOverheadSquat', 'xOneArmOverheadKettlebellSquat', 'pikePushUp', 'dbPushPress', 'elevatedPikePushUp', 'pseudoPlanchePushUp'], rehab: ['bandER', 'bandPullApart'], alt: ['isoER', 'wallSlide', 'scapSetting'] },
   // 23 Dec 2026 (audit 02, fix 4): a sore knee also changes squats, the leg press and running, not only lunges [J].
-  knee: { label: 'Knee', avoidPattern: ['lunge', 'squat', 'kneeExt'], avoidKinds: ['plyo', 'run'], avoidIds: ['legExtension', 'jumpSquat', 'xZercherSquat', 'shrimpSquat', 'assistedPistol', 'cossack', 'lateralLunge', 'stepUpBalance', 'wallSit', ...IMPACT_IDS], prefer: ['hipThrust', 'gluteBridge', 'rdl', 'seatedLegCurl', 'lyingLegCurl', 'singleLegBridge'], rehab: ['spanishSquat', 'terminalKneeExt'], alt: ['straightLegRaise', 'quadSet'] },
-  back: { label: 'Lower back', avoidPattern: [], avoidIds: ['deadlift', 'goodMorning', 'bentRow', 'xBarbellRearDeltRow', 'xLandmineRow', 'yCleanPull', 'backExt', 'dbSnatch', 'dbHangPowerClean'], rehab: ['mcgillCurlUp', 'birdDog'] },
-  elbow: { label: 'Elbow', avoidPattern: ['triExt'], avoidIds: ['closeGrip', 'chinUp', 'chestDip', 'benchDip', 'xSmithMachineCloseGripBenchPress', 'chairDip', 'bandPushdown'], rehab: ['eccWristExt', 'isoWristExt'], alt: ['elbowWristHandAROM', 'wallPushWristExt'] },
-  wrist: { label: 'Wrist', avoidPattern: ['pushUp'], avoidIds: ['frontSquat', 'wristCurl', 'xBarbellFloorPress', 'pikePushUp', 'archerPushUp', 'pseudoPlanchePushUp', 'elevatedPikePushUp'], rehab: ['isoWristFlex', 'gripSqueeze'], alt: ['wristAROM', 'towelBehindBack'] },
+  knee: { label: 'Knee', avoidPattern: ['lunge', 'squat', 'kneeExt'], avoidKinds: ['plyo', 'run'], avoidIds: ['legExtension', 'jumpSquat', 'xZercherSquat', 'shrimpSquat', 'assistedPistol', 'cossack', 'lateralLunge', 'stepUpBalance', 'wallSit', ...DEEP_CATCH, ...IMPACT_IDS], prefer: ['hipThrust', 'gluteBridge', 'rdl', 'seatedLegCurl', 'lyingLegCurl', 'singleLegBridge'], rehab: ['spanishSquat', 'terminalKneeExt'], alt: ['straightLegRaise', 'quadSet'] },
+  back: { label: 'Lower back', avoidPattern: [], avoidKinds: ['olympic'], avoidIds: ['xBandGoodMorning', 'deadlift', 'yCleanDeadlift', 'ySnatchDeadlift', 'yRomanianDeadliftFromDeficit', 'yWideStanceStiffLegs', 'xStiffLegGoodMorning', /* 28 Dec 2026: the same pulls under other names */ 'goodMorning', 'bentRow', 'xBarbellRearDeltRow', 'xLandmineRow', 'yCleanPull', 'backExt', 'dbSnatch', 'dbHangPowerClean'], prefer: ['hipThrust', 'gluteBridge', 'lyingLegCurl', 'singleLegBridge'], rehab: ['mcgillCurlUp', 'birdDog'] },
+  elbow: { label: 'Elbow', avoidPattern: ['triExt'], avoidIds: ['closeGrip', 'chinUp', ...DIPS, 'xSmithMachineCloseGripBenchPress', 'bandPushdown'], rehab: ['eccWristExt', 'isoWristExt'], alt: ['elbowWristHandAROM', 'wallPushWristExt'] },
+  wrist: { label: 'Wrist', avoidPattern: ['pushUp'], avoidIds: [...OVERHEAD, ...RACKED, ...DIPS, 'bearCrawl', 'frontSquat', 'wristCurl', 'xBarbellFloorPress', 'pikePushUp', 'archerPushUp', 'pseudoPlanchePushUp', 'elevatedPikePushUp'], rehab: ['isoWristFlex', 'gripSqueeze'], alt: ['wristAROM', 'towelBehindBack'] },
   // Seven more areas (23 Dec 2026, audit 02 fix 4). Every list is [J], conservative, built only from the app's own
   // library, and listed for the physio in docs/clinical-review/training-rehab.md. Not a diagnosis.
   ankle: { label: 'Ankle or foot', avoidPattern: ['calf'], avoidKinds: ['plyo', 'run'], avoidIds: [...IMPACT_IDS], rehab: ['ankleAlphabet', 'singleLegBalance'], alt: ['calfStretch', 'bandedEversion'] },
@@ -120,12 +132,13 @@ export const PAIN = {
   calf: { label: 'Calf', avoidPattern: ['calf'], avoidKinds: ['plyo', 'run'], avoidIds: [...IMPACT_IDS], rehab: ['isoCalf', 'calfStretch'], alt: ['ankleAlphabet'] },
   hamstring: { label: 'Hamstring', avoidPattern: ['rdl', 'kneeFlex'], avoidKinds: [], avoidIds: ['nordic', 'slidingLegCurl', 'kbSwing', 'deadlift', 'heelFlicks', ...SPRINT_IDS], prefer: ['hipThrust', 'gluteBridge', 'xBarbellGluteBridge'], rehab: ['hamIso', 'bridgeLongLever'], alt: ['gluteBridgeHold'] },
   groin: { label: 'Groin', avoidPattern: ['lunge'], avoidKinds: [], avoidIds: ['copenhagen', 'cossack', 'lateralLunge', 'sideLyingAdduction', 'xWideStanceBarbellSquat', 'xPliDumbbellSquat', 'skaterBounds', 'yLateralBound', ...SPRINT_IDS], rehab: ['adductorSqueeze', 'clamshell'], alt: ['gluteBridgeHold'] },
-  neck: { label: 'Neck or upper back', avoidPattern: ['press'], avoidKinds: [], avoidIds: ['shrug', 'uprightRow', 'yPushPressBehindTheNeck', 'yCleanShrug', 'ySnatchShrug', 'jumpShrug', 'pilNeckPull', 'situp', 'yOverheadSquat', 'pikePushUp', 'elevatedPikePushUp'], rehab: ['chinTuck', 'neckRotAROM'], alt: ['neckSideBendAROM', 'scapSetting'] },
-  hip: { label: 'Hip', avoidPattern: ['lunge'], avoidIds: ['xWideStanceBarbellSquat', 'xPliDumbbellSquat', 'bulgarian', 'shrimpSquat', 'assistedPistol'], rehab: ['clamshell', 'sideLyingAbd'], alt: ['birdDog'] },
+  neck: { label: 'Neck or upper back', avoidPattern: ['press'], avoidKinds: [], avoidIds: [...OVERHEAD, ...RACKED, 'shrug', 'uprightRow', 'yPushPressBehindTheNeck', 'yCleanShrug', 'ySnatchShrug', 'jumpShrug', 'pilNeckPull', 'situp', 'yOverheadSquat', 'pikePushUp', 'elevatedPikePushUp'], rehab: ['chinTuck', 'neckRotAROM'], alt: ['neckSideBendAROM', 'scapSetting'] },
+  hip: { label: 'Hip', avoidPattern: ['lunge'], avoidIds: [...SPRINT_IDS, 'lateralShuffle', 'cutDrill', 'ghosting', 'cossack', 'lateralLunge', 'xWideStanceBarbellSquat', 'xPliDumbbellSquat', 'bulgarian', 'shrimpSquat', 'assistedPistol'], rehab: ['clamshell', 'sideLyingAbd'], alt: ['birdDog'] },
 };
 // When the usual kind of training can't be done at all (Olympic lifts with no barbell or dumbbells, HYROX stations
 // with no sled or ski machine), the nearest kind that trains the same qualities [J] (domain training, 10 Dec 2026).
-const NEAR_KIND = { olympic: ['plyo'], hyrox: ['cardio', 'plyo', 'gym'], cardio: ['run'], run: ['cardio'] };
+// 28 Dec 2026: then a plain gym lift, so a sore knee (which rules out jumps too) no longer leaves one exercise in the day.
+const NEAR_KIND = { olympic: ['plyo', 'gym'], hyrox: ['cardio', 'plyo', 'gym'], cardio: ['run'], run: ['cardio'] };
 export function hurts(lib, id, areas = []) {
   const x = lib[id]; if (!x) return false;
   return areas.some(a => { const r = PAIN[a]; return r && (r.avoidIds.includes(id) || r.avoidPattern.includes(x.pattern) || (r.avoidKinds || []).includes(x.kind)); });
@@ -159,15 +172,20 @@ export function personalDay(items, lib, { have, pain = [], avoid = [], impact = 
     // Not a third exercise for the same main muscle in one day: a glute day with a sore knee would otherwise pile every
     // swap onto the glutes (domain training found 31 sets a week). The next preferred move is taken instead.
     const mainOf = id => (lib[id]?.muscles || [])[0], sameMain = id => [...used].filter(u => u !== it[0] && lib[u] && ok(u) && mainOf(u) === mainOf(id)).length;
-    let to = why === 'pain' && (lib[it[0]].kind || 'gym') === 'gym' ? pain.filter(a => hurts(lib, it[0], [a])).flatMap(a => PAIN[a]?.prefer || []).find(id => lib[id] && !used.has(id) && ok(id) && sameMain(id) < 2) : null;
-    to ||= alternatives(it[0], lib, { avoid, exclude, n: 20 }).find(ok);
+    let to = why === 'pain' && ['gym', 'olympic'].includes(lib[it[0]].kind || 'gym') ? pain.filter(a => hurts(lib, it[0], [a])).flatMap(a => PAIN[a]?.prefer || []).find(id => lib[id] && !used.has(id) && ok(id) && sameMain(id) < 2) : null;
+    // A pull or a squat is never swapped for a clean or snatch: its reps and weight would not suit a fast lift (28 Dec 2026).
+    const suits = id => isFastLift(it[0]) || !isFastLift(id);
+    to ||= alternatives(it[0], lib, { avoid, exclude, n: 20 }).find(id => ok(id) && suits(id));
     if (!to) {
       // Wider search: same kind of training and main muscle; then same kind and any shared muscle; then the nearest
       // kind (NEAR_KIND) with the same main muscle, then any shared muscle. Domain training (10 Dec 2026) found 67
       // programme exercises with nothing for a home set-up (e.g. curls with only bands, Olympic lifts with no barbell).
-      const me = lib[it[0]], kind = me.kind || 'gym', mus = new Set(me.muscles || []), pool = Object.values(lib).filter(x => !x.rehab && x.id !== it[0] && !used.has(x.id) && ok(x.id));
-      for (const k of [kind, ...(NEAR_KIND[kind] || [])]) {
+      const me = lib[it[0]], kind = me.kind || 'gym', mus = new Set(me.muscles || []), pool = Object.values(lib).filter(x => !x.rehab && x.id !== it[0] && !used.has(x.id) && ok(x.id) && suits(x.id));
+      const near = NEAR_KIND[kind] || []; // a sore area: a steady gym lift before a jump
+      for (const k of [kind, ...(why === 'pain' && near.includes('gym') ? ['gym', ...near.filter(x => x !== 'gym')] : near)]) {
         const same = pool.filter(x => (x.kind || 'gym') === k);
+        // For an Olympic lift the gym stand-in is one with a weight, and not a third exercise for that muscle.
+        if (kind === 'olympic' && k === 'gym') { to = same.find(x => liftClass(x) && x.muscles?.[0] === me.muscles?.[0] && sameMain(x.id) < 2)?.id || same.find(x => liftClass(x) && (x.muscles || []).some(m => mus.has(m)) && sameMain(x.id) < 2)?.id; if (to) break; continue; }
         to = same.find(x => x.muscles?.[0] === me.muscles?.[0])?.id || same.find(x => (x.muscles || []).some(m => mus.has(m) && m !== 'Full body'))?.id;
         if (to) break;
       }
@@ -181,6 +199,11 @@ export function personalDay(items, lib, { have, pain = [], avoid = [], impact = 
     // 2026: 310 swaps had kept 3–5 reps, e.g. a 3-rep goblet squat). Similar growth across 6–30 reps when sets are hard
     // (Schoenfeld 2017, doi:10.1519/JSC.0000000000002200).
     const lo = +(/^(\d+)(?:-\d+)?$/.exec(String(it[2] ?? '').trim()) || [])[1];
+    if (why === 'pain' && isFastLift(it[0]) && lib[to].kind === 'olympic' && !isFastLift(to)) return [to, Math.min(it[1], 4), ...it.slice(2, 4)]; // six quick singles are not six pulls
+    // A hold is counted in seconds. A sore area never gets the old lift's heavy reps on a new exercise (28 Dec 2026).
+    if (lib[to].hold && lo) return [to, it[1], '30s', ...it.slice(3, 4)];
+    if (lo && lo < 8 && why === 'pain' && lib[it[0]].kind !== 'olympic' && isBig(lib, it[0])) return [to, Math.min(it[1], 3), '8-10', Math.min(it[3], 120)] /* lighter, so a shorter rest */;
+    if (lo && lo < 6 && lib[it[0]].kind === 'olympic' && !lib[to].kind) return [to, Math.min(it[1], 3) /* five or six fast sets are not five or six hard ones */, '6-10', ...it.slice(3, 4)]; // the clean's cue does not fit its stand-in
     if (lo && lo < 6 && isBig(lib, it[0]) && !isBig(lib, to) && liftClass(lib[to]) && !lib[to].kind) return [to, it[1], '6-10', ...it.slice(3)];
     return [to, ...it.slice(1)];
   });
@@ -350,6 +373,24 @@ export function welcomeBack(sessions = [], { now = Date.now() } = {}) {
   const load = Math.round((start + (1 - start) * after / of) * 100) / 100, weeks = Math.round(gap / 7);
   return { gapDays: gap, session: after + 1, of, load, setDelta: gap >= 28 ? -1 : 0,
     note: `Welcome back! About ${weeks} week${weeks === 1 ? '' : 's'} off, so session ${after + 1} of ${of} back is at ${Math.round(load * 100)}% of your old weights${gap >= 28 ? ' with one set fewer on the extras' : ''}. QK ramps you back up from here.` };
+}
+/**
+ * Back after a break? Used for one thing: no heavier weight is offered during a workout until it ends.
+ * [J] QK, 29 Dec 2026: "more than 10 days not at first, but less than 5 days should be offered". 5 to 10 days: offered, as
+ * before. It ends with the ramp above (2 to 4 training days); 11 to 13 days off, where the ramp has not started, take its
+ * shortest, 2. "Returning" at sign-up shows no gap here, so it counts as the ramp's longest, from their first day.
+ * The lighter come-back weights are unchanged and still start at 14 days.
+ */
+const NO_RISE_AFTER = 10; // days off
+export function comingBack(profile, sessions = [], { now = Date.now() } = {}) {
+  if (welcomeBack(sessions, { now })) return true;
+  const today = dayStart(now), days = [...new Set(sessions.filter(s => !s.demo && s.at <= now).map(s => dayStart(s.at)))].sort((a, b) => a - b), gap = (a, b) => Math.round((b - a) / DAY);
+  // Today, or one of the two training days that began after the gap.
+  if (days.length && gap(days[days.length - 1], today) > NO_RISE_AFTER) return true;
+  if (days.some((d, i) => i && gap(days[i - 1], d) > NO_RISE_AFTER && days.filter(x => x >= d && x < today).length < 2)) return true;
+  if (profile?.trainingAge !== 'returning') return false;
+  const own = sessions.filter(s => !s.demo && s.at <= now), first = Math.min(...own.map(s => s.at));
+  return !own.length || !!welcomeBack([{ at: first - 56 * DAY }, ...own], { now });
 }
 /** Combine today's adjustments (readiness, welcome back, Ramadan): the lightest load and fewest sets win. */
 export function combine(...adj) {

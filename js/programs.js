@@ -8,6 +8,7 @@
 
 import { areaKeys } from './train-guard.js';
 import { BODY_PROGRAMS } from './bodybuild.js';
+import { GOAL_PLANS } from './goalplans.js';
 import { canAdapt, adapt, MIN_DAYS } from './frequency.js';
 import { dayMinutes } from './warmup.js';
 import { liftClass } from './progression.js';
@@ -72,9 +73,13 @@ export const PROGRAMS = [
     ],
   },
   {
-    id: 'inferno', name: '10×10 Inferno', goal: 'Muscle building', level: 'Intermediate', days: 4, weeks: 6,
-    tagline: 'Ten sets of ten. Same weight. Brutal, simple, it works.',
-    method: 'German Volume Training (popularised by Charles Poliquin): 10 × 10 at about 60% of max with 60–90 s rest, paired with an opposing muscle.',
+    // 28 Dec 2026: advanced only, one 4-week block (3 hard weeks and the lighter one), then the same lifts at 5 sets.
+    // Ten sets built no more muscle or strength than five over 6 weeks (Amirthalingam 2017, PMID 27941492, 19 men), and
+    // over 12 weeks leg lean mass fell after week 6 (Hackett 2018, PMID 29910312, 12 men). The method itself is Poliquin's
+    // coaching practice, not a trial result. `days` said 4 but the plan has 3 sessions, so a lift came round too soon.
+    id: 'inferno', name: '10×10 Inferno', goal: 'Muscle building', level: 'Advanced', days: 3, weeks: 4, after: { block: 2, maxSets: 5 },
+    tagline: 'Ten sets of ten for one month. A short, hard block for experienced lifters.',
+    method: 'German Volume Training, made popular by the coach Charles Poliquin: 10 × 10 at about 60% of your best with 60–90 s rest. After the first month the same lifts drop to 5 sets.',
     plan: [
       d('Chest + back', '10 × 10 pair', [['dbBench', 10, '10', 90, 'Same weight all 10 sets'], ['chestRow', 10, '10', 90], ['inclinePress', 3, '10-12', 60], ['cableRow', 3, '10-12', 60]]),
       d('Legs + abs', '10 × 10 squat', [['squat', 10, '10', 90, 'Start at ~60% of your max'], ['lyingLegCurl', 10, '10', 90], ['calfRaise', 3, '15-20', 60], ['hangingRaise', 3, '10-15', 60]]),
@@ -235,6 +240,7 @@ export const PROGRAMS = [
     ],
   },
   ...BODY_PROGRAMS, // muscle building at home with nothing or with bands (js/bodybuild.js)
+  ...GOAL_PLANS, // a plan for each goal and level, gym and home (js/goalplans.js, QK 28 Dec 2026)
   ...CATALOGUE_ADDITIONS(), // fat loss and recomposition options (QK brief 13 Dec 2026, section 3), defined below
 ];
 
@@ -301,27 +307,27 @@ export const byId = id => PROGRAMS.find(p => p.id === id);
  * Lose fat held only Shred Circuit and recomposition started the same programmes as Build muscle.
  */
 export const COLLECTIONS = [
-  { key: 'muscle', name: 'Build muscle', sub: 'Size, shape and definition', ids: ['massMonster', 'elitePhysique', 'hypertrophyLab', 'inferno', 'gainsEngine'] },
+  { key: 'muscle', name: 'Build muscle', sub: 'Size, shape and definition', ids: ['massMonster', 'elitePhysique', 'hypertrophyLab', 'inferno', 'gainsEngine', 'pushPullLegs'] },
   { key: 'recomp', name: 'Recomposition', sub: 'Lose fat and build muscle', ids: ['threeDayBalance', 'foundation', 'homeProgression', 'upperLower', 'strengthBase'] },
-  { key: 'strength', name: 'Get strong', sub: 'Heavier every week', ids: ['strengthBuilder', 'powerPump', 'platformPrep'] },
-  { key: 'lean', name: 'Lose fat', sub: 'Lose fat, keep your muscle', ids: ['shredCircuit', 'strengthFirst', 'liftWalk', 'firstSteps', 'anywhereBurn'], shared: ['anywhereBurn'] },
-  { key: 'athletic', name: 'Athletic', sub: 'Power, speed and spring', ids: ['powerStrength', 'athleteMode', 'springLoaded', 'barSpeed'] },
+  { key: 'strength', name: 'Get strong', sub: 'Heavier every week', ids: ['strengthBuilder', 'powerPump', 'heavyThree', 'heavyFive', 'firstThreeLifts', 'bigThreeBuilder', 'platformPrep'] },
+  { key: 'lean', name: 'Lose fat', sub: 'Lose fat, keep your muscle', ids: ['shredCircuit', 'strengthFirst', 'liftWalk', 'firstSteps', 'leanUpperLower', 'leanPushPullLegs', 'anywhereBurn'], shared: ['anywhereBurn'] },
+  { key: 'athletic', name: 'Athletic', sub: 'Power, speed and spring', ids: ['powerStrength', 'athleteMode', 'springLoaded', 'liftSchool', 'barSpeed', 'fullLifts'] },
   { key: 'engine', name: 'Fitness & races', sub: 'HYROX and hybrid', ids: ['raceReady', 'engineIron'] },
   { key: 'shape', name: 'Shape & mobility', sub: 'Glutes, core and hips', ids: ['gluteLab', 'coreControl'] },
-  { key: 'home', name: 'At home', sub: 'No gym needed', ids: ['anywhereBurn', 'dumbbellDen', 'bandStrong', 'bodyBuild', 'bandBuild'] },
+  { key: 'home', name: 'At home', sub: 'No gym needed', ids: ['homeStart', 'dumbbellStart', 'anywhereBurn', 'dumbbellDen', 'bandStrong', 'bodyBuild', 'bandBuild', 'bodyweightHard', 'dumbbellHard'] },
 ];
 /** The collection a program belongs to (its home collection when it is also shared into another). */
 export const collectionOf = id => COLLECTIONS.find(c => c.ids.includes(id) && !(c.shared || []).includes(id)) || COLLECTIONS.find(c => c.ids.includes(id)) || null;
 
 /** Sign-up goals and the program each one starts. `beginner` is used for people new to lifting. */
 export const GOALS = [
-  { key: 'lose', label: 'Lose fat', sub: 'Gym circuits that burn', program: 'shredCircuit' },
+  { key: 'lose', label: 'Lose fat', sub: 'Gym circuits that burn', program: 'shredCircuit', levels: { starting: ['strengthFirst', 'firstSteps'], returning: ['strengthFirst', 'firstSteps'], regular: ['leanUpperLower', 'shredCircuit'], advanced: ['leanPushPullLegs', 'leanUpperLower'] } },
   // Section 3: recomposition starts its own programmes, no longer the Build muscle ones (was hypertrophyLab / gainsEngine).
   { key: 'recomp', label: 'Lose fat and build muscle', sub: 'Body recomposition', program: 'threeDayBalance', beginner: 'foundation' },
-  { key: 'muscle', label: 'Build muscle', sub: 'Size, shape and definition', program: 'hypertrophyLab', beginner: 'gainsEngine' },
-  { key: 'powerbuild', label: 'Strong and muscular', sub: 'Power building', program: 'powerPump', beginner: 'gainsEngine' },
+  { key: 'muscle', label: 'Build muscle', sub: 'Size, shape and definition', program: 'hypertrophyLab', beginner: 'gainsEngine', levels: { advanced: ['pushPullLegs', 'hypertrophyLab', 'massMonster'] } },
+  { key: 'powerbuild', label: 'Strong and muscular', sub: 'Power building', program: 'powerPump', beginner: 'gainsEngine', levels: { regular: ['powerPump', 'heavyThree'], advanced: ['heavyFive', 'powerPump', 'heavyThree'] } },
   { key: 'strength', label: 'Get stronger', sub: 'Heavy squat, bench, deadlift and press', program: 'strengthBuilder', beginner: 'gainsEngine' },
-  { key: 'powerlifting', label: 'Compete in powerlifting', sub: 'Squat, bench, deadlift for a meet', program: 'platformPrep', beginner: 'gainsEngine' },
+  { key: 'powerlifting', label: 'Compete in powerlifting', sub: 'Squat, bench, deadlift for a meet', program: 'platformPrep', beginner: 'firstThreeLifts', levels: { returning: ['firstThreeLifts'], regular: ['bigThreeBuilder'], advanced: ['platformPrep'] } },
   { key: 'mass', label: 'Get bigger, fast', sub: 'Heavy, high-volume mass training', program: 'massMonster', beginner: 'gainsEngine' },
   { key: 'physique', label: 'Aesthetic physique', sub: 'Shoulders, chest, back and arms: the V-taper', program: 'elitePhysique', beginner: 'gainsEngine' },
   { key: 'athlete', label: 'Perform better at my sport', sub: 'Cricket, football, MMA, boxing, padel and more', program: 'athleteMode' },
@@ -329,17 +335,38 @@ export const GOALS = [
   { key: 'hyrox', label: 'Race HYROX', sub: 'Running and stations', program: 'raceReady' },
   { key: 'hybrid', label: 'Strong and fit', sub: 'Lifting and running together', program: 'engineIron' },
   { key: 'glutes', label: 'Build my glutes', sub: 'Glute-focused training', program: 'gluteLab' },
-  { key: 'olympic', label: 'Olympic lifting', sub: 'Snatch and clean & jerk', program: 'barSpeed' },
+  { key: 'olympic', label: 'Olympic lifting', sub: 'Snatch and clean & jerk', program: 'barSpeed', beginner: 'liftSchool', levels: { returning: ['liftSchool'], regular: ['barSpeed'], advanced: ['fullLifts', 'barSpeed'] } },
   { key: 'jump', label: 'Jump higher, run faster', sub: 'Plyometrics', program: 'springLoaded' },
   { key: 'core', label: 'Core and mobility', sub: 'Pilates and stretching', program: 'coreControl' },
   { key: 'home', label: 'Train at home, no equipment', sub: 'Bodyweight workouts', program: 'anywhereBurn' },
   { key: 'homeDb', label: 'Build muscle at home', sub: 'With a pair of dumbbells', program: 'dumbbellDen' },
   { key: 'homeBand', label: 'Get stronger at home', sub: 'With resistance bands', program: 'bandStrong' },
 ];
-/** The program for a goal; people new to lifting get the beginner program where one exists. */
-export function pickProgram(goalKey, isNew = false) {
+/**
+ * The program for a goal; people new to lifting get the beginner program where one exists.
+ * With a training age (28 Dec 2026), the goal's `levels` list decides: the first plan that fits the days they have, else
+ * the one with the fewest days. A training age with no list of its own gets the beginner plan if starting or returning.
+ */
+export function pickProgram(goalKey, isNew = false, { experience = null, days = null } = {}) {
   const g = GOALS.find(x => x.key === goalKey); if (!g) return null;
-  return isNew && g.beginner ? g.beginner : g.program;
+  if (!EXPERIENCE.includes(experience)) return isNew && g.beginner ? g.beginner : g.program;
+  const list = (g.levels?.[experience] || []).map(byId).filter(Boolean);
+  if (list.length) return (list.find(p => !(days > 0) || p.days <= days) || [...list].sort((a, b) => a.days - b.days)[0]).id;
+  return ['starting', 'returning'].includes(experience) && g.beginner ? g.beginner : g.program;
+}
+// The collection each goal belongs to, so the Change programme page can open with it.
+const GOAL_COLLECTION = { lose: 'lean', recomp: 'recomp', muscle: 'muscle', mass: 'muscle', physique: 'muscle', powerbuild: 'strength', strength: 'strength', powerlifting: 'strength', olympic: 'athletic', athlete: 'athletic', power: 'athletic', jump: 'athletic', glutes: 'shape', core: 'shape', home: 'home', homeDb: 'home', homeBand: 'home' };
+/**
+ * The Change programme page (28 Dec 2026): the recommended plan's group first with that plan on top, then their goal's
+ * group. Plans above their training age are left out; with no training age on file everything shows. The plan they are on
+ * is never listed. @returns [{ key, name, sub, list: [programme] }]
+ */
+export function pickerGroups({ goal = null, place = null, experience = null, recId = null, currentId = null } = {}) {
+  const exp = EXPERIENCE.includes(experience) ? experience : null, home = ['none', 'dumbbells', 'bands'].includes(place);
+  const first = g => (recId && g.list[0]?.id === recId ? 3 : home && g.key === 'home' ? 2 : g.key === GOAL_COLLECTION[goal] ? 1 : 0);
+  return COLLECTIONS.filter(c => c.key !== 'engine')
+    .map(c => ({ ...c, list: c.ids.map(byId).filter(p => p && p.id !== currentId && (p.id === recId || suitsExperience(p, exp))).sort((a, b) => (b.id === recId) - (a.id === recId)) }))
+    .filter(g => g.list.length).map((g, i) => [g, i]).sort((a, b) => first(b[0]) - first(a[0]) || a[1] - b[1]).map(([g]) => g);
 }
 /** Default training days for a program, if the lifter hasn't picked any: spread through the week. */
 export const defaultDays = n => ({ 1: [3], 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 5, 6], 6: [1, 2, 3, 4, 5, 6] }[n] || [1, 3, 5]);
@@ -356,7 +383,7 @@ export const CATALOGUE = Object.freeze({
   recomp: COLLECTIONS.find(c => c.key === 'recomp').ids,
 });
 /** At-home programmes that also serve a goal for someone training at home (they live in the At home collection). */
-const AT_HOME_ALSO = { lose: [], muscle: ['dumbbellDen', 'bodyBuild', 'bandBuild'], recomp: [] };
+const AT_HOME_ALSO = { lose: [], muscle: ['dumbbellDen', 'bodyBuild', 'bandBuild', 'bodyweightHard', 'dumbbellHard'], recomp: [] };
 const GOAL_ALIAS = { lose: 'lose', fat: 'lose', fatloss: 'lose', 'fat loss': 'lose', lean: 'lose', muscle: 'muscle', build: 'muscle', gain: 'muscle', mass: 'muscle', recomp: 'recomp', recomposition: 'recomp', 'body recomposition': 'recomp' };
 export const goalKey = g => GOAL_ALIAS[String(g || '').trim().toLowerCase()] || null;
 export const RECOMP_HINT = 'Body recomposition may fit both goals.';
@@ -442,6 +469,7 @@ export function validateProgram(p, lib, all = PROGRAMS) {
   return bad;
 }
 
+const MAX_OPTIONS = 5;
 const LIMITS = {
   equipment: s => `your equipment (${s === 'none' ? 'no equipment' : s === 'gym' ? 'a gym' : s})`,
   days: n => `${n} day${n === 1 ? '' : 's'} a week`,
@@ -507,7 +535,9 @@ export function recommend(q = {}, { lib } = {}) {
     id: p.id, name: p.name, days: p.days, minutes: mins, sets: lib ? liftSets(p, lib) : weeklySets(p), equipment: equipmentOf(p), level: p.level,
     why: whyLine(p, { setting, days, exp }), ...(p.adapted ? { adapted: p.adapted } : {}), ...(swaps.length ? { swaps } : {}),
   });
-  out.options = fits.map(card);
+  // Five is plenty to compare (28 Dec 2026: the catalogues grew past five). A specialist block keeps the last place.
+  const special = fits.filter(f => SPECIALIST.includes(f.p.id)), usual = fits.filter(f => !SPECIALIST.includes(f.p.id));
+  out.options = [...usual.slice(0, MAX_OPTIONS - special.length), ...special].map(card);
   out.best = out.options.find(o => !SPECIALIST.includes(o.id)) || null;
   if (out.best) out.options = [out.best, ...out.options.filter(o => o !== out.best)];
   const value = { equipment: setting, days, minutes, experience: exp, injuries };

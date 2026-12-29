@@ -43,7 +43,9 @@ check('every goal starts a real program', GOALS.every(g => byId(g.program) && (!
 // Brief section 3 (13 Dec 2026): each goal now has five catalogue options shown through recommend() ("Compare plans"),
 // so a catalogue programme counts as reachable from its goal too, not only the one a goal starts by default.
 const inCatalogue = p => Object.values(CATALOGUE).some(ids => ids.includes(p.id));
-const reach = p => inCatalogue(p) || GOALS.some(g => g.program === p.id || g.beginner === p.id || ['none', 'dumbbells', 'bands'].some(place => homeProgramFor(place, g.key) === p.id));
+// 28 Dec 2026 (js/goalplans.js): the goal's plan now also depends on training age, so every age is tried too.
+const AGES = ['starting', 'returning', 'regular', 'advanced'], byAge = p => GOALS.some(g => AGES.some(experience => [2, 3, 4, 5, 6].some(days => pickProgram(g.key, false, { experience, days }) === p.id) || ['none', 'dumbbells', 'bands'].some(place => homeProgramFor(place, g.key, experience) === p.id)));
+const reach = p => inCatalogue(p) || byAge(p) || GOALS.some(g => g.program === p.id || g.beginner === p.id || ['none', 'dumbbells', 'bands'].some(place => homeProgramFor(place, g.key) === p.id));
 check('every program except the 10×10 specialist block is reachable from a goal', PROGRAMS.filter(p => p.id !== 'inferno').every(reach), PROGRAMS.filter(p => !reach(p)).map(p => p.id).join());
 check('HYROX goal → Race Ready', pickProgram('hyrox') === 'raceReady' && pickProgram('hyrox', true) === 'raceReady');
 check('new to lifting, build muscle → Gains Engine', pickProgram('muscle', true) === 'gainsEngine' && pickProgram('muscle') === 'hypertrophyLab');

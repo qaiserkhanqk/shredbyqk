@@ -2,7 +2,7 @@
 import * as P from './photos.js';
 
 const DB = 'shred_photos', STORE = 'photos';
-const db = () => new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const db = () => new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); /* let go when a restore or "Delete all my data" needs the store */ res(r.result); }; r.onerror = () => rej(r.error); });
 const tx = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction(STORE, mode), s = t.objectStore(STORE), out = fn(s); t.oncomplete = () => res(out?.result ?? out); t.onerror = () => rej(t.error); }); };
 const all = async () => { const d = await db(); return new Promise((res, rej) => { const out = [], r = d.transaction(STORE).objectStore(STORE).openCursor(); r.onsuccess = () => { const c = r.result; if (!c) return res(out); out.push({ key: c.key, ...c.value }); c.continue(); }; r.onerror = () => rej(r.error); }); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

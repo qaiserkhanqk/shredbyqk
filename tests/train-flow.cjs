@@ -61,7 +61,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('first set of a new lift: "How did it feel?" (it sets the working weight)', await vis(`${row(1)} .wl-feel`));
   await tap(`${row(1)} [data-wlfeel="2.5"]`);
   await tap(`${row(2)} [data-wltick]`);
-  check('a middle set: no feel question', !(await p.$(`[data-wlex="${ex}"] .wl-feel`)));
+  // 28 Dec 2026 (QK, "yes, build it with all four rules", rule 1): any easy set may bring a heavier next one, so a middle set is asked too. Left unanswered below: it never blocks.
+  check('a middle set: the feel question is there and marked optional', /optional/.test(await p.$eval(`${row(2)} .wl-feel`, e => e.textContent).catch(() => '')));
   await tap(`[data-wlex="${ex}"] [data-wlhist]`);
   check('tapping the exercise name shows its history and best set', await p.evaluate(() => !document.querySelector('#rsheet').hidden) && /history/i.test(await text('#rsheetBody')) && /Best set/.test(await text('#rsheetBody')), await text('#rsheetBody') + ' / ' + ex);
   await tap('#rsheetBack');

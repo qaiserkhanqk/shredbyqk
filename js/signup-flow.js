@@ -2,7 +2,7 @@
 // js/flow-ui.js show it. Rule: main goal → add-ons → one week → one thing today. Add-ons change the plan, they never
 // replace the goal. The plans themselves come from the engines the app already has (js/programs.js, js/hybrid.js,
 // js/athletes.js): this file only decides which one, and with what.
-import { raceTiming, RACES } from './run-adapter.js';
+import { raceTiming, RACES, planLength, planLevelFor, halfFirst, HALF_FIRST_LINE } from './run-adapter.js';
 
 export { MAIN, MORE } from './signup-draft.js'; // kept in that small file: the Welcome screen draws them before the app has arrived
 import { MAIN, MORE } from './signup-draft.js';
@@ -50,19 +50,21 @@ const mon0 = d => (d + 6) % 7;
 export const playDays = f => [...new Set((has(f, 'play') ? f.other || [] : []).flatMap(o => o.days || []))].sort((a, b) => a - b);
 
 /** The combined running week (S.hybrid) for a race goal. today: local 'YYYY-MM-DD'. */
-export function raceConfig(f, { total, gender = null, today, now, names = {}, level = 'prepared', gymGoal = 'general' }) {
-  const goal = f.sport === 'hyrox' ? 'hyrox' : f.runGoal || 'general', { run, gym } = raceSplit(f.sport, total, has(f, 'gym')), play = playDays(f);
-  const t = raceTiming(goal, RACES.includes(goal) ? f.raceDate : null, today);
+export function raceConfig(f, { total, gender = null, today, now, names = {}, level = 'prepared', gymGoal = 'general', trainingAge = null, weeklyKm = null, longest30Km = null }) {
+  const asked = f.sport === 'hyrox' ? 'hyrox' : f.runGoal || 'general', half = halfFirst(asked, { weeklyKm, longest30Km }), goal = half ? 'half' : asked, { run, gym } = raceSplit(f.sport, total, has(f, 'gym')), play = playDays(f);
+  const planLevel = planLevelFor(goal, { trainingAge, runs: run, weeklyKm });
+  const t = raceTiming(goal, RACES.includes(goal) && !half ? f.raceDate : null, today, { planWeeks: planLength(goal, planLevel) });
   const fixed = (has(f, 'play') ? f.other || [] : []).flatMap(o => o.days.map(d => ({ dow: mon0(d), kind: 'sport', type: 'practice', title: names[o.sport] || 'Sport', legs: 'light', detail: 'Your own sport session.' })))
     .filter((x, i, L) => L.findIndex(y => y.dow === x.dow) === i);
   return { startedAt: now, race: t.weeksToGo ? { date: f.raceDate } : null,
-    run: { v2: true, goal, days: run, level, ...(goal === 'hyrox' ? { division: divisionKey(f.division, gender) } : {}), planWeeks: t.planWeeks, baseWeeks: t.baseWeeks, skipWeeks: t.skipWeeks },
+    run: { v2: true, goal, days: run, level, ...(half ? { halfFirst: true } : {}), ...(planLevel ? { planLevel } : {}), ...(goal === 'hyrox' ? { division: divisionKey(f.division, gender) } : {}), planWeeks: t.planWeeks, baseWeeks: t.baseWeeks, skipWeeks: t.skipWeeks },
     side: { kind: 'gym', goal: gymGoal, days: gym }, priority: has(f, 'gym') ? 'balanced' : 'run',
     prefs: { v: 1, activeDays: Math.min(6, run + gym + play.length), fixed, doubles: [] } };
 }
 /** One line about the race date, or ''. */
 export function raceLine(cfg, week = 1) {
-  const r = cfg?.run; if (!r?.planWeeks || !cfg.race) return '';
+  const r = cfg?.run; if (r?.halfFirst && week <= r.planWeeks) return HALF_FIRST_LINE;
+  if (!r?.planWeeks || !cfg.race) return '';
   const to = week - (r.baseWeeks || 0) + (r.skipWeeks || 0);
   if (r.skipWeeks) return `Your race is close, so you start at week ${Math.max(1, to)} of ${r.planWeeks}.`;
   if (to < 1) return `Easy weeks first. The ${r.planWeeks}-week plan starts in ${1 - to} week${1 - to === 1 ? '' : 's'}.`;

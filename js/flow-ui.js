@@ -3,7 +3,7 @@
 // one way everywhere. Nothing here decides a plan: js/app.js applies what comes back (A.*).
 import * as FL from './signup-flow.js';
 import { AREAS } from './rehab.js';
-import { RUN_GOALS } from './run-adapter.js';
+import { RUN_GOALS, HALF_FIRST_LINE } from './run-adapter.js';
 import * as PCU from './pain-check-ui.js';
 
 let A = null;
@@ -21,8 +21,9 @@ export const sportHtml = f => `<div class="ob-pick">${FL.SPORT_PICK.map(s => pic
 /* ---------- A race: which one, when, how ---------- */
 const RUN_LIST = [['general', 'Just build a base'], ...RUN_GOALS.filter(g => !['general', 'hyrox'].includes(g.id)).map(g => [g.id, g.name])];
 export function raceHtml(f) {
-  const hy = f.sport === 'hyrox', dated = hy || ['k5', 'k10', 'half', 'marathon'].includes(f.runGoal);
+  const hy = f.sport === 'hyrox', half = !hy && !!A.halfFirst?.(f.runGoal), dated = !half && (hy || ['k5', 'k10', 'half', 'marathon'].includes(f.runGoal)); // half first: the marathon's date is not this plan's date
   return `${hy ? '' : `<div class="about-q"><b>Running goal</b><div class="ob-pick">${RUN_LIST.map(([k, l]) => pick('frun', k, l, (f.runGoal || 'general') === k)).join('')}</div></div>`}
+    ${half ? `<p class="small" data-halffirst style="margin:0">${esc(HALF_FIRST_LINE)}</p>` : ''}
     ${dated ? `<div class="about-q"><b>Got a race date?</b><div class="ob-pick ob-row4">${pick('fdate', 'yes', 'Pick a date', !!f.raceAsk)}${pick('fdate', 'no', 'Not yet', !f.raceAsk)}</div>${f.raceAsk ? `<label class="field">Race date<input type="date" data-fdatein min="${esc(A.today())}" value="${esc(f.raceDate || '')}"></label>` : ''}</div>` : ''}
     ${hy ? `<div class="about-q"><b>How are you racing?</b><div class="ob-pick ob-row4">${FL.DIVISIONS.map(([k, l]) => pick('fdiv', k, l, (f.division || 'unsure') === k)).join('')}</div></div>` : ''}`;
 }

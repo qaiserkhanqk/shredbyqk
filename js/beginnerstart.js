@@ -62,12 +62,14 @@ const top = reps => +(String(reps).match(/\d+/g) || [0]).pop();
  * Runs AFTER the pain, equipment and health rules, on what they left. ok(id): today's own rules for the lighter version.
  * A bar lift they have logged, or set a weight for, is never changed.
  */
-export function lighterStart(items, { profile, sessions: all = [], override = {}, lib, ok = () => false, now = Date.now() } = {}) {
-  if (!isBeginner(profile) || !items.some(it => slotOf(it[0], lib))) return items;
+export function lighterStart(items, { profile, sessions: all = [], override = {}, lib, ok = () => false, tooHeavy = () => false, now = Date.now() } = {}) {
+  // tooHeavy(id): not a beginner, but 20 kg is more than their own first weight for this lift (js/startweight.js barTooHeavy, QK 28 Dec 2026).
+  const newb = isBeginner(profile), mine = id => !!slotOf(id, lib) && (newb || tooHeavy(id));
+  if (!items.some(it => mine(it[0]))) return items;
   const sessions = earlier(all, now), own = new Set(sessions.filter(s => !s.demo && s.kg > 0).map(s => s.ex)), ready = readySlots(sessions, lib);
   const used = new Set(items.map(it => it[0]));
   return items.map(it => {
-    const slot = slotOf(it[0], lib), tag = /^Sport · /.test(it[4] || '') ? it[4] : undefined;
+    const slot = mine(it[0]) ? slotOf(it[0], lib) : null, tag = /^Sport · /.test(it[4] || '') ? it[4] : undefined;
     if (!slot || /^Rehab/.test(it[4] || '') || own.has(it[0]) || weightCounts(override[it[0]], all, now) || ready[slot] === 'yes') return it;
     const id = ready[slot] ? null : LADDER[slot].find(x => lib[x] && !used.has(x) && ok(x));
     if (!id) return [it[0], it[1], it[2], it[3], it[4] || LIGHT_BAR, ...it.slice(5)];
@@ -88,8 +90,8 @@ export function twistLift(item, { sessions = [], used = false, safe = false, now
   return safe && full >= TWIST.days ? item : { ...item, equipment: 'Bodyweight' };
 }
 /** Changes whenever the answer above could: part of the day's cache key. */
-export function startKey(all, override = {}, profile, lib, now = Date.now()) {
-  if (!isBeginner(profile)) return 0;
+export function startKey(all, override = {}, profile, lib, now = Date.now(), any = false) {
+  if (!isBeginner(profile) && !any) return 0;
   const sessions = earlier(all, now);
   return [readySlots(sessions, lib), [...new Set(sessions.filter(s => !s.demo && s.kg > 0 && slotOf(s.ex, lib)).map(s => s.ex))], Object.keys(override || {}).filter(k => weightCounts(override[k], all || [], now))];
 }

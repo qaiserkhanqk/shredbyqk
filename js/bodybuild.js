@@ -5,7 +5,7 @@
 // circuit) or Band Strong (three easy full-body days): 2–3 hard sets a week for chest or back. Muscle grows across a
 // wide range of loads and reps when sets are taken close to failure (Schoenfeld 2017, doi:10.1519/JSC.0000000000002200;
 // Lasevicius 2018, doi:10.1080/17461391.2018.1450898), and push-ups can match a bench press for chest growth when the
-// effort is matched (Kikuchi & Nakazato 2017, doi:10.1111/1440-1681.12804). So bodyweight work keeps growing muscle
+// effort is matched (Kikuchi & Nakazato 2017, doi:10.1016/j.jesf.2017.06.003). So bodyweight work keeps growing muscle
 // as long as each set stays hard. Ways to keep it hard without a weight, used below:
 //   - slower lowering (3 s down) and a pause at the hardest point;
 //   - 1.5 reps (all the way down, half way up, down again, then all the way up = one rep);
@@ -92,10 +92,17 @@ export const BODY_PROGRAMS = [
 /** Sign-up goals that are about building muscle (programs.js GOALS keys). */
 export const MUSCLE_GOALS = ['muscle', 'mass', 'physique', 'recomp', 'powerbuild', 'homeDb'];
 const HOME = { none: 'anywhereBurn', dumbbells: 'dumbbellDen', bands: 'bandStrong' };
+const HOME_START = { none: 'homeStart', dumbbells: 'dumbbellStart', bands: 'bandStrong' };
+const HOME_HARD = { none: 'bodyweightHard', dumbbells: 'dumbbellHard' };
 const HOME_MUSCLE = { none: 'bodyBuild', bands: 'bandBuild' };
 /** The home programme for where someone trains and what they want: muscle goals at home with nothing or with bands
- *  get the muscle programmes above; everyone else the usual home programme. null for a gym. */
-export function homeProgramFor(place, goal) {
+ *  get the muscle programmes above; everyone else the usual home programme. null for a gym.
+ *  With a training age (28 Dec 2026): someone starting out or coming back gets the gentle full-body plan, an advanced lifter with a
+ *  muscle goal the harder one, and recomposition with dumbbells its own plan. Without one, the answer is as before. */
+export function homeProgramFor(place, goal, experience = null) {
   if (!HOME[place]) return null;
+  if (['starting', 'returning'].includes(experience) && HOME_START[place]) return HOME_START[place];
+  if (experience === 'advanced' && MUSCLE_GOALS.includes(goal) && goal !== 'recomp' && HOME_HARD[place]) return HOME_HARD[place];
+  if (experience && place === 'dumbbells' && goal === 'recomp' && experience !== 'advanced') return 'homeProgression';
   return (MUSCLE_GOALS.includes(goal) && HOME_MUSCLE[place]) || HOME[place];
 }

@@ -20,6 +20,7 @@ import { marker } from './bloods.js';
 import { WHY_DIFFER } from './sleep-insight.js'; // 23 Dec 2026: one line on why Recovery and today's offer can differ
 import { labAsk, DERIVED_NOTE } from './bio-ask.js'; // 23 Dec 2026: what to ask the lab for
 import { REGIONS, KG, GRIP_HOW, GRIP_LIMITS, GRIP_SOURCE, region } from './grip-norms.js'; // 23 Dec 2026: grip beside the PURE study ranges
+import { saveBloods } from './blood-guard.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtDate = iso => { if (!iso) return ''; const d = new Date(`${iso}T12:00:00Z`); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };
@@ -370,14 +371,14 @@ export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Da
     if (t.dataset.lg4act) { const id = t.dataset.lg4act; view = ['check-fitness', 'confirm-activity', 'resolve-fitness'].includes(id) ? 'fit' : id === 'confirm-age' ? 'bio' : ['add-input', 'add-results', 'clinician-review'].includes(id) ? 'met' : 'overview'; rerender(); return; }
     if (t.dataset.lg4confirm) {
       const age = val('lg4Age'); if (!Number.isInteger(age)) { const er = host.querySelector('#lg4AgeErr'); if (er) er.textContent = 'Type your age on that day.'; host.querySelector('#lg4Age')?.focus(); return; }
-      confirmDraw(S, m.bioCol, age, { tz: at.tz }); save(); rerender(); return;
+      saveBloods(S, () => confirmDraw(S, m.bioCol, age, { tz: at.tz }), { done: () => { save(); rerender(); } }); return;
     }
     if (t.dataset.lg4med === 'yes') { const f = host.querySelector('#lg4MetForm'); if (f) { f.open = true; f.querySelector('fieldset')?.scrollIntoView({ block: 'center' }); f.querySelector('#lg4T_tg')?.focus(); } return; }
     if (t.dataset.lg4med === 'no') { const c = H.currentMetab(S, at) || {}, T = c.treat || {}; H.saveMetab(S, { ...c, treat: Object.fromEntries(['tg', 'hdl', 'bp', 'glucose'].map(k => [k, T[k] ?? metTreat(S, T)[k] ?? false])) }, at); save(); rerender(); return; }
     if (t.dataset.lg4miss) {
-      const r = addToDraw(S, m.bioCol, t.dataset.lg4miss, host.querySelector('#lg4Miss')?.value ?? '', host.querySelector('#lg4MissU')?.value ?? '');
+      saveBloods(S, () => addToDraw(S, m.bioCol, t.dataset.lg4miss, host.querySelector('#lg4Miss')?.value ?? '', host.querySelector('#lg4MissU')?.value ?? ''), { done: r => {
       if (!r.ok) { host.querySelector('#lg4MissErr').textContent = r.error; host.querySelector('#lg4Miss')?.focus(); return; }
-      save(); rerender(); return;
+      save(); rerender(); } }); return;
     }
     if (t.dataset.lg4age) { const age = val('lg4Age'); if (!Number.isInteger(age)) return; (lg().drawAge ||= {})[t.dataset.lg4age] = age; save(); rerender(); return; }
     if (t.dataset.fitedit) { fitEdit = t.dataset.fitedit; fitAsk = null; rerender(); host.querySelector('#lg4FitEditing')?.scrollIntoView({ block: 'center' }); return; }

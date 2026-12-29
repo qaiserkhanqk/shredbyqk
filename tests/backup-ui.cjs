@@ -88,7 +88,7 @@ const PW = 'made-up pass 42';
     check('the right password shows what the file holds and what it replaces', /1 photo/.test(ask) && /replaces what Shred has on this phone now/.test(ask) && /cannot be undone/.test(ask), ask);
     check('still nothing changed before "Restore" is pressed', /MARK-LATER/.test(await stored()));
     check('the member can save what is on the phone first', await p.isVisible('#bkKeep'));
-    await p.click('#bkDoRestore'); await p.waitForTimeout(400);
+    check('the button says it is working', await p.evaluate(() => { const b = document.querySelector('#bkDoRestore'); b.click(); return b.disabled && b.textContent === 'Restoring…'; })); await p.waitForTimeout(400);
     await p.waitForLoadState('load'); await p.waitForTimeout(2500);
     const s = await stored(), ph = await photoCount();
     check('after the reload the phone holds the backup, not the later data', /MARK-PHONE/.test(s) && !/MARK-LATER/.test(s));

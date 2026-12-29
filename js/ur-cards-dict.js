@@ -4,6 +4,21 @@
 // tests/ur-coverage.test.mjs fails when one of those modules gains a member-facing string that is not here.
 // Translation written with the app, 23 Dec 2026; not yet read by a native-speaking reviewer (see docs/audit/2026-12-22/build2-ease.md).
 export const UR = Object.freeze({
+  // 28 Dec 2026: one line for each new programme (js/goalplans.js). DRAFT: not yet read by a native Urdu reader.
+  "Six days. Push, pull and legs, each twice a week.": "چھ دن۔ پُش، پُل اور ٹانگیں، ہر ایک ہفتے میں دو بار۔",
+  "Two upper and two lower days. Keep your muscle while you lose fat.": "دو دن اوپری جسم، دو دن نچلا جسم۔ چربی کم کرتے ہوئے پٹھے برقرار رکھیں۔",
+  "Push, pull, legs, one easy cardio day, then a full-body day.": "پُش، پُل، ٹانگیں، ایک دن آسان کارڈیو، پھر پورے جسم کا دن۔",
+  "Learn the squat, bench and deadlift. Three days a week.": "اسکواٹ، بینچ اور ڈیڈ لفٹ سیکھیں۔ ہفتے میں تین دن۔",
+  "One main lift a day. Bench twice, squat twice, deadlift once.": "روز ایک بڑی لفٹ۔ بینچ دو بار، اسکواٹ دو بار، ڈیڈ لفٹ ایک بار۔",
+  "Three full-body days. Two heavy lifts first, then size work.": "پورے جسم کے تین دن۔ پہلے دو بھاری لفٹس، پھر پٹھے بڑھانے کی ورزش۔",
+  "Two heavy days, then pull, push and legs for size.": "دو بھاری دن، پھر پٹھے بڑھانے کے لیے پُل، پُش اور ٹانگیں۔",
+  "Learn the snatch and clean step by step. Have a coach for your first sessions.": "اسنیچ اور کلین قدم بہ قدم سیکھیں۔ پہلے چند سیشن کسی کوچ کے ساتھ کریں۔",
+  "Snatch and clean & jerk twice a week, with heavy squats.": "ہفتے میں دو بار اسنیچ اور کلین اینڈ جرک، ساتھ بھاری اسکواٹ۔",
+  "Three short full-body days. No kit, just a table, a chair and a towel.": "پورے جسم کے تین مختصر دن۔ سامان کی ضرورت نہیں، بس میز، کرسی اور تولیہ۔",
+  "One-leg squats, archer push-ups and rows. Hard work with no kit.": "ایک ٹانگ کے اسکواٹ، آرچر پش اپ اور رو۔ بغیر سامان کے سخت محنت۔",
+  "Three full-body days with light dumbbells. Learn the moves at home.": "ہلکے ڈمبلز کے ساتھ پورے جسم کے تین دن۔ گھر پر ورزشیں سیکھیں۔",
+  "Two upper and two lower days. More sets, more one-leg work.": "دو دن اوپری جسم، دو دن نچلا جسم۔ زیادہ سیٹ اور ایک ٹانگ کی زیادہ ورزش۔",
+  "Ten sets of ten for one month. A short, hard block for experienced lifters.": "ایک مہینے کے لیے دس سیٹ، ہر سیٹ میں دس بار۔ تجربہ کار افراد کے لیے مختصر مگر سخت مرحلہ۔",
   // 28 Dec 2026: the Ask Muhammad bar (index.html), the shorter rehab page (js/rehab-page.js) and the meal maker (js/food.js).
   "Ask Muhammad anything": "محمد سے کچھ بھی پوچھیں",
   "Symptoms and recordings": "علامات اور ریکارڈنگ",
@@ -2198,6 +2213,10 @@ export const UR = Object.freeze({
   "Switch": "تبدیل کریں",
   "Use this week": "یہ ہفتہ اپنائیں",
   "Add gym": "جم شامل کریں",
+  "Half marathon first: a marathon needs longer runs. Already run a lot? Pick Marathon on the Running page.": "پہلے ہاف میراتھن: میراتھن کے لیے زیادہ لمبی دوڑیں چاہییں۔ آپ پہلے ہی بہت دوڑتے ہیں؟ رننگ کے صفحے پر میراتھن چنیں۔",
+  "Half marathon first.": "پہلے ہاف میراتھن۔",
+  "Your longest run cannot safely get long enough for a marathon yet.": "آپ کی سب سے لمبی دوڑ ابھی محفوظ طریقے سے میراتھن جتنی لمبی نہیں ہو سکتی۔",
+  "Half marathon first. Your longest run cannot safely get long enough for a marathon yet.": "پہلے ہاف میراتھن۔ آپ کی سب سے لمبی دوڑ ابھی محفوظ طریقے سے میراتھن جتنی لمبی نہیں ہو سکتی۔",
   "Your race is close, so you start at week {} of {}.": "آپ کا مقابلہ قریب ہے، اس لیے آپ {1} میں سے ہفتہ {0} سے شروع کریں گے۔",
   "Easy weeks first. The {}-week plan starts in {} weeks.": "پہلے آسان ہفتے۔ {0} ہفتوں کا پلان {1} ہفتوں میں شروع ہوگا۔",
   "Easy weeks first. The {}-week plan starts in {} week.": "پہلے آسان ہفتے۔ {0} ہفتوں کا پلان {1} ہفتے میں شروع ہوگا۔",
@@ -2474,6 +2493,15 @@ export const UR = Object.freeze({
   "Delete all your twin photos?": "کیا اپنی تمام تصویریں مٹانی ہیں؟",
   "They cannot be brought back.": "یہ واپس نہیں آ سکتیں۔",
   "Keep them": "رہنے دیں",
+  // js/blood-guard.js (28 Dec 2026). Drafts: not yet read by a fluent speaker.
+  "This changes an urgent result": "اس سے ایک فوری توجہ والا نتیجہ بدل جائے گا",
+  "This changes urgent results": "اس سے فوری توجہ والے نتائج بدل جائیں گے",
+  "Urgent result": "فوری توجہ والا نتیجہ",
+  "Finish the report you started, or discard it?": "جو رپورٹ آپ نے شروع کی تھی اسے مکمل کریں یا ہٹا دیں؟",
+  "Finish it": "مکمل کریں",
+  "Discard it": "ہٹا دیں",
+  "This urgent result would go": "یہ فوری توجہ والا نتیجہ چلا جائے گا",
+  "These urgent results would go": "یہ فوری توجہ والے نتائج چلے جائیں گے",
   "Your photos are deleted.": "آپ کی تصویریں مٹا دی گئیں۔",
   "Whole body, normal fitted clothes, good light.": "پورا جسم، عام فٹ کپڑے، اچھی روشنی۔",
   "Choose a photo": "تصویر چنیں",
@@ -2653,4 +2681,4 @@ export const INTERNAL = Object.freeze(['brain-ages: say where the results came f
   "not on this phone", // an error for the console
 ]);
 /** The cards this layer owns on screen: translated in full and set right-to-left. */
-export const ROOTS = Object.freeze(['#obHealth', '#hpCard', '#bodyAsk', '#foodPrefs', '#foodCare', '#planCond', '#cycleFood', '#brpPlan', '#genes', '#learnOffer', '#mindBack', '#energyCard', '#morningRest', '#morningMore', '#toast', '#obHealthLink', '#stageToday', '#lcUrgent', '#twWhy', '#rrReport', '#rrChapter', '#rrExport', '#rpRehab', '#rrProgressLink', '#lgPhys', '#lgMonth', '#liveAnatLabel', '#liveLayerBtn', '#obRoute', '#obSportPick', '#obRace', '#obAdds', '#obHurt', '#obPlay', '#fwBox', '#pcBox', '#flowRow', '#twinSheet', '#twinHome', '#lgOrgans', '#lgSix', '#cyScore', '#bcAges', '#mTitle', '#mHead', '#mStatus', '#mTip', '#mTap', '#mRetry', '#mLight', '#mWhat', '#mDone', '#scCam', '#scIntro', '#scResult', '#scLayer', '#slCam', '#spIntro', '#spFound', '#slLayer']);
+export const ROOTS = Object.freeze(['#obHealth', '#bloodAsk', '#hpCard', '#bodyAsk', '#foodPrefs', '#foodCare', '#planCond', '#cycleFood', '#brpPlan', '#genes', '#learnOffer', '#mindBack', '#energyCard', '#morningRest', '#morningMore', '#toast', '#obHealthLink', '#stageToday', '#lcUrgent', '#twWhy', '#rrReport', '#rrChapter', '#rrExport', '#rpRehab', '#rrProgressLink', '#lgPhys', '#lgMonth', '#liveAnatLabel', '#liveLayerBtn', '#obRoute', '#obSportPick', '#obRace', '#obAdds', '#obHurt', '#obPlay', '#fwBox', '#pcBox', '#flowRow', '#twinSheet', '#twinHome', '#lgOrgans', '#lgSix', '#cyScore', '#bcAges', '#mTitle', '#mHead', '#mStatus', '#mTip', '#mTap', '#mRetry', '#mLight', '#mWhat', '#mDone', '#scCam', '#scIntro', '#scResult', '#scLayer', '#slCam', '#spIntro', '#spFound', '#slLayer']);

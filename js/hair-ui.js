@@ -25,7 +25,7 @@ const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month
 const split = t => { const m = String(t || '').match(/^.*?[.!?](\s|$)/); const a = m ? m[0].trim() : String(t || ''); return [a, String(t || '').slice(a.length).trim()]; };
 
 /* ---------- Photo storage (only when "keep photos" is on) ---------- */
-const db = () => new Promise((res, rej) => { const r = indexedDB.open('shred_hair', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const db = () => new Promise((res, rej) => { const r = indexedDB.open('shred_hair', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos'); r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); /* let go when a restore or "Delete all my data" needs the store */ res(r.result); }; r.onerror = () => rej(r.error); });
 const put = async (id, blob) => { const d = await db(); await new Promise((res, rej) => { const t = d.transaction('photos', 'readwrite'); t.objectStore('photos').put(blob, id); t.oncomplete = res; t.onerror = () => rej(t.error); }); d.close(); };
 /** Every picture that is really on this phone: Map(id → blob). Records say what was saved; only this says what is there. */
 const stored = async () => { const d = await db(); try { return await new Promise((res, rej) => { const m = new Map(), r = d.transaction('photos').objectStore('photos').openCursor(); r.onsuccess = () => { const c = r.result; if (!c) return res(m); if (c.value?.size > 0) m.set(c.key, c.value); c.continue(); }; r.onerror = () => rej(r.error); }); } finally { d.close(); } };

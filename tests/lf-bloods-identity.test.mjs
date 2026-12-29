@@ -1,5 +1,6 @@
 // Launch fixes, Team B, 26 Dec 2026: audit T08 (a sample dated after today) and T09 (one lasting ID per result).
 // Synthetic data only. Run: TZ=Asia/Dubai node tests/lf-bloods-identity.test.mjs   (and TZ=Asia/Karachi)
+import { setAsk } from '../js/blood-guard.js';
 import assert from 'node:assert/strict';
 const RealDate = Date, now0 = RealDate.parse('2026-12-25T21:15:00Z'); let now = now0; // 26 Dec, 01:15 in Dubai, 02:15 in Karachi
 globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [now]))} static now() { return now; } };
@@ -63,7 +64,10 @@ const live = S => S.longevity.bloods.filter(B.isLive).map(e => e.value).sort().j
 for (const order of [[6.7, 4.2, 4.6], [4.2, 4.6, 6.7], [4.6, 6.7, 4.2]]) {
   const S = person(), p = page(S);
   p.enter(6.7, '2027-03-26'); ok('page refuses a future date', S.longevity.bloods.length === 0 && p.el('#lgbErr').textContent === B.FUTURE_DATE);
+  // 28 Dec 2026: a second number beside an urgent one is asked about first (js/blood-guard.js). She taps "Go on".
+  const asked = []; setAsk((lost, yes) => { asked.push(...lost.map(e => e.value)); yes(); });
   for (const v of order) p.enter(v, '2026-12-25');
+  setAsk(null); ok('the urgent number is named before a second one is saved beside it', asked.join() === (order[0] === 6.7 ? '6.7' : ''), asked);
   S.longevity.bloods = B.splitConflict(S.longevity.bloods, B.conflictsIn(S.longevity.bloods)[0], now); BP.update(S, now);
   ok('three draws, one time, three IDs', new Set(S.longevity.bloods.map(e => e.resultId)).size === 3 && new Set(S.longevity.bloods.map(e => e.at)).size === 1);
   ok('the urgent draw leads whatever the order', kinds(S) === 'urgent' && !exercise(S) && B.latestAll(S.longevity.bloods)[0].entry.value === 6.7, order);

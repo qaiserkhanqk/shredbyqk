@@ -13,7 +13,7 @@ import { sniffFile } from './rehab-report-file.js';
 import { bindTickList } from './rehab-scan-ui.js';
 
 const DB = 'shred_rehab_imaging', STORE = 'files';
-const db = () => new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const db = () => new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); /* let go when a restore or "Delete all my data" needs the store */ res(r.result); }; r.onerror = () => rej(r.error); });
 const idb = async (mode, fn) => { const d = await db(); try { return await new Promise((res, rej) => { const t = d.transaction(STORE, mode), q = fn(t.objectStore(STORE)); t.oncomplete = () => res(q?.result); t.onerror = () => rej(t.error); }); } finally { d.close(); } };
 export const saveFile = (id, file) => idb('readwrite', s => s.put(file, id));
 export const loadFile = id => idb('readonly', s => s.get(id));

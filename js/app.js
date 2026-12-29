@@ -19,6 +19,7 @@ import { syncSensesUrgent as twSyncSenses } from './senses.js'; // 25 Dec 2026 (
 import { syncMaternalUrgent as twSyncMaternal } from './maternal-urgent.js';
 import { syncJointUrgent as twSyncJoint } from './rehab-flow.js';
 import { syncBloodsUrgent as twSyncBloods, syncRenalReview as twSyncRenal } from './bloodsplan.js';
+import { askAbout, urgentLost } from './blood-guard.js';
 import * as DEC from './decision-ui.js'; // 23 Dec 2026: one dated decision for today and the "I only have N minutes" sheet (js/decision.js)
 import * as PC from './plan-change.js'; // Keep / Adjust / Move / Rest, one generic today-only change (complete brief, section 9)
 import { RUN_GOALS } from './run-adapter.js';
@@ -171,7 +172,7 @@ import { analyseBowling, analyseLanding } from './sportsbio.js';
 import { initAssign } from './assign-ui.js';
 import { Cloud, pushAll, pullMenus } from './sync.js';
 import { recommend as recommendProgram } from './programs.js';
-import { PROGRAMS, scheme as progScheme, weeklySets, currentDay, missedSwap, byId as builtinById, GOALS, pickProgram, defaultDays, COLLECTIONS, collectionOf } from './programs.js';
+import { PROGRAMS, scheme as progScheme, weeklySets, currentDay, missedSwap, byId as builtinById, GOALS, pickProgram, defaultDays, COLLECTIONS, collectionOf, pickerGroups } from './programs.js';
 import * as builder from './builder.js';
 import * as SS from './supersets.js';
 import * as RXS from './rehab-session.js'; // 27 Dec 2026: rehab, one Start for today's whole session (steps, resume, stop)
@@ -347,7 +348,7 @@ import { painDue, reportPain, recordPainCheck, areaLabel } from './pain-check.js
 import * as PCU from './pain-check-ui.js';
 import * as FL from './signup-flow.js'; // 27 Dec 2026: one main goal, then add-ons (QK approved the flow)
 import * as FW from './flow-ui.js';
-import { planPhase } from './run-adapter.js';
+import { planPhase, halfFirst } from './run-adapter.js';
 import { doctorHold } from './exercise-safety.js';
 import * as ASK from './askbudget.js';
 import * as HEAR from './hear.js';
@@ -397,7 +398,7 @@ import { setAgeSource } from './aigate.js';
 import { formScore, repsLine, setTally, cleanLabel, SetPraise, shownSetScore, assessedLine, HIDDEN_FORM_LINE, formCoverage } from './formscore.js';
 import { moveFlag, newPoseBuffer, autoPoseBuffer, pushPose, trimLeadGap } from './move-contract.js';
 import { liveSkeletonFlag, livePath, emphasisFor, focusOf as skelFocus, focusOfArea } from './live-skeleton-flags.js';
-import { setReview, calibration, resolveCalibration, readCalibration, choiceKey } from './set-coach.js';
+import { setReview, calibration, resolveCalibration, readCalibration, riseTo, riseLeft, choiceKey } from './set-coach.js';
 import * as TM from './trainmode.js'; // the one programme Training shows (QK 2026-12-11)
 import { wireDeepKeySetting } from './deep-config.js';
 import { initBarrier, renderBarrier, nudgeBarrier, cancelBarrierPresentation } from './barrier-ui.js'; // "What got in the way?" after missed sessions (launch brief §09)
@@ -1209,7 +1210,7 @@ function liftsDown() { const L = S.sessions || [], key = `${L.length}|${L[L.leng
 // A beginner's first deadlift: dumbbells, or a raised bar (js/startweight.js). Only on what today's safety rules left in.
 // Their other bar lifts start lighter than 20 kg the same way (js/beginnerstart.js).
 function firstHinge(items) {
-  const o = { profile: S.profile, sessions: S.sessions || [], override: S.prog?.override || {}, lib: LIB, ok: id => !!LIB[id] && personal.canDo(LIB, id, personal.equipNow(S.profile)) && !personal.hurts(LIB, id, painNow()) && !avoidList().includes(id) && !condAvoid()?.includes?.(id) };
+  const o = { tooHeavy: id => SW.barTooHeavy(id, bodyWho(), unit()), profile: S.profile, sessions: S.sessions || [], override: S.prog?.override || {}, lib: LIB, ok: id => !!LIB[id] && personal.canDo(LIB, id, personal.equipNow(S.profile)) && !personal.hurts(LIB, id, painNow()) && !avoidList().includes(id) && !condAvoid()?.includes?.(id) };
   return FIRST_LIFTS.lighterStart(SW.beginnerHinge(items, o), o);
 }
 function dayItemsRaw() {
@@ -1219,7 +1220,7 @@ function dayItemsRaw() {
     return noRunItems(TRX.addBalance(TG.moderateItems(youthItems(firstHinge(pd.items).map(it => fitItem(it, LIB)), LIB, S.profile), LIB, condNow()), LIB, condNow().rx));
   }
   const d = programDay(); if (!d?.day) return null;
-  const noAdd = noAddNow(), down = liftsDown(), p = activeProgram(), key = JSON.stringify([FIRST_LIFTS.startKey(S.sessions || [], S.prog?.override, S.profile, LIB), SW.weightCounts(S.prog?.override?.deadlift, S.sessions || []) || (S.sessions || []).some(s => s.ex === 'deadlift' && !s.demo), noAdd, down, p.id, p.days, S.profile.playsSport || null, d.index, d.doneToday, S.program.block, (S.program.log || []).length, S.program.restartAt, personal.equipNow(S.profile), painNow(), condNow().active, S.profile.age, TG.isBeginner(S.profile), heavier.lowImpactOn(S.profile), avoidList(), S.todaySwap, S.trainLearn?.swaps, S.rescueOff, S.rescueOn, S.plan?.days, todayKey(), S.program.plan ? 1 : 0, S.timeCap, S.program.daysSince, (S.muscleFeel || []).length, S.program.blockStart, lightWeek()]);
+  const noAdd = noAddNow(), down = liftsDown(), p = activeProgram(), light = Object.values(SW.DB_OF).filter(id => SW.barTooHeavy(id, bodyWho(), unit())), key = JSON.stringify([light, FIRST_LIFTS.startKey(S.sessions || [], S.prog?.override, S.profile, LIB, Date.now(), light.length > 0), SW.weightCounts(S.prog?.override?.deadlift, S.sessions || []) || (S.sessions || []).some(s => s.ex === 'deadlift' && !s.demo), noAdd, down, p.id, p.days, S.profile.playsSport || null, d.index, d.doneToday, S.program.block, (S.program.log || []).length, S.program.restartAt, personal.equipNow(S.profile), painNow(), condNow().active, S.profile.age, TG.isBeginner(S.profile), heavier.lowImpactOn(S.profile), avoidList(), S.todaySwap, S.trainLearn?.swaps, S.rescueOff, S.rescueOn, S.plan?.days, todayKey(), S.program.plan ? 1 : 0, S.timeCap, S.program.daysSince, (S.muscleFeel || []).length, S.program.blockStart, lightWeek()]);
   if (rawMemo.key === key) { personalNote = rawMemo.note; return rawMemo.items; }
   let items = personal.startItems(coreDay(d.day.items, d.index || 0), LIB, S.profile, S.program.block || 1);
   const pd = personal.personalDay(items, LIB, { have: personal.equipNow(S.profile), pain: painNow(), avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile), must: condAvoid() });
@@ -1307,7 +1308,7 @@ function mayAdd(k) {
       !JF.holds(S.jointFlags, k) && !personal.hurts(LIB, k, [...painNow(), ...memory.returningAreas(S.profile)]);
   } catch { return false; }
 }
-const eachHand = k => k === SW.SPLIT.id || (TG.isBeginner(S.profile) && FIRST_LIFTS.PAIR.includes(k));
+const eachHand = k => k === SW.SPLIT.id || (FIRST_LIFTS.PAIR.includes(k) && (TG.isBeginner(S.profile) || SW.pairKg(k, bodyWho(), unit()) != null));
 const liftLib = () => { const own = [SW.SPLIT.id, FIRST_LIFTS.TWIST.id].map(k => [k, liftOf(k)]).filter(([k, it]) => it !== LIB[k]); return own.length ? { ...LIB, ...Object.fromEntries(own) } : LIB; };
 function adjustKg(id, kg, cls, o = {}) {
   const r = todayAdjust(o), notes = [];
@@ -1910,7 +1911,7 @@ function openSetup(k) {
 }
 const setsToday = k => { const d = new Date(); d.setHours(0, 0, 0, 0); return S.sessions.filter(s => s.ex === k && s.at >= d.getTime()).length; };
 $('#setup').onclick = e => { if (e.target.id === 'setup') $('#setup').hidden = true; };
-$('#startCam').onclick = () => { camFromWork = false; startLive({ mode: 'form', source: 'camera' }); };
+$('#startCam').onclick = () => { camFromWork = false; camWarm = null; startLive({ mode: 'form', source: 'camera' }); };
 $('#startDemo').onclick = () => startLive({ mode: 'form', source: 'demo' });
 $('#startGuided').onclick = () => startGuided();
 $('#formTestBtn').onclick = () => { $('#setup').hidden = true; gaitMode = 'run'; startLive({ mode: 'gait', source: 'camera' }); };
@@ -1972,6 +1973,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
   // 26 Dec 2026 (audit M01): filming a run or a sprint asks for running, so a "no running" limit stops it here too, whichever link opened it.
   if ((mode === 'sprint' || (mode === 'gait' && gaitMode === 'run')) && source === 'camera') { const stop = runStop(runGuardCtx()); if (stop) { toast(stop); return; } }
   if (mode === 'form' && rehabExerciseGuard(exKey)) return; // 25 Dec 2026 (Injury & Recovery brief 05 B1): asked again at the start, not only when the screen was drawn
+  if (source === 'file' || mode !== 'form') camWarm = null; // only a form check filmed from that row is the warm-up
   if ((mode === 'jump' || mode === 'land') && source === 'camera' && noImpactNow()) { toast('This check has a jump or a landing in it, and impact is left out of your plan for now.'); return; } // audit M04
   // iPhone app, fast movement: film with the native camera in its fastest mode (slow-motion, set by the app), then read
   // the real-speed file frame by frame like an upload. Cancel goes back; any other failure falls back to the web camera.
@@ -2667,12 +2669,12 @@ function endSet() {
   $('#sLast').textContent = last ? `Last time: ${prog.fmtW(last.kg, unit())} × ${last.reps}` : '';
   if (reps) {
     const kg = weighted && parseFloat($('#setKg').value) > 0 ? prog.fromUnit(parseFloat($('#setKg').value), unit()) : undefined;
-    const rx = live?.rx;
-    S.sessions.push(lastSet = { ...activeStamp(), at: Date.now(), ex: exKey, name: ex.name, reps, good, faults: tally, vl, tempo, roms: roms.map(r => Math.round(r.rom)), kg, demo: live?.source === 'demo' || undefined,
+    const rx = live?.rx, asWarm = camWarm?.k === exKey && kg <= camWarm.kg + 0.01, build = asWarm ? camWarm.build : null; camWarm = null; // filmed on a warm-up row: it stays a warm-up, so an easy one never moves the working weight
+    S.sessions.push(lastSet = { ...activeStamp(), ...upMark(exKey), at: Date.now(), ex: exKey, name: ex.name, reps, good, faults: tally, vl, tempo, roms: roms.map(r => Math.round(r.rom)), kg, demo: live?.source === 'demo' || undefined, ...(asWarm ? { type: 'W', ...(build ? { build } : {}) } : {}),
       unsure: tl.notJudged || undefined, checks: Object.keys(engine?.checkTally || {}).length ? engine.checkTally : undefined, view: engine?.view, vis: live?.visN ? Math.round(live.visSum / live.visN * 100) / 100 : undefined,
       formModel: engine?.modelLog?.length ? engine.modelLog : undefined, // model and rules per rep (js/rehab-model.js)
       ...(rx ? { target: rx.reps, mode: rx.mode === 'wave' ? 'wave' : undefined, wave: rx.day, rxKg: rx.kg, planSets: plannedSets(exKey) } : {}) }); // planSets: the day's agreed sets (review T02)
-    logProgramDay(exKey);
+    logProgramDay(exKey); buildSet(lastSet);
     try { wlUI.update(); } catch (e) { console.warn('weak links', e); }
     if (live?.source !== 'demo') try { bsUI.afterSet(); } catch (e) { console.warn('bioscan', e); }
     // This lifter's usual full range (median of recent clean reps), for catching sets of half reps next time.
@@ -2856,11 +2858,11 @@ $('#endLive').onclick = () => { if (!live) return; ['gait', 'jump', 'sls', 'rom'
 // Switching cameras: let go of the old one fully before opening the other (an iPhone can return a black picture otherwise).
 $('#flipCam').onclick = () => { const m = live?.mode || 'form'; live && (live.done = true); facingChosen = true; facing = facing === 'user' ? 'environment' : 'user'; stopLive(); live = null; const v = $('#video'); v.srcObject = null; setTimeout(() => startLive({ mode: m, source: 'camera' }), 400); };
 // A form check started from today's workout returns to that workout, not Home.
-let camFromWork = false;
+let camFromWork = false, camWarm = null; // camWarm: the form check was opened on a warm-up or build-up row, { k, kg }
 $('#doneBtn').onclick = () => {
   // Set done never leaves training (QK, 2026-12-09: "ticking done set takes me to Home"): back to the open workout,
   // else the Training screen underneath.
-  const back = wl && !wl.done && wl.day === todayKey() && (camFromWork || $('#workout').classList.contains('on')); camFromWork = false;
+  const back = wl && !wl.done && wl.day === todayKey() && (camFromWork || $('#workout').classList.contains('on')); camFromWork = false; camWarm = null;
   stopRest(); dropSetPose(); $('#summary').hidden = true;
   // 14 Dec 2026 (QK): the list opened at the top after a form check; it now comes back to the exercise he is on.
   if (back) { tab('workout'); renderWorkLog(); return wlFocus(exKey); }
@@ -2887,7 +2889,8 @@ function fixReps(d) {
 // 26 Dec 2026 (audit M18): reps or weight changed after the set: the next target is worked out again from the corrected set.
 // A weight picked for the next set belonged to the old numbers, so it is dropped; her answer about spare reps is kept.
 function setCorrected() {
-  if (lastSet.nextLoad) { lastSet.nextLoad = undefined; persist(); }
+  buildSet(lastSet); // a miscount on a build-up set: the stay is worked out again
+  if (lastSet.nextLoad) { keepRise(lastSet); lastSet.nextLoad = undefined; persist(); }
   if (lastSet.kg > 0) setLoad(lastSet.ex, lastSet.kg);
   curRxFor = null; // the next set asks for its target again
   showNext({ corrected: true });
@@ -3733,10 +3736,14 @@ function startLowered(k) { const kind = startKind(k), o = S.prog?.override?.[k];
 function drawPlanKnow(lifts) {
   let box = $('#planKnow'); if (!box) { box = document.createElement('details'); box.id = 'planKnow'; box.className = 'ob-know'; $('#planRows').before(box); } // above the exercises (QK, 28 Dec 2026): below them most people never saw it
   const news = lifts.filter(r => r.change === 'new').map(r => r.id);
-  const ask = Object.keys(SW.SOURCES).filter(id => mayEstimate(id) && !S.prog?.override?.[id]?.known && wlFirstTime(id) && (news.includes(id) || news.some(k => SW.FROM[k]?.from === id && (!SW.FROM[k].menOnly || (S.profile.sex === 'male' && S.profile.sexGiven !== false)))));
+  const strong = SW.GROUP[S.program && programById(S.program.id)?.goal], has = strong ? new Set((activeProgram()?.plan || []).flatMap(d => d.items.map(i => i[0]))) : null; // powerlifting and power building: all three, whatever today is
+  const ask = SW.BIG3.filter(id => mayEstimate(id) && !S.prog?.override?.[id]?.known && wlFirstTime(id) && (news.includes(id) || has?.has(id) || news.some(k => SW.FROM[k]?.from === id && (!SW.FROM[k].menOnly || (S.profile.sex === 'male' && S.profile.sexGiven !== false)))));
   box.hidden = !ask.length; if (!ask.length) { box.innerHTML = ''; return; }
   if (box.open && box.querySelector('input')) return; // never redraw over a number being typed
-  box.innerHTML = `<summary>Know your ${ask.map(id => (id === 'squat' ? 'squat' : 'bench press')).join(' or ')}?</summary><div class="stack">${ask.map(knowRow).join('')}<button type="button" class="ghost" data-planknow>Use these</button></div>`;
+  const names = ask.map(id => ({ squat: 'squat', benchPress: 'bench press', deadlift: 'deadlift' })[id]), yr = S.profile.liftYear;
+  box.innerHTML = `<summary>Know your ${names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}` : names[0]}?</summary><div class="stack">${ask.map(knowRow).join('')}<button type="button" class="ghost" data-planknow>Use these</button>${strong ? `<div class="know-year"><span id="knowYearQ">Not sure? Have you trained these lifts for a year or more?</span><div class="seg" role="group" aria-labelledby="knowYearQ"><button type="button" data-knowyear="1" class="${yr === true ? 'on' : ''}" aria-pressed="${yr === true}">Yes</button><button type="button" data-knowyear="0" class="${yr === false ? 'on' : ''}" aria-pressed="${yr === false}">No</button></div></div>` : ''}</div>`;
+  if (strong && yr == null) box.open = true; // asked once, before the first weights
+  for (const b of box.querySelectorAll('[data-knowyear]')) b.onclick = () => { S.profile.liftYear = b.dataset.knowyear === '1'; persist(); box.open = false; box.innerHTML = ''; renderPlan(planToday()); };
   box.querySelector('[data-planknow]').onclick = () => { if (!saveObKnow('#planKnow')) return toast('Add a weight and the reps you do with it.'); box.open = false; box.innerHTML = ''; renderPlan(planToday()); };
 }
 const platesFor = r => { const pl = r.rx && r.rx.cls?.startsWith('big') ? prog.plates(r.rx.kg, unit()) : null; return pl ? `<span class="plates">${esc(pl.text)}</span>` : ''; };
@@ -4543,8 +4550,12 @@ function renderAside() {
     <div class="btn-row"><button class="ghost" type="button" id="clAsideMine">They are mine: add them</button><button class="stop" type="button" id="clAsideDel">Delete them</button></div>`;
   $('#clAsideMine').onclick = () => {
     if (!confirm('Add these entries to your account? Only do this if you made them yourself. Your coach will see what you share.')) return;
-    const next = owner.bringBack(S, { merge: store.merge3, base: store.blank() }); if (!next || !store.save(next, { replace: true })) return toast('They could not be added just now. Nothing was changed.');
-    owner.deleteAside(); wiping = true; owner.bump(); location.reload();
+    const no = 'They could not be added just now. Nothing was changed.', join = dry => owner.bringBack(S, { merge: store.merge3, base: store.blank(), dry }); if (!join(true)) return toast(no);
+    // An urgent blood result these entries would change is named first; they are joined to what is there after her answer (js/blood-guard.js, 29 Dec 2026).
+    askAbout(() => urgentLost(S, join(true)), () => {
+      const next = join(); if (!next || !store.save(next, { replace: true })) return toast(no);
+      owner.deleteAside(); wiping = true; owner.bump(); location.reload();
+    });
   };
   $('#clAsideDel').onclick = () => { if (!confirm('Delete the entries made before you signed in? This cannot be undone.')) return; toast(owner.deleteAside() ? 'Those entries are deleted.' : 'They could not be deleted just now. Try again.'); renderAside(); };
 }
@@ -4942,7 +4953,9 @@ function renderAthleteBtn() {
 
 /* ---------- Programs ---------- */
 // The home programme for where they said they train at sign-up (gym uses their goal's programme).
-function homeProgram(place) { return homeProgramFor(place, S.profile?.goal); } // muscle goals: js/bodybuild.js // a function: renderHero runs before this line at start-up
+function homeProgram(place) { return homeProgramFor(place, S.profile?.goal, S.profile?.trainingAge); }
+const pickOpts = days => ({ experience: S.profile?.trainingAge || null, days: days || S.profile?.daysWanted || null }); // level decides the plan (28 Dec 2026)
+// muscle goals: js/bodybuild.js // a function: renderHero runs before this line at start-up
 // The program's rep target for an exercise on today's program day (feeds the progression engine).
 function programScheme(k) {
   const it = (dayItems() || []).find(x => x[0] === k);
@@ -5312,7 +5325,7 @@ function renderHero() {
     return;
   }
   if (!p) {
-    const recId = homeProgram(S.profile.trainPlace) || (S.profile.goal ? pickProgram(S.profile.goal) : null), rec = recId && programById(recId);
+    const recId = homeProgram(S.profile.trainPlace) || (S.profile.goal ? pickProgram(S.profile.goal, false, pickOpts()) : null), rec = recId && programById(recId);
     // No programme and none to recommend (e.g. signed up for rehab): don't say "ready" when nothing is (UX pass 2026-12-06).
     const rehabFirst = !rec && (S.profile?.area === 'rehab' || !!S.rehab?.active);
     box.innerHTML = `<div class="hero-prog pick"><span class="eyebrow">How it works</span><h2 class="display h2">${rec ? 'Your programme is ready' : rehabFirst ? 'Rehab first' : 'Pick a programme'}</h2>
@@ -5450,7 +5463,7 @@ $('#pickGym')?.addEventListener('click', () => {
   $('#progSwitch').open = false;
   const ap = S.program?.id ? activeProgram() : null, back = ap && !ap.athlete;
   const goal = S.profile.goal && S.profile.goal !== 'hybrid' ? S.profile.goal : 'recomp';
-  const rec = homeProgram(S.profile.trainPlace) || pickProgram(goal) || pickProgram('recomp') || COLLECTIONS[0]?.ids?.[0];
+  const rec = homeProgram(S.profile.trainPlace) || pickProgram(goal, false, pickOpts()) || pickProgram('recomp') || COLLECTIONS[0]?.ids?.[0];
   const t = back ? ap : rec && programById(rec); if (!t) return;
   // Asks first and says what changes (QK, 2026-12-13: "I tap on it, it shows me a circuit, it gets chosen. I don't
   // understand the flow"). Before this, one tap swapped the programme with only a toast.
@@ -5491,8 +5504,8 @@ function renderPrograms() {
   // No program yet: the list is open to choose from; with one, it folds away behind "Change programme".
   // Opens or closes only when that changes, so tapping it open by hand isn't undone on the next redraw.
   const pf = $('#pickFold'); if (pf && pf.dataset.act !== String(!!act) && !document.body.classList.contains('unfold')) { pf.dataset.act = String(!!act); pf.open = !act; }
-  const mine = S.customPrograms || [], recId = !act && S.profile.goal ? pickProgram(S.profile.goal) : null;
-  const groups = [...(mine.length ? [{ key: 'yours', name: 'Yours', sub: 'Programmes you built', list: mine }] : []), ...COLLECTIONS.filter(c => c.key !== 'engine').map(c => ({ ...c, list: c.ids.map(builtinById) }))]
+  const mine = S.customPrograms || [], recId = S.profile.goal ? homeProgram(S.profile.trainPlace) || pickProgram(S.profile.goal, false, pickOpts()) : null;
+  const groups = [...(mine.length ? [{ key: 'yours', name: 'Yours', sub: 'Programmes you built', list: mine }] : []), ...pickerGroups({ goal: S.profile.goal, place: S.profile.trainPlace, experience: S.profile.trainingAge, recId: recId === act?.id ? null : recId, currentId: act?.id })]
     .map(g => ({ ...g, list: g.list.filter(p => p && p.id !== act?.id) })).filter(g => g.list.length);
   if (collFilter !== 'all' && !groups.some(g => g.key === collFilter)) collFilter = 'all';
   $('#collChips').innerHTML = [{ key: 'all', name: 'All' }, ...groups].map(g => `<button type="button" class="mchip ${g.key === collFilter ? 'on' : ''}" data-coll="${g.key}" aria-pressed="${g.key === collFilter}">${esc(g.name)}</button>`).join('');
@@ -8082,7 +8095,7 @@ function flowPain(area) { S.profile.limitation = { area, at: Date.now() }; delet
 function toFlowWeek() { applyFlow(); if (obArea === 'rehab') return toHealth(); if (obArea === 'mental') { drawObWell(); return obStep('obWell'); } toTrain(); }
 /** The race week for the days chosen, exactly as Use my plan will save it. */
 function flowRaceWeek() {
-  const cfg = FL.raceConfig(obF, { total: S.profile.daysWanted || 4, gender: S.profile.gender, today: isoToday(), now: Date.now(), names: Object.fromEntries(athletes.SPORTS.map(s => [s.id, s.name])) });
+  const cfg = FL.raceConfig(obF, { total: S.profile.daysWanted || 4, gender: S.profile.gender, today: isoToday(), now: Date.now(), trainingAge: S.profile.trainingAge || null, ...runBase(), names: Object.fromEntries(athletes.SPORTS.map(s => [s.id, s.name])) });
   obHyb = { cfg, race: true, gym: cfg.side.days, run: cfg.run.days, active: cfg.prefs.activeDays, runDows: [], doubles: false }; draftSet('plan', 'activeDays', cfg.prefs.activeDays);
 }
 // After stage 4, the route's own questions (stage 5). Only what the chosen route needs.
@@ -8164,7 +8177,8 @@ $('#obWellNext').onclick = () => toMind();
 const OB_DOW = [1, 2, 3, 4, 5, 6, 0], OB_DOW_NAME = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Sign-up choices → the solver's weekly preferences (Monday-zero, js/hybrid.js weekPrefs). Run days are must-locks.
 const obHybPrefs = h => ({ v: 1, activeDays: h.active, runDays: { must: h.runDows.map(HYB.toMon0) }, doubles: h.doubles ? [0, 1, 2, 3, 4, 5, 6] : [] });
-const obHybCfg = h => h.cfg ? structuredClone(h.cfg) : ({ startedAt: Date.now(), run: { goal: h.runGoal, days: h.run, level: S.profile.trainingAge === 'starting' ? 'beginner' : S.profile.trainingAge === 'returning' ? 'returning' : 'prepared' }, side: { kind: 'gym', goal: 'general', days: h.gym }, priority: 'balanced', prefs: obHybPrefs(h) });
+const runBase = () => ({ weeklyKm: S.run?.plan?.weeklyKm ?? null, longest30Km: S.run?.plan?.longestKm ?? null });
+const obHybCfg = h => h.cfg ? structuredClone(h.cfg) : ({ startedAt: Date.now(), run: { goal: halfFirst(h.runGoal, runBase()) ? 'half' : h.runGoal, days: h.run, level: S.profile.trainingAge === 'starting' ? 'beginner' : S.profile.trainingAge === 'returning' ? 'returning' : 'prepared' }, side: { kind: 'gym', goal: 'general', days: h.gym }, priority: 'balanced', prefs: obHybPrefs(h) });
 function obHybDefault() { return { runGoal: 'general', active: 5, gym: 3, run: 2, runDows: [2, 6], doubles: false }; }
 function drawObHybrid() {
   const h = obHyb ||= obHybDefault();
@@ -8451,7 +8465,7 @@ function toPlan() {
   const picked = obPreview?.pick && obRec?.options.some(o => o.id === obPreview.pick) ? obPreview.pick : null;
   const home = obArea === 'physical' && homeProgram(S.profile.trainPlace);
   // Sport: the season is never silently assumed; without one the preview says it is shown as pre-season and asks.
-  const id = obArea === 'performance' && obAth ? `ath-${obAth.sport}-${obAth.role}-${obAth.phase || 'pre'}` : picked || obRec?.best?.id || home || (obArea === 'physical' || obArea === 'performance' ? pickProgram(obGoalKey, true) : journey.AREA_PROGRAM[obArea]);
+  const id = obArea === 'performance' && obAth ? `ath-${obAth.sport}-${obAth.role}-${obAth.phase || 'pre'}` : picked || obRec?.best?.id || home || (obArea === 'physical' || obArea === 'performance' ? pickProgram(obGoalKey, true, pickOpts()) : journey.AREA_PROGRAM[obArea]);
   const p = !obHybrid && obArea !== 'mental' && id && programById(id); // wellbeing: a first step, never a workout plan
   // A preview only (complete brief, stage 8): nothing is activated until Use my plan.
   if (p) {
@@ -9177,24 +9191,53 @@ function latestCalibration(k) {
   return S.sessions.filter(x => x.ex === k && !x.demo && x.type !== 'W' && x.workoutId === id &&
     new Date(x.at).toDateString() === todayKey()).sort((a,b) => b.at - a.at)[0];
 }
+/** One answer for a first estimate and for going up mid-workout: is everything clear for this member, today, on this lift?
+ *  painNow() and not only profile.pain: a limit or injury given at sign-up counts too (safety review, 28 Dec 2026). Cannot be read: no. */
+function weightClear(k) {
+  try {
+    const who = wlWho(), level = readyLevelNow(), gate = gateNow(Date.now(), level), state = todayAdjust(), ls = lifestage.lifeStage(S), sore = painNow();
+    const limited = (!!S.profile.limitation && !S.profile.limitationNone) || (!!S.profile.injuryArea && !S.rehab?.history?.length); // also one that names no body area ("General")
+    const adult = +S.profile.age >= 18 || S.profile.ageBand === '18+';
+    return gate?.exercise === true && gate.restricted === false && !state?.hold && !['recover', 'adjust', 'rest'].includes(level) &&
+      !lightWeek() && !athleteDeloadNow() && !bpUI.holding() && adult && !who.minor && !who.pregnant && !ls?.pregnant && !ls?.postpartum && !who.hold && !who.pain && !sore.length && !limited &&
+      !who.rehab && LIB[k]?.kind !== 'olympic' && !JF.holds(S.jointFlags, k) && !personal.hurts(LIB, k, memory.returningAreas(S.profile));
+  } catch { return false; }
+}
+/** Today's offers to go up on this lift, kept apart from the sets: undoing or correcting a set does not give one back.
+ *  These helpers are plain functions, never const: Home draws the plan at start-up, before this part of the file has run. */
+function riseLog(k) { const r = S.prog?.rises; return r?.day === todayKey() ? r.k[k] || [] : []; }
+function risesToday() { const P = (S.prog ||= {}); if (P.rises?.day !== todayKey()) P.rises = { day: todayKey(), k: {} }; return P.rises; }
+function noteRise(k, at) { const l = (risesToday().k[k] ||= []); if (!l.includes(at)) l.push(at); }
+/** Before a set they went up from is undone or changed: that day's other sets, and any still to come today, remember it, so the next day is not a second step. */
+function keepRise(s) {
+  if (!(s?.nextLoad?.kg > s?.kg + 1e-9) || s.nextLoad.action === 'keep') return;
+  const day = new Date(s.at).toDateString();
+  for (const x of S.sessions) if (x.ex === s.ex && !x.demo && new Date(x.at).toDateString() === day) x.up = true;
+  if (day === new Date().toDateString()) (risesToday().up ||= {})[s.ex] = true;
+}
+function upMark(k) { const r = S.prog?.rises; return r?.day === todayKey() && r.up?.[k] ? { up: true } : {}; }
+/** A build-up set felt hard today: the weight to stay at, or null. */
+function stayKg(k) { const w = S.wl; return w && w.day === todayKey() && !w.done && !w.review && w.stay?.[k]?.kg > 0 ? w.stay[k].kg : null; }
+/** A sport plan's own deload week (js/periodise.js) is a light week too: nothing goes up in it (29 Dec 2026, review of 347). */
+function athleteDeloadNow() { return !!activeProgram()?.athlete && !!athleteSeason()?.pos?.deload; }
+/** Is today's weight planned as a % of their max? Those weeks step up by themselves and weeks 1 and 4 are meant to feel easy, so an easy
+ *  set is no reason to go up: 70 kg could pass week 3's 80 kg (29 Dec 2026, review of 347). A lift with no earlier day has no % yet. */
+function plannedByPct(k, cls, at) {
+  const sc = strengthPct() && cls.startsWith('big') ? programScheme(k) : null, day = new Date(at).toDateString();
+  return !!sc && sc.hi === sc.lo && S.sessions.some(x => x.ex === k && x.kg > 0 && !x.demo && x.type !== 'W' && new Date(x.at).toDateString() !== day);
+}
 function nextLoadPlan(s, target) {
   const k = s.ex, cls = prog.liftClass(liftOf(k)), u = unit(), micro = !!S.profile.micro;
   if (!cls || !Number.isFinite(s.kg) || s.kg <= 0) return null;
   try {
-    const who = wlWho(), level = readyLevelNow(), gate = gateNow(Date.now(), level);
-    const state = todayAdjust(), ls = lifestage.lifeStage(S);
-    const adult = +S.profile.age >= 18 || S.profile.ageBand === '18+';
-    const mayRaise = gate?.exercise === true && gate.restricted === false && !state?.hold &&
-      !['recover','adjust','rest'].includes(level) && !lightWeek() && !bpUI.holding() &&
-      adult && !who.minor && !who.pregnant && !ls?.pregnant && !ls?.postpartum &&
-      !who.hold && !who.pain && !who.rehab && !who.beginner && !S.wl?.review &&
-      !JF.holds(S.jointFlags, k) &&
-      !personal.hurts(LIB, k, memory.returningAreas(S.profile));
-    const base = jointKg(k, Math.min(s.kg, adjustKg(k, s.kg, cls).kg));
-    const capKg = mayRaise && base >= s.kg ? adjustKg(k, s.kg + prog.stepKg(cls, u, micro), cls).kg : base;
-    return calibration(s, { target, cls, unit: u, micro, mayRaise, capKg });
+    const beginner = !!wlWho().beginner, item = liftOf(k), mayRaise = weightClear(k) && !plannedByPct(k, cls, s.at) && !personal.comingBack(S.profile, S.sessions) && !S.wl?.review && stayKg(k) == null && riseLeft(riseLog(k), s.at, beginner);
+    const base = jointKg(k, Math.min(s.kg, adjustKg(k, s.kg, cls).kg)), to = mayRaise && base >= s.kg ? riseTo(s.kg, { item, cls, unit: u, micro, beginner }) : null;
+    const capKg = to != null ? Math.max(base, Math.min(to, adjustKg(k, to, cls).kg)) : base; // today's reductions and their heaviest dumbbells
+    return calibration(s, { target, cls, unit: u, micro, mayRaise: to != null, capKg, item, beginner });
   } catch { return null; } // No escalation when context cannot be evaluated.
 }
+/** Would an easy answer to this set bring an offer to go up? Only then is it worth asking after a middle set. */
+function mayRise(s, target) { if (!s || s.type || !(s.kg > 0)) return false; const p = nextLoadPlan({ ...s, rir: 4 }, target); return !!p && p.offer > p.keep + 1e-8; }
 function selectedLoad(k) {
   const s = latestCalibration(k);
   if (!s?.nextLoad || S.prog?.override?.[k]?.at > s.at) return null;
@@ -9214,6 +9257,7 @@ function askNextLoad(s, target, update) {
   if (Math.abs(p.offer - p.keep) < .00001 || gateNow(Date.now(), readyLevelNow())?.exercise !== true) return;
   const d = document.createElement('dialog');
   if (typeof d.showModal !== 'function' || document.querySelector('#setLoadChoice')) return;
+  if (p.offer > p.keep) { noteRise(k, s.at); persist(); } // counts towards today's offers for this lift (js/set-coach.js riseLeft)
   d.id = 'setLoadChoice'; d.setAttribute('aria-labelledby', 'setLoadHeading');
   d.style.cssText = 'width:min(90vw,380px);margin:auto;padding:20px;color:#f4faf9;border-radius:20px;background:#112124;border:1px solid #506062';
   d.innerHTML = '<div class="stack"><b id="setLoadHeading">Next set only</b><p id="setLoadReason"></p>' +
@@ -9258,6 +9302,7 @@ function askNextLoad(s, target, update) {
 
 $('#rirSeg').onclick = e => {
   const b = e.target.closest('[data-rir]'), s = lastSet;
+  if (b && s?.build && s.ex === exKey && !s.demo) { s.rir = +b.dataset.rir; if (s.short) s.felt = s.rir; $$('#rirSeg button').forEach(x => x.classList.toggle('on', x === b)); return buildSet(s); } // a build-up set: hard means stay there
   if (!b || !s?.kg || s.ex !== exKey || s.demo || s.nextLoad || latestCalibration(exKey) !== s) return;
   s.rir = +b.dataset.rir; persist();
   $$('#rirSeg button').forEach(x => x.classList.toggle('on', x === b));
@@ -9275,31 +9320,31 @@ $('#rirSeg').onclick = e => {
 function feelWord(rir) { return { 4: 'easy', 2.5: 'good', 1: 'hard', 0: 'max' }[rir]; } // hoisted: the activity list uses it at startup
 function quickMode() { return (S.prefs?.logMode || 'quick') === 'quick'; } // hoisted: Today uses it while drawing at startup
 let ql = null, qlTimer = null;
+/** What a first weight from body weight goes by (js/startweight.js bodyKg). The higher numbers need the right plan AND a year or more on these lifts. */
+function bodyWho(target = 8) { // target is passed in: today's plan calls this too, so it must never read the plan
+  const p = S.profile || {}, goal = S.program && programById(S.program.id)?.goal;
+  return { sex: p.sexGiven === false ? null : p.sex, level: p.trainingAge, weightKg: p.weightKg, age: p.ageBand === 'under18' ? 17 : p.age, group: (p.liftYear === true && SW.GROUP[goal]) || 'member', target };
+}
 function qlStartKg(k) {
   const it = liftOf(k), cls = prog.liftClass(it), eq = it.equipment, newb = TG.isBeginner(S.profile);
   if (k === SW.SPLIT.id) return adjustKg(k, prog.roundLoad(SW.SPLIT.kg, cls, unit()), cls).kg; // 4 kg in each hand, or their heaviest pair if lighter
   if (k === FIRST_LIFTS.TWIST.id) return adjustKg(k, prog.roundLoad(FIRST_LIFTS.TWIST.kg, cls, unit()), cls).kg;
   if (newb && k === 'gobletSquat') return adjustKg(k, prog.roundLoad(FIRST_LIFTS.GOBLET_KG, cls, unit()), cls).kg; // one dumbbell in both hands, or their heaviest if lighter
   const kg = cls?.startsWith('big') ? (unit() === 'lb' ? prog.fromUnit(45, 'lb') : 20) : /Dumbbell/.test(eq) ? (newb ? 4 : 8) : /Kettlebell/.test(eq) ? 8 : 10;
+  const half = newb ? null : SW.pairKg(k, bodyWho(), unit()); // the bar is too heavy for them: half its number in each hand
+  if (half != null && half < kg) return adjustKg(k, prog.floorLoad(half, cls, unit()), cls).kg;
   return startEst(k)?.kg ?? adjustKg(k, prog.roundLoad(kg, cls, unit()), cls).kg; // today's reductions and their heaviest dumbbells apply to a first weight too
 }
 /** May this person's weights be raised? The same people nextLoadPlan never raises get no estimate either. Nor does
  *  someone returning after a break: the number they remember may be old [J]. */
-function mayEstimate(k) {
-  try {
-    const who = wlWho(), level = readyLevelNow(), gate = gateNow(Date.now(), level), state = todayAdjust(), ls = lifestage.lifeStage(S);
-    const adult = +S.profile.age >= 18 || S.profile.ageBand === '18+';
-    return gate?.exercise === true && gate.restricted === false && !state?.hold && !['recover', 'adjust', 'rest'].includes(level) &&
-      !lightWeek() && !bpUI.holding() && adult && !who.minor && !who.pregnant && !ls?.pregnant && !ls?.postpartum && !who.hold && !who.pain &&
-      !who.rehab && !who.beginner && S.profile.trainingAge !== 'returning' && !JF.holds(S.jointFlags, k) && !personal.hurts(LIB, k, memory.returningAreas(S.profile));
-  } catch { return false; } // cannot be checked: the light start
-}
+function mayEstimate(k) { try { return weightClear(k) && !wlWho().beginner && S.profile.trainingAge !== 'returning'; } catch { return false; } } // cannot be checked: the light start
 /** The first weight worked out from a known lift (js/startweight.js): { kg, from } or null = start light. */
 function startEst(k) {
-  if (!SW.FROM[k] || S.sessions.some(s => s.ex === k && s.kg > 0 && !s.demo && s.type !== 'W')) return null;
+  if ((!SW.FROM[k] && !SW.BEST.member.male.regular[k]) || S.sessions.some(s => s.ex === k && s.kg > 0 && !s.demo && s.type !== 'W')) return null;
   const O = S.prog?.override || {}, told = {};
-  for (const id of Object.keys(SW.SOURCES)) if (O[id]?.known) told[id] = O[id].set || { kg: O[id].kg, reps: programScheme(id)?.lo ?? 8, rir: 2 };
-  const e = SW.estimateStart(k, { item: LIB[k], allowed: mayEstimate(k), sex: S.profile.sexGiven === false ? null : S.profile.sex, told, sessions: S.sessions, target: programScheme(k)?.lo ?? 8, unit: unit(), micro: !!S.profile.micro, now: Date.now() });
+  for (const id of Object.keys(SW.PEERS)) if (O[id]?.known) told[id] = O[id].set || { kg: O[id].kg, reps: programScheme(id)?.lo ?? 8, rir: 2 };
+  const allowed = mayEstimate(k); if (!allowed) return null;
+  const e = SW.estimateStart(k, { item: LIB[k], allowed, sex: S.profile.sexGiven === false ? null : S.profile.sex, told, sessions: S.sessions, target: programScheme(k)?.lo ?? 8, unit: unit(), micro: !!S.profile.micro, now: Date.now() }) || SW.bodyStart(k, { item: LIB[k], allowed, unit: unit(), micro: !!S.profile.micro, scale: SW.knownScale(k, bodyWho(), { told, sessions: S.sessions, now: Date.now() }), ...bodyWho(programScheme(k)?.lo ?? 8) }); // a lift they know always comes first
   return e && { ...e, kg: Math.min(e.kg, adjustKg(k, e.kg, prog.liftClass(LIB[k])).kg) };
 }
 /** Where a first-time weight comes from: 'own' (they set it), 'from' (worked out from a lift they typed), 'est' (worked out), 'light' (start light), null (not a first time). */
@@ -9326,7 +9371,8 @@ function quickLog(k) {
   const o = S.prog?.override?.[k], kgToday = selectedLoad(k) ?? (last?.kg ? (o && o.at > last.at ? r?.kg : last.kg) : null);
   const target = sc?.lo ?? last?.target ?? r?.reps ?? 8;
   const hist = S.sessions.some(s => s.ex === k && s.kg > 0 && !s.demo);
-  ql = { k, cls, kg: cls ? jointKg(k, kgToday ?? r?.kg ?? qlStartKg(k)) : null, reps: last || (cls && !hist) ? target : r?.reps ?? bw?.reps ?? target, first: first && !S.prog?.override?.[k]?.known && !last, est: !last && startKind(k) === 'est' ? startEst(k).from : null, target };
+  const stay = stayKg(k), full = cls ? jointKg(k, kgToday ?? r?.kg ?? qlStartKg(k)) : null;
+  ql = { k, cls, kg: stay != null && full > stay ? stay : full, reps: last || (cls && !hist) ? target : r?.reps ?? bw?.reps ?? target, first: first && !S.prog?.override?.[k]?.known && !last, est: !last && stay == null && startKind(k) === 'est' ? startEst(k).from : null, target };
   $('#qlKgRow').hidden = !cls; $('#qlUnit').textContent = unit();
   qlDraw();
   const known = S.prog?.override?.[k]?.known && !hist;
@@ -9345,8 +9391,8 @@ function qlDraw() {
   // Plates for barbell lifts; warm-up sets before the first working set.
   const pl = ql.cls?.startsWith('big') ? prog.plates(ql.kg, unit()) : null;
   $('#qlPlates').hidden = !pl; $('#qlPlates').textContent = pl ? pl.text : '';
-  const wu = !ql.first && !done && ql.cls ? warm.warmupSets(LIB[ql.k], ql.kg, unit()) : [];
-  $('#qlWarm').hidden = !wu.length; $('#qlWarm').textContent = wu.length ? `Warm-up first: ${warm.warmupLine(wu, unit())}` : '';
+  const wu = done || !ql.cls ? [] : ql.est === 'body' ? SW.buildUp(ql.kg, { strong: startEst(ql.k)?.strong, reps: ql.target, cls: ql.cls, unit: unit(), micro: !!S.profile.micro }) : ql.first ? [] : warm.warmupSets(LIB[ql.k], ql.kg, unit());
+  $('#qlWarm').hidden = !wu.length; $('#qlWarm').textContent = wu.length ? `Warm-up first: ${ql.est === 'body' ? wu.map(x => `${prog.fmtW(x.kg, unit())} × ${x.reps}`).join(' · ') + '. If one feels hard, stay there.' : warm.warmupLine(wu, unit())}` : '';
 }
 $('#qlSwap').onclick = () => $('#swapBtn').click();
 $('#qlog').addEventListener('click', e => {
@@ -9361,11 +9407,11 @@ $('#qlReps').onchange = e => { if (ql) { const v = parseInt(e.target.value, 10);
 $('#qlFeel').addEventListener('click', e => {
   const b = e.target.closest('[data-qlog]'); if (!b || !ql) return;
   const rir = +b.dataset.qlog, k = ql.k, it = LIB[k];
-  S.sessions.push(lastSet = { ...activeStamp(), at: Date.now(), ex: k, name: it.name, reps: ql.reps, kg: ql.cls ? ql.kg : undefined, rir, manual: true, target: ql.target, planSets: plannedSets(k) });
+  S.sessions.push(lastSet = { ...activeStamp(), ...upMark(k), at: Date.now(), ex: k, name: it.name, reps: ql.reps, kg: ql.cls ? ql.kg : undefined, rir, manual: true, target: ql.target, planSets: plannedSets(k) });
   logProgramDay(k); persist(); setTimeout(() => syncNow?.(), 2000);
   try { bsUI.afterSet(); } catch (e) { console.warn('bioscan', e); }
   $$('#qlFeel button').forEach(x => x.classList.toggle('on', x === b)); setTimeout(() => $$('#qlFeel button').forEach(x => x.classList.remove('on')), 900);
-  let note;
+  let note; const later = !ql.first && ql.cls && rir >= 3.5 && setsToday(k) < plannedSets(k) && mayRise(lastSet, ql.target); // rule 1 (QK, 28 Dec 2026): any easy set, not only the first
   if (ql.first && ql.cls) {
     const active = ql;
     ql.reps = ql.target; ql.first = false;
@@ -9377,6 +9423,7 @@ $('#qlFeel').addEventListener('click', e => {
     });
   } else note = { 4: 'Felt easy. If the rest feel the same, the app adds weight next time.', 2.5: 'Right where it should be.', 1: 'Hard but done. Same weight next set.', 0: 'Nothing left. If the next one is the same, drop a little.' }[rir];
   if (ql.cls) ql.kg = jointKg(k, ql.kg); // a heavier set is logged as lifted; the next one is offered at the held weight
+  if (later) { const active = ql; askNextLoad(lastSet, ql.target, kg => { if (ql !== active) return; ql.kg = kg; qlDraw(); }); }
   $('#qlNote').textContent = `Logged ✓ ${note}`;
   $('#qlHint').textContent = '';
   const done = setsToday(k), of = plannedSets(k), item = (dayItems() || []).find(x => x[0] === k), rest = item?.[3] || 90;
@@ -9465,7 +9512,8 @@ function wlPlan(k) {
   // Bodyweight: last time's reps move the target up (personal.bwTarget), so it goes first. Lifts: the app's target for
   // today (r.reps, e.g. 9 after 8s last time) comes before the bottom of the range. Pre-filling the bottom meant a plain
   // tap on ✓ logged the same reps every week, so double progression never reached the top and the weight never went up.
-  return { sets: plannedSets(k), kg: cls ? (r?.kg ?? qlStartKg(k)) : null, reps: cls ? r?.reps ?? sc?.lo ?? 8 : bw?.reps ?? sc?.lo ?? 8, cls, held: !!r?.held, capKg: cls ? JF.heldKg(S.jointFlags, S.sessions, k) : null };
+  const stay = stayKg(k), kg = cls ? (r?.kg ?? qlStartKg(k)) : null; // a build-up set felt hard: today stays there
+  return { sets: plannedSets(k), kg: stay > 0 && kg > stay ? stay : kg, reps: cls ? r?.reps ?? sc?.lo ?? 8 : bw?.reps ?? sc?.lo ?? 8, cls, held: !!r?.held, capKg: cls ? JF.heldKg(S.jointFlags, S.sessions, k) : null };
 }
 let wlTapGuard = { key: '', t: 0 }; // see the ✓ handler: one tap, one set
 function wlFirstTime(k) { return !!prog.liftClass(liftOf(k)) && !S.sessions.some(s => s.ex === k && s.kg > 0 && !s.demo && new Date(s.at).toDateString() !== todayKey()); } // hoisted too
@@ -9512,7 +9560,7 @@ function wlWho() {
  * the working weight), on exercises without a weight, or when switched off (Warm-up set first: off).
  */
 function wlAutoWarm(k, plan) {
-  const A = (wl.auto ||= {}); if (A[k] != null || wl.review) return;
+  const A = (wl.auto ||= {}); if (wl.review || wlBuild(k, plan) || A[k] != null) return;
   A[k] = 0;
   if (S.prefs?.warmFirst === false || !plan.cls || !(plan.kg > 0) || startKind(k) === 'light') return;
   if (Object.values(wl.types?.[k] || {}).includes('W') || wl.warm?.[k] || S.sessions.some(x => x.ex === k && x.at >= WL.workoutSince(wl))) return;
@@ -9520,6 +9568,47 @@ function wlAutoWarm(k, plan) {
   const kg = prog.floorLoad(w.kg, plan.cls, u, !!S.profile.micro); if (!(kg > 0) || kg >= plan.kg) return;
   (wl.types ||= {})[k] = WL.insertRow(wl.types[k], 1, 'W'); wl.edit[k] = WL.insertRow(wl.edit[k], 1, { kg, reps: w.reps });
   wl.extra[k] = (wl.extra[k] || 0) + 1; A[k] = 1;
+}
+function wlDone(k) { return S.sessions.filter(x => x.ex === k && !x.demo && x.at >= WL.workoutSince(wl)); }
+/** Take out the build-up rows not done yet. Each carries its own step (b), so a row added or removed by hand is never mistaken for one. */
+function wlDropBuild(k) {
+  const did = wlDone(k).filter(x => x.type === 'W').length, w = Object.keys(wl.types?.[k] || {}).map(Number).filter(n => wl.types[k][n] === 'W').sort((a, b) => a - b);
+  for (const n of w.slice(did).reverse()) if (wl.edit[k]?.[n]?.b) { wl.types[k] = WL.removeRow(wl.types[k], n); wl.edit[k] = WL.removeRow(wl.edit[k], n); wl.extra[k] = (wl.extra[k] || 0) - 1; }
+}
+/**
+ * Build-up sets before a weight worked out from body weight: it is never the first thing they lift, even with warm-up sets
+ * switched off. Looked at on every draw: when that weight appears, changes or goes away before the first working set, the
+ * build-up sets still to do follow it. Returns true when this exercise has them (so no single warm-up is added as well).
+ */
+function wlBuild(k, plan) {
+  const F = (wl.buildFor ||= {}), was = F[k] ?? null, did = wlDone(k);
+  if (stayKg(k) != null || did.some(x => x.type !== 'W')) return was != null;
+  const est = plan.cls && plan.kg > 0 && startKind(k) === 'est' ? startEst(k) : null, want = est?.from === 'body' ? `${plan.kg}|${plan.reps}|${!!est.strong}` : null;
+  if (want === was) return was != null;
+  wlDropBuild(k); wlDropAutoWarm(k);
+  if (want == null) { delete F[k]; delete wl.auto[k]; if (wl.warm) delete wl.warm[k]; return false; }
+  const top = Math.max(0, ...did.map(x => +x.kg || 0)), steps = SW.buildUp(plan.kg, { strong: est.strong, reps: plan.reps, cls: plan.cls, unit: unit(), micro: !!S.profile.micro }).filter(x => x.kg > top + 0.01);
+  for (const x of steps.reverse()) { const at = did.length + 1; (wl.types ||= {})[k] = WL.insertRow(wl.types[k], at, 'W'); wl.edit[k] = WL.insertRow(wl.edit[k], at, { ...x, b: x.reps }); }
+  wl.extra[k] = (wl.extra[k] || 0) + steps.length; F[k] = want; (wl.auto ||= {})[k] = 2; (wl.warm ||= {})[k] = -1; // no second warm-up is suggested
+  return true;
+}
+/** A build-up set was done, answered or corrected (s.build: the reps it asked for), in the list or on camera. Too few reps counts as hard;
+ *  their own answer is kept (felt) and comes back if the reps are corrected. */
+function buildSet(s) {
+  if (!(s?.build > 0) || !wl || wl.review || wl.done) return;
+  if (s.reps < s.build) { if (!s.short) { s.short = true; if (s.rir != null) s.felt = s.rir; } s.rir = 0; }
+  else if (s.short) { s.rir = s.felt; delete s.short; delete s.felt; }
+  persist(); wlStay(s.ex);
+}
+/** Where today stays for this lift: the lightest build-up set that felt hard, always worked out from the sets themselves, so
+ *  correcting or undoing one never forgets another. None hard: the build-up sets still to do come back. */
+function wlStay(k) {
+  if (!wl || wl.review || wl.done) return;
+  const hard = wlDone(k).filter(x => x.type === 'W' && x.build > 0 && x.kg > 0 && x.rir != null && x.rir <= 1).map(x => x.kg), kg = hard.length ? Math.min(...hard) : null;
+  if (kg === stayKg(k)) return;
+  if (kg == null) { delete wl.stay[k]; if (wl.buildFor) delete wl.buildFor[k]; return persist(); }
+  (wl.stay ||= {})[k] = { kg };
+  wlDropBuild(k); persist(); toast(`Staying at ${prog.fmtW(kg, unit())} today.`);
 }
 /** Take the automatic warm-up row out again (switched off, or replaced by the heavier lift's ramp of warm-ups). */
 function wlDropAutoWarm(k) {
@@ -9788,7 +9877,9 @@ $('#wlList').addEventListener('click', e => {
     if (wlTapGuard.key === tapKey && Date.now() - wlTapGuard.t < 600) return;
     wlTapGuard = { key: tapKey, t: Date.now(), x: e.detail > 0 ? e.clientX : -99, y: e.detail > 0 ? e.clientY : -99 };
     if (at) { // undo
-      S.sessions = S.sessions.filter(s => !(s.ex === k && s.at === at)); persist(); setTimeout(() => syncNow?.(), 2000);
+      keepRise(S.sessions.find(s => s.ex === k && s.at === at)); S.sessions = S.sessions.filter(s => !(s.ex === k && s.at === at));
+      wlStay(k); // a build-up set ticked by mistake: the others decide
+      persist(); setTimeout(() => syncNow?.(), 2000);
       if (wl.feel === at) wl.feel = null; restAlert(0); RA.endRest(); renderWorkLog(); return toast(`Set ${row.dataset.wln} undone.`);
     }
     const v = wlRowVals(row), plan = wlPlan(k);
@@ -9797,7 +9888,8 @@ $('#wlList').addEventListener('click', e => {
     const ty = wl.types?.[k]?.[row.dataset.wln] || '';
     // last: this was the exercise's last working set and what it was asked to be ('near' = 0-1 reps left, 'reserve' =
     // 2 left). A flag for the record only: js/progression.js reads rir and type, as before.
-    const s = { ...activeStamp(), at: Date.now(), ex: k, name: LIB[k].name, reps: v.reps, kg: plan.cls ? v.kg : undefined, rir: ty === 'F' ? 0 : 2.5, manual: true, target: plan.reps, planSets: plannedSets(k), ...(ty ? { type: ty } : {}), ...(row.dataset.wllast && !ty ? { last: row.dataset.wllast } : {}) };
+    const step = ty === 'W' && plan.cls && v.kg > 0 ? wl.edit[k]?.[row.dataset.wln]?.b : null; // a build-up set and its reps: hard means stay there
+    const s = { ...activeStamp(), ...upMark(k), ...(step ? { build: step } : {}), at: Date.now(), ex: k, name: LIB[k].name, reps: v.reps, kg: plan.cls ? v.kg : undefined, rir: ty === 'F' ? 0 : 2.5, manual: true, target: plan.reps, planSets: plannedSets(k), ...(ty ? { type: ty } : {}), ...(row.dataset.wllast && !ty ? { last: row.dataset.wllast } : {}) };
     S.sessions.push(lastSet = s); logProgramDay(k); persist(); wl.justTicked = true; delete wlView.open[k]; setTimeout(() => syncNow?.(), 2000);
     if (ty !== 'W') delete wl.edit[k]?.[row.dataset.wln]; // a warm-up row keeps its own weight if the set is undone
     // Ask how it felt only where it matters: a lift's first set ever (sets the working weight) and the last
@@ -9806,7 +9898,8 @@ $('#wlList').addEventListener('click', e => {
     // Set 1 far from the plan (40 kg where QK planned 20): ask how it felt now, and the rest of today follows it.
     const farOff = s.type !== 'W' && WL.farOff(plan.kg, s.kg) && workToday(k) === 1;
     if (farOff) (wl.reset ||= {})[k] = s.at;
-    wl.feel = s.type !== 'W' && (firstEver || farOff || workToday(k) >= plan.sets) ? s.at : null;
+    buildSet(s);
+    wl.feel = (step && s.rir > 1) || (s.type !== 'W' && (firstEver || farOff || workToday(k) >= plan.sets || mayRise(s, plan.reps))) ? s.at : null; // 28 Dec 2026 (QK, rule 1): also when "Easy" would bring a heavier next set
     const planRest = (dayItems() || []).find(x => x[0] === k)?.[3] || 90, rest = s.type === 'W' ? 60 : RT.restFor(k, planRest, S.prefs); // a minute after a warm-up; the lifter's own rest if they set one (js/resttimer.js)
     const pb = BESTS.newBests(S.sessions, s)[0];
     if (pb) { const what = s.kg > 0 ? `${prog.fmtW(s.kg, unit())} × ${s.reps}` : `${s.reps} reps`; toast(`🏆 New best: ${what}. ${pb.label}.`); say(`New personal best! ${pb.label}.`, { priority: 'high' }); }
@@ -9822,9 +9915,10 @@ $('#wlList').addEventListener('click', e => {
   if (feel) {
     const row = feel.closest('.wl-row'), k = row.dataset.wlk, at = +row.dataset.wlat, s = S.sessions.find(x => x.ex === k && x.at === at); if (!s) return;
     const rir = +feel.dataset.wlfeel; s.rir = rir;
+    if (s.type === 'W') buildSet(s);
     const plan = wlPlan(k);
-    const eligible = !wl.review && plan.cls && (S.sessions.filter(x => x.ex === k && !x.demo && x.type !== 'W').length === 1 ||
-      wl.reset?.[k] === at) && s.kg > 0 && WL.forWorkout(S.sessions, wl).filter(x => x.ex === k && !x.demo && x.at >= WL.workoutSince(wl) && x.type !== 'W').length < plan.sets;
+    const eligible = !wl.review && plan.cls && s.type !== 'W' && (S.sessions.filter(x => x.ex === k && !x.demo && x.type !== 'W').length === 1 ||
+      wl.reset?.[k] === at || (rir >= 3.5 && mayRise(s, s.target ?? plan.reps))) && s.kg > 0 && WL.forWorkout(S.sessions, wl).filter(x => x.ex === k && !x.demo && x.at >= WL.workoutSince(wl) && x.type !== 'W').length < plan.sets;
     wl.feel = null; persist();
     if (eligible) {
       const active = wl;
@@ -9838,11 +9932,11 @@ $('#wlList').addEventListener('click', e => {
   if (del) {
     const row = del.closest('.wl-row'), k = row.dataset.wlk, n = +row.dataset.wln, total = document.querySelectorAll(`#wlList .wl-row[data-wlk="${k}"]`).length;
     if (total <= 1) return toast('An exercise keeps at least one set. Use Swap to change the exercise.');
-    const before = { types: { ...(wl.types?.[k] || {}) }, edit: { ...(wl.edit[k] || {}) }, extra: wl.extra[k] || 0, auto: wl.auto?.[k] };
+    const before = { types: { ...(wl.types?.[k] || {}) }, edit: { ...(wl.edit[k] || {}) }, extra: wl.extra[k] || 0, auto: wl.auto?.[k], build: wl.buildFor?.[k] };
     (wl.types ||= {})[k] = WL.removeRow(wl.types[k], n); wl.edit[k] = WL.removeRow(wl.edit[k], n); wl.extra[k] = before.extra - 1;
     if (n === 1 && wl.auto?.[k] === 1) wl.auto[k] = 0;
     persist(); renderWorkLog();
-    return toastAct(`Set ${n} removed.`, 'Undo', () => { wl.types[k] = before.types; wl.edit[k] = before.edit; wl.extra[k] = before.extra; if (before.auto != null) (wl.auto ||= {})[k] = before.auto; persist(); renderWorkLog(); });
+    return toastAct(`Set ${n} removed.`, 'Undo', () => { wl.types[k] = before.types; wl.edit[k] = before.edit; wl.extra[k] = before.extra; if (before.auto != null) (wl.auto ||= {})[k] = before.auto; if (wl.buildFor) { if (before.build != null) wl.buildFor[k] = before.build; else delete wl.buildFor[k]; } persist(); renderWorkLog(); });
   }
   const stl = t.closest('[data-wlstall]');
   if (stl) {
@@ -9875,7 +9969,7 @@ $('#wlList').addEventListener('click', e => {
   const wuNo = t.closest('[data-wlwarmno]'); if (wuNo) { (wl.warm ||= {})[wuNo.dataset.wlwarmno] = -1; return renderWorkLog(); }
   const nt = t.closest('[data-wlnote]'); if (nt) { wl.noteEdit = nt.dataset.wlnote; renderWorkLog(); const i = $(`[data-wlnotein="${nt.dataset.wlnote}"]`); i?.focus(); return; }
   const add = t.closest('[data-wladd]'); if (add) { wl.extra[add.dataset.wladd] = (wl.extra[add.dataset.wladd] || 0) + 1; return renderWorkLog(); }
-  const cam = t.closest('[data-wlcam]'); if (cam) { exKey = cam.dataset.wlcam; camFromWork = true; loadFromRow(exKey); return startLive({ mode: 'form', source: DEMO && window.__qkFormFeed ? 'demo' : 'camera' }); } // __qkFormFeed: scripted frames (browser tests, ?demo only)
+  const cam = t.closest('[data-wlcam]'); if (cam) { exKey = cam.dataset.wlcam; camFromWork = true; const wr = $(`#wlList .wl-row.wl-next.ty-W[data-wlk="${exKey}"] [data-wlf="kg"]`), wk = parseFloat(wr?.value); camWarm = wk > 0 ? { k: exKey, kg: prog.fromUnit(wk, unit()), build: wl?.edit?.[exKey]?.[wr.closest('.wl-row').dataset.wln]?.b || null } : null; loadFromRow(exKey); return startLive({ mode: 'form', source: DEMO && window.__qkFormFeed ? 'demo' : 'camera' }); } // __qkFormFeed: scripted frames (browser tests, ?demo only)
   const wuB = t.closest('[data-wlwu]');
   if (wuB) {
     if (wuB.dataset.wlwu === 'skip') { wl.warmSkip = true; persist(); return renderWorkLog(); }
@@ -9883,7 +9977,7 @@ $('#wlList').addEventListener('click', e => {
   }
   const tg = t.closest('[data-wltoggle]'); if (tg) { wlView.open[tg.dataset.wltoggle] = tg.getAttribute('aria-expanded') !== 'true'; return renderWorkLog(); }
   const mo = t.closest('[data-wlmore]'); if (mo) { wlView.more[mo.dataset.wlmore] = mo.getAttribute('aria-expanded') !== 'true'; return renderWorkLog(); }
-  const coach = t.closest('[data-wlcoach]'); if (coach) { camFromWork = true; return openSetup(coach.dataset.wlcoach); }
+  const coach = t.closest('[data-wlcoach]'); if (coach) { camFromWork = true; camWarm = null; return openSetup(coach.dataset.wlcoach); }
   const sw = t.closest('[data-wlswap]'); if (sw) { exKey = sw.dataset.wlswap; return $('#busyBtn').onclick(); }
   const anb = t.closest('[data-anat]'); if (anb) { const x = LIB[anb.dataset.anat]; return openAnat({ feature: 'gym', muscles: x?.muscles || [], exercise: x?.name }); }
   const hist = t.closest('[data-wlhist]'); if (hist) return showExHistory(hist.dataset.wlhist);
@@ -9919,14 +10013,15 @@ $('#wlList').addEventListener('change', e => {
   if (sel) {
     const row = sel.closest('.wl-row'), k = row.dataset.wlk, n = row.dataset.wln, at = +row.dataset.wlat || 0, nx = sel.value;
     if (nx === 'F' && !WL.lastSetRule(LIB[k], wlWho()).failureOk) { toast('To-failure sets are off for this exercise today.'); return renderWorkLog(); }
-    if (at) { const x = S.sessions.find(y => y.ex === k && y.at === at); if (x) { if (nx) x.type = nx; else delete x.type; if (nx === 'F') x.rir = 0; persist(); } }
+    if (at) { const x = S.sessions.find(y => y.ex === k && y.at === at); if (x) { if (nx) x.type = nx; else delete x.type; if (nx === 'F') x.rir = 0; persist(); wlStay(k); } }
     else { ((wl.types ||= {})[k] ||= {})[n] = nx; persist(); }
     toast(WL.SET_TYPE_NAME[nx]); return renderWorkLog();
   }
   const inp = e.target.closest('[data-wlf]'); if (!inp) return;
   const row = inp.closest('.wl-row'), k = row.dataset.wlk, n = row.dataset.wln, at = +row.dataset.wlat || 0, v = wlRowVals(row);
-  if (at) { const s = S.sessions.find(x => x.ex === k && x.at === at); if (s) { if (v.reps) s.reps = v.reps; if (v.kg !== undefined) s.kg = v.kg; s.editedAt = Date.now(); persist(); renderWorkLog(); setTimeout(() => syncNow?.(), 2000); } return; }
-  ((wl.edit[k] ||= {})[n] = { ...(v.kg !== undefined ? { kg: v.kg } : {}), ...(v.reps ? { reps: v.reps } : {}) });
+  if (at) { const s = S.sessions.find(x => x.ex === k && x.at === at); if (s) { keepRise(s); if (v.reps) s.reps = v.reps; if (v.kg !== undefined) s.kg = v.kg; s.editedAt = Date.now(); buildSet(s); persist(); renderWorkLog(); setTimeout(() => syncNow?.(), 2000); } return; }
+  const b = wl.edit[k]?.[n]?.b; // a build-up row stays one when its numbers are typed over
+  ((wl.edit[k] ||= {})[n] = { ...(b ? { b } : {}), ...(v.kg !== undefined ? { kg: v.kg } : {}), ...(v.reps ? { reps: v.reps } : {}) });
 });
 SUI.initStrength({ S: () => S, persist: () => persist(), unit: () => unit(), lib: LIB, toUnit: prog.toUnit, fromUnit: prog.fromUnit, fmtW: prog.fmtW, openSheet: h => openSheet(h), closeSheet: () => closeSheet(), toast: m => toast(m),
   labels: () => { const d = dayItems() || [], l = SS.labels(d); return Object.fromEntries(d.map((x, i) => [x[0], l[i]])); } });
@@ -10349,7 +10444,7 @@ function flowPlan(f, goal) {
   const r = FL.resolve(f), play = FL.playDays(f), names = Object.fromEntries(athletes.SPORTS.map(s => [s.id, s.name]));
   if (r.route === 'hybrid') {
     const tooMuch = f.days > 3 && f.days + play.length > 6, fits = Math.max(3, 6 - play.length); let cfg;
-    const made = FL.raceConfig(f, { total: f.days, gender: S.profile.gender, today: isoToday(), now: Date.now() + (goal ? 864e5 : 0), names, level: S.profile.trainingAge === 'starting' ? 'beginner' : S.profile.trainingAge === 'returning' ? 'returning' : 'prepared' });
+    const made = FL.raceConfig(f, { total: f.days, gender: S.profile.gender, today: isoToday(), now: Date.now() + (goal ? 864e5 : 0), names, trainingAge: S.profile.trainingAge || null, ...runBase(), level: S.profile.trainingAge === 'starting' ? 'beginner' : S.profile.trainingAge === 'returning' ? 'returning' : 'prepared' });
     if (goal || !S.hybrid) cfg = made;
     else { cfg = structuredClone(S.hybrid); cfg.prefs = { ...(cfg.prefs || { v: 1 }), fixed: made.prefs.fixed }; // the running plan and its week number stay
       if (FL.has(f, 'gym') && cfg.side?.kind === 'gym') { if (cfg.run.days + (cfg.side.days || 0) >= 6 && cfg.run.days > 2) cfg.run.days--; cfg.side.days = Math.min(4, (cfg.side.days || 0) + 1); }
@@ -10358,7 +10453,7 @@ function flowPlan(f, goal) {
     return { r, cfg, tooMuch: tooMuch || !w?.ok, fits: tooMuch ? fits : Math.max(3, f.days - 1), name: f.sport === 'hyrox' ? 'HYROX' : 'Running', line: FL.raceLine(cfg, HYB.weekNo(cfg)),
       week: nextSeven(goal ? 1 : 0).map(d => ({ day: WEEK_LABEL(d), what: hyWhat(w?.days?.find(x => x.dow === HYB.toMon0(d.getDay()))?.items || []) })) };
   }
-  const id = goal ? homeProgramFor(f.place, r.goal) || recommendProgram({ goal: r.goal, equipment: f.place, days: f.days, minutes: null, experience: S.profile.trainingAge || null, injuries: injuriesOf(S.profile) }, { lib: LIB }).best?.id || pickProgram(r.goal, true) : S.program?.id;
+  const id = goal ? homeProgramFor(f.place, r.goal, S.profile.trainingAge) || recommendProgram({ goal: r.goal, equipment: f.place, days: f.days, minutes: null, experience: S.profile.trainingAge || null, injuries: injuriesOf(S.profile) }, { lib: LIB }).best?.id || pickProgram(r.goal, true, pickOpts(f.days)) : S.program?.id;
   const p = id && programById(id), nd = p ? (freq.canAdapt(p) ? freq.clampDays(f.days) : p.days) : f.days, fit = FL.fitTraining(nd, play, goal ? defaultDays(nd) : S.plan?.days || []);
   const v = p && (freq.canAdapt(p) ? daysView(p, nd) : p); let gi = 0;
   return { r, id, nd, adapt: p && freq.canAdapt(p), days: fit.days, tooMuch: fit.tooMuch, fits: fit.fits, name: goal ? FL.mainLabel(f.main) : p?.name || '', line: '',
@@ -10377,7 +10472,7 @@ function flowApply(f, { goal = false } = {}) {
   rawMemo.key = null; persist(); renderPrograms(); renderToday(); try { renderFood(); } catch {}
   toast(goal ? `${x.name}: your new week starts tomorrow.` : 'Your week is updated.');
 }
-FW.initFlow({ today: () => isoToday(), openSheet: h => openSheet(h), closeSheet: () => closeSheet(), go: id => tab(id),
+FW.initFlow({ today: () => isoToday(), halfFirst: goal => halfFirst(goal, runBase()), openSheet: h => openSheet(h), closeSheet: () => closeSheet(), go: id => tab(id),
   sports: () => athletes.SPORTS.filter(s => !['hyrox', 'marathon'].includes(s.id) && s.id !== S.athlete?.sport), pain: area => flowPain(area),
   stopHtml: (level, hits) => { const a = flagAdvice(level); return `<div class="alert ${level}"><b>${esc(a.title)}</b><span>${esc(a.text)}</span>${level === 'emergency' && a.number ? `<span class="emergency-num">${a.number}</span><span class="small">${esc(a.numberNote || '')}</span>` : ''}${hits.map(h => `<span class="small">• ${esc(h.q)}${h.why ? ' ' + esc(h.why) : ''}</span>`).join('')}</div>`; },
   current: () => flowNow(), week: () => { const f = flowNow(); try { return flowPlan(f, false).week; } catch { return []; } }, preview: f => flowPlan(f, !S.program && !S.hybrid || f.main !== flowNow().main || f.sport !== flowNow().sport), apply: flowApply, laterGoal: () => S.profile.goalLater || null,

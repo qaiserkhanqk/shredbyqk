@@ -75,6 +75,15 @@ let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(
       check('HYROX: one 12-week plan, three football days fixed, eating for fat loss', s.hybrid.run.goal === 'hyrox' && s.hybrid.run.planWeeks === 12 && s.hybrid.prefs.fixed.length === 3 && s.profile.dietGoal === 'lose', JSON.stringify([s.hybrid, s.profile.dietGoal]));
       check('HYROX: a football day is not called a rest day', /Football today/.test(await text('#todayCard')), await text('#todayCard'));
     }),
+    () => person('marathon, distance not known', 390, async ({ p, t, text, S, health, use }) => { // 29 Dec 2026 (QK): half first
+      await t('#obAreas [data-main=sport]', '[data-fsport=running]', '[data-frun=half]');
+      check('running: a half marathon asks for a race date, with no note', !!(await p.$('#obRaceBox [data-fdate]')) && !(await p.$('#obRaceBox [data-halffirst]')));
+      await t('[data-frun=marathon]'); check('marathon: says a half comes first, and asks for no marathon date', /Half marathon first/.test(await text('#obRaceBox')) && !(await p.$('#obRaceBox [data-fdate]')), await text('#obRaceBox'));
+      check('marathon: nothing runs off the side of the screen', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
+      await t('#obRaceNext', '[data-faddgo]', '#obDaysN [data-daysn="4"]', '#obTrainNext'); await health(); check('marathon: the plan says it too', /Half marathon first/.test(await text('#obPlan')), await text('#obPlan'));
+      await use(); const s = await S(); check('marathon: a half marathon plan is saved', s.hybrid?.run?.goal === 'half' && s.hybrid.run.halfFirst === true && !s.hybrid.race, JSON.stringify(s.hybrid));
+    }),
   ];
   const lane = async () => { while (jobs.length) await jobs.shift()(); }; await Promise.all([lane(), lane()]);
   check('no page errors', !errs.length, errs.join(' | ')); await b.close();

@@ -11,7 +11,7 @@
 //    A change that followed a cue is not proof the cue caused it: the record says "followed", not "caused".
 //
 // Pure: no DOM, storage or clock reads. Tested by tests/set-coach.test.mjs (Q04, Q05). Every number is [J].
-import { liftClass, stepKg, roundLoad, floorLoad, fmtW } from './progression.js';
+import { liftClass, stepKg, roundLoad, floorLoad, nextUp, fmtW } from './progression.js';
 
 export const COACH_VERSION = 'set-coach-1';
 export const SHALLOWER_DEG = 10; // [J] "shallower" only beyond this, never on one rep
@@ -123,14 +123,31 @@ export function betweenSets({ target, done, evidence = [], discomfort = false, i
  *  answer can never change a set already begun. startedSets: how many sets of this exercise have begun. */
 export const acceptReply = (reply, { startedSets = 0 } = {}) => Number.isInteger(reply?.beforeSet) && startedSets < reply.beforeSet;
 
-// Calibration is a proposal for the next set only. The 5% and one-step ceilings are
-// conservative product choices, not a clinical rule. Missing permission never allows a rise.
-// [J] PROPOSED rule, pending QK review (QK Studio brief §06, kit patch 03, ported 20 Dec 2026): an increase is capped at
-// the smaller of one equipment increment and 5%, checked after rounding. No 10% or 25% minimum is ever forced.
+// Calibration is a proposal for the next set only. Its ceilings are product choices, not a clinical rule. Missing
+// permission never allows a rise.
+// [J] APPROVED by QK, 28 Dec 2026 ("yes, build it with all four rules"). It replaces the 5% cap of 20 Dec 2026, which was
+// waiting for their review and in practice never raised 8, 20 or 40 kg:
+//  1. After any working set that felt easy, with all the reps done: about 10% more, or one plate or dumbbell if that is bigger.
+//  2. At most twice for one lift in a workout (an offer counts, taken or not). Kept per day, so undo, the quick log or a
+//     second workout cannot start the count again.
+//  3. A beginner: one dumbbell up, once for one lift in one workout, never above 25%. No other equipment.
+//  4. Pain, holds, rehab, pregnancy and under 18 still block it, and nothing changes until the member taps Accept.
+// Warm-up and build-up sets never count: they are meant to feel easy. A build-up that felt hard ends rises for that lift today.
 // Every stricter existing rule still applies first: capKg comes from the app's own gates (age, pain, restrictions,
 // recovery, rehab, light week, joint flags), and an unclear context gives no rise.
 const positive = n => Number.isFinite(n) && n > 0;
-export function calibration(s, { target, cls, unit = 'kg', micro = false, mayRaise = false, capKg } = {}) {
+export const RISE = Object.freeze({ share: 0.1, max: 2, beginnerMax: 1, beginnerCap: 0.25 }); // [J] QK, 28 Dec 2026
+/** The heavier weight that may be offered, or null: about 10%, or one step on this equipment when that is bigger. */
+export function riseTo(kg, { item = null, cls, unit = 'kg', micro = false, beginner = false } = {}) {
+  if (!positive(kg)) return null;
+  const o = { item, cls, unit, micro }; let to = nextUp(kg, o);
+  if (beginner) return /Dumbbell/.test(item?.equipment || '') && (to - kg) / kg <= RISE.beginnerCap + 1e-9 ? to : null;
+  for (let n = nextUp(to, o); n <= kg * (1 + RISE.share) + 1e-9; n = nextUp(to, o)) to = n;
+  return to;
+}
+/** May this set bring an offer? offers: when today's offers for this lift were made (the time of the set each came from). Its own does not count against it. */
+export const riseLeft = (offers = [], at = null, beginner = false) => offers.filter(x => x !== at).length < (beginner ? RISE.beginnerMax : RISE.max);
+export function calibration(s, { target, cls, unit = 'kg', micro = false, mayRaise = false, capKg, item = null, beginner = false } = {}) {
   if (!s || s.demo || s.guided || s.type || s.past || !positive(s.kg) ||
       !Number.isSafeInteger(s.reps) || s.reps < 1 || !Number.isSafeInteger(target) || target < 1 ||
       ![0,1,1.5,2.5,3.5,4,6].includes(s.rir) || !['big-lower','big-upper','mid','small'].includes(cls) ||
@@ -139,13 +156,15 @@ export function calibration(s, { target, cls, unit = 'kg', micro = false, mayRai
   const clean = s.manual === true || (s.good === s.reps && !s.unsure && !s.edited && !s.editedAt);
   const up = mayRaise === true && clean && s.rir >= 3.5 && s.reps >= target &&
     !s.pain && !s.discomfort && (s.vl == null || (Number.isFinite(s.vl) && s.vl >= 0 && s.vl < .30));
-  const limit = up ? Math.min(capKg, s.kg * 1.05, s.kg + stepKg(cls, unit, micro)) : keep;
+  const to = up ? Math.min(capKg, riseTo(s.kg, { item, cls, unit, micro, beginner }) ?? keep) : keep;
+  if (up && to > keep + 1e-8) return { keep, offer: to, limit: to, cls, unit, micro, target };
+  const limit = keep;
   // The 'Good' button is qualitative. It never triggers an increase.
   const raw = s.kg * (30 + s.reps + Math.min(s.rir, 4)) / (30 + target + 2);
   const proposal = raw < keep ? roundLoad(raw, cls, unit, micro) :
     floorLoad(Math.min(limit, raw), cls, unit, micro);
   // Both rounding helpers enforce a minimum plate. It can exceed the allowed ceiling.
-  const offer = proposal > limit + 1e-8 || (!up && raw >= keep) ? keep : proposal;
+  const offer = proposal > limit + 1e-8 || raw >= keep ? keep : proposal;
   return { keep, offer, limit, cls, unit, micro, target };
 }
 

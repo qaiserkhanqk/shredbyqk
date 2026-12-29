@@ -77,7 +77,10 @@ export function watchUpdates({ nav = globalThis.navigator, win = globalThis, doc
   sw.addEventListener('message', e => { if (e.data?.type === 'shred-updated') offer(reload); });
   return sw.register(url).then(reg => {
     waiting(reg);
-    reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') waiting(reg); }); });
+    // 29 Dec 2026: opening the page can start the download before this line runs; 'updatefound' has then already fired,
+    // so the download under way is followed too. Without it the new build was neither applied nor offered.
+    const seen = new Set(), follow = w => { if (!w || seen.has(w)) return; seen.add(w); w.addEventListener('statechange', () => { if (w.state === 'installed') waiting(reg); }); };
+    follow(reg.installing); reg.addEventListener('updatefound', () => follow(reg.installing));
     doc?.addEventListener('visibilitychange', () => { if (!doc.hidden && Date.now() - lastCheck > 30 * 60e3) { lastCheck = Date.now(); reg.update().catch(() => {}); } });
     return reg;
   }).catch(() => null);

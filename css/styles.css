@@ -1084,6 +1084,8 @@ button.row.food-hit { padding: 11px 0; }
 .know-row { display: grid; grid-template-columns: 1fr 76px 14px 64px; gap: 6px; align-items: center; font-size: .88rem; }
 .know-row .field { margin: 0; }
 .know-row input { padding: 8px; }
+.know-year { display: grid; gap: 8px; font-size: .88rem; }
+.know-year .seg button { min-height: 44px; }
 
 /* Simple Today */
 .cam-line { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 0 0; border: 0; background: none; color: var(--muted); font: 600 .85rem var(--f-body); cursor: pointer; text-align: left; }

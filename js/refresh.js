@@ -8,6 +8,7 @@
 //    clean form → one more set on the main lifts.
 //  - Exercises the lifter swapped out are never brought back.
 // Pure functions, unit tested.
+import { liftClass } from './progression.js';
 
 /** Similar exercises for a swap, best first. */
 export function alternatives(id, lib, { avoid = [], exclude = [], n = 6 } = {}) {
@@ -40,8 +41,30 @@ export function repsFor(reps, phase) {
   const m = /^(\d+)(?:-(\d+))?$/.exec(String(reps)); if (!m) return reps;
   const lo = +m[1], hi = +(m[2] || m[1]);
   if (phase === 'volume') return lo === hi ? String(Math.min(lo + 3, 12)) : `${lo + 2}-${Math.min(hi + 3, 20)}`;
-  return lo === hi ? String(Math.max(lo - 2, 2)) : `${Math.max(lo - 2, 3)}-${Math.max(hi - 4, lo)}`;
+  if (lo === hi) return String(Math.max(lo - 2, 2));
+  const a = Math.max(lo - 2, 3), b = Math.max(hi - 4, lo); return a === b ? String(a) : `${a}-${b}`; // '3', not '3-3' (28 Dec 2026)
 }
+
+// Snatches, cleans and jerks stay at low reps every month: tired reps teach poor positions (technique first, then load:
+// NSCA position statement, PMID 36952649; at most 24 reps a lift for power, ACSM 2026, PMID 41843416). Before 28 Dec 2026
+// a volume month turned doubles into sets of five. Pulls and squats (js/library.js calls them big-lower) still move. [J]
+const FAST_LIFT = /^y(Power|Hang|Split|Muscle)?(Clean|Snatch|Jerk)|^yCleanAndJerk|^yHangPowerClean|^yPushPress|^ySplitJerk|^dbSnatch|^dbHangPowerClean/;
+const NOT_FAST = /Pull|Deadlift|Shrug|Balance|Squat/;
+export const isFastLift = id => FAST_LIFT.test(id) && !NOT_FAST.test(id);
+
+// What a slot may turn into (28 Dec 2026, after an outside review of months 2 to 4). Before this a light back extension
+// could come back as a barbell deadlift, a leg curl as sprint starts, easy cycling as court ghosting and rear-delt work as
+// front raises. A swap now keeps the slot's job: no heavier class of lift, no drill, the same end of the shoulder, holds
+// for holds, and a power clean stays a power clean [J].
+const DRILLS = new Set(['flySprint', 'accelSprint', 'decelDrill', 'runSprints', 'run_hillSprints', 'condRSA', 'condSIT', 'turn505', 'courtBursts', 'yProwlerSprint', 'cutDrill', 'lateralShuffle', 'ghosting', 'sprawl', 'heelFlicks', 'jumpSquat']);
+const REAR = /rearDelt|facePull/i, big = x => (liftClass(x) || '').startsWith('big'), power = id => /Power/.test(id);
+export function sameJob(from, to, lib) {
+  const a = lib[from], b = lib[to]; if (!a || !b) return false;
+  return isFastLift(from) === isFastLift(to) && (!isFastLift(from) || power(from) === power(to)) && (big(a) || !big(b)) && (DRILLS.has(from) || !DRILLS.has(to)) && REAR.test(from) === REAR.test(to) && (to !== 'frontRaise') /* side raises stay side raises */
+    && (!liftClass(a) || !!liftClass(b)) && (b.equipment !== 'Band' || a.equipment === 'Band') && isHold(a) === isHold(b) && (!isFastLift(from) || FAMILY.every(f => f.test(from) === f.test(to)));
+}
+const FAMILY = [/Jerk/, /Snatch/, /Clean/], isHold = x => !!x.hold || /Hold$/.test(x.id);
+const EASY_KINDS = ['aerobic', 'walk'];
 
 const KEEP_MAIN = ['Powerlifting', 'Olympic lifting', 'Gains'];
 // Race stations and run sessions are the sport itself: they keep their place, only reps and volume move.
@@ -67,7 +90,9 @@ export function nextBlock(def, cur, { lib, avoid = [], compliance = 1, clean = 1
     // Main lifts stay so progress on them shows month to month; accessories rotate, at most ROTATE a day and a
     // different few each month (QK, 2026-12-05: moderate variation, not a whole new programme). Favourites
     // (`keep`), HYROX stations and runs never rotate. Strength sports keep their first lift (as before).
-    const movable = (it, ii) => !keep.includes(it[0]) && !FIXED_KINDS.includes(lib[(base.items[ii] || it)[0]]?.kind);
+    // An easy cardio or walking day stays easy, and a beginner learns the same Olympic lifts every month.
+    const learning = id => def.level === 'Beginner' && lib[id]?.kind === 'olympic';
+    const movable = (it, ii) => !EASY_KINDS.includes(day.kind) && !learning((base.items[ii] || it)[0]) && !keep.includes(it[0]) && !FIXED_KINDS.includes(lib[(base.items[ii] || it)[0]]?.kind);
     const isMain = (it, ii) => ii < MAIN_SLOTS && (lib[it[0]]?.kind || 'gym') === 'gym';
     let acc = day.items.map((it, ii) => ii).filter(ii => movable(day.items[ii], ii) && !isMain(day.items[ii], ii) && !(keepMain && ii === 0));
     if (!acc.length) acc = day.items.map((it, ii) => ii).filter(ii => movable(day.items[ii], ii) && !(keepMain && ii === 0)); // a day of main lifts only
@@ -78,7 +103,7 @@ export function nextBlock(def, cur, { lib, avoid = [], compliance = 1, clean = 1
       let id = it[0];
       if (pick.has(ii)) {
         // Rotate through the original exercise and its close alternatives, never repeating last month's.
-        const pool = [orig[0], ...alternatives(orig[0], lib, { avoid, n: 4 })].filter(x => !avoid.includes(x) && lib[x]);
+        const pool = [orig[0], ...alternatives(orig[0], lib, { avoid, n: 12 })].filter(x => !avoid.includes(x) && lib[x] && (x === orig[0] || sameJob(orig[0], x, lib)));
         const next = pool.find(x => x !== it[0] && !used.has(x)) || it[0];
         if (next !== id) { changes.push({ from: id, to: next, day: day.name }); used.delete(id); used.add(next); id = next; }
       }
@@ -87,7 +112,9 @@ export function nextBlock(def, cur, { lib, avoid = [], compliance = 1, clean = 1
       // Single-session items (a run, a timed piece) keep one set; volume moves on the set-based work.
       if (volume === 'less' && !main && sets > 2) sets -= 1;
       if (volume === 'more' && main && sets > 1 && sets < 10) sets += 1;
-      return [id, sets, repsFor(orig[2], phase), orig[3], orig[4] || (orig[5] ? '' : undefined), orig[5]].filter((x, k) => k < 4 || x !== undefined);
+      // A plan whose first month is a one-off (10×10): from `after.block` on, no more than `after.maxSets` a lift.
+      if (def.after && block >= def.after.block) sets = Math.min(sets, def.after.maxSets);
+      return [id, sets, isFastLift(orig[0]) || (phase === 'strength' && lib[id] && !liftClass(lib[id])) /* no weight to add, so fewer reps would only be easier */ ? orig[2] : repsFor(orig[2], phase), orig[3], orig[4] || (orig[5] ? '' : undefined), orig[5]].filter((x, k) => k < 4 || x !== undefined);
     });
     return { ...day, items };
   });

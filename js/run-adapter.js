@@ -4,6 +4,8 @@
 //   { type: 'easy'|'long'|'interval'|'threshold'|'steady'|'sprint'|'hyrox', title, km, hard, detail }
 // so js/hybrid.js never needs to know which running engine is underneath. Pure, unit tested (tests/hybrid.test.mjs).
 import * as R from './running.js';
+import { lifeStage } from './lifestage.js';
+import { painAreas } from './train-guard.js';
 
 export const RUN_GOALS = Object.freeze([
   { id: 'general', name: 'General running', sub: 'Run regularly, build a base', plan: 'base' },
@@ -108,7 +110,39 @@ export function raceTiming(goal, raceDate, today, { planWeeks = planLength(goal)
   return { planWeeks, weeksToGo: w, baseWeeks: Math.max(0, w - planWeeks), skipWeeks: Math.max(0, planWeeks - w) };
 }
 export const RACES = Object.freeze(['hyrox', 'k5', 'k10', 'half', 'marathon']);
-export const planLength = goal => (RACES.includes(goal) ? R.TEMPLATES[goal]?.weeks || null : null);
+/** planLevel ('beginner' | 'intermediate' | 'advanced') is saved only on plans made since 28 Dec 2026; without one the length is as before. */
+export const planLength = (goal, planLevel = null) => (RACES.includes(goal) ? (goal === 'marathon' ? R.MARATHON_LEVELS : goal === 'hyrox' ? R.HYROX_LEVELS : {})[planLevel]?.weeks || R.TEMPLATES[goal]?.weeks || null : null);
+/**
+ * Which marathon or HYROX plan suits someone. Training age says how long they have trained, not how much they run, so the
+ * advanced marathon plan needs a known 60 km a week (its own entry line); advanced HYROX needs 5 runs a week and, when the
+ * weekly distance is known, 25 km. [J]
+ */
+export function planLevelFor(goal, { trainingAge = null, runs = 3, weeklyKm = null } = {}) {
+  if (goal !== 'marathon' && goal !== 'hyrox') return null;
+  if (trainingAge === 'starting' || trainingAge === 'returning') return 'beginner';
+  if (trainingAge !== 'advanced') return null; // the plan everyone had before is the intermediate one
+  if (goal === 'marathon') return weeklyKm >= 60 && runs >= 5 ? 'advanced' : null;
+  return runs >= 5 && !(weeklyKm < 25 && weeklyKm != null) ? 'advanced' : null;
+}
+/**
+ * Half marathon first (QK, 29 Dec 2026): when the plan's own 10% rule cannot bring the longest run to a marathon long run in
+ * time (shortLong, js/running.js), the half is offered instead. Judged on the runner's distance with the beginner plan,
+ * so a level picked too high never refuses someone who could do it. A distance not known counts as low, as the plan does.
+ * Plans already running are never changed by this.
+ */
+export const halfFirst = (goal, { weeklyKm = null, longest30Km = null, days = 4 } = {}) => goal === 'marathon' && !!R.plan('marathon', { level: 'beginner', days: Math.max(3, days || 4), weeklyKm, longest30Km }).shortLong;
+export const HALF_FIRST_WHY = 'Your longest run cannot safely get long enough for a marathon yet.';
+export const HALF_FIRST_LINE = 'Half marathon first: a marathon needs longer runs. Already run a lot? Pick Marathon on the Running page.';
+const BIG3_LINE = " Then McGill's Big Three on a mat: curl-up 2 × 6 slow holds, side plank 2 × 20 s each side, bird dog 2 × 6 each side.";
+/** Core work after up to two easy runs a week, away from the long and hard runs, which stay fresh. Left out for anyone
+ *  pregnant or after a birth, in rehab, or with a sore or injured area: their gym days carry the version that suits them. [J] */
+function withRunCore(w, o) {
+  const S = o.S; if (!S?.profile || S.rehab?.active) return w;
+  let ls = null; try { if (painAreas(S).length) return w; ls = lifeStage(S); } catch { return w; } // cannot tell: leave it out
+  if (ls?.pregnant || ls?.postpartum) return w;
+  let left = 2;
+  return { ...w, sessions: w.sessions.map(s => (s.type === 'easy' && left-- > 0 ? { ...s, core: true, detail: `${s.detail}${BIG3_LINE}` } : s)) };
+}
 
 // A race too close for the whole plan starts part-way in, but nobody has run those earlier weeks. So the easy and long
 // runs stay no longer than the plan's own run for the week the person is really in (js/running.js: no run far past the
@@ -120,15 +154,21 @@ function capSkipped(w, goal, o) {
     const f = t => String(t).split(`${s.km} km`).join(`${max} km`); return { ...s, km: max, title: f(s.title), detail: f(s.detail) }; };
   return { ...w, sessions: w.sessions.map(cut) };
 }
-export function runWeek(goal, o = {}) { const w = runWeekOf(goal, o); return o.v2 ? capSkipped(w, goal, o) : w; }
+export function runWeek(goal, o = {}) { const w = runWeekOf(goal, o); if (!o.v2) return w; const c = capSkipped(w, goal, o); return RACES.includes(goal) ? withRunCore(c, o) : c; }
 function runWeekOf(goal, o = {}) {
   const g = runGoal(goal), days = Math.max(1, Math.min(6, Math.round(o.days) || 3)), week = Math.max(1, o.week || 1);
   const done = (w, engine) => { const f = fitRuns(w.sessions.map(norm), days, o); return { kind: w.kind || 'build', weeks: w.weeks || null, sessions: f.sessions, fit: { requested: days, before: w.sessions.length, removed: f.removed, added: f.added, converted: f.converted }, engine }; };
   // HYROX, one plan (27 Dec 2026, QK approved): the 12-week run-and-stations plan in js/running.js, for plans made since.
   if (goal === 'hyrox' && o.v2) {
-    const pl = R.plan('hyrox', { days: Math.max(3, Math.min(5, days)), division: o.division, vdot: o.vdot || null, weeklyKm: o.weeklyKm ?? o.S?.run?.plan?.weeklyKm, longest30Km: o.longest30Km ?? o.S?.run?.plan?.longestKm, slower: !!o.slower });
+    const pl = R.plan('hyrox', { days: Math.max(3, Math.min(5, days)), division: o.division, vdot: o.vdot || null, weeklyKm: o.weeklyKm ?? o.S?.run?.plan?.weeklyKm, longest30Km: o.longest30Km ?? o.S?.run?.plan?.longestKm, slower: !!o.slower, ...(o.planLevel ? { level: o.planLevel } : {}) });
     const w = pl.weeks[Math.min(pl.weeks.length, week) - 1];
     return done({ kind: w.kind, weeks: pl.weeks.length, sessions: w.sessions.map(norm) }, 'hyrox12');
+  }
+  // Marathon with a level (28 Dec 2026): that level's own plan and length.
+  if (goal === 'marathon' && o.v2 && o.planLevel) {
+    const s = o.S?.run?.plan || {}, pl = R.plan('marathon', { days: Math.max(3, Math.min(6, days)), level: o.planLevel, vdot: o.vdot || null, weeklyKm: o.weeklyKm ?? s.weeklyKm, longest30Km: o.longest30Km ?? s.longestKm, slower: !!(o.slower ?? s.slower) });
+    const w = pl.weeks[Math.min(pl.weeks.length, week) - 1];
+    return done({ kind: w.kind, weeks: pl.weeks.length, sessions: w.sessions.map(norm) }, 'marathonLevel');
   }
   if (typeof R.runningWeek === 'function' && o.S && goal !== 'speed') { // the stateful engine in js/running.js
     // Keep the runner's saved baseline (weekly km, longest recent run, gentler pacing, level) when the plan is rebuilt for

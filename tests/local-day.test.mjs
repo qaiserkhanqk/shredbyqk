@@ -95,6 +95,7 @@ for (const f of ['rehab-imaging-ui.js', 'rehab-report-intake.js']) check(`${f}: 
 /* ---------- nothing member-facing still reads "now" as a UTC day ---------- */
 { // What may still use a UTC key, and why. Everything else in js/ must not build a day key from the clock in UTC.
   const ALLOWED = {
+    'bloods.js': 'the day of an older typed result, read back from its stored noon, and the days one moment can be on earth: never "today"',
   // 26 Dec 2026 (Longevity brief): both read once and are sums on a day key, never on the clock.
   'lg-history.js': 'checks that a saved day key is a real date', 'lg-month.js': 'the Monday of the week a day key falls in',
     'assess.js': 'clinician CSV export of saved pairs', 'calibrate.js': 'food-photo calibration CSV (owner tool)', 'squad.js': 'coach squad CSV', 'coach-squad.js': 'coach squad CSV file name',

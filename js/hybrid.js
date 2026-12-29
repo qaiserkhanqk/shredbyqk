@@ -427,7 +427,7 @@ export function hybridWeek(cfg = {}) {
   const explicit = !!cfg.prefs, P = weekPrefs(cfg.prefs || {}), priority = cfg.priority || 'balanced', week = Math.max(1, cfg.week || 1);
   const side = cfg.side || { kind: 'gym', goal: 'general', days: 2 };
   const ph = cfg.run?.v2 ? planPhase(cfg.run, week) : { goal: cfg.run?.goal || 'general', week, phase: null };
-  const rw = runWeek(ph.goal, { days: cfg.run?.days || 3, week: ph.week, v2: !!cfg.run?.v2, skipWeeks: ph.phase === 'plan' ? cfg.run.skipWeeks || 0 : 0, division: cfg.run?.division, level: cfg.run?.level, intensity: cfg.run?.intensity, vdot: cfg.vdot, weeklyKm: cfg.weeklyKm, longest30Km: cfg.longest30Km, slower: cfg.slower, S: cfg.S });
+  const rw = runWeek(ph.goal, { days: cfg.run?.days || 3, week: ph.week, v2: !!cfg.run?.v2, skipWeeks: ph.phase === 'plan' ? cfg.run.skipWeeks || 0 : 0, division: cfg.run?.division, level: cfg.run?.level, planLevel: cfg.run?.planLevel, intensity: cfg.run?.intensity, vdot: cfg.vdot, weeklyKm: cfg.weeklyKm, longest30Km: cfg.longest30Km, slower: cfg.slower, S: cfg.S });
   const taper = rw.kind === 'taper', deload = !taper && (rw.kind === 'easy week' || week % RULES.DELOAD_EVERY === 0);
   const runs = rw.sessions.filter(s => s.type !== 'stations').map(s => ({ ...s, kind: 'run', legs: null, key: s.hard || s.type === 'long' }));
   const stations = rw.sessions.filter(s => s.type === 'stations').map(stationSession);

@@ -29,7 +29,7 @@ const st = () => { const h = beauty(X.S).hair; h.scalp ||= {}; h.scalp.scans ||=
 export const scannerOn = () => !!readProtoFlags().scalpScanner;
 
 /* ---------- This phone's picture storage ---------- */
-const db = () => new Promise((res, rej) => { const r = indexedDB.open('shred_scalp', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const db = () => new Promise((res, rej) => { const r = indexedDB.open('shred_scalp', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos'); r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); /* let go when a restore or "Delete all my data" needs the store */ res(r.result); }; r.onerror = () => rej(r.error); });
 const tx = async (mode, fn) => { const d = await db(); try { return await new Promise((res, rej) => { const t = d.transaction('photos', mode), out = fn(t.objectStore('photos')); t.oncomplete = () => res(out?.result); t.onerror = () => rej(t.error); }); } finally { d.close(); } };
 const put = (id, blob) => tx('readwrite', s => s.put(blob, id));
 const get = id => tx('readonly', s => s.get(id));

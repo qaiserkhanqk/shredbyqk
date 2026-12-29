@@ -19,24 +19,27 @@ const inline = f => code(f).replace(/^import .*;$/gm, '').replace(/^export /gm,'
     await p.setContent('<!doctype html><body></body>');
     await p.addScriptTag({ content: `
       const prog=(()=>{${inline('progression')}
-        return { stepKg,roundLoad,floorLoad,fmtW,toUnit,fromUnit,liftClass };
+        return { stepKg,roundLoad,floorLoad,nextUp,fmtW,toUnit,fromUnit,liftClass };
       })();
-      const { calibration, resolveCalibration, readCalibration, choiceKey } = (({ stepKg,roundLoad,floorLoad,fmtW,liftClass })=>{
+      // 28 Dec 2026 (QK: "yes, build it with all four rules"): an easy set may go up about 10%, so Accept is 110 kg here, not 105.
+      const { calibration, resolveCalibration, readCalibration, choiceKey, riseTo, riseLeft } = (({ stepKg,roundLoad,floorLoad,nextUp,fmtW,liftClass })=>{
         ${inline('set-coach')}
-        return { calibration, resolveCalibration, readCalibration, choiceKey };
+        return { calibration, resolveCalibration, readCalibration, choiceKey, riseTo, riseLeft };
       })(prog);
-      const todayKey=()=>new Date().toDateString(), unit=()=>'kg', LIB={squat:{ name:'Squat',equipment:'Barbell',pattern:'squat' }};
+      const painNow=()=>[], todayKey=()=>new Date().toDateString(), unit=()=>'kg', LIB={squat:{ name:'Squat',equipment:'Barbell',pattern:'squat' }};
       const S={profile:{age:30},sessions:[]}, wlWho=()=>({}), readyLevelNow=()=>window.recover?'recover':'go';
       const gateNow=()=>({exercise:!window.recover,restricted:!!window.recover}), todayAdjust=()=>null;
-      const lifestage={lifeStage:()=>({})}, lightWeek=()=>false, bpUI={holding:()=>false}, personal={hurts:()=>false};
+      const lifestage={lifeStage:()=>({})}, lightWeek=()=>false, bpUI={holding:()=>false}, personal={hurts:()=>false,comingBack:()=>false};
       const memory={returningAreas:()=>[]}, adjustKg=(k,kg)=>({kg}),persist=()=>{},toast=()=>{};
       const JF={holds:()=>window.held!=null,heldKg:()=>window.held??null};
       ${jointKg}
       const SW={SPLIT:{id:'split'}}, FIRST_LIFTS={TWIST:{id:'twist'}};
       ${liftOf}
+      // 29 Dec 2026 (review of 347): a weight planned as a % of the max, and a sport plan's deload week, bring no offer.
+      const strengthPct=()=>window.pct??null, programScheme=()=>window.scheme, activeProgram=()=>({athlete:!!window.sport}), athleteSeason=()=>({pos:{deload:!!window.deload}});
       ${helpers}
       window.begin = () => {
-        window.recover=false;
+        window.recover=false; S.prog=null; // a fresh day each time: offers are counted per lift per day (28 Dec 2026)
         const s={kg:100,reps:8,rir:4,manual:true,at:Date.now(),ex:'squat'};
         S.sessions=[s]; askNextLoad(s,8,()=>{});
       };
@@ -54,8 +57,18 @@ const inline = f => code(f).replace(/^import .*;$/gm, '').replace(/^export /gm,'
     await start(); await p.evaluate(()=>{window.recover=true;}); await tap('accept'); await check(100);
     await start(); await tap('edit'); await p.fill('input','125'); await tap('save');
     assert.equal(await p.evaluate(()=>window.value()),100); await p.fill('input','102.5'); await tap('save'); await check(102.5);
-    await start(); await tap('accept'); await check(105); await p.evaluate(()=>window.restore()); await check(105);
+    await start(); await tap('accept'); await check(110); await p.evaluate(()=>window.restore()); await check(110);
     await p.evaluate(()=>{window.recover=true;}); await check(100);
+    // 29 Dec 2026: planned % weeks and a sport plan's deload week (both checks are in the real nextLoadPlan).
+    const offers = o => p.evaluate(o => { window.recover = false; S.prog = null; Object.assign(window, { pct: null, scheme: undefined, sport: false, deload: false }, o);
+      const s = { kg: 100, reps: 8, rir: 4, manual: true, at: Date.now(), ex: 'squat' }; S.sessions = [...(o.before ? [{ ...s, at: s.at - 7 * 864e5 }] : []), s];
+      const n = nextLoadPlan(s, 8), r = n.offer > n.keep; Object.assign(window, { pct: null, scheme: undefined, sport: false, deload: false }); return r; }, o);
+    assert.equal(await offers({ before: true }), true, 'an ordinary plan still offers');
+    assert.equal(await offers({ before: true, pct: .75, scheme: { lo: 4, hi: 4, sets: 5 } }), false, 'planned %: no offer');
+    assert.equal(await offers({ pct: .75, scheme: { lo: 4, hi: 4, sets: 5 } }), true, 'the first day on a lift has no % yet');
+    assert.equal(await offers({ before: true, pct: .75, scheme: { lo: 6, hi: 8, sets: 3 } }), true, 'a rep range is not planned by %');
+    assert.equal(await offers({ sport: true, deload: true }), false, 'sport plan deload week: no offer');
+    assert.equal(await offers({ sport: true }), true, 'sport plan, other weeks');
     // A joint that hurt: no offer to go heavier, and the weight stays.
     await p.evaluate(()=>{window.held=100;window.begin();}); await p.waitForTimeout(300);
     assert.equal(await p.locator('dialog').count(),0); assert.equal(await p.evaluate(()=>window.value()),100);

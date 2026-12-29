@@ -13,6 +13,7 @@
 import * as B from './bloods.js';
 import { pendingEntries, savedDraft } from './bloodimport.js';
 import { safetyAlertsFor } from './bloodsplan.js';
+import { saveBloods } from './blood-guard.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -20,7 +21,7 @@ const shown = e => { const s = B.shown(e); return `${e.q ? e.q + ' ' : ''}${s.va
 
 /** What the banner holds, as data (also used by tests). */
 export function alertModel(S, { now = Date.now() } = {}) {
-  const log = S?.longevity?.bloods || [], draft = savedDraft(S);
+  const log = S?.longevity?.bloods || [], draft = savedDraft(S); B.ensureResultIds(log);
   const alerts = safetyAlertsFor(S, now, draft ? pendingEntries(draft, now, { profileName: S?.profile?.name || '' }) : []);
   return { urgent: alerts.filter(a => a.kind === 'urgent'), verify: alerts.filter(a => a.kind === 'verify'), history: alerts.filter(a => a.kind === 'history'), conflicts: B.conflictsIn(log), draft: !!draft };
 }
@@ -40,7 +41,7 @@ export function alertsHTML(S, { now = Date.now(), where = '', values = true } = 
     const mk = B.marker(c.id), d = day(c.entries[0].at);
     return `<div class="alert assess ba-item" data-ba="conflict" data-ba-id="${esc(c.id)}"><b>Two different ${esc(mk.name)} values${values ? ` for ${esc(d)}` : ''}</b>
       <span class="small">Two different values are saved for the same sample, so neither is used in your trends, scores or plan. Choose the one printed on your report.</span>
-      ${values ? `<span class="row ba-choices" style="gap:8px;flex-wrap:wrap">${c.entries.map((e, i) => `<button type="button" class="ghost" data-bakeep="${esc(c.key)}" data-bai="${i}">Keep ${esc(shown(e))}</button>`).join('')}<button type="button" class="linkbtn" data-batwo="${esc(c.key)}">Both are right: two separate blood draws</button></span>` : ''}</div>`;
+      ${values ? `<span class="row ba-choices" style="gap:8px;flex-wrap:wrap">${c.entries.map((e, i) => `<button type="button" class="ghost" data-bakeep="${esc(c.key)}" data-bai="${i}" data-baid="${esc(e.resultId)}" data-bashown="${esc(c.entries.map(x => x.resultId).join(' '))}">Keep ${esc(shown(e))}</button>`).join('')}<button type="button" class="linkbtn" data-batwo="${esc(c.key)}">Both are right: two separate blood draws</button></span>` : ''}</div>`;
   }).join('');
   return `<div class="ba-alerts stack" data-ba="alerts" aria-label="Blood results that need your attention">${urgent}${verify}${conflicts}${history}${open}</div>`;
 }
@@ -55,8 +56,9 @@ export function installAlerts(ctx) {
     const go = e.target.closest?.('[data-bago]'); if (go) { ctx.tab(go.dataset.bago); return; }
     const kp = e.target.closest?.('[data-bakeep]'), two = e.target.closest?.('[data-batwo]'); if (!kp && !two) return;
     const S = ctx.S(), lg = (S.longevity ||= {}), log = lg.bloods || [], key = (kp || two).dataset[kp ? 'bakeep' : 'batwo'], c = B.conflictsIn(log).find(x => x.key === key); if (!c) return;
-    if (kp) { const e2 = c.entries[+kp.dataset.bai]; if (!e2) return; const t = Date.now(); lg.bloods = log.map(x => (c.entries.includes(x) && x !== e2 ? { ...x, superseded: t, supersededWhy: 'conflict-resolved' } : x)); ctx.toast(`${B.marker(c.id).name}: kept ${shown(e2)}. The other value is kept as history.`); }
-    else { lg.bloods = B.splitConflict(log, c, Date.now()); ctx.toast('Saved as two separate blood draws.'); }
-    ctx.persist(); ctx.repaint();
+    const after = () => { ctx.persist(); ctx.repaint(); };
+    // By its own id, never its place in the list: another window may have added a value since this was drawn.
+    if (kp) { const e2 = c.entries.find(x => x.resultId === kp.dataset.baid); if (!e2) return ctx.repaint(); const t = Date.now(), on = (kp.dataset.bashown || '').split(' '), ids = c.entries.map(x => x.resultId); saveBloods(S, () => { S.longevity.bloods = S.longevity.bloods.map(x => (B.isLive(x) && ids.includes(x.resultId) && x.resultId !== e2.resultId ? { ...x, superseded: t, supersededWhy: 'conflict-resolved' } : x)); }, { named: on, cancel: () => ctx.repaint(), done: () => { ctx.toast(`${B.marker(c.id).name}: kept ${shown(e2)}. The other value is kept as history.`); after(); } }); }
+    else saveBloods(S, () => { const xs = S.longevity.bloods, c2 = B.conflictsIn(xs).find(x => x.key === key); S.longevity.bloods = B.splitConflict(xs, c2, Date.now()); }, { cancel: () => ctx.repaint(), done: () => { ctx.toast('Saved as two separate blood draws.'); after(); } });
   });
 }

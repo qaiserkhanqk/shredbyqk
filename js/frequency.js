@@ -12,7 +12,10 @@ import { dayMinutes } from './warmup.js';
 
 /** Programs whose sessions can be re-packed. Circuits, sport, HYROX, plyometric and specialist blocks
  *  keep their own days because moving their pieces would break how they work. */
-export const FLEX = ['gainsEngine', 'powerPump', 'hypertrophyLab', 'platformPrep', 'strengthBuilder', 'massMonster', 'elitePhysique', 'gluteLab', 'dumbbellDen', 'bandStrong', 'bodyBuild', 'bandBuild'];
+export const FLEX = ['gainsEngine', 'powerPump', 'hypertrophyLab', 'platformPrep', 'strengthBuilder', 'massMonster', 'elitePhysique', 'gluteLab', 'dumbbellDen', 'bandStrong', 'bodyBuild', 'bandBuild',
+  // 28 Dec 2026 (js/goalplans.js). The other new plans keep their own days: re-packing put a deadlift the day after a
+  // squat, gave a beginner lifting on days in a row, or made a three-day week over 100 minutes a session.
+  'leanUpperLower', 'bodyweightHard'];
 export const DAY_CHOICES = [3, 4, 5, 6];
 export const MIN_DAYS = 3, MAX_DAYS = 6;
 /** Full-body circuit programs: every session trains the whole body, so more or fewer days a week simply

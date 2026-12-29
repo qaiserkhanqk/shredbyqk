@@ -6,9 +6,11 @@ import * as R from './bloodreport.js';
 import { launchFlag } from './launch-flags.js'; // sampleDateFix (Longevity roadmap, 25 Dec 2026; off by default)
 import { correctCollectionDate } from './bloods-stage.js';
 import * as DS from './doctor-summary.js'; // one page across all samples, to take to a doctor (build 2, 23 Dec 2026)
+import { saveBloods, urgentIn, namesHTML } from './blood-guard.js';
 
 let sum = null; // { conditions: bool } while the one-page summary is open
 let dateErr = ''; // the last refusal from "Wrong sample date?", shown under its box
+let delUrgent = []; // the urgent results the delete question names
 let C = null, openKey = null, share = null, del = null; // share: { key, who } while the recipient preview is open
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -40,7 +42,7 @@ export function reportsHTML() {
   return `<div class="card stack" id="brCard"><b>Your reports</b>
     ${m ? `${R.reportHTML(m)}
       ${share && share.key === m.key ? shareHTML(m) : `<div class="row br-actions" style="gap:10px;flex-wrap:wrap"><button type="button" class="cta" data-brpdf="${esc(m.key)}">Download the PDF</button><button type="button" class="ghost" data-brshare="${esc(m.key)}">Share a detailed copy…</button><button type="button" class="linkbtn" data-brclose>Back to the list</button></div>
-        ${del === m.key ? `<div class="br-del stack" id="brDel" role="alertdialog" aria-label="Delete this sample"><p class="small" style="margin:0"><b>Delete the sample of ${esc(day(m.head.date))}?</b> All ${m.rows.length} result${m.rows.length === 1 ? '' : 's'} of it are removed from this app, from your trends and from every view. Your other samples stay. This cannot be undone here.</p>
+        ${del === m.key ? `<div class="br-del stack" id="brDel" role="alertdialog" aria-label="Delete this sample"><p class="small" style="margin:0"><b>Delete the sample of ${esc(day(m.head.date))}?</b> All ${m.rows.length} result${m.rows.length === 1 ? '' : 's'} of it are removed from this app, from your trends and from every view. Your other samples stay. This cannot be undone here.</p>${namesHTML(delUrgent = urgentIn(S, e => R.keyOf(e) === m.key))}
           <p class="small muted" style="margin:0">A PDF you already downloaded or sent is not changed: the app cannot take a copy back.</p>
           <div class="row" style="gap:10px"><button type="button" class="cta danger" data-brdelgo="${esc(m.key)}">Delete ${m.rows.length} result${m.rows.length === 1 ? '' : 's'}</button><button type="button" class="linkbtn" data-brdelx>Keep it</button></div></div>`
           : `<button type="button" class="linkbtn del" data-brdel="${esc(m.key)}">Delete this sample…</button>`}${launchFlag('sampleDateFix') ? dateFixHTML(m) : ''}`}`
@@ -96,15 +98,15 @@ export function onClick(e) {
     if (!launchFlag('sampleDateFix')) return true;
     const to = $('#brDateNew')?.value || '', from = R.collections(S.longevity?.bloods || []).find(c => c.key === dgo.dataset.brdatego);
     if (from && to === from.date) { dateErr = 'That is the date already saved for this sample.'; C.rerender(); return true; }
-    const r = correctCollectionDate(S, dgo.dataset.brdatego, to, Date.now());
-    if (!r.ok) { dateErr = r.error || 'That date could not be saved.'; C.rerender(); $('#brDateNew')?.focus(); return true; }
+    saveBloods(S, () => correctCollectionDate(S, dgo.dataset.brdatego, to, Date.now()), { done: r => {
+    if (!r.ok) { dateErr = r.error || 'That date could not be saved.'; C.rerender(); $('#brDateNew')?.focus(); return; }
     dateErr = ''; openKey = r.to; share = null; del = null; C.persist(); C.onSaved?.(); C.rerender();
-    C.toast(`Sample moved to ${day(to)} (${r.moved} result${r.moved === 1 ? '' : 's'}). The earlier date is kept as history.`); return true;
+    C.toast(`Sample moved to ${day(to)} (${r.moved} result${r.moved === 1 ? '' : 's'}). The earlier date is kept as history.`); } }); return true;
   }
   const dl = hit('[data-brdel]'); if (dl) { del = dl.dataset.brdel; C.rerender(); $('#brDel')?.scrollIntoView({ block: 'center' }); return true; }
   if (hit('[data-brdelx]')) { del = null; C.rerender(); return true; }
   const dg = hit('[data-brdelgo]');
-  if (dg) { const r = R.deleteCollection(S, dg.dataset.brdelgo, { now: Date.now() }); del = null; if (r.ok) { openKey = null; share = null; C.persist(); C.onSaved?.(); C.rerender(); C.toast(`Deleted ${r.removed} result${r.removed === 1 ? '' : 's'} of ${day(r.date)}. Copies you already downloaded or sent are not changed.`); } return true; }
+  if (dg) { saveBloods(S, () => R.deleteCollection(S, dg.dataset.brdelgo, { now: Date.now() }), { named: delUrgent.map(e => e.resultId), done: r => { del = null; if (r.ok) { openKey = null; share = null; C.persist(); C.onSaved?.(); C.rerender(); C.toast(`Deleted ${r.removed} result${r.removed === 1 ? '' : 's'} of ${day(r.date)}. Copies you already downloaded or sent are not changed.`); } } }); return true; }
   const rm = hit('[data-brotherrm]'); if (rm) { const xs = S.longevity?.otherRows || []; xs.splice(+rm.dataset.brotherrm, 1); C.persist(); C.rerender(); return true; }
   return false;
 }

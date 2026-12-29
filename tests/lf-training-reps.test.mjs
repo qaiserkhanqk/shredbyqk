@@ -23,11 +23,14 @@ function page({ sessions = [], exKey = 'hipThrust', lastSet = null } = {}) {
   const ctx = { $, $$: s => (s === '#rirSeg button' ? rir : []), S: { profile: { age: 30 }, sessions, prog: {} }, exKey, lastSet, wasRight: null, LIB, prog, saves: 0, unit: () => 'kg', inPlan: () => true, dayItems: () => [], personal: { bwTarget: () => null },
     programScheme: () => null, lightWeek: () => false, isYouth: () => false, TG: { isBeginner: () => false }, setsToday: () => 0, warm: { warmupSets: () => [], warmupLine: () => '' }, acc: {}, console, Date };
   ctx.persist = () => { ctx.saves++; }; ctx.rxFor = k => prog.nextFor(LIB[k], ctx.S.sessions, { unit: 'kg' });
+  ctx.todayKey = () => new Date().toDateString();
   ctx.mayAdd = () => false; // 28 Dec 2026: the bigger dumbbell step is tested in beginnerstart and beginner-starts-ui
   ctx.liftOf = k => LIB[k]; // 28 Dec 2026: only the split squat differs (tested in joint-hold-weight)
   ctx.jointKg = (k, kg) => kg; // 27 Dec 2026: no joint pain on this page (the hold has its own test, joint-hold-weight)
   // let → var, so the test can read them from the page's context
-  const code = [line('const rxLine = r =>'), cut('let curRx = null', "$('#rxEdit').onclick"), cut('function showNext(', '// Lines for the weekly message'), cut('function fixReps(d)', "let restLeft = 120"), line('function loadFromRow(')].join('\n').replace(/^let curRx = null, curRxFor = null;/m, 'var curRx = null, curRxFor = null;').replace(/^let loadFor/m, 'var loadFor').replace(/^const (loadNow|rxNow)/gm, 'var $1');
+  // 28 Dec 2026: a corrected set also passes through buildSet and keepRise (js/app.js), so the app's own two come along
+  const code = [line('const rxLine = r =>'), cut('let curRx = null', "$('#rxEdit').onclick"), cut('function showNext(', '// Lines for the weekly message'), cut('function fixReps(d)', "let restLeft = 120"), line('function loadFromRow('),
+    cut('function buildSet(s)', 'function wlStay('), cut('function risesToday()', 'function upMark(')].join('\n').replace(/^let curRx = null, curRxFor = null;/m, 'var curRx = null, curRxFor = null;').replace(/^let loadFor/m, 'var loadFor').replace(/^const (loadNow|rxNow)/gm, 'var $1');
   runInNewContext(code, ctx); ctx.dom = dom; ctx.rir = rir; ctx.txt = txt; ctx.arc = arc; return ctx;
 }
 const now = new Date(); now.setHours(12, 0, 0, 0); const T = now.getTime(), DAY = 864e5;

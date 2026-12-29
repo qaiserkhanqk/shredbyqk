@@ -9,6 +9,9 @@ import { readReport } from './bloodread.js';
 import { pdfLines } from './pdftext.js';
 import { looksGenetic, GENETIC_TEXT, GENETIC_NEXT } from './blood-upload-guard.js';
 import { coverage, coverageLine } from './bloods-coverage.js';
+import { saveBloods, waitingUrgent } from './blood-guard.js';
+import * as I from './bloodimport.js';
+import { alertsHTML } from './bloodalerts-ui.js';
 
 // The tests that can be typed in at sign-up (the common ones); hormones are added on the Bloods page. Not a list to ask for.
 export const SIGNUP_MARKERS = Object.freeze(['hb', 'ferritin', 'vitd', 'b12', 'hba1c', 'glucose', 'chol', 'ldl', 'hdl', 'tg', 'hscrp', 'tsh', 'alt', 'creat', 'egfr']);
@@ -37,12 +40,26 @@ function testsHTML() {
     <p class="small" style="margin:6px 0 0">No. You do not need a blood test to use the app.</p>
     <p class="muted small" style="margin:4px 0 0">If your clinician has asked for tests, the Bloods page has a short "What should I bring?" checklist.</p></details>`;
 }
+/** An urgent value read or typed here is kept as an unfinished report at once (30 Dec 2026): the same warning shows here, on Home
+ *  and on Blood results, and the save step asks before it is dropped, whatever she does next. */
+function park(d) {
+  const S = X.S(), aside = new Set(I.setAside(d, S.profile?.name || '').map(x => x.ci));
+  if (aside.size < d.collections.length && d.members) { d.collections = d.collections.filter((c, ci) => !aside.has(ci)); for (const c of d.collections) delete c.member; delete d.members; } // a family report: only her own pages wait
+  if (!waitingUrgent(S, d).length) return;
+  for (const c of d.collections) { c.signup = true; dated(c); }
+  saveBloods(S, () => { const cur = I.savedDraft(S); I.keepDraft(S, cur ? { ...cur, ...(d.members ? { members: [...(cur.members || []), ...d.members] } : {}), collections: [...cur.collections, ...d.collections] } : d); I.savedDraft(S); }); X.persist();
+}
+/** Sign-up saves everything under one day: what waits follows it. */
+const dated = c => { if (day) Object.assign(c, { date: day, dateWhy: '', key: `${day}|${c.time || ''}` }); };
+function redate() { const S = X.S(), d = I.savedDraft(S); if (!d?.collections.some(c => c.signup)) return; for (const c of d.collections) if (c.signup) dated(c); saveBloods(S, () => I.keepDraft(S, d)); X.persist(); }
+/** The sign-up part of the unfinished report has been answered: the rest of it stays. */
+function unpark(S) { const d = I.savedDraft(S), rest = (d?.collections || []).filter(c => !c.signup); if (d && rest.length < d.collections.length) I.keepDraft(S, rest.length ? { ...d, collections: rest } : null); }
 export function render() {
   const t = $('#obBloodsTests'); if (t) t.innerHTML = open ? '' : testsHTML();
   const el = $('#obBloodsBody'); if (!el) return;
   if (!open) { el.innerHTML = ''; return; }
   const n = keep.size;
-  el.innerHTML = `<div class="stack ob-bloods-up" id="obBloodsUp" style="gap:10px">
+  el.innerHTML = `<div class="stack ob-bloods-up" id="obBloodsUp" style="gap:10px">${alertsHTML(X.S(), { where: 'bloods' })}
     ${canScan() ? '<button type="button" class="ghost" data-obb="scan">Photo of the report</button>' : ''}
     <label class="ghost file-btn">Choose a PDF<input type="file" id="obbPdf" accept="application/pdf,.pdf" hidden></label>
     <details class="lg-add-fold" id="obbTypeFold"><summary>Type a result</summary><div class="lg-add">
@@ -71,6 +88,7 @@ async function fromLines(lines, { name = '', pages = 0, textPages = null } = {})
   const r = readReport(lines || []);
   if (r.rejected === 'genetic') { note = `${GENETIC_TEXT} ${GENETIC_NEXT}`; return render(); }
   if (r.date?.date && !day) day = r.date.date;
+  park(I.draftFrom(lines || [], { now: Date.now(), source: 'signup', sex: X.S().profile?.sex }));
   // The coverage line uses real counts only: what can be checked, what needs help, pages that could not be read.
   const cov = coverage({ ready: r.found.length, help: r.unreadable.length + (r.needUnit?.length || 0), pagesUnread: textPages == null ? 0 : Math.max(0, pages - textPages) });
   setFound(r.found, cov.total || cov.pagesUnread ? `${coverageLine(cov)}.${r.unreadable.length ? ` Type these in: ${r.unreadable.slice(0, 6).join(', ')}.` : ''}` : 'Couldn\'t read any results. Try a sharper photo, or type them.');
@@ -78,7 +96,7 @@ async function fromLines(lines, { name = '', pages = 0, textPages = null } = {})
 async function onChange(e) {
   if (e.target.id === 'obbId') { $('#obbUnit').innerHTML = B.marker(e.target.value).units.map(u => `<option>${esc(u)}</option>`).join(''); return; }
   if (e.target.id === 'obbMine') { mine = e.target.checked; render(); return; }
-  if (e.target.id === 'obbDate') { day = e.target.value; render(); return; }
+  if (e.target.id === 'obbDate') { day = e.target.value; redate(); render(); return; }
   if (e.target.matches('[data-obbkeep]')) { const i = +e.target.dataset.obbkeep; e.target.checked ? keep.add(i) : keep.delete(i); render(); return; }
   if (e.target.id === 'obbPdf' && e.target.files?.[0]) {
     { const big = tooBig(e.target.files[0], 'pdf'); if (big) { note = big; return render(); } } // 23 Dec 2026 (js/import-guard.js)
@@ -110,17 +128,18 @@ async function onClick(e) {
     $('#obbErr').hidden = r.ok; $('#obbErr').textContent = r.error || ''; if (!r.ok) return;
     // Typed by the person: already confirmed.
     const i = found.length; found.push({ id, name: B.marker(id).name, value: $('#obbVal').value, unit: $('#obbUnit').value, entry: { ...r.entry, via: 'typed' } });
-    keep.add(i); day ||= B.dayKey(Date.now()); note = `${B.marker(id).name} added.`; render(); return;
+    keep.add(i); day ||= B.dayKey(Date.now()); { const d = I.emptyDraft({ now: Date.now(), source: 'signup', date: day }); I.addRow(d, 0, { id, value: $('#obbVal').value, unit: $('#obbUnit').value }); park(d); } note = `${B.marker(id).name} added.`; render(); return;
   }
   if (b.dataset.obb === 'save') {
     const at = day ? new Date(day + 'T12:00').getTime() : null; if (!at || !keep.size) return;
     if (fromReport() && !mine) { note = 'Tick that this report is yours first.'; return render(); }
     if (B.futureDay(at)) { note = B.FUTURE_DATE; return render(); } // 26 Dec 2026 (audit T08)
-    const S = X.S(), lg = (S.longevity ||= {});
-    const xs = found.filter((_, i) => keep.has(i)).map(f => ({ via: 'report', ...f.entry, at })); // via: typed or read from the report (18 Dec 2026, L1)
-    const mg = B.mergeResults(lg.bloods || [], xs); lg.bloods = mg.log;
+    const S = X.S(); S.longevity ||= {};
+    const xs = found.filter((_, i) => keep.has(i)).map(f => ({ via: 'report', ...f.entry, at, drawDate: day })); // via: typed or read from the report (18 Dec 2026, L1)
+    saveBloods(S, () => {
+    const lg = S.longevity, mg = B.mergeResults(lg.bloods || [], xs); lg.bloods = mg.log;
     (lg.reports ||= []).push({ at, savedAt: Date.now(), n: xs.length, added: mg.added, signup: true }); lg.lastReportAt = Date.now();
-    lg.signup = { at: Date.now(), choice: 'upload', n: xs.length };
-    open = false; found = []; keep = new Set(); note = ''; mine = false; X.persist(); X.toast(`${xs.length} result${xs.length === 1 ? '' : 's'} saved.`); return X.next();
+    lg.signup = { at: Date.now(), choice: 'upload', n: xs.length }; unpark(S);
+    }, { cancel: render, done: () => { open = false; found = []; keep = new Set(); note = ''; mine = false; X.persist(); X.toast(`${xs.length} result${xs.length === 1 ? '' : 's'} saved.`); X.next(); } }); return;
   }
 }

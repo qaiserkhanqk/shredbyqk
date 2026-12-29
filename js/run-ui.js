@@ -6,6 +6,7 @@ import { runStop, runBan } from './run-guard.js'; // 26 Dec 2026 (audit M01, M02
 import { realignItems, realignNow, inviteHeld, modeOn } from './run-realign.js'; // 27 Dec 2026: after missed runs or feeling unwell
 import { realignHtml, realignTap } from './run-realign-ui.js';
 import * as runMod from './running.js';
+import { halfFirst, HALF_FIRST_WHY } from './run-adapter.js';
 import { jointLoadHigh } from './whtr.js';
 import { offerHtml as waistOffer } from './whtr-ui.js';
 import { DRILLS, STRENGTH, BY_ID } from './rundrills.js'; // evidence levels stay in the data and docs/running.md; the app does not show them (QK 2026-12-10)
@@ -95,6 +96,7 @@ function pickerHTML(f, slow) {
   const id = f?.id || 'k5', T = runMod.TEMPLATES[id], L = id === 'marathon' ? runMod.MARATHON_LEVELS[f?.level || 'intermediate'] : null, days = L ? L.days : T.days;
   const opt = (v, l, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(l)}</option>`;
   return `<div class="card stack" id="runPicker"><b>Step 2: pick a plan</b>
+    ${f?.halfFirst ? `<p class="small" id="runHalfFirst" role="status" style="margin:0"><b>Half marathon first.</b> ${esc(HALF_FIRST_WHY)}</p>` : ''}
     <label class="field">Goal<select id="runPlanId">${Object.entries(runMod.TEMPLATES).map(([k, t]) => opt(k, t.name, k === id)).join('')}</select></label>
     ${id === 'marathon' ? `<label class="field">Level<select id="runLevel">${Object.entries(runMod.MARATHON_LEVELS).map(([k, l]) => opt(k, `${l.name}: ${l.entry}`, k === (f?.level || 'intermediate'))).join('')}</select></label>` : ''}
     ${id === 'hyrox' ? `<label class="field">Division<select id="runDivision">${Object.entries(runMod.HYROX_DIVISIONS).map(([k, d]) => opt(k, d.name, k === f?.division)).join('')}</select></label>` : ''}
@@ -354,6 +356,7 @@ function onClick(e) {
   if (id === 'runPaceUndo' && R.test?.prev) { R.test = R.test.prev; A.persist(); renderRun(); return A.toast('Back to your earlier paces.'); }
   if (id === 'runPlanStart') {
     const f = readForm(); R.injured = $('#runInjured').checked;
+    if (halfFirst(f.id, { weeklyKm: +f.weekly || 0, longest30Km: +f.longest || 0, days: f.days })) return renderRun({ ...f, id: 'half', days: null, halfFirst: true }); // 29 Dec 2026: half first; they tap Start again
     const slow = runMod.slowerTrack({ injuredLastYear: R.injured, jointLoad: jointLoad(), age: +S.profile?.age || null, novice: !R.test && !R.log.length });
     const p = { id: f.id, days: f.days, level: f.id === 'marathon' ? f.level : undefined, division: f.id === 'hyrox' ? f.division : undefined, sport: f.id === 'sprint' ? f.sport : undefined,
       longestKm: +f.longest || 0, weeklyKm: +f.weekly || 0, slower: slow.on };

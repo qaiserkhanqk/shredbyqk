@@ -60,6 +60,14 @@ export const STEP_CAP = 0.25;
 export const EASE = { on: true };
 export const EASE_IN = Object.freeze(['gobletSquat', 'dbBench', 'inclinePress', 'dbShoulderPress', 'dbRow', 'xStiffLeggedDumbbellDeadlift']);
 const nextBell = (kg, unit) => { const u = toUnit(kg, unit); return fromUnit(u + (unit === 'lb' ? (u < 22 ? 2.5 : 5) : u < 10 ? 1 : 2), unit); };
+/** The next weight up on this equipment: one pair of the smallest plates, one dumbbell, one kettlebell or one step on the stack. */
+export function nextUp(kg, { item = null, cls, unit = 'kg', micro = false } = {}) {
+  const eq = item?.equipment || (cls?.startsWith('big') ? 'Barbell' : ''), u = toUnit(kg, unit), lb = unit === 'lb', on = g => fromUnit((Math.floor(u / g + 1e-9) + 1) * g, unit);
+  if (/Dumbbell/.test(eq)) return on(lb ? (u < 22 ? 2.5 : 5) : u < 10 ? 1 : 2); // the same dumbbells as nextBell
+  if (/Kettlebell/.test(eq)) return on(lb ? 5 : 2);
+  if (/Barbell|EZ bar/.test(eq)) return on(micro && cls?.startsWith('big') ? MICRO[unit].grain : GRAIN[unit].bar);
+  return kg + stepKg(cls, unit); // machine, cable, plate, sandbag
+}
 export const stepKg = (cls, unit = 'kg', micro = false) => fromUnit((micro && MICRO[unit][cls]) || STEP[unit][cls] || STEP[unit].mid, unit);
 export function roundLoad(kg, cls, unit = 'kg', micro = false) {
   const g = micro && cls?.startsWith('big') ? MICRO[unit].grain : GRAIN[unit][cls?.startsWith('big') ? 'bar' : 'other'];
@@ -158,10 +166,12 @@ export function nextFor(item, sets, o = {}) {
   // 5 × 5, says nothing about how many sets were planned last time).
   const tgt = last[0].target, scThen = sc && (tgt == null || (tgt >= sc.lo && tgt <= sc.hi));
   const planned = j.planSets || (scThen ? sc.sets : dbl ? RANGE.sets : lastDay ? WAVE[lastDay].sets : LINEAR.sets);
-  const allSets = j.sets >= planned;
+  // 28 Dec 2026 (QK, rule 3): a beginner who went up during the workout took the step that day. The next day is not a second one.
+  const wentUp = d => (d || []).some(s => s.up === true || (s.nextLoad?.action !== 'keep' && s.nextLoad?.kg > s.kg + 1e-9)), rose = wentUp(last), stepped = !!o.beginner && rose; // up: the set they went up from was undone or corrected (app.js keepRise)
+  const allSets = j.sets >= planned && !stepped;
   const setsNote = j.planSets && j.planSets < (sc?.sets || (dbl ? RANGE.sets : LINEAR.sets)) ? ` (${j.planSets} ${j.planSets === 1 ? 'set' : 'sets'} planned that day)` : '';
   const handNote = j.quality === 'measured' ? '' : ' Form wasn\'t checked by the camera on every set.';
-  const shortWhy = `Only ${j.sets} of ${planned} sets logged last time. Same weight: log all ${planned} to move up.`;
+  const shortWhy = rose ? 'You went up during your last workout. Same weight today.' : `Only ${j.sets} of ${planned} sets logged last time. Same weight: log all ${planned} to move up.`;
   // How easy the working sets were (15 Dec 2026, QK + 100k study: 41% of sets ended with 6+ reps left, because one
   // small step a session is far too slow for a strong person). The person's own "how many more" answers (2.5 = "good",
   // not a number) and reps well past the target both say how much is left; the hardest set counts. Auto-regulated
@@ -253,7 +263,7 @@ export function nextFor(item, sets, o = {}) {
   const easeIn = () => {
     if (!EASE.on || o.ease !== true || !o.beginner || o.youth || day || action !== 'add' || !EASE_IN.includes(item.id) || (nextBell(ref, unit) - ref) / ref > STEP_CAP + 1e-9) return false;
     const hi = sc?.hi ?? R?.hi, done = d => d && d.worst >= hi && d.cleanOk && !d.grind && Math.abs(d.kg - j.kg) < 0.01, prev = days[days.length - 2];
-    return hi > 0 && done(j) && (left >= 4 || done(prev && judge(prev, { reps: prev[0].target })));
+    return hi > 0 && done(j) && (left >= 4 || !wentUp(prev) && done(prev && judge(prev, { reps: prev[0].target })));
   };
   if (ref > 0 && over(kg) && (strict || action === 'add')) {
     const who = o.youth ? 'Under 18: ' : o.beginner ? 'New to lifting: ' : '', pc = Math.round(capPct * 100), big = cls.startsWith('big'), lim = ref * (1 + capPct);

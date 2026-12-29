@@ -2,7 +2,7 @@
 // 22 Dec 2026 (docs/roadmap/reliability.md): app code is served from the installed build; a new build is fetched
 // whole in the background and takes over when the page says it is safe (was network-first, which downloaded the app
 // again on every open and could mix old and new files). Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v346';
+const CACHE = 'shred-qk-v347';
 const SHELL = [
   'js/build.js', 'js/launch-flags.js', // one build ID and the launch switches (R2, 18 Dec 2026)
   'js/studio-shell.js', // QK Studio preview gate (20 Dec 2026). css/studio.css, fonts/inter and img/studio are not
@@ -424,6 +424,7 @@ const SHELL = [
   'js/picture.js',
   'js/picture-ui.js',
   'js/bloodread.js',
+  'js/blood-guard.js',
   'js/bloodimport.js',
   'js/bloodimport-ui.js',
   'js/bloodalerts-ui.js',
@@ -559,6 +560,7 @@ const SHELL = [
   'js/warmup.js',
   'js/sessioncap.js',
   'js/bodybuild.js',
+  'js/goalplans.js',
   'js/youth.js',
   'js/lifestage.js',
   'js/lifestage-card.js', // 23 Dec 2026 (female brief): the "Cycle & life stage" card, the one resolver, the day card

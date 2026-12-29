@@ -10,7 +10,7 @@ import * as WL from '../js/worklog.js';
 import * as JF from '../js/jointflag.js';
 import * as brief from '../js/brief.js';
 import * as warm from '../js/warmup.js';
-import { calibration, resolveCalibration, readCalibration, choiceKey } from '../js/set-coach.js';
+import { calibration, resolveCalibration, readCalibration, choiceKey, riseTo, riseLeft } from '../js/set-coach.js'; // 28 Dec 2026: the rise rules QK approved
 import * as M from '../js/studio-home-model.js';
 import * as SW from '../js/startweight.js';
 import * as FIRST_LIFTS from '../js/beginnerstart.js'; // 28 Dec 2026: the first weight can come from a known lift
@@ -30,10 +30,10 @@ function phone({ sessions = day(2, 40), own = null, ownAt = noon - DAY, flags = 
   Clock.t = now;
   const dom = {}, $ = s => dom[s] ||= { value: '', hidden: false, textContent: '', innerHTML: '', classList: { toggle() {}, add() {}, remove() {} }, parentElement: {}, lastChild: {}, dataset: {} };
   const S = { profile: { age: 30 }, sessions: [...sessions], jointFlags: flags, prog: own ? { override: { [K]: { kg: own, at: ownAt } } } : {}, prefs: {} };
-  const ctx = { $, S, LIB, SW, FIRST_LIFTS, prog, WL, JF, brief, warm, calibration, resolveCalibration, readCalibration, choiceKey, Date: Clock, console, wl: null, exKey: K,
+  const ctx = { $, S, LIB, SW, FIRST_LIFTS, prog, WL, JF, brief, warm, calibration, resolveCalibration, readCalibration, choiceKey, riseTo, riseLeft, Date: Clock, console, wl: null, exKey: K,
     unit: () => 'kg', persist() {}, toast() {}, lightWeek: () => false, programScheme: () => null, strengthPct: () => null, blockWeek: () => 1, isYouth: () => false, TG: { isBeginner: () => false },
     adjustKg: (id, kg) => ({ kg, changed: false, note: '' }), bpUI: { holding: () => blood }, todayKey: () => new Clock().toDateString(), todayItems: () => [[K, '3×8']], dayItems: () => [[K, 3, 8, 90]],
-    restCap: () => null, hyGymOn: () => false, plannedSets: () => 3, setsToday: () => ctx.S.sessions.filter(s => s.ex === K && s.at >= new Date(Clock.t).setHours(0, 0, 0, 0)).length, personal: { bwTarget: () => null, hurts: () => false, canDo: () => true, equipNow: () => [] }, painNow: () => [],
+    restCap: () => null, hyGymOn: () => false, plannedSets: () => 3, setsToday: () => ctx.S.sessions.filter(s => s.ex === K && s.at >= new Date(Clock.t).setHours(0, 0, 0, 0)).length, personal: { bwTarget: () => null, hurts: () => false, comingBack: () => false, canDo: () => true, equipNow: () => [] }, painNow: () => [],
     memory: { returningAreas: () => [] }, wlWho: () => ({}), readyLevelNow: () => 'go', gateNow: () => ({ exercise: true, restricted: false }), todayAdjust: () => null, lifestage: { lifeStage: () => null },
     inPlan: () => true, exFor: () => null, isHoldId: () => false, coachOf: () => '', clearInterval() {}, deloadWeek: () => false, TIPS: {}, BREATHING: { cue: '' } };
   const code = [cut('function rxFor(k)', 'let curRx = null'), cut('let curRx = null', "$('#rxEdit').onclick"), cut(app.includes('const holdRow =') ? 'const holdRow =' : 'const planToday = () =>', 'let planAll'), cut('function latestCalibration(k)', 'function askNextLoad'),

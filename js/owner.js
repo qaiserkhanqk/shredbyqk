@@ -159,10 +159,10 @@ export function setAside(S, { ls = globalThis.localStorage, held = [], now = Dat
   return true;
 }
 /** "They were mine after all": joined to the account now on the phone. merge: js/store.js merge3; base: its blank(). */
-export function bringBack(S, { merge, base, ls = globalThis.localStorage } = {}) {
+export function bringBack(S, { merge, base, ls = globalThis.localStorage, dry = false } = {}) { // dry: only work out the result, write nothing
   const list = asideList(ls); if (!list.length || !S?.ownerUid || !merge) return null;
   const keep = { ownerUid: S.ownerUid, cloud: S.cloud }; let out = { ...base, ...S, profile: { ...(base?.profile || {}), ...(S.profile || {}) } };
-  for (const x of list) { out = merge(base, out, { ...base, ...x.state }); for (const [k, v] of Object.entries(x.outside || {})) if (STORES.personal.includes(k) && typeof v === 'string' && ls.getItem(k) == null) ls.setItem(k, v); }
+  for (const x of list) { out = merge(base, out, { ...base, ...x.state }); if (!dry) for (const [k, v] of Object.entries(x.outside || {})) if (STORES.personal.includes(k) && typeof v === 'string' && ls.getItem(k) == null) ls.setItem(k, v); }
   return { ...out, ...keep };
 }
 export const deleteAside = (ls = globalThis.localStorage) => { try { ls.removeItem(ASIDE); return ls.getItem(ASIDE) == null; } catch { return false; } };

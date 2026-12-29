@@ -78,11 +78,13 @@ export const FOOD_DETAILS = Object.freeze([
 ]);
 const IMPLIES = Object.freeze(Object.fromEntries(FOOD_DETAILS.filter(d => d.implies).map(d => [d.id, d.implies])));
 
+// A damaged list (29 Dec 2026) must never stop the warnings that read it: an object counts its yes answers, anything else is empty.
+const flagList = x => (Array.isArray(x) ? x : x && typeof x === 'object' ? Object.keys(x).filter(k => yes(x[k])) : []);
 /** Every declared flag id, from all four places, with the umbrella id each finer answer means. @returns {Set<string>} */
 export function healthFlagsOf(S) {
   const p = S?.profile || {}, out = new Set();
-  for (const f of p.healthFlags || []) if (f) out.add(norm(String(f)));
-  for (const f of S?.food?.supp?.flags || []) if (f) out.add(norm(String(f)));
+  for (const f of flagList(p.healthFlags)) if (f) out.add(norm(String(f)));
+  for (const f of flagList(S?.food?.supp?.flags)) if (f) out.add(norm(String(f)));
   for (const [k, v] of Object.entries(p.health || {})) if (yes(v)) out.add(norm(k));
   if (hasText(p.meds)) out.add('meds');
   for (const id of [...out]) for (const u of IMPLIES[id] || []) out.add(u);

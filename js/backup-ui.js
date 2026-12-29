@@ -9,6 +9,7 @@ import { pack, peek, unpack, summary, passwordProblem, WARNING, MAX_TEXT } from 
 import { dumpPhotos, restorePhotos, photoCount } from './backup-photos.js';
 import { keepRemovals } from './lg-history.js'; // 26 Dec 2026: an old file never brings back a deleted or hidden Longevity result
 import { settleAge } from './person.js';
+import { urgentLost, unnamed, namesHTML } from './blood-guard.js'; // 29 Dec 2026: an urgent blood result the file does not hold is named before it goes
 import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -73,18 +74,23 @@ export async function restore(file, ctx) {
       box.innerHTML = `<p class="small" style="margin:0"><b>This backup belongs to a different account from the data on this phone.</b> Delete the data on this phone first (Delete all data on this phone, below), then restore.</p><div class="btn-row"><button class="ghost" type="button" id="bkCancel">Close</button></div>`;
       box.hidden = false; $('#bkCancel').onclick = () => { box.hidden = true; box.innerHTML = ''; }; return;
     }
+    const flags = got.data.state.profile?.healthFlags; let lost;
+    try { if (flags != null && !Array.isArray(flags)) throw new Error('health flags'); lost = urgentLost(S, got.data.state); }
+    catch (e) { console.warn('restore: damaged file', e); return say($, 'That file is damaged. Nothing was changed.', true); } // what it would do to her warnings cannot be known
     const n = photoCount(got.data.photos);
     box.innerHTML = `<p class="small" style="margin:0"><b>This backup${got.meta.at ? ` is from ${esc(day(got.meta.at))}` : ''}:</b> ${esc(plural(theirs.sets, 'set'))}, ${esc(plural(theirs.meals, 'meal'))}${n ? `, ${esc(plural(n, 'photo'))}` : ''}${theirs.last ? `. Last workout ${esc(day(theirs.last))}` : ''}.</p>
-      <p class="small" style="margin:0">Restoring replaces what Shred has on this phone now (${esc(plural(mine.sets, 'set'))}, ${esc(plural(mine.meals, 'meal'))}). It cannot be undone.</p>
-      <div class="btn-row"><button class="ghost" type="button" id="bkCancel">Cancel</button><button class="ghost" type="button" id="bkKeep">Save what is here first</button><button class="ghost danger" type="button" id="bkDoRestore">Restore</button></div>`;
+      <p class="small" style="margin:0">Restoring replaces what Shred has on this phone now (${esc(plural(mine.sets, 'set'))}, ${esc(plural(mine.meals, 'meal'))}). It cannot be undone.</p>${lost.length ? `
+      <div class="stack" id="bkUrgent" role="alert"><b>${lost.length === 1 ? 'This urgent result would go' : 'These urgent results would go'}</b>${namesHTML(lost)}</div>` : ''}
+      <div class="btn-row"><button class="ghost" type="button" id="bkCancel">Cancel</button><button class="${lost.length ? 'cta' : 'ghost'}" type="button" id="bkKeep">Save what is here first</button><button class="ghost danger" type="button" id="bkDoRestore">Restore</button></div>`;
     box.hidden = false;
     $('#bkCancel').onclick = () => { box.hidden = true; box.innerHTML = ''; };
     $('#bkKeep').onclick = async () => { saveText(`shred-backup-${localDay()}-before-restore.json`, await pack(ctx.backupData(), { meta: { build: ctx.build } })); };
     $('#bkDoRestore').onclick = async () => {
-      $('#bkDoRestore').disabled = true;
+      if (unnamed(lost, urgentLost(ctx.state(), got.data.state)).length) return confirm(got); // came in while the box was open: named first
+      const busy = on => { for (const id of ['#bkDoRestore', '#bkCancel', '#bkKeep']) $(id).disabled = on; $('#bkDoRestore').textContent = on ? 'Restoring…' : 'Restore'; }; busy(true);
       try { keepRemovals(ctx.state(), got.data.state); } catch (e) { console.warn('restore: removals', e); }
       settleAge(got.data.state.profile, { restored: true }); // 26 Dec 2026 (audit A01): an age with a decimal is not restored; the app asks for it
-      if (!ctx.store.save(got.data.state, { replace: true })) { say($, 'Couldn\'t restore: this phone\'s storage may be full. Nothing was changed.', true); ctx.toast?.('Couldn\'t restore: this phone\'s storage may be full. Nothing was changed.'); $('#bkDoRestore').disabled = false; return; }
+      if (!ctx.store.save(got.data.state, { replace: true })) { say($, 'Couldn\'t restore: this phone\'s storage may be full. Nothing was changed.', true); ctx.toast?.('Couldn\'t restore: this phone\'s storage may be full. Nothing was changed.'); busy(false); return; }
       // From here nothing may write the old in-memory data back over the backup (same lock as "Delete all my data").
       ctx.lock();
       ctx.owner.restoreOutside(localStorage, got.data.other);

@@ -14,7 +14,7 @@ import { bloodRecord } from './health-record.js';
 
 const txt = (s, n = 200) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
 const longDay = d => { const [y, m, dd] = String(d).split('-').map(Number); return `${dd} ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1]} ${y}`; };
-const keyOf = e => (e.draw ? `d:${e.draw}` : `day:${B.dayKey(e.at)}`);
+export const keyOf = e => (e.draw ? `d:${e.draw}` : `day:${B.dayKey(e.at)}`);
 const rangeText = (m, e) => (e.lo == null && e.hi == null ? null : `${e.lo != null ? B.show(m, e.unit, e.lo) : ''}${e.lo != null && e.hi != null ? ' to ' : e.hi != null ? 'up to ' : ' and above'}${e.hi != null ? B.show(m, e.unit, e.hi) : ''} ${e.unit}`);
 const valText = (m, e, unit = e.unit) => `${e.q ? e.q + ' ' : ''}${unit === e.unit && e.value != null ? e.value : B.show(m, unit, e.si)} ${unit}`;
 
