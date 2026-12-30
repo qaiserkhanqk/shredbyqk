@@ -14,6 +14,7 @@ import { lifeStage } from './lifestage.js';
 import { impactReady, cardOf } from './lifestage-card.js'; // 23 Dec 2026 (female brief): the scoped return to running and impact after a birth, and her care team's limits
 import { doctorHold, feverOn, HOLD_TEXT } from './exercise-safety.js'; // 23 Dec 2026: maxTestAllowed (below)
 import { openWarning } from './rehab-flow.js';
+import { isImpact } from './heavier.js'; // 30 Dec 2026: one list of high-impact moves, the one larger bodies already use
 
 /* ---------- 1. Beginner: one answer ---------- */
 // Sign-up stores profile.trainingAge ('starting' | 'returning' | 'regular' | 'advanced', js/programs.js EXPERIENCE);
@@ -70,8 +71,35 @@ export function rehabAdjust(S, { light = null, warning = false } = {}) {
   const r = S?.rehab?.active;
   if (r?.paused || warning) return { level: 'rest', load: 1, setDelta: 0, hold: true, noAdd: true, note: 'Your rehab is paused for a safety check, so there are no weights today. See your physio or doctor before doing more.' };
   if (!r) return null;
+  const physio = r.physioAdvised && !r.diagnosed ? 'Your movement check said to see a physio first, so weights for the legs and back may be left out until then.' : '';
   if (light === 'red') return { level: 'easy', ...REHAB_RED, noAdd: true, note: 'Your rehab pain went over its limit last time, so today is lighter.' };
-  return { load: 1, setDelta: 0, noAdd: true, note: '' };
+  return { load: 1, setDelta: 0, noAdd: true, note: physio };
+}
+
+// 30 Dec 2026 (user test): someone in phase 1 of lower-back rehab was still given barbell back squats by their gym or
+// hybrid plan, while the rehab plan itself (js/rehab.js) brings in the goblet squat in phase 2 and the barbell squat,
+// Romanian deadlift and lunge in phase 3. The gym session now follows the same order. [J]: no trial compares these lifts
+// for safety in back pain; supervised loading helped people with lasting pain (PMID 32411374). Listed for the physio in
+// docs/clinical-review/training-rehab.md. Only ever takes lifts out, for as long as the phase lasts; the plan is not edited.
+const LOADED = e => !/^(body ?weight|none|no equipment|band|mat|wall|chair|step|table|towel|foam roller|dowel|cushion|slant board|court|other)$/i.test(String(e || '').trim());
+const LEG_MAIN = /^(quads|glutes|hamstrings|adductors|calves|lower back)$/i;
+// Loaded moves the library files without a movement pattern, by name.
+const NAMED = /\b(lunges?|rack pull|sled|swings?|thrusters?|deadlifts?|good mornings?|sandbag)\b/i;
+const LOWER_AREAS = ['lower back', 'pelvis', 'hip', 'thigh', 'knee', 'shin', 'ankle & foot'];
+/** Library ids today's gym session leaves out because of the active rehab programme. cond: js/rehab.js COND entry. */
+export function rehabLiftsOut(S, cond, lib = {}) {
+  const r = S?.rehab?.active, area = String(cond?.area || '').toLowerCase(); if (!r || !cond) return [];
+  const all = Object.values(lib).filter(x => !x.rehab && LOADED(x.equipment)), out = new Set();
+  // A movement check that ended "see a physio before going further": no weights through the legs or back until then.
+  if (r.physioAdvised && !r.diagnosed && LOWER_AREAS.includes(area)) for (const x of all) if (LEG_MAIN.test(x.muscles?.[0] || '') || ['squat', 'lunge', 'rdl', 'hipThrust'].includes(x.pattern) || NAMED.test(x.name || '')) out.add(x.id);
+  const last = (cond.phases?.length || 1) - 1, ph = Number.isInteger(r.phase) ? r.phase : 0;
+  if (area === 'lower back' && ph < last) for (const x of all) {
+    const bar = /barbell|ez bar/i.test(x.equipment) || /smith|barbell/i.test(x.name || '');
+    if (['rdl', 'lunge'].includes(x.pattern) || (x.pattern === 'squat' && (ph === 0 || bar)) || NAMED.test(x.name || '')) out.add(x.id);
+  }
+  // No jumps either: without this a barbell squat was swapped for a jump squat.
+  if ((area === 'lower back' && ph < last) || out.size) for (const x of Object.values(lib)) if (!x.rehab && (x.kind === 'plyo' || /\b(jump|bound|hop)/i.test(x.name || ''))) out.add(x.id);
+  return [...out];
 }
 
 /* ---------- 4. Medical conditions ---------- */
@@ -99,20 +127,20 @@ export const SOURCES = Object.freeze({
 // or 'J' (judgement).
 export const GUARDS = Object.freeze([
   { id: 'bp-heart.no-max', tier: 'safer', evidence: 'J', source: `${SOURCES.valsalva}; ${SOURCES.ahaRt}; ${SOURCES.acsmScreen}`,
-    rule: 'High blood pressure or a heart condition, and no doctor\'s clearance recorded: no sets under 8 reps on loaded lifts, no maximal tests, no added sets. Rep floor of 8 is [J].',
+    rule: 'High blood pressure or a heart condition, and no doctor\'s clearance recorded: no sets under 8 reps on loaded lifts, no maximal tests, no added sets, no jumps, burpees, sprawls, sprints, cuts or skips. The rep floor of 8 and the impact line are [J].',
     say: 'With blood pressure or a heart condition, the app keeps lifts moderate: 8 reps or more, and breathe out as you lift. Do not hold your breath.' },
   { id: 'diabetes.hypo-aware', tier: 'safer', evidence: 'abstract', source: `${SOURCES.ada}; ${SOURCES.t1d}`,
     rule: 'Diabetes with insulin or a sulfonylurea (or diabetes medicine not specified): show a low-sugar awareness line. No change to the session.',
     say: 'On insulin or a sulfonylurea, exercise can lower your blood sugar. Keep fast sugar with you and follow your care team\'s plan for checking.' },
   { id: 'pregnancy.safer', tier: 'safer', evidence: 'full-text', source: SOURCES.acog,
-    rule: 'Pregnant: no exercises lying flat on the back (week unknown, so applied throughout), no jumping, contact or fall-risk items, no Olympic lifts, no maximal tests, no sets under 8 reps, no added sets.',
+    rule: 'Pregnant: no exercises lying flat on the back (week unknown, so applied throughout), no jumping, contact or fall-risk items, no Olympic lifts, no kettlebell swings or sprawls [J], no maximal tests, no sets under 8 reps, no added sets.',
     say: 'While you are pregnant the app leaves out moves lying on your back, jumping and moves where you could fall, and keeps lifts moderate.' },
   { id: 'postpartum.safer', tier: 'safer', evidence: 'J', source: SOURCES.acog,
     // 23 Dec 2026 (female brief; docs/clinical-review/life-stage.md LS-PP-1 v2, LS-PP-2): tightened, never relaxed.
     // Running is left out as well as jumping, and the general "a doctor has cleared me to exercise" record no longer
     // lifts this. Running and impact come back only through the scoped approval and readiness check for THIS recovery
     // (js/lifestage-card.js impactReady). Heavy sets, maximal tests and added sets stay out while she is recovering.
-    rule: 'Recovering after a birth: no jumping, running, sprinting or maximal tests, no sets under 8 reps, no added sets. A general exercise clearance does not lift it. Running and impact return only with her care team\'s approval for this recovery and a clear readiness check. [J].',
+    rule: 'Recovering after a birth: no jumping, running, sprinting or maximal tests, no sprawls, mountain climbers, kettlebell swings, sit-ups or other hard tummy work, no sets under 8 reps, no added sets. A general exercise clearance does not lift it. Running and impact return only with her care team\'s approval for this recovery and a clear readiness check. [J].',
     say: 'After a birth the app leaves out running, jumping and heavy sets. Running and impact come back when your doctor, midwife or physio has approved them and your readiness check is clear.' },
   { id: 'stage.care-limit', tier: 'safer', evidence: 'J', source: SOURCES.acog,
     rule: 'She says her doctor or midwife has limited her activity in pregnancy or after a birth (or she is not sure): no jumping, running, Olympic lifts or maximal tests, no sets under 8 reps, no added sets, and a line pointing back to her care team. [J].',
@@ -127,7 +155,7 @@ export const GUARDS = Object.freeze([
     rule: 'A replaced joint: no jumping or running items (surgeon survey; which activities a surgeon allows varies, so this is [J] until the member\'s surgeon says otherwise).',
     say: 'With a replaced joint the app leaves out jumping and running. Your surgeon decides what you can go back to.' },
   { id: 'older.no-max', tier: 'safer', evidence: 'J', source: SOURCES.older,
-    rule: 'Age 65 or over: no maximal tests in the Performance Lab. [J] age line.',
+    rule: 'Age 65 or over: no maximal tests in the Performance Lab, and no jumps, burpees, sprawls, sprints, cuts or skips in any plan, rehab included, and easy running only, unless a doctor has cleared them for exercise. [J] age line.',
     say: 'From 65 the app does not ask for all-out tests.' },
   { id: 'youth.no-adult-bands', tier: 'safer', evidence: 'J', source: SOURCES.youth,
     rule: 'Under 18: Performance Lab results are shown without adult comparison bands.',
@@ -169,13 +197,49 @@ const G = Object.fromEntries(GUARDS.map(g => [g.id, g]));
 
 export const UNCLEAR_SAY = 'Because "pregnant or breastfeeding" is ticked, the app leaves out moves lying on your back, jumping and moves where you could fall, and keeps lifts moderate.';
 export const READY_SAY = 'Running and impact are back, as you told the app your care team approved them. Heavy sets stay out while you recover. Stop and tell the app if anything hurts, leaks or feels heavy.';
+export const JOINT_SAY = 'You told the app about bone or joint limits, so it leaves out sit-ups, crunches and deep forward bends.';
 export const MIN_REPS = 8, MOD_REPS = '8-12'; // [J] rep floor for the moderate-load guards
 const SUPINE = /\b(bench press|floor press|chest press|chest fly|dumbbell fly|skull|pullover|glute bridge|hip thrust|dead bug|leg raise|flutter|lying)\b/i, NOT_SUPINE = /side-lying|incline|standing|seated|hanging|prone|machine/i;
+// 29 Dec 2026: the same position under other names (long-lever and hamstring bridges, curl-ups), and face-down moves, which
+// the guard kept while leaving the glute bridge out. [J] for the names; the position is the ACOG line above.
+const SUPINE_MORE = /\bbridges?\b|curl-up|knees? to chest|knee rolls|^prone\b|\bsuperman\b|press-up \(prone\)/i, NOT_BACK = /side-?lying|side bridge|standing|seated/i;
+/** Springy or sudden work: jumps, sprawls, sprint starts, cuts, shuffles, skips, strides. Left out at 65 or over and with blood
+ *  pressure or heart until cleared, after a birth until ready, and in pregnancy. One list for all (30 Dec 2026) [J]. */
+export const isSpringy = x => isImpact(x) || /sprawl|acceleration start|\bcuts\b|cutting drill|5-0-5|court bursts|shuffle|ghosting|\b[ab]-skip|skipping|high knees|\bstrides?\b|heel flicks|butt kick|carioca/i.test(x?.name || '');
+/** Hard intervals and tempo work, thrusters and wall balls: out in pregnancy, and after a birth until ready. Easy running (where
+ *  allowed), walking, the bike and the rower stay. 30 Dec 2026 [J], not yet checked by a clinician. */
+export const isHardWork = x => x?.coach === 'intervals' || /\binterval|tempo|threshold|thruster|wall ?balls?\b/i.test(x?.name || '');
+/** Left out of any plan in pregnancy, gym and rehab alike: on the back or front, jumping, contact, fall risk, Olympic lifts. */
+export const pregnancyOut = x => {
+  const n = x?.name || '', k = x?.kind || 'gym';
+  return (SUPINE.test(n) && !NOT_SUPINE.test(n)) || (SUPINE_MORE.test(n) && !NOT_BACK.test(n)) || x?.pattern === 'bench' || x?.pattern === 'torsoCurl' || k === 'plyo' || k === 'olympic' || FALL.test(n) || /jump|burpee|sprint|fight|bag rounds/i.test(n) || FLEXION.test(n) || PREG_MORE.test(n) || SWING.test(n) || k === 'pilates' || isSpringy(x) || isHardWork(x);
+};
+// 29 Dec 2026, independent check: these slipped past the name lists above, so a swap could bring them into any plan. Quick
+// changes of direction and hops (falls), hard straight-body and hanging tummy work, and moves that drop the body forward. [J]
+const PREG_MORE = /acceleration|\bcuts?\b|cutting|\bhops?\b|shuffle|\bbounds\b|a-skip|skipping for|ghosting|court bursts|5-0-5|heel drops \(impact\)|ab wheel|hollow|mountain climber|bear crawl|nordic|copenhagen|hanging (leg|knee) raise|scissor kick|flat bench|lying prone|\(prone\)|on-your-back|get-up|sprawl|sliding leg curl|sphinx|locust|chest.?supported|\bback extension\b/i; // the last two lie on the tummy (30 Dec 2026)
+// Kettlebell and other loaded swings, not leg swings or the shoulder pendulum. 30 Dec 2026 [J].
+const SWING = /\b(kettlebell|dumbbell|vertical|american|russian|one-arm|single-arm)\b.*\bswings?\b/i;
+// After a birth, until she is cleared: the same hard tummy and drop-to-the-floor moves [J]. A burpee used to be swapped for one.
+const BIRTH_MORE = /sprawl|mountain climber|bear crawl|ab wheel|hollow|(hanging|lying) (leg|knee) raise|scissor|flutter|get-up|renegade|shoulder taps|plank jack|hundred|teaser|criss.?cross|double leg stretch|neck pull|chest lift|leg pull front|rolling like|\bseal\b/i;
+// Warm-up and stretch moves that are flat on the back or front, a plank, or springy (29 Dec 2026) [J].
+const MAT_OUT = new Set(['bridgesD', 'walkouts', 'skips', 'cobra', 'butterfly', 'kneesToChest', 'spinalTwist', 'figure4', 'pushUpPlus', 'rollUpperBack']);
+/** May this move of a guided routine stay in for her today? Pregnant: nothing on the back or front. After a birth: no springing, planks or sit-ups. */
+export const routineMoveOk = (key, move, lib, g) => {
+  const x = lib?.[move?.lib] || null, mat = x?.kind === 'pilates' || /^p[A-Z]/.test(key);
+  if (g?.pregnant) return !MAT_OUT.has(key) && !mat && !(x && pregnancyOut(x));
+  if (g?.noImpact) return !['skips', 'walkouts', 'cobra'].includes(key) && !['pHundred', 'pRollUp', 'pTeaser', 'pCrissCross', 'pDoubleLeg', 'pNeckPull', 'pChestLift', 'pLegPullFront', 'pPushUp', 'pRolling', 'pSeal'].includes(key);
+  if (g?.lowImpact) return key !== 'skips';
+  return true;
+};
+/** Is this class move out for her or him? The gym rules, read by library id or, for moves the library does not have, by name.
+ *  30 Dec 2026: classes only knew about rehab, so a pregnant member could be called through jump squats and burpees. */
+export const classMoveOut = (key, move, lib, g) => !!g && !move?.seated && ((!!move?.jump && !!(g.noImpact || g.lowImpact)) || (/burpee/i.test(move?.name || '') && !!(g.noImpact || g.lowImpact))
+  || g.avoid([lib?.[move?.lib], { id: key, name: move?.name || '' }].filter(Boolean)).length > 0);
 const FLEXION = /sit-?up|crunch|russian twist|v-?up|toe touch|jackknife|roll-?up|jefferson|rollover/i;
 const FALL = /box jump|depth jump|bench jump|pistol|skating|trail|bosu|handstand|muscle-?up/i;
 /** Does this library entry ask for running? 26 Dec 2026 (audit M01): the HYROX run and the sprint start slipped past the name test. */
 export const isRunItem = x => !!x && (x.kind === 'run' || ['hyroxRun', 'accelSprint'].includes(x.id) || /\bsprints?\b|jogging|\brun(ning)?\b/i.test(x.name || ''));
-const isLoaded = x => !!x && !x.rehab && (x.kind || 'gym') === 'gym' && !['Bodyweight', 'No equipment', 'Band'].includes(x.equipment);
+const isLoaded = x => !!x && !x.rehab && ['gym', 'olympic'].includes(x.kind || 'gym') && !['Bodyweight', 'No equipment', 'Band'].includes(x.equipment);
 
 /**
  * What the declared conditions change. Pure. opts.age overrides profile.age.
@@ -188,34 +252,44 @@ export function conditionGuards(S, opts = {}) {
   const cleared = f.has('exerciseCleared') || p.exerciseCleared === true;
   const bpHeart = ['bp', 'cardiac', 'heart', 'bpMeds', 'betaBlockers'].some(k => f.has(k));
   const diabetesMed = f.has('insulin') || f.has('sulfonylurea') || f.has('diabetesMeds') || (f.has('diabetes') && f.has('meds'));
-  const bone = f.has('osteoporosis') || S?.rehab?.active?.cond === 'boneHealth';
+  const boneSaid = f.has('osteoporosis') || S?.rehab?.active?.cond === 'boneHealth';
   const tja = f.has('jointReplacement') || ['postTKR', 'postTHR'].includes(S?.rehab?.active?.cond);
   // 23 Dec 2026 (female brief): `cleared` (the general record) no longer lifts the after-birth rule. ready: the scoped
   // approval plus a clear readiness check for this recovery. careLimit: her care team's own limit, from the card.
   const postpartum = !!ls.postpartum, pregnant = !!ls.pregnant;
-  let ready = false, careLimit = false;
-  try { ready = postpartum && !pregnant && impactReady(S, opts.now ?? 0).ok; const cr = cardOf(S)?.consent?.plan ? cardOf(S).detail?.care?.restrictions : null; careLimit = cr === 'yes' || cr === 'unsure'; } catch { /* no card */ }
+  let ready = false, careLimit = false, jointLimit = null;
+  try { ready = postpartum && !pregnant && impactReady(S, opts.now ?? 0).ok; const cr = cardOf(S)?.consent?.plan ? cardOf(S).detail?.care?.restrictions : null; careLimit = cr === 'yes' || cr === 'unsure';
+    // Menopause card, "Has a doctor given you bone or joint limits for exercise?" (29 Dec 2026): it was asked and never read.
+    // Yes = the care-team limit above. Not sure = the low-bone-density limits only (no deep forward bends, no all-out tests).
+    const dc = cardOf(S), bl = dc?.consent?.plan && (dc.stages?.perimenopause || dc.stages?.menopause) ? dc.detail?.midlife?.boneLimits : null;
+    if (bl === 'yes' || bl === 'unsure') jointLimit = bl; if (bl === 'yes') careLimit = true; } catch { /* no card */ }
+  const bone = boneSaid || !!jointLimit, ppHold = postpartum; // a birth she told one place counts even while another still says pregnant (29 Dec 2026)
   const on = { 'bp-heart.no-max': bpHeart && !cleared, 'diabetes.hypo-aware': diabetesMed, 'pregnancy.safer': pregnant, 'postpartum.safer': postpartum && !pregnant, 'stage.care-limit': careLimit,
     'osteoporosis.no-flexion': bone, 'asthma.aware': f.has('asthma'), 'joint-replacement.low-impact': tja, 'older.no-max': age >= 65, 'youth.no-adult-bands': age > 0 && age < 18 };
   const rel = { 'bp.aerobic-dose': f.has('bp') || f.has('bpMeds'), 'cardiac.resistance-dose': f.has('cardiac') || f.has('heart'), 'diabetes.carb-plan': diabetesMed, 'pregnancy.weekly-dose': pregnant,
     'osteoporosis.loading': bone, 'arthritis.dose': f.has('arthritis'), 'older.power-balance': age >= 65 };
   const active = GUARDS.filter(g => g.tier === 'safer' && on[g.id]).map(g => g.id), info = GUARDS.filter(g => g.tier === 'prescriptive' && rel[g.id]).map(g => g.id);
   const moderate = on['bp-heart.no-max'] || pregnant || on['postpartum.safer'] || careLimit;
+  const lowImpact = (bpHeart || age >= 65) && !cleared; // 30 Dec 2026: a 70-year-old with high blood pressure was given jump squats
   const avoid = lib => Object.values(lib || {}).filter(x => {
     const n = x.name || '', k = x.kind || 'gym';
-    if (pregnant && ((SUPINE.test(n) && !NOT_SUPINE.test(n)) || x.pattern === 'bench' || x.pattern === 'torsoCurl' || k === 'plyo' || k === 'olympic' || FALL.test(n) || /jump|burpee|sprint|fight|bag rounds/i.test(n))) return true;
-    if (((on['postpartum.safer'] && !ready) || careLimit || tja) && isRunItem(x)) return true;
-    if (on['postpartum.safer'] && !ready && (k === 'plyo' || k === 'run' || /jump|burpee|sprint|jogging|running|skipping/i.test(n))) return true;
+    if (pregnant && pregnancyOut(x)) return true;
+    if (((on['postpartum.safer'] && !ready) || (pregnant && ppHold) || careLimit || tja) && isRunItem(x)) return true;
+    if (ppHold && !ready && (k === 'plyo' || k === 'run' || /jump|burpee|sprint|jogging|running|skipping/i.test(n))) return true;
+    if (ppHold && !ready && (isSpringy(x) || isHardWork(x))) return true;
+    if (ppHold && !ready && (BIRTH_MORE.test(n) || SWING.test(n) || FLEXION.test(n))) return true;
+    if (lowImpact && isSpringy(x)) return true;
     if (careLimit && (k === 'plyo' || k === 'run' || k === 'olympic' || /jump|burpee|sprint|jogging|running|skipping/i.test(n))) return true;
     if (bone && (x.pattern === 'torsoCurl' || FLEXION.test(n))) return true;
     if (tja && (k === 'plyo' || k === 'run' || /jump|burpee|sprint|jogging|running/i.test(n))) return true;
     return false;
   }).map(x => x.id);
   // The older single tick "Pregnant or breastfeeding" keeps every safeguard but is never worded as a pregnancy.
-  const sayOf = id => (id === 'pregnancy.safer' && ls.unclear ? UNCLEAR_SAY : id === 'postpartum.safer' && ready ? READY_SAY : G[id].say);
+  const sayOf = id => (id === 'pregnancy.safer' && ls.unclear ? UNCLEAR_SAY : id === 'postpartum.safer' && ready ? READY_SAY : id === 'osteoporosis.no-flexion' && !boneSaid ? JOINT_SAY : G[id].say);
   return { active, info, avoid, minReps: moderate ? MIN_REPS : 0, noMax: moderate || on['older.no-max'] || bone || tja, noAdd: moderate, noAdultBands: on['youth.no-adult-bands'],
-    noImpact: pregnant || (on['postpartum.safer'] && !ready) || careLimit || tja,
-    noRun: (on['postpartum.safer'] && !ready) || careLimit || tja, // 26 Dec 2026 (audit M01): the same answer as js/stage-resolver.js noRun, plus a replaced joint. Pregnancy alone is not a running ban.
+    noImpact: pregnant || (ppHold && !ready) || careLimit || tja,
+    lowImpact, // 65 or over, or blood pressure or heart, not cleared: no jumps in the plan or a class
+    pregnant, noRun: (ppHold && !ready) || careLimit || tja, // 26 Dec 2026 (audit M01): the same answer as js/stage-resolver.js noRun, plus a replaced joint. Pregnancy alone is not a running ban.
     impactReady: ready, unclear: !!ls.unclear,
     notes: active.filter(id => id !== 'youth.no-adult-bands' && id !== 'older.no-max').map(sayOf),
     infoNotes: info.map(id => (ruleApproved(id) ? G[id].rule : G[id].say)) };

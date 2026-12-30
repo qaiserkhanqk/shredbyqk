@@ -65,6 +65,30 @@ function toolsUnderPolicy(b) {
   b.newPage = async (...a) => fix(await np(...a));
   return b;
 }
+/**
+ * 30 Dec 2026: the page's load waits for Google's font files, so a stalled internet connection failed 9 screen files on
+ * page.goto / page.reload with nothing wrong in them. The first test to need a font file fetches it and keeps a copy; every
+ * later one gets that copy: the same real fonts, without the network. A file's own font route wins (registered later).
+ */
+function savedFonts(b) {
+  const fs = require('fs'), path = require('path'), dir = path.join(require('os').homedir(), 'Library/Caches/shred-test-fonts');
+  const name = u => path.join(dir, require('crypto').createHash('sha1').update(u).digest('hex'));
+  const serve = async route => {
+    const f = name(route.request().url());
+    try {
+      if (!fs.existsSync(f + '.json')) {
+        const r = await route.fetch({ timeout: 15000 }); if (r.status() !== 200) return await route.fulfill({ response: r });
+        fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(f, await r.body()); fs.writeFileSync(f + '.json', JSON.stringify({ type: r.headers()['content-type'] || '' }));
+      }
+      await route.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': JSON.parse(fs.readFileSync(f + '.json', 'utf8')).type, 'access-control-allow-origin': '*' } });
+    } catch { await route.abort().catch(() => {}); } // no connection and no copy yet: the page falls back to its own fonts
+  };
+  const add = c => c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, serve);
+  const nc = b.newContext.bind(b), np = b.newPage.bind(b);
+  b.newContext = async (...a) => { const c = await nc(...a); await add(c); return c; };
+  b.newPage = async (...a) => { const pg = await np(...a); await add(pg.context()); return pg; };
+  return b;
+}
 /** Launches the chosen browser. Browser-specific options: chromiumArgs (command-line switches), firefoxUserPrefs. */
 async function launch({ chromiumArgs, firefoxUserPrefs, ...opts } = {}) {
   const name = chosen();
@@ -75,6 +99,7 @@ async function launch({ chromiumArgs, firefoxUserPrefs, ...opts } = {}) {
     if (process.env.E2E_BROWSER) console.log(`browser: ${name} ${b.version()}`);
     pinFullSignUp(b);
     toolsUnderPolicy(b);
+    savedFonts(b);
     return b;
   } catch (e) {
     if (/Executable doesn't exist|browserType\.launch: .*(not found|missing)|Host system is missing dependencies/i.test(e.message)) {
@@ -137,4 +162,6 @@ const settled = (p, sel, { quietMs = 400, timeout = 10000 } = {}) => p.evaluate(
   obs.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
   function done() { obs.disconnect(); clearTimeout(t); clearTimeout(end); res(true); }
 }), [sel, quietMs, timeout]);
-module.exports = { pinFullSignUp, launch, chosen, NAMES, finishSignUp, openCycle, fixClock, until, settled, TEST_DATE };
+/** 30 Dec 2026: Urdu screens ship paused (js/urdu-pause.js). A file that tests them switches them on for its own phone. */
+const withUrdu = async c => { await c.addInitScript(() => { try { const k = 'shred_proto_flags_v1', f = JSON.parse(localStorage.getItem(k) || '{}'); if (!('urduScreens' in f)) { f.urduScreens = true; localStorage.setItem(k, JSON.stringify(f)); } } catch {} }); return c; };
+module.exports = { savedFonts, withUrdu, pinFullSignUp, launch, chosen, NAMES, finishSignUp, openCycle, fixClock, until, settled, TEST_DATE };

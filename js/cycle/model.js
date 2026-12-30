@@ -104,6 +104,12 @@ export const blankState = owner => ({
 
 /** "Hide estimates" in the Cycle settings (27 Dec 2026): only what she logged is shown. Optional, off when missing. */
 export const estimatesHidden = s => s?.settings?.hideEstimates === true;
+/** "Hide sex and pregnancy topics" (29 Dec 2026). Wording on this screen only: no stored answer changes, so every
+ *  pregnancy-based protection elsewhere reads what it read before. It waits while she is pregnant or after a birth: those
+ *  cards carry the warnings. Red-flag lists, doctor lines, "a home pregnancy test can tell you" and the contraception
+ *  warning never ask this. */
+export const topicsPaused = s => !!(s?.pregnancy || s?.postpartum || s?.situation?.pregnant || s?.situation?.postpartum || s?.setup?.affects?.some(k => k === 'pregnant' || k === 'breastfeeding' || k === 'recentBaby'));
+export const topicsHidden = s => s?.settings?.hideTopics === true && !topicsPaused(s);
 
 let seq = 0;
 const newId = () => `${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -156,7 +162,8 @@ export function setResearchPermission(s, yes, at = new Date().toISOString()) {
 /* ---------- Plan permission (23 Dec 2026, QK female brief) ----------
    Tracking privately and letting the PLAN adapt are two different permissions. s.consent.plan is hers to give and to
    withdraw: 'new' (never asked: nothing new leaves Cycle), 'yes' (a bare yes/no for pregnant, recovering after a birth
-   and breastfeeding goes to the plan; never a date, a log or a symptom), 'no' (nothing leaves, not even that). */
+   and breastfeeding goes to the plan; never a date, a log or a symptom), 'no' (only pregnant, breastfeeding and after a birth, for the safety
+   checks: QK, 29 Dec 2026). js/cycle/outside.js holds the rule for every page that reads Cycle. */
 export function setPlanPermission(s, yes, at = new Date().toISOString()) {
   requireConsent(s);
   const was = !!s.consent.plan;
@@ -186,6 +193,24 @@ export function setGapUse(s, yes, at = new Date().toISOString()) {
   s.consent.gapUse = yes ? { v: GAP_USE_V, at } : null;
   stamp(s, yes ? 'gapUse:on' : was ? 'gapUse:withdrawn' : 'gapUse:declined', at);
   return s;
+}
+/* ---------- Cycle, food, training and the Twin together (29 Dec 2026, QK) ----------
+   One named, versioned permission: on days she logs as hungrier around her period a calorie cut waits (foodhold.js), and
+   her Twin hears two plain facts about today (food held, a harder day logged). The older permissions name other things
+   and do not cover this. What leaves Cycle: those facts, and the last day of the hold, kept on this phone only. */
+export const LINK_USE_V = 1;
+export function setLinkUse(s, yes, at = new Date().toISOString()) {
+  requireConsent(s);
+  const was = linkUse(s) === 'yes';
+  s.consent.linkUse = yes ? { v: LINK_USE_V, at } : null;
+  stamp(s, yes ? 'linkUse:on' : was ? 'linkUse:withdrawn' : 'linkUse:declined', at);
+  return s;
+}
+/** 'yes' | 'no' | 'new', read as gapUse below. */
+export function linkUse(s) {
+  if (s?.consent?.linkUse?.v === LINK_USE_V && s.consent.linkUse.at) return 'yes';
+  const last = (s?.consent?.log || []).filter(l => /^linkUse:/.test(l.change)).at(-1);
+  return !last || last.change === 'linkUse:on' ? 'new' : 'no';
 }
 /** 'yes' | 'no' (declined or withdrawn) | 'new' (never asked). A permission of another version counts as never asked. */
 export function gapUse(s) {
@@ -276,7 +301,12 @@ function addVersion(p, at) { (p.versions ||= []).push({ at, start: p.start, end:
 export function logPeriodEnd(s, id, end, { today: t, at = new Date().toISOString() } = {}) {
   requireConsent(s);
   const p = s.periods.find(x => x.id === id); if (!p) throw new CycleError('NOT_FOUND');
-  checkPeriod(s, p.start, end, id, t); p.end = end; p.updatedAt = at; addVersion(p, at); return p;
+  checkPeriod(s, p.start, end, id, t); p.end = end; p.updatedAt = at; addVersion(p, at); askAgain(s, p.start); return p;
+}
+/** Days ticked in an open period are kept as period days with their "first day of a period?" question answered
+ *  (js/cycle/ticks.js). When that period is deleted or closed earlier, those left outside any period are asked about again. */
+function askAgain(s, start) {
+  for (let d = addDays(start, 1); s.days[d]?.bleeding; d = addDays(d, 1)) if (!s.periods.some(p => p.start <= d && d <= (p.end || p.start))) delete s.promptsDismissed?.[`start:${d}`];
 }
 /** Edit (correct) a period. Corrections replace the old values; nothing is kept from the wrong entry. */
 export function editPeriod(s, id, { start, end, missedBefore, lengthConfirmed }, { today: t, at = new Date().toISOString() } = {}) {
@@ -288,12 +318,12 @@ export function editPeriod(s, id, { start, end, missedBefore, lengthConfirmed },
   if (missedBefore != null) p.missedBefore = !!missedBefore;
   if (lengthConfirmed != null) p.lengthConfirmed = !!lengthConfirmed; // "yes, the gap before this start is right"
   addVersion(p, at);
-  s.periods = sorted(s); return p;
+  s.periods = sorted(s); if (p.end) askAgain(s, p.start); return p;
 }
 export function deletePeriod(s, id) {
   requireConsent(s);
-  const n = s.periods.length; s.periods = s.periods.filter(p => p.id !== id);
-  if (s.periods.length === n) throw new CycleError('NOT_FOUND');
+  const gone = s.periods.find(p => p.id === id); if (!gone) throw new CycleError('NOT_FOUND');
+  s.periods = s.periods.filter(p => p.id !== id); askAgain(s, gone.start);
 }
 
 /** The period EPISODE a date may belong to, used only to decide whether to ask "did a new period start?".

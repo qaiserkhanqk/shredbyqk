@@ -17,8 +17,9 @@
 //     1 minute), interval and HYROX rounds by one a week, until back to the full session. Common practice is to raise
 //     weekly running by about 10% at most [J]; one trial found no difference in injuries between 10% and 24% weekly
 //     increases in novices (Buist 2008, doi:10.1177/0363546507307505), so this is a cautious default, not a proven limit.
-import { dayMinutes, fitTo } from './warmup.js';
+import { dayMinutes, fitTo, mainTwo } from './warmup.js';
 import { pairUp } from './personal.js';
+import { isOpener } from './corework.js'; // McGill's Big 3 opens a day but does not lead it
 
 export const RUNCAP = Object.freeze({
   floor: { long: 20, easy: 15, tempo: 10 }, // [J] shortest worthwhile run of each type
@@ -34,9 +35,13 @@ const isRehab = it => /^Rehab/.test(it?.[4] || '');
 export const SEPARATE = /later in the day|next morning|own session/i;
 const MIN_RE = /^(\d+)\s*min$/;
 
+// An easy walk or bike ride on its own day (29 Dec 2026: these kept their full 30 minutes under a 30-minute cap, warm-up on
+// top). They shorten like an easy run, but are not running, so the weekly run ramp leaves them alone.
+const EASY_MOVE = ['walk', 'bikeEasy'];
 /** What kind of piece an item is on a run or HYROX day. */
 export function partOf(it, lib) {
   const x = lib[it[0]]; if (!x || isRehab(it)) return isRehab(it) ? 'rehab' : 'other';
+  if (EASY_MOVE.includes(it[0]) && MIN_RE.test(String(it[2]).trim())) return 'timed';
   if (ENDURANCE.includes(x.kind) || x.kind === 'cardio') {
     if (MIN_RE.test(String(it[2]).trim())) return 'timed';
     if (x.work && /^(\d+)\s*(rounds?\b|×|x\b)/.test(String(it[2]).trim())) return 'interval';
@@ -100,7 +105,7 @@ export function sessionsOf(items) {
   return own.length && main.length ? [main, own] : [items];
 }
 const has = (items, lib) => items.some(it => ['timed', 'interval', 'hyroxRun', 'station'].includes(partOf(it, lib)));
-const led = (items, lib) => { const first = items.find(it => !isRehab(it)); return !!first && partOf(first, lib) !== 'other'; };
+const led = (items, lib) => { const real = items.filter(it => !isRehab(it)), first = real.find(it => !isOpener(it)) || real[0]; return !!first && partOf(first, lib) !== 'other'; };
 
 /**
  * Today's items fitted into `cap` minutes (null = no cap; the weekly run ramp still applies).
@@ -112,7 +117,7 @@ export function fitDay(items, cap, lib, { warm = () => 0, last = {}, now = Date.
   const mins = list => dayMinutes(list, warm(list), lib);
   // 1. The weekly run ramp, before any time cap.
   let out = items.map(it => {
-    const a = amountOf(it, lib); if (!a) return it;
+    const a = amountOf(it, lib); if (!a || EASY_MOVE.includes(it[0])) return it;
     const ceil = rampCeiling(last?.[it[0]], a.unit, now);
     if (ceil == null || ceil >= a.n) return it;
     scaled[it[0]] = { full: a.n, given: ceil, unit: a.unit };
@@ -120,7 +125,7 @@ export function fitDay(items, cap, lib, { warm = () => 0, last = {}, now = Date.
     return withAmount(it, a.unit, ceil);
   });
   const finish = (list, cut = [], paired = 0) => {
-    for (const it of list) { const a = amountOf(it, lib), src = items.find(x => x[0] === it[0]), full = src && amountOf(src, lib); if (a && full) scaled[it[0]] = { full: full.n, given: a.n, unit: a.unit }; }
+    for (const it of list) { const a = amountOf(it, lib), src = items.find(x => x[0] === it[0]), full = src && amountOf(src, lib); if (a && full && !EASY_MOVE.includes(it[0])) scaled[it[0]] = { full: full.n, given: a.n, unit: a.unit }; }
     return { items: list, minutes: Math.max(...sessionsOf(list).map(mins)), cut, notes, scaled, paired };
   };
   if (!cap) return finish(out);
@@ -138,8 +143,8 @@ export function fitDay(items, cap, lib, { warm = () => 0, last = {}, now = Date.
 // A lifting day: supersets first, then the usual trim (warmup.fitTo). HYROX stations on a lifting day are accessories.
 function fitPlain(items, cap, lib, warm) {
   if (dayMinutes(items, warm(items), lib) <= cap) return { items, cut: [], paired: 0 };
-  const paired = pairUp(items, lib), np = paired.filter((it, i) => it[5] && it[5] !== items[i]?.[5]).length / 2;
-  const f = fitTo(paired, cap, warm(paired), lib);
+  const paired = pairUp(items, lib), made = new Set(paired.filter((it, i) => it[5] && it[5] !== items[i]?.[5]).map(it => it[5]));
+  const f = fitTo(paired, cap, warm, lib), np = [...made].filter(g => f.items.filter(it => it[5] === g).length > 1).length; // only pairs still in the day
   return { items: f.items, cut: f.cut, paired: np };
 }
 
@@ -192,7 +197,7 @@ function fitRun(items, cap, lib, warm, notes, src, longest) {
     const a = amountOf(it, lib), s = src.find(x => x[0] === it[0]), full = s && amountOf(s, lib);
     if (!a || !full || a.n >= full.n) continue;
     if (a.unit === 'min') {
-      const t = runType(it[0]), what = { long: 'Long run', easy: 'Easy run', tempo: 'Tempo run' }[t] || name(it);
+      const t = runType(it[0]), what = EASY_MOVE.includes(it[0]) ? name(it) : { long: 'Long run', easy: 'Easy run', tempo: 'Tempo run' }[t] || name(it);
       notes.push(`${what} shortened to ${a.n} of ${full.n} min to fit your time. ${t === 'tempo' ? 'Same effort, fewer minutes.' : 'Keep it easy: you should be able to talk in full sentences. Don\'t speed up to make up the distance.'}`);
       if (t === 'long' && longest && longest.minutes >= full.n + 10) notes.push(`Your longest training day is ${WEEKDAY[longest.day]}${Number.isFinite(longest.minutes) ? ` (${longest.minutes} min)` : ''}: do the full long run then if you can.`);
     } else if (a.unit === 'rounds') notes.push(`${name(it)}: ${a.n} of ${full.n} rounds today. Same pace every round.`);
@@ -231,7 +236,7 @@ export function steadyMins(x, it) {
 export function fitRest(items, done, left, lib, { warm = () => 0, last = {}, now = Date.now() } = {}) {
   // The day's first two lifts stay the main lifts even when finished (kept at 0 sets to come), so the trim never
   // mistakes the next accessory for a main lift.
-  const mains = items.filter(it => !/^Rehab/.test(it[4] || '')).slice(0, 2).map(it => it[0]);
+  const mains = mainTwo(items);
   const rest = items.map(it => { const d = Math.min(+done[it[0]] || 0, +it[1] || 0); return d ? [it[0], (+it[1] || 0) - d, ...it.slice(2)] : it.slice(); }).filter(it => it[1] > 0 || mains.includes(it[0]));
   const f = fitDay(rest, left, lib, { warm: list => warm(list.filter(it => !done[it[0]])), last, now });
   const sets = {}, out = [];

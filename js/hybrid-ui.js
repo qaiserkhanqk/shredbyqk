@@ -4,6 +4,7 @@
 // Loaded lazily by js/app.js (hybridMod) the first time the screen opens. Everything is stored on this phone.
 import * as H from './hybrid.js';
 import { RUN_GOALS, halfFirst, HALF_FIRST_WHY } from './run-adapter.js';
+import { racePaused, isRaceRun, isRaceSport, easyIfPaused, raceWords } from './race-gate.js'; // 29 Dec 2026 (QK): no new race or sprint plan in pregnancy
 import * as T from './runtrack.js';
 import * as Z from './runprivacy.js';
 import * as G from './segments.js';
@@ -16,10 +17,11 @@ import { allWeights } from './adapt.js';
 import { readOutsideWorkouts, canReadHealth } from './health.js';
 import { cloudOn } from './cloud-config.js';
 import { LIB } from './library.js';
-import { runOffer, applyOffer, banRuns, choiceToday, choose } from './run-offer.js'; // build 2, 23 Dec 2026: a changed day is offered, never applied in silence
+import { runOffer, applyOffer, banRuns, choiceToday, choose, easyRuns } from './run-offer.js'; // build 2, 23 Dec 2026: a changed day is offered, never applied in silence
 import { runStop, runBan } from './run-guard.js'; // 26 Dec 2026 (audit M01): asked for the whole week and again at the Start tap
-import { realignWeek, realignNow, inviteHeld, modeOn, runDays } from './run-realign.js'; // 27 Dec 2026: after missed runs or feeling unwell
-import { realignHtml, realignTap } from './run-realign-ui.js';
+import { realignWeek, realignNow, inviteHeld, modeOn, tripNow, runDays } from './run-realign.js'; // 27 Dec 2026: after missed runs or feeling unwell
+import { realignHtml, realignTap, tripForm } from './run-realign-ui.js';
+import { runDelete } from './run-ui.js'; // 29 Dec 2026: a deleted run takes its session, load and plan tick with it
 import * as REH from './hybrid-rehearsal-ui.js'; // 27 Dec 2026: the HYROX race rehearsal
 import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 
@@ -35,6 +37,7 @@ const SEGS = () => (S().runSegments ||= []);
 const GEAR = () => (S().runGear ||= []);
 const todayDow = () => H.toMon0(new Date().getDay()); // the one Sunday-zero → Monday-zero conversion (js/hybrid.js)
 const km = m => (m / 1000).toFixed(2);
+let ownGoal = null; // the running goal of the week she already has, while the set-up shows a draft
 let firstDraw = true, view = 'week', openRun = null, segDraft = null, routeDraft = [];
 
 const VIEWS = [['week', 'Week'], ['record', 'Record'], ['runs', 'Runs'], ['progress', 'Progress'], ['segments', 'Segments'], ['routes', 'Routes'], ['heat', 'Heatmap'], ['social', 'Social'], ['privacy', 'Privacy']];
@@ -93,10 +96,14 @@ function realignNowHere() {
   return realignNow(S(), today, { planned: recent ? [] : pastRuns(), planStart: H.isoDate(HY().startedAt || Date.now()), ask: askUnwell, held: inviteHeld(S(), guardNow()) });
 }
 /** Training's card shows only an answer that is in force (so "I feel better" is easy to find); the question stays on the week. */
-const realignStrip = () => (modeOn(S(), H.isoDate(Date.now())) ? realignHtml(S(), realignNowHere(), 'hy', { ask: false }) : '');
+const realignStrip = () => (modeOn(S(), H.isoDate(Date.now())) || tripNow(S(), H.isoDate(Date.now())) ? realignHtml(S(), realignNowHere(), 'hy', { ask: false }) : '');
 /** The week under a "no running" limit: no run on any day, and the week's own totals say so (audit M01). */
 function banWeek(w, guards) {
-  if (!runBan(guards)) return w;
+  if (!runBan(guards)) { // a condition that keeps running easy covers the other days too; today's card says why (29 Dec 2026)
+    const td = todayDow(), today = H.isoDate(Date.now()), eased = w.days.map((d, i) => ((d.date ? d.date <= today : i <= td) ? d : // by date: the week rolls, so next Monday can be a later day than this Saturday
+      { ...d, items: easyRuns(d.items, guards) }));
+    return eased.every((d, i) => d.items === w.days[i].items) ? w : { ...w, days: eased, hardDays: eased.filter(d => d.items.some(s => s.hard)).length };
+  }
   const days = w.days.map(d => (d.items.some(s => s.kind === 'run') ? { ...d, items: banRuns(d.items, guards), why: [] } : d));
   return { ...w, days, runKm: 0, hardDays: days.filter(d => d.items.some(s => s.hard)).length, noRun: true };
 }
@@ -131,6 +138,7 @@ function offerHtml(t) {
   const pair = p => `<span class="small"><span class="muted">Planned:</span> ${esc(p.before.title)}${p.before.size ? ` · ${esc(p.before.size)}` : ''}</span><span class="small"><span class="muted">${t.state === 'ask' ? 'Offered' : 'Today'}:</span> <b>${esc(p.after.title)}</b></span><span class="small">${esc(p.after.detail || '')}</span>`;
   const buttons = t.state === 'ask' ? `<div class="btn-row"><button type="button" class="ghost" data-hyoffer="keep">${esc(o.keep)}</button><button type="button" class="ghost" data-hyoffer="accept">${esc(o.accept)}</button></div>`
     : t.state === 'accepted' || t.state === 'kept' ? `<button type="button" class="linkbtn" data-hyoffer="undo">${t.state === 'accepted' ? 'Undo: back to my plan' : 'Show the offer again'}</button>` : '';
+  if (t.state === 'auto' && (o.reason === 'guard' || o.reason === 'lighter')) return `<div id="hyOffer" data-state="auto" data-reason="${esc(o.reason)}"><span class="small">${[o.why, ...o.notes].map(esc).join(' ')}</span></div>`; // the run itself is in the week: one line says why
   return `<div class="stack" id="hyOffer" data-state="${t.state}" data-reason="${esc(o.reason)}" style="gap:4px"><b class="small">${esc(t.state === 'kept' ? 'Keeping your plan today' : t.state === 'accepted' ? 'Changed for today, as you chose' : o.head)}</b><span class="small">${esc(o.why)}</span>${t.state === 'kept' ? '' : (t.pairs || []).map(pair).join('')}${buttons}</div>`;
 }
 
@@ -191,11 +199,12 @@ export function renderHybrid(v) {
 function setupHtml() {
   const h = HY() || { run: { goal: 'k10', days: 3 }, side: { kind: 'gym', goal: 'general', days: 2, practiceDays: [1, 3], matchDay: 5 }, priority: 'balanced' };
   const sel = (id, opts, cur) => `<select id="${id}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-  const sp = h.side.kind === 'sport';
+  const sp = h.side.kind === 'sport', calm = racePaused(S()), goals = RUN_GOALS.filter(g => !calm || !isRaceRun(g.id) || g.id === ownGoal);
   return `<div class="card stack" id="hySetup"><b>${HY() ? 'Change your hybrid week' : 'Build your hybrid week'}</b>
-    <div class="grid2"><label class="field">Running goal${sel('hyRunGoal', RUN_GOALS.map(g => [g.id, g.name]), h.run.goal)}</label><label class="field">Runs a week${sel('hyRunDays', [[2, 2], [3, 3], [4, 4], [5, 5]], h.run.days)}</label></div>
+    ${calm ? `<p class="small" id="hyRaceWait" role="status" style="margin:0">${esc(raceWords(S(), !runStop(guardNow())))}</p>` : ''}
+    <div class="grid2"><label class="field">Running goal${sel('hyRunGoal', goals.map(g => [g.id, g.name]), goals.some(g => g.id === h.run.goal) ? h.run.goal : ownGoal || 'general')}</label><label class="field">Runs a week${sel('hyRunDays', [[2, 2], [3, 3], [4, 4], [5, 5]], h.run.days)}</label></div>
     <div class="row" role="group" aria-label="Along with running" style="gap:6px"><button type="button" class="mchip ${!sp ? 'on' : ''}" data-hyside="gym" aria-pressed="${!sp}">+ Gym</button><button type="button" class="mchip ${sp ? 'on' : ''}" data-hyside="sport" aria-pressed="${sp}">+ Sport</button></div>
-    ${sp ? `<label class="field">Sport${sel('hySport', SPORTS.map(s => [s.id, s.name]), h.side.sport || SPORTS[0].id)}</label>
+    ${sp ? `<label class="field">Sport${sel('hySport', SPORTS.filter(s => !calm || !isRaceSport(s.id) || s.id === h.side.sport).map(s => [s.id, s.name]), h.side.sport || SPORTS[0].id)}</label>
       <label class="field">Match day${sel('hyMatchDay', [['', 'No match this week'], ...H.DAY_NAMES.map((d, i) => [i, d])], h.side.matchDay ?? '')}</label>
       <span class="small">Team training days</span><div class="row" style="gap:4px;flex-wrap:wrap" id="hyPractice">${H.DAY_NAMES.map((d, i) => `<button type="button" class="mchip ${(h.side.practiceDays || []).includes(i) ? 'on' : ''}" data-hyprac="${i}" aria-pressed="${(h.side.practiceDays || []).includes(i)}">${d.slice(0, 3)}</button>`).join('')}</div>`
     : `<div class="grid2"><label class="field">Gym goal${sel('hyGymGoal', H.GYM_GOALS.map(g => [g.id, g.name]), h.side.goal || 'general')}</label><label class="field">Gym days a week${sel('hyGymDays', [[1, 1], [2, 2], [3, 3], [4, 4]], h.side.days || 2)}</label></div>`}
@@ -203,7 +212,7 @@ function setupHtml() {
     <button type="button" class="cta" id="hySave">${HY() ? 'Update my week' : 'Make my week'}</button></div>`;
 }
 function weekHtml() {
-  if (!HY()) { const keep = S().hybrid; S().hybrid = draft(); const h = setupHtml().replace('Change your hybrid week', 'Build your hybrid week').replace('Update my week', 'Make my week'); S().hybrid = keep; return h; }
+  if (!HY()) { ownGoal = null; const keep = S().hybrid; S().hybrid = draft(); const h = setupHtml().replace('Change your hybrid week', 'Build your hybrid week').replace('Update my week', 'Make my week'); S().hybrid = keep; return h; }
   const cw = currentWeek(), { w, note } = cw, td = todayDow();
   const tag = s => `${s.slot ? `<span class="hy-tag">${s.slot === 'am' ? 'Morning' : 'Evening'}</span>` : ''}${s.hard ? '<span class="hy-tag hard">Hard</span>' : ''}${s.kind === 'gym' && s.legs === 'heavy' ? '<span class="hy-tag">Heavy legs</span>' : ''}`;
   return `<div class="card stack" id="hyWeekCard"><div class="row" style="justify-content:space-between"><span class="eyebrow">Week ${w.week}${w.deload ? ' · lighter week' : w.taper ? ' · taper' : ''} · ${esc(w.noRun ? 'No running for now' : w.runGoal)}</span><button type="button" class="linkbtn" id="hyEdit">Change</button></div>
@@ -214,20 +223,29 @@ function weekHtml() {
     ${w.warnings.map(x => `<p class="small" style="margin:0">${esc(x)}</p>`).join('')}
     ${w.conflict ? `<p class="small" id="hyConflict" style="margin:0"><b>${esc(w.conflict.message)}</b></p>` : w.migration?.pending ? `<p class="small" id="hyMigrate" style="margin:0">${esc(w.migration.message)}</p>` : ''}
     <div id="hyWeek">${H.weekOrder(w).map(d => `<div class="hy-day ${d.dow === td ? 'today' : ''}" data-dow="${d.dow}" data-date="${esc(d.date || '')}"><span class="hy-dn">${H.DAY_NAMES[d.dow].slice(0, 3)}<br><span class="muted small">${d.dow === td ? 'today' : esc(H.dayLabel(d).split(' ').slice(1).join(' '))}</span></span><div>
-      ${d.items.length ? d.items.map(s => `<details><summary class="hy-item"><b>${esc(s.title)}</b>${tag(s)}</summary><span class="small">${esc(s.detail)}</span>${s.kind === 'run' && d.dow === td ? ' <button type="button" class="linkbtn" data-hyview="record">Record this run</button>' : ''}</details>`).join('') : '<span class="muted small">Rest</span>'}
+      ${d.items.length ? d.items.map(shownGym).map(s => `<details><summary class="hy-item"><b>${esc(s.title)}</b>${tag(s)}</summary><span class="small">${esc(s.detail)}</span>${s.kind === 'run' && d.dow === td ? ' <button type="button" class="linkbtn" data-hyview="record">Record this run</button>' : ''}</details>`).join('') : '<span class="muted small">Rest</span>'}
       ${d.why.map(x => `<p class="hy-why">Why: ${esc(x)}</p>`).join('')}</div></div>`).join('')}</div>
     <p class="muted small" style="margin:0">About ${w.runKm} km of running this week, ${w.hardDays} hard day${w.hardDays === 1 ? '' : 's'}. These are coaching rules of thumb from research on combining running and lifting; listen to your body and change the week if you need to.</p></div>
     ${HY()?.side.kind === 'gym' ? '' : '<p class="muted small">Sport weeks change with fixtures: update the match day each week.</p>'}
     ${REH.rowHtml()}`;
 }
 
+/** A gym session as shown: with a sore area or a rehab programme it is not called heavy or hard, because the app works
+ *  around that area. The moves come from the same fitting as the workout itself (js/app.js hybridFit). */
+function shownGym(s) {
+  if (s.kind !== 'gym') return s;
+  let around = true; try { around = ctx.around ? ctx.around() : false; } catch { /* unknown: the careful words */ }
+  return around ? { ...s, hard: false, title: s.title.replace(/:\s*heavy\b.*$/i, '') } : s;
+}
+const shownItems = s => { if (!s.items?.length || !ctx.fitGym) return s.items || []; try { return ctx.fitGym(s.items); } catch (e) { console.warn('hybrid list', e); return null; } };
+
 /** The hybrid week as Training's programme card (QK 2026-12-11: Training shows the programme the person picked). */
 export function trainCardHtml() {
   if (!HY()) return `<button type="button" class="prog-line" id="hyTrainLine" aria-label="Your programme: Hybrid athlete. Build your week."><span><span class="eyebrow">Your programme · Hybrid athlete</span><b>Build your hybrid week</b><span class="muted small">Pick a running goal and gym or sport; the app puts both into one week</span></span><span class="chev" aria-hidden="true">›</span></button>`;
   const cw = currentWeek(), { w, note } = cw, td = todayDow(), today = w.days.find(d => d.dow === td);
-  const list = d => d.items.length ? d.items.map(s => `${esc(s.title)}${s.hard ? ' (hard)' : ''}`).join(' + ') : '<span class="muted">Rest</span>';
+  const list = d => d.items.length ? d.items.map(shownGym).map(s => `${esc(s.title)}${s.hard ? ' (hard)' : ''}`).join(' + ') : '<span class="muted">Rest</span>';
   return `<button type="button" class="prog-line" id="hyTrainLine" aria-label="Your programme: Hybrid athlete. Opens the hybrid week."><span><span class="eyebrow">Your programme · Hybrid athlete · week ${w.week}${w.deload ? ' · lighter week' : ''}</span><b>${esc(w.noRun ? 'No running for now' : w.runGoal)}</b>
-    <span class="muted small">About ${w.runKm} km running · ${w.hardDays} hard day${w.hardDays === 1 ? '' : 's'} this week · today: ${today?.items.length ? today.items.map(s => esc(s.title)).join(' + ') : 'rest'}</span></span><span class="chev" aria-hidden="true">›</span></button>
+    <span class="muted small">About ${w.runKm} km running · ${w.hardDays} hard day${w.hardDays === 1 ? '' : 's'} this week · today: ${today?.items.length ? today.items.map(s => esc(shownGym(s).title)).join(' + ') : 'rest'}</span></span><span class="chev" aria-hidden="true">›</span></button>
     ${note ? `<p class="small" style="margin:0"><b>${esc(note)}</b></p>` : ''}${realignStrip()}${offerHtml(cw)}${REH.liveLine()}
     ${startHtml(today)}
     <p class="muted small" style="margin:0">Tap a day to see its exercises. You can start any day's workout, not only today's.</p>
@@ -236,7 +254,8 @@ export function trainCardHtml() {
 }
 // One session inside a day on Training: a gym session lists its exercises and can be started; a run shows what to do.
 function dayBody(s, dow, td) {
-  if (s.kind === 'gym' && s.items?.length) return `<div class="hy-day-body"><b class="small">${esc(s.title)}</b><ul class="hy-ex">${s.items.map(it => `<li><span>${esc(LIB[it[0]]?.name || it[0])}</span><span class="muted">${it[1]} × ${esc(it[2])}</span></li>`).join('')}</ul>
+  const fit = s.kind === 'gym' && s.items?.length ? shownItems(s) : null;
+  if (s.kind === 'gym' && s.items?.length) return `<div class="hy-day-body"><b class="small">${esc(shownGym(s).title)}</b><ul class="hy-ex">${(fit || []).map(it => `<li><span>${esc(LIB[it[0]]?.name || it[0])}</span><span class="muted">${it[1]} × ${esc(it[2])}</span></li>`).join('')}</ul>
     ${dow === td ? '' : `<button type="button" class="ghost full" data-hygym="${dow}">Start this workout today</button>`}</div>`;
   return `<div class="hy-day-body"><b class="small">${esc(s.title)}</b><p class="small muted" style="margin:2px 0 0">${esc(s.detail || '')}</p>${s.kind === 'run' && dow !== td ? `<button type="button" class="ghost full" data-hyrun="${dow}">Record this run today</button>` : ''}</div>`;
 }
@@ -244,7 +263,7 @@ function dayBody(s, dow, td) {
 export function gymFor(dow) {
   if (!HY()) return null;
   const g = currentWeek().w.days.find(d => d.dow === +dow)?.items.find(s => s.kind === 'gym' && s.items?.length);
-  return g ? { name: g.title, items: g.items, detail: g.detail } : null;
+  return g ? { name: shownGym(g).title, items: g.items, detail: g.detail } : null;
 }
 
 /** Today's gym session in the hybrid week ({ name, items } with programme-day items), or null (QK 2026-12-12: "where is the workout?"). */
@@ -252,7 +271,7 @@ export function todayGym() {
   if (!HY()) return null;
   const { w } = currentWeek(), today = w.days.find(d => d.dow === todayDow());
   const g = today?.items.find(s => s.kind === 'gym' && s.items?.length);
-  return g ? { name: g.title, items: g.items, detail: g.detail } : null;
+  return g ? { name: shownGym(g).title, items: g.items, detail: g.detail } : null;
 }
 // Training's Start buttons for today: the gym session opens the normal workout; a run opens Record.
 function startHtml(today) {
@@ -301,7 +320,7 @@ function recordHtml() {
     <div class="row" style="gap:8px"><button type="button" class="ghost" id="hyRecPause">${rec.manualPause ? 'Resume' : 'Pause'}</button><button type="button" class="cta" id="hyRecStop">Finish</button></div></div>`;
 }
 const defaultName = () => { const h = new Date().getHours(); return `${h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : 'Evening'} run`; };
-function gearSelect(id) { const g = GEAR().filter(x => !x.retired); return `<select id="${id}"><option value="">No shoes chosen</option>${g.map(x => `<option value="${esc(x.id)}" ${S().runGearDefault === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`; }
+function gearSelect(id) { const g = GEAR().filter(x => !x.retired); return `<select id="${id}"><option value="">No shoes chosen</option>${g.map(x => `<option data-no-ur value="${esc(x.id)}" ${S().runGearDefault === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`; }
 function syncLive() {
   if (!rec || rec.done) return; const st = rec.state || { distM: 0, movingSec: 0, pace: null };
   const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
@@ -523,10 +542,12 @@ document.addEventListener('click', async e => {
   if (ho && h) { const o = currentWeek()?.offer; if (!o) return; const c = ho.dataset.hyoffer; choose(S(), H.isoDate(Date.now()), o.reason, c === 'undo' ? null : c); ctx.persist();
     ctx.toast(c === 'accept' ? 'Changed for today. Your plan is the same from tomorrow.' : c === 'keep' ? 'Keeping your plan today.' : 'Back to the offer.'); try { ctx.onChange?.(); } catch { /* optional */ } return renderHybrid(); }
   const rr = t.closest?.('[data-rr][data-rrat="hy"]');
-  if (rr && h) { const a = realignTap(S(), rr.dataset.rr, H.isoDate(Date.now()), rr.dataset.since || null); if (!a) return; askUnwell = !!a.ask;
+  if (rr && h) { const a = realignTap(S(), rr.dataset.rr, H.isoDate(Date.now()), rr.dataset.since || null, tripForm(rr)); if (!a) return;
+    if (a.keep) return ctx.toast(a.say); // dates that make no sense: the card stays as typed
+    askUnwell = a.ask || false;
     if (a.go) return ctx.go(a.go);
     if (a.saved) { ctx.persist(); try { ctx.onChange?.(); } catch { /* optional */ } }
-    renderHybrid(); return a.say ? ctx.toast(a.say) : undefined; }
+    renderHybrid(); if (a.stop) return ctx.stop?.(a.stop); return a.say ? ctx.toast(a.say) : undefined; }
   if (t.closest?.('[data-hyreh="open"]')) { ctx.go('hybrid'); return renderHybrid('rehearsal'); }
   const v = t.closest('[data-hyview]'); if (v && document.getElementById('hybrid')?.contains(v)) { if (v.dataset.hyview !== 'record' || !rec) openRun = null; return renderHybrid(v.dataset.hyview); }
   if (!document.getElementById('hybrid')?.contains(t)) return;
@@ -551,7 +572,7 @@ document.addEventListener('click', async e => {
     let n = 0; for (const w of ws.filter(x => x.activity === 'running' && !x.mine)) { const rid = `hk${Math.round(w.start)}`; if (RUNS().some(r => r.id === rid)) continue; RUNS().push({ id: rid, at: w.start, title: `Run from ${w.sourceName || 'Apple Health'}`, source: 'health', distM: Math.round((w.km || 0) * 1000), movingSec: Math.round(w.mins * 60), elapsedSec: Math.round(w.mins * 60), private: true, photos: [] }); n++; }
     ctx.persist(); ctx.toast(n ? `${n} run${n === 1 ? '' : 's'} imported.` : 'No new runs in Apple Health.'); return renderHybrid('runs'); }
   const hr = t.closest('[data-hyrun]'); if (hr) { openRun = hr.dataset.hyrun; return renderHybrid('run'); }
-  if (id === 'hyDeleteRun' && confirm('Delete this run? This cannot be undone.')) { S().runs = RUNS().filter(r => r.id !== openRun); openRun = null; ctx.persist(); return renderHybrid('runs'); }
+  if (id === 'hyDeleteRun' && confirm('Delete this run? This cannot be undone.')) { runDelete(S(), openRun); openRun = null; ctx.persist(); return renderHybrid('runs'); }
   if (id === 'hyPaceYes' || id === 'hyPaceNo') { const o = paceOffer(S()), R = (S().run ||= { test: null, plan: null, done: {}, log: [] }); if (o) { S().run = id === 'hyPaceYes' ? acceptPaceOffer(R, o) : declinePaceOffer(R); ctx.persist(); ctx.toast(id === 'hyPaceYes' ? 'Paces updated from your run. Undo it in Running.' : 'Paces kept. No new suggestion for 3 weeks.'); } return renderHybrid(); }
   if (id === 'hyGoalSave') { const k = +$('#hyGoalKm').value; if (k > 0) S().runWeekGoal = { km: k }; ctx.persist(); return renderHybrid(); }
   if (id === 'hyGearAdd') { const n = $('#hyGearName').value.trim(); if (!n) return; GEAR().push({ id: `g${Date.now().toString(36)}`, name: n.slice(0, 40), startKm: 0 }); ctx.persist(); return renderHybrid(); }
@@ -612,6 +633,7 @@ function fullFixes(x, choices) {
   return out.slice(0, 3);
 }
 function trySave(x) {
+  const asked = x; x = easyIfPaused(S(), x, { current: HY()?.run?.goal || null }); const eased = x !== asked;
   // Half marathon first (29 Dec 2026); someone already on a marathon plan keeps it.
   const half = HY()?.run?.goal !== 'marathon' && halfFirst(x.run?.goal, { weeklyKm: S().run?.plan?.weeklyKm, longest30Km: S().run?.plan?.longestKm });
   if (half) x = { ...x, run: { ...x.run, goal: 'half' } };
@@ -619,7 +641,7 @@ function trySave(x) {
     const box = document.createElement('div'); box.className = 'card stack'; box.id = 'hySaveConflict'; box.setAttribute('role', 'alert');
     box.innerHTML = `<p class="small" style="margin:0"><b>${esc(w.conflict.message)}</b></p>${saveConflict.choices.length ? `<div class="row" style="flex-wrap:wrap;gap:8px">${saveConflict.choices.map((c, i) => `<button type="button" class="mchip" data-hychoice="${i}">${esc(c.label)}</button>`).join('')}</div>` : '<p class="muted small" style="margin:0">Change the run or gym days above.</p>'}`;
     $('#hybridRoot').prepend(box); return; } }
-  saveConflict = null; S().hybrid = x; delete S().hybridDraft; S().trainPick = { kind: 'hybrid', at: Date.now() }; ctx.persist(); ctx.toast(half ? `Half marathon first. ${HALF_FIRST_WHY}` : 'Your hybrid week is ready.'); return renderHybrid('week');
+  saveConflict = null; S().hybrid = x; delete S().hybridDraft; S().trainPick = { kind: 'hybrid', at: Date.now() }; ctx.persist(); ctx.toast(eased ? raceWords(S(), !runStop(guardNow())) : half ? `Half marathon first. ${HALF_FIRST_WHY}` : 'Your hybrid week is ready.'); return renderHybrid('week');
 }
 function readSetupInto(d) {
   if ($('#hyRunGoal')) d.run = { goal: $('#hyRunGoal').value, days: +$('#hyRunDays').value };
@@ -629,7 +651,7 @@ function readSetupInto(d) {
   d.startedAt ||= Date.now(); return d;
 }
 function drawSetupWith(d) {
-  S().hybridDraft = d; const keep = S().hybrid; S().hybrid = d; let html = setupHtml(); S().hybrid = keep;
+  S().hybridDraft = d; const keep = S().hybrid; ownGoal = keep?.run?.goal || null; S().hybrid = d; let html = setupHtml(); S().hybrid = keep;
   if (!keep) html = html.replace('Change your hybrid week', 'Build your hybrid week').replace('Update my week', 'Make my week');
   view = 'week'; $('#hyTabs').innerHTML = VIEWS.map(([k, l]) => `<button type="button" class="mchip ${k === view ? 'on' : ''}" data-hyview="${k}" aria-pressed="${k === view}">${l}</button>`).join('');
   $('#hybridRoot').innerHTML = html;

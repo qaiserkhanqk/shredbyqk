@@ -5,7 +5,7 @@
 // neighbouring text or control, not document scrollWidth. Fonts from Google are blocked, so the fallback font is used
 // (the failing case QK saw on a phone before the web font loads).
 // Run: NODE_PATH=…/node_modules node tests/nutrition-overlap.cjs   (SHOTS=1 also saves before/after screenshots)
-const { launch, finishSignUp } = require('./browser.cjs');
+const { launch, finishSignUp, settled } = require('./browser.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
@@ -23,6 +23,7 @@ const STEPS = [ // cumulative food added, one entry at a time
 
 async function open(b, { w = 390, h = 844, scale = 1, ur = false, classic = false } = {}) {
   const c = await b.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block' });
+  await require('./browser.cjs').withUrdu(c); // 30 Dec 2026: Urdu is tested here, and it ships paused (js/urdu-pause.js)
   await c.route('https://shred.local/**', r => { let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html'; const f = path.join(ROOT, u); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });
   await c.route(/supabase\.co|fonts\.(googleapis|gstatic)|openfoodfacts/, r => r.fulfill({ status: 200, body: '' }));
   const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -159,6 +160,9 @@ async function inkCollisions(p, pairs) {
     // Deliberate failures (26 Dec 2026): the check must refuse letters printed over letters, and a covered number.
     if (cs.w === 390 && !cs.scale && !cs.ur) {
       await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(200);
+      // 31 Dec 2026: a change saved moments ago is announced once, at most 3 s later (js/announce.js), and then this card is
+      // drawn again. Measure after that, not in the middle of it.
+      await settled(p, '#foodToday', { quietMs: 3500, timeout: 15000 });
       const bad = async css => { const t = await p.addStyleTag({ content: css }); await p.waitForTimeout(150); const a = await audit(p); await t.evaluate(e => e.remove()); return a.problems; };
       const over = await bad('#foodToday .fs-eat .num { margin-top: -20px !important; margin-left: -90px !important }');
       check(`${tag}: deliberate failure caught: the number moved over its label`, over.some(x => /^text collision: .*painted pixels/.test(x)), over);

@@ -54,8 +54,8 @@ import * as LNX from './localnotify.js';
 import * as WK from './foodweek.js';
 import { healthWeighIn } from './healthsync.js';
 import { saveTypedWeight } from './health-ui.js';
-import { allWeights, checkinDue, nextCheckinAt, daysToCheckin, evaluate, applyChoice, weighInIcs, weightSeries, RANGES, stepGoal, aimPct, goalWeightFor, clearOwnKcal } from './adapt.js';
-import { estimateExpenditure, burnText } from './energy.js';
+import { allWeights, checkinDue, nextCheckinAt, daysToCheckin, evaluate, applyChoice, weighInIcs, stepGoal, aimFor, goalWeightFor, clearOwnKcal } from './adapt.js';
+import { estimateExpenditure, burnText, completeDays } from './energy.js';
 import { makePlan, refuseFrom, familyOf, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS, WHERE, BUDGETS, LOCAL, localise, whereFromZone, splitFor, refAllowed } from './dietplan.js';
 import * as OUT from './eatout.js';
 import * as WEEK from './weekplan.js'; // QK brief 02 (25 Dec 2026): the week of meals and its one resolver (off by default)
@@ -86,7 +86,7 @@ import { ramadanOn } from './personal.js';
 // cycle day, ideas that learn, the Ramadan day. The rules live in these modules; this file only calls them.
 import * as HALAL from './halal.js';
 import * as COND from './nutrition-conditions.js';
-import { setFuelHold } from './nutrition-targets.js';
+import { setFuelHold, maternalStage } from './nutrition-targets.js';
 import { waterPlan } from './water.js';
 import * as CYF from './cycle-food.js';
 import * as LEARN from './food-learn.js';
@@ -103,6 +103,8 @@ import * as FP from './foodplus.js';
 import * as PLUS from './foodplus-ui.js';
 import * as TAGS from './daytags.js';
 import * as NOTE from './weeknote.js';
+import * as BOARD from './foodboard-ui.js'; // goal, week grid, tiles, detail page, squares (29 Dec 2026)
+import { quickCheckin, shown as numShown } from './foodboard.js';
 import * as PR from './photo-refine.js'; // the photo double-check: what counts as a change, and what may be replaced (25 Dec 2026, Brief 01 2E)
 import * as UN from './urgent-note.js'; // urgent help for the weekly note and the food box (M1, 18 Dec 2026)
 import * as MR from './mealremind.js';
@@ -149,7 +151,7 @@ let mealPending = null, aiExtra = null, pendingPhoto = null, mealEdit = { q: nul
 // A meal read from a sentence but not added yet stays on screen while they search for something it missed (QK's phone,
 // 2026-11-30: searched one missing food, tapped it, and the other six were gone).
 let heldMeal = null;
-let wRange = '3m', decision = null; // weight chart range; the check-in being answered
+let decision = null; // the check-in being answered
 let planDraft = null; // questionnaire answers being edited, or null when the plan is showing
 const ASK_PORTION_KCAL = 150; // ask "how much?" only when the amounts disagree by this many kcal or more [J]
 let snap = null; // the last photo added: { dataUrl, ids, unsure, unknown, setting }
@@ -170,6 +172,14 @@ const ramadan = () => ramadanOn(ctx.S.profile);
 // screen does (js/bloodsplan-ui.js). Before 23 Dec 2026 the Food screen's supplement check was given null.
 let cycleStatusNow = null, cycleHook = null, cycleAsked = false;
 const condOpts = () => ({ cycleStatus: cycleStatusNow });
+/** Something was saved in Cycle (js/app.js cycleSaved): read her status again. It was read once per app start, so a new
+ *  answer never reached the supplement check, and going back to "none of these" kept the old one (29 Dec 2026). Nothing
+ *  read is not "none of these": an earlier answer (pregnant, say) goes only when Cycle says so, or is certainly off. */
+export const nextCycleStatus = (was, sig, access) => (sig?.status ? (sig.status === 'natural' ? null : sig.status) : access === 'off' ? null : was);
+export async function cycleChanged() {
+  try { const sig = await (await import('./hormones-ui.js')).getCycleSignals?.() || null;
+    cycleStatusNow = nextCycleStatus(cycleStatusNow, sig, sig ? 'on' : await (await import('./cycle/ui.js')).careAccess?.()); } catch { /* the last answer stands */ }
+}
 function loadCycleStatus() {
   if (cycleAsked) return; cycleAsked = true;
   import('./hormones-ui.js').then(m => m.getCycleSignals?.()).then(sig => { if (sig?.status && sig.status !== 'natural') { cycleStatusNow = sig.status; try { renderFood(); } catch { /* not on screen */ } } }).catch(() => { /* cycle tracking off */ });
@@ -182,6 +192,9 @@ function loadCycleStatus() {
 // The day brain's food flags (js/brain-today-ui.js hooks().food, with js/brain-hooks.js on the mind-and-cycle branch).
 // Read when that version is present; hooks() is absent on older builds, and then nothing changes.
 let brainHooks = null;
+/** Today's decision asks Food for no "above target" mark. Read by the page and by the Twin's check (js/twin-supervise.js). */
+let drawnOver = null; // what the page last drew for today
+export const foodShown = () => ({ over: drawnOver === true });
 const brainFood = () => { try { return brainHooks ? brainHooks()?.food || {} : {}; } catch { return {}; } };
 const hookNow = () => { try { return cycleHook ? cycleHook(ctx.S, Date.now()) : null; } catch { return null; } };
 const nowMeal = () => mealFor(Date.now(), ramadan());
@@ -408,6 +421,9 @@ export function initFood(c) {
   $('#foodTags') && ($('#foodTags').onclick = onTagsClick);
   $('#foodWeek').onclick = onWeekClick;
   $('#foodWeight').onclick = onWeightClick;
+  BOARD.initBoard({ S: () => ctx.S, persist: () => ctx.persist(), toast: m => ctx.toast(m), redraw: renderFood, saved: () => { decision = null; ctx.persist(); renderFood(); },
+    burn: burnKcal, rehab: () => !!ctx.rehab?.(), ramadan, noOver, waterGoal: () => { const w = waterPlan(ctx.S, { ramadan: ramadan(), ...condOpts() }); return w.limit || !(w.units > 0) ? null : litres(w.units); },
+    fibreGoal: () => fibreTarget(N.targets(ctx.S.profile)?.kcal ?? 2000), weighed: () => allWeights(ctx.S).length > 0 });
   // Scale weigh-ins that just came in from Apple Health (js/health-ui.js): redraw the weight card and its check-in.
   globalThis.addEventListener?.('shred:weights', () => { decision = null; try { renderWeight(); } catch (e) { console.warn('weight redraw', e); } });
   // The weekly note's words are checked before anything else (M1, 18 Dec 2026): a failed save still shows the help.
@@ -471,7 +487,7 @@ export function initFood(c) {
     guards: () => COND.guardsOf(ctx.S, condOpts()), noCal: () => NOCAL.on(ctx.S), ramadan: () => ramadan(), viewDays: () => viewDays, allowDish: id => refAllowed({ t: 'dish', id }, myRules()), hasDish: id => !!N.DISH[id], dishName: id => N.DISH[id]?.name || id,
     openMenu: (pid, i) => { const place = allPlaces(F().places).find(x => x.id === pid); if (place?.items[i]) openMenuItem(place, place.items[i]); },
     setSearch: q => { const i = $('#foodSearch'); i.value = q; i.dispatchEvent(new Event('input')); if (q) i.scrollIntoView({ block: 'center' }); }, log: () => F().log, logItems: (items, src, keep) => logItems(items, src, keep), allowItem: it => fitsMe([it]) && !!N.lookup(it.ref),
-    outBudget: () => outToday()?.budget?.kcal || null, signals: () => readSignals(ctx.S), targets: () => N.targets(ctx.S.profile), fmt }); } catch (e) { console.warn('food build 2', e); }
+    outBudget: () => outToday()?.budget?.kcal || null, signals: sigFull, targets: () => N.targets(ctx.S.profile), fmt }); } catch (e) { console.warn('food build 2', e); }
   initMicros({ esc, log: () => F().log, incomplete: () => F().incomplete || {}, viewT, viewDays: () => viewDays, profile: () => ctx.S.profile, targetKcal: () => N.targets(ctx.S.profile)?.kcal ?? null,
     allow: id => refAllowed({ t: 'dish', id }, myRules()), dayLabel: () => (viewDays === 0 ? 'Today' : dayName(viewDays)),
     // 25 Dec 2026 (five-star batch 4): the member's own confirmed supplements, added up by the supplement check's own
@@ -1184,6 +1200,8 @@ export function renderFood() {
   try { renderOutDay(); } catch (e) { console.warn('eat out', e); }
   try { renderWeekAndShares(); } catch (e) { console.warn('week plan', e); }
   joinBreak();
+  startFullDays();
+  try { if (FTG.keepDayTarget(ctx.S)) ctx.persist(); } catch (e) { console.warn('day target', e); } // the day is later judged against its own target
   if (phaseTick({ profile: ctx.S.profile, adapt: adaptState(), weights: allWeights(ctx.S) }) === 'ended') { ctx.persist(); setTimeout(() => ctx.toast(`Diet break done. Back to ${fmt(N.targets(ctx.S.profile).kcal)} kcal a day: let's go.`), 300); }
   syncPhase();
   learnFromBreak();
@@ -1202,10 +1220,10 @@ export function renderFood() {
   };
   const left = t ? t.kcal - d.kcal : null;
   // A day with cravings logged is never shown as "above target" (js/cycle-food.js; Tucker 2025, PMID 39008822).
-  const hook = today ? hookNow() : null, noOver = today && (CYF.noOverFlag(ctx.S, Date.now(), hook) || brainFood().eatEnough === true || brainFood().noCaloriePressure === true); // the brain's eat-enough day is not flagged either, nor a day with an open low-energy concern (25 Dec 2026, twin brief 14)
+  const hook = today ? hookNow() : null, noOver = today && neverOver(hook); if (today) drawnOver = !noOver; // the brain's eat-enough day is not flagged either, nor a day with an open low-energy concern (25 Dec 2026, twin brief 14)
   // One calorie summary, then four macro bars in a 2 × 2 grid that becomes full-width rows when space runs out
   // (UX master brief 16 Dec 2026, P0 §4; js/valuebar.js). The old fifth "Calories" cell repeated the summary above.
-  const cell = (label, v, goal, unit) => VB.valueBar({ label, value: v, target: goal, unit: unit.trim(), fmt });
+  const cell = (id, label, v, goal, unit) => (numShown(ctx.S, id) ? VB.valueBar({ label, value: v, target: goal, unit: unit.trim(), fmt }) : '');
   const trainedToday = (ctx.S.sessions || []).some(s => dayKey(s.at) === dayKey(Date.now()));
   const wPlan = waterPlan(ctx.S, { trained: trainedToday, ramadan: ramadan(), ...condOpts() }); // one water goal everywhere (js/water.js)
   const glasses = F().water[dayKey(Date.now())] || 0, wGoal = wPlan.units ?? 0;
@@ -1217,12 +1235,12 @@ export function renderFood() {
       <div class="fs-eat"><span class="muted small">${today ? tr('Eaten') : `${tr('Eaten')} · ${esc(dayName(viewDays))}`}</span> <span class="num"><bdi>${fmt(d.kcal)}</bdi>${t ? ` / <bdi>${fmt(t.kcal)}</bdi>` : ''}${t && !(left < 0 && noOver) ? '' : '<small> kcal</small>'}</span></div>
     </div>
 
-    <div class="macro-line" id="macroLine">${cell(tr('Protein'), d.protein, t?.protein, ' g')}${cell(tr('Carbs'), d.carbs, t?.carbs, ' g')}${cell(tr('Fat'), d.fat, t?.fat, ' g')}${cell(tr('Fibre'), fibre, fibreTarget(t ? t.kcal : 2000), ' g')}</div>
+    <div class="macro-line" id="macroLine">${cell('protein', tr('Protein'), d.protein, t?.protein, ' g')}${cell('carbs', tr('Carbs'), d.carbs, t?.carbs, ' g')}${cell('fat', tr('Fat'), d.fat, t?.fat, ' g')}${cell('fibre', tr('Fibre'), fibre, fibreTarget(t ? t.kcal : 2000), ' g')}</div>
     ${t && left < 0 && !noOver ? `<p class="muted small kc" style="margin:4px 0 0">${fmt(-left)} kcal above ${today ? 'today\'s' : 'that day\'s'} target. That's fine: the weekly numbers count, not one day. Keep logging.</p>` : ''}
     ${today && t?.day?.event ? dayWhy(t) : viewDays > 0 && t?.day && (t.day.event || t.day.big) ? dayWhy(t) : ''}
     ${notes.replace(CARB_LINE, '')}
     ${t?.trackOnly ? `<p class="muted small" id="trackWhy" style="margin:4px 0">${esc(t.trackWhy)}</p>` : ''}
-    ${t?.held && t.held !== 'break' && !(t.trackOnly && (t.held === 'pregnant' || t.held === 'recovery')) ? `<p class="muted small" id="heldWhy" style="margin:4px 0">${esc(t.heldWhy)}</p>${t.held === 'stagePause' ? '<button type="button" class="ghost" id="cutRestart">Restart my cut</button>' : ''}` : ''}
+    ${t?.held && t.held !== 'break' && !(t.trackOnly && (t.held === 'pregnant' || t.held === 'recovery')) ? `<p class="muted small" id="heldWhy" style="margin:4px 0">${esc(t.heldWhy)}</p>${t.held === 'stagePause' ? '<button type="button" class="ghost" id="cutRestart">Restart my cut</button>' : t.held === 'hunger' ? '<button type="button" class="ghost" data-hungerkeep>Keep my usual target</button>' : ''}` : ''}
     ${t?.proteinHeld ? `<p class="small" id="proteinHeldWhy" style="margin:4px 0">${esc(t.proteinHeldWhy)}</p>` : ''}
     ${(why => why ? `<p class="small" id="heldStillLosing" style="margin:4px 0">${esc(N.STILL_LOSING_TEXT[why])}</p>` : '')(N.stillLosingWhy(ctx.S.profile, weightTrend([...F().weights, ...(ctx.S.scans || []).filter(s => s.weight).map(s => ({ at: s.at, kg: +s.weight }))], Date.now(), 28)))}
     ${t ? '' : `<p class="muted small" style="margin:0">${tr('Add your weight, height and age to see how much to eat each day.')}</p><button type="button" class="cta full" data-settargets>${tr('Set my targets')}</button>`}
@@ -1244,7 +1262,7 @@ export function renderFood() {
 </div></div>
 ` : ''}
 `.trim(); dly.hidden = !dly.innerHTML; } }
-  try { renderTrend(today); } catch (e) { console.warn('food trend', e); }
+  try { BOARD.renderBoard(); } catch (e) { console.warn('food board', e); }
   renderMicros(); // the folded vitamins and minerals card follows the day being looked at (22 Dec 2026)
   try { renderCare(today, t); renderFoodPrefs(); } catch (e) { console.warn('food care', e); }
   try { B2.renderTips(); } catch (e) { console.warn('food tips', e); } // the day brain's food tips, one line each (js/food-tips.js)
@@ -2399,7 +2417,7 @@ const stepsOff = () => { try { return activityGate(ctx.S, { now: Date.now() }).s
 function report() {
   const S = ctx.S, f = F();
   const weights = [...f.weights, ...(S.scans || []).filter(s => s.weight).map(s => ({ at: s.at, kg: +s.weight }))];
-  return weekReport({ log: f.log, water: f.water, steps: f.steps, weights, sessions: S.sessions || [], opportunities: S.opportunities, profile: S.profile, rehab: !!ctx.rehab?.(), noSteps: stepsOff(), incomplete: f.incomplete || {}, noCalories: NOCAL.on(ctx.S) });
+  return weekReport({ log: f.log, water: f.water, steps: f.steps, weights, sessions: S.sessions || [], opportunities: S.opportunities, profile: S.profile, rehab: !!ctx.rehab?.(), noSteps: stepsOff(), incomplete: f.incomplete || {}, noCalories: NOCAL.on(ctx.S), pastShift: FTG.pastTargetShift(S, Date.now(), 7) });
 }
 function renderWeek() {
   const r = report(), el = $('#foodWeek');
@@ -2751,7 +2769,8 @@ function onPlanClick(e) {
   }
   if (d.plan === 'make') {
     F().planAnswers = a; F().plan = personalPlan(a, t, nextSeed()); F().planHeard = null; planDraft = null; planStep = 0; ctx.persist(); renderFood();
-    while (closeTop()); globalThis.scrollTo?.(0, 0); // back on the Nutrition page, where the next meal now shows
+    while (closeTop()); globalThis.scrollTo?.(0, 0); // back on the Nutrition page
+    setTimeout(() => $('#planToday')?.scrollIntoView?.({ block: 'center' }), 60); // and at the plan itself: it sat below the screen, so nothing seemed to happen (30 Dec 2026)
     ctx.toast('Your plan is ready'); return;
   }
   if (d.plan === 'edit') { planStep = 0; planDraft = structuredClone(F().planAnswers || freshAnswers()); return renderPlan(); }
@@ -2773,6 +2792,7 @@ const avgStepsNow = () => { const v = Object.entries(F().steps).filter(([k]) => 
 const adaptState = () => (F().adapt ||= {});
 function currentDecision() {
   const p = ctx.S.profile;
+  if (maternalStage(p)) return evaluateNow(); // no phase, break or change is offered (js/adapt.js)
   const onBreak = breakCheckin(p); if (onBreak) return onBreak;
   const next = nextPhase(), d = evaluateNow();
   return next && next.to !== 'break' ? withPhase(d, next) : withBreak(d, next ? breakNow() : null);
@@ -2829,37 +2849,41 @@ function beginBreak(weeks, kcal) {
   ctx.toast(`Diet break until ${new Date(b.end).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}: about ${fmt(b.kcal)} kcal a day`);
   renderFood();
 }
+/** Under 18 or underweight: the app never answers a rise in weight with less food or more walking. */
+const noLess = p => ['under18', 'underweight'].includes(N.deficitHeld(p));
 function evaluateNow() {
   const p = ctx.S.profile;
   // Pre-period weigh-ins are tagged here, on the phone, each time (never stored on the weigh-in): js/signals.js cycleTag.
   const ws = trendWeights(allWeights(ctx.S), adaptState(), p).map(w => cycleTag(ctx.S, w.at) ? { ...w, cyc: true } : w);
-  return evaluate({ weights: ws, goal: N.effectiveGoal(p), target: N.targets(p), adapt: adaptState(), avgSteps: avgStepsNow(), rehab: !!ctx.rehab?.(), noSteps: stepsOff(), ramadan: ramadan(),
-    signals: readSignals(ctx.S), female: cycleLogicOn(ctx.S), goalKg: goalWeightFor(p), aimPct: aimPct(p), burn: burnKcal(),
+  return evaluate({ stage: maternalStage(p), noLess: noLess(p), weights: ws, goal: N.effectiveGoal(p), target: N.targets(p), adapt: adaptState(), avgSteps: avgStepsNow(), rehab: !!ctx.rehab?.(), noSteps: stepsOff(), ramadan: ramadan(),
+    signals: sigFull(), female: cycleLogicOn(ctx.S), goalKg: goalWeightFor(p), ...aimFor(p, { burn: burnKcal() }), burn: burnKcal(), pastShift: FTG.pastTargetShift(ctx.S),
     // The food log goes in so the check-in can size its offer from the real burn (js/energy.js; 14 Dec 2026 5/5 work (food)).
     note: NOTE.currentNote(adaptState()), log: F().log, incomplete: F().incomplete || {}, energy: burnNow() });
-}
-function chartSVG(ser) {
-  const W = 320, H = 140, P = 8, pts = ser.pts;
-  if (pts.length < 2) return '';
-  const xs = pts.map(p => p.at), ys = [...pts, ...ser.smooth].map(p => p.kg);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), lo = Math.min(...ys) - 0.5, hi = Math.max(...ys) + 0.5;
-  const X = t => P + (t - x0) / Math.max(1, x1 - x0) * (W - 2 * P), Y = kg => H - P - (kg - lo) / (hi - lo) * (H - 2 * P);
-  const line = arr => arr.map((p, i) => `${i ? 'L' : 'M'}${X(p.at).toFixed(1)},${Y(p.kg).toFixed(1)}`).join('');
-  const d = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(x1 - x0 > 300 * 864e5 ? { year: '2-digit' } : {}) });
-  return `<svg class="wchart" viewBox="0 0 ${W} ${H + 16}" role="img" aria-label="Weight from ${pts[0].kg} kg to ${pts[pts.length - 1].kg} kg">
-    <path d="${line(ser.smooth)}" class="trend"/>${pts.map(p => `<circle cx="${X(p.at).toFixed(1)}" cy="${Y(p.kg).toFixed(1)}" r="${pts.length > 25 ? 1.6 : 2.6}" opacity="${pts.length > 25 ? 0.45 : 1}"/>`).join('')}
-    <text x="${P}" y="${H + 13}">${d(x0)}</text><text x="${W - P}" y="${H + 13}" text-anchor="end">${d(x1)}</text>
-    <text x="${P}" y="12" class="lab">${hi.toFixed(1)}</text><text x="${P}" y="${H - P - 2}" class="lab">${lo.toFixed(1)}</text></svg>`;
 }
 // Average daily burn (expenditure), one number everywhere: the same js/energy.js estimate the weekly check-in uses
 // (log on fully logged days + weight trend, blended with the formula when data is thin). Unknown stays unknown.
 function burnNow() {
   const p = ctx.S.profile, t = N.targets(p); if (!t) return { known: false, reason: 'days', days: 0 };
   const ws = trendWeights(allWeights(ctx.S), adaptState(), p).map(w => cycleTag(ctx.S, w.at) ? { ...w, cyc: true } : w);
-  return estimateExpenditure({ log: F().log, incomplete: F().incomplete || {}, weights: ws, formulaTdee: t.tdee });
+  return estimateExpenditure({ log: F().log, incomplete: F().incomplete || {}, weights: ws, formulaTdee: t.tdee, targetFor: targetForDay, fullDayFrom: F().fullDayFrom ?? Date.now() });
 }
+/** That day's own calorie target: what the week grid judges a full day by, so the burn and the check-in do too. */
+let dayTargetMemo = { sig: '', m: new Map() };
+const targetForDay = k => { // kept while nothing it reads has changed: the burn asks for many days, several times a screen
+  const S = ctx.S, sig = JSON.stringify([N.targets(S.profile || {})?.kcal, S.profile?.bigDays, S.profile?.bigExtra, S.profile?.trainShift, S.profile?.sessionMin, S.plan?.days, (S.sessions || []).length, F().events, F().dayTargets, dayKey(Date.now())]);
+  if (dayTargetMemo.sig !== sig) dayTargetMemo = { sig, m: new Map() };
+  if (!dayTargetMemo.m.has(k)) dayTargetMemo.m.set(k, FTG.targetOn(S, k)?.kcal ?? null);
+  return dayTargetMemo.m.get(k);
+};
+/** How many of the last n finished days were full days. */
+const fullDays = n => { const t = new Date(); t.setHours(0, 0, 0, 0); const from = new Date(t); from.setDate(from.getDate() - n); return completeDays(F().log, F().incomplete || {}, from.getTime(), t.getTime(), { targetFor: targetForDay }).length; };
+/** The check-in's signals with full days counted. On this phone only: the coach's copy (js/foodsync.js) is unchanged. */
+const sigFull = () => { const s = readSignals(ctx.S); return { ...s, engagement: { ...s.engagement, fullDays14: fullDays(14) } }; };
+/** The day this phone began to count full days only, kept once: with no earlier food there is nothing to ease from. */
+function startFullDays() { if (F().fullDayFrom != null) return; F().fullDayFrom = (F().log || []).length ? Date.now() : 0; ctx.persist(); }
 const burnKcal = () => { const b = burnNow(); return b?.known ? b.kcal : null; };
 function burnHTML() {
+  if (NOCAL.on(ctx.S) || maternalStage(ctx.S.profile)) return ''; // its range is calories too, and a burn is no use while the app only tracks (29 Dec 2026)
   const b = burnNow(), hist = adaptState().history || [];
   // "Up 60 since your last check-in": against the last check-in that kept this same estimate (older ones kept another).
   const prev = [...hist].reverse().find(h => h.tdeeEst), ch = b?.known && prev ? Math.round((b.kcal - prev.tdeeEst) / 10) * 10 : null;
@@ -2867,26 +2891,15 @@ function burnHTML() {
   if (!x.known) return `<p class="muted small burn-unknown" style="margin:0">${esc(x.text)}</p>`;
   return `<p class="small burn" style="margin:0">Your estimated burn: <b class="data">${esc(x.head)}</b>${esc(x.change)} (${esc(x.range)}). <span class="muted">${esc(x.how)} ${esc(x.caveat || '')}</span></p>`;
 }
-/** Weight trend and estimated daily burn, side by side; a tap opens the full weight section. Unknown shows a dash, never a
- *  guess. No weight tile when the person asked for no weight talk; no burn tile in calorie-free mode. */
-function renderTrend(today) {
-  const box = $('#foodTrend'); if (!box) return;
-  const ws = allWeights(ctx.S), last = ws[ws.length - 1], tr1 = last ? FP.trendAt(ws, last.at) : null, b = burnNow(), out = [];
-  // 27 Dec 2026: a tile only when there is a number; with no weight yet, one row that asks for it (never where weight is muted).
-  const kgOn = !(ctx.S.prefs?.mutedTopics || []).includes('weight');
-  if (kgOn && last) out.push(['Weight trend', `${tr1 ?? last.kg} kg`]);
-  if (!NOCAL.on(ctx.S) && b?.known) out.push(['Daily burn', `${fmt(b.kcal)} kcal`]);
-  const ask = kgOn && !last;
-  box.hidden = !today || !(out.length || ask);
-  box.innerHTML = out.map(([k, v]) => `<button type="button" class="card ft-tile" data-ftopen><span class="eyebrow">${tr(k)}</span><b class="num">${v}</b></button>`).join('') + (ask ? `<button type="button" class="ghost full" data-ftopen>${tr('Add your weight')}</button>` : '');
-  box.onclick = e => { if (!e.target.closest('[data-ftopen]')) return; openAll($('#foodMore')); setTimeout(() => $('#foodWeight')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); };
-}
+/** Today is never shown as above its target with cravings logged (js/cycle-food.js) or on the brain's eat-enough day. */
+const neverOver = hook => CYF.noOverFlag(ctx.S, Date.now(), hook) || brainFood().eatEnough === true || brainFood().noCaloriePressure === true;
+const noOver = k => (k === dayKey(Date.now()) ? neverOver(hookNow()) : CYF.noOverFlag(ctx.S, Date.parse(k + 'T12:00'), null));
 // Your patterns and what your week was made of (js/foodweek.js): from the client's own logs, shown at the check-in
 // and folded into the weekly report. One fix at most each, worded as an option.
 function weekInsight() {
   const p = ctx.S.profile;
   const pat = WK.weekPatterns({ log: F().log, incomplete: F().incomplete || {}, targetFor: k => { const days = Math.round((Date.parse(FP.dayKey(Date.now()) + 'T12:00') - Date.parse(k + 'T12:00')) / DAYMS); return dayT(days)?.kcal; } });
-  const made = WK.weekMadeOf({ log: F().log });
+  const made = WK.weekMadeOf({ log: F().log, fullDays: fullDays(6) });
   return { pat: pat && !(p.bigDays || []).includes(pat.dow) ? pat : null, made };
 }
 // Which days the week used, and why the others were left out (review 12 Dec 2026). Folded: one tap to see it.
@@ -2898,13 +2911,14 @@ function daysCountedHTML(r) {
   return `<details class="wk-block" id="wkDays"><summary class="small">${r.counted.length} of 7 days counted</summary><p class="muted small" style="margin:4px 0 0">${esc(`${r.coverage?.line ? `${r.coverage.line}. ` : ''}Counted: ${r.counted.map(wd).join(', ') || 'none'}.${out.length ? ` Left out: ${out.join(', ')}.` : ''} A day you mark "I didn't log everything" is never read as a low day. Editing a meal updates this at once.`)}</p></details>`;
 }
 function weekInsightHTML({ fold = false } = {}) {
-  const { pat, made } = weekInsight();
+  const w = weekInsight(), calm = !!maternalStage(ctx.S.profile) || noLess(ctx.S.profile); // no "over your target" and no lighter swap in these stages (29 Dec 2026)
+  const pat = calm ? null : w.pat, made = w.made && calm ? { ...w.made, swap: null } : w.made;
   if (!pat && !made) return '';
   const canBig = pat && (ctx.S.profile.bigDays || []).length < FP.BIG_DAY_MAX;
   const inner = `${pat ? `<div class="wk-block"><span class="eyebrow">Your patterns</span><p class="small" style="margin:4px 0 0">${esc(WK.patternLine(pat))}</p>
-      ${canBig ? `<button type="button" class="ghost full" data-bigday="${pat.dow}">Make ${pat.day} a bigger-meal day (+300 kcal; the other days give a little)</button>` : ''}</div>` : ''}
+      ${canBig ? `<button type="button" class="ghost full" data-bigday="${pat.dow}">Make ${pat.day} a bigger-meal day${NOCAL.on(ctx.S) ? '' : ' (+300 kcal; the other days give a little)'}</button>` : ''}</div>` : ''}
     ${made ? `<div class="wk-block"><span class="eyebrow">What your week was made of</span>
-      <p class="muted small" style="margin:4px 0 0">From your last 7 days (${made.days} logged).</p>
+      <p class="muted small" style="margin:4px 0 0">From your last 7 days (${made.days} fully logged).</p>
       <div class="grid2 madeof"><div><b class="small">Most calories</b>${made.kcal.map(x => `<div class="row small"><span>${esc(x.name)}</span><span class="data">${x.pct}%</span></div>`).join('')}</div>
       ${made.protein.length ? `<div><b class="small">Most protein</b>${made.protein.map(x => `<div class="row small"><span>${esc(x.name)}</span><span class="data">${x.pct}%</span></div>`).join('')}</div>` : ''}</div>
       ${made.swap ? `<p class="small" style="margin:6px 0 0">${esc(WK.swapLine(made.swap))} <span class="muted">Only if you want to; both are fine.</span></p>` : ''}</div>` : ''}`;
@@ -2915,13 +2929,16 @@ function renderWeight() {
   { const fp = $('#foodPhase'); if (fp) { const h = phaseRingHTML(); fp.hidden = !h; fp.innerHTML = h; } }
   const trendNow = last ? FP.trendAt(ws, last.at) : null;
   const wMuted = (ctx.S.prefs?.mutedTopics || []).includes('weight'); // js/hear.js: the person asked for no weight check-ins
-  const ser = weightSeries(ws, wRange), due = !wMuted && checkinDue(ws, A);
-  const fmtKg = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)} kg`;
+  const due = !wMuted && checkinDue(ws, A);
   const p = ctx.S.profile, t = N.targets(p);
   if (due && !decision && last && last.at > Date.now() - 2 * 864e5) decision = currentDecision();
-  const ci = decision && decision.kind !== 'weigh' ? `<div class="checkin"><span class="eyebrow">Weekly check-in</span><b>${esc(decision.title)}</b>${B2.reasonHTML(decision, !!burnNow()?.known)}<p class="small">${esc(decision.message)}</p>${/Your log and weight trend suggest you burn/.test(decision.message) ? '' : burnHTML()}${weekInsightHTML()}
+  // The short check-in (29 Dec 2026, js/foodboard.js quickCheckin): title, answers, and the words behind one tap. An answer
+  // held back for safety, or any kind that is not an everyday one, always shows the full card.
+  const asked = decision && decision.kind !== 'weigh', stage = !!maternalStage(p), why = asked && !stage ? B2.reasonHTML(decision, !!burnNow()?.known) : '', thanks = asked && decision.coachSteady && !decision.change, quick = asked && !thanks && quickCheckin(ctx.S, decision, /data-adaptheld/.test(why));
+  const words = thanks /* nothing was read from the scale: no figures under it */ ? `${why}<p class="small">${esc(decision.message)}</p>` : asked ? `${why}<p class="small">${esc(decision.message)}</p>${/Your log and weight trend suggest you burn/.test(decision.message) ? '' : burnHTML()}${weekInsightHTML()}` : '';
+  const ci = asked ? `<div class="checkin${quick ? ' quick' : ''}"><span class="eyebrow">Weekly check-in</span><b>${esc(decision.title)}</b>${quick ? '' : words}
       ${decision.choices.map(c => `<button type="button" class="${c.id === decision.choices[0].id ? 'cta' : 'ghost'} full" data-choice="${c.id}">${esc(c.label)}</button>`).join('')}
-      ${decision.choices.length ? '' : '<button type="button" class="ghost full" data-choice="ok">OK</button>'}</div>`
+      ${decision.choices.length ? '' : '<button type="button" class="ghost full" data-choice="ok">OK</button>'}${quick ? `<details class="fold" id="ciWhy"><summary class="small">Why</summary><div class="stack-s">${words}</div></details>` : ''}</div>`
     : due ? `<div class="checkin"><span class="eyebrow">Weekly check-in</span><b>${ws.length ? 'Check-in day' : 'Your first weigh-in'}</b>${B2.welcomeBackHTML(ws, A)}<p class="small">Weigh yourself in the morning, after the toilet and before breakfast, and enter it below. Every week the app reads your weight trend and suggests your next step.</p></div>` : '';
   const recentW = ws.slice(-7).reverse();
   box.innerHTML = `${weekNoteHelpHTML(A)}<div class="card-head"><b>${tr('Your weight')}</b>${last ? `<span class="data">${last.kg} kg${trendNow != null ? ` <span class="muted">· trend ${trendNow}</span>` : ''}</span>` : ''}</div>
@@ -2929,10 +2946,6 @@ function renderWeight() {
     ${hkWeighHTML(ws)}
     ${weekNoteHTML(due)}
     ${decision && decision.kind !== 'weigh' ? '' : burnHTML()}
-    ${ser.pts.length > 1 ? `<div class="seg wrange" role="group" aria-label="Range">${RANGES.map(r => `<button type="button" data-range="${r.id}" class="${r.id === wRange ? 'on' : ''}" aria-pressed="${r.id === wRange}">${r.label}</button>`).join('')}</div>
-      ${chartSVG(ser)}
-      <p class="muted small" style="margin:0">${ser.change != null ? `${fmtKg(ser.change)} in ${ser.days} days` : ''}${ser.sinceStart != null && wRange !== 'all' ? ` · ${fmtKg(ser.sinceStart)} since you started (${new Date(ser.startAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })})` : ''}</p>`
-      : ws.length ? '<p class="muted small" style="margin:0">Your graph starts with your second weigh-in.</p>' : ''}
     ${recentW.length > 1 ? `<details class="fold"><summary class="small">Recent weigh-ins, with the trend</summary><div class="list">${recentW.map(w => { const tw = FP.trendAt(ws, w.at); return `<div class="row small"><span>${new Date(w.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span class="data">Scale ${w.kg}${tw != null ? ` · trend ${tw}` : ''}${w.src === 'health' ? ' <span class="ftag">Apple Health</span>' : ''}${cycleTag(ctx.S, w.at) ? ' <span class="ftag">before period</span>' : ''}</span></div>`; }).join('')}</div>
       <p class="muted small" style="margin:4px 0 0">The trend is the average of the last 7 days. One high morning (salt, water, a late dinner) barely moves it.</p></details>` : ''}
     <div class="weigh"><label class="field">Weigh-in (${ctx.S.profile.unit === 'lb' ? 'lb' : 'kg'})<input id="wkKg" type="number" inputmode="decimal" step="0.1" placeholder="${last ? last.kg : 'e.g. 72.5'}"></label><button type="button" class="ghost" id="wkSave">Save</button></div>
@@ -2964,7 +2977,7 @@ function weekNoteHelpHTML(A) {
 // A note on this week's check-in (js/weeknote.js): quick reasons and a line of text. Any reason holds the targets.
 function weekNoteHTML(due) {
   const n = NOTE.currentNote(adaptState()), on = new Set(n?.reasons || []);
-  const chips = NOTE.reasonsFor(ctx.S.profile).map(r => `<button type="button" class="mchip${on.has(r.id) ? ' on' : ''}" data-wnote="${r.id}" aria-pressed="${on.has(r.id)}">${esc(r.label)}</button>`).join('');
+  const chips = NOTE.reasonsFor(ctx.S.profile, maternalStage(ctx.S.profile)).map(r => `<button type="button" class="mchip${on.has(r.id) ? ' on' : ''}" data-wnote="${r.id}" aria-pressed="${on.has(r.id)}">${esc(r.label)}</button>`).join('');
   return `<details class="fold wk-note"${due || n ? ' open' : ''}><summary class="small">Note for this week${n?.reasons.length ? `: ${esc(NOTE.reasonWords(n))}` : ' (optional)'}</summary>
     <p class="muted small" style="margin:6px 0 0">Was this week unusual? Tap any that fit. The app won't read a week like this as a normal one${ctx.S.cloud?.coach ? ', and your coach sees the note' : ''}.</p>
     <div class="tag-row" role="group" aria-label="What made this week unusual">${chips}</div>
@@ -2995,7 +3008,6 @@ function onWeightClick(e) {
   const wh = e.target.closest('[data-wnhelp]'); if (wh) { wnHelpClosed = +wh.dataset.wnhelp; return renderWeight(); }
   const wn = e.target.closest('[data-wnote]');
   if (wn) { NOTE.toggleReason(adaptState(), wn.dataset.wnote); decision = null; ctx.persist(); return renderWeight(); }
-  const r = e.target.closest('[data-range]'); if (r) { wRange = r.dataset.range; return renderWeight(); }
   const bd = e.target.closest('[data-bigday]'); if (bd) return addBigDay(+bd.dataset.bigday);
   if (e.target.closest('#wkFix')) { const hw = healthWeighIn(allWeights(ctx.S)); if (!hw) return; fixHk = hw.hk; const lb = ctx.S.profile.unit === 'lb'; $('#wkKg').value = lb ? Math.round(hw.kg * 2.2046 * 10) / 10 : hw.kg; $('#wkKg').focus(); return; }
   if (e.target.closest('#wkSave')) { saveWeighIn($('#wkKg').value); return; }
@@ -3225,7 +3237,7 @@ function renderQuick() {
   box.hidden = false;
   box.innerHTML = `<span class="eyebrow">${tr('One tap')} · ${esc(tr(meal))}</span>
     ${yDay.length ? `<button type="button" class="ghost full quick-day" data-qday="1">${tr('Same as yesterday, all day')} · ${yDay.length} items · ${fmt(yDayKcal)} kcal</button>` : ''}
-    <div class="chips-scroll quick-chips">${usualCache.map((u, i) => `<button type="button" class="mchip" data-qusual="${i}">${esc(u.label)}${u.kcal ? `<span class="kc"> · ${fmt(u.kcal)}</span>` : ''}</button>`).join('')}
+    <div class="chips-scroll quick-chips">${usualCache.map((u, i) => `<button type="button" class="mchip" data-qusual="${i}"><span class="q-l">${esc(u.label)}</span>${u.kcal ? `<span class="kc"> · ${fmt(u.kcal)}</span>` : ''}</button>`).join('')}
       ${showY ? `<button type="button" class="mchip" data-qyest="1">${tr('Same as yesterday')} · ${esc(labelOf(y))}</button>` : ''}
       ${saved.map(m => `<button type="button" class="mchip saved" data-qsaved="${esc(m.id)}">★ ${esc(m.name)}<span class="kc"> · ${fmt(m.kcal)}</span></button>`).join('')}
       ${iftar.map(id => `<button type="button" class="mchip" data-qref="${id}">+ ${esc(N.DISH[id].name)}</button>`).join('')}</div>`;

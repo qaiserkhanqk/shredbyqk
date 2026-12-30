@@ -128,13 +128,17 @@ for (const gap of [7, 14, 30, 90]) {
     // 20 Dec 2026: QK decision A added two after-goal states (reactivated, new-goal); the count below went 11 → 13 and
     // still requires every state to be reachable and distinct (no assertion was relaxed).
     R({ goalChoice: 'finish', pause: { kind: 'finished' }, goalAchieved: true, activeAfterFinishDays: 2, lastActiveDays: 1 }), R({ newGoalDaysAgo: 3, lastActiveDays: 1 }),
+    // 28 Dec 2026 (audit, part 2): 'membership-ended' added (it read as active coaching), so 13 → 14. Nothing relaxed.
+    R({ membership: 'ended', lastActiveDays: 0 }),
   ]);
-  ok('all thirteen reporting states are distinct and reachable', U.REPORT_STATES.every(s => seen.has(s)) && seen.size === 13, [...seen]);
+  ok('all fourteen reporting states are distinct and reachable', U.REPORT_STATES.every(s => seen.has(s)) && seen.size === 14, [...seen]);
   ok('silence alone (200 days, nothing recorded) is "inactive, reason unknown", never cancelled or left', R({ lastActiveDays: 200 }) === 'inactive-unknown' && R({ lastActiveDays: null }) === 'inactive-unknown');
   ok('quiet with data not arriving is "sync missing or late", not inactive', R({ lastActiveDays: 9, sync: { expected: true, lastAt: null } }) === 'sync-missing');
   ok('recent activity with a late sync is still active coaching (the phone has the records)', R({ lastActiveDays: 0, sync: { expected: true, lastAt: now - 9 * DAY } }) === 'active-coaching');
   ok('cancellation only from a billing record; an approved pause is not churn', R({ membership: 'cancelled' }) === 'membership-cancelled' && !U.CHURN_STATES.includes('approved-pause') && !U.CHURN_STATES.includes('inactive-unknown'));
-  ok('graduation is not churn', R({ goalChoice: 'finish', pause: { kind: 'finished' } }) === 'graduated' && !U.CHURN_STATES.includes('graduated'));
+  // 28 Dec 2026 (audit, part 2): graduation now needs goal evidence, so the case states it; without it: stopped.
+  ok('finishing without goal evidence is not graduation', R({ goalChoice: 'finish', pause: { kind: 'finished' } }) === 'programme-stopped');
+  ok('graduation is not churn', R({ goalChoice: 'finish', pause: { kind: 'finished' }, goalAchieved: true }) === 'graduated' && !U.CHURN_STATES.includes('graduated'));
   ok('a programme stopped without a goal is "programme stopped", not graduated', R({ pause: { kind: 'finished' } }) === 'programme-stopped');
   // From the phone's records: a reached goal, "Finish with a plan I can keep".
   const S = base(), g = liftGoal(S); S.sessions.push(set(10));

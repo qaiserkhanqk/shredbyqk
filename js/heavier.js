@@ -34,7 +34,7 @@ export function tier(p, now = Date.now()) {
 const IMPACT = /\b(jump|jumps|jumping|bound|bounds|bounding|burpee|burpees|hop|hops|hopping|skater|skaters|sprint|sprints|tuck|plyo|depth drop|box jump)\b/i;
 /** On unless they switch it off in settings (profile.lowImpact === false), or they come under the size line above. */
 export const lowImpactOn = p => tier(p) != null && p?.lowImpact !== false;
-export const isImpact = x => !!x && (x.kind === 'plyo' || IMPACT.test(x.name || ''));
+export const isImpact = x => !!x && (x.kind === 'plyo' || (IMPACT.test(x.name || '') && !/chin.?tuck/i.test(x.name || ''))); // a chin tuck is a neck exercise, not a tuck jump (30 Dec 2026)
 /** The exercise ids to swap out for this client ([] when low-impact is off). */
 export function impactIds(lib, p) { return lowImpactOn(p) ? Object.values(lib).filter(isImpact).map(x => x.id) : []; }
 export const TRAIN_NOTE = 'Jumps and other high-impact moves are swapped for joint-friendly ones, and your first month starts with fewer sets. You can change this in Me.';

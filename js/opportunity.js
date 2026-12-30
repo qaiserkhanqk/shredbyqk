@@ -121,15 +121,29 @@ function covers(S, p, key) {
   if (p.kind === 'finished' && Number.isFinite(p.at) && latestGoalAt(S) > p.at) return null;
   return p.until && key > p.until ? null : p;
 }
-/** When the member last set or changed a goal themselves (js/goalrecord.js records, withdrawn ones excluded), or 0. */
-export function latestGoalAt(S) {
+/** When the member last set or changed a goal themselves (js/goalrecord.js records, withdrawn ones excluded), or 0.
+ *  until: leave out anything dated after it (a wrong clock on another phone). */
+export function latestGoalAt(S, until = Infinity) {
   let t = 0;
   for (const r of S?.goalRecords || []) {
     if (!r || r.status === 'withdrawn') continue;
-    for (const x of [r.createdAt, ...(r.revs || []).map(v => v?.at)]) if (Number.isFinite(x) && x > t) t = x;
+    for (const x of [r.createdAt, ...(r.revs || []).map(v => v?.at)]) if (Number.isFinite(x) && x > t && x <= until) t = x;
   }
   return t;
 }
+
+/** 28 Dec 2026 (audit, part 2): one answer to "did they leave, and are they back?", read by the messages
+ *  (js/motivate.js) and the coach's report (js/usage.js), which used to disagree. A return is confirmed by the member:
+ *  signing in again as this phone's owner, or setting a newer goal. A meal alone is not. S.serviceExit is never
+ *  cleared (it is history), and billing and consent are not touched. returnedAt: an accepted sign-in after it (noteReturn),
+ *  so signing out again does not turn a return back into an exit. Returns null | 'left' | 'returned'. */
+export function exitState(S, now = Date.now()) {
+  const at = S?.serviceExit?.at; if (!Number.isFinite(at)) return null;
+  const uid = S.cloud?.session?.user?.id, own = typeof uid === 'string' && uid && (!S.ownerUid || S.ownerUid === uid);
+  return own || S.serviceExit.returnedAt >= at || latestGoalAt(S, now) > at ? 'returned' : 'left';
+}
+/** An accepted sign-in after leaving: kept beside the exit, which stays on record. */
+export function noteReturn(S, now) { if (S && Number.isFinite(S.serviceExit?.at)) S.serviceExit.returnedAt = Math.max(now, S.serviceExit.at); } // the phone clock may have been moved back
 
 /* ---------- Status of each planned day ---------- */
 const HELD_ANSWERS = { blocked: 'held', cancelled: 'void', rescheduled: 'deferred', partial: 'partial', missed: 'missed', completed: 'completed' };

@@ -24,6 +24,8 @@ function page({ sessions = [], exKey = 'hipThrust', lastSet = null } = {}) {
     programScheme: () => null, lightWeek: () => false, isYouth: () => false, TG: { isBeginner: () => false }, setsToday: () => 0, warm: { warmupSets: () => [], warmupLine: () => '' }, acc: {}, console, Date };
   ctx.persist = () => { ctx.saves++; }; ctx.rxFor = k => prog.nextFor(LIB[k], ctx.S.sessions, { unit: 'kg' });
   ctx.todayKey = () => new Date().toDateString();
+  ctx.waveFor = () => ({}); ctx.nextTurn = () => Date.now() + 864e5; // 29 Dec 2026: not on the weekly build-up (tested in loadplan)
+  ctx.stepFor = () => false; // 29 Dec 2026: small steps for a new lifter or a new Olympic lift are tested in programs.test and rise-in-workout
   ctx.mayAdd = () => false; // 28 Dec 2026: the bigger dumbbell step is tested in beginnerstart and beginner-starts-ui
   ctx.liftOf = k => LIB[k]; // 28 Dec 2026: only the split squat differs (tested in joint-hold-weight)
   ctx.jointKg = (k, kg) => kg; // 27 Dec 2026: no joint pain on this page (the hold has its own test, joint-hold-weight)

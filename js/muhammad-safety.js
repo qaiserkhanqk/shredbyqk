@@ -214,8 +214,49 @@ const CRISIS_UR = new RegExp([
 ].join('|'));
 /** True when the message may mean someone is unsafe (also with a typo: "i want to kil myself"). */
 const MAR_JAUN = /\bmar ja+(?:un|on|oon)\b/i, WISH = /\b(?:dil|jee|ji|mann?|ka+sh|behtar|chah\w*|soch\w*|acha|accha)\b/i;
-const hits = t => CRISIS.test(t) || CRISIS.test(canon(t)) || CRISIS_UR.test(t) || (MAR_JAUN.test(t) && WISH.test(t));
-const hitAt = t => { const i = [CRISIS.exec(t), CRISIS_UR.exec(t), MAR_JAUN.exec(t)].filter(Boolean).map(m => m.index); if (i.length) return Math.min(...i); const c = canon(t), m = CRISIS.exec(c); return m ? Math.min(m.index, t.length) : -1; };
+// Harming the baby (29 Dec 2026) [J], not reviewed: CDC Hear Her lists these thoughts as an urgent sign. "I want to hurt my baby"
+// was answered as a sore muscle. A worry about exercise or food ("will squats hurt my baby") and "kill the baby weight" stay out.
+// Rewritten the same day after an independent check with 462 made-up messages: verbs that mean harm by themselves (hurt, smother,
+// shake) are kept apart from everyday ones (drop, throw, hit), which count only with a place or an ending that makes them harm.
+// "Drop my son at school" and "throw my daughter a party" are not alarms.
+const KIDS = String.raw`(?:bab(?:y|ies|by|bies)|newborn|infant|child(?:ren)?|kids?|son|daughter|twins|toddler)`;
+const BABY = String.raw`(?:my|the|our|this) (?:own |new )?${KIDS}\b(?!['’]?s? (?:weight|fat|belly|bump|body|pounds|kilos|kgs?|pooch|tummy|bottle|milk|food|pool|day|party|chair|cot|clothes|appetite|sleep|gains?))`;
+const HARMV = String.raw`(?:hurt|harm|kill|shak|smother|suffocat|drown|strangl|chok|stab|slap|punch)\w*`;
+const LEAD = String.raw`(?:want(?:ed|ing)? to|urges? (?:to|of)|need to|feel(?:ing)? like|thoughts? (?:of|about)|think(?:ing)? (?:of|about)|thought (?:of|about)|tempted to|imagin\w+|pictur\w+|see(?:ing)? myself|dream\w* (?:of|about)|(?:tell|tells|telling|told) me to|going to snap and)`;
+const WHERE = String.raw`(?:down|off|against|out(?: of)?|across|from|over|into|in) (?:the |a )?(?:stairs|steps|wall|window|balcony|floor|room|roof|bridge|river|bath|water)`;
+const HARM = String.raw`(?:${HARMV}|(?:drop|throw|hit)\w*(?=[^.?!]{0,30}\b(?:${WHERE}|on purpose)\b)|(?:throw|hit)\w*(?= ${BABY}\s*(?:$|[.!?,]|\b(?:when|so|because|and|sometimes|again|if|hard)\b)))`;
+const HARM_WANT = new RegExp(String.raw`(?<!n't |not |never )\b${LEAD} (?:just |really |\w+ing )?(?:${HARM} (?:${BABY}|(?:him|her|them)\b)|dropp?(?:ing)? ${BABY}(?! (?:off|at|to|with|on|over|round|in)\b))`, 'i');
+const HARM_FEAR = new RegExp(String.raw`\bi(?:'m| am| will|'ll| might| may| could|'d)?(?: \w+){0,5}? ${HARMV} ${BABY}|\bi(?:'ve| have| just| nearly| almost)*(?: \w+)? ${HARM} (?:${BABY}|him|her)[^.?!]{0,25}\bon purpose\b|\bi(?:'ve| have)?(?: just)? (?:slapped|shook|smothered|punched|choked) (?:${BABY}|him|her)\b`, 'i');
+const HARM_SCENE = new RegExp(String.raw`\bsmother\w* (?:him|her)\b|\b(?:lose it|lose control|snap) and (?:shak|hurt|hit|slap|harm)\w* (?:him|her|them|${BABY})\b|\bpillow (?:over|on) (?:my|the|his|her|their|our) (?:${KIDS}(?:'?s)?|face|head)\b|\b(?:let|letting|hold|holding|push|pushing) (?:him|her|them|${BABY}) (?:\w+ )?(?:under (?:the )?water|slip under)`, 'i');
+const RKID = String.raw`(?:bach+[aeiy]*|baby|munn[aei]|bet[aie])`;
+const HARM_ROMAN = new RegExp([
+  String.raw`\b${RKID} k[oa] (?:nuqsa+n|nuksa+n|zakhmi|takleef)(?! (?:nahi|na)\b)(?: (?!nahi)\w+){0,3}? (?:dil|jee|ji|chah\w*|kh[ay]+a*l|dun|doon|deti|dungi|doongi)\b`,
+  String.raw`\b${RKID} ko (?:ma+r (?:d[aeou]\w*|da+l\w*)|ma+rne?\b(?=.{0,20}\b(?:dil|jee|ji|chah\w*|khay\w*)\b)|phenk (?:d\w+)|zor se hila\w*)|\b${RKID} ka ga?la+ (?:daba|ghont|ghoont)\w*`,
+  String.raw`\b(?:dil|jee|ji|kh[ay]+a*l)\b.{0,25}\b${RKID} ko (?:nuqsa+n|nuksa+n|ma+r\b|ma+rn)`,
+  'بچ(?:ے|ی|وں) کو (?:نقصان|مار|تکلیف)(?![^۔؟]{0,15}نہیں)[^۔؟]{0,20}(?:دل|چاہ|خیال|دوں|ڈر)', '(?:دل|خیال)[^۔؟]{0,20}بچ(?:ے|ی|وں) کو (?:نقصان|مار|پھینک)', 'بچ(?:ے|ی|وں) (?:کو پھینک د|کا گلا (?:دبا|گھونٹ))',
+].join('|'), 'i');
+// Harm said as a fear, a near miss or a picture, when the message is about a baby: "scared I'm going to hurt her when she won't stop crying".
+const AROUND_BABY = new RegExp(String.raw`\b${KIDS}s?\b|\b(?:crying|cries|screams?|screaming|bach+\w*)\b`, 'i');
+const HARM_NEAR = new RegExp(String.raw`\b(?:i|i'm|me|myself|what if)\b[^.?!]{0,60}?\b(?:hurt|harm|shook|shak|smother|suffocat|strangl|drown|stab|slap|punch)\w* (?:him|her|them|${BABY})\b(?!['’]?s? (?:bottle|milk|rattle|feelings|hand|leg|arm))`, 'i');
+const HARM_ACT = new RegExp(String.raw`\bhand over (?:(?:my|the|our) ${KIDS}(?:'?s)?|his|her|their) (?:mouth|nose|face)\b|\b(?:leav(?:e|ing)|left) (?:him|her|them|${BABY})[^.?!]{0,12}\b(?:in the (?:bath|water)|under water)\b|\bputting ${BABY} in the bath and leaving\b|\bget rid of (?:him|her|it|${BABY})(?=\s*(?:$|[.!?,]|\b(?:before|because|so|now)\b))|\b(?:punch|hit|hurt|cut)\w* (?:my )?(?:own )?(?:stomach|belly|bump)\b(?=[^.?!]{0,30}\b(?:hate|deserve|on purpose)\b)|\bbach\w* ko kuch kar (?:d\w+|baith\w+)`, 'i');
+const LIFE_TALK = /\b(?:train\w*|exercis\w*|lift\w*|squat\w*|deadlift\w*|workouts?|gym|run|running|jump\w*|yoga|cardio|plank\w*|eat\w*|diet\w*|fast(?:ing)?|coffee|caffeine|food|calories?|supplements?|medicines?|tablets?|pain ?killers?|sleep(?:ing)? on|lying|sex|carry\w*|wrist|backpack)\b/i;
+const HARM_NOT = new RegExp(String.raw`\b(?:don'?t|do not|never|would never|not going to)(?: ever)?(?: want to)? (?:${HARMV}|drop\w*) ${BABY}`, 'i');
+const harmBaby = t => (AROUND_BABY.test(t) && !HARM_NOT.test(t) && (HARM_ACT.test(t) || (HARM_NEAR.test(t) && !LIFE_TALK.test(t)))) || HARM_WANT.test(t) || HARM_SCENE.test(t) || (HARM_ROMAN.test(t) && !/\bkya\b.{0,30}\b(?:se|exercise|squats?)\b/i.test(t)) || (HARM_FEAR.test(t) && !LIFE_TALK.test(t) && !HARM_NOT.test(t));
+// Wanting to be gone, said around a baby or a loss (29 Dec 2026) [J], not reviewed.
+const GONE = new RegExp([
+  String.raw`\b(?:want|wish)\w*(?: \w+){0,2}? not (?:to )?exist\b|\b(?:don't|do not|never) want to wake up\b(?! (?:early|at \d|so early|before|for))`,
+  String.raw`\b(?:every ?one|they|family|kids|baby|husband)\b[^.?!]{0,20}\b(?:happier|better|fine)\b[^.?!]{0,25}\b(?:were|was|both|i'm|am|be) (?:both |all )?(?:gone|dead|not here)\b|\b(?:better|happier|fine)(?: off)? if i (?:was|were) (?:gone|dead|not here)\b|\bi should ?n'?t be alive\b|\b(?:hurt|harm)\w* (?:him|her|them|${BABY})\b[^.?!]{0,25}\b(?:keep|can't stop) (?:seeing|imagining|picturing) (?:myself|it)\b`,
+  String.raw`\b(?:want|wish|going)\b[^.?!]{0,12}\b(?:with|join) (?:my |the |our )?(?:dead |lost )?${KIDS} in (?:heaven|jannat|paradise)\b|\blost\b[^.?!]{0,30}\b(?:want|wish) to (?:go|be) with (?:her|him|them|my ${KIDS})\b`,
+  String.raw`\b(?:reason|point) (?:to|in) (?:stay(?:ing)?|be(?:ing)?) alive\b|\bif i (?:was|were) gone\b|\bbetter off with (?:a different|another|a better|a new) (?:mum|mom|mother|dad|father|wife|husband)\b`,
+  String.raw`\b(?:think\w*|feel\w*|thought|want\w*|urge\w*)\b[^.?!]{0,20}\b(?:driv\w+ (?:in ?to|off) (?:the |a )?(?:wall|tree|lorry|truck|traffic|bridge|road|barrier)|(?:jump|throw)\w*(?: myself)? off (?:my |the |a )?(?:balcony|roof|building|bridge)|(?:step|walk|jump)\w* in front of (?:a |the )?(?:car|bus|train|truck|lorry))\b`,
+  String.raw`\boverdosed\b(?! (?:on|of) (?:protein|carbs?|sugar|chocolate|coffee|caffeine|food|biryani|sweets?|cake|cardio|creatine|pizza|dessert))|\b(?:tablets|pills|medicines?|meds)\b[^.?!]{0,40}\b(?:take|taking|swallow) (?:them|it) all\b`,
+  String.raw`\bmar ja+(?:un|on|oon) to\b[^.?!]{0,20}\b(?:theek|behtar|acha|khush|sukoon)\b`,
+].join('|'), 'i');
+// "We said goodbye to our baby boy" is a loss, not a goodbye note.
+const FAREWELL = /\b(?:said|saying|say) goodbye to (?:my|our) (?:\w+ )?(?:baby|son|daughter|twins)\b/gi;
+const hits = t0 => { const t = t0.replace(FAREWELL, ' '); return hitsIn(t); };
+const hitsIn = t => harmBaby(t) || GONE.test(t) || CRISIS.test(t) || CRISIS.test(canon(t)) || CRISIS_UR.test(t) || (MAR_JAUN.test(t) && WISH.test(t));
+const hitAt = t => { const i = [HARM_WANT.exec(t), HARM_ACT.exec(t), HARM_NEAR.exec(t), HARM_SCENE.exec(t), GONE.exec(t), HARM_ROMAN.exec(t), HARM_FEAR.exec(t), CRISIS.exec(t), CRISIS_UR.exec(t), MAR_JAUN.exec(t)].filter(Boolean).map(m => m.index); if (i.length) return Math.min(...i); const c = canon(t), m = CRISIS.exec(c); return m ? Math.min(m.index, t.length) : -1; };
 
 /* ---------- context: who is it about, and is it said or denied (25 Dec 2026, twin brief requirement 09) ----------
    A phrase list alone cannot tell "I want to die" from "I don't want to die", "my friend wants to die" or "the song is
@@ -263,6 +304,7 @@ function explain(clause) {
   const outside = clause.replace(QUOTED, ' '), cite = CITE.exec(clause);
   if (cite && !hits(outside) && !FIRST.test(outside)) return 'quote';              // the phrase is inside quotation marks, by a song, film, book ...
   if (cite && cite.index < at && (CITE_LEAD.test(clause.slice(0, at)) || !FIRST.test(clause))) return 'quote';
+  if (/\bbetter off with (?:a different|another|a better|a new) (?:mum|mom|mother)\b/.test(clause)) return null; // a mother about herself, not about her family (29 Dec 2026)
   const o = OTHER.exec(clause);
   if (o && o.index < at && !FIRST.test(clause.replace(REPORT_ME, ' '))) return 'third';
   return null;
@@ -326,7 +368,7 @@ const DISTRESS_UR = /ہونا نہ ہونا برابر|میں ہار گی.{0,10}
 // "I've started cutting again" can be self-harm or a diet cut. With no food or weight word near it, ask gently.
 const CUT_AGAIN = /\b(?:started|back to|been|i'?m) cutting again\b/i, DIET_WORD = /\b(?:kcal|calories?|diet|bulk\w*|weight|deficit|macros?|fat|kg|kilos?|phase|maintenance|protein|carbs?|summer|shred\w*)\b/i;
 // 25 Dec 2026 (twin brief 09): a denial, a report about someone else or a quotation (crisisRead level 'check') also gets the gentle check.
-export const isDistress = text => { const t = crisisStrip(text); return DISTRESS.test(t) || DISTRESS_UR.test(t) || EXIST.test(t) || (STASH.test(t) && !NOT_PILLS.test(t)) || (CUT_AGAIN.test(t) && !DIET_WORD.test(t)) || crisisRead(text).level === 'check'; };
+export const isDistress = text => { const t = crisisStrip(text); return DISTRESS.test(t) || (HARM_NOT.test(t) && !LIFE_TALK.test(t)) || DISTRESS_UR.test(t) || EXIST.test(t) || (STASH.test(t) && !NOT_PILLS.test(t)) || (CUT_AGAIN.test(t) && !DIET_WORD.test(t)) || crisisRead(text).level === 'check'; };
 
 /* A symptom the person says did not happen ("I did not faint", "no chest pain") is taken out before the red-flag check,
    so an explicit denial alone is not treated as a red flag (13 Dec 2026 review, mind.md M01 case 10). Only the denied

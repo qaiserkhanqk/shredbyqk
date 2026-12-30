@@ -40,7 +40,9 @@ const D = 864e5;
     check('no source line on the session card: one Sources fold per plan (QK, 2026-12-10 #5)', !/Source:/.test(await text('#classCard')) && /NICE NG226/.test(await text('#rehabSources')));
     check('the circuit uses the level-1 time', /2 rounds × 30 s/.test(await text('#rehabActive')));
     check('the "talk to your doctor or physio before starting if…" card is there', /Talk to your doctor or physio before starting if/.test(await text('#progSafety')));
-    check('the walking plan card sits on the programme', await p.isVisible('#walkCard #walkPlan'));
+    check('the walking plan card sits on the programme', await p.isVisible('#rehabWalkCard #walkPlan'));
+    // 30 Dec 2026: Home's walking card had the same id, so a Home redraw could hide this plan. Each has its own id now.
+    check('no two elements share an id on this page', await p.evaluate(() => { const ids = [...document.querySelectorAll('[id]')].map(e => e.id); return ids.filter((x, i) => ids.indexOf(x) !== i).length === 0; }), await p.evaluate(() => { const ids = [...document.querySelectorAll('[id]')].map(e => e.id); return ids.filter((x, i) => ids.indexOf(x) !== i).join(); }));
     await p.evaluate(D => { const a = window.__shred.S.rehab.active, now = Date.now(); a.startedAt = a.phaseStartedAt = a.evidenceFrom = now - 10 * D; /* 27 Dec 2026: results count from evidenceFrom, so a back-dated start moves it too */
       a.checkins = [{ at: now - 8 * D, during: 2, nextMorning: 1 }, { at: now - 5 * D, during: 2, nextMorning: 1 }]; window.__shred.renderRehab(); }, D);
     await p.waitForTimeout(400);

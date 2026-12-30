@@ -147,17 +147,19 @@ export const escalation = answers => WORRIES.filter(w => answers?.[w.id]).map(w 
 // UAE/GSO standards (incl. halal cosmetics UAE.S GSO 2055-4:2021). Research notes: docs/skin-evidence.md §6.
 // `who` says whose skin a rule is for: sensitive | dry | oily | itchy (skin that gets dry, itchy patches) |
 // pregnant (incl. breastfeeding) | darkMarks (marks that stay a long time) | halal (opt-in, neutral wording).
+// Every way a pack prints drying alcohol: "Alcohol Denat.", "Alcohol (Denat.)", "Alcool denat", and common misprints (29 Dec 2026).
+const DRYING = [/\bal[ck]o[a-z]*[ ,(-]*denat/, /\bdenatured alcohol\b/, /\bsd alcohol\b/, /\bisoprop(yl alcohol|anol)\b/, /^(ethyl )?(alcohol|alcool|alkohol)( \d.*)?$/, /\bethanol\b/];
 const RULES = [
   // Sensitive
   { group: 'fragrance', who: 'sensitive', label: 'Fragrance',
     why: 'Fragrance is one of the commonest reasons for skin reactions to cosmetics. "Hypoallergenic" or "fragrance-free" on the pack doesn\'t rule it out, so check the list.',
-    re: [/\bparfum\b/, /\bfragrance\b/, /\baroma\b/, /\blimonene\b/, /\blinalool\b/, /\bcitral\b/, /\bgeraniol\b/, /\b(iso)?eugenol\b/, /\bcitronellol\b/, /\bcoumarin\b/, /\bcinnamal\b/, /\bcinnamyl alcohol\b/, /\bhydroxycitronellal\b/, /\bfarnesol\b/, /\bbenzyl (benzoate|salicylate|cinnamate)\b/, /\bamyl ?cinnamal\b/, /\bamylcinnamyl alcohol\b/, /\banis(e|yl) alcohol\b/, /\bhexyl cinnamal\b/, /\balpha-isomethyl ionone\b/, /\bbutylphenyl methylpropional\b/, /evernia (prunastri|furfuracea)/, /\boak ?moss\b/, /\btree ?moss\b/, /myroxylon pereirae/, /balsam peru/] },
+    re: [/\bparfum\b/, /\bperfume\b/, /\bprofumo\b/, /\bduftstoff/, /\bfragrance\b/, /\bfragancia\b/, /\baroma\b/, /\blimonene\b/, /\blinalo+l\b/, /\bcitral\b/, /\bgeraniol\b/, /\b(iso)?eugenol\b/, /\bcitronellol\b/, /\bcoumarin\b/, /\bcinnamal\b/, /\bcinnamyl alcohol\b/, /\bhydroxycitronellal\b/, /\bfarnesol\b/, /\bbenzyl (benzoate|salicylate|cinnamate)\b/, /\bamyl ?cinnamal\b/, /\bamylcinnamyl alcohol\b/, /\banis(e|yl) alcohol\b/, /\bhexyl cinnamal\b/, /\balpha-isomethyl ionone\b/, /\bbutylphenyl methylpropional\b/, /evernia (prunastri|furfuracea)/, /\boak ?moss\b/, /\btree ?moss\b/, /myroxylon pereirae/, /balsam peru/] },
   { group: 'essentialOil', who: 'sensitive', label: 'Essential oil',
     why: 'Fragrant plant oils carry the same allergens as fragrance, and some, such as tea tree, irritate more as they age in the bottle.',
     re: [/lavandula/, /\blavender\b/, /mentha piperita/, /peppermint/, /eucalyptus/, /citrus (limon|aurantium|aurantifolia|bergamia|sinensis|paradisi|reticulata)/, /melaleuca/, /tea tree/, /rosmarinus/, /cinnamomum/, /eugenia caryophyllus/, /\bclove\b/, /ylang/, /cananga/, /\bessential oil\b/, /pelargonium/, /rosa damascena (flower )?oil/, /\brose (flower )?oil\b/, /ocimum basilicum/, /jasminum/, /salvia (officinalis|sclarea)/, /cymbopogon/, /juniperus/] },
   { group: 'alcohol', who: 'sensitive', label: 'Drying alcohol',
     why: 'Denatured or isopropyl alcohol high on the list can dry and sting sensitive skin. Fatty alcohols (cetyl, stearyl, cetearyl) are fine.',
-    re: [/\balcohol denat\b/, /\bdenatured alcohol\b/, /\bsd alcohol\b/, /\bisopropyl alcohol\b/, /^alcohol$/, /\bethanol\b/] },
+    re: DRYING },
   { group: 'otherIrritant', who: 'sensitive', label: 'Cooling or stripping ingredient',
     why: 'Menthol, camphor and strong foaming agents can sting sensitive skin.',
     re: [/\bmenthol\b/, /\bcamphor\b/, /\b(sodium|ammonium) lauryl sulfate\b/, /\bmenthyl lactate\b/] },
@@ -180,7 +182,7 @@ const RULES = [
   // Dry
   { group: 'dryingAlcohol', who: 'dry', label: 'Drying alcohol',
     why: 'Dermatologists advise people with dry skin to skip products with alcohol near the top of the list.',
-    re: [/\balcohol denat\b/, /\bsd alcohol\b/, /\bisopropyl alcohol\b/, /^alcohol$/, /\bethanol\b/] },
+    re: DRYING },
   { group: 'dryActives', who: 'dry', label: 'Can be drying',
     why: 'Exfoliating acids and retinoids can make dry skin feel drier. Use them less often and moisturise well.',
     re: [/\bglycolic acid\b/, /\blactic acid\b/, /\bmandelic acid\b/, /\bretinol\b/, /\bretinal(dehyde)?\b/, /retinyl (palmitate|acetate|propionate)/, /hydroxypinacolone retinoate/] },
@@ -226,13 +228,15 @@ const RULES = [
     re: [/\bsqual(e|a)ne\b/] },
   { group: 'ethanolHalal', who: 'halal', label: 'Alcohol (ethanol)',
     why: 'Scholars differ on ethanol in cosmetics. Several fatwa bodies accept ethanol that isn\'t made from alcoholic drinks; others are stricter.',
-    re: [/\balcohol denat\b/, /\bsd alcohol\b/, /^alcohol$/, /\bethanol\b/] },
+    re: DRYING.filter(r => !/isoprop/.test(r.source)) },
   { group: 'animalOther', who: 'halal', label: 'From animals (usually accepted)',
     why: 'This comes from a living animal (wool or bees). Most halal reviews accept it; shown so you know.',
     re: [/\blanolin\b/, /\bcera alba\b/, /\bbeeswax\b/, /\bhoney\b/, /^mel$/, /\bpropolis\b/] },
 ];
 // Fatty and fragrance alcohols are not drying alcohol.
-const NOT_DRYING = /\b(cetyl|stearyl|cetearyl|behenyl|benzyl|phenethyl|lanolin|myristyl|lauryl|isostearyl|oleyl|arachidyl|cinnamyl|amylcinnamyl|anis(e|yl))\b/;
+const NOT_DRYING = /\b(cetyl|stearyl|cetearyl|cetostearyl|isocetyl|behenyl|benzyl|phenethyl|lanolin|myristyl|lauryl|isostearyl|oleyl|arachidyl|cinnamyl|amylcinnamyl|anis(e|yl))\b/;
+// Run together on some packs ("Cetyl Alcohol Alcohol Denat"): the drying one still counts.
+const fatty = it => NOT_DRYING.test(it) && !/denat|isoprop|\bethanol\b/.test(it);
 const ALCOHOL_GROUPS = new Set(['alcohol', 'dryingAlcohol', 'ethanolHalal']);
 // Sunscreen filters. mineral: zinc oxide and titanium dioxide, the AAD's pick for skin that irritates and in pregnancy.
 export const UV = Object.freeze([
@@ -256,8 +260,12 @@ export const UV = Object.freeze([
 ]);
 const IRON_OXIDE = /iron oxides?|ci 7749[129]/;
 
-/** Splits a pasted INCI list into ingredient names (lower case, trimmed). */
-export const splitIngredients = text => String(text || '').toLowerCase().replace(/^\s*(ingredients|inci)\s*[:：]/, '').split(/[,;\n•·]+/).map(s => s.replace(/\*|\.$/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+/** Splits a pasted INCI list into ingredient names (lower case, trimmed). "1,2-Hexanediol" stays one name. */
+export const splitIngredients = text => String(text || '').toLowerCase().replace(/^\s*(ingredients|inci)\s*[:：]/, '').replace(/(\d),(?=\d)/g, '$1\u0001').split(/[,;\n•·]+/).map(s => s.replace(/\u0001/g, ',').replace(/\*|\.$/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+
+const RULE_FOR = new Map(RULES.map(R => [R.group, R]));
+/** Does one ingredient name fall under one of these rule groups? The same patterns the checker uses. */
+export const inGroup = (name, ...groups) => { const it = String(name).toLowerCase(); return groups.some(g => { const R = RULE_FOR.get(g); return !!R && !(ALCOHOL_GROUPS.has(g) && fatty(it)) && R.re.some(re => re.test(it)); }); };
 
 /** Which of the rules' skin groups apply to this person. */
 export function appliesTo(who = {}) {
@@ -270,15 +278,15 @@ export function appliesTo(who = {}) {
 
 /**
  * Checks a product's ingredient list for this person.
- * @param text   pasted list
+ * @param text   pasted list, or an array of ingredient names already split
  * @param who    { sensitive, type, pregnant, breakoutProne, itchy, darkMarks, halal }
  * @returns { count, flags:[{ group, label, why, matched:[string], relevant, who }], uvFilters:[string], sunNotes:[string], note }
  */
 export function checkIngredients(text, who = {}) {
-  const items = splitIngredients(text), flags = [], on = appliesTo(who);
+  const items = Array.isArray(text) ? text.map(x => String(x).toLowerCase()) : splitIngredients(text), flags = [], on = appliesTo(who);
   for (const R of RULES) {
     if (R.who === 'halal' && !on.halal) continue; // halal flags only when asked for
-    const matched = items.filter(it => !(ALCOHOL_GROUPS.has(R.group) && NOT_DRYING.test(it)) && R.re.some(re => re.test(it)));
+    const matched = items.filter(it => !(ALCOHOL_GROUPS.has(R.group) && fatty(it)) && R.re.some(re => re.test(it)));
     if (!matched.length) continue;
     flags.push({ group: R.group, who: R.who, label: R.label, why: R.why, matched, relevant: !!on[R.who] });
   }

@@ -43,7 +43,7 @@ export function stepsOf(rx = []) {
   const seen = new Map();
   return rx.map(x => {
     const n = (seen.get(x.id) || 0) + 1; seen.set(x.id, n);
-    return { key: n > 1 ? `${x.id}#${n}` : x.id, id: x.id, name: x.name, dose: x.dose, guide: x.guide || '', ...readStep(x.dose) };
+    return { key: n > 1 ? `${x.id}#${n}` : x.id, id: x.id, name: x.name, dose: x.dose, guide: x.guide || '', variant: !!x.variant, ...readStep(x.dose) };
   });
 }
 

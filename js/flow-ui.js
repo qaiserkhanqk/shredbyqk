@@ -21,6 +21,8 @@ export const sportHtml = f => `<div class="ob-pick">${FL.SPORT_PICK.map(s => pic
 /* ---------- A race: which one, when, how ---------- */
 const RUN_LIST = [['general', 'Just build a base'], ...RUN_GOALS.filter(g => !['general', 'hyrox'].includes(g.id)).map(g => [g.id, g.name])];
 export function raceHtml(f) {
+  const wait = A.raceWait?.() || ''; // new race plans are paused for them (js/race-gate.js): only easy running is offered
+  if (wait) return `<p id="fwRaceWait" role="status" style="margin:0">${esc(wait)}</p>`;
   const hy = f.sport === 'hyrox', half = !hy && !!A.halfFirst?.(f.runGoal), dated = !half && (hy || ['k5', 'k10', 'half', 'marathon'].includes(f.runGoal)); // half first: the marathon's date is not this plan's date
   return `${hy ? '' : `<div class="about-q"><b>Running goal</b><div class="ob-pick">${RUN_LIST.map(([k, l]) => pick('frun', k, l, (f.runGoal || 'general') === k)).join('')}</div></div>`}
     ${half ? `<p class="small" data-halffirst style="margin:0">${esc(HALF_FIRST_LINE)}</p>` : ''}
@@ -115,7 +117,7 @@ export function openGoal(start = null) {
   const main = () => { const b = sheet('What\'s your main goal?', mainHtml()); b.onclick = e => { const m = e.target.closest('[data-main]')?.dataset.main; if (!m) return; f.main = m;
     if (m === 'sport') return sport(); if (m === 'rehab') { A.closeSheet(); return A.go('rehab'); } if (m === 'well') return A.well(); week(); }; };
   const sport = () => { const b = sheet('Which one?', sportHtml(f)); b.onclick = e => { const s = e.target.closest('[data-fsport]')?.dataset.fsport; if (!s) return; if (s === 'football' || s === 'more') { A.closeSheet(); return A.athlete(s === 'football' ? 'football' : null); } f.sport = s; race(); }; };
-  const race = () => { const b = sheet(f.sport === 'hyrox' ? 'HYROX' : 'Running', ''); const draw = () => { b.innerHTML = `${raceHtml(f)}<button type="button" class="cta" data-fnext>Next</button>`; }; draw();
+  const race = () => { const b = sheet(f.sport === 'hyrox' && !A.raceWait?.() ? 'HYROX' : 'Running', ''); const draw = () => { b.innerHTML = `${raceHtml(f)}<button type="button" class="cta" data-fnext>Next</button>`; }; draw();
     b.onclick = e => { if (e.target.closest('[data-fnext]')) return week(); if (raceTap(f, e)) draw(); }; b.onchange = e => raceDateIn(f, e); };
   const week = () => { const b = sheet('Your week', ''); const draw = () => { b.innerHTML = weekHtml(f) + '<button type="button" class="cta" data-fnext>Next</button>'; }; draw();
     b.onclick = e => { if (e.target.closest('[data-fnext]')) return review(f, { goal: true }); if (weekTap(f, e)) draw(); }; };

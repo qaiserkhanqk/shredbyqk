@@ -40,7 +40,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
     const q = s => document.querySelector(s), t = q('#cyToday');
     if (!t) return null;
     const cards = [...document.querySelectorAll('#cycleRoot > *')].filter(e => e.getBoundingClientRect().height > 0);
-    return { line: q('#cyTodayLine').textContent, btn: q('#cyTodayBtn')?.textContent || null, other: t.querySelector('[data-act=todayOtherDay]')?.textContent || null,
+    return { line: q('#cyTodayLine').textContent, btn: q('#cyTodayBtn')?.textContent || null, other: t.querySelector('[data-act=tickOpen]')?.textContent || null,
       text: t.textContent.replace(/\s+/g, ' '), index: cards.indexOf(t), top: Math.round(t.getBoundingClientRect().top), h: innerHeight };
   });
   try {
@@ -48,7 +48,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       const { c, p } = await page();
       const t = await block(p);
       check('new user: the Today block is second on the screen, under the prototype line', t && t.index === 1 && t.top < t.h / 2, JSON.stringify(t));
-      check('new user: it says there is no estimate yet, with one button', /No estimate yet/.test(t.line) && t.btn === 'My period started today' && t.other === 'It started on another day', JSON.stringify(t));
+      check('new user: it says there is no estimate yet, with one button', /No estimate yet/.test(t.line) && t.btn === 'My period started today' && t.other === 'Pick days', JSON.stringify(t));
       await p.click('#cyTodayBtn'); await p.waitForTimeout(700);
       const ps = await periods(p);
       check('one tap saves a start for today only', ps.length === 1 && ps[0].start === day(0) && !ps[0].end, JSON.stringify(ps));
@@ -62,10 +62,11 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       const t = await block(p);
       check('mid-cycle: day and expected range in one line', /^Day 15\. Next period expected \d+ \w+( to \d+ \w+)?\.$/.test(t.line), t && t.line);
       // 23 Dec 2026: deliberate wording change. "It can be early or late." became "It can come earlier or later." (no "late" about a period).
-      check('mid-cycle: one start button and the short caveat', t.btn === 'My period started today' && /An estimate from your own dates\. It can come earlier or later\./.test(t.text), JSON.stringify(t));
+      check('mid-cycle: one start button and the short caveat', t.btn === 'My period started today' && /An estimate from your own dates\. It can come earlier or later\./.test(await p.textContent('#cyNextBox')), JSON.stringify(t));
       check('wording: periods only', !/fertil|ovulat|safe day|conceiv|contracept/i.test(t.text), t.text);
-      await p.click('[data-act=todayOtherDay]'); await p.waitForTimeout(700);
-      check('"another day" brings the date field into view', await p.evaluate(() => { const r = document.querySelector('#cyDate').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
+      // 29 Dec 2026, deliberate: "another day" is now ticked on the calendar; the typed date stays in the day log.
+      await p.click('#cyLogChoice [data-act=tickOpen]'); await p.waitForTimeout(700);
+      check('"Pick days" brings the calendar into view, ready to tick', await p.evaluate(() => { const r = document.querySelector('#cyCalendar[data-ticking] .cy-tick').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
       await c.close();
     }
     { // A period in progress: the button is the end, and it saves today.

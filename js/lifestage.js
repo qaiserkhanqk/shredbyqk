@@ -50,9 +50,40 @@ export function setLifeStage(profile, source, stage, at = Date.now()) {
   const clean = Object.fromEntries(STAGES.filter(k => k in stage).map(k => [k, stage[k] === true]));
   const before = profile.lifeStageFrom?.[source] || {}, same = STAGES.every(k => !(k in clean) || !!before[k] === clean[k]) && Object.keys(before).length;
   profile.lifeStageFrom = { ...(profile.lifeStageFrom || {}), [source]: { ...clean, at: same ? before.at ?? at : at } };
+  // A yes that became a no is remembered (which stage, where it was said, when; nothing else), so the other screens' old
+  // answers can be settled with one question. A new yes in the same place takes the note away. [J] (29 Dec 2026)
+  for (const k of ENDS) if (k in clean) {
+    if (before[k] === true && !clean[k]) profile.stageChange = { ...(profile.stageChange || {}), [k]: { by: source, at } };
+    else if (clean[k] && before[k] !== true && profile.stageChange?.[k]) { const { [k]: _, ...rest } = profile.stageChange; profile.stageChange = rest; }
+  }
+  if (before.pregnant === true && clean.pregnant === false) quiet(profile, at); else if (clean.pregnant) delete profile.quietUntil;
+  // Trying usually ends because she is pregnant. Nothing is asked about it then, nor later if that pregnancy ends: an old
+  // "trying" elsewhere only keeps retinoids and doses out.
+  if (profile.stageChange?.trying && Object.values(profile.lifeStageFrom).some(v => v?.pregnant === true)) profile.stageChange = { ...profile.stageChange, trying: { ...profile.stageChange.trying, kept: at } };
   const bf = 'breastfeeding' in clean ? setBreastfeeding(profile, source, clean.breastfeeding) : false;
   return !same || bf;
 }
+export const PREG_QUIET_MS = 84 * 864e5;
+/** Twelve weeks after a pregnancy answer ends, however it ended and wherever it was said, weight praise and "getting ready"
+ *  plans stay quiet. What is kept is one date with no reason beside it, so it can stay even after "Don't save". [J] (29 Dec 2026) */
+const quiet = (profile, at) => { profile.quietUntil = Math.max(profile.quietUntil || 0, at + PREG_QUIET_MS); };
+/** Catches the endings that do not come through setLifeStage (a health tick, an old field). Run whenever answers are re-read. */
+export function noteQuiet(S, now = Date.now()) {
+  const p = S?.profile; if (!p) return false; let on = false; try { on = lifeStage(S).pregnant === true; } catch { return false; }
+  if (on) { const ch = !p.pregSeen || 'quietUntil' in p; p.pregSeen = true; delete p.quietUntil; return ch; }
+  if (!p.pregSeen) return false; delete p.pregSeen; quiet(p, now); return true;
+}
+export const quietNow = (S, now = Date.now()) => { const p = S?.profile, at = p?.stageChange?.pregnant?.at; return now < (p?.quietUntil || 0) || (at != null && now - at < PREG_QUIET_MS); };
+const ENDS = Object.freeze(['pregnant', 'postpartum', 'breastfeeding', 'trying']);
+/** Two places disagree: she ended a stage in one, and another still says yes. The yes holds (the safer answer) until she
+ *  settles it, and she is asked once. @returns 'pregnant' | 'postpartum' | 'breastfeeding' | 'trying' | null */
+export function openChange(S) {
+  const ch = S?.profile?.stageChange; if (!ch) return null;
+  let ls = null; try { ls = lifeStage(S); } catch { return null; }
+  return ENDS.find(k => ch[k] && !ch[k].kept && ls[k] && !(k === 'trying' && ls.pregnant)) || null;
+}
+/** "Keep it as it was": the safer answer stays, and she is not asked again about this change. */
+export function keepStage(S, k, at = Date.now()) { const c = S?.profile?.stageChange?.[k]; if (!c) return false; S.profile.stageChange = { ...S.profile.stageChange, [k]: { ...c, kept: at } }; return true; }
 const FLAG = { pregnant: /pregnan/i, breastfeeding: /breastfeed/i, trying: /^trying|conceiv/i, postpartum: /^postpartum|recent.?birth|recent.?baby/i };
 /**
  * Everything the app was told, resolved once. S = the app state (or { profile }); cycleStatus = the Cycle screen's status
@@ -85,6 +116,8 @@ export function lifeStage(S = {}, { cycleStatus = null, cycle = null } = {}) {
  * routine or on the life-stage card held the calorie cut but left Longevity's Fitness Age and Metabolic Health "ready",
  * kept the waist card on and let the weekly review suggest more sessions. They now ask here. The unclear single tick
  * ("pregnant or breastfeeding") counts as pregnant, as it does for every other safeguard. */
+/** True while "recovering after a birth" is her answer. */
+export const birthNow = S => { try { return lifeStage(S || {}).postpartum === true; } catch { return false; } };
 export const pregnantNow = S => { try { return lifeStage(S || {}).pregnant === true; } catch { return S?.profile?.pregnant === true; } };
 /** Pregnant, breastfeeding or recovering after a birth, from any screen. */
 export const maternalNow = S => { try { const l = lifeStage(S || {}); return l.pregnant || l.breastfeeding || l.postpartum; } catch { return S?.profile?.pregnant === true || S?.profile?.breastfeeding === true; } };
@@ -101,10 +134,18 @@ export function resumeCut(profile, at = Date.now()) {
   if (!profile?.stageCut?.paused) return false;
   profile.stageCut = { paused: false, resumedAt: at }; return true;
 }
+/** True when a screen has nothing to pass on: its questions were never answered, every value is a no, and it passed
+ *  nothing on before. Then nothing is stored, so the general profile doesn't show that she opened the Cycle page, and
+ *  no screen takes "never asked" for an answered no. A yes, or the end of an earlier yes, always goes through. (30 Dec 2026) */
+export function nothingSaid(profile, source, { answered, breastfeeding, stage } = {}) {
+  return answered === false && !breastfeeding && !Object.values(stage || {}).some(Boolean)
+    && !profile?.lifeStageFrom?.[source] && !profile?.breastfeedingFrom?.[source];
+}
 /** Removes one source's answer altogether (a withdrawn permission, a deleted record). Returns true if it changed. */
 export function dropLifeStage(profile, source) {
   if (!profile || !source) return false;
   let ch = false;
+  if (profile.lifeStageFrom?.[source]?.pregnant) quiet(profile, Date.now());
   if (profile.lifeStageFrom && source in profile.lifeStageFrom) { const { [source]: _, ...rest } = profile.lifeStageFrom; profile.lifeStageFrom = rest; ch = true; }
   if (profile.breastfeedingFrom && source in profile.breastfeedingFrom) { const { [source]: _, ...rest } = profile.breastfeedingFrom; profile.breastfeedingFrom = rest; profile.breastfeeding = Object.values(rest).some(Boolean); ch = true; }
   return ch;

@@ -37,7 +37,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   /* ---- Edit while a save is delayed ---- */
   const D1 = dayStr(-10), D2 = dayStr(-9);
   await hold(p);
-  await setForm(D1, 'low', true); await p.click('[data-act=saveDay]'); await sleep(200);
+  await setForm(D1, 'low', true); await p.click('#cyLog > [data-act=saveDay]'); await sleep(200);
   await setForm(D2, 'high', false); // the person keeps editing while the save waits
   await release(p); await sleep(1200);
   let s = await state(p);
@@ -57,8 +57,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const D5 = dayStr(-7), D6 = dayStr(-6);
   await p.evaluate(([d5, d6]) => { // both clicks in one task, as a fast double action would
     const set = (sel, v) => { const el = document.querySelector(sel); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); };
-    set('#cyDate', d5); set('[data-sym=energy]', 'low'); document.querySelector('[data-act=saveDay]').click();
-    set('#cyDate', d6); set('[data-sym=energy]', 'high'); document.querySelector('[data-act=saveDay]').click();
+    set('#cyDate', d5); set('[data-sym=energy]', 'low'); document.querySelector('#cyLog > [data-act=saveDay]').click();
+    set('#cyDate', d6); set('[data-sym=energy]', 'high'); document.querySelector('#cyLog > [data-act=saveDay]').click();
   }, [D5, D6]);
   await sleep(1500);
   s = await state(p);
@@ -69,7 +69,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const p2 = await c.newPage(); p2.on('pageerror', e => errs.push(e.message)); await go(p2);
   const D7 = dayStr(-5), D8 = dayStr(-4), D9 = dayStr(-3);
   await hold(p2); // the other tab is busy saving
-  await setForm(D7, 'low', false); await p.click('[data-act=saveDay]'); await sleep(200);
+  await setForm(D7, 'low', false); await p.click('#cyLog > [data-act=saveDay]'); await sleep(200);
   await setForm(D8, 'high', true);
   await release(p2);
   await p2.evaluate(async d => { const S = await import('/js/cycle/store.js'), M = await import('/js/cycle/model.js'); const u = localStorage.getItem('shred_cycle_uid');

@@ -70,6 +70,7 @@ export function reasonFor(act, kind = '', { optional = false, sub = '', eyebrow 
   // 20 Dec 2026 (journey integration, found by the 100,000-scenario suite): "Nothing is logged yet today" is a claim about the
   // diary, so it is made only when the meal count is known to be zero; with no count the reason says what to do instead.
   if (act === 'food' && mealsToday !== 0) return 'Add each meal when you eat it.';
+  if (eyebrow === 'Session stopped' && act === 'week') return '';
   if (k === 'hold') return sub || 'A health hold is on today, so training waits.';
   if (k === 'continue') return 'You started it and it is not finished yet.';
   if (k === 'pain-check') return sub || 'You said something hurts, so this comes before training.';

@@ -1,6 +1,7 @@
 // Daily posture fix from the sign-up posture check (QK, 2026-12-03). Run: node tests/posturefix.test.mjs
 import { postureRoutine, needsPhysio, streak } from '../js/posturefix.js';
-import { analyse, backOutline, backCurves, backFindings, pelvicTilt, BACK_LIMITS } from '../js/bodyscan.js';
+import { analyse, backOutline, backCurves, backFindings, pelvicTilt, BACK_LIMITS, stanceProblem } from '../js/bodyscan.js';
+import { toPx } from '../js/angles.js';
 import { kindOfFault, RULE } from '../js/correctives-rules.js';
 import { LIB } from '../js/library.js';
 let fails = 0; const check = (n, ok, d = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + d : ''}`); };
@@ -69,4 +70,15 @@ const day = d => new Date(Date.UTC(2026, 11, d, 12)).toISOString().slice(0, 10);
 check('streak counts days in a row up to today', streak([day(1), day(2), day(3)], new Date(Date.UTC(2026, 11, 3, 12))) === 3);
 check('streak still counts if today is not done yet', streak([day(1), day(2)], new Date(Date.UTC(2026, 11, 3, 12))) === 2);
 check('streak breaks after a missed day', streak([day(1)], new Date(Date.UTC(2026, 11, 3, 12))) === 0);
+// 30 Dec 2026 (app walk, F2): a person turned by `deg` from facing the camera, shoulders 0.7 of the trunk wide.
+{
+  const turned = deg => { const W = 1000, H = 1000, c = Math.cos(deg * Math.PI / 180), sn = Math.sin(deg * Math.PI / 180), l = Array.from({ length: 33 }, () => ({ x: .5, y: .2, z: 0, visibility: .95 }));
+    for (const [i, half, y] of [[11, .07, .3], [13, .08, .42], [15, .08, .54], [23, .05, .5], [25, .05, .7], [27, .05, .9]]) { l[i] = { x: .5 + half * c, y, z: half * sn, visibility: .95 }; l[i + 1] = { x: .5 - half * c, y, z: -half * sn, visibility: .95 }; }
+    return toPx(l, W, H); };
+  const asks = d => ['front', 'side'].map(v => /at an angle/.test(stanceProblem(turned(d), v) || ''));
+  check('facing the camera, or up to 20 degrees off: never refused', [0, 10, 20].every(d => !asks(d).includes(true)));
+  check('fully side-on, or nearly: never refused', [80, 90].every(d => !asks(d).includes(true)));
+  check('three-quarter on: asked to turn, whichever photo it was meant to be', [35, 45, 55].every(d => !asks(d).includes(false)));
+  const flat = turned(45).map(p => ({ ...p, zp: undefined })); check('no depth in the picture: not refused on a guess', !/angle/.test(stanceProblem(flat, 'front') || ''));
+}
 console.log(fails ? `${fails} FAILED` : 'posturefix: all pass'); process.exit(fails ? 1 : 0);

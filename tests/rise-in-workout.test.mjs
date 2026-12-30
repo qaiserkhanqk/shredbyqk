@@ -13,6 +13,7 @@ import * as SW from '../js/startweight.js';
 import * as personal from '../js/personal.js';
 import * as WL from '../js/worklog.js';
 import * as SC from '../js/set-coach.js';
+import { smallSteps } from '../js/programs.js';
 
 const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
 const cut = (from, to) => { const i = app.indexOf(from); assert.ok(i >= 0, from); const j = app.indexOf(to, i + 1); assert.ok(j > i, to); return app.slice(i, j); };
@@ -33,6 +34,10 @@ function phone(who = {}) {
     gateNow: () => { if (who.broken) throw new Error('cannot be read'); return { exercise: who.exercise !== false, restricted: !!who.restricted }; }, todayAdjust: () => who.adjust || null, lifestage: { lifeStage: () => who.stage || null },
     // 29 Dec 2026 (review of 347): the planned % of the max, and a sport plan's own deload week
     strengthPct: () => who.pct ?? null, programScheme: () => who.scheme, activeProgram: () => ({ athlete: !!who.sport }), athleteSeason: () => ({ pos: { deload: !!who.deload } }),
+    // 29 Dec 2026 (join with the new plans): small steps also for an experienced lifter learning an Olympic lift on a Beginner plan
+    // 29 Dec 2026 (weekly weights, js/loadplan.js): {} = this lift is not on the build-up, so the rules below apply as before
+    waveFor: () => who.wave || {},
+    stepFor: k => smallSteps(!!ctx.wlWho().beginner, { level: who.planLevel }, LIB[k]),
     adjustKg: (k, kg) => ({ kg: Math.min(kg * (who.adjust?.load || 1), who.kit || Infinity) }) };
   runInNewContext([cut('const jointKg = ', '\n'), cut('function latestCalibration(k)', "$('#rirSeg').onclick")].join('\n').replace(/^(let|const) /gm, 'var '), ctx);
   /** Log one working set and answer "how did it feel": returns the weight for the next set. */
@@ -45,6 +50,9 @@ function phone(who = {}) {
 }
 
 /* ---------- Review of 347, 29 Dec 2026 ---------- */
+t('Olympic lifts never go up inside a workout, for anyone; on a Beginner Olympic plan the squat still does', () => {
+  for (const planLevel of ['Beginner', 'Advanced']) for (const ex of ['yClean', 'yPowerClean', 'yCleanDeadlift']) assert.equal(phone({ planLevel }).set(ex, 60).offered, false, ex);
+  assert.ok(phone({ planLevel: 'Beginner' }).set('squat', 60).offered); });
 t('a weight planned as a % of the max stays as planned: bench 70 kg in week 1 no longer reaches 82.5, above week 3', () => {
   const who = { pct: 0.75, scheme: { lo: 4, hi: 4, sets: 5 } }, p = phone(who); p.set('benchPress', 80, { reps: 4, target: 4, answer: 'keep' }); p.tomorrow();
   for (let i = 0; i < 3; i++) { const r = p.set('benchPress', 70, { reps: 4, target: 4 }); assert.equal(r.offered, false); near(r.next, 70); }
@@ -52,6 +60,9 @@ t('a weight planned as a % of the max stays as planned: bench 70 kg in week 1 no
 t('with no earlier day there is no % yet, a rep range is not planned by %, and assistance lifts still move', () => {
   assert.ok(phone({ pct: 0.75, scheme: { lo: 4, hi: 4, sets: 5 } }).set('benchPress', 70, { reps: 4, target: 4 }).offered);
   for (const [ex, lo, hi] of [['benchPress', 6, 8], ['lateralRaise', 12, 12]]) { const p = phone({ pct: 0.75, scheme: { lo, hi, sets: 3 } }); p.set(ex, 10, { reps: hi, target: lo, answer: 'keep' }); p.tomorrow(); assert.ok(p.set(ex, 10, { reps: hi, target: lo }).offered, ex); }
+});
+t('a lift on the weekly build-up stays at its planned weight inside a workout, however easy it felt', () => {
+  const p = phone({ wave: { planned: { kg: 85, reps: 5 } } }); for (let i = 0; i < 3; i++) { const r = p.set('benchPress', 85, { reps: 5, target: 5 }); assert.equal(r.offered, false); near(r.next, 85); }
 });
 t("nothing goes up in a sport plan's deload week; its other weeks are unchanged", () => {
   assert.equal(phone({ sport: true, deload: true }).set('squat', 60).offered, false); assert.ok(phone({ sport: true }).set('squat', 60).offered);

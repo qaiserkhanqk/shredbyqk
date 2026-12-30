@@ -1,14 +1,18 @@
+// 29 Dec 2026 (QK): every programme starts on 5 days, Monday to Friday, and can be set to 3 or 4. Weeks written by hand in
+// js/weeks.js come first; the rest are re-packed here.
+//
 // Days a week: the same program at 3 to 6 sessions a week, and QK judging the right number from
 // what the lifter actually does. Pure functions, unit tested.
 //
 // Evidence: with weekly sets equal, training a muscle 1, 2 or 3+ times a week gives about the same growth
 // (Schoenfeld 2019, doi:10.1080/02640414.2018.1555906) and strength (Grgic 2018,
 // doi:10.1007/s40279-018-0872-x); more weekly sets give more growth (Schoenfeld 2017,
-// doi:10.1080/02640414.2016.1210197). So fewer days keep each muscle's weekly sets and pack them into
-// fewer, longer sessions. Limits per session (sets per muscle, minutes) are practical rules, not research
+// doi:10.1080/02640414.2016.1210197). So fewer days keep most of each muscle's weekly sets (KEEP_SETS below) in
+// fewer sessions. Limits per session (sets per muscle, minutes) are practical rules, not research
 // findings: past them QK trims the smallest accessories first and never the main lifts.
 import { liftClass } from './progression.js';
 import { dayMinutes } from './warmup.js';
+import { writtenDays, writtenWeek } from './weeks.js';
 
 /** Programs whose sessions can be re-packed. Circuits, sport, HYROX, plyometric and specialist blocks
  *  keep their own days because moving their pieces would break how they work. */
@@ -20,11 +24,17 @@ export const DAY_CHOICES = [3, 4, 5, 6];
 export const MIN_DAYS = 3, MAX_DAYS = 6;
 /** Full-body circuit programs: every session trains the whole body, so more or fewer days a week simply
  *  rotates the same sessions (QK, 2026-12-13: "I said five days, why did it choose a four-day circuit?"). */
-export const ROTATE = ['shredCircuit', 'anywhereBurn'];
+export const ROTATE = ['shredCircuit', 'anywhereBurn', 'coreControl'];
 export const canRotate = p => !!p && ROTATE.includes(p.id);
-export const canAdapt = p => !!p && (FLEX.includes(p.id) || ROTATE.includes(p.id));
-/** The days a week a program starts on: 5, except beginner programs, which start on their own 3. */
-export const defaultDaysFor = p => (canAdapt(p) && !canRotate(p) && p.level !== 'Beginner' ? 5 : p?.days);
+export const canAdapt = p => !!p && (FLEX.includes(p.id) || ROTATE.includes(p.id) || writtenDays(p.id).length > 0);
+/** The days a week it can be set to, fewest first. */
+export const daysFor = p => (!p ? [] : FLEX.includes(p.id) || canRotate(p) ? DAY_CHOICES : DAY_CHOICES.filter(n => n === p.days || writtenDays(p.id).includes(n)));
+/** The days a week a program starts on: 5, Monday to Friday (QK, 29 Dec 2026; before, beginners started on 3). */
+export const defaultDaysFor = p => (canAdapt(p) ? 5 : p?.days);
+/** Is this program's `n`-day week written by hand? */
+export const isWritten = (p, n) => !!p && n !== p.days && writtenDays(p.id).includes(n);
+/** `n` days if this program has that week, else the nearest one it has (the fewer of two). */
+export const nearestDays = (p, n) => daysFor(p).reduce((a, d) => (Math.abs(d - n) < Math.abs(a - n) ? d : a), daysFor(p)[0] ?? p?.days);
 export const clampDays = n => Math.max(MIN_DAYS, Math.min(MAX_DAYS, Math.round(n) || 5));
 
 const LOWER = ['Quads', 'Hamstrings', 'Glutes', 'Calves', 'Adductors'];
@@ -49,10 +59,19 @@ export function muscleSets(p, lib) {
  * @returns the program with `days: n`, a new `plan`, `adapted: { from, to, cut: [{ id, from, to }] }`;
  *          the program itself when it can't or needn't be adapted.
  */
+/** Fewer days, fewer sets (QK, 29 Dec 2026: "the volume changes accordingly"): the share of a week's sets kept when a program
+ *  drops to 4 or 3 days. Only small exercises lose sets; a muscle keeps 85% of its sets, and 10 a week if it had 10 [J]. */
+export const KEEP_SETS = Object.freeze({ 3: 0.85, 4: 0.92 });
 const MAX_MIN = { 3: 85, 4: 75, 5: 70, 6: 65 }; // longer sessions are normal when training fewer days
 export function adapt(p, n, lib, { maxMinutes = MAX_MIN[n] || 75 } = {}) {
   if (canRotate(p)) return !n || n === p.days ? p : { ...p, days: n, adapted: { from: p.days, to: n, cut: [], rotated: true } };
-  if (!canAdapt(p) || !n || n === p.days || p.plan.length !== p.days) return p;
+  if (!canAdapt(p) || !n) return p;
+  // A week already at `n` days (a month refreshed from a written week) is used as it is.
+  if (n !== p.days && p.plan.length === n && writtenDays(p.id).includes(n)) return { ...p, days: n, adapted: { from: p.days, to: n, cut: [], written: true } };
+  if (n === p.days || p.plan.length !== p.days) return p;
+  const own = writtenWeek(p.id, n, p.plan, p.home || 'gym');
+  if (own) { const { sets, minutes, ...rest } = p; return { ...rest, days: n, plan: own, adapted: { from: p.days, to: n, cut: [], written: true } }; }
+  if (!FLEX.includes(p.id)) return p;
   // Units: a single exercise, or a superset/circuit group that moves as one.
   const units = [];
   p.plan.forEach((d, di) => {
@@ -106,6 +125,16 @@ export function adapt(p, n, lib, { maxMinutes = MAX_MIN[n] || 75 } = {}) {
       for (const u of [...day.units].reverse()) for (const it of u.items) {
         while (over > 0 && !u.main && primary(lib, it[0]) === m && it[1] > 2) { trim(it, it[1] - 1); over--; day.sets[m]--; }
       }
+    }
+  }
+  // Fewer days than the program was built for: a lighter week, not the same week in longer sessions.
+  if (n < p.days && KEEP_SETS[n]) {
+    const all = units.flatMap(u => u.items), total = () => all.reduce((a, it) => a + it[1], 0), aim = total() * KEEP_SETS[n];
+    const floor = m => Math.max(0.85 * (base[m] || 0), Math.min(10, base[m] || 0));
+    while (total() > aim) {
+      const it = units.filter(u => !u.main).flatMap(u => u.items).filter(x => x[1] > 2 && now[primary(lib, x[0])] - 1 >= floor(primary(lib, x[0]))).sort((a, b) => kept(b) - kept(a) || b[1] - a[1])[0];
+      if (!it) break;
+      trim(it, it[1] - 1);
     }
   }
   // Session length: never longer than the longest original session or `maxMinutes`, whichever is more.
@@ -171,9 +200,26 @@ export function judgeDays(log, { current, since, hold = 0, now = Date.now(), nee
   return null;
 }
 
+/** The n of these weekdays with the most rest between them; the earliest week when two are as good (30 Dec 2026: taking the
+ *  first n gave Monday, Tuesday, Wednesday). */
+function spreadOf(have, n, order) {
+  if (have.length <= n || n < 1) return have.slice(0, Math.max(0, n));
+  let best = null, top = -1;
+  const pick = (i, got) => { if (got.length === n) { const o = got.map(order), gap = Math.min(...o.map((x, k) => ((o[(k + 1) % n] - x + 7) % 7) || 7)); if (gap > top) { top = gap; best = got; } return; }
+    for (let k = i; k <= have.length - (n - got.length); k++) pick(k + 1, [...got, have[k]]); };
+  pick(0, []); return best;
+}
+/** A season phase with fewer sessions than the days they chose: use the best-spread of their own days, and give the rest back
+ *  when a fuller phase returns. Days they changed by hand since are theirs. Changes plan in place. */
+export function seasonDays(plan, n) {
+  if (!plan?.days?.length || !(n > 0)) return plan;
+  const own = plan.ownDays?.length && JSON.stringify(plan.days) === JSON.stringify(fitWeekdays(plan.ownDays, plan.days.length)) ? plan.ownDays : plan.days.slice();
+  if (n < own.length) { plan.ownDays = own; plan.days = fitWeekdays(own, n); } else { plan.days = own; delete plan.ownDays; }
+  return plan;
+}
 /** Keep the weekdays someone chose and only add or remove days to reach `n` (Monday-first order). */
 export function fitWeekdays(days, n) {
-  const order = d => (d + 6) % 7, have = [...new Set(days || [])].sort((a, b) => order(a) - order(b)).slice(0, n);
+  const order = d => (d + 6) % 7, have = spreadOf([...new Set(days || [])].sort((a, b) => order(a) - order(b)), n, order);
   const spread = { 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6] }[n] || [1, 2, 3, 4, 5, 6, 0];
   for (const d of [...spread, 1, 2, 3, 4, 5, 6, 0]) if (have.length < n && !have.includes(d)) have.push(d);
   return have.sort((a, b) => order(a) - order(b));

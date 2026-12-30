@@ -299,8 +299,10 @@ export function metabolicHealth(m = {}, ctx = {}) {
   else if ((sys !== null && sys >= 130) || (dia !== null && dia >= 85)) out.bp = { status: 'flagged', by: 'value' };
   else if (sys === null || dia === null) out.bp = { status: 'unknown', by: 'missing' };
   else out.bp = t.bp === false ? { status: 'clear', by: 'value' } : { status: 'unknown', by: 'treatment-unknown' };
+  // After a birth the app does not judge blood pressure (bpSafety below), so the list may not tick it "clear" either (30 Dec 2026).
+  if (m.postpartum && out.bp.by === 'value') out.bp = { status: 'unknown', by: 'after-birth' };
   const k = MET_CRITERIA.filter(c => out[c].status === 'flagged').length, n = MET_CRITERIA.filter(c => out[c].status !== 'unknown').length;
-  const gaps = MET_CRITERIA.filter(c => out[c].status === 'unknown');
+  const gaps = MET_CRITERIA.filter(c => out[c].status === 'unknown' && out[c].by !== 'after-birth'); // nothing to add there
   if (!(m.age >= 18)) return R({ status: 'ineligible', reason: 'adult-only', detail: { criteria: out } });
   if (m.pregnant) return R({ status: 'ineligible', reason: 'pregnancy', detail: { criteria: out } });
   // 28 Dec 2026: a saved result that only waits for the medicine answer is not "no data".

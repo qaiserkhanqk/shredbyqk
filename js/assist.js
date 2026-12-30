@@ -8,6 +8,7 @@
 // Pure: the app passes in a context object; tested by tests/assist.test.mjs.
 
 import { T } from './assist-i18n.js';
+import { quietNow, lifeStage } from './lifestage.js';
 import { holdLine, isUnusual } from './weeknote.js';
 import { noteSafety } from './urgent-note.js';
 import { crisisLine } from './safety.js';
@@ -238,6 +239,12 @@ export function answer(intent, c, L = 'en') {
 const LOSE = ['lose', 'recomp'], GAIN = ['muscle', 'powerbuild', 'strength', 'mass', 'physique', 'glutes', 'homeDb'];
 const kg1 = x => (Math.round(Math.abs(x) * 10) / 10).toString();
 export const SESSION_MILESTONES = [1, 5, 10, 25, 50, 100, 200];
+/** True while her weight should pass without praise: pregnant, after a birth, breastfeeding, or within 12 weeks of a pregnancy
+ *  answer ending, whatever the reason (never asked, never said). [J] */
+export function bodyStage(S, now = Date.now()) {
+  const ls = lifeStage(S || {});
+  return !!(ls.pregnant || ls.postpartum || ls.breastfeeding || quietNow(S, now));
+}
 /** New things to say, each with a key so it's only said once. */
 export function coachNotes(c, said = new Set()) {
   // A note today that sounded unsafe (c.urgent, js/urgent-note.js urgentToday): no celebrations today; they wait.
@@ -246,7 +253,7 @@ export function coachNotes(c, said = new Set()) {
   if (w.length >= 2) {
     const first = w[0].kg, last = w[w.length - 1].kg, d = last - first;
     const dir = LOSE.includes(c.goal) ? -1 : GAIN.includes(c.goal) ? 1 : 0;
-    if (dir && d * dir >= 1) { const step = Math.floor(Math.abs(d)); push(`w-${dir < 0 ? 'down' : 'up'}-${step}`, `${dir < 0 ? 'Down' : 'Up'} ${kg1(d)} kg since you started. That's real progress. Well done!`, 'win'); }
+    if (dir && !c.bodyStage && d * dir >= 1) { const step = Math.floor(Math.abs(d)); push(`w-${dir < 0 ? 'down' : 'up'}-${step}`, `${dir < 0 ? 'Down' : 'Up'} ${kg1(d)} kg since you started. That's real progress. Well done!`, 'win'); }
   }
   if (c.sessionsTotal && SESSION_MILESTONES.includes(c.sessionsTotal)) push(`s-${c.sessionsTotal}`, c.sessionsTotal === 1 ? 'First session done! The hardest one is behind you.' : `${c.sessionsTotal} sessions done. Consistency like this is what changes bodies.`, 'win');
   if (c.week?.goal && c.week.done >= c.week.goal) push(`week-${c.week.key}`, `All ${c.week.goal} sessions done this week. Perfect week!`, 'win');

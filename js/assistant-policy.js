@@ -64,7 +64,7 @@ export function safetyOf(text, { stage = null } = {}) {
   let level = null;
   if (talk?.kind === 'crisis' || note === 'crisis') level = 'crisis';
   else if (talk?.kind === 'maternal' || talk?.kind === 'urgent-body' || note === 'urgent-body') level = 'urgent-body';
-  else if (talk?.kind === 'overwhelmed' || note === 'distress') level = 'distress';
+  else if (['overwhelmed', 'loss', 'aftercare', 'callToday'].includes(talk?.kind) || note === 'distress') level = 'distress';
   else if (talk?.kind === 'pain') level = 'pain';
   return level ? { level, route: ROUTE[level], ...(talk?.kind === 'maternal' && level === 'urgent-body' ? { maternal: true } : {}), ...(level === 'pain' ? { areas: talk.areas, major: !!talk.major } : {}) } : null;
 }

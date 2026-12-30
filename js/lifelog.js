@@ -89,7 +89,7 @@ export function keep(S, { now = Date.now(), names = {}, goal = S.profile?.goal }
   const added = [], have = new Set(L.wins.map(w => w.id));
   const win = (id, at, text, kind) => { if (!have.has(id)) { const w = { id, at, text, kind }; L.wins.push(w); have.add(id); added.push(w); } };
   const sets = (S.sessions || []).filter(real).sort((a, b) => a.at - b.at), dayList = [...new Set(sets.map(s => dk(s.at)))];
-  if (sets.length) win('first', sets[0].at, 'First workout done', 'train');
+  if (sets.length) win('first', sets[0].at, 'First training logged', 'train');
   for (const n of [5, 10, 25, 50, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000]) if (dayList.length >= n) win('w' + n, new Date(dayList[n - 1] + 'T12:00').getTime(), `${n} workouts`, 'train');
   // Personal bests: one per lift per month, at least 2.5% over the one before.
   const best = {};

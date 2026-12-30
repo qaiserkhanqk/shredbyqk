@@ -8,6 +8,7 @@
 //    (progression.js sessionsOf), so appending an old day at the end would make it look like the newest.
 //  • A weight set by hand or by the app (S.prog.override) only gives way to working sets dated after it
 //    (worklog.js overrideHolds), so a back-dated set older than the override changes nothing about today.
+//  • Nothing that plans a weight from earlier days counts a set logged late, after a newer day of the same lift (late, below).
 //  • The programme rotation (S.program.log) is not touched: logging last Friday does not move today's session.
 const pad = n => String(n).padStart(2, '0');
 export const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -33,6 +34,14 @@ export function setTimes(sessions, key, n, now = Date.now()) {
   return Array.from({ length: n }, (_, i) => Math.min(start + i * step, now - 1));
 }
 
+// 29 Dec 2026: late = a later day of this lift was already logged. The weekly build-up (js/loadplan.js) reads every day in
+// order, and the planned % weeks read earlier days too, so without this an old day moved today's weight (85 to 110 kg, or 100 to
+// 32.5 kg). History and graphs still count it.
+// Someone who trains without the phone and enters Monday and Wednesday on Thursday: neither is late, whichever goes in first. Only for
+// the last 7 days [J], so an older heavy day added in the same sitting still never raises today's weight.
+const later = (sessions, set, key, now) => { const catchUp = now - startOf(key) < 8 * 864e5;
+  return (sessions || []).some(x => x && x.ex === set.ex && x.kg > 0 && x.reps && !x.demo && !x.guided && x.type !== 'W' && dayKey(x.at) > key && !(catchUp && x.past && x.loggedAt && dayKey(x.loggedAt) === dayKey(now))); };
+
 /**
  * Sets to save from the sheet's rows: [{ ex, kg, reps }] → [{ at, ex, name, kg?, reps, manual, past, planDay? }].
  * Rows without reps are skipped; a weight of 0 or blank is saved without kg (bodyweight).
@@ -44,6 +53,7 @@ export function buildSets(rows, key, lib, { sessions = [], now = Date.now(), pla
     const s = { at: times[i], ex: r.ex, name: lib[r.ex].name, reps: Math.round(+r.reps), manual: true, past: true };
     if (+r.kg > 0) s.kg = Math.round(+r.kg * 100) / 100;
     if (planDay != null) s.planDay = planDay;
+    s.late = later(sessions, s, key, now); s.loggedAt = now; // false is saved too: without it nobody can tell (progression.js onTime)
     return s;
   });
 }

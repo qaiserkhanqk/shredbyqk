@@ -24,6 +24,8 @@
 //     DELETE for removed sets. It cannot detect conflicts; that needs the migration.
 // Apple Watch sets reach S.sessions after js/workoutsync.js has settled them (its own conflict rules are untouched);
 // here they are ordinary sets, whatever their timestamp.
+import { staysHere } from './mommyplans.js';
+
 
 export const LEDGER_VERSION = 1;
 export const CHUNK = 200;                 // rows per request [J]
@@ -50,8 +52,9 @@ const randomId = () => (globalThis.crypto?.randomUUID?.() || `d${Date.now().toSt
 
 /** Every set this phone holds that belongs on the server, by key: real sets (no demo) and finished classes. */
 export function localSets(S) {
+  // Moves that would point to a pregnancy plan never go to the server or the coach (js/mommyplans.js, 29 Dec 2026).
   const out = new Map();
-  for (const s of S.sessions || []) if (!s.demo && s.ex != null && Number.isFinite(+s.at)) out.set(setKey(s), { set: s, src: s, list: 'sessions' });
+  for (const s of S.sessions || []) if (!s.demo && s.ex != null && Number.isFinite(+s.at) && !staysHere(S, s)) out.set(setKey(s), { set: s, src: s, list: 'sessions' });
   for (const c of S.classes || []) if (c && c.class && Number.isFinite(+c.at)) { const s = classSet(c); out.set(setKey(s), { set: s, src: c, list: 'classes' }); }
   return out;
 }

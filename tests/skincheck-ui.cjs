@@ -56,6 +56,7 @@ const live = p => p.evaluate(() => window.__cam.tracks.filter(t => t.readyState 
     // 1. Skin opens straight on "Scan face"
     await p.evaluate(() => window.__shred.tab('skin')); await p.waitForTimeout(400);
     check('Skin page: first card is "Scan face" with one button and routes to routine and history', await p.evaluate(() => document.querySelector('#skin > .card')?.id === 'skPhotoCheck') && (await p.textContent('#lgSkinCheck')).trim() === 'Scan face' && await p.isVisible('#skPhotoCheck [data-go="skinroutine"]'));
+    check('Skin page: Use and Avoid are one tap away', await p.evaluate(() => { const d = document.querySelector('#skUaFold'), hid = !document.querySelector('#skUse').checkVisibility(); d.querySelector('summary').click(); const seen = document.querySelector('#skUse').checkVisibility(); d.open = false; return hid && seen; }));
     check('Skin page: no saved scan yet says so (no invented result)', /No saved scans yet/.test(await p.textContent('#skLast')));
     check('Skin page: the old "Oil … Breakouts" headings are gone', !/\bOil\b|Breakouts/.test(await p.textContent('#skPhotoCheck')));
     await p.screenshot({ path: path.join(SHOTS, 'skin-390.png') });
@@ -65,7 +66,7 @@ const live = p => p.evaluate(() => window.__cam.tracks.filter(t => t.readyState 
     check('one live instruction at a time, no checklist or "take photo" button', !(await p.$('#scChecks')) && !(await p.$('#scSnap')) && (await p.$$('#scCam [role=status]')).length === 1);
 
     // 2. Three usable frames → result
-    await p.waitForSelector('#scRoutine', { timeout: 30000 });
+    await p.waitForSelector('#scRoutine, #scNext', { timeout: 30000 }); await p.evaluate(() => document.querySelector('[data-sc=skip]')?.click()); // 29 Dec 2026: findings first, then this summary
     check('camera off once the frames are in', await live(p) === 0);
     const res = await p.textContent('#scResult');
     check('result: at most three areas, Save / Scan again / Discard, one button to the routine', (await p.$$('#scSummary .sc-area')).length <= 3 && /Areas to work on|Nothing stood out/.test(res) && await p.isVisible('#scSave') && await p.isVisible('[data-sc=discard]') && await p.isVisible('#scRetake2') && await p.isVisible('#scRoutine'), res.slice(0, 300));
@@ -89,7 +90,7 @@ const live = p => p.evaluate(() => window.__cam.tracks.filter(t => t.readyState 
     check('Discard: nothing saved and the result is gone', (await p.evaluate(() => (window.__shred.S.skinCheck?.checks || []).length)) === 0 && await p.isHidden('#scResult'));
 
     // 4. Retake → Save with the photo kept (a separate choice from camera permission)
-    await p.click('#scStart'); await p.waitForSelector('#scSave', { timeout: 30000 });
+    await p.click('#scStart'); await p.waitForSelector('#scRoutine, #scNext', { timeout: 30000 }); await p.evaluate(() => document.querySelector('[data-sc=skip]')?.click());
     check('opt-out: a retake starts unticked (no photo kept unless you tick it again)', !(await p.isChecked('#scKeepNow')));
     await p.check('#scKeepNow'); await p.click('#scSave'); await p.waitForTimeout(500);
     const saved = await p.evaluate(() => window.__shred.S.skinCheck.checks);
@@ -129,6 +130,7 @@ const live = p => p.evaluate(() => window.__cam.tracks.filter(t => t.readyState 
     await p.evaluate(() => { document.querySelector('#scMore').open = true; });
     // 8. Skin page after a saved scan, and history with delete
     await p.evaluate(() => window.__shred.tab('skin')); await p.waitForTimeout(300);
+    check('the Skin page names the same findings as the scan itself', await p.evaluate(async () => { const M = await import('/js/skinscan.js'), a = M.workAreas(window.__shred.S.skinCheck.checks.at(-1).zones), t = document.querySelector('#skLast').textContent; return a.length ? a.every(x => t.includes(`${x.name}, ${x.where.toLowerCase()}`)) : /Last scan/.test(t); }), await p.textContent('#skLast'));
     check('Skin page shows the last saved scan, dated', /Last scan \d+ \w+:/.test(await p.textContent('#skLast')));
     await p.evaluate(() => window.__shred.tab('skincheck')); await p.waitForTimeout(300);
     check('history lists the saved scan with View and Delete', (await p.$$('#scHistory [data-sc=del]')).length === 1);

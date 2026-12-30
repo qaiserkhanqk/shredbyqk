@@ -434,7 +434,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.$eval('#cyHistory [data-pid] [data-edit=start]', (el, v) => { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }, dayStr(-16)); await p.waitForTimeout(500);
   check('cycle: correcting the latest start updates the estimate', /between 25 and 31 days/.test(await p.textContent('#cyDetail')), await p.textContent('#cyDetail'));
   await tap('#cySettings summary'); await cy('#cySettings [data-cat=energy]', 500);
-  await p.selectOption('#cyLog [data-sym=energy]', 'low'); await cy('[data-act=saveDay]');
+  await p.selectOption('#cyLog [data-sym=energy]', 'low'); await cy('#cyLog > [data-act=saveDay]');
   check('cycle: optional symptom (energy) logged after switching it on', /\(current\)[\s\S]*energy low/.test(await p.textContent('#cyHistory')));
   // 18 Dec 2026, deliberate change: pattern findings now ship on (QK). The safety intent stays: one logged day never produces a finding.
   check('cycle: one logged day gives no symptom-pattern finding', !/You logged (lower|more|less)/.test((await p.textContent('#cycle')) || ''));
@@ -933,7 +933,10 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await ov();
   check('workout length: Today shows how long the workout takes', /About \d+ min/.test(await p.textContent('#planMins')), await p.textContent('#planMins'));
   await p.click('#planTime [data-cap="30"]'); await p.waitForTimeout(200);
-  check('short on time: 30 minutes pairs extras into supersets first, then trims; main lifts kept', /supersets/.test(await p.textContent('#planCut')) && /trimmed from/.test(await p.textContent('#planMins')) && /Main lifts stay/.test(await p.textContent('#planCut')) && /Barbell Bench Press/.test(await p.textContent('#todayList')), await p.textContent('#planCut'));
+  // 30 Dec 2026, deliberate: the line used to say "paired into supersets" and "Main lifts stay" when the pairs had been cut and
+  // the Overhead Press skipped. Now each is said only when true (js/sessioncap.js, tests/short-day.test.mjs).
+  { const cut = await p.textContent('#planCut'), list = await p.textContent('#todayList');
+    check('short on time: 30 minutes trims the day, keeps the first main lift, and says only what is true', /Trimmed: /.test(cut) && /trimmed from/.test(await p.textContent('#planMins')) && /Barbell Bench Press/.test(list) && !/skipped Barbell Bench Press/.test(cut) && !(/skipped Overhead Press/.test(cut) && /Main lifts stay/.test(cut)), cut); }
   await p.click('#planTime [data-cap="30"]'); await p.waitForTimeout(150);
   check("QK's plan: today's lifts are listed with what to do (in the workout overview)", await p.isVisible('#qkPlan') && /Power & Pump · month 1 · week 1 of 4/.test(await p.textContent('#planEyebrow')) && /Barbell Bench Press/.test(await p.textContent('#planRows')), await p.textContent('#qkPlan'));
   await ovClose();
@@ -961,7 +964,7 @@ const REVIEW_SEEN = `(() => { const ws = new Date(); ws.setHours(0, 0, 0, 0); ws
   await p.click('[data-pdays="5"]'); await p.waitForTimeout(150);
   check('days: 5 days gives 5 sessions', (await p.$$('#rsheetBody .prog-day')).length === 5 && /5 days a week/.test(await p.textContent('#rsheetBody .data')));
   await p.click('[data-pdays="3"]'); await p.waitForTimeout(150);
-  check('days: 3 days re-packs into 3 sessions, same weekly sets', (await p.$$('#rsheetBody .prog-day')).length === 3 && /same weekly sets/.test(await p.textContent('#daysWhy')));
+  check('days: 3 days gives 3 sessions, with the sets to suit (29 Dec 2026, QK: fewer days change the volume; was: same weekly sets)', (await p.$$('#rsheetBody .prog-day')).length === 3 && /sets to suit/.test(await p.textContent('#daysWhy')));
   await p.click('[data-progstart=massMonster]'); await p.waitForTimeout(300);
   check('days: started on 3 days', await (async () => { const w = await wk(); return /3 days a week/.test(w.t) && w.n === 3; })());
   await p.evaluate(() => { document.querySelector('#rsheet').hidden = true; }); // the programme sheet stays open after starting; close it before opening the next card

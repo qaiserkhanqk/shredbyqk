@@ -38,7 +38,7 @@ export const ROUTES = Object.freeze({ 'open-training': { go: 'train', action: 's
 const STATE_WORD = Object.freeze({ proposed: 'To do', 'awaiting-input': 'Waiting for you', accepted: 'Chosen', active: 'In progress', completed: 'Done', declined: 'Not today', deferred: 'Later', blocked: 'Held back today', cancelled: 'Cancelled', expired: 'Ended', superseded: 'Replaced' });
 const when = (at, now) => { if (!Number.isFinite(at)) return ''; const m = Math.round((now - at) / 60e3); return m < 2 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
 
-export function whyHTML(w, { now = Date.now(), permission = null, asked = false, changes = [], editing = false, waiting = false, fresh = [] } = {}) {
+export function whyHTML(w, { now = Date.now(), permission = null, asked = false, changes = [], editing = false, waiting = false, fresh = [], privatePages = [] } = {}) {
   if (!w) return '<h2 class="display h2">Why today?</h2><p class="small" style="margin:0">Today\'s plan could not be read. Close and reopen the app.</p>';
   const head = w.restricted ? 'Training is off today' : (w.next?.label || 'Today');
   const tasks = w.tasks.filter(t => !['superseded', 'cancelled'].includes(t.state));
@@ -53,12 +53,15 @@ export function whyHTML(w, { now = Date.now(), permission = null, asked = false,
   const dayText = d => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const upToDate = fresh.length ? `<details id="twFresh"><summary class="small"><b>What's up to date?</b></summary><ul class="small" style="list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px">${fresh.map(r => `<li data-fresh="${r.id}" data-state="${r.state}"><b>${esc(r.name)}</b> <span class="muted">${r.state === 'none' ? 'Nothing yet' : `<span>${r.state === 'today' ? 'Today' : esc(dayText(r.day))}</span>${r.state === 'old' ? ' · <span>Out of date</span>' : ''} · <span>${esc(r.source)}</span>`}</span>${r.add ? ` <button type="button" class="linkbtn" data-tw="add:${r.id}">${esc(r.add.label)}</button>` : ''}</li>`).join('')}</ul></details>` : '';
   const cats = TWC.CATEGORIES.map(c => `<label class="small" style="display:flex;gap:8px;align-items:flex-start;min-height:44px"><input type="checkbox" data-tw-cat="${c.id}" ${permission?.cats?.[c.id] ? 'checked' : ''}><span><b>${esc(c.label)}</b><br><span class="muted">${esc(c.uses)}</span></span></label>`).join('');
+  const results = TWC.RESULT_CATEGORIES.filter(c => privatePages.includes(c.dept) || permission?.results?.[c.dept]), sends = Object.keys(permission?.results || {}).length > 0;
   const consent = editing
     ? `<p class="small" style="margin:0">${esc(TWC.PLAN_CONSENT_TEXT)}</p><div class="stack" role="group" aria-label="What your Twin may use">${cats}</div>
-       <p class="muted small" style="margin:0">Cycle, blood results, Longevity, genes and skin are never used here. They stay on their own screens.</p>
+       ${results.length ? `<p class="small" style="margin:0" id="twResults">${esc(TWC.RESULT_TEXT)}</p><div class="stack" role="group" aria-label="Private pages: one word only">${results.map(c => `<label class="small" style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" data-tw-cat="${c.id}" ${permission?.results?.[c.dept] ? 'checked' : ''}><b>${esc(c.label)}</b></label>`).join('')}</div>` : ''}
+       <p class="muted small" style="margin:0">Details from blood results, Longevity, genes and skin are never used here. They stay on their own screens.</p>
+       <p class="muted small" style="margin:0">Cycle has its own switch, on the Cycle page.</p>
        <div class="btn-row"><button type="button" class="cta" data-tw="consent-save">Save my choice</button><button type="button" class="ghost" data-tw="consent-off">Use none</button></div>`
-    : `<p class="small" style="margin:0">${permission?.on ? `Joined-up planning is on: ${esc(TWC.CATEGORIES.filter(c => permission.cats[c.id]).map(c => c.label).join(', '))}.` : waiting ? 'Joined-up planning is off now. This phone has not been able to store that yet, so the app keeps trying.' : asked ? 'Joined-up planning is off. Your plan, logging and help work as before.' : 'Your Twin can join things up when it plans your day, if you allow it.'}</p>
-       <div class="btn-row"><button type="button" class="linkbtn" data-tw="consent-edit">${permission?.on ? 'Change or turn off' : 'Choose what it may use'}</button></div>`;
+    : `<p class="small" style="margin:0">${permission?.on ? `Joined-up planning is on: ${esc(TWC.CATEGORIES.filter(c => permission.cats[c.id]).map(c => c.label).join(', '))}.` : waiting ? 'Joined-up planning is off now. This phone has not been able to store that yet, so the app keeps trying.' : asked ? 'Joined-up planning is off. Your plan, logging and help work as before.' : 'Your Twin can join things up when it plans your day, if you allow it.'}${sends ? ' Private pages send one word only.' : ''}</p>
+       <div class="btn-row"><button type="button" class="linkbtn" data-tw="consent-edit">${permission?.on || sends ? 'Change or turn off' : 'Choose what it may use'}</button></div>`;
   return `<div id="twWhy" class="stack"><h2 class="display h2">Why today?</h2>
     <p style="margin:0"><b id="twHead">${esc(head)}</b></p>
     <p class="small" style="margin:0" id="twReason">${esc(w.reason || 'It is the next step in your plan.')}</p>
@@ -101,7 +104,7 @@ const view = (editing = false) => {
   const d = X.decision(), w = D.forWhy(d), S = X.S(); stepShown = stepKey(d);
   // forWhy leaves the operation out of each task on purpose; the route is looked up from the decision itself.
   if (w && d) w.tasks = w.tasks.map(t => ({ ...t, op: d.tasks.find(x => x.id === t.id)?.op || null }));
-  return whyHTML(w, { now: Date.now(), permission: TWC.permission(S), asked: TWC.planAsked(S), changes: X.changes?.() || [], editing, waiting: unstored, fresh: freshRows(S, { now: Date.now(), permission: TWC.permission(S) }) });
+  return whyHTML(w, { now: Date.now(), permission: TWC.permission(S), asked: TWC.planAsked(S), changes: X.changes?.() || [], editing, waiting: unstored, fresh: freshRows(S, { now: Date.now(), permission: TWC.permission(S) }), privatePages: X.privatePages?.() || [] });
 };
 export function openWhy() {
   if (!X) return false;
@@ -125,7 +128,7 @@ function onClick(e) {
   if (act === 'consent-edit') return draw(view(true));
   if (act === 'consent-save' || act === 'consent-off') {
     const picked = act === 'consent-off' ? [] : [...document.querySelectorAll('#rsheetBody [data-tw-cat]:checked')].map(x => x.dataset.twCat);
-    const r = TWC.choose(picked, Date.now(), choiceCtx()); unstored = !r.stored && r.off; X.refresh?.();
+    const r = TWC.choose(picked, Date.now(), choiceCtx()); unstored = !r.stored && r.off; X.refresh?.(); X.forget?.(); // what was worked out under the old choice goes at once
     X.toast(r.stored ? (r.missing.length ? 'Your choice changed in another window. Check it below.' : picked.length ? 'Saved. Your Twin uses only what you chose.' : 'Joined-up planning is off. Nothing else changed.')
       : r.off ? ['What you took away is off now.', r.missing.length ? 'Nothing new was turned on.' : '', 'This phone could not store the change, so the app keeps trying.', r.noted ? '' : 'Free some space, then check this choice when you next open the app.'].filter(Boolean).join(' ')
         : picked.length ? 'Not turned on: this phone could not store your choice. Free some space and try again.' : 'Joined-up planning is off. This phone could not store that answer, so you may be asked again.');

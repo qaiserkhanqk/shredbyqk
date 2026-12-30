@@ -192,6 +192,14 @@ const STATE = `(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')
         await home(p); check('I Home card is gone after withdrawal', !(await vis(p, '#stageToday'))); }
       else check('I a withdraw control exists in Me', false);
       await c.close(); }
+    { // J. 29 Dec 2026: a workout plan started from the Home card is no longer offered by that card, without a reload.
+      const E = await require('../tools/simplify/lib.cjs').eightWeeks(); Object.assign(E.profile, { sex: 'female', sexGiven: true, gender: 'woman', age: 31 });
+      const { c, p } = await open(E);
+      await p.evaluate(async () => { const LC = await import('/js/lifestage-card.js'), S = window.__shred.S; LC.applyCard(S, { picks: ['trying'], use: true }, Date.now()); (await import('/js/lifestage-card-ui.js')).renderHome(); });
+      check('J "Trying": the Home card offers the plans', await vis(p, '#stPlans'));
+      if (await p.$('#stPlans')) { await p.evaluate(() => document.querySelector('[data-stplan=see]').click()); await p.waitForTimeout(300); await p.click('#momList [data-prog]'); await p.click('[data-progstart]'); await p.waitForTimeout(500);
+        check('J the plan has started, and the card stops offering it at once', await p.evaluate(() => /^mom-ready/.test(window.__shred.S.program?.id || '') && !document.querySelector('#stPlans') && !!document.querySelector('#stAction')), await p.evaluate(() => window.__shred.S.program)); }
+      await c.close(); }
   } catch (e) { fail++; console.log('STOPPED: ' + (e.stack || e)); }
   check('no page errors', errs.length === 0, errs.slice(0, 4));
   console.log(`female-signup-ui (${ZONE}): ${pass} passed, ${fail} failed`);

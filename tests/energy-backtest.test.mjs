@@ -45,7 +45,7 @@ check('known limit C5: skipped big-eating days still lean the figure low by abou
 const dk = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 function person({ tdee = 2500, eat = 2000, nd = 28, startKg = 85, skip = () => false, kcalOf = null, now = NOW } = {}) {
   const log = [], weights = [];
-  for (let d = nd; d >= 1; d--) { const at = now - d * DAY; if (skip(d, at)) continue; const k = kcalOf ? kcalOf(d, at) : eat; log.push({ at: at + 2 * 3600e3, kcal: k * 0.45 }, { at: at + 8 * 3600e3, kcal: k * 0.55 }); }
+  for (let d = nd; d >= 1; d--) { const at = now - d * DAY; if (skip(d, at)) continue; const k = kcalOf ? kcalOf(d, at) : eat; log.push({ at: at + 2 * 3600e3, kcal: k * 0.45, meal: 'Lunch' }, { at: at + 8 * 3600e3, kcal: k * 0.55, meal: 'Dinner' }); }
   for (let d = nd, i = 0; d >= 0; d--, i++) weights.push({ at: now - d * DAY - 2 * 3600e3, kg: +(startKg + (eat - tdee) * (nd - d) / 7700 + (i % 2 ? 0.1 : -0.1)).toFixed(2) });
   return { log, weights };
 }
@@ -65,7 +65,7 @@ function person({ tdee = 2500, eat = 2000, nd = 28, startKg = 85, skip = () => f
   const days = E.completeDays(p.log, {}, NOW - 29 * DAY, NOW), bal = E.weekBalancedIntake(days, NOW);
   check('every weekday counts once: skipped weekends no longer drag the average down', Math.abs(bal.intake - 2286) < 40 && Math.abs(bal.plain - 2286) > 60, `balanced ${Math.round(bal.intake)} vs plain ${Math.round(bal.plain)} (true 2,286)`); }
 { const p = person({ nd: 28, kcalOf: d => (d === 5 || d === 9 ? 700 : 2000) }), e = E.estimateExpenditure({ ...p, formulaTdee: 2400, now: NOW }), t = E.burnText(e);
-  check('very low days are pointed out, never removed', e.known && e.lowDays.length === 2 && e.days === 28 && /2 days look very low/.test(t.caveat), t.caveat); }
+  check('very low days over two meals are pointed out, never removed', e.known && e.lowDays.length === 2 && e.days === 28 && /2 days look very low/.test(t.caveat), t.caveat); }
 { const e = E.estimateExpenditure({ ...person(), formulaTdee: 2400, now: NOW });
   check('honest name: the check-in sentence and the food screen both say "as your log shows it"', /as your log shows it: if some food goes unlogged, the real figure is higher/.test(E.energyLine(e)) && E.burnText(e).caveat.startsWith(E.AS_LOGGED) && e.basis === 'as-logged');
   check('no banned words in the burn wording', !/accurate|validated|optimal|diagnos|treat|cure/i.test(E.energyLine(e) + E.burnText(e).how + E.burnText(e).caveat)); }

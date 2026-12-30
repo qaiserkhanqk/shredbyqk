@@ -14,9 +14,9 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
 // Fake Supabase: the auth endpoints and the handful of REST calls the app makes, with the same privacy rules.
 const DB = { users: {}, profiles: {}, sessions: [], events: [], checkins: [], messages: [], food_days: [], places: [], chats: [], off: [] };
 const COACH = 'coach-1'; DB.profiles[COACH] = { id: COACH, role: 'coach', name: 'QK', invite_code: 'QKTEST' };
-let tokenN = 0; const tokens = {};
+let tokenN = 0; const tokens = {}, calls = []; // calls: every request the app makes to the server, in order
 function fakeSupabase(route) {
-  const req = route.request(), u = new URL(req.url()), body = req.postData() ? JSON.parse(req.postData()) : null;
+  const req = route.request(), u = new URL(req.url()); if (req.method() !== 'OPTIONS') calls.push({ what: `${req.method()} ${u.pathname}`, asks: [...u.searchParams.keys()].join(), sent: req.postData() || '', as: tokens[(req.headers().authorization || '').replace('Bearer ', '')] || '' }); const body = req.postData() ? JSON.parse(req.postData()) : null;
   const json = (status, data) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: data == null ? '' : JSON.stringify(data) });
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
   const p = u.pathname;
@@ -98,7 +98,14 @@ function fakeSupabase(route) {
   await c.click('#meBtn'); await c.click('#coachLink summary');
   check('client: "Your coach" card appears when the server is set up', await c.isVisible('#clEmail'));
   await c.fill('#clEmail', 'sara@example.com'); await c.click('#clSend'); await c.waitForTimeout(300);
-  await c.fill('#clCode', '123456'); await c.click('#clVerify'); await c.waitForTimeout(300);
+  await c.fill('#clCode', '123456'); await c.click('#clVerify');
+  // 29 Dec 2026, on purpose: since 26 Dec (audit E09) entries from before this visit are asked about before anyone is signed in. Hers are.
+  await c.waitForSelector('#clAsk [data-ask=mine]', { state: 'visible', timeout: 5000 }).catch(() => {}); check('client: asked whether the entries already here are hers', await c.isVisible('#clAsk [data-ask=mine]'));
+  // 29 Dec 2026: while the question is open nothing about her may leave the phone. Two calls are fine: asking for the
+  // code, and reading the restaurant menus shared with everyone (js/sync.js sharedPlaces), unsigned, with nothing sent but a date.
+  const okCall = x => x.what === 'POST /auth/v1/otp' || (x.what === 'GET /rest/v1/shared_places' && !x.sent && !x.as && /^select,order,limit(,updated_at)?$/.test(x.asks));
+  await c.waitForTimeout(2000); check('client: nothing is sent before she answers', calls.length > 0 && calls.every(okCall) && !DB.sessions.length && !DB.events.length && !DB.checkins.length && !DB.food_days.length && !DB.places.length, JSON.stringify(calls));
+  await c.click('#clAsk [data-ask=mine]'); await c.waitForSelector('#clInvite', { state: 'visible', timeout: 5000 }).catch(() => {});
   check('client: email code accepted, asks for the invite code', await c.isVisible('#clInvite'));
   await c.fill('#clInvite', 'nope'); await c.click('#clJoin'); await c.waitForTimeout(300);
   check('client: wrong invite code explained', /didn't match/.test(await c.textContent('#toast')));

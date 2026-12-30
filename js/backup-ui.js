@@ -5,6 +5,7 @@
 //   • A backup that belongs to a different account from the data on this phone is refused: the photo stores, the
 //     Cycle store and the gene note of the person whose phone this is would otherwise sit under another person's
 //     history (js/owner.js: one phone, one owner).
+import { carryPause } from './race-gate.js';
 import { pack, peek, unpack, summary, passwordProblem, WARNING, MAX_TEXT } from './backup-file.js';
 import { dumpPhotos, restorePhotos, photoCount } from './backup-photos.js';
 import { keepRemovals } from './lg-history.js'; // 26 Dec 2026: an old file never brings back a deleted or hidden Longevity result
@@ -88,7 +89,9 @@ export async function restore(file, ctx) {
     $('#bkDoRestore').onclick = async () => {
       if (unnamed(lost, urgentLost(ctx.state(), got.data.state)).length) return confirm(got); // came in while the box was open: named first
       const busy = on => { for (const id of ['#bkDoRestore', '#bkCancel', '#bkKeep']) $(id).disabled = on; $('#bkDoRestore').textContent = on ? 'Restoring…' : 'Restore'; }; busy(true);
+      ctx.owner.keepExit(ctx.state(), got.data.state);
       try { keepRemovals(ctx.state(), got.data.state); } catch (e) { console.warn('restore: removals', e); }
+      try { carryPause(ctx.state(), got.data.state); } catch (e) { console.warn('restore: race pause', e); }
       settleAge(got.data.state.profile, { restored: true }); // 26 Dec 2026 (audit A01): an age with a decimal is not restored; the app asks for it
       if (!ctx.store.save(got.data.state, { replace: true })) { say($, 'Couldn\'t restore: this phone\'s storage may be full. Nothing was changed.', true); ctx.toast?.('Couldn\'t restore: this phone\'s storage may be full. Nothing was changed.'); busy(false); return; }
       // From here nothing may write the old in-memory data back over the backup (same lock as "Delete all my data").

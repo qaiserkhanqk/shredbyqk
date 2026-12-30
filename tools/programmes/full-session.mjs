@@ -13,7 +13,7 @@ const ABS_IDS = [...ABS.map(a => a[0]), 'reverseCrunch', 'hangingRaise', 'abWhee
 
 /** { warmup, lifts, core, stretch, minutes: { lifts, core, stretch, total } } */
 export function fullSession(day, index = 0) {
-  const lifts = day.items, easy = EASY_DAYS.has(day.kind), all = easy ? lifts : withCore(lifts, { dayIndex: index, lib: LIB }), core = all.slice(lifts.length), ids = lifts.map(it => it[0]);
+  const lifts = day.items, easy = EASY_DAYS.has(day.kind), all = easy ? lifts : withCore(lifts, { dayIndex: index, lib: LIB }), core = all.filter(it => !lifts.includes(it)), ids = lifts.map(it => it[0]);
   const warmup = moves(warmupFor(ids, LIB)), stretch = moves(stretchFor(ids, LIB));
   const a = dayMinutes(lifts, warmSets(lifts), LIB), b = dayMinutes(all, warmSets(all), LIB), s = Math.round(stretch.reduce((t, m) => t + m.secs * (MOVES[m.id]?.sides ? 1 : 1), 0) / 60);
   return { warmup, lifts, core, stretch, abs: all.filter(it => ABS_IDS.includes(it[0])).map(it => it[0]), minutes: { lifts: a, core: b - a, stretch: s, total: b + s } };

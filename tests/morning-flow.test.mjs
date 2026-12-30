@@ -40,6 +40,6 @@ ok('the "Not now" mark is a date only, and is registered for erase', O.STORES.ha
 // The Cycle side: today's two fields only, through logDay; nothing leaves the encrypted store.
 const cy = src('js/cycle/ui.js'), mi = cy.slice(cy.indexOf('export async function morningInfo'), cy.indexOf('/** For the skin check'));
 ok('Cycle gives the sheet only today\'s flow and pain', /flow: d\.flow \|\| null/.test(mi) && /pain: painOn \? d\.pain/.test(mi) && !/periods:|days:|s\.days\b(?!\?\.\[today\])/.test(mi.replace('s.days?.[today]', '')));
-ok('it asks nothing without consent, in pregnancy mode, or when the period was left open for 10 days', /M\.hasConsent\(s\)/.test(mi) && /situation\?\.pregnant/.test(mi) && /MORNING_OPEN_DAYS = 10/.test(cy));
+ok('it asks nothing without consent, in pregnancy mode, or when the period was left open for 10 days', /return forOutside\('morningInfo'/.test(mi) /* consent is checked there for every reader: tests/cycle-outside.test.mjs */ && /situation\?\.pregnant/.test(mi) && /MORNING_OPEN_DAYS = 10/.test(cy));
 ok('it saves through logDay for today only', /M\.logDay\(s, t, f, \{ today: t \}\)/.test(mi) && /for \(const k of \['flow', 'pain'\]\)/.test(mi));
 console.log(`\n${fail ? fail + ' FAILED' : 'ALL PASS'} (${pass + fail})`); process.exit(fail ? 1 : 0);

@@ -148,4 +148,49 @@ check('no evidence labels in the text the app shows', !/evidence|Strong evidence
 check('British spelling (moisturise, colour)', !/moisturiz|\bcolor\b/i.test(all.replace(/choose-best-moisturizer/g, '')));
 check('no proprietary skin typing system', !/baumann|fitzpatrick/i.test(all));
 
+// 29 Dec 2026 (found by the Cycle chat): the Skin page suggested retinol to someone trying for a baby, and its summary built
+// a routine from an old "No" after she said she is pregnant on another screen.
+{
+  globalThis.document ??= { addEventListener() {}, querySelector: () => null }; // the screen file listens for broken pictures as it loads
+  const BP = await import('../js/beauty/profile.js'), LS = await import('../js/lifestage.js'), C = await import('../js/skincare.js'), UI = await import('../js/skin-ui.js');
+  const scan = { at: NOW, zones: { forehead: { scores: { texture: 62, oil: 70, redness: 70, pigment: 70, breakouts: 70 } }, cheeks: { scores: { texture: 62, redness: 70 } } } };
+  const who = (stage, saved = 'no') => { const S = { profile: { sex: 'female', age: 32 } }; if (stage) LS.setLifeStage(S.profile, 'card', { [stage]: true }); BP.beauty(S).skin.routine = { answers: { type: 'oily', sensitive: 'no', concerns: ['lines', 'breakouts'], preg: saved, rx: ['none'] } }; return S; };
+  const asks = S => JSON.stringify(UI.useAvoidFor(S, scan).use), avoid = S => UI.useAvoidFor(S, scan).avoid;
+  check('nobody planning: the Skin page may suggest retinol (so the tests below mean something)', /retin/i.test(asks(who(null))) && !avoid(who(null)).some(x => /retin/i.test(x)), asks(who(null)));
+  for (const st of ['trying', 'pregnant', 'breastfeeding']) {
+    const S = who(st);
+    check(`${st}: no retinoid under Use, and it is named under Avoid`, !/retin/i.test(asks(S)) && avoid(S).some(x => /retin/i.test(x)), asks(S) + avoid(S));
+    check(`${st} said on another screen beats an old "No" in the routine`, BP.routineAnswers(S).preg === st && !R.buildRoutine(BP.routineAnswers(S), { now: NOW }).nights.retinoid && who(st).beauty.skin.routine.answers.preg === 'no');
+  }
+  check('trying is never called pregnant', !/pregnan/i.test(JSON.stringify(UI.useAvoidFor(who('trying'), scan))));
+  const Z = await import('../js/skinzones.js');
+  for (const w of [{ pregnant: true }, { planning: true }]) check(`five other warnings never push the retinoid line off (${Object.keys(w)})`, /Retinoids/.test(Z.useAvoid({}, null, { ...w, type: 'oily', sensitive: true }).avoid[0]));
+  // Every screen that asks for suggestions, or builds a routine, goes through the shared answers.
+  const src = f => fs.readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8');
+  const all = fs.readdirSync(new URL('../js/', import.meta.url)).filter(f => /^skin.*\.js$/.test(f)).map(src).join('\n');
+  check('no skin screen calls recommend() without the planning rule', (all.match(/C\.recommend\(/g) || []).length === (all.match(/BP\.forPlanning\(C\.recommend\(/g) || []).length && /BP\.forPlanning\(C\.recommend\(/.test(all));
+  check('no skin screen builds from the saved answers alone', !/buildRoutine\([^)]*\.answers/.test(all) && /routineAnswers\(S\)/.test(src('skin-ui.js')) && /routineAnswers\(X\.S\)/.test(src('skinroutine-ui.js')));
+}
+
+// 29 Dec 2026: PMOS told only in Cycle counts on the Skin screens; a pregnancy ended elsewhere stays ended.
+{
+  const BP = await import('../js/beauty/profile.js'), HP = await import('../js/health-profile.js'), SR = await import('../js/skin-rules.js');
+  const S = { profile: { sex: 'female', age: 30 } };
+  check('nothing declared: no condition', BP.conditions(S).size === 0);
+  check('a condition in the health answers is read', BP.conditions({ profile: { healthFlags: ['pmos'] } }).has('pmos'));
+  if (HP.setCycleConditions) { // comes with the Cycle branch
+    HP.setCycleConditions(['pmos'], () => true);
+    check('PMOS told only in Cycle reaches Skin, and holds what a health answer holds', BP.conditions(S).has('pmos') && [...SR.heldActives(BP.conditions(S), () => false)].join() === [...SR.heldActives(new Set(['pmos']), () => false)].join());
+    check('...and is not saved, nor in the list that is sent', !/pmos/i.test(JSON.stringify(S)) && !HP.healthFlagsOf(S).has('pmos'));
+    HP.setCycleConditions([]);
+  }
+  const src = f => fs.readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8');
+  check('both skin screens read conditions from one place', ['skin-ui.js', 'skinroutine-ui.js'].every(f => /BP\.conditions\(/.test(src(f)) && !/healthFlagsOf/.test(src(f))));
+  const P = { profile: {}, beauty: { skin: { routine: { answers: { type: 'dry', sensitive: 'no', concerns: ['none'], preg: 'pregnant', rx: ['none'] } } } } };
+  const d = BP.routineAnswers(P); let told = BP.followPreg(null, undefined, P); told = BP.followPreg(d, told, P); check('open form: unchanged while nothing changed', d.preg === 'pregnant');
+  d.preg = 'breastfeeding'; told = BP.followPreg(d, told, P); check('open form: her own new choice is kept', d.preg === 'breastfeeding');
+  d.preg = 'pregnant'; P.beauty.skin.routine.answers.preg = 'no'; told = BP.followPreg(d, told, P); check('open form: a pregnancy ended elsewhere is not put back', d.preg === 'no');
+  P.profile.lifeStageFrom = { card: { pregnant: true } }; BP.followPreg(d, told, P); check('open form: a pregnancy told elsewhere is picked up', d.preg === 'pregnant');
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed'); process.exit(fails ? 1 : 0);

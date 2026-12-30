@@ -14,6 +14,7 @@
 //   clean(q, v) / answer(questions, profile, id, v) / toggle(...) / missing(questions, profile) / has(profile, id, opt)
 //                                   generic one-or-many question sets (hair profile: S.beauty.hair.profile)
 import { lifeStage } from '../lifestage.js';
+import * as HP from '../health-profile.js';
 
 export function beauty(S) { const b = (S.beauty ||= {}); b.skin ||= {}; b.hair ||= {}; return b; }
 
@@ -36,6 +37,22 @@ export const isPregnant = S => { const l = lifeStage(S); return l.pregnant || l.
 export const avoidsProducts = S => lifeStage(S).avoidProducts;
 /** The life-stage answer as the routine question's value ('pregnant'|'breastfeeding'|'trying'|null). */
 export function pregAnswer(S) { const l = lifeStage(S); return l.pregnant ? 'pregnant' : l.breastfeeding ? 'breastfeeding' : l.trying ? 'trying' : null; }
+/** Her conditions for the skin checks on this phone, with PMOS and thyroid told only in Cycle (conditionsOf, js/health-profile.js,
+ *  comes with the Cycle branch; until it is joined, the health answers alone). Never for anything sent, shared, saved or printed. */
+export const conditions = S => (HP.conditionsOf || HP.healthFlagsOf)(S);
+/** An open, unsaved answers form follows a pregnancy answer changed on another screen, so saving it never puts the old one back.
+ *  told: what every screen said when the form was last drawn. @returns what they say now, to pass in next time. */
+export function followPreg(draft, told, S) { const now = routineAnswers(S).preg; if (draft && told !== undefined && now !== told.preg) draft.preg = now; return { preg: now }; }
+/** The Skin routine's answers as every screen must read them: her shared skin type filled in, and safety first: pregnant,
+ *  trying or breastfeeding told on any other screen replaces an earlier "No" here, with its own word, so breastfeeding is
+ *  never shown as pregnant. Never build a routine from the saved answers alone (29 Dec 2026). */
+export function routineAnswers(S) {
+  const a = { ...(beauty(S).skin.routine?.answers || {}) }, t = skinType(S);
+  if (!a.type && t.type) a.type = t.type;
+  if (!a.sensitive && t.type) a.sensitive = t.sensitive ? 'yes' : 'no';
+  const other = pregAnswer(S); if (other && (!a.preg || a.preg === 'no')) a.preg = other;
+  return a;
+}
 /**
  * The ingredient suggestions (js/skincare.js recommend) for someone trying for a baby, who is not pregnant or
  * breastfeeding: retinoids left out with a neutral note that never says "pregnant". rec is recommend()'s result.

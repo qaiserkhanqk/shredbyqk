@@ -49,6 +49,6 @@
 - **Birth date entered directly:** within the last 2 years.
 
 ## What is not built
-- **Pregnancy workouts:** fitness is a separate subject.
+- **Pregnancy workouts:** built separately on 29 December 2026, see `docs/pregnancy-training-evidence.md`.
 - **Not included, deliberately:** baby tracking, feeding logs, contraception methods, kick counting (UK guidance advises against formal counting; the advice is "call if movements reduce"), and any risk scores.
 - **Teen-specific pathways:** these depend on the age-range decision.

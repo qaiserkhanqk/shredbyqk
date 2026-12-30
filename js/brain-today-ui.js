@@ -22,7 +22,7 @@ import * as BLU from './bodyload-ui.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let host = null, last = null, lastAt = 0, busy = null, inputs = {}, lastSafety = '';
+let host = null, last = null, lastAt = 0, busy = null, again = null, inputs = {}, lastSafety = '';
 /**
  * Everything a tier-1 safety rule reads from the saved state (15 Dec 2026 audit of v257: telling the app about a
  * pregnancy only saved the setting, so a decision made minutes earlier, possibly a harder session, stayed on screen for
@@ -54,13 +54,15 @@ async function coachRow() {
   try { const r = JSON.parse(localStorage.getItem('qk_coach_brain') || 'null')?.['this-phone']; return r ? { locks: r.locks, report_line: r.report_line, at: r.at } : null; } catch { return null; }
 }
 /** Today's decision, recomputed at most every 10 minutes (or when asked). */
-export async function refresh({ force = false } = {}) {
+let coachAt = 0, coachFor = ''; // the coach's row is asked for at most every 10 minutes when a save sets off the refresh (quick)
+export async function refresh({ force = false, quick = false } = {}) {
   if (!host) return null;
-  if (busy) return busy;
+  if (busy) return force ? (again ||= busy.catch(() => {}).then(() => { again = null; return refresh({ force: true, quick }); })) : busy; // 29 Dec 2026: a change made while a decision is being worked out gets its own one
   if (!force && last && Date.now() - lastAt < 10 * 60e3 && last.day === dayKey(Date.now()) && safetyKey(S()) === lastSafety) return last;
   busy = (async () => {
     const s = S(), cycleOn = !!host.cycleOn?.();
-    try { const row = await coachRow(); if (row) BT.applyCoach(s, row); } catch { /* keep the last one */ }
+    const who = (() => { try { const c = host.cloud?.(); return c?.signedIn ? String(c.user?.id || c.uid || 'in') : ''; } catch { return ''; } })();
+    if (!quick || who !== coachFor || Date.now() - coachAt > 10 * 60e3) { try { const row = await coachRow(); coachAt = Date.now(); coachFor = who; if (row) BT.applyCoach(s, row); } catch { /* keep the last one */ } }
     inputs = { bloods: await BS.readBloods(s), cycle: cycleOn ? await BS.readCycle(s) : null, dna: await BS.readDna(s), rehabArea: host.rehabArea?.() || null, tempC: host.tempC?.() };
     const before = JSON.stringify(BT.planAdjust(last));
     last = BT.decideToday(s, inputs); lastAt = Date.now(); lastSafety = safetyKey(s);

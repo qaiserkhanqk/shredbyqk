@@ -164,7 +164,8 @@ const homeLook = p => p.evaluate(vis => {
       const open = await p.evaluate(() => { const t = document.querySelector('#wlList .wl-row[aria-current=step] [data-wltick]'), nav = document.querySelector('.tabs nav').getBoundingClientRect().top; const r = t?.getBoundingClientRect(); return { on: document.querySelector('.screen.on')?.id, bottom: r ? Math.round(r.bottom) : null, nav: Math.round(nav) }; });
       check(`D1 Home → first set: ${taps} taps, the workout list opens`, open.on === 'workout' && taps <= 2, JSON.stringify(open));
       check('D2 the first set\'s Log button is on screen when the list opens, no scrolling', open.bottom != null && open.bottom <= open.nav, JSON.stringify(open));
-      const k = await p.$eval('#wlList .wl-row[data-wln="1"]', el => el.dataset.wlk);
+      // 29 Dec 2026: the day now opens with McGill's Big 3 (two sets, no weight), so this follows the first weighted lift with three sets.
+      const k = await p.evaluate(() => [...document.querySelectorAll('#wlList .wl-row[data-wln="3"]')].find(r => r.querySelector('[data-wlf="kg"]')).dataset.wlk);
       const sets = async () => (await J.state(p)).sessions.filter(s => s.ex === k && !s.demo);
       // Rapid double tap on set 1 (Playwright dblclick: two clicks a few ms apart).
       await p.dblclick(`#wlList .wl-row[data-wlk="${k}"][data-wln="1"] [data-wltick]`); await p.waitForTimeout(600);
@@ -181,16 +182,19 @@ const homeLook = p => p.evaluate(vis => {
         if (await p.isVisible('#wlList [data-wlfeel="2"]').catch(() => false)) { await p.click('#wlList [data-wlfeel="2"]'); await p.waitForTimeout(400); }
         check(`D4 two quick taps on set ${n} save exactly one set (not logged and undone)`, (await sets()).length === n, `${(await sets()).length} sets; toast: ${await p.textContent('#toast')}`);
       }
+      // Rest timer: showing after a logged set. 31 Dec 2026: read here, before the undo below, because undoing a set now ends
+      // the rest that set started (js/app.js, user test fix a910dcb7); that is checked as D5b.
+      const restOn = await p.isVisible('#wlRest');
       // A deliberate tap later still undoes (the Undo is not lost).
       await p.waitForTimeout(800);
       await p.click(`#wlList .wl-row[data-wlk="${k}"][data-wln="3"] [data-wltick]`); await p.waitForTimeout(500);
       check('D5 a later, deliberate tap on a logged set still undoes it', (await sets()).length === 2, (await sets()).length);
+      check('D5b undoing a set ends the rest it started', !(await p.isVisible('#wlRest')));
       // One-tap correction of a just-logged set: its reps box is the same row.
       const reps = `#wlList .wl-row[data-wlk="${k}"][data-wln="2"] [data-wlf="reps"]`;
       await p.fill(reps, '7'); await p.$eval(reps, el => el.dispatchEvent(new Event('change', { bubbles: true }))); await p.waitForTimeout(300);
       check('D6 correcting a logged set\'s reps in place updates the saved set', (await sets()).some(s => s.reps === 7) && (await sets()).length === 2, JSON.stringify((await sets()).map(s => s.reps)));
       // Rest timer keeps time while the app is in the background.
-      const restOn = await p.isVisible('#wlRest');
       // Relaunch with every remote request failing.
       await c.route(/supabase\.co|googleapis|anthropic|openai/, r => r.abort());
       await p.reload(); await p.waitForTimeout(1300);

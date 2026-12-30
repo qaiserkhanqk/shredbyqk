@@ -21,6 +21,10 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { launch, finishSignUp, chosen } = require('./browser.cjs');
 const { signUp } = require('./lib/signup.cjs');
 const J = require('./lib/journeys.cjs');
+// 29 Dec 2026, deliberate: recorded again. 347 (f013bf14) gave the old recording exactly, so every difference came from the training plans QK
+// asked for, and each word that differed was read first: five training days instead of three (rest days now planned, "0/5", a 1-of-5
+// Workout score, a planned Tuesday not done ends "Plan kept"), McGill's Big 3 first ("Core" after the first set), and 3 to 4 minutes
+// less because slow held reps keep their planned 6 instead of 12-20 (js/reprange.js HELD_REPS). Nothing in the sign-up, tabs or controls.
 const DIR = path.join(J.ROOT, 'docs', 'community', 'baseline'), WRITE = process.env.CLUB_BASELINE === 'write', SHOTS = !!process.env.CLUB_SHOTS;
 const NOW = +new Date('2026-12-16T14:00:00+04:00');
 let fails = 0; const check = (n, ok, d = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + String(d).slice(0, 600) : ''}`); if (!ok) fails++; };

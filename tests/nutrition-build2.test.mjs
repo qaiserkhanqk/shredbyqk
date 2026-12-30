@@ -92,7 +92,7 @@ const strip = p => JSON.stringify(p, (k, v) => (k === 'at' ? 0 : v));
 
 /* ---------- the weekly check-in: one line, the holds, a missed week ---------- */
 const D = (kind, kg) => ({ kind, change: kg == null ? null : { kg, days: 14 }, title: 't', message: 'm', choices: [] });
-check('the reason line: trend and logged days, in one sentence', AR.reasonLine(D('stalled', -0.1), { loggedDays: 9 }) === 'Why: your 14-day weight trend is down 0.1 kg, with 9 of the last 14 days logged.', AR.reasonLine(D('stalled', -0.1), { loggedDays: 9 }));
+check('the reason line: trend and logged days, in one sentence', AR.reasonLine(D('stalled', -0.1), { loggedDays: 9 }) === 'Why: your 14-day weight trend is down 0.1 kg, with 9 of 14 days fully logged.', AR.reasonLine(D('stalled', -0.1), { loggedDays: 9 }));
 check('…a flat fortnight reads "steady"; the burn estimate is named when it was used', /trend is steady/.test(AR.reasonLine(D('progress', 0.02))) && /and your burn estimate\.$/.test(AR.reasonLine(D('progress', -0.6), { usedBurn: true })));
 { const kinds = ['more', 'settle', 'check', 'unusual', 'ramadan', 'cycle', 'rough-week', 'strength-drop', 'over-target', 'under-target', 'stalled', 'gaining', 'fast', 'progress', 'slow', 'steady', 'drift-up', 'drift-down', 'stepup', 'stepup-hold', 'stepup-done', 'goal-reached', 'gain-review'];
   const lines = kinds.map(k => AR.reasonLine(D(k, -0.3), { loggedDays: 8, usedBurn: true }));

@@ -132,6 +132,9 @@ export function planLevelFor(goal, { trainingAge = null, runs = 3, weeklyKm = nu
  */
 export const halfFirst = (goal, { weeklyKm = null, longest30Km = null, days = 4 } = {}) => goal === 'marathon' && !!R.plan('marathon', { level: 'beginner', days: Math.max(3, days || 4), weeklyKm, longest30Km }).shortLong;
 export const HALF_FIRST_WHY = 'Your longest run cannot safely get long enough for a marathon yet.';
+/** The Running page's own level choice held to the same 60 km a week as sign-up (QK's rule, 29 Dec 2026): 'intermediate' when the advanced one was picked without it. */
+export const marathonLevel = (level, { weeklyKm = null, days = null } = {}) => (level === 'advanced' && planLevelFor('marathon', { trainingAge: 'advanced', runs: days || 5, weeklyKm: weeklyKm || 0 }) !== 'advanced' ? 'intermediate' : level);
+export const ADVANCED_LOW = 'The advanced plan needs 60 km a week.';
 export const HALF_FIRST_LINE = 'Half marathon first: a marathon needs longer runs. Already run a lot? Pick Marathon on the Running page.';
 const BIG3_LINE = " Then McGill's Big Three on a mat: curl-up 2 × 6 slow holds, side plank 2 × 20 s each side, bird dog 2 × 6 each side.";
 /** Core work after up to two easy runs a week, away from the long and hard runs, which stay fresh. Left out for anyone

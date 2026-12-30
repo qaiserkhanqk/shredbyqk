@@ -11,6 +11,7 @@ import { targets, dietGoal, effectiveGoal, ingredientsOf, GROUP_OF, MILK_EQ, DIS
 import { avgSteps, activityFromSteps } from './activity.js';
 import { eatenEntries, classifyDay, summarize, marked } from './fooddays.js';
 import { sessionDays } from './evidence.js';
+import { maternalStage } from './nutrition-targets.js';
 
 const DAY = 864e5;
 const FRIED_FAST = /zinger|chicken_burger|fried_chicken|broast|nuggets|fries|bun_kebab|anda_shami|samosa_chaat|gol_gappay/;
@@ -80,6 +81,7 @@ export function weekReport(o) {
   // A day counts once it looks fully logged; half-logged days would make every average look low.
   // Two or more meals logged counts even when the total is low, so real under-eating still shows up.
   const target = t ? t.kcal : 2000;
+  const plan = t ? t.kcal + (Number.isFinite(+o.pastShift) ? +o.pastShift : 0) : 0; // what this week's days really had as their target, on average (js/food-target.js)
   // Days the client marked "I didn't log everything" never count: a half-logged day isn't a low-calorie day.
   // 19 Dec 2026 (Phase 5): the one shared rule, js/fooddays.js (same [J] 45% / 2 meals and 25% thresholds as before).
   const cls = Object.fromEntries(keys.map(k => [k, classifyDay(byDay[k], { marked: marked(o.incomplete, k), target })]));
@@ -127,8 +129,8 @@ export function weekReport(o) {
   if (A.dairy >= 400) W.push('Plenty of dahi and milk: good for your bones.');
   if (week.fishDays >= 1) W.push('Fish this week: great for your heart and joints.');
   if (waterAvg && waterOk >= 4) W.push(`You reached your water goal on ${waterOk} days.`);
-  if (!nc && t && !t.trackOnly && Math.abs(A.kcal - t.kcal) <= t.kcal * 0.1) W.push(`Your calories averaged ${fmt(A.kcal)} a day, within 10% of your target.`);
-  if (trend && goalMovesRight(goal, trend.perWeek)) W.push(trendWin(goal, trend.perWeek));
+  if (!nc && t && !t.trackOnly && Math.abs(A.kcal - plan) <= plan * 0.1) W.push(`Your calories averaged ${fmt(A.kcal)} a day, within 10% of your target.`);
+  if (trend && !maternalStage(p) /* in pregnancy, breastfeeding and after a birth weight is no win or miss */ && goalMovesRight(goal, trend.perWeek)) W.push(trendWin(goal, trend.perWeek));
   if (steps >= 8000) W.push(`About ${fmt(steps)} steps a day. Moving between workouts is what keeps fat loss easy.`);
   if (!W.length) W.push(n >= 3 ? `You logged ${n} days. Starting is the hardest part, and you've started.` : 'You started. That\'s the hardest part.');
   report.wins = W.slice(0, 3);
@@ -145,11 +147,11 @@ export function weekReport(o) {
   if (waterAvg !== null && waterAvg < report.water.goal * 0.75) F.push({ id: 'water', score: 7, title: 'Drink a little more water',
     why: `You averaged ${fmtL(waterAvg)} a day; about ${fmtL(report.water.goal)} suits your weight, plus half a litre on training days. Even mild dehydration makes workouts feel harder.`,
     tip: 'Keep a bottle where you can see it, have a glass with every meal, and one before and after training.' });
-  if (t && !t.trackOnly && goal === 'lose' && !o.rehab && A.kcal > t.kcal * 1.1) F.push({ id: 'kcal-high', score: 7, title: 'One easy swap a day',
-    why: `${nc ? 'Your days ran above your plan this week' : `Your days averaged ${fmt(A.kcal)} kcal against ${fmt(t.kcal)}`}. No need to cut foods you love; cooking with a little less oil is often an easy place to start.`,
+  if (t && !t.trackOnly && goal === 'lose' && !o.rehab && A.kcal > plan * 1.1) F.push({ id: 'kcal-high', score: 7, title: 'One easy swap a day',
+    why: `${nc ? 'Your days ran above your plan this week' : `Your days averaged ${fmt(A.kcal)} kcal against ${fmt(plan)}`}. No need to cut foods you love; cooking with a little less oil is often an easy place to start.`,
     tip: A.outShare > 0.35 ? 'When eating out, pick tikka, boti or tandoori over karahi, or ask for less oil.' + (nc ? '' : ' That alone can save 150–250 kcal a meal.') : 'At home, measure the oil with a spoon instead of pouring, and skim the tarri off the top of the salan.' });
-  if (t && !t.trackOnly && (goal !== 'lose' || o.rehab) && A.kcal < t.kcal * 0.75) F.push({ id: 'kcal-low', score: o.rehab ? 9 : 7, title: 'Eat enough to recover',
-    why: `${nc ? 'You ate less than your plan this week' : `You averaged ${fmt(A.kcal)} kcal against ${fmt(t.kcal)}`}. ${o.rehab ? 'Healing tissue needs energy; this isn\'t the time to under-eat.' : 'Eating below plan can slow muscle gain and make training feel harder.'}`,
+  if (t && !t.trackOnly && (goal !== 'lose' || o.rehab) && A.kcal < plan * 0.75) F.push({ id: 'kcal-low', score: o.rehab ? 9 : 7, title: 'Eat enough to recover',
+    why: `${nc ? 'You ate less than your plan this week' : `You averaged ${fmt(A.kcal)} kcal against ${fmt(plan)}`}. ${o.rehab ? 'Healing tissue needs energy; this isn\'t the time to under-eat.' : 'Eating below plan can slow muscle gain and make training feel harder.'}`,
     tip: 'Add a snack you enjoy: a banana with peanut butter, a glass of milk, a handful of nuts, or an extra roti at lunch.' });
   if (steps !== null && steps < 5000 && !o.noSteps /* the activity gate sets no step challenge (twin brief 10) */) F.push({ id: 'walk', score: goal === 'lose' ? 7 : 5, title: 'A 15-minute walk after your biggest meal',
     why: `You averaged about ${fmt(steps)} steps a day. A short walk after eating lowers the blood-sugar rise from roti and rice, and adds 1,500–2,000 steps.`,

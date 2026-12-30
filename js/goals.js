@@ -3,6 +3,7 @@ import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 
 import { painAreas } from './train-guard.js';
 import { returnHold, gateOf } from './motivate.js';
 import { safetyHold } from './activity-gate.js';
+import { rehabOn, rehabClosed } from './evidence.js';
 import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 // More than one goal. A client has one MAIN goal (it picks the training programme and the food target, as before) and
 // up to three things they are "also working on". Each extra goal adds one small thing to do today and says how it
@@ -36,7 +37,7 @@ export const toggle = (also = [], id, main = '') => clean(also.includes(id) ? al
 function doneToday(id, S, now) {
   const today = dayOf(now), on = list => (list || []).some(x => x && x.at && dayOf(x.at) === today);
   if (id === 'mind') return on((S.calm || []).filter(c => !c?.aborted)) || /* a stopped timer is not a tick (17 Dec 2026) */ (S.reflect?.gratitude || []).some(g => g.day === localDay(now) || (g.at && dayOf(g.at) === today));
-  if (id === 'rehab') return on(S.rehab?.active?.sessions) || on(S.rehab?.active?.log);
+  if (id === 'rehab') return rehabOn(S, localDay(now), { now }) === 'completed'; // 29 Dec 2026: it read two lists no programme has, so it never ticked
   if (id === 'brain') return on(realGames(S.brain?.games)) || on(S.brain?.drills);
   if (id === 'fitness') return on(S.classes) || on(S.run?.log) || on((S.sessions || []).filter(x => !x.demo));
   if (id === 'lose') return eatenEntries(S.food?.log, now).filter(x => dayOf(x.at) === today).length >= 3;
@@ -79,7 +80,7 @@ function waits(S, now) {
   return id => (off && MOVES.includes(id)) || (!!stop && id === 'rehab');
 }
 export function plan(profile = {}, S = {}, now = Date.now()) {
-  const also = clean(profile.also || [], profile.goal), wait = also.some(id => id === 'rehab' || MOVES.includes(id)) ? waits(S, now) : () => false, today = also.filter(id => !wait(id) || doneToday(id, S, now)).map(id => (id === 'brain' && S.prefs?.noGamesBeforeWork && beforeWork(S, now) && !doneToday(id, S, now)
+  const also = clean(profile.also || [], profile.goal), wait = also.some(id => id === 'rehab' || MOVES.includes(id)) ? waits(S, now) : () => false, closed = id => id === 'rehab' && !doneToday(id, S, now) && rehabClosed(S, localDay(now), { now }) /* stopped and checked in: neither ticked nor offered */, today = also.filter(id => !closed(id) && (!wait(id) || doneToday(id, S, now))).map(id => (id === 'brain' && S.prefs?.noGamesBeforeWork && beforeWork(S, now) && !doneToday(id, S, now)
     ? { id, title: BY[id].title, sub: `Not before work, as you asked. It comes back after ${workStart(S)}; games are still on Mind if you want one now.`, go: null, tab: null, done: false, deferred: true, fit: fit(profile.goal, id, profile, S) }
     : { id, title: BY[id].title, sub: BY[id].sub, go: BY[id].go, tab: BY[id].tab || null, done: doneToday(id, S, now), fit: fit(profile.goal, id, profile, S) }));
   return { also: also.map(id => ({ id, label: BY[id].label })), today, left: today.filter(t => !t.done).length };

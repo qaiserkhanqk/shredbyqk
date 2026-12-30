@@ -345,7 +345,7 @@ export const DISHES = [
   D('chicken_handi', 'Chicken handi', 'handi chicken makhni handi', 'curry', 'katori', 240, ['chicken', 120], [['dahi', 48], ['cream', 18], ['onion', 36], ['tomato', 48], ['spices', 7]], F('oil', 18, 30, 38)),
   D('chicken_qorma', 'Chicken qorma', 'korma chicken qorma قورمہ', 'curry', 'katori', 240, ['chicken', 140], [['dahi', 55], ['onion', 50], ['spices', 7]], F('oil', 24, 38, 46)), // 26 Dec 2026: Khan 2019, doi 10.23751/pn.v21i2.6928: 194 kcal per 100 g; CoFID (UK) 19-565: 14.6 g protein. More chicken and oil (was 120 g and 21 g); the Indian recipe table INDB gives 148 kcal, so the oil stays at the low end
   D('chicken_jalfrezi', 'Chicken jalfrezi', 'jalfrezi', 'curry', 'katori', 240, ['chicken', 110], [['capsicum', 44], ['onion', 44], ['tomato', 55], ['spices', 7]], F('oil', 20, 30, 36)),
-  D('chicken_salan', 'Chicken salan (shorba)', 'chicken curry shorba wala salan murgh', 'curry', 'katori', 240, ['chicken', 122], [['onion', 33], ['tomato', 44], ['spices', 7]], F('oil', 18, 28, 34)), // 26 Dec 2026: CoFID (UK) 19-322, chicken curry, 50 samples: 145 kcal, 11.7 g per 100 g. More chicken (was 100 g)
+  D('chicken_salan', 'Chicken salan (shorba)', 'chicken curry chicken breast curry shorba wala salan murgh', 'curry', 'katori', 240, ['chicken', 122], [['onion', 33], ['tomato', 44], ['spices', 7]], F('oil', 18, 28, 34)), // 26 Dec 2026: CoFID (UK) 19-322, chicken curry, 50 samples: 145 kcal, 11.7 g per 100 g. More chicken (was 100 g)
   D('butter_chicken', 'Butter chicken', 'murgh makhani chicken tikka masala makhni makhni chicken handi makhni desi chicken butter chicken handi', 'curry', 'katori', 240, ['chicken', 115], [['tomato', 90], ['cream', 23], ['spices', 7]], F('butter', 16, 26, 32)),
   D('mutton_karahi', 'Mutton karahi', 'gosht karahi goat karahi dumba karahi ilyas dumba karahi gosht karahi lahori charsi karahi shinwari karahi landi kotal karahi peshawari karahi karhi ghost balti ghost lamb karahi tikka karahi', 'curry', 'katori', 240, ['mutton', 130], [['tomato', 95], ['spices', 10]], F('oil', 41, 50, 58)), // 26 Dec 2026: Khan 2019, doi 10.23751/pn.v21i2.6928: 242 kcal per 100 g. More oil (home was 32 g, a midpoint to UK recipes that have no mutton karahi). Mutton fat itself is unchanged: owner's decision
   D('mutton_qorma', 'Mutton qorma', 'korma gosht qorma mutton korma', 'curry', 'katori', 240, ['mutton', 120], [['dahi', 55], ['onion', 50], ['spices', 7]], F('ghee', 24, 37, 46)), // KHAN 2019 korma 194 kcal/100 g
@@ -462,6 +462,10 @@ export const DISHES = [
   D('egg_fried_rice', 'Egg fried rice', 'egg fried rice chinese rice', 'fastfood', 'plate', 300, ['egg', 50], [['rice', 80], ['mixedVeg', 60], ['ketchup', 5]], F('oil', 10, 16, 20)),
   D('chow_mein', 'Chicken chow mein', 'chow mein chowmein noodles chinese', 'fastfood', 'plate', 350, ['chicken', 70], [['pasta', 80], ['mixedVeg', 80], ['ketchup', 10]], F('oil', 10, 16, 20)),
   D('cheesy_pizza_slice', 'Pizza slice (Pakistani, extra cheese)', 'pakistani pizza crown crust stuffed crust kabab crust cheesy', 'fastfood', 'slice', 130, ['chicken', 25], [['maida', 42], ['mozzarella', 35], ['mayo', 6], ['capsicum', 8]], F('oil', 5, 6, 7)),
+  // 30 Dec 2026: "500g chicken breast" was logged as chicken tikka, and "diet coke" as a full-sugar cola. 200 g raw gives
+  // about 150 g cooked (USDA cooking yield for chicken breast, about 75%).
+  D('chicken_breast_plain', 'Chicken breast, cooked plain', 'plain chicken breast grilled chicken breast boiled chicken breast baked chicken breast cooked chicken breast chicken fillet', 'bbq', 'piece', 150, ['chickenBreast', 200], [['spices', 1]], F('oil', 1, 5, 8)),
+  D('diet_cola', 'Diet / zero-sugar soft drink (can)', 'diet coke coke zero diet cola zero cola pepsi max diet pepsi pepsi zero 7up zero sprite zero zero sugar coke sugar free coke sugar free cola diet drink zero drink', 'drink', 'can', 330, null, [], NOFAT),
   D('cola', 'Cola / soft drink (can)', 'pepsi coke 7up sprite soft drink', 'drink', 'can', 345, null, [['sugar', 36]], NOFAT),
   D('milkshake', 'Milkshake', 'shake mango shake', 'drink', 'glass', 300, null, [['milk', 250], ['sugar', 25], ['cream', 20]], NOFAT),
 
@@ -1273,7 +1277,7 @@ fam('Mutton and beef', ['mutton_karahi', 'mutton_qorma', 'aloo_gosht', 'palak_go
 fam('Kebab', ['seekh_kebab', 'chapli_kebab', 'shami_kebab', 'reshmi_kebab', 'gola_kebab', 'behari_boti']);
 fam('Namak mandi', ['lamb_tikka', 'lamb_sajji', 'mutton_chops', 'mutton_rosh', 'batair', 'namkeen_gosht', 'lamb_sajji_kg']);
 fam('Fried snacks', ['samosa', 'keema_samosa', 'kachori', 'aloo_tikki', 'pakora']);
-fam('Chicken tikka', ['chicken_tikka', 'chicken_tikka_chest', 'chicken_boti', 'malai_boti']);
+fam('Chicken tikka', ['chicken_breast_plain', 'chicken_tikka', 'chicken_tikka_chest', 'chicken_boti', 'malai_boti']);
 fam('Pizza', ['pizza_slice', 'cheesy_pizza_slice']);
 fam('Pasta', ['creamy_pasta', 'spaghetti_bolognese', 'pasta_arrabbiata', 'mac_and_cheese', 'lasagna', 'chicken_parmesan']);
 fam('Asian (café)', ['chow_mein', 'chilli_chicken', 'ramen', 'pad_thai', 'teriyaki_chicken_rice', 'thai_green_curry', 'dumplings', 'sushi_roll', 'poke_bowl', 'bao', 'prawn_tempura']);
@@ -1294,7 +1298,7 @@ fam('Arabic grill', ['shish_tawook', 'mixed_grill', 'koobideh_kebab', 'joojeh_ke
 fam('Manakish', ['manakish_zaatar', 'manakish_cheese', 'manakish_meat', 'pide']);
 fam('Mezze', ['hummus', 'mutabbal', 'labneh', 'foul_medames', 'fattoush', 'tabbouleh', 'falafel', 'mezze_platter']);
 fam('Coffee', ['latte', 'cappuccino', 'flat_white', 'spanish_latte', 'iced_latte', 'caramel_macchiato', 'frappuccino', 'iced_capp', 'coffee_cream_sugar', 'americano', 'espresso', 'mocha', 'hot_chocolate', 'matcha_latte', 'cold_brew', 'cortado', 'pour_over', 'iced_matcha', 'matcha_frappe']);
-fam('Lassi and drinks', ['chai', 'chai_no_sugar', 'karak_chai', 'sugarcane_juice', 'sweet_lassi', 'salted_lassi', 'milkshake', 'smoothie', 'mint_lemonade', 'bubble_tea', 'iced_tea', 'cola', 'mango_lassi', 'kashmiri_chai', 'mocktail', 'bubble_tea_large']);
+fam('Lassi and drinks', ['chai', 'chai_no_sugar', 'karak_chai', 'sugarcane_juice', 'sweet_lassi', 'salted_lassi', 'milkshake', 'smoothie', 'mint_lemonade', 'bubble_tea', 'iced_tea', 'cola', 'diet_cola', 'mango_lassi', 'kashmiri_chai', 'mocktail', 'bubble_tea_large']);
 fam('Japanese', ['sashimi', 'nigiri', 'sushi_platter', 'udon', 'yakitori']);
 fam('Chinese and Thai', ['peking_duck', 'mapo_tofu', 'hotpot', 'khao_suey']);
 fam('Tawa offal', ['magaz_masala', 'brain_fry', 'gurda_kapura', 'takatak', 'testi_kebab']);
@@ -1586,7 +1590,13 @@ export const LOOSE_UNDER = 3; // fewer strict results than this, and the looser 
  * (js/foodrank.js rewrites), a spelling fix, then fewer words. A word the list does not know at all ("nan", an Urdu
  * word) is read the other way first, so "nan" shows naan above nankhatai. 14 Dec 2026 5/5 work (food).
  */
-export function search(q, limit = 30) {
+/** "coke light", "no sugar pepsi", "sprite sugar free": the words for a diet drink, so none is read as the sugary one. */
+const FIZZY = '(?:coca ?cola|coke|cola|pepsi|sprite|7 ?up|fanta|mirinda|mountain dew|soft drink|cold drink|fizzy drink)', NO_SUGAR = '(?:no sugar|zero sugar|sugar[ -]?free|sugarless|without sugar|light|lite)';
+const DIET_AFTER = new RegExp(`\\b${FIZZY}\\s+${NO_SUGAR}\\b`, 'gi'), DIET_BEFORE = new RegExp(`\\b${NO_SUGAR}\\s+${FIZZY}\\b`, 'gi');
+export const dietWords = t => String(t || '').replace(DIET_AFTER, 'diet coke').replace(DIET_BEFORE, 'diet coke');
+// A search for a diet drink never offers the sugary one beside it (30 Dec 2026).
+export function search(q, limit = 30) { const r = searchAll(dietWords(q), limit); return r[0]?.ref?.id === 'diet_cola' ? r.filter(x => x.ref?.id !== 'cola') : r; }
+function searchAll(q, limit = 30) {
   // 22 Dec 2026: a whole search that is a plain food's Roman Urdu name ("anda", "doodh", "nimbu pani") opens with that
   // food (js/foodrank.js PLAIN_AS): its exact matches, or its best three when nothing matches exactly. Everything the
   // typed words find follows, in the usual order, so nothing that showed before is lost.
@@ -1693,6 +1703,7 @@ export const DEFICIT_HELD = Object.freeze({
   break: 'Diet break: eating at maintenance until it ends.',
   // 23 Dec 2026: no period for 3 months while in a calorie cut (js/nutrition-targets.js fuelHeld; the Cycle helper's signal).
   fuel: NT.COND_HELD.fuel,
+  hunger: NT.HUNGER_TEXT, // hungry days around a period, with her permission (29 Dec 2026)
 });
 export function deficitHeld(p = {}, now = Date.now()) {
   const a = +p.age;
@@ -1710,6 +1721,7 @@ export function deficitHeld(p = {}, now = Date.now()) {
   if (p.stageCut?.paused === true) return 'stagePause';
   if (NT.fuelHeld() && p.sex === 'female') return 'fuel';
   if (+p.dietBreak?.until > now) return 'break';
+  if (NT.hungerHeld(now) && p.sex === 'female' && !p.hungerOff && dietGoal(p) === 'lose') return 'hunger'; // a cut waits; someone maintaining or gaining is left alone
   return null;
 }
 /** Underweight, held at maintenance, and still losing (simulation finding, 12 Dec 2026): the app has nothing more to
@@ -1815,6 +1827,9 @@ export function splitMacros(kcal, protein, styleId = 'balanced', { noBoost = fal
 
 export function targets(p, o = {}) {
   const m = maintenance(p); if (!m) return null;
+  // Hungry days only ever add food: when her usual numbers are already as high, they stay (29 Dec 2026).
+  const usual = deficitHeld(p) === 'hunger' ? targets({ ...p, hungerOff: true }, o) : null;
+  if (usual && usual.kcal >= m.tdee - 5) return usual;
   const w = +p.weightKg, { bmr, tdee } = m;
   // A planned diet break (js/heavier.js) is eaten at maintenance until its end date; so are the groups in DEFICIT_HELD.
   const dg = effectiveGoal(p), dgChosen = dietGoal(p);
@@ -1846,9 +1861,9 @@ export function targets(p, o = {}) {
   // 23 Dec 2026: read through the shared health profile, so a kidney condition told on any screen counts (KDIGO 2024, PMID 38490803).
   const kidney = healthFlagsOf({ profile: p }).has('kidney');
   // 1.8–2.0 g/kg sits inside ISSN's 1.4–2.0 (PMID 28642676). Over 65 it is never under 1.2 g/kg (PROT-AGE, PMID 23867520).
-  const protein = Math.round(Math.max(kidney ? 0 : NT.proteinFloor(p, refW), Math.min(refW * (kidney ? 0.8 : dg === 'lose' || p.goal === 'recomp' ? 2.0 : 1.8), (brk && +p.dietBreak.cutKcal > 0 ? +p.dietBreak.cutKcal : kcal) * 0.35 / 4))); // recomposition: high protein at maintenance (Barakat 2020)
+  const protein = Math.round(Math.max(kidney ? 0 : NT.proteinFloor(p, refW), Math.min(refW * (kidney ? 0.8 : dg === 'lose' || held === 'hunger' || p.goal === 'recomp' ? 2.0 : 1.8), (brk && +p.dietBreak.cutKcal > 0 ? +p.dietBreak.cutKcal : kcal) * 0.35 / 4))); // recomposition: high protein at maintenance (Barakat 2020)
   // Diet style (balanced, more protein, lower carb, lower fat; chosen at sign-up or under Your targets). Kidney: no extra protein.
-  const mine = ownProtein(p, refW), wantsOwn = +p.ownTargets?.kcal > 0 || +p.ownTargets?.protein > 0, heldOwn = wantsOwn ? ownHeld(p, tdee) : null;
+  const mine = ownProtein(usual ? { ...p, hungerOff: true } : p, refW), wantsOwn = +p.ownTargets?.kcal > 0 || +p.ownTargets?.protein > 0, heldOwn = wantsOwn ? ownHeld(p, tdee) : null;
   const sp = splitMacros(kcal, mine ?? protein, p.dietStyle, { noBoost: kidney || mine != null }), fat = sp.fat;
   // 25 Dec 2026 (Digital Twin brief 07.04): kidney disease declared, or a kidney result that needs a doctor's view
   // first: the protein target is WITHHELD (null), not replaced by a lower one, and so is the carbohydrate figure that

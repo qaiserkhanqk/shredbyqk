@@ -98,7 +98,9 @@ const shot = (p, name) => p.screenshot({ path: path.join(SHOTS, name), fullPage:
   check('Self-harm answer shows support with crisis numbers', await p.evaluate(() => { const s = document.querySelector('#bcSupport'); return !s.hidden && /998/.test(s.textContent) && /1122/.test(s.textContent); }));
   check('Brain screen says plainly a phone cannot scan the brain', await p.evaluate(() => /cannot scan your brain/.test(document.querySelector('#bcNoScan')?.textContent || '')));
   await shot(p, '05-brain-mood.png');
-  await p.click('#bcCheck [data-bctask=symbol]'); await p.waitForSelector('#bcTask .bc-pad', { timeout: 5000 });
+  // 30 Dec 2026, deliberate (user test): a Start step with the instructions comes before the clock.
+  await p.click('#bcCheck [data-bctask=symbol]'); check('Symbol match waits for Start', await p.evaluate(() => !document.querySelector('#bcTask .bc-pad') && !!document.querySelector('[data-bcready]')));
+  await p.click('[data-bcready]'); await p.waitForSelector('#bcTask .bc-pad', { timeout: 5000 });
   for (let i = 0; i < 5; i++) await p.click('#bcTask [data-bcsym="3"]');
   check('Symbol match runs', await p.evaluate(() => /Symbol match/.test(document.querySelector('#bcTask').textContent)));
   await shot(p, '06-brain-speed.png');

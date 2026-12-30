@@ -1,3 +1,4 @@
+import { isPrivatePlan } from './mommyplans.js'; // a pregnancy plan is never named on a coach's page
 import { visibleTests } from './fitnessage.js';
 import { weekAdherence, adherenceWeeks } from './train-adherence.js';
 // Coach dashboard model: turns synced rows into one card per client. Pure functions, unit tested.
@@ -93,7 +94,7 @@ export function clientCard(p, sets = [], opens = [], checks = [], { now = Date.n
     // 18 Dec 2026 (audit brief Phase 4): the shared reporting state. On the coach's side every record arrives by sync,
     // so a quiet client is "sync missing or late", never "left" or "cancelled"; cancellation needs a billing record.
     lifecycle: reportState({ now, membership: p.membership_status || null, pause: care?.paused ? { kind: care.paused.kind === 'finished' ? 'finished' : 'pause' } : null,
-      goalChoice: care?.paused?.kind === 'finished' ? 'finish' : null, goalAchieved: !!p.goal_reached_at, sync: { expected: true, lastAt: lastSeen },
+      goalChoice: care?.paused?.kind === 'finished' ? 'finish' : null, goalAchieved: !!p.goal_reached_at || care?.paused?.goalReached === true, sync: { expected: true, lastAt: lastSeen },
       // 20 Dec 2026 (decision A): after a finish, only the phone's meaningful-activity count can make it "reactivated";
       // daysAway (opens and syncs) never does.
       ...(care?.paused?.kind === 'finished' && Number.isFinite(care.paused.activeAfter) ? { activeAfterFinishDays: care.paused.activeAfter, lastActiveDays: care.paused.lastActiveDays ?? daysAway } : { lastActiveDays: daysAway }) }),
@@ -101,13 +102,14 @@ export function clientCard(p, sets = [], opens = [], checks = [], { now = Date.n
 }
 
 /** Ids of clients who must get no inactivity message: a pause still running (no end date, or ending today or later),
- *  a finish by choice, or an open request for support (the coach answers that person directly). cards: clientCard()s. */
+ *  a finish by choice, an open request for support (the coach answers that person directly), or a membership that is over
+ *  or a member who left (28 Dec 2026, as on the phone: js/motivate.js outreachHold). cards: clientCard()s. */
 export function outreachHeld(cards = [], { now = Date.now() } = {}) {
   const d = new Date(now), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, out = new Set();
   for (const c of cards) {
     const p = c?.care?.paused;
     if (p && (p.kind === 'finished' || !p.until || String(p.until) >= today)) out.add(c.id);
-    else if (c?.status === 'asked') out.add(c.id);
+    else if (c?.status === 'asked' || ['membership-cancelled', 'membership-ended', 'service-exit'].includes(c?.lifecycle?.state)) out.add(c.id);
   }
   return out;
 }
@@ -237,7 +239,7 @@ export function careSummary(S, now = Date.now()) {
   const pz = pauseOn(S, oKey(now)); if (pz) care.paused = { kind: pz.kind, until: pz.until || null };
   // 20 Dec 2026 (QK decision A): after a finish, the phone says whether the person resumed MEANINGFUL activity (counts
   // of days only, from js/usage.js memberFacts), so the coach sees "active again" rather than reading syncs or opens.
-  if (pz?.kind === 'finished') { try { const f = memberFacts(S, { now }); if (f.activeAfterFinishDays) care.paused.activeAfter = f.activeAfterFinishDays; if (f.lastActiveDays != null) care.paused.lastActiveDays = f.lastActiveDays; } catch { /* reporting never breaks */ } }
+  if (pz?.kind === 'finished') { try { const f = memberFacts(S, { now }); if (f.goalAchieved) care.paused.goalReached = true; /* 28 Dec 2026: 'graduated' needs this; a yes or nothing, never which goal */ if (f.activeAfterFinishDays) care.paused.activeAfter = f.activeAfterFinishDays; if (f.lastActiveDays != null) care.paused.lastActiveDays = f.lastActiveDays; } catch { /* reporting never breaks */ } }
   return care.pain.length || care.rough7 || care.travel || care.ramadan || care.fitAge || care.mind || care.support || care.moodLow || care.week || care.missed || care.paused ? care : null;
 }
 /** Short chips for the coach: "Sore: knee", "2 rough days", "Travelling", "Ramadan". */
@@ -321,7 +323,7 @@ export function localClient(S, now = Date.now()) {
   const sets = [...(S.sessions || []).filter(s => !s.demo), ...(S.classes || []).map(classRow)].map(s => ({ ...s, client_id: LOCAL_ID }));
   const opens = [{ client_id: LOCAL_ID, at: now }]; // you're looking at it on this device right now
   const profile = { id: LOCAL_ID, name: `${S.profile?.name || 'You'} (this phone)`, goal: S.profile?.goal, sex: S.profile?.sex || null, area: S.profile?.area || null, weekly_goal: S.profile?.weeklyGoal || S.plan?.days?.length || 3, plan: S.plan,
-    program: S.program ? { id: S.program.id, block: S.program.block || 1, name: (S.customPrograms || []).find(p => p.id === S.program.id)?.name } : null };
+    program: S.program && !isPrivatePlan(S.program.id) ? { id: S.program.id, block: S.program.block || 1, name: (S.customPrograms || []).find(p => p.id === S.program.id)?.name } : null };
   profile.food_week = foodWeekSummary(S, now);
   profile.care = careSummary(S, now);
   profile.diet_plan = S.food?.plan || null;

@@ -106,6 +106,11 @@ export function cleanChecks(x, today) {
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
+/** Each warning sign she ticked in the time covered, and any still open from before it, with its dates, newest first. */
+export function signDates(s, from, today) {
+  const l = runs(s).filter(r => r.date <= today);
+  return SIGNS.map(x => ({ id: x.id, label: x.label, dates: l.filter(r => r.signs.includes(x.id) && (r.date >= from || !r.checked)).map(r => r.date).reverse() })).filter(x => x.dates.length);
+}
 /** Lines for the doctor summary she asks for. */
 export function scoreLines(s, from, today) {
   const l = runs(s).filter(r => r.date >= from && r.date <= today); if (!l.length) return [];

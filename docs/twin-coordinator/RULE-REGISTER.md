@@ -37,6 +37,7 @@ Reviewer, date and approval are left blank on purpose. Nobody has signed this re
 | TC-25 | Talk does not offer to change today's session while training is off. | `js/app.js` `initTalk` `changePlan` | [J] | browser check pending | | |
 | TC-26 | The weekly twin suggestion speaks of "planned sessions" only to a member who has a plan. | `js/twin/lab-core.js` `coordinated` | [B] | `tests/tw-twin-regressions.test.mjs` | | |
 | TC-27 | No score, percentage, risk colour, organ or hormone claim appears on the "Why today?" sheet. | `js/twin-home.js` | [B] | `tests/twin-home.test.mjs` | | |
+| TC-28 | 29 Dec 2026: a private page (Cycle, blood results, Longevity, genes, skin and hair) may send the Twin one result word when the member ticks that page. TC-09 stands for every detail. An earlier choice never counts as a yes. Pregnancy is never sent. | `js/twin-consent.js` `RESULT_CATEGORIES`, `js/dept-verdicts.js` | [Q] 29 Dec 2026 ("Yes, result only") | `tests/twin-consent.test.mjs`, `tests/twin-supervise.test.mjs` | | |
 
 ## Changing a rule
 

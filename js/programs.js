@@ -9,7 +9,8 @@
 import { areaKeys } from './train-guard.js';
 import { BODY_PROGRAMS } from './bodybuild.js';
 import { GOAL_PLANS } from './goalplans.js';
-import { canAdapt, adapt, MIN_DAYS } from './frequency.js';
+import { mommyById } from './mommyplans.js';
+import { canAdapt, adapt, nearestDays, MIN_DAYS } from './frequency.js';
 import { dayMinutes } from './warmup.js';
 import { liftClass } from './progression.js';
 import { hurts, PAIN } from './personal.js';
@@ -19,7 +20,7 @@ const d = (name, focus, items) => ({ name, focus, items });
 export const PROGRAMS = [
   {
     id: 'gainsEngine', name: 'Gains Engine', goal: 'Gains', level: 'Beginner', days: 3, weeks: 8,
-    tagline: 'Three full-body days. Add weight almost every session.',
+    tagline: 'Simple big lifts. Add a little weight almost every session.',
     method: 'Novice linear progression: a few big lifts, low volume, small jumps every session.',
     plan: [
       d('Day A', 'Squat · bench · row', [['squat', 3, '5', 180], ['benchPress', 3, '5', 180], ['bentRow', 3, '8', 120], ['plank', 3, '30s', 60]]),
@@ -40,7 +41,7 @@ export const PROGRAMS = [
   },
   {
     id: 'hypertrophyLab', name: 'Hypertrophy Lab', goal: 'Muscle building', level: 'Intermediate', days: 5, weeks: 12,
-    tagline: 'Five days, every muscle twice a week, 12–20 hard sets each.',
+    tagline: 'Every muscle about twice a week, with plenty of hard sets.',
     method: 'Research-led hypertrophy: 10–20 weekly sets per muscle, 8–15 reps taken close to failure, each muscle trained twice a week.',
     plan: [
       d('Push', 'Chest, shoulders, triceps', [['dbBench', 4, '8-12', 90], ['inclinePress', 3, '8-12', 90], ['dbShoulderPress', 3, '10-12', 90], ['cableFly', 3, '12-15', 60], ['lateralRaise', 4, '12-20', 45, '', 'A'], ['ohExtension', 3, '10-15', 60, '', 'A']]),
@@ -133,7 +134,7 @@ export const PROGRAMS = [
   },
   {
     id: 'engineIron', name: 'Engine & Iron', goal: 'Hybrid', level: 'Intermediate', days: 5, weeks: 12,
-    tagline: 'Strong and fit at the same time. Two heavy lifting days, three runs.',
+    tagline: 'Strong and fit at the same time. Heavy lifting and running in one week.',
     method: 'Concurrent (hybrid) training: heavy, low-volume lifting kept apart from mostly easy running, so strength and endurance both improve.',
     plan: [
       d('Lift: lower', 'Heavy legs', [['squat', 4, '5', 180], ['deadlift', 3, '3', 210], ['bulgarian', 3, '8/side', 90], ['sidePlank', 4, '30s', 30]]),
@@ -155,7 +156,7 @@ export const PROGRAMS = [
   },
   {
     id: 'strengthBuilder', name: 'Strength Builder', goal: 'Strength', level: 'Intermediate', days: 4, weeks: 10,
-    tagline: 'Four days. One heavy main lift each day. Stronger every week.',
+    tagline: 'One heavy main lift each day. Stronger every week.',
     method: 'Upper/lower strength split: each day opens with one main lift for 4–5 sets of 3–6, then a second compound and 2–3 accessories for weak points.',
     plan: [
       d('Heavy squat', 'Squat, then single-leg and hamstrings', [['squat', 5, '3-5', 210], ['xBoxSquat', 3, '5', 150], ['bulgarian', 3, '8', 90], ['lyingLegCurl', 3, '8-10', 75], ['abWheel', 3, '8-12', 60]]),
@@ -268,9 +269,14 @@ export function currentDay(prog, active) {
   if (last && new Date(last.at).toDateString() === today) { const i = last.day % prog.plan.length; return { index: i, day: prog.plan[i], doneToday: true, n: log.length }; }
   // A rescued day (today plus the next session's main lifts) moves the rotation past both.
   // A session dropped after a missed day (missedSwap below) is skipped too.
-  const index = log.length ? ((last.dropped ?? last.merged ?? last.day) + 1) % prog.plan.length : 0;
+  let index = log.length ? ((last.dropped ?? last.merged ?? last.day) + 1) % prog.plan.length : 0;
+  // The optional Saturday session (js/weeks.js) comes up on a Saturday only; skipped, the week simply starts again.
+  if (prog.plan[index]?.optional && new Date().getDay() !== 6) index = (index + 1) % prog.plan.length;
   return { index, day: prog.plan[index], doneToday: false, n: log.length };
 }
+
+/** Sessions a week that count as the plan: an optional Saturday is never owed. */
+export const plannedDays = p => (p?.days || 0) - (p?.plan || []).filter(d => d.optional).length;
 
 const day0 = t => new Date(t).setHours(0, 0, 0, 0);
 /**
@@ -290,13 +296,14 @@ export function missedSwap(prog, active, { weekdays = [], now = Date.now(), rank
   // Planned days after the last session (or the programme start) and before today that have no session.
   const from = last ? day0(last.at) + 864e5 : day0(active.daysSince || active.start || now);
   for (let t = from; t < today; t = new Date(t).setDate(new Date(t).getDate() + 1)) if (wd.has(new Date(t).getDay())) missedDays.push(new Date(t).getDay());
+  if (prog.plan.some(d => d.optional)) for (let i; (i = missedDays.indexOf(6)) >= 0;) missedDays.splice(i, 1); // a skipped optional Saturday is not a missed day
   if (!missedDays.length) return null;
   const a = cur.index, b = (a + 1) % len, score = i => (prog.plan[i].key ? 1e6 : 0) + (rank(i) || 0);
   const keepA = score(a) >= score(b);
   return { index: keepA ? a : b, dropped: keepA ? b : a, missedIndex: a, missedDays };
 }
 
-export const byId = id => PROGRAMS.find(p => p.id === id);
+export const byId = id => PROGRAMS.find(p => p.id === id) || mommyById(id) || undefined; // the pregnancy plans are kept out of every list (js/mommyplans.js)
 
 /**
  * How the Train tab groups programs. Each program sits in one collection, except where a collection lists it under
@@ -307,7 +314,7 @@ export const byId = id => PROGRAMS.find(p => p.id === id);
  * Lose fat held only Shred Circuit and recomposition started the same programmes as Build muscle.
  */
 export const COLLECTIONS = [
-  { key: 'muscle', name: 'Build muscle', sub: 'Size, shape and definition', ids: ['massMonster', 'elitePhysique', 'hypertrophyLab', 'inferno', 'gainsEngine', 'pushPullLegs'] },
+  { key: 'muscle', name: 'Build muscle', sub: 'Size, shape and definition', ids: ['massMonster', 'elitePhysique', 'hypertrophyLab', 'bodySplit', 'inferno', 'gainsEngine', 'pushPullLegs'] },
   { key: 'recomp', name: 'Recomposition', sub: 'Lose fat and build muscle', ids: ['threeDayBalance', 'foundation', 'homeProgression', 'upperLower', 'strengthBase'] },
   { key: 'strength', name: 'Get strong', sub: 'Heavier every week', ids: ['strengthBuilder', 'powerPump', 'heavyThree', 'heavyFive', 'firstThreeLifts', 'bigThreeBuilder', 'platformPrep'] },
   { key: 'lean', name: 'Lose fat', sub: 'Lose fat, keep your muscle', ids: ['shredCircuit', 'strengthFirst', 'liftWalk', 'firstSteps', 'leanUpperLower', 'leanPushPullLegs', 'anywhereBurn'], shared: ['anywhereBurn'] },
@@ -324,7 +331,7 @@ export const GOALS = [
   { key: 'lose', label: 'Lose fat', sub: 'Gym circuits that burn', program: 'shredCircuit', levels: { starting: ['strengthFirst', 'firstSteps'], returning: ['strengthFirst', 'firstSteps'], regular: ['leanUpperLower', 'shredCircuit'], advanced: ['leanPushPullLegs', 'leanUpperLower'] } },
   // Section 3: recomposition starts its own programmes, no longer the Build muscle ones (was hypertrophyLab / gainsEngine).
   { key: 'recomp', label: 'Lose fat and build muscle', sub: 'Body recomposition', program: 'threeDayBalance', beginner: 'foundation' },
-  { key: 'muscle', label: 'Build muscle', sub: 'Size, shape and definition', program: 'hypertrophyLab', beginner: 'gainsEngine', levels: { advanced: ['pushPullLegs', 'hypertrophyLab', 'massMonster'] } },
+  { key: 'muscle', label: 'Build muscle', sub: 'Size, shape and definition', program: 'hypertrophyLab', beginner: 'gainsEngine', levels: { advanced: ['pushPullLegs', 'hypertrophyLab', 'bodySplit', 'massMonster'] } },
   { key: 'powerbuild', label: 'Strong and muscular', sub: 'Power building', program: 'powerPump', beginner: 'gainsEngine', levels: { regular: ['powerPump', 'heavyThree'], advanced: ['heavyFive', 'powerPump', 'heavyThree'] } },
   { key: 'strength', label: 'Get stronger', sub: 'Heavy squat, bench, deadlift and press', program: 'strengthBuilder', beginner: 'gainsEngine' },
   { key: 'powerlifting', label: 'Compete in powerlifting', sub: 'Squat, bench, deadlift for a meet', program: 'platformPrep', beginner: 'firstThreeLifts', levels: { returning: ['firstThreeLifts'], regular: ['bigThreeBuilder'], advanced: ['platformPrep'] } },
@@ -347,8 +354,19 @@ export const GOALS = [
  * With a training age (28 Dec 2026), the goal's `levels` list decides: the first plan that fits the days they have, else
  * the one with the fewest days. A training age with no list of its own gets the beginner plan if starting or returning.
  */
-export function pickProgram(goalKey, isNew = false, { experience = null, days = null } = {}) {
+/** The small beginner step for this lift: true for a beginner, 'lift' for anyone learning an Olympic lift on a Beginner plan
+ *  (Lift School is for people returning too, and its own text says small steps; 29 Dec 2026) [J]. */
+export const smallSteps = (beginner, plan, lift) => !!beginner || (plan?.level === 'Beginner' && lift?.kind === 'olympic' ? 'lift' : false);
+// 29 Dec 2026, QK: under 18, Olympic lifting is Lift School only, whatever their training age. The other two plans use heavy
+// or very low-rep fast lifts, which the youth guidance in js/youth.js keeps for coached teenagers.
+export const YOUTH_OLYMPIC = 'liftSchool', ADULT_ONLY = Object.freeze(['fullLifts', 'barSpeed']);
+/** Offer Lift School once to someone we know is under 18 and is already on one of those plans (QK, 29 Dec 2026). Not when the
+ *  coach set the plan, and not when no age is on file: they may be an adult. It never changes the plan by itself. */
+export const offerYouthPlan = (program, profile) => ADULT_ONLY.includes(program?.id) && !program.byCoach && !program.youthKept
+  && (+profile?.age > 0 ? +profile.age < 18 : profile?.ageBand === 'under18');
+export function pickProgram(goalKey, isNew = false, { experience = null, days = null, minor = false } = {}) {
   const g = GOALS.find(x => x.key === goalKey); if (!g) return null;
+  if (minor && ADULT_ONLY.includes(g.program)) return YOUTH_OLYMPIC;
   if (!EXPERIENCE.includes(experience)) return isNew && g.beginner ? g.beginner : g.program;
   const list = (g.levels?.[experience] || []).map(byId).filter(Boolean);
   if (list.length) return (list.find(p => !(days > 0) || p.days <= days) || [...list].sort((a, b) => a.days - b.days)[0]).id;
@@ -361,15 +379,15 @@ const GOAL_COLLECTION = { lose: 'lean', recomp: 'recomp', muscle: 'muscle', mass
  * group. Plans above their training age are left out; with no training age on file everything shows. The plan they are on
  * is never listed. @returns [{ key, name, sub, list: [programme] }]
  */
-export function pickerGroups({ goal = null, place = null, experience = null, recId = null, currentId = null } = {}) {
+export function pickerGroups({ goal = null, place = null, experience = null, recId = null, currentId = null, minor = false } = {}) {
   const exp = EXPERIENCE.includes(experience) ? experience : null, home = ['none', 'dumbbells', 'bands'].includes(place);
   const first = g => (recId && g.list[0]?.id === recId ? 3 : home && g.key === 'home' ? 2 : g.key === GOAL_COLLECTION[goal] ? 1 : 0);
   return COLLECTIONS.filter(c => c.key !== 'engine')
-    .map(c => ({ ...c, list: c.ids.map(byId).filter(p => p && p.id !== currentId && (p.id === recId || suitsExperience(p, exp))).sort((a, b) => (b.id === recId) - (a.id === recId)) }))
+    .map(c => ({ ...c, list: c.ids.map(byId).filter(p => p && p.id !== currentId && !(minor && ADULT_ONLY.includes(p.id)) && (p.id === recId || (minor && p.id === YOUTH_OLYMPIC) || suitsExperience(p, exp))).sort((a, b) => (b.id === recId) - (a.id === recId)) }))
     .filter(g => g.list.length).map((g, i) => [g, i]).sort((a, b) => first(b[0]) - first(a[0]) || a[1] - b[1]).map(([g]) => g);
 }
 /** Default training days for a program, if the lifter hasn't picked any: spread through the week. */
-export const defaultDays = n => ({ 1: [3], 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 5, 6], 6: [1, 2, 3, 4, 5, 6] }[n] || [1, 3, 5]);
+export const defaultDays = n => ({ 1: [3], 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6] }[n] || [1, 3, 5]);
 
 /* ---------- Choosing a programme: one best fit plus a fair comparison (QK brief 13 Dec 2026, section 3) ----------
    Pure: recommend() reads the catalogue and the exercise library and nothing else, so onboarding can preview it.
@@ -508,9 +526,9 @@ export function recommend(q = {}, { lib } = {}) {
     if (!CAN_USE[setting].includes(equipmentOf(p0))) { removed.equipment++; continue; }
     if (!suitsExperience(p0, exp) || (SPECIALIST.includes(p0.id) && ['starting', 'returning'].includes(exp))) { removed.experience++; continue; }
     let p = p0;
-    if (days != null && p.days > days) {
-      // Fewer days: a programme that can be re-packed (js/frequency.js) keeps its weekly sets in fewer sessions.
-      if (lib && canAdapt(p) && days >= MIN_DAYS) p = adapt(p, days, lib);
+    if (days != null) {
+      // The programme's own week for the days they have, more or fewer (js/weeks.js, js/frequency.js; 29 Dec 2026).
+      if (lib && canAdapt(p) && days >= MIN_DAYS) p = adapt(p, nearestDays(p, days), lib);
       if (p.days > days) { removed.days++; continue; }
     }
     const mins = lib ? sessionMinutes({ ...p, plan: liftingDays(p) }, lib).longest : p.minutes || null;
@@ -549,7 +567,7 @@ export function recommend(q = {}, { lib } = {}) {
   return out;
 }
 const whyLine = (p, { exp }) => [
-  `${p.days} day${p.days === 1 ? '' : 's'} a week${p.adapted ? ` (packed from ${p.adapted.from})` : ''}`,
+  `${p.days} day${p.days === 1 ? '' : 's'} a week`,
   equipmentOf(p) === 'gym' ? 'gym' : equipmentOf(p) === 'none' ? 'no equipment' : `${equipmentOf(p)} at home`,
   p.level === 'Beginner' && (exp === 'starting' || exp === 'returning') ? 'built for starting out' : p.level.toLowerCase(),
 ].join(' · ');
@@ -578,8 +596,8 @@ function CATALOGUE_ADDITIONS() {
   return [
     {
       id: 'firstSteps', name: 'First Steps', goal: 'Fat loss', goals: ['lose'], level: 'Beginner', days: 2, weeks: 8, home: 'dumbbells',
-      tagline: 'Two short full-body days with a pair of dumbbells. Walk on other days if you like.',
-      method: 'Two full-body sessions of 8 working sets: a squat, a hinge, a push, a pull and the trunk, 8–12 controlled reps. Low volume so the habit sticks; optional easy walks on other days add movement without extra soreness.',
+      tagline: 'Short, simple sessions with a pair of dumbbells.',
+      method: 'A squat, a hinge, a push and a pull, 8–12 controlled reps. Low volume, so the habit sticks and you are not too sore for the next day.',
       sets: 16, minutes: 25, experience: ['starting', 'returning'],
       effort: RIR(3, 4), progress: 'When you reach the top of the rep range on every set, the next session goes up one dumbbell step and back to the bottom of the range.',
       recovery: recovery(6), absence,
@@ -592,8 +610,8 @@ function CATALOGUE_ADDITIONS() {
     },
     {
       id: 'strengthFirst', name: 'Strength First', goal: 'Fat loss', goals: ['lose'], level: 'Beginner', days: 3, weeks: 10,
-      tagline: 'Three full-body strength days. Get stronger while you lose fat, no finisher required.',
-      method: 'Three full-body sessions of 10 working sets built on the main lifts in 5–10 reps. Keeping heavy work while eating less helps hold on to muscle; there is no conditioning finisher, so the effort goes into lifting well.',
+      tagline: 'Get stronger while you lose fat. No finisher required.',
+      method: 'Built on the main lifts in 5–10 reps. Keeping heavy work while eating less helps hold on to muscle; there is no conditioning finisher, so the effort goes into lifting well.',
       sets: 30, minutes: 40, experience: ['starting', 'returning', 'regular'],
       effort: RIR(2, 3), progress: 'Main lifts go up a small step whenever every set reaches the top of its range; accessories use the same double progression.',
       recovery: recovery(5), absence,
@@ -606,8 +624,8 @@ function CATALOGUE_ADDITIONS() {
     },
     {
       id: 'liftWalk', name: 'Lift & Walk', goal: 'Fat loss', goals: ['lose'], level: 'All levels', days: 5, weeks: 8,
-      tagline: 'Three lifting days and two easy walks, each on its own day.',
-      method: 'Three full-body lifting sessions of 8 working sets, plus two easy 30-minute walks logged as separate sessions. Walking adds movement with little extra fatigue, so the lifting stays good.',
+      tagline: 'Three lifting days, with easy walks on days of their own.',
+      method: 'Three full-body lifting sessions of 8 working sets, plus easy 30-minute walks logged as separate sessions. Walking adds movement with little extra fatigue, so the lifting stays good.',
       sets: 24, minutes: 35, experience: ['starting', 'returning', 'regular', 'advanced'],
       effort: RIR(2, 3), progress: 'Lifts use double progression: top of the range on every set, then a small step up. Walks can grow to 45 minutes once 30 feels easy.',
       recovery: recovery(6), absence,
@@ -622,8 +640,8 @@ function CATALOGUE_ADDITIONS() {
     },
     {
       id: 'foundation', name: 'Foundation', goal: 'Body recomposition', goals: ['recomp'], level: 'Beginner', days: 2, weeks: 8,
-      tagline: 'Two repeatable full-body days. Learn the lifts and add load steadily.',
-      method: 'The same two full-body sessions of 9 working sets every week. Repeating them builds skill on each lift, and steady load increases drive both muscle gain and fat loss for people new to lifting.',
+      tagline: 'Learn the lifts and add weight steadily.',
+      method: 'The same sessions every week. Repeating them builds skill on each lift, and steady load increases drive both muscle gain and fat loss for people new to lifting.',
       sets: 18, minutes: 30, experience: ['starting', 'returning'],
       effort: RIR(2, 3), progress: 'Each lift goes up a small step once every set reaches the top of its range; the movements stay the same so the skill keeps improving.',
       recovery: recovery(6), absence,
@@ -635,8 +653,8 @@ function CATALOGUE_ADDITIONS() {
     },
     {
       id: 'threeDayBalance', name: 'Three-Day Balance', goal: 'Body recomposition', goals: ['recomp'], level: 'All levels', days: 3, weeks: 10,
-      tagline: 'Three full-body days, each with a different main lift.',
-      method: 'Three full-body sessions of 10 working sets that rotate the emphasis: squat, then hinge, then single leg and overhead press. Every main muscle is trained two or three times a week at moderate volume.',
+      tagline: 'A different main lift each day, the whole body each week.',
+      method: 'The main lift changes from day to day: squat, bench, hinge, press. Every main muscle is trained each week at moderate volume.',
       sets: 30, minutes: 40, experience: ['starting', 'returning', 'regular'],
       effort: RIR(1, 3), progress: 'Main lifts: a small step up when every set reaches the top of its range. Accessories: add reps first, then load.',
       recovery: recovery(5), absence,
@@ -649,8 +667,8 @@ function CATALOGUE_ADDITIONS() {
     },
     {
       id: 'homeProgression', name: 'Home Progression', goal: 'Body recomposition', goals: ['recomp'], level: 'All levels', days: 3, weeks: 10, home: 'dumbbells',
-      tagline: 'Three dumbbell days at home. More reps first, then heavier dumbbells.',
-      method: 'Three full-body dumbbell sessions of 8 working sets. With a fixed pair of dumbbells, progress comes from reps: work up through a wide range (8–15), then slow the lowering or move to the next dumbbell.',
+      tagline: 'Dumbbells at home. More reps first, then heavier dumbbells.',
+      method: 'With a fixed pair of dumbbells, progress comes from reps: work up through a wide range (8–15), then slow the lowering or move to the next dumbbell.',
       sets: 24, minutes: 30, experience: ['starting', 'returning', 'regular'],
       effort: RIR(1, 3), progress: 'Add reps each week until every set reaches the top of the range, then use a heavier dumbbell or a 3-second lowering and start again at the bottom.',
       recovery: recovery(5), absence,
@@ -663,8 +681,8 @@ function CATALOGUE_ADDITIONS() {
     },
     {
       id: 'upperLower', name: 'Upper / Lower', goal: 'Body recomposition', goals: ['recomp'], level: 'Intermediate', days: 4, weeks: 10,
-      tagline: 'Two upper and two lower days. Each region twice a week.',
-      method: 'An upper/lower split of four 9-set sessions: one heavier and one lighter day for each half of the body, so every muscle is trained twice a week with time to recover in between.',
+      tagline: 'Upper and lower body days, some heavier and some lighter.',
+      method: 'An upper and lower split with heavier and lighter days, so each half of the body has time to recover in between.',
       sets: 36, minutes: 35, experience: ['regular', 'advanced'],
       effort: RIR(1, 2), progress: 'Heavier days (6–8 reps) go up a small step when every set reaches 8; lighter days add reps up to the top of the range first.',
       recovery: recovery(5), absence,
@@ -678,8 +696,8 @@ function CATALOGUE_ADDITIONS() {
     },
     {
       id: 'strengthBase', name: 'Strength & Base', goal: 'Body recomposition', goals: ['recomp'], level: 'Intermediate', days: 5, weeks: 10,
-      tagline: 'Three strength days and two easy aerobic sessions, each on its own day.',
-      method: 'Three full-body strength sessions of 11 working sets (heavy 3–5 rep main lifts, then 8–10 rep accessories) and two easy 30-minute aerobic sessions on separate days. The easy work builds fitness without taking much away from the lifting.',
+      tagline: 'Three strength days, with easy cardio on days of its own.',
+      method: 'Three full-body strength sessions of 11 working sets (heavy 3–5 rep main lifts, then 8–10 rep accessories) and easy 30-minute cardio on separate days. The easy work builds fitness without taking much away from the lifting.',
       sets: 33, minutes: 45, experience: ['regular', 'advanced'],
       effort: RIR(1, 2), progress: 'Main lifts go up a small step when every set of 5 is done with 1–2 reps to spare; accessories use double progression. Aerobic sessions can grow to 40 minutes.',
       recovery: recovery(5), absence,

@@ -84,15 +84,33 @@ export function trimLeadGap(frames, gapMs = 1000, look = 3) {
 }
 export const newPoseBuffer = () => ({ frames: [], lastT: -Infinity, dropped: 0, thinned: 0, thinFrom: POSE_KEEP.head });
 /** Thin the frames after the head from buf.thinFrom on (see POSE_KEEP). In place; bounded work per call. */
+/** The big joints a replay is judged on: shoulders, elbows, wrists, hips, knees, ankles. */
+export const BIG_JOINTS = Object.freeze([11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]);
+/** The length of the trunk in one picture (pixels), or 0 when it is not all there. */
+export const trunkOf = P => { const t = [11, 12, 23, 24].every(j => P[j]) ? Math.hypot(P[11].x + P[12].x - P[23].x - P[24].x, P[11].y + P[12].y - P[23].y - P[24].y) / 2 : 0; return t > 0 ? t : 0; };
+/** How far frame g lies from the straight line between a and b, as a share of the trunk (its worst big joint). */
+function offLine(a, g, b) {
+  const k = (g.t - a.t) / (b.t - a.t), t = trunkOf(g.px); if (!t) return Infinity;
+  return Math.max(0, ...BIG_JOINTS.map(j => { const [p, q, r] = [a.px[j], g.px[j], b.px[j]]; return p && q && r ? Math.hypot(p.x + (r.x - p.x) * k - q.x, p.y + (r.y - p.y) * k - q.y) / t : 0; }));
+}
+// 29 Dec 2026 (independent review): miss, on a kept frame, is how far the frames thinned out before it lay from the line a
+// replay draws between the two that are left. Measured here because it cannot be known afterwards: a landing between two
+// kept moments used to be drawn 39% of the trunk off the body.
 function thinPoses(buf, step) {
   const F = buf.frames, i0 = Math.max(POSE_KEEP.head, buf.thinFrom || 0); if (i0 < 1 || i0 >= F.length - 1) return;
-  const out = F.slice(0, i0); let prev = F[i0 - 1];
+  const out = F.slice(0, i0); let prev = F[i0 - 1], gone = [];
+  // What an earlier pass measured is added, so the figure is never too small.
+  const keep = (f, mark) => {
+    const miss = gone.length ? Math.max(f.miss || 0, ...gone.map(g => g.miss || 0)) + Math.max(...gone.map(g => offLine(prev, g, f))) : 0;
+    out.push(!mark && !gone.length ? f : { ...f, every: Math.max(f.every || 0, step), ...(gone.length ? { miss } : {}) }); prev = out.at(-1); gone = [];
+  };
   for (let i = i0; i < F.length - 1; i++) {
     const f = F[i], next = F[i + 1];
-    if (f.t - prev.t < step && next.t - prev.t <= POSE_KEEP.thinMaxMs && !f.gapBefore && !next.gapBefore) { buf.thinned++; continue; }
-    out.push(f.every >= step ? f : { ...f, every: step }); prev = out.at(-1);
+    if (f.t - prev.t < step && next.t - prev.t <= POSE_KEEP.thinMaxMs && !f.gapBefore && !next.gapBefore) { buf.thinned++; gone.push(f); continue; }
+    keep(f, true);
   }
-  out.push(F.at(-1)); buf.frames = out; buf.thinFrom = out.length - 1;
+  keep(F.at(-1), false); // marked only when the frame before it was thinned out, so that step is never read as a hole
+  buf.frames = out; buf.thinFrom = out.length - 1;
 }
 export function pushPose(buf, px, t) {
   if (!buf || !Array.isArray(px) || !Number.isFinite(t) || t - buf.lastT < 1000 / POSE_KEEP.hz) return false;

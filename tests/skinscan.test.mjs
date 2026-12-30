@@ -93,6 +93,11 @@ ok('L3 the red-spot column reads "Small red spots", not "Breakouts"', Z.COLS.fin
 const prev = { ...S.toCheck(g, { id: 1, at: 1 }) }, cur = { ...S.toCheck(g, { id: 2, at: 2 }) };
 const legacyPoor = { id: 3, at: 3, lightOk: false, light: g.light, zones: g.zones };
 ok('C1 comparison uses the last saved scan in similar light', S.comparableBefore([prev, cur], cur)?.id === 1);
+{ // 29 Dec 2026: the week strip
+  const at = (d, h = 9) => new Date(2026, 11, d, h).getTime(), z = { forehead: {} }, list = [{ id: 1, at: at(28), zones: z }, { id: 2, at: at(30), zones: z, quality: 'poor' }, { id: 3, at: at(29, 8), zones: z }, { id: 4, at: at(29, 20), zones: z }, { id: 5, at: at(27), zones: z }], w = S.weekDots(list, at(30));
+  ok('W1 Monday to Sunday, a dot only for a good saved scan, the latest that day', w.map(d => d.id).join() === '1,4,,,,,' && w.map(d => d.day).join('') === 'MTWTFSS' && w[2].today && w[3].later && !w[2].later, JSON.stringify(w));
+  ok('W2 Sunday belongs to the week before it; year end is fine', S.weekDots(list, at(27)).pop().id === 5 && S.weekDots([{ id: 9, at: new Date(2027, 0, 1, 9).getTime(), zones: z }], at(29))[4].id === 9); ok('W3 no scans: seven empty days', S.weekDots([], at(29)).every(d => d.id === null));
+}
 ok('C2 a legacy failed-quality check is never the comparison or the baseline', S.comparableBefore([legacyPoor, cur], cur) === null && S.usableChecks([legacyPoor, cur]).length === 1);
 
 console.log(`\nskinscan: ${count - fails} passed, ${fails} failed`);

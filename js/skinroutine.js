@@ -359,3 +359,9 @@ export const RED_FLAGS = Object.freeze([
   'Burning, swelling or a rash after a new product: stop it and get advice.',
 ]);
 export const FOOTER = 'Cosmetic guidance, not a diagnosis.';
+
+/** A step as something to do. The saved ticks still use the step's short name, which must not change. */
+const ACTION = { cleanse: 'Wash your face', vitc: 'Apply vitamin C', niacinamide: 'Apply niacinamide', moisturise: 'Moisturise', spf: 'Put on sunscreen', retinoid: 'Apply retinoid', bha: 'Apply salicylic acid', aha: 'Apply AHA acid' };
+export const actionFor = step => ACTION[step?.id] || step?.short || '';
+/** Which half of the day to open on. [J] From 15:00 it is the evening routine. */
+export const partNow = t => (new Date(t).getHours() >= 15 ? 'pm' : 'am');

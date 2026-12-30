@@ -16,6 +16,7 @@ const BAD = /\baccura|validat|diagnos|\btreat|\bcure|unlock|elevate|revolutionis
 (async () => {
   const b = await launch();
   const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  await require('./browser.cjs').withUrdu(c); // 30 Dec 2026: Urdu is tested here, and it ships paused (js/urdu-pause.js)
   await c.route('https://shred.local/**', r => { let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html'; const f = path.join(ROOT, u); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });
   const outside = []; // nothing about a user may leave the phone for this card
   await c.route(/supabase\.co|fonts\.(googleapis|gstatic)|openfoodfacts|openai|anthropic|usda|nal\.usda/, r => { if (/usda/.test(r.request().url())) outside.push(r.request().url()); r.fulfill({ status: 404, body: '' }); });

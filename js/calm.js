@@ -385,7 +385,7 @@ function rateAfter(r, early, hr1) {
     const hrTxt = r.hr0 && hr1 ? ` Heart rate ${r.hr0} → ${hr1}.` : '';
     ctx.toast((r.breathDone ? '' : 'Stopped before the end, so it is not counted. ') + (d > 0 ? `Tension down ${d} point${d > 1 ? 's' : ''}.${faithOn(ctx.S, r.p) ? ' Alhamdulillah.' : ''}` : d === null ? 'Saved.' : 'Saved. Some days it takes longer, and that\'s normal.') + hrTxt);
     if (after >= 9) showSupport();
-    else if (!ctx.S.calmRemind) setTimeout(offerReminder, 2200); // after the toast has gone; asked again next time if she has moved on
+    else if (r.breathDone && !ctx.S.calmRemind) setTimeout(offerReminder, 2200); // after the toast has gone; asked again next time if she has moved on
   };
   onScale('cAfter', save);
   $('#cSave').onclick = () => save(null);

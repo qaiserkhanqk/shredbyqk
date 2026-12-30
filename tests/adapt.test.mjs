@@ -102,5 +102,28 @@ check('calendar reminder repeats every week', /RRULE:FREQ=WEEKLY;INTERVAL=1/.tes
   const less = d => (d.choices || []).some(c => c.delta < 0);
   if (!(less(free) && !less(capped))) { console.log('FAIL adjustment at -600: no "eat less" offered', JSON.stringify([free.kind, free.choices, capped.choices])); fails++; } else console.log('ok   adjustment at -600: no "eat less" offered');
 }
+// 29 Dec 2026: pregnant, breastfeeding or after a birth, weight is never read as drift, a stall or a typo.
+{ const { maternalStage } = await import('../js/nutrition-targets.js'), { phaseNext } = await import('../js/diet-phase.js'), { weekReport } = await import('../js/weekly.js'), { readFileSync } = await import('node:fs');
+  const day = NOW, base = { sex: 'female', age: 30, heightCm: 165, weightKg: 68, job: 'desk', trainDays: 3 }, stages = { pregnant: { pregnant: true }, 'older tick': { healthFlags: ['pregnant'] }, breastfeeding: { healthFlags: ['breastfeeding'] }, 'after a birth': { lifeStageFrom: { cycle: { postpartum: true } } }, 'pregnant at 17': { age: 17, pregnant: true }, 'pregnant and underweight': { pregnant: true, weightKg: 45 } };
+  for (const [name, x] of Object.entries(stages)) { const bad = [];
+    for (const dietGoal of ['lose', 'maintain', 'gain']) for (const wk of [-3, -1.5, -0.4, 0, 0.4, 1.5, 3]) for (const hist of [[], [{ at: day - 5 * DAY, delta: -150, choice: 'kcal' }]]) {
+      const p = { ...base, ...x, dietGoal }, d = evaluate({ stage: maternalStage(p), weights: series(p.weightKg, wk), goal: N.effectiveGoal(p), target: N.targets(p), adapt: { goalSeen: dietGoal, dietFrom: day - 60 * DAY, history: hist }, avgSteps: 4000, now: day, female: true });
+      if (d.choices.length !== 1 || d.choices[0].id !== 'keep' || d.change || /\d|drift|calor|step|kcal|typo|cut|lose|less|walk|pregnan|birth|feeding/i.test(`${d.title} ${d.message}`)) bad.push([dietGoal, wk, d.kind, d.message]); }
+    check(`${name}: any weight change, nothing read from it and nothing offered`, !bad.length, JSON.stringify(bad[0])); }
+  check('everyone else: drift is still read as before', evaluate({ stage: maternalStage(base), weights: series(68, 0.4), goal: 'maintain', target: N.targets({ ...base, dietGoal: 'maintain' }), adapt: {}, avgSteps: 4000, now: day }).kind === 'drift-up');
+  const AR = await import('../js/adapt-reason.js'); check('no made-up reason under the card', !AR.reasonLine({ kind: 'settle', coachSteady: true, choices: [] }, {}) && /two weeks/.test(AR.reasonLine({ kind: 'settle', choices: [] }, {})));
+  const src = readFileSync(new URL('../js/food.js', import.meta.url), 'utf8'); check('the Food screen tells the check-in the stage, and skips phases and breaks', /import \{[^}]*maternalStage/.test(src) && /return evaluate\(\{ stage: maternalStage\(p\)/.test(src) && /if \(maternalStage\(p\)\) return evaluateNow\(\)/.test(src));
+  const w = [0, 4, 8, 12, 16, 20].map(i => ({ at: day - (20 - i) * DAY, kg: 68 + i * 0.05 })), log = [1, 2, 3, 4].flatMap(i => [9, 14, 20].map(h => ({ id: `${i}${h}`, at: day - i * DAY + (h - 12) * 36e5, meal: h === 9 ? 'Breakfast' : h === 14 ? 'Lunch' : 'Dinner', name: 'x', kcal: 700, protein: 30, carbs: 80, fat: 20, ref: { t: 'ing', id: 'rice' } }))), rep = x => JSON.stringify(weekReport({ log, weights: w, profile: { ...base, dietGoal: 'gain', ...x }, now: day }).wins);
+  check('weekly report: weight change is no win in those stages', rep({}) !== rep({ pregnant: true }) && !/kg/.test(rep({ pregnant: true })), rep({}) + rep({ pregnant: true })); }
+// 29 Dec 2026, seen on the real screen: a 16-year-old who was growing was told "Drifting up" and to walk more.
+{ const day = Date.now(), rise = (kg, perWeek) => Array.from({ length: 15 }, (_, i) => ({ at: day - (28 - i * 2) * DAY, kg: +(kg + perWeek * i * 2 / 7).toFixed(2) }));
+  const ask = (p, perWeek, kg = p.weightKg, more = {}) => evaluate({ noLess: ['under18', 'underweight'].includes(N.deficitHeld(p)), weights: rise(kg, perWeek), goal: N.effectiveGoal(p), target: N.targets(p), adapt: {}, avgSteps: 6000, now: day, signals: { engagement: { foodDays14: 14 } }, ...more });
+  const teen = { sex: 'male', age: 16, heightCm: 178, weightKg: 70, days: 4, dietGoal: 'lose' }, thin = { ...teen, age: 30, weightKg: 55 }, rich = { energy: { known: true, kcal: 2000, intake: 2300, band: [1800, 2200], days: 20, weighIns: 14 } };
+  for (const [name, p] of [['under 18', teen], ['underweight', thin]]) for (const goal of ['lose', 'maintain', 'gain']) for (const wk of [0.1, 0.35, 0.6, 1]) for (const more of [{}, rich]) {
+    const d = ask({ ...p, dietGoal: goal }, wk, p.weightKg, more); if (d.choices.some(c => c.delta < 0 || c.steps) || /drifting up/i.test(d.title)) check(`${name}, ${goal}, +${wk} kg a week: never eat less or walk more`, false, d.title + JSON.stringify(d.choices)); }
+  check('under 18 and underweight: a rise is thanked, nothing to change', ask(teen, 0.35).title === 'Thanks for weighing in' && ask(teen, 0.35).choices.length === 1);
+  check('under 18 losing weight: eating more is still offered', ask(teen, -0.35).choices.some(c => c.delta > 0));
+  check('an adult holding weight is read as before', ask({ ...teen, age: 30, dietGoal: 'maintain' }, 0.35).kind === 'drift-up');
+  const { readFileSync } = await import('node:fs'), src = readFileSync(new URL('../js/food.js', import.meta.url), 'utf8'); check('the Food screen passes it on', /noLess: noLess\(p\)/.test(src) && /\['under18', 'underweight'\]\.includes\(N\.deficitHeld\(p\)\)/.test(src)); }
 console.log(fails ? `\n${fails} failed` : '\nall check-in checks pass');
 process.exit(fails ? 1 : 0);

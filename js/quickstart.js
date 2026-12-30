@@ -6,6 +6,7 @@
 //   • the current request ("20 minutes", "a quiet break") changes today only and expires at midnight;
 //   • a stated preference is saved only if they switched "Remember my choices on this phone" on;
 //   • nothing here is a prediction: no history is invented, nothing is inferred from a silent launch.
+import { raceBlocked } from './race-gate.js'; // 29 Dec 2026: no new race plan in pregnancy, by any route
 export const INTENTS = Object.freeze({
   strength: { label: 'Strength', line: 'Strength' },
   quiet: { label: 'A quiet break', line: 'A quiet break' },
@@ -93,7 +94,7 @@ export function daysFrom(today, n = 3) { const gap = Math.max(1, Math.floor(7 / 
  * workout); keeping it as a weekly plan is its own explicit step (acceptTemp). Completed sessions are never touched. */
 /** S: app state. o = { id, nd (days a week), today (Date#toDateString), days (weekdays, today first) }. */
 export function tempStrength(S, { id, nd, today, days = [] } = {}) {
-  if (S.program || !id) return false; // an existing programme is never replaced
+  if (S.program || !id || raceBlocked(S, 'program', id)) return false; // an existing programme is never replaced
   S.plan ||= {}; S.profile ||= {};
   S.program = { id, start: Date.now(), blockStart: Date.now(), block: 1, log: [], ...(nd ? { days: nd } : {}),
     temp: { day: today, via: 'quickstart', days: days.slice(), prev: { days: (S.plan.days || []).slice(), goal: S.profile.weeklyGoal ?? null } } };

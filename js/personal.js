@@ -1,20 +1,21 @@
 // Personalisation: how QK bends a program around one person. Pure functions, unit tested.
 // Every rule here is plain logic that runs on the phone: no AI model, no server, the same answer every time.
-import { isBeginner } from './train-guard.js'; // one beginner answer for sign-up and Profile (23 Dec 2026)
+import { isBeginner, isSpringy } from './train-guard.js'; // one beginner answer for sign-up and Profile (23 Dec 2026)
 import { liftClass, e1rm, lightWeekDue } from './progression.js';
-import { alternatives, isFastLift } from './refresh.js';
+import { alternatives, isFastLift, drillMatch } from './refresh.js';
 import { dayMinutes } from './warmup.js';
 import { setupEquip } from './setups.js';
-import { HARDER } from './reprange.js';
+import { HARDER, HELD_REPS } from './reprange.js';
 import { jointLoadHigh } from './whtr.js';
+import { isOpener } from './corework.js';
 
 const DAY = 864e5, WEEK = 7 * DAY;
 const primary = (lib, id) => lib[id]?.muscles?.[0] || 'Other';
 const isBig = (lib, id) => (liftClass(lib[id]) || '').startsWith('big');
 const isRehab = it => /^Rehab/.test(it[4] || '');
 const isSport = it => /^Sport · /.test(it[4] || ''); // sport-player extras (js/sportplay.js) are never the main lift
-// Main lift: a heavy barbell lift, or the first real exercise of the day (rehab warm-ups don't count).
-const isMain = (lib, items, i) => !isRehab(items[i]) && !isSport(items[i]) && (isBig(lib, items[i][0]) || i === items.findIndex(x => !isRehab(x) && !isSport(x)));
+// Main lift: a heavy barbell lift, or the first real exercise of the day (rehab warm-ups and McGill's Big 3 don't count).
+const isMain = (lib, items, i) => !isRehab(items[i]) && !isSport(items[i]) && (isBig(lib, items[i][0]) || i === items.findIndex(x => !isRehab(x) && !isSport(x) && !isOpener(x)));
 
 // ---------- 1. Readiness: three taps before the session ----------
 // Short wellness questions track training stress better than many objective markers
@@ -88,12 +89,13 @@ export const EQUIP = [
   { key: 'bands', label: 'Resistance bands', match: ['Band'] },
   { key: 'pullup', label: 'Pull-up bar and dip bars', match: ['Pull-up bar', 'Dip bars'] },
   { key: 'bench', label: 'Bench and box', match: ['Bench', 'Box', 'Step', 'Hyperextension bench'] },
-  { key: 'cardio', label: 'Cardio machines and sled', match: ['Treadmill', 'SkiErg', 'Rower', 'Sled'] },
+  { key: 'cardio', label: 'Cardio machines and sled', match: ['Treadmill', 'SkiErg', 'Rower', 'Sled', 'Exercise bike'] },
 ];
 const ALWAYS = ['Bodyweight', 'No equipment', 'None', 'Wall', 'Mat', 'Chair', 'Towel', 'Table', 'Ab wheel', 'Dowel', 'Foam roller', 'Ball', 'Exercise ball', 'Medicine ball', 'Sandbag', 'Slant board'];
 // Filed under Bench or Step, but a table edge, a sofa or a stair does the job. Before 28 Dec 2026 a beginner at home had the
 // raised-hands push-up swapped for a deficit push-up, which is harder, and the calf raise for a balance drill.
 const HOUSEHOLD_OK = new Set(['inclinePushUp', 'singleCalf']);
+const EASY_CARDIO = ['walk', 'bikeEasy', 'yRowingStationary']; // what an easy day is built from (js/weeks.js, js/programs.js)
 /** Can this exercise be done with this equipment? `have` = EQUIP keys; empty/undefined = a full gym. */
 export function canDo(lib, id, have) {
   if (!have || !have.length) return true; // nothing ticked = a full gym ('none' = bodyweight only)
@@ -138,7 +140,21 @@ export const PAIN = {
 // When the usual kind of training can't be done at all (Olympic lifts with no barbell or dumbbells, HYROX stations
 // with no sled or ski machine), the nearest kind that trains the same qualities [J] (domain training, 10 Dec 2026).
 // 28 Dec 2026: then a plain gym lift, so a sore knee (which rules out jumps too) no longer leaves one exercise in the day.
+// What stands in when a safety rule (a condition, pregnancy, a birth, age, rehab) takes a move out (30 Dec 2026) [J]. The nearest
+// match kept the kind of work and not the effort: an easy run after a birth became 4 × 4 min hard intervals, a burpee at 70
+// became mountain climbers. Conditioning becomes one easy walk or bike ride; a few moves name a calmer stand-in; and none of
+// the hard moves in HARD_STANDIN is ever brought in.
+const CALM_CARDIO = x => ['run', 'cardio'].includes(x?.kind) || ['hyroxRun', 'hyroxBurpeeBJ', 'burpee', 'sprawl', 'flySprint', 'decelDrill', 'accelSprint'].includes(x?.id);
+const CALMER = { jumpSquat: ['xBodyweightSquat', 'gobletSquat'], hangingRaise: ['deadBug', 'plank'], abWheel: ['deadBug', 'plank'], mountainClimber: ['deadBug', 'plank'],
+  thruster: ['xBodyweightSquat'], hyroxWallBalls: ['xBodyweightSquat'] }; // wall balls had become a barbell back squat, 4 × 20 (independent check, 30 Dec 2026)
+const LIGHT_ONLY = ['thruster', 'hyroxWallBalls'];
+const HARD_STANDIN = x => ['run', 'cardio', 'hyrox', 'plyo', 'olympic'].includes(x?.kind) || /archer|planche|pistol|shrimp|cossack|copenhagen|nordic|thruster|mountain climber|bear crawl|leg raise|flutter|deficit|handstand|mid-thigh pull|easy cardio/i.test(x?.name || '');
 const NEAR_KIND = { olympic: ['plyo', 'gym'], hyrox: ['cardio', 'plyo', 'gym'], cardio: ['run'], run: ['cardio'] };
+// A sore leg or back is never handed a jump, sprint or cut in place of what hurt it (30 Dec 2026) [J].
+const LEGS_BACK = ['knee', 'ankle', 'shin', 'calf', 'hamstring', 'groin', 'hip', 'back'];
+// Metres only for a move that travels; anything else gets reps or seconds (a sore back got "Leg Extension 20m").
+const TRAVELS = x => ['run', 'cardio'].includes(x?.kind) || /carry|sled|\brower\b|\browing\b|\bski|lunge|shuffle|sprint|burpee|acceleration start|bound|walk/i.test(x?.name || '');
+const doseFor = (reps, x) => (/\d\s*m\b/.test(String(reps ?? '')) && !TRAVELS(x) ? (x.hold ? '30s' : isSpringy(x) ? '5' : '8-12') : null);
 export function hurts(lib, id, areas = []) {
   const x = lib[id]; if (!x) return false;
   return areas.some(a => { const r = PAIN[a]; return r && (r.avoidIds.includes(id) || r.avoidPattern.includes(x.pattern) || (r.avoidKinds || []).includes(x.kind)); });
@@ -166,6 +182,19 @@ export function personalDay(items, lib, { have, pain = [], avoid = [], impact = 
   const out = items.map(it => {
     if (ok(it[0])) return it;
     const why = !canDo(lib, it[0], have) ? 'equipment' : hurts(lib, it[0], pain) ? 'pain' : impact.includes(it[0]) ? 'impact' : must.includes(it[0]) ? 'condition' : 'skipped';
+    const safety = must.includes(it[0]);
+    if (safety && CALM_CARDIO(lib[it[0]])) {
+      const easy = ['walk', 'bikeEasy'].find(id => lib[id] && !used.has(id) && ok(id)) || null, min = +(/^(\d+)\s*min$/.exec(String(it[2]).trim()) || [])[1] || 10;
+      swaps.push({ from: it[0], to: easy, why }); if (easy) used.add(easy);
+      return easy && [easy, 1, `${Math.min(min, 20)} min`, 0];
+    }
+    // Easy cardio stays easy (29 Dec 2026): with no bike this used to become 30 minutes of sprints, or of bear crawls for a
+    // sore knee. It becomes a walk, or the bike when walking is out; if neither suits them, it is left out.
+    if (EASY_CARDIO.includes(it[0]) && /^\d+\s*min$/.test(String(it[2]).trim())) {
+      const easy = ['walk', 'bikeEasy'].find(id => lib[id] && !used.has(id) && ok(id)) || null;
+      swaps.push({ from: it[0], to: easy, why }); if (easy) used.add(easy);
+      return easy && [easy, ...it.slice(1)];
+    }
     const exclude = [...used];
     // A sore area can name what it would rather use (PAIN[area].prefer, [J]): hip-led work for a sore knee, not
     // another knee-led move that happens to share a muscle (23 Dec 2026).
@@ -174,7 +203,9 @@ export function personalDay(items, lib, { have, pain = [], avoid = [], impact = 
     const mainOf = id => (lib[id]?.muscles || [])[0], sameMain = id => [...used].filter(u => u !== it[0] && lib[u] && ok(u) && mainOf(u) === mainOf(id)).length;
     let to = why === 'pain' && ['gym', 'olympic'].includes(lib[it[0]].kind || 'gym') ? pain.filter(a => hurts(lib, it[0], [a])).flatMap(a => PAIN[a]?.prefer || []).find(id => lib[id] && !used.has(id) && ok(id) && sameMain(id) < 2) : null;
     // A pull or a squat is never swapped for a clean or snatch: its reps and weight would not suit a fast lift (28 Dec 2026).
-    const suits = id => isFastLift(it[0]) || !isFastLift(id);
+    const soreLow = pain.some(a => LEGS_BACK.includes(a) && (why !== 'pain' || hurts(lib, it[0], [a]))); // whatever the reason for the swap
+    const suits = id => !(soreLow && isSpringy(lib[id])) && (isFastLift(it[0]) || !isFastLift(id)) && drillMatch(it[0], id) && !(safety && HARD_STANDIN(lib[id])) && !(safety && LIGHT_ONLY.includes(it[0]) && !ALWAYS.includes(lib[id]?.equipment || 'None'));
+    if (safety) to ||= (CALMER[it[0]] || []).find(id => lib[id] && !used.has(id) && ok(id));
     to ||= alternatives(it[0], lib, { avoid, exclude, n: 20 }).find(id => ok(id) && suits(id));
     if (!to) {
       // Wider search: same kind of training and main muscle; then same kind and any shared muscle; then the nearest
@@ -198,6 +229,7 @@ export function personalDay(items, lib, { have, pain = [], avoid = [], impact = 
     // number: those can't be loaded that heavy or in small enough steps, so 6–10 reps [J] (domain training, 10 Dec
     // 2026: 310 swaps had kept 3–5 reps, e.g. a 3-rep goblet squat). Similar growth across 6–30 reps when sets are hard
     // (Schoenfeld 2017, doi:10.1519/JSC.0000000000002200).
+    const fit = doseFor(it[2], lib[to]); if (fit) return [to, Math.min(it[1], 3), fit, Math.max(it[3] || 0, 60)];
     const lo = +(/^(\d+)(?:-\d+)?$/.exec(String(it[2] ?? '').trim()) || [])[1];
     if (why === 'pain' && isFastLift(it[0]) && lib[to].kind === 'olympic' && !isFastLift(to)) return [to, Math.min(it[1], 4), ...it.slice(2, 4)]; // six quick singles are not six pulls
     // A hold is counted in seconds. A sore area never gets the old lift's heavy reps on a new exercise (28 Dec 2026).
@@ -208,8 +240,9 @@ export function personalDay(items, lib, { have, pain = [], avoid = [], impact = 
     return [to, ...it.slice(1)];
   });
   // Two gentle moves per sore area, from the ones this set-up allows (a band move needs a band; domain training found
-  // 521 band moves given to people with no band). Falls back to the area's no-equipment moves.
-  const rehab = [...new Set(pain.flatMap(a => [...(PAIN[a]?.rehab || []), ...(PAIN[a]?.alt || [])].filter(id => lib[id] && !used.has(id) && canDo(lib, id, have)).slice(0, 2)))].map(id => [id, 2, lib[id].hold || /iso|Iso/.test(id) ? '30s' : '12', 45, 'Rehab: easy, pain-free range']);
+  // 521 band moves given to people with no band). Falls back to the area's no-equipment moves. Never one a declared
+  // condition leaves out: a sore area used to bring bridges and curl-ups into a pregnancy (29 Dec 2026).
+  const rehab = [...new Set(pain.flatMap(a => [...(PAIN[a]?.rehab || []), ...(PAIN[a]?.alt || [])].filter(id => lib[id] && !used.has(id) && canDo(lib, id, have) && !must.includes(id)).slice(0, 2)))].map(id => [id, 2, lib[id].hold || /iso|Iso/.test(id) ? '30s' : '12', 45, 'Rehab: easy, pain-free range']);
   return { items: [...rehab, ...out.filter(Boolean)], swaps };
 }
 
@@ -254,6 +287,13 @@ const FAULT_FIX = {
  *  - a lift whose estimated 1RM hasn't moved in 6 weeks while the others went up 3%+.
  * @returns [{ id (exercise to add), muscle, why }]
  */
+/** True when at least three lifts have a number in both halves of the six-week window weakPoints() compares. Without it
+ *  "none found" would be reassurance from missing data (user test, 30 Dec 2026). */
+export function weakBasis(sessions = [], { now = Date.now() } = {}) {
+  const seen = {};
+  for (const s of sessions) if (!s.demo && s.kg && now - s.at <= 6 * WEEK && e1rm(s.kg, s.reps)) (seen[s.ex] ||= {})[now - s.at < 3 * WEEK ? 'late' : 'early'] = true;
+  return Object.values(seen).filter(x => x.early && x.late).length >= 3;
+}
 export function weakPoints(sessions = [], lib, { now = Date.now(), plan = [], have, pain = [], avoid = [] } = {}) {
   const inPlan = new Set(plan.flatMap(d => d.items.map(it => it[0]))), out = [];
   const usable = id => lib[id] && !inPlan.has(id) && canDo(lib, id, have) && !hurts(lib, id, pain) && !avoid.includes(id) && !out.some(o => o.id === id);
@@ -331,7 +371,7 @@ export function rescue(today, next, lib, { maxMinutes = 80 } = {}) {
     if (isRehab(it) || !isMain(lib, next, i) || have.has(it[0])) continue;
     const cand = [it[0], Math.max(2, it[1] - 1), ...it.slice(2, 5)];
     // Insert after today's rehab warm-ups and main lifts, before its accessories.
-    const at = items.findIndex((x, k) => !isRehab(x) && !isMain(lib, items, k));
+    const at = items.findIndex((x, k) => !isRehab(x) && !isOpener(x) && !isMain(lib, items, k));
     const tryItems = at < 0 ? [...items, cand] : [...items.slice(0, at), cand, ...items.slice(at)];
     if (dayMinutes(tryItems, warm(tryItems)) > maxMinutes) continue;
     items.splice(0, items.length, ...tryItems); added.push(it[0]); have.add(it[0]);
@@ -470,18 +510,19 @@ const lastBreakEnd = (sessions, now) => {
  * @param o { sessions, checks: [{ at, level }] (rough check-ins), profile, prog: S.prog { lightAt, lastDeload, lightOfferAt, resets },
  *            blockWeek: week of the gym programme month (1–4, 0 = none), athlete: plans its own deloads,
  *            athleteDeload: this is an athlete plan's deload week (js/periodise.js position().deload),
+ *            ownEasy: a meet countdown with its own easy weeks: the 'about 7 weeks' count waits, tiredness still counts,
  *            learned: today's learn.adjust() result (or null), now }
  * @returns { light, start, kind: 'ongoing'|'block'|'due'|'resets'|null, offer: null | { why, note }, reasons: [{ id, text }], held: [{ id, text }], note }
  *   light  today is in a light week; start  a new one starts today (the caller saves the day: prog.lastDeload for
  *   'block', prog.lightAt otherwise); held  triggers that applied but were held back by the spacing rules, with why.
  */
-export function lightWeekDecision({ sessions = [], checks = [], profile = {}, prog = {}, blockWeek = 0, athlete = false, athleteDeload = false, learned = null, now = Date.now() } = {}) {
+export function lightWeekDecision({ sessions = [], checks = [], profile = {}, prog = {}, blockWeek = 0, athlete = false, athleteDeload = false, ownEasy = false, learned = null, now = Date.now() } = {}) {
   const P = prog || {}, lastLight = Math.max(+P.lightAt || 0, +P.lastDeload || 0), since = now - lastLight;
   const reasons = [], held = [], add = (list, id, text) => list.push({ id, text });
   const comeback = welcomeBack(sessions, { now }), breakEnd = lastBreakEnd(sessions, now), every = lightEvery(profile);
   const block = athlete ? !!athleteDeload : blockWeek === 4;
   const resets = new Set((P.resets || []).filter(r => now - r.at < 3 * WEEK).map(r => r.ex)).size;
-  const due = lightWeekDue(sessions, { now, lastLight: Math.max(lastLight, breakEnd), resets: [], every });
+  const due = !ownEasy && lightWeekDue(sessions, { now, lastLight: Math.max(lastLight, breakEnd), resets: [], every });
   const roughDays = new Set(checks.filter(c => now - c.at < 7 * DAY && ['rest', 'easy'].includes(c.level)).map(c => dayStart(c.at))).size;
   const easing = !!learned && (learned.load ?? 1) < 1;
   const offer0 = lightWeekOffer(sessions, checks, { now }) || (easing && roughDays >= 2 ? { why: 'fatigue', note: `${roughDays} rough days this week, and QK has learned your recovery runs low. A light week now lets you recover and come back stronger.` } : null);
@@ -538,7 +579,7 @@ export const RAMADAN = { load: 1, setDelta: -1, maxMinutes: 45, note: 'Ramadan m
  */
 export function bwTarget(sessions = [], id, scheme, { now = Date.now() } = {}) {
   const sets = sessions.filter(s => s.ex === id && !s.demo && s.at < dayStart(now)), last = sets.length ? dayStart(Math.max(...sets.map(s => s.at))) : null;
-  if (!last || !scheme) return null;
+  if (!last || !scheme || HELD_REPS.includes(id)) return null; // slow held reps stay as planned
   const day = sets.filter(s => dayStart(s.at) === last), n = scheme.sets || day.length;
   if (scheme.secs) {
     const held = Math.min(...day.map(s => s.secs || 0)); if (!held) return null;

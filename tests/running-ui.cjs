@@ -23,7 +23,7 @@ const BANNED = /unlock|elevate|game-changer|prevents? injur|guarantee|\bcures?\b
     // complete brief 13 Dec 2026 §2: sign-up is now Welcome → about you → body → route → week → route questions → food → optional health → plan (shared helper).
     await signUp(p, { route: 'rehab', injury: 'Knee', name: 'Test' }); await p.waitForTimeout(800);
     await p.evaluate(() => { const S = window.__shred.S; S.profile.age = 35; S.gaits = []; });
-    const openRun = async () => { await p.evaluate(() => document.querySelector('#runBtn').click()); await p.waitForSelector('#rsheet:not([hidden]) #runTestSave', { timeout: 5000 }); await p.waitForTimeout(200); };
+    const openRun = async () => { await p.evaluate(() => document.querySelector('#runBtn').click()); await p.waitForSelector('#rsheet:not([hidden]) #runTestSave', { state: 'attached' /* 29 Dec 2026: with a plan the paces fold under My paces */, timeout: 5000 }); await p.waitForTimeout(200); };
 
     // 1. Picker lists the new plans; marathon shows levels, Hyrox-style shows divisions, sprint shows sports.
     await openRun();
@@ -73,8 +73,8 @@ const BANNED = /unlock|elevate|game-changer|prevents? injur|guarantee|\bcures?\b
     await p.waitForSelector('#runPlanCard', { timeout: 3000 }).catch(() => {});
     const plan = await text('#runPlanCard');
     check('the week shows runs on days with targets', /Week 1 of 10/.test(plan) && /Target:/.test(plan) && /(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d/.test(plan), plan.slice(0, 200));
-    // 29 Dec 2026: this member's knee swaps a run due today for a bike, so on a run day there were two warm-ups, not three. Every real run is checked now, on any weekday.
-    const realRuns = await p.$$eval('#runPlanCard .run-sess', l => l.filter(x => /\d km /.test(x.querySelector('b')?.innerText || '') && !x.dataset.changed).map(x => /Warm-up/.test(x.querySelector('details')?.innerText || '')));
+    // 29 Dec 2026: this member's knee swaps a run due today for a bike, so on a run day there were two warm-ups, not three. Every real run is checked now, on any weekday. 30 Dec 2026: runs named by minutes ("2 × 4 min hard") are counted too.
+    const realRuns = await p.$$eval('#runPlanCard .run-sess', l => l.filter(x => x.querySelector('.run-dot') && !x.dataset.changed).map(x => /Warm-up/.test(x.querySelector('details')?.innerText || '')));
     const swapped = await p.$$eval('#runPlanCard .run-sess[data-changed]', l => l.length);
     check('every run has a warm-up with drills', realRuns.length >= 2 && realRuns.length + swapped >= 3 && realRuns.every(Boolean), JSON.stringify({ realRuns, swapped }));
     check('runner strength appears with the gait add-on marked', /Runner strength/.test(plan) && /from your check/.test(plan));
@@ -92,6 +92,11 @@ const BANNED = /unlock|elevate|game-changer|prevents? injur|guarantee|\bcures?\b
     await tap('[data-runweek="1"]');
     // 19 Dec 2026 (journey brief, run completion): Done on a run now asks the distance (the plan's is one tap). Kept:
     // one tap on "I ran N km" marks it done and logs it. Added: Done → Undo → Done leaves exactly one confirmed run.
+    // 30 Dec 2026: Done shows on today and past days only, so on some weekdays week 1 of a plan started today has none yet. Checked here; then the plan is put a week back so its first week is behind them, and a run there is ticked.
+    const ahead = () => p.evaluate(() => { const l = [...document.querySelectorAll('#runPlanCard .run-day')], i = l.findIndex(d => d.classList.contains('today')); return { today: i, later: l.slice(i + 1).filter(d => d.querySelector('[data-rundone]')).length, days: l.length }; });
+    const first = await ahead();
+    check('no Done on a day to come', first.days >= 3 && first.later === 0, JSON.stringify(first));
+    await p.evaluate(() => { window.__shred.S.run.plan.startedAt -= 7 * 864e5; document.querySelector('#runBtn').click(); }); await p.waitForTimeout(400); await tap('[data-runweek="1"]');
     const runKey = await p.evaluate(() => [...document.querySelectorAll('#runPlanCard [data-rundone]')].find(b => +b.dataset.km > 0).dataset.rundone);
     const runBtn = `#runPlanCard [data-rundone="${runKey}"]`, runs = () => p.evaluate(() => window.__shred.S.sessions.filter(s => s.ex === 'run').map(s => ({ km: s.km, src: s.kmSource, id: s.workoutId })));
     await p.evaluate(sel => document.querySelector(sel).click(), runBtn); await p.waitForTimeout(300);

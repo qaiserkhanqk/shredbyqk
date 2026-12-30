@@ -1,5 +1,6 @@
 import { lifeStage as lifeStageOf } from './lifestage.js';
 import { healthFlagsOf, CONDITIONS, FOOD_DETAILS } from './health-profile.js';
+import * as HP from './health-profile.js'; // cycleConditions: see js/nutrition-conditions.js
 import { answerState } from './health-intake.js'; // unanswered, "none" and "declared" told apart in one place (audit J03)
 import { getBloodsSignals, renalReviewOf } from './bloodsplan.js'; // 25 Dec 2026: Food and Bloods read one result the same way
 import { splitList, readQuantity, settle } from './quantity.js'; // one tokenizer for every amount and ingredient list (17 Dec 2026)
@@ -693,6 +694,7 @@ export function declaredFlags(S = {}, cycleStatus = null) {
   for (const k of Object.keys(h)) { if (!said.has(k)) continue; /* a stored written "no" is not a yes (24 Dec 2026) */ if (k !== 'pregnant') out.push('meds'); if (HEALTH_FLAG[k]) out.push(HEALTH_FLAG[k]); }
   if (p.pregnant === true) out.push('pregnant');
   if (CYCLE_FLAG[cycleStatus]) out.push(CYCLE_FLAG[cycleStatus]);
+  out.push(...(HP.cycleConditions?.() || [])); // PMOS or thyroid ticked in Cycle beside another answer (29 Dec 2026): on-phone checks only, never sent
   return cleanFlags(out);
 }
 /** The context fromBloods() and the cards need, from the app state: one place, so every screen sees the same flags. */

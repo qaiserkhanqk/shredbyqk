@@ -417,6 +417,27 @@ const plansOf = S => {
 // clock or the competition's). [J] 6 hours: past a late evening, short of the next morning's session.
 const CHECKIN_AFTER_MS = 6 * 3600e3;
 const NOT_FINISHED = new Set(['safety-stop', 'partial', 'stopped', 'interrupted']);
+/* 29 Dec 2026 (QK: fix all the problems): a session the person stopped (plan.stops, written at the tap; older records: the
+ * pause itself) was counted as finished once they checked in, as the app asks them to. One rule for every reader now. */
+const stopTimes = (p, now) => [...(p?.stops || []).map(x => x?.at), p?.paused?.where === 'Session stopped' ? p.paused.at : null].filter(t => ok(t, now));
+const soonAfter = (a, b) => a >= b && a - b <= CHECKIN_AFTER_MS;
+// A stop ends the workout whose last set was at most this long before it. [J] 1 hour: longer than any rest in a rehab
+// session. A stop later than that is about something else, and the finished workout keeps its tick.
+const STOP_AFTER_SET_MS = 3600e3;
+const followsStop = (p, k, now) => k.afterStop === true || stopTimes(p, now).some(x => soonAfter(k.at, x));
+/** When the sessions this check-in tells about were finished: none after a stop. doneAt: an earlier finished session of the
+ *  same day, kept when a later check-in updates the day's one record. */
+const finishedTimes = (p, k, now) => [k.doneAt, followsStop(p, k, now) ? null : k.at].filter(t => ok(t, now));
+/** The time fields of a check-in saved now (js/app.js openCheckin). today: the day's record being updated, if any. A session
+ *  finished before a stop keeps its time, and a check-in made after a stop stays that, however late it is changed. */
+export function checkinTimes(plan, today, now = Date.now()) {
+  const was = today && sessionCheckin(today, now), after = (was && followsStop(plan, today, now)) || stopTimes(plan, now).some(x => soonAfter(now, x));
+  const kept = was && !followsStop(plan, today, now) && stopTimes(plan, now).some(x => x > today.at) ? { doneAt: today.doneAt ?? today.at } : {};
+  return { at: now, ...kept, ...(after ? { afterStop: true } : {}) };
+}
+/** The rehab workouts one programme's stops ended: the one going on at the tap, unless it was checked in before it. */
+const stoppedWorks = (p, works, now) => { const checks = (p.checkins || []).filter(k => sessionCheckin(k, now)).flatMap(k => [k.at, k.doneAt]).filter(t => ok(t, now));
+  return stopTimes(p, now).map(t => { const w = works.filter(x => x.rehabAt <= t && (p.startedAt == null || x.rehabAt >= p.startedAt)).at(-1); return w && t - w.end <= STOP_AFTER_SET_MS && !checks.some(c => c >= w.end && c < t) ? w.id : null; }).filter(Boolean); };
 /**
  * Every finished rehab session, oldest first: [{ at, end, day, source: 'sets' | 'checkin', id }]. at: when it was really
  * done. A workout with rehab sets is one session on its intended day; the check-in that follows it on that day (or within 6 hours) describes
@@ -428,18 +449,20 @@ export function rehabEvents(S = {}, { now = Date.now(), tz, index } = {}) {
   const out = [], works = [];
   for (const xs of Object.values(index || sessionIndex(S, '0000-00-00', '9999-99-99', { now, tz }))) for (const x of xs) if (x.rehabAt) works.push(x);
   works.sort((a, b) => a.rehabAt - b.rehabAt);
-  for (const x of works) if (!NOT_FINISHED.has(x.outcome)) out.push({ at: x.rehabAt, end: x.end, day: x.day, source: 'sets', id: x.id });
+  const fin = works.filter(x => !NOT_FINISHED.has(x.outcome)), stopped = new Set(plansOf(S).flatMap(p => stoppedWorks(p, fin, now)));
+  for (const x of fin) if (!stopped.has(x.id)) out.push({ at: x.rehabAt, end: x.end, day: x.day, source: 'sets', id: x.id });
   const told = new Set(), outcomes = outcomeIndex(S, now);
   for (const p of plansOf(S)) {
     const seen = new Set();
     for (const k of [...(p.checkins || [])].filter(k => sessionCheckin(k, now)).sort((a, b) => a.at - b.at)) {
       if (seen.has(k.at)) continue; seen.add(k.at); // the same check-in synced twice
-      const wid = k.workoutId || k.sessionId || null, day = keyOf(k.at, tz);
+      const wid = k.workoutId || k.sessionId || null, day = keyOf(k.at, tz), add = t => out.push({ at: t, end: t, day: keyOf(t, tz), source: 'checkin', id: `ck:${p.startedAt}:${t}`, ck: k.at });
       if (wid && outcomes.get('w:' + wid)?.status === 'deleted') continue;
+      if (ok(k.doneAt, now) && !fin.some(x => !stopped.has(x.id) && x.rehabAt <= k.doneAt && (x.day === keyOf(k.doneAt, tz) || soonAfter(k.doneAt, x.end)))) add(k.doneAt); // an earlier session, unless its sets tell of it already
       const same = wid ? works.find(x => x.id === wid) : works.filter(x => !told.has(x.id) && x.start <= k.at && (x.day === day || keyOf(x.end, tz) === day || k.at - x.end <= CHECKIN_AFTER_MS)).at(-1);
       if (same && !(NOT_FINISHED.has(same.outcome) && same.outcome !== 'safety-stop')) { told.add(same.id); continue; }
       if (same) told.add(same.id); // ended early, then checked in: the check-in says it was done
-      out.push({ at: k.at, end: k.at, day, source: 'checkin', id: `ck:${p.startedAt}:${k.at}` });
+      if (!followsStop(p, k, now)) add(k.at); // stopped, then checked in: not finished
     }
   }
   return out.sort((a, b) => a.at - b.at);
@@ -456,7 +479,8 @@ export function rehabRecordAt(S = {}, at, { now = Date.now() } = {}) {
 /**
  * Rehab on a day, from the active programme and finished ones: 'completed' (a finished session: rehabEvents), 'safety-stop'
  * (the programme was paused that day, or a rehab workout was stopped, for a warning sign), 'symptom-check' (a pain or
- * morning note alone: it never says exercises were done), or null. events: rehabEvents already made (a caller reading
+ * morning note alone: it never says exercises were done), 'stopped' (the person ended a session; not a warning sign, so it
+ * holds nothing else back), or null. events: rehabEvents already made (a caller reading
  * many days makes them once).
  */
 export function rehabOn(S = {}, key, { now = Date.now(), tz, events } = {}) {
@@ -464,7 +488,39 @@ export function rehabOn(S = {}, key, { now = Date.now(), tz, events } = {}) {
   const plans = plansOf(S);
   if (plans.some(p => p.paused && ok(p.paused.at, now) && keyOf(p.paused.at, tz) === key && p.paused.where === 'Session stopped')) return 'safety-stop';
   if ((S.sessions || []).some(s => s?.rehab === true) && (sessionIndex(S, key, key, { now, tz })[key] || []).some(x => x.rehabAt && x.outcome === 'safety-stop')) return 'safety-stop';
+  if (plans.some(p => stopTimes(p, now).some(t => keyOf(t, tz) === key))) return 'stopped';
   return plans.some(p => (p.checkins || []).some(k => !isVoid(k) && ok(k.at, now) && keyOf(k.at, tz) === key)) ? 'symptom-check' : null;
+}
+/** Nothing more to offer in rehab that day: a finished session, or a stopped one that was checked in. Not a credit. */
+export function rehabClosed(S = {}, key, { now = Date.now(), tz } = {}) {
+  const s = rehabOn(S, key, { now, tz });
+  return s === 'completed' || plansOf(S).some(p => (p.checkins || []).some(k => sessionCheckin(k, now) && keyOf(k.at, tz) === key && (['stopped', 'safety-stop'].includes(s) || followsStop(p, k, now))));
+}
+/**
+ * 28 Dec 2026 (audit, part 3): the days one programme had a finished session, once each, oldest first. The ticks, "x of y
+ * this week" and the planned-and-done card all read this, so they always agree. Sessions come from rehabEvents, so a
+ * future, deleted or symptom-only record is never one, and a workout across midnight keeps the day it started.
+ * A session the person stopped is not a finished one, even when they then check in (rehabEvents).
+ */
+export function rehabDoneDays(S = {}, plan, { now = Date.now(), tz } = {}) {
+  if (!plan) return [];
+  const own = rehabEvents({ ...S, rehab: { active: plan } }, { now, tz }).filter(e => e.source === 'checkin' || ((plan.startedAt == null || e.at >= plan.startedAt) && (plan.endedAt == null || e.at <= plan.endedAt)));
+  return [...new Set(own.map(e => e.day))].sort();
+}
+/** Those days in the week (Monday to Sunday) that holds now. */
+export function rehabWeekDays(S, plan, { now = Date.now(), tz } = {}) {
+  if (!plan) return [];
+  const today = keyOf(now, tz), mon = mondayOf(today), from = Date.parse(`${mon}T00:00:00Z`) - 3 * 864e5; // room for any time zone, and a workout or stop just before midnight
+  // Read only this week: the page asks several times a draw, and years of sets took a third of a second each time.
+  const recent = xs => (xs || []).filter(x => !(x?.at < from) || !(x.workoutStart < from) && x.workoutStart != null);
+  return rehabDoneDays({ ...S, sessions: recent(S.sessions) }, { ...plan, checkins: recent(plan.checkins) }, { now, tz }).filter(d => d >= mon && d <= today);
+}
+/** Days this week that count as used for the "week is done, rest" rule: finished, checked in, or stopped. A stopped day is in
+ *  it, so it never leads to an extra session. */
+export function rehabLoadDays(S, plan, { now = Date.now(), tz } = {}) {
+  if (!plan) return [];
+  const today = keyOf(now, tz), mon = mondayOf(today), at = [...(plan.checkins || []).filter(k => sessionCheckin(k, now)), ...(plan.stops || []), ...(plan.paused?.where === 'Session stopped' ? [plan.paused] : [])].map(x => x?.at).filter(t => ok(t, now));
+  return [...new Set([...rehabWeekDays(S, plan, { now, tz }), ...at.map(t => keyOf(t, tz))])].filter(d => d >= mon && d <= today).sort();
 }
 /** When each finished rehab session was done. */
 export const rehabSessionTimes = (S = {}, now = Date.now(), tz) => rehabEvents(S, { now, tz }).map(e => e.at);
@@ -496,7 +552,7 @@ export function dayEvidence(S = {}, key, { now = Date.now(), tz, index } = {}) {
   const told = (S.checkins || []).filter(c => validRecord(c, now) && inDay(c.at));
   // Rehab: the active plan's session check-in today (js/app.js openCheckin; one per day, the worst pain kept).
   // 27 Dec 2026 (safety brief, phase 2): a symptom note is not a session here either.
-  const rehabDone = (S.rehab?.active?.checkins || []).some(k => sessionCheckin(k, now) && inDay(k.at));
+  const rehabDone = (S.rehab?.active?.checkins || []).some(k => sessionCheckin(k, now) && finishedTimes(S.rehab.active, k, now).some(inDay));
   const trained = setCount > 0 || classes.length > 0 || runs.length > 0;
   const training = { eligible: tg.perWeek > 0 || !!rehabDone, planned, met: trained || told.length > 0 || !!rehabDone,
     rehab: !!rehabDone, selfReport: !trained && (told.length > 0 || !!rehabDone), sets: setCount,

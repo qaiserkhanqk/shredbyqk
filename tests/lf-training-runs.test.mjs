@@ -56,6 +56,13 @@ t('pregnancy alone is not a running ban: easy stays, hard becomes easy', () => {
   const S = person(); LC.applyCard(S, { picks: ['pregnant'], use: true }, NOW); assert.equal(TG.conditionGuards(S, { now: NOW }).noRun, false);
   const it = RO.applyOffer(plan, RO.runOffer(ctxFor(S), plan)).items; assert.deepEqual(it.slice(0, 3).map(x => [x.kind, x.band]), [['run', 'easy'], ['run', 'easy'], ['run', 'easy']]);
 });
+t('pregnancy: no hard run and no strides on any day still to come, though the week rolls past Sunday', () => {
+  const S = person(); LC.applyCard(S, { picks: ['pregnant'], use: true }, NOW); const today = '2026-12-26', left = []; let seen = 0;
+  for (const goal of ['general', 'k5', 'k10', 'half', 'marathon', 'speed', 'hyrox']) for (let back = 0; back < 28; back++) for (const v2 of [undefined, true]) {
+    S.hybrid = { ...structuredClone(HY), startedAt: NOW - back * DAY, run: { goal, days: 4, ...(v2 && { v2, planWeeks: 12 }) } }; HUI.initHybrid({ S, runGuard: () => ctxFor(S) });
+    for (const d of HUI.currentWeek().w.days) if (d.date >= today) for (const x of d.items) if (x.kind === 'run') { seen++; if (x.hard || /strides|hard|interval|threshold|steady|sprint/i.test(x.title)) left.push([goal, back, d.date, x.title]); } }
+  assert.ok(seen > 300, String(seen)); assert.deepEqual(left.slice(0, 5), []);
+});
 t('a check that cannot be read means no run starts, never "clear"', () => {
   for (const c of [{ gate: null, guards: { active: [] } }, { gate: { exercise: true }, guards: null }]) { assert.equal(RO.runOffer(c, plan).hold, true); assert.equal(RG.runStop(c), RG.UNCHECKED_RUN); }
   const S = person({ hybrid: structuredClone(HY) }); HUI.initHybrid({ S, runGuard: () => { throw Error('x'); } });

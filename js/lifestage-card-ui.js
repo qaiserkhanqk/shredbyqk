@@ -5,6 +5,7 @@
 //     a discreet "Cycle & life stage" link for any other adult;
 //   • Home: one action, one easier option, the reason, "How are you feeling today?" (#stageToday);
 //   • the urgent warning signs, one tap from all three, with no account, network or payment needed (#lcUrgent).
+import { openChange, keepStage } from './lifestage.js';
 import * as LC from './lifestage-card.js';
 import * as SR from './stage-resolver.js';
 import * as SP from './stage-plan.js';
@@ -149,6 +150,7 @@ export function blockHTML() {
   const fu = LC.nextFollowUp(S);
   return `<div class="stack lc-block" id="lcBlock"><b>${esc(LC.TITLE)}</b><p class="muted small" style="margin:0" id="lcSummary">${esc(LC.summary(S))}</p>
     ${r.stages.unclear ? '<p class="small" id="lcUnclear" style="margin:0">An earlier answer says "pregnant or breastfeeding". Your plan stays careful for both. If you like, tell the app which applies.</p>' : ''}
+    ${LC.noPeriodsLine(S) ? `<p class="small" id="lcNoPeriods" style="margin:0">${esc(LC.NO_PERIODS_LINE)}</p>` : ''}
     ${r.reason ? `<p class="small" id="lcReason" style="margin:0">${esc(r.reason)}</p>` : ''}
     ${fu ? ((draft.fu = draft.fu?.id === fu.id ? draft.fu : fu), followHTML(draft.fu)) : ''}
     ${runHTML(S)}
@@ -175,25 +177,38 @@ export function blockTap(e) {
 /** Opens the card for editing from elsewhere (the Home card, the general check). */
 export function editNow() { if (!A) return; loadDraft(); editing = true; }
 
+/* ---------- She changed an answer in one place and another still has the old one (29 Dec 2026) ----------
+   Neutral on purpose: after a loss it never asks whether she is pregnant, and never says why it asks. */
+const CHANGED = { pregnant: 'Your pregnancy answer has changed.', postpartum: 'Your answer about recovering after a birth has changed.', breastfeeding: 'Your breastfeeding answer has changed.', trying: 'Your answer about trying for a baby has changed.' };
+export const changeHTML = k => `<div class="stack" id="stChanged" role="group" aria-label="${esc(CHANGED[k])}"><b class="small">${esc(CHANGED[k])}</b><p class="small" style="margin:0">Use it in the whole app?</p><div class="btn-row"><button type="button" class="ghost" data-stchange="all" data-k="${k}">Yes, use it</button><button type="button" class="linkbtn" data-stchange="keep" data-k="${k}">No, keep it as it was</button></div></div>`;
+
 /* ---------- Home: one action, one easier option, the reason ---------- */
 export function renderHome() {
   const el = $('stageToday'); if (!el || !A) return;
-  const S = A.S(), day = dayKey(), plan = (() => { try { return SP.dayPlan(S, { day, now: Date.now(), session: A.session?.() || null, checkedIn: !!A.checkedIn?.() }); } catch (e) { console.warn('stage plan', e); return null; } })();
+  const S = A.S(), day = dayKey(), plan = (() => { try { return SP.dayPlan(S, { day, now: Date.now(), held: !!A.held?.(), session: A.session?.() || null, checkedIn: !!A.checkedIn?.() }); } catch (e) { console.warn('stage plan', e); return null; } })();
   if (!plan) { el.hidden = true; el.innerHTML = ''; return; }
   const btn = a => (a?.act ? `<button type="button" class="${a.act === 'urgent' ? 'stop' : 'cta'}" data-st="${a.act}">${esc(a.act === 'urgent' ? 'See the warning signs' : a.act === 'train' ? 'Open today\'s session' : a.act === 'shorter' ? 'Make today shorter' : 'Open')}</button>` : '');
   el.hidden = false; el.dataset.hash = plan.hash; el.dataset.urgent = plan.urgent ? '1' : '';
-  el.innerHTML = `<span class="eyebrow">Your plan today</span><b id="stAction">${esc(plan.action.text)}</b>${btn(plan.action)}
+  const changed = plan.urgent ? null : openChange(S);
+  el.innerHTML = `${changed ? changeHTML(changed) : ''}${LC.noPeriodsLine(S) ? `<p class="small" id="stNoPeriods" style="margin:0">${esc(LC.NO_PERIODS_LINE)}</p>` : ''}<span class="eyebrow">Your plan today</span><b id="stAction">${esc(plan.action.text)}</b>${btn(plan.action)}
     ${plan.alt ? `<p class="small" id="stAlt" style="margin:0">${esc(plan.alt.text)}</p>` : ''}
     ${plan.reason ? `<p class="muted small" id="stReason" style="margin:0">${esc(plan.reason)}</p>` : ''}
     ${plan.ask ? `<div class="stack" id="stFeel" role="group" aria-label="How are you feeling today?"><b class="small">How are you feeling today?</b><div class="chips-wrap">${Object.entries(LC.FEEL).map(([v, l]) => chip('data-stfeel', v, l, false)).join('')}${chip('data-stfeel', 'skip', 'Skip', false)}</div></div>` : ''}
     ${plan.offer ? `<div class="stack" id="stOffer"><p class="small" style="margin:0">${esc(plan.offer.text)}</p><div class="btn-row"><button type="button" class="ghost" data-stoffer="yes">Yes, a lighter week</button><button type="button" class="linkbtn" data-stoffer="no">No thanks</button></div></div>` : ''}
     ${plan.lighter ? '<p class="small" id="stLighter" style="margin:0">Lighter week on. <button type="button" class="linkbtn" data-st="undoLighter">Undo</button></p>' : ''}
+    ${!plan.urgent && !changed && A.planOffer?.() ? '<div class="stack" id="stPlans"><p class="small" style="margin:0">There is a workout plan for you now.</p><div class="btn-row"><button type="button" class="ghost" data-stplan="see">See it</button><button type="button" class="linkbtn" data-stplan="no">No thanks</button></div></div>' : ''}
     ${plan.helped ? `<div class="stack" id="stHelped"><b class="small">Did the lighter week help?</b><div class="chips-wrap">${chip('data-sthelped', 'yes', 'Yes', false)}${chip('data-sthelped', 'no', 'Not really', false)}${chip('data-sthelped', 'skip', 'Skip', false)}</div></div>` : ''}
     ${plan.paused.length ? `<details class="lc-paused"><summary class="linkbtn small">What is paused</summary><ul class="issues" id="stPaused">${plan.paused.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
     ${URGENT_LINK}`;
   el.onclick = e => {
     const S2 = A.S(), now = Date.now(), f = e.target.closest('[data-stfeel]')?.dataset.stfeel, o = e.target.closest('[data-stoffer]')?.dataset.stoffer, h = e.target.closest('[data-sthelped]')?.dataset.sthelped, st = e.target.closest('[data-st]')?.dataset.st;
     if (e.target.closest('[data-lc=urgent]') || st === 'urgent') return openUrgent();
+    const sp = e.target.closest('[data-stplan]')?.dataset.stplan;
+    if (sp === 'see') return A.planSee?.();
+    if (sp === 'no') { A.planNo?.(); return renderHome(); }
+    const cg = e.target.closest('[data-stchange]');
+    if (cg) { const k = cg.dataset.k; if (cg.dataset.stchange === 'keep') { keepStage(S2, k, now); saved(); renderHome(); return; }
+      const r = LC.endEverywhere(S2, k, now); saved(); renderHome(); return A.toast(r === 'cycle' ? 'Saved. Cycle still has your old answer. You can change it there.' : 'Saved.'); }
     if (f) { LC.setFeel(S2, f, dayKey(), now); maternalFromCard(S2, { feel: f, day: dayKey(), now }); saved(); renderHome(); if (f === 'wrong') openUrgent(); return; } // help first: no reassurance, no workout offer
     if (o) { LC.answerOffer(S2, 'lighterWeek', o, dayKey(), now); saved(); renderHome(); return A.toast(o === 'yes' ? 'Lighter week on. You can undo it here.' : 'Left as it is.'); }
     if (h) { LC.setHelped(S2, h, now); saved(); return renderHome(); }

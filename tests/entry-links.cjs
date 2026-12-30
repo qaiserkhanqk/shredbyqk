@@ -1,6 +1,6 @@
 // The two starts, campaign links and the optional invitation on screen (owner's brief §3, 17 Dec 2026).
 // docs/launch/link-contract.md. Run: node tests/entry-links.cjs   (AXE_PATH=…/axe.min.js for the accessibility check)
-const { launch } = require('./browser.cjs');
+const { launch, withUrdu } = require('./browser.cjs');
 const { signUp } = require('./lib/signup.cjs');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
@@ -14,10 +14,11 @@ const INVITE = `m${Math.floor(NOW.getTime() / 864e5).toString(36)}-abcdef`; // a
   const b = await launch(), errs = [];
   const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html'; const f = path.join(ROOT, p);
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); };
-  async function fresh(url = '/', { w = 390, h = 844, tz = 'Asia/Dubai', time = NOW, init = null } = {}) {
+  async function fresh(url = '/', { w = 390, h = 844, tz = 'Asia/Dubai', time = NOW, init = null, urdu = false } = {}) {
     const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: w, height: h }, timezoneId: tz });
     await c.route('https://shred.local/**', serve);
     await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
+    if (urdu) await withUrdu(c);
     const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     if (init) await p.addInitScript(init);
     await p.clock.install({ time });
@@ -107,9 +108,12 @@ const INVITE = `m${Math.floor(NOW.getTime() / 864e5).toString(36)}-abcdef`; // a
       check('local preview route: shows the card and records nothing', /Preview only/.test(await sheetText(p)) && /Log one meal/.test(await sheetText(p)) && !(await S(p)).acq);
       await c.close(); }
 
+    { const { c, p } = await fresh('/?go=try&l=ur'); // as it ships: an old Urdu link opens in English, left to right
+      check('Urdu paused: an Urdu link opens in English', /Try something now/.test(await sheetText(p)) && !(await p.evaluate(() => !!document.querySelector('#entrySheet [dir=rtl]'))));
+      await c.close(); }
     // 4. Pakistan and UAE: Urdu and Roman Urdu on a small screen; Karachi (UTC+5) vs Dubai (UTC+4) day keys.
     for (const [l, re] of [['ur', /ابھی کچھ آزمائیں/], ['roman', /Abhi kuch try karein/], ['en', /Try something now/]]) {
-      const { c, p } = await fresh(`/?go=try&l=${l}`, { w: 320, h: 568 });
+      const { c, p } = await fresh(`/?go=try&l=${l}`, { w: 320, h: 568, urdu: l !== 'en' }); // 31 Dec 2026: Urdu ships paused (js/urdu-pause.js), so it is switched on for its own two checks
       const fit = await p.evaluate(() => { const s = document.querySelector('.entry-sheet'); return s && s.scrollWidth <= s.clientWidth + 1 && s.getBoundingClientRect().right <= innerWidth + 1; });
       check(`${l}: preview text at 320 px wide, no sideways scroll`, re.test(await sheetText(p)) && fit);
       if (l === 'ur') check('Urdu preview reads right to left', await p.evaluate(() => !!document.querySelector('#entrySheet [dir=rtl]')));

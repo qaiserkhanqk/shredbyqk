@@ -22,7 +22,7 @@
 // With plan permission the four answers the rest of the app already understands (pregnant, trying, breastfeeding,
 // postpartum) go to js/lifestage.js as the source 'health', so every plan consumer that reads lifeStage() obeys them
 // with no second reader. Exact weeks and dates stay in this record; other modules get yes/no only.
-import { setLifeStage, dropLifeStage, lifeStage, noteCutHold } from './lifestage.js';
+import { setLifeStage, setBreastfeeding, dropLifeStage, lifeStage, noteCutHold, keepStage } from './lifestage.js';
 
 export const CARD_VERSION = 'life-card-1.0.0';
 export const TITLE = 'Cycle & life stage', QUESTION = 'What should your plan take into account?', HINT = 'Select all that apply. You can skip this and change it later.';
@@ -135,6 +135,7 @@ export function applyCard(S, { picks = [], use = false } = {}, now) {
   }
   c.episodes = c.episodes.slice(-12);
   // Answers that belong to a stage she no longer ticks are removed with it (no stale weeks, dates or approvals).
+  if ((was.pregnant && !stages.pregnant) || (was.postpartum && !stages.postpartum)) delete c.asked.restrictionsAfter;
   if (!stages.pregnant) delete c.detail.pregnancy;
   if (!stages.postpartum) { delete c.detail.postpartum; delete c.runOk; delete c.readiness; }
   if (!stages.breastfeeding) delete c.detail.feeding;
@@ -149,8 +150,28 @@ export function applyCard(S, { picks = [], use = false } = {}, now) {
 export function applyNone(S, now) {
   const p = (S.profile ||= {}), before = p.lifeCard || {};
   p.lifeCard = { v: CARD_VERSION, state: 'none', at: now, n: before.n || 0, consent: { plan: null, log: [...(before.consent?.log || []), ...(before.consent?.plan ? [{ change: 'plan:withdrawn', at: now }] : [])].slice(-40) } };
+  if (p.lifeStageFrom?.health) setLifeStage(p, 'health', { pregnant: false, trying: false, breastfeeding: false, postpartum: false }, now); // an ending said here is noted before the answer goes
   dropTick(S); dropLifeStage(p, 'health');
   return 'none';
+}
+/**
+ * "Use it in the whole app": a stage she ended in one place ends in every other one (js/lifestage.js openChange).
+ * The paused calorie cut stays paused until she restarts it. Cycle's own record is encrypted and hers to change there,
+ * so when Cycle is the place that still says yes, nothing is changed in it. @returns 'done' | 'cycle' (Cycle still says yes)
+ */
+export function endEverywhere(S, k, now) {
+  const p = S?.profile; if (!p || !['pregnant', 'postpartum', 'breastfeeding', 'trying'].includes(k)) return null;
+  try { noteCutHold(p, lifeStage(S), now); } catch { /* nothing declared */ }
+  const c = cardOf(S), r = S.beauty?.skin?.routine;
+  if (c?.consent?.plan && c.stages?.[k]) { const left = picksOf(S).filter(x => x !== k); applyCard(S, { picks: left.length ? left : ['none'], use: true }, now); }
+  if (r?.answers?.preg === k) r.answers.preg = 'no'; // the skin routine's own question
+  for (const src of Object.keys(p.lifeStageFrom || {})) if (src !== 'cycle' && p.lifeStageFrom[src]?.[k]) setLifeStage(p, src, { ...p.lifeStageFrom[src], [k]: false }, now);
+  if (k === 'trying') { if (p.tryingToConceive) p.tryingToConceive = false; p.healthFlags = (p.healthFlags || []).filter(x => !/^trying|conceiv/i.test(x)); }
+  if (k === 'pregnant') { dropTick(S); if (p.pregnant) p.pregnant = false; if (S.beauty?.pregnant) S.beauty.pregnant = false; if (p.health?.pregnant) p.health = { ...p.health, pregnant: false }; }
+  if (k === 'breastfeeding') { for (const src of Object.keys(p.breastfeedingFrom || {})) if (src !== 'cycle' && p.breastfeedingFrom[src]) setBreastfeeding(p, src, false); if (!p.breastfeedingFrom?.cycle) p.breastfeeding = false; if ((p.healthFlags || []).includes('breastfeeding')) p.healthFlags = p.healthFlags.filter(x => x !== 'breastfeeding'); }
+  const still = !!p.lifeStageFrom?.cycle?.[k];
+  if (still) keepStage(S, k, now); else if (p.stageChange?.[k]) { const { [k]: _, ...rest } = p.stageChange; p.stageChange = rest; }
+  return still ? 'cycle' : 'done';
 }
 /** "Skip for now": not answered. Never touches a saved answer. */
 export function skipCard(S, now) {
@@ -169,6 +190,9 @@ const opt = (...pairs) => pairs.map(([v, label]) => ({ v, label }));
 export const FOLLOW_UPS = Object.freeze([
   { id: 'restrictions', need: c => c.stages.pregnant || c.stages.postpartum, key: ['care', 'restrictions'],
     q: 'Has your doctor or midwife told you to limit activity?', options: opt(['no', 'No'], ['yes', 'Yes'], ['unsure', 'I\'m not sure']) },
+  // The limit itself never lifts by itself. After the pregnancy or recovery it was given for, she is asked once more.
+  { id: 'restrictionsAfter', need: c => !c.stages.pregnant && !c.stages.postpartum && ['yes', 'unsure'].includes(c.detail?.care?.restrictions), again: true, key: ['care', 'restrictions'],
+    q: 'Is your activity still limited by your doctor or midwife?', options: opt(['no', 'No'], ['yes', 'Yes'], ['unsure', 'I\'m not sure']) },
   { id: 'pregWeek', need: c => c.stages.pregnant, key: ['pregnancy', 'weekBand'],
     q: 'How far along are you, if you know?', options: opt(['t1', 'Up to 13 weeks'], ['t2', '14 to 27 weeks'], ['t3', '28 weeks or more'], ['unknown', 'I don\'t know']),
     then: { key: ['pregnancy', 'weekSource'], q: 'Who gave you that?', options: opt(['clinician', 'My doctor or midwife'], ['self', 'My own estimate']) } },
@@ -191,7 +215,7 @@ const get = (c, [a, b]) => c.detail?.[a]?.[b];
 /** The one follow-up to ask now, or null. Asked once each: an answer or a skip both settle it. */
 export function nextFollowUp(S) {
   const c = cardOf(S); if (!c || c.state !== 'answered' || !c.consent?.plan) return null;
-  return FOLLOW_UPS.find(f => f.need(c) && get(c, f.key) === undefined && !c.asked?.[f.id]) || null;
+  return FOLLOW_UPS.find(f => f.need(c) && (f.again || get(c, f.key) === undefined) && !c.asked?.[f.id]) || null;
 }
 /** Save a follow-up answer (value, or a list for a multi question), or a skip (value undefined). */
 export function answerFollowUp(S, id, value, now, more) {
@@ -282,6 +306,15 @@ export function impactReady(S, now) {
   return { ok: true, why: 'approved-and-ready' };
 }
 
+/** "I'm not having periods" with no stage that explains it: the same doctor advice Cycle gives (js/cycle/doctorchecks.js
+ *  noPeriod, 90 days; ACOG CO 651). The card does not ask how long, so the line says it. It never names a cause and
+ *  changes no plan. */
+export const NO_PERIODS_LINE = 'No period for 3 months or more, and not on hormonal contraception? Please see a doctor.';
+export function noPeriodsLine(S) {
+  const c = cardOf(S); if (!c?.consent?.plan || c.pattern !== 'noPeriods') return null;
+  let ls = {}; try { ls = lifeStage(S); } catch { return null; }
+  return ls.pregnant || ls.breastfeeding || ls.postpartum || ['perimenopause', 'menopause', 'postmenopause'].some(k => c.stages?.[k]) ? null : NO_PERIODS_LINE;
+}
 /** One short line for the Health profile card. */
 export function summary(S) {
   const c = cardOf(S), st = cardState(S);

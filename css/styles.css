@@ -220,6 +220,8 @@ details[open] > summary::after { content: "–"; }
 .readout span.bad { color: var(--bad); border-color: rgba(var(--bad-rgb),.4); }
 .status { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(var(--scrim-rgb),.82); border: 1px solid var(--line); padding: 12px 18px; border-radius: 14px; font-weight: 600; text-align: center; max-width: 80%; }
 .status:empty { display: none; }
+/* An uploaded video being read: a small note at the top, so the person and their skeleton stay in view (QK, 30 Dec 2026). */
+.status.reading { top: 64px; left: auto; right: 12px; transform: none; padding: 6px 12px; font-size: .8rem; white-space: nowrap; }
 .countdown { position: absolute; inset: 0; display: grid; place-items: center; font-size: 7rem; pointer-events: none; }
 .cue { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; gap: 12px; align-items: center; }
 .cue .orb { --s: 56px; }
@@ -318,7 +320,7 @@ details[open] > summary::after { content: "–"; }
 .welcome .big i { font-style: normal; background: var(--zone); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .welcome p { max-width: 340px; color: var(--muted); margin: 0; }
 .welcome .cta { max-width: 320px; }
-.toast { position: fixed; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; background: var(--surface-2); border: 1px solid var(--line);
+.toast { pointer-events: none; /* a tap goes through to what is under it */ position: fixed; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; background: var(--surface-2); border: 1px solid var(--line);
   padding: 10px 16px; border-radius: 99px; font-weight: 600; font-size: .88rem; box-shadow: 0 10px 30px rgba(var(--scrim-rgb),.4); }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -430,23 +432,41 @@ details[open] > summary::after { content: "–"; }
 .cy-range { font-size: 1.6rem; }
 .support-top { min-height: 44px; padding: 0 4px; white-space: nowrap; }
 .mood-next { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
-.cy-today-line { font-size: 1.1rem; line-height: 1.3; }
-.cy-today .linkbtn { align-self: flex-start; min-height: 44px; }
+.cy-today { align-items: center; text-align: center; padding-block: 24px; }
+.cy-today-line { font: 600 1.6rem/1.25 var(--f-display, var(--f-body)); text-wrap: balance; }
+.cy-rounds { display: flex; justify-content: center; gap: 36px; margin-top: 8px; }
+.cy-round { display: grid; justify-items: center; gap: 8px; min-width: 88px; padding: 0; border: 0; background: none; color: var(--text); font: 650 .9rem/1.2 var(--f-body); cursor: pointer; }
+.cy-round i { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--z1); }
+.cy-round.main i { border-color: transparent; background: var(--z2); color: var(--on-accent); }
+.cy-round svg { width: 28px; height: 28px; }
+.cy-round:focus-visible { outline: none; } .cy-round:focus-visible i { outline: 2px solid var(--accent); outline-offset: 3px; }
+#cyLogChoice { align-self: stretch; margin-top: 4px; } #cyLogChoice[hidden], #cyLikely[hidden], #cyLikely [hidden] { display: none; }
+.cy-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cy-tile { min-height: 64px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); color: var(--text); font: 650 .9rem/1.25 var(--f-body); text-align: left; cursor: pointer; }
+.cy-tile.on { background: rgba(var(--accent-rgb), .14); border-color: rgba(var(--accent-rgb), .55); }
 .cy-ask { border-color: var(--z2); }
 .cy-row { align-items: flex-start !important; flex-wrap: wrap; }
 .cy-row input[type=time] { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 8px; color: var(--text); }
 #cycle details > summary { cursor: pointer; list-style: none; }
 #cycle .check { align-items: flex-start; }
 #cycle .check input { margin-top: 3px; flex: none; }
+/* The day log's one-tap answers (js/cycle/ui.js drawPicks). The select under each row stays, clipped, as the saved value. */
+#cyLog .grid2 { grid-template-columns: 1fr; gap: 6px; }
+#cyLog .cy-picked { position: relative; pointer-events: none; margin-top: 6px; }
+#cyLog .cy-picked select { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+#cyLog .cy-picks .chip, #cyLikely .chip { min-height: 44px; padding-inline: 14px; }
 #cyNights span:nth-child(even) { font-size: .8rem; }
 
-/* Doctor summary (js/cycle/summary.js): plain text, printable on its own */
-.cy-summary { white-space: pre-wrap; font: .8rem/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-sm); overflow-x: auto; }
+/* Report for a doctor (js/cycle/summary.js reportPage): a white page, printable on its own */
+.cy-page { padding: 18px; border-radius: var(--r-sm); background: #fff; color: #111; overflow-wrap: anywhere; }
+.cy-page > * { margin: 0; font: .8rem/1.45 var(--f-body); color: inherit; } .cy-page .title { font-size: 1.05rem; font-weight: 700; margin-bottom: 4px; } .cy-page .h { font-weight: 700; margin-top: 10px; } .cy-page .p { margin-top: 3px; } .cy-page .row { display: block; padding: 0 0 0 10px; border: 0; }
+/* Print: only the page itself (js/cycle/ui.js printSummary puts a copy at the end of the body), at the size the PDF fits. */
+#cyPrint { display: none; }
 @media print {
-  body.cy-printing * { visibility: hidden !important; }
-  body.cy-printing #cySummary, body.cy-printing #cySummary * { visibility: visible !important; }
-  body.cy-printing #cySummary { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0; background: #fff; color: #000; }
-  body.cy-printing .cy-noprint { display: none !important; }
+  body.cy-printing > *:not(#cyPrint) { display: none !important; }
+  body.cy-printing { background: #fff !important; }
+  body.cy-printing #cyPrint { display: block; padding: 0; color: #000; --pt: var(--page-pt, 9pt); }
+  #cyPrint > * { font: 400 var(--pt)/1.32 Helvetica, Arial, sans-serif; } #cyPrint .title { font-size: calc(var(--pt) + 5pt); font-weight: 700; margin: 0; } #cyPrint .h { font-size: calc(var(--pt) + 1pt); font-weight: 700; margin-top: 6pt; } #cyPrint .p { margin-top: 2pt; } #cyPrint .row { padding-left: 8pt; }
 }
 
 /* ---------- Phone usability (tests/mobile-layout.cjs) ----------
@@ -1015,9 +1035,9 @@ button.row.food-hit { padding: 11px 0; }
 /* Days a week */
 .days-seg { display: grid; grid-template-columns: repeat(4, 1fr); align-self: stretch; }
 .days-seg button { padding: 9px 6px; }
-#heroDaysNews, #daysNews { display: flex; flex-direction: column; gap: 6px; }
-#heroDaysNews[hidden], #daysNews[hidden] { display: none; }
-#heroDaysNews p, #daysNews p { margin: 0; }
+#heroYouthNews, #heroDaysNews, #daysNews { display: flex; flex-direction: column; gap: 6px; }
+#heroYouthNews[hidden], #heroDaysNews[hidden], #daysNews[hidden] { display: none; }
+#heroYouthNews p, #heroDaysNews p, #daysNews p { margin: 0; }
 
 /* Diet plan */
 .chips-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1082,6 +1102,10 @@ button.row.food-hit { padding: 11px 0; }
 .ob-know { text-align: left; }
 .ob-know summary { cursor: pointer; font-weight: 700; }
 .know-row { display: grid; grid-template-columns: 1fr 76px 14px 64px; gap: 6px; align-items: center; font-size: .88rem; }
+.wk-table { overflow-x: auto; }
+.wk-table table { border-collapse: collapse; white-space: nowrap; }
+.wk-table th, .wk-table td { text-align: end; padding: 6px 8px; }
+.wk-table th:first-child { text-align: start; padding-inline-start: 0; }
 .know-row .field { margin: 0; }
 .know-row input { padding: 8px; }
 .know-year { display: grid; gap: 8px; font-size: .88rem; }
@@ -1434,7 +1458,7 @@ body.no-scroll { overflow: hidden; }
 .rd-player .linkbtn { color: var(--accent); }
 /* ---------- Fewer taps on Food ---------- */
 .quick-card { gap: 8px; }
-.quick-chips { display: flex; gap: 8px; flex-wrap: nowrap; }
+.quick-chips { display: flex; gap: 8px; flex-wrap: nowrap; } .quick-chips .mchip { max-width: 100%; white-space: nowrap; } .quick-chips .q-l { overflow: hidden; text-overflow: ellipsis; } .quick-chips .q-l + .kc { flex: none; white-space: pre; } /* a long meal shortens; its calories always show */
 .mchip.saved { border-style: dashed; }
 .day-head { display: flex; justify-content: space-between; align-items: center; }
 .day-nav { display: flex; gap: 6px; }
@@ -1622,6 +1646,7 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 .hr-gallery figure { margin: 0; min-width: 0; }
 .hr-gallery img { width: 100%; border-radius: var(--r-md); display: block; }
 .sk-file { display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.sk-short > .stack { padding-top: 10px; }
 .sk-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 .self-check { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .self-check .yn { display: flex; gap: 6px; flex: none; }
@@ -1666,6 +1691,40 @@ body:has(#welcome:not([hidden])) .chat-fab, body:has(#live:not([hidden])) .chat-
 #runPlanCard .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; } /* the week's arrows on one line; Done beside its run */
 #runPlanCard .row > * { min-width: 0; }
 #runPlanCard .row > button { flex: none; }
+/* Running, 29 Dec 2026: the plan as bars, today's run, the steps as blocks. One colour a run type, checked for colour-blind
+   readers on the dark cards; every coloured mark has its name beside it. Not the good / warn / bad colours: these mean a type. */
+[data-rk="easy"] { --rk: #3FA98C; } [data-rk="long"] { --rk: #6C8FE8; } [data-rk="steady"], [data-rk="threshold"], [data-rk="run"] { --rk: #C98500; } [data-rk="fast"], [data-rk="interval"], [data-rk="strides"] { --rk: #D55181; } [data-rk="race"] { --rk: #8F7BE0; }
+[data-rk="warm"], [data-rk="cool"], [data-rk="rest"] { --rk: var(--line-strong); }
+.run-plan { display: flex; gap: 2px; }
+.run-wk { flex: 1 1 0; min-width: 0; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; font: 600 .68rem var(--f-data); }
+.run-col { display: flex; align-items: flex-end; height: 112px; padding: 0 2px; border-radius: 6px 6px 0 0; }
+.run-wk.on .run-col { background: var(--surface-3); }
+.run-bar { display: flex; flex-direction: column; gap: 2px; width: 100%; max-width: 24px; margin: 0 auto; border-radius: 4px 4px 0 0; overflow: hidden; }
+.run-bar i { flex: 1 1 0; min-height: 2px; background: var(--rk); }
+.run-n { display: grid; place-items: center; min-height: 24px; border-radius: 6px; border: 1.5px solid transparent; }
+.run-n b { color: var(--text); } .run-wk.easier .run-n { border-color: var(--line-strong); } .run-wk.on .run-n { background: var(--surface-3); color: var(--text); }
+.run-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--rk); margin-right: 8px; flex: none; }
+.run-dot.easier { background: none; border: 1.5px solid var(--line-strong); border-radius: 3px; }
+.run-key { display: flex; flex-wrap: wrap; gap: 4px 14px; } .run-key span { display: inline-flex; align-items: center; } .run-key .run-dot { margin-right: 6px; }
+.run-title { font-size: 1.25rem; line-height: 1.2; } .run-ok { color: var(--good); font-weight: 700; } .run-pace { color: var(--text-2); }
+.run-row { display: grid; grid-template-columns: 56px 1fr auto; align-items: center; width: 100%; min-height: 48px; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); color: inherit; font: inherit; cursor: pointer; }
+#runNext .eyebrow { display: block; margin-bottom: 8px; }
+.run-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.run-steps li { display: flex; align-items: center; gap: 8px; } .run-set { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; } .run-rep { font: 700 .9rem var(--f-data); min-width: 34px; }
+.run-blk { flex: 1; padding: 8px 12px; font-size: .84rem; background: var(--surface-2); border-left: 6px solid var(--rk); border-radius: 6px; } .run-blk b { margin-right: 6px; }
+.run-foot { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; } .run-foot details { flex: 1; min-width: 0; }
+.run-foot summary, .run-foot .linkbtn, .run-sess > details > summary, .run-fold > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; } .run-move .linkbtn { min-height: 44px; }
+/* 16 to 20 weeks on a small phone: every fourth number, and the week that is open or now */
+@media (max-width: 400px) { .run-plan.many .run-wk:not(:nth-child(4n)):not(:first-child):not(.on) .run-n { font-size: 0; } .run-plan.many .run-n { white-space: nowrap; font-size: .58rem; letter-spacing: -.04em; } }
+.run-num { flex: none; white-space: nowrap; text-align: right; }
+.run-days { display: flex; flex-wrap: wrap; gap: 8px; } .run-days .mchip { min-height: 44px; } .run-nav .linkbtn { min-width: 44px; min-height: 44px; justify-content: center; font-size: 1.2rem; }
+.run-fold > summary { list-style: none; justify-content: space-between; } .run-fold > summary::after { content: '›'; } .run-fold[open] > summary::after { content: '›'; transform: rotate(90deg); } .run-fold > summary::-webkit-details-marker { display: none; }
+/* Running in Urdu (js/run-ur.js): the same page from right to left. Finish times and paces are words there, not only figures. */
+[dir="rtl"] .run-row { text-align: right; grid-template-columns: 76px 1fr auto; } [dir="rtl"] .run-num { text-align: left; direction: rtl; font-family: "Noto Nastaliq Urdu", var(--f-body); }
+[dir="rtl"] .run-dot { margin-right: 0; margin-left: 8px; } [dir="rtl"] .run-key .run-dot { margin-left: 6px; margin-right: 0; }
+[dir="rtl"] .run-blk { border-left: 0; border-right: 6px solid var(--rk); } [dir="rtl"] .run-blk b { margin-right: 0; margin-left: 6px; }
+[dir="rtl"] .run-nav .linkbtn, [dir="rtl"] .run-row > :last-child { font-family: var(--f-body); }
+#runPage[dir="rtl"] .lf-todo { padding-left: 0; padding-right: 18px; } #runPage[dir="rtl"] .run-fold[open] > summary::after { transform: rotate(-90deg); }
 
 /* Also today (extra goals) */
 .also-row { display: flex; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 0; color: inherit; font: inherit; min-height: 44px; cursor: pointer; }
@@ -2304,7 +2363,7 @@ body::before { background: transparent; }
 #welcome summary, #train summary, #food summary, #brain summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; cursor: pointer; }
 #train .train-more > summary, #brain details.fold > summary { padding: 2px 0; }
 /* One programme on Training (js/trainmode.js): the gym/sport programme parts hide for a hybrid week or rehab. */
-#train[data-kind="hybrid"] :is(#trainCal, #trainDay, #nextCard, #setupRow, #trainWeek),
+#train[data-kind="hybrid"] :is(#trainCal, #trainDay, #nextCard:not([data-kind="hold"], [data-kind="pain-check"]), #setupRow, #trainWeek), /* a safety hold or an unchecked injury is always shown (30 Dec 2026) */
 #train[data-kind="rehab"] :is(#trainCal, #trainDay, #nextCard, #setupRow, #trainWeek) { display: none !important; }
 .hy-hero-day { display: grid; grid-template-columns: 40px 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: .88rem; }
 .hy-hero-day.today { color: var(--text); font-weight: 600; }
@@ -2354,7 +2413,38 @@ body::before { background: transparent; }
 .sc-bar { height: 5px; border-radius: 9px; background: rgba(255,255,255,.25); overflow: hidden; }
 .sc-bar::after { content: ''; display: block; height: 100%; width: var(--p, 0%); background: var(--accent-mint); transition: width .3s; }
 .sr-ticks { display: grid; gap: 2px; } .sr-ticks .check { min-height: 48px; font-size: 1rem; }
+/* Skin routine only (the hair routine shares .sr-ticks): the next step large, ticked ones shrink to chips. */
+#srPlan .sr-ticks { display: flex; flex-wrap: wrap; gap: 6px 8px; } #srPlan .check { flex: 1 0 100%; }
+/* A step and its product picture side by side; the product pop-up (js/skinproducts-ui.js). */
+#srPlan .sr-row { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; } #srPlan .sr-row .check { flex: 1 1 0; min-width: 0; } #srPlan .check.skip { flex: 0 0 auto; opacity: .7; }
+.sp-btn { flex: 0 0 auto; padding: 0; border: 0; background: none; min-width: 48px; min-height: 48px; }
+.sp-pic { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-2); overflow: hidden; color: var(--text); }
+.sp-pic:has(img, svg) { background: #fff; } .sp-pic img, .sp-draw { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; } .sp-draw { padding: 6% 0; box-sizing: border-box; } .sp-words { font-family: inherit; display: none; } .sp-card .sp-words, .huge .sp-words, .big .sp-words { display: block; } .sp-pic.big { width: 96px; height: 96px; } .sp-pic.huge { width: 100%; height: 240px; font-size: 2rem; }
+dialog.sp-dlg { width: min(94vw, 460px); max-height: 88vh; overflow-y: auto; } .sp-head { position: sticky; top: -18px; z-index: 2; display: flex; justify-content: space-between; margin: -18px -18px 0; padding: 6px 18px; background: var(--surface); } .sp-dlg .linkbtn, .sp-dlg .chip { min-height: 48px; } .sp-mine { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .sp-card { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); color: var(--text); overflow-wrap: anywhere; } .sp-card .sp-pic { width: 100%; height: 132px; }
+.sp-say { margin: 0; } .sp-say.lv-stop, .sp-say.lv-ask { border: 1px solid rgba(var(--warn-rgb), .8); border-radius: var(--r-md); padding: 8px; } .sp-say.lv-stop { border-color: var(--bad); }
+.sp-v.lv-ok, .sp-verdict.lv-ok b { color: var(--good); } .sp-v.lv-ask, .sp-verdict.lv-ask b { color: var(--warn); } .sp-v.lv-stop, .sp-verdict.lv-stop b { color: var(--bad); font-weight: 700; } .sp-v.lv-unknown { color: var(--muted); }
+.sp-verdict { margin: 0; padding: 10px 12px; border-radius: var(--r-md); border: 1px solid var(--line-strong); background: var(--surface-2); } .sp-verdict > b { font-size: 1.15rem; } .sp-verdict.lv-ok { border-color: rgba(var(--good-rgb), .7); } .sp-verdict.lv-ask { border-color: rgba(var(--warn-rgb), .8); } .sp-verdict.lv-stop { border: 2px solid var(--bad); }
+.sp-good, .sp-ings { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } .sp-good { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sp-good li::before { content: '✓ '; color: var(--good); font-weight: 700; }
+.sp-ings li { display: flex; flex-direction: column; padding: 8px 10px; border-inline-start: 3px solid var(--line-strong); overflow-wrap: anywhere; } .sp-ings li.helpful { border-color: var(--good); } .sp-ings li.watch { border-color: var(--warn); }
+.sp-dlg .seg, #srPlan .seg { align-self: stretch; } .sp-dlg .seg button, #srPlan .seg button { min-height: 44px; } .sp-dlg textarea, .sp-dlg input { width: 100%; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 11px 12px; font-family: var(--f-body); }
+.sp-dlg .chip .muted { margin-inline-start: 6px; } .sp-dlg .seg i { font-style: normal; } .sp-dlg .seg button, #srPlan .seg button { font-family: var(--f-body); } .sp-dlg a.ghost { text-align: center; text-decoration: none; color: var(--text); box-sizing: border-box; }
+.sp-cmp { width: 100%; table-layout: fixed; border-collapse: collapse; } .sp-cmp thead th { vertical-align: top; padding: 0 4px 8px; font-weight: inherit; } .sp-cmp .sp-card { width: 100%; } .sp-cmp tbody th { text-align: center; padding-top: 8px; } .sp-cmp td { text-align: center; padding: 2px 4px 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; } .sp-cmp .diff td { font-weight: 700; } .ur .sp-cmp tbody :is(th, td) { line-height: 2.1; } .ur.sp-dlg .sp-cmp tbody :is(th, td) { line-height: 2.1; }
+.sp-foot { position: sticky; bottom: -18px; padding: 10px 0 18px; background: var(--surface); }
+/* The next step: a card with its picture, what to do, and one big round tick. Later steps are pale. */
+#srPlan .sr-row.now { padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface-2); } #srPlan .sr-row.now .sp-pic { width: 72px; height: 72px; }
+#srPlan .sr-row .check { justify-content: space-between; } #srPlan .sr-row .check > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } #srPlan .sr-row .check > span > .muted { display: block; font-weight: 400; } #srPlan .sr-row input { order: 2; border-radius: 50%; }
+#srPlan .check.now { font-size: 1.25rem; font-weight: 650; } #srPlan .later { color: var(--muted); } #srPlan .later .sp-pic { opacity: .6; }
+.sr-shelf { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; } .sr-shelf .sp-btn { position: relative; } .sr-shelf .sp-pic { width: 56px; height: 64px; } .sr-stopdot { position: absolute; top: 0; right: 0; width: 20px; height: 20px; border-radius: 50%; background: var(--bad); color: #000; font: 700 .8rem/20px var(--f-body); text-align: center; }
+.sr-has { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; } .sr-has .linkbtn { min-height: 44px; } .sr-hasline { margin: 0; }
+#srPlan .now input { appearance: none; -webkit-appearance: none; width: 56px; height: 56px; flex: none; border: 2px solid var(--accent-mint); display: grid; place-items: center; } #srPlan .now input::after { content: '✓'; font-size: 1.6rem; color: var(--accent-mint); }
+#srPlan .done { flex: 0 1 auto; min-height: 44px; padding: 0 14px 0 10px; border-radius: 999px; background: rgba(var(--good-rgb), .16); font-size: .88rem; }
+#srPlan .done input { accent-color: var(--good); }
+.sc-nav { display: flex; align-items: center; justify-content: space-between; } .sc-nav .linkbtn { min-width: 44px; min-height: 44px; } .sc-nav .linkbtn:last-child { justify-content: flex-end; } .sc-nav .linkbtn[disabled] { visibility: hidden; }
 #srPlan .sc-bar { background: var(--line); }
+.sc-one { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); color: var(--text); font-family: inherit; font-size: 1rem; text-align: start; cursor: pointer; }
+.sc-one svg { width: 52px; height: 52px; flex: none; transform: rotate(-90deg); } .sc-one > span { display: flex; flex-direction: column; gap: 2px; } .sc-one > .sc-word { margin-inline-start: auto; text-align: end; font-weight: 700; } .sc-word .small { font-weight: 400; }
+.sc-map:has(+ .sc-one) canvas { width: auto; max-width: 100%; max-height: 34vh; } /* picture, finding and Next together on one phone screen */
 .sc-map .sc-views { margin-top: 12px; }
 .sc-areas { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; }
 .sc-area { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); color: var(--text); font-family: inherit; cursor: pointer; text-align: center; }
@@ -2457,6 +2547,11 @@ body::before { background: transparent; }
 /* ---- Longevity round 2 (QK 2026-12-10): Back always reachable, Know your biology, Bloods screen, skin zone map ---- */
 /* Back sits under the status bar (not behind it) when pinned, and is a full-size tap target. */
 .screen > .back { top: env(safe-area-inset-top, 0px); min-height: 44px; display: inline-flex; align-items: center; font-size: 1rem; padding: 8px 14px 8px 2px; }
+/* Back is a full-width bar, like .sheet-back: headings used to slide past beside it and under it (QK, 30 Dec 2026).
+   Jumps inside a page, the rest timer and the report photo all stop below it. */
+.screen > .back { align-self: stretch; border-radius: 0; }
+html:has(.screen.on > .back:not([hidden])) { scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 52px); }
+.screen:has(> .back:not([hidden])) :is(.wl-rest, .bi-pic) { top: calc(env(safe-area-inset-top, 0px) + 52px); }
 .bio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .bio-tile { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin: 0; padding: 14px; text-align: left; color: inherit; font: inherit; width: auto; min-height: 104px; cursor: pointer; }
 .bio-tile.soon { cursor: default; opacity: .6; }
@@ -2512,13 +2607,17 @@ html.ar-live #viewport.flash-good { box-shadow: inset 0 0 0 6px var(--good), 0 0
 html.ar-live #viewport.flash-bad { box-shadow: inset 0 0 0 6px var(--bad), 0 0 0 200vmax var(--night); }
 html.ar-live #viewport video { display: none; }
 
+/* Scan days: a dot for each day with a saved scan; tap it to open that scan. */
+.sc-week { display: grid; grid-template-columns: repeat(7, 1fr); } .sc-week > * { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 0; border: 0; background: none; color: var(--muted); font: 600 .8rem var(--f-body); }
+.sc-week i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--line-strong); } .sc-week .on i { background: var(--accent-mint); border-color: var(--accent-mint); } .sc-week .today { color: var(--text); }
+
 /* Your skin routine (js/skinroutine-ui.js) */
 #skinroutine .chip, #skRoutine .chip { border: 1px solid var(--line); background: var(--surface-2); color: var(--text); border-radius: 999px; padding: 8px 12px; min-height: 40px; font: 600 .8rem var(--f-body); cursor: pointer; }
 #skinroutine .chip.on, #skRoutine .chip.on { background: rgba(var(--glow-rgb), .22); border-color: rgba(var(--glow-rgb), .7); }
 .sr-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .sr-night { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: var(--r-md); border: 1px solid var(--line); font-size: .7rem; }
 .sr-night.retinoid { background: rgba(var(--glow-rgb), .18); } .sr-night.acid { background: rgba(var(--accent-rgb), .14); } .sr-night.rest { opacity: .7; }
-.sr-clash.stop { border-color: rgba(var(--warn-rgb), .8); } .sr-clash.ok { opacity: .85; }
+.sr-clash.lv-stop { border-color: rgba(var(--warn-rgb), .8); } .sr-clash.lv-ok { opacity: .85; }
 .sr-adjust { border-color: rgba(var(--glow-rgb), .6); }
 #srMine input, #srMine select, #srMine textarea { width: 100%; box-sizing: border-box; }
 /* Daily brain (js/brain-today-ui.js): plan card, explain table, report feature cards. */
@@ -3308,18 +3407,50 @@ button.lg-bar { cursor: pointer; }
 .cy-strip-next { border: 2px dashed var(--z1); background: rgba(var(--z2-rgb), .14); }
 .cy-strip-line .cy-strip-today { top: -3px; bottom: -3px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--text); }
 .cy-strip-names { display: flex; justify-content: space-between; gap: 12px; margin-top: 4px; line-height: 1.35; } .cy-strip-names > :nth-child(2) { text-align: right; }
+/* Ticking period days (js/cycle/ticks.js): a circle under each day; filled with a tick when chosen. */
+.cy-cal-day.cy-tick { flex-direction: column; gap: 4px; min-height: 58px; background: none; }
+.cy-tick i { display: grid; place-items: center; width: 22px; height: 22px; box-sizing: border-box; border: 2px solid var(--line-strong); border-radius: 50%; }
+.cy-tick[aria-checked="true"] i { border-color: var(--z2); background: var(--z2); }
+.cy-tick[aria-checked="true"] i::before { content: ''; width: 5px; height: 10px; margin-top: -3px; border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.cy-tick:disabled { opacity: .35; cursor: default; } .cy-tick:disabled i { border-color: transparent; }
+/* Her cycles as rows of dots (js/cycle/glance.js cycleRows): filled = period, ring = today, small speck = any other day. */
+.cy-cycles { display: grid; gap: 14px; }
+.cy-cyc { display: grid; gap: 6px; } .cy-cyc > .small { display: flex; justify-content: space-between; }
+.cy-dots { position: relative; display: grid; grid-template-columns: repeat(45, minmax(0, 1fr)); align-items: center; justify-items: center; height: 10px; }
+.cy-dot { box-sizing: border-box; width: 3px; height: 3px; border-radius: 50%; background: var(--muted); }
+.cy-dot.period { width: 7px; height: 7px; background: var(--z2); }
+.cy-dot.fertile { width: 5px; height: 5px; border-radius: 1px; background: var(--info); transform: rotate(45deg); }
+.cy-dot.today { width: 8px; height: 8px; border: 2px solid var(--text); background: transparent; } .cy-dot.today.on { background: var(--z2); }
+.cy-cyc.cut .cy-dots::after { content: '+'; position: absolute; right: -9px; color: var(--muted); font-size: .8rem; }
+/* The cycle as one line in four parts (js/cycle/learn.js); today's part is taller. */
+.cy-parts { display: flex; align-items: center; gap: 3px; height: 22px; } .cy-parts i { height: 10px; border-radius: 5px; } .cy-parts i.now { height: 20px; border-radius: 8px; }
+.cy-part { width: 12px; height: 12px; border-radius: 4px; }
+:is(.cy-parts i, .cy-part).period { background: var(--z2); } :is(.cy-parts i, .cy-part).before { background: var(--line-strong); } :is(.cy-parts i, .cy-part).fertile { background: var(--info); } :is(.cy-parts i, .cy-part).after { background: var(--surface-3); border: 1px solid var(--line-strong); box-sizing: border-box; }
+/* One symptom by cycle (js/cycle/glance.js symptomGrid): big filled = a stronger answer, ring = answered with less, speck = not logged. */
+.cy-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
+.cy-grid-days { position: relative; display: grid; align-items: center; } .cy-grid-days.cut::after { content: '+'; position: absolute; right: -10px; color: var(--muted); font-size: .8rem; }
+.cy-grid-days i, .cy-grid-key { justify-self: center; box-sizing: border-box; border-radius: 50%; }
+.cy-grid .on { width: 8px; height: 8px; background: var(--z1); } .cy-grid .less { width: 7px; height: 7px; border: 1.5px solid var(--z1); } .cy-grid .blank { width: 2px; height: 2px; background: var(--muted); }
+.cy-grid-key.on { width: 10px; height: 10px; background: var(--z1); } .cy-grid-key.less { width: 10px; height: 10px; border: 2px solid var(--z1); } .cy-grid-key.blank { width: 3px; height: 3px; background: var(--muted); }
+.cy-grid-foot { display: flex; justify-content: space-between; }
 .cy-cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .cy-cal-head .ghost { min-width: 44px; min-height: 44px; padding: 0; font-size: 1.3rem; line-height: 1; }
 .cy-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .cy-cal-wd { text-align: center; font-size: .75rem; color: var(--muted); }
 .cy-cal-day { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0; border: 1px solid transparent; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text); font: inherit; font-size: .9rem; cursor: pointer; }
+.cy-cal-nth { position: absolute; top: 3px; left: 5px; font-size: .625rem; line-height: 1; font-weight: 500; opacity: .75; }
 .cy-cal-day.cy-cal-out { opacity: .45; }
 .cy-cal-day.cy-cal-today { border-color: var(--line-strong); font-weight: 700; text-decoration: underline; }
 .cy-cal-day.cy-cal-period { background: var(--z2); color: var(--on-accent); }
 .cy-cal-day.cy-cal-start { box-shadow: inset 0 4px 0 var(--on-accent); }
+.cy-cal-day.cy-cal-start .cy-cal-nth { top: 8px; left: 4px; } /* clear of the dark edge */
 .cy-cal-day.cy-cal-spot { border: 2px dotted var(--z2); }
 .cy-cal-day.cy-cal-win { border: 2px dashed var(--z1); background: rgba(var(--z2-rgb), .14); }
 .cy-cal-day.cy-cal-ahead { border: 1px dashed var(--muted); }
+/* Estimated fertile days (js/cycle/fertile.js): filled = most likely, a line under the number = possible. */
+.cy-cal-day.cy-cal-likely { background: rgba(var(--info-rgb), .3); }
+.cy-cal-day.cy-cal-likely:not(.cy-cal-spot, .cy-cal-today) { border-color: var(--info); }
+.cy-cal-day.cy-cal-possible { box-shadow: inset 0 -3px 0 var(--info); }
 .cy-cal-day.cy-cal-pick { outline: 2px solid var(--text); outline-offset: 1px; }
 .cy-cal-day:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cy-cal-dot { position: absolute; bottom: 5px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: currentColor; }
@@ -3331,15 +3462,11 @@ button.lg-bar { cursor: pointer; }
 .cy-cal-jump input, .cy-cal-jump .ghost { min-height: 48px; }
 @media (max-width: 359px) { /* audit U04: wider day cells, still a full week per row; the date field below is the full-size way */
   .cy-cal { gap: 4px 2px; margin-inline: -14px; }
+  .cy-group-in > #cyCalendar { margin-inline: -14px; padding-inline: 14px; } /* its box holds the wider days */
   .cy-cal-jump { grid-template-columns: minmax(0, 1fr); }
 }
 #cyLog, #cyCalendar, #rehabActive { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 72px); }
 .cy-cal-detail { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); }
-.cy-bars { display: grid; gap: 6px; }
-.cy-bar { display: grid; grid-template-columns: 4.2em 1fr auto; align-items: center; gap: 8px; }
-.cy-bar-track { height: 10px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
-.cy-bar-track i { display: block; height: 100%; border-radius: 5px; background: var(--z2); }
-.cy-bar-out .cy-bar-track i { background: repeating-linear-gradient(135deg, var(--muted) 0 4px, transparent 4px 8px); }
 /* ---------- Strength logging extras (22 Dec 2026, js/strength-ui.js): plates under the next set, tap Previous,
    the new-best note, the plates sheet, and the trend and records on an exercise's history sheet ---------- */
 .wl-grid .prev.tap { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; border-radius: 6px; padding: 8px 2px; margin: -8px -2px; }
@@ -3411,7 +3538,7 @@ html[data-qk-theme="studio"] #food:has([data-st-log]) .cta[data-settargets] {
 html[data-qk-theme="studio"] #train:has(#nextCard:not([hidden]):not([data-kind=workout]):not([data-kind=continue])) .st-logset,
 html[data-qk-theme="studio"] #longevity:has(#lgNextBtn) .st-cta[data-stgo=bloods],
 html[data-qk-theme="studio"] #bloods:has(.bd-upload) [data-st=bloods-empty] .st-cta,
-html[data-qk-theme="studio"] #cycle:has(#cyTodayBtn) .st-cta[data-st=gap-act],
+html[data-qk-theme="studio"] #cycle:has(#cyToday) .st-cta[data-st=gap-act],
 html[data-qk-theme="studio"] #calm:has(#calmNow) .st-cta[data-st=gap-act] {
   background: transparent; color: var(--st-ivory); border: 1px solid var(--st-edge-strong); box-shadow: none; font-weight: 600; }
 
@@ -3665,6 +3792,11 @@ dialog.body-ask input { min-height: 48px; }
 [data-urroot] input, [data-urroot] textarea { direction: ltr; unicode-bidi: plaintext; }
 .ur-t { font-family: "Noto Nastaliq Urdu", var(--f-body); letter-spacing: 0; line-height: 1.9; unicode-bidi: plaintext; text-align: start; text-transform: none; }
 #toast[data-urroot] { line-height: 1.9; }
+/* The plan page in Urdu: an exercise name is English, and "plaintext" above would send its whole row to the far side from its number. */
+#momPlan[data-urroot] .prog-day ol { padding: 0 24px 0 0; }
+#momPlan[data-urroot] .prog-day li { unicode-bidi: normal; text-align: right; }
+#momPlan[data-urroot] .prog-day li span[dir="ltr"] { margin-right: 8px; }
+#momPlan[data-urroot] .prog-day li span.muted { font-family: inherit; }
 /* Small print a member reads on a first view, up to 12 px (ease audit "tinyText" at 390 px). The brand mark stays as designed. */
 .feel button span, .hs-name, .mood-face, .faith-txt .eyebrow, #foodToday .food-sum .eyebrow, .lg4-h, .fcal-d .fcal-w, .fcal-d .fcal-k { font-size: .75rem; }
 /* ---------- Mind library (js/mind-lib-ui.js) and Sleep insight (js/sleep-ui.js), 23 Dec 2026: one block ---------- */
@@ -3722,7 +3854,7 @@ dialog.body-ask input { min-height: 48px; }
 .lc-block { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line, rgba(128,128,128,.25)); }
 .lc-chips .mchip { min-height: 44px; }
 .lc-consent ul { margin: 0; padding-left: 18px; }
-.lc-paused { margin: 0; padding-left: 18px; }
+.lc-paused { margin: 0; } .lc-paused ul { padding-left: 18px; }
 #stageToday b, #stageToday p, .lc-block p { overflow-wrap: anywhere; }
 #lcUrgent { max-width: min(560px, 94vw); max-height: 88vh; overflow: auto; }
 
@@ -4024,6 +4156,8 @@ html[data-qk-theme=studio] #board > .page-head ~ p.muted, html[data-qk-theme=stu
 .cy-group-in > .card + .card { border-top: 1px solid var(--line); border-radius: 0; padding-top: 16px; } .cy-cal-more > summary { min-height: 44px; display: flex; align-items: center; }
 /* Rehab: one Start for today's session (js/rehab-session-ui.js) */
 .rsess-big { display: grid; justify-items: center; gap: 2px; padding: 8px 0; } .rsess-big .num { font-size: 4.2rem; line-height: 1; }
+.rsess-pic { display: flex; justify-content: center; gap: 8px; } .rsess-pic:empty { display: none; } /* the exercise's clip or drawing (js/rehab-media.js) */
+.rsess-pic img { width: min(128px, 40%, 22vh); height: auto; aspect-ratio: 1; border-radius: var(--r-md); } .rsess-pic video { display: block; width: 100%; max-height: 32vh; background: var(--media); border-radius: var(--r-md); object-fit: contain; }
 .rsess-row { display: flex; gap: 10px; } .rsess-row .ghost { flex: 1 1 0; min-height: 48px; } .rsess-row .rsess-stop { flex-grow: 2; color: var(--bad); border-color: rgba(var(--bad-rgb), .5); }
 
 /* Ask Muhammad, above the tabs on every page (QK, 28 Dec 2026). Hidden where the chat button always was: sign-up, live camera, open sheets. */
@@ -4114,3 +4248,30 @@ html[data-pages] #suppPage:not([open]) { display: none; }
 .food-daily .water-l #waterNow { white-space: nowrap; font-size: .8rem; }
 .food-daily .water-l .bar, .food-daily .water-l > .muted { grid-column: 1 / -1; }
 @media (max-width: 359px) { .food-daily .water-l { grid-template-columns: 1fr; } .food-daily .water-l .water-btns { grid-column: 1; grid-row: auto; } }
+
+/* Food numbers (js/foodboard-ui.js, 29 Dec 2026): the week by day, one tile, one page for every number, the squares, the goal. */
+.fb-grid { display: grid; gap: 4px; }
+.fb-row { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr) 3rem; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fb-row > .data { text-align: right; color: var(--muted); } .fb-days { min-height: 0; cursor: default; }
+.fb-cells { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.fb-cells em { font: 600 .72rem/1 var(--f-body); color: var(--muted); text-align: center; } .fb-cells em.on { color: var(--text); }
+.fb-cells i { position: relative; height: 36px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
+.fb-cells i b { position: absolute; inset: auto 0 0; border-radius: 4px; background: var(--accent); } .fb-cells i.today b { opacity: .55; }
+.fb-cells i.part, .fb-sq i.part { background: repeating-linear-gradient(135deg, var(--line-strong) 0 2px, var(--surface-2) 2px 6px); }
+.fb-cells.aim::after { content: ""; position: absolute; inset: 25% 0 auto; border-top: 1px dashed var(--text-2); opacity: .6; pointer-events: none; }
+.fb-tile .eyebrow, .fb-goalrow .eyebrow { display: flex; justify-content: space-between; } .fb-go { font-size: 1.1rem; line-height: .8; letter-spacing: 0; }
+.food-trend:has(.fb-tile) { grid-template-columns: repeat(2, minmax(0, 1fr)); } .food-trend > .ghost.full { grid-column: 1 / -1; }
+.fb-mini { width: 100%; height: 30px; display: block; } .fb-mini .trend { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.fb-mini .day-bar, .fb-chart .day-bar { fill: var(--accent); } .fb-mini .day-bar.now, .fb-chart .day-bar.now { opacity: .55; } /* not .bar: that name sets a fixed height, and it wins over an SVG bar's own */
+.fb-mini .aim, .fb-chart .aim { fill: none; stroke: var(--text-2); stroke-dasharray: 3 3; opacity: .6; vector-effect: non-scaling-stroke; } .fb-chart .miss { fill: var(--muted); }
+:is(#goalBody, #numBody, #foodHabits, .madeof) .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } :is(#numBody, .madeof) .row > .data { flex: none; white-space: nowrap; } #foodHabits .row > span:first-child { font-family: var(--f-body); }
+.fb-head .num { font-size: 2rem; } .wrange.fb-range { justify-self: stretch; align-self: stretch; } .fb-range button { min-height: 44px; }
+.fb-food { display: grid; gap: 4px; }
+.fb-habit { display: grid; gap: 8px; } .fb-sq { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 4px; }
+.fb-sq i { aspect-ratio: 1; border-radius: 4px; background: var(--surface-3); } .fb-sq i.full { background: var(--accent); } .fb-sq i.pre { background: none; } .fb-sq i.today { background: none; border: 1px solid var(--line-strong); }
+.fb-goalkg { display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; gap: 10px; align-items: end; } .fb-goalkg .ghost { min-height: 52px; font-size: 1.4rem; }
+.fb-goalkg label { display: grid; gap: 4px; text-align: center; } .fb-goalkg input { text-align: center; font: 700 1.5rem var(--f-display); min-height: 52px; width: 100%; min-width: 0; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface-2); color: var(--text); appearance: textfield; -moz-appearance: textfield; }
+.fb-goalkg input::-webkit-inner-spin-button { appearance: none; margin: 0; } #goalSave:disabled { opacity: .45; }
+.ur .fb-cells, .ur .fb-chart, .ur .fb-mini, .ur .fb-sq, .ur .fb-range { direction: ltr; } .ur .fb-go { font-family: var(--f-body); direction: ltr; unicode-bidi: isolate; transform: scaleX(-1); } .ur :is(.fb-tile, .fb-goalrow) .num { text-align: right; } /* time runs left to right in every chart */
+.fb-out { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } .fb-out .num { font-size: 1.35rem; text-align: right; }
+html[data-pages] :is(#goalPage, #numPage):not([open]) { display: none; }

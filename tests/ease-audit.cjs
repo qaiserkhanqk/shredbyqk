@@ -62,7 +62,10 @@ function measure(opts) {
       else if (hidY && el.scrollHeight > el.clientHeight + 3 && !cs.webkitLineClamp?.match?.(/\d/) && cs.display !== 'inline') res.clipped.push(`${name(el)} (height, ${el.scrollHeight - el.clientHeight}px lost)`); }
   }
   // controls
-  const ctl = all.filter(el => el.matches('button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button]') && !el.disabled);
+  const ctl = all.filter(el => el.matches('button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button]') && !el.disabled
+    // 31 Dec 2026: a stored value behind one-tap buttons (js/cycle/ui.js drawPicks) is not a control: it must be all three of
+    // hidden from screen readers, out of the tab order and closed to touch. Its buttons are measured here like any other.
+    && !(el.closest('[aria-hidden=true]') && el.tabIndex === -1 && getComputedStyle(el).pointerEvents === 'none'));
   const boxes = [];
   for (const el of ctl) {
     const t = (el.type === 'checkbox' || el.type === 'radio') && el.closest('label') ? el.closest('label') : el;
@@ -298,7 +301,7 @@ function measure(opts) {
       // It runs before the period job, while the Today button ("My period started today") is still there to be pressed by mistake.
       try { await closeSheets(p); await goTab(p, 'cycle'); await wait(p, 600);
         const read = () => p.evaluate(() => ({ btn: document.querySelector('#cyTodayBtn')?.textContent || '', line: document.querySelector('#cyTodayLine')?.textContent || '', toast: [...document.querySelectorAll('.toast, #toast')].map(t => t.textContent).join(' ') }));
-        const b4 = await read(); const had = await tapIf(p, '#cycle [data-st=gap-act]'); await wait(p, 900); out.cycleOpenLog = { had, gone: await p.evaluate(() => !!document.querySelector('#cycle [data-st=gap-note]')?.textContent && !document.querySelector('#cycle [data-st=gap-act]')), before: b4, after: await read() };
+        const b4 = await read(); const had = await tapIf(p, '#cycle [data-st=gap-act]'); await wait(p, 900); out.cycleOpenLog = { had, gone: await p.evaluate(() => !!document.querySelector('#cycleRoot')?.textContent.trim() && !document.querySelector('#cycle [data-st=gap-act]') /* 31 Dec 2026: the card's last line left Cycle too (fe316b62), so 'gone' means no such button and the log's own page drawn */), before: b4, after: await read() };
       } catch (e) { out.errors.push(`cycle open-log probe: ${e.message.split('\n')[0]}`); }
       await job('set', 'Log a set in today\'s workout', [['Start today\'s workout', ['#today [data-st-act]', '#hwStart']], ['Start workout', ['#planStart'], true], ['Log set', ['#workout [data-st-logset]', '#workout [data-wltick]']]],
         (a, z) => JSON.stringify(z) !== JSON.stringify(a));

@@ -3,7 +3,11 @@
 Working table, 28 December 2026. Built on this branch. QK approved the plans on 29 December 2026, with a half marathon first where the 10% rule cannot reach a marathon long run. Still open: the physio's check of the sore-area list and a native reader for the new Urdu.
 
 Every session: warm-up, main lifts, supplementary lifts, McGill's Big Three and abs, then stretching.
-Core work comes after the heavy lifts, so a tired trunk does not spoil them.
+Since 29 December 2026 (QK) the Big Three opens the session, short and easy, and abs stay last.
+
+**Days.** Every gym and home plan starts on five days, Monday to Friday, with 4 and 3-day versions (js/weeks.js, js/frequency.js) and an optional Saturday for weak muscles. The Days column below is the number the plan was first written for. These new weeks are waiting for QK's review.
+
+**Weights.** On the muscle, power building and powerlifting plans, the main barbell lifts follow a weekly build-up for anyone who is not a beginner and has nothing holding them back (docs/strength-forecast.md). Because it goes down as well as up on purpose, those lifts never show "Stuck for 3 sessions". Every other lift still can.
 
 ## In the gym
 
@@ -13,6 +17,7 @@ Core work comes after the heavy lifts, so a tired trunk does not spoil them.
 | Build muscle | Mass Monster | Intermediate | 4 | Upper / lower | Already there |
 | Build muscle | Hypertrophy Lab | Intermediate | 5 | Push, pull, legs, upper, lower | Already there |
 | Build muscle | Elite Physique | Intermediate | 5 | Body parts | Already there |
+| Build muscle | Bodybuilding Split | Intermediate | 5 | One body part a day | New, 29 December |
 | Build muscle | Push Pull Legs | Advanced | 6 | Push, pull, legs, twice a week | New |
 | Build muscle (extra block) | 10×10 Inferno | Advanced | 3 | German Volume, 4 weeks only | Changed |
 | Lose fat | First Steps | Beginner | 2 | Full body, dumbbells | Already there |

@@ -61,8 +61,11 @@ check('distractors only once the flash is short', !B.speedTrial(300).distractors
   const share = ts.filter(t => t.match).length / ts.length;
   check('about a third of words match their ink', share > 0.25 && share < 0.45, share.toFixed(2));
   check('mismatched words never accidentally match', ts.every(t => t.match === (t.word === t.ink)));
-  const sc = B.clashScore([{ ok: true, match: true, rt: 500 }, { ok: true, match: false, rt: 700 }, { ok: false, match: false, rt: 400 }]);
+  const sc = B.clashScore([{ ok: true, match: true, rt: 500 }, { ok: true, match: false, rt: 700 }, { ok: false, match: false, rt: 400 }], { min: 3 });
   check('clash score = right − wrong; interference = slower on tricky words', sc.score === 1 && sc.interference === 200 && sc.meanRT === 600);
+  // 30 Dec 2026, deliberate (user test): too few answers give no timing figures.
+  const few = B.clashScore([{ ok: true, match: true, rt: 500 }, { ok: true, match: false, rt: 700 }]);
+  check('two answers: the count, but no speed', few.right === 2 && few.meanRT === null && few.interference === null);
 }
 
 // Quran spaced review

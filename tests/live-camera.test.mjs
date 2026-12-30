@@ -184,6 +184,9 @@ function runSet(key, gen, view, { reps = 5, opts, settle = 30, hold = 15, down =
   check('B front-view gait: a brief tracking glitch is not reported as hip drop', g.ok && g.view === 'front' && !g.findings.some(f => /Hip drop/.test(f.title)), g.ok ? g.metrics[0].value : g.reason);
   const d = analyseGait(frontWalk(false, 7), { mode: 'walk' });
   check('B front-view gait: a repeated 7° drop on every step is still found', d.ok && d.findings.some(f => /Hip drop/.test(f.title)), d.ok ? d.metrics[0].value : d.reason);
+  // 30 Dec 2026 (fault R3): a very large drop also says to film again and see a physio; a 7° drop does not.
+  const why = r => r.findings.find(f => /Hip drop/.test(f.title))?.why || '', big = analyseGait(frontWalk(false, 20), { mode: 'walk' });
+  check('B front-view gait: a very large drop asks for a second film and a physio, a small one does not', big.ok && /see a physio/.test(why(big)) && !/physio/.test(why(d)), big.ok ? big.metrics[0].value : big.reason);
 }
 
 // ---------- C. Posture scan ----------

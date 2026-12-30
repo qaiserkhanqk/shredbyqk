@@ -26,11 +26,12 @@ export function setLiveSkeletonFlag(name, on, storage = globalThis.localStorage)
 
 const RUN = ['gait', 'sprint'], SPORT = ['jump', 'land', 'sls', 'bowl'];
 /**
- * Which path a camera session belongs to, or null for none. Only a live camera has a live layer: an uploaded or
- * recorded video, the demo and the body scan never do. During a rehab plan a set counts as rehab, the stricter switch.
+ * Which path a session belongs to, or null for none. A live camera and an uploaded video both have the layer (QK, 30 Dec
+ * 2026: "Skeleton should be added everywhere, no matter if it's a live video or an uploaded video"); the demo and the body
+ * scan never do. During a rehab plan a set counts as rehab, the stricter switch.
  */
 export function livePath({ mode, source, rehab = false } = {}) {
-  if (source !== 'camera') return null;
+  if (source !== 'camera' && source !== 'file') return null;
   if (mode === 'form') return rehab ? 'rehab' : 'workout';
   if (mode === 'rom') return 'rehab';
   if (RUN.includes(mode)) return 'running';

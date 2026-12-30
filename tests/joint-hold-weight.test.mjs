@@ -13,6 +13,7 @@ import * as warm from '../js/warmup.js';
 import { calibration, resolveCalibration, readCalibration, choiceKey, riseTo, riseLeft } from '../js/set-coach.js'; // 28 Dec 2026: the rise rules QK approved
 import * as M from '../js/studio-home-model.js';
 import * as SW from '../js/startweight.js';
+import { smallSteps } from '../js/programs.js'; // 29 Dec 2026: the join with the new plans
 import * as FIRST_LIFTS from '../js/beginnerstart.js'; // 28 Dec 2026: the first weight can come from a known lift
 
 const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
@@ -26,7 +27,7 @@ class Clock extends Date { constructor(...a) { if (a.length) super(...a); else s
 Clock.t = noon;
 const day = (d, kg, x = {}) => [0, 1, 2].map(i => ({ ex: K, at: noon - d * DAY + i * 3e5, kg, reps: 8, good: 8, target: 8, rir: 2.5, manual: true, ...x }));
 
-function phone({ sessions = day(2, 40), own = null, ownAt = noon - DAY, flags = [], blood = false, now = noon } = {}) {
+function phone({ sessions = day(2, 40), own = null, ownAt = noon - DAY, flags = [], blood = false, now = noon, wave = {} } = {}) {
   Clock.t = now;
   const dom = {}, $ = s => dom[s] ||= { value: '', hidden: false, textContent: '', innerHTML: '', classList: { toggle() {}, add() {}, remove() {} }, parentElement: {}, lastChild: {}, dataset: {} };
   const S = { profile: { age: 30 }, sessions: [...sessions], jointFlags: flags, prog: own ? { override: { [K]: { kg: own, at: ownAt } } } : {}, prefs: {} };
@@ -34,7 +35,7 @@ function phone({ sessions = day(2, 40), own = null, ownAt = noon - DAY, flags = 
     unit: () => 'kg', persist() {}, toast() {}, lightWeek: () => false, programScheme: () => null, strengthPct: () => null, blockWeek: () => 1, isYouth: () => false, TG: { isBeginner: () => false },
     adjustKg: (id, kg) => ({ kg, changed: false, note: '' }), bpUI: { holding: () => blood }, todayKey: () => new Clock().toDateString(), todayItems: () => [[K, '3×8']], dayItems: () => [[K, 3, 8, 90]],
     restCap: () => null, hyGymOn: () => false, plannedSets: () => 3, setsToday: () => ctx.S.sessions.filter(s => s.ex === K && s.at >= new Date(Clock.t).setHours(0, 0, 0, 0)).length, personal: { bwTarget: () => null, hurts: () => false, comingBack: () => false, canDo: () => true, equipNow: () => [] }, painNow: () => [],
-    memory: { returningAreas: () => [] }, wlWho: () => ({}), readyLevelNow: () => 'go', gateNow: () => ({ exercise: true, restricted: false }), todayAdjust: () => null, lifestage: { lifeStage: () => null },
+    memory: { returningAreas: () => [] }, wlWho: () => ({}), waveFor: () => wave, nextTurn: () => Clock.t + DAY, /* 29 Dec 2026: the weekly build-up (js/loadplan.js); {} = not on it */ smallSteps, activeProgram: () => null, meetRow: () => null, readyLevelNow: () => 'go', gateNow: () => ({ exercise: true, restricted: false }), todayAdjust: () => null, lifestage: { lifeStage: () => null },
     inPlan: () => true, exFor: () => null, isHoldId: () => false, coachOf: () => '', clearInterval() {}, deloadWeek: () => false, TIPS: {}, BREATHING: { cue: '' } };
   const code = [cut('function rxFor(k)', 'let curRx = null'), cut('let curRx = null', "$('#rxEdit').onclick"), cut(app.includes('const holdRow =') ? 'const holdRow =' : 'const planToday = () =>', 'let planAll'), cut('function latestCalibration(k)', 'function askNextLoad'),
     cut('function quickMode()', 'let ql = null'), 'var ql = null, qlTimer = null, saidBreathSafety = false;', cut('function qlStartKg(k)', "$('#qlSwap').onclick"), cut('function wlPlan(k)', 'let wlTapGuard'), line('function wlFirstTime(k)'), cut('function liftOf(k)', 'function adjustKg('), app.includes('function nextHeld(') ? line('function nextHeld(') : '',
@@ -56,6 +57,13 @@ t('no joint pain: the member\'s own 50 kg is filled in, as before', () => {
 t('joint pain flagged: the target, the workout list and the Studio card all show last time\'s 40 kg', () => {
   const p = phone({ own: 50, flags: flag() });
   assert.equal(p.rxFor(K).kg, 40); assert.deepEqual([...p.rows()].map(r => r.kg), [40, 40, 40]);
+});
+t('29 Dec 2026: a joint hold lowers a weight planned by the weekly build-up too', () => {
+  const planned = { kg: 47.5, reps: 5, sets: 3, mode: 'linear', cls: 'big-upper', action: 'pct', why: 'Week 3: stop with about 1 rep left.' };
+  assert.equal(phone({ wave: { planned } }).rxFor(K).kg, 47.5); const p = phone({ wave: { planned }, flags: flag() }); assert.equal(p.rxFor(K).kg, 40); assert.deepEqual([...p.rows()].map(r => r.kg), [40, 40, 40]);
+});
+t('29 Dec 2026: someone kept off the build-up is held to its lightest week, on every screen that shows the weight', () => {
+  const p = phone({ wave: { capKg: 37.5 } }); assert.equal(p.rxFor(K).kg, 37.5); assert.equal(p.rows()[0].kg, 37.5);
 });
 t('the Studio line still says why, with the same number in the box', () => {
   const p = phone({ own: 50, flags: flag() }), c = p.card();

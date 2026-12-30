@@ -111,7 +111,8 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
       const { c, p } = await open(375, 667);
       await signUp(p, { route: 'physical', gender: 'woman', age: 33, name: 'Ayesha' }); await wait(p, 800);
       await reopen(p, S => { S.plan = { ...(S.plan || {}), days: [0, 1, 2, 3, 4, 5, 6] }; });
-      const k = await p.evaluate(() => (window.__shred.dayItems() || [])[0]?.[0]);
+      // 29 Dec 2026: the day now opens with McGill's Big 3 (two sets), so this resumes the first exercise with three sets or more.
+      const k = await p.evaluate(() => (window.__shred.dayItems() || []).find(i => parseInt(i[1], 10) >= 3)?.[0]);
       await reopen(p, new Function('S', `const now = Date.now(); S.wl = { day: new Date().toDateString(), ids: ['${k}'], done: false };
         S.sessions = [...(S.sessions || []), { id: 'f2-1', ex: '${k}', at: now - 900e3, reps: 8, kg: 20 }, { id: 'f2-2', ex: '${k}', at: now - 600e3, reps: 8, kg: 20 }];`));
       await toHome(p);

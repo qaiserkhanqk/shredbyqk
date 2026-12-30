@@ -149,5 +149,12 @@ check('urdu: counts, sets, rest, switch sides', toUrdu('seven') === 'سات' && 
 check('urdu: a set summary with a form tip stays English', toUrdu('Set done. 8 reps, 6 clean. One thing for next set: Knees out.') === null);
 check('urdu: long coaching sentences stay English', toUrdu('Bar close to your shins. Brace, and go.') === null);
 
+// 29 Dec 2026: with no bike, an easy ride became 30 minutes of sprints, or of bear crawls for a sore knee.
+for (const have of [['none'], ['dumbbells'], ['bands'], ['barbell', 'machines'], ['cardio'], undefined]) for (const pain of [[], ['knee'], ['hip'], ['ankle'], ['back']]) {
+  const got = P.personalDay([['bikeEasy', 1, '30 min', 0]], LIB, { have, pain }).items.filter(it => /min/.test(it[2]));
+  check(`easy cardio stays easy (${have || 'full gym'}, ${pain[0] || 'no pain'})`, got.length === 1 && ['walk', 'bikeEasy'].includes(got[0][0]), JSON.stringify(got));
+}
+check('someone with cardio machines has a bike', P.canDo(LIB, 'bikeEasy', ['cardio']) && !P.canDo(LIB, 'bikeEasy', ['none']));
+
 if (fail) { console.log(`${fail} FAILED`); process.exit(1); }
 console.log('personal: all pass');

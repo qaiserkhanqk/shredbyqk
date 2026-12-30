@@ -164,12 +164,23 @@ ok('positive control: the authorised member does get the pause (the rule was not
   ok('she can clear her answer', M.gapAnswer(s, t) === null && !('gapAnswer' in s));
 }
 
+/* ================= After a no: only pregnancy, through every reader (29 Dec 2026; js/cycle/outside.js) ================= */
+{ const { READERS } = await import('../js/cycle/outside.js'), args = { cycleTagsFor: [[t]] };
+  phone('granted', 10); M.setPlanPermission(globalThis.__twDiary, false, at); M.setLinkUse(globalThis.__twDiary, true, at);
+  for (const r of Object.keys(READERS)) { const x = await cycle[r](...(args[r] || [])); ok(`said no: ${r} gives nothing`, r === 'careAccess' ? x === 'off' : r === 'homeSummary' ? x.line === 'Open Cycle' && !x.button : x === null, x); }
+  M.setSituation(globalThis.__twDiary, 'pregnant', true, { at });
+  for (const r of Object.keys(READERS)) { const x = await cycle[r](...(args[r] || [])); ok(`said no and pregnant: ${r}`, r === 'careAccess' ? x === 'off' : r === 'homeSummary' ? x.line === 'Open Cycle' && !x.button : r === 'hormoneInputs' ? x.status.status === 'pregnant' && !x.starts.length && !x.setup && !x.phase : x === null, x); }
+  globalThis.__twDiary = M.blankState('synthetic'); for (const r of Object.keys(READERS).filter(r => !['homeSummary', 'careAccess'].includes(r))) { const x = await cycle[r](...(args[r] || [])); ok(`Cycle not agreed to: ${r} gives nothing`, x === null, x); }
+}
+
 /* ================= No flag, save, sync or other use; 24 training days in four weeks ================= */
 for (const mode of MODES) {
   NT.setFuelHold(false); CC.clearSnapshot();
   const ph = phone(mode, 95, { hormones: HM.blank(), sessions: Array.from({ length: 24 }, (_, j) => ({ at: now - (j + 1) * DAY })) });
   let saved = 0; UI.initHormones({ S: () => ph.S, persist: () => { saved++; } });
-  const inp = await cycle.hormoneInputs();
+  // 29 Dec 2026 (QK, "Only pregnancy"): after a no nothing goes out, so the card is drawn from the record, as the Cycle page does.
+  const got = await cycle.hormoneInputs(); ok(`${mode}: what other pages get`, (got === null) === (mode === 'declined'));
+  const inp = got || (await (async () => { const CS = await import('../js/cycle/status.js'), s = globalThis.__twDiary; return { status: CS.statusFor(s, t), starts: s.periods.map(p => p.start), setup: s.setup || null, gapConfirmed: false }; })());
   const html = UI.statusCardHTML(inp.status, { starts: inp.starts, today: t, setup: inp.setup, gapConfirmed: inp.gapConfirmed });
   ok(`${mode}, 24 training days: drawing the card flags nothing and saves nothing`, ph.S.cycleFlag === undefined && saved === 0, { flag: ph.S.cycleFlag, saved });
   const confirmed = ['answer-only', 'granted', 'withdrawn'].includes(mode);
@@ -204,7 +215,7 @@ for (const mode of MODES) {
   ok('sync: the coach column for a cycle flag is always null', /cloud\.updateMe\(\{ cycle_flag: null \}\)/.test(sync) && !/cycle_flag: (?!null)/.test(sync));
   ok('no code writes S.cycleFlag any more', !/cycleFlag\s*=[^=]/.test((hui + app + ui).replace(/^\s*\/\/.*$/gm, '')));
   ok('Cycle asks privately whether she had a period, before anything else', /Did you have one in that time\?/.test(ui) && /A day without an entry only means nothing was logged\./.test(ui) && /data-act="gapNone"/.test(ui) && /data-act="gapHad"/.test(ui));
-  ok('the permission names its one use, and what leaves Cycle', /Should your calorie target take this into account\?/.test(ui) && /Only that yes or no leaves Cycle\. No dates, no logs\. Your coach sees your target, not the reason\./.test(ui));
+  ok('the permission names its one use, and what a coach sees', /Should your calorie target take this into account\?/.test(ui) && /Only that yes or no is used for this\. Your coach sees your target, not the reason\./.test(ui));
   ok('the first frame needs no number placeholder and no delay: nothing in the new code waits on a timer', !/setTimeout|setInterval/.test(readFileSync(new URL('../js/cycle-care-ui.js', import.meta.url), 'utf8')));
 }
 { // confidential support stays, whatever she was asked

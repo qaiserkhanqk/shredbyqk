@@ -10,6 +10,7 @@
 //   link preview, then the phone's own share sheet (or Copy). Cancel records nothing. It never appears during distress,
 //   a safety hold or a session with pain flagged, and nothing is ever rewarded for sharing.
 import * as EL from './entry-links.js';
+import { urduOn } from './urdu-pause.js';
 import * as ACQ from './acquisition.js';
 import * as FA from './firstaction.js';
 import { rehabRecordAt } from './evidence.js';
@@ -131,6 +132,7 @@ function sheet(html) {
 function closeSheet() { const w = $('#entrySheet'); if (w) { w.hidden = true; w.innerHTML = ''; } document.body.classList.remove('no-scroll'); }
 
 export function showPreview(entry, { preview = false } = {}) {
+  if (!urduOn()) entry = { ...entry, lang: 'en' }; // an old Urdu link opens in English while Urdu is paused
   const S = ctx.S(), joined = ctx.joined(), hasPlan = !!ctx.hasPlan(), offline = navigator.onLine === false;
   const v = EL.preview(entry, { joined, hasPlan, offline }), w = EL.words(entry.lang);
   const r = role(), creditable = !preview && entry.status === 'ok' && !!entry.channel;

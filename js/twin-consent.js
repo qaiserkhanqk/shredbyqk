@@ -26,20 +26,30 @@ export const CATEGORIES = Object.freeze([
   { id: 'mind', label: 'Mind', uses: 'mood ratings you gave' },
   { id: 'schedule', label: 'Your time', uses: 'the minutes you say you have' },
 ]);
-// Never offered here, on purpose: cycle, pregnancy, blood results, Longevity, genes, skin. Each stays inside its own
+// 29 Dec 2026 (QK: "Yes, result only"): a private page may send the Twin its RESULT, one word such as "ease", when the
+// member ticks it. The ids start with "r:" and are kept out of `cats`, so no detail, date, value or reason can be handed
+// over under them (js/twin-coord.js collect still refuses these departments). A choice made before today holds none of
+// these ids, so it never counts as a yes to them. Pregnancy is not sent, not even as a word (js/dept-verdicts.js).
+export const RESULT_CATEGORIES = Object.freeze([
+  { id: 'r:cycle', dept: 'cycle', label: 'Cycle' }, { id: 'r:bloods', dept: 'bloods', label: 'Blood results' },
+  { id: 'r:longevity', dept: 'longevity', label: 'Longevity' }, { id: 'r:genes', dept: 'genes', label: 'Genes' }, { id: 'r:skin', dept: 'skin', label: 'Skin and hair' },
+]);
+export const RESULT_TEXT = 'Tick a private page to let it send one word, such as "ease today". Your plan and safety rules work the same either way.';
+// Cycle has its own named yes on its own page (js/cycle/model.js linkUse, 29 Dec 2026), so it is not in this list.
+// Their details are never offered here, on purpose: cycle, pregnancy, blood results, Longevity, genes, skin. Each stays inside its own
 // screen under its own consent. If one of them needs activity held back, it does so through the general safety gate.
 export const NEVER_JOINED = Object.freeze(['cycle', 'bloods', 'longevity', 'genes', 'skin', 'senses', 'supplements']);
 export const PLAN_CONSENT_TEXT = 'Let your Twin join things up when it plans your day: for example, offer a shorter session after a short night. You choose what it may use. It is worked out on this phone. It never changes your plan without showing you first, and you can turn it off at any time. Safety advice does not depend on this choice.';
-const IDS = CATEGORIES.map(c => c.id);
+const IDS = [...CATEGORIES, ...RESULT_CATEGORIES].map(c => c.id);
 
 export const planConsent = S => { const c = S?.twin?.plan; return c && c.v === PLAN_CONSENT_VERSION && Number.isFinite(c.at) && !c.withdrawnAt ? c : null; };
-/** What the decision is given: { version, on, cats }. version changes whenever the choice changes. */
+/** What the decision is given: { version, on, cats, results }. `results`: private departments that may send one word. version changes whenever the choice changes. */
 export function permission(S) {
   const c = planConsent(S), rev = +S?.twin?.plan?.rev || 0;
-  const cats = {}; if (c) for (const id of IDS) if (c.cats?.[id] === true) cats[id] = true;
+  const cats = {}, results = {}; if (c) { for (const { id } of CATEGORIES) if (c.cats?.[id] === true) cats[id] = true; for (const { id, dept } of RESULT_CATEGORIES) if (c.cats?.[id] === true) results[dept] = true; }
   // Running rides with training; hydration with food (one category on the screen, two departments in the code).
   if (cats.training) cats.running = true; if (cats.food) cats.hydration = true;
-  return Object.freeze({ version: rev, on: !!c && Object.keys(cats).length > 0, cats: Object.freeze(cats) });
+  return Object.freeze({ version: rev, on: !!c && Object.keys(cats).length > 0, cats: Object.freeze(cats), results: Object.freeze(results) });
 }
 /** Give or change the choice. cats: ids to allow (anything else, and anything unknown, is off). */
 export function grant(S, cats = [], now) {

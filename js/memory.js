@@ -90,12 +90,12 @@ export function followUps(S, { now = Date.now(), lib = {}, program = null, areaO
   }
   // 9. A program's planned weeks are done: celebrate, then keep going or switch.
   if (program && S.program?.start && now - S.program.start >= (program.weeks || 99) * WEEK)
-    add({ id: `finished:${S.program.id}:${S.program.start}`, kind: 'finished', title: `You finished ${program.name}!`, text: `${program.weeks} weeks done. Keep going with a fresh month of the same, or try something new?`,
-      say: `You finished ${program.name}. ${program.weeks} weeks. Amazing work.`, actions: [{ label: 'Keep going', act: 'ok' }, { label: 'See programmes', act: 'programs' }] });
+    add({ id: `finished:${S.program.id}:${S.program.start}`, kind: 'finished', title: `You finished ${program.private ? 'your plan' : program.name}!`, text: `${program.weeks} weeks done. Keep going with a fresh month of the same, or try something new?`,
+      say: `You finished ${program.private ? 'your plan' : program.name}. ${program.weeks} weeks. Amazing work.`, actions: [{ label: 'Keep going', act: 'ok' }, { label: 'See programmes', act: 'programs' }] });
   // 10. Every 3 months: still the same goal?
   if (S.program?.start && now - S.program.start >= 90 * DAY) {
     const q = Math.floor((now - S.program.start) / (90 * DAY));
-    add({ id: `goal:${S.program.start}:${q}`, kind: 'goal', title: `Still training for the same thing${name}?`, text: `It's been ${q * 3} months on ${program?.name || 'your programme'}. Goals change: QK can switch you to something new in one tap.`,
+    add({ id: `goal:${S.program.start}:${q}`, kind: 'goal', title: `Still training for the same thing${name}?`, text: `It's been ${q * 3} months on ${program?.private ? 'your plan' : program?.name || 'your programme'}. Goals change: QK can switch you to something new in one tap.`,
       say: 'Quick check. Is your goal still the same?', actions: [{ label: 'Same goal', act: 'ok' }, { label: 'Change it', act: 'programs' }] });
   }
   // 11. Fitness Age: retest monthly; first test offered after two weeks of training.

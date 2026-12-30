@@ -46,7 +46,7 @@ const CARDS = {
     return { eyebrow: 'Private log', title: 'Your dates and symptoms, on this phone',
       lines: ['Log a period start or end, and how you feel. Trends appear on request, once there are enough dates.'],
       empty: false, quiet: true, act: { label: 'Open your log', sel: '#cycleRoot' }, /* quiet: the log itself is right below */ // 22 Dec 2026: no longer also presses the Today button, which saves a period start or end (docs/roadmap/design.md)
-      note: 'Missing or irregular periods are shown as unknown, never guessed. No ovulation, fertility or pregnancy statements.' };
+      note: '' }; // the orange line right under it carries the warning (js/cycle/ui.js banner)
   },
   fitage(S, now) {
     const hidden = !!S.prefs?.hideFitnessAge, live = hidden ? null : liveFitAge(visibleTests(S, now), S.sessions || [], now), kept = !hidden && !live && privateCheckOnly(S, now); // 26 Dec 2026: a check made on Longevity

@@ -52,12 +52,14 @@ export function standout(table) {
 export function useAvoid(rec, table, who = {}) {
   const use = [...(rec?.routine || []), ...(rec?.ingredients || [])].map(r => r.title.replace(/\s*[:(].*$/, '').replace(/, morning and night$/, ''));
   const s = table ? standout(table) : {}, avoid = [];
+  // First, so the limit of five below can never cut it off (29 Dec 2026).
+  if (who.pregnant) avoid.push('Retinoids (retinol, tretinoin) while pregnant or breastfeeding');
+  else if (who.planning) avoid.push('Retinoids (retinol, tretinoin) while trying for a baby');
   if (s.oil || who.type === 'oily') avoid.push('Heavy oils and rich creams on oily areas');
   if (s.breakouts) avoid.push('Picking or squeezing spots');
   if (s.breakouts || s.oil) avoid.push('Harsh scrubs');
   if (s.redness || who.sensitive) avoid.push('Fragrance and alcohol-heavy toners');
   if (s.pigment) avoid.push('Sun without sunscreen; lemon or home bleaching');
-  if (who.pregnant) avoid.push('Retinoids (retinol, tretinoin) while pregnant or breastfeeding');
   avoid.push('Very hot water on your face');
   return { use: [...new Set(use)].slice(0, 6), avoid: [...new Set(avoid)].slice(0, 5) };
 }

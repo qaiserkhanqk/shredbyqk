@@ -8,7 +8,11 @@ import { plannedMuscles, programCheck } from '../js/program-check.js';
 import { LIB } from '../js/library.js';
 import { nextBlock, compliance, isFastLift, sameJob } from '../js/refresh.js';
 import { nextFor, liftClass } from '../js/progression.js';
-import { scheme } from '../js/programs.js';
+import { scheme, smallSteps, GOALS, ADULT_ONLY, offerYouthPlan, suitsExperience } from '../js/programs.js';
+import { isBeginner } from '../js/train-guard.js';
+import { isYouth, youthItems } from '../js/youth.js';
+import { planRows } from '../js/brief.js';
+import { withLoad } from '../js/startweight.js';
 import { lighterStart } from '../js/beginnerstart.js';
 import * as FREQ from '../js/frequency.js';
 import * as P from '../js/personal.js';
@@ -23,8 +27,8 @@ let n = 0; const t = (name, f) => { try { f(); n++; } catch (e) { console.log(`F
 const DAY = 864e5, phase = b => ['base', 'volume', 'strength'][(b - 1) % 3], lifting = p => p.plan.filter(d => !EASY_DAYS.has(d.kind)), muscle = id => LIB[id].muscles[0];
 const MAX_WEEK = { Beginner: 20, Intermediate: 30, Advanced: 30 }, MAX_SESSION = 12; // the limits in tools/domaintrain/training.mjs
 
-t('13 new plans, each valid, with a level, days, weeks, effort, progression, a lighter week and swaps', () => {
-  assert.equal(GOAL_PLANS.length, 13);
+t('14 new plans, each valid, with a level, days, weeks, effort, progression, a lighter week and swaps', () => {
+  assert.equal(GOAL_PLANS.length, 14); // 13 until 29 Dec 2026, when QK asked for a bodybuilding split (bodySplit)
   for (const p of GOAL_PLANS) { assert.deepEqual(validateProgram(p, LIB), [], p.id); assert.ok(p.weeks >= 8 && p.weeks <= 12, p.id); assert.ok(Object.keys(p.swaps).length >= 3, p.id);
     for (const d of p.plan) for (const it of d.items) assert.ok(it[3] != null && it[2], `${p.id} ${it[0]}`); }
 });
@@ -236,5 +240,62 @@ t('member words: short, plain, none of the banned ones', () => {
   for (const p of [...GOAL_PLANS, byId('inferno')]) for (const s of [p.tagline, p.method, p.effort || '', p.progress || '']) { assert.doesNotMatch(s, /accurate|validated|diagnos|\btreat|\bcure|unlock|elevate|revolution|game.?changer|PMID/i, p.id); }
   for (const p of GOAL_PLANS) assert.ok(p.tagline.split(/\s+/).length <= 16, `${p.id}: ${p.tagline}`);
   assert.ok(COLLECTIONS.every(c => c.ids.every(byId)));
+});
+// 29 Dec 2026, review of 347.
+// QK, 29 Dec 2026: "Lift School only". This replaced Bar Speed for an advanced under-18, written earlier the same day.
+t('under 18: Olympic lifting is Lift School only; adults are unchanged', () => {
+  for (const experience of [null, ...EXPERIENCE]) for (const isNew of [true, false]) for (const days of [null, 3, 4, 5, 6]) assert.equal(pickProgram('olympic', isNew, { experience, days, minor: true }), 'liftSchool');
+  assert.equal(pickProgram('olympic', false, { experience: 'advanced' }), 'fullLifts'); assert.equal(pickProgram('olympic', false, { experience: 'regular' }), 'barSpeed');
+  for (const g of GOALS) for (const experience of [null, ...EXPERIENCE]) assert.ok(!ADULT_ONLY.includes(pickProgram(g.key, false, { experience, minor: true })), g.key);
+  const ids = o => pickerGroups(o).flatMap(g => g.list.map(p => p.id));
+  for (const experience of [null, ...EXPERIENCE]) for (const recId of [null, 'liftSchool', 'barSpeed', 'fullLifts']) { const l = ids({ goal: 'olympic', experience, recId, minor: true }); assert.ok(l.includes('liftSchool') && !l.some(id => ADULT_ONLY.includes(id)), `${experience} ${recId}`); }
+  const adult = ids({ goal: 'olympic', experience: 'advanced' }); assert.ok(adult.includes('fullLifts') && adult.includes('barSpeed') === suitsExperience(byId('barSpeed'), 'advanced'));
+});
+t('Olympic lifting by age: 13, 16, 17 and no age get Lift School; 18 does not change', () => {
+  const pick = who => pickProgram('olympic', true, { experience: 'advanced', days: 5, minor: isYouth(who) });
+  const list = who => pickerGroups({ goal: 'olympic', experience: 'advanced', recId: pick(who), minor: isYouth(who) }).flatMap(g => g.list.map(p => p.id));
+  for (const who of [{ age: 13 }, { age: 16 }, { age: 17 }, {}, { ageBand: 'under18' }]) { const l = list(who); assert.equal(pick(who), 'liftSchool', JSON.stringify(who)); assert.ok(l.includes('liftSchool') && !l.includes('barSpeed') && !l.includes('fullLifts'), JSON.stringify(who)); }
+  for (const who of [{ age: 18 }, { ageBand: '18+' }]) { assert.equal(pick(who), 'fullLifts', JSON.stringify(who)); assert.ok(list(who).includes('fullLifts')); }
+});
+t('an under-18 already on Bar Speed is offered Lift School once; nobody else is', () => {
+  const on = { id: 'barSpeed' };
+  for (const who of [{ age: 13 }, { age: 16 }, { age: 17 }, { ageBand: 'under18' }]) { assert.ok(offerYouthPlan(on, who)); assert.ok(!offerYouthPlan({ ...on, youthKept: 1 }, who)); assert.ok(!offerYouthPlan({ ...on, byCoach: true }, who)); assert.ok(!offerYouthPlan({ id: 'liftSchool' }, who)); }
+  for (const who of [{ age: 18 }, { age: 40 }, { ageBand: '18+' }, {}, null]) assert.ok(!offerYouthPlan(on, who), JSON.stringify(who));
+  assert.ok(!offerYouthPlan(null, { age: 16 }));
+});
+t('Lift School under 18: six months never bring in a lift or a rep target below the first month', () => {
+  const low = plan => Math.min(...plan.flatMap(d => d.items).filter(it => LIB[it[0]].kind === 'olympic').map(it => parseInt(it[2], 10)));
+  for (const days of [3, 4, 5]) for (const age of [13, 17]) {
+    const w = FREQ.adapt(byId('liftSchool'), days, LIB), floor = low(w.plan), fast = new Set(w.plan.flatMap(d => d.items).map(it => it[0]).filter(isFastLift)); let cur = { block: 1, plan: w.plan };
+    assert.ok(floor >= 3, `${days} days starts at ${floor}`);
+    for (let b = 2; b <= 6; b++) {
+      cur = nextBlock(w, cur, { lib: LIB, compliance: 1, clean: 1 });
+      const plan = cur.plan.map(d => ({ ...d, items: youthItems(d.items, LIB, { age }) }));
+      assert.ok(low(plan) >= floor, `${days} days month ${b}: ${low(plan)}`);
+      for (const it of plan.flatMap(d => d.items)) assert.ok(!isFastLift(it[0]) || fast.has(it[0]), `${days} days month ${b}: new fast lift ${it[0]}`);
+    }
+  }
+});
+t('Lift School goes up in small steps for someone returning, the same on every screen', () => {
+  const who = { trainingAge: 'returning' }, plan = byId('liftSchool'), day = 864e5;
+  for (const id of ['yOverheadSquat', 'ySnatchDeadlift']) {
+    const step = smallSteps(isBeginner(who), plan, LIB[id]); assert.equal(step, 'lift');
+    let kg = 20; const sets = [], seen = [20];
+    for (let i = 0; i < 7; i++) {
+      for (let k = 0; k < 3; k++) sets.push({ ex: id, kg, reps: 5, target: 5, planSets: 3, at: day * (100 + i * 2) + k * 1000 });
+      const o = { scheme: { lo: 5, hi: 5, sets: 3 }, now: day * (101 + i * 2) }, r = nextFor(LIB[id], sets, { ...o, beginner: step });
+      const row = planRows([id], { lib: LIB, sets, schemeFor: () => o.scheme, beginner: k => smallSteps(isBeginner(who), plan, LIB[k]) })[0];
+      assert.equal(row.rx.kg, r.kg); assert.ok(r.kg <= kg * 1.1 + 1e-9, `${id} ${kg} to ${r.kg}`); kg = r.kg; seen.push(kg);
+    }
+    assert.ok(kg > 20 && kg < 45, `${id}: ${seen}`);
+  }
+  assert.equal(smallSteps(isBeginner(who), plan, LIB.benchPress), false); assert.equal(smallSteps(isBeginner(who), byId('barSpeed'), LIB.yOverheadSquat), false);
+});
+t('the chair split squat takes dumbbells when they have them, like the bench one', () => {
+  for (const id of ['bulgarian', 'chairBulgarian']) {
+    assert.ok(liftClass(withLoad(LIB[id], { dumbbells: true, beginner: false, safe: true })));
+    assert.equal(liftClass(withLoad(LIB[id], { dumbbells: false, beginner: false, safe: true })), null);
+    assert.equal(liftClass(withLoad(LIB[id], { dumbbells: true, beginner: true, safe: true })), null);
+  }
 });
 console.log(`goalplans: ${n} tests passed`);

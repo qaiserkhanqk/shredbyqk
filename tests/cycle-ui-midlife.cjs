@@ -47,7 +47,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
       check('the midlife symptom categories appear in settings, off by default', (await p.$('[data-cat=hotFlushes]')) !== null && !(await p.isChecked('[data-cat=hotFlushes]')) && (await p.$('[data-cat=dryness]')) !== null);
       await p.check('[data-cat=hotFlushes]'); await p.waitForTimeout(600);
       check('switching one on adds it to the day log', (await p.$('[data-sym=hotFlushes]')) !== null);
-      await p.selectOption('[data-sym=hotFlushes]', 'moderate'); await p.click('[data-act=saveDay]'); await p.waitForTimeout(500);
+      await p.selectOption('[data-sym=hotFlushes]', 'moderate'); await p.click('#cyLog > [data-act=saveDay]'); await p.waitForTimeout(500);
       check('it saves', (await p.inputValue('[data-sym=hotFlushes]')) === 'moderate');
       await c.close();
     }

@@ -44,7 +44,8 @@ const BANNED = /\baccurate\b|\bvalidated\b|\bdiagnose\b|\bcure\b|\bunlock\b|\bel
       // Count real taps: every click that reaches the page while one job is done.
       await p.evaluate(() => { window.__taps = 0; document.addEventListener('click', () => { window.__taps++; }, true); });
       const taps = async f => { await p.evaluate(() => { window.__taps = 0; }); await f(); return p.evaluate(() => window.__taps); };
-      const first = '#wlList .wl-row[data-wln="1"]', k = await p.$eval(first, el => el.dataset.wlk);
+      // 29 Dec 2026: the day now opens with McGill's Big 3 (no weight), so this follows the first weighted lift with three sets.
+      const k = await p.evaluate(() => [...document.querySelectorAll('#wlList .wl-row[data-wln="3"]')].find(r => r.querySelector('[data-wlf="kg"]')).dataset.wlk), first = `#wlList .wl-row[data-wlk="${k}"][data-wln="1"]`;
       const row = n => `#wlList .wl-row[data-wlk="${k}"][data-wln="${n}"]`;
       check('weight and reps are filled in before any tap', +(await p.$eval(`${row(1)} [data-wlf="kg"]`, el => el.value)) > 0 && +(await p.$eval(`${row(1)} [data-wlf="reps"]`, el => el.value)) > 0);
       check('last time\'s numbers have their own column', /Previous/.test(await text(`#wlList [data-wlex="${k}"] .wl-grid.head`)));

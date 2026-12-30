@@ -29,6 +29,22 @@ export const H24 = 24 * 3600e3;
 /** Routes whose very name says something about health (an injury, mental wellbeing, a cycle). Same floor, flagged. */
 export const SENSITIVE_ROUTES = Object.freeze(['rehab', 'mental', 'wellbeing', 'cycle']);
 
+/** 28 Dec 2026 (audit, part 1). [J] judgement, no study: a sign-up with no new step for 7 days is reported as unfinished.
+ *  Until then it is pending: the draft has no end date (js/signup-draft.js) and opens where it was left. */
+export const SIGNUP_WINDOW_DAYS = 7;
+/** Rows from before that date carry no sign-up time: a finish or a sign-up step means they began one. */
+const began = m => (m.signUpAt !== undefined ? m.signUpAt != null : !!m.onboarded || m.droppedAt != null);
+const quickFirst = m => (m.quickStartAt !== undefined ? m.quickStartAt != null && !(m.signUpAt < m.quickStartAt && m.signUpAt != null) : m.signUpAt === undefined && m.route === 'quick');
+/** Where one member's sign-up stands: 'none' | 'completed' | 'deferred' | 'pending' | 'syncMissing' | 'step:<last step>'. */
+export function signUpState(m, { now, today }) {
+  if (!began(m)) return 'none';
+  if (m.onboarded) return 'completed';
+  if (m.droppedAt === 'deferred') return 'deferred'; // "Decide later": a choice, not a drop-off
+  const last = Number.isFinite(m.lastStepAt) ? m.lastStepAt : m.startAt;
+  if (Number.isFinite(last) ? now - last <= SIGNUP_WINDOW_DAYS * 864e5 : dayNo(m.start, today) <= SIGNUP_WINDOW_DAYS) return 'pending';
+  return m.state === 'sync-missing' ? 'syncMissing' : `step:${m.droppedAt || 'no step recorded'}`;
+}
+
 /** Elapsed activation for one member: true / false, or null when the timestamps are missing. Inclusive at 24 h 00 min. */
 export function activatedWithin24h(m) {
   if (!Number.isFinite(m?.startAt)) return null;
@@ -68,7 +84,7 @@ export function measureText(m) {
 
 /**
  * members: [{ start: 'YYYY-MM-DD', startAt?: ms, firstActionAt?: ms|null, days: [day keys with a meaningful action],
- *             route, onboarded, droppedAt? }]
+ *             route, onboarded, droppedAt?, quickStartAt?, signUpAt?, lastStepAt?, state? }]
  * opts: { now, tz, minCohort (whole report), minCell (every group and cell; defaults to minCohort),
  *         filter: { route?, onboarded?, week? } (a subgroup; refused when it or what is left out is a small cell) }
  */
@@ -81,6 +97,8 @@ export function cohortReport(members = [], { now = Date.now(), tz = 'Asia/Dubai'
     numerator: 'members with a meaningful action in the window', denominator: 'members of finished enrolment cohorts',
     activation24h: 'First meaningful action at most 24 h 00 min after the start (inclusive), from timestamps; unavailable when any member has dates only.',
     activationDay01: 'A meaningful action on day 0 or day 1 (calendar days in the community clock).',
+    signUp: `People who began sign-up, guests who later did included. A quick start on its own is not a sign-up. Unfinished sign-ups are pending for ${SIGNUP_WINDOW_DAYS} days after their last step (our judgement, not a studied figure), then reported by that step. "Decide later" and data not arriving are shown as themselves.`,
+    quickStart: 'People whose first start was a quick start, with their own 24-hour activation. Some of them sign up later and are in both groups.',
     cohorts: 'Enrolment cohorts are start weeks (Monday to Sunday). Figures pool finished cohorts only.',
     cells: `Groups and cells of 1 to ${k - 1} people are suppressed, with secondary suppression so no total gives one away.`,
     exclusions: 'demo, preview, aborted, invalid and deleted records; members without a valid start day',
@@ -111,18 +129,19 @@ export function cohortReport(members = [], { now = Date.now(), tz = 'Asia/Dubai'
   const sizeHidden = protectCells(weeks.map(w => ({ key: w, n: byWeek.get(w).length })), k);
 
   // One measure, pooled over the cohorts that have finished it; cohort rows only where no cell gives another away.
-  const pooled = (matured, hit) => {
+  const pooled = (matured, hit, who = null) => {
     const final = weeks.filter(w => byWeek.get(w).every(matured)), pend = weeks.filter(w => !final.includes(w));
     if (!final.length) return { status: 'pending', num: null, den: null, cohorts: [], pendingCohorts: pend.length };
-    const pool = final.flatMap(w => byWeek.get(w));
+    const everyone = final.flatMap(w => byWeek.get(w)), pool = who ? everyone.filter(who) : everyone;
     if (pool.length < k) return { status: 'suppressed', num: null, den: null, cohorts: [], pendingCohorts: pend.length };
     const num = pool.filter(hit).length;
     // 23 Dec 2026 (Codex regression brief, Phase 6): the numerator is a cell like any other. With the group size
     // shown, "1 of 20", "5%" and "19 of 20" all point at one person, so a numerator or a remainder of 1 to k−1 is
     // withheld together with its rate. In a filtered report the people left out are checked the same way, because
     // the whole report minus this one would give their figure away. Zero and "everyone" name nobody and are shown.
-    const out = rest.filter(matured), outNum = out.filter(hit).length;
-    if (unsafe(num, pool.length) || unsafe(outNum, out.length)) return { status: 'suppressed', num: null, den: pool.length, rate: null, cohorts: final, pendingCohorts: pend.length, why: 'a group of fewer than ' + k + ' people could be worked out' };
+    const out = rest.filter(m => matured(m) && (!who || who(m))), outNum = out.filter(hit).length;
+    const other = who ? everyone.filter(m => !who(m)) : [], otherNum = other.filter(hit).length; // a part of the cohort: the rest of it must not be derivable either
+    if (unsafe(num, pool.length) || unsafe(outNum, out.length) || small(other.length) || unsafe(otherNum, other.length)) return { status: 'suppressed', num: null, den: pool.length, rate: null, cohorts: final, pendingCohorts: pend.length, why: 'a group of fewer than ' + k + ' people could be worked out' };
     return { status: 'final', num, den: pool.length, rate: Math.round(num / pool.length * 1000) / 10, cohorts: final, pendingCohorts: pend.length };
   };
   const measure = (lo, hi) => pooled(m => dayNo(m.start, today) > hi, m => rel(m).some(n => n >= lo && n <= hi));
@@ -160,24 +179,31 @@ export function cohortReport(members = [], { now = Date.now(), tz = 'Asia/Dubai'
     return { week: w, members: shown ? g.length : null, suppressed: !shown, activationDay01: { status: st(1), rate: rate('activationDay01') }, D7: { status: st(7), rate: rate('D7') }, week2: { status: st(13), rate: rate('week2') }, D30: { status: st(30), rate: rate('D30') }, month1: { status: st(34), rate: rate('month1') } };
   });
 
-  // Onboarding: routes (small routes merged into "other routes"), completion and drop-off with small-cell protection.
+  // Sign-up (28 Dec 2026, audit part 1): one partition of everyone who started, each cell protected. started: every
+  // eligible start, the activation cohort. signUp: only those who began sign-up. dropOff: unfinished past the window.
+  const stand = m => signUpState(m, { now, today }), count = list => { const c = { none: 0, completed: 0, deferred: 0, pending: 0, syncMissing: 0 }; for (const m of list) { const x = stand(m); c[x] = (c[x] || 0) + 1; } return c; };
+  const cells = c => Object.entries(c).map(([key, n]) => ({ key, n })), at = count(ms), hidden = protectCells(cells(at), k);
+  if (rest.length) for (const x of protectCells(cells(count(rest)), k)) if (at[x]) hidden.add(x); // the whole report minus this one
+  while (hidden.size && small([...hidden].reduce((a, x) => a + at[x], 0))) { const next = cells(at).filter(c => c.n && !hidden.has(c.key)).sort((x, y) => x.n - y.n)[0]; if (!next) break; hidden.add(next.key); }
+  const cell = key => (hidden.has(key) ? null : at[key] || 0), startedSignUp = hidden.has('none') ? null : ms.length - at.none;
+  const onboarding = { byRoute: {}, otherRoutes: null, started: ms.length, completed: cell('completed') };
+  onboarding.signUp = { started: startedSignUp, completed: cell('completed'), pending: cell('pending'), deferred: cell('deferred'), syncMissing: cell('syncMissing'), windowDays: SIGNUP_WINDOW_DAYS };
+  onboarding.dropOff = Object.fromEntries(Object.entries(at).filter(([key, n]) => key.startsWith('step:') && n && !hidden.has(key)).map(([key, n]) => [key.slice(5), n]));
+  onboarding.dropOffOther = [...hidden].reduce((a, x) => a + at[x], 0) || null; // every hidden cell together, whatever it is (never fewer than minCell, or all of them)
+  // Quick starts have their own denominator. Someone who did both is in both, so neither overlap nor remainder may be small.
+  const quick = ms.filter(quickFirst), both = quick.filter(began).length, quickSafe = [quick.length, both, quick.length - both, ms.length - quick.length].every(n => !small(n)) && !unsafe(rest.filter(quickFirst).length, rest.length);
+  onboarding.quickStart = { started: quickSafe ? quick.length : null, activation24h: !quickSafe ? { status: 'suppressed', num: null, den: null, rate: null } : !quick.length ? { status: 'unavailable', num: null, den: null }
+    : quick.every(m => activatedWithin24h(m) !== null) ? pooled(m => now > m.startAt + H24, m => activatedWithin24h(m) === true, quickFirst) : { status: 'unavailable', num: null, den: null, why: 'Only dates are available for some quick starts.' } };
+  // Routes (small ones merged into "other routes"). completed is withheld with the total's, which it would add up to.
   const routes = {};
-  for (const m of ms) { const r = (routes[m.route || 'unknown'] ||= { started: 0, completed: 0 }); r.started++; if (m.onboarded) r.completed++; }
+  for (const m of ms) { const r = (routes[m.route || 'unknown'] ||= { started: 0, completed: 0, none: 0 }); r.started++; const x = stand(m); if (x === 'completed' || x === 'none') r[x]++; }
   const routeHidden = protectCells(Object.entries(routes).map(([key, r]) => ({ key, n: r.started })), k);
-  const onboarding = { byRoute: {}, otherRoutes: null };
+  const lost = [...routeHidden].reduce((a, key) => ({ n: a.n + routes[key].started, none: a.none + routes[key].none }), { n: 0, none: 0 }), signUpsOk = startedSignUp != null && !unsafe(lost.none, lost.n);
   for (const [key, r] of Object.entries(routes)) {
     if (routeHidden.has(key)) { onboarding.otherRoutes = (onboarding.otherRoutes || 0) + r.started; continue; }
-    const comp = protectCells([{ key: 'c', n: r.completed }, { key: 'n', n: r.started - r.completed }], k);
-    onboarding.byRoute[key] = { started: r.started, completed: comp.size ? null : r.completed, sensitive: SENSITIVE_ROUTES.includes(key) };
+    const safe = !protectCells([{ key: 'c', n: r.completed }, { key: 'n', n: r.started - r.completed }], k).size && onboarding.completed != null, split = safe && signUpsOk && !small(r.none) && !small(r.started - r.none - r.completed);
+    onboarding.byRoute[key] = { started: r.started, signUps: split ? r.started - r.none : null, completed: safe ? r.completed : null, sensitive: SENSITIVE_ROUTES.includes(key) };
   }
-  const done = ms.filter(m => m.onboarded).length, drop = {};
-  for (const m of ms) if (!m.onboarded) { const s = m.droppedAt || 'no step recorded'; drop[s] = (drop[s] || 0) + 1; }
-  const dropCells = [{ key: '__completed', n: done }, ...Object.entries(drop).map(([key, n]) => ({ key, n }))], dropHidden = protectCells(dropCells, k);
-  onboarding.started = ms.length;
-  onboarding.completed = dropHidden.has('__completed') ? null : done;
-  onboarding.dropOff = Object.fromEntries(Object.entries(drop).filter(([s]) => !dropHidden.has(s)));
-  const merged = dropCells.filter(c => dropHidden.has(c.key)).reduce((a, c) => a + c.n, 0);
-  onboarding.dropOffOther = merged ? merged : null; // the hidden cells together (never fewer than minCell, or all of them)
 
   // Reporting states (18 Dec 2026, audit brief Phase 4): one partition, small cells protected like the rest.
   const stateN = {}; for (const m of ms) { const st = REPORT_STATES.includes(m.state) ? m.state : 'not recorded'; stateN[st] = (stateN[st] || 0) + 1; }

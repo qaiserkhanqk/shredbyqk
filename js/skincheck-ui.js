@@ -27,6 +27,8 @@ let X = null, cam = null, scan = null, stopper = null;
 // viewing: a saved check opened from History; view: 'all' | a view id | 'photo'; manual: camera unavailable;
 // areaOpen: the area whose illustrated layer is open; block: that 3D drawing.
 let pending = null, poor = null, viewing = null, view = 'all', manual = null, areaOpen = null, block = null;
+// 29 Dec 2026: a finished scan opens one finding at a time. page: which finding is showing; null = the summary page.
+let page = null;
 // 19 Dec 2026 (journey brief, additional paths): the "keep the photo" box is drawn again on every zone tap, overlay
 // switch, Back and retry, and used to be redrawn from the saved default, so an untick could silently come back ticked.
 // keepNow is this capture's own answer (null = not touched yet). An untick is also saved as the default at once, so an
@@ -62,13 +64,14 @@ export function leaveSkinCheck() {
   P.wipeVisuals({ canvases: [$('#scCanvas')] });
   const r = $('#scResult'); if (r) { r.innerHTML = ''; r.hidden = true; }
 }
-function dropPending() { if (pending) P.wipeVisuals({ canvases: [pending.canvas, ...Object.values(pending.pics || {})] }); pending = null; }
+function dropPending() { if (pending) P.wipeVisuals({ canvases: [pending.canvas, ...Object.values(pending.pics || {})] }); pending = null; page = null; }
 function closeArea() { block?.stop(); block = null; areaOpen = null; const s = $('#scLayer'); if (s) { s.hidden = true; s.innerHTML = ''; } }
 
 /* ---------- Render ---------- */
 export async function renderSkinCheck() {
   const s = st(), minor = BP.isMinor(X.S), last = saved().slice(-1)[0];
   $('#scIntro').innerHTML = `<button class="cta" type="button" data-sc="front" id="scStart">Scan face</button>
+    <div class="sc-week" id="scWeek" role="group" aria-label="Scans this week">${SC.weekDots(s.checks, Date.now()).map(d => { const on = d.id != null, name = new Date(d.at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }), dot = `<span aria-hidden="true">${d.day}</span><i aria-hidden="true"></i>`; return on ? `<button type="button" class="on${d.today ? ' today' : ''}" data-sc="open" data-id="${esc(d.id)}" aria-label="${name}: open scan">${dot}</button>` : `<span class="${d.today ? 'today' : ''}" role="img" aria-label="${name}: no scan">${dot}</span>`; }).join('')}</div>
     <p class="muted small" id="scLast" style="margin:0">${last ? `Last scan ${day(last.at)}` : 'No saved scans yet.'}</p>
     <p class="muted small" style="margin:0">Pictures stay on this phone.</p>
     ${minor ? '<p class="small plan-short" style="margin:0">Under 18: check any product with a parent or carer.</p>' : ''}`;
@@ -103,24 +106,47 @@ function renderResult() {
   if (!item) { el.hidden = true; el.innerHTML = ''; return; }
   el.hidden = false;
   const areas = SC.workAreas(item.zones), prev = fairBefore(item), un = SC.unreadViews(item.zones), on = SC.VIEWS.filter(v => !un.includes(v)), pic = !!pending;
+  if (page != null && pending && areas[page]) { el.innerHTML = storyHTML(areas, prev, item); return drawMap(item); }
   el.innerHTML = `<div class="sc-map"><canvas id="scCanvas" aria-label="Your scan"></canvas><p class="muted small" id="scNoPhoto" hidden style="margin:0">Photo not kept.</p>
       ${pic ? `<div class="sc-views" id="scView" role="group" aria-label="Views">${[{ id: 'photo', label: 'Photo' }, { id: 'all', label: 'All' }, ...on].map(v => `<button type="button" class="chip ${view === v.id ? 'on' : ''}" data-sc="view" data-view="${v.id}" aria-pressed="${view === v.id}">${FX.TINT[v.id] ? `<i style="background:rgb(${FX.TINT[v.id]})"></i>` : ''}${esc(v.label)}</button>`).join('')}</div>` : ''}</div>
-    <div class="card-head"><b>${areas.length ? 'Areas to work on' : 'Nothing stood out'}</b><span class="muted small">${pending ? '' : day(item.at)}</span></div>
+    <div class="card-head"><b id="scHead" tabindex="-1">${areas.length ? 'Areas to work on' : 'Nothing stood out'}</b><span class="muted small">${pending ? '' : day(item.at)}</span></div>
     <div class="sc-areas" id="scSummary">${areas.map(a => areaHTML(a, prev, item)).join('')}</div>
-    ${un.length ? `<p class="muted small" id="scUnread" style="margin:0">Not read in this light: ${esc(un.map(v => v.label.toLowerCase()).join(', '))}.</p>` : ''}
+    ${unreadHTML(item)}
     <button type="button" class="cta" data-sc="routine" id="scRoutine">My routine</button>
     ${pending ? `<div class="btn-row"><button type="button" class="ghost" data-sc="save" id="scSave">Save</button><button type="button" class="ghost" data-sc="front" id="scRetake2">Scan again</button><button type="button" class="ghost" data-sc="discard">Discard</button></div>
       <label class="check small"><input type="checkbox" id="scKeepNow" ${keepChecked() ? 'checked' : ''}> Keep the photo too</label>`
       : `<div class="btn-row"><button type="button" class="ghost" data-sc="close">Close</button><button type="button" class="linkbtn del" data-sc="del" data-id="${item.id}">Delete this scan</button></div>`}
-    <p class="muted small" id="scLimit" style="margin:0">Skin surface only. Worried about a spot? <button type="button" class="linkbtn small" data-sc="worry">Check here</button></p>`;
+    ${LIMIT}`;
   drawMap(item);
 }
 const RING = 2 * Math.PI * 19;
-function areaHTML(a, prev, item) {
+const ringSVG = a => `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" class="sc-ring0"/><circle cx="24" cy="24" r="19" class="sc-ring1" style="stroke:rgb(${FX.TINT[a.sign]});stroke-dasharray:${(RING * a.value / 100).toFixed(1)} ${RING.toFixed(1)}"/></svg>`;
+/** One finding: the member's own picture lit for this sign only, its name, where and how much. */
+function storyHTML(areas, prev, item) {
+  const a = areas[page], ch = changeText(a, prev, item);
+  return `<div class="sc-map"><canvas id="scCanvas" aria-label="Your scan: ${esc(a.name.toLowerCase())}"></canvas><p id="scNoPhoto" hidden></p></div>
+    <button type="button" class="sc-one" id="scStory" data-area="${a.sign}" data-group="${a.group}" aria-label="${esc(`${page + 1} of ${areas.length}. ${a.name}, ${a.where.toLowerCase()}: ${a.word.toLowerCase()}${ch ? `. ${ch}` : ''}`)}">${ringSVG(a)}<span><b>${esc(a.name)}</b><span class="muted">${esc(a.where)}</span></span><span class="sc-word">${esc(a.word)}${ch ? `<span class="muted small">${ch}</span>` : ''}</span></button>
+    <button type="button" class="cta" data-sc="next" id="scNext">Next</button>
+    <div class="sc-nav"><button type="button" class="linkbtn" data-sc="prev"${page ? '' : ' disabled'}>Back</button><span class="muted small" aria-hidden="true">${page + 1} of ${areas.length}</span><button type="button" class="linkbtn" data-sc="skip">Skip</button></div>
+    ${unreadHTML(item)}
+    ${LIMIT}`;
+}
+/** Next, back or straight to the summary (to = null). */
+function turn(to) {
+  const areas = pending ? SC.workAreas(pending.outcome.zones) : [];
+  page = to != null && areas[to] ? to : null; view = page == null ? 'all' : areas[page].sign;
+  renderResult(); $(page == null ? '#scHead' : '#scStory')?.focus({ preventScroll: true }); // never an action button: a second Enter must not leave the scan
+}
+const unreadHTML = item => { const un = SC.unreadViews(item.zones); return un.length ? `<p class="muted small" id="scUnread" style="margin:0">Not read in this light: ${esc(un.map(v => v.label.toLowerCase()).join(', '))}.</p>` : ''; };
+const LIMIT = `<p class="muted small" id="scLimit" style="margin:0">Skin surface only. Worried about a spot? <button type="button" class="linkbtn small" data-sc="worry">Check here</button></p>`;
+function changeText(a, prev, item) {
   const was = prev ? SC.groupValue(prev.zones, a.group, a.sign) : null;
-  const ch = was == null || !K.signComparable(a.sign, prev.zones, item.zones) ? '' : { 'less visible': 'Less than before', 'more visible': 'More than before', 'about the same': 'Same as before' }[K.changeWord(a.sign, a.value - was, prev.zones, item.zones)];
+  return was == null || !K.signComparable(a.sign, prev.zones, item.zones) ? '' : { 'less visible': 'Less than before', 'more visible': 'More than before', 'about the same': 'Same as before' }[K.changeWord(a.sign, a.value - was, prev.zones, item.zones)];
+}
+function areaHTML(a, prev, item) {
+  const ch = changeText(a, prev, item);
   return `<button type="button" class="sc-area" data-area="${a.sign}" data-group="${a.group}" aria-label="${esc(`${a.name}, ${a.where.toLowerCase()}: ${a.word.toLowerCase()}`)}">
-    <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" class="sc-ring0"/><circle cx="24" cy="24" r="19" class="sc-ring1" style="stroke:rgb(${FX.TINT[a.sign]});stroke-dasharray:${(RING * a.value / 100).toFixed(1)} ${RING.toFixed(1)}"/></svg>
+    ${ringSVG(a)}
     <b>${esc(a.name)}</b><span class="muted small">${esc(a.where)}</span><span class="small sc-word">${esc(a.word)}</span>${ch ? `<span class="muted small sc-was">${ch}</span>` : ''}</button>`;
 }
 /** The last saved scan that is fair to compare with (similar light, camera and coverings), or null. */
@@ -148,7 +174,7 @@ async function drawMap(item) {
   const ids = view === 'photo' || !pending ? [] : view === 'all' ? SC.workAreas(item.zones).map(a => a.sign) : [view];
   FX.drawStill(cv.getContext('2d'), { img: c, W, H, layers: ids.map(id => (pending.pics[id] ||= FX.tintLayer(pending.maps, id))), rect: { x: 0, y: 0, w: 1, h: 1 } });
   P.wipeVisuals({ canvases: [c] }); cv.classList.toggle('mirror', !!pending && pending.facing !== 'back');
-  let x0 = null; cv.onpointerdown = e => { x0 = e.clientX; }; cv.onpointerup = e => { if (x0 == null || !pending) return; const d = e.clientX - x0; x0 = null; if (Math.abs(d) < 30) return; const o = [...document.querySelectorAll('#scView [data-view]')].map(b => b.dataset.view); view = o[(o.indexOf(view) + (d < 0 ? 1 : o.length - 1)) % o.length]; renderResult(); };
+  let x0 = null; cv.onpointerdown = e => { x0 = e.clientX; }; cv.onpointerup = e => { if (x0 == null || !pending) return; const d = e.clientX - x0; x0 = null; if (Math.abs(d) < 30) return; if (page != null) return turn(d < 0 ? page + 1 : Math.max(0, page - 1)); const o = [...document.querySelectorAll('#scView [data-view]')].map(b => b.dataset.view); view = o[(o.indexOf(view) + (d < 0 ? 1 : o.length - 1)) % o.length]; renderResult(); };
 }
 
 /* ---------- Skin type: the questionnaire alone ---------- */
@@ -241,7 +267,7 @@ function ingResult(text) {
 /* ---------- History: saved scans only; older failed-quality checks are never shown or used ---------- */
 function renderHistory() {
   const all = st().checks, xs = saved(), old = all.length - xs.length, rev = xs.slice().reverse();
-  const row = c => `<div class="row sc-hrow"><span class="small">${day(c.at)}: ${esc(SC.resultLines(c.zones)[0])}</span><span class="btn-row"><button type="button" class="linkbtn small" data-sc="open" data-id="${c.id}">View</button><button type="button" class="linkbtn small del" data-sc="del" data-id="${c.id}">Delete</button></span></div>`;
+  const row = c => `<div class="row sc-hrow"><span class="small">${day(c.at)}: ${esc(SC.shortLine(c.zones))}</span><span class="btn-row"><button type="button" class="linkbtn small" data-sc="open" data-id="${c.id}">View</button><button type="button" class="linkbtn small del" data-sc="del" data-id="${c.id}">Delete</button></span></div>`;
   const ss = CMP.fairSince(K.sinceStart(xs));
   $('#scHistory').innerHTML = `<div class="card-head"><b>Your scans</b><span class="muted small">${xs.length} saved on this phone</span></div>
     ${rev.slice(0, 6).map(row).join('') + (rev.length > 6 ? `<details id="scAll"><summary class="linkbtn small">All ${rev.length} scans, back to your first</summary>${rev.slice(6).map(row).join('')}</details>` : '') || '<p class="muted small" style="margin:0">None yet.</p>'}
@@ -391,6 +417,7 @@ function finish(active) {
     // A sign withheld from the combined reading is not lit on the finished picture either.
     for (const w of outcome.withheld) { const m = L.maps.layers[w.sign], k = L.maps.ids.indexOf(w.zone); if (m) for (let i = 0; i < m.length; i++) if (L.maps.zoneOf[i] === k) m[i] = 0; }
     pending = { outcome, canvas: L.canvas, maps: L.maps, rect: L.rect, pics: {}, facing, at: Date.now() }; keepNow = null;
+    const first = SC.workAreas(outcome.zones)[0]; page = first ? 0 : null; view = first ? first.sign : 'all';
   }
   renderSkinCheck().then(() => $('#scResult').scrollIntoView?.({ block: 'start' }));
 }
@@ -424,6 +451,9 @@ async function onClick(e) {
   if (act === 'stop') { stopScan(); return renderSkinCheck(); }
   if (act === 'live') { if (scan) { scan.view = t.dataset.view; scan.picked = true; light(scan); } return; }
   if (act === 'view') { view = t.dataset.view; return renderResult(); }
+  if (act === 'next') return turn(page + 1);
+  if (act === 'prev') return turn(page - 1);
+  if (act === 'skip') return turn(null);
   if (act === 'routine') return toRoutine();
   if (act === 'layerClose') return closeArea();
   if (act === 'worry') { const m = $('#scMore'); if (m) m.open = true; return $('#scWorry')?.scrollIntoView?.({ block: 'start' }); }

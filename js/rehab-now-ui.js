@@ -19,8 +19,8 @@ const day = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', mon
 const isoShort = iso => { const [y, m, d] = String(iso).split('-').map(Number); return day(new Date(y, m - 1, d).getTime()); };
 const html = s => { const t = document.createElement('template'); t.innerHTML = s.trim(); return t.content.firstElementChild; };
 
-function adherenceCard(plan, now) {
-  const a = adherence(plan, { now }); if (!a) return '';
+function adherenceCard(plan, now, S) {
+  const a = adherence(plan, { now, S }); if (!a) return '';
   const w = adherenceWords(a), shown = a.weeks.slice(-8);
   const mark = x => `<li class="rh-wk ${x.state}"><span aria-hidden="true">${x.state === 'paused' ? '–' : `${x.done}/${x.planned}`}</span><span class="sr-only">Week of ${esc(day(x.first ? Math.max(x.start, a.since) : x.start))}: ${x.done} of ${x.planned} planned, ${WEEK_WORDS[x.state]}</span><small aria-hidden="true">${esc(day(x.first ? Math.max(x.start, a.since) : x.start))}</small></li>`;
   return `<div class="card stack" id="rhAdherence"><span class="eyebrow">Sessions: planned and done</span><b id="rhAdhHead">${esc(w.headline)}</b>
@@ -73,7 +73,7 @@ export function mountRehabNow(root, ctx = {}) {
   }
 
   // 3. Sessions planned and done, after the programme card.
-  const file = root.querySelector('.patient-file'), adh = adherenceCard(p, now);
+  const file = root.querySelector('.patient-file'), adh = adherenceCard(p, now, ctx.S);
   if (file && adh) file.after(html(adh));
 
   // 4. Why these exercises, under the list.
@@ -103,17 +103,17 @@ export function mountRehabNow(root, ctx = {}) {
 export const unknownHtml = () => '<div class="alert assess" id="rhUnknown"><b>This programme can\'t be opened</b><span class="small">This version of the app does not know this programme, so it shows no exercises for it. Your records are kept. Update the app, or ask your physio or doctor what to do in the meantime.</span></div>';
 
 /** Extra sections for the printed / shared report: the dated rows and the week-by-week sessions. */
-export function recordHtml(plan, { now = Date.now() } = {}) {
+export function recordHtml(plan, { now = Date.now(), S = null } = {}) {
   if (!plan) return '';
-  const { v, pain, func } = trendTables(plan, 28), rows = adherenceRows(adherence(plan, { now }));
+  const { v, pain, func } = trendTables(plan, 28), rows = adherenceRows(adherence(plan, { now, S }));
   if (v.empty && !rows.length) return '';
   return `<div class="report" id="rhRecord">${pain ? `<h4>Pain by date</h4>${pain}` : ''}${func ? `<h4>Function ratings by date</h4>${func}` : ''}
     ${rows.length ? `<h4>Sessions by week</h4><table class="rp" id="rhWeeksTable"><tr><th scope="col">Week of</th><th scope="col">Planned</th><th scope="col">Done</th><th scope="col">Note</th></tr>${rows.slice(0, 26).map(r => `<tr><td>${esc(isoShort(r.weekOf))}</td><td>${r.planned}</td><td>${r.done}</td><td>${esc(r.note)}</td></tr>`).join('')}</table>
-    <p class="small muted">A session is a day with a session check-in. Planned is the programme's sessions per week as now set.</p>` : ''}</div>`;
+    <p class="small muted">A session is a day with a finished session. A stopped one is not counted. Planned is the programme's sessions per week as now set.</p>` : ''}</div>`;
 }
-export function recordText(plan, { now = Date.now() } = {}) {
+export function recordText(plan, { now = Date.now(), S = null } = {}) {
   if (!plan) return '';
-  const t = trendText(plan), rows = adherenceRows(adherence(plan, { now })), L = [];
+  const t = trendText(plan), rows = adherenceRows(adherence(plan, { now, S })), L = [];
   if (t) L.push(t);
   if (rows.length) { if (L.length) L.push(''); L.push('Sessions by week (week of · planned · done):'); for (const r of rows.slice(0, 26).reverse()) L.push(`${r.weekOf} · ${r.planned} · ${r.done}${r.note ? ` · ${r.note}` : ''}`); }
   return L.join('\n');

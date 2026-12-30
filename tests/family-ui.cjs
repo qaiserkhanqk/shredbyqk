@@ -31,6 +31,8 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     check('the tile opens the screen, which says it stays on the phone and does not change the plan', await p.evaluate(() => document.getElementById('family').classList.contains('on')) && /Stays on this phone, and in any backup file you download yourself/.test(t) && /does not change your training or food plan/.test(t), t.slice(0, 200));
     check('every answer is offered: add, none, don\'t know, prefer not to say, skip', ['Yes, add a condition', 'None that I know of', "I don't know my family history", 'Prefer not to say', 'Skip for now'].every(x => t.includes(x)));
     await p.click('[data-famadd]'); await p.waitForTimeout(300);
+    // 30 Dec 2026, deliberate (user test): the form used to open on Diabetes, Mother, Type 1.
+    await p.click('[data-famsave]'); check('nothing is filled in, and an empty form is not saved', await p.evaluate(() => !document.getElementById('famK').value && !document.getElementById('famWho').value && /Choose an answer/.test(document.getElementById('famErr').textContent) && !window.__shred.S.family));
     await p.selectOption('#famK', 'diabetes'); await p.selectOption('#famWho', 'father'); await p.selectOption('#famType', 'type2');
     check('grandparent side and age are hidden for a father with diabetes', await p.evaluate(() => document.getElementById('famSideF').hidden && document.getElementById('famAgeF').hidden));
     await p.click('[data-famsave]'); await p.waitForTimeout(300);

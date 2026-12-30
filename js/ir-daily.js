@@ -57,7 +57,7 @@ export function minutesOf(list = []) {
 }
 
 /**
- * ctx: { S, cond, list: [[id, dose]], firstTest, morningDue, weeklyDue, doneToday, week: { done, want }, limit,
+ * ctx: { S, cond, list: [[id, dose]], firstTest, morningDue, weeklyDue, doneToday, week: { done, want, load }, limit,
  *        scan, gate, may: { ok, reason, text } | null, now, lib }
  * → { state, place, phase: { name, index, count }, goal, size: { n, minutes, equipment }, limit, week,
  *     main: { kind, key }, line: textKey | null, hold: { id, level, title, text } | null, showStart, demoted,
@@ -75,7 +75,7 @@ export function dailyCard(ctx = {}) {
     goal: goalOf(p),
     size: { n: list.length, minutes: minutesOf(list), equipment: equipmentOf(list, ctx.lib || LIB) },
     limit: Number.isFinite(ctx.limit) ? ctx.limit : null,
-    week: ctx.week && Number.isFinite(ctx.week.want) ? { done: Math.min(ctx.week.done || 0, 7), want: ctx.week.want } : null,
+    week: ctx.week && Number.isFinite(ctx.week.want) ? { done: Math.min(ctx.week.done || 0, 7), want: ctx.week.want, load: Math.max(ctx.week.done || 0, ctx.week.load || 0) } : null,
     persistent: persistentPain(p),
     review: divergence(p, { now }).diverges,
     unmonitored: true, // no provider is connected (js/ir-service.js); the card never implies anyone is watching
@@ -102,7 +102,7 @@ export function dailyCard(ctx = {}) {
   if (ctx.weeklyDue) return out('weekly', { kind: 'weekly', key: 'sWeeklyBtn' }, 'sWeeklyLine');
   if (!list.length) return out('none', { kind: 'help', key: 'sNoneBtn' }, 'sNoneLine');
   if (ctx.doneToday) return out('resting', { kind: 'progress', key: 'sRestBtn' }, 'sDoneLine');
-  if (base.week && base.week.done >= base.week.want) return out('resting', { kind: 'progress', key: 'sRestBtn' }, 'sWeekDoneLine');
+  if (base.week && base.week.load >= base.week.want) return out('resting', { kind: 'progress', key: 'sRestBtn' }, 'sWeekDoneLine');
   // A hold that does not stop exercise (review advised, ease off, restrictions) keeps its own notice first; Start stays
   // available but is no longer the filled button (js/rehab-now-ui.js already draws it that way).
   return out('ordinary', { kind: 'start', key: 'start' }, null, { demoted: holds.length > 0, hold: holds[0] || null });

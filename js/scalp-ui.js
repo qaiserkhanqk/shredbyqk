@@ -129,7 +129,7 @@ function renderLive() {
 function liveDoctor() { const el = $('#spLiveDoctor'); if (el) el.innerHTML = SC.flagLines([...document.querySelectorAll('[data-spliveflag]:checked')].map(i => i.dataset.spliveflag)).map(l => `<p class="small" style="margin:0" data-spdoc="${l.id}"><b>${esc(l.text)}</b></p>`).join(''); }
 /** Hair routine: two short tick lists from the same plan rules as before. Doctor lines come first and are never folded. */
 function carePlan() {
-  const s = st(), r = LU.scalpResult(), latest = [...s.scans].sort((a, b) => a.at - b.at).pop() || null, prof = beauty(X.S).hair.profile || {};
+  const s = st(), r = LU.scalpResult(), latest = [...s.scans].sort((a, b) => a.at - b.at).pop() || null, prof = H.withTold(beauty(X.S).hair.profile || {}, X.S);
   const read = r?.shots.filter(x => x.skin && !x.skin.why).sort((a, b) => (b.skin.flakes ?? 0) - (a.skin.flakes ?? 0))[0];
   const now = r ? { ratings: liveRatings, skin: read?.skin || null } : latest ? { ...latest, skin: SC.skinNow(s.scans).skin } : null;
   const flags = [...new Set(s.scans.filter(x => Date.now() - x.at < 60 * 864e5).flatMap(x => x.flags || []))];
@@ -321,7 +321,7 @@ function renderNow() {
   const el = $('#spNow'); if (!el || !shot) return;
   const old = $('#spResultPlan'); if (old) old.hidden = true; // one plan on screen at a time
   const ro = SC.readout(view, null, shot.skin, ratingsNow);
-  const prof = beauty(X.S).hair.profile || {};
+  const prof = H.withTold(beauty(X.S).hair.profile || {}, X.S);
   const ticked = flagsTicked(), lines = SC.flagLines(ticked);
   const plan = SC.scalpPlan({ ratings: ratingsNow, skin: shot.skin && !shot.skin.why ? shot.skin : null }, prof, { region: H.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.S.prefs?.prayer?.city }), minor: isMinor(X.S), hasDish: id => !!X.N?.DISH?.[id], flags: ticked, gate: gateNow() });
   const first = SC.startWith(plan);
@@ -348,7 +348,7 @@ function renderPlan() {
     ...ro.lines.filter(l => ['flakes', 'shine', 'tone'].includes(l.id)).map(l => ({ id: l.id, label: l.label, value: l.word, change: ch[l.id] })),
     ['far', 'framing'].includes(now.why) && { id: 'closeup', label: 'Specks and shine', value: 'Need a close-up', state: now.why === 'far' ? 'Your newest photo was taken from arm\'s length' : 'Bedding or clothes were in the circle' },
   ].filter(Boolean);
-  const prof = beauty(X.S).hair.profile || {};
+  const prof = H.withTold(beauty(X.S).hair.profile || {}, X.S);
   const recentFlags = s.scans.filter(x => Date.now() - x.at < 60 * 864e5).flatMap(x => x.flags || []);
   const plan = SC.scalpPlan({ ...latest, skin: now.skin || null }, prof, { region: H.regionOf({ shopsIn: X.S.profile?.shopsIn, city: X.S.prefs?.prayer?.city }), minor: isMinor(X.S), hasDish: id => !!X.N?.DISH?.[id], flags: [...new Set(recentFlags)], gate: gateNow() });
   el.innerHTML = resultHTML(tiles, { id: 'sp', title: now.scan ? `Your scalp, ${day(now.scan.at)}` : 'Your scalp', note: 'What was visible in your newest crown or parting photo, compared only with an earlier photo of the same view.' })

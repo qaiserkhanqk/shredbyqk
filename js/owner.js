@@ -46,7 +46,8 @@ const BLANK_PROFILE = { name: '', sex: 'male', heightCm: '', weeklyGoal: 4 };
 export const PERSONAL = {
   'profile and goals': ['profile', 'goals', 'goalRecords', 'goalNext', 'pendingGoal', 'firstChoices', 'qkToday', 'commit', 'signature', 'contactPrefs', 'membership', 'acq', 'acqShareAt', 'serviceExit', 'feedback', 'senses', 'longevity'],
   'training and classes': ['sessions', 'classes', 'program', 'customPrograms', 'plan', 'workouts', 'workoutNotes', 'workoutContext', 'exNotes', 'labels', 'loads', 'totals', 'trainPick', 'timeCap', 'todaySwap', 'planChange', 'decision', 'club' /* 25 Dec 2026, community brief 03: which coach responses were used, change reviews, free/protected times */, 'easyMoves', 'hybrid', 'hybridOffer', 'hybridDraft', 'run', 'runs', 'runOffer', 'runRamp', 'trainRx', 'runSegments', 'runRoutes', 'runGear', 'runGearDefault', 'runWeekGoal', 'runPrivacy', 'runSocial', 'hyroxRehearsal', 'walking', 'outside', 'sprints', 'jumps', 'vbt', 'wl', 'fight', 'athlete', 'combine', 'lab', 'perflabCovers', 'muscleFeel', 'feels', 'burns', 'sweat', 'opps', 'oppLog', 'opportunities', 'trainAsk', 'trainLearn', 'experiment', 'prog', 'coachPhoto', 'weakLinks', 'posture', 'pelvicTilt', 'romTyp', 'knees', 'gaits', 'validation', 'deep', 'twin', 'trials'],
-  'rehabilitation and joints': ['rehab', 'joints', 'jointFlags', 'jointKeep', 'rehabReports' /* 25 Dec 2026: the private index of rehab reports made (js/rehab-period.js) */],
+  'plans around pregnancy': ['momSince', 'mommyNo'] /* 29 Dec 2026: when such a plan was first started, and offers she said no to (js/mommyplans.js) */,
+  'rehabilitation and joints': ['rehab', 'joints', 'jointFlags', 'jointKeep', 'prehab' /* 29 Dec 2026: the Healthy knees plan (js/prehab.js) */, 'rehabReports' /* 25 Dec 2026: the private index of rehab reports made (js/rehab-period.js) */],
   'body measurements and scans': ['scans', 'bioScan', 'fitage', 'vitals', 'healthBody'],
   'nutrition': ['food', 'mine', 'ticks', 'bowls', 'gut', 'gutGuide', 'suppCheck'],
   'mind and wellbeing': ['moodLog', 'moodCare', 'moodSkip', 'mind', 'mindLog', 'mindReply', 'mindShare', 'mindTools', 'mindPending', 'mindAdapt', 'brain', 'brainCheck', 'worry', 'reflect', 'calm', 'calmRemind', 'mindPlus', 'mindLib' /* 23 Dec 2026: library uses and answers, programme place, wake time */, 'help', 'memory', 'remember', 'barrier', 'care', 'reported', 'voiceNotes'], // voiceNotes: voice notes' words and state (js/voice-note.js, 23 Dec 2026); the audio is in IndexedDB shred_voice_notes
@@ -106,24 +107,36 @@ const oldestAt = (v, d = 0) => { let m = Infinity; if (!v || typeof v !== 'objec
   return m; };
 /** Are there entries here from before this visit that no account owns? */
 export function earlierEntries(S, { now = Date.now(), ...o } = {}) {
+  if (ownerGone(S)) return hasData(S, o);
   if (S?.ownerUid || !hasData(S, o)) return false;
   if (VISIT) return VISIT.earlier;
   const at = Math.min(...personalKeys(S).map(k => oldestAt(S[k])), Infinity);
   return !Number.isFinite(at) || now - at > UNDATED_VISIT_MS;
 }
 
+/** The account that owns this phone was deleted by its owner (29 Dec 2026). That account can never come back, so refusing
+ *  every other one locked the member herself out. Her entries are asked about, like a guest's. The exit names the deleted
+ *  account, so it opens the phone for that account's entries only, never for the next owner's. An exit from before it
+ *  carried a name holds until somebody has signed in. */
+export const ownerGone = S => { const x = S?.serviceExit; return !!S?.ownerUid && Number.isFinite(x?.at) && (x.uid ? x.uid === S.ownerUid : !(x.returnedAt >= x.at)); };
+const nameExit = S => { if (ownerGone(S)) S.serviceExit.uid ||= S.ownerUid; };
+/** A backup of the same account from before it was deleted: the deletion goes with it, or the phone would lock again. */
+export function keepExit(S, file) { const x = S?.serviceExit; if (x?.uid && file?.ownerUid === x.uid) file.serviceExit = { ...x }; }
+// What the app was asked to remember is filed under the account (js/remember.js): it moves with the phone's entries.
+const moveMemory = (S, from, to) => { for (const r of Array.isArray(S.remember?.records) ? S.remember.records : []) if (r?.account === from) r.account = to; };
+
 /** 'ok' (same person, or nothing to protect) | 'other' (someone else's data is here) | 'ask' (entries from before this
  *  visit that no account owns: she has to say whether they are hers; { mine: true } is that answer). Only 'ok' may sync. */
 export function check(S, uid, o = {}) {
   if (!uid || S?.ownerUid === uid) return 'ok';
-  if (!S?.ownerUid) return !o.mine && earlierEntries(S, o) ? 'ask' : 'ok';
+  if (!S?.ownerUid || ownerGone(S)) return !o.mine && earlierEntries(S, o) ? 'ask' : 'ok';
   return hasData(S, o) ? 'other' : 'ok';
 }
 
 /** After a sign-in: stamps the owner when allowed; returns the check result. */
 export function claim(S, uid, o = {}) {
   const r = check(S, uid, o);
-  if (r === 'ok' && uid) S.ownerUid = uid;
+  if (r === 'ok' && uid && S.ownerUid !== uid) { if (ownerGone(S)) { nameExit(S); S.serviceExit.returnedAt = Math.max(Date.now(), S.serviceExit.at); if (S.food) delete S.food.sentDays; /* sent to the deleted account, not to this one */ } moveMemory(S, S.ownerUid || 'local', uid); S.ownerUid = uid; }
   return r;
 }
 
@@ -147,7 +160,8 @@ export const asideCount = (ls = globalThis.localStorage) => asideList(ls).length
 /** Move everything of S, and the typed drafts kept beside it, into its own place on this phone and leave S empty but for
  *  the sign-in session. Returns false, with nothing changed, when the phone would not store it. */
 export function setAside(S, { ls = globalThis.localStorage, held = [], now = Date.now() } = {}) {
-  if (!S || S.ownerUid || cannotSetAside(held).length) return false;
+  if (!S || (S.ownerUid && !ownerGone(S)) || cannotSetAside(held).length) return false;
+  nameExit(S);
   const { cloud, ...state } = S, outside = exportOutside(ls), before = (() => { try { return ls.getItem(ASIDE); } catch { return null; } })();
   const text = JSON.stringify({ v: 1, list: [...asideList(ls), { at: now, state, outside }] });
   try { ls.setItem(ASIDE, text); if (ls.getItem(ASIDE) !== text) throw new Error('not stored'); }
@@ -163,6 +177,9 @@ export function bringBack(S, { merge, base, ls = globalThis.localStorage, dry = 
   const list = asideList(ls); if (!list.length || !S?.ownerUid || !merge) return null;
   const keep = { ownerUid: S.ownerUid, cloud: S.cloud }; let out = { ...base, ...S, profile: { ...(base?.profile || {}), ...(S.profile || {}) } };
   for (const x of list) { out = merge(base, out, { ...base, ...x.state }); if (!dry) for (const [k, v] of Object.entries(x.outside || {})) if (STORES.personal.includes(k) && typeof v === 'string' && ls.getItem(k) == null) ls.setItem(k, v); }
+  if (out.remember) out.remember = structuredClone(out.remember); // the merge can hand back the phone's own records
+  for (const x of list) moveMemory(out, x.state?.ownerUid || 'local', S.ownerUid);
+  if (Number.isFinite(out.serviceExit?.at)) out.serviceExit = { ...out.serviceExit, returnedAt: Math.max(Date.now(), out.serviceExit.at) };
   return { ...out, ...keep };
 }
 export const deleteAside = (ls = globalThis.localStorage) => { try { ls.removeItem(ASIDE); return ls.getItem(ASIDE) == null; } catch { return false; } };
@@ -186,7 +203,7 @@ export const STORES = {
   'set aside': ['shred_qk_guest_v1'],
   // The encrypted Cycle store (IndexedDB shred_cycle_keys, plus older 'shred_cycle_v1:' copies): presence is read by
   // js/cycle/store.js hasCycleRecord, which fails closed.
-  cycle: ['shred_cycle_keys', 'shred_cycle_v1:', 'shred_cycle_gen:'],
+  cycle: ['shred_cycle_keys', 'shred_cycle_v1:', 'shred_cycle_gen:', 'shred_cycle_food_hold' /* js/cycle-care-ui.js, 29 Dec 2026: a date and whose it is; not in 'personal', which goes into backups */],
   // shred_phone_mark_v1 (23 Dec 2026, js/scalp-ui.js): a random mark for this phone, so scalp photos from two phones are not compared. No personal data.
   harmless: ['shred_phone_mark_v1', 'shred_qk_v1', 'shred_build_v1', 'shred_cycle_uid', 'shred_flags_v1', 'shred_flags_v2', 'shred_launch_flags_v1', 'shred_club_flags_v1' /* community pilot switches for this device (brief 03): no personal data */, 'shred_proto_flags_v1', 'shred_move_flags_v1', 'shred_joint_flags_v1', 'shred_imaging_flags_v1',
     'shred_skeleton_lod_v1', 'shred_barcodes_v1', 'shred_errors_v1', 'shred_cut_off_v1', 'shred_deep_key', 'shred-mind-view', 'shred_scenario', 'shred_scenario_cycle', 'shred_scenarios_owner', 'shred_owner_preview', 'shred_owner_preview_on',
@@ -215,7 +232,7 @@ export const STORES = {
     'qk_coach_desk'], // 22 Dec 2026: the coach's own private notes, tags, templates and review marks (js/coach-notes.js); coach-side, this browser only, never a client's history
   // Cache Storage, a BroadcastChannel and the start of file names the person saves (backup, exports)
   'not storage': ['shred-performance-results-' /* a CSV file name (js/perflab-export.js) */, 'shred-qk-vNNN', 'shred-quran-audio', 'shred-voice-1', 'shred-realspeed-', 'shred-cycle', 'shred-cycle-export', 'shred-pairing',
-    'shred-tracker-compare-', 'shred-session-', 'shred-backup-', 'shred-errors-', 'shred-unreadable-', 'shred-updated' /* a message from the service worker (js/reliability.js) */, 'shred-accuracy-pairs-', 'shred-voice-', 'shred-cycle-', 'shred-cycle-export-', 'shred-diary-', 'shred-rehab-', 'shred-camera-vs-strap-', 'shred-coach-desk', 'shred-coach-desk-'],
+    'shred-tracker-compare-', 'shred-session-', 'shred-backup-', 'shred-errors-', 'shred-unreadable-', 'shred-updated', 'shred-refused' /* messages from the service worker (js/reliability.js) */, 'shred-accuracy-pairs-', 'shred-voice-', 'shred-cycle-', 'shred-cycle-export-', 'shred-diary-', 'shred-rehab-', 'shred-camera-vs-strap-', 'shred-coach-desk', 'shred-coach-desk-'],
 };
 /* ---------- The backup file: personal records kept outside S (22 Dec 2026, privacy build-out) ---------- */
 // 'shred_qk_v1_real' is the app state again (kept aside while an owner preview scenario is shown), so it is not exported.

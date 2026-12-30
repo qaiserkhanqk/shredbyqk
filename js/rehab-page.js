@@ -3,24 +3,24 @@
 // session with Start, the check-in, Stop, and then named pages that open and close (js/pages.js).
 // Display only. It runs after the dashboard, js/rehab-now-ui.js and js/ir-daily-ui.js have drawn and wired their cards, and
 // moves those same elements. No rule, wording, hold or answer changes, and no notice is ever moved into a page.
-import { checkinDays } from './rehab.js';
+import { rehabDoneDays, keyOf } from './evidence.js';
 import { openTo } from './pages.js';
 import { testOpen } from './ux-fold.js';
 
 const html = s => { const t = document.createElement('template'); t.innerHTML = s.trim(); return t.content.firstElementChild; };
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'], NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const dayStart = t => new Date(t).setHours(0, 0, 0, 0);
 
-/** This week, Monday to Sunday: which days have a session check-in. Counted by the same rule as "x of y this week". */
-export function weekDays(checkins = [], now = Date.now()) {
-  const today = dayStart(now), mon = new Date(today); mon.setDate(mon.getDate() - (mon.getDay() + 6) % 7);
-  return DAYS.map((letter, i) => { const d = new Date(mon); d.setDate(d.getDate() + i); const t = d.getTime();
-    return { letter, name: NAMES[i], today: t === today, done: checkinDays(checkins).some(k => dayStart(k.at) === t) }; });
+/** This week, Monday to Sunday: which days have a finished session. done: day keys (js/evidence.js rehabWeekDays, the same
+ *  list "x of y this week" counts), or a programme's check-ins. */
+export function weekDays(done = [], now = Date.now()) {
+  const keys = new Set(done.every(x => typeof x === 'string') ? done : rehabDoneDays({}, { checkins: done }, { now })), today = keyOf(now), mon = new Date(now);
+  mon.setHours(12, 0, 0, 0); mon.setDate(mon.getDate() - (mon.getDay() + 6) % 7);
+  return DAYS.map((letter, i) => { const d = new Date(mon); d.setDate(d.getDate() + i); const k = keyOf(d); return { letter, name: NAMES[i], today: k === today, done: k <= today && keys.has(k) }; });
 }
 const stripHtml = (days, week) => `<div class="rp-week" id="rpWeek"><ul aria-label="Sessions this week">${days.map(d => `<li class="${d.done ? 'done' : ''}${d.today ? ' today' : ''}"${d.today ? ' aria-current="date"' : ''}><span aria-hidden="true">${d.letter}</span><i aria-hidden="true">${d.done ? '✓' : ''}</i><span class="sr-only">${d.name}: ${d.done ? 'done' : 'no session'}</span></li>`).join('')}</ul>
   <b id="rpCount">${Math.min(week.done, 7)} of ${week.want}</b></div>`;
 
-/** ctx: { plan, week: { done, want }, now, met, total (checks for the next phase) } */
+/** ctx: { plan, week: { done, want, days }, now, met, total (checks for the next phase) } */
 export function mountRehabPages(root, ctx) {
   const q = s => root.querySelector(s), p = ctx.plan; if (!root || !p) return;
   const page = (id, label, note, els) => {
@@ -32,7 +32,7 @@ export function mountRehabPages(root, ctx) {
   const cardOf = s => q(s)?.closest('.card');
 
   // The week is the first line of the session card. Its count is the card's own "x of y this week", shown once.
-  if (card) card.prepend(html(stripHtml(weekDays(p.checkins, ctx.now), ctx.week)));
+  if (card) card.prepend(html(stripHtml(weekDays(ctx.week.days || p.checkins, ctx.now), ctx.week)));
   q('#rsWeek')?.classList.add('sr-only');
   if (q('#rsList')) q('#rsList').hidden = true; // the Exercises page is the next thing down
 

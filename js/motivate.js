@@ -4,7 +4,7 @@
 // Rules: it uses the person's own numbers, never invented ones. No guilt and no fear. The ask after time off is always
 // the smallest useful step. A week is Monday to Sunday.
 // Pure; tested by tests/motivate.test.mjs. Notifications to a closed app need the server (tools/push-checkins.mjs).
-import { pauseOn, todayKey, latestGoalAt } from './opportunity.js';
+import { pauseOn, todayKey, exitState } from './opportunity.js';
 import { supportState } from './dash.js';
 import { sessionIndex, validRecord, isVoid, rehabEvents, holdOn, scheduleOn } from './evidence.js';
 import { activityGate } from './activity-gate.js';
@@ -137,12 +137,12 @@ export function heldLine(S = {}, now = Date.now(), { gate } = {}) {
   return g && !g.exercise && g.text ? g.text : INVITE_OFF;
 }
 /** They left: a cancelled or ended membership, or an explicit exit. Over once they sign in again or set a newer goal. */
-const exited = S => ['cancelled', 'ended'].includes(S.membership?.status)
-  || (Number.isFinite(S.serviceExit?.at) && !S.cloud?.session?.user?.id && !(latestGoalAt(S) > S.serviceExit.at));
+const exited = (S, now) => ['cancelled', 'ended'].includes(S.membership?.status)
+  || exitState(S, now) === 'left';
 
 /** Why no inactivity message may be shown now, or null. 'exit' | 'pause' | 'finished' | 'membership' | 'support'. */
 export function outreachHold(S = {}, now = Date.now()) {
-  if (exited(S)) return 'exit';
+  if (exited(S, now)) return 'exit';
   const p = pauseOn(S, todayKey(now)); if (p) return p.kind === 'finished' ? 'finished' : 'pause';
   if (S.membership?.status === 'paused') return 'membership';
   const st = supportState(S.mindShare, now); if (st && st !== 'withdrawn') return 'support'; // a person is answering

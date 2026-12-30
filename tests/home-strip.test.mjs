@@ -30,6 +30,7 @@ ok('2d accepted rest with no planned day: no day is invented', todayView(pick, '
 const hold = { eyebrow: 'Rest today', line: 'Rest today.', cta: 'Calm now', act: 'calm' };
 ok('2e a hold keeps its reviewed wording, even with a rest choice', todayView(hold, 'hold', { rest: { accepted: true, next: 'Friday' } }).line === 'Rest today.');
 ok('2f rehab keeps its own wording', todayView({ line: 'Morning mobility', cta: 'Start', act: 'rehab' }, 'rehab-morning', {}).line === 'Morning mobility');
+ok('2g2 a rehab session stopped: rest, not "complete" (29 Dec 2026)', todayView({ eyebrow: 'Session stopped', line: 'Rest today. See you tomorrow.', cta: 'See my week', act: 'week' }, 'done', {}).line === 'Rest today. See you tomorrow.');
 ok('2g day done: Your plan for today is complete. · View progress, the verified count kept', (v => v.line === 'Your plan for today is complete.' && v.cta === 'View progress' && v.win === '2 of 3 this week')(todayView({ line: "Today's session is done.", cta: 'See my week', act: 'week', done: '2 of 3 this week' }, 'done', {})));
 ok('2h quick start: 10-minute strength session when it fits', quickLine({ line: 'Strength, 10 minutes: A, about 10 min.', minutes: 10 }, { intent: 'strength', mins: 10 }) === '10-minute strength session');
 ok("2i …the honest won't-fit line stays", /won't fit/.test(quickLine({ line: "Strength: the shortest safe version today is about 13 min, so it won't fit 10 minutes." }, { intent: 'strength', mins: 10 })));

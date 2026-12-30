@@ -48,7 +48,9 @@ const bss = LIB.bulgarian, free = { dumbbells: true, beginner: false, safe: true
 ok(liftClass(bss) === null && liftClass(withLoad(bss, free)) === 'mid' && SPLIT.kg === 4, 'split squat: dumbbells, 4 kg in each hand');
 for (const o of [{ ...free, beginner: true }, { ...free, dumbbells: false }, { ...free, safe: false }, { ...free, dumbbells: false, used: true }, {}]) ok(withLoad(bss, o) === bss, `split squat stays bodyweight: ${JSON.stringify(o)}`);
 ok(liftClass(withLoad(bss, { dumbbells: true, beginner: true, safe: false, used: true })) === 'mid', 'once a weight is logged the ordinary limits take over');
-ok(Object.values(LIB).filter(x => x.id !== SPLIT.id).every(x => withLoad(x, { ...free, used: true }) === x), 'no other lift changes');
+// 29 Dec 2026: the chair version of the same split squat takes dumbbells too (Dumbbell Hard says "Hold the dumbbells"). Every other lift is still untouched.
+ok(SPLIT.ids.join() === 'bulgarian,chairBulgarian', 'only the two split squats');
+ok(Object.values(LIB).filter(x => !SPLIT.ids.includes(x.id)).every(x => withLoad(x, { ...free, used: true }) === x), 'no other lift changes');
 ok(nextFor(withLoad(bss, free), [1, 2, 3].map(i => ({ ex: 'bulgarian', kg: 4, reps: 8, at: now - 3 * day + i, target: 8, planSets: 3, manual: true, rir: 2.5 })), { scheme: { sets: 3, lo: 8, hi: 8 } })?.kg >= 4, 'and it moves on like any dumbbell lift');
 { // a weight set by hand in the middle of a workout counts from tomorrow, as a set does
   const t = new Date(2026, 11, 28, 18).getTime(), set = { ex: 'squat', kg: 20, reps: 5, at: t - 6e5 }, late = { kg: 30, at: t }, early = { kg: 30, at: t - 36e5 };

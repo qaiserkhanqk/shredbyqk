@@ -8,7 +8,7 @@
        (no inline script, no script from another site). Sending: only the hosts listed in connect-src. A new server
        address (chat, food photo, voice, error reports) must be added here too: tests/csp.test.mjs fails until it is.
        The store app's copy has this line removed until it has been tried on a phone (tools/build-native-web.mjs). -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; worker-src 'self' blob:; connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://api.open-meteo.com https://world.openfoodfacts.org https://*.modal.run https://everyayah.com https://verses.quran.com https://verses.quran.foundation; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; worker-src 'self' blob:; connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://api.open-meteo.com https://world.openfoodfacts.org https://world.openbeautyfacts.org https://*.modal.run https://everyayah.com https://verses.quran.com https://verses.quran.foundation; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>Health – Human Performance Lab</title>
@@ -204,6 +204,8 @@
     <!-- 27 Dec 2026: straight under today's card (it was at the very end of the page). js/studio-home.js adds "This hurts" when a set is waiting. -->
     <p class="log-line" id="flowAroundLine"><button type="button" class="linkbtn" id="flowAround" hidden></button></p>
     <p class="log-line" id="painLink"><span id="painLead">Something hurts?</span> <button type="button" class="linkbtn" data-go="rehab" id="painLinkBtn">Pain or injury help</button></p>
+    <!-- Healthy knees, once started (js/prehab-ui.js, 29 Dec 2026). The offer waits in the fold below. -->
+    <div class="card" id="prehabCard" hidden></div>
     <!-- 23 Dec 2026 (ease): logging a session done outside the app, on days the session overview cannot be opened (a hold, rehab, a finished day). It presses the same two buttons as the overview's fold. -->
     <p class="log-line" id="trainLogLine" hidden>Trained without the app? <button class="linkbtn" type="button" data-trainlog="log">Log it</button> · <button class="linkbtn" type="button" data-trainlog="rate">Rate effort</button></p>
     <!-- Repeated friction (launch brief §09): one optional "What got in the way?" after missed planned sessions (js/barrier-ui.js). -->
@@ -310,6 +312,7 @@
     <!-- One programme on Training (QK, 2026-12-11: "only that shows over here, to make it simple"). The other programme
          types sit behind this one quiet fold; js/trainmode.js decides which programme is active and what shows. -->
     <!-- One goal, then what changed (QK approved the flow, 27 Dec 2026; js/flow-ui.js). -->
+    <div id="prehabOffer" hidden></div>
     <div class="flow-row" id="flowRow"><span class="flow-btns"><button type="button" class="ghost" id="flowAdd">+ Add</button><button type="button" class="ghost" id="flowGoal">Change goal</button></span></div>
     <details class="card fold train-more" id="progSwitch"><summary><b>Change programme</b></summary>
     <div class="stack" style="gap:10px">
@@ -331,7 +334,7 @@
   <!-- FOOD -->
   <section class="screen" id="food">
     <button type="button" class="back" data-back="" hidden>‹ Back</button><!-- shown when a ring on Home opened this page (27 Dec 2026) -->
-    <div class="page-head food-head"><div><h1 class="display h1" data-t>What did you eat?</h1></div><button type="button" class="lang-btn" id="foodLang" aria-label="Switch language">اردو</button></div>
+    <div class="page-head food-head"><div><h1 class="display h1" data-t>What did you eat?</h1></div><button type="button" class="lang-btn" id="foodLang" hidden aria-label="Switch language">اردو</button></div>
     <p class="muted small" id="foodLangNote" lang="en" dir="ltr" hidden></p>
     <div class="food-cal" id="foodCal" aria-label="Days"></div>
     <div class="card stack" id="foodToday"></div>
@@ -384,9 +387,15 @@
     <details class="card fold food-more" id="foodMore"><summary><b>Weight and weekly report</b></summary>
     <div class="stack" style="margin-top:12px">
     <div class="card" id="foodPhase" hidden></div>
+    <!-- 29 Dec 2026 (js/foodboard-ui.js): goal, the week by day, one tile shape, one page for every number, 30-day squares. -->
+    <div class="food-trend" id="foodGoal" hidden></div>
+    <div class="card" id="foodGrid" hidden></div>
     <div class="food-trend" id="foodTrend" hidden></div>
     <div class="stack-s" id="foodDayNote"></div>
     <div class="stack" id="foodWeight"></div>
+    <div class="card stack-s" id="foodHabits" hidden></div>
+    <details class="card fold-more" id="goalPage"><summary><span>Goal</span></summary><div class="stack fold-body" id="goalBody"></div></details>
+    <details class="card fold-more" id="numPage"><summary><span id="numTitle">Numbers</span></summary><div class="stack fold-body" id="numBody"></div></details>
     <div class="stack" id="foodEvents"></div>
     <div class="stack" id="foodWeek"></div>
     <!-- 22 Dec 2026 (five-star roadmap, nutrition): the diary as a spreadsheet file, made on the phone (js/foodexport.js). -->
@@ -434,6 +443,7 @@
     </details>
     </div></details>
     <!-- Food settings (js/food-prefs-ui.js, 23 Dec 2026): calorie-free mode, non-halal foods, health details for food, what quick ideas learned. One tap from the Food screen. -->
+    <div class="stack" id="foodShow"></div>
     <div class="stack" id="foodPrefs"></div>
     <!-- My bowls (js/bowl-ui.js, 18 Dec 2026): saved bowls turn "how full" into millilitres. Behind BOWL_FLAGS.myBowl. -->
     <details class="card fold" id="foodBowls" hidden></details>
@@ -943,7 +953,7 @@
       <ol class="steps">
         <li>Treadmill is ideal. Phone at hip height, side-on, about 3 metres away, zoomed in slightly.</li>
         <li>Wear shorts or leggings so knees and ankles are visible.</li>
-        <li>Walk naturally for 10 seconds. Then film facing the camera to check hip drop and knees.</li>
+        <li><span id="gaitDo">Walk naturally</span> for 10 seconds. Then film facing the camera to check hip drop and knees.</li>
       </ol>
       <label class="field">Treadmill speed (km/h, optional, gives stride length in cm)<input id="tmSpeed" type="number" inputmode="decimal" placeholder="e.g. 5.0"></label>
     </div>
@@ -1091,7 +1101,7 @@
         <p class="muted small" style="margin:0">Supports rehab exercise. It doesn't diagnose or treat, and no clinician reviews your answers unless your physio uses clinician mode with you. If you've had surgery, your surgeon's or physio's plan comes first.</p>
       </div></details>
       <span class="eyebrow">Where does it hurt?</span>
-      <div class="chips-scroll" id="areaChips" role="group" aria-label="Body area"></div>
+      <div class="chips-wrap" id="areaChips" role="group" aria-label="Body area"></div>
       <div class="stack" id="condList"></div>
     </div>
     <div id="rehabActive" class="stack" hidden></div>
@@ -1297,9 +1307,9 @@
         <label class="check"><input type="checkbox" id="pCountAloud"> Count my reps out loud (off: QK only speaks when something needs fixing)</label>
         <label class="check"><input type="checkbox" id="pVoiceCmd"> Hands-free voice commands during workouts</label>
         <p class="muted small" style="margin:0" id="voiceCmdNote">Say "next", "skip", "done", "heavier", "lighter" or "80 kilos" (Urdu too: agla, bas, bhari, halka). Uses your phone's speech recognition: on most Android phones Google turns the audio into text. Off unless you turn it on.</p>
-        <label class="field">App language<select id="pAppLang"><option value="en">English</option><option value="ur">اردو Urdu (food, health and cycle cards)</option></select></label>
+        <label class="field" id="pAppLangField" hidden>App language<select id="pAppLang"><option value="en">English</option><option value="ur">اردو Urdu (food, health and cycle cards)</option></select></label>
         <p class="muted small" id="pAppLangNote" lang="en" dir="ltr" hidden></p><!-- Urdu not yet read by a native reader: said plainly while it is true (js/ur-cards.js urduReviewNote, 25 Dec 2026) -->
-        <label class="field">Coaching voice language<select id="pLang"><option value="en">English</option><option value="ur">اردو Urdu (short cues)</option></select></label>
+        <label class="field" id="pLangField" hidden>Coaching voice language<select id="pLang"><option value="en">English</option><option value="ur">اردو Urdu (short cues)</option></select></label>
         <p class="muted small" style="margin:0" id="langNote" hidden></p>
         </div></details>
       </div>

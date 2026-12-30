@@ -175,6 +175,12 @@ export function toCheck(o, { id, at, provider = 'on-device', source = 'camera' }
 
 /** Saved checks that may be shown, compared, trended or used for suggestions (never a failed-quality legacy check). */
 export const usableChecks = (checks = []) => (checks || []).filter(c => c && c.zones && c.lightOk !== false && c.quality !== 'poor').sort((a, b) => a.at - b.at);
+/** Monday to Sunday of the week `now` is in: [{ at (noon), day, today, later, id }]. id: the last saved scan that day, or null. */
+export function weekDots(checks, now) {
+  const d = new Date(now), mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7, 12), same = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+  return Array.from({ length: 7 }, (_, i) => { const at = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i, 12).getTime(), c = usableChecks(checks).filter(x => same(x.at, at)).pop();
+    return { at, day: 'MTWTFSS'[i], today: same(at, now), later: at > now && !same(at, now), id: c ? c.id : null }; });
+}
 /** The last usable check before `cur` taken in similar light (a fair, same-view comparison), or null. */
 export function comparableBefore(checks, cur) {
   if (!cur) return null;
@@ -265,6 +271,8 @@ export function workAreas(zones, max = 3) {
   }
   return out.sort((a, b) => b.value - a.value).slice(0, max);
 }
+/** A scan in one line, from the same findings as the result pages, so the Skin page and History never say something else. */
+export const shortLine = zones => workAreas(zones).map(a => `${a.name}, ${a.where.toLowerCase()}`).join(' · ') || resultLines(zones)[0];
 /** Views that could not be read anywhere on this scan (too little light, or grain). */
 export const unreadViews = zones => VIEWS.filter(v => !Object.values(zones || {}).some(z => Number.isFinite(z?.scores?.[v.id])));
 

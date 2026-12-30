@@ -114,10 +114,29 @@ setTimeout(() => { console.log('FAIL the run did not finish within 15 minutes');
 
     // ---- 7. A new deploy found while the app is starting ----
     await p.close(); p = await c.newPage(); p.on('pageerror', e => errs.push(e.message));
+    // 29 Dec 2026: this check failed once on a busy Mac, and nothing showed whether build 3 was still downloading, was asked to
+    // take over and did not, or was never noticed. A timeline only: the check below and its 90 seconds are as they were.
+    const t7 = Date.now(), log7 = srv.log.length, at7 = t => String((t ?? Date.now()) - t7).padStart(6), line7 = []; const say7 = (what, t) => line7.push(`     ${at7(t)} ms  ${what}  (${srv.log.length - log7} requests so far)`);
+    p.on('console', m => { const x = /^\[sw7\] (\d+) (.*)$/.exec(m.text()); if (x) say7(x[2], +x[1]); });
+    p.on('framenavigated', f => { if (f === p.mainFrame()) say7('page opened or reloaded'); });
+    await p.addInitScript(() => { const sw = navigator.serviceWorker; if (!sw) return; const say = t => console.log(`[sw7] ${Date.now()} ${t}`), ids = new Map(), was = new Map(), name = w => ids.get(w) || (ids.set(w, 'worker ' + (ids.size + 1)), ids.get(w));
+      const see = (w, how) => { if (!w) return; const id = name(w), st = w.state; if (was.get(w) === st) return; if (!was.has(w)) w.addEventListener('statechange', () => see(w, 'event')); was.set(w, st); say(`${id} ${st} [${how}]`); };
+      const ask = ServiceWorker.prototype.postMessage; ServiceWorker.prototype.postMessage = function (...a) { say(`page sends "${typeof a[0] === 'string' ? a[0] : a[0]?.type || 'message'}" to ${name(this)} (${this.state})`); return ask.apply(this, a); };
+      say(`page starts, ${sw.controller ? 'run by ' + name(sw.controller) : 'no worker in charge'}`); see(sw.controller, 'in charge');
+      sw.addEventListener('controllerchange', () => { say(`new worker in charge: ${sw.controller ? name(sw.controller) : 'none'}`); see(sw.controller, 'in charge'); });
+      addEventListener('pagehide', () => say('page leaves')); setInterval(() => sw.getRegistration().then(r => { if (r) { see(r.installing, 'installing slot'); see(r.waiting, 'waiting slot'); see(r.active, 'active slot'); } }).catch(() => {}), 250); });
     await p.goto(srv.url, { waitUntil: 'commit' }).catch(() => {});
     const auto = await p.waitForFunction(() => window.__testBuild === 3 && !!document.querySelector('#dateLine')?.textContent.trim(), null, { timeout: 90000, polling: 200 }).then(() => true, () => false);
+    say7(`the wait ended: ${auto ? 'on build 3' : 'not on build 3'}, page on build ${await build(p)}, copies kept: ${(await cacheNames(p).catch(() => [])).join(' ')}`); console.log(line7.join('\n'));
     m = await mark(p).catch(() => ({}));
-    check('a deploy found while the app starts (nothing tapped yet) is applied by itself', auto && m.js === '3' && m.html === '3', `${await build(p)} ${JSON.stringify(m)} ${await p.evaluate(() => document.querySelector('#crashNote')?.textContent || '').catch(() => '')}`);
+    // 30 Dec 2026, its own check for a starved processor (SLOWED=1, run under `taskpolicy -b`): there the browser can hold
+    // the new build back for minutes. Then the member must be told within the same 90 s, the page must not have reloaded by
+    // itself, and one tap must open the app again. The check after it is for every other run and is unchanged.
+    if (process.env.SLOWED) {
+      const note = await p.isVisible('#updateNow').catch(() => false); let after = null;
+      if (!auto && note) { await Promise.all([p.waitForEvent('load', { timeout: 90000 }).catch(() => {}), p.click('#updateNow')]); const open = await p.waitForFunction(USABLE, null, { timeout: 90000 }).then(() => true, () => false); after = { open, build: await build(p) }; console.log(`     after the tap: ${JSON.stringify(after)}`); }
+      check('slowed: the new build is applied by itself, or the member is told and one tap opens the app', (auto && m.js === '3' && m.html === '3') || (note && after?.open && [2, 3].includes(after.build)), JSON.stringify({ auto, note, after }));
+    } else check('a deploy found while the app starts (nothing tapped yet) is applied by itself', auto && m.js === '3' && m.html === '3', `${await build(p)} ${JSON.stringify(m)} ${await p.evaluate(() => document.querySelector('#crashNote')?.textContent || '').catch(() => '')}`);
     check('no JavaScript error in the whole run', errs.length === 0, [...new Set(errs)].slice(0, 4).join(' | '));
   } catch (e) { check('the run finished', false, e.stack || e.message); }
   await b.close(); await srv.close();

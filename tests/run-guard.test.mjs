@@ -13,6 +13,11 @@ check('a sore shoulder does not change a run', !runAdjust({ areas: ['shoulder', 
 check('joint replacement: running left out', runAdjust({ guards: { active: ['joint-replacement.low-impact'] } }, EASY).swap);
 check('check-in "adjust": hard session offered as easy, not forced', (r => r.easy && r.tone === 'offer' && /could/.test(r.lines[0]))(runAdjust({ level: 'adjust' }, HARD)));
 check('check-in "adjust" on an easy day: nothing', runAdjust({ level: 'adjust' }, EASY).lines.length === 0);
+// 29 Dec 2026: the day brain's "No hard intervals today" (a doctor flag on a blood result) reached no run plan.
+check('no hard intervals today: the hard run is offered easy, without saying why', (r => r.easy && r.lines.length === 1 && /No hard intervals today/.test(r.lines[0]) && !/blood|result|doctor/i.test(r.lines[0]))(runAdjust({ noHardIntervals: true }, HARD)));
+check('no hard intervals on an easy day: nothing to say', (r => !r.easy && r.lines.length === 0)(runAdjust({ noHardIntervals: true }, EASY)));
+check('no hard intervals with a heart condition: easy is said once', runAdjust({ noHardIntervals: true, guards: { active: ['bp-heart.no-max'] } }, HARD).lines.length === 1);
+check('a sore knee still wins: the run is swapped', runAdjust({ noHardIntervals: true, areas: ['knee'] }, HARD).swap);
 check('check-in "recover": offer of 20 to 30 easy minutes or rest', /20 to 30 easy minutes, or rest/.test(runAdjust({ level: 'recover' }, EASY).lines.join(' ')));
 check('rehab red light: easier, shorter', /easier, shorter/.test(runAdjust({ rehabLight: 'red' }, HARD).lines.join(' ')));
 check('Ramadan: hard after iftar; easy near iftar', /after iftar/.test(runAdjust({ ramadan: true }, HARD).lines.join(' ')) && /before iftar/.test(runAdjust({ ramadan: true }, EASY).lines.join(' ')));
@@ -23,6 +28,7 @@ check('insulin: carry sugar', /fast sugar/.test(runAdjust({ guards: { active: ['
 check('at most three lines', runAdjust({ level: 'recover', heat: 'extreme', ramadan: true, rehabLight: 'red', guards: { active: ['diabetes.hypo-aware'] } }, HARD).lines.length === 3);
 check('no line says risk or injury', ['adjust', 'recover'].every(l => !/risk|injur/i.test(runAdjust({ level: l, heat: 'extreme', ramadan: true, rehabLight: 'red' }, HARD).lines.join(' '))));
 check('a day with no run: no run lines', runAdjust({ level: 'recover', ramadan: true, heat: 'hot' }, []).lines.length === 0);
+check('a sore lower back: the hard run is offered easy, an easy run is left alone', runAdjust({ areas: ['back'] }, HARD).easy && !runAdjust({ areas: ['back'] }, HARD).swap && !runAdjust({ areas: ['back'] }, EASY).lines.length);
 /* one week number for Home and the Hybrid screen */
 check('hybrid week 1 on the start day, 2 after seven days, 1 with no start', weekNo({ startedAt: NOW }, NOW) === 1 && weekNo({ startedAt: NOW - 7 * 864e5 }, NOW) === 2 && weekNo({ startedAt: NOW - 20 * 864e5 }, NOW) === 3 && weekNo({}, NOW) === 1 && weekNo(null, NOW) === 1);
 console.log(fail ? `${fail} of ${n} FAILED` : `run-guard: all ${n} pass`); process.exit(fail ? 1 : 0);

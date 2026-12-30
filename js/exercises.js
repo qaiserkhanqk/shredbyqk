@@ -1408,6 +1408,11 @@ export class RepEngine {
       .sort((a, b) => a.priority - b.priority);
     let faults = found.filter(f => !f.screen), checks = found.filter(f => f.screen);
     const unsure = this.repUnsure;
+    // Heels (free squats, side-on): were the feet seen at the bottom of this rep? Not seen is "couldn't check", never
+    // "heels fine", and never a heel fault from one glimpse on the way down (30 Dec 2026: a rep was told both).
+    const heels = this.rules(ex.bottom).some(r => r.id === 'sq_heels');
+    const feetUnseen = heels && !unsure && (this.repBottom?.heelLift == null || this.base?.heelLift == null);
+    if (feetUnseen) faults = faults.filter(f => f.id !== 'sq_heels');
     // Form model (js/rehab-model.js): decides the rep where it beat the rules on the lab data. Rule faults it clears
     // become replay notes (checks), not dropped; a fault only it sees gets the general "check this rep" flag; strong
     // disagreement is shown as "not sure".
@@ -1434,9 +1439,6 @@ export class RepEngine {
     else if (modelUnsure) this.modelUnsureReps = (this.modelUnsureReps || 0) + 1;
     if (clean) this.goodReps++;
     if (judged) { this.cleanStreak = clean ? this.cleanStreak + 1 : 0; this.bestStreak = Math.max(this.bestStreak, this.cleanStreak); }
-    // Heels (free squats, side-on): were the feet seen on this rep? Not seen is "couldn't check", never "heels fine".
-    const heels = this.rules(ex.bottom).some(r => r.id === 'sq_heels');
-    const feetUnseen = heels && !unsure && (this.repBottom?.heelLift == null || this.base?.heelLift == null);
     if (feetUnseen) this.feetUnseenReps++;
     const rom = Math.abs(this.topSnap[ex.primary] - this.bottomSnap[ex.primary]);
     // top / bottom: the primary angle at each end of the rep (the 3D replay's joint inspection draws this range).

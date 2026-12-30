@@ -99,7 +99,7 @@ function modelHTML(S) {
     <div class="stack" style="gap:8px" id="pmInsights">${ins.length ? ins.map(i => `<div class="stack" style="gap:2px"><span class="small"><b>${esc(i.text)}</b></span><span class="muted small">${esc(i.evidence)}</span>
       <div class="btn-row">${i.can.map(v => `<button type="button" class="linkbtn small" data-pmfb="${esc(i.id)}:${v}">${VERB[v]}</button>`).join('')}</div></div>`).join('') : '<p class="muted small" style="margin:0">Nothing yet that holds up week after week. Keep logging sleep, how you feel and your sessions.</p>'}</div>
     ${gone.length ? `<span class="eyebrow">No longer true</span><div class="stack" style="gap:4px">${gone.map(g => `<span class="small muted">${esc(g.text || g.id)} (since ${esc(day(g.since))}).</span>`).join('')}</div>` : ''}
-    <div class="lr-row" id="pmLevels">${Object.entries(mat).map(([k, v]) => `<span class="lr-tag">${esc(area[k])}</span><span class="small">${esc(MAT[v])}</span>`).join(' ')}</div>
+    <div class="stack" style="gap:6px" id="pmLevels">${Object.entries(mat).map(([k, v]) => `<div class="lr-row"><span class="lr-tag">${esc(area[k])}</span><span class="small">${esc(MAT[v])}</span></div>`).join('')}</div>
     ${evolved.length ? `<span class="eyebrow">How your plan has evolved</span><div class="stack" style="gap:4px" id="pmEvolved">${evolved.map(x => `<span class="small"><span class="muted">${esc(day(x.day + 'T12:00'))}:</span> ${esc(x.changes.map(c => c.text).join('; '))}${x.hold ? ' (rest day for safety)' : ''}</span>`).join('')}</div>` : ''}
     <p class="muted small" style="margin:0">Learned on this phone from your own logs only. Days you didn't log count as unknown, not missed. This is not medical advice.</p>
     ${forgetHTML(M)}`;

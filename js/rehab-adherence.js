@@ -17,11 +17,14 @@
 // Wording never blames: no "missed", "failed", "behind" or "streak lost" (tests/rehab-adherence.test.mjs checks).
 // Nothing here is a target the app invents: the only number compared against is the plan the person agreed at the start.
 // Pure: no DOM, no storage, no clock (pass `now`).
+import { rehabDoneDays } from './evidence.js';
 const DAY = 864e5;
 const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 /** Monday 00:00 local of the week holding t. */
 export const weekStart = t => { const d = new Date(dayStart(t)); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
 const addDays = (t, n) => { const d = new Date(t); d.setDate(d.getDate() + n); return d.getTime(); }; // calendar days: safe across a clock change
+
+const startOfKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
 
 /** Day starts (local) on which a session was checked in, oldest first, once per day. */
 export function sessionDays(plan, now = Infinity) {
@@ -51,11 +54,12 @@ export function pauseSpans(plan) {
  * { want, since, total, weeks: [{ start, end, planned, done, state, first, current }], weeksMet, run, bestRun, thisWeek }
  * state: 'full' (done ≥ planned) · 'part' · 'none' · 'paused' · 'open' (the week in progress, not yet full).
  */
-export function adherence(plan, { now = Date.now() } = {}) {
+export function adherence(plan, { now = Date.now(), S = null } = {}) {
   if (!plan || !Number.isFinite(plan.startedAt)) return null;
   const want = Math.min(7, Math.max(1, Math.round(+plan.sessionsPerWeek || 3)));
   const end = Math.min(now, Number.isFinite(plan.endedAt) ? plan.endedAt : now);
-  const days = sessionDays(plan, end), pauses = pauseSpans(plan);
+  // 28 Dec 2026 (audit, part 3): with S, the same finished sessions the week's ticks and count use (js/evidence.js).
+  const days = S ? rehabDoneDays(S, plan, { now: end }).map(startOfKey) : sessionDays(plan, end), pauses = pauseSpans(plan);
   const first = weekStart(plan.startedAt), last = weekStart(Math.max(end, plan.startedAt)), weeks = [];
   for (let s = first, guard = 0; s <= last && guard < 520; s = addDays(s, 7), guard++) {
     const e = addDays(s, 7), isFirst = s === first, current = s === last && !Number.isFinite(plan.endedAt);

@@ -8,6 +8,7 @@
 // say why, with the numbers, and the detail view draws 6-week trends from it.
 // Alert wording describes patterns in the client's own numbers. It never names a cause or a condition.
 import { readiness, weekStats, loadSpike, dayKey } from './load.js';
+import { isPrivatePlan } from './mommyplans.js';
 import { jumpDays } from './jump-avg.js';
 import { SPIKE, LOW, loadEntries } from './loadone.js';
 import { measured } from './readyone.js';
@@ -195,6 +196,7 @@ export function assignable() {
 /** A programme id the app can start, or null. Sport ids are `ath-<sport>-<role>-<phase>`. */
 export function validProgramId(pid) {
   if (typeof pid !== 'string') return null;
+  if (isPrivatePlan(pid)) return null; // a plan before, during or after pregnancy is hers to start from her own answers (js/mommyplans.js)
   if (programById(pid)) return pid;
   const a = athletes.parseId(pid);
   return a && athletes.roleOf(a.sport, a.role) && athletes.PHASES.some(p => p.id === a.phase) ? pid : null;

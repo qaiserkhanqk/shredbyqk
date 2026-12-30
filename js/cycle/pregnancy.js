@@ -177,6 +177,11 @@ export function urgentFindingOpen(s, today) {
   return out.length ? out.sort() : false;
 }
 
+/** The set-up chips are her answers too, so an ending takes the old one away. Without this, "pregnant" ticked in the set-up
+ *  stayed after "My pregnancy ended", a loss included, and every page went on treating her as pregnant (29 Dec 2026).
+ *  Breastfeeding is a separate answer and is never removed here. */
+const dropChips = (s, ...ids) => { if (s.setup?.affects?.some(k => ids.includes(k))) s.setup.affects = s.setup.affects.filter(k => !ids.includes(k)); };
+
 /** The pregnancy ends. outcome: 'birth' (postpartum mode starts) or 'ended' (she is not asked why). */
 export function endPregnancy(s, { outcome, date, today, at = new Date().toISOString() } = {}) {
   need(s);
@@ -185,7 +190,7 @@ export function endPregnancy(s, { outcome, date, today, at = new Date().toISOStr
   if (today && date > today) throw new CycleError('FUTURE_DATE');
   if (date < addDays(s.pregnancy.dueDate, -PREGNANCY_DAYS)) throw new CycleError('OUT_OF_RANGE');
   (s.pregnancies ||= []).push({ ...s.pregnancy, endDate: date, outcome, endedAt: at });
-  s.pregnancy = null;
+  s.pregnancy = null; dropChips(s, 'pregnant');
   setSituation(s, 'pregnant', false, { at });
   if (outcome === 'birth') {
     s.postpartum = { birthDate: date };
@@ -203,7 +208,7 @@ export function startPostpartum(s, { birthDate, today, at = new Date().toISOStri
   if (birthDate > today) throw new CycleError('FUTURE_DATE');
   if (birthDate < addDays(today, -730)) throw new CycleError('OUT_OF_RANGE'); // a data-entry safeguard
   (s.pregnancies ||= []).push({ dueDate: null, dueSource: null, endDate: birthDate, outcome: 'birth', endedAt: at });
-  s.pregnancy = null; s.postpartum = { birthDate };
+  s.pregnancy = null; s.postpartum = { birthDate }; dropChips(s, 'pregnant');
   setSituation(s, 'pregnant', false, { at }); setSituation(s, 'postpartum', true, { at });
   return s;
 }
@@ -239,13 +244,13 @@ export function postpartumAlerts(s, values = {}) {
 
 /** She ends postpartum mode. The birth stays in her history, so estimates still use only later cycles. */
 export function finishPostpartum(s, { at = new Date().toISOString() } = {}) {
-  need(s); s.postpartum = null; setSituation(s, 'postpartum', false, { at }); return s;
+  need(s); s.postpartum = null; dropChips(s, 'recentBaby'); setSituation(s, 'postpartum', false, { at }); return s;
 }
 
 /** Deletes every pregnancy and postpartum record, including the symptoms in those groups. */
 export function deletePregnancyRecords(s) {
   need(s);
-  s.pregnancy = null; s.pregnancies = []; s.postpartum = null;
+  s.pregnancy = null; s.pregnancies = []; s.postpartum = null; dropChips(s, 'pregnant', 'recentBaby');
   eraseSituation(s, 'pregnant'); eraseSituation(s, 'postpartum');
   const keys = Object.entries(CATEGORIES).filter(([, c]) => c.group === 'pregnancy' || c.group === 'postpartum').map(([k]) => k);
   for (const [d, day] of Object.entries(s.days)) {

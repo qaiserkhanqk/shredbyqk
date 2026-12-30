@@ -27,7 +27,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     S.run = { test: { at: Date.now() - 40 * D, kind: 5000, distM: 5000, secs: 1500, vdot: 38.3 }, plan: { id: 'k10', days: 3, startedAt: Date.now() - 2 * D, weeklyKm: 30, longestKm: 12 }, done: {}, log: [] };
     S.runs = [{ id: 'rA', at: Date.now() - 3 * D, title: 'Parkrun', distM: 5000, movingSec: 23 * 60, rpe: 9 }];
   });
-  const openRun = async () => { await p.evaluate(() => document.querySelector('#runBtn').click()); await p.waitForSelector('#rsheet:not([hidden]) #runTestSave', { timeout: 5000 }); await p.waitForTimeout(200); };
+  const openRun = async () => { await p.evaluate(() => document.querySelector('#runBtn').click()); await p.waitForSelector('#rsheet:not([hidden]) #runTestSave', { state: 'attached' /* 29 Dec 2026: with a plan the paces fold under My paces */, timeout: 5000 }); await p.waitForTimeout(200); };
   await openRun();
   check('running sheet: "Update your paces?" names the run and its time', /Update your paces\?/.test(await text('#runPaceOffer')) && /Parkrun/.test(await text('#runPaceOffer')) && /23:00/.test(await text('#runPaceOffer')), await text('#runPaceOffer'));
   check('…and nothing changed yet', await p.evaluate(() => window.__shred.S.run.test.vdot === 38.3));

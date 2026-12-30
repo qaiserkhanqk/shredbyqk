@@ -105,7 +105,7 @@ export function travelCard(tags) {
 /* ---------- the weekly check-in ---------- */
 export function reasonHTML(decision, usedBurn = false) {
   if (!X || !decision) return '';
-  const line = AR.reasonLine(decision, { loggedDays: X.signals()?.engagement?.foodDays14 ?? null, usedBurn });
+  const line = AR.reasonLine(decision, { loggedDays: X.signals()?.engagement?.fullDays14 ?? X.signals()?.engagement?.foodDays14 ?? null, usedBurn });
   const held = AR.guardsHolding(X.targets(), decision), plateau = AR.isPlateau(decision);
   return `${line ? `<p class="small" id="adaptWhy" style="margin:0">${esc(line)}</p>` : ''}
     ${plateau ? `<p class="small" id="adaptKind" style="margin:0">${esc(AR.PLATEAU_LINE)}</p>` : ''}

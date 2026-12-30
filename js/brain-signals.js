@@ -379,7 +379,7 @@ function skin(S, today, out, now) {
   for (let i = 0; i < 14; i++) days.push(dayKey(now - i * DAY));
   const logged = days.filter(k => extrasOn(S, k) || S.skin?.feel?.[k]), n = logged.filter(spots).length;
   if (logged.length) out.breakouts = { key: 'breakouts', area: 'skin', label: 'Breakout days, last 14', value: n, unit: `of ${logged.length} logged`, at: today, source: 'your check-in', say: `breakouts on ${n} of ${logged.length} days logged`, today: spots(today), severe: (S.skin?.ratings || []).some(r => r.at > now - 14 * DAY && r.r?.breakouts >= 4) };
-  if (S.beauty?.skin?.routine) { const done = S.skin?.done || {}; out.skinRoutine = { key: 'skinRoutine', area: 'skin', label: 'Skin routine days, last 7', value: days.slice(0, 7).filter(k => done[k]).length, unit: 'of 7', at: today, source: 'skin routine', say: '', todayDone: !!done[today] }; }
+  if (S.beauty?.skin?.routine) { const log = S.skin?.done || {}, done = Object.fromEntries(Object.entries(log).filter(([, d]) => d?.am?.length || d?.pm?.length)); out.skinRoutine = { key: 'skinRoutine', area: 'skin', label: 'Skin routine days, last 7', value: days.slice(0, 7).filter(k => done[k]).length, unit: 'of 7', at: today, source: 'skin routine', say: '', todayDone: !!done[today] }; }
 }
 function hair(S, today, out, now) {
   const c = (S.beauty?.hair?.counts || []).filter(x => x.n >= 0).sort((a, b) => a.at - b.at); if (!c.length) return;

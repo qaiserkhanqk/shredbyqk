@@ -197,7 +197,8 @@ export function bloodsHTML() {
     ${suppsHTML()}`;
 }
 /* ---------- Supplements from your results (js/supplements.js fromBloods): food first, a dose only as a second step ---------- */
-let cycleStatus; // from getCycleSignals (encrypted store), loaded once, async
+let cycleStatus; // from getCycleSignals (encrypted store), loaded once, async; again when she changes what Cycle may share
+globalThis.addEventListener?.('cycle:access', () => { cycleStatus = undefined; });
 export function suppContext(S) {
   return SUPP.contextOf(S, { cycleStatus }); // every declared medicine and condition (sim100 B3)
 }

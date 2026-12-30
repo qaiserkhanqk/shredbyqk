@@ -24,12 +24,12 @@
 //               doi 10.1177/2050312119831116; Kikuchi 2017, PMID 29541130, doi 10.1016/j.jesf.2017.06.003.
 //   Lighter week  why is agreed, when is not: Bell 2023, PMID 37730925, doi 10.1186/s40798-023-00633-0. Week 4 of each month [J].
 
-/** The three lifts a powerlifting or power building plan is built on; js/startweight.js (another branch) feeds these ids. */
+/** The three lifts a powerlifting or power building plan is built on. Used by the review PDF (tools/programmes/pdf.mjs) and the tests. */
 export const MAIN_LIFTS = Object.freeze(['squat', 'benchPress', 'deadlift']);
 /**
  * Share of the best single for a main lift, from its reps: { lo, hi } in %, or null for a timed set. Worked out from the
  * reps (Epley: 1 / (1 + reps / 30)) with 2–3 good reps left, so it stays right when a month changes the reps [J].
- * 4-6 reps gives 77–83%, near the 80% the ACSM 2026 stand asks for. For review and for a first weight; not a target to force.
+ * 4-6 reps gives 77–83%, near the 80% the ACSM 2026 stand asks for. For the review PDF only: the app's own weights come from js/progression.js.
  */
 export function mainLoad(reps, rir = [2, 3]) {
   const m = /^(\d+)(?:-(\d+))?$/.exec(String(reps ?? '').trim()); if (!m) return null;
@@ -67,8 +67,8 @@ const RAW = [
   // ---------- Build muscle ----------
   {
     id: 'pushPullLegs', name: 'Push Pull Legs', goal: 'Muscle building', goals: ['muscle'], level: 'Advanced', days: 6, weeks: 12,
-    tagline: 'Six days. Push, pull and legs, each twice a week.',
-    method: 'High weekly volume spread over six sessions, so no single day gets too long. One heavier and one lighter day for each part.',
+    tagline: 'Push, pull and legs. High volume for experienced lifters.',
+    method: 'High weekly volume, split so no single day gets too long. Heavier days come first in the week, lighter days later.',
     sets: 91, minutes: 55,
     experience: ['advanced'], effort: RIR(1, 2), progress: RANGE,
     plan: [
@@ -80,10 +80,27 @@ const RAW = [
       d('Legs B', 'Lighter: glutes and hamstrings', [['hipThrust', 4, '8-10', 120], ['hackSquat', 3, '10-12', 120], ['seatedLegCurl', 3, '10-15', 60], ['legExtension', 3, '12-15', 60], ['seatedCalf', 3, '12-15', 60]]),
     ],
   },
+  {
+    // 29 Dec 2026 (QK: "there should be a bodybuilding split as well"). A split and full-body training build the same
+    // muscle at the same weekly sets [E] PMID 38595233, so this is a choice, not an upgrade. Each big muscle still gets
+    // about 10 or more sets a week, counting work from other lifts as half [E] 41343037.
+    id: 'bodySplit', name: 'Bodybuilding Split', goal: 'Muscle building', goals: ['muscle'], level: 'Intermediate', days: 5, weeks: 12,
+    tagline: 'Chest, back, legs, shoulders, arms. One focus each day.',
+    method: 'Each session starts with the biggest lift for that muscle, then moves to machines and cables. Slow lowering, rest-pause and drop sets come in on set weeks to save time and add variety.',
+    sets: 79, minutes: 65,
+    experience: REGULAR, effort: RIR(1, 3), progress: RANGE,
+    plan: [
+      d('Chest', 'Upper chest first', [['xInclineBarbellBenchPress', 4, '6-10', 150], ['dbBench', 3, '8-12', 120], ['pecDeck', 3, '10-15', 90], ['cableFly', 2, '12-15', 60]]),
+      d('Back', 'Width, then thickness', [['latPulldown', 4, '8-12', 120], ['chestRow', 3, '8-12', 120], ['cableRow', 3, '10-12', 90], ['straightArmPulldown', 2, '12-15', 60]]),
+      d('Legs', 'Quads and hamstrings', [['hackSquat', 4, '8-12', 150], ['rdl', 4, '8-10', 150], ['legPress', 3, '10-15', 120], ['legExtension', 3, '12-15', 75], ['seatedLegCurl', 4, '10-15', 75]]),
+      d('Shoulders + calves', 'Side and rear shoulders', [['dbShoulderPress', 3, '8-12', 120], ['cableLateral', 4, '12-15', 60], ['rearDeltFly', 3, '12-15', 60], ['facePull', 2, '12-15', 60], ['seatedCalf', 4, '12-15', 60]]),
+      d('Arms + glutes', 'Hip thrust, then biceps and triceps', [['hipThrust', 5, '8-12', 120], ['xInclineDumbbellCurl', 4, '8-12', 60, '', 'A'], ['xOverheadCableTricepsExtension', 4, '10-12', 75, '', 'A'], ['xRopeHammerCurl', 3, '10-15', 75], ['pushdown', 3, '10-15', 75], ['calfRaise', 2, '10-15', 60]]),
+    ],
+  },
   // ---------- Lose fat ----------
   {
     id: 'leanUpperLower', name: 'Lean Upper Lower', goal: 'Fat loss', goals: ['lose'], level: 'Intermediate', days: 4, weeks: 10,
-    tagline: 'Two upper and two lower days. Keep your muscle while you lose fat.',
+    tagline: 'Upper and lower body days. Keep your muscle while you lose fat.',
     method: 'The weights stay heavy and the weekly sets stay up while you eat a little less. Fat loss comes from food and daily movement, not from lighter lifting.',
     sets: 62, minutes: 50,
     experience: ['regular', 'advanced'], effort: RIR(1, 3), progress: 'Go up a small step when every set reaches the top of its range. In a hard week, keeping the weight is a win.',
@@ -96,8 +113,8 @@ const RAW = [
   },
   {
     id: 'leanPushPullLegs', name: 'Lean Push Pull Legs', goal: 'Fat loss', goals: ['lose'], level: 'Advanced', days: 5, weeks: 10,
-    tagline: 'Push, pull, legs, one easy cardio day, then a full-body day.',
-    method: 'Three focused days and one full-body day train each part twice a week. The easy cardio day adds movement without tiring your legs for lifting.',
+    tagline: 'Push, pull and legs, with heavy weights kept in while you lose fat.',
+    method: 'The weights stay heavy while you eat a little less. On five days, one is easy cardio, which adds movement without tiring your legs for lifting.',
     sets: 66, minutes: 60,
     experience: ['advanced'], effort: RIR(1, 2), progress: 'Go up a small step when every set reaches the top of its range. In a hard week, keeping the weight is a win.',
     plan: [
@@ -111,8 +128,8 @@ const RAW = [
   // ---------- Powerlifting ----------
   {
     id: 'firstThreeLifts', name: 'First Three Lifts', goal: 'Powerlifting', goals: ['powerlifting'], level: 'Beginner', days: 3, weeks: 12,
-    tagline: 'Learn the squat, bench and deadlift. Three days a week.',
-    method: 'Squat and bench twice a week, deadlift once, with enough back and leg work to support them. Rep ranges, not maximum attempts, while the technique settles.',
+    tagline: 'Learn the squat, bench and deadlift, one step at a time.',
+    method: 'The three lifts, with enough back and leg work to support them. Rep ranges, not maximum attempts, while the technique settles.',
     sets: 38, minutes: 45,
     experience: ['starting', 'returning'], effort: RIR(2, 4), progress: RANGE,
     plan: [
@@ -123,8 +140,8 @@ const RAW = [
   },
   {
     id: 'bigThreeBuilder', name: 'Big Three Builder', goal: 'Powerlifting', goals: ['powerlifting'], level: 'Intermediate', days: 4, weeks: 12,
-    tagline: 'One main lift a day. Bench twice, squat twice, deadlift once.',
-    method: 'Each day opens with one competition lift for heavy, crisp sets. A second lift builds it, then back work keeps the shoulders strong.',
+    tagline: 'Heavy squat, bench and deadlift, each on its own day.',
+    method: 'The heavy days open with one competition lift for crisp sets. A second lift builds it, then back work keeps the shoulders strong.',
     sets: 54, minutes: 50,
     experience: REGULAR, effort: RIR(2, 3), progress: 'The three lifts follow a four-week wave: build for three weeks, then a lighter week. Everything else goes up when you reach the top of its range.',
     plan: [
@@ -137,8 +154,8 @@ const RAW = [
   // ---------- Power building ----------
   {
     id: 'heavyThree', name: 'Heavy Three', goal: 'Power building', goals: ['powerbuild'], level: 'Intermediate', days: 3, weeks: 10,
-    tagline: 'Three full-body days. Two heavy lifts first, then size work.',
-    method: 'Every session starts with two heavy compounds, then moves to 8–15 reps. Full-body days let three sessions cover the whole week.',
+    tagline: 'Heavy lifts first, then size work.',
+    method: 'The main sessions start with heavy compounds, then move to 8–15 reps for size.',
     sets: 60, minutes: 70,
     experience: REGULAR, effort: RIR(1, 3), progress: RANGE,
     plan: [
@@ -149,8 +166,8 @@ const RAW = [
   },
   {
     id: 'heavyFive', name: 'Heavy Five', goal: 'Power building', goals: ['powerbuild'], level: 'Advanced', days: 5, weeks: 12,
-    tagline: 'Two heavy days, then pull, push and legs for size.',
-    method: 'Strength work early in the week while you are fresh, then three size days. The deadlift opens the pull day so it gets full effort.',
+    tagline: 'Heavy days first in the week, then size work.',
+    method: 'Strength work early in the week while you are fresh, then size days. The deadlift opens its own day so it gets full effort.',
     sets: 81, minutes: 55,
     experience: ['advanced'], effort: RIR(1, 2), progress: RANGE,
     plan: [
@@ -177,8 +194,8 @@ const RAW = [
   },
   {
     id: 'fullLifts', name: 'Full Lifts', goal: 'Olympic lifting', goals: ['olympic'], level: 'Advanced', days: 4, weeks: 12,
-    tagline: 'Snatch and clean & jerk twice a week, with heavy squats.',
-    method: 'Full lifts while fresh, then pulls and squats. One day uses the lighter power versions so the week has a fast day between the heavy ones.',
+    tagline: 'The full snatch and clean & jerk, with heavy squats.',
+    method: 'Full lifts while fresh, then pulls and squats. With four days or more, one uses the lighter power versions, so there is a fast day between the heavy ones.',
     sets: 68, minutes: 65,
     experience: ['advanced'], effort: 'Fast lifts: never grind. Two misses at a weight and you go down. Squats and pulls: 1–3 good reps left.',
     progress: 'Add weight to the snatch and clean & jerk when every rep is made with clean form. Squats go up when all the sets are done.',
@@ -192,7 +209,7 @@ const RAW = [
   // ---------- At home ----------
   {
     id: 'homeStart', name: 'Home Start', goal: 'Full body · home', goals: ['home'], level: 'Beginner', days: 3, weeks: 8, home: 'none',
-    tagline: 'Three short full-body days. No kit, just a table, a chair and a towel.',
+    tagline: 'Short sessions at home. No kit, just a table, a chair and a towel.',
     method: 'Every session has a squat, a push, a pull and a hip exercise. Raised hands make the push-ups easier; lower them as you get stronger.',
     sets: 31, minutes: 30,
     experience: ['starting', 'returning'], effort: RIR(2, 4), progress: 'Add reps until every set reaches the top of the range. Then make it harder: lower hands, a slower lowering, or a longer pause.',
@@ -205,7 +222,7 @@ const RAW = [
   {
     id: 'bodyweightHard', name: 'Bodyweight Hard', goal: 'Muscle · home', goals: ['muscle'], level: 'Advanced', days: 4, weeks: 10, home: 'none',
     tagline: 'One-leg squats, archer push-ups and rows. Hard work with no kit.',
-    method: 'Harder versions of simple moves keep the reps low enough to build muscle. Two upper and two lower days.',
+    method: 'Harder versions of simple moves keep the reps low enough to build muscle.',
     sets: 72, minutes: 55,
     experience: ['advanced'], effort: RIR(1, 2), progress: 'Add reps to the top of the range, then slow the lowering to 4 seconds, then move to a harder version.',
     plan: [
@@ -217,7 +234,7 @@ const RAW = [
   },
   {
     id: 'dumbbellStart', name: 'Dumbbell Start', goal: 'Full body · home', goals: ['homeDb'], level: 'Beginner', days: 3, weeks: 8, home: 'dumbbells',
-    tagline: 'Three full-body days with light dumbbells. Learn the moves at home.',
+    tagline: 'Light dumbbells at home. Learn the moves, then add weight.',
     method: 'Every session has a squat or lunge, a press, a row and a hinge, so each move is practised often. Start light and add reps first.',
     sets: 33, minutes: 35,
     experience: ['starting', 'returning'], effort: RIR(2, 4), progress: 'Add reps until every set reaches the top of the range, then use the next dumbbell. No heavier pair? Lower for 3 seconds.',
@@ -229,7 +246,7 @@ const RAW = [
   },
   {
     id: 'dumbbellHard', name: 'Dumbbell Hard', goal: 'Muscle · home', goals: ['muscle'], level: 'Advanced', days: 4, weeks: 10, home: 'dumbbells',
-    tagline: 'Two upper and two lower days. More sets, more one-leg work.',
+    tagline: 'For experienced lifters. More sets, more one-leg work.',
     method: 'One-leg and one-arm work makes a limited pair of dumbbells feel heavy. Enough weekly sets for every main muscle.',
     sets: 77, minutes: 60,
     experience: ['advanced'], effort: RIR(1, 2), progress: 'Add reps to the top of the range, then use a heavier pair. No heavier pair? Lower for 4 seconds or pause at the bottom.',

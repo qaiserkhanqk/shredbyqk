@@ -111,8 +111,8 @@ check(`every plan, both answers: no run added, longer or harder (${n} sessions)`
   restart(S, 'ease', T); check('a "no running" limit still removes an eased run', banRuns(realignItems([hard], S, T, T), { active: ['stage.care-limit'] })[0].kind === 'rest'); }
 
 // ---- the card
-{ const S = { ...ranOn(-8), ...ill(0) }, line = somethingChanged(S, 'unwell').rec.line, h = k => realignHtml(S, { kind: k }, 'run').replace(/&#39;/g, "'");
-  check('the pain route and the doctor line stay in view, word for word', ['unwell', 'rest'].every(k => h(k).includes(line) && h(k).includes('data-rr="hurts"')) && /doctor/.test(line));
+{ const S = { ...ranOn(-8), ...ill(0) }, whole = somethingChanged(S, 'unwell').rec.line, line = 'If pain is sharp' + whole.slice(whole.indexOf('If it\'s sharp') + 13), h = k => realignHtml(S, { kind: k }, 'run').replace(/&#39;/g, "'");
+  check('the pain route and the doctor sentence stay in view (29 Dec 2026: that sentence only, fewer words)', ['unwell', 'rest'].every(k => h(k).includes(line) && h(k).includes('data-rr="hurts"')) && /rest today and see a doctor or physio\.$/.test(line) && whole.includes('rest today and see a doctor or physio.'));
   check('one main button at most', ['unwell', 'rest', 'back', 'gap', 'ease', 'carried'].every(k => (h(k).match(/class="cta"/g) || []).length <= 1));
   check('no day count, temperature or symptom list', ['unwell', 'rest', 'back', 'gap', 'ease'].every(k => !/\d+ ?(day|°|week)/.test(h(k).replace(line, ''))));
   check('taps', realignTap(S, 'ask', T).ask && realignTap(S, 'hurts', T).go === 'rehab' && !S.run && realignTap(S, 'rest', T).saved && modeOn(S, T) === 'rest' && realignTap(S, 'nope', T) === null); }

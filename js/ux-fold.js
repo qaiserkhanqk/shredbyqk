@@ -35,14 +35,14 @@ const HOME_KEEP = 2;
 const FOLDS = [
   // 27 Dec 2026 (QK: simplify Training): the day, the session and the programme stay; where you train, tools and changing programme wait here.
   // Later the same day ("way too crowded"): + Add, Change goal and history join them. "Something hurts?" (#painLink) sits right under today's card.
-  { screen: 'train', id: 'trainRest', label: 'Plan, history and equipment', before: '#trainEnd', q: ['#flowRow', '#histLine', '#setupRow', '#trainMore', '#progSwitch'] },
+  { screen: 'train', id: 'trainRest', label: 'Plan, history and equipment', before: '#trainEnd', q: ['#flowRow', '#histLine', '#setupRow', '#trainMore', '#prehabOffer', '#progSwitch'] },
   // 26 Dec 2026 (QK: extremely simple, laid out as the best food and mind apps do): today and logging first, the rest here.
   { screen: 'food', id: 'foodRest', label: 'Plan, vitamins and weight', // its own id: #foodMore is the weight and targets section inside it
     q: ['#foodPlanCard', '#foodIg', '#foodMicros', '#foodMore', '#foodTags'], each: { foodPlanCard: 'My diet plan', foodIg: 'My week of meals' } },
   // 28 Dec 2026 (QK: "it comes twice"): a page reached only from the supplements card on Nutrition, so its closed row is not drawn (css #suppPage).
   { screen: 'food', id: 'suppPage', label: 'Supplements', q: ['#foodSupp', '#suppCheck'] },
   // 27 Dec 2026 (QK: "way too crowded"): one home for every food setting: targets, halal, health details, voice and photo AI, bowls, what the app learned.
-  { screen: 'food', id: 'foodSettings', label: 'Food settings', q: ['#foodTargets', '#foodPrefs', '#foodVoiceEn', '#foodCloudVoice', '#foodCloudAI', '#foodBowls', '#foodMemory'] },
+  { screen: 'food', id: 'foodSettings', label: 'Food settings', q: ['#foodTargets', '#foodShow', '#foodPrefs', '#foodVoiceEn', '#foodCloudVoice', '#foodCloudAI', '#foodBowls', '#foodMemory'] },
   { screen: 'brain', label: 'Week, journal and tools', inside: '#mindMental', q: ['#moodCheckGo', '#mindRecent', '#mindPlus', '#mindToolsHost'] },
   { screen: 'skin', label: 'More for your skin', q: ['#skSun', '#skRate', '#skPhotos', '#skDoctor'] },
   { screen: 'hair', label: 'More for your hair', q: ['#hrFood', '#hrComb', '#hrPull', '#hrLinks', '#hrDoctor'] },

@@ -2,7 +2,7 @@
 // 22 Dec 2026 (docs/roadmap/reliability.md): app code is served from the installed build; a new build is fetched
 // whole in the background and takes over when the page says it is safe (was network-first, which downloaded the app
 // again on every open and could mix old and new files). Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v347';
+const CACHE = 'shred-qk-v349';
 const SHELL = [
   'js/build.js', 'js/launch-flags.js', // one build ID and the launch switches (R2, 18 Dec 2026)
   'js/studio-shell.js', // QK Studio preview gate (20 Dec 2026). css/studio.css, fonts/inter and img/studio are not
@@ -79,7 +79,7 @@ const SHELL = [
   'js/outside.js',
   'js/setups.js',
   'js/jointflag.js',
-  'js/rehab-session.js', 'js/rehab-session-ui.js', 'js/run-realign.js', 'js/run-realign-ui.js', 'js/hybrid-rehearsal.js', 'js/hybrid-rehearsal-ui.js', 'js/cycle/strip.js', 'js/fitage-direction.js', 'js/share-report.js', 'js/share-report-ui.js', 'js/posture-compare.js', 'js/posture-compare-ui.js', 'js/gut-days.js', // 27 Dec 2026: page gaps against the best apps
+  'js/rehab-session.js', 'js/rehab-session-ui.js', 'js/rehab-media.js', 'js/prehab.js', 'js/prehab-ui.js', 'js/run-realign.js', 'js/run-view.js', 'js/run-ur.js', 'js/race-gate.js', 'js/run-realign-ui.js', 'js/hybrid-rehearsal.js', 'js/hybrid-rehearsal-ui.js', 'js/cycle/strip.js', 'js/fitage-direction.js', 'js/share-report.js', 'js/share-report-ui.js', 'js/posture-compare.js', 'js/posture-compare-ui.js', 'js/gut-days.js', // 27 Dec 2026: page gaps against the best apps
   'js/scenarios.js',
   'js/ownerpreview.js',
   'js/ownerpreview-personas.js',
@@ -136,6 +136,7 @@ const SHELL = [
   'js/cycle/insight.js',
   'js/cycle/energy.js',
   'js/cycle/todayblock.js',
+  'js/onepage.js', 'js/cycle/ticks.js', 'js/cycle/likely.js', 'js/cycle/stage-tiles.js', 'js/cycle/fertile.js', 'js/cycle/learn.js', 'js/cycle/foodhold.js', 'js/cycle/outside.js',
   'js/cycle/companion.js',
   'js/cycle/dates.js',
   'js/cycle/doctorchecks.js',
@@ -195,6 +196,7 @@ const SHELL = [
   'js/foodplus-ui.js',
   'js/recipe-reader.js', 'js/recipe-ref.js', 'js/recipe-outcome.js', 'js/weekplan.js', 'js/ig-flags.js', 'js/ig-store.js', 'js/ig-ui.js', // QK brief 02 (25 Dec 2026)
   'js/foodweek.js',
+  'js/foodboard.js', 'js/foodboard-ui.js', // goal, week grid, one page per number, 30-day squares (29 Dec 2026)
   'js/foodquick.js',
   'js/foodrank.js',
   'js/formscore.js',
@@ -217,6 +219,7 @@ const SHELL = [
   'js/heartbeat.js',
   'js/heart3d.js', 'js/heart3d-worker.js',
   'js/proto-flags.js',
+  'js/urdu-pause.js',
   'js/hud.js',
   'js/fightcamp.js',
   'js/fueltiming.js',
@@ -308,6 +311,7 @@ const SHELL = [
   'js/first-open.js', 'js/signup-about.js', // first open (25 Dec 2026): first taps on the Welcome screen, before the app arrives
   'js/plan-change.js',
   'js/anatomy-rig.js',
+  'js/announce.js', 'js/dept-verdicts.js', 'js/twin-supervise.js',
   'js/capture-timing.js',
   'js/inspect-turn.js',
   'js/move-contract.js',
@@ -420,6 +424,11 @@ const SHELL = [
   'js/skinroutine.js',
   'js/skinroutine-ui.js',
   'js/skinactives.js',
+  'js/skinpacks.js',
+  'js/skinproducts.js',
+  'js/skinproducts-ui.js',
+  'js/skinfacts.js', // 29 Dec 2026: every product fact in one place
+  'data/skin-products.json',
   'js/backnav.js',
   'js/picture.js',
   'js/picture-ui.js',
@@ -560,7 +569,8 @@ const SHELL = [
   'js/warmup.js',
   'js/sessioncap.js',
   'js/bodybuild.js',
-  'js/goalplans.js',
+  'js/goalplans.js', 'js/weeks.js', 'js/techniques.js', 'js/meetprep.js', 'js/loadplan.js', 'js/strengthforecast.js', 'js/lifts-card.js',
+  'js/mommyplans.js',
   'js/youth.js',
   'js/lifestage.js',
   'js/lifestage-card.js', // 23 Dec 2026 (female brief): the "Cycle & life stage" card, the one resolver, the day card
@@ -746,9 +756,11 @@ const fresh = async () => {
   await Promise.all(Array.from({ length: 12 }, one)); // 12 at a time: gentle on a weak link, every file must arrive
   return got;
 };
-const store = async entries => { const c = await caches.open(CACHE); await Promise.all(entries.map(([u, r]) => c.put(u, r))); };
+const putAll = async entries => { const c = await caches.open(CACHE); await Promise.all(entries.map(([u, r]) => c.put(u, r.clone()))); };
+// No room for the new build: an old build kept for a page that is still open (below) makes way, and it is tried once more.
+const store = entries => putAll(entries).catch(async err => { if (!(await dropOld())) throw err; return putAll(entries); });
 self.addEventListener('install', e => e.waitUntil(fresh().then(store).then(() => { if (!self.registration.active) return self.skipWaiting(); /* first install: nothing older is running */ })));
-self.addEventListener('message', e => { if (e.data === 'skipWaiting') self.skipWaiting(); });
+self.addEventListener('message', e => { if (e.data === 'skipWaiting') self.skipWaiting(); if (e.data === 'need-room' && !coming()) e.waitUntil(dropOld().catch(() => {})); }); // need-room: the member's own data could not be saved (js/reliability.js)
 // Caches the person chose to keep (a surah downloaded for offline, js/surahplay.js) survive app updates.
 const EXTRA = CACHE + '-extra', STAGED = CACHE + '-staged', META = 'shred-sw-meta'; // files outside the build, loaded on first use; a re-fetched build waiting its turn; when the copy was last checked
 const KEEP = ['shred-quran-audio', EXTRA, STAGED, META];
@@ -765,7 +777,69 @@ const oldShare = async () => {
     else if (Date.now() - was.at >= SHARE_KEEP_MS) await caches.delete('qk-shared');
   } catch { /* the photo stays; the update goes on */ }
 };
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => OLD_BUILD.test(k) && k !== CACHE && !KEEP.includes(k)).map(k => caches.delete(k)))).then(oldShare).then(() => self.clients.claim())));
+/* 30 Dec 2026: a page left open while a new build takes over keeps its own old files (tests/sw-update.test.mjs part 5).
+ * The browser can hold a new build back for minutes, and another tab can bring it in, so the switch can come while the
+ * member is using the app; the page is then not reloaded under them (js/reliability.js). The files it loads later must
+ * be the ones it was built with: of 8 real version changes, one broke 9 of 80 on-demand parts and another 14 of 82.
+ *   • at the switch the pages this worker inherits are written down with the name of their build (the worker can be stopped
+ *     at any time, so never in memory only), and that build is kept. One old build at most, the newest that has a page open;
+ *   • those pages, and the background workers they start, read that build. A page load always gets the new one;
+ *   • a code file it does not hold is refused, never replaced by a new one, and that page is told a new version is ready;
+ *   • it goes at the first page load after its last page closed (a reload counts: looked at once its new page is in place), or when the phone is short of room. A page that is no
+ *     longer listed is remembered as "gone", so if it comes back it is refused, never given new code. */
+const OLD = 'old-pages', ROOM = 100e6; // [J] free room under which the old build is not kept: about two and a half builds of 39 MB
+const isBuild = k => OLD_BUILD.test(k) && !/-(extra|staged)$/.test(k);
+let oldNote = null; // { cur, build, ids: pages on that build, gone: pages whose build is no longer kept }
+const readOld = () => (oldNote ||= caches.open(META).then(c => c.match(OLD)).then(r => (r ? r.json() : null)).catch(() => null));
+const save = async o => (await caches.open(META)).put(OLD, new Response(JSON.stringify(o)));
+let turn = Promise.resolve(); // one change at a time: pages and workers start together
+/** f gets the note and returns the new one, or null for no change. must (at the switch): if it cannot be saved the old build makes way, then once more. */
+const change = (f, must) => (turn = turn.catch(() => {}).then(readOld).then(f).then(async o => {
+  if (!o) return; oldNote = Promise.resolve(o);
+  await save(o).catch(async () => { if (!must) return; const p = { ...o, build: null, ids: [], gone: [...o.gone, ...o.ids] }; oldNote = Promise.resolve(p); if (o.build) await remove(o.build); await save(p).catch(() => {}); });
+}));
+const idsOf = async opt => (await self.clients.matchAll({ type: 'all', ...opt })).map(c => c.id).filter(Boolean);
+const hasRoom = async () => { try { const { quota, usage } = await self.navigator.storage.estimate(); return !(quota - usage < ROOM); } catch { return true; } };
+const coming = () => !!(self.registration.waiting || self.registration.installing); // a build on its way may carry the old one's name (a release taken back): nothing is tidied until it is in
+const remove = async build => { if (build && build !== CACHE) await Promise.all([build, build + '-extra'].map(k => caches.delete(k))); }; // never the build in use
+const dropOld = async () => { let had = null; await change(o => { had = o?.build; return had ? { ...o, build: null, ids: [], gone: [...o.gone, ...o.ids] } : null; }); if (!had || had === CACHE) return false; await remove(had); return true; };
+// At the switch. matchAll without includeUncontrolled: by now the pages of the build before answer to this worker, while one
+// that was never under a worker (a first visit, a forced refresh) holds the server's files, not that build's.
+const noteOld = () => (oldNote = null, change)(async was => { // read afresh: the worker before may have changed it
+  const names = await caches.keys(), open = await idsOf(), all = await idsOf({ includeUncontrolled: true });
+  const back = was?.build === CACHE ? was.ids : [], listed = back.length ? [] : was?.ids || [], held = listed.filter(i => all.includes(i)), gone = [...(was?.gone || []), ...listed.filter(i => !all.includes(i))], mine = open.filter(i => !held.includes(i) && !gone.includes(i) && !back.includes(i)); // back: this build again, its pages are current
+  // The build just replaced: as written down; else the oldest one here (one that never took over was downloaded later). This
+  // build again (a release taken back before it took over): its pages are not old.
+  const last = was?.cur === CACHE ? null : was && names.includes(was.cur) ? was.cur : names.find(k => isBuild(k) && k !== CACHE && k !== was?.build);
+  let build = null, ids = [];
+  if (last && mine.length) { build = last; ids = mine; gone.push(...held); } else if (held.length) { build = was.build; ids = held; }
+  if (build && !(await hasRoom())) { gone.push(...ids); build = null; ids = []; }
+  return { cur: CACHE, build, ids, gone: gone.slice(-50) }; // [J] 50: far more than are ever open
+}, true).then(readOld).then(o => o?.build);
+const tidyOld = async () => {
+  if (coming() || !(await readOld())?.build) return;
+  if (!(await hasRoom())) return dropOld();
+  let done = null;
+  await change(async o => { const all = await idsOf({ includeUncontrolled: true }), ids = o.ids.filter(i => all.includes(i)); if (!o.build || ids.length) return null; // nothing moves while one is open: a worker just starting is not listed yet
+    done = o.build; return { ...o, build: null, ids, gone: [...o.gone, ...o.ids].slice(-50) }; });
+  if (done) await remove(done);
+};
+let looked = ''; // the last new page after which the old one was looked for
+/** The build of the page asking: a name, '' when it is no longer kept, null for a page of this build. */
+const buildOf = async e => {
+  if (e.request.mode === 'navigate' || !e.clientId) return null;
+  const o = await readOld(), list = o?.ids.includes(e.clientId) ? 'ids' : o?.gone.includes(e.clientId) ? 'gone' : null;
+  if (!list) { if (o?.build && looked !== e.clientId) { looked = e.clientId; try { e.waitUntil(tidyOld().catch(() => {})); } catch { /* at the next page load */ } } return null; }
+  if (/worker$/.test(e.request.destination) && e.resultingClientId) await change(n => { const l = n.ids.includes(e.clientId) ? 'ids' : 'gone'; return n[l].includes(e.resultingClientId) ? null : { ...n, [l]: [...n[l], e.resultingClientId] }; });
+  return list === 'ids' ? o.build : '';
+};
+const fromOld = async (e, build) => {
+  for (const k of build ? [build, build + '-extra'] : []) if (await caches.has(k)) { const r = await (await caches.open(k)).match(e.request, { ignoreSearch: true }); if (r) return r; }
+  const at = new URL(e.request.url).pathname; if (!/\.m?js$/.test(at) || /\/vendor\//.test(at)) return null; // no app code: pictures, styles, data and camera files as for any page
+  self.clients.get(e.clientId).then(c => c?.postMessage({ type: 'shred-refused' })).catch(() => {});
+  return Response.error();
+};
+self.addEventListener('activate', e => e.waitUntil(noteOld().catch(() => null).then(keep => caches.keys().then(ks => Promise.all(ks.filter(k => OLD_BUILD.test(k) && k !== CACHE && !KEEP.includes(k) && !(keep && (k === keep || k === keep + '-extra'))).map(k => caches.delete(k))))).then(oldShare).then(() => self.clients.claim())));
 // A deploy that did not change CACHE: compare two files by their headers, at most once every ten minutes; a full
 // re-download at most once a day (a host whose headers change by themselves must not make the phone download the app
 // over and over).
@@ -836,15 +910,16 @@ self.addEventListener('fetch', e => {
   if (/\/media\//.test(e.request.url)) return; // demo videos: left to the browser (they load in parts, which the cache can't store)
   const heavy = /\/(models|audio|vendor|data\/quran)\//.test(e.request.url); // the Quran text never changes: cache-first
   // The page reads the build ID from sw.js (js/build.js): answer with the build this worker serves.
-  if (/\/sw\.js$/.test(new URL(e.request.url).pathname)) { e.respondWith(new Response(`const CACHE = '${CACHE}';\n`, { headers: { 'content-type': 'text/javascript' } })); return; }
-  if (e.request.mode === 'navigate') e.waitUntil(Promise.resolve().then(heal).catch(() => {}));
+  if (/\/sw\.js$/.test(new URL(e.request.url).pathname)) { e.respondWith(buildOf(e).then(b => new Response(`const CACHE = '${b || CACHE}';\n`, { headers: { 'content-type': 'text/javascript' } }))); return; }
+  if (e.request.mode === 'navigate') { e.waitUntil(Promise.resolve().then(heal).catch(() => {})); e.waitUntil(tidyOld().catch(() => {})); }
   // 22 Dec 2026: the installed build first (see the install handler). Was network-first, which downloaded the app
   // again on every open. Files outside the build are kept apart in EXTRA, so the build itself is never altered.
-  const built = () => caches.open(CACHE).then(c => c.match(e.request, { ignoreSearch: true }));
+  const built = old => old || caches.open(CACHE).then(c => c.match(e.request, { ignoreSearch: true }));
   const extra = res => { if (res.ok) { const copy = res.clone(); caches.open(EXTRA).then(c => c.put(e.request, copy)).catch(() => {}); } return res; };
   const kept = () => caches.open(EXTRA).then(c => c.match(e.request));
   const home = () => caches.open(CACHE).then(c => c.match('index.html'));
-  e.respondWith((e.request.mode === 'navigate' ? adopt().catch(() => {}) : Promise.resolve()).then(built).then(hit => hit || (heavy
+  const own = () => buildOf(e).then(b => (b == null ? null : fromOld(e, b)));
+  e.respondWith((e.request.mode === 'navigate' ? adopt().catch(() => {}) : own()).then(built).then(hit => hit || (heavy
     ? kept().then(k => k || fetch(e.request).then(extra))                                    // large files: first copy wins
     : fetch(e.request).then(extra).catch(() => kept().then(k => k || (e.request.mode === 'navigate' ? home() : null))))) // others: newest when online
     .then(r => r || Response.error()));

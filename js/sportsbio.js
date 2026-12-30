@@ -10,6 +10,7 @@
 //    ~0.3 s after landing on each leg, and the left–right difference. The same 2D measure as the
 //    single-leg squat test (kneetest.js); a movement screen, not an injury prediction or a diagnosis.
 // Limits: 2D only, so angles are accurate in the plane the camera faces; no forces.
+import { poseQuality } from './measure-quality.js';
 import { angle } from './angles.js';
 import { fppa } from './kneetest.js';
 
@@ -168,5 +169,7 @@ export function analyseLanding(frames, { flagDeg = 10, asymDeg = 5 } = {}) {
     ? { title: `${side} knee caves in on landing (${v}°)`, detail: 'In lab studies, more knee-inward angle on landing went with higher knee load (Sigward 2015). Phone angles are rough, so compare with your own earlier videos. Practise single-leg drop-and-stick landings: knee over the second toe, hips back, soft and quiet.', ok: false }
     : { title: `${side} knee stays in line (${v}°)`, detail: 'Good landing control.', ok: true });
   if (asym > asymDeg) findings.push({ title: `Left and right differ by ${asym}°`, detail: 'One side controls the landing less well. Add extra single-leg landing work on the weaker side.', ok: false });
-  return { ok: true, landings: landings.length, L, R, asym, findings, issues: [] };
+  // How well the legs were seen: only a clear film may change a plan (js/weaklinks.js), as for the knee check.
+  const quality = poseQuality(frames, { joints: [23, 24, 25, 26, 27, 28], kind: 'angle' });
+  return { ok: true, landings: landings.length, L, R, asym, findings, issues: [], quality };
 }

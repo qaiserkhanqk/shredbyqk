@@ -2,8 +2,9 @@
 // that reads today's entry from the encrypted Cycle store. Rules: js/cycle-care.js. Nothing read here is written to S.
 import * as CC from './cycle-care.js';
 import * as CS from './cycle/status.js';
-import { healthFlagsOf } from './health-profile.js';
-import { fuelHeld, setFuelHold, fuelPaused, recordFuelPause, restoreFuelHold } from './nutrition-targets.js';
+import { healthFlagsOf, setCycleConditions, cycleConditions } from './health-profile.js';
+import { fuelHeld, setFuelHold, fuelPaused, recordFuelPause, restoreFuelHold, setHungerHold, hungerUntilNow, hungerHeld } from './nutrition-targets.js';
+import { targets } from './nutrition.js';
 import { decideToday } from './brain-today.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13,7 +14,46 @@ export const answeredToday = (now = Date.now()) => (answered.day === localDay(no
 /** x: { S(): state, cycle(): Promise<js/cycle/ui.js>, flags(): cycle flags, deficit(): boolean, dayKey(t): 'YYYY-MM-DD',
  *       changed?(): save and redraw after the calorie pause was recorded or removed }
  *  25 Dec 2026 (Twin brief 08): the pause she authorised is restored here, synchronously, before the first draw. */
-export function initCycleCare(x) { X = x; try { restoreFuelHold(X.S()); } catch { /* no state yet */ } }
+export function initCycleCare(x) { X = x; try { restoreFuelHold(X.S()); } catch { /* no state yet */ } restoreHunger(); watchDay(); }
+/* Hungry days (29 Dec 2026, js/cycle/foodhold.js): the hold's last day, on this phone only, so the first number shown
+   after a start is already the settled one. For the same person only: another account on this phone never gets it. */
+export const HOLD_KEY = 'shred_cycle_food_hold';
+let link = null, gen = 0; // today's plain facts for the Twin, in memory only: { day, who, hard }. gen: moves on when she withdraws
+const whoseHold = () => { try { return String(X?.S?.()?.ownerUid || 'local'); } catch { return 'local'; } };
+const readHold = () => { try { const h = JSON.parse(localStorage.getItem(HOLD_KEY) || 'null'); return h?.who === whoseHold() ? h : null; } catch { return null; } };
+const holdFor = (until, who) => setHungerHold(until, () => whoseHold() === who);
+function restoreHunger() { const h = readHold(); holdFor(h?.until || null, whoseHold()); }
+/** until: the hold's last day, or null. keep: "Keep my usual target" was tapped; no hold up to and including that day. */
+function applyHunger(until, { keep = readHold()?.keep || null } = {}) {
+  const who = whoseHold(), day = localDay(Date.now()); if (keep && keep < day) keep = null;
+  const was = hungerUntilNow(), next = keep ? null : until || null; holdFor(next, who);
+  try { if (next || keep) localStorage.setItem(HOLD_KEY, JSON.stringify({ who, ...(next ? { until: next } : {}), ...(keep ? { keep } : {}) })); else localStorage.removeItem(HOLD_KEY); } catch { /* memory holds it until the app closes */ }
+  if (was !== next) { try { X.changed?.(); } catch { /* the screens redraw on their next visit */ } }
+}
+/** "Keep my usual target" (js/food.js, beside the reason): her own numbers for the rest of this period, two weeks at most. */
+export function keepUsual(now = Date.now()) { applyHunger(null, { keep: localDay(now + 13 * 864e5) }); }
+/** The app left open past midnight: the hold is read by date, so the numbers on screen are drawn again on her return. */
+let watching = false;
+function watchDay() {
+  if (watching || typeof document === 'undefined' || !document.addEventListener) return; watching = true;
+  let seen = localDay(Date.now());
+  document.addEventListener('visibilitychange', () => { const d = localDay(Date.now()); if (document.hidden || d === seen) return; seen = d; if (hungerUntilNow()) { try { X.changed?.(); } catch { /* next visit */ } } Promise.resolve(today()).catch(() => {}); });
+  document.addEventListener('click', e => { if (e.target?.closest?.('[data-hungerkeep]')) keepUsual(); });
+}
+/** Cycle says on each draw whether her permission is on. Off: everything drawn from it goes at once. On: read today again. */
+export function linkSaid(on, now = Date.now()) {
+  if (!X) return;
+  if (on !== true) { gen++; link = null; applyHunger(null, { keep: null }); return; }
+  Promise.resolve(today(now)).catch(() => {});
+}
+/** For the Twin (js/twin-adapters.js): null without her permission. No date, no symptom, no log. */
+export function twinSays(now = Date.now()) {
+  if (link?.day !== localDay(now) || link.who !== whoseHold()) return null;
+  let held = false; try { held = hungerHeld(now) && targets(X.S().profile)?.held === 'hunger'; } catch { /* no numbers yet */ } // only when her target really is held
+  return { held, hard: link.hard };
+}
+const hungryDays = (S, now) => (S.moodLog || []).filter(e => +e?.x?.cravings >= 2 && e.day > localDay(now - 14 * 864e5)).map(e => e.day);
+
 /** The pause follows the decision: memory and the stored record together. Calls changed() only on a real change. */
 function applyPause(S, on, now) {
   const was = fuelHeld(); setFuelHold(on);
@@ -48,14 +88,18 @@ const brainAsking = (S, now) => { try { return decideToday({ ...S, dayBrain: S.d
 export async function today(now = Date.now()) {
   if (!X) return null;
   const S = X.S(), f = X.flags?.() || {}, day = localDay(now);
-  if (!f.cycleTracking) { CC.clearSnapshot(); applyPause(S, false, now); return null; } // tracking off: nothing from Cycle steers food, and nothing is kept
-  let c = null; try { c = await (await X.cycle()).careToday(); } catch { c = null; }
+  if (!f.cycleTracking) { setCycleConditions([]); linkSaid(false); CC.clearSnapshot(); applyPause(S, false, now); return null; } // tracking off: nothing from Cycle steers food, and nothing is kept
+  const mine = gen, who = whoseHold();
+  let c = null; try { c = await (await X.cycle()).careToday({ hungry: hungryDays(S, now) }); } catch { c = null; }
+  let said = null; try { said = await (await X.cycle()).conditionsSaid?.(); } catch { said = null; }
+  if (who === whoseHold()) { const was = cycleConditions().join(); setCycleConditions(said || [], () => whoseHold() === who); if (was !== cycleConditions().join()) { try { X.changed?.(); } catch { /* the screens redraw on their next visit */ } } }
+  if (who !== whoseHold()) return null; // another account came in while this was being read: nothing of it is used
   if (!c) {
     // Nothing came back. If that is because she has not agreed to Cycle (or withdrew), the pause goes with it. If the
     // store simply could not be read just now, that is not a withdrawal: a recorded pause stands.
     CC.clearSnapshot();
     let access = 'unknown'; try { access = (await (await X.cycle()).careAccess?.()) || 'unknown'; } catch { access = 'unknown'; }
-    if (access === 'off') applyPause(S, false, now);
+    if (access === 'off') { linkSaid(false); applyPause(S, false, now); }
     return null;
   }
   answered = { day, skip: [c.day.pain ? 'cramps' : null, c.day.cravings ? 'cravings' : null, c.day.mood ? 'irritability' : null].filter(Boolean) };
@@ -73,6 +117,7 @@ export async function today(now = Date.now()) {
   // is only absent because of this hold still counts as a cut. It ends when a period is logged or tracking stops.
   let fuel = null; try { const le = loadAndEnergy(S, now); fuel = CC.fuelCheck({ noPeriodDays: c.noPeriodDays, deficit: !!X.deficit?.() || fuelHeld(), loadHigh: !!le.load?.high, energyLow: !!le.energy?.low }); } catch { fuel = null; }
   CC.setSnapshot({ day, kinds: hard?.kinds || [], fuel, blood: !!blood });
+  if (mine === gen) { link = c.link ? { day, who, hard: !!hard } : null; applyHunger(c.link ? c.hold?.until || null : null); } // withdrawn while this was being read: it stays off
   // The calorie hold follows the snapshot at once, so Home shows the held number after the quiet boot read without
   // Food or Training being opened (master brief 12 C, C08). Memory only: no cycle hold is written to app state.
   // 25 Dec 2026 (Twin brief 08): c.gapUse is true only with her answer and her named permission; without both

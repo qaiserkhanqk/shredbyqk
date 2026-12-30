@@ -60,6 +60,7 @@ async function run(b, flagOn) {
 }
 (async () => {
   const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${VID}`, ...GL] });
+  require('./browser.cjs').savedFonts(b); // 31 Dec 2026: fonts from the saved copy, like the other screen tests; on slow internet Google Fonts alone outlasted the 30 s page load
   const off = await run(b, false);
   check('flag off: no heart drawn', off.hidden === true && off.sizes.every(s => s === null));
   const on = await run(b, true);

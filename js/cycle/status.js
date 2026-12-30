@@ -10,6 +10,7 @@ import { ALIASES, CONTRACEPTION, HORMONAL, AFFECTS, REGULARITY, TO_SITUATION, OR
 const DAY = 864e5;
 const addDays = (k, n) => new Date(Date.parse(k + 'T12:00:00Z') + n * DAY).toISOString().slice(0, 10);
 const diffDays = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / DAY);
+const localDay = (t = Date.now()) => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 const isDate = k => /^\d{4}-\d{2}-\d{2}$/.test(k || '');
 
 /** Cleans her answers: { contraception, affects: [], regularity, at }. Anything unknown is dropped (all optional). */
@@ -41,7 +42,10 @@ export function situationsFor(setup) {
 /** Applies her answers to a cycle state: stores s.setup and switches the matching situations on or off.
  *  setSituation is passed in (model.js) so this file stays free of the store's consent rules. */
 export function applySetup(s, raw, setSituation, { at } = {}) {
-  const before = situationsFor(s.setup), setup = cleanSetup(raw, at), after = situationsFor(setup);
+  const before = situationsFor(s.setup), setup = cleanSetup(raw, at), after = situationsFor(setup), was = s.setup?.contraception, natural = c => c === 'no' || c === 'copperIud';
+  // The day "Other" contraception ended (it may hold hormones; the others are in the situation log). fertile.js waits from it.
+  const since = was === 'other' && natural(setup.contraception) ? localDay(setup.at === raw?.at ? at : setup.at) : s.setup?.naturalSince;
+  if (since) setup.naturalSince = since;
   s.setup = setup;
   for (const k of new Set([...before, ...after])) {
     const want = after.has(k);
@@ -204,3 +208,8 @@ export const diagnosisClaim = t => /\byou (have|may have|might have|probably hav
   || /\b(caused by|because of your|sign of|signs of|symptom of|due to your|this means you)\b/i.test(t)
   || /\b(RED-?S|relative energy deficiency|hypothalamic amenorrh|female athlete triad|hypothyroid|hyperthyroid)\b/i.test(t)
   || /\bdiagnos(e|is|ed)\b/i.test(t.replace(/\(diagnosed\)|not a diagnosis/gi, ''));
+
+/** A status without its ovulation wording, for "Hide sex and pregnancy topics" (model.js topicsHidden). What the status
+ *  means for estimates is untouched, and the line that sends her to a doctor stays, in words that stand alone. */
+export const withoutTopics = st => (!st ? st : { ...st, show: { ...st.show, fertileWindow: false, lhWindow: false, ovulationConfirm: false },
+  lines: st.lines.filter(l => !/ovulation/i.test(l)).map(l => l.replace(/^If you want certainty, ask your doctor about .*$/, 'For a closer look at your cycle, ask your doctor.')) });

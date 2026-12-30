@@ -72,7 +72,7 @@ ok('00c no reminder is re-scheduled while the delete runs', /async function sync
     { all: all.map(when), withHold: withHold.map(when) });
 }
 ok('00e the backup file is the app state plus the records kept outside it, without the sign-in session', APP.includes('const backupData = () => ({ ...S, cloud: S.cloud ? { ...S.cloud, session: undefined } : S.cloud,') && APP.includes('otherRecords: owner.exportOutside(localStorage) })'));
-ok('00f deleting the coach account calls the server, drops the push address and records her own exit', APP.includes("await cloud.deleteAccount(); dropPush(null); leaveCoachMsgs(); S.cloud = {}; S.serviceExit = { at: Date.now() };"));
+ok('00f deleting the coach account calls the server, drops the push address and records her own exit', APP.includes("await cloud.deleteAccount(); dropPush(null); leaveCoachMsgs(); S.cloud = {}; S.serviceExit = { at: Date.now(), uid: gone };") && APP.includes('const gone = cloud.uid; try { await cloud.deleteAccount();')); // 29 Dec 2026, deliberate: the exit also names the deleted account, read before the sign-out
 const APP_DBS = (APP.match(/const APP_DBS = \[([^\]]+)\]/)?.[1] || '').split(',').map(x => x.trim().replace(/'/g, ''));
 ok('00g every personal database in the inventory is in the delete list', [...OWN.STORES['personal-db'], 'shred_cycle_keys'].every(n => APP_DBS.includes(n)), APP_DBS);
 

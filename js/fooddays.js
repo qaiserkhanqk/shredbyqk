@@ -17,8 +17,8 @@
 //                deletions are spliced out, so a server row for such a day is simply empty → none).
 //   unavailable  no data reached this reader for the day (coach side: no row synced). Never zero, never "none".
 // Only `complete` days feed anything presented as daily intake (averages, % of target, under-target warnings).
-// Calorie and nutrient targets never move on partial, uncertain, empty or unavailable days (js/energy.js already
-// reads only unmarked days, with its own minimums; this file never changes a target).
+// Calorie and nutrient targets never move on partial, uncertain, empty or unavailable days (js/energy.js
+// reads only complete days, with its own minimums; this file never changes a target).
 
 export const STATUS = Object.freeze({ COMPLETE: 'complete', PARTIAL: 'partial', UNCERTAIN: 'uncertain', NONE: 'none', DELETED: 'deleted', UNAVAILABLE: 'unavailable' });
 /** Plain labels for each state, as shown to a coach or a member. */

@@ -33,8 +33,10 @@ const change = el => el.dispatchEvent(new Event('change', { bubbles: true }));
     check('Start workout opens the workout list', await p.isVisible('#workout'));
     const nEx = (await p.$$('#wlList .wl-ex')).length, nRows = (await p.$$('#wlList .wl-row')).length;
     check('every exercise and every set row is on one screen', nEx >= 3 && nRows >= nEx * 2, `${nEx} exercises, ${nRows} rows`);
-    const first = '#wlList .wl-row[data-wln="1"]';
-    const k = await p.$eval(first, el => el.dataset.wlk);
+    // 29 Dec 2026: the day now opens with McGill's Big 3 (two sets, no weight), so this follows the first weighted lift with
+    // three sets instead of the first row.
+    const k = await p.evaluate(() => [...document.querySelectorAll('#wlList .wl-row[data-wln="3"]')].find(r => r.querySelector('[data-wlf="kg"]')).dataset.wlk);
+    const first = `#wlList .wl-row[data-wlk="${k}"][data-wln="1"]`;
     const kg0 = await p.$eval(`${first} [data-wlf="kg"]`, el => el.value).catch(() => '');
     check('weights come filled in from the plan', kg0 !== '' && +kg0 > 0, kg0);
     await p.click(`${first} [data-wltick]`); await p.waitForTimeout(400);

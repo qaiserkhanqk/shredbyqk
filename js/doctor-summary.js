@@ -12,6 +12,7 @@
 // differs by test (EFLM database, PMID 29222339) and a per-test table is still to build.
 import * as B from './bloods.js';
 import { textWidth, pdfSafe } from './bloodreport.js';
+import { wrapText as wrap, pdfStr, pdfBytes } from './onepage.js';
 import { keyOf, contextOf, contextLines, effectsFor } from './bloods-context.js';
 import { healthFlagsOf, CONDITIONS } from './health-profile.js';
 
@@ -89,15 +90,6 @@ export function summaryHTML(m) {
 }
 
 /* ---------------- one A4 page, written by hand on the phone ---------------- */
-function wrap(text, size, bold, max) {
-  const words = pdfSafe(text).split(/\s+/).filter(Boolean), lines = []; let cur = '';
-  for (let w of words) {
-    while (textWidth(w, size, bold) > max) { let i = w.length; while (i > 1 && textWidth(w.slice(0, i), size, bold) > max) i--; if (cur) { lines.push(cur); cur = ''; } lines.push(w.slice(0, i)); w = w.slice(i); }
-    const t = cur ? cur + ' ' + w : w; if (textWidth(t, size, bold) <= max) cur = t; else { lines.push(cur); cur = w; }
-  }
-  if (cur) lines.push(cur); return lines.length ? lines : [''];
-}
-const pdfStr = s => '(' + pdfSafe(s).replace(/[\\()]/g, c => '\\' + c) + ')';
 /**
  * The summary as ONE A4 page. Whatever does not fit is counted, never squeezed: the page says how many results were
  * left to the full reports. @returns {{ bytes: Uint8Array, pages: 1, name: string, left: { flagged, within } }}
@@ -139,13 +131,6 @@ export function summaryPDF(m) {
   for (const t of tail) { if (11 * 1.34 + 6 + height(t.ls) > room()) continue; h2(t.h); put(t.ls); }
   let fy = 40; for (const n of [...m.notes].reverse()) { ops.push(`BT /F1 7.8 Tf 0.38 g 1 0 0 1 ${MX} ${fy.toFixed(2)} Tm ${pdfStr(n)} Tj ET`); fy += 10.5; }
   ops.push(`0.8 G 0.5 w ${MX} ${(fy + 2).toFixed(2)} m ${(PW - MX).toFixed(2)} ${(fy + 2).toFixed(2)} l S`);
-  const c = ops.join('\n'), objs = ['<< /Type /Catalog /Pages 2 0 R /Lang (en-GB) >>', '<< /Type /Pages /Kids [5 0 R] /Count 1 >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>`, `<< /Length ${c.length} >>\nstream\n${c}\nendstream`];
-  let out = '%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n'; const offs = [];
-  objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
-  const xref = out.length;
-  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /Info << /Title ${pdfStr('Blood results on one page ' + m.madeOn)} /Producer (QK Wellness Lab, on this phone) >> >>\nstartxref\n${xref}\n%%EOF\n`;
-  const bytes = new Uint8Array(out.length); for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 255;
+  const bytes = pdfBytes(ops, 'Blood results on one page ' + m.madeOn);
   return { bytes, pages: 1, name: `blood-summary-for-doctor-${m.madeOn}.pdf`, left, lowestY: y };
 }

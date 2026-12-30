@@ -60,6 +60,7 @@ const before = makePlan({}, N.targets(P)), after = C.rankPlan(makePlan({}, N.tar
 check('re-ordering never changes an amount', JSON.stringify(before.meals.map(m => m.options.map(o => o.total.kcal).sort())) === JSON.stringify(after.meals.map(m => m.options.map(o => o.total.kcal).sort())));
 
 /* ---------- the one line on the plan ---------- */
+check('honest about what changed: diabetes alone changes no meal, and the line says so; blood pressure does', /^Your meals are not changed for type 2 diabetes\./.test(C.planLine(S(['diabetesT2']))) && !/takes into account/.test(C.planLine(S(['diabetesT2']))) && /takes into account: high blood pressure\. Your meals are not changed for type 2 diabetes/.test(C.planLine(S(['diabetesT2', 'bp']))), C.planLine(S(['diabetesT2', 'bp'])));
 check('the plan says which conditions it took into account', /type 2 diabetes/.test(C.planLine(S(['diabetesT2', 'bp']))) && /high blood pressure/.test(C.planLine(S(['diabetesT2', 'bp']))) && /doctor or dietitian/.test(C.planLine(S(['bp']))));
 
 /* ---------- tier 2: patterns wait for a named review ---------- */

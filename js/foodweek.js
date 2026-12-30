@@ -79,7 +79,8 @@ const keyOf = e => e.ref ? `${e.ref.t}:${e.ref.id}` : `name:${e.name}`;
  * The last 7 days (today included). Returns null with under 3 logged days, else
  * { days, kcal: [{ name, kcal, pct }], protein: [{ name, g, pct }], swap: { from, to, pct, perDay } | null }.
  */
-export function weekMadeOf({ log = [], now = Date.now(), minSave = 50 } = {}) {
+/** fullDays: how many of them were full days (js/fooddays.js), for the words; without it, the days with food. */
+export function weekMadeOf({ log = [], now = Date.now(), minSave = 50, fullDays = null } = {}) {
   const keys = new Set(Array.from({ length: 7 }, (_, i) => dayKey(now - i * DAY)));
   const items = (log || []).filter(e => keys.has(dayKey(e.at)) && e.at <= now);
   const days = new Set(items.map(e => dayKey(e.at))).size;
@@ -103,7 +104,7 @@ export function weekMadeOf({ log = [], now = Date.now(), minSave = 50 } = {}) {
     }, 0) / days;
     if (save >= minSave) { swap = { from: N.DISH[pair[0]].name, to: N.DISH[pair[1]].name, fromId: pair[0], toId: pair[1], pct: Math.round(g.kcal / totK * 100), perDay: r10(save) }; break; }
   }
-  return { days, kcal: topK.map(g => ({ name: g.name, kcal: Math.round(g.kcal), pct: Math.round(g.kcal / totK * 100) })),
+  return { days: fullDays ?? days, kcal: topK.map(g => ({ name: g.name, kcal: Math.round(g.kcal), pct: Math.round(g.kcal / totK * 100) })),
     protein: totP ? topP.map(g => ({ name: g.name, g: Math.round(g.protein), pct: Math.round(g.protein / totP * 100) })) : [], swap };
 }
 

@@ -25,6 +25,7 @@ const ls = {
 Object.defineProperty(globalThis, 'localStorage', { value: ls, configurable: true, writable: true });
 const net = []; globalThis.fetch = async (...a) => { net.push(a); throw new Error('no network in this test'); };
 
+lsData.set('shred_proto_flags_v1', '{"urduScreens":true}'); // 30 Dec 2026: Urdu screens ship paused (js/urdu-pause.js); this journey is about them
 const G = await import('../js/hygiene-guide.js');
 const UI = await import('../js/skin-entry-ui.js');
 const E = await import('../js/skin-entry.js');

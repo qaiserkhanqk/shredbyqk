@@ -44,7 +44,8 @@ const KEY = 'shred_qk_v1';
     await A.reload(); await A.waitForTimeout(1500);
     const B = await page(); await B.goto('https://shred.local/'); await B.waitForTimeout(1500);
     await openWorkout(A); await openWorkout(B);
-    const k = await A.$eval('#wlList .wl-row[data-wln="1"]', el => el.dataset.wlk);
+    // 29 Dec 2026: the day now opens with McGill's Big 3 (two sets), so this follows the first weighted lift with three sets.
+    const k = await A.evaluate(() => [...document.querySelectorAll('#wlList .wl-row[data-wln="3"]')].find(r => r.querySelector('[data-wlf="kg"]')).dataset.wlk);
 
     // 1. Two open tabs, each logs a set.
     await tick(A, k, 1);

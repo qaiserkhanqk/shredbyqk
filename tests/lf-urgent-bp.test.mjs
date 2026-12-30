@@ -20,6 +20,9 @@ const person = (bp, profile = {}) => ({ profile: { age: 35, sex: 'male', ...prof
 const sync = (S, at = now) => LG.syncBpUrgent(S, { now: at, tz });
 const exercise = S => activityGate(S, { now }).exercise, steps = S => activityGate(S, { now }).steps;
 const host = (input = {}) => ({ querySelector: k => (k in input ? { value: input[k] } : null), innerHTML: '' });
+// 30 Dec 2026: the whole text was searched for "195" and "125", so a time such as 1798631259000 failed it by chance. Times under
+// the name `at` are set aside; every other name, number and word is still searched.
+const leaks = o => /195|125|sympt|pressure/i.test(JSON.stringify(o, (k, v) => (k === 'at' && Number.isInteger(v) && v > 1e12 ? undefined : v)));
 const tap = (h, dataset) => h.onclick({ target: { closest: k => (k === 'button' ? { dataset } : null) } });
 
 /* ---------- T01 ---------- */
@@ -77,7 +80,11 @@ t('T11: another department\'s finding is not touched by the blood pressure answe
   const S = cleared({}); XS.setUrgent(S, 'bloods', { now: now + 3 }); S.lg.metab.bp.symptoms = false; sync(S, now + 4); assert.deepEqual(XS.urgentOpen(S), ['bloods']);
 });
 t('T11: the shared record still holds no number and no symptom', () => {
-  const S = cleared({}); S.lg.metab.bp.symptoms = true; sync(S, now + 3); assert.ok(!/195|125|sympt|pressure/i.test(JSON.stringify(S.profile)));
+  const S = cleared({}); S.lg.metab.bp.symptoms = true; sync(S, now + 3); assert.ok(!leaks(S.profile));
+});
+t('T11 control: the check still catches a reading or a symptom, as a number, in words or beside a time', () => {
+  for (const x of [{ sys: 195 }, { a: [{ dia: 125 }] }, { what: 'was 195/125' }, { at: 1798631259000, sys: 195 }, { symptoms: true }, { note: 'blood pressure' }]) assert.ok(leaks({ exSafety: x }), JSON.stringify(x));
+  assert.ok(!leaks({ exSafety: { urgent: { bp: { at: 1798631259000, level: 'emergency' } } } }), 'a time is not a reading');
 });
 
 /* ---------- T02 ---------- */

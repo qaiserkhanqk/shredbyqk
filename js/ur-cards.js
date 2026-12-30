@@ -12,7 +12,8 @@
 //   • Outside them only whole sentences (3 words or more) apply, so a lone "Save" elsewhere stays as it was.
 //   • Citations, lab ranges and food names stay in English, left to right (tests/ur-coverage.test.mjs lists why).
 // The language is the one already chosen on Nutrition or in Me (S.food.lang); the app tells this layer on 'qk:lang'.
-import { UR, ROOTS } from './ur-cards-dict.js';
+import { UR, ROOTS, HERE } from './ur-cards-dict.js';
+import { RUN_ROOTS, runLookup } from './run-ur.js'; // Running has its own list: "Steady" is a pace there and "unchanged" in Fitness Age
 
 // 25 Dec 2026 (five-star batch 4, Pakistan and UAE fit): the Urdu is not presented as checked while it is not.
 // Every Urdu line in the app (js/ur-cards-dict.js, js/food-ur.js, js/coach-ur.js, js/assist-i18n.js) was written by
@@ -25,7 +26,7 @@ export const URDU_REVIEW_NOTE = 'The Urdu in this app has not yet been read by a
 /** The line to show beside the language choice: the note while Urdu is chosen and unchecked, else ''. */
 export const urduReviewNote = (lang, review = URDU_REVIEW) => (lang === 'ur' && !review.checked ? URDU_REVIEW_NOTE : '');
 
-const ROOT_SEL = ROOTS.join(', ');
+const RUN_SEL = RUN_ROOTS.join(', '), ROOT_SEL = `${ROOTS.join(', ')}, ${RUN_SEL}`;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 const words = s => (s.replace(/\{\}/g, ' ').match(/[A-Za-z]{2,}/g) || []).length;
@@ -65,38 +66,48 @@ export const hasUrdu = text => lookup(text) != null;
 let on = false, obs = null, queued = false, pending = new Set();
 const orig = new WeakMap(), nodes = new Set(), attrs = new Set(), marked = new Set();
 const SKIP = 'script, style, textarea, input, select, option, code, pre, [contenteditable], [data-no-ur], .num, .data';
+const RUN_SKIP = SKIP.replace('select, option, ', '').replace(', .data', ''); // Running's plan choices and finish times are words too
+/** Inside Running: its own list first, then the app's list, and there too whole lines only: a line left half in English
+ *  is not shown (the toast is shared by the whole app and keeps its old rule). */
+export function look(v, run, wide, shared = false) {
+  const own = run ? runLookup(v) : null; if (own != null) return own;
+  const ur = lookup(v, 0, wide); return run && !shared && ur != null && !Object.hasOwn(UR, norm(v)) && /[A-Za-z]{3}/.test(ur) ? null : ur;
+}
 const ATTRS = ['placeholder', 'aria-label', 'title'];
 
 function textNode(n) {
-  const p = n.parentElement; if (!p || p.closest(SKIP)) return;
-  const raw = n.nodeValue; if (!raw || !/[A-Za-z]{2}/.test(raw)) return;
-  const root = p.closest(ROOT_SEL), ur = lookup(raw, 0, !!root); if (ur == null) return;
+  const p = n.parentElement; if (!p) return;
+  const run = !!p.closest(RUN_SEL); if (p.closest(run ? RUN_SKIP : SKIP)) return;
+  const raw = n.nodeValue; if (!raw || !(run ? /[A-Za-z]/ : /[A-Za-z]{2}/).test(raw)) return; // running has "1 h 52" and "20 m"
+  const root = p.closest(ROOT_SEL), here = run ? null : HERE.find(([where, m]) => Object.hasOwn(m, norm(raw)) && p.closest(where)), ur = here ? here[1][norm(raw)] : look(raw, run, !!root, !!p.closest('#toast')); if (ur == null || ur === raw.trim()) return;
   orig.set(n, raw); nodes.add(n);
   n.nodeValue = raw.match(/^\s*/)[0] + ur + raw.match(/\s*$/)[0];
   if (!root && !p.dataset.urt) { p.dataset.urt = '1'; p.classList.add('ur-t'); p.setAttribute('lang', 'ur'); p.setAttribute('dir', 'rtl'); marked.add(p); }
 }
 function element(el) {
   if (el.matches?.(ROOT_SEL) && !el.dataset.urroot) { el.dataset.urroot = '1'; el.classList.add('ur'); el.setAttribute('lang', 'ur'); el.setAttribute('dir', 'rtl'); marked.add(el); }
-  if (!el.closest?.(ROOT_SEL)) return;
-  for (const a of ATTRS) { const v = el.getAttribute?.(a); if (!v || !/[A-Za-z]{2}/.test(v)) continue; const ur = lookup(v, 0, true); if (ur == null) continue; attrs.add({ el, a, v }); el.setAttribute(a, ur); }
+  if (!el.closest?.(ROOT_SEL)) return; const run = !!el.closest(RUN_SEL);
+  for (const a of ATTRS) { const v = el.getAttribute?.(a); if (!v || !/[A-Za-z]{2}/.test(v)) continue; const ur = look(v, run, true); if (ur == null) continue; attrs.add({ el, a, v }); el.setAttribute(a, ur); }
 }
 function walk(start) {
   if (!start || !start.isConnected) return;
   if (start.nodeType === 3) return textNode(start);
-  if (start.nodeType !== 1 || start.closest(SKIP)) return;
+  if (start.nodeType !== 1 || start.closest(start.closest(RUN_SEL) ? RUN_SKIP : SKIP)) return;
   element(start);
   const w = document.createTreeWalker(start, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
   for (let n = w.nextNode(); n; n = w.nextNode()) n.nodeType === 3 ? textNode(n) : element(n);
 }
+const collect = recs => { for (const r of recs) { if (r.type === 'characterData') pending.add(r.target); else for (const n of r.addedNodes) pending.add(n); } };
 function flush() {
   queued = false; if (!on) return;
+  collect(obs?.takeRecords() || []); // a card drawn again just before this ran is news: without this line it stayed in English
   const todo = [...pending]; pending = new Set();
   for (const n of todo) walk(n);
   obs?.takeRecords(); // our own edits are not news
 }
 function watch() {
   obs = new MutationObserver(recs => {
-    for (const r of recs) { if (r.type === 'characterData') pending.add(r.target); else for (const n of r.addedNodes) pending.add(n); }
+    collect(recs);
     if (!queued && pending.size) { queued = true; queueMicrotask(flush); }
   });
   obs.observe(document.body, { childList: true, subtree: true, characterData: true });

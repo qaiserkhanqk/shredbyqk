@@ -24,12 +24,12 @@ export function takePending(owner) {
 
 const chip = (q, v, label, on) => `<button type="button" class="mchip ${on ? 'on' : ''}" data-cysetup="${q}" data-val="${v}" aria-pressed="${!!on}">${esc(label)}</button>`;
 /** The three questions. setup: current answers (or {}). */
-export function setupHTML(setup = {}, { id = 'cySetup', intro = true } = {}) {
+export function setupHTML(setup = {}, { id = 'cySetup', intro = true, hideTopics = false } = {}) {
   const s = cleanSetup(setup);
   return `<div class="stack cy-setup" id="${id}" style="gap:10px">
     ${intro ? '<b>Your cycle</b><p class="muted small" style="margin:0">All optional, and you can change them later. This only changes what the cycle screens show.</p>' : ''}
     <div class="about-q"><b class="small">Hormonal contraception?</b><div class="chips-wrap" role="group">${Object.entries(CONTRACEPTION).map(([k, l]) => chip('contraception', k, l, s.contraception === k)).join('')}</div></div>
-    <div class="about-q"><b class="small">Anything that affects your cycle right now? Pick any.</b><div class="chips-wrap" role="group">${Object.entries(AFFECTS).map(([k, l]) => chip('affects', k, l, s.affects.includes(k))).join('')}</div></div>
+    <div class="about-q"><b class="small">Anything that affects your cycle right now? Pick any.</b><div class="chips-wrap" role="group">${Object.entries(AFFECTS).filter(([k]) => !hideTopics || !['pregnant', 'breastfeeding', 'recentBaby'].includes(k)).map(([k, l]) => chip('affects', k, l, s.affects.includes(k))).join('')}</div></div>
     <div class="about-q"><b class="small">Your cycle is usually</b><div class="chips-wrap" role="group">${Object.entries(REGULARITY).map(([k, l]) => chip('regularity', k, l, s.regularity === k)).join('')}</div></div>
   </div>`;
 }

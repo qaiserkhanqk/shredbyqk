@@ -5,6 +5,8 @@
 //   - Cycle (opt-in, women only, private to the phone): the week before and the first days of a period hold
 //     1–2 kg of water, which looks like a stall. Check-ins don't cut during that window.
 // js/adapt.js uses these to choose a kinder, smarter next step; the coach dashboard shows a summary.
+import { hungerHeld } from './nutrition-targets.js';
+import { deficitHeld } from './nutrition.js';
 import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import * as DIN from './daily-inputs.js'; // 20 Dec 2026: the one sleep resolver (QK decision D)
 const DAY = 864e5;
@@ -110,7 +112,8 @@ export function cycleTag(S, at) {
 }
 /** Everything at once, for the check-in and the coach dashboard. */
 export function readSignals(S, now = Date.now()) {
-  return { engagement: engagement(S, now), wellbeing: wellbeing(S, now), strength: strength(S, now), cycle: cycle(S, now) };
+  let cyc = cycle(S, now); if (hungerHeld(now) && S.profile?.sex === 'female' && deficitHeld(S.profile, now) === 'hunger') cyc = { ...cyc, inWindow: true, held: true }; // food is held at her everyday level: a flat scale is expected
+  return { engagement: engagement(S, now), wellbeing: wellbeing(S, now), strength: strength(S, now), cycle: cyc };
 }
 
 /* ---------- Notifications: few, kind, and the client decides ---------- */

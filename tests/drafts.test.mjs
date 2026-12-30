@@ -25,9 +25,17 @@ keep('chatText', 'y'.repeat(9000), { ls, owner: 'u2', now: T0 }); ok('very long 
 mem.set('shred_drafts_v1', '{broken'); ok('an unreadable draft store is ignored', offer('chatText', { ls, owner: 'u2', now: T0 }) === null && keep('chatText', 'again', { ls, owner: 'u2', now: T0 }) === true);
 ok('the list of boxes names only free-text boxes', Object.keys(FIELDS).length >= 6 && !('wipeConfirm' in FIELDS));
 // Double taps (js/reliability.js sameTap): the second tap of a double tap is the same press.
-const { sameTap } = await import('../js/reliability.js');
+const { sameTap, tapDone } = await import('../js/reliability.js');
 ok('a first tap counts', sameTap('t1', 700, 1000) === false);
 ok('a second tap 200 ms later is the same press', sameTap('t1', 700, 1200) === true);
 ok('a tap a second after that is a new press', sameTap('t1', 700, 2300) === false);
 ok('another button is not affected', sameTap('t2', 700, 2350) === false);
+// 29 Dec 2026: the finger's time counts, not the time the app got to it (a slow phone logged one double tap twice).
+sameTap('t3', 700, 5000); tapDone('t3', 6500);
+ok('two taps 100 ms apart are one press, even when the first took 1.5 s to save', sameTap('t3', 700, 5100) === true);
+sameTap('t4', 700, 5000); tapDone('t4', 5080);
+ok('two taps 900 ms apart are two presses', sameTap('t4', 700, 5900) === false);
+sameTap('t5', 700, 5000); tapDone('t5', 6500);
+ok('a tap while the screen was still busy with the first is the same press', sameTap('t5', 700, 6000) === true);
+ok('…and a tap after it finished is a new one', sameTap('t5', 700, 7200) === false);
 console.log(`\ndrafts: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

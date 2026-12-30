@@ -74,7 +74,11 @@ function save() {
 function renderTask() {
   const el = $('#bcTask'); if (!task) { el.hidden = true; el.innerHTML = ''; return; }
   el.hidden = false;
-  if (task.kind === 'span') {
+  if (task.kind === 'ready') { // 30 Dec 2026 (user test): the clock starts when the member says so, with the task in view
+    const span = task.game === 'span';
+    el.innerHTML = `<div class="card-head"><b>${span ? 'Sequence memory' : 'Symbol match'}</b><span class="muted small">${span ? '2 min' : '60 seconds'}</span></div><p class="small" style="margin:0">${span ? 'Watch the digits. Then type them in order.' : 'Tap the number that goes with the symbol. As many as you can in 60 seconds.'}</p><button type="button" class="cta" data-bcready>Start</button>`;
+    el.scrollIntoView?.({ block: 'center' }); el.querySelector('[data-bcready]').focus({ preventScroll: true });
+  } else if (task.kind === 'span') {
     el.innerHTML = task.phase === 'show' ? `<div class="card-head"><b>Sequence memory</b><span class="muted small">${task.st.len} digits</span></div><div class="bc-big" id="bcShow" aria-live="polite">${task.shown ?? ''}</div><p class="muted small" style="margin:0">Watch the digits. Then type them in order.</p>`
       : `<div class="card-head"><b>Sequence memory</b><span class="muted small">${task.st.len} digits</span></div><label class="field">Type the digits in order<input id="bcSpanIn" inputmode="numeric" autocomplete="off" maxlength="12"></label><button type="button" class="cta" data-bcspan>Check</button>`;
     if (task.phase === 'type') setTimeout(() => $('#bcSpanIn')?.focus(), 0);
@@ -137,7 +141,8 @@ function onClick(e) {
   const f = t.closest('[data-bcform]'); if (f) { form = f.dataset.bcform; ans = []; renderForm(); return $('#bcForm').scrollIntoView?.({ block: 'start' }); }
   const a = t.closest('[data-bcans]'); if (a) { ans[+a.dataset.bcans] = +a.dataset.v; if (B.needsSupport(form, ans)) { supportOn = true; support(); } return renderForm(); }
   if (t.closest('[data-bcsave]')) return save();
-  const k = t.closest('[data-bctask]'); if (k) { form = null; renderForm(); return k.dataset.bctask === 'span' ? startSpan() : startSymbol(); }
+  const k = t.closest('[data-bctask]'); if (k) { form = null; renderForm(); begin({ kind: 'ready', game: k.dataset.bctask }); return renderTask(); }
+  if (t.closest('[data-bcready]') && task?.kind === 'ready') { task.game === 'span' ? startSpan() : startSymbol(); $('#bcTask').scrollIntoView?.({ block: 'center' }); return; }
   if (t.closest('[data-bcspan]')) return submitSpan();
   const sy = t.closest('[data-bcsym]'); if (sy && task?.kind === 'symbol') return answerSymbol(+sy.dataset.bcsym);
   const g = t.closest('[data-bcgo]'); if (g) return X.go?.(g.dataset.bcgo);

@@ -60,6 +60,14 @@ export function stepPlan(duration, interval, { maxFrames = 1200 } = {}) {
   return { times, every };
 }
 
+/**
+ * How many frames of an uploaded set to read. Every frame of a short clip (450: 15 s at 30 a second); a longer set at
+ * about 15 a second (12 or more for the rates phones film at) [J]: enough to count reps, and half the wait. The timed tests
+ * keep every frame up to 1,500, which would leave a five-minute set at 5 a second.
+ */
+export const FORM_FPS = 15;
+export const formMaxFrames = duration => Math.max(450, Math.ceil((duration || 0) * FORM_FPS));
+
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /**

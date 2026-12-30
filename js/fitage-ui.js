@@ -4,7 +4,7 @@
 import * as FA from './fitnessage.js';
 import * as H from './lg-history.js';
 import * as FQ from './fit-ui-parts.js';
-import { pregnantNow } from './lifestage.js';
+import { pregnantNow, birthNow } from './lifestage.js';
 import { measureCamera } from './vitals.js';
 
 const $ = s => document.querySelector(s);
@@ -137,7 +137,7 @@ export function renderFitAge() {
 
 function calculate() {
   const c = now(); if (c.result.status === 'hidden' || !FQ.canSave()) return;
-  const rec = editing ? c.history.find(r => r.id === editing) : null, i = inputs(rec), bad = FQ.problem(i, { pregnant: pregnantNow(ctx.S) });
+  const rec = editing ? c.history.find(r => r.id === editing) : null, i = inputs(rec), bad = FQ.problem(i, { pregnant: pregnantNow(ctx.S), postpartum: birthNow(ctx.S) });
   if (bad) { say(bad); return; }
   // The heart rate saved is exactly the one in the box (and in the sum), with where it came from.
   const src = rhrTyped || !rhrNow || Math.round(rhrNow.bpm) !== Math.round(i.rhr) ? 'manual' : sourceOf(rhrNow), at = { now: Date.now(), tz: H.tzOf(ctx.S) };

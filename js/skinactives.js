@@ -95,15 +95,15 @@ export const GUIDE = Object.freeze({
 /* ---------- Finding actives in what the user types (product name or ingredient list) ---------- */
 // Plain names and INCI names. Lower-case text; word boundaries keep "retinal" out of "retinaldehyde"-style traps.
 export const DETECT = Object.freeze([
-  { id: 'tretinoin', group: 'retinoid', re: /\b(tretinoin|retinoic acid|retin-?a)\b/ },
-  { id: 'adapalene', group: 'retinoid', re: /\b(adapalene|differin)\b/ },
+  { id: 'tretinoin', group: 'retinoid', re: /\b((iso)?tretinoin|retinoic acid|retin-?a)\b/ },
+  { id: 'adapalene', group: 'retinoid', re: /\b(adapalen\w*|differin)\b/ },
   { id: 'tazarotene', group: 'retinoid', re: /\b(tazarotene|trifarotene)\b/ },
   { id: 'retinal', group: 'retinoid', re: /\b(retinal|retinaldehyde)\b/ },
-  { id: 'retinol', group: 'retinoid', re: /\b(retinol|retinyl (palmitate|acetate|propionate|retinoate)|hydroxypinacolone retinoate|granactive retinoid)\b/ },
-  { id: 'aha', group: 'aha', re: /\b(glycolic( acid)?|lactic acid|mandelic( acid)?|aha|alpha[- ]hydroxy)\b/ },
-  { id: 'bha', group: 'bha', re: /\b(salicylic( acid)?|bha|beta[- ]hydroxy|betaine salicylate)\b/ },
-  { id: 'bpo', group: 'bpo', re: /\b(benzoyl peroxide|bpo)\b/ },
-  { id: 'vitc', group: 'vitc', re: /\b((l-)?ascorbic acid|vitamin c|vit c|ascorbyl glucoside|(sodium|magnesium) ascorbyl phosphate|(3-o-)?ethyl ascorbic acid|tetrahexyldecyl ascorbate)\b/ },
+  { id: 'retinol', group: 'retinoid', re: /\b(retinol|retinyl[ -]?\w+|vitamin a( palmitate| acetate)?|hydroxypinacolone retinoate|granactive retinoid)\b/ },
+  { id: 'aha', group: 'aha', re: /\b(glycolic( acid)?|lactic acid|mandelic( acid)?|ammonium lactate|aha|alpha[- ]hydroxy)\b/ },
+  { id: 'bha', group: 'bha', re: /\b(\w*salicylic( acid)?|salicyloyl \w+|bha|beta[- ]hydroxy|betaine salicylate)\b/ },
+  { id: 'bpo', group: 'bpo', re: /\b(benzoyl ?peroxide|bpo)\b/ },
+  { id: 'vitc', group: 'vitc', re: /\b((l-)?ascorbic acid|vitamin c|vit c|ascorbyl ?glucoside|(sodium|magnesium) ascorbyl[ /]phosphate|(3-[o0]-)?ethyl ?ascorbic( acid)?|tetrahexyldecyl ascorbate)\b/ },
   { id: 'niacinamide', group: 'niacinamide', re: /\b(niacinamide|nicotinamide|vitamin b3)\b/ },
   { id: 'azelaic', group: 'azelaic', re: /\b(azelaic( acid)?|potassium azeloyl diglycinate)\b/ },
   { id: 'hydroquinone', group: 'hydroquinone', re: /\bhydroquinone\b/ },
@@ -115,6 +115,11 @@ export const DETECT = Object.freeze([
 export function findActives(text) {
   const t = String(text || '').toLowerCase().replace(/\s+/g, ' ');
   return DETECT.filter(d => d.re.test(t)).map(d => ({ id: d.id, group: d.group }));
+}
+/** Actives in one product. A catalogue product (it has a kind) counts as sunscreen only if it is one: many day creams list UV filters or say SPF 15. */
+export function activesOf(p) {
+  const acts = findActives(`${p.name || ''} ${p.text || ''}`); if (!p.kind) return acts;
+  const rest = acts.filter(a => a.group !== 'spf'); return p.kind === 'sunscreen' ? [...rest, { id: 'spf', group: 'spf' }] : rest;
 }
 export const groupsOf = text => [...new Set(findActives(text).map(a => a.group))];
 
@@ -149,7 +154,7 @@ export const CLASH_RULES = Object.freeze([
 const RULE = Object.fromEntries(CLASH_RULES.map(r => [r.id, r]));
 
 export function checkClashes(items = [], who = {}) {
-  const prods = items.map(p => ({ name: p.name || 'Product', when: p.when || 'both', acts: findActives(`${p.name || ''} ${p.text || ''}`) }));
+  const prods = items.map(p => ({ name: p.name || 'Product', when: p.when || 'both', acts: activesOf(p) }));
   const out = [], seen = new Set();
   const add = (id, names) => { const key = id + '|' + [...new Set(names)].sort().join('|'); if (seen.has(key)) return; seen.add(key); out.push({ ...RULE[id], names: [...new Set(names)] }); };
   const has = (p, g) => p.acts.some(a => a.group === g), hasId = (p, id) => p.acts.some(a => a.id === id);

@@ -12,7 +12,6 @@ import { idbRequest, deleteAll } from './scanprivacy.js';
 import { skinSummary } from './skin-summary.js'; // one ranked summary (23 Dec 2026)
 import { buildRoutine, missing as routineMissing } from './skinroutine.js';
 import { heldActives } from './skin-rules.js';
-import { healthFlagsOf } from './health-profile.js';
 
 let X = null;
 const $ = q => document.querySelector(q);
@@ -75,12 +74,12 @@ async function focusHTML(uv, inputs = null, folded = false) {
 function summaryHTML(inputs) {
   const S = X.S, sk = BP.beauty(S).skin || {}, r = sk.routine || {}, checks = SC.usableChecks(S.skinCheck?.checks || []);
   if (!checks.length) return '';
-  const a = r.answers || null, ready = a && !routineMissing(a).length;
-  const routine = ready ? buildRoutine(a, { minor: BP.isMinor(S), check: checks[checks.length - 1], adjust: r.adjust || [], now: Date.now(), held: heldActives(healthFlagsOf(S)) }) : null;
-  const m = skinSummary({ checks, inputs, answers: a, routine, flags: healthFlagsOf(S), minor: BP.isMinor(S), adjust: r.adjust || [] });
+  const a = r.answers ? BP.routineAnswers(S) : null, ready = a && !routineMissing(a).length; // never the saved answers alone: pregnant may have been said elsewhere since
+  const routine = ready ? buildRoutine(a, { minor: BP.isMinor(S), check: checks[checks.length - 1], adjust: r.adjust || [], now: Date.now(), held: heldActives(BP.conditions(S)) }) : null;
+  const m = skinSummary({ checks, inputs, answers: a, routine, flags: BP.conditions(S), minor: BP.isMinor(S), adjust: r.adjust || [] });
   if (m.empty) return '';
   const li = (xs, f) => xs.map(x => `<li class="small">${f(x)}</li>`).join('');
-  return `<div class="card-head"><b>Your skin, in short</b><span class="muted small">${m.recheck.count} photo${m.recheck.count === 1 ? '' : 's'}</span></div>
+  return `<details class="sk-short" id="sksFold"><summary><b>Your skin, in short</b></summary><div class="stack">
     <span class="eyebrow">What we see</span><ul class="sk-list" id="sksSee">${li(m.see, x => `${esc(x.text)}${x.change ? ` <span class="muted">(${esc(x.change)})</span>` : ''}`) || '<li class="small">No visible sign stood out.</li>'}</ul>
     ${m.since ? `<p class="muted small" style="margin:0" id="sksSince">${esc(m.since)}</p>` : ''}
     <span class="eyebrow">What may be contributing</span>${m.may.length ? `<ul class="sk-list" id="sksMay">${li(m.may, x => esc(x.text))}</ul>` : '<p class="small" style="margin:0" id="sksMay">Nothing in your logs stands out today.</p>'}
@@ -88,9 +87,9 @@ function summaryHTML(inputs) {
     <span class="eyebrow">Try for 4 weeks</span><ol class="sk-list" id="sksTry">${li(m.try, x => `${esc(x.text)}${x.go ? ` <button type="button" class="linkbtn small" data-go="${x.go}">Start</button>` : ''}`)}</ol>
     <p class="small" style="margin:0" id="sksRecheck">${esc(m.recheck.text)}</p>
     ${m.learned.length ? `<span class="eyebrow">What your skin responded to</span><ul class="sk-list" id="sksLearned">${m.learned.map(x => `<li class="small" data-skslearn="${esc(x.result)}">${esc(x.text)} <button type="button" class="linkbtn small" data-srundo="${esc(x.id)}">Take it out</button></li>`).join('')}</ul>` : ''}
-    <details id="sksDoctor"><summary class="linkbtn small">See a dermatologist if</summary><ul class="sk-list">${li([...m.doctor, ...m.doctorMore], esc)}</ul></details>
     <details class="small"><summary data-srcs class="linkbtn small">Why and sources</summary><ul class="sk-list">${[...m.may, ...m.try].map(x => `<li class="small muted">${esc(x.text.split(':')[0])}: ${x.basis === 'J' ? 'our judgement. ' : ''}${esc(x.source)}</li>`).join('')}</ul></details>
-    <p class="muted small" style="margin:0" id="sksFooter">${esc(m.footer)}</p>`;
+    <p class="muted small" style="margin:0" id="sksFooter">${esc(m.footer)}</p></div></details>
+    <details id="sksDoctor"><summary class="linkbtn small">See a dermatologist if</summary><ul class="sk-list">${li([...m.doctor, ...m.doctorMore], esc)}</ul></details>`;
 }
 
 export async function renderSkin() {
@@ -150,23 +149,29 @@ function mapSVG(table) {
     <ellipse class="sk-zface" cx="60" cy="78" rx="52" ry="70"/>
     ${Z.MAP_ZONES.map(z => { const v = table ? Z.zoneLevel(table[z.id]) : null; return `<g class="sk-z ${LVL(v)}" data-skzone="${z.id}"><title>${esc(z.label)}${v == null ? '' : `: ${Z.word(v).toLowerCase()}`}</title>${MAP_SHAPES[z.id]}</g>`; }).join('')}</svg>`;
 }
+/** The "Use" and "Avoid" lists for this person and their last good scan. */
+export function useAvoidFor(S, c = null, table = null) {
+  const t = BP.skinType(S), pregnant = BP.isPregnant(S), planning = BP.avoidsProducts(S) && !pregnant;
+  const rec = BP.forPlanning(C.recommend({ type: t.type, sensitive: t.sensitive, typeWhy: t.why, concerns: c ? C.concernsFrom(c.zones) : {}, pregnant, minor: BP.isMinor(S) }), S);
+  return Z.useAvoid(rec, table, { pregnant, planning, sensitive: t.sensitive, type: t.type });
+}
 function renderPhotoCheck() {
   const el = $('#skPhotoCheck'); if (!el) return;
   // Only saved, good-quality scans feed the map, the table and the use / avoid list (QK final brief §5, 19 Dec 2026).
   const c = SC.usableChecks(X.S.skinCheck?.checks || []).slice(-1)[0] || null, table = c ? Z.zoneTable(c.zones) : null;
-  const t = BP.skinType(X.S), pregnant = BP.isPregnant(X.S);
-  const rec = C.recommend({ type: t.type, sensitive: t.sensitive, typeWhy: t.why, concerns: c ? C.concernsFrom(c.zones) : {}, pregnant, minor: BP.isMinor(X.S) });
-  const ua = Z.useAvoid(rec, table, { pregnant, sensitive: t.sensitive, type: t.type });
+  const ua = useAvoidFor(X.S, c, table), warn = ua.avoid.filter(x => /pregnan|baby|breastfeed|under 18|doctor/i.test(x)); // 30 Dec 2026: the lists are one tap away; a warning about this person stays open
   const cell = (row, col) => { if (!row || row[col.id] == null) return '<td class="muted">–</td>'; return `<td class="${LVL(row[col.id])}">${col.counted ? `${row.breakoutCount ?? 0}` : Z.word(row[col.id])}</td>`; };
   el.innerHTML = `<div class="card-head"><b>Scan face</b><span class="muted small">on this phone</span></div>
     <button type="button" class="cta" data-go="skincheck" id="lgSkinCheck" data-scanface>Scan face</button>
-    <p class="small" id="skLast" style="margin:0">${c ? `Last scan ${day(c.at)}: ${esc(SC.resultLines(c.zones)[0])}` : 'No saved scans yet.'}</p>
+    <p class="small" id="skLast" style="margin:0">${c ? `Last scan ${day(c.at)}: ${esc(SC.shortLine(c.zones))}` : 'No saved scans yet.'}</p>
     <div class="btn-row sc-links"><button type="button" class="linkbtn small" data-go="skinroutine">Your routine ›</button><button type="button" class="linkbtn small" data-go="skincheck">History and skin type ›</button></div>
+    ${warn.map(x => `<p class="small sk-warn" style="margin:0"><b>Avoid:</b> ${esc(x)}</p>`).join('')}
+    <details id="skUaFold"><summary class="linkbtn small">Use and avoid</summary>
     ${table ? `<details id="skZoneFold"><summary class="linkbtn small">Zones from your last scan</summary><div class="sk-zwrap">${mapSVG(table)}
       <table class="sk-ztable" id="skZones"><thead><tr><th scope="col"><span class="sr-only">Zone</span></th>${Z.COLS.map(col => `<th scope="col">${esc(col.label)}</th>`).join('')}</tr></thead>
         <tbody>${Z.MAP_ZONES.map(z => `<tr data-zone="${z.id}"><th scope="row">${esc(z.label)}</th>${Z.COLS.map(col => cell(table[z.id], col)).join('')}</tr>`).join('')}</tbody></table></div></details>` : ''}
     <div class="grid2 sk-ua"><div class="stack" style="gap:4px" id="skUse"><span class="eyebrow">Use</span><ul class="sk-list">${ua.use.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul></div>
-      <div class="stack" style="gap:4px" id="skAvoid"><span class="eyebrow">Avoid</span><ul class="sk-list">${ua.avoid.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul></div></div>`;
+      <div class="stack" style="gap:4px" id="skAvoid"><span class="eyebrow">Avoid</span><ul class="sk-list">${ua.avoid.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul></div></div></details>`;
 }
 
 function onClick(e) {

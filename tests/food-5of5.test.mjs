@@ -31,8 +31,9 @@ function person({ tdee = 2500, eat = 2000, nd = 28, every = 1, startKg = 85, wig
 { const p = person(); const ws = p.weights.filter(w => w.at > NOW - 8 * DAY).filter((w, i) => i % 3 === 0);
   const e = E.estimateExpenditure({ log: p.log, weights: ws, now: NOW });
   check('gate: 3 weigh-ins spanning under 10 days → unknown', e.known === false && e.reason === 'span', JSON.stringify(e)); }
-{ const p = person({ eat: 300 });
-  check('gate: an impossible burn (a log of 300 kcal a day while weight holds) → unknown', E.estimateExpenditure({ log: p.log, weights: person({ eat: 2500 }).weights, now: NOW }).reason === 'implausible'); }
+{ const of = eat => E.estimateExpenditure({ log: person({ eat }).log, weights: person({ eat: 2500 }).weights, now: NOW });
+  check('gate: an impossible burn (a log of 600 kcal a day while weight holds) → unknown', of(600).reason === 'implausible');
+  check('gate: 300 kcal a day is not a full day of food (js/fooddays.js) → unknown', of(300).known === false && of(300).reason === 'days'); }
 { const p = person(); const today = [{ at: NOW - 3600e3, kcal: 5000, meal: 'Breakfast' }];
   const a = E.estimateExpenditure({ ...p, now: NOW }), b = E.estimateExpenditure({ log: [...p.log, ...today], weights: p.weights, now: NOW });
   check('today (unfinished) is not counted', a.kcal === b.kcal && a.days === b.days); }

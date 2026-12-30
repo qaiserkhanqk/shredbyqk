@@ -641,6 +641,8 @@ export function nudgeDue(S, now = Date.now()) {
     return { kind: 'first', id: `labs:first:${B.dayKey(shownToday ? ask.lastAt : now)}`, at, title: 'Have a blood report?',
       text: `${lines[(shownToday ? n - 1 : n) % lines.length]} Blood tests are optional. Already got a report? Add it in Bloods.` };
   }
+  // 29 Dec 2026 [J]: ordinary ranges do not fit in pregnancy, after a birth or while breastfeeding, so the app starts no talk of a repeat then. The date stays and comes back afterwards.
+  if (BT.blocked(lifeStage(S))) return null;
   const due = retestsDue(S, now); if (!due.length) return null;
   const at = Math.max(due[0].at, ask.lastAt ? ask.lastAt + NUDGE.everyDays * DAY : 0, ask.until || 0);
   if (!shownToday && now < at) return null;

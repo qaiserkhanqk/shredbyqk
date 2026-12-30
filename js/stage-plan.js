@@ -42,6 +42,8 @@ export function dayPlan(S, ctx = {}) {
   // 1. Urgent first: no workout, food or product prompt sits beside it.
   if (feel === 'wrong') return { ...base, urgent: true, ask: false, action: A('Check the warning signs now. If one fits, get medical help now.', 'urgent'), alt: null, offer: null, helped: false,
     paused: ['Workout, food and product prompts for today'], reason: 'You said something feels wrong, so help comes first today.' };
+  // Training is off for a safety reason, and Home already says so: no "Your plan today, as usual" under it (30 Dec 2026).
+  if (ctx.held) return null;
   // The feel question is asked only where the answer can change today: a session is planned, or a stage holds part
   // of the plan. Never twice: a morning check-in already answered today counts.
   const canChange = planned || x.moderateLoad || x.careLimit;

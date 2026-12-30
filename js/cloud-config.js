@@ -30,6 +30,7 @@ export const CHAT = {
 // 'https://your-storage/exercise-videos', and remove media/exercise. Empty: no demo videos are shown.
 export const MEDIA = {
   exerciseVideos: 'media/exercise',
+  rehabVideos: '', // rehab clips (js/rehab-media.js): the https folder they are in. Empty: the drawings show instead
 };
 
 // WHOOP, Oura and Garmin (js/wear-cloud.js, 23 Dec 2026). Empty in the repository on purpose: with no client id and no

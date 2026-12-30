@@ -93,7 +93,10 @@ const check = (n, v, d) => { v ? ok++ : bad++; console.log(`${v ? 'ok  ' : 'FAIL
     await S('S => { S.joints.flares = []; }');
     for (const id of ['braincheck', 'gut', 'vitals', 'senses']) { await go(id); check(`${id}: "See a doctor if" is not behind anything`, await p.evaluate(i => { const e = document.querySelector(`#${i} [data-lppart=doctor]`); return !!e?.checkVisibility(); }, id)); }
     await go('braincheck'); check('Brain and mood: Help now is at the top', /Help now/.test(await body('braincheck')));
-    for (const [id, re] of [['cycle', /No ovulation, fertility or pregnancy statements/], ['fitage', /cannot measure your biological age/], ['hearing', /not a hearing test/], ['senses', /not an eye or hearing test/], ['bloods', /General guidance, not a diagnosis/], ['family', /never counted as yours/]]) { await go(id); check(`${id}: its limit is still said`, re.test(await body(id))); }
+    // 30 Dec 2026: Cycle switched off shows no estimate, so it says only that nothing is saved; the limit stands above the tick to agree.
+    await go('cycle'); check('cycle, off: it says nothing is saved', /Period tracking is off\. Nothing about your cycle is saved/.test(await body('cycle')));
+    await p.click('[data-cyexplore]'); await p.waitForSelector('#cyAgree', { state: 'attached' }); check('cycle: its limit stands above the tick to agree', await p.evaluate(() => { const b = document.querySelector('#cycle .cy-banner'), t = document.querySelector('#cyAgree'); return !!b?.checkVisibility() && /not medical advice\. Don't use them for contraception/.test(b.textContent) && !!t && !!(b.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING); }));
+    for (const [id, re] of [['fitage', /cannot measure your biological age/], ['hearing', /not a hearing test/], ['senses', /not an eye or hearing test/], ['bloods', /General guidance, not a diagnosis/], ['family', /never counted as yours/]]) { await go(id); check(`${id}: its limit is still said`, re.test(await body(id))); }
     await go('sleep'); check('Sleep: three nights, the rest one tap away', (await p.$$eval('#slList [data-slday]', x => x.filter(e => e.checkVisibility()).length)) === 3);
     await p.click('#slList > ul :is([data-sledit], [data-sladd])'); await wait(300); check('Sleep: Add or Change opens the form in one tap', await p.isVisible('#slEntry'));
   });

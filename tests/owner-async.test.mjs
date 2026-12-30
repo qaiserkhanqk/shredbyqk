@@ -218,7 +218,7 @@ ok('app.js: push sign-up after joining a coach uses the pinned client', /enableP
 /* ---------- 9. Skin, scalp, hair and rehab imaging stay on the phone ---------- */
 { const files = fs.readdirSync(new URL('../js/', import.meta.url)).filter(f => /^(skin|hair|scalp|rehab-imag|beauty|bodyscan|bioscan)/.test(f) && f.endsWith('.js'));
   const beauty = fs.readdirSync(new URL('../js/beauty/', import.meta.url)).filter(f => f.endsWith('.js')).map(f => 'beauty/' + f);
-  const net = [...files, ...beauty].filter(f => /\bfetch\(|XMLHttpRequest|sendBeacon|\.req\(|\.upsert\(|submitJob|uploadResumable/.test(src(f)));
+  const net = [...files, ...beauty].filter(f => /\bfetch\(|XMLHttpRequest|sendBeacon|\.req\(|\.upsert\(|submitJob|uploadResumable/.test(src(f).replaceAll("fetch('data/skin-products.json')", ''))); // 30 Dec 2026: this one read of the app's own product list; it sends nothing
   ok(`skin, scalp, hair, body and imaging records have no upload path of their own (${files.length + beauty.length} files)`, net.length === 0, net.join(', ')); }
 
 console.log(`\n${pass} passed, ${fail} failed`);

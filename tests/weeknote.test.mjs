@@ -74,5 +74,6 @@ const log = [{ at: NOW - 3600e3, meal: 'Lunch', kcal: 700, protein: 30, ref: { t
   check('after the check-in the coach still sees the note on it', wk2.checkin.last.kind === 'unusual' && wk2.checkin.last.note.labels.join() === 'Sick' && wk2.checkin.last.note.text === 'flu', wk2.checkin.last);
 }
 
+check('Period week: for a woman, never in pregnancy, kept after a birth', [null, 'pregnant', 'unclear', 'breastfeeding', 'recovery'].map(x => +W.reasonsFor({ sex: 'female' }, x).some(r => r.id === 'period')).join('') === '10011' && !W.reasonsFor({ sex: 'male' }).some(r => r.id === 'period'));
 console.log(fails ? `\n${fails} failed` : '\nall week-note checks pass');
 process.exit(fails ? 1 : 0);

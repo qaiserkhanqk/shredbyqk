@@ -54,6 +54,11 @@ console.log(`todaycard: all pass (${n})`);
 }
 console.log(`todaycard completion: ok`);
 // What counted, what remains, when next (UX & retention brief, onboarding, 17 Dec 2026). Synthetic data only.
+// 29 Dec 2026, found on screen (tests/prehab-ui.cjs): a rehab session stopped and checked in was praised as done.
+{ const stopped = { kind: 'done', eyebrow: 'Session stopped', title: 'Rest today', sub: 'See you tomorrow.' };
+  for (const x of [{ hour: 15, weighDue: true }, { hour: 9 }, { hour: 22 }, { hour: 15, mealsToday: 3, feelAnswered: true }]) { const c = pick({ step: stopped, ...x });
+    eq([c.eyebrow, c.line, c.done || '', /done/i.test(c.why)].join('|'), 'Session stopped|Rest today. See you tomorrow.||false', `stopped rehab: rest, never praise (${x.hour}:00)`); }
+  eq(!!pick({ step: stopped, hour: 15, trainedToday: true }).done, true, 'a workout finished the same day still shows as done'); }
 eq(doneLine({ done: 1, goal: 3, next: 'Wednesday' }), "Today's session is saved. That's 1 of 3 this week. Wednesday is your next planned session.", 'counted, remaining, next');
 eq(doneLine({ done: 3, goal: 3 }), "Today's session is saved. That's 3 of 3 this week. Your planned sessions for the week are done.", 'week complete');
 eq(doneLine({ done: 4, goal: 3 }), "Today's session is saved. That's 3 of 3 this week. Your planned sessions for the week are done.", 'an extra session never shows "4 of 3"');

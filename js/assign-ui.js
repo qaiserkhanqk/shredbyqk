@@ -45,7 +45,7 @@ export function render() {
 async function accept() {
   const a = pending, pinned = pendingPin; if (!a) return;
   if (pinned && !pinned.live()) { pending = pendingPin = null; render(); return; } // drawn for another session
-  ctx.start(a.id, a.own);
+  if (ctx.start(a.id, a.own) === false) return; // not started (js/race-gate.js): the card stays, and the coach is not told it was
   ctx.S.coachProgram = { id: a.id, at: a.at, accepted: true }; ctx.persist();
   pending = null; render();
   const cloud = ctx.cloud?.();

@@ -14,6 +14,8 @@ export const PROTO_FLAGS = {
   // What it is: practice only. The recordings have no norms, so it gives no score, comparison or referral
   // (docs/validation/hearing-plan.md), and it is never a clinical hearing test. It opens only when no urgent eye or
   // ear answer is open and the sudden-hearing question has an explicit No (js/senses.js listeningGate).
+  // js/urdu-pause.js: Urdu screens, the Urdu coaching voice and the language choices. OFF since 30 Dec 2026 (QK: "Yes, pause Urdu").
+  urduScreens: { default: false, label: 'Urdu screens (paused)', desc: 'Shows the Urdu button and language choices again. The Urdu has not been read by a native reader yet.' },
   listeningPractice: { default: true, /* 20 Dec 2026: QK "Turn on everything" */ label: 'Listening practice (practice only, not a hearing test)', desc: 'Adds a 4-minute digits-in-noise practice on the Eye and ear symptoms page. Needs headphones. It cannot check hearing and shows no score.' },
   scalpScanner: { default: true, label: 'Scalp scanner: guided hair and scalp photos (prototype)', desc: 'Guided photos of your crown, parting, hairline and temples, taken the same way each time, with a slider to compare months. Photos stay on this phone. Its numbers are photo estimates for your own tracking, not a medical reading.' },
   libraryGaps: { default: true, label: 'Extra exercises: pullover, glute-ham raise and more (prototype)', desc: 'Adds 10 common gym exercises the library was missing, with voice guidance. Off until the coaching text is reviewed.' },

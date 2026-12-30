@@ -19,7 +19,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     await p.goto('https://shred.local/'); await finishSignUp(p);
     await p.evaluate(() => { const S = window.__shred.S; S.profile.age = 30; S.profile.ageBand = '18+'; S.profile.healthFlags = []; });
     await p.click('.tabs [data-tab=longevity]'); await p.waitForTimeout(300);
-    await p.click('#longevity [data-go="skin"]'); await p.waitForTimeout(400);
+    await p.click('#longevity [data-go="skin"]'); await p.waitForSelector('#srStart', { state: 'visible', timeout: 15000 }).catch(() => {}); await p.waitForTimeout(400);
     check('Skin page: default routine with "Make it yours"', await p.isVisible('#srStart') && /Today's routine/.test(await p.textContent('#skRoutine')));
     await p.click('#srStart'); await p.waitForTimeout(400);
     check('routine screen opens on the questions, back goes to Skin', await p.isVisible('#srQs [data-srq]') && (await p.getAttribute('#skinroutine .back', 'data-back')) === 'skin');
@@ -42,10 +42,12 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     check('no evidence labels; one footer; doctor fold closed', !/evidence/i.test(txt) && /Cosmetic guidance, not a diagnosis\./.test(await p.textContent('#srFooter')) && await p.evaluate(() => document.querySelector('#srDoctorFold').tagName === 'DETAILS' && !document.querySelector('#srDoctorFold').open));
 
     // Clash checker with the user's own products
-    await p.fill('#srName', 'Night serum'); await p.selectOption('#srWhen', 'pm'); await p.fill('#srText', 'Aqua, Retinol, Niacinamide'); await p.click('#srAdd'); await p.waitForTimeout(150);
-    await p.click('#srAddBox summary'); await p.fill('#srName', 'Peel toner'); await p.selectOption('#srWhen', 'pm'); await p.fill('#srText', 'glycolic acid 7%'); await p.click('#srAdd'); await p.waitForTimeout(150);
+// 29 Dec 2026: deliberate change. One way to add by hand: name, what it is, ingredients. The app works out morning or evening.
+    const addOwn = async (name, text) => { await p.click('#srMine [data-sr=byhand]'); await p.waitForSelector('#spName'); await p.fill('#spName', name); await p.click('[data-sp=kind][data-k=serum]'); await p.fill('#spText', text); await p.click('[data-sp=save]'); await p.waitForTimeout(200); await p.click('[data-sp=close]'); await p.waitForTimeout(150); };
+    await addOwn('Night serum', 'Aqua, Retinol, Niacinamide'); await addOwn('Peel toner', 'glycolic acid 7%');
     const cl = await p.textContent('#srClash');
-    check('a clash that is only a "Change" stays under More, not on the first screen', !(await p.$('#srPlan [data-srstop]')));
+    // 29 Dec 2026: deliberate change (was: a "Change" stays under More). Clash warnings are always open on the page.
+    check('a clash is on the first screen, marked Change, not Stop', /Change: Night serum \+ Peel toner/.test(await p.textContent('#srPlan [data-srwarn]')) && !(await p.$('#srPlan [data-srstop]')));
     check('clash: retinol + glycolic acid on the same evening, and no sunscreen', /Change: Night serum \+ Peel toner/.test(cl) && /acid on other nights/.test(cl) && /add a broad-spectrum SPF 30\+/.test(cl), cl);
     check('detected actives shown per product', /retinol, niacinamide/.test(await p.textContent('[data-prod]')));
 
@@ -69,17 +71,18 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     await p.waitForSelector('#skSummary:not([hidden])', { timeout: 5000 }).catch(() => {});
     const sum = await p.textContent('#skSummary').catch(() => '');
     check('Skin page: "Your skin, in short" with what we see, may be contributing, try for 4 weeks, re-check and dermatologist fold', /Your skin, in short/.test(sum) && /What we see/.test(sum) && /Visible shine/.test(sum) && /What may be contributing/.test(sum) && /Try for 4 weeks/.test(sum) && /Sunscreen every morning/.test(sum) && /Next photo|Time for a new one/.test(await p.textContent('#sksRecheck')) && !!(await p.$('#sksDoctor')) && /not a diagnosis/.test(await p.textContent('#sksFooter')), sum.slice(0, 300));
+    check('the summary is one tap away, and when to see a dermatologist is outside it', await p.evaluate(() => { const d = document.querySelector('#sksFold'); return !d.open && !d.querySelector('#sksDoctor') && document.querySelector('#sksDoctor > summary').checkVisibility(); })); // 30 Dec 2026: the Skin front is kept to the scan, routine and history
     check('summary: names no medicine and no condition', !/benzoyl|adapalene|azelaic|acne|rosacea|eczema|melasma/i.test(sum), (sum.match(/benzoyl|adapalene|azelaic|acne|rosacea|eczema|melasma/i) || [])[0]);
     check('with a summary, today\'s focus sits behind one fold', await p.evaluate(() => { const d = document.querySelector('#skFocusFold'); return !d || !d.open; }));
     const offer = await p.textContent('#srAdjustOffer').catch(() => '');
     check('loop: an offer on the Skin page, nothing added yet', /Your last 2 checks showed shine on your T-zone/.test(offer) && /Try salicylic acid/.test(offer) && await p.isVisible('[data-srofferyes]') && await p.isVisible('[data-srofferno]') && (await p.evaluate(() => window.__shred.S.beauty.skin.routine.adjust.length)) === 0, offer);
     await p.click('[data-srofferyes]'); await p.waitForTimeout(300);
     const line = await p.textContent('#srAdjust').catch(() => '');
-    check('loop: after "Try it", one line with Undo', /Added: salicylic acid on your T-zone/.test(line) && await p.isVisible('[data-srundo]') && !(await p.$('#srAdjustOffer')), line);
+    check('loop: after "Try it", one line with Undo', /Added: salicylic acid on your T-zone/.test(line) && await p.isVisible('#srAdjust [data-srundo]') && !(await p.$('#srAdjustOffer')), line);
     await p.click('#srOpen'); await p.waitForTimeout(400);
     check('loop: salicylic acid on the T-zone now in the evening routine', /Salicylic acid.*on your T-zone/.test(await p.textContent('#srPm')));
     await p.click('#skinroutine > .back'); await p.waitForTimeout(300);
-    await p.click('[data-srundo]'); await p.waitForTimeout(300);
+    await p.click('#srAdjust [data-srundo]'); await p.waitForTimeout(300);
     check('Undo: line gone, adjustment marked undone', !(await p.$('#srAdjust')) && (await p.evaluate(() => window.__shred.S.beauty.skin.routine.adjust.every(a => a.undone))));
     await p.click('#srOpen'); await p.waitForTimeout(300); await p.click('#skinroutine > .back'); await p.waitForTimeout(300);
     check('Undo holds: not added straight back', (await p.evaluate(() => window.__shred.S.beauty.skin.routine.adjust.length)) === 1);

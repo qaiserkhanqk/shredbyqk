@@ -170,7 +170,7 @@ export const GLUE = {
     } },
   stopProgram: { file: 'js/app.js', re: /function stopProgram\(\) \{ try \{ milestone\(S, 'exit'\); \} catch \{\} S\.program = null;/, where: 'js/app.js stopProgram (74e95c67 line ~4687)',
     run: (A, S, now) => { try { A.US.milestone(S, 'exit', now); } catch {} S.program = null; } },
-  leaveService: { file: 'js/app.js', re: /S\.serviceExit = \{ at: Date\.now\(\) \}/, where: 'js/app.js delete coach account (74e95c67 line ~3723)',
+  leaveService: { file: 'js/app.js', re: /S\.serviceExit = \{ at: Date\.now\(\)(, uid: gone)? \}/ /* 29 Dec 2026: the exit also names the deleted account */, where: 'js/app.js delete coach account (74e95c67 line ~3723)',
     run: (S, now) => { S.cloud = {}; S.serviceExit = { at: now }; } },
 };
 // Mirrors of the follow-up helpers' new handlers (branches of 19 Dec 2026), so the merged candidate is measured without
@@ -405,7 +405,11 @@ export const PROBES = {
       t = trainDays(A, S, t, 21, sc.seed + r);
       ctx.clock(t); A.MB.afterGoal(S, 'finish', t); try { A.BR?.goalChoice?.(S, 'finish', t); } catch {}
       const gap = 20 + Math.floor(R(sc.seed, 10 + r) * 50);
-      judge('graduated', t + Math.floor(gap / 2) * DAY);
+      // 28 Dec 2026 (audit, part 2): a finish is a graduation only with goal evidence, and this habit goal needs four full
+      // weeks while each round trains three. Builds with that rule ('membership-ended' came with it) are judged by the
+      // goal record; older builds by the original truth, unchanged.
+      const strict = (A.US.REPORT_STATES || []).includes('membership-ended'), reached = !strict || A.GR.goalStatuses(S, { now: t, tz: TZ })[0]?.state === 'achieved';
+      judge(reached ? 'graduated' : 'programme-stopped', t + Math.floor(gap / 2) * DAY);
       t += gap * DAY; ctx.clock(t);
       // "Try something new" opens goal setting (js/barrier.js goalChoice 'new' → go: 'goal'); the person sets a new goal.
       if (explicitNew) { A.MB.afterGoal(S, 'new', t); try { A.BR?.goalChoice?.(S, 'new', t); } catch {} newGoal(A, S, t); }

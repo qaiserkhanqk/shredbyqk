@@ -10,7 +10,7 @@ const ROUTES13 = ['calm', 'cycle', 'fitage', 'vitals', 'bodycomp', 'gut', 'skin'
 // Every route: a hero, at most one action, an empty state with no number, and none of the banned words.
 for (const id of ROUTES13) {
   const c = G.routeCard(id, { profile: { age: 30 } }, NOW);
-  check(`${id}: card exists with a title and a note`, !!c && !!c.title && !!c.note, c);
+  check(`${id}: card exists with a title and a note`, !!c && !!c.title && (!!c.note || id === 'cycle'), c); // Cycle: its own orange line says it (29 Dec 2026)
   check(`${id}: empty profile shows no metric (no digits in the title)`, !/\d/.test(c.title), c.title);
   check(`${id}: one action at most, pointing at a classic control`, !c.act || (/^#/.test(c.act.sel) && !!c.act.label), c.act);
   check(`${id}: no banned or clinical words`, !/accurate|validated|diagnos(e|is)|treat|cure|unlock|elevate|revolutionis|game-changer|healthy/i.test(all(c)), all(c));
@@ -24,8 +24,8 @@ check('the thirteen routes (and hearing) have cards', ROUTES13.every(id => G.GAP
 
 // cycle: reads no record; no ovulation, fertility or pregnancy claim; missing/irregular stays unknown.
 { const c = G.routeCard('cycle', { cycle: { periods: [{ start: '2026-12-01' }] } }, NOW);
-  check('cycle: no ovulation / fertile / pregnancy claim', !/ovulat|fertil|pregnan(t|cy) (is|likely|chance)|due date|next period/i.test(all(c).replace(/No ovulation, fertility or pregnancy statements/, '')), all(c));
-  check('cycle: missing or irregular stays unknown', /unknown, never guessed/.test(c.note));
+  check('cycle: no ovulation / fertile / pregnancy claim', !/ovulat|fertil|pregnan(t|cy) (is|likely|chance)|due date|next period/i.test(all(c)), all(c));
+  const { BLANK_NOTE } = await import('../js/cycle/calendar.js'); check('cycle: no second line above the orange one, and a blank day is still "not logged"', c.note === '' && /not logged/.test(BLANK_NOTE));
   check('cycle: the card reads no cycle record', !/S\.cycle|periods/.test(readFileSync(new URL('../js/studio-gaps-data.js', import.meta.url), 'utf8').split('cycle() {')[1].split('},')[0])); }
 
 // fitage: insufficient input suppresses the estimate; hidden stays hidden; a valid test shows its date, not an age.

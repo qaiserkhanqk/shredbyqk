@@ -7,11 +7,13 @@ import * as E from './skin-entry.js';
 import * as V from './visit-summary.js';
 import * as G from './hygiene-guide.js';
 import * as X from './skin-escalation.js';
+import { urduOn } from './urdu-pause.js';
 
 let ctx = null, bound = false;
 // The guide language: the one she picked on this screen this visit, else the app's own language choice. Kept in
 // memory only, and dropped when the screen is set up for another person (23 Dec 2026, journey 11).
 let keptLang = null;
+let urdu = false; // the Urdu switch, read once at set-up, so reading a guide never touches device storage
 let ui = fresh();
 function fresh() { return { view: 'home', area: 'skin', picked: [], answers: {}, note: '', err: '', saved: null, picks: {}, images: {}, summary: null, lang: keptLang || (ctx?.S?.food?.lang === 'ur' ? 'ur' : 'en'), topic: null, compare: null }; }
 const $ = q => document.querySelector(q);
@@ -21,7 +23,7 @@ const st = () => (ctx.S.skinHair ||= {});
 const back = '<button type="button" class="ghost" data-sh="home">Back</button>';
 
 export function initSkinEntry(c) {
-  ctx = c; keptLang = null; ui = fresh();
+  ctx = c; keptLang = null; ui = fresh(); urdu = urduOn();
   const root = $('#shRoot'); if (!root || bound) return;
   bound = true;
   root.addEventListener('click', onClick); root.addEventListener('change', onChange); root.addEventListener('input', onInput);
@@ -118,7 +120,7 @@ function help() {
 function guides() {
   const ur = ui.lang === 'ur';
   return `<div class="card stack" id="shGuides"><b${ur ? ' lang="ur" dir="rtl"' : ''}>${esc(ur ? G.SCREEN_TITLE_UR : G.SCREEN_TITLE)}</b>
-      <div class="chips-wrap" role="group" aria-label="Language"><button type="button" class="mchip${ur ? '' : ' on'}" aria-pressed="${!ur}" data-shlang="en">English</button><button type="button" class="mchip${ur ? ' on' : ''}" aria-pressed="${ur}" data-shlang="ur" lang="ur">اردو</button></div>
+      ${urdu ? `<div class="chips-wrap" role="group" aria-label="Language"><button type="button" class="mchip${ur ? '' : ' on'}" aria-pressed="${!ur}" data-shlang="en">English</button><button type="button" class="mchip${ur ? ' on' : ''}" aria-pressed="${ur}" data-shlang="ur" lang="ur">اردو</button></div>` : ''}
       <div class="stack" style="gap:6px" id="shTopics">${G.menu({ lang: ui.lang }).map(t => `<button type="button" class="ghost" data-shtopic="${t.id}" aria-pressed="${ui.topic === t.id}"${ur ? ' lang="ur" dir="rtl"' : ''}>${esc(t.title)}</button>`).join('')}</div>
       ${back}</div>
     ${ui.topic ? `<div id="shTopic">${G.render(ui.topic, { lang: ui.lang })}</div>` : ''}`;

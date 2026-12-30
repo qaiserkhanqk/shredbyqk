@@ -12,8 +12,8 @@
 // count more (half-life HALF_LIFE_DAYS), and because it is a fitted line rather than a running average it does not lag
 // behind a steady loss or gain. Intake days are weighted the same way, so both halves describe the same weeks.
 //
-// Quality gate (unknown stays unknown, never a guess): only days with food logged and NOT marked "I didn't log
-// everything" (S.food.incomplete[day] true) count; at least MIN_DAYS such days in the window; at least MIN_WEIGHINS
+// Quality gate (unknown stays unknown, never a guess): only FULL days count, by the one rule in js/fooddays.js (food
+// logged, not marked "I didn't log everything", and enough to look like a whole day; the week grid reads the same rule); at least MIN_DAYS such days in the window; at least MIN_WEIGHINS
 // weigh-ins spanning MIN_SPAN_DAYS days or more. Otherwise { known: false, reason }.
 //
 // Thin data: the log-based figure is blended with the formula estimate (Mifflin-St Jeor × activity, js/nutrition.js
@@ -36,7 +36,12 @@
 //   4. HONEST NAME. With food left out of the log the figure is lower than the real burn by about what is left out
 //      (20% left out → roughly 400 kcal). So it is described as "your burn as your log shows it". It is the right
 //      figure for setting a target in the same logged calories; it is not a measurement of metabolism.
-import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
+import { eatenEntries, classifyDay, marked, STATUS } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11) and the one rule for a full day
+// 29 Dec 2026: a breakfast-only day nobody marked used to count as a full day, so the burn read too low (one such day in
+// six: about 270 kcal). Now it does not. On a phone that already has a food log the figure moves from the old one to the
+// new one a little each day over EASE_DAYS [J], so it never jumps; `settled` is where it is going.
+export const EASE_DAYS = 28;
+const HIGH_TARGET = 8000; // above any target the app sets; only saves work, never decides a day on its own
 const DAY = 864e5;
 export const KCAL_PER_KG = 7700; // approximation: energy in 1 kg of body fat tissue (see above)
 export const WINDOW_DAYS = 28, MIN_WINDOW_DAYS = 14, MIN_DAYS = 10, MIN_WEIGHINS = 3, MIN_SPAN_DAYS = 10;
@@ -75,15 +80,21 @@ const PLAUSIBLE = [900, 6000];
 const r10 = v => Math.round(v / 10) * 10;
 const dayKeyOf = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 
-/** Days with food logged and not marked incomplete, in [from, to): [{ key, at (noon), kcal }]. */
-export function completeDays(log = [], incomplete = {}, from, to) {
+/**
+ * The full days in [from, to): [{ key, at (noon), kcal }]. targetFor(key): that day's calorie target, the one the week
+ * grid judges it by. everyDay: the older rule (any unmarked day with food), only for easing from it (EASE_DAYS).
+ */
+export function completeDays(log = [], incomplete = {}, from, to, { targetFor = null, everyDay = false } = {}) {
   const by = new Map();
   for (const e of eatenEntries(log, to)) {
     if (e.at < from || e.at >= to) continue;
-    const k = dayKeyOf(e.at); by.set(k, (by.get(k) || 0) + (e.kcal ?? NaN)); // a food without calories: the day's total is unknown, so it is not a complete day
+    const k = dayKeyOf(e.at); by.has(k) ? by.get(k).push(e) : by.set(k, [e]);
   }
-  return [...by.entries()].filter(([k, kcal]) => !(incomplete || {})[k] && kcal > 0)
-    .map(([key, kcal]) => ({ key, at: Date.parse(key + 'T12:00'), kcal })).sort((a, b) => a.at - b.at);
+  // A day that is full even against a very high target is full against any: only the unclear days need their own target worked out.
+  const read = (key, list) => { const m = marked(incomplete, key), top = classifyDay(list, { marked: m, target: HIGH_TARGET }); return everyDay || !targetFor || top.status !== STATUS.UNCERTAIN || top.unknownNumbers ? (everyDay || targetFor ? top : classifyDay(list, { marked: m })) : classifyDay(list, { marked: m, target: targetFor(key) ?? null }); };
+  return [...by.entries()].map(([key, list]) => ({ key, ...read(key, list) }))
+    .filter(d => d.kcal > 0 && (everyDay ? d.status !== STATUS.PARTIAL && !d.unknownNumbers : d.status === STATUS.COMPLETE)) // a food without calories: the day's total is unknown, so it is not a full day
+    .map(({ key, kcal }) => ({ key, at: Date.parse(key + 'T12:00'), kcal })).sort((a, b) => a.at - b.at);
 }
 
 // 95th percentile of Student's t over the normal's 1.645, by degrees of freedom (table values).
@@ -136,9 +147,9 @@ export function weekBalancedIntake(days, ref, { balance = true, halfLife = HALF_
 }
 
 // One window ending at `end` (a midnight): the log-and-trend figure with its uncertainty, or { reason }.
-function block({ log, incomplete, weights, end, upto, win, T, long = false }) {
+function block({ log, incomplete, weights, end, upto, win, T, how, long = false }) {
   let from = end - win * DAY;
-  let days = completeDays(log, incomplete, from, end);
+  let days = completeDays(log, incomplete, from, end, how);
   // A run of GAP_DAYS or more unlogged days (after the first logged day) cuts the window: only what follows counts.
   if (T.gap && days.length) {
     let prev = Date.parse(days[0].key + 'T00:00'), cut = null;
@@ -176,30 +187,40 @@ function block({ log, incomplete, weights, end, upto, win, T, long = false }) {
 
 /**
  * The person's daily energy expenditure, as their log and weight trend show it.
- * o: { log, incomplete, weights, formulaTdee, now, windowDays }  (tune: back-test only, tools/energy-backtest.mjs)
+ * o: { log, incomplete, weights, formulaTdee, now, windowDays, targetFor (completeDays), fullDayFrom (ms: the day this
+ *      phone began to count full days only; the figure eases from there) }  (tune: back-test only, tools/energy-backtest.mjs)
  * Returns { known: true, kcal, band: [lo, hi], fromLog, formula, weightOnLog, intake, perWeek, trendKg, days, weighIns, spanDays, windowDays,
  *           weeksUsed, missingShare, lowDays, basis: 'as-logged' }
  * or { known: false, reason: 'days'|'recent'|'weighins'|'span'|'implausible'|'unsure', days, weighIns }.
  */
-export function estimateExpenditure({ log = [], incomplete = {}, weights = [], formulaTdee = null, now = Date.now(), windowDays = WINDOW_DAYS, tune = null } = {}) {
+export function estimateExpenditure(o = {}) {
+  const { fullDayFrom = null, formulaTdee = null, now = Date.now() } = o, next = estimate(o), left = +fullDayFrom > 0 ? 1 - (now - fullDayFrom) / (EASE_DAYS * DAY) : 0;
+  if (!(left > 0)) return next;
+  const was = estimate({ ...o, everyDay: true }); if (!was.known) return next;
+  const a = Math.min(1, left), f = +formulaTdee > 0 ? +formulaTdee : null, to = next.known ? next : { ...was, days: next.days, kcal: f ?? was.kcal, band: f ? was.band.map(v => v - was.kcal + f) : was.band }; // too few full days: back to the formula, which is what an unknown burn uses
+  const mix = (x, y) => r10(x * a + y * (1 - a));
+  return { ...to, kcal: mix(was.kcal, to.kcal), band: [mix(was.band[0], to.band[0]), mix(was.band[1], to.band[1])], settled: r10(to.kcal) };
+}
+function estimate({ log = [], incomplete = {}, weights = [], formulaTdee = null, now = Date.now(), windowDays = WINDOW_DAYS, tune = null, targetFor = null, everyDay = false } = {}) {
+  const how = { targetFor, everyDay };
   const T = { logSd: LOG_SD_PCT, missSd: MISSING_SD_PCT, priorSd: Math.hypot(PRIOR_SD_PCT, UNLOGGED_SD_PCT), drift: DRIFT_SD_PER_DAY, long: LONG_WINDOWS, balance: true, recent: 'ours', gap: true, tWiden: true, ...(tune || {}) };
   T_ON = T.tWiden !== false;
   const today = Date.parse(dayKeyOf(now) + 'T00:00'); // up to yesterday: today isn't finished
   const win = Math.max(MIN_WINDOW_DAYS, Math.min(WINDOW_DAYS, +windowDays || WINDOW_DAYS));
-  let b0 = block({ log, incomplete, weights, end: today, upto: now, win, T });
+  let b0 = block({ log, incomplete, weights, end: today, upto: now, win, T, how });
   const base = { known: false, days: b0.days, weighIns: b0.weighIns };
   if (b0.reason) return { ...base, reason: b0.reason };
   { const recent = eatenEntries(log, now).filter(e => e.at >= now - 14 * DAY && e.kcal != null), all = recent.reduce((a, e) => a + +e.kcal, 0);
     const unsure = recent.filter(e => e.askPortion).reduce((a, e) => a + +e.kcal, 0);
     if (all > 0 && unsure / all >= UNSURE_SHARE) return { ...base, reason: 'unsure', unsureShare: Math.round(unsure / all * 100) / 100 }; }
   if (T.recent) { // the last fortnight must itself be logged well enough (back-test fix 3)
-    const last7 = completeDays(log, incomplete, today - 7 * DAY, today).length, last14 = completeDays(log, incomplete, today - 14 * DAY, today).length;
+    const last7 = completeDays(log, incomplete, today - 7 * DAY, today, how).length, last14 = completeDays(log, incomplete, today - 14 * DAY, today, how).length;
     if ((T.recent === 'mf' && 7 - last7 > MAX_MISSING_7) || last14 < MIN_RECENT_14) return { ...base, reason: 'recent', days: last14 };
   }
   const ok = b => !b.reason && b.fromLog >= PLAUSIBLE[0] && b.fromLog <= PLAUSIBLE[1];
   if (!ok(b0)) return { ...base, reason: 'implausible' };
   // Longer memory (back-test fix 1): take the window with the smallest expected error.
-  if (win === WINDOW_DAYS) for (const W of T.long || []) { const b = block({ log, incomplete, weights, end: today, upto: now, win: W, T, long: true }); if (ok(b) && b.varRand < b0.varRand) b0 = b; }
+  if (win === WINDOW_DAYS) for (const W of T.long || []) { const b = block({ log, incomplete, weights, end: today, upto: now, win: W, T, how, long: true }); if (ok(b) && b.varRand < b0.varRand) b0 = b; }
 
   // Bayesian shrinkage toward the formula: precision-weighted mean of two normal estimates.
   let kcal = b0.fromLog, sd = b0.se, weightOnLog = 1;

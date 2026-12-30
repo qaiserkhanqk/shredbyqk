@@ -19,22 +19,23 @@ export function lastKg(sets, id) {
 
 /**
  * Plan rows for a list of exercise ids.
- * @param o { lib, sets, unit, light, schemeFor(id) }
+ * @param o { lib, sets, unit, light, schemeFor(id), beginner: a flag or (id) => flag }
  * @returns [{ id, name, rx, prevKg, delta, change: 'up'|'down'|'same'|'reps'|'new'|'light'|'none', line, why }]
  */
 export function planRows(ids, o) {
-  const { lib, sets, unit = 'kg', light = false, schemeFor = () => undefined, micro = false, pct = null, week = null, youth = false, beginner = false, easeFor = () => false } = o;
+  const { lib, sets, unit = 'kg', light = false, schemeFor = () => undefined, micro = false, pct = null, week = null, youth = false, beginner = false, easeFor = () => false, waveFor = () => ({}) } = o;
   return ids.map(id => {
     const item = lib[id]; if (!item) return null;
     const cls = liftClass(item), sc = schemeFor(id);
     if (!cls) return { id, name: item.name, change: 'none' };
-    const rx = nextFor(item, sets, { unit, light, scheme: sc, micro, pct, week, youth, beginner, ease: easeFor(id) }), prevKg = lastKg(sets, id);
+    const rx = nextFor(item, sets, { unit, light, scheme: sc, micro, pct, week, youth, beginner: typeof beginner === 'function' ? beginner(id) : beginner, ease: easeFor(id), ...waveFor(id) }), prevKg = lastKg(sets, id);
     if (!rx) {
       const target = sc ? `${sc.sets} × ${sc.lo === sc.hi ? sc.lo : sc.lo + '–' + sc.hi}` : '3 × 8';
       return { id, name: item.name, change: 'new', line: `${target} · pick weight`, why: 'First time: choose a weight you can do with good form. The app takes it from there.' };
     }
     const delta = prevKg ? rx.kg - prevKg : 0;
-    const change = rx.action === 'light' ? 'light' : delta > 0.01 ? 'up' : delta < -0.01 ? 'down' : rx.action === 'reps' ? 'reps' : 'same';
+    // Planned from a typed set and never lifted: there is no earlier weight for it to be the same as (29 Dec 2026).
+    const change = !prevKg && rx.action === 'pct' ? 'new' : rx.action === 'light' ? 'light' : delta > 0.01 ? 'up' : delta < -0.01 ? 'down' : rx.action === 'reps' ? 'reps' : 'same';
     const d = Math.abs(toUnit(delta, unit)), dTxt = `${Math.round(d * 4) / 4} ${unit}`;
     const tag = { up: `▲ ${dTxt}`, down: `▼ ${dTxt}`, reps: '+ reps', same: 'same weight', light: 'light week' }[change];
     return { id, name: item.name, rx, prevKg, delta, change, tag, line: `${rx.sets} × ${rx.reps} · ${fmtW(rx.kg, unit)}`, why: rx.why };
@@ -45,8 +46,8 @@ export function planRows(ids, o) {
 export function summary(rows, { deload = false } = {}) {
   const n = k => rows.filter(r => r.change === k).length, parts = [];
   if (rows.some(r => r.change === 'light')) return deload || rows.some(r => /^Deload week/.test(r.why || ''))
-    ? `Deload week, the last week of the month: fewer sets${rows.some(r => /^Deload week/.test(r.why || '')) ? ', main lifts at about 75% of your estimated max' : ', same weights'}. Recover and come back stronger.`
-    : 'Light week: same weights, fewer sets. Recover and come back stronger.';
+    ? `Deload week, the last week of the month: fewer sets${rows.some(r => /^Deload week/.test(r.why || '')) ? ', main lifts at about 75% of your estimated max' : rows.some(r => /^Easy week/.test(r.why || '')) ? ', lighter main lifts' : ', same weights'}. Recover and come back stronger.`
+    : rows.some(r => /^Easy week/.test(r.why || '')) ? 'Light week: lighter main lifts, fewer sets. Recover and come back stronger.' : 'Light week: same weights, fewer sets. Recover and come back stronger.';
   const pc = rows.find(r => r.rx?.action === 'pct'), pre = pc ? `${pc.why.replace(/ \(.*$/, '').replace(/\.$/, '')} on the main lifts. ` : '';
   const up = n('up'), reps = n('reps'), same = n('same'), down = n('down');
   if (up) parts.push(`${up} lift${up > 1 ? 's go' : ' goes'} up`);

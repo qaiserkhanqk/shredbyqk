@@ -83,14 +83,16 @@ export function answerPeriodCheckIn(s, today, date, { at = new Date().toISOStrin
 }
 
 const isPregnant = s => !!(s.situation?.pregnant || s.pregnancy);
-/** Dates she was marked pregnant: ended pregnancies she recorded, and times "Pregnant" was ticked as a situation. */
+/** Dates she was marked pregnant: ended pregnancies she recorded, the one that is on now (open-ended), and times "Pregnant" was ticked as a situation. */
 export function pregnantSpans(s) {
   const out = (s.pregnancies || []).filter(p => p.endDate).map(p => ({ from: p.lmp || (p.dueDate ? addDays(p.dueDate, -280) : p.endDate), to: p.endDate }));
+  const cur = s.pregnancy, first = cur && (cur.lmp || (cur.dueDate ? addDays(cur.dueDate, -280) : null)); if (first) out.push({ from: first, to: '9999-12-31' });
   let on = null;
   for (const e of [...(s.situationLog || [])].filter(e => e.key === 'pregnant').sort((a, b) => a.at.localeCompare(b.at))) {
     const d = e.at.slice(0, 10);
     if (e.on && !on) on = d; else if (!e.on && on) { out.push({ from: addDays(on, -1), to: addDays(d, 1) }); on = null; }
   }
+  if (on && isPregnant(s)) out.push({ from: addDays(on, -1), to: '9999-12-31' });
   return out;
 }
 

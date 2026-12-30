@@ -15,6 +15,9 @@ import { BODY_HARDER } from './bodybuild.js';
 
 const LOADED = ['Barbell', 'EZ bar', 'Dumbbells', 'Dumbbell', 'Machine', 'Cable', 'Kettlebell', 'Kettlebells', 'Plate', 'Sandbag', 'Sled', 'Medicine ball'];
 const NOT_LOW = ['Pull-up bar', 'Dip bars', 'Ab wheel', 'Rower', 'SkiErg', 'Treadmill', 'Exercise bike', 'Court', 'Hammer', 'Other'];
+// McGill's curl-up and bird dog: few reps on purpose, each held for 8 to 10 s. Never 12-20 quick ones, never near failure,
+// and no extra reps each week. (29 Dec 2026: the rule for glute bridges had turned 6 slow holds into 12.)
+export const HELD_REPS = Object.freeze(['mcgillCurlUp', 'birdDog']);
 // Hard at low reps on purpose, or not a rep-count exercise at all.
 const HARD = /nordic|pull.?up|chin.?up|\bdips?\b|pistol|handstand|muscle.?up|copenhagen|\biso|isometric|jump|bound|hop|throw|slam|sprint|plank|hold|rollout|dragon|lever|planche|archer|one.?arm push|clap|plyo/i;
 // Bodyweight but still demanding: a moderate range, not 12-20.
@@ -28,6 +31,7 @@ export function lowLoad(x) {
   if (!x) return null;
   const kind = x.kind || 'gym';
   if (kind !== 'gym') return null; // plyo, olympic, run, hyrox, stretch, cardio, pilates keep their own doses
+  if (HELD_REPS.includes(x.id)) return null;
   if (LOADED.includes(x.equipment) || NOT_LOW.includes(x.equipment)) return null;
   if (x.hold || ['hold', 'timer', 'intervals', 'stopwatch'].includes(x.coach)) return null;
   const words = `${x.id} ${x.name}`;

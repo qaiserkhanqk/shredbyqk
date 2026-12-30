@@ -38,7 +38,8 @@ export function dayWins(S = {}, { now = Date.now(), key, uid = 'local', tz, exNa
   // A better set than a comparable earlier one (same exercise; heavier, or more reps at the same weight). One a day.
   const todays = (S.sessions || []).filter(s => validSet(s, now) && keyOf(s.at, tz) === key).sort((a, b) => a.at - b.at);
   for (const s of todays) {
-    const b = newBests(S.sessions || [], s)[0];
+    // Compared with earlier days only: a second set beating today's first is not better than "last" time (30 Dec 2026).
+    const b = newBests((S.sessions || []).filter(x => x === s || keyOf(x.at, tz) !== key), s)[0];
     if (b) { add('best', `Better than your last comparable set: ${exName(s.ex)}`, `${b.label}, from your own log.`, { provenance: ['logged set'] }); break; }
   }
   if (ev.nutrition.met && !ev.nutrition.incomplete) add('nutrition', ev.nutrition.mode === 'targets' ? 'You ate to your plan today' : 'You logged your meals to plan',

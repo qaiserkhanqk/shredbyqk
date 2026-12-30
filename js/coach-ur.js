@@ -21,6 +21,13 @@ const RULES = [
   [/^Two more\. Stay controlled\.$/, () => 'دو اور۔ کنٹرول رکھیں۔'],
   [/^Let's go\. (\d+) exercises today\..*$/, m => `چلیں شروع کرتے ہیں۔ آج ${urNum(m[1])} ورزشیں ہیں۔`],
   [/^Workout done\..*$/, () => 'ورزش مکمل۔ شاباش! ہر سیٹ محفوظ ہو گیا۔'],
+  // The live run (js/hybrid-ui.js), 30 Dec 2026.
+  [/^Run started\.$/, () => 'دوڑ شروع۔'],
+  [/^Paused\.$/, () => 'دوڑ روک دی۔'],
+  [/^Auto-paused\.$/, () => 'دوڑ خود رک گئی۔'],
+  [/^Resumed\.$/, () => 'دوڑ جاری ہے۔'],
+  [/^(\d+) kilometres?\. That one took (\d+) minutes? (\d+) seconds?\.$/, m => `${urNum(m[1])} کلومیٹر۔ یہ والا ${urNum(m[2])} منٹ ${urNum(m[3])} سیکنڈ میں۔`],
+  [/^Run finished\. ([\d.]+) kilometres\.$/, m => `دوڑ مکمل۔ ${m[1]} کلومیٹر۔`],
   [/^Perfect set\..*$/, () => 'زبردست سیٹ! ہر ریپ صاف۔'],
 ];
 export function toUrdu(text) {

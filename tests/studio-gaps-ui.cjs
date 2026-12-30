@@ -148,7 +148,7 @@ async function q0seedRehab(p) {
       await go(p, id, 600);
       const on = await screen(p);
       const r = await p.evaluate(([id, on]) => {
-        const box = document.querySelector(`#${on} > [data-st-health]`), h = box?.querySelector('[data-st=gap-hero]'); if (!h) return { id, on, hero: false, quiet: !!box?.querySelector('[data-st=gap-note]')?.textContent || (on === 'fitage' && /cannot measure your biological age/.test([...document.querySelectorAll('#fitage > p')].filter(e => e.checkVisibility()).map(e => e.textContent).join(' '))) };
+        const box = document.querySelector(`#${on} > [data-st-health]`), h = box?.querySelector('[data-st=gap-hero]'); if (!h) return { id, on, hero: false, quiet: !!box?.querySelector('[data-st=gap-note]')?.textContent || (on === 'cycle' && /not medical advice|Period tracking is off\./.test(document.querySelector('#cycleRoot')?.textContent || '')) || (on === 'fitage' && /cannot measure your biological age/.test([...document.querySelectorAll('#fitage > p')].filter(e => e.checkVisibility()).map(e => e.textContent).join(' '))) };
         const acts = [...h.querySelectorAll('[data-st=gap-act]')], a = acts[0], vis = a && !a.hidden && a.offsetParent !== null;
         const tgt = a && document.querySelector(a.dataset.stfocus);
         return { id, on, hero: true, acts: acts.length, vis: !!vis, tgt: !!tgt, tgtHidden: !!tgt && !!tgt.closest('[hidden]'), title: h.querySelector('[data-st=gap-title]')?.textContent, note: !!h.querySelector('[data-st=gap-note]')?.textContent };
@@ -219,7 +219,7 @@ async function q0seedRehab(p) {
     check('family: entries counted, no condition named, never the client\'s', /2 entries/.test(fam) && !/diabet|blood pressure|you have|your risk/i.test(fam.replace('is never counted as yours', '')), fam);
     check('family: the client\'s own record is unchanged', conds0 === await p.evaluate(() => JSON.stringify({ c: window.__shred.S.profile.conditions || null, h: window.__shred.S.profile.health || null })));
     await go(p, 'cycle', 600);
-    check('cycle: no ovulation, fertility or pregnancy claim on the Studio card', !/ovulat|fertile|fertility window|pregnan(t|cy) (is|likely|chance)/i.test((await txt(p, '#cycle > [data-st-health]')).replace(/No ovulation, fertility or pregnancy statements/i, '')), await txt(p, '#cycle > [data-st-health]'));
+    check('cycle: no ovulation, fertility or pregnancy claim on the Studio card', !/ovulat|fertile|fertility window|pregnan(t|cy) (is|likely|chance)/i.test(await txt(p, '#cycle > [data-st-health]')), await txt(p, '#cycle > [data-st-health]'));
     for (const id of ['hair', 'scalp']) check(`${id}: no density or count figure from a photo`, !/\d+\s*%|density (is|of)|hairs? per/i.test(await (async () => { await go(p, id, 500); return txt(p, `#${await screen(p)} > [data-st-health]`); })()));
     // 27 Dec 2026, deliberate (QK: way too crowded): with nothing answered only the card's safety line shows; the two lines come with the first answer.
     await go(p, 'senses', 500);
@@ -416,7 +416,7 @@ async function q0seedRehab(p) {
     if (ckBtn) { await q.click('.mind-seg [data-mindview=brain]'); await wait(q, 400); if (!(await q.$eval('#brain .st-brain-more', d => d.open))) await q.click('#brain .st-brain-more > summary'); await wait(q, 300); }
     if (ckBtn) { const a = await askOpen('#brain [data-askqk^="checkin:"]'); check('Ask Muhammad (check-in): asks before reading a private record', a.kind === 'checkin' && a.status === 'needs-permission', JSON.stringify(a)); await askBack(); }
     // Workout: a set logged (rest timer running), a weight typed, then Ask Muhammad about last time and back.
-    await q.evaluate(() => { const ids = (window.__shred.dayItems() || []).map(x => x[0]); window.__shred.openWorkLog(ids); }); await wait(q, 700);
+    await q.evaluate(() => { /* 29 Dec 2026: the day opens with McGill's Big 3 (no weight, no earlier set), so this opens the list without them */ const ids = (window.__shred.dayItems() || []).map(x => x[0]).filter(k => !['mcgillCurlUp', 'sidePlank', 'birdDog'].includes(k)); /* and the list now stays on the lift last ticked; an earlier check here ticked one with no earlier day, so that note is cleared */ if (window.__shred.S.wl) delete window.__shred.S.wl.onEx; window.__shred.openWorkLog(ids); }); await wait(q, 700);
     const exBtnSel = '#st-workout [data-askqk^="exercise:"]';
     const openMore = () => q.evaluate(() => { if (!document.querySelector('#st-workout [data-askqk]')) document.querySelector('#st-workout [data-st-barmore]')?.click(); }); // behind the dots since 27 Dec 2026
     await q.click('#st-workout [data-st-logset]').catch(() => {}); await wait(q, 900);

@@ -1,7 +1,7 @@
 // Today's run as a concrete changed session (js/run-offer.js), the rolling hybrid week (js/hybrid.js) and the
 // 3-hour gap note (js/running.js). Build 2, 23 Dec 2026.
 import assert from 'node:assert/strict';
-import { runOffer, changedSession, applyOffer, choose, choiceToday, OFFER } from '../js/run-offer.js';
+import { runOffer, changedSession, applyOffer, easyRuns, choose, choiceToday, OFFER } from '../js/run-offer.js';
 import * as H from '../js/hybrid.js';
 import * as R from '../js/running.js';
 
@@ -142,4 +142,9 @@ t('a hard or long run on a lifting day carries the 3-hour note; an easy run does
   for (const d of none.days) { const hasS = d.items.some(x => x.kind === 'strength'); for (const x of d.items.filter(y => y.kind === 'run')) assert.equal(!!x.gap, hasS && (x.band !== 'easy' || x.type === 'long')); }
 });
 
+// 29 Dec 2026, seen on the screen: "easy + strides" stayed in the weeks of someone whose running is kept easy. Strides are fast.
+{ const g = { active: ['pregnancy.safer'] }, st = { kind: 'run', key: 'k', type: 'easy', band: 'easy', title: '3 km easy + strides', km: 3 };
+  assert.equal(easyRuns([st], g)[0].title, 'Easy run, 3 km'); assert.equal(easyRuns([st], { active: [] })[0], st);
+  const o = runOffer({ guards: g }, [st]); assert.equal(o.reason, 'guard'); assert.equal(o.notes.length, 0); assert.equal(runOffer({ guards: { active: [] } }, [st]), null);
+  assert.equal(easyRuns([{ ...st, title: '3 km easy' }], g)[0].title, '3 km easy'); }
 console.log(`run-offer: ${n} tests passed`);

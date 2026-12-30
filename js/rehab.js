@@ -42,7 +42,7 @@ export const GENERAL_FLAGS = [
 const DVT = { q: 'Is your calf swollen, hot or tender, especially after surgery, a cast or a long journey?', level: 'emergency', why: 'This can be a blood clot (DVT).' };
 const PE = { q: 'Sudden breathlessness, chest pain or coughing up blood, especially since surgery or a spell of not moving much?', level: 'emergency', why: 'This can be a blood clot in the lung.' };
 // Osteoarthritis is only called that at 45 or over (NICE NG226). Younger: find the cause first. A diagnosis skips it.
-const OA_AGE = { q: 'Are you under 45?', level: 'assess', why: 'Under 45, knee or hip pain is less likely to be osteoarthritis, so a physio or doctor should find the cause first.' };
+const OA_AGE = { fact: true, q: 'Are you under 45?', level: 'assess', why: 'Under 45, knee or hip pain is less likely to be osteoarthritis, so a physio or doctor should find the cause first.' };
 // 2026-12-06 additions (comparison doc Part 1 gap #4). Every new item carries `src`, the published source it follows,
 // listed again in docs/rehab-red-flags.md for the design-history file. Wording and levels need physiotherapist sign-off.
 const AAA = { q: 'Sudden, severe back or belly pain that feels tearing or throbbing, especially if you are over 50, smoke, or have been told you have an aortic aneurysm?', level: 'emergency', why: 'This can be a problem with the main artery in the belly (aortic aneurysm).', src: 'NICE NG156 Abdominal aortic aneurysm (2020), 1.1; Finucane et al., JOSPT 2020 (IFOMPT red flags)' };
@@ -162,7 +162,7 @@ R.thoracic = [
 ];
 R.pelvis = [
   { q: 'Are you pregnant: any vaginal bleeding, fluid loss, regular tightenings, reduced baby movements, or severe one-sided pain?', level: 'emergency', why: 'Contact your maternity unit now.' },
-  { unchecked: true, q: 'Are you pregnant, or have you given birth in the last 12 months?', level: 'assess', why: 'Pelvic pain in and after pregnancy should be assessed by a pelvic health physiotherapist first. Your midwife or doctor can refer you.' },
+  { fact: true, unchecked: true, q: 'Are you pregnant, or have you given birth in the last 12 months?', level: 'assess', why: 'Pelvic pain in and after pregnancy should be assessed by a pelvic health physiotherapist first. Your midwife or doctor can refer you.' },
   ...R.spine,
 ];
 
@@ -183,7 +183,7 @@ export function emergencyInfo({ timeZone, lang } = {}) {
     urgent: `See a doctor today: a same-day GP appointment or an urgent care clinic. ${doctorToday}`, numberNote: 'UAE ambulance. 999 is police.' };
   if (tz === 'Asia/Karachi' || /-PK$/i.test(lg)) return { region: 'Pakistan', number: '1122',
     text: 'Call 1122 for an ambulance (Rescue 1122; 15 is police), or go to the nearest emergency department. Don\'t exercise.',
-    urgent: `See a doctor today. ${doctorToday}`, numberNote: 'Pakistan ambulance (Rescue 1122). 15 is police.' };
+    urgent: doctorToday, numberNote: 'Pakistan ambulance (Rescue 1122). 15 is police.' };
   if (tz === 'Europe/London' || /-GB$/i.test(lg)) return { region: 'UK', number: '999',
     text: 'Call 999 or go to A&E. Don\'t exercise.',
     urgent: `Contact your GP for a same-day appointment, or NHS 111. ${doctorToday}`, numberNote: 'UK emergency number.' };

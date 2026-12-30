@@ -35,7 +35,7 @@ function flareHtml(c, p) {
 /** HTML for the programme screen (the cards above the exercise list come from app.js). */
 export function programmeCards(c, p) {
   const id = BEFORE_YOU_START[c.id] ? c.id : null;
-  return [classHtml(c, p), flareHtml(c, p), c.walkingPlan ? '<div id="walkCard"></div>' : '', id ? safetyHtml(id) : ''].join('');
+  return [classHtml(c, p), flareHtml(c, p), c.walkingPlan ? '<div id="rehabWalkCard"></div>' : '', id ? safetyHtml(id) : ''].join('');
 }
 /** Draw into #progCards and wire the buttons. */
 export function fillProgrammeCards(c, p) {
@@ -43,7 +43,7 @@ export function fillProgrammeCards(c, p) {
   box.innerHTML = programmeCards(c, p);
   const t = document.getElementById('flareToggle');
   if (t) t.onclick = () => { p.flareDay = flareOn(ctx.S, p) ? null : todayKey(); ctx.persist(); ctx.rerender(); };
-  if (c.walkingPlan) fillWalking(document.getElementById('walkCard'));
+  if (c.walkingPlan) fillWalking(document.getElementById('rehabWalkCard'));
 }
 
 /* ---------- Brisk walking plan ---------- */

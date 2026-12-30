@@ -6,6 +6,8 @@
 import * as P from './beauty/profile.js';
 import * as E from './beauty/evidence.js';
 import * as PT from './beauty/patterns.js';
+import { resolve } from './stage-resolver.js';
+import { weeksSince } from './mommyplans.js';
 import { photoLight, exposureIssue, lightDiffers } from './skin.js';
 
 const DAY = 864e5, WEEK = 7 * DAY;
@@ -44,6 +46,16 @@ export const QUESTIONS = Object.freeze([
   { id: 'recent', q: 'In the last 6 months (tick any)', type: 'many', options: [O('stress', 'A very stressful time'), O('illness', 'An illness with fever, or an operation'), O('birth', 'Gave birth'), O('weightLoss', 'Lost weight quickly'), O('medicine', 'Started or stopped a medicine, including the pill'), O('none', 'None of these')] },
   { id: 'other', q: 'Anything else? (tick any)', type: 'many', options: [O('patches', 'Bald patches or spots'), O('sudden', 'Hair suddenly coming out in handfuls'), O('scalpSore', 'Scalp pain, burning, redness or thick scaling'), O('brows', 'Losing eyebrows or eyelashes'), O('hairline', 'A wider parting or a hairline moving back'), O('periods', 'Irregular or missed periods'), O('acne', 'New acne'), O('bodyHair', 'More hair on the face or body'), O('none', 'None of these')] },
 ]);
+/** Her hair answers plus what she already told the app elsewhere, so she is not asked twice: a birth in about the last 6
+ *  months (the question's own window; time not given counts), and PCOS or irregular periods, which send hair loss to a
+ *  doctor. Used for the plan and the doctor lines only; her own answers are never changed. [J] (29 Dec 2026) */
+export function withTold(profile = {}, S = {}, { now = Date.now(), cycleSaid = [] } = {}) {
+  let r = null; try { r = resolve(S, { now }); } catch { return profile; }
+  if (r.minor || S?.profile?.sex === 'male') return profile;
+  const add = (q, v) => ({ [q]: [...new Set([].concat(profile[q] || [], v))] }), w = r.stages.postpartum ? weeksSince(S, now) : null;
+  const flags = S?.profile?.healthFlags || [], hormone = r.pattern === 'irregular' || flags.includes('pmos') || flags.includes('pcos') || (cycleSaid || []).includes('pmos');
+  return { ...profile, ...(r.stages.postpartum && (w == null || w < 27) ? add('recent', 'birth') : {}), ...(hormone ? add('other', 'periods') : {}) };
+}
 export const answer = (profile, id, value, at) => P.answer(QUESTIONS, profile, id, value, at);
 export const toggle = (profile, id, opt, at) => P.toggle(QUESTIONS, profile, id, opt, at);
 export const missing = profile => P.missing(QUESTIONS, profile);

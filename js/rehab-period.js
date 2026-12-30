@@ -180,7 +180,8 @@ const finishedSets = (S, zone) => { const spans = rehabEvents(S, { now: ANY_TIME
 export function eventsFromState(S, { zone, member = 'local', tenant = 'self' } = {}) {
   const date = calendar(zone), out = [], plans = plansOf(S), rehabSets = finishedSets(S, zone);
   // A check-in is its own finished session only when the shared list says so; after a workout stopped for safety it is not.
-  const alone = new Set(rehabEvents(S || {}, { now: ANY_TIME, tz: zone }).filter(e => e.source === 'checkin').map(e => e.at)), setDays = new Set(rehabSets.map(s => date(s.at)));
+  const alone = new Map(); for (const e of rehabEvents(S || {}, { now: ANY_TIME, tz: zone })) if (e.source === 'checkin') alone.set(e.ck, [...(alone.get(e.ck) || []), e.at]); // the check-in, and when its sessions were done
+  const setDays = new Set(rehabSets.map(s => date(s.at)));
   for (const p of plans) {
     const episode = episodeId(p), base = { tenant, member, episode, side: sideOf(p) };
     // Two records written in the same millisecond (the app logs two notes at a programme's start) are two records:
@@ -198,7 +199,7 @@ export function eventsFromState(S, { zone, member = 'local', tenant = 'self' } =
       const pains = {};
       for (const t of TIMEPOINTS) { const v = pain10(k[t]); if (v != null) pains[t] = v; }
       ev('ck', k.at, k, { kind: 'checkin', pains, symptomOnly: k.symptomOnly === true });
-      if (k.deleted !== true && k.symptomOnly !== true && pains.during != null && (alone.has(k.at) || setDays.has(date(k.at)))) session(k.at, 'checkin', k.sessionId);
+      if (k.deleted !== true && k.symptomOnly !== true && pains.during != null && (alone.has(k.at) || setDays.has(date(k.at)))) for (const t of alone.get(k.at) || [k.at]) session(t, 'checkin', k.sessionId);
     }
     for (const s of rehabSets) if (s.at >= p.startedAt && (p.endedAt == null || s.at <= p.endedAt)) session(s.at, 'sets', s.sessionId);
     for (const [key, s] of sessions) out.push({ ...base, id: `ss:${key}`, rev: 0, at: s.at, recordedAt: s.at, deleted: false, kind: 'session', status: 'completed', sessionId: key, sources: s.sources.sort(), sets: s.sets });

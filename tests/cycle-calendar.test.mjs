@@ -70,8 +70,12 @@ eq(dayDetail(s, '2027-01-02', T, { est, ahead }).lines, ['Nothing is estimated f
 ok(/rough window further ahead/.test(dayDetail(s, ahead[0].typical, T, { est, ahead }).lines[0]));
 ok(!dayDetail(s, '2026-12-20', T, { lh: true }).lines.some(l => /ovulation/i.test(l)), 'no test line when none was recorded');
 
-// Wording: periods only.
-const words = [Object.values(LEGEND).join(' '), BLANK_NOTE, WINDOW_NOTE, ...['2026-12', '2027-01', '2027-02'].flatMap(m => monthGrid(s, m, T, { est, ahead }).weeks.flat().map(c => c.label)), ...[T, '2026-12-20', '2027-01-15', ahead[0].typical].flatMap(x => dayDetail(s, x, T, { est, ahead }).lines)].join(' ');
+// Wording: periods only, unless fertile days are passed in (29 Dec 2026, QK; tests/cycle-fertile.test.mjs covers those).
+const { likely, possible, ...periodLegend } = LEGEND; eq([likely, possible], ['Fertile, most likely', 'Fertile, possible']);
+const words = [Object.values(periodLegend).join(' '), BLANK_NOTE, WINDOW_NOTE, ...['2026-12', '2027-01', '2027-02'].flatMap(m => monthGrid(s, m, T, { est, ahead }).weeks.flat().map(c => c.label)), ...[T, '2026-12-20', '2027-01-15', ahead[0].typical].flatMap(x => dayDetail(s, x, T, { est, ahead }).lines)].join(' ');
 ok(!/fertil|ovulat|safe day|conceiv|luteal|follicular|accurate|validated|diagnos|treat|cure|unlock|elevate|revolutionis|game-changer|will start/i.test(words), 'no fertility, phase or banned wording');
-ok(/not for contraception/i.test(WINDOW_NOTE) && /window, not a date/i.test(WINDOW_NOTE));
+ok(/not for contraception/i.test(WINDOW_NOTE) && /estimate, not a date/i.test(WINDOW_NOTE));
+// 29 Dec 2026: the key names only what is marked in the month shown.
+{ const kinds = [...new Set(monthGrid(s, '2026-12', T, { est, ahead }).weeks.flat().flatMap(c => [c.bleed === 'none' ? null : c.bleed, c.logged ? 'logged' : null, c.window === 'next' ? 'window' : c.window, c.fertile]).filter(Boolean))].sort();
+  eq([...monthGrid(s, '2026-12', T, { est, ahead }).seen].sort(), kinds); eq([...monthGrid({ ...s, periods: [], days: {} }, '2026-12', T, {}).seen], []); }
 console.log(`cycle-calendar: all pass (${n})`);

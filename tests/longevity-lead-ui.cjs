@@ -11,6 +11,7 @@ let fails = 0, n = 0; const check = (name, ok, detail = '') => { n++; console.lo
 if (OUT) fs.mkdirSync(OUT, { recursive: true });
 (async () => {
   const b = await launch(), c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  await require('./browser.cjs').withUrdu(c); // 30 Dec 2026: Urdu is tested here, and it ships paused (js/urdu-pause.js)
   await c.route('**/*', r => { const u = new URL(r.request().url()); if (u.hostname !== 'shred.local') return r.abort(); const f = path.join(ROOT, u.pathname === '/' ? 'index.html' : decodeURIComponent(u.pathname)); return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }) : r.fulfill({ status: 404, body: '' }); });
   const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
   const text = s => p.evaluate(s => document.querySelector(s)?.innerText || '', s);

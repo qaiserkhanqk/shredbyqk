@@ -364,16 +364,21 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('…but not in the deload week', deloadAfter <= adj.before[0][1], `${deloadAfter} vs ${adj.before[0][1]}`);
   check('…other exercises keep their sets', after.slice(1).every((x, i) => x[0] !== adj.before[i + 1][0] || x[1] === adj.before[i + 1][1] || adj.before.findIndex(y => y[0] === x[0]) === 0));
   await p.evaluate(() => { window.__shred.S.muscleFeel = []; });
+  // 29 Dec 2026, deliberate (independent review): the squat is on the weekly build-up (js/loadplan.js), which goes down as well as
+  // up on purpose, so it says nothing there. The message is checked on a lift outside the build-up, the Romanian deadlift.
+  const flat = ex => p.evaluate(ex => { const S = window.__shred.S, t = Date.now() - 12 * 864e5; S.sessions = S.sessions.filter(x => x.ex !== ex); (S.prog ||= {}).resets = []; delete S.prog.stallSeen; S.prog.override = {};
+    for (let d = 0; d < 4; d++) for (let i = 0; i < 3; i++) S.sessions.push({ ex, name: ex, at: t + d * 3 * 864e5 + i * 6e4, kg: 100, reps: 5, rir: 2.5, manual: true });
+    window.__shred.openWorkLog([ex]); }, ex);
+  await flat('squat'); await p.waitForTimeout(500);
+  check('a squat on the weekly build-up is never called stuck', await vis('[data-wlex="squat"]') && !(await p.$('[data-wlex="squat"] .wl-stall')), await text('[data-wlex="squat"]'));
   // A lift stuck for 3 sessions: offer a 10% reset or a swap.
-  await p.evaluate(() => { const S = window.__shred.S, t = Date.now() - 12 * 864e5; S.sessions = S.sessions.filter(x => x.ex !== 'squat'); (S.prog ||= {}).resets = []; delete S.prog.stallSeen; S.prog.override = {};
-    for (let d = 0; d < 4; d++) for (let i = 0; i < 3; i++) S.sessions.push({ ex: 'squat', name: 'Back Squat', at: t + d * 3 * 864e5 + i * 6e4, kg: 100, reps: 5, rir: 2.5, manual: true });
-    window.__shred.openWorkLog(['squat']); });
+  await flat('rdl');
   await p.waitForTimeout(500);
-  check('a lift flat for 3 sessions: "Stuck for 3 sessions" with a reset and a swap', /Stuck for 3 sessions/.test(await text('[data-wlex="squat"] .wl-stall')) && /Reset to 90 kg/.test(await text('[data-wlex="squat"] .wl-stall')), await text('[data-wlex="squat"]'));
-  await p.$eval('[data-wlex="squat"]', e => e.scrollIntoView()); await shot('stall');
-  await tap('[data-wlex="squat"] [data-wlstall=reset]');
-  const firstWork = await p.evaluate(() => [...document.querySelectorAll('[data-wlex="squat"] .wl-row')].find(r => r.querySelector('.wl-type').textContent !== 'W')?.querySelector('[data-wlf=kg]').value);
-  check('…Reset sets today\'s working sets at 90 kg and the prompt goes', firstWork === '90' && !(await p.$('[data-wlex="squat"] .wl-stall')), firstWork);
+  check('a lift flat for 3 sessions: "Stuck for 3 sessions" with a reset and a swap', /Stuck for 3 sessions/.test(await text('[data-wlex="rdl"] .wl-stall')) && /Reset to 90 kg/.test(await text('[data-wlex="rdl"] .wl-stall')), await text('[data-wlex="rdl"]'));
+  await p.$eval('[data-wlex="rdl"]', e => e.scrollIntoView()); await shot('stall');
+  await tap('[data-wlex="rdl"] [data-wlstall=reset]');
+  const firstWork = await p.evaluate(() => [...document.querySelectorAll('[data-wlex="rdl"] .wl-row')].find(r => r.querySelector('.wl-type').textContent !== 'W')?.querySelector('[data-wlf=kg]').value);
+  check('…Reset sets today\'s working sets at 90 kg and the prompt goes', firstWork === '90' && !(await p.$('[data-wlex="rdl"] .wl-stall')), firstWork);
   await tap('#wlBack');
   // Rest day (QK, 2026-12-05): "Train anyway" opens the whole workout, not one exercise on its own.
   await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('shred_qk_v1')), wd = new Date().getDay(); S.plan = { ...(S.plan || {}), days: [(wd + 2) % 7, (wd + 4) % 7] };

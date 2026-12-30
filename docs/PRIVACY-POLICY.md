@@ -145,6 +145,10 @@ terms [check and link the provider's data-retention terms before publishing].
 
 - **Barcodes:** when you scan a product, only the barcode number is sent to Open Food Facts (openfoodfacts.org), a
   public food database. Like any website, Open Food Facts can see your device's internet address.
+- **Skin products:** the product list is inside the app. When you look up a skin product that is not in it, only the
+  barcode number is sent to Open Beauty Facts. Product pictures are inside the app too, so
+  nothing is asked for when you look at one. When you do look up a barcode, Open Beauty Facts (openbeautyfacts.org) can
+  see your device's internet address. The products you use and your answers about your skin are not sent to it.
 - **Food search:** if the online food search is on, what you type in the food search box may be sent to our server,
   which looks it up in the FatSecret food database.
 - **Shared menus:** the app downloads restaurant menus that coaches have approved. This sends no information about you
@@ -194,6 +198,9 @@ Cycle data (periods, symptoms, tests, pregnancy or menopause mode, reminders and
 - never sent to a coach, to our servers, or to anyone else;
 - never written to the error log or put in the app's backup file.
 
+Other parts of the app, on your phone, can use your cycle to adapt your plan. If you say no to "Use Cycle for my plan",
+they use only whether you are pregnant, breastfeeding or recovering after a birth, to keep you safe.
+
 You can export it yourself. "Delete all cycle data" (on the cycle page) or "Delete all my data" removes the records and
 destroys the encryption key. The encryption protects the data stored on the phone. It does not protect against someone
 using your unlocked phone or harmful software on the phone.
@@ -235,7 +242,7 @@ and we will delete it.
 
 We share information only with the services named in this policy: [HOSTING PROVIDER] (our coach server), [AI PROVIDER]
 (chat replies and food recognition), FatSecret (food search, through our server) and your phone's notification service.
-We require each of them to protect it at least as well as this policy does. Open Food Facts and Google Fonts receive
+We require each of them to protect it at least as well as this policy does. Open Food Facts, Open Beauty Facts and Google Fonts receive
 only what is described above. We do not sell your information.
 
 ## Where your information is stored and for how long

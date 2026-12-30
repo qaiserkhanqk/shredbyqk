@@ -166,7 +166,7 @@ export function lgModel(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
   const ml = metLabs(log, tz), mm = currentMetab(S, { now, tz }) || {}, treat = metTreat(S, mm.treat);
   const near = d => (ml.date ? within30(d, ml.date) : !!d);
   const metFar = { waist: mm.waistCm != null && !!mm.waistDate && !near(mm.waistDate), bp: !!mm.bp?.sys && !!mm.bp?.date && !near(mm.bp.date) }; // saved, but not counted: the page says so
-  const metIn = { sex, age: Number.isInteger(lg.age) ? lg.age : Number.isInteger(S?.profile?.age) ? S.profile.age : null, pregnant: pregnantNow(S), region: mm.region || null,
+  const metIn = { sex, age: Number.isInteger(lg.age) ? lg.age : Number.isInteger(S?.profile?.age) ? S.profile.age : null, pregnant: pregnantNow(S), postpartum: !!lifeStage(S).postpartum, region: mm.region || null,
     waistCm: mm.waistCm != null && near(mm.waistDate) ? mm.waistCm : null, tg: ml.labs.tg || null, hdl: ml.labs.hdl || null, glucose: ml.labs.glucose || null,
     bp: mm.bp && near(mm.bp.date) ? mm.bp : {}, treat };
   const met = L.metabolicHealth(metIn, { hidden: !!(hidden.met || hidden.metab) });

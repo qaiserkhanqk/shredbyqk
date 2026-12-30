@@ -103,6 +103,7 @@ const ALL_ON = { lgEarlier: true, bioChange: true, sampleDateFix: true, bloodCsv
     // Metabolic Health: blood pressure and the five checks
     await detail('met');
     await p.evaluate(() => { const d = document.querySelector('#lg4MetForm'); if (d) d.open = true; });
+    await p.evaluate(() => { document.querySelector('#lg4MetMore').open = true; }); // dates and medicine fold away (30 Dec 2026)
     await p.selectOption('#lg4Region', 'south-asian'); await p.fill('#lg4MWaist', '91'); await p.fill('#lg4MWaistD', '2026-12-20'); await p.fill('#lg4Sys', '136'); await p.fill('#lg4Dia', '86');
     await p.selectOption('#lg4BpSet', 'clinic'); await p.fill('#lg4BpD', '2026-12-20'); for (const k of ['tg', 'hdl', 'bp', 'glucose']) await p.selectOption('#lg4T_' + k, 'no');
     await p.click('[data-lg4met=save]'); await p.waitForTimeout(500);

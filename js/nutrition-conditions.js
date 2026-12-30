@@ -14,6 +14,7 @@
 // exclusions and caution lines for what the member has told the app.
 // Pure: no DOM, storage or clock. Tested by tests/nutrition-conditions.test.mjs.
 import { healthFlagsOf, FOOD_DETAILS } from './health-profile.js';
+import * as HP from './health-profile.js'; // cycleConditions comes with the Cycle branch: read this way so the app still starts without it
 import { dropNoneIfDeclared } from './health-intake.js';
 
 /* ---------- The food-relevant conditions and medicines ---------- */
@@ -66,6 +67,7 @@ export function foodFlags(S, { cycleStatus = null } = {}) {
   if (Object.values(p.lifeStageFrom || {}).some(v => v?.breastfeeding === true)) f.add('breastfeeding');
   if (cycleStatus === 'pmos') f.add('pmos');
   if (cycleStatus === 'thyroid') f.add('thyroid');
+  for (const c of HP.cycleConditions?.() || []) f.add(c); // PMOS or thyroid ticked in Cycle beside the pill or perimenopause (29 Dec 2026): on-phone checks only, never sent
   // A medicine that can cause low blood sugar: insulin or a sulfonylurea, type 1 diabetes (always on insulin), or a
   // diabetes medicine the app cannot name (ticked under Home settings, or "diabetes" with a medicine it did not
   // recognise). Unknown is treated as the cautious case. Metformin-type medicines alone do not set it.
@@ -152,20 +154,23 @@ export function guardsOf(S, opts = {}) {
   out.considered = consideredOf(f);
   return out;
 }
-function consideredOf(f) {
+// Conditions whose guard changes the calories, the foods or their order. The others only bring a caution, and the plan says so:
+// it used to read "takes into account: diabetes" over meals identical to anyone's (user test, 30 Dec 2026).
+const CHANGES = new Set(['hypoMeds', 'bp', 'kidney', 'gout', 'coeliac', 'pregnant', 'breastfeeding']);
+function consideredOf(f, keep = () => true) {
   const ids = ['hypoMeds', 'diabetesT1', 'diabetesT2', 'diabetes', 'prediabetes', 'bp', 'cholesterol', 'kidney', 'pmos', 'thyroid', 'gout', 'coeliac', 'ibs', 'anaemia', 'pregnant', 'breastfeeding', 'liver', 'warfarin', 'levothyroxine'];
   let on = ids.filter(id => f.has(id));
   if (on.includes('diabetesT1') || on.includes('diabetesT2')) on = on.filter(id => id !== 'diabetes');
   if (on.includes('pregnant')) on = on.filter(id => id !== 'breastfeeding');
   if (on.includes('levothyroxine')) on = on.filter(id => id !== 'thyroid');
-  return on.map(id => LABELS[id]);
+  return on.filter(keep).map(id => LABELS[id]);
 }
 /** The one line for the plan screen, or '' when nothing is declared. */
 export function planLine(S, opts = {}) {
-  const c = guardsOf(S, opts).considered;
-  if (!c.length) return '';
-  const list = c.length > 1 ? `${c.slice(0, -1).join(', ')} and ${c[c.length - 1]}` : c[0];
-  return `This plan takes into account: ${list}. It is general guidance; your doctor or dietitian sets your treatment.`;
+  const f = guardsOf(S, opts).flags, yes = consideredOf(f, id => CHANGES.has(id)), no = consideredOf(f, id => !CHANGES.has(id));
+  if (!yes.length && !no.length) return '';
+  const list = c => (c.length > 1 ? `${c.slice(0, -1).join(', ')} and ${c[c.length - 1]}` : c[0]);
+  return `${yes.length ? `This plan takes into account: ${list(yes)}. ` : ''}${no.length ? `Your meals are not changed for ${list(no)}. ` : ''}Your doctor or dietitian sets your treatment.`;
 }
 
 /** Plan answers with the guards applied: allergens, kinds and foods kept out. Never removes a rule the member set. */

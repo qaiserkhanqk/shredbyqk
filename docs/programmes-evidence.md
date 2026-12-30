@@ -19,6 +19,11 @@ For js/goalplans.js, js/programs.js, js/running.js. Abstracts read on PubMed on 
 | HYROX training is mostly running | Running was 51 of 86 minutes, in 11 athletes | Brandt 2025, PMID 40230601 |
 | Home plans can build muscle | Bands matched weights for strength; push-ups matched a light bench press for size over 8 weeks. Small trials | Lopes 2019, PMID 30815258; Kikuchi 2017, PMID 29541130 |
 | McGill's Big Three | Holds built more trunk stiffness than moving core work | Lee and McGill 2015, PMID 26010794 |
+| Big Three first | One 15-minute bout of holds raised trunk stiffness straight away (24 men); lifting afterwards was not tested | Lee and McGill 2017, PMID 28282756 |
+| Keep it short | The exercises done first gain the most strength | Nunes 2021, PMID 32077380 |
+| Five, four or three days | More days gave more strength, but not once weekly sets were equal (22 studies) | Grgic 2018, PMID 29470825 |
+| Days in a row | Three in a row matched three spread out, 12 weeks, 30 young men | Yang 2018, PMID 29967584 |
+| Changing reps | Better for strength, no clear difference for size | Moesgaard 2022, PMID 35044672 |
 | Speed of each rep is free | Similar growth from 0.5 to 8 s | Schoenfeld 2015, PMID 25601394; Amdi 2025, PMID 40692176 |
 
 
@@ -40,3 +45,54 @@ His methods are **coaching practice, not research**. I used one idea: switching 
 I could not open the NSCA Essentials textbook. The NSCA points come from its published review and position statement.
 
 Other sources: Poliquin Q&A, https://www.ironmanmagazine.com/?p=5924 ; Goss on German Volume Training, https://simplifaster.com/articles/facts-and-fallacies-about-german-volume-training/
+
+## Olympic lifting under 18
+
+- QK decided on 29 Dec 2026: under 18, Olympic lifting is Lift School only. Bar Speed and Full Lifts are not picked, recommended or listed. No age on file counts as under 18.
+- Lift School uses sets of 3 to 5 on the fast lifts. They are meant as light technique sets: the plan says to start light and suggests a coach for the first sessions. The app cannot see whether the weight is light or a coach is there.
+- The under-18 rule of 6 or more reps (js/youth.js) covers ordinary weighted lifts, not Olympic lifts. That has not changed. After the first logged weight, no step is over 10%.
+- **No clinician has approved these sets for under-18s.** This is a coaching decision.
+
+## Blocks, peaking and set techniques (29 Dec 2026)
+
+QK asked for powerlifting peaking, a bodybuilding split, set techniques and season blocks by sport. PubMed records were read on 29 Dec 2026, **most as abstracts only**. Someone should read the full papers behind each "shown" line before a regulator sees this page.
+
+### Shown by studies
+
+- Planned training beats unplanned training for best single lifts (18 studies, PMID 28497285). A 2026 review found planned variation did not consistently change results (PMID 41843416), so we make no big claim for it.
+- Loads over 80% with several sets rank best for strength (PMID 37414459). Training to failure adds no strength (PMID 33497853).
+- With sets and effort matched, no set technique reliably builds more muscle than ordinary hard sets (PMID 41718208). Drop sets take about half to a third of the time (PMID 37523092). Clusters give the same result with less fatigue (PMID 33475986).
+- A body-part split and full-body training build the same muscle at the same weekly sets (PMID 38595233).
+- The best load for power depends on the exercise: about 30% or less for a jump squat, 70% or more for a clean (PMID 26063470).
+- Heavy lifting, alone or with jumps, improves running performance (PMID 38627351).
+- One heavy session a week kept strength and sprint speed in 14 professional footballers over 12 weeks; one a fortnight did not (PMID 21873897).
+
+### Reported by lifters and coaches
+
+- Meet timing: most volume 5 to 8 weeks out, a 7 to 10 day taper, last heavy squat and deadlift 7 to 10 days out (364 lifters, PMID 34846328). Squat openers averaged 92% of the day's best (PMID 33721983).
+
+### Our judgement, not proven
+
+- The week-by-week meet table, and the second and third attempts. No trial tests a whole meet plan.
+- Which block each sport uses, and in what order. No study we found compares them by sport. HYROX borrows from runners.
+- Which exercise leads each block, and strength first for anyone new to lifting.
+- Technique limits: none in week 1 or the lighter week, then up to 2 a session, 6 a week and 2 a muscle. A drop or rest-pause set stands in for two ordinary sets.
+- Who is held back from hard techniques and meet peaks: beginners, under-18s, pregnancy and after birth, heart or blood-pressure conditions, pain, and rehab. **No clinician has reviewed these rules yet.**
+
+- How the estimated best single moves: up on better evidence, or 1% a week after a clean session at 80% or more; down 5% a session with missed reps; a fresh start after 21 days away.
+- Close to a meet with no recent heavy work: 75% at most and no heavy single until two such sessions are done.
+
+- The weekly weight build-up and the strength forecast have their own page: docs/strength-forecast.md.
+
+### Left out on purpose
+
+- Blood-flow restriction: needs screening and live supervision, and gives no size advantage.
+- Overloaded lowering: needs spotters or special machines.
+- Pre-exhaustion: slightly less growth in its one 8-week trial (PMID 42516618). Giant sets: no trial found.
+- Plans chosen from a force-velocity test: no benefit in 40 national-level athletes (PMID 34473848).
+- Fixed bar-speed zones: no study we opened supports them.
+- The bands and chains paper PMID 25968227 is retracted. Do not cite it.
+
+### Worth a look later
+
+- Two small trials (10 and 18 men) had less soreness when heavy leg work came two days after a match, not three. The app still uses four days before the next match.

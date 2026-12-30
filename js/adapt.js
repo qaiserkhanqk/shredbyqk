@@ -67,7 +67,7 @@ export function stepGoal(adapt = {}, avgSteps = 0) {
 
 /**
  * Read the last two to three weeks and decide what to offer.
- * o: { weights, goal: 'lose'|'maintain'|'gain', target (from targets()), adapt, avgSteps, rehab, now, signals (js/signals.js), female, note (js/weeknote.js),
+ * o: { stage (maternalStage: pregnant, breastfeeding, after a birth, or null), noLess (under 18 or underweight: gaining is never answered with less food or more walking), weights, goal: 'lose'|'maintain'|'gain', target (from targets()), adapt, avgSteps, rehab, now, signals (js/signals.js), female, note (js/weeknote.js),
  *      log + incomplete (S.food.log, S.food.incomplete: for the burn estimate, js/energy.js) or energy (already worked out) }
  * Returns { kind, title, message, change: { kg, days } | null, choices: [{ id, label, delta?, steps?, fromEnergy? }], energy? }.
  */
@@ -77,7 +77,10 @@ export function evaluate(o) {
   // the same weigh-ins must always give the same decision (13 Dec 2026 review, food.md F5).
   o = { ...o, weights: sortWeights(o.weights) };
   const energy = energyFor(o, now);
-  const d = decide(o, energy);
+  let d = decide(o, energy);
+  // Under 18 the body is still growing, and an underweight adult is meant to go up (js/nutrition.js deficitHeld): weight
+  // going up is not drift there, so "eat less" and "walk more" are never offered (29 Dec 2026, safety: only removes [J]).
+  if (o.noLess && d.choices.some(c => c.delta < 0 || c.steps)) d = { kind: 'settle', coachSteady: true, change: null, title: 'Thanks for weighing in', message: 'Keep everything as it is.', choices: [{ id: 'keep', label: 'OK' }] };
   if (!energy?.known) return d;
   // The burn estimate goes with every decision (the history keeps it); the sentence only where calories are discussed.
   const quiet = ['weigh', 'more', 'settle', 'check', 'unusual', 'ramadan', 'cycle', 'rough-week', 'goal-reached', 'stepup', 'stepup-hold', 'stepup-done', 'gain-review'];
@@ -87,7 +90,7 @@ export function evaluate(o) {
 export function energyFor(o, now = o.now ?? Date.now()) {
   if (o.energy && typeof o.energy === 'object' && 'known' in o.energy) return o.energy;
   if (!Array.isArray(o.log)) return null;
-  return estimateExpenditure({ log: o.log, incomplete: o.incomplete || {}, weights: o.weights || [], formulaTdee: +o.target?.tdee || null, now });
+  return estimateExpenditure({ log: o.log, incomplete: o.incomplete || {}, weights: o.weights || [], formulaTdee: +o.target?.tdee || null, now, targetFor: o.targetFor });
 }
 /** Biggest single calorie change an energy-based offer makes in one check-in (the ±600 total cap still applies). */
 export const ENERGY_MAX_STEP = 300;
@@ -95,10 +98,11 @@ export const ENERGY_MAX_STEP = 300;
  * The calorie target the burn estimate points to: burn minus the plan's deficit (lose), plus its surplus (gain), or the
  * burn itself (maintain). The deficit/surplus is the plan's own (pace, dated goal, or the usual 20% / 10%), read from
  * targets() before check-in adjustments, so a change of method never changes how fast the person chose to go.
+ * less: for a step down, the higher of today's figure and the one it is easing to (js/energy.js), so a cut is never too big.
  */
-export function energyTarget(energy, target, goal) {
+export function energyTarget(energy, target, goal, less = false) {
   if (!energy?.known || !target || !(+target.tdee > 0)) return null;
-  const E = energy.kcal, base = (+target.kcal || 0) - (+target.adjust || 0), tdee = +target.tdee;
+  const E = less ? Math.max(energy.kcal, +energy.settled || 0) : energy.kcal, base = (+target.kcal || 0) - (+target.adjust || 0), tdee = +target.tdee;
   let want = E;
   if (goal === 'lose') want = E - Math.min(0.3 * E, base < tdee ? tdee - base : 0.2 * tdee);
   else if (goal === 'gain') want = E + Math.min(0.15 * E, base > tdee ? base - tdee : 0.1 * tdee);
@@ -115,6 +119,22 @@ export function aimPct(p = {}, goal = N.effectiveGoal(p)) {
   }
   return goal === 'gain' ? N.GAIN_PACES.find(x => x.id === p.gainPace)?.pct ?? null : null;
 }
+/**
+ * The one weekly pace, for the goal page and the check-in alike (29 Dec 2026: they used two, 0.1 and 0.44 kg for the same
+ * person). The rate the plan aims for (the pace picked, a dated goal, her own calories, or the usual cut), and never more
+ * than the food can bring about: down to the safety floor, inside the check-in's own ±600, against the measured burn when
+ * it is known. → { kg, pct (of body weight), picked (she chose a rate), limited (the food leaves less room than the plan) } or null.
+ */
+export function weekAim(p = {}, { burn = null, target = N.targets(p) } = {}) {
+  const goal = N.effectiveGoal(p), m = N.maintenance(p), kg = +p.weightKg; if (!['lose', 'gain'].includes(goal) || !m || !target?.kcal || target.trackOnly || !(kg > 0)) return null;
+  const lose = goal === 'lose', base = N.baseKcal(p, m.tdee), plan = Math.max(0, lose ? m.tdee - base : base - m.tdee), adj = +target.adjust || 0;
+  const B = +burn > 0 ? +burn : +target.tdee + (lose && target.held ? 0 : adj), fixed = target.held || target.condWhy;
+  const end = fixed ? target.kcal : lose ? Math.max(+target.floor || 1200, target.kcal - Math.max(0, 600 + adj)) : target.kcal + Math.max(0, 600 - adj);
+  const gap = Math.max(0, Math.min(plan, lose ? B - end : end - B)), out = gap * 7 / 7700;
+  return { kg: out, pct: out / kg * 100, picked: aimPct(p, goal) != null, limited: gap < plan - 1 };
+}
+/** The same pace as evaluate() takes it. */
+export function aimFor(p, o) { const a = weekAim(p, o); return a ? { aimPct: a.picked ? a.pct : null, planPct: a.pct, aimLimited: a.limited } : {}; }
 /** [J] How far from the chosen rate still counts as on it (the trend's own "flat" line), and how far past it on a cut before the app says so. */
 export const AIM_NEAR = 0.15, AIM_AHEAD = 0.25;
 /** The goal weight for this goal, or null. A target set for losing is never read as one for gaining. */
@@ -132,6 +152,10 @@ function decide(o, energy) {
   const latest = (o.weights || []).filter(w => w.at <= now).slice(-1)[0];
   const steps = stepGoal(adapt, o.avgSteps), keep = { id: 'keep', label: 'Keep everything as it is' };
   if (!latest || latest.at < now - 2 * DAY) return { kind: 'weigh', title: 'Check-in day', message: 'Weigh yourself in the morning, after the toilet and before breakfast, and enter it here. The app reads your last two weeks and suggests your next step.', change: null, choices: [] };
+  // Pregnant, breastfeeding or recovering after a birth (js/nutrition-targets.js maternalStage, 29 Dec 2026): a change in
+  // weight is not drift, a stall or a typo, so nothing is read from it and nothing is offered. What to say about the
+  // weight itself is a clinician's question (docs/clinical-review), so the app says nothing about it.
+  if (o.stage) return { kind: 'settle', coachSteady: true, change: null, title: 'Thanks for weighing in', message: 'Your plan stays as it is.', choices: [{ id: 'keep', label: 'OK' }] };
   if (!trend || trend.spanDays < 10) return { kind: 'more', title: 'Thanks for weighing in', message: 'The app needs about two weeks of weigh-ins to see a trend through the day-to-day ups and downs (water, salt, a big dinner). Weigh in once or twice a week and the app will check in again.', change: null, choices: [] };
 
   const kg = trend.perWeek * 2, pct = trend.perWeek / trend.latest * 100;
@@ -173,7 +197,7 @@ function decide(o, energy) {
   // the burn picks how far, up to ENERGY_MAX_STEP, inside the ±600 cap and above the floor. When the burn disagrees with
   // the scale's direction, or says the change would be under 50 kcal, the usual small step is offered instead.
   function energySized(d) {
-    const want = energyTarget(energy, o.target, goal); if (want == null) return null;
+    const want = energyTarget(energy, o.target, goal, d < 0); if (want == null) return null;
     let x = want - o.target.kcal;
     if (Math.sign(x) !== Math.sign(d)) return null;
     x = Math.sign(x) * Math.min(Math.abs(x), ENERGY_MAX_STEP);
@@ -188,13 +212,16 @@ function decide(o, energy) {
   const pick = (...xs) => xs.filter(Boolean);
   // The small signals (js/signals.js) come first: they explain a fortnight better than the scale alone.
   const sig = o.signals || {}, cyc = sig.cycle, well = sig.wellbeing, str = sig.strength, eng = sig.engagement;
-  const loggedDays = eng && eng.foodDays14 != null && Number.isFinite(+eng.foodDays14) ? +eng.foodDays14 : null;
+  // Full days when the app counts them (js/food.js, 29 Dec 2026): a breakfast-only day is not a day logged.
+  const dayN = eng?.fullDays14 ?? eng?.foodDays14, loggedDays = dayN != null && Number.isFinite(+dayN) ? +dayN : null, ate14 = `You ${eng?.fullDays14 != null ? 'fully ' : ''}logged food on ${loggedDays} of the last 14 days`;
   const enoughLogs = loggedDays == null || loggedDays >= MIN_LOG_DAYS_FOR_CUT;
   const flat = pct > -0.15;
   const unsure = energy?.reason === 'unsure';
   // With unchecked meal amounts, "Keep my plan" and "Check meal amounts" lead, and the message says why (same audit).
   const portions = { id: 'portions', label: 'Check meal amounts', why: 'unsure' };
   const unsureMsg = unsure ? ' Some meals from the last two weeks still need their amount checked, so the app won\'t suggest eating less until they are.' : '';
+  // Food is held at her everyday level (js/cycle/foodhold.js): nothing is offered either way. Same kind as below, so her coach never sees it (js/foodsync.js).
+  if (cyc?.held) return { kind: 'cycle', change, title: 'No change this week', message: `${said}. Your cut is paused for a few days, so the app keeps your targets as they are.`, choices: [{ id: 'keep', label: 'Keep everything as it is' }] };
   if ((cyc?.inWindow || tagged7) && (goal === 'lose' ? flat : pct > 0)) return { kind: 'cycle', change, title: 'Days before your period',
     message: `${said}. ${tagged7 ? 'Some of this week\'s weigh-ins fall on the days before your period, and the' : 'The'} scale can read higher on these days. The app keeps your targets as they are; weigh in again next week.`,
     choices: [{ id: 'keep', label: 'Keep everything as it is' }] };
@@ -210,8 +237,8 @@ function decide(o, energy) {
   if (goal === 'lose' && !flat && str?.change != null && str.change <= -5) return { kind: 'strength-drop', change, title: 'Your lifts are dipping',
     message: `${said}, but your strength is down about ${Math.abs(str.change)}% over the same weeks. That's a sign the cut is a bit steep. A little more food keeps the muscle you're working for.`,
     choices: pick(lower(100), { id: 'keep', label: 'Keep everything as it is' }) };
-  const fewLogs = loggedDays != null && loggedDays < 4 ? ` (You logged food on ${loggedDays} of the last 14 days, so the app is reading the scale more than your meals. A photo a day makes this sharper.)`
-    : !enoughLogs ? ` (You logged food on ${loggedDays} of the last 14 days. The app suggests eating less only once about half the days are in the log, so it can tell a real pause from meals that weren't logged.)` : '';
+  const fewLogs = loggedDays != null && loggedDays < 4 ? ` (${ate14}, so the app is reading the scale more than your meals. A photo a day makes this sharper.)`
+    : !enoughLogs ? ` (${ate14}. The app suggests eating less only once about half the days are in the log, so it can tell a real pause from meals that weren't logged.)` : '';
 
   // What the log shows against the target (15 Dec 2026, 100k study: fat loss barely beat a fixed plan; changes were
   // offered in the wrong direction 38% of the time because the scale reflects what was eaten, not the target). When
@@ -222,6 +249,11 @@ function decide(o, energy) {
   // evidence quality weak). The 10% and 15% margins are our judgement [J].
   const ate = energy?.known && +energy.intake > 0 && +o.target?.kcal > 0 ? +energy.intake : null, offBy = ate != null ? ate - o.target.kcal : 0, offPct = ate != null ? offBy / o.target.kcal : 0;
   const overT = ate != null && offPct > 0.10, underT = ate != null && offPct < -0.15;
+  // The target itself was higher on some of these days (js/food-target.js pastTargetShift): eating to it is not eating
+  // over it, and a flat scale is no reason to cut. 5% of the target is our judgement [J].
+  if (goal === 'lose' && pct > -0.15 && +o.pastShift > 0 && +o.pastShift >= 0.05 * +o.target?.kcal) return { kind: 'settle', coachSteady: true, change, title: 'Keep your plan',
+    message: `${said}. Your target was higher on some of these days, so that is expected. Keep your food as it is; the app checks again next week.`,
+    choices: [{ id: 'keep', label: 'Keep everything as it is' }] };
   const aboveMsg = `${said}. Your food log shows about ${fmt(Math.round(Math.abs(offBy) / 10) * 10)} kcal a day ${offBy > 0 ? 'above' : 'below'} your target of ${fmt(o.target.kcal)}.`;
   if (goal === 'lose' && overT && pct > -0.15) return { kind: 'over-target', change, title: 'Your log looks above plan',
     message: `${aboveMsg} Is anything missing or estimated? If the log is right, that gap would explain the pause, so the app keeps your target rather than cutting it again. Portions of rice or roti, oil, sweet chai and snacks are the usual places to look.`,
@@ -259,8 +291,10 @@ function decide(o, energy) {
       choices: pick(keep, lower(100)) };
     if (aim) { const behind = -pct < aim - AIM_NEAR;
       return { kind: 'progress', change, title: behind ? 'Moving, a little slowly' : 'On your pace',
-        message: behind ? `${said}. That is slower than the pace you picked. Take one small step, or keep going.` : `${said}. That is the pace you picked.`,
+        message: behind ? `${said}. That is slower than the pace you picked. Take one small step, or keep going.` : o.aimLimited ? `${said}. Keep going.` : `${said}. That is the pace you picked.`,
         choices: behind ? pick(keep, moreSteps(1500), lower(-100)) : [keep] }; }
+    // No rate picked: read against the plan's own. On it or ahead of it, there is nothing to change (29 Dec 2026).
+    if (o.planPct != null && -pct >= +o.planPct - AIM_NEAR) return { kind: 'progress', change, title: 'Great progress', message: `${said}. Keep going.`, choices: [keep] };
     return { kind: 'progress', change, title: 'Great progress',
       message: `${said}. That's within the pace the app aims for. As you get lighter, you burn a little less each day. You can take one small step now, or keep everything the same for another week.`,
       choices: pick(keep, moreSteps(1500), lower(-100)) };
@@ -380,7 +414,7 @@ export function applyChoice({ profile, adapt, decision, choiceId, weight, burn =
   adapt.lastAt = now;
   // The log-and-trend burn (js/energy.js), when known, is kept beside the older "burn" so the coach and history can see it.
   const est = decision.energy?.known ? { tdeeEst: decision.energy.kcal, tdeeBand: decision.energy.band } : {};
-  (adapt.history ||= []).push({ at: now, day: dayKey(now), kind: decision.kind, ...(decision.deviceSleep ? { deviceSleep: true } : {}), choice: c.id, delta: c.delta || 0, stepGoal: adapt.stepGoal || null, kg: weight ?? null, ...(burn ? { burn } : {}), ...est, ...(c.stepUp ? { stepUp: true } : {}), ...(note ? { note } : {}) });
+  (adapt.history ||= []).push({ at: now, day: dayKey(now), kind: decision.kind, ...(decision.deviceSleep ? { deviceSleep: true } : {}), ...(decision.coachSteady ? { coachSteady: true } : {}), choice: c.id, delta: c.delta || 0, stepGoal: adapt.stepGoal || null, kg: weight ?? null, ...(burn ? { burn } : {}), ...est, ...(c.stepUp ? { stepUp: true } : {}), ...(note ? { note } : {}) });
   if (adapt.history.length > 200) adapt.history.splice(0, adapt.history.length - 200);
   return c;
 }
@@ -399,9 +433,9 @@ export function weighInIcs(now = Date.now(), url = '', dow = null) {
 }
 
 /** Points for the weight chart: weigh-ins in the range, plus a 7-day smoothed line through them. */
-export const RANGES = [{ id: '1m', label: '1M', days: 31 }, { id: '3m', label: '3M', days: 92 }, { id: '1y', label: '1Y', days: 366 }, { id: 'all', label: 'All', days: Infinity }];
+export const RANGES = [{ id: '1w', label: '1W', days: 7 }, { id: '1m', label: '1M', days: 31 }, { id: '3m', label: '3M', days: 92 }, { id: '6m', label: '6M', days: 183 }, { id: '1y', label: '1Y', days: 366 }, { id: 'all', label: 'All', days: Infinity }];
 export function weightSeries(weights, rangeId = '3m', now = Date.now()) {
-  const R = RANGES.find(r => r.id === rangeId) || RANGES[1];
+  const R = RANGES.find(r => r.id === rangeId) || RANGES.find(r => r.id === '3m');
   const pts = weights.filter(w => w.at <= now && (R.days === Infinity || w.at >= now - R.days * DAY));
   const smooth = pts.map(w => {
     const near = weights.filter(x => x.at <= w.at && x.at > w.at - 7 * DAY);

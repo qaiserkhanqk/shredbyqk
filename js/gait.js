@@ -70,11 +70,11 @@ export function analyseGait(frames, { mode = 'walk', speed = null } = {}) {
   // A frame is kept when at least ONE leg's hip, knee and ankle are seen (audit 2026-12-06: side-on, the far leg is hidden
   // behind the body, so demanding both legs dropped every frame). Which legs get numbers is decided per leg below.
   frames = frames.filter(f => f.px && Object.values(SIDE).some(s => [s.hip, s.knee, s.ankle].every(i => f.px[i]?.v > 0.3)));
-  if (frames.length < 30) return { ok: false, reason: 'I need about 6 seconds of walking with your whole body in view. Try again a little further from the camera.' };
+  if (frames.length < 30) return { ok: false, reason: 'I need about 6 seconds of ' + (mode === 'run' ? 'running' : 'walking') + ' with your whole body in view. Try again a little further from the camera.' };
   const fps = (frames.length - 1) / ((frames[frames.length - 1].t - frames[0].t) / 1000);
   // Real walking before any number (13 Dec 2026 review, movement.md): a person standing still filmed perfectly scored
   // 100/100 with 337 "steps"/min. A clear picture is not proof of motion, so the feet must move against the hips first.
-  if (!(footTravel(frames) >= MIN_FOOT_TRAVEL)) return { ok: false, still: true, reason: NOT_WALKING };
+  if (!(footTravel(frames) >= MIN_FOOT_TRAVEL)) return { ok: false, still: true, reason: notMoving(mode) };
   const views = frames.map(f => viewOf(f.px));
   const view = views.filter(v => v === 'side').length >= views.length / 2 ? 'side' : 'front';
   const r = view === 'side' ? sideView(frames, fps, mode, speed) : frontView(frames, fps, mode);
@@ -85,6 +85,8 @@ export function analyseGait(frames, { mode = 'walk', speed = null } = {}) {
 }
 
 export const NOT_WALKING = 'We couldn\'t see you walking, so there is no result this time. Try again: walk at your usual pace for about 6 seconds with your whole body in view.';
+export const NOT_RUNNING = 'We couldn\'t see you running, so there is no result this time. Try again: run at an easy pace for about 6 seconds with your whole body in view.';
+const notMoving = mode => (mode === 'run' ? NOT_RUNNING : NOT_WALKING);
 // How far the feet must move against the hips, in leg lengths (spread between the 10th and 90th percentile of the
 // ankle's position). Side-on walking moves the ankle about 0.5–1 leg length;
 // tracker wobble on a person standing still is a few hundredths.
@@ -137,10 +139,10 @@ function sideView(frames, fps, mode, speed = null) {
   // acceptable. Each side is measured only from its own events; a seen leg with fewer than 2 heel strikes gets no numbers.
   const stepless = {};
   for (const k of ['L', 'R']) { stepless[k] = seen[k] && per[k].hs.length < 2; if (stepless[k]) seen[k] = false; }
-  if (!seen.L && !seen.R) return { ok: false, still: true, reason: NOT_WALKING };
+  if (!seen.L && !seen.R) return { ok: false, still: true, reason: notMoving(mode) };
   const both = seen.L && seen.R;
   const allHS = [...(seen.L ? per.L.hs.map(i => ({ i, s: 'L' })) : []), ...(seen.R ? per.R.hs.map(i => ({ i, s: 'R' })) : [])].sort((a, b) => a.i - b.i);
-  if (allHS.length < (both ? 4 : 2)) return { ok: false, reason: 'I couldn\'t pick out enough steps. Walk side-on to the camera for at least 6 seconds, or use a treadmill.' };
+  if (allHS.length < (both ? 4 : 2)) return { ok: false, reason: 'I couldn\'t pick out enough steps. ' + (mode === 'run' ? 'Run' : 'Walk') + ' side-on to the camera for at least 6 seconds, or use a treadmill.' };
 
   // One leg seen: its heel strikes are a full stride apart, so steps per minute is twice the strides.
   const stepTimes = []; for (let j = 1; j < allHS.length; j++) stepTimes.push((T[allHS[j].i] - T[allHS[j - 1].i]) / (both ? 1 : 2));
@@ -235,6 +237,8 @@ function sideView(frames, fps, mode, speed = null) {
   return { ok: true, view: 'side', mode, metrics, findings, curves, cadence, steps: allHS.length, cycles: stats.L.n + stats.R.n, legs: both ? 'both' : seen.L ? 'L' : 'R' };
 }
 
+/** Degrees of hip drop where the member is also told to film again and see a physio. [J], 30 Dec 2026, not yet checked by a physio. */
+export const HIP_DROP_CHECK = 12;
 function frontView(frames, fps, mode) {
   // Pelvic tilt per frame, + = right hip lower. The drop on each side happens while standing on the opposite leg.
   const tiltSig = smooth(frames.map(f => {
@@ -263,10 +267,10 @@ function frontView(frames, fps, mode) {
   // Front-on, steps are counted from the ankles' alternating height. 13 Dec 2026 review (movement.md): this cadence was
   // always marked acceptable, even at 337 steps/min from a person standing still. It now needs at least 4 counted steps
   // and a rate a person can walk or run at; otherwise there is no front-view result.
-  if (steps < 4) return { ok: false, still: true, reason: NOT_WALKING };
+  if (steps < 4) return { ok: false, still: true, reason: notMoving(mode) };
   const cadence = steps / dur * 60;
   const plausible = mode === 'run' ? [120, 240] : [40, 160];
-  if (!(cadence >= plausible[0] && cadence <= plausible[1])) return { ok: false, reason: 'We couldn\'t count your steps reliably from the front. Try again side-on to the camera, walking at your usual pace for about 6 seconds.' };
+  if (!(cadence >= plausible[0] && cadence <= plausible[1])) return { ok: false, reason: 'We couldn\'t count your steps reliably from the front. Try again side-on to the camera, ' + (mode === 'run' ? 'running at an easy' : 'walking at your usual') + ' pace for about 6 seconds.' };
   const cadNorm = mode === 'run' ? [160, 190] : [100, 125];
 
   const fmt = (v, d = 1) => Number.isFinite(v) ? v.toFixed(d) : '–';
@@ -278,7 +282,7 @@ function frontView(frames, fps, mode) {
   ];
   const findings = [];
   // 14 Dec 2026 5/5 work (measurement): one camera can't see a cause, so the finding says what was seen, not why (audit 3.2 wording).
-  if (Math.max(dropL, dropR) >= 5) findings.push({ title: `Hip drop on the ${dropR > dropL ? 'right' : 'left'}`, why: `When you stood on your ${dropR > dropL ? 'left' : 'right'} leg, your hips weren't level: the opposite hip sank. Hip strength work on the standing side is a common way to train this.`, fix: [`Side-lying abduction, ${dropR > dropL ? 'left' : 'right'} side first`, 'Single-leg stance with level hips', 'Lateral band walks'] });
+  if (Math.max(dropL, dropR) >= 5) findings.push({ title: `Hip drop on the ${dropR > dropL ? 'right' : 'left'}`, why: `When you stood on your ${dropR > dropL ? 'left' : 'right'} leg, your hips weren't level: the opposite hip sank. Hip strength work on the standing side is a common way to train this.${Math.max(dropL, dropR) >= HIP_DROP_CHECK ? ' This is a large drop for one film. Film it again. If it shows again, or you have pain, weakness or numbness, see a physio.' : ''}`, fix: [`Side-lying abduction, ${dropR > dropL ? 'left' : 'right'} side first`, 'Single-leg stance with level hips', 'Lateral band walks'] });
   if (Math.max(vL, vR) >= 5) findings.push({ title: `Knee drifts inward (${vL > vR ? 'left' : 'right'})`, why: 'Dynamic knee valgus loads the inside of the knee and is linked to patellofemoral pain.', fix: ['Clamshells', 'Banded squats, knees out', 'Short-foot drill'] });
   if (width < 0.4) findings.push({ title: 'Narrow, crossover steps', why: 'Feet landing close to or across the midline increase hip and IT-band load.', fix: ['Run or walk along a line, feet either side', 'Hip abductor strength'] });
   // The summary must agree with the numbers: a metric with no number is "not measured", and a red metric without its

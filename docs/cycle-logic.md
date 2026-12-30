@@ -101,6 +101,120 @@ row, or positives spread over more than 5 days. After that:
 
 Both are read-only. The module that combines them with sleep, HRV, mood and training is built separately.
 
+## 5. Front of the page, ticking, quick answers, grid, life stage (29 December 2026)
+
+QK chose these five on 29 December 2026. Every number below is **[J] judgement**: a design choice, not a study finding.
+None of them estimates, predicts or diagnoses anything.
+
+| Rule | Value | Why |
+| --- | --- | --- |
+| Two runs of ticked days are asked about ("one period?") when only a few blank days lie between (`js/cycle/ticks.js` `ASK_GAP_DAYS`) | 3 blank days or fewer | [J] A short gap is more often one period than two. The app asks; "No" saves nothing |
+| A day ticked soon after a start that is still open is asked about too, however many days between are blank (`SAME_PERIOD_DAYS`) | 7 days | [J] The model's own window for an open period |
+| A run of ticked days that reaches yesterday or today stays open (`OPEN_DAYS`) | 1 day | [J] The app never closes a period for her. One day ticked on its own is a start with no end |
+| Quick answers come from the same cycle day, give or take (`js/cycle/likely.js` `NEAR_DAYS`) | 2 days | [J] Cycles differ by a few days |
+| ...of her last finished cycles (`CYCLES`), and only answers given in at least (`MIN_CYCLES`) | 6 cycles; 2 of them | [J] One cycle alone is not put first. The rest of the four places follow one fixed order, shown the same way, so nothing is said about her |
+| The grid is drawn once a symptom is logged in at least (`js/cycle/glance.js` `GRID_MIN_CYCLES`) | 2 cycles | [J] One row has nothing to sit beside. It draws her entries only; `patterns.js` alone decides what is called a pattern |
+| "Log period" is not offered on the front after a birth (`js/cycle/ui.js` `LOCHIA_DAYS`) | first 42 days | The app's own line that bleeding after birth is not a period and settles over about 6 weeks (`js/cycle/pregnancy.js`); using it to hide the button is [J] |
+
+An unticked day is unknown, never "no bleeding". Unticking a whole period deletes that period only; symptoms and flow
+stay. "Trying for a baby" has no state in Cycle: its tile leads to the existing answer in Health profile. Estimated
+fertile days (section 7) do not depend on it.
+
+## 6. Rows of dots, day numbers, the one-page report, hiding topics (29 December 2026)
+
+QK said yes to these four on 29 December 2026. Nothing here estimates, predicts or judges.
+
+- **Rows of dots** (`js/cycle/glance.js` `cycleRows`): period, today, other days, and estimated fertile days
+  where section 7 allows them. A gap that holds a
+  pregnancy gets no row. The current row stops counting after 90 days (`PLAUSIBLE.max`).
+- **Day numbers** (`js/cycle/calendar.js` `cycleDays`): from her logged starts, up to today only. None across a gap marked
+  as a missed log or a pregnancy, and none past day 90.
+- **Report for a doctor** (`js/cycle/summary.js` `reportPage`): one A4 page. The preview, the print, the PDF and the text
+  file are the same lines. When a record is long, the oldest periods, cycle lengths, checks and test results are left
+  out and counted on the page. **[J] judgement**: the newest entries matter most; print between 9.5 and 7.5 points.
+- **Hide sex and pregnancy topics** (`js/cycle/model.js` `topicsHidden`): wording on this screen only. No stored answer
+  changes, so food, medicine, skin and training protections read what they read before. Kept on purpose: the
+  contraception warning and question, every red-flag list and doctor line, and "a home pregnancy test can tell you"
+  when a period is late. It waits while she is pregnant or after a birth, because those cards carry her warnings. If she
+  is trying for a baby, the tile is hidden and her answer in Health profile stays as it is.
+
+## 7. Estimated fertile days and "About the menstrual cycle" (29 December 2026)
+
+QK asked for both on 29 December 2026: "I want you to show the fertile days" and as much information as possible about
+the menstrual cycle. This replaces the earlier rule that Cycle never shows fertile days. It is an estimate, never a
+confirmed ovulation and never contraception. Showing fertile days can change how regulators class the app: this needs
+to be in QK's regulatory file.
+
+| Rule (`js/cycle/fertile.js`) | Value | Why |
+| --- | --- | --- |
+| Six most likely days, ending on the estimated ovulation day | 5 + 1 | Wilcox 1995 (NEJM, doi 10.1056/NEJM199512073332301): conception only in the six days ending on ovulation day |
+| Days from ovulation to the next period | 13 | Means of 12.4 (Bull 2019, doi 10.1038/s41746-019-0152-7) and 13.7 (Faust 2019, doi 10.1016/j.fertnstert.2019.05.008). [J] rounded between them |
+| Wider "possible" days | 1.28 x 2.55 days, joined with the 80% half-width of the next-period estimate | 2.55 comes from the 7 to 17 day 95% interval in Bull 2019. [J] The joining assumes the two vary independently and are roughly bell-shaped. Not checked on real cycles |
+| Finished cycles needed | 2 | [J] One cycle alone is a guess |
+| Not drawn when the next-period estimate is wider than | 6 days either side | [J] |
+| Finished cycles that get fertile days | 21 to 45 days | [J] |
+| After hormones, a pregnancy, a birth or perimenopause was switched off | only cycles since then, and 2 finished ones first | [J] The app's own rule after a birth. A tick undone the same day is ignored. "Other" contraception changed to none counts too, and the day survives an export and restore |
+
+Shown only when all of these hold: the app knows she is 18 or over; status natural or thyroid; contraception answered "No"
+or copper coil; periods not said to be irregular or absent; no other condition or medicine ticked; estimates and these
+topics not hidden; not paused, not late; no positive pregnancy test in Bloods; and no pregnancy, birth, breastfeeding,
+menopause or PMOS told to another screen. A positive ovulation test outside the likely days makes them step back.
+Wherever the days are drawn, the page says "Not contraception", and the calendar and dots also say any day can be
+fertile. The reason: only about 30% of women had all their fertile days between days 10 and 17 (Wilcox 2000, doi
+10.1136/bmj.321.7271.1259), and apps that use dates alone found the ovulation day at best 21% of the time (Johnson
+2018, doi 10.1080/03007995.2018.1475348). The word "safe" is never used. The days never go into the doctor report,
+the plan, food or reminders.
+
+**About the menstrual cycle** (`js/cycle/learn.js`): six short topics. Each topic's sources are listed in the code, not on
+the page. The figures for adults are the doctor checks' own (FIGO 2018); under 18, or when age is unknown, 21 to 45 days
+(ACOG 651), with no fertile-days topic. "When to see a doctor" is never folded inside the section. On hidden topics the
+pregnancy and sex wording goes and the warning signs stay.
+
+## 8. Cycle, food and the Twin together (29 December 2026)
+
+QK, 29 December 2026: the departments should act on what Cycle knows, and hungry days around a period should move food to
+maintenance, with the usual plan coming back afterwards.
+
+- **Her permission** (`js/cycle/model.js` `linkUse`): named, asked once, on the first day she logs something it would act
+  on. Off or withdrawn: the hold and the Twin's facts go at once.
+- **Hungry days** (`js/cycle/foodhold.js`): only a day SHE logged with strong cravings or more appetite starts it (Cycle or
+  the mood check-in), never a date alone. It counts from 7 days before the earliest expected day of her next period to the
+  end of the period: 7 days at most before it starts and 7 in it, so 14 in one cycle. All of these numbers are [J]. A calorie cut waits at her everyday level. After it the
+  same plan comes back; no bigger cut makes up for it. It only ever adds food: someone maintaining, gaining or already
+  eating as much is left alone, and protein is not lowered. "Keep my usual target" sets it aside for two weeks.
+- **Evidence**: women ate about 168 kcal a day more before a period (Tucker 2025, doi 10.1093/nutrit/nuae093; no women with
+  disordered eating were included). A 6-month trial of a cycle-fitted plan found no clear extra weight loss over all women
+  (Geiker 2016, doi 10.3945/ajcn.115.126565). So the hold is a coaching decision [J], not a proven way to lose more.
+- **The weekly check-in** offers no change either way while food is held. The diet weeks keep counting.
+- **The Twin** hears two plain facts about today: food is held, a harder day was logged. No date, symptom or value. The
+  saved decision keeps only an unreadable check code of what it was built from. Her calorie target does sync as it always
+  has, so a coach can see the number change; the reason is never sent, and her permission card says so. The hold's last day is kept on this phone only (`shred_cycle_food_hold`), never in the profile.
+- **Training** is unchanged: an easier session is offered on a day she logs as hard, never set from the calendar.
+
+## 9. What other pages may read (29 December 2026)
+
+QK, asked what the app may still read when she says no to "Use Cycle for my plan": **"Only pregnancy"**, widened the same day to
+pregnancy, breastfeeding and a recent birth.
+
+- `js/cycle/outside.js` holds the one rule and the list of every reader. `tests/cycle-outside.test.mjs` fails when a new
+  reader is not listed or does not go through it.
+- **No**: whether she is pregnant, breastfeeding or recovering after a birth, for the safety checks. Hungry days, the long-gap calorie pause, the urgent-sign mark,
+  and the week of pregnancy stop as well.
+- **Yes, or never asked**: as before. The page now says what is true: her plan and other pages use her cycle on this phone.
+- **Not agreed to Cycle, or withdrawn**: nothing.
+
+## 10. One answer about her condition, in every part of the app (29 December 2026)
+
+- `js/lifestage.js` `lifeStage()` stays the one reader for pregnant, trying, breastfeeding and after a birth.
+- **Two answers disagree.** Any yes holds, because it is the safer one. When she ends a stage in one place and another still
+  says yes, Home asks once: "Your pregnancy answer has changed. Use it in the whole app?" [J] It never asks whether she is
+  pregnant and never asks why. Cycle's own record is only changed in Cycle.
+- **PMOS and thyroid** ticked in Cycle are kept in memory for checks on this phone (`js/health-profile.js` `conditionsOf`).
+  They are never saved outside Cycle and never in `healthFlagsOf`, which feeds the coach chat and the doctor page.
+- **"I'm not having periods"** on the life-stage card shows the doctor advice of the 90-day rule in
+  `js/cycle/doctorchecks.js` (ACOG CO 651). No plan changes.
+- **A limit from her doctor or midwife** never lifts by itself; after the pregnancy or recovery she is asked if it still holds.
+
 ## Sources for the cut-offs
 
 - "3 over 6" temperature rule and the coverline: the standard symptothermal method rule (e.g. Frank-Herrmann et al.,

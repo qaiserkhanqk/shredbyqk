@@ -12,7 +12,7 @@
 //    it's split in two ("halwa puri", "daal chawal", "keema naan"), then the least useful word is dropped.
 //  - Numbers: ek, do, teen…, aadha, dedh, dhai, sawa (+¼), paune (−¼), "two and a half", "a couple".
 //  - Containers convert by weight: a plate of karahi ≈ 1½ katori, a pao of dahi ≈ 250 g.
-import { DISH, DISHES } from './nutrition.js';
+import { DISH, DISHES, dietWords } from './nutrition.js';
 import { withSugar } from './foodsugar.js';
 import { searchPlaces, PLACES } from './menus.js';
 
@@ -157,7 +157,7 @@ const CREAMY = new Set(['kofta', 'kofte', 'koftay', 'karahi', 'handi', 'kebab', 
 const isFlavour = (id, rest) => (id === 'malai_balai' && CREAMY.has(rest[0])) || (DISH[id]?.kind === 'fruit' || NUT_DISH.has(id)) && FLAVOURED.has(rest.find(x => !['ka', 'ki', 'ke', 'wala', 'wali', 'flavour', 'flavor'].includes(x)));
 /** One phrase's words → a dish (or a place's menu item), or null. Tries splitting and dropping words. */
 function match(qw, depth = 0) {
-  if (!qw.length) return null;
+  if (!qw.length || qw.every(w => /^(cans?|tins?)$/.test(w))) return null;
   const query = qw.join(' ');
   // "kfc zinger", "nagina burger": a named place wins.
   const menu = searchPlaces(query, [], 1)[0];
@@ -429,7 +429,10 @@ function once(r) {
   }
   return { ...r, items };
 }
+// "coke 2 cans" is "2 can coke", and "can" alone names no food: "(can)" in a dish's name had logged a second, sugary cola.
+const CANS_AFTER = /(^|[,;]\s*|\b(?:and|aur|with)\s+)((?:(?!\b(?:and|aur|with)\b)[a-z ])+?)\s+(\d+|a|an|one|two|three|ek|aik|do|teen)\s+(?:cans?|tins?)\b(?=\s*(?:$|[,;.]|and\b|aur\b|with\b))/gi;
 function parseMealOnce(text) {
+  text = dietWords(text).replace(CANS_AFTER, '$1$3 can $2');
   // The iPhone's recogniser adds full stops and question marks ("keema khaya."): they are not part of any dish.
   text = String(text || '').replace(/[.?!।؟]+(\s|$)/g, ', ').replace(/[,\s]+$/, '')
     .replace(/\b(?:6|six|chhe|che)\s*-?\s*(?:inch|inches|inchi)\b/gi, 'sixinch').replace(/\b(?:12|twelve|barah)\s*-?\s*(?:inch|inches|inchi)\b|\bfoot ?long\b/gi, 'footlong');
@@ -551,9 +554,17 @@ function parseMealPlain(text) {
 /** True when the search box text looks like a whole meal rather than one food. */
 // Also a meal: two or more foods said one after another with no number or "aur" ("nihari paratha pancakes chai",
 // QK's phone 2026-11-30: the list was read right, but the screen searched it as one dish and said "no match").
+const AMOUNT_AFTER = /[a-z]\s+(\d+(\.\d+)?|half|aadhi|aadha|ek|aik|do|one|two|three)\s*(plates?|bowls?|cups?|glass(es)?|katori|pieces?|slices?|g|gm|grams?|kg|kilo|ml|cans?)\b/, GLUED = /^\s*\d+(\.\d+)?(g|gm|kg|ml)\b/;
+// Only when the foods found carry every word typed: "protein bar 60 g" is a packaged food to search for, not a plate.
+const saysIt = text => {
+  const { items, unknown } = parseMeal(text), has = items.map(i => (i.name?.includes(' · ') ? '' : norm(`${DISH[i.ref.id]?.name || i.name} ${DISH[i.ref.id]?.alias || ''}`))).join(' ');
+  return items.length > 0 && !unknown.length && norm(text).split(' ').every(w => !/[a-z]/.test(w) || w in NUM || w in UNIT || /^(half|aadhi|aadha|plates|bowls|pieces?|slices?|can|cans)$/.test(w) || FILLER.has(w) || has.includes(w));
+};
 export const looksLikeMeal = text => {
   if (/[\u0900-\u097F]/.test(text || '')) text = hindiToRoman(text);
   return splitMeal(text).length > 1 || /^\s*(\d|ek|aik|do|teen|char|aadh|half|dedh|dhai|sawa|paune|one|two|three|a couple)\b/i.test(norm(text))
+    // An amount said after the food ("chicken biryani 1 plate", "daal half bowl"), 30 Dec 2026.
+    || ((AMOUNT_AFTER.test(norm(text)) || GLUED.test(String(text || '').toLowerCase())) && saysIt(text))
     || (norm(text).split(' ').length >= 2 && parseMeal(text).items.length >= 2);
 };
 

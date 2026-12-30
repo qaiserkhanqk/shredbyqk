@@ -115,6 +115,12 @@ check('micro plates: bench goes up 1 kg, squat 2.5 kg', P.stepKg('big-upper', 'k
   const rated = sq5.map(x => ({ ...x, rir: 2 }));
   check('2 reps left in the tank raise the estimate (100 × 7)', near(P.bestE1([rated]), 123.33, 0.1), P.bestE1([rated]));
   w = P.nextFor(CURL, day('curl', 0, 12, 10, { target: 10 }), { scheme: { sets: 3, lo: 8, hi: 12 }, pct: 0.9, week: 3 });
+  { // 29 Dec 2026: 24 weeks of the % wave, every set done, no effort answers. It fell from 147.5 to 82.5 kg in 12 weeks before.
+    const log = [7, 3].flatMap(d => [0, 1, 2, 3].map(i => ({ ex: 'squat', at: 1.8e12 - d * 864e5 + i, kg: 160, reps: 5, target: 5, planSets: 4 }))), heavy = [];
+    for (let wk = 0; wk < 24; wk++) for (const d of [0, 3]) { const t = 1.8e12 + (wk * 7 + d) * 864e5, r = P.nextFor(SQ, log, { scheme: { sets: 4, lo: 4, hi: 4 }, pct: [0.75, 0.825, 0.9, 0.75][wk % 4], light: wk % 4 === 3, now: t });
+      if (!d && wk % 4 === 2) heavy.push(r.kg); for (let i = 0; i < r.sets; i++) log.push({ ex: 'squat', at: t + i, kg: r.kg, reps: r.reps, target: r.reps, planSets: r.sets }); }
+    check('the % wave never drifts down, and climbs slowly', heavy.every((x, i) => !i || x >= heavy[i - 1]) && heavy.at(-1) > heavy[0] && heavy.at(-1) <= heavy[0] * 1.15, heavy.join());
+  }
   check('accessories keep reps-based progression (no %)', w.action !== 'pct', JSON.stringify(w));
 }
 if (fail) { console.log(`${fail} FAILED`); process.exit(1); }

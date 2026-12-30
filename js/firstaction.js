@@ -14,6 +14,8 @@
 //            A session that ended in a safety stop is not an action [J] (owner judgement, 18 Dec 2026: stopping because
 //            something felt wrong is the right call, but it is not "first success"). An ordinary stop with real sets
 //            still counts: the work happened, and Home's wins already say "your work is saved".
+//            28 Dec 2026 (audit, part 2): a run this phone recorded (source 'gps', real distance and time) whose session is
+//            missing counts once, as the workout it is. Never an Apple Health import or a typed-in run on its own.
 //   class    a follow-along class or routine (saved only when finished)
 //   move     an easy-movement timer run to its end (js/quickstart.js moveRecord writes nothing when stopped early)
 //   calm     a calm break that finished (js/evidence.js calmFinished: not aborted, not ended early, not zero minutes)
@@ -23,6 +25,8 @@
 // Never an action: opening a screen, choosing a route, a notification, a wearable import alone, a self-report
 // ("did you train?" yes), a pain or morning note, demo or preview data.
 import { keyOf, validSet, validRecord, foodWhy, calmFinished, rehabEvents, sessionIndex, kindOf } from './evidence.js';
+import { opportunityFacts } from './workout-evidence.js';
+import { sameRun, SAME } from './trainload.js';
 
 export const ACTION_KINDS = Object.freeze(['workout', 'class', 'move', 'calm', 'meal', 'rehab']);
 const NOT_ACTION = new Set(['safety-stop']); // [J] see above
@@ -33,6 +37,24 @@ const NOT_ACTION = new Set(['safety-stop']); // [J] see above
 export const genuineMeal = (e, now = Date.now()) => foodWhy(e, now) === null && !!e.ref;
 /** An easy-movement timer that ran to its end. */
 export const finishedMove = (m, now = Date.now()) => validRecord(m, now) && Number(m.minutes) > 0;
+
+/** Runs this phone recorded that no session, deletion or safety stop already answers for, copies once. A session that
+ *  was deleted still answers for its run, so deleting it never brings the run back. */
+function loneRuns(S, now) {
+  const runs = (S.runs || []).filter(r => r && r.source === 'gps' && !r.internal && validRecord(r, now) && Number(r.distM) > 0 && Number(r.movingSec) > 0);
+  if (!runs.length) return [];
+  const logged = (S.sessions || []).filter(s => s && kindOf(s) === 'run'), facts = opportunityFacts(S.opportunities, now), clash = new Set(facts.filter(x => x.status === 'conflict').map(x => x.id));
+  // Two phones that disagree about a workout: it is not brought back while that is open.
+  const judged = new Set([...facts.filter(x => ['deleted', 'safety-stop'].includes(x.status)), ...(clash.size ? S.opportunities.filter(x => clash.has(x?.id)) : [])].map(x => x.workoutId));
+  const end = r => +r.at + Math.max(Number(r.elapsedSec) || 0, Number(r.movingSec)) * 1000, out = [];
+  // Ticked by hand in the running plan: stamped when ticked, so up to SAME.ratingHours [J] after the run is the same run.
+  const answered = r => (r.id != null && judged.has(r.id)) || logged.some(s => (r.id != null && (s.runId === r.id || s.workoutId === r.id)) || (!s.runId && +s.at >= +r.at && +s.at <= end(r) + SAME.ratingHours * 36e5));
+  for (const r of runs.sort((a, b) => a.at - b.at)) {
+    const x = { id: r.id ?? null, at: +r.at, minutes: Number(r.movingSec) / 60 };
+    if (!answered(r) && !out.some(y => sameRun(y, x))) out.push(x);
+  }
+  return out;
+}
 
 /** Every eligible action, oldest first: [{ kind, at, day }]. day is the calendar day it counts on (a workout keeps its
  *  intended day, so one that crossed midnight stays on the day it started). Nothing about what was done. */
@@ -52,6 +74,7 @@ export function eligibleActions(S = {}, { now = Date.now(), tz } = {}) {
     const g = groups.get(id(s.sameWorkoutAs) || id(s.workoutId) || `legacy:${keyOf(s.at, tz)}:${kindOf(s)}`);
     if (g && !(s.rehab === true && asRehab.has(g.id))) add('workout', +s.at, g.day);
   }
+  for (const r of loneRuns(S, now)) add('workout', r.at);
   for (const m of S.easyMoves || []) if (finishedMove(m, now)) add('move', +m.at);
   for (const c of S.calm || []) if (calmFinished(c, now)) add('calm', +c.at);
   for (const e of S.food?.log || []) if (genuineMeal(e, now)) add('meal', +e.at);

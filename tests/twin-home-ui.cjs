@@ -53,6 +53,16 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   check('after withdrawal Sleep is no longer used, the basic plan carries on, and the decision has a new revision', d2.perm.on === false && !d2.sleep && d2.start === true && d2.rev > d1.rev, JSON.stringify(d2));
   check('the sheet says it is off and nothing else changed', /Joined-up planning is off/.test(await txt()));
 
+  // 29 Dec 2026 (QK: "Yes, result only"): a private page is offered on its own box, unticked, and sends one word only.
+  await p.click('#rsheetBody [data-tw="consent-edit"]'); await p.waitForTimeout(200);
+  check('private pages are asked for apart, unticked, and Cycle is not offered to someone who does not use it', await p.evaluate(() => { const l = document.querySelector('#rsheetBody [data-tw-cat="r:longevity"]'); return !!document.getElementById('twResults') && !!l && !l.checked && !document.querySelector('#rsheetBody [data-tw-cat="r:cycle"]'); }));
+  if (process.env.SHOT) { await p.evaluate(() => document.getElementById('twResults').scrollIntoView({ block: 'center' })); await p.waitForTimeout(200); await p.screenshot({ path: process.env.SHOT }); }
+  await p.check('#rsheetBody [data-tw-cat="r:longevity"]'); await p.click('#rsheetBody [data-tw="consent-save"]'); await p.waitForTimeout(300);
+  const dr = await p.evaluate(() => { const d = globalThis.__qkDecision(); return { perm: d.permission, depts: Object.keys(d.departments) }; });
+  check('allowed: the page is not named on the closed sheet, and the day\'s decision holds nothing from it', /Private pages send one word only/.test(await txt()) && !/Longevity/.test(await p.evaluate(() => document.querySelector('#twWhy h3:last-of-type + p')?.textContent || '')) && !dr.depts.includes('longevity'), JSON.stringify(dr));
+  await p.click('#rsheetBody [data-tw="consent-edit"]'); await p.waitForTimeout(150); await p.click('#rsheetBody [data-tw="consent-off"]'); await p.waitForTimeout(300);
+  check('"Use none" takes the private page back too', Object.keys((await state()).twin.plan.cats).length === 0 && !/Private pages send/.test(await txt()));
+
   // "Not today" on the gym task, then put it back. One tap, one change; the plan itself is untouched.
   const plan0 = JSON.stringify((await state()).plan), prog0 = JSON.stringify((await state()).program);
   await p.click('#rsheetBody [data-tw^="no:"]'); await p.waitForTimeout(250);

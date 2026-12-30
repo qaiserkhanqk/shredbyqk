@@ -90,6 +90,15 @@ export function healthFlagsOf(S) {
   for (const id of [...out]) for (const u of IMPLIES[id] || []) out.add(u);
   return out;
 }
+/* What she told Cycle's own set-up (PMOS, thyroid), for the checks that run on this phone (29 Dec 2026). In memory only,
+ * never saved, and kept out of healthFlagsOf: that list also feeds the coach chat, the doctor page and the health
+ * question's own ticks. js/cycle-care-ui.js sets it with her Cycle agreement and clears it after a no. Before this, Cycle
+ * passed on one status, so PMOS was lost when she also ticked the pill or perimenopause. */
+let fromCycle = [], cycleOwner = null;
+export function setCycleConditions(list, hers = null) { fromCycle = (Array.isArray(list) ? list : []).map(norm).filter(x => x === 'pmos' || x === 'thyroid'); cycleOwner = hers; }
+export const cycleConditions = () => { try { return cycleOwner && !cycleOwner() ? [] : [...fromCycle]; } catch { return []; } };
+/** Declared anywhere, Cycle included. For on-phone checks only: never for anything sent, shared or printed. */
+export const conditionsOf = S => new Set([...healthFlagsOf(S), ...cycleConditions()]);
 /** The same flags as { id: true }, for rules written against an object (js/hydration.js electrolytes). */
 export const healthFlagMap = S => Object.fromEntries([...healthFlagsOf(S)].map(id => [id, true]));
 /** Has the person declared this flag anywhere? */

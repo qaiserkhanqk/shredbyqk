@@ -65,7 +65,7 @@ let n = 0; const meal = (d, name, h) => ({ id: 'pg' + ++n, at: at(d, h), name, m
     await tap('[data-rr=ease]'); check('Ease back in: easier runs, said plainly, with Undo', /Easier runs for now/.test(await text('[data-realign]')) && await p.isVisible('[data-rr=undo]') && await km() !== was, `${was} → ${await km()}`);
     await tap('[data-rr=undo]'); check('Undo brings the plan and the question back', await km() === was && !!(await p.$('[data-realign=gap]')));
     await tap('[data-rr=carry]'); check('Carry on changes no run', await km() === was);
-    await tap('[data-rr=ask]'); await tap('[data-rr=rest]'); check('Not feeling well: the runs rest until they say so', /resting/.test(await text('[data-realign]')) && await p.isVisible('[data-rr=better]') && !/about \d/.test(await km()), await km());
+    await tap('[data-rr=ask]'); await tap('[data-rr=nosign]'); /* 29 Dec 2026: the warning signs are asked first */ await tap('[data-rr=rest]'); check('Not feeling well: the runs rest until they say so', /resting/.test(await text('[data-realign]')) && await p.isVisible('[data-rr=better]') && !/about \d/.test(await km()), await km());
   });
 
   await part('rehearsal', HYROX, async ({ p, tap, text, get, open, fits }) => {

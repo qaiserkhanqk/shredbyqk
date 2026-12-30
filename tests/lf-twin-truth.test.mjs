@@ -12,7 +12,7 @@ const reload = S => JSON.parse(JSON.stringify(S));
 const tr = d => d.tasks.find(t => t.dept === 'training');
 /* the real function from js/app.js */
 const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-const joined = S => { const b = { S, DIN, TWA, TWC, BRK: { accountOf: () => member }, dayKey: () => day, alsoToday: () => [], gateNow: () => AG.activityGate(S, { now }), mealsLoggedToday: () => 0, weekMealNow: () => null, obLiveWorkout: () => false, todaySessionId: () => 'A' };
+const joined = S => { const b = { S, cycleCareUI: { twinSays: () => null }, DIN, TWA, TWC, BRK: { accountOf: () => member }, dayKey: () => day, alsoToday: () => [], gateNow: () => AG.activityGate(S, { now }), mealsLoggedToday: () => 0, weekMealNow: () => null, obLiveWorkout: () => false, todaySessionId: () => 'A' };
   return Function(...Object.keys(b), 'return ' + app.slice(app.indexOf('function joinedFacts('), app.indexOf('function decisionFacts()')))(...Object.values(b))(now, null, null, 0, 0, null, null); };
 const line = (S, dept) => joined(S).contributions.find(c => c.dept === dept);
 

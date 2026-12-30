@@ -46,7 +46,7 @@ export function note({ profile, adapt: A, weights = [], now = Date.now() }) {
   const g = N.dietGoal(profile || {}), was = A.goalSeen;
   // A cut the app is holding (pregnancy, missed periods, underweight) is not dieting: the weeks start again when it lifts.
   if (g === 'lose' && was === 'lose') {
-    const h = N.deficitHeld(profile, now), held = !!h && h !== 'break';
+    const h = N.deficitHeld(profile, now), held = !!h && h !== 'break' && h !== 'hunger'; // a few hungry days are still the same diet
     if (held) { if (A.cutHeld) return false; A.cutHeld = now; return true; }
     if (A.cutHeld) { delete A.cutHeld; A.dietFrom = now; A.cutStart = now; return true; }
   } else delete A.cutHeld;

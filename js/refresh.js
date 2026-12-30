@@ -10,6 +10,10 @@
 // Pure functions, unit tested.
 import { liftClass } from './progression.js';
 
+// Sprint starts, cuts and shuffles are filed as gym work, so a bodyweight member's calf raise or hip abduction was swapped for
+// "45° and 90° Cuts" or "Acceleration Starts" (independent check, 30 Dec 2026). They only ever stand in for one another. [J]
+const DRILLS = new Set(['flySprint', 'accelSprint', 'decelDrill', 'runSprints', 'run_hillSprints', 'condRSA', 'condSIT', 'turn505', 'courtBursts', 'yProwlerSprint', 'cutDrill', 'lateralShuffle', 'ghosting', 'sprawl', 'heelFlicks', 'jumpSquat']);
+export const drillMatch = (from, to) => !DRILLS.has(to) || DRILLS.has(from);
 /** Similar exercises for a swap, best first. */
 export function alternatives(id, lib, { avoid = [], exclude = [], n = 6 } = {}) {
   const me = lib[id]; if (!me) return [];
@@ -25,7 +29,7 @@ export function alternatives(id, lib, { avoid = [], exclude = [], n = 6 } = {}) 
   };
   return Object.values(lib)
     // Same type of training (HYROX with HYROX, Olympic with Olympic) and, for camera lifts, the same movement.
-    .filter(x => x.id !== id && !x.rehab && !avoid.includes(x.id) && !exclude.includes(x.id) && (x.kind || 'gym') === (me.kind || 'gym') && (!me.pattern || x.pattern === me.pattern))
+    .filter(x => x.id !== id && !x.rehab && drillMatch(id, x.id) && !avoid.includes(x.id) && !exclude.includes(x.id) && (x.kind || 'gym') === (me.kind || 'gym') && (!me.pattern || x.pattern === me.pattern))
     .map(x => ({ id: x.id, s: score(x) }))
     .filter(x => x.s >= 4)
     .sort((a, b) => b.s - a.s || a.id.localeCompare(b.id))
@@ -56,7 +60,6 @@ export const isFastLift = id => FAST_LIFT.test(id) && !NOT_FAST.test(id);
 // could come back as a barbell deadlift, a leg curl as sprint starts, easy cycling as court ghosting and rear-delt work as
 // front raises. A swap now keeps the slot's job: no heavier class of lift, no drill, the same end of the shoulder, holds
 // for holds, and a power clean stays a power clean [J].
-const DRILLS = new Set(['flySprint', 'accelSprint', 'decelDrill', 'runSprints', 'run_hillSprints', 'condRSA', 'condSIT', 'turn505', 'courtBursts', 'yProwlerSprint', 'cutDrill', 'lateralShuffle', 'ghosting', 'sprawl', 'heelFlicks', 'jumpSquat']);
 const REAR = /rearDelt|facePull/i, big = x => (liftClass(x) || '').startsWith('big'), power = id => /Power/.test(id);
 export function sameJob(from, to, lib) {
   const a = lib[from], b = lib[to]; if (!a || !b) return false;

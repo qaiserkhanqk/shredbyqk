@@ -27,10 +27,12 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     const list = () => p.evaluate(() => [...document.querySelectorAll('#todayList [data-train]')].map(b => [b.dataset.train, b.innerText.replace(/\s+/g, ' ')]));
     const l0 = await list();
     check('a workout with several exercises today', l0.length >= 4, JSON.stringify(l0));
-    const ids = l0.map(x => x[0]), planned = t => +(/(\d+)\s*[×x]/.exec(t) || [])[1];
+    // 29 Dec 2026: the day now opens with McGill's Big 3, so the finished lift and the next one are the first two barbell lifts, not the first two rows.
+    const main = l0.findIndex(x => /squat|benchPress|deadlift|press/i.test(x[0]));
+    const ids = [l0[main][0], l0[main + 1][0]], planned = t => +(/(\d+)\s*[×x]/.exec(t) || [])[1];
     // Log every set of the first exercise and one of the second (as if 25 minutes in).
     const plan = await p.evaluate(() => [...document.querySelectorAll('#todayList [data-train]')].map(b => b.innerText));
-    await setS(`const t = Date.now() - 25 * 60e3; S.sessions ||= []; for (let i = 0; i < ${planned(l0[0][1])}; i++) S.sessions.push({ at: t + i * 120e3, ex: '${ids[0]}', reps: 8, good: 8, kg: 40 }); S.sessions.push({ at: t + 600e3, ex: '${ids[1]}', reps: 8, good: 8, kg: 30 });`);
+    await setS(`const t = Date.now() - 25 * 60e3; S.sessions ||= []; for (let i = 0; i < ${planned(l0[main][1])}; i++) S.sessions.push({ at: t + i * 120e3, ex: '${ids[0]}', reps: 8, good: 8, kg: 40 }); S.sessions.push({ at: t + 600e3, ex: '${ids[1]}', reps: 8, good: 8, kg: 30 });`);
     await p.goto('https://shred.local/'); await p.waitForTimeout(1500); await p.click('.tabs [data-tab=train]'); await p.waitForTimeout(800);
     const lMid = await list(); // the full workout, with sets already logged
     await p.evaluate(id => { const b = document.createElement('button'); b.dataset.train = id; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }, ids[1]); await p.waitForTimeout(500);
@@ -42,7 +44,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     await tap('#rsheetBody [data-leftmin="20"]'); await p.waitForTimeout(500);
     const s1 = await S(), sets = s1.timeCap?.sets || {};
     check('20 minutes: the plan for today is saved per exercise', s1.timeCap?.left === 20 && Object.keys(sets).length >= 4, JSON.stringify(s1.timeCap));
-    check('…the finished exercise keeps its sets, the main lifts are not cut', sets[ids[0]] === planned(l0[0][1]) && sets[ids[1]] === planned(l0[1][1]), JSON.stringify([l0, sets]));
+    check('…the finished exercise keeps its sets, the main lifts are not cut', sets[ids[0]] === planned(l0[main][1]) && sets[ids[1]] === planned(l0[main + 1][1]), JSON.stringify([l0, sets]));
     const l1 = await list();
     check('…extras trimmed: the workout list is shorter or has fewer sets', JSON.stringify(l1) !== JSON.stringify(lMid), JSON.stringify(l1));
     check('…the list matches the saved plan (no exercise left out still listed)', l1.every(([id]) => !(id in sets) || sets[id] > 0) && Object.entries(sets).filter(([, n]) => n > 0).every(([id]) => l1.some(x => x[0] === id)), JSON.stringify([l1, sets]));

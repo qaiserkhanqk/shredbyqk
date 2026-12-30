@@ -92,6 +92,13 @@ const GRIND = 0.3;      // reps slowed by 30%+: about 1–2 left in reserve, clo
 
 const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
 
+/**
+ * The days a max may be worked out from: an old workout logged after a newer one never moves today's weight (29 Dec 2026). An old
+ * 130 kg day took planned sets from 85 to 110 kg. late: true or false is saved with the set (js/pastlog.js). Sets saved before
+ * that have only past: true, so nobody can tell; they count only while they are the newest day.
+ */
+export const onTime = days => (days || []).map((d, i, l) => d.filter(s => !s.late && !(s.past && s.late === undefined && i < l.length - 1))).filter(d => d.length);
+
 /** Sets of one exercise grouped by training day, oldest first. Only real, weighted sets.
  *  Sorted by the time each set was performed and de-duplicated by its stable id (or time, weight and reps when there
  *  is no id), so a re-imported or out-of-order log gives the same decision (13 Dec 2026 review, training.md T02:
@@ -137,20 +144,28 @@ export function judge(day, target) {
 
 /**
  * The next prescription for one exercise.
- * @param item library item, @param sets all logged sets, @param o { unit, light, now }
+ * @param item library item, @param sets all logged sets, @param o { unit, light, now, beginner: true, or 'lift' when only this lift is new }
  * @returns { kg, reps, sets, day?, mode, action, why } or null when there's no weighted history yet.
  */
 export function nextFor(item, sets, o = {}) {
+  if (o.planned) return o.planned; // a main lift on the weekly build-up (js/loadplan.js)
+  const r = plainNext(item, sets, o); // capKg: someone kept off the build-up never gets more than its lightest week
+  return r && o.capKg > 0 && r.kg > o.capKg ? { ...r, kg: o.capKg, action: r.action === 'light' ? 'light' : 'same', why: 'Kept lighter for now, with reps to spare.' } : r;
+}
+function plainNext(item, sets, o) {
   const unit = o.unit || 'kg', cls = liftClass(item);
   if (!cls) return null;
   const days = sessionsOf(sets, item.id);
   if (!days.length) return null;
   const step = stepKg(cls, unit, o.micro), round = kg => roundLoad(kg, cls, unit, o.micro);
-  const last = days[days.length - 1], j = judge(last, { reps: last[0].target });
+  // 29 Dec 2026: a workout logged on another day carries no target. A plan with fixed reps is its target; the 8 used before called two full
+  // 5 x 5 days missed and took 10% off, every time, for someone who always logs later.
+  const aim = d => d[0].target ?? (d[0].past && o.scheme && o.scheme.lo === o.scheme.hi ? o.scheme.lo : undefined);
+  const last = days[days.length - 1], j = judge(last, { reps: aim(last) });
   const lastDay = last[0].wave;
 
   // Count consecutive misses, newest first.
-  let misses = 0; for (let i = days.length - 1; i >= 0; i--) { const d = judge(days[i], { reps: days[i][0].target }); if (d.hit) break; misses++; }
+  let misses = 0; for (let i = days.length - 1; i >= 0; i--) { const d = judge(days[i], { reps: aim(days[i]) }); if (d.hit) break; misses++; }
 
   // A program can set the rep target: a fixed number (e.g. 10 × 10) or a range (double progression).
   const sc = o.scheme;
@@ -227,7 +242,7 @@ export function nextFor(item, sets, o = {}) {
   // for the barbell lifts with a fixed rep target. Capped so the target reps still leave a rep in the tank, because
   // the estimate comes from a formula, not a tested max. (QK, 2026-12-04)
   if (o.pct && !dbl && !day && cls.startsWith('big')) {
-    const best = bestE1(days.slice(-3));
+    const best = steadyMax(days, aim);
     if (best) {
       const cap = best / (1 + (reps + 1) / 30), want = best * o.pct;
       kg = floorLoad(Math.min(want, cap), cls, unit, o.micro); base = kg;
@@ -266,7 +281,7 @@ export function nextFor(item, sets, o = {}) {
     return hi > 0 && done(j) && (left >= 4 || !wentUp(prev) && done(prev && judge(prev, { reps: prev[0].target })));
   };
   if (ref > 0 && over(kg) && (strict || action === 'add')) {
-    const who = o.youth ? 'Under 18: ' : o.beginner ? 'New to lifting: ' : '', pc = Math.round(capPct * 100), big = cls.startsWith('big'), lim = ref * (1 + capPct);
+    const who = o.youth ? 'Under 18: ' : o.beginner === 'lift' ? 'New lift: ' : o.beginner ? 'New to lifting: ' : '', pc = Math.round(capPct * 100), big = cls.startsWith('big'), lim = ref * (1 + capPct);
     // Candidates, in order. Each must be heavier than the reference and inside the cap AFTER its own rounding.
     //  plain: the largest load on this equipment's own grain inside the cap (not for under-18s and beginners, who keep
     //         the smallest possible step); small: the smallest step up (micro plates on a barbell); fit: the largest
@@ -316,6 +331,30 @@ function rirKgEst(kg, reps, rir, target) { return kg * (1 + (reps + rir) / 30) /
 export const e1rm = (kg, reps) => (kg > 0 && reps > 0 && reps <= 12 ? kg * (1 + reps / 30) : null);
 /** Best estimated max over some sessions, counting the reps left in the tank when the lifter rated a set (capped at 12). */
 export const bestE1 = days => Math.max(0, ...days.flat().map(x => e1rm(x.kg, Math.min(12, (x.reps || 0) + (x.rir == null || x.rir === 2.5 ? 0 : Math.min(4, x.rir)))) || 0)) || null;
+
+/**
+ * The estimated best single that % weights are worked out from (29 Dec 2026). Before, it was the best of the last three
+ * sessions, so planned easy sets logged without an effort answer read as lost strength and every week got lighter
+ * (200 kg squatter: 160 kg planned, 72.5 kg given, by week 8). A session done as asked says nothing about the ceiling.
+ *   up:   a better estimate; or 1% for a clean session at 80% or more, at most once a week, so about 2% a month [J]
+ *   down: 5% a session with missed reps, never below that day's estimate [J]
+ *   restart: 21 days without the lift [J], or three sessions in a row under 55% (below any easy week here, so they are choosing lighter weights) [J]
+ */
+export function steadyMax(all, aim = d => d[0].target) { // aim: the reps that day was meant to reach
+  const days = onTime(all);
+  let max = null, lastAt = 0, stepAt = 0, low = [];
+  for (const d of days || []) {
+    const at = d[0]?.at || 0, est = bestE1([d]); if (!est) continue;
+    if (lastAt && at - lastAt >= 21 * 864e5) { max = null; low = []; }
+    lastAt = at; const j = judge(d, { reps: aim(d) });
+    if (!max || est > max) { max = est; stepAt = at; low = []; continue; }
+    low = j.kg < max * 0.55 ? [...low, est] : [];
+    if (low.length >= 3) { max = Math.max(...low); low = []; }
+    else if (!j.hit) max = Math.max(est, max * 0.95);
+    else if (j.kg >= max * 0.8 && j.cleanOk && !j.grind && at - stepAt >= 7 * 864e5) { max *= 1.01; stepAt = at; }
+  }
+  return max;
+}
 
 /**
  * Strength over time for one exercise.

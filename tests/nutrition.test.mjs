@@ -6,6 +6,7 @@ const DENSE = new Set(['pinni', 'panjiri', 'patisa', 'khajla', 'tasapi', 'muskut
 // 26 Dec 2026: nuts and seeds logged on their own have almost no water; food tables give 520 to 690 kcal per 100 g
 // (USDA FoodData Central; McCance and Widdowson CoFID, UK; each row's source is in js/nutrition.js). Named foods only: the general limit stays 520.
 const NUTS_SEEDS = new Set(['moongphali', 'kaju', 'akhrot', 'badam', 'pista', 'shinay', 'chilgoza', 'kaddu_beej', 'suraj_mukhi_beej', 'magaz']);
+const ZERO = new Set(['diet_cola']); // 30 Dec 2026: a zero-sugar drink is checked to be exactly 0, nothing else may be
 const BLACK = new Set(['americano', 'cold_brew', 'pour_over']); // black coffee is ~2 kcal/100 g
 import * as N from '../js/nutrition.js';
 import { INDB } from '../js/foods-indb.js';
@@ -20,6 +21,7 @@ for (const d of N.DISHES) {
   try {
     for (const st of ['home', 'restaurant', 'shaadi']) {
       const e = N.estimateDish(d, { style: st });
+      if (ZERO.has(d.id)) { if (e.kcal !== 0 || e.high !== 0 || !(e.grams > 0)) bad.push(`${d.id} should be 0 kcal`); continue; }
       if (!(e.kcal > 0 && e.low <= e.kcal + 5 && e.high >= e.kcal - 5)) bad.push(d.id + ' range');
       // Atwater check: energy should match 4/4/9 from macros within 12%. USDA carbs include fibre, which gives ~2 kcal/g.
       const atw = e.protein * 4 + (e.carbs - e.fibre) * 4 + e.fibre * 2 + e.fat * 9;

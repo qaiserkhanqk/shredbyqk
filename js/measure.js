@@ -98,9 +98,10 @@ export function assessQuality(frames, { w, h, joints = [11, 12, 23, 24, 25, 26, 
     if (view && viewOf && viewOf(f.px) === view) viewMatch++;
   }
   const n = frames.length || 1;
+  // The wrong side first: it is usually why the joints were hidden (real jump clip, 30 Dec 2026).
+  if (view && viewOf && viewMatch / n < 0.7) issues.push(view === 'side' ? 'Turn side-on to the camera.' : 'Face the camera straight on.');
   if (visOk / n < 0.8) issues.push('Some joints were hard to see. Wear fitted clothing and improve the lighting.');
   if (w && h && inFrame / n < 0.9) issues.push('Part of your body left the frame. Step back so you stay fully in view.');
-  if (view && viewOf && viewMatch / n < 0.7) issues.push(view === 'side' ? 'Turn side-on to the camera.' : 'Face the camera straight on.');
   const score = Math.round(100 * Math.min(1, frames.length / minFrames) * (visOk / n) * (w && h ? inFrame / n : 1) * (view && viewOf ? Math.max(0.3, viewMatch / n) : 1) * (tooSlow ? 0.6 : 1));
   // good / fair / poor for this recording (14 Dec 2026 5/5 work (measurement)): js/measure-quality.js. The score above
   // still decides "too low to show"; the label says whether a shown result is a trackable number or practice feedback.

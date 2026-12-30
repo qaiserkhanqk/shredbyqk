@@ -50,6 +50,26 @@ check('run down → a deload week first', P.nextBlock({ phase: 'off', readiness:
 check('in season → maintain', P.nextBlock({ phase: 'in', limiter: 'power' }).block === 'maintain');
 check('no Combine yet → the usual order', P.nextBlock({ phase: 'off', lastBlock: 'gpp' }).block === 'maxStrength' && P.nextBlock({ phase: 'off' }).block === 'gpp');
 check('every decision gives a plain reason', [{ phase: 'off' }, { phase: 'pre', limiter: 'power' }, { phase: 'in' }, { phase: 'off', readiness: 'recover' }].every(s => P.nextBlock(s).reason.length > 20));
+// 29 Dec 2026: block order by sport, strength first for new lifters, and exercises that follow the block.
+const ATH = await import('../js/athletes.js');
+const order = o => P.seasonPlan({ phase: 'pre', start: T0, weeks: 12, ...o }).map(b => b.block).join();
+check('runners and HYROX never get a speed-strength or speed block', ['marathon', 'hyrox'].every(sport => order({ sport }) === 'maxStrength'));
+check('grapplers, strikers and field sports each get their own order', order({ sport: 'wrestling' }) === 'maxStrength,strengthSpeed' && order({ sport: 'boxing' }) === 'strengthSpeed,speedStrength' && order({ sport: 'football' }) === 'strengthSpeed,speedStrength,speed');
+check('new to lifting: general base then max strength, in every sport', ATH.SPORTS.every(s => order({ sport: s.id, novice: true }) === 'gpp,maxStrength'));
+check('new to lifting: the Combine cannot send them to a speed block', ['power', 'speed', 'agility'].every(limiter => ['gpp', 'maxStrength'].includes(P.nextBlock({ phase: 'pre', limiter, novice: true }).block)));
+check('a runner limited by speed is not sent to a block runners do not use', P.nextBlock({ phase: 'pre', limiter: 'speed', sport: 'marathon' }).block === 'maxStrength');
+const heavy = ['trapBarJump', 'hyroxSledPush', ...ATH.OLY_IDS]; let same = [], heavyLate = [], empty = [], jumps = [];
+for (const s of ATH.SPORTS) for (const r of s.roles) if (!r.runs) for (const tier of ['rec', 'am', 'pro']) {
+  const B = block => ATH.buildProgram(s.id, r.id, 'pre', LIB, null, { tier, block, week: 1 }), ids = p => p.plan.flatMap(d => d.items.map(x => x[0]));
+  const a = ids(B('strengthSpeed')), b = ids(B('speedStrength')), c = ids(B('speed')), tag = `${s.id} ${r.id} ${tier}`;
+  if (a.join() === b.join()) same.push(tag); if (!a.includes('trapBarJump')) jumps.push(tag);
+  const power = new Set((r.power || []).concat(ATH.OLY_IDS)); if ([...b, ...c].some(x => heavy.includes(x) && power.has(x) && !(r.strength || []).includes(x))) heavyLate.push(tag);
+  for (const p of [B('strengthSpeed'), B('speedStrength'), B('speed')]) if (p.plan.some(d => d.items.length < 3)) empty.push(tag);
+}
+check('strength-speed and speed-strength give different exercises for every role', !same.length, same);
+check('strength-speed has a heavy, fast jump', !jumps.length, jumps);
+check('no heavy pulls or loaded sleds as power work in the light blocks', !heavyLate.length, heavyLate);
+check('no session is left with under 3 exercises', !empty.length, empty);
 
 // The block sets the sets and reps of the athlete's programme
 const sp = SPORTS[0], role = sp.roles[0];

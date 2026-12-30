@@ -444,6 +444,21 @@ export const SPRINT_STRENGTH = ['bandHipFlexion', 'copenhagen', 'singleCalf'];
 export const SPRINT_SPORTS = ['football', 'hockey', 'cricket']; // field sports where straight sprints decide moments; racket and combat footwork are short bursts [J]
 export const SPRINT_WHY = 'Speed day also has hip-flexor, inner-thigh and calf strength: the calves drive acceleration and longer steps, and at top speed the hip muscles swing the legs through faster.';
 
+/* The block picks the power exercises, not only the sets (29 Dec 2026). Before, a role kept the same jumps and throws in
+   every pre-season block. Load class follows the evidence on peak power: heavy pulls and cleans at 70% or more, jump
+   squats at 30% or less [E] PMID 26063470; the choice of exercise in each block is [J].
+     strengthSpeed: a loaded trap-bar jump leads.   speedStrength: light jumps and throws, no heavy pulls.
+     speed: quick bounds and hops lead, no heavy pulls. */
+const HEAVY_FAST = ['trapBarJump', 'hyroxSledPush'], QUICK = ['pogoJumps', 'yLateralBound', 'skaterBounds'];
+const LEAD = { strengthSpeed: ['trapBarJump'], speedStrength: ['jumpSquat'], speed: ['pogoJumps'] };
+export const LIGHT_BLOCKS = ['speedStrength', 'speed'];
+export function powerFor(list, block) {
+  if (!LEAD[block]) return list;
+  const own = LIGHT_BLOCKS.includes(block) ? list.filter(x => !HEAVY_FAST.includes(x)) : list;
+  const quick = block === 'speed' ? [...own.filter(x => QUICK.includes(x)), ...own.filter(x => !QUICK.includes(x))] : own;
+  return uniq([...(block === 'speed' && quick.some(x => QUICK.includes(x)) ? [] : LEAD[block]), ...quick]);
+}
+
 /** Working sets a week of gym work (strength, power, trunk, prevention), not counting conditioning or drills. */
 export function weeklySets(p, lib) {
   let n = 0;
@@ -465,9 +480,9 @@ export function buildProgram(sportId, roleId, phase, lib, focus = null, opts = {
   const blk = opts.block && BLOCKS[opts.block] ? { block: opts.block, week: opts.week || 1 } : null;
   const k = r.volume || 1, I = (id, cat) => it(lib, id, cat, phase, k, blk);
   const protect = uniq([...(sp.protect || []), ...(r.protect || [])]);
-  const P = r.power || [], S = r.strength || [], T = r.trunk || [];
+  const P = r.runs || !blk ? r.power || [] : powerFor(r.power || [], blk.block), S = r.strength || [], T = r.trunk || [];
   // opts.olympic === false: no weightlifting competence confirmed, so simpler jumps and throws (OLY_ALT) take their place.
-  const B = base(r, lib), olyList = r.runs ? [] : (OLY[tier][phase] || []).map(id => (opts.olympic === false ? OLY_ALT[id] || id : id));
+  const B = base(r, lib), olyList = r.runs || LIGHT_BLOCKS.includes(blk?.block) ? [] : (OLY[tier][phase] || []).map(id => (opts.olympic === false ? OLY_ALT[id] || id : id));
   // Weightlifting: always sets of 3 (2 in the taper), sets from the power dose.
   const Oly = i => { const id = olyList[i]; const x = id && lib[id] && I(id, 'power'); return x ? [x[0], x[1], phase === 'peak' ? '2' : '3', x[3]] : null; };
   const week = opts.week || 1, dirs = rankedDirections(sportId, roleId) || [], D = (i, ph = phase) => dirs[i] ? drill(lib, dirs[i], ph, week) : null;
@@ -551,7 +566,7 @@ export function buildProgram(sportId, roleId, phase, lib, focus = null, opts = {
 const tierNote = (tier, phase, days) => {
   const g = days.filter(d => d.kind === 'gym').length, c = days.filter(d => d.kind === 'conditioning').length, ru = days.filter(d => d.kind === 'run').length;
   const parts = [`${g} gym session${g === 1 ? '' : 's'}`, c && `${c} conditioning`, ru && `${ru} run${ru === 1 ? '' : 's'}`].filter(Boolean).join(', ');
-  return `${tierById(tier).name}: ${parts} a week.`;
+  return `${tierById(tier).name}: ${parts} a week.${['in', 'peak'].includes(phase) ? ' Fewer gym days than the days you gave, because matches count as hard days.' : ''}`;
 };
 
 const focusNote = f => !f ? '' : ` From your Athlete Combine: ${[f.limiter && `your #1 limiter is ${f.limiter.name.toLowerCase()}, so its work opens every gym session`, f.fixes?.length && `movement work for ${f.fixes.map(x => x.title.toLowerCase()).join(' and ')}`, f.extra?.length && `work you added for ${f.extra.map(x => (x.name || x.quality || "").toLowerCase()).join(' and ')}`].filter(Boolean).join('; ')}.`;

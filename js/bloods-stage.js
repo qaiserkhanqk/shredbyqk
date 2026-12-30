@@ -26,6 +26,11 @@ export const NOTES = Object.freeze({
   unknown: 'Your life stage when this sample was taken is not known. The result is saved. The app does not read it or change your plan from it.',
   cycle: 'No cycle day or phase was saved with this result. It is saved, but the app does not read it against a range.',
 });
+/** On hormonal contraception: the pill lowers testosterone and raises SHBG (Zimmerman 2014, doi:10.1093/humupd/dmt038,
+ *  42 studies), and it switches the natural cycle off. Said beside the results; it changes no reading, because the app
+ *  does not know what she was using on the day of the sample. [J] (29 Dec 2026) */
+export const CONTRACEPTION_NOTE = 'Hormonal contraception changes these results. If you were using it when a sample was taken, usual ranges and cycle days may not fit. Tell your doctor.';
+export const contraceptionNote = (ids = [], status) => (status === 'hormonal' && ids.some(id => REPRO.includes(id)) ? CONTRACEPTION_NOTE : null);
 export const RULES = Object.freeze([
   { id: 's-collection-stage', tier: 'cautious', basis: 'J', text: 'A sample taken while pregnant, within a year after a birth or while breastfeeding: no ordinary adult range is applied to reproductive hormones, and no result from it starts a plan change.' },
   { id: 's-collection-unknown', tier: 'cautious', basis: 'J', text: 'Stage at collection not answered or "I don\'t know" (asked for reproductive hormones in women, and for every result while a life stage is or was recorded): the result is saved and shown as uncertain; it starts no plan change.' },

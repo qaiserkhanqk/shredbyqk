@@ -102,12 +102,15 @@ export function clashTrial(rand = Math.random) {
   const word = rand() < 0.35 ? ink : (ink + 1 + Math.floor(rand() * (n - 1))) % n;
   return { word, ink, match: word === ink };
 }
-/** Score: correct answers minus wrong ones, plus how much slower the tricky (mismatched) words were. */
-export function clashScore(trials) {
+/** Score: correct answers minus wrong ones, plus how much slower the tricky (mismatched) words were. The two times need
+ *  at least MIN_CLASH answers [J]: three slow taps in 45 seconds are not a speed (user test, 30 Dec 2026). */
+export const MIN_CLASH = 10;
+export function clashScore(trials, { min = MIN_CLASH } = {}) {
+  const enough = trials.length >= min;
   const ok = trials.filter(t => t.ok), mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
   const rtMatch = mean(ok.filter(t => t.match).map(t => t.rt)), rtClash = mean(ok.filter(t => !t.match).map(t => t.rt));
   return { score: Math.max(0, ok.length - (trials.length - ok.length)), right: ok.length, wrong: trials.length - ok.length,
-    meanRT: ok.length ? Math.round(mean(ok.map(t => t.rt))) : null, interference: rtMatch != null && rtClash != null ? Math.round(rtClash - rtMatch) : null };
+    meanRT: ok.length && enough ? Math.round(mean(ok.map(t => t.rt))) : null, interference: enough && rtMatch != null && rtClash != null ? Math.round(rtClash - rtMatch) : null };
 }
 
 export const GAMES = [

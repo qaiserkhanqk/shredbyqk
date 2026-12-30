@@ -5,13 +5,16 @@
 //   NODE_PATH=/Users/qaiserkhan/shredbyqk-device/node_modules TZ=Asia/Dubai node tests/study100k-ledger.test.mjs
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadApp } from '../tools/study100k/app.mjs';
 import * as E from '../tools/study100k/evaluator.mjs';
 import { simulate } from '../tools/study100k/sim2.mjs';
 import { historyCounts, compact } from '../tools/study100k/analyze.mjs';
 
-if (process.env.TZ !== 'Asia/Dubai') { console.error('Run with TZ=Asia/Dubai'); process.exit(2); }
+// The people in this test live in Dubai. Started in any other zone it runs itself again in Dubai time, with every check
+// (29 Dec 2026, deliberate: it used to stop at once, so it could never pass in a Karachi run).
+if (process.env.TZ !== 'Asia/Dubai') process.exit(spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { stdio: 'inherit', env: { ...process.env, TZ: 'Asia/Dubai' } }).status ?? 1);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const A = await loadApp(ROOT);
 const quiet = console.warn; console.warn = () => {};

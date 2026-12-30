@@ -32,7 +32,7 @@ const ALL = { cycleTracking: true, phaseEducation: true, patternInsights: true, 
     await p.fill('#cyCompanionName', MARK); await p.click('[data-act=companionName]'); await p.waitForTimeout(500);
     await p.click('[data-act=logStart]'); await p.waitForTimeout(600);
     await p.selectOption('[data-sym=pain]', 'severe'); await p.waitForTimeout(300);
-    await p.click('[data-act=saveDay]').catch(() => {}); await p.waitForTimeout(600);
+    await p.click('#cyLog > [data-act=saveDay]').catch(() => {}); await p.waitForTimeout(600);
     if (!(await p.isVisible('#cyPregDue').catch(() => false))) { await p.click('#cySituation summary'); await p.waitForTimeout(200); }
     const due = plus(150); await p.fill('#cyPregDue', due); await p.click('[data-act=pregStart]'); await p.waitForTimeout(700);
     check('flows ran: pregnancy card shown', (await p.$('#cyPregnancy')) !== null);

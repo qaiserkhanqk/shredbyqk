@@ -89,6 +89,21 @@ export function recordFuelPause(S, on, now) {
 /** At start, before anything is drawn: the in-memory flag follows the stored record. */
 export const restoreFuelHold = S => { fuelHold = fuelPaused(S); return fuelHold; };
 
+/* ---------- Hungry days around a period (29 Dec 2026, QK; js/cycle/foodhold.js) ----------
+ * With her named permission a calorie cut waits on these days and the target sits at her everyday level. Her plan then
+ * comes back unchanged: no bigger cut makes up for it. Memory only here: the last day of the hold is kept on this phone
+ * by js/cycle-care-ui.js, never in the profile, which syncs. It lapses by itself after that day. */
+let hungerUntil = null, stillHers = null;
+/** hers(): false once another account is on this phone, so the hold can never pass to someone else. */
+export const setHungerHold = (until, hers = null) => { hungerUntil = /^\d{4}-\d{2}-\d{2}$/.test(until || '') ? until : null; stillHers = hers; };
+export const hungerUntilNow = () => hungerUntil;
+export function hungerHeld(now = Date.now()) {
+  if (!hungerUntil || (stillHers && !stillHers())) return false;
+  const d = new Date(now), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` <= hungerUntil;
+}
+export const HUNGER_TEXT = 'Your cut is paused for a few days, so your target is at your everyday level. Your usual plan comes back by itself.' /* never says why: her phone may be seen by others */;
+
 /* ---------- Pregnancy, breastfeeding and recovery after a birth (25 Dec 2026, Twin brief 05) ----------
  * The same answers js/nutrition.js deficitHeld reads, from any screen (Profile, the health question, the life-stage
  * card, the Skin routine, and Cycle with her plan permission: js/lifestage.js setLifeStage).

@@ -20,6 +20,7 @@
 //     results (they need their own opt-in first), pregnancy and postpartum mode records, comfort records, the daily
 //     0–10 impact answers, what she told Zara, the edit history of each entry and the old consent record.
 // Errors carry a code only, never the data that caused them (the rule of model.js), and nothing is logged.
+import { changedOn } from './fertile.js';
 import { isDate } from './dates.js';
 import * as M from './model.js';
 import { applySetup, cleanSetup } from './status.js';
@@ -96,10 +97,13 @@ export function applyRestore(s, file, { today, at = new Date().toISOString() } =
   //    hormonal contraception...), so leaving them out would be the unsafe choice.
   let situation = false;
   if (obj(d.setup)) { try { applySetup(w, cleanSetup(d.setup, at), M.setSituation, { at }); situation = true; } catch { skipped.fields++; } }
+  // The day hormones, a pregnancy or a birth last ended, from the file: fertile days wait for cycles after it (fertile.js).
+  try { const since = changedOn({ setup: obj(d.setup) ? d.setup : null, situationLog: Array.isArray(d.situationLog) ? d.situationLog : [], pregnancies: Array.isArray(d.pregnancies) ? d.pregnancies : [], postpartum: obj(d.postpartum) ? d.postpartum : null }); if (since && w.setup) w.setup.naturalSince = since; } catch { /* nothing readable: no date */ }
   for (const k of SIMPLE) if (obj(d.situation) && d.situation[k] === true && !w.situation[k]) { M.setSituation(w, k, true, { at }); situation = true; }
   if (obj(d.pregnancy) && !w.situation.pregnant) { M.setSituation(w, 'pregnant', true, { at }); situation = true; } // she was in pregnancy mode: estimates stay paused
 
   if (obj(d.settings) && d.settings.hideEstimates === true) (w.settings ||= {}).hideEstimates = true; // she chose not to see estimates: they must not come back with a new phone
+  if (obj(d.settings) && d.settings.hideTopics === true) (w.settings ||= {}).hideTopics = true; // the same for sex and pregnancy topics
   { const c = cleanChecks(d.symptomChecks, today); if (c.length) w.symptomChecks = c; }
 
   w.consent.log.push({ at, change: `restore:${periods}p:${days}d` }); // counts only, never the data

@@ -94,4 +94,7 @@ eq(homeSummary({ S: { prefs: { hideCompetition: true } }, scores: {}, now: NOW }
 eq(homeSummary({ S: { profile: { boardJoin: true, boardJoinVia: 'existing' }, board: { week: { period: wk, rank: 18, players: 240, at: NOW } } }, scores: {}, week: { score: 68 }, now: NOW, connected: true }).standings.private, true, 'a cached rank without consent stays private');
 eq(homeSummary({ S: { sessions: [{ at: NOW + 2 * 60e3, reps: 5 }] }, scores: {}, now: NOW }).ring.pending, 1, 'pending entries are shown as waiting');
 
+// 30 Dec 2026 (app walk, F7): the first workout ever: a second set that beats the first is not "better than your last".
+{ const at = NOW, a1 = { at: at - 6e5, ex: 'squat', name: 'Squat', kg: 40, reps: 8, good: 8, manual: true }, b1 = { ...a1, at: at - 3e5, kg: 50 }, old = { ...a1, at: at - 7 * 864e5 }, best = S => dayWins(S, { now: at, tz: 'UTC' }).some(w => w.cat === 'best');
+  eq(best({ sessions: [a1, b1] }), false, 'first workout: no "better than last"'); eq(best({ sessions: [old, a1, b1] }), true, 'against an earlier day it still counts'); }
 console.log(`wins + evidence + homecard: all pass (${n})`);

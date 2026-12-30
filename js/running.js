@@ -38,16 +38,16 @@ export function paceAt(v, frac) {
 }
 /** Bands as fractions of the fitness number (coaching convention), each with the body cue that has evidence behind it. */
 export const BANDS = Object.freeze({
-  easy: { frac: [0.59, 0.74], name: 'Easy', feel: 'You can speak in full sentences. Effort about 3 out of 10.' },
-  marathon: { frac: [0.75, 0.84], name: 'Steady', feel: 'Comfortable but purposeful. A sentence at a time.' },
-  threshold: { frac: [0.83, 0.88], name: 'Threshold', feel: 'The pace you could hold for about 30 minutes flat out. A few words at a time.' },
-  interval: { frac: [0.95, 1.0], name: 'Interval', feel: 'Hard. One or two words. You should finish each rep able to do one more.' },
-  strides: { frac: [1.05, 1.1], name: 'Strides', feel: 'Fast and relaxed for 15–20 seconds, not a sprint.' },
+  easy: { frac: [0.59, 0.74], name: 'Easy', short: 'Full sentences', feel: 'You can speak in full sentences. Effort about 3 out of 10.' },
+  marathon: { frac: [0.75, 0.84], name: 'Steady', short: 'One sentence at a time', feel: 'Comfortable but purposeful. A sentence at a time.' },
+  threshold: { frac: [0.83, 0.88], name: 'Threshold', short: 'A few words', feel: 'The pace you could hold for about 30 minutes flat out. A few words at a time.' },
+  interval: { frac: [0.95, 1.0], name: 'Interval', short: 'One or two words', feel: 'Hard. One or two words. You should finish each rep able to do one more.' },
+  strides: { frac: [1.05, 1.1], name: 'Strides', short: 'Fast and relaxed', feel: 'Fast and relaxed for 15–20 seconds, not a sprint.' },
 });
 /** Each band as [slowest, fastest] in minutes per km, plus a text like "6:03–7:13 /km". */
 export function paces(v) {
   if (!(v > 0)) return null;
-  return Object.fromEntries(Object.entries(BANDS).map(([k, b]) => { const slow = paceAt(v, b.frac[0]), fast = paceAt(v, b.frac[1]); return [k, { slow, fast, text: `${fmtPace(fast)}–${fmtPace(slow)} /km`, name: b.name, feel: b.feel }]; }));
+  return Object.fromEntries(Object.entries(BANDS).map(([k, b]) => { const slow = paceAt(v, b.frac[0]), fast = paceAt(v, b.frac[1]); return [k, { slow, fast, text: `${fmtPace(fast)}–${fmtPace(slow)} /km`, name: b.name, feel: b.feel, short: b.short, ...(k === 'easy' ? { limit: `no faster than ${fmtPace(fast)} /km` } : {}) }]; })); // 29 Dec 2026: easy is a limit, not a target
 }
 /** Cooper: distance covered in 12 minutes. */
 export const vdotFromCooper = distM => vdot(distM, 720);
@@ -108,6 +108,18 @@ export const MARATHON_LEVELS = Object.freeze({
   intermediate: { name: 'Intermediate', entry: 'You run 30–50 km a week and have run a half marathon.', weeks: 16, days: [4, 5, 3], hard: 2, longMax: 34, longMins: 210 },
   advanced: { name: 'Advanced', entry: 'You run 60 km or more a week.', weeks: 18, days: [5, 6], hard: 2, longMax: 36, longMins: 210, mpLong: true },
 });
+// The session's own steps, for the coloured blocks (29 Dec 2026): made from the same numbers as the detail line beside them.
+// k: 'warm' | 'cool' | 'easy' | 'steady' | 'threshold' | 'interval' | 'strides' | 'fast' (sprints) | 'run' (race effort) | 'race' (a station) | 'rest'.
+// js/run-view.js names and colours them; a pace's word is its BANDS name, so a block and My paces never differ (30 Dec 2026).
+const wu = text => ({ k: 'warm', text }), cd = text => ({ k: 'cool', text }), reps = (n, ...parts) => ({ n, parts: parts.map(([k, text]) => ({ k, text })) });
+const easyBlocks = (km, strides = 0) => [{ k: 'easy', text: `${km} km` }, ...(strides ? [reps(strides, ['strides', '15–20 s'], ['rest', 'full rest'])] : [])];
+/** A long run; with marathon pace inside it, the same split the detail line says: 2 km easy to end, 1 km easy between two blocks. */
+function longBlocks(km, mpKm = 0) {
+  const two = mpKm >= 8, lead = r1(km - mpKm - 2 - (two ? 1 : 0)); if (!mpKm) return easyBlocks(km);
+  if (!(lead > 0)) return [{ k: 'steady', text: `${mpKm} km` }, { k: 'easy', text: `${r1(km - mpKm)} km` }]; // too short for an easy start: the easy running comes after
+  return [{ k: 'easy', text: `${lead} km` }, ...(two ? [{ k: 'steady', text: `${r1(mpKm / 2)} km` }, { k: 'easy', text: '1 km' }, { k: 'steady', text: `${r1(mpKm / 2)} km` }] : [{ k: 'steady', text: `${mpKm} km` }]), { k: 'easy', text: '2 km' }];
+}
+const easyWords = P => `${P ? `, ${P.easy.limit}` : ' easy'}. ${BANDS.easy.feel}`;
 const TAPER = { 1: [0.6], 2: [0.6, 0.45], 3: [0.8, 0.6, 0.42] }; // marathon: about −20%, −40%, −60% over 3 weeks
 /** Effort, heart rate and talk test for each band; heart rate as % of maximum, in beats when age is known. */
 export const EFFORT = Object.freeze({
@@ -116,7 +128,7 @@ export const EFFORT = Object.freeze({
 });
 export function target(band, { paces: P = null, age = null } = {}) {
   const e = EFFORT[band] || EFFORT.easy, mx = maxHr(age);
-  return { pace: P?.[band]?.text || null, effort: e.rpe, hr: e.hr ? (mx ? `${Math.round(mx * e.hr[0] / 100)}–${Math.round(mx * e.hr[1] / 100)} bpm` : `${e.hr[0]}–${e.hr[1]}% of max heart rate`) : null,
+  return { pace: P?.[band]?.limit || P?.[band]?.text || null, effort: e.rpe, hr: e.hr ? (mx ? `${Math.round(mx * e.hr[0] / 100)}–${Math.round(mx * e.hr[1] / 100)} bpm` : `${e.hr[0]}–${e.hr[1]}% of max heart rate`) : null,
     feel: BANDS[band]?.feel || (band === 'sprint' ? 'Every rep fast. Stop the set when a rep feels slower.' : '') };
 }
 // Run-walk: [run minutes, walk minutes, repeats] per week; a single number is a continuous run in minutes.
@@ -127,7 +139,7 @@ function first5k({ slower = false, jointLoad = false, bmi = null, drills = [], a
   const weeks = seq.map((idx, n) => {
     const s = steps[idx], cont = typeof s === 'number', runMin = cont ? s : s[0] * s[2];
     const text = cont ? `Run ${s} minutes without stopping, at a pace you can talk at.` : `${s[2]} times: run ${s[0]} min, walk ${s[1]} min.`;
-    return { n: n + 1, kind: 'build', sessions: [0, 1, 2].map(d => ({ type: 'runwalk', title: cont ? `${s} min run` : 'Run-walk', mins: Math.round((cont ? s : (s[0] + s[1]) * s[2]) + 10), runMin, band: 'easy', detail: `Walk briskly for 5 minutes first. ${text} Walk 5 minutes to finish.`, target: target('easy', { age }), warmup: warmup('easy', drills) })), runMin: runMin * 3,
+    return { n: n + 1, kind: 'build', sessions: [0, 1, 2].map(d => ({ type: 'runwalk', title: cont ? `${s} min run` : 'Run-walk', mins: Math.round((cont ? s : (s[0] + s[1]) * s[2]) + 10), runMin, band: 'easy', blocks: [wu('5 min walk'), cont ? { k: 'easy', text: `${s} min run` } : reps(s[2], ['easy', `${s[0]} min run`], ['rest', `${s[1]} min walk`]), cd('5 min walk')], detail: `Walk briskly for 5 minutes first. ${text} Walk 5 minutes to finish.`, target: target('easy', { age }), warmup: warmup('easy', drills) })), runMin: runMin * 3,
       strength: strengthWeek('first5k', 'build', n + 1) };
   });
   const notes = ['Three days a week, never two days in a row.', 'If the last session of a week felt harder than "I can talk", repeat that week. There is no prize for rushing.', 'Pain that changes how you run, or is still there the next day: stop and see a physio or doctor.', HEAT_NOTE]; // 25 Dec 2026: the beginner plan had no heat note, though every other run plan did
@@ -151,13 +163,13 @@ export function plan(id, o = {}) {
   const dayList = L ? L.days : T.days, days = dayList.includes(o.days) ? o.days : dayList[0], P = o.vdot ? paces(o.vdot) : null, slower = !!o.slower;
   const nWeeks = (L ? L.weeks : T.weeks) + (slower ? 2 : 0), taper = T.taperWeeks || 0, step = slower ? 0.05 : RULES.WEEK_STEP, longMax = L ? L.longMax : T.longMax || 99;
   let weekly = Math.max(8, Math.min(o.weeklyKm > 0 ? o.weeklyKm : L?.name === 'Beginner' ? 15 /* 28 Dec 2026: not known, so the entry line, not 25 km */ : T.startKm * 0.8, T.startKm * 1.6)), longest = o.longest30Km > 0 ? o.longest30Km : Math.max(3, weekly * 0.3), build = weekly;
-  const pace = k => (P ? `${P[k].text}. ${BANDS[k].feel}` : BANDS[k].feel), weeks = [], tg = b => target(b, { paces: P, age: o.age });
-  let swapped = 0, swappedWeek1 = 0;
+  const pace = k => (P ? `${P[k].text}. ${BANDS[k].feel}` : BANDS[k].feel), ez = easyWords(P), weeks = [], tg = b => target(b, { paces: P, age: o.age });
+  let swapped = 0, swappedWeek1 = 0, peakRun = 0;
   for (let n = 1; n <= nWeeks; n++) {
     const inTaper = taper && n > nWeeks - taper, deload = !inTaper && n % RULES.DELOAD_EVERY === 0, built = n - (nWeeks - taper);
     if (n > 1 && !deload && !inTaper && (n - 1) % RULES.DELOAD_EVERY !== 0) build *= 1 + step;       // the week after an easy week returns to the level before it
     const k = inTaper ? TAPER[taper][built - 1] : deload ? 1 - RULES.DELOAD_CUT : 1;
-    weekly = build * k;
+    weekly = (inTaper ? Math.min(build, peakRun || build) : build) * k; // the taper cuts from what was really run (30 Dec 2026)
     // Long run: about a third of the week, never more than 10% over the longest run of the last 30 days. General
     // running keeps it to about a quarter of the week.
     const capLong = longest * RULES.SESSION_CAP, wantLong = Math.min(longMax, weekly * (id === 'general' ? 0.3 : days === 3 ? 0.4 : 0.33), L && P ? L.longMins / P.easy.slow : 99);
@@ -175,16 +187,16 @@ export function plan(id, o = {}) {
       const reps4 = Math.max(2, Math.min(6, 3 + Math.floor(i / 3), Math.floor(workKm / (4 / ip)), Math.floor(Math.max(1.6, weekly * 0.08) / (4 / ip))));
       const tMin = Math.max(8, Math.min(id === 'half' || id === 'marathon' ? 35 : 25, 12 + i * 2, Math.floor(workKm * tp), Math.floor(Math.max(1.5, weekly * 0.1) * tp)));
       const fits = km => !(maxKm > 0) || r1(km) <= maxKm + 1e-9;
-      if (kind === 'interval') { let r = Math.max(2, Math.round(reps4 * cut)); while (r > 2 && !fits(2 + r * 4 / ip + 1.5)) r--; if (!fits(2 + r * 4 / ip + 1.5)) return null; return { type: 'interval', title: `${r} × 4 min hard`, km: r1(2 + r * 4 / ip + 1.5), work: r1(r * 4 / ip), band: 'interval', target: tg('interval'), detail: `Easy 10 min first. Then ${r} × 4 minutes at ${pace('interval')} Jog 3 minutes between. Easy 10 min to finish.` }; }
-      if (kind === 'fartlek') { let r = Math.min(10, 4 + Math.floor(i / 2)); const fk = r => 2 + r * 2 / (P ? P.easy.fast : 6.5) + 1; while (r > 4 && !fits(fk(r))) r--; if (!fits(fk(r))) return null; return { type: 'fartlek', title: `${r} × 1 min brisk`, km: r1(2 + r * 2 / (P ? P.easy.fast : 6.5) + 1), work: r1(r / (P ? P.marathon.fast : 6)), band: 'marathon', target: tg('marathon'), detail: `Easy 10 min first. Then ${r} times: 1 minute brisk (${BANDS.marathon.feel.toLowerCase()}), 1 minute easy jog. Easy 5–10 min to finish.` }; }
-      if (kind === 'mp') { let mk = Math.max(3, Math.round(Math.min(12, 5 + i * 0.6, hardBudget - 3) * (inTaper ? k + 0.15 : 1))); while (mk > 3 && !fits(mk + 3)) mk--; if (!fits(mk + 3)) return null; return { type: 'steady', title: `${mk} km steady`, km: r1(mk + 3), work: mk, band: 'marathon', target: tg('marathon'), detail: `Easy 2 km, then ${mk} km at ${pace('marathon')} Easy 1 km to finish.` }; }
+      if (kind === 'interval') { let r = Math.max(2, Math.round(reps4 * cut)); while (r > 2 && !fits(2 + r * 4 / ip + 1.5)) r--; if (!fits(2 + r * 4 / ip + 1.5)) return null; return { type: 'interval', title: `${r} × 4 min intervals`, km: r1(2 + r * 4 / ip + 1.5), work: r1(r * 4 / ip), band: 'interval', target: tg('interval'), blocks: [wu('10 min'), reps(r, ['interval', '4 min'], ['rest', '3 min jog']), cd('10 min')], detail: `Easy 10 min first. Then ${r} × 4 minutes at ${pace('interval')} Jog 3 minutes between. Easy 10 min to finish.` }; }
+      if (kind === 'fartlek') { let r = Math.min(10, 4 + Math.floor(i / 2)); const fk = r => 2 + r * 2 / (P ? P.easy.fast : 6.5) + 1; while (r > 4 && !fits(fk(r))) r--; if (!fits(fk(r))) return null; return { type: 'fartlek', title: `${r} × 1 min steady`, km: r1(2 + r * 2 / (P ? P.easy.fast : 6.5) + 1), work: r1(r / (P ? P.marathon.fast : 6)), band: 'marathon', target: tg('marathon'), blocks: [wu('10 min'), reps(r, ['steady', '1 min'], ['rest', '1 min jog']), cd('5–10 min')], detail: `Easy 10 min first. Then ${r} times: 1 minute steady (${BANDS.marathon.feel.toLowerCase()}), 1 minute easy jog. Easy 5–10 min to finish.` }; }
+      if (kind === 'mp') { let mk = Math.max(3, Math.round(Math.min(12, 5 + i * 0.6, hardBudget - 3) * (inTaper ? k + 0.15 : 1))); while (mk > 3 && !fits(mk + 3)) mk--; if (!fits(mk + 3)) return null; return { type: 'steady', title: `${mk} km steady`, km: r1(mk + 3), work: mk, band: 'marathon', target: tg('marathon'), blocks: [wu('2 km'), { k: 'steady', text: `${mk} km` }, cd('1 km')], detail: `Easy 2 km, then ${mk} km at ${pace('marathon')} Easy 1 km to finish.` }; }
       let tMinC = tMin; while (tMinC > 8 && !fits(2 + (tMinC * cut) / tp + 1.5)) tMinC--; if (!fits(2 + (tMinC * cut) / tp + 1.5)) return null;
       const tm = inTaper ? Math.round(tMinC * cut) : tMinC;
-      return { type: 'threshold', title: `${tm} min threshold`, km: r1(2 + (tMinC * cut) / tp + 1.5), work: r1(tm / tp), band: 'threshold', target: tg('threshold'), detail: `Easy 10 min first. Then ${tm} minutes at ${pace('threshold')} Break it into 2 or 3 blocks with 2 minutes easy between if you need to. Easy 10 min to finish.` };
+      return { type: 'threshold', title: `${tm} min threshold`, km: r1(2 + (tMinC * cut) / tp + 1.5), work: r1(tm / tp), band: 'threshold', target: tg('threshold'), blocks: [wu('10 min'), { k: 'threshold', text: `${tm} min` }, cd('10 min')], detail: `Easy 10 min first. Then ${tm} minutes at ${pace('threshold')} Break it into 2 or 3 blocks with 2 minutes easy between if you need to. Easy 10 min to finish.` };
     };
     // A hard session whose shortest version (warm-up, the least work, cool-down) is still over the cap: an easy run at the
     // cap instead, and the plan says the template may not suit yet (change template or build up first).
-    const swapEasy = () => { swapped++; return { type: 'easy', title: `${capS} km easy`, km: capS, band: 'easy', swapped: true, target: tg('easy'), detail: `${capS} km at ${pace('easy')} In place of a hard session: your longest recent run is shorter than that session would be. Hard running comes in as your long run grows.` }; };
+    const swapEasy = () => { swapped++; const capE = Math.min(capS, Math.max(3, long)); return { type: 'easy', title: `${capE} km easy`, km: capE, band: 'easy', swapped: true, target: tg('easy'), blocks: easyBlocks(capE), detail: `${capE} km${ez} In place of a hard session: your longest recent run is shorter than that session would be. Hard running comes in as your long run grows.` }; };
     const mk = kind => mkHard(kind) || swapEasy();
     if (hardDays === 1) sessions.push(mk(id === 'general' ? (n % 2 ? 'fartlek' : 'threshold') : id === 'marathon' ? (n % 2 ? 'threshold' : 'mp') : n % 2 ? 'interval' : 'threshold'));
     if (hardDays === 2) { sessions.push(mk(id === 'marathon' ? 'mp' : 'interval')); sessions.push(mk(id === 'marathon' && n % 2 === 0 ? 'interval' : 'threshold')); }
@@ -193,13 +205,14 @@ export function plan(id, o = {}) {
     if (deload || (inTaper && build < 25)) sessions.splice(1);
     const hardKm = sessions.reduce((a, s) => a + s.km, 0), easyRuns = Math.max(1, days - 1 - sessions.length), easyKm0 = Math.max(inTaper || deload ? 2 : 3, r1((weekly - long - hardKm) / easyRuns)), easyU = capS != null ? Math.min(easyKm0, capS) : easyKm0,
       // Marathon on 3 runs: the one easy run had to carry the rest of the week and came out longer than the long run (28 Dec 2026).
-      easyKm = id === 'marathon' ? Math.min(easyU, Math.max(3, r1(long * 0.9))) : easyU, held = (easyU - easyKm) * easyRuns;
+      easyKm = Math.min(easyU, Math.max(3, r1(long * 0.9))), // every distance since 30 Dec 2026
+      held = (easyU - easyKm) * easyRuns;
     const strides = id === 'base' || id === 'general' || (id === 'marathon' && n <= 6);
-    for (let e = 0; e < easyRuns; e++) sessions.push({ type: 'easy', title: `${easyKm} km easy${strides && e < 2 ? ' + strides' : ''}`, km: easyKm, band: 'easy', target: tg('easy'), detail: `${easyKm} km at ${pace('easy')}${strides && e < 2 ? ' Finish with 4–6 strides: 15–20 seconds fast and relaxed, full recovery between.' : ''}` });
+    for (let e = 0; e < easyRuns; e++) sessions.push({ type: 'easy', title: `${easyKm} km easy${strides && e < 2 ? ' + strides' : ''}`, km: easyKm, band: 'easy', target: tg('easy'), blocks: easyBlocks(easyKm, strides && e < 2 ? '4–6' : 0), detail: `${easyKm} km${ez}${strides && e < 2 ? ' Finish with 4–6 strides: 15–20 seconds fast and relaxed, full recovery between.' : ''}` });
     // Marathon-specific weeks: marathon pace inside the long run, growing towards race day (Canova/Pfitzinger idea) [J].
     const mpPhase = id === 'marathon' && !inTaper && !deload && n > nWeeks - taper - 6, mpKm = mpPhase && L.name !== 'Beginner' ? Math.min(Math.round(long * 0.45), (L.mpLong ? 6 : 4) + 2 * (n - (nWeeks - taper - 6))) : 0;
-    const longDetail = `${long} km at ${pace('easy')} Slow enough to talk the whole way.${mpKm ? ` Inside it, ${mpKm} km at your marathon pace${P ? ` (${P.marathon.text})` : ''}${mpKm >= 8 ? ' in two blocks with 1 km easy between' : ''}, finishing with 2 km easy.` : id === 'marathon' && n > 6 && !inTaper && !deload ? ' Run the last 3–5 km at your steady pace if you feel good.' : ''}`;
-    sessions.push({ type: 'long', title: `${long} km long run${mpKm ? ` with ${mpKm} km at marathon pace` : ''}`, km: long, band: 'easy', mpKm: mpKm || undefined, target: tg('easy'), detail: longDetail });
+    const longDetail = `${long} km${ez} Slow enough to talk the whole way.${mpKm ? ` Inside it, ${mpKm} km at your steady pace${P ? ` (${P.marathon.text})` : ''}${mpKm >= 8 ? ' in two blocks with 1 km easy between' : ''}, finishing with 2 km easy.` : id === 'marathon' && n > 6 && !inTaper && !deload ? ' Run the last 3–5 km at your steady pace if you feel good.' : ''}`;
+    sessions.push({ type: 'long', title: `${long} km long run${mpKm ? ` with ${mpKm} km steady` : ''}`, km: long, band: 'easy', mpKm: mpKm || undefined, blocks: longBlocks(long, mpKm), target: tg('easy'), detail: longDetail });
     // Order: hard days never back to back; long run last.
     const order = []; const hard = sessions.filter(s => ['interval', 'threshold', 'steady', 'fartlek'].includes(s.type)), easy = sessions.filter(s => s.type === 'easy'), lr = sessions.find(s => s.type === 'long');
     while (hard.length || easy.length) { if (hard.length) order.push(hard.shift()); if (easy.length) order.push(easy.shift()); }
@@ -209,13 +222,14 @@ export function plan(id, o = {}) {
     if (n === 1) swappedWeek1 = swapped;
     const weekKm = r1(order.reduce((a, s) => a + s.km, 0));
     // When the session cap trimmed a build week, the next weeks (and the taper) grow from what was actually planned.
+    if (kind === 'build') peakRun = Math.max(peakRun, weekKm);
     if (capS != null && kind === 'build' && weekKm + held < weekly) build = Math.max(8, weekKm + held);
     weeks.push({ n, kind, km: weekKm, sessions: order, strength: strengthWeek(id, kind, n, { add: o.strengthAdd, last: n === nWeeks, novice: L?.name === 'Beginner' }) });
   }
   const notes = ['Easy means easy: most of your running should feel like you could chat.', `No run is more than 10% longer than your longest run of the last 30 days${sessionCap(o.longest30Km) ? ` (for you now: ${sessionCap(o.longest30Km)} km)` : ''}.`,
     'Lift twice a week (once in easy and taper weeks): the strength list under each week. Heavy legs at least 3 hours away from a hard run, or on the same day as it.', 'Pain that changes how you run, or is still there the next day: stop and see a physio or doctor.',
     HEAT_NOTE];
-  if (id === 'marathon') notes.splice(1, 0, `${L.name} marathon: ${L.entry} Weeks 1–6 build the base, then threshold work, then marathon pace inside the long runs, then a 3-week taper.`);
+  if (id === 'marathon') notes.splice(1, 0, `${L.name} marathon: ${L.entry} Weeks 1–6 build the base, then threshold work, then steady running inside the long runs, then a 3-week taper.`);
   if (id === 'general') notes.unshift('No race at the end: 12 weeks of steady progress, then do a new test run and start again from your new paces.');
   if (id === 'marathon' && (days === 3 || weeks.every(w => w.km < 40))) notes.unshift('Under 40 km a week, or a longest run under 25 km, goes with slower marathons. Add a fourth day if you can.');
   // 28 Dec 2026: from a low start the 10% rule cannot reach a marathon-length long run in time (15 km a week reaches about
@@ -307,23 +321,23 @@ function hyroxPlan(o = {}) {
     const st = i => HYROX_STATIONS[(n * 3 + i) % 8], sessions = [];
     // The compromised run: station straight into 1 km at goal race pace (weeks 7+); before that, intervals of 1 km.
     if (novice) sessions.push(n >= 7 && !deload
-      ? { type: 'stations', title: `Easy race practice: ${easyRounds} rounds`, km: easyRounds, band: 'easy', target: tg('easy'), stations: [st(0).lib, st(1).lib],
+      ? { type: 'stations', title: `Easy race practice: ${easyRounds} rounds`, km: easyRounds, band: 'easy', target: tg('easy'), stations: [st(0).lib, st(1).lib], blocks: [wu('5 min'), reps(easyRounds, ['race', 'Station, half distance'], ['easy', '1 km'])],
           detail: `Easy 5 min first. Then ${easyRounds} rounds: a station at half distance and ${light} (${st(0).name.toLowerCase()} and ${st(1).name.toLowerCase()}, taking turns), then 1 km at a pace you could talk at. Walk whenever you need to.` }
-      : { type: 'easy', title: `${r1(easyKm * k)} km easy + strides`, km: r1(easyKm * k), band: 'easy', target: tg('easy'), detail: `${r1(easyKm * k)} km easy, then 4 strides of 15 seconds, relaxed.` });
+      : { type: 'easy', title: `${r1(easyKm * k)} km easy + strides`, km: r1(easyKm * k), band: 'easy', target: tg('easy'), blocks: easyBlocks(r1(easyKm * k), 4), detail: `${r1(easyKm * k)} km easy, then 4 strides of 15 seconds, relaxed.` });
     else sessions.push(phase2 && !deload
-      ? { type: 'compromised', title: `${hardRounds} rounds: station + 1 km`, km: hardRounds + 2, band: 'threshold', target: tg('threshold'), stations: [st(0).lib, st(1).lib],
-          detail: `Easy 10 min first. Then ${hardRounds} rounds with no rest: a station (alternate ${st(0).name.toLowerCase()} at half distance and ${st(1).name.toLowerCase()} at half distance), straight into 1 km at your goal race pace. Practise running relaxed on tired legs. Easy 5 min to finish.` }
-      : { type: 'interval', title: `${simWeek ? 3 : rounds + 1} × 1 km`, km: simWeek ? 6 : rounds + 4, band: 'threshold', target: tg('threshold'), detail: `Easy 10 min first. Then ${simWeek ? 3 : rounds + 1} × 1 km at ${P ? P.threshold.text + '. ' : ''}${BANDS.threshold.feel} Walk or jog 90 seconds between. Easy 10 min to finish.` });
+      ? { type: 'compromised', title: `${hardRounds} rounds: station + 1 km`, km: hardRounds + 2, band: 'threshold', target: tg('threshold'), stations: [st(0).lib, st(1).lib], blocks: [wu('10 min'), reps(hardRounds, ['race', 'Station, half distance'], ['threshold', '1 km']), cd('5 min')],
+          detail: `Easy 10 min first. Then ${hardRounds} rounds with no rest: a station (alternate ${st(0).name.toLowerCase()} at half distance and ${st(1).name.toLowerCase()} at half distance), straight into 1 km at threshold pace. Practise running relaxed on tired legs. Easy 5 min to finish.` }
+      : { type: 'interval', title: `${simWeek ? 3 : rounds + 1} × 1 km`, km: simWeek ? 6 : rounds + 4, band: 'threshold', target: tg('threshold'), blocks: [wu('10 min'), reps(simWeek ? 3 : rounds + 1, ['threshold', '1 km'], ['rest', '90 s walk or jog']), cd('10 min')], detail: `Easy 10 min first. Then ${simWeek ? 3 : rounds + 1} × 1 km at ${P ? P.threshold.text + '. ' : ''}${BANDS.threshold.feel} Walk or jog 90 seconds between. Easy 10 min to finish.` });
     const sim = n === fullSim ? 'full' : n === halfSim ? 'half' : null;
     sessions.push(sim && !novice
-      ? { type: 'simulation', title: sim === 'full' ? 'Race simulation (¾ to full)' : 'Half simulation', km: sim === 'full' ? 6 : 4, band: 'race', target: tg('race'), stations: HYROX_STATIONS.slice(0, sim === 'full' ? 6 : 4).map(x => x.lib),
+      ? { type: 'simulation', title: sim === 'full' ? 'Race simulation (¾ to full)' : 'Half simulation', km: sim === 'full' ? 6 : 4, band: 'race', target: tg('race'), stations: HYROX_STATIONS.slice(0, sim === 'full' ? 6 : 4).map(x => x.lib), blocks: [reps(sim === 'full' ? '6–8' : 4, ['run', '1 km'], ['race', 'Station'])],
           detail: `${sim === 'full' ? '6 to 8' : '4'} rounds of 1 km run + the next station in race order, at goal race effort. First 1 km no faster than your goal average; even splits. Practise your transitions and drinks. ${sim === 'full' ? 'At least 10 days before the race.' : ''}`.trim() }
       : { type: 'stations', title: 'Station skill and strength', km: 0, band: 'strength', target: tg('strength'), stations: [st(2).lib, st(3).lib, st(4).lib],
           detail: `Warm up 10 min. Practise ${[st(2), st(3), st(4)].map(x => `${x.name.toLowerCase()} (${x.cue.toLowerCase().replace(/\.$/, '')})`).join('; ')}: ${novice && n <= 8 ? `2–3 sets each at ${light}, building towards race load` : `${adv ? '4–5' : '3–4'} sets each at race load`} (${div.name}: sled push ${div.sledPush}, sled pull ${div.sledPull}, farmers ${div.farmers}, lunges ${div.lunges}, wall balls ${div.wallBall}), full rest. Quality over speed.` });
     const long = r1(Math.max(4, Math.min(longest * RULES.SESSION_CAP * (lv === 'intermediate' ? 1 : k), ((adv ? 8 : 6) + n * (adv ? 0.8 : 0.5)) * k, L.longMax) * (simWeek ? 0.8 : 1))); if (!deload && !inTaper) longest = Math.max(longest, long);
-    if (days >= 4) sessions.push({ type: 'easy', title: `${r1(easyKm * k)} km easy`, km: r1(easyKm * k), band: 'easy', target: tg('easy'), detail: `${r1(easyKm * k)} km at ${P ? P.easy.text + '. ' : ''}${BANDS.easy.feel}` });
-    if (days >= 5) sessions.push({ type: 'easy', title: `${r1(easyKm * 0.8 * k)} km easy + strides`, km: r1(easyKm * 0.8 * k), band: 'easy', target: tg('easy'), detail: `Easy, then 4–6 strides of 15–20 seconds.` });
-    sessions.push({ type: 'long', title: `${long} km easy run`, km: long, band: 'easy', target: tg('easy'), detail: `${long} km at an easy, chatty pace. Running fitness matters most in this race: most of its time is running.` });
+    if (days >= 4) sessions.push({ type: 'easy', title: `${r1(easyKm * k)} km easy`, km: r1(easyKm * k), band: 'easy', target: tg('easy'), blocks: easyBlocks(r1(easyKm * k)), detail: `${r1(easyKm * k)} km${easyWords(P)}` });
+    if (days >= 5) sessions.push({ type: 'easy', title: `${r1(easyKm * 0.8 * k)} km easy + strides`, km: r1(easyKm * 0.8 * k), band: 'easy', target: tg('easy'), blocks: easyBlocks(r1(easyKm * 0.8 * k), '4–6'), detail: `Easy, then 4–6 strides of 15–20 seconds.` });
+    sessions.push({ type: 'long', title: `${long} km easy run`, km: long, band: 'easy', target: tg('easy'), blocks: longBlocks(long), detail: `${long} km at an easy, chatty pace. Running fitness matters most in this race: most of its time is running.` });
     easyKm = Math.min(10, easyKm * (deload || inTaper ? 1 : 1.05));
     // Order: hard (compromised/sim) – easy – stations – easy – long; never two hard days together.
     const hardS = sessions.filter(s => s.band !== 'easy'), easyS = sessions.filter(s => s.band === 'easy' && s.type !== 'long'), lr = sessions.find(s => s.type === 'long'), order = [];
@@ -366,18 +380,18 @@ function sprintPlan(o = {}) {
     const fDist = Math.round(sp.fly[0] + (sp.fly[1] - sp.fly[0]) * prog), fReps = Math.max(2, Math.round(Math.min(6, 3 + Math.floor(n / 3)) * k));
     const sessions = [];
     sessions.push(sp.footwork
-      ? { type: 'footwork', title: `Footwork bursts: ${aReps * 2} × 6–8 s`, band: 'sprint', reps: aReps * 2, distM: aDist, restS: 60, volumeM: aReps * 2 * aDist, detail: `${sp.extra} ${aReps * 2} bursts of 6–8 seconds at full speed, 60 seconds easy between. Stop when you feel slower.` }
-      : { type: 'acceleration', title: `Acceleration: ${aReps} × ${aDist} m`, band: 'sprint', reps: aReps, distM: aDist, restS: aRest, volumeM: aReps * aDist,
+      ? { type: 'footwork', title: `Footwork bursts: ${aReps * 2} × 6–8 s`, band: 'sprint', reps: aReps * 2, distM: aDist, restS: 60, volumeM: aReps * 2 * aDist, blocks: [reps(aReps * 2, ['fast', '6–8 s'], ['rest', '60 s easy'])], detail: `${sp.extra} ${aReps * 2} bursts of 6–8 seconds at full speed, 60 seconds easy between. Stop when you feel slower.` }
+      : { type: 'acceleration', title: `Acceleration: ${aReps} × ${aDist} m`, band: 'sprint', reps: aReps, distM: aDist, restS: aRest, volumeM: aReps * aDist, blocks: [reps(aReps, ['fast', `${aDist} m`], ['rest', `${Math.round(aRest / 60 * 10) / 10} min`])],
           detail: `${aReps} × ${aDist} m from a ${n % 2 ? 'two-point (standing)' : 'falling or push-up'} start, all-out. Walk back and rest ${Math.round(aRest / 60 * 10) / 10} min between. Lean from the ankles, push the ground back.${sp.extra ? ' ' + sp.extra : ''}` });
     if (days >= 2) {
       const se = sportId === 'track' && n > nWeeks / 2 && !deload;
       sessions.push(se
-        ? { type: 'speedEndurance', title: `Speed endurance: ${Math.min(4, 2 + Math.floor((n - nWeeks / 2) / 2))} × 60–80 m`, band: 'sprint', reps: Math.min(4, 2 + Math.floor((n - nWeeks / 2) / 2)), distM: 70, restS: 420, volumeM: Math.min(4, 2 + Math.floor((n - nWeeks / 2) / 2)) * 70 + fReps * fDist,
+        ? { type: 'speedEndurance', title: `Speed endurance: ${Math.min(4, 2 + Math.floor((n - nWeeks / 2) / 2))} × 60–80 m`, band: 'sprint', reps: Math.min(4, 2 + Math.floor((n - nWeeks / 2) / 2)), distM: 70, restS: 420, volumeM: Math.min(4, 2 + Math.floor((n - nWeeks / 2) / 2)) * 70 + fReps * fDist, blocks: [reps(fReps, ['fast', `${fDist} m flying`], ['rest', '3–5 min']), reps(Math.min(4, 2 + Math.floor((n - nWeeks / 2) / 2)), ['fast', '60–80 m'], ['rest', '6–8 min'])],
             detail: `First ${fReps} flying ${fDist} m (20–30 m build-up). Then ${Math.min(4, 2 + Math.floor((n - nWeeks / 2) / 2))} × 60–80 m at 90–95%, 6–8 minutes rest between.` }
-        : { type: 'maxVelocity', title: `Top speed: ${fReps} × flying ${fDist} m`, band: 'sprint', reps: fReps, distM: fDist, restS: 240, volumeM: fReps * (fDist + 25),
+        : { type: 'maxVelocity', title: `Top speed: ${fReps} × flying ${fDist} m`, band: 'sprint', reps: fReps, distM: fDist, restS: 240, volumeM: fReps * (fDist + 25), blocks: [reps(fReps, ['fast', `${fDist} m flying`], ['rest', '3–5 min'])],
             detail: `${fReps} × ${fDist} m flying: build up over 20–30 m, then hold top speed through the zone. Rest 3–5 minutes. ${n > 2 ? 'Finish with 3–4 wicket runs if you have mini-hurdles.' : ''}`.trim() });
     }
-    if (days >= 3) sessions.push({ type: 'tempo', title: 'Easy tempo runs', band: 'easy', reps: 8, distM: 100, restS: 45, km: 1.6, detail: '6–10 × 100 m at about 65–75% (relaxed, smooth), walk 30–60 seconds between. This is the easy day between the fast days.' });
+    if (days >= 3) sessions.push({ type: 'tempo', title: 'Easy tempo runs', band: 'easy', reps: 8, distM: 100, restS: 45, km: 1.6, blocks: [reps('6–10', ['easy', '100 m'], ['rest', '30–60 s walk'])], detail: '6–10 × 100 m at about 65–75% (relaxed, smooth), walk 30–60 seconds between. This is the easy day between the fast days.' });
     for (const s of sessions) { s.target = target(s.band); if (!s.km) s.km = r1((s.volumeM || 0) / 1000); s.warmup = warmup(s.band === 'sprint' ? 'speed' : 'easy', o.drills || []); }
     // High–low order: fast day, easy day, fast day; never two fast days in a row (48 h between).
     const fast = sessions.filter(s => s.band === 'sprint'), tempo = sessions.find(s => s.type === 'tempo'), order = tempo && fast.length > 1 ? [fast[0], tempo, fast[1]] : [...fast, ...(tempo ? [tempo] : [])];
@@ -460,7 +474,7 @@ export const weekNumber = (R, pl, now = Date.now()) => Math.min(pl.weeks.length,
  * @param weekIndex  1-based plan week; omitted = the current week
  * @returns null without a plan, else { week, of, kind, km, name, start, days: [{ key, at, weekday, items: [{ kind: 'run'|'strength', key, title, detail, km, band, target, warmup, done }] }] }
  */
-export function runningWeek(S, weekIndex, { now = Date.now() } = {}) {
+export function runningWeek(S, weekIndex, { now = Date.now(), moved = true } = {}) {
   const R = S?.run, pl = planFor(S); if (!pl) return null;
   const n = Math.min(pl.weeks.length, Math.max(1, weekIndex || weekNumber(R, pl, now))), w = pl.weeks[n - 1];
   const start = new Date(R.plan.startedAt); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() + (n - 1) * 7);
@@ -490,8 +504,10 @@ export function runningWeek(S, weekIndex, { now = Date.now() } = {}) {
   const best = combos([...free].sort((a, b) => ((a.weekday + 6) % 7) - ((b.weekday + 6) % 7)), hardIs.length).reduce((b, c) => (!b || sideBySide(c) < sideBySide(b) ? c : b), null) || [];
   hardIs.forEach((i, j) => { const d = best[j]; assign.set(i, d); free.splice(free.indexOf(d), 1); });
   w.sessions.forEach((s, i) => { if (assign.has(i) || !free.length) return; assign.set(i, free.shift()); });
+  w.sessions.forEach((s, i) => { if (!assign.has(i)) assign.set(i, days[Math.min(6, i * 2)]); });
+  if (moved) applyMoves(R.plan.moves, n, w.sessions, assign, days);
   const runDays = [];
-  w.sessions.forEach((s, i) => { const d = assign.get(i) || days[Math.min(6, i * 2)], key = `${n}-${i}`; d.items.push({ kind: 'run', key, title: s.title, detail: s.detail, km: s.km || 0, band: s.band, type: s.type, target: s.target, warmup: s.warmup, done: !!R.done?.[key] }); runDays.push(d); });
+  w.sessions.forEach((s, i) => { const d = assign.get(i), key = `${n}-${i}`; d.items.push({ kind: 'run', key, title: s.title, detail: s.detail, km: s.km || 0, band: s.band, type: s.type, target: s.target, warmup: s.warmup, blocks: s.blocks || null, mins: s.mins || 0, done: !!R.done?.[key] }); runDays.push(d); });
   // Strength: on lifting days if there is a programme, else after easy runs; never the day before a hard session.
   const hardNext = d => { const nx = days[days.indexOf(d) + 1]; return nx?.items.some(x => x.kind === 'run' && x.band !== 'easy'); };
   const lift = S.plan?.days || [], pool = [...days.filter(d => lift.includes(d.weekday)), ...runDays.filter(d => d.items.every(x => x.band === 'easy' || x.kind !== 'run')), ...days];
@@ -507,6 +523,57 @@ export function runningWeek(S, weekIndex, { now = Date.now() } = {}) {
   // known. It never raises anything: the suggestion is at or under this plan's own limit (logCheck's cap).
   out.load = n === weekNumber(R, pl, now) ? loadOffer(S, out, { now }) : null;
   return out;
+}
+/* ---------- Moving a run to another day of its own week (29 Dec 2026) ---------- */
+// The runner's own moves are kept in S.run.plan.moves ({ '3-1': '2026-12-31' }), so they end with the plan and reach every
+// screen through runningWeek. A move changes the day only: never the distance, the pace or the number of runs, and never
+// the week. The layout rules above still hold for the moved run: one run a day, no hard or long run beside another, nothing
+// the day after the long run, and run-walk days never in a row (First 5K's own rule).
+/** Two long runs stay at least this many days apart across a week's end. The plan's own gap is 7 [J]. */
+export const LONG_GAP = 5;
+const isKey = s => s.type === 'long' || s.band !== 'easy';
+/** Why run `s` cannot be on day number `at` beside the others ([{ s, at }]): 'same' | 'row' | 'hard' | 'long' | null. */
+export function runClash(s, at, others) {
+  for (const o of others) {
+    const gap = o.at - at, near = Math.abs(gap) === 1;
+    if (!gap) return 'same';
+    if (near && (s.type === 'runwalk' || o.s.type === 'runwalk')) return 'row';
+    if (near && isKey(s) && isKey(o.s)) return 'hard';
+    if ((s.type === 'long' && gap === 1) || (o.s.type === 'long' && gap === -1)) return 'long';
+    if (s.type === 'long' && o.s.type === 'long' && Math.abs(gap) < LONG_GAP) return 'long';
+  }
+  return null;
+}
+/** Lay saved moves over the week. When the plan has changed so that they no longer fit, the week goes back to its usual days. */
+function applyMoves(moves, n, sessions, assign, days) {
+  const mine = sessions.map((_, i) => [i, days.find(d => d.key === moves?.[`${n}-${i}`])]).filter(x => x[1]); if (!mine.length) return;
+  const next = new Map(assign); for (const [i, d] of mine) next.set(i, d);
+  const at = i => dayNo(next.get(i).at);
+  if (mine.some(([i]) => runClash(sessions[i], at(i), sessions.map((s, j) => ({ s, at: at(j), j })).filter(o => o.j !== i)))) return;
+  for (const [i, d] of mine) assign.set(i, d);
+}
+/**
+ * The other days of its own week a run could go to. Only from today on, never for a run already done or one whose day has
+ * passed (a missed run is not put back: js/run-realign.js).
+ * @returns [{ key, at, weekday, why }] why: null when it fits, else the clash (see runClash)
+ */
+export function moveOptions(S, key, { now = Date.now() } = {}) {
+  const R = S?.run, n = +String(key).split('-')[0]; if (!R?.plan || R.done?.[key] || !(n > 0)) return [];
+  const pl = planFor(S), today = dkey(now); if (n > pl.weeks.length) return [];
+  const wks = [n - 1, n, n + 1].filter(x => x >= 1 && x <= pl.weeks.length).map(x => runningWeek(S, x, { now }));
+  const runs = wks.flatMap(w => w.days.flatMap(d => d.items.filter(x => x.kind === 'run').map(s => ({ s, at: dayNo(d.at), day: d.key }))));
+  const me = runs.find(o => o.s.key === key); if (!me || me.day < today) return [];
+  const others = runs.filter(o => o !== me), ranToday = (S.sessions || []).some(x => (x.kind === 'run' || x.runId) && !x.deleted && dkey(x.at) === today); // a run already in the log today, planned or not
+  return wks.find(w => w.week === n).days.filter(d => d.key >= today && d.key !== me.day).map(d => ({ key: d.key, at: d.at, weekday: d.weekday, why: d.key === today && ranToday ? 'same' : runClash(me.s, dayNo(d.at), others) }));
+}
+/** Move a run. Checked again here; false when it does not fit. Back on its usual day, the move is forgotten. */
+export function moveRun(S, key, toKey, { now = Date.now() } = {}) {
+  const to = moveOptions(S, key, { now }).find(o => o.key === toKey); if (!to || to.why) return false;
+  const usual = runningWeek(S, +String(key).split('-')[0], { now, moved: false }).days.find(d => d.items.some(x => x.key === key))?.key;
+  const { [key]: _, ...rest } = S.run.plan.moves || {}, moves = usual === toKey ? rest : { ...rest, [key]: toKey };
+  const { moves: __, ...plan0 } = S.run.plan;
+  S.run.plan = Object.keys(moves).length ? { ...plan0, moves } : plan0;
+  return true;
 }
 /** Running and heavy leg work on the same day: keep them at least this many hours apart. A meta-analysis of 43 studies
  *  found the loss of explosive strength from combining the two was clearer in the same session than when sessions were

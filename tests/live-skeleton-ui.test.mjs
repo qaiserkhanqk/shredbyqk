@@ -38,7 +38,15 @@ async function open(o = {}) {
   const s = store(); check('one path can be turned off by itself', liveSkeletonFlag('workout', s) && (setLiveSkeletonFlag('workout', false, s), !liveSkeletonFlag('workout', s)) && liveSkeletonFlag('rehab', s) && !liveSkeletonFlag('nope', s));
   s.m.shred_live_skeleton_v1 = 'broken{'; check('a broken saved switch means the shipped one', liveSkeletonFlag('workout', s) === LIVE_SKELETON_FLAGS.workout);
   check('camera sessions map to their path', livePath({ mode: 'form', source: 'camera' }) === 'workout' && livePath({ mode: 'form', source: 'camera', rehab: true }) === 'rehab' && livePath({ mode: 'rom', source: 'camera' }) === 'rehab' && livePath({ mode: 'gait', source: 'camera' }) === 'running' && livePath({ mode: 'sprint', source: 'camera' }) === 'running' && livePath({ mode: 'c_landSide', source: 'camera' }) === 'sport' && livePath({ mode: 'land', source: 'camera' }) === 'sport');
-  check('never on an uploaded or recorded video, the demo or the body scan', ['file', 'demo'].every(source => ['form', 'rom', 'gait', 'jump'].every(mode => livePath({ mode, source }) === null)) && livePath({ mode: 'bodymap', source: 'camera' }) === null);
+  // QK, 30 Dec 2026: "Skeleton should be added everywhere, no matter if it's a live video or an uploaded video." Before, uploads had none.
+  check('an uploaded video has the same layer as the camera', ['form', 'rom', 'gait', 'sprint', 'jump', 'land', 'sls', 'bowl', 'c_landSide'].every(mode => livePath({ mode, source: 'file' }) && livePath({ mode, source: 'file' }) === livePath({ mode, source: 'camera' })) && livePath({ mode: 'form', source: 'file', rehab: true }) === 'rehab');
+  check('never on the demo or the body scan', ['form', 'rom', 'gait', 'jump'].every(mode => livePath({ mode, source: 'demo' }) === null) && ['camera', 'file'].every(source => livePath({ mode: 'bodymap', source }) === null));
+}
+{ // an uploaded video is read frame by frame: the drawing waits for the next frame instead of blinking off
+  const camera = await open(); camera.run(0, 1); const was = camera.L.active; camera.clock.t += 1000;
+  const file = await open({ opts: { hold: true } }); file.run(0, 1); const on = file.L.active; file.clock.t += 1000;
+  check('camera: gone after a second without a frame', was && !camera.L.active); check('upload: still there while the next frame is read', on && file.L.active);
+  file.L.clear(); check('upload: cleared when no body is found in a frame', !file.L.active); camera.L.destroy(); file.L.destroy();
 }
 { // the wrong side and the wrong joint stay out
   const f = focusOf({ joints: [11, 13, 23], side: 'R' }); check('a right shoulder check lights the right arm: no left arm, no knee', f.emph.join() === 'humerusR,forearmR' && f.trace.join() === 'humerusR');

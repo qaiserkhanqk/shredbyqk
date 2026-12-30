@@ -43,8 +43,28 @@ Uploaded rows use the id `member:m:event`, so the server upserts one row per eve
 | maintenance | Derived: meaningful actions in at least 3 of the 4 weeks from day 28 to day 55 [J]. Unknown until day 55 has passed. |
 | `exit` | Voluntary exit: the member stopped their programme. |
 
-Drop-off point: for someone without `onboarding_done` or `plan_accepted`, the last of `signup`, `route_selected`,
-`draft_saved`, `preview_shown`, `deferred` they reached. None reached: "no step recorded".
+Sign-up report (28 Dec 2026, `js/cohort.js signUpState`): sign-up and quick start have separate denominators.
+
+- `onboarding.started`: everyone who started, the activation cohort.
+- `onboarding.signUp.started`: only people who began sign-up (`signup`, or `onboarding_done` on older records). A guest
+  joins it if they begin sign-up. A quick start on its own never counts as an unfinished sign-up.
+- `onboarding.quickStart`: people whose first start was a quick start, with their own 24-hour activation. Someone who
+  signs up later is in both groups, so the two are not added together.
+- Pending: unfinished, and the last sign-up step was at most 7 days ago (`SIGNUP_WINDOW_DAYS` [J], a judgement: the
+  draft has no end date and can be picked up again).
+- Deferred ("Decide later") and data not arriving are shown as themselves, never as a drop-off.
+- Drop-off point: unfinished past those 7 days, the last of `signup`, `route_selected`, `draft_saved`, `preview_shown`
+  they reached. None reached: "no step recorded".
+- Every count follows the same small-group rule as the rest of the report; hidden ones are added together.
+
+Lifecycle facts (28 Dec 2026, `js/usage.js memberFacts` and `reportState`): billing, an explicit exit, a chosen pause,
+goal evidence and a return are separate facts.
+
+- Membership ended: from billing only, whatever the member logged since. Not churn: billing does not say why.
+- Return after an exit: signing in again as the phone's owner, or a newer goal (`js/opportunity.js exitState`). The
+  exit stays in the history; billing and consent do not change.
+- Graduated: the goal was reached and the member chose to finish. Choosing to finish without that evidence is
+  "programme stopped". The phone sends the coach a yes for this (`care.paused.goalReached`), never which goal.
 
 ## Cohort report formulas
 
@@ -52,7 +72,7 @@ Drop-off point: for someone without `onboarding_done` or `plan_accepted`, the la
   session that was not deleted, a finished class, an easy-movement timer run to its end, a genuine meal log (it names a
   food), a finished calm break or a completed rehab session. Views, route choices, notifications, self-reports and
   wearable imports never count. Demo, preview, aborted, invalid and deleted records are excluded, and so is a session
-  that ended in a safety stop [J]. Acquisition success, `first_action`, meaningful days and this report read the same list.
+  that ended in a safety stop [J]. A run the phone recorded itself counts once if its session is missing. Acquisition success, `first_action`, meaningful days and this report read the same list.
 - Dn (D1, D7, D30, D90): members with a meaningful action on day n itself ÷ members of finished cohorts.
 - Week two: any meaningful action on days 7–13. Rolling month: days 28–34.
 - **activation24h** (elapsed): members whose first meaningful action came 0 to 24 h 00 min after `first_start`

@@ -326,6 +326,7 @@ export async function runRomTest(id, frames, { mPerPx = null, side: stated = nul
   const t = ROM_TESTS[id];
   if (!t) throw new Error('Unknown test ' + id);
   const issues = [];
+  if (!frames.length) return { ok: false, issues: ['No picture came from the camera. Check that camera access is allowed, then try again.'] }; // a blocked camera used to read "too short" (30 Dec 2026)
   if (frames.length < 20) return { ok: false, issues: ['The recording was too short. Follow the instructions for the full time.'] };
   const fps = measuredFps(frames.map(f => f.t));
   // Side-on tests: if the limb pointed towards the camera, the angle is foreshortened and can't be trusted.

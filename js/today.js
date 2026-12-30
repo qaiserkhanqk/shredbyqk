@@ -10,7 +10,7 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 //   focus: 'train' | 'recover' | 'calm', what they said they want help with
 //   readiness: 'go' | 'adjust' | 'recover' | null   (null = no check-in yet)
 //   trainedToday, calmedToday, neverTrained (no real session yet: today counts as a training day),
-//   rehab: null | { name, phase, phases, morningDue, doneToday },
+//   rehab: null | { name, phase, phases, morningDue, doneToday (nothing more to offer), stoppedToday },
 //   painDue: null | { area, held }, rehabEnded, gymLater   (js/pain-check.js; the rehab-only member's gym offer)
 //   workout: { name, minutes, count },
 // }
@@ -69,6 +69,9 @@ export function nextStep(s) {
   if (s.painDue && !(s.focus === 'recover' && !gym)) return {
     kind: 'pain-check', eyebrow: 'Before you train', title: s.painDue.held ? 'Check with your doctor or physio first' : `Quick check: your ${s.painDue.area.toLowerCase()}`,
     sub: s.painDue.held ? `Training waits until your ${s.painDue.area.toLowerCase()} has been checked.` : 'A few safety questions, then you can train.', cta: s.painDue.held ? 'Open' : 'Answer',
+  };
+  if (s.rehab?.stoppedToday && s.rehab.doneToday && !gym) return { // 29 Dec 2026: stopped is not "done"
+    kind: 'done', eyebrow: 'Session stopped', title: 'Rest today', sub: 'See you tomorrow.', cta: 'See your progress',
   };
   if (s.rehab && s.rehab.doneToday && !gym) return {
     kind: 'done', eyebrow: 'Done for today', title: 'Today\'s rehab is done.', sub: 'See you tomorrow.', cta: 'See your progress',

@@ -186,16 +186,22 @@ export function moveFor(id, { quiet = false, pain = [], seated = false } = {}) {
   if (pain.some(a => ['knee', 'hip'].includes(a)) && (LEGS[m] || MOVES[m]?.jump)) m = LEGS[m] || MOVES[m]?.quiet || m;
   return m;
 }
-let PAIN = [], SEAT = false;
-const mv = (id, quiet) => moveFor(id, { quiet, pain: PAIN, seated: SEAT });
+let PAIN = [], SEAT = false, OUT = [], BAD = () => false;
+// out: library ids an active rehab phase leaves out (js/train-guard.js rehabLiftsOut); a class does a bridge instead.
+const mvRehab = (id, quiet) => { const m = moveFor(id, { quiet, pain: PAIN, seated: SEAT }); return OUT.length && !SEAT && (OUT.includes(MOVES[m]?.lib) || MOVES[m]?.jump) ? 'bridges' : m; };
+// bad: moves a condition, a pregnancy, a birth or age leaves out (js/train-guard.js classMoveOut, 30 Dec 2026). The stand-in is
+// on her feet, never a bridge on her back, and is checked against the same rules. [J] for the choice of stand-in.
+const FAST = ['marchKnees', 'stepJacks', 'squats', 'armCircles', 'breathe'], STEADY = ['squats', 'marchKnees', 'armCircles', 'breathe'], CARDIO = new Set(['climbers', 'squatThrusts', 'bearCrawl', 'dbSwing']);
+const mv = (id, quiet) => { const m = mvRehab(id, quiet); if (SEAT || !BAD(m)) return m;
+  return (MOVES[id]?.jump || CARDIO.has(id) ? FAST : STEADY).find(k => !BAD(k) && !OUT.includes(MOVES[k].lib)) || 'breathe'; };
 
 /**
  * The class as a list of timed segments.
  * @param o { quiet } swap jumping moves for quiet versions
  * @returns { segs: [{ kind: 'warmup'|'work'|'rest'|'emom'|'amrap'|'cooldown', move?, secs, reps?, label, block, round? }], total }
  */
-export function timeline(cls, { quiet = !!cls.quiet, pain = [], seated = false } = {}) {
-  PAIN = pain; SEAT = !!seated;
+export function timeline(cls, { quiet = !!cls.quiet, pain = [], seated = false, out = [], bad = null } = {}) {
+  PAIN = pain; SEAT = !!seated; OUT = out; BAD = bad || (() => false);
   const segs = [], add = s => segs.push(s);
   for (const [m, s] of cls.warmup || WARM) add({ kind: 'warmup', move: mv(m, quiet), secs: s, label: 'Warm-up', block: 'Warm-up' });
   cls.blocks.forEach((b, bi) => {
@@ -228,6 +234,10 @@ export function timeline(cls, { quiet = !!cls.quiet, pain = [], seated = false }
   return { segs, total: segs.reduce((a, s) => a + s.secs, 0) };
 }
 
+/** What a class card lists for a block: the moves this member will really be called through. */
+export const blockMoves = (t, name) => { const seen = new Set(), out = [];
+  for (const s of t.segs) if (s.block === name && s.kind !== 'rest') for (const [m, reps] of s.moves || [[s.move, s.reps]]) if (!seen.has(m)) { seen.add(m); out.push([m, reps]); }
+  return out; };
 export const minutes = cls => Math.round(timeline(cls).total / 60);
 /** Work-to-rest summary for the class card, e.g. "40 on / 20 off". */
 export function format(cls) {

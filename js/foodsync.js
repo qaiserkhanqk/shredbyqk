@@ -6,12 +6,33 @@ import { activityGate } from './activity-gate.js'; // no step advice while the g
 import { readSignals } from './signals.js';
 import { typedReadiness } from './daily-inputs.js'; // 26 Dec 2026 (audit J01): no device sleep in the coach's copy
 import { phaseOf, intervalOf, weekPattern, breakKcal } from './phase.js';
-import { targets } from './nutrition.js';
+import { targets, deficitHeld, dietGoal } from './nutrition.js';
 import { patternsFromState } from './daytags.js';
 import { coachNote, currentNote } from './weeknote.js';
 import { eatenEntries, classifyRow, summarize, LABEL, STATUS } from './fooddays.js';
 
 const r = v => Math.round(v || 0);
+/**
+ * What the coach's copy is worked out from. Her Cycle permission covers her own food target, not her coach's view of it
+ * (29 Dec 2026): a target that rises for a few days each month would hint at her period with no reason given. So while a
+ * cut waits on those days, everything that leaves the phone is worked out as if it did not: target, phase, patterns,
+ * report and score. Every other hold (pregnancy, missed periods, underweight) stays as it is.
+ */
+export const coachView = S => (S?.profile && deficitHeld(S.profile) === 'hunger' ? { ...S, profile: { ...S.profile, hungerOff: true } } : S);
+const planKey = p => ({ at: +p.at || 0, seed: p.seed || 0, diet: p.answers?.diet || 'all', t: [p.target?.kcal, p.target?.protein].map(r).join('|') });
+/**
+ * The meal plan for the coach. undefined = say nothing, so the server keeps the copy it has: the app refits its own plan
+ * to the target, and a plan fitted above her usual target must not go. A plan refitted back to what the coach already
+ * has keeps its date, so the dates do not tell either.
+ */
+export function coachPlan(S) {
+  const p = S?.food?.plan; if (!p) return null;
+  if (p.byCoach) return p;
+  const usual = targets(coachView(S).profile || {}), sent = S.food.sentPlan;
+  if (usual && !usual.trackOnly && dietGoal(S.profile) === 'lose' && r(p.target?.kcal) > r(usual.kcal)) return undefined;
+  const k = planKey(p); return sent?.at && sent.seed === k.seed && sent.diet === k.diet && sent.t === k.t ? { ...p, at: sent.at } : p;
+}
+const planLine = p => ({ at: new Date(p.at).toISOString(), kcal: r(p.day.kcal), protein: r(p.day.protein), meals: p.meals.length, diet: p.answers?.diet || 'all' });
 /** [J] How far back a day edited offline is still re-sent: two months (older edits stay on the phone only). */
 export const HISTORY_DAYS = 60;
 // A short signature of a row's content (not who sent it), so an unchanged older day is not sent again.
@@ -59,6 +80,7 @@ export function markFoodSent(S, rows, now = Date.now()) {
   for (const row of rows) sent[row.at] = sigOf(row);
   for (const k of Object.keys(sent)) if (k < oldest) delete sent[k];
   S.food.sentDays = sent;
+  const p = coachPlan(S); if (p && !p.byCoach) S.food.sentPlan = { ...planKey(p), line: planLine(p) }; else if (p !== undefined) delete S.food.sentPlan;
 }
 
 /** QK's weekly report, shortened for the coach: averages, wins and what QK suggested. */
@@ -96,7 +118,8 @@ function emptyWeek(S, now) {
     weightPerWeek: null, maintenance: null, wins: [], focus: [], outShare: 0, signals: null, checkin, patterns, plan: null, coverage: null };
 }
 
-export function foodWeekSummary(S, now = Date.now()) {
+export function foodWeekSummary(S0, now = Date.now()) {
+  const S = coachView(S0);
   const f = S.food; if (!f?.log?.length) return f ? emptyWeek(S, now) : null;
   const weights = [...(f.weights || []), ...(S.scans || []).filter(s => s.weight).map(s => ({ at: s.at, kg: +s.weight }))];
   const rep = weekReport({ log: f.log, water: f.water, steps: f.steps, weights, sessions: S.sessions || [], opportunities: S.opportunities, profile: S.profile || {}, rehab: !!S.rehab?.active, noSteps: (() => { try { return activityGate(S, { now }).steps === false; } catch { return true; } })(), now, incomplete: f.incomplete || {} }); // same days as the member sees (review 12 Dec 2026)
@@ -121,7 +144,7 @@ export function foodWeekSummary(S, now = Date.now()) {
     // Cycle-related check-ins stay on the phone (the app promises it): the coach sees a plain 'kept the plan'.
     checkin: checkinFor(S, now),
     patterns: patternsFor(S, now),
-    plan: f.plan ? { at: new Date(f.plan.at).toISOString(), kcal: r(f.plan.day.kcal), protein: r(f.plan.day.protein), meals: f.plan.meals.length, diet: f.plan.answers?.diet || 'all' } : null,
+    plan: (p => (p === undefined ? f.sentPlan?.line || null : p ? planLine(p) : null))(coachPlan(S)),
   };
 }
 
@@ -168,7 +191,8 @@ export function foodCard(week, rows = [], now = Date.now()) {
 const privateCycle = h => {
   const note = coachNote(h.note);
   // A check-in held only because of a "period week" note reads as a plain steady week to the coach.
+  // 29 Dec 2026: and one whose reason the coach is not told: days with a higher target, or a life stage (h.coachSteady).
   // 26 Dec 2026 (audit J01): so does one that rests on the device's sleep record (h.deviceSleep, js/adapt.js).
-  const kind = h.kind === 'cycle' || (h.kind === 'unusual' && !note) || h.deviceSleep ? 'steady' : h.kind;
+  const kind = h.kind === 'cycle' || (h.kind === 'unusual' && !note) || h.deviceSleep || h.coachSteady ? 'steady' : h.kind;
   return { at: h.at, day: h.day, kind, choice: h.choice === 'period' ? 'keep' : h.choice, delta: h.delta || 0, stepGoal: h.stepGoal ?? null, ...(note ? { note } : {}) };
 };

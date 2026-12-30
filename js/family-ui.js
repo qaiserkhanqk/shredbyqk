@@ -11,6 +11,8 @@ let page = null; // the open "One page for your doctor" preview: { model, off }
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const opts = list => list.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');
+// 30 Dec 2026 (user test): nothing about a relative is filled in before the member picks it.
+const CHOOSE = '<option value="">Choose…</option>';
 
 const ANSWERS = [['none', 'None that I know of'], ['unknown', "I don't know my family history"], ['private', 'Prefer not to say'], ['skipped', 'Skip for now']];
 
@@ -18,11 +20,11 @@ function formHTML(first) {
   return `<div class="card stack" id="famForm">
     <div class="card-head" style="margin:0"><div><span class="eyebrow">Add</span><h2 class="display h2">A relative's condition</h2></div></div>
     <div class="grid2">
-      <label class="field">Condition<select id="famK">${F.CONDITIONS.map(c => `<option value="${c.k}">${esc(c.label)}</option>`).join('')}</select></label>
-      <label class="field">Relative<select id="famWho">${opts(F.ROLES)}</select></label>
+      <label class="field">Condition<select id="famK">${CHOOSE}${F.CONDITIONS.map(c => `<option value="${c.k}">${esc(c.label)}</option>`).join('')}</select></label>
+      <label class="field">Relative<select id="famWho">${CHOOSE}${opts(F.ROLES)}</select></label>
     </div>
-    <label class="field" id="famSideF" hidden>Which side<select id="famSide">${opts(F.SIDES)}</select></label>
-    <label class="field" id="famTypeF">Type<select id="famType"></select></label>
+    <label class="field" id="famSideF" hidden>Which side<select id="famSide">${CHOOSE}${opts(F.SIDES)}</select></label>
+    <label class="field" id="famTypeF" hidden>Type<select id="famType"></select></label>
     <label class="field" id="famAgeF" hidden>Their age when it started<select id="famAge">${opts(F.AGES)}</select></label>
     <label class="field" id="famSexF" hidden>This relative is<select id="famSex">${opts(F.SEXES)}</select></label>
     ${first ? '<label class="check"><input type="checkbox" id="famKeep"> Keep this on my phone. It is not sent to your coach or anyone else.</label>' : ''}
@@ -33,9 +35,9 @@ function formHTML(first) {
 
 /** Show only the follow-up questions that apply to the chosen condition and relative. */
 function syncForm() {
-  const k = $('#famK')?.value, who = $('#famWho')?.value; if (!k) return;
+  const k = $('#famK')?.value, who = $('#famWho')?.value;
   const sub = F.SUBTYPES[k];
-  $('#famTypeF').hidden = !sub; if (sub) $('#famType').innerHTML = opts(sub);
+  $('#famTypeF').hidden = !sub; if (sub && $('#famType').dataset.k !== k) { $('#famType').innerHTML = CHOOSE + opts(sub); $('#famType').dataset.k = k; } // changing the relative keeps the type
   $('#famAgeF').hidden = !F.AGE_ASKED.includes(k);
   $('#famSideF').hidden = !['grandparent', 'other'].includes(who);
   // Heart guidelines use a different age line for men and women, so the relative's sex is asked when the role doesn't say it.
@@ -89,6 +91,7 @@ export function initFamily(x) {
       if (F.SUBTYPES[k]) row.type = $('#famType').value;
       if (F.AGE_ASKED.includes(k)) row.ageAt = $('#famAge').value;
       if (!$('#famSexF').hidden) row.sex = $('#famSex').value;
+      if (!k || !row.who || row.side === '' || row.type === '') { $('#famErr').textContent = 'Choose an answer in each box. "Not sure" is fine.'; return; }
       const first = h.status !== 'reported';
       if (first && !$('#famKeep')?.checked) { $('#famErr').textContent = 'Tick "Keep this on my phone" to save.'; return; }
       F.save(S, 'reported', [...h.rows, row], { kept: true }); open = false; X.persist(); X.toast?.('Saved on this phone'); return renderFamily();

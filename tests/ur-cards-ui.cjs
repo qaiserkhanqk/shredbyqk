@@ -19,6 +19,7 @@ const leftover = (p, sel) => p.evaluate(s => { const root = document.querySelect
 (async () => {
   const b = await launch(), errs = [];
   const c = await b.newContext({ viewport: { width: 375, height: 667 }, serviceWorkers: 'block' });
+  await require('./browser.cjs').withUrdu(c); // 30 Dec 2026: Urdu is tested here, and it ships paused (js/urdu-pause.js)
   await c.route('https://shred.local/**', r => { let u = new URL(r.request().url()).pathname; if (u === '/') u = '/index.html'; const f = path.join(ROOT, decodeURIComponent(u)); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); });
   await c.route(/supabase\.co|fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, body: '' }));
   const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message));

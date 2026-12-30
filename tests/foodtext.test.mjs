@@ -77,5 +77,17 @@ for (const g of [40, 45, 120, 300]) { const r = parseMeal(`1 roti aur ${g}g chic
 { const r = parseMeal('1 kg chicken biryani'), b = r.items[0]; check('"1 kg" is 1000 g', b?.opts.grams === 1000, JSON.stringify(b?.opts)); }
 { const r = parseMeal('90000 g chicken biryani'); check('a weight no one eats in one sitting is left for the person to check', !r.items.length && r.unknown.length === 1, JSON.stringify(r)); }
 { const r = parseMeal('2 roti'); check('control: a count is still a count, with no grams', r.items[0]?.opts.servings === 2 && r.items[0].opts.grams === undefined, JSON.stringify(r.items[0]?.opts)); }
+// 30 Dec 2026 (app walk, F4): the food said, not its nearest neighbour; an amount after the food; no sugar in a diet drink.
+for (const [q, id, g] of [['500g chicken breast', 'chicken_breast_plain', 500], ['half kg grilled chicken breast', 'chicken_breast_plain', 500], ['diet coke', 'diet_cola'], ['coke zero', 'diet_cola'], ['coke', 'cola'], ['chicken breast curry', 'chicken_salan'], ['chicken tikka breast', 'chicken_tikka_chest'], ['chicken biryani 1 plate', 'chicken_biryani']]) {
+  const it = parseMeal(q).items; check(`"${q}" is ${id}${g ? `, ${g} g` : ''}, and nothing else`, it.length === 1 && it[0].ref.id === id && (!g || it[0].opts.grams === g), JSON.stringify(it));
+}
+check('an amount said after the food is read as a meal', looksLikeMeal('chicken biryani 1 plate') && looksLikeMeal('daal half bowl') && !looksLikeMeal('chicken biryani') && !looksLikeMeal('coke zero'));
+// 30 Dec 2026, independent check: "can" in a dish's name logged a second, sugary cola; "light" and "no sugar" were lost.
+for (const [q, id, n] of [['diet coke 1 can', 'diet_cola', 1], ['diet coke 2 cans', 'diet_cola', 2], ['pepsi max 1 can', 'diet_cola', 1], ['coke 2 cans', 'cola', 2], ['coke no sugar', 'diet_cola', 1], ['no sugar coke', 'diet_cola', 1], ['sugar free pepsi', 'diet_cola', 1], ['coke light', 'diet_cola', 1], ['sprite no sugar', 'diet_cola', 1], ['chai no sugar', 'chai_no_sugar', 1]]) {
+  const it = parseMeal(q).items; check(`"${q}" is ${n} ${id}, and nothing else`, it.length === 1 && it[0].ref.id === id && it[0].opts.servings === n, JSON.stringify(it));
+}
+{ const it = parseMeal('zinger and coke 1 can').items; check('"zinger and coke 1 can": the can belongs to the coke', it.map(i => i.ref.id).join() === 'zinger_burger,cola' && it[1].opts.servings === 1, JSON.stringify(it)); }
+check('"can" alone is no food', parseMeal('can').items.length === 0);
+check('a packaged food with a weight is searched, not read as a plate; a real plate is', !looksLikeMeal('protein bar 60 g') && looksLikeMeal('500g chicken breast') && looksLikeMeal('coke 2 cans'));
 console.log(fails ? `\n${fails} FAILED` : '\nall meal-text checks passed');
 process.exit(fails ? 1 : 0);

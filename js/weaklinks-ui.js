@@ -54,12 +54,17 @@ export function forToday(items) {
   return WL.forSession(items, state, H.LIB, c).items;
 }
 
-function cardHTML(where) {
+/** What the daily posture card leaves out: exercises this rule really has in her workouts now, and any her coach took out. */
+export function planned(ruleId) {
+  const S = H?.S(), a = S?.weakLinks?.active?.[ruleId], out = Object.values(S?.weakLinks?.active || {}).filter(x => x.coachRemoved).flatMap(x => x.items.map(i => i.id));
+  return a && !a.coachRemoved ? [...out, ...WL.placed(S.weakLinks, H.LIB, ctx(), ruleId).ids] : out;
+}
+function cardHTML(where, rule = null) {
   const S = H.S(), w = S.weakLinks; if (!w) return '';
-  const n = WL.openNotices(w)[0];
+  const n = WL.openNotices(w).find(x => !rule || x.rule === rule);
   if (n) {
     const a = w.active[n.rule], text = WL.noticeText(n, w, H.LIB), sub = n.kind === 'added' ? WL.retestText(a, H.LIB) : '';
-    const eyebrow = n.kind === 'added' ? 'Added to your plan' : n.kind === 'removed' ? 'Taken out of your plan' : n.kind === 'rehab' ? 'Worth a rehab plan' : 'Changed by your coach';
+    const eyebrow = n.kind === 'added' ? 'Added to your plan' : n.kind === 'removed' ? 'Taken out of your plan' : n.kind === 'rehab' ? 'Worth a rehab plan' : n.kind === 'physio' ? 'Taken out of your plan' : 'Changed by your coach';
     const btns = n.kind === 'rehab'
       ? `<button class="ghost" type="button" data-wl="ok" data-notice="${esc(n.id)}">Not now</button><button class="cta" type="button" data-wl="rehab" data-notice="${esc(n.id)}" data-area="${esc(n.area || '')}">Start rehab</button>`
       : n.kind === 'added'
@@ -78,4 +83,6 @@ export function render() {
     const el = document.querySelector(sel); if (!el) continue;
     const html = cardHTML(where); el.innerHTML = html; el.hidden = !html;
   }
+  // Under a check's own result: only that check's card (posture, walking, landing).
+  for (const el of document.querySelectorAll('[data-wlresult]')) { const html = cardHTML('result', el.dataset.wlresult); el.innerHTML = html; el.hidden = !html; }
 }

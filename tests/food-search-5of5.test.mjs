@@ -28,7 +28,9 @@ check('"nan" shows naan above nankhatai', /^naan/i.test(names('nan')[0]) && name
 check('Urdu script: آم → mango, آلو پراٹھا → aloo paratha, ابلا انڈا → boiled egg', /mango/i.test(names('آم')[0]) && /aloo paratha/i.test(names('آلو پراٹھا')[0]) && /boiled egg/i.test(names('ابلا انڈا')[0]));
 check('"masoor ki daal": small words are dropped', names('masoor ki daal').some(n => /masoor/i.test(n)));
 check('"starbucks latte" → latte (the place word is dropped, and the result says so)', /latte/i.test(names('starbucks latte')[0]) && N.search('starbucks latte')[0].loose === 'fewer words');
-check('"coke zero" does NOT fall back to the sugary cola: nothing is better than the wrong food', N.search('coke zero').length === 0, names('coke zero').join(' ; '));
+// 30 Dec 2026: the list now has a zero-sugar drink, so "coke zero" finds it. The rule stays: never the sugary cola.
+for (const q of ['coke zero', 'diet coke', 'pepsi max']) { const r = N.search(q); check(`"${q}" finds the zero-sugar drink at 0 kcal, and never the sugary cola`, r[0]?.ref.id === 'diet_cola' && !r.some(x => x.ref.id === 'cola') && N.estimateDish(N.DISH.diet_cola, {}).kcal === 0, names(q).join(' ; ')); }
+check('"chicken breast" opens with plain cooked chicken, not a tikka', N.search('chicken breast')[0]?.ref.id === 'chicken_breast_plain', names('chicken breast').join(' ; '));
 check('a far-off word is not "corrected": milo is not malida, bueno is not bun', N.spellFix('milo') !== 'malida' && N.spellFix('bueno') !== 'bun' && N.spellFix('zzzzqq') === null);
 check('spelling help: chiken → chicken, shawerma → shawarma, halim → haleem, pulaw → pulao', N.spellFix('chiken') === 'chicken' && N.spellFix('shawerma') === 'shawarma' && N.spellFix('halim') === 'haleem' && N.spellFix('pulaw') === 'pulao', [N.spellFix('chiken'), N.spellFix('shawerma'), N.spellFix('halim'), N.spellFix('pulaw')].join(','));
 check('nonsense finds nothing', N.search('xqzvw').length === 0 && N.search('').length === 0);
@@ -49,7 +51,7 @@ check('sourceOf: new foods say where the figures come from; older ones return nu
   check('a food with no table says "not known", and never shows a number', rice.known.length === 0 && dish.known.length === 0 && /not known for this food yet/.test(rice.text) && /not counted as zero/.test(rice.text) && !/\d/.test(rice.text));
   check('iron is stored but not put on screen (product rule: the app never advises on iron)', N.MICRO['ing:darkChocolate'].fe === 11.9 && !/iron/i.test(dark.text));
   // 26 Dec 2026: 129 new dishes and 62 new ingredients (2,258 before); none has a vitamin table yet.
-  const d = dbStats(); check('coverage is reported as it is: 10 of 2,449 foods have vitamins and minerals', d.micronutrients.itemsWithAny === 10 && d.total === 2449 && d.micronutrients.share < 0.01, JSON.stringify(d.micronutrients)); }
+  const d = dbStats(); check('coverage is reported as it is: 10 of 2,451 foods have vitamins and minerals', d.micronutrients.itemsWithAny === 10 && d.total === 2451 && d.micronutrients.share < 0.01, JSON.stringify(d.micronutrients)); }
 
 // ---- Household measures ----
 check('oil and ghee: teaspoon 4.5 g, chammach (tablespoon) 13.5 g', ['oil', 'ghee', 'oliveOil'].every(id => N.ingUnits(id).map(u => u.g).join() === '4.5,13.5') && /chammach/.test(N.ingUnits('oil')[1].label));

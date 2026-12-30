@@ -32,7 +32,7 @@ const NAMED = /pcos|polycystic|endometriosis|fibroid|thyroid|cancer|anaemi|menor
   const stored = (p, date) => p.evaluate(async t => { const S = await import('/js/cycle/store.js'); const r = await S.openCycleRepo({ storage: S.indexedDbStorage(), keys: S.indexedDbKeys(), userId: localStorage.getItem('shred_cycle_uid') }); return r.read().days[t] || {}; }, date);
   const atRest = p => p.evaluate(() => new Promise(res => { const r = indexedDB.open('shred_cycle_keys'); r.onsuccess = () => { const q = r.result.transaction('records').objectStore('records').getAll(); q.onsuccess = () => res(JSON.stringify(q.result)); }; }));
   const text = async (p, sel) => ((await p.textContent(sel).catch(() => '')) || '').replace(/\s+/g, ' ');
-  const logFlow = async (p, date, flow, impact) => { await p.fill('#cyDate', date); await p.selectOption('#cyFlow', flow); await p.selectOption('#cyFlowImpact', impact); await p.click('[data-act=saveDay]'); await p.waitForTimeout(500); };
+  const logFlow = async (p, date, flow, impact) => { await p.fill('#cyDate', date); await p.selectOption('#cyFlow', flow); await p.selectOption('#cyFlowImpact', impact); await p.click('#cyLog > [data-act=saveDay]'); await p.waitForTimeout(500); };
   const reopen = async p => { await p.reload(); await openCycle(p); await p.waitForTimeout(900); };
   const REGULAR = [day(-87), day(-59), day(-31), day(-3)];
   try {
@@ -77,7 +77,7 @@ const NAMED = /pcos|polycystic|endometriosis|fibroid|thyroid|cancer|anaemi|menor
       check('the pain question is not shown while Pain logging is off', (await p.$('#cyPainImpact')) === null);
       await p.click('#cySettings summary'); await p.check('[data-cat=pain]'); await p.waitForTimeout(500);
       check('with Pain on, the log asks "Did pain stop you doing your usual things?"', /Did pain stop you doing your usual things\?/.test(await text(p, '#cyLog')) && (await p.$('#cyPainImpact')) !== null);
-      await p.fill('#cyDate', day(-3)); await p.selectOption('[data-sym=pain]', 'severe'); await p.selectOption('#cyPainImpact', 'yes'); await p.click('[data-act=saveDay]'); await p.waitForTimeout(500);
+      await p.fill('#cyDate', day(-3)); await p.selectOption('[data-sym=pain]', 'severe'); await p.selectOption('#cyPainImpact', 'yes'); await p.click('#cyLog > [data-act=saveDay]'); await p.waitForTimeout(500);
       const d = await stored(p, day(-3));
       check('…and saves her answer with the day', d.pain === 'severe' && d.painImpact === 'yes' && d.flow === 'medium', JSON.stringify(d));
       await p.click('#cySettings [data-act=summary]'); await p.waitForTimeout(500);

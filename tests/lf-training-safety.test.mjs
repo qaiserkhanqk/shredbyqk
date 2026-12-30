@@ -43,7 +43,7 @@ t('patellar tendon phases 3 and 4: the jump squat goes under the limit and is th
 t('one list: every running and jumping group id counts, and a swap that lands on impact is caught last', () => {
   for (const id of [...SCAN.GROUPS.running, ...SCAN.GROUPS.jumping]) { assert.ok(RE.isImpact(id), id); assert.ok(LIB[id], id); }
   assert.deepEqual(RE.withoutImpact([['calfRaise', '3×10'], ['pogoJumps', '3×10']], true), [['calfRaise', '3×10']]);
-  assert.match(slice('function rehabRows(', '\n}'), /rng\.list = withoutImpact\(lim\.rows, noImpactNow\(\)\)/);
+  assert.match(slice('function rehabRows(', '\n}'), /rng\.list = pregRows\(withoutImpact\(lim\.rows, noImpactNow\(\)\)\)/ /* 29 Dec 2026: the pregnancy limits come after it and only take rows away */);
 });
 t('hop and landing checks close in every phase under the limit; other checks stay', () => {
   for (const c of conds) for (let phase = 0; phase < c.phases.length; phase++) for (const id of ['hop', 'hopTriple', 'sideHop', 'landingFPPA']) assert.equal(RE.testGate(c, id, { phase, noImpact: true, startedAt: 0 }).ok, false);

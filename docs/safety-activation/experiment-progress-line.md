@@ -10,7 +10,7 @@
 | Other group | One line, for example "You trained on 2 days this week. Rest day today. Next session: on Friday." Never a streak, a loss, a comparison or a catch-up request |
 | Who may take part | Known adults who agreed to be counted, with no safety or health hold, not on a break, not opted out. Anything unknown leaves the person out |
 | Groups | Half and half, fixed from the person's id |
-| Main measure | Any real action on days 7 to 13 |
+| Main measure | Any real action on days 7 to 13, counted once day 13 is over (`tally`). Someone not there yet is pending; someone whose records did not arrive is missing. Neither counts as "did nothing", and an impossible or missing count gives no verdict |
 | Other measures | First real action within 24 hours; days 28 to 34; found it useful; satisfied; goal progress; chose maintenance; came back after a break unprompted |
 | Size | 388 people in each group to see a rise from 40% to 50%. **The 40% is an example, not a Shred figure.** Work the size out again from the real usual rate |
 | Comparison | Once, when both groups are full, with a 95% interval. No early looks |

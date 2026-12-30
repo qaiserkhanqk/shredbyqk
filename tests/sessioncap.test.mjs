@@ -117,5 +117,8 @@ ok('dose: library default', C.doseOf(LIB.runLong, null).mins === 60);
   ok('steady cardio: walk keeps its 10-minute hold', C.steadyMins(LIB.walk, null) === 10);
 }
 
+// 29 Dec 2026: an easy walk or ride on its own day fits a short cap, and is never put on the running ramp.
+for (const id of ['walk', 'bikeEasy']) { const f = C.fitDay([[id, 1, '30 min', 0]], 30, LIB); ok(`${id}: 30 minutes in all under a 30-minute cap`, f.minutes <= 30 && parseInt(f.items[0][2], 10) >= 15, f); ok(`${id}: no run ramp`, !f.scaled[id], f.scaled); ok(`${id}: not called a run`, !/run/i.test(f.notes[0] || ''), f.notes); }
+
 console.log(`sessioncap: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

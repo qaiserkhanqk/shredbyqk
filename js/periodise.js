@@ -34,6 +34,24 @@ export const BLOCKS = Object.freeze({
     dose: { strength: [2, '2-3', 180], power: [2, '3', 150], trunk: [1, '8/side', 45], protect: [1, '5', 45], condition: [1, '8 min', 0] }, why: 'About half the usual amount of work, weights kept heavy, so you arrive fresh and sharp.' },
 });
 export const MACRO = Object.freeze({ transition: ['transition'], off: ['gpp', 'maxStrength'], pre: ['strengthSpeed', 'speedStrength', 'speed'], in: ['maintain'], peak: ['taper'], rtp: ['rtp'] });
+/* Which blocks each sport uses before its season (29 Dec 2026). No study opened compares block orders by sport, so the order
+   is coaching JUDGEMENT [J]; blocks shift the emphasis and always keep some heavy and some fast work, because
+   single-quality blocks raised fitness but not sport results in combat and team sports [C] PMID 26573916.
+   Runners and HYROX: heavy lifting with a few small jumps, no speed-strength or speed block; heavy and combined training
+   improve running performance [E] 38627351, leaving the speed blocks out is [J]; HYROX has no training trial and borrows this.
+   Grapplers keep max strength longer; strikers finish on speed-strength. Field, racket and cricket use the full order. */
+const PRE = Object.freeze({
+  marathon: ['maxStrength'], hyrox: ['maxStrength'],
+  wrestling: ['maxStrength', 'strengthSpeed'], bjj: ['maxStrength', 'strengthSpeed'],
+  mma: ['maxStrength', 'strengthSpeed', 'speedStrength'],
+  boxing: ['strengthSpeed', 'speedStrength'], muayThai: ['strengthSpeed', 'speedStrength'], taekwondo: ['strengthSpeed', 'speedStrength'],
+});
+/** The blocks of a phase for a sport. novice: new to lifting, so general strength first in the off- and pre-season
+ *  (weaker athletes build strength first [C] 29372481); their few low jumps stay in. */
+export function blocksFor(phase, { sport, novice = false } = {}) {
+  if (novice && (phase === 'off' || phase === 'pre')) return ['gpp', 'maxStrength'];
+  return (phase === 'pre' && PRE[sport]) || MACRO[phase] || MACRO.off;
+}
 export const DELOAD = Object.freeze({ every: 4, sets: 0.6, note: 'Deload week: about 60% of the sets at the same weights. This is where the block\'s work turns into fitness.' });
 const clampWeeks = (n, [lo, hi]) => Math.max(lo, Math.min(hi, n));
 
@@ -46,8 +64,8 @@ const clampWeeks = (n, [lo, hi]) => Math.max(lo, Math.min(hi, n));
  * of the phase plus a taper, the plan keeps the blocks nearest the event (the most event-specific) and marks them
  * fitted, with a note asking for a coach review. Two weeks or less: taper only (matches nextBlock).
  */
-export function seasonPlan({ phase = 'off', start = Date.now(), weeks, event } = {}) {
-  let ids = MACRO[phase] || MACRO.off;
+export function seasonPlan({ phase = 'off', start = Date.now(), weeks, event, sport, novice } = {}) {
+  let ids = blocksFor(phase, { sport, novice });
   const hasEvent = event != null && event > start;
   const toEvent = hasEvent ? Math.floor((event - start) / WEEK) : null; // whole weeks before the event
   let total = weeks || (hasEvent ? Math.max(1, toEvent) : ids.reduce((a, id) => a + Math.round((BLOCKS[id].weeks[0] + Math.min(BLOCKS[id].weeks[1], 6)) / 2), 0));
@@ -123,14 +141,16 @@ export function microcycle({ matchDays = [], trainDays = [1, 3, 5], block = 'mai
  * @param s { phase, limiter?: 'strength'|'power'|'speed'|'agility'|'engine', readiness?, weeksToEvent?, lastBlock? }
  * @returns { block, reason }
  */
-export function nextBlock({ phase = 'off', limiter, readiness, weeksToEvent, lastBlock } = {}) {
+export function nextBlock({ phase = 'off', limiter, readiness, weeksToEvent, lastBlock, sport, novice } = {}) {
+  const order = blocksFor(phase, { sport, novice });
   if (weeksToEvent != null && weeksToEvent <= 2 && weeksToEvent >= 0) return { block: 'taper', reason: `Your event is ${weeksToEvent <= 1 ? 'next week' : 'in 2 weeks'}: cut the work by about half and keep the weights heavy.` };
-  if (readiness === 'recover') return { block: lastBlock || MACRO[phase][0], deload: true, reason: 'Your check-ins say you are run down: a deload week first, then carry on.' };
+  if (readiness === 'recover') return { block: lastBlock || order[0], deload: true, reason: 'Your check-ins say you are run down: a deload week first, then carry on.' };
   if (phase === 'in') return { block: 'maintain', reason: 'In season the job is to stay strong and fresh: two short sessions, never fewer than one.' };
   if (phase === 'transition') return { block: 'transition', reason: 'Two to four easy weeks before the next build.' };
-  const pick = { strength: ['maxStrength', 'Your Combine shows force is the limiter: get stronger first, and speed follows.'], engine: ['gpp', 'Your Combine shows your engine is the limiter: build work capacity first.'],
+  let pick = { strength: ['maxStrength', 'Your Combine shows force is the limiter: get stronger first, and speed follows.'], engine: ['gpp', 'Your Combine shows your engine is the limiter: build work capacity first.'],
     power: ['strengthSpeed', 'Your Combine shows power is the limiter: move heavy weights fast.'], speed: ['speed', 'Your Combine shows speed is the limiter: sprint fresh, with full rests.'], agility: ['speed', 'Your Combine shows change of direction is the limiter: stops, cuts and re-acceleration.'] }[limiter];
-  const order = MACRO[phase] || MACRO.off;
+  if (novice && (phase === 'off' || phase === 'pre')) return { block: lastBlock === 'gpp' ? 'maxStrength' : order[0], reason: 'You are new to lifting: build strength first, with a few low jumps. The faster blocks come later.' };
+  if (pick && PRE[sport] && phase === 'pre' && !order.includes(pick[0])) pick = null; // a block this sport does not use
   if (pick) { const allowed = phase === 'off' && ['speed'].includes(pick[0]) ? 'maxStrength' : pick[0]; return { block: allowed, reason: allowed === pick[0] ? pick[1] : `${pick[1]} In the off-season that starts with strength, the base that speed is built on.` }; }
   const i = order.indexOf(lastBlock);
   return { block: order[Math.min(order.length - 1, i + 1)] || order[0], reason: i < 0 ? 'The usual order for this part of the season.' : 'The next block in the usual order.' };

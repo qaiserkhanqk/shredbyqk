@@ -1,6 +1,6 @@
 // The Cycle screen's Today block (js/cycle/todayblock.js): one line, one button, one short caveat.
 import assert from 'node:assert/strict';
-import { todayBlock, CAVEAT } from '../js/cycle/todayblock.js';
+import { todayBlock, CAVEAT, openNow } from '../js/cycle/todayblock.js';
 import { human } from '../js/cycle/dates.js';
 let n = 0; const eq = (a, b, m) => { assert.equal(a, b, m); n++; }; const ok = (v, m) => { assert.ok(v, m); n++; };
 const est = { status: 'estimate', cycleDay: 14, rangeStart: '2026-12-24', rangeEnd: '2026-12-28', singleDate: false, overdue: false, live: null };
@@ -43,6 +43,18 @@ eq(b.line, 'Day 3 of your period.'); eq(b.button.act, 'logEndToday'); eq(b.butto
 ok(/won't close it for you/.test(b.sub), 'says nothing is assumed');
 b = todayBlock({ est: { ...est, cycleDay: 1 }, human, openPeriod: { start: '2026-12-12', day: 1 }, startedToday: true });
 eq(b.line, 'Day 1. Period start saved for today.'); eq(b.button, null, 'no end button on the day it started');
+
+// A period left without an end date (user test, 30 Dec 2026: "Day 27 of your period").
+const dd = (x, y) => Math.round((Date.parse(y) - Date.parse(x)) / 864e5), T = '2026-12-30', left = d => ({ periods: [{ start: d }], days: {} });
+eq(openNow(left('2026-12-04'), T, dd), null, 'day 27 with nothing logged is a cycle day, not a period day');
+ok(openNow(left('2026-12-28'), T, dd) && openNow(left('2026-12-21'), T, dd), 'up to day 10 it is still her period');
+ok(openNow({ periods: [{ start: '2026-12-15' }], days: { '2026-12-29': { flow: 'light' } } }, T, dd), 'day 16 and still bleeding: still her period, never hidden');
+ok(openNow({ periods: [{ start: '2026-12-15' }], days: { '2026-12-30': { bleeding: 'period' } } }, T, dd), 'a long bleed ticked in the calendar is never hidden');
+eq(openNow({ periods: [{ start: '2026-12-15' }], days: { '2026-12-30': { bleeding: 'spotting' } } }, T, dd), null, 'spotting alone does not keep it open');
+eq(openNow({ periods: [{ start: '2026-12-15' }], days: { '2026-12-20': { flow: 'light' } } }, T, dd), null, 'bleeding last logged ten days ago does not keep it open');
+
+eq(openNow({ periods: [{ start: '2026-12-04' }, { start: '2027-01-01', end: '2027-01-05' }], days: { '2027-01-05': { flow: 'light' } } }, '2027-01-05', dd), null, 'an older unclosed period never comes back once a newer one has ended');
+eq(openNow({ periods: [{ start: '2027-01-01' }, { start: '2026-12-04' }], days: {} }, '2027-01-03', dd)?.start, '2027-01-01', 'the latest start counts, in any order');
 
 // Wording across every state: periods only, never fertility, causes, promises or clinical claims.
 const states = [{ est }, { est: { ...est, overdue: true } }, { est: { status: 'none' } }, { est: { status: 'stale', cycleDay: 80 } }, { est: { status: 'too_variable' } }, { est, paused: true },

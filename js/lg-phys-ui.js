@@ -72,7 +72,7 @@ function listHTML(S) {
 
 /** The panel's inside. */
 export function html(S, { now = Date.now() } = {}) {
-  const top = `<button type="button" class="back" data-lg4back="1">‹ Your four results</button><h2 class="display h2">Your physical check</h2>`, ok = P.mayStart(S, { now });
+  const top = `<button type="button" class="back" data-lg4back="1">‹ Back</button><h2 class="display h2">Your physical check</h2>`, ok = P.mayStart(S, { now });
   if (!P.physOn()) return `${top}<p class="small">This check is not available.</p>`;
   if (U.step === 'result' && U.edit) return top + resultHTML();
   if (U.step === 'done') return top + doneHTML(S);

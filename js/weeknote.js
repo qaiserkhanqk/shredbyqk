@@ -19,8 +19,8 @@ export const REASONS = [
 const BY_ID = Object.fromEntries(REASONS.map(r => [r.id, r]));
 export const MAX_TEXT = 280;
 
-/** Reasons shown to this person (period week only when they've said they're female). */
-export const reasonsFor = (profile = {}) => REASONS.filter(r => !r.female || profile.sex === 'female');
+/** Reasons shown to this person (period week only when they've said they're female, and never in pregnancy: js/nutrition-targets.js maternalStage). */
+export const reasonsFor = (profile = {}, stage = null) => REASONS.filter(r => !r.female || (profile.sex === 'female' && !['pregnant', 'unclear'].includes(stage)));
 
 /** A clean note, or null when there's nothing in it. */
 export function cleanNote(n) {

@@ -33,7 +33,8 @@ export function readQuestion(root, p) {
 const WHY = { blank: 'Choose the answer that fits a usual week.', unsure: 'Add your usual days and minutes, or leave this for another day.', days: 'Days must be a whole number from 0 to 7.', minutes: 'Check the minutes for one day.',
   inconsistent: 'The days and minutes do not match each other. Please check them.', window: 'This question is about a usual week over the past year.' };
 /** What is still needed before a check can be saved, as one plain sentence; null when it is ready. */
-export function problem(i, { pregnant = false } = {}) {
+export function problem(i, { pregnant = false, postpartum = false } = {}) {
+  if (postpartum && !pregnant) return 'This estimate is not used in the months after a birth.'; // waist and resting pulse are still changing [J] (29 Dec 2026)
   if (pregnant) return 'This estimate is not used during pregnancy.';
   if (i.sex !== 'male' && i.sex !== 'female') return 'Add your sex under Me, Profile first. The study has one equation for men and one for women.';
   if (!Number.isInteger(i.age) || i.age < 1 || i.age > 120) return 'Add your age in whole years.';

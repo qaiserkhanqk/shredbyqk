@@ -52,7 +52,7 @@ export function resolve(S = {}, opts = {}) {
   const st = c?.consent?.plan ? c.stages || {} : {};
   const stages = { pregnant: ls.pregnant && !ls.unclear, trying: ls.trying, breastfeeding: ls.breastfeeding, postpartum: ls.postpartum, perimenopause: !!st.perimenopause, menopause: !!st.menopause, postmenopause: !!st.postmenopause, unclear: !!ls.unclear };
   for (const k of ['perimenopause', 'menopause', 'postmenopause']) if (stages[k]) inputs.push({ key: k, sources: ['health'], permission: 'plan', reliability: 'self-reported' });
-  const care = c?.consent?.plan ? c.detail?.care?.restrictions : undefined, careLimit = care === 'yes' || care === 'unsure';
+  const care = c?.consent?.plan ? c.detail?.care?.restrictions : undefined, boneSaid = c?.consent?.plan && (st.perimenopause || st.menopause) && c.detail?.midlife?.boneLimits === 'yes', careLimit = care === 'yes' || care === 'unsure' || !!boneSaid;
   if (careLimit) inputs.push({ key: 'careRestriction', sources: ['health'], permission: 'plan', reliability: care === 'unsure' ? 'unclear' : 'self-reported' });
   const preg = ls.pregnant; // includes the unclear tick: the safeguards stay on
   const ready = ls.postpartum && !preg ? impactReady(S, now) : { ok: false, why: 'n/a' };
@@ -68,7 +68,7 @@ export function resolve(S = {}, opts = {}) {
     moderateLoad: preg || ppHold,
     noSupine: preg,
     noImpact: preg || ppImpact || careLimit,
-    noRun: ppImpact || careLimit,
+    noRun: ppImpact || !!(preg && ls.postpartum) || careLimit, // both said: the birth counts too, until she answers (29 Dec 2026)
     noAddedSets: preg || ppHold || careLimit,
     supplementsFoodOnly: any,
     avoidProducts: preg || ls.trying || ls.breastfeeding,

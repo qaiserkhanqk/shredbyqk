@@ -8,8 +8,9 @@
 import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import { boardPrivacy, clearStanding } from './boardstate.js';
 import { consentVersion, noteRemoval, boardChoice, serverPrivate } from './comprules.js';
-import { foodDayRows, foodWeekSummary, placeRows, markFoodSent } from './foodsync.js';
+import { foodDayRows, foodWeekSummary, placeRows, markFoodSent, coachPlan, coachView } from './foodsync.js';
 import { careSummary } from './dash.js';
+import { isPrivatePlan, staysHere } from './mommyplans.js'; // the name of a pregnancy plan never leaves the phone
 import { withShared } from './remember.js'; // only "Share with my coach" memory leaves the phone (17 Dec 2026 brief)
 import { weekScore, weekStart, weekKey } from './leaderboard.js';
 import { planUploads, markSent, freezeTarget } from './scoresync.js';
@@ -348,13 +349,13 @@ export async function pushAll(cloud, S, mark = {}) {
     catch (e) { console.warn('older-version set check skipped:', e.message); }
   }
   const classSets = (S.classes || []).map(classSet);
-  const sets = (S.sessions || []).filter(s => !s.demo);
+  const sets = (S.sessions || []).filter(s => !s.demo && !staysHere(S, s)); // moves that would point to a pregnancy plan stay on this phone
   const checks = (S.checkins || []).filter(c => c.at > (mark.checkins || 0));
   // 22 Dec 2026 (privacy build-out): the time only. The whole stored object used to go (data: c); the app keeps just
   // { at } there today, but anything a later version stored beside it would have reached the coach unnoticed.
   await cloud.upsert('checkins', checks.map(c => ({ client_id: uid, at: new Date(c.at).toISOString(), data: { at: c.at } })), 'client_id,at');
   // "Was QK right?" labels (re-sent for a day so an answer changed after the set still arrives).
-  const labels = (S.labels || []).filter(l => l.at > (mark.labels || 0) - 864e5);
+  const labels = (S.labels || []).filter(l => l.at > (mark.labels || 0) - 864e5 && !staysHere(S, l));
   try { await cloud.upsert('form_labels', labels.map(l => ({ client_id: uid, at: new Date(l.at).toISOString(), ex: l.ex, counted: l.counted, reps: l.reps, cue: l.cue, verdict: l.verdict, view: l.view, vis: l.vis, unsure: l.unsure, model: l.model })), 'client_id,at'); }
   catch (e) { console.warn('labels sync skipped:', e.message); }
   // Food: the last 8 days (re-sent, so edits catch up), places the client added, and the weekly summary.
@@ -377,7 +378,8 @@ export async function pushAll(cloud, S, mark = {}) {
   // The next check-in date (for reminders while the app is closed) and the full diet plan (for QK to edit).
   // Servers set up before these columns existed just skip them.
   const lastFood = Math.max(0, ...eatenEntries(S.food?.log).map(e => e.at));
-  const extra = { next_checkin: nextCheckin(S), diet_plan: S.food?.plan || null, notify: notifyLevel(S), scores: scoreSummary(allScores(S)), last_food: lastFood ? localDay(lastFood) : null };
+  const dietPlan = coachPlan(S); // undefined: the server keeps the plan it has (js/foodsync.js)
+  const extra = { next_checkin: nextCheckin(S), ...(dietPlan === undefined ? {} : { diet_plan: dietPlan }), notify: notifyLevel(S), scores: scoreSummary(allScores(coachView(S))), last_food: lastFood ? localDay(lastFood) : null };
   try { await cloud.updateMe(extra); } catch (e) { console.warn('check-in/plan sync skipped:', e.message); }
   // Leaderboard: this week's and last week's score (last week settles on Monday), nickname, last training day.
   try {
@@ -501,7 +503,7 @@ export async function pushAll(cloud, S, mark = {}) {
   await cloud.updateMe({
     ...(food !== undefined ? { food_week: food } : {}),
     name: S.profile?.name || null, goal: S.profile?.goal || null, sex: S.profile?.sex || null, area: S.profile?.area || null, weekly_goal: S.profile?.weeklyGoal || null,
-    plan: S.plan || null, program: S.program ? { id: S.program.id, name: (S.customPrograms || []).find(p => p.id === S.program.id)?.name, block: S.program.block || 1, start: S.program.start, blockStart: S.program.blockStart } : null,
+    plan: S.plan || null, program: S.program && !isPrivatePlan(S.program.id) ? { id: S.program.id, name: (S.customPrograms || []).find(p => p.id === S.program.id)?.name, block: S.program.block || 1, start: S.program.start, blockStart: S.program.blockStart } : null,
     care: withShared(careSummary(S), S, Date.now()),
     last_seen: new Date().toISOString(),
   });

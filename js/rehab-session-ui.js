@@ -4,6 +4,7 @@
 // the app's own, handed in as `ctx`; nothing about them is repeated here. Closing the sheet keeps the place for today.
 import { stepsOf, begin, nextOf, progressOf, setDone, skip, stop, advance } from './rehab-session.js';
 import * as RT from './resttimer.js';
+import { mediaFor, mediaHtml, picsHtml, startClip } from './rehab-media.js';
 
 // Urdu lines are drafts for a native speaker to check.
 const T = {
@@ -21,7 +22,7 @@ let running = null;
 /**
  * ctx: { get(), set(sess), where() → { day, sign, stops, now }, rows() → today's prescriptions, logged(), blocked(id),
  *   log(id, { reps, secs, timed }), timed(id) → true when the app logs this exercise's time apart from its count, restSecs(id), limitLine,
- *   lang, esc, openSheet, closeSheet, rerender, say, keepAwake, stop() the existing stop questions, checkin() }
+ *   lib (the exercise library, for its drawings), lang, esc, openSheet, closeSheet, rerender, say, keepAwake, stop() the existing stop questions, checkin() }
  */
 export function startSession(ctx) {
   running?.end();
@@ -61,10 +62,13 @@ export function startSession(ctx) {
   function drawStep({ step, set, at }, list) {
     const timedStep = step.kind === 'hold' || step.kind === 'time', two = step.kind === 'hold' && step.sides === 2;
     const show = n => step.kind === 'time' ? RT.fmtRest(n, { ready: '0:00' }) : String(n);
+    const media = mediaFor(step, { lib: ctx.lib }), pic = mediaHtml(media, step.name, { esc });
     const line = [step.sets > 1 ? t('set', set, step.sets) : '', two ? t('side', side) : ''].filter(Boolean).join(' · ');
     frame(list, at, `<div><h2 class="display h2" id="rsheetTitle" dir="auto" style="font-size:1.4rem">${esc(step.name)}</h2><p style="margin:6px 0 0" dir="auto">${esc(step.dose)}</p>${line ? `<p class="muted small" style="margin:4px 0 0">${esc(line)}</p>` : ''}</div>
+      ${pic}
       ${timedStep ? big(show(step.secs), t(step.kind === 'time' ? 'minLeft' : 'left')) : step.kind === 'reps' ? big(step.reps, t('reps')) : ''}
       ${step.guide ? `<details class="fold"><summary class="small">${esc(t('how'))}</summary><p class="small" dir="auto" style="margin:6px 0 0">${esc(step.guide)}</p></details>` : ''}`, t(timedStep ? 'start' : 'done'), true);
+    startClip(root, { reduce: matchMedia('(prefers-reduced-motion: reduce)').matches, fallback: media ? picsHtml(media.pics, step.name, esc) : '' });
     if (seen !== step.key) { seen = step.key; ctx.say(`${step.name}. ${step.guide}`, { id: 'rx_' + Date.now(), priority: 'high' }); }
     $('#rxSkip').onclick = () => { save(skip(sess, step)); go(); };
 

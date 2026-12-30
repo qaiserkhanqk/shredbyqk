@@ -23,7 +23,7 @@ const opts = () => ({ cycleStatus: X?.cycleStatus?.() || null });
 /** The one line on the plan card: which conditions were taken into account. '' when none. */
 export function planLineHTML(S, o = {}) {
   const line = C.planLine(S, o); if (!line) return '';
-  return `<p class="small plan-cond" id="planCond" style="margin:0">${esc(line)} <button type="button" class="linkbtn" data-foodprefs="open">What changed</button></p>`;
+  return `<p class="small plan-cond" id="planCond" style="margin:0">${esc(line)}</p><details class="fold" id="planCondWhat"><summary class="small">What this means for your plan</summary>${C.guardsOf(S, o).lines.map(x => `<p class="small" style="margin:6px 0 0">${esc(x)}</p>`).join('')}</details>`;
 }
 /** One line under the day's numbers: what the carbohydrate figure follows, the condition hold, protein after 65. */
 export function targetNotesHTML(S, t) {

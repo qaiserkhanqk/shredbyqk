@@ -30,9 +30,16 @@ export function runStop(ctx = {}) {
   return runBan(ctx.guards)?.line || '';
 }
 
+/** The conditions that keep every run easy: no all-out efforts. One list for today's run, the rest of the plan and the all-out tests (29 Dec 2026). */
+export const EASY_ONLY = Object.freeze(['pregnancy.safer', 'postpartum.safer', 'bp-heart.no-max']);
+export const easyOnly = guards => EASY_ONLY.some(id => guards?.active?.includes(id)) || !!guards?.lowImpact; // 65 or over and not cleared: a sprint plan came through unchanged (30 Dec 2026) [J]
+/** Why no sprint or all-out running test may start now. '' when it may. */
+export const allOutStop = (ctx = {}) => runStop(ctx) || (easyOnly(ctx.guards) ? 'No sprints or all-out running tests for now. Your plan keeps to easy running.' : '');
+
 /**
  * @param ctx { gate: js/activity-gate.js result | null, areas: string[] (js/train-guard.js painAreas),
  *              guards: js/train-guard.js conditionGuards result | null, level: 'go'|'adjust'|'recover'|null,
+ *              noHardIntervals: boolean (the day brain's safety flag, js/brain-hooks.js),
  *              rehabLight: 'green'|'amber'|'red'|null, ramadan: boolean, heat: 'outdoor'|'hot'|'extreme'|null }
  * @param items today's plan items from js/running.js runningDay (may be empty)
  * @returns { hold, swap, easy, lines: string[], tone: 'stop'|'swap'|'offer'|'' }
@@ -53,7 +60,12 @@ export function runAdjust(ctx = {}, items = []) {
     return { hold: false, swap: true, easy: false, tone: 'swap', lines: [`Your plan is working around your ${sore.map(a => NAME[a]).slice(0, 2).join(' and ')}, so today's run becomes ${RUN_SWAP}. Running comes back when that area is clear.`] };
   }
   let easy = false;
-  if (ctx.guards?.active?.includes('pregnancy.safer') || ctx.guards?.active?.includes('postpartum.safer') || ctx.guards?.active?.includes('bp-heart.no-max')) { easy = hard; if (hard) lines.push('Keep today at an easy, talking pace: no all-out efforts for now.'); }
+  if (easyOnly(ctx.guards)) { easy = hard; if (hard) lines.push('Keep today at an easy, talking pace: no all-out efforts for now.'); }
+  // A sore lower back: easy running is fine, the hard part waits (30 Dec 2026). An offer, like the rest [J].
+  if (!easy && hard && (ctx.areas || []).includes('back')) { easy = true; lines.push('Your lower back is still settling: keep this run at an easy, talking pace.'); }
+  // 29 Dec 2026 (every department linked): "No hard intervals today" was shown on Home and never reached the run plan. The
+  // reason stays on Home; here only the pace changes. Said once: not again when the line above already asks for easy.
+  if (ctx.noHardIntervals && hard && !easy) { easy = true; lines.push('No hard intervals today: keep this run at an easy, talking pace.'); }
   if (ctx.rehabLight === 'red') { easy = easy || hard; lines.push('Your rehab pain went over its limit last time. An easier, shorter run is the better choice today.'); }
   if (ctx.level === 'recover') { easy = easy || hard; lines.push(runs.length ? 'Your check-in says recover. You could swap today for 20 to 30 easy minutes, or rest.' : ''); }
   else if (ctx.level === 'adjust' && hard) { easy = true; lines.push('Your check-in says go lighter. You could run today\'s session at easy pace and keep the hard one for later this week.'); }

@@ -1,5 +1,5 @@
 // Food on the coach dashboard: day rows, weekly summary, the dashboard card, and the sync push. Run: node tests/foodsync.test.mjs
-import { foodDayRows, foodWeekSummary, placeRows, foodCard } from '../js/foodsync.js';
+import { foodDayRows, foodWeekSummary, placeRows, foodCard, coachPlan, markFoodSent } from '../js/foodsync.js';
 import { clientCard, demoData, localClient } from '../js/dash.js';
 import { pushAll, syncAge } from '../js/sync.js';
 import { estimate, DISH } from '../js/nutrition.js';
@@ -49,5 +49,39 @@ check('syncAge: whole years 13–100, else null', syncAge(28) === 28 && syncAge(
 { const rows = foodDayRows('u', { food: { log: [], water: {} } }, NOW);
   check('last food deleted → 8 empty day rows, today at 0 kcal', rows.length === 8 && rows[7].kcal === 0 && rows[7].items.length === 0, rows.length);
   check('never had a food log → nothing sent', foodDayRows('u', { profile: {} }, NOW).length === 0); }
+// 29 Dec 2026: the coach's copy never shows that a calorie target was raised for a few days (Cycle data stays on the phone).
+{ const NT = await import('../js/nutrition-targets.js'), N = await import('../js/nutrition.js'), { makePlan } = await import('../js/dietplan.js'), { evaluate } = await import('../js/adapt.js');
+  const her = () => { const x = structuredClone(S); Object.assign(x.profile, { heightCm: 165, weightKg: 75, dietGoal: 'lose', pace: 'steady', trainDays: 3, job: 'desk' }); x.food.adapt = { goalSeen: 'lose', dietFrom: NOW - 30 * DAY, cutStart: NOW - 30 * DAY, history: [] }; x.food.weights = [12, 8, 4, 1].map(d => ({ at: NOW - d * DAY, kg: 75 })); return x; };
+  const usual = N.targets(her().profile), up = { ...usual, kcal: usual.kcal + 400, protein: usual.protein + 15 }, fit = (t, at) => ({ ...makePlan({}, t, 0), at });
+  const a = her(); a.food.plan = fit(usual, NOW - 9 * DAY); markFoodSent(a, foodDayRows('u1', a, NOW), NOW); const was = JSON.stringify(foodWeekSummary(a, NOW).plan);
+  a.food.plan = fit(up, NOW); check('a plan refitted above her usual target is not sent, and the summary keeps the last one', coachPlan(a) === undefined && JSON.stringify(foodWeekSummary(a, NOW).plan) === was, was);
+  markFoodSent(a, foodDayRows('u1', a, NOW), NOW); a.food.plan = fit(usual, NOW); check('refitted back: the coach sees the same plan with the same date', coachPlan(a).at === NOW - 9 * DAY && JSON.stringify(foodWeekSummary(a, NOW).plan) === was);
+  a.food.plan = { ...fit(up, NOW), byCoach: true }; check('a plan the coach wrote is always sent', coachPlan(a) === a.food.plan); a.food.plan = null; check('a deleted plan is cleared', coachPlan(a) === null && foodWeekSummary(a, NOW).plan === null);
+  const h = her(), d = evaluate({ weights: Array.from({ length: 14 }, (_, i) => ({ at: NOW - (26 - 2 * i) * DAY, kg: 75 })), goal: 'lose', target: usual, adapt: h.food.adapt, now: NOW, pastShift: 200 });
+  h.food.adapt.history = [{ at: NOW, day: '2026-12-29', kind: d.kind, coachSteady: d.coachSteady, choice: 'keep' }]; check('a check-in that rests on higher target days reads as a steady week', d.coachSteady === true && foodWeekSummary(h, NOW).checkin.last.kind === 'steady' && !/higher/i.test(JSON.stringify(foodWeekSummary(h, NOW))));
+  // Runs once js/nutrition-targets.js has the hold (claude/cycle-from-flo): everything sent is the same with and without it.
+  if (NT.setHungerHold) { const push = async on => { const x = her(), out = []; x.food.plan = fit(usual, NOW - 9 * DAY); markFoodSent(x, foodDayRows('u1', x, NOW), NOW);
+      if (on) { NT.setHungerHold(foodDayRows('u1', x, NOW + 3 * DAY).at(-1).at); x.food.plan = fit(N.targets(x.profile), NOW); }
+      const raised = N.targets(x.profile).kcal; await pushAll({ uid: 'u1', upsert: async (t, r) => out.push([t, r]), updateMe: async f => { const { diet_plan, last_seen, ...rest } = f; out.push(['me', rest]); } }, x, {}); NT.setHungerHold(null);
+      return { raised, plan: coachPlan(x), json: JSON.stringify(out).replace(/"at":"\d{4}-[^"]*T[^"]*"/g, '"at":0') }; };
+    const off = await push(false), on = await push(true); let i = 0; while (i < off.json.length && off.json[i] === on.json[i]) i++;
+    check('with the hold on, her target rises on the phone and nothing sent changes', on.raised > off.raised && on.json === off.json, on.json.slice(Math.max(0, i - 80), i + 80)); check('no hold wording in what is sent', !/hung|everyday level|paused for a few/i.test(on.json)); }
+}
+// 29 Dec 2026: PMOS or thyroid ticked in Cycle beside the pill steers the checks on this phone and is never sent.
+{ const HP = await import('../js/health-profile.js'), C = await import('../js/nutrition-conditions.js'), SU = await import('../js/supplements.js'), { coachFacts } = await import('../js/coach-context.js'), { summaryModel } = await import('../js/doctor-summary.js'), N = await import('../js/nutrition.js'), { makePlan } = await import('../js/dietplan.js');
+  const her = () => { const x = structuredClone(S); Object.assign(x.profile, { heightCm: 165, weightKg: 75, dietGoal: 'lose', healthConfirmedNone: true }); x.food.supp = { flags: [], mine: [], confirmedNone: true }; return x; };
+  check('nothing said in Cycle: no condition appears', !C.foodFlags(her()).has('pmos') && !SU.declaredFlags(her()).includes('pmos'));
+  // Runs once js/health-profile.js has them (claude/cycle-from-flo).
+  if (HP.setCycleConditions) { const look = async list => { HP.setCycleConditions(list); const x = her(), out = [], keep = JSON.stringify(x);
+      x.food.plan = C.rankPlan(makePlan(C.applyToAnswers({}, x), N.targets(x.profile), 0), x); x.food.plan.at = 1; const planned = JSON.stringify(x.food.plan);
+      await pushAll({ uid: 'u1', upsert: async (t, r) => out.push([t, r]), updateMe: async f => { const { last_seen, ...rest } = f; out.push(['me', rest]); } }, x, {});
+      const y = her(), facts = JSON.stringify([coachFacts(y), summaryModel(y, { now: NOW, conditions: true })]), flags = [C.foodFlags(y), new Set(SU.declaredFlags(y))], g = SU.guide(SU.contextOf(y)), dose = SU.doseGate(SU.contextOf(y)); HP.setCycleConditions([]);
+      return { sent: JSON.stringify(out).replace(/"at":"\d{4}-[^"]*T[^"]*"/g, '"at":0'), facts, planned, flags, same: JSON.stringify(y) === keep, g: JSON.stringify(g.items.map(i => i.id)), dose: JSON.stringify(dose) }; };
+    const none = await look([]); for (const id of ['pmos', 'thyroid']) { const on = await look([id]);
+      check(`${id} from Cycle: Food and Supplements both see it`, on.flags.every(f => f.has(id)) && !none.flags.some(f => f.has(id)));
+      check(`${id} from Cycle: supplement doses are held as for the same condition told elsewhere`, on.dose !== none.dose, on.dose);
+      check(`${id} from Cycle: nothing sent, no coach-chat fact, no doctor page and nothing saved changes`, on.sent === none.sent && on.facts === none.facts && on.planned === none.planned && on.same && !/pmos|pcos|thyroid/i.test(on.sent)); }
+    HP.setCycleConditions(['pmos'], () => false); check('another account on this phone gets nothing', !C.foodFlags(her()).has('pmos') && !SU.declaredFlags(her()).includes('pmos')); HP.setCycleConditions([]); }
+}
 console.log(fails ? `\n${fails} FAILED` : '\nall food sync checks passed');
 process.exit(fails ? 1 : 0);

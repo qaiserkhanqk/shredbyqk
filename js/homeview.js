@@ -23,6 +23,7 @@ export function todayView(c = {}, kind = '', facts = {}) {
   if (facts.rest?.accepted && k !== 'continue') {
     return { line: `Rest today.${facts.rest.next ? ` Your next session is ${facts.rest.next}.` : ''}`, cta: 'Undo', act: 'undo-rest', win: null };
   }
+  if (c.eyebrow === 'Session stopped') return { line: c.line, cta: c.cta, act: c.act, win: null }; // rest, not "complete" (29 Dec 2026)
   if (c.act === 'week') {
     return { line: 'Your plan for today is complete.', cta: 'View progress', act: 'week', win: c.done || null };
   }

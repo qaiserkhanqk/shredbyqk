@@ -11,7 +11,7 @@ import { DEFAULT_CUT_MAX_KCAL } from './nutrition-targets.js';
 
 const DAY = 864e5;
 const kgText = kg => (kg <= -0.05 ? `down ${Math.abs(kg)} kg` : kg >= 0.05 ? `up ${kg} kg` : 'steady');
-const logged = n => (n == null ? '' : `${n} of the last 14 days logged`);
+const logged = n => (n == null ? '' : `${Math.min(14, n)} of 14 days fully logged`);
 // What each decision was read from. `t` = the trend words, `l` = the logged-days words.
 const WHY = {
   more: () => 'two weeks of weigh-ins are needed before the app reads a trend.',
@@ -30,6 +30,7 @@ const WHY = {
  * ctx: { loggedDays (of the last 14, or null), usedBurn (bool) }.
  */
 export function reasonLine(decision, { loggedDays = null, usedBurn = false } = {}) {
+  if (decision?.coachSteady) return ''; // its message says all there is: no change of last week's is being waited for
   if (!decision || decision.kind === 'weigh') return '';
   const kg = decision.change?.kg, t = kg == null ? 'not clear yet' : kgText(kg), l = logged(loggedDays);
   const f = WHY[decision.kind];
@@ -44,11 +45,11 @@ export function reasonLine(decision, { loggedDays = null, usedBurn = false } = {
 export function guardsHolding(target, decision = null) {
   const out = [];
   if (!target) return out;
-  if (target.held) out.push({ id: 'held', text: 'No cut for now. Your details mean the app keeps you at maintenance.' });
+  if (target.held) out.push({ id: 'held', text: target.held === 'hunger' ? 'Your cut is paused for a few days. Your usual plan comes back by itself.' : 'No cut for now. Your details mean the app keeps you at maintenance.' });
   if (target.condHeld) out.push({ id: 'condition', text: 'The cut stays small because of a medicine or condition you told us about.' });
   if (!target.held && !target.onBreak && target.kcal <= target.floor) out.push({ id: 'floor', text: target.eaFloor >= target.floor && target.eaFloor > 0 ? 'Your target sits on the energy floor. The app does not plan less than your training needs.' : 'Your target sits on the safety floor. The app will not go lower.' });
   if (target.onBreak) out.push({ id: 'break', text: 'You are on a diet break, so the target is at maintenance.' });
-  if (decision?.kind === 'cycle') out.push({ id: 'cycle', text: 'Cycle hold: no change is offered on the days before a period.' });
+  if (decision?.kind === 'cycle' && target.held !== 'hunger') out.push({ id: 'cycle', text: 'Cycle hold: no change is offered on the days before a period.' });
   if (decision?.kind === 'ramadan') out.push({ id: 'ramadan', text: 'Ramadan hold: no cut is offered while fasting.' });
   return out;
 }

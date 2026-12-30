@@ -1,7 +1,13 @@
 // Core finisher for every gym workout (QK, 14 Dec 2026: "McGill's Big Three should be a staple in every workout ...
 // we also need abs work, maybe leg raises or crunches, Russian twist").
 //
-// What it adds to the end of a gym day, unless the day already has that exercise:
+// 29 Dec 2026 (QK: "the McGill's big three should be in the start, like training core is always better to do it in the
+// start"): the Big 3 now opens the session and the abs exercise stays last. One 15-minute bout of isometric core work
+// raised trunk stiffness straight afterwards (Lee & McGill 2017, PMID 28282756, doi 10.1080/02640414.2016.1235791, 24
+// men; lifting performance was not measured). What comes first gains the most strength (Nunes 2021, PMID 32077380,
+// doi 10.1080/17461391.2020.1733672), so the dose stays short and easy, to leave the main lifts fresh [J].
+//
+// What it adds to a gym day, unless the day already has that exercise:
 //   1. McGill's Big 3, the trunk-endurance trio: curl-up, side plank, bird dog. Short holds of about 8–10 s.
 //      Evidence: McGill's own recommendation, built on his spine-load and trunk-endurance work. Grade: convention
 //      (an expert protocol widely used in coaching and rehab), not a trial showing better results than other core work.
@@ -32,8 +38,14 @@ const SAME = { mcgillCurlUp: ['mcgillCurlUp'], sidePlank: ['sidePlank', 'sidePla
 const ABS_IDS = ['legRaise', 'crunch', 'russianTwist', 'reverseCrunch', 'hangingRaise', 'abWheel', 'xOverheadReachCrunch'];
 const NOT_IN_PREGNANCY = new Set(['mcgillCurlUp', 'legRaise', 'crunch', 'russianTwist']);
 
+const OPENERS = new Set(Object.values(SAME).flat());
+/** A Big 3 row. They open the session (29 Dec 2026) but are never its main lift, so the time cap, the catch-up lifts and
+ *  the lighter-day rules look past them. */
+export const isOpener = it => OPENERS.has(it?.[0]);
+
 /**
- * The day's items with the core finisher added at the end.
+ * The day's items with the Big 3 first and one abs exercise last. A Big 3 move the day already has is brought to the
+ * front with its own sets, unless it is part of a superset.
  * @param items  programme day items: [id, sets, reps, rest, note?]
  * @param opts   { dayIndex: which day of the programme (picks the abs exercise), pregnant: boolean, lib?: library map }
  */
@@ -41,14 +53,19 @@ export function withCore(items, { dayIndex = 0, pregnant = false, lib = null } =
   const list = Array.isArray(items) ? items : [];
   if (!list.length) return list;
   const has = new Set(list.map(it => it[0]));
-  const out = [...list];
+  const first = [], moved = new Set();
   for (const it of BIG3) {
-    if ((SAME[it[0]] || [it[0]]).some(id => has.has(id))) continue;
+    const same = SAME[it[0]] || [it[0]];
+    if (same.some(id => has.has(id))) {
+      for (const own of list) if (same.includes(own[0]) && !own[5]) { first.push(own); moved.add(own); }
+      continue;
+    }
     if (pregnant && NOT_IN_PREGNANCY.has(it[0])) continue;
     const row = pregnant && it[0] === 'sidePlank' ? ['sidePlankKnee', ...it.slice(1)] : it;
     if (lib && !lib[row[0]]) continue;
-    out.push([...row]);
+    first.push([...row]);
   }
+  const out = [...first, ...list.filter(it => !moved.has(it))];
   if (!pregnant && !list.some(it => ABS_IDS.includes(it[0]))) {
     const a = ABS[((dayIndex % ABS.length) + ABS.length) % ABS.length];
     if (!lib || lib[a[0]]) out.push([...a]);

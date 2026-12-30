@@ -1,6 +1,7 @@
 // The Cycle screen's "Today" block (QK, 2026-12-12; docs/research/ux-benchmark-2026-12-12-cycle-longevity.md A5 #1
 // and #6): one line saying where she is, one large button for the thing she most often comes to do, and one short
-// line about what the estimate is. Pure logic; js/cycle/ui.js draws it.
+// line about what the estimate is. Pure logic; js/cycle/ui.js draws it (since 29 Dec 2026 as one line and two round
+// buttons: this button waits behind "Log period", and the last line is in "About your next period").
 //
 // Rules kept from the rest of the cycle feature:
 //   • Nothing is assumed or logged for her. The button only ever saves today's date, on her tap.
@@ -13,6 +14,16 @@
 // ctx = { est, today, human, hide, openPeriod: {start}|null, startedToday, asking, pregnancy, paused, pausedLine }
 // Returns null (draw nothing) or { line, sub, button: {label, act}|null, otherDay, caveat }.
 export const CAVEAT = 'An estimate from your own dates. It can come earlier or later.';
+
+/** The period she is on now, or null. One left without an end date is not read as "day 27 of your period" (30 Dec 2026):
+ *  after OPEN_DAYS it counts only while she still logs bleeding, by flow or by a day ticked in the calendar. Nothing is closed for her; her history keeps it as it is. [J] */
+export const OPEN_DAYS = 10;
+export function openNow(s, today, diff) {
+  // Only the latest period can be open: ending January's must not bring back December's (30-day test, 30 Dec 2026).
+  const p = (s?.periods || []).filter(x => x.start && x.start <= today).reduce((m, x) => (!m || x.start > m.start ? x : m), null); if (!p || p.end) return null;
+  if (diff(p.start, today) + 1 <= OPEN_DAYS) return p;
+  return Object.entries(s.days || {}).some(([d, v]) => (v?.flow || v?.bleeding === 'period') && d >= p.start && d <= today && diff(d, today) <= 2) ? p : null;
+}
 
 export function todayBlock(ctx = {}) {
   const { est = {}, human = d => d } = ctx;

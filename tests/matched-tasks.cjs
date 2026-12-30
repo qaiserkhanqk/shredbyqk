@@ -31,7 +31,8 @@ const change = el => el.dispatchEvent(new Event('change', { bubbles: true }));
     await toToday();
     await tap('#planStart', 'js'); mark('start the routine');
     check('1. the routine opens', await p.isVisible('#workout'));
-    const k = await p.$eval('#wlList .wl-row[data-wln="1"]', el => el.dataset.wlk);
+    // 29 Dec 2026: the day now opens with McGill's Big 3 (two sets, no weight), so this follows the first weighted lift with three sets.
+    const k = await p.evaluate(() => [...document.querySelectorAll('#wlList .wl-row[data-wln="3"]')].find(r => r.querySelector('[data-wlf="kg"]')).dataset.wlk);
     for (const n of [1, 2, 3]) await tap(`#wlList .wl-row[data-wlk="${k}"][data-wln="${n}"] [data-wltick]`);
     mark('three sets');
     let S = await state(); check('2. three sets logged, none doubled', S.sessions.filter(s => s.ex === k).length === 3, S.sessions.length);

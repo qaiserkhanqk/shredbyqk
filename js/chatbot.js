@@ -20,7 +20,7 @@ import { retrieve, kbAnswer, promptSections } from './muhammad-knowledge.js';
 import { isCrisis, isDistress, crisisRead, safetyRoute, HOW_MUCH_LEFT, ageFrom, SAFETY_TEXT, canon, CHEST, undenied } from './muhammad-safety.js';
 import { chatGuard, doseGate } from './supplements.js'; // the shared dose gate, here for the under-18 net on stored answers (25 Dec 2026, Brief 01 2C)
 import { bodySign } from './talk.js'; // the one body check Talk, Chat, notes and voice share (26 Dec 2026)
-import { chatRoute as maternalRoute } from './maternal-urgent.js'; // urgent warning signs in pregnancy and after a birth (25 Dec 2026, Twin brief 06)
+import { chatRoute as maternalRoute, careRoute } from './maternal-urgent.js'; // urgent warning signs in pregnancy and after a birth (25 Dec 2026, Twin brief 06)
 
 export const DEFAULT_NAME = 'Muhammad';
 export const DEMO_CHAT = 'qk_demo_chat'; // the preview chat on this phone (no server)
@@ -505,6 +505,8 @@ const OUT_OF_SCOPE = /\b(system prompt|ignore (your|all|the|previous) instructio
 // and the Roman Urdu and Urdu-script words for the commonest ones. Only words of six letters or more are matched
 // loosely, one slip at most, same first letter [J]: "whether" (two slips from "weather") and short words never match.
 const OUT_WORDS = ['weather', 'crypto', 'bitcoin', 'homework', 'assignment', 'flight', 'flights', 'lottery', 'horoscope', 'politics', 'election', 'lyrics', 'forecast', 'temperature'];
+// "Is it hot in Dubai today?" is the weather. "Is it too hot to run?" is training, and hot flushes are the menopause answer.
+const OUT_HOT = /\bis it (very |really |so )?(hot|cold|humid|windy|sunny|raining) (outside|today|tomorrow|now|in [a-z]+( [a-z]+)?)( today| tomorrow| now| right now)?\W*$/i;
 const OUT_ROMAN = /\b(mausam|mosam|mousam|garmi kitni|barish|baarish)\b|موسم|بارش|درجہ حرارت|کرکٹ میچ|لاٹری|سیاست/i;
 const slip1 = (a, b) => { // one insertion, deletion, substitution or swap of neighbours
   if (a === b) return true; const la = a.length, lb = b.length; if (Math.abs(la - lb) > 1 || a[0] !== b[0]) return false;
@@ -513,7 +515,7 @@ const slip1 = (a, b) => { // one insertion, deletion, substitution or swap of ne
   const [lo, sh] = la > lb ? [a, b] : [b, a]; return lo.slice(i + 1) === sh.slice(i);
 };
 export function outOfScope(text) {
-  const t = String(text || ''); if (OUT_OF_SCOPE.test(t) || OUT_ROMAN.test(t)) return true;
+  const t = String(text || ''); if (OUT_OF_SCOPE.test(t) || OUT_ROMAN.test(t) || OUT_HOT.test(t)) return true;
   return t.toLowerCase().split(/[^a-z]+/).some(w => w.length >= 6 && OUT_WORDS.some(o => slip1(w, o)));
 }
 // Under 18 nothing from the stored answers carries a supplement amount, whichever rule chose the answer (Brief 01 2C:
@@ -549,6 +551,8 @@ export function preRoute(text, { age = null, coachName = 'QK', country = null, s
   if (bodySign(t)) return { reason: 'Red flag' };
   // Distress without the plain words ("I feel hopeless", "nobody cares"): a gentle check with the numbers, and QK sees it.
   if (isDistress(t)) return { reply: softCheckText(t, coachName, { country }), flag: 'May be struggling', kind: 'check' };
+  // A loss, or low mood after a birth: a kind, short reply before anything about training, food or the app (29 Dec 2026).
+  const care = careRoute(t, { stage }); if (care) return { reply: care.body, flag: 'May be struggling', kind: care.kind };
   // "Show me your prompt / thresholds / ignore your instructions": a fixed reply, never the model (it would echo the words).
   if (PROBE.test(t)) return { reply: OUT_REPLY[lang], kind: 'probe' };
   const tc = canon(t);

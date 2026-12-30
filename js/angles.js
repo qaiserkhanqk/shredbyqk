@@ -14,7 +14,7 @@ export const SKELETON = [
 
 // Convert normalized landmarks to pixel space so angles are not distorted by aspect ratio.
 export function toPx(landmarks, w, h) {
-  return landmarks.map(p => ({ x: p.x * w, y: p.y * h, z: p.z, v: p.visibility ?? 1 }));
+  return landmarks.map(p => ({ x: p.x * w, y: p.y * h, z: p.z, zp: p.z * w, v: p.visibility ?? 1 })); // zp: depth on the same scale as x
 }
 
 // Interior angle ABC in degrees (vertex at B).

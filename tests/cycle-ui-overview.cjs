@@ -45,6 +45,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       minH: Math.min(...q('.cy-cal-day[data-date]').map(e => e.getBoundingClientRect().height)), minW: Math.min(...q('.cy-cal-day[data-date]').map(e => e.getBoundingClientRect().width)), overflow: c.scrollWidth > c.clientWidth + 1,
       unlabelled: q('.cy-cal-day[data-date]').filter(e => !e.getAttribute('aria-label')).length, detail: document.querySelector('#cyCalDay')?.textContent.replace(/\s+/g, ' ') || null }; });
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const monthOf = label => { const [m, y] = label.trim().split(/\s+/); return `${y}-${String(MONTHS.indexOf(m) + 1).padStart(2, '0')}`; };
   try {
     const starts = [day(-90), day(-62), day(-34), day(-6)]; // three 28-day cycles; day 7 of the fourth
     let exported = null;
@@ -69,7 +70,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       check('calendar: an unlogged day is called unknown, not "no bleeding"', /Nothing logged for this day\. Blank means unknown/.test(k.detail), k.detail);
       // The estimate: a window of several days, found in this month or the next two.
       let win = [...k.win]; const est = await p.evaluate(() => document.querySelector('#cyEstimate .cy-range')?.textContent || '');
-      for (let i = 0; i < 2; i++) { await p.click('#cyCalendar [data-act=calNext]'); await p.waitForTimeout(250); k = await cal(p); win.push(...k.win); check(`calendar: nothing is drawn as logged in a later month (${k.label})`, k.period.length === 0 && k.starts.length === 0); }
+      for (let i = 0; i < 2; i++) { await p.click('#cyCalendar [data-act=calNext]'); await p.waitForTimeout(250); k = await cal(p); win.push(...k.win); check(`calendar: nothing is drawn as logged in a later month (${k.label})`, [...k.period, ...k.starts].every(d => d <= day(0) && d >= day(-6) /* 31 Dec 2026: a month's page also shows the last days of the month before, where her logged period really is */) && ![...k.period, ...k.starts].some(d => d.slice(0, 7) === monthOf(k.label)), JSON.stringify([k.period, k.starts])); }
       win = [...new Set(win)].sort();
       check('calendar: the next period is shaded as a window of several days, all from today onwards', win.length >= 3 && win.every(d => d >= day(0)), JSON.stringify(win) + ' ' + est);
       // 22 Dec 2026, deliberate change: QK switched every feature on, so "look further ahead" ships on. Was: off by
@@ -79,8 +80,9 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       check('calendar: look-ahead is not shown before she agrees to research features', !(await p.$('#cyAhead')));
       await p.evaluate(() => document.querySelector('[data-act=researchYes]')?.click()); await p.waitForTimeout(500);
       check('calendar: look-ahead on by default once she has agreed (since 22 Dec), its card is shown', !!(await p.$('#cyAhead')));
-      check('calendar: it says the window is an estimate and what it is not for', /a window, not a date/.test(k.text) && /Not for contraception or for planning a pregnancy/.test(k.text));
-      check('calendar: no fertility, ovulation or phase wording', !/fertil|ovulat|safe day|luteal|follicular|conceiv/i.test(k.text), k.text);
+      check('calendar: it says the window is an estimate and what it is not for', /An estimate, not a date/.test(k.text) && /Not for contraception or planning a pregnancy/.test(k.text));
+      // 29 Dec 2026 (QK): estimated fertile days are shown now, so that word is allowed; "safe" days never are.
+      check('calendar: no safe-day, ovulation-day or phase wording', !/ovulat|safe day|luteal|follicular|conceiv/i.test(k.text), k.text);
       await p.click('#cyCalendar [data-act=calToday]'); await p.waitForTimeout(250); k = await cal(p);
       check('calendar: "Back to this month" returns', k.today.length === 1 && !(await p.$('#cyCalendar [data-act=calToday]')));
       const before = await record(p);
@@ -97,10 +99,11 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
 
       // At a glance.
       await p.evaluate(() => { document.querySelector('#cyGlance').open = true; });
-      const g = await p.evaluate(() => ({ lines: document.querySelector('#cyGlanceLines').textContent.replace(/\s+/g, ' '), bars: document.querySelectorAll('#cyGlanceBars .cy-bar').length, context: document.querySelector('#cyGlanceContext')?.textContent || '',
-        sym: document.querySelector('#cyGlanceSymptoms')?.textContent.replace(/\s+/g, ' ') || '', aria: document.querySelector('#cyGlanceBars')?.getAttribute('aria-label') || '' }));
+      const g = await p.evaluate(() => ({ lines: document.querySelector('#cyGlanceLines').textContent.replace(/\s+/g, ' '), bars: document.querySelectorAll('#cyCycles .cy-cyc').length, context: document.querySelector('#cyGlanceContext')?.textContent || '',
+        sym: document.querySelector('#cyGlanceSymptoms')?.textContent.replace(/\s+/g, ' ') || '', aria: document.querySelector('#cyCycles')?.textContent.replace(/\s+/g, ' ') || '' }));
       check('at a glance: her own figures', /3 cycles in the last 6 months: typically 28 days, from 28 to 28 \(a difference of 0 days\)\./.test(g.lines) && /periods with an end date: typically 5 days/.test(g.lines), g.lines);
-      check('at a glance: one bar per cycle, described for a screen reader', g.bars === 3 && /28 days/.test(g.aria), JSON.stringify([g.bars, g.aria]));
+      // 29 Dec 2026, deliberate: the length bars became rows of dots in "Your cycles", with the current cycle on top.
+      check('one row of dots per cycle, with its length in words', g.bars === 4 && /28 days/.test(g.aria), JSON.stringify([g.bars, g.aria]));
       check('at a glance: published limits as context only', /FIGO 2018/.test(g.context) && /not a judgement about you/.test(g.context), g.context);
       check('at a glance: symptom history by cycle day', /Flow/.test(g.sym) && /Pain/.test(g.sym) && /\(current\): day 1/.test(g.sym), g.sym);
       await p.selectOption('#cyGlanceMonths', '12'); await p.waitForTimeout(300);
@@ -135,7 +138,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
       const k = await cal(p);
       check('320px wide, nothing logged: the calendar draws, fits and marks nothing', k && k.period.length === 0 && k.win.length === 0 && !k.overflow && k.minH >= 44 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), JSON.stringify(k && [k.minH, k.minW, k.overflow]));
       await p.evaluate(() => { document.querySelector('#cyGlance').open = true; });
-      check('nothing logged: at a glance says so and invents no figures', /No complete cycle in the last 6 months yet/.test(await p.$eval('#cyGlanceLines', e => e.textContent)) && !(await p.$('#cyGlanceBars')) && !(await p.$('#cyGlanceContext')));
+      check('nothing logged: at a glance says so and invents no figures', /No complete cycle in the last 6 months yet/.test(await p.$eval('#cyGlanceLines', e => e.textContent)) && !(await p.$('#cyCycles .cy-cyc')) && !(await p.$('#cyGlanceContext')));
       await c.close();
     }
     check('nothing went off-site', offsite.length === 0, offsite.slice(0, 3).join(' '));

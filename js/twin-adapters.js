@@ -3,7 +3,9 @@
 // them into the one contract (js/twin-coord.js contribution). Nothing is worked out here and no rule lives here.
 //
 // A department that this build does not have, or that keeps its records to itself, sends nothing or says so:
-//   • Cycle, blood results, Longevity, genes, skin and supplements never send a value. They are private to their own
+//   • Cycle sends two plain facts about today, only with her own yes on the Cycle page (29 Dec 2026, QK): food is held
+//     at her everyday level, a harder day was logged. No date, no symptom, no value.
+//   • Blood results, Longevity, genes, skin and supplements never send a value. They are private to their own
 //     screens (js/twin-consent.js NEVER_JOINED). If one of them needs activity held back, it does that through
 //     js/exercise-safety.js setUrgent and the one activity gate, with a line that names nothing.
 //   • Missing is said as missing ('unavailable'), never as zero.
@@ -66,5 +68,7 @@ export function contributions(f = {}) {
   const moodAt = f.mood?.changedAt ?? f.mood?.at;
   if (f.mood) add({ dept: 'mind', id: 'mood', kind: 'observation', ...timed(moodAt, now), ...(Number.isFinite(f.mood.changedAt) && Number.isFinite(f.mood.at) ? { sampleAt: f.mood.at } : {}), rev: Number.isFinite(moodAt) ? String(moodAt) : 'time-unknown', value: f.mood.score, quality: 'reported', label: 'You rated your mood today' });
   else if (f.mood === null) add({ dept: 'mind', id: 'mood', kind: 'missing', status: 'unavailable', label: 'No mood rating today' });
+  if (f.cycle && (f.cycle.held || f.cycle.hard)) add({ dept: 'cycle', id: 'today', kind: 'observation', own: true /* her named yes is asked in Cycle itself */, rev: `${f.cycle.held ? 'h' : ''}${f.cycle.hard ? 'd' : ''}`, value: f.cycle.held ? 'food-held' : 'harder-day', quality: 'reported',
+    label: [f.cycle.held ? 'Food is at your everyday level for these days' : null, f.cycle.hard ? 'You logged a harder day' : null].filter(Boolean).join('. ') });
   return out;
 }

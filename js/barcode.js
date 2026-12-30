@@ -67,6 +67,15 @@ export async function lookupBarcode(code, fetcher = timed()) { // 22 Dec 2026: g
   return registerProduct(p);
 }
 
+// Skin products not in the app's own list (29 Dec 2026): only the barcode number is sent. Read by fromOBF in js/skinproducts.js.
+export const OBF_URL = 'https://world.openbeautyfacts.org/api/v2/product/';
+export async function lookupBeauty(code, fetcher = timed()) {
+  code = String(code).replace(/\D/g, ''); if (code.length < 8) throw new Error('short');
+  const r = await fetcher(`${OBF_URL}${code}.json?fields=product_name,product_name_en,brands,ingredients_text,ingredients_text_en,image_front_small_url`);
+  if (r.status === 404) return null; if (!r.ok) throw new Error('network');
+  return r.json();
+}
+
 /** Live camera scanning; resolves with the first code seen. Needs BarcodeDetector support. */
 export const canScan = () => 'BarcodeDetector' in globalThis;
 // iPhone app: its own scanner (native/ios/BarcodePlugin.swift), full screen, with "Photo" to read one from a picture.

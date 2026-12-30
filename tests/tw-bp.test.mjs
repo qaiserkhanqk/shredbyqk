@@ -72,6 +72,13 @@ t('pregnancy, postpartum and under 18: no adult tier at any value, the clinician
     }
   }
 });
+t('after a birth the five checks do not judge blood pressure either (30 Dec 2026: 118/76 was ticked "clear" under a card saying it is not judged)', () => {
+  for (const [sys, dia] of [[118, 76], [142, 92]]) { const m = { sex: 'female', age: 33, region: 'south-asian', waistCm: 78, bp: { sys, dia, setting: 'clinic' }, treat: { bp: false } };
+    const a = L.metabolicHealth({ ...m, postpartum: true }), b = L.metabolicHealth(m);
+    assert.deepEqual(a.detail.criteria.bp, { status: 'unknown', by: 'after-birth' }); assert.notEqual(a.action.input, 'bp', 'never asked to add what she saved'); assert.notEqual(b.detail.criteria.bp.status, 'unknown', 'others are judged as before'); }
+  const S = input(118, 76); setLifeStage(S.profile, 'cycle', { postpartum: true }, now); const x = lgModel(S, { now, tz });
+  assert.equal(x.met.detail?.criteria.bp.by, 'after-birth', 'the saved life stage reaches the check');
+});
 t('wording: only the two ambulance numbers, no forbidden word', () => {
   const all = [L.bpSafety({ sys: 195, dia: 125, date: day, symptoms: true }, who), L.bpSafety({ sys: 195, dia: 125, date: day }, who), L.bpSafety({ sys: 195, dia: 125 }, who), L.bpSafety({ sys: 195, dia: 125, date: day }, { ...who, pregnant: true }), L.bpSafety({ sys: 26, dia: 16 }, who)].map(x => x.text).join(' ');
   assert.ok(!/\b(accurate|validated|diagnose|treat|cure)\b/i.test(all));

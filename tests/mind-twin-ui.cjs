@@ -75,7 +75,7 @@ PARTS.alert = async b => {
 // Item 3: Symbol Match and Sequence Memory on the real screen. The page clock is moved by hand, so nothing waits 60 seconds.
 PARTS.tasks = async b => {
   const p = await phone(b), runs = async () => (await p.S()).brainCheck?.speed || [], toast = () => p.textContent('#toast');
-  const start = async k => { await p.evaluate(() => window.__shred.tab('braincheck')); await p.waitForSelector(`[data-bctask=${k}]`); await p.evaluate(x => document.querySelector(`[data-bctask=${x}]`).click(), k); await p.waitForTimeout(150); };
+  const start = async k => { await p.evaluate(() => window.__shred.tab('braincheck')); await p.waitForSelector(`[data-bctask=${k}]`); await p.evaluate(x => { document.querySelector(`[data-bctask=${x}]`).click(); document.querySelector('[data-bcready]').click(); }, k); /* 30 Dec 2026, deliberate: Start comes first */ await p.waitForTimeout(150); };
   const right = () => p.evaluate(() => { const sy = document.querySelector('#bcSym').textContent, i = [...document.querySelectorAll('.bc-key b')].findIndex(x => x.textContent === sy); document.querySelector(`[data-bcsym="${i + 1}"]`).click(); });
   const hide = v => p.evaluate(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, v);
   await start('symbol'); await right(); await right();

@@ -45,6 +45,8 @@ function pickAction(ctx = {}) {
   if (kind === 'continue') return { eyebrow: 'Today', line: 'You have a workout in progress.', cta: 'Continue workout', act: 'start' };
   if (kind === 'pain-check') return { eyebrow: s.eyebrow, line: `${s.title}.`, cta: s.cta, act: 'paincheck' };
   if (kind === 'add-gym') return { eyebrow: s.eyebrow, line: s.title, cta: s.cta, act: 'addgym' };
+  // 29 Dec 2026: a rehab session the person stopped, then checked in. Rest, and never "done". A workout finished today keeps its own line.
+  if (kind === 'done' && s.eyebrow === 'Session stopped' && !ctx.trainedToday) return { eyebrow: s.eyebrow, line: 'Rest today. See you tomorrow.', cta: 'See my week', act: 'week' };
   if (kind.startsWith('rehab')) return { eyebrow: 'Today', line: s.then ? `${s.title || 'Your rehab plan'}, then ${s.then}.` : `${s.title || 'Your rehab plan'}. Rehab comes first.`, cta: s.then ? 'Start' : 'Open rehab', act: 'rehab' };
   if (kind === 'workout') {
     const optional = /^optional/i.test(s.eyebrow || '');

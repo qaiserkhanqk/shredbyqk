@@ -204,8 +204,8 @@ function dashHTML(c) {
 function limiterHTML(p, r) {
   if (p.youth) return `<div class="card stack"><b>Under 18: your own progress counts</b><p class="muted small" style="margin:0">Results aren't scored against adult bands. Every retest is compared with your last one, and your programme stays technique-first.</p></div>`;
   if (!p.limiter) return p.done ? '' : `<div class="card stack"><b>Do your first test</b><p class="muted small" style="margin:0">Start with the jump: it takes 30 seconds.</p></div>`;
-  const q = QUALITIES[p.limiter.quality];
-  return `<div class="one-thing"><span class="eyebrow" style="color:var(--warn)">Your #1 limiter</span><p><b>${e(q.name)}</b>: ${e(bandName(p.limiter.score).toLowerCase())} for a ${e(r.name.toLowerCase())}.</p>
+  const q = QUALITIES[p.limiter.quality], scored = p.qualities.filter(x => x.score != null).length; // 30 Dec 2026 (user test): one or two tests cannot name the limiter of the whole profile
+  return `<div class="one-thing"><span class="eyebrow" style="color:var(--warn)">${scored < p.qualities.length ? `Lowest of ${scored} tested so far` : 'Your #1 limiter'}</span><p><b>${e(q.name)}</b>: ${e(bandName(p.limiter.score).toLowerCase())} for a ${e(r.name.toLowerCase())}.</p>
     <p class="why">${e(q.why)}${p.limiter.self ? ' This comes from your own rating: the full combine can confirm it.' : ''}${focusSig(C().focusApplied) === focusSig(focusNow(C())) ? ' Its work opens every session of your programme.' : ' <button class="linkbtn" type="button" data-cact="focusYes">Add its work to my programme</button>'}${p.next.length ? ` Next: ${p.next.map(n => e(QUALITIES[n.quality].short)).join(', ')}.` : ''}</p></div>`;
 }
 

@@ -95,11 +95,12 @@ export class ProView {
 
     // 3. Telemetry strip: the main joint angle over the last 6 s, with the rep limits.
     if (Number.isFinite(o.value)) { this.strip.push({ t, v: o.value }); while (this.strip.length && t - this.strip[0].t > STRIP_S * 1000) this.strip.shift(); }
-    strip(ctx, this.strip, t, o, W, H, u);
+    // On a wide video the strip lies over the legs, so it is left out there when the skeleton is on (30 Dec 2026).
+    if (!o.body || H > W) strip(ctx, this.strip, t, o, W, H, u);
 
     // 4. 3D skeleton panel, turning slowly; 5. live numbers.
     if (!o.body) skeleton3d(ctx, world, t, W, u);
-    numbers(ctx, { speed: this.speed, peak: this.peak, knee: kneeDiff(px), fromCamera: !px.world, top: o.body }, W, u);
+    numbers(ctx, { speed: this.speed, peak: this.peak, knee: kneeDiff(px), fromCamera: !px.world, top: o.body, test: o.test }, W, u);
   }
 }
 
@@ -172,12 +173,12 @@ function skeleton3d(ctx, world, t, W, u) {
   text(ctx, '3D · LIVE', x0 + 10 * u, y0 + 8 * u);
 }
 function numbers(ctx, n, W, u) {
-  const items = [
+  const all = [
     // Accuracy audit (2026-12-03): wrist speed from one camera's estimated 3D points is not a measured bar speed, and
     // a number in m/s invites comparison with velocity-trainer zones. Show it only relative to this session's best.
     ['HAND SPEED', relSpeed(n.speed, n.peak)],
     ['KNEE L/R', n.knee == null ? '–' : `${Math.round(n.knee)}°`],
-  ];
+  ], items = n.test ? all.slice(1) : all; // hand speed says nothing in a walk, run or jump test
   const w = 150 * u, h = 22 * u, x0 = W - w - 12 * u; let y = 60 * u + (n.top ? 0 : 200 * u);
   ctx.save();
   for (const [k, v] of items) {
@@ -186,6 +187,6 @@ function numbers(ctx, n, W, u) {
     ctx.font = `700 ${12 * u}px Archivo, system-ui, sans-serif`; ctx.fillStyle = C.text; ctx.textAlign = 'right'; text(ctx, v, x0 + w - 9 * u, y + h / 2);
     y += h + 6 * u;
   }
-  if (n.fromCamera) { ctx.font = `500 ${8.5 * u}px Figtree, system-ui, sans-serif`; ctx.fillStyle = trgba('text', 0.55); ctx.textAlign = 'right'; ctx.textBaseline = 'top'; text(ctx, 'speed estimated from the picture', x0 + w, y); }
+  if (n.fromCamera && !n.test) { ctx.font = `500 ${8.5 * u}px Figtree, system-ui, sans-serif`; ctx.fillStyle = trgba('text', 0.55); ctx.textAlign = 'right'; ctx.textBaseline = 'top'; text(ctx, 'speed estimated from the picture', x0 + w, y); }
   ctx.restore();
 }

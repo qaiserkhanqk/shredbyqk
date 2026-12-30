@@ -7,6 +7,7 @@
 // (an injury, missing equipment) are routed to a swap instead of throwing the month away.
 // Pure: no DOM, no storage. js/app.js draws it and saves.
 
+import { HELD_REPS } from './reprange.js';
 export const BLOCK_DAYS = 28;
 
 const dayStart = now => { const d = new Date(now); d.setHours(0, 0, 0, 0); return d.getTime(); };
@@ -202,6 +203,7 @@ export function lastSetRule(item, who = {}) {
   if (who.rehab) return reserve('rehab plan');
   if (who.pregnant) return reserve('pregnancy or after a birth');
   if (who.pain) return reserve('a sore area');
+  if (item && (HELD_REPS.includes(item.id) || /plank/i.test(item.id || ''))) return reserve('core control, not effort');
   if (heavyCompound(item)) return reserve('heavy free-weight lift', !who.beginner);
   if (who.beginner) return reserve('still learning the lifts', true);
   return { mode: 'near', left: '0-1', failureOk: true, why: 'low-risk exercise', text: 'Last set: as many good reps as you can. Stop when you have 0-1 left or your form changes.' };

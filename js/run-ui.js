@@ -1,12 +1,14 @@
 // Running sheet (lazy-loaded from js/app.js): paces, plan picker (incl. marathon levels, Hyrox-style, sprint), the week
 // laid out on days, gait add-ons ("Add to my plan"), the 4-week re-check, the drills library and the sprint form check.
 // Plan maths lives in js/running.js, drills in js/rundrills.js, gait → plan in js/gaitplan.js, sprint analysis in js/sprint.js.
-import { runOffer, applyOffer, banRuns, choiceToday, choose } from './run-offer.js'; // build 2, 23 Dec 2026: a concrete changed run to accept or decline
-import { runStop, runBan } from './run-guard.js'; // 26 Dec 2026 (audit M01, M02)
-import { realignItems, realignNow, inviteHeld, modeOn } from './run-realign.js'; // 27 Dec 2026: after missed runs or feeling unwell
-import { realignHtml, realignTap } from './run-realign-ui.js';
+import { runOffer, applyOffer, banRuns, choiceToday, choose, easyRuns } from './run-offer.js'; // build 2, 23 Dec 2026: a concrete changed run to accept or decline
+import { runStop, runBan, easyOnly, allOutStop } from './run-guard.js'; // 26 Dec 2026 (audit M01, M02)
+import { realignItems, realignNow, inviteHeld, dayMode, moveFits } from './run-realign.js'; // 27 Dec 2026: after missed runs or feeling unwell
+import { realignHtml, realignTap, tripForm } from './run-realign-ui.js';
+import { racePaused, raceBlocked, raceWords, isRaceRun } from './race-gate.js'; // 29 Dec 2026 (QK): no new race or sprint plan in pregnancy
+import * as RV from './run-view.js'; // 29 Dec 2026: the plan as bars, today's run, the steps as blocks, times as ranges
 import * as runMod from './running.js';
-import { halfFirst, HALF_FIRST_WHY } from './run-adapter.js';
+import { halfFirst, HALF_FIRST_WHY, marathonLevel, ADVANCED_LOW } from './run-adapter.js';
 import { jointLoadHigh } from './whtr.js';
 import { offerHtml as waistOffer } from './whtr-ui.js';
 import { DRILLS, STRENGTH, BY_ID } from './rundrills.js'; // evidence levels stay in the data and docs/running.md; the app does not show them (QK 2026-12-10)
@@ -23,7 +25,9 @@ const runLongest30 = () => Math.max(0, ...RUN().log.filter(x => Date.now() - x.a
 const runWeekly = () => Math.round(RUN().log.filter(x => Date.now() - x.at < 28 * 864e5).reduce((a, x) => a + x.km, 0) / 4 * 10) / 10;
 const parseClock = v => { const m = String(v || '').trim().match(/^(\d{1,3})[:.](\d{1,2})$/); return m && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; }; // 26 Dec 2026 (audit M03): 25:90 is a typing slip, not 26:30
 const lastRunGait = () => (A.S.gaits || []).filter(g => g.mode === 'run').at(-1) || null;
-let view = { week: null, pending: null };
+/** Every running page, in one box, so js/run-ur.js knows where running's own Urdu words apply. */
+const sheet = html => A.openSheet(`<div id="runPage" style="display:contents">${html}</div>`);
+let view = { week: null, pending: null, moving: null };
 
 export function initRunUi(hooks) {
   A = hooks;
@@ -46,12 +50,15 @@ function heldHTML(stop, P) {
     ${last.length ? `<p class="small" style="margin:0">Your last runs: ${last.map(x => `${esc(new Date(x.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))} ${esc(x.km)} km`).join(' · ')}</p>` : ''}</div>`;
 }
 /** Asked again at the tap: a hold that arrived after the sheet was drawn still stops a test, a new plan or filming. */
-const HELD_IDS = new Set(['runTestSave', 'runMasSave', 'runPaceYes', 'runPlanStart', 'runSkipFilm', 'runFilmFirst', 'runFilmAgain', 'runAddConfirm', 'runBuildPending', 'runDrills', 'sprintCheck', 'sprintRecord']);
+const ALL_OUT_IDS = new Set(['runTestSave', 'runMasSave', 'sprintCheck', 'sprintRecord']); // these ask for an all-out effort
+const HELD_IDS = new Set(['runTestSave', 'runMasSave', 'runPaceYes', 'runPlanStart', 'runSkipFilm', 'runFilmFirst', 'runFilmAgain', 'runAddConfirm', 'runBuildPending', 'runDrills', 'sprintCheck', 'sprintRecord', 'runGo']);
 function heldTap(id) {
   if (!HELD_IDS.has(id)) return false;
-  const stop = runStop(guardNow()); if (!stop) return false;
+  const stop = ALL_OUT_IDS.has(id) ? allOutStop(guardNow()) : runStop(guardNow()); if (!stop) return false;
   A.toast(stop); renderRun(); return true;
 }
+/** Draw again where the member is on the page, not from the top. */
+function redraw() { const box = $('#rsheet'), body = $('#rsheetBody'), at = [box?.scrollTop, body?.scrollTop]; renderRun(); if (box && at[0] != null) box.scrollTop = at[0]; if (body && at[1] != null) body.scrollTop = at[1]; }
 export function renderRun(form = null) {
   const S = A.S, R = RUN(), P = R.test ? runMod.paces(R.test.vdot) : null;
   const slow = runMod.slowerTrack({ injuredLastYear: !!R.injured, jointLoad: jointLoad(), age: +S.profile?.age || null, novice: !R.test && !R.log.length });
@@ -59,22 +66,25 @@ export function renderRun(form = null) {
   const TESTS = [[2000, '2 km as fast as you can'], [2400, '2.4 km as fast as you can'], [5000, 'A 5 km run or race'], [0, 'How far you get in 12 minutes']];
   const cond = A.isAthlete() && S.athlete?.sport ? runMod.conditioning(S.athlete.sport, S.athlete.phase || 'pre', { mas: R.mas || null }) : null;
   const stop = runStop(guardNow()); // 26 Dec 2026 (audit M02): no test, pace button, new plan or filming while running is held; the plan and history stay
-  A.openSheet(`<h2 class="display h2" id="rsheetTitle">Running</h2>
-    ${stop ? heldHTML(stop, P) : `${recheckHTML()}
-    ${paceCardHTML()}
-    <div class="card stack"><b>${P ? 'Your paces' : 'Step 1: one test run'}</b>
-      ${P ? `<div class="stack" style="gap:6px">${Object.values(P).map(b => `<div class="lf-row"><span><b>${esc(b.name)}</b><br><span class="muted small">${esc(b.feel)}</span></span><span class="data">${esc(b.text)}</span></div>`).join('')}</div>
-        <p class="small" style="margin:0">From this, a 10 km is about ${pred.k10.text} and a half marathon about ${pred.half.text}. Marathon: ${esc(pred.marathon.text)}.</p><p class="muted small" style="margin:0">${esc(pred.marathon.note)} Paces follow a widely used coaching system; how each one should feel matters more than the number.</p>` : '<p class="muted small" style="margin:0">Warm up for 10 minutes, then run it all-out on a flat route. Your time sets every pace in your plan.</p>'}
-      <div class="grid2"><label class="field">Test<select id="runTestKind">${TESTS.map(([d, l]) => `<option value="${d}" ${R.test?.kind === d ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label class="field" id="runTimeWrap">Time (min:sec)<input id="runTestTime" type="text" inputmode="numeric" placeholder="25:00" value="${R.test && R.test.kind ? runMod.fmtTime(R.test.secs) : ''}"></label><label class="field" id="runDistWrap" hidden>Distance (metres)<input id="runTestDist" type="number" inputmode="numeric" placeholder="2400"></label></div>
-      <button type="button" class="${P ? 'ghost' : 'cta'}" id="runTestSave">${P ? 'Update from a new test' : 'Set my paces'}</button></div>`}
-    ${R.plan ? planHTML() : stop ? '' : view.pending ? gaitFirstHTML() : pickerHTML(form, slow)}
-    ${cond && !stop ? `<div class="card stack"><b>Conditioning for ${esc(A.sportName(S.athlete.sport) || 'your sport')}</b><p class="small" style="margin:0">${esc(cond.test)}</p>
+  const calm = !stop && allOutStop(guardNow()); // running stays easy for now: no all-out test, sprint or hard conditioning is asked for anywhere on this page
+  const pacesBody = stop ? '' : `${P ? `<div class="stack" style="gap:6px">${Object.entries(P).filter(([k]) => !calm || k === 'easy').map(([k, b]) => `<div class="lf-row"><span><b>${esc(b.name)}</b><br><span class="muted small">${esc(b.short)}</span></span><span class="data run-num">${k === 'easy' ? esc(b.limit.replace(/^n/, 'N')).replace('than ', 'than <br>') : esc(b.text)}</span></div>`).join('')}</div>
+        ${calm ? '' : `<div class="stack" id="runTimes" style="gap:6px"><b class="small">Estimated finish times</b>${RV.finishTimes(pred, R.test.distM).map(t => `<div class="lf-row"><span>${t.name}</span><span class="data run-num">${t.text}</span></div>`).join('')}
+        <p class="muted small" style="margin:0">Estimates, not a promise. The marathon is a best case.</p></div>`}` : calm ? '' : '<p class="muted small" style="margin:0">Warm up for 10 minutes, then run it all-out on a flat route. Your time sets every pace in your plan.</p>'}
+      ${calm ? `<p class="small" id="runCalm" style="margin:0">${esc(calm)}</p>` : `<div class="grid2"><label class="field">Test<select id="runTestKind">${TESTS.map(([d, l]) => `<option value="${d}" ${R.test?.kind === d ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label class="field" id="runTimeWrap">Time (min:sec)<input id="runTestTime" type="text" inputmode="numeric" placeholder="25:00" value="${R.test && R.test.kind ? runMod.fmtTime(R.test.secs) : ''}"></label><label class="field" id="runDistWrap" hidden>Distance (metres)<input id="runTestDist" type="number" inputmode="numeric" placeholder="2400"></label></div>
+      <button type="button" class="${P || R.plan ? 'ghost' : 'cta'}" id="runTestSave">${P ? 'Update from a new test' : 'Set my paces'}</button>`}`;
+  // With a plan the week comes first and the paces fold away; without one, the test is the first step.
+  const paces = stop ? '' : R.plan ? `<details class="card run-fold" id="runPaces"><summary><b>${P || calm ? 'My paces' : 'Set my paces with one test run'}</b></summary><div class="stack">${pacesBody}</div></details>`
+    : `<div class="card stack"><b>${P || calm ? 'Your paces' : 'Step 1: one test run'}</b>${pacesBody}</div>`;
+  sheet(`<h2 class="display h2" id="rsheetTitle">Running</h2>
+    ${stop ? heldHTML(stop, P) : `${R.plan ? '' : recheckHTML()}${paceCardHTML()}${R.plan ? '' : paces}`}
+    ${R.plan ? `${planHTML(stop)}${paces}${stop ? '' : recheckHTML()}` : stop ? '' : view.pending && !raceBlocked(S, 'run', view.pending.id) ? gaitFirstHTML() : pickerHTML(form, slow)}
+    ${cond && !stop && !calm ? `<div class="card stack"><b>Conditioning for ${esc(A.sportName(S.athlete.sport) || 'your sport')}</b><p class="small" style="margin:0">${esc(cond.test)}</p>
       <div class="row" style="gap:8px"><label class="field" style="flex:1">2 km time (min:sec)<input id="runMasTime" type="text" inputmode="numeric" placeholder="8:30"></label><button type="button" class="ghost" id="runMasSave">Save</button></div>
       ${cond.sessions.map(s2 => `<div class="run-sess"><b>${esc(s2.name)}</b><span class="small">${esc(s2.dose)}</span><span class="muted small">${esc(s2.why)}</span></div>`).join('')}<p class="muted small" style="margin:0">${cond.perWeek} sessions a week. ${esc(cond.note)}</p></div>` : ''}
-    ${stop ? '' : `<div class="btn-row"><button type="button" class="ghost" id="runDrills">Drills and strength</button><button type="button" class="ghost" id="sprintCheck">Sprint form check</button></div>
+    ${stop ? '' : `<div class="btn-row"><button type="button" class="ghost" id="runDrills">Drills and strength</button>${calm ? '' : '<button type="button" class="ghost" id="sprintCheck">Sprint form check</button>'}</div>
     <button type="button" class="ghost full" data-go="gait" id="runGaitGo">Film my running for a technique check</button>`}`);
   if (stop) return;
-  const kind = $('#runTestKind'), sync = () => { const c = +kind.value === 0; $('#runDistWrap').hidden = !c; $('#runTimeWrap').hidden = c; }; kind.onchange = sync; sync();
+  const kind = $('#runTestKind'); if (!kind) return; const sync = () => { const c = +kind.value === 0; $('#runDistWrap').hidden = !c; $('#runTimeWrap').hidden = c; }; kind.onchange = sync; sync();
 }
 
 /* "Update your paces?" from logged runs (js/running.js paceOffer): offered, never applied by itself, with Undo after an
@@ -93,19 +103,22 @@ function loadOfferHTML(wk) { return wk?.load?.note ? `<p class="small" id="runLo
 function logCheckHTML(wk) { return wk?.check?.note ? `<p class="small" id="runLogCheck" style="margin:0"><b>${esc(wk.check.note)}</b></p>` : ''; }
 
 function pickerHTML(f, slow) {
-  const id = f?.id || 'k5', T = runMod.TEMPLATES[id], L = id === 'marathon' ? runMod.MARATHON_LEVELS[f?.level || 'intermediate'] : null, days = L ? L.days : T.days;
+  const calmOnly = racePaused(A.S), id = calmOnly && isRaceRun(f?.id || 'k5') ? 'general' : f?.id || 'k5', T = runMod.TEMPLATES[id], L = id === 'marathon' ? runMod.MARATHON_LEVELS[f?.level || 'intermediate'] : null, days = L ? L.days : T.days;
   const opt = (v, l, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(l)}</option>`;
   return `<div class="card stack" id="runPicker"><b>Step 2: pick a plan</b>
+    ${calmOnly ? `<p class="small" id="runRaceWait" role="status" style="margin:0">${esc(raceWords(A.S))}</p>` : ''}
     ${f?.halfFirst ? `<p class="small" id="runHalfFirst" role="status" style="margin:0"><b>Half marathon first.</b> ${esc(HALF_FIRST_WHY)}</p>` : ''}
-    <label class="field">Goal<select id="runPlanId">${Object.entries(runMod.TEMPLATES).map(([k, t]) => opt(k, t.name, k === id)).join('')}</select></label>
-    ${id === 'marathon' ? `<label class="field">Level<select id="runLevel">${Object.entries(runMod.MARATHON_LEVELS).map(([k, l]) => opt(k, `${l.name}: ${l.entry}`, k === (f?.level || 'intermediate'))).join('')}</select></label>` : ''}
+    ${f?.levelLow ? `<p class="small" id="runLevelLow" role="status" style="margin:0">${esc(ADVANCED_LOW)}</p>` : ''}
+    <label class="field">Goal<select id="runPlanId">${Object.entries(runMod.TEMPLATES).filter(([k]) => !calmOnly || !isRaceRun(k)).map(([k, t]) => opt(k, t.name, k === id)).join('')}</select></label>
+    ${id !== 'marathon' && RV.startLine(id, T) ? `<p class="muted small" id="runStartLine" style="margin:0">${esc(RV.startLine(id, T))}</p>` : ''}
+    ${id === 'marathon' ? `<label class="field">What can you do now?<select id="runLevel">${Object.entries(runMod.MARATHON_LEVELS).map(([k, l]) => opt(k, l.entry, k === (f?.level || 'intermediate'))).join('')}</select></label>` : ''}
     ${id === 'hyrox' ? `<label class="field">Division<select id="runDivision">${Object.entries(runMod.HYROX_DIVISIONS).map(([k, d]) => opt(k, d.name, k === f?.division)).join('')}</select></label>` : ''}
     ${id === 'sprint' ? `<label class="field">Sport<select id="runSport">${Object.entries(runMod.SPRINT_SPORTS).map(([k, s]) => opt(k, s.name, k === (f?.sport || A.S.athlete?.sport))).join('')}</select></label>` : ''}
     <div class="grid2"><label class="field">${id === 'sprint' ? 'Speed days a week' : 'Days a week'}<select id="runPlanDays">${[...days].sort().map(d => opt(d, d, d === (f?.days || days[0]))).join('')}</select></label>
     ${id === 'sprint' ? '' : `<label class="field">Longest run in the last month (km)<input id="runLongest" type="number" inputmode="decimal" step="0.5" value="${esc(f?.longest ?? (runLongest30() || ''))}" placeholder="0 if none"></label>`}</div>
     ${id === 'sprint' ? '' : `<label class="field">Usual km a week<input id="runWeekly" type="number" inputmode="decimal" value="${esc(f?.weekly ?? (runWeekly() || ''))}" placeholder="0 if none"></label>`}
-    <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input id="runInjured" type="checkbox" ${RUN().injured ? 'checked' : ''}> I had a running injury in the last 12 months</label>
-    ${slow.on ? `<p class="small" style="margin:0">You'll get the gentler version (longer, smaller steps) because ${esc(slow.why.join(' and '))}.</p>${waistOffer(S)}` : ''}
+    <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input id="runInjured" type="checkbox" style="width:22px;min-height:22px;flex:none;margin:0" ${RUN().injured ? 'checked' : ''}> I had a running injury in the last 12 months</label>
+    ${slow.on ? `<p class="small" style="margin:0">You'll get the gentler version (longer, smaller steps) because ${esc(slow.why.join(' and '))}.</p>${waistOffer(A.S)}` : ''}
     <button type="button" class="cta" id="runPlanStart">Start this plan</button></div>`;
 }
 
@@ -134,6 +147,8 @@ function todayGuardHTML(S, t = todayOffer(S)) {
   const pair = p => `<div class="run-offer-pair"><span class="small muted">Planned</span><span class="small">${esc(p.before.title)}${p.before.size ? ` · ${esc(p.before.size)}` : ''}</span><span class="small muted">${t.state === 'ask' ? 'Offered' : t.state === 'kept' ? 'Not used' : 'Today'}</span><span class="small"><b>${esc(p.after.title)}</b></span></div><span class="small">${esc(p.after.detail)}</span>`;
   const buttons = t.state === 'ask' ? `<div class="btn-row"><button type="button" class="ghost" data-runoffer="keep">${esc(o.keep)}</button><button type="button" class="cta" data-runoffer="accept">${esc(o.accept)}</button></div>`
     : t.state === 'accepted' || t.state === 'kept' ? `<button type="button" class="linkbtn" data-runoffer="undo">${t.state === 'accepted' ? 'Undo: back to my plan' : 'Show the offer again'}</button>` : '';
+  // Already eased, and nothing to answer: the card's title says the run, so one line says why (29 Dec 2026, looked at on the phone).
+  if (t.state === 'auto' && (o.reason === 'guard' || o.reason === 'lighter')) return `<div id="runGuard" class="stack" style="gap:4px" data-tone="${tone}" data-state="auto" data-reason="${esc(o.reason)}">${[o.why, ...o.notes].map(l => `<span class="small">${esc(l)}</span>`).join('')}</div>`;
   return `<div class="run-sess" id="runGuard" data-tone="${tone}" data-state="${t.state}" data-reason="${esc(o.reason)}"><b class="small">${esc(t.state === 'kept' ? 'Keeping your plan today' : t.state === 'accepted' ? 'Changed for today, as you chose' : o.head)}</b><span class="small">${esc(o.why)}</span>
     ${t.state === 'kept' ? '' : o.pairs.map(pair).join('')}${buttons}${o.notes.map(l => `<span class="small muted">${esc(l)}</span>`).join('')}</div>`;
 }
@@ -145,38 +160,104 @@ function realignCard(S, R) {
   const d = new Date(+R.plan?.startedAt || now), start = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   return realignHtml(S, realignNow(S, today, { planned, planStart: start, ask: askUnwell, held: inviteHeld(S, guardNow()) }), 'run');
 }
-function planHTML() {
-  const S = A.S, R = RUN(), wk = runMod.runningWeek(S, view.week || undefined); if (!wk) return '';
-  const cur = runMod.weekNumber(R, runMod.planFor(S)), add = R.addons || [];
-  const guards = guardNow().guards, banned = !!runBan(guards); // a "no running" limit covers every week shown, not only today
-  if (modeOn(S, offerDay())) { // the member's own answer, before any hold or limit is laid over it; it only takes away
-    for (const d of wk.days) d.items = realignItems(d.items, S, d.key, offerDay()).map(it => (it.realign === 'rest' ? { ...it, wasRun: true, ban: true } : it));
-    wk.km = Math.round(wk.days.reduce((a, d) => a + d.items.reduce((b, x) => b + (x.kind === 'run' ? x.km || 0 : 0), 0), 0) * 10) / 10;
-    wk.check = runMod.logCheck(S, wk); wk.load = null;
-  }
-  if (banned) { for (const d of wk.days) d.items = banRuns(d.items, guards).map(it => (it.changed ? { ...it, wasRun: true, ban: true } : it)); wk.km = 0; wk.check = wk.load = null; }
-  // Today's run is drawn as it now stands: changed at once (a hold, a swap, a condition), or after her own "accept".
-  const tOffer = todayOffer(S), tKey = offerDay(), changedBy = new Map(tOffer.items.filter(x => x.changed).map(x => [x.key, x]));
-  if (wk.week === cur && !banned && tOffer.offer?.hold) for (const d of wk.days) if (d.key === tKey) d.items = d.items.map(it => (it.kind === 'run' ? { ...it, detail: 'Not today. See the note above.', target: null, warmup: null, gap: '' } : it));
-  if (wk.week === cur && !banned && changedBy.size) for (const d of wk.days) if (d.key === tKey) d.items = d.items.map(it => (changedBy.has(it.key) ? { ...it, ...changedBy.get(it.key), target: null, warmup: null, done: it.done, wasRun: true } : it));
-  const day = d => d.items.length ? `<div class="run-day"><span class="eyebrow">${WD[d.weekday]} ${new Date(d.at).getDate()}</span>${d.items.map(it => it.kind === 'run' || it.wasRun
-    ? `<div class="run-sess ${it.done ? 'done' : ''}"${it.changed ? ' data-changed="1"' : ''}><div class="row"><b>${esc(it.title)}${it.changed && !it.ban ? ' <span class="pill">today only</span>' : ''}</b>${it.ban && it.kind === 'rest' && !it.done ? '' : `<button type="button" class="${it.done ? 'linkbtn' : 'ghost'}" data-rundone="${it.key}" data-km="${it.km || ''}" aria-label="${it.done ? 'Mark not done' : 'Mark done'}: ${esc(it.title)}">${it.done ? 'Done ✓' : 'Done'}</button>`}</div>
-        <span class="small">${esc(it.detail)}</span>${it.gap && !it.changed ? `<span class="small" data-rungap="1">${esc(it.gap)}</span>` : ''}${it.target ? `<span class="muted small">Target: ${esc([it.target.pace, it.target.effort, it.target.hr].filter(Boolean).join(' · '))}</span>` : ''}
-        ${it.warmup ? `<details><summary class="small">Warm-up (${it.warmup.mins} min)</summary><ol class="small lf-todo">${it.warmup.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol></details>` : ''}</div>`
-    : `<div class="run-sess ${it.done ? 'done' : ''}"><div class="row"><b>${esc(it.title)}</b><button type="button" class="${it.done ? 'linkbtn' : 'ghost'}" data-rundone="${it.key}" data-km="0" aria-label="${it.done ? 'Mark not done' : 'Mark done'}: runner strength">${it.done ? 'Done ✓' : 'Done'}</button></div>
-        <ul class="small lf-todo">${it.items.map(x => `<li>${esc(x.name)}: ${esc(x.dose)}${x.added ? ' <span class="pill">from your check</span>' : ''}</li>`).join('')}</ul></div>`).join('')}</div>` : '';
-  const notes = runMod.planFor(S).notes;
-  return `<div class="card stack" id="runPlanCard"><b>${esc(wk.name)}</b>
-    <div class="row"><button type="button" class="linkbtn" data-runweek="${wk.week - 1}" ${wk.week <= 1 ? 'disabled' : ''} aria-label="Previous week">‹</button>
-      <p class="muted small" style="margin:0">Week ${wk.week} of ${wk.of}${wk.week === cur ? ' (this week)' : ''}${wk.kind !== 'build' ? ` · ${wk.kind}` : ''}${wk.km ? ` · about ${wk.km} km` : ''}</p>
+/** What the member's answers, limits and today's change make of a plan week, on every day. One place, so the bars, today,
+ *  the next runs and the week can never disagree. c: { guards, banned, offer } read once for the whole sheet. */
+function shownWeek(S, n, c) {
+  const wk = runMod.runningWeek(S, n), today = offerDay(); if (!wk) return null;
+  let changed = false; // the member's own answer first; it only takes away
+  for (const d of wk.days) { if (!dayMode(S, d.key, today)) continue; changed = true; d.items = realignItems(d.items, S, d.key, today).map(it => (it.realign === 'rest' ? { ...it, wasRun: true, ban: true } : it)); }
+  if (changed) { wk.km = Math.round(wk.days.reduce((a, d) => a + d.items.reduce((b, x) => b + (x.kind === 'run' ? x.km || 0 : 0), 0), 0) * 10) / 10; wk.check = runMod.logCheck(S, wk); wk.load = null; }
+  if (c.banned) { for (const d of wk.days) d.items = banRuns(d.items, c.guards).map(it => (it.changed ? { ...it, wasRun: true, ban: true } : it)); wk.km = 0; wk.check = wk.load = null; return wk; }
+  for (const d of wk.days) if (d.key > today) d.items = easyRuns(d.items, c.guards); // a condition that keeps running easy covers the whole plan; today's card says why
+  // Today's run as it now stands: changed at once (a hold, a swap, a condition), or after her own "accept".
+  const by = new Map(c.offer.items.filter(x => x.changed).map(x => [x.key, x])), d = wk.days.find(x => x.key === today); if (!d) return wk;
+  if (c.offer.offer?.hold) d.items = d.items.map(it => (it.kind === 'run' ? { ...it, held: true, detail: 'Not today. See the note above.', target: null, warmup: null, blocks: null, gap: '' } : it));
+  else if (by.size) d.items = d.items.map(it => (by.has(it.key) ? { ...it, ...by.get(it.key), target: null, warmup: null, done: it.done, wasRun: true } : it));
+  return wk;
+}
+const dot = x => `<i class="run-dot" data-rk="${RV.kindOf(x)}" aria-hidden="true"></i>`;
+/** A run's steps as coloured blocks. Each block says its own name, so the colour is never the only sign. */
+function blocksHTML(x) {
+  const st = RV.stepsOf(x); if (!st.length) return '';
+  const one = b => `<span class="run-blk" data-rk="${b.k}"><b>${RV.STEP[b.k]}</b> ${esc(b.text)}</span>`;
+  return `<ol class="run-steps" aria-label="Steps">${st.map(b => `<li>${b.parts ? `<span class="run-rep">${esc(b.n)} ×</span><span class="run-set">${b.parts.map(one).join('')}</span>` : one(b)}</li>`).join('')}</ol>`;
+}
+const paceLine = x => (x.target?.pace && !x.changed ? `<span class="small run-pace">${esc(x.target.pace.replace(/^n/, 'N'))}</span>` : '');
+
+/** The whole plan as one picture: a bar a week, tapped to open it. */
+function barsHTML(weeks, shown, cur) {
+  const B = RV.planBars(weeks); if (!B.weeks.some(w => w.total)) return '';
+  return `<div class="run-plan${B.weeks.length > 14 ? ' many' : ''}" id="runPlanBars" role="group" aria-label="Your plan, week by week">${B.weeks.map(w => `<button type="button" class="run-wk${w.n === shown ? ' on' : ''}${w.easier ? ' easier' : ''}" data-runweek="${w.n}"${w.n === shown ? ' aria-current="true"' : ''} aria-label="Week ${w.n}${w.n === cur ? ', this week' : ''}: ${w.total ? `${w.total} ${B.unit}` : 'no runs'}${w.easier ? ', easier week' : ''}">
+      <span class="run-col"><span class="run-bar" style="height:${w.total ? Math.max(6, w.pct) : 0}%">${[...w.parts].reverse().map(p => `<i data-rk="${p.k}" style="flex-grow:${p.v}"></i>`).join('')}</span></span><span class="run-n">${w.n === cur ? `<b>${w.n}</b>` : w.n}</span></button>`).join('')}</div>
+    <div class="run-key small muted">${B.kinds.map(([k, l]) => `<span><i class="run-dot" data-rk="${k}" aria-hidden="true"></i>${l}</span>`).join('')}${B.weeks.some(w => w.easier) ? '<span><i class="run-dot easier" aria-hidden="true"></i>Easier week</span>' : ''}</div>`;
+}
+/** Can the phone record this run? Station work and sprints are ticked off instead. */
+const canRecord = x => x.kind === 'run' && (x.km > 0 || x.type === 'runwalk' || x.mins > 0) && !['stations', 'simulation', 'compromised', 'acceleration', 'maxVelocity', 'speedEndurance', 'footwork', 'tempo'].includes(x.type);
+const recordedToday = S => (S.sessions || []).some(x => x.runId && !x.runKey && !x.deleted && x.at >= new Date().setHours(0, 0, 0, 0));
+const doneBtn = (it, cls) => `<button type="button" class="${cls}" data-rundone="${it.key}" data-km="${it.km || ''}" aria-label="Mark done: ${esc(it.title)}">Done</button>`;
+/** Today: one run, its steps and one button. A change or a hold for today is said here, open. */
+function todayHTML(S, day, c, state, stop) {
+  const guard = todayGuardHTML(S, c.offer);
+  const head = t => `<span class="eyebrow">Today</span>${t}`;
+  if (stop && !day?.items.some(x => x.done && (x.kind === 'run' || x.wasRun))) return ''; // the card at the top of the page already says there is no run and why
+  if (state === 'after') return `<div class="card stack" id="runToday">${head('<b class="run-title">Plan finished</b>')}${guard}</div>`;
+  const it = day?.items.find(x => x.kind === 'run' || x.wasRun);
+  if (!it || (it.kind === 'rest' && !it.done)) return `<div class="card stack" id="runToday">${head('<b class="run-title">No run today</b>')}${guard}</div>`;
+  const waits = stop || c.offer.state === 'ask' || it.held; // on hold (said at the top), her answer first, or no run at all: no button to start
+  const act = it.done ? '<span class="run-ok" role="status">Done ✓</span>' : waits ? '' : canRecord(it) && !recordedToday(S) ? '<button type="button" class="cta full" id="runGo">Start run</button>' : doneBtn(it, 'cta full');
+  return `<div class="card stack" id="runToday" data-rk="${RV.kindOf(it)}">${head(`<b class="run-title">${dot(it)}${esc(it.title)}</b>`)}${guard}${it.done || stop || it.held || it.changed ? '' : `${paceLine(it)}${blocksHTML(it)}`}${act}</div>`;
+}
+function nextHTML(weeks) {
+  const next = RV.nextRuns(weeks.flatMap(w => w.days), offerDay()); if (!next.length) return '';
+  return `<div class="card" id="runNext"><span class="eyebrow">Next</span>${next.map(({ day, x }) => `<button type="button" class="run-row" data-runweek="${x.key.split('-')[0]}" data-runsee="${x.key}"><span class="muted small">${WD[day.weekday]} ${new Date(day.at).getDate()}</span><span>${dot(x)}${esc(x.title)}</span><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>`;
+}
+/** Where a run can move to: only the days that keep every rule (js/running.js moveOptions). */
+function movesFor(S, key) {
+  const today = offerDay(), from = runMod.runningWeek(S, +String(key).split('-')[0])?.days.find(d => d.items.some(x => x.key === key))?.key;
+  return from ? runMod.moveOptions(S, key).filter(o => !o.why && moveFits(S, from, o.key, today)) : [];
+}
+function moveHTML(S, it) {
+  const to = movesFor(S, it.key);
+  return `<div class="stack run-move" role="group" aria-label="Move ${esc(it.title)}" style="gap:8px">${to.length ? `<div class="run-days">${to.map(o => `<button type="button" class="mchip" data-runto="${o.key}" data-key="${it.key}">${WD[o.weekday]} ${new Date(o.at).getDate()}</button>`).join('')}</div>` : '<span class="small">No other day this week keeps your easy days between hard runs.</span>'}<button type="button" class="linkbtn" data-runmove="">Cancel</button></div>`;
+}
+/** The plan's notes: anything about pain, heat, rest days or a short start stays open; the rest folds away. */
+const SAFETY_NOTE = /\bpain\b|heat|safer|short for|never two days|48 hours|kept under|keeps your running under/i;
+function notesHTML(notes) {
+  const li = l => `<ul class="small lf-todo">${l.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`, open = notes.filter(n => SAFETY_NOTE.test(n)), rest = notes.filter(n => !SAFETY_NOTE.test(n));
+  return `${open.length ? li(open) : ''}${rest.length ? `<details class="run-fold"><summary class="small"><b>About this plan</b></summary>${li(rest)}</details>` : ''}`;
+}
+function planHTML(stop = '') {
+  const S = A.S, R = RUN(), pl = runMod.planFor(S); if (!pl) return '';
+  const guards = guardNow().guards, c = { guards, banned: !!runBan(guards), offer: todayOffer(S) }; // a "no running" limit covers every week shown, not only today
+  const cur = runMod.weekNumber(R, pl), state = RV.planState(R.plan.startedAt, pl.weeks.length, Date.now());
+  const weeks = pl.weeks.map((_, i) => shownWeek(S, i + 1, c)), wk = weeks[Math.min(weeks.length, Math.max(1, view.week || cur)) - 1], add = R.addons || [], today = offerDay();
+  const mayMove = (d, it) => !stop && !c.banned && it.kind === 'run' && !it.done && !it.changed && !it.held && d.key >= today;
+  const run = (d, it) => {
+    const more = [it.detail && !it.changed && !it.realign && !it.held ? `<p class="small">${esc(it.detail)}</p>` : '', it.target && !it.changed ? `<p class="muted small">Target: ${esc([it.target.pace, it.target.effort, it.target.hr].filter(Boolean).join(' · '))}</p>` : '', it.warmup ? `<ol class="small lf-todo">${it.warmup.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''].join('');
+    return `<div class="run-sess ${it.done ? 'done' : ''}" data-key="${it.key}"${it.changed ? ' data-changed="1"' : ''}><div class="row"><b>${dot(it)}${esc(it.title)}${it.changed && it.changed !== 'guard' && !it.ban ? ' <span class="pill" style="white-space:nowrap">today only</span>' : ''}</b>${it.ban && it.kind === 'rest' && !it.done ? '' : it.done ? `<button type="button" class="linkbtn" data-rundone="${it.key}" data-km="${it.km || ''}" aria-label="Mark not done: ${esc(it.title)}">Done ✓</button>` : d.key > today ? '' : doneBtn(it, 'ghost')}</div>
+        ${(it.changed && it.changed !== 'guard') || it.realign || it.held ? `<span class="small">${esc(it.detail)}</span>` : ''}${it.held ? '' : blocksHTML(it)}${it.gap && !it.changed ? `<span class="small" data-rungap="1">${esc(it.gap)}</span>` : ''}
+        ${view.moving === it.key && mayMove(d, it) ? moveHTML(S, it) : ''}
+        ${more || mayMove(d, it) ? `<div class="run-foot">${more ? `<details><summary class="small">${it.warmup ? `Warm-up (${it.warmup.mins} min) and pace` : 'Pace'}</summary>${more}</details>` : '<span></span>'}${mayMove(d, it) && view.moving !== it.key ? `<button type="button" class="linkbtn" data-runmove="${it.key}" aria-label="Move ${esc(it.title)} to another day">Move</button>` : ''}</div>` : ''}</div>`;
+  };
+  const day = d => d.items.length ? `<div class="run-day${d.key === today ? ' today' : ''}"><span class="eyebrow">${WD[d.weekday]} ${new Date(d.at).getDate()}${d.key === today ? ' · today' : ''}</span>${d.items.map(it => it.kind === 'run' || it.wasRun ? run(d, it)
+    : `<div class="run-sess ${it.done ? 'done' : ''}"><div class="row"><b>${esc(it.title)}</b>${d.key > today && !it.done ? '' : `<button type="button" class="${it.done ? 'linkbtn' : 'ghost'}" data-rundone="${it.key}" data-km="0" aria-label="${it.done ? 'Mark not done' : 'Mark done'}: runner strength">${it.done ? 'Done ✓' : 'Done'}</button>`}</div>
+        <details><summary class="small">Exercises</summary><ul class="small lf-todo">${it.items.map(x => `<li>${esc(x.name)}: ${esc(x.dose)}${x.added ? ' <span class="pill">from your check</span>' : ''}</li>`).join('')}</ul></details></div>`).join('')}</div>` : '';
+  const race = R.test && RV.finishTimes(runMod.predict(R.test.distM, R.test.secs, { weeklyKm: runWeekly() || null }), R.test.distM).find(t => t.id === pl.template);
+  return `${state === 'before' ? '' : todayHTML(S, state === 'on' ? weeks[cur - 1].days.find(d => d.key === today) : null, c, state, stop)}
+    ${stop || c.banned ? '' : nextHTML(weeks)}
+    <div class="card stack" id="runPlanCard"><b>${esc(wk.name)}</b>
+    ${c.banned ? `<p class="small" id="runBanned" style="margin:0"><b>No running for now.</b> ${esc(runBan(guards).line)}</p>` : ''}
+    ${race && !stop && !allOutStop(guardNow()) ? `<p class="small" id="runEstimate" style="margin:0">Estimated ${esc(race.name.toLowerCase())} time today: <b style="white-space:nowrap">${race.text}</b></p>` : ''}
+    ${barsHTML(weeks, wk.week, state === 'on' ? cur : 0)}
+    <div class="row run-nav"><button type="button" class="linkbtn" data-runweek="${wk.week - 1}" ${wk.week <= 1 ? 'disabled' : ''} aria-label="Previous week">‹</button>
+      <p class="small" style="margin:0">Week ${wk.week} of ${wk.of}${wk.week === cur && state === 'on' ? ' (this week)' : ''}${wk.kind !== 'build' ? ` · ${wk.kind}` : ''}${wk.km ? ` · <b style="white-space:nowrap">about ${wk.km} km</b>` : ''}</p>
       <button type="button" class="linkbtn" data-runweek="${wk.week + 1}" ${wk.week >= wk.of ? 'disabled' : ''} aria-label="Next week">›</button></div>
-    ${wk.week === cur && (tOffer.offer || !banned) ? todayGuardHTML(S, tOffer) : banned ? `<p class="small" id="runBanned" style="margin:0"><b>No running for now.</b> ${esc(runBan(guards).line)}</p>` : ''}
-    ${wk.week === cur ? realignCard(S, R) : ''}
+    ${state === 'after' ? '' : realignCard(S, R)}
     ${logCheckHTML(wk)}
     ${loadOfferHTML(wk)}
     <div class="stack" style="gap:8px">${wk.days.map(day).join('')}</div>
     ${add.length ? `<div class="stack" id="runAddons"><b class="small">Added from your checks</b>${add.map(a => `<div class="run-sess"><span class="small">${esc(a.because)}</span><span class="muted small">${esc(addonText(a))}</span><button type="button" class="linkbtn" data-runremove="${esc(a.id)}">Remove</button></div>`).join('')}</div>` : ''}
-    <ul class="small lf-todo">${notes.slice(0, 5).map(n => `<li>${esc(n)}</li>`).join('')}</ul>${R.plan?.id === 'hyrox' && A.rehearsal ? '<button type="button" class="ghost full" id="runRehearsal">Race rehearsal</button>' : ''}<button type="button" class="linkbtn" id="runPlanStop">Stop this plan</button></div>`;
+    ${notesHTML(pl.notes)}${R.plan?.id === 'hyrox' && A.rehearsal ? '<button type="button" class="ghost full" id="runRehearsal">Race rehearsal</button>' : ''}<button type="button" class="linkbtn" id="runPlanStop">Stop this plan</button></div>`;
 }
 
 /* ---------- 4-week re-check ---------- */
@@ -209,7 +290,7 @@ export function afterGait(r, demo, box) {
 let lastAdds = [];
 const addonText = a => { const l = GP.addonLines(a); return [...l.drills, ...l.strength].map(x => `${x.name}: ${x.dose}`).join(' · '); };
 function addonsCard(adds, R, demo) {
-  const pending = R.plan ? null : view.pending || R.pendingPlan;
+  const wait = view.pending || R.pendingPlan, pending = R.plan || raceBlocked(A.S, 'run', wait?.id) ? null : wait;
   if (!adds.length) return pending ? `<div class="card stack" id="runAddCard"><b>Nothing to add from this check</b><p class="small" style="margin:0">Your plan uses the standard warm-up drills.</p><button type="button" class="cta" id="runBuildPending">Build my plan</button></div>` : '';
   return `<div class="card stack" id="runAddCard"><span class="eyebrow">For your plan</span><b>Drills and strength that match this check</b>
     ${adds.map(a => `<label class="field" style="flex-direction:row;align-items:flex-start;gap:8px"><input type="checkbox" data-runadd="${esc(a.id)}" checked><span><span class="small">${esc(a.because)}</span><br><span class="muted small">${esc(addonText(a))}</span></span></label>`).join('')}
@@ -220,7 +301,7 @@ function addonsCard(adds, R, demo) {
 
 /* ---------- Sprint form check ---------- */
 function sprintSheet() {
-  A.openSheet(`<h2 class="display h2" id="rsheetTitle">Sprint form check</h2>
+  sheet(`<h2 class="display h2" id="rsheetTitle">Sprint form check</h2>
     <p class="small" style="margin:0">Film one sprint side-on. The app measures ground contact, flight, step length and rate, your body angle in the first steps and at speed, how high the front knee comes through, and where your foot lands.</p>
     <div class="card stack"><b>How to film it</b><ol class="small lf-todo">${FILMING.map(t => `<li>${esc(t)}</li>`).join('')}</ol></div>
     <label class="field">What are you filming?<select id="sprintPhase"><option value="auto">Let the app decide</option><option value="accel">My start (first 10 m)</option><option value="maxv">Top speed (flying)</option></select></label>
@@ -235,7 +316,7 @@ export function afterSprint(frames, q, { demo = false, box } = {}) {
   // The demo animation loops across the screen; analyse a clean synthetic run at 120 fps instead.
   if (demo) frames = Array.from({ length: 144 }, (_, i) => ({ t: i * 1000 / 120, px: simulateSprinter(i / 120, sprintPhase === 'accel' ? { lean: 35, thighPeak: 55 } : {}) }));
   const r = analyseSprint(frames, { phase: sprintPhase, heightM: (+A.S.profile?.heightCm || 0) / 100 || null });
-  if (!r.ok) { box.innerHTML = `<div class="card"><b>No result yet</b><p class="muted small" style="margin:6px 0 0">${esc(r.reason)}</p></div>`; return r; }
+  if (!r.ok) { box.innerHTML = `<div id="sprintPage" class="card"><b>No result yet</b><p class="muted small" style="margin:6px 0 0">${esc(r.reason)}</p></div>`; return r; }
   if (!demo) { (A.S.sprints ||= []).push({ at: Date.now(), phase: r.phase, fps: r.fps, metrics: r.metrics, findings: r.findings.filter(f => !f.ok).map(f => f.title), quality: q?.score ?? null }); A.persist(); }
   box.innerHTML = sprintHTML(r, demo);
   return r;
@@ -247,18 +328,18 @@ export function sprintHTML(r, demo = false) {
     ...(m.speed ? [['Speed in the zone', `about ${m.speed} m/s`]] : []), ['Trunk angle, first steps', `about ${m.trunkEarly}° forward`], ['Trunk angle, later steps', `about ${m.trunkLate}° forward`],
     ['Front thigh at toe-off', `about ${m.thighAtToeOff}° in front of vertical`], ['Knee fold in swing', `about ${m.heelFold}°`], ['Foot landing', m.footAhead > 0.05 ? `about ${Math.round(m.footAhead * 100)}% of a leg length ahead of the hips` : 'close to under the hips']];
   const adds = GP.addonsFor(r, 'sprint'); lastAdds = adds;
-  return `<div class="card stack" id="sprintResult"><span class="eyebrow">${r.phase === 'accel' ? 'Acceleration' : 'Top speed'} · ${r.steps.length} steps seen${demo ? ' · demo' : ''}</span><b>Your sprint</b>
+  return `<div id="sprintPage" style="display:contents"><div class="card stack" id="sprintResult"><span class="eyebrow">${r.phase === 'accel' ? 'Acceleration' : 'Top speed'} · ${r.steps.length} steps seen${demo ? ' · demo' : ''}</span><b>Your sprint</b>
     <div class="stack" style="gap:4px">${rows.map(([k, v]) => `<div class="lf-row"><span>${esc(k)}</span><span class="data">${esc(v)}</span></div>`).join('')}</div>
     <p class="muted small" style="margin:0">${esc(P.text)}</p></div>
     ${r.findings.map(f => `<div class="card stack"><b>${esc(f.title)}</b><p class="small" style="margin:0">${esc(f.why)}</p>${f.fix?.length ? `<p class="small" style="margin:0"><b>Try:</b> ${esc(f.fix.join(', '))}</p>` : ''}</div>`).join('')}
-    ${addonsCard(adds, RUN(), demo)}`;
+    ${addonsCard(adds, RUN(), demo)}</div>`;
 }
 
 /* ---------- Drills library ---------- */
 function drillsSheet() {
   const card = d => `<details class="card"><summary><b>${esc(d.name)}</b></summary>
     <p class="small">${esc(d.purpose)}</p>${d.how ? `<ol class="small lf-todo">${d.how.map(h => `<li>${esc(h)}</li>`).join('')}</ol>` : ''}<p class="small"><b>Dose:</b> ${esc(d.dose)}</p><p class="muted small" style="margin:0">${esc(d.why)}</p></details>`;
-  A.openSheet(`<h2 class="display h2" id="rsheetTitle">Drills and strength for runners</h2>
+  sheet(`<h2 class="display h2" id="rsheetTitle">Drills and strength for runners</h2>
     <p class="muted small" style="margin:0">Drills rehearse movement; they are coaching practice more than proven fixes. Strength work does more of the heavy lifting for runners.</p>
     <h3 class="small eyebrow">Drills</h3>${DRILLS.map(card).join('')}
     <h3 class="small eyebrow">Strength</h3>${STRENGTH.map(card).join('')}
@@ -292,6 +373,18 @@ export function runDone(S, key, { km = 0, prescribedKm = 0, source = 'prescribed
   }
   return R.done[key];
 }
+/** Delete a recorded run and everything it added (29 Dec 2026: only the run itself went, so its training still counted): its
+ *  session, its load, and the tick on a plan session linked to it. A session from before runs carried an id is matched by
+ *  the run's exact time. Other runs, lifting and ticks made by hand stay. */
+export function runDelete(S, id) {
+  const r = id != null && (S.runs || []).find(x => x.id === id); if (!r) return false;
+  for (const [key, d] of Object.entries(S.run?.done || {})) if (d && typeof d === 'object' && d.linked && d.runId === id) runUndo(S, key);
+  if (S.run?.log) S.run.log = S.run.log.filter(l => l?.eventId !== id); // linked in a plan that has been replaced since
+  S.runs = S.runs.filter(x => x !== r);
+  S.sessions = (S.sessions || []).filter(s => !(s.runId === id || (s.runId == null && s.ex === 'run' && s.kind === 'run' && !s.runKey && s.at === r.at)));
+  const i = (S.loads || []).findIndex(l => l?.kind === 'run' && l.at === r.at); if (i >= 0) S.loads.splice(i, 1);
+  return true;
+}
 /** Undo a plan run: removes its done mark, its log row and its session entry. An entry from before 19 Dec 2026 (no
  *  event id) is matched by its plan key in the log and the closest run session within a minute of it. */
 export function runUndo(S, key) {
@@ -324,7 +417,7 @@ export function runUndo(S, key) {
 function runDoneSheet(key, km) {
   const S = A.S, today = new Date(); today.setHours(0, 0, 0, 0);
   const recorded = (S.sessions || []).filter(s => s.runId && !s.runKey && s.at >= today.getTime() && !s.deleted).slice(-2);
-  A.openSheet(`<h2 class="display h2" id="rsheetTitle">How far did you run?</h2>
+  sheet(`<h2 class="display h2" id="rsheetTitle">How far did you run?</h2>
     <p class="small" style="margin:0">Planned: ${esc(km)} km.</p>
     ${recorded.map(r => `<button type="button" class="cta" data-runlink="${esc(r.runId)}" data-key="${esc(key)}" data-km="${esc(km)}">Use the run I recorded: ${esc(r.km)} km</button>`).join('')}
     <button type="button" class="cta" id="runDoneAsPlanned" data-key="${esc(key)}" data-km="${esc(km)}">I ran ${esc(km)} km</button>
@@ -337,8 +430,9 @@ function runDoneSheet(key, km) {
 /* ---------- Clicks ---------- */
 function startPlan(p, addIds = []) {
   const R = RUN();
+  if (raceBlocked(A.S, 'run', p.id)) { delete R.pendingPlan; view.pending = null; A.persist(); A.toast(raceWords(A.S)); return false; }
   if (addIds.length && lastAdds.length) GP.applyAddons(R, lastAdds, addIds, { gaitAt: lastRunGait()?.at || Date.now() });
-  R.plan = { ...p, startedAt: Date.now() }; R.done = {}; view = { week: null, pending: null }; A.persist();
+  R.plan = { ...p, startedAt: Date.now() }; R.done = {}; view = { week: null, pending: null, moving: null }; A.persist(); return true;
 }
 function onClick(e) {
   const S = A.S, R = RUN(), t = e.target, id = t.id;
@@ -356,7 +450,9 @@ function onClick(e) {
   if (id === 'runPaceUndo' && R.test?.prev) { R.test = R.test.prev; A.persist(); renderRun(); return A.toast('Back to your earlier paces.'); }
   if (id === 'runPlanStart') {
     const f = readForm(); R.injured = $('#runInjured').checked;
+    if (raceBlocked(S, 'run', f.id)) return renderRun({ ...f, id: 'general', days: null });
     if (halfFirst(f.id, { weeklyKm: +f.weekly || 0, longest30Km: +f.longest || 0, days: f.days })) return renderRun({ ...f, id: 'half', days: null, halfFirst: true }); // 29 Dec 2026: half first; they tap Start again
+    if (f.id === 'marathon' && marathonLevel(f.level, { weeklyKm: +f.weekly || 0, days: f.days }) !== f.level) return renderRun({ ...f, level: 'intermediate', days: null, levelLow: true }); // offered, never started by itself
     const slow = runMod.slowerTrack({ injuredLastYear: R.injured, jointLoad: jointLoad(), age: +S.profile?.age || null, novice: !R.test && !R.log.length });
     const p = { id: f.id, days: f.days, level: f.id === 'marathon' ? f.level : undefined, division: f.id === 'hyrox' ? f.division : undefined, sport: f.id === 'sprint' ? f.sport : undefined,
       longestKm: +f.longest || 0, weeklyKm: +f.weekly || 0, slower: slow.on };
@@ -373,12 +469,21 @@ function onClick(e) {
   if (id === 'runAddConfirm' || id === 'runBuildPending') {
     const ids = id === 'runAddConfirm' ? [...document.querySelectorAll('[data-runadd]')].filter(x => x.checked).map(x => x.dataset.runadd) : [];
     const p = view.pending || R.pendingPlan;
-    if (p) { delete R.pendingPlan; startPlan(p, ids); A.toast(ids.length ? 'Plan built with your added drills.' : 'Plan built.'); return renderRun(); }
+    if (p) { delete R.pendingPlan; if (startPlan(p, ids)) A.toast(ids.length ? 'Plan built with your added drills.' : 'Plan built.'); return renderRun(); }
     if (ids.length) { GP.applyAddons(R, lastAdds, ids, { gaitAt: lastRunGait()?.at || Date.now() }); A.persist(); A.toast(R.plan ? 'Added to your plan. You can remove them in Running.' : 'Saved. They will be added when you start a plan.'); t.disabled = true; t.textContent = 'Added ✓'; }
     return;
   }
   const rm = t.closest?.('[data-runremove]'); if (rm) { GP.removeAddon(R, rm.dataset.runremove); A.persist(); A.toast('Removed from your plan.'); return renderRun(); }
-  const wk = t.closest?.('[data-runweek]'); if (wk && !wk.disabled) { view.week = +wk.dataset.runweek; return renderRun(); }
+  const wk = t.closest?.('[data-runweek]'); if (wk && !wk.disabled) { view.week = +wk.dataset.runweek; view.moving = null; redraw(); if (wk.dataset.runsee) document.querySelector(`#runPlanCard [data-key="${wk.dataset.runsee}"]`)?.scrollIntoView?.({ block: 'center' }); return; }
+  if (id === 'runGo') { // read again at the tap: a check-in or a result may have changed today's run since this was drawn
+    const o = todayOffer(S).offer, was = document.querySelector('#runGuard')?.dataset.reason || ''; if ((o?.reason || '') !== was) { redraw(); return A.toast('Today\'s run has changed. Have a look first.'); }
+    A.closeSheet(); return A.recordRun(); }
+  const mv = t.closest?.('[data-runmove]'); if (mv) { view.moving = mv.dataset.runmove || null; return redraw(); }
+  const to = t.closest?.('[data-runto]');
+  if (to) { // checked again at the tap: a hold, a limit or a rest may have come since
+    view.moving = null; const day = to.dataset.runto, ok = !runStop(guardNow()) && movesFor(S, to.dataset.key).some(o => o.key === day) && runMod.moveRun(S, to.dataset.key, day);
+    if (ok) { A.persist(); try { A.renderToday(); } catch {} } redraw(); return A.toast(ok ? `Moved to ${WD[new Date(`${day}T12:00`).getDay()]}.` : 'That day no longer fits. Nothing moved.');
+  }
   if (id === 'runRehearsal') { A.closeSheet(); return A.rehearsal(); }
   if (id === 'runPlanStop') { R.plan = null; R.done = {}; view.week = null; A.persist(); return renderRun(); }
   if (id === 'runMasSave') { const secs = parseClock($('#runMasTime').value), m = runMod.masFrom2k(secs); if (!m || m < 2 || m > 7) return A.toast('Enter your 2 km time like 8:30.'); R.mas = m; A.persist(); return renderRun(); }
@@ -398,11 +503,13 @@ function onClick(e) {
   }
   const rr = t.closest?.('[data-rr][data-rrat="run"]');
   if (rr) { // rest, ease back in or carry on; every answer can be undone (js/run-realign.js)
-    const a = realignTap(S, rr.dataset.rr, offerDay(), rr.dataset.since || null); if (!a) return;
-    askUnwell = !!a.ask;
+    const a = realignTap(S, rr.dataset.rr, offerDay(), rr.dataset.since || null, tripForm(rr)); if (!a) return;
+    if (a.keep) return A.toast(a.say); // dates that make no sense: the card stays as typed
+    askUnwell = a.ask || false;
     if (a.go) { A.closeSheet(); return A.tab(a.go); }
     if (a.saved) { A.persist(); try { A.renderToday(); } catch {} }
-    renderRun(); return a.say ? A.toast(a.say) : undefined;
+    if (a.stop) return A.stop(a.stop); // a warning sign: urgent help now; exercise is already on hold
+    redraw(); return a.say ? A.toast(a.say) : undefined;
   }
   const ro = t.closest?.('[data-runoffer]');
   if (ro) { // her choice on today's offered run, for today only (js/run-offer.js)

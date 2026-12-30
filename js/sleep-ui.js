@@ -7,11 +7,16 @@ import * as I from './sleep-insight.js'; // 23 Dec 2026: one takeaway, sleep owe
 import { localDay, addDay } from './daily-inputs.js';
 import { ageNow } from './aigate.js';
 import { testOpen } from './ux-fold.js';
+import { SETTINGS } from './brain-rules.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = s => document.querySelector(s);
 let ctx = null, pick = null, msg = '', earlier = false;
 
+/** Today's decision says bed a little earlier: the same words as on Home (js/brain-rules.js SETTINGS), once, on this page too. */
+/** What this page last drew: read by the Twin's check (js/twin-supervise.js), so a page that forgets the line is noticed. */
+export const sleepShown = () => ({ earlier: !!document.getElementById('slEarly') });
+export const sleepEarlier = () => { try { return !!ctx?.bedEarlier?.(); } catch { return false; } };
 export function initSleep(c) {
   ctx = c;
   const root = $('#sleepRoot'); if (!root || root.dataset.wired) return; root.dataset.wired = '1';
@@ -137,6 +142,7 @@ export function renderSleep() {
   const S = ctx.S, now = Date.now(), today = localDay(now), rows = C.nights(S, { now });
   const none = !rows.some(r => r.h != null);
   root.innerHTML = (none ? `<div class="card stack" id="slEmpty"><b>No nights yet</b><p class="small" style="margin:0">Add last night below: bed time, wake time, Save. Or connect a watch, ring or band under Me and your nights arrive by themselves.</p></div>` : '')
+    + (sleepEarlier() ? `<p class="small" id="slEarly" style="margin:0">${esc(SETTINGS.recovery['sleep-early'].text)}</p>` : '')
     + entry(S, rows, today) + (none ? '' : shortHTML(S, now) + stagesHTML(rows, today) + weekHTML(S, now) + listHTML(rows, today, C.refHours(ageNow(S.profile, now), S.profile?.ageBand === 'under18'))) + heartHTML(S, now) + aboutHTML();
 }
 

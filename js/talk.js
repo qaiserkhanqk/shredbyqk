@@ -13,7 +13,7 @@
 // this file does not read membership at all (paired tests: tests/talk-paired.test.mjs).
 import { isCrisis, isDistress, CHEST, undenied, canon, plain, crisisNorm } from './muhammad-safety.js';
 import { redFlag } from './knowledge.js';
-import { chatRoute as maternalRoute } from './maternal-urgent.js';
+import { chatRoute as maternalRoute, careRoute } from './maternal-urgent.js';
 import { crisisLine, ambulanceLine } from './safety.js';
 import { painIn, isMajor } from './care.js';
 
@@ -52,6 +52,7 @@ export function safetyCheck(text, { stage = null } = {}) {
   if (isCrisis(t)) return { kind: 'crisis' };
   const mat = maternalRoute(t, { stage }); if (mat) return { kind: 'maternal', body: mat.body, about: mat.about }; // 26 Dec 2026 (audit T03): the same help Chat gives
   if (bodySign(t)) return { kind: 'urgent-body' };
+  if (!isDistress(t)) { const care = careRoute(t, { stage }); if (care) return care; } // a loss, or low mood after a birth: the same words as Chat
   const { hurt } = painIn(t);
   if (hurt.length) return { kind: 'pain', areas: hurt, major: isMajor(t) };
   if (isOverwhelmed(t)) return { kind: 'overwhelmed' };
@@ -75,6 +76,7 @@ export function respond(mode, text = '', { lang = 'en', asked = 0, stage = null 
     out.offers = ['help', 'person']; return out;
   }
   if (safety?.kind === 'maternal') { out.lines = [safety.body]; out.about = safety.about; out.offers = ['help']; return out; }
+  if (safety?.kind === 'loss' || safety?.kind === 'aftercare' || safety?.kind === 'callToday') { out.lines = [safety.body]; out.offers = ['help', 'person']; return out; }
   if (safety?.kind === 'urgent-body') {
     out.lines = ['Please stop what you are doing and get help now.', `Call an ambulance: ${ambulanceLine(lang)}. Don't train today.`];
     out.offers = ['help']; return out;

@@ -24,9 +24,10 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   check('Longevity shows a Hair button', await p.evaluate(() => [...document.querySelectorAll('#longevity [data-go=hair]')].some(b => b.offsetParent)));
   await p.click('#longevity [data-go=hair]'); await p.waitForTimeout(500);
   check('Hair screen opens', await p.evaluate(() => document.querySelector('#hair').classList.contains('on')));
-  check('UAE: water pre-filled as desalinated, with the reason', await p.evaluate(() => window.__shred.S.beauty.hair.profile.water === 'desal') && /desalinated/.test(await text('#hrWaterWhy')), await text('#hrProfile'));
+  check('UAE: water pre-filled as desalinated, with the reason', await p.evaluate(() => window.__shred.S.beauty.hair.profile.water === 'desal'), await text('#hrProfile'));
+  check('one question at a time', await p.evaluate(() => document.querySelectorAll('#hrProfile .hr-q').length === 1));
   check('no plan until the questions are answered', /Answer the questions/.test(await text('#hrPlan')));
-  const pick = async (q, o) => { await p.click(`[data-hrq="${q}|${o}"]`); await p.waitForTimeout(80); };
+  const pick = async (q, o) => { await p.click(`[data-hrq="${q}|${o}"]`); await p.waitForTimeout(80); if (await p.$('[data-hrnext]')) { await p.click('[data-hrnext]'); await p.waitForTimeout(80); } };
   await pick('type', 'curly'); await pick('texture', 'medium'); await pick('scalp', 'dry'); await pick('concerns', 'shedding'); await pick('howLong', 'lt3m');
   await pick('styling', 'tight'); await pick('wash', 'weekly'); await pick('diet', 'mixed'); await pick('recent', 'birth'); await pick('other', 'none');
   const plan = await p.textContent('#hrPlan');
@@ -44,6 +45,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   check('food card lists dishes from the food list', /Daal masoor|Rajma|Cholay/.test(await text('#hrFood')), await text('#hrFood'));
   check('profile collapses when all answered', /Change answers/.test(await text('#hrProfile')));
   await p.click('[data-hredit]'); await p.waitForTimeout(100);
+  check('"Change answers" lists them all, with the reason for the water answer', await p.evaluate(() => document.querySelectorAll('#hrProfile .hr-q').length > 8) && /desalinated/.test(await text('#hrWaterWhy')));
   await pick('other', 'patches');
   check('red flag (bald patches) → doctor card shown first', await p.evaluate(() => !document.querySelector('#hrFlags').hidden) && /see a doctor/i.test(await text('#hrFlags')) && /Bald patches/.test(await text('#hrFlags')));
   await pick('other', 'none');

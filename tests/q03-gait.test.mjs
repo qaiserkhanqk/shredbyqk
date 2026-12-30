@@ -33,4 +33,11 @@ ok(occl.ok && Math.abs(row(occl, 'Step length').si ?? 0) < 10, 'partial occlusio
 const gapFrames = Array.from({ length: 240 }, (_, i) => ({ t: i / 30 * 1000, px: simulateWalker(i / 30, { asym: false }) })).filter(f => !(f.t > 3000 && f.t < 4500));
 const gap = analyseGait(gapFrames, { mode: 'walk' });
 ok(gap.ok && Math.abs(gap.cadence - norm.cadence) < 5, `timing gap: cadence unchanged (${Math.round(gap.cadence)} vs ${Math.round(norm.cadence)}), no step bridged`);
+// A runner is told to run, not to walk (user test with real runners, 30 Dec 2026).
+const again = (mode, frames) => analyseGait(frames, { mode }).reason || '';
+const stand = Array.from({ length: 240 }, (_, i) => ({ t: i / 30 * 1000, px: simulateWalker(0) })), short = stand.slice(0, 10);
+for (const [name, fr] of [['standing still', stand], ['too short', short]]) {
+  ok(/\brun(ning)?\b/i.test(again('run', fr)) && !/walk/i.test(again('run', fr)), `running, ${name}: asks for running (${again('run', fr)})`);
+  ok(/walk/i.test(again('walk', fr)) && !/\brun/i.test(again('walk', fr)), `walking, ${name}: asks for walking`);
+}
 console.log(`q03-gait: ${n} checks passed`);

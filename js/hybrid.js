@@ -398,7 +398,7 @@ export function explainConflict(sessions, prefs, o = {}) {
   const r0 = solveWeek(sessions, P, o), blk = r0.blocker != null ? sessions[r0.blocker] : null, best = {};
   const keep = (kind, c, cost) => { if (!best[kind] || cost < best[kind].cost) best[kind] = { ...c, cost }; };
   for (const d of P.rest) { const r = tryP({ rest: P.rest.filter(x => x !== d) }); if (r.ok) keep('rest', { id: `unrest-${d}`, label: `Train on ${DAY_NAMES[d]} instead of resting`, prefs: { rest: P.rest.filter(x => x !== d) } }, r.cost); }
-  const RUNWORD = { interval: 'intervals', threshold: 'threshold run', steady: 'steady run', sprint: 'sprints', hyrox: 'race practice', fartlek: 'fartlek' };
+  const RUNWORD = { interval: 'intervals', threshold: 'threshold run', steady: 'steady run', sprint: 'sprints', hyrox: 'race practice', fartlek: 'steady run' };
   sessions.forEach((s, i) => {
     if (s.kind === 'run' && s.hard && s.type !== 'long') { const r = solveWeek(sessions.map((x, j) => (j === i ? { ...x, hard: false, type: 'easy' } : x)), P, o); if (r.ok) keep('easy', { id: `easy-${i}`, label: `Make the ${RUNWORD[s.type] || 'hard run'} an easy run this week`, session: { index: i, change: 'easy' } }, r.cost); }
     if (s.kind === 'gym' && s.legs === 'heavy' && s.hard) { const r = solveWeek(sessions.map((x, j) => (j === i ? { ...x, hard: false, legs: 'light' } : x)), P, o); if (r.ok) keep('lighter', { id: `lighter-${i}`, label: 'Make the leg session lighter this week', session: { index: i, change: 'lighter' } }, r.cost); }
@@ -475,7 +475,7 @@ export function hybridWeek(cfg = {}) {
   for (const d of days) if (!d.items.length) d.why.unshift(ld >= 0 && d.dow === (ld + 1) % 7 ? 'Rest after the long run.' : P.rest.includes(d.dow) ? 'Rest: you locked this day.' : 'Full rest day.');
   if (deload) warnings.unshift('Lighter week for both running and the gym, so you recover and come back stronger.');
   if (taper) warnings.unshift('Taper: less running and lighter lifting before your race.');
-  if (rw.fit?.converted?.length) warnings.push(cfg.run?.level === 'beginner' ? 'All runs easy this week: hard sessions come once the easy running feels comfortable.' : 'Your runs are easy this week, as chosen.');
+  if (rw.fit?.converted?.length) warnings.push(cfg.run?.level === 'beginner' ? 'All runs easy this week: hard sessions come once the easy running feels comfortable.' : 'Your runs are easy this week.');
   for (const d of days) d.items.sort((a, b) => (a.slot === 'am' ? 0 : a.slot === 'pm' ? 2 : 1) - (b.slot === 'am' ? 0 : b.slot === 'pm' ? 2 : 1));
   // Dated, unique session ids: one per session, two on one date get two ids.
   for (const d of days) d.items.forEach((s, i) => { s.id = `${d.date || `w${week}d${d.dow}`}-${i + 1}-${s.kind}`; });

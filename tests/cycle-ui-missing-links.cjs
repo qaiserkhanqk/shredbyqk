@@ -41,7 +41,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
       await p.click('#cySettings summary'); await p.waitForTimeout(200);
       await p.check('[data-cat=pain]'); await p.waitForTimeout(500);
       check('comfort: nothing before pain is logged', (await p.$('#cyComfort')) === null);
-      await p.selectOption('[data-sym=pain]', 'moderate'); await p.click('[data-act=saveDay]'); await p.waitForTimeout(600);
+      await p.selectOption('[data-sym=pain]', 'moderate'); await p.click('#cyLog > [data-act=saveDay]'); await p.waitForTimeout(600);
       const card = await text(p, '#cyComfort');
       check('comfort: moderate pain shows the card with heat, gentle movement and a warm drink', /heat/i.test(card) && /movement|stretch|walk/i.test(card) && /warm drink/i.test(card), card.slice(0, 200));
       check('comfort: warning signs are listed', (await p.$$('#cyComfortFlags li')).length >= 5);
@@ -65,7 +65,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
       await p.click('[data-act=wearableOn]'); await p.waitForTimeout(900);
       check('nights: with the demo wearable on, alcohol / late night / hot or cold room appear', (await p.$('#cyAlcohol')) && (await p.$('#cyLateNight')) && (await p.$('#cyRoomTemp')));
       check('nights: the learning card shows band nights and is honest about gaps', /nights/i.test(await text(p, '#cyLearning')) && /filled in/i.test(await text(p, '#cyLearning')), await text(p, '#cyLearning'));
-      await p.check('#cyRoomTemp'); await p.check('#cyAlcohol'); await p.click('[data-act=saveDay]'); await p.waitForTimeout(600);
+      await p.check('#cyRoomTemp'); await p.check('#cyAlcohol'); await p.click('#cyLog > [data-act=saveDay]'); await p.waitForTimeout(600);
       await p.go();
       check('nights: the entries are saved', (await p.isChecked('#cyRoomTemp')) && (await p.isChecked('#cyAlcohol')) && !(await p.isChecked('#cyLateNight')));
       await c.close();

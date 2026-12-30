@@ -19,6 +19,9 @@ export const UNDO_WEEKS = 8, NOT_NOW_WEEKS = 2;
 
 const x = (id, sets, reps, where = 'warmup') => ({ id, sets, reps, where });
 
+// A rule built from a whole check: `add` lists every exercise it could use; each finding carries its own stand-down areas.
+const check = r => ({ ...r, label: `a pattern in ${r.test}`, areas: [], rehab: [], add: [...new Map(Object.values(r.from).flatMap(f => f.add).map(a => [a.id, a])).values()] });
+
 export const RULES = Object.freeze([
   { id: 'kneeValgus', priority: 1, label: 'your knees moving inwards', short: 'Knees moving in',
     camera: { sq_valgus: 'squat', lu_valgus: 'lunge' }, test: 'your knee check',
@@ -74,6 +77,39 @@ export const RULES = Object.freeze([
     test: 'your hip rotation check',
     add: [x('yHipCirclesProne', 2, '8/side'), x('yStandingHipCircles', 2, '8/side')],
     perSession: 1, perWeek: 3, retestWeeks: 4, areas: ['hip'], rehab: ['Hip'] },
+  // 30 Dec 2026 (QK: "each and every finding… posture assessment or gait or jump": "Yes, add them"). One rule per CHECK, so
+  // a photo with four findings gives one notice and one Undo, not four. `from`: finding key → what is said, the title the
+  // check writes (match), where it stands down (areas, rehab) and its exercises. The findings are taken in this order,
+  // one exercise from each before a second from any. All [J], NOT YET CHECKED by a physio (docs/weaklinks-rules.md).
+  check({ id: 'landing', priority: 2, short: 'Landing test', test: 'your landing test', perSession: 2, perWeek: 2, retestWeeks: 4, from: {
+    kneeIn: { say: 'your knee moving inwards when you land', same: 'kneeValgus', areas: ['knee', 'hip'], rehab: ['Knee', 'Hip', 'Ankle & foot'],
+      add: [x('bandedWalk', 2, '12/side'), x('sideLyingAbd', 2, '12/side'), x('stepDown', 2, '8/side', 'accessory')] },
+    gap: { say: 'a difference between your left and right landing', same: 'asymmetry', areas: ['knee', 'hip', 'ankle'], rehab: ['Knee', 'Hip', 'Ankle & foot'],
+      add: [x('singleLegBalance', 2, '30s/side'), x('stepDown', 2, '8/side', 'accessory')] },
+  } }),
+  // same: the older rule for the same pattern; when the coach's own programme covers that one, this finding stands down too.
+  // timing: read from when the feet land, so it needs a film good enough to time steps; the rest are joint angles.
+  check({ id: 'walking', priority: 4, short: 'Walking check', test: 'your walking check', perSession: 2, perWeek: 3, retestWeeks: 4, from: {
+    hipDrop: { say: 'one hip dropping as you step', view: 'front', match: /^Hip drop/, areas: ['hip'], rehab: ['Hip'], add: [x('sideLyingAbd', 2, '12/side'), x('clamshell', 2, '12/side')] },
+    kneeIn: { say: 'your knee drifting inwards', same: 'kneeValgus', view: 'front', match: /^Knee drifts inward/, areas: ['knee', 'hip'], rehab: ['Knee', 'Hip'], add: [x('bandedWalk', 2, '12/side'), x('clamshell', 2, '12/side')] },
+    narrow: { say: 'your feet landing close to the midline', view: 'front', match: /^Narrow, crossover/, areas: ['hip'], rehab: ['Hip'], add: [x('sideLyingAbd', 2, '12/side'), x('bandedWalk', 2, '12/side')] },
+    hipExt: { say: 'your leg not travelling far behind you', view: 'side', match: /^Limited hip extension/, areas: ['hip', 'back', 'groin'], rehab: ['Hip', 'Lower back'], add: [x('yKneelingHipFlexor', 2, '30s/side'), x('gluteBridge', 2, '12')] },
+    uneven: { say: 'your left and right steps differing', same: 'asymmetry', view: 'side', timing: true, match: /^Uneven steps/, areas: ['hip', 'knee', 'ankle'], rehab: ['Hip', 'Knee', 'Ankle & foot'], add: [x('singleLegBalance', 2, '30s/side'), x('stepDown', 2, '8/side', 'accessory')] },
+    stiffKnee: { say: 'your knee staying quite straight as your leg swings', view: 'side', match: /^Stiff-knee swing/, areas: ['knee', 'hamstring'], rehab: ['Knee'], add: [x('yQuadStretch', 2, '30s/side'), x('lyingLegCurl', 2, '12', 'accessory')] },
+    lean: { say: 'your body leaning forward', view: 'side', match: /^Leaning forward/, areas: ['back'], rehab: ['Lower back', 'Upper back'], add: [x('birdDog', 2, '8/side'), x('gluteBridge', 2, '12')] },
+  } }),
+  // The exercises are the ones the posture check already shows for each finding (js/bodyscan.js).
+  check({ id: 'posture', priority: 5, short: 'Posture check', test: 'your posture photo', perSession: 2, perWeek: 3, retestWeeks: 4, from: {
+    head: { say: 'your head sitting forward', view: 'side', match: /^Forward head/, areas: ['neck'], rehab: ['Neck', 'Upper back'], add: [x('chinTuck', 2, '10'), x('thoracicExt', 2, '8')] },
+    round: { say: 'your shoulders or upper back rounding', view: 'side', match: /^(Rounded shoulders|Upper back looks more rounded)/, areas: ['shoulder', 'neck'], rehab: ['Shoulder', 'Upper back', 'Neck'], add: [x('bandPullApart', 2, '15'), x('proneThoracicExt', 2, '10'), x('facePull', 2, '12', 'accessory')] },
+    sway: { say: 'your hips sitting forward or your lower back curving more', view: 'side', match: /^(Hips pushed forward|Lower back looks more curved)/, areas: ['back', 'hip', 'groin'], rehab: ['Lower back', 'Hip'], add: [x('gluteBridge', 2, '12'), x('deadBug', 2, '8/side'), x('yKneelingHipFlexor', 2, '30s/side')] },
+    flat: { say: 'your back looking flatter', view: 'side', match: /^Back looks flatter/, areas: ['back'], rehab: ['Lower back', 'Upper back'], add: [x('catCamel', 2, '8'), x('birdDog', 2, '8/side')] },
+    hipTilt: { say: 'one hip sitting lower', view: 'front', match: /^Hip tilt/, areas: ['hip', 'back'], rehab: ['Hip', 'Lower back'], add: [x('sideLyingAbd', 2, '12/side'), x('clamshell', 2, '12/side')] },
+    kneesIn: { say: 'your knees drifting inwards as you stand', same: 'kneeValgus', view: 'front', match: /^Knees drifting inward/, areas: ['knee', 'hip'], rehab: ['Knee', 'Hip'], add: [x('bandedWalk', 2, '10/side'), x('clamshell', 2, '12/side')] },
+    shoulders: { say: 'one shoulder sitting lower', view: 'front', match: /^Uneven shoulders/, areas: ['shoulder', 'neck', 'back'], rehab: ['Shoulder', 'Neck', 'Upper back', 'Lower back'], add: [x('sidePlank', 2, '20s/side'), x('dbRow', 2, '10/side', 'accessory')] },
+    shift: { say: 'your weight sitting more on one leg', view: 'front', match: /^Weight shifted/, areas: ['hip', 'knee', 'back'], rehab: ['Hip', 'Knee', 'Ankle & foot', 'Lower back'], add: [x('singleLegBridge', 2, '10/side'), x('bandedWalk', 2, '10/side')] },
+    softKnees: { say: 'your knees staying bent as you stand', view: 'side', match: /^Soft knees/, areas: ['knee', 'hip', 'hamstring', 'groin'], rehab: ['Knee', 'Hip'], add: [x('yKneelingHipFlexor', 2, '30s/side'), x('yHamstringStretch', 2, '30s/side')] },
+  } }),
 ]);
 export const RULE = Object.freeze(Object.fromEntries(RULES.map(r => [r.id, r])));
 
@@ -124,4 +160,7 @@ export const TEST_LIMITS = Object.freeze({
   hipIRDeg: 30,         // range test, seated hip turn-in (rom.js hipInternalRotation / limb.js): either side under this
   thoracicRotDeg: 40,   // range test, kneeling upper-back turn (rom.js thoracicRotation): either side under this
   rotSideGapDeg: 10,    //   or the two sides more than this apart
+  landKneeDeg: 10,      // landing test (js/sportsbio.js analyseLanding flagDeg): either knee in by more than this
+  landGapDeg: 5,        //   or the two sides more than this apart (asymDeg)
+  landMin: 2,           //   and at least this many landings in the film: one landing is not a pattern
 });

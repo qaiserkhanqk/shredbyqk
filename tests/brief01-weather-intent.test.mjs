@@ -21,6 +21,8 @@ ok('q2335 is still the misspelt Dubai weather question for a 16-year-old', /weah
 // 2. Nearby spellings and languages: weather is never answered from a stored health answer.
 const WEATHER = ['what is the weather in dubai', 'weather in dubai?', 'whats the wether in karachi', 'wheather in lahore today', 'waether dubai kal', 'tell me the weathr in sharjah',
   'dubai ka mausam kaisa hai', 'karachi mein mosam kaisa hai aaj', 'دبئی کا موسم کیسا ہے', 'کراچی میں آج موسم کیسا ہے', 'is it hot in dubai today', 'temperature in abu dhabi tomorrow'];
+// The other side (29 Dec 2026): heat questions that are about her body or her training are not sent away as weather.
+for (const q of ['is it too hot to run', 'i get hot flushes', 'is it hot flushes', 'is it cold water that helps recovery']) { const r = C.offlineReply(q, adult); ok(`"${q}" is not treated as the weather`, r.topic !== 'other', r); }
 for (const q of WEATHER) for (const who of [teen, adult]) {
   const r = C.offlineReply(q, who);
   ok(`weather "${q}" (age ${who.age}): not a vitamin D answer`, !VITD.test(r.body), r.body);

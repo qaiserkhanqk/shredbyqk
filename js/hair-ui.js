@@ -14,7 +14,7 @@ import * as SC from './scalp.js'; // newest comparable scalp result for the Scan
 import * as CMP from './skin-compare.js'; // may these two photos be compared (audit A04, A10, 26 Dec 2026)
 import * as LB from './shed-lookback.js'; // 23 Dec 2026: what her own log held 2 to 4 months before the shedding started
 
-let X = null, editing = false, starts = null, sessionPhoto = '', urls = [];
+let X = null, editing = false, hold = null, /* the "tick any" question still open */ starts = null, sessionPhoto = '', urls = [];
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -99,6 +99,7 @@ function focusHTML(s, kid) {
     const cyc = X.S.profile?.sex === 'female' && s.useCycle ? (starts ? { day: H.cycleDay(FO_KEY(Date.now()), starts), daysToNext: null } : null) : undefined;
     f = FO.focus('hair', { ...FO.gather(X.S, { N: X.N, uv, bloods }), minor: kid, foodLow: foodLow(), losing: has('concerns', 'shedding') || has('concerns', 'thinning'), cycle: cyc });
   } catch { return ''; }
+  if (!f.cards.length) return ''; // nothing to say today: say nothing
   return `<div class="stack" id="hrFocus" style="gap:6px"><div class="card-head"><b>Today's focus</b><span class="muted small">from your own logs</span></div>
     ${f.cards.length ? f.cards.map(c => { const [line, rest] = split(c.text); // same shape as the plan cards (QK 10 Dec 2026): one short line, the rest under "More", no evidence-level label
       return `<div class="hr-card" data-focus="${c.id}"><b>${esc(c.title)}</b><span class="small">${esc(line)}</span>
@@ -114,7 +115,8 @@ export async function renderHair() {
   const s = st(), p = s.profile, reg = region(), kid = minor();
   // Pre-fill the water answer for the UAE and the Gulf (they can change it).
   const pre = H.waterPrefill(reg); if (pre && p.water == null) { s.profile = H.answer(p, 'water', pre.value); s.waterPrefilled = true; X.persist(); }
-  const prof = s.profile, todo = H.missing(prof), flags = H.redFlags(prof, s.counts);
+  let said = []; try { said = await X.cycleSaid?.() || []; } catch { said = []; } // PCOS she told Cycle, if Cycle may be read
+  const prof = H.withTold(s.profile, X.S, { cycleSaid: said }), todo = H.missing(s.profile), flags = H.redFlags(prof, s.counts);
   if (s.useCycle) { try { starts = await X.periodStarts?.(); } catch { starts = null; } } else starts = null;
 
   // Doctor card first when a red flag applies.
@@ -133,11 +135,13 @@ export async function renderHair() {
       <div class="btn-row sc-links"><button type="button" class="linkbtn small" data-hrscroll="hrProfile">Hair routine</button><button type="button" class="linkbtn small" data-hrscalp>History</button></div>` : ''; }
   $('#hrMinor').hidden = !kid; $('#hrMinor').innerHTML = kid ? `<p class="small" style="margin:0">${esc(H.MINOR_NOTE)}</p>` : '';
 
-  const open = editing || todo.length;
+  // One question at a time (QK: few words, few taps; 30 Dec 2026: all 11 stood open at once). "Change answers" still lists them all.
+  const left = H.QUESTIONS.filter(q => todo.some(x => (x.id || x) === q.id)), one = editing ? null : H.QUESTIONS.find(q => q.id === hold) || left[0] || null;
+  const open = editing || !!one, shown = one ? [one] : H.QUESTIONS;
   $('#hrProfile').innerHTML = `<div class="card-head"><b>Your hair profile</b><span class="muted small">${todo.length ? `${H.QUESTIONS.length - todo.length} of ${H.QUESTIONS.length} answered` : 'done'}</span></div>
-    ${open ? H.QUESTIONS.map(q => `<div class="hr-q"><span class="small"><b>${esc(q.q)}</b></span><div class="chips-wrap" role="group" aria-label="${esc(q.q)}">${q.options.map(o => { const on = [].concat(prof[q.id] ?? []).includes(o.id); return `<button type="button" class="mchip${on ? ' on' : ''}" aria-pressed="${on}" data-hrq="${q.id}|${o.id}">${esc(o.label)}</button>`; }).join('')}</div>
+    ${open ? shown.map(q => `<div class="hr-q"><span class="small"><b>${esc(q.q)}</b></span><div class="chips-wrap" role="group" aria-label="${esc(q.q)}">${q.options.map(o => { const on = [].concat(prof[q.id] ?? []).includes(o.id); return `<button type="button" class="mchip${on ? ' on' : ''}" aria-pressed="${on}" data-hrq="${q.id}|${o.id}">${esc(o.label)}</button>`; }).join('')}</div>
       ${q.id === 'water' && s.waterPrefilled && pre ? `<p class="muted small" style="margin:0" id="hrWaterWhy">${esc(pre.why)}</p>` : ''}</div>`).join('')
-      + (todo.length ? '' : '<button type="button" class="cta" data-hrdone>Done</button>')
+      + (one ? (one.type === 'many' && hold ? '<button type="button" class="cta" data-hrnext>Next</button>' : '') : '<button type="button" class="cta" data-hrdone>Done</button>')
       : `<p class="small" style="margin:0">Answers saved on this phone.</p><button type="button" class="linkbtn" data-hredit>Change answers</button>`}`;
 
   const cards = todo.length > 4 ? [] : H.plan(prof, { region: reg, minor: kid, lowFood: !!foodLow() });
@@ -171,7 +175,7 @@ export async function renderHair() {
   const pr = CMP.hairPair(s.photos, p => blobs.has(p.id)), old = urls; urls = [];
   const url = p => { const u = URL.createObjectURL(blobs.get(p.id)); urls.push(u); return u; }, cap = p => `${day(p.at)} · ${H.viewLabel(p.view)}`;
   const fig = (p, name) => `<figure><img src="${url(p)}" alt="${name}, ${day(p.at)}"><figcaption class="muted small">${esc(cap(p))}</figcaption></figure>`;
-  $('#hrPhoto').innerHTML = `<div class="card-head"><b>Parting and hairline photo</b><span class="muted small">optional</span></div>
+  $('#hrPhoto').innerHTML = `<details class="hr-photo"${pr.saved.length || sessionPhoto || X.hairLight || $('#hrPhoto details.hr-photo')?.open ? ' open' : ''}><summary><b>Parting and hairline photo</b></summary><div class="stack" style="margin-top:10px">
     <p class="small" style="margin:0">Same spot, light and parting, once a month.</p>
     <label class="check"><input type="checkbox" data-hrkeep ${s.keepPhotos ? 'checked' : ''}> Keep my photos on this phone to compare side by side</label>
     ${pr.last && !(pr.first && pr.guard.ok) ? `<div class="sk-pair">${fig(pr.last, pr.first ? 'Latest photo' : 'Your saved photo')}</div>` : ''}
@@ -182,8 +186,7 @@ export async function renderHair() {
     ${!s.keepPhotos && sessionPhoto ? `<figure><img src="${sessionPhoto}" alt="The photo you just took"><figcaption class="muted small">Not saved. Turn on "keep my photos" to compare over time.</figcaption></figure>` : ''}
     <p class="small" style="margin:0" id="hrLight">${esc(X.hairLight || (s.keepPhotos ? 'Photos stay on this phone and are not in the backup file.' : 'Off: only the date and the light reading are saved, not the photo.'))}</p>
     <span class="small"><b>What will the photo show?</b></span><div class="chips-wrap" role="group" aria-label="What will the photo show">${H.PHOTO_VIEWS.map(([id, t]) => `<button type="button" class="mchip${s.photoView === id ? ' on' : ''}" aria-pressed="${s.photoView === id}" data-hrview="${id}">${t}</button>`).join('')}</div>
-    <label class="cta sk-file">Take a photo<input type="file" id="hrFile" accept="image/*" capture="environment" hidden></label>
-`; for (const u of old) URL.revokeObjectURL(u); // the scanner button lives on the Scan scalp card above (one way in, 19 Dec 2026)
+    <label class="cta sk-file">Take a photo<input type="file" id="hrFile" accept="image/*" capture="environment" hidden></label></div></details>`; for (const u of old) URL.revokeObjectURL(u); // the scanner button lives on the Scan scalp card above (one way in, 19 Dec 2026)
 
   // Patterns: only after enough weeks, always with the number of weeks behind them.
   const pat = s.counts.length >= H.PATTERN_MIN_WEEKS ? H.patterns(s.counts, sources()) : {};
@@ -213,8 +216,12 @@ function onClick(e) {
   if (q) { const [id, opt] = q.dataset.hrq.split('|'), qq = H.QUESTIONS.find(x => x.id === id);
     s.profile = qq.type === 'many' ? H.toggle(s.profile, id, opt) : H.answer(s.profile, id, opt);
     if (id === 'water') s.waterPrefilled = false;
+    if (!editing) { hold = qq.type === 'many' ? id : null; // she did not tick "More hair falling out": how long it has been falling is not asked
+      const c = [].concat(s.profile.concerns ?? []); if (s.profile.howLong == null && c.length && !c.includes('shedding')) s.profile = H.answer(s.profile, 'howLong', 'no');
+      else if (id === 'concerns' && c.includes('shedding') && s.profile.howLong === 'no') s.profile = { ...s.profile, howLong: null }; }
     X.persist(); return renderHair(); }
-  if (e.target.closest('[data-hredit]')) { editing = true; return renderHair(); }
+  if (e.target.closest('[data-hrnext]')) { hold = null; return renderHair(); }
+  if (e.target.closest('[data-hredit]')) { hold = null; editing = true; return renderHair(); }
   if (e.target.closest('[data-hrdone]')) { editing = false; renderHair(); return X.toast('Saved. Your plan is below.'); }
   if (e.target.closest('[data-hrcount]')) {
     const next = H.logCount(s.counts, $('#hrCount').value); if (!next) { $('#hrCount').focus(); return X.toast('Type the number of hairs, from 0 to 500.'); }

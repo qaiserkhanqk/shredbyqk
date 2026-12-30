@@ -14,7 +14,9 @@ const num = s => +String(s).replace(/[^\d]/g, '');
 
 (async () => {
   const b = require('./browser.cjs').pinFullSignUp(await chromium.launch()); // 21 Dec 2026: full sign-up fixture (see tests/browser.cjs)
+  require('./browser.cjs').savedFonts(b); // 31 Dec 2026: fonts from the saved copy, like the other screen tests; on slow internet Google Fonts alone outlasted the 30 s page load
   const ctx = await b.newContext({ viewport: { width: 400, height: 860 }, deviceScaleFactor: 2, serviceWorkers: 'block' });
+  await require('./browser.cjs').withUrdu(ctx); // 30 Dec 2026: Urdu is tested here, and it ships paused (js/urdu-pause.js)
   // Folded sections (diet-plan form, supplement guide) open for the test run: it checks what's inside them.
   await ctx.addInitScript(() => { try { localStorage.setItem('qk_unfold', '1'); localStorage.setItem('shred_food_cloud_v1', JSON.stringify({ v: 2, by: { none: { at: 1 } } })); /* 20 Dec 2026: consent is per account now (js/owner.js consentOf); the phone-wide shred_ai_food_ok_v1 yes no longer counts alone, so the fixture gives the signed-out person's own earlier yes */ /* the AI-food consent (js/foodphoto.js aiConsent) was given earlier */ } catch {} });
   let visionCalls = 0, lastVision = null;
@@ -89,7 +91,8 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   await p.fill('#tAge', '30'); await p.dispatchEvent('#tAge', 'change');
   // 16 Dec 2026: the target is read from the calorie summary ("of 2,610 kcal"); the "Calories x/2,610" cell was removed
   // as a duplicate (UX master brief P0 §4). Same number, same rule.
-  check('targets shown (sign-up goal: build muscle → +10%; "lightly active" step band, 2026-11-28)', /\/\s?2,610/.test(await p.textContent("#foodToday")), await p.textContent('#tSummary'));
+  // 29 Dec 2026: 2,610 → 2,710. New plans are Monday to Friday (QK), so two more training days: 2 × 4 kcal × 80 kg ÷ 7 × 1.10 = 100.
+  check('targets shown (sign-up goal: build muscle → +10%; "lightly active" step band, 2026-11-28)', /\/\s?2,710/.test(await p.textContent("#foodToday")), await p.textContent('#tSummary'));
   check('calories card: "Left" shows the number once, without repeating the target under it', !/\//.test(await p.textContent('#foodToday .food-sum .left')), await p.textContent('#foodToday .food-sum .left'));
   { await p.fill('#tHeight', '160'); await p.dispatchEvent('#tHeight', 'change');
     check('height changed under Your targets changes the calories and Profile', !/\/ ?2,610/.test(await p.textContent("#foodToday")) && await p.inputValue('#pHeight') === '160', await p.textContent('#tSummary'));
@@ -558,14 +561,20 @@ const num = s => +String(s).replace(/[^\d]/g, '');
       .concat([{ at: now - 13 * D, kg: 82.2 }, { at: now - 9 * D, kg: 82.0 }, { at: now - 5 * D, kg: 82.3 }]);
     S.profile.dietGoal = 'lose'; S.profile.job = 'desk'; S.profile.trainDays = 4;
     S.food.adapt = { lastAt: now - 15 * D };
+    // 30 Dec 2026, deliberate: "eat less" needs 7 full, finished days in the last 14. The log had six and today, which used
+    // to count as the seventh; one more full day, a week before the newest one.
+    const back = n => { const d = new Date(now); d.setDate(d.getDate() - n); return d.toDateString(); };
+    S.food.log.push(...S.food.log.filter(e => new Date(e.at).toDateString() === back(1)).map((e, i) => ({ ...e, id: 'full7-' + i, at: e.at - 7 * D })));
     localStorage.setItem(k, JSON.stringify(S));
   });
   await p.reload(); await p.click('.tabs [data-tab=food]');
-  check('weight card shows a graph', !!(await p.$('#foodWeight svg.wchart')));
-  await p.click('#foodWeight [data-range=all]');
-  const wAll = await p.textContent('#foodWeight');
+  // 29 Dec 2026, deliberate: the weight graph moved from this card to the page behind the Weight trend tile (one page for every number).
+  await p.click('#foodTrend [data-num=weight]');
+  check('the weight page shows a graph', !!(await p.$('#numBody svg.wchart')));
+  await p.click('#numBody [data-range=all]');
+  const wAll = await p.textContent('#numBody');
   check('"All" range spans the whole history', /in 5\d\d days/.test(wAll), wAll.match(/[−+-]?[\d.]+ kg in \d+ days/)?.[0]);
-  check('check-in day is announced', /Check-in day/.test(wAll));
+  check('check-in day is announced', /Check-in day/.test(await p.textContent('#foodWeight')));
   await p.fill('#wkKg', '82.1'); await p.click('#wkSave');
   const ci = await p.textContent('#foodWeight');
   check('plateau while cutting → kind message, steps offered first', /paused/.test(ci) && /more steps a day/.test(await p.textContent('#foodWeight [data-choice]')), ci.slice(0, 160));
@@ -678,7 +687,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     await p.click('#foodCal .fcal-key [data-calday="0"]'); await p.waitForTimeout(150);
     check('"Back to today" returns to today', /Today/.test(await p.textContent('#foodCal .fcal-d.sel')));
     // Months back (QK, 2026-12-05: "3 months back… it should have that yearly calendar as well").
-    const old3 = await p.evaluate(async () => { const t = new Date(); t.setMonth(t.getMonth() - 3); t.setDate(10); t.setHours(13, 0, 0, 0);
+    const old3 = await p.evaluate(async () => { const t = new Date(); t.setDate(10); t.setMonth(t.getMonth() - 3); /* 31 Dec 2026: the day first, or the 31st minus three months is 1 October, not September */ t.setHours(13, 0, 0, 0);
       const S = window.__shred.S; S.food.log.push({ id: 'old3', at: t.getTime(), meal: 'Lunch', ref: S.food.log[0]?.ref, opts: S.food.log[0]?.opts || {}, name: 'Old lunch', kcal: 500, protein: 20, carbs: 50, fat: 15 });
       (await import('/js/food.js')).renderFood(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-10`; });
     await p.click('#foodCal [data-calpick]'); await p.waitForTimeout(150);

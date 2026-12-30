@@ -138,12 +138,25 @@ function kneeDeviation(hip, knee, ankle, midX) {
 // Side view: only the side facing the camera is read. The far side is hidden behind the body, so its joints get low
 // visibility and guessed positions (audit 2026-12-06: clear side-on photos were refused as "can't see your whole body",
 // and a guessed far knee or arm could read as bent or raised).
+/**
+ * Standing at an angle (30 Dec 2026: a man standing three-quarter on got "uneven shoulders" and exercises for it). Half
+ * turned, one shoulder is nearer the camera and looks lower, so no number would be right. Two signs must agree, because
+ * the picture's depth is only an estimate and a real front photo was once refused (2 Dec 2026): the shoulders AND hips are
+ * turned, and the shoulders look too narrow for a front photo and too wide for a side one. Limits are [J].
+ */
+export function angled(px) {
+  const turn = (a, b) => (Number.isFinite(px[a]?.zp) && Number.isFinite(px[b]?.zp) ? Math.atan2(Math.abs(px[a].zp - px[b].zp), Math.abs(px[a].x - px[b].x)) * 180 / Math.PI : NaN);
+  const sh = turn(11, 12), hp = turn(23, 24), wide = dist(px[11], px[12]) / (dist(mid(px[11], px[12]), mid(px[23], px[24])) || 1);
+  return sh > 28 && sh < 62 && hp > 28 && hp < 62 && wide > 0.3 && wide < 0.62;
+}
 export function stanceProblem(px, view) {
   const near = view === 'side' ? (bestSide(px).side === 'left' ? [0] : [1]) : [0, 1]; // 0 = left (odd indices), 1 = right
   const J = (i, k) => i + k; // left index + 0 or + 1
   const k = Math.min(...near.map(n => angle(px[J(23, n)], px[J(25, n)], px[J(27, n)])));
   if (k < 155) return 'Stand up straight with your knees relaxed, not bent.';
   if (near.some(n => px[J(15, n)].y < px[J(11, n)].y)) return 'Let your arms hang by your sides.';
+  // After the pose itself: a lunge also looks turned, and "stand up straight" is what helps there.
+  if (angled(px)) return 'You\'re standing at an angle. Face the camera straight on, or turn fully side-on, then take it again.';
   if (view === 'front' && dist(px[27], px[28]) > dist(px[23], px[24]) * 1.8) return 'Stand with your feet about hip-width apart.';
   const joints = near.flatMap(n => [11, 23, 25, 27].map(i => J(i, n)));
   const hidden = joints.filter(i => px[i].v < 0.5);

@@ -5,7 +5,7 @@ import * as L from './lg-core.js';
 import { lgModel, syncBpUrgent, confirmDraw, ageHint, addToDraw, metTreat } from './lg-model.js';
 import * as H from './lg-history.js'; // 26 Dec 2026: one dated history per assessment
 import * as FQ from './fit-ui-parts.js';
-import { pregnantNow } from './lifestage.js';
+import { pregnantNow, birthNow } from './lifestage.js';
 import * as PHYS from './lg-phys-ui.js'; // 26 Dec 2026: the short guided physical check
 import { physOn } from './lg-physical.js';
 import { monthReview, savePlan } from './lg-month.js';
@@ -79,7 +79,7 @@ function strip(m) {
   const word = { flagged: 'flagged', clear: 'clear' }, mm = m.mm || {}, labs = m.metLabs || {};
   // 28 Dec 2026: what is saved is always shown, with its date, so nobody is asked for a result the app already has.
   const have = k => (labs[k] ? `${labs[k].value} ${labs[k].unit}, ${fmtDate(labs[k].date)}` : k === 'waist' && mm.waistCm != null ? `${mm.waistCm} cm${mm.waistDate ? `, ${fmtDate(mm.waistDate)}` : ''}` : k === 'bp' && mm.bp?.sys ? `${mm.bp.sys}/${mm.bp.dia ?? '?'}${mm.bp.date ? `, ${fmtDate(mm.bp.date)}` : ''}` : '');
-  const why = k => (m.metFar?.[k] ? 'more than 30 days from your blood test' : c[k].by === 'treatment-unknown' ? 'waiting for your answer' : c[k].by === 'reference-unknown' ? 'choose a waist reference' : have(k) ? 'needs its date and where it was measured' : 'add');
+  const why = k => (m.metFar?.[k] ? 'more than 30 days from your blood test' : c[k].by === 'after-birth' ? 'not judged after a birth' : c[k].by === 'treatment-unknown' ? 'waiting for your answer' : c[k].by === 'reference-unknown' ? 'choose a waist reference' : have(k) ? 'needs its date and where it was measured' : 'add');
   return `<ul class="lg4-strip" aria-label="Five metabolic checks">${L.MET_CRITERIA.map(k => `<li data-s="${c[k].status}"><span class="lg4-dot" aria-hidden="true">${c[k].status === 'flagged' ? '!' : c[k].status === 'clear' ? '✓' : '?'}</span><span>${esc(L.MET_LABEL[k])}: ${word[c[k].status] || why(k)}${have(k) ? `<br><span class="small muted">${esc(have(k))}</span>` : ''}</span></li>`).join('')}</ul>`;
 }
 /** One result as a ring (QK, 26 Dec 2026). The ring fills with what is measured, never with "good health"; the five
@@ -310,6 +310,7 @@ function bpListHTML(S) {
   return `<details class="fold" id="lg4BpList"><summary>Your blood pressure readings (${xs.length})</summary><ul class="fq-list">${xs.map(r => `<li><span><b>${esc(r.sys ?? '?')}/${esc(r.dia ?? '?')}</b> mmHg<br><span class="small">${r.date ? esc(fmtDate(r.date)) : 'No date'}${SETTING_WORD[r.setting] ? ` · ${SETTING_WORD[r.setting]}` : ''}</span></span><button type="button" class="linkbtn" data-lg4bpdel="${esc(r.id)}" aria-label="Delete the reading ${esc(r.sys ?? '')} over ${esc(r.dia ?? '')}">Delete</button></li>`).join('')}</ul></details>`;
 }
 function metDetail(m, S) {
+  const day0 = L.localDate(Date.now(), S?.profile?.tz || deviceTz()); // a new number starts as measured today; the date is one tap away (30 Dec 2026)
   const r = m.met, mm0 = m.mm || {}, wo = mm0.waistCm == null ? waistOffer(S) : null, mm = wo ? { ...mm0, waistCm: wo.cm, waistDate: wo.date } : mm0, t = mm.treat || {}, refStart = L.waistRefStart(H.regionAnswer(S), S.profile);
   const tq = (k, label) => `<label class="field">${label}<select id="lg4T_${k}"><option value=""${t[k] == null ? ' selected' : ''}>Not sure</option><option value="yes"${t[k] === true ? ' selected' : ''}>Yes</option><option value="no"${t[k] === false ? ' selected' : ''}>No</option></select></label>`;
   return `${back()}<h2 class="display h2">Metabolic Health</h2>
@@ -317,12 +318,14 @@ function metDetail(m, S) {
     ${r.status === 'ineligible' ? `<p>${r.reason === 'pregnancy' ? 'The five checks are not used during pregnancy. Your results stay in Blood results.' : 'The five checks are for adults.'}</p>` : `<p><b>${esc(r.detail?.label || (r.status === 'needs-confirmation' ? 'Your blood results are here' : 'Add your results'))}</b></p>${strip(m)}`}
     ${r.status === 'ineligible' ? '' : metMedicineHTML(m)}
     ${r.detail?.review ? '<p>Worth going through with a doctor.</p>' : ''}
-    <details class="fold" id="lg4MetForm"${mm0.waistCm == null && !mm0.bp?.sys ? ' open' : ''}><summary>My numbers</summary><div class="grid2"><label class="field">Waist reference<select id="lg4Region"><option value="">Not sure</option><option value="south-asian"${(mm.region || refStart) === 'south-asian' ? ' selected' : ''}>South Asian</option><option value="middle-east"${mm.region === 'middle-east' ? ' selected' : ''}>Middle Eastern</option></select></label>
-      <label class="field">Waist (cm)<input id="lg4MWaist" type="number" inputmode="decimal" value="${mm.waistCm ?? ''}"></label><label class="field">Waist date<input id="lg4MWaistD" type="date" value="${mm.waistDate || ''}"></label>
+    <details class="fold" id="lg4MetForm"${mm0.waistCm == null && !mm0.bp?.sys ? ' open' : ''}><summary>My numbers</summary><div class="grid2">
+      <label class="field">Waist reference<select id="lg4Region"><option value="">Not sure</option><option value="south-asian"${(mm.region || refStart) === 'south-asian' ? ' selected' : ''}>South Asian</option><option value="middle-east"${mm.region === 'middle-east' ? ' selected' : ''}>Middle Eastern</option></select></label>
+      <label class="field">Waist (cm)<input id="lg4MWaist" type="number" inputmode="decimal" value="${mm.waistCm ?? ''}"></label><label class="field">Waist date<input id="lg4MWaistD" type="date" value="${mm.waistDate || (mm.waistCm == null ? day0 : '')}"></label>
       <label class="field">Blood pressure top<input id="lg4Sys" type="number" value="${mm.bp?.sys ?? ''}"></label><label class="field">Bottom<input id="lg4Dia" type="number" value="${mm.bp?.dia ?? ''}"></label>
       <label class="field">Where measured<select id="lg4BpSet"><option value="">Choose</option><option value="clinic"${mm.bp?.setting === 'clinic' ? ' selected' : ''}>Clinic or clinician</option><option value="home-protocol"${mm.bp?.setting === 'home-protocol' ? ' selected' : ''}>Home, upper-arm cuff, seated, averaged</option></select></label>
-      <label class="field">BP date<input id="lg4BpD" type="date" value="${mm.bp?.date || ''}"></label></div>${waistNote(wo)}
-    <fieldset class="lg4-fs"><legend class="small">Do you take medicine specifically for…</legend><div class="grid2">${tq('tg', 'High triglycerides')}${tq('hdl', 'Low HDL')}${tq('bp', 'High blood pressure')}${tq('glucose', 'High blood sugar')}</div></fieldset>
+      <label class="field">BP date<input id="lg4BpD" type="date" value="${mm.bp?.date || (mm.bp?.sys == null && mm.bp?.dia == null ? day0 : '')}"></label></div>${waistNote(wo)}
+    <details class="fold" id="lg4MetMore"><summary>Medicine</summary>
+    <fieldset class="lg4-fs"><legend class="small">Do you take medicine specifically for…</legend><div class="grid2">${tq('tg', 'High triglycerides')}${tq('hdl', 'Low HDL')}${tq('bp', 'High blood pressure')}${tq('glucose', 'High blood sugar')}</div></fieldset></details>
     <button type="button" class="cta" data-lg4met="save">Save</button></details>
     ${bpListHTML(S)}
     ${launchFlag('lgEarlier') ? earlierHTML(H.metEarlier(S, (X, o) => lgModel(X, o).met)) : ''}
@@ -341,9 +344,10 @@ function recDetail(m) {
 /* -------------------------------------------------------------------- render -------------------------------------------------------------------- */
 /** Open one part from outside the panel (the page's one leading action, js/lg-lead.js). */
 let homeward = false, fresh = false; // opened from a ring on Home: Back returns there
-/** The Longevity tab itself was tapped. A result opened from Home closes, so the tab shows Longevity again (28 Dec 2026: it
+/** The Longevity tab itself was tapped: it always opens on its first page (30 Dec 2026: it reopened the last inner page).
+ *  A result opened from Home closes, so the tab shows Longevity again (28 Dec 2026: it
  *  stayed on that result for good). The ring opens the tab by the same tap, so its own first arrival is let through. */
-export function tabTapped() { if (fresh) { fresh = false; return; } if (homeward) openView('overview'); }
+export function tabTapped() { if (fresh) { fresh = false; return; } if (view !== 'overview') { fitEdit = fitAsk = null; openView('overview'); } } // 30 Dec 2026: any open page closes, not only one from Home
 export function openView(v, { home = false } = {}) { homeward = fresh = home; view = ['bio', 'fit', 'met', 'rec', 'phys', 'six', 'organs'].includes(v) && !(v === 'organs' && !readLgFlags().organList) ? v : 'overview'; if (view === 'phys') PHYS.reset(); SIX.reset(); }
 /** The Organs and Six months tiles, each with its own switch. A saved plan keeps its tile when switched off, so it can be deleted. */
 export function extraTiles(S, f = readLgFlags()) { return [...(f.organList ? [{ id: 'organs', label: 'Organs and your blood results', act: 'organs' }] : []), ...(f.sixMonths || S?.lg?.six ? [{ id: 'six', label: 'Your six months', act: 'six' }] : [])]; }
@@ -373,7 +377,7 @@ export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Da
       const age = val('lg4Age'); if (!Number.isInteger(age)) { const er = host.querySelector('#lg4AgeErr'); if (er) er.textContent = 'Type your age on that day.'; host.querySelector('#lg4Age')?.focus(); return; }
       saveBloods(S, () => confirmDraw(S, m.bioCol, age, { tz: at.tz }), { done: () => { save(); rerender(); } }); return;
     }
-    if (t.dataset.lg4med === 'yes') { const f = host.querySelector('#lg4MetForm'); if (f) { f.open = true; f.querySelector('fieldset')?.scrollIntoView({ block: 'center' }); f.querySelector('#lg4T_tg')?.focus(); } return; }
+    if (t.dataset.lg4med === 'yes') { const f = host.querySelector('#lg4MetForm'); if (f) { f.open = true; const more = f.querySelector('#lg4MetMore'); if (more) more.open = true; f.querySelector('fieldset')?.scrollIntoView({ block: 'center' }); f.querySelector('#lg4T_tg')?.focus(); } return; }
     if (t.dataset.lg4med === 'no') { const c = H.currentMetab(S, at) || {}, T = c.treat || {}; H.saveMetab(S, { ...c, treat: Object.fromEntries(['tg', 'hdl', 'bp', 'glucose'].map(k => [k, T[k] ?? metTreat(S, T)[k] ?? false])) }, at); save(); rerender(); return; }
     if (t.dataset.lg4miss) {
       saveBloods(S, () => addToDraw(S, m.bioCol, t.dataset.lg4miss, host.querySelector('#lg4Miss')?.value ?? '', host.querySelector('#lg4MissU')?.value ?? ''), { done: r => {
@@ -388,7 +392,7 @@ export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Da
     if (t.dataset.lg4fit) { if (!FQ.canSave()) return;
       const c = m.fitNow, rec = fitEdit ? c.history.find(r => r.id === fitEdit) : null;
       const i = { sex: rec?.inputs.sex || S.profile?.sex, age: val('lg4FAge'), waistCm: val('lg4FWaist'), rhr: val('lg4FRhr'), rhrProtocol: 'seated-rest', activity: FQ.readQuestion(host, 'lg4F') };
-      const bad = FQ.problem(i, { pregnant: pregnantNow(S) }); if (bad) { host.querySelector('#lg4FitErr').textContent = bad; return; }
+      const bad = FQ.problem(i, { pregnant: pregnantNow(S), postpartum: birthNow(S) }); if (bad) { host.querySelector('#lg4FitErr').textContent = bad; return; }
       H.saveCheck(S, c, i, rec, at); fitEdit = null; save(); rerender(); return;
     }
     if (t.dataset.lg4grip) {
@@ -402,8 +406,12 @@ export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Da
     if (t.dataset.lg4copy) { const txt = t.dataset.lg4copy; try { navigator.clipboard?.writeText(txt).then(() => { t.textContent = 'Copied'; }, () => {}); } catch {} return; }
     if (t.dataset.lg4met) {
       const tv = k => { const v = host.querySelector('#lg4T_' + k)?.value; return v === 'yes' ? true : v === 'no' ? false : undefined; };
-      H.saveMetab(S, { region: host.querySelector('#lg4Region')?.value || null, waistCm: val('lg4MWaist'), waistDate: host.querySelector('#lg4MWaistD')?.value || null,
-        bp: { sys: val('lg4Sys'), dia: val('lg4Dia'), setting: host.querySelector('#lg4BpSet')?.value || null, date: host.querySelector('#lg4BpD')?.value || null },
+      // A new number is measured today unless its date was changed too: 190/125 typed over an old reading kept the old date,
+      // so the warning called it old and dropped "Do not exercise" (independent check, 30 Dec 2026).
+      const changed = id => { const e = host.querySelector('#' + id); return !!e && e.defaultValue !== undefined && String(e.value) !== e.defaultValue; };
+      const dateOf = (id, nums) => { const v = host.querySelector('#' + id)?.value || null; return nums.every(n => val(n) == null) ? null : nums.some(changed) && !changed(id) ? L.localDate(now, tz || S?.profile?.tz || deviceTz()) : v; };
+      H.saveMetab(S, { region: host.querySelector('#lg4Region')?.value || null, waistCm: val('lg4MWaist'), waistDate: dateOf('lg4MWaistD', ['lg4MWaist']),
+        bp: { sys: val('lg4Sys'), dia: val('lg4Dia'), setting: host.querySelector('#lg4BpSet')?.value || null, date: dateOf('lg4BpD', ['lg4Sys', 'lg4Dia']) },
         treat: { tg: tv('tg'), hdl: tv('hdl'), bp: tv('bp'), glucose: tv('glucose') } }, at);
       try { syncBpUrgent(S, { now, tz: tz || S?.profile?.tz || deviceTz() }); } catch (e) { console.warn('bp urgent', e); } // a very high reading closes exercise promotion before the save
       save(); rerender(); return;

@@ -40,6 +40,28 @@ Lab programme covers the same fault, the weak link here stands down until that p
 | Upper back not turning much | 4 | `recordFinding` only (no test in the app yet) | Open Book Rotation 2×8/side warm-up; Thoracic Extension on Roller 2×8 warm-up | 3 | 4 wk | back | [J] needs QK sign-off |
 | Hips not turning in much | 4 | `recordFinding` only (no test in the app yet) | Hip Circles (prone) 2×8/side warm-up; Standing Hip Circles 2×8/side warm-up | 3 | 4 wk | hip | [J] needs QK sign-off |
 
+## Findings from a whole check (30 Dec 2026)
+QK, 30 Dec 2026, on posture, walking and landing findings going into the plan: "Yes, add them". One rule per check, so one
+notice and one Undo however many findings a photo or film has. Every line is [J] and **NOT YET CHECKED by a physio**.
+
+| Check | What counts | Findings → exercises (first that suits the person) | Dose | Re-check |
+|---|---|---|---|---|
+| Landing test | a clear film with 2+ landings in the last 28 days; knee in > 10° or sides > 5° apart | knee in → Banded Lateral Walk, Side-lying Hip Abduction, Step-down; side gap → Single-leg Balance, Step-down. No jumping drill is ever added by itself | 2 a session, 2 days a week | 4 wk |
+| Walking film | last 28 days; clear enough for joint angles. Uneven steps also needs a film fast enough to time steps | hip drop, knee drifting in, narrow steps, leg not travelling behind, uneven steps, stiff knee, leaning forward | 2 a session, 3 days a week | 4 wk |
+| Posture photo | newest photo of each view, last 28 days | the exercises the posture check already shows for each finding | 2 a session, 3 days a week | 4 wk |
+
+- One exercise from each finding first. Each finding stands down on its own for a sore area or a running rehab plan.
+- **A photo that asks for a physio adds nothing**, and takes out what an earlier photo added.
+- Front and side answer only for themselves: a clean front photo never clears something seen from the side. A clean posture
+  photo or walk never clears a fault seen in a lift.
+- No plan chosen: nothing is announced; the check's page still shows its advice.
+- The daily posture routine leaves out what is already in the workouts, and now follows the same limits (sore areas,
+  pregnancy, equipment, a paused rehab plan).
+- A film clears only what it could judge: a 30-frame film never clears uneven steps, and a film of one leg never clears a leg finding.
+- A notice names only exercises the workouts have room for (3 a session, all rules together). A coach's removal holds for every check.
+- Where the coach's Performance Lab programme covers a pattern (knees moving in, one side), the same finding here stands down.
+- Still advice only: slow walking pace (the pace chosen for the film), and bowling (technique).
+
 Notes for QK:
 - There is no dedicated pelvic-tilt camera rule. The split-squat cue `lu_torso` (lower back arching /
   trunk tipping) is the closest signal, so the card says "your lower back arching or your trunk tipping

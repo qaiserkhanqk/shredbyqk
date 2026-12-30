@@ -35,6 +35,9 @@ function measure() {
   const controls = document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button]');
   for (const el of controls) {
     if (!visible(el) || el.disabled) continue;
+    // 29 Dec 2026: the Cycle day log keeps its answers in a hidden select and shows them as one-tap buttons, which are measured
+    // here. Skipped only when nobody can reach it: not by touch, keyboard or screen reader.
+    if (el.tagName === 'SELECT' && el.getAttribute('aria-hidden') === 'true' && el.tabIndex < 0 && getComputedStyle(el).pointerEvents === 'none' && el.closest('label')?.nextElementSibling?.classList.contains('cy-picks')) continue;
     // A checkbox or radio inside its label is tapped through the label, so the label is the target.
     const t = (el.type === 'checkbox' || el.type === 'radio') && el.closest('label') ? el.closest('label') : el;
     // Inline links inside a sentence are exempt in WCAG 2.5.8.

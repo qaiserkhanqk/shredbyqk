@@ -20,15 +20,15 @@ Safer-by-default rules act now: they only remove or soften. Prescriptive rules d
 
 | Rule id | Tier | What the app does | What the member reads | Source | Evidence | Status |
 |---|---|---|---|---|---|---|
-| `bp-heart.no-max` | safer | High blood pressure or a heart condition, and no doctor's clearance recorded: no sets under 8 reps on loaded lifts, no maximal tests, no added sets. Rep floor of 8 is [J]. | With blood pressure or a heart condition, the app keeps lifts moderate: 8 reps or more, and breathe out as you lift. Do not hold your breath. | MacDougall 1985, arterial pressure in heavy lifting, PMID 3980383; Hackett 2013, PMID 23222073; Williams 2007, AHA resistance exercise statement, PMID 17638929; Paluch 2024 update, PMID 38059362; Riebe 2015, ACSM preparticipation screening, PMID 26473759 | J | acting; awaiting review |
+| `bp-heart.no-max` | safer | High blood pressure or a heart condition, and no doctor's clearance recorded: no sets under 8 reps on loaded lifts, no maximal tests, no added sets, no jumps, burpees, sprawls, sprints, cuts or skips. The rep floor of 8 and the impact line are [J]. | With blood pressure or a heart condition, the app keeps lifts moderate: 8 reps or more, and breathe out as you lift. Do not hold your breath. | MacDougall 1985, arterial pressure in heavy lifting, PMID 3980383; Hackett 2013, PMID 23222073; Williams 2007, AHA resistance exercise statement, PMID 17638929; Paluch 2024 update, PMID 38059362; Riebe 2015, ACSM preparticipation screening, PMID 26473759 | J | acting; awaiting review |
 | `diabetes.hypo-aware` | safer | Diabetes with insulin or a sulfonylurea (or diabetes medicine not specified): show a low-sugar awareness line. No change to the session. | On insulin or a sulfonylurea, exercise can lower your blood sugar. Keep fast sugar with you and follow your care team's plan for checking. | Colberg 2016, ADA position statement, PMID 27926890; ADA Standards of Care 2025 section 6, PMID 39651981; Riddell 2017, exercise in type 1 diabetes consensus, PMID 28126459 | abstract | acting; awaiting review |
-| `pregnancy.safer` | safer | Pregnant: no exercises lying flat on the back (week unknown, so applied throughout), no jumping, contact or fall-risk items, no Olympic lifts, no maximal tests, no sets under 8 reps, no added sets. | While you are pregnant the app leaves out moves lying on your back, jumping and moves where you could fall, and keeps lifts moderate. | ACOG Committee Opinion 804 (2020), PMID 32217980; Mottola 2018 Canadian guideline, PMID 30337460 | full-text | acting; awaiting review |
-| `postpartum.safer` | safer | Recovering after a birth: no jumping, running, sprinting or maximal tests, no sets under 8 reps, no added sets. A general exercise clearance does not lift it. Running and impact return only with her care team's approval for this recovery and a clear readiness check. [J]. | After a birth the app leaves out running, jumping and heavy sets. Running and impact come back when your doctor, midwife or physio has approved them and your readiness check is clear. | ACOG Committee Opinion 804 (2020), PMID 32217980; Mottola 2018 Canadian guideline, PMID 30337460 | J | acting; awaiting review |
+| `pregnancy.safer` | safer | Pregnant: no exercises lying flat on the back (week unknown, so applied throughout), no jumping, contact or fall-risk items, no Olympic lifts, no kettlebell swings or sprawls [J], no maximal tests, no sets under 8 reps, no added sets. | While you are pregnant the app leaves out moves lying on your back, jumping and moves where you could fall, and keeps lifts moderate. | ACOG Committee Opinion 804 (2020), PMID 32217980; Mottola 2018 Canadian guideline, PMID 30337460 | full-text | acting; awaiting review |
+| `postpartum.safer` | safer | Recovering after a birth: no jumping, running, sprinting or maximal tests, no sprawls, mountain climbers, kettlebell swings, sit-ups or other hard tummy work, no sets under 8 reps, no added sets. A general exercise clearance does not lift it. Running and impact return only with her care team's approval for this recovery and a clear readiness check. [J]. | After a birth the app leaves out running, jumping and heavy sets. Running and impact come back when your doctor, midwife or physio has approved them and your readiness check is clear. | ACOG Committee Opinion 804 (2020), PMID 32217980; Mottola 2018 Canadian guideline, PMID 30337460 | J | acting; awaiting review |
 | `stage.care-limit` | safer | She says her doctor or midwife has limited her activity in pregnancy or after a birth (or she is not sure): no jumping, running, Olympic lifts or maximal tests, no sets under 8 reps, no added sets, and a line pointing back to her care team. [J]. | Your care team has limited your activity. Follow what they told you; the app suggests nothing hard. | ACOG Committee Opinion 804 (2020), PMID 32217980; Mottola 2018 Canadian guideline, PMID 30337460 | J | acting; awaiting review |
 | `osteoporosis.no-flexion` | safer | Osteoporosis or low bone density: no sit-ups, crunches, loaded twists or toe-touch stretches (high spinal flexion). | With low bone density the app leaves out sit-ups, crunches and deep forward bends. | Brooke-Wavell 2022, UK consensus "Strong, Steady and Straight", PMID 35577538; Sinaki 1984, PMID 6487063 | abstract | acting; awaiting review |
 | `asthma.aware` | safer | Asthma: show a line to warm up and keep the reliever inhaler to hand. No change to the session. The app never tells anyone to take a medicine. | With asthma, warm up for about 10 minutes and keep your reliever inhaler with you. | Parsons 2013, ATS guideline: exercise-induced bronchoconstriction, PMID 23634861 | J | acting; awaiting review |
 | `joint-replacement.low-impact` | safer | A replaced joint: no jumping or running items (surgeon survey; which activities a surgeon allows varies, so this is [J] until the member's surgeon says otherwise). | With a replaced joint the app leaves out jumping and running. Your surgeon decides what you can go back to. | Swanson 2009, activity after hip and knee replacement (surgeon survey), PMID 19698910 | abstract | acting; awaiting review |
-| `older.no-max` | safer | Age 65 or over: no maximal tests in the Performance Lab. [J] age line. | From 65 the app does not ask for all-out tests. | Chodzko-Zajko 2009, ACSM older adults, PMID 19516148; Fragala 2019, NSCA, PMID 31343601 | J | acting; awaiting review |
+| `older.no-max` | safer | Age 65 or over: no maximal tests in the Performance Lab, and no jumps, burpees, sprawls, sprints, cuts or skips in any plan, rehab included, and easy running only, unless a doctor has cleared them for exercise. [J] age line. | From 65 the app does not ask for all-out tests. | Chodzko-Zajko 2009, ACSM older adults, PMID 19516148; Fragala 2019, NSCA, PMID 31343601 | J | acting; awaiting review |
 | `youth.no-adult-bands` | safer | Under 18: Performance Lab results are shown without adult comparison bands. | Under 18, results are shown without adult comparison bands. | Lloyd 2014, youth resistance training consensus, PMID 24055781 | J | acting; awaiting review |
 | `bp.aerobic-dose` | prescriptive | High blood pressure: moderate aerobic activity (40 to under 60% of reserve), 30 minutes or more on most days, with resistance work as a supplement. | General information: guidance for high blood pressure favours regular moderate activity, such as brisk walking most days. Ask your doctor what suits you. | Pescatello 2004, ACSM position stand: exercise and hypertension, PMID 15076798 | abstract | not-reviewed (not acting) |
 | `cardiac.resistance-dose` | prescriptive | Heart condition with clearance: resistance work at low to moderate effort, higher reps, 2 days a week, progressed slowly. | General information: with a heart condition, strength work is usually kept light to moderate. Ask your cardiologist before changing your training. | Williams 2007, AHA resistance exercise statement, PMID 17638929; Paluch 2024 update, PMID 38059362; Pelliccia 2021, ESC sports cardiology guideline, PMID 32860412 | full-text | not-reviewed (not acting) |
@@ -118,6 +118,49 @@ All [J].
 | `rehab.red-light` | Last rehab pain over its limit (red light): the whole session is 10% lighter and one set fewer on the extras. |
 | `rehab.paused-hold` | Programme paused for a warning sign or a stopped session, or an open warning sign: no loaded session; only rehab and mobility items stay. Same record the activity gate reads. |
 | `rehab.run-swap` | A sore leg area or a paused programme changes today's run (section 7). |
+
+### 4z. Gym lifts during lower-back rehab (30 Dec 2026, `js/train-guard.js rehabLiftsOut`)
+
+Found in a user test: the gym plan kept barbell back squats while the member was in phase 1 of lower-back rehab. Now:
+
+| When | Left out of the gym session |
+|---|---|
+| Phase 1 | Loaded squats, lunges and Romanian deadlifts; all jumps |
+| Middle phases | Barbell and Smith machine squats; all loaded lunges and Romanian deadlifts; all jumps |
+| Phases before the last | Also swings, thrusters, rack pulls, sled push and pull. Classes do a bridge instead |
+| Last phase | Nothing extra |
+| "See a physio before going further" is open (back, pelvis, hip, thigh, knee, shin, ankle) | Every loaded leg and lower-back lift |
+
+Basis: judgement [J]. It copies the order already in the app's own rehab plan. No trial was found that compares these lifts for safety in back pain. Supervised loading helped people with lasting pain (PMID 32411374), so this may be too careful for some.
+
+For the physio to decide: is the last phase right for the barbell squat, who may squat earlier, and what changes with leg symptoms. NOT YET CHECKED by a physio.
+
+### 4z-2. What replaces a move for a sore area, and running with a sore back (30 Dec 2026)
+
+- `js/personal.js`: for a sore knee, ankle, shin, calf, hamstring, groin, hip or lower back, the stand-in is never a jump, sprint, cut or skipping drill. [J]
+- `js/personal.js`: a stand-in that does not travel gets reps or seconds, never metres (8-12 reps, 30 s for a hold). [J]
+- `js/run-guard.js`: with a sore lower back the hard part of a run is offered as easy running. Easy runs are unchanged. [J]
+
+For the physio to decide: should hard running be offered as easy, or taken out, in phase 1 of lower-back rehab; and is an assisted pistol squat a fair stand-in for a sore ankle, shin or calf. NOT YET CHECKED by a physio.
+
+### 4z-3. Starting plan in pregnancy and after a birth (30 Dec 2026)
+
+- `js/app.js startLevel`: with no training level on file, a member who is pregnant or has recently given birth is offered the beginner plan, not the largest one. A level she gave is kept. [J]
+- `js/train-guard.js pregnancyOut`: moves lying on the tummy (chest-supported rows, back extensions) are also swapped in pregnancy. [J]
+
+For the clinician to decide: the app's own pregnancy and after-birth plans (`js/mommyplans.js`) stay locked until rules LS-PRE-WEEK and LS-POST-GRADE are signed. NOT YET CHECKED by a clinician.
+
+### 4z-4. A rehab phase of nothing but hops (30 Dec 2026, `js/app.js phaseRows`)
+
+Chronic ankle instability, last phase: all three moves are hop drills, left out at 65 or over and with blood pressure or heart until cleared. The phase before is then kept, so the page is not empty. [J]
+
+For the physio to decide: which balance or strength moves should stand in for the hop drills. NOT YET CHECKED by a physio.
+
+### 4z-5. Hard intervals, thrusters and wall balls (30 Dec 2026, `js/train-guard.js isHardWork`)
+
+In pregnancy, and after a birth until ready: interval and tempo sessions, bag rounds, thrusters and wall balls are left out, in the gym plan and in rehab. Easy running (where allowed), walking, the bike and the rower stay. It only takes work out. [J]
+
+For the clinician to decide: whether a trained member may keep some of it, and the same question at 65 or over and with blood pressure, where nothing was changed. NOT YET CHECKED by a clinician.
 
 ## 5. Corrective rules (`js/correctives-rules.js`)
 
@@ -802,6 +845,16 @@ Not clinical; listed so the reviewer can see it cannot override a rule above.
 | `criterion:hipCheck:p2:2` | progression criterion (psfs) | Hip pain (movement check), phase 2 (Strength): daily activities rating (PSFS) 7 or more | no |
 | `criterion:hipCheck:p3:1` | progression criterion (pain) | Hip pain (movement check), phase 3 (Full function): pain during exercise at or below 2/10, settled by the next morning | no |
 | `criterion:hipCheck:p3:2` | progression criterion (psfs) | Hip pain (movement check), phase 3 (Full function): daily activities rating (PSFS) 9 or more | no |
+
+### 9b. Exercises added from posture, walking and landing checks (30 Dec 2026) — NOT YET CHECKED
+Built because QK asked for it on 30 Dec 2026. No clinician has looked at it. Rules: `js/correctives-rules.js` (`landing`,
+`walking`, `posture`); table in `docs/weaklinks-rules.md`. For the physio:
+1. Does each exercise suit its finding? Should any finding stay as advice only?
+2. Is one posture photo enough, or should it be seen twice, as faults in a lift must be?
+3. Are 2 landings, 10° and 5° sensible limits for adding exercises?
+4. Uneven steps: should it add balance work, or go to a physio first?
+5. A hip drop of 12° or more in a walking or running film also says: film again, and see a physio if it shows again or there is pain,
+   weakness or numbness (`js/gait.js HIP_DROP_CHECK`, [J]). Is 12° right, and should the exercises wait until then?
 
 ## 10. Rehab progression guard (`js/rehab-progress.js`, wiring `js/rehab-guard.js progressionGuard`)
 

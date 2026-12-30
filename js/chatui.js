@@ -327,7 +327,7 @@ async function send() {
   // sounds distressed is now answered here, first: before this it could be answered by a food log, a setting change or
   // a "where is X" reply further down. The reply is the same fixed text as before (preRoute's soft check).
   const pol = AP.screen(text, { source: viaVoice ? 'voice-transcript' : 'typed', stage }); viaVoice = false;
-  if (route.reason==='Feeling unsafe' || route.reason==='Red flag' || route.kind==='support' || (route.kind==='check' && pol.safety)) {
+  if (route.reason==='Feeling unsafe' || route.reason==='Red flag' || route.kind==='support' || route.kind==='loss' || route.kind==='aftercare' || route.kind==='callToday' || (route.kind==='check' && pol.safety)) {
     const answer = offlineReply(text,{age:X.S.profile?.age,coachName:coachName(),country,stage});
     if (!live()) answer.body = AP.honestReply(answer.body, { coachName: coachName() }); // nobody is connected: never "flagged for QK"
     rows.push(mine, {id:'local-help-'+Date.now(),sender:'assistant',body:answer.body,created_at:new Date().toISOString()});

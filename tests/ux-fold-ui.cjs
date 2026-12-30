@@ -50,6 +50,12 @@ const HOME = ['scoreCard', 'readyCard', 'moodHome', 'chatCard', 'bpHome', 'guide
   check('today\'s card stays outside, with its button', await p.evaluate(() => { const body = document.querySelector('#homeMore .fold-body'), card = document.getElementById('todayCard');
     return card && !card.hidden && !body.contains(card) && [...card.querySelectorAll('button')].some(x => x.getClientRects().length); }));
   const brainWas = await p.evaluate(() => { const e = document.getElementById('brainHome'); return { html: e.innerHTML, hidden: e.hidden }; });
+  // 30 Dec 2026: Home draws this card once more shortly after it opens, which wiped the test's own card. A real support card is
+  // drawn by that same step. So wait until Home has stopped drawing it before putting the test's card in.
+  for (let was = '', same = 0, i = 0; same < 4 && i < 40; i++) { const now = await p.evaluate(() => { const e = document.getElementById('brainHome'); e.firstElementChild?.setAttribute('data-seen', '1'); return e.innerHTML; }); same = now === was ? same + 1 : 0; was = now; await p.waitForTimeout(250); }
+  // 31 Dec 2026: a change saved moments ago is announced once, at most 3 s later (js/announce.js), and then this card is
+  // drawn again. Measure after that, not in the middle of it.
+  await settled(p, '#brainHome', { quietMs: 3500, timeout: 15000 });
   for (const kind of ['support', 'plan']) {
     await p.evaluate(k => { const e = document.getElementById('brainHome'); e.hidden = false; e.innerHTML = `<div class="card" data-bxcard="tip">A tip</div><div class="card" data-bxcard="${k}">Test ${k}</div>`; }, kind); await p.waitForTimeout(400);
     check(`the brain card stays outside when it holds ${kind === 'plan' ? 'a change to today\'s plan' : 'support'}`, await p.evaluate(k => { const body = document.querySelector('#homeMore .fold-body'), e = document.querySelector(`#today [data-bxcard=${k}]`); return !!e && !body.contains(e) && e.getClientRects().length > 0; }, kind));

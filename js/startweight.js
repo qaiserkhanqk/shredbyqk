@@ -16,7 +16,7 @@
 // lift (KNOWN), the beginner's deadlift (HINGE) and the split squat weight (SPLIT).
 //
 // Pure: no DOM, storage or clock reads (now is passed in). Tested by tests/startweight.test.mjs.
-import { liftClass, floorLoad, fromUnit, toUnit } from './progression.js';
+import { liftClass, floorLoad, fromUnit, toUnit, sessionsOf, onTime } from './progression.js';
 import { isBeginner } from './train-guard.js';
 
 export const SOURCES = Object.freeze({ squat: { min: 40, max: 140 }, benchPress: { min: 25, max: 70 } }); // kg, 6-rep max [J]
@@ -34,9 +34,11 @@ export function sixRM({ kg, reps, rir = 0 } = {}) {
   if (!pos(kg) || !pos(reps) || reps > 12) return null;
   return kg * (1 + (reps + Math.min(4, Math.max(0, +rir || 0))) / 30) / 1.2;
 }
+/** Working sets of the last 28 days. An old workout logged after a newer one never raises a first weight (js/progression.js onTime). */
+const recent = (sessions, ex, now) => onTime(sessionsOf(sessions, ex).filter(d => d[0].at <= now)).flat().filter(s => now - s.at < FRESH_DAYS * 864e5);
 /** The best recent proof of a source lift: what the member told the app, or working sets of the last 28 days. */
 export function sourceMax(id, { told = null, sessions = [], now = 0 } = {}) {
-  const sets = sessions.filter(s => s && s.ex === id && !s.demo && !s.guided && s.type !== 'W' && s.at <= now && now - s.at < FRESH_DAYS * 864e5);
+  const sets = recent(sessions, id, now);
   const all = [...(told ? [told] : []), ...sets].map(sixRM).filter(pos); // an unrated set counts as nothing left: lighter
   return all.length ? Math.max(...all) : null;
 }
@@ -78,7 +80,7 @@ export function knownScale(id, { sex = null, level = null, group = 'member', wei
   const sx = sex === 'male' ? 'male' : 'female'; let out = 1;
   for (const p of PEERS[id] || []) {
     const best = BEST[group]?.[sx]?.[level]?.[p] ?? BEST.member[sx][level]?.[p], assumed = best * Math.min(+weightKg || 0, BODY.cap[sx]) * ageShare(age); if (!(assumed > 0)) continue;
-    const sets = sessions.filter(s => s && s.ex === p && !s.demo && !s.guided && s.type !== 'W' && s.at <= now && now - s.at < FRESH_DAYS * 864e5);
+    const sets = recent(sessions, p, now);
     const near = sets.some(s => (s.rir != null && s.rir <= 1) || s.reps < s.target) || new Set(sets.map(s => new Date(s.at).toDateString())).size > 1; // [J] a lift is known from a set close to the limit, or from two days of training it: one light first day says nothing
     const all = [...(told[p] ? [told[p]] : []), ...(near || told[p] ? sets : [])].filter(s => pos(s.kg) && pos(s.reps)).map(s => s.kg * (1 + (Math.min(20, s.reps) + Math.min(4, Math.max(0, +s.rir || 0))) / 30));
     if (all.length) out = Math.min(out, Math.max(...all) / assumed);
@@ -153,9 +155,9 @@ export function beginnerHinge(items, { profile, sessions = [], override = {}, ok
 
 /* ---------- A light weight for the Bulgarian split squat (QK, 28 Dec 2026: "add a light split squat weight") ---------- */
 // The library lists its bench, so the app saw no weight in it. 4 kg in EACH hand is the app's lightest first dumbbell. [J] approved by QK, 28 Dec 2026
-export const SPLIT = Object.freeze({ id: 'bulgarian', kg: 4, as: 'Dumbbells' });
+export const SPLIT = Object.freeze({ id: 'bulgarian', ids: Object.freeze(['bulgarian', 'chairBulgarian']), kg: 4, as: 'Dumbbells' });
 /** The exercise as the weight rules should see it: with dumbbells, or as it is (bodyweight). Every other lift is untouched.
  *  used: a weight is already logged or set for it, so the ordinary limits for a dumbbell lift take over. */
 export function withLoad(item, { dumbbells = false, beginner = true, safe = false, used = false } = {}) {
-  return item?.id === SPLIT.id && dumbbells && (used || (!beginner && safe)) ? { ...item, equipment: SPLIT.as } : item;
+  return SPLIT.ids.includes(item?.id) && dumbbells && (used || (!beginner && safe)) ? { ...item, equipment: SPLIT.as } : item;
 }

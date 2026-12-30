@@ -33,9 +33,11 @@ const inline = f => code(f).replace(/^import .*;$/gm, '').replace(/^export /gm,'
       const memory={returningAreas:()=>[]}, adjustKg=(k,kg)=>({kg}),persist=()=>{},toast=()=>{};
       const JF={holds:()=>window.held!=null,heldKg:()=>window.held??null};
       ${jointKg}
-      const SW={SPLIT:{id:'split'}}, FIRST_LIFTS={TWIST:{id:'twist'}};
+      const SW={SPLIT:{id:'split',ids:['split']}}, FIRST_LIFTS={TWIST:{id:'twist'}};
       ${liftOf}
       // 29 Dec 2026 (review of 347): a weight planned as a % of the max, and a sport plan's deload week, bring no offer.
+      // 29 Dec 2026: a lift on the weekly build-up (js/loadplan.js) brings no offer either. The real waveFor is tested in weights-ui.
+      const waveFor=()=>window.wave??{}, stepFor=()=>false; // not a beginner: normal steps
       const strengthPct=()=>window.pct??null, programScheme=()=>window.scheme, activeProgram=()=>({athlete:!!window.sport}), athleteSeason=()=>({pos:{deload:!!window.deload}});
       ${helpers}
       window.begin = () => {
@@ -67,6 +69,7 @@ const inline = f => code(f).replace(/^import .*;$/gm, '').replace(/^export /gm,'
     assert.equal(await offers({ before: true, pct: .75, scheme: { lo: 4, hi: 4, sets: 5 } }), false, 'planned %: no offer');
     assert.equal(await offers({ pct: .75, scheme: { lo: 4, hi: 4, sets: 5 } }), true, 'the first day on a lift has no % yet');
     assert.equal(await offers({ before: true, pct: .75, scheme: { lo: 6, hi: 8, sets: 3 } }), true, 'a rep range is not planned by %');
+    assert.equal(await offers({ before: true, wave: { planned: { kg: 100 } } }), false, 'weekly build-up: no offer'); await p.evaluate(() => { window.wave = null; });
     assert.equal(await offers({ sport: true, deload: true }), false, 'sport plan deload week: no offer');
     assert.equal(await offers({ sport: true }), true, 'sport plan, other weeks');
     // A joint that hurt: no offer to go heavier, and the weight stays.
