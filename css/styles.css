@@ -2435,6 +2435,7 @@ dialog.sp-dlg { width: min(94vw, 460px); max-height: 88vh; overflow-y: auto; } .
 #srPlan .sr-row.now { padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface-2); } #srPlan .sr-row.now .sp-pic { width: 72px; height: 72px; }
 #srPlan .sr-row .check { justify-content: space-between; } #srPlan .sr-row .check > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } #srPlan .sr-row .check > span > .muted { display: block; font-weight: 400; } #srPlan .sr-row input { order: 2; border-radius: 50%; }
 #srPlan .check.now { font-size: 1.25rem; font-weight: 650; } #srPlan .later { color: var(--muted); } #srPlan .later .sp-pic { opacity: .6; }
+.sp-choice { position: relative; } .sp-choice > i { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: var(--text); color: var(--surface); font-style: normal; font-weight: 700; line-height: 1; }
 .sr-shelf { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; } .sr-shelf .sp-btn { position: relative; } .sr-shelf .sp-pic { width: 56px; height: 64px; } .sr-stopdot { position: absolute; top: 0; right: 0; width: 20px; height: 20px; border-radius: 50%; background: var(--bad); color: #000; font: 700 .8rem/20px var(--f-body); text-align: center; }
 .sr-has { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; } .sr-has .linkbtn { min-height: 44px; } .sr-hasline { margin: 0; }
 #srPlan .now input { appearance: none; -webkit-appearance: none; width: 56px; height: 56px; flex: none; border: 2px solid var(--accent-mint); display: grid; place-items: center; } #srPlan .now input::after { content: '✓'; font-size: 1.6rem; color: var(--accent-mint); }
@@ -4132,6 +4133,7 @@ html .app .hs-metric { border: 0 !important; background: none !important; box-sh
 #statsWrap .card.chart:has(.empty):not(:has(svg)) { display: none; } /* a chart shows once it has something to draw */
 #lgMore .lg-assess { margin-top: 12px; }
 html[data-qk-theme="studio"] #today[data-feel-top] #readyCard { background: none; border: 0; box-shadow: none; padding: 0 4px; }
+#formMeters > .depth-meter { grid-column: 1 / -1; flex-direction: column; align-items: stretch; gap: 4px; margin: 0 2px; } /* 31 Dec 2026: it sat in half a row and its words broke into six lines */
 #formMeters > .rep-line { grid-column: 1 / -1; margin: 0 2px; font-size: .88rem; }
 #formMeters .meter { overflow: hidden; } #formMeters .dots { flex-wrap: nowrap; align-items: flex-end; height: 26px; gap: 3px; } #formMeters .dots i { flex: 0 1 12px; min-width: 2px; } /* 30 reps still fit inside the card */
 /* Sign-up: every main button as wide as the fields */
@@ -4275,3 +4277,21 @@ html[data-pages] #suppPage:not([open]) { display: none; }
 .ur .fb-cells, .ur .fb-chart, .ur .fb-mini, .ur .fb-sq, .ur .fb-range { direction: ltr; } .ur .fb-go { font-family: var(--f-body); direction: ltr; unicode-bidi: isolate; transform: scaleX(-1); } .ur :is(.fb-tile, .fb-goalrow) .num { text-align: right; } /* time runs left to right in every chart */
 .fb-out { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } .fb-out .num { font-size: 1.35rem; text-align: right; }
 html[data-pages] :is(#goalPage, #numPage):not([open]) { display: none; }
+
+/* Home, 30 Dec 2026: with a pregnancy or after-birth card open, its question stands for "How do you feel today?", and Start is shown once. */
+body:has(#stFeel, #stageToday[data-felt]) #readyCard:not(.answered):not([data-open]), body:has(#stFeel, #stageToday[data-felt]) .st-feel { display: none; }
+body:has(#hwStart:not([hidden])) #stageToday [data-st="train"] { display: none; }
+.tr-stage { position: relative; line-height: 0; } .tr-stage video { width: 100%; height: auto; border-radius: 12px; }
+.tr-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* Correct this (js/clip-mark-ui.js, 30 Dec 2026): coaches only. */
+.clipmark-pill { position: fixed; right: 16px; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 90; width: auto; padding: 13px 20px; }
+.clipmark { width: min(100%, 520px); max-width: 100%; max-height: 92dvh; margin: auto auto 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 22px 22px 0 0; background: var(--surface); color: var(--text); padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+.clipmark::backdrop { background: rgb(0 0 0 / .6); } .clipmark video { width: 100%; max-height: 38dvh; border-radius: 12px; background: #000; }
+.clipmark-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.clipmark-row { border: 0; border-top: 1px solid var(--line); margin: 0; padding: 12px 0 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.clipmark-row legend { padding: 0; font-weight: 650; overflow-wrap: anywhere; } .clipmark .btn-row > * { flex: 1 1 88px; }
+.clipmark-opt { position: relative; display: flex; } .clipmark-opt input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.clipmark-opt span { flex: 1; min-height: 44px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 99px; background: var(--surface-2); padding: 0 10px; }
+.clipmark-opt input:checked + span { background: var(--text); color: var(--bg); } .clipmark-opt input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; }
+.clipmark [hidden] { display: none; }

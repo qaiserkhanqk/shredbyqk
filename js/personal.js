@@ -160,6 +160,10 @@ export function hurts(lib, id, areas = []) {
   return areas.some(a => { const r = PAIN[a]; return r && (r.avoidIds.includes(id) || r.avoidPattern.includes(x.pattern) || (r.avoidKinds || []).includes(x.kind)); });
 }
 
+/** Not to be offered by hand either: what hurts, and any jump, sprint or cut for a sore leg or back (a sore back was offered
+ *  burpees and jumping jacks in the Swap list, 30 Dec 2026) [J]. */
+export const notForSwap = (lib, id, areas = []) => hurts(lib, id, areas) || (areas.some(a => LEGS_BACK.includes(a)) && (['plyo', 'run'].includes(lib[id]?.kind) || IMPACT_IDS.includes(id) || SPRINT_IDS.includes(id) || isSpringy(lib[id]) || /\b(jump|hop|bound)/i.test(lib[id]?.name || '')));
+
 /**
  * A program day made personal: exercises the client can't do (equipment), shouldn't do (pain) or keeps
  * skipping are swapped for the closest alternative; pain areas get two rehab moves first.
@@ -173,7 +177,10 @@ export function expandAvoid(avoid = [], lib, { runningPlan = false } = {}) {
   if (avoid.includes('running') && !runningPlan) out.push(...runIds(lib));
   return [...new Set(out)];
 }
-export function personalDay(items, lib, { have, pain = [], avoid = [], impact = [], must = [] } = {}) {
+export function personalDay(items, lib, { have, pain = [], avoid = [], impact = [], must = [], covered = [] } = {}) {
+  // covered: areas with a rehab programme running (31 Dec 2026). The programme's own session is done first and holds this
+  // phase's exercises, so nothing from the general list is added on top: day one of an ACL programme used to get a Spanish
+  // squat hold, a tendon-pain exercise, in the gym workout. Only takes exercises out.
   // must: what a declared condition leaves out (26 Dec 2026, audit M01). Like a sore area it is swapped or dropped, never
   // kept because nothing else fits: before this a run stayed in the day when no other exercise matched the kit.
   const swaps = [], used = new Set(items.map(it => it[0]));
@@ -242,7 +249,7 @@ export function personalDay(items, lib, { have, pain = [], avoid = [], impact = 
   // Two gentle moves per sore area, from the ones this set-up allows (a band move needs a band; domain training found
   // 521 band moves given to people with no band). Falls back to the area's no-equipment moves. Never one a declared
   // condition leaves out: a sore area used to bring bridges and curl-ups into a pregnancy (29 Dec 2026).
-  const rehab = [...new Set(pain.flatMap(a => [...(PAIN[a]?.rehab || []), ...(PAIN[a]?.alt || [])].filter(id => lib[id] && !used.has(id) && canDo(lib, id, have) && !must.includes(id)).slice(0, 2)))].map(id => [id, 2, lib[id].hold || /iso|Iso/.test(id) ? '30s' : '12', 45, 'Rehab: easy, pain-free range']);
+  const rehab = [...new Set(pain.filter(a => !covered.includes(a)).flatMap(a => [...(PAIN[a]?.rehab || []), ...(PAIN[a]?.alt || [])].filter(id => lib[id] && !used.has(id) && canDo(lib, id, have) && !must.includes(id)).slice(0, 2)))].map(id => [id, 2, lib[id].hold || /iso|Iso/.test(id) ? '30s' : '12', 45, 'Rehab: easy, pain-free range']);
   return { items: [...rehab, ...out.filter(Boolean)], swaps };
 }
 

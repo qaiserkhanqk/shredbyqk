@@ -4,10 +4,13 @@
 // 29 Dec 2026, asked for by QK. Rules:
 //  - Only a product whose ingredients are listed can be offered. Without them the clash, pregnancy and under-18 checks
 //    have nothing to read, so the member may still add it, marked "not checked".
-//  - A medicine (js/skin-rules.js isMedicine) is never offered. Nothing here ranks by brand, price or payment.
+//  - A medicine (js/skin-rules.js isMedicine) is never offered. Nothing here ranks by price or payment.
+//  - 30 Dec 2026 (QK): a product without a full list is in no list at all, only where the member already has it. A list from
+//    one source, not checked against the pack, comes last, and never to someone a wrong list could hurt (careful()).
 import { activesOf, checkClashes } from './skinactives.js';
 import { isMedicine } from './skin-rules.js';
 import { inGroup } from './skincare.js';
+import { points } from './skin-picks.js'; // which of the products that suit comes first
 
 export const KIND_NAME = Object.freeze({ cleanser: 'Cleanser', toner: 'Toner', serum: 'Serum', moisturiser: 'Moisturiser', sunscreen: 'Sunscreen', eye: 'Eye care', mask: 'Mask', exfoliant: 'Exfoliant' });
 export const FROM = Object.freeze({ kr: 'Korean', jp: 'Japanese', pk: 'In Pakistan', ae: 'In the UAE', gl: 'Worldwide' });
@@ -25,7 +28,7 @@ function photoOf(list, sources) {
 }
 export function decode(file) {
   const off = file?.photosOff, hide = b => off === true || (Array.isArray(off) && off.includes(b)); // if a brand objects: every photo, or that brand's, becomes the drawn pack (PHOTOS_OFF in tools/build-skin-products.py)
-  return (file?.products || []).map(p => [p, hide(p.b) ? null : photoOf(p.f, file.photoSources)]).map(([p, photo]) => ({ id: (p.s === 'f' ? 'fda' : 'obf') + p.c, ...(p.s === 'f' ? { label: p.c } : { code: p.c }), date: p.d, from: p.o, ...(p.w ? { sold: p.w } : {}), brand: p.b, name: p.n, kind: p.k, photo, pic: photo?.pic || null, text: p.t || '' }));
+  return (file?.products || []).map(p => [p, hide(p.b) ? null : photoOf(p.f, file.photoSources)]).map(([p, photo]) => ({ id: (p.s === 'f' ? 'fda' : 'obf') + p.c, ...(p.s === 'f' ? { label: p.c } : { code: p.c }), date: p.d, from: p.o, ...(p.w ? { sold: p.w } : {}), ...(p.u ? { use: p.u } : {}), brand: p.b, name: p.n, kind: p.k, sure: p.s === 'f' || p.v === 1, photo, pic: photo?.pic || null, text: p.t || '' }));
 }
 const memo = new WeakMap();
 const cached = (p, key, make) => { let m = memo.get(p); if (!m) memo.set(p, m = {}); return (m[key] ??= make()); };
@@ -53,6 +56,11 @@ function partly(text) {
 /** The active is there to do something: in the name, or in the first third of the list. [J] A trace at the end is often only for pH. */
 export const leads = (p, g) => cached(p, `lead-${g}`, () => { const i = ingredients(p), n = Math.ceil(i.length / 3); return [{ name: p.name }, { text: i.slice(0, n).join(', ') }].some(x => activesOf(x).some(a => a.group === g)); });
 
+/** Stricter, for the vitamin C and niacinamide steps: high in the list itself. [J] A pad with "Vitamin C" in its name had it after its fragrant oils. */
+export const high = (p, g) => cached(p, `high-${g}`, () => { const i = ingredients(p); return activesOf({ text: i.slice(0, Math.ceil(i.length / 3)).join(', ') }).some(a => a.group === g); });
+/** Sponge spicules: tiny needles that open channels in the skin (PMID 34959402, 41402578). [J] Never picked, above all not with a retinoid; no independent test of the two together on faces was found. Still in search. */
+export const spicules = p => cached(p, 'spic', () => /spicul|spongilla|hydroly[sz]ed sponge/i.test(`${p.name}, ${checkText(p)}`));
+
 // Read from every piece of the list, also pieces too long to show as a name, and from the list before a correction.
 const pieces = p => cached(p, 'pieces', () => split(checkText(p)));
 const anyIn = (p, key, ...g) => cached(p, key, () => pieces(p).some(i => inGroup(i, ...g)));
@@ -66,7 +74,7 @@ export const reacts = p => cached(p, 'react', () => { const l = pieces(p).filter
 const MEDICINE = /\b(clobetas|betameth|hydrocortis|mometas|triamcin|fluocin|dexameth|prednis|minoxidil|ketocona|clotrimaz|miconaz|terbinaf|tazarot|trifarot|tretinoin|isotretin|adapalen|clindamyc|erythromyc|metronidaz|ivermect|tacrolim|pimecrolim|lidocain|benzocain|neomyc|bacitrac|mupiroc|hydroquinon|benzoyl ?peroxid|azelaic)\w*|\bmercur(y|ous|ic)\b|\bcalomel\b|hydrargyr/i;
 const medicine = p => cached(p, 'med', () => MEDICINE.test(`${p.name}, ${checkText(p)}`));
 
-export const whoKey = (w = {}) => JSON.stringify([!!w.pregnant, !!w.minor, w.rx || [], [...(w.held || [])], !!w.sensitive, !!w.itchy, w.type || '', !!w.darkMarks, !!w.halal, !!w.breakoutProne]);
+export const whoKey = (w = {}) => JSON.stringify([!!w.pregnant, !!w.minor, w.rx || [], [...(w.held || [])], !!w.sensitive, !!w.itchy, w.type || '', !!w.darkMarks, !!w.halal, !!w.breakoutProne, [...(w.concerns || [])].sort(), !!w.careful]);
 /**
  * Does it suit this person? who: { pregnant, minor, rx: [ids], held: Set, sensitive, itchy }
  * { level: 'ok' | 'ask' | 'stop' | 'unknown', text, why }. 'unknown': no ingredient list, so nothing could be checked.
@@ -85,9 +93,21 @@ function fitNow(p, who) {
   if (who.held?.size && ACTIVE.some(x => has(x) && who.held.has(x))) return { level: 'ask', text: 'With your health condition or medicine: ask your pharmacist first.' };
   // AAD, sensitive skin: fragrance-free, and try new products on a small area first (aadSensitive).
   if ((who.sensitive || who.itchy) && scent(p)) return { level: 'ask', why: 'scent', text: 'Has fragrance. Try a little on your arm first.' };
+  if (listed(p) && !checked(p) && careful(who)) return { level: 'unknown', text: '' };
   if (!listed(p) || ((who.sensitive || who.itchy) && scent(p) == null)) return { level: 'unknown', text: 'No full ingredient list, so this is not checked.' };
   return { level: 'ok', text: '' };
 }
+/** The list was read from the pack itself: the US label, the photo of the ingredient panel, or the member's own typing or correction. */
+export const checked = p => p.sure !== false || p.was != null;
+/** Someone a wrong list could hurt: sensitive skin, pregnancy, under 18, a prescription, or any declared condition, allergy or medicine. */
+export const careful = (w = {}) => !!(w.careful || w.sensitive || w.itchy || w.pregnant || w.minor || w.held?.size || (w.rx || []).some(x => x !== 'none'));
+/** Can it be in a list at all? Without a full ingredient list, only the member's own or already saved products (kept: Set of ids). */
+export const shown = (p, kept) => p.from === 'me' || listed(p) || !!kept?.has(p.id);
+const third = p => cached(p, 'third', () => { const i = ingredients(p); return i.slice(0, Math.ceil(i.length / 3)); });
+const spfOf = p => +(String(p.name).match(/SPF ?(\d+)/i)?.[1] || 0);
+const picked = (p, who, step) => cached(p, `pick-${step}-${whoKey(who)}`, () => points({ kind: p.kind, name: p.name, all: ingredients(p), first: third(p), has: g => groups(p).includes(g), scent: scent(p), alcohol: dryAlcohol(p), spf: spfOf(p) }, who, step));
+/** Why a product is where it is, for our own records and tests; never shown. */
+export const pickWhy = (p, who, step = '') => picked(p, who, step).why;
 /** Only decides between products that suit equally: one with a picture before one with a drawn pack. */
 const looks = p => (p.pic ? 1 : 0);
 /** What the member marked as a fail (who.failed) is never offered. */
@@ -95,12 +115,25 @@ const offer = (p, who) => !who.failed?.has(p.id) && fit(p, who).level === 'ok';
 const ORDER = { me: -1, kr: 0, jp: 1, pk: 2, gl: 3 }; // QK, 29 Dec 2026: Korean first, then Japanese, then sold in Pakistan
 const byOrder = (a, b) => (ORDER[a.from] ?? 9) - (ORDER[b.from] ?? 9) || listed(b) - listed(a) || looks(b) - looks(a) || a.brand.localeCompare(b.brand) || a.name.localeCompare(b.name);
 
-/** Products to show for one routine step: right kind, the step's own ingredient, no other strong active, and suits. */
+// QK's "Korean first" stays, as a head start of one and a half points [J]: it wins between near equals, not over what suits the skin.
+// A real photo wins only between near equals [J]: smaller than the smallest skin rule (half a point). At .25 it began to cost skin points.
+const PHOTO = .2;
+const HOME = { me: 2, kr: 1.5, jp: .75, pk: .5 };
+const best = (list, who, step) => { const at = new Map(list.map(p => [p, (checked(p) ? 100 : 0) + picked(p, who, step).n + (HOME[p.from] || 0) + (p.pic ? PHOTO : 0)])); return list.sort((a, b) => at.get(b) - at.get(a) || byOrder(a, b)); };
+/** The products for one routine step, best for this person first. The first one is the app's choice: right kind, the step's own ingredient, no other strong active, and suits. */
 export function forStep(step, who, list, max = 12) {
   const kinds = SLOT_KINDS[step?.slot]; if (!kinds || step.id === 'rx') return [];
   const want = step.slot === 'treat' ? step.guide : null;
-  const fits = list.filter(p => kinds.includes(p.kind) && offer(p, who) && (!want || (groups(p).includes(want) && leads(p, want) && placeFor(p).slot === 'treat')) && !groups(p).some(g => STRONG.includes(g) && g !== want));
-  return spread(fits.sort(byOrder), max);
+  const strong = STRONG.includes(want), fits = list.filter(p => kinds.includes(p.kind) && p.use !== 'body' && !spicules(p) && offer(p, who) && (!want || (groups(p).includes(want) && (strong ? leads : high)(p, want) && placeFor(p).slot === 'treat')) && !groups(p).some(g => STRONG.includes(g) && g !== want));
+  const l = best(fits, who, step.guide || step.slot); // spread over the brands, but never a list from one source before a checked one
+  // A niacinamide or vitamin C cream suits this step and Moisturise, and was picked for both: put on twice. Creams come after serums here.
+  const cream = p => !!want && !strong && p.kind === 'moisturiser', turn = ok => spread([...l.filter(p => checked(p) === ok && !cream(p)), ...l.filter(p => checked(p) === ok && cream(p))], max);
+  return [...turn(true), ...turn(false)].slice(0, max);
+}
+/** The routine without the treatments nothing suits: left out, not filled with a poor match. make(no): builds it; can(step, part): is there a product? */
+export function fitRoutine(make, can) {
+  const r = make({}), gap = (part, ...ids) => r[part].some(s => ids.includes(s.id) && !can(s, part)), no = { noAcid: gap('pm', 'aha', 'bha'), noVitc: gap('am', 'vitc') };
+  return no.noAcid || no.noVitc ? make(no) : r;
 }
 /** No more than two from one brand before every other brand has had a turn. */
 function spread(list, max) {
@@ -128,16 +161,16 @@ export function similar(p, who, list, max = 12) {
   const w = x => (BASE.has(x) ? .2 : 1), sum = s => [...s].reduce((t, x) => t + w(x), 0), wa = sum(a), key = groups(p).filter(g => ACTIVE.includes(g));
   const out = [];
   for (const q of list) {
-    if (q.id === p.id || q.kind !== p.kind || !offer(q, who)) continue;
+    if (q.id === p.id || q.kind !== p.kind || q.use !== p.use || !offer(q, who)) continue;
     const g = groups(q); if (ACTIVE.some(x => g.includes(x) !== key.includes(x))) continue; // the same strong ingredients, or none
     const b = names(q); if (b.size < 8) continue;
     const both = [...a].filter(x => b.has(x)), s = sum(both), score = s / (wa + sum(b) - s);
     if (score >= .15) out.push({ p: q, same: both.length, of: a.size, score });
   }
-  return out.sort((x, y) => y.score - x.score || byOrder(x.p, y.p)).slice(0, max).sort((x, y) => near(y) - near(x) || looks(y.p) - looks(x.p) || y.score - x.score); // the closest first; between equally close ones the better photo
+  return out.sort((x, y) => y.score - x.score || byOrder(x.p, y.p)).slice(0, max).sort((x, y) => near(y) - near(x) || checked(y.p) - checked(x.p) || looks(y.p) - looks(x.p) || y.score - x.score); // the closest first; between equally close ones the better photo
 }
 const near = x => Math.round(x.score * 20); // [J] within a twentieth counts as equally close
-export const withIngredient = (group, who, list, max = 24) => spread(list.filter(p => groups(p).includes(group) && leads(p, group) && offer(p, who)).sort(byOrder), max);
+export const withIngredient = (group, who, list, max = 24) => spread(list.filter(p => groups(p).includes(group) && leads(p, group) && offer(p, who)).sort((a, b) => checked(b) - checked(a) || byOrder(a, b)), max);
 
 const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); // "loreal" and "l'oréal" are the same word
 /** Search by name, brand, kind or the number under the bars. Every word must match. */

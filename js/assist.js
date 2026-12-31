@@ -12,6 +12,7 @@ import { quietNow, lifeStage } from './lifestage.js';
 import { holdLine, isUnusual } from './weeknote.js';
 import { noteSafety } from './urgent-note.js';
 import { crisisLine } from './safety.js';
+import { nameInLine } from './name-line.js';
 const has = (re, t) => re.test(t);
 const LOG = /^\s*((hey|hi|ok|okay|please|yaar|bhai|muhammad|plz|pls)[\s,]+){0,2}(add|log|track|i\s+(just\s+)?(ate|had)|i'?ve\s+(eaten|had)|ate|had|maine|mainay|main\s+ne)\b/i;
 const FOOD = /\b(what (do|should|can) i (need to )?eat|what('?s| is) for (breakfast|lunch|dinner|iftar|sehri|suhoor)|how (many|much) (calories|kcal|protein)|calories (left|remaining)|protein (left|remaining)|diet plan|my diet|what to eat|kya khaun|kya khana|kya khaana|(protein|calories|kcal) (kitn[aie]|kitni) (reh|rah|baqi|baaqi|bach)\w*|kitn[aie] (protein|calories|kcal) (reh|rah|baqi|baaqi|bach)\w*)\b/i;
@@ -114,7 +115,7 @@ function planLine(f, L = 'en') {
  */
 export function corrections(c, L = 'en') {
   const out = [], hour = (c.now || new Date()).getHours(), f = c.food;
-  if (c.rehab?.due) out.push(T(L, 'cRehab', c.rehab.name.toLowerCase()));
+  if (c.rehab?.due) out.push(T(L, 'cRehab', nameInLine(c.rehab.name)));
   if (c.week && !c.week.held && c.week.goal && c.week.done < c.week.goal) { // held: nothing may invite them to train now (js/motivate.js returnHold), so nobody is "behind"
     const day = ((c.now || new Date()).getDay() + 6) % 7, expected = Math.floor(c.week.goal * (day + 1) / 7);
     if (c.week.done < expected) out.push(T(L, 'cBehind', c.week.done, c.week.goal));
@@ -167,7 +168,7 @@ export function answer(intent, c, L = 'en') {
     if (stop) return { reply: stop.text, go: 'today', label: 'Today' };
     if (h?.today?.hold) return { reply: T(L, 'holdToday'), go: 'today', label: 'Today' };
     const list = w.items.slice(0, 8).map((x, i) => `${i + 1}. ${x}`).join('\n');
-    const extra = h?.rehab ? `\n${T(L, 'rehabToday', h.rehab.name.toLowerCase())}` : h?.today?.lighter ? `\n${h.today.reason && L === 'en' ? h.today.reason : T(L, 'lighterToday')}` : '';
+    const extra = h?.rehab ? `\n${T(L, 'rehabToday', nameInLine(h.rehab.name))}` : h?.today?.lighter ? `\n${h.today.reason && L === 'en' ? h.today.reason : T(L, 'lighterToday')}` : '';
     return { reply: `${T(L, 'workoutHead', w.rest, w.name, w.minutes)}${extra}\n${list}\n${T(L, 'formCheck')}`, go: 'train', label: 'Train' };
   }
   if (intent === 'run') {

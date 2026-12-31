@@ -66,7 +66,7 @@ const BANNED = /\b(accurate|accuracy|validated|diagnos(e|es|ed|ing)|treat(s|ed|i
     s = await set(() => { const a = window.__shred.S.rehab.active; a.checkins = a.checkins.filter(k => Date.now() - k.at > 30 * 3600e3); a.checkins.push({ at: Date.now() - 26 * 3600e3, during: 9, after: 8, nextMorning: 7 }); });
     check('one flare-up: "Ease off next session" is the first thing on the screen', s.hold === 'ease' && s.first === 'rhHold' && s.rhHold === 'ease' && /Ease off next session/.test(s.holdText), JSON.stringify([s.hold, s.first]));
     check('one flare-up: Start is no longer the filled action, exercises still open', s.start && !s.start.cta && s.start.ghost && s.open === s.rows, JSON.stringify(s.start));
-    s = await set(() => { const a = window.__shred.S.rehab.active; a.checkins.push({ at: Date.now() - 25 * 3600e3 - 864e5, during: 9, after: 8, nextMorning: 7 }); a.checkins.sort((x, y) => x.at - y.at); });
+    s = await set(() => { const a = window.__shred.S.rehab.active; a.checkins.push({ at: Date.now() - 26 * 3600e3 - 864e5 /* the same hour one day earlier: 25 h put both on one calendar day when run at 1 am (31 Dec 2026) */, during: 9, after: 8, nextMorning: 7 }); a.checkins.sort((x, y) => x.at - y.at); });
     check('two flare-ups: the existing physio-review alert leads, with no second banner', s.hold === 'review' && /alert/.test(s.first) && !s.rhHold && /Get your plan reviewed by a physio/.test(await p.textContent('#rehabActive .alert')), JSON.stringify([s.hold, s.first, s.rhHold]));
     check('two flare-ups: Start is not the filled action', s.start && !s.start.cta);
 

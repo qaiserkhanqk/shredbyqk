@@ -68,7 +68,7 @@ export function pillsHTML(latest) {
 // morning check-in). The screen and its lazy modules may still be drawing, so look for it a few times.
 // sel may list fall-backs, best first: "#morningCheck|#readyCard" (the button is hidden once today's check-in is done).
 function show(sel, press) {
-  let n = 0;
+  let n = 0; if (sel.includes('#readyCard')) document.querySelector('#readyCard')?.setAttribute('data-open', '1'); // it may be tucked behind the stage question
   const go = () => {
     const all = sel.split('|'), found = all.map(q => document.querySelector(q)).map(el => (el && el.offsetParent ? el : null));
     const i = found.findIndex(Boolean), el = found[i];

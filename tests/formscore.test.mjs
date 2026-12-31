@@ -1,5 +1,5 @@
 // Form score and "N clean" line (js/formscore.js): a set without a clean count never shows NaN or undefined.
-import { formScore, repsLine, judged } from '../js/formscore.js';
+import { formScore, repsLine, judged, formSight, sightLine, SIGHT_LINE, cleanLabel } from '../js/formscore.js';
 
 let pass = 0, fail = 0;
 const ok = (name, cond, got) => { if (cond) pass++; else { fail++; console.log('FAIL', name, got === undefined ? '' : JSON.stringify(got)); } };
@@ -21,6 +21,12 @@ ok('judged() matches what the score uses', judged({ reps: 5, good: 5 }) && !judg
 ok('line with a clean count', repsLine({ reps: 8, good: 7 }) === '8 reps, 7 clean', repsLine({ reps: 8, good: 7 }));
 ok('line without a clean count: no "undefined clean"', repsLine({ reps: 5 }) === '5 reps', repsLine({ reps: 5 }));
 ok('never prints undefined or NaN', ![{}, { reps: 5 }, { good: 3 }, { reps: NaN }, null].some(s => /undefined|NaN/.test(repsLine(s))));
+
+// Part of a set out of sight (30 Dec 2026: 3 of 5 squats counted, "100%", no warning).
+const sight = str => [...str].reduce((s, c) => formSight(s, c === 'x'), null);
+ok('a third of the set out of sight: said', sightLine(sight('xxxx....xxxx')) === SIGHT_LINE);
+ok('a blink, or walking to and from the phone: not said', !sightLine(sight('xxxxxxxxx.xxxxxxxxx')) && !sightLine(sight('........xxxx........')) && !sightLine(null));
+ok('the words under the reps add up to the reps', cleanLabel({ clean: 1, faulty: 1, notJudged: 1 }) === '1 clean · 1 to work on · 1 not judged' && cleanLabel({ clean: 2, faulty: 0, notJudged: 1 }) === '2 clean · 1 not judged');
 
 console.log(`formscore: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

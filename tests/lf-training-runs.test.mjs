@@ -13,7 +13,7 @@ let n = 0; const t = (name, f) => { try { f(); n++; } catch (e) { console.error(
 const ctxFor = s => ({ gate: AG.activityGate(s, { now: NOW }), guards: TG.conditionGuards(s, { now: NOW }), areas: TG.painAreas(s) });
 const person = (over = {}) => ({ profile: { gender: 'woman', age: 30 }, food: { supp: { flags: [] } }, ...over });
 const after = () => { const S = person(); LC.applyCard(S, { picks: ['postpartum'], use: true }, NOW); return S; };
-const approve = (S, at = NOW - 60e3) => { LC.setRunOk(S, true, at); LC.setReadiness(S, [], at + 1000); return S; };
+const approve = (S, at = NOW - 60e3) => { LC.answerFollowUp(S, 'ppSince', 'm3-6', NOW - 200 * DAY); LC.setRunOk(S, true, at); LC.setReadiness(S, [], at + 1000); return S; };
 const plan = [{ kind: 'run', key: '1-0', title: 'Easy run', band: 'easy', km: 5 }, { kind: 'run', key: '1-1', title: 'Long run', band: 'easy', type: 'long', km: 14 }, { kind: 'run', key: '1-2', title: 'Intervals', band: 'interval', km: 8 }, { kind: 'strength', key: '1-s1', title: 'Runner strength', items: [] }];
 const HY = { startedAt: NOW, run: { goal: 'k10', days: 3, level: 'returning' }, side: { kind: 'gym', goal: 'general', days: 3 }, priority: 'run' };
 const open = (S, guard = () => ctxFor(S)) => { toasts = []; html = ''; RUI.initRunUi({ S, runGuard: guard, isAthlete: () => false, openSheet: x => { html = x; }, closeSheet() {}, toast: x => toasts.push(x), persist() {}, renderToday() {}, startLive() { toasts.push('STARTED'); }, tab() {}, setGaitMode() {} }); RUI.renderRun(); return html; };
@@ -142,3 +142,23 @@ t('a week that crosses a clock change has seven different days', () => {
     const keys = [1, 2, 3].flatMap(w => R.runningWeek(S, w).days.map(d => d.key)); assert.equal(new Set(keys).size, 21); for (const w of [1, 2, 3]) for (const d of R.runningWeek(S, w).days) assert.equal(R.weekNumber(S.run, { weeks: Array(9) }, d.at + 12 * 36e5), w); }
 });
 console.log(`lf-training-runs: ${n} checks passed`);
+
+// 31 Dec 2026: a HYROX run done without GPS is two numbers in a form, not two system pop-ups.
+{
+  const { readFileSync } = await import('node:fs'), src = readFileSync(new URL('../js/hybrid-ui.js', import.meta.url), 'utf8');
+  assert.deepEqual(HUI.handRun('5', '30'), { distM: 5000, movingSec: 1800 }); assert.deepEqual(HUI.handRun('3,2', '18.5'), { distM: 3200, movingSec: 1110 });
+  for (const [k, m] of [['', '30'], ['5', ''], ['0', '30'], ['5', '5'], ['120', '900'], ['abc', '30'], ['5', '-3']]) assert.equal(HUI.handRun(k, m), null, `${k} km in ${m}`);
+  assert.doesNotMatch(src, /[^.\w]prompt\(/, 'no system pop-ups on the running page');
+}
+
+// 31 Dec 2026 (user test): on a HYROX run day Home's button opened hip thrusts and deadlifts called "Today's run".
+{
+  const { readFileSync } = await import('node:fs'), app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /const todayItems = .*hyNoGym\(\) \? \[\] : TODAY_DEFAULT/, 'no general gym list on a run day');
+  const open = app.slice(app.indexOf('function openOverview()'), app.indexOf('function openOverview()') + 1400);
+  assert.ok(open.indexOf('holdGuard()') < open.indexOf('hyNoGym()') && open.indexOf('hyNoGym()') < open.indexOf('runFlow()'), 'a hold first, then the run, and only then the gym flow');
+  const S = { hybrid: structuredClone(HY), profile: { gender: 'man', age: 30 }, food: {}, sessions: [], workouts: [] };
+  HUI.initHybrid({ S, runGuard: () => ctxFor(S) }); const { H: _h, w } = HUI.currentWeek(), iso = XS && new Date(), today = w.days.find(d => d.dow === (iso.getDay() + 6) % 7);
+  if (today?.items.some(x => x.kind === 'run')) { assert.match(HUI.trainCardHtml(), /id="hyStartRun"/); S.sessions.push({ at: Date.now(), kind: 'run', runId: 'r1' }); const done = HUI.trainCardHtml(); assert.match(done, /id="hyRunDone"/); assert.doesNotMatch(done, /id="hyStartRun"/); }
+  const { LIB: L } = await import('../js/library.js'); for (const x of Object.values(L)) if (x.kind === 'hyrox') assert.doesNotMatch(x.name, /\(/, 'the race distance is not in the name beside a different dose');
+}

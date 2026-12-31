@@ -2,6 +2,7 @@
 // The rule: never make the client choose between several things. Pick the single most useful action now,
 // explain why in one line, and keep everything else one tap away in its tab.
 
+import { nameInLine } from './name-line.js';
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 // state: {
@@ -37,7 +38,7 @@ export function nextStep(s) {
   // The rehab morning check comes after a safety hold, never before it: a due check used to take the Home slot and let
   // quick start offer "Start workout" on a held day (13 Dec 2026 review, client/findings.md first fix; 4,439 of 28,530).
   if (s.rehab?.morningDue) return {
-    kind: 'rehab-morning', eyebrow: 'Rehab · quick check', title: `How does your ${s.rehab.name.toLowerCase()} feel this morning?`,
+    kind: 'rehab-morning', eyebrow: 'Rehab · quick check', title: `How does your ${nameInLine(s.rehab.name)} feel this morning?`,
     sub: 'Ten seconds. It tells QK whether yesterday\'s load was right.', cta: 'Check in',
   };
   // A workout started today and not finished: pick it up (Everfit's Continue / Cancel).

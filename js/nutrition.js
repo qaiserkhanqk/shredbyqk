@@ -180,6 +180,18 @@ export const ING = {
   sweetPotato: ['Sweet potato (shakarkandi)', 86, 1.6, 20.1, 0.1, 3], // SR 11507 sweet potato, raw
   radish: ['Radish (mooli)', 16, 0.7, 3.4, 0.1, 1.6], // SR 11429 radishes, raw
   pineNuts: ['Pine nuts, Mediterranean type', 673, 13.7, 13.1, 68.4, 3.7], // SR 12147 pine nuts, dried
+  // 30 Dec 2026: everyday foods the search could not find ("coconut water" offered watermelon). Sources in ING_META.
+  energyDrink: ['Energy drink', 43, 0.5, 10.2, 0, 0],
+  coconutWater: ['Coconut water', 19, 0.7, 3.7, 0.2, 1.1],
+  popcornAir: ['Popcorn, air-popped', 387, 12.9, 77.8, 4.5, 14.5],
+  popcornOil: ['Popcorn, popped in oil', 500, 9, 58.1, 28.1, 10],
+  almondMilk: ['Almond milk, unsweetened', 15, 0.4, 1.3, 1, 0.2],
+  cottageCheese: ['Cottage cheese', 81, 10.4, 4.8, 2.3, 0],
+  quinoa: ['Quinoa, cooked', 120, 4.4, 21.3, 1.9, 2.8],
+  brownRice: ['Brown rice, cooked', 123, 2.7, 25.6, 1, 1.6],
+  salmonCooked: ['Salmon, cooked', 206, 22.1, 0, 12.4, 0],
+  broccoliCooked: ['Broccoli, cooked', 35, 2.4, 7.2, 0.4, 3.3],
+  kiwi: ['Kiwi', 61, 1.1, 14.7, 0.5, 3],
 };
 // ---- Foods added 14 Dec 2026 (5/5 work, food) ----
 // Every item added from now on carries its source (ING_META[id].src) and the mark "needs dietitian check" until a
@@ -188,7 +200,19 @@ export const ING = {
 // null = the table gives no figure. It is shown as "not known" and never counted as 0.
 const usda = (fdc, name, micro, note = '') => ({ src: `USDA FoodData Central (SR Legacy), FDC ID ${fdc}: "${name}". Retrieved 14 Dec 2026.${note ? ' ' + note : ''}`, fdc, check: 'needs dietitian check', micro });
 const M = (ca, fe, mg, k, na, zn, vitA, vitC, vitD, b12, fol) => ({ ca, fe, mg, k, na, zn, vitA, vitC, vitD, b12, fol });
+const usda30 = (fdc, set, name, micro) => ({ ...usda(fdc, name, micro), src: `USDA FoodData Central (${set}), FDC ID ${fdc}: "${name}". Retrieved 30 Dec 2026.` });
 export const ING_META = Object.freeze({
+  energyDrink: usda30(2710756, 'Survey (FNDDS)', 'Energy Drink', M(6, 0.06, 19, 3, 39, 0.01, 0, 0, 0, 1.97, 0)),
+  coconutWater: usda30(170174, 'SR Legacy', 'Nuts, coconut water (liquid from coconuts)', M(24, 0.29, 25, 250, 105, 0.1, 0, 2.4, 0, 0, 3)),
+  popcornAir: usda30(167959, 'SR Legacy', 'Snacks, popcorn, air-popped', M(7, 3.19, 144, 329, 8, 3.08, 10, 0, 0, 0, 31)),
+  popcornOil: usda30(169861, 'SR Legacy', 'Snacks, popcorn, home-prepared, oil-popped, unsalted', M(10, 2.78, 108, 225, 3, 2.64, 8, 0.3, 0, 0, 17)),
+  almondMilk: usda30(174832, 'SR Legacy', 'Beverages, almond milk, unsweetened, shelf stable', M(184, 0.28, 6, 67, 72, 0.06, 0, 0, 1, 0, 1)),
+  cottageCheese: usda30(172182, 'SR Legacy', 'Cheese, cottage, lowfat, 2% milkfat', M(111, 0.13, 9, 125, 308, 0.51, 68, 0, 0, 0.47, 8)),
+  quinoa: usda30(168917, 'SR Legacy', 'Quinoa, cooked', M(17, 1.49, 64, 172, 7, 1.09, 0, 0, 0, 0, 42)),
+  brownRice: usda30(169704, 'SR Legacy', 'Rice, brown, long-grain, cooked', M(3, 0.56, 39, 86, 4, 0.71, 0, 0, 0, 0, 9)),
+  salmonCooked: usda30(175168, 'SR Legacy', 'Fish, salmon, Atlantic, farmed, cooked, dry heat', M(15, 0.34, 30, 384, 61, 0.43, 69, 3.7, 13.1, 2.8, 34)),
+  broccoliCooked: usda30(169967, 'SR Legacy', 'Broccoli, cooked, boiled, drained, without salt', M(40, 0.67, 21, 293, 41, 0.45, 77, 64.9, 0, 0, 108)),
+  kiwi: usda30(168153, 'SR Legacy', 'Kiwifruit, green, raw', M(34, 0.31, 17, 312, 3, 0.14, 4, 92.7, 0, 0, 25)),
   watermelon: usda(167765, 'Watermelon, raw', M(7, 0.24, 10, 112, 1, 0.1, 28, 8.1, 0, 0, 3), 'Vitamins and minerals from this row; since 26 Dec 2026 calories, protein, carbs, fat and fibre are the mean of the Food Composition Table for Pakistan and CoFID.'),
   darkChocolate: usda(170273, 'Chocolate, dark, 70-85% cacao solids', M(73, 11.9, 228, 715, 20, 3.31, 2, null, null, 0.28, null)),
   oliveOil: usda(171413, 'Oil, olive, salad or cooking', M(1, 0.56, 0, 1, 2, 0, 0, 0, 0, 0, 0)),
@@ -584,6 +608,11 @@ export const DISHES = [
   D('coffee_cream_sugar', 'Coffee with cream and sugar', 'coffee double double regular coffee milk coffee', 'drink', 'cup', 300, null, [['cream', 15], ['sugar', 8]], NOFAT),
   D('fresh_juice', 'Fresh juice (orange or mixed fruit)', 'juice fresh juice cocktail juice orange juice mango juice', 'drink', 'glass', 300, null, [['orange', 250], ['sugar', 15]], NOFAT),
   D('protein_shake', 'Protein shake (whey + milk)', 'protein shake whey shake', 'drink', 'shake', 300, null, [['whey', 30], ['milkLow', 250]], NOFAT),
+  // 31 Dec 2026 (typed-food test): these four found the wrong food or none. Composed from the ingredients above; amounts [J].
+  D('protein_bar', 'Protein bar', 'protein bar whey bar', 'snack', 'bar', 60, null, [['whey', 20], ['oats', 15], ['peanuts', 10], ['sugar', 8]], NOFAT, { packaged: true }),
+  D('baked_potato', 'Baked potato (plain)', 'baked potato jacket potato roast potato', 'snack', 'potato', 200, null, [['potato', 240]], NOFAT),
+  D('tuna_plain', 'Tuna (plain)', 'tuna tinned tuna canned tuna tuna chunks tuna steak', 'snack', 'tin', 110, ['tuna', 115], [], NOFAT),
+  D('chicken_thigh', 'Chicken thigh (cooked, with skin)', 'chicken thigh chicken leg thigh piece roast chicken thigh', 'bbq', 'thigh', 100, ['chickenSkin', 130], [], F('oil', 2, 5, 5)),
   D('croissant', 'Croissant (butter)', 'croissant croissan biscuit', 'snack', 'croissant', 60, null, [['maida', 30]], F('butter', 13, 13, 13)),
   D('onion_rings', 'Onion rings', 'onion rings', 'fried', 'portion', 120, null, [['onion', 60], ['maida', 25]], F('oil', 18, 22, 26)),
   D('garlic_bread', 'Garlic bread', 'garlic bread', 'bread', 'piece', 40, null, [['maida', 25], ['garlic', 2]], F('butter', 6, 8, 10)),
@@ -1266,6 +1295,32 @@ export const DISHES = [
   D('kashmiri_pulao', 'Kashmiri sweet pulao', 'kashmiri pulao kashmiri meetha pulao sweet pulao mewa pulao کشمیری پلاؤ', 'rice', 'plate', 300, null, [['rice', 95], ['milk', 38], ['almond', 6], ['pistachio', 4], ['raisins', 6], ['coconut', 3], ['sugar', 6]], F('ghee', 10, 15, 18)), // from a recipe: https://pakistanirecipes.pages.dev/recipes/pulao/kashmiri-pulao-sweet/
   D('kashmiri_naan', 'Kashmiri naan (nuts and raisins)', 'kashmiri naan kashmiri nan sweet naan mewa naan کشمیری نان', 'bread', 'naan', 140, null, [['maida', 62], ['sugar', 10], ['dahi', 7], ['khoya', 14], ['coconut', 3], ['raisins', 5], ['almond', 5], ['butter', 4]], F('oil', 4, 8, 10)), // from a recipe: https://pakistanirecipes.pages.dev/recipes/kashmiri-naan/kashmiri-naan/
   D('shufta', 'Shufta (nuts and paneer in syrup)', 'shufta shufta kashmiri mewa شفتہ', 'sweet', 'serving', 110, null, [['pistachio', 8], ['almond', 9], ['cashew', 8], ['walnut', 6], ['raisins', 9], ['coconut', 4], ['chuhara', 15], ['paneer', 20], ['sugar', 25]], F('ghee', 4, 8, 10)), // from a recipe: https://blessmyfoodbypayal.com/authentic-kashmiri-shufta-recipe/
+  // 30 Dec 2026: the same foods as one serving.
+  D('energy_drink', 'Energy drink (can)', 'energy drink red bull redbull monster sting energy', 'drink', 'can', 250, null, [['energyDrink', 250]], NOFAT),
+  D('coconut_water', 'Coconut water', 'coconut water nariyal pani nariyal ka pani', 'drink', 'glass', 250, null, [['coconutWater', 250]], NOFAT),
+  D('popcorn', 'Popcorn', 'popcorn pop corn makai phulay', 'snack', 'bowl', 25, null, [['popcornOil', 25]], NOFAT),
+  D('popcorn_air', 'Popcorn, air-popped', 'popcorn air popped plain popcorn no oil', 'snack', 'bowl', 25, null, [['popcornAir', 25]], NOFAT),
+  D('almond_milk', 'Almond milk (unsweetened carton)', 'almond milk unsweetened almond milk', 'drink', 'glass', 250, null, [['almondMilk', 250]], NOFAT),
+  D('cottage_cheese', 'Cottage cheese', 'cottage cheese', 'side', 'katori', 150, null, [['cottageCheese', 150]], NOFAT),
+  D('quinoa_cooked', 'Quinoa, cooked', 'quinoa', 'rice', 'cup', 160, null, [['quinoa', 160]], NOFAT),
+  D('brown_rice', 'Brown rice, cooked', 'brown rice', 'rice', 'cup', 160, null, [['brownRice', 160]], NOFAT),
+  D('brown_bread', 'Brown bread (slice)', 'brown bread whole wheat bread wholemeal bread brown toast', 'bread', 'slice', 28, null, [['brownBread', 28]], NOFAT, { topping: ['butter', 5, 'Butter or margarine'] }),
+  D('salmon_plain', 'Salmon, cooked plain', 'salmon plain salmon', 'bbq', 'piece', 150, null, [['salmonCooked', 150]], NOFAT),
+  D('broccoli_cooked', 'Broccoli, cooked', 'broccoli steamed broccoli boiled broccoli', 'side', 'katori', 100, null, [['broccoliCooked', 100]], NOFAT),
+  D('kiwi', 'Kiwi', 'kiwi kiwis kiwi fruit kiwifruit', 'fruit', 'kiwi', 75, null, [['kiwi', 75]], NOFAT),
+  // Plain foods said on their own: "tomato" was heard as tomato soup, "butter" as butter chicken, "egg whites" as white karahi.
+  D('tomato_plain', 'Tomato (raw)', 'tomatoes tamatar', 'side', 'tomato', 100, null, [['tomato', 100]], NOFAT),
+  D('cucumber_plain', 'Cucumber (raw)', 'cucumbers kheera', 'side', 'serving', 100, null, [['cucumber', 100]], NOFAT),
+  D('carrot_plain', 'Carrot (raw)', 'carrots gajar', 'side', 'carrot', 60, null, [['carrot', 60]], NOFAT),
+  D('spinach_plain', 'Spinach (plain)', 'plain spinach baby spinach', 'side', 'serving', 80, null, [['spinach', 80]], NOFAT),
+  D('avocado_half', 'Avocado (half)', 'half avocado', 'fruit', 'half', 70, null, [['avocado', 70]], NOFAT),
+  D('cheese_piece', 'Cheddar cheese (slice)', 'cheddar cheddar cheese cheese slice', 'side', 'slice', 20, null, [['cheese', 20]], NOFAT),
+  D('paneer_plain', 'Paneer (plain)', 'plain paneer paneer cubes', 'side', 'serving', 50, null, [['paneer', 50]], NOFAT),
+  D('egg_white', 'Egg white', 'egg whites', 'egg', 'egg white', 33, null, [['eggWhite', 33]], NOFAT),
+  D('tofu_plain', 'Tofu (plain)', 'plain tofu', 'side', 'serving', 100, null, [['tofu', 100]], NOFAT),
+  D('prawns_plain', 'Prawns, plain', 'plain prawns shrimp shrimps', 'bbq', 'serving', 85, ['shrimp', 100], [], NOFAT),
+  D('peanut_butter', 'Peanut butter (1 tablespoon)', 'peanut butter', 'side', 'tbsp', 16, null, [['peanutButter', 16]], NOFAT),
+  D('dark_chocolate', 'Dark chocolate (2 squares)', 'dark chocolate', 'sweet', 'serving', 20, null, [['darkChocolate', 20]], NOFAT),
 ];
 export const DISH = Object.fromEntries(DISHES.map(d => [d.id, d]));
 const fam = (name, ids) => FAM(name, ids.map(id => DISH[id]));
@@ -1415,10 +1470,19 @@ export function ingredientsOf(ref, opts = {}) {
   return null;
 }
 
+/**
+ * A recipe whose frying oil was counted as eaten (30 Dec 2026: "kela" offered a bowl of kofta curry at 4,560 kcal, "chops" one
+ * chop at 2,323). A cooked dish that is 40 g fat in every 100 g, or a fatty one over 1,000 kcal a serving, is not what a person
+ * eats [J]. It is no longer offered in search; one already in a log keeps its saved figures.
+ */
+export const oilCounted = r => r[5] >= 40 || (r[5] >= 20 && r[2] * (r[8] || 100) / 100 > 1000);
+/** The databank gives some recipes as the whole cake, pie or baking dish. Those start at 100 g instead. [J] */
+export const servingGrams = r => (r[8] && r[2] * r[8] / 100 <= 800 && r[8] <= 700 ? r[8] : 100);
+export const servingUnit = r => (servingGrams(r) === r[8] ? r[7] || 'serving' : '100 g');
 // INDB recipe → nutrition (values are per 100 g; serving grams from INDB's own serving size).
 export function estimateIndb(row, opts = {}) {
-  const [, , kcal, p, c, f, fib, , sg, fried] = row;
-  const grams = opts.grams ?? (opts.servings ?? 1) * (sg || 100);
+  const [, , kcal, p, c, f, fib, , , fried] = row;
+  const grams = opts.grams ?? (opts.servings ?? 1) * servingGrams(row);
   const m = grams / 100, k = kcal * m;
   return { kcal: k, protein: p * m, carbs: c * m, fat: f * m, fibre: fib * m, grams, low: round10(k * 0.8), high: round10(k * 1.2),
     parts: { fat: f * m * 9, meat: 0, rest: k - f * m * 9 }, fried: !!fried };
@@ -1539,7 +1603,7 @@ let INDEX_ = null;
 const buildIndex = () => [
   ...DISHES.map(d => ({ ref: { t: 'dish', id: d.id }, name: d.name, alias: d.alias, hay: norm(d.name + ' ' + d.alias), rank: 0 })),
   ...CHAIN_DISHES.map(d => ({ ref: { t: 'dish', id: d.id }, name: d.name, alias: d.alias, hay: norm(d.name + ' ' + d.alias), rank: 0, chain: d })),
-  ...INDB.map(r => ({ ref: { t: 'indb', id: r[0] }, name: r[1], hay: norm(r[1]), rank: 1, fried: !!r[9] })),
+  ...INDB.filter(r => !oilCounted(r)).map(r => ({ ref: { t: 'indb', id: r[0] }, name: r[1], hay: norm(r[1]), rank: 1, fried: !!r[9] })),
   ...Object.entries(ING).map(([id, r]) => ({ ref: { t: 'ing', id }, name: r[0], hay: norm(r[0] + ' ' + id), rank: 2 })),
 ];
 const index = () => (INDEX_ ||= buildIndex());

@@ -59,7 +59,7 @@ export const nativeFast = () => (globalThis.Capacitor?.isNativePlatform?.() && g
 /** A native result → a File the upload path reads like any other, named so isRealSpeed() knows it plays at real speed. */
 async function toFile(r, fetcher = fetch) {
   const src = r.webPath || globalThis.Capacitor?.convertFileSrc?.(r.path);
-  const blob = await (await fetcher(src)).blob();
+  let blob; try { blob = await (await fetcher(src)).blob(); } finally { try { Promise.resolve(nativeFast()?.discard?.({ path: r.path })).catch(() => {}); } catch { /* an older build has no discard; the file is cleared at the next start */ } } // no copy of the video stays behind
   return new File([blob], `${REAL_SPEED_PREFIX}${Math.round(r.fps || 0)}fps.mov`, { type: blob.type || 'video/quicktime' });
 }
 

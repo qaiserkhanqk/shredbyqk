@@ -22,7 +22,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
     // complete brief 13 Dec 2026 §2: sign-up is now Welcome → about you → body → route → week → route questions → food → optional health → plan (shared helper).
     await signUp(p, { route: 'rehab', injury: 'Knee', name: 'Test' }); await p.waitForTimeout(800);
     await p.evaluate(() => { window.__shred.S.profile.age = 30; });
-    await tap('#condList [data-screen]');
+    if (await p.$('#areaChips') && !(await p.$('#condList [data-screen]'))) await tap('#areaChips [data-area="Knee"]'); await tap('#condList [data-screen]');
     for (let i = 0; ; i++) { const rows = await p.$$('#flagList .flag-q'); if (i >= rows.length) break; await (await rows[i].$('.no')).click(); }
     await tap('#safetyGo'); await tap('#skipCam'); await tap('#startPlan'); await p.waitForTimeout(300);
 

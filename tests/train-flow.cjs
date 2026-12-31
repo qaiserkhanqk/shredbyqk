@@ -267,10 +267,11 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   await tap('#trainCal .tcal-d.plan.fut');
   check('…tapping a coming day shows its planned session and date', await vis('#rsheet .prog-day') && /Planned [a-z]{3} \d{1,2} [a-z]{3}/i.test(await text('#rsheetBody')), (await text('#rsheetBody')).slice(0, 200));
   await tap('#rsheetBack');
+  // 31 Dec 2026: the day is set before the month. On the 31st, month minus three was "31 September", which rolls into October.
   // Months back (QK, 2026-12-05: "if I want to go to 3 months back… it should have that yearly calendar as well").
-  await p.evaluate(() => { const S = window.__shred.S, t = new Date(); t.setMonth(t.getMonth() - 3); t.setDate(10); t.setHours(18, 0, 0, 0);
+  await p.evaluate(() => { const S = window.__shred.S, t = new Date(); t.setDate(10); t.setMonth(t.getMonth() - 3); t.setHours(18, 0, 0, 0);
     for (let i = 0; i < 3; i++) S.sessions.push({ ex: 'benchPress', name: 'Bench Press', at: t.getTime() + i * 6e4, kg: 60, reps: 8, manual: true }); });
-  const old3 = await p.evaluate(() => { const t = new Date(); t.setMonth(t.getMonth() - 3); t.setDate(10); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-10`; });
+  const old3 = await p.evaluate(() => { const t = new Date(); t.setDate(10); t.setMonth(t.getMonth() - 3); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-10`; });
   await tap('#trainCal [data-tcalpick]');
   check('the month title opens a month calendar with today marked', await vis('#rsheet #cpBox .cp-grid') && (await p.$$('#rsheetBody .cp-d.now')).length === 1);
   for (let i = 0; i < 3; i++) await tap('#rsheetBody [data-cpnav="-1"]');

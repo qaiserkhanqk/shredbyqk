@@ -1,6 +1,6 @@
 // The Cycle screen's Today block (js/cycle/todayblock.js): one line, one button, one short caveat.
 import assert from 'node:assert/strict';
-import { todayBlock, CAVEAT, openNow } from '../js/cycle/todayblock.js';
+import { todayBlock, homeButton, CAVEAT, openNow } from '../js/cycle/todayblock.js';
 import { human } from '../js/cycle/dates.js';
 let n = 0; const eq = (a, b, m) => { assert.equal(a, b, m); n++; }; const ok = (v, m) => { assert.ok(v, m); n++; };
 const est = { status: 'estimate', cycleDay: 14, rangeStart: '2026-12-24', rangeEnd: '2026-12-28', singleDate: false, overdue: false, live: null };
@@ -9,6 +9,8 @@ const est = { status: 'estimate', cycleDay: 14, rangeStart: '2026-12-24', rangeE
 let b = todayBlock({ est, human });
 eq(b.line, 'Day 14. Next period expected 24 Dec to 28 Dec.', 'says the day and the range');
 eq(b.button.label, 'My period started today'); eq(b.button.act, 'logStartToday', 'the button saves today only');
+{ const st = { act: 'logStartToday' }, end = { act: 'logEndToday' }; // Home, 31 Dec 2026: no start button in the days just after a start; the end button is never taken away
+  eq(homeButton(st, 5), null); eq(homeButton(st, 14), null); eq(homeButton(st, 15), st); eq(homeButton(st, undefined), st, 'no history: offered'); eq(homeButton(end, 5), end); eq(homeButton(null, 5), null); }
 ok(b.otherDay && b.otherLabel === 'It started on another day', 'a wrong day is easy to fix');
 eq(b.caveat, CAVEAT, 'the estimate is always called an estimate');
 eq(todayBlock({ est: { ...est, singleDate: true, rangeEnd: '2026-12-24' }, human }).line, 'Day 14. Next period expected 24 Dec.', 'a one-day range reads as one date');

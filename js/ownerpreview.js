@@ -33,6 +33,7 @@ const rawGet = k => { try { return LS ? Storage.prototype.getItem.call(LS, k) : 
 /** The persona being viewed, or null. Read once at start: a change always reloads the app. */
 const ACTIVE = (() => { try { const v = JSON.parse(rawGet(PREVIEW) || 'null'); return personaById(v?.id) ? v.id : null; } catch { return null; } })();
 export const previewOn = () => !!ACTIVE;
+export const teaching = () => ACTIVE === 'teach'; // marking other people's videos (js/clip-mark-ui.js, 30 Dec 2026)
 export const previewPersona = () => personaById(ACTIVE);
 
 /* ---------- The storage layer (only while a preview is on) ---------- */
@@ -54,7 +55,7 @@ function install(id) {
   // IndexedDB (photos, skin, hair, voice recordings, the cycle store): a separate preview copy of each database.
   const F = globalThis.IDBFactory?.prototype;
   if (F) {
-    const open = F.open, del = F.deleteDatabase, to = n => (String(n).endsWith(IDB_SUFFIX) ? String(n) : String(n) + IDB_SUFFIX);
+    const open = F.open, del = F.deleteDatabase, to = n => (String(n) === 'shred_learn' /* the marked clips are what this mode is for */ || String(n).endsWith(IDB_SUFFIX) ? String(n) : String(n) + IDB_SUFFIX);
     F.open = function (name, ...v) { return open.call(this, to(name), ...v); };
     F.deleteDatabase = function (name) { return del.call(this, to(name)); };
   }
@@ -76,6 +77,7 @@ export function sandboxHealth(P) {
 const set = (k, v) => { try { v == null ? LS.removeItem(k) : LS.setItem(k, v); } catch { /* storage blocked */ } };
 export const switchOn = () => rawGet(SWITCH) === '1';
 export function enterPreview(id, reload = () => location.reload()) { if (!personaById(id)) return; set(SWITCH, '1'); set(PREVIEW, JSON.stringify({ id })); reload(); }
+export function enterTeach(reload = () => location.reload()) { set(PREVIEW, JSON.stringify({ id: 'teach' })); reload(); }
 export function exitPreview(reload = () => location.reload()) { set(PREVIEW, null); reload(); }
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -83,6 +85,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 /** The banner at the top of every screen while a preview is on. Tapping it exits. */
 export function bannerHTML(p = previewPersona()) {
   if (!p) return '';
+  if (p.teach) return `<button type="button" class="scen-banner op-banner" data-op="exit" aria-label="Marking videos. Nothing here is saved to your own record. Back to my data."><span><b>Marking videos</b>. Nothing here is saved to your own record.</span><span>Back to my data</span></button>`;
   return `<button type="button" class="scen-banner op-banner" data-op="exit" aria-label="Owner preview: viewing as ${esc(p.label)}. Your data isn't changed. Back to my data."><span>Owner preview: viewing as <b>${esc(p.label)}</b>. Your data isn't changed.</span><span class="op-exit" aria-hidden="true">Back to my data</span></button>`;
 }
 

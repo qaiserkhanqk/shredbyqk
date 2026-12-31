@@ -19,6 +19,13 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   try {
     await p.goto('https://shred.local/'); await p.waitForTimeout(500); await finishSignUp(p); await p.waitForTimeout(800);
     const go = id => p.evaluate(id => { const x = document.createElement('button'); x.dataset.go = id; x.hidden = true; document.body.appendChild(x); x.click(); x.remove(); }, id);
+    // 31 Dec 2026: at night the sleep page opened over "I need help now", where a section opens as a full page.
+    { const n = await c.newPage(); await n.addInitScript(() => { const D = Date, at = new D(2027, 0, 5, 23, 30).getTime() - D.now(); globalThis.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + at); } static now() { return D.now() + at; } }; });
+      await n.goto('https://shred.local/'); await n.waitForTimeout(900);
+      const night = await n.evaluate(async () => { document.documentElement.dataset.pages = '1'; const x = document.createElement('button'); x.dataset.go = 'brain'; x.hidden = true; document.body.appendChild(x); x.click(); x.remove(); await new Promise(r => setTimeout(r, 1200));
+        const b = [...document.querySelectorAll('#mhCard button')].find(x => /^I need help now/.test(x.textContent.trim())); if (!b) return 'no button'; const r = b.getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return { hour: new Date().getHours(), top: b === top || b.contains(top), sleepOpen: !!document.getElementById('mpWind')?.open }; });
+      check('at night, "I need help now" is not covered by the sleep page', night.hour === 23 && night.top === true && !night.sleepOpen, JSON.stringify(night)); await n.close(); }
     await go('brain'); await p.waitForTimeout(700);
     const t0 = await p.evaluate(() => document.getElementById('mhCard')?.textContent || '');
     check('Mind starts with "What would help right now?"', /What would help right now\?/.test(t0) && /I need help now/.test(t0), t0.slice(0, 200));

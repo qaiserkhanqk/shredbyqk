@@ -61,6 +61,10 @@ check('re-ordering never changes an amount', JSON.stringify(before.meals.map(m =
 
 /* ---------- the one line on the plan ---------- */
 check('honest about what changed: diabetes alone changes no meal, and the line says so; blood pressure does', /^Your meals are not changed for type 2 diabetes\./.test(C.planLine(S(['diabetesT2']))) && !/takes into account/.test(C.planLine(S(['diabetesT2']))) && /takes into account: high blood pressure\. Your meals are not changed for type 2 diabetes/.test(C.planLine(S(['diabetesT2', 'bp']))), C.planLine(S(['diabetesT2', 'bp'])));
+{ const ins = S(['insulin']), ok = S(['insulin']); ok.profile.doctorAgreedCut = true;
+  check('insulin: taken into account until her doctor has agreed the cut, and not claimed after', /takes into account/.test(C.planLine(ins)) && !/takes into account/.test(C.planLine(ok)), C.planLine(ok));
+  check('an accepted blood-result change moves foods: the line never says "not changed"', !/not changed/.test(C.planLine(S(['cholesterol']), { bloods: true })) && /blood results already move some foods/.test(C.planLine(S(['cholesterol']), { bloods: true })) && /not changed/.test(C.planLine(S(['cholesterol']))));
+  check('nothing declared: no line, blood results or not', C.planLine(S([]), { bloods: true }) === ''); }
 check('the plan says which conditions it took into account', /type 2 diabetes/.test(C.planLine(S(['diabetesT2', 'bp']))) && /high blood pressure/.test(C.planLine(S(['diabetesT2', 'bp']))) && /doctor or dietitian/.test(C.planLine(S(['bp']))));
 
 /* ---------- tier 2: patterns wait for a named review ---------- */

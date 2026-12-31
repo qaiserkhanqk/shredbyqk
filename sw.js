@@ -2,13 +2,14 @@
 // 22 Dec 2026 (docs/roadmap/reliability.md): app code is served from the installed build; a new build is fetched
 // whole in the background and takes over when the page says it is safe (was network-first, which downloaded the app
 // again on every open and could mix old and new files). Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v349';
+const CACHE = 'shred-qk-v350';
 const SHELL = [
   'js/build.js', 'js/launch-flags.js', // one build ID and the launch switches (R2, 18 Dec 2026)
   'js/studio-shell.js', // QK Studio preview gate (20 Dec 2026). css/studio.css, fonts/inter and img/studio are not
                         // pre-cached: they load only when Studio is on, and are cached on first use like other code.
   'js/studio-health.js', 'js/studio-health-data.js', 'js/studio-gaps-data.js', 'js/studio-4d.js', 'js/studio-neuron.js', // Studio health · brain · rehab (20 Dec 2026)
   'js/askqk.js', 'js/trials.js', // QK Studio coach and Performance Lab (20 Dec 2026): Ask QK answers and the trial log
+  'css/fonts.css', // the font files load when their letters are first shown, and are kept then
   'js/goalrecord.js',
   'js/crash-guard.js', 'js/reliability.js', 'js/sync-retry.js', 'js/drafts.js', 'js/fetch-timeout.js', // 22 Dec 2026: crash guard and save notices (docs/roadmap/reliability.md)
   'js/urgent-note.js',
@@ -36,6 +37,9 @@ const SHELL = [
   'js/energy.js',
   'js/angles.js',
   'js/arlive.js',
+  'js/cam-setup.js',
+  'js/trackertest.js',
+  'js/trackertest-ui.js',
   'js/tracker-table.js',
   'js/app.js',
   'js/twin/core.js',
@@ -102,7 +106,7 @@ const SHELL = [
   'js/care.js',
   'js/chatbot.js',
   'js/muhammad-knowledge.js',
-  'js/muhammad-safety.js',
+  'js/muhammad-safety.js', 'js/chat-feelings.js', 'js/name-line.js', 'js/follow-view.js',
   'js/chatui.js',
   'js/chat-outbox.js',
   'js/trip.js',
@@ -165,7 +169,7 @@ const SHELL = [
   'js/dash.js',
   'js/demo.js',
   'js/detect.js',
-  'js/diagnostics.js',
+  'js/diagnostics.js', 'js/clip-mark.js', 'js/clip-mark-ui.js',
   'js/dietplan.js',
   'js/dietvoice.js',
   'js/done-ui.js',
@@ -426,6 +430,7 @@ const SHELL = [
   'js/skinactives.js',
   'js/skinpacks.js',
   'js/skinproducts.js',
+  'js/skin-picks.js',
   'js/skinproducts-ui.js',
   'js/skinfacts.js', // 29 Dec 2026: every product fact in one place
   'data/skin-products.json',
@@ -455,7 +460,7 @@ const SHELL = [
   'js/nutrition.js',
   'js/nutrition-conditions.js',
   'js/nutrition-targets.js',
-  'js/water.js',
+  'js/water.js', 'js/preg-food.js', 'js/test-replay.js',
   'js/cycle-food.js',
   'js/food-learn.js',
   'js/ramadan-plan.js',

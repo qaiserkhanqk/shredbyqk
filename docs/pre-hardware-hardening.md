@@ -90,7 +90,7 @@ They were **not run here**, because only Chromium is installed in this environme
 
 ## Found but not changed (needs a decision)
 - **iPhone storage eviction.** In a Safari tab (not installed to the Home Screen), Safari may delete a site's stored data after 7 days without a visit. The app does not yet request persistent storage (`navigator.storage.persist()`) or warn about this. For a health log this is a real data-loss risk. **Recommendation:** request persistence after consent, and advise installing the app and exporting regularly.
-- **Google Fonts.** `index.html` loads fonts from `fonts.googleapis.com`, so each visit sends the user's IP address to Google. For a health app, self-hosting the fonts would remove that third-party request. Fonts were not changed because that affects the design and the Pages deployment.
+- **Google Fonts.** `index.html` loads fonts from `fonts.googleapis.com`, so each visit sends the user's IP address to Google. For a health app, self-hosting the fonts would remove that third-party request. Fonts were not changed because that affects the design and the Pages deployment. **Done 30 Dec 2026:** the same fonts are kept in the app (`css/fonts.css`, `fonts/`).
 
 ## Test results (2026-11-19, Node 22.23.4, Playwright 1.63.0 / Chromium 153, Linux)
 See the logs in `docs/test-logs/` and `research/docs/test-logs/` (`*-pre-hardware.log`, `*-BEFORE-*`, `*-AFTER-*`).

@@ -86,6 +86,9 @@ const check = (n, v, d) => { v ? ok++ : bad++; console.log(`${v ? 'ok  ' : 'FAIL
     for (const id of ['rehab', 'perflab', 'combine', 'gait', 'hybrid', 'lab', 'scan', 'bloods', 'cycle', 'braincheck', 'sleep', 'fitage', 'genes', 'family', 'senses', 'hearing', 'gut', 'bodycomp', 'mindlib', 'calm', 'vitals', 'quran', 'reader', 'board', 'report', 'talk']) {
       await go(id); check(`${id}: one title at most, nothing past the edge`, (await p.$$eval(`#${id} h1`, x => x.filter(e => e.checkVisibility()).length)) <= 1 && await wide()); }
     await go('rehab'); check('Rehab: the not-a-diagnosis line shows', /doesn't diagnose or treat/.test(await body('rehab')));
+    // 31 Dec 2026, deliberate (30 Dec change): with no sore area on the profile, Rehab asks where it hurts instead of opening on Knee.
+    check('Rehab: asks where it hurts first', /Where does it hurt\?/.test(await body('rehab')) && !(await p.$('#areaChips .on')));
+    await p.click('#areaChips [data-area="Knee"]'); await wait(300);
     check('Rehab: "Already diagnosed" and Joints wait behind their names', await p.isVisible('#condNamed > summary') && !(await p.$eval('#condNamed', d => d.open)) && !(await p.$eval('#jtCard', d => d.open)));
     await p.click('#condNamed > summary'); check('Rehab: every named condition is one tap away', await p.isVisible('#condNamed button'));
     await S('S => { S.joints.flares.push({ id: "f1", start: Date.now() }); }'); await go('train'); await p.reload({ waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForFunction(() => window.__shred);

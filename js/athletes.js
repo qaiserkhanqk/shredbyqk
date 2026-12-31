@@ -320,7 +320,10 @@ const REPS = {
   vertical: { off: '3 each leg', pre: '3', in: '3', peak: '3', rtp: '3 each leg, low box' },
 };
 /** One movement-direction drill as a programme item: [id, rounds, reps, rest]. Rounds grow inside the block. */
-function drill(lib, dir, phase, week = 1) {
+// Fighters turn and change level on a mat; they do not cut on a run (short sprints stay). Running cuts opened a wrestling warm-up (30 Dec 2026) [J].
+const MAT_SPORTS = ['wrestling', 'bjj', 'mma', 'boxing', 'taekwondo', 'muayThai'];
+function drill(lib, dir, phase, week = 1, sport = '') {
+  if (dir === 'cod' && MAT_SPORTS.includes(sport) && lib.lateralShuffle) return ['lateralShuffle', drillDose(phase, 'lateral', week).rounds, REPS.lateral[phase] || REPS.lateral.pre, 60];
   const ids = DIRECTIONS[dir]?.drills || [], id = ids[Math.min(DRILL_PICK[phase] ?? 0, ids.length - 1)];
   if (!id || !lib[id]) return null;
   return [id, drillDose(phase, dir, week).rounds, REPS[dir][phase] || REPS[dir].pre, dir === 'vertical' ? 90 : 60];
@@ -485,7 +488,7 @@ export function buildProgram(sportId, roleId, phase, lib, focus = null, opts = {
   const B = base(r, lib), olyList = r.runs || LIGHT_BLOCKS.includes(blk?.block) ? [] : (OLY[tier][phase] || []).map(id => (opts.olympic === false ? OLY_ALT[id] || id : id));
   // Weightlifting: always sets of 3 (2 in the taper), sets from the power dose.
   const Oly = i => { const id = olyList[i]; const x = id && lib[id] && I(id, 'power'); return x ? [x[0], x[1], phase === 'peak' ? '2' : '3', x[3]] : null; };
-  const week = opts.week || 1, dirs = rankedDirections(sportId, roleId) || [], D = (i, ph = phase) => dirs[i] ? drill(lib, dirs[i], ph, week) : null;
+  const week = opts.week || 1, dirs = rankedDirections(sportId, roleId) || [], D = (i, ph = phase) => dirs[i] ? drill(lib, dirs[i], ph, week, sportId) : null;
   const rolePulls = [...S, ...P].filter(x => PULLS.includes(x)), rolePress = [...S, ...P].filter(x => PRESSES.includes(x));
   const pull2 = ['chinUp', 'dbRow', 'cableRow', 'bentRow'].find(x => lib[x] && !rolePulls.includes(x) && x !== B.pull);
   const press2 = ['dbBench', 'landminePress', 'benchPress'].find(x => lib[x] && !rolePress.includes(x) && x !== B.push);
@@ -526,7 +529,7 @@ export function buildProgram(sportId, roleId, phase, lib, focus = null, opts = {
     }
   } else {
     // Return to play: rebuild strength, then movement in order: straight running, landing, cutting, side-on. Same for every level.
-    const open = rtpOpen(week), mv = ['linear', 'vertical', 'cod', 'lateral'].filter(k => open.includes(k) && dirs.includes(k)).map(k => drill(lib, k, 'rtp', week));
+    const open = rtpOpen(week), mv = ['linear', 'vertical', 'cod', 'lateral'].filter(k => open.includes(k) && dirs.includes(k)).map(k => drill(lib, k, 'rtp', week, sportId));
     // Landing, cutting or side-on drills that sit in the role's lists wait for their step too.
     const shut = new Set(Object.keys(DIRECTIONS).filter(k => !open.includes(k)).flatMap(k => DIRECTIONS[k].drills)), ok = x => x && !shut.has(x);
     const PR = protect.filter(ok), PW = P.filter(ok);

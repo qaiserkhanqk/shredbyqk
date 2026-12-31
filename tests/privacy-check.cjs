@@ -37,7 +37,7 @@ const ALL = { cycleTracking: true, phaseEducation: true, patternInsights: true, 
     const due = plus(150); await p.fill('#cyPregDue', due); await p.click('[data-act=pregStart]'); await p.waitForTimeout(700);
     check('flows ran: pregnancy card shown', (await p.$('#cyPregnancy')) !== null);
     check('1. no requests to any other server', other.length === 0, [...new Set(other)].join(','));
-    if (fonts.length) console.log(`note Google Fonts requested (${[...new Set(fonts)].join(', ')}): no health data, but it reveals the visit to Google. Self-hosting the fonts is an open decision.`);
+    check('1b. nor to Google for fonts: they are kept in the app', fonts.length === 0, [...new Set(fonts)].join(','));
     const secrets = [MARK, 'severe', due];
     const leakedLogs = logs.filter(l => secrets.some(x => l.includes(x)));
     check('2. nothing she logged appears in the console', leakedLogs.length === 0, leakedLogs.slice(0, 3).join(' | '));

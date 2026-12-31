@@ -11,9 +11,10 @@ import * as BP from './beauty/profile.js';
 import * as PT from './beauty/patterns.js';
 import { heldActives, isMedicine } from './skin-rules.js';
 import { heldScan } from './skinscan.js';
+import { rulesOf } from './dietplan.js';
 import * as SP from './skinproducts-ui.js'; // 29 Dec 2026: real products per step, similar ones, My products
 import { facts, contains } from './skinfacts.js';
-import { forCheck } from './skinproducts.js';
+import { forCheck, checkName } from './skinproducts.js';
 import { tintedHTML } from './photo-guide.js'; // 23 Dec 2026: tinted sunscreen for dark marks, a cosmetic step (register entry skin.tinted)
 
 let X = null, bound = false;
@@ -45,7 +46,8 @@ const fromScan = () => Object.entries(R.buildRoutine({}, { check: latestCheck() 
 const held = () => heldActives(BP.conditions(X.S));
 function build() {
   const r = rs(), a = answers(), feel = skinLog().feel || {};
-  const routine = R.buildRoutine(a, { minor: BP.isMinor(X.S), check: latestCheck(), adjust: r.adjust, retinoidStart: r.retinoidStart, irritatedAt: R.lastIrritated(feel), now: Date.now(), held: held() });
+  const make = no => R.buildRoutine(a, { minor: BP.isMinor(X.S), check: latestCheck(), adjust: r.adjust, retinoidStart: r.retinoidStart, irritatedAt: R.lastIrritated(feel), now: Date.now(), held: held(), ...no });
+  const routine = SP.loaded() ? SP.fitRoutine(make, (s, part) => SP.productFor(s, part, r.products) || SP.choiceFor(s)) : make({}); // a treatment nothing suits is left out
   if (routine.nights.retinoid && !r.retinoidStart) { r.retinoidStart = Date.now(); X.persist(); }
   return routine;
 }
@@ -121,7 +123,7 @@ export async function renderSkinRoutine() {
   $('#srLine').innerHTML = has ? lineHTML('srAdjustHere') : ''; $('#srLine').hidden = !$('#srLine').innerHTML;
   if (has) { renderToday(); renderPlan(); renderIngr(); }
   $('#srMoreAbout').hidden = !has || !!X.editR; $('#srQs').hidden = has && !X.editR;
-  renderMine(); if (has && rs().products.some(p => p.pid)) SP.loadProducts().catch(() => {}); // brings saved products in line with the list
+  renderMine(); if (has && !SP.loaded()) SP.loadProducts().then(() => { if (!$('#srPlan').hidden) renderToday(); }).catch(() => {}); // the app's choice for each step, and saved products brought in line with the list
   $('#srDoctor').innerHTML = `<details id="srDoctorFold"><summary><b>When to see a doctor</b></summary><ul class="sk-list">${R.RED_FLAGS.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul>
       <p class="small" style="margin:4px 0">${esc(FO.SEE_WHO)}</p><details class="small"><summary data-srcs class="linkbtn small">Where this comes from</summary><ul class="sk-list">${R.RED_FLAG_KEYS.map(k => `<li class="small muted">${esc(FO.RED_FLAG_SOURCES.skin[k].source)}</li>`).join('')}</ul></details></details>
     <p class="muted small" style="margin:0" id="srFooter">${esc(R.FOOTER)}</p>`;
@@ -161,8 +163,8 @@ function renderToday() {
   // the next step stands out with one big tick, later steps are pale. "All done" ticks the rest.
   const mine = rs().products, w = who(), open = (X.srPart?.day === k && X.srPart.part) || R.partNow(now);
   const part = (id, list) => { const isDone = x => !!done[id]?.includes(x.short), isSkip = x => !isDone(x) && skipped(k).includes(`${id}|${x.short}`), left = list.filter(x => !isDone(x) && !own(x) && !isSkip(x)), next = left[0], n = list.filter(isDone).length;
-    const row = x => { const state = isDone(x) ? ' done' : isSkip(x) ? ' skip' : x === next ? ' now' : own(x) ? '' : ' later', m = SP.productFor(x, id, mine);
-      const text = isDone(x) || isSkip(x) ? `${esc(x.short)}${isSkip(x) ? ' <span class="muted small">skipped</span>' : ''}` : `${esc(own(x) ? x.short : R.actionFor(x))}${m ? ` <span class="muted small">${esc(m.name)}</span>` : x.area ? ` <span class="muted small">${esc(x.area)}</span>` : ''}${own(x) && x.line ? `<br><span class="small">${esc(x.line)}</span>` : ''}`;
+    const row = x => { const state = isDone(x) ? ' done' : isSkip(x) ? ' skip' : x === next ? ' now' : own(x) ? '' : ' later', m = SP.productFor(x, id, mine), c = m ? null : SP.choiceFor(x);
+      const text = isDone(x) || isSkip(x) ? `${esc(x.short)}${isSkip(x) ? ' <span class="muted small">skipped</span>' : ''}` : `${esc(own(x) ? x.short : R.actionFor(x))}${m || c ? ` <span class="muted small" data-no-ur>${esc(m ? m.name : checkName(c))}</span>` : x.area ? ` <span class="muted small">${esc(x.area)}</span>` : ''}${own(x) && x.line ? `<br><span class="small">${esc(x.line)}</span>` : ''}`;
       const tick = `<label class="check${state}"><input type="checkbox" data-srtick="${id}|${esc(x.short)}" ${isDone(x) ? 'checked' : ''}${own(x) || isSkip(x) ? ' data-own' : ''}> <span>${text}</span></label>`;
       return isDone(x) || isSkip(x) || own(x) ? tick : `<div class="sr-row${state}">${SP.stepButton(x, id, mine, R.actionFor(x))}${tick}</div>`; };
     const has = contains(list.map(x => SP.productFor(x, id, mine)).filter(Boolean), w), one = has.find(h => h.id === X.srIng);
@@ -210,7 +212,9 @@ function renderIngr() {
 
 /* ---------- Your own products and the clash checker ---------- */
 // The one description of this person that every product fact is read against (the extra answers are from the ingredient checker).
-const who = () => { const a = answers(), pf = X.S.skinCheck?.ingPrefs || {}; return { pregnant: !!a.preg && a.preg !== 'no', rx: a.rx || [], minor: BP.isMinor(X.S), held: held(), sensitive: a.sensitive === 'yes', type: a.type, breakoutProne: (a.concerns || []).includes('breakouts'), itchy: !!pf.itchy, darkMarks: !!pf.darkMarks, halal: pf.halal === true }; };
+const who = () => { const a = answers(), pf = X.S.skinCheck?.ingPrefs || {}; return { pregnant: !!a.preg && a.preg !== 'no', rx: a.rx || [], minor: BP.isMinor(X.S), held: held(), sensitive: a.sensitive === 'yes', type: a.type, breakoutProne: (a.concerns || []).includes('breakouts'), itchy: !!pf.itchy, darkMarks: !!pf.darkMarks, halal: pf.halal === true, concerns: new Set(Object.keys(R.buildRoutine(a, { check: latestCheck() }).concerns)), careful: declared() }; };
+// Any declared condition, medicine or food she avoids, which may be an allergy (food likes and "doctor has cleared" are not one): a list nobody checked against the pack is not offered.
+const declared = () => [...BP.conditions(X.S)].some(f => !['exerciseCleared', 'none', 'halal', 'vegan', 'vegetarian'].includes(f)) || rulesOf(X.S).avoid.length > 0;
 const skipped = day => (rs().skip?.day === day ? rs().skip.steps : []);
 const unskip = (part, step) => { const s = rs().skip; if (s) s.steps = s.steps.filter(x => x !== `${part}|${step}`); };
 const clashes = () => { const a = answers(); return A.checkClashes(rs().products.map(forCheck), { pregnant: !!a.preg && a.preg !== 'no', rx: a.rx || [], minor: BP.isMinor(X.S) }); };
@@ -241,13 +245,24 @@ async function renderPatterns() {
 }
 
 /* ---------- Events ---------- */
+function save() {
+  const d = X.draftR || answers(), miss = R.missing(d);
+  if (miss.length) return X.toast(`Answer: ${R.QUESTIONS.find(q => q.id === miss[0]).q}`);
+  rs().answers = { type: d.type, sensitive: d.sensitive, concerns: d.concerns, preg: d.preg, rx: d.rx, at: Date.now() };
+  if (X.S.profile) setBreastfeeding(X.S.profile, 'skin', skinSays(rs().answers)); // holds the calorie cut in Food (js/lifestage.js)
+  if (X.S.profile) setLifeStage(X.S.profile, 'skin', skinStage(rs().answers)); // pregnancy too, the same on every screen
+  BP.chooseSkinType(X.S, d.type, d.sensitive === 'yes'); // one skin type across the app
+  X.draftR = null; X.editR = false; X.persist(); X.toast('Your routine is ready'); const drawn = renderSkinRoutine(); window.scrollTo(0, 0); return drawn; // the new routine is at the top, the button was at the bottom
+}
 function onClick(e) {
   const t = e.target.closest('[data-sr],[data-srq],[data-srdel],[data-srundo],[data-srseen],[data-srreviewed],[data-srofferyes],[data-srofferno],[data-srprod],[data-srshelf],[data-sring]'); if (!t) return;
   if (onCardClick(e)) return renderSkinRoutine();
   const act = t.dataset.sr;
   if (t.dataset.srq) {
     const [q, v] = t.dataset.srq.split('|'), Q = R.QUESTIONS.find(x => x.id === q), d = (X.draftR ||= { ...answers() });
-    d[q] = Q.type === 'many' ? R.toggleMany(d[q], v) : v; return renderQs();
+    d[q] = Q.type === 'many' ? R.toggleMany(d[q], v) : v;
+    if (q === 'type' && X.askR?.length === 1 && !R.missing(d).length) return save(); // the only thing left to say: one tap
+    return renderQs();
   }
   if (t.dataset.srprod) { const [part, short] = t.dataset.srprod.split('|'), st = R.stepsFor(build(), new Date(`${$('#srPlan').dataset.day}T12:00:00`).getTime())[part].find(x => x.short === short); return st && SP.openStep(st, part, $('#srPlan').dataset.day, R.actionFor(st)); }
   if (t.dataset.srshelf) return SP.openProduct(t.dataset.srshelf);
@@ -258,14 +273,6 @@ function onClick(e) {
   if (act === 'find') return SP.openFind();
   if (act === 'all') return tickAll(t.dataset.part);
   if (act === 'edit') { X.editR = true; X.askR = null; X.draftR = { ...answers() }; return renderSkinRoutine(); }
-  if (act === 'save') {
-    const d = X.draftR || answers(), miss = R.missing(d);
-    if (miss.length) return X.toast(`Answer: ${R.QUESTIONS.find(q => q.id === miss[0]).q}`);
-    rs().answers = { type: d.type, sensitive: d.sensitive, concerns: d.concerns, preg: d.preg, rx: d.rx, at: Date.now() };
-    if (X.S.profile) setBreastfeeding(X.S.profile, 'skin', skinSays(rs().answers)); // holds the calorie cut in Food (js/lifestage.js)
-    if (X.S.profile) setLifeStage(X.S.profile, 'skin', skinStage(rs().answers)); // pregnancy too, the same on every screen
-    BP.chooseSkinType(X.S, d.type, d.sensitive === 'yes'); // one skin type across the app
-    X.draftR = null; X.editR = false; X.persist(); X.toast('Your routine is ready'); const drawn = renderSkinRoutine(); window.scrollTo(0, 0); return drawn; // the new routine is at the top, the button was at the bottom
-  }
+  if (act === 'save') return save();
   if (t.dataset.srdel) { const r = rs(); r.products = r.products.filter(p => p.id !== t.dataset.srdel); X.persist(); if (!$('#srPlan').hidden) renderToday(); return renderMine(); }
 }

@@ -21,14 +21,15 @@ export function scoreClip(json, label) {
   const run = runSet(framesFromSession(json), ex, { w: json.meta?.w || 720, h: json.meta?.h || 1280 });
   const got = run.reps.map(r => new Set([...r.faults, ...r.checks]));
   const want = Array.from({ length: label.reps }, (_, i) => new Set(Object.entries(label.faults || {}).filter(([, reps]) => reps.includes(i + 1)).map(([id]) => id)));
-  const rules = {};
+  const rules = {}, open = new Set(label.unsettled || []); // the marker could not tell: neither a hit, a miss nor a false alarm
+  for (const g of got) for (const id of open) g.delete(id);
   const stat = id => (rules[id] ||= { tp: 0, fn: 0, fp: 0 });
   for (let i = 0; i < Math.max(got.length, want.length); i++) {
     const g = got[i] || new Set(), w = want[i] || new Set();
     for (const id of w) stat(id)[g.has(id) ? 'tp' : 'fn']++;
     for (const id of g) if (!w.has(id)) stat(id).fp++;
   }
-  return { counted: run.reps.length, reps: label.reps, locked: run.locked, rules, cleanFlagged: want.filter((w, i) => !w.size && got[i]?.size).length, clean: want.filter(w => !w.size).length };
+  return { counted: run.reps.length, reps: label.reps, locked: run.locked, rules, cleanFlagged: open.size ? 0 : want.filter((w, i) => !w.size && got[i]?.size).length, clean: open.size ? 0 : want.filter(w => !w.size).length };
 }
 
 function main() {

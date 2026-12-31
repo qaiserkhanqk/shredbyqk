@@ -12,6 +12,7 @@
 // - Any language: he answers in the client's language and script (Urdu, Roman Urdu, English, Arabic, Pashto, Punjabi…),
 //   and can read his replies aloud (tools/chat-assistant.mjs speak(), or the phone's own voice).
 
+import { feelingOf, eatingWorry, personalNote, NOTE } from './chat-feelings.js';
 import { slang, isGenZ, CASUAL as CASUAL_RE, familiar, noProgressLine } from './assist-i18n.js';
 import { rank, entry, asksWhy, redFlag, answerText, RED_FLAG_TEXT, NO_EVIDENCE, grounding } from './knowledge.js';
 import { crisisLine, ambulanceLine, NUMBERS } from './safety.js';
@@ -559,6 +560,7 @@ export function preRoute(text, { age = null, coachName = 'QK', country = null, s
   let reason = needsQK(t) || needsQK(tc);
   if (reason === 'Pregnancy' && CONTRA.test(tc)) reason = null; // a contraception question, not a pregnancy
   if (CHEST.test(canon(u))) reason = 'Red flag';
+  if (!reason && eatingWorry(t)) reason = 'Eating problem';
   if (!reason || reason === 'Medical' || reason === 'Money or account') {
     const safe = safetyRoute(t, { age: ageFrom(t, age), lang });
     if (safe) return { reply: safe.body, flag: safe.forQK || reason || null, kind: safe.kind };
@@ -579,6 +581,9 @@ export function preRoute(text, { age = null, coachName = 'QK', country = null, s
   if (!reason && /\b(my distress|my anxiety|my depression) is (getting worse|worsening)\b/i.test(t)) {
     return {kind:'support',reply:'I’m sorry this is getting harder. Are you safe right now? Please reach out to someone you trust and a mental health professional. If you’re in immediate danger, call your local emergency services now.'};
   }
+  // Sad, anxious, grieving, lonely: heard before any app page or tip (js/chat-feelings.js, 31 Dec 2026).
+  const felt = !reason && feelingOf(t, L0);
+  if (felt) return felt.kind === 'check' ? { reply: softCheckText(t, coachName, { country }), flag: 'May be struggling', kind: 'check' } : { kind: 'support', reply: felt.body };
   return { reason };
 }
 
@@ -586,6 +591,7 @@ export function preRoute(text, { age = null, coachName = 'QK', country = null, s
 export function handoverBody(text, reason, coachName = 'QK', opts = {}) {
   const L0 = langOf(text), lang = L0 === 'roman' || L0 === 'ur' ? 'roman' : 'en';
   const extra = reason === 'Pregnancy' ? SAFETY_TEXT.pregnancy[lang] : reason === 'Eating problem' ? SAFETY_TEXT.eating[lang] : '';
+  if (reason === 'Eating problem') return `${extra.trim()} ${handoverText(text, reason, coachName, opts)}`; // the kind words first, then who to contact (31 Dec 2026)
   return handoverText(text, reason, coachName, opts) + extra;
 }
 
@@ -609,6 +615,8 @@ function offlineReply0(text, { name = '', coachName = 'QK', last = null, age = n
   if (!reason && !/\b(why|kyun|kyu|evidence|research|stud(y|ies)|science|source|proof)\b/i.test(t) && !PUSHBACK.test(t)) {
     const strong = appAnswer(t, lang); if (strong && strong.s >= 8 && strong.id !== 'app.overview') return { body: strong.body, topic: 'app', entry: strong.id };
   }
+  // A personal note that is about none of what the app does: ask, never guess a page from one shared word (js/chat-feelings.js).
+  if (!reason && !isLow(t) && !outOfScope(t) && !PUSHBACK.test(t) && personalNote(t)) return { body: NOTE[L0 === 'ur' ? 'ur' : lang], topic: 'lift' };
   const k = knowledgeReply(t, { reason, last });
   if (k) return { body: k.body, topic: 'why', entry: k.entry };
   const m = motivateReply(t, { name, age, sex, style, held, quiet });

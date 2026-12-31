@@ -85,3 +85,16 @@ Reviewer: ______________________
 | sleep.takeaway | One plain sentence for the week: sleep owed first, then uneven bed time, then a steady week. | as above | Windred 2024 for why timing is mentioned. A link, not a cause. | Applies now. |
 
 Not changed in this round: the care-card triggers, Help now's words and layout, the PHQ-9 handling, and QK's Recovery rule (full check-ins only; usual week and sleep as separate lines).
+
+## Muhammad hears an ordinary feeling (31 December 2026)
+
+Added after a walk through the app as someone who is struggling: "I cry every day" was answered with sunscreen advice, and "I lost my father last month" with the monthly report. **Not yet checked by a psychologist.** It sits below the crisis alarm and the gentle check, which always run first and were not changed.
+
+| Rule id | Plain wording | Numbers | Source | Status |
+|---|---|---|---|---|
+| mind.chat.feelings | Sadness, worry, panic, grief, loneliness and "I want to talk" get a short kind reply, one small step, then "a doctor or counsellor can help" and "if you ever feel unsafe, open Help now". | none | [J] (`js/chat-feelings.js`) | Applies now. Words and phrase lists need review, Roman Urdu and Urdu included. |
+| mind.chat.most-days | "Nothing feels worth it", crying every day, or feeling empty gets the existing gentle check with the emergency numbers. | none | [J] | Applies now. More careful than before. |
+| mind.chat.eating | Skipping meals because of feeling fat, fear of eating, or guilt after eating gets the existing eating-problem reply. | none | [J] | Applies now. More careful than before. |
+| mind.chat.net | A personal statement about none of what the app does is asked about, never answered with a page that shares one word. | none | [J] | Applies now. |
+
+How many real messages these lists catch is not known. The test sentences are made up.

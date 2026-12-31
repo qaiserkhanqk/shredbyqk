@@ -469,6 +469,23 @@ export function rankPlan(plan, bias) {
   return plan;
 }
 
+/** Fish joins the foods the meals are made from when the member agreed to it (31 Dec 2026): ranking alone could not bring
+ *  in a dish nobody had chosen. Fish only [J]: never more red meat because of a low B12 or iron result. Diet, allergies,
+ *  refused foods and condition guards still remove it when the plan is made. The saved answers are not altered. */
+export const BLOOD_FOODS = Object.freeze(['salmon', 'fish']);
+export function withBloodFoods(a, bias) {
+  const main = a?.likes?.main || [], add = BLOOD_FOODS.filter(x => bias?.prefer?.has(x) && !bias.less.has(x) && !main.includes(x));
+  return add.length ? { ...a, likes: { ...a.likes, main: [...main, ...add] } } : a;
+}
+/** What the blood results ask of the meals, as one string: a plan made under another one is made again. */
+export const biasKey = b => (b && (b.prefer.size || b.less.size) ? `${[...b.prefer].sort()}|${[...b.less].sort()}` : '');
+/** The message after "Add the ticked changes": what waits for a doctor is not called added. */
+export function acceptedLine(w, keys = []) {
+  const got = keys.map(k => w?.changes?.[k]).filter(c => c && c.area !== 'nudge'), waits = holdActive(w) ? got.filter(c => !CAREFUL.includes(c.action)) : [];
+  if (waits.length) return waits.length === got.length ? 'Saved. These start once a doctor has seen your result.' : 'Saved. The lighter changes start now, the rest once a doctor has seen your result.';
+  return notesOnly(w).length && !applied(w).filter(c => c.area !== 'nudge').length ? 'Kept as notes for your doctor. Your plan stays as it is.' : 'Added to your plan. You can undo any of them on the Bloods page.';
+}
+
 /* ---------- 3b. Training: into the coming sessions ---------- */
 const isCardio = (lib, id) => { const x = lib[id]; return !!x && (x.finisher || x.kind === 'run' || x.kind === 'cardio' || /^(cardio|walk$|run|bike)/.test(id)); };
 const isOurs = it => String(it[4] || '').startsWith(NOTE_PREFIX) || /^Rehab/.test(it[4] || '');

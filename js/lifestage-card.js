@@ -22,7 +22,7 @@
 // With plan permission the four answers the rest of the app already understands (pregnant, trying, breastfeeding,
 // postpartum) go to js/lifestage.js as the source 'health', so every plan consumer that reads lifeStage() obeys them
 // with no second reader. Exact weeks and dates stay in this record; other modules get yes/no only.
-import { setLifeStage, setBreastfeeding, dropLifeStage, lifeStage, noteCutHold, keepStage } from './lifestage.js';
+import { pregEndedAt, setLifeStage, setBreastfeeding, dropLifeStage, lifeStage, noteCutHold, keepStage } from './lifestage.js';
 
 export const CARD_VERSION = 'life-card-1.0.0';
 export const TITLE = 'Cycle & life stage', QUESTION = 'What should your plan take into account?', HINT = 'Select all that apply. You can skip this and change it later.';
@@ -81,6 +81,7 @@ export function toggle(picks = [], id) {
 export function conflicts(picks = []) {
   const on = new Set(picks), out = [];
   if (on.has('pregnant') && on.has('regular')) out.push({ id: 'pregnant-regular', ask: 'You chose pregnant and regular periods. Keep both?' });
+  if (on.has('pregnant') && on.has('postpartum')) out.push({ id: 'pregnant-postpartum', ask: 'You chose pregnant and recovering after a birth. Keep both?' });
   if (on.has('pregnant') && on.has('trying')) out.push({ id: 'pregnant-trying', ask: 'You chose pregnant and trying to conceive. Keep both?' });
   if (on.has('menopause') && on.has('regular')) out.push({ id: 'menopause-regular', ask: 'You chose menopause and regular periods. Keep both?' });
   if (on.has('menopause') && on.has('pregnant')) out.push({ id: 'menopause-pregnant', ask: 'You chose menopause and pregnant. Keep both?' });
@@ -137,7 +138,9 @@ export function applyCard(S, { picks = [], use = false } = {}, now) {
   // Answers that belong to a stage she no longer ticks are removed with it (no stale weeks, dates or approvals).
   if ((was.pregnant && !stages.pregnant) || (was.postpartum && !stages.postpartum)) delete c.asked.restrictionsAfter;
   if (!stages.pregnant) delete c.detail.pregnancy;
-  if (!stages.postpartum) { delete c.detail.postpartum; delete c.runOk; delete c.readiness; }
+  if (!stages.postpartum) { delete c.asked.ppSince; /* the next birth is asked about afresh */ delete c.detail.postpartum; delete c.runOk; delete c.readiness; }
+  // A pregnancy that starts or ends beside a recovery still ticked: what she said about that birth, and any approval, is over.
+  if (stages.postpartum && was.postpartum && !!was.pregnant !== stages.pregnant) { delete c.asked.ppSince; delete c.detail.postpartum; delete c.runOk; delete c.readiness; }
   if (!stages.breastfeeding) delete c.detail.feeding;
   if (!stages.perimenopause && !stages.menopause) delete c.detail.midlife;
   if (!stages.trying) delete c.detail.trying;
@@ -193,11 +196,11 @@ export const FOLLOW_UPS = Object.freeze([
   // The limit itself never lifts by itself. After the pregnancy or recovery it was given for, she is asked once more.
   { id: 'restrictionsAfter', need: c => !c.stages.pregnant && !c.stages.postpartum && ['yes', 'unsure'].includes(c.detail?.care?.restrictions), again: true, key: ['care', 'restrictions'],
     q: 'Is your activity still limited by your doctor or midwife?', options: opt(['no', 'No'], ['yes', 'Yes'], ['unsure', 'I\'m not sure']) },
+  { id: 'ppSince', need: c => c.stages.postpartum, key: ['postpartum', 'since'],
+    q: 'About how long since the birth?', options: opt(['w0-6', 'Under 6 weeks'], ['w6-12', '6 to 12 weeks'], ['m3-6', '3 to 6 months'], ['m6-12', '6 to 12 months'], ['m12+', 'Over a year'], ['skip', 'Rather not say']) },
   { id: 'pregWeek', need: c => c.stages.pregnant, key: ['pregnancy', 'weekBand'],
     q: 'How far along are you, if you know?', options: opt(['t1', 'Up to 13 weeks'], ['t2', '14 to 27 weeks'], ['t3', '28 weeks or more'], ['unknown', 'I don\'t know']),
     then: { key: ['pregnancy', 'weekSource'], q: 'Who gave you that?', options: opt(['clinician', 'My doctor or midwife'], ['self', 'My own estimate']) } },
-  { id: 'ppSince', need: c => c.stages.postpartum, key: ['postpartum', 'since'],
-    q: 'About how long since the birth?', options: opt(['w0-6', 'Under 6 weeks'], ['w6-12', '6 to 12 weeks'], ['m3-6', '3 to 6 months'], ['m6-12', '6 to 12 months'], ['m12+', 'Over a year'], ['skip', 'Rather not say']) },
   { id: 'feeding', need: c => c.stages.breastfeeding, key: ['feeding', 'pattern'],
     q: 'How are you feeding at the moment?', options: opt(['exclusive', 'Breastfeeding'], ['mixed', 'Breast and bottle'], ['pumping', 'Pumping'], ['weaning', 'Weaning'], ['skip', 'Rather not say']) },
   { id: 'tryingAdvice', need: c => c.stages.trying, key: ['trying', 'advice'],
@@ -211,11 +214,56 @@ export const FOLLOW_UPS = Object.freeze([
   { id: 'tracking', need: c => !!c.pattern && c.pattern !== 'noPeriods', key: ['cycle', 'wantsTracking'],
     q: 'Would you like private period tracking?', options: opt(['yes', 'Yes, show me'], ['no', 'No thanks']) },
 ]);
+/** Weeks since the birth, at least: the lowest week of the answer she picked, plus the time since she picked it. null = not said. */
+/** Whole weeks from `at` to now; 0 when either is not a real time (a damaged date must never read as "long ago"). */
+const since = (at, now) => (typeof at === 'number' && Number.isFinite(at) && Number.isFinite(now) ? Math.max(0, Math.floor((now - at) / (7 * 864e5))) : 0);
+const SINCE_WEEKS = Object.freeze({ 'w0-6': 0, 'w6-12': 6, 'm3-6': 13, 'm6-12': 26, 'm12+': 52 });
+export function birthWeeks(S, now) {
+  const pp = cardOf(S)?.detail?.postpartum, lo = SINCE_WEEKS[pp?.since];
+  return lo == null ? null : lo + since(pp.at, now);
+}
+/** Weeks since the birth from everything she has said outside Cycle: the card, Home's one question (kept in profile.birthSince
+ *  when she has no card) and the birth date asked in Food. The most careful one counts. null = not known. A date over
+ *  6 weeks before she said she was recovering may be an earlier baby's, so it answers nothing by itself. Cycle's own date stays in Cycle: her permission there covers
+ *  yes or no answers, not dates, so she is asked once instead. */
+export function birthKnown(S, now) {
+  const p = S?.profile || {}, out = [], card = birthWeeks(S, now), own = SINCE_WEEKS[p.birthSince?.since], born = Date.parse(`${p.babyBorn || ''}T00:00`), wk = 7 * 864e5;
+  if (card != null) out.push(card);
+  if (own != null) out.push(own + since(p.birthSince.at, now));
+  if (Number.isFinite(born) && now >= born && recoveryFrom(S, now) - born <= EARLY_BIRTH_WEEKS * wk) out.push(Math.floor((now - born) / wk));
+  return out.length ? Math.min(...out) : null;
+}
+const pregEnd = S => Math.max(pregEndedAt(S?.profile), ...(cardOf(S)?.episodes || []).filter(e => e.kind === 'pregnant').map(e => e.to || 0));
+/** The first day we know she was recovering: the card's own record, else the day she said it anywhere, else today. */
+const saidFrom = (S, now) => { const open = (cardOf(S)?.episodes || []).filter(e => e.kind === 'postpartum' && !e.to).pop(), at = open ? open.from : S?.profile?.ppFrom; return Number.isFinite(at) && at <= now ? at : now; };
+const recoveryFrom = (S, now) => Math.max(saidFrom(S, now), pregEnd(S)); // a pregnancy that ended since starts it again
+/** The first weeks after a birth. Not said, or skipped, is the most careful case: it counts from the day she said she was
+ *  recovering (the birth was no later than that), and from today when even that is not known. Call only while she is recovering. [J] */
+export function earlyBirth(S, now) {
+  const w = birthKnown(S, now); if (w != null) return { early: w < EARLY_BIRTH_WEEKS, known: true };
+  return { early: !(now - recoveryFrom(S, now) >= EARLY_BIRTH_WEEKS * 7 * 864e5), known: false };
+}
+/** A "recovering" left over from before a pregnancy that has since ended says nothing about how it ended: never ask then. */
+const mayAskBirth = (S, now) => saidFrom(S, now) >= pregEnd(S);
+/** Ask once, wherever she said it: recovering now, not pregnant, not known, not asked before, and she has not refused the card. */
+export function birthAskDue(S, now) {
+  const c = cardOf(S), p = S?.profile || {}; if (c?.state === 'declined' || c?.asked?.ppSince || p.birthSince) return false;
+  try { const l = lifeStage(S); return !!l.postpartum && !l.pregnant && mayAskBirth(S, now) && birthKnown(S, now) == null; } catch { return false; }
+}
+/** Her tap on that question ('skip' is kept as asked). */
+export function saveBirthSince(S, v, now) {
+  if (v !== 'skip' && !(v in SINCE_WEEKS)) return false;
+  const c = cardOf(S); if (c?.consent?.plan && c.stages?.postpartum) return answerFollowUp(S, 'ppSince', v, now);
+  S.profile.birthSince = v === 'skip' ? { asked: now } : { since: v, at: now, asked: now }; return true;
+}
+/** No longer recovering: an answer about that birth never speaks for another one. */
+export function dropBirthSince(S) { try { if (S?.profile?.birthSince && !lifeStage(S).postpartum) { delete S.profile.birthSince; return true; } } catch { /* nothing declared */ } return false; }
+export const EARLY_BIRTH_WEEKS = 6; // NHS and POGP: nothing heavier than the baby until then after a caesarean; used for every birth [J]
 const get = (c, [a, b]) => c.detail?.[a]?.[b];
 /** The one follow-up to ask now, or null. Asked once each: an answer or a skip both settle it. */
 export function nextFollowUp(S) {
   const c = cardOf(S); if (!c || c.state !== 'answered' || !c.consent?.plan) return null;
-  return FOLLOW_UPS.find(f => f.need(c) && (f.again || get(c, f.key) === undefined) && !c.asked?.[f.id]) || null;
+  return FOLLOW_UPS.find(f => f.need(c) && (f.again || get(c, f.key) === undefined) && !c.asked?.[f.id] && !(f.id === 'ppSince' && (birthKnown(S, Date.now()) != null || !mayAskBirth(S, Date.now())))) || null; // a birth date already given in Food is not asked for again
 }
 /** Save a follow-up answer (value, or a list for a multi question), or a skip (value undefined). */
 export function answerFollowUp(S, id, value, now, more) {
@@ -224,6 +272,7 @@ export function answerFollowUp(S, id, value, now, more) {
   if (value === undefined || value === 'skip' || (Array.isArray(value) && !value.length)) return true;
   const ok = f.multi ? (Array.isArray(value) ? value : [value]).filter(v => f.options.some(o => o.v === v)) : f.options.some(o => o.v === value) ? value : undefined;
   if (ok === undefined) return true;
+  if (id === 'ppSince') delete S.profile.birthSince; // her newest answer is the one that counts
   ((c.detail ||= {})[f.key[0]] ||= {})[f.key[1]] = ok; c.detail[f.key[0]].at = now;
   if (f.then && more !== undefined && f.then.options.some(o => o.v === more)) c.detail[f.then.key[0]][f.then.key[1]] = more;
   if (id === 'post') c.stages.postmenopause = ok === 'yes';
@@ -300,8 +349,9 @@ export function impactReady(S, now) {
   if (!c?.consent?.plan || !c.stages?.postpartum) return { ok: false, why: 'unknown' };
   const ep = episodeOf(c, 'postpartum')?.id || null, r = c.runOk, rd = c.readiness;
   if (!r || r.episode !== ep) return { ok: false, why: 'no-approval' };
+  if (earlyBirth(S, now).early) return { ok: false, why: 'early' }; // an approval never opens running or jumps in the first weeks (independent check, 30 Dec 2026)
   if (now - r.at > RUN_OK_DAYS * 864e5) return { ok: false, why: 'approval-old' };
-  if (!rd || rd.episode !== ep || rd.at < r.at) return { ok: false, why: 'no-readiness' };
+  if (!rd || rd.episode !== ep || rd.at < r.at || earlyBirth(S, rd.at).early /* ticked in the first weeks: asked again */) return { ok: false, why: 'no-readiness' };
   if (!rd.ok) return { ok: false, why: rd.stoppedAt ? 'stopped' : 'symptoms' };
   return { ok: true, why: 'approved-and-ready' };
 }

@@ -50,7 +50,7 @@ export function init() {
   if (ready || typeof document === 'undefined') return; ready = true;
   document.addEventListener('click', e => {
     const b = e.target.closest?.('[data-bl="checkin"]'); if (!b) return;
-    const c = document.querySelector('#readyCard'); if (!c) return;
+    const c = document.querySelector('#readyCard'); if (!c) return; c.dataset.open = '1';
     c.scrollIntoView({ behavior: 'smooth', block: 'center' });
     (c.querySelector('button:not([hidden]), input, select') || c).focus?.({ preventScroll: true });
   });

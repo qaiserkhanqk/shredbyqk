@@ -35,8 +35,13 @@ const outside = []; // photos asked for from outside the app: there must be none
     check('one half of the day at a time', !(await p.isVisible('#srPmToday')) && await p.isVisible('#srAmToday')); await half('pm'); check('Evening switches over', await p.isVisible('#srPmToday') && !(await p.isVisible('#srAmToday'))); await half('am');
     check('no products yet: no Contains line, only a plus on the shelf', !(await p.$('[data-srhas]')) && (await p.$$('.sr-shelf .sp-btn')).length === 1);
 
-    await p.click('[data-srprod="am|Cleanse"]'); await p.waitForSelector('#spDlg[open] .sp-card'); await shot('2-step');
-    check('step pop-up: Done, Skip today and products', /Done/.test(await dlg()) && /Skip today/.test(await dlg()) && (await p.$$('#spDlg .sp-card')).length >= 6);
+    // 30 Dec 2026 (QK): the app chooses. One product for each step, "Similar" one tap away, no list to search.
+    await p.waitForSelector('#srAmToday [data-choice]');
+    check('Your routine shows a chosen product for each open morning step', await p.evaluate(() => { const r = [...document.querySelectorAll('#srAmToday .sr-row')]; return r.length > 2 && r.every(x => x.querySelector('[data-choice]') && x.querySelector('.muted')?.textContent.trim()); }));
+    const choice = await p.getAttribute('[data-srprod="am|Cleanse"]', 'data-choice');
+    await p.click('[data-srprod="am|Cleanse"]'); await p.waitForSelector('#spDlg[open] .sp-mine'); await shot('2-step');
+    check('step pop-up: the same one product, Use this, Similar, Done, Skip today; no list, no search', await p.getAttribute('#spDlg .sp-mine', 'data-pick') === choice && await p.evaluate(() => ['take', 'others', 'done', 'skip'].every(a => document.querySelector(`#spDlg [data-sp=${a}]`))) && !(await p.$$('#spDlg .sp-card')).length && !(await p.$('#spDlg [data-sp=find]')));
+    await p.click('[data-sp=others]'); await wait(); await shot('2b-similar'); check('Similar: other products for the step, not the same one', await view() === 'others' && (await p.$$('#spDlg .sp-card')).length >= 6 && !(await p.$(`#spDlg .sp-card[data-id="${choice}"]`)));
     await p.click('#spDlg .sp-card'); await wait(); await shot('3-product');
     const order = await p.evaluate(() => { const y = q => document.querySelector(q)?.getBoundingClientRect().top ?? -1; return [y('#spDlg h2'), y('.sp-pic.huge'), y('.sp-verdict'), y('.sp-good'), y('.sp-ings'), y('#spDlg .sp-grid'), y('[data-sp=wrong]')]; });
     check('product page order: name, picture, verdict, benefits, ingredients, similar, something wrong', order.every((v, i) => v >= -5000 && v !== -1 && (!i || v > order[i - 1])), order.join());
@@ -68,7 +73,7 @@ const outside = []; // photos asked for from outside the app: there must be none
 
     await p.click('[data-sr=shelf]'); await wait(); await shot('6-my-products'); check('My products lists it', /I use/.test(await dlg()));
     await p.click('[data-sp=find]'); await wait(); await shot('7-browse');
-    check('browse: two a row, a count, Korean first', await p.evaluate(() => { const c = [...document.querySelectorAll('#spResults .sp-card')].map(x => x.getBoundingClientRect()); return c.length === 30 && Math.abs(c[0].top - c[1].top) < 2 && c[2].top > c[0].top; }) && /1,?\d{3} products/.test(await p.textContent('#spResults')));
+    check('browse: two a row, a count, Korean first', await p.evaluate(() => { const c = [...document.querySelectorAll('#spResults .sp-card')].map(x => x.getBoundingClientRect()); return c.length === 30 && Math.abs(c[0].top - c[1].top) < 2 && c[2].top > c[0].top; }) && /^\d{3} products/.test((await p.textContent('#spResults')).trim()));
     await p.click('[data-sp=page]'); await wait(); check('Show more adds more', (await p.$$('#spResults .sp-card')).length === 60);
     await p.click('[data-sp=filters]'); await wait(); await shot('7b-filter'); const krN = +(await p.textContent('[data-f=from][data-k=kr] span'));
     await p.click('[data-f=from][data-k=kr]'); await wait(100); const show = +(await p.textContent('.sp-foot .cta')).replace(/\D/g, ''); await p.click('[data-f=plain]'); await wait(100); await p.click('[data-f=has][data-k=niacinamide]'); await wait(100); await p.click('.sp-foot .cta'); await wait();

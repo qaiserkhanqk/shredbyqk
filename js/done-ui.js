@@ -176,7 +176,7 @@ export function showDone({ then, replay = false, rate = null, burn = null } = {}
 function countUp(el) {
   if (!el) return;
   const to = +el.dataset.to, t0 = performance.now(), dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900;
-  const step = t => { const k = dur ? Math.min(1, (t - t0) / dur) : 1, e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(to * e).toLocaleString(); if (k < 1) requestAnimationFrame(step); };
+  const step = t => { const k = dur ? Math.max(0, Math.min(1, (t - t0) / dur)) : 1, e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(to * e).toLocaleString(); if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
 function confetti() {

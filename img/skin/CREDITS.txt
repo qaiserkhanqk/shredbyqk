@@ -5,7 +5,8 @@ Licence: Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0), https://cre
 Three pictures (8806173449484, 8809576261592, 8809738605714) were made from the smaller copy; all others from the original photo. Each file is named after the product's barcode. Its page, with the photo and who added it, is
 https://world.openbeautyfacts.org/product/<barcode>
 
-What was changed, on 30 December 2026: the product was cut out on a Mac (tools/skin-cutout.swift) or trimmed, put on a
+What was changed, on 30 December 2026: the product was cut out on a Mac (tools/skin-cutout.swift) or trimmed, in some
+straightened, made a little lighter or cropped to the clear part of the pack (tools/skin-handcuts.json), then put on a
 plain white background and made one size. Nothing on any label was changed. No picture was made by AI.
 These edited pictures are shared under the same licence, CC BY-SA 3.0.
 Names and labels belong to their brands. No brand has approved or sponsored this app.

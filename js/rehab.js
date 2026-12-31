@@ -197,7 +197,7 @@ export function emergencyInfo({ timeZone, lang } = {}) {
 
 export function flagAdvice(level, info = emergencyInfo()) {
   if (level === 'emergency') return { title: 'Get emergency help now', text: info.text, number: info.number, numberNote: info.numberNote };
-  if (level === 'urgent') return { title: 'See a doctor today', text: info.urgent };
+  if (level === 'urgent') return { title: 'See a doctor today', text: info.urgent.replace(/^See a doctor today: (.)/, (_, c) => c.toUpperCase()) }; // the title says it once
   if (level === 'soon') return { title: 'See a doctor within 2 weeks', text: 'Book a doctor\'s appointment within the next 2 weeks and don\'t start this programme until you\'ve been checked. If anything changes with your bladder, bowels, or feeling around your bottom or genitals, or a leg gets weaker, get emergency help straight away.' };
   return { title: 'Get assessed first', text: 'See a physiotherapist or doctor to confirm what\'s wrong before starting. Then ask them whether this programme suits you.' };
 }
@@ -1431,14 +1431,14 @@ export function evaluatePhase(cond, phaseIdx, stored, now = Date.now()) {
       const noMorning = recent.filter(r => r.nextMorning == null).length;
       const flared = recent.filter(r => r.nextMorning != null && (usual != null ? r.nextMorning > usual + 1 : r.nextMorning > Math.max(limit, 1))).length;
       add({ label: 'No flare-up lasting into the next morning (last 3 session days)', met: recent.length >= 3 && !noMorning && !flared && !red,
-        detail: recent.length < 3 ? `${recent.length}/3 days checked in` : noMorning ? `${noMorning} morning check${noMorning > 1 ? 's' : ''} missing` : flared ? `${flared} flare-up${flared > 1 ? 's' : ''}` : red ? redWhy : 'no flare-ups' });
+        detail: recent.length < 3 ? `${recent.length}/3 days checked in` : noMorning ? `${noMorning} morning check${noMorning > 1 ? 's' : ''} missing. Open the app the morning after a session and answer one question` : flared ? `${flared} flare-up${flared > 1 ? 's' : ''}` : red ? redWhy : 'no flare-ups' });
     } else if (c.type === 'pain') {
       // The care plan can lower the limit (high irritability); it never raises it.
       const max = Math.min(c.max, plan.painLimit ?? Infinity);
       const noMorning = recent.filter(r => r.nextMorning == null).length;
       const ok = recent.length >= 3 && !noMorning && !red && recent.every(r => r.during <= max && r.nextMorning <= Math.max(max, 1));
       add({ label: max === 0 ? 'Pain-free during exercise (last 3 session days)' : `Pain ${max}/10 or less during exercise (last 3 session days)`, met: ok,
-        detail: recent.length < 3 ? `${recent.length}/3 days checked in` : noMorning ? `${noMorning} morning check${noMorning > 1 ? 's' : ''} missing` : red ? redWhy : recent.every(r => r.during <= max) && !ok ? `next morning: ${recent.map(r => r.nextMorning).join(', ')}` : recent.map(r => r.during).join(', ') });
+        detail: recent.length < 3 ? `${recent.length}/3 days checked in` : noMorning ? `${noMorning} morning check${noMorning > 1 ? 's' : ''} missing. Open the app the morning after a session and answer one question` : red ? redWhy : recent.every(r => r.during <= max) && !ok ? `next morning: ${recent.map(r => r.nextMorning).join(', ')}` : recent.map(r => r.during).join(', ') });
     } else if (c.type === 'sessions') {
       const st = classState(cond, plan);
       add({ label: c.label, met: !!st && st.done >= c.min, detail: `${st ? st.done : 0} of ${c.min} so far` });
@@ -1991,3 +1991,5 @@ export function reportText(d) {
   L.push('', d.REPORT_DISCLAIMER || REPORT_DISCLAIMER);
   return L.join('\n');
 }
+
+export { nameInLine } from './name-line.js';

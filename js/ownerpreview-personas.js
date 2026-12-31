@@ -24,7 +24,11 @@ export const PERSONAS = Object.freeze([
   // welcome screen and nothing he enters touches his real data.
   { id: 'fresh', label: 'New person: sign up from scratch', fresh: true, cycle: false },
 ]);
-export const personaById = id => PERSONAS.find(p => p.id === id) || null;
+/** 30 Dec 2026: "Marking videos" (js/clip-mark-ui.js). Not a person to view as, so not in the picker: an empty adult record in which
+ * other people's videos are read and corrected. The owner's height, injuries, history and plan are NOT carried in, so they
+ * neither colour a stranger's result nor collect it. Age 30 only answers "is this an adult"; it is never saved with a clip. */
+export const TEACH = { id: 'teach', label: 'Marking videos', age: 30, cycle: false, teach: true };
+export const personaById = id => (id === TEACH.id ? TEACH : PERSONAS.find(p => p.id === id) || null);
 
 /** A local calendar date 'YYYY-MM-DD' for an instant. */
 export const localDay = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -33,6 +37,7 @@ export const localDay = (t = Date.now()) => { const d = new Date(t); return `${d
 export function applyPersona(real, id, now = Date.now()) {
   const p = personaById(id); if (!p) throw new Error('unknown persona');
   if (p.fresh) return {}; // no profile: the welcome screen and the whole sign-up show
+  if (p.teach) return { profile: { signedUp: true, startedAt: now, age: p.age, ageBand: '18+' } };
   const s = structuredClone(real && typeof real === 'object' ? real : {});
   delete s.cloud; // no coach-server session in a preview
   const pr = s.profile = { ...(s.profile || {}) };

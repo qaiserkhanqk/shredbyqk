@@ -168,9 +168,9 @@ export function fallbackReason(s, now) {
 
 /* ---------- side-by-side comparison (testing only) ---------- */
 export class CompareLog {
-  constructor(meta = {}) { this.meta = { ...meta, at: Date.now() }; this.ar = []; this.std = []; }
-  pushAr(t, px) { this.ar.push({ t: Math.round(t), a2: angles2d(px), a3: px.a3 || null }); }
-  pushStd(t, px) { this.std.push({ t: Math.round(t), a2: angles2d(px) }); }
+  constructor(meta = {}, count = null) { this.meta = { ...meta, at: Date.now() }; this.ar = []; this.std = []; this.count = count; } // count: { arkit, standard } rep counters (js/trackertest.js)
+  pushAr(t, px) { this.ar.push({ t: Math.round(t), a2: angles2d(px), a3: px.a3 || null }); this.count?.arkit.push(t, px); }
+  pushStd(t, px) { this.std.push({ t: Math.round(t), a2: angles2d(px) }); this.count?.standard.push(t, px); }
   /** Each standard reading paired with the nearest ARKit one within maxMs. */
   pairs(maxMs = 70) {
     const out = []; let i = 0;
@@ -216,14 +216,14 @@ export class ArSession {
     this.st = { startedAt: clock(), lastFrameAt: null, failed: false, thermal: 'nominal', hidden: false };
     this.onImage = null; this.thermalLog = [];
   }
-  async start(rect, { rate = 30, images = false } = {}) {
+  async start(rect, { rate = 30, images = false, imageRate = null } = {}) {
     const on = async (ev, fn) => { const h = await this.p.addListener(ev, fn); this.handles.push(h); };
     await on('frame', f => this.push(f));
     await on('lost', () => {});
     await on('state', s => this.state(s));
     await on('error', e => { this.st.failed = true; console.warn('[arlive]', e?.message); });
     await on('image', im => this.onImage?.(im));
-    const r = await this.p.start({ ...rect, rate, images });
+    const r = await this.p.start({ ...rect, rate, images, ...(imageRate ? { imageRate } : {}) });
     this.st.startedAt = this.clock();
     return r;
   }

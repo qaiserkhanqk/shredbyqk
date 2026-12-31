@@ -25,7 +25,8 @@ import * as N from './nutrition.js';
 import { FOODS, DEFAULT_ANSWERS, makePlan, solve, planError, perUnit, allowed, rulesOf, refuseFrom, retotal, recipeAllowed, recipeItem, isRecipeItem, splitFor, familyOf } from './dietplan.js';
 import { targetOn } from './food-target.js';
 import { dayKey, groceryFromGrams, groceryText } from './foodplus.js';
-import { applyToAnswers, applyToRules } from './nutrition-conditions.js';
+import { applyToAnswers, applyToRules, guardsOf } from './nutrition-conditions.js';
+import { foodBias, optionScore } from './bloodsplan.js';
 import { sameMacros } from './foodmemory.js';
 import { dayShape } from './eatout.js';
 import { checkRecipeRef, recipeTotals, refId, portionIngredients } from './recipe-ref.js';
@@ -207,6 +208,18 @@ export function planWeek(S = {}, o = {}) {
     const d = days[key], m = d?.status === 'ok' ? d.plan.meals.find(x => new RegExp(kind, 'i').test(x.name) && !x.out && !x.held && !x.from) : null;
     if (m) placeNext(key, m.name, x => x.kind === kind, { turn: seed + i });
   });
+
+  // 4b. Variety (user test, 30 Dec 2026: a vegan week had the same breakfast, lunch and snack every day). The builder leads with
+  // the same best fit each day, so a meal served the day before gives way to one of its own other options: the one used least
+  // this week that keeps the day on target, and never one the member's conditions or blood results put further back. [J]
+  const g = guardsOf(S, o.cond || {}), bias = foodBias(S), count = {}, worse = (x, y) => { const late = z => (z.items || []).some(i => g.later.includes(i.id)); return (late(x) && !late(y)) || optionScore(x, bias) < optionScore(y, bias); };
+  keys.forEach((key, i) => { const d = days[key]; if (d.status !== 'ok') return;
+    for (const m of d.plan.meals) { const lead = m.options[0]; if (!lead) continue; const used = (count[m.name] ||= {}), n = x => used[x.title] || 0, yday = days[keys[i - 1]]?.plan?.meals?.find(x => x.name === m.name)?.options?.[0]?.title;
+      if (!m.held && !m.from && !m.out && m.options.length > 1 && lead.title === yday) {
+        const fit = fitOf(dayTotal(d.plan), d.target);
+        const next = m.options.slice(1).filter(x => x.title !== yday && !worse(x, lead)).sort((a, b) => n(a) - n(b)).find(x => { const was = m.options; m.options = [x, ...was.filter(y => y !== x)]; const f2 = fitOf(dayTotal(d.plan), d.target), ok = f2 === 'ok' || f2 === fit; if (!ok) m.options = was; return ok; });
+        void next; }
+      used[m.options[0].title] = n(m.options[0]) + 1; } });
 
   // 5. Check the whole week. Lunch and dinner on one date are never the same dish; totals are worked out again.
   for (const key of keys) {

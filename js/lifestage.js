@@ -46,6 +46,7 @@ export function cycleStage(setup) {
 /** Records one source's answer (an object of stage → true/false; undefined = no answer from it). Keeps
  *  profile.breastfeeding in step (the field js/nutrition.js and older code read). Returns true if anything changed. */
 export function setLifeStage(profile, source, stage, at = Date.now()) {
+  const all = k => Object.values(profile?.lifeStageFrom || {}).some(v => v?.[k] === true), had = { pregnant: all('pregnant'), postpartum: all('postpartum') };
   if (!profile || !source || !stage || typeof stage !== 'object') return false;
   const clean = Object.fromEntries(STAGES.filter(k => k in stage).map(k => [k, stage[k] === true]));
   const before = profile.lifeStageFrom?.[source] || {}, same = STAGES.every(k => !(k in clean) || !!before[k] === clean[k]) && Object.keys(before).length;
@@ -60,6 +61,10 @@ export function setLifeStage(profile, source, stage, at = Date.now()) {
   // Trying usually ends because she is pregnant. Nothing is asked about it then, nor later if that pregnancy ends: an old
   // "trying" elsewhere only keeps retinoids and doses out.
   if (profile.stageChange?.trying && Object.values(profile.lifeStageFrom).some(v => v?.pregnant === true)) profile.stageChange = { ...profile.stageChange, trying: { ...profile.stageChange.trying, kept: at } };
+  // How long ago the birth was, said on Home, is about one recovery only (30 Dec 2026, independent check): it goes the moment
+  // that recovery ends, or a pregnancy starts or ends. ppFrom: the day she first said she was recovering.
+  if (had.pregnant !== all('pregnant') || (had.postpartum && !all('postpartum'))) delete profile.birthSince;
+  if (!all('postpartum')) delete profile.ppFrom; else if (!had.postpartum) profile.ppFrom = at;
   const bf = 'breastfeeding' in clean ? setBreastfeeding(profile, source, clean.breastfeeding) : false;
   return !same || bf;
 }
@@ -69,10 +74,19 @@ export const PREG_QUIET_MS = 84 * 864e5;
 const quiet = (profile, at) => { profile.quietUntil = Math.max(profile.quietUntil || 0, at + PREG_QUIET_MS); };
 /** Catches the endings that do not come through setLifeStage (a health tick, an old field). Run whenever answers are re-read. */
 export function noteQuiet(S, now = Date.now()) {
-  const p = S?.profile; if (!p) return false; let on = false; try { on = lifeStage(S).pregnant === true; } catch { return false; }
+  const p = S?.profile; if (!p) return false; let on = false; try { const l = lifeStage(S); on = l.pregnant === true; noteRecovery(p, l.postpartum === true, now); } catch { return false; }
   if (on) { const ch = !p.pregSeen || 'quietUntil' in p; p.pregSeen = true; delete p.quietUntil; return ch; }
   if (!p.pregSeen) return false; delete p.pregSeen; quiet(p, now); return true;
 }
+/** Members who said it before ppFrom was kept, or as a health tick: the clock starts from the oldest date there is, else today. */
+function noteRecovery(p, on, now) {
+  if (!on) { delete p.ppFrom; delete p.birthSince; return; }
+  if (Number.isFinite(p.ppFrom)) return;
+  const at = Object.values(p.lifeStageFrom || {}).filter(v => v?.postpartum === true && Number.isFinite(v.at) && v.at <= now).map(v => v.at);
+  p.ppFrom = at.length ? Math.min(...at) : now;
+}
+/** When her last pregnancy answer ended (0 = none kept). */
+export const pregEndedAt = p => (Number.isFinite(p?.quietUntil) ? p.quietUntil - PREG_QUIET_MS : 0);
 export const quietNow = (S, now = Date.now()) => { const p = S?.profile, at = p?.stageChange?.pregnant?.at; return now < (p?.quietUntil || 0) || (at != null && now - at < PREG_QUIET_MS); };
 const ENDS = Object.freeze(['pregnant', 'postpartum', 'breastfeeding', 'trying']);
 /** Two places disagree: she ended a stage in one, and another still says yes. The yes holds (the safer answer) until she

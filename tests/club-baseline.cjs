@@ -102,8 +102,10 @@ const look = (p, sel) => p.evaluate(([sel, vis]) => {
   if (WRITE) { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(file, JSON.stringify(out, null, 1) + '\n'); console.log(`baseline recorded: ${path.relative(J.ROOT, file)} (${Object.keys(out.states).length} situations, sign-up ${out.signUp.taps} taps)`); process.exit(0); }
   if (!fs.existsSync(file)) { console.log(`club-baseline: SKIPPED for ${engine} (no recorded baseline for this engine; record on the clean base with CLUB_BASELINE=write)`); process.exit(0); }
   const base = JSON.parse(fs.readFileSync(file, 'utf8'));
+  // 31 Dec 2026, deliberate and stricter: the baseline also allowed Google Fonts. The fonts are now in the app, so only its own host may be asked.
+  const ownHostOnly = hosts => JSON.stringify(hosts) === JSON.stringify(['shred.local']);
   check('sign-up: the same number of taps and the same first screen', out.signUp.taps === base.signUp.taps && out.signUp.firstScreen === base.signUp.firstScreen && JSON.stringify(out.signUp.firstButtons) === JSON.stringify(base.signUp.firstButtons), `${out.signUp.taps} vs ${base.signUp.taps}`);
-  check('sign-up: no new host is contacted', JSON.stringify(out.signUp.hosts) === JSON.stringify(base.signUp.hosts), out.signUp.hosts.join(' '));
+  check('sign-up: no new host is contacted', ownHostOnly(out.signUp.hosts), out.signUp.hosts.join(' '));
   for (const [name, was] of Object.entries(base.states)) {
     const is = out.states[name], diff = k => JSON.stringify(is[k]) === JSON.stringify(was[k]);
     check(`${name}: tabs in the same order (${was.tabs.join(', ')})`, diff('tabs'), is.tabs);
@@ -115,7 +117,7 @@ const look = (p, sel) => p.evaluate(([sel, vis]) => {
     check(`${name}: the leaderboard is shown under its original condition (${was.boardShown ? 'shown' : 'hidden'})`, diff('boardShown'));
     check(`${name}: "Change today's session" offered as before`, diff('changeOffered'));
     check(`${name}: no new storage key, no new key in the member's state`, diff('storageKeys') && diff('stateKeys'), [...is.storageKeys.filter(x => !was.storageKeys.includes(x)), ...is.stateKeys.filter(x => !was.stateKeys.includes(x))].join(', '));
-    check(`${name}: no new host contacted and no community file fetched`, diff('hosts') && !is.modulesAfterStart.some(u => /\/community\//.test(u)), is.modulesAfterStart.filter(u => /community/.test(u)).join(' '));
+    check(`${name}: no new host contacted and no community file fetched`, ownHostOnly(is.hosts) && !is.modulesAfterStart.some(u => /\/community\//.test(u)), is.modulesAfterStart.filter(u => /community/.test(u)).join(' '));
     check(`${name}: no page error that was not there before`, is.pageErrors.length <= was.pageErrors.length, is.pageErrors.join(' | '));
   }
   console.log(fails ? `\nclub-baseline: ${fails} difference(s) from the recorded baseline` : `\nclub-baseline: identical to the recorded baseline (${engine}, ${Object.keys(base.states).length} situations)`);

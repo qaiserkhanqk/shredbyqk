@@ -11,6 +11,7 @@ import * as N from './nutrition.js';
 import { activityGate } from './activity-gate.js';
 import { guardsOf } from './nutrition-conditions.js';
 import { habitCoverage } from './weekly-summary.js';
+import { previewOn } from './ownerpreview.js'; // 31 Dec 2026: viewing as someone else must not touch the phone's own reminders or send anything
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -129,7 +130,7 @@ function proteinLine(h) {
   return h.auto ? `${t} · ticked by the app from your food log` : h.done ? `${t} · ticked by you` : `${t} · ticks itself when your food log reaches it`;
 }
 
-const nativeLN = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications) || null;
+const nativeLN = () => (!previewOn() && globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications) || null;
 /** The time the phone should remind at now, 'HH:MM', or null: off, no habits left, or held (reminderHeld). */
 const wanted = () => { const hb = ctx.S.habits; return hb?.remind?.on && hb.list?.length && !reminderHeld(ctx.S) && H.reminderAt(hb.remind.time) ? hb.remind.time : null; };
 // What was last asked of the phone. Every render compares: a pause, a resume, a changed or removed habit list or a paused

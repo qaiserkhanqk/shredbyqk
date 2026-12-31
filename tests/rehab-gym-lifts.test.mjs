@@ -24,6 +24,16 @@ check('"see a physio first" open: no weights for the legs, in any phase', ['squa
 check('…and cleared once a clinician has assessed them', !out('lbp', 2, { physioAdvised: true, diagnosed: true }).length);
 check('…and it says why', /physio first/.test(TG.rehabAdjust(S('lbp', 0, { physioAdvised: true })).note));
 check('a shoulder programme changes no leg lift', !out('rotatorCuff' in COND ? 'rotatorCuff' : Object.values(COND).find(c => c.area === 'Shoulder').id, 0, { physioAdvised: true }).length);
+{ // 31 Dec 2026: day one of an ACL programme got a Spanish squat hold on top of its own rehab session.
+  const kit = ['barbell', 'dumbbells', 'bench', 'machines', 'cable', 'bands', 'pullup'], bench = [['benchPress', 4, '8', 120], ['cableRow', 3, '10', 90]];
+  const go = covered => P.personalDay(bench, LIB, { have: kit, pain: ['knee'], covered }).items.map(i => i[0]);
+  check('a sore knee with no programme: the general easy moves are added', go([]).some(id => LIB[id].rehab), go([]));
+  check('a knee on a rehab programme: none are added, and the lifts stay', JSON.stringify(go(['knee'])) === JSON.stringify(['benchPress', 'cableRow']), go(['knee']));
+  const src = readFileSync('js/app.js', 'utf8');
+  check('every gym day in the app passes the area on rehab', (src.match(/personal\.personalDay\(/g) || []).length === (src.match(/covered: rehabCovered\(\)/g) || []).length); }
+{ const { nameInLine } = await import('../js/name-line.js');
+  check('a name inside a sentence keeps its capitals', nameInLine('ACL injury without surgery') === 'ACL injury without surgery' && nameInLine('Lower back pain') === 'lower back pain' && nameInLine('Outer knee pain when running (ITB syndrome)') === 'outer knee pain when running (ITB syndrome)');
+  check('the morning answer redraws Training and Home', /#saveMorning'\)\.onclick[\s\S]{0,900}renderRehab\(\); renderToday\(\)/.test(readFileSync('js/app.js', 'utf8'))); }
 check('no rehab programme: nothing left out', !TG.rehabLiftsOut({ profile: {} }, null, LIB).length);
 const app = readFileSync('js/app.js', 'utf8');
 check('the app adds these to what every session must leave out', /const condAvoid = \(\) => \(condNow\(\), \[\.\.\.condMemo\.avoid, \.\.\.rehabOutNow\(\)\]\);/.test(app));

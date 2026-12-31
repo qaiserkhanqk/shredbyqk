@@ -1,6 +1,7 @@
 // QK Athlete Biomechanics Lab screen: two videos of the same movement → a 3D skeleton, measurements and a report.
 // Everything runs on this device: videos are read here and never uploaded. Maths: lab3d.js.
 import { getVideoLandmarker } from './pose.js';
+import { clipStamps } from './videostep.js';
 import { SKELETON } from './angles.js';
 import * as lab from './lab3d.js';
 import * as b3 from './body3d.js';
@@ -101,14 +102,14 @@ async function framesOf(file, lm, label, { hz = 30, maxSec = 20, idx = 1, of = 1
     v.pause();
     const full = Number.isFinite(v.duration) ? v.duration : maxSec;
     const dur = Math.min(full - 0.05, maxSec), out = [], t0 = performance.now();
-    let misses = 0, n = 0, board = null, boardTries = 0;
+    let misses = 0, n = 0, board = null, boardTries = 0; const stamp = clipStamps();
     const total = Math.max(1, Math.floor(dur * hz));
     for (let t = 0; t < dur; t += 1 / hz, n++) {
       if (performance.now() - t0 > LAB_LIMITS.perVideoMs) throw new Error(`${who}: reading took longer than ${LAB_LIMITS.perVideoMs / 60000} minutes, so it was stopped. Use shorter clips (under 10 seconds), or tick "Faster analysis", and try again.`);
       const sought = await seekTo(v, t, LAB_LIMITS.seekMs);
       if (!sought) { if (++misses >= 3) break; continue; } // the phone stopped answering near the end: use what was read
       misses = 0;
-      const r = lm.detectForVideo(v, performance.now());
+      const r = lm.detectForVideo(v, stamp(t * 1000));
       if (r?.landmarks?.[0]) out.push({ t, lm: r.landmarks[0].map(p => ({ x: p.x, y: p.y, v: p.visibility ?? 1 })) });
       // The optional printed board: looked for in a few frames of the first 2 seconds.
       if (!board && t < 2 && boardTries < 5 && n % Math.max(1, Math.round(hz / 2)) === 0) { boardTries++; board = boardIn(v); }

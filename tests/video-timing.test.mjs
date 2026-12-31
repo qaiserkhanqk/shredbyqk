@@ -6,7 +6,7 @@
 // Run: node tests/video-timing.test.mjs
 import { analyseJumps, clockFactor } from '../js/jump.js';
 import { assessQuality, measuredFps, timingPrecision, G } from '../js/measure.js';
-import { medianInterval, resolveSlow, stepPlan, snapInterval, MAX_REAL_FPS, formMaxFrames } from '../js/videostep.js';
+import { poseStamp, clipStamps, medianInterval, resolveSlow, stepPlan, snapInterval, MAX_REAL_FPS, formMaxFrames } from '../js/videostep.js';
 
 let fails = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + detail : ''}`); if (!ok) fails++; };
@@ -94,6 +94,15 @@ check('resolveSlow: unknown file rate → the setting as chosen', resolveSlow(4,
   check('uploaded set: a five-minute set is still read about 12 times a second or more', [24, 25, 30, 50, 60].every(f => set(300, f).fps > 11.9), [24, 25, 30, 50, 60].map(f => set(300, f).fps.toFixed(1)).join());
   const long = stepPlan(20, 1 / 240, { maxFrames: 1500 });
   check('stepPlan: 20 s at 240 fps is capped near 1500 reads (every 4th frame)', long.every === 4 && long.times.length <= 1500 && long.times.length > 1150, `${long.every} ${long.times.length}`);
+  // A long walk (30 Dec 2026: 52 s was read at 15 a second): every frame of its middle, not every second frame of all of it.
+  const walk = stepPlan(52, 1 / 30, { maxFrames: 1500, steady: true, realFps: 30 }), slow = stepPlan(52, 1 / 30, { maxFrames: 1500, steady: true, realFps: 240 });
+  check('a 52 s walk: every frame of the middle 50 s', walk.every === 1 && walk.times.length === 1500 && Math.abs(walk.middle - 50) < 0.1 && Math.abs((walk.times[0] + walk.times.at(-1)) / 2 - 26) < 0.1, JSON.stringify([walk.every, walk.times.length, walk.middle]));
+  check('a long slow-motion walk keeps the whole clip, still over 50 real frames a second', slow.every === 2 && slow.middle === undefined && slow.times.at(-1) > 51, JSON.stringify([slow.every, slow.middle]));
+  check('a short walk is read as before', JSON.stringify(stepPlan(8, 1 / 30, { maxFrames: 1500, steady: true })) === JSON.stringify(stepPlan(8, 1 / 30, { maxFrames: 1500 })));
+  // The tracker is told the clip's own time, however long each frame took to read, and never a time that goes back.
+  const a = clipStamps(1000), one = [0, 33.3, 66.7, 100].map(a), b = clipStamps(1200), two = [0, 33.3, 66.7, 100].map(b), gaps = x => x.slice(1).map((v, i) => (v - x[i]).toFixed(3)).join();
+  check('the same clip gets the same steps in time on every read', gaps(one) === gaps(two) && gaps(one).startsWith('33.300'), gaps(one) + ' / ' + gaps(two));
+  check('a new clip starts well after the last, and the live camera after that never goes back', two[0] - one[3] >= 1000 && poseStamp(1300) > two[3]);
   // Read frame times → measured fps: every frame of a 60 fps file gives 60 fps, not the model's reading rate.
   const t60 = stepPlan(2, 1 / 60).times.map(t => t * 1000);
   check('stepped frame times of a 60 fps file measure 60 fps', Math.round(measuredFps(t60)) === 60);

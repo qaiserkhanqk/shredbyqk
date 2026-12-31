@@ -15,8 +15,7 @@ This policy explains what information [APP NAME] keeps, where it goes, and how y
 - Camera video for form checks is analysed on your phone; it is not recorded or sent anywhere. The one exception is
   Deep analysis in Performance Lab, which uploads a video only after you tick its agreement box.
 - Some information leaves your phone when you use a feature that needs it: connecting to a coach, chatting with your
-  coach, food photo recognition, food and barcode search, or notifications. Each is described below. The app also
-  loads its fonts from Google each time it opens (see "Fonts").
+  coach, food photo recognition, food and barcode search, or notifications. Each is described below.
 - Period and cycle data is stored encrypted on your phone and is never sent to a coach or to us.
 - We do not run ads, we do not sell your information, and we do not use analytics or tracking tools.
 - You can delete everything the app keeps on your phone in Settings > Delete all my data, and your coach account in
@@ -163,8 +162,7 @@ are scheduled on your phone.
 
 ### Fonts
 
-Each time the app opens it loads its fonts from Google Fonts. Google sees your device's internet address and that the
-app was opened. Google's privacy policy applies. No health or profile information is sent.
+The app's fonts are kept inside the app. Nothing is asked of Google or anyone else to show them.
 
 ### Voice
 
@@ -242,7 +240,7 @@ and we will delete it.
 
 We share information only with the services named in this policy: [HOSTING PROVIDER] (our coach server), [AI PROVIDER]
 (chat replies and food recognition), FatSecret (food search, through our server) and your phone's notification service.
-We require each of them to protect it at least as well as this policy does. Open Food Facts, Open Beauty Facts and Google Fonts receive
+We require each of them to protect it at least as well as this policy does. Open Food Facts and Open Beauty Facts receive
 only what is described above. We do not sell your information.
 
 ## Where your information is stored and for how long
@@ -334,7 +332,7 @@ supabase/schema.sql, supabase/README.md and the "Delete all my data" code in js/
 | F2 Explicit permission before sending to a third-party AI (Apple 5.1.2(i)) | Ask before first chat and first food photo | Food: built (js/foodphoto.js aiConsent, asked once; "no" sends nothing). Chat: **not built** — the server answers every client message, so a real "no" needs a server-side flag (e.g. a profile column the /chat and chat-assistant code check). Placeholder left in the chat section. |
 | F3 HealthKit-derived scores leave the phone | "Only steps" was not quite true | Rewritten: steps plus the activity and health scores worked out from them go to the coach and into the AI summary. Checked in code: Fitness Age uses fingertip-camera pulse, not Apple Health. |
 | F4 Coach-sync list incomplete | Travel/Ramadan, last week, check-in times, bar speed, etc. missing | Added all listed fields, plus the weekly check-in note and day-tag patterns (found in js/foodsync.js). |
-| F5 Google Fonts | Contradicts "only when you turn on a feature" | Short version and Fonts section reworded. Bundling the fonts is still recommended (open decision, see tests/privacy-check.cjs note). privacy.html itself loads no web fonts. |
+| F5 Google Fonts | Contradicts "only when you turn on a feature" | Short version and Fonts section reworded. Done 30 Dec 2026: the fonts are in the app (css/fonts.css) and the policy says so. privacy.html itself loads no web fonts. |
 | F6 "Stays on your phone" | Device backups can include app storage | Reworded to "kept by the app on your phone and not sent anywhere"; added a line on phone backups. |
 | F7 iCloud backup and HealthKit (5.1.3(ii)) | Check whether HealthKit values are stored in WebKit storage | **Not verified here.** "Not stored in iCloud" was not added. Needs a code check of S.health/S.burns/cycle temperature storage and isExcludedFromBackup. |
 | F8 Third parties must protect data equally (5.1.1(i)) | Missing statement | Added "Who we share information with". Owner to confirm data processing agreements with Supabase and the AI provider. |

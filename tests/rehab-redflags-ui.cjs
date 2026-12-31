@@ -38,7 +38,7 @@ const answer = async (p, pick = () => 'no') => {
     // agreement separately. The expectations below are the stricter ones; the old data-i=u18 row no longer exists.
     let { c, p, tap } = await signUp(b, errs);
     await p.evaluate(() => { const pr = window.__shred.S.profile; pr.age = null; delete pr.ageBand; });
-    await tap('#condList [data-screen]');
+    if (await p.$('#areaChips') && !(await p.$('#condList [data-screen]'))) await tap('#areaChips [data-area="Knee"]'); await tap('#condList [data-screen]');
     check('safety check asks the age group when the age is unknown', (await p.$$('#ageBandRow [data-band]')).length === 3 && await p.$('#flagList [data-i=u18]') === null);
     check('the clinician and guardian questions are not shown until "13 to 17" is chosen', await p.$('#flagList [data-i=u18ok]') === null && await p.$('#flagList [data-i=u18dr]') === null);
     await tap('#ageBandRow [data-band="13-17"]');
@@ -47,13 +47,13 @@ const answer = async (p, pick = () => 'no') => {
     await tap('#safetyGo');
     check('13 to 17 without a guardian\'s agreement: stopped with "Get assessed first"', /Get assessed first/.test(await p.textContent('#rsheetBody')) && /parent or guardian/.test(await p.textContent('#rsheetBody')));
     await tap('#stopOk');
-    await tap('#condList [data-screen]');
+    if (await p.$('#areaChips') && !(await p.$('#condList [data-screen]'))) await tap('#areaChips [data-area="Knee"]'); await tap('#condList [data-screen]');
     await tap('#ageBandRow [data-band="13-17"]');
     await answer(p, id => (id === 'u18ok' ? 'yes' : 'no'));
     await tap('#safetyGo');
     check('13 to 17 without a clinician\'s check: stopped as well', /Get assessed first/.test(await p.textContent('#rsheetBody')) && /physio or doctor should check/.test(await p.textContent('#rsheetBody')));
     await tap('#stopOk');
-    await tap('#condList [data-screen]');
+    if (await p.$('#areaChips') && !(await p.$('#condList [data-screen]'))) await tap('#areaChips [data-area="Knee"]'); await tap('#condList [data-screen]');
     await tap('#ageBandRow [data-band="13-17"]');
     await answer(p, id => (['u18dr', 'u18ok'].includes(id) ? 'yes' : 'no'));
     await tap('#safetyGo');
@@ -86,7 +86,7 @@ const answer = async (p, pick = () => 'no') => {
     // Session stop with no warning sign: logged, not paused.
     ({ c, p, tap } = await signUp(b, errs));
     await p.evaluate(() => { window.__shred.S.profile.age = 30; });
-    await tap('#condList [data-screen]');
+    if (await p.$('#areaChips') && !(await p.$('#condList [data-screen]'))) await tap('#areaChips [data-area="Knee"]'); await tap('#condList [data-screen]');
     check('adult with an age: no under-18 question', await p.$('#flagList [data-i=u18]') === null);
     await answer(p); await tap('#safetyGo');
     await tap('#skipCam'); await tap('#startPlan'); await p.waitForTimeout(300);

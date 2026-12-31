@@ -147,6 +147,16 @@ export function riseTo(kg, { item = null, cls, unit = 'kg', micro = false, begin
 }
 /** May this set bring an offer? offers: when today's offers for this lift were made (the time of the set each came from). Its own does not count against it. */
 export const riseLeft = (offers = [], at = null, beginner = false) => offers.filter(x => x !== at).length < (beginner ? RISE.beginnerMax : RISE.max);
+/**
+ * A lighter offer must be a weight the kit has. "9.5 kg" on a 10 kg cable is not one (30 Dec 2026), so it goes down to the next real
+ * step: always lighter than asked for, never heavier. With no step below it, the plain figure stays.
+ */
+export function lighterOn(kg, keep, { item = null, cls, unit = 'kg', micro = false } = {}) {
+  const eq = item?.equipment || ''; if (!eq || /Barbell|EZ bar/.test(eq)) return kg; // plates: already rounded to a pair
+  if (/Dumbbell|Kettlebell/.test(eq)) { let at = 0; for (let n = nextUp(at, { item, cls, unit, micro }); n <= kg + 1e-9; n = nextUp(at, { item, cls, unit, micro })) at = n; return at > 0 ? at : kg; }
+  const step = stepKg(cls, unit), down = keep - Math.ceil((keep - kg) / step - 1e-9) * step;
+  return down > 1e-9 ? down : kg;
+}
 export function calibration(s, { target, cls, unit = 'kg', micro = false, mayRaise = false, capKg, item = null, beginner = false } = {}) {
   if (!s || s.demo || s.guided || s.type || s.past || !positive(s.kg) ||
       !Number.isSafeInteger(s.reps) || s.reps < 1 || !Number.isSafeInteger(target) || target < 1 ||
@@ -164,7 +174,7 @@ export function calibration(s, { target, cls, unit = 'kg', micro = false, mayRai
   const proposal = raw < keep ? roundLoad(raw, cls, unit, micro) :
     floorLoad(Math.min(limit, raw), cls, unit, micro);
   // Both rounding helpers enforce a minimum plate. It can exceed the allowed ceiling.
-  const offer = proposal > limit + 1e-8 || raw >= keep ? keep : proposal;
+  const offer = proposal > limit + 1e-8 || raw >= keep ? keep : lighterOn(proposal, keep, { item, cls, unit, micro });
   return { keep, offer, limit, cls, unit, micro, target };
 }
 

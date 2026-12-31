@@ -37,7 +37,7 @@ check('low-fat milk: the USDA row has vitamins added, so A and D are left out', 
 check('whole milk uses the row with no vitamins added', MICRO_ING.milk.fdc === 172217 && v('milk', 'vitD') === 0.1);
 check('an ingredient with no table row returns null, not zeros', M.ingMicro('spices') === null && M.ingMicro('fish') === null && M.ingMicro('nope') === null);
 check('the 10 older rows in js/nutrition.js still work (watermelon, FDC 167765)', M.ingMicro('watermelon')?.fdc === 167765 && M.ingMicro('watermelon').n.vitC === 8.1 && M.ingMicro('watermelon').n.p === null);
-{ const c = M.coverage(); check('coverage counts held and missing ingredients', c.held === ids.length + 10 && c.of === Object.keys(ING).length && c.missing.includes('spices') && !c.missing.includes('atta'), c.held); }
+{ const c = M.coverage(); check('coverage counts held and missing ingredients', c.held === ids.length + 21 && c.of === Object.keys(ING).length && c.missing.includes('spices') && !c.missing.includes('atta'), c.held); }
 // 25 Dec 2026 (second round): six more rows, each read from its USDA SR Legacy row on that day. Only ingredients whose
 // own calories, protein and fat match one USDA row were added; a blend (liver, kidney, cheese, berries) has no single row.
 check('six rows added on 25 Dec: each names its USDA food', ['evapMilk', 'peanutButter', 'tortillaChips', 'chocSauce', 'frozenYogurt', 'boneMarrow'].every(id => MICRO_ING[id]) && MICRO_ING.evapMilk.fdc === 171276 && MICRO_ING.peanutButter.fdc === 174265 && MICRO_ING.tortillaChips.fdc === 173143 && MICRO_ING.chocSauce.fdc === 174117 && MICRO_ING.frozenYogurt.fdc === 168815 && MICRO_ING.boneMarrow.fdc === 169800);

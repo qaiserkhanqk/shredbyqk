@@ -51,6 +51,7 @@ public class ARBodyLivePlugin: CAPPlugin, CAPBridgedPlugin, ARSessionDelegate {
     private var lastSent: TimeInterval = 0
     private var wasTracked = false
     private var sendImages = false
+    private var imageGap: TimeInterval = 0.125 // seconds between pictures: 8 a second, or imageRate (31 Dec 2026)
     private var lastImage: TimeInterval = 0
     private var imageBusy = false
     private let imageQueue = DispatchQueue(label: "shred.arlive.image", qos: .utility)
@@ -85,6 +86,8 @@ public class ARBodyLivePlugin: CAPPlugin, CAPBridgedPlugin, ARSessionDelegate {
         let r = ARBodyLivePlugin.rectFrom(call)
         let rate = min(60.0, max(5.0, call.getDouble("rate") ?? 30.0))
         let images = call.getBool("images") ?? false
+        // Tracker test only: the rep counter needs about 20 pictures a second to count at all, 8 was too few to compare.
+        imageGap = 1.0 / min(30.0, max(1.0, call.getDouble("imageRate") ?? 8.0))
         AVCaptureDevice.requestAccess(for: .video) { granted in
             DispatchQueue.main.async {
                 guard granted else { call.reject("camera-denied"); return }
@@ -200,7 +203,7 @@ public class ARBodyLivePlugin: CAPPlugin, CAPBridgedPlugin, ARSessionDelegate {
 
     /// Testing only: a small upright JPEG of the camera picture, so JS can run the standard tracker on the same moment.
     private func maybeImage(_ frame: ARFrame) {
-        guard !imageBusy, frame.timestamp - lastImage >= 0.125 else { return }
+        guard !imageBusy, frame.timestamp - lastImage >= imageGap - 0.005 else { return }
         imageBusy = true; lastImage = frame.timestamp
         let pb = frame.capturedImage, t = frame.timestamp * 1000
         imageQueue.async { [weak self] in

@@ -652,7 +652,7 @@ function CATALOGUE_ADDITIONS() {
       ],
     },
     {
-      id: 'threeDayBalance', name: 'Three-Day Balance', goal: 'Body recomposition', goals: ['recomp'], level: 'All levels', days: 3, weeks: 10,
+      id: 'threeDayBalance', name: 'Full Body Balance', goal: 'Body recomposition', goals: ['recomp'], level: 'All levels', days: 3, weeks: 10,
       tagline: 'A different main lift each day, the whole body each week.',
       method: 'The main lift changes from day to day: squat, bench, hinge, press. Every main muscle is trained each week at moderate volume.',
       sets: 30, minutes: 40, experience: ['starting', 'returning', 'regular'],

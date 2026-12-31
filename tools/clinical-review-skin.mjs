@@ -11,6 +11,7 @@ import { CUT as SCALP_CUT } from '../js/scalp.js';
 import { CONDITIONS } from '../js/health-profile.js';
 import * as PG from '../js/photo-guide.js';
 import * as LB from '../js/shed-lookback.js';
+import { PICK_RULES } from '../js/skin-picks.js';
 
 const SIGN = 'Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject';
 const KIND = { basic: 'Everyday care', active: 'Leave-on cosmetic active', offer: 'Offer after repeated photo findings', calm: 'Calming change (applies at once)', ask: 'Pharmacist or dermatologist line' };
@@ -54,6 +55,25 @@ for (const r of SKIN_RULES) {
 ${SIGN}
 `);
 }
+out.push(`## Which product comes first (${PICK_RULES.length} rules, 30 Dec 2026)
+
+The app shows one product for each step. First it removes everything that fails the safety checks above, every medicine,
+and every product without a full ingredient list. Since 31 Dec 2026 three more kinds are left out of the steps, all our
+judgement: creams and lotions made for the body (\`tools/skin-body.json\`), anything with sponge spicules (no independent
+test together with retinol on faces was found), and, for the vitamin C and niacinamide steps, products where that ingredient
+is not in the first third of the list. If nothing suits, a vitamin C or acid step is left out. The table's rules then only change the ORDER of what is left. They never block
+a product or let one through. Members never see these labels. Two small pluses are not about skin: where a brand is from
+(Korean 1.5 points, Japanese 0.75, Pakistani 0.5) and a real photo (0.2, less than any skin rule).
+
+"Judgement" means no study was found that was free of seller money and done on faces like our members'. Who paid for each study:
+\`docs/research/skin-picks-evidence-2026-12-30.md\`. The points behind each rule are all our judgement.
+
+| Rule | For | Puts first | Basis | Studies (PMID) | What the evidence does not show |
+|---|---|---|---|---|---|
+${PICK_RULES.map(r => `| \`${r.id}\` | ${r.when} | ${r.prefer} | ${r.label === 'independent' ? 'Independent' : 'Judgement'} | ${r.refs.join(', ') || 'none found'} | ${r.limit} |`).join('\n')}
+
+${SIGN}
+`);
 out.push(`## "What may be contributing" lines (${MAY_RULES.length})
 
 Shown on the Skin page from the member's own logs. At most ${MAX.may} at a time. Each is worded as "may", never as a cause.
@@ -140,5 +160,7 @@ ${SIGN}
 7. Is the list of things she can tick in the shedding look-back complete and safely worded? Is 2 to 4 months the right window to show?
 `);
 fs.mkdirSync(new URL('../docs/clinical-review/', import.meta.url), { recursive: true });
-fs.writeFileSync(new URL('../docs/clinical-review/skin-hair.md', import.meta.url), out.join('\n'));
+// The escalation list at the end was written by hand and is not in the code: keep it, exactly as it is.
+const file = new URL('../docs/clinical-review/skin-hair.md', import.meta.url), old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '', at = old.indexOf('\n## Escalation list');
+fs.writeFileSync(file, out.join('\n') + (at < 0 ? '' : old.slice(at)));
 console.log(`docs/clinical-review/skin-hair.md written: ${SKIN_RULES.length} rules, ${out.join('\n').split('\n').length} lines`);

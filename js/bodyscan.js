@@ -149,6 +149,7 @@ export function angled(px) {
   const sh = turn(11, 12), hp = turn(23, 24), wide = dist(px[11], px[12]) / (dist(mid(px[11], px[12]), mid(px[23], px[24])) || 1);
   return sh > 28 && sh < 62 && hp > 28 && hp < 62 && wide > 0.3 && wide < 0.62;
 }
+export const FOOT_OUT = 0.31; // [J]
 export function stanceProblem(px, view) {
   const near = view === 'side' ? (bestSide(px).side === 'left' ? [0] : [1]) : [0, 1]; // 0 = left (odd indices), 1 = right
   const J = (i, k) => i + k; // left index + 0 or + 1
@@ -188,6 +189,10 @@ export function analyse(px, view = viewOf(px), mask = null, imgW = mask?.w, imgH
     metrics.push(['Hip tilt', `${hpTilt.toFixed(1)}°`, hpTilt > 3]);
     metrics.push(['Left knee alignment', `${lKnee > 0 ? 'in' : 'out'} ${Math.abs(lKnee).toFixed(1)}%`, Math.abs(lKnee) > 4]);
     metrics.push(['Right knee alignment', `${rKnee > 0 ? 'in' : 'out'} ${Math.abs(rKnee).toFixed(1)}%`, Math.abs(rKnee) > 4]);
+    // Toes turned out (30 Dec 2026): how far each foot points away from the middle, against the shin (a foot is about 0.62 of a
+    // shin long, so 0.31 is about 30°) [J]. Only when heel and toes are both seen. Not checked by a physio.
+    const footOut = (heel, toe, kn, an) => { if ([heel, toe].some(i => !(px[i]?.v >= 0.6))) return null; const away = Math.sign(px[an].x - midX) || 1; return (px[toe].x - px[heel].x) * away / (dist(px[kn], px[an]) || 1); };
+    const lOut = footOut(29, 31, 25, 27), rOut = footOut(30, 32, 26, 28);
     metrics.push(['Weight shift', `${Math.abs(shift).toFixed(0)}% of hip width`, Math.abs(shift) > 12]);
 
     sides = { sh: lowShoulder, hp: lowHip, ws: shift > 0 ? 'left' : 'right' };
@@ -207,6 +212,9 @@ export function analyse(px, view = viewOf(px), mask = null, imgW = mask?.w, imgH
       why: 'Hip and foot strength work is a common place to start.',
       fix: ['Banded lateral walks', 'Clamshells', 'Short-foot drill for arch strength'],
       ids: [['bandedWalk', '2×10 steps each way'], ['clamshell', '2×12 each side']] });
+    // 30 Dec 2026: both legs were marked past the limit and the page still said nothing stood out. No exercises: bones or habit, a photo can't tell. [J]
+    if (lKnee < -4 || rKnee < -4) add({ title: `Knees sitting outward (${[lKnee < -4 && 'left', rKnee < -4 && 'right'].filter(Boolean).join(' & ')})`, why: 'Often just how your legs are built. If it is new, on one side only, or it hurts, see a physio.', fix: [] });
+    if (lOut > FOOT_OUT || rOut > FOOT_OUT) add({ title: `Toes turned out (${[lOut > FOOT_OUT && 'left', rOut > FOOT_OUT && 'right'].filter(Boolean).join(' & ')})`, why: 'Often just how your hips and legs are built. If it is new, on one side only, or it hurts, see a physio.', fix: [] });
     if (Math.abs(shift) > 12) add({ title: `Weight shifted to the ${shift > 0 ? 'left' : 'right'}`,
       why: 'Standing with weight favouring one leg can hide a strength imbalance.',
       fix: ['Bulgarian split squats, weaker leg first', 'Single-leg balance holds'],

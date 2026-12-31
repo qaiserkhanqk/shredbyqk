@@ -19,7 +19,7 @@ const PLAN = [['squat', 4, '6-8', 150], ['row', 3, '8-10', 90], ['calfRaise', 3,
 const src = f => readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8');
 const titles = (text, re = /title: (?:mode === '[a-z]+'\s*\? )?['`]([^'`$(]+)/g) => [...new Set([...text.matchAll(re)].map(m => m[1].trim()))];
 const ADVICE = {
-  posture: ['Shoulders and hips both look uneven', 'Your back looks strongly curved in this photo', 'Nothing stood out in these photos'], // physio first, or nothing found
+  posture: ['Shoulders and hips both look uneven', 'Your back looks strongly curved in this photo', 'Nothing stood out in these photos', /* 30 Dec 2026: how the legs are built, no exercise claimed */ 'Knees sitting outward', 'Toes turned out'], // physio first, or nothing found
   walking: ['Low running cadence', 'Overstriding', // running only: js/gaitplan.js
     'Slow cadence', // the pace she chose for the film, not a pattern to train
     'Stance time outside the typical range, but only slightly', 'Balanced, efficient gait', 'The leg we could see moved within typical ranges', 'No steps found for your', 'Only your', 'Hips and knees stay well aligned'],

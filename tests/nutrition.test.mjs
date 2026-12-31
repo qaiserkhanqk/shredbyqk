@@ -2,7 +2,8 @@
 const PURE_FAT = new Set(['ghee_tsp', 'butter_tsp', 'oil_tsp']); // a spoon of ghee or butter on its own is nearly all fat
 const SAUCES = new Set(['toum']); // oil-based sauces are legitimately denser than any cooked dish
 // Dry sweets made mostly of ghee, nuts, sugar or frying fat with little water (pk-foods research, 2026-12-10): 520-600 kcal/100 g is real.
-const DENSE = new Set(['pinni', 'panjiri', 'patisa', 'khajla', 'tasapi', 'muskut']);
+const DENSE = new Set(['pinni', 'panjiri', 'patisa', 'khajla', 'tasapi', 'muskut', 'peanut_butter', 'dark_chocolate']); // the last two: USDA 588 and 598
+const USDA_VEG = new Set(['cucumber_plain']); // raw cucumber: USDA's own vegetable energy factors differ from 4/4/9 (15 against 17 kcal)
 // 26 Dec 2026: nuts and seeds logged on their own have almost no water; food tables give 520 to 690 kcal per 100 g
 // (USDA FoodData Central; McCance and Widdowson CoFID, UK; each row's source is in js/nutrition.js). Named foods only: the general limit stays 520.
 const NUTS_SEEDS = new Set(['moongphali', 'kaju', 'akhrot', 'badam', 'pista', 'shinay', 'chilgoza', 'kaddu_beej', 'suraj_mukhi_beej', 'magaz']);
@@ -25,7 +26,7 @@ for (const d of N.DISHES) {
       if (!(e.kcal > 0 && e.low <= e.kcal + 5 && e.high >= e.kcal - 5)) bad.push(d.id + ' range');
       // Atwater check: energy should match 4/4/9 from macros within 12%. USDA carbs include fibre, which gives ~2 kcal/g.
       const atw = e.protein * 4 + (e.carbs - e.fibre) * 4 + e.fibre * 2 + e.fat * 9;
-      if (Math.abs(atw - e.kcal) / e.kcal > 0.12) bad.push(`${d.id} atwater ${Math.round(atw)} vs ${Math.round(e.kcal)}`);
+      if (Math.abs(atw - e.kcal) / e.kcal > (USDA_VEG.has(d.id) ? 0.16 : 0.12)) bad.push(`${d.id} atwater ${Math.round(atw)} vs ${Math.round(e.kcal)}`);
       // Energy density should be possible for cooked food (water-rich drinks to fried snacks).
       const per100 = e.kcal / e.grams * 100;
       if (per100 < (BLACK.has(d.id) ? 1 : 5) || per100 > (PURE_FAT.has(d.id) ? 900 : SAUCES.has(d.id) || NUTS_SEEDS.has(d.id) ? 700 : DENSE.has(d.id) ? 600 : 520)) bad.push(`${d.id} ${Math.round(per100)} kcal/100 g`);

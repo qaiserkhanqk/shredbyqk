@@ -10,7 +10,7 @@ import { raceConfig } from '../js/signup-flow.js';
 import { hybridWeek } from '../js/hybrid.js';
 import { fromTemplate, finalize } from '../js/builder.js';
 import { setLifeStage, dropLifeStage } from '../js/lifestage.js';
-import { applyCard, setRunOk, setReadiness } from '../js/lifestage-card.js';
+import { applyCard, setRunOk, setReadiness, answerFollowUp } from '../js/lifestage-card.js';
 import { tempStrength } from '../js/quickstart.js';
 
 const now = new Date('2026-12-29T10:00:00').getTime(), DAY = 864e5;
@@ -52,7 +52,7 @@ assert.equal(G.racePaused({ get profile() { throw new Error('broken'); } }, now)
   assert.equal(G.racePaused(S, now), true, 'no approval yet'); }
 { const S = { profile: { stageRace: { closed: true, at: now - 90 * DAY } } };
   applyCard(S, { picks: ['postpartum'], use: true }, now - 60 * DAY); assert.equal(G.racePaused(S, now), true);
-  setRunOk(S, true, now - DAY); assert.equal(G.racePaused(S, now), true, 'approval without the readiness check');
+  setRunOk(S, true, now - DAY); assert.equal(G.racePaused(S, now), true, 'approval without the readiness check'); answerFollowUp(S, 'ppSince', 'm3-6', now - DAY); assert.equal(G.racePaused(S, now), true, 'nor with the birth months ago');
   setReadiness(S, [], now); assert.equal(G.racePaused(S, now), false, 'approved and ready');
   assert.equal(G.noteRacePause(S, now), true); assert.equal(S.profile.stageRace.closed, false); }
 assert.equal(G.noteRacePause({ profile: {} }, now), false); assert.equal(G.noteRacePause({}, now), false);
@@ -79,7 +79,8 @@ const save = (S, t) => G.noteRacePause(S, t), H = 3600e3;
   assert.equal(G.racePaused(S, now), true, 'unticking the recovery is not an approval'); }
 { const S = { profile: {} }; applyCard(S, { picks: ['pregnant'], use: true }, now - 90 * DAY); save(S, now - 90 * DAY);
   applyCard(S, { picks: ['postpartum'], use: true }, now); assert.equal(G.racePaused(S, now), true); save(S, now); setRunOk(S, true, now); setReadiness(S, [], now); save(S, now + H);
-  assert.equal(G.racePaused(S, now + H), true, 'approved on the day it ended: not that day'); assert.equal(G.racePaused(S, now + DAY), false, 'the existing check decides from the next day');
+  assert.equal(G.racePaused(S, now + H), true, 'approved on the day it ended: not that day'); assert.equal(G.racePaused(S, now + DAY), true, 'birth not known to be 6 weeks ago: still paused (30 Dec 2026)'); answerFollowUp(S, 'ppSince', 'm3-6', now);
+  assert.equal(G.racePaused(S, now + H), true, 'and still not that day'); assert.equal(G.racePaused(S, now + DAY), false, 'the existing check decides from the next day');
   save(S, now + DAY); setReadiness(S, ['pain'], now + 2 * DAY); const c = S.profile.lifeCard; if (c.readiness.ok) c.readiness.ok = false; save(S, now + 2 * DAY);
   applyCard(S, { picks: ['none'], use: true }, now + 3 * DAY); save(S, now + 3 * DAY); assert.equal(G.racePaused(S, now + 3 * DAY), true, 'symptoms came back, then unticked'); }
 assert.equal(G.isRaceProgram({ id: 'my-abc', goal: 'Marathon · Pre-season', athlete: { sport: 'marathon' } }), true, 'an old copy of the marathon sport programme');

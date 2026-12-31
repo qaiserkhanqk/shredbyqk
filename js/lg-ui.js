@@ -274,7 +274,11 @@ function gripHTML(m) {
 /** A waist from the member's own waist log, offered as the starting value of an EMPTY Longevity waist box. Saved only when
  *  she saves the form. One direction: what is typed on this private screen never goes back to the shared log. */
 export function waistOffer(S, now = Date.now(), maxDays = 30) {
-  const w = newestWaist(S, now); if (!w || now - w.at > maxDays * 864e5) return null; // [J] 30 days: the same window Metabolic Health allows around a blood draw
+  // 31 Dec 2026: a waist saved on one Longevity form is offered on the other too (enter once). Both forms are private, so
+  // nothing leaves Longevity; the newest dated one wins.
+  const own = [...(S?.lg?.fitLog || []).filter(x => !x.deleted && !x.removed).map(x => ({ cm: x.inputs?.waistCm, day: x.day })), { cm: S?.lg?.metab?.waistCm, day: S?.lg?.metab?.waistDate }]
+    .filter(x => x.cm >= 50 && x.cm <= 200 && x.day).map(x => ({ cm: x.cm, at: new Date(`${x.day}T12:00`).getTime() })).filter(x => x.at <= now + 864e5);
+  const w = [newestWaist(S, now), ...own].filter(Boolean).sort((a, b) => b.at - a.at)[0]; if (!w || now - w.at > maxDays * 864e5) return null; // [J] 30 days: the same window Metabolic Health allows around a blood draw
   const d = new Date(w.at), date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   return { cm: w.cm, date };
 }

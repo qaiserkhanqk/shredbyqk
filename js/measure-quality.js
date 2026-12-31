@@ -135,6 +135,18 @@ export function setLevel(s) {
   return levelFrom({ visibility: hasVis ? s.vis : undefined, clearShare: share == null ? undefined : 1 - share }).level;
 }
 
+/**
+ * A result as a range from the person's own tries, "88–92°", or '' when there are fewer than 2 tries in degrees
+ * (31 Dec 2026, camera accuracy step 3). It says how alike the tries were. It is NOT how far the number may be from the
+ * truth: a camera can be wrong by the same amount every time. Never call it an error or an accuracy figure.
+ */
+export function rangeOfTries(r, unit = '°') {
+  const t = (r?.trials || []).filter(Number.isFinite);
+  if (!String(unit).startsWith('°') || !Number.isFinite(r?.value) || t.length < 2) return '';
+  const all = [...t, r.value].map(v => Math.max(0, Math.round(v))), lo = Math.min(...all), hi = Math.max(...all), rest = String(unit).slice(1);
+  return `${lo === hi ? lo : `${lo}–${hi}`}°${rest}`;
+}
+
 /** May this result change a plan by itself (automatic correctives)? Only a good one; unknown (old data) keeps the old rule. */
 export const canDrive = q => { const l = levelOf(q); return l == null || l === 'good'; };
 

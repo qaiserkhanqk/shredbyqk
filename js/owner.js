@@ -195,9 +195,9 @@ export const STORES = {
   // shred_drafts_v1 (22 Dec 2026, js/drafts.js): notes and messages typed but not yet saved.
   // shred_ig_local_user_v1 (25 Dec 2026, QK brief 02, js/app.js): the made-up account name the local test server signs
   // in as. Read on localhost only. It names an account, so it is treated as personal and goes when the phone changes hands.
-  personal: ['shred_ig_local_user_v1', 'shred_qk_v1_unreadable', 'shred_drafts_v1', 'shred_signup_draft', 'shred_perflab_v1', 'pulseLogs', 'pulseLog', 'qk_trackcompare_log', 'shred_food_photo_v1', 'qk_demo_chat', 'shred_onboard_intent', 'shred_cycle_setup_pending', 'shred_energy_lighter', 'shred_cycle_offer_done', 'shred_rest_ok', 'shred_qk_v1_real'], // shred_cycle_offer_done, shred_rest_ok: a date each (js/cycle-care.js, js/reward-loop.js, 23 Dec 2026)
+  personal: ['shred_ig_local_user_v1', 'shred_qk_v1_unreadable', 'shred_drafts_v1', 'shred_signup_draft', 'shred_perflab_v1', 'pulseLogs', 'pulseLog', 'qk_trackcompare_log', 'qk_trackertest', 'shred_food_photo_v1', 'qk_demo_chat', 'shred_onboard_intent', 'shred_cycle_setup_pending', 'shred_energy_lighter', 'shred_cycle_offer_done', 'shred_rest_ok', 'shred_qk_v1_real'], // shred_cycle_offer_done, shred_rest_ok: a date each (js/cycle-care.js, js/reward-loop.js, 23 Dec 2026)
   // shred_genes (23 Dec 2026, js/genes.js): the member's own encrypted gene note and its key. Never in S, sync or backups.
-  'personal-db': ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred_rehab_imaging', 'shred_genes', 'shred_voice_notes', 'shred-twin'], // shred-twin: the face on the Home twin (js/twin-store.js, 27 Dec 2026), one record per account. // shred_voice_notes: voice-note recordings (js/voice-note-ui.js, 23 Dec 2026)
+  'personal-db': ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred_rehab_imaging', 'shred_genes', 'shred_voice_notes', 'shred-twin', 'shred_learn'], // shred-twin: the face on the Home twin (js/twin-store.js, 27 Dec 2026), one record per account. // shred_voice_notes: voice-note recordings (js/voice-note-ui.js, 23 Dec 2026)
   // Entries from before a sign-in that the account said are not theirs (setAside, 26 Dec 2026). Not this account's
   // history: never in its record, sync, backup or exports. "Delete all my data" removes them with everything else.
   'set aside': ['shred_qk_guest_v1'],
@@ -207,7 +207,7 @@ export const STORES = {
   // shred_phone_mark_v1 (23 Dec 2026, js/scalp-ui.js): a random mark for this phone, so scalp photos from two phones are not compared. No personal data.
   harmless: ['shred_phone_mark_v1', 'shred_qk_v1', 'shred_build_v1', 'shred_cycle_uid', 'shred_flags_v1', 'shred_flags_v2', 'shred_launch_flags_v1', 'shred_club_flags_v1' /* community pilot switches for this device (brief 03): no personal data */, 'shred_proto_flags_v1', 'shred_move_flags_v1', 'shred_joint_flags_v1', 'shred_imaging_flags_v1',
     'shred_skeleton_lod_v1', 'shred_barcodes_v1', 'shred_errors_v1', 'shred_cut_off_v1', 'shred_deep_key', 'shred-mind-view', 'shred_scenario', 'shred_scenario_cycle', 'shred_scenarios_owner', 'shred_owner_preview', 'shred_owner_preview_on',
-    'shred_cycle_keys_scenario', 'shred-studio', 'qk_lock_v1', 'qk_precision', 'qk_voice', 'qk_voice_bad', 'qk_studio', 'qk_unfold', 'qk_openfolds', 'qk_meopen', 'qk_wlopen', 'qk_doneall', 'qk_meflat', 'qk_muted', 'qk_dict_lang', 'qk_angles', 'qk_trackcompare', 'qk_atlas',
+    'shred_cycle_keys_scenario', 'shred-studio', 'qk_lock_v1', 'qk_precision', 'qk_learn_on', 'qk_voice', 'qk_voice_bad', 'qk_studio', 'qk_unfold', 'qk_openfolds', 'qk_meopen', 'qk_wlopen', 'qk_doneall', 'qk_meflat', 'qk_muted', 'qk_dict_lang', 'qk_angles', 'qk_trackcompare', 'qk_atlas',
     'qk_cycle_home_discreet', 'qk_heard', 'qk_ws_reword',
     // 23 Dec 2026 (js/morning-flow.js): the date she tapped "Not now" on Home's extra morning rows. A date; no health data
     'shred_morning_flow_day',

@@ -301,7 +301,7 @@ function measure(opts) {
       // It runs before the period job, while the Today button ("My period started today") is still there to be pressed by mistake.
       try { await closeSheets(p); await goTab(p, 'cycle'); await wait(p, 600);
         const read = () => p.evaluate(() => ({ btn: document.querySelector('#cyTodayBtn')?.textContent || '', line: document.querySelector('#cyTodayLine')?.textContent || '', toast: [...document.querySelectorAll('.toast, #toast')].map(t => t.textContent).join(' ') }));
-        const b4 = await read(); const had = await tapIf(p, '#cycle [data-st=gap-act]'); await wait(p, 900); out.cycleOpenLog = { had, gone: await p.evaluate(() => !!document.querySelector('#cycleRoot')?.textContent.trim() && !document.querySelector('#cycle [data-st=gap-act]') /* 31 Dec 2026: the card's last line left Cycle too (fe316b62), so 'gone' means no such button and the log's own page drawn */), before: b4, after: await read() };
+        const b4 = await read(); const had = await tapIf(p, '#cycle [data-st=gap-act]'); await wait(p, 900); out.cycleOpenLog = { had, gone: await p.evaluate(() => !!document.querySelector('#cycle #cyLog') && !document.querySelector('#cycle [data-st=gap-act]')) /* 31 Dec 2026: the card's last line went too (29 Dec, fewer words on Cycle), so "gone" is: no button, and the log itself on the page */, before: b4, after: await read() };
       } catch (e) { out.errors.push(`cycle open-log probe: ${e.message.split('\n')[0]}`); }
       await job('set', 'Log a set in today\'s workout', [['Start today\'s workout', ['#today [data-st-act]', '#hwStart']], ['Start workout', ['#planStart'], true], ['Log set', ['#workout [data-st-logset]', '#workout [data-wltick]']]],
         (a, z) => JSON.stringify(z) !== JSON.stringify(a));

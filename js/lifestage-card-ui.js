@@ -85,8 +85,8 @@ function tap(e, { signup = false } = {}) {
   if (b === 'back') { draft.step = 'card'; return 'redraw'; }
   if (b === 'dont') { LC.applyCard(S, { picks: draft.picks, use: false }, now); saved(); if (!signup) A.toast('Not saved. Your plan uses general checks only.'); return 'done'; }
   if (b === 'use') {
-    LC.applyCard(S, { picks: draft.picks, use: true }, now); saved();
-    draft.fu = LC.nextFollowUp(S); draft.fuVal = null; draft.fuMore = undefined;
+    const wasPreg = !!LC.cardOf(S)?.stages?.pregnant && !draft.picks.includes('pregnant'); LC.applyCard(S, { picks: draft.picks, use: true }, now); saved();
+    draft.fu = LC.nextFollowUp(S) || (!signup && !wasPreg && draft.picks.includes('postpartum') ? LC.FOLLOW_UPS.find(f => f.id === 'ppSince') : null); /* saved again in Me: a wrong tap can be put right; leaving it keeps the old answer */ draft.fuVal = null; draft.fuMore = undefined;
     if (draft.fu) { draft.step = 'follow'; return 'redraw'; }
     if (!signup) A.toast('Saved. Your plan works around this.');
     return 'done';
@@ -100,6 +100,8 @@ function finishFollow(v) {
   LC.answerFollowUp(S, f.id, v, Date.now(), draft.fuMore); saved();
   if (f.id === 'tracking' && v === 'yes') { try { A.cycleOffer?.(); } catch { /* offered later in Me */ } }
   draft.fu = null; draft.fuVal = null; draft.fuMore = undefined;
+  // After a birth the plan needs one more answer before it is made: how long ago (QK, 30 Dec 2026: "Yes, add it").
+  if (f.id === 'restrictions') { const n = LC.nextFollowUp(S); if (n?.id === 'ppSince') { draft.fu = n; return 'redraw'; } }
   return 'done'; // one follow-up at a time: the next one waits in Me → Health profile
 }
 
@@ -118,7 +120,7 @@ export function drawSignup(box, next) {
   };
   box.onclick = e => {
     const r = tap(e, { signup: true });
-    if (r === 'redraw') { paint(); if (e.target.closest('[data-lc]')) { box.closest('#welcome')?.scrollTo?.(0, 0); box.querySelector('h2')?.focus?.(); } }
+    if (r === 'redraw') { paint(); if (e.target.closest('[data-lc], [data-lcfu]')) { box.closest('#welcome')?.scrollTo?.(0, 0); box.querySelector('h2')?.focus?.(); } }
     else if (r === 'done') { delete box.dataset.lcview; next(); }
   };
   paint();
@@ -133,6 +135,7 @@ const runDraft = new Set();
 function runHTML(S) {
   const c = LC.cardOf(S); if (!c?.consent?.plan || !c.stages?.postpartum) return '';
   const r = LC.impactReady(S, Date.now());
+  if (LC.earlyBirth(S, Date.now()).early) return '<div class="stack lc-run" id="lcRun"><b class="small">Running and impact</b><p class="muted small" style="margin:0">Not in the first 6 weeks after a birth. You can come back to this then.</p></div>';
   if (r.ok) return `<div class="stack lc-run" id="lcRun"><b class="small">Running and impact</b><p class="muted small" style="margin:0">Back in your plan. This is your own report of your care team's approval, not a medical clearance held by the app. Tell the app at any new pain, leaking or heaviness.</p><button type="button" class="linkbtn" data-lcr="off">Take running and impact out again</button></div>`;
   if (!runOpen) return `<div class="stack lc-run" id="lcRun"><b class="small">Running and impact</b><p class="muted small" style="margin:0">${r.why === 'stopped' ? 'Paused since you said something felt wrong. Check in with your care team, then do the readiness check again.' : 'Left out while you recover. They come back when your doctor, midwife or physio has approved them and your readiness check is clear.'}</p><button type="button" class="ghost" data-lcr="open">My care team has approved running</button></div>`;
   return `<div class="stack lc-run" id="lcRun"><b class="small">Readiness check</b><p class="muted small" style="margin:0">Tick anything you have noticed in the last week. If nothing applies, leave them all blank.</p>
@@ -166,6 +169,7 @@ export function blockTap(e) {
   if (b === 'cancel') { editing = false; return true; }
   if (b === 'withdraw') { if (!confirm('Stop using these answers for your plan? They are deleted from this phone. Your plan goes back to general checks.')) return true; LC.withdraw(S, now); SR.eraseRecords(S); saved(); A.toast('Deleted. Your plan uses general checks only.'); return true; }
   if (ri) { const id = ri.dataset.lcri; runDraft.has(id) ? runDraft.delete(id) : runDraft.add(id); return true; }
+  if (rr && rr !== 'off' && LC.earlyBirth(S, now).early) { runOpen = false; return true; }
   if (rr === 'open') { if (!confirm('Has your doctor, midwife or physio said running or impact is fine for you now? The app keeps this as your own report.')) return true; LC.setRunOk(S, true, now); runDraft.clear(); runOpen = true; saved(); return true; }
   if (rr === 'cancel') { runOpen = false; return true; }
   if (rr === 'save') { LC.setReadiness(S, [...runDraft], now); runOpen = false; saved(); A.toast(runDraft.size ? 'Saved. Running and impact wait. Please mention this to your care team.' : 'Saved. Running and impact are back, one step at a time.'); return true; }
@@ -186,11 +190,12 @@ export const changeHTML = k => `<div class="stack" id="stChanged" role="group" a
 export function renderHome() {
   const el = $('stageToday'); if (!el || !A) return;
   const S = A.S(), day = dayKey(), plan = (() => { try { return SP.dayPlan(S, { day, now: Date.now(), held: !!A.held?.(), session: A.session?.() || null, checkedIn: !!A.checkedIn?.() }); } catch (e) { console.warn('stage plan', e); return null; } })();
-  if (!plan) { el.hidden = true; el.innerHTML = ''; return; }
+  if (LC.dropBirthSince(S)) saved();
+  if (!plan) { el.hidden = true; el.innerHTML = ''; delete el.dataset.felt; return; }
   const btn = a => (a?.act ? `<button type="button" class="${a.act === 'urgent' ? 'stop' : 'cta'}" data-st="${a.act}">${esc(a.act === 'urgent' ? 'See the warning signs' : a.act === 'train' ? 'Open today\'s session' : a.act === 'shorter' ? 'Make today shorter' : 'Open')}</button>` : '');
-  el.hidden = false; el.dataset.hash = plan.hash; el.dataset.urgent = plan.urgent ? '1' : '';
-  const changed = plan.urgent ? null : openChange(S);
-  el.innerHTML = `${changed ? changeHTML(changed) : ''}${LC.noPeriodsLine(S) ? `<p class="small" id="stNoPeriods" style="margin:0">${esc(LC.NO_PERIODS_LINE)}</p>` : ''}<span class="eyebrow">Your plan today</span><b id="stAction">${esc(plan.action.text)}</b>${btn(plan.action)}
+  el.hidden = false; el.dataset.hash = plan.hash; el.dataset.urgent = plan.urgent ? '1' : ''; if (LC.feelToday(S, day)) el.dataset.felt = '1'; else delete el.dataset.felt;
+  const changed = plan.urgent ? null : openChange(S), born = !plan.urgent && !changed && LC.birthAskDue(S, Date.now()) ? LC.FOLLOW_UPS.find(f => f.id === 'ppSince') : null;
+  el.innerHTML = `${changed ? changeHTML(changed) : ''}${born ? `<div class="stack" id="stBorn" role="group" aria-label="${esc(born.q)}"><b class="small">${esc(born.q)}</b><div class="chips-wrap">${born.options.map(o => chip('data-stborn', o.v, o.t ?? o.label ?? o.l, false)).join('')}</div></div>` : ''}${LC.noPeriodsLine(S) ? `<p class="small" id="stNoPeriods" style="margin:0">${esc(LC.NO_PERIODS_LINE)}</p>` : ''}<span class="eyebrow">Your plan today</span><b id="stAction">${esc(plan.action.text)}</b>${btn(plan.action)}
     ${plan.alt ? `<p class="small" id="stAlt" style="margin:0">${esc(plan.alt.text)}</p>` : ''}
     ${plan.reason ? `<p class="muted small" id="stReason" style="margin:0">${esc(plan.reason)}</p>` : ''}
     ${plan.ask ? `<div class="stack" id="stFeel" role="group" aria-label="How are you feeling today?"><b class="small">How are you feeling today?</b><div class="chips-wrap">${Object.entries(LC.FEEL).map(([v, l]) => chip('data-stfeel', v, l, false)).join('')}${chip('data-stfeel', 'skip', 'Skip', false)}</div></div>` : ''}
@@ -209,6 +214,8 @@ export function renderHome() {
     const cg = e.target.closest('[data-stchange]');
     if (cg) { const k = cg.dataset.k; if (cg.dataset.stchange === 'keep') { keepStage(S2, k, now); saved(); renderHome(); return; }
       const r = LC.endEverywhere(S2, k, now); saved(); renderHome(); return A.toast(r === 'cycle' ? 'Saved. Cycle still has your old answer. You can change it there.' : 'Saved.'); }
+    const bn = e.target.closest('[data-stborn]')?.dataset.stborn;
+    if (bn) { LC.saveBirthSince(S2, bn, now); saved(); renderHome(); return A.toast(bn === 'skip' ? 'Skipped. Your plan stays short and gentle. You can add it in Me.' : 'Saved.'); }
     if (f) { LC.setFeel(S2, f, dayKey(), now); maternalFromCard(S2, { feel: f, day: dayKey(), now }); saved(); renderHome(); if (f === 'wrong') openUrgent(); return; } // help first: no reassurance, no workout offer
     if (o) { LC.answerOffer(S2, 'lighterWeek', o, dayKey(), now); saved(); renderHome(); return A.toast(o === 'yes' ? 'Lighter week on. You can undo it here.' : 'Left as it is.'); }
     if (h) { LC.setHelped(S2, h, now); saved(); return renderHome(); }

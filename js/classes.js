@@ -230,10 +230,20 @@ export function timeline(cls, { quiet = !!cls.quiet, pain = [], seated = false, 
     }
     if (b.restAfter && bi < cls.blocks.length - 1) add({ kind: 'rest', secs: b.restAfter, label: 'Block rest', block: b.name });
   });
-  for (const [m, s] of cls.cooldown || COOL) add({ kind: 'cooldown', move: SEAT ? mv(m) : m, secs: s, label: 'Cool-down', block: 'Cool-down' });
+  for (const [m, s] of cls.cooldown || COOL) add({ kind: 'cooldown', move: SEAT ? mv(m) : BAD(m) ? 'breathe' : m, secs: s, label: 'Cool-down', block: 'Cool-down' });
   return { segs, total: segs.reduce((a, s) => a + s.secs, 0) };
 }
 
+/** The first 6 weeks after a birth (30 Dec 2026, independent check) [J]: two rounds, and about 15 minutes with the warm-up. */
+export const GENTLE_SECS = 15 * 60;
+export function gentle(cls) {
+  const short = b => (b.type === 'intervals' ? { ...b, rounds: Math.min(2, b.rounds) } : b.type === 'tabata' ? { ...b, type: 'intervals', rounds: 2, work: 20, rest: 40, moves: b.moves } : b.type === 'emom' ? { ...b, minutes: Math.min(8, b.minutes) } : b.type === 'amrap' ? { ...b, secs: Math.min(120, b.secs) } : b);
+  const out = { ...cls, blocks: [], gentle: true };
+  for (const b of cls.blocks.map(short)) { const t = { ...out, blocks: [...out.blocks, b] }; if (!out.blocks.length || timeline(t).total <= GENTLE_SECS) out.blocks = t.blocks; }
+  return out;
+}
+/** Is any of the class's own work left once the limits are read? If not, it is not that class any more. */
+export const keepsOwn = (cls, bad) => !bad || cls.blocks.some(b => b.moves.some(m => { const k = Array.isArray(m) ? m[0] : m; return !bad(k) && !bad(MOVES[k]?.jump && MOVES[k].quiet ? MOVES[k].quiet : k); }));
 /** What a class card lists for a block: the moves this member will really be called through. */
 export const blockMoves = (t, name) => { const seen = new Set(), out = [];
   for (const s of t.segs) if (s.block === name && s.kind !== 'rest') for (const [m, reps] of s.moves || [[s.move, s.reps]]) if (!seen.has(m)) { seen.add(m); out.push([m, reps]); }

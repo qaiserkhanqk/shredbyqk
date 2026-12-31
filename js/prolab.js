@@ -70,7 +70,8 @@ export class ProView {
   draw(ctx, px, t, o = {}) {
     if (!px?.[0]) return;
     MIRROR = !!o.mirror;
-    const W = ctx.canvas.width, H = ctx.canvas.height, u = Math.max(1, W / 720);
+    const W = ctx.canvas.width, H = ctx.canvas.height, u = Math.max(1, W / 720, o.unit || 0); // o.unit: words stay readable when a wide video is shown small (js/follow-view.js)
+    const panels = o.panels !== false; // false: the picture is enlarged, so panels fixed to its corners would be cut off
     const world = px.world || pseudoWorld(px);
     if (this.lastWorld && this.lastT != null) {
       const v = handSpeed(this.lastWorld, world, (t - this.lastT) / 1000);
@@ -96,11 +97,11 @@ export class ProView {
     // 3. Telemetry strip: the main joint angle over the last 6 s, with the rep limits.
     if (Number.isFinite(o.value)) { this.strip.push({ t, v: o.value }); while (this.strip.length && t - this.strip[0].t > STRIP_S * 1000) this.strip.shift(); }
     // On a wide video the strip lies over the legs, so it is left out there when the skeleton is on (30 Dec 2026).
-    if (!o.body || H > W) strip(ctx, this.strip, t, o, W, H, u);
+    if (panels && (!o.body || H > W)) strip(ctx, this.strip, t, o, W, H, u);
 
     // 4. 3D skeleton panel, turning slowly; 5. live numbers.
-    if (!o.body) skeleton3d(ctx, world, t, W, u);
-    numbers(ctx, { speed: this.speed, peak: this.peak, knee: kneeDiff(px), fromCamera: !px.world, top: o.body, test: o.test }, W, u);
+    if (panels && !o.body) skeleton3d(ctx, world, t, W, u);
+    if (panels) numbers(ctx, { speed: this.speed, peak: this.peak, knee: kneeDiff(px), fromCamera: !px.world, top: o.body, test: o.test }, W, u);
   }
 }
 

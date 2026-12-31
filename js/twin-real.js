@@ -7,6 +7,7 @@ import * as L from './twin-look.js';
 import * as C from './twin-cut.js';
 import * as DB from './twin-store.js';
 import { openCamera, stopStream } from './camrelease.js';
+import { poseStamp } from './videostep.js'; // the same tracker reads uploads, so one clock for both
 
 let X = null, box = null, list = [], listOf = null, shown = null, shownKey = '', sigs = [], drawnKey = '';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -139,7 +140,7 @@ async function openCam(facing = 'user') {
   try { me.stream = await openCamera(navigator.mediaDevices, { width: { ideal: 1920 }, height: { ideal: 1080 } }, facing, () => cam === me); } catch (e) { console.warn('twin camera', e); if (cam === me) { closeCam(); X.toast('The camera did not open. Choose a photo instead.'); openAdd(); } return; }
   if (!me.stream || cam !== me) return; me.stream.getVideoTracks()[0]?.addEventListener('ended', () => { if (cam === me) closeCam(); }); video.srcObject = me.stream; video.classList.toggle('mirror', facing === 'user'); await video.play().catch(() => {});
   let live = null; import('./pose.js').then(P => P.getVideoLandmarker()).then(l => { live = l; }, e => console.warn('twin guide', e)); // without it the button still takes the photo
-  const small = make(1, 1), look = () => { const w = video.videoWidth, h = video.videoHeight; if (!live || !w) return null; const k = 480 / Math.max(w, h); if (small.width !== Math.round(w * k)) { small.width = Math.round(w * k); small.height = Math.round(h * k); } const g = small.getContext('2d', { willReadFrequently: true }); g.drawImage(video, 0, 0, small.width, small.height); const p = live.detectForVideo(small, performance.now())?.landmarks?.[0]; if (!p) return 'none';
+  const small = make(1, 1), look = () => { const w = video.videoWidth, h = video.videoHeight; if (!live || !w) return null; const k = 480 / Math.max(w, h); if (small.width !== Math.round(w * k)) { small.width = Math.round(w * k); small.height = Math.round(h * k); } const g = small.getContext('2d', { willReadFrequently: true }); g.drawImage(video, 0, 0, small.width, small.height); const p = live.detectForVideo(small, poseStamp())?.landmarks?.[0]; if (!p) return 'none';
     const x0 = Math.max(0, Math.min(p[11].x, p[12].x)) * small.width, y0 = Math.max(0, p[11].y) * small.height, bw = Math.max(4, Math.abs(p[11].x - p[12].x) * small.width), bh = Math.max(4, Math.min(0.99, p[23].y) * small.height - y0), d = g.getImageData(x0, y0, bw, bh).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114; return C.problem(p, small.width, small.height, s / (d.length / 4) / 255); };
   let last = performance.now(); const tick = async () => { if (cam !== me) return; let why = null; try { why = look(); } catch (e) { console.warn('twin guide', e); live = null; } const now = performance.now(), dt = (now - last) / 1000; last = now;
     if (why !== null) { say(C.SAY[why]); me.ok = why === '' ? me.ok + dt : 0; if (!me.left && me.ok > 1) me.left = 5; if (why && !me.forced) me.left = 0; } // the count starts by itself: the member is too far away to press

@@ -64,7 +64,8 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('food tab opens', await p.isVisible('#food'));
   // 27 Dec 2026, deliberate (QK: simplify Nutrition): the tab carries the name; the page has one title, no small line above it.
   check('the tab is called Nutrition (it said Food) and the page has one title', /Nutrition/i.test(await p.textContent('.tabs [data-tab=food]')) && (await p.$$('#food .page-head h1')).length === 1);
-  check('no targets yet → asks for weight, height and age', /weight, height and age/.test(await p.textContent('#foodToday')));
+  await p.waitForFunction(() => document.querySelector('#foodToday')?.textContent.trim(), null, { timeout: 8000 }).catch(() => {}); // the page draws itself just after the tab opens
+  { const ft = await p.textContent('#foodToday'); check('no targets yet → asks for what is missing: only the weight (height and age were given above; it asks for the missing ones only)', /Add your weight to see how much to eat/.test(ft), ft.replace(/\s+/g, " ").slice(0, 300)); }
   // UX sweep 2026-12-05: "Set my targets" opens the folded form and goes to the first empty box; height is in the form.
   check('no targets yet → "Set my targets" button on the calories card', await p.isVisible('#foodToday [data-settargets]'));
   // UX sweep #9-#11 (QK, 2026-12-05 "fix all"): before targets, the plan card is one line with the same button, the supplement
@@ -687,7 +688,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     await p.click('#foodCal .fcal-key [data-calday="0"]'); await p.waitForTimeout(150);
     check('"Back to today" returns to today', /Today/.test(await p.textContent('#foodCal .fcal-d.sel')));
     // Months back (QK, 2026-12-05: "3 months back… it should have that yearly calendar as well").
-    const old3 = await p.evaluate(async () => { const t = new Date(); t.setDate(10); t.setMonth(t.getMonth() - 3); /* 31 Dec 2026: the day first, or the 31st minus three months is 1 October, not September */ t.setHours(13, 0, 0, 0);
+    const old3 = await p.evaluate(async () => { const t = new Date(); t.setDate(10); t.setMonth(t.getMonth() - 3); /* day first: on the 31st, 3 months back landed in the next month (31 Dec 2026) */ t.setHours(13, 0, 0, 0);
       const S = window.__shred.S; S.food.log.push({ id: 'old3', at: t.getTime(), meal: 'Lunch', ref: S.food.log[0]?.ref, opts: S.food.log[0]?.opts || {}, name: 'Old lunch', kcal: 500, protein: 20, carbs: 50, fat: 15 });
       (await import('/js/food.js')).renderFood(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-10`; });
     await p.click('#foodCal [data-calpick]'); await p.waitForTimeout(150);

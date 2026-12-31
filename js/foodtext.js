@@ -80,7 +80,12 @@ const DEFAULT = { juice: 'fresh_juice', lobia: 'lobia_masala', tarbooz: 'tarbooz
   salad: 'salad', chips: 'fries', soup: 'corn_soup', pasta: 'creamy_pasta',
   // 26 Dec 2026: names that new provincial dishes share a word with keep the dish they always meant.
   dampukht: 'dampukht', pinni: 'pinni', chapshuro: 'chapshuro', bhurji: 'scrambled_eggs', roghni: 'roghni_naan', vegetable: 'mix_sabzi',
-  cocktail: 'fresh_juice', malai: 'malai_balai' };
+  cheese: 'cheese_piece', cocktail: 'fresh_juice', malai: 'malai_balai',
+  // 30 Dec 2026: a plain food said alone is that food, not the first dish with the word in its name.
+  tomato: 'tomato_plain', tomatoes: 'tomato_plain', cucumber: 'cucumber_plain', carrot: 'carrot_plain', carrots: 'carrot_plain', spinach: 'spinach_plain', avocado: 'avocado_half', paneer: 'paneer_plain', tofu: 'tofu_plain',
+  pakora: 'pakora', prawns: 'prawns_plain', shrimp: 'prawns_plain', butter: 'butter_tsp', walnut: 'akhrot', walnuts: 'akhrot', yoghurt: 'dahi', yogurt: 'dahi', popcorn: 'popcorn' };
+// Plain water is not a food ("a glass of water" was heard as coconut water). "Nimbu pani" and "coconut water" are left alone.
+const PLAIN_WATER = /(^|,|\band\b|\baur\b|\bwith\b)\s*(?:(?:an?|some|one|two|three|aik|ek|do|teen|\d+)\s+)?(?:(?:big|small|large)\s+)?(?:(?:glass(?:es)?|bottles?|cups?|sips?|ml|litres?|liters?)\s+(?:of\s+)?)?(?:(?:plain|cold|warm|hot|just|thanda|garam)\s+)*(?:water|pani|paani)\b/gi;
 
 import { skeleton, exact, near, rawLev } from './fuzzy.js';
 import { hindiToRoman } from './translit.js';
@@ -94,7 +99,8 @@ export const NOT_FOOD = new Set([...FILLER, ...Object.keys(NUM), ...Object.keys(
 const words = s => s.toLowerCase().replace(/['’]/g, '').split(/[^\p{L}\p{N}]+/u).filter(w => w && !FILLER.has(w));
 // Words only in a name's brackets ("Zinger shawarma (crispy chicken in pita)") describe the dish; they match more weakly
 // than its real name, so "pita" alone is Arabic bread, not a zinger shawarma (domaintrain food-log set, 2026-12-10).
-const INDEX = DISHES.map(d => { const name = words(d.name), bare = new Set(words(d.name.replace(/\s*\(.*?\)/g, ''))); return { d, name, bare: name.filter(n => bare.has(n)), alias: words(d.alias) }; });
+// packaged: brands differ a lot, so the words are searched (brand products show) and never read straight into the diary.
+const INDEX = DISHES.filter(d => !d.packaged).map(d => { const name = words(d.name), bare = new Set(words(d.name.replace(/\s*\(.*?\)/g, ''))); return { d, name, bare: name.filter(n => bare.has(n)), alias: words(d.alias) }; });
 const PRIORITY = new Set(Object.values(DEFAULT));
 
 // A word that only ever comes before another food in a dish's name ("badam" in "badam doodh", "honey" in "honey paratha",
@@ -350,7 +356,7 @@ const SPOON_G = u => (/^t(ea|sp)/i.test(u) ? 4.5 : /^(table|tbsp)/i.test(u) ? 13
 const FAT_TYPE = w => (/ghee/i.test(w) ? 'ghee' : /butter|makk?han/i.test(w) ? 'butter' : 'oil');
 // Sugar said by the spoon with a drink ("2 cups chai, 1 chammach cheeni"): per cup or in total is asked, never
 // guessed, and the sugar said replaces the recipe's own once it is settled (js/foodsugar.js, 23 Dec 2026).
-export function parseMeal(text) { return withSugar(text, parseMealSaid); }
+export function parseMeal(text) { const said = String(text || '').replace(PLAIN_WATER, '$1 '); return !said.replace(/[\s,.]+/g, '') && String(text || '').trim() ? { items: [], unknown: [String(text).trim()] } : withSugar(said === String(text || '') ? text : said, parseMealSaid); }
 function parseMealSaid(text) {
   // Typed or pasted in Hindi script ("मैंने एक प्लेट निहारी खाई", QK's phone 2026-11-30): read as Roman Urdu, like the mic.
   if (/[\u0900-\u097F]/.test(text || '')) text = hindiToRoman(text);
@@ -554,12 +560,22 @@ function parseMealPlain(text) {
 /** True when the search box text looks like a whole meal rather than one food. */
 // Also a meal: two or more foods said one after another with no number or "aur" ("nihari paratha pancakes chai",
 // QK's phone 2026-11-30: the list was read right, but the screen searched it as one dish and said "no match").
-const AMOUNT_AFTER = /[a-z]\s+(\d+(\.\d+)?|half|aadhi|aadha|ek|aik|do|one|two|three)\s*(plates?|bowls?|cups?|glass(es)?|katori|pieces?|slices?|g|gm|grams?|kg|kilo|ml|cans?)\b/, GLUED = /^\s*\d+(\.\d+)?(g|gm|kg|ml)\b/;
+// A number in words needs its own space before the unit: "hot dog" is not "hot, do (two) g" (30 Dec 2026).
+const AMOUNT_AFTER = /[a-z]\s+(\d+(\.\d+)?\s*|(half|aadhi|aadha|ek|aik|do|one|two|three)\s+)(plates?|bowls?|cups?|glass(es)?|katori|pieces?|slices?|g|gm|grams?|kg|kilo|ml|cans?)\b/, GLUED = /^\s*\d+(\.\d+)?(g|gm|kg|ml)\b/;
 // Only when the foods found carry every word typed: "protein bar 60 g" is a packaged food to search for, not a plate.
 const saysIt = text => {
   const { items, unknown } = parseMeal(text), has = items.map(i => (i.name?.includes(' · ') ? '' : norm(`${DISH[i.ref.id]?.name || i.name} ${DISH[i.ref.id]?.alias || ''}`))).join(' ');
   return items.length > 0 && !unknown.length && norm(text).split(' ').every(w => !/[a-z]/.test(w) || w in NUM || w in UNIT || /^(half|aadhi|aadha|plates|bowls|pieces?|slices?|can|cans)$/.test(w) || FILLER.has(w) || has.includes(w));
 };
+/**
+ * The one everyday food a whole search names ("daal", "coke", "white rice"), or null: what the voice reader takes it to mean leads
+ * the typed list too. Every word typed must be in that food's own names; a restaurant's item is never chosen here.
+ */
+export function wholeFood(text) {
+  if (!String(text || '').trim() || /\d/.test(text)) return null;
+  const { items } = parseMeal(text), it = items.length === 1 ? items[0] : null;
+  return it?.ref.t === 'dish' && (it.opts?.servings || 1) === 1 && !DISH[it.ref.id]?.chain && saysIt(text) ? it.ref.id : null;
+}
 export const looksLikeMeal = text => {
   if (/[\u0900-\u097F]/.test(text || '')) text = hindiToRoman(text);
   return splitMeal(text).length > 1 || /^\s*(\d|ek|aik|do|teen|char|aadh|half|dedh|dhai|sawa|paune|one|two|three|a couple)\b/i.test(norm(text))

@@ -24,7 +24,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
     await tap('#obAreas [data-area=rehab]'); await tap('#obLifeSkip'); await tap('#obInjuries [data-obinjury=Knee]');
     await tap('#obMindSkip'); /* 23 Dec 2026 (female brief, deliberate): the health step now comes before bloods */ await tap('#obHealth [data-hpc=none]'); await tap('#obHealth [data-hps=none]'); await tap('#obBloodsLater'); await tap('#obDone'); await p.waitForTimeout(800);
     check('lands on rehab for the knee', (await p.evaluate(() => document.querySelector('.screen.on')?.id)) === 'rehab' && /knee/i.test(await p.textContent('#rehabTitle')));
-    await tap('#condList [data-screen]');
+    if (await p.$('#areaChips') && !(await p.$('#condList [data-screen]'))) await tap('#areaChips [data-area="Knee"]'); await tap('#condList [data-screen]');
     const nq = await p.$$eval('#flagList .flag-q', r => r.length);
     for (let i = 0; i < nq; i++) { taps++; await p.click(`#flagList .flag-q:nth-child(${i + 1}) .no`); }
     await tap('#safetyGo');

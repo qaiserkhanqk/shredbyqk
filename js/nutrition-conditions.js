@@ -167,10 +167,12 @@ function consideredOf(f, keep = () => true) {
 }
 /** The one line for the plan screen, or '' when nothing is declared. */
 export function planLine(S, opts = {}) {
-  const f = guardsOf(S, opts).flags, yes = consideredOf(f, id => CHANGES.has(id)), no = consideredOf(f, id => !CHANGES.has(id));
-  if (!yes.length && !no.length) return '';
+  // A cut her doctor has agreed is no longer held back, so the medicine changes nothing in the plan. opts.bloods: an accepted
+  // blood-result change is already moving foods, so "not changed" would be untrue (independent check, 30 Dec 2026).
+  const g = guardsOf(S, opts), f = g.flags, changes = id => CHANGES.has(id) && !(id === 'hypoMeds' && g.cutCap == null), yes = consideredOf(f, changes), no = opts.bloods ? [] : consideredOf(f, id => !changes(id));
+  if (!yes.length && !no.length && !(opts.bloods && g.considered.length)) return '';
   const list = c => (c.length > 1 ? `${c.slice(0, -1).join(', ')} and ${c[c.length - 1]}` : c[0]);
-  return `${yes.length ? `This plan takes into account: ${list(yes)}. ` : ''}${no.length ? `Your meals are not changed for ${list(no)}. ` : ''}Your doctor or dietitian sets your treatment.`;
+  return `${yes.length ? `This plan takes into account: ${list(yes)}. ` : ''}${opts.bloods ? 'Your blood results already move some foods up or down. ' : ''}${no.length ? `Your meals are not changed for ${list(no)}. ` : ''}Your doctor or dietitian sets your treatment.`;
 }
 
 /** Plan answers with the guards applied: allergens, kinds and foods kept out. Never removes a rule the member set. */

@@ -162,6 +162,16 @@ In pregnancy, and after a birth until ready: interval and tempo sessions, bag ro
 
 For the clinician to decide: whether a trained member may keep some of it, and the same question at 65 or over and with blood pressure, where nothing was changed. NOT YET CHECKED by a clinician.
 
+### 4z-6. The first 6 weeks after a birth (30 Dec 2026, `js/train-guard.js earlyBirthOut`)
+
+Sign-up now asks "About how long since the birth?" (QK asked for the question, 30 Dec 2026). If she says under 6 weeks: no weights or machines, no push-ups, planks, lunges, steps, bar work, single-leg work or moves lying on the tummy, and two sets at most. It only takes work out. Six weeks after the lowest week of her answer, the existing after-birth rule goes on as before. Not said, or skipped, counts as the most careful case: the first-weeks limits stay on until she answers, or until 6 weeks after the day she told the card she was recovering. An existing member who already said she is recovering is asked once, on Home. Two answers that differ: the more careful one counts. A birth date given in Food is read when it is under 40 weeks old (an older one may be an earlier child's). Cycle's own birth date is not read, because her permission there covers yes or no answers only. Never asked after a loss. Pregnant and recovering both ticked: both sets of limits hold, and she is asked if both are right. An approval for running opens nothing before 6 weeks. It must be given again at 6 weeks. Rides and walks are 15 minutes at most; classes are two rounds and about 15 minutes. The lunge stretch and the cobra stretch are out. When the birth date is not known, the limits last 6 weeks from the day she said she was recovering, or from the end of a later pregnancy; she is not asked about a birth after that pregnancy ends. The pregnancy and after-birth plans stay locked. [J], line taken from the 6 weeks already used in `js/mommyplans.js`.
+
+For the clinician to decide: whether any workout should be offered this early, whether 6 weeks is the right line for every birth, and what should happen after a caesarean. NOT YET CHECKED by a clinician.
+
+### 4z-7. Toes turned out, from a front photo (30 Dec 2026, `js/bodyscan.js FOOT_OUT`)
+
+[J], not yet checked by a clinician. Said when a foot points away from the middle by more than 0.31 of the shin length (about 30°), with heel and toes both seen. No exercises; "see a physio if it is new, on one side only, or it hurts". Question: is about 30° the right limit, and is this worth saying at all?
+
 ## 5. Corrective rules (`js/correctives-rules.js`)
 
 All [J]. A camera cue becomes a corrective only when seen on 2+ reps and 30%+ of a set, in 2 sets within 28 days; at most 3 correctives a session. Coaching points, not screening: no movement screen predicts injury (PMID 26867936, 28360142, 27095747), and a single phone camera is not validated for knee angles (PMID 42976294).
@@ -856,6 +866,19 @@ Built because QK asked for it on 30 Dec 2026. No clinician has looked at it. Rul
 5. A hip drop of 12° or more in a walking or running film also says: film again, and see a physio if it shows again or there is pain,
    weakness or numbness (`js/gait.js HIP_DROP_CHECK`, [J]). Is 12° right, and should the exercises wait until then?
 
+### 9c. Set-up check, ranges and tracker test (31 Dec 2026) — NOT YET CHECKED
+Built because QK asked for the camera accuracy steps. No clinician has looked at it. Every limit is [J].
+1. Before a camera range test (and any test filmed with the ordinary camera) the app checks view, distance, light, a leaning or moving phone, and clearly seen joints (`js/cam-setup.js SETUP`).
+   After 9 seconds a person may start anyway. That result is a guide: it is shown and never saved.
+   On the iPhone, jumps, landings and Combine films use the phone's slow-motion camera, which has no check first; they are judged afterwards.
+2. A range result shows the lowest to highest of the person's own tries ("88–92°"). This shows how alike the tries were, not how far
+   the number may be from the truth. The plan still uses the same single value and margins as before.
+3. A test that could not be read says "couldn't measure". It is not saved, so it clears no earlier finding or hold.
+4. Readings from the 3D tracker are now stamped `tracker: 'arkit'`. Question for the physio and QK: until the tracker test has real results,
+   should squat, lunge, hinge, one-leg squat, landing and hop readings from the 3D tracker still add or clear exercises by themselves,
+   and should the single-leg hop distance still count towards a phase check? Nothing was changed here.
+5. Timed and counted tests: see `timed-tests.md`.
+
 ## 10. Rehab progression guard (`js/rehab-progress.js`, wiring `js/rehab-guard.js progressionGuard`)
 
 Status today: **Not acting: the physiotherapist's name and registration are not recorded in js/rehab-guard.js RULE_SIGNOFF.physio. The owner sign-off alone does not switch this on.**
@@ -874,3 +897,29 @@ Always shown, signed or not: a "When to see a physio" list on the programme scre
 
 Function score: the "Daily activities" rating in the app follows the Patient-Specific Functional Scale. Its licence status is unclear: one source lists it as free to use, another (NIH HEAL) says it is copyrighted and asks for the author's permission. QK should get written permission from the author before launch, or the scale should be renamed and reworded as the app's own 0 to 10 activity rating. No other named questionnaire was added.
 
+
+## Found on 31 December 2026 while walking the rehab programmes (not yet checked by the physio)
+
+| Rule | What the app does now | Numbers | Source | Status |
+|---|---|---|---|---|
+| No general extras on a rehab area | While a rehab programme is running, the gym workout adds nothing from the general "easy, pain-free" list for that same area. Before, day one of an ACL programme got a Spanish squat hold in the gym workout. | none | [J] | Applies now. Only takes exercises out. |
+| Rest after a light rehab move | 45 seconds between sets of a rehab-library move in the guided session. Loaded gym lifts keep 75 or 120 seconds. | 45 s | [J] | Applies now. |
+
+**Question for the physio.** A phase only opens when the last three sessions each have a "how does it feel this morning?" answer, and the app takes that answer for 48 hours. Someone who trains Monday, Wednesday and Friday and opens the app only on those days never gives it, so they stay in phase 1 however well it goes (seen in a 12-week run). Nothing was loosened: the page now says what to do. May the app also ask at the next session "how did it feel the morning after?", for up to 4 days?
+
+### Twelve moves with no "How to do it" (drafts, not shown in the app)
+
+| Move | Draft wording |
+|---|---|
+| Sit to Stand | Sit near the front of a firm chair, feet under your knees. Lean your chest forward and stand up. Sit back down slowly. |
+| Hip Hinge with Dowel | Hold the stick along your back, touching head, upper back and tailbone. Soften your knees and push your hips back. Stop when the stick starts to lift off. |
+| Wall Slide | Forearms on the wall. Slide them up as far as is comfortable, then slowly back down. |
+| Band Pull-apart | Arms straight out in front, band in both hands. Pull the band apart until it nears your chest, then return slowly. |
+| Shoulder Forward Raise | Arm long, thumb up. Lift it forwards as high as is comfortable, then lower slowly. |
+| Shoulder Side Raise | Arm long, thumb up. Lift it out to the side as high as is comfortable, then lower slowly. |
+| Step-down | Stand on a low step. Lower one heel to the floor slowly, keeping the standing knee over your middle toes. Push back up. |
+| Single-leg Decline Squat | Stand on one leg on the slant board, body upright. Bend the knee slowly as far as your plan allows, then come up. |
+| Heel Slide | Lie or sit with the leg straight. Slide your heel towards your bottom as far as is comfortable, then slide it back. |
+| Straight Leg Raise | Lie on your back, other knee bent. Tighten your thigh, lift the straight leg to the height of the other knee, then lower slowly. |
+| Eccentric Heel Drop | Stand on a step edge. Rise on both feet, shift to one, and lower that heel slowly below the step. |
+| High-load Heel Raise | Toes on a rolled towel on a step. Rise for 3 seconds, hold 2, lower for 3. |

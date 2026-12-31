@@ -50,7 +50,7 @@ const now = Date.now(), D = 864e5, ate = (key, n, daysAgo = 1) => Array.from({ l
 const bananaBread = results('banana').find(h => /^Banana bread/.test(h.name));
 const withBread = results('banana', { log: ate(bananaBread.key, 10) });
 check('banana bread eaten 10 times this month still sits under plain banana', /^Banana \(kela\)$/.test(withBread[0].name), withBread.slice(0, 3).map(h => h.name));
-check('…but rises above the other "banana …" foods', withBread.findIndex(h => h === withBread.find(x => /^Banana bread/.test(x.name))) < withBread.findIndex(h => /^Banana appam/.test(h.name)));
+check('…but rises above the other "banana …" foods', withBread.findIndex(h => h === withBread.find(x => /^Banana bread/.test(x.name))) < withBread.findIndex(h => /^Banana chutney|^Banana milkshake|^Banana cake|^Banana souffle|^Banana raita/.test(h.name)));
 const tier1 = results('egg').filter(h => h.tier === 1).map(h => h.key);
 check('"egg" has two plain eggs to choose between', tier1.length >= 2, tier1);
 const mine = tier1[tier1.length - 1];

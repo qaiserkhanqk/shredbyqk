@@ -1,0 +1,14 @@
+// Food cautions in pregnancy (js/preg-food.js), from the NHS page opened 30 Dec 2026, and the independent check of them.
+import { pregCaution as c } from '../js/preg-food.js';
+import { DISH } from '../js/nutrition.js';
+let fails = 0; const check = (n, bad) => { console.log(`${bad.length ? 'FAIL' : 'ok  '} ${n}${bad.length ? '  ' + bad.join(' | ') : ''}`); if (bad.length) fails++; };
+const P = { pregnant: true }, not = (xs, re) => xs.filter(x => !re.test(c(x, P))).map(x => `${x}: ${c(x, P) || 'nothing'}`);
+check('avoid', not(['Kaleji (liver) masala', 'Kalejee', 'Kebda', 'Chicken livers', 'Liver and cod liver oil', 'Takatak (mixed offal, tawa)', 'Salmon sashimi', 'Sashimi with fried rice', 'Salmon nigiri with fried onion', 'Raw salmon, grilled option', 'Sushi roll, raw tuna', 'Kibbeh nayyeh', 'Raw shrimp', 'Raw oyster curry', 'Salmon tartare', 'Raw eggs', 'Swordfish steak', 'Roast goose', 'Red wine', 'Gin and tonic', 'Lager', 'Kacha doodh', 'Mulethi tea', 'Steak, rare', 'Medium rare steak', 'Takatak with liver and kidney'], /NHS says to avoid this in pregnancy\./));
+check('only if raw', not(['Sushi roll (8 pieces)', 'Sushi platter', 'Chicken poke bowl', 'Grilled oysters', 'Salmon maki', 'Maki roll (8 pcs)', 'Seared salmon tataki', 'Tuna poke'], /if any of it is raw/));
+check('only cooked through', not(['Brie', 'Danish blue', 'Smoked salmon', 'Smoked trout', 'Pepperoni', 'Parma ham', 'Bresaola', 'Smoked salmon pizza'], /steaming hot/));
+check('eggs', not(['Runny egg', 'Half fried egg', 'Soft boiled egg', 'Poached egg', 'Eggs Benedict', 'Egg royale', 'Chicken with poached egg', 'Salmon with poached eggs', 'Chicken burger with sunny side up egg', 'Half fry'], /until firm/));
+check('limit', not(['Tuna, canned in water', 'Grilled salmon', 'Energy drinks', 'Red Bull'], /limit/));
+check('ordinary foods say nothing', ['Daal chawal', 'Chicken karahi', 'Paneer', 'Cheddar cheese', 'Unpasteurised parmesan', 'Boiled egg', 'Fried egg', 'Poached chicken', 'Cod liver oil', 'Red wine vinegar', 'Chai', 'Delivery pizza', 'Pepperoni pizza', 'Oyster sauce', 'Oyster mushroom', 'Fruit cocktail', 'Cocktail samosa', 'Wine gums', 'Sushi rice', 'Vegetable sushi', 'Monster burger', 'Ginger beer', 'Gingerbread', 'Drumstick', 'Non-alcoholic beer', 'Fish katakat', 'Fresh Juice Cocktail', 'The Lava Monster', 'Brownie Monster shake', 'Taka tak (brain and kidney)', 'Tartare sauce', 'Grilled chicken with tartare sauce', 'Champagne vinegar', 'Beer 0.0', 'Deep-fried brie', 'Avocado maki'].filter(x => c(x, P)).map(x => `${x}: ${c(x, P)}`));
+check('not pregnant, or not said: nothing', ['Beef liver', 'Sashimi'].filter(x => c(x) || c(x, { pregnant: false })));
+if (process.argv[2]) for (const d of Object.values(DISH)) if (c(d.name, P)) console.log('  ', d.name, '→', c(d.name, P).slice(0, 60));
+console.log(fails ? `${fails} failed` : 'pregnancy food: all pass'); process.exit(fails ? 1 : 0);

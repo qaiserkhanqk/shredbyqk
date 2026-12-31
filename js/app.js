@@ -62,7 +62,7 @@ import * as care from './care.js';
 import { parse as parseVoice } from './voicecmd.js';
 import { screen as screenWords } from './assistant-policy.js'; // the one shared safety and intent policy (23 Dec 2026)
 import { initVoiceNote } from './voice-note-ui.js'; // voice notes on Talk to Muhammad (23 Dec 2026)
-import { EXERCISES, RepEngine, allRules, estimateRIR, TIPS, BREATHING } from './exercises.js';
+import { EXERCISES, RepEngine, allRules, WRONG, estimateRIR, TIPS, BREATHING } from './exercises.js';
 import { showDepthMeter, NOT_DEEP as DEPTH_WORDS } from './squatdepth.js';
 import { FeedbackCoach, restSeconds } from './feedback.js';
 // Speed (2026-12-09): the pose model code (js/pose.js + MediaPipe) loads when the camera is first used, not at start-up.
@@ -81,15 +81,16 @@ const liveModelName = () => POSE ? POSE.liveModelName() : (poseMod().then(() => 
 import * as AR from './arlive.js'; // ARKit live 3D tracking, picked per screen by js/tracker-table.js
 import { toPx, viewOf, Smoother, OneEuro, jointVisibility, VIS_MIN, bestSide, angle } from './angles.js';
 import * as acc from './accuracy.js';
+import * as CS from './cam-setup.js'; // set-up check before a camera test (31 Dec 2026)
 import { MotionTracker, romSummary, torsoLen } from './motion.js';
 import { analyseGait } from './gait.js';
 import { analyseJumps } from './jump.js';
 import { testAverage, jumpDayReadiness, historyLine as jumpLine, basisLine as jumpBasis, WHY as JUMP_WHY, SOURCE as JUMP_SOURCE } from './jump-avg.js'; // build 2, 23 Dec 2026: the day's average, not the best
 import { analyseSingleLegSquat, kneeSay } from './kneetest.js';
 import { BarTracker, estimate1RM, velocityZone, speedLabel } from './vbt.js';
-import { practiceNote } from './measure-quality.js';
+import { practiceNote, rangeOfTries } from './measure-quality.js';
 import { scaleFromPlate, scaleFromHeight, assessQuality, measuredFps, nearSideJoints, majorityView, timingPrecision } from './measure.js';
-import { probeInterval, seekFrame, stepPlan, resolveSlow, formMaxFrames } from './videostep.js';
+import { probeInterval, seekFrame, stepPlan, resolveSlow, formMaxFrames, poseStamp, clipStamps } from './videostep.js';
 import { PlateTracker, plateFromTaps, toGray } from './platetrack.js';
 import { testGate as testGateRaw, withoutImpact, selfChecksFor, recordSelfCheck, clinicianChecksFor, checksFor, phaseExercises, runHeld, pathwayFor, isQuota, safetyQuestions, safetyResult, ageGate, UNDER18_Q, UNDER18_CLEAR_Q, sessionStopQuestions, pauseForFlag, DISCHARGE_ITEMS, dischargeQuestions, dischargeResult, FLARE_ADVICE, ANTICOAG, recordReading, clinicianWords } from './rehab.js';
 import { flareOn } from './rheum.js';
@@ -115,10 +116,10 @@ import * as SCAN from './rehab-scan-ui.js'; // tick-list rules: change the plan 
 import { decide as scanDecide, filterExercises as scanFilter, phaseAllowed as scanPhaseOk, signedOff as scanSigned } from './rehab-scan-rules.js';
 import { OUTCOME_MEASURES, measuresFor, recordOutcome, outcomeTrend, trendWords, LICENCE_NOTE } from './outcomes.js';
 import { CONDITIONS, COND, regionOf, AREAS, GENERAL_FLAGS, flagAdvice, triage, painLight, evaluatePhase, psfsScore, checkinDays, needsReview, consult, carePlan, dose,
-  screenQueue, screenConditionFor, screenFindings, screenAdjust, affectedSide, screenCriteria, clinicianSetup, verifyPin, applyClinician, advanceBlock, canAdvance, reportData, reportText, REPORT_DISCLAIMER, grocLabel } from './rehab.js';
+  screenQueue, screenConditionFor, screenFindings, screenAdjust, affectedSide, screenCriteria, clinicianSetup, verifyPin, applyClinician, advanceBlock, canAdvance, reportData, reportText, REPORT_DISCLAIMER, grocLabel, nameInLine } from './rehab.js';
 import { SENSOR_TESTS, TRIES, angleBetween, tiltFromVertical, steadyReading, isMoving, sensorResult, listenGravity } from './limb.js';
 import { STRENGTH_TESTS, strengthFor, strengthSummary, DYNAMOMETER_GROUPS, saneQuestion, GROC, GROC_QUESTION, agreement, AGREEMENT_MIN_PAIRS, realChange, errorBand, agreementCsv } from './assess.js';
-import { ROM_TESTS, runRomTest, qualityJoints } from './rom.js';
+import { ROM_TESTS, runRomTest, qualityJoints, seenSide } from './rom.js';
 import { readiness, recommendToday, withBandSleep, sleepPrefill, sessionLoad, weekStats, loadSpike, dayKey } from './load.js';
 import { initHealthUI, bandToday, bandHTML, healthEmptyHTML, askWorkoutTypes, queueFoodSync, connectAtSignup } from './health-ui.js';
 import { initWearCloud } from './wear-cloud-ui.js'; // WHOOP, Oura, Garmin (23 Dec 2026)
@@ -134,6 +135,8 @@ import './photos-ui.js'; // progress photos card (stays on the phone)
 const studioMod = () => import('./studio.js');
 const saveClip = async (...a) => (await studioMod()).saveClip(...a), getClip = async (...a) => (await studioMod()).getClip(...a), deleteClip = async (...a) => (await studioMod()).deleteClip(...a);
 const listClipIds = async (...a) => (await studioMod()).listClipIds(...a), startRecording = async (...a) => (await studioMod()).startRecording(...a), exportClips = async (...a) => (await studioMod()).exportClips(...a);
+import * as LEARN from './clip-mark-ui.js'; // 30 Dec 2026: correct what the camera said (coaches only)
+import * as LRN from './clip-mark.js';
 import { SessionRecorder, ErrorLog, downloadJSON, APP_VERSION } from './diagnostics.js';
 import { buildId, loadBuildId } from './build.js'; // one build ID from sw.js CACHE (R2, 18 Dec 2026)
 import { studioChoice, applyStudio, studioLit, markArea, isStudio, studioTitle } from './studio-shell.js'; // QK Studio preview shell (20 Dec 2026)
@@ -149,6 +152,7 @@ import { standingInView, proportions, plausible, lockStep, LOCK_FRAMES } from '.
 import { heroScan } from './hero.js';
 import { followUpDue } from './bloodread.js';
 import { FormFX, drawDepthArc } from './fx.js';
+import { follow as followView, screenUnit } from './follow-view.js';
 import { TrackHUD } from './hud.js';
 import * as rewards from './rewards.js';
 import * as prog from './progression.js';
@@ -202,7 +206,7 @@ import { initMindPlus, renderMindPlus } from './mind-plus-ui.js'; // 22 Dec 2026
 import { initMood, renderMood, renderMoodHome } from './moodui.js';
 import { urgentToday } from './urgent-note.js'; // help before celebrations (M1, 18 Dec 2026)
 import { buildCheckin, answeredFrom, heldUntilAccepted, acceptedToday } from './checkin-entry.js'; // an untouched check-in slider is never saved as an answer (one-phone brief §2)
-import { openCamera, stopStream, releaseOnHide, needsReopen, videoLight } from './camrelease.js'; // camera release rules (one-phone brief §6, 22 Dec 2026)
+import { openCamera, stopStream, releaseOnHide, needsReopen, videoLight, smallFrame, frameLight } from './camrelease.js'; // camera release rules (one-phone brief §6, 22 Dec 2026)
 import { bodyReviewOn, readProtoFlags, retireLegacyFlags } from './proto-flags.js'; // "Review my body" gate (js/twin/, 18 Dec 2026); the module loads only when on
 // A lazy screen module that failed to load (offline, a blocked chunk) is not remembered: the next try fetches it again.
 // Only the import is retried; a module that loaded is initialised once, so its listeners are never added twice (UX audit 19 Dec 2026).
@@ -409,7 +413,7 @@ const hairMod = () => (hairUI ||= retryImport(import('./hair-ui.js'), () => { ha
 import * as N from './nutrition.js';
 import { col, rgba } from './theme.js';
 import { setAgeSource } from './aigate.js';
-import { formScore, repsLine, setTally, cleanLabel, SetPraise, shownSetScore, assessedLine, HIDDEN_FORM_LINE, formCoverage } from './formscore.js';
+import { formScore, repsLine, setTally, cleanLabel, SetPraise, shownSetScore, assessedLine, HIDDEN_FORM_LINE, formCoverage, formSight, sightLine } from './formscore.js';
 import { moveFlag, newPoseBuffer, autoPoseBuffer, pushPose, trimLeadGap } from './move-contract.js';
 import { liveSkeletonFlag, livePath, emphasisFor, focusOf as skelFocus, focusOfArea } from './live-skeleton-flags.js';
 import { setReview, calibration, resolveCalibration, readCalibration, riseTo, riseLeft, choiceKey } from './set-coach.js';
@@ -426,6 +430,14 @@ import { initMindView } from './mindview.js'; // Mind: Mental Health / Brain Opt
 import * as HH from './healthhub.js'; // Health tab: Mind and Longevity in one place (UX & retention master brief, 16 Dec 2026)
 import { initTalk, renderTalk, renderRemember, renderMembership } from './talk-ui.js'; // Talk to Muhammad, What QK remembers, Membership (17 Dec 2026)
 import { initHelp, renderHelp, renderMindHelp } from './helpnow-ui.js'; // Help now + "What would help right now?" (offline, QK brief 12 Dec) // Settings → Deep analysis key (hidden unless switched on)
+// 30 Dec 2026: drawing the set list worked out today's whole plan again for every exercise, several times a set (about 50,000
+// passes over the history for one tick, and more with every month logged). While a screen is being drawn nothing it reads can
+// change, so each answer is worked out once and dropped as soon as the drawing ends.
+let drawMemo = null;
+// The key carries what a drawing could still change under it: the plan, its log, the sets, today's hybrid gym day.
+const drawKey = () => [S.program?.id, S.program?.block, S.program?.log?.length, S.sessions?.length, hyGym?.day, hyGym?.items?.length].join('|');
+const once = (what, work) => { if (!drawMemo) return work(); const key = what + drawKey(); if (!drawMemo.has(key)) drawMemo.set(key, work()); return drawMemo.get(key); };
+const drawing = work => { if (drawMemo) return work(); drawMemo = new Map(); try { return work(); } finally { drawMemo = null; } };
 // js/studio-health.js once loaded (Studio only). Declared before any code that can call tab(): a route restored at start
 // calls studioHealthRoute() long before the end of this file is evaluated (20 Dec 2026, area gaps: a `let` there was in
 // its temporal dead zone on a reload onto a health route, and the app stopped starting).
@@ -464,7 +476,7 @@ const GUIDE = [
   { text: 'Every tool sits in its own tab at the bottom: Training, Nutrition, Longevity and Mind. That\'s all you need to know for now.', spot: '.tabs' },
 ];
 renderScenBanner(); // a loaded scenario says so from the first frame (js/scenarios.js)
-OP.initOwnerPreview({ toast: m => toast(m) }); // owner preview banner and Settings switch (js/ownerpreview.js)
+OP.initOwnerPreview({ toast: m => toast(m) }); LEARN.initLearn({ toast: m => toast(m), download: (n, d) => downloadJSON(n, d), exercises: () => PICK_LIST, exercise: () => exKey, faultsFor: id => { const x = id && exFor(id); return x ? allRules(x).filter(r => WRONG[r.id]).map(r => ({ id: r.id, label: WRONG[r.id] })) : []; }, startFile: file => { $('#summary').hidden = true; startLive({ mode: 'form', source: 'file', file }); } }); // owner preview banner and Settings switch (js/ownerpreview.js)
 // Screenshot runs on the Mac's iPhone simulator: ?scenario=<id>&week=<n> loads that person. Only on this computer (localhost).
 { const q = new URLSearchParams(location.search), id = q.get('scenario');
   if (id && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
@@ -479,6 +491,7 @@ let saveWarned = false;
 // Returns whether the state reached storage (17 Dec 2026): sign-up acceptance must not report a plan it could not save.
 let saveOk = true; // the last save to this phone worked (Home's receipt offers Retry when it did not)
 const persist = () => {
+  drawMemo?.clear(); // something was saved while a page was being drawn: work today out again
   if (wiping) return false; // "Delete all my data" is running: nothing may be written back
   try { whtr.syncWaist(S); } catch (e) { console.warn('waist', e); } // the newest waist, copied to the profile for the plan rules (js/whtr.js)
   try { RG.noteRacePause(S); } catch (e) { console.warn('race pause', e); } // every way of saying it ends in a save (js/race-gate.js)
@@ -755,7 +768,7 @@ function tab(id, how) {
   // An old, unknown or non-screen id (an element that is not a .screen) never leaves a blank page: Home instead (19 Dec 2026).
   id = HH.canonicalTab(id); if (!document.getElementById(id)?.classList.contains('screen')) { if (id) console.warn('not a screen:', id); id = 'today'; }
   notePlace(id); // so a page the phone ends can be traced to its screen (js/cut-off.js)
-  if (id === 'today') try { LCU.renderHome(); } catch { /* not started yet */ } // 23 Dec 2026 (female brief): the stage card is redrawn whenever Home opens, so it never shows a line from before the plan or the day changed
+  if (id === 'today') try { drawing(() => LCU.renderHome()); } catch { /* not started yet */ } // 23 Dec 2026 (female brief): the stage card is redrawn whenever Home opens, so it never shows a line from before the plan or the day changed
   // Leaving while the camera runs (a link, a notification or a stale route; the tabs are hidden in live view) ends the
   // session as End does, so the camera never keeps running behind another screen (19 Dec 2026, audit perf.md).
   if (live && !live.done && !$('#live').hidden) $('#endLive').click();
@@ -1096,7 +1109,7 @@ document.addEventListener('click', e => {
   // 18 Dec 2026 (UX audit, Me → account control): open the card, bring it to the top, focus its heading.
   const mt = e.target.closest('[data-meto]'); if (mt && mt.id !== 'toMembership') { const d = document.querySelector(mt.dataset.meto);
     if (d) { revealMe(d); d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); d.querySelector('summary')?.focus({ preventScroll: true }); } }
-  const st = e.target.closest('[data-scrollto]'); if (st) { const to = document.querySelector(st.dataset.scrollto); for (let d = to?.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) d.open = true; } if (st) document.querySelector(st.dataset.scrollto)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const st = e.target.closest('[data-scrollto]'); if (st) { const to = document.querySelector(st.dataset.scrollto); if (to?.id === 'readyCard') to.dataset.open = '1'; /* hidden behind the stage question until asked for */ for (let d = to?.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) d.open = true; } if (st) document.querySelector(st.dataset.scrollto)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
 /* ---------- Today ---------- */
@@ -1160,7 +1173,8 @@ const programDay = () => {
   return sw ? { ...d, index: sw.index, day: p.plan[sw.index], swap: sw } : d;
 };
 // Minutes allowed today: a one-off "short on time" cap, else the client's budget for this weekday.
-const capToday = () => { const c = personal.minutesFor(S.plan?.minutes, S.timeCap?.day === new Date().toDateString() ? S.timeCap.mins : null); return personal.ramadanOn(S.profile) ? Math.min(c || personal.RAMADAN.maxMinutes, personal.RAMADAN.maxMinutes) : c; };
+const capToday = () => { const c = personal.minutesFor(S.plan?.minutes, S.timeCap?.day === new Date().toDateString() ? S.timeCap.mins : null); if (personal.ramadanOn(S.profile)) return Math.min(c || personal.RAMADAN.maxMinutes, personal.RAMADAN.maxMinutes); return c || (athletes.parseId(S.program?.id || '') ? SPORT_MAX_MIN : c); };
+const SPORT_MAX_MIN = 75; // [J] sport gym days ran to 93 minutes and more when no time was given (user test, 30 Dec 2026); extras are paired first, main lifts never cut
 // Rough count of warm-up sets for a day (heavy barbell lifts get about three).
 const warmCount = items => items.reduce((a, it) => a + ((prog.liftClass(LIB[it[0]]) || '').startsWith('big') ? 3 : prog.liftClass(LIB[it[0]]) === 'mid' ? 1 : 0), 0);
 // Today's session, made personal: starting volume (age, experience), the client's equipment, pain areas and
@@ -1169,13 +1183,14 @@ let personalNote = { swaps: [], rescue: null }, rawMemo = { key: null, items: nu
 const todayKey = () => new Date().toDateString();
 // Training guards (js/train-guard.js, 23 Dec 2026): the areas today's session works around (Profile sore areas, the
 // sign-up limit and an active rehab programme's area), and what a declared medical condition changes.
+const rehabCovered = () => { const a = COND[S.rehab?.active?.cond]?.area; return a ? TG.painAreas({ rehab: { active: { cond: S.rehab.active.cond } } }, { rehabArea: a }) : []; }; // what personalDay adds nothing for (js/personal.js)
 const painNow = () => TG.painAreas(S, { rehabArea: COND[S.rehab?.active?.cond]?.area });
 let condMemo = { key: '', g: null, avoid: [] };
 // 23 Dec 2026 (build 2): the signed condition rules are folded in (js/train-rx.js). None is signed, so today this adds
 // nothing; with a signature it adds that rule's limits and weekly plan. pregWk: today's week from Cycle, in memory only.
 let pregWk = null;
 function refreshPregWeek() { if (!readFlags().cycleTracking) { pregWk = null; return; } cycleMod().then(m => m.pregnancyWeekToday?.()).then(x => { const w = x?.week ?? null; if (w !== pregWk) { pregWk = w; condMemo.key = ''; rawMemo.key = null; try { renderToday(); } catch {} } }).catch(() => {}); }
-const condNow = () => { const key = JSON.stringify([[...healthFlagsOf(S)], S.profile.age, S.profile.lifeStageFrom, S.profile.pregnant, S.beauty?.pregnant, S.rehab?.active?.cond, S.profile.exerciseCleared, S.trainRx, pregWk, dayKey(Date.now()), S.sessions?.length, S.profile.lifeCard?.at, S.profile.lifeCard?.runOk?.at, S.profile.lifeCard?.readiness, S.profile.lifeCard?.detail?.care, S.profile.lifeCard?.detail?.midlife?.boneLimits, S.food?.supp?.flags]); if (condMemo.key !== key) { const g0 = TG.conditionGuards(S, { now: Date.now() }), pr = TRX.prescriptions(S, { now: Date.now(), guards: g0, pregnancyWeek: pregWk }), g = TRX.guardsWith(g0, pr); condMemo = { key, g, avoid: TRX.avoidWith(g0.avoid(LIB), LIB, pr) }; } return condMemo.g; };
+const condNow = () => { const key = JSON.stringify([[...healthFlagsOf(S)], S.profile.age, S.profile.lifeStageFrom, S.profile.pregnant, S.beauty?.pregnant, S.rehab?.active?.cond, S.profile.exerciseCleared, S.trainRx, pregWk, dayKey(Date.now()), S.sessions?.length, S.profile.lifeCard?.at, S.profile.lifeCard?.runOk?.at, S.profile.lifeCard?.readiness, S.profile.lifeCard?.detail?.care, S.profile.lifeCard?.detail?.postpartum, S.profile.birthSince, S.profile.ppFrom, S.profile.quietUntil, S.profile.babyBorn, S.profile.lifeCard?.detail?.midlife?.boneLimits, S.food?.supp?.flags]); if (condMemo.key !== key) { const g0 = TG.conditionGuards(S, { now: Date.now() }), pr = TRX.prescriptions(S, { now: Date.now(), guards: g0, pregnancyWeek: pregWk }), g = TRX.guardsWith(g0, pr); condMemo = { key, g, avoid: TRX.avoidWith(g0.avoid(LIB), LIB, pr) }; } return condMemo.g; };
 let rehabOutMemo = { key: '', out: [] };
 const rehabOutNow = () => { const r = S.rehab?.active, key = r ? `${r.cond}|${r.phase}|${!!r.physioAdvised}|${!!r.diagnosed}` : ''; if (rehabOutMemo.key !== key) rehabOutMemo = { key, out: r ? TG.rehabLiftsOut(S, COND[r.cond], LIB) : [] }; return rehabOutMemo.out; };
 const condAvoid = () => (condNow(), [...condMemo.avoid, ...rehabOutNow()]);
@@ -1264,7 +1279,21 @@ const planRuns = (from, to) => { const td = HYB.isoDate(Date.now()), all = Objec
 const avoidListOwn = () => { const p = activeProgram?.(); return personal.expandAvoid([...new Set([...(S.prefs?.avoid || []), ...personal.skipDrops(S.prefs?.skips)])], LIB, { runningPlan: !!p?.athlete || /run|hyrox/i.test(p?.id || '') || trainSec?.().kind === 'hybrid' }); };
 // Today's gym session from a hybrid week (set when Training draws the hybrid card): it replaces the gym programme's day.
 let hyGym = null, hyPick = null;
-const hyGymOn = () => !!hyGym && hyGym.day === todayKey() && trainSec().kind === 'hybrid';
+// Before Training has been opened today its gym session is read from the same week, so Home and Training start the same thing.
+let hySeen = null; // the day Training's own card (with today's changes) last set hyGym
+function hyGymOn() {
+  if (trainSec().kind !== 'hybrid') return false;
+  if (hyGym?.day === todayKey()) return true;
+  if (hySeen === todayKey()) return false;
+  const g = hybridToday()?.today.items.find(x => x.kind === 'gym' && x.items?.length); if (!g) return false;
+  hyGym = { name: painNow().length ? g.title.replace(/:\s*heavy\b.*$/i, '') : g.title, items: g.items, detail: g.detail, day: todayKey() }; rawMemo.key = null; return true;
+}
+/** A run day or a rest day in a hybrid week: there is no exercise list. Without this the general default (hip thrust,
+ *  deadlift, lunge) was offered under the name "Today's run" (user test, 31 Dec 2026). */
+const hyNoGym = () => !hyGymOn() && !!hybridToday();
+const hyRun = () => (hyNoGym() ? hybridToday().today.items.find(x => x.kind === 'run') || null : null);
+/** Start on such a day: today's run, or the week on Training. */
+function openHyDay() { if (!hyRun()) return tab('train'); tab('hybrid'); return hybridMod().then(m => m.renderHybrid('record')); }
 // Gym days only (a day with at least one non-cardio exercise); walks, runs and rides get no core finisher.
 function coreDay(items, dayIndex) {
   if (!hyGymOn() && activeProgram()?.core === 'own') return items; // their own core work, without planks and curl-ups
@@ -1287,16 +1316,17 @@ function firstHinge(items) {
 /** A hybrid week's gym session as this member gets it. The week's list and the workout both use it, so the list never
  *  shows a lift the workout leaves out (user test, 30 Dec 2026). */
 function hybridFit(raw, { index = 0, block = 1, must = [] } = {}) {
-  const pd = personal.personalDay(personal.startItems(coreDay(raw, index), LIB, S.profile, block), LIB, { have: personal.equipNow(S.profile), pain: painNow(), avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile), must: [...condAvoid(), ...must] });
+  const pd = personal.personalDay(personal.startItems(coreDay(raw, index), LIB, S.profile, block), LIB, { have: personal.equipNow(S.profile), pain: painNow(), avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile), covered: rehabCovered(), must: [...condAvoid(), ...must] });
   return { swaps: pd.swaps, items: noRunItems(TRX.addBalance(TG.moderateItems(youthItems(firstHinge(pd.items).map(it => fitItem(it, LIB)), LIB, S.profile), LIB, condNow()), LIB, condNow().rx)) };
 }
 function dayItemsRaw() {
   if (hyGymOn()) { const x = hybridFit(hyGym.items); personalNote = { swaps: x.swaps, rescue: null, vol: [] }; return x.items; }
+  if (hyNoGym()) return null;
   const d = programDay(); if (!d?.day) return null;
   const noAdd = noAddNow() || !!meetRow(), down = liftsDown(), p = activeProgram(), light = Object.values(SW.DB_OF).filter(id => SW.barTooHeavy(id, bodyWho(), unit())), key = JSON.stringify([meetRow() ? [meetRow().days, meetRow().eased, meetDone(meetRow())] : null, light, FIRST_LIFTS.startKey(S.sessions || [], S.prog?.override, S.profile, LIB, Date.now(), light.length > 0), SW.weightCounts(S.prog?.override?.deadlift, S.sessions || []) || (S.sessions || []).some(s => s.ex === 'deadlift' && !s.demo), noAdd, down, p.id, p.days, S.profile.playsSport || null, d.index, d.doneToday, S.program.block, (S.program.log || []).length, S.program.restartAt, personal.equipNow(S.profile), painNow(), condNow().active, S.profile.age, TG.isBeginner(S.profile), heavier.lowImpactOn(S.profile), avoidList(), S.todaySwap, S.trainLearn?.swaps, S.rescueOff, S.rescueOn, S.plan?.days, todayKey(), S.program.plan ? 1 : 0, S.timeCap, S.program.daysSince, (S.muscleFeel || []).length, S.program.blockStart, lightWeek()]);
   if (rawMemo.key === key) { personalNote = rawMemo.note; return rawMemo.items; }
   let items = personal.startItems(coreDay(d.day.items, d.index || 0), LIB, S.profile, S.program.block || 1);
-  const pd = personal.personalDay(items, LIB, { have: personal.equipNow(S.profile), pain: painNow(), avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile), must: [...condAvoid(), ...momOut()] });
+  const pd = personal.personalDay(items, LIB, { have: personal.equipNow(S.profile), pain: painNow(), avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile), covered: rehabCovered(), must: [...condAvoid(), ...momOut()] });
   items = firstHinge(pd.items);
   // How each muscle felt after recent workouts this month: ±1–2 sets on its first exercise (js/musclefeel.js).
   let vol = [];
@@ -1315,7 +1345,7 @@ function dayItemsRaw() {
   if (!noAdd && !d.doneToday && !d.swap && p.plan.length > 1) { // opt-in: applied only when S.rescueOn === todayKey()
     const b = personal.behind((S.program.log || []).slice(S.program.restartAt || 0), { perWeek: plannedDays(p), weekdays: (S.plan?.days || []).filter(d => d !== 6 || plannedDays(p) === p.days), since: S.program.daysSince || S.program.start });
     if (b) {
-      const ni = (d.index + 1) % p.plan.length, nextItems = personal.personalDay(p.plan[ni].items, LIB, { have: personal.equipNow(S.profile), pain: painNow(), avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile), must: [...condAvoid(), ...momOut()] }).items;
+      const ni = (d.index + 1) % p.plan.length, nextItems = personal.personalDay(p.plan[ni].items, LIB, { have: personal.equipNow(S.profile), pain: painNow(), avoid: avoidList(), impact: heavier.impactIds(LIB, S.profile), covered: rehabCovered(), must: [...condAvoid(), ...momOut()] }).items;
       const r = personal.rescue(items, firstHinge(nextItems), LIB, { maxMinutes: Math.max(80, capToday() || 0) });
       if (r.added.length && S.rescueOn === todayKey()) { items = r.items; rescue = { ...b, next: ni, nextName: p.plan[ni].name, added: r.added }; }
       else if (r.added.length) rescueOffer = { ...b, next: ni, nextName: p.plan[ni].name, added: r.added };
@@ -1347,7 +1377,8 @@ function readyFromCheck() {
   return a ? { ...personal.readiness(a), note: lvl === 'recover' ? 'Your morning check says recover. Today is lighter, as you chose: 10% less weight and one set fewer on the extras. A recovery session is also an option.' : 'Your morning check says go lighter: 5% off every lift and one set fewer on the extras. Main lifts keep all their sets.' } : null;
 }
 // Everything that changes today's load: how they feel, coming back from a break, Ramadan, how the last workouts felt.
-function todayAdjust(o = {}) {
+function todayAdjust(o = {}) { return once('adjust' + (o.own ? 'Own' : ''), () => todayAdjustNow(o)); }
+function todayAdjustNow(o) {
   const r = readyToday();
   // o.own: a weight the person set themselves. The comeback ramp is the app's own suggestion, so it doesn't override
   // their number; safety limits (how they feel, sore spot, urgent bloods, kit) still do (13 Dec 2026 review, T01).
@@ -1407,7 +1438,8 @@ function fitToday(items, cap) {
   if (JSON.stringify(Object.keys(next).sort()) !== JSON.stringify(Object.keys(S.runRamp || {}).sort()) || Object.entries(f.scaled).some(([id, x]) => x.given < x.full && S.runRamp?.[id]?.given !== x.given)) { S.runRamp = next; try { persist(); } catch {} }
   return { items: f.items, cut: f.cut, paired: f.paired, notes: f.notes };
 }
-const dayItems = (full = false) => { let raw = dayItemsRaw(); if (!raw) return null; raw = personal.readyItems(raw, todayAdjust(), LIB); const list = withCardio(bpUI.forToday(wlUI.forToday(TQ.withTechniques(fitToday(raw, capToday()).items, techToday())))); return full ? list : withRestCap(list); };
+const dayItems = (full = false) => once('day' + !!full, () => dayItemsNow(full));
+const dayItemsNow = full => { let raw = dayItemsRaw(); if (!raw) return null; raw = personal.readyItems(raw, todayAdjust(), LIB); const list = withCardio(bpUI.forToday(wlUI.forToday(TQ.withTechniques(fitToday(raw, capToday()).items, techToday())))); return full ? list : withRestCap(list); };
 // Set techniques for today (js/techniques.js), chosen for the whole week so its limits hold. Muscle-building plans only.
 function techToday() {
   if (hyGymOn() || !S.program) return {};
@@ -1511,9 +1543,10 @@ function withCardio(items) {
   if (!id || !LIB[id] || !items?.length || p?.athlete || /run|rehab/i.test(p?.id || '')) return items;
   const isCardio = id => { const x = LIB[id]; return !!x && (x.finisher || x.kind === 'run' || x.kind === 'cardio' || x.coach === 'timer' || x.coach === 'intervals' || /^(run|bike|walk$|hyrox|y(Walking|Jogging|Running|Bicycling|Elliptical|Recumbent|TrailRunning))/.test(id)); };
   if (items.some(it => isCardio(it[0]))) return items;
+  try { if (condNow().avoid([LIB[id]]).length || condNow().maxSets) return items; } catch (e) { console.warn('cardio limits', e); return items; } // added after the guard, so it reads the guard itself
   return [...items, [id, 1, `${LIB[id].hold / 60} min`, 0]];
 }
-const todayItems = () => { const items = dayItems(); return items ? items.map(it => [it[0], `${it[1]}×${it[2]}`]) : TODAY_DEFAULT; };
+const todayItems = () => { const items = dayItems(); return items ? items.map(it => [it[0], `${it[1]}×${it[2]}`]) : hyNoGym() ? [] : TODAY_DEFAULT; };
 // Hybrid members: Home follows the solved week (js/hybrid.js), so a rest day stays a rest day and a run day says run.
 let hyDaysMemo = { key: null, days: null };
 function hybridToday() {
@@ -1528,7 +1561,7 @@ function hybridToday() {
   const today = days.find(d => d.dow === HYB.toMon0(new Date().getDay())) || { items: [] };
   return { planDays: days.filter(d => d.items.some(x => x.fixed == null)).map(d => HYB.toSun0(d.dow)), today };
 }
-const todayName = () => { if (hyGymOn()) return `Hybrid athlete: ${hyGym.name}`; const h = hybridToday(); if (h) return h.today.items.some(x => x.kind === 'run') ? 'Today\'s run' : h.today.items.length ? h.today.items.find(x => x.kind === 'gym' && x.fixed == null && S.hybrid.run?.v2)?.title || 'Today\'s session' : 'Rest day'; const p = activeProgram(), d = programDay(); return p && d ? `${p.name}: ${d.day.name}` : 'Your workout'; };
+const todayName = () => { if (hyGymOn()) return `Hybrid athlete: ${hyGym.name}`; const h = hybridToday(); if (h) return h.today.items.some(x => x.kind === 'run') ? `Today's run: ${h.today.items.find(x => x.kind === 'run').title}` : h.today.items.length ? h.today.items.find(x => x.kind === 'gym' && x.fixed == null && S.hybrid.run?.v2)?.title || 'Today\'s session' : 'Rest day'; const p = activeProgram(), d = programDay(); return p && d ? `${p.name}: ${d.day.name}` : 'Your workout'; };
 const ICONS = {
   hipThrust: '<path d="M6 20h9l8-5 8 3M23 15l3 11M6 28h14"/><circle cx="23" cy="13" r="3.5"/>',
   squat: '<circle cx="18" cy="6" r="3.5"/><path d="M18 10l2 10-8 4 2 10M20 20l6 6-2 8"/>',
@@ -1758,7 +1791,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { hs
 setTimeout(() => { if ($('#today')?.classList.contains('on')) homeShown(); }, 0); // start-up on Home
 setInterval(() => { if (dayKey(Date.now()) !== hsDay) hsRefresh(); }, 60e3);
 
-function renderToday() {
+function renderToday(...a) { return drawing(() => drawToday(...a)); }
+function drawToday() {
   // One current context before anything on Home is drawn (owner's brief §4): never yesterday's step, never none.
   try { buildHomeCtx(readyLevelNow()); } catch (e) { console.warn('home context', e); }
   try { paintAlerts($('#baToday'), S, { where: 'today' }); } catch (e) { console.warn('blood alerts', e); }
@@ -2063,7 +2097,7 @@ $('#startGuided').onclick = () => startGuided();
 $('#formTestBtn').onclick = () => { $('#setup').hidden = true; gaitMode = 'run'; startLive({ mode: 'gait', source: 'camera' }); };
 // iPhone app: video uploads open the native picker (original file, real speed) and the "slowed down?" questions hide.
 if (routeUploads()) document.documentElement.classList.add('native-fast');
-$('#videoFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) startLive({ mode: 'form', source: 'file', file: f }); };
+$('#videoFile').onchange = e => { const fs = [...e.target.files], f = fs[0]; e.target.value = ''; if (LEARN.takeFiles(fs)) return; if (f) startLive({ mode: 'form', source: 'file', file: f }); };
 
 /* ---------- Live session (form check + gait capture) ---------- */
 let live = null, fb = null, engine = null, stream = null, recorder = null, chunks = [], facing = 'user', raf = 0;
@@ -2090,9 +2124,19 @@ const hud = new TrackHUD(), pro = new ProView();
 // Test runs open every folded section (like qk_demo, a switch only the test sets).
 try { heroScan(); } catch (e) { console.warn('hero', e); }
 try { if (localStorage.getItem('qk_unfold') === '1') { document.body.classList.add('unfold'); document.querySelectorAll('details.fold, #todayDetails').forEach(d => { d.open = true; }); } } catch {}
+// A wide uploaded video fills the box and follows the person (js/follow-view.js, 31 Dec 2026). Drawing only.
+let picView = null;
+function resetFollow() { picView = null; $('#viewport .media').style.transform = ''; }
+function followPic(px) {
+  if (!live || live.source !== 'camera' && live.source !== 'demo') try {
+    const v = $('#video'), b = $('#viewport'), f = followView(px, { W: v.videoWidth, H: v.videoHeight, vw: b.clientWidth, vh: b.clientHeight, prev: picView });
+    if (f || picView) { picView = f; $('#viewport .media').style.transform = f ? `translate(${f.x.toFixed(1)}px, ${f.y.toFixed(1)}px) scale(${f.z.toFixed(3)})` : ''; }
+  } catch {}
+}
+const picOpts = () => { const v = $('#overlay'), b = $('#viewport'); return { unit: 0.8 * screenUnit({ W: v.width, H: v.height, vw: b.clientWidth, vh: b.clientHeight, z: picView?.z || 1 }), panels: !(picView?.z > 1.05) }; };
 let chipT = 0;
 function hudFrame(ctx, px, s, t, seen) {
-  const mirror = $('#viewport').classList.contains('mirror');
+  const mirror = $('#viewport').classList.contains('mirror'); followPic(px);
   hud.draw(ctx, px, s, t, { mirror, seen });
   if (t - chipT > 500) {
     chipT = t; const el = $('#trackChip');
@@ -2119,6 +2163,8 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
   // 26 Dec 2026 (audit M01): filming a run or a sprint asks for running, so a "no running" limit stops it here too, whichever link opened it.
   if ((mode === 'sprint' || (mode === 'gait' && gaitMode === 'run')) && source === 'camera') { const stop = (mode === 'sprint' ? allOutStop : runStop)(runGuardCtx()); if (stop) { toast(stop); return; } }
   if (mode === 'form' && rehabExerciseGuard(exKey)) return; // 25 Dec 2026 (Injury & Recovery brief 05 B1): asked again at the start, not only when the screen was drawn
+  LEARN.clearNote(); LEARN.started(file);
+  if (OP.teaching() && source === 'camera') { toast('Marking videos takes uploads only. Go back to your data to film yourself.'); return; }
   if (source === 'file' || mode !== 'form') camWarm = null; // only a form check filmed from that row is the warm-up
   if ((mode === 'jump' || mode === 'land') && source === 'camera' && (noImpactNow() || lowNow())) { toast('This check has a jump or a landing in it, and impact is left out of your plan for now.'); return; } // audit M04
   // iPhone app, fast movement: film with the native camera in its fastest mode (slow-motion, set by the app), then read
@@ -2151,7 +2197,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
     auto, det: auto ? new ExerciseDetector() : null, buf: [], sets: [], lastRepT: 0 };
   const me = live; // End, a route change or a new session can replace or finish it while something below is awaited
   // Movement brief replay (anatomyViewer switch, off): the set's skeleton points, memory only (js/move-contract.js pushPose).
-  dropSetPose(); live.pose = ((mode === 'form' && !auto) || mode === 'rom') && moveFlag('anatomyViewer') ? newPoseBuffer() : null; // rom: rehab camera checks (romPoses)
+  dropTestVideo(); dropSetPose(); live.pose = ((mode === 'form' && !auto) || mode === 'rom') && moveFlag('anatomyViewer') ? newPoseBuffer() : null; // rom: rehab camera checks (romPoses)
   // The frame clock starts again for every recording. Before, a camera session left it at a large performance.now()
   // value, so every frame of the next uploaded video looked "old" and was skipped ("Recording is too short").
   lastTs = -1;
@@ -2174,7 +2220,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
   $('#viewport').classList.remove('calibrating');
   $('#readout').innerHTML = ''; $('#recBadge').hidden = true;
   const video = $('#video'), canvas = $('#overlay');
-  $('#viewport').classList.remove('mirror');
+  $('#viewport').classList.remove('mirror'); resetFollow();
   $('#status').textContent = source === 'demo' ? '' : 'Loading coach vision…';
 
   try {
@@ -2193,7 +2239,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
         // 30 Dec 2026: a 7 s set was over before the model had loaded (0 reps), and one 5-rep set counted 3, then 0.
         const slow = $(isCombineMode(mode) ? '#combSlow' : mode === 'rom' ? null : mode === 'sprint' ? '#sprintSlow' : '#gaitSlow');
         live.timeScale = uploadTimeScale(file, slow?.value, mode); // a real-speed file from the app's own camera or picker is never slowed
-        live.stepped = true;
+        live.stepped = true; live.file = file;
         video.playbackRate = 1;
       }
       else {
@@ -2227,7 +2273,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
         if (source === 'file' && !live.stepped) await video.play();
       }
     }
-    if (mode === 'form' && source !== 'file' && $('#recordChk').checked) startComposite(source === 'demo' || live.ar ? canvas : video);
+    if (mode === 'form' && source !== 'file' && !live.ttest && $('#recordChk').checked) startComposite(source === 'demo' || live.ar ? canvas : video);
     skelOpen(me);
   } catch (err) {
     console.warn(err);
@@ -2237,7 +2283,7 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
 
   if (auto) say('Camera coach. Step back so I can see your whole body, then start your exercise. I\'ll recognise it in a rep or two.', { id: 'auto_intro', priority: 'high' });
   else if (mode === 'form') say(setupLine(ex), { id: `setup_${exKey}`, priority: 'high' });
-  else if (source !== 'file') { say(TEST[mode].intro(), { id: mode + '_intro', priority: 'high' }); await countdown(3); }
+  else if (source !== 'file') { say(TEST[mode].intro(), { id: mode + '_intro', priority: 'high' }); if (!await setupWait(me)) return; await countdown(3); }
   if (live !== me || me.done) return; // ended during the intro or countdown
   live.t0 = performance.now();
   cancelAnimationFrame(raf);
@@ -2254,10 +2300,11 @@ async function stepFile(me) {
   if (!alive()) return;
   const slow = resolveSlow(me.timeScale, interval ? 1 / interval : null);
   me.timeScale = slow.timeScale; me.notes = slow.note ? [slow.note] : [];
-  const iv = interval || 1 / 30, plan = stepPlan(video.duration, iv, { maxFrames: form ? formMaxFrames(video.duration) : 1500 });
+  const iv = interval || 1 / 30, plan = stepPlan(video.duration, iv, { maxFrames: form ? formMaxFrames(video.duration) : 1500, steady: me.mode === 'gait', realFps: me.timeScale / iv });
   me.fileFps = interval ? Math.round(1 / interval) : null;
-  if (plan.every > 1) me.notes.push(`Long high-frame-rate video: every ${plan.every === 2 ? 'second' : plan.every === 3 ? 'third' : plan.every + 'th'} frame was read. Trim it to the movement for full precision.`);
-  let misses = 0, lastMt = null;
+  if (plan.middle) me.notes.push(`Long video: the middle ${Math.round(plan.middle / me.timeScale)} seconds were read.`);
+  else if (plan.every > 1) me.notes.push(`Long high-frame-rate video: every ${plan.every === 2 ? 'second' : plan.every === 3 ? 'third' : plan.every + 'th'} frame was read. Trim it to the movement for full precision.`);
+  let misses = 0, lastMt = null; const stamp = clipStamps(); // the clip's own time, not the reading time
   for (let i = 0; i < plan.times.length; i++) {
     if (!alive()) return;
     const sk = await seekFrame(video, plan.times[i]);
@@ -2269,9 +2316,10 @@ async function stepFile(me) {
     if (lastMt != null && Math.abs(mt - lastMt) < 1e-6) continue; // the same frame again
     lastMt = mt;
     if (canvas.width !== video.videoWidth) { canvas.width = video.videoWidth; canvas.height = video.videoHeight; }
-    const px = readPose(video, canvas, ctx), t = mt * 1000 / me.timeScale;
+    const t = mt * 1000 / me.timeScale, px = readPose(video, canvas, ctx, stamp(t));
     skelLines = null; skelDo(s => (px ? s.push(px, t, { w: canvas.width, h: canvas.height }) : s.clear()));
     if (px) { try { live.times.push(t); form ? formFrame(px, ctx, t) : testFrame(px, ctx, t); } catch (e) { live.ferrs = (live.ferrs || 0) + 1; if (live.ferrs <= 3) console.error('[cam] frame step failed:', e?.message || e); } }
+    else if (form) { engine?.gap?.(t); live.sight = formSight(live.sight, false); }
     if (!alive()) return;
     $('#gProg').style.width = Math.round((i + 1) / plan.times.length * 100) + '%';
     if (i % 5 === 0) { $('#status').textContent = `Reading your video · ${Math.round((i + 1) / plan.times.length * 100)}%`; await new Promise(r => requestAnimationFrame(() => r())); }
@@ -2282,17 +2330,58 @@ async function stepFile(me) {
 }
 
 /** Run the pose model on the frame the video shows now. Returns landmarks in pixels, or null. */
-function readPose(video, canvas, ctx) {
+function readPose(video, canvas, ctx, at = null) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   // A throw here used to end the loop for good, so the camera looked frozen. Count it and keep going.
   let res = null, px = null;
-  try { res = live.lm.detectForVideo(video, performance.now()); }
+  try { res = live.lm.detectForVideo(video, at ?? poseStamp()); }
   catch (e) { live.errs = (live.errs || 0) + 1; if (live.errs <= 3) console.error('[cam] pose detection failed:', e?.message || e); if (live.errs === 60) $('#status').textContent = 'The camera tracker stopped working. Close the camera and open it again.'; }
   const raw = res?.landmarks?.[0];
   if (raw) { px = toPx(raw, canvas.width, canvas.height); px.world = res.worldLandmarks?.[0]; live.seen = (live.seen || 0) + 1; }
-  else if (res && ++live.lost === 45) say('I can\'t see you. Step back so your whole body is in the frame.', { id: 'not_visible', priority: 'high' });
+  else if (res && ++live.lost === 45) live.source === 'file' ? say('I can\'t see anyone clearly in this video. Film closer, with the whole body in view.', { id: 'not_visible_file', priority: 'high' }) : say('I can\'t see you. Step back so your whole body is in the frame.', { id: 'not_visible', priority: 'high' });
   live.camN = (live.camN || 0) + 1;
   return px;
+}
+
+// Before a camera test (js/cam-setup.js, 31 Dec 2026): one short line at a time until the picture is right. If it stays
+// stuck, "Start anyway" appears; that result is a guide only. Resolves false when the test was closed meanwhile.
+function setupWait(me) {
+  const alive = () => live === me && !me.done, cfg = TEST[me.mode];
+  if (!CS.wantsSetup(me.mode, { source: me.source, moving: isCombineMode(me.mode) && combineMoving(me.mode) })) return Promise.resolve(alive());
+  const gate = new CS.SetupGate(), video = $('#video'), canvas = $('#overlay'), ctx = canvas.getContext('2d');
+  const stands = me.mode === 'rom' ? CS.STANDS.has(cfg.romId) : me.mode !== 'c_nordic';
+  let prev = null, room = {}, roomAt = 0, said = null; me.setupAt = performance.now();
+  return new Promise(res => {
+    const end = ok => { me.setupGo = null; liveNote(''); me.lost = 0; if (ok) say('Good. Hold still.', { id: 'setup_ok', priority: 'high' }); res(ok); };
+    me.setupGo = () => { me.setupSkipped = true; end(true); };
+    const step = now => {
+      if (!me.setupGo) return;
+      if (!alive()) return end(false);
+      let px = null, read = false;
+      if (me.ar) {
+        const f = me.ar.take(); if (f) { arCanvas(canvas); ctx.clearRect(0, 0, canvas.width, canvas.height); px = AR.toLandmarks(f, canvas.width, canvas.height); read = true; }
+        const why = me.ar.fallbackReason(now); if (why) arFallback(why);
+      } else if (me.lm && video.readyState >= 2 && video.videoWidth) {
+        if (canvas.width !== video.videoWidth) { canvas.width = video.videoWidth; canvas.height = video.videoHeight; }
+        px = readPose(video, canvas, ctx); me.lost = 0; read = true;
+        if (now - roomAt > 300) { roomAt = now; const d = smallFrame(video), c = d && CS.cells(d); room = c ? { light: frameLight(d)?.issue || null, behind: CS.lightBehind(c, 32), moved: CS.phoneMoved(prev, c, 32) } : {}; prev = c; }
+      }
+      // Nothing read for a while (nobody found, a slow model, or a camera that failed): the check goes on, so the way past appears.
+      if (!read && now - me.setupAt > (me.ar ? 400 : 2500)) read = true;
+      if (read) {
+        me.setupAt = now;
+        skelLines = null; skelDo(k => (px ? k.push(px, now, { w: canvas.width, h: canvas.height }) : k.clear())); // the skeleton shows that the app has found them
+        if (px) drawPose(ctx, px, { color: col('accent') });
+        const joints = px ? gateJoints(me.mode, cfg, [{ px }]) : undefined, near = px && me.mode === 'rom' && cfg.view === 'side' && cfg.side && !ROM_TESTS[cfg.romId]?.midline ? seenSide(cfg.romId, [{ px }]) : null;
+        const g = gate.push(CS.setupIssue({ px, w: canvas.width, h: canvas.height, view: cfg.view, seenView: px ? (cfg.viewOf || viewOf)(px) : null, ...(joints ? { joints } : {}), standing: stands, wrongSide: near && near !== (cfg.side === 'R' ? 'right' : 'left'), ...room }), now);
+        if (g.ready) return end(true);
+        liveNote(g.say, 'setup', g.stuck ? 'Start anyway' : '');
+        if (g.issue && g.issue !== said) { said = g.issue; say(g.say, { id: 'setup_' + g.issue, priority: 'high' }); }
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
 }
 
 function countdown(n) {
@@ -2455,7 +2544,7 @@ function formFrame(px, ctx, t) {
   for (const k of ['knee', 'hip', 'elbow', 'torsoLean', 'heelLift', 'shY', 'hipY', 'spineBend', 'leanBack', 'shoulder']) if (raw[k] != null) m[k] = smooth.push(k, raw[k], t);
   // Per-joint gate: if a joint this exercise is judged on is hidden or blurry, count the rep but don't judge it.
   const vis = jointVisibility(px, ex.primary, engine.view);
-  m.unsure = vis < VIS_MIN; live.visSum = (live.visSum || 0) + vis; live.visN = (live.visN || 0) + 1;
+  m.unsure = vis < VIS_MIN; live.sight = formSight(live.sight, raw.s.conf >= 0.55 && !m.unsure); live.visSum = (live.visSum || 0) + vis; live.visN = (live.visN || 0) + 1;
   // Setup check once, a second into the set: view, whole body in frame, distance, frame rate.
   if (!quiet && !live.setupDone && ++live.setupFrames >= 30) {
     live.setupDone = true;
@@ -2626,7 +2715,7 @@ function formFrame(px, ctx, t) {
   fx.draw(ctx, px, s, t, { mirror: $('#viewport').classList.contains('mirror') });
   hudFrame(ctx, px, s, t, true);
   // Pro view (camera screen toggle): live angles, paths, telemetry strip, 3D skeleton and bar speed (js/prolab.js).
-  if (S.prefs?.proView !== false && !quiet) pro.draw(ctx, px, t, { value: m[ex.primary], downT: engine.downT, upT: engine.upT, name: ex.primary, body: !!skel?.active, mirror: $('#viewport').classList.contains('mirror') });
+  if (S.prefs?.proView !== false && !quiet) pro.draw(ctx, px, t, { value: m[ex.primary], downT: engine.downT, upT: engine.upT, name: ex.primary, body: !!skel?.active, ...picOpts(), mirror: $('#viewport').classList.contains('mirror') });
   const keys = ex.primary === 'elbow' ? ['elbow', 'hip'] : ['hip', 'knee'];
   $('#readout').innerHTML = keys.map(k => `<span>${k} ${fmtA(m[k])}</span>`).join('') + (live.lastV ? `<span>${live.lastV.mcv.toFixed(2)} m/s</span>` : '') + `<span class="muted">${engine.view} view</span>` + (live.P ? '<span class="fit">fit to your body</span>' : '');
 }
@@ -2691,7 +2780,7 @@ function autoFrame(px, ctx, t) {
 function adoptExercise(res, t, replay) {
   exKey = res.id; live.detected = res; live.lastRepT = t;
   live.pose = moveFlag('anatomyViewer') ? autoPoseBuffer(res, replay ? live.buf : []) : null; // one replay per exercise, only when sure of it
-  engine = null; fb = null; smooth.reset(); motion.reset(); fx.reset(); hud.streak = 0;
+  engine = null; fb = null; smooth.reset(); motion.reset(); fx.reset(); hud.streak = 0; if (live) live.sight = null;
   live.held = 0; live.goodHeld = 0; live.lastT = null; live.lastSec = null; live.wrong = 0;
   const ex = curEx();
   skelDo(s => s.exercise(LIB[exKey]?.muscles, emphasisFor(ex.primary)));
@@ -2731,9 +2820,13 @@ $('#camCoach').onclick = startAuto; $('#camCoach2').onclick = startAuto;
 let flashT;
 function flash(kind) { const v = $('#viewport'); v.classList.remove('flash-good', 'flash-bad'); void v.offsetWidth; v.classList.add('flash-' + kind); clearTimeout(flashT); flashT = setTimeout(() => v.classList.remove('flash-' + kind), 450); }
 
+/** Offer the camera's answer for correction (js/clip-mark-ui.js). Never lets a problem there touch the result itself. */
+let lastRomLive = null;
+function learnNote(kind, answers, from) { if (from?.setupSkipped || from?.sets?.length) return; /* several exercises in one recording: the marks would sit on the wrong frames */ /* 31 Dec 2026: started without the set-up check: the page says it is not saved, so it is not offered here either */ try { LEARN.note({ kind, answers, session: recorder2.toJSON(), exercise: kind === 'form' ? exKey : null, file: from?.file || null, source: from?.source || 'camera' }); } catch (e) { console.warn('learn', e); } }
 function endSet() {
   if (!live) return;
   if (live.mode === 'guided') return endGuided();
+  if (live.ttest) return endTrackerTest();
   if (live.auto && !exKey) {
     stopLive(); $('#live').hidden = true; keepAwake(false); live = null;
     return toast('No exercise recognised. Next time stand side-on, whole body in view, and do a slow full rep.');
@@ -2764,6 +2857,7 @@ function endSet() {
   $('#sumEyebrow').textContent = `${ex.name} · set ${setsToday(exKey) + 1}`;
   $('#scoreRing').hidden = false;
   $('#sReps').textContent = hold ? `${reps} s` : reps; $('#sClean').textContent = hold ? `${good} s in good position` : cleanLabel(tl);
+  const sightNote = !hold ? sightLine(live?.sight) : '';
   $('#sCompare').textContent = !reps ? 'No reps counted. Check the camera angle in the setup tips.' : formHidden ? `${assessedLine(tl.judged, tl.reps)}. ${HIDDEN_FORM_LINE}` : prevScore == null ? 'First set logged. Next time you\'ll see your progress here.' : score > prevScore ? `Up from ${prevScore}% last time.` : `Last time: ${prevScore}%.`;
   // The set's skeleton replay (anatomyViewer, off). The frames stay in memory and are dropped when the summary closes.
   // Joint inspection in the replay: the main joint's range over the judged reps, as the rep counter measured it.
@@ -2780,6 +2874,7 @@ function endSet() {
   // Movement brief (15 Dec 2026), behind the setReview switch (ships off; moveFlag reads a per-device owner override): one short line, e.g. "10 reps completed. I could
   // check 8. Your last two were shallower." Range here is the rep engine's own range per rep (bigger = deeper).
   if (moveFlag('setReview') && !hold && reps) $('#sCompare').textContent = setReview({ completed: tl.reps, reps: repRows, deeperIsLower: false }).text;
+  if (sightNote) $('#sCompare').textContent = `${sightNote} ${reps ? $('#sCompare').textContent : ''}`.trim();
   // After the set review (18 Dec 2026 fix): the review replaced this line and dropped what else this session saved.
   if (live?.sets?.length) $('#sCompare').textContent += ` Also saved this session: ${live.sets.join(', ')} reps.`;
   const L = 2 * Math.PI * 50;
@@ -2804,6 +2899,7 @@ function endSet() {
   renderVBT(ex, reps);
   renderSetReward({ reps, good, hold, demo: live?.source === 'demo' });
   recorder2.finish({ reps, good, faults: tally });
+  learnNote('form', LRN.fromSet({ exercise: exKey, name: ex.name, reps, hold: !!hold, faults: faults.map(f => ({ id: f.rule.id, label: WRONG[f.rule.id] || f.rule.id })) }), live);
   const rest = restSeconds(ex.patternKey, vl); restLeft = rest; restTotal = rest; drawRest();
   $('#restWhy').textContent = vl >= .3 ? 'Longer, because you went close to failure' : 'Recovery for the next set';
   $('#restCard').hidden = !reps;
@@ -2917,15 +3013,37 @@ function stopLive() {
    supported iPhone (rear camera); everything else, and any phone without it, keeps the standard tracker. If ARKit loses
    the body for more than a second, fails, or the phone gets hot, the set carries on with the standard tracker. */
 let facingChosen = false; // the person tapped Flip camera: their choice of camera wins over the 3D default
+// Tracker test (Settings → App health; js/trackertest.js, 31 Dec 2026): both trackers read one set, a person gives the reference.
+let ttCfg = null, ttUi = null;
+const TT_PICS = 2000; // about 80 seconds; more would fill the phone's memory
+const ttH = { $, esc, openSheet: h => openSheet(h), closeSheet: () => closeSheet(), toast: m => toast(m),
+  start: cfg => { const was = exKey; exKey = cfg.ex; ttCfg = { ...cfg, was }; startLive({ mode: 'form', source: 'camera' }).finally(() => { ttCfg = null; if (!live) exKey = was; }); } };
+$('#trackTest').onclick = async () => { ttUi ||= await import('./trackertest-ui.js'); ttUi.open(ttH); };
+async function endTrackerTest() {
+  const me = live, cmp = me.cmp, q = me.cmpQ; me.cmp = null; me.cmpQ = [];
+  stopLive(); $('#live').hidden = true; keepAwake(false); live = null; engine = null; liveNote(''); exKey = me.ttest.was;
+  openSheet('<div><span class="eyebrow">Tracker test</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Reading your set…</h2></div>');
+  try {
+    const lm = cmp && q.length ? me.cmpLm || await getVideoLandmarker(me.model) : null, tick = poseStamp();
+    for (const im of q.splice(0)) { // each picture is dropped as soon as it is read
+      if (live) return; // a new set was started meanwhile
+      const img = new Image(); img.src = 'data:image/jpeg;base64,' + im.data; await img.decode();
+      const raw = lm.detectForVideo(img, Math.max(poseStamp(), tick))?.landmarks?.[0];
+      if (raw) cmp.pushStd(im.t, toPx(raw, im.w, im.h));
+    }
+  } catch (e) { console.warn('[tracker test]', e?.message || e); }
+  ttUi.finish(ttH, me.ttest, cmp); // nothing is added to the training log
+}
 async function arBegin(mode, ex) {
   const me = live, support = await AR.arSupport();
   const pick = AR.pickTracker({ mode, ex: ex ? { ...ex, id: exKey } : null, romId: mode === 'rom' ? TEST.rom?.romId : null, source: 'camera',
     facing: facingChosen ? facing : 'environment', support, prefs: S.prefs });
+  me.ttest = ttCfg; ttCfg = null; me.cmpQ = []; if (me.ttest) $('#flipCam').hidden = true; // one test only; the front camera has no 3D tracker
   me.tracker = pick; recorder2.meta.tracker = pick.tracker; recorder2.meta.trackerWhy = pick.reason;
   if (pick.tracker !== 'arkit') return false;
-  const ar = new AR.ArSession(), cmp = AR.compareOn();
+  const ar = new AR.ArSession(), cmp = AR.compareOn() || !!me.ttest;
   document.documentElement.classList.add('ar-live'); $('#video').hidden = true;
-  try { await ar.start(AR.rectOf($('#viewport')), { rate: mode === 'form' ? 30 : 60, images: cmp }); }
+  try { await ar.start(AR.rectOf($('#viewport')), { rate: mode === 'form' ? 30 : 60, images: cmp, imageRate: me.ttest ? 24 : null }); }
   catch (e) {
     console.warn('[arlive] start failed', e?.message || e); await ar.stop();
     document.documentElement.classList.remove('ar-live'); $('#video').hidden = false;
@@ -2934,7 +3052,7 @@ async function arBegin(mode, ex) {
   if (live !== me || me.done) { await ar.stop(); document.documentElement.classList.remove('ar-live'); return true; }
   facing = 'environment'; me.ar = ar; me.lidar = !!support.lidar; $('#calBtn').hidden = true; // plate calibration needs the video picture
   if (cmp) { // testing: the standard tracker runs on small copies of the same camera picture
-    me.cmp = new AR.CompareLog({ mode, exercise: exKey || null });
+    me.cmp = new AR.CompareLog({ mode, exercise: exKey || null }, me.ttest ? ttUi.counters(me.ttest) : null);
     me.model = me.mode === 'form' ? liveModelName() : 'full';
     getVideoLandmarker(me.model).then(lm => { me.cmpLm = lm; }).catch(() => {});
     ar.onImage = im => arCompareImage(me, im);
@@ -2957,11 +3075,13 @@ function arExtras(px, f, t) {
   me.cmp?.pushAr(t, px);
 }
 async function arCompareImage(me, im) {
+  // Tracker test: every picture is kept in memory for the length of the set and read afterwards, so none is dropped.
+  if (me.ttest) { if (live === me && !me.done && me.cmpQ.length < TT_PICS) me.cmpQ.push({ ...im, t: im.t + (me.ar?.off ?? 0) }); return; }
   if (live !== me || me.done || !me.cmpLm || me.cmpBusy || !me.ar) return;
   me.cmpBusy = true;
   try {
     const img = new Image(); img.src = 'data:image/jpeg;base64,' + im.data; await img.decode();
-    me.cmpTs = Math.max((me.cmpTs || 0) + 1, Math.round(performance.now()));
+    me.cmpTs = poseStamp();
     const raw = me.cmpLm.detectForVideo(img, me.cmpTs)?.landmarks?.[0];
     if (raw && me.cmp) me.cmp.pushStd(im.t + (me.ar?.off ?? 0), toPx(raw, im.w, im.h));
   } catch (e) { console.warn('[arlive] compare', e?.message || e); }
@@ -2969,7 +3089,7 @@ async function arCompareImage(me, im) {
 }
 function arEnd(me) {
   if (!me) return;
-  if (me.cmp) { AR.saveCompare(me.cmp); me.cmp = null; }
+  if (me.cmp && !me.ttest) { AR.saveCompare(me.cmp); me.cmp = null; } // a tracker test keeps its own numbers (js/trackertest.js)
   if (me.ar) { const ar = me.ar; me.ar = null; recorder2.meta.thermal = ar.thermalLog; ar.stop(); }
   document.documentElement.classList.remove('ar-live');
 }
@@ -3002,8 +3122,15 @@ $('#readout').hidden = !showAngles();
 $('#anglesBtn').onclick = () => { const on = !showAngles(); try { localStorage.setItem('qk_angles', on ? '1' : '0'); } catch {} $('#readout').hidden = !on; $('#anglesBtn').textContent = on ? 'Hide angles' : 'Angles'; };
 $('#anglesBtn').textContent = showAngles() ? 'Hide angles' : 'Angles';
 // "Count from here": the lifter really did move; the place they are in now becomes the spot for the rest of the set.
-$('#liveNoteBtn').onclick = () => { engine?.rehome?.(); liveNote(''); };
-$('#endLive').onclick = () => { if (!live) return; ['gait', 'jump', 'sls', 'rom', 'land', 'bowl', 'bodymap', ...COMBINE_MODES].includes(live.mode) ? finishTest() : endSet(); };
+$('#liveNoteBtn').onclick = () => { if (live?.setupGo) return live.setupGo(); engine?.rehome?.(); liveNote(''); };
+// Stop during the set-up check: nothing was recorded. A range or walking test still ends the usual way, with "No result yet" and,
+// in rehab, "Was it the camera, or the movement?" (they may have stopped because it hurt). The body map and the Combine just close.
+function cancelSetup() {
+  const mode = live.mode; live.setupGo = null; live.frames = [];
+  if (mode !== 'bodymap' && !isCombineMode(mode)) return finishTest();
+  stopLive(); $('#live').hidden = true; keepAwake(false); live = null; liveNote('');
+}
+$('#endLive').onclick = () => { if (!live) return; if (live.setupGo) return cancelSetup(); ['gait', 'jump', 'sls', 'rom', 'land', 'bowl', 'bodymap', ...COMBINE_MODES].includes(live.mode) ? finishTest() : endSet(); };
 // Switching cameras: let go of the old one fully before opening the other (an iPhone can return a black picture otherwise).
 $('#flipCam').onclick = () => { const m = live?.mode || 'form'; live && (live.done = true); facingChosen = true; facing = facing === 'user' ? 'environment' : 'user'; stopLive(); live = null; const v = $('#video'); v.srcObject = null; setTimeout(() => startLive({ mode: m, source: 'camera' }), 400); };
 // A form check started from today's workout returns to that workout, not Home.
@@ -3234,7 +3361,7 @@ $$('[data-test]').forEach(b => b.onclick = () => {
   $$('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== testMode);
   $('#testLiveLbl').textContent = TEST[testMode].label;
   $('#gaitDemo').hidden = !DEMO || testMode !== 'gait';
-  $('#gaitResult').hidden = true; renderTestHistory();
+  $('#gaitResult').hidden = true; dropTestVideo(); renderTestHistory();
 });
 /* ---------- Map my body ---------- */
 $('#bodyMapTile').onclick = () => S.profile.body?.ok ? showBodyMap(S.profile.body) : showBodyMapIntro();
@@ -3361,13 +3488,14 @@ $('#gaitFile').onchange = e => { const f = e.target.files[0]; e.target.value = '
 const footTrails = { L: new MotionTracker(40), R: new MotionTracker(40) };
 
 function testFrame(px, ctx, t) {
+  followPic(px);
   live.frames.push({ t, px }); recorder2.push(t, px);
   if (live.pose && !live.replaying) pushPose(live.pose, px, t); // rehab camera checks: kept for the 3D view, memory only
   if (live.mode === 'gait') { footTrails.L.push(px[31], 1); footTrails.R.push(px[32], 1); footTrails.L.draw(ctx); footTrails.R.draw(ctx); }
   drawPose(ctx, px, { color: col('accent') });
   if (live.mode === 'rom') skelDo(s => s.trace(ctx));
   // Pro view on the lab and test screens too (QK, 2026-11-30: "I entered Pro but it's still the same").
-  if (S.prefs?.proView !== false) try { const sd = bestSide(px); pro.draw(ctx, px, t, { value: angle(sd.hip, sd.kn, sd.an), name: 'knee', body: !!skel?.active, test: true, mirror: $('#viewport').classList.contains('mirror') }); } catch {} // a drawing slip never stops the test
+  if (S.prefs?.proView !== false) try { const sd = bestSide(px); pro.draw(ctx, px, t, { value: angle(sd.hip, sd.kn, sd.an), name: 'knee', body: !!skel?.active, test: true, ...picOpts(), mirror: $('#viewport').classList.contains('mirror') }); } catch {} // a drawing slip never stops the test
   if (live.gates.length) { ctx.save(); ctx.strokeStyle = col('warn'); ctx.lineWidth = 3; ctx.setLineDash([10, 8]); for (const x of live.gates) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ctx.canvas.height); ctx.stroke(); } ctx.restore(); }
   const cfg = TEST[live.mode], el = (t - (live.source === 'file' ? 0 : live.t0)) / 1000;
   if (live.mode === 'bodymap' && live.source !== 'file') {
@@ -3413,18 +3541,32 @@ function gateJoints(mode, cfg, frames) {
   if (isCombineMode(mode) && cfg.view === 'side') return nearSideJoints(frames, [23, 25, 27]);
   return undefined; // front-on tests (knee test, landing): both sides
 }
+// The uploaded clip with its skeleton, under the result (js/test-replay.js). In memory only; gone when the next test starts.
+let testVideo = null;
+function dropTestVideo() { const v = testVideo; testVideo = null; try { v?.destroy(); } catch (e) { console.warn('test video', e); } document.getElementById('testVideo')?.remove(); }
+async function showTestVideo(mode, me, size) {
+  dropTestVideo(); const box = $(isCombineMode(mode) ? '#combineResult' : '#gaitResult'); if (!box || box.hidden || !size.w) return;
+  try {
+    const m = await import('./test-replay.js'); if (live || box.hidden) return; dropTestVideo();
+    const host = document.createElement('div'); host.id = 'testVideo'; box.after(host);
+    testVideo = m.mountTestReplay(host, { file: me.file, frames: me.frames, size, scale: me.timeScale || 1, path: ['gait', 'sprint'].includes(mode) ? 'running' : 'sport', drawLines: (g, px) => drawPose(g, px, { color: col('accent') }) });
+  } catch (e) { console.warn('test video', e?.message || e); }
+}
 function finishTest() {
   if (!live) return;
-  const { frames, mode, source } = live, demo = source === 'demo', live0 = live;
+  const { frames, mode, source } = live, live0 = live; let demo = source === 'demo';
   const w = $('#overlay').width, h = $('#overlay').height;
   stopLive(); $('#live').hidden = true; live = null;
   footTrails.L.reset(); footTrails.R.reset();
+  if (live0.file && !['rom', 'bodymap'].includes(mode) && frames.length > 5) setTimeout(() => showTestVideo(mode, live0, { w, h }), 0); // after the result is on the page
   const cfg = TEST[mode];
   // Quality gate first: a bad recording gives a bad answer, so say what to fix instead.
   const q = demo ? { ok: true, score: 100, issues: [], notes: [], fps: 30 } : assessQuality(frames, { w, h, minFps: cfg.minFps, view: cfg.view, viewOf: cfg.viewOf || viewOf, joints: gateJoints(mode, cfg, frames) });
   q.notes = [...(live0.notes || []), ...(q.notes || [])]; // e.g. "this video already plays at real speed"
   if (live0.fileFps) q.fileFps = live0.fileFps;
-  if (mode === 'rom') { recorder2.finish({ mode, quality: q }); const rp = trimLeadGap(live0.pose?.frames); return finishRom(frames, q, rp.length >= 2 ? rp : null); }
+  if (live0.setupSkipped) { q.uncapped = { ...q }; q.confidence = CS.levelCap(q.confidence, true); q.score = Math.min(q.score, 79); q.notes = [...q.notes, 'You started without the set-up check, so this is a guide. It is not saved.']; if (mode !== 'rom') demo = true; } // like the demo: shown, never stored, never in a plan or in readiness (rom: finishRom) // 79: under the 80 that counts as good (js/measure-quality.js levelOf)
+  if (live0.tracker?.tracker === 'arkit') q.tracker = 'arkit'; // which tracker read it, kept with the result
+  if (mode === 'rom') { lastRomLive = live0; recorder2.finish({ mode, quality: q }); const rp = trimLeadGap(live0.pose?.frames); return finishRom(frames, q, rp.length >= 2 ? rp : null); }
   if (mode === 'bodymap') { recorder2.finish({ mode, quality: q }); return finishBodyMap(frames, demo, live0.bmStop || (live0.bmStep && live0.bmStep.i < live0.bmStep.n - 1 ? 'button' : null)); }
   if (mode === 'sprint') { // the runner crosses the frame, so only the frame-rate warning applies
     recorder2.finish({ mode, quality: q }); tab('gait'); const box = $('#gaitResult'); box.hidden = false; box.innerHTML = '<p class="muted small">Reading your sprint…</p>';
@@ -3440,6 +3582,7 @@ function finishTest() {
     const out = !moving && q.score < floorQ ? { ok: false, say: 'The recording quality was too low. ' + (q.issues[0] || ''), html: `${qualityHTML(q)}<div class="card"><b>No result yet</b></div>` }
       : finishCombineTrial(mode, frames, moving ? { issues: q.issues.filter(i => /frames a second/i.test(i)), notes: q.notes } : q, { side: live0.opts?.side, gates: live0.gates, heightM: (S.profile.heightCm || 0) / 100 || null, source });
     if (!moving && q.score < floorQ) logCombineRefusal(mode, out.say, q.score); // the trial log keeps failed attempts apart (js/trials.js)
+    learnNote(mode, LRN.fromTest(mode, out), live0);
     tab('combine');
     const box = $('#combineResult'); box.hidden = false; box.innerHTML = out.html; box.scrollIntoView({ behavior: 'smooth', block: 'start' });
     say(out.say, { id: 'comb_done_' + Date.now(), priority: 'high' });
@@ -3451,11 +3594,15 @@ function finishTest() {
   const r = mode === 'gait' ? analyseGait(frames, { mode: gaitMode, speed: tmKmh > 0 ? tmKmh / 3.6 : null }) : mode === 'jump' ? analyseJumps(frames, { mPerPx, heightM: (S.profile.heightCm || 0) / 100 || null, clockChecked: source !== 'file' })
     : mode === 'land' ? analyseLanding(frames) : mode === 'bowl' ? analyseBowling(frames, { arm: $('#bowlArm').value, view: $('#bowlView').value }) : analyseSingleLegSquat(frames);
   recorder2.finish({ mode, quality: q, result: summarise(mode, r) });
+  if (live0.setupSkipped && r?.quality) r.quality = CS.levelCap(r.quality, true);
+  const byAr = q.tracker ? { tracker: q.tracker } : {};
+  learnNote(mode, LRN.fromTest(mode, q.score < 40 ? { ok: false } : r), live0);
   const box = $('#gaitResult'); box.hidden = false;
   const pn = practiceNote(r?.quality); // fair or poor camera view: practice feedback, never a plan change
   const qHTML = qualityHTML(q) + (pn ? `<p class="muted small" id="practiceNote" style="margin:6px 0">${esc(pn)}</p>` : '');
   // The one thing to change comes first and alone; the camera detail is one tap away (user test, 30 Dec 2026: eight sentences to learn "turn side-on").
   const fail = msg => { box.innerHTML = `<div class="card"><b>No result yet</b><p style="margin:6px 0 0">${esc(msg)}</p></div><details class="fold small"><summary>More detail</summary>${qHTML}</details>`; say(msg, { id: 'test_fail_' + Date.now(), priority: 'high' }); tab('gait'); box.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  if (!frames.length && source === 'camera') return fail('The camera did not start. Allow the camera for this app, then try again.');
   if (q.score < 40) return fail(q.issues[0] || 'The recording quality was too low to give a reading.');
   if (mode === 'gait') {
     if (!r.ok) return fail(r.reason);
@@ -3476,13 +3623,13 @@ function finishTest() {
     // 23 Dec 2026: the record keeps the best (cm) and adds the average of this test's jumps (avgCm, n). Readiness reads the average.
     const ta = testAverage(r.jumps) || { avgCm: r.best.heightCm, bestCm: r.best.heightCm, n: 1 };
     if (!demo) { addJump(S, { cm: r.best.heightCm, avgCm: ta.avgCm, n: ta.n, fps: r.fps, quality: q.score, source: 'test' }); mergeJumps(S); persist(); }
-    const ready = jumpDayReadiness(S.jumps, Date.now(), demo ? ta : null); r.avg = ta; // one jump list, the Combine's too (js/jumps.js)
+    const ready = q.uncapped ? null : jumpDayReadiness(S.jumps, Date.now(), demo ? ta : null); r.avg = ta; // one jump list, the Combine's too (js/jumps.js)
     box.innerHTML = qualityHTML(q) + jumpHTML(r, ready) + sigBlock('jump', { height: r.best.heightCm }, demo);
     say(`${ta.n > 1 ? `Average of ${ta.n} jumps` : 'Your jump'}: ${Math.round(ta.avgCm)} centimetres.${ready ? ready.status === 'ready' ? ' You\'re ready to train hard today.' : ` That's ${Math.abs(ready.pct)} percent below your usual, so keep today lighter.` : ''}`, { id: 'jump_done_' + Date.now(), priority: 'high' });
   } else if (mode === 'land' || mode === 'bowl') {
     if (!r.ok) return fail(r.issues[0]);
     const key = mode === 'land' ? 'landings' : 'bowls';
-    if (!demo) { (S[key] ||= []).push(mode === 'land' ? { at: Date.now(), L: r.L, R: r.R, asym: r.asym, n: r.landings, ...(r.quality?.level ? { level: r.quality.level } : {}) } : { at: Date.now(), view: r.view, frontLeg: r.frontLeg, kneeFfc: r.kneeFfc, kneeRelease: r.kneeRelease, sideBend: r.sideBend, fps: r.fps }); persist(); }
+    if (!demo) { (S[key] ||= []).push(mode === 'land' ? { at: Date.now(), L: r.L, R: r.R, asym: r.asym, n: r.landings, ...byAr, ...(r.quality?.level ? { level: r.quality.level } : {}) } : { at: Date.now(), view: r.view, frontLeg: r.frontLeg, kneeFfc: r.kneeFfc, kneeRelease: r.kneeRelease, sideBend: r.sideBend, fps: r.fps }); persist(); }
     box.innerHTML = qHTML + bioHTML(mode, r) + (mode === 'bowl' ? sigBlock('bowl', { kneeFFC: r.kneeFfc, kneeRelease: r.kneeRelease, trunkSide: r.sideBend }, demo) : sigBlock('land', { kneeIn: Math.max(Math.abs(r.L ?? NaN), Math.abs(r.R ?? NaN)), asymmetry: r.asym }, demo));
     if (!demo && mode === 'land') checkToPlan('landing', box, r.findings.some(f => !f.ok) && r.landings < 2 ? 'Film two or more landings and this check can add exercises to your plan.' : '');
     const issue = r.findings.find(f => !f.ok);
@@ -3490,7 +3637,7 @@ function finishTest() {
   } else {
     if (!r.ok) return fail(r.issues[0] || 'No single-leg squats found.');
     S.knees ||= [];
-    if (!demo) { const kt = { at: Date.now(), L: r.legs.L?.meanFppa ?? null, R: r.legs.R?.meanFppa ?? null, quality: q.score }; S.knees.push(kt); if (S.rehab?.active && regionOf(COND[S.rehab.active.cond]).leg) (S.rehab.active.kneeTests ||= []).push(kt); persist(); } // 21 Dec 2026: only a leg plan keeps it (B1-5)
+    if (!demo) { const kt = { at: Date.now(), L: r.legs.L?.meanFppa ?? null, R: r.legs.R?.meanFppa ?? null, quality: q.score, ...byAr }; S.knees.push(kt); if (S.rehab?.active && regionOf(COND[S.rehab.active.cond]).leg) (S.rehab.active.kneeTests ||= []).push(kt); persist(); } // 21 Dec 2026: only a leg plan keeps it (B1-5)
     box.innerHTML = qHTML + slsHTML(r);
     // 25 Dec 2026 (Digital Twin brief, requirement 12): the spoken line comes from js/kneetest.js. It used to say "Good
     // knee control on both legs" whenever nothing was flagged, even with one leg recorded.
@@ -3577,7 +3724,7 @@ function renderTestHistory() {
 function gaitHTML(r, demo) {
   const metric = m => `<div class="metric ${m.ok === null ? 'na' : m.ok ? '' : 'warn'}"><small>${esc(m.label)}</small><span class="num">${esc(m.value)}</span><small>${esc(m.unit)} · typical ${esc(m.norm)}</small></div>`;
   return `<div class="card stack">
-      <div class="card-head" style="margin:0"><div><span class="eyebrow">${r.view === 'side' ? 'Side view' : 'Front view'} · ${r.mode === 'run' ? 'running' : 'walking'}${demo ? ' · demo' : ''}</span><h2 class="display h2">${Math.round(r.cadence)} steps/min</h2>${r.strideCm ? `<span class="muted small">Stride length ${r.strideCm} cm (from treadmill speed)</span>` : ''}</div><span class="chip-note">${r.steps} steps</span></div>
+      <div class="card-head" style="margin:0"><div><span class="eyebrow">${r.view === 'side' ? 'Side view' : 'Front or back view'} · ${r.mode === 'run' ? 'running' : 'walking'}${demo ? ' · demo' : ''}</span><h2 class="display h2">${Math.round(r.cadence)} steps/min</h2>${r.strideCm ? `<span class="muted small">Stride length ${r.strideCm} cm (from treadmill speed)</span>` : ''}</div><span class="chip-note">${r.steps} steps</span></div>
       <div class="metric-grid">${r.metrics.map(metric).join('')}</div>
     </div>
     ${r.curves?.L?.length ? `<div class="card gait-chart stack"><span class="eyebrow">Knee bend through one stride</span>${kneeChart(r.curves, r.mode)}
@@ -3869,7 +4016,8 @@ $('#stRange').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) r
 /* ---------- QK's plan: every weight decided before the lifter asks ---------- */
 // A plan row under the joint-pain hold: last time's weight, in the list and in what the voice reads out.
 const holdRow = x => { const kg = x?.rx ? jointKg(x.id, x.rx.kg) : null; return x?.rx && kg < x.rx.kg ? { ...x, rx: { ...x.rx, kg, held: true }, delta: 0, change: x.change === 'light' ? 'light' : 'same', tag: 'same weight', line: `${x.rx.sets} × ${x.rx.reps} · ${prog.fmtW(kg, unit())}`, why: JF.HOLD_WHY } : x; };
-const planToday = () => {
+const planToday = () => once('plan', planTodayNow);
+const planTodayNow = () => {
   const rows = brief.planRows(todayItems().map(x => x[0]), { lib: liftLib(), sets: S.sessions, unit: unit(), light: lightWeek(), schemeFor: programScheme, micro: !!S.profile.micro, pct: strengthPct(), week: blockWeek(), youth: isYouth(S.profile), beginner: stepFor, easeFor: mayAdd, waveFor: k => waveFor(k) });
   const rc = restCap();
   // Hybrid lighter/taper weeks set fewer sets per lift; the day's plan must use them (13 Dec 2026 review, training.md T06).
@@ -4048,6 +4196,7 @@ function openOverview() {
   // 23 Dec 2026: a check-in or safety fact changed since today's decision was made: decide again first, once (js/brain-today-ui.js stale).
   if (!staleWaited && dayBrainUI.stale?.()) { staleWaited = true; return Promise.resolve(dayBrainUI.refresh?.()).catch(() => null).then(() => { try { openOverview(); } finally { staleWaited = false; } }); }
   if (holdGuard()) return;
+  if (hyNoGym()) return openHyDay();
   const ids = todayItems().map(x => x[0]); if (!ids.length) return runFlow();
   ovChange = false;
   // Coached mode (QK takes you through each set) still leads with the warm-up, so its switch stays here; the quick
@@ -4160,7 +4309,7 @@ function showFlowNext() {
   $('#flowNextSub').textContent = k === exKey ? `${LIB[k].name}${row?.rx ? ' · ' + row.line : ''}` : `${of} sets${row?.rx ? ' · ' + row.line : ''}. Set up your phone for it while you rest.`;
 }
 $('#flowGo').onclick = () => nextInFlow();
-$('#planStart').onclick = () => { closeSheet(); runFlow(); };
+$('#planStart').onclick = () => { closeSheet(); if (hyNoGym()) return openHyDay(); runFlow(); }; // midnight can pass with the sheet open
 
 /* ---------- Training-day reminders ---------- */
 $('#remindCal').onclick = () => {
@@ -4193,7 +4342,7 @@ async function checkReminder() {
   // notification preference; "Off" was obeyed when scheduling on iPhone but not here.
   if (!trainAlertNow(S, { skip: gateSkip, hold: faithHold })) return;
   const rows = MOM.isPrivatePlan(S.program?.id) ? [] : planToday().filter(r => r.rx); // no exercise names on a lock screen from a pregnancy plan
-  const body = rows.length ? rows.slice(0, 4).map(r => `${r.name}: ${r.line}`).join('\n') : `${todayName()}: ${todayItems().length} exercises. Your weights are set.`;
+  const body = rows.length ? rows.slice(0, 4).map(r => `${r.name}: ${r.line}`).join('\n') : hyNoGym() ? `${todayName()}.` : `${todayName()}: ${todayItems().length} exercises. Your weights are set.`;
   const t = LNX.lockText({ title: `Time to train${S.profile.name ? ', ' + S.profile.name : ''}`, body }); // name and plan only by choice (decision H)
   try {
     const reg = await navigator.serviceWorker?.getRegistration?.();
@@ -4204,7 +4353,7 @@ async function checkReminder() {
 // iPhone: keep the next 7 days of training-day notifications scheduled. After 2 planned days in a row with a
 // reminder and no training they stop (nudges fade and ignored ones annoy); the settings line says so and the button
 // turns them back on.
-const nativeLN = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications) || null;
+const nativeLN = () => (!OP.previewOn() && globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications) || null;
 const trainedDaySet = () => new Set([...S.sessions.filter(x => !x.demo), ...(S.checkins || [])].map(x => new Date(x.at).toDateString()));
 const gateSkip = d => inviteOff(d.getTime()); // that day's answer: the activity gate, and since 28 Dec 2026 everyone who may not be invited
 // 25 Dec 2026 (Pakistan and UAE fit): training reminders keep clear of prayer times, Friday prayer and iftar
@@ -4377,7 +4526,7 @@ $('#newsOk').onclick = () => { if (S.program?.news) { S.program.news.seen = true
 $('#swapBtn').onclick = () => {
   const k = exKey, plan = activeProgram()?.plan; if (!plan) return;
   const exclude = plan.flatMap(d => d.items.map(it => it[0]));
-  const opts = refresh.alternatives(k, LIB, { avoid: avoidList(), exclude, n: 16 }).filter(id => personal.canDo(LIB, id, personal.equipNow(S.profile)) && !personal.hurts(LIB, id, painNow())).slice(0, 6);
+  const opts = refresh.alternatives(k, LIB, { avoid: avoidList(), exclude, n: 16 }).filter(id => personal.canDo(LIB, id, personal.equipNow(S.profile)) && !personal.notForSwap(LIB, id, painNow())).slice(0, 6);
   if (!opts.length) return toast('No close alternatives for this one.');
   $('#setup').hidden = true;
   openSheet(`<div><span class="eyebrow">Swap exercise</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">Instead of ${esc(LIB[k].name)}</h2></div>
@@ -4433,7 +4582,7 @@ function assistCtx() {
   const done = real.some(x => dayKey(x.at) === today), days = S.plan?.days || [];
   const planned = !days.length || days.includes(now.getDay()) || !real.length;
   const nextD = [1, 2, 3, 4, 5, 6, 7].map(d => (now.getDay() + d) % 7).find(d => days.includes(d));
-  const its = activeProgram() ? todayItems() : null;
+  const its = hyNoGym() ? null : activeProgram() || hyGymOn() ? todayItems() : null; // a hybrid run day: the run below, no exercise list
   const weights = (S.food?.weights || []).map(w => w.at).filter(Boolean);
   const area = S.profile.area || journey.areaForFocus(S.profile.focus).id;
   return {
@@ -4445,7 +4594,8 @@ function assistCtx() {
     daysSinceWeighIn: weights.length ? Math.floor((Date.now() - Math.max(...weights)) / 864e5) : null,
     // 24 Dec 2026 (integration review): running, read on the phone. The Longevity results are NOT read here: they are
     // private to their own screen (tests/lg-privacy.test.mjs), so Muhammad points there instead.
-    run: (() => { try { if (!S.run?.plan) return { plan: false }; const k = dayKey(now.getTime()), wr = buildReport(S, wk.getTime(), { lib: LIB }).running;
+    run: (() => { try { if (!S.run?.plan) { const h = hybridToday(); if (h) return { plan: true, today: h.today.items.filter(x => x.kind === 'run').map(x => ({ title: x.title, done: real.some(s => s.kind === 'run' && dayKey(s.at) === today) })), week: buildReport(S, wk.getTime(), { lib: LIB }).running || { runs: 0, km: 0 } }; return { plan: false }; }
+      const k = dayKey(now.getTime()), wr = buildReport(S, wk.getTime(), { lib: LIB }).running;
       return { plan: true, today: (planRuns(now.getTime(), now.getTime())[k] || []).filter(x => x.kind === 'run').map(x => ({ title: x.title || 'Run', done: !!x.done })), week: wr || { runs: 0, km: 0 } }; } catch { return null; } })(),
     // 23 Dec 2026 (audit §8): today's health picture, minimised (js/coach-context.js). Built and read on the phone.
     rehab: (() => { const rp = S.rehab?.active, c = rp && COND[rp.cond]; return c ? { name: c.name, due: false } : null; })(),
@@ -4837,8 +4987,8 @@ $('#recoverCard').onclick = () => { const id = $('#recoverCard').dataset.routine
 /* ---------- QK classes: on-demand classes run by voice ---------- */
 function renderClasses() {
   S.classes ||= [];
-  $('#classStrip').innerHTML = classes.CLASSES.filter(classOk).map(c => { const best = classes.bestScore(S.classes, c.id), done = S.classes.filter(r => r.class === c.id).length;
-    return `<button type="button" role="listitem" class="prog-card class-card" data-class="${c.id}"><span class="pgoal">${classes.minutes(c)} min · ${esc(c.level)}</span><b>${esc(c.name)}</b><p>${esc(c.tagline)}</p>
+  $('#classStrip').innerHTML = classes.CLASSES.filter(classOk).map(classFor).map(c => { const best = classes.bestScore(S.classes, c.id), done = S.classes.filter(r => r.class === c.id).length;
+    return `<button type="button" role="listitem" class="prog-card class-card" data-class="${c.id}"><span class="pgoal">${classes.minutes(c)} min · ${esc(c.level)}</span><b>${esc(c.name)}</b><p>${c.gentle ? 'Short and gentle for now.' : esc(c.tagline)}</p>
       <span class="meta">${esc(classes.format(c))}${c.equipment === 'dumbbells' ? ' · dumbbells' : ' · no equipment'}${done ? ` · done ${done}×${best ? `, best ${best} rounds` : ''}` : ''}</span></button>`; }).join('');
 }
 /** The limits a class runs under, for its card and for the class itself (30 Dec 2026: the card listed moves she would not get). */
@@ -4847,13 +4997,15 @@ function classOpts(c, quiet = false) {
   const calm = !!(g && (g.noImpact || g.lowImpact)) || !!sorePounding() || rehabOutNow().length > 0;
   return { calm, quiet: quiet || !!c.quiet || calm, out: rehabOutNow(), bad: g ? k => TG.classMoveOut(k, classes.MOVES[k], LIB, g) : null, pain: painNow(), seated: !!S.profile.seated && !!classes.byId(c.id) };
 }
+/** The class as she will get it: short and gentle in the first 6 weeks after a birth. */
+function classFor(c) { try { return c && !c.routine && condNow().maxSets ? classes.gentle(c) : c; } catch (e) { console.warn('class limits', e); return c; } }
 function showClass(id) {
-  const c = classes.byId(id); if (!c) return;
+  const c = classFor(classes.byId(id)); if (!c) return;
   const o = classOpts(c), t = classes.timeline(c, o), best = classes.bestScore(S.classes || [], id);
   const blocks = c.blocks.map(b => `<div class="prog-day"><h3>${esc(b.name)} <span class="muted small">· ${b.type === 'intervals' ? `${b.rounds} rounds, ${b.work} s on / ${b.rest} s off` : b.type === 'tabata' ? '8 × 20 s on / 10 s off' : b.type === 'emom' ? `${b.minutes} minutes, every minute` : `${b.secs / 60} minutes, as many rounds as possible`}</span></h3>
     <ol>${classes.blockMoves(t, b.name).map(([id2, reps]) => { return `<li>${esc(classes.MOVES[id2].name)}${reps ? ` <span>${reps} reps</span>` : ''}</li>`; }).join('')}</ol></div>`).join('');
-  openSheet(`<div><span class="eyebrow">QK class · ${classes.minutes(c)} min · ${esc(c.level)}</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.4rem">${esc(c.name)}</h2></div>
-    <p style="margin:0">${esc(c.tagline)}</p>
+  openSheet(`<div><span class="eyebrow">QK class · ${Math.round(t.total / 60)} min · ${esc(c.level)}</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.4rem">${esc(c.name)}</h2></div>
+    <p style="margin:0">${c.gentle ? 'Short and gentle for now.' : esc(c.tagline)}</p>
     <p class="muted small" style="margin:0">QK calls every move and counts you down. Warm-up and cool-down included. Prop your phone up where you can see it.${best ? ` Your best finisher: ${best} rounds.` : ''}</p>
     ${c.quiet || (o.calm && !sorePounding()) ? '' : `<label class="check"><input type="checkbox" id="classQuiet" ${sorePounding() ? 'checked' : ''}> Quiet mode: no jumping (apartments, sore knees)${sorePounding() ? ' · on for your ' + esc(sorePounding()) : ''}</label>`}
     ${blocks}
@@ -4866,7 +5018,7 @@ function renderHome() {
   try { LCU.renderHome(); } catch (e) { console.warn('stage card', e); }
   const act = activeProgram();
   const progs = PROGRAMS.filter(p => p.home).map(p => `<button type="button" role="listitem" class="prog-card ${p.id === act?.id ? 'on' : ''}" data-prog="${p.id}"><span class="pgoal">Programme · ${HOME_EQ[p.home]}</span><b>${esc(p.name)}</b><p>${esc(p.tagline)}</p><span class="meta">${p.days} days/week · ${p.weeks} weeks · ${esc(p.level)}</span></button>`);
-  const sess = classes.CLASSES.filter(c => c.home && classOk(c)).map(c => `<button type="button" role="listitem" class="prog-card class-card" data-class="${c.id}"><span class="pgoal">${classes.minutes(c)} min · ${c.equipment === 'dumbbells' ? 'dumbbells' : 'no equipment'}</span><b>${esc(c.name)}</b><p>${esc(c.tagline)}</p><span class="meta">${esc(classes.format(c))}${c.quiet ? ' · no jumping' : ''}</span></button>`);
+  const sess = classes.CLASSES.filter(c => c.home && classOk(c)).map(classFor).map(c => `<button type="button" role="listitem" class="prog-card class-card" data-class="${c.id}"><span class="pgoal">${classes.minutes(c)} min · ${c.equipment === 'dumbbells' ? 'dumbbells' : 'no equipment'}</span><b>${esc(c.name)}</b><p>${c.gentle ? 'Short and gentle for now.' : esc(c.tagline)}</p><span class="meta">${esc(classes.format(c))}${c.quiet ? ' · no jumping' : ''}</span></button>`);
   $('#homeStrip').innerHTML = [...sess, ...progs].join('');
 }
 $('#homeStrip').onclick = e => { const c = e.target.closest('[data-class]'), p = e.target.closest('[data-prog]'); if (c) showClass(c.dataset.class); else if (p) showProgram(p.dataset.prog); };
@@ -4884,7 +5036,7 @@ function startClass(id, { quiet = false, then = null } = {}) {
   if (rehabStopGuard()) return; // 25 Dec 2026 (requirement 11): no class or routine under a rehab stop or an open urgent warning
   if (hardStopGuard()) return; // 25 Dec 2026: a class is movement; it was the one start no hold reached
   if (painCheckGuard(() => startClass(id, { quiet, then }))) return; // 27 Dec 2026: something hurts, questions still open
-  const c = calmClass(typeof id === 'string' ? classes.byId(id) || routineById(id) : id), { segs, total } = classes.timeline(c, classOpts(c, quiet));
+  const c = classFor(calmClass(typeof id === 'string' ? classes.byId(id) || routineById(id) : id)), { segs, total } = classes.timeline(c, classOpts(c, quiet));
   cls = { c, segs, total, i: -1, left: 0, done: 0, paused: false, score: 0, t0: Date.now(), last: Date.now(), timer: null, then };
   $('#classPlayer').hidden = false; keepAwake(true);
   say(c.routine ? `${c.name}. ${Math.round(total / 60)} minutes. Follow my voice.` : `${c.name}. ${Math.round(total / 60)} minutes. Let's warm up.`, { id: 'class_start', priority: 'now' });
@@ -4974,10 +5126,15 @@ function athleteSeason(a = S.athlete) {
   return { plan, pos: season.position(plan), start, matchDays: se.matchDays || [], event: se.event || null };
 }
 const limiterKind = f => { const n = (f?.limiter?.name || '').toLowerCase(); return !n ? undefined : /speed|sprint|accel/.test(n) ? 'speed' : /agil|change|cut/.test(n) ? 'agility' : /power|reactive|jump|spring/.test(n) ? 'power' : /aerobic|engine|endur|fitness/.test(n) ? 'engine' : 'strength'; };
+// 30 Dec 2026: the plan is asked for many times while one page is drawn, and was built from nothing each time (opening Training
+// six weeks into a sport plan froze the app for seconds). It is built again only when something it is made from changes.
+let athMemo = { key: null, out: null };
 const athleteProgram = id => { const a = athletes.parseId(id); if (!a) return null; const c = S.combine, f = c?.sport === a.sport && c?.role === a.role ? currentFocus() : null;
   const mine = S.athlete && S.athlete.sport === a.sport && S.athlete.role === a.role && S.athlete.phase === a.phase, se = mine ? athleteSeason() : null;
   const tier = athletes.tierOf(S.athlete);
-  return athletes.buildProgram(a.sport, a.role, a.phase, LIB, f, se ? { block: se.pos.block, week: se.pos.week, tier } : { tier }); };
+  const opt = se ? { block: se.pos.block, week: se.pos.week, tier } : { tier }, key = JSON.stringify([id, f, opt]);
+  if (athMemo.key !== key) athMemo = { key, out: athletes.buildProgram(a.sport, a.role, a.phase, LIB, f, opt) };
+  return athMemo.out; };
 /** Sport in detail (js/sportdepth.js): movement directions for this position, what to build, tests with published
  * values and sources, and the return-to-play ladder when that is the phase. */
 function sportDepthHTML(p) {
@@ -5144,8 +5301,8 @@ function openPerfLab() {
     <p class="muted small" style="margin:0">Test your speed, power and agility, then train for your sport and position through the season.</p>
     <div class="stack" style="gap:10px">
       <button type="button" class="tile" data-perf="sport"><span><b>Train for your sport</b><span>${esc(athletes.SPORTS.map(s => s.name).join(', '))}. Built for your position.</span></span></button>
-      <button type="button" class="tile" data-perf="combine"><span><b>Athlete Combine</b><span>Jumps, sprints and change of direction on camera; your #1 limiter.</span></span></button>
-      <button type="button" class="tile" data-perf="lab"><span><b>3D Lab</b><span>Two phones, one movement: a 3D skeleton and a report.</span></span></button>
+      <button type="button" class="tile" data-perf="combine"><span><b>Athlete Combine</b><span>Jump, sprint and turn. One phone.</span></span></button>
+      <button type="button" class="tile" data-perf="lab"><span><b>3D Lab</b><span>One move, filmed by two phones.</span></span></button>
     </div>
     <button type="button" class="ghost" data-perf="pin" aria-pressed="${on}">${on ? 'Shown on Training ✓ · tap to hide' : 'Show these on Training'}</button>`);
 }
@@ -5604,7 +5761,7 @@ function renderHero() {
     if (!box.querySelector('#hyTrainLine')) box.innerHTML = '<div class="prog-line" id="hyTrainLine"><span><span class="eyebrow">Your programme · Hybrid athlete</span><b>Loading your week…</b></span></div>';
     hybridMod().then(m => { if (trainSec().kind !== 'hybrid') return; box.innerHTML = m.trainCardHtml(); $('#hyTrainLine').onclick = () => tab('hybrid');
       // Today's session, or another day's the person chose to do today (kept until midnight).
-      const useGym = () => { const g = hyPick?.day === todayKey() ? m.gymFor(hyPick.dow) || m.todayGym() : m.todayGym(); hyGym = g ? { ...g, day: todayKey() } : null; rawMemo.key = null; };
+      const useGym = () => { const g = hyPick?.day === todayKey() ? m.gymFor(hyPick.dow) || m.todayGym() : m.todayGym(); hyGym = g ? { ...g, day: todayKey() } : null; hySeen = todayKey(); rawMemo.key = null; };
       useGym();
       if ($('#hyStartGym')) $('#hyStartGym').onclick = () => { hyPick = null; useGym(); openOverview(); };
       box.querySelectorAll('[data-hygym]').forEach(b => { b.onclick = () => { hyPick = { dow: +b.dataset.hygym, day: todayKey() }; useGym(); if (hyGym) openOverview(); }; });
@@ -5811,7 +5968,8 @@ const prehabCtx = {
 };
 let prehabCard = null;
 function drawPrehab() { try { if (prehabCard) prehabCard.draw(); else prehabCard = mountPrehab($('#prehabCard'), prehabCtx); } catch (e) { console.warn('healthy knees', e); } }
-function renderPrograms() {
+function renderPrograms(...a) { return drawing(() => drawPrograms(...a)); }
+function drawPrograms() {
   $('#train').dataset.kind = trainSec().kind; // css hides the gym programme parts for a hybrid week or rehab
   renderAthleteBtn(); renderHero();
   { const rp = S.run?.plan; $('#runOwn').hidden = !rp; } // a running plan they started stays one tap away
@@ -6140,7 +6298,7 @@ function renderDiag() {
 let arSup = null;
 try { $('#trackCompare').checked = AR.compareOn(); } catch {}
 $('#trackCompare').onchange = e => { try { localStorage.setItem('qk_trackcompare', e.target.checked ? '1' : '0'); } catch {} };
-$('#exportCompare').onclick = () => { let all = []; try { all = JSON.parse(localStorage.getItem(AR.COMPARE_KEY) || '[]'); } catch {} if (!all.length) return toast('No comparison saved yet. Turn it on, then do a set.'); downloadJSON(`shred-tracker-compare-${Date.now()}.json`, all); };
+$('#exportCompare').onclick = () => { let all = []; try { all = JSON.parse(localStorage.getItem(AR.COMPARE_KEY) || '[]'); const tt = JSON.parse(localStorage.getItem('qk_trackertest') || '[]'); if (tt.length) all.push({ trackerTest: tt }); } catch {} if (!all.length) return toast('No comparison saved yet. Turn it on, then do a set.'); downloadJSON(`shred-tracker-compare-${Date.now()}.json`, all); };
 $('#legsAgain').onclick = () => { delete S.profile.legs; persist(); renderDiag(); toast('Leg length cleared. It is measured again next time 3D tracking runs.'); };
 $('#diagCard').addEventListener('toggle', () => { if ($('#diagCard').open) renderDiag(); });
 try { $('#precisionSel').value = localStorage.getItem('qk_precision') || ''; } catch {}
@@ -6180,7 +6338,7 @@ $('#privacyClose').onclick = () => { $('#privacySheet').hidden = true; };
 // this app's origin only; IndexedDB holds photos, skin checks, hair photos, voice cues and the cycle's encrypted store.
 // 22 Dec 2026: 'shred_rehab_imaging' (scan and X-ray pictures kept for rehab) was missing: on a browser without
 // indexedDB.databases() those pictures survived the delete. tests/owner-inventory.test.mjs now checks the list both ways.
-const APP_DBS = ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred_rehab_imaging', 'shred-studio', 'shred_cycle_keys', 'shred_genes', 'shred_voice_notes', 'shred-twin'];
+const APP_DBS = ['shred_photos', 'shred_skin', 'shred_hair', 'shred_scalp', 'shred_rehab_imaging', 'shred-studio', 'shred_cycle_keys', 'shred_genes', 'shred_voice_notes', 'shred-twin', 'shred_learn'];
 $('#wipeConfirm').oninput = e => { $('#wipeBtn').disabled = e.target.value.trim().toUpperCase() !== 'DELETE'; };
 $('#wipeBtn').onclick = async () => {
   if ($('#wipeConfirm').value.trim().toUpperCase() !== 'DELETE') return;
@@ -6238,7 +6396,7 @@ $('#exportErrors').onclick = () => downloadJSON(`shred-errors-${Date.now()}.json
 // doses and approval. Otherwise no clinician is involved, and the wording says so: no "clinic", "care plan"
 // or "treatment" (compliance review, 2026-11-27).
 S.rehab ||= { active: null, history: [] };
-let rehabArea = 'Knee';
+let rehabArea = null; // nobody's sore area is guessed (30 Dec 2026): it opened on Knee for everyone
 const plan = () => S.rehab.active;
 const condOf = p => COND[p.cond];
 const limitOf = p => p.painLimit ?? condOf(p).painLimit;
@@ -6279,16 +6437,17 @@ function renderRehab() {
   if (p) { PAGES.keepOpen($('#rehab'), renderRehabDashboard); refreshRehabPanel(); return; }
   syncRehabReminders(); // no programme: cancels any scheduled rehab reminders
   if (!S.rehab?.active && $('#rehabTitle')) $('#rehabTitle').textContent = S.profile?.injuryArea ? `Rehab for your ${S.profile.injuryArea.toLowerCase()}` : 'Start a rehab programme';
+  if (!rehabArea) rehabArea = AREAS.includes(S.profile?.injuryArea) ? S.profile.injuryArea : null;
   $('#areaChips').innerHTML = AREAS.map(a => `<button type="button" class="mchip ${a === rehabArea ? 'on' : ''}" data-area="${a}">${a}</button>`).join('');
   { const on = $('#areaChips .on'), row = $('#areaChips'); if (on && row) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2; } // her area in view (flow review #8)
-  const q = screenQueue(rehabArea), secs = q.reduce((s, x) => s + ROM_TESTS[x.test].secs, 0);
+  const q = rehabArea ? screenQueue(rehabArea) : [], secs = q.reduce((s, x) => s + ROM_TESTS[x.test].secs, 0);
   const named = CONDITIONS.filter(c => (c.area === rehabArea || c.alsoAreas?.includes(rehabArea)) && !c.general);
   const ended = endedCopies(S.rehab)[0]; // 20 Dec 2026 (QK decision F): an ended programme's shared copy can still be removed here
   $('#condList').innerHTML = `${warningCardHtml()}${ended ? `<div class="alert" id="endedShare"><span class="small">Your ended ${esc(condOf(ended).name)} programme: sharing stopped. Your coach or physio still has the copy they received.</span><button class="ghost" type="button" id="endedRemove">Delete their copy</button></div>` : ''}
     ${ik ? `<button type="button" class="card rehab-today" data-resume><span class="eyebrow" style="color:var(--z1)">In progress</span><b>Continue your movement check</b><span class="muted small">${ik.idx} of ${ik.queue.length} done.</span></button>` : ''}
     ${q.length ? `<button type="button" class="cond screen-card" data-screen="${esc(rehabArea)}"><span class="eyebrow" style="color:var(--z1)">Start here</span><b>${esc(`Check my ${rehabArea.toLowerCase()}`)}</b>
         <span>A few safety questions, then ${q.length} short movement${q.length === 1 ? '' : 's'} on camera (${secs} seconds). It doesn't diagnose.</span></button>`
-      : '<p class="muted small" style="margin:0">There\'s no camera movement check for this area yet. Choose your diagnosis below, or see a physio first.</p>'}
+      : !rehabArea ? '<p style="margin:0"><b>Where does it hurt?</b> Tap the area above.</p>' : '<p class="muted small" style="margin:0">There\'s no camera movement check for this area yet. Choose your diagnosis below, or see a physio first.</p>'}
     ${named.length ? `<details class="card fold" id="condNamed"${testOpen() || condOpen ? ' open' : ''}><summary><b>Already diagnosed by a physio or doctor?</b></summary><div class="stack" style="margin-top:10px">` : ''}
     ${named.map(c => `<button type="button" class="cond" data-cond="${c.id}"><b>${esc(c.name)}</b><span>${esc(String(c.about || '').split(/(?<=\.)\s/)[0])}</span>
       <span class="tags"><span class="pill">${c.phases.length} phases</span>${c.tests.length ? `<span class="pill cam">${c.tests.length} camera test${c.tests.length > 1 ? 's' : ''}</span>` : ''}${c.postOp ? '<span class="pill voice">After surgery: follow your physio</span>' : ''}</span></button>`).join('')}${named.length ? '</div></details>' : ''}
@@ -6363,7 +6522,7 @@ function startRehabSession() {
   RXUI.startSession({
     get: () => plan()?.sess, set: s => { const p = plan(); if (!p) return; if (s) p.sess = s; else delete p.sess; persist(); }, where: rehabSessWhere,
     rows: () => rehabRows().rx, logged: () => RXS.loggedSets(S.sessions, { from: new Date().setHours(0, 0, 0, 0), now: Date.now() }), blocked: rehabStepBlocked,
-    log: logGuidedSet, timed: k => coachOf(LIB[k]) !== 'hold', restSecs: k => guidedRest(LIB[k]), limitLine: IRD.tr('limit', limitOf(plan())),
+    log: logGuidedSet, timed: k => coachOf(LIB[k]) !== 'hold', restSecs: k => LIB[k]?.rehab ? 45 : guidedRest(LIB[k]), /* 31 Dec 2026: 45 s after a light rehab move, not the 2 minutes a heavy leg set gets; it made a "16 min" session 40 [J] */ limitLine: IRD.tr('limit', limitOf(plan())),
     lib: LIB, lang: S.food?.lang, esc, openSheet, closeSheet, rerender: renderRehab, say, keepAwake, stop: openSessionStop, checkin: openCheckin,
   });
 }
@@ -6885,7 +7044,7 @@ function renderRehabDashboard() {
       <span class="muted small">On session days, the morning after, and when the weekly check-in is due. The lock screen only says "Rehab".</span></div>
     ${imagingOn() ? '<div id="imagingCard"></div>' : ''}
     <details class="card"><summary>Programme log (${(p.notes || []).length})</summary><div class="notes">${[...(p.notes || [])].reverse().map(n => `<div class="note-row"><small>${fmtDate(n.at)}</small><span class="small">${esc(n.text)}</span></div>`).join('') || '<span class="muted small">Nothing logged yet.</span>'}</div></details>
-    <details class="card"><summary>About ${esc(c.name.toLowerCase())}</summary><p class="small" style="margin:10px 0 0">${esc(c.about)}</p>
+    <details class="card"><summary>About ${esc(nameInLine(c.name))}</summary><p class="small" style="margin:10px 0 0">${esc(c.about)}</p>
       <p class="muted small">Pain rule: up to ${limitOf(p)}/10 during exercise is OK if it settles by the next morning.</p></details>
     <details class="card" id="rehabSources"><summary data-srcs>Sources</summary><p class="muted small" style="margin:10px 0 0">${esc(c.evidence)}</p>${c.classSessions ? `<ul class="muted small" style="margin:6px 0 0;padding-left:18px">${[...new Set(c.classSessions.map(x => x.src).filter(Boolean))].map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</details>
     <div class="btn-row">${p.phase > 0 ? '<button class="ghost" type="button" id="prevPhase">Step back a phase</button>' : ''}<button class="ghost" type="button" id="endPlan">End programme</button></div>
@@ -6998,7 +7157,7 @@ function openRemind() {
   $('#rmOff') && ($('#rmOff').onclick = () => { p.remind = { ...p.remind, on: false }; note(p, 'Reminders off.'); persist(); closeSheet(); renderRehab(); toast('Reminders off'); });
 }
 async function askNotifyPermission() {
-  const LN = globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications;
+  const LN = !OP.previewOn() && globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications;
   try {
     if (LN) { let perm = await LN.checkPermissions(); if (perm.display === 'prompt' || perm.display === 'prompt-with-rationale') perm = await LN.requestPermissions(); syncRehabReminders(true); return perm.display === 'granted'; }
     if (!('Notification' in window)) return false;
@@ -7009,7 +7168,7 @@ async function askNotifyPermission() {
 // iPhone: replace the scheduled rehab notifications whenever the list changes (a pause, discharge or end clears them).
 let remindSig = null;
 async function syncRehabReminders(force = false) {
-  const LN = globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications; if (!LN) return;
+  const LN = !OP.previewOn() && globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications; if (!LN) return;
   const list = rehabSchedule(S), sig = JSON.stringify(list.map(r => [r.id, r.at])); // 23 Dec 2026 (Codex P6): [] when notifications are "Off", so the pending ones are cancelled below
   if (!force && sig === remindSig) return;
   try {
@@ -7050,7 +7209,7 @@ setTimeout(syncFeatureReminders, 2500); setInterval(syncFeatureReminders, 5 * 60
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncFeatureReminders(); });
 // iPhone: tapping a reminder opens its screen (the url in its extra, e.g. ./?tab=calm). Before this a tap only opened the app.
 try {
-  const ln = globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications;
+  const ln = !OP.previewOn() && globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications;
   ln?.addListener?.('localNotificationActionPerformed', a => {
     const t = new URLSearchParams(String(a?.notification?.extra?.url || '').split('?')[1] || '').get('tab');
     if (t && document.getElementById(t)?.classList.contains('screen') && (S.profile?.name || S.profile?.signedUp)) { $('#welcome').hidden = true; tab(t, 'link'); }
@@ -7144,7 +7303,7 @@ function openMorning(k) {
     k.nextMorning = +$('#pm').value;
     const l = painLight({ ...k, usualMorning: p.usualMorning }, limitOf(p), { quota: isQuota(condOf(p), p) }); // the same rule as the main rehab screen
     if (l.light === 'red') note(p, `Worse the next morning (${k.nextMorning}/10 against a usual ${p.usualMorning}/10).`);
-    persist(); closeSheet(); renderRehab();
+    persist(); closeSheet(); renderRehab(); renderToday(); /* 31 Dec 2026: Training went on asking the question just answered */
     say(l.light === 'red' ? 'It\'s more irritated than usual this morning, so go lighter today.' : 'It settled well. Yesterday\'s load looks about right.', { id: 'mn_' + Date.now(), priority: 'high' });
   };
 }
@@ -7357,7 +7516,7 @@ async function finishRom(frames, q, pose = null) {
   const cfg = TEST.rom, d = ROM_TESTS[cfg.romId], p = plan();
   if (!romStill(cfg, 'inference')) { frames.length = 0; return; } // cancelled, timed out, backgrounded, or the programme changed: nothing is read
   const mPerPx = scaleFromHeight(frames.slice(0, 20), (S.profile.heightCm || 0) / 100);
-  const r = await runRomTest(cfg.romId, frames, { mPerPx, side: cfg.side });
+  const r = await runRomTest(cfg.romId, frames, { mPerPx, side: cfg.side }); if (q.tracker) r.tracker = q.tracker;
   frames.length = 0; // the frames are not needed after the reading: nothing of the recording is kept
   if (!romStill(cfg, 'save')) return; // the app moved on while the reading was worked out: it is not written anywhere
   tab('rehab');
@@ -7369,7 +7528,9 @@ async function finishRom(frames, q, pose = null) {
   // The check's skeleton for the 3D view (anatomyViewer, off): memory only, keyed by test and side, never saved.
   if (!bad && pose) keepRomPose(cfg.romId, cfg.side || r.side || null, pose, d.view);
   if (cfg.done) { if (!bad) IRC.endCapture(cfg.req.attemptId); else IRC.cancelCapture(cfg.req?.attemptId, 'retry'); tab('longevity'); return cfg.done(bad ? { ok: false } : { ok: true, value: r.value }); }
-  const msg = bad ? IRC.retryWords({ romId: cfg.romId, side: cfg.side }, d, q, r) : '';
+  const asGuide = bad && q.uncapped && IRC.cameraCaptureOK({ romId: cfg.romId, side: cfg.side }, d, q.uncapped, r); // set-up skipped, clear otherwise: shown, never saved
+  if (asGuide) r.guide = true;
+  const msg = asGuide ? 'You started without the set-up check, so this is not saved.' : bad ? IRC.retryWords({ romId: cfg.romId, side: cfg.side }, d, q, r) : '';
   if (bad) IRC.cancelCapture(cfg.req?.attemptId, 'retry'); // this take is over; a new one gets its own request
   // During the movement check, results go into the check, and the next test follows.
   if (cfg.intake && S.rehab.intake) {
@@ -7377,11 +7538,11 @@ async function finishRom(frames, q, pose = null) {
     return storeRom(cfg, r, q.score);
   }
   if (bad) {
-    say('The camera couldn\'t measure that one.', { id: 'rom_fail_' + Date.now(), priority: 'high' });
+    if (!asGuide) say('The camera couldn\'t measure that one.', { id: 'rom_fail_' + Date.now(), priority: 'high' });
     // Without a programme this used to be a toast only, with no way forward (QK, 2026-12-09). Now: what went wrong,
     // how to set up the camera for this test, and buttons to try again or upload a video.
     if (!p) {
-      openSheet(`<div><span class="eyebrow">Measurement</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(d.name)}: not measured</h2>
+      openSheet(`<div><span class="eyebrow">Measurement</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(d.name)}: ${asGuide ? `about ${esc(romShown(d, r))}. Guide only` : "couldn't measure"}</h2>
         <p class="muted small" style="margin:6px 0 0">${esc(msg)}</p></div>
         <p class="small" style="margin:0"><b>Next:</b> set the camera up like this, then try again. ${esc(d.how)}</p>
         <button class="cta" type="button" id="rfAgain">Try again</button>
@@ -7390,7 +7551,7 @@ async function finishRom(frames, q, pose = null) {
       $('#rfDone').onclick = () => closeSheet();
       return;
     }
-    openSheet(`<div><span class="eyebrow">Measurement</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(d.name)}: not measured</h2>
+    openSheet(`<div><span class="eyebrow">Measurement</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(d.name)}: ${asGuide ? `about ${esc(romShown(d, r))}. Guide only` : "couldn't measure"}</h2>
       <p class="muted small" style="margin:6px 0 0">${esc(msg)}</p></div>
       <p class="small" style="margin:0">Was it the camera, or the movement?</p>
       <button class="cta" type="button" id="rfAgain">Camera: try again</button>
@@ -7415,8 +7576,9 @@ function storeRom(cfg, r, quality) {
   // view, protocol, device and take: so a later reading is only compared with one taken the same way.
   const rec = { at: Date.now(), test: cfg.romId, side: cfg.side || r.side || null, value: r.value, L: r.L, R: r.R, quality, ...(r.quality?.level ? { level: r.quality.level } : {}), method: r.method || 'camera',
     view: cfg.req.view, protocol: cfg.req.protocol, model: cfg.req.model, take: cfg.req.attemptId, ...(cfg.req.method === 'file' ? { source: 'file' } : {}),
-    ...(r.trials?.length ? { trials: r.trials } : {}), ...(r.spread != null ? { spread: r.spread } : {}), ...(r.pastStraightNote ? { pastStraight: r.pastStraight } : {}) };
+    ...(r.tracker ? { tracker: r.tracker } : {}), ...(r.trials?.length ? { trials: r.trials } : {}), ...(r.spread != null ? { spread: r.spread } : {}), ...(r.pastStraightNote ? { pastStraight: r.pastStraight } : {}) };
   const unsure = [r.issues?.[0], practiceNote(r.quality)].filter(Boolean).join(' ');
+  if (rec.method !== 'sensor') learnNote('rom', LRN.fromRom(rec, { name: d.name, unit: d.unit }), lastRomLive);
   if (cfg.intake && S.rehab.intake) {
     const ik = S.rehab.intake; ik.results.push(rec); ik.idx++; persist();
     say(`${d.name}: done.`, { id: 'rom_' + Date.now(), priority: 'high' });
@@ -7444,10 +7606,13 @@ function storeRom(cfg, r, quality) {
   romDoneSheet(cfg, r, unsure, rangeMsg);
 }
 
+/** A result as the person sees it: the range of their own tries when there are 2 or more, else about one number. */
+const romShown = (d, r) => rangeOfTries(r, d.unit) || (r.value != null ? `${r.value}${d.unit === '°' ? '°' : ' ' + d.unit}` : `Left ${r.L ?? '–'}${d.unit === '°' ? '°' : ''} · right ${r.R ?? '–'}${d.unit === '°' ? '°' : ''}`);
+
 /** After a measurement: the result, and one clear next step (the next test in the programme, or back to it). */
 function romDoneSheet(cfg, r, unsure = '', rangeMsg = '') {
   const d = ROM_TESTS[cfg.romId], p = plan(), c = p && COND[p.cond];
-  const shown = r.value != null ? `${r.value}${d.unit === '°' ? '°' : ' ' + d.unit}` : `Left ${r.L ?? '–'}${d.unit === '°' ? '°' : ''} · right ${r.R ?? '–'}${d.unit === '°' ? '°' : ''}`;
+  const shown = romShown(d, r);
   const list = c?.tests || [], at = list.indexOf(cfg.romId), next = at >= 0 ? list.slice(at + 1).find(t => ROM_TESTS[t]) : null;
   const k3d = `${cfg.romId}|${cfg.side || r.side || ''}`, has3d = moveFlag('anatomyViewer') && romPoses.has(k3d);
   openSheet(`<div><span class="eyebrow">Measurement saved</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(d.name)}: about ${esc(shown)}</h2>
@@ -7677,7 +7842,8 @@ function joinedFacts(now, d, raw, shown, full, brain, tc) {
     return { permission, contributions: TWA.contributions({ cycle, now, member, session, also: alsoToday(now), checkin: tc ? { at: tc.at, level: tc.level || null } : null, exerciseOff: (g => !g || !g.exercise)(gateNow()), brain, timeChosen: ex?.kind === 'time' ? ex.mins : null, sleep, meals, water, mood, plannedMeal }) };
   } catch (e) { console.warn('joined facts', e); return { permission: { version: 0, on: false, cats: {} }, contributions: [] }; }
 }
-function decisionFacts() {
+function decisionFacts() { return drawing(decisionFactsNow); } // reads only: today's plan is worked out once for it (30 Dec 2026)
+function decisionFactsNow() {
   const now = Date.now(), d = S.program && programDay(), raw = d?.day ? dayItemsRaw() : null;
   const full = raw ? warm.dayMinutes(raw, warmCount(raw), LIB) : 0;
   let shown = full; try { const it = raw && dayItems(); if (it?.length) shown = Math.max(...sessionCap.sessionsOf(it).map(x => warm.dayMinutes(x, warmCount(x), LIB))); } catch { /* the full length stands */ }
@@ -7750,7 +7916,7 @@ TW3.initTwin3d({ S: () => S, persist: () => persist(), toast: m => toast(m), ope
 let twMuscles = null;
 /** The twin follows the day: today's action comes above it while something is held or needs attention (urgent first), and on a short phone, where both do not fit on the first screen. */
 function paintTwinHome() { const t = $('#twinHome'), h = $('#homeReceipt'), hero = $('#today .hero'); if (!t || !hero) return; const held = $('#today').dataset.restricted === '1' || innerHeight < 700; const st = $('#st-today'), name = st?.querySelector('.st-home-hero'), at = name && st.offsetHeight ? (held ? st : name) : held ? $('#homeCal') : hero; if (at.nextElementSibling !== t) at.after(t); /* Studio layout: right under the name, today's decision under it */ try { TW3.paintTwin(); } catch (e) { console.warn('twin', e); } }
-TWH.initTwinHome({ privatePages: () => privatePages(), forget: () => { twinCheck.forget(); twinCheck.check().catch(e => console.warn('twin', e)); }, S: () => S, persist: () => persist(), toast: m => toast(m), openSheet: h => openSheet(h), closeSheet: () => closeSheet(), go: id => tab(id), see: sel => { const el = $(sel); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.querySelector('button, input')?.focus({ preventScroll: true }); }, help: () => tab('help'),
+TWH.initTwinHome({ privatePages: () => privatePages(), forget: () => { twinCheck.forget(); twinCheck.check().catch(e => console.warn('twin', e)); }, S: () => S, persist: () => persist(), toast: m => toast(m), openSheet: h => openSheet(h), closeSheet: () => closeSheet(), go: id => tab(id), see: sel => { if (sel === '#readyCard') $(sel)?.setAttribute('data-open', '1'); const el = $(sel); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.querySelector('button, input')?.focus({ preventScroll: true }); }, help: () => tab('help'),
   refresh: () => { rawMemo.key = null; try { renderToday(); } catch (e) { console.warn('refresh', e); } }, decision: () => DEC.current(), mayDo: a => DEC.mayDo(a), openTime: () => DEC.openTimeToday(), changes: () => decisionChangesToday() });
 IRF.initSafetyForms({ get S() { return S; }, $, esc, openSheet: h => openSheet(h), closeSheet: () => closeSheet(), plan: () => S.rehab.active, condOf: p => COND[p.cond], note: (p, t) => note(p, t), persist: () => persist(), renderRehab: () => renderRehab(), renderToday: () => renderToday(), toast: m => toast(m), showStop: (l, h) => showStop(l, h), milestone: (s, k) => milestone(s, k),
   // every hold the finish check must know about that is not written on the plan itself
@@ -7762,7 +7928,8 @@ DEC.initDecision({ get S() { return S; }, persist: () => persist(), toast: m => 
  * a fresh read of the day; Home passes the step it is drawing so the card and the decision are the same answer.
  * Reads no screen and writes nothing: the weigh-in is asked of js/food.js weighInToday, not of the page.
  */
-function homeCandidate(step) {
+function homeCandidate(...a) { return drawing(() => homeCandidateNow(...a)); } // reads only: today's plan is worked out once for it (30 Dec 2026)
+function homeCandidateNow(step) {
   if (!step) { try { step = homeCtxOf(readyLevelNow()).step; } catch (e) { console.warn('home candidate', e); return null; } }
   if (!step) return null;
   const f = (() => { try { return foodLeftToday(); } catch { return null; } })();
@@ -7772,7 +7939,7 @@ function homeCandidate(step) {
   const nextPlanned = () => { const d = S.plan?.days || [], wd = new Date().getDay(); for (let i = 1; i <= 7; i++) { const k = (wd + i) % 7; if (d.includes(k)) return i === 1 ? 'Tomorrow' : new Date(Date.now() + i * 864e5).toLocaleDateString('en-GB', { weekday: 'long' }); } return null; };
   const week = accepted ? { done: motivate.weekDone(S), goal: +S.profile.weeklyGoal, next: nextPlanned() } : null;
   let weighDue = false; try { weighDue = !!weighInToday()?.due; } catch { weighDue = false; }
-  const c = todayCard.pick({ week, step, trainedToday, hour: new Date().getHours(), feelAnswered: !!todayCheck(), weighDue, mealsToday: f?.count || (() => { try { return mealsLoggedToday(); } catch { return 0; } })(),
+  const c = todayCard.pick({ week, step, trainedToday, hour: new Date().getHours(), feelAnswered: !!todayCheck() || !!$('#stFeel') || !!$('#stageToday[data-felt]'), weighDue: weighDue && S.profile?.focus !== 'calm', mealsToday: f?.count || (() => { try { return mealsLoggedToday(); } catch { return 0; } })(),
     name: step.kind === 'workout' ? todayName() : '', minutes: step.kind === 'workout' ? (it => (it ? warm.dayMinutes(it, warmCount(it)) : 0))(dayItems()) : 0 });
   // 19 Dec 2026 (client-journey brief, Home fixtures): js/homeview.js words the decision from facts the client can check
   // (sets logged today, an accepted rest day and the plan's next training day); the decision itself is unchanged.
@@ -7810,7 +7977,7 @@ function renderTodayCard0() {
   hs.hidden = !own; tb.hidden = own; if (own) return;
   if (c.act === 'start') { tb.textContent = 'Open Training'; tb.onclick = () => tab('train'); return; }
   tb.textContent = v.cta;
-  const see = sel => { const el = $(sel); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.querySelector('button, input')?.focus({ preventScroll: true }); };
+  const see = sel => { const el = $(sel); if (el?.id === 'readyCard') el.dataset.open = '1'; el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.querySelector('button, input')?.focus({ preventScroll: true }); };
   tb.onclick = { paincheck: () => painCheckGuard(), addgym: () => openAddGym(), rehab: () => openRehabToday(), feel: () => see('#readyCard'), weigh: () => see('#homeWeigh'), food: () => tab('food'), calm: () => { tab('calm'); startCalmNow(); }, week: () => tab('progress'), bloods: () => tab('bloods') }[v.act];
 }
 // "Change today's session": the person's own choice (never an unsolicited prompt). Preview before Apply; Undo after.
@@ -7890,7 +8057,8 @@ function gateNow(t = Date.now(), level = null) {
   let hold = null; try { hold = t === Date.now() || dayKey(t) === dayKey(Date.now()) ? (todayAdjust()?.hold ? holdWhy() : null) : null; } catch { /* no brain yet */ }
   try { return activityGate(S, { now: t, readiness: level, hold }); } catch (e) { console.warn('activity gate', e); return null; }
 }
-function stepNow(level) {
+function stepNow(...a) { return drawing(() => stepWork(...a)); } // reads only: today's plan is worked out once for it (30 Dec 2026)
+function stepWork(level) {
   const today = dayKey(Date.now()), now = new Date();
   const p = S.rehab?.active, c = p && COND[p.cond];
   const morningDue = p ? p.checkins.find(k => k.nextMorning == null && Date.now() - k.at > 8 * 3600e3 && Date.now() - k.at < 48 * 3600e3) : null;
@@ -7916,6 +8084,7 @@ function stepNow(level) {
       ? { hold: g.reason === 'hold' ? holdWhy() : g.text, holdStrict: ['doctor', 'safety-stop', 'medical', 'warning', 'ill', 'pause'].includes(g.reason) }
       : { hold: (() => { try { return todayAdjust()?.hold ? holdWhy() : null; } catch { return null; } })() })(gateNow(Date.now(), level)),
   });
+  if (step.kind === 'workout' && hyNoGym()) { const run = hyRun(); Object.assign(step, { title: todayName(), sub: '', cta: run ? 'Start run' : 'See my week', run: !!run }); } // no exercise count on a day with no exercises
   // Today's programme session already done: it stays in the programme, open to check or change (QK, 2026-12-04).
   const pd = S.program && programDay();
   if ((step.kind === 'done' || step.kind === 'calm') && pd?.doneToday) Object.assign(step, { kind: 'reviewDay', eyebrow: 'Done today ✓', title: pd.day.name,
@@ -7930,7 +8099,8 @@ function stepNow(level) {
   if (step.kind === 'workout' && S.plan?.days?.length && !S.plan.days.includes(new Date().getDay())) step.eyebrow = /lighter/.test(step.eyebrow) ? 'Optional today · go a bit lighter' : 'Optional today · rest day'; // keep the readiness advice
   // 17 Dec 2026 (UX & retention brief P0 §2): one short line, so "Train anyway" sits above the tab bar on a 667 px phone.
   // It used to repeat Home's three-sentence rest paragraph after the next session (5 lines on a 375 px screen).
-  if (step.kind === 'rest') Object.assign(step, { kind: 'restTrain', sub: `Next: ${todayName()}${todayItems().length ? `, ${todayItems().length} exercises` : ''}.`, cta: 'Train anyway', secondary: 'Calm now' }); // 23 Dec 2026 (ease): one short line, so the button clears the tab bar at 375 x 667; "Calm now" under it already offers the calm session
+  if (step.kind === 'rest' && hyNoGym()) Object.assign(step, { kind: 'restTrain', sub: '', cta: 'See my week', secondary: 'Calm now' });
+  else if (step.kind === 'rest') Object.assign(step, { kind: 'restTrain', sub: `Next: ${todayName()}${todayItems().length ? `, ${todayItems().length} exercises` : ''}.`, cta: 'Train anyway', secondary: 'Calm now' }); // 23 Dec 2026 (ease): one short line, so the button clears the tab bar at 375 x 667; "Calm now" under it already offers the calm session
   return { step, morningDue, level, noTraining };
 }
 /** Home's one current context: hold, rehab, a session in progress, readiness, goals, minutes, time zone and plan. */
@@ -7943,7 +8113,8 @@ function buildHomeCtx(level, ns = stepNow(level)) {
   lastStep = homeCtx.step;
   return homeCtx;
 }
-function homeCtxOf(level, ns = stepNow(level)) {
+function homeCtxOf(...a) { return drawing(() => homeCtxOfNow(...a)); } // reads only: today's plan is worked out once for it (30 Dec 2026)
+function homeCtxOfNow(level, ns = stepNow(level)) {
   const tdk = dayKey(Date.now()), it = (() => { try { return dayItems(); } catch { return null; } })();
   let tz; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* device day */ }
   return HCX.homeContext({
@@ -7999,7 +8170,7 @@ function renderNext(level) {
     const rest = step.kind === 'restTrain' || step.kind === 'hold';
     hs.hidden = !['workout', 'continue'].includes(step.kind) && !rest;
     hs.dataset.on = hs.hidden ? '0' : '1'; // the Today card decides whether it actually shows (renderTodayCard)
-    hs.textContent = rest ? (step.kind === 'hold' ? step.cta : step.secondary || 'Calm now') : step.kind === 'continue' ? 'Continue workout' : /^optional/i.test(step.eyebrow || '') ? 'Start optional workout' : 'Start today\'s workout';
+    hs.textContent = rest ? (step.kind === 'hold' ? step.cta : step.secondary || 'Calm now') : step.kind === 'continue' ? 'Continue workout' : /^optional/i.test(step.eyebrow || '') ? 'Start optional workout' : step.run ? 'Start today\'s run' : 'Start today\'s workout';
     hs.onclick = step.kind === 'hold' && step.go ? go.hold : rest ? () => { tab('calm'); startCalmNow(); } : () => { tab('train'); go[step.kind](); };
   }
   try { renderTodayCard(); } catch (e) { console.warn('today card', e); }
@@ -9534,7 +9705,8 @@ function saveWorkoutNote(text) {
 }
 // Classes follow the client: no jumping with a sore knee or hip; no dumbbell classes without dumbbells.
 function sorePounding() { const a = painNow().find(x => x === 'knee' || x === 'hip'); return a ? personal.PAIN[a].label.toLowerCase() : ''; }
-function classOk(c) { const eq = personal.equipNow(S.profile); return !(c.equipment === 'dumbbells' && eq && eq.length && !eq.includes('dumbbells')); }
+function classOk(c) { const eq = personal.equipNow(S.profile); return !(c.equipment === 'dumbbells' && eq && eq.length && !eq.includes('dumbbells')) && ownLeft(c); }
+function ownLeft(c) { try { const g = condNow(); return !g.maxSets || (c.equipment !== 'dumbbells' && classes.keepsOwn(c, k => TG.classMoveOut(k, classes.MOVES[k], LIB, g))); } catch (e) { console.warn('class limits', e); return true; } }
 
 // First-set feedback is a fact. Changing weight is a separate choice.
 function latestCalibration(k) {
@@ -9736,7 +9908,7 @@ function quickLog(k) {
 function qlDraw() {
   if (!ql) return;
   const done = setsToday(ql.k), of = plannedSets(ql.k);
-  $('#qlSet').textContent = `Set ${done + 1}${of ? ' of ' + of : ''}`;
+  $('#qlSet').textContent = `Set ${done + 1}${of > done ? ' of ' + of : ''}`;
   $('#setupEyebrow').textContent = `${LIB[ql.k].name} · set ${done + 1}`;
   if (ql.cls) $('#qlKg').value = +prog.toUnit(ql.kg, unit()).toFixed(2);
   $('#qlReps').value = ql.reps;
@@ -9837,7 +10009,8 @@ function wlAutoFinish() {
   const rec = WEV.autoOutcome(S, w, { counts, planned });
   if (rec?.status === 'completed' && !w.done) { try { toast('All planned sets logged. Workout saved as done.'); } catch {} }
 }
-function wlOpen() {
+function wlOpen() { return drawing(wlOpenNow); } // reads only: today's plan is worked out once for it (30 Dec 2026)
+function wlOpenNow() {
   const w = S.wl; if (!w || w.done || w.autoDone || w.day !== todayKey() || !w.ids?.length) return null; // w.autoDone: all planned sets logged, so nothing is left to resume
   const done = w.ids.reduce((a, k) => a + setsToday(k), 0); if (!done) return null;
   return { done, total: Math.max(done, w.ids.reduce((a, k) => a + plannedSets(k), 0)) };
@@ -10045,7 +10218,8 @@ function wlWarmCard() {
    still drawn, with its ids and handlers. Browser tests about the parts set qk_wlopen (tests/browser.cjs). */
 const wlView = { open: {}, more: {} };
 const wlAllOpen = () => { try { return ['qk_wlopen', 'qk_unfold', 'qk_openfolds'].some(k => localStorage.getItem(k) === '1'); } catch { return false; } };
-function renderWorkLog() {
+function renderWorkLog() { return drawing(drawWorkLog); }
+function drawWorkLog() {
   if (!wl) return;
   const u = unit(), show = kg => (kg == null ? '' : +prog.toUnit(kg, u).toFixed(2));
   const who = wlWho();
@@ -10080,8 +10254,8 @@ function renderWorkLog() {
     const opened = isOpen(e), more = opened && isMore(e);
     if (!e.loggable && !opened) return `<div class="wl-ex wl-coached later${e.complete ? ' complete' : ''}" data-wlcoachcard="${e.k}"><button type="button" class="wl-name" data-wltoggle="${e.k}" aria-expanded="false" aria-label="Open ${esc(it.name)}, ${e.doneCount} of ${e.planned} done"><b>${esc(it.name)}</b><span class="muted small">${e.complete ? '✓' : `${esc(String(item(e.k)?.[1] || e.planned))} × ${esc(String(item(e.k)?.[2] || ''))}`}</span></button><button type="button" class="ghost" data-wlcoach="${e.k}" aria-label="${e.complete ? 'Do it again' : 'Start'}: ${esc(it.name)}">${e.complete ? 'Again' : 'Start'}</button></div>`;
     if (!e.loggable) return `<div class="wl-ex wl-coached${e.complete ? ' complete' : ''}${opened ? '' : ' later'}" data-wlcoachcard="${e.k}"><div class="wl-exhead"><b>${esc(it.name)}</b><span class="muted small">${e.doneCount}/${e.planned} done</span></div>
-      <p class="muted small" style="margin:0">${esc(String(item(e.k)?.[1] || e.planned))} × ${esc(String(item(e.k)?.[2] || ''))}, with a timer.</p>${opened ? how : ''}
-      <div class="wl-tools"><button type="button" class="cta" data-wlcoach="${e.k}">${e.complete ? 'Do it again' : 'Start with QK'}</button></div></div>`;
+      <p class="muted small" style="margin:0">${esc(String(item(e.k)?.[1] || e.planned))} × ${esc(String(item(e.k)?.[2] || ''))}</p>${opened ? how : ''}
+      <div class="wl-tools"><button type="button" class="cta" data-wlcoach="${e.k}">${e.complete ? 'Do it again' : 'Start with QK'}</button>${e.complete ? '' : `<button type="button" class="ghost" data-wlcoachdone="${e.k}" aria-label="Set ${e.doneCount + 1} done: ${esc(it.name)}">Set done</button>`}</div></div>`;
     return `<div class="wl-ex${e.complete ? ' complete' : ''}${opened ? '' : ' later'}${more ? ' more-on' : ''}" data-wlex="${e.k}">
       <div class="wl-exhead"><button type="button" class="wl-name" data-wlhist="${e.k}" aria-label="${esc(it.name)}: history"><b>${esc(it.name)}</b><span class="chev" aria-hidden="true">›</span></button><div class="wl-tools">${opened ? tools : ''}${allOpen ? '' : `<button type="button" class="wl-toggle" data-wltoggle="${e.k}" aria-expanded="${opened}" aria-label="${opened ? 'Close' : 'Open'} ${esc(it.name)}, ${Math.min(e.doneCount, e.planned)} of ${e.planned} sets done">${opened ? '' : `<span class="num">${e.complete ? '✓ ' : ''}${e.doneCount}/${e.planned}</span>`}<span class="chev" aria-hidden="true">${opened ? '⌃' : '⌄'}</span></button>`}</div></div>
       ${note && opened ? `<p class="muted small" style="margin:0">${esc(note.trim())}</p>` : ''}${opened && techOf(e) && !techOf(e).hard ? `<p class="small wl-tech" style="margin:0">${esc(techOf(e).text)}</p>` : ''}${opened && item(e.k)?.[4] === 'Meet single' && meetSingle(e.k) ? `<p class="small wl-tech" style="margin:0">First, 1 rep at ${esc(prog.fmtW(meetSingle(e.k), u))}. Then these sets.</p>` : ''}${exNote(e.k)}${jointLine(e)}${stallLine(e)}${opened ? warmLine(e, kind === 'light') : ''}${more ? how + anatBtn(e.k, it) : ''}
@@ -10153,17 +10327,17 @@ function wlRest(secs, k, opts = {}) {
 // notification does. secs 0 cancels it. Web and Android without the plugin: nothing happens.
 const REST_ID = 7001;
 let restPerm = null; // the phone's notification permission, read once at start (native app only)
-try { const LN0 = globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications; LN0?.checkPermissions?.().then(p => { restPerm = p.display; }).catch(() => {}); } catch {}
+try { const LN0 = !OP.previewOn() && globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications; LN0?.checkPermissions?.().then(p => { restPerm = p.display; }).catch(() => {}); } catch {}
 /** Offer "Alert me when rest is over?" on the finished-workout screen: once, native app, not yet answered by iOS. */
 const restAskDue = () => !S.prefs?.restAsked && ['prompt', 'prompt-with-rationale'].includes(restPerm);
 async function answerRestAsk(yes) {
   (S.prefs ||= {}).restAsked = true; persist();
   if (!yes) return;
-  const LN = globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications; if (!LN) return;
+  const LN = !OP.previewOn() && globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications; if (!LN) return;
   try { const p = await LN.requestPermissions(); restPerm = p.display; toast(p.display === 'granted' ? 'Done. Your phone will tell you when rest is over.' : 'Notifications are off for Shred. You can turn them on in Settings.'); } catch {}
 }
 async function restAlert(secs) {
-  const LN = globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications; if (!LN) return;
+  const LN = !OP.previewOn() && globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.LocalNotifications; if (!LN) return;
   try {
     await LN.cancel({ notifications: [{ id: REST_ID }] });
     if (!(secs > 0)) return;
@@ -10270,7 +10444,7 @@ $('#wlList').addEventListener('click', e => {
     renderWorkLog();
     // 22 Dec 2026: inside a superset the partner comes straight after, and the rest is taken when the round is done
     // (js/supersets.js nextUp, the rule the one-exercise-at-a-time flow already follows).
-    const nx = s.type !== 'W' ? SS.afterSet((dayItems() || []).filter(x => wl.ids.includes(x[0])), Object.fromEntries(wl.ids.map(id => [id, workToday(id)])), Object.fromEntries(wl.ids.map(id => [id, plannedSets(id)])), k) : null;
+    const nx = s.type !== 'W' ? drawing(() => SS.afterSet((dayItems() || []).filter(x => wl.ids.includes(x[0])), Object.fromEntries(wl.ids.map(id => [id, workToday(id)])), Object.fromEntries(wl.ids.map(id => [id, plannedSets(id)])), k)) : null;
     if (nx && !nx.rest && nx.id !== k && LIB[nx.id]) { clearInterval(wlTimer); clearTimeout(wlRestHide); wlRestT = null; $('#wlRest').hidden = true; restAlert(0); RA.endRest(); toast(`Superset: straight on to ${LIB[nx.id].name}. Rest after it.`); wlFocus(nx.id); return; }
     wlRest(rest, k, s.type === 'W' ? {} : { plan: planRest }); return;
   }
@@ -10340,6 +10514,16 @@ $('#wlList').addEventListener('click', e => {
   }
   const tg = t.closest('[data-wltoggle]'); if (tg) { wlView.open[tg.dataset.wltoggle] = tg.getAttribute('aria-expanded') !== 'true'; return renderWorkLog(); }
   const mo = t.closest('[data-wlmore]'); if (mo) { wlView.more[mo.dataset.wlmore] = mo.getAttribute('aria-expanded') !== 'true'; return renderWorkLog(); }
+  // 31 Dec 2026: a station or a timed move done without the timer (at the gym, on a busy sled) is one tap, like any other set.
+  const cd = t.closest('[data-wlcoachdone]');
+  if (cd) {
+    const k = cd.dataset.wlcoachdone, x = LIB[k], it = (dayItems() || []).find(i => i[0] === k), d = String(it?.[2] || ''), at = Date.now();
+    if (wlTapGuard.key === `${k}:coach` && at - wlTapGuard.t < 600) return; // a double tap is one set
+    wlTapGuard = { key: `${k}:coach`, t: at, x: -99, y: -99 };
+    S.sessions.push({ ...activeStamp(), at, ex: k, name: x.name, reps: /^\d+$/.test(d) ? +d : 0, secs: /^\d+\s*s$/.test(d) ? parseInt(d, 10) : undefined, good: 0, guided: true, kind: x.kind }); persist(); logProgramDay(k); renderWorkLog();
+    toastAct('Set done.', 'Undo', () => { S.sessions = S.sessions.filter(q => !(q.ex === k && q.at === at)); unlogProgramDay(); persist(); clearInterval(wlTimer); clearTimeout(wlRestHide); wlRestT = null; $('#wlRest').hidden = true; restAlert(0); RA.endRest(); renderWorkLog(); });
+    return wlRest(it?.[3] || 90, k);
+  }
   const coach = t.closest('[data-wlcoach]'); if (coach) { camFromWork = true; camWarm = null; return openSetup(coach.dataset.wlcoach); }
   const sw = t.closest('[data-wlswap]'); if (sw) { exKey = sw.dataset.wlswap; return $('#busyBtn').onclick(); }
   const anb = t.closest('[data-anat]'); if (anb) { const x = LIB[anb.dataset.anat]; return openAnat({ feature: 'gym', muscles: x?.muscles || [], exercise: x?.name }); }

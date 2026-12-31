@@ -75,8 +75,22 @@ export function assessedLine(assessed, counted) {
 /** Why a form percentage is hidden, in plain words; never a verdict on technique. */
 export const HIDDEN_FORM_LINE = 'Form % hidden: the camera could not see enough of the reps. That is about the view, not your technique, and it does not hold back your next weights.';
 
+/**
+ * How much of a set was in sight (30 Dec 2026): a clip whose legs were lost against a dark floor counted 3 of 5 squats and
+ * still showed 100% with no warning. Frames lost before the first clear one or after the last (walking to and from the
+ * phone) are not part of the set. s: { seen, lost, run }.
+ */
+export function formSight(s, ok) {
+  const o = s || { seen: 0, lost: 0, run: 0 };
+  return ok ? { seen: o.seen + 1, lost: o.lost + (o.seen ? o.run : 0), run: 0 } : { ...o, run: o.run + 1 };
+}
+export const SIGHT_WARN = 0.2; // [J] a fifth of the set out of sight: a rep may have gone by unseen
+export const SIGHT_LINE = 'I lost sight of you for part of this set, so some reps may be missing.';
+export const sightLine = s => (s?.seen && s.lost / (s.seen + s.lost) >= SIGHT_WARN ? SIGHT_LINE : '');
+
 /** "12 clean" or "12 clean · 3 not judged": the words under the rep counter and in the summary. */
 export function cleanLabel(t) {
+  if (t.notJudged && t.faulty) return `${t.clean} clean · ${t.faulty} to work on · ${t.notJudged} not judged`; // the three add up to the reps
   return t.notJudged ? `${t.clean} clean · ${t.notJudged} not judged` : `${t.clean} clean`;
 }
 

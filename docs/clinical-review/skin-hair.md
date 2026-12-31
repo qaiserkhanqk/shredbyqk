@@ -179,6 +179,45 @@ Reviewed by: ______________________  Registration: ____________  Date: _________
 
 Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
 
+## Which product comes first (21 rules, 30 Dec 2026)
+
+The app shows one product for each step. First it removes everything that fails the safety checks above, every medicine,
+and every product without a full ingredient list. Since 31 Dec 2026 three more kinds are left out of the steps, all our
+judgement: creams and lotions made for the body (`tools/skin-body.json`), anything with sponge spicules (no independent
+test together with retinol on faces was found), and, for the vitamin C and niacinamide steps, products where that ingredient
+is not in the first third of the list. If nothing suits, a vitamin C or acid step is left out. The table's rules then only change the ORDER of what is left. They never block
+a product or let one through. Members never see these labels. Two small pluses are not about skin: where a brand is from
+(Korean 1.5 points, Japanese 0.75, Pakistani 0.5) and a real photo (0.2, less than any skin rule).
+
+"Judgement" means no study was found that was free of seller money and done on faces like our members'. Who paid for each study:
+`docs/research/skin-picks-evidence-2026-12-30.md`. The points behind each rule are all our judgement.
+
+| Rule | For | Puts first | Basis | Studies (PMID) | What the evidence does not show |
+|---|---|---|---|---|---|
+| `pick.dry.humectant` | Dry skin | a moisturiser with glycerin or urea high in its list | Independent | 28166390, 42755659 | Studied in eczema and in dry feet with diabetes, not on healthy faces. |
+| `pick.dry.rich` | Dry skin | a richer cream | Judgement | 28166390 | No kind of moisturiser was reliably better than another. |
+| `pick.dry.ha` | Dry skin | low-weight hyaluronic acid, a small plus | Judgement | 38829483 | 36 people aged 60 to 80, on the legs. Only measured moisture rose; dryness scores and water loss did not differ. |
+| `pick.dry.alcohol` | Dry skin | no drying alcohol high in the list | Judgement | 17578437 | 60 to 100% alcohol lowered skin moisture in 15 people but did not harm the skin barrier, and irritated less than washing; funding not stated. Not tested in face creams. High means the first third of the list; the pack does not give the amount. |
+| `pick.dry.wash` | Dry or sensitive skin | a cream, milk or oil cleanser without soap or sulfates | Judgement | 29460655 | A review of washing found too few good studies to advise. |
+| `pick.wash.oil` | Everyone, the only wash of the morning or evening | a gel, foam, milk or cream wash before a cleansing oil or balm | Judgement | 31157512 | Not because oil is harsher: of 20 people, 1 felt dry after the oil and 8 after a foaming cleanser. The two took off ordinary sunscreen about equally; the oil did better on waterproof sunscreen. Oils stay under Similar. |
+| `pick.oily.light` | Oily skin, shine or visible pores | a light gel, fluid or lotion; not a rich cream | Judgement | none found | No good independent study of texture by skin type was found. No promise about pores. |
+| `pick.oily.wash` | Oily skin, shine or visible pores | a gel or foaming cleanser | Judgement | 29460655 | Too few good studies. |
+| `pick.oily.niacinamide` | Oily skin, shine or visible pores | niacinamide in the moisturiser | Judgement | 16766489 | Small study, mixed results, funding not stated. |
+| `pick.combination.light` | Combination skin | a light lotion with glycerin; not a rich cream | Judgement | none found | No good independent study found. |
+| `pick.normal.plain` | Normal skin | something neither very light nor very rich | Judgement | none found | No good independent study found. |
+| `pick.sensitive.plain` | Sensitive or itchy skin | no fragrance and no drying alcohol | Judgement | 30370565, 31834575 | Contact allergy to fragrance mix 3.5% of people (paid by an industry-linked foundation). No trials of care plans for sensitive skin. |
+| `pick.redness.plain` | Redness | no fragrance and no drying alcohol | Judgement | 30370565, 42876425 | The moisturiser trials found were paid by a seller or did not name who paid. |
+| `pick.breakouts.light` | Breakouts | a light product, not a heavy or oily one | Judgement | 40765696, 16488305 | A link in 151 people, not proof; "pore-clogging" ingredients do not always clog in the finished product. |
+| `pick.breakouts.niacinamide` | Breakouts | niacinamide in the moisturiser, a small plus | Judgement | 32356369 | Benefit unclear, low certainty. |
+| `pick.pigment.tint` | Dark marks | a sunscreen tinted with iron oxides | Judgement | 24313385, 35290681 | 68 people with melasma, funding not stated; the review that agrees was paid by Beiersdorf. |
+| `pick.pigment.cream` | Dark marks | niacinamide or vitamin C in the moisturiser, a small plus | Judgement | 21822427, 37128827 | 27 and 139 people, funding not stated. |
+| `pick.sun.high` | Early lines, dark marks or redness | SPF 50 | Judgement | 23732711 | Daily sunscreen slowed skin ageing (903 adults, public funding). That SPF 50 is better than 30 for this is our judgement. |
+| `pick.lines.cream` | Early lines | a moisturiser with glycerin or urea, a small plus | Judgement | none found | Softer look only. |
+| `pick.dullness.cream` | Dull or rough skin | niacinamide or vitamin C in the moisturiser, a small plus | Judgement | 8651713, 9598014 | The better studies are of acids (74 and 75 people, funding not stated), which have their own step. |
+| `pick.retinol.low` | The retinoid step, any concern | the lowest strength; when the pack gives none, plain retinol or retinal before a product with only its relatives (esters) | Judgement | 42653210, 17515510 | 0.1% did about as well as 0.25% in 28 women with lighter skin, without a no-retinol group. The older trial was on arms, average age 87. No independent proof on faces like our members'. |
+
+Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
+
 ## "What may be contributing" lines (7)
 
 Shown on the Skin page from the member's own logs. At most 3 at a time. Each is worded as "may", never as a cause.

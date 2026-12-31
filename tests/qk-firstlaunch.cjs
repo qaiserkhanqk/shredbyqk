@@ -96,9 +96,8 @@ async function page(b) {
       await tap(p, '[data-qkforget]'); await p.waitForTimeout(200);
       const sf = await S(p);
       check('Forget: the example is gone from the saved record and today\'s saved choice too', !(sf.firstChoices || []).length && !sf.qkToday, JSON.stringify([sf.firstChoices, sf.qkToday]));
-      { const o = globalThis.OUT || [], other = o.filter(x => !/^fonts\.(googleapis|gstatic)\.com/.test(x));
-        check('no request except the typeface stylesheet left the phone (no personal data)', other.length === 0, other.join(', '));
-        console.log(`note: typeface requests attempted offline: ${o.length - other.length} (fonts.googleapis.com; known gap: self-host the fonts)`); }
+      { const o = globalThis.OUT || [], other = o; // the fonts are kept in the app (30 Dec 2026)
+        check('no request left the phone', other.length === 0, other.join(', ')); }
       check('no JavaScript errors (strength run)', errs.length === 0, errs.join(' | '));
       await c.close();
     }

@@ -11,7 +11,7 @@
 // that a doctor has cleared them.
 import { healthFlagsOf } from './health-profile.js';
 import { lifeStage } from './lifestage.js';
-import { impactReady, cardOf } from './lifestage-card.js'; // 23 Dec 2026 (female brief): the scoped return to running and impact after a birth, and her care team's limits
+import { impactReady, cardOf, earlyBirth } from './lifestage-card.js'; // 23 Dec 2026 (female brief): the scoped return to running and impact after a birth, and her care team's limits
 import { doctorHold, feverOn, HOLD_TEXT } from './exercise-safety.js'; // 23 Dec 2026: maxTestAllowed (below)
 import { openWarning } from './rehab-flow.js';
 import { isImpact } from './heavier.js'; // 30 Dec 2026: one list of high-impact moves, the one larger bodies already use
@@ -197,6 +197,8 @@ const G = Object.fromEntries(GUARDS.map(g => [g.id, g]));
 
 export const UNCLEAR_SAY = 'Because "pregnant or breastfeeding" is ticked, the app leaves out moves lying on your back, jumping and moves where you could fall, and keeps lifts moderate.';
 export const READY_SAY = 'Running and impact are back, as you told the app your care team approved them. Heavy sets stay out while you recover. Stop and tell the app if anything hurts, leaks or feels heavy.';
+export const EARLY_UNSAID = 'Short and gentle for now, with no weights, because the app does not know how long ago the birth was. You can add it in Me, under Health profile.';
+export const EARLY_SAY = 'In the first 6 weeks after a birth the app leaves out weights and keeps sessions short and gentle. Follow what your doctor or midwife told you.';
 export const JOINT_SAY = 'You told the app about bone or joint limits, so it leaves out sit-ups, crunches and deep forward bends.';
 export const MIN_REPS = 8, MOD_REPS = '8-12'; // [J] rep floor for the moderate-load guards
 const SUPINE = /\b(bench press|floor press|chest press|chest fly|dumbbell fly|skull|pullover|glute bridge|hip thrust|dead bug|leg raise|flutter|lying)\b/i, NOT_SUPINE = /side-lying|incline|standing|seated|hanging|prone|machine/i;
@@ -227,6 +229,7 @@ const MAT_OUT = new Set(['bridgesD', 'walkouts', 'skips', 'cobra', 'butterfly', 
 export const routineMoveOk = (key, move, lib, g) => {
   const x = lib?.[move?.lib] || null, mat = x?.kind === 'pilates' || /^p[A-Z]/.test(key);
   if (g?.pregnant) return !MAT_OUT.has(key) && !mat && !(x && pregnancyOut(x));
+  if (g?.maxSets && EARLY_MORE.test(`${move?.name || ''} ${x?.name || ''}`)) return false; // the first 6 weeks after a birth
   if (g?.noImpact) return !['skips', 'walkouts', 'cobra'].includes(key) && !['pHundred', 'pRollUp', 'pTeaser', 'pCrissCross', 'pDoubleLeg', 'pNeckPull', 'pChestLift', 'pLegPullFront', 'pPushUp', 'pRolling', 'pSeal'].includes(key);
   if (g?.lowImpact) return key !== 'skips';
   return true;
@@ -234,12 +237,18 @@ export const routineMoveOk = (key, move, lib, g) => {
 /** Is this class move out for her or him? The gym rules, read by library id or, for moves the library does not have, by name.
  *  30 Dec 2026: classes only knew about rehab, so a pregnant member could be called through jump squats and burpees. */
 export const classMoveOut = (key, move, lib, g) => !!g && !move?.seated && ((!!move?.jump && !!(g.noImpact || g.lowImpact)) || (/burpee/i.test(move?.name || '') && !!(g.noImpact || g.lowImpact))
-  || g.avoid([lib?.[move?.lib], { id: key, name: move?.name || '' }].filter(Boolean)).length > 0);
+  || g.avoid([lib?.[move?.lib], { id: key, name: move?.name || '', equipment: /dumbbell|kettlebell|barbell/i.test(move?.name || '') || /^db[A-Z]/.test(key) ? 'Dumbbells' : 'No equipment' /* unsaid, it read as a loaded gym lift and every class became breathing */ }].filter(Boolean)).length > 0);
 const FLEXION = /sit-?up|crunch|russian twist|v-?up|toe touch|jackknife|roll-?up|jefferson|rollover/i;
 const FALL = /box jump|depth jump|bench jump|pistol|skating|trail|bosu|handstand|muscle-?up/i;
 /** Does this library entry ask for running? 26 Dec 2026 (audit M01): the HYROX run and the sprint start slipped past the name test. */
 export const isRunItem = x => !!x && (x.kind === 'run' || ['hyroxRun', 'accelSprint'].includes(x.id) || /\bsprints?\b|jogging|\brun(ning)?\b/i.test(x.name || ''));
 const isLoaded = x => !!x && !x.rehab && ['gym', 'olympic'].includes(x.kind || 'gym') && !['Bodyweight', 'No equipment', 'Band'].includes(x.equipment);
+
+// The first 6 weeks after a birth, when she said so (30 Dec 2026) [J], not yet checked by a clinician: no weights, no floor or bar
+// strength work, no lunges or steps, two sets at most. It only takes work out; after that the after-birth rule above goes on as before.
+const EARLY_MORE = /push-?up|press-?up|pull-?up|chin-?up|\bdips?\b|plank|side bridge|lunge|split squat|step-?up|step-?down|bulgarian|carry|inverted row|muscle-?up|nordic|copenhagen|stair|step ?mill|single.?leg|superman|prone|back extension|good morning|jackknife|v-?sit|\bskat|shrimp|cossack|suspension|inchworm|walk-?out|spanish squat|heel drop|long-lever|plyo|greatest stretch|cobra|upward stretch/i;
+const EARLY_MAX_MIN = 15; // [J] a 35-minute ride sat beside a line that said "short"
+const earlyBirthOut = x => isLoaded(x) || ['hyrox', 'olympic', 'pilates'].includes(x?.kind) || (EARLY_MORE.test(x?.name || '') && !/^wall /i.test(x?.name || ''));
 
 /**
  * What the declared conditions change. Pure. opts.age overrides profile.age.
@@ -257,8 +266,10 @@ export function conditionGuards(S, opts = {}) {
   // 23 Dec 2026 (female brief): `cleared` (the general record) no longer lifts the after-birth rule. ready: the scoped
   // approval plus a clear readiness check for this recovery. careLimit: her care team's own limit, from the card.
   const postpartum = !!ls.postpartum, pregnant = !!ls.pregnant;
-  let ready = false, careLimit = false, jointLimit = null;
-  try { ready = postpartum && !pregnant && impactReady(S, opts.now ?? 0).ok; const cr = cardOf(S)?.consent?.plan ? cardOf(S).detail?.care?.restrictions : null; careLimit = cr === 'yes' || cr === 'unsure';
+  let ready = false, careLimit = false, jointLimit = null, early = false, birthSaid = true;
+  if (postpartum) try { // with pregnant ticked too, the stricter of the two still holds
+    const e = earlyBirth(S, opts.now ?? 0); early = e.early; birthSaid = e.known; } catch { early = true; birthSaid = false; } // not known is the most careful case
+  try { ready = postpartum && !pregnant && !early && impactReady(S, opts.now ?? 0).ok; const cr = cardOf(S)?.consent?.plan ? cardOf(S).detail?.care?.restrictions : null; careLimit = cr === 'yes' || cr === 'unsure';
     // Menopause card, "Has a doctor given you bone or joint limits for exercise?" (29 Dec 2026): it was asked and never read.
     // Yes = the care-team limit above. Not sure = the low-bone-density limits only (no deep forward bends, no all-out tests).
     const dc = cardOf(S), bl = dc?.consent?.plan && (dc.stages?.perimenopause || dc.stages?.menopause) ? dc.detail?.midlife?.boneLimits : null;
@@ -277,6 +288,7 @@ export function conditionGuards(S, opts = {}) {
     if (((on['postpartum.safer'] && !ready) || (pregnant && ppHold) || careLimit || tja) && isRunItem(x)) return true;
     if (ppHold && !ready && (k === 'plyo' || k === 'run' || /jump|burpee|sprint|jogging|running|skipping/i.test(n))) return true;
     if (ppHold && !ready && (isSpringy(x) || isHardWork(x))) return true;
+    if (early && earlyBirthOut(x)) return true;
     if (ppHold && !ready && (BIRTH_MORE.test(n) || SWING.test(n) || FLEXION.test(n))) return true;
     if (lowImpact && isSpringy(x)) return true;
     if (careLimit && (k === 'plyo' || k === 'run' || k === 'olympic' || /jump|burpee|sprint|jogging|running|skipping/i.test(n))) return true;
@@ -285,17 +297,20 @@ export function conditionGuards(S, opts = {}) {
     return false;
   }).map(x => x.id);
   // The older single tick "Pregnant or breastfeeding" keeps every safeguard but is never worded as a pregnancy.
-  const sayOf = id => (id === 'pregnancy.safer' && ls.unclear ? UNCLEAR_SAY : id === 'postpartum.safer' && ready ? READY_SAY : id === 'osteoporosis.no-flexion' && !boneSaid ? JOINT_SAY : G[id].say);
+  const sayOf = id => (id === 'pregnancy.safer' && ls.unclear ? UNCLEAR_SAY : id === 'postpartum.safer' && early ? (birthSaid ? EARLY_SAY : EARLY_UNSAID) : id === 'postpartum.safer' && ready ? READY_SAY : id === 'osteoporosis.no-flexion' && !boneSaid ? JOINT_SAY : G[id].say);
   return { active, info, avoid, minReps: moderate ? MIN_REPS : 0, noMax: moderate || on['older.no-max'] || bone || tja, noAdd: moderate, noAdultBands: on['youth.no-adult-bands'],
     noImpact: pregnant || (ppHold && !ready) || careLimit || tja,
     lowImpact, // 65 or over, or blood pressure or heart, not cleared: no jumps in the plan or a class
     pregnant, noRun: (ppHold && !ready) || careLimit || tja, // 26 Dec 2026 (audit M01): the same answer as js/stage-resolver.js noRun, plus a replaced joint. Pregnancy alone is not a running ban.
-    impactReady: ready, unclear: !!ls.unclear,
+    maxSets: early ? 2 : 0, impactReady: ready, unclear: !!ls.unclear,
     notes: active.filter(id => id !== 'youth.no-adult-bands' && id !== 'older.no-max').map(sayOf),
     infoNotes: info.map(id => (ruleApproved(id) ? G[id].rule : G[id].say)) };
 }
 /** Sets under the rep floor on loaded lifts become 8-12 (the builder then picks a weight for that range). */
 export function moderateItems(items, lib, g) {
+  if (g?.maxSets) items = items.map(it => { const m = /^(\d+)(?:[–-]\d+)? min/.exec(String(it[2] ?? '')); return m && +m[1] > EARLY_MAX_MIN ? [it[0], it[1], `${EARLY_MAX_MIN} min easy`, ...it.slice(3)] : it; }).map(it => (+it[1] > g.maxSets ? [it[0], g.maxSets, ...it.slice(2)] : it));
+  // So much is out in those weeks that a day can shrink to one move: an easy walk and gentle core make it a session again.
+  if (g?.maxSets) for (const f of [['walk', 1, '10 min', 0], ['deadBug', 2, '8/side', 45], ['xBodyweightSquat', 2, '8-10', 60]]) if (items.length < 3 && lib?.[f[0]] && !items.some(it => it[0] === f[0])) items = [...items, f];
   if (!g?.minReps) return items;
   return items.map(it => { const lo = +(/^(\d+)/.exec(String(it[2] ?? '').trim()) || [])[1]; return lo && lo < g.minReps && isLoaded(lib?.[it[0]]) ? [it[0], it[1], MOD_REPS, ...it.slice(3)] : it; });
 }

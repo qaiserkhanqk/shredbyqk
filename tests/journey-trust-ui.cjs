@@ -38,7 +38,7 @@ const reopen = async (p, f) => {
     await walkSignUp(p, { route: 'rehab', injury: 'Knee', name: 'Test', age: 30 }); await p.waitForTimeout(800);
 
     /* ---------- 1. Urgent warning sign, "I understand", programme starts ---------- */
-    await tap('#condList [data-screen]');
+    if (await p.$('#areaChips') && !(await p.$('#condList [data-screen]'))) await tap('#areaChips [data-area="Knee"]'); await tap('#condList [data-screen]');
     await answer(p, t => URGENT_Q.test(t)); await tap('#safetyGo');
     // 25 Dec 2026 (Digital Twin brief, requirement 11): this step used to tap "I understand — continue", skip the camera
     // and start a programme on top of an urgent sign (a hot, red, swollen joint). That path is closed: an urgent sign now
@@ -49,7 +49,7 @@ const reopen = async (p, f) => {
     await tap('#stopOk'); await p.waitForTimeout(200);
     const g0 = await gate(p);
     check('urgent sign at the start: kept, and exercise is held at once', g0.exercise === false && !!(await p.evaluate(() => window.__shred.S.rehab.warning)), JSON.stringify(g0));
-    await tap('#condList [data-screen]'); await p.waitForTimeout(200);
+    if (await p.$('#areaChips') && !(await p.$('#condList [data-screen]'))) await tap('#areaChips [data-area="Knee"]'); await tap('#condList [data-screen]'); await p.waitForTimeout(200);
     check('starting again while the warning is open shows the hold, not the questions or a plan', await p.isVisible('#startHeld') && !(await p.$('#flagList')) && !(await p.$('#startPlan')));
     await tap('#stopOk');
     await reopen(p, S => { const w = S.rehab.warning, now = Date.now();
@@ -107,7 +107,7 @@ const reopen = async (p, f) => {
     /* ---------- 5b. "OK, I'll get checked first" saves the warning (QK decision G) ---------- */
     await reopen(p, S => { S.rehab.warning = null; S.rehab.history = []; S.rehab.answers = {}; }); // a fresh start: no saved answers, so the full questions are asked
     await p.evaluate(() => window.__shred.tab('rehab')); await p.waitForTimeout(400);
-    await tap('#condList [data-screen]');
+    if (await p.$('#areaChips') && !(await p.$('#condList [data-screen]'))) await tap('#areaChips [data-area="Knee"]'); await tap('#condList [data-screen]');
     await answer(p, t => URGENT_Q.test(t)); await tap('#safetyGo');
     await tap('#stopOk'); await p.waitForTimeout(200);
     g = await gate(p);

@@ -40,7 +40,7 @@ export function initBloodsPlan(host) {
         const perWeek = {}; for (const sel of box?.querySelectorAll('select[data-bppw]') || []) perWeek[sel.dataset.bppw] = +sel.value;
         if (!ticked.length) { H.toast?.('Tick at least one change, or choose "No thanks".'); return; }
         const r = BP.decide(S, 'accept', ticked, { perWeek });
-        if (r.accepted.length) H.toast?.(BP.notesOnly(S.bloodPlan).length && !BP.applied(S.bloodPlan).filter(c => c.area !== 'nudge').length ? 'Kept as notes for your doctor. Your plan stays as it is.' : 'Added to your plan. You can undo any of them on the Bloods page.');
+        if (r.accepted.length) H.toast?.(BP.acceptedLine(S.bloodPlan, r.accepted));
       }
       H.persist(); render(); H.onChange?.(); return;
     }

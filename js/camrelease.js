@@ -41,6 +41,16 @@ export function frameLight(rgba) {
   const mean = sum / n, darkShare = dark / n;
   return { mean: Math.round(mean * 10) / 10, darkShare: Math.round(darkShare * 100) / 100, issue: mean < LIGHT.meanMax && darkShare >= LIGHT.darkShare ? 'dark' : null };
 }
+/** The current video frame as 32 × 18 RGBA pixels, or null. Read, used and dropped: nothing is kept. */
+export function smallFrame(video, doc = globalThis.document) {
+  try {
+    if (!video?.videoWidth || !doc?.createElement) return null;
+    const c = doc.createElement('canvas'); c.width = 32; c.height = 18;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(video, 0, 0, 32, 18);
+    const d = g.getImageData(0, 0, 32, 18).data; c.width = 0; c.height = 0;
+    return d;
+  } catch { return null; }
+}
 /** Reads a small copy of the current video frame. Returns null (never throws) when the frame can't be read. */
 export function videoLight(video, doc = globalThis.document) {
   try {

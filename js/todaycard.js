@@ -57,7 +57,7 @@ function pickAction(ctx = {}) {
       if (hour >= 21 || hour < 4) return { eyebrow: 'Tonight', line: 'Time to wind down. Slow breathing is here if you want it.', cta: 'Calm now', act: 'calm' };
       if (ctx.weighDue) return { eyebrow: 'Check-in day', line: 'A quick weigh-in keeps your food plan on track.', cta: 'Weigh in', act: 'weigh' };
     }
-    return { eyebrow: s.eyebrow || 'Today', line: `${ctx.name || s.title || 'Your session'}${ctx.minutes ? `, about ${ctx.minutes} min` : ''}.`, cta: optional ? 'Start optional workout' : 'Start today\'s workout', act: 'start' };
+    return { eyebrow: s.eyebrow || 'Today', line: `${ctx.name || s.title || 'Your session'}${ctx.minutes ? `, about ${ctx.minutes} min` : ''}.`, cta: optional ? 'Start optional workout' : s.run ? 'Start today\'s run' : 'Start today\'s workout', act: 'start' };
   }
   if ((kind === 'restTrain' || kind === 'rest') && s.play) return { eyebrow: 'Today', line: `${s.title}.`, cta: 'Calm now', act: 'start' }; // another sport's day, or a switched plan that starts tomorrow (27 Dec 2026)
   if (kind === 'restTrain' || kind === 'rest') return { eyebrow: 'Rest day', line: 'Rest is part of the plan. A short walk or calm session is plenty.', cta: 'Calm now', act: 'start' };

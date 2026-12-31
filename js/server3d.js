@@ -6,6 +6,7 @@
 // The video is sent once, never kept by the app; the server deletes it after reading the frames.
 import { isAdult } from './aigate.js';
 import { accountKey } from './owner.js';
+import { previewOn } from './ownerpreview.js'; // 31 Dec 2026: nothing is uploaded while viewing as someone else
 
 export const SERVER3D_CONFIG = {
   feature: false,     // master switch (developer flag)
@@ -25,7 +26,7 @@ export const ENGINE_FALLBACK = 'SAM 3D Body + OpenSim (server)';
 
 /** Can this person be offered server 3D at all? */
 export function server3dOffered({ profile, config = SERVER3D_CONFIG, now = Date.now() } = {}) {
-  return !!(config.feature && config.endpoint && isAdult(profile, now));
+  return !!(!previewOn() && config.feature && config.endpoint && isAdult(profile, now));
 }
 
 /** Switched on, with consent to the current wording, and still offered. setting: S.labServer3d */

@@ -5,7 +5,8 @@ import * as RR from '../js/recipe-reader.js';
 import * as RO from '../js/recipe-outcome.js';
 import * as RF from '../js/recipe-ref.js';
 import * as N from '../js/nutrition.js';
-import { retotal, FOODS, allowed, isRecipeItem } from '../js/dietplan.js';
+import { retotal, FOODS, allowed, isRecipeItem, makePlan } from '../js/dietplan.js';
+import * as COND from '../js/nutrition-conditions.js';
 import { contributions } from '../js/twin-adapters.js';
 
 let fails = 0;
@@ -188,6 +189,13 @@ check('one approval carries it out, for that meal only', done.ok && lead(S9.food
 check('the same approval used twice does nothing the second time (the meal has changed)', W.applySwap(S9, { key: kTue, meal: 'Lunch', from: prop.from, title: prop.to.title }, { pool, on: true }).why === 'changed');
 check('no week, or a coach\'s plan: no swap', W.proposeSwap(person(), kTue, 'Lunch', { pool, on: true }).why === 'no-week' && W.proposeSwap(S7, kTue, 'Lunch', { pool, on: true }).ok === false);
 check('with the switch off Muhammad gets nothing to act on', W.proposeSwap(S4, kTue, 'Lunch', { pool, on: false }).ok === false);
+
+/* ---------- Variety (30 Dec 2026): a vegan week had the same breakfast, lunch and snack every day ---------- */
+{ const veg = person({ planAnswers: { diet: 'vegan', meals: 4, avoid: [] } }); veg.profile.diet = 'vegan'; const v = W.planWeek(veg, { now: NOW, start: '2026-12-28' }).draft, row = n => v.keys.map(k => lead(v, k, n).options[0].title), B = row('Breakfast'), L = row('Lunch');
+  check('vegan week: breakfast and lunch are not the same two days running', [B, L].every(x => new Set(x).size > 1 && x.every((t, i) => !i || t !== x[i - 1])), JSON.stringify([B, L]));
+  check('the same inputs still give the same week', same(titles(v), titles(W.planWeek(veg, { now: NOW, start: '2026-12-28' }).draft)));
+  const bp = person(); bp.profile.healthFlags = ['bp']; const w = W.planWeek(bp, { now: NOW, start: '2026-12-28', basePlan: (a, t, s) => COND.rankPlan(makePlan(a, t, s), bp) }).draft /* ordered for her as the app does */, salty = o => o.items.some(i => ['seekhKebab', 'biryani', 'shamiKebab', 'reshmiKebab', 'paratha', 'lassi', 'chanaChaat'].includes(i.id));
+  check('high blood pressure: variety never puts a saltier dish ahead of one that is not', w.keys.every(k => w.days[k].plan.meals.every(m => m.held || m.from || !m.options[0] || !salty(m.options[0]) || m.options.every(salty))), JSON.stringify(titles(w))); }
 
 /* ---------- The Twin is told one plain fact, and only when it is handed one ---------- */
 const tw = contributions({ now: NOW, member: 'm1', plannedMeal: { name: 'Dinner', title: 'Chicken karahi', fromShare: true } }).find(c => c.id === 'planned-meal');

@@ -34,7 +34,7 @@ import { scoreCardHTML } from './symptom-score-ui.js';
 import { doctorCard, doctorChecks, hideDoctorChecks, overdueNextStep, TITLE as DOCTOR_TITLE, SOURCES as DOCTOR_SOURCES } from './doctorchecks.js';
 import { comfortSuggestions, pendingComfortQuestions, logComfortTry, logCareTry, tryable, answerComfort, deleteComfort, ANSWERS, REVIEW_STATUS } from './comfort.js';
 import { energyToday, markEnergyChoice, lighterToday, LIGHTER_KEY } from './energy.js';
-import { todayBlock, CAVEAT, openNow } from './todayblock.js';
+import { todayBlock, homeButton, CAVEAT, openNow } from './todayblock.js';
 import { IMPACT_QUESTION, IMPACT_ANCHORS, logImpact, deleteImpact, impactOn, impactProminence } from './impact.js';
 // 22 Dec 2026 (docs/roadmap/cycle.md): month calendar, her figures at a glance, plan-ahead windows, restore from her own export.
 import { fertileDays } from './fertile.js';
@@ -244,7 +244,7 @@ export async function homeSummary() {
     const b = todayBlock({ est, today, human, hide: M.estimatesHidden(s), openPeriod: open ? { start: open.start, day: diffDays(open.start, today) + 1 } : null, startedToday: !!open && open.start === today,
       asking: !!checkIn(s, today) || M.pendingPrompts(s, today).length > 0, pregnancy: !!s.situation?.pregnant });
     const q = quietToday(b, np, { estStatus: est.status, openPeriod: !!open });
-    return q ? { line: q.line, sub: q.sub || '', button: q.button } : closed;
+    return q ? { line: q.line, sub: q.sub || '', button: homeButton(q.button, est.cycleDay) } : closed;
   } });
   return out || (repo && outsideLevel(repo.read()) === 'safety' ? closed : null); // after a no Home always shows the same words
 }
@@ -555,11 +555,11 @@ function adjustHTML(s, today) {
    Never a diagnosis and never a condition name. Wording awaiting clinician review. */
 function doctorHTML(s, today) {
   const r = doctorCard(s, today); if (!r) return '';
-  return `<div class="card stack" id="cyDoctor"><span class="eyebrow">From your own logs · awaiting clinician review</span><b>${esc(DOCTOR_TITLE)}</b>
+  return `<div class="card stack" id="cyDoctor"><span class="eyebrow">From your own logs</span><b>${esc(DOCTOR_TITLE)}</b>
     <ul class="issues" id="cyDoctorList">${r.checks.map(c => `<li data-check="${esc(c.id)}">${esc(c.seen)}</li>`).join('')}</ul>
     <p class="small">${esc(r.note)}</p><p class="muted small">${esc(r.urgent)}</p>
     <div class="btn-row"><button class="ghost" type="button" data-act="doctorSummary">Make my summary for a doctor</button><button class="linkbtn" type="button" data-act="doctorHide">Hide for now</button></div>
-    <details><summary class="linkbtn">Where this comes from</summary><ul class="issues small">${DOCTOR_SOURCES.map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a> <span class="muted">${esc(x.used)}</span></li>`).join('')}</ul></details></div>`;
+    <details><summary class="linkbtn">Where this comes from</summary><p class="muted small">Wording awaiting clinician review.</p><ul class="issues small">${DOCTOR_SOURCES.map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a> <span class="muted">${esc(x.used)}</span></li>`).join('')}</ul></details></div>`;
 }
 
 function estimateHTML(s, est, today) {
@@ -661,7 +661,7 @@ function logHTML(s, today) {
     <div class="grid2" id="cyFlowRow"><label class="field">Flow, if you are on your period<select id="cyFlow"><option value="">Not logged</option>${Object.entries(M.FLOW).map(([v, l]) => `<option value="${v}" ${d.flow === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="field">${esc(M.IMPACT_QUESTIONS.flowImpact)}<select id="cyFlowImpact"><option value="">Not logged</option>${Object.entries(M.IMPACT).map(([v, l]) => `<option value="${v}" ${d.flowImpact === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
     ${cats.length ? `<div class="grid2">${cats.map(([k, c]) => `<label class="field">${c.label}<select data-sym="${k}"><option value="">Not logged</option>${c.options.map(([v, l]) => `<option value="${v}" ${d[k] === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}${M.categoryOn(s, 'pain') ? `<label class="field">${esc(M.IMPACT_QUESTIONS.painImpact)}<select id="cyPainImpact"><option value="">Not logged</option>${Object.entries(M.IMPACT).map(([v, l]) => `<option value="${v}" ${d.painImpact === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}${M.categoryOn(s, 'nausea') ? `<label class="field">${esc(PG.FLUIDS_QUESTION)}<select id="cyKeepFluids"><option value="">Not logged</option>${Object.entries(M.KEEP_FLUIDS).map(([v, l]) => `<option value="${v}" ${d.keepFluids === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}</div>` : ''}
-    ${cats.length ? `<details class="fold" id="cyPick"${symPick ? ' open' : ''}><summary class="small">Choose symptoms</summary>${pickRows(s)}</details>` : `<b class="small">Which symptoms do you want to log?</b>${pickRows(s)}`}
+    ${cats.length ? `<details class="fold" id="cyPick"${symPick ? ' open' : ''}><summary class="small">Choose symptoms</summary>${pickRows(s)}</details>` : `<b class="small" id="cyPickFirst" style="scroll-margin-top:72px">Which symptoms do you want to log?</b>${pickRows(s)}`}
     ${impactHTML(impactOn(s, today))}
     ${lhOn(s) ? `<label class="field">Ovulation test (LH), as you read it<select id="cyLh"><option value="">Not logged</option>${Object.entries(M.LH_RESULTS).map(([v, l]) => `<option value="${v}" ${d.lh === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
     <div class="btn-row"><label class="check"><input type="checkbox" id="cyUnwell" ${d.unwell ? 'checked' : ''}> Unwell</label><label class="check"><input type="checkbox" id="cyTravel" ${d.travel ? 'checked' : ''}> Travelling</label></div>
@@ -714,7 +714,7 @@ function companionHTML(s, today, est, f) {
    Describes her own entries against published criteria; never diagnoses; awaiting clinician review. */
 /* Pregnancy and postpartum modes (js/cycle/pregnancy.js, flag pregnancyMode). Prototype; wording awaiting clinician
    review. Warning signs are always one tap away; sources are shown. */
-const srcList = xs => `<details><summary class="linkbtn">Where this comes from</summary><ul class="issues small">${xs.map(x => `<li>${x.doi ? `<a href="https://doi.org/${esc(x.doi)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>` : `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>`}</li>`).join('')}</ul></details>`;
+const srcList = xs => `<details><summary class="linkbtn">Where this comes from</summary><p class="muted small">Wording awaiting clinician review.</p><ul class="issues small">${xs.map(x => `<li>${x.doi ? `<a href="https://doi.org/${esc(x.doi)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>` : `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>`}</li>`).join('')}</ul></details>`;
 /* An alert line (js/cycle/pregnancy.js). An urgent finding is drawn first and loudest; the fluids question is answered
    with one tap, here, privately (25 Dec 2026, Twin brief 06). */
 const alertHTML = a => (a.ask === 'keepFluids'
@@ -723,7 +723,7 @@ const alertHTML = a => (a.ask === 'keepFluids'
 const warnList = (id, intro, signs) => `<details id="${id}"><summary class="linkbtn"><b>Urgent warning signs</b></summary><div class="stack small" style="margin-top:6px"><p class="cy-alert"><b>${esc(intro)}</b></p><ul class="issues">${signs.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div></details>`;
 function pregnancyCardsHTML(s, today) {
   const out = [], p = PG.pregnancyToday(s, today), pp = PG.postpartumToday(s, today), day = s.days[today] || {};
-  if (p) out.push(`<div class="card stack" id="cyPregnancy"><span class="eyebrow">Pregnancy · prototype · awaiting clinician review</span>
+  if (p) out.push(`<div class="card stack" id="cyPregnancy"><span class="eyebrow">Pregnancy</span>
     <h2 class="display h2">${esc(p.weeksText)}</h2><p class="small">Trimester ${p.trimester} · due date ${esc(human(p.dueDate))} (${p.daysToDue >= 0 ? `${p.daysToDue} days to go` : `${-p.daysToDue} days ago`})</p>
     ${p.stageNote ? `<p class="small"><b>${esc(p.stageNote)}</b></p>` : ''}
     ${PG.pregnancyAlerts(s, day).map(alertHTML).join('')}
@@ -735,7 +735,7 @@ function pregnancyCardsHTML(s, today) {
       <div class="grid2"><label class="field">New due date from your midwife or doctor<input type="date" id="cyPregNewDue"></label><button class="ghost" type="button" data-act="pregDue">Save due date</button></div>
       <button class="linkbtn" type="button" data-act="pregDelete">Delete my pregnancy records</button></div></details>
     ${srcList(p.sources)}</div>`);
-  if (pp) out.push(`<div class="card stack" id="cyPostpartum"><span class="eyebrow">After the birth · prototype · awaiting clinician review</span>
+  if (pp) out.push(`<div class="card stack" id="cyPostpartum"><span class="eyebrow">After the birth</span>
     <h2 class="display h2">${esc(pp.weeksText)} since the birth</h2>
     ${PG.postpartumAlerts(s, day).map(alertHTML).join('')}
     ${[pp.bleedingNote, pp.moodNote, pp.checkNote, pp.periodsNote, pp.yearNote].filter(Boolean).map(t => `<p class="small">${esc(t)}</p>`).join('')}
@@ -754,13 +754,13 @@ function drawScore() { const el = root.querySelector('#cyScore'); if (el) el.out
 function midlifeHTML(s, today) {
   const o = midlifeObservations(s, today); if (!o) return '';
   const rows = o.applicable ? [o.variability.text, o.longGap.text, o.sinceLastPeriod?.text].filter(Boolean) : [o.why];
-  return `<div class="card stack" id="cyMidlife"><span class="eyebrow">Perimenopause and menopause · prototype · awaiting clinician review</span>
+  return `<div class="card stack" id="cyMidlife"><span class="eyebrow">Perimenopause and menopause</span>
     <p class="small">${esc(MIDLIFE_INTRO)}</p>
     ${o.alerts.map(a => `<p class="small cy-alert" role="alert"><b>${esc(a)}</b></p>`).join('')}
     <div class="list">${rows.map(r => `<p class="small">${esc(r)}</p>`).join('')}</div>
     <p class="muted small">Track symptoms such as hot flushes, sleep, concentration or aches by switching them on in settings below. The doctor summary includes them.</p>
     <div class="stack" id="cyMidlifeFlags"><b class="small">See a doctor if you notice</b><ul class="issues">${o.redFlags.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
-    <details><summary class="linkbtn">Where this comes from</summary><ul class="issues small">${MIDLIFE_SOURCES.map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.authors)} ${esc(x.title)}. ${esc(x.journal)}.</a> <span class="muted">${esc(x.used)}</span></li>`).join('')}</ul></details></div>`;
+    <details><summary class="linkbtn">Where this comes from</summary><p class="muted small">Wording awaiting clinician review.</p><ul class="issues small">${MIDLIFE_SOURCES.map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.authors)} ${esc(x.title)}. ${esc(x.journal)}.</a> <span class="muted">${esc(x.used)}</span></li>`).join('')}</ul></details></div>`;
 }
 
 /* Comfort suggestions that learn what helps her (js/cycle/comfort.js, flag comfortSuggestions). Wording is a
@@ -770,12 +770,11 @@ function comfortHTML(s, today) {
   if (!g && !pend.length) return '';
   const flagsHTML = `<div class="stack" id="cyComfortFlags"><b class="small">See a doctor if you notice</b><ul class="issues">${(g?.redFlags || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
   const ask = pend.length ? `<div class="stack" id="cyComfortAsk">${pend.map(t => `<div class="row cy-row"><b class="small">Did ${esc(t.label.toLowerCase())} help? <span class="muted">(${human(t.date)})</span></b><div class="btn-row">${Object.entries(ANSWERS).map(([k, l]) => `<button class="ghost" type="button" data-act="comfortAnswer" data-id="${esc(t.id)}" data-ans="${k}">${l}</button>`).join('')}</div></div>`).join('')}</div>` : '';
-  const opts = g ? g.options.map(o => `<div class="row cy-row"><div><b>${esc(o.label)}</b><p class="small">${esc(o.text)}</p><p class="muted small">Your record: ${esc(o.own.text)}</p>
-      <p class="muted small">Evidence: ${o.evidence.map(e => `<a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.label)}</a>`).join('; ')}</p></div>
+  const opts = g ? g.options.map(o => `<div class="row cy-row"><div><b>${esc(o.label)}</b><p class="small">${esc(o.text)}</p>${o.own.answered ? `<p class="muted small">Your record: ${esc(o.own.text)}</p>` : ''}</div>
       <button class="ghost" type="button" data-act="comfortTry" data-opt="${esc(o.id)}">I'll try this</button></div>`).join('') : '';
-  return `<div class="card stack" id="cyComfort"><span class="eyebrow">Comfort · prototype · ${REVIEW_STATUS === 'awaiting_clinician_review' ? 'awaiting clinician review' : ''}</span>
+  return `<div class="card stack" id="cyComfort"><span class="eyebrow">Comfort</span>
     ${g?.severe ? flagsHTML : ''}${ask}${opts ? `<div class="list">${opts}</div>` : ''}${g && !g.severe ? flagsHTML : ''}
-    ${g ? `<p class="muted small">${esc(g.note)}</p>` : ''}</div>`;
+    ${g ? `<p class="muted small">${esc(g.note)}</p><details><summary class="linkbtn">Where this comes from</summary>${REVIEW_STATUS === 'awaiting_clinician_review' ? '<p class="muted small">Wording awaiting clinician review.</p>' : ''}<ul class="issues small">${g.options.map(o => `<li><b>${esc(o.label)}:</b> ${o.evidence.map(e => `<a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.label)}</a>`).join('; ')}</li>`).join('')}</ul></details>` : ''}</div>`;
 }
 
 /* Summary for a doctor: built from the person's own entries on request (js/cycle/summary.js). Shown here, printable,
@@ -1116,7 +1115,9 @@ async function onClick(e) {
     pregEndedAck: () => act(s => { const l = s.pregnancies?.at(-1); if (l) l.ackd = true; }),
     ppEnd: () => act(s => PG.finishPostpartum(s), 'Postpartum mode is off'),
     pregDelete: () => { if (!confirm('Delete all your pregnancy and postpartum records, including those symptoms? This can\'t be undone.')) return; return act(s => PG.deletePregnancyRecords(s), 'Pregnancy records deleted'); },
-    goLog: () => { const el = reveal(root.querySelector('#cyLog')); el?.scrollIntoView?.({ block: 'start' }); el?.querySelector('#cyDate')?.focus(); }, // she logs it; nothing is logged for her
+    goLog: () => { // she logs it; nothing is logged for her. Nothing switched on yet: she lands on the choice of symptoms, not on the date. The date box takes no focus: on an iPhone that opens the date wheel over the form (31 Dec 2026)
+      const el = reveal(root.querySelector('#cyLog')), at = el?.querySelector('[data-sym]') ? el : el?.querySelector('#cyPickFirst') || el; if (!at) return;
+      at.scrollIntoView?.({ block: 'start' }); at.tabIndex = -1; at.focus?.({ preventScroll: true }); },
     companionName: () => { const v = root.querySelector('#cyCompanionName')?.value ?? ''; return act(s => setCompanionName(s, v), 'Name saved'); },
     comfortTry: () => act((s, t) => logComfortTry(s, t, ds.opt, { today: t }), 'Noted. You can tell us later whether it helped.'),
     ssOpen: () => { ssDraft = { answers: {}, signs: [], none: false }; drawScore(); root.querySelector('#cyScore')?.scrollIntoView?.({ block: 'start' }); },

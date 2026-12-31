@@ -14,7 +14,7 @@
 import { waterGoal, WATER_UNIT_L } from './weekly.js';
 import { guardsOf } from './nutrition-conditions.js';
 
-export const LIMIT_TEXT = 'Keep to the fluid amount your doctor gave you. The app sets no water goal for you.';
+export const LIMIT_TEXT = 'Keep to the fluid amount your doctor gave you, if you were given one. The app sets no water goal for you.';
 const fmt = units => `${(Math.round(units * WATER_UNIT_L * 100) / 100).toLocaleString('en', { maximumFractionDigits: 2 })} L`;
 /**
  * @param S app state. o: { trained (a session today), ramadan (fasting month on), cycleStatus }

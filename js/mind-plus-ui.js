@@ -101,7 +101,9 @@ export function renderMindPlus(o = {}) {
   if (!host) return;
   for (const d of host.querySelectorAll('details')) if (d.id) d.open ? openFolds.add(d.id) : openFolds.delete(d.id); // what is on screen now wins
   const t = WD.tonight(S.mindPlus, now), first = !host.dataset.drawn;
-  if (o.keepOpen || (first && WD.isNight(now) && !t.done)) openFolds.add('mpWind'); // opens by itself at night, once per app start
+  // Opens by itself at night, once per app start. Not where a section opens as a full page (js/pages.js): there it covered
+  // "I need help now" the moment Mind was opened at night (31 Dec 2026).
+  if (o.keepOpen || (first && WD.isNight(now) && !t.done && document.documentElement.dataset.pages !== '1')) openFolds.add('mpWind');
   host.innerHTML = weekHTML(S, now) + windHTML(S, now, openFolds.has('mpWind'));
   host.dataset.drawn = '1';
   for (const id of openFolds) { const d = host.querySelector('#' + id); if (d) d.open = true; }

@@ -24,7 +24,7 @@ check('"tikka" opens with a tikka, "gosht" with a gosht dish', /tikka/i.test(sho
 check('"paratha" opens with the plain paratha', /^Plain paratha$/.test(shown('paratha')[0]), shown('paratha'));
 
 /* ---------- plain foods by their Roman Urdu name ---------- */
-const WANT = { anda: /egg/i, anday: /egg/i, unda: /egg/i, doodh: /^Milk/, dudh: /^Milk/, dahee: /^Dahi/, curd: /^Dahi/, pyaz: /^Onion$/, piyaz: /^Onion$/, lehsan: /^Garlic$/, lehsun: /^Garlic$/, cheeni: /^Sugar$/, tamatar: /^Tomato$/,
+const WANT = { anda: /egg/i, anday: /egg/i, unda: /egg/i, doodh: /^Milk/, dudh: /^Milk/, dahee: /^Dahi/, curd: /^Dahi/, pyaz: /^Onion$/, piyaz: /^Onion$/, lehsan: /^Garlic$/, lehsun: /^Garlic$/, cheeni: /^Sugar$/, tamatar: /^Tomato( \(raw\))?$/,
   murghi: /^Chicken/, machli: /^Fish/, makhan: /^Butter/, shehad: /^Honey$/, santra: /^Orange/, chanay: /^Cholay/, chaaye: /^Chai/, chapatti: /chapati/i, mince: /^Qeema/, 'nimbu pani': /^Lemonade$/, 'half fry': /^Fried egg/i, 'ubla anda': /^Boiled egg/, 'double roti': /^Bread/ };
 for (const [q, re] of Object.entries(WANT)) {
   check(`"${q}" opens with the plain food`, re.test(names(q)[0]), names(q));

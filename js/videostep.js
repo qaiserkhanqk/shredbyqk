@@ -10,6 +10,18 @@
 //
 // Pure helpers (unit tested in tests/video-timing.test.mjs) plus two small browser helpers (probe and seek).
 
+/**
+ * The time the body tracker is told for each picture (30 Dec 2026). The tracker smooths movement by the clock. Uploads were
+ * stamped with the moment each frame was READ, about 100 ms apart on a phone for frames 33 ms apart in the video, so fast
+ * movement was flattened, by a different amount on every read: 3 of 5 squats counted, and 17 steps then 16 from one clip.
+ * An uploaded clip now carries its own time. One clock for the page, because the same tracker serves every screen and
+ * refuses a time that goes backwards.
+ */
+let lastStamp = 0;
+export const poseStamp = (now = performance.now()) => (lastStamp = Math.max(lastStamp + 1, now));
+/** A new clip: returns ms-in-the-clip → the tracker's time. A second's gap separates it from whatever was tracked before. */
+export function clipStamps(now = performance.now()) { const base = Math.max(lastStamp, now) + 1000; return ms => poseStamp(base + ms); }
+
 /** The fastest real frame rate a phone records (240 fps slow-motion), with a margin. */
 export const MAX_REAL_FPS = 260;
 
@@ -51,11 +63,19 @@ export function resolveSlow(chosen, fileFps) {
 /**
  * Times (seconds) to seek to: the middle of each frame (so rounding can't land on the frame before), every frame up to
  * maxFrames, then every 2nd, 3rd… frame so a long high-frame-rate file still finishes in reasonable time.
- * @returns { times, every } every: frames skipped between reads (1 = every frame)
+ * steady: walking or running, the same all through: a long clip is read whole-frame from its middle instead of thinned out
+ * (a 52 s walk was read at 15 a second). realFps: a very fast file may still skip frames, down to 50 a second.
+ * @returns { times, every, middle } every: frames skipped between reads (1 = every frame); middle: seconds of the file read, when not all
  */
-export function stepPlan(duration, interval, { maxFrames = 1200 } = {}) {
+export function stepPlan(duration, interval, { maxFrames = 1200, steady = false, realFps = 0 } = {}) {
   if (!(duration > 0) || !(interval > 0)) return { times: [], every: 1 };
-  const n = Math.floor(duration / interval), every = Math.max(1, Math.ceil(n / maxFrames)), times = [];
+  const n = Math.floor(duration / interval), times = [];
+  if (steady && n > maxFrames) {
+    const every = Math.min(Math.max(1, Math.floor(realFps / 50)), Math.ceil(n / maxFrames)), span = Math.min(n, maxFrames * every), from = Math.floor((n - span) / 2);
+    for (let k = from; k < from + span; k += every) times.push(+((k + 0.5) * interval).toFixed(6));
+    return { times, every, ...(span < n ? { middle: span * interval } : {}) };
+  }
+  const every = Math.max(1, Math.ceil(n / maxFrames));
   for (let k = 0; k < n; k += every) { const t = (k + 0.5) * interval; if (t < duration - Math.min(0.02, interval / 4)) times.push(+t.toFixed(6)); }
   return { times, every };
 }

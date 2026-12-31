@@ -13,6 +13,7 @@ import { uploadGate, ageOf } from './perflab.js';
 
 export { DEEP_CONFIG } from './deep-config.js';
 import { DEEP_CONFIG } from './deep-config.js';
+import { previewOn } from './ownerpreview.js'; // 31 Dec 2026: viewing as someone else must not touch the phone's own reminders or send anything
 export const CONSENT_VERSION = 1; // must match server/deep/deep/security.py
 export const CONSENT_TEXT = 'Your video is uploaded to the app’s analysis server, turned into joint-angle estimates and deleted after processing (unless you choose to keep it). Your coach sees the report first. These are coaching and screening estimates, not a medical test.';
 export const KEEP_DAYS = [7, 30, 90];
@@ -24,7 +25,7 @@ export function accessKey(storage = globalThis.localStorage, config = DEEP_CONFI
 
 /** Can Deep analysis be offered at all (switched on, server set, key present)? */
 export function deepOffered({ config = DEEP_CONFIG, key = accessKey(undefined, config) } = {}) {
-  return !!(config.feature && config.endpoint && key);
+  return !!(!previewOn() && config.feature && config.endpoint && key);
 }
 
 /** May this athlete's videos be sent now? Reuses the Performance Lab's consent gate, plus this feature's consent. */

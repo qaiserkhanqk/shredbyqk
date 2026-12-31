@@ -33,6 +33,8 @@ function build() {
   return L;
 }
 /** A product by its id: from the list, or the member's own row when the list no longer has it. */
+/** What the member already has or marked: these stay in their lists even without a full ingredient list. */
+const kept = () => new Set([...mine().map(m => m.pid || m.id), ...Object.keys(shelf())]);
 const find = id => L.find(p => p.id === id) || (m => m && { ...m, id, brand: m.brand || '', from: 'me' })(mine().find(m => m.id === id || m.pid === id));
 /** From a step, the product p would take the place of; otherwise nothing is swapped. */
 const swapFor = p => { const at = trailStep(), old = at && P.mineFor(at.step, at.part, mine()); return old && old.pid !== p.id && P.replaces(p, old, who()) ? old : null; };
@@ -49,10 +51,15 @@ const picOf = p => (/^img\/skin\/[\w-]+\.webp$/.test(p?.pic || '') ? p.pic : '')
 export const picHTML = (p, big = '') => `<span class="sp-pic ${big}" aria-hidden="true">${picOf(p) ? `<img src="${picOf(p)}" alt="" loading="lazy">` : packSVG(p)}</span>`;
 /** The member's own product for a step, or null when there is none or it does not suit now. */
 export const productFor = (step, part, products) => { const m = P.mineFor(step, part, products); return m && suits(m) ? m : null; };
-/** The small picture beside a step on Your routine: the member's own product, or a plus. */
+/** The app's choice for a step: the best product that suits this person, or null. Needs loadProducts() first. */
+export const choiceFor = step => (L && step.id !== 'rx' && P.forStep(step, who(), L, 1)[0]) || null;
+export const loaded = () => !!L;
+export const fitRoutine = P.fitRoutine;
+/** The small picture beside a step on Your routine: the member's own product, else the app's choice with a plus. */
 export function stepButton(step, part, products, name = step.short) {
   if (step.id === 'rx') return '';
-  const m = productFor(step, part, products);
+  const m = productFor(step, part, products), c = m ? null : choiceFor(step);
+  if (c) return `<button type="button" class="sp-btn sp-choice" data-srprod="${part}|${esc(step.short)}" data-choice="${esc(c.id)}" aria-label="${esc(name)}: ${esc(P.checkName(c))}">${picHTML(c)}<i aria-hidden="true">+</i></button>`;
   return `<button type="button" class="sp-btn" data-srprod="${part}|${esc(step.short)}" aria-label="${esc(name)}: ${m ? esc(m.name) : 'choose a product'}">${m ? picHTML(m) : '<span class="sp-pic" aria-hidden="true"><b>+</b></span>'}</button>`;
 }
 
@@ -87,12 +94,17 @@ function ingredientsHTML(f, t) {
 
 const VIEWS = {
   step({ step, part, title }) {
-    const raw = P.mineFor(step, part, mine()), bad = raw && !suits(raw) ? raw : null, m = bad ? null : raw, list = P.forStep(step, who(), L).filter(p => p.id !== m?.pid);
+    const raw = P.mineFor(step, part, mine()), bad = raw && !suits(raw) ? raw : null, m = bad ? null : raw, list = P.forStep(step, who(), L).filter(p => p.id !== m?.pid), one = m || list[0];
     return `${head(title || step.short, part === 'am' ? 'Morning' : 'Evening')}
       ${noteHTML()}${bad ? `<p class="small sp-say lv-stop" role="alert"><b>Stop: ${esc(bad.name)}.</b> ${esc(P.fit(bad, who()).text)}</p>` : ''}
-      ${m ? `<div class="sp-mine">${picHTML(m, 'big')}<b>${esc(m.name)}</b>${btn('open', 'See product', 'linkbtn small', `data-id="${esc(m.pid || m.id)}"`)}</div>` : ''}
-      ${btn('done', 'Done', 'cta')}${btn('skip', 'Skip today')}
-      ${list.length ? `<b>${m ? 'Others for this step' : 'Choose a product'}</b>${gridHTML(list)}` : ''}${btn('find', 'Search all products', 'ghost full', `data-kind="${esc(P.SLOT_KINDS[step.slot].length === 1 ? P.SLOT_KINDS[step.slot][0] : '')}"`)}${btn('add', 'Add my own')}`;
+      ${one ? `<div class="sp-mine" data-pick="${esc(one.pid || one.id)}">${picHTML(one, 'big')}<b data-no-ur>${esc(m ? m.name : P.checkName(one))}</b>${btn('open', 'See product', 'linkbtn small', `data-id="${esc(one.pid || one.id)}"`)}</div>` : '<p class="small">Nothing here suits you now. Ask a pharmacist.</p>'}
+      ${m || !one ? '' : btn('take', 'Use this', 'cta', `data-id="${esc(one.id)}"`)}${list.length > (m ? 0 : 1) ? btn('others', 'Similar') : ''}
+      ${btn('done', 'Done', m || !one ? 'cta' : 'ghost full')}${btn('skip', 'Skip today')}${btn('add', 'Add my own', 'linkbtn')}`;
+  },
+  // One tap from the step: the next best for this person, best first.
+  others() {
+    const { step, part, title } = trailStep(), m = P.mineFor(step, part, mine()), list = P.forStep(step, who(), L).filter(p => p.id !== m?.pid).slice(m ? 0 : 1);
+    return `${head('Similar', title || step.short)}${noteHTML()}${list.length ? gridHTML(list) : '<p class="small">Nothing here suits you now. Ask a pharmacist.</p>'}`;
   },
   product(t) {
     const { id } = t, p = find(id); if (!p) return `${head('Product')}<p class="small">This product is no longer here.</p>`;
@@ -156,7 +168,7 @@ const VIEWS = {
 };
 const HAS_NAME = { ...Object.fromEntries(K.HELP.map(h => [h.id, h.name])) };
 const readBtn = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.TextScan ? btn('read', 'Read the pack with the camera') : '');
-const offersAnd = () => L; // Browse shows everything, also what failed: the member may be looking for it
+const offersAnd = () => { const k = kept(); return L.filter(p => P.shown(p, k)); }; // also what failed: the member may be looking for it. Without a full ingredient list: only what they already have (30 Dec 2026)
 const active = () => [F.fine && ['fine', '', 'No clash'], F.plain && ['plain', '', 'No fragrance'], F.from && ['from', F.from, P.FROM[F.from]], F.kind && ['kind', F.kind, P.KIND_NAME[F.kind]], F.has && ['has', F.has, HAS_NAME[F.has]]].filter(Boolean);
 const barcode = q => { const d = String(q).replace(/\s/g, ''); return /^\d{8,14}$/.test(d) ? d : ''; };
 function foundHTML() {
@@ -273,7 +285,7 @@ const ACT = {
   page() { max += 30; const n = document.querySelectorAll('#spResults .sp-card').length; $('#spResults').innerHTML = foundHTML(); document.querySelectorAll('#spResults .sp-card')[n]?.focus({ preventScroll: true }); },
   done(t) { C.tick(t.part, t.step.short, t.day); close(); },
   skip(t) { C.skip(t.part, t.step.short, t.day); close(); },
-  use: t => use(find(t.id)),
+  use: t => use(find(t.id)), take: (t, d) => use(find(d.id)), others: () => go({ view: 'others' }),
   drop(t) { drop(t.id); draw('[data-sp=use]'); },
   mark(t, { k }) {
     const sh = shelf(); if (sh[t.id] === k) delete sh[t.id]; else sh[t.id] = k; C.persist();
@@ -296,7 +308,7 @@ const ACT = {
   read: readPack,
   online: () => online(barcode(F.q)),
   async scan(t) {
-    try { const code = await scanNative(); if (!code || trail[trail.length - 1] !== t) return; const hit = P.search(code, L)[0]; if (hit) return ACT.open(t, { id: hit.id }); F = { ...EMPTY, q: code }; draw(); if (barcode(code)) await online(code); }
+    try { const code = await scanNative(); if (!code || trail[trail.length - 1] !== t) return; const hit = P.search(code, offersAnd())[0]; if (hit) return ACT.open(t, { id: hit.id }); F = { ...EMPTY, q: code }; draw(); if (barcode(code)) await online(code); }
     catch { note = { text: 'Allow the camera in Settings to scan.' }; draw(); }
   },
 };

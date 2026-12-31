@@ -9,7 +9,7 @@
 // They are kept out of PROGRAMS on purpose: nobody else sees them in the picker, a coach cannot assign one, and the name
 // never leaves the phone (isPrivatePlan, read by js/sync.js), because the name of the plan would tell her coach she is pregnant.
 // Every move in `pregnant` stays inside js/train-guard.js pregnancyOut, so nothing has to be swapped (tests/mommyplans.test.mjs).
-import { cardOf } from './lifestage-card.js';
+import { cardOf, birthWeeks, EARLY_BIRTH_WEEKS } from './lifestage-card.js';
 import { resolve } from './stage-resolver.js';
 import { ruleLive } from './stage-rules.js';
 import { quietNow } from './lifestage.js';
@@ -115,13 +115,8 @@ const ALLOWED = { pregnant: new Set([...idsOf('pregnant'), ...STAND_INS]), postn
 /** Every library move that may not come into the plan she is on. Empty for Getting Ready and for every other programme. */
 export function outOfPlan(id, lib) { const ok = ALLOWED[mommyById(id)?.family]; return ok ? Object.keys(lib || {}).filter(k => !ok.has(k)) : []; }
 
-const WEEK = 7 * 864e5;
-/** Weeks since the birth, at least: the lowest week of the answer she picked, plus the time since she picked it. null = not said. */
-export function weeksSince(S, now) {
-  const pp = cardOf(S)?.detail?.postpartum, lo = { 'w0-6': 0, 'w6-12': 6, 'm3-6': 13, 'm6-12': 26, 'm12+': 52 }[pp?.since];
-  return lo == null ? null : lo + Math.max(0, Math.floor((now - (pp.at ?? now)) / WEEK));
-}
-export const POSTNATAL_FROM = 6; // weeks. NHS and POGP: nothing heavier than the baby until then after a caesarean; used for every birth [J]
+export const weeksSince = birthWeeks; // one clock for the plans, the hair page and the training limits (js/lifestage-card.js)
+export const POSTNATAL_FROM = EARLY_BIRTH_WEEKS; // weeks. NHS and POGP: nothing heavier than the baby until then after a caesarean; used for every birth [J]
 const NEEDS = { ready: null, pregnant: 'LS-PRE-WEEK', first: 'LS-POST-GRADE', postnatal: 'LS-POST-GRADE' };
 export const familyLive = (f, live = ruleLive) => !!f && (NEEDS[f] === null || live(NEEDS[f]));
 

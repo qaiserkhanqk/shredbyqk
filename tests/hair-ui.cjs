@@ -29,7 +29,10 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   check('no plan until the questions are answered', /Answer the questions/.test(await text('#hrPlan')));
   const pick = async (q, o) => { await p.click(`[data-hrq="${q}|${o}"]`); await p.waitForTimeout(80); if (await p.$('[data-hrnext]')) { await p.click('[data-hrnext]'); await p.waitForTimeout(80); } };
   await pick('type', 'curly'); await pick('texture', 'medium'); await pick('scalp', 'dry'); await pick('concerns', 'shedding'); await pick('howLong', 'lt3m');
-  await pick('styling', 'tight'); await pick('wash', 'weekly'); await pick('diet', 'mixed'); await pick('recent', 'birth'); await pick('other', 'none');
+  await pick('styling', 'tight'); await pick('wash', 'weekly');
+  // 31 Dec 2026, deliberate (30 Dec change): the water answer filled in from the country is a guess, so it is asked, not counted as her answer.
+  check('the filled-in water answer is asked, with the reason', await p.isVisible('[data-hrq="water|desal"]') && /desalinated/.test(await text('#hrWaterWhy')));
+  await pick('water', 'desal'); await pick('diet', 'mixed'); await pick('recent', 'birth'); await pick('other', 'none');
   const plan = await p.textContent('#hrPlan');
   // QK 2026-12-10: one short line per card, the rest in a "More" fold, and no evidence-level labels on screen.
   check('plan shows the tight-styles card, with no evidence label', /Loosen tight styles/.test(plan) && !/Strong evidence|Moderate evidence|Limited evidence|how strong the evidence/.test(plan), plan.slice(0, 300));
@@ -45,7 +48,8 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   check('food card lists dishes from the food list', /Daal masoor|Rajma|Cholay/.test(await text('#hrFood')), await text('#hrFood'));
   check('profile collapses when all answered', /Change answers/.test(await text('#hrProfile')));
   await p.click('[data-hredit]'); await p.waitForTimeout(100);
-  check('"Change answers" lists them all, with the reason for the water answer', await p.evaluate(() => document.querySelectorAll('#hrProfile .hr-q').length > 8) && /desalinated/.test(await text('#hrWaterWhy')));
+  // 31 Dec 2026: the reason belongs to the app's guess, so it shows where that is asked (checked above) and not beside an answer she gave.
+  check('"Change answers" lists them all, and her own water answer needs no reason', await p.evaluate(() => document.querySelectorAll('#hrProfile .hr-q').length > 8 && !document.querySelector('#hrWaterWhy') && window.__shred.S.beauty.hair.profile.water === 'desal'));
   await pick('other', 'patches');
   check('red flag (bald patches) → doctor card shown first', await p.evaluate(() => !document.querySelector('#hrFlags').hidden) && /see a doctor/i.test(await text('#hrFlags')) && /Bald patches/.test(await text('#hrFlags')));
   await pick('other', 'none');

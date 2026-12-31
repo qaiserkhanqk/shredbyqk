@@ -50,8 +50,25 @@ public class FastCameraPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControll
         CAPPluginMethod(name: "capabilities", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "record", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pickVideo", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "discard", returnType: CAPPluginReturnPromise),
     ]
     private var pickCall: CAPPluginCall?
+
+    // Videos this plugin made or copied are read once by the app, then deleted (31 Dec 2026). Anything a closed or crashed
+    // app left behind goes at the next start.
+    private static func ours(_ u: URL) -> Bool { u.lastPathComponent.hasPrefix("shred-pick-") || u.lastPathComponent.hasPrefix("shred-fast-") }
+    public override func load() {
+        let fm = FileManager.default
+        for u in (try? fm.contentsOfDirectory(at: fm.temporaryDirectory, includingPropertiesForKeys: nil)) ?? [] where Self.ours(u) { try? fm.removeItem(at: u) }
+    }
+    /// discard({ path }): deletes one of this plugin's own temporary videos, and nothing else.
+    @objc func discard(_ call: CAPPluginCall) {
+        if let p = call.getString("path") {
+            let u = FileManager.default.temporaryDirectory.appendingPathComponent(URL(fileURLWithPath: p).lastPathComponent)
+            if Self.ours(u) { try? FileManager.default.removeItem(at: u) }
+        }
+        call.resolve()
+    }
 
     private func result(_ url: URL, fps: Double, w: Int, h: Int, extra: [String: Any] = [:]) -> [String: Any] {
         var r: [String: Any] = ["path": url.path, "fps": fps, "width": w, "height": h]

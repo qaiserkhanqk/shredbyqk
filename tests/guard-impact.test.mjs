@@ -23,7 +23,7 @@ const preg = out({ profile: { age: 30, sex: 'f', pregnant: true } });
 check('pregnant: no sprawls or kettlebell swings', has(preg, [...SPRAWL, ...SWING]), [...SPRAWL, ...SWING].filter(i => !preg.has(i)).join()); check('pregnant: gentle leg swings are not taken for kettlebell swings', LEGSWING.every(i => !TG.pregnancyOut(LIB[i])), LEGSWING.join());
 const day = [['burpee', 3, '10', 60], ['kbSwing', 3, '12', 60], ['gobletSquat', 3, '10', 60]].filter(i => LIB[i[0]]);
 const pd = P.personalDay(day, LIB, { have: HAVE, pain: [], avoid: [], must: [...preg] }); check('pregnant: a swap never brings one back', pd.items.every(i => !preg.has(i[0])), pd.items.map(i => i[0]).join());
-const birth = out({ profile: { age: 31, sex: 'f', lifeStageFrom: { cycle: { postpartum: true } } } });
+const birth = out({ profile: { age: 31, sex: 'f', birthSince: { since: 'm3-6', at: 0 }, lifeStageFrom: { cycle: { postpartum: true } } } }); // some months ago; not said is the stricter first-weeks case (tests/birth-weeks.test.mjs)
 check('after a birth: no sprawls, mountain climbers, swings or sit-ups', has(birth, [...SPRAWL, ...CLIMB, ...SWING, ...ids(/^sit-?ups?$|^crunch(es)?$|v-?up/i)]), [...SPRAWL, ...CLIMB, ...SWING].filter(i => !birth.has(i)).join());
 // Classes, and what stands in for a move that is out.
 const WHO = { 'aged 70': { age: 70 }, 'high blood pressure': { age: 45, healthFlags: ['bp'] }, pregnant: { age: 30, sex: 'f', pregnant: true }, 'after a birth': { age: 31, sex: 'f', lifeStageFrom: { cycle: { postpartum: true } } } };

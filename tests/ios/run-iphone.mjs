@@ -652,7 +652,7 @@ async function privacy() {
   await harvest(pageLabel); pageLabel = 'privacy (after harvest)';
   const hosts = [...new Set(harvested.hosts)], fonts = hosts.filter(h => /fonts\.(googleapis|gstatic)\.com$/.test(h)), other = hosts.filter(h => !fonts.includes(h));
   check('1. no requests to any other server (performance resource entries)', other.length === 0, other.join(','));
-  if (fonts.length) say(`note Google Fonts requested (${fonts.join(', ')}): no health data, but it reveals the visit to Google. Self-hosting the fonts is an open decision.`);
+  check('1b. nor to Google for fonts: they are kept in the app', fonts.length === 0, fonts.join(','));
   const leaked = harvested.logs.slice(logsFrom).filter(l => secrets.some(x => l.includes(x)));
   check('2. nothing she logged appears in the console (output after page load)', leaked.length === 0, leaked.slice(0, 3).join(' | '));
 }

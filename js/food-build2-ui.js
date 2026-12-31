@@ -15,6 +15,8 @@ import * as PAT from './nutrition-patterns.js';
 import { richIn, offerRule } from './micros.js';
 import { dayFoodFigures } from './food-target.js';
 import { itemNutrition } from './menus.js';
+import * as N from './nutrition.js';
+import { wholeFood } from './foodtext.js';
 
 let X = null, tipOpen = null, againCache = [];
 const $ = s => document.querySelector(s);
@@ -86,7 +88,9 @@ export function resultsExtraHTML(q, menu = [], okItem = () => true) {
   // Only when the search is the place and nothing else ("kfc", "bait al mandi"): someone who typed "kfc zinger" knows
   // what they want. The rows carry data-pick, not data-menu, so the ordinary results stay the first menu rows.
   const bare = t => String(t).toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, '');
-  if (place && X.viewDays() === 0 && bare(q).length >= 3 && String(q).trim().split(/\s+/).every(w => !bare(w) || bare(place.name).includes(bare(w)))) {
+  // A word that is a food ("apple", "naan", "paratha") means the food, not the place with that word in its name (30 Dec 2026).
+  const isFood = !!wholeFood(q) || N.search(q, 3).some(h => h.tier === 1 && !h.loose && !h.name.includes(' · '));
+  if (place && !isFood && X.viewDays() === 0 && bare(q).length >= 3 && String(q).trim().split(/\s+/).every(w => !bare(w) || bare(place.name).includes(bare(w)))) {
     const fig = dayFoodFigures(X.S, dayKey(Date.now())), noCal = X.noCal();
     const items = (place.items || []).filter(okItem).map(item => ({ place, item, n: itemNutrition(item) }));
     const r = PICKS.picks(items, { left: fig.visible && fig.target ? fig.left : null, budget: X.outBudget(), noCal });
@@ -120,7 +124,7 @@ export function welcomeBackHTML(weights, adapt) {
 /* ---------- under the diet plan ---------- */
 export function planExtraHTML(plan, opts = {}) {
   if (!X || !plan) return '';
-  const p = X.S.profile || {}, lines = PM.planMicroLines(plan, p), pp = PAT.patternPlan(X.S, opts);
+  const p = X.S.profile || {}, lines = PM.planMicroLines(plan, p, { tip: !(g => g.noPotassiumPush || g.flags.has('ibs'))(X.guards()) }), pp = PAT.patternPlan(X.S, opts);
   const fibre = lines.find(l => l.id === 'fibre'), veg = lines.filter(l => l.id !== 'fibre');
   const aim = PAT.fibreAim(pp, plan.target?.kcal);
   return `${fibre ? `<p class="small" id="planFibre" style="margin:0">${esc(fibre.text)}${aim ? ` Your reviewed aim is ${aim} g.` : ''}</p>` : ''}

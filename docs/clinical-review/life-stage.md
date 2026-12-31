@@ -361,6 +361,12 @@ What was built instead:
 
 Questions for the reviewer: are these the right symptoms and warning signs, and is 3 points a sensible change?
 
+## Food cautions in pregnancy (30 Dec 2026) [J]: NOT YET CHECKED
+
+`js/preg-food.js`. When she has said she is pregnant, one line appears beside a matching food in search: avoid, avoid if any of it is raw (sushi), only cooked until steaming hot, eggs until firm, or limit (tuna 4 cans or 2 steaks a week, oily fish 2 portions a week, caffeine 200 mg a day), always with "Ask your doctor or midwife". Source: NHS "Foods to avoid in pregnancy" (https://www.nhs.uk/pregnancy/keeping-well/foods-to-avoid/), last reviewed 15 June 2026, opened 30 Dec 2026. It covers pregnancy only, so nothing is said while breastfeeding. No food is blocked. The matching of food names is the app's own.
+
+Questions for the reviewer: is the list right for Pakistan and the UAE (raw milk, dairy labelling), and should mould-ripened cheese say "avoid" there?
+
 ## Remaining gaps the reviewer should know about
 
 - Local guidance for Pakistan and the UAE has not been checked against any rule above.

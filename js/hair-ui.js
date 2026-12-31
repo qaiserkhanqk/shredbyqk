@@ -15,6 +15,7 @@ import * as CMP from './skin-compare.js'; // may these two photos be compared (a
 import * as LB from './shed-lookback.js'; // 23 Dec 2026: what her own log held 2 to 4 months before the shedding started
 
 let X = null, editing = false, hold = null, /* the "tick any" question still open */ starts = null, sessionPhoto = '', urls = [];
+let back = false; const asked = []; // the questions she has just answered, newest last, for the Back button
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 864e5;
@@ -116,7 +117,7 @@ export async function renderHair() {
   // Pre-fill the water answer for the UAE and the Gulf (they can change it).
   const pre = H.waterPrefill(reg); if (pre && p.water == null) { s.profile = H.answer(p, 'water', pre.value); s.waterPrefilled = true; X.persist(); }
   let said = []; try { said = await X.cycleSaid?.() || []; } catch { said = []; } // PCOS she told Cycle, if Cycle may be read
-  const prof = H.withTold(s.profile, X.S, { cycleSaid: said }), todo = H.missing(s.profile), flags = H.redFlags(prof, s.counts);
+  const prof = H.withTold(s.profile, X.S, { cycleSaid: said }), todo = [...H.missing(s.profile), ...(s.waterPrefilled ? H.QUESTIONS.filter(q => q.id === 'water') : [])] /* a filled-in guess is asked, not counted as her answer (30 Dec 2026) */, flags = H.redFlags(prof, s.counts);
   if (s.useCycle) { try { starts = await X.periodStarts?.(); } catch { starts = null; } } else starts = null;
 
   // Doctor card first when a red flag applies.
@@ -141,7 +142,7 @@ export async function renderHair() {
   $('#hrProfile').innerHTML = `<div class="card-head"><b>Your hair profile</b><span class="muted small">${todo.length ? `${H.QUESTIONS.length - todo.length} of ${H.QUESTIONS.length} answered` : 'done'}</span></div>
     ${open ? shown.map(q => `<div class="hr-q"><span class="small"><b>${esc(q.q)}</b></span><div class="chips-wrap" role="group" aria-label="${esc(q.q)}">${q.options.map(o => { const on = [].concat(prof[q.id] ?? []).includes(o.id); return `<button type="button" class="mchip${on ? ' on' : ''}" aria-pressed="${on}" data-hrq="${q.id}|${o.id}">${esc(o.label)}</button>`; }).join('')}</div>
       ${q.id === 'water' && s.waterPrefilled && pre ? `<p class="muted small" style="margin:0" id="hrWaterWhy">${esc(pre.why)}</p>` : ''}</div>`).join('')
-      + (one ? (one.type === 'many' && hold ? '<button type="button" class="cta" data-hrnext>Next</button>' : '') : '<button type="button" class="cta" data-hrdone>Done</button>')
+      + (one ? (hold && (one.type === 'many' || back) ? '<button type="button" class="cta" data-hrnext>Next</button>' : '') + (asked.length ? '<button type="button" class="linkbtn" data-hrback>Back</button>' : '') : '<button type="button" class="cta" data-hrdone>Done</button>')
       : `<p class="small" style="margin:0">Answers saved on this phone.</p><button type="button" class="linkbtn" data-hredit>Change answers</button>`}`;
 
   const cards = todo.length > 4 ? [] : H.plan(prof, { region: reg, minor: kid, lowFood: !!foodLow() });
@@ -216,12 +217,13 @@ function onClick(e) {
   if (q) { const [id, opt] = q.dataset.hrq.split('|'), qq = H.QUESTIONS.find(x => x.id === id);
     s.profile = qq.type === 'many' ? H.toggle(s.profile, id, opt) : H.answer(s.profile, id, opt);
     if (id === 'water') s.waterPrefilled = false;
-    if (!editing) { hold = qq.type === 'many' ? id : null; // she did not tick "More hair falling out": how long it has been falling is not asked
-      const c = [].concat(s.profile.concerns ?? []); if (s.profile.howLong == null && c.length && !c.includes('shedding')) s.profile = H.answer(s.profile, 'howLong', 'no');
-      else if (id === 'concerns' && c.includes('shedding') && s.profile.howLong === 'no') s.profile = { ...s.profile, howLong: null }; }
+    if (id === 'concerns' && [].concat(s.profile.concerns ?? []).includes('shedding') && s.profile.howLong === 'no') s.profile = { ...s.profile, howLong: null }; // ticked now: ask how long, wherever she ticked it
+    if (!editing) { if (asked[asked.length - 1] !== id) asked.push(id); back = false; hold = qq.type === 'many' ? id : null; // she did not tick "More hair falling out": how long it has been falling is not asked
+      const c = [].concat(s.profile.concerns ?? []); if (s.profile.howLong == null && c.length && !c.includes('shedding')) s.profile = H.answer(s.profile, 'howLong', 'no'); }
     X.persist(); return renderHair(); }
-  if (e.target.closest('[data-hrnext]')) { hold = null; return renderHair(); }
-  if (e.target.closest('[data-hredit]')) { hold = null; editing = true; return renderHair(); }
+  if (e.target.closest('[data-hrnext]')) { if (hold && asked[asked.length - 1] !== hold) asked.push(hold); hold = null; back = false; return renderHair(); }
+  if (e.target.closest('[data-hrback]')) { if (hold && asked[asked.length - 1] === hold) asked.pop(); hold = asked.pop() || null; back = !!hold; return renderHair(); } // a wrong tap is one tap to put right
+  if (e.target.closest('[data-hredit]')) { hold = null; back = false; asked.length = 0; editing = true; return renderHair(); }
   if (e.target.closest('[data-hrdone]')) { editing = false; renderHair(); return X.toast('Saved. Your plan is below.'); }
   if (e.target.closest('[data-hrcount]')) {
     const next = H.logCount(s.counts, $('#hrCount').value); if (!next) { $('#hrCount').focus(); return X.toast('Type the number of hairs, from 0 to 500.'); }

@@ -67,10 +67,10 @@ const r1 = v => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
  * Lines for under the plan: [{ id, text }]. Never a calorie number (works in calorie-free mode).
  * fibre for everyone; iron and B12 for vegetarian plans.
  */
-export function planMicroLines(plan, profile = {}) {
+export function planMicroLines(plan, profile = {}, { tip = false } = {}) {
   if (!plan?.meals?.some(m => m.options?.length)) return [];
   const x = planMicros(plan), out = [], fr = fibreRef(profile), partial = plan.meals.some(m => m.out);
-  if (x.fibre > 0) out.push({ id: 'fibre', text: `Fibre in this plan: about ${Math.round(x.fibre)} g${fr ? ` (a common aim is ${fr} g a day)` : ''}${partial ? ', not counting the meal out' : ''}.` });
+  if (x.fibre > 0) out.push({ id: 'fibre', text: `Fibre in this plan: about ${Math.round(x.fibre)} g${fr ? ` (a common aim is ${fr} g a day)` : ''}${partial ? ', not counting the meal out' : ''}.${tip && fr && !partial && x.fibre < fr - 3 ? ' A fruit, a salad or a bowl of daal closes the gap.' : ''}` }); // tip: left out with kidney disease, potassium-raising tablets or IBS
   if (VEG.includes(plan.answers?.diet)) {
     const ref = referenceFor(profile).ref, bits = [];
     if (x.feShown) bits.push(`iron about ${r1(x.fe)} mg${ref ? ` of ${ref.fe} mg` : ''}`);

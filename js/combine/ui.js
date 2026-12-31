@@ -16,6 +16,7 @@ import { isStudio } from '../studio-shell.js';
 import { groupTrials, confidenceWord, logTrial } from '../trials.js';
 import { historyExtra, ANGLE_LINE } from '../perflab-history.js'; // 22 Dec 2026 (five-star, Performance Lab): both legs and the camera's limits kept with each history row
 import { mountPerfHistory, entryHTML as resultsEntryHTML, historyReportHTML } from '../perflab-history-ui.js'; // "My results": history, personal bests, export
+import { teaching } from '../ownerpreview.js';
 import { DJ_NAME, DJ_VIEWS, DJ_TEXT, DJ_HOW, DJ_INTRO, MEASURES, viewOfMode, dropJumpGate, gateRefusal, analyseDropJump, analyseSquat, addEntry, summary } from './dropjump.js';
 
 let H; // host from app.js: { $, esc, S, persist, say, toast, startTest(mode, source, file, opts), openProgram(id), lib }
@@ -385,7 +386,7 @@ function finishDropJump(mode, frames, opts, fail) {
   if (!gate.ok) return fail(gateRefusal(gate));
   const r = view === 'sls' ? analyseSquat(frames) : analyseDropJump(frames, { view, side: opts.side || null });
   if (!r.ok) return fail(r.issues[0]);
-  const at = Date.now(), d = c.dropJump ||= { entries: [] }, got = view === 'sls' ? r.legs : [r];
+  const at = Date.now(), d = teaching() ? { entries: [] } /* marking videos: the last clip may be someone else's */ : (c.dropJump ||= { entries: [] }), got = view === 'sls' ? r.legs : [r];
   for (const g of got) d.entries = addEntry(d.entries, g, at);
   const sum = summary(d.entries); d.faults = sum.faults;
   H.persist(); renderCombine(); H.$('#djFold')?.setAttribute('open', '');
@@ -554,17 +555,19 @@ export function logCombineRefusal(mode, say, score) {
 /** Run one finished combine attempt as practice or for real, and log it. app.js calls this instead of finishCombine. */
 export function finishCombineTrial(mode, frames, q, opts = {}, runner = finishCombine) {
   const test = mode.startsWith('c_chk_') ? mode.slice(6) : mode.startsWith('c_') ? mode.slice(2) : mode;
-  const practice = practiceOn && isStudio();
+  // 31 Dec 2026: a test started without the set-up check (q.uncapped, js/cam-setup.js) is shown and, like practice, never kept:
+  // it can't replace an earlier result or fault, and can't set a limiter or add training.
+  const practice = practiceOn && isStudio(), guide = !!q?.uncapped, unsaved = practice || guide;
   // Practice: the result is worked out exactly as usual, then everything it stored is put back as it was.
-  const before = practice ? JSON.stringify({ combine: H.S.combine ?? null, jumps: H.S.jumps ?? null }) : null;
+  const before = guide || practice ? JSON.stringify({ combine: H.S.combine ?? null, jumps: H.S.jumps ?? null }) : null;
   const out = runner(mode, frames, q, opts);
-  if (practice) {
+  if (unsaved) {
     const b = JSON.parse(before); if (b.combine == null) delete H.S.combine; else H.S.combine = b.combine; if (b.jumps == null) delete H.S.jumps; else H.S.jumps = b.jumps;
     jumpWaiting = null;
-    if (out) { out.html = `<div class="card"><span class="st-tag">Practice · not saved</span></div>${out.html}`; out.say = `Practice: ${out.say || ''}`; }
+    if (out) { out.html = `<div class="card"><span class="st-tag">${guide ? 'Guide only' : 'Practice'} · not saved</span></div>${out.html}`; out.say = `${guide ? 'Guide only' : 'Practice'}: ${out.say || ''}`; }
   }
-  const held = !practice && !out?.ok && !!jumpWaiting;
-  logTrial(H.S, { test, status: practice ? 'practice' : out?.ok ? 'accepted' : held ? 'held' : 'failed', reason: out?.ok ? '' : out?.say || '', confidence: q?.score, at: Date.now() });
+  const held = !unsaved && !out?.ok && !!jumpWaiting;
+  logTrial(H.S, { test, status: unsaved ? 'practice' : out?.ok ? 'accepted' : held ? 'held' : 'failed', reason: out?.ok ? '' : out?.say || '', confidence: q?.score, at: Date.now() });
   H.persist(); renderCombine();
   return out;
 }

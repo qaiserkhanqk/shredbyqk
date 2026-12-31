@@ -51,3 +51,8 @@ export function todayBlock(ctx = {}) {
   if (est.overdue) return { ...base, line: `${day} Later than your recent cycles.`.trim(), sub: `${ctx.hide ? '' : `The range was ${range}. `}Cycles do vary.`, caveat: ctx.hide ? '' : CAVEAT };
   return { ...base, line: `${day} Next period expected ${range}.`.trim(), sub: est.live ? est.live.text : '', caveat: CAVEAT };
 }
+
+/** Home only (31 Dec 2026): from day 2 to day 14 after a logged start, "My period started today" is not offered there. It sat
+ *  under her thumb three days after her period ended, and one wrong tap moves every estimate. The Cycle page always offers it.
+ *  The 14 days are a judgement [J]. */
+export const homeButton = (button, cycleDay) => (button?.act === 'logStartToday' && cycleDay >= 2 && cycleDay <= 14 ? null : button);

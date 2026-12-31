@@ -5,10 +5,11 @@
 // ends. Calls go out one at a time, in order, so an end can never overtake the start before it. In the browser, on
 // Android and on older iPhones there is no plugin and every call does nothing.
 
+import { previewOn } from './ownerpreview.js'; // 31 Dec 2026: no lock-screen timer while viewing as someone else
 let fake = null, chain = Promise.resolve(), on = false;
 /** Tests: a stand-in plugin (null puts the real lookup back). */
 export function _setPlugin(p) { fake = p; on = false; chain = Promise.resolve(); }
-const plugin = () => fake || (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.RestActivity) || null;
+const plugin = () => fake || (!previewOn() && globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.RestActivity) || null;
 export const supported = () => !!plugin();
 
 function queue(fn) {

@@ -48,4 +48,12 @@ for (const reps of [3,8,12,25]) for (const mayRaise of [false,true]) {
   if (!mayRaise || rir < 3.5 || reps < 8) assert.ok(q.offer <= kg+1e-8);
   checked++;
 }
+// 30 Dec 2026: a lighter offer is a weight the kit has ("9.5 kg" on a cable is not), and never heavier than worked out.
+for (const [equipment,has] of [['Dumbbells',v => (v < 10 ? v % 1 : v % 2) === 0],['Kettlebell',v => v % 2 === 0],['Cable',v => v % 2.5 === 0]])
+for (const kg of [10,20,30,40]) for (const rir of [0,1,1.5]) for (const reps of [4,6,8]) {
+  const set = { ...sample,kg,rir,reps }, o = { ...opts,target:10,cls:'mid',capKg:kg*2,mayRaise:false };
+  const plain = calibration(set,o).offer, real = calibration(set,{ ...o,item:{ equipment } }).offer;
+  assert.ok(real <= plain+1e-8, `${equipment} ${kg}: ${real} is heavier than ${plain}`);
+  assert.ok(has(real), `${equipment} ${kg}: ${real} is not a real weight`);
+}
 console.log(checked + ' load combinations plus decline, stale, edit, reload and recovery cases passed.');

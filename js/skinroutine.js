@@ -82,6 +82,7 @@ export const ADJUST_MIN_CHECKS = 2, RECHECK_DAYS = 35, UNDO_HOLD_DAYS = 42, FRES
  * Builds the routine.
  * @param a   answers { type, sensitive:'yes'|'no', concerns:[], preg:'no'|'pregnant'|'trying'|'breastfeeding', rx:[] }
  * @param ctx { minor, check (latest usable check or null), adjust: [active adjustments], retinoidStart, irritatedAt, now,
+ *              noAcid: no acid product in the list suits this person, so the step is left out (30 Dec 2026),
  *              held: Set of GUIDE ids held for a declared condition or medicine (js/skin-rules.js heldActives) }
  * @returns { am:[step], pm:[step], nights:{ retinoid, acid }, week:[{ day, pm:[stepId] }], notes:[string], left:[string],
  *            ask:[string] ("a pharmacist or dermatologist can advise on ..." lines; never a product name),
@@ -125,7 +126,7 @@ export function buildRoutine(a = {}, ctx = {}) {
   if (!rx.length && (want('pigment') || adj.has('pigment'))) ask.push(ASK.pigment);
   if (preg && !rx.length) ask.push(ASK.pregnant);
   const amTreat = [];
-  if ((want('pigment') || want('dullness') || want('lines')) && !sensitive && !rx.length && !hold('vitc')) amTreat.push('vitc');
+  if ((want('pigment') || want('dullness') || want('lines')) && !ctx.noVitc && !sensitive && !rx.length && !hold('vitc')) amTreat.push('vitc');
   if (want('oil') || want('pores') || want('redness') || want('pigment') || want('breakouts') || adj.has('redness') || adj.has('pigment') || (adj.has('tzoneOil') && preg)) amTreat.push('niacinamide');
   amTreat.sort((x, y) => THICKNESS[x] - THICKNESS[y]); // thinnest to thickest [J] (domain training, 10 Dec 2026)
   for (const id of amTreat) am.push({ id, slot: 'treat', title: G(id).name, short: G(id).short, line: G(id).line, guide: id, freq: id === 'vitc' && sensitive ? { per: 4, text: 'every other morning' } : { per: 7, text: 'every morning' },
@@ -145,8 +146,8 @@ export function buildRoutine(a = {}, ctx = {}) {
     pm.push(retinoid);
   }
   // Exfoliating acid: BHA for oil, pores and breakouts; AHA for dullness and pigmentation. One per evening.
-  const bhaWanted = !noBha && !preg && (want('oil') || want('pores') || want('breakouts') || adj.has('tzoneOil')) && !hold('bha');
-  const ahaWanted = !noAha && !bhaWanted && (want('dullness') || want('pigment') && !sensitive) && !hold('aha');
+  const bhaWanted = !ctx.noAcid && !noBha && !preg && (want('oil') || want('pores') || want('breakouts') || adj.has('tzoneOil')) && !hold('bha');
+  const ahaWanted = !ctx.noAcid && !noAha && !bhaWanted && (want('dullness') || want('pigment') && !sensitive) && !hold('aha');
   if ((bhaWanted || ahaWanted) && !adj.has('redness')) {
     const free = 7 - (retinoid?.freq.per || 0) - 1; // keep at least one evening with no actives
     let n = bhaWanted ? (adj.has('tzoneOil') ? 3 : 2) : (sensitive ? 1 : 2);

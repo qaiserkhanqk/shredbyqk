@@ -103,7 +103,8 @@ const viaCycle = stage => { const S = woman(); LS.setLifeStage(S.profile, 'cycle
   } else ok('3 rehab pelvic girdle programme found', false);
   ok('3 bypass: saved session and deep link go through the same guard (app passes condNow to the builder)', /TG\.conditionGuards\(S, \{ now: Date\.now\(\) \}\)/.test(src('js/app.js')));
   // scoped approval alone is not enough
-  LC.setRunOk(S, true, NOW);
+  LC.setRunOk(S, true, NOW); ok('3 an approval opens nothing while the birth is not known to be 6 weeks ago (30 Dec 2026)', LC.impactReady(S, NOW).why === 'early');
+  LC.answerFollowUp(S, 'ppSince', 'm3-6', NOW);
   ok('3 a scoped approval alone still needs the readiness check', LC.impactReady(S, NOW).why === 'no-readiness' && g().avoid(LIB).includes('run'));
   LC.setReadiness(S, ['leak'], NOW + 1);
   ok('3 a symptom on the readiness check keeps running gated', LC.impactReady(S, NOW + 2).why === 'symptoms' && g().avoid(LIB).includes('run'));
