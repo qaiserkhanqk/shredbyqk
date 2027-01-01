@@ -252,7 +252,7 @@ export const EXERCISES = {
       // Heel rise: how far the heel sits above the toe, as a fraction of foot length.
       // Judged against the lifter's own standing value (ctx.base), so camera tilt cancels out.
       // Only when the heel and toes are clearly seen (FEET_VIS): a guessed foot gives a guessed heel.
-      if (s.he && s.ft && s.he.v >= FEET_VIS && s.ft.v >= FEET_VIS) m.heelLift = (s.ft.y - s.he.y) / (dist(s.he, s.ft) || 1);
+      if (s.he && s.ft && s.he.v >= FEET_VIS && s.ft.v >= FEET_VIS && !s.he.out && !s.ft.out) m.heelLift = (s.ft.y - s.he.y) / (dist(s.he, s.ft) || 1);
       // Knee and ankle gaps and each foot's standing reference (js/kneecave.js) in every view: the knee-cave check
       // decides from the body's turn whether it can see the knees (square on or three-quarter), not from the view.
       m.kneeGap = dist(p[25], p[26]);

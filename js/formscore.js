@@ -88,6 +88,10 @@ export const SIGHT_WARN = 0.2; // [J] a fifth of the set out of sight: a rep may
 export const SIGHT_LINE = 'I lost sight of you for part of this set, so some reps may be missing.';
 export const sightLine = s => (s?.seen && s.lost / (s.seen + s.lost) >= SIGHT_WARN ? SIGHT_LINE : '');
 
+/** Why nothing was counted: the wrong side to the camera for at least half the frames [J], or the general tip. */
+export const noRepsLine = ({ view, n = 0, wrong = 0 } = {}) => (n && wrong / n >= 0.5 && ['side', 'front'].includes(view)
+  ? `No reps counted. This one needs filming from the ${view}.` : 'No reps counted. Check the camera angle in the setup tips.');
+
 /** "12 clean" or "12 clean · 3 not judged": the words under the rep counter and in the summary. */
 export function cleanLabel(t) {
   if (t.notJudged && t.faulty) return `${t.clean} clean · ${t.faulty} to work on · ${t.notJudged} not judged`; // the three add up to the reps

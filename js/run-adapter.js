@@ -157,7 +157,21 @@ function capSkipped(w, goal, o) {
     const f = t => String(t).split(`${s.km} km`).join(`${max} km`); return { ...s, km: max, title: f(s.title), detail: f(s.detail) }; };
   return { ...w, sessions: w.sessions.map(cut) };
 }
-export function runWeek(goal, o = {}) { const w = runWeekOf(goal, o); if (!o.v2) return w; const c = capSkipped(w, goal, o); return RACES.includes(goal) ? withRunCore(c, o) : c; }
+/** General running has no last week. Its plan is 8 weeks and ends on a lighter one, and week 9 onwards used to repeat that one for good.
+ *  Each new 8 weeks starts from the distance of the last full week, with the plan's own steps, 10% rule and top distance; at the top it holds. [J] */
+const BASE_BLOCK = 8;
+function goOn(goal, o) {
+  let week = Math.max(1, o.week || 1); if (goal !== 'general' || week <= BASE_BLOCK) return o;
+  let at = o; const km = w => w.sessions.reduce((n, s) => n + (s.km || 0), 0), own = (x, w) => runWeekOf(goal, { ...x, days: planDays(o), week: w });
+  for (; week > BASE_BLOCK; week -= BASE_BLOCK) {
+    const full = own(at, BASE_BLOCK - 1), next = { ...at, weeklyKm: km(full), longest30Km: Math.max(...full.sessions.map(s => s.km || 0)) };
+    if (km(own(next, 1)) < 0.95 * km(full)) return { ...at, week: BASE_BLOCK / 2 + 1 + (week - BASE_BLOCK - 1) % 4 }; // at the plan's top distance: hold it, three full weeks and a lighter one
+    at = next;
+  }
+  return { ...at, week };
+}
+const planDays = o => Math.max(3, Math.min(5, Math.round(o.days) || 3)); // the plan's own runs, before days are added or taken away
+export function runWeek(goal, o0 = {}) { const o = goOn(goal, o0), w = runWeekOf(goal, o); if (!o.v2) return w; const c = capSkipped(w, goal, o); return RACES.includes(goal) ? withRunCore(c, o) : c; }
 function runWeekOf(goal, o = {}) {
   const g = runGoal(goal), days = Math.max(1, Math.min(6, Math.round(o.days) || 3)), week = Math.max(1, o.week || 1);
   const done = (w, engine) => { const f = fitRuns(w.sessions.map(norm), days, o); return { kind: w.kind || 'build', weeks: w.weeks || null, sessions: f.sessions, fit: { requested: days, before: w.sessions.length, removed: f.removed, added: f.added, converted: f.converted }, engine }; };

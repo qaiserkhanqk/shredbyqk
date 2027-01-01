@@ -81,11 +81,12 @@ export function stepPlan(duration, interval, { maxFrames = 1200, steady = false,
 }
 
 /**
- * How many frames of an uploaded set to read. Every frame of a short clip (450: 15 s at 30 a second); a longer set at
- * about 15 a second (12 or more for the rates phones film at) [J]: enough to count reps, and half the wait. The timed tests
- * keep every frame up to 1,500, which would leave a five-minute set at 5 a second.
+ * How many frames of an uploaded set to read: 25 to 30 a second whatever the phone filmed at (every frame of a 30 a second
+ * file, every second one at 60). It was about 15 a second until 31 Dec 2026, to halve the wait: a real 50 s set of 6
+ * squats then lost reps, because the counter needs about 20 (js/trackertest.js MIN_RATE). 32, not 30: a file measured at 30.01
+ * must not fall to every second frame [J].
  */
-export const FORM_FPS = 15;
+export const FORM_FPS = 32;
 export const formMaxFrames = duration => Math.max(450, Math.ceil((duration || 0) * FORM_FPS));
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -107,6 +108,43 @@ export function seekFrame(video, t, { timeoutMs = 4000 } = {}) {
     try { video.currentTime = t; } catch { finish(false); }
   });
 }
+
+/**
+ * The frame interval written in an MP4 or MOV file (what phones record), read from the file itself. Playing the video to
+ * measure it depends on how busy the phone is: a real 25 fps clip was taken for 30 fps, frames were read twice and the
+ * step rate changed from 119 to 104 (31 Dec 2026). Start and middle, the larger interval, as in probeInterval.
+ * file: a Blob. Resolves to seconds per frame, or null (another kind of file, or a table it cannot read).
+ */
+export async function fileInterval(file) {
+  try {
+    if (!file?.slice || !(file.size > 16)) return null;
+    const view = async (a, b) => new DataView(await file.slice(a, b).arrayBuffer());
+    let at = 0, moov = null;
+    for (let n = 0; n < 64 && at + 8 <= file.size; n++) { // the boxes at the top of the file; only their headers are read
+      const h = await view(at, Math.min(at + 16, file.size)); let size = h.getUint32(0); const kind = tag(h, 4);
+      if (!n && !['ftyp', 'moov', 'wide', 'free', 'skip', 'mdat', 'pnot'].includes(kind)) return null;
+      if (size === 1) size = Number(h.getBigUint64(8)); else if (size === 0) size = file.size - at;
+      if (size < 8) return null;
+      if (kind === 'moov') { if (size > 64e6) return null; moov = await view(at, at + size); break; }
+      at += size;
+    }
+    if (!moov) return null;
+    const kids = (v, from, to) => { const out = []; for (let i = from; i + 8 <= to;) { const n = v.getUint32(i); if (n < 8 || i + n > to) break; out.push({ kind: tag(v, i + 4), from: i + 8, to: i + n }); i += n; } return out; };
+    const find = (box, ...path) => path.reduce((b, k) => b && kids(moov, b.from, b.to).find(x => x.kind === k), box);
+    for (const trak of kids(moov, 8, moov.byteLength).filter(b => b.kind === 'trak')) {
+      const mdia = find(trak, 'mdia'), hdlr = find(mdia, 'hdlr'); if (!hdlr || tag(moov, hdlr.from + 8) !== 'vide') continue;
+      const mdhd = find(mdia, 'mdhd'), stts = find(mdia, 'minf', 'stbl', 'stts'); if (!mdhd || !stts) return null;
+      const scale = moov.getUint32(mdhd.from + (moov.getUint8(mdhd.from) === 1 ? 20 : 12)), rows = Math.min(moov.getUint32(stts.from + 4), (stts.to - stts.from - 8) / 8 | 0);
+      const runs = []; let total = 0; for (let i = 0; i < rows; i++) { const n = moov.getUint32(stts.from + 8 + i * 8), d = moov.getUint32(stts.from + 12 + i * 8); if (n && d) { runs.push({ n, d, t: total }); total += n * d; } }
+      if (!runs.length || !scale) return null;
+      const near = from => { const L = []; for (const r of runs) for (let k = Math.max(0, Math.ceil((from - r.t) / r.d)); k < r.n && L.length < 25; k++) L.push(r.d); return L.length > 2 ? L.sort((x, y) => x - y)[L.length >> 1] : 0; };
+      const d = Math.max(near(0), total / scale > 3 ? near(total / 2 - scale / 2) : 0) || runs[0].d;
+      return d > 0 && d / scale < 1 ? snapInterval(d / scale) : null;
+    }
+  } catch { /* not a file it can read */ }
+  return null;
+}
+const tag = (v, i) => String.fromCharCode(v.getUint8(i), v.getUint8(i + 1), v.getUint8(i + 2), v.getUint8(i + 3));
 
 /**
  * The file's own frame interval (seconds of playback per frame), measured by playing a short stretch at quarter speed

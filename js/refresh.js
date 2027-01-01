@@ -101,7 +101,8 @@ export function nextBlock(def, cur, { lib, avoid = [], compliance = 1, clean = 1
     if (!acc.length) acc = day.items.map((it, ii) => ii).filter(ii => movable(day.items[ii], ii) && !(keepMain && ii === 0)); // a day of main lifts only
     const pick = new Set(acc.length ? Array.from({ length: Math.min(ROTATE, acc.length) }, (_, j) => acc[((block - 2) * ROTATE + j) % acc.length]) : []);
     day.items.forEach((it, ii) => { if (avoid.includes(it[0]) && movable(it, ii)) pick.add(ii); }); // swapped out: always replaced
-    const items = day.items.map((it, ii) => {
+    // Extras an older version put on an easy day come off again (31 Dec 2026).
+    const items = (EASY_KINDS.includes(day.kind) ? day.items.slice(0, base.items.length) : day.items).map((it, ii) => {
       const orig = base.items[ii] || it;
       let id = it[0];
       if (pick.has(ii)) {

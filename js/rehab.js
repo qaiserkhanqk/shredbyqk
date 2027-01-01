@@ -22,8 +22,10 @@ import { recordOutcome, outcomeSummary, trendWords } from './outcomes.js';
 import { RHEUM_CONDITIONS, CLASS_LEVEL_DOSE } from './rheum.js';
 import { answerOf, countsAsYes, missingKeys, completionGate, unresolvedRed, applyOrders, currentPlan, finishApproved, voidRow, EVIDENCE_FRESH_DAYS } from './ir-safety.js';
 import { strengthSummary, saneTrend, agreement, realChange, errorBand, gapVerdict, STRENGTH_TESTS, DYNAMOMETER_GROUPS, GROC, AGREEMENT_MIN_PAIRS } from './assess.js';
+import { settled, isOpen } from './two-check.js';
 import { captureQuality } from './ir-rom-adapter.js';
 import { GROUPS } from './rehab-scan-rules.js';
+import { ageNow } from './aigate.js';
 import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 
 // ---------------- Safety screening ----------------
@@ -42,7 +44,9 @@ export const GENERAL_FLAGS = [
 const DVT = { q: 'Is your calf swollen, hot or tender, especially after surgery, a cast or a long journey?', level: 'emergency', why: 'This can be a blood clot (DVT).' };
 const PE = { q: 'Sudden breathlessness, chest pain or coughing up blood, especially since surgery or a spell of not moving much?', level: 'emergency', why: 'This can be a blood clot in the lung.' };
 // Osteoarthritis is only called that at 45 or over (NICE NG226). Younger: find the cause first. A diagnosis skips it.
-const OA_AGE = { fact: true, q: 'Are you under 45?', level: 'assess', why: 'Under 45, knee or hip pain is less likely to be osteoarthritis, so a physio or doctor should find the cause first.' };
+/** The answer when the member's age is already known (counted forward from the day it was given), so it is not asked twice
+ *  (31 Dec 2026). The safety check shows that age with a Change button. Not known: undefined, and it is asked. */
+const OA_AGE = { fact: true, known: (p, now) => { const a = ageNow(p, now); return a >= 13 && a <= 110 ? a < 45 : undefined; }, q: 'Are you under 45?', level: 'assess', why: 'Under 45, knee or hip pain is less likely to be osteoarthritis, so a physio or doctor should find the cause first.' };
 // 2026-12-06 additions (comparison doc Part 1 gap #4). Every new item carries `src`, the published source it follows,
 // listed again in docs/rehab-red-flags.md for the design-history file. Wording and levels need physiotherapist sign-off.
 const AAA = { q: 'Sudden, severe back or belly pain that feels tearing or throbbing, especially if you are over 50, smoke, or have been told you have an aortic aneurysm?', level: 'emergency', why: 'This can be a problem with the main artery in the belly (aortic aneurysm).', src: 'NICE NG156 Abdominal aortic aneurysm (2020), 1.1; Finucane et al., JOSPT 2020 (IFOMPT red flags)' };
@@ -1287,7 +1291,8 @@ const sideValue = (t, s) => (t[s] != null ? t[s] : t.side === s ? t.value : null
  * Both sides or not a limb: the worse of the latest left, right and no-side results.
  */
 function criterionValue(tests, testId, injured, op) {
-  const mine = [...tests].reverse().filter(t => t.test === testId), none = { value: null, method: 'camera' };
+  // 31 Dec 2026: while the camera and the phone on the limb disagree, the most cautious reading counts (js/two-check.js).
+  const mine = [...settled(tests, testId, op)].reverse().filter(t => t.test === testId), none = { value: null, method: 'camera' };
   if (injured) { const t = mine.find(x => sideValue(x, injured) != null); return t ? { value: sideValue(t, injured), method: t.method || 'camera' } : none; }
   const vals = [
     mine.find(x => sideValue(x, 'L') != null), mine.find(x => sideValue(x, 'R') != null), mine.find(x => !x.side && x.value != null),
@@ -1456,9 +1461,10 @@ export function evaluatePhase(cond, phaseIdx, stored, now = Date.now()) {
       add({ label: c.label, met, test: c.test, ...(retest ? { retest: true } : {}),
         detail: cameraOnly ? 'measure this with the phone on the limb, or ask your clinician to: camera readings don\'t count for this check, nor do readings you type in'
           : v == null ? (side ? `test your ${sideWord(side)} side` : 'not tested yet')
+          : !met && (side ? [side] : ['L', 'R']).some(s => isOpen(tests, c.test, s)) ? 'the camera and the phone on the limb disagree: do both again'
           : retest ? `latest ${v}: within the app's measuring margin (about ±${band}°) of the goal. Retest.` : `latest ${v}` });
     } else if (c.type === 'lsi') {
-      const rows = tests.filter(t => t.test === c.test);
+      const rows = (side ? settled(tests, c.test, '>=', [side]) : tests).filter(t => t.test === c.test); // 31 Dec 2026: the injured side only: a lower healthy side would make the percentage easier
       let a = null, b = null, method = 'camera';
       const two = [...rows].reverse().find(t => t.L != null && t.R != null);
       if (side && two) { a = two[side]; b = two[other]; method = two.method || 'camera'; }

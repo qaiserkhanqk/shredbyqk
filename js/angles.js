@@ -14,7 +14,9 @@ export const SKELETON = [
 
 // Convert normalized landmarks to pixel space so angles are not distorted by aspect ratio.
 export function toPx(landmarks, w, h) {
-  return landmarks.map(p => ({ x: p.x * w, y: p.y * h, z: p.z, zp: p.z * w, v: p.visibility ?? 1 })); // zp: depth on the same scale as x
+  // out: at or past the picture's edge. The tracker guesses such a point and still calls it clear, so visibility alone cannot tell
+  // (a real squat with the feet cut off was told "heels lifting" on every rep, 31 Dec 2026).
+  return landmarks.map(p => ({ x: p.x * w, y: p.y * h, z: p.z, zp: p.z * w, v: p.visibility ?? 1, ...(p.x <= 0.01 || p.x >= 0.99 || p.y <= 0.01 || p.y >= 0.99 ? { out: true } : {}) })); // zp: depth on the same scale as x
 }
 
 // Interior angle ABC in degrees (vertex at B).

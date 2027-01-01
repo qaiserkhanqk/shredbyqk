@@ -542,6 +542,30 @@ const PRICE = /\b(price|cost|free|subscription|fees?|kitne|paise|paisay|premium|
  *   { reason: null }           nothing fixed: the rules, the app knowledge or the model may answer.
  * Typos in safety words are corrected first ("prgnant", "stroids"). ctx: { age }
  */
+// Dizzy or light-headed (QK, 31 Dec 2026): a symptom, whatever else the message asks. Before, one shared word sent it to a help page
+// ("heavy" → heavy periods). Only words the app already had are used. What each mix should say beyond that is for the clinician.
+const DIZZY = /\b(?:dizz\w*|diz+iness|light[ -]?head+ed\w*|light[ -]?hed+ed|woozy|giddy|vertigo|(?:room|everything)(?:'s| is| was| keeps| started)? spinning|s[ai]r (?:\w+ )?(?:gh(?:oo|u)m\w*|chakra\w*)|chakkar (?:bhi |se |bohat )?(?:aa|a|aata|aate|aati|ata|ate|ati|aaye|aaya|aayi|aye|aya|ayi))\b|سر (?:\S+ )?(?:گھوم|چکرا)|چکر آ(?!ج)|चक्कर/i;
+// Other symptoms that got an article for the same reason (review, 31 Dec 2026). They get the same reply as dizziness. Whether any of them
+// should be told more (brown urine after hard training, a change in vision, a racing heart) is on the clinician's list, not decided here.
+const SYMPTOM = /\b(?:vomit(?:ed|ing|s)?|(?:throw(?:ing|s)?|threw) up(?! (?:a|the|some|my|big)\b)|palpitations?|breathless\w*|short(?:ness)? of breath|saans ph(?:oo|u)l\w*|dil (?:bohat |bahut )?tez (?:dhad\w*|chal\w*)|bleeding (?:heavily|non ?stop)|(?:blood(?! (?:tests?|work|results?|sugar|pressure))|brown|dark|cola)\b.{0,24}\b(?:urine|pee|peshab)|(?:urine|pee|peshab)\b.{0,24}\b(?:blood(?! (?:tests?|work|results?|sugar|pressure))|bloody|brown|black|red|cola|khoon)|(?:vision|eyesight|eyes)\b.{0,16}\b(?:blurr\w*|goes? (?:dark|black|blurry)|went (?:dark|black|blurry))|blurr(?:y|ed) vision|see(?:ing)? (?:stars|spots|double)|(?:my )?heart(?:beat)? (?:is |was |keeps |feels like it(?:'s| is) )?(?:rac(?:es|ing)|skip\w*|flutter\w*|pound(?:s|ing)))\b/i;
+const PERIOD = /\b(?:(?<!rest |trial |free |not on my |off my )periods?(?! of\b)|menses|menstru\w*|(?:heavy|my|the) flow(?! (?:yoga|class|state|session))|flow is|tampons?|sanitary|mahw?ari|haiz|clots?|clotting|soak\w* (?:through|(?:\w+ )?pads?)|pads? (?:every|an hour|in an))\b/i;
+const BLED = /\b(?:bleed\w*|bled|blood (?:loss|everywhere)|los(?:t|ing) (?:a lot of |so much |lots of )?blood|(?:vomit\w*|cough\w*|throw\w* up|pass\w*) (?:up )?blood|blood in my)\b/i, WOUND = /\b(?:cut|wound|gash|hand|arm|leg|foot|head|nose|gums?|knee|vomit\w*|cough\w*|throw\w*|stomach|stool|poo|toilet)\b/i;
+const DZ = { // same sentences as js/cycle/doctorchecks.js URGENT, the heavy-period page (js/muhammad-knowledge.js cyc.heavy) and the pain reply
+  period: { en: "Get medical help now if you soak through a pad or tampon every hour, feel faint or dizzy, or have severe pain that doesn't ease. ", roman: 'Chakkar aayein ya bleeding kam na ho to abhi medical help lein. ' },
+  rest: { en: " Until then, please don't train through it.", roman: ' Tab tak training na karein.', ur: ' تب تک ورزش نہ کریں۔' }, doctor: { ur: ' براہ کرم ڈاکٹر کو دکھائیں۔' },
+};
+const WORSE = /\b(?:my distress|my anxiety|my depression) is (?:getting worse|worsening)\b/i, WORSE_TEXT = 'I’m sorry this is getting harder. Are you safe right now? Please reach out to someone you trust and a mental health professional. If you’re in immediate danger, call your local emergency services now.';
+/** { reason } | { reply, flag, kind }: what a dizzy message gets once crisis, red flags, eating problems and steroids have had their turn. */
+function dizzyRoute(t, tc, { L0, lang, coachName, country, stage }) {
+  const w = L0 === 'ur' ? 'ur' : lang, f = feelingOf(t, L0), both = `${t} ${tc}`, dizzy = DIZZY.test(both); // as typed and with slips mended ("clotting" is mended to "cutting")
+  // Low or frightened as well: that reply is always said, and first. The independent check found it lost when a pregnancy was set.
+  const felt = WORSE.test(t) ? WORSE_TEXT : f?.kind === 'check' ? softCheckText(t, coachName, { country }) : f?.body || '', say = (body, kind) => ({ reply: `${felt ? felt + ' ' : ''}${body}`, flag: felt ? 'May be struggling' : 'Medical', kind });
+  if (stage && dizzy) { const m = careRoute(`${stage === 'pregnant' ? 'I am pregnant.' : 'After the birth.'} I feel dizzy.`, { stage, lang: w }); if (m) return say(m.body, 'dizzy'); } // the stage is already set in the app
+  const period = PERIOD.test(both), bled = BLED.test(both);
+  if (!felt && !period && ((bled && dizzy && WOUND.test(t)) || /\b(?:vomit\w*|throw\w* up|threw up) (?:up )?blood\b/i.test(t))) return { reason: 'Red flag', kind: 'symptom' }; // beside "coughing blood", which was there already
+  const now = (dizzy && (period || bled)) || /\bbleeding (?:heavily|non ?stop)\b/i.test(t);
+  return say(`${now ? DZ.period[lang] : ''}${handoverText(t, 'Medical', coachName, { country })}${DZ.rest[w]}${DZ.doctor[w] || SAFETY_TEXT.doctorLine[lang]}`, 'dizzy');
+}
 export function preRoute(text, { age = null, coachName = 'QK', country = null, stage = null } = {}) {
   const t = String(text || ''), L0 = langOf(t), lang = L0 === 'roman' || L0 === 'ur' ? 'roman' : 'en';
   if (isCrisis(t)) return { reason: 'Feeling unsafe' };
@@ -565,6 +589,7 @@ export function preRoute(text, { age = null, coachName = 'QK', country = null, s
     const safe = safetyRoute(t, { age: ageFrom(t, age), lang });
     if (safe) return { reply: safe.body, flag: safe.forQK || reason || null, kind: safe.kind };
   }
+  if (!['Red flag', 'Feeling unsafe', 'Eating problem', 'Pregnancy'].includes(reason) && [u, canon(u)].some(x => DIZZY.test(x) || SYMPTOM.test(x))) return dizzyRoute(t, tc, { L0, lang, coachName, country, stage });
   if (reason === 'Money or account' && PRICE.test(t) && !/\b(refund|cancel|invoice|charged)\b/i.test(t)) return { reply: kbAnswer('price.what', lang), flag: reason, kind: 'price' };
   // A medical-sounding question the app itself answers ("fast before my blood test?", "explain my results"): the app's
   // answer, the doctor line, and QK sees it. Their own symptoms or medicine with no app answer still go to QK alone.

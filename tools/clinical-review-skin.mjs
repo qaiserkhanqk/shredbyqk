@@ -63,7 +63,8 @@ judgement: creams and lotions made for the body (\`tools/skin-body.json\`), anyt
 test together with retinol on faces was found), and, for the vitamin C and niacinamide steps, products where that ingredient
 is not in the first third of the list. If nothing suits, a vitamin C or acid step is left out. The table's rules then only change the ORDER of what is left. They never block
 a product or let one through. Members never see these labels. Two small pluses are not about skin: where a brand is from
-(Korean 1.5 points, Japanese 0.75, Pakistani 0.5) and a real photo (0.2, less than any skin rule).
+(Korean 1.5 points, Japanese 0.75, Pakistani 0.5) and a real photo (0.2; 0.6 in the treatment steps, which is more than the half-point extras and less than every
+rule of one point or more).
 
 "Judgement" means no study was found that was free of seller money and done on faces like our members'. Who paid for each study:
 \`docs/research/skin-picks-evidence-2026-12-30.md\`. The points behind each rule are all our judgement.

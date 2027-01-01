@@ -24,7 +24,8 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
 
     // Rehab: start the knee OA programme, then open the knee from the plan.
     await tap('#condList [data-cond=oaClass]');
-    for (let i = 0; ; i++) { const rows = await p.$$('#flagList .flag-q'); if (i >= rows.length) break; await (await rows[i].$((await rows[i].getAttribute('data-i')) === 'dx' ? '[data-v="1"]' : '[data-v="0"]')).click(); }
+    // 31 Dec 2026: only rows that ask something ([data-i]). The arthritis check now also shows the saved age, a line with a Change button and no yes/no.
+    for (let i = 0; ; i++) { const rows = await p.$$('#flagList .flag-q[data-i]'); if (i >= rows.length) break; await (await rows[i].$((await rows[i].getAttribute('data-i')) === 'dx' ? '[data-v="1"]' : '[data-v="0"]')).click(); }
     await tap('#safetyGo'); await tap('#seePlan'); await tap('#startPlan'); await p.waitForTimeout(500);
     await p.evaluate(() => { window.__shred.S.rehab.active.injured = 'R'; window.__shred.renderRehab(); }); await p.waitForTimeout(300);
     const btn = await p.$('#rehabActive [data-anatrehab]');

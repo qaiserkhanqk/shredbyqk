@@ -8,7 +8,7 @@ const file = JSON.parse(fs.readFileSync(new URL('../data/skin-products.json', im
 const none = { rx: ['none'] }, preg = { pregnant: true, rx: ['none'] }, teen = { minor: true, rx: ['none'] };
 ok('list: over 1,000, Korean over 150, ids unique', L.length > 1000 && L.filter(p => p.from === 'kr').length > 150 && new Set(L.map(p => p.id)).size === L.length, `${L.length} ${new Set(L.map(p => p.id)).size}`);
 ok('credit and licence travel with the file', /Open Beauty Facts/.test(file.source) && /ODbL/.test(file.licence));
-ok('no price, star or review is stored', file.products.every(p => Object.keys(p).every(k => 'c o b n k t f s d w v u'.split(' ').includes(k))));
+ok('no price, star or review is stored', file.products.every(p => Object.keys(p).every(k => 'c o b n k t f s d w v u a'.split(' ').includes(k))));
 // 30 Dec 2026 (QK: no hands, no shelves). A picture is one we looked at, in the app; everything else is a drawn pack.
 { const cuts = JSON.parse(fs.readFileSync(new URL('../tools/skin-cutouts.json', import.meta.url))), dir = new URL('../img/skin/', import.meta.url), files = fs.readdirSync(dir).filter(f => f.endsWith('.webp')), picked = new Set(cuts.clean), pics = L.filter(p => p.pic);
   ok('every picture is a chosen file in the app', pics.length > 500 && pics.every(p => p.pic === `img/skin/${p.code}.webp` && picked.has(p.code) && files.includes(`${p.code}.webp`)), pics.find(p => !files.includes(`${p.code}.webp`))?.name);

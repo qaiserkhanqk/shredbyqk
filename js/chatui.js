@@ -327,12 +327,15 @@ async function send() {
   // sounds distressed is now answered here, first: before this it could be answered by a food log, a setting change or
   // a "where is X" reply further down. The reply is the same fixed text as before (preRoute's soft check).
   const pol = AP.screen(text, { source: viaVoice ? 'voice-transcript' : 'typed', stage }); viaVoice = false;
-  if (route.reason==='Feeling unsafe' || route.reason==='Red flag' || route.kind==='support' || route.kind==='loss' || route.kind==='aftercare' || route.kind==='callToday' || (route.kind==='check' && pol.safety)) {
+  if (route.reason==='Feeling unsafe' || route.reason==='Red flag' || route.kind==='support' || route.kind==='loss' || route.kind==='aftercare' || route.kind==='callToday' || route.kind==='dizzy' || (route.kind==='check' && pol.safety)) {
     const answer = offlineReply(text,{age:X.S.profile?.age,coachName:coachName(),country,stage});
     if (!live()) answer.body = AP.honestReply(answer.body, { coachName: coachName() }); // nobody is connected: never "flagged for QK"
     rows.push(mine, {id:'local-help-'+Date.now(),sender:'assistant',body:answer.body,created_at:new Date().toISOString()});
     waitUntil=0;render();
     if (!live()) { store.set(DEMO_CHAT, rows.slice(-100)); return; }
+    if (route.kind === 'dizzy' || route.kind === 'symptom') { // kept and tried again until it is sent, as this message was before 31 Dec 2026
+      const o = OUT.newLocal(text, { online: navigator.onLine !== false }); Object.assign(mine, { id: o.id, key: o.key, state: o.state, tries: 0 }); keepUnsent(); render(); return pump();
+    }
     const pin = OWN.pin(X.cloud); // sent for the account signed in now, never with the next person's sign-in
     try {
       const coachId = X.S.cloud.coachId || (await pin.cloud.me())?.coach_id || null; pin.guard(); X.S.cloud.coachId ||= coachId;

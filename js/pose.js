@@ -45,6 +45,9 @@ export function getVideoLandmarker(model = preferredLiveModel()) {
   const key = 'VIDEO:' + model;
   return (cache[key] ||= create('VIDEO', model).catch(e => { delete cache[key]; throw e; }));
 }
+/** A tracker that has failed stays failed: every later frame throws "Graph has errors" (seen 31 Dec 2026, after one empty
+ *  picture; each video after it said nobody was there until the app was restarted). Forget it, so the next one is made new. */
+export async function dropLandmarker(lm) { for (const k of Object.keys(cache)) if (await Promise.resolve(cache[k]).catch(() => null) === lm) delete cache[k]; }
 /** @param masks also return a person-outline mask (the posture scan reads the back's outline from it). */
 export function getImageLandmarker(model = 'heavy', { masks = false } = {}) {
   const key = 'IMAGE:' + model + (masks ? ':mask' : '');

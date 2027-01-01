@@ -96,7 +96,8 @@ html[data-qk-theme="studio"] .screen > .page-head .eyebrow { color: var(--st-acc
 
 /* The open screen arrives with a short fade and lift (navigation only). */
 @keyframes st-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-html[data-qk-theme="studio"] .app > .screen.on { animation: st-enter var(--st-nav-ms) var(--st-ease) both; }
+html[data-qk-theme="studio"] .app > .screen.on { animation: st-enter var(--st-nav-ms) var(--st-ease) backwards; } /* never "both": the kept transform traps the full-screen camera inside the page */
+html[data-qk-theme="studio"] body.sc-live .app > .screen.on { animation: none; } /* a scanner opened during the entrance is full screen at once */
 
 /* ---------- Tab bar: five destinations, one lit ---------- */
 html[data-qk-theme="studio"] .tabs nav {

@@ -74,6 +74,7 @@ let poseWarm = false;
 const warmPose = () => { if (poseWarm) return; poseWarm = true;
   (globalThis.requestIdleCallback || (f => setTimeout(f, 300)))(() => poseMod().then(m => m.getVideoLandmarker(m.liveModelName())).catch(() => { poseWarm = false; })); };
 const getVideoLandmarker = (...a) => poseMod().then(m => m.getVideoLandmarker(...a));
+const dropLandmarker = lm => poseMod().then(m => m.dropLandmarker(lm));
 // Only called from camera frames, after startLive has loaded it. While the live skeleton is on the person the plain lines
 // would say the same thing twice, so they are kept back; a saved recording still gets them (drawComposite).
 const drawPose = (...a) => { if (skel?.active) { skelLines = a; return; } POSE.drawPose(...a); };
@@ -83,14 +84,15 @@ import { toPx, viewOf, Smoother, OneEuro, jointVisibility, VIS_MIN, bestSide, an
 import * as acc from './accuracy.js';
 import * as CS from './cam-setup.js'; // set-up check before a camera test (31 Dec 2026)
 import { MotionTracker, romSummary, torsoLen } from './motion.js';
-import { analyseGait } from './gait.js';
+import { analyseGait, stepsSoFar } from './gait.js';
 import { analyseJumps } from './jump.js';
 import { testAverage, jumpDayReadiness, historyLine as jumpLine, basisLine as jumpBasis, WHY as JUMP_WHY, SOURCE as JUMP_SOURCE } from './jump-avg.js'; // build 2, 23 Dec 2026: the day's average, not the best
 import { analyseSingleLegSquat, kneeSay } from './kneetest.js';
 import { BarTracker, estimate1RM, velocityZone, speedLabel } from './vbt.js';
 import { practiceNote, rangeOfTries } from './measure-quality.js';
 import { scaleFromPlate, scaleFromHeight, assessQuality, measuredFps, nearSideJoints, majorityView, timingPrecision } from './measure.js';
-import { probeInterval, seekFrame, stepPlan, resolveSlow, formMaxFrames, poseStamp, clipStamps } from './videostep.js';
+import { sampleTimes, sureness, surerModel, UNSURE } from './filemodel.js';
+import { probeInterval, fileInterval, seekFrame, stepPlan, resolveSlow, formMaxFrames, poseStamp, clipStamps } from './videostep.js';
 import { PlateTracker, plateFromTaps, toGray } from './platetrack.js';
 import { testGate as testGateRaw, withoutImpact, selfChecksFor, recordSelfCheck, clinicianChecksFor, checksFor, phaseExercises, runHeld, pathwayFor, isQuota, safetyQuestions, safetyResult, ageGate, UNDER18_Q, UNDER18_CLEAR_Q, sessionStopQuestions, pauseForFlag, DISCHARGE_ITEMS, dischargeQuestions, dischargeResult, FLARE_ADVICE, ANTICOAG, recordReading, clinicianWords } from './rehab.js';
 import { flareOn } from './rheum.js';
@@ -135,6 +137,7 @@ import './photos-ui.js'; // progress photos card (stays on the phone)
 const studioMod = () => import('./studio.js');
 const saveClip = async (...a) => (await studioMod()).saveClip(...a), getClip = async (...a) => (await studioMod()).getClip(...a), deleteClip = async (...a) => (await studioMod()).deleteClip(...a);
 const listClipIds = async (...a) => (await studioMod()).listClipIds(...a), startRecording = async (...a) => (await studioMod()).startRecording(...a), exportClips = async (...a) => (await studioMod()).exportClips(...a);
+import * as TWO from './two-check.js'; // 31 Dec 2026: camera and phone-on-limb readings of the same joint, compared
 import * as LEARN from './clip-mark-ui.js'; // 30 Dec 2026: correct what the camera said (coaches only)
 import * as LRN from './clip-mark.js';
 import { SessionRecorder, ErrorLog, downloadJSON, APP_VERSION } from './diagnostics.js';
@@ -412,8 +415,8 @@ const progMod = () => (progUI ||= retryImport(import('./programmes-ui.js'), () =
 const hairMod = () => (hairUI ||= retryImport(import('./hair-ui.js'), () => { hairUI = null; }).then(m => { m.initHair({ S, persist: () => persist(), toast: m => toast(m), N, go: id => tab(id), periodStarts: () => cycleMod().then(c => c.periodStartsForHair()), cycleSaid: () => cycleMod().then(c => c.conditionsSaid()), place: () => { const c = S.prefs?.prayer; if (!c?.city) return null; const x = c.city === 'My location' ? null : prayer.city(c.city); return x ? { name: x.name } : { name: c.city }; } }); return m; }));
 import * as N from './nutrition.js';
 import { col, rgba } from './theme.js';
-import { setAgeSource } from './aigate.js';
-import { formScore, repsLine, setTally, cleanLabel, SetPraise, shownSetScore, assessedLine, HIDDEN_FORM_LINE, formCoverage, formSight, sightLine } from './formscore.js';
+import { setAgeSource, ageNow } from './aigate.js';
+import { formScore, repsLine, setTally, cleanLabel, SetPraise, shownSetScore, assessedLine, HIDDEN_FORM_LINE, formCoverage, formSight, sightLine, noRepsLine } from './formscore.js';
 import { moveFlag, newPoseBuffer, autoPoseBuffer, pushPose, trimLeadGap } from './move-contract.js';
 import { liveSkeletonFlag, livePath, emphasisFor, focusOf as skelFocus, focusOfArea } from './live-skeleton-flags.js';
 import { setReview, calibration, resolveCalibration, readCalibration, riseTo, riseLeft, choiceKey } from './set-coach.js';
@@ -680,6 +683,7 @@ function placeToast(t) {
   for (let top = Math.round(r.top); top > 60; top -= 6) if (free(top)) { t.style.bottom = 'auto'; t.style.top = `${top}px`; return; }
   t.style.bottom = 'auto'; t.style.top = 'calc(6px + env(safe-area-inset-top, 0px))';
 }
+const FILE_UNSEEN = 'I can\'t see the whole body clearly in parts of this video.'; // a filmed set can't step back (31 Dec 2026)
 function toast(msg) { const t = $('#toast'); t.textContent = plainError(msg); t.hidden = false; placeToast(t); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 2600); }
 
 /* ---------- Coach avatar ---------- */
@@ -2259,6 +2263,8 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
 
       }
       await video.play();
+      if (live !== me || me.done) return;
+      if (source === 'file' && !video.videoWidth) throw new Error('no picture'); // only the sound opened: a black screen was read for a minute, then called too short (31 Dec 2026)
       if (live.stepped) video.pause(); else watchVideoFrames(video);
       // Uploaded videos don't need real-time speed, so they use the most precise model.
       live.model = source === 'file' ? 'heavy' : mode === 'form' ? liveModelName() : 'full';
@@ -2290,13 +2296,25 @@ async function startLive({ mode, source, file, auto = false, opts = {} }) {
   if (live.stepped) stepFile(live); else raf = requestAnimationFrame(loop);
 }
 
+// An uploaded set: a few moments are looked at first, and the surer tracker reads it (js/filemodel.js). Any trouble: the heavy one, as before.
+async function pickFileModel(me, video) {
+  if (me.model !== 'heavy') return;
+  const look = async lm => { const out = [], stamp = clipStamps(); for (const t of sampleTimes(video.duration)) { if (live !== me || me.done) return out; if (!(await seekFrame(video, t)).ok) continue; const r = lm.detectForVideo(video, stamp(t * 1000)).landmarks?.[0]; out.push(r ? toPx(r, video.videoWidth, video.videoHeight) : null); } return out; };
+  try {
+    const heavy = sureness(await look(me.lm)); if (heavy >= UNSURE || live !== me || me.done) return void console.log(`[cam] tracker for this video: heavy (${heavy.toFixed(2)})`);
+    const other = await getVideoLandmarker('full'); if (other === me.lm) return;
+    const full = sureness(await look(other)), pick = surerModel(heavy, full); console.log(`[cam] tracker for this video: ${pick} (heavy ${heavy.toFixed(2)}, full ${full.toFixed(2)})`);
+    if (pick === 'full' && live === me && !me.done) { me.lm = other; me.model = 'full'; }
+  } catch (e) { console.warn('tracker choice', e); }
+}
+
 // An uploaded test video, read one frame at a time (see js/videostep.js for why). Each frame is timed by its place in
 // the file ÷ the slow-motion factor, so the measured frame rate is the video's real one.
 async function stepFile(me) {
   const video = $('#video'), canvas = $('#overlay'), ctx = canvas.getContext('2d'), cfg = TEST[me.mode], form = me.mode === 'form';
   const alive = () => live === me && !me.done;
   $('#status').textContent = 'Reading your video…'; $('#status').classList.add('reading');
-  const interval = await probeInterval(video);
+  const interval = await fileInterval(me.file) || await probeInterval(video); // the file's own table first: the same clip must read the same every time
   if (!alive()) return;
   const slow = resolveSlow(me.timeScale, interval ? 1 / interval : null);
   me.timeScale = slow.timeScale; me.notes = slow.note ? [slow.note] : [];
@@ -2304,6 +2322,8 @@ async function stepFile(me) {
   me.fileFps = interval ? Math.round(1 / interval) : null;
   if (plan.middle) me.notes.push(`Long video: the middle ${Math.round(plan.middle / me.timeScale)} seconds were read.`);
   else if (plan.every > 1) me.notes.push(`Long high-frame-rate video: every ${plan.every === 2 ? 'second' : plan.every === 3 ? 'third' : plan.every + 'th'} frame was read. Trim it to the movement for full precision.`);
+  if (form) await pickFileModel(me, video);
+  if (!alive()) return;
   let misses = 0, lastMt = null; const stamp = clipStamps(); // the clip's own time, not the reading time
   for (let i = 0; i < plan.times.length; i++) {
     if (!alive()) return;
@@ -2312,7 +2332,7 @@ async function stepFile(me) {
     if (!sk.ok) { if (++misses >= 3) break; continue; } // the browser stopped answering near the end: finish with what was read
     misses = 0;
     // The frame's own time when the browser reported it for this seek; else the seek time (the middle of the frame).
-    const mt = sk.mediaTime != null && Math.abs(sk.mediaTime - plan.times[i]) <= 0.75 * iv ? sk.mediaTime : plan.times[i];
+    const mt = sk.mediaTime != null && Math.abs(sk.mediaTime - plan.times[i]) <= 0.75 * iv ? sk.mediaTime : plan.times[i] - iv / 2; // the frame's start, as the browser reports it
     if (lastMt != null && Math.abs(mt - lastMt) < 1e-6) continue; // the same frame again
     lastMt = mt;
     if (canvas.width !== video.videoWidth) { canvas.width = video.videoWidth; canvas.height = video.videoHeight; }
@@ -2329,13 +2349,20 @@ async function stepFile(me) {
   if (form) endSet(); else if (cfg) finishTest();
 }
 
+/** The tracker failed: make a new one and carry on with this set (twice at most). */
+function remakeTracker(me) {
+  me.remade = (me.remade || 0) + 1; const bad = me.lm;
+  dropLandmarker(bad).then(() => getVideoLandmarker(me.model)).then(lm => { if (live === me && !me.done && lm !== bad) { me.lm = lm; me.errs = 0; console.log('[cam] tracker made again'); } }).catch(e => console.warn('tracker', e));
+}
 /** Run the pose model on the frame the video shows now. Returns landmarks in pixels, or null. */
 function readPose(video, canvas, ctx, at = null) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!canvas.width || !canvas.height || (video.tagName === 'VIDEO' && !video.videoWidth)) return null; // an empty picture breaks the tracker for good
   // A throw here used to end the loop for good, so the camera looked frozen. Count it and keep going.
   let res = null, px = null;
   try { res = live.lm.detectForVideo(video, at ?? poseStamp()); }
   catch (e) { live.errs = (live.errs || 0) + 1; if (live.errs <= 3) console.error('[cam] pose detection failed:', e?.message || e); if (live.errs === 60) $('#status').textContent = 'The camera tracker stopped working. Close the camera and open it again.'; }
+  if (!res && live.errs % 5 === 3 && (live.remade || 0) < 2) remakeTracker(live);
   const raw = res?.landmarks?.[0];
   if (raw) { px = toPx(raw, canvas.width, canvas.height); px.world = res.worldLandmarks?.[0]; live.seen = (live.seen || 0) + 1; }
   else if (res && ++live.lost === 45) live.source === 'file' ? say('I can\'t see anyone clearly in this video. Film closer, with the whole body in view.', { id: 'not_visible_file', priority: 'high' }) : say('I can\'t see you. Step back so your whole body is in the frame.', { id: 'not_visible', priority: 'high' });
@@ -2551,24 +2578,26 @@ function formFrame(px, ctx, t) {
     const sc = acc.setupCheck({ px, w: ctx.canvas?.width || $('#video').videoWidth, h: ctx.canvas?.height || $('#video').videoHeight, view, wantView: ex.view, fps: hud.fps(), ex, light: live.source === 'camera' ? videoLight($('#video')) : null });
     live.setupIssues = sc.issues.map(i => i.id);
     if (live.setupIssues.includes('dark')) liveNote('Too dark to follow you well. Turn on a light or face a window.');
-    if (!sc.ok) speak(sc.issues[0].say, { id: 'setup_' + sc.issues[0].id, priority: 'high' });
+    if (!sc.ok && (live.source !== 'file' || ['far', 'frame'].includes(sc.issues[0].id))) speak(live.source === 'file' ? FILE_UNSEEN : sc.issues[0].say, { id: 'setup_' + sc.issues[0].id, priority: 'high' });
   }
 
   // Confidence gate: low-confidence landmarks give wrong angles, so stay quiet instead.
   if (raw.s.conf < 0.55) {
     engine?.gap?.(t); // a lost frame mid-rep (often the bottom of a deep squat) is remembered, not a restart
     if ((++live.lost === 10 && !engine?.midRep?.()) || live.lost === 45) engine?.disarm?.(); // out of view: the next rep needs the start position again
-    if (live.lost === 45) speak('Move back a little. I need to see your whole body.', { id: 'not_visible', priority: 'high' });
+    if (live.lost === 45) speak(live.source === 'file' ? FILE_UNSEEN : 'Move back a little. I need to see your whole body.', { id: 'not_visible', priority: 'high' });
     drawPose(ctx, px, { color: rgba('text', .35) }); if (!quiet) hudFrame(ctx, px, raw.s, t, false); return;
   }
   live.lost = 0;
   // About 2 s without starting because the joints aren't clear: say so once, instead of staying silent.
-  if (engine?.unclear && !live.saidUnclear) { live.saidUnclear = true; speak('I can\'t see you clearly yet. Step back or turn the way the set-up shows.', { id: 'unclear_start', priority: 'high' }); }
+  if (engine?.unclear && !live.saidUnclear) { live.saidUnclear = true; speak(live.source === 'file' ? FILE_UNSEEN : 'I can\'t see you clearly yet. Step back or turn the way the set-up shows.', { id: 'unclear_start', priority: 'high' }); }
   // Wrong camera angle: said once, and kept on screen for as long as it lasts (14 Dec 2026: QK's kettlebell swings
   // "were not read at all" with nothing on screen to say why).
+  live.viewN = (live.viewN || 0) + 1;
   if (ex.view !== 'either' && view !== ex.view) {
-    if (++live.wrong === 60) speak(ex.view === 'side' ? 'Turn side-on to the camera for this one.' : 'Face the camera for this one.', { id: ex.view === 'side' ? 'wrong_view' : 'wrong_view_front', priority: 'high' });
-    if (live.wrong >= 45 && !quiet && !engine?.away) liveNote(ex.view === 'side' ? `I can't read ${ex.name} from this angle. Put the phone to your side, at hip height, whole body in view.` : `I can't read ${ex.name} from this angle. Face the camera, whole body in view.`, 'view');
+    live.viewBad = (live.viewBad || 0) + 1;
+    if (++live.wrong === 60) speak(live.source === 'file' ? `This one needs filming from the ${ex.view}.` : ex.view === 'side' ? 'Turn side-on to the camera for this one.' : 'Face the camera for this one.', { id: ex.view === 'side' ? 'wrong_view' : 'wrong_view_front', priority: 'high' });
+    if (live.wrong >= 45 && !quiet && !engine?.away) liveNote(live.source === 'file' ? `This one needs filming from the ${ex.view}.` : ex.view === 'side' ? `I can't read ${ex.name} from this angle. Put the phone to your side, at hip height, whole body in view.` : `I can't read ${ex.name} from this angle. Face the camera, whole body in view.`, 'view');
   } else { live.wrong = 0; if (liveNoteKind === 'view') liveNote(''); }
 
   // Map me first (QK, 2026-11-30): on the real camera nothing counts until the person has stood in full view for ~1.5 s.
@@ -2634,8 +2663,8 @@ function formFrame(px, ctx, t) {
     // Left the spot or the position (walked to the phone, stood up): counting is paused until they are back.
     if (ev.type === 'away') {
       if (!quiet) {
-        liveNote(ev.why === 'position' ? `Counting paused: you left the ${ex.name} position. Get back into it to carry on, or tap Done.` : 'Counting paused: you moved away from your spot. Step back to carry on, or tap Done.', 'away', ev.why === 'position' ? '' : 'Count from here');
-        if (!live.awaySaid) { live.awaySaid = true; say('Counting paused. Tap Done if the set is over.', { id: 'away', priority: 'high' }); }
+        liveNote(ev.why === 'position' ? `Counting paused: you left the ${ex.name} position. Get back into it to carry on, or tap Done.` : live.source === 'file' ? 'The view changes partway, so some reps may be missed.' : 'Counting paused: you moved away from your spot. Step back to carry on, or tap Done.', 'away', ev.why === 'position' || live.source === 'file' ? '' : 'Count from here');
+        if (!live.awaySaid && live.source !== 'file') { live.awaySaid = true; say('Counting paused. Tap Done if the set is over.', { id: 'away', priority: 'high' }); }
       }
       continue;
     }
@@ -2858,7 +2887,7 @@ function endSet() {
   $('#scoreRing').hidden = false;
   $('#sReps').textContent = hold ? `${reps} s` : reps; $('#sClean').textContent = hold ? `${good} s in good position` : cleanLabel(tl);
   const sightNote = !hold ? sightLine(live?.sight) : '';
-  $('#sCompare').textContent = !reps ? 'No reps counted. Check the camera angle in the setup tips.' : formHidden ? `${assessedLine(tl.judged, tl.reps)}. ${HIDDEN_FORM_LINE}` : prevScore == null ? 'First set logged. Next time you\'ll see your progress here.' : score > prevScore ? `Up from ${prevScore}% last time.` : `Last time: ${prevScore}%.`;
+  $('#sCompare').textContent = !reps ? noRepsLine({ view: ex.view, n: live?.viewN, wrong: live?.viewBad }) : formHidden ? `${assessedLine(tl.judged, tl.reps)}. ${HIDDEN_FORM_LINE}` : prevScore == null ? 'First set logged. Next time you\'ll see your progress here.' : score > prevScore ? `Up from ${prevScore}% last time.` : `Last time: ${prevScore}%.`;
   // The set's skeleton replay (anatomyViewer, off). The frames stay in memory and are dropped when the summary closes.
   // Joint inspection in the replay: the main joint's range over the judged reps, as the rep counter measured it.
   // Each rep carries its own judged flag (js/exercises.js): hidden reps in the middle of a set stay out of the range,
@@ -2874,7 +2903,9 @@ function endSet() {
   // Movement brief (15 Dec 2026), behind the setReview switch (ships off; moveFlag reads a per-device owner override): one short line, e.g. "10 reps completed. I could
   // check 8. Your last two were shallower." Range here is the rep engine's own range per rep (bigger = deeper).
   if (moveFlag('setReview') && !hold && reps) $('#sCompare').textContent = setReview({ completed: tl.reps, reps: repRows, deeperIsLower: false }).text;
-  if (sightNote) $('#sCompare').textContent = `${sightNote} ${reps ? $('#sCompare').textContent : ''}`.trim();
+  const none = !hold && !reps; // nothing counted: the reason, not 0% and empty tables (31 Dec 2026)
+  $('#scoreRing').style.display = $('#sClean').parentElement.style.display = none ? 'none' : ''; $('#sCompare').parentElement.style.gridColumn = none ? '1 / -1' : ''; $('#sTable').hidden = none; $('#romBars').parentElement.hidden = !!hold || none;
+  if (sightNote && !(none && live?.viewBad / live?.viewN >= 0.5)) $('#sCompare').textContent = `${sightNote} ${reps ? $('#sCompare').textContent : ''}`.trim();
   // After the set review (18 Dec 2026 fix): the review replaced this line and dropped what else this session saved.
   if (live?.sets?.length) $('#sCompare').textContent += ` Also saved this session: ${live.sets.join(', ')} reps.`;
   const L = 2 * Math.PI * 50;
@@ -3521,9 +3552,7 @@ function testFrame(px, ctx, t) {
     if (el >= cfg.secs) return finishTest();
   } else { const v = $('#video'); $('#gProg').style.width = (v.duration ? v.currentTime / v.duration * 100 : 0) + '%'; }
   if (live.mode === 'gait') {
-    const sg = Math.sign(px[27].x - px[28].x);
-    if (live.lastSign && sg && sg !== live.lastSign) $('#gSteps').textContent = ++live.steps;
-    if (sg) live.lastSign = sg;
+    if (live.frames.length % 10 === 0) $('#gSteps').textContent = live.steps = Math.max(live.steps, stepsSoFar(live.frames, gaitMode)); // the result's own way of counting
   } else $('#gSteps').textContent = Math.round(el) + ' s';
 }
 
@@ -3561,7 +3590,7 @@ function finishTest() {
   if (live0.file && !['rom', 'bodymap'].includes(mode) && frames.length > 5) setTimeout(() => showTestVideo(mode, live0, { w, h }), 0); // after the result is on the page
   const cfg = TEST[mode];
   // Quality gate first: a bad recording gives a bad answer, so say what to fix instead.
-  const q = demo ? { ok: true, score: 100, issues: [], notes: [], fps: 30 } : assessQuality(frames, { w, h, minFps: cfg.minFps, view: cfg.view, viewOf: cfg.viewOf || viewOf, joints: gateJoints(mode, cfg, frames) });
+  const q = demo ? { ok: true, score: 100, issues: [], notes: [], fps: 30 } : assessQuality(frames, { w, h, minFps: cfg.minFps, view: cfg.view, viewOf: cfg.viewOf || viewOf, joints: gateJoints(mode, cfg, frames), file: source === 'file', read: live0.camN || 0 });
   q.notes = [...(live0.notes || []), ...(q.notes || [])]; // e.g. "this video already plays at real speed"
   if (live0.fileFps) q.fileFps = live0.fileFps;
   if (live0.setupSkipped) { q.uncapped = { ...q }; q.confidence = CS.levelCap(q.confidence, true); q.score = Math.min(q.score, 79); q.notes = [...q.notes, 'You started without the set-up check, so this is a guide. It is not saved.']; if (mode !== 'rom') demo = true; } // like the demo: shown, never stored, never in a plan or in readiness (rom: finishRom) // 79: under the 80 that counts as good (js/measure-quality.js levelOf)
@@ -3598,7 +3627,7 @@ function finishTest() {
   const byAr = q.tracker ? { tracker: q.tracker } : {};
   learnNote(mode, LRN.fromTest(mode, q.score < 40 ? { ok: false } : r), live0);
   const box = $('#gaitResult'); box.hidden = false;
-  const pn = practiceNote(r?.quality); // fair or poor camera view: practice feedback, never a plan change
+  const pn = practiceNote(r?.quality, { angles: mode === 'gait' && r.mode === 'walk' && angleLevel(r.quality) === 'good' }); // fair or poor camera view: practice feedback, never a plan change
   const qHTML = qualityHTML(q) + (pn ? `<p class="muted small" id="practiceNote" style="margin:6px 0">${esc(pn)}</p>` : '');
   // The one thing to change comes first and alone; the camera detail is one tap away (user test, 30 Dec 2026: eight sentences to learn "turn side-on").
   const fail = msg => { box.innerHTML = `<div class="card"><b>No result yet</b><p style="margin:6px 0 0">${esc(msg)}</p></div><details class="fold small"><summary>More detail</summary>${qHTML}</details>`; say(msg, { id: 'test_fail_' + Date.now(), priority: 'high' }); tab('gait'); box.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
@@ -6585,8 +6614,8 @@ function warningCardHtml() {
 }
 
 // 1. Safety screen: every question must be answered.
-function openSafety(c, opts = {}) {
-  const qs = safetyQuestions(c), total = opts.screen || rangeTests(c).length ? 4 : 3;
+function openSafety(c, { keep, ...opts } = {}) { // keep: answers already given, when only the age was changed
+  const qs = safetyQuestions(c), ki = qs.findIndex(f => f.known?.(S.profile) !== undefined), total = opts.screen || rangeTests(c).length ? 4 : 3;
   const about = String(c.about || ''), first = about.split(/(?<=\.)\s/)[0], rest = about.slice(first.length).trim();
   // 25 Dec 2026 (brief 05 B4, QA-037): the real age band. Before, an unknown age with "under 18: yes" was passed on as
   // the number 17, so a 12-year-old could get the 13-to-17 path. Now the band is asked (under 13 / 13 to 17 / 18 or over)
@@ -6601,13 +6630,14 @@ function openSafety(c, opts = {}) {
     <p class="muted small" style="margin:6px 0 0">These questions check for some warning signs that need a doctor, not exercise. They can't rule everything out.</p></div>
     <div id="flagList">${qs.map((f, i) => (f.fact ? '' : ynRow(i, f.q))).join('')}
     <button type="button" class="ghost" id="flagNone">None of these</button>
-    ${qs.map((f, i) => (f.fact ? ynRow(i, f.q) : '')).join('')}
+    ${qs.map((f, i) => (f.fact && i !== ki ? ynRow(i, f.q) : '')).join('')}
+    ${ki < 0 ? '' : `<div class="flag-q" id="flagAge"><span>Your age: <b>${ageNow(S.profile)}</b></span><button type="button" class="ghost" id="flagAgeChange">Change</button></div>`}
     ${opts.screen ? '' : `<div class="flag-q" data-i="dx"><span>Has a physio or doctor diagnosed this problem?</span><span class="yn"><button type="button" class="yes" data-v="1">Yes</button><button type="button" class="no" data-v="0">No</button></span></div>`}
     ${knownBand == null ? `<div class="flag-q" data-i="ageBand" id="ageBandRow" style="grid-template-columns:1fr"><span>${esc(IRS.AGE_BAND_Q)}</span><span class="yn" role="group" aria-label="${esc(IRS.AGE_BAND_Q)}">${IRS.AGE_BANDS.map(([v, t]) => `<button type="button" data-band="${v}" aria-pressed="false">${esc(t)}</button>`).join('')}</span></div>` : ''}
     ${knownBand === '13-17' ? minorRows : ''}
     ${c.postOp && !opts.screen ? `<div class="flag-q" data-i="op"><span>Have you had surgery for this?</span><span class="yn"><button type="button" class="yes" data-v="1">Yes</button><button type="button" class="no" data-v="0">No</button></span></div>` : ''}</div>
     <button class="cta" type="button" id="safetyGo">Continue</button><p class="note" id="safetyMsg"></p>`);
-  const ans = {};
+  const ans = {}; if (ki >= 0) ans[ki] = qs[ki].known(S.profile); // the age shown on the form
   let band = knownBand;
   // 25 Dec 2026 (brief 05 B2, QA-001): an emergency sign is acted on the moment it is answered, with the rest of the form
   // blank (age, diagnosis and sign-in included). It is kept on the record exactly as the full check keeps it.
@@ -6616,6 +6646,16 @@ function openSafety(c, opts = {}) {
     // One tap instead of 13 to 20 (user test, 30 Dec 2026). It comes after the last warning sign and answers "No" to the
     // warning signs still blank, never to one already answered; age, pregnancy, diagnosis and surgery (fact) keep their own answer.
     if (e.target.closest('#flagNone')) { qs.forEach((f, i) => { if (!f.fact && ans[i] === undefined) $(`#flagList .flag-q[data-i="${i}"] .no`).click(); }); $('#flagNone').classList.add('on'); $('#flagNone').setAttribute('aria-pressed', 'true'); return; }
+    // A wrong saved age must not answer for them: Change takes the answer away, so Continue waits for the new age.
+    if (e.target.closest('#flagAgeChange')) { delete ans[ki]; $('#flagAge').innerHTML = `<label class="field">Your age<input id="flagAgeNew" type="number" inputmode="numeric" min="13" max="99"></label><button type="button" class="ghost" id="flagAgeSave">Save</button>`; $('#flagAgeNew').focus(); return; }
+    if (e.target.closest('#flagAgeSave')) {
+      const ra = PERSON.readAge($('#flagAgeNew').value), p = S.profile;
+      if (ra.under13) { const g = IRS.ageBandGate('u13', { condId: c.id }); return showStop(g.level, [{ q: g.why }]); }
+      if (!ra.ok) { $('#safetyMsg').textContent = PERSON.WHOLE_AGE_TEXT; return; }
+      p.age = ra.years; p.ageSetAt = Date.now(); p.ageBand = ra.years >= 18 ? '18+' : 'under18'; $('#pAge').value = p.age;
+      persist(); renderToday(); renderPrograms(); applyPhotoGate();
+      return openSafety(c, { ...opts, keep: ans });
+    }
     const bb = e.target.closest('[data-band]');
     if (bb) { band = bb.dataset.band; bb.parentElement.querySelectorAll('[data-band]').forEach(x => { x.classList.toggle('on', x === bb); x.classList.toggle('no', x === bb); x.setAttribute('aria-pressed', x === bb); });
       const have = $('#flagList [data-i=u18ok]');
@@ -6629,6 +6669,7 @@ function openSafety(c, opts = {}) {
     const now = /^\d+$/.test(row.dataset.i) ? IRS.routeNow(qs, ans, { diagnosed: ans.dx === true, levels: ['emergency'] }) : null;
     if (now) routeAtOnce(now);
   };
+  if (keep) for (const [k, v] of Object.entries(keep)) $(`#flagList .flag-q[data-i="${k}"] .${v ? 'yes' : 'no'}`)?.click();
   $('#safetyGo').onclick = () => {
     // An emergency or urgent sign already answered "yes" is acted on first, even with other rows still blank: a blank is
     // never read as "no". (Whether a diagnosis covers a sign is only trusted once that question is answered yes.)
@@ -6637,7 +6678,8 @@ function openSafety(c, opts = {}) {
     const minor = band === '13-17';
     const need = [...qs.map((_, i) => String(i)), ...(opts.screen ? [] : ['dx']), ...(c.postOp && !opts.screen ? ['op'] : []), ...(minor ? ['u18dr', 'u18ok'] : [])];
     if (need.some(k => ans[k] === undefined) || band == null) { $('#safetyMsg').textContent = band == null && !need.some(k => ans[k] === undefined) ? 'Please choose your age group.' : 'Please answer every question.'; return; }
-    const { level, hits: hit } = safetyResult(qs, ans, { diagnosed: !!ans.dx }); // rehab.js: trauma flags count even after a self-reported diagnosis
+    const { level, hits: raw } = safetyResult(qs, ans, { diagnosed: !!ans.dx }), hit = raw.map(h => (h === qs[ki] ? { ...h, q: `Your age: ${ageNow(S.profile)}.` } : h)); // only lines they saw
+    // rehab.js: trauma flags count even after a self-reported diagnosis
     const go = ack => {
       if (showStartHeld()) return; // 25 Dec 2026 (requirement 11): clean answers today do not clear a warning still open
       const gate = IRS.ageBandGate(band, { clinician: ans.u18dr, guardian: ans.u18ok, condId: c.id, approvedOnly: launchFlag('irMinorApprovedPaths') });
@@ -7481,7 +7523,7 @@ function openReport(rp = plan()) { // 22 Dec 2026 (five-star, rehab): also opens
 /** 26 Dec 2026 (Longevity brief, section 04): the same chair counter for the private Longevity check. The count goes back
  *  to that screen only: it is not written to a rehab programme, and no picture or recording is kept. */
 const privateChairCount = (id, done) => startRomTest(id, { camera: true, done });
-function startRomTest(id, { camera = false, done = null } = {}) {
+function startRomTest(id, { camera = false, done = null, side: side0 = null } = {}) {
   if (rehabStopGuard()) return; // 25 Dec 2026 (requirement 11)
   { const rp = S.rehab?.active, g = rp && COND[rp.cond] ? testGate(COND[rp.cond], id, rp) : { ok: true }; if (!g.ok) return toast(g.why); }
   const d = ROM_TESTS[id], p = plan(), sensor = !!SENSOR_TESTS[id] && !camera;
@@ -7489,7 +7531,7 @@ function startRomTest(id, { camera = false, done = null } = {}) {
   // 25 Dec 2026 (Injury & Recovery brief): every one-sided test states its side, so the side the camera sees can be
   // checked against it. Was: asked only with an injured side or for some tests; the rest took whichever side was seen.
   const askSide = !d.bothSides && !d.midline;
-  let side = p?.injured || 'L';
+  let side = side0 || p?.injured || 'L';
   const go = (source, file) => {
     const req = romRequest(p ? 'plan' : 'free', id, askSide ? side : null, source === 'file' ? 'file' : 'camera'); if (!req) return;
     closeSheet();
@@ -7578,7 +7620,7 @@ function storeRom(cfg, r, quality) {
     view: cfg.req.view, protocol: cfg.req.protocol, model: cfg.req.model, take: cfg.req.attemptId, ...(cfg.req.method === 'file' ? { source: 'file' } : {}),
     ...(r.tracker ? { tracker: r.tracker } : {}), ...(r.trials?.length ? { trials: r.trials } : {}), ...(r.spread != null ? { spread: r.spread } : {}), ...(r.pastStraightNote ? { pastStraight: r.pastStraight } : {}) };
   const unsure = [r.issues?.[0], practiceNote(r.quality)].filter(Boolean).join(' ');
-  if (rec.method !== 'sensor') learnNote('rom', LRN.fromRom(rec, { name: d.name, unit: d.unit }), lastRomLive);
+  if (rec.method !== 'sensor') learnNote('rom', LRN.fromRom(rec, { name: d.name, unit: d.unit }), lastRomLive), LEARN.tagTake(rec.take);
   if (cfg.intake && S.rehab.intake) {
     const ik = S.rehab.intake; ik.results.push(rec); ik.idx++; persist();
     say(`${d.name}: done.`, { id: 'rom_' + Date.now(), priority: 'high' });
@@ -7587,6 +7629,8 @@ function storeRom(cfg, r, quality) {
   }
   const val = r.value != null ? `${r.value}${d.unit === '°' ? ' degrees' : ' ' + d.unit}` : `left ${r.L}, right ${r.R}`;
   let rangeMsg = '';
+  // 31 Dec 2026: a second check of the same joint the other way (js/two-check.js). Without a programme it is compared in memory only.
+  if (!p) romRecent = [...romRecent, rec].slice(-8);
   if (p) {
     const prev = [...p.tests].reverse().find(t => t.test === rec.test && (t.side || null) === rec.side && t.value != null);
     const c = COND[p.cond], before = RANGE_RULES[rec.test] && c ? rangeProfile(c, p.tests, { injured: p.injured }) : null;
@@ -7602,15 +7646,18 @@ function storeRom(cfg, r, quality) {
     note(p, `${d.name}: ${val}${rec.side ? ` (${sideWord(rec.side)})` : ''}${rec.method === 'sensor' ? ', phone on limb' : ', camera'}${ch ? (ch.real ? `; changed ${ch.change > 0 ? '+' : ''}${ch.change}°` : `; ${Math.abs(ch.change)}° from last time, too small for the app to count as a change (working margin ±${ch.band}°, not yet tested)`) : ''}.`);
     persist(); renderRehab();
   }
+  const pool = p ? p.tests : romRecent, on = TWO.sideFor(pool, rec, p?.injured), two = TWO.compare(pool, rec, on), more = TWO.otherWay(pool, rec, on);
+  if (two) { if (p) { note(p, TWO.twoCheckLine(two)); persist(); renderRehab(); } LEARN.addReadings(`${rec.test}:${on}`, TWO.asReadings(`${rec.test}:${on}`, two), two.rows[0].take); }
   say(`${d.name}: ${val}.`, { id: 'rom_' + Date.now(), priority: 'high' });
-  romDoneSheet(cfg, r, unsure, rangeMsg);
+  romDoneSheet(cfg, r, unsure, rangeMsg, { two, more, side: on });
 }
+let romRecent = [];
 
 /** A result as the person sees it: the range of their own tries when there are 2 or more, else about one number. */
 const romShown = (d, r) => rangeOfTries(r, d.unit) || (r.value != null ? `${r.value}${d.unit === '°' ? '°' : ' ' + d.unit}` : `Left ${r.L ?? '–'}${d.unit === '°' ? '°' : ''} · right ${r.R ?? '–'}${d.unit === '°' ? '°' : ''}`);
 
 /** After a measurement: the result, and one clear next step (the next test in the programme, or back to it). */
-function romDoneSheet(cfg, r, unsure = '', rangeMsg = '') {
+function romDoneSheet(cfg, r, unsure = '', rangeMsg = '', { two = null, more = null, side = null } = {}) {
   const d = ROM_TESTS[cfg.romId], p = plan(), c = p && COND[p.cond];
   const shown = romShown(d, r);
   const list = c?.tests || [], at = list.indexOf(cfg.romId), next = at >= 0 ? list.slice(at + 1).find(t => ROM_TESTS[t]) : null;
@@ -7618,13 +7665,16 @@ function romDoneSheet(cfg, r, unsure = '', rangeMsg = '') {
   openSheet(`<div><span class="eyebrow">Measurement saved</span><h2 class="display h2" id="rsheetTitle" style="margin-top:6px;font-size:1.3rem">${esc(d.name)}: about ${esc(shown)}</h2>
       <p class="muted small" style="margin:6px 0 0">${esc(d.norm ? 'Typical: ' + d.norm + '. ' : '')}Camera angles are estimates, not clinical measurements.${unsure ? ' ' + esc(unsure) : ''}</p></div>
     ${r.pastStraightNote ? `<p class="small" style="margin:0" id="pastStraightMsg">${esc(r.pastStraightNote)}</p>` : ''}
+    ${two ? `<p class="small" style="margin:0" id="twoCheckMsg">${esc(TWO.twoCheckLine(two))}</p>` : ''}
     ${rangeMsg ? `<p class="small" style="margin:0" id="rangeMsg"><b>Your plan:</b> ${esc(rangeMsg)}</p>` : ''}
     <p class="small" style="margin:0"><b>Next:</b> ${next ? `measure ${esc(ROM_TESTS[next].name.toLowerCase())}.` : p ? 'carry on with today\'s exercises in your programme. Measure again in about a week to see the trend.' : 'measure again in about a week, at the same time of day, to see the trend.'}</p>
     ${has3d ? '<button class="ghost" type="button" id="rd3d" aria-expanded="false">View in 3D</button><div id="rd3dBox" hidden></div>' : ''}
+    ${more || (two && !two.agree) ? `<button class="ghost" type="button" id="rdTwo">${more === 'sensor' ? `Check again with the phone on your ${SENSOR_TESTS[cfg.romId].where}` : more === 'camera' ? 'Check again with the camera' : 'Do both again'}</button>` : ''}
     ${next ? `<button class="cta" type="button" id="rdNext">Next: ${esc(ROM_TESTS[next].name)}</button>` : ''}
     <button class="${next ? 'ghost' : 'cta'}" type="button" id="rdDone">${p ? 'Back to my programme' : 'Done'}</button>`);
   $('#rd3d') && ($('#rd3d').onclick = () => { $('#rd3d').hidden = true; $('#rd3d').setAttribute('aria-expanded', 'true');
     mountRomView($('#rd3dBox'), k3d, { test: cfg.romId, side: cfg.side || r.side || null, value: r.value, method: r.method || 'camera', ...(r.quality?.level ? { level: r.quality.level } : {}) }).catch(() => { $('#rd3dBox').textContent = 'The 3D view could not open. Your result is saved.'; }); });
+  $('#rdTwo') && ($('#rdTwo').onclick = () => { dropRomPoses(); if (more === 'sensor') openSensorRunner({ id: cfg.romId, side }); else startRomTest(cfg.romId, { camera: true, side }); /* both again: the camera first, then its result offers the phone */ });
   $('#rdNext') && ($('#rdNext').onclick = () => { dropRomPoses(); startRomTest(next); });
   $('#rdDone').onclick = () => { dropRomPoses(); closeSheet(); if (p) renderRehab(); };
 }

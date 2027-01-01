@@ -159,7 +159,13 @@ async function q0seedRehab(p) {
     // line stays (fitage: the page's own first line is that sentence). The line itself is still required on every route.
     const bad = shapes.filter(r => !r.hero ? !r.quiet : r.acts > 1 || !r.note || (r.acts && r.vis && (!r.tgt || r.tgtHidden)) || (r.acts && !r.vis && r.tgt && !r.tgtHidden));
     check('13 routes: one hero or the note alone, always a note, at most one action, shown only when its classic control is there', !bad.length, JSON.stringify(bad));
-    check('scalp: with the prototype switch on (its default), the action reaches the scanner', shapes.find(r => r.id === 'scalp')?.vis === true, JSON.stringify(shapes.find(r => r.id === 'scalp')));
+    for (const [id, btn] of [['skincheck', '#scStart'], ['scalp', '#spStart']]) { await go(p, id, 600); // 31 Dec 2026: nothing saved = the page's own Scan button and nothing repeating it
+      const r = await p.evaluate(([id, btn]) => { const see = e => !!e && !e.hidden && e.offsetParent !== null; return { own: see(document.querySelector(btn)), scans: [...document.querySelectorAll(`#${id} button`)].filter(b => see(b) && /scan (face|scalp)|face scan|scalp photos/i.test(b.textContent)).map(b => b.textContent.trim()), hero: !!document.querySelector(`#${id} > [data-st-health] [data-st=gap-hero]`) }; }, [id, btn]);
+      check(`${id}: with the scanner on (its default), one scan button and no second card`, r.own && r.scans.length === 1 && !r.hero, JSON.stringify(r)); }
+    // The camera and layer views fill the phone: the page's entrance must not leave a transform behind (it trapped them under the tabs, 31 Dec 2026).
+    for (const [id, box] of [['skincheck', 'scCam'], ['skincheck', 'scLayer'], ['scalp', 'slCam'], ['scalp', 'slLayer']]) { await go(p, id, 700);
+      const r = await p.evaluate(async b => { const e = document.getElementById(b), was = e.hidden; e.hidden = false; document.body.classList.add('sc-live'); /* set by both scanners when they open */ const live = e.getBoundingClientRect(); document.body.classList.remove('sc-live'); await Promise.all(e.closest('.screen').getAnimations().map(x => x.finished)); const q = e.getBoundingClientRect(), under = document.elementFromPoint(innerWidth / 2, innerHeight - 40), o = { top: q.top, h: Math.round(q.height), want: innerHeight, live: live.top === 0 && Math.round(live.height) === innerHeight, over: !!under && !under.closest('.tabs, .ask-bar') }; e.hidden = was; return o; }, box);
+      check(`${id}: #${box} fills the screen, above the tabs`, r.top === 0 && r.h === r.want && r.live && r.over, JSON.stringify(r)); }
     await p.evaluate(() => { const k = 'shred_proto_flags_v1', f = JSON.parse(localStorage.getItem(k) || '{}'); f.scalpScanner = false; localStorage.setItem(k, JSON.stringify(f)); });
     await go(p, 'hair', 300); await go(p, 'scalp', 600);
     check('scalp: with the prototype switch off, no live action and the off notice instead', await p.evaluate(() => { const a = document.querySelector('#scalp > [data-st-health] [data-st=gap-act]'); return (!a || a.hidden) && !document.getElementById('spOff')?.hidden; }), await txt(p, '#scalp'));
@@ -231,7 +237,6 @@ async function q0seedRehab(p) {
 
     // Skin check: camera denied, the page stays and offers the questions; leaving stops the camera.
     await go(p, 'skincheck', 600);
-    await p.click('#skincheck > [data-st-health] [data-st=gap-act]').catch(() => {}); await wait(p, 300);
     await p.click('#scStart').catch(() => {}); await wait(p, 800);
     check('skin check: camera denied (or no model): still on the page, with a way on', await screen(p) === 'skincheck' && !(await p.$eval('#scCam', e => !e.hidden).catch(() => false)), await txt(p, '#scResult'));
     await go(p, 'today', 300);

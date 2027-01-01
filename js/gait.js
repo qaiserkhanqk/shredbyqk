@@ -66,12 +66,23 @@ export function overstrideLimit(speed) {
  * speed: running speed in m/s when known (treadmill setting or GPS); makes the cadence and overstride lines speed-aware.
  * returns { ok, reason?, view, mode, metrics:[...], findings:[...], curves:{L,R} }
  */
+/** Fewest pictures a second with the person in them. [J] A step lasts about half a second, so 12 gives about six looks at each. */
+export const MIN_SEEN_FPS = 12;
+/** Steps while filming, for the number on the screen: the same swings as the result, side-on from the ankles' distance apart. */
+export function stepsSoFar(frames, mode = 'walk') {
+  const f = frames.filter(x => x.px?.[27] && x.px[28]); if (f.length < 20) return 0;
+  const fps = (f.length - 1) / ((f.at(-1).t - f[0].t) / 1000) || 30, side = f.filter(x => viewOf(x.px) === 'side').length >= f.length / 2;
+  return frontSteps(smooth(f.map(x => (side ? x.px[27].x - x.px[28].x : x.px[27].y - x.px[28].y))), Math.max(3, Math.round(fps * (mode === 'run' ? 0.22 : 0.35))));
+}
 export function analyseGait(frames, { mode = 'walk', speed = null } = {}) {
   // A frame is kept when at least ONE leg's hip, knee and ankle are seen (audit 2026-12-06: side-on, the far leg is hidden
   // behind the body, so demanding both legs dropped every frame). Which legs get numbers is decided per leg below.
   frames = frames.filter(f => f.px && Object.values(SIDE).some(s => [s.hip, s.knee, s.ankle].every(i => f.px[i]?.v > 0.3)));
   if (frames.length < 30) return { ok: false, reason: 'I need about 6 seconds of ' + (mode === 'run' ? 'running' : 'walking') + ' with your whole body in view. Try again a little further from the camera.' };
   const fps = (frames.length - 1) / ((frames[frames.length - 1].t - frames[0].t) / 1000);
+  // Seen in too few of the pictures: no numbers, and no advice built on them (31 Dec 2026: a real person with Parkinson's, seen
+  // in one frame in six, was given a side view, 3 steps and "brisk walking intervals").
+  if (fps < MIN_SEEN_FPS) return { ok: false, reason: 'You could only be seen in part of this recording. Film again with your whole body, head to feet, in view all the way.' };
   // Real walking before any number (13 Dec 2026 review, movement.md): a person standing still filmed perfectly scored
   // 100/100 with 337 "steps"/min. A clear picture is not proof of motion, so the feet must move against the hips first.
   if (!(footTravel(frames) >= MIN_FOOT_TRAVEL)) return { ok: false, still: true, reason: notMoving(mode) };
@@ -239,6 +250,20 @@ function sideView(frames, fps, mode, speed = null) {
 
 /** Degrees of hip drop where the member is also told to film again and see a physio. [J], 30 Dec 2026, not yet checked by a physio. */
 export const HIP_DROP_CHECK = 12;
+/** Steps from the front or back: the ankles' height difference swings from one side to the other, once a step. A swing under
+ *  STEP_SWING of the clip's usual full swing is a wobble, not a step: one such wobble was counted on one read of a real walk
+ *  and missed on the next (15 steps by eye; 15 then 16, 31 Dec 2026). It only takes steps away from what peaks() finds. */
+export const STEP_SWING = 0.4; // [J]
+export function frontSteps(diff, minGap) {
+  const v = diff.filter(Number.isFinite).sort((a, b) => a - b); if (!v.length) return 0;
+  const need = STEP_SWING * (v[Math.floor((v.length - 1) * 0.95)] - v[Math.floor((v.length - 1) * 0.05)]);
+  const all = [...peaks(diff, minGap, true).map(i => [i, 1]), ...peaks(diff, minGap, false).map(i => [i, -1])].sort((a, b) => a[0] - b[0]), kept = [];
+  for (const [i, k] of all) { const p = kept.at(-1); // the ends of real swings, turn about
+    if (!p) kept.push([i, k]);
+    else if (p[1] === k) { if (k * (diff[i] - diff[p[0]]) > 0) p[0] = i; }
+    else if (k * (diff[i] - diff[p[0]]) >= need) kept.push([i, k]); }
+  return kept.length;
+}
 function frontView(frames, fps, mode) {
   // Pelvic tilt per frame, + = right hip lower. The drop on each side happens while standing on the opposite leg.
   const tiltSig = smooth(frames.map(f => {
@@ -262,7 +287,7 @@ function frontView(frames, fps, mode) {
   // Steps from the alternating vertical position of the ankles.
   const minGap = Math.max(3, Math.round(fps * (mode === 'run' ? 0.22 : 0.35)));
   const diff = smooth(frames.map(f => f.px[27].y - f.px[28].y));
-  const steps = peaks(diff, minGap, true).length + peaks(diff, minGap, false).length;
+  const steps = frontSteps(diff, minGap);
   const dur = (frames[frames.length - 1].t - frames[0].t) / 1000;
   // Front-on, steps are counted from the ankles' alternating height. 13 Dec 2026 review (movement.md): this cadence was
   // always marked acceptable, even at 337 steps/min from a person standing still. It now needs at least 4 counted steps

@@ -6,6 +6,7 @@ tools/skin-panels.json       what tools/check-skin-panels.py read on the packs (
 tools/skin-more-korean.json  real Korean products added on 30 December 2026: each photo and list looked at by hand. Same source and licence
                              (Open Beauty Facts, ODbL; photos CC BY-SA 3.0) with the date of its record.
 tools/skin-body.json         creams and lotions made for the body: they get u: 'body' and are never picked for a face step.
+tools/skin-names.json        names that were not in English: n is shown, was (kept as a) is still found by search and read by the safety checks.
 Every product whose picture is chosen in tools/skin-cutouts.json (clean) also gets that picture here.
 """
 import json, os, sys
@@ -21,7 +22,13 @@ def main(path):
         if c in by: by[c]['t'] = x['t']; by[c]['v'] = 1
     B = load('skin-body.json'); body = {**B['maker'], **B['judgement']}; lost = [c for c in body if c not in by]
     if lost: sys.exit('skin-body.json names products that are not in the list: ' + ', '.join(lost))
+    N = {c: x for c, x in load('skin-names.json').items() if c != 'about'}; lost = [c for c in N if c not in by and 'drop' not in N[c]]
+    P[:] = [p for p in P if 'drop' not in N.get(p['c'], {})]
+    if lost: sys.exit('skin-names.json names products that are not in the list: ' + ', '.join(lost))
     for p in P:
+        x = N.get(p['c']); now = p.get('a', p['n'])
+        if x and now != x['was']: sys.exit(f"skin-names.json: {p['c']} is now called {now!r}, not {x['was']!r}. Look at it again.")
+        if x: p['n'] = x['n']; p['a'] = x['was']; p['k'] = x.get('k', p['k'])
         p.pop('u', None)
         if p['c'] in body: p['u'] = 'body'
         if p['c'] in pics and 'f' not in p: p['f'] = [{'p': p['c'] + '.webp', 'm': 'open'}]

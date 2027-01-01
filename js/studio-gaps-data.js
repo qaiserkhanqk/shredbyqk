@@ -106,7 +106,7 @@ const CARDS = {
     const l = latest(S.skinCheck?.checks);
     return { eyebrow: 'Face scan', title: l ? `Last scan ${ago(l.at, now)}` : 'No saved scans yet',
       lines: l ? [`Saved ${fmtDate(l.at)}, privately on this phone.`] : ['The camera asks first. You can say no and answer the questions instead.'],
-      empty: !l, act: { label: 'Start the face scan', sel: '#scIntro' },
+      empty: !l, act: { label: 'Start the face scan', sel: '#scIntro', click: '#scStart' },
       note: 'If you say no to the camera you can still leave or answer the questions. Every way out stops the camera. Surface only.' };
   },
   hair(S, now) {
@@ -120,7 +120,7 @@ const CARDS = {
     const sc = (S.beauty?.hair?.scalp?.scans || []).filter(s => Number.isFinite(s?.at)), l = latest(sc);
     return { eyebrow: 'Scalp photos', title: l ? `Last photos ${ago(l.at, now)}` : 'No scalp photos yet',
       lines: l ? [`${plural(sc.length, 'photo')} saved. Retake any one, or delete the raw photos.`] : ['Guided parting, light and the same angle each time. Retake is one tap.'],
-      empty: !l, act: { label: 'Take scalp photos', sel: '#spMain' },
+      empty: !l, act: { label: 'Take scalp photos', sel: '#spMain', click: '#spStart' },
       note: 'Photos are compared side by side only. Nothing here measures hair density.' };
   },
   senses(S) {

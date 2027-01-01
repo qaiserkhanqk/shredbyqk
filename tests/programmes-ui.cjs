@@ -21,7 +21,8 @@ const D = 864e5;
     const startCond = async (id, area) => {
       if (area) await tap(`#areaChips [data-area="${area}"]`);
       await tap(`#condList [data-cond=${id}]`);
-      for (let i = 0; ; i++) { const rows = await p.$$('#flagList .flag-q'); if (i >= rows.length) break; await (await rows[i].$((await rows[i].getAttribute('data-i')) === 'dx' ? '[data-v="1"]' : '[data-v="0"]')).click(); }
+    // 31 Dec 2026: only rows that ask something ([data-i]). The arthritis check now also shows the saved age, a line with a Change button and no yes/no.
+      for (let i = 0; ; i++) { const rows = await p.$$('#flagList .flag-q[data-i]'); if (i >= rows.length) break; await (await rows[i].$((await rows[i].getAttribute('data-i')) === 'dx' ? '[data-v="1"]' : '[data-v="0"]')).click(); }
       await tap('#safetyGo'); await tap('#seePlan'); await tap('#startPlan'); await p.waitForTimeout(400);
     };
     await p.goto('https://shred.local/'); await p.waitForTimeout(400); // short sign-up 2026-12-12: focus, injury, about, body, plan (name optional, on the plan)

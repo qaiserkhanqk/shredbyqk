@@ -365,8 +365,8 @@ const PAGES = {
   summary(box, ctx) {
     const c = G.routeCard(ctx.id, ctx.S, ctx.now);
     // 27 Dec 2026 (QK: "way too crowded", every screen): with nothing saved yet this card asked for the same thing as the page
-    // under it. Then only its boundary line stays. Skin, hair and scalp keep the card: another build is redoing those screens.
-    if (c && (c.empty || c.quiet) && !/^(skin|hair|scalp)/.test(ctx.id)) { box.innerHTML = ctx.id === 'fitage' ? '' /* the page's first line is the same sentence */ : c.note ? `<p class="st-note" data-st="gap-note" data-empty="true">${esc(c.note)}</p>` : ''; return; }
+    // under it. Then only its boundary line stays. Skin, routine and hair keep the card; the two scan pages have their own Scan button now (31 Dec 2026).
+    if (c && (c.empty || c.quiet) && !['skin', 'skinroutine', 'hair'].includes(ctx.id)) { box.innerHTML = ctx.id === 'fitage' ? '' /* the page's first line is the same sentence */ : c.note ? `<p class="st-note" data-st="gap-note" data-empty="true">${esc(c.note)}</p>` : ''; return; }
     if (c) {
       const act = c.act ? `<button type="button" class="st-cta" data-st="gap-act" data-stfocus="${esc(c.act.sel)}"${c.act.click ? ` data-stclick="${esc(c.act.click === true ? c.act.sel : c.act.click)}"` : ''}>${esc(c.act.label)}</button>` : '';
       box.innerHTML = `<section class="st-card st-summary st-gap" data-st="gap-hero" data-empty="${c.empty ? 'true' : 'false'}"${c.unmatched ? ' data-unmatched="true"' : ''}>

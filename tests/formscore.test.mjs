@@ -30,3 +30,19 @@ ok('the words under the reps add up to the reps', cleanLabel({ clean: 1, faulty:
 
 console.log(`formscore: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
+
+// 31 Dec 2026: a real swing filmed from the front showed "0% form score" and "I lost sight of you", never the angle.
+{
+  const { noRepsLine } = await import('../js/formscore.js'), a = (await import('node:assert')).default, fs = await import('node:fs');
+  a.equal(noRepsLine({ view: 'side', n: 100, wrong: 80 }), 'No reps counted. This one needs filming from the side.');
+  a.equal(noRepsLine({ view: 'front', n: 100, wrong: 80 }), 'No reps counted. This one needs filming from the front.');
+  a.match(noRepsLine({ view: 'side', n: 100, wrong: 10 }), /^No reps counted\. Check the camera angle/);
+  a.match(noRepsLine({ view: 'either', n: 100, wrong: 0 }), /^No reps counted\./);
+  a.match(noRepsLine({}), /^No reps counted\./);
+  const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  a.match(app, /none = !hold && !reps/, 'an empty set hides the score ring and the empty tables');
+  a.match(app, /live\.source === 'file' \? 'The view changes partway/, 'a filmed video is never told to step back');
+  for (const id of ['setup_', 'not_visible', 'unclear_start']) a.match(app, new RegExp(`speak\\(live\\.source === 'file' \\? FILE_UNSEEN : [^\\n]{0,120}id: '${id}`), `${id}: a filmed video gets its own line, not "step back"`);
+  a.match(app, /const FILE_UNSEEN = 'I can\\'t see the whole body clearly in parts of this video\.'/);
+  console.log('ok a set with no reps gives the reason, not 0%');
+}

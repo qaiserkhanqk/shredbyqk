@@ -17,6 +17,12 @@ export function dropRemoved(out, codes = []) {
   }
   return n;
 }
+/** Removed people stay removed: an older export imported later must not bring them back. Codes only, no names. Anything already trained may include them, so it goes too. → every code removed so far */
+export function rememberRemoved(out, codes = []) {
+  const at = join(out, 'removed.json'), before = existsSync(at) ? JSON.parse(readFileSync(at, 'utf8')) : [], all = new Set([...before, ...(codes || [])]);
+  if (all.size > before.length) { mkdirSync(out, { recursive: true }); writeFileSync(at, JSON.stringify([...all])); rmSync(join(out, 'trained.json'), { force: true }); }
+  return all;
+}
 export function plan(pack) {
   if (pack?.v !== LEARN_VERSION) throw new Error('Not a Teach the app export, or a different version');
   const out = { train: { clips: [], labels: [] }, test: { clips: [], labels: [] } };
@@ -32,11 +38,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (!args[0]) { console.log('Usage: node tools/clip-mark-import.mjs <export.json> [--out folder]'); process.exit(1); }
   const out = resolve(opt('--out') || join(homedir(), 'shred-eval-data/learn'));
   if (out.split(sep).some((_, i, a) => existsSync(join(a.slice(0, i + 1).join(sep) || sep, '.git')))) { console.log('That folder is inside a code project. Choose one outside it, so clips are never published.'); process.exit(1); }
-  const pack = JSON.parse(readFileSync(args[0], 'utf8')), p = plan(pack), dropped = dropRemoved(out, pack.removed);
+  const pack = JSON.parse(readFileSync(args[0], 'utf8')), gone = rememberRemoved(out, pack.removed), p = plan({ ...pack, clips: pack.clips.filter(c => !gone.has(c.person)) }), dropped = dropRemoved(out, [...gone]);
   if (dropped) console.log(`${dropped} clips of removed people deleted`);
   for (const [side, d] of Object.entries(p)) {
     const dir = join(out, side); mkdirSync(dir, { recursive: true });
-    for (const c of d.clips) writeFileSync(join(dir, `${c.id}.json`), JSON.stringify({ ...c.session, truths: c.truths, answers: c.answers, area: c.area, person: c.person }));
+    for (const c of d.clips) writeFileSync(join(dir, `${c.id}.json`), JSON.stringify({ ...c.session, truths: c.truths, answers: c.answers, readings: c.readings || [], area: c.area, kind: c.kind, person: c.person }));
     const at = join(dir, 'labels.json'), old = existsSync(at) ? JSON.parse(readFileSync(at, 'utf8')) : [], ids = new Set(d.labels.map(l => l.file));
     writeFileSync(at, JSON.stringify([...old.filter(l => !ids.has(l.file)), ...d.labels], null, 1));
     console.log(`${side}: ${d.clips.length} clips from ${new Set(d.clips.map(c => c.person)).size} people, ${d.labels.length} lifting sets ready to score`);

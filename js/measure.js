@@ -73,6 +73,9 @@ export function timingPrecision(fps, flightMs = null) {
 // prefers only makes the result less precise, so it's stated with the result instead of blocking it.
 export const FPS_FLOOR = 12;
 
+/** Shoulder to ankle under this share of the picture's height is too far away to read well. [J] */
+export const SMALL_IN_PICTURE = 0.3;
+
 /**
  * Recording quality gate — run before any test result is shown. Returns { ok, score 0–100, issues[], notes[], fps }.
  * Each issue is plain-language advice the client can act on.
@@ -84,24 +87,33 @@ export const FPS_FLOOR = 12;
  * @param opts {w, h, joints: indices that must be visible, minFps: the frame rate the test prefers, view: expected
  *   'side'|'front'|null, viewOf}
  */
-export function assessQuality(frames, { w, h, joints = [11, 12, 23, 24, 25, 26, 27, 28], minFps = 25, minFrames = 30, view = null, viewOf = null } = {}) {
+export function assessQuality(frames, { w, h, joints = [11, 12, 23, 24, 25, 26, 27, 28], minFps = 25, minFrames = 30, view = null, viewOf = null, file = false, read = 0 } = {}) { // read: pictures looked at, with or without a person in them
   const issues = [], notes = [];
-  if (frames.length < minFrames) issues.push('Recording is too short. Record for longer.');
+  if (!frames.length && file) issues.push('Nobody could be seen in this video. Film closer, with the whole body in view.');
+  else if (frames.length < minFrames && read >= minFrames) issues.push(file ? 'The person could only be seen for a moment. Film closer, with the whole body in view all the way.' : 'I could only see you for a moment. Come closer and stay in view, head to feet.');
+  else if (frames.length < minFrames) issues.push('Recording is too short. Record for longer.');
   const fps = measuredFps(frames.map(f => f.t));
   const tooSlow = fps && fps < Math.min(minFps, FPS_FLOOR);
   if (tooSlow) issues.push(`Only ${Math.round(fps)} frames a second reached the app, too few to time the movement. Use the back camera in good light, or film in slow-motion and upload it.`);
   else if (fps && fps < minFps) notes.push(`Filmed at ${Math.round(fps)} fps, below the ${minFps}+ this test prefers, so the result is less precise. The back camera at 60 fps, or slow-motion, is more precise.`);
-  let visOk = 0, inFrame = 0, viewMatch = 0;
+  let visOk = 0, inFrame = 0, viewMatch = 0, hidden = 0, cutOff = 0;
+  const gone = p => !p || p.x <= w * 0.01 || p.x >= w * 0.99 || p.y <= h * 0.01 || p.y >= h * 0.99;
   for (const f of frames) {
-    if (joints.every(i => f.px[i] && f.px[i].v >= 0.6)) visOk++;
+    if (joints.every(i => f.px[i] && f.px[i].v >= 0.6)) visOk++; else { hidden++; if (w && h && joints.some(i => !(f.px[i]?.v >= 0.6) && gone(f.px[i]))) cutOff++; }
     if (w && h && joints.every(i => f.px[i] && f.px[i].x > w * 0.01 && f.px[i].x < w * 0.99 && f.px[i].y > h * 0.01 && f.px[i].y < h * 0.99)) inFrame++;
     if (view && viewOf && viewOf(f.px) === view) viewMatch++;
   }
   const n = frames.length || 1;
   // The wrong side first: it is usually why the joints were hidden (real jump clip, 30 Dec 2026).
   if (view && viewOf && viewMatch / n < 0.7) issues.push(view === 'side' ? 'Turn side-on to the camera.' : 'Face the camera straight on.');
-  if (visOk / n < 0.8) issues.push('Some joints were hard to see. Wear fitted clothing and improve the lighting.');
-  if (w && h && inFrame / n < 0.9) issues.push('Part of your body left the frame. Step back so you stay fully in view.');
+  const seen = visOk / n < 0.8 ? ['Some joints were hard to see. Wear fitted clothing and improve the lighting.'] : [];
+  const framed = w && h && inFrame / n < 0.9 ? [file ? 'Part of the body left the picture. Film from further back.' : 'Part of your body left the frame. Step back so you stay fully in view.'] : [];
+  // A small, distant person's points wander, which looks like leaving the picture or bad light (a real older man far down a
+  // street was told to film from further back, 31 Dec 2026). Words only: it never decides whether there is a result.
+  const tall = frames.map(f => { if (![27, 28].some(i => f.px[i]?.v >= 0.5 && !gone(f.px[i]))) return null; const y = joints.map(i => f.px[i]).filter(p => p?.v >= 0.5).map(p => p.y); return y.length > 3 ? (Math.max(...y) - Math.min(...y)) / h : null; }).filter(Number.isFinite).sort((a, b) => a - b);
+  const far = h && tall.length * 3 >= frames.length && tall.length && tall[tall.length >> 1] < SMALL_IN_PICTURE && (framed.length || seen.length) ? [file ? 'Too small in the picture. Film from closer, with the whole body in view.' : 'You are too far away. Come closer, with your whole body in view.'] : [];
+  // Hidden mostly because they were outside the picture: that reason first, not clothing and light (31 Dec 2026).
+  if (far.length) issues.push(...far); else issues.push(...(framed.length && cutOff * 2 >= hidden ? [...framed, ...seen] : [...seen, ...framed]));
   const score = Math.round(100 * Math.min(1, frames.length / minFrames) * (visOk / n) * (w && h ? inFrame / n : 1) * (view && viewOf ? Math.max(0.3, viewMatch / n) : 1) * (tooSlow ? 0.6 : 1));
   // good / fair / poor for this recording (14 Dec 2026 5/5 work (measurement)): js/measure-quality.js. The score above
   // still decides "too low to show"; the label says whether a shown result is a trackable number or practice feedback.

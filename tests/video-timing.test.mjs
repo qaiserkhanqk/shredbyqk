@@ -90,8 +90,8 @@ check('resolveSlow: unknown file rate → the setting as chosen', resolveSlow(4,
   check('stepPlan: 3 s at 30 fps → 90 reads at the middle of each frame, none at the very end', p.times.length === 90 && Math.abs(p.times[0] - 1 / 60) < 1e-6 && p.times[89] < 3 && p.every === 1, `${p.times.length} ${p.times[0]} ${p.times.at(-1)}`);
   // Uploaded sets (30 Dec 2026): short ones frame by frame, long ones often enough to count reps.
   const set = (d, f) => { const q = stepPlan(d, 1 / f, { maxFrames: formMaxFrames(d) }); return { every: q.every, fps: q.times.length / d }; };
-  check('uploaded set: a short set is read frame by frame, a 40 s one at 15 a second', set(7, 30).every === 1 && set(15, 30).every === 1 && set(40, 30).every === 2);
-  check('uploaded set: a five-minute set is still read about 12 times a second or more', [24, 25, 30, 50, 60].every(f => set(300, f).fps > 11.9), [24, 25, 30, 50, 60].map(f => set(300, f).fps.toFixed(1)).join());
+  check('uploaded set: at 30 a second every frame is read, short or long (31 Dec 2026: 15 a second lost real reps)', [7, 15, 40, 51, 300].every(d => set(d, 30).every === 1 && set(d, 29.97).every === 1 && set(d, 30.01).every === 1));
+  check('uploaded set: never under the 20 a second the counter needs, up to five minutes, at any rate a phone films', [24, 25, 30, 50, 60, 120, 240].every(f => [16, 51, 300].every(d => set(d, f).fps > 20)), [24, 25, 30, 50, 60, 120, 240].map(f => set(300, f).fps.toFixed(1)).join());
   const long = stepPlan(20, 1 / 240, { maxFrames: 1500 });
   check('stepPlan: 20 s at 240 fps is capped near 1500 reads (every 4th frame)', long.every === 4 && long.times.length <= 1500 && long.times.length > 1150, `${long.every} ${long.times.length}`);
   // A long walk (30 Dec 2026: 52 s was read at 15 a second): every frame of its middle, not every second frame of all of it.

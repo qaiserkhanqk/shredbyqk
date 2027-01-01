@@ -9,6 +9,7 @@
 // Wording rules: measured angles are "about"; nothing here diagnoses or treats.
 import { LIB } from './library.js';
 import { steadyReadings, LEVELS } from './ir-range-hold.js';
+import { settled } from './two-check.js';
 
 /**
  * Per measurement: below limitedBelow → 'limited'; below partialBelow → 'partial'; otherwise 'full'.
@@ -98,7 +99,14 @@ function latest(tests, id, side) {
  * was set to "full"). The other side is used only for the left/right percentage. With no injured side, the lower side;
  * for a midline test, the value. Returns { test, value, lsi, level, measured } or null when the condition doesn't use the test.
  */
-export function rangeLevel(id, tests0 = [], injured = null) {
+export function rangeLevel(id, tests = [], injured = null) {
+  const plain = levelFrom(id, tests, injured), two = settled(tests, id, id === 'kneeExtension' ? '<=' : '>=');
+  if (two === tests || !plain?.measured) return plain;
+  // 31 Dec 2026: the camera and the phone on the limb disagree (js/two-check.js). Worked out both ways, and the more
+  // careful answer is used: a lower reading on the healthy side alone would raise the left/right percentage.
+  const careful = levelFrom(id, two, injured); return ORDER[careful.level] <= ORDER[plain.level] ? careful : plain;
+}
+function levelFrom(id, tests0, injured) {
   const r = RANGE_RULES[id]; if (!r) return null;
   // 25 Dec 2026 (Injury & Recovery brief, section 05; js/ir-range-hold.js): a fair or poor camera recording is not a
   // result, and a retest eases a level only when it clears the threshold by more than the working error margin.

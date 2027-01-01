@@ -187,7 +187,8 @@ judgement: creams and lotions made for the body (`tools/skin-body.json`), anythi
 test together with retinol on faces was found), and, for the vitamin C and niacinamide steps, products where that ingredient
 is not in the first third of the list. If nothing suits, a vitamin C or acid step is left out. The table's rules then only change the ORDER of what is left. They never block
 a product or let one through. Members never see these labels. Two small pluses are not about skin: where a brand is from
-(Korean 1.5 points, Japanese 0.75, Pakistani 0.5) and a real photo (0.2, less than any skin rule).
+(Korean 1.5 points, Japanese 0.75, Pakistani 0.5) and a real photo (0.2; 0.6 in the treatment steps, which is more than the half-point extras and less than every
+rule of one point or more).
 
 "Judgement" means no study was found that was free of seller money and done on faces like our members'. Who paid for each study:
 `docs/research/skin-picks-evidence-2026-12-30.md`. The points behind each rule are all our judgement.
@@ -214,7 +215,7 @@ a product or let one through. Members never see these labels. Two small pluses a
 | `pick.sun.high` | Early lines, dark marks or redness | SPF 50 | Judgement | 23732711 | Daily sunscreen slowed skin ageing (903 adults, public funding). That SPF 50 is better than 30 for this is our judgement. |
 | `pick.lines.cream` | Early lines | a moisturiser with glycerin or urea, a small plus | Judgement | none found | Softer look only. |
 | `pick.dullness.cream` | Dull or rough skin | niacinamide or vitamin C in the moisturiser, a small plus | Judgement | 8651713, 9598014 | The better studies are of acids (74 and 75 people, funding not stated), which have their own step. |
-| `pick.retinol.low` | The retinoid step, any concern | the lowest strength; when the pack gives none, plain retinol or retinal before a product with only its relatives (esters) | Judgement | 42653210, 17515510 | 0.1% did about as well as 0.25% in 28 women with lighter skin, without a no-retinol group. The older trial was on arms, average age 87. No independent proof on faces like our members'. |
+| `pick.retinol.low` | The retinoid step, any concern | the lowest strength the pack gives; no strength given counts neither way | Judgement | 42653210, 17515510 | 0.1% did about as well as 0.25% in 28 women with lighter skin, without a no-retinol group. The older trial was on arms, average age 87. No independent proof on faces like our members'. |
 
 Reviewed by: ______________________  Registration: ____________  Date: __________  Decision: approve / change / reject
 

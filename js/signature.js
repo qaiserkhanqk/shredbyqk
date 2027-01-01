@@ -43,7 +43,7 @@ export const METRICS = Object.freeze({
     { id: 'trunkSide', label: 'Side bend at release', unit: '°', kind: 'angleFront', better: 'lower', watch: 'up' },
   ],
   jump: [{ id: 'height', label: 'Jump height', unit: 'cm', kind: 'cm', better: 'higher', watch: 'down' }],
-  land: [{ id: 'kneeIn', label: 'Knee moving inwards on landing', unit: '°', kind: 'angleFront', better: 'lower', watch: 'up' }, { id: 'asymmetry', label: 'Left–right difference', unit: '%', kind: 'pct', better: 'lower', watch: 'up' }],
+  land: [{ id: 'kneeIn', label: 'Knee moving inwards on landing', unit: '°', kind: 'angleFront', better: 'lower', watch: 'up' }, { id: 'asymmetry', label: 'Left–right difference', unit: '°', kind: 'angleFront', better: 'lower', watch: 'up' }],
   squat: [{ id: 'depth', label: 'Depth', unit: '°', kind: 'angleSide', better: null, watch: 'down' }, { id: 'barDrift', label: 'Bar path drift', unit: 'cm', kind: 'cm', better: 'lower', watch: 'up' }],
 });
 

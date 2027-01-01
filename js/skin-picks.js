@@ -26,7 +26,7 @@ export function traits(x) {
     light, rich, soap: any(x.all, SOAP), oilWash: /\b(oil|balm|cream|milk)\b/.test(n), oilBase: OIL_WASH.test(n), gelWash: /\b(gel|foam|foaming|mousse|bubble)\b/.test(n),
     humectant: any(x.first, /\b(glycerin|glycerine|glycerol|urea)\b/i), ha: any(x.all, /hydroly[sz]ed (sodium hyaluronate|hyaluronic)|low molecular/i),
     niacinamide: x.has('niacinamide'), vitc: x.has('vitc'), tint: any(x.all, /iron oxides?|\bci ?77(491|492|499)\b/i) || /\btint(ed)?\b/.test(n),
-    plain: x.scent === false, dry: x.alcohol === true, dryHigh: any(x.first, ALCOHOL), spf50: (x.spf || 0) >= 50, strength: pc ? +pc[1] : null, ester: !x.all.some(i => /^\W*(retinol|retinal|retinaldehyde)\b/i.test(i)),
+    plain: x.scent === false, dry: x.alcohol === true, dryHigh: any(x.first, ALCOHOL), spf50: (x.spf || 0) >= 50, strength: pc ? +pc[1] : null,
   };
 }
 const face = k => k === 'moisturiser' || k === 'serum' || k === 'toner', wash = k => k === 'cleanser', sun = k => k === 'sunscreen', type = t => w => w.type === t, on = c => w => !!w.concerns?.has(c);
@@ -53,7 +53,7 @@ export const PICK_RULES = Object.freeze([
   { id: 'pick.sun.high', label: 'judgement', who: w => ['lines', 'pigment', 'redness'].some(c => w.concerns?.has(c)), when: 'Early lines, dark marks or redness', prefer: 'SPF 50', pts: (t, k) => (sun(k) && t.spf50 ? 1 : 0), refs: ['23732711'], limit: 'Daily sunscreen slowed skin ageing (903 adults, public funding). That SPF 50 is better than 30 for this is our judgement.' },
   { id: 'pick.lines.cream', label: 'judgement', who: on('lines'), when: 'Early lines', prefer: 'a moisturiser with glycerin or urea, a small plus', pts: (t, k) => (k === 'moisturiser' && t.humectant ? .5 : 0), refs: [], limit: 'Softer look only.' },
   { id: 'pick.dullness.cream', label: 'judgement', who: on('dullness'), when: 'Dull or rough skin', prefer: 'niacinamide or vitamin C in the moisturiser, a small plus', pts: (t, k) => (k === 'moisturiser' && (t.niacinamide || t.vitc) ? .5 : 0), refs: ['8651713', '9598014'], limit: 'The better studies are of acids (74 and 75 people, funding not stated), which have their own step.' },
-  { id: 'pick.retinol.low', label: 'judgement', who: () => true, step: 'retinoid', when: 'The retinoid step, any concern', prefer: 'the lowest strength; when the pack gives none, plain retinol or retinal before a product with only its relatives (esters)', pts: t => (t.strength == null ? (t.ester ? 0 : 1) : t.strength <= .3 ? 2 : t.strength < 1 ? -1 : -3), refs: ['42653210', '17515510'], limit: '0.1% did about as well as 0.25% in 28 women with lighter skin, without a no-retinol group. The older trial was on arms, average age 87. No independent proof on faces like our members\'.' },
+  { id: 'pick.retinol.low', label: 'judgement', who: () => true, step: 'retinoid', when: 'The retinoid step, any concern', prefer: 'the lowest strength the pack gives; no strength given counts neither way', pts: t => (t.strength == null ? 0 : t.strength <= .3 ? 2 : t.strength < 1 ? -1 : -3), refs: ['42653210', '17515510'], limit: '0.1% did about as well as 0.25% in 28 women with lighter skin, without a no-retinol group. The older trial was on arms, average age 87. No independent proof on faces like our members\'.' },
 ]);
 // A cream with an active, picked for its treatment step, is judged there as a treatment. Its moisturiser points (niacinamide,
 // glycerin, texture) belong to Moisturise: they once put a cream with spicules above plain retinol serums.

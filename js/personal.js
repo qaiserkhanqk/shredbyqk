@@ -333,11 +333,15 @@ export function weakPoints(sessions = [], lib, { now = Date.now(), plan = [], ha
   }
   return out;
 }
-/** Add weak-point exercises (3 × 8-12) to the sessions with the fewest sets. */
+// Easy cardio, walks, runs and conditioning keep their own job: 30 minutes of cycling is "one set", so the extras all
+// landed there and an easy 36 minutes became 86 (3-month run in the app, 31 Dec 2026).
+const NOT_LIFTING = new Set(['aerobic', 'walk', 'run', 'cardio', 'conditioning', 'rest']);
+/** Add weak-point exercises (3 × 8-12) to the lifting sessions with the fewest sets. */
 export function addWeak(plan, weak) {
   const out = plan.map(d => ({ ...d, items: d.items.map(it => it.slice()) }));
+  const lifting = out.filter(d => !NOT_LIFTING.has(d.kind)); if (!lifting.length) return out;
   for (const w of weak) {
-    const day = out.reduce((a, d) => (d.items.reduce((s, it) => s + it[1], 0) < a.items.reduce((s, it) => s + it[1], 0) ? d : a));
+    const day = lifting.reduce((a, d) => (d.items.reduce((s, it) => s + it[1], 0) < a.items.reduce((s, it) => s + it[1], 0) ? d : a));
     day.items.push([w.id, 3, '8-12', 75, `Weak point: ${w.muscle.toLowerCase()}`]);
   }
   return out;

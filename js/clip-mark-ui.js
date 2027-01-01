@@ -43,6 +43,11 @@ export function note({ kind, session, answers, exercise = null, file = null, sou
   document.body.append(b);
 }
 
+/** A second reading of the same answer (js/two-check.js) joins the result being marked; it is never saved as the truth. */
+export function addReadings(key, readings, take) { if (now && now.kind === 'rom' && take && now.take === take && now.answers.some(a => a.key === key)) now.readings = readings; }
+/** Which recording the result on the page came from, so a later phone reading cannot join another clip. */
+export function tagTake(take) { if (now?.kind === 'rom') now.take = take || null; }
+
 /* ---------- The marking screen ---------- */
 const nameOf = p => (p.self ? 'Me' : `${p.code}, added ${new Date(p.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`);
 const row = (a, i) => `<fieldset class="clipmark-row" data-i="${i}"><legend>${esc(a.label)}${a.value != null && a.value !== true && a.type !== 'choice' ? ` <b>${esc(a.value)}${a.unit ? ' ' + esc(a.unit) : ''}</b>` : ''}</legend>
@@ -70,14 +75,16 @@ async function open() {
       <label class="check"><input type="checkbox" id="lcAgree"> <span data-me="I agree that the body points can train the app" data-new="They agreed in writing that the body points can train the app"></span></label>
       <label class="check"><input type="checkbox" id="lcVideo"> The video may be used too</label></div>
     ${n.answers.map(row).join('')}
-    ${missed.length ? `<fieldset class="clipmark-row"><legend>Something it missed?</legend><label class="field">Fault<select id="clipMarkMiss"><option value="">Nothing missed</option>${missed.map(f => `<option value="${esc(f.id)}">${esc(f.label)}</option>`).join('')}</select></label><label class="field" id="clipMarkMissReps" hidden>On which reps?<input type="text" inputmode="numeric" placeholder="3, 4"></label></fieldset>` : ''}
+    ${missed.length ? `<fieldset class="clipmark-row"><legend>Everything it missed</legend><div class="stack" data-missrow><label class="field">Fault<select id="clipMarkMiss" data-miss><option value="">Nothing missed</option>${missed.map(f => `<option value="${esc(f.id)}">${esc(f.label)}</option>`).join('')}</select></label><label class="field" id="clipMarkMissReps" data-missreps hidden>On which reps?<input type="text" inputmode="numeric" placeholder="3, 4"></label></div></fieldset>` : ''}
     <p class="small" id="clipMarkErr" role="alert" hidden></p><button class="cta" type="button" id="clipMarkSave">Save</button></form>`;
   document.body.append(d);
   const $ = s => d.querySelector(s), who = $('#clipMarkWho'), fresh = () => who.value === 'me' || who.value === 'new', sync = () => { $('#clipMarkConsent').hidden = !fresh(); d.querySelectorAll('#clipMarkConsent input').forEach(x => { x.checked = false; }); if (fresh()) d.querySelectorAll('#clipMarkConsent span').forEach(x => { x.textContent = x.dataset[who.value]; }); };
   who.onchange = sync; sync();
   d.addEventListener('change', e => {
     if (e.target.type === 'radio') e.target.closest('fieldset').querySelectorAll('[data-for]').forEach(x => { x.hidden = x.dataset.for !== e.target.value; });
-    if (e.target.id === 'clipMarkMiss') $('#clipMarkMissReps').hidden = !e.target.value;
+    // 31 Dec 2026: every fault it missed can be added. A fault left out here is taken as "not there" when the app is taught.
+    if (e.target.matches('[data-miss]')) { const b = e.target.closest('[data-missrow]'); b.querySelector('[data-missreps]').hidden = !e.target.value;
+      if (e.target.value && !b.nextElementSibling) { const c = b.cloneNode(true); c.querySelector('[data-miss]').removeAttribute('id'); c.querySelector('[data-missreps]').removeAttribute('id'); c.querySelector('[data-missreps]').hidden = true; c.querySelector('input').value = ''; c.querySelector('[data-miss]').value = ''; b.after(c); } }
   });
   $('[data-x]').onclick = () => d.close();
   d.addEventListener('close', () => d.remove());
@@ -94,11 +101,11 @@ async function open() {
       const reps = L.cleanReps(f.querySelector('[data-reps]')?.value); if (verdict === 'right' && reps.length) r.truth.reps = reps;
       truths.push(r.truth);
     }
-    const miss = $('#clipMarkMiss')?.value;
-    if (miss) { const reps = L.cleanReps($('#clipMarkMissReps input').value); truths.push({ key: 'fault:' + miss, missed: true, verdict: 'wrong', value: true, how: 'eye', ...(reps.length ? { reps } : {}) }); }
+    for (const b of d.querySelectorAll('[data-missrow]')) { const miss = b.querySelector('[data-miss]').value; if (!miss || truths.some(t => t.key === 'fault:' + miss)) continue;
+      const reps = L.cleanReps(b.querySelector('[data-missreps] input').value); truths.push({ key: 'fault:' + miss, missed: true, verdict: 'wrong', value: true, how: 'eye', ...(reps.length ? { reps } : {}) }); }
     const btn = $('#clipMarkSave'); btn.disabled = true;
     try {
-      await saveClip(L.record({ id: `${n.kind}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: Date.now(), person, kind: n.kind, session: n.session, answers: n.answers, truths, source: n.source, file: n.file }), person, isNew);
+      await saveClip(L.record({ id: `${n.kind}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: Date.now(), person, kind: n.kind, session: n.session, answers: n.answers, truths, readings: n.readings || [], allFaults: n.kind === 'form', source: n.source, file: n.file }), person, isNew);
     } catch (e) { console.warn('learn save', e); btn.disabled = false; return err('Not saved. The person may have been removed, or the phone is full.'); }
     d.close(); clearNote(); H.toast('Saved'); renderCard(); nextInBatch(n.file);
   };

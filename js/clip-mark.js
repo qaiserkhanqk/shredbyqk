@@ -75,7 +75,7 @@ export function cleanReps(x) {
 }
 
 /** The whole record for one clip. Throws without a consenting adult: there is no path that saves around it. */
-export function record({ id, at, person, kind, session, answers = [], truths = [], readings = [], marker = 'coach', source = 'camera', file = null }) {
+export function record({ id, at, person, kind, session, answers = [], truths = [], readings = [], marker = 'coach', source = 'camera', file = null, allFaults = false }) {
   if (!person?.agreed || !person?.adult || !/^P\d{2,6}$/.test(person.code || '')) throw new Error('No consent, no record');
   const area = areaOf(kind); if (!area) throw new Error('Unknown recording');
   const keys = new Set(answers.map(a => a.key));
@@ -83,7 +83,7 @@ export function record({ id, at, person, kind, session, answers = [], truths = [
   const t = truths.filter(x => keys.has(x.key) || x.missed === true);
   const { ua, ...meta } = session?.meta || {}; // the phone's browser string is not needed and could help identify someone
   return { v: LEARN_VERSION, id, at, person: person.code, side: sideOf(person.code), area, kind, source, ...(file && person.video ? { file: { size: file.size || null, type: clean(file.type) || null } } : {}),
-    marker, answers, truths: t, readings, session: { meta, frames: session?.frames || [] } };
+    ...(allFaults ? { allFaults: true } : {}), marker, answers, truths: t, readings, session: { meta, frames: session?.frames || [] } };
 }
 
 /** How far two models' readings of the same clip are apart, 0 to 1. Fewer than two readings: null, not "they agree". */
@@ -135,7 +135,7 @@ export function liftLabel(r) {
     if (t.verdict === 'cant-tell') { open.push(id); continue; }
     if (t.value === true) { if (t.reps?.length) faults[id] = cleanReps(t.reps); else open.push(id); } // seen, but on which reps was not said
   }
-  return { file: `${r.id}.json`, exercise: ex, reps: reps.value, faults, ...(open.length ? { unsettled: open } : {}), person: r.person, side: r.side };
+  return { file: `${r.id}.json`, exercise: ex, reps: reps.value, faults, ...(open.length ? { unsettled: open } : {}), ...(r.allFaults && ex === r.session?.meta?.exercise ? { allFaults: true } : {}), person: r.person, side: r.side };
 }
 
 /* ---------- What the app said, as answers a person can mark ---------- */

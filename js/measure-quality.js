@@ -154,10 +154,10 @@ export const canDrive = q => { const l = levelOf(q); return l == null || l === '
  * Words to show next to a fair or poor result ("practice feedback"); '' for good or unknown.
  * No claim about the number being right or wrong: it says the recording was limited and how to do better.
  */
-export function practiceNote(q) {
+export function practiceNote(q, { angles = false } = {}) { // angles: only the timing is limited, and the angles may still add exercises (js/weaklinks.js), so no promise about the plan
   const l = levelOf(q); if (l !== 'fair' && l !== 'poor') return '';
   const why = (typeof q === 'object' && q.reasons?.length) ? ` (${q.reasons.slice(0, 2).join('; ')})` : '';
   return l === 'poor'
     ? `Practice feedback only: the camera's view was limited${why}. Use this as a rough guide, not a number to track. Film again in good light, set up as the instructions show, with your whole body in view.`
-    : `Practice feedback: the camera's view was not ideal${why}, so treat this as a guide. It won't change your plan by itself.`;
+    : `Practice feedback: the camera's view was not ideal${why}, so treat ${angles ? 'the timing' : 'this'} as a guide.${angles ? '' : ' It won\'t change your plan by itself.'}`;
 }

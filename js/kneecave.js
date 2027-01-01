@@ -38,7 +38,7 @@ export const LUNGE_IN_MAX = 0.10, LUNGE_FACE_MAX_DEG = 30;
 /** Facing the camera within this many degrees (0 = square on, 45 = three-quarter, 90 = side-on). */
 export const FACE_MAX_DEG = 60;
 const LEGS = { L: { hip: 23, kn: 25, an: 27, he: 29, toe: 31 }, R: { hip: 24, kn: 26, an: 28, he: 30, toe: 32 } };
-const seen = (...q) => q.every(p => p && p.v >= 0.5);
+const seen = (...q) => q.every(p => p && p.v >= 0.5 && !p.out); // out: past the picture's edge, only guessed (js/angles.js)
 
 /**
  * Per-leg numbers to remember from a standing frame (added to the rep engine's averaged start position).

@@ -923,3 +923,16 @@ Function score: the "Daily activities" rating in the app follows the Patient-Spe
 | Straight Leg Raise | Lie on your back, other knee bent. Tighten your thigh, lift the straight leg to the height of the other knee, then lower slowly. |
 | Eccentric Heel Drop | Stand on a step edge. Rise on both feet, shift to one, and lower that heel slowly below the step. |
 | High-load Heel Raise | Toes on a rolled towel on a step. Rise for 3 seconds, hold 2, lower for 3. |
+
+### 9d. Running after week 8, and walking films (31 Dec 2026) — NOT YET CHECKED
+
+Our judgement [J], written by the app's builders, not by a clinician.
+
+| Rule | Value | Where |
+| --- | --- | --- |
+| General running goes on after its 8 weeks from the distance reached, with the same steps, 10% rule and top distance. At the top it holds: three full weeks, one lighter | 8-week blocks | `js/run-adapter.js` goOn |
+| Walking or running film: no result when the person is seen in too few pictures | under 12 a second | `js/gait.js` MIN_SEEN_FPS |
+| Front-view steps: a small swing is a wobble, not a step | under 0.4 of the usual swing | `js/gait.js` STEP_SWING |
+| "Film from closer" instead of "from further back" (words only) | shoulder to ankle under 0.3 of the picture | `js/measure.js` SMALL_IN_PICTURE |
+| Feet cut off by the picture's edge are not checked: no "heels lifting" and no ankle work from them | a point at or past the edge | `js/angles.js` out, `js/exercises.js` heelLift |
+| Weak-point exercises go to lifting days only, never an easy cardio, walking, running or conditioning day | 3 sets of 8-12, as before | `js/personal.js` addWeak |
