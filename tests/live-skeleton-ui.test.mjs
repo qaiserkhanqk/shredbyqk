@@ -34,7 +34,7 @@ async function open(o = {}) {
 
 /* ---- switches ---- */
 {
-  check('workouts, rehab, running, sport and the slow-motion camera are on (QK, 26 Dec 2026)', ['workout', 'rehab', 'running', 'sport'].every(k => LIVE_SKELETON_FLAGS[k] === true) && LIVE_SKELETON_FLAGS.native === true && Object.keys(LIVE_SKELETON_FLAGS).join() === 'workout,rehab,running,sport,replay,native');
+  check('workouts, rehab, running, sport and the slow-motion camera are on (QK, 26 Dec 2026)', ['workout', 'rehab', 'running', 'sport'].every(k => LIVE_SKELETON_FLAGS[k] === true) && LIVE_SKELETON_FLAGS.native === true && Object.keys(LIVE_SKELETON_FLAGS).join() === 'workout,rehab,running,sport,scan,replay,native');
   const s = store(); check('one path can be turned off by itself', liveSkeletonFlag('workout', s) && (setLiveSkeletonFlag('workout', false, s), !liveSkeletonFlag('workout', s)) && liveSkeletonFlag('rehab', s) && !liveSkeletonFlag('nope', s));
   s.m.shred_live_skeleton_v1 = 'broken{'; check('a broken saved switch means the shipped one', liveSkeletonFlag('workout', s) === LIVE_SKELETON_FLAGS.workout);
   check('camera sessions map to their path', livePath({ mode: 'form', source: 'camera' }) === 'workout' && livePath({ mode: 'form', source: 'camera', rehab: true }) === 'rehab' && livePath({ mode: 'rom', source: 'camera' }) === 'rehab' && livePath({ mode: 'gait', source: 'camera' }) === 'running' && livePath({ mode: 'sprint', source: 'camera' }) === 'running' && livePath({ mode: 'c_landSide', source: 'camera' }) === 'sport' && livePath({ mode: 'land', source: 'camera' }) === 'sport');
@@ -146,6 +146,14 @@ console.warn = quiet;
   const c = createCompare({ video: vid, button: b, note, frames: buf.frames, rec: { t0: 5000, w: CAM.w, h: CAM.h }, unclear: 'no', load: async () => ({ manifest, glb: {} }), make: () => ({ draw() { drew++; }, destroy() { freed++; } }) });
   check('nothing shows until it is held', !c.shown && drew === 0); await b.on.pointerdown(); check('holding pauses the video and shows the bones on it', vid.paused && c.shown && drew === 1); b.on.pointerup(); check('letting go takes them away', !c.shown);
   vid.currentTime = 90; await b.on.pointerdown(); check('an unclear moment says so and draws nothing', !c.shown && note.textContent === 'no'); c.destroy(); check('leaving the summary frees it', freed === 1 && cv.gone && !Object.keys(b.on).length);
+}
+
+{ // One Scan (31 Dec 2026): always the skeleton, no button, and silent if it has to stop, so one instruction shows at a time
+  localStorage.setItem(LAYER_KEY, 'off'); const a = await open({ opts: { path: 'scan', fixed: 'skeleton', cover: true } }); a.run(0, 1);
+  check('One Scan shows bones whatever was picked for workouts, with no button', a.L.active && a.L.layer === 'skeleton' && !a.btn() && a.canvas() && a.chip().textContent === 'Illustrative anatomy' && !a.chip().hidden);
+  check('One Scan leaves the saved pick alone', localStorage.getItem(LAYER_KEY) === 'off');
+  a.lose(); check('One Scan: bones that stop say nothing', !a.L.active && a.L.failed === 'lost' && a.chip().hidden); a.L.destroy(); check('One Scan: nothing left behind', !a.canvas() && !a.chip());
+  const b = await open({ loadFails: true, opts: { path: 'scan', fixed: 'skeleton' } }); check('One Scan: files that will not load say nothing', b.L.failed === 'files' && b.chip().hidden); b.L.destroy(); delete localStorage.m[LAYER_KEY];
 }
 
 if (fails) { console.log(`live-skeleton-ui: ${fails} of ${n} FAILED`); process.exit(1); }

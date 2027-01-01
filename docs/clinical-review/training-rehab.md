@@ -936,3 +936,32 @@ Our judgement [J], written by the app's builders, not by a clinician.
 | "Film from closer" instead of "from further back" (words only) | shoulder to ankle under 0.3 of the picture | `js/measure.js` SMALL_IN_PICTURE |
 | Feet cut off by the picture's edge are not checked: no "heels lifting" and no ankle work from them | a point at or past the edge | `js/angles.js` out, `js/exercises.js` heelLift |
 | Weak-point exercises go to lifting days only, never an easy cardio, walking, running or conditioning day | 3 sets of 8-12, as before | `js/personal.js` addWeak |
+| Easy cardio closes every gym session: 20 minutes for fat loss, 15 for every other goal [J] (QK, 31 Dec 2026). It is on top of the lifting, which stops at 75 minutes [J]. Anyone whose condition or life-stage limits already kept the cardio out still gets none | 10 minutes for muscle building, none for strength | `js/sessioncap.js` closerFor, `js/app.js` withCardio |
+
+### "Easier" in a rehab session: built, switched off (31 December 2026)
+
+[J], not yet checked by the physio. One tap halves the repetitions, hold or minutes left in that one exercise, today only. It never changes the exercise, the number of sets or the phase, and "Stop / This hurts" stays beside it. Off in `js/rehab-session.js` (`EASIER_REVIEWED`). Questions: is half the right amount? Should an eased session still count as a day done? Should a second eased day in a row suggest a check-in?
+
+### A walk that stops part of the way (31 December 2026)
+
+[J], not yet checked by a clinician. The walking check gives no numbers when the feet are still for 1.25 seconds in the middle of a walk, or for a third of the film. It says only that the walk stopped and asks for a new film. It gives no health advice. Questions: are these limits right? If the walk stops again on a second film, or the member reports sudden weakness or numbness, what should the app say, and who should they see? A member with a frame or a stick may pause at every step, and would be refused every time: what should the app offer them? Known limit: steps are compared with others filmed from the same side, so somebody who walks across the picture, turns, and then only shuffles towards the phone may still get a result.
+
+Added 1 January 2027, not yet checked by a clinician. The app cannot tell a person pausing to turn round from a person whose feet stick at a turn. In 44 films of adults described as walking well, 41 had the feet still for 1.25 seconds or more at a turn (middle 1.25 seconds, nine in ten under 2.25, longest 4). So the same limit is kept at turns: the film gets no result, the app asks for another, and it says nothing about a condition. Questions: how long a stand at a turn is ordinary? Could feet that stick at a turn matter enough that the app should suggest seeing somebody, and if so, whom and in what words? Until this is answered, no turn is excused.
+
+### Standing still in view at the end of a walk (1 January 2027)
+
+Not yet checked by a clinician. The member is asked to walk in one straight line until out of the picture. If they stop and stand in view instead, the limits above usually refuse the film, though the walk itself may have been fine. Kept as it is for now. Test: 261 straight walks by 44 adults described as walking well. The standing was made by holding the last picture with a little movement, not filmed.
+
+| After the walk | Result given | Refused as stopped |
+|---|---|---|
+| Nothing more | 253 | 8 |
+| Out of the picture until 10 seconds | 253 | 8 |
+| Stands still 1 second | 245 | 16 |
+| Stands still 2 seconds | 189 | 72 |
+| Stands still until 10 seconds | 10 | 251 |
+
+Questions: may standing at the very end of a film be left out, so the walk before it still gets a result? Would that hide somebody who stops because they cannot carry on? Should the app ask them which it was?
+
+### The walking check follows one person (31 December 2026)
+
+[J], a software limit, not a clinical one. If the followed body jumps 0.8 trunk lengths from where it was heading, or is suddenly 1.35 times bigger or smaller, for 0.15 seconds or more, the film gets no result. Somebody who walks out of the picture and comes back in elsewhere is refused too. Walking only, from 1 January 2027: between two pictures in a row, a leap of 0.25 trunk lengths (about 12 cm) is enough. In 44 real good walks it refused none. With two people's films joined to make a change of person, 38 of 44 were recognised (9 before). If the first person is out of sight for 0.3 seconds or more, only the wider line applies, and 8 of 44 were recognised. The line was chosen on these same walks, so new films are still needed to confirm it. It cannot see a change to a person of the same size in the same place, or the wrong person followed from the first picture.

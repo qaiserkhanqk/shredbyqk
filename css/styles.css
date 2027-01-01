@@ -1372,6 +1372,12 @@ body.no-scroll { overflow: hidden; }
 .ci-msg .linkbtn { justify-self: start; min-height: 44px; }
 .chat-sheet { display: flex; flex-direction: column; gap: 10px; height: 88vh; }
 .chat-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+/* Sticky: with the keyboard open the sheet scrolls down to the message box, and the emergency button must not go with it. */
+.chat-sos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: none; position: sticky; top: 0; z-index: 2; background: inherit; padding: 6px 0; margin: -6px 0; }
+.chat-sos > .ghost { flex: 1 1 auto; width: auto; min-height: 44px; padding: 10px 12px; text-align: center; text-decoration: none; white-space: nowrap; }
+.chat-sos::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 14px; background: inherit; } /* no text peeping out above it */
+@media (max-width: 340px) { .chat-sos { gap: 6px; } .chat-sos > .ghost { padding: 10px 6px; font-size: .82rem; } } /* both countries in two rows */
+@media (max-height: 600px) { .chat-thread.chat-thread { min-height: 56px; } } /* a small phone keeps Send on the screen */
 .chat-thread { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; min-height: 120px; }
 .chat-msg { max-width: 82%; padding: 8px 12px; border-radius: 16px; background: var(--surface-2); align-self: flex-start; }
 .chat-msg p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -2146,6 +2152,9 @@ body::before { background: transparent; }
 .mf-row .seg button { font: 600 .78rem var(--f-body); }
 .wl-stall { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); border-left: 3px solid var(--warn, #D9A05F); }
 .wl-stall .linkbtn { margin-right: 10px; }
+.wl-feel.main { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 8px 0 4px; }
+.wl-feel.main > span { grid-column: 1 / -1; color: var(--text); font-weight: 700; font-size: .9rem; }
+.wl-feel.main button { width: 100%; min-width: 0; min-height: 44px; padding: 4px; border: 1px solid var(--line); color: var(--text); font-size: .85rem; }
 .wl-feel .opt { opacity: .6; font-size: .7rem; margin-left: 2px; }
 
 /* Training day calendar (2026-12-05): the Food tab's .fcal strip, with the split under the date */
@@ -2401,6 +2410,8 @@ body::before { background: transparent; }
 .sc-full .mirror, .sc-full .mirror + canvas, .sc-map canvas.mirror { transform: scaleX(-1); }
 .sc-say { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 64px); transform: translateX(-50%); margin: 0; padding: 12px 20px; max-width: calc(100% - 40px); width: max-content; border-radius: 999px; background: rgba(6,7,8,.72); color: #fff; font: 600 1.05rem var(--f-body); text-align: center; }
 .sc-say:empty { display: none; }
+#osCam canvas { object-fit: cover; } #osCam .mirror ~ canvas { transform: scaleX(-1); } #osCam .anat-chip { align-self: flex-start; } /* the skeleton sits between the video and #osFx */ #osSay { font-size: 1.3rem; } /* read from two metres away */
+#osResult .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .sc-x { position: absolute; right: 14px; top: calc(env(safe-area-inset-top, 0px) + 10px); width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(6,7,8,.6); color: #fff; font: 400 1.7rem/1 var(--f-body); cursor: pointer; z-index: 1; }
 .sc-foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 16px calc(env(safe-area-inset-bottom, 0px) + 22px); display: flex; flex-direction: column; gap: 14px; background: linear-gradient(transparent, rgba(6,7,8,.75)); }
 .sc-views { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
@@ -2715,7 +2726,7 @@ details.fold-more > .fold-body > #lgPicture { padding: 0; background: none; bord
 
 /* Help now and "What would help right now?" (js/helpnow-ui.js, QK brief 12 Dec 2026): first on Mind, before the brain
    step (which is order -2), and call buttons one per line so the number never wraps. */
-#mindHelp { order: -3; }
+#mindHelp { order: -3; } #mindMental > #moodTop { order: -4; } #moodTop:empty, #vTop:empty, #gutTop:empty, #brainTop:empty { display: none; } /* 1 Jan 2027 (QK): scores first */
 .help-calls { display: grid; gap: 8px; }
 .help-calls .help-call { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; white-space: nowrap; text-decoration: none; }
 .help-calls .help-call .num { font-size: 1.15em; font-weight: 700; }

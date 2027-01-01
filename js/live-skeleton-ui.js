@@ -6,6 +6,7 @@ import { createLiveRenderer } from './live-skeleton-gl.js';
 import { loadSkeleton, deviceLod, parseGLB } from './skeleton3d.js';
 import { loadMuscles, musclesFor } from './muscles3d.js';
 
+export const COMING_MS = 3000; // [J] a body in view this long with no bones drawn: the plain lines come back until the bones do
 export const LAYER_KEY = 'shred_live_layer', STATS_KEY = 'shred_live_layer_stats';
 const NAMES = { skeleton: 'Skeleton', muscles: 'Muscles', focus: 'Focus', off: 'Body layer off' };
 const LABEL = 'Illustrative anatomy';
@@ -35,19 +36,20 @@ function saveLayer(path, v) { let m = {}; const raw = mem.get(LAYER_KEY); if (ra
  * One camera session's layer. els: { media, overlay, viewport, tags }. tags: the row under the picture for the label. muscles: the exercise's own list from
  * the library. focus: js/live-skeleton-flags.js focusOf (rehab). hold: an uploaded video read frame by frame: each frame
  * waits on screen while the next is read, so a drawing stays until the next frame replaces or clears it, and the wait is
- * not counted as a slow phone. Everything after the first line is optional.
+ * not counted as a slow phone. fixed: always this layer, with no button and no message when it stops (One Scan shows one
+ * instruction at a time). cover: the picture fills its box instead of fitting inside it. Everything after the first line is optional.
  */
-export function createLiveLayer({ els, path, muscles = null, emph = [], focus = null, reduceMotion = false, hold = false,
+export function createLiveLayer({ els, path, muscles = null, emph = [], focus = null, reduceMotion = false, hold = false, fixed = null, cover = false,
   now = () => performance.now(), make = createLiveRenderer, load = loadSkeleton, loadM = loadMuscles, lod = deviceLod() }) {
   const doc = els.media.ownerDocument, canvas = doc.createElement('canvas'), chip = doc.createElement('div'), btn = doc.createElement('button');
   canvas.id = 'liveAnatomy'; canvas.setAttribute('aria-hidden', 'true'); els.media.insertBefore(canvas, els.overlay);
   chip.id = 'liveAnatLabel'; chip.className = 'anat-chip'; chip.hidden = true; chip.textContent = LABEL; (els.tags || els.viewport).appendChild(chip);
-  btn.id = 'liveLayerBtn'; btn.type = 'button'; btn.className = 'anat-btn'; els.viewport.appendChild(btn); // on the picture: a fourth button in the bottom row pushed End set off a narrow phone
-  let R = null, tracker = null, joints = null, dead = false, failed = null, shown = false, lastPose = null, lastDraw = null, lastFrame = null, size = null, chipT = 0, muscleState = 'none', targets = null, traces = [], loading = false, drew = 0;
+  btn.id = 'liveLayerBtn'; btn.type = 'button'; btn.className = 'anat-btn'; if (!fixed) els.viewport.appendChild(btn); // on the picture: a fourth button in the bottom row pushed End set off a narrow phone
+  let R = null, tracker = null, joints = null, dead = false, failed = null, shown = false, lastPose = null, lastDraw = null, lastFrame = null, size = null, chipT = 0, muscleState = 'none', targets = null, traces = [], loading = false, drew = 0, waitFrom = null;
   const stale = (t, at) => (hold ? at == null : isStale(t, at)), pace = createPace(), M = { lag: [], draw: [], gap: [], err: [], frames: 0, drawn: 0, repeats: 0, drops: {} };
   const pick = list => { const p = list?.length ? musclesFor(list) : null; return p?.main.length ? p : null; };
   targets = pick(muscles);
-  const choose = () => { const l = savedLayer(path) || openingLayer(path, { muscles: !!targets, focus, emph }); return (l === 'muscles' && (!targets || muscleState === 'failed')) || (l === 'focus' && !focus?.spot) ? 'skeleton' : l; };
+  const choose = () => { if (fixed) return fixed; const l = savedLayer(path) || openingLayer(path, { muscles: !!targets, focus, emph }); return (l === 'muscles' && (!targets || muscleState === 'failed')) || (l === 'focus' && !focus?.spot) ? 'skeleton' : l; };
   let layer = choose();
 
   const label = () => { btn.textContent = failed ? 'Skeleton off' : NAMES[layer]; btn.disabled = !!failed; btn.setAttribute('aria-label', failed ? WHY[failed] : `Body layer: ${NAMES[layer]}. Tap to change.`); };
@@ -56,7 +58,7 @@ export function createLiveLayer({ els, path, muscles = null, emph = [], focus = 
     if (shown) { shown = false; try { R?.clear(); } catch {} canvas.style.visibility = 'hidden'; if (!failed) chip.hidden = true; }
     lastPose = null; lastFrame = null; traces = []; if (forget) { tracker?.reset(); lastDraw = null; }
   }
-  function fail(why, e) { if (dead || failed) return; failed = why; if (e) console.warn('[live skeleton]', why, e?.message || e); hide(true); try { R?.destroy(); } catch {} R = null; label(); if (layer !== 'off') say(why); }
+  function fail(why, e) { if (dead || failed) return; failed = why; if (e) console.warn('[live skeleton]', why, e?.message || e); hide(true); try { R?.destroy(); } catch {} R = null; label(); if (fixed) chip.hidden = true; else if (layer !== 'off') say(why); }
   async function start() {
     if (R || loading || failed || dead) return; loading = true;
     let sk; try { sk = await load({ lod }); } catch (e) { loading = false; return fail('files', e); }
@@ -70,7 +72,7 @@ export function createLiveLayer({ els, path, muscles = null, emph = [], focus = 
     try { const g = await loadM({ lod: 'low', parse: buf => parseGLB(buf) }); if (dead || !R) return; R.addMuscles(g, [...targets.main, ...targets.also]); muscleState = 'ready'; }
     catch (e) { muscleState = 'failed'; console.warn('[live skeleton] muscles', e?.message || e); if (!dead && layer === 'muscles') { layer = 'skeleton'; label(); } } // the bones stay
   }
-  btn.onclick = () => { if (dead || failed) return; layer = nextLayer(layer, !!targets && muscleState !== 'failed' && pace.level === 'full', !!focus?.spot); saveLayer(path, layer); label(); if (layer === 'off') hide(true); else start(); if (layer === 'muscles') needMuscles(); };
+  btn.onclick = () => { if (dead || failed) return; waitFrom = null; layer = nextLayer(layer, !!targets && muscleState !== 'failed' && pace.level === 'full', !!focus?.spot); saveLayer(path, layer); label(); if (layer === 'off') hide(true); else start(); if (layer === 'muscles') needMuscles(); };
   // Clears an old drawing even when no new frame ever comes (the camera froze, the pose model stopped).
   const timer = setInterval(() => { if (shown && stale(now(), lastPose)) hide(); }, 80);
   const onHidden = () => { if (doc.hidden) hide(true); };
@@ -78,7 +80,7 @@ export function createLiveLayer({ els, path, muscles = null, emph = [], focus = 
   label(); if (layer !== 'off') start();
 
   function sizeTo(w, h) {
-    const box = els.media.clientWidth ? containRect(w, h, els.media.clientWidth, els.media.clientHeight).k * (globalThis.devicePixelRatio || 1) : 1;
+    const mw = els.media.clientWidth, mh = els.media.clientHeight, box = mw ? (cover ? Math.max(mw / w, mh / h) : containRect(w, h, mw, mh).k) * (globalThis.devicePixelRatio || 1) : 1;
     const k = Math.min(Math.max(0.5, box), SHARP[pace.level === 'full' ? 'full' : 'light'] / Math.max(w, h)), cw = Math.max(2, Math.round(w * k)), ch = Math.max(2, Math.round(h * k));
     if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
     size = { w, h };
@@ -95,7 +97,9 @@ export function createLiveLayer({ els, path, muscles = null, emph = [], focus = 
   return {
     /** One camera frame. t: the frame's own time (ms, performance.now clock); w, h: the picture the points belong to. */
     push(px, t, { w, h } = {}) {
-      if (dead || failed || layer === 'off' || !R || !tracker) return;
+      if (dead || failed || layer === 'off') return;
+      if (!shown) waitFrom ??= now();
+      if (!R || !tracker) return;
       try {
         if (size && (size.w !== w || size.h !== h)) hide(true); // the picture changed shape (phone turned, other camera)
         sizeTo(w, h);
@@ -110,7 +114,7 @@ export function createLiveLayer({ els, path, muscles = null, emph = [], focus = 
         canvas.style.maskImage = canvas.style.webkitMaskImage = spot ? spot.mask : 'none';
         if (R.lost) return fail('lost');
         const t1 = now();
-        if (!shown) { shown = true; canvas.style.visibility = 'visible'; chip.hidden = false; chip.textContent = LABEL; }
+        waitFrom = null; if (!shown) { shown = true; canvas.style.visibility = 'visible'; chip.hidden = false; chip.textContent = LABEL; }
         M.drawn++; keep(M.lag, t1 - t); keep(M.draw, t1 - t0); for (const s of Object.values(f.segs)) keep(M.err, s.err * 100, 20000);
         if (lastDraw != null) { keep(M.gap, t - lastDraw); if (pace.push(hold ? Math.min(t - lastDraw, 33) : t - lastDraw, t1 - t0) === 'off') return fail('slow'); }
         lastDraw = t; lastPose = Math.min(t1, Math.max(t, t1 - LS.STALE_MS / 2)); lastFrame = f;
@@ -126,9 +130,11 @@ export function createLiveLayer({ els, path, muscles = null, emph = [], focus = 
     },
     /** True while bones are on screen: the caller then leaves out the plain lines that say the same thing. */
     get active() { return !dead && shown && !stale(now(), lastPose); },
+    /** True unless it is switched off or cannot run on this phone: no plain lines are drawn while it loads or finds the body (QK, 31 Dec 2026). */
+    get coming() { return !dead && !failed && layer !== 'off' && !(waitFrom != null && now() - waitFrom > COMING_MS); },
     get layer() { return failed ? 'off' : layer; }, get failed() { return failed; }, get frame() { return lastFrame; },
     /** Clear at once: another person, a pause, a flip. forget: also learn the body again. */
-    clear(forget = false) { if (!dead) hide(forget); },
+    clear(forget = false) { waitFrom = null; if (!dead) hide(forget); }, // nobody to draw: the wait starts again with the next body
     /** Another exercise: clear, and take its muscles and main joint. */
     exercise(list, nextEmph = []) {
       if (dead) return; hide(true); emph = nextEmph; targets = pick(list); if (muscleState === 'ready') muscleState = 'none';

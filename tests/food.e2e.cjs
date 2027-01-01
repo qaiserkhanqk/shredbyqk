@@ -859,7 +859,8 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   check('mic languages: Urdu, English, Arabic…', /اردو/.test(await p.textContent('#chatMicLang')) && /العربية/.test(await p.textContent('#chatMicLang')));
   await p.fill('#chatText', 'My knee hurts when I squat'); await p.click('#chatForm .cta'); await p.waitForTimeout(1100);
   const th = await p.textContent('#chatThread');
-  check('injury → "Please contact QK directly", no promise that the message was delivered', /Please contact QK directly\. I can’t confirm delivery here/.test(th), th.slice(-160));
+  // 1 Jan 2027, deliberate: no coach is connected on this phone, so it says so and names a doctor instead of sending them to QK (js/assistant-policy.js, 31 Dec 2026).
+  check('injury, no coach connected → says nobody else has seen it, and to see a doctor; no "contact QK"', /No coach is connected on this phone/.test(th.slice(-420)) && /skip anything that hurts/.test(th) && /see a doctor/.test(th.slice(-260)) && !/contact QK directly/.test(th), th.slice(-420));
   check('chat: "my knee hurts" is remembered so QK can check on it in a few days (js/care.js)', await p.evaluate(() => (JSON.parse(localStorage.getItem('shred_qk_v1')).care?.heard || []).some(h => h.kind === 'pain' && h.key === 'knee' && h.nextAt > Date.now() + 2 * 864e5)));
   // Offline Muhammad (assistCtx → chatFoodToday().notes): the day-tag pattern lines and this week's check-in note.
   await p.evaluate(() => {
@@ -896,12 +897,12 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     check('PA: "salam" gets Wa alaikum salam, their sport and the Performance Lab', /Wa alaikum salam/.test(th.slice(-400)) && /Cricket/.test(th.slice(-400)) && /Performance Lab/.test(th.slice(-300)), th.slice(-300)); }
   check('the app never labels Muhammad "AI"', !/\bAI\b/.test(await p.textContent('#chatSheet')) && !/\bAI\b/.test(await p.textContent('#talkAssistant')));
   await p.fill('#chatText', 'میرے گھٹنے میں درد ہے'); await p.click('#chatForm .cta'); await p.waitForTimeout(1100);
-  check('Urdu in → Urdu handover', /QK سے براہِ راست رابطہ کریں/.test(await p.textContent('#chatThread')));
+  { const th = await p.textContent('#chatThread'); check('Urdu in → Urdu reply: no coach connected, see a doctor', /اس فون پر کوئی کوچ منسلک نہیں ہے/.test(th) && /ڈاکٹر کو دکھائیں/.test(th) && !/QK سے براہِ راست رابطہ کریں/.test(th), th.slice(-300)); }
   // Play a reply aloud: no server here, so the phone's own voice reads it in the message's language.
   await p.evaluate(() => { window.__spoke = []; Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => [{ lang: 'ur-PK', name: 'Urdu' }, { lang: 'en-IN', name: 'English' }], cancel() {}, speak: u => window.__spoke.push([u.lang, u.text]) } }); });
   await p.evaluate(() => [...document.querySelectorAll('#chatThread .chat-msg.assistant [data-play]')].pop().click()); await p.waitForTimeout(100);
   const spoke = await p.evaluate(() => window.__spoke);
-  check('▶ Play reads the Urdu reply in an Urdu voice', spoke.length === 1 && spoke[0][0] === 'ur-PK' && /براہِ راست رابطہ/.test(spoke[0][1]), JSON.stringify(spoke).slice(0, 120));
+  check('▶ Play reads the Urdu reply in an Urdu voice', spoke.length === 1 && spoke[0][0] === 'ur-PK' && /کوئی کوچ منسلک نہیں/.test(spoke[0][1]), JSON.stringify(spoke).slice(0, 120));
   await p.check('#chatSpeak'); await p.waitForTimeout(100);
   await p.fill('#chatText', 'protein?'); await p.click('#chatForm .cta'); await p.waitForTimeout(1100);
   check('"Read replies aloud" plays new replies by itself', (await p.evaluate(() => window.__spoke.length)) >= 3);

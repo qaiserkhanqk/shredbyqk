@@ -16,7 +16,7 @@ export const GUIDE = Object.freeze({
   face: Object.freeze({ title: 'The same photo every time', steps: Object.freeze([
     { id: 'light', label: 'Light', text: 'Face a window in daylight. No flash, no lamp above you, no sun on your face.' },
     { id: 'distance', label: 'Distance', text: 'Hold the phone at arm\'s length, level with your eyes. Your face fills the oval.' },
-    { id: 'frame', label: 'Framing', text: 'Hair off your face. Look straight ahead with a relaxed face.' },
+    { id: 'frame', label: 'Framing', text: 'No glasses or mask. Hair and hands off your face. Look straight ahead with a relaxed face.' },
     { id: 'same', label: 'Same each time', text: 'Same spot, same time of day, clean skin with no make-up.' },
   ]) }),
   scalp: Object.freeze({ title: 'The same photo every time', steps: Object.freeze([

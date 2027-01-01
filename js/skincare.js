@@ -6,6 +6,7 @@
 // references are written up in docs/skin-evidence.md (section numbers in the comments below).
 import { faceScores, faceCounts } from './skincheck.js';
 import { rank } from './beauty/evidence.js';
+import { ASK, ACTIVE_NAME } from './skin-rules.js';
 
 /* ---------- 1. Skin-type questions (docs/skin-evidence.md §2) ---------- */
 // Skin type is self-reported. The camera only adds a hint from shine; it never decides the type.
@@ -82,16 +83,23 @@ const ING = [
     body: 'Ceramides, glycerin and hyaluronic acid help skin hold water and feel less tight.' },
 ];
 
+/** The strong leave-on ingredients here, by the name the routine's limits use. */
+const STRONG_AS = Object.freeze({ vitaminC: 'vitc', salicylic: 'bha', retinol: 'retinoid' });
+
 /**
  * Routine and ingredient suggestions.
- * @param ctx { type, sensitive, typeWhy:[string], concerns: {signId: reason}, pregnant, minor }
+ * @param ctx { type, sensitive, typeWhy:[string], concerns: {signId: reason}, pregnant, minor, rx: [ids of skin prescriptions],
+ *   held: Set of GUIDE ids held for a declared condition or medicine (js/skin-rules.js heldActives) }
+ *   31 Dec 2026: rx and held follow the routine's own limits (js/skinroutine.js). Before, this list offered retinol and
+ *   vitamin C to someone whose routine had left them out.
  * @returns { routine: [rec], ingredients: [rec], notes: [string] } each rec: { id, title, body, why, level, sources, cautions }
  */
 export function recommend(ctx = {}) {
-  const { type = null, sensitive = false, typeWhy = [], concerns = {}, pregnant = false, minor = false } = ctx;
+  const { type = null, sensitive = false, typeWhy = [], concerns = {}, pregnant = false, minor = false, rx = [], held = new Set() } = ctx;
+  const onRx = (rx || []).some(x => x !== 'none'), leftOut = new Set();
   const routine = [
     { id: 'spf', title: 'Sunscreen every morning: broad-spectrum, SPF 30 or higher', level: 'strong', weight: 9, sources: [SRC.hughes, SRC.aadSun],
-      body: 'Every day, also when it is cloudy or you are mostly indoors near windows. Reapply every 2 hours outside. In a 4.5-year trial, adults who used sunscreen every day showed less visible skin ageing than those who used it when they chose.',
+      body: 'Every day, also when it is cloudy or you are mostly indoors near windows. Reapply every 2 hours outside. In a 4.5-year trial, adults who used sunscreen every day showed less visible skin ageing than those who used it when they chose.' + (concerns.spots || concerns.tone ? ' For dark marks, pick one tinted with iron oxides.' : ''),
       why: ['it is the basic step for every skin type'] },
     { id: 'cleanser', title: 'Gentle cleanser, morning and night', level: 'guidance', weight: 5, sources: [SRC.aadWash],
       body: 'Lukewarm water, fingertips, no scrubbing. Wash or rinse your face after sweating, such as after training.', why: ['it is the basic step for every skin type'] },
@@ -103,6 +111,7 @@ export function recommend(ctx = {}) {
     if (!hit.length) continue;
     if (I.retinoid && pregnant) continue; // excluded, said once in notes
     if (I.adult && minor) continue;
+    if (STRONG_AS[I.id] && (onRx || held.has(STRONG_AS[I.id]))) { leftOut.add(ACTIVE_NAME[STRONG_AS[I.id]]); continue; }
     if (sensitive && ['vitaminC', 'salicylic', 'retinol'].includes(I.id) && !hit.some(c => concerns[c] && ['pores', 'breakouts'].includes(c))) continue;
     const why = hit.map(c => concerns[c] || (c === 'dry' ? `your skin type is ${type}` : 'you said your skin is sensitive'));
     const cautions = [...(I.cautions || [])];
@@ -112,6 +121,7 @@ export function recommend(ctx = {}) {
     ingredients.push({ ...I, why, cautions, weight: hit.length });
   }
   const notes = [];
+  if (leftOut.size) notes.push(onRx ? 'You use a prescription for your skin: strong ingredients are left out here. Ask your prescriber before adding any.' : `${ASK.condition} ${[...leftOut].join(', ')}.`);
   if (pregnant) notes.push('Retinoids (retinol, retinal, tretinoin) are left out because you told the app you are pregnant or breastfeeding.');
   if (minor) notes.push('You are under 18: sunscreen, a gentle cleanser and a moisturiser suit most people. Check any new product with a parent or carer.');
   if (concerns.breakouts || concerns.pores) notes.push('A pharmacist or dermatologist can advise on washes, gels or creams for spots, and on what suits your skin.');

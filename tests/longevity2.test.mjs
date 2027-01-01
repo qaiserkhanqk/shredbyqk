@@ -52,15 +52,16 @@ const zones = { forehead: { scores: { shine: 70, tone: 10, spots: 20, redness: 5
   cheekR: { scores: { shine: 12, tone: 20, spots: 55, redness: 20, breakouts: 10 }, counts: { breakouts: 1 } }, nose: { scores: { shine: 90 } }, underEyeL: { scores: { underEye: 60 } } };
 const tb = Z.zoneTable(zones);
 check('four zones: forehead, nose, cheeks, chin', Object.keys(tb).join() === 'forehead,nose,cheeks,chin');
-check('cheeks = the stronger of left and right; pigmentation = dark spots or uneven tone', tb.cheeks.pigment === 60 && tb.cheeks.redness === 45 && tb.cheeks.breakoutCount === 3);
+// 1 Jan 2027, deliberate change: dark spots and uneven tone are not shown to anyone (js/skinheld.js).
+check('cheeks = the stronger of left and right; no pigmentation reading', !('pigment' in tb.cheeks) && !Z.COLS.some(c => c.id === 'pigment') && tb.cheeks.redness === 45 && tb.cheeks.breakoutCount === 3);
 check('oil comes from shine', tb.nose.oil === 90 && tb.forehead.oil === 70);
 check('a zone the photo did not show is null', tb.chin === null);
 check('words: Low / Some / Medium / High', Z.word(10) === 'Low' && Z.word(30) === 'Some' && Z.word(60) === 'Medium' && Z.word(80) === 'High' && Z.word(null) === '–');
 const st = Z.standout(tb);
-check('stand-outs: oil, pigmentation, redness and 3 small red spots', st.oil && st.pigment && st.redness && st.breakouts);
+check('stand-outs: oil, redness and 3 small red spots, never pigmentation', st.oil && !st.pigment && st.redness && st.breakouts);
 const ua = Z.useAvoid(recommend({ type: 'oily' }), tb, { type: 'oily' });
 check('use: sunscreen first, short titles', /Sunscreen every morning/.test(ua.use[0]) && ua.use.every(x => x.length < 60), ua.use.join(' | '));
-check('avoid: oils, picking, scrubs, fragrance, sun', ['Heavy oils', 'Picking', 'Harsh scrubs', 'Fragrance', 'Sun without'].every(w => ua.avoid.some(a => a.startsWith(w))), ua.avoid.join(' | '));
+check('avoid: oils, picking, scrubs, fragrance', ['Heavy oils', 'Picking', 'Harsh scrubs', 'Fragrance'].every(w => ua.avoid.some(a => a.startsWith(w))), ua.avoid.join(' | '));
 check('pregnant: retinoids on the avoid list', Z.useAvoid(recommend({ pregnant: true }), null, { pregnant: true }).avoid.some(a => /Retinoids/.test(a)));
 
 /* ---------- Bloods screen ---------- */

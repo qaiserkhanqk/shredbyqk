@@ -42,7 +42,11 @@ for (const f of ['live-skeleton-native.js', 'live-skeleton-replay.js', 'live-ske
 const users = readdirSync(JS).filter(f => f.endsWith('.js') && !/^live-skeleton/.test(f) && /live-skeleton(-gl|-ui|-replay)?\.js/.test(readFileSync(join(JS, f), 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/\/\/ .*$/gm, '')));
 // 30 Dec 2026 (QK: "Skeleton should be added everywhere, live or uploaded"): the uploaded clip's player may load it too. It is a
 // drawing file like the others: it may import only drawing code, and only the camera screen may open it.
-check('only the camera screen and the uploaded clip load the live skeleton', users.join() === 'app.js,test-replay.js', users.join());
+// 31 Dec 2026: and the standing part of One Scan, which is a camera screen of its own. It loads it when the camera opens.
+check('only the camera screens and the uploaded clip load the live skeleton', users.join() === 'app.js,onescan-ui.js,test-replay.js', users.join());
+check('One Scan loads it only when the camera opens', !/^import[^\n]*live-skeleton(-gl|-ui|-replay)?\.js/m.test(readFileSync(join(JS, 'onescan-ui.js'), 'utf8')));
+check('the blue body lines import only the colours', [...closure(join(JS, 'bodymesh.js'))].every(x => x === join(JS, 'theme.js')));
+for (const f of [...MEASURE, join(JS, 'onescan.js'), join(JS, 'cam-setup.js')]) check(`${f.slice(JS.length + 1)} never imports the blue body lines`, !closure(f).has(join(JS, 'bodymesh.js')));
 const clip = [...closure(join(JS, 'test-replay.js'))].filter(x => !VISUAL.includes(x) && x !== join(JS, 'move-contract.js'));
 check('the uploaded clip imports only drawing code and the shared contract', !clip.length, clip.join(', '));
 const openers = readdirSync(JS).filter(f => f.endsWith('.js') && /['"]\.\/test-replay\.js['"]/.test(readFileSync(join(JS, f), 'utf8')));

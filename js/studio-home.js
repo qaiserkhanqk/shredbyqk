@@ -81,10 +81,10 @@ function home() {
   // 27 Dec 2026 (QK: "way too crowded"): how you feel is answered here, in one tap. A hold, a pain question, a workout in
   // progress or rehab comes first, and then the question waits in the check-in card below, as before.
   const ask = act.tier === 'next' && !['hold', 'pain-check', 'continue'].includes(kind) && !!safe(() => A.feelOpen(), false);
-  const offer = $('#readyOffer'), offerOn = act.tier === 'next' && !!offer && !offer.hidden, isAsk = ask && $('#tcBtn') && !$('#tcBtn').hidden && $('#tcBtn').textContent.trim() === 'Answer';
+  const offer = $('#readyOffer'), offerOn = kind !== 'hold' && act.tier === 'next' && !!offer && !offer.hidden, isAsk = ask && $('#tcBtn') && !$('#tcBtn').hidden && $('#tcBtn').textContent.trim() === 'Answer';
   const page = $('#today'); page.toggleAttribute('data-feel-top', ask); page.toggleAttribute('data-offer-top', offerOn);
   // The eyebrow goes when the line or the button already says it.
-  const said = `${act.title} ${act.label}`.toLowerCase(), brow = act.tier !== 'next' || !(said.includes(String(act.eyebrow).toLowerCase()) || /^(today|rest day|this morning)$/i.test(act.eyebrow)) ? act.eyebrow : '';
+  const said = `${act.title} ${act.label}`.toLowerCase(), brow = act.tier !== 'next' || !(said.includes(String(act.eyebrow).toLowerCase()) || kind !== 'hold' && /^(today|rest day|this morning)$/i.test(act.eyebrow)) ? act.eyebrow : '';
   const change = $('#tcChange'), changeOn = change && (shown(change) || (act.tier === 'next' && change.textContent));
   const twin = $('#twinHome'), kept = !!twin && el.contains(twin); if (kept) el.after(twin); // the twin stands under the name (js/app.js paintTwinHome); redrawing this block must not throw it away
   el.innerHTML = `

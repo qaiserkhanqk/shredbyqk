@@ -47,7 +47,7 @@ notice and one Undo however many findings a photo or film has. Every line is [J]
 | Check | What counts | Findings → exercises (first that suits the person) | Dose | Re-check |
 |---|---|---|---|---|
 | Landing test | a clear film with 2+ landings in the last 28 days; knee in > 10° or sides > 5° apart | knee in → Banded Lateral Walk, Side-lying Hip Abduction, Step-down; side gap → Single-leg Balance, Step-down. No jumping drill is ever added by itself | 2 a session, 2 days a week | 4 wk |
-| Walking film | last 28 days; clear enough for joint angles. Uneven steps also needs a film fast enough to time steps | hip drop, knee drifting in, narrow steps, leg not travelling behind, uneven steps, stiff knee, leaning forward | 2 a session, 3 days a week | 4 wk |
+| Walking film (**off since 1 Jan 2027**, QK: results only; `WALK_ADDS` in js/weaklinks.js) | last 28 days; clear enough for joint angles. Uneven steps also needs a film fast enough to time steps | hip drop, knee drifting in, narrow steps, leg not travelling behind, uneven steps, stiff knee, leaning forward | 2 a session, 3 days a week | 4 wk |
 | Posture photo | newest photo of each view, last 28 days | the exercises the posture check already shows for each finding | 2 a session, 3 days a week | 4 wk |
 
 - One exercise from each finding first. Each finding stands down on its own for a sore area or a running rehab plan.

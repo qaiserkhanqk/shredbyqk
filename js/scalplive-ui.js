@@ -10,6 +10,7 @@ import { showLayer, WHERE } from './skinlayers.js';
 
 const $ = q => document.querySelector(q), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const W = 600, H = 800, AW = 240, AH = 320, BLUE = '#46CDFF';
+let steps = SL.STEPS; // One Scan asks for fewer stops (x.stops)
 let run = null, session = null, stopper = null, result = null, X = null, block = null; // X: { setup, tr, before, onResult, persist }
 
 /* ---------- Voice, buzz and tone: the phone may be out of sight ---------- */
@@ -28,7 +29,7 @@ export const scalpResult = () => result;
 
 /** Opens the camera. x: see X above. Resolves once it is running (or has said why not). */
 export async function startScalpLive(x) {
-  stopScalpLive(); dropResult(); X = x;
+  stopScalpLive(); dropResult(); X = x; steps = x.stops ? SL.STEPS.filter(s => x.stops.includes(s.view)) : SL.STEPS;
   $('#slCam').hidden = false; document.body.classList.add('sc-live'); $('#slAsk').hidden = true; show('Starting camera…'); drawDots();
   try { audio ||= new (globalThis.AudioContext || globalThis.webkitAudioContext)(); audio.resume?.(); } catch { audio = null; }
   session ||= P.cameraSession({ onEnded: () => close('Camera access ended. Nothing was saved.') });
@@ -49,16 +50,16 @@ function askTone() {
 }
 function begin() { if (!run) return; $('#slAsk').hidden = true; run.timer = setInterval(tick, 330); step(0); }
 function step(i) {
-  const s = SL.STEPS[i]; if (!s) return finish();
+  const s = steps[i]; if (!s) return finish();
   Object.assign(run, { i, ready: 0, prev: null, live: null, said: null, stepAt: performance.now() }); drawDots();
   const t = X.setup.who === 'helper' ? s.helper : s.alone; show(t); speak(t);
 }
-function drawDots() { const el = $('#slDots'); if (el) el.innerHTML = SL.STEPS.map((s, i) => `<span class="${run && run.shots.some(x => x.view === s.view) ? 'done' : run && i === run.i ? 'now' : ''}">${esc(s.name)}</span>`).join(''); }
+function drawDots() { const el = $('#slDots'); if (el) el.innerHTML = steps.map((s, i) => `<span class="${run && run.shots.some(x => x.view === s.view) ? 'done' : run && i === run.i ? 'now' : ''}">${esc(s.name)}</span>`).join(''); }
 
 async function tick() {
   const a = run, v = $('#slVideo'); if (!a || a.busy || !v?.videoWidth) return; a.busy = true;
   try {
-    const s = SL.STEPS[a.i], tone = X.setup.tone, c = crop(v, v.videoWidth, v.videoHeight, AW, AH), d = pixels(c); P.wipeVisuals({ canvases: [c] });
+    const s = steps[a.i], tone = X.setup.tone, c = crop(v, v.videoWidth, v.videoHeight, AW, AH), d = pixels(c); P.wipeVisuals({ canvases: [c] });
     const q = SL.judge(d, AW, AH, s.view, tone), here = SL.headHere(d, AW, AH, s.view, tone), th = SC.thumb(d, AW, AH), move = SC.motion(th, a.prev); a.prev = th;
     const m = here && q.ok ? SL.scalpMask(d, AW, AH, s.view, tone) : null; a.live = m && !m.why ? m : null;
     const now = performance.now(), k = SL.cue({ q, here, move }); if (now - a.stepAt < s.wait) return; // time to get into place
@@ -86,7 +87,7 @@ async function take(a, s, v, tone) {
 }
 function finish() {
   const shots = run.shots; run.shots = []; stopCam();
-  if (!shots.length) return X.onResult(null);
+  if (!shots.length) return X.onResult(null, 'No clear picture this time. Try more light, or ask someone to help.');
   speak('All done.'); buzz([60, 60, 60]); result = { shots, at: Date.now(), view: (shots.find(s => s.mask) || shots[0]).view, outline: true }; X.onResult(result);
 }
 function close(why) { stopCam(); const cb = X?.onResult; cb?.(null, why); }

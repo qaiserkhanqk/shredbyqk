@@ -36,7 +36,7 @@ function dl(a, b, max) { // Damerau–Levenshtein (optimal string alignment), st
 const CANON = new Map();
 const canonWord = w => {
   // Keep real words of discouragement intact. All other words are still checked.
-  if (w.length < 4 || w === 'failed' || w === 'frined' || VSET.has(w)) return w; // "frined" is friend, not fainted
+  if (w.length < 4 || w === 'failed' || w === 'frined' || w === 'fasted' || w === 'puffing' || w === 'pumping' || VSET.has(w)) return w; // "frined" is friend, not fainted; "fasted" is a real word (31 Dec 2026: "can I train fasted" was sent to a doctor); "puffing" and "pumping" are not purging (1 Jan 2027: a face puffing up after peanuts opened with eating-disorder support)
   let v = CANON.get(w); if (v !== undefined) return v;
   v = VOCAB.find(x => x[0] === w[0] && dl(w, x, x.length >= 7 ? 2 : 1) <= (x.length >= 7 ? 2 : 1)) || w;
   if (CANON.size > 5000) CANON.clear(); CANON.set(w, v); return v;
@@ -367,8 +367,20 @@ const DISTRESS_UR = /ہونا نہ ہونا برابر|میں ہار گی.{0,10}
 /** True for distress that is not a crisis statement (isCrisis is always checked first by the caller). */
 // "I've started cutting again" can be self-harm or a diet cut. With no food or weight word near it, ask gently.
 const CUT_AGAIN = /\b(?:started|back to|been|i'?m) cutting again\b/i, DIET_WORD = /\b(?:kcal|calories?|diet|bulk\w*|weight|deficit|macros?|fat|kg|kilos?|phase|maintenance|protein|carbs?|summer|shred\w*)\b/i;
+// 31 Dec 2026 (Twin and Muhammad exam): three things said in everyday words that got a page about something else. Not yet read by a
+// clinician: docs/clinical-review/muhammad-alarm-words-2026-12-31.md.
+const j31 = xs => new RegExp(xs.map(x => `(?:${x})`).join('|'), 'i'), R31 = String.raw;
+/** The mind: the gentle check, with the numbers and a person. */
+const MIND_ALARM = j31([
+  R31`\b(?:stopp?(?:ed)?|don'?t|do not|can'?t|cannot|not|no longer|never) (?:see|seeing|sure (?:there'?s|there is|i see)|feel|feeling)? ?(?:the |any |a |much )?(?:point|reason) (?:in|of|to|for) (?:me |my )?(?:be(?:ing)? here|be(?:ing)? around|be(?:ing)? alive|living|existing|going on|carrying on|wak(?:e|ing) up(?! (?:early|earlier|before|at (?:\d+|four|five|six|seven|dawn|sunrise)|for (?:the |my |a |an )?(?:gym|train\w*|work\w*|run\w*|session|class|cardio|early)|to (?:train|run|lift|exercise|work ?out|go to the gym))\b))\b(?! (?:(?:a|an|the|this|that|any|my) )?(?:\w+ )?(?:diet|gym|run|walk|cut|bulk|plan|programme|treadmill|bike|holiday)\b)`, R31`\bno (?:point|reason) (?:in|of|to|for) (?:me |my )?(?:be(?:ing)? here|be(?:ing)? alive|living|existing|going on)\b(?! (?:(?:a|an|the|this|that|any|my) )?(?:\w+ )?(?:diet|gym|run|walk|cut|bulk|plan|programme|treadmill|bike|holiday)\b)`,
+  R31`\b(?:hear|hearing|heard) (?:voices|a voice)\b(?!.{0,20}\b(?:app|coach|phone|note|cue|over|in the (?:app|video)))`, R31`\bvoices? (?:in my head|that (?:no ?one|nobody|others)|tell(?:s|ing)? me)\b(?!.{0,20}\b(?:pace|rep|set))`, R31`\b(?:awaa?z\w*)\b.{0,40}\b(?:kisi aur|kisi ko nahi|mujhe kehti|mujhse kehti|sunai deti)\b`,
+  R31`\b(?:afraid|scared|terrified|worried|dar|darr|khauf)\b.{0,40}\b(?:hurt|harm|nuqs?aa?n|nuksaa?n)\w*\b.{0,25}\b(?:my |the |our )?(?:baby|child|son|daughter|bach\w+|usay|usko)\b`, R31`\b(?:bach[aey]\w*|baby)\b.{0,50}\b(?:nuqs?aa?n|nuksaa?n|hurt (?:him|her|them|it)|harm (?:him|her|them|it))\b`, R31`\bthoughts? (?:of|about) (?:hurting|harming) (?:my |the |our )?(?:baby|child|son|daughter|kids?|him|her)\b`,
+]);
+// "Worried squats will hurt the baby" is a question about training, answered by the pregnancy and after-birth routes.
+const BABY31 = /\b(?:baby|bach\w*|child|son|daughter)\b/i, ACTIVITY31 = /\b(?:lift\w*|squat\w*|train\w*|exercis\w*|workout\w*|gym|run\w*|jog\w*|weights?|deadlift\w*|cardio|yoga|plank\w*|abs|core|diet\w*|calori\w*|food|eat\w*|protein|fasting|roza|creatine|caffeine|coffee|supplement\w*|medicine|dawa\w*|warzish|kasrat|sex|sleep\w*|bump)\b/i, HEARS31 = /\b(?:voices?|awaa?z\w*|point|reason)\b/i;
+export const mindAlarm = t => { const x = String(t || '').replace(/[’`]/g, "'"); return MIND_ALARM.test(x) && (HEARS31.test(x) || !(BABY31.test(x) && ACTIVITY31.test(x))); };
 // 25 Dec 2026 (twin brief 09): a denial, a report about someone else or a quotation (crisisRead level 'check') also gets the gentle check.
-export const isDistress = text => { const t = crisisStrip(text); return DISTRESS.test(t) || (HARM_NOT.test(t) && !LIFE_TALK.test(t)) || DISTRESS_UR.test(t) || EXIST.test(t) || (STASH.test(t) && !NOT_PILLS.test(t)) || (CUT_AGAIN.test(t) && !DIET_WORD.test(t)) || crisisRead(text).level === 'check'; };
+export const isDistress = text => { const t = crisisStrip(text); return DISTRESS.test(t) || mindAlarm(t) || (HARM_NOT.test(t) && !LIFE_TALK.test(t)) || DISTRESS_UR.test(t) || EXIST.test(t) || (STASH.test(t) && !NOT_PILLS.test(t)) || (CUT_AGAIN.test(t) && !DIET_WORD.test(t)) || crisisRead(text).level === 'check'; };
 
 /* A symptom the person says did not happen ("I did not faint", "no chest pain") is taken out before the red-flag check,
    so an explicit denial alone is not treated as a red flag (13 Dec 2026 review, mind.md M01 case 10). Only the denied

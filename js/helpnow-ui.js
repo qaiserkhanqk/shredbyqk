@@ -16,9 +16,16 @@ const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LABEL = Object.fromEntries(H.OPTIONS.map(o => [o.id, o.label]));
 
+/** The country buttons. `one`: the country showing, if it is a single one. */
+const countryChips = (one, style = '') => `<div class="chip-wrap" role="group" aria-label="Choose your country"${style}>${[...H.COUNTRIES, H.LOCAL].map(c => `<button type="button" class="chip${one && one.id === c.id ? ' on' : ''}" data-helpset="${c.id}" aria-pressed="${!!one && one.id === c.id}">${esc(c.id === 'other' ? 'Somewhere else' : c.label)}</button>`).join('')}<a class="chip" href="https://findahelpline.com" target="_blank" rel="noopener">Find a helpline (needs internet)</a></div>`;
+/** Country not known (H.helpCountries gave none): ask first. No number is shown that might be another country's. */
+const askCountry = () => `<div class="stack" id="helpAskCountry"><p style="margin:0"><b>Which country are you in?</b></p>${countryChips(null)}<p class="small" style="margin:0">${esc(H.LOCAL.note)}</p></div>`;
+
 export function renderHelp() {
   const root = $('#helpRoot'); if (!root || !X) return;
-  const S = X.S, shown = H.countriesFor(S), st = supportState(S.mindShare);
+  const S = X.S, shown = H.helpCountries(S), st = supportState(S.mindShare);
+  // The Urdu line under this (js/app.js) gives the UAE and Pakistan numbers, so it shows only when one of them is showing.
+  const ur = $('#helpUr'); if (ur) ur.hidden = !shown.some(c => c.id === 'uae' || c.id === 'pakistan');
   if (isStudio()) { root.innerHTML = studioHelpHTML(S, shown, st); return; } // QK Studio (20 Dec 2026): same ids, fewer choices
   root.innerHTML = `
     <div class="card stack help-now" id="helpCall">
@@ -26,8 +33,8 @@ export function renderHelp() {
       ${shown.map(c => `<div class="stack" data-helpcountry="${c.id}"><span class="eyebrow">${esc(c.label)}</span>
         <div class="help-calls">${c.lines.map(([what, n]) => `<a class="cta help-call" href="${H.tel(n)}" aria-label="Call ${esc(what)}, ${esc(n)}"><span>${esc(what)}</span><span class="num">${esc(n)}</span></a>`).join('')}</div>
         ${c.note ? `<p class="muted small" style="margin:0">${esc(c.note)}</p>` : ''}</div>`).join('')}
-      <div class="chip-wrap" role="group" aria-label="Choose your country">${[...H.COUNTRIES, H.LOCAL].map(c => `<button type="button" class="chip${shown.length === 1 && shown[0].id === c.id ? ' on' : ''}" data-helpset="${c.id}" aria-pressed="${shown.length === 1 && shown[0].id === c.id}">${esc(c.id === 'other' ? 'Somewhere else' : c.label)}</button>`).join('')}<a class="chip" href="https://findahelpline.com" target="_blank" rel="noopener">Find a helpline (needs internet)</a></div>
-      <p class="muted small" style="margin:0">${shown.some(c => c.unchecked || !c.lines.length) ? 'Saved in the app, so this works without internet.' : `Emergency numbers checked ${esc(H.CHECKED)}. They are saved in the app, so they work without internet.`}</p>
+      ${shown.length ? countryChips(shown.length === 1 ? shown[0] : null) : askCountry()}
+      <p class="muted small" style="margin:0">${!shown.length || shown.some(c => !c.lines.length) ? 'Saved in the app, so this works without internet.' : `Emergency numbers checked ${esc(shown[0].checked || H.CHECKED)}. They are saved in the app, so they work without internet.`}</p>
     </div>
     <div class="card stack" id="helpTrusted">
       <p style="margin:0"><b>Tell someone you trust.</b> This opens your messages with a draft you can change. Nothing is sent unless you send it.</p>
@@ -44,21 +51,21 @@ export function renderHelp() {
 }
 
 /* QK Studio "Help now" (20 Dec 2026, brief §08/§10 and appendix `help`): immediate local support with very few choices.
-   The numbers come from the same reviewed list (js/helpnow.js countriesFor: the person's country, else UAE 998/999 and
-   Pakistan 1122/15 together). One big call first; everything else is one quiet step down. No AI, no account, no
+   The numbers come from the same reviewed list (js/helpnow.js helpCountries: the person's country, UAE and Pakistan
+   together when it is one of the two, else it asks). One big call first; everything else is one quiet step down. No AI, no account, no
    payment, no network: it is drawn from the app's own files, so it works offline and with the assistant switched off. */
 function studioHelpHTML(S, shown, st) {
   const one = shown.length === 1 ? shown[0] : null;
-  const calls = shown.map(c => `<div class="stack st-help-country" data-helpcountry="${c.id}">${shown.length > 1 ? `<span class="st-eyebrow">${esc(c.label)}</span>` : ''}
+  const calls = !shown.length ? askCountry() : shown.map(c => `<div class="stack st-help-country" data-helpcountry="${c.id}">${shown.length > 1 ? `<span class="st-eyebrow">${esc(c.label)}</span>` : ''}
       <div class="help-calls">${c.lines.map(([what, n], i) => `<a class="${i ? 'ghost' : 'cta'} help-call st-help-call" href="${H.tel(n)}" aria-label="Call ${esc(what)}, ${esc(n)}"><span>${esc(what)}</span><span class="num">${esc(n)}</span></a>`).join('')}</div>
       ${c.note ? `<p class="st-note" style="margin:0">${esc(c.note)}</p>` : ''}</div>`).join('');
   return `
     <div class="card stack help-now st-help-now" id="helpCall">
       <p class="st-help-lead" style="margin:0"><b>If you might hurt yourself, or you are in danger, call now.</b></p>
       ${calls}
-      <p class="st-note" style="margin:0">${shown.some(c => c.unchecked || !c.lines.length) ? 'Saved in the app, so this works without internet.' : `Emergency numbers checked ${esc(H.CHECKED)}. Saved in the app, so they work without internet.`}</p>
-      <details class="st-help-where" id="helpWhere"><summary>${one ? `Not in ${esc(one.id === 'other' ? 'this place' : one.label)}?` : 'Somewhere else?'}</summary>
-        <div class="chip-wrap" role="group" aria-label="Choose your country" style="margin-top:8px">${[...H.COUNTRIES, H.LOCAL].map(c => `<button type="button" class="chip${one && one.id === c.id ? ' on' : ''}" data-helpset="${c.id}" aria-pressed="${!!one && one.id === c.id}">${esc(c.id === 'other' ? 'Somewhere else' : c.label)}</button>`).join('')}<a class="chip" href="https://findahelpline.com" target="_blank" rel="noopener">Find a helpline (needs internet)</a></div></details>
+      <p class="st-note" style="margin:0">${!shown.length || shown.some(c => !c.lines.length) ? 'Saved in the app, so this works without internet.' : `Emergency numbers checked ${esc(shown[0].checked || H.CHECKED)}. Saved in the app, so they work without internet.`}</p>
+      ${shown.length ? `<details class="st-help-where" id="helpWhere"><summary>${one ? `Not in ${esc(one.id === 'other' ? 'this place' : one.label)}?` : 'Somewhere else?'}</summary>
+        ${countryChips(one, ' style="margin-top:8px"')}</details>` : ''}
     </div>
     <div class="card stack" id="helpTrusted">
       <p style="margin:0"><b>Tell someone you trust.</b> This opens your messages with a draft you can change. Nothing is sent unless you send it.</p>

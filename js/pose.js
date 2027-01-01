@@ -38,12 +38,13 @@ async function create(mode, model, masks = false) {
   catch { return await PoseLandmarker.createFromOptions(fileset, opts('CPU')); }
 }
 
-/** @param {'lite'|'full'|'heavy'} [model] defaults to the device-appropriate live model */
-export function getVideoLandmarker(model = preferredLiveModel()) {
+/** @param {'lite'|'full'|'heavy'} [model] defaults to the device-appropriate live model
+ *  @param masks also return the person's outline (One Scan draws its lines inside it). A tracker of its own: close it with closeLandmarker. */
+export function getVideoLandmarker(model = preferredLiveModel(), { masks = false } = {}) {
   // Browser tests only (tests/video-upload.cjs): a stand-in pose model set on the page before the test runs.
   if (globalThis.__qkFakePose) return Promise.resolve(globalThis.__qkFakePose);
-  const key = 'VIDEO:' + model;
-  return (cache[key] ||= create('VIDEO', model).catch(e => { delete cache[key]; throw e; }));
+  const key = 'VIDEO:' + model + (masks ? ':mask' : '');
+  return (cache[key] ||= create('VIDEO', model, masks).then(lm => { if (masks) keyOf.set(lm, key); return lm; }).catch(e => { delete cache[key]; throw e; }));
 }
 /** A tracker that has failed stays failed: every later frame throws "Graph has errors" (seen 31 Dec 2026, after one empty
  *  picture; each video after it said nobody was there until the app was restarted). Forget it, so the next one is made new. */
@@ -53,6 +54,10 @@ export function getImageLandmarker(model = 'heavy', { masks = false } = {}) {
   const key = 'IMAGE:' + model + (masks ? ':mask' : '');
   return (cache[key] ||= create('IMAGE', model, masks).catch(e => { delete cache[key]; throw e; }));
 }
+/** Forget a tracker and free its memory, for one only a single screen uses. Forgotten at once: a new start in the same moment
+ *  must not be handed the one being closed. */
+const keyOf = new WeakMap();
+export function closeLandmarker(lm) { const k = lm && keyOf.get(lm); if (!k) return; delete cache[k]; keyOf.delete(lm); try { lm.close(); } catch { /* already gone */ } }
 export const liveModelName = () => preferredLiveModel();
 
 export function drawPose(ctx, px, opts = {}) {

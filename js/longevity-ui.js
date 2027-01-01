@@ -15,6 +15,7 @@ import { migrateAtStart, currentFit } from './lg-history.js';
 import { lgModel } from './lg-model.js';
 import { ownCycleData } from './cycle/visibility.js'; import { readFlags } from './cycle/flags.js'; // 28 Dec 2026: her own Cycle stays in view
 import { leadAction, withPrivateFit } from './lg-lead.js'; // 26 Dec 2026: one leading action for the whole page
+import { allowed as oneScanAllowed } from './onescan.js'; import { readProtoFlags } from './proto-flags.js'; // 31 Dec 2026: the "Full scan" button
 import { status as physStatus, physOn } from './lg-physical.js';
 import { lgOn, extraTiles, renderLgFour, openView, viewOpen, callsHTML, hiddenHTML, showResult, homeRings, tabTapped } from './lg-ui.js'; // QK Longevity preview: four results (21 Dec 2026, default off) // Gut health row (18 Dec 2026)
 
@@ -92,6 +93,7 @@ const TILE = { // record id (js/lghome.js) or our own → short name, picture
   six: ['Six months', '<path d="M4 20V5M4 6h11l-2 3 2 3H4M8 20h12"/>'], // 27 Dec 2026: the six-month plan (js/lg-six.js)
 };
 const ORDER = Object.keys(TILE);
+const oneScanOn = S => { try { return oneScanAllowed(S, readProtoFlags().oneScan); } catch { return false; } };
 const tracks = () => { try { return !!readFlags().cycleTracking; } catch { return false; } };
 const MAIN = ['bloods', 'sleep', 'skin', 'hair', 'gut', 'braincheck', 'fit', 'met', 'phys'];
 let moreOpen = false; globalThis.document?.addEventListener('toggle', e => { if (e.target.id === 'lgMore' && e.target.isConnected) moreOpen = e.target.open; }, true);
@@ -128,12 +130,12 @@ export function renderLongevity() {
   const hid = four ? hiddenHTML(S) : '';
   // 27 Dec 2026 (QK: "way too crowded"): nine main checks in view, the rest behind "More checks". A check worth a look always stays in view.
   const all = assessments(S, tiles, four), mine = r => r.id === 'cycle' && ownCycleData(S, tracks()), /* 28 Dec 2026: whoever tracks finds Cycle at once, not behind a fold */ main = all.filter(r => MAIN.includes(r.id) || r.look || mine(r)), rest = all.filter(r => !main.includes(r));
-  $('#lgBio').innerHTML = `<div id="lgAlerts">${alertsHTML(S, { where: 'longevity' })}</div>${first ? next : ''}<div id="lgAssess" class="lg-assess" role="group" aria-label="Assessments">${main.map(assessHTML).join('')}</div>${first ? '' : next}
+  $('#lgBio').innerHTML = `<div id="lgAlerts">${alertsHTML(S, { where: 'longevity' })}</div>${first ? next : ''}<div id="lgAssess" class="lg-assess" role="group" aria-label="Assessments">${main.map(assessHTML).join('')}</div>${oneScanOn(S) ? '<button type="button" class="ghost full" data-go="onescan" id="lgOneScan">Full scan</button>' : ''}${first ? '' : next}
     ${rest.length ? `<details class="card fold-more" id="lgMore"${moreOpen || openAllLg() ? ' open' : ''}><summary><span>More checks</span></summary><div class="lg-assess" role="group" aria-label="More checks">${rest.map(assessHTML).join('')}</div></details>` : ''}
     ${hid ? `<div id="lgHidden">${hid}</div>` : ''}<p class="muted small" id="lgNote" style="margin:0">Estimates, not a diagnosis.</p>`;
   if (four) {
     const host = document.createElement('div'); host.id = 'lgFourHost';
     $('#lgAlerts').after(host);
-    renderLgFour(host, { S, save: () => X.persist?.(), now: Date.now(), tz: S.profile?.tz, lead: m => leadOf(S, m), go: id => X.go?.(id), onDraw: redrawNext, camera: X.camera });
+    renderLgFour(host, { S, save: () => X.persist?.(), now: Date.now(), tz: S.profile?.tz, lead: m => leadOf(S, m), go: id => X.go?.(id), onDraw: redrawNext, camera: X.camera, gate: X.gate });
   }
 }

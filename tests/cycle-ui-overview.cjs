@@ -10,7 +10,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
 const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 (async () => {
-  const b = await launch(), errs = [], offsite = [];
+  const b = await launch(), errs = [], offsite = []; require('./lib/midmonth.cjs').midMonth(b); // 1 Jan 2027: 'this month' is empty on the 1st
   const serve = r => {
     let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html'; const f = path.join(ROOT, p);
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' });

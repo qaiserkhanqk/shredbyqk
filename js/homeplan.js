@@ -57,10 +57,10 @@ export function secondaryShown(visible = [], keep = 1) {
 // 19 Dec 2026 (journey brief check 05): the reason now reads the same facts as the choice (eyebrow, hour, meals logged),
 // so a calm focus is never explained as "It is late" in the afternoon, and food after a logged meal never says
 // "Nothing is logged yet today". Without those facts the old wording is kept.
-export function reasonFor(act, kind = '', { optional = false, sub = '', eyebrow = '', hour, mealsToday } = {}) {
+export function reasonFor(act, kind = '', { optional = false, sub = '', eyebrow = '', recover = false, hour, mealsToday } = {}) {
   const k = String(kind || '');
   if (act === 'calm' && k === 'calm') {
-    if (eyebrow === 'Recovery day') return 'Your check-in says recover today.';
+    if (recover) return 'Your check-in says recover today.';
     const night = Number.isFinite(hour) && (hour >= 21 || hour < 4);
     if (eyebrow === 'Done for today') return Number.isFinite(hour) && !night ? 'Today\'s session is done. Time to wind down.' /* 23 Dec 2026: was an uncited claim ("helps recovery"), audit section 5 */ : 'It is late, and sleep comes next.';
     if (night) return 'It is late, and sleep comes next.'; // the card chose calm for the hour (js/todaycard.js)

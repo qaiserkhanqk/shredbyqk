@@ -123,7 +123,7 @@ export function recommendToday({ check, history = [], sessions = [], jumpStatus 
   if (jumpStatus === 'fatigued') { bump('adjust'); reasons.push('Your jump height is well below your usual: a sign of fatigue.'); }
   if (rehabLight === 'red') { bump('adjust'); reasons.push('Your rehab pain went over its limit last time: today is lighter.'); }
   // A part-answered check-in with nothing else pointing either way gives no verdict: not "Train as planned", not "all good".
-  const title = incomplete && level === 'go' ? 'Check-in part answered' : level === 'go' ? 'Train as planned' : level === 'adjust' ? 'Train, but lighter: cut volume by about a third' : 'Recovery day: walk, mobility, easy cardio';
+  const title = incomplete && level === 'go' ? 'Check-in part answered' : level === 'go' ? 'Train as planned' : level === 'adjust' ? 'Train, but lighter: cut volume by about a third' : 'Rest day: walk, mobility, easy cardio';
   if (incomplete) reasons.push('Answer all four questions for a readiness score. The ones you left are not counted as anything.');
   if (!reasons.length) reasons.push(check ? 'Sleep, soreness, stress and load all look good.' : 'Do your morning check-in for a personalised recommendation.');
   return { level, title, reasons, spike: sp, incomplete };

@@ -50,6 +50,7 @@
 //    depend on how light or dark the skin is (see lightCheck).
 // ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
+import { scoreOf } from './skinheld.js';
 export const SCALE_PX = 160, MIN_PIXELS = 150;
 
 export const SIGNS = Object.freeze([
@@ -438,7 +439,7 @@ export function scoreZones(im, zoneOf, ids, maps = null) {
     if (maps) for (const k of LAYER_SIGNS) if (sc[k] == null) for (const i of px) maps[k][i] = 0; // not read = not lit
     // A dark spot is colour, not roughness: it is not lit a second time as texture.
     if (maps) for (const i of px) if (maps.spots[i]) for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) { const q = i + y * w + x; if (q >= 0 && q < w * h) maps.texture[q] = 0; }
-    out[id] = { pixels: px.length, scores: sc, counts, medL: zL, grain: Number.isFinite(grain) ? +grain.toFixed(3) : null, ...(unread.length ? { unread } : {}), ...(gl !== 'ok' && gl !== 'grainy' ? { noRead: true } : {}) };
+    out[id] = { pixels: px.length, scores: sc, counts, medL: zL, grain: Number.isFinite(grain) ? +grain.toFixed(3) : null, ...(unread.length ? { unread } : {}), ...(dim.some(k => k in sc) ? { dim: dim.filter(k => k in sc) } : {}), ...(gl !== 'ok' && gl !== 'grainy' ? { noRead: true } : {}) };
   });
   return out;
 }
@@ -482,7 +483,7 @@ export function analyseFace(img, lm, { maps = false } = {}) {
 export function faceScores(zones) {
   const o = {};
   const un = unreadSigns(zones);
-  for (const s of SIGNS) { const v = Object.values(zones || {}).map(z => z.scores?.[s.id]).filter(x => x != null); o[s.id] = v.length && !un.includes(s.id) ? Math.max(...v) : null; }
+  for (const s of SIGNS) { const v = Object.values(zones || {}).map(z => scoreOf(z, s.id)).filter(x => x != null); o[s.id] = v.length && !un.includes(s.id) ? Math.max(...v) : null; }
   return o;
 }
 /** Total counted blobs over the face for counted signs (pores, breakouts). */
@@ -492,8 +493,8 @@ export function faceCounts(zones) {
 }
 /** What a phone photo can and can't show (said in the report, every time). */
 export const CAN_SEE = Object.freeze({
-  can: ['Shine and bright patches on the surface', 'Colour differences you can see: redness, uneven tone, darker patches', 'Fine surface detail such as pores and lines, at the camera\'s resolution', 'Small dark dots and small red spots you could see in a mirror'],
-  cant: ['Anything under the surface. Clinic skin analysers use UV and polarised light to show sun damage, deeper pigment and bacteria; a phone camera has neither', 'Hydration, oil level, skin age, or how healthy your skin is', 'What a spot or patch is. Only a doctor who examines your skin can say that', 'Make-up, filters, beauty mode and different light all change the numbers'],
+  can: ['Shine and bright patches on the surface', 'Redness you can see', 'Fine surface detail such as pores and lines, at the camera\'s resolution', 'Small dark dots and small red spots you could see in a mirror'],
+  cant: ['Anything under the surface. Clinic skin analysers use UV and polarised light to show sun damage, deeper pigment and bacteria; a phone camera has neither', 'Hydration, oil level, skin age, or how healthy your skin is', 'Dark spots or uneven tone: a phone picture could not tell these apart well enough, so no result is given', 'What a spot or patch is. Only a doctor who examines your skin can say that', 'Make-up, filters, beauty mode and different light all change the numbers'],
   tips: ['Use the back camera if you can (it has more detail): flash off, someone else holds the phone or prop it up and use the timer', 'Face a window in daylight, no direct sun, no lamp to one side', 'Clean face, no make-up, hair off your forehead, glasses off', 'Same spot and time of day each time, so checks compare fairly'],
 });
 /** The 2–3 most noticeable visible signs, with where they show most. */

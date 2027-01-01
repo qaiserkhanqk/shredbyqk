@@ -466,6 +466,9 @@ export function scalpPlan(latest = null, profile = {}, { region = null, minor = 
   // The person's own ticks shape the Hair-page profile the hair plan already understands.
   const p = { ...profile, concerns: [...new Set([].concat(profile.concerns || [], r.flakes ? ['flaking'] : [], r.tight ? ['dryness'] : []))] };
   if (r.oil && !p.scalp) p.scalp = 'oily';
+  // 31 Dec 2026: what was ticked at the scan counts like the Hair page's answer. A sore scalp goes to a doctor, not to a shampoo or massage.
+  p.other = [...new Set([].concat(p.other || [], flags).filter(x => x !== 'none' || !flags.length))];
+  const sore = p.other.includes('scalpSore');
   const cards = H.plan(p, { region, minor, lowFood });
   const isFood = c => ['ironFood', 'vitD', 'eatEnough', 'supplements', 'biotin'].includes(c.id);
   const isHabit = c => ['sun', 'trigger', 'water', 'tight', 'heat'].includes(c.id);
@@ -482,7 +485,7 @@ export function scalpPlan(latest = null, profile = {}, { region = null, minor = 
   // nothing is said about it settling (23 Dec 2026, journey 10).
   if (losing && ['stress', 'illness', 'birth', 'weightLoss', 'medicine'].some(k => [].concat(p.recent || []).includes(k))) habits.push(pc('stress', 'Shedding a few months after a big change', 'In general, extra shedding can start about 3 months after a stressful time, an illness, giving birth, quick weight loss or a change of medicine. For many people it eases over several months. This page cannot tell why your hair is shedding. If it goes on, or it worries you, see a doctor.', 'moderate', PLAN_SRC.te, 'You ticked a recent big change. Hair roots can move into a resting phase together after a shock, then fall a few months later.'));
   const moves = [];
-  if (!minor) moves.push(pc('massage', 'Scalp massage, 4 minutes a day', 'Fingertips flat on the scalp, press and move the skin in small circles without rubbing the hair: front, sides, crown. 4 minutes, once a day.', 'limited', PLAN_SRC.massage, 'In one small study, men who did this every day had thicker hair after 24 weeks. Most people in a home survey said it helped them a little. It costs nothing. Stop if your scalp gets sore.'));
+  if (!minor && !sore) moves.push(pc('massage', 'Scalp massage, 4 minutes a day', 'Fingertips flat on the scalp, press and move the skin in small circles without rubbing the hair: front, sides, crown. 4 minutes, once a day.', 'limited', PLAN_SRC.massage, 'In one small study, men who did this every day had thicker hair after 24 weeks. Most people in a home survey said it helped them a little. It costs nothing. Stop if your scalp gets sore.'));
   if (losing || r.itch) moves.push(pc('breath', 'Slow breathing, 5 minutes', 'Breathe in through the nose for 4 seconds and out for 6, for 5 minutes, once or twice a day. The Calm page has a timer.', 'moderate', PLAN_SRC.breath, 'Slow breathing lowers how stressed people feel in trials.'));
   if (losing) moves.push(pc('move', 'Move most days', 'A brisk 30-minute walk or your normal training most days helps sleep and stress, both linked with shedding.', 'guidance', PLAN_SRC.sleep, 'Our advice: exercise improves sleep and mood, which matter for shedding after stress.'));
   const doctor = [...new Set([...flags, ...H.redFlags(p)])].map(id => DOCTOR_LINES[id]).filter(Boolean);

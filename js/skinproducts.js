@@ -104,7 +104,8 @@ export const careful = (w = {}) => !!(w.careful || w.sensitive || w.itchy || w.p
 /** Can it be in a list at all? Without a full ingredient list, only the member's own or already saved products (kept: Set of ids). */
 export const shown = (p, kept) => p.from === 'me' || listed(p) || !!kept?.has(p.id);
 const third = p => cached(p, 'third', () => { const i = ingredients(p); return i.slice(0, Math.ceil(i.length / 3)); });
-const spfOf = p => +(String(p.name).match(/SPF ?(\d+)/i)?.[1] || 0);
+/** The SPF a product's name states: "SPF 50", "30 SPF" or "50+". 0: not stated in our list. */
+export const spfOf = p => { const m = String(p.name).match(/SPF ?(\d+)|\b(\d+) ?SPF\b|\b([3-9]0)\+/i); return m ? +(m[1] || m[2] || m[3]) : 0; };
 const picked = (p, who, step) => cached(p, `pick-${step}-${whoKey(who)}`, () => points({ kind: p.kind, name: p.name, all: ingredients(p), first: third(p), has: g => groups(p).includes(g), scent: scent(p), alcohol: dryAlcohol(p), spf: spfOf(p) }, who, step));
 /** Why a product is where it is, for our own records and tests; never shown. */
 export const pickWhy = (p, who, step = '') => picked(p, who, step).why;
@@ -127,6 +128,9 @@ export function forStep(step, who, list, max = 12) {
   const want = step.slot === 'treat' ? step.guide : null;
   const strong = STRONG.includes(want), fits = list.filter(p => kinds.includes(p.kind) && p.use !== 'body' && !spicules(p) && offer(p, who) && (!want || (groups(p).includes(want) && (strong ? leads : high)(p, want) && placeFor(p).slot === 'treat')) && !groups(p).some(g => STRONG.includes(g) && g !== want));
   const l = best(fits, who, step.guide || step.slot, want ? PHOTO_TREAT : PHOTO); // spread over the brands, but never a list from one source before a checked one
+  // 31 Dec 2026: the step says SPF 30 or higher, so a sunscreen that states it goes before one whose number is not in our list.
+  // Not for dark marks: there the tint decides, and almost no tinted one in the list states its number.
+  if (step.slot === 'spf' && !who.concerns?.has('pigment')) l.sort((a, b) => (spfOf(b) >= 30) - (spfOf(a) >= 30));
   // A niacinamide or vitamin C cream suits this step and Moisturise, and was picked for both: put on twice. Creams come after serums here.
   const cream = p => !!want && !strong && p.kind === 'moisturiser', turn = ok => spread([...l.filter(p => checked(p) === ok && !cream(p)), ...l.filter(p => checked(p) === ok && cream(p))], max);
   return [...turn(true), ...turn(false)].slice(0, max);

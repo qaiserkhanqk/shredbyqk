@@ -254,7 +254,7 @@ function decide(o, energy) {
   if (goal === 'lose' && pct > -0.15 && +o.pastShift > 0 && +o.pastShift >= 0.05 * +o.target?.kcal) return { kind: 'settle', coachSteady: true, change, title: 'Keep your plan',
     message: `${said}. Your target was higher on some of these days, so that is expected. Keep your food as it is; the app checks again next week.`,
     choices: [{ id: 'keep', label: 'Keep everything as it is' }] };
-  const aboveMsg = `${said}. Your food log shows about ${fmt(Math.round(Math.abs(offBy) / 10) * 10)} kcal a day ${offBy > 0 ? 'above' : 'below'} your target of ${fmt(o.target.kcal)}.`;
+  const aboveMsg = ate == null ? said : `${said}. Your food log shows about ${fmt(Math.round(Math.abs(offBy) / 10) * 10)} kcal a day ${offBy > 0 ? 'above' : 'below'} your target of ${fmt(o.target.kcal)}.`;
   if (goal === 'lose' && overT && pct > -0.15) return { kind: 'over-target', change, title: 'Your log looks above plan',
     message: `${aboveMsg} Is anything missing or estimated? If the log is right, that gap would explain the pause, so the app keeps your target rather than cutting it again. Portions of rice or roti, oil, sweet chai and snacks are the usual places to look.`,
     choices: pick({ id: 'keep', label: 'Keep my target and aim for it this week' }, unsure ? portions : { id: 'portions', label: 'Check my log' }, moreSteps(1500)) };

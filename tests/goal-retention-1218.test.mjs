@@ -159,7 +159,7 @@ for (const gap of [7, 14, 30, 90]) {
 {
   const now = T(16, 14), ctx = x => HCX.homeContext({ now, tz: TZ, plan: { days: [1, 3, 5] }, ...x }); // Wednesday 16 Dec
   ok('both planned sessions done: "You completed both planned sessions this week. Your next session is Friday."', HCX.nextAfterWin({ ctx: ctx({ trainedToday: true }), week: { planned: 2, completed: 2, remaining: 0 }, nextKey: '2026-12-18' }) === 'You completed both planned sessions this week. Your next session is Friday.');
-  ok('a recovery day: "Today is your recovery day."', HCX.nextAfterWin({ ctx: ctx({ readiness: 'recover' }), nextKey: '2026-12-18' }) === 'Today is your recovery day.');
+  ok('a low check-in: "Today is your rest day."', HCX.nextAfterWin({ ctx: ctx({ readiness: 'recover' }), nextKey: '2026-12-18' }) === 'Today is your rest day.'); // 1 Jan 2027 (QK): "just write rest day"
   ok('a safety hold or active rehab: nothing (no exercise suggestion here)', HCX.nextAfterWin({ ctx: ctx({ hold: 'Paused for safety' }), nextKey: '2026-12-18' }) === '' && HCX.nextAfterWin({ ctx: ctx({ rehab: { name: 'Knee' } }), nextKey: '2026-12-18', returnedAfterDays: 30 }) === '');
   ok('a training day not yet trained: nothing extra (today\'s session is the next step)', HCX.nextAfterWin({ ctx: ctx({}), week: { planned: 2, completed: 1, remaining: 1 }, nextKey: '2026-12-18' }) === '');
   ok('trained today, more to come: the next session day only, no invented progress', HCX.nextAfterWin({ ctx: ctx({ trainedToday: true }), week: { planned: 3, completed: 2, remaining: 1 }, nextKey: '2026-12-18' }) === 'Your next session is Friday.');

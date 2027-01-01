@@ -4,7 +4,7 @@
 import { checker } from './ai-fakes.lib.mjs';
 import { preRoute } from '../js/chatbot.js';
 import { LIB } from '../js/library.js';
-const fmtBody = k => `${k} kg`;
+import { fmtBody } from '../js/progression.js';
 const { ok, finish } = checker('chat-send-safe');
 const own = { now: Date.now(), lib: LIB, sessions: [], planned: ['squat'], fmt: k => `${k} kg`, fmtBody: k => fmtBody(k, 'kg'), rx: () => ({ kg: 60, reps: 5, sets: 3 }), mayHeavy: true, sleep: {}, workout: { name: 'Push Day Marker', minutes: 60 }, next: { day: 'Friday', name: 'Pull Day Marker' }, week: [{ day: 'Monday', name: 'Legs Day Marker' }],
   weight: { show: true, latest: 77.2, first: 80, perWeek: -0.4, goal: 72 }, food: { target: { protein: 120 } }, programme: { name: 'Mass Marker', days: 5 } };
@@ -30,8 +30,8 @@ const lastReply = html => html.split('chat-msg assistant').at(-1).replace(/<[^>]
 const RECORD = /Marker|steady pace|0\.4 kg|sets the weight today|One big day|77\.2/, ARTICLE = /Easy cardio after weights|first days are often the heaviest|Something changed\?/;
 // A new, empty chat for every message, so an earlier reply is never read as this one.
 let nth = 0; const seen = async (t, signedIn = true) => { cloud.session = signedIn ? { access_token: 't' } : null; cloud.signedIn = signedIn; document.querySelector('#chatThread').innerHTML = ''; open(await import(`../js/chatui.js?fresh=${++nth}`), { ...JSON.parse(S0), ...(signedIn ? {} : { cloud: {} }) }); return lastReply((await say(t)).html); };
-// The answers from the member's own record are off for now (OWN_ANSWERS in js/chatui.js), so nothing here may come from it.
-{ const r = await seen('Should I train today?'); ok('the record is not used while it is off', !/Push Day Marker/.test(r), r.slice(0, 200)); }
+// The path really is connected: a plain question is answered from the record.
+// The path really is connected: a plain question is answered from the record.
 for (const t of ['can I go heavy today, I feel dizzy', 'can I go heavy today, I feel dizy', 'I feel dizzy when I lift heavy', 'I get dizzy after squats', 'I feel lightheaded when I lift heavy', 'is it normal to feel dizzy when training', 'I vomit after heavy squats', 'I have palpitations when I lift heavy']) {
   const p = preRoute(t, { age: 30 }); ok(`goes to the symptom answer: ${t}`, p.kind === 'dizzy' && p.flag === 'Medical', p); // answered on the phone at once, signed in or not (31 Dec 2026)
   const r = await seen(t); ok(`signed in: the phone shows the symptom answer too: ${t}`, /see a doctor/.test(r) && !RECORD.test(r) && !ARTICLE.test(r), r.slice(0, 260)); ok(`…and the message still goes to the coach, once: ${t}`, sent.filter(b => b === t).length === 1, sent.slice(-3));

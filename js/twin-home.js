@@ -106,6 +106,13 @@ const view = (editing = false) => {
   if (w && d) w.tasks = w.tasks.map(t => ({ ...t, op: d.tasks.find(x => x.id === t.id)?.op || null }));
   return whyHTML(w, { now: Date.now(), permission: TWC.permission(S), asked: TWC.planAsked(S), changes: X.changes?.() || [], editing, waiting: unstored, fresh: freshRows(S, { now: Date.now(), permission: TWC.permission(S) }), privatePages: X.privatePages?.() || [] });
 };
+/** Home's one-time question (js/laterq.js 'twin'): her yes allows every shared area; private pages keep their own switches. Returns true when stored. */
+export function joinUp() {
+  const r = TWC.choose(TWC.CATEGORIES.map(c => c.id), Date.now(), choiceCtx()); unstored = !r.stored && r.off; X.refresh?.(); X.forget?.();
+  X.toast(r.stored ? 'On. You can change it under Why today?' : 'Not turned on: this phone could not store your choice. Free some space and try again.'); return !!r.stored;
+}
+/** The same choice, area by area. */
+export function chooseJoined() { if (!X) return false; draw(view(true)); return true; }
 export function openWhy() {
   if (!X) return false;
   draw(view()); return true;

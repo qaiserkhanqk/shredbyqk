@@ -479,6 +479,8 @@
       <div class="card stack wk-card" id="worshipCard" hidden></div>
     </div>
     <div class="stack" id="mindMental">
+      <!-- The mood chart and patterns, once there is a check-in (QK, 1 Jan 2027: scores first). Empty while the low-mood care card is up. -->
+      <div class="stack" id="moodTop"></div>
       <!-- "What would help right now?" (js/helpnow-ui.js, QK brief 12 Dec 2026 section 01): works offline, no questionnaire. -->
       <div class="stack" id="mindHelp"></div>
       <!-- Welcome back after a week or more away from Mind (js/mind-return.js, 22 Dec 2026): empty otherwise, and never
@@ -496,6 +498,7 @@
       <div class="stack" id="mindToolsHost"></div>
     </div>
     <div class="stack" id="mindBrain" hidden>
+      <div class="stack" id="brainTop" style="order:-3"></div>
       <div class="card stack lp-check-card"><div class="lp-check"><span class="eyebrow">Brain and mood check</span><b class="lp-check-title">How quick and how well is your mind?</b>
         <p class="small" style="margin:0">Two short brain-speed tasks and a 1-minute mood check, with your plan.</p>
         <button type="button" class="cta full" data-go="braincheck" id="brainCheckGo">Open the brain check</button></div></div>
@@ -573,6 +576,7 @@
   <section class="screen" id="lab">
     <button type="button" class="back" data-back="train">‹ Training</button>
     <div class="page-head sm-head"><div><h1 class="display h1">3D lab</h1></div></div>
+    <div class="card stack" id="labHistory" hidden></div>
     <details class="card"><summary><b>How to film (2 minutes)</b></summary>
       <ol class="small lab-steps">
         <li>Two cameras: two phones, or a phone and a DJI. Both on tripods at hip height, 3–5 m from the athlete, at 60 fps or more if they can.</li>
@@ -618,15 +622,14 @@
       <div class="btn-row"><button type="button" class="ghost" id="labCsv">Export data (CSV)</button><button type="button" class="ghost" id="labPrint">Print report</button></div>
       <p class="muted small" style="margin:0">Coaching and screening grade from two cameras. Official decisions (such as an ICC bowling-action test) need an accredited lab.</p>
     </div>
-    <div class="card stack" id="labHistory" hidden></div>
   </section>
 
   <!-- FITNESS AGE -->
   <section class="screen" id="skin">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
     <div class="page-head"><div><span class="eyebrow">Skin</span><h1 class="display h1">Your skin, week by week</h1></div></div>
-    <div class="card stack lp-check-card" id="skPhotoCheck"></div>
     <div class="card stack" id="skSummary" hidden></div>
+    <div class="card stack lp-check-card" id="skPhotoCheck"></div>
     <div class="card stack" id="skRoutine"></div>
     <div class="card stack" id="skSun"></div>
     <div class="card stack" id="skRate"></div>
@@ -658,7 +661,7 @@
       <video id="scVideo" playsinline muted></video><canvas id="scFx" aria-hidden="true"></canvas>
       <button type="button" class="sc-x" data-sc="stop" aria-label="Close">×</button>
       <p class="sc-say" id="scCamMsg" role="status" aria-live="polite"></p>
-      <div class="sc-foot"><div class="sc-views" id="scLiveViews" role="group" aria-label="Views"></div><div class="sc-bar" id="scProgress" role="progressbar" aria-label="Scan" aria-valuemin="0" aria-valuemax="100"></div></div>
+      <div class="sc-foot"><p class="small" id="scClearLive" style="margin:0;text-align:center;color:#fff"></p><div class="sc-views" id="scLiveViews" role="group" aria-label="Views"></div><div class="sc-bar" id="scProgress" role="progressbar" aria-label="Scan" aria-valuemin="0" aria-valuemax="100"></div></div>
     </div>
     <div class="card stack" id="scResult" hidden></div>
     <div class="sheet-wrap" id="scLayer" hidden></div>
@@ -678,10 +681,11 @@
     <!-- Help now stays one tap away on every Mind step (ux audit 18 Dec 2026): above the check, and beside the questions. -->
     <div class="page-head sm-head"><div><h1 class="display h1">Brain and mood</h1></div><button type="button" class="linkbtn support-top" data-go="help">Help now</button></div>
     <div class="card stack" id="bcSupport" role="alert" hidden></div>
+    <div class="stack" id="bcResultPlan"></div>
     <div class="card stack lp-check-card" id="bcCheck"></div>
     <div class="card stack" id="bcForm" hidden></div>
     <div class="card stack" id="bcTask" hidden></div>
-    <div class="stack" id="bcResultPlan"></div>
+    <div class="stack" id="bcPlanBox"></div>
   </section>
   <section class="screen" id="senses">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
@@ -709,6 +713,7 @@
     <div class="page-head sm-head"><div><h1 class="display h1">Gut</h1></div></div>
     <div class="card stack" id="gutOff" hidden></div>
     <div class="stack" id="gutMain" hidden>
+      <div class="stack" id="gutTop"></div>
       <div class="card stack lp-check-card" id="gutCheck"></div>
       <div class="stack" id="gutResultPlan"></div>
       <button type="button" class="ghost" id="lgGut" data-gut="open">Foods for your gut</button>
@@ -785,6 +790,19 @@
     <div class="page-head sm-head"><div><h1 class="display h1">Family history</h1></div></div>
     <div class="stack" id="famRoot"></div>
   </section>
+  <section class="screen" id="onescan">
+    <button type="button" class="back" data-back="longevity">‹ Longevity</button>
+    <div class="page-head sm-head"><div><h1 class="display h1">Full scan</h1></div></div>
+    <div class="card stack" id="osIntro"></div>
+    <div class="card stack" id="osResult" hidden></div>
+    <div class="sc-full" id="osCam" role="dialog" aria-label="Posture scanner" hidden>
+      <video id="osVideo" class="mirror" playsinline muted></video><canvas id="osFx" aria-hidden="true"></canvas>
+      <button type="button" class="sc-x" data-os="close" aria-label="Close">×</button>
+      <p class="sc-say" id="osSay" role="status" aria-live="polite"></p>
+      <div class="sc-foot"><div class="sl-dots" id="osDots" aria-hidden="true"></div></div>
+    </div>
+    <div id="osHost"></div>
+  </section>
   <section class="screen" id="skinhair">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
     <div class="page-head"><div><span class="eyebrow">Private</span><h1 class="display h1">Skin and hair</h1></div></div>
@@ -815,10 +833,12 @@
   <section class="screen" id="fitage">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
     <div class="page-head sm-head"><div><h1 class="display h1">Fitness Age</h1></div></div>
+    <!-- Scores and history first on every page (QK, 1 Jan 2027; tests/scores-first.test.mjs). -->
+    <div class="card stack" id="faResult" aria-live="polite" hidden></div>
+    <div class="card stack" id="faHistory" hidden></div>
     <p class="muted small" style="margin:0">This optional estimate compares aerobic fitness with age-group averages. It cannot measure your biological age.</p>
     <label class="check"><input type="checkbox" id="faHide"> Hide my estimate, its history and reminders</label>
     <p class="muted small" id="faPrivacy">Hiding affects new summaries on this device. Previously shared copies may still exist.</p>
-    <div class="card stack" id="faResult" aria-live="polite" hidden></div>
     <div class="card stack" id="faForm">
       <p class="small" id="faEditing" style="margin:0" hidden></p>
       <p class="muted small" id="faNeed" style="margin:0" hidden>Add your age and sex under Me → Profile first.</p>
@@ -830,7 +850,6 @@
       <button type="button" class="cta" id="faGo">Save my estimate</button>
       <button type="button" class="linkbtn" id="faCancel" hidden>Cancel</button>
     </div>
-    <div class="card stack" id="faHistory" hidden></div>
     <div id="labFit"></div>
     <details class="card"><summary><b>Extra checks: push-ups and sit-and-rise</b></summary>
       <div class="stack small" style="margin-top:10px">
@@ -851,6 +870,7 @@
   <section class="screen" id="vitals">
     <button type="button" class="back" data-back="longevity">‹ Longevity</button>
     <div class="page-head sm-head"><div><h1 class="display h1">Body check</h1></div></div>
+    <div class="stack" id="vTop"></div>
     <p class="muted" style="margin:0">Compared with your own normal, not other people.</p>
     <div class="card stack vital-card">
       <div><span class="eyebrow">Heart rate · 30 seconds</span><h2 class="display h2" style="margin-top:4px">Fingertip pulse</h2></div>
@@ -897,6 +917,7 @@
     <button type="button" class="back" data-back="brain">‹ Mind</button>
     <div class="page-head sm-head"><div><h1 class="display h1">Calm your mind</h1></div><button type="button" class="linkbtn support-top" data-support>Need support?</button></div>
     <button class="cta calm-now" type="button" id="calmNow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Calm now</button>
+    <div class="card stack" id="calmHistory" hidden><span class="eyebrow">Your sessions</span><div id="calmTrend"></div><details><summary class="linkbtn small">All sessions</summary><div class="list" id="calmList"></div></details></div>
     <p class="muted" style="margin:0">Or pick what you're feeling. You'll breathe slowly, listen to a short recitation, then make a dua from the Sunnah.</p>
     <div class="goal-grid" id="calmGoals" role="group" aria-label="What are you feeling?"></div>
     <div class="card stack" id="calmDetail"></div>
@@ -910,15 +931,6 @@
       <button type="button" class="tile" data-brain="journal"><span><b>Journal</b><span>Private, only on this phone.</span></span></button>
     </div>
     <details class="card"><summary><b>Settings</b></summary><div class="stack" id="calmSettings" style="margin-top:10px"></div></details>
-    <div class="card stack" id="calmHistory" hidden><span class="eyebrow">Your sessions</span><div id="calmTrend"></div><div class="list" id="calmList"></div></div>
-    <details class="card"><summary><b>Why it works, and what's not proven</b></summary>
-      <div class="stack small" style="margin-top:10px">
-        <p style="margin:0"><b>Slow breathing</b> at about 6 breaths a minute switches on the body's rest system and raises heart-rate variability. It has the strongest evidence here.</p>
-        <p style="margin:0"><b>Listening to the Quran</b> lowered anxiety in most of the 28 trials in a 2018 systematic review, including before surgery, chemotherapy and MRI scans. “Verily, in the remembrance of Allah do hearts find rest.” (13:28)</p>
-        <p style="margin:0"><b>Binaural tones</b> reduced anxiety with a medium effect in meta-analyses. The tones stop before the recitation, so the Quran is listened to in silence (7:204).</p>
-        <p style="margin:0"><b>Not proven:</b> no verse or hadith links a frequency to a surah, and claims about 432 Hz, 528 Hz and 7.83 Hz rest on small pilot studies. The surahs are matched to each goal by their meaning.</p>
-      </div>
-    </details>
     <p class="muted small" style="margin:0">Sukoon is a wellbeing exercise, not treatment for a mental-health condition. <button type="button" class="linkbtn" id="calmSupportLink">Need support now?</button></p>
   </section>
 
@@ -936,6 +948,7 @@
   <section class="screen" id="gait">
     <button type="button" class="back" data-back="train">‹ Training</button>
     <div class="page-head sm-head"><div><h1 class="display h1">Movement tests</h1></div></div>
+    <div class="card" id="testHistory" hidden><span class="eyebrow">Your history</span><div class="list" id="testHistoryList" style="margin-top:6px"></div></div>
     <div class="mode-switch five" role="group" aria-label="Choose a test">
       <button type="button" class="on" data-test="gait">Gait</button>
       <button type="button" data-test="jump">Jump</button>
@@ -950,9 +963,10 @@
         <button type="button" data-gmode="run">Running</button>
       </div>
       <p class="small" style="margin:0">Treadmill is ideal. Phone at hip height, side-on, about 3 metres away, zoomed in slightly.</p>
+      <p class="small" id="gaitWalkTip" style="margin:0"><b>Walk in one straight line, no turning, until you are out of the picture.</b> On a treadmill, just walk.</p>
       <details class="fold"><summary class="small">All the steps</summary><ol class="steps">
         <li>Wear shorts or leggings so knees and ankles are visible.</li>
-        <li><span id="gaitDo">Walk naturally</span> for 10 seconds. Then film facing the camera to check hip drop and knees.</li>
+        <li><span><span id="gaitDo">Walk at your usual pace</span>. Then film facing the camera to check hip drop and knees.</span></li>
       </ol></details>
       <label class="field">Treadmill speed (km/h, optional, gives stride length in cm)<input id="tmSpeed" type="number" inputmode="decimal" placeholder="e.g. 5.0"></label>
     </div>
@@ -1009,7 +1023,6 @@
     <label class="field slow-pick">Uploading a slow-motion video? <select id="gaitSlow" aria-label="Upload speed">
       <option value="1">It plays at normal speed</option><option value="4">It plays slowed down (120 fps slow-mo)</option><option value="8">It plays slowed down (240 fps slow-mo)</option></select></label>
     <div id="gaitResult" class="stack" hidden></div>
-    <div class="card" id="testHistory" hidden><span class="eyebrow">Your history</span><div class="list" id="testHistoryList" style="margin-top:6px"></div></div>
   </section>
 
   <!-- SCAN -->
@@ -1597,6 +1610,7 @@
   <div class="sheet chat-sheet" role="dialog" aria-modal="true" aria-labelledby="chatTitle">
     <div class="grab"></div>
     <div class="chat-head"><div><span class="eyebrow">Chat</span><h2 class="display h2" id="chatTitle" style="margin:4px 0 0;font-size:1.3rem">Chat with <span id="chatBotName">Muhammad</span></h2></div><span class="btn-row" style="margin:0"><button type="button" class="linkbtn help-link" data-chatgo="help">Help now</button><button type="button" class="linkbtn" id="chatClose">Close</button></span></div>
+    <div class="chat-sos" id="chatSos" role="group" aria-label="Emergency"></div><!-- js/chat-emergency.js: always shown -->
     <p class="muted small" id="chatNote" style="margin:0"></p>
     <div class="chat-thread" id="chatThread" aria-live="polite"></div>
     <p class="muted small chat-typing" id="chatTyping" hidden>Muhammad is typing…</p>

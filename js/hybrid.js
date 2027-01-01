@@ -412,6 +412,19 @@ export function explainConflict(sessions, prefs, o = {}) {
   return { message: `${what}${P.rest.length ? ` (rest locked on ${P.rest.map(d => DAY_NAMES[d]).join(' and ')})` : ''}. ${pick.length ? pick.map((c, i) => (i === 0 ? c.label : i === pick.length - 1 ? `or ${lc(c.label)}` : lc(c.label))).join(', ') + '.' : 'Change a locked day or the number of sessions.'}`, choices: pick };
 }
 
+/**
+ * The weeks of the plan as js/run-view.js planBars reads them, from hybridWeek itself so the picture cannot differ from
+ * the week (31 Dec 2026). General running has no last week: the block of 8 that `now` is in. Null: nothing true to draw.
+ */
+export function planPicture(cfg, now = 1) {
+  const run = cfg?.run || {}, total = run.planWeeks ? run.planWeeks + (run.baseWeeks || 0) - (run.skipWeeks || 0) : null;
+  if (!total && run.goal !== 'general') return null;
+  if (total && now > total) return null;
+  const from = total ? 1 : Math.floor((now - 1) / 8) * 8 + 1, n = total || 8;
+  const weeks = Array.from({ length: n }, (_, i) => hybridWeek({ ...cfg, week: from + i, lastValid: null }));
+  return weeks.every(w => w.ok) ? weeks.map(w => ({ week: w.week, kind: w.deload || w.taper ? 'easy week' : w.kind, days: w.days })) : null;
+}
+
 /** djb2 of a string, base 36: a short revision tag for a materialised week. */
 const hash = str => { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 

@@ -53,7 +53,7 @@ export function parse(text = '') {
 /** The Home card for today's choice. choice = { intent, mins, prev }; ctx = { hold, session: {name, minutes} | null }.
  *  Returns { eyebrow, line, why, start, change:boolean, undo:boolean, ask:boolean }. */
 export function card(choice, ctx = {}) {
-  if (ctx.hold) return { eyebrow: 'Recovery day', line: 'Rest today. A walk or gentle mobility is plenty.', why: 'A health hold is on today, so no workout is offered, whatever was chosen.', start: 'calm', change: false, undo: false, ask: false };
+  if (ctx.hold) return { eyebrow: 'Rest day', line: 'Rest today. A walk or gentle mobility is plenty.', why: 'A health hold is on today, so no workout is offered, whatever was chosen.', start: 'calm', change: false, undo: false, ask: false };
   if (!choice?.intent) return { eyebrow: 'Today', line: 'What would you like help with today?', why: '', start: null, change: false, undo: false, ask: true };
   const said = choice.mins ? `you said you have ${choice.mins} minutes` : '';
   if (choice.intent === 'quiet') {

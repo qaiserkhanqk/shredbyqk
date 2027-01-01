@@ -58,7 +58,7 @@ function startIn(t, now) {
 export function parseTrip(text, { now = Date.now() } = {}) {
   const t = norm(text), none = { isTrip: false };
   if (!t || t.length > 300) return none;
-  const going = /\b(?:going|travell?ing|flying|heading|off|away|trip|visiting|out of (?:town|station|city)|on (?:holiday|vacation|a work trip|business))\b|\bja rah[ai]\b|\bjana hai\b|\bjaa?un ga\b|\bjaa?un gi\b|\bsafar\b/.test(t);
+  const going = /\b(?:going(?! to (?:pass|be|get|do|have|lift|train|run|gym|the gym|sleep|bed|start|try|lose|gain))|travell?ing|flying|heading|(?<!(?:be|is|was|have|take|show|showing|carry|burn|cut|fall|falling|put|sleep|come|drop|days?|one|two|three|four|five|six|\d) )off|away|trip|visiting|out of (?:town|station|city)|on (?:holiday|vacation|a work trip|business))\b|\bja rah[ai]\b|\bjana hai\b|\bjaa?un ga\b|\bjaa?un gi\b|\bsafar\b/.test(t);
   // "I'm in Dubai for three days" (27 Dec 2026): already there. Only for a place the app knows and with the days said, so
   // "I'm in pain for three days" is never read as a trip.
   const at = /\b(?:i'?m|i am|im|we'?re|we are)\s+(?:now\s+)?in\s+([a-z ]{3,20}?)\s+for\b/.exec(t) || /\b(?:main|mein)\s+([a-z]{3,20})\s+(?:mein|main)\s+ho(?:o|u)n\b/.exec(t), there = !!at && UTC_HOURS[at[1].trim()] !== undefined && daysIn(t) != null;

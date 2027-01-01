@@ -119,7 +119,7 @@ export function savedView(report) {
 /* ---------- What the camera can and cannot assess ---------- */
 export const CAMERA = Object.freeze({
   can: Object.freeze([
-    'Show shine, redness, dark spots and texture on the surface, in good light.',
+    'Show shine, redness and texture on the surface, in good light.',
     'Keep dated photos of the same view, so you can look back.',
   ]),
   cannot: Object.freeze([

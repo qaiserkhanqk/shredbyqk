@@ -6,7 +6,7 @@ import { LIB } from '../js/library.js';
 import { readFileSync } from 'node:fs';
 let fails = 0, n = 0;
 const ok = (name, cond, got) => { n++; if (!cond) fails++; console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}${!cond && got !== undefined ? ` — ${JSON.stringify(got).slice(0, 300)}` : ''}`); };
-const DAY = 864e5, NOW = Date.UTC(2026, 11, 30, 9), CTX = { planLen: 3, nextIndex: 0 };
+const DAY = 864e5, NOW = Date.UTC(2026, 11, 30, 9), CTX = { planLen: 3, nextIndex: 0, walkAdds: true }; // the walking rules behind the switch; off for members (tests/walk-results-only.test.mjs)
 const base = x => ({ profile: {}, sessions: [], ...x });
 const scan = (view, findings, ago = 0) => ({ at: NOW - ago * DAY, view, findings });
 const walk = (view, findings, x = {}) => ({ at: NOW, mode: 'walk', view, findings, level: 'fair', angles: 'good', ...x });

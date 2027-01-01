@@ -43,9 +43,10 @@ export function renderGut() {
     { id: 'uncomf', label: 'Uncomfortable after meals', value: obs.counts.uncomfortable, unit: 'times' },
     { id: 'bloat', label: 'Moderate or worse bloating', value: obs.counts.bloated, unit: 'times' },
   ] : [];
-  $('#gutResultPlan').innerHTML = (warn.stop ? `<div class="card lp-doctor" role="alert" id="gutWarn"><b>${esc(warn.advice)}</b></div>` : '')
+  $('#gutTop').innerHTML = (warn.stop ? `<div class="card lp-doctor" role="alert" id="gutWarn"><b>${esc(warn.advice)}</b></div>` : '')
     + resultHTML(tiles, { id: 'gut', title: 'Your gut, last 2 weeks', note: obs.note || (obs.ready ? '' : `Notes on ${obs.recorded} of ${G.CLEARER_RECORD} days so far. There is no rush.`) })
-    + (warn.stop ? '' : daysHTML(S)) + planHTML(holdActivity(G.gutPlan(S, obs, pick, { warn }), gate), { id: 'gut', title: 'Your gut plan', fold: true, lead: pick?.change ? 'Your one change leads; the rest are low-risk basics.' : 'Low-risk basics. A personal change appears once your notes show a pattern.' });
+    + (warn.stop ? '' : daysHTML(S));
+  $('#gutResultPlan').innerHTML = planHTML(holdActivity(G.gutPlan(S, obs, pick, { warn }), gate), { id: 'gut', title: 'Your gut plan', fold: true, lead: pick?.change ? 'Your one change leads; the rest are low-risk basics.' : 'Low-risk basics. A personal change appears once your notes show a pattern.' });
 }
 function onClick(e) {
   const s = e.target.closest('[data-gutset]');

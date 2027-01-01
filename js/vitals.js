@@ -66,9 +66,9 @@ export function renderVitals() {
   $('#vHrvLast').innerHTML = trendLine('hrv', 'ln', v => `${v.rmssd} ms`) + (avg ? `<div class="hrv-avg"><b class="num">${avg.rmssd} ms</b> <span class="muted small">7-day average · the number to watch</span></div>` : '');
   renderValidation();
   $('#vPvtLast').innerHTML = trendLine('pvt', 'speed', v => `${v.meanRT} ms`);
-  const hs = heartState(ctx.S.vitals), el = $('#vResultPlan');
-  if (el) el.innerHTML = resultHTML(heartTiles(hs), { id: 'v', title: 'Your heart today', note: 'Camera readings, compared with your own normal.' })
-    + planHTML(holdActivity(heartPlan(hs, { minor: ctx.S.profile?.ageBand === 'under18' }), gateNow()), { id: 'v', title: 'Your heart plan', lead: hs.rhrN ? 'Built from your readings.' : 'The basics for every heart. Measure your heart rate to fit it to you.' });
+  const hs = heartState(ctx.S.vitals), el = $('#vResultPlan'), top = $('#vTop');
+  if (top) top.innerHTML = resultHTML(heartTiles(hs), { id: 'v', title: 'Your heart today', note: 'Camera readings, compared with your own normal.' });
+  if (el) el.innerHTML = planHTML(holdActivity(heartPlan(hs, { minor: ctx.S.profile?.ageBand === 'under18' }), gateNow()), { id: 'v', title: 'Your heart plan', lead: hs.rhrN ? 'Built from your readings.' : 'The basics for every heart. Measure your heart rate to fit it to you.' });
 }
 
 /* ---------- Camera measurement ---------- */

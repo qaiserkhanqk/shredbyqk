@@ -18,10 +18,11 @@ import { readOutsideWorkouts, canReadHealth } from './health.js';
 import { cloudOn } from './cloud-config.js';
 import { LIB } from './library.js';
 import { runOffer, applyOffer, banRuns, choiceToday, choose, easyRuns } from './run-offer.js'; // build 2, 23 Dec 2026: a changed day is offered, never applied in silence
-import { runStop, runBan } from './run-guard.js'; // 26 Dec 2026 (audit M01): asked for the whole week and again at the Start tap
+import { runStop, runBan, easyOnly } from './run-guard.js'; // 26 Dec 2026 (audit M01): asked for the whole week and again at the Start tap
 import { realignWeek, realignNow, inviteHeld, modeOn, tripNow, runDays } from './run-realign.js'; // 27 Dec 2026: after missed runs or feeling unwell
 import { realignHtml, realignTap, tripForm } from './run-realign-ui.js';
-import { runDelete } from './run-ui.js'; // 29 Dec 2026: a deleted run takes its session, load and plan tick with it
+import { planBars } from './run-view.js';
+import { runDelete, planPictureHtml } from './run-ui.js'; // 29 Dec 2026: a deleted run takes its session, load and plan tick with it
 import * as REH from './hybrid-rehearsal-ui.js'; // 27 Dec 2026: the HYROX race rehearsal
 import { localDay } from './local-day.js'; // the phone's own calendar day, not the UTC day (25 Dec 2026)
 
@@ -57,10 +58,19 @@ function readinessLevel() {
   try { const r = recommendToday({ check: c, history: R.filter(x => x !== c), sessions: S().loads || [] }); return r.incomplete && r.level === 'go' ? null : r.level; } catch { return null; } // a part-answered check-in gives no level
 }
 function weekNo(now = Date.now()) { return H.weekNo(HY(), now); }
-function weekFor(h, now = Date.now()) {
+function weekCfg(h, now = Date.now()) {
   const sport = h.side.kind === 'sport' ? SPORTS.find(s => s.id === h.side.sport) : null;
-  return H.hybridWeek({ run: h.run, side: { ...h.side, sport }, priority: h.priority, week: weekNo(now), vdot: S().run?.test?.vdot || null, S: S(),
-    prefs: h.prefs, weekStart: H.rollStart(h, now), lastValid: h.lastValid || null }); // QK's model: the week rolls from the start date (was Monday to Sunday)
+  return { run: h.run, side: { ...h.side, sport }, priority: h.priority, week: weekNo(now), vdot: S().run?.test?.vdot || null, S: S(),
+    prefs: h.prefs, weekStart: H.rollStart(h, now), lastValid: h.lastValid || null }; // QK's model: the week rolls from the start date (was Monday to Sunday)
+}
+const weekFor = (h, now = Date.now()) => H.hybridWeek(weekCfg(h, now));
+/* The whole plan as bars, as the running page has them (31 Dec 2026). Worked out once a day for the same plan. */
+let barMemo = { key: '', html: '' };
+function barsHtml(w, guards) {
+  if (w.noRun || !w.ok || runBan(guards) || easyOnly(guards)) return ''; // her weeks will not be these distances
+  const h = HY(), key = JSON.stringify([h, w.week, H.isoDate(Date.now()), S().run?.test?.vdot || null, S().profile?.age || null]); if (barMemo.key === key) return barMemo.html;
+  let html = ''; try { const P = H.planPicture(weekCfg(h), w.week); html = P ? planPictureHtml(planBars(P), w.week) : ''; } catch (e) { console.warn('plan bars', e); }
+  barMemo = { key, html }; return html;
 }
 /* Checked against logged runs (14 Dec 2026 5/5 work (training)): planned runs longer than the last 30 days' runs allow
    (js/running.js logCheck), and "Update your paces?" from a clearly faster or slower run (paceOffer; a tap, never by itself). */
@@ -215,8 +225,9 @@ function weekHtml() {
   if (!HY()) { ownGoal = null; const keep = S().hybrid; S().hybrid = draft(); const h = setupHtml().replace('Change your hybrid week', 'Build your hybrid week').replace('Update my week', 'Make my week'); S().hybrid = keep; return h; }
   const cw = currentWeek(), { w, note } = cw, td = todayDow();
   const tag = s => `${s.slot ? `<span class="hy-tag">${s.slot === 'am' ? 'Morning' : 'Evening'}</span>` : ''}${s.hard ? '<span class="hy-tag hard">Hard</span>' : ''}${s.kind === 'gym' && s.legs === 'heavy' ? '<span class="hy-tag">Heavy legs</span>' : ''}`;
-  return `<div class="card stack" id="hyWeekCard"><div class="row" style="justify-content:space-between"><span class="eyebrow">Week ${w.week}${w.deload ? ' · lighter week' : w.taper ? ' · taper' : ''} · ${esc(w.noRun ? 'No running for now' : w.runGoal)}</span><button type="button" class="linkbtn" id="hyEdit">Change</button></div>
+  return `<div class="card stack" id="hyWeekCard"><div class="row" style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span class="eyebrow">Week ${w.week}${w.deload ? ' · lighter week' : w.taper ? ' · taper' : ''} · ${esc(w.noRun ? 'No running for now' : w.runGoal)}</span><button type="button" class="linkbtn" id="hyEdit">Change</button></div>
     ${note ? `<p class="small" id="hyReadyNote" style="margin:0"><b>${esc(note)}</b></p>` : ''}${realignHtml(S(), realignNowHere(), 'hy')}${offerHtml(cw)}
+    ${barsHtml(w, guardNow().guards)}
     ${(c => (c?.note ? `<p class="small" id="hyLogCheck" style="margin:0"><b>${esc(c.note)}</b></p>` : ''))(hyLogCheck(w))}
     ${(o => (o?.note ? `<p class="small" id="hyLoadNote" style="margin:0">${esc(o.note)} <span class="muted">${esc(o.caveat)}</span></p>` : ''))(hyLoadOffer(w))}
     ${hyPaceCard()}

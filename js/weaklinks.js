@@ -140,6 +140,12 @@ function observe(kind, seenAt, cleanAt) {
   const found = Object.keys(RULE[kind].from).filter(k => k in seenAt), at = Object.values(found.length ? seenAt : cleanAt);
   return at.length ? [{ at: Math.max(...at), kind, source: 'assessment', test: kind, seen: !!found.length, seenAt, cleanAt, ...(found.length ? { found } : {}) }] : [];
 }
+/**
+ * May a walking film add exercises? No (QK, 1 Jan 2027: results only): 13 of 44 good walkers would have been given some from
+ * one straight walk, and the knee and hip limits have not been checked against a lab. The result still shows. What an
+ * earlier film added stays until a newer film clears it. ctx.walkAdds is for tests.
+ */
+export const WALK_ADDS = false;
 /** What a walking film could judge: true = seen or clean both count, null = a finding counts but "clean" says nothing. */
 const WALK_ROW = { hipDrop: 'Pelvic drop', kneeIn: 'Knee alignment', narrow: 'Step width', hipExt: 'Hip extension', uneven: 'Step length', stiffKnee: 'Knee bend in swing', lean: 'Trunk lean' };
 // Side-on, the far leg is hidden, so most side films hold one leg. A finding on the left leg is cleared by a film of the left.
@@ -260,7 +266,7 @@ function fit(w, lib, ctx, a) {
 }
 const saidFor = items => [...new Set(items.map(i => i.for).filter(Boolean))];
 /** Re-check of a posture, walking or landing link: each finding is judged only by a film that could see it. */
-function recheck(w, rule, act, o, lib, ctx, now, removed) {
+function recheck(w, rule, act, o, lib, ctx, now, removed, mayAdd = true) {
   const trained = saidFor(act.items), fresh = Object.keys(rule.from).filter(k => o?.seenAt[k] >= act.retestAt), left = trained.filter(k => !(o?.cleanAt[k] >= act.retestAt));
   const takeOut = since => {
     delete w.active[rule.id]; w.cleared[rule.id] = since; removed.push(rule.id);
@@ -275,7 +281,7 @@ function recheck(w, rule, act, o, lib, ctx, now, removed) {
   const since = act.retestAt - 1, over = trained.every(k => !fresh.includes(k) && !left.includes(k)), keep = () => { if (over) takeOut(since); };
   act.retestAt = now + rule.retestWeeks * WEEK; act.rechecks = (act.rechecks || 0) + 1; act.due = false;
   // It can now show something else: the exercises follow it, and she is told. A coach's edit stays.
-  const found = Object.keys(rule.from).filter(k => fresh.includes(k) || left.includes(k)); if (act.coachEdited) return keep();
+  const found = Object.keys(rule.from).filter(k => fresh.includes(k) || left.includes(k)); if (act.coachEdited || !mayAdd) return keep();
   const items = pick(rule, lib, { ...ctx, taken: takenBy(w, rule.id) }, found), next = { ...act, found, items };
   if (!items.length || String(items.map(i => i.id)) === String(act.items.map(i => i.id))) return keep();
   if (!fit({ ...w, active: { ...w.active, [rule.id]: next } }, lib, ctx, next) || String(next.items.map(i => i.id)) === String(act.items.map(i => i.id))) return keep();
@@ -289,7 +295,7 @@ function recheck(w, rule, act, o, lib, ctx, now, removed) {
 export function update(S, lib, ctx = {}, now = Date.now()) {
   const w = ensure(S), obs = collect(S, lib, now), added = [], removed = [];
   for (const rule of RULES) {
-    const act = w.active[rule.id];
+    const act = w.active[rule.id], mayAdd = rule.id !== 'walking' || (ctx.walkAdds ?? WALK_ADDS);
     if (act) {
       if (act.coachRemoved) continue;
       if (rule.id === 'posture' && postureNeedsPhysio(S)) { // a newer photo asks for a physio first
@@ -298,7 +304,7 @@ export function update(S, lib, ctx = {}, now = Date.now()) {
         continue;
       }
       if (now < act.retestAt) continue;
-      if (rule.from) { recheck(w, rule, act, [...obs].reverse().find(o => o.kind === rule.id && o.seenAt), lib, ctx, now, removed); continue; }
+      if (rule.from) { recheck(w, rule, act, [...obs].reverse().find(o => o.kind === rule.id && o.seenAt), lib, ctx, now, removed, mayAdd); continue; }
       // Re-check: the same movement after the retest date (or a newer test).
       const after = obs.filter(o => o.kind === rule.id && o.at >= act.retestAt), seenAgain = after.some(o => o.seen);
       const cleanSets = after.filter(o => !o.seen && o.source === 'camera').length, cleanTest = after.some(o => !o.seen && o.source !== 'camera');
@@ -311,6 +317,7 @@ export function update(S, lib, ctx = {}, now = Date.now()) {
       act.due = true; // waiting for the re-check
       continue;
     }
+    if (!mayAdd) continue;
     const sn = w.snooze[rule.id]; if (sn && now < sn.until) continue;
     const after = Math.max(w.cleared[rule.id] || 0, sn?.at || 0);
     const c = confirmed(obs, rule.id, { now, after }); if (!c) continue;

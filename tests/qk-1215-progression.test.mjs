@@ -11,9 +11,12 @@ const day = (ex, d, kg, reps, rirs = [], o = {}) => (Array.isArray(reps) ? reps 
 let r = P.nextFor(BP, day('benchPress', 0, 60, 8, [4, undefined, 4]));
 check('easy sets jump more than one step', r.kg > 62.5 && r.kg <= 72, JSON.stringify(r));
 check('says why in plain words', /reps left/.test(r.why) && /too light/.test(r.why), r.why);
-// 2. Same, but "good" (2.5) or "hard": one step only.
+// 2. Same, but "good" (2.5): one step only. 31 Dec 2026: a "hard" set (about one rep left) used to add a step too. QK: "hold the
+// weight when only one rep was left" (tests/hard-set-holds.test.mjs).
+r = P.nextFor(BP, day('benchPress', 0, 60, 8, [2.5, undefined, 2.5]));
+check('good sets add one step', r.kg === 62.5, JSON.stringify(r));
 r = P.nextFor(BP, day('benchPress', 0, 60, 8, [2.5, undefined, 1]));
-check('good or hard sets add one step', r.kg === 62.5, JSON.stringify(r));
+check('a hard set holds the weight', r.kg === 60 && r.action === 'same', JSON.stringify(r));
 // 3. 15 reps on an 8-rep target, no rating: the reps alone show it was light.
 r = P.nextFor(BP, day('benchPress', 0, 60, 15));
 check('15 reps on an 8 target jumps', r.kg > 62.5 && r.kg <= 72, JSON.stringify(r));

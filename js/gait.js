@@ -10,6 +10,7 @@
 //    and overstriding). This is a movement screen, not a clinical gait lab.
 import { angle, dist, mid, viewOf, fromVertical } from './angles.js';
 import { poseQuality } from './measure-quality.js';
+import { onePerson, OTHER_PERSON } from './lockon.js';
 
 const SIDE = {
   L: { hip: 23, knee: 25, ankle: 27, heel: 29, toe: 31 },
@@ -68,24 +69,38 @@ export function overstrideLimit(speed) {
  */
 /** Fewest pictures a second with the person in them. [J] A step lasts about half a second, so 12 gives about six looks at each. */
 export const MIN_SEEN_FPS = 12;
-/** Steps while filming, for the number on the screen: the same swings as the result, side-on from the ankles' distance apart. */
-export function stepsSoFar(frames, mode = 'walk') {
-  const f = frames.filter(x => x.px?.[27] && x.px[28]); if (f.length < 20) return 0;
+/** Steps while filming, for the number on the screen: the same swings as the result, side-on from the ankles' distance apart.
+ *  Only pictures with a foot really in them count: an ankle seen as clearly as the result asks, and inside the picture (w, h). A film with
+ *  the legs cut off counted 7 steps from guessed ankles (31 Dec 2026). One ankle is enough: side-on, the far one is hidden. */
+export function stepsSoFar(frames, mode = 'walk', { w = Infinity, h = Infinity } = {}) {
+  const foot = p => p?.v >= LEG_SEEN && p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= h;
+  const f = frames.filter(x => x.px?.[27] && x.px[28] && (foot(x.px[27]) || foot(x.px[28]))); if (f.length < 20) return 0;
   const fps = (f.length - 1) / ((f.at(-1).t - f[0].t) / 1000) || 30, side = f.filter(x => viewOf(x.px) === 'side').length >= f.length / 2;
   return frontSteps(smooth(f.map(x => (side ? x.px[27].x - x.px[28].x : x.px[27].y - x.px[28].y))), Math.max(3, Math.round(fps * (mode === 'run' ? 0.22 : 0.35))));
 }
-export function analyseGait(frames, { mode = 'walk', speed = null } = {}) {
+/** THE SWITCH for "your walk stopped part of the way" (31 Dec 2026). false = version 351's behaviour: a stop is not looked for. */
+export const STOP_CHECK = true;
+export function analyseGait(frames, { mode = 'walk', speed = null, stopCheck = STOP_CHECK } = {}) {
+  // Two people in the film (31 Dec 2026): the tracker can change from one to the other without saying so. Nothing is judged then.
+  if (!onePerson(frames, { walk: mode === 'walk' })) return { ok: false, otherPerson: true, reason: OTHER_PERSON };
   // A frame is kept when at least ONE leg's hip, knee and ankle are seen (audit 2026-12-06: side-on, the far leg is hidden
   // behind the body, so demanding both legs dropped every frame). Which legs get numbers is decided per leg below.
   frames = frames.filter(f => f.px && Object.values(SIDE).some(s => [s.hip, s.knee, s.ankle].every(i => f.px[i]?.v > 0.3)));
   if (frames.length < 30) return { ok: false, reason: 'I need about 6 seconds of ' + (mode === 'run' ? 'running' : 'walking') + ' with your whole body in view. Try again a little further from the camera.' };
   const fps = (frames.length - 1) / ((frames[frames.length - 1].t - frames[0].t) / 1000);
+  // A walk that stops part of the way gets no numbers, and is told so (31 Dec 2026). Before the next check, so it is still said when
+  // the walker was seen clearly for a while and then lost.
+  const spells = stopCheck && mode === 'walk' ? stepSpells(frames) : null;
+  if (spells?.stopped && footTravel(frames) >= MIN_FOOT_TRAVEL) return { ok: false, stopped: true, reason: WALK_STOPPED };
   // Seen in too few of the pictures: no numbers, and no advice built on them (31 Dec 2026: a real person with Parkinson's, seen
   // in one frame in six, was given a side view, 3 steps and "brisk walking intervals").
   if (fps < MIN_SEEN_FPS) return { ok: false, reason: 'You could only be seen in part of this recording. Film again with your whole body, head to feet, in view all the way.' };
   // Real walking before any number (13 Dec 2026 review, movement.md): a person standing still filmed perfectly scored
   // 100/100 with 337 "steps"/min. A clear picture is not proof of motion, so the feet must move against the hips first.
   if (!(footTravel(frames) >= MIN_FOOT_TRAVEL)) return { ok: false, still: true, reason: notMoving(mode) };
+  // Still in every part of the film, though the feet drifted over the whole of it: a helper standing beside a treadmill was given
+  // 44 steps a minute when a real film was replayed (31 Dec 2026).
+  if (spells?.still) return { ok: false, still: true, reason: notMoving(mode) };
   const views = frames.map(f => viewOf(f.px));
   const view = views.filter(v => v === 'side').length >= views.length / 2 ? 'side' : 'front';
   const r = view === 'side' ? sideView(frames, fps, mode, speed) : frontView(frames, fps, mode);
@@ -95,8 +110,8 @@ export function analyseGait(frames, { mode = 'walk', speed = null } = {}) {
   return r;
 }
 
-export const NOT_WALKING = 'We couldn\'t see you walking, so there is no result this time. Try again: walk at your usual pace for about 6 seconds with your whole body in view.';
-export const NOT_RUNNING = 'We couldn\'t see you running, so there is no result this time. Try again: run at an easy pace for about 6 seconds with your whole body in view.';
+export const NOT_WALKING = 'We couldn\'t see you walking, so there is no result this time. Try again: walk at your usual pace for about 6 seconds with your whole body in view and only you in the picture.';
+export const NOT_RUNNING = 'We couldn\'t see you running, so there is no result this time. Try again: run at an easy pace for about 6 seconds with your whole body in view and only you in the picture.';
 const notMoving = mode => (mode === 'run' ? NOT_RUNNING : NOT_WALKING);
 // How far the feet must move against the hips, in leg lengths (spread between the 10th and 90th percentile of the
 // ankle's position). Side-on walking moves the ankle about 0.5–1 leg length;
@@ -117,46 +132,112 @@ export function footTravel(frames) {
   return best;
 }
 
+// ---------- A walk that stops and starts (31 Dec 2026) ----------
+// A real walk that stopped and went on in short slow steps was given a cadence and advice. Steps a minute mean nothing over
+// a film like that. This says only what was seen: the feet stopped. It never says why, and gives no health advice until a clinician has written it (docs/clinical-review/training-rehab.md).
+export const WALK_STOPPED = 'Your walk stopped part of the way, so there is no result this time. Film again: one straight walk at your usual pace, only you in the picture, whole body in view.';
+/** A second of film counts as still when the feet move less against the hips than MIN_FOOT_TRAVEL, or than STILL_SHARE of this
+ *  walker's own full step. [J] In seven real walks (read with Apple Vision, 31 Dec 2026) the smallest second was 0.4 of it or more. */
+export const STILL_SHARE = 0.3;
+/** [J] Somewhere in the film the feet must really step (twice the least travel) before a stop can be named: otherwise nobody walked. */
+export const REAL_STEP = 2 * MIN_FOOT_TRAVEL;
+export const STOP_MS = 1250;    // [J] feet still this long, with steps before and after, is a stop
+export const STILL_FILM = 1 / 3; // [J] or still for this much of the film, wherever it is: a moment's stand at the start or end is ordinary
+const SPAN = 1000, HOP = 250;   // [J] one second at a time (a slow step lasts about that), four looks a second
+/** { stopped, still }: stopped part of the way; or no steps in any part of the film. Parts where the walker was not seen count as neither. */
+export function stepSpells(frames) {
+  const w = [], views = []; let a = 0;
+  for (let s = frames[0]?.t; s + SPAN <= frames.at(-1)?.t; s += HOP) {
+    while (frames[a].t < s) a++;
+    let b = a; while (b < frames.length && frames[b].t < s + SPAN) b++;
+    const f = frames.slice(a, b), seen = [27, 28].some(k => f.filter(x => x.px[k]?.v >= LEG_SEEN).length >= 10) && // [J] 10 pictures; a foot not seen is not a foot standing still
+      f.every((x, i) => !i || x.t - f[i - 1].t <= HOP) && f.at(-1).t - f[0].t >= SPAN - HOP;
+    w.push(seen ? footTravel(f) : null); views.push(f.filter(x => viewOf(x.px) === 'side').length * 2 >= f.length ? 'side' : 'front');
+  }
+  const known = w.filter(Number.isFinite); if (!known.length) return { stopped: false, still: false };
+  // The full step is taken from the parts filmed from the same side: feet coming towards the phone move far less in the picture than
+  // feet crossing it, so somebody who turned the corner was told the walk had stopped (review, 31 Dec 2026).
+  const full = v => pct(w.filter((x, i) => x != null && views[i] === v), 0.9), lines = { side: Math.max(MIN_FOOT_TRAVEL, STILL_SHARE * full('side') || 0), front: Math.max(MIN_FOOT_TRAVEL, STILL_SHARE * full('front') || 0) };
+  const still = w.map((v, i) => (v == null ? null : v < lines[views[i]])), low = still.filter(Boolean).length;
+  if (Math.max(...known) < REAL_STEP && low * 2 > known.length || low === known.length) return { stopped: false, still: true };
+  if (low >= STILL_FILM * known.length) return { stopped: true, still: false };
+  const first = still.indexOf(false), last = still.lastIndexOf(false), need = 1 + Math.ceil((STOP_MS - SPAN) / HOP);
+  for (let i = first, n = 0; i <= last; i++) { n = still[i] ? n + 1 : 0; if (n >= need) return { stopped: true, still: false }; }
+  return { stopped: false, still: false };
+}
+export const walkStops = frames => stepSpells(frames).stopped;
+
+/**
+ * The straight crossings of a side-on film: [{ a, b, dir }], pictures a to b-1, all walked one way (dir 1 = to the right of the picture).
+ * Somebody walking back and forth in a room turns round, and "ahead" turns with them (1 Jan 2027: one direction was used for the whole
+ * film, so real good walks were told "stiff-knee swing"). The way they face comes from the feet (toe ahead of heel), over a second at a
+ * time so a few bad pictures are not a turn. Pictures of the turn itself, where the body is not side-on, belong to no crossing.
+ * A film walked one way, or on a treadmill, is one crossing with every picture in it, and reads exactly as it did before.
+ */
+export function crossings(frames) {
+  const toe = frames.map(f => (f.px[31].x - f.px[29].x) + (f.px[32].x - f.px[30].x)), all = [{ a: 0, b: frames.length, dir: Math.sign(mean(toe)) || 1 }];
+  const way = []; let lo = 0, hi = 0, sum = 0;
+  for (let i = 0; i < frames.length; i++) {
+    while (hi < frames.length && frames[hi].t <= frames[i].t + SPAN / 2) sum += Math.sign(toe[hi++]) || 0;
+    while (frames[lo].t < frames[i].t - SPAN / 2) sum -= Math.sign(toe[lo++]) || 0;
+    way.push(Math.sign(sum) || way[i - 1] || all[0].dir);
+  }
+  if (way.every(w => w === way[0])) return all;
+  const out = [];
+  for (let a = 0, b = 1; b <= frames.length; b++) if (b === frames.length || way[b] !== way[a]) {
+    let x = a, y = b; while (x < y && viewOf(frames[x].px) !== 'side') x++; while (y > x && viewOf(frames[y - 1].px) !== 'side') y--;
+    if (y > x) out.push({ a: x, b: y, dir: way[a] }); a = b;
+  }
+  return out.length ? out : all;
+}
+
 function sideView(frames, fps, mode, speed = null) {
   const N = NORMS[mode];
-  // Walking direction from the feet (toe ahead of heel) — works on a treadmill and overground.
-  const dir = Math.sign(mean(frames.map(f => (f.px[31].x - f.px[29].x) + (f.px[32].x - f.px[30].x)))) || 1;
+  // Walking direction from the feet (toe ahead of heel) — works on a treadmill and overground. One for each straight crossing.
+  const parts = crossings(frames), partOf = new Array(frames.length).fill(-1); parts.forEach((p, n) => partOf.fill(n, p.a, p.b));
+  const dirAt = i => parts[partOf[i]].dir, by = f => { const out = new Array(frames.length).fill(NaN); for (const p of parts) smooth(frames.slice(p.a, p.b).map(x => f(x, p.dir))).forEach((v, i) => { out[p.a + i] = v; }); return out; };
+  const tops = (sig, max) => parts.flatMap(p => peaks(sig.slice(p.a, p.b), minGap, max).map(i => i + p.a));
   const legLen = median(frames.map(f => (dist(f.px[23], f.px[27]) + dist(f.px[24], f.px[28])) / 2));
   const T = frames.map(f => f.t / 1000);
   const minGap = Math.max(3, Math.round(fps * (mode === 'run' ? 0.22 : 0.35)));
 
   const per = {};
   for (const [k, s] of Object.entries(SIDE)) {
-    const fwd = smooth(frames.map(f => dir * (f.px[s.ankle].x - mid(f.px[23], f.px[24]).x) / legLen));
-    const knee = smooth(frames.map(f => 180 - angle(f.px[s.hip], f.px[s.knee], f.px[s.ankle])));
+    const fwd = by((f, dir) => dir * (f.px[s.ankle].x - mid(f.px[23], f.px[24]).x) / legLen);
+    const knee = by(f => 180 - angle(f.px[s.hip], f.px[s.knee], f.px[s.ankle]));
     // Thigh angle from vertical, + = in front of the body (hip flexion), − = behind (hip extension).
-    const thigh = smooth(frames.map(f => Math.atan2(dir * (f.px[s.knee].x - f.px[s.hip].x), f.px[s.knee].y - f.px[s.hip].y) * 180 / Math.PI));
+    const thigh = by((f, dir) => Math.atan2(dir * (f.px[s.knee].x - f.px[s.hip].x), f.px[s.knee].y - f.px[s.hip].y) * 180 / Math.PI);
     // 15 Dec 2026 (movement brief, Q03): a heel strike found on a frame where that leg's hip, knee or ankle was not seen
     // (visibility under LEG_SEEN) is a guess, not a step: it is dropped even when the leg is seen well on most frames.
     const legV = i => Math.min(frames[i].px[s.hip].v, frames[i].px[s.knee].v, frames[i].px[s.ankle].v);
-    const hs = peaks(fwd, minGap, true).filter(i => fwd[i] > 0.05 && legV(i) >= LEG_SEEN);
-    const to = peaks(fwd, minGap, false).filter(i => fwd[i] < 0);
+    const hs = tops(fwd, true).filter(i => fwd[i] > 0.05 && legV(i) >= LEG_SEEN);
+    const to = tops(fwd, false).filter(i => fwd[i] < 0);
     per[k] = { fwd, knee, thigh, hs, to };
   }
 
   // Audit B6: side-on, the far leg is hidden behind the body and the tracker mostly guesses it. A leg counts only when
   // its hip, knee and ankle are seen at a median confidence of 0.6 or more; otherwise it gets no numbers and no
   // left/right comparison is made (a guessed leg produced asymmetries that were never there).
-  const seen = {};
-  for (const [k, s] of Object.entries(SIDE)) seen[k] = median(frames.map(f => Math.min(f.px[s.hip].v, f.px[s.knee].v, f.px[s.ankle].v))) >= LEG_SEEN;
+  // Asked of each crossing: after a turn the other leg is the near one. A leg's events count only from the crossings where it was seen.
+  const seen = {}, seenIn = {};
+  for (const [k, s] of Object.entries(SIDE)) {
+    seenIn[k] = parts.map(p => median(frames.slice(p.a, p.b).map(f => Math.min(f.px[s.hip].v, f.px[s.knee].v, f.px[s.ankle].v))) >= LEG_SEEN); seen[k] = seenIn[k].some(Boolean);
+    for (const e of ['hs', 'to']) per[k][e] = per[k][e].filter(i => seenIn[k][partOf[i]]);
+  }
   if (!seen.L && !seen.R) return { ok: false, reason: 'I couldn\'t see your legs clearly. Film side-on in good light, with your whole body in view.' };
   // A clearly seen leg also needs its own steps (13 Dec 2026 review, movement.md): a far leg with high confidence but no
   // heel strikes (a still foot, a mobility aid, a tracker stuck on the wrong spot) still had its step length marked
   // acceptable. Each side is measured only from its own events; a seen leg with fewer than 2 heel strikes gets no numbers.
   const stepless = {};
-  for (const k of ['L', 'R']) { stepless[k] = seen[k] && per[k].hs.length < 2; if (stepless[k]) seen[k] = false; }
+  for (const k of ['L', 'R']) if (seen[k] && per[k].hs.length < 2) { seen[k] = false; stepless[k] = seenIn[k].every(Boolean); } // near the camera only for a moment after a turn: not seen clearly
   if (!seen.L && !seen.R) return { ok: false, still: true, reason: notMoving(mode) };
   const both = seen.L && seen.R;
   const allHS = [...(seen.L ? per.L.hs.map(i => ({ i, s: 'L' })) : []), ...(seen.R ? per.R.hs.map(i => ({ i, s: 'R' })) : [])].sort((a, b) => a.i - b.i);
   if (allHS.length < (both ? 4 : 2)) return { ok: false, reason: 'I couldn\'t pick out enough steps. ' + (mode === 'run' ? 'Run' : 'Walk') + ' side-on to the camera for at least 6 seconds, or use a treadmill.' };
 
   // One leg seen: its heel strikes are a full stride apart, so steps per minute is twice the strides.
-  const stepTimes = []; for (let j = 1; j < allHS.length; j++) stepTimes.push((T[allHS[j].i] - T[allHS[j - 1].i]) / (both ? 1 : 2));
+  const bothIn = n => both && seenIn.L[n] && seenIn.R[n]; // asked of the crossing, and a step never spans a turn
+  const stepTimes = []; for (let j = 1; j < allHS.length; j++) { const n = partOf[allHS[j].i]; if (partOf[allHS[j - 1].i] === n) stepTimes.push((T[allHS[j].i] - T[allHS[j - 1].i]) / (bothIn(n) ? 1 : 2)); }
   const cadence = 60 / median(stepTimes.filter(x => x > 0.15 && x < 1.5));
 
   const stats = {};
@@ -167,7 +248,7 @@ function sideView(frames, fps, mode, speed = null) {
     const stance = [], swingKnee = [], contactKnee = [], hipExt = [], stepLen = [], strike = [], cycles = [];
     for (let j = 0; j < p.hs.length - 1; j++) {
       const a = p.hs[j], b = p.hs[j + 1], dur = T[b] - T[a];
-      if (dur < 0.3 || dur > 2.5) continue;
+      if (partOf[a] !== partOf[b] || dur < 0.3 || dur > 2.5) continue;
       const toe = p.to.find(i => i > a && i < b);
       if (toe != null) {
         stance.push((T[toe] - T[a]) / dur * 100);
@@ -183,9 +264,10 @@ function sideView(frames, fps, mode, speed = null) {
     stats[k] = { stance: median(stance), swingKnee: median(swingKnee), contactKnee: median(contactKnee), hipExt: median(hipExt), stepLen: median(stepLen), strike: median(strike), n: cycles.length };
     curves[k] = cycles.length ? cycles[0].map((_, n) => mean(cycles.map(c => c[n]))) : [];
   }
-  const trunk = median(frames.map(f => {
+  const trunk = median(frames.flatMap((f, i) => {
+    if (partOf[i] < 0) return [];
     const h = mid(f.px[23], f.px[24]), s = mid(f.px[11], f.px[12]);
-    return Math.sign(dir * (s.x - h.x)) * fromVertical(h, s);
+    return [Math.sign(dirAt(i) * (s.x - h.x)) * fromVertical(h, s)];
   }));
 
   const metrics = [], findings = [];

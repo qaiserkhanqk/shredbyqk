@@ -93,8 +93,43 @@ Added after a walk through the app as someone who is struggling: "I cry every da
 | Rule id | Plain wording | Numbers | Source | Status |
 |---|---|---|---|---|
 | mind.chat.feelings | Sadness, worry, panic, grief, loneliness and "I want to talk" get a short kind reply, one small step, then "a doctor or counsellor can help" and "if you ever feel unsafe, open Help now". | none | [J] (`js/chat-feelings.js`) | Applies now. Words and phrase lists need review, Roman Urdu and Urdu included. |
+| mind.chat.feelings.numb | "I feel numb and tired of everything" (a feeling, no body part named) and "I've been crying every day for weeks" get the gentle check with the emergency numbers. A numb limb, or "numb" alone, keeps the injury answer. To decide: "numb inside my thigh" gets the gentle check today, from the older distress list, which was not changed. | none | [J] (`js/chat-feelings.js`, 31 Dec 2026) | Applies now. Not yet checked. |
 | mind.chat.most-days | "Nothing feels worth it", crying every day, or feeling empty gets the existing gentle check with the emergency numbers. | none | [J] | Applies now. More careful than before. |
 | mind.chat.eating | Skipping meals because of feeling fat, fear of eating, or guilt after eating gets the existing eating-problem reply. | none | [J] | Applies now. More careful than before. |
 | mind.chat.net | A personal statement about none of what the app does is asked about, never answered with a page that shares one word. | none | [J] | Applies now. |
 
 How many real messages these lists catch is not known. The test sentences are made up.
+
+### Words that now go to a safer reply (31 December 2026)
+
+[J], not yet checked by a clinician. Added to the chat's existing rules (`js/chatbot.js`), after an independent review found them missed: "made myself sick / throw up / vomit" (eating problem reply), "twisted my…", "pulled a muscle", "my back is killing me" (injury reply), "sar ghoom…", "saans phool…" (medical reply), "haamla", "pait se hoon" (pregnancy reply). No crisis pattern was changed. A person who says they are losing weight without meaning to is told to see their doctor.
+
+### Symptoms written in the chat: open questions (31 December 2026)
+
+Not answered and not signed by a clinician. Today each of these gets the existing reply: contact QK, please do not train through it, see a doctor. Should any of them get a stronger one, such as "see a doctor today" or an ambulance number?
+
+- **Signs of a stroke (please look at this first, with the next one).** Not signed. Since 31 December 2026 one rule (`js/stroke-signs.js`) reads a drooping face, slurred or lost speech, sudden weakness or numbness on one side or in an arm or leg, sudden loss of sight or balance, sudden confusion, and "having a stroke", in English, Roman Urdu and Urdu; signs from the NHS page "Symptoms of a stroke", read 31 December 2026; which words count is [J]. The reply now starts "Call an ambulance now (number). Don't wait for a chat reply." and leaves out "see a doctor today", because the NHS says to call at once. Please check: is that wording right? Should it also say to call even if the signs have stopped, and to note the time they began? Should a sudden worst-ever headache on its own get this reply (today it gets "contact QK, see a doctor")? Which signs are missing? The rule is known to miss some wordings: on 40 stroke messages nobody had tuned it on, it missed 8 (31 December 2026); seven of those were then added, so a new count needs new messages. Two more questions: "my right side is weak" is treated as gym talk, while "has gone weak" gets the ambulance; should the first ask "Did this start suddenly?" instead? And sudden darkness before both eyes with dizziness gets "see a doctor today" with the ambulance second: is that right?
+- **Please look at this one first.** Illness together with "can't breathe properly" or "struggling to breathe", confusion, or a sudden worst-ever headache: the member gets only the "I'm ill today" rest-day answer and "see a doctor". Should this be the red-flag reply with the ambulance number?
+- Fever with a stiff neck and a rash: not treated as urgent
+- The words that show someone is struggling (English, Roman Urdu, Urdu script): the app's list was written by judgement [J], not by a psychologist. On 31 Dec 2026, 11 of 28 newly worded sad messages were missed before those words were added. Please give your own list, and check the kind reply itself. Until then a message the app does not understand ends with "Help now in Mind"
+- Brown, dark or bloody urine after training (please look at this one second)
+- A change in vision, such as blurring or seeing stars, while lifting
+- A racing heart at rest, or a heart that skips beats
+- Breathlessness
+- Vomiting blood in a message that also shows distress: it gets the support reply plus the doctor line, not the red-flag reply
+- Making oneself sick: it gets the eating-problem reply
+- A symptom the person says they do not have ("I'm not breathless") may still get the careful reply. Is that acceptable?
+
+More open questions from the second independent review (31 December 2026), also unanswered and unsigned:
+
+- Fever after a birth, and headache or migraine in pregnancy: no midwife or maternity wording is given, even when the stage is set in the app
+- Covid with a tight chest: not treated as a red flag
+- "I took 10 panadol and I feel ill": not treated as a possible overdose
+- Fever with a stiff neck, or with a rash that does not fade; food poisoning with blood in the stool: the ordinary "I'm ill today" answer, or contact QK and a doctor
+- Migraine with loss of sight in one eye; "worst headache of my life while lifting"
+- "I feel sick after eating so I skip meals": not caught as an eating worry
+- "I throw up after leg day": gets the eating-problem reply, though effort is at least as likely
+
+- A pad soaked every 1 to 2 hours: the heavy-period page says "see your doctor". Is that enough, or should it say to get help the same day?
+
+Not open: a pad or tampon every hour now gets the sentence the app already had, "Get medical help now if you soak through a pad or tampon every hour".

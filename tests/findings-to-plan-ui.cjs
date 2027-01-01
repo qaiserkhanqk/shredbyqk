@@ -48,7 +48,7 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
       S.gaits = [{ at, mode: 'walk', view: 'front', findings: ['Hip drop on the left'], level: 'fair', angles: 'good', cadence: 110 }]; S.landings = [{ at, L: 14, R: 13, asym: 1, n: 3, level: 'good' }]; localStorage.setItem('shred_qk_v1', JSON.stringify(S)); });
     await open();
     const act = await p.evaluate(() => Object.keys(window.__shred.S.weakLinks?.active || {}));
-    check('walking and landing both reach the plan', act.includes('walking') && act.includes('landing'), act);
+    check('landing reaches the plan, walking does not (1 Jan 2027: results only)', !act.includes('walking') && act.includes('landing'), act);
     const day = await text('#todayList'); check('…and the workout shows them', /Hip Abduction|Lateral Walk/.test(day), day);
     check('no page errors', !errs.length, errs.join(' | '));
   } catch (e) { check('run completed', false, e.message); }

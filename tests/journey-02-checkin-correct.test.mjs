@@ -44,7 +44,7 @@ const dayKey = LOAD.dayKey, todays = S => S.readiness.filter(x => dayKey(x.at) =
 
 /* ---------- The screen's save step, as written in js/app.js ---------- */
 const APP = read('js/app.js');
-ok('00a the screen keeps one check-in a day: it removes today\'s entry before adding the new one', APP.includes('S.readiness = S.readiness.filter(x => dayKey(x.at) !== dayKey(entry.at)); S.readiness.push(entry); if (S.checkin?.day === todayKey()) delete S.checkin; delete S.readyOffer;'));
+ok('00a the screen keeps one check-in a day: it removes today\'s entry before adding the new one', APP.includes('S.readiness = S.readiness.filter(x => dayKey(x.at) !== dayKey(entry.at)); S.readiness.push(entry); if (S.checkin?.day === todayKey()) delete S.checkin; dropEasierUnlessWorse(')); // 31 Dec 2026: the easier day she chose now stays when the new answers are worse (tests/ill-and-easier.test.mjs); one check-in a day is unchanged
 ok('00b the screen saves nothing when buildCheckin returns no entry', APP.includes('if (!built.entry) { toast(built.message); return; }'));
 ok('00d an unmoved slider is drawn as unanswered ("–"), not as a number', APP.includes("`<label class=\"field slider\">${label} <span class=\"val\" id=\"${id}v\">${has ? saved : '–'}</span>") && APP.includes("${has ? '' : 'data-unanswered aria-valuetext=\"not answered yet\"'}"));
 ok('00e the easier session is set and undone only by her own taps', APP.includes("if (e1) e1.onclick = () => { S.readyOffer = { day: todayKey(), at: Date.now(), via: 'home' };") && APP.includes('if (e2) e2.onclick = () => { delete S.readyOffer;'));

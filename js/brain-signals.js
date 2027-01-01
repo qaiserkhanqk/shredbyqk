@@ -9,6 +9,7 @@
 // Bloods and cycle come through an adapter (getBloodsSignals / getCycleSignals, built on branch claude/fx-bloodsplan);
 // until those exist the adapter returns empty and those rules simply never fire.
 // Pure apart from reading the adapters; tests/daybrain.test.mjs. Rules: js/brain-rules.js. Decision: js/brain-today.js.
+import { illOn } from './brain-checkin.js';
 import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import { loadSpike, dayKey } from './load.js';
 import { spikeOf } from './loadone.js';
@@ -16,6 +17,10 @@ import { addDays, nightSleepMin, clockMin, clockSpread } from './health.js';
 import { isSleepCorrection, sleepByWakeDay } from './daily-inputs.js'; // 20 Dec 2026: the one sleep correction rule (QK decision D)
 import { isEstimate, measured } from './readyone.js';
 import { targets, maintenance } from './nutrition.js';
+import * as N from './nutrition.js';
+import { gather as beautyInputs } from './beauty/focus.js'; // the Skin page's own reading of the food log (31 Dec 2026)
+import { on as calorieFree } from './nocal.js';
+import { healthFlagsOf } from './health-profile.js';
 import { e1rm } from './bests.js';
 import { RULES } from './bloods-rules.js';
 import { brainSignal } from './trainload.js';
@@ -353,7 +358,7 @@ function mind(S, today, out, now) {
   const lf = moodLowFortnight(S.moodLog, now);
   if (lf) out.moodLow14 = { key: 'moodLow14', area: 'mind', label: 'Low mood, last 2 weeks', value: lf.low, unit: `of ${lf.days} days`, at: today, source: 'your mood check-in', by: lf.by, say: `low mood on ${lf.low} of the last ${lf.days} days you logged` };
   const x = extrasOn(S, today);
-  if (x?.ill) out.ill = { key: 'ill', area: 'recovery', label: 'Feeling ill', value: true, unit: '', at: today, source: 'your check-in', say: 'you said you feel ill' };
+  if (illOn(S, today)) out.ill = { key: 'ill', area: 'recovery', label: 'Feeling ill', value: true, unit: '', at: today, source: 'your check-in', say: 'you said you feel ill' };
   for (const k of ['irritability', 'cravings', 'cramps']) if (Number.isFinite(x?.[k])) out[k] = { key: k, area: k === 'cramps' ? 'cycle' : 'mind', label: `${k[0].toUpperCase()}${k.slice(1)} (0 to 3)`, value: x[k], unit: '/3', at: today, source: 'your check-in', say: `${k} ${x[k]} out of 3` };
   const sess = mindSessions(S, now - 7 * DAY, now);
   out.mindSessions = { key: 'mindSessions', area: 'mind', label: 'Mind sessions, last 7 days', value: sess, unit: '', at: today, source: 'Mind tab', say: `${sess} Mind session${sess === 1 ? '' : 's'} this week` };
@@ -380,6 +385,17 @@ function skin(S, today, out, now) {
   const logged = days.filter(k => extrasOn(S, k) || S.skin?.feel?.[k]), n = logged.filter(spots).length;
   if (logged.length) out.breakouts = { key: 'breakouts', area: 'skin', label: 'Breakout days, last 14', value: n, unit: `of ${logged.length} logged`, at: today, source: 'your check-in', say: `breakouts on ${n} of ${logged.length} days logged`, today: spots(today), severe: (S.skin?.ratings || []).some(r => r.at > now - 14 * DAY && r.r?.breakouts >= 4) };
   if (S.beauty?.skin?.routine) { const log = S.skin?.done || {}, done = Object.fromEntries(Object.entries(log).filter(([, d]) => d?.am?.length || d?.pm?.length)); out.skinRoutine = { key: 'skinRoutine', area: 'skin', label: 'Skin routine days, last 7', value: days.slice(0, 7).filter(k => done[k]).length, unit: 'of 7', at: today, source: 'skin routine', say: '', todayDone: !!done[today] }; }
+}
+/** Breakouts are a concern she ticked in the Skin routine, and the last days had more refined grains and sugar than her
+ *  own usual. Skin has said this on its own page since 14 Dec 2026 (js/beauty/focus.js 'gl': one 12-week randomised
+ *  trial, Smith 2007, PMID 17616769); Food never heard it. No new cut-off: the figure is the Skin page's own. Silent for
+ *  under-18s, calorie-free mode (which also covers pregnancy and after a birth) and diabetes, where less sugar can matter. */
+function sweetSpots(S, today, out, now) {
+  if (![].concat(S.beauty?.skin?.routine?.answers?.concerns || []).includes('breakouts')) return;
+  const p = S.profile || {}, f = healthFlagsOf(S);
+  if (p.ageBand === 'under18' || !(+p.age >= 18) || calorieFree(S) || ['diabetes', 'insulin', 'sulfonylurea', 'diabetesMeds'].some(x => f.has(x))) return;
+  let high = null; try { high = beautyInputs(S, { N, now }).glycaemicHigh; } catch { high = null; }
+  if (high === true) out.sweetSpots = { key: 'sweetSpots', area: 'skin', label: 'Sweet and white-flour foods, last 3 days', value: true, unit: '', at: today, source: 'your food log', say: 'more sweet and white-flour food than your usual', private: true };
 }
 function hair(S, today, out, now) {
   const c = (S.beauty?.hair?.counts || []).filter(x => x.n >= 0).sort((a, b) => a.at - b.at); if (!c.length) return;
@@ -445,7 +461,7 @@ export const SOURCES = Object.freeze({
   checkin: { label: 'Morning and mood check-ins', keys: ['soreness', 'fatigue', 'stress', 'sleepQ', 'wellness', 'mood', 'moodLow14', 'ill', 'irritability', 'cravings', 'cramps'] },
   food: { label: 'Food log and weigh-ins', keys: ['kcal', 'protein', 'ea', 'weightTrend'] },
   training: { label: 'Training log and camera', keys: ['acwr', 'adherence', 'stall', 'rpe', 'weakLinks', 'phaseTrim'] },
-  skin: { label: 'Skin', keys: ['breakouts', 'skinRoutine'] },
+  skin: { label: 'Skin', keys: ['breakouts', 'skinRoutine', 'sweetSpots'] },
   hair: { label: 'Hair', keys: ['shedding'] },
   bloods: { label: 'Blood results', keys: ['doctorFlag', 'bloodUrgent'], prefix: 'blood.' },
   cycle: { label: 'Cycle tracking', keys: ['cycle', 'cramps'] },
@@ -465,7 +481,7 @@ export const WEARABLE_STALE_DAYS = 2, BLOODS_STALE_DAYS = 183;
 export function gather(S, opts = {}) {
   const now = opts.now ?? Date.now(), today = dayKey(now), out = {}, ignored = [], prefs = prefsOf(S);
   recovery(S, today, out, opts); load(S, today, out, now); nutrition(S, today, out, now); training(S, today, out, now);
-  mind(S, today, out, now); habits(S, today, out); skin(S, today, out, now); hair(S, today, out, now);
+  mind(S, today, out, now); habits(S, today, out); skin(S, today, out, now); sweetSpots(S, today, out, now); hair(S, today, out, now);
   bloods(out, opts.bloods, today); cycle(out, opts.cycle, today);
   const p = S.profile || {}, C = opts.cycle, health = p.health || {};
   // Travel or shift work: last night's wake time more than 3 hours from the usual one.
@@ -516,6 +532,7 @@ export function gather(S, opts = {}) {
   // Cramps belong to both check-ins and cycle tracking: either one switched off removes them everywhere, including the
   // explanation (13 Dec 2026 review, recovery.md R1).
   if (prefs.off?.cycle) delete out.cramps;
+  if (prefs.off?.food) delete out.sweetSpots; // made from Skin and Food: either one switched off removes it
   for (const [src, v] of Object.entries(prefs.off || {})) if (v) ignored.push({ source: src, why: `${SOURCES[src]?.label || src}: switched off by you` });
   const ctx = {
     female: p.sex === 'female', minor: p.ageBand === 'under18' || (+p.age > 0 && +p.age < 18), goal: p.goal || null,

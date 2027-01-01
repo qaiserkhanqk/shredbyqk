@@ -15,7 +15,7 @@ const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/')
 const BANNED = /\b(accurate|accuracy|validated|diagnos(e|es|ed|ing)|treat(s|ed|ing|ment)?|cure[sd]?|unlock\w*|elevate\w*|revolutionise\w*|game-changer)\b/i;
 (async () => {
   fs.mkdirSync(SHOTS, { recursive: true });
-  const b = await launch(), errs = [];
+  const b = await launch(), errs = []; require('./lib/midmonth.cjs').midMonth(b); // 1 Jan 2027: 'this month' is empty on the 1st
   try {
     const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c.route('https://shred.local/**', serve);
     await require('./browser.cjs').withUrdu(c); // 30 Dec 2026: Urdu is tested here, and it ships paused (js/urdu-pause.js)

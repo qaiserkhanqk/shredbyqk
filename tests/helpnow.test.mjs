@@ -8,6 +8,14 @@ const check = (n, ok, d = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'ok
 
 check('no country chosen: UAE and Pakistan both shown', H.countriesFor({}).map(c => c.id).join() === 'uae,pakistan');
 check('chosen country wins', H.countriesFor({ help: { country: 'uk' } })[0].id === 'uk' && H.countriesFor({ help: { country: 'uk' } }).length === 1);
+// 1 Jan 2027: one country rule for the Help now page and the chat's emergency button.
+{ const ids = (S, z) => H.helpCountries(S, z).map(c => c.id).join(), at = (shopsIn, z) => ids({ profile: { shopsIn } }, z), DXB = 'Asia/Dubai', KHI = 'Asia/Karachi';
+  check('UAE or Pakistan, saved and now: that country', at('ae', DXB) === 'uae' && at('pk', KHI) === 'pakistan');
+  check('the two disagree, or only one is known: both', [at('pk', DXB), at('ae', KHI), at('ae', ''), ids({}, DXB), ids({}, KHI), ids({}, ''), ids(null, '')].every(x => x === 'uae,pakistan'));
+  check('anywhere else, saved or now: not known, so no number', [at('gulf', 'Asia/Riyadh'), at('uk', 'Europe/Paris'), at('uk', 'Europe/London'), at('na', 'America/New_York'), at('ae', 'Europe/Paris'), at('uk', DXB), ids({}, 'Europe/Paris')].every(x => x === ''));
+  check('a chosen country wins anywhere', ids({ help: { country: 'uk' }, profile: { shopsIn: 'ae' } }, DXB) === 'uk' && ids({ help: { country: 'other' } }, DXB) === 'other');
+  check('the 1122 note stays', /only parts of other provinces/.test(H.helpCountries({ profile: { shopsIn: 'pk' } }, KHI)[0].note));
+  const src = f => readFileSync(f, 'utf8'); check('page and button use the one rule and no other', ['js/helpnow-ui.js', 'js/chat-emergency.js'].every(f => /helpCountries\(S/.test(src(f)) && !/countriesFor\(|shopsIn|Asia\//.test(src(f)))); }
 // 23 Dec 2026, deliberate change: a mental-health line was added after the emergency numbers (js/safety.js has the page
 // and date it was read on). Was: ambulance and police only.
 // 23 Dec 2026: the UAE and Pakistan mental-health lines added on 22 Dec were removed on QK's instruction; emergency numbers only.

@@ -15,6 +15,7 @@ import * as SC from './skinscan.js';
 import * as P from './scanprivacy.js';
 import * as CMP from './skin-compare.js'; // 23 Dec 2026: one guard for every photo comparison
 import { fallbackHTML } from './skin-entry.js'; // 23 Dec 2026: an unreadable scan never reassures; Log manually and Get help beside Retake
+import { heldActives } from './skin-rules.js';
 import { evidenceCard, sponsoredSlot, productsFor } from './beauty/evidence.js';
 import { provider } from './skinface.js';
 import * as FX from './skinfx.js';
@@ -58,11 +59,29 @@ export function initSkinCheck(x) {
 }
 /** Leaving the screen, signing out or switching person: camera off, every frame, canvas and unsaved result cleared. */
 export function leaveSkinCheck() {
+  giveBack();
   stopScan();
   dropPending();
   closeArea(); poor = null; viewing = null; manual = null; view = 'all';
   P.wipeVisuals({ canvases: [$('#scCanvas')] });
   const r = $('#scResult'); if (r) { r.innerHTML = ''; r.hidden = true; }
+}
+/* One Scan (js/onescan-ui.js) borrows this camera for its face part, 31 Dec 2026: the same scan, checks and refusals. */
+let lent = null;
+/** The camera box goes back to this page. */
+function giveBack() { const g = lent; lent = null; if (g) g.home.insertBefore(g.box, g.before); return g; }
+/** Runs the scan inside `host`. done({ ok } | { ok: false, why, noCamera } | { closed }). A good result waits, unsaved, for saveFaceScan. */
+export function scanFaceFor(host, done) {
+  giveBack(); const box = $('#scCam'); lent = { box, home: box.parentNode, before: box.nextSibling, done }; host.append(box);
+  return startScan('front');
+}
+/** Tells One Scan how it ended. False when nobody borrowed the camera, so the page carries on as usual. */
+function ended(r) { const g = giveBack(); if (!g) return false; poor = null; manual = null; g.done(r); return true; }
+export function faceTap(e) { const t = e.target.closest('[data-sc]'); if (!lent || !t) return false; onClick(e); return true; }
+export const dropFaceScan = () => { giveBack(); stopScan(); dropPending(); SC.holdScan(null); };
+export async function saveFaceScan() {
+  if (!pending || !SC.canSave(pending.outcome)) return { ok: false, gone: true };
+  storeCheck(SC.toCheck(pending.outcome, { id: Date.now(), at: pending.at, provider: provider().id })); dropPending(); return { ok: true }; // numbers only: a photo is kept only from the Skin page's own tick
 }
 function dropPending() { if (pending) P.wipeVisuals({ canvases: [pending.canvas, ...Object.values(pending.pics || {})] }); pending = null; page = null; }
 function closeArea() { block?.stop(); block = null; areaOpen = null; const s = $('#scLayer'); if (s) { s.hidden = true; s.innerHTML = ''; } }
@@ -71,6 +90,7 @@ function closeArea() { block?.stop(); block = null; areaOpen = null; const s = $
 export async function renderSkinCheck() {
   const s = st(), minor = BP.isMinor(X.S), last = saved().slice(-1)[0];
   $('#scIntro').innerHTML = `<button class="cta" type="button" data-sc="front" id="scStart">Scan face</button>
+    <p class="small" id="scClear" style="margin:0">${esc(SC.CLEAR_FACE)}</p>
     <div class="sc-week" id="scWeek" role="group" aria-label="Scans this week">${SC.weekDots(s.checks, Date.now()).map(d => { const on = d.id != null, name = new Date(d.at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }), dot = `<span aria-hidden="true">${d.day}</span><i aria-hidden="true"></i>`; return on ? `<button type="button" class="on${d.today ? ' today' : ''}" data-sc="open" data-id="${esc(d.id)}" aria-label="${name}: open scan">${dot}</button>` : `<span class="${d.today ? 'today' : ''}" role="img" aria-label="${name}: no scan">${dot}</span>`; }).join('')}</div>
     <p class="muted small" id="scLast" style="margin:0">${last ? `Last scan ${day(last.at)}` : 'No saved scans yet.'}</p>
     <p class="muted small" style="margin:0">Pictures stay on this phone.</p>
@@ -191,7 +211,7 @@ function renderType() {
 /* ---------- Suggestions: from saved, good-quality scans only ---------- */
 function recContext() {
   const t = BP.skinType(X.S), c = saved().slice(-1)[0];
-  return { type: t.type, sensitive: t.sensitive, typeWhy: t.why, concerns: c ? C.concernsFrom(c.zones) : {}, pregnant: BP.isPregnant(X.S), minor: BP.isMinor(X.S) };
+  return { type: t.type, sensitive: t.sensitive, typeWhy: t.why, concerns: c ? C.concernsFrom(c.zones) : {}, pregnant: BP.isPregnant(X.S), minor: BP.isMinor(X.S), rx: BP.routineAnswers(X.S).rx, held: heldActives(BP.conditions(X.S)) };
 }
 function renderRecs() {
   const ctx = recContext(), r = BP.forPlanning(C.recommend(ctx), X.S), sponsored = r.ingredients.flatMap(i => productsFor(i.id)).find(p => p.sponsored);
@@ -301,7 +321,7 @@ async function startScan(facing) {
   stopScan(); dropPending(); closeArea(); SC.holdScan(null); poor = null; viewing = null; manual = null; view = 'all'; renderResult();
   cam ||= P.cameraSession({ onEnded: () => interrupt('Camera access ended. Nothing was saved.') });
   const v = $('#scVideo'); $('#scCam').hidden = false; say('Starting camera…'); progress(0);
-  document.body.classList.add('sc-live'); chips([], null);
+  document.body.classList.add('sc-live'); chips([], null); $('#scClearLive').textContent = SC.CLEAR_FACE;
   let stream;
   try {
     if (!provider().onDevice) throw Object.assign(new Error('no model'), { code: 'nomodel' });
@@ -309,6 +329,7 @@ async function startScan(facing) {
   } catch (e) {
     stopScan();
     manual = e?.code === 'nomodel' ? 'Face scanning is not available on this phone.' : 'Camera not available. Allow camera access in Settings to scan.';
+    if (ended({ ok: false, why: manual, noCamera: true })) return;
     return renderResult();
   }
   if (!stream) return; // the person left while the permission prompt was open: the stream was already stopped
@@ -333,6 +354,7 @@ function stopScan() {
 /** Background, timeout or the camera taken away: stop, clear the unsaved result too, and say so once. */
 function interrupt(text) {
   stopScan(); dropPending(); closeArea(); P.wipeVisuals({ canvases: [$('#scCanvas')] });
+  if (ended({ ok: false, why: text })) return;
   poor = { text }; renderResult();
 }
 /** The live drawing: every screen frame, from the newest landmarks and the newest reading. */
@@ -419,6 +441,7 @@ function finish(active) {
     pending = { outcome, canvas: L.canvas, maps: L.maps, rect: L.rect, pics: {}, facing, at: Date.now() }; keepNow = null;
     const first = SC.workAreas(outcome.zones)[0]; page = first ? 0 : null; view = first ? first.sign : 'all';
   }
+  if (ended(outcome.ok ? { ok: true } : { ok: false, why: outcome.reason?.text })) return;
   renderSkinCheck().then(() => $('#scResult').scrollIntoView?.({ block: 'start' }));
 }
 /** The scan's numbers for the routine: the saved record, or this unsaved one held in memory only. */
@@ -426,6 +449,11 @@ function toRoutine() {
   if (pending) SC.holdScan(X.S, SC.toCheck(pending.outcome, { id: `now${pending.at}`, at: pending.at, provider: provider().id }));
   else SC.holdScan(null);
   document.querySelector('#skincheck [data-go="skinroutine"]')?.click();
+}
+function storeCheck(check) {
+  const s = st(); s.checks.push(check);
+  for (const old of K.thin(s.checks, MAX_CHECKS)) if (old.photo) delPhoto(old.id).catch(() => { old.photoOrphan = true; });
+  X.persist();
 }
 async function saveScan() {
   if (!pending || !SC.canSave(pending.outcome)) return; // a poor scan has no path to here
@@ -436,9 +464,7 @@ async function saveScan() {
     try { const blob = await new Promise(res => pending.canvas.toBlob(res, 'image/jpeg', 0.8)); if (!blob) throw new Error('no blob'); await putPhoto(check.id, blob); check.photo = true; check.polygons = pending.outcome.polygons; }
     catch { photoNote = ' The photo could not be kept; the numbers were saved.'; }
   }
-  s.checks.push(check);
-  for (const old of K.thin(s.checks, MAX_CHECKS)) if (old.photo) delPhoto(old.id).catch(() => { old.photoOrphan = true; });
-  X.persist(); dropPending(); viewing = check;
+  storeCheck(check); dropPending(); viewing = check;
   await renderSkinCheck();
   X.toast('Scan saved on this phone.' + photoNote);
 }
@@ -448,7 +474,7 @@ async function onClick(e) {
   const t = e.target.closest('[data-sc],[data-area],[data-quiz],[data-type]'); if (!t) return;
   const s = st(), act = t.dataset.sc;
   if (act === 'front' || act === 'back') return startScan(act);
-  if (act === 'stop') { stopScan(); return renderSkinCheck(); }
+  if (act === 'stop') { stopScan(); if (ended({ closed: true })) return; return renderSkinCheck(); }
   if (act === 'live') { if (scan) { scan.view = t.dataset.view; scan.picked = true; light(scan); } return; }
   if (act === 'view') { view = t.dataset.view; return renderResult(); }
   if (act === 'next') return turn(page + 1);

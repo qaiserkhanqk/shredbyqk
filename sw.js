@@ -2,7 +2,7 @@
 // 22 Dec 2026 (docs/roadmap/reliability.md): app code is served from the installed build; a new build is fetched
 // whole in the background and takes over when the page says it is safe (was network-first, which downloaded the app
 // again on every open and could mix old and new files). Models and audio are cache-first (large, rarely change).
-const CACHE = 'shred-qk-v351';
+const CACHE = 'shred-qk-v352';
 const SHELL = [
   'js/build.js', 'js/launch-flags.js', // one build ID and the launch switches (R2, 18 Dec 2026)
   'js/studio-shell.js', // QK Studio preview gate (20 Dec 2026). css/studio.css, fonts/inter and img/studio are not
@@ -89,7 +89,8 @@ const SHELL = [
   'js/ownerpreview-personas.js',
   'js/assess.js',
   'js/assist-i18n.js',
-  'js/assist.js',
+  'js/assist.js', 'js/unwell-words.js', 'js/alarm-words.js', 'js/knowledge-match.js', 'js/knowledge-more.js',
+  'js/assist-own.js',
   'js/athletes.js',
   'js/barcode.js',
   'js/bloods.js',
@@ -244,6 +245,7 @@ const SHELL = [
   'js/combine/dropjump.js',
   'js/learn.js',
   'js/learn-ui.js',
+  'js/chat-emergency.js',
   'js/helpnow.js',
   'js/helpnow-ui.js',
   'js/workout-evidence.js',
@@ -410,6 +412,8 @@ const SHELL = [
   'js/lg-month.js',
   'js/organ-results.js',
   'js/organ-list-ui.js',
+  'js/organ-ages.js',
+  'js/organ-ages-ui.js',
   'js/lg-six.js',
   'js/lg-six-ui.js',
   'js/twin-real.js', 'js/twin-human-gl.js', 'js/twin-muscles.js', 'js/twin-motion.js', 'js/twin-cut.js', 'js/twin-home3d.js', 'js/twin-look.js', 'js/twin-store.js', 'js/twin-body.js', 'js/twin-person-gl.js', 'js/twin-face.js', 'js/twin-face-points.js',
@@ -425,6 +429,7 @@ const SHELL = [
   'js/family-ui.js',
   'js/trainmode.js',
   'js/skinzones.js',
+  'js/skinheld.js',
   'js/skinroutine.js',
   'js/skinroutine-ui.js',
   'js/skinactives.js',
@@ -590,7 +595,7 @@ const SHELL = [
   'js/diet-phase.js',
   'js/phase-now.js',
   'js/phase-train.js',
-  'js/knowledge.js',
+  'js/knowledge.js', 'js/stroke-signs.js',
   'js/rehab-share.js',
   'js/rehab-stop.js',
   'js/ir-safety.js',
@@ -631,6 +636,9 @@ const SHELL = [
   'js/skincheck.js',
   'js/skinscan.js',
   'js/skinfx.js',
+  'js/onescan.js',
+  'js/onescan-ui.js',
+  'js/bodymesh.js',
   'js/scalplive.js',
   'js/scalplive-ui.js',
   'js/skinlayers.js',

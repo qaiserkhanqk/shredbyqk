@@ -24,6 +24,7 @@
 // UAE) before they are relied on. They were written by the build, not by a linguist or a clinician. [J]
 import { safetyCheck } from './talk.js';
 import { noteSafety } from './urgent-note.js';
+import { SAFETY_TEXT } from './muhammad-safety.js';
 
 export const POLICY_VERSION = 'assistant-policy-1';
 export const SOURCES = Object.freeze(['typed', 'voice-transcript', 'voice-command', 'note', 'log', 'document', 'coach-message']);
@@ -222,10 +223,23 @@ const CLAIMS = name => [
   [new RegExp(`Maine yeh ${esc(name)} ko bhi dikha diya hai, woh dekh lenge\\.`), NOT_CONNECTED_LINE.roman],
   [new RegExp(`میں نے یہ ${esc(name)} کے لیے فلیگ کر دیا ہے؛ دیکھا گیا ہے یا نہیں، اس کی تصدیق نہیں ہوئی۔`), NOT_CONNECTED_LINE.ur],
 ];
+// 31 Dec 2026: "Please contact QK directly. I can't confirm delivery here." (js/chatbot.js handoverText) sent the member to
+// someone who is not connected. The same line as above takes its place, and "Until then" goes with it. Pain is the one
+// reply that then named nobody to see, so the app's own doctor sentence is added. Urgent replies never hold this sentence.
+const CONTACT = name => [
+  [new RegExp(`Please contact ${esc(name)} directly\\. I can[’']t confirm delivery here\\.`), 'en', / Until then, (p)lease /, ' Please '],
+  [new RegExp(`${esc(name)} se seedha rabta karein\\. Message ki delivery ki tasdeeq nahi hui\\.`), 'roman', / Tab tak (jis|training)/, (_, w) => ` ${w[0].toUpperCase()}${w.slice(1)}`],
+  [new RegExp(`${esc(name)} سے براہِ راست رابطہ کریں۔ پیغام پہنچنے کی تصدیق نہیں ہوئی۔`), 'ur', / تب تک /, ' '],
+];
+const PAIN_CARE = /skip anything that hurts\.|dard ke saath training na karein\.|جس ورزش سے درد ہو وہ نہ کریں۔/, SEE = { ...SAFETY_TEXT.doctorLine, ur: ' براہ کرم ڈاکٹر کو دکھائیں۔' };
 /** A fixed reply made true for a phone with no coach connected. connected: true returns the text unchanged. */
 export function honestReply(body, { connected = false, coachName = 'QK' } = {}) {
   let s = String(body || ''); if (connected) return s;
   for (const [re, line] of CLAIMS(coachName)) s = s.replace(re, line);
+  for (const [re, lang, lead, as] of CONTACT(coachName)) if (re.test(s)) {
+    s = s.replace(re, NOT_CONNECTED_LINE[lang]).replace(lead, as);
+    if (PAIN_CARE.test(s) && !/doctor|physio|ڈاکٹر/i.test(s)) s = s.trimEnd() + SEE[lang];
+  }
   return s;
 }
 /** The line under the chat's title: who answers, who else can read it, where it is kept. */

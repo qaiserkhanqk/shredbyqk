@@ -149,8 +149,8 @@ export function trainNext({ items = [], done = {}, plan = () => null, last = () 
 const seeResult = step => (step.go === 'bloods' ? { label: 'See my result', act: 'bloods' } : { label: '', act: '' });
 export function trainCard({ step = null, may = null, hard = [] } = {}) {
   if (!step || !may || (!may.ok && (may.reason === 'unknown' || may.reason === 'unchecked'))) return { kind: 'held', eyebrow: 'Safety check', title: 'Today\'s check could not be read', sub: 'No workout is offered until it can. Logging and your history are open. Close and reopen the app.', label: '', act: '', alt: null };
-  if (!may.ok && hard.includes(may.reason)) return { kind: 'held', eyebrow: 'Recovery day', title: 'Rest today', sub: may.text || step.sub || 'Training is off today.', ...seeResult(step), alt: null };
-  if (step.kind === 'hold') return { kind: 'held', eyebrow: step.eyebrow || 'Recovery day', title: step.title || 'Rest today', sub: step.sub || '', ...seeResult(step), alt: null };
+  if (!may.ok && hard.includes(may.reason)) return { kind: 'held', eyebrow: 'Rest day', title: 'Rest today', sub: may.text || step.sub || 'Training is off today.', ...seeResult(step), alt: null };
+  if (step.kind === 'hold') return { kind: 'held', eyebrow: step.eyebrow || 'Rest day', title: step.title || 'Rest today', sub: step.sub || '', ...seeResult(step), alt: null };
   if (step.kind === 'restTrain') return { kind: 'rest', eyebrow: step.eyebrow || 'Rest day', title: step.title || 'Rest is part of the plan', sub: step.sub || '', label: 'Train anyway', act: 'train', alt: null };
   return { kind: 'sets' };
 }

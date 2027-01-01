@@ -80,7 +80,9 @@ export const isGreeting = text => { const t = String(text || '').trim(); return 
 /** "I'm an athlete" / "sports performance" with no sport named. */
 export const athleteNoSport = text => /\bathlete|sports? performance|performance lab|perform better (at|in) my sport|khiladi\b/i.test(String(text || '')) && !sportIntent(text);
 /** Coming back from an injury ("rehab", "recovering from ACL surgery", "physio said…"). */
-export const rehabTalk = text => /\brehab|recover(ing|y)? from|after (my )?(surgery|operation|injury)|\bacl\b|\bmeniscus|\bphysio|\btendon|\bsprain(ed)?|post[- ]?op/i.test(String(text || ''));
+const GENERAL = /\b(why|does|do|is|are|can|should|how (long|much|many|does|do)|what|which|evidence|study|research|source|kyu+n?|kya|kitn[aei]|kab)\b/i, OWN_STATE = /\b(i'?m (recover|back|coming|doing|in rehab|\d)|i (had|have|tore|did|hurt|just)|recovering|coming back|operation (hua|hui)|surgery (hui|hua)|mera|meri|mujhe|my (\w+ ){0,3}(surgery|operation|injury|rehab|tear|sprain|reconstruction|physio)|(\d+|two|three|four|five|six|few) (days?|weeks?|months?) (after|post|since|out))\b/i;
+/** 31 Dec 2026: "why is my tendon allowed to hurt" got "I've told QK"; a general question goes on to its answer. */
+export const rehabTalk = text => !(GENERAL.test(String(text || '')) && !OWN_STATE.test(String(text || ''))) && /\brehab|recover(ing|y)? from|after (my )?(surgery|operation|injury)|\bacl\b|\bmeniscus|\bphysio|\btendon|\bsprain(ed)?|post[- ]?op/i.test(String(text || ''));
 
 /** What kind of client: 'rehab' (an active rehab programme), 'athlete' (a sport plan), 'fatloss', 'muscle' or 'general'. */
 export function clientKind({ rehab = null, athlete = null, goal = '' } = {}) {

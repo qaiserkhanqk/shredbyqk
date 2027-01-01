@@ -30,7 +30,7 @@ export function supervise({ verdicts = [], rev = 0, allow = {}, want = null, fla
     if (want && !want.hold && !t.own && ((want.load < 1 && !(t.load <= want.load + 1e-9)) || (want.setDelta < 0 && !(t.setDelta <= want.setDelta)))) add('not-followed', 'training');
     if (want?.noIncrease && t.setDelta > 0) add('not-followed', 'training');
   }
-  if (r && r.hard && !r.easy && !r.stopped && (want?.hold || flags?.training?.noHardIntervals)) add('not-followed', 'running');
+  if (r && r.hard && !r.easy && !r.stopped && (want?.hold || want?.load < 1 || flags?.training?.noHardIntervals)) add('not-followed', 'running');
   if (f && f.over && (flags?.food?.eatEnough || flags?.food?.noCaloriePressure)) add('not-followed', 'food');
   if (s && flags?.sleep?.bedEarlier && !s.earlier) add('not-followed', 'sleep');
   // One says ease, another says more: the careful one stands. The decision already does this; here it is checked.

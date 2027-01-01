@@ -132,7 +132,9 @@ let fails = 0, n = 0; const check = (name, ok, got) => { n++; console.log(`${ok 
         return { lead, btns, eyebrow: document.querySelector('#tcEyebrow')?.textContent || '', line: document.querySelector('#tcLine')?.textContent || '' };
       });
       check('C1 recovery day, quick-start member: the Today card leads, not the quick-start card', h.lead.join() === 'todayCard', JSON.stringify(h));
-      check('C2 …and nothing on the primary card offers a workout or a strength session', !h.btns.some(t => /start (today's )?workout|^start$|^strength/i.test(t)), JSON.stringify(h));
+      // 1 Jan 2027, deliberate: since 45eb155d (31 Dec 2026) an easier day she chose herself keeps its Start button, for that lighter
+      // session. So a workout is offered only under "go a bit lighter"; any other strength offer still fails.
+      check('C2 …and the primary card offers only the lighter session she chose, never another strength session', /go a bit lighter/i.test(h.eyebrow) && h.btns.filter(t => /start|strength/i.test(t)).join() === "Start today's workout", JSON.stringify(h));
       await c.close();
     }
 

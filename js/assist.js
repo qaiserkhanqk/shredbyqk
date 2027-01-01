@@ -13,10 +13,15 @@ import { holdLine, isUnusual } from './weeknote.js';
 import { noteSafety } from './urgent-note.js';
 import { crisisLine } from './safety.js';
 import { nameInLine } from './name-line.js';
+import { saysUnwell } from './unwell-words.js';
 const has = (re, t) => re.test(t);
 const LOG = /^\s*((hey|hi|ok|okay|please|yaar|bhai|muhammad|plz|pls)[\s,]+){0,2}(add|log|track|i\s+(just\s+)?(ate|had)|i'?ve\s+(eaten|had)|ate|had|maine|mainay|main\s+ne)\b/i;
 const FOOD = /\b(what (do|should|can) i (need to )?eat|what('?s| is) for (breakfast|lunch|dinner|iftar|sehri|suhoor)|how (many|much) (calories|kcal|protein)|calories (left|remaining)|protein (left|remaining)|diet plan|my diet|what to eat|kya khaun|kya khana|kya khaana|(protein|calories|kcal) (kitn[aie]|kitni) (reh|rah|baqi|baaqi|bach)\w*|kitn[aie] (protein|calories|kcal) (reh|rah|baqi|baaqi|bach)\w*)\b/i;
 const WORKOUT = /\b((show|give|tell)( me)? (my |today'?s |the )?(workout|training|exercises|session)|what('?s| is) (my |today'?s )?(workout|session|training)|what (am i|do i) (training|train|lifting)( today| now)?|what am i doing (today|now|in the gym)|what should i train|aaj ka (workout|session)|today'?s (workout|session|training)|aaj ki? (workout|exercise))\b/i;
+// 31 Dec 2026 (Twin and Muhammad): "can I train today?" got "Tap Training, then Start workout", even on a day the Twin had
+// closed training, because no pattern read it. The WHOLE message must be the question: "I'm sick, can I train today" has
+// more in it, so it never lands here and goes on to the usual safety replies.
+const MAY_TRAIN = /^\s*(?:(?:hey|hi|ok|okay|so|and|bhai|yaar|muhammad|please|pls|plz)[\s,]+){0,3}(?:(?:can|should|shall|do|may|could) i (?:still )?(?:train|work ?out|exercise|lift|go to (?:the )?gym|hit the gym|rest)(?: or (?:rest|train|not))?(?: today| now| tonight)?|(?:is|am) (?:my |i |the )?(?:workout|training|session|gym|training day)(?: allowed| off| on| closed| cancelled| still on)?(?: for)?(?: today)?|why (?:is|did) (?:my )?(?:training|workout|session) (?:off|closed)(?: today)?|(?:aaj|aj) (?:main |mein )?(?:workout|exercise|training|gym)(?: main| mein)? (?:karun|karoon|karu|jaun|jaoon|jau|kar sakt[aie] (?:hoon|hun|hu)|hai|ha|off hai|band hai)(?: (?:ya|k|ke) (?:nahi|rest|aaram))?|(?:kya )?(?:main |mein )?(?:aaj|aj) (?:workout|exercise|training|gym) (?:kar|ja) sakt[aie] (?:hoon|hun|hu))\s*[?.!]*\s*$/i;
 const TODAY = /\b(what('?s| is) for today|what do i (need to )?do today|what do i need for today|my plan for today|plan for today|what'?s (my|the) plan|aaj kya (karna|hai)|aaj ka plan)\b/i;
 // "make me a diet plan, I like …", "diet plan banao", "mera khane ka plan", "ڈائٹ پلان بنائیں", "डाइट प्लान बनाओ"
 const DIETPLAN = /\b((make|create|build|give|design|change|new)( me)?( a| my)? (diet|meal|food) plan|(diet|meal|khane ka|khanay ka) plan (banao|bana do|bana dein|chahiye)|plan (banao|bana do) .*(khana|diet))\b|ڈائٹ پلان|کھانے کا پلان|डाइट प्लान|खाने का प्लान/i;
@@ -40,10 +45,34 @@ const LONGEVITY = /\b(fitness age|biological age|bio age|metabolic health|recove
 // (the app passes no context otherwise, and the message goes on to the usual replies).
 const SAVES = /\b(which|what|any) of my (saves?|saved|shares?|shared|recipes?)\b|\bmy (saved|shared) recipes?\b.*\b(breakfast|lunch|dinner|tonight|snack)\b/i;
 const WEEKSWAP = /\b(swap|change|replace)\b.*\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tonight|tomorrow)(?:'?s)?\b.*\b(breakfast|lunch|dinner|snack)\b|\b(swap|change|replace)\b.*\b(breakfast|lunch|dinner|snack)\b.*\b(on |for )?(monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tonight|tomorrow)\b/i;
+// "I had a lovely day" is not a meal (1 Jan 2027): "had" logs food only when `find` reads a food in it. "Ate", "add" and "log" still say what was not found.
+const HAD = /^\s*(?:(?:hey|hi|ok|okay|so|well|today)[\s,]+){0,2}(?:i(?:'?ve| have)?\s+(?:just\s+)?had|had)\b/i;
+export const notAMeal = (text, find) => { if (!HAD.test(String(text || ''))) return false; try { return !find(text); } catch { return false; } };
 /** The request a message makes, or null. */
+/**
+ * The member's own day comes before a written article (1 Jan 2027). With 484 articles in the app, "what should I eat today" got
+ * the one on weddings, "what's today's workout" the one on overtraining and "how far did I run" the one on long runs: each
+ * shares a word. true: this question is about their own training, runs, food, supplements, patterns, prayer times or checks,
+ * so answer() is asked first. A question about why, or what something means, still gets its article.
+ */
+const ABOUT = /\b(?:why|kyu?n|kyon|evidence|research|science|source|stud(?:y|ies)|caus\w*|means?|meaning|matlab|kya hota|what (?:is|are) (?:a |an |the )?\w+|difference|calculat\w*|work(?:s|ed)? out|measur\w*|accura\w*|safe\w*|risk\w*|side effects?)\b/i;
+const OWN_ALWAYS = new Set(['workout', 'run', 'patterns', 'prayer', 'today', 'check']), OWN_FOOD = new Set(['food', 'diet-plan']);
+// Food questions are also asked about a wedding, a fast or an illness: only words of the day itself are left out here, and any other word keeps the article.
+const DAY_WORDS = new Set(("what what's whats which how much many do does did should shall can could i i'm im am is are my me mine the a an for to of in on at it some have has had need want eat eating ate eaten food foods meal meals diet plan today tonight now right next still left "
+  + "breakfast lunch dinner snack calories calorie kcal protein please muhammad hey hi and or show give make tell day "
+  + "aaj abhi kya kitna kitni kitne khaun khaoon khaon khana khao khaya khayi mujhe mera meri mere main mein hai hain chahiye bhai yaar ka ki ke raat subah dopahar").split(' '));
+const MY_TRAINING = /\b(?:my|today'?s?|mera|meri|aaj)\b/i;
+export function ownFirst(text) {
+  const t = String(text || '').toLowerCase().replace(/[’‘]/g, "'"), i = assistIntent(text);
+  if (i === 'supplements') return !ABOUT.test(t) && /\bi (?:\w+ )?take\b|\bmy supplements?\b/.test(t); // "benefits of magnesium" keeps its article
+  if (i === 'longevity') return !ABOUT.test(t) && /\b(?:my|mera|meri)\b/.test(t);
+  if (OWN_FOOD.has(i)) return !ABOUT.test(t) && !/\bhow (?:much|many)\b.*\b(?:should|need)\b/.test(t) && /* an amount to aim for is the study's answer, as before */ (t.match(/[a-z']+/g) || []).every(w => DAY_WORDS.has(w));
+  return OWN_ALWAYS.has(i) && (!ABOUT.test(t) || (i === 'workout' && MY_TRAINING.test(t)));
+}
 export function assistIntent(text) {
   const t = String(text || '').trim(); if (!t || t.length > 200) return null;
   if (PRAYER.test(t)) return 'prayer';
+  if (saysUnwell(t)) return null; // "flu, my run today?" listed the run: the usual ill and safety replies answer it
   if (DIETPLAN.test(t)) return 'diet-plan';
   if (SAVES.test(t)) return 'saves-meal';
   if (WEEKSWAP.test(t)) return 'week-swap';
@@ -52,6 +81,7 @@ export function assistIntent(text) {
   if (LOG_NL.test(t) && ATE_END.test(t) && t.replace(LOG_NL, '').replace(ATE_END, '').trim().length > 1) return 'log-food';
   if (RUN.test(t)) return 'run';
   if (LONGEVITY.test(t)) return 'longevity';
+  if (MAY_TRAIN.test(t)) return 'workout';
   if (WORKOUT_NL.test(t)) return 'workout';
   if (FOOD_NL.test(t)) return 'food';
   if (TODAY_NL.test(t)) return 'today';
@@ -138,7 +168,7 @@ export function corrections(c, L = 'en') {
  */
 export function answer(intent, c, L = 'en') {
   const w = c.workout, f = c.food, q = x => `"${x}"`;
-  const stop = c.stop?.strict || !c.health?.today?.hold ? c.stop || null : null; // 28 Dec 2026: today's safety hold in the gate's own words (js/activity-gate.js safetyHold); a plain check-in hold keeps its translated line
+  const hold0 = c.stop?.strict || !c.health?.today?.hold ? c.stop || null : null, stop = hold0 && L === 'roman' && hold0.roman ? { ...hold0, text: hold0.roman } : hold0; // 28 Dec 2026: today's safety hold in the gate's own words (js/activity-gate.js safetyHold); a plain check-in hold keeps its translated line
   // The week of meals (QK brief 02). Reads go through the one resolver; the swap changes nothing until the tap.
   // Calories are left out when they are hidden. English for now (other languages fall to the usual replies).
   if (intent === 'saves-meal') {

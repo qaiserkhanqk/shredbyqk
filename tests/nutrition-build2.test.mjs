@@ -130,7 +130,7 @@ const brain = (...pairs) => todayHooks({ changes: pairs.map(([setting, value, te
   check('calorie-free mode: the "keep to your target" tip is left out', !TIPS.foodTips(h, { noCal: true, ramadan: true }).some(x => x.key === 'food.portion'));
   check('a change the member undid is not a tip', TIPS.foodTips(todayHooks({ changes: [{ setting: 'food', value: 'iron', text: 'x', undone: true }] }), {}).length === 0);
   check('no brain, no tips', TIPS.foodTips(null).length === 0 && TIPS.foodTips({ food: {}, tips: [] }).length === 0);
-  check('all eight food settings are owned here', TIPS.TIPS.length === 8 && ['food.eat-enough', 'food.iron', 'food.protein', 'food.vitamin-d', 'food.b12', 'food.suhoor-iftar', 'food.portion', 'recovery.fluids'].every(k => TIPS.TIPS.some(t => t.key === k))); }
+  check('all nine food settings are owned here', TIPS.TIPS.length === 9 && ['food.less-sweet', 'food.eat-enough', 'food.iron', 'food.protein', 'food.vitamin-d', 'food.b12', 'food.suhoor-iftar', 'food.portion', 'recovery.fluids'].every(k => TIPS.TIPS.some(t => t.key === k))); }
 
 /* ---------- portions by hand ---------- */
 check('fish: a palm-sized cooked piece is 140 g (BDA), 175 g raw at the plan\'s 0.8 yield', HAND.handUnits('fish')[0].g === 175 && HAND.handUnits('fish')[0].estimated && /palm/.test(HAND.handUnits('salmon')[0].label));

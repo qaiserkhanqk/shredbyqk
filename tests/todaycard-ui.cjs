@@ -54,7 +54,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
       // #twinHome holds #scoreCard and comes before the one action; on a phone under 700 px tall the action still comes first.
       check('training day: the Today card sits under the faith card and the twin with its rings, and above My standing', t.shown && t.afterFaith && t.scoresAbove, JSON.stringify(t));
       check('…its one button is Start, even in the morning', /^Start (today's|optional) workout$/.test(t.start || '') && !t.other, JSON.stringify(t));
-      check('…and the sentence names the session and its length', /about \d+ min\.$/.test(t.line), t.line);
+      check('…and the sentence names the session and its length', /about \d+ min( \+ \d+ min cardio)?\.$/.test(t.line) /* 31 Dec 2026 (QK): the easy cardio is on top and named */, t.line);
       await p.click('#hwStart'); await p.waitForTimeout(700);
       check('Start opens today\'s workout', await p.isVisible('#rsheet'), await screenOn(p));
       await c.close();

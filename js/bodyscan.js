@@ -37,13 +37,24 @@ export async function landmarksFrom(file) {
     }
   }
   if (!frames.length) return { lms: null };
-  const lms = frames[0].map((_, j) => ({
-    x: median(frames.map(f => f[j].x)), y: median(frames.map(f => f[j].y)),
-    z: median(frames.map(f => f[j].z)), visibility: median(frames.map(f => f[j].visibility)),
-  }));
+  const lms = medianPose(frames);
   // The outline comes from the middle frame (the median pose has no mask of its own).
   let mask = null; try { if (snapshot) mask = maskOf(lm.detect(snapshot)); } catch {}
   return { source: snapshot, w: canvas.width, h: canvas.height, lms, mask };
+}
+
+/** One pose from several: the middle value of every joint, so one shaky frame cannot move the reading. */
+export const medianPose = frames => frames[0].map((_, j) => ({
+  x: median(frames.map(f => f[j].x)), y: median(frames.map(f => f[j].y)),
+  z: median(frames.map(f => f[j].z)), visibility: median(frames.map(f => f[j].visibility)),
+}));
+/** The same reading from live camera pictures (One Scan, js/onescan-ui.js) as from a chosen video above. */
+export async function landmarksFromFrames(canvases) {
+  const lm = await getImageLandmarker('heavy', { masks: true }), seen = [];
+  for (const c of canvases) { const r = lm.detect(c); if (r.landmarks[0]) seen.push({ c, r, lms: r.landmarks[0], mask: maskOf(r) }); }
+  if (!seen.length) return { lms: null };
+  const m = seen[seen.length >> 1];
+  return { w: m.c.width, h: m.c.height, lms: medianPose(seen.map(s => s.lms)), mask: m.mask };
 }
 
 /** The person-outline mask as plain numbers (0–1 per pixel), copied out so MediaPipe's buffer can be freed. */

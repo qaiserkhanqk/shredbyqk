@@ -22,6 +22,7 @@ export const TIPS = Object.freeze([
   { key: 'food.b12', flag: 'b12Foods', nutrient: 'b12', find: 'Dishes with B12' },
   { key: 'food.suhoor-iftar', flag: 'suhoorIftar', action: 'ramadan', find: 'Your Ramadan day' },
   { key: 'food.portion', flag: 'portion' },
+  { key: 'food.less-sweet', flag: 'lessSweet' },
   { key: 'recovery.fluids', flag: 'fluids', action: 'water', find: 'Water' },
 ]);
 export const MAX_TIPS = 3; // [J] three lines at most, so the screen stays short

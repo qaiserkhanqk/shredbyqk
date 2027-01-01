@@ -6,7 +6,7 @@ import { mindPlan, syncChannel, showDue, askPermission } from './localnotify.js'
 import { notifyLevel } from './signals.js';
 import { PATTERNS } from './sukoon.js';
 import { HOLD_CAUTION, hasHold, patternNote } from './mind-breath.js'; // 22 Dec 2026 (five-star, Mind): more patterns, with a caution where the breath is held
-import { GOALS, GOAL, EVIDENCE, RECITERS, SURAH, silentWav, playlist, passageLabel, quranComUrl, breathAt, breathsPerMin, needsSupport, summarize, fourWeeks, SukoonTones, toneSpec } from './sukoon.js';
+import { GOALS, GOAL, EVIDENCE, RECITERS, SURAH, silentWav, playlist, passageLabel, quranComUrl, breathAt, breathsPerMin, needsSupport, summarize, fourWeeks, SukoonTones, toneSpec, buzzAt, vibrateList, phoneBuzz, stopBuzz } from './sukoon.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -58,6 +58,7 @@ export function initCalm(c) {
   $('#calmNow').onclick = () => { once = null; askBefore(); };
   // The screen lock is released whenever the page is hidden: take it again when the user comes back.
   document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) stopBuzz(); // no late taps when the app comes back
     if (!document.hidden && run && run.step !== 'listen') try { run.lock = await navigator.wakeLock?.request('screen'); } catch {}
   });
   $('#calmSupportLink').onclick = () => showSupport();
@@ -252,8 +253,11 @@ function breathe() {
       phase = b.phase;
       $('#calmWord').textContent = WORD[phase];
       // A hold has no chime (the falling tone means "breathe out"): one short buzz, and the seconds left are shown.
-      if (cue && phase === 'hold') { try { navigator.vibrate?.(30); } catch {} }
-      else if (cue) { tones.cue(phase); try { navigator.vibrate?.(phase === 'in' ? 60 : phase === 'top' ? 30 : [40, 80, 40]); } catch {} }
+      // 31 Dec 2026: the pulses are the goal's own (js/sukoon.js FEEL), inside this breath's existing length.
+      const pulses = buzzAt(g.id, phase, pat.steps.find(([ph]) => ph === phase)[1]), buzz = vibrateList(pulses);
+      if (cue && phase === 'hold') { try { navigator.vibrate?.(buzz); } catch {} }
+      else if (cue) { tones.cue(phase); try { navigator.vibrate?.(buzz); } catch {} }
+      if (cue) phoneBuzz(pulses); // the iPhone app
     }
     if (phase === 'hold' && b.left !== held) { held = b.left; $('#calmWord').textContent = `${WORD.hold} · ${b.left}`; }
     const left = Math.max(0, Math.ceil(total - t));
@@ -346,7 +350,7 @@ function dua() {
 }
 
 function next() {
-  cancelAnimationFrame(run.raf);
+  cancelAnimationFrame(run.raf); stopBuzz();
   if (run.step === 'breathe') return listen();
   if (run.step === 'listen') return dua();
   finish(false);
@@ -354,7 +358,7 @@ function next() {
 
 function finish(early) {
   if (!run) return;
-  cancelAnimationFrame(run.raf);
+  cancelAnimationFrame(run.raf); stopBuzz();
   clearTimeout(run.stall); if (run.audio) { run.audio.onended = run.audio.onerror = run.audio.onplaying = null; run.audio.pause(); }
   tones.stop(1.5);
   try { run.lock?.release(); } catch {}

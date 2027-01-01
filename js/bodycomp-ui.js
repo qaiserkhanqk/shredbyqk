@@ -32,7 +32,6 @@ export function renderBodyComp(S, ctx = {}) {
       ${tile('Fat-free mass', b.ffm, b.ffm?.kg, 'kg', 'Everything but fat')}
       ${tile('Waist', b.waist, b.waist?.cm, 'cm', null)}
     </div>
-    ${WU.cardHtml(S)}
     ${b.muscle || b.water ? `<div class="card"><div class="kv" id="bcDevice">${b.muscle ? `<span>Muscle mass (your device)</span><span>${b.muscle.kg} kg</span>` : ''}${b.water ? `<span>Body water (your device)</span><span>${b.water.pct}%</span>` : ''}</div></div>` : ''}
     <div class="card stack" id="bcTrend">
       <div class="card-head" style="margin:0"><div><span class="eyebrow">Trend</span><h2 class="display h2">Weight</h2></div></div>
@@ -40,7 +39,8 @@ export function renderBodyComp(S, ctx = {}) {
       ${change ? `<p class="small" style="margin:0" id="bcChange">${esc(change)}</p>` : ''}
       ${b.bfSeries.length >= 2 ? `<div class="card-head" style="margin:0"><div><span class="eyebrow">Trend</span><h2 class="display h2">Body fat</h2></div></div>${line(b.bfSeries, 'pct', 'Your body-fat entries')}` : ''}
     </div>
-    <div class="btn-row"><button type="button" class="ghost" id="bcMeasure" data-go="scan" data-scrollto="#calcBf">Measure body fat</button><button type="button" class="ghost" id="bcWeigh" data-go="food" data-scrollto="#foodWeight">Log a weigh-in</button></div>
+    ${WU.cardHtml(S)}
+    <div class="btn-row"><button type="button" class="ghost" id="bcMeasure" data-go="scan" data-scrollto="#calcBf">Measure body fat</button><button type="button" class="ghost" id="bcWeigh" data-go="food" data-scrollto="#wkKg">Log a weigh-in</button></div>
     <p class="muted small" style="margin:0">Weigh-ins come from Nutrition, or from a smart scale through Apple Health. Patterns from your own readings. Not a diagnosis.</p>`;
   WU.bind(root, S, ctx, () => renderBodyComp(S, ctx));
 }

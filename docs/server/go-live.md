@@ -29,7 +29,8 @@ laptop.
 ## Step 1. The database (Supabase)
 
 A project already exists (`shred-qk`, Mumbai, free plan, made 14 December 2026; its address is in
-`js/cloud-config.js`). What is installed in it today is **not known**: nobody has looked. Treat it as unknown.
+`js/cloud-config.js`). What is installed was looked at from outside on 31 December 2026: files 1 to 5 below are in, 6 onwards are not
+(`docs/server/state-2026-12-31.md`).
 
 1. Sign in to Supabase. Open the project. **Project Settings → Database → Backups**: check a backup exists, or take
    one (on the free plan: **Database → Backups** shows none; export with the dashboard's "Download" first if there is
@@ -57,9 +58,16 @@ A project already exists (`shred-qk`, Mumbai, free plan, made 14 December 2026; 
    | 15 | `20261220_account_privacy.sql` |
    | 16 | `20261220_community_tz.sql` |
    | 17 | `20261220_prelaunch_integrity.sql` |
-   | 18 | `20261223_hardening.sql` (**new, always last**) |
+   | 18 | `20261223_hardening.sql` |
+   | 19 | `20261225_ai_food_ok.sql` |
+   | 20 | `20261225_chat_claims.sql` |
+   | 21 | `20261225_club_a.sql` |
+   | 22 | `20261225_ig_recipes.sql` |
+   | 23 | `20261226_club_c.sql` |
+   | 24 | `20261226_rank_exact.sql` |
+   | 25 | `20261227_ai_usage.sql` |
 
-   **Rule:** any time `schema.sql` is run again, run all 18 again straight after it. `schema.sql` on its own puts
+   **Rule:** any time `schema.sql` is run again, run all 25 again straight after it. `schema.sql` on its own puts
    back older versions of some functions.
 4. **Check 1: nobody signed out can call anything.** New query, paste, run:
 

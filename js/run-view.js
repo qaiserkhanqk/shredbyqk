@@ -15,7 +15,8 @@ export function kindOf(x) {
   return OF[x.type] || (x.band && x.band !== 'easy' ? 'steady' : 'easy');
 }
 /** The word for a hard run's pace, as My paces says it; sprints have no pace there and are "Fast". */
-const wordOf = x => BANDS[x.band]?.name || 'Fast';
+const BY_TYPE = { threshold: 'threshold', steady: 'marathon', fartlek: 'marathon', interval: 'interval' }; // the running and gym week names the type, not the pace (31 Dec 2026)
+const wordOf = x => (BANDS[x.band] || BANDS[BY_TYPE[x.type]])?.name || 'Fast';
 const WORDS = [...Object.values(BANDS).map(b => b.name), 'Fast'];
 const r1 = v => Math.round(v * 10) / 10;
 const isRun = x => x?.kind === 'run';
@@ -36,6 +37,12 @@ export function planBars(weeks = []) {
   });
   const top = Math.max(0, ...rows.map(r => r.total));
   return { unit, weeks: rows.map(r => ({ ...r, pct: top ? Math.round(r.total / top * 100) : 0 })), kinds: KINDS.filter(([k]) => used.has(k)).map(([k, l]) => [k, WORDS.filter(w => said[k]?.has(w)).join(' / ') || l]) }; // one colour can cover steady and threshold runs: the key names what is there
+}
+
+/** The plan before it is started, from the same planner (31 Dec 2026). Saves nothing. planFor/weekOf are js/running.js planFor and runningWeek. */
+export function previewBars(S, p, now, { planFor, weekOf }) {
+  const T = { ...S, run: { ...(S.run || {}), plan: { ...p, startedAt: now }, done: {}, moved: {} } }, pl = planFor(T); if (!pl?.weeks?.length) return null;
+  const B = planBars(pl.weeks.map((_, i) => weekOf(T, i + 1, { now }))); return B.weeks.some(w => w.total) ? B : null;
 }
 
 /** The steps that name a pace on My paces. In Urdu each has one word of its own (js/run-ur.js PACE_UR). */

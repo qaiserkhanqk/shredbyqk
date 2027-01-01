@@ -135,9 +135,10 @@ const BAD = /\baccurate|validated|diagnos|\btreat|\bcure|unlock|elevate|revoluti
     await p.click('#rsheetBack').catch(() => {}); await p.waitForTimeout(300);
     // 8. Superset (Mass Monster, Upper mass: barbell curl A1 with skull crusher A2): labels, and no rest inside the pair.
     const labs = await p.evaluate(() => [...document.querySelectorAll('#wlList .wl-ex .wl-ss')].map(e => `${e.closest('[data-wlex]').dataset.wlex}:${e.textContent}`));
-    check('superset labels show on the two cards (A1, A2)', labs.length === 2 && /:A1$/.test(labs[0]) && /:A2$/.test(labs[1]), labs);
-    if (labs.length === 2) {
-      const [a1, a2] = labs.map(x => x.split(':')[0]), row1 = id => `#wlList [data-wlex="${id}"] .wl-row[data-wln="1"]`;
+    // 31 Dec 2026 (QK: 75 minutes of lifting at most): two more extras may be paired (B1, B2) to fit the time. The plan's own pair is checked by name.
+    check('superset labels show on the two cards (A1, A2), and every other label is a full pair', labs.includes('barbellCurl:A1') && labs.includes('skullCrusher:A2') && labs.every(l => labs.some(m => m.slice(-2) === l.slice(-2, -1) + (l.endsWith('1') ? '2' : '1'))), labs);
+    if (labs.length >= 2) {
+      const [a1, a2] = ['barbellCurl', 'skullCrusher'], row1 = id => `#wlList [data-wlex="${id}"] .wl-row[data-wln="1"]`;
       const setRow = async (id, kg, reps) => { for (const [f, v] of [['kg', kg], ['reps', reps]]) { await p.fill(`${row1(id)} [data-wlf="${f}"]`, String(v)); await p.$eval(`${row1(id)} [data-wlf="${f}"]`, el => el.dispatchEvent(new Event('change', { bubbles: true }))); } };
       await setRow(a1, 20, 10); await p.click(`${row1(a1)} [data-wltick]`); await p.waitForTimeout(500);
       S = await state();

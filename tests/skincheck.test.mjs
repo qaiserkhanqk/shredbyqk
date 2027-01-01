@@ -202,12 +202,13 @@ check('no "accurate" or "validated" claims (only "not validated" / "have not bee
 
 // Long-term history (QK, 2026-12-10): the first check is never lost, and the start-to-now comparison and lines.
 {
-  const L = { L: 60, side: 2, warm: 0 }, z = v => ({ cheekL: { scores: { tone: v, redness: 20, shine: 20, texture: 30, spots: v } } });
+  const L = { L: 60, side: 2, warm: 0 }, z = v => ({ cheekL: { scores: { tone: v, redness: 20, shine: v, texture: 30, spots: v } } });
   const year = Array.from({ length: 13 }, (_, i) => ({ id: i, at: Date.UTC(2026, 0, 1) + i * 30 * 864e5, light: L, lightOk: true, zones: z(70 - i * 3) }));
   const ss = K.sinceStart(year);
   check('since first check: starts at day one and spans the year', ss && ss.base.id === 0 && ss.cur.id === 12 && ss.days === 360 && ss.count === 13);
-  check('since first check: dark spots 70 → 34 reads "less visible"', ss.rows.find(r => r.id === 'spots')?.word === 'less visible' && ss.rows.find(r => r.id === 'spots').start === 70);
-  check('since first check: a line per sign across every check', ss.series.find(x => x.id === 'tone')?.points.length === 13);
+  // 1 Jan 2027, deliberate change: dark spots and uneven tone are not shown to anyone (js/skinheld.js), so shine is read here instead.
+  check('since first check: shine 70 → 34 reads "less visible"', ss.rows.find(r => r.id === 'shine')?.word === 'less visible' && ss.rows.find(r => r.id === 'shine').start === 70);
+  check('since first check: a line per sign across every check', ss.series.find(x => x.id === 'shine')?.points.length === 13 && !ss.series.some(x => ['tone', 'spots'].includes(x.id)));
   check('since first check: needs two checks', K.sinceStart(year.slice(0, 1)) === null);
   const odd = [{ ...year[0], light: { L: 20, side: 20, warm: 5 } }, ...year.slice(1)];
   check('since first check: different first light starts at the first fair check, with a note', K.sinceStart(odd).base.id === 1 && K.sinceStart(odd).fairLight);

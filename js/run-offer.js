@@ -11,7 +11,7 @@
 //     guard  pregnancy, after a birth, or blood pressure / heart with no clearance: a hard run becomes easy;
 //            the same on a day with the "no hard intervals" safety flag
 //   AN OFFER (QK, 22 Dec 2026: a poor check-in offers an easier session, it never forces one):
-//     rehab-red, recover, heat-extreme, adjust, ramadan, heat-hot
+//     rehab-red, recover, heat-extreme, adjust, day-lighter, ramadan, heat-hot
 // One change at a time: the most protective one that applies. Every figure below is [J] coaching judgement, listed in
 // docs/clinical-review/training-rehab.md. None of it predicts injury. Pure: no DOM, storage or clock.
 // Tested in tests/run-offer.test.mjs.
@@ -43,6 +43,7 @@ const WORDS = {
   recover: () => ({ head: 'A recovery run is offered', accept: 'Use the recovery run', keep: 'Keep my plan' }),
   'heat-extreme': () => ({ head: 'A cooler, easier run is offered', accept: 'Use the easier run', keep: 'Keep my plan' }),
   adjust: () => ({ head: 'A lighter run is offered', accept: 'Use the lighter run', keep: 'Keep my plan' }),
+  'day-lighter': () => ({ head: 'A lighter run is offered', accept: 'Use the lighter run', keep: 'Keep my plan' }),
   ramadan: () => ({ head: 'A short easy run is offered', accept: 'Use the short run', keep: 'Keep my plan' }),
   'heat-hot': () => ({ head: 'Run by effort today', accept: 'Run by effort', keep: 'Keep my paces' }),
 };
@@ -62,6 +63,7 @@ export function changedSession(item, reason) {
     case 'recover': return { ...base, type: 'recovery', title: `Easy ${OFFER.EASY_MIN} minutes`, detail: `${OFFER.EASY_MIN} minutes at an easy, talking pace. Walking breaks are fine. Rest is fine too.`, km: 0, mins: OFFER.EASY_MIN };
     case 'heat-extreme': { const k = km ? r1(km * OFFER.HEAT_KM) : 0; return { ...base, title: `Easy run${k ? `, ${k} km` : ''}, indoors or before sunrise`, detail: 'Easy pace, by effort. Leave the hard part out today. Take water.', km: k }; }
     case 'lighter': // the lighter day she chose herself: the same size as "go lighter"
+    case 'day-lighter':
     case 'adjust': { const k = km ? r1(km * OFFER.LIGHTER_KM) : 0; return { ...base, title: `Easy run${k ? `, ${k} km` : ''}`, detail: 'A little shorter, at easy pace. The hard session can wait for a better day this week.', km: k }; }
     case 'ramadan': { const m = Math.min(OFFER.RAMADAN_MIN, easyMins(km) || OFFER.RAMADAN_MIN); return { ...base, title: `Easy ${m} minutes`, detail: `${m} minutes easy, shortly before iftar or after it. Hard running fits better after iftar.`, km: 0, mins: m }; }
     case 'heat-hot': return { ...base, band: item?.band || 'easy', hard: !!item?.hard, title: item?.title || 'Run', detail: `${item?.detail ? `${item.detail} ` : ''}Run by effort, not pace. Go early or indoors.`, km: km || 0, byEffort: true };
@@ -71,7 +73,7 @@ export function changedSession(item, reason) {
 
 /**
  * What today's run becomes.
- * @param ctx    js/app.js runGuardCtx(): { gate, areas, guards, level, rehabLight, ramadan, heat, noHardIntervals, lighter: she chose a lighter day today }
+ * @param ctx    js/app.js runGuardCtx(): { gate, areas, guards, level, rehabLight, ramadan, heat, noHardIntervals, lighter: she chose a lighter day today, dayLighter: the day plan is lighter }
  * @param items  today's plan items (runs carry kind 'run')
  * @returns null (nothing to change) or
  *   { reason, auto (acts at once), hold, why (one line), head, accept, keep, pairs: [{ key, before: { title, size }, after }], notes: [other lines] }
@@ -97,6 +99,7 @@ export function runOffer(ctx = {}, items = []) {
   if (ctx.level === 'recover') return pick('recover', runs, 'Your check-in says recover.');
   if (ctx.heat === 'extreme' && hard.length) return pick('heat-extreme', hard, 'It is extremely hot today.');
   if (ctx.level === 'adjust' && hard.length) return pick('adjust', hard, 'Your check-in says go lighter.');
+  if (ctx.dayLighter === true && hard.length) return pick('day-lighter', hard, 'Today\'s plan is lighter.'); // 31 Dec 2026: the gym was lighter and the run never heard
   if (ctx.ramadan && hard.length) return pick('ramadan', hard, 'You are fasting, and today is a hard run.');
   if (ctx.heat === 'hot') return pick('heat-hot', runs, 'It is hot outside.');
   return g.lines.length ? { reason: 'note', auto: true, hold: false, why: g.lines[0], head: 'Today', accept: '', keep: '', pairs: [], notes: g.lines.slice(1, 3) } : null;

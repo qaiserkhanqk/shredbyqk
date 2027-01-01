@@ -2,7 +2,7 @@
 // Draws the steps js/rehab-session.js works out, in the app's own sheet: the exercise, its dose as the plan words it, a
 // count for a timed hold, the rest, then the next one. The checks, the log, the stop questions and the pain check-in are
 // the app's own, handed in as `ctx`; nothing about them is repeated here. Closing the sheet keeps the place for today.
-import { stepsOf, begin, nextOf, progressOf, setDone, skip, stop, advance } from './rehab-session.js';
+import { stepsOf, begin, nextOf, progressOf, setDone, skip, stop, advance, EASIER_REVIEWED, canEase, easier, isEased, easeStep } from './rehab-session.js';
 import * as RT from './resttimer.js';
 import { mediaFor, mediaHtml, picsHtml, startClip } from './rehab-media.js';
 
@@ -11,6 +11,7 @@ const T = {
   of: ['{0} of {1}', '{1} میں سے {0}'], set: ['Set {0} of {1}', 'سیٹ {0}، کل {1}'], side: ['Side {0} of 2', 'سائیڈ {0}، کل 2'],
   start: ['Start', 'شروع کریں'], done: ['Done', 'ہو گیا'], skip: ['Skip', 'چھوڑیں'], stop: ['Stop / This hurts', 'رکیں / درد ہو رہا ہے'],
   rest: ['Rest', 'آرام'], next: ['Next', 'اگلا'], ready: ['Ready', 'تیار'], set5: ['Get set', 'تیار ہو جائیں'], reps: ['reps', 'بار'], left: ['seconds left', 'سیکنڈ باقی'], minLeft: ['left', 'باقی'],
+  easier: ['Easier', 'آسان'], eased: ['Half today', 'آج آدھا'],
   how: ['How to do it', 'کیسے کریں'], cont: ['Continue', 'جاری رکھیں'], check: ['Check in', 'چیک اِن کریں'],
 };
 const say2 = (lang, k, ...a) => T[k][lang === 'ur' ? 1 : 0].replace(/\{(\d)\}/g, (_, i) => a[+i]);
@@ -29,7 +30,7 @@ export function startSession(ctx) {
   const t = (k, ...a) => say2(ctx.lang, k, ...a), { esc } = ctx, $ = q => root?.querySelector(q);
   let root = null, timer = null, clock = null, seen = null;
   let sess = begin(ctx.get(), ctx.where()), side = 1;
-  const steps = () => stepsOf(ctx.rows()), save = s => { sess = s; ctx.set(s); };
+  const steps = () => stepsOf(ctx.rows()).map(x => (EASIER_REVIEWED ? easeStep(sess, x) : x)), save = s => { sess = s; ctx.set(s); };
   const alive = () => !!root?.isConnected && !root.closest('[hidden]');
   const end = () => { clearInterval(timer); timer = null; clock = null; if (running === me) running = null; document.removeEventListener('visibilitychange', wakeAgain); ctx.keepAwake(false); };
   const wakeAgain = () => { if (!document.hidden && alive()) ctx.keepAwake(true); };
@@ -46,14 +47,14 @@ export function startSession(ctx) {
     if (r.do === 'nothing') save(null);
     leave();
   }
-  function frame(list, at, inner, main, skipBtn) {
+  function frame(list, at, inner, main, skipBtn, easeBtn = false) {
     if (!alive()) { ctx.openSheet('<div class="stack rsess" data-no-ur></div>'); root = document.querySelector('#rsheetBody .rsess'); if (ctx.lang === 'ur') { root.dir = 'rtl'; root.lang = 'ur'; } }
     const pct = Math.round(progressOf(sess, list, ctx.logged()) * 100);
     root.innerHTML = `<div class="row" style="justify-content:space-between"><span class="eyebrow">${esc(t('of', at, list.length))}</span></div>
       <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="${esc(t('of', at, list.length))}"><i style="width:${pct}%"></i></div>
       ${inner}<button class="cta" type="button" id="rxMain">${esc(main)}</button>
       <p class="muted small" style="margin:0">${esc(ctx.limitLine)}</p>
-      <div class="rsess-row">${skipBtn ? `<button class="ghost" type="button" id="rxSkip">${esc(t('skip'))}</button>` : ''}<button class="ghost rsess-stop" type="button" id="rxStop">${esc(t('stop'))}</button></div>`;
+      <div class="rsess-row">${easeBtn ? `<button class="ghost" type="button" id="rxEasier">${esc(t('easier'))}</button>` : ''}${skipBtn ? `<button class="ghost" type="button" id="rxSkip">${esc(t('skip'))}</button>` : ''}<button class="ghost rsess-stop" type="button" id="rxStop">${esc(t('stop'))}</button></div>`;
     $('#rxStop').onclick = () => { save(stop(sess)); end(); ctx.stop(); };
     $('#rxMain').focus({ preventScroll: true });
   }
@@ -63,13 +64,14 @@ export function startSession(ctx) {
     const timedStep = step.kind === 'hold' || step.kind === 'time', two = step.kind === 'hold' && step.sides === 2;
     const show = n => step.kind === 'time' ? RT.fmtRest(n, { ready: '0:00' }) : String(n);
     const media = mediaFor(step, { lib: ctx.lib }), pic = mediaHtml(media, step.name, { esc });
-    const line = [step.sets > 1 ? t('set', set, step.sets) : '', two ? t('side', side) : ''].filter(Boolean).join(' · ');
+    const line = [step.sets > 1 ? t('set', set, step.sets) : '', two ? t('side', side) : '', EASIER_REVIEWED && isEased(sess, step) ? t('eased') : ''].filter(Boolean).join(' · ');
     frame(list, at, `<div><h2 class="display h2" id="rsheetTitle" dir="auto" style="font-size:1.4rem">${esc(step.name)}</h2><p style="margin:6px 0 0" dir="auto">${esc(step.dose)}</p>${line ? `<p class="muted small" style="margin:4px 0 0">${esc(line)}</p>` : ''}</div>
       ${pic}
       ${timedStep ? big(show(step.secs), t(step.kind === 'time' ? 'minLeft' : 'left')) : step.kind === 'reps' ? big(step.reps, t('reps')) : ''}
-      ${step.guide ? `<details class="fold"><summary class="small">${esc(t('how'))}</summary><p class="small" dir="auto" style="margin:6px 0 0">${esc(step.guide)}</p></details>` : ''}`, t(timedStep ? 'start' : 'done'), true);
+      ${step.guide ? `<details class="fold"><summary class="small">${esc(t('how'))}</summary><p class="small" dir="auto" style="margin:6px 0 0">${esc(step.guide)}</p></details>` : ''}`, t(timedStep ? 'start' : 'done'), true, EASIER_REVIEWED && canEase(step) && !isEased(sess, step));
     startClip(root, { reduce: matchMedia('(prefers-reduced-motion: reduce)').matches, fallback: media ? picsHtml(media.pics, step.name, esc) : '' });
     if (seen !== step.key) { seen = step.key; ctx.say(`${step.name}. ${step.guide}`, { id: 'rx_' + Date.now(), priority: 'high' }); }
+    const ez = $('#rxEasier'); if (ez) ez.onclick = () => { save(easier(sess, step)); go(); };
     $('#rxSkip').onclick = () => { save(skip(sess, step)); go(); };
 
     const finish = secs => {

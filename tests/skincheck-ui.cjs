@@ -55,7 +55,7 @@ const live = p => p.evaluate(() => window.__cam.tracks.filter(t => t.readyState 
 
     // 1. Skin opens straight on "Scan face"
     await p.evaluate(() => window.__shred.tab('skin')); await p.waitForTimeout(400);
-    check('Skin page: first card is "Scan face" with one button and routes to routine and history', await p.evaluate(() => document.querySelector('#skin > .card')?.id === 'skPhotoCheck') && (await p.textContent('#lgSkinCheck')).trim() === 'Scan face' && await p.isVisible('#skPhotoCheck [data-go="skinroutine"]'));
+    check('Skin page: first card is "Scan face" with one button and routes to routine and history', await p.evaluate(() => document.querySelector('#skin > .card:not([hidden])')?.id === 'skPhotoCheck' /* 1 Jan 2027: the summary card leads once there is a scan */) && (await p.textContent('#lgSkinCheck')).trim() === 'Scan face' && await p.isVisible('#skPhotoCheck [data-go="skinroutine"]'));
     check('Skin page: Use and Avoid are one tap away', await p.evaluate(() => { const d = document.querySelector('#skUaFold'), hid = !document.querySelector('#skUse').checkVisibility(); d.querySelector('summary').click(); const seen = document.querySelector('#skUse').checkVisibility(); d.open = false; return hid && seen; }));
     check('Skin page: no saved scan yet says so (no invented result)', /No saved scans yet/.test(await p.textContent('#skLast')));
     check('Skin page: the old "Oil … Breakouts" headings are gone', !/\bOil\b|Breakouts/.test(await p.textContent('#skPhotoCheck')));

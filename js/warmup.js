@@ -60,9 +60,10 @@ export function mainTwo(items) {
  * exercise is left out, and goes last [J].
  * warmups: the warm-up sets, as a number, or as a function of the list so a lift that is dropped takes its warm-ups with it.
  * Time still free at the end goes back to what was dropped, the heavy lifts first (30 Dec 2026) [J].
+ * stay(it): exercises that may lose sets but are never left out (the gym limit keeps every heavy lift, 31 Dec 2026).
  * @returns { items, minutes, cut: [{ id, from, to }] }
  */
-export function fitTo(items, minutes, warmups = 0, lib) {
+export function fitTo(items, minutes, warmups = 0, lib, stay = () => false) {
   let out = items.map(it => it.slice()); const cut = [];
   const wu = list => (typeof warmups === 'function' ? warmups(list) : warmups), fits = (list = out) => dayMinutes(list, wu(list), lib) <= minutes;
   const rehab = it => /^Rehab/.test(it[4] || '');
@@ -70,7 +71,7 @@ export function fitTo(items, minutes, warmups = 0, lib) {
   const keep = it => rehab(it) || mainIds.includes(it[0]);
   for (let i = out.length - 1; i >= 0 && !fits(); i--) if (!keep(out[i]) && out[i][1] > 2) { cut.push({ id: out[i][0], from: out[i][1], to: 2 }); out[i][1] = 2; }
   for (const it of out) if (!fits() && isOpener(it) && !keep(it) && it[1] > 1) { const c = cut.find(x => x.id === it[0]); if (c) c.to = 1; else cut.push({ id: it[0], from: it[1], to: 1 }); it[1] = 1; }
-  for (let i = out.length - 1; i >= 0 && !fits(); i--) if (!keep(out[i])) { const [it] = out.splice(i, 1); cut.push({ id: it[0], from: it[1], to: 0 }); }
+  for (let i = out.length - 1; i >= 0 && !fits(); i--) if (!keep(out[i]) && !stay(out[i])) { const [it] = out.splice(i, 1); cut.push({ id: it[0], from: it[1], to: 0 }); }
   for (const id of [...mainIds].reverse()) { const it = out.find(x => x[0] === id); if (!fits() && it && it[1] > 3) { cut.push({ id, from: it[1], to: 3 }); it[1] = 3; } }
   // Still over (short cap, two sore areas): the gentle moves drop to one set each, then the main lifts to two [J].
   for (const it of out) if (!fits() && rehab(it) && it[1] > 1) { cut.push({ id: it[0], from: it[1], to: 1 }); it[1] = 1; }

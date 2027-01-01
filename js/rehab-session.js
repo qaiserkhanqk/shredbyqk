@@ -117,3 +117,12 @@ export function advance(s, steps, { logged = {}, blocked = () => false } = {}) {
   const did = Object.values(s.sets || {}).some(n => n > 0) || steps.some(st => setsDone(s, st, logged) > 0);
   return did ? { do: 'checkin', sess: { ...s, end: 'finished' } } : { do: 'nothing', sess: null };
 }
+
+// "Easier" (31 Dec 2026): one tap halves what is left of THIS exercise, today only. It can never add anything, change the
+// exercise, or move a phase. Half is judgement [J], and the physio has not seen the button yet, so it stays OFF
+// (docs/clinical-review/training-rehab.md). Pain is still "Stop / This hurts", never this.
+export const EASIER_REVIEWED = false;
+export const canEase = st => ['reps', 'hold', 'time'].includes(st?.kind) && (st.reps > 1 || st.secs > 1);
+export const easier = (s, st) => (canEase(st) ? { ...s, easier: { ...(s.easier || {}), [st.key]: true } } : s);
+export const isEased = (s, st) => !!s?.easier?.[st?.key];
+export const easeStep = (s, st) => (!isEased(s, st) ? st : { ...st, ...(st.reps ? { reps: Math.ceil(st.reps / 2) } : {}), ...(st.secs ? { secs: Math.ceil(st.secs / 2) } : {}) });

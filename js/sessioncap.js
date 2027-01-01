@@ -17,8 +17,9 @@
 //     1 minute), interval and HYROX rounds by one a week, until back to the full session. Common practice is to raise
 //     weekly running by about 10% at most [J]; one trial found no difference in injuries between 10% and 24% weekly
 //     increases in novices (Buist 2008, doi:10.1177/0363546507307505), so this is a cautious default, not a proven limit.
-import { dayMinutes, fitTo, mainTwo } from './warmup.js';
+import { dayMinutes, fitTo, itemSecs, mainTwo } from './warmup.js';
 import { pairUp } from './personal.js';
+import { liftClass } from './progression.js';
 import { isOpener } from './corework.js'; // McGill's Big 3 opens a day but does not lead it
 
 export const RUNCAP = Object.freeze({
@@ -112,7 +113,7 @@ const led = (items, lib) => { const real = items.filter(it => !isRehab(it)), fir
  * opts: warm(items) → warm-up sets, last (ramp records from rampAfter), now, longest ({ day, minutes } from longestDay).
  * @returns { items, minutes, cut, notes, scaled: { id: { full, given, unit } } for every run on the day (for rampAfter), paired }
  */
-export function fitDay(items, cap, lib, { warm = () => 0, last = {}, now = Date.now(), longest = null } = {}) {
+export function fitDay(items, cap, lib, { warm = () => 0, last = {}, now = Date.now(), longest = null, heavyStay = false } = {}) {
   const notes = [], scaled = {};
   const mins = list => dayMinutes(list, warm(list), lib);
   // 1. The weekly run ramp, before any time cap.
@@ -135,16 +136,60 @@ export function fitDay(items, cap, lib, { warm = () => 0, last = {}, now = Date.
     if (b.moved) notes.push(`${lib[b.moved].name} is its own session: later today or tomorrow morning.`);
     return finish([...a.items, ...b.items], [...a.cut, ...b.cut], a.paired);
   }
-  if (!has(out, lib) || !led(out, lib)) { const a = fitPlain(out, cap, lib, warm); return finish(a.items, a.cut, a.paired); }
+  if (!has(out, lib) || !led(out, lib)) { const a = fitPlain(out, cap, lib, warm, heavyStay); return finish(a.items, a.cut, a.paired); }
   const r = fitRun(out, cap, lib, warm, notes, items, longest);
   return finish(r.items, r.cut);
 }
 
+/** The longest the lifting part of a gym session gets when the member set no time of their own (QK, 31 Dec 2026). The easy
+ *  cardio at the end is on top of it, never inside it. Not a research limit: QK's choice, the same as the sport days [J]. */
+export const GYM_MAX_MIN = 75;
+/** The lifts whose last set asks how hard it was (QK, 31 Dec 2026: main lifts only): the day's two main lifts, then any other
+ *  heavy barbell lift, three at most, so it stays two or three taps a workout [J]. */
+export function effortLifts(items, lib) {
+  const cls = id => liftClass(lib[id]) || '', big = (items || []).map(it => it[0]).filter(id => cls(id).startsWith('big'));
+  return [...new Set([...mainTwo(items || []), ...big])].filter(id => lib[id] && cls(id) && cls(id) !== 'small').slice(0, 3);
+}
+/** Easy cardio closes every gym session (QK, 31 Dec 2026: "a minimum of 15 to 20 minutes cardio every session"). */
+export const CARDIO_MIN = 15;
+const isCloser = (it, lib) => !!lib[it[0]]?.finisher;
+/** The session without the easy cardio that closes it, and that cardio's minutes. */
+export const liftingOnly = (items, lib) => { const l = items.filter(it => !isCloser(it, lib)); return l.length ? l : items; };
+export const cardioMinutes = (items, lib) => (items.every(it => isCloser(it, lib)) ? 0 : items.filter(it => isCloser(it, lib)).reduce((a, it) => a + Math.round((lib[it[0]].hold || 0) / 60), 0));
+const isCardioItem = (it, lib) => { const x = lib[it[0]]; return !!x && (x.finisher || x.kind === 'run' || x.kind === 'cardio' || x.coach === 'timer' || x.coach === 'intervals' || /^(run|bike|walk$|hyrox|y(Walking|Jogging|Running|Bicycling|Elliptical|Recumbent|TrailRunning))/.test(it[0])); };
+const NO_CLOSER = ['athlete', 'hyrox', 'hybrid', 'marathon', 'speed']; // their plans carry their own running and conditioning
+/** Which easy cardio closes this gym day: 20 min for fat loss, 15 for everyone else; null when the plan or the day already has it. */
+export function closerFor(items, goal, lib) {
+  if (!items?.length || NO_CLOSER.includes(goal)) return null;
+  const have = items.filter(it => isCardioItem(it, lib) && !isCloser(it, lib)).reduce((a, it) => a + itemSecs(it, lib), 0) / 60;
+  if (have >= CARDIO_MIN) return null;
+  const id = goal === 'lose' ? 'cardio20' : 'cardio15', now = cardioMinutes(items, lib);
+  return !lib[id] || now >= CARDIO_MIN ? null : id;
+}
+/** A day with a run, intervals or race stations in it: the gym limit never touches it. */
+export const isRunDay = (items, lib) => has(items, lib);
+/**
+ * The cap to fit a gym day with, so that the finished session comes to GYM_MAX_MIN at most; `extra` is the minutes that join
+ * after the trim (correctives; the easy cardio is not counted), worked out once by the caller because working them out is slow; null when it already does, or on a run day. Fit with it and `heavyStay`: a heavy lift is never left
+ * out, so a day of three heavy lifts runs over a little instead [J].
+ */
+export function gymCap(items, lib, { warm = () => 0, extra = 0, limit = GYM_MAX_MIN } = {}) {
+  const mins = l => dayMinutes(l, warm(l), lib) + extra;
+  if (has(items, lib) || mins(items) <= limit) return null;
+  let best = null; // the first cap that brings the whole session inside the limit, else the one that comes closest
+  for (let c = limit; c >= 30; c--) {
+    const m = mins(fitPlain(items, c, lib, warm, true).items) + (extra ? 1 : 0); if (m <= limit) return c; // + 1: both parts are rounded
+    if (!best || m < best.m) best = { c, m };
+  }
+  return best.c;
+}
+
 // A lifting day: supersets first, then the usual trim (warmup.fitTo). HYROX stations on a lifting day are accessories.
-function fitPlain(items, cap, lib, warm) {
+const heavyIn = lib => it => (liftClass(lib[it[0]]) || '').startsWith('big');
+function fitPlain(items, cap, lib, warm, heavyStay = false) {
   if (dayMinutes(items, warm(items), lib) <= cap) return { items, cut: [], paired: 0 };
   const paired = pairUp(items, lib), made = new Set(paired.filter((it, i) => it[5] && it[5] !== items[i]?.[5]).map(it => it[5]));
-  const f = fitTo(paired, cap, warm, lib), np = [...made].filter(g => f.items.filter(it => it[5] === g).length > 1).length; // only pairs still in the day
+  const f = fitTo(paired, cap, warm, lib, heavyStay ? heavyIn(lib) : undefined), np = [...made].filter(g => f.items.filter(it => it[5] === g).length > 1).length; // only pairs still in the day
   return { items: f.items, cut: f.cut, paired: np };
 }
 

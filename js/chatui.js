@@ -18,7 +18,8 @@ import { preRoute, needsQK, handoverText, DEFAULT_NAME as BOT_DEFAULT, DEMO_CHAT
 import { activityGate } from './activity-gate.js';
 import { returnHold } from './motivate.js';
 import { navIntent } from './journey.js';
-import { assistIntent, answer as assistAnswer, mealText, coachNotes, placesNeed, PLACES_SHORT_WAIT_MS } from './assist.js';
+import { assistIntent, ownFirst, answer as assistAnswer, mealText, notAMeal, coachNotes, placesNeed, PLACES_SHORT_WAIT_MS } from './assist.js';
+import { ownIntent, ownAnswer, routeClear, illKnown } from './assist-own.js';
 import { replyLang, slang, SLANG_KIND, rtlLines } from './assist-i18n.js';
 import { saysDislike } from './dietvoice.js';
 import { parseMeal } from './foodtext.js';
@@ -327,13 +328,14 @@ async function send() {
   // sounds distressed is now answered here, first: before this it could be answered by a food log, a setting change or
   // a "where is X" reply further down. The reply is the same fixed text as before (preRoute's soft check).
   const pol = AP.screen(text, { source: viaVoice ? 'voice-transcript' : 'typed', stage }); viaVoice = false;
-  if (route.reason==='Feeling unsafe' || route.reason==='Red flag' || route.kind==='support' || route.kind==='loss' || route.kind==='aftercare' || route.kind==='callToday' || route.kind==='dizzy' || (route.kind==='check' && pol.safety)) {
+  if (route.reason==='Feeling unsafe' || route.reason==='Red flag' || route.kind==='support' || route.kind==='loss' || route.kind==='aftercare' || route.kind==='callToday' || route.kind==='dizzy' || route.kind==='ill' || route.low || (route.kind==='check' && (pol.safety || route.felt))) {
     const answer = offlineReply(text,{age:X.S.profile?.age,coachName:coachName(),country,stage});
+    if (route.kind === 'ill' && X.ownCtx) try { answer.body = illKnown(answer.body, X.ownCtx()); } catch (e) { console.warn('ill', e); }
     if (!live()) answer.body = AP.honestReply(answer.body, { coachName: coachName() }); // nobody is connected: never "flagged for QK"
     rows.push(mine, {id:'local-help-'+Date.now(),sender:'assistant',body:answer.body,created_at:new Date().toISOString()});
     waitUntil=0;render();
     if (!live()) { store.set(DEMO_CHAT, rows.slice(-100)); return; }
-    if (route.kind === 'dizzy' || route.kind === 'symptom') { // kept and tried again until it is sent, as this message was before 31 Dec 2026
+    if (route.kind === 'dizzy' || route.kind === 'symptom' || route.kind === 'ill' || route.low) { // kept and tried again until it is sent, as this message was before 31 Dec 2026
       const o = OUT.newLocal(text, { online: navigator.onLine !== false }); Object.assign(mine, { id: o.id, key: o.key, state: o.state, tries: 0 }); keepUnsent(); render(); return pump();
     }
     const pin = OWN.pin(X.cloud); // sent for the account signed in now, never with the next person's sign-in
@@ -407,16 +409,19 @@ async function send() {
     if (need === 'wait') await lists;
     else if (need === 'short') await Promise.race([lists, new Promise(r => setTimeout(r, PLACES_SHORT_WAIT_MS))]);
   }
+  // Their own training, sleep and week (js/assist-own.js): before the general answers, which matched "bench last time" to another page.
+  if (routeClear(route) && X.ownCtx) { try { const c = X.ownCtx(), i = ownIntent(text, c), l = replyLang(text), a = i && ownAnswer(i, c, l === 'en' ? 'en' : 'roman'); if (a?.reply) nav = { reply: a.reply, go: a.go, label: a.label, ...(a.acts ? { acts: a.acts } : {}) }; } catch (e) { console.warn('own', e); } }
   // Life changes said in plain words (js/app.js lifeReply): a weight goal with a date, a daily routine, plans to eat out.
-  if (!needsQK(text) && X.lifeReply) { try { nav = X.lifeReply(text); } catch (e) { console.warn('life', e); } }
+  if (!nav && routeClear(route) && X.lifeReply) { try { nav = X.lifeReply(text); } catch (e) { console.warn('life', e); } }
   // "Why?" / "what's the evidence?" about the app's own rules: answered here with the source, live or offline (js/knowledge.js).
   const lastKb = [...rows].reverse().find(r => r.sender !== 'client')?.kb || null;
-  if (!nav) { const k = knowledgeReply(text, { last: lastKb }); if (k) nav = { reply: k.body, kb: k.entry }; }
+  if (!nav && !(routeClear(route) && X.assistCtx && ownFirst(text))) { const k = knowledgeReply(text, { last: lastKb }); if (k) nav = { reply: k.body, kb: k.entry }; }
   // Low on motivation: a friend's line in their style, then one small step (QK, 2026-12-03).
   if (!nav) { const m = motivateReply(text, { name: (X.S.profile?.name || X.S.name || '').split(' ')[0], age: X.S.profile?.age, sex: X.S.profile?.sex, style: X.S.prefs?.chatStyle || 'match', held: heldText(X.S), quiet: quietNow(X.S) }); if (m) nav = { reply: m.body }; }
   // A meal on an earlier day: said back with what is not known, one question, nothing logged. No AI is asked.
-  if (!nav && !needsQK(text)) { let pm0 = null; try { pm0 = pastMealOf(text, { parse: parseMeal }); } catch (e) { console.warn('past meal', e); } if (pm0) { const l = replyLang(text); nav = { reply: pastMealReply(pm0, l === 'ur' ? 'ur' : l === 'en' ? 'en' : 'roman'), go: 'food', label: 'Food' }; } }
-  const intent = nav || needsQK(text) ? null : assistIntent(text);
+  if (!nav && routeClear(route)) { let pm0 = null; try { pm0 = pastMealOf(text, { parse: parseMeal }); } catch (e) { console.warn('past meal', e); } if (pm0) { const l = replyLang(text); nav = { reply: pastMealReply(pm0, l === 'ur' ? 'ur' : l === 'en' ? 'en' : 'roman'), go: 'food', label: 'Food' }; } }
+  let intent = nav || !routeClear(route) ? null : assistIntent(text);
+  if (intent === 'log-food' && X.previewMeal && notAMeal(text, t => { const m = parseMeal(mealText(t)); return m?.rule || m?.negated || X.previewMeal(mealText(t)); })) intent = null;
   if (intent && X.assistCtx) {
     try {
       const c = X.assistCtx();
@@ -452,13 +457,13 @@ async function send() {
       if (intent === 'week-swap') c.weekSwap = X.weekSwap?.(text) || null;
       if (intent === 'supplements') c.supplements = X.supplements?.();
       const L = replyLang(text), a = assistAnswer(intent, c, L);
-      const sl = SLANG_KIND[intent] ? slang(SLANG_KIND[intent], { lang: L, text, style: X.S.prefs?.chatStyle || 'match', age: X.S.profile?.age, sex: X.S.profile?.sex }) : '';
+      const sl = SLANG_KIND[intent] && !c.stop && !c.health?.today?.hold ? slang(SLANG_KIND[intent], { lang: L, text, style: X.S.prefs?.chatStyle || 'match', age: X.S.profile?.age, sex: X.S.profile?.sex }) : '';
       if (a.reply && !nav) nav = { reply: sl ? `${sl} ${a.reply}` : a.reply, go: a.go, label: a.label, ...(a.act ? { act: a.act } : {}) };
     } catch (e) { console.warn('assist', e); }
   }
-  nav ||= needsQK(text) ? null : navIntent(text, { cycleOn: !!readFlags().cycleTracking, lang: replyLang(text) });
+  nav ||= !routeClear(route) ? null : navIntent(text, { cycleOn: !!readFlags().cycleTracking, lang: replyLang(text) });
   if (nav) {
-    rows.push(mine, { id: 'nav' + Date.now(), sender: 'assistant', body: nav.reply, go: nav.go, goLabel: nav.label, ...(nav.act ? { act: nav.act } : {}), ...(nav.kb ? { kb: nav.kb } : {}), created_at: new Date().toISOString() });
+    rows.push(mine, { id: 'nav' + Date.now(), sender: 'assistant', body: nav.reply, go: nav.go, goLabel: nav.label, ...(nav.acts ? { acts: nav.acts } : {}), ...(nav.act ? { act: nav.act } : {}), ...(nav.kb ? { kb: nav.kb } : {}), created_at: new Date().toISOString() });
     if (!live()) store.set(DEMO_CHAT, rows.slice(-200));
     return render();
   }

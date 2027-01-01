@@ -2,16 +2,19 @@
 // action, and a detail for each one tap away. Shown only with LG_FLAGS.overview (js/lg-flags.js); off, nothing here
 // runs. Numbers come from js/lg-model.js only. Private: nothing here is sent, synced, shared or logged.
 import * as L from './lg-core.js';
-import { lgModel, syncBpUrgent, confirmDraw, ageHint, addToDraw, metTreat } from './lg-model.js';
+import { lgModel, heartInputs, syncBpUrgent, confirmDraw, ageHint, addToDraw, metTreat } from './lg-model.js';
 import * as H from './lg-history.js'; // 26 Dec 2026: one dated history per assessment
 import * as FQ from './fit-ui-parts.js';
 import { pregnantNow, birthNow } from './lifestage.js';
 import * as PHYS from './lg-phys-ui.js'; // 26 Dec 2026: the short guided physical check
 import { physOn } from './lg-physical.js';
+import { activityGate } from './activity-gate.js';
 import { monthReview, savePlan } from './lg-month.js';
 import { organsHTML } from './organ-list-ui.js'; // 27 Dec 2026: saved blood results by organ, as text
+import { providerAge } from './organ-ages.js';
+import { organAgesHTML } from './organ-ages-ui.js'; // 31 Dec 2026: ages on that screen (switch organAges)
 import * as SIX from './lg-six-ui.js'; // 27 Dec 2026: the six-month plan
-import { newestWaist } from './whtr.js'; // 24 Dec 2026: a waist already measured elsewhere is offered here, never the other way round
+import { newestWaist, daysAgo } from './whtr.js'; // 24 Dec 2026: a waist already measured elsewhere is offered here, never the other way round
 import { emergencyCalls, tel } from './helpnow.js'; // 26 Dec 2026: the bundled emergency numbers, as links that call
 import * as SP from './specialist.js';
 import { readLgFlags } from './lg-flags.js';
@@ -51,7 +54,7 @@ function tileBio(m) {
 }
 function tileFit(m) {
   const f = m.fit; if (f.status === 'hidden') return null;
-  if (f.status === 'ready') { const band = f.detail.band; return { big: band ? (band.kind === 'band' ? band.bands[0] : band.kind === 'between' ? band.bands.join(' / ') : band.kind === 'above-highest' ? 'Above 20–29' : 'Below 70+') : '—', unit: band?.kind === 'band' || band?.kind === 'between' ? 'age group' : '', sub: `Estimate, ${fmtDate(f.sampleDate)}`, line: band ? band.label + '.' : 'Age comparison not available over 90.' }; }
+  if (f.status === 'ready') { const band = f.detail.band; return { big: band ? (band.kind === 'band' ? band.bands[0] : band.kind === 'between' ? band.bands.join(' / ') : band.kind === 'above-highest' ? 'Fitter than 20–29' : 'Below 70+') : '—', unit: band?.kind === 'band' || band?.kind === 'between' ? 'age group' : '', sub: `Estimate, ${fmtDate(f.sampleDate)}`, line: band ? band.label + '.' : 'Age comparison not available over 90.' }; }
   if (f.status === 'partial') return { big: `${f.coverage.have} of 5`, sub: 'answers', line: 'A few questions to estimate it.', ring: [f.coverage.have, 5] };
   if (f.status === 'needs-confirmation') return { big: '—', sub: 'Needs a seated resting pulse', line: 'Sit quietly for 5 minutes, then count your pulse.' };
   if (f.status === 'ineligible') return { big: '—', sub: 'Not available', line: f.reason === 'pregnancy' ? 'Not used during pregnancy.' : 'For adults 20 and over.' };
@@ -277,8 +280,8 @@ export function waistOffer(S, now = Date.now(), maxDays = 30) {
   // 31 Dec 2026: a waist saved on one Longevity form is offered on the other too (enter once). Both forms are private, so
   // nothing leaves Longevity; the newest dated one wins.
   const own = [...(S?.lg?.fitLog || []).filter(x => !x.deleted && !x.removed).map(x => ({ cm: x.inputs?.waistCm, day: x.day })), { cm: S?.lg?.metab?.waistCm, day: S?.lg?.metab?.waistDate }]
-    .filter(x => x.cm >= 50 && x.cm <= 200 && x.day).map(x => ({ cm: x.cm, at: new Date(`${x.day}T12:00`).getTime() })).filter(x => x.at <= now + 864e5);
-  const w = [newestWaist(S, now), ...own].filter(Boolean).sort((a, b) => b.at - a.at)[0]; if (!w || now - w.at > maxDays * 864e5) return null; // [J] 30 days: the same window Metabolic Health allows around a blood draw
+    .filter(x => x.cm >= 50 && x.cm <= 200 && x.day).map(x => ({ cm: x.cm, at: new Date(`${x.day}T12:00`).getTime() })).filter(x => daysAgo(x.at, now) >= 0);
+  const w = [newestWaist(S, now), ...own].filter(Boolean).sort((a, b) => b.at - a.at)[0]; if (!w || daysAgo(w.at, now) > maxDays) return null; // [J] 30 days: the same window Metabolic Health allows around a blood draw
   const d = new Date(w.at), date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   return { cm: w.cm, date };
 }
@@ -291,7 +294,9 @@ export function earlierHTML(rows = []) {
     <p class="small muted" style="margin:0">Your own saved results, kept on this phone. The list compares nothing and is not a trend.</p></details>`;
 }
 const waistNote = o => (o ? `<p class="small muted" data-lgwaistfrom>Waist filled in from your measurement on ${esc(fmtDate(o.date))}. Change it if it is wrong; nothing is saved until you save.</p>` : '');
-function fitDetail(m, S) {
+/** Today's activity decision, or null (read as a hold) when it cannot be worked out. */
+const gateToday = (S, gate) => { try { return gate ? gate() : activityGate(S); } catch { return null; } };
+function fitDetail(m, S, gate) {
   const c = m.fitNow, rec = fitEdit ? c.history.find(r => r.id === fitEdit) : null, from = rec || c.record || c.previous, i0 = from?.inputs || {};
   const wo = i0.waistCm == null ? waistOffer(S) : null, i = { ...i0, waistCm: i0.waistCm ?? wo?.cm ?? null, age: i0.age ?? (Number.isInteger(+S.profile?.age) && S.profile?.age ? +S.profile.age : null) };
   const num = (id, label, v, extra = '') => `<label class="field">${label}<input id="${id}" type="number" inputmode="decimal" value="${v ?? ''}" ${extra}></label>`;
@@ -302,7 +307,7 @@ function fitDetail(m, S) {
     <button type="button" class="cta" data-lg4fit="save">${rec ? 'Save the correction' : 'Save and estimate'}</button>${rec ? '<button type="button" class="linkbtn" data-fitkeep="1">Cancel</button>' : ''}`;
   // With a result showing, the form folds away: the check ends there unless the member wants another.
   const folded = form && m.fit.status === 'ready' && !rec && FQ.canSave() ? `<details class="fold" id="lg4FitAgain"><summary>Do a new check</summary>${form}</details>` : form;
-  return `${back()}<h2 class="display h2">Fitness Age</h2><div id="lg4FitRes">${FQ.resultHTML(c)}</div>${folded}
+  return `${back()}<h2 class="display h2">Fitness Age</h2><div id="lg4FitRes">${FQ.resultHTML(c, FQ.fitStep(S, c, gateToday(S, gate)))}</div>${folded}
     ${FQ.checksHTML(c, { asking: fitAsk })}
     ${gripHTML(m)}
     ${hideBtn('fit')}`;
@@ -324,7 +329,7 @@ function metDetail(m, S) {
     ${r.detail?.review ? '<p>Worth going through with a doctor.</p>' : ''}
     <details class="fold" id="lg4MetForm"${mm0.waistCm == null && !mm0.bp?.sys ? ' open' : ''}><summary>My numbers</summary><div class="grid2">
       <label class="field">Waist reference<select id="lg4Region"><option value="">Not sure</option><option value="south-asian"${(mm.region || refStart) === 'south-asian' ? ' selected' : ''}>South Asian</option><option value="middle-east"${mm.region === 'middle-east' ? ' selected' : ''}>Middle Eastern</option></select></label>
-      <label class="field">Waist (cm)<input id="lg4MWaist" type="number" inputmode="decimal" value="${mm.waistCm ?? ''}"></label><label class="field">Waist date<input id="lg4MWaistD" type="date" value="${mm.waistDate || (mm.waistCm == null ? day0 : '')}"></label>
+      <label class="field">Waist (cm)<input id="lg4MWaist" type="number" inputmode="decimal" value="${mm.waistCm ?? ''}"></label><label class="field">Waist date<input id="lg4MWaistD" type="date" max="${day0}" value="${mm.waistDate || (mm.waistCm == null ? day0 : '')}"></label>
       <label class="field">Blood pressure top<input id="lg4Sys" type="number" value="${mm.bp?.sys ?? ''}"></label><label class="field">Bottom<input id="lg4Dia" type="number" value="${mm.bp?.dia ?? ''}"></label>
       <label class="field">Where measured<select id="lg4BpSet"><option value="">Choose</option><option value="clinic"${mm.bp?.setting === 'clinic' ? ' selected' : ''}>Clinic or clinician</option><option value="home-protocol"${mm.bp?.setting === 'home-protocol' ? ' selected' : ''}>Home, upper-arm cuff, seated, averaged</option></select></label>
       <label class="field">BP date<input id="lg4BpD" type="date" value="${mm.bp?.date || (mm.bp?.sys == null && mm.bp?.dia == null ? day0 : '')}"></label></div>${waistNote(wo)}
@@ -355,24 +360,28 @@ export function tabTapped() { if (fresh) { fresh = false; return; } if (view !==
 export function openView(v, { home = false } = {}) { homeward = fresh = home; view = ['bio', 'fit', 'met', 'rec', 'phys', 'six', 'organs'].includes(v) && !(v === 'organs' && !readLgFlags().organList) ? v : 'overview'; if (view === 'phys') PHYS.reset(); SIX.reset(); }
 /** The Organs and Six months tiles, each with its own switch. A saved plan keeps its tile when switched off, so it can be deleted. */
 export function extraTiles(S, f = readLgFlags()) { return [...(f.organList ? [{ id: 'organs', label: 'Organs and your blood results', act: 'organs' }] : []), ...(f.sixMonths || S?.lg?.six ? [{ id: 'six', label: 'Your six months', act: 'six' }] : [])]; }
+/** The Organs page. Ages only with their switch on and never for an under-18, who keeps the page as it was. */
+function organsPage(S, tz) { const i = readLgFlags().organAges ? heartInputs(S, { now: Date.now(), tz: tz || S?.profile?.tz || deviceTz() }) : null; return i && !i.minor ? organAgesHTML(S, i, { open: 'heart', reports: (S?.lg?.organReports || []).map(r => providerAge(r, { allowed: SP.importState().enabled })).filter(Boolean) }) : organsHTML(S); }
 export const viewOpen = () => view !== 'overview';
-export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Date.now(), tz, lead = null, onDraw = () => {}, camera = null } = {}) {
+export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Date.now(), tz, lead = null, onDraw = () => {}, camera = null, gate = null } = {}) {
   if (!host) return;
   const m = lgModel(S, { now, tz: tz || S?.profile?.tz || deviceTz() });
   if (m[view]?.status === 'hidden') { view = 'overview'; fitEdit = fitAsk = null; } // hidden from its own screen while open here: the panel closes
-  const html = view === 'bio' ? bioDetail(m, S) : view === 'fit' ? fitDetail(m, S) : view === 'met' ? metDetail(m, S) : view === 'rec' ? recDetail(m) : view === 'phys' ? `<div id="lgPhys" class="stack">${PHYS.html(S, { now: Date.now() })}</div>` : view === 'organs' ? `<div id="lgOrgans" class="stack">${back()}${organsHTML(S)}</div>` : view === 'six' ? `<div id="lgSix" class="stack">${back()}${SIX.html(S, { now: Date.now(), tz: tz || S?.profile?.tz || deviceTz(), m })}</div>` : overviewHTML(m, { lead: lead?.(m), S });
+  const html = view === 'bio' ? bioDetail(m, S) : view === 'fit' ? fitDetail(m, S, gate) : view === 'met' ? metDetail(m, S) : view === 'rec' ? recDetail(m) : view === 'phys' ? `<div id="lgPhys" class="stack">${PHYS.html(S, { now: Date.now() })}</div>` : view === 'organs' ? `<div id="lgOrgans" class="stack">${back()}${organsPage(S, tz)}</div>` : view === 'six' ? `<div id="lgSix" class="stack">${back()}${SIX.html(S, { now: Date.now(), tz: tz || S?.profile?.tz || deviceTz(), m })}</div>` : overviewHTML(m, { lead: lead?.(m), S });
   host.innerHTML = view === 'overview' ? html : `<section class="card lg4 lg4-detail" id="lgFour" data-lg4view="${view}">${html}</section>`;
-  const rerender = () => { renderLgFour(host, { S, save, go, now: Date.now(), tz, lead, onDraw, camera }); onDraw(); };
+  const rerender = () => { renderLgFour(host, { S, save, go, now: Date.now(), tz, lead, onDraw, camera, gate }); onDraw(); };
   const lg = () => (S.lg ||= {}), at = { now: Date.now(), tz: tz || S?.profile?.tz || deviceTz() };
   const val = id => { const v = host.querySelector('#' + id)?.value; return v === '' || v == null ? null : +v; };
   host.onchange = e => { if (e.target.name === 'lg4FPick') FQ.questionChanged(host, 'lg4F'); if (view === 'phys') PHYS.change(host, e); };
   host.onclick = e => {
     const t = e.target.closest('button'); if (!t) return;
     if (view === 'phys' && PHYS.click(host, t, { S, save, rerender, camera })) return;
+    if (t.dataset.lgsmoke) { if (t.dataset.lgsmoke === 'ask') delete lg().smokes; else lg().smokes = { v: t.dataset.lgsmoke === 'yes', at: Date.now() }; save(); rerender(); return; }
     if (t.dataset.organ3d) return void globalThis.__qkOrgan3d?.(t.dataset.organ3d);
     if (view === 'six' && SIX.click(host, t, { S, save, rerender, now: at.now, tz: at.tz })) return;
     if (t.dataset.lgmonth) { if (t.dataset.lgmonth === 'edit') { host.querySelector('#lgMonthEdit').hidden = false; host.querySelector('#lgMonthText').focus(); return; } savePlan(S, t.dataset.lgmonth === 'clear' ? '' : host.querySelector('#lgMonthText').value, at); save(); rerender(); const d = host.querySelector('#lgMonth'); if (d) d.open = true; return; }
-    if (t.dataset.lg4) { view = t.dataset.lg4; if (view === 'phys') PHYS.reset(); rerender(); host.querySelector('h2')?.setAttribute('tabindex', '-1'); host.querySelector('h2')?.focus(); return; }
+    if (t.dataset.lg4) { view = t.dataset.lg4; if (view === 'phys') PHYS.reset(); rerender(); host.querySelector('h2')?.setAttribute('tabindex', '-1'); host.querySelector('h2')?.focus();
+      if (t.dataset.lg4open) { const el = host.querySelector(t.dataset.lg4open); for (let d = el?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true; el?.scrollIntoView({ block: 'center' }); } return; } // straight to the box that is missing
     if (t.dataset.lg4back) { fitEdit = fitAsk = null; const from = view; if (from === 'phys') PHYS.reset(); view = 'overview'; if (homeward) { homeward = false; rerender(); go('today'); return; } rerender(); document.querySelector(`#lgBio [data-lgact="${from}"]`)?.focus(); return; }
     if (t.dataset.lg4hide) { if (t.dataset.lg4hide === 'fit') H.setFitHidden(S, true); else (lg().hidden ||= {})[t.dataset.lg4hide] = true; save(); view = 'overview'; rerender(); return; }
     if (t.dataset.lg4act === 'bp') { view = 'overview'; rerender(); const a = host.querySelector('#lg4Bp'); a?.setAttribute('tabindex', '-1'); a?.focus(); return; } // the reading's own advice, never the form
@@ -391,6 +400,9 @@ export function renderLgFour(host, { S, save = () => {}, go = () => {}, now = Da
     if (t.dataset.lg4age) { const age = val('lg4Age'); if (!Number.isInteger(age)) return; (lg().drawAge ||= {})[t.dataset.lg4age] = age; save(); rerender(); return; }
     if (t.dataset.fitedit) { fitEdit = t.dataset.fitedit; fitAsk = null; rerender(); host.querySelector('#lg4FitEditing')?.scrollIntoView({ block: 'center' }); return; }
     if (t.dataset.fitdel) { fitAsk = t.dataset.fitdel; rerender(); host.querySelector('[data-fitdel2]')?.focus(); return; }
+    if (t.dataset.fitstep) { // the next step's button: its box is in the form on this page
+      const f = host.querySelector('#lg4FitAgain'); if (f) f.open = true;
+      const el = host.querySelector({ waist: '#lg4FWaist', rhr: '#lg4FRhr' }[t.dataset.fitstep] || 'input[name="lg4FPick"]'); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }); return; }
     if (t.dataset.fitkeep) { fitEdit = fitAsk = null; rerender(); return; }
     if (t.dataset.fitdel2) { H.deleteFit(S, t.dataset.fitdel2, at); fitEdit = fitAsk = null; save(); rerender(); return; }
     if (t.dataset.lg4fit) { if (!FQ.canSave()) return;

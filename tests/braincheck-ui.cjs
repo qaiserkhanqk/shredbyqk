@@ -51,7 +51,7 @@ const REASSURE = /little low mood|low range|in the low range/i;
     await p.click('#bcForm [data-bcsave]'); await p.waitForTimeout(250);
     const t3 = await toast();
     check('saved with item 9 last: toast is support-first, no reassurance', !REASSURE.test(t3) && /Help now/.test(t3), t3);
-    const res = await p.textContent('#bcResultPlan');
+    const res = await p.textContent('#bcResultPlan') + await p.textContent('#bcPlanBox'); // 1 Jan 2027: results lead the page, the plan keeps its place under the check
     check('result tile does not say "Low range"', !/Low range/.test(res) && /Support offered/.test(res), res.slice(0, 300));
     check('plan carries "Talk to someone"', /Talk to someone/.test(res));
     const saved = await p.evaluate(() => window.__shred.S.brainCheck.mood.at(-1));

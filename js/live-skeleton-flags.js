@@ -8,6 +8,7 @@ export const LIVE_SKELETON_FLAGS = Object.freeze({
   rehab: true, //    rehab camera checks, and camera sets while a rehab plan is active
   running: true,  // walking, running and sprint checks filmed with the ordinary camera
   sport: true, //    jumps, landings, bowling and the athlete tests filmed with the ordinary camera
+  scan: true, //    the standing part of One Scan (js/onescan-ui.js), 31 Dec 2026
   replay: true, //  hold to compare on the set summary (js/live-skeleton-replay.js)
   native: true, //  the slow-motion camera in the iPhone app (LiveSkeletonOverlay.swift). On: QK, 26 Dec 2026, to try on their iPhone
 });

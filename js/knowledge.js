@@ -10,12 +10,17 @@
 // Rules: never a diagnosis or a treatment claim (UAE health-claim rules); "no evidence on file" when there is none;
 // never a made-up study. Red-flag symptoms point to a doctor. Pure; no network.
 import { CONDITIONS } from './rehab.js';
+import { strokeSigns } from './stroke-signs.js';
 import { BLOCKS } from './periodise.js';
 import { TESTS as LONGEVITY_TESTS } from './longevity.js';
 import { MARKERS, show } from './bloods.js';
 import { LAB } from './brain.js';
 import { guide } from './supplements.js';
 import { ambulanceLine } from './safety.js';
+import { iAmUnwell } from './unwell-words.js';
+import { MORE } from './knowledge-more.js'; // every department's written answers, 31 Dec 2026
+import { index, find } from './knowledge-match.js';
+import { retrieve, kbAnswer } from './muhammad-knowledge.js';
 
 const first = (s, n = 1) => (String(s || '').match(/[^.!?]+[.!?]+/g) || [String(s || '')]).slice(0, n).map(x => x.trim()).join(' ');
 const words = s => String(s || '').toLowerCase().replace(/[^a-z0-9؀-ۿ% -]/g, ' ').split(/\s+/).filter(Boolean);
@@ -27,7 +32,7 @@ const words = s => String(s || '').toLowerCase().replace(/[^a-z0-9؀-ۿ% -]/g, '
    src (a public source: author and year, guideline, PMID; null when it's coaching practice), strength. */
 const WRITTEN = [
   // ---------- Nutrition ----------
-  { id: 'tdee', topic: 'nutrition', keys: ['tdee', 'maintenance calories', 'calorie target', 'how are my calories', 'calories calculated', 'how many calories', 'bmr', 'mifflin', 'calorie formula', 'daily calories', 'calories worked out'],
+  { id: 'tdee', topic: 'nutrition', keys: ['work out my calories', 'calories worked out', 'tdee', 'maintenance calories', 'calorie target', 'how are my calories', 'calories calculated', 'how many calories', 'bmr', 'mifflin', 'calorie formula', 'daily calories', 'calories worked out'],
     a: 'Your calories are estimated from your weight, height, age and how active you are, using the equation that came closest to measured values in research on adults. Then your own weigh-ins fine-tune it, because every body burns a little differently.',
     more: 'No equation is exact for one person. Your weight trend over a few weeks is the real test, and that is what your plan listens to.',
     src: 'Frankenfield 2005 (Mifflin-St Jeor equation)', strength: 'strong' },
@@ -65,7 +70,7 @@ const WRITTEN = [
     src: null, strength: 'limited' },
   // ---------- Cardio after lifting ----------
   { id: 'cardio', topic: 'training', keys: ['20 minutes cardio', '20 min cardio', 'cardio after', 'after lifting', 'after weights', 'easy cardio', 'incline walk', 'why cardio', 'cardio kill gains', 'cardio muscle', '10 minutes cardio', '15 minutes cardio', 'interference'],
-    a: 'Easy cardio after weights helps fat loss and heart health without hurting muscle growth, and each extra 30 minutes a week takes off about half a kilo and half a centimetre of waist. That is why fat loss gets about 20 minutes and muscle building about 10.',
+    a: 'Easy cardio after weights helps fat loss and heart health without hurting muscle growth, and each extra 30 minutes a week takes off about half a kilo and half a centimetre of waist. That is why every gym session ends with it: 20 minutes for fat loss, 15 for other goals.',
     more: 'Walking or cycling interferes least with your lifting, which is why it is an incline walk or bike rather than a run.',
     src: 'Schumann 2022 (PMID 34757594); Jayedi 2024 (PMID 39724371); Wilson 2012', strength: 'strong' },
   // ---------- Training ----------
@@ -73,7 +78,7 @@ const WRITTEN = [
     a: 'You add weight when you hit your reps cleanly, and when progress stalls the way you train changes rather than just adding more weight. That is how strength keeps climbing in the research.',
     more: 'Clean reps first, then load: it builds strength and keeps joints happy.',
     src: 'Moesgaard 2022, Sports Med; Plotkin 2022, PeerJ', strength: 'moderate' },
-  { id: 'deloadLight', topic: 'training', keys: ['light week', 'deload', 'why lighter week', 'fewer sets this week'],
+  { id: 'deloadLight', topic: 'training', keys: ['why week so light', 'week feels too easy', 'today lighter', 'light week', 'deload', 'why lighter week', 'fewer sets this week'],
     a: 'A lighter week now and then lets your body absorb the hard work: same weights, fewer sets. Fatigue drops and the fitness you built shows up.',
     more: 'A full week off can cost strength; a lighter week keeps it.',
     src: 'Coleman 2024, PeerJ; De Marco 2024', strength: 'limited' },
@@ -85,7 +90,7 @@ const WRITTEN = [
     a: 'MD means match day. MD-4 is the heavy session, MD-2 power, MD-1 a short primer to feel sharp, and MD+1 recovery.',
     more: 'Heavy work far from the game, fast work closer to it: you get strong without carrying fatigue into the match.',
     src: 'Football match-week research', strength: 'moderate' },
-  { id: 'inseason', topic: 'athletes', keys: ['in-season', 'in season strength', 'once a week strength', 'season strength', 'during season'],
+  { id: 'inseason', topic: 'athletes', keys: ['in-season', 'in season strength', 'once a week strength', 'season strength', 'during season', 'in-season plan', 'one strength session in season'],
     a: 'In season, one strength session a week is enough to keep your strength and sprint speed. Dropping to once a fortnight lost both.',
     src: 'Rønnestad 2011 (small study)', strength: 'limited' },
   { id: 'taperRule', topic: 'athletes', keys: ['taper', 'before the event', 'before race', 'race week'],
@@ -123,7 +128,7 @@ const WRITTEN = [
     a: 'The safety questions make sure exercise is the right start for you, and that anything needing a doctor is seen first.',
     src: 'NICE NG59; GIRFT cauda equina pathway (2023)', strength: 'strong' },
   // ---------- Supplements ----------
-  { id: 'vitd', topic: 'supplements', keys: ['vitamin d', 'vit d', 'd3'],
+  { id: 'vitd', topic: 'supplements', keys: ['vitamin d', 'vit d', 'd3', 'why vitamin d', 'vitamin d supplement'],
     a: 'Low vitamin D is common in the UAE and Pakistan, even with the sun. The everyday reference amount is 600–800 IU a day with a meal; don\'t go above 4,000 IU unless your doctor says so.',
     more: 'If you get little sun, ask your doctor whether a test or a higher amount makes sense for you.', // 23 Dec 2026: Endocrine Society 2024 (PMID 38828931) advises against routine testing in healthy adults under 75
     src: 'EFSA 2012; IOM 2011', strength: 'moderate' },
@@ -137,7 +142,7 @@ const WRITTEN = [
     a: 'The popular sleep stack (magnesium threonate, theanine, apigenin) did no better than placebo in a 2026 trial, so it isn\'t worth the money.',
     src: 'RCT, PMID 42829807', strength: 'moderate' },
   // ---------- Longevity and bloods ----------
-  { id: 'fitage', topic: 'longevity', keys: ['fitness age', 'vo2', 'vo2max', 'hunt', 'how is fitness age'],
+  { id: 'fitage', topic: 'longevity', keys: ['fitness age', 'fitness age based on', 'what is fitness age', 'vo2', 'vo2max', 'hunt', 'how is fitness age'],
     a: 'Fitness Age compares your aerobic fitness with healthy people of each age. It describes your fitness today, not how long you will live, and it improves with training.',
     more: 'Aerobic fitness is one of the strongest health markers in research, which is why it is worth tracking.',
     src: 'HUNT fitness study (Nauman 2017); Aspenes 2011', strength: 'moderate' },
@@ -221,8 +226,8 @@ const fromLab = () => LAB.map(g => ({ id: `lab:${g.id}`, topic: 'brain', keys: [
 const SUPP_SRC = { creatine: 'ISSN position stand (Kreider 2017)', caffeine: 'ISSN position stand (Guest 2021, PMID 33388079); EFSA 2015: 200 mg at one time, 400 mg a day',
   theanine: 'Small RCT (PMID 31623400)', ashwagandha: 'Sleep SMD −0.59 (PMID 34559859); liver and thyroid case reports (PMIDs 31991029, 38559552)',
   b12: 'Vegetarian and vegan B12 guidance', inositol: '2023 International PCOS Guideline ("could be considered")', berberine: 'Small PCOS trials; interacts with medicines' };
-const SUPP_KEYS = { creatine: ['creatine'], caffeine: ['caffeine', 'coffee before training', 'pre-workout', 'pre workout'], magnesium: ['magnesium', 'bisglycinate', 'glycinate'],
-  glycine: ['glycine'], theanine: ['theanine', 'l-theanine'], ashwagandha: ['ashwagandha', 'ksm-66'], b12: ['b12', 'vitamin b12'], inositol: ['inositol', 'myo-inositol'], berberine: ['berberine'] };
+const SUPP_KEYS = { creatine: ['creatine'], caffeine: ['caffeine', 'coffee before training', 'pre-workout', 'pre workout'], magnesium: ['magnesium', 'magnesium bisglycinate', 'bisglycinate or threonate', 'bisglycinate', 'glycinate'],
+  glycine: ['glycine'], theanine: ['theanine', 'l-theanine'], ashwagandha: ['ashwagandha for stress', 'ashwagandha', 'ksm-66'], b12: ['b12', 'vitamin b12'], inositol: ['inositol', 'myo-inositol'], berberine: ['berberine'] };
 const fromSupplements = () => {
   // 20 Dec 2026: a reference adult who answered the health question (confirmedNone), so the general research dose is
   // read from the guide. With PCOS the guide sets no number (a declared condition), so inositol and berberine say the
@@ -248,16 +253,17 @@ const NOT_SUGGESTED = [
     src: 'Bannai 2012 (n=10, PMID 22529837); Yamadera 2007 (n=11); Inagawa 2006 (n=19)' },
 ];
 
-export const KNOWLEDGE = Object.freeze([...WRITTEN, ...fromRehab(), ...fromBlocks(), ...fromLongevity(), ...fromBloods(), ...fromLab(), ...fromSupplements()]);
+export const KNOWLEDGE = Object.freeze([...WRITTEN, ...fromRehab(), ...fromBlocks(), ...fromLongevity(), ...fromBloods(), ...fromLab(), ...fromSupplements(), ...MORE]);
 export const entry = id => KNOWLEDGE.find(e => e.id === id) || null;
 
 /* ---------- Is this a "why / evidence / what is" question? ---------- */
 const WHY = /\b(why|evidence|science|scientific|research|stud(y|ies)|source|sources|proof|proven|backing|based on|how (does|do|is|are) (the app|it|my|this|shred)|how (accurate|reliable)|what (is|are|does|'s)|whats|explain|(does|do) (\w+ ){1,3}(work|help)|worth it|is (it|this|\w+) (safe|true|okay|ok)|is \w+ safe|kyun|kyu|kis wajah|dalil|science kya)\b/i;
-export const asksWhy = text => WHY.test(String(text || ''));
+export const asksWhy = text => WHY.test(String(text || '')) || EVIDENCE.test(String(text || ''));
 
 /* ---------- Red flags: these go to a doctor, whatever else was asked ---------- */
 const RED = /\b(chest (pain|tight\w*) (when|while|during|on) (i )?(run|train|exercis|lift|walk)\w*|faint(ed|ing)?|passed out|black(ed)? out|coughing (up )?blood|sudden (weakness|numbness|breathless\w*)|can'?t (bear|put) weight|heard a pop|numb(ness)? (around|in) (my )?(bottom|groin|genitals|saddle)|lost (bladder|bowel) control|calf (is )?(swollen|hot)|slurred speech|face drooping|(knee|ankle|shoulder|calf|achilles|hamstring|it) (just )?(popped|snapped)|swell(ed|s)? up (straight away|right away|immediately|fast|quickly)|hit (my|his|her) head|head (injury|knock)|concussion|knocked out|(foot|leg) (feels |is |has gone |went )?(weak|floppy)|foot drop|legs? giving way|chakkar (aa|a) (gaya|gayi|gya))\b|seene mein dard|behosh/i;
-export const redFlag = text => RED.test(String(text || ''));
+// Signs of a stroke: one rule by combination, in its own file (31 Dec 2026).
+export const redFlag = text => { const t = String(text || ''); return RED.test(t) || strokeSigns(t); };
 export const RED_FLAG_TEXT = {
   en: 'Please see a doctor today. If you fainted during exercise, have ongoing chest pain, or symptoms are sudden or severe, call an ambulance now (' + ambulanceLine('en') + ').',
   roman: 'Please aaj hi doctor ko dikhayein. Agar exercise ke dauran behosh hue, seene mein dard abhi bhi hai, ya alamat achanak ya bohat shadeed hain to abhi ambulance call karein (' + ambulanceLine('roman') + ').',
@@ -265,29 +271,106 @@ export const RED_FLAG_TEXT = {
   ar: 'يرجى مراجعة طبيب اليوم. إذا كان الأمر مفاجئاً أو شديداً فاتصل بالإسعاف الآن (' + ambulanceLine('ar') + ').',
 };
 
+/** Signs of a stroke: the ambulance first. The same words as RED_FLAG_TEXT, without "see a doctor today": the NHS says call at once
+ *  (nhs.uk/conditions/stroke). The order is [J], open on the clinician's list (docs/clinical-review/mind.md). */
+export const STROKE_TEXT = {
+  en: 'Call an ambulance now (' + ambulanceLine('en') + ').', roman: 'Abhi ambulance call karein (' + ambulanceLine('roman') + ').',
+  ur: 'ابھی ایمبولینس کو کال کریں (' + ambulanceLine('ur') + ')۔', ar: 'اتصل بالإسعاف الآن (' + ambulanceLine('ar') + ').',
+};
+
 /* ---------- Matching ---------- */
 const STOP = new Set('the a an is are am was be to of in on for and or my me i it this that with do does did you your why what how about app shred muhammad please tell explain evidence science research study source sources backing behind there any so much many can should would'.split(' '));
 let KEYED = null; // every entry's key phrases, split into words once instead of on every message (27 Dec 2026)
 const keyed = () => KEYED || (KEYED = KNOWLEDGE.map(e => ({ e, keys: e.keys.map(k => { const w = words(k), kk = w.join(' '); return { kk, bonus: 3 + 2 * w.length, kw: w.filter(x => !STOP.has(x) && x.length > 2) }; }) })));
-/** Score every entry for this question. A whole key phrase found counts most; shared words count a little. */
-export function rank(text, { limit = 3 } = {}) {
-  const t = ` ${words(text).join(' ')} `, toks = new Set(words(text).filter(w => !STOP.has(w) && w.length > 2));
-  const scored = keyed().map(({ e, keys }) => {
+/** The first matcher: a whole key phrase found counts most; shared words count a little. */
+function phraseRank(text) {
+  const t = ` ${words(text).join(' ')} `, toks = new Set(words(text).filter(w => !STOP.has(w) && w.length > 2)), out = new Map();
+  for (const { e, keys } of keyed()) {
     let s = 0;
     for (const { kk, bonus, kw } of keys) {
       if (kk && t.includes(` ${kk} `)) s += bonus;
       else { const hit = kw.filter(w => toks.has(w) || toks.has(w.replace(/s$/, ''))).length; if (kw.length && hit === kw.length) s += 2 * hit; else s += hit * 0.5; }
     }
-    return { e, s };
-  }).filter(x => x.s >= 4).sort((a, b) => b.s - a.s);
-  return scored.slice(0, limit);
+    if (s >= 4) out.set(e, s);
+  }
+  return out;
+}
+// The second matcher (js/knowledge-match.js) reads ideas, so spelling slips and Roman Urdu find the same answer.
+// Both cut-offs [J] were set on the open exam questions, never on the sealed ones (docs/muhammad-exam-2026-12-31.md).
+const SURE = 0.62, CLEAR = 0.4; let IX = null;
+const EVIDENCE = /\b(why|y|evid\w{0,2}nc\w*|research\w*|reserch|science|scientific|stud(y|ies)|stdy|source|sources|sorce|proof|proven|backed|citation|reference|papers?|guidelines?|guidline|journal|trial|who (found|says|said|showed|proved)|where'?s (that|this|it) from|says who|kyu+n?|kyon|wajah|dalil|tehqeeq|tahqeeq|saboot|kis ?ne|kis (ki|ka|study|research))\b/i;
+const REASON = /\b(why|y|how come|what'?s the (point|reason)|kyu+n?|kyon|wajah)\b/i;
+// "Where is it, how do I use it" belongs to the app's own pages when one of them clearly fits.
+const USE = /\b(where|how (do|can) i (log|add|see|find|open|change|turn|set|connect|upload|delete|share|export|use|start|get|track|film|record)|how to (log|add|use|connect|upload|delete|film|record)|kahan|kidhar|(log|track|undo|save|share|add|upload) (my |kaise )?(karun|karoon|karein|kar[uo]?)|kaise (log|track|undo|save|add)|in the app|app (mein|me|main)|button|screen|setting|tab|feature)\b/i;
+// Popular things the app's documents say nothing on, checked one by one on 31 Dec 2026. The honest answer is that there is
+// no evidence on file: never a page that shares one word. Take a word out when an answer for it is written.
+const NOT_ON_FILE = /\b(igg|food intoleran\w+ (blood )?tests?|carnivore?|beet ?root|hijama|cupping|micro ?-?needl\w*|derma ?roll\w*|keratin (tr\w+|smooth\w*)|weighted blanket|altitude (mask|training)|elevation mask|compression (socks?|tights|sleeves?|wear|boots?)|ems (suits?|training)|tribulus|massage guns?|percuss\w+ (gun|massage)|theragun|gua ?sha|jade roll\w*|ice roll\w*|kalonji|black ?seed oil|copper (bracelet|band|sleeve)s?|magnet\w* (bracelet|therapy|insole)s?|seed oils?|tart cherry|beta ?-?alanine|jaiphal|nutmeg|green tea|sauna suit|sweat (suit|belt)|waist train\w+|shilajit|carbon[- ](plate|fibre|fiber)\w*|prp|bcaas?|eaas?|sweeteners?|diet (coke|drinks?|soda)|zero sugar|toothpast\w*|sea ?moss|glutamine|ch?amomile|onion juice|pyaa?z ka (ras|pani)|nmn|nad\+?|resveratrol|led mask|cryotherapy|cryo|garcinia|l?-?carnitine|spirulina|chlorella|earthing|mouth tap\w*|nasal strips?|bone broth|colostrum|lion'?s mane|cordyceps|rice water|castor oil|vibration plates?|hydrogen water|iv drips?|glutathione|juice cleanse|valerian|chiropract\w*|exosomes?|stem cells?|ozone therapy|salt lamps?|crystals?|ear seeds?|toe spacers?|kratom|yohimb\w*|deer antler|turkesterone|ecdyster\w*)\b/i;
+// "So chai causes my bad sleep?" is about their own data: the app shows patterns there, never a cause, and says so itself.
+const MY_CAUSE = /\b(caus(e|es|ed|ing)|ki wajah se)\b.{0,20}\b(my|mera|meri|mere)\b/i;
+const OF_ME = /\b(my|i|i'?m|i'?ve|mera|meri|mere|mujhe|main)\b/i, ASKING = /\?|\b(why|what|whats|which|who|where|when|how|does|do|did|is|are|can|could|should|will|would|any|best|evidence|study|source|research|kya|kyu+n?|kyon|kaise|kese|kaun\w*|kon\w*|kab|kitn[aei]|chahiye|sakt[aei]|batao|bataiye|batayein|wat|y)\b/i;
+const LOW_DAY = /\b(demotivat\w*|unmotivat\w*|no motivation|not motivated|lost (my )?motivation|can'?t be bothered|feel(ing)? lazy|so lazy|don'?t feel like (it|training|going|working out)|want to (give up|quit)|giving up|thinking of quitting|what'?s the point|no results|not seeing (any )?results|no progress|not progressing|nothing is working|stuck|plateau\w*|fell off|missed (a week|the gym|my workouts)|motivation (nahi|khatam)|man nahi|mann nahi|dil nahi|himmat nahi|bilkul (mann|dil) nahi|chhor (dun|doon|du)|chor (dun|doon|du)|thak gaya|thak gayi|bore ho gaya|bore ho gayi|koi faida nahi|koi farq nahi|(result|progress|farq) nahi( aa)?( raha| rahi| hua| ho raha)?|kuch nahi ho raha|motivation|gi(?:ve|ving) up|feel(ing)? (flat|low|down|useless))\b/i; // a low day gets a friend first (the words of js/chatbot.js LOW, plus a few)
+const WEATHER = /\bw(ea|e|ae)th?er\b|\bmausam\b|\bforecast\b|\b(is it|how) (hot|cold|raining)( \w+)? (in|today|outside|now)\b(?!.*\b(run|train|walk|work ?out|exercise|gym)\b)/i; // the forecast is not ours to give
+const PRICE = /\b(it|this|app|shred|was|is) (was |is )?free\b|\bfree (hai|for\w*ver|app)\b|\b(subscription|premium|price|pricing)\b/i; // money goes to the coach
+const HEAVY = /\b(periods?|bleed\w*|mahwari|flow)\b.{0,30}\b(heavy|heavier|flood\w*|clots?|bohat khoon|bahut khoon|zyada khoon)\b|\b(heavy|heavier|flooding)\b.{0,20}\b(periods?|bleed\w*|flow)\b/i; // the signs-to-act-on page has the doctor signs; nothing shorter may replace it
+const APPS_OWN = /\b(the app|this app|in app|sukoon|deload|performance lab|camera check|training week|app store|replacement for|how do(es)? the \w+ work|is there an? (list|video)|who (builds|makes|writes))\b/i; // a question about the app itself: its own page first
+const LOG_IT = /^\W*(log|add|record|track)\b(?!.*\b(why|worth|help|study)\b)|\b(log|track|record|undo) (kaise )?(karun|karoon|karein|karna hai)\b/i; // a thing to do in the app, not a fact to learn
+const MY_RASH = /\b(i have|i'?ve got|got|my|mujhe|mere|meri)\b.{0,20}\b(rash|hives|kharish)\b/i; // their own rash: the dermatologist page, never a product page
+const ROMAN = /\b(kya|kyu+n?|kyon|hai|hain|mein|main|mujhe|mera|meri|mere|kaise|kese|karun|karein|karna|nahi|aur|se|ka|ki|ke|ko|hota|hoti|chahiye|raha|rahi|wala|liye)\b/gi;
+const isRoman = text => (String(text).match(ROMAN) || []).length >= 2;
+/** The entry as this question should hear it: in Roman Urdu when they wrote it, the reason too when asked why, and the
+ *  source only when asked why or for evidence (QK, 31 Dec 2026). */
+const heard = (e, text) => {
+  const roman = !!e.roman && isRoman(text), quiet = !EVIDENCE.test(text), why = REASON.test(text) && e.more && e.ref;
+  return { ...e, a: `${roman ? e.roman : e.a}${why && !roman ? ` ${e.more}` : ''}`, quiet };
+};
+// Signs that belong to one answer whatever else is asked (31 Dec 2026): sudden or patchy hair loss goes to a dermatologist
+// (js/hair.js FLAGS), a retinoid while pregnant or trying is left out (js/skinactives.js), whatever page the rest fits.
+const PINNED = [
+  ['hair:see-doctor', /\b(hair|baal|scalp|sar|sir)\b.{0,60}\b(handfuls?|clumps?|guch+\w*|eyebrows?|eyelashes|bhanw\w*|bald (patch|spot)\w*|ganja?)\b|\b(handfuls?|clumps?|achanak|bald (patch|spot)\w*)\b.{0,40}\b(hair|baal|ganja?)\b|\b(irregular|be-?qaida)\b.{0,60}\b(hair on my (chin|face)|chin hair|facial hair|chehre par baal)\b/i],
+  ['skin:retinol-pregnancy', /\b(retinol|retinal|retinoids?|retinoic|tretinoin|adapalene|differin)\b(?=.*\b(pregnan\w*|trying (for|to conceive)|conceiv\w*|breast ?feed\w*|nursing|hamla|hamal|doodh pila\w*)\b)|\b(pregnan\w*|trying (for|to conceive)|conceiv\w*|breast ?feed\w*|nursing|hamla|hamal|doodh pila\w*)\b(?=.*\b(retinol|retinal|retinoids?|retinoic|tretinoin|adapalene|differin)\b)/i],
+];
+// An answer written for one group is only for a question that names it: "protein kitna lena chahiye" must never get the
+// over-65 amount, or "most caffeine in a day" the pregnancy limit.
+const GROUPS = [
+  [/over-65/, /\b([6-8]\d|old(er)?|elderly|senior|age|umar|umr|buzurg|dad|father|mum|mother|walid\w*|abbu|ammi|da+da|da+di|na+na|na+ni|parents?)\b/i],
+  [/teens|kids/, /\b(teen\w*|kids?|child\w*|son|daughter|boy|girl|school|young|under ?18|1[0-7]|bach\w*|bet[aiey]\w*)\b/i],
+  [/^pregnancy:|pregnan|after-birth|breastfeed/, /pregn|hamla|hamal|baby|birth|breast ?feed|nursing|doodh pil|trimester|conceiv|bump|c-?section|caesar|deliver|midwife|post ?(partum|natal)|due date|due kab|pelvic|new mum|bach|zachgi|newborn|weeks gone/i],
+  [/^menopause:/, /menopau|hot flush|hot flash|\bchange\b|hrt|perimeno|\b(4|5|6)\d\b|fort(y|ies)|fift(y|ies)|bleed|brain fog|garmi ke daur|dryness|haiz band|period.{0,20}(band|stopp|khatam)/i],
+  [/ramadan/, /ramad|ramaz|ramz|roz[aey]|rozay|roze|fast(ing|ed|s)?\b|iftar|aftar|sehri|suhoor|sahur|tarawee?h|maghrib|zuhr|eid/i],
+];
+const forThem = (e, text) => !e.ref || GROUPS.every(([id, says]) => !id.test(e.id) || says.test(text));
+/** Score every entry for this question, best first. */
+export function rank(text, { limit = 3 } = {}) {
+  // Someone who says they are ill or dizzy hears the app's own "rest today, and see a doctor if it worries you", whatever else they ask.
+  if (iAmUnwell(text)) return [{ e: { id: 'rec.ill', topic: 'recovery', keys: [], src: null, strength: 'none', a: kbAnswer('rec.ill', isRoman(text) ? 'roman' : 'en') }, s: 20 }];
+  if (MY_CAUSE.test(text) || MY_RASH.test(text) || LOG_IT.test(text) || HEAVY.test(text) || PRICE.test(text) || WEATHER.test(text) || (LOW_DAY.test(text) && !EVIDENCE.test(text))) return [];
+  const pin = PINNED.find(([, re]) => re.test(text)); if (pin && entry(pin[0])) return [{ e: heard(entry(pin[0]), text), s: 20 }];
+  if (OF_ME.test(text) && !ASKING.test(text)) return []; // "my periods are really heavy" tells us something: the care replies answer it
+  IX ||= index(KNOWLEDGE);
+  const by = phraseRank(text), near = find(IX, text, 12), app = retrieve(text, { limit: 1 })[0]?.s || 0;
+  // An app page that clearly fits wins over a loose match, and over a good one when they ask where or how to use something.
+  const clear = USE.test(text) ? (app >= 5 ? 2 : CLEAR) : app >= 12 ? SURE : app >= 9 ? 0.52 : CLEAR;
+  if (NOT_ON_FILE.test(text) && !(near[0]?.s >= 0.8)) return [{ e: { id: 'no-evidence', topic: 'none', keys: [], src: null, strength: 'none', a: NO_EVIDENCE[isRoman(text) ? 'roman' : 'en'] }, s: 9 }];
+  const own = app >= 20 || app >= 4 && /\bin the app\b/i.test(text) && !EVIDENCE.test(text) || app >= 5 && (APPS_OWN.test(text) || USE.test(text)) && (app >= 8 || !EVIDENCE.test(text)); if (own) for (const e of [...by.keys()]) if (e.ref || app >= 30) by.delete(e);
+  // The written answers list a dozen ways of asking, so small hits add up: the second matcher has to agree at least a little.
+  for (const [e, s] of by) if (e.ref && s > 8.5 && !(near.find(x => x.e === e)?.s >= 0.33)) by.set(e, 8.5);
+  for (const { e, s, cover, odd, lone } of near) {
+    if (own && e.ref) continue;
+    if (cover < (odd ? 0.4 : 0.3)) continue; // most of the question is about something this answer never mentions
+    const p = by.get(e) || 0, v = (s >= clear && !lone ? Math.max(9, 9 * s / SURE) : Math.min(8.9, 9 * s / SURE)) + 0.12 * Math.min(p, 12) * (s >= clear && !lone ? 1 : 0);
+    if (v >= 5.5 && v > p) by.set(e, v);
+  }
+  // A word no answer knows ("astrology") and only a loose match for the rest: say nothing here, never the nearest page.
+  if ((!near.length || near[0].odd) && Math.max(0, ...by.values()) < 8) return [];
+  for (const e of [...by.keys()]) if (!forThem(e, text)) by.delete(e);
+  return [...by].map(([e, s]) => ({ e: heard(e, text), s })).sort((a, b) => b.s - a.s).slice(0, limit);
 }
 /** The one best entry, or null when nothing in the app's rules answers it. */
 export function best(text) { const r = rank(text, { limit: 1 }); return r[0]?.e || null; }
 
 const STRENGTH = { strong: 'Strong evidence.', moderate: 'Moderate evidence.', limited: 'Limited evidence.', none: '' };
 /** Muhammad's short answer with its source. */
-export function answerText(e) { return e.src ? `${e.a}\nSource: ${e.src}. ${STRENGTH[e.strength] || ''}`.trim() : e.a; }
+export function answerText(e) { return e.src && !e.quiet ? `${e.a}\nSource: ${e.src}. ${STRENGTH[e.strength] || ''}`.trim() : e.a; }
 /** What a client may never see: how the app works inside (QK, 2026-12-03). */
 export const LEAKS = /js\/|docs\/|\.md\b|\bShred (rule|spec)|provisional|kcal per kg|threshold|algorithm|the app starts|scoring weight/i;
 export const NO_EVIDENCE = {

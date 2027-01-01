@@ -18,6 +18,8 @@ export const PROTO_FLAGS = {
   urduScreens: { default: false, label: 'Urdu screens (paused)', desc: 'Shows the Urdu button and language choices again. The Urdu has not been read by a native reader yet.' },
   listeningPractice: { default: true, /* 20 Dec 2026: QK "Turn on everything" */ label: 'Listening practice (practice only, not a hearing test)', desc: 'Adds a 4-minute digits-in-noise practice on the Eye and ear symptoms page. Needs headphones. It cannot check hearing and shows no score.' },
   scalpScanner: { default: true, label: 'Scalp scanner: guided hair and scalp photos (prototype)', desc: 'Guided photos of your crown, parting, hairline and temples, taken the same way each time, with a slider to compare months. Photos stay on this phone. Its numbers are photo estimates for your own tracking, not a medical reading.' },
+  // js/onescan.js + js/onescan-ui.js (QK, 31 Dec 2026: "Build step 1"): posture, face and hair in one scan. The separate scans stay.
+  oneScan: { default: true, label: 'One Scan: posture, face and hair in one go (prototype)', desc: 'Adds a "Full scan" button to Longevity. One start, a voice that leads, and one Save that puts each result in its own section.' },
   libraryGaps: { default: true, label: 'Extra exercises: pullover, glute-ham raise and more (prototype)', desc: 'Adds 10 common gym exercises the library was missing, with voice guidance. Off until the coaching text is reviewed.' },
   // js/twin/ (QK My Body kit, 18 Dec 2026): one "Review my body" button on Progress, a private side-by-side review of the
   // person's own records, plus the six-cue practice in Mind. OFF until QK reviews it and the device checks are done.

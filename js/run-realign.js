@@ -13,6 +13,7 @@
 // 29 Dec 2026: a holiday uses the same two answers for its own dates ("easier runs" or "no runs"). It pauses only the runs,
 // never the whole plan (that is js/opportunity.js setPause), and the runs missed on it are asked about on the way back like any other gap.
 // Saved in S.run.realign (optional): { rest: { from }, back, ease: { from, why }, gap: { since, choice, day }, trip: { from, until, runs }, illNo, betterOn, prev }.
+import { illOn } from './brain-checkin.js';
 import { OFFER } from './run-offer.js';
 import { RETURN } from './return-rule.js';
 import { feverOn } from './exercise-safety.js';
@@ -43,7 +44,7 @@ export function runDays(S) {
   return out;
 }
 /** Did the member say, on this day, that they are ill? Only their own words: a sensor reading is never "you said". */
-export const saidIll = (S, day) => !!day && (feverOn(S, day) || (S?.moodLog || []).some(m => m?.day === day && m.x?.ill));
+export const saidIll = (S, day) => !!day && (feverOn(S, day) || illOn(S, day));
 /** The first day of the ill days in a row that end on `day`: one offer for all of them. */
 function illSince(S, day) { let k = day; for (let i = 0; i < 60 && saidIll(S, keyAdd(k, -1)); i++) k = keyAdd(k, -1); return k; }
 

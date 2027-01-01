@@ -58,8 +58,10 @@ Also set a monthly spending limit in the Claude Console: it is the last stop if 
 
 ## Turning chat on (nothing below has been done for you)
 
-1. In Supabase → SQL Editor, run these if they have not been run: `20261214_ai_chat_ok.sql`, `20261225_ai_food_ok.sql`,
-   `20261225_chat_claims.sql`, `20261227_ai_usage.sql` (in `supabase/migrations`). Without `chat_claims`, two servers could
+1. In Supabase → SQL Editor, run **every file in `supabase/migrations` that has not been run, oldest first** (the list and
+   the checks are in `docs/server/go-live.md`, step 1). Do not pick out only the chat files: `20261227_ai_usage.sql` reads a
+   column that `20261220_community_tz.sql` makes, and stops with an error without it. On 31 Dec 2026 the live project had
+   the five files up to `20261214_ai_chat_ok.sql` and none after it (read-only look, `docs/server/state-2026-12-31.md`). Without `chat_claims`, two servers could
    both answer a message. **Without `ai_usage`, no AI runs at all**, because the server cannot count what each client uses.
 2. Put the chat function on Supabase, from the project folder:
    ```bash

@@ -57,6 +57,12 @@ for (const sd of [10, 14]) ok(`heavy scan SD ${sd}: refused`, S.aggregate(looksO
 const savedGood = S.toCheck(good, { id: 1, at: NOW - 30 * DAY }), savedGrainy = S.toCheck(grainy, { id: 2, at: NOW });
 ok('the saved record keeps the grain figure and what was not read', Number.isFinite(savedGood.zones.forehead.grain) && savedGrainy.zones.forehead.unread.includes('texture') && savedGrainy.withheld.some(w => w.why === 'grain'));
 
+// 31 Dec 2026: a sign left out because the face was too dark keeps that reason; "grain" is only for grain.
+const dimScan = S.aggregate(looksOf({ noise: 0.65, skin: [92, 66, 55] }));
+ok('a dark, clean scan: signs are left out for the light, never for grain', dimScan.ok && dimScan.withheld.some(w => w.why === 'dim') && !dimScan.withheld.some(w => w.why === 'grain'), dimScan.ok ? dimScan.withheld.slice(0, 6) : dimScan.reason);
+ok('a grainy, bright scan is still called grain', grainy.withheld.every(w => w.why !== 'dim'), grainy.withheld.slice(0, 6));
+ok('before the scan it asks for a clear face: glasses, mask, hair and hands', ['glasses', 'mask', 'hair', 'hands'].every(w => S.CLEAR_FACE.toLowerCase().includes(w)));
+
 /* ---------- 3. Comparisons: nothing unread is compared ---------- */
 const tr = K.trend([savedGood, savedGrainy]);
 ok('clean then grainy: the comparison has no texture or dots row, and no row says more or less', !!tr.prev && !tr.rows.some(r => ['texture', 'pores'].includes(r.id)) && tr.rows.every(r => r.word === 'about the same'), tr.rows);

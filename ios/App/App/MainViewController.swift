@@ -48,5 +48,6 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(FastCameraPlugin())
         bridge?.registerPluginInstance(FoodDepthPlugin())
         bridge?.registerPluginInstance(RunLocationPlugin())
+        bridge?.registerPluginInstance(CalmHapticsPlugin())
     }
 }

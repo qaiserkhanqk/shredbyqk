@@ -6,11 +6,12 @@ import * as H from './lg-history.js';
 import * as FQ from './fit-ui-parts.js';
 import { pregnantNow, birthNow } from './lifestage.js';
 import { measureCamera } from './vitals.js';
+import { activityGate } from './activity-gate.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const DAY = 864e5, WEEK = 7 * DAY;
-let ctx; // { S, persist, toast, say, onChange }
+let ctx; // { S, persist, toast, say, onChange, gate? } gate: today's activity decision with the day plan's own hold in it
 let editing = null, asking = null; // the check being corrected, and the one waiting for a second tap to delete
 const P = 'fa';
 
@@ -101,6 +102,11 @@ export function initFitAge(c) {
     else if (d.fitkeep) { asking = null; drawHistory(); }
     else if (d.fitdel2) { H.deleteFit(ctx.S, d.fitdel2); editing = asking = null; ctx.persist(); renderFitAge(); ctx.onChange?.(); ctx.toast('Check deleted.'); }
   };
+  $('#faResult').addEventListener('click', e => { // the next step's button, when its place is on this page
+    const at = e.target.closest('[data-fitstep]')?.dataset.fitstep; if (!at) return;
+    if (at === 'rhr') return void $('#faRhrBtn').click();
+    const el = at === 'waist' ? $('#faWaist') : $('#faAct input'); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true });
+  });
   $('#faCancel').onclick = () => { editing = null; $('#faWaist').value = ''; rhrTyped = false; renderFitAge(); };
   $('#faGo').onclick = calculate;
   $('#faExtraSave').onclick = saveExtra;
@@ -110,7 +116,9 @@ const say = m => { $('#faErr').textContent = m; };
 const now = () => H.currentFit(ctx.S);
 function drawQuestion(a) { $('#faAct').innerHTML = FQ.questionHTML(P, a); }
 function drawHistory(c = now()) { const el = $('#faHistory'); el.innerHTML = FQ.checksHTML(c, { asking }); el.hidden = !el.innerHTML; }
-function drawResult(c = now()) { const el = $('#faResult'); el.innerHTML = FQ.resultHTML(c); el.hidden = !el.innerHTML; }
+/** Today's activity decision, or null (read as a hold) when it cannot be worked out. */
+const gateToday = () => { try { return ctx.gate ? ctx.gate() : activityGate(ctx.S); } catch { return null; } };
+function drawResult(c = now()) { const el = $('#faResult'); el.innerHTML = FQ.resultHTML(c, FQ.fitStep(ctx.S, c, gateToday())); el.hidden = !el.innerHTML; }
 function startEdit() {
   const r = now().history.find(x => x.id === editing); if (!r) { editing = null; return renderFitAge(); }
   $('#faWaist').value = r.inputs.waistCm ?? ''; $('#faRhr').value = r.inputs.rhr ?? ''; rhrTyped = true; drawQuestion(r.inputs.activity); say('');

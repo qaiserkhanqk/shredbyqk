@@ -15,6 +15,7 @@ import { targets } from './nutrition.js';
 import { visibleTests } from './fitnessage.js';
 import { opportunityFacts } from './workout-evidence.js';
 import { daysOn, pauseOn } from './opportunity.js';
+import { illOn } from './brain-checkin.js';
 import { isDeleted, isDraft, isUnconfirmed, isVoid, saysSession } from './record-void.js';
 
 export const EVIDENCE_VERSION = 1;
@@ -279,7 +280,7 @@ export function scheduleOn(S = {}, key) {
 export function holdOn(S = {}, key, tz) {
   if ((S.holdDays || []).includes(key)) return 'hold';
   if (pauseOn(S, key)?.kind === 'pause') return 'pause'; // 26 Dec 2026: earlier breaks count too (js/opportunity.js)
-  if (S.dayBrain?.days?.[key]?.ill) return 'ill';
+  if (S.dayBrain?.days?.[key]?.ill || illOn(S, key)) return 'ill'; // 31 Dec 2026: from the tap itself, not only once the day plan has been worked out again
   const rp = S.rehab?.active?.paused; if (rp && ok(rp.at, Infinity) && key >= keyOf(rp.at, tz)) return 'medical';
   return null;
 }

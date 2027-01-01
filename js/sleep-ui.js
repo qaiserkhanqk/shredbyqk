@@ -143,7 +143,7 @@ export function renderSleep() {
   const none = !rows.some(r => r.h != null);
   root.innerHTML = (none ? `<div class="card stack" id="slEmpty"><b>No nights yet</b><p class="small" style="margin:0">Add last night below: bed time, wake time, Save. Or connect a watch, ring or band under Me and your nights arrive by themselves.</p></div>` : '')
     + (sleepEarlier() ? `<p class="small" id="slEarly" style="margin:0">${esc(SETTINGS.recovery['sleep-early'].text)}</p>` : '')
-    + entry(S, rows, today) + (none ? '' : shortHTML(S, now) + stagesHTML(rows, today) + weekHTML(S, now) + listHTML(rows, today, C.refHours(ageNow(S.profile, now), S.profile?.ageBand === 'under18'))) + heartHTML(S, now) + aboutHTML();
+    + (none ? '' : shortHTML(S, now) + stagesHTML(rows, today) + weekHTML(S, now)) + heartHTML(S, now) + entry(S, rows, today) + (none ? '' : listHTML(rows, today, C.refHours(ageNow(S.profile, now), S.profile?.ageBand === 'under18'))) + aboutHTML();
 }
 
 function onInput(e) {

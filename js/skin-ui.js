@@ -152,7 +152,7 @@ function mapSVG(table) {
 /** The "Use" and "Avoid" lists for this person and their last good scan. */
 export function useAvoidFor(S, c = null, table = null) {
   const t = BP.skinType(S), pregnant = BP.isPregnant(S), planning = BP.avoidsProducts(S) && !pregnant;
-  const rec = BP.forPlanning(C.recommend({ type: t.type, sensitive: t.sensitive, typeWhy: t.why, concerns: c ? C.concernsFrom(c.zones) : {}, pregnant, minor: BP.isMinor(S) }), S);
+  const rec = BP.forPlanning(C.recommend({ type: t.type, sensitive: t.sensitive, typeWhy: t.why, concerns: c ? C.concernsFrom(c.zones) : {}, pregnant, minor: BP.isMinor(S), rx: BP.routineAnswers(S).rx, held: heldActives(BP.conditions(S)) }), S);
   return Z.useAvoid(rec, table, { pregnant, planning, sensitive: t.sensitive, type: t.type });
 }
 function renderPhotoCheck() {

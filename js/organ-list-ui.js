@@ -19,10 +19,11 @@ export function testsHTML(o) {
     ${t.also.length ? `<br><span class="muted small"><span>Same result also under:</span> ${t.also.map(x => `<span>${esc(x)}</span>`).join(', ')}</span>` : ''}
     <details><summary class="small">See the saved results</summary><ul class="small" style="margin:6px 0 0;padding-inline-start:18px;display:grid;gap:8px">${t.points.map(pointHTML).join('')}</ul></details></div>`).join('');
 }
+/** One organ's fold. extra: a provider's own reading (js/organ-ages-ui.js), or nothing. */
+export const organFold = (o, { open = false, extra = '' } = {}) => `<details class="fold" data-organ="${o.id}"${open ? ' open' : ''}><summary><span>${esc(o.name)}</span>${o.tests.length ? ` <span class="muted small num">${o.tests.length}</span>` : ''}</summary><div class="stack"><p class="small" style="margin:0">${esc(o.does)}</p>${extra}${testsHTML(o)}${o.model ? `<button type="button" class="ghost" data-organ3d="${o.id}">See it in 3D</button>` : ''}</div></details>`;
 /** The Organs screen: one fold for each organ. open: the organ to show open. */
 export function organsHTML(S, { now = Date.now(), open = null } = {}) {
-  return `<h2 class="display h2">Organs</h2>${ORGANS.map(x => { const o = organResults(x.id, S, { now }); if (!o) return '';
-    return `<details class="fold" data-organ="${o.id}"${open === o.id ? ' open' : ''}><summary><span>${esc(o.name)}</span>${o.tests.length ? ` <span class="muted small num">${o.tests.length}</span>` : ''}</summary><div class="stack"><p class="small" style="margin:0">${esc(o.does)}</p>${testsHTML(o)}${o.model ? `<button type="button" class="ghost" data-organ3d="${o.id}">See it in 3D</button>` : ''}</div></details>`; }).join('')}
+  return `<h2 class="display h2">Organs</h2>${ORGANS.map(x => { const o = organResults(x.id, S, { now }); return o ? organFold(o, { open: open === o.id }) : ''; }).join('')}
     <button type="button" class="linkbtn" data-go="bloods">Open blood results</button>
     <p class="muted small" style="margin:0">Your saved numbers, not a check of an organ.</p>`;
 }

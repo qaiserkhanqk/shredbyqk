@@ -31,7 +31,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
   // The Home card asks one question a day in a fixed order. To reach a later one today, the ones before it are marked
   // answered in localStorage (seeded, not tapped: tapping them would take a day each).
   const askNow = async (p, before) => { await p.evaluate(ids => { const s = JSON.parse(localStorage.getItem('shred_qk_v1')); s.profile.laterQ = { done: Object.fromEntries(ids.map(i => [i, Date.now()])) }; for (const k of ['quickStart', 'startedAt', 'signedUpAt']) if (s.profile[k]) s.profile[k] -= 864e5; /* not day one (master brief) */ localStorage.setItem('shred_qk_v1', JSON.stringify(s)); }, before); await p.reload(); await p.waitForTimeout(800); };
-  const BEFORE_SPORT = ['activity', 'sleep', 'diet', 'stress', 'posture', 'style'];
+  const BEFORE_SPORT = ['activity', 'twin' /* 31 Dec 2026: the Twin question */, 'sleep', 'diet', 'stress', 'posture', 'style'];
   const S = p => p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1') || '{}'));
   const vis = (p, s) => p.evaluate(s => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }, s);
   try {

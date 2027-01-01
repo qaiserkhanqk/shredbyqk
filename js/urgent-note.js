@@ -19,7 +19,8 @@ import { safetyCheck } from './talk.js';
 export const noteSafety = text => {
   const t = String(text ?? '');
   if (!t.trim()) return null;
-  return isCrisis(t) ? 'crisis' : ['maternal', 'urgent-body'].includes(safetyCheck(t)?.kind) ? 'urgent-body' : isDistress(t) ? 'distress' : null;
+  const s = safetyCheck(t);
+  return isCrisis(t) ? 'crisis' : ['maternal', 'urgent-body'].includes(s?.kind) || s?.alarm ? 'urgent-body' : isDistress(t) ? 'distress' : null;
 };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

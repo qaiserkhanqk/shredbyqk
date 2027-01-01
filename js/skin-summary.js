@@ -16,6 +16,7 @@
 import { summary as seen, trend, SIGNS } from './skincheck.js';
 import { usable, review, RED_FLAGS, ZONE_RULES } from './skinroutine.js';
 import { SRC } from './beauty/focus.js';
+import { HELD_RULE, HELD_REVIEW } from './skinheld.js';
 
 const DAY = 864e5;
 export const RECHECK_DAYS = 28;   // [J] "try for 4 weeks", then a new photo. No study sets this interval for a phone photo.
@@ -80,6 +81,7 @@ export function skinSummary({ checks = [], inputs = {}, answers = null, routine 
   // When to see a dermatologist: what the re-checks found first, then declared conditions, then the standing lines.
   const doctor = [], learned = [];
   for (const a of (adjust || []).filter(x => !x.undone)) {
+    if (a.rule === HELD_RULE) { learned.push({ id: a.id, rule: a.rule, result: 'yours', text: `${cap(CHANGE_NAME[a.rule] || a.rule)}: ${HELD_REVIEW}`, undo: true }); continue; }
     const v = review(a, checks, now), label = ZONE_RULES.find(r => r.id === a.rule)?.label || a.rule;
     if (v?.done && v.still) { doctor.push(`${label[0].toUpperCase()}${label.slice(1)} is still showing after about 5 weeks of a change. A pharmacist or dermatologist can advise on what to try next.`);
       learned.push({ id: a.id, rule: a.rule, result: 'same', text: `${cap(CHANGE_NAME[a.rule] || a.rule)}: no visible change after about 5 weeks.`, undo: true }); }

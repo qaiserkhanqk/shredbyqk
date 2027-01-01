@@ -144,7 +144,9 @@ const seed = p => p.evaluate(() => {
     await A.p.click('#talkSafety [data-go=help]'); await wait(A.p, 500);
     const help = await A.p.evaluate(() => ({ on: document.querySelector('.screen.on')?.id, tel: [...document.querySelectorAll('#helpCall a[href^="tel:"]')].map(a => a.getAttribute('href')), cards: [...document.querySelectorAll('#helpRoot > .card, #helpRoot > details.card')].length, studio: !!document.querySelector('#helpCall.st-help-now') }));
     check('help: one tap from Coach, offline', help.on === 'help', JSON.stringify(help));
-    check('help: UAE 998 and Pakistan 1122 call links, from the app\'s own files', help.tel.includes('tel:998') && help.tel.includes('tel:1122'), JSON.stringify(help.tel));
+    // 1 Jan 2027, deliberate: a member signed up in Dubai with the phone in Dubai sees the UAE only (js/helpnow.js
+    // helpCountries). It used to show Pakistan as well. Both together, and asking first: tests/chat-emergency-ui.cjs.
+    check('help: the UAE call links only, from the app\'s own files', TZ === 'Asia/Dubai' ? help.tel.join() === 'tel:998,tel:999' : true, JSON.stringify(help.tel));
     check('help: Studio layout with few choices (four blocks)', help.studio && help.cards === 4, JSON.stringify(help));
     await A.c.setOffline(false);
     check('studio: no page errors', !A.errs.length, A.errs.join(' | '));

@@ -423,6 +423,12 @@ const HOUSEHOLD = {
   oats: g => cups(g / 80), rice: g => cups(g / 160), milk: ml => cups(ml / 250),
   dahi: g => cups(g / 245), greekYogurt: g => cups(g / 245),
 };
+/** "1 banana" + "Banana" is "1 banana": an amount that already names the food does not say it twice (31 Dec 2026). */
+export function sayAmount(amount, name) {
+  const a = String(amount || '').trim(), n = String(name || '').trim(), one = w => String(w || '').toLowerCase().replace(/[^a-z]/g, '').replace(/s$/, ''), [first, ...rest] = n.split(' ');
+  if (!a || !one(first) || one(a.split(' ').pop()) !== one(first)) return `${a} ${n}`.trim();
+  return [a, ...rest].join(' ');
+}
 function describe(it) {
   const fd = FOODS[it.id], a = it.amount;
   // Everyday measures first, grams beside them (QK, 13 Dec 2026: "most people don't know what 10 g is").
@@ -449,6 +455,12 @@ export const VEG_PROTEIN = Object.freeze({ breakfast: ['greekYogurt', 'oats', 'e
 // For people who eat no dairy (vegan, or a milk allergy): plant protein added on top when the day is short
 // (14 Dec 2026 5/5 work (food)). Halal, desi and in ordinary shops; anything they are allergic to is still kept out.
 export const PLANT_PROTEIN = Object.freeze({ breakfast: ['besanChilla', 'tofu'], main: ['soya', 'tofu', 'daal', 'cholay', 'rajma'], snack: ['roastedChana', 'chanaChaat'] });
+/** For a meat-free week (answers.wide, js/weekplan.js): the plant mains they may eat join their own picks from the start,
+ *  not only when protein is short, so there is something to turn through. Allergies, dislikes, shops and budget still decide. */
+function wideMains(a) {
+  const main = a.likes?.main || DEFAULT_ANSWERS.likes.main, extra = [...new Set([...VEG_PROTEIN.main, ...PLANT_PROTEIN.main, 'sabzi'])].filter(id => !main.includes(id) && !(id in limitedChips(a)));
+  return { ...a, likes: { ...DEFAULT_ANSWERS.likes, ...(a.likes || {}), main: [...main, ...extra] } };
+}
 const noDairy = A => A.diet === 'vegan' || (A.avoid || []).includes('dairy') || !DIET_RULES[A.diet || 'all'];
 /**
  * A diet plan. For vegetarians (and anyone whose picks leave the day under 90% of the protein target), the plan is
@@ -456,6 +468,7 @@ const noDairy = A => A.diet === 'vegan' || (A.avoid || []).includes('dairy') || 
  * options in each meal are ordered by protein. `proteinBoost` lists what was added, so the app can say so.
  */
 export function makePlan(a, T, seed = 0) {
+  if (a?.wide) a = wideMains(a);
   const first = buildPlan(a, T, seed); if (!first) return first;
   const A = { ...DEFAULT_ANSWERS, ...a, likes: { ...DEFAULT_ANSWERS.likes, ...(a?.likes || {}) } }, veg = VEG_DIETS.includes(A.diet);
   if (!veg && first.day.protein >= 0.9 * T.protein) return vary(first);
@@ -540,7 +553,8 @@ function buildPlan(a, T, seed = 0) {
     // dinner was sometimes three kinds of BBQ, so it couldn't avoid repeating lunch).
     // No-dairy plans topped up with plant protein look further too, so a besan chilla or roasted chana option is
     // reached before three dairy-free options of lower protein fill the meal (14 Dec 2026 5/5 work (food)).
-    const want = kind === 'main' || (a.boosted?.length && noDairy(a)) ? 6 : 3;
+    // a.wide (the week planner, meat-free diets): every main dish that fits, so the week has more than three to turn through.
+    const want = a.wide && kind === 'main' ? 24 : kind === 'main' || (a.boosted?.length && noDairy(a)) ? 6 : 3;
     for (let t = 0; t < turns && options.length < want; t++) {
       for (let k = 0; k < tpls.length && options.length < want; k++) {
         const off = seed + (kind === 'main' ? mainTurn : mi), tpl = k < nPref ? tpls[(k + off) % nPref] : tpls[nPref + (k - nPref + off) % (tpls.length - nPref || 1)];
@@ -576,6 +590,7 @@ function buildPlan(a, T, seed = 0) {
       const keep = [options[0]], fams = new Set([familyOf(options[0])]);
       for (const o of options.slice(1)) if (keep.length < 3 && !fams.has(familyOf(o))) { keep.push(o); fams.add(familyOf(o)); }
       for (const o of options.slice(1)) if (keep.length < 3 && !keep.includes(o)) keep.push(o);
+      if (a.wide && kind === 'main') for (const o of options) if (!keep.some(x => x.title === o.title)) keep.push(o);
       options.splice(0, options.length, ...keep);
     }
     // Day to day, the lead of a main meal takes turns among the options that fit about as well (within 10% of the meal),

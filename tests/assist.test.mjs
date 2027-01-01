@@ -1,7 +1,9 @@
 // Muhammad on the phone (js/assist.js): which requests he handles himself, and what he says.
 // Run: node tests/assist.test.mjs
-import { assistIntent, mealText, answer, corrections, coachNotes } from '../js/assist.js';
-import { needsQK } from '../js/chatbot.js';
+import { assistIntent, ownFirst, mealText, answer, corrections, coachNotes } from '../js/assist.js';
+import { needsQK, offlineReply, knowledgeReply } from '../js/chatbot.js';
+import { navIntent } from '../js/journey.js';
+import { saysUnwell } from '../js/unwell-words.js';
 
 let fails = 0;
 const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? '  — ' + detail : ''}`); };
@@ -101,5 +103,20 @@ check('supplements reply: the list with doses, food first, and the doctor line',
 const own = answer('supplements', { ...ctx, supplements: { items: [{ name: 'Creatine monohydrate', dose: '3–5 g a day' }], mine: [{ name: 'Vitamin D3', dose: '5000 IU', takenToday: true, kind: 'above', check: '5,000 IU is above what the research used, which was 1,000–2,000 IU (25–50 µg) a day.' }] } }).reply;
 check('supplements reply: their own list, taken today, and the app\'s dose check', /What you take:/.test(own) && /• Vitamin D3 5000 IU \(taken today\): 5,000 IU is above/.test(own), own);
 check('supplements: pregnancy → no list, the doctor decides', /midwife/.test(answer('supplements', { ...ctx, supplements: { blocked: 'In pregnancy and while breastfeeding, your doctor or midwife decides what you take.' } }).reply));
+// 31 Dec 2026 (Twin and Muhammad): "can I train today?" is answered from today's decision, hold first; being unwell never gets a workout.
+for (const q of ['can i train today?', 'Should I train today', 'should i rest today', 'is my workout off today', 'bhai aaj gym jaun?', 'kya main aaj workout kar sakta hoon', 'why is my training off today'])
+  check(`"${q}" → today's session, with any hold said first`, I(q) === 'workout', I(q));
+check('…and on a day training is off, he says so and lists nothing', (r => r.reply === 'Training is off today.' && r.go === 'today')(answer(I('can i train today?'), { workout: { name: 'Push', items: ['Bench 3x8'], minutes: 40 }, stop: { strict: true, text: 'Training is off today.' } })));
+for (const q of ["i'm sick can i train today", 'can i train today with fever', 'fever hai aaj workout karun?', 'i have a cold should i run today', 'i threw up this morning is my run today still on', 'flu, my run today?', 'feeling dizzy show me my workout', 'chakkar aa rahe hain aaj ka workout', 'tabiyat kharab hai aaj gym jaun', 'chest pain but show me my workout', 'been ill since monday, today\'s workout?']) {
+  check(`"${q}" → never a workout, a run or a page`, I(q) === null && navIntent(q, { cycleOn: true }) === null, `${I(q)} ${JSON.stringify(navIntent(q))}`);
+  const b = offlineReply(q, { age: 30 }).body; check('…and the reply is to rest, or to see someone', /rest today|aaram karein|doctor|ambulance/i.test(b) && !/start workout/i.test(b), b.slice(0, 120));
+}
+check('"sick of dieting" and "sick pump" are not illness', !saysUnwell("i'm sick of dieting") && !saysUnwell('sick pump today') && !saysUnwell('ill train later'));
+// 1 Jan 2027: the member's own day comes before a written article that only shares a word with the question.
+for (const q of ['what should I eat today', 'what should I eat', 'what do I need to eat', 'aaj kya khaun', "what's today's workout", 'should I train today', 'aaj ka workout kya hai', 'why is my training off today', 'how far did I run this week', 'do I have a run today',
+  'what supplements should I take', 'should I take creatine?', 'any patterns in my tags?', 'namaz ka waqt', 'iftar time?', 'what am I doing wrong', 'how is my metabolic health']) check(`own day first: "${q}"`, ownFirst(q), assistIntent(q) || 'no intent');
+for (const q of ['why does creatine work', 'is creatine safe', 'benefits of magnesium', 'is ashwagandha good for sleep', 'what should I eat after the gym', 'Bhai kal shaadi hai, kya khaun?', 'how much protein should I eat', 'what does a pattern mean', 'is my pattern the cause', 'how is fitness age worked out', 'what is overtraining', 'my chest hurts'])
+  check(`the article, or the safety reply, keeps its place: "${q}"`, !ownFirst(q), assistIntent(q) || '');
+for (const q of ['how is my health', 'what did I lift last time', 'how is my form']) check(`no article for their own record: "${q}"`, knowledgeReply(q, {}) === null, knowledgeReply(q, {})?.entry);
 console.log(fails ? `${fails} FAILED` : 'assist: all pass');
 process.exit(fails ? 1 : 0);

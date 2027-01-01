@@ -38,9 +38,9 @@ check('watch: same result in any arrival order', W.sets.s1.kg === 40);
 
 // --- Skin: the long-term line only joins checks taken in light similar to today's ---
 {
-  const L = { L: 60, side: 2, warm: 0 }, D = { L: 20, side: 20, warm: 5 }, z = v => ({ cheekL: { scores: { tone: v, redness: 20, shine: 20, texture: 30, spots: v } } });
+  const L = { L: 60, side: 2, warm: 0 }, D = { L: 20, side: 20, warm: 5 }, z = v => ({ cheekL: { scores: { tone: v, redness: 20, shine: v, texture: 30, spots: v } } });
   const xs = [0, 1, 2, 3].map(i => ({ id: i, at: Date.UTC(2026, 0, 1) + i * 30 * 864e5, light: i === 1 ? D : L, lightOk: true, zones: z(70 - i * 10) }));
-  const ss = K.sinceStart(xs), tone = ss.series.find(x => x.id === 'tone');
+  const ss = K.sinceStart(xs), tone = ss.series.find(x => x.id === 'shine'); // 1 Jan 2027, deliberate change: dark spots and uneven tone are not shown to anyone (js/skinheld.js), so the line read here is shine
   check('skin: a check in very different light is not a point on the line', tone.points.length === 3 && !tone.points.some(pt => pt.at === xs[1].at), JSON.stringify(tone?.points));
   check('skin: …but it still counts as a dated check', ss.count === 4 && ss.sameLight === 3);
   const allDark = [{ ...xs[0], light: D }, { ...xs[1], light: D }, xs[3]];

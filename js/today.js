@@ -31,7 +31,8 @@ export function nextStep(s) {
   // reason (a rehab programme paused after a stopped session or a warning sign, an ill day, a plan pause). Then the app
   // suggests no alternative activity at all: no walk, no mobility. Only the person's physio or doctor decides that.
   if (s.hold) return {
-    kind: 'hold', eyebrow: 'Recovery day', title: 'Rest today', strict: !!s.holdStrict, // 19 Dec 2026: js/todaycard.js reads it
+    // 1 Jan 2027 (QK: "just write rest day"): the word only. recover marks a low check-in, so no file has to compare the words.
+    kind: 'hold', eyebrow: 'Rest day', title: 'Rest today', strict: !!s.holdStrict, // 19 Dec 2026: js/todaycard.js reads it
     sub: `${s.hold} ${s.inProgress ? 'Today\'s workout is paused. ' : ''}${s.holdStrict ? '' : 'A walk or gentle mobility is plenty.'}${s.rehab?.morningDue ? ' Your rehab check is still in Rehab.' : ''}`,
     cta: s.holdGo ? 'See my result' : 'Calm now', go: s.holdGo || null, secondary: s.inProgress ? 'End workout' : null, // 28 Dec 2026: a blood result opens itself
   };
@@ -46,11 +47,13 @@ export function nextStep(s) {
     kind: 'continue', eyebrow: 'Workout in progress', title: s.workout?.name || 'Today\'s workout',
     sub: `${s.inProgress.done} of ${s.inProgress.total} sets done. Pick up where you left off.`, cta: 'Continue workout', secondary: 'End workout',
   };
-  if (s.readiness === 'recover' && !s.trainedToday) return s.rehab && !s.rehab.doneToday ? {
-    kind: 'rehab', eyebrow: 'Recovery day', title: `Gentle rehab: ${s.rehab.name}`,
+  // The member was offered an easier day and chose the lighter workout: that is today's step, not a rest card (31 Dec 2026).
+  const lighter = s.readiness === 'recover' && s.easierChosen && !s.rehab && gym ? 'adjust' : s.readiness;
+  if (lighter === 'recover' && !s.trainedToday) return s.rehab && !s.rehab.doneToday ? {
+    kind: 'rehab', recover: true, eyebrow: 'Rest day', title: `Gentle rehab: ${s.rehab.name}`,
     sub: 'Your check-in says rest today. Your rehab exercises are light enough to keep going.', cta: 'Start rehab',
   } : {
-    kind: 'calm', eyebrow: 'Recovery day', title: 'Rest, breathe and recover',
+    kind: 'calm', recover: true, eyebrow: 'Rest day', title: 'Rest, breathe and recover',
     sub: 'Your check-in says your body needs a break. Five minutes of slow breathing is a calm way to start.', cta: 'Calm now', // 23 Dec 2026: was an uncited claim that breathing "helps it switch to recovery" (audit 2026-12-22 section 5)
   };
   if (s.trainedToday) return s.calmedToday || late ? {
@@ -92,8 +95,8 @@ export function nextStep(s) {
     sub: 'Pick where it hurts. The app asks a few safety questions, then builds a step-by-step plan.', cta: 'Pick where it hurts',
   };
   if (gym) return {
-    kind: 'workout', eyebrow: s.readiness === 'adjust' ? 'Today · go a bit lighter' : 'Today\'s workout', title: s.workout.name,
-    sub: s.readiness === 'adjust' ? `Do about two-thirds of the sets today. ${s.workout.count} exercises.` : `${s.workout.count} exercises · ${s.workout.minutes} min`,
+    kind: 'workout', eyebrow: lighter === 'adjust' ? 'Today · go a bit lighter' : 'Today\'s workout', title: s.workout.name,
+    sub: lighter !== s.readiness ? `${s.workout.count} exercises, lighter today.` : s.readiness === 'adjust' ? `Do about two-thirds of the sets today. ${s.workout.count} exercises.` : `${s.workout.count} exercises · ${s.workout.minutes} min${s.workout.cardio ? ` + ${s.workout.cardio} min cardio` : ''}`,
     cta: 'Start workout',
   };
   // 27 Dec 2026: the day they play another sport is not a rest day, and a switched plan starts tomorrow, as it said.

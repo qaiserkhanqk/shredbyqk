@@ -17,6 +17,7 @@
 
 /* Each feature: id, dept, title, where (tab and screen), what, wont (safety limits), keys (phrases that mean it),
    faqs: [{ id, keys, en, roman }]. The first FAQ is the feature overview. */
+import { coldThing } from './unwell-words.js';
 export const FEATURES = [
   /* ---------------- About the app and Muhammad ---------------- */
   { id: 'app', dept: 'about', title: 'The app and Muhammad', where: 'Tabs: Home, Training, Nutrition, Longevity, Mind (and Cycle for women who track periods). Chat button at the bottom right.',
@@ -47,7 +48,7 @@ export const FEATURES = [
   /* ---------------- Training ---------------- */
   { id: 'training', dept: 'training', title: 'Training plan and logging', where: 'Training tab: today\'s session, Exercise library, More. Home shows the next step.',
     what: 'A plan built for your goal (gym or home, strength or Pilates, sport and position for athletes), with sets, reps and weight. You log each set; weight goes up when you hit your reps cleanly; a lighter week now and then. Personal bests are flagged. Rest timer shows on the lock screen and Dynamic Island.',
-    wont: 'No exercise videos yet (written cues). No Apple Watch app. Pain changes the plan only through rehab or QK.',
+    wont: 'Exercise videos for the common lifts only; the rest have written cues. No Apple Watch app. Pain changes the plan only through rehab or QK.',
     keys: ['workout', 'training plan', 'program', 'programme', 'session', 'gym plan', 'exercise plan', 'warzish', 'workout plan'],
     faqs: [
       { id: 'train.plan', keys: ['training plan', 'my workout', 'workout plan', 'gym plan', 'where is my workout', 'today workout', 'aaj ka workout', 'workout kahan', 'how do i start training', 'start a workout', 'training tab'],
@@ -72,8 +73,8 @@ export const FEATURES = [
         en: 'No stress: just do the next session in your plan, no making up. Set training reminders in Training (they go into your calendar, so they work with the app closed), and after days off the app gives you a way back with a lighter start.',
         roman: 'Koi tension nahi: plan ka agla session kar lijiye, purana poora karne ki zaroorat nahi. Training mein reminders lagayein (calendar mein jate hain, app band ho tab bhi kaam karte hain), aur chhutti ke baad app halka shuru karwati hai.' },
       { id: 'train.library', keys: ['exercise library', 'how to do', 'exercise video', 'videos', 'demo video', 'tutorial', 'form tips', 'how do i do'],
-        en: 'The Exercise library in Training has every exercise with written cues. Exercise videos aren\'t in the app yet, so use the camera: stand side-on and it tells you when your form slips.',
-        roman: 'Training mein Exercise library har exercise ke likhe hue cues ke saath hai. Videos abhi app mein nahi hain, is liye camera use karein: side se khare ho jayein, form ghalat ho to camera bata deta hai.' },
+        en: 'The Exercise library in Training has every exercise with written cues. The common lifts have a short video too. You can also use the camera: stand side-on and it tells you when your form slips.',
+        roman: 'Training mein Exercise library har exercise ke likhe hue cues ke saath hai. Aam lifts ki choti video bhi hai. Camera bhi use kar sakte hain: side se khare ho jayein, form ghalat ho to camera bata deta hai.' },
       { id: 'train.pb', keys: ['personal best', 'pb', 'pr', 'record', 'bests'],
         en: 'When a set beats everything before it on that exercise, it\'s flagged as a personal best, worked out from your own log.',
         roman: 'Jab koi set us exercise ke har pichle set se behtar ho, woh personal best ke tor par dikhaya jata hai, aap ke apne log se.' },
@@ -261,7 +262,7 @@ export const FEATURES = [
 
   /* ---------------- Recovery, sleep, HRV ---------------- */
   { id: 'recovery', dept: 'recovery', title: 'Recovery, sleep and HRV', where: 'Home: readiness and the morning check-in. Apple Health connection in Settings.',
-    what: 'A readiness score from the morning check-in (sleep, soreness, tiredness, stress) and Apple Health (HRV, resting heart rate, sleep), each compared with your own normal over the last few weeks. Bad nights and run-down days get a lighter session; feeling ill gets a recovery day and an easy return.',
+    what: 'A readiness score from the morning check-in (sleep, soreness, tiredness, stress) and Apple Health (HRV, resting heart rate, sleep), each compared with your own normal over the last few weeks. Bad nights and run-down days get a lighter session; feeling ill gets a rest day and an easy return.',
     wont: 'Not a medical check; HR and HRV rules are switched off for people on beta-blockers or blood-pressure medicine.',
     keys: ['recovery', 'readiness', 'sleep', 'hrv', 'resting heart rate', 'tired', 'neend'],
     faqs: [
@@ -277,9 +278,9 @@ export const FEATURES = [
       { id: 'rec.wearable', keys: ['connect apple health', 'health app', 'sync watch', 'whoop data', 'oura data', 'health connect', 'no data from health', 'watch ka data', 'data nahi aa raha', 'not showing', 'not coming through', 'watch data'],
         en: 'Connect Apple Health from the Health card or Settings. The app reads it (never writes to your band), so any watch or ring that writes to Apple Health works. If it\'s connected but nothing shows, Today says so.',
         roman: 'Health card ya Settings se Apple Health connect karein. App sirf parhti hai (wapas kuch nahi likhti), to jo watch ya ring Apple Health mein likhe chalti hai. Connected ho lekin data na aaye to Today par likha aata hai.' },
-      { id: 'rec.ill', keys: ['have the flu', 'skip the gym', 'train with the flu', 'have a cold', 'train with a cold', 'got a cold', 'runny nose', 'zukam', 'nazla', 'sick', 'ill', 'fever', 'flu', 'bimar', 'bukhar', 'cold', 'train when sick', 'feeling ill'],
-        en: 'Tick "feeling ill" in the morning check-in and today becomes a recovery day. After that, the first day back is lighter with a set fewer, the second day lighter, then normal. With a fever or anything worrying, see a doctor.',
-        roman: 'Subah ke check-in mein "feeling ill" tick karein, aaj recovery day ban jata hai. Phir wapsi ka pehla din halka aur ek set kam, doosra din halka, phir normal. Bukhar ya koi pareshani ho to doctor ko dikhayein.' },
+      { id: 'rec.ill', keys: ['have the flu', 'skip the gym', 'train with the flu', 'have a cold', 'train with a cold', 'got a cold', 'runny nose', 'zukam', 'nazla', 'sick', 'ill', 'fever', 'flu', 'bimar', 'bukhar', 'have cold', 'caught a cold', 'caught cold', 'bad cold', 'cold and cough', 'cold and flu', 'train when sick', 'feeling ill', 'im sick', 'throw up', 'throwing up', 'stomach bug', 'food poisoning', 'khansi', 'beemar', 'tabiyat kharab', 'sore throat', 'with a fever', 'unwell'],
+        en: 'On Home tap Something changed?, then Feeling unwell or pain, then I\'m ill today. Today becomes a rest day. After that, the first day back is lighter with a set fewer, the second day lighter, then normal. With a fever or anything worrying, see a doctor.',
+        roman: 'Home par Something changed? dabayein, phir Feeling unwell or pain, phir I\'m ill today. Aaj rest day ban jata hai. Phir wapsi ka pehla din halka aur ek set kam, doosra din halka, phir normal. Bukhar ya koi pareshani ho to doctor ko dikhayein.' },
     ] },
 
   /* ---------------- Daily brain and monthly report ---------------- */
@@ -301,8 +302,8 @@ export const FEATURES = [
         en: 'The monthly report comes on the last day of the month (day 30 for new users) with a 6 p.m. reminder: the month in one line, what improved, small wins, two things to work on, and a card per feature you used. Share it as an image or save as PDF. Weight shows only if your goal involves weight.',
         roman: 'Monthly report mahine ke aakhri din (naye users ke liye din 30) shaam 6 baje reminder ke saath aati hai: mahina ek line mein, kya behtar hua, chhoti jeet, kaam karne ki do cheezein, aur har feature ka card. Image ke tor par share karein ya PDF save karein. Weight sirf tab jab goal weight ka ho.' },
       { id: 'brain.coach', keys: ['coach override', 'qk changed my day', 'lock as planned', 'qk see my day', 'about my day', 'my day', 'override the app', 'override', 'period data', 'daily brief', 'daily summary', 'coach see my day', 'qk see my day'],
-        en: 'QK sees today\'s decision and, for most changes, the reason. He can lock the day as planned, make it lighter or make it a recovery day; his call wins. Reasons from your cycle, pregnancy, mood or stress are hidden from him: he sees that the plan changed, not why.',
-        roman: 'QK aaj ka faisla dekhte hain aur zyada tar changes ki wajah bhi. Woh din ko as planned lock, halka ya recovery day bana sakte hain; un ka faisla chalta hai. Aap ke cycle, pregnancy, mood ya stress wali wajah un se chhupi rehti hai: unhein sirf yeh dikhta hai ke plan badla, kyun nahi.' },
+        en: 'QK sees today\'s decision and, for most changes, the reason. He can lock the day as planned, make it lighter or make it a rest day; his call wins. Reasons from your cycle, pregnancy, mood or stress are hidden from him: he sees that the plan changed, not why.',
+        roman: 'QK aaj ka faisla dekhte hain aur zyada tar changes ki wajah bhi. Woh din ko as planned lock, halka ya rest day bana sakte hain; un ka faisla chalta hai. Aap ke cycle, pregnancy, mood ya stress wali wajah un se chhupi rehti hai: unhein sirf yeh dikhta hai ke plan badla, kyun nahi.' },
     ] },
 
   /* ---------------- Bloods ---------------- */
@@ -680,7 +681,7 @@ const near = (q, w) => {
  *  a whole key phrase adds a bonus; a word naming the feature itself adds a little. */
 const TAIL_WORDS = 10, TAIL_BOOST = 1.15, TAIL_DAMP = 0.6; // our judgement, tuned on tests/muhammad/questions.jsonl and heldout.jsonl (dev)
 export function retrieve(text, { limit = 3, min = 4 } = {}) {
-  const all = scoreAll(text);
+  const all = scoreAll(text), ill = coldThing(text) ? KB.findIndex(e => e.id === 'rec.ill') : -1; // "a cold shower" shares one word with "a cold"
   // A long message or two questions in one: the clause that asks counts most, the rest a little ("long story… anyway, how do I…").
   const parts = String(text || '').split(/[.?!\n;]+|,\s*(?=(?:also|and|but|anyway|so)\b)|\b(?:also|and another thing|aur haan|oh and|anyway|btw|mera sawal (?:ye|yeh) hai)\b/i)
     .map(x => x && x.trim()).filter(x => x && words(x).length >= 2);
@@ -699,6 +700,7 @@ export function retrieve(text, { limit = 3, min = 4 } = {}) {
   }
   // The app tour matches generic words ("how does … work", "feature"): any specific FAQ that also fits goes first.
   // (a specific FAQ scoring 6+, or one whose feature the message names: "the hair tracking feature").
+  if (ill >= 0) all[ill] = 0;
   const oi = KB.findIndex(e => e.id === 'app.overview'), named = featuresNamed(text);
   let rest = 0; all.forEach((v, i) => { if (i !== oi && (v >= 6 || (v >= 4 && named.has(KB[i].feature) && KB[i].feature !== 'app'))) rest = Math.max(rest, v); });
   if (oi >= 0 && rest) all[oi] = Math.min(all[oi], rest - 0.1);

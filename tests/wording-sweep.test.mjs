@@ -34,6 +34,8 @@ const ALLOW = [
   // supplied third-party credits text, kept as written. Neither is app prose; the viewer's own labels use "colour".
   { file: /^viewer\.js$/, re: /\bcolors?\b/, when: /#version 300 es|BodyParts3D/ },
   // Roman Urdu: "program" is how پروگرام is written in Roman Urdu.
+  // 31 Dec 2026: words people may type, in the list Muhammad's own answers match against. Never shown.
+  { file: /^assist-own\.js$/, re: /\bprogram\b/, when: /^\s*a about am an and are at be can could coach\b/ },
   { file: /^assist-i18n\.js$/, re: /\bprogram\b/, when: /\b(chunein|nahi|mein)\b/ },
   // 25 Dec 2026 (QK brief 02), deliberate: js/recipe-reader.js reads other people's Instagram captions, so its word list
   // must recognise the American spellings they use ("greek yogurt", "food color"). These two entries are matching

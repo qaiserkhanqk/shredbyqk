@@ -29,6 +29,8 @@ check('at most three lines', runAdjust({ level: 'recover', heat: 'extreme', rama
 check('no line says risk or injury', ['adjust', 'recover'].every(l => !/risk|injur/i.test(runAdjust({ level: l, heat: 'extreme', ramadan: true, rehabLight: 'red' }, HARD).lines.join(' '))));
 check('a day with no run: no run lines', runAdjust({ level: 'recover', ramadan: true, heat: 'hot' }, []).lines.length === 0);
 check('a sore lower back: the hard run is offered easy, an easy run is left alone', runAdjust({ areas: ['back'] }, HARD).easy && !runAdjust({ areas: ['back'] }, HARD).swap && !runAdjust({ areas: ['back'] }, EASY).lines.length);
+check('the day plan is lighter and nobody checked in: the hard run is offered easy', (r => r.easy && !r.hold && r.tone === 'offer' && /could/.test(r.lines[0]) && !/ill|blood|HRV|cycle/i.test(r.lines[0]))(runAdjust({ dayLighter: true }, HARD)));
+check('…an easy run is left alone, and the check-in says it once', !runAdjust({ dayLighter: true }, EASY).lines.length && runAdjust({ dayLighter: true, level: 'adjust' }, HARD).lines.length === 1 && runAdjust({ dayLighter: true, noHardIntervals: true }, HARD).lines.length === 1);
 /* one week number for Home and the Hybrid screen */
 check('hybrid week 1 on the start day, 2 after seven days, 1 with no start', weekNo({ startedAt: NOW }, NOW) === 1 && weekNo({ startedAt: NOW - 7 * 864e5 }, NOW) === 2 && weekNo({ startedAt: NOW - 20 * 864e5 }, NOW) === 3 && weekNo({}, NOW) === 1 && weekNo(null, NOW) === 1);
 console.log(fail ? `${fail} of ${n} FAILED` : `run-guard: all ${n} pass`); process.exit(fail ? 1 : 0);

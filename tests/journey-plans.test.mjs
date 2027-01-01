@@ -153,7 +153,7 @@ check('the proposal carries its day', offer(legacy).day === today);
   check('calm focus, morning, not yet answered: the feel question still comes first', am.act === 'feel' && am.go === 'readyCard');
   const pm = pick({ step, hour: 22, feelAnswered: true, mealsToday: 1 });
   check('calm focus at night: wind down, with the late reason', pm.act === 'calm' && /wind down/i.test(pm.line) && /late/.test(pm.why), pm);
-  const r = pick({ step: { kind: 'calm', eyebrow: 'Recovery day', title: 'Rest, breathe and recover' }, hour: 15, feelAnswered: true, mealsToday: 2 });
+  const r = pick({ step: { kind: 'calm', recover: true, eyebrow: 'Rest day', /* 1 Jan 2027 (QK): the word is "Rest day"; recover marks the low check-in */ title: 'Rest, breathe and recover' }, hour: 15, feelAnswered: true, mealsToday: 2 });
   check('a recovery check-in keeps calm, with its own reason', r.act === 'calm' && /recover/i.test(r.why), r);
   const q = pick({ step: { kind: 'calm' }, hour: 15, feelAnswered: true, mealsToday: 2 });
   check('a plain quiet day still offers food, and never says nothing is logged', q.act === 'food' && !/nothing is logged/i.test(q.why), q);

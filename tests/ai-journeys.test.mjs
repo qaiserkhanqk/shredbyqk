@@ -58,7 +58,9 @@ const lastReply = html => html.split('chat-msg assistant').at(-1).replace(/<[^>]
   const n = net.length, p = CHAT.play(row); for (let i = 0; !open && i < 500; i++) await tick(2); CHAT.setAiChat(false); open(); await p;
   ok('4: turned off while the voice was coming: the clip is thrown away, not played', net.length === n + 1 && played.length === 0 && spokenAloud.length === 0, { played, spokenAloud });
   await CHAT.play(row); ok('4: after that no voice service is asked; the phone reads it itself', net.length === n + 1 && spokenAloud.length === 1);
-  const m = net.length, c = sent.length; await say('what is a good warm up before squats'); ok('4: her next message reaches her coach, and no AI', net.length === m && sent.length === c + 1);
+  // 31 Dec 2026: "what is a good warm up before squats" is now answered on the phone itself, so the coach check uses a message only a coach can answer.
+  { const m = net.length, w = lastReply((await say('what is a good warm up before squats')).html); ok('4: a question the phone knows is answered there, and no AI', net.length === m && /lighter sets of the same exercise/.test(w), w); }
+  const m = net.length, c = sent.length; await say('please ask coach to look at my squat video'); ok('4: her next message reaches her coach, and no AI', net.length === m && sent.length === c + 1);
   S.aiChat = { ok: true, at: 2 }; open = null; const k = CHAT.play(row); for (let i = 0; !open && i < 500; i++) await tick(2); cloud.uid = 'someone-else'; open(); await k; ok('4: another account signed in while it was coming: not played', played.length === 0); cloud.uid = 'm1';
   CFG.CHAT.voiceEndpoint = ''; const z = net.length; await CHAT.play(row); ok('4: as shipped there is no voice address: the phone\'s own voice, nothing sent', net.length === z && spokenAloud.length === 2 && /voiceEndpoint: ''/.test(readFileSync(new URL('../js/cloud-config.js', import.meta.url), 'utf8'))); }
 finish();

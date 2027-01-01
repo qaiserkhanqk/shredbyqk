@@ -56,7 +56,7 @@ import { healthWeighIn } from './healthsync.js';
 import { saveTypedWeight } from './health-ui.js';
 import { allWeights, checkinDue, nextCheckinAt, daysToCheckin, evaluate, applyChoice, weighInIcs, stepGoal, aimFor, goalWeightFor, clearOwnKcal } from './adapt.js';
 import { estimateExpenditure, burnText, completeDays } from './energy.js';
-import { makePlan, refuseFrom, familyOf, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS, WHERE, BUDGETS, LOCAL, localise, whereFromZone, splitFor, refAllowed } from './dietplan.js';
+import { sayAmount, makePlan, refuseFrom, familyOf, planGap, DIETS, AVOID, LIKES, LIKE_LABELS, DEFAULT_ANSWERS, WHERE, BUDGETS, LOCAL, localise, whereFromZone, splitFor, refAllowed } from './dietplan.js';
 import * as OUT from './eatout.js';
 import * as WEEK from './weekplan.js'; // QK brief 02 (25 Dec 2026): the week of meals and its one resolver (off by default)
 import * as IGUI from './ig-ui.js';
@@ -644,7 +644,7 @@ export const PLAN_HELD = 'The app is not building a meal plan with amounts right
 let planTried = null;
 function planFollowsTarget() {
   const plan = F().plan, t = N.targets(ctx.S.profile); if (!plan || plan.byCoach || !t || t.proteinHeld || planDraft) return;
-  const blood = BP.biasKey(BP.foodBias(ctx.S)), want = planHash(t) + '|' + blood; if ((planHash(plan.target) === planHash(t) && (plan.bloodFoods || '') === blood) || planTried === want) return;
+  const blood = BP.biasKey(BP.foodBias(ctx.S)), want = planHash(t) + '|' + blood; if ((planHash(plan.target) === planHash(t) && (plan.bloodFoods ?? plan.bloods ?? '') === blood) || planTried === want) return;
   planTried = want; // one try for each target, so a plan that cannot be made is not made on every redraw
   try { const next = personalPlan(F().planAnswers || freshAnswers(), t, plan.seed || 0); if (next?.meals?.length) { F().plan = next; ctx.persist(); } } catch (e) { console.warn('plan follows target', e); }
 }
@@ -659,7 +659,7 @@ function personalPlan(a, t, seed = 0) {
   // The member's own answers are put back afterwards, so unticking a health detail lifts its guard at the next rebuild.
   const bias = BP.foodBias(ctx.S), own = { avoid: a.avoid, noTags: a.noTags, likes: a.likes }, guarded = { ...COND.applyToAnswers(BP.withBloodFoods(a, bias), ctx.S, condOpts()), showNonHalal: F().showNonHalal === true };
   const plan = makePlan(timing ? { ...guarded, shape: timing.shape } : guarded, t, seed); if (!plan) return plan;
-  plan.answers = { ...plan.answers, avoid: own.avoid, noTags: own.noTags, showNonHalal: undefined, ...(own.likes ? { likes: own.likes } : {}) }; plan.bloodFoods = BP.biasKey(bias);
+  plan.answers = { ...plan.answers, avoid: own.avoid, noTags: own.noTags, showNonHalal: undefined, ...(own.likes ? { likes: own.likes } : {}) }; plan.bloodFoods = BP.biasKey(bias); // the foods it was built with, not results
   rankForMicros(plan, ctx.S.profile); // vegetarian plans only: level options lead with more iron and B12 (js/plan-micros.js); everyone else untouched
   if (timing) { plan.timing = { meals: timing.meals, notes: timing.notes, fluids: timing.fluids, training: timing.training }; plan.answers = { ...plan.answers, shape: undefined }; }
   const mem = memory();
@@ -1394,7 +1394,7 @@ function renderPlanToday() {
   const rows = meals.map(x => ({ ...x, st: status(x) }));
   const next = today ? rows.find(x => x.st.k === 'open' && x.o) : null;
   const nextHTML = next ? `<div class="pt-next"><div class="pt-next-head"><span class="eyebrow">${tr('Next')} · ${esc(tr(next.m.name))}</span><span class="data small">${fmt(next.o.total.kcal)} kcal · P ${r0(next.o.total.protein)}</span></div>
-      <span class="small pt-portions"><b>${esc(next.o.title)}</b> · ${next.o.items.map(i => `${esc(short(i.amountLabel))} ${esc(short(i.name))}`).join(' · ')}</span>
+      <span class="small pt-portions"><b>${esc(next.o.title)}</b> · ${next.o.items.map(i => esc(sayAmount(short(i.amountLabel), short(i.name)))).join(' · ')}</span>
       <div class="row pt-btns"><button type="button" class="cta" data-planate="${next.mi}">${tr('Ate it')}</button>${outToday() ? '' : `<button type="button" class="linkbtn" data-planswap="${next.mi}">${tr('Swap')}</button>`}<button type="button" class="linkbtn" data-fullplan>${tr('Full plan')}</button></div>
       ${swapOpen === next.mi && swapFrom === 'top' ? swapListHTML(next.mi) : ''}</div>` : '';
   const others = rows.filter(x => x !== next);

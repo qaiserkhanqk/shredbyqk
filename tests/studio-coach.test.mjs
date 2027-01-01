@@ -81,7 +81,7 @@ const both = HN.countriesFor({}).map(c => c.id);
 check('with no country set, UAE and Pakistan both show', both.includes('uae') && both.includes('pakistan'), both.join());
 const nums = HN.COUNTRIES.flatMap(c => c.lines.map(l => l[1]));
 check('998 (UAE ambulance) and 1122 (Pakistan rescue) are in the reviewed list', nums.includes('998') && nums.includes('1122'), nums.join());
-check('Studio Help uses the same reviewed list and tel links', /H\.countriesFor\(S\)/.test(hui) && /href="\$\{H\.tel\(n\)\}"/.test(studioHelp));
+check('Studio Help uses the same reviewed list and tel links', /H\.helpCountries\(S\)/.test(hui) && /href="\$\{H\.tel\(n\)\}"/.test(studioHelp));
 check('Studio Help never calls the assistant, the network or the paywall', !/assistant|fetch\(|paywall|membership|openAssistant/i.test(studioHelp));
 check('Studio Help offers few choices: one call block, one message, one grounding, one "let QK know"', (studioHelp.match(/class="card/g) || []).length === 4, (studioHelp.match(/class="card/g) || []).length);
 

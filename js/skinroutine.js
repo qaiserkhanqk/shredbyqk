@@ -11,6 +11,7 @@
 // offer the member accepts or declines; only the calming change (which removes actives) applies by itself.
 // Rules and their review status: js/skin-rules.js; the pack a dermatologist signs: docs/clinical-review/skin-hair.md.
 import * as Z from './skinzones.js';
+import { HELD_RULE, HELD_REVIEW } from './skinheld.js';
 import { GUIDE } from './skinactives.js';
 import { ASK, ACTIVE_NAME } from './skin-rules.js';
 import { fisherP, fdr } from './beauty/patterns.js';
@@ -81,7 +82,7 @@ export const ADJUST_MIN_CHECKS = 2, RECHECK_DAYS = 35, UNDO_HOLD_DAYS = 42, FRES
 /**
  * Builds the routine.
  * @param a   answers { type, sensitive:'yes'|'no', concerns:[], preg:'no'|'pregnant'|'trying'|'breastfeeding', rx:[] }
- * @param ctx { minor, check (latest usable check or null), adjust: [active adjustments], retinoidStart, irritatedAt, now,
+ * @param ctx { minor, check (latest usable check or null), adjust: [active adjustments], retinoidStart, irritatedAt, now, done: the ticks by day,
  *              noAcid: no acid product in the list suits this person, so the step is left out (30 Dec 2026),
  *              held: Set of GUIDE ids held for a declared condition or medicine (js/skin-rules.js heldActives) }
  * @returns { am:[step], pm:[step], nights:{ retinoid, acid }, week:[{ day, pm:[stepId] }], notes:[string], left:[string],
@@ -140,7 +141,8 @@ export function buildRoutine(a = {}, ctx = {}) {
   if (rx.includes('retinoid') || rx.includes('cream')) pm.push({ id: 'rx', slot: 'treat', title: 'Your prescription cream or gel', short: 'Prescription', line: preg && rx.includes('retinoid') ? 'Ask your prescriber before using it again: prescribed retinoids are not for pregnancy, trying to get pregnant or breastfeeding.' : 'As your prescriber told you, on the nights they said.', freq: { per: 7, text: 'as prescribed' } });
   if (!noRetinoid && (want('lines') || want('breakouts') || want('pores') || want('pigment') || want('dullness')) && !hold('retinoid')) {
     const base = sensitive || type === 'dry' ? 2 : 3;
-    const n = retinoidNights(base, ctx.retinoidStart, ctx.irritatedAt, now, adj.has('redness') ? -1 : 0, sensitive ? 4 : 7);
+    // 31 Dec 2026 (90-day run): the build-up waits while the routine is calmed and over a break, or "fewer nights" was every night again by week 10.
+    const n = retinoidNights(base, ctx.retinoidStart ? ctx.retinoidStart + waitTime(ctx.adjust, ctx.done, ctx.retinoidStart, now) : null, ctx.irritatedAt, now, adj.has('redness') ? -1 : 0, sensitive ? 4 : 7);
     retinoid = { id: 'retinoid', slot: 'treat', title: 'Retinoid: low-strength retinol (or retinal)', short: G('retinoid').short, line: G('retinoid').line, guide: 'retinoid',
       freq: { per: n, text: n >= 7 ? 'every night' : `${n} night${n === 1 ? '' : 's'} a week${ctx.retinoidStart && now - ctx.retinoidStart >= 14 * DAY ? '' : ' to start'}` } };
     pm.push(retinoid);
@@ -199,6 +201,16 @@ export function retinoidNights(base, startedAt, irritatedAt, now = Date.now(), s
   if (startedAt) n = base + Math.floor(Math.max(0, now - startedAt) / (14 * DAY));
   if (irritatedAt && now - irritatedAt < 7 * DAY) n -= 1;
   return Math.max(1, Math.min(max, n + shift));
+}
+export const IDLE_DAYS = 7; // [J] this long without a single tick counts as a break from the routine
+/** How long, since the retinoid was started, the build-up has waited (ms): while calmed for redness, and over a break. */
+export function waitTime(adjust = [], done = {}, start = 0, now = Date.now()) {
+  const spans = (adjust || []).filter(x => x?.rule === 'redness' && !x.declined).map(x => [x.at, x.undone ? x.undoneAt || x.at : now]);
+  const days = Object.keys(done || {}).filter(k => done[k]?.am?.length || done[k]?.pm?.length).map(k => new Date(`${k}T12:00`).getTime()).filter(t => t >= start - DAY && t <= now + DAY).sort((a, b) => a - b);
+  // Someone who never ticks is not taken to have stopped; a gap counts only between ticks, or since the last one.
+  days.forEach((t, i) => { const next = days[i + 1] ?? now; if (next - t >= IDLE_DAYS * DAY) spans.push([t, next]); });
+  let wait = 0, end = start; for (const [a, b] of spans.sort((x, y) => x[0] - y[0])) { wait += Math.max(0, Math.min(b, now) - Math.max(a, end)); end = Math.max(end, b); }
+  return wait;
 }
 /** Spread retinoid and acid evenings across Mon–Sun (index 0 = Monday) so they never share a night. */
 export function schedule(r, acid) {
@@ -278,6 +290,10 @@ export function nextAdjustment(checks, answers = {}, state = {}, now = Date.now(
   }
   return none;
 }
+/** What the products are chosen for: ticked, seen on the latest check, or a tinted sunscreen already said yes to (31 Dec 2026). */
+export function concernSet(answers = {}, { check = null, adjust = [] } = {}) {
+  const out = new Set(Object.keys(buildRoutine(answers, { check }).concerns)); if (adjust.some(x => x?.rule === 'pigment' && !x.undone)) out.add('pigment'); return out;
+}
 /** The member's answer to an offer. yes → the adjustment goes in; no → kept as undone for the 6-week hold. */
 export function answerOffer(state, offer, yes, now = Date.now()) {
   if (!offer?.adjustment) return null;
@@ -289,6 +305,7 @@ export function answerOffer(state, offer, yes, now = Date.now()) {
 export function review(adjustment, checks = [], now = Date.now()) {
   if (!adjustment || adjustment.undone) return null;
   if (now < adjustment.recheckAt) return { due: false, text: null };
+  if (adjustment.rule === HELD_RULE) return { due: false, held: true, text: HELD_REVIEW }; // the camera has nothing to say about it, now or later
   const after = usable(checks).filter(c => c.at >= adjustment.recheckAt - 3 * DAY);
   if (!after.length) return { due: true, text: 'It has been about 5 weeks: take a skin photo to see how this zone looks now.' };
   // 25 Dec 2026 (Digital Twin brief, requirement 16): a zone the last photo could not read is unknown, not improved.

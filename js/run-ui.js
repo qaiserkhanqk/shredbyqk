@@ -34,7 +34,9 @@ export function initRunUi(hooks) {
   document.addEventListener('click', onClick);
   // One HYROX door (27 Dec 2026): picking it here opens the same set-up as sign-up. A plan already running is not touched.
   document.addEventListener('change', e => { if (e.target.id === 'runPlanId' && e.target.value === 'hyrox' && A.S.run?.plan?.id !== 'hyrox' && A.hyrox) { e.stopImmediatePropagation(); A.hyrox(); } }, true);
-  document.addEventListener('change', e => { if (e.target.id === 'sprintFile') { const f = e.target.files[0]; e.target.value = ''; if (f) { A.closeSheet(); A.startLive({ mode: 'sprint', source: 'file', file: f }); } } if (e.target.id === 'runPlanId') renderRun(readForm()); });
+  // While they type, not only when the box is left: leaving it by pressing Start drew the picture, moved the button and lost the press (1 Jan 2027).
+  document.addEventListener('input', e => { if (e.target.tagName === 'INPUT' && e.target.closest?.('#runPicker')) drawPreview(); });
+  document.addEventListener('change', e => { if (e.target.id === 'sprintFile') { const f = e.target.files[0]; e.target.value = ''; if (f) { A.closeSheet(); A.startLive({ mode: 'sprint', source: 'file', file: f }); } } if (e.target.id === 'runPlanId') renderRun(readForm()); else if (e.target.closest?.('#runPicker')) drawPreview(); });
 }
 
 /* ---------- The running sheet ---------- */
@@ -83,6 +85,7 @@ export function renderRun(form = null) {
       ${cond.sessions.map(s2 => `<div class="run-sess"><b>${esc(s2.name)}</b><span class="small">${esc(s2.dose)}</span><span class="muted small">${esc(s2.why)}</span></div>`).join('')}<p class="muted small" style="margin:0">${cond.perWeek} sessions a week. ${esc(cond.note)}</p></div>` : ''}
     ${stop ? '' : `<div class="btn-row"><button type="button" class="ghost" id="runDrills">Drills and strength</button>${calm ? '' : '<button type="button" class="ghost" id="sprintCheck">Sprint form check</button>'}</div>
     <button type="button" class="ghost full" data-go="gait" id="runGaitGo">Film my running for a technique check</button>`}`);
+  drawPreview();
   if (stop) return;
   const kind = $('#runTestKind'); if (!kind) return; const sync = () => { const c = +kind.value === 0; $('#runDistWrap').hidden = !c; $('#runTimeWrap').hidden = c; }; kind.onchange = sync; sync();
 }
@@ -119,6 +122,7 @@ function pickerHTML(f, slow) {
     ${id === 'sprint' ? '' : `<label class="field">Usual km a week<input id="runWeekly" type="number" inputmode="decimal" value="${esc(f?.weekly ?? (runWeekly() || ''))}" placeholder="0 if none"></label>`}
     <label class="field" style="flex-direction:row;align-items:center;gap:8px"><input id="runInjured" type="checkbox" style="width:22px;min-height:22px;flex:none;margin:0" ${RUN().injured ? 'checked' : ''}> I had a running injury in the last 12 months</label>
     ${slow.on ? `<p class="small" style="margin:0">You'll get the gentler version (longer, smaller steps) because ${esc(slow.why.join(' and '))}.</p>${waistOffer(A.S)}` : ''}
+    <div class="stack" id="runPreview"></div>
     <button type="button" class="cta" id="runPlanStart">Start this plan</button></div>`;
 }
 
@@ -184,12 +188,34 @@ function blocksHTML(x) {
 }
 const paceLine = x => (x.target?.pace && !x.changed ? `<span class="small run-pace">${esc(x.target.pace.replace(/^n/, 'N'))}</span>` : '');
 
+const keyHTML = B => `<div class="run-key small muted">${B.kinds.map(([k, l]) => `<span><i class="run-dot" data-rk="${k}" aria-hidden="true"></i>${l}</span>`).join('')}${B.weeks.some(w => w.easier) ? '<span><i class="run-dot easier" aria-hidden="true"></i>Easier week</span>' : ''}</div>`;
+const barHTML = w => `<span class="run-col"><span class="run-bar" style="height:${w.total ? Math.max(6, w.pct) : 0}%">${[...w.parts].reverse().map(p => `<i data-rk="${p.k}" style="flex-grow:${p.v}"></i>`).join('')}</span></span>`;
+/** What Start will build, from the answers on the page. Start and the picture both use this, so they cannot differ. */
+function planOf(f, injured) {
+  const slow = runMod.slowerTrack({ injuredLastYear: injured, jointLoad: jointLoad(), age: +A.S.profile?.age || null, novice: !RUN().test && !RUN().log.length });
+  return { id: f.id, days: f.days, level: f.id === 'marathon' ? f.level : undefined, division: f.id === 'hyrox' ? f.division : undefined, sport: f.id === 'sprint' ? f.sport : undefined,
+    longestKm: +f.longest || 0, weeklyKm: +f.weekly || 0, slower: slow.on };
+}
+/** A plan as bars to look at, not to tap. cur: this week's number is bold. Used here and on the running and gym week. */
+export function planPictureHtml(B, cur = null) {
+  const n = B.weeks.length, top = Math.max(...B.weeks.map(w => w.total)); if (!(top > 0)) return '';
+  return `<b class="small">Your ${n} weeks</b><div class="run-plan${n > 14 ? ' many' : ''}" role="img" aria-label="${n} weeks. Longest week ${top} ${B.unit}.">${B.weeks.map(w => `<span class="run-wk${w.easier ? ' easier' : ''}${w.n === cur ? ' on' : ''}" style="cursor:default">${barHTML(w)}<span class="run-n">${w.n === cur ? `<b>${w.n}</b>` : w.n}</span></span>`).join('')}</div>${keyHTML(B)}`;
+}
+/** The plan as a picture before it is started (31 Dec 2026). Nothing when Start would offer another plan first. */
+function drawPreview() {
+  const box = $('#runPreview'); if (!box) return; box.innerHTML = '';
+  try {
+    const f = readForm(), km = { weeklyKm: +f.weekly || 0, longest30Km: +f.longest || 0, days: f.days };
+    if (raceBlocked(A.S, 'run', f.id) || halfFirst(f.id, km) || (f.id === 'marathon' && marathonLevel(f.level, km) !== f.level)) return;
+    const B = RV.previewBars(A.S, planOf(f, !!$('#runInjured')?.checked), Date.now(), { planFor: runMod.planFor, weekOf: runMod.runningWeek }); if (!B) return;
+    box.innerHTML = planPictureHtml(B);
+  } catch (e) { console.warn('run preview', e); }
+}
 /** The whole plan as one picture: a bar a week, tapped to open it. */
 function barsHTML(weeks, shown, cur) {
   const B = RV.planBars(weeks); if (!B.weeks.some(w => w.total)) return '';
   return `<div class="run-plan${B.weeks.length > 14 ? ' many' : ''}" id="runPlanBars" role="group" aria-label="Your plan, week by week">${B.weeks.map(w => `<button type="button" class="run-wk${w.n === shown ? ' on' : ''}${w.easier ? ' easier' : ''}" data-runweek="${w.n}"${w.n === shown ? ' aria-current="true"' : ''} aria-label="Week ${w.n}${w.n === cur ? ', this week' : ''}: ${w.total ? `${w.total} ${B.unit}` : 'no runs'}${w.easier ? ', easier week' : ''}">
-      <span class="run-col"><span class="run-bar" style="height:${w.total ? Math.max(6, w.pct) : 0}%">${[...w.parts].reverse().map(p => `<i data-rk="${p.k}" style="flex-grow:${p.v}"></i>`).join('')}</span></span><span class="run-n">${w.n === cur ? `<b>${w.n}</b>` : w.n}</span></button>`).join('')}</div>
-    <div class="run-key small muted">${B.kinds.map(([k, l]) => `<span><i class="run-dot" data-rk="${k}" aria-hidden="true"></i>${l}</span>`).join('')}${B.weeks.some(w => w.easier) ? '<span><i class="run-dot easier" aria-hidden="true"></i>Easier week</span>' : ''}</div>`;
+      ${barHTML(w)}<span class="run-n">${w.n === cur ? `<b>${w.n}</b>` : w.n}</span></button>`).join('')}</div>${keyHTML(B)}`;
 }
 /** Can the phone record this run? Station work and sprints are ticked off instead. */
 const canRecord = x => x.kind === 'run' && (x.km > 0 || x.type === 'runwalk' || x.mins > 0) && !['stations', 'simulation', 'compromised', 'acceleration', 'maxVelocity', 'speedEndurance', 'footwork', 'tempo'].includes(x.type);
@@ -453,9 +479,7 @@ function onClick(e) {
     if (raceBlocked(S, 'run', f.id)) return renderRun({ ...f, id: 'general', days: null });
     if (halfFirst(f.id, { weeklyKm: +f.weekly || 0, longest30Km: +f.longest || 0, days: f.days })) return renderRun({ ...f, id: 'half', days: null, halfFirst: true }); // 29 Dec 2026: half first; they tap Start again
     if (f.id === 'marathon' && marathonLevel(f.level, { weeklyKm: +f.weekly || 0, days: f.days }) !== f.level) return renderRun({ ...f, level: 'intermediate', days: null, levelLow: true }); // offered, never started by itself
-    const slow = runMod.slowerTrack({ injuredLastYear: R.injured, jointLoad: jointLoad(), age: +S.profile?.age || null, novice: !R.test && !R.log.length });
-    const p = { id: f.id, days: f.days, level: f.id === 'marathon' ? f.level : undefined, division: f.id === 'hyrox' ? f.division : undefined, sport: f.id === 'sprint' ? f.sport : undefined,
-      longestKm: +f.longest || 0, weeklyKm: +f.weekly || 0, slower: slow.on };
+    const p = planOf(f, R.injured);
     // Offer the 1-minute check first unless there is a recent one (60 days) or the plan is a run-walk start.
     const recent = f.id === 'sprint' ? (S.sprints || []).some(x => Date.now() - x.at < 60 * 864e5) : (S.gaits || []).some(g => g.mode === 'run' && Date.now() - g.at < 60 * 864e5);
     if (!recent && f.id !== 'first5k') { view.pending = p; R.pendingPlan = p; A.persist(); return renderRun(); }

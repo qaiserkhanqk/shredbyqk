@@ -22,7 +22,7 @@ export const SETTINGS = Object.freeze({
   intensity: { rest: { text: 'Rest today: no weights', load: 0.9, setDelta: -1 }, lighter: { text: 'Lighter session: 5% less weight', load: 0.95 }, harder: { text: 'Push a little harder' } },
   volume: { less: { text: 'One set fewer on the extras', setDelta: -1 }, more: { text: 'One extra set on the extras', setDelta: 1 } },
   session: {
-    'rest-day': { text: 'Recovery day: a walk, mobility or easy cardio', load: 0.9, setDelta: -1 },
+    'rest-day': { text: 'Rest day: no workout today', load: 0.9, setDelta: -1 },
     'no-hiit': { text: 'No hard intervals today: keep cardio easy' },
     'indoor-or-early': { text: 'Train indoors, or early before the heat', load: 0.95 },
     'earlier-shorter': { text: 'Go earlier and keep intervals shorter' },
@@ -36,6 +36,7 @@ export const SETTINGS = Object.freeze({
     b12: { text: 'B12 foods: eggs, dairy, meat or fish' },
     'suhoor-iftar': { text: 'Split water and protein between suhoor and iftar' },
     portion: { text: 'Keep portions to your target today' },
+    'less-sweet': { text: 'Swap one sweet drink or white-flour item today' }, // js/beauty/focus.js 'gl', the same words
   },
   recovery: { 'sleep-early': { text: 'Aim for bed 30 minutes earlier tonight' }, fluids: { text: 'Drink before, during and after: pale-yellow urine is the aim' } },
 });
@@ -141,6 +142,9 @@ export const RULES = Object.freeze([
     card: C('You look tired from eating less. Do one set less on the extras today? Same weights.', 'tip', { offer: ['keep', 'easier'] }) },
   { id: 'trend.protein', tier: 5, area: 'nutrition', why: ['protein'], when: { s: 'protein', op: '<', v: 60 }, set: { food: 'protein' } },
   { id: 'trend.portion', tier: 5, area: 'nutrition', deficit: true, needs: ['weightGoal'], why: ['kcal'], when: { s: 'kcal', f: 'pct', op: '>', v: 15 }, set: { food: 'portion' } },
+  // 31 Dec 2026 (every department linked): Skin's own card 'gl', said where she eats. One swap, never less food: it is not a
+  // deficit rule, no target moves, and any other food line that day (eat enough, protein, iron, portions) comes first, so this is the last trend rule.
+  { id: 'skin.less-sweet', tier: 5, area: 'skin', why: ['sweetSpots'], when: { all: [{ s: 'sweetSpots' }, { not: { s: 'ea', f: 'concern', op: '==', v: true } }] }, set: { food: 'less-sweet' } },
   /* ---- 6 Low priority: cards only ---- */
   { id: 'trend.recheck', tier: 6, area: 'training', why: ['weakLinks'], when: { s: 'weakLinks', f: 'due', op: '>', v: 0 }, card: C('A corrective re-check is due: film one set of the movement and the app checks it again.', 'tip', { go: 'train' }) },
   // Habit cards (evidence: docs/brain-rules.md "Habit evidence, 10 Dec 2026"). The caffeine card has one wording per

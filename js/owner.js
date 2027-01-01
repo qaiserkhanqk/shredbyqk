@@ -51,7 +51,7 @@ export const PERSONAL = {
   'body measurements and scans': ['scans', 'bioScan', 'fitage', 'vitals', 'healthBody'],
   'nutrition': ['food', 'mine', 'ticks', 'bowls', 'gut', 'gutGuide', 'suppCheck'],
   'mind and wellbeing': ['moodLog', 'moodCare', 'moodSkip', 'mind', 'mindLog', 'mindReply', 'mindShare', 'mindTools', 'mindPending', 'mindAdapt', 'brain', 'brainCheck', 'worry', 'reflect', 'calm', 'calmRemind', 'mindPlus', 'mindLib' /* 23 Dec 2026: library uses and answers, programme place, wake time */, 'help', 'memory', 'remember', 'barrier', 'care', 'reported', 'voiceNotes'], // voiceNotes: voice notes' words and state (js/voice-note.js, 23 Dec 2026); the audio is in IndexedDB shred_voice_notes
-  'sleep, recovery and daily check-ins': ['readiness', 'checkins', 'checkin', 'readyOffer', 'checkinLog', 'dayBrain', 'pmodel', 'modelCoverage', 'life', 'acts', 'habits', 'sleepLog'], // sleepLog: nights typed on the Sleep screen (22 Dec 2026)
+  'sleep, recovery and daily check-ins': ['readiness', 'checkins', 'checkin', 'readyOffer', 'illDay', 'checkinLog', 'dayBrain', 'pmodel', 'modelCoverage', 'life', 'acts', 'habits', 'sleepLog'], // sleepLog: nights typed on the Sleep screen (22 Dec 2026)
   // lg: QK Longevity preview inputs (fitness answers, waist/BP/treatment, draw ages, hidden choices), 21 Dec 2026
   'blood biomarkers and longevity': ['bloods', 'bloodPlan', 'hormones', 'hearing', 'lg'],
   'skin, scalp and hair': ['beauty', 'skin', 'skinCheck', 'skinHair'], // skinHair: notes logged without a photo, the cycle-link choice and export times (js/skin-entry.js, 23 Dec 2026)

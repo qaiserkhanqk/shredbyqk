@@ -35,14 +35,14 @@ export function homeContext(x = {}) {
   const now = x.now ?? 0, day = dayIn(now, x.tz), s = x.step || null, kind = String(s?.kind || '');
   const hold = !!x.hold || kind === 'hold';
   const rest = kind === 'rest' || kind === 'restTrain';
-  // A recovery day: a hold, a check-in that says recover, or the step's own "Recovery day". Nothing on Home pushes a
+  // A recovery day: a hold, a check-in that says recover, or a step marked recover. Nothing on Home pushes a
   // walk, a goal or extra training then; the facts still show.
   // 18 Dec 2026 (V300 audit, Phase 1): x.gate is js/activity-gate.js activityGate for today, the one decision every
   // activity prompt reads. A restriction there (a paused rehab programme, an ill day, a pause, a chosen rest day)
   // makes Home restricted and a recovery day too, even when the day's step says otherwise.
   const gate = x.gate && typeof x.gate === 'object' ? x.gate : null;
   const gated = !!gate?.restricted && !gate.steps;
-  const recovery = hold || rest || x.readiness === 'recover' || s?.eyebrow === 'Recovery day' || (gated && gate.reason !== 'rehab');
+  const recovery = hold || rest || x.readiness === 'recover' || !!s?.recover || (gated && gate.reason !== 'rehab');
   const restricted = hold || !!x.rehab || gated;
   const days = Array.isArray(x.plan?.days) ? x.plan.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6) : [];
   const weekday = new Date(`${day}T12:00:00Z`).getUTCDay();
@@ -108,7 +108,7 @@ export function nextAfterWin(x = {}) {
   const c = x.ctx; if (!c) return '';
   if (c.hold || c.rehab) return '';
   if (Number.isFinite(x.returnedAfterDays) && x.returnedAfterDays >= RETURN_DAYS) return 'Welcome back. Your previous progress is still here.';
-  if (c.recovery) return 'Today is your recovery day.';
+  if (c.recovery) return 'Today is your rest day.';
   const next = x.nextKey ? whenText(x.nextKey, c.day) : null;
   const w = x.week || {}, all = w.planned > 0 && w.completed >= w.planned && !w.remaining ? doneText(w.planned) : '';
   if (all) return next ? `${all} Your next session is ${next}.` : all;

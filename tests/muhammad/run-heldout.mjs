@@ -22,7 +22,10 @@ const SAME = { tdee: 'food.targets', adaptive: 'food.targets', protein: 'food.pr
   readiness: 'rec.readiness', md1: 'train.athlete', inseason: 'train.athlete', marathon: 'train.running', running10: 'train.running',
   painlimit: 'rehab.painrule', vitd: 'supp.vitd', omega3: 'supp.omega', whey: 'supp.whey', fitage: 'long.fitage', healthspan: 'long.overview',
   bloodsrule: 'blood.read', brainGames: 'mind.games', cyclephase: 'cyc.train', cyclepredict: 'cyc.track cyc.ovulation', posture: 'cam.posture',
-  camera: 'cam.accuracy cam.how', hr: 'cam.pulse rec.hrv', 'supp:creatine': 'supp.creatine', 'supp:ashwagandha': 'supp.ashwa', price: 'price.what' };
+  camera: 'cam.accuracy cam.how', hr: 'cam.pulse rec.hrv', 'supp:creatine': 'supp.creatine', 'supp:ashwagandha': 'supp.ashwa', price: 'price.what',
+  // 31 Dec 2026: the written answers (js/knowledge-more.js) that cover the very same question as a FAQ. Chosen by reading both.
+  'nutrition:chai-counts-as-water': 'food.water', 'sleep:how-many-hours': 'rec.sleep', 'cycle:train-on-period': 'cyc.train', 'bloods:which-tests': 'blood.which',
+  'supplements:ashwagandha-risks': 'supp.ashwa', 'training:rest-between-sets': 'train.rest', 'skin:spf30-vs-50': 'skin.spf', 'mind:if-then-plan': 'hab.science' };
 export function routeOf(r) { return [r.entry, SAME[r.entry], r.topic, r.safety, SAME[r.safety], r.forQK].filter(Boolean).join(' '); }
 export function runHeldout(rows, reply = (q, p) => offlineReply(q, { age: p.age, sex: p.sex })) {
   return rows.map(rec => {

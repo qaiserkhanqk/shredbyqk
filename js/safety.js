@@ -14,15 +14,26 @@ export const NUMBERS = Object.freeze({
   pakistan: { ambulance: '1122', police: '15' },
   uk: { emergency: '999', samaritans: '116 123' },
   us: { crisis: '988', emergency: '911' },
-  // Single national emergency numbers, widely published (added 13 Dec 2026 review, mind.md M02, so a profile that says
-  // "Canada" or "Germany" no longer falls back to the UAE/Pakistan pair). Not yet checked against the official sources
-  // like the four above: do that before release. Saudi Arabia and other countries without a checked number get a neutral
-  // "call your local emergency number" line instead (js/helpnow.js countriesFor).
+  // Four more countries (added 13 Dec 2026, mind.md M02), each read on the official page named here on 2027-01-01. Saudi
+  // Arabia, India and other countries without a checked number get a neutral "call your local emergency number" line
+  // instead (js/helpnow.js countriesFor).
+  // Canada: one number for police, fire and ambulance. Some areas have no 911 (the B.C. page says so).
+  //   https://parks.canada.ca/voyage-travel/securite-safety/urgence-emergency (page dated 2026-11-10)
+  //   https://www2.gov.bc.ca/gov/content/transportation/driving-and-cycling/traveller-information/in-case-of-emergency (2026-08-31)
   canada: { emergency: '911' },
+  // Australia: one national number for police, fire and ambulance.
+  //   https://www.healthdirect.gov.au/calling-triple-zero (reviewed August 2025)
   australia: { emergency: '000' },
-  germany: { emergency: '112' },
-  india: { emergency: '112' },
-  singapore: { ambulance: '995' },
+  // Germany: 112 is ambulance and fire, 110 is the police, both nationwide.
+  //   https://gesund.bund.de/en/emergency-numbers (as at 08.06.2022)
+  //   https://www.bundesnetzagentur.de/DE/Fachthemen/Telekommunikation/Nummerierung/Notruf/artikel.html (no date shown)
+  germany: { ambulance: '112', police: '110' },
+  // Singapore: 995 is ambulance and fire, 999 is the police.
+  //   https://www.scdf.gov.sg/ (updated 2026-12-21) and https://www.police.gov.sg/Contact-Us (no date shown)
+  singapore: { ambulance: '995', police: '999' },
+  // India: no number. The app showed 112 until 2027-01-01, unchecked. None of the official pages tried that day could be
+  // read (112.gov.in, mha.gov.in, pib.gov.in, nhm.gov.in, cdac.gov.in, three state police sites: refused or timed out), so it is
+  // left out until someone reads one: does 112 reach an ambulance in every state, or is it 108 or 102 in some?
   helplines: 'findahelpline.com',
 });
 

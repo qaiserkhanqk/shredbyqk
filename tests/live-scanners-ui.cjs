@@ -44,7 +44,7 @@ window.ready = 1; </script>`;
     if (on('face')) { const { c, p, tap, open, seen, text, wait, live, set } = await make(); await open('skincheck');
       check('face: one button and the rest behind More', await seen('#scStart') && !(await seen('#scType')) && !(await seen('#scWorry')) && await seen('#scMore > summary'));
       await tap('#scStart'); check('one tap opens the camera full screen', await wait(() => { const r = document.querySelector('#scCam').getBoundingClientRect(); return r.width === innerWidth && r.height === innerHeight; }));
-      check('views light up on the live picture, one at a time', await wait(() => document.querySelectorAll('#scLiveViews .chip').length === 4 && document.querySelectorAll('#scLiveViews .on').length === 1));
+      check('views light up on the live picture, one at a time', await wait(() => document.querySelectorAll('#scLiveViews .chip').length === 3 && !document.querySelector('#scLiveViews [data-view=spots]') /* 1 Jan 2027: the dark spots view is hidden (js/skinheld.js) */ && document.querySelectorAll('#scLiveViews .on').length === 1));
       await tap('#scLiveViews [data-view=shine]'); check('a view can be picked while scanning', await p.evaluate(() => document.querySelector('#scLiveViews .on').dataset.view === 'shine'));
       check('it finishes by itself', await wait(shownResult)); check('camera off at the result', await live() === 0);
       check('a finding fits one phone screen: small ring, one row, Next in view', await p.evaluate(() => { scrollTo(0, 0); const r = q => document.querySelector(q).getBoundingClientRect(); return r('#scStory svg').width <= 60 && r('#scStory').height <= 90 && r('#scNext').bottom <= innerHeight - 100; }), await p.evaluate(() => ['#scStory svg', '#scStory', '#scNext'].map(q => JSON.stringify(document.querySelector(q)?.getBoundingClientRect())).join(' ')));
@@ -76,15 +76,20 @@ window.ready = 1; </script>`;
         await p.waitForTimeout(1200); check(`${name}: says so, reads nothing and shows no result`, got && await p.evaluate(() => !document.querySelector('#scLiveViews .chip') && document.querySelector('#scResult').hidden), await text('#scCamMsg')); await tap('#scCam [data-sc=stop]'); }
       const got = {}; for (const tone of ['light', 'deep', 'darkest']) { await set({ kind: 'ok', tone }); await tap('#scStart'); if (!(await wait(shownResult, null, 15000))) { got[tone] = 'no result: ' + await text('#scCamMsg'); await tap('#scCam [data-sc=stop]'); continue; }
         if (tone === 'deep') check('what was not read is said on the finding pages too', !(await p.$('#scNext')) || /texture/.test(await text('#scUnread'))); await p.evaluate(summary); got[tone] = await p.evaluate(() => ({ views: [...document.querySelectorAll('#scView [data-view]')].map(b => b.dataset.view).filter(v => !['photo', 'all'].includes(v)).join(), areas: [...document.querySelectorAll('.sc-area')].map(a => a.dataset.area).join(), unread: document.querySelector('#scUnread')?.textContent || '' })); await tap('[data-sc=discard]'); }
-      check('light skin: all four views', got.light.views === 'redness,spots,shine,texture', JSON.stringify(got.light));
+      check('light skin: all three views', got.light.views === 'redness,shine,texture', JSON.stringify(got.light));
       check('deep skin: only what can be read there, and it says what was not', got.deep.views && !got.deep.views.includes('texture') && /texture/.test(got.deep.unread), JSON.stringify(got.deep));
-      check('spots are found on light and deep skin alike', /spots/.test(got.light.areas) && /spots/.test(got.deep.areas), JSON.stringify(got));
+      // 1 Jan 2027, deliberate: was "spots are found on light and deep skin alike". The drawn face still has its spots, and nobody is shown them.
+      check('the drawn spots are shown to nobody, on any skin', !/spots|tone/.test(JSON.stringify(got)), JSON.stringify(got));
+      // The drawn face is not red enough to tick anything by itself, so the tick is checked with a saved scan (made-up numbers, red cheeks, and spots that must stay hidden).
+      await p.evaluate(async () => { const z = { scores: { redness: 80, tone: 90, spots: 90, shine: 10, texture: 10, breakouts: 0, pores: 0 }, counts: { breakouts: 0, pores: 0 }, grain: 0.2 };
+        S.skinCheck = { checks: [{ id: 'r1', at: Date.now() - 6e4, light: { L: 60, side: 2, warm: 0 }, lightOk: true, v: 99, zones: Object.fromEntries(['forehead', 'nose', 'cheekL', 'cheekR', 'chin'].map(k => [k, z])) }], worries: {} }; await open_('skinroutine'); });
+      check('what the scan saw is ticked ready, for the member to confirm', await p.evaluate(() => !!document.querySelector('#srQs [data-srq="concerns|redness"].on') && !document.querySelector('#srQs [data-srq="concerns|pigment"].on')));
       check('the deepest skin gets an honest result or a clear reason, never a made-up view', typeof got.darkest === 'string' ? /light|dark/i.test(got.darkest) : !/texture|redness/.test(got.darkest.views), JSON.stringify(got.darkest));
       await c.close(); }
 
     if (on('routine')) { const { c, p, tap, open, seen, text, wait } = await make(); await open('skincheck'); await tap('#scStart'); await wait(shownResult); await p.evaluate(summary); await tap('#scRoutine'); await wait(() => document.querySelector('#skinroutine.on #srSave'));
       check('My routine works from a scan that was not saved', await p.evaluate(() => !(S.skinCheck?.checks || []).length));
-      check('what the scan saw is ticked ready, for the member to confirm', await p.evaluate(() => !!document.querySelector('#srQs [data-srq^="concerns|"].on')));
+      check('dark marks are never ticked from a scan', await p.evaluate(() => !!document.querySelector('#srQs [data-srq="concerns|pigment"]') && !document.querySelector('#srQs [data-srq="concerns|pigment"].on')));
       for (const a of ['type|oily', 'sensitive|no', 'preg|no', 'rx|none']) await tap(`[data-srq="${a}"]`); await tap('#srSave'); await wait(() => !document.querySelector('#srPlan').hidden);
       const half = x => tap(`[data-sr=part][data-part=${x}]`); await half('am'); // 29 Dec 2026: one half of the day at a time
       const steps = await p.evaluate(() => ['srAmToday', 'srPmToday'].map(i => [...document.querySelectorAll(`#${i} label`)].map(l => l.innerText.trim())));

@@ -87,7 +87,8 @@ check('loop: "Try it" adds the adjustment', state.adjust.length === 1 && step.ad
 { const st = { adjust: [] }; R.answerOffer(st, first.offer, false, NOW);
   check('loop: "Not now" changes nothing and is not offered again for 6 weeks', st.adjust[0].undone && R.nextAdjustment(two, A0, st, NOW + DAY).offer === null && !!R.nextAdjustment([chk(-50, { tz: 70 }), chk(-44, { tz: 70 })], A0, st, NOW + 45 * DAY).offer); }
 { const pg = [chk(12, { pig: 70 }), chk(1, { pig: 70 })], o = R.nextAdjustment(pg, A0, {}, NOW).offer;
-  check('loop: pigmentation on 2 checks → offer of tinted sunscreen and niacinamide, never azelaic acid', o?.rule === 'pigment' && /tinted sunscreen/.test(o.text) && !/azelaic/i.test(o.text), o?.text);
+  // 1 Jan 2027, deliberate change: dark spots and uneven tone are not shown to anyone (js/skinheld.js), so two scans never make this offer. A member's own answer still does the work (tests/skin-held.test.mjs).
+  check('loop: pigmentation readings on 2 checks → no offer', o === null, o?.text);
   check('loop: an offer for an active held for a declared condition is not made', R.nextAdjustment(two, A0, {}, NOW, { held: new Set(['bha']) }).offer === null); }
 
 check('loop: re-check set about 5 weeks later', Math.round((step.add.recheckAt - NOW) / DAY) === 35);

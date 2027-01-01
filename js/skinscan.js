@@ -14,6 +14,7 @@
 // dermatologist or an instrument; they decide whether a scan is steady enough to show, not what the skin is like.
 import { poseCheck, lightStats, lightCheck, similarLight, faceFrame, ZONES, SIGNS, pictureGrain, unreadSigns, GRAIN_TEXT } from './skincheck.js';
 import { thumb, motion } from './scalp.js';
+import { scoreOf, isHeld } from './skinheld.js';
 
 export const FACE_SCAN = Object.freeze({
   frames: 3,        // usable looks combined per scan
@@ -58,7 +59,7 @@ const REASON = Object.freeze({
   coloured: 'The light is coloured. Use daylight or a white light.',
   mixed: 'Two kinds of light on your face. Use only one.',
   uneven: 'Light is coming from one side. Turn to face the light.',
-  covered: 'Part of your face is covered. Move hair, hands or glasses out of the way.',
+  covered: 'Part of your face is covered. Take off glasses or a mask, and move hair and hands away.',
   few: 'Not enough clear frames. Hold still and try again.',
   lightChanged: 'The light changed during the scan. Stay in one spot and try again.',
   unstable: 'Too little steady detail. Face a window, hold still and try again.',
@@ -146,9 +147,9 @@ export function aggregate(looks = []) {
     if (rows.some(z => !z?.scores)) continue;
     const scores = {}, counts = {}, unread = [];
     for (const s of SIGNS) {
-      // Not read in any look (grain): withheld with its reason, and marked on the zone so no later step reads the gap
+      // Not read in any look (grain, or too dark: 31 Dec 2026, each keeps its own reason): withheld with its reason, and marked on the zone so no later step reads the gap
       // as "nothing there".
-      if (rows.some(r => r.unread?.includes(s.id))) { withheld.push({ zone: id, sign: s.id, why: 'grain' }); unread.push(s.id); continue; }
+      if (rows.some(r => r.unread?.includes(s.id))) { withheld.push({ zone: id, sign: s.id, why: rows.some(r => r.dim?.includes(s.id)) ? 'dim' : 'grain' }); unread.push(s.id); continue; }
       const vs = rows.map(r => r.scores[s.id]);
       if (vs.some(v => v == null)) continue;
       if (!vs.every(Number.isFinite) || Math.max(...vs) - Math.min(...vs) > FACE_SCAN.spreadMax) { withheld.push({ zone: id, sign: s.id }); continue; }
@@ -161,6 +162,10 @@ export function aggregate(looks = []) {
   if (Object.keys(zones).length < FACE_SCAN.zonesShownMin) return { ok: false, reason: reason('unstable') };
   return { ok: true, zones, withheld, light: ref.light, polygons: ref.polygons, frame: mid, count: kept.length };
 }
+
+/** Said before the scan and kept on the camera screen: the skin check cannot tell a mask, glasses or a hand from skin, so it
+ *  asks (31 Dec 2026; made-up covered faces all got a full result). */
+export const CLEAR_FACE = 'No glasses or mask. Hair and hands off your face.';
 
 /** Only a good outcome may be saved, trended or used for suggestions. */
 export const canSave = o => !!o && o.ok === true && !!o.zones;
@@ -225,7 +230,7 @@ export const SCAN_LIMIT = 'What a camera sees on the surface, in this light. It 
 /** One zone's note. z: { scores, counts } from a good outcome, or null when the zone was withheld or not seen. */
 export function zoneNote(id, z) {
   if (!z?.scores) return { observation: 'This area changed between frames or was covered, so nothing is shown for it.', limit: 'Only areas that stayed steady across the frames are shown.', next: 'Retake facing a window and hold still.' };
-  const top = SIGNS.filter(s => z.scores[s.id] != null && z.scores[s.id] >= FACE_SCAN.showMin && (!s.counted || (z.counts?.[s.id] ?? 0) > 0)).sort((a, b) => z.scores[b.id] - z.scores[a.id])[0];
+  const top = SIGNS.filter(s => scoreOf(z, s.id) != null && z.scores[s.id] >= FACE_SCAN.showMin && (!s.counted || (z.counts?.[s.id] ?? 0) > 0)).sort((a, b) => z.scores[b.id] - z.scores[a.id])[0];
   if (!top && z.unread?.length) return { observation: GRAIN_TEXT.zone, limit: SCAN_LIMIT, next: 'Retake in brighter, even light.' };
   if (!top) return { observation: `Nothing stood out on the ${where(id)} in this scan.`, limit: SCAN_LIMIT, next: 'Scan again in the same spot and light to compare.' };
   return { sign: top.id, observation: OBS[top.id](z, where(id)), limit: LIMITS[top.id], next: NEXT[top.id] };
@@ -235,7 +240,7 @@ export function zoneNote(id, z) {
 export function resultLines(zones) {
   const best = {};
   for (const [id, z] of Object.entries(zones || {})) for (const s of SIGNS) {
-    const v = z?.scores?.[s.id]; if (v == null || v < FACE_SCAN.showMin || (s.counted && !(z.counts?.[s.id] > 0))) continue;
+    const v = scoreOf(z, s.id); if (v == null || v < FACE_SCAN.showMin || (s.counted && !(z.counts?.[s.id] > 0))) continue;
     if (!best[s.id] || v > best[s.id].v) best[s.id] = { v, id };
   }
   const top = SIGNS.filter(s => best[s.id]).sort((a, b) => best[b.id].v - best[a.id].v).slice(0, 3);
@@ -249,12 +254,12 @@ export function resultLines(zones) {
  *  purpose: a phone picture does not read them the same on every skin (docs/skin-scanner/). */
 export const VIEWS = Object.freeze([
   { id: 'redness', label: 'Redness' }, { id: 'spots', label: 'Spots' }, { id: 'shine', label: 'Shine' }, { id: 'texture', label: 'Texture' },
-]);
+].filter(v => !isHeld(v.id)));
 const GROUPS = Object.freeze([['forehead', 'Forehead', ['forehead']], ['cheeks', 'Cheeks', ['cheekL', 'cheekR']], ['nose', 'Nose', ['nose']], ['chin', 'Chin', ['chin']], ['eyes', 'Under eyes', ['underEyeL', 'underEyeR']]].map(([id, label, zones]) => Object.freeze({ id, label, zones: Object.freeze(zones) })));
 export const groupById = id => GROUPS.find(g => g.id === id) || null;
 /** The strongest reading of one sign in one part of the face, or null when it was not read there. */
 export function groupValue(zones, group, sign) {
-  const v = (groupById(group)?.zones || []).map(z => zones?.[z]?.scores?.[sign]).filter(Number.isFinite); return v.length ? Math.max(...v) : null;
+  const v = (groupById(group)?.zones || []).map(z => scoreOf(zones?.[z], sign)).filter(Number.isFinite); return v.length ? Math.max(...v) : null;
 }
 /** Plain word for a reading: the same 25-point bands as before. */
 export const howMuch = v => (v >= 75 ? 'A lot' : v >= 50 ? 'Some' : 'A little');

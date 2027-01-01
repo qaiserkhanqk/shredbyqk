@@ -231,7 +231,7 @@ export const LIBRARY = [
   X('bridgeLongLever', 'Long-lever Bridge', ['Hamstrings', 'Glutes'], 'Bodyweight', null, { rehab: true, guide: 'Lie on your back with your heels on the floor and your knees only slightly bent. Lift your hips slowly, hold 2 seconds, and lower over 3 seconds.' }),
   X('splitSquatSupported', 'Supported Split Squat', ['Quads', 'Glutes'], 'Chair', null, { rehab: true, guide: 'Stand in a short stride, holding a chair for support. Lower the back knee towards the floor, then stand. Keep the stride narrow and comfortable.' }),
   X('pelvicFloorActivation', 'Pelvic Floor Squeeze', ['Core'], 'Bodyweight', null, { rehab: true, guide: 'Sit or lie comfortably. Gently squeeze and lift the muscles you would use to stop passing wind and urine. Hold 5 seconds while breathing normally, then fully relax.' }),
-  // Easy cardio after the weights (QK, 2026-12-02): fat loss 20 min, recomposition 15, muscle building 10. Cardio after
+  // Easy cardio after the weights (QK, 2026-12-02): fat loss 20 min, everyone else 15 (31 Dec 2026). Cardio after
   // lifting doesn't reduce muscle growth (Schumann 2022, 43 studies), cycling and walking interfere least (Wilson 2012),
   // and every 30 min a week adds about −0.5 kg and −0.6 cm waist (Jayedi 2024, 116 RCTs). Heart health: WHO 150–300 min.
   X('cardio20', 'Easy Cardio · 20 min', ['Full body'], 'None', null, { hold: 1200, finisher: true, guide: 'Incline walk or easy bike after your weights, at a pace where you can talk but not sing (about 5–6 out of 10 effort). Lift first, then this. Walking or cycling, not running, so it does not take from your strength.' }),

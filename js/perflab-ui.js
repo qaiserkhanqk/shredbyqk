@@ -67,16 +67,18 @@ export async function renderPerfLab() {
       receipt = `<div class="stack" id="pfReceipt">${ui.athleteReceiptHtml({ view, me, payload: ps.athletePayload, reviewing: ps.REVIEWING })}</div>`;
     } catch (e) { console.warn('receipt:', e.message); }
   }
-  root.innerHTML = `${isStudio() ? studioSteps(gate) : ''}
+  // 1 Jan 2027 (QK: scores at the start of every screen): the coach's notes and progress lead once there are some.
+  root.innerHTML = `${view.reports.length ? `<div class="stack" id="pfReports">${view.reports.map(reportCard).join('')}</div>
+    ${progressCard(view.reports)}
+    ${trendHtml(view.reports)}` : ''}
+    ${isStudio() ? studioSteps(gate) : ''}
     ${mode === 'local' ? '<p class="muted small" style="margin:0"><b>Demo on this phone.</b> No club server yet: the coach review is on this device at <code>coach.html</code> (Performance Lab).</p>' : ''}
     ${receipt}
     <div class="card stack" id="pfRecord">${recordCard(gate, me)}</div>
     ${gate.ok && deepOffered() ? deepCard(ctx.S.deep) : keptBlock(ctx.S.deep) && `<div class="card stack" id="dpKept"><span class="eyebrow">Deep analysis · kept videos</span>${keptBlock(ctx.S.deep)}</div>`}
     <p class="muted small" id="pfStatus" role="status" ${sent ? '' : 'hidden'}>${sent ? (sentSample ? P.SAMPLE_LINE : sentLocal ? P.LOCAL_LINE : P.SENT_LINE + ' You’ll see their notes here once they’ve looked at it.') : ''}</p>
     ${view.waiting ? `<div class="card"><p class="small" style="margin:0" id="pfWaiting">${mode === 'cloud' ? `<b>${view.waiting} test${view.waiting > 1 ? 's' : ''} with your coach.</b> ${P.SENT_LINE}` : `<b>${view.waiting} test${view.waiting > 1 ? 's' : ''} saved.</b> ${P.LOCAL_LINE}`}</p></div>` : ''}
-    <div class="stack" id="pfReports">${view.reports.length ? view.reports.map(reportCard).join('') : '<div class="card"><p class="muted small" style="margin:0">No notes from your coach yet.</p></div>'}</div>
-    ${progressCard(view.reports)}
-    ${trendHtml(view.reports)}`;
+    ${view.reports.length ? '' : '<div class="stack" id="pfReports"><div class="card"><p class="muted small" style="margin:0">No notes from your coach yet.</p></div></div>'}`;
   wire(st, gate);
 }
 

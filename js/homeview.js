@@ -32,7 +32,7 @@ export function todayView(c = {}, kind = '', facts = {}) {
 
 /** Quick-start card. q = quickstart.card(); choice = { intent, mins }. Returns { line } (everything else as q). */
 export function quickLine(q = {}, choice = {}) {
-  if (!choice?.intent || q.eyebrow === 'Recovery day') return q.line;
+  if (!choice?.intent || q.eyebrow === 'Rest day') return q.line;
   const m = +q.minutes || +choice.mins || 0;
   if (choice.intent === 'quiet' && m) return `${m} minutes of calm`;
   if (choice.intent === 'move' && m) return `${m}-minute walk or stretch`;

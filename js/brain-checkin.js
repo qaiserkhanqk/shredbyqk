@@ -20,6 +20,17 @@ export function setExtra(log, day, key, val) {
   if (!Object.keys(x).length) delete list[i].x;
   return list;
 }
+/* "I'm ill today" (31 Dec 2026). The tick above needs a mood face first, and sits deep in Mind. Said from Home's "Something changed?"
+   with no mood given, the day is kept on S.illDay: no mood is made up for her. Every reader asks illOn, never one of the two alone. */
+export const illOn = (S, day) => !!day && (S?.illDay === day || !!(S?.moodLog || []).find(e => e?.day === day)?.x?.ill);
+export function sayIll(S, day, on = true) {
+  if (illOn(S, day) === !!on) return;
+  if (!on) delete S.illDay;
+  const e = (S.moodLog || []).find(x => x.day === day);
+  if (e) { if (!!e.x?.ill !== !!on) S.moodLog = setExtra(S.moodLog, day, 'ill'); } else if (on) S.illDay = day;
+}
+/** A mood given after "I'm ill": the tick moves onto it, so Mind shows it on and can take it off. */
+export function moveIll(S, day) { if (S?.illDay !== day || !(S.moodLog || []).some(e => e.day === day)) return; delete S.illDay; if (!illOn(S, day)) S.moodLog = setExtra(S.moodLog, day, 'ill'); }
 /** The folded chips. opts: { cycleOn, ramadanOn } (ramadanFemale is the old name for ramadanOn and still works). */
 export function extrasHTML(cur, { cycleOn = false, ramadanFemale = false, ramadanOn = ramadanFemale, skip = [] } = {}) { // skip: scales already answered today in the Cycle log (one flow, 23 Dec 2026)
   if (!cur) return '';

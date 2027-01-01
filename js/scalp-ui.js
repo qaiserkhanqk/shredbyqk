@@ -43,6 +43,7 @@ export function initScalp(x) {
 }
 /** Leaving, signing out or switching person: camera off; the unsaved photo, its canvas, previews and object URLs cleared. */
 export function leaveScalp() {
+  giveBack();
   LU.stopScalpLive(); LU.dropResult(); liveRatings = {}; liveWhy = '';
   stopCam(); dropShot(); ratingsNow = {}; freeUrls();
   const r = $('#spReview'); if (r) { r.innerHTML = ''; r.hidden = true; }
@@ -143,15 +144,32 @@ function renderCare() {
   el.innerHTML = `${c.doctor.length ? `<div class="card lp-doctor" id="spCareDoctor" role="alert">${c.doctor.map(d => `<p class="small" style="margin:0"><b>${esc(d)}</b></p>`).join('')}</div>` : ''}<h2 class="h2" style="margin:0">My hair routine</h2>${list('Wash day', c.wash)}${list('Every day', c.daily)}
     <button type="button" class="linkbtn small" data-sphair id="spMoreHair">Tell us more about your hair</button>`;
 }
+/* ---------- One Scan (js/onescan-ui.js) borrows this camera for its hair part, 31 Dec 2026 ---------- */
+let lent = null;
+/** The camera box goes back to this page. */
+function giveBack() { const g = lent; lent = null; if (g) { LU.stopScalpLive(); g.home.insertBefore(g.box, g.before); } return g; }
+/** Runs the live scan inside `host`. done({ ok } | { ok: false, why } | { closed }). The result waits, unsaved, for saveHairScan. */
+export function scanHairFor(host, stops, done) {
+  stopCam(); dropShot(); liveRatings = {}; liveWhy = ''; giveBack();
+  const box = $('#slCam'); lent = { box, home: box.parentNode, before: box.nextSibling }; host.append(box);
+  return LU.startScalpLive({ setup: st().setup, persist: () => X.persist(), before: beforeOf, tr, stops, onResult: (r, why) => { if (giveBack()) done(r ? { ok: true } : why ? { ok: false, why, noCamera: /^Camera not available/.test(why) } : { closed: true }); } });
+}
+export const hairTap = e => !!lent && LU.onLiveClick(e);
+export const dropHairScan = () => { giveBack(); LU.dropResult(); };
+export const saveHairScan = () => storeLive();
 /** Saves every picture of this scan, each as its own view, in the format the month-by-month comparison already reads. */
 async function saveLive() {
-  const r = LU.scalpResult(); if (!r) return; const s = st(), at = Date.now(), flags = SC.FLAG_QS.map(f => f.id).filter(id => [].concat(beauty(X.S).hair.profile?.other || []).includes(id)), made = [], ids = [];
+  const r = await storeLive(); if (r.gone) return; if (!r.ok) return X.toast(r.why);
+  await renderScalp(); X.toast('Saved on this phone.'); $('#spCare')?.scrollIntoView?.({ block: 'start' });
+}
+async function storeLive() {
+  const r = LU.scalpResult(); if (!r) return { ok: false, gone: true }; const s = st(), at = Date.now(), flags = SC.FLAG_QS.map(f => f.id).filter(id => [].concat(beauty(X.S).hair.profile?.other || []).includes(id)), made = [], ids = [];
   try {
     for (const x of r.shots) { const id = `s${at}${x.view}`, blob = await new Promise(ok => x.canvas.toBlob(ok, 'image/jpeg', 0.85)); if (!blob) throw new Error('no picture'); await put(id, blob); ids.push(id);
       made.push({ ...SC.record({ id, at, view: x.view, q: x.q, measures: x.est || {}, skin: x.skin, ratings: Object.fromEntries(SC.RATINGS.map(q => [q.id, !!liveRatings[q.id]])), flags, lens: 'back', device: phoneMark() }), method: 'live' }); }
-  } catch { for (const id of ids) await tx('readwrite', o => o.delete(id)).catch(() => {}); return X.toast('Couldn\'t save on this phone. Check there is free space.'); }
-  if (LU.scalpResult() !== r) { for (const id of ids) await tx('readwrite', o => o.delete(id)).catch(() => {}); return; } // left or signed out while saving
-  s.scans.push(...made); X.persist(); LU.dropResult(); await renderScalp(); X.toast('Saved on this phone.'); $('#spCare')?.scrollIntoView?.({ block: 'start' });
+  } catch { for (const id of ids) await tx('readwrite', o => o.delete(id)).catch(() => {}); return { ok: false, why: 'Couldn\'t save on this phone. Check there is free space.' }; }
+  if (LU.scalpResult() !== r) { for (const id of ids) await tx('readwrite', o => o.delete(id)).catch(() => {}); return { ok: false, gone: true }; } // left or signed out while saving
+  s.scans.push(...made); X.persist(); LU.dropResult(); return { ok: true };
 }
 
 /* ---------- Camera ---------- */

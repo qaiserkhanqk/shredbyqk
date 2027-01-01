@@ -43,10 +43,10 @@ const FOLDS = [
   { screen: 'food', id: 'suppPage', label: 'Supplements', q: ['#foodSupp', '#suppCheck'] },
   // 27 Dec 2026 (QK: "way too crowded"): one home for every food setting: targets, halal, health details, voice and photo AI, bowls, what the app learned.
   { screen: 'food', id: 'foodSettings', label: 'Food settings', q: ['#foodTargets', '#foodShow', '#foodPrefs', '#foodVoiceEn', '#foodCloudVoice', '#foodCloudAI', '#foodBowls', '#foodMemory'] },
-  { screen: 'brain', label: 'Week, journal and tools', inside: '#mindMental', q: ['#moodCheckGo', '#mindRecent', '#mindPlus', '#mindToolsHost'] },
+  { screen: 'brain', label: 'Week, journal and tools', inside: '#mindMental', q: ['#moodCheckGo', '#mindPlus', '#mindToolsHost'] },
   { screen: 'skin', label: 'More for your skin', q: ['#skSun', '#skRate', '#skPhotos', '#skDoctor'] },
   { screen: 'hair', label: 'More for your hair', q: ['#hrFood', '#hrComb', '#hrPull', '#hrLinks', '#hrDoctor'] },
-  { screen: 'progress', id: 'meCharts', label: 'Strength and charts', before: '#rewardsCard', q: ['#statsEmpty', '#statsWrap'] },
+  { screen: 'progress', id: 'meCharts', label: 'Strength and charts', before: '[data-go="report"]', q: ['#statsEmpty', '#statsWrap'] },
   { screen: 'progress', label: 'Rewards, photos and more', before: '#settingsHead',
     q: ['#rewardsCard', '#photoCard', '#learnCard', '#lifeCard'], each: { rewardsCard: 'Rewards', photoCard: 'Progress photos', learnCard: 'Personal to you', lifeCard: 'Your journey' } }, // 27 Dec 2026: the charts have their own name above
 ];

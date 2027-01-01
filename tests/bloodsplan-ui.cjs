@@ -70,7 +70,7 @@ function reportPdf() {
       // bloods step). Choosing later saves only that choice (longevity.signup = later) and no blood results or plan changes.
       check('sign-up: the bloods step can be put off with "I\'ll do it later", and no results or plan changes are saved', saw.bloods && saw.later && (!s0.longevity?.signup || s0.longevity.signup.choice === 'later') && !Object.keys(s0.bloodPlan?.changes || {}).length, JSON.stringify({ saw, l: s0.longevity || null }));
       // Home asks it as the last of the daily questions; the earlier ones are marked answered here (seeded in localStorage).
-      await h.setS(`S.profile.laterQ = { done: Object.fromEntries(['level', 'activity', 'sleep', 'diet', 'stress', 'posture', 'style', 'sport'].map(i => [i, Date.now()])) }; for (const k of ['quickStart', 'startedAt', 'signedUpAt']) if (S.profile[k]) S.profile[k] -= 864e5;`); // not day one (master brief)
+      await h.setS(`S.profile.laterQ = { done: Object.fromEntries(['level', 'activity', 'twin' /* 31 Dec 2026: the Twin question */, 'sleep', 'diet', 'stress', 'posture', 'style', 'sport'].map(i => [i, Date.now()])) }; for (const k of ['quickStart', 'startedAt', 'signedUpAt']) if (S.profile[k]) S.profile[k] -= 864e5;`); // not day one (master brief)
       await p.goto('https://shred.local/'); await p.waitForTimeout(900);
       check('Home asks "Have recent blood results?" with one button, and "Not now"', /Have recent blood results\?/.test(await h.text('#laterQ')) && /Add my results/.test(await h.text('#laterQ [data-lq=go]')) && await h.vis('#laterQ [data-lq=skip]'), await h.text('#laterQ'));
       await h.tap('#laterQ [data-lq=go]'); await p.waitForTimeout(500);

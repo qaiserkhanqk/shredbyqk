@@ -8,6 +8,7 @@ export const LG_FLAGS = Object.freeze({
   specialist: false, // "DNA and specialist reports" (synthetic demo only: no sensitive persistence)
   recoveryShadow: false, // Recovery Health v1 alongside the legacy weekly recovery (shadow comparison in the report)
   organList: true,   // 27 Dec 2026: saved blood results by organ (js/organ-list-ui.js)
+  organAges: true,   // 31 Dec 2026: ages on the Organs screen (js/organ-ages.js). QK saw the screens and said "Switch it on". Not yet checked by a clinician (docs/clinical-review/organ-ages.md)
   sixMonths: true,   // 27 Dec 2026: the six-month plan (js/lg-six.js). Off, a saved plan can still be deleted
 });
 export const LG_KEY = 'shred_lg_flags_v1';

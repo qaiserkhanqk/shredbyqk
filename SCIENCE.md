@@ -792,3 +792,7 @@ Tested on the synthetic athlete with far-side limbs hidden (±45 px noise, visib
 **Sources added here (researched 2026-12-02, PubMed):**
 - Cardio after lifting: it doesn't blunt muscle growth (Schumann 2022, PMID 34757594); running interferes more than cycling or walking (Wilson 2012). Each extra 30 min of cardio a week brings about −0.5 kg and −0.6 cm of waist (Jayedi 2024, PMID 39724371). Prescribed as an incline walk or bike: 20 min for fat loss, 10 min for muscle.
 - Ashwagandha: liver-injury and thyroid case reports (PMIDs 31991029, 38559552).
+
+## Organ ages (`js/organ-ages.js`, 31 Dec 2026, switched on by QK the same day)
+
+Only the heart has an age. It uses the Framingham 2008 office-based model (doi:10.1161/CIRCULATIONAHA.107.699579) and matches the Framingham study's own calculator file, including its reference person (125 mmHg, BMI 22.5; also printed in doi:10.15585/mmwr.mm7001a1). The same model was not accurate for absolute risk in Emiratis (doi:10.1136/bmjopen-2020-040680). Verdicts for the other organs: `docs/research/organ-ages-2026-12-31.md`. Not clinically reviewed: `docs/clinical-review/organ-ages.md`.

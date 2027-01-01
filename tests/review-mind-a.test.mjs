@@ -51,7 +51,10 @@ for (const [label, id] of Object.entries(want)) {
 const sa = H.countriesFor({ profile: { country: 'Saudi Arabia' } })[0];
 check('no number for Saudi Arabia: neutral local line, no UAE or Pakistan number', sa.lines.length === 0 && /local emergency number/.test(sa.note) && !/998|999|1122/.test(JSON.stringify(sa)));
 const nums = c => H.countriesFor({ profile: { country: c } })[0].lines.map(l => l[1]).join();
-check('known emergency numbers', nums('Canada') === '911' && nums('Australia') === '000' && nums('Germany') === '112' && nums('India') === '112' && nums('Singapore') === '995' && nums('USA') === '988,911');
+check('known emergency numbers', nums('Canada') === '911' && nums('Australia') === '000' && nums('Germany') === '112,110' && nums('Singapore') === '995,999' && nums('USA') === '988,911');
+// 1 Jan 2027, deliberate: 112 for India was never checked and no official page could be read, so it is hidden (js/safety.js).
+{ const c = H.countriesFor({ profile: { country: 'India' } })[0]; check('India: no unchecked number, the neutral line instead', !c.lines.length && /local emergency number/.test(c.note) && !/\d{3}/.test(JSON.stringify(c))); }
+check('every number shown is from a country with a check date', H.COUNTRIES.every(c => !c.unchecked && (!c.lines.length || c.checked === '2027-01-01' || ['uae', 'pakistan', 'uk', 'us'].includes(c.id))));
 check('nothing given: UAE and Pakistan, as before', H.countriesFor({}).map(c => c.id).join() === 'uae,pakistan' && H.countriesFor({ profile: { country: '  ' } }).length === 2);
 check('travel: the chosen country wins over the profile', H.countriesFor({ help: { country: 'other' }, profile: { country: 'UAE' } })[0].id === 'other' && H.countriesFor({ help: { country: 'uk' }, profile: { country: 'Pakistan' } })[0].id === 'uk');
 

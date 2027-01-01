@@ -109,6 +109,7 @@ All thresholds in this section are [J] needs QK sign-off.
 - **recovery.short-sleep.** Sleep < 6 h. Earlier bed. Source: Fullagar et al. 2015.
 - **recovery.soreness.** Soreness ≥ 6 of 7. One set fewer. Source: Hooper 1995.
 - **recovery.load-spike.** Acute:chronic > 1.5. One set fewer. Source: Gabbett 2016. The ratio is debated, so it is used only as a nudge.
+- (2026-12-31) A lighter day from any rule here also reaches the run plan: a hard run is OFFERED as easy (js/run-guard.js `dayLighter`). Before, only the gym session was lighter.
 - **recovery.ill-return-1 / -2.**
   - Day 1 after illness flags clear: lighter and one set fewer.
   - Day 2: lighter.
@@ -173,6 +174,10 @@ All thresholds in this section are [J] needs QK sign-off.
 - **trend.recheck.** A corrective re-check is due.
 - **skin.routine.** The routine is still open today.
 - **skin.persistent.** Breakouts on ≥ 10 of 14 days, or a severe rating. Shows "Worth seeing a dermatologist". Never a diagnosis.
+- **skin.less-sweet.** (2026-12-31, trend group: the low group never sets the plan) Breakouts is a concern she ticked in the Skin routine, and the last 3 logged days had refined grains and sugar 30% above her own middle day (the Skin page's own figure, js/beauty/focus.js `glycaemicHigh`, [J] cut-off).
+  - Food shows one line: "Swap one sweet drink or white-flour item today". No target moves and no training changes.
+  - Source: Smith RN et al. Am J Clin Nutr 2007;86:107-15, one 12-week randomised trial in young men (PMID 17616769). Not proof it will change anyone's skin.
+  - Silent for under-18s, calorie-free mode, pregnancy and after a birth, and diabetes. "Eat enough" and every other food line come first. The coach never sees it.
 - **hair.persistent.** 8+ comb counts, with 6 of the last 12 at 1.5× the first weeks. Shows "Worth seeing a dermatologist early". No medicine advice.
 - **hair.link.**
   - Fires when comb counts are up ≥ 50% in the same weeks as low ferritin, vitamin D or thyroid (TSH), low protein or high stress.

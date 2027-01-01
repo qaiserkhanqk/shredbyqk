@@ -20,6 +20,8 @@ import { formCoverage } from './formscore.js';
 export const KG_PER_LB = 0.45359237;
 export const toUnit = (kg, unit) => (unit === 'lb' ? kg / KG_PER_LB : kg);
 export const fromUnit = (v, unit) => (unit === 'lb' ? v * KG_PER_LB : v);
+/** A body weight: one decimal, never rounded to plate sizes. */
+export const fmtBody = (kg, unit = 'kg') => (kg == null || !(kg >= 0) ? '' : `${Math.round(toUnit(kg, unit) * 10) / 10} ${unit}`);
 export function fmtW(kg, unit = 'kg') {
   if (kg == null || !(kg > 0)) return '';
   const v = toUnit(kg, unit), r = Math.round(v * 4) / 4;
@@ -195,6 +197,9 @@ function plainNext(item, sets, o) {
   const prevT = Number.isFinite(+tgt) && +tgt > 0 ? +tgt : null;
   const rirs = last.filter(s => s.kg >= j.kg * 0.95 && s.rir != null && s.rir !== 2.5).map(s => +s.rir);
   const left = rirs.length ? Math.min(...rirs) : 0, extra = j.worst - (dbl ? R.hi : prevT ?? j.tReps);
+  // QK, 31 Dec 2026: "hold the weight when only one rep was left". The hardest rated set decides ("Hard" = 1, "Max" = 0). The
+  // same weight comes back until it feels good; then it goes up as before. No answer, or "Good", changes nothing.
+  const hardSet = rirs.length > 0 && left <= 1, hardWhy = 'All reps done, with about one rep left. Same weight until it feels easier.';
   const jumpTo = toReps => {
     if (left < 3 && extra < 3) return null;
     const want = Math.max(rirKgEst(j.kg, j.worst, left, toReps), left >= 4 ? Math.max(j.kg * 1.1, j.kg + 2 * step) : 0), cap = j.kg * (o.beginner ? 1.1 : 1.2);
@@ -207,6 +212,7 @@ function plainNext(item, sets, o) {
     nSets = R.sets;
     if (misses >= 2 && j.worst < R.lo) { base = round(j.kg * 0.9); reps = R.lo; action = 'reset'; why = `Missed ${R.lo} reps twice. Back off 10% and build up again.`; }
     else if (j.worst >= R.hi && j.cleanOk && !j.grind && !allSets) { base = j.kg; reps = R.hi; action = 'same'; why = shortWhy; }
+    else if (j.worst >= R.hi && j.cleanOk && !j.grind && hardSet) { base = j.kg; reps = R.hi; action = 'same'; why = hardWhy; }
     else if (j.worst >= R.hi && j.cleanOk && !j.grind) { const jt = jumpTo(R.lo); base = jt ?? round(j.kg + step); reps = R.lo; action = 'add'; why = jt ? jumpWhy(jt) : j.quality === 'measured' ? `Every set hit ${R.hi} clean reps${setsNote}. Time for more weight.` : `Every set hit ${R.hi} reps${setsNote}. Time for more weight.${handNote}`; }
     else {
       // The target never drops below last time's while the weight stays the same: 12, 12 and a hard 9 means "12 on
@@ -221,6 +227,7 @@ function plainNext(item, sets, o) {
     const sw = !sc && mode === 'wave' && !days.some(d => d[0].mode === 'wave');
     if (misses >= 2) { base = round(base * 0.9); action = 'reset'; why = 'Missed the target twice. Back off 10% and build up again.'; }
     else if (j.hit && j.cleanOk && !j.grind && !allSets) { action = 'same'; why = shortWhy; }
+    else if (j.hit && j.cleanOk && !j.grind && hardSet) { action = 'same'; why = hardWhy; }
     else if (j.hit && j.cleanOk && !j.grind) {
       const toReps = sc ? sc.lo : mode === 'linear' ? LINEAR.reps : WAVE.medium.reps, jt = jumpTo(toReps);
       if (jt) { base = base * (jt / j.kg); action = 'add'; why = jumpWhy(round(jt)); }

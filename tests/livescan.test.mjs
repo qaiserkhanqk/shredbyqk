@@ -17,7 +17,7 @@ const W = 240, H = 320, lm = faceLandmarks(W, H);
 
 /* 1. Tones. Eight equal dark spots, each 60% as bright as the skin round them, on every tone. */
 const spotty = skin => faceImage({ w: W, h: H, skin, noise: 1.2, paint: set => { for (const [x, y] of [[80, 165], [84, 176], [92, 182], [88, 190], [150, 165], [156, 176], [148, 182], [152, 190]]) disc(set, x, y, 2.6, skin.map(v => v * 0.6)); } });
-const byTone = MONK.map(t => K.analyseFace(spotty(t), lm, { maps: true })), cheek = r => SC.groupValue(r.zones, 'cheeks', 'spots');
+const byTone = MONK.map(t => K.analyseFace(spotty(t), lm, { maps: true })), cheek = r => { const v = ['cheekL', 'cheekR'].map(z => r.zones[z]?.scores?.spots).filter(Number.isFinite); return v.length ? Math.max(...v) : null; }; // 1 Jan 2027, deliberate change: dark spots and uneven tone are not shown to anyone (js/skinheld.js); the measuring itself is still checked
 const shown = byTone.map(cheek).filter(v => v != null);
 ok('spots: read on at least eight of the ten tones in even light', shown.length >= 8, byTone.map(cheek));
 ok('spots: the same marks read alike on every tone where they are shown', Math.max(...shown) - Math.min(...shown) <= 12, byTone.map(cheek));
@@ -47,7 +47,8 @@ ok('an old saved check without the new light figures still reads as it did', !K.
 const z = o => ({ scores: { redness: 0, spots: 0, shine: 0, texture: 0, ...o }, counts: {} });
 const zones = { forehead: z({ shine: 80 }), nose: z({ shine: 60 }), cheekL: z({ redness: 40 }), cheekR: z({ redness: 55, spots: 30 }), chin: z({ texture: 27 }), underEyeL: z({}), underEyeR: z({}) };
 const areas = SC.workAreas(zones);
-ok('areas: at most three, strongest first, one per sign, where it shows most', areas.map(a => `${a.sign}@${a.group}`).join() === 'shine@forehead,redness@cheeks,spots@cheeks', areas);
+// 1 Jan 2027, deliberate change: dark spots and uneven tone are not shown to anyone (js/skinheld.js), so the third area is texture on the chin.
+ok('areas: at most three, strongest first, one per sign, where it shows most, and never dark spots', areas.map(a => `${a.sign}@${a.group}`).join() === 'shine@forehead,redness@cheeks,texture@chin', areas);
 ok('areas: a plain word, never a number, in the text', areas.every(a => /^(A lot|Some|A little)$/.test(a.word)));
 ok('areas: a sign that was not read is left out', !SC.workAreas({ forehead: { scores: { shine: null } } }).length);
 

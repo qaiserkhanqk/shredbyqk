@@ -2,6 +2,7 @@
 // (forehead, nose, cheeks, chin) with visible shine, pigmentation, redness and small red spots per zone, and a short "use / avoid"
 // list. Pure; the pixel maths is js/skincheck.js, suggestions js/skincare.js. Cosmetic only: these are what the
 // camera sees in one photo, never a diagnosis. Tested by tests/skinzones.test.mjs.
+import { scoreOf, isHeld } from './skinheld.js';
 export const MAP_ZONES = Object.freeze([
   { id: 'forehead', label: 'Forehead', from: ['forehead'] },
   { id: 'nose', label: 'Nose', from: ['nose'] },
@@ -13,10 +14,10 @@ export const COLS = Object.freeze([
   // ids kept for saved data; labels say what a camera sees (QK final brief, 19 Dec 2026: "Oil" → "Visible shine", and
   // red spots are never called breakouts).
   { id: 'oil', label: 'Visible shine', signs: ['shine'] },
-  { id: 'pigment', label: 'Pigmentation', signs: ['spots', 'tone'] },
+  { id: 'pigment', label: 'Pigmentation', signs: ['spots', 'tone'] }, // not shown since 1 Jan 2027 (js/skinheld.js)
   { id: 'redness', label: 'Redness', signs: ['redness'] },
   { id: 'breakouts', label: 'Small red spots', signs: ['breakouts'], counted: true },
-]);
+].filter(c => !c.signs.every(isHeld)));
 /** 0–100 score → a word. Same cut-offs as the skin check bars (25 / 50 / 75). */
 export const word = v => (v == null ? '–' : v >= 75 ? 'High' : v >= 50 ? 'Medium' : v >= 25 ? 'Some' : 'Low');
 
@@ -27,7 +28,7 @@ export function zoneTable(zones = {}) {
     const zs = Z.from.map(id => zones[id]).filter(z => z?.scores);
     const row = {};
     for (const C of COLS) {
-      const v = zs.flatMap(z => C.signs.map(s => z.scores[s])).filter(x => x != null);
+      const v = zs.flatMap(z => C.signs.map(s => scoreOf(z, s))).filter(x => x != null);
       row[C.id] = v.length ? Math.max(...v) : null;
       if (C.counted) { const n = zs.map(z => z.counts?.breakouts).filter(x => x != null); row.breakoutCount = n.length ? n.reduce((a, b) => a + b, 0) : null; }
     }

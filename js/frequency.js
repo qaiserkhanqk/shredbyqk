@@ -217,6 +217,8 @@ export function seasonDays(plan, n) {
   if (n < own.length) { plan.ownDays = own; plan.days = fitWeekdays(own, n); } else { plan.days = own; delete plan.ownDays; }
   return plan;
 }
+/** The weekdays they chose themselves, also while a sport plan trains fewer of them. Changes nothing. */
+export const ownWeek = plan => (plan?.days?.length ? seasonDays({ days: plan.days.slice(), ...(plan.ownDays ? { ownDays: plan.ownDays.slice() } : {}) }, 7).days : []);
 /** Keep the weekdays someone chose and only add or remove days to reach `n` (Monday-first order). */
 export function fitWeekdays(days, n) {
   const order = d => (d + 6) % 7, have = spreadOf([...new Set(days || [])].sort((a, b) => order(a) - order(b)), n, order);

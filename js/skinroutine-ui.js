@@ -46,7 +46,7 @@ const fromScan = () => Object.entries(R.buildRoutine({}, { check: latestCheck() 
 const held = () => heldActives(BP.conditions(X.S));
 function build() {
   const r = rs(), a = answers(), feel = skinLog().feel || {};
-  const make = no => R.buildRoutine(a, { minor: BP.isMinor(X.S), check: latestCheck(), adjust: r.adjust, retinoidStart: r.retinoidStart, irritatedAt: R.lastIrritated(feel), now: Date.now(), held: held(), ...no });
+  const make = no => R.buildRoutine(a, { minor: BP.isMinor(X.S), check: latestCheck(), adjust: r.adjust, retinoidStart: r.retinoidStart, irritatedAt: R.lastIrritated(feel), now: Date.now(), held: held(), done: skinLog().done, ...no });
   const routine = SP.loaded() ? SP.fitRoutine(make, (s, part) => SP.productFor(s, part, r.products) || SP.choiceFor(s)) : make({}); // a treatment nothing suits is left out
   if (routine.nights.retinoid && !r.retinoidStart) { r.retinoidStart = Date.now(); X.persist(); }
   return routine;
@@ -68,7 +68,8 @@ function lineHTML(id = 'srAdjust') {
   const r = rs(), l = r.line, adj = l && r.adjust.find(x => x.id === l.id);
   const parts = [];
   if (offer) parts.push(`<div class="ev-card sr-adjust" id="${id}Offer" data-sroffer="${esc(offer.rule)}" role="status"><p class="small" style="margin:0">${esc(offer.text)}</p><div class="btn-row"><button type="button" class="ghost" data-srofferno>Not now</button><button type="button" class="ghost" data-srofferyes>Try it</button></div><p class="muted small" style="margin:0">From photos only. Your routine changes only if you say so.</p></div>`);
-  if (l && (adj ? !adj.undone : true) && !l.seen && Date.now() - l.at < 14 * DAY) parts.push(`<div class="ev-card sr-adjust" id="${id}" role="status"><p class="small" style="margin:0">${esc(l.text)}</p><div class="btn-row">${adj ? `<button type="button" class="linkbtn" data-srundo="${esc(adj.id)}">Undo</button>` : ''}<button type="button" class="linkbtn" data-srseen>OK</button></div></div>`);
+  if (l && (adj ? !adj.undone : true) && !l.seen && !/showed pigmentation/.test(l.text) && // an old line about a reading that is no longer shown (js/skinheld.js)
+    Date.now() - l.at < 14 * DAY) parts.push(`<div class="ev-card sr-adjust" id="${id}" role="status"><p class="small" style="margin:0">${esc(l.text)}</p><div class="btn-row">${adj ? `<button type="button" class="linkbtn" data-srundo="${esc(adj.id)}">Undo</button>` : ''}<button type="button" class="linkbtn" data-srseen>OK</button></div></div>`);
   for (const x of r.adjust.filter(a => !a.undone && !a.reviewed)) {
     const v = R.review(x, X.S.skinCheck?.checks || []);
     if (v?.text) parts.push(`<div class="ev-card" data-srreview="${esc(x.id)}"><p class="small" style="margin:0">${esc(v.text)}</p>${v.due ? '<button type="button" class="linkbtn" data-go="skincheck">Take a skin photo</button>' : `<div class="btn-row">${v.still ? `<button type="button" class="linkbtn" data-srundo="${esc(x.id)}">Take it out</button>` : ''}<button type="button" class="linkbtn" data-srreviewed="${esc(x.id)}">${v.still ? 'Keep it' : 'OK'}</button></div>`}</div>`);
@@ -201,7 +202,7 @@ function renderPlan() {
     <span class="eyebrow">Evening</span><ol class="sk-list" id="srPm">${r.pm.map(stepHTML).join('')}</ol>
     ${r.nights.retinoid || r.nights.acid ? `<div class="sr-week" id="srWeek" aria-label="Your evenings this week">${r.week.map((w, i) => `<span class="sr-night ${w.active || 'rest'}"><b>${DAYS[i]}</b><span>${w.active === 'retinoid' ? 'Retinoid' : w.active === 'acid' ? 'Acid' : 'Rest'}</span></span>`).join('')}</div>` : ''}
     <p class="muted small" style="margin:0">Add one new product at a time, a week or two apart.</p>
-    ${tintedHTML((answers().concerns || []).includes('pigment') || (rs().adjust || []).some(x => x?.id === 'pigment'))}`;
+    ${tintedHTML((answers().concerns || []).includes('pigment') || (rs().adjust || []).some(x => x?.rule === 'pigment' && !x.undone))}`;
 }
 function renderIngr() {
   const r = build(), w = who();
@@ -212,7 +213,7 @@ function renderIngr() {
 
 /* ---------- Your own products and the clash checker ---------- */
 // The one description of this person that every product fact is read against (the extra answers are from the ingredient checker).
-const who = () => { const a = answers(), pf = X.S.skinCheck?.ingPrefs || {}; return { pregnant: !!a.preg && a.preg !== 'no', rx: a.rx || [], minor: BP.isMinor(X.S), held: held(), sensitive: a.sensitive === 'yes', type: a.type, breakoutProne: (a.concerns || []).includes('breakouts'), itchy: !!pf.itchy, darkMarks: !!pf.darkMarks, halal: pf.halal === true, concerns: new Set(Object.keys(R.buildRoutine(a, { check: latestCheck() }).concerns)), careful: declared() }; };
+const who = () => { const a = answers(), pf = X.S.skinCheck?.ingPrefs || {}; return { pregnant: !!a.preg && a.preg !== 'no', rx: a.rx || [], minor: BP.isMinor(X.S), held: held(), sensitive: a.sensitive === 'yes', type: a.type, breakoutProne: (a.concerns || []).includes('breakouts'), itchy: !!pf.itchy, darkMarks: !!pf.darkMarks, halal: pf.halal === true, concerns: R.concernSet(a, { check: latestCheck(), adjust: rs().adjust }), careful: declared() }; };
 // Any declared condition, medicine or food she avoids, which may be an allergy (food likes and "doctor has cleared" are not one): a list nobody checked against the pack is not offered.
 const declared = () => [...BP.conditions(X.S)].some(f => !['exerciseCleared', 'none', 'halal', 'vegan', 'vegetarian'].includes(f)) || rulesOf(X.S).avoid.length > 0;
 const skipped = day => (rs().skip?.day === day ? rs().skip.steps : []);

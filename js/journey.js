@@ -6,6 +6,7 @@
 //   7. Your plan: training, food (calories, protein) and mind, the days, and an email to save it. Start.
 // Everyone gets training, food and mind; the focus only decides what comes first.
 // Pure logic, no DOM: tested by tests/journey.test.mjs.
+import { saysUnwell } from './unwell-words.js';
 
 /* ---------- Daily activity: step bands ---------- */
 // Bands follow the pedometer categories of Tudor-Locke & Bassett (Sports Med 2004;34:1-8) and Tudor-Locke et al.
@@ -109,7 +110,7 @@ const ASKS_WAY = /\b(where|how (do|can) i|take me|go to|open|show me|find|i want
  * @returns {null | {go: string, label: string, reply: string}}
  */
 export function navIntent(text, { cycleOn = false, lang = 'en' } = {}) {
-  const t = String(text || '').trim(); if (!t || t.length > 160) return null;
+  const t = String(text || '').trim(); if (!t || t.length > 160 || (saysUnwell(t) && t.split(/\s+/).length > 3)) return null; // "I'm sick, can I train today" got "Start workout" (31 Dec 2026)
   const say = r => (lang !== 'en' && OPEN_IT[lang] ? { ...r, reply: OPEN_IT[lang](r.label) } : r);
   if (ASKS_WAY_NL.test(t) || t.split(/\s+/).length <= 2) {
     for (const [go, re] of PLACES_NL) if (re.test(t)) { const p = PLACES.find(x => x[0] === go); return say({ go, label: p[1], reply: p[3] }); }

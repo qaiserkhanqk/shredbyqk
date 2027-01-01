@@ -205,6 +205,7 @@ function draw() {
       <details class="lg-add-fold" id="bdWhat"><summary>What should I bring?</summary>
         ${whatHTML()}</details>
     </div>
+    ${latest.length ? part('bdSincePage', 'What changed', sinceLine(S), sinceHTML(S) + trendsHTML(S)) : ''}
     <div class="card stack" id="bdAdd" ${uploading || adding ? '' : 'hidden'}>
       <b id="bdAddTitle">Add report</b>
       ${IU.sourcesHTML()}
@@ -223,7 +224,6 @@ function draw() {
         <button type="button" class="cta" data-lgbadd>Save result</button></div></details>
     </div>
     ${part('bdPlanPage', 'Your plan', planLine(S), `<div id="bpBloods">${bloodsHTML()}</div><div id="cnBloods">${connectionsHTML()}</div>${planHistoryHTML(S)}`)}
-    ${latest.length ? part('bdSincePage', 'What changed', sinceLine(S), sinceHTML(S) + trendsHTML(S)) : ''}
     <div id="bdHormones">${hormonesHTML()}</div>
     ${familyHTML(S)}
     <details class="card bd-all" id="bdAll"${openHist ? ' open' : ''}><summary><b>All results and markers</b></summary>

@@ -334,7 +334,7 @@ export function makeChat({ env = () => undefined, fetch = (...a) => globalThis.f
       if (usedModel && reply && !accessDecision(profileNow, 'chat', { now }).ok) { reply = null; reason = 'Withdrew AI replies while this was being written: QK replies himself'; } // the model's words are dropped, not posted
       if (reason) {
         await db.flag(go.pending.map(m => m.id), reason);
-        let body = handoverBody(text, reason, coachName, { country: profile.help?.country || profile.country });
+        let body = reason === pre.reason && pre.reply ? pre.reply : handoverBody(text, reason, coachName, { country: profile.help?.country || profile.country }); // the phone's own full reply when there is one: this kept only the short line (31 Dec 2026)
         // A language we have no fixed words for (Pashto, Hindi, Punjabi…): the model translates; English if it can't.
         if (langOf(text) === 'other' && !noAI && !noConsent && !/^No longer allowed/.test(reason) && accessDecision(await db.profile(clientId), 'chat-translate', { now }).ok && (ai || route('chat-translate').ok) && (await take('translate')).ok) {
           const t = await within((ai || think)(translatePrompt(body, text), { task: 'chat-translate', format: 'translation', feature: 'chat-translate' }), CHAT_DEADLINE).catch(() => null);

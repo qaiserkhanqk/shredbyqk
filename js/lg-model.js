@@ -9,8 +9,10 @@ import { sleepRecent } from './daily-inputs.js';
 import { withDerived } from './bio-ask.js'; // 23 Dec 2026: lymphocyte % from the counts, hs-CRP standing in for CRP
 import { keyOf, bioAgeHold } from './bloods-context.js'; // 23 Dec 2026: a sample taken when unwell or after hard training gives no estimate
 import { gripCompare, gripChange } from './grip-norms.js';
-import { healthFlagsOf } from './health-profile.js';
-import { lifeStage } from './lifestage.js';
+import { healthFlagsOf, conditionsOf } from './health-profile.js';
+import { lifeStage, birthNow } from './lifestage.js';
+import { ageNow } from './aigate.js';
+import { bloodsMinor } from './bloods-age.js';
 import { setUrgent, clearUrgent, urgentOpen } from './exercise-safety.js';
 import { currentFit, currentMetab, bpHistory } from './lg-history.js'; // 26 Dec 2026: one dated history per assessment
 
@@ -124,6 +126,20 @@ export function metTreat(S, saved = {}) {
   const f = healthFlagsOf(S), none = f.size === 0 && (S?.profile?.healthConfirmedNone === true || S?.food?.supp?.confirmedNone === true), t = {};
   for (const k of ['tg', 'hdl', 'bp', 'glucose']) t[k] = typeof saved?.[k] === 'boolean' ? saved[k] : k === 'bp' && f.has('bpMeds') ? true : k === 'glucose' && (f.has('insulin') || f.has('sulfonylurea')) ? true : none ? false : undefined;
   return t;
+}
+/** The newest weigh-in or scan weight (kg), for someone whose profile holds no weight: never ask for what is saved. */
+const lastWeighIn = (S, now) => [...(S?.food?.weights || []), ...(S?.scans || []).map(s => ({ at: s?.at, kg: s?.weight }))].filter(w => w && +w.kg > 0 && +w.at <= now).sort((a, b) => b.at - a.at)[0]?.kg;
+/** What heart age needs (js/organ-ages.js), from what is already saved. An answer never given stays undefined. Writes nothing. */
+export function heartInputs(S, { now = Date.now(), tz = 'Asia/Karachi' } = {}) {
+  const p = S?.profile || {}, f = conditionsOf(S), said = healthFlagsOf(S).size > 0 || p.healthConfirmedNone === true || S?.food?.supp?.confirmedNone === true;
+  const mm = currentMetab(S, { now, tz }) || {}, bp = bpSafetyOf(S, { now, tz }), num = x => (+x > 0 ? +x : null), smokes = S?.lg?.smokes?.v;
+  const open = urgentOpen(S), blood = open.includes('bloods') || safetyAlerts(S?.longevity?.bloods || [], p.sex, resultContext(S), now).some(a => a.kind === 'urgent');
+  return { sex: p.sex, age: ageNow(p, now), today: L.localDate(now, tz), sys: mm.bp?.sys ?? null, bpDate: mm.bp?.date || null, treated: metTreat(S, mm.treat).bp,
+    heightCm: num(p.heightCm), weightKg: num(p.weightKg) || num(lastWeighIn(S, now)), smoker: typeof smokes === 'boolean' ? smokes : undefined, diabetes: f.has('diabetes') ? true : said ? false : undefined,
+    heartDisease: f.has('cardiac') || (f.has('heart') && !f.has('bp')), // the older tick means heart OR blood pressure: read as a heart condition unless blood pressure was named
+    pregnant: pregnantNow(S), postpartum: birthNow(S), minor: bloodsMinor(p, now), acuteIllness: S?.lg?.acuteIllness === true,
+    // Chest discomfort or fainting with exercise holds it too: a calm word about the heart must never sit beside that.
+    urgent: bp.hold || open.includes('bp') ? 'bp' : S?.lg?.urgentSymptom || S?.lg?.exertionalSymptom ? 'symptom' : blood ? 'blood' : open.length ? 'symptom' : false };
 }
 const within30 = (a, b) => a && b && Math.abs(Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) <= 30 * 864e5;
 

@@ -42,6 +42,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   // Pain goes to the existing pain flow.
   await p.click('#tcChange'); await p.waitForTimeout(200); await p.click('#rsheetBody [data-chg="pick:unwell"]'); await p.waitForTimeout(200);
   check('feeling unwell or pain → "Tell the app what hurts", never a harder session', await vis('#rsheetBody [data-chg="route:pain"]') && /doctor or physio/.test(await p.innerText('#rsheetBody')));
+  // 31 Dec 2026: "I'm ill today" sits beside it (before, only pain could be said here).
+  check('unwell: "I\'m ill today" is offered beside it', (await p.innerText('#rsheetBody [data-chg=ill]').catch(() => '')) === "I'm ill today");
   await p.click('#rsheetBody [data-chg="route:pain"]'); await p.waitForTimeout(400);
   check('…opens Rehab', await vis('#rehab'));
   // Going forward: a before and after on Training, nothing changed until Accept.

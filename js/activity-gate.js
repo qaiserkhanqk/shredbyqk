@@ -61,13 +61,21 @@ export const GATE_TEXT = Object.freeze({
   rehab: 'You have a rehab plan running, so the app sets no step challenge on top of it. Follow your rehab plan.',
 });
 
+// The same lines for a question asked in Roman Urdu (31 Dec 2026). The two rehab lines stay in English until the physio has read them.
+const GATE_ROMAN = Object.freeze({
+  doctor: 'Training se pehle doctor ko dikhayein. Jab tak aap record na karein ke doctor ne ijazat de di hai, training aur step challenges band hain; jo aap kar chuke hain woh gina jata hai.',
+  warning: 'Aap ne khatre ki ek alamat batayi hai. Hamara mashwara: exercise se pehle is ka muaina karwayein. Jab tak physio ya doctor na dekh lein, training aur step challenges band hain; jo aap kar chuke hain woh gina jata hai.',
+  ill: 'Aap ne aaj ko bimari ka din mark kiya hai. Aaj app koi training ya step challenge nahi deti; jo aap kar chuke hain woh gina jata hai.',
+  hold: 'Aaj safety ke liye rest day hai. Aaj app koi training ya step challenge nahi deti; jo aap kar chuke hain woh gina jata hai.',
+});
+
 /** 28 Dec 2026: the hold that withholds even a workout the member asks for, or null. A chosen rest, a pause, a finish and
  *  "recover" are not one: those people may train if they want to. strict: no walk or other activity named either.
  *  No answer from the gate is not permission. */
 export function safetyHold(gate) {
   if (!gate) return { reason: 'unchecked', strict: true, text: 'Today\'s safety check could not be read, so training is not offered yet.' };
   const r = (gate?.reasons || []).find(x => ['doctor', 'safety-stop', 'medical', 'warning', 'ill', 'hold'].includes(x));
-  return r ? { reason: r, strict: r !== 'hold', text: GATE_TEXT[r] } : null;
+  return r ? { reason: r, strict: r !== 'hold', text: GATE_TEXT[r], ...(GATE_ROMAN[r] ? { roman: GATE_ROMAN[r] } : {}) } : null;
 }
 
 /** A rest the member chose for the day and did not undo. 19 Dec 2026 (journey brief §1, check 02): read from the one

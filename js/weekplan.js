@@ -22,7 +22,7 @@
 // within 8% calories and 15% protein (js/foodmemory.js SWAP_TOL).
 import { eatenEntries } from './fooddays.js'; // the one list of food eaten (26 Dec 2026, audit J11)
 import * as N from './nutrition.js';
-import { FOODS, DEFAULT_ANSWERS, makePlan, solve, planError, perUnit, allowed, rulesOf, refuseFrom, retotal, recipeAllowed, recipeItem, isRecipeItem, splitFor, familyOf } from './dietplan.js';
+import { FOODS, DEFAULT_ANSWERS, makePlan, solve, planError, perUnit, allowed, rulesOf, refuseFrom, retotal, recipeAllowed, recipeItem, isRecipeItem, splitFor, familyOf, dietRule } from './dietplan.js';
 import { targetOn } from './food-target.js';
 import { dayKey, groceryFromGrams, groceryText } from './foodplus.js';
 import { applyToAnswers, applyToRules, guardsOf } from './nutrition-conditions.js';
@@ -123,6 +123,59 @@ export function rankPool(pool = [], { start, seed = 0, budget = 'normal', maxPre
 const dayTotal = plan => plan.meals.reduce((d, m) => { const o = m.options[0]; if (o) for (const k of KEYS) d[k] += o.total[k]; else if (m.out) for (const k of KEYS) d[k] += m.target[k]; return d; }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
 const fitOf = (day, T) => (day.kcal < T.kcal * 0.9 ? 'short-kcal' : day.protein < T.protein * 0.85 ? 'short-protein' : day.kcal > T.kcal * 1.1 ? 'over' : 'ok');
 const loggedMeals = (S, key) => new Set(eatenEntries(S.food?.log, Infinity).filter(e => dayKey(e.at) === key).map(e => e.meal));
+const SHORT_GIVE = 0.04; // [J] share of the protein target a day that cannot reach it anyway may give up for a different meal
+/** The same dish leaning to protein: a little more soya, tofu or daal, a little less rice, and the salad instead of the
+ *  sabzi where that leaves room (the builder offers either as the side). Amounts stay on each food's real steps and limits,
+ *  and the meal within 15% of its calories, the builder's own limit for a swap. The dish as it was when that gains nothing. */
+function leaner(o, target, A) {
+  if (o.items.some(isRecipeItem)) return o;
+  const aim = { ...target, protein: target.protein * 1.25 }, bare = ({ id, amount, name }) => ({ id, amount, name }), base = o.items.map(bare); // [J]
+  const salad = o.items[0].id !== 'sabzi' && o.items.some(i => i.id === 'sabzi') && allowed(FOODS.salad, A) ? base.map(i => (i.id === 'sabzi' ? { id: 'salad', amount: 1, name: FOODS.salad.name } : i)) : null;
+  let best = o;
+  for (const items of [base, salad]) {
+    if (!items) continue;
+    const xs = items.map(i => ({ id: i.id, amount: i.amount, boost: /^Extra: /.test(i.name || '') })); solve(xs, aim);
+    const x = retotal({ meals: [{ options: [{ ...o, items: items.map((i, n) => ({ ...i, amount: xs[n].amount })) }] }] }).meals[0].options[0];
+    if (x.total.protein >= o.total.protein && Math.abs(x.total.kcal / target.kcal - 1) <= 0.15 && planError(x.total, aim) < planError(best.total, aim) - 1e-9) best = { ...x, error: planError(x.total, target) };
+  }
+  return best;
+}
+/**
+ * A meat-free week, each date chosen as a whole: a lunch-and-dinner pair not had yet, then the meals had least and not
+ * the day before, then the closest to the day's calories and protein, then the builder's own order. Choosing the day's
+ * meals together lets a stronger breakfast or snack make room for a lighter main. Never the same food at lunch and
+ * dinner, never a meal the member's conditions or blood results put further back. The day stays on target; a day the
+ * builder could not bring to its protein never loses more than SHORT_GIVE. Shared, locked, eaten and out meals stay as they
+ * are and count as had. [J]
+ */
+function varyDays(ds, worse, A) {
+  const had = {}, pairs = {}, bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
+  let yday = {};
+  for (const d of ds) {
+    if (d.status !== 'ok') { yday = {}; continue; }
+    const T = d.target, ms = d.plan.meals.filter(m => m.options[0]), start = dayTotal(d.plan), before = fitOf(start, T), tight = start.protein < T.protein * 0.95; // [J] little protein to spare
+    const rest = Object.fromEntries(KEYS.map(k => [k, start[k] - ms.reduce((t, m) => t + m.options[0].total[k], 0)])); // a meal out counts its budget
+    const all = ms.map(m => (tight && !m.held && !m.from && !m.out ? m.options.map(x => leaner(x, m.target, A)) : m.options));
+    const main = ms.map(m => MAINS.test(m.name)), slot = i => (main[i] ? 'main' : ms[i].name);
+    const choices = ms.map((m, i) => (m.held || m.from || m.out ? [all[i][0]] : all[i].filter(x => !worse(x, all[i][0]))));
+    const pairOf = pick => pick.filter((x, i) => main[i]).map(x => x.title).sort().join('|');
+    let best = null;
+    const score = pick => {
+      const mains = pick.filter((x, i) => main[i]); if (mains.length > 1 && familyOf(mains[0]) === familyOf(mains[1])) return;
+      const day = Object.fromEntries(KEYS.map(k => [k, rest[k] + pick.reduce((t, x) => t + x.total[k], 0)])), fit = fitOf(day, T);
+      if (fit !== 'ok' && !(fit === before && day.protein >= start.protein - SHORT_GIVE * T.protein && Math.abs(day.kcal - T.kcal) <= Math.max(Math.abs(start.kcal - T.kcal), 0.1 * T.kcal))) return; // a short day never drifts further on calories (review, 31 Dec 2026)
+      let cost = 100 * (pairs[pairOf(pick)] || 0) + (fit === 'ok' ? 0 : 50) + 400 * Math.abs(day.kcal / T.kcal - 1) + 100 * Math.max(0, 1 - day.protein / T.protein);
+      pick.forEach((x, i) => { cost += (main[i] ? 10 : 5) * (had[slot(i)]?.[x.title] || 0) + (yday[ms[i].name] === x.title ? 40 : 0) + all[i].indexOf(x); });
+      if (!best || cost < best.cost - 1e-9) best = { cost, pick: [...pick] };
+    };
+    const walk = (i, pick) => { if (i === ms.length) return score(pick); for (const x of choices[i]) { pick[i] = x; walk(i + 1, pick); } };
+    walk(0, []);
+    const pick = best ? best.pick : ms.map(m => m.options[0]); // nothing passed: the day as the builder made it
+    ms.forEach((m, i) => { if (!m.held && !m.out) m.options = [pick[i], ...all[i].filter(x => x !== pick[i] && x.title !== pick[i].title)].slice(0, m.from ? 4 : 3); });
+    yday = Object.fromEntries(ms.map((m, i) => [m.name, pick[i].title]));
+    pick.forEach((x, i) => bump((had[slot(i)] ||= {}), x.title)); bump(pairs, pairOf(pick));
+  }
+}
 const defaultBase = (answers, T, seed) => makePlan(answers, T, seed);
 
 /**
@@ -143,13 +196,16 @@ export function planWeek(S = {}, o = {}) {
   const ranked = rankPool(o.pool || [], { start, seed, budget: c.answers.budget, maxPrep: o.maxPrep }), queue = [...ranked];
   const noKitchen = new Set([...(o.noKitchen || []), ...keys.filter(k => (f.dayTags?.[k] || []).includes('travel'))]);
   const days = {}, notes = [], used = new Map(); // used: sid → times placed
+  // Meat-free weeks (31 Dec 2026): the day builder shows three mains and leads with the same best protein every day, so a
+  // vegetarian or vegan week had 2 or 3 different days. It is asked for every main that fits; step 4b picks from them.
+  const meatFree = dietRule(c.answers.diet).includes('meat');
   const keep = o.keep?.days || {};
 
   keys.forEach((key, i) => {
     const T = targetOn(S, key, now);
     if (!T || T.proteinHeld) { days[key] = { key, status: T ? 'held' : 'setup', plan: null, target: null, fit: null, locked: {} }; return; }
     const ev = (f.events || []).find(e => e.day === key && e.meal) || null;
-    const split = splitFor(c.answers.meals), a = ev ? { ...c.answers, shape: dayShape(split, ev, T) } : c.answers;
+    const split = splitFor(c.answers.meals), a = { ...c.answers, ...(ev ? { shape: dayShape(split, ev, T) } : {}), ...(meatFree ? { wide: true } : {}) };
     // Every option is totalled again from the items it lists (js/dietplan.js retotal), so the preview, the approved
     // week, a reload, the diary entry from "Ate it" and the shopping list all rest on the same items.
     const made = base(structuredClone(a), T, seed + i, key), plan = made ? retotal(made) : null;
@@ -212,8 +268,10 @@ export function planWeek(S = {}, o = {}) {
   // 4b. Variety (user test, 30 Dec 2026: a vegan week had the same breakfast, lunch and snack every day). The builder leads with
   // the same best fit each day, so a meal served the day before gives way to one of its own other options: the one used least
   // this week that keeps the day on target, and never one the member's conditions or blood results put further back. [J]
+  // Meat-free diets have their own step (varyDays): fewer dishes reach the protein, so the day is chosen as a whole.
   const g = guardsOf(S, o.cond || {}), bias = foodBias(S), count = {}, worse = (x, y) => { const late = z => (z.items || []).some(i => g.later.includes(i.id)); return (late(x) && !late(y)) || optionScore(x, bias) < optionScore(y, bias); };
-  keys.forEach((key, i) => { const d = days[key]; if (d.status !== 'ok') return;
+  if (meatFree) varyDays(keys.map(k => days[k]), worse, c.answers);
+  else keys.forEach((key, i) => { const d = days[key]; if (d.status !== 'ok') return;
     for (const m of d.plan.meals) { const lead = m.options[0]; if (!lead) continue; const used = (count[m.name] ||= {}), n = x => used[x.title] || 0, yday = days[keys[i - 1]]?.plan?.meals?.find(x => x.name === m.name)?.options?.[0]?.title;
       if (!m.held && !m.from && !m.out && m.options.length > 1 && lead.title === yday) {
         const fit = fitOf(dayTotal(d.plan), d.target);

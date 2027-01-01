@@ -13,6 +13,7 @@
 // this file does not read membership at all (paired tests: tests/talk-paired.test.mjs).
 import { isCrisis, isDistress, CHEST, undenied, canon, plain, crisisNorm } from './muhammad-safety.js';
 import { redFlag } from './knowledge.js';
+import { bodyAlarm } from './alarm-words.js';
 import { chatRoute as maternalRoute, careRoute } from './maternal-urgent.js';
 import { crisisLine, ambulanceLine } from './safety.js';
 import { painIn, isMajor } from './care.js';
@@ -46,7 +47,14 @@ export const isOverwhelmed = text => {
 export const bodySign = text => { const u = undenied(plain(text)), c = canon(u); return CHEST.test(u) || CHEST.test(c) || redFlag(u); };
 
 /** The safety route for what the client typed, strongest first, or null. stage: 'pregnant' | 'postpartum' | null, from the app. */
-export function safetyCheck(text, { stage = null } = {}) {
+export function safetyCheck(text, o = {}) {
+  const r = check0(text, o), t = String(text || '');
+  if (!bodyAlarm(undenied(plain(t))) || ['crisis', 'maternal', 'urgent-body'].includes(r?.kind)) return r;
+  // An emergency in everyday words (js/alarm-words.js, 31 Dec 2026). Kind words for a loss or distress stay first; the ambulance line is added.
+  if (!r || r.kind === 'pain') return isDistress(t) ? { kind: 'overwhelmed', alarm: true } : { kind: 'urgent-body' };
+  return { ...r, alarm: true };
+}
+function check0(text, { stage = null } = {}) {
   const t = String(text || '');
   if (!t.trim()) return null;
   if (isCrisis(t)) return { kind: 'crisis' };
@@ -68,9 +76,14 @@ const areaWords = a => a.map(x => AREA[x] || x).join(' and ');
 // three at once. Now it gives the most useful question not yet asked (`asked` = how many were shown in this thread),
 // in this order, and none once all three were asked.
 export const DECIDE_QUESTIONS = Object.freeze(['What are the choices you are weighing?', 'What matters most to you here?', 'Which one would you feel better about in a week?']);
-export function respond(mode, text = '', { lang = 'en', asked = 0, stage = null } = {}) {
+export function respond(mode, text = '', o = {}) {
+  const out = respond0(mode, text, o);
+  if (out.alarm) { out.lines.push(`Please get help for this now as well. Call an ambulance: ${ambulanceLine(o.lang || 'en')}. Don't train today.`); if (!out.offers.includes('help')) out.offers.unshift('help'); }
+  return out;
+}
+function respond0(mode, text = '', { lang = 'en', asked = 0, stage = null } = {}) {
   const m = MODES.some(x => x.id === mode) ? mode : 'listen', t = String(text || '').trim(), safety = safetyCheck(t, { stage });
-  const out = { mode: m, safety: safety?.kind || null, lines: [], questions: [], suggestions: [], offers: [], handoff: null, automated: AUTOMATED };
+  const out = { mode: m, safety: safety?.kind || null, lines: [], questions: [], suggestions: [], offers: [], handoff: null, automated: AUTOMATED, ...(safety?.alarm && { alarm: true }) };
   if (safety?.kind === 'crisis') {
     out.lines = ['I\'m really glad you told me. Your safety comes first.', `Please call now: ${crisisLine(lang)}. Or open Help now for the numbers where you are.`, 'Nobody has been told. These words are not saved or sent.'];
     out.offers = ['help', 'person']; return out;

@@ -72,9 +72,16 @@ export function waistLog(S = {}) {
   ];
   return out.filter(x => okWaist(x.cm) && Number.isFinite(x.at) && x.at > 0).sort((a, b) => a.at - b.at);
 }
+/** How many of the member's own calendar days ago a reading was: 0 today, -1 tomorrow. A tape reading carries a day, not an
+ *  hour (it is stored as noon), so "is it in the future?" is asked by day. 31 Dec 2026: "now + 24 hours" let tomorrow in
+ *  from noon onwards. */
+export function daysAgo(at, now = Date.now()) {
+  const a = new Date(at), b = new Date(now);
+  return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / DAY);
+}
 /** The newest waist: { cm, at, from, fresh } or null. */
 export function newestWaist(S = {}, now = Date.now()) {
-  const w = waistLog(S).filter(x => x.at <= now + DAY).pop();
+  const w = waistLog(S).filter(x => daysAgo(x.at, now) >= 0).pop();
   return w ? { ...w, fresh: now - w.at <= FRESH_DAYS * DAY } : null;
 }
 /**

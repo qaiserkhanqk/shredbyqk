@@ -14,14 +14,14 @@ const SMOOTH_KEYS = ['knee', 'hip', 'elbow', 'torsoLean', 'heelLift', 'shY', 'hi
  * frames: [{ t, px }] or [{ t, ar }] (ARKit frames, converted with toLandmarks at w × h).
  * Returns { reps: [{ t, faults: [ids], unsure, live }], events (all, with t), engine, locked }.
  */
-export function runSet(frames, ex, { w = 720, h = 1280, lock = true, P = null, onFrame = null, collect = false, model = true } = {}) {
+export function runSet(frames, ex, { w = 720, h = 1280, lock = true, P = null, onFrame = null, collect = false, model = true, film = false } = {}) {
   const smooth = new OneEuro();
   let engine = null, lost = 0, locked = !lock || !standingFor(ex), lockN = 0, bodyRef = null;
   const reps = [], events = [];
   for (const f of frames) {
     const t = f.t, px = f.px || toLandmarks(f.ar, w, h);
     const view = viewOf(px);
-    if (!engine) engine = new RepEngine(ex, ex.view === 'either' ? view : ex.view, P, { autoView: true, collect, model });
+    if (!engine) engine = new RepEngine(ex, ex.view === 'either' ? view : ex.view, P, { autoView: true, collect, model, film });
     const raw = ex.metrics(px, engine.view, engine.lockedSide?.()), m = { ...raw };
     for (const k of SMOOTH_KEYS) if (raw[k] != null) m[k] = smooth.push(k, raw[k], t);
     m.unsure = jointVisibility(px, ex.primary, engine.view) < VIS_MIN;

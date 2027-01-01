@@ -118,6 +118,20 @@ export function fitnessAge(input) {
   return { vo2: Math.round(vo2 * 10) / 10, met: Math.round(vo2 / 3.5 * 10) / 10, fitnessAge: fa, diff: fa - Math.round(input.age), pct: Math.round(vo2 / refVo2(input.age, input.sex) * 100) };
 }
 
+// WHO waist cut-offs for raised risk: 94 cm men, 80 cm women.
+export const WAIST_LINE = Object.freeze({ male: 94, female: 80 }), PULSE_LINE = 60;
+/** 31 Dec 2026: the member's weakest part, for the one next step: 'activity', 'waist', 'rhr' or null. Each part's distance
+ *  from its line (the same lines levers() uses) goes through the study's own equation, so the three can be compared. No years.
+ *  'recheck': a resting pulse of 100 or more, the line js/longevity.js already uses; it is measured again before anything else.
+ *  [J] choosing the largest shortfall is our judgement. noWaist: the waist is never named to this member. */
+export const PULSE_RECHECK = 100;
+export function weakestPart({ sex, waistCm, rhr, active } = {}, { noWaist = false } = {}) {
+  const e = EQ[sex]; if (!e) return null;
+  if (rhr >= PULSE_RECHECK) return 'recheck';
+  const short = [['activity', active ? 0 : e.pa], ['waist', noWaist ? 0 : (waistCm - WAIST_LINE[sex]) * e.waist], ['rhr', (rhr - PULSE_LINE) * e.rhr]].filter(([, v]) => v > 0);
+  return short.sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+
 /** What would make you younger: the changes in your control, each with the years it's worth. Biggest first. */
 export function levers(input) {
   const base = fitnessAge(input); if (!base) return [];
@@ -128,9 +142,8 @@ export function levers(input) {
     if (years >= 1) out.push({ id, text, years });
   };
   if (!input.active) gain('active', 'Train or move briskly 150 minutes a week (3 sessions of 50 minutes counts)', { active: true });
-  // WHO waist cut-offs for raised risk: 94 cm men, 80 cm women.
-  if (input.waistCm > (male ? 94 : 80)) gain('waist', 'Bring your waist down 5 cm', { waistCm: input.waistCm - 5 });
-  if (input.rhr > 60) gain('rhr', 'Lower your resting heart rate by 5 beats (regular cardio often does this over months)', { rhr: input.rhr - 5 });
+  if (input.waistCm > (male ? WAIST_LINE.male : WAIST_LINE.female)) gain('waist', 'Bring your waist down 5 cm', { waistCm: input.waistCm - 5 });
+  if (input.rhr > PULSE_LINE) gain('rhr', 'Lower your resting heart rate by 5 beats (regular cardio often does this over months)', { rhr: input.rhr - 5 });
   return out.sort((a, b) => b.years - a.years);
 }
 

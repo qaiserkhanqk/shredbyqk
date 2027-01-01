@@ -135,7 +135,8 @@ const cloud = { uid: ME, signedIn: true, session: { access_token: 'synthetic-tok
   sendChat: (body, coachId) => { sentToCoach.push({ body, coachId }); return hold ? hold.p : Promise.resolve(); }, updateMe: patch => { told.push(patch); return Promise.resolve(); } };
 CHAT.initChat({ cloud, S, persist: () => { persisted++; }, toast: t => toasts.push(t) });
 CFG.CHAT.endpoint = CHAT_URL;
-const QUESTION = 'what is a good warm up before squats';
+// 1 Jan 2027, on purpose: Muhammad now has a written answer for "warm up before squats", so that question never reaches the AI.
+const QUESTION = 'which songs suit a slow evening session';
 const say = () => { document.querySelector('#chatText').value = QUESTION; document.querySelector('#chatForm').onsubmit({ preventDefault() {} }); };
 respond = () => ({ status: 200, json: {} });
 { hold = gate(); const b = net.length, c = sentToCoach.length;

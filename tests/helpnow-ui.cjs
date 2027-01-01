@@ -13,7 +13,7 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
   const b = await launch(), errs = [];
   const serve = r => { let p = new URL(r.request().url()).pathname; if (p === '/') p = '/index.html'; const f = path.join(ROOT, p);
     if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' } }); };
-  const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c.route('https://shred.local/**', serve);
+  const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, timezoneId: 'Asia/Dubai' }); await c.route('https://shred.local/**', serve);
   await c.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.fulfill({ status: 200, body: '', headers: { 'content-type': 'text/css' } }));
   const p = await c.newPage(); p.on('pageerror', e => errs.push('app: ' + e.message)); p.on('dialog', d => d.accept());
   try {
@@ -34,7 +34,8 @@ const check = (name, ok, detail = '') => { count++; if (!ok) fails++; console.lo
     const tels = await p.$$eval('#helpRoot a.help-call', a => a.map(x => x.getAttribute('href')));
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-help.png', fullPage: true });
     check('"Help now" is one tap from Mind', on);
-    check('UAE and Pakistan numbers as call links', ['tel:998', 'tel:999', 'tel:1122', 'tel:15'].every(x => tels.includes(x)), tels.join());
+    // 1 Jan 2027, deliberate: signed up and now in Dubai shows the UAE only. Both together: tests/chat-emergency-ui.cjs.
+    check('in Dubai: the UAE numbers as call links', tels.join() === 'tel:998,tel:999', tels.join());
     const ht = await p.evaluate(() => document.getElementById('helpRoot').textContent);
     check('says nobody is watching and the coach is not told unless chosen', /does not read your notes or check-ins for emergencies/.test(ht) && /coach is not told anything unless you choose/.test(ht));
     check('a draft to someone trusted, never sent by the app', /Nothing is sent unless you send it/.test(ht) && /^sms:/.test(await p.getAttribute('#helpSms', 'href')));

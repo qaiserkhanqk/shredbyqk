@@ -78,7 +78,7 @@ const statuses = p => p.$$eval('#healthBody .hrow[data-htype]', rows => Object.f
     check('resting HR well above normal, no check-in yet: Today says go lighter', /lighter/i.test(eyebrow), eyebrow);
     await p.click('[data-feel=great]'); await p.waitForTimeout(800);
     const reasons = await p.textContent('#readyReasons'), title = await p.textContent('#readyTitle');
-    check('after "Great": still lighter, never a recovery day, with the reason in plain words', /lighter/i.test(title) && !/Recovery day/.test(title) && /Resting heart rate is 10 bpm above your usual/.test(reasons), `${title} | ${reasons}`);
+    check('after "Great": still lighter, never a recovery day, with the reason in plain words', /lighter/i.test(title) && !/Recovery day|Rest day/.test(title) && /Resting heart rate is 10 bpm above your usual/.test(reasons), `${title} | ${reasons}`);
     const stored = await p.evaluate(() => JSON.parse(localStorage.getItem('shred_qk_v1')));
     check('only summaries are stored on the phone', stored.health && stored.health.data.nights && !JSON.stringify(stored.health).includes('"stage"'));
     check('check-ins stay as typed: band sleep not written into them', (stored.readiness || []).every(r => !('sleepFrom' in r)));

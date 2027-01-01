@@ -29,8 +29,9 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} 
   // Brain Optimisation: one tap from Mind to see it, one more to start = two taps (brief §09 budget).
   await p.click('.mind-seg [data-mindview=brain]'); await p.waitForTimeout(300);
   check('Brain Optimisation shows today\'s practice first with its duration and Start', await vis('#mindBrain .next-brain') && /Takes/.test(await p.innerText('.next-brain')) && /^Start /.test(await p.innerText('.next-brain .cta')));
-  const ord = await p.evaluate(() => ['.next-brain', '#brainProgramme', '#brainLibraryHead', '#gamesFold', '#labFold', '#brainHistoryHead', '.brain-score'].map(s => { const e = document.querySelector('#brainMain ' + s); return e ? e.getBoundingClientRect().top : -1; }));
-  check('order: practice, programme, library, then history and scores', ord.every((v, i) => v >= 0 && (i === 0 || v >= ord[i - 1])), JSON.stringify(ord));
+  const ord = await p.evaluate(() => ['.brain-score', '.next-brain', '#brainProgramme', '#brainLibraryHead', '#gamesFold', '#labFold'].map(s => { const e = document.querySelector('#mindBrain ' + s); return e ? e.getBoundingClientRect().top : -1; }));
+  // 1 Jan 2027, deliberate (QK: scores at the start of every screen): the score leads; it was last.
+  check('order: score, practice, programme, then library', ord.every((v, i) => v >= 0 && (i === 0 || v >= ord[i - 1])), JSON.stringify(ord));
   check('score is labelled as a habit score, not a test of the brain', /doesn't measure how well your brain works/.test(await p.innerText('.brain-score')));
   check('Mental Health hidden while Brain Optimisation is chosen', !(await vis('#mindMental')) && await vis('#brain .mind-quick [data-go=help]'));
   // Remembered on this phone after a reload.

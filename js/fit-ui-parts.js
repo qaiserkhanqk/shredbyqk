@@ -5,6 +5,10 @@ import * as L from './lg-core.js';
 import { VO2_SEE } from './longevity.js';
 import { launchFlag } from './launch-flags.js';
 import { fitDirection, WORDS } from './fitage-direction.js';
+import { weakestPart } from './fitnessage.js';
+import { safetyHold } from './activity-gate.js';
+import { healthFlagsOf } from './health-profile.js';
+import { birthNow } from './lifestage.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const fmtDay = iso => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : 'an unknown date');
@@ -44,17 +48,53 @@ export function problem(i, { pregnant = false, postpartum = false } = {}) {
   const a = L.activityAnswer(i.activity); return a.pa === null ? WHY[a.why] || WHY.blank : null;
 }
 
-export const bandText = b => (!b ? '—' : b.kind === 'above-highest' ? 'Above 20–29' : b.kind === 'below-lowest' ? 'Below 70+' : b.bands.join(' / '));
-/** The result in words. c is currentFit(). Never a whole-year age. */
-export function resultHTML(c) {
+export const bandText = b => (!b ? '—' : b.kind === 'above-highest' ? 'Fitter than 20–29' : b.kind === 'below-lowest' ? 'Below 70+' : b.bands.join(' / '));
+/* One next step under the result (31 Dec 2026). go: a screen of the app. at: a box on this same page. No step promises a
+ * lower age or a date. */
+const STEP = {
+  activity: { line: 'Weekly activity is your weakest part. Plan your training week.', cta: 'Open Training', go: 'train' },
+  rhr: { line: 'Resting pulse is your weakest part. Add some easy cardio.', cta: 'Open Training', go: 'train' },
+  keep: { line: 'No weak part here. Keep your training going.', cta: 'Open Training', go: 'train' },
+  plain: { line: 'Keep your training going.', cta: 'Open Training', go: 'train' }, // the waist is not named to this member, and nothing untrue is said
+  waist: { line: 'Waist is your weakest part. Start with your food plan.', cta: 'Open Nutrition', go: 'food' },
+  recheck: { line: 'High resting pulse. Measure again. Still 100 or more? See a doctor.', cta: 'Measure again', at: 'rhr' },
+  'need-activity': { line: 'Next: answer the question about your usual week.', cta: 'Answer it', at: 'activity' },
+  'need-rhr': { line: 'Next: measure your resting pulse, sitting quietly.', cta: 'Add my pulse', at: 'rhr' },
+  'need-waist': { line: 'Next: measure your waist with a tape.', cta: 'Add my waist', at: 'waist' },
+  'need-you': { line: 'Next: add your age and sex to your profile.', cta: 'Open Me', go: 'progress' },
+  rehab: { line: 'Follow your rehab plan first. This can wait.', cta: 'Open rehab', go: 'rehab' },
+};
+const TRAINS = ['activity', 'rhr', 'keep', 'plain'];
+/** c: currentFit(). gate: today's activity decision (js/activity-gate.js); no answer from it is a hold.
+ *  Returns { id, line, cta?, go?, at? }, or null when there is no result to follow. */
+export function fitStep(S, c, gate) {
+  const r = c?.result, i = c?.record?.inputs, old = r?.status === 'previous', part = r?.status === 'partial' && !!c.record;
+  if (!old && !part && !(r?.status === 'ready' && i)) return null;
+  if (safetyHold(gate)) return { id: 'wait', line: 'Safety comes first today. This result will wait.' };
+  if (birthNow(S)) return { id: 'wait', line: 'No rush today. This result will wait.' }; // the estimate itself is not used after a birth
+  const noWaist = (S?.prefs?.mutedTopics || []).includes('weight') || [...healthFlagsOf(S)].some(f => /eating|anorex|bulimi/i.test(f)); // as js/foodboard.js weightOn
+  const miss = part ? r.coverage.missing : [];
+  const id = old || miss.includes('activity') ? 'need-activity' : miss.includes('rhr') ? 'need-rhr' : miss.includes('waist') && !noWaist ? 'need-waist' : miss.includes('waist') ? 'plain' : miss.length ? 'need-you'
+    : weakestPart({ ...i, sex: r.detail.sexReference, active: r.detail.pa === 1 }, { noWaist }) || (noWaist ? 'plain' : 'keep');
+  if (TRAINS.includes(id)) {
+    if (!gate.exercise) return { id: 'wait', line: 'No rush today. This result will wait.' }; // a rest, a pause or a finished plan
+    if (gate.reasons.includes('rehab')) return { id: 'rehab', ...STEP.rehab };
+  }
+  return STEP[id].at && !canSave() ? null : { id, ...STEP[id] };
+}
+const stepHTML = s => `<div class="stack" style="gap:8px" data-fitnext="${s.id}"><p class="small" style="margin:0">${esc(s.line)}</p>${s.cta ? `<button type="button" class="ghost" ${s.go ? `data-go="${s.go}"` : `data-fitstep="${s.at}"`}>${esc(s.cta)}</button>` : ''}</div>`;
+/** The result in words. c is currentFit(). Never a whole-year age. step: fitStep(), drawn in place of a line that said the
+ *  age group a second time. */
+export function resultHTML(c, step = null) {
   const r = c.result;
   if (r.status === 'ready') {
     const d = r.detail, rec = c.record, dir = fitDirection(c); // one word, from this member's own earlier checks
     return `<p class="fq-res"><b data-fitband>${esc(bandText(d.band))}</b> <span class="small muted">${d.band ? 'age group · ' : ''}estimate, ${esc(fmtDay(rec?.day))}</span>${dir ? `<br><span class="fq-dir" data-fitdir="${dir}">${esc(WORDS[dir])}</span>` : ''}</p>
-      <p class="small" style="margin:0" data-fitline>${esc(d.band ? `${d.band.label}.` : 'Age comparison not available over 90.')}</p>`;
+      ${step && d.band ? '' : `<p class="small" style="margin:0" data-fitline>${esc(d.band ? `${d.band.label}.` : 'Age comparison not available over 90.')}</p>`}${step ? stepHTML(step) : ''}`;
   }
   if (r.status === 'previous') return `<p class="fq-res"><b>Previous estimate saved</b> <span class="small muted">${esc(fmtDay(c.previous.day))}</span></p>
-    <p class="small" style="margin:0">It used an older activity question, so it is kept but not shown as your result today. Answer the question below to update it.</p>`;
+    <p class="small" style="margin:0">${step ? 'It used an older activity question, so it is kept but not shown as your result today.' : 'It used an older activity question, so it is kept but not shown as your result today. Answer the question below to update it.'}</p>${step ? stepHTML(step) : ''}`;
+  if (r.status === 'partial' && step) return stepHTML(step);
   if (r.status === 'conflict') return `<p class="fq-res"><b>Two different results for ${esc(fmtDay(r.sampleDate))}</b></p><p class="small" style="margin:0">Both are kept. Delete the wrong one under Your checks to see a comparison.</p>`;
   if (r.status === 'ineligible') return `<p class="small" style="margin:0">${r.reason === 'pregnancy' ? 'This estimate is not used during pregnancy. Your saved checks are kept.' : 'This estimate is for adults aged 20 and over.'}</p>`;
   return '';

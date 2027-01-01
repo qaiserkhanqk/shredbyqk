@@ -6,7 +6,8 @@ import { healthFlagsOf } from './health-profile.js';
 import { NUMBERS } from './safety.js';
 import { CITIES_BY } from './cities.js';
 
-/** When the numbers below were last checked against official sources (js/safety.js header). */
+const LOCAL_NOTE = 'Call your local emergency number now. If you are not sure of it, ask someone near you to call.';
+/** When the numbers below were last checked against official sources (js/safety.js header), unless a country has its own `checked`. */
 export const CHECKED = '2026-12-06';
 export const COUNTRIES = Object.freeze([
   // 24 Dec 2026: emergency numbers only. The UAE and Pakistan mental-health lines added on 23 Dec were removed the same
@@ -15,15 +16,16 @@ export const COUNTRIES = Object.freeze([
   { id: 'pakistan', label: 'Pakistan', lines: [['Rescue (ambulance)', NUMBERS.pakistan.ambulance], ['Police', NUMBERS.pakistan.police]], note: '1122 covers all of Punjab but only parts of other provinces, so 15 is shown too.' },
   { id: 'uk', label: 'UK', lines: [['Emergency', NUMBERS.uk.emergency], ['Samaritans, any time', NUMBERS.uk.samaritans]] },
   { id: 'us', label: 'USA', lines: [['Suicide and crisis line', NUMBERS.us.crisis], ['Emergency', NUMBERS.us.emergency]] },
-  // Widely published national emergency numbers, not yet checked like the four above (js/safety.js): `unchecked`.
-  { id: 'canada', label: 'Canada', lines: [['Emergency', NUMBERS.canada.emergency]], unchecked: true },
-  { id: 'australia', label: 'Australia', lines: [['Emergency', NUMBERS.australia.emergency]], unchecked: true },
-  { id: 'germany', label: 'Germany', lines: [['Emergency', NUMBERS.germany.emergency]], unchecked: true },
-  { id: 'india', label: 'India', lines: [['Emergency', NUMBERS.india.emergency]], unchecked: true },
-  { id: 'singapore', label: 'Singapore', lines: [['Ambulance', NUMBERS.singapore.ambulance]], unchecked: true },
+  // Read on official pages on 1 Jan 2027 (addresses in js/safety.js).
+  { id: 'canada', label: 'Canada', lines: [['Emergency', NUMBERS.canada.emergency]], checked: '2027-01-01' },
+  { id: 'australia', label: 'Australia', lines: [['Emergency', NUMBERS.australia.emergency]], checked: '2027-01-01' },
+  { id: 'germany', label: 'Germany', lines: [['Ambulance', NUMBERS.germany.ambulance], ['Police', NUMBERS.germany.police]], checked: '2027-01-01' },
+  { id: 'singapore', label: 'Singapore', lines: [['Ambulance', NUMBERS.singapore.ambulance], ['Police', NUMBERS.singapore.police]], checked: '2027-01-01' },
+  // No official page for India could be read (js/safety.js), so no number: the neutral line, as for anywhere else.
+  { id: 'india', label: 'India', lines: [], note: LOCAL_NOTE },
 ]);
 /** Anywhere the app has no number for: never another country's number (13 Dec 2026 review, mind.md M02). */
-export const LOCAL = Object.freeze({ id: 'other', label: 'Where you are', lines: [], note: 'Call your local emergency number now. If you are not sure of it, ask someone near you to call.' });
+export const LOCAL = Object.freeze({ id: 'other', label: 'Where you are', lines: [], note: LOCAL_NOTE });
 /* What people type for a country (profile, sign-up, travel) → the ids above. Lower case, dots and "the" removed. */
 const ALIASES = {
   uae: ['uae', 'ae', 'united arab emirates', 'emirates', 'dubai', 'abu dhabi', 'sharjah', 'ajman', 'ras al khaimah', 'fujairah', 'umm al quwain', 'al ain'],
@@ -56,11 +58,23 @@ export function countriesFor(S) {
   if (!id) return COUNTRIES.slice(0, 2);
   return [COUNTRIES.find(x => x.id === id) || LOCAL];
 }
+/* A country chosen on Help now always wins. Without one, profile.shopsIn is only a guess the app made from the phone's time
+ * zone at sign-up (the question is hidden), so one country alone needs that guess AND today's time zone to agree. */
+const PLACE = { ae: 'uae', pk: 'pakistan', 'Asia/Dubai': 'uae', 'Asia/Karachi': 'pakistan' };
+const zoneNow = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } };
+/** Whose numbers to show, for the Help now page and the chat's emergency button alike (1 Jan 2027): the chosen country;
+ *  else UAE or Pakistan when the saved guess and the phone agree; else both of them, when nothing points anywhere else;
+ *  else [] = not known: ask for the country, show no number ("uk" is every European zone, so it is not a country). */
+export function helpCountries(S, zone = zoneNow()) {
+  if (countryId(S?.help?.country) || countryId(S?.profile?.country)) return countriesFor(S);
+  const saved = S?.profile?.shopsIn, at = [saved, zone].filter(Boolean).map(v => PLACE[v] || 'other');
+  if (at.includes('other')) return [];
+  return saved && zone && at[0] === at[1] ? COUNTRIES.filter(c => c.id === at[0]) : COUNTRIES.slice(0, 2);
+}
 /** The numbers to call for a physical emergency, for this person's country: ambulance or the one national emergency
  *  number, never a mental-health line. Where the ambulance number does not cover the whole country (Pakistan, the note
  *  above) its police number is kept too. Same numbers and same country rule as the help screen; nothing is added here. */
-export function emergencyCalls(S) {
-  const shown = countriesFor(S);
+export function emergencyCalls(S, shown = countriesFor(S)) {
   return { calls: shown.flatMap(c => c.lines.filter(([w]) => /ambulance|^emergency$/i.test(w) || (c.note && /^police$/i.test(w)))
     .map(([w, n]) => ({ country: c.id, label: `${/ambulance/i.test(w) ? 'Call an ambulance' : /police/i.test(w) ? 'Call the police' : 'Call emergency services'}, ${c.label}`, n, first: !/police/i.test(w) }))),
     note: shown.map(c => c.note).filter(Boolean).join(' ') };

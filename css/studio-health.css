@@ -107,4 +107,4 @@ html[data-qk-theme="studio"] .st-health .st-hist { margin-block: 8px; }
 html[data-qk-theme="studio"] .st-health .st-points > li { align-items: flex-start; }
 
 /* 28 Dec 2026: Blood. The results lead; the body view is the last row. */
-#bloods > [data-st-health] { order: 1; }
+#bloods > [data-st-health] { order: 1; } #brain > [data-st-health] { order: 1; } /* 1 Jan 2027 (QK): the brain score leads, this fold follows */

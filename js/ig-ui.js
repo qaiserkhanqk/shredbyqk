@@ -6,6 +6,7 @@
 import { igFlag, IG_CONFIG, transferOffered } from './ig-flags.js';
 import * as IG from './ig-store.js';
 import * as W from './weekplan.js';
+import { sayAmount } from './dietplan.js';
 import { LABEL, gapWords } from './recipe-outcome.js';
 import { dayKey } from './foodplus.js';
 
@@ -168,7 +169,7 @@ function week() {
     const fit = { 'short-kcal': 'A little under your energy target.', 'short-protein': 'A little under your protein target.', over: 'A little over your energy target.' }[d.fit] || '';
     return `<div class="wk-day${k === t ? ' today' : ''}"><div class="wk-head"><b>${dateWords(k)}${k === t ? ' · today' : ''}</b><span class="small muted">${d.trainDay ? 'Training day' : 'Rest day'} · ${kcalP(d.plan.day)}</span></div>
       ${d.plan.meals.map(m => { const o = m.options[0], tg = tag(m), locked = !!d.locked[m.name], open = st.swap === `${k}|${m.name}`;
-        return `<div class="wk-meal"><div class="ig-what"><span class="eyebrow">${A.esc(A.tr(m.name))}${tg ? ` · ${tg}` : ''}</span><b>${A.esc(o?.title || (m.out ? 'Meal out' : 'Nothing planned'))}</b>${o ? `<span class="small muted">${o.items.map(i => `${A.esc(String(i.amountLabel || '').replace(/\s*\([^)]*\)/g, ''))} ${A.esc(i.name)}`).join(' · ')}</span><span class="data small">${kcalP(o.total)}</span>` : ''}</div>
+        return `<div class="wk-meal"><div class="ig-what"><span class="eyebrow">${A.esc(A.tr(m.name))}${tg ? ` · ${tg}` : ''}</span><b>${A.esc(o?.title || (m.out ? 'Meal out' : 'Nothing planned'))}</b>${o ? `<span class="small muted">${o.items.map(i => A.esc(sayAmount(String(i.amountLabel || '').replace(/\s*\([^)]*\)/g, ''), i.name))).join(' · ')}</span><span class="data small">${kcalP(o.total)}</span>` : ''}</div>
           ${isDraft && o && !m.out && m.held !== 'eaten' ? `<div class="ig-acts"><button type="button" class="chip" data-wk="swap" data-k="${k}" data-m="${A.esc(m.name)}" aria-expanded="${open}">Swap</button><button type="button" class="chip${locked ? ' on' : ''}" data-wk="lock" data-k="${k}" data-m="${A.esc(m.name)}" aria-pressed="${locked}">${locked ? 'Kept' : 'Keep'}</button></div>` : ''}
           ${open ? `<div class="swap-list">${(st.swaps || []).length ? st.swaps.map((c, i) => `<button type="button" class="swap-opt" data-wk="pick" data-i="${i}"><b>${A.esc(c.title)}</b><span class="muted small">${kcalP(c.total)}${c.from?.k === 'A' ? ' · from your share' : c.from?.k === 'B' ? ' · QK version' : ''}${c.close ? '' : ' · a different size'}</span></button>`).join('') : '<p class="muted small" style="margin:0">No other meal fits here within your food rules.</p>'}</div>` : ''}</div>`; }).join('')}
       ${fit ? `<p class="small muted" style="margin:0">${fit}</p>` : ''}</div>`;
@@ -198,7 +199,7 @@ function onWeekAct(b) {
     const r = W.approve(A.S, w, { now: Date.now(), cond: A.cond() });
     if (!r.ok) { st.msg = r.why === 'coach' ? WHY.coach : 'Something changed since this preview was made. It has been planned again: have a look before you approve it.'; const nb = W.rebuild(A.S, w, planOpts()); if (nb.ok) f.weekDraft = nb.draft; A.persist(); return draw(); }
     A.registerShared(); A.persist(); A.renderFood(); st.view = 'live'; A.closeSheet();
-    if (!r.already) (A.toastAct || A.toast)('Your week is set. Today\'s meals are on this page.', 'Undo', () => { W.undoApprove(A.S); A.persist(); A.renderFood(); A.toast('Back to how it was.'); });
+    if (!r.already) (A.toastAct || A.toast)('Your week is set. Today\'s meals are in Nutrition.', 'Undo', () => { W.undoApprove(A.S); A.persist(); A.renderFood(); A.toast('Back to how it was.'); });
   }
 }
 export function onChange(e) { if (st?.kind === 'week' && e.target.id === 'wkCooks') { const f = A.F(), w = f.weekDraft; if (!w) return; const r = W.planWeek(A.S, { ...planOpts(), start: w.start, seed: w.seed, cooksFor: +e.target.value, keep: w }); if (r.ok) { f.weekDraft = r.draft; A.persist(); } draw(); } }

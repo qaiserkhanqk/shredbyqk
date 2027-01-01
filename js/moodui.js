@@ -30,7 +30,7 @@ export function initMood(c) {
     const [act, arg] = b.dataset.mood.split(':'), S = ctx.S, now = Date.now();
     if (act === 'set') {
       const first = !MD.todayEntry(S.moodLog, now);
-      S.moodLog = MD.logMood(S.moodLog, { mood: +arg }, now);
+      S.moodLog = MD.logMood(S.moodLog, { mood: +arg }, now); BC.moveIll(S, MD.dayKey(now));
       ctx.persist(); ctx.toast(first ? 'Saved for today. You can change it until midnight.' : 'Updated.');
     } else if (act === 'energy') {
       const cur = MD.todayEntry(S.moodLog, now); if (!cur) return;
@@ -130,6 +130,18 @@ export function renderMood() {
   const el = $('#moodMind'); if (!el || !ctx) return;
   const S = ctx.S, now = Date.now(), cur = MD.todayEntry(S.moodLog, now), st = MD.careDue(S, now), pt = MD.patterns(S, now);
   const logged = (S.moodLog || []).length, c = chart(S.moodLog, range, now);
+  // 1 Jan 2027 (QK: scores at the start of every screen). While the care card is due, support leads and the chart waits below the check-in.
+  const charts = !logged ? '' : `<div class="card stack" id="moodChartCard">
+      <div class="card-head"><b>Your mood</b><div class="seg" role="group" aria-label="Chart range"><button type="button" class="${range === 7 ? 'on' : ''}" data-mood="range:7" aria-pressed="${range === 7}">7 days</button><button type="button" class="${range === 30 ? 'on' : ''}" data-mood="range:30" aria-pressed="${range === 30}">30 days</button></div></div>
+      ${c.svg}
+      <p class="small muted" style="margin:0" id="moodAvg">${c.a.n ? `${c.a.n} of ${range} days logged · average ${c.a.avg} out of 5` : `Nothing logged in the last ${range} days yet.`}</p>
+      ${!pt ? `<p class="muted small" style="margin:0">Patterns show here after ${MD.MOOD.patternDays} days of check-ins (${logged} so far).</p>` : ''}
+    </div>` + `${pt ? `<div class="card stack" id="moodPatterns">
+      <div class="card-head"><b>Patterns</b><span class="muted small">from ${pt.days} days you logged</span></div>
+      ${pt.items.length ? pt.items.map(i => `<p class="small" style="margin:0" data-pattern="${i.id}">${esc(i.line)}</p>`).join('') : '<p class="small muted" style="margin:0">Not enough days on each side to compare yet. Keep logging training and your morning sleep.</p>'}
+      <p class="muted small" style="margin:0">These are patterns in your own log, not causes. Lots of things affect mood, and they can change as you log more.</p>
+    </div>` : ''}`;
+  const top = $('#moodTop'); if (top) top.innerHTML = st ? '' : charts;
   el.innerHTML = `${st ? careCard(st) : ''}
     <div class="card stack mood-card" id="moodCard">
       <div class="card-head"><b>How are you feeling?</b><span class="muted small">${cur ? 'Saved · change it until midnight' : skippedToday(S, now) ? 'Skipped today · you can still answer' : 'Optional · one tap'}</span></div>
@@ -141,17 +153,7 @@ export function renderMood() {
       ${cur && !st && !flagNow() ? nextStepHTML(cur.mood) : ''}
     </div>
     ${noteSupportHTML(flagNow())}
-    ${!logged ? '<p class="muted small" style="margin:0 4px" id="moodChartEmpty">Your mood chart and patterns start after your first check-in.</p>' : `<div class="card stack" id="moodChartCard">
-      <div class="card-head"><b>Your mood</b><div class="seg" role="group" aria-label="Chart range"><button type="button" class="${range === 7 ? 'on' : ''}" data-mood="range:7" aria-pressed="${range === 7}">7 days</button><button type="button" class="${range === 30 ? 'on' : ''}" data-mood="range:30" aria-pressed="${range === 30}">30 days</button></div></div>
-      ${c.svg}
-      <p class="small muted" style="margin:0" id="moodAvg">${c.a.n ? `${c.a.n} of ${range} days logged · average ${c.a.avg} out of 5` : `Nothing logged in the last ${range} days yet.`}</p>
-      ${!pt ? `<p class="muted small" style="margin:0">Patterns show here after ${MD.MOOD.patternDays} days of check-ins (${logged} so far).</p>` : ''}
-    </div>`}
-    ${pt ? `<div class="card stack" id="moodPatterns">
-      <div class="card-head"><b>Patterns</b><span class="muted small">from ${pt.days} days you logged</span></div>
-      ${pt.items.length ? pt.items.map(i => `<p class="small" style="margin:0" data-pattern="${i.id}">${esc(i.line)}</p>`).join('') : '<p class="small muted" style="margin:0">Not enough days on each side to compare yet. Keep logging training and your morning sleep.</p>'}
-      <p class="muted small" style="margin:0">These are patterns in your own log, not causes. Lots of things affect mood, and they can change as you log more.</p>
-    </div>` : ''}`;
+    ${!logged ? '<p class="muted small" style="margin:0 4px" id="moodChartEmpty">Your mood chart and patterns start after your first check-in.</p>' : ''}${st || !top ? charts : ''}`;
 }
 
 /** Home: Muhammad's care card when due; otherwise, in the evening, the one-tap check-in if today isn't logged. */

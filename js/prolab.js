@@ -60,9 +60,14 @@ export function project(p, yaw, cx, cy, scale) {
 // A speed (m/s) as a colour: slow green → fast amber → very fast red, like velocity-coded bar paths.
 const speedColour = v => (v == null ? C.line : v < 0.5 ? C.good : v < 1.2 ? C.warn : C.bad);
 
+/** A written angle holds until it has really changed, so a still joint does not flicker between two numbers. STEP is judgement [J]. */
+export class SteadyNumbers {
+  constructor(step = 3) { this.step = step; this.v = {}; }
+  at(k, v) { const was = this.v[k]; return (this.v[k] = was == null || Math.abs(v - was) >= this.step ? v : was); }
+}
 export class ProView {
   constructor() { this.reset(); }
-  reset() { this.trail = []; this.strip = []; this.lastWorld = null; this.lastT = null; this.speed = null; this.peak = 0; }
+  reset() { this.nums = new SteadyNumbers(); this.trail = []; this.strip = []; this.lastWorld = null; this.lastT = null; this.speed = null; this.peak = 0; }
 
   /** One frame. ctx: the overlay canvas; px: pixel landmarks (px.world = world landmarks, if any); t: ms;
    *  o: { primary, value, downT, upT, name } for the telemetry strip. body: the live skeleton is on the person, so the
@@ -92,7 +97,8 @@ export class ProView {
     ctx.restore();
 
     // 2. Joint angle arcs with degrees.
-    if (!o.body) for (const j of jointAngles(px)) arc(ctx, j, u);
+    // On the skeleton: the numbers alone, beside each joint (QK, 31 Dec 2026).
+    for (const j of jointAngles(px)) if (!o.body) arc(ctx, j, u); else if (!j.trunk) angleTag(ctx, { ...j, value: this.nums.at(j.label, j.value) }, u);
 
     // 3. Telemetry strip: the main joint angle over the last 6 s, with the rep limits.
     if (Number.isFinite(o.value)) { this.strip.push({ t, v: o.value }); while (this.strip.length && t - this.strip[0].t > STRIP_S * 1000) this.strip.shift(); }
@@ -114,15 +120,27 @@ function glass(ctx, x, y, w, h, r) {
   ctx.fillStyle = C.glass; ctx.strokeStyle = trgba('hi', 0.12); ctx.lineWidth = 1;
   ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); ctx.fill(); ctx.stroke();
 }
+/** Middle of a label kept far enough from the edge that all of it shows (31 Dec 2026: "179", "75°" and "2°" on a real film). */
+const inside = (v, half, max) => (max > 2 * half ? Math.min(max - half, Math.max(half, v)) : max / 2);
+const offPicture = (ctx, p) => p.x < 0 || p.y < 0 || p.x > ctx.canvas.width || p.y > ctx.canvas.height;
+/** One angle beside its joint, on the outside of the bend so it does not cover the bones. */
+function angleTag(ctx, j, u) {
+  if (offPicture(ctx, j.at)) return; // a guessed joint outside the picture: no number
+  const a = Math.atan2((j.a.y + j.c.y) / 2 - j.at.y, (j.a.x + j.c.x) / 2 - j.at.x), side = Math.cos(a) >= 0 ? -1 : 1, txt = `${j.value}°`;
+  ctx.save(); ctx.font = `700 ${14 * u}px Archivo, system-ui, sans-serif`;
+  const w = ctx.measureText(txt).width + 12 * u, x = inside(j.at.x + side * (30 * u + w / 2), w / 2 + 4 * u, ctx.canvas.width), y = inside(j.at.y, 15 * u, ctx.canvas.height);
+  glass(ctx, x - w / 2, y - 11 * u, w, 22 * u, 6 * u); ctx.fillStyle = C.text; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; text(ctx, txt, x, y + 1); ctx.restore();
+}
 function arc(ctx, j, u) {
+  if (offPicture(ctx, j.at)) return;
   const r = 26 * u, a1 = Math.atan2(j.a.y - j.at.y, j.a.x - j.at.x), a2 = Math.atan2(j.c.y - j.at.y, j.c.x - j.at.x);
   let d = a2 - a1; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
   ctx.save();
   ctx.strokeStyle = j.trunk ? trgba('info', 0.95) : C.line; ctx.lineWidth = 3 * u; ctx.globalAlpha = 0.95;
   ctx.beginPath(); ctx.arc(j.at.x, j.at.y, r, a1, a1 + d, d < 0); ctx.stroke();
-  const mid = a1 + d / 2, lx = j.at.x + Math.cos(mid) * (r + 22 * u), ly = j.at.y + Math.sin(mid) * (r + 22 * u);
   const txt = `${j.value}°`; ctx.font = `700 ${14 * u}px Archivo, system-ui, sans-serif`;
   const w = ctx.measureText(txt).width + 12 * u;
+  const mid = a1 + d / 2, lx = inside(j.at.x + Math.cos(mid) * (r + 22 * u), w / 2 + 4 * u, ctx.canvas.width), ly = inside(j.at.y + Math.sin(mid) * (r + 22 * u), 26 * u, ctx.canvas.height);
   glass(ctx, lx - w / 2, ly - 11 * u, w, 22 * u, 6 * u);
   ctx.fillStyle = C.text; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; text(ctx, txt, lx, ly + 1);
   ctx.font = `600 ${9 * u}px Figtree, system-ui, sans-serif`; ctx.fillStyle = trgba('text', 0.7); text(ctx, j.label.toUpperCase(), lx, ly - 17 * u);

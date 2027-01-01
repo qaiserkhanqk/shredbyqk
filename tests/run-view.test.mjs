@@ -33,6 +33,11 @@ const allRuns = S => weeksOf(S).flatMap(w => w.days.flatMap(d => d.items.filter(
   check('without a test the easy line still reads', /^[\d.]+ km easy\. You can speak/.test(RUN.plan('k10', { days: 4 }).weeks[0].sessions.find(s => s.type === 'easy').detail)); }
 
 // ---- the plan as bars
+{ const hooks = { planFor: RUN.planFor, weekOf: RUN.runningWeek }; let bad = [];
+  for (const [id, t] of Object.entries(RUN.TEMPLATES)) for (const days of t.days) { const p = { id, days, level: id === 'marathon' ? 'intermediate' : undefined, weeklyKm: 45, longestKm: 18 }, S = { ...state('k5', 3), run: { test: null, log: [], done: {} } }, was = JSON.stringify(S);
+    const B = RV.previewBars(S, p, NOW, hooks), T2 = { ...S, run: { ...S.run, plan: { ...p, startedAt: NOW } } }, real = RV.planBars(weeksOf(T2));
+    if (JSON.stringify(B && B.weeks) !== JSON.stringify(real.weeks.some(w => w.total) ? real.weeks : null) || JSON.stringify(S) !== was) bad.push([id, days]); }
+  check('the picture before Start is the plan Start builds, for every plan, and saves nothing', !bad.length, bad); }
 { const S = state('half', 4), B = RV.planBars(weeksOf(S)), ws = weeksOf(S);
   check('one bar a week, each the week\'s own total', B.weeks.length === ws.length && B.weeks.every((b, i) => Math.abs(b.total - ws[i].km) < 0.15) && B.unit === 'km', B.weeks.map((b, i) => [b.total, ws[i].km]));
   check('easier weeks are marked, and only those', B.weeks.every((b, i) => b.easier === (ws[i].kind !== 'build')) && B.weeks.some(b => b.easier));

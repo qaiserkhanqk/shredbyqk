@@ -200,6 +200,16 @@ export async function renderBrain() {
   try { ctx.afterMindTools?.(); } catch (e) { console.warn('mind library row', e); }
   // Brain Optimisation order (launch brief §06, 15 Dec 2026): today's one practice → programme progress and the
   // next scheduled practice → a labelled practice library → history, scores and methods last.
+  // 1 Jan 2027 (QK: scores at the start of every screen): the score leads; it was last on the page.
+  const topBox = $('#brainTop'); if (topBox) topBox.innerHTML = `
+    <div class="card brain-score ${bd.id}">
+      <div class="bs-top">${ring(sc.score, bd.id)}<div><span class="eyebrow">Brain score · last 7 days</span><b class="bs-band">${esc(sc.score == null ? 'Not started' : bd.label)}</b><p class="small muted" style="margin:4px 0 0">${esc(sc.fix)}</p></div></div>
+      ${sc.score == null && Object.values(sc.pillars || {}).every(v => v == null || v === 0) ? '' : `<div class="bs-pills">${['move', 'sleep', 'calm', 'drill', 'learn'].map(pill).join('')}</div>`}
+      <p class="muted small" style="margin:0">Scores habits, not game points, and doesn't measure how well your brain works. Exercise counts most.</p>
+      ${(() => { // Comparison doc fix #16: session 1 vs session 10 of the first block (display time needed; lower is quicker).
+        const sp = (b.drills || []).filter(d => d.kind === 'speed' && d.ms > 0).sort((x, y) => x.at - y.at);
+        return sp.length >= 10 ? `<p class="small" id="brainFirstVsTenth" style="margin:0"><b>Session 1 vs session 10:</b> you needed ${Math.round(sp[0].ms)} ms to catch the flash, then ${Math.round(sp[9].ms)} ms.${sp[9].ms < sp[0].ms ? ' Quicker.' : ''} <span class="muted">Game practice; not a test of brain health, and getting better at a game doesn't mean everyday thinking improves.</span></p>` : ''; })()}
+    </div>`;
   el.innerHTML = `
     <div class="card stack next-brain">
       <span class="eyebrow">${nx.kind === 'done' ? 'Done for today' : 'Today\'s practice'}</span>
@@ -230,15 +240,6 @@ export async function renderBrain() {
     ${lq.recall.length ? `<div class="card stack recall"><span class="eyebrow">Quick recall</span><p style="margin:0">Remember <b>${esc(lq.recall[0].title.toLowerCase())}</b>? Answering from memory makes it stick.</p><button class="ghost" type="button" data-brain="recall:${lq.recall[0].id}">Answer one question</button></div>` : ''}
     <details class="card fold" id="lessonFold"><summary><b>Learn your brain</b> <span class="muted small">${lq.read} of ${B.LESSONS.length} read</span></summary>
       <div class="list" style="margin-top:10px">${B.LESSONS.map((l, i) => `<button type="button" class="row lesson-row ${b.lessons[l.id] ? 'read' : ''} ${lq.next?.id === l.id ? 'next' : ''}" data-brain="lesson:${l.id}"><span class="ln num">${b.lessons[l.id] ? '✓' : i + 1}</span><div><b>${esc(l.title)}</b></div><span class="r">${l.mins} min</span></button>`).join('')}</div></details>
-    <h3 class="lg-sub" id="brainHistoryHead">History and scores</h3>
-    <div class="card brain-score ${bd.id}">
-      <div class="bs-top">${ring(sc.score, bd.id)}<div><span class="eyebrow">Brain score · last 7 days</span><b class="bs-band">${esc(sc.score == null ? 'Not started' : bd.label)}</b><p class="small muted" style="margin:4px 0 0">${esc(sc.fix)}</p></div></div>
-      ${sc.score == null && Object.values(sc.pillars || {}).every(v => v == null || v === 0) ? '' : `<div class="bs-pills">${['move', 'sleep', 'calm', 'drill', 'learn'].map(pill).join('')}</div>`}
-      <p class="muted small" style="margin:0">Scores habits, not game points, and doesn't measure how well your brain works. Exercise counts most.</p>
-      ${(() => { // Comparison doc fix #16: session 1 vs session 10 of the first block (display time needed; lower is quicker).
-        const sp = (b.drills || []).filter(d => d.kind === 'speed' && d.ms > 0).sort((x, y) => x.at - y.at);
-        return sp.length >= 10 ? `<p class="small" id="brainFirstVsTenth" style="margin:0"><b>Session 1 vs session 10:</b> you needed ${Math.round(sp[0].ms)} ms to catch the flash, then ${Math.round(sp[9].ms)} ms.${sp[9].ms < sp[0].ms ? ' Quicker.' : ''} <span class="muted">Game practice; not a test of brain health, and getting better at a game doesn't mean everyday thinking improves.</span></p>` : ''; })()}
-    </div>
     <p class="muted small" style="margin:0 4px">None of this diagnoses or treats any condition. If you're worried about your memory or your mood, see a doctor.</p>`;
   for (const id of wasOpen) { const d = id && (el.querySelector('#' + id) || host?.querySelector('#' + id)); if (d) d.open = true; }
 }

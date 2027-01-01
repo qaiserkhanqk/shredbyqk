@@ -24,6 +24,7 @@ export const OWNER = Object.freeze({
   'food.b12': { screen: 'food', flag: 'b12Foods' },
   'food.suhoor-iftar': { screen: 'food', flag: 'suhoorIftar' },
   'food.portion': { screen: 'food', flag: 'portion' },
+  'food.less-sweet': { screen: 'food', flag: 'lessSweet' },
   'recovery.sleep-early': { screen: 'sleep', flag: 'bedEarlier' },
   'recovery.fluids': { screen: 'food', flag: 'fluids' },
 });

@@ -22,6 +22,7 @@ export const REST_OK_KEY = 'shred_rest_ok'; // dates she chose "Rest today" (pho
 export function excusedDays(S, restOk = []) {
   const out = new Set((restOk || []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)));
   for (const e of S?.moodLog || []) if (e?.x?.ill && e.day) out.add(e.day);
+  if (S?.illDay) out.add(S.illDay);
   for (const [k, v] of Object.entries(S?.dayBrain?.days || {})) if (v?.ill || ['rest', 'rest-day'].includes(v?.set?.intensity) || v?.set?.session === 'rest-day') out.add(k);
   return out;
 }

@@ -19,7 +19,7 @@ const QA = [
   ['Why do I do 10 min cardio after lifting for muscle?', 'cardio', /10 for muscle/],
   ['does cardio kill gains? what does the research say', 'cardio', /doesn't blunt/],
   ['why 15 minutes cardio for recomp?', 'cardio', /15 for recomposition/],
-  ['is ashwagandha safe?', 'supp:ashwagandha', /liver|thyroid/],
+  ['is ashwagandha safe?', ['supp:ashwagandha', 'supplements:ashwagandha-risks'], /liver|thyroid/],
   ['what is MD-1?', 'md1', /primer/],
   ['why did my calories drop?', 'caldrop', /14 days/],
   ['why are my calories lower than my friend\'s? how is TDEE calculated', 'tdee', /Mifflin/],
@@ -43,7 +43,7 @@ const QA = [
   ['why can\'t I move to the next rehab phase yet?', 'phases', /checks/],
   ['tennis elbow rehab: what is the evidence?', 'rehab:tennisElbow', /Source:/],
   ['why the sit and rise test?', 'longevity:srt', /21%/],
-  ['what is fitness age based on?', 'fitage', /HUNT|aerobic/],
+  ['what is fitness age based on?', ['fitage', 'longevity:fitness-age-based-on'], /HUNT|aerobic/],
   ['what does the HbA1c range mean in the app?', 'blood:hba1c', /4–5\.6/],
   ['what is the ACTIVE trial and does Speed Flash work?', 'active', /65\+/],
   ['what is the lancet 2024 brain health thing?', 'lancet', /14 changeable/],
@@ -55,9 +55,11 @@ const QA = [
   ['does cycle syncing work?', 'cyclephase', /doesn't change/],
   ['what is the evidence for Huberman sleep stack?', 'huberman', /placebo/],
 ];
+// Changed on purpose, 31 Dec 2026: QK asked for a source only when someone asks why or for evidence. Before, every answer showed one.
+const ASKED = /\b(why|evidence|research|science|backed|trial)\b/i, sourceRight = (q, k) => /\nSource: \S/.test(k.body) === (!!entry(k.entry).src && ASKED.test(q));
 for (const [q, id, want] of QA) {
   const k = knowledgeReply(q), ids = [].concat(id);
-  check(`"${q}" → ${ids.join(' or ')}`, k && ids.includes(k.entry) && (!entry(k.entry).src || /\nSource: \S/.test(k.body)), k ? `${k.entry}: ${k.body}` : `null (needsQK: ${needsQK(q)}; rank ${rank(q).map(x => x.e.id).join()})`);
+  check(`"${q}" → ${ids.join(' or ')}`, k && ids.includes(k.entry) && sourceRight(q, k), k ? `${k.entry}: ${k.body}` : `null (needsQK: ${needsQK(q)}; rank ${rank(q).map(x => x.e.id).join()})`);
 }
 check(`at least 30 sample questions (${QA.length})`, QA.length >= 30);
 check('the offline reply is the same answer', r('why 20 minutes cardio?').topic === 'why' && /Schumann 2022/.test(r('why 20 minutes cardio?').body));
@@ -106,7 +108,8 @@ check('floor: 90% of resting burn, 1,500 / 1,200 (nutrition.kcalFloor)', N.kcalF
 check('fat loss −20%, gain +10% (nutrition.baseKcal)', N.baseKcal({ dietGoal: 'lose' }, 2500) === 2000 && Math.round(N.baseKcal({ dietGoal: 'gain' }, 2500)) === 2750);
 check('no deficit under 18 or BMI < 18.5 (nutrition.deficitHeld)', N.deficitHeld({ age: 16 }) === 'under18' && N.deficitHeld({ weightKg: 50, heightCm: 180 }) === 'underweight');
 check('running: +10% a week, 10% session cap, 25% lighter 4th week, 75–85% easy (running.RULES)', RUN.WEEK_STEP === 0.10 && RUN.SESSION_CAP === 1.10 && RUN.DELOAD_EVERY === 4 && RUN.DELOAD_CUT === 0.25 && RUN.EASY_SHARE.join() === '0.75,0.85');
-check('cardio finishers are 20 / 15 / 10 min (library.js cardio20/15/10)', LIB.cardio20?.hold === 1200 && LIB.cardio15?.hold === 900 && LIB.cardio10?.hold === 600 && /20 minutes and muscle building about 10/.test(entry('cardio').a));
+// 31 Dec 2026: was 20 / 15 / 10 with "muscle building about 10". QK: a minimum of 15 to 20 minutes of cardio every session.
+check('cardio finishers are 20 for fat loss and 15 for the rest (js/sessioncap.js closerFor)', LIB.cardio20?.hold === 1200 && LIB.cardio15?.hold === 900 && LIB.cardio10?.hold === 600 && /20 minutes for fat loss, 15 for other goals/.test(entry('cardio').a));
 check('rehab entries come from rehab.js and carry its evidence text', entry('rehab:lbp')?.src.startsWith('NICE NG59'));
 
 /* ---------- 6. Online: the model gets the rules and must cite them ---------- */

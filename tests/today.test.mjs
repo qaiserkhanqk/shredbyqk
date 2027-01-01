@@ -1,5 +1,8 @@
 // The single "next step" on Today. Run: node tests/today.test.mjs
 import { nextStep } from '../js/today.js';
+import { nextFor } from '../js/progression.js';
+import { combine } from '../js/personal.js';
+import { LIB } from '../js/library.js';
 let fails = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  — ' + detail : ''}`); if (!ok) fails++; };
 const base = { hour: 9, weekday: 1, plan: { days: [1, 3, 5] }, focus: 'train', readiness: null, trainedToday: false, calmedToday: false, rehab: null, workout: { name: 'Glute Builder', minutes: 38, count: 4 } };
@@ -14,6 +17,19 @@ check('trained today → wind down with Sukoon', k({ trainedToday: true }) === '
 check('trained and calmed → done', k({ trainedToday: true, calmedToday: true }) === 'done');
 check('trained, late evening → done (no nagging)', k({ trainedToday: true, hour: 22 }) === 'done');
 check('recovery day without rehab → calm', k({ readiness: 'recover' }) === 'calm');
+// 31 Dec 2026: she tapped "Make today easier" and Start vanished: Home and Training turned into a rest day.
+check('recovery day, the lighter workout chosen → that workout, marked lighter', (s => s.kind === 'workout' && /lighter/.test(s.eyebrow))(nextStep({ ...base, readiness: 'recover', easierChosen: true })));
+check('chosen lighter, but a rest day → no workout is made up', k({ readiness: 'recover', easierChosen: true, weekday: 2 }) !== 'workout');
+check('chosen lighter with rehab → gentle rehab still leads', k({ readiness: 'recover', easierChosen: true, rehab: { name: 'Knee' } }) === 'rehab');
+check('a safety hold beats a chosen lighter workout', k({ readiness: 'recover', easierChosen: true, hold: 'You feel ill.' }) === 'hold');
+check('trained already → still winds down', k({ readiness: 'recover', easierChosen: true, trainedToday: true }) === 'calm');
+// 31 Dec 2026, second review: the lighter workout never jumps the pain questions, and says so in a light week too.
+for (const painDue of [{ area: 'Knee' }, { area: 'Knee', held: { level: 'assess' } }]) check(`chosen lighter, pain ${painDue.held ? 'held' : 'questions waiting'} → those come first, no Start`, (s => s.kind === 'pain-check' && !/Start/.test(s.cta))(nextStep({ ...base, readiness: 'recover', easierChosen: true, painDue })));
+check('…and once they are clear, Start is back', k({ readiness: 'recover', easierChosen: true, painDue: null }) === 'workout');
+{ const item = LIB.benchPress, day = 864e5, now = Date.now(), S = [9, 6, 3].map(d => ({ ex: 'benchPress', kg: 60, reps: 8, at: now - d * day })).flatMap(s => [s, { ...s, at: s.at + 6e4 }, { ...s, at: s.at + 12e4 }]);
+  const n = nextFor(item, S, { now }), l = nextFor(item, S, { now, light: true }), both = combine({ load: 0.9, setDelta: -1 }, { load: 0.95, setDelta: -1 });
+  check('light week: fewer sets and never a higher weight', l.sets < n.sets && l.sets >= 1 && l.kg <= n.kg, JSON.stringify([n, l]));
+  check('light week and an easier day: the lighter of the two, not both cuts added up', both.load === 0.9 && both.setDelta === -1, JSON.stringify(both)); }
 const rehab = { name: 'Knee pain', phase: 0, phases: 3, morningDue: false };
 check('recovery day with rehab → gentle rehab', k({ readiness: 'recover', rehab }) === 'rehab');
 check('rehab morning check comes first of all', k({ readiness: 'recover', rehab: { ...rehab, morningDue: true } }) === 'rehab-morning');

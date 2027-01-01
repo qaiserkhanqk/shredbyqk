@@ -44,7 +44,7 @@ const AREA = {
   home: ['today', 'progress', 'report', 'board', 'cycle'],
   train: ['train', 'workout', 'hybrid', 'perflab', 'lab', 'combine', 'gait', 'scan'],
   food: ['food'],
-  health: ['longevity', 'health', 'bloods', 'family', 'bodycomp', 'fitage', 'vitals', 'skin', 'skinroutine', 'skincheck', 'hair', 'scalp', 'gut', 'senses', 'hearing'],
+  health: ['longevity', 'health', 'bloods', 'family', 'bodycomp', 'fitage', 'vitals', 'skin', 'skinroutine', 'skincheck', 'hair', 'scalp', 'gut', 'senses', 'hearing', 'onescan'],
   brain: ['brain', 'braincheck', 'calm', 'quran', 'reader', 'help'],
   rehab: ['rehab'],
   coach: ['talk'],

@@ -12,6 +12,11 @@ const re = (...a) => new RegExp(a.join('|'), 'i');
 const TESTS = [
   // Said about most days, or everything: the gentle check, with the numbers (softCheckText).
   ['check', re(String.raw`\bnothing (?:feels|is|seems) worth (?:it|anything|doing)\b`, String.raw`\bi (?:keep |just )?cry(?:ing)? (?:every ?day|every night|all the time|all day|myself to sleep|daily|constantly)\b`, String.raw`\bcan'?t stop crying\b`,
+    // Said about weeks or most days (31 Dec 2026, second walk): "I've been crying every day for weeks" had the lightest reply.
+    String.raw`\bi(?:'ve| have) (?:just )?been crying (?:every ?day|every night|all (?:day|week|month|the time)|a lot|so much|non ?stop|for (?:days|weeks|months)|constantly|myself to sleep)\b`,
+    // The same with "I've" left out, only where a sentence starts: "my baby has been crying" is not about them.
+    String.raw`(?:^|[.!?\n])\s*(?:just |also )?been crying (?:every ?day|every night|all (?:day|week|month|the time)|a lot|so much|non ?stop|for (?:days|weeks|months)|constantly|myself to sleep)\b`,
+    String.raw`\b(?:tired|sick|exhausted) of (?:everything|life)\W*$`,
     String.raw`${ME}${VERY} empty\b(?!.{0,12}\bstomach\b)`, String.raw`\b(?:roz|har waqt|har roz|sara din) (?:rona|rota|roti)\b`, 'ہر وقت رونا|روز روت[اےی]')],
   ['panic', re(String.raw`\b(?:hav(?:e|ing)|had|getting|get) (?:a |an |another )?(?:panic|anxiety) attacks?\b`, String.raw`\bpanic attack (?:ho|aa|a) ?rah[aei]\b`, String.raw`\bi'?m panicking\b`)],
   ['grief', re(String.raw`\b(?:i |we |just |i'?ve |have )(?:just |recently )?lost my (?:dad|father|mum|mom|mother|brother|sister|son|daughter|husband|wife|baby|child|grand\w+|friend|best friend|uncle|aunt|cousin|partner)\b(?!'s?\b)`,
@@ -53,6 +58,18 @@ const WORDS = {
 };
 // Always said, whichever feeling it was.
 const LINE = { en: 'If it keeps on, a doctor or counsellor can help. If you ever feel unsafe, open Help now.', roman: 'Agar yeh chalta rahe to doctor ya counsellor madad kar sakte hain. Agar kabhi khud ko mehfooz na lagein to Help now kholein.', ur: 'اگر یہ چلتا رہے تو ڈاکٹر یا کاؤنسلر مدد کر سکتے ہیں۔ اگر کبھی خود کو محفوظ نہ لگیں تو Help now کھولیں۔' };
+// "Numb" about a feeling, not a limb. True only with a feeling beside it and no body part, pain or exercise anywhere in the message;
+// a numb arm, or "numb" on its own, keeps the injury and warning-sign answers (js/chatbot.js preRoute asks bodySign first).
+const NUMB_FELT = /\b(?:emotionally|mentally) numb\b|\bnumb (?:inside|to everything|to it all)\b|\bnumb and (?:\w+ )?(?:empty|sad|alone|lonely|hopeless|lost|tired of (?:everything|life|it all))\b|\b(?:empty|sad|alone|lonely|tired of (?:everything|life)) and numb\b/i;
+const BODY_WORD = /\b(?:arms?|legs?|foot|feet|toes?|hands?|fingers?|thumbs?|wrists?|elbows?|shoulders?|neck|back|spine|hips?|thighs?|knees?|shins?|calf|calves|ankles?|heels?|face|lips?|tongue|jaw|chest|groin|saddle|bottom|bum|skin|side|body|muscles?|pain\w*|hurts?|ache\w*|tingl\w*|weak\w*|inject\w*|squats?|bench|dead ?lifts?|sets?|reps?|runs?|running|training|workout|gym)\b/i;
+export const numbFeeling = text => { const t = norm(text); return NUMB_FELT.test(t) && !BODY_WORD.test(t); };
+// Low mood said beside something else ("nauseous and hopeless", "bimar hoon aur akela hoon"), theirs and not denied. js/chatbot.js preRoute puts
+// the kind words first for these, whatever else the reply is about (31 Dec 2026: separate word lists kept missing one). [J], as above.
+const LOW_WORDS = new RegExp([String.raw`(?<!\bmy (?!life\b)\w+(?: \w+)? (?:is|are|was|looks?|feels?) (?:so |just |really )?)\b(?:hopeless(?! (?:at|with|on|in|form)\b)|worthless|miserable(?! (?:weather|day|rain|run|session|workout|time|at|with|in)\b)|heartbroken)\b`, String.raw`\b(?:can'?t|cannot|won'?t) stop crying\b`, String.raw`\bcrying (?:(?:all|every) ?(?:day|night|the time|morning)|non ?stop)\b`, String.raw`\b(?:i|been|just|^)\W*(?:\w+ )?(?:in tears|cried (?:myself|all (?:day|night)|non ?stop))\b|^cried\b`, String.raw`\bterrified\W*$|\bno hope\b(?! of)|\blost (?:all |any )?interest in (?:everything|life|anything)\b|(?<!\b(?:pr|pb|1rm|lift|squat|bench|deadlift|set|reps?|race|workout)\b.{0,30})\bfeel(?:ing)? like a (?:total |complete )?failure\b`, String.raw`\bdil toot\w*\b|\bro ro ke\b|\bkuch (?:bhi )?ach[ah]a? nah[ie]n? lag\w*`,
+  String.raw`\b(?:so|feel|feeling|sick and|ill and|unwell and|all|and) (?:(?:so|very|really|completely|totally|all|just) )*(?:lonely\b|alone\b(?! (?:time|(?:at|in) (?:home|the gym))\b))`, String.raw`\b(?:no ?one|nobody) (?:to talk to|cares(?: about me)?\W*$|understands me)\b|\b(?:no ?one|nobody) cares\W*$`, String.raw`\bno point (?:any ?more|in anything)\b|\bnothing matters\b|\b(?:tired|fed up) (?:of|with) (?:life|everything)\W*$`,
+  String.raw`(?<!\b(?:gym|park|class) (?:mein|me|main|par|pe) )\bakel[aie] (?:hoon|hun|hu|mehsoos|feel)\b`, String.raw`\brona aa? ?rah[ai]\b|\bro rah[aei] ho+n\b|\bmayoos\b|\budaa?s\b|\b(?:bohat|bahut|bht) pareshan\b`, 'اکیل[اےی] (?:ہوں|محسوس)|رونا (?:آ|نہیں رک)|رو رہ[اےی] ہوں|مایوس|اداس|بہت پریشان|پریشان ہوں'].join('|'), 'i');
+const NOT_THEIRS = /\b(?:baby|babies|newborn|infant|toddler|bacha|bachi|bache)\b(?!.{0,80}\b(?:i am|i'm|i feel|i can'?t|main|mujhe)\b)(?<!\b(?:i am|i'm|i feel|i can'?t)\b.{0,80})|\bmy (?:\w+ )?(?:son|daughter|kids?|child|children|wife|husband|partner|friend|mum|mom|mother|dad|father|brother|sister|dog|cat)\b(?!.{0,60}\b(?:i am|i'm|i feel|i can'?t)\b)|\bmer[aei] (?:bacha|bachi|beta|beti|biwi|shohar|dost|ammi|abbu)\b|\b(?:not|never|no longer|isn'?t) (?:\w+ )?(?:hopeless|worthless|miserable|alone|lonely|heartbroken)\b/i;
+export const lowWords = text => { const t = norm(text); return LOW_WORDS.test(t) && !NOT_THEIRS.test(t); };
 /** null | { kind: 'check' } | { kind, body }. lang: 'en' | 'roman' | 'ur' (the caller's langOf). */
 export function feelingOf(text, lang = 'en') {
   const t = norm(text); if (!t || NOT.test(t)) return null;

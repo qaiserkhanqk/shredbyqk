@@ -36,5 +36,8 @@ export function heldUntilAccepted({ explicit = null, fromCheck = null, accepted 
   if (!fromCheck) return { apply: null, offer: null };
   return accepted ? { apply: fromCheck, offer: null } : { apply: null, offer: fromCheck };
 }
+/** After a new check-in: an easier day already chosen today stays when the new answers point to the same or an easier day (31 Dec 2026).
+ *  Better answers ask again. was / now: readyFromCheck() before and after ({ load } or null = nothing eased). */
+export const keepEasier = (accepted, was, now) => !!accepted && !!now && (now.load ?? 1) <= (was?.load ?? 1);
 /** Did she choose the easier session today? S.readyOffer = { day:'YYYY-MM-DD', at }. Never carries to another day. */
 export const acceptedToday = (S, day) => !!S?.readyOffer && S.readyOffer.day === day;

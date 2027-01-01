@@ -155,6 +155,39 @@ export function breathAt(t, b = BREATH) {
 }
 const ease = p => 0.5 - Math.cos(Math.PI * p) / 2;
 
+/* ---------- Vibration: a comfort cue ---------- */
+// 31 Dec 2026: each goal has its own gentle pattern; before, all of them felt the same. The pulses sit inside the breath
+// they belong to: `every` is the gap between them as a share of that breath, so a slower style spreads them wider.
+// No breathing time is changed here. [J] Every figure below is our judgement of what feels gentle. None is from a
+// study, and no pattern is said to do anything.
+//   in, out: pulses in each breath (always fewer in than out, so the two can be told apart with eyes closed)
+//   ms: how long one pulse lasts (Android). soft: how strong, 0 to 1 (iPhone). fade: each pulse is weaker than the last.
+export const FEEL = Object.freeze({
+  anxiety: { in: 2, out: 4, every: 0.25, ms: 45, soft: 0.5 }, // steady: even gaps, one strength
+  reset: { in: 1, out: 2, every: 0.3, ms: 55, soft: 0.55 },
+  anger: { in: 1, out: 3, every: 0.25, ms: 70, soft: 0.75, fade: true }, // starts firm, then lets go
+  envy: { in: 1, out: 3, every: 0.2, ms: 40, soft: 0.5 },
+  backbiting: { in: 1, out: 2, every: 0.5, ms: 45, soft: 0.5 },
+  focus: { in: 1, out: 2, every: 0.08, ms: 35, soft: 0.7 }, // short and crisp: a close pair
+  sleep: { in: 1, out: 4, every: 0.26, ms: 40, soft: 0.4, fade: true }, // the longest and the softest
+  love: { in: 2, out: 3, every: 0.13, ms: 50, soft: 0.5 },
+  healing: { in: 1, out: 3, every: 0.35, ms: 35, soft: 0.45 },
+});
+/** The pulses for one part of a breath that lasts `secs`: [{ at, ms, soft }], `at` in ms from its start. A hold or a
+ *  top-up is one short pulse, as before. */
+export function buzzAt(goalId, phase, secs) {
+  const f = FEEL[goalId] || FEEL.anxiety, n = phase === 'in' ? f.in : phase === 'out' ? f.out : 1, most = phase === 'in' || phase === 'out' ? f.ms : Math.min(30, f.ms);
+  return Array.from({ length: n }, (_, i) => { const k = f.fade ? 1 - 0.15 * i : 1; return { at: Math.round(i * f.every * secs * 1000), ms: Math.round(most * k), soft: Math.round(f.soft * k * 100) / 100 }; });
+}
+/** The same pulses as navigator.vibrate wants them: on, off, on… */
+export const vibrateList = pulses => pulses.flatMap((p, i) => (i ? [p.at - pulses[i - 1].at - pulses[i - 1].ms, p.ms] : [p.ms]));
+// The iPhone app's web view has no navigator.vibrate, so the app's own part plays them (ios/App/App/CalmHapticsPlugin.swift).
+// An older app build, Safari or a phone without either does nothing.
+const phonePart = () => (globalThis.Capacitor?.isNativePlatform?.() && globalThis.Capacitor.Plugins?.CalmHaptics) || null;
+const quietly = fn => { try { Promise.resolve(fn()).catch(() => {}); } catch {} };
+export const phoneBuzz = pulses => quietly(() => phonePart()?.play({ pulses }));
+export const stopBuzz = () => { quietly(() => globalThis.navigator?.vibrate?.(0)); quietly(() => phonePart()?.stop()); };
+
 /* ---------- Before / after ---------- */
 export const SUPPORT_AT = 9; // tension 9–10 out of 10: show crisis support options first
 export const needsSupport = before => before >= SUPPORT_AT;

@@ -132,8 +132,8 @@ function renderResultPlan() {
     tSym.last != null && { id: 'symbol', label: 'Symbol match', value: tSym.last, unit: `in 60 s, ${syms.findLast(r => r.symbol === tSym.last)?.wrong ?? 0} wrong`, state: tw(tSym), change: when(syms, 'symbol', tSym.last) },
   ].filter(Boolean);
   $('#bcResultPlan').innerHTML = resultHTML(tiles, { id: 'bc', title: 'Your latest results', note: 'Mood bands are the published ones for these questions. Brain speed is compared only with your own earlier runs.' })
-    + agesHTML(memberView(X.S))
-    + `<details class="card" id="bcNoScan"><summary><b>What about a brain scan?</b></summary><div class="stack" style="margin-top:10px"><p class="small" style="margin:0">${esc(B.NO_SCAN)}</p><span class="eyebrow">Ask your clinic for</span><ul class="sk-list">${B.ASK_CLINIC.map(a => `<li class="small">${esc(a)}</li>`).join('')}</ul></div></details>`
+    + agesHTML(memberView(X.S));
+  $('#bcPlanBox').innerHTML = `<details class="card" id="bcNoScan"><summary><b>What about a brain scan?</b></summary><div class="stack" style="margin-top:10px"><p class="small" style="margin:0">${esc(B.NO_SCAN)}</p><span class="eyebrow">Ask your clinic for</span><ul class="sk-list">${B.ASK_CLINIC.map(a => `<li class="small">${esc(a)}</li>`).join('')}</ul></div></details>`
     + planHTML(B.brainPlan(last, { span: tSpan.status, symbol: tSym.status }, { minor: X.S.profile?.ageBand === 'under18', age: +X.S.profile?.age || null, faith: false, gate: (() => { try { return activityGate(X.S, { now: Date.now() }); } catch { return { exercise: false, text: '' }; /* unknown is not permission: no exercise card */ } })() }), { id: 'bc', title: 'Your brain plan', fold: true });
 }
 function onClick(e) {

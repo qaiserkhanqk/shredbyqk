@@ -40,6 +40,7 @@ export const allOutStop = (ctx = {}) => runStop(ctx) || (easyOnly(ctx.guards) ? 
  * @param ctx { gate: js/activity-gate.js result | null, areas: string[] (js/train-guard.js painAreas),
  *              guards: js/train-guard.js conditionGuards result | null, level: 'go'|'adjust'|'recover'|null,
  *              noHardIntervals: boolean (the day brain's safety flag, js/brain-hooks.js),
+ *              dayLighter: the day plan is lighter today (js/brain-today.js planAdjust, load under 1),
  *              rehabLight: 'green'|'amber'|'red'|null, ramadan: boolean, heat: 'outdoor'|'hot'|'extreme'|null }
  * @param items today's plan items from js/running.js runningDay (may be empty)
  * @returns { hold, swap, easy, lines: string[], tone: 'stop'|'swap'|'offer'|'' }
@@ -69,6 +70,9 @@ export function runAdjust(ctx = {}, items = []) {
   if (ctx.rehabLight === 'red') { easy = easy || hard; lines.push('Your rehab pain went over its limit last time. An easier, shorter run is the better choice today.'); }
   if (ctx.level === 'recover') { easy = easy || hard; lines.push(runs.length ? 'Your check-in says recover. You could swap today for 20 to 30 easy minutes, or rest.' : ''); }
   else if (ctx.level === 'adjust' && hard) { easy = true; lines.push('Your check-in says go lighter. You could run today\'s session at easy pace and keep the hard one for later this week.'); }
+  // 31 Dec 2026: the day plan (js/brain-today.js planAdjust) made the gym session lighter after a day of illness or a week
+  // of low HRV, and with no check-in that morning the hard run stayed hard. An offer, like the check-in's own [J].
+  else if (ctx.dayLighter === true && hard && !easy && ctx.heat !== 'extreme') { easy = true; lines.push('Today\'s plan is lighter. You could run today\'s session at easy pace and keep the hard one for later this week.'); }
   if (ctx.heat === 'extreme') { easy = easy || hard; lines.push('Extreme heat: run indoors or before sunrise, and skip the hard part today.'); }
   else if (ctx.heat === 'hot' && runs.length) lines.push('Hot outside: run early or indoors, by effort, not pace.');
   if (ctx.ramadan && runs.length) lines.push(hard ? 'Ramadan: keep fasted runs easy and short. Hard sessions fit better after iftar.' : 'Ramadan: an easy run shortly before iftar, or after it, is easiest to fuel.');

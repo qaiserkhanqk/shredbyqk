@@ -25,6 +25,9 @@ const J = require('./lib/journeys.cjs');
 // asked for, and each word that differed was read first: five training days instead of three (rest days now planned, "0/5", a 1-of-5
 // Workout score, a planned Tuesday not done ends "Plan kept"), McGill's Big 3 first ("Core" after the first set), and 3 to 4 minutes
 // less because slow held reps keep their planned 6 instead of 12-20 (js/reprange.js HELD_REPS). Nothing in the sign-up, tabs or controls.
+// 1 Jan 2027, deliberate: recorded again. Every word on Home, Me and Training was compared between 351 and 352 (CLUB_WORDS) in all seven
+// situations first. Only these differ, each asked for by QK: 75 minutes of lifting at most with "+ 20 min cardio" named (Full body B has
+// 10 exercises, the cardio being the tenth), "Recovery day" is "Rest day", and "Strength and charts" comes straight after this week on Me.
 const DIR = path.join(J.ROOT, 'docs', 'community', 'baseline'), WRITE = process.env.CLUB_BASELINE === 'write', SHOTS = !!process.env.CLUB_SHOTS;
 const NOW = +new Date('2026-12-16T14:00:00+04:00');
 let fails = 0; const check = (n, ok, d = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${!ok && d ? '  — ' + String(d).slice(0, 600) : ''}`); if (!ok) fails++; };
@@ -91,6 +94,7 @@ const look = (p, sel) => p.evaluate(([sel, vis]) => {
     const changed = await p.isVisible('#tcChange').catch(() => false);
     const keys = await p.evaluate(() => Object.keys(localStorage).sort()), sKeys = Object.keys(await J.state(p)).sort();
     moduleFiles = [...new Set(reqs.filter(u => u.startsWith('/js/')))].sort();
+    if (process.env.CLUB_WORDS) fs.appendFileSync(process.env.CLUB_WORDS, JSON.stringify({ name, home: home.words, me: me.words, train: train.words }) + '\n'); // every word, to compare two versions by reading
     out.states[name] = { tabs, top, taps, boardShown, changeOffered: changed,
       home: { hash: hash(home.words), words: home.words.slice(0, 260), cards: home.cards, buttons: home.buttons },
       me: { hash: hash(me.words), cards: me.cards, buttons: me.buttons },
